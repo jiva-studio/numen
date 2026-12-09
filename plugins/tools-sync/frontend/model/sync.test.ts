@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { shallowRef } from 'vue'
 import type { StatusChange, Vault } from '../api/vaults'
-
-type GetStatusResponse = StatusChange['status']
 import { NO_TRANSFER } from '../ui/testing/vaultFixture'
 import { createSyncState } from './sync'
+
+type GetStatusResponse = StatusChange['status']
 
 const createVault = (patch: Partial<Vault> = {}): Vault => ({
   id: 'v1',
