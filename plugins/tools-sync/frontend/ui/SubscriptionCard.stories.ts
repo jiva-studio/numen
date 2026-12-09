@@ -278,7 +278,9 @@ export const PickKeptWhileServerAway: Story = {
   args: (() => {
     const args = createArgs(() =>
       AWAY_SERVER.isAway
-        ? Promise.reject(new Error('The sync server is not available.'))
+        ? Promise.reject(
+            Object.assign(new Error('Could not reach the sync server'), { code: 'unavailable' }),
+          )
         : Promise.resolve(createResponse({})),
     )
     return {
