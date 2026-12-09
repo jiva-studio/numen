@@ -4,6 +4,7 @@ import { getFailureCode, type SubscriptionClient } from '../api/subscription'
 import { subscriptionClient } from '../api/wire'
 import { WORDS as words } from '../words'
 import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
+import { createRequestIds } from './requestIds'
 import type { useSubscriptionSession } from './subscriptionSession'
 
 const DEFAULT_POLL_EVERY_MS = 3000
@@ -35,6 +36,7 @@ export function useSubscriptionPayment(
   } = options
   const { account, waiting, problem } = session
   const starting = ref(false)
+  const requests = createRequestIds()
   let attempt = 0
   let polls = 0
 
@@ -73,7 +75,7 @@ export function useSubscriptionPayment(
   }
 
   async function openCheckout(offer: string, isCurrent: () => boolean): Promise<void> {
-    const url = await client.createCheckout(offer)
+    const url = await requests.send(`checkout:${offer}`, (id) => client.createCheckout(offer, id))
     if (!isCurrent()) return
     const opened = await openExternal(url)
     if (!isCurrent()) return

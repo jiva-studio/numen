@@ -25,7 +25,7 @@ func (s server) GetSubscription(context.Context) (syncprotocol.Subscription, err
 	return s.state, s.err
 }
 
-func (s server) CreateCheckout(context.Context, string) (string, error) { return s.checkout, s.err }
+func (s server) CreateCheckout(context.Context, string, string) (string, error) { return s.checkout, s.err }
 
 func (s server) CreatePortalSession(context.Context) (string, error) { return "", s.err }
 
@@ -35,11 +35,11 @@ func (s server) LinkSubscription(context.Context, string) (syncprotocol.Subscrip
 	return s.state, s.err
 }
 
-func (s server) UnlinkSubscription(context.Context) (syncprotocol.Subscription, error) {
+func (s server) UnlinkSubscription(context.Context, string) (syncprotocol.Subscription, error) {
 	return s.state, s.err
 }
 
-func (s server) ChangePlan(context.Context, string) (syncprotocol.Subscription, error) {
+func (s server) ChangePlan(context.Context, string, string) (syncprotocol.Subscription, error) {
 	return s.state, s.err
 }
 
@@ -87,7 +87,7 @@ func TestReadSubscription_ReturnsTheErrorOfTheServer(t *testing.T) {
 }
 
 func TestCreateCheckout_ReturnsTheAddressOfThePaymentPage(t *testing.T) {
-	got, err := subscription.NewCreateCheckout(subscription.ShopDeps{Shop: server{checkout: "https://pay.example/checkout/abc"}}).Execute(t.Context(), "plus")
+	got, err := subscription.NewCreateCheckout(subscription.ShopDeps{Shop: server{checkout: "https://pay.example/checkout/abc"}}).Execute(t.Context(), "plus", "buy-plus")
 
 	if err != nil || got != "https://pay.example/checkout/abc" {
 		t.Errorf("url = %q, error = %v, want the address of the server", got, err)
@@ -96,7 +96,7 @@ func TestCreateCheckout_ReturnsTheAddressOfThePaymentPage(t *testing.T) {
 
 func TestCreateCheckout_ReturnsAlreadySubscribedAndBillingUnavailableAsTheServerSentThem(t *testing.T) {
 	for _, want := range []error{syncprotocol.ErrAlreadySubscribed, syncprotocol.ErrBillingUnavailable} {
-		_, err := subscription.NewCreateCheckout(subscription.ShopDeps{Shop: server{err: want}}).Execute(t.Context(), "plus")
+		_, err := subscription.NewCreateCheckout(subscription.ShopDeps{Shop: server{err: want}}).Execute(t.Context(), "plus", "buy-plus")
 
 		if !errors.Is(err, want) {
 			t.Errorf("error = %v, want %v", err, want)
@@ -193,7 +193,7 @@ func TestChangePlan_ReturnsTheSubscriptionAfterTheChange(t *testing.T) {
 		Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, PlanID: "pro", QuotaBytes: 250 << 30, UsedBytes: 1 << 30,
 	}
 
-	got, err := subscription.NewChangePlan(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{state: state})}).Execute(t.Context(), "pro")
+	got, err := subscription.NewChangePlan(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{state: state})}).Execute(t.Context(), "pro", "change-to-pro")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func TestChangePlan_ReturnsServerErrorsUnchanged(t *testing.T) {
 	for _, want := range []error{
 		syncprotocol.ErrNoActiveSubscription, syncprotocol.ErrSamePlan, syncprotocol.ErrUnknownPlan, syncprotocol.ErrBillingUnavailable, syncprotocol.ErrUnreachable,
 	} {
-		_, err := subscription.NewChangePlan(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{err: want})}).Execute(t.Context(), "plus")
+		_, err := subscription.NewChangePlan(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{err: want})}).Execute(t.Context(), "plus", "change-to-plus")
 
 		if !errors.Is(err, want) {
 			t.Errorf("error = %v, want %v", err, want)
@@ -286,7 +286,7 @@ func TestReadSubscription_ReturnsTheRoleAndTheActionsTheServerSent(t *testing.T)
 func TestUnlinkSubscription_ReturnsTheSubscriptionOfTheAccountAfterTheRelease(t *testing.T) {
 	state := syncprotocol.Subscription{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE, Role: syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_UNSPECIFIED}
 
-	got, err := subscription.NewUnlinkSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{state: state})}).Execute(t.Context())
+	got, err := subscription.NewUnlinkSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{state: state})}).Execute(t.Context(), "leave-the-family")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +299,7 @@ func TestUnlinkSubscription_ReturnsTheSubscriptionOfTheAccountAfterTheRelease(t 
 func TestUnlinkSubscription_ReturnsServerErrorsUnchanged(t *testing.T) {
 	want := syncprotocol.ErrUnreachable
 
-	_, err := subscription.NewUnlinkSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{err: want})}).Execute(t.Context())
+	_, err := subscription.NewUnlinkSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{err: want})}).Execute(t.Context(), "leave-the-family")
 
 	if !errors.Is(err, want) {
 		t.Errorf("error = %v, want %v", err, want)

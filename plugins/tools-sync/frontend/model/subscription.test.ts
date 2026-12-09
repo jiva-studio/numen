@@ -613,3 +613,55 @@ describe('useSubscription runs one operation at a time for the server it was mad
     expect(subscription.payment.waiting.value).toBe(true)
   })
 })
+
+describe('useSubscription names each action of the person with one request id', () => {
+  it('sends the plan change the person tries again after a failure with the same request id', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    client.changePlan.mockRejectedValueOnce(unreachableServer())
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+
+    await subscription.session.actions.change('pro')
+    await subscription.session.actions.change('pro')
+    await subscription.session.actions.change('basic')
+
+    const [failed, retried, next] = client.changePlan.mock.calls
+    expect(retried).toStrictEqual(failed)
+    expect(next?.[1]).not.toBe(failed?.[1])
+  })
+
+  it('sends the release the person tries again after a failure with the same request id', async () => {
+    const member = createResponse({ ...ACTIVE, role: 'member', actions: ['unlink'] })
+    const client = createClient([member])
+    client.unlinkSubscription.mockRejectedValueOnce(unreachableServer())
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+
+    await subscription.session.actions.unlink()
+    await subscription.session.actions.unlink()
+
+    const [failed, retried] = client.unlinkSubscription.mock.calls
+    expect(retried).toStrictEqual(failed)
+    expect(failed?.[0]).toMatch(/^[A-Za-z0-9_-]{1,64}$/)
+  })
+
+  it('sends the purchase the person tries again after a failure with the same request id and a new purchase with a new one', async () => {
+    const client = createClient([createResponse()])
+    client.createCheckout.mockRejectedValueOnce(unreachableServer())
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+
+    await subscription.payment.startPurchase('plus')
+    await subscription.payment.startPurchase('plus')
+    subscription.payment.cancel()
+    await subscription.payment.startPurchase('plus')
+
+    const [failed, retried, next] = client.createCheckout.mock.calls
+    expect(retried).toStrictEqual(failed)
+    expect(next?.[1]).not.toBe(failed?.[1])
+  })
+})
+
+function unreachableServer(): Error {
+  return createFailure('unavailable', 'Could not reach the sync server')
+}

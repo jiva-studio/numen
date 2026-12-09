@@ -211,9 +211,11 @@ type GetSubscriptionResponse struct {
 	Actions      []Action `json:"actions,omitempty"`
 }
 
-// CreateCheckoutRequest asks for a payment page for the plan with this id.
+// CreateCheckoutRequest asks for a payment page for the plan with this id. RequestID names the action of the person and is sent
+// again unchanged when the person retries it, so the server opens one checkout for it.
 type CreateCheckoutRequest struct {
-	Plan string `json:"plan"`
+	Plan      string `json:"plan"`
+	RequestID string `json:"requestId"`
 }
 
 // CreateCheckoutResponse is the address of the payment page.
@@ -251,9 +253,11 @@ type ListPlansResponse struct {
 	Plans []Plan `json:"plans"`
 }
 
-// ChangePlanRequest asks to move the active subscription to the plan with this id.
+// ChangePlanRequest asks to move the active subscription to the plan with this id. RequestID names the action of the person and
+// is sent again unchanged when the person retries it, so the server changes the plan once for it.
 type ChangePlanRequest struct {
-	Plan string `json:"plan"`
+	Plan      string `json:"plan"`
+	RequestID string `json:"requestId"`
 }
 
 // ChangePlanResponse is the subscription after the change.
@@ -434,8 +438,11 @@ type LinkSubscriptionResponse struct {
 	RetryAfterSeconds int                     `json:"retryAfterSeconds,omitempty"`
 }
 
-// UnlinkSubscriptionRequest asks to release the subscription the account was given.
-type UnlinkSubscriptionRequest struct{}
+// UnlinkSubscriptionRequest asks to release the subscription the account was given. RequestID names the action of the person and
+// is sent again unchanged when the person retries it, so the server releases the subscription once for it.
+type UnlinkSubscriptionRequest struct {
+	RequestID string `json:"requestId"`
+}
 
 // UnlinkSubscriptionResponse is the subscription of the account after the release.
 type UnlinkSubscriptionResponse struct {
