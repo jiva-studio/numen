@@ -137,23 +137,20 @@ export function createSubscriptionClient(api: Api): SubscriptionClient {
           plan,
           requestId,
         })
-      )
-        .checkoutUrl,
+      ).checkoutUrl,
     changePlan: async (plan, requestId) =>
       (
-        await call<{ plan: string; requestId: string }, SubscriptionMutationResponse>('ChangePlan', {
-          plan,
-          requestId,
-        })
-      )
-        .subscription,
+        await call<{ plan: string; requestId: string }, SubscriptionMutationResponse>(
+          'ChangePlan',
+          { plan, requestId },
+        )
+      ).subscription,
     unlinkSubscription: async (requestId) =>
       (
         await call<{ requestId: string }, SubscriptionMutationResponse>('UnlinkSubscription', {
           requestId,
         })
-      )
-        .subscription,
+      ).subscription,
     linkSubscription: (licenseKey) =>
       call<{ licenseKey: string }, LinkSubscriptionResponse>('LinkSubscription', { licenseKey }),
     createPortalSession: async () =>
