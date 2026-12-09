@@ -6,13 +6,7 @@ import type { StatusStore } from './statusStore'
 import { getRow, type VaultRow } from './vaultRow'
 
 export type SyncPhase =
-  | 'hidden'
-  | 'syncing'
-  | 'synced'
-  | 'waiting'
-  | 'notSyncing'
-  | 'conflict'
-  | 'paused'
+  'hidden' | 'syncing' | 'synced' | 'waiting' | 'notSyncing' | 'conflict' | 'paused'
 
 const NOT_SYNCING_KEY = 'not-syncing'
 
