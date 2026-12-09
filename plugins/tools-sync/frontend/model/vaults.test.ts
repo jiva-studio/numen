@@ -77,7 +77,12 @@ describe('useVaults', () => {
 
   it('shows a vault whose state could not be read with the problem, and offers it nowhere to sync', async () => {
     const client = createClient([
-      createVault({ id: 'a', name: 'Broken', state: 'notConnected', problem: 'read the link: disk I/O error' }),
+      createVault({
+        id: 'a',
+        name: 'Broken',
+        state: 'notConnected',
+        problem: 'read the link: disk I/O error',
+      }),
       createVault({ id: 'b', name: 'Synced', state: 'connected' }),
     ])
     const model = createModel(client)
