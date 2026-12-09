@@ -42,7 +42,7 @@ func New() *Client {
 	dialer.KeepAlive = 30 * time.Second
 	publicDialer := *dialer
 	publicDialer.Control = rejectNonPublicAddress
-	routes := &proxyRoutes{proxyFor: httpproxy.FromEnvironment().ProxyFunc()}
+	routes := &proxyRoutes{getEnvironmentProxy: httpproxy.FromEnvironment().ProxyFunc(), addresses: sync.Map{}}
 
 	transport := new(http.Transport)
 	transport.Proxy = routes.getProxy
@@ -76,20 +76,19 @@ func New() *Client {
 
 // proxyRoutes picks the environment proxy for each request and remembers the addresses of the proxies it picked.
 type proxyRoutes struct {
-	proxyFor  func(*url.URL) (*url.URL, error)
-	addresses sync.Map
+	getEnvironmentProxy func(*url.URL) (*url.URL, error)
+	addresses           sync.Map
 }
 
-// getProxy returns the proxy for req and refuses a proxied target that is a non-public IP address.
 func (r *proxyRoutes) getProxy(req *http.Request) (*url.URL, error) {
-	proxy, err := r.proxyFor(req.URL)
+	proxy, err := r.getEnvironmentProxy(req.URL)
 	if err != nil || proxy == nil {
 		return proxy, err
 	}
 	if addr, err := netip.ParseAddr(req.URL.Hostname()); err == nil && !isPublicAddr(addr) {
 		return nil, fmt.Errorf("%w: %s", ErrAddressNotPublic, addr)
 	}
-	r.addresses.Store(proxyAddress(proxy), struct{}{})
+	r.addresses.Store(getProxyAddress(proxy), struct{}{})
 	return proxy, nil
 }
 
@@ -98,7 +97,7 @@ func (r *proxyRoutes) isProxy(address string) bool {
 	return ok
 }
 
-func proxyAddress(proxy *url.URL) string {
+func getProxyAddress(proxy *url.URL) string {
 	port := proxy.Port()
 	if port == "" {
 		port = getDefaultPort(proxy.Scheme)

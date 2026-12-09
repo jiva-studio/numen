@@ -302,7 +302,7 @@ func TestFetchRefusesLoopbackWhenAProxyIsSet(t *testing.T) {
 	}
 }
 
-func TestProxyAddressTakesTheDefaultPortOfTheScheme(t *testing.T) {
+func TestGetProxyAddress(t *testing.T) {
 	cases := map[string]string{
 		"http://proxy.example":      "proxy.example:80",
 		"https://proxy.example":     "proxy.example:443",
@@ -316,8 +316,8 @@ func TestProxyAddressTakesTheDefaultPortOfTheScheme(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := proxyAddress(proxy); got != want {
-			t.Errorf("proxyAddress(%s) = %q, want %q", raw, got, want)
+		if got := getProxyAddress(proxy); got != want {
+			t.Errorf("getProxyAddress(%s) = %q, want %q", raw, got, want)
 		}
 	}
 }
