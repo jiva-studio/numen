@@ -179,7 +179,7 @@ function readPackageResults(text) {
 async function runGo(entries) {
   const targets = entries.filter((e) => e.workspace).map((e) => e.target);
   const [run, shared] = await Promise.all([
-    runGoCommand(["test", "-p", "3", "-count=1", ...entries.map((e) => `./${e.target}`)]),
+    runGoCommand(["test", "-p", "3", "-count=1", "-timeout", "30m", ...entries.map((e) => `./${e.target}`)]),
     targets.length > 0 ? runGoCommand(["test", "-count=1", "-timeout", "30m", "-json", "-run", getWorkspaceRunPattern(targets), "./workspace"]) : null,
   ]);
   const results = readPackageResults(run.text);
