@@ -159,6 +159,14 @@ func TestABackendItsPluginAskedNotToKeepStopsAsIdleAfterItsCallDespiteCallsThatM
 	if status, answer := host.callWindow(t, withoutStart()); status == http.StatusServiceUnavailable {
 		t.Fatalf("the window was answered %d %s, want the running backend reached", status, answer)
 	}
+	wiretest.WaitUntil(t, "the window call to return its lease", func() bool {
+		for _, one := range host.Supervision.RunningProcesses.ListProcesses() {
+			if one.PluginID == unchosenPlugin && one.LeaseCount > 0 {
+				return false
+			}
+		}
+		return true
+	})
 	host.clock.Advance(11 * time.Second)
 	evicted := host.Management.Teardown.EvictIdle(t.Context(), supervision.IdleThreshold, releaseGrace)
 
