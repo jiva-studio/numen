@@ -42,6 +42,30 @@ async function readCloud(client: VaultsClient): Promise<readonly RemoteVault[]> 
   }
 }
 
+function repeatLoad(timer: Timer, load: () => Promise<void>): () => void {
+  const poller = createPoller({ timer, delayMs: REFRESH_MS, onFail: () => undefined })
+  const keep = async (): Promise<void> => {
+    try {
+      await load()
+    } finally {
+      poller.runAgain(keep)
+    }
+  }
+  poller.start(keep, true)
+  return poller.stop
+}
+
+function followStore(
+  store: Pick<StatusStore, 'change'>,
+  load: () => Promise<void>,
+  apply: (change: StatusChange) => Promise<void>,
+): () => void {
+  const loading = load()
+  return follow(store.change, (change) => {
+    if (change !== undefined) loading.then(() => apply(change)).catch(() => undefined)
+  })
+}
+
 export function useVaults(options: UseVaultsOptions) {
   const {
     client = vaultsClient,
@@ -96,7 +120,7 @@ export function useVaults(options: UseVaultsOptions) {
     }
   }
 
-  async function apply(change: StatusChange): Promise<void> {
+  const apply = async (change: StatusChange): Promise<void> => {
     const wasReachable = isReachable.value
     hasIdentity.value = change.status.hasIdentity
     isReachable.value = change.status.isReachable
@@ -105,30 +129,16 @@ export function useVaults(options: UseVaultsOptions) {
   }
 
   /** Loads now, then follows the store, or loads again after each wait without one, until the returned function stops it. */
-  function watch(): () => void {
-    if (store !== undefined) {
-      const loading = load()
-      return follow(store.change, (change) => {
-        if (change !== undefined) loading.then(() => apply(change)).catch(() => undefined)
-      })
-    }
-    const poller = createPoller({ timer, delayMs: REFRESH_MS, onFail: () => undefined })
-    const keep = async (): Promise<void> => {
-      try {
-        await load()
-      } finally {
-        poller.runAgain(keep)
-      }
-    }
-    poller.start(keep, true)
-    return poller.stop
-  }
-
-  const readAfterChange = async (): Promise<void> => {
-    await read()
-    store?.refresh()
-  }
-  const connection = createVaultConnection({ client, error, isReachable, read: readAfterChange, onConnected })
+  const watch = (): (() => void) =>
+    store === undefined ? repeatLoad(timer, load) : followStore(store, load, apply)
+  const readAfterChange = (): Promise<void> => read().then(() => store?.refresh())
+  const connection = createVaultConnection({
+    client,
+    error,
+    isReachable,
+    read: readAfterChange,
+    onConnected,
+  })
   const removal = createVaultRemoval({ client, error, read: readAfterChange })
 
   return {

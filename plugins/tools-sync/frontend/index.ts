@@ -134,7 +134,11 @@ const registerSharing = (
   return clients
 }
 
-const registerCloudVault = (plugin: PluginContext, host: HostServices, store: StatusStore): void => {
+const registerCloudVault = (
+  plugin: PluginContext,
+  host: HostServices,
+  store: StatusStore,
+): void => {
   plugin.register.addCommand({
     id: CLOUD_COMMAND,
     handler: () => {

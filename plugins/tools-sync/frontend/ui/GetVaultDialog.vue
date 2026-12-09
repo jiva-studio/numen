@@ -12,7 +12,7 @@ import CloudVaultDialog from './CloudVaultDialog.vue'
 const props = defineProps<{
   client?: VaultsClient
   remoteId?: string
-  store?: Pick<StatusStore, 'change' | 'refresh'>
+  store?: Pick<StatusStore, 'change' | 'refresh'> | undefined
 }>()
 
 const emit = defineEmits<{ (event: 'close'): void }>()

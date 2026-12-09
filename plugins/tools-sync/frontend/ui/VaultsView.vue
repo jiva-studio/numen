@@ -27,7 +27,7 @@ const props = defineProps<{
   now?: () => Date
   getVault?: (remoteId: string) => void
   knownRowCount?: Ref<number>
-  store?: Pick<StatusStore, 'change' | 'refresh'>
+  store?: Pick<StatusStore, 'change' | 'refresh'> | undefined
 }>()
 
 /* --------------------------------- State ---------------------------------- */

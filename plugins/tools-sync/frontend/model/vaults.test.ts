@@ -772,7 +772,10 @@ describe('useVaults with the status store of the window', () => {
 
     store.change.value = {
       status: { hasIdentity: true, isSyncChosen: true, isReachable: true, items: [] },
-      vaults: [createVault({ id: 'a', state: 'connected' }), createVault({ id: 'b', state: 'connected' })],
+      vaults: [
+        createVault({ id: 'a', state: 'connected' }),
+        createVault({ id: 'b', state: 'connected' }),
+      ],
     }
     await vi.waitFor(() => expect(model.state.rows.value.map((row) => row.id)).toContain('b'))
 
