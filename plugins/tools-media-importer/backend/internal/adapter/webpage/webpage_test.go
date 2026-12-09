@@ -1,15 +1,20 @@
 package webpage
 
 import (
+	"context"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"golang.org/x/net/http/httpproxy"
 
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download"
@@ -55,8 +60,8 @@ func TestClientConfigurationAndBodyLimit(t *testing.T) {
 	if !ok || tr == nil {
 		t.Fatalf("client.Transport = %T, want *http.Transport", pages.client.Transport)
 	}
-	if tr.Proxy != nil || tr.DialContext == nil || !tr.ForceAttemptHTTP2 {
-		t.Errorf("transport should dial directly with DialContext and ForceAttemptHTTP2: %+v", tr)
+	if tr.Proxy == nil || tr.DialContext == nil || !tr.ForceAttemptHTTP2 {
+		t.Errorf("transport should take the environment proxy, DialContext and ForceAttemptHTTP2: %+v", tr)
 	}
 	if tr.MaxIdleConns != 100 || tr.MaxIdleConnsPerHost != 20 {
 		t.Errorf("idle conns = (%d, %d), want (100, 20)", tr.MaxIdleConns, tr.MaxIdleConnsPerHost)
@@ -222,26 +227,103 @@ func TestFetchRefusesDirectLoopback(t *testing.T) {
 	}
 }
 
-func TestFetchIgnoresEnvironmentProxy(t *testing.T) {
-	var proxyHits atomic.Int32
-	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		proxyHits.Add(1)
-		w.WriteHeader(http.StatusOK)
+func startProxy(t *testing.T, hits *atomic.Int32, hosts chan<- string) {
+	t.Helper()
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		if hosts != nil {
+			hosts <- r.URL.Host
+		}
+		w.Header().Set("Content-Type", "text/html")
+		if _, err := w.Write([]byte("<html><head><title>Bhakti</title></head></html>")); err != nil {
+			t.Error(err)
+		}
 	}))
-	defer proxy.Close()
-
-	t.Setenv("HTTP_PROXY", proxy.URL)
-	t.Setenv("HTTPS_PROXY", proxy.URL)
-
-	_, err := New().Fetch(t.Context(), "http://10.0.0.1/secret")
-	if !errors.Is(err, ErrAddressNotPublic) {
-		t.Fatalf("Fetch with HTTP_PROXY = %v, want %v", err, ErrAddressNotPublic)
+	t.Cleanup(proxy.Close)
+	for _, name := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"} {
+		t.Setenv(name, proxy.URL)
 	}
-	if !strings.Contains(err.Error(), "10.0.0.1") {
-		t.Errorf("Fetch error = %v, want it to name target address 10.0.0.1", err)
+	t.Setenv("NO_PROXY", "")
+	t.Setenv("no_proxy", "")
+}
+
+func TestFetchReachesAPublicHostThroughTheEnvironmentProxy(t *testing.T) {
+	var proxyHits atomic.Int32
+	hosts := make(chan string, 1)
+	startProxy(t, &proxyHits, hosts)
+
+	page, err := newClient(resolveTo(map[string]string{"numen.example": "93.184.216.34"})).Fetch(t.Context(), "http://numen.example/talks/bhakti")
+	if err != nil {
+		t.Fatalf("Fetch through the proxy = %v, want nil", err)
+	}
+	body, err := io.ReadAll(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := page.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), "Bhakti") {
+		t.Errorf("Fetch body = %q, want the page the proxy served", body)
+	}
+	if proxyHits.Load() != 1 {
+		t.Errorf("proxy was hit %d times, want 1", proxyHits.Load())
+	}
+	if host := <-hosts; host != "numen.example" {
+		t.Errorf("proxy was asked for %q, want numen.example", host)
+	}
+}
+
+func TestFetchRefusesANonPublicAddressThroughTheEnvironmentProxy(t *testing.T) {
+	var proxyHits atomic.Int32
+	startProxy(t, &proxyHits, nil)
+
+	for _, target := range []string{"http://10.0.0.1/secret", "http://169.254.169.254/latest/meta-data", "https://[fc00::1]/secret"} {
+		_, err := New().Fetch(t.Context(), target)
+		if !errors.Is(err, ErrAddressNotPublic) {
+			t.Errorf("Fetch(%s) through the proxy = %v, want %v", target, err, ErrAddressNotPublic)
+		}
 	}
 	if proxyHits.Load() != 0 {
 		t.Errorf("proxy was hit %d times, want 0", proxyHits.Load())
+	}
+}
+
+func TestFetchRefusesLoopbackWhenAProxyIsSet(t *testing.T) {
+	var proxyHits, innerHits atomic.Int32
+	startProxy(t, &proxyHits, nil)
+	inner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		innerHits.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer inner.Close()
+
+	_, err := New().Fetch(t.Context(), inner.URL)
+	if !errors.Is(err, ErrAddressNotPublic) {
+		t.Fatalf("Fetch(%s) = %v, want %v", inner.URL, err, ErrAddressNotPublic)
+	}
+	if proxyHits.Load() != 0 || innerHits.Load() != 0 {
+		t.Errorf("proxy hits = %d, loopback hits = %d, want 0 and 0", proxyHits.Load(), innerHits.Load())
+	}
+}
+
+func TestGetProxyAddress(t *testing.T) {
+	cases := map[string]string{
+		"http://proxy.example":      "proxy.example:80",
+		"https://proxy.example":     "proxy.example:443",
+		"socks5://proxy.example":    "proxy.example:1080",
+		"socks5h://proxy.example":   "proxy.example:1080",
+		"http://proxy.example:3128": "proxy.example:3128",
+		"http://[fd00::1]:3128":     "[fd00::1]:3128",
+	}
+	for raw, want := range cases {
+		proxy, err := url.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := getDialAddress(proxy); got != want {
+			t.Errorf("getDialAddress(%s) = %q, want %q", raw, got, want)
+		}
 	}
 }
 
@@ -284,5 +366,163 @@ func TestPageFetchRefusesARedirectToLoopback(t *testing.T) {
 	}
 	if innerHits.Load() != 0 {
 		t.Errorf("inner loopback server was hit %d times, want 0", innerHits.Load())
+	}
+}
+
+func startCountingProxy(t *testing.T, proxied, direct *atomic.Int32) *httptest.Server {
+	t.Helper()
+	var proxy *httptest.Server
+	proxy = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Host == "" {
+			direct.Add(1)
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		proxied.Add(1)
+		http.Redirect(w, r, proxy.URL+"/admin", http.StatusFound)
+	}))
+	t.Cleanup(proxy.Close)
+	return proxy
+}
+
+func setProxyEnvironment(t *testing.T, proxy string) {
+	t.Helper()
+	for _, name := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"} {
+		t.Setenv(name, proxy)
+	}
+	t.Setenv("NO_PROXY", "")
+	t.Setenv("no_proxy", "")
+}
+
+func TestFetchRefusesTheProxyAddressFetchedDirectly(t *testing.T) {
+	var proxied, direct atomic.Int32
+	proxy := startCountingProxy(t, &proxied, &direct)
+	port := strings.TrimPrefix(proxy.URL, "http://127.0.0.1:")
+	cases := map[string]string{
+		proxy.URL:           proxy.URL + "/admin",
+		"localhost:" + port: "http://localhost:" + port + "/admin",
+	}
+	for setting, target := range cases {
+		setProxyEnvironment(t, setting)
+		_, err := New().Fetch(t.Context(), target)
+		if !errors.Is(err, ErrAddressNotPublic) {
+			t.Errorf("with proxy %s, Fetch(%s) = %v, want %v", setting, target, err, ErrAddressNotPublic)
+		}
+	}
+	if proxied.Load() != 0 || direct.Load() != 0 {
+		t.Errorf("proxy hits = %d proxied and %d direct, want 0 and 0", proxied.Load(), direct.Load())
+	}
+}
+
+func TestFetchRefusesARedirectFromAProxiedPageToTheProxyAddress(t *testing.T) {
+	var proxied, direct atomic.Int32
+	proxy := startCountingProxy(t, &proxied, &direct)
+	setProxyEnvironment(t, proxy.URL)
+
+	_, err := newClient(resolveTo(map[string]string{"numen.example": "93.184.216.34"})).Fetch(t.Context(), "http://numen.example/talks/bhakti")
+	if !errors.Is(err, ErrAddressNotPublic) {
+		t.Fatalf("Fetch through a redirect to the proxy address = %v, want %v", err, ErrAddressNotPublic)
+	}
+	if proxied.Load() != 1 {
+		t.Errorf("proxied page was asked %d times, want 1", proxied.Load())
+	}
+	if direct.Load() != 0 {
+		t.Errorf("proxy address was reached directly %d times, want 0", direct.Load())
+	}
+}
+
+func TestGetProxyLetsADirectRequestReachAPublicProxyAddress(t *testing.T) {
+	routes := newProxyRoutes(&httpproxy.Config{HTTPProxy: "93.184.216.34:3128", NoProxy: "93.184.216.34"}, resolveTo(nil))
+	target, err := url.Parse("http://93.184.216.34:3128/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy, err := routes.getProxy(&http.Request{URL: target})
+	if proxy != nil || err != nil {
+		t.Errorf("getProxy(%s) = (%v, %v), want a direct request", target, proxy, err)
+	}
+	if !routes.isProxy("93.184.216.34:3128") {
+		t.Error("the proxy the environment names is not known as a proxy address")
+	}
+}
+
+func resolveTo(names map[string]string) lookupNetIPFunc {
+	return func(_ context.Context, _, host string) ([]netip.Addr, error) {
+		raw, ok := names[host]
+		if !ok {
+			return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
+		}
+		return []netip.Addr{netip.MustParseAddr(raw)}, nil
+	}
+}
+
+func TestFetchRefusesAProxiedNameThatResolvesToAPrivateAddress(t *testing.T) {
+	var proxyHits atomic.Int32
+	startProxy(t, &proxyHits, nil)
+	pages := newClient(resolveTo(map[string]string{"intranet.example": "10.0.0.5"}))
+
+	_, err := pages.Fetch(t.Context(), "http://intranet.example/admin")
+	if !errors.Is(err, ErrAddressNotPublic) {
+		t.Fatalf("Fetch of a name that resolves to 10.0.0.5 = %v, want %v", err, ErrAddressNotPublic)
+	}
+	if proxyHits.Load() != 0 {
+		t.Errorf("proxy was hit %d times, want 0", proxyHits.Load())
+	}
+}
+
+func TestFetchSendsANameThatDoesNotResolveToTheProxy(t *testing.T) {
+	var proxyHits atomic.Int32
+	hosts := make(chan string, 1)
+	startProxy(t, &proxyHits, hosts)
+
+	page, err := newClient(resolveTo(nil)).Fetch(t.Context(), "http://numen.example/talks/bhakti")
+	if err != nil {
+		t.Fatalf("Fetch of a name that does not resolve here = %v, want nil", err)
+	}
+	if err := page.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if proxyHits.Load() != 1 {
+		t.Errorf("proxy was hit %d times, want 1", proxyHits.Load())
+	}
+	if host := <-hosts; host != "numen.example" {
+		t.Errorf("proxy was asked for %q, want numen.example", host)
+	}
+}
+
+func TestFetchRefusesARedirectFromAProxiedPageToANameThatResolvesToAPrivateAddress(t *testing.T) {
+	var proxied atomic.Int32
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		proxied.Add(1)
+		http.Redirect(w, r, "http://intranet.example/admin", http.StatusFound)
+	}))
+	t.Cleanup(proxy.Close)
+	setProxyEnvironment(t, proxy.URL)
+	pages := newClient(resolveTo(map[string]string{"numen.example": "93.184.216.34", "intranet.example": "10.0.0.5"}))
+
+	_, err := pages.Fetch(t.Context(), "http://numen.example/talks/bhakti")
+	if !errors.Is(err, ErrAddressNotPublic) {
+		t.Fatalf("Fetch through a redirect to a private name = %v, want %v", err, ErrAddressNotPublic)
+	}
+	if proxied.Load() != 1 {
+		t.Errorf("proxy was asked %d times, want 1", proxied.Load())
+	}
+}
+
+func TestParseProxy(t *testing.T) {
+	cases := map[string]string{
+		"":                          "",
+		"proxy.example:3128":        "http://proxy.example:3128",
+		"https://proxy.example":     "https://proxy.example",
+		"socks5://proxy.example:99": "socks5://proxy.example:99",
+	}
+	for raw, want := range cases {
+		got := ""
+		if proxy := parseProxy(raw); proxy != nil {
+			got = proxy.String()
+		}
+		if got != want {
+			t.Errorf("parseProxy(%q) = %q, want %q", raw, got, want)
+		}
 	}
 }
