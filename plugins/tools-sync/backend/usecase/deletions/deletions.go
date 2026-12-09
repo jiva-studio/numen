@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"slices"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -145,6 +146,20 @@ func (u *GuardDeletions) getVaultName(ctx context.Context, id domain.VaultID) st
 }
 
 func getPauseText(state transfer.PausedRemovals, vaultName string) string {
+	text := formatPauseText(state, vaultName)
+	over := utf8.RuneCountInString(text) - health.MaxTextLength
+	if over <= 0 {
+		return text
+	}
+	name := []rune(vaultName)
+	kept := len(name) - over - 1
+	if kept < 1 {
+		return formatPauseText(state, "")
+	}
+	return formatPauseText(state, string(name[:kept])+"…")
+}
+
+func formatPauseText(state transfer.PausedRemovals, vaultName string) string {
 	subject := "Sync"
 	if vaultName != "" {
 		subject = fmt.Sprintf("Sync of «%s»", vaultName)

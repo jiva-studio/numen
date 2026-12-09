@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -241,5 +242,26 @@ func TestGuardDeletions_NamesTheVaultAndOpensTheSettingsWhereThePauseIsAnswered(
 	}
 	if item.Action == nil || item.Action.Command != health.OpenSettings("").Command {
 		t.Errorf("action = %+v, want the settings of Numen Sync, where the pause is answered", item.Action)
+	}
+}
+
+func TestGuardDeletions_ShortensALongVaultNameToTheTextLimitOfTheHost(t *testing.T) {
+	t.Parallel()
+	store := &pendingStore{states: map[domain.VaultID]transfer.PausedRemovals{}}
+	items := &healthItems{items: map[string]health.Item{}}
+	name := strings.Repeat("Field notes of the expedition ", 3)[:80]
+	vaults := namedVaults{{ID: vaultID, Name: name}}
+	guard := deletions.NewGuardDeletions(deletions.Deps{Pending: store, Health: items, Clock: fixedClock{now: time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC)}, Vaults: vaults})
+
+	if _, err := guard.Execute(t.Context(), transfer.GuardInput{Vault: vaultID, Direction: transfer.DirectionApply, Candidates: removals(6), Tracked: 10}); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+
+	text := items.items[deletions.GetHealthKey(vaultID)].Text
+	if count := utf8.RuneCountInString(text); count != health.MaxTextLength {
+		t.Errorf("text has %d characters, want %d: %q", count, health.MaxTextLength, text)
+	}
+	if !strings.HasPrefix(text, "Sync of «Field notes") || !strings.Contains(text, "…» is paused: 6 of 10 files were removed on another computer") {
+		t.Errorf("text = %q, want the start of the name, an ellipsis and the whole sentence", text)
 	}
 }
