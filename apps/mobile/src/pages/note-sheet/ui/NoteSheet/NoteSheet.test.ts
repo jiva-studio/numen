@@ -3,6 +3,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { IonButton } from '@ionic/vue'
 import type { Core } from '@/entities/core'
 import { NoteHarness } from '../../testing/NoteHarness'
 
@@ -72,6 +73,34 @@ describe('a note typed in on the phone', () => {
       stamp,
     })
     expect(sheet.emitted('close')).toHaveLength(1)
+
+    sheet.unmount()
+  })
+
+  it('disables Keep while the note is reading and enables it once read', async () => {
+    let finishRead: (answer: Awaited<ReturnType<Core['readNote']>>) => void = () => undefined
+    const writeNote = vi.fn().mockResolvedValue({ ok: true, value: null })
+    const core = createCore({
+      readNote: vi.fn(
+        () =>
+          new Promise<Awaited<ReturnType<Core['readNote']>>>((resolve) => {
+            finishRead = resolve
+          }),
+      ),
+      writeNote,
+    })
+    const sheet = mount(NoteHarness, { props: { core, path: 'Kept.md' }, attachTo: document.body })
+    const keepButton = () =>
+      sheet
+        .findAllComponents(IonButton)
+        .find((button) => button.attributes('data-testid') === 'keep')
+
+    expect(keepButton()?.props('disabled')).toBe(true)
+
+    finishRead({ ok: true, value: { prose: 'One line.\n', stamp: null } })
+    await flushPromises()
+
+    expect(keepButton()?.props('disabled')).toBe(false)
 
     sheet.unmount()
   })
