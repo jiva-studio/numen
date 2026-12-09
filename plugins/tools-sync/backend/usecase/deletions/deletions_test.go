@@ -219,3 +219,27 @@ func TestResolveDeletions_RefusesAnAnswerWhereNothingIsPendingAndAChoiceItDoesNo
 		t.Error("an unknown choice answered the pause")
 	}
 }
+
+type namedVaults []domain.Vault
+
+func (v namedVaults) GetVaults(context.Context) ([]domain.Vault, error) { return v, nil }
+
+func TestGuardDeletions_NamesTheVaultAndOpensTheSettingsWhereThePauseIsAnswered(t *testing.T) {
+	t.Parallel()
+	store := &pendingStore{states: map[domain.VaultID]transfer.PausedRemovals{}}
+	items := &healthItems{items: map[string]health.Item{}}
+	vaults := namedVaults{{ID: "vault-2", Name: "Recipes"}, {ID: vaultID, Name: "Papers"}}
+	guard := deletions.NewGuardDeletions(deletions.Deps{Pending: store, Health: items, Clock: fixedClock{now: time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC)}, Vaults: vaults})
+
+	if _, err := guard.Execute(t.Context(), transfer.GuardInput{Vault: vaultID, Direction: transfer.DirectionSend, Candidates: removals(6), Tracked: 10}); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+
+	item := items.items[deletions.GetHealthKey(vaultID)]
+	if want := "Sync of «Papers» is paused: 6 of 10 files are removed"; item.Text != want {
+		t.Errorf("text = %q, want %q", item.Text, want)
+	}
+	if item.Action == nil || item.Action.Command != health.OpenSettings("").Command {
+		t.Errorf("action = %+v, want the settings of Numen Sync, where the pause is answered", item.Action)
+	}
+}
