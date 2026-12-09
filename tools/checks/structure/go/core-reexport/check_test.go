@@ -1,6 +1,7 @@
 package corereexport
 
 import (
+	"go/ast"
 	"os"
 	"slices"
 	"strings"
@@ -80,6 +81,72 @@ func Wrap(name string) any { return port.Open(name) }
 	}
 	if read != 8 {
 		t.Errorf("%d type names read, want 8", read)
+	}
+}
+
+func TestReexportRule_CoversNonReexportEdgeCases(t *testing.T) {
+	dir := load.WriteTreeFixture(t, map[string]string{
+		"port/port.go": `package port
+
+type Reader interface{ Read() string }
+
+func Open(name string) Reader { return nil }
+func Multi() (int, int) { return 1, 2 }
+const Limit = 3
+`,
+		"contract/contract.go": `package contract
+
+import (
+	"strings"
+
+	"fixture/port"
+)
+
+type BuiltinAlias = error
+
+const unexportedConst = port.Limit
+
+var (
+	unexportedVar = port.Open
+	stdVar        = strings.TrimSpace
+	ownVar        = OwnFunc
+)
+
+func OwnFunc(name string) port.Reader { return port.Open(name) }
+
+func unexportedForward(name string) port.Reader { return port.Open(name) }
+
+type S struct{}
+
+func (S) Method(name string) port.Reader { return port.Open(name) }
+
+func TwoStmts(name string) port.Reader {
+	_ = name
+	return port.Open(name)
+}
+
+func MultiReturn() (int, int) { return 1, 2 }
+
+func NonCall() int { return 1 }
+
+func LocalCall(name string) port.Reader { return OwnFunc(name) }
+
+func StdCall(s string) string { return strings.TrimSpace(s) }
+
+func CallOnExpr(fn func() func()) { fn()() }
+`,
+	})
+	pkgs := load.LoadFixture(t, dir)
+	found, _ := getReexports(pkgs, func(path string) bool { return strings.HasPrefix(path, "fixture/") })
+	want := []string{"contract.go:19 contract.OwnFunc forwards to fixture/port.Open"}
+	if got := load.FormatFindings(found); !slices.Equal(got, want) {
+		t.Errorf("the rule rejects %v, want %v", got, want)
+	}
+	if _, ok := getForwardedCall(pkgs[0], &ast.FuncDecl{Name: ast.NewIdent("Bodyless")}, func(string) bool { return true }); ok {
+		t.Error("bodyless FuncDecl should not be a forwarder")
+	}
+	if !isRepoPath(load.NumenRoot+"/libs/core/kernel") || isRepoPath("example.com/other") {
+		t.Error("isRepoPath mismatch")
 	}
 }
 
