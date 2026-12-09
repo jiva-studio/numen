@@ -14,7 +14,6 @@ import (
 
 var errRelayAway = errors.New("the relay did not answer")
 
-// newApprovedOffer is a link whose request waits for the sharer, over a relay that refuses the first sends.
 func newApprovedOffer(t *testing.T, failures int32) (*unitEnv, *offer, string) {
 	t.Helper()
 	owner, reader := newUnitPerson(t), newUnitPerson(t)
