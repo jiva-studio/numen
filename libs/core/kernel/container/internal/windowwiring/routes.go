@@ -78,7 +78,7 @@ func mountVaults(w *Routes, ports registry.Ports, readers vaultport.VaultReaders
 
 func MountSearch(w *Routes, session Search, searchDeps vaultwiring.TextSearch, lender *hostendpoint.Lender, clock vaultwiring.Clock, runs *searchquery.SearchRuns) {
 	status := editor.SearchTasks{Tasks: w.Page.Window}
-	finds := searchwiring.NewSearch(searchDeps, session.Index, session.Source.SearchSource, status.ReportWordsAlone, status.ClearWordsAlone)
+	finds := searchwiring.NewSearch(searchDeps, session.Index, session.Source.SearchSource, searchwiring.GetSourceStatus(status))
 	stats := search.NewStats(session.Index.ChunkVectors(), clock)
 	handler := windowsearch.NewHandler(
 		&w.Session.Runtime,
@@ -87,7 +87,7 @@ func MountSearch(w *Routes, session Search, searchDeps vaultwiring.TextSearch, l
 		searchcancel.NewSearches(clock),
 		windowsearch.IndexStats{Stats: stats, Source: session.Source.SearchSource},
 	)
-	access := searchwiring.BuildPluginSearch(searchDeps, session.Index, session.Source, status.ReportFloorError, stats).CreateAccess(runs)
+	access := searchwiring.BuildPluginSearch(searchDeps, session.Index, session.Source, status, stats).CreateAccess(runs)
 	lender.Update(func(l *hostendpoint.Lent) { l.Search = access })
 	w.Installation.Mount(editor.NewRoute(windowsearch.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }

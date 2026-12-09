@@ -4,8 +4,10 @@ import (
 	"context"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostsearch"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/theme"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/searchwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
@@ -82,7 +84,7 @@ func (c TestInstallation) Embedders(ctx context.Context) (EmbedderSources, func(
 }
 
 func (c TestInstallation) NewSearchOver(queries searchusecase.LexicalQueries, sources []searchusecase.Participant, errorHandler func(error)) searchusecase.Search {
-	return searchwiring.NewSearchOver(vaultwiring.NewTextSearch(indexPlanOf(c), c.machine.ResolvedCompute.Workers), queries, sources, errorHandler, nil)
+	return searchwiring.NewSearchOver(vaultwiring.NewTextSearch(indexPlanOf(c), c.machine.ResolvedCompute.Workers), queries, sources, searchusecase.SourceStatus{ReportFailure: errorHandler})
 }
 
 func (c TestInstallation) OpenGetSettings() *settings.Get {
@@ -152,7 +154,14 @@ func IndexTexts(c TestInstallation, db *Index, v domain.Vault) (indexing.Index, 
 }
 
 func NewSearch(c TestInstallation, db *Index, asking searchsourceport.Source, errorHandler func(error)) searchusecase.Search {
-	return searchwiring.NewSearch(vaultwiring.NewTextSearch(indexPlanOf(c), c.machine.ResolvedCompute.Workers), db, asking, errorHandler, nil)
+	return searchwiring.NewSearch(vaultwiring.NewTextSearch(indexPlanOf(c), c.machine.ResolvedCompute.Workers), db, asking, searchusecase.SourceStatus{ReportFailure: errorHandler})
+}
+
+// PluginSearch is the search the plugin host serves to plugins, over the search source given, reporting to the
+// task list of a window.
+func PluginSearch(c TestInstallation, db *Index, asking searchsourceport.Source, tasks editor.SearchTasks) hostsearch.Search {
+	plan := vaultwiring.NewTextSearch(indexPlanOf(c), c.machine.ResolvedCompute.Workers)
+	return searchwiring.BuildPluginSearch(plan, db, vaultwiring.SourceAccess{SearchSource: asking}, tasks, nil)
 }
 
 func FollowSetting(c TestInstallation) naming.FollowSetting {

@@ -136,7 +136,7 @@ func (c corpus) participants(model sourcefake.Embedder) []search.Participant {
 }
 
 func (c corpus) search(model sourcefake.Embedder) search.Search {
-	return search.New(c.db.ChunkSearch(), vaultreader.Readers{}, nil, c.participants(model), nil, nil)
+	return search.New(c.db.ChunkSearch(), vaultreader.Readers{}, nil, c.participants(model), search.SourceStatus{})
 }
 
 func getModel() searchsource.Description {
@@ -299,7 +299,7 @@ func TestAModelOutOfReachPreservesTheWordsToAnswer(t *testing.T) {
 	var errs []error
 	unreachable := outOfReach{why: errors.New("dial tcp: network is unreachable")}
 	finds := search.New(c.db.ChunkSearch(), vaultreader.Readers{}, nil, c.participants(unreachable),
-		func(err error) { errs = append(errs, err) }, nil)
+		search.SourceStatus{ReportFailure: func(err error) { errs = append(errs, err) }})
 
 	found, err := finds.Execute(ctx, c.first, "disorder", search.Parameters{})
 	if err != nil {
@@ -318,7 +318,7 @@ func TestACanceledSourcePreservesTheWordsToAnswer(t *testing.T) {
 	var reported error
 	source := outOfReach{why: context.Canceled}
 	finds := search.New(c.db.ChunkSearch(), vaultreader.Readers{}, nil, c.participants(source),
-		func(err error) { reported = err }, nil)
+		search.SourceStatus{ReportFailure: func(err error) { reported = err }})
 
 	found, err := finds.Execute(t.Context(), c.first, "disorder", search.Parameters{})
 	if err != nil || len(found) != 1 || !strings.Contains(found[0].Path, "Entropy") {
@@ -634,7 +634,7 @@ func TestASearchByWordsAnswersWhileTheSearchByMeaningWaitsForItsSource(t *testin
 	c := newCorpus(t)
 	var errs []error
 	model := opening{asked: make(chan struct{}, 1)}
-	finds := search.New(c.db.ChunkSearch(), vaultreader.Readers{}, nil, c.participants(model), func(err error) { errs = append(errs, err) }, nil)
+	finds := search.New(c.db.ChunkSearch(), vaultreader.Readers{}, nil, c.participants(model), search.SourceStatus{ReportFailure: func(err error) { errs = append(errs, err) }})
 
 	meaningCtx, cancelMeaning := context.WithCancel(t.Context())
 	meaning := make(chan error, 1)
@@ -679,7 +679,7 @@ func TestASourceThatAnswersAgainIsReportedAsAnswered(t *testing.T) {
 
 	var report []string
 	finds := search.New(c.db.ChunkSearch(), vaultreader.Readers{}, nil, c.participants(reconnecting{asked: new(int)}),
-		func(error) { report = append(report, "failed") }, func() { report = append(report, "answered") })
+		search.SourceStatus{ReportFailure: func(error) { report = append(report, "failed") }, ReportAnswered: func() { report = append(report, "answered") }})
 
 	for range 2 {
 		if _, err := finds.Execute(ctx, c.first, "disorder", search.Parameters{}); err != nil {
