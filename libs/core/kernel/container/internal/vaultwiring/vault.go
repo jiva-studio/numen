@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwatch"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/machine"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/trash"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
@@ -104,7 +105,7 @@ func CreateVaultUseCases(c Parts, registry vaultregistry.Ports, db *Index) Vault
 }
 
 func NewAddVault(identity vaultport.VaultIdentity, clock machineport.Clock, registry vaultregistry.Ports) vault.Add {
-	return vault.NewAdd(identity, registry.Vaults, registry.Lookup, registry.Saver, clock)
+	return vault.NewAdd(identity, registry.Vaults, registry.Lookup, registry.Saver, clock, machine.UserFolders{})
 }
 
 func GetProblems(problems check.ProblemQueries) *vault.GetProblems {

@@ -14,6 +14,7 @@ import (
 func TestEveryErrorCodeIsSavedFromOne(t *testing.T) {
 	for want, err := range map[v1.ErrorCode]error{
 		v1.ErrorCode_ERROR_CODE_UNREADABLE:     vaultdomain.ErrUnreadable,
+		v1.ErrorCode_ERROR_CODE_INVALID:        vaultdomain.ErrInvalidPath,
 		v1.ErrorCode_ERROR_CODE_VAULT_COPY:     vaultdomain.ErrCopy,
 		v1.ErrorCode_ERROR_CODE_VAULT_OVERLAPS: domain.ErrOverlaps,
 		v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS: vaultdomain.ErrNameTaken,

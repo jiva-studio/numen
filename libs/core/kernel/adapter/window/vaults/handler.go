@@ -210,6 +210,8 @@ func getErrorCode(err error) (v1.ErrorCode, bool) {
 	switch {
 	case errors.Is(err, vaultdomain.ErrUnreadable):
 		return v1.ErrorCode_ERROR_CODE_UNREADABLE, true
+	case errors.Is(err, vaultdomain.ErrInvalidPath):
+		return v1.ErrorCode_ERROR_CODE_INVALID, true
 	case errors.Is(err, vaultdomain.ErrCopy):
 		return v1.ErrorCode_ERROR_CODE_VAULT_COPY, true
 	case errors.Is(err, domain.ErrOverlaps):

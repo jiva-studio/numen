@@ -11,6 +11,11 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
+// HomeFolder locates the person's home folder on this machine.
+type HomeFolder interface {
+	GetHomeFolder() (string, error)
+}
+
 // Add registers a folder as a vault known to this installation: the folder is
 // given an identity that stays with it, then that identity is recorded here.
 // A folder is recognized after it moves by the identity it carries.
@@ -21,16 +26,17 @@ type Add struct {
 	lookup   vaultport.VaultLookup
 	saver    vaultport.VaultSaver
 	now      machineport.Clock
+	home     HomeFolder
 }
 
 // NewAdd is what turns a folder into a vault: what writes and reads the
-// identity the folder carries, the list this installation keeps, and when this
-// is happening, which the identity carries.
+// identity the folder carries, the list this installation keeps, when this
+// is happening, and where the person's home folder lives.
 func NewAdd(
 	identity vaultport.VaultIdentity, vaults vaultport.VaultList, lookup vaultport.VaultLookup, saver vaultport.VaultSaver,
-	now machineport.Clock,
+	now machineport.Clock, home HomeFolder,
 ) Add {
-	return Add{identity: identity, vaults: vaults, lookup: lookup, saver: saver, now: now}
+	return Add{identity: identity, vaults: vaults, lookup: lookup, saver: saver, now: now, home: home}
 }
 
 // Execute requires an absolute path. Resolving one against the process working
@@ -54,6 +60,9 @@ func (u Add) add(root, name, managedBy string) (domain.Vault, error) {
 	// One folder has one name here, whichever route reached it, and which
 	// routes lead to it is the machine's to say.
 	root = u.identity.GetName(root)
+	if err := u.checkPathAllowed(root); err != nil {
+		return domain.Vault{}, err
+	}
 	if err := u.identity.CheckReadable(root); err != nil {
 		return domain.Vault{}, domain.NewDetailError(fmt.Sprintf("%s cannot be read as a vault: %v", root, err), vaultdomain.ErrUnreadable, err)
 	}
@@ -101,6 +110,14 @@ func (u Add) add(root, name, managedBy string) (domain.Vault, error) {
 		return domain.Vault{}, err
 	}
 	return v, nil
+}
+
+func (u Add) checkPathAllowed(root string) error {
+	home, err := u.home.GetHomeFolder()
+	if err != nil {
+		return err
+	}
+	return vaultdomain.CheckVaultPath(root, u.identity.GetName(home))
 }
 
 func (u Add) checkNew(root, managedBy string) error {

@@ -59,10 +59,10 @@ func newRemoteFixture(t *testing.T) *remoteFixture {
 	t.Helper()
 	registry := registryAt(t)
 	clock := testsupport.GetMachine()
-	add := vaults.NewAdd(vaultreader.Identity{}, registry, registry, registry, clock)
-	provider := &fakeProvider{}
 	parent := t.TempDir()
 	user := fixedFolders{home: filepath.Join(parent, "home"), documents: filepath.Join(parent, "Documents")}
+	add := vaults.NewAdd(vaultreader.Identity{}, registry, registry, registry, clock, user)
+	provider := &fakeProvider{}
 	open := vaults.NewOpenRemoteVault(registry, registry, vaults.RemoteVaultPlaces{Paths: vaultfolder.Folders{}, Folders: vaultfolder.Folders{}, User: user}, add, provider, clock)
 	return &remoteFixture{t: t, registry: registry, provider: provider, parent: parent, open: open}
 }
