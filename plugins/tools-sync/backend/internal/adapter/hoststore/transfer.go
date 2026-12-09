@@ -63,17 +63,17 @@ type removalRecord struct {
 }
 
 type pausedRecord struct {
+	ID        string          `json:"id"`
 	Direction string          `json:"direction"`
 	Files     []removalRecord `json:"files"`
 	Tracked   int             `json:"tracked"`
 	CreatedAt time.Time       `json:"createdAt"`
+	Answer    *answerRecord   `json:"answer"`
 }
 
-type approvalRecord struct {
-	Direction string          `json:"direction"`
-	Choice    string          `json:"choice"`
-	Files     []removalRecord `json:"files"`
-	GivenAt   time.Time       `json:"givenAt"`
+type answerRecord struct {
+	Choice  string    `json:"choice"`
+	GivenAt time.Time `json:"givenAt"`
 }
 
 func toFileRecord(record transfer.FileRecord) fileRecord {
@@ -129,25 +129,23 @@ func fromRemovalRecord(record removalRecord) transfer.Removal {
 }
 
 func toPausedRecord(paused transfer.PausedRemovals) pausedRecord {
+	var answer *answerRecord
+	if paused.Answer != nil {
+		answer = &answerRecord{Choice: string(paused.Answer.Choice), GivenAt: paused.Answer.GivenAt}
+	}
 	return pausedRecord{
-		Direction: string(paused.Direction), Files: mapSlice(paused.Files, toRemovalRecord), Tracked: paused.Tracked, CreatedAt: paused.CreatedAt,
+		ID: paused.ID, Direction: string(paused.Direction), Files: mapSlice(paused.Files, toRemovalRecord), Tracked: paused.Tracked, CreatedAt: paused.CreatedAt,
+		Answer: answer,
 	}
 }
 
 func fromPausedRecord(record pausedRecord) transfer.PausedRemovals {
+	var answer *transfer.Answer
+	if record.Answer != nil {
+		answer = &transfer.Answer{Choice: transfer.Choice(record.Answer.Choice), GivenAt: record.Answer.GivenAt}
+	}
 	return transfer.PausedRemovals{
-		Direction: transfer.Direction(record.Direction), Files: mapSlice(record.Files, fromRemovalRecord), Tracked: record.Tracked, CreatedAt: record.CreatedAt,
-	}
-}
-
-func toApprovalRecord(approval transfer.Approval) approvalRecord {
-	return approvalRecord{
-		Direction: string(approval.Direction), Choice: string(approval.Choice), Files: mapSlice(approval.Files, toRemovalRecord), GivenAt: approval.GivenAt,
-	}
-}
-
-func fromApprovalRecord(record approvalRecord) transfer.Approval {
-	return transfer.Approval{
-		Direction: transfer.Direction(record.Direction), Choice: transfer.Choice(record.Choice), Files: mapSlice(record.Files, fromRemovalRecord), GivenAt: record.GivenAt,
+		ID: record.ID, Direction: transfer.Direction(record.Direction), Files: mapSlice(record.Files, fromRemovalRecord), Tracked: record.Tracked,
+		CreatedAt: record.CreatedAt, Answer: answer,
 	}
 }

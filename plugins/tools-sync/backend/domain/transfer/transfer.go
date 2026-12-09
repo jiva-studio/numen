@@ -192,12 +192,15 @@ type GuardInput struct {
 	Tracked    int
 }
 
-// PausedRemovals is the removals of one vault that wait for an answer, kept in the store of the plugin.
+// PausedRemovals is the removals of one vault that wait for an answer, kept in the store of the plugin together with
+// the answer once it is given. ID names this pause and its files, so an answer meant for another pause is refused.
 type PausedRemovals struct {
+	ID        string
 	Direction Direction
 	Files     []Removal
 	Tracked   int
 	CreatedAt time.Time
+	Answer    *Answer
 }
 
 // Choice is the answer of the person to paused removals.
@@ -210,13 +213,10 @@ const (
 	ChoiceKeep Choice = "keep"
 )
 
-// Approval is the answer of the person to a pause, kept until the next pass over the vault takes it. It holds for the
-// files the person was shown and for no others.
-type Approval struct {
-	Direction Direction
-	Choice    Choice
-	Files     []Removal
-	GivenAt   time.Time
+// Answer is the answer of the person to a pause. It holds for the files of the pause and for no others.
+type Answer struct {
+	Choice  Choice
+	GivenAt time.Time
 }
 
 // URLMargin is how long before its expiry a presigned URL is no longer used for a new request.

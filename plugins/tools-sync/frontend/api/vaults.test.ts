@@ -75,10 +75,10 @@ describe('the client of the vaults service', () => {
   it('resolves paused deletions for a vault', async () => {
     const { client, sent } = createClient(() => Response.json({}))
 
-    await client.resolveDeletions({ vaultId: 'v1', choice: 'keep' })
+    await client.resolveDeletions({ vaultId: 'v1', pauseId: 'p1', choice: 'keep' })
 
     expect(sent.map((one) => [one.url.split('/').at(-1), one.body])).toStrictEqual([
-      ['ResolveDeletions', { vaultId: 'v1', choice: 'keep' }],
+      ['ResolveDeletions', { vaultId: 'v1', pauseId: 'p1', choice: 'keep' }],
     ])
   })
 
@@ -112,7 +112,12 @@ describe('the fixtures of the vaults service', () => {
       state: 'connected',
       lastSyncedAt: '2026-11-23T12:00:00Z',
       conflictCount: 1,
-      pausedDeletions: { count: 5, tracked: 10, direction: 'send' },
+      pausedDeletions: {
+        id: '4f1c2a9e7b3d5608c1e2f3a4b5c6d7e8',
+        count: 5,
+        tracked: 10,
+        direction: 'send',
+      },
       remoteId: '00112233445566778899aabbccddeeff',
       syncing: true,
       syncedBytes: 1_932_735_283,
@@ -157,6 +162,7 @@ describe('the fixtures of the vaults service', () => {
   it('reads the ResolveDeletions fixture as ResolveDeletionsRequest', () => {
     expect(read('ResolveDeletions.request')).toStrictEqual({
       vaultId: '01JCX6Q4ZB3W8N2V7T5R9K1M0P',
+      pauseId: '4f1c2a9e7b3d5608c1e2f3a4b5c6d7e8',
       choice: 'keep',
     })
     expect(read('ResolveDeletions.response')).toStrictEqual({})

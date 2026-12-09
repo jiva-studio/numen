@@ -66,8 +66,11 @@ export function createVaultRemoval(options: VaultRemovalOptions) {
         pendingDelete.value = null
       },
       confirmDelete,
-      resolveDeletions: (vaultId: string, choice: DeletionsChoice): Promise<void> =>
-        finish(() => client.resolveDeletions({ vaultId, choice })),
+      resolveDeletions: (
+        vaultId: string,
+        pauseId: string,
+        choice: DeletionsChoice,
+      ): Promise<void> => finish(() => client.resolveDeletions({ vaultId, pauseId, choice })),
     },
   }
 }

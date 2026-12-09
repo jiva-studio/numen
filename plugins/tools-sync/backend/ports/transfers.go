@@ -51,19 +51,12 @@ type DownloadEntries interface {
 	WriteDownloads(ctx context.Context, id domain.VaultID, entries []transfer.DownloadEntry) error
 }
 
-// PausedStore keeps the removals of each vault that wait for an answer. ReadPending returns nil where nothing is
-// pending.
+// PausedStore keeps the removals of each vault that wait for an answer, with the answer once it is given. ReadPending
+// returns nil where nothing is pending. WritePending replaces the whole state in one write.
 type PausedStore interface {
 	ReadPending(ctx context.Context, id domain.VaultID) (*transfer.PausedRemovals, error)
 	WritePending(ctx context.Context, id domain.VaultID, state transfer.PausedRemovals) error
 	DeletePending(ctx context.Context, id domain.VaultID) error
-}
-
-// Approvals keeps the answers of the person to paused removals. ReadApproval returns nil where there is none.
-type Approvals interface {
-	ReadApproval(ctx context.Context, id domain.VaultID) (*transfer.Approval, error)
-	WriteApproval(ctx context.Context, id domain.VaultID, approval transfer.Approval) error
-	DeleteApproval(ctx context.Context, id domain.VaultID) error
 }
 
 // Device is the computer the plugin runs on.

@@ -298,7 +298,7 @@ func (c *Computer) WireDeps() assembly.PassDeps {
 }
 
 func (c *Computer) getDeletions() groups.Deletions {
-	return groups.Deletions{Pending: c.State, Approvals: c.State, Health: c.NewHealth(), Clock: c.Clock}
+	return groups.Deletions{Pending: c.State, Health: c.NewHealth(), Clock: c.Clock}
 }
 
 func (c *Computer) getUploads(revisions ports.RevisionHistory) groups.Uploads {
@@ -426,7 +426,7 @@ func (c *Computer) DetectDeps() localchanges.DetectDeps {
 }
 
 func (c *Computer) DeleteDeps() deletions.Deps {
-	return deletions.Deps{Pending: c.State, Approvals: c.State, Health: c.NewHealth(), Clock: c.Clock}
+	return deletions.Deps{Pending: c.State, Health: c.NewHealth(), Clock: c.Clock}
 }
 
 func (c *Computer) PreviewDeps() preview.Deps {

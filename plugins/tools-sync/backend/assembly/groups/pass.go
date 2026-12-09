@@ -82,10 +82,9 @@ func (g Passes) NewSyncVault(steps syncvault.Steps) *syncvault.SyncVault {
 
 // Deletions is what the pause before many removals and the answers of the person to it work with.
 type Deletions struct {
-	Pending   ports.PausedStore
-	Approvals ports.Approvals
-	Health    ports.Health
-	Clock     ports.Clock
+	Pending ports.PausedStore
+	Health  ports.Health
+	Clock   ports.Clock
 }
 
 // NewGuard returns the guard of removals the steps of a pass ask.
@@ -99,7 +98,7 @@ func (g Deletions) NewResolveDeletions() *deletions.ResolveDeletions {
 }
 
 func (g Deletions) getDeps() deletions.Deps {
-	return deletions.Deps{Pending: g.Pending, Approvals: g.Approvals, Health: g.Health, Clock: g.Clock}
+	return deletions.Deps{Pending: g.Pending, Health: g.Health, Clock: g.Clock}
 }
 
 // Changes is what reading the changes of a vault on this device works with. Absences keeps the files missed before

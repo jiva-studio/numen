@@ -51,7 +51,7 @@ const DELETE_ITEM: MenuItem = { id: 'delete', text: words.deleteCloudItem, group
 const SYNC_ITEM: MenuItem = { id: 'sync', text: words.syncToDevice }
 const CLOUD_ITEMS: readonly MenuItem[] =
   props.getVault === undefined ? [DELETE_ITEM] : [SYNC_ITEM, DELETE_ITEM]
-const pendingRemoval = ref<{ id: string; name: string } | null>(null)
+const pendingRemoval = ref<{ id: string; pauseId: string; name: string } | null>(null)
 const hasProblem = computed(() => error.value !== '' && status.value !== 'error')
 
 /* --------------------------------- Hooks ---------------------------------- */
@@ -66,12 +66,12 @@ onUnmounted(() => {
 })
 
 /* -------------------------------- Handlers -------------------------------- */
-function onResolve(vaultId: string, choice: 'remove' | 'keep'): void {
-  resolveDeletions(vaultId, choice).catch(report)
+function onResolve(vaultId: string, pauseId: string, choice: 'remove' | 'keep'): void {
+  resolveDeletions(vaultId, pauseId, choice).catch(report)
 }
 
-function onAskRemove(id: string, name: string): void {
-  pendingRemoval.value = { id, name }
+function onAskRemove(id: string, pauseId: string, name: string): void {
+  pendingRemoval.value = { id, pauseId, name }
 }
 
 function onCancelRemove(): void {
@@ -81,7 +81,7 @@ function onCancelRemove(): void {
 function onConfirmRemove(): void {
   const removal = pendingRemoval.value
   pendingRemoval.value = null
-  if (removal !== null) onResolve(removal.id, 'remove')
+  if (removal !== null) onResolve(removal.id, removal.pauseId, 'remove')
 }
 
 function onChooseCloud(row: CloudRow, itemId: string): void {
@@ -150,10 +150,14 @@ function report(failure: unknown): void {
         >
           <template #actions>
             <template v-if="row.canResolve">
-              <Button variant="outline" size="small" @click="onAskRemove(row.id, row.name)">
+              <Button
+                variant="outline"
+                size="small"
+                @click="onAskRemove(row.id, row.pauseId, row.name)"
+              >
                 {{ words.removeFiles }}
               </Button>
-              <Button variant="ghost" size="small" @click="onResolve(row.id, 'keep')">
+              <Button variant="ghost" size="small" @click="onResolve(row.id, row.pauseId, 'keep')">
                 {{ words.keepFiles }}
               </Button>
             </template>

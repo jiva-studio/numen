@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
@@ -292,9 +293,7 @@ func TestPullChanges_RemovesTheFilesOnceThePersonConfirmsTheRemoval(t *testing.T
 	}
 	p.remove(t, records...)
 	p.pull(t, trustAll)
-	if _, err := deletions.NewResolveDeletions(p.b.DeleteDeps()).Execute(t.Context(), target, transfer.ChoiceRemove); err != nil {
-		t.Fatal(err)
-	}
+	resolveDeletions(t, p.b, target, transfer.ChoiceRemove)
 
 	p.pull(t, trustAll)
 
@@ -323,9 +322,7 @@ func TestPullChanges_KeepsTheFilesWhenThePersonKeepsThemAndSendsThemAsEdits(t *t
 	}
 	removals := p.remove(t, records...)
 	p.pull(t, trustAll)
-	if _, err := deletions.NewResolveDeletions(p.b.DeleteDeps()).Execute(t.Context(), target, transfer.ChoiceKeep); err != nil {
-		t.Fatal(err)
-	}
+	resolveDeletions(t, p.b, target, transfer.ChoiceKeep)
 
 	p.pull(t, trustAll)
 
@@ -610,5 +607,16 @@ func TestPullChanges_PlacesAFileRenamedAndChangedOnAnotherComputerAtItsNewPathWi
 	}
 	if got := p.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure); got != committed {
 		t.Errorf("commits grew from %d to %d after the rename", committed, got)
+	}
+}
+
+func resolveDeletions(t *testing.T, c *synctest.Computer, id domain.VaultID, choice transfer.Choice) {
+	t.Helper()
+	pending, err := c.State.ReadPending(t.Context(), id)
+	if err != nil || pending == nil {
+		t.Fatalf("pending = %+v (%v), want a pause to answer", pending, err)
+	}
+	if _, err := deletions.NewResolveDeletions(c.DeleteDeps()).Execute(t.Context(), id, pending.ID, choice); err != nil {
+		t.Fatal(err)
 	}
 }
