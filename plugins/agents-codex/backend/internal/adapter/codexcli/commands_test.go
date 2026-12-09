@@ -50,6 +50,35 @@ func TestTheModelIsOmittedWhenTheRequestAsksForTheDefault(t *testing.T) {
 	}
 }
 
+func TestMakeToolsCommandTurnsOffTheShell(t *testing.T) {
+	cmd := Commands{}.MakeToolsCommand(task.Spec{
+		Program:  "/opt/codex",
+		Prompt:   "summarize the note",
+		ToolsURL: "http://127.0.0.1:4100/mcp",
+	})
+
+	if slices.Contains(cmd.Args, "--dangerously-bypass-approvals-and-sandbox") {
+		t.Errorf("tools command bypasses approvals and sandbox: %v", cmd.Args)
+	}
+	joined := "\n" + strings.Join(cmd.Args, "\n") + "\n"
+	for _, want := range []string{
+		"--skip-git-repo-check",
+		"--ignore-user-config",
+		"--sandbox\nread-only",
+		"-c\n" + `mcp_servers.numen.url="http://127.0.0.1:4100/mcp"`,
+		"-c\n" + `mcp_servers.numen.bearer_token_env_var="NUMEN_TOKEN"`,
+	} {
+		if !strings.Contains(joined, "\n"+want+"\n") {
+			t.Errorf("tools command missing %q in %v", want, cmd.Args)
+		}
+	}
+	for _, feature := range getDisabledFeatures() {
+		if !strings.Contains(joined, "\n--disable\n"+feature+"\n") {
+			t.Errorf("tools command missing --disable %s in %v", feature, cmd.Args)
+		}
+	}
+}
+
 func TestTheToolsCommandNamesNoMCPServerWithoutAToolsURL(t *testing.T) {
 	cmd := Commands{}.MakeToolsCommand(task.Spec{Program: "/custom/bin/codex", Prompt: "hi"})
 

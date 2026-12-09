@@ -34,14 +34,18 @@ func resolveProgram(program string) string {
 }
 
 // MakeToolsCommand returns the command of a run that may call the tools of the server of the spec. The
-// program runs without approvals or a sandbox, reads the token of the server from NUMEN_TOKEN and the
-// prompt on its standard input, and continues the thread of the spec.
+// program runs in a read-only sandbox with user config ignored and Codex's own tools disabled, reads
+// the token of the server from NUMEN_TOKEN and the prompt on its standard input, and continues the
+// thread of the spec.
 func (Commands) MakeToolsCommand(spec task.Spec) task.Command {
 	args := []string{
 		"exec",
 		"--json",
-		"--dangerously-bypass-approvals-and-sandbox",
+		"--skip-git-repo-check",
+		"--ignore-user-config",
+		"--sandbox", "read-only",
 	}
+	args = appendDisabledFeatures(args)
 	if spec.ToolsURL != "" {
 		mcpURL := fmt.Sprintf(`mcp_servers.numen.url=%q`, spec.ToolsURL)
 		args = append(args, "-c", mcpURL, "-c", `mcp_servers.numen.bearer_token_env_var="NUMEN_TOKEN"`)
@@ -71,14 +75,19 @@ func (Commands) MakeAnswerCommand(spec task.Spec) (task.Command, error) {
 	if !spec.IsKept {
 		args = append(args, "--ephemeral")
 	}
-	for _, feature := range getDisabledFeatures() {
-		args = append(args, "--disable", feature)
-	}
+	args = appendDisabledFeatures(args)
 	args = appendPromptArguments(appendModelArguments(args, spec), spec)
 	return task.Command{
 		Path: resolveProgram(spec.Program), Args: args, Dir: dir, Env: nil, Token: "", Stdin: spec.Prompt,
 		Release: func() error { return os.RemoveAll(dir) },
 	}, nil
+}
+
+func appendDisabledFeatures(args []string) []string {
+	for _, feature := range getDisabledFeatures() {
+		args = append(args, "--disable", feature)
+	}
+	return args
 }
 
 func appendPromptArguments(args []string, spec task.Spec) []string {
