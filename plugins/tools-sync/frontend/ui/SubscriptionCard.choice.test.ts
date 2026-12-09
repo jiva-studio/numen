@@ -291,7 +291,7 @@ const buyThroughChoice = async (afterChoice: SubscriptionResponse) => {
   expectDialogOpen()
   await answerRead(3, afterChoice)
   await vi.waitFor(() => {
-    expect(client.listPlans).toHaveBeenCalledTimes(2)
+    expect(client.listPlans).toHaveBeenCalledOnce()
     expect(findTile('10 GB')).not.toBeNull()
   })
   expectDialogOpen()
@@ -302,7 +302,7 @@ const buyThroughChoice = async (afterChoice: SubscriptionResponse) => {
 }
 
 describe('SubscriptionCard while Choose a plan records the choice of Numen Sync', () => {
-  it('keeps the dialog and the picked plan when the plans load again on a new identity, and buys the plan picked', async () => {
+  it('keeps the dialog and the picked plan when a read asked before the choice answers late, and buys the plan picked', async () => {
     const client = await buyThroughChoice(CHOSEN_WITHOUT_SUBSCRIPTION)
 
     expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plan-10')
