@@ -17,7 +17,6 @@ const PLAN_TILE = /^\d+ GB$/
 const PLANS_PROBLEM = /^(The sync server sells no plans\.|The plans could not be loaded: .+)$/
 const SUBSCRIBE = 'Subscribe'
 const CHANGE_PLAN = 'Change plan'
-const MORE_ACTIONS = 'More actions'
 const MONTHLY = 'monthly'
 const CURRENT_PLAN = 'Current plan'
 const SWITCH_QUESTION = /^Switch to .+\?$/
@@ -196,18 +195,13 @@ export class SubscriptionDriver {
     await expect(card.getByRole('button', { name: CHOOSE })).toHaveCount(0)
   }
 
-  private async openChangeAction(card: Locator): Promise<Locator> {
-    const more = card.getByRole('button', { name: MORE_ACTIONS, exact: true })
-    await expect(more).toBeVisible({ timeout: SUBSCRIPTION_LIMIT_MS })
-    await more.click()
-    const menu = this.scenario.page.getByRole('menu', { name: MORE_ACTIONS, exact: true })
-    await expect(menu).toBeVisible()
-    return menu.getByRole('menuitem', { name: CHANGE_PLAN, exact: true })
+  private getChangeAction(card: Locator): Locator {
+    return card.getByRole('button', { name: CHANGE_PLAN, exact: true })
   }
 
   private async openChangeItem(card: Locator, name: string): Promise<Locator> {
     const gigabytes = await getGigabytes(name)
-    await (await this.openChangeAction(card)).click({ timeout: SUBSCRIPTION_LIMIT_MS })
+    await this.getChangeAction(card).click({ timeout: SUBSCRIPTION_LIMIT_MS })
     const plans = this.scenario.page.getByRole('dialog', { name: CHANGE_PLAN, exact: true })
     return plans.getByRole('button', { name: getPlanItemPattern(gigabytes) })
   }
@@ -223,9 +217,7 @@ export class SubscriptionDriver {
 
   async expectNoChangeAction(): Promise<void> {
     const card = this.getCard(await this.showPage())
-    const action = await this.openChangeAction(card)
-    await expect(action).toHaveCount(0)
-    await this.scenario.page.keyboard.press('Escape')
+    await expect(this.getChangeAction(card)).toHaveCount(0)
   }
 
   /** Expects "Change plan" of the card to mark the plan of a name as the current plan. */
@@ -264,7 +256,7 @@ export class SubscriptionDriver {
     await expect(question).toHaveCount(0)
   }
 
-  /** Changes the plan from the menu of the card, confirms the switch and waits until the card shows the plan of the name. */
+  /** Changes the plan from the header of the card, confirms the switch and waits until the card shows the plan of the name. */
   async changePlan(name: string): Promise<void> {
     await this.chooseChange(name)
     await this.confirmChange(name)

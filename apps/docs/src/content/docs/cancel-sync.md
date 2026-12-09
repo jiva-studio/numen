@@ -8,7 +8,7 @@ Numen Sync is paid through Creem, which takes the payment and keeps the subscrip
 ## In the app
 
 1. Open the settings and go to **Identity and licenses**.
-2. On the card **Numen Sync**, open the **...** menu and choose **Manage subscription**. The Creem customer portal opens in your browser.
+2. On the card **Numen Sync**, choose **Manage subscription** in the card header. The Creem customer portal opens in your browser.
 3. Cancel the subscription in the portal.
 
 The card shows the new state the next time it asks the sync server.

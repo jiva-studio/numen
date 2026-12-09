@@ -3,12 +3,13 @@
  * What the Numen Sync card shows with no subscription: in the middle an icon, what the plugin does, and two links,
  * "Choose a plan" and "I have a key", that open the dialog of the plans and the dialog of the license key. The
  * dialogs go with this view: once a subscription starts the card drops the view and both dialogs close. Choose a plan
- * emits open-plans, so the card can ask for plans it does not know yet; the dialog shows them as they load.
+ * emits open-plans, so the card can ask for plans it does not know yet; the dialog shows them as they load. The plan
+ * picked in it is a model, so the card keeps it while this view is drawn again.
  */
 import { ref } from 'vue'
 import { CloudSync } from '@lucide/vue'
 import { EmptyBlock } from '@numen/ui'
-import type { PlanOffer } from '../lib/subscriptionView'
+import { RECOMMENDED_PICK, type PlanOffer, type PlanPick } from '../lib/subscriptionView'
 import { WORDS as words } from '../words'
 import BuyPlanDialog from './BuyPlanDialog.vue'
 import LinkKeyDialog from './LinkKeyDialog.vue'
@@ -18,6 +19,7 @@ defineProps<SubscribeStartProps>()
 
 const typedKey = defineModel<string>('typedKey', { required: true })
 const isChoosingPlan = defineModel<boolean>('isChoosingPlan', { default: false })
+const pick = defineModel<PlanPick>('pick', { default: () => RECOMMENDED_PICK })
 
 const emit = defineEmits<{
   (event: 'buy', offer: PlanOffer): void
@@ -29,6 +31,7 @@ const emit = defineEmits<{
 const isLinkingKey = ref(false)
 
 function onOpenPlans(): void {
+  pick.value = RECOMMENDED_PICK
   isChoosingPlan.value = true
   emit('open-plans')
 }
@@ -66,7 +69,8 @@ function onBuy(offer: PlanOffer): void {
       </p>
     </div>
     <BuyPlanDialog
-      v-if="isChoosingPlan && canChoosePlan"
+      v-if="isChoosingPlan"
+      v-model:pick="pick"
       :offers="offers"
       :saving="saving"
       :problem="plansProblem"

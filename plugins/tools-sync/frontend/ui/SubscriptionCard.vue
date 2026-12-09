@@ -4,14 +4,19 @@
  * there has never been a subscription, says what Numen Sync does and opens the dialog of the plans or the dialog of
  * the license key from its two links; the plans that buy one on a click when a subscription ended; and the
  * rows of the plan, the end of the paid period and the space used with the actions to change or manage
- * it in the menu "..." when there is. "Change plan" opens the plans, and a plan chosen there is changed to only
+ * it in the card header when there is. "Change plan" opens the plans, and a plan chosen there is changed to only
  * after the person confirms the switch. While a payment is awaited, a layer over the rows keeps them in place, says so and offers to
  * stop waiting.
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { ServerOff, Settings, TriangleAlert, UserRound } from '@lucide/vue'
 import { Button, CardAction, EmptyBlock, IslandCard, Spinner } from '@numen/ui'
-import { getOfferLine, type PlanOffer } from '../lib/subscriptionView'
+import {
+  getOfferLine,
+  RECOMMENDED_PICK,
+  type PlanOffer,
+  type PlanPick,
+} from '../lib/subscriptionView'
 import { useSubscription } from '../model/subscription'
 import { WORDS as words } from '../words'
 import AccountActions from './AccountActions.vue'
@@ -48,21 +53,26 @@ const canChangeAccount = computed(
 )
 
 /**
- * No subscription yet, or Numen Sync not chosen on this device: the card shows what Numen Sync does and the two links in
- * place of the plans and the key field.
- */
-const isStart = computed(
-  () =>
-    status.value === 'ready' &&
-    (session.account.phase.value === 'none' || !isSyncChosen.value) &&
-    (canChoosePlan.value || canLinkKey.value),
-)
-
-/**
  * The dialog of the plans stays open when the server turns out to be away while it loads, so it says why it has no plans.
  * A subscription that starts closes it.
  */
 const isChoosingPlan = ref(false)
+
+/**
+ * No subscription yet, or Numen Sync not chosen on this device: the card shows what Numen Sync does and the two links in
+ * place of the plans and the key field. It stays while the dialog of the plans is open, so the choice of Numen Sync it
+ * records, an ended subscription it reveals or plans that load again do not swap the dialog for the plan rows.
+ */
+const isStart = computed(
+  () =>
+    status.value === 'ready' &&
+    ((isChoosingPlan.value && session.account.phase.value !== 'active') ||
+      ((session.account.phase.value === 'none' || !isSyncChosen.value) &&
+        (canChoosePlan.value || canLinkKey.value))),
+)
+
+/** The plan picked in the dialog of the plans, kept here so it outlives the dialog drawn again while it is open. */
+const planPick = ref<PlanPick>(RECOMMENDED_PICK)
 const isChoosingAway = computed(
   () => isChoosingPlan.value && !isStart.value && status.value === 'unreachable',
 )
@@ -169,6 +179,7 @@ function onOpenPage(url: string): void {
         v-else-if="isStart"
         v-model:typed-key="typedKey"
         v-model:is-choosing-plan="isChoosingPlan"
+        v-model:pick="planPick"
         :can-choose-plan="canChoosePlan"
         :can-link-key="canLinkKey"
         :offers="buyOffers"
@@ -254,6 +265,7 @@ function onOpenPage(url: string): void {
     </div>
     <BuyPlanDialog
       v-if="isChoosingAway"
+      v-model:pick="planPick"
       :offers="[]"
       :saving="saving"
       :problem="plansProblem === '' ? words.serverAway : plansProblem"
