@@ -300,13 +300,12 @@ func TestRunSyncPassesOnAChangeOfFilesOnlyAfterTheRetryAfterOfTheServer(t *testi
 	}
 }
 
-func TestRunSyncWaitsTheLongestRetryAfterOfEveryVaultTheServerLimited(t *testing.T) {
+func TestRunSyncWaitsTheRetryAfterOfALimitedVaultAfterAVaultThatFailedOtherwise(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		first error
 	}{
 		{"after a vault that failed otherwise", errors.New("disk full")},
-		{"after a vault with a shorter wait", sessiondomain.RateLimitedError{RetryAfter: time.Minute, Cause: errors.New("too many requests")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newRunFixture()

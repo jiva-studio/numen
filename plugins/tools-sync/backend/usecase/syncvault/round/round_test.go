@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -299,3 +300,25 @@ func TestRoundPassAllAndPassOne(t *testing.T) {
 	})
 }
 
+func TestPassAll_StopsAtTheFirstVaultTheServerLimits(t *testing.T) {
+	f := newRoundFixture()
+	f.host.Vaults = []domain.Vault{{ID: "v1", Name: "Journal"}, {ID: "v2", Name: "Lectures"}}
+	f.links.Links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
+	f.links.Links["v2"] = vaultlink.Link{RemoteVaultID: "r2"}
+	var passed []domain.VaultID
+	f.pass.Run = func(_ context.Context, id domain.VaultID) error {
+		passed = append(passed, id)
+		return sessiondomain.RateLimitedError{RetryAfter: 4 * time.Minute, Cause: errors.New("too many calls")}
+	}
+
+	if _, err := f.uc.PassAll(t.Context(), true); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(passed) != 1 || passed[0] != "v1" {
+		t.Errorf("passes = %v, want [v1]: the server limits the account, not the vault", passed)
+	}
+	if got := f.uc.GetRetryAfter(); got != 4*time.Minute {
+		t.Errorf("retry after = %v, want 4m", got)
+	}
+}
