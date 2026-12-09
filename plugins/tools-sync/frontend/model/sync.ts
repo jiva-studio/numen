@@ -53,8 +53,7 @@ export function createSyncState(store: Pick<StatusStore, 'change'>): SyncState {
   const connected = computed(() => getConnectedVaults(store.change.value))
   const isReachable = computed(() => store.change.value?.status.isReachable === true)
   const reason = computed(
-    () =>
-      store.change.value?.status.items.find((item) => item.key === NOT_SYNCING_KEY)?.text ?? '',
+    () => store.change.value?.status.items.find((item) => item.key === NOT_SYNCING_KEY)?.text ?? '',
   )
   const isSyncing = computed(
     () => isReachable.value && (connected.value ?? []).some((vault) => vault.syncing),
