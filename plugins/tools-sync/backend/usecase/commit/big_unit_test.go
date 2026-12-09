@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -31,16 +32,16 @@ type memBlob struct {
 	done      []int
 }
 
-// memMultipart keeps multipart uploads as the sync server does and drops the connection after a set number of parts.
+// memMultipart keeps multipart uploads as the sync server does and drops the connection of every upload of one part.
 type memMultipart struct {
+	mu           sync.Mutex
 	blobs        map[string]*memBlob
 	reservations int
 	puts         []int
-	partsLeft    int
-	isDropping   bool
+	droppedPart  int
 }
 
-func (m *memMultipart) dropAfter(parts int) { m.partsLeft, m.isDropping = parts, true }
+func (m *memMultipart) dropPart(number int) { m.droppedPart = number }
 
 func (m *memMultipart) Start(_ context.Context, vault []byte, storedSize int64) (transfer.Upload, error) {
 	m.reservations++
@@ -59,11 +60,11 @@ func (m *memMultipart) Resume(_ context.Context, vault, blob []byte) (transfer.U
 }
 
 func (m *memMultipart) PutPart(_ context.Context, up transfer.Upload, number int, _ []byte) error {
-	if m.isDropping && m.partsLeft == 0 {
-		m.isDropping = false
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if number == m.droppedPart {
 		return errConnectionDropped
 	}
-	m.partsLeft--
 	held, ok := m.blobs[string(up.Blob)]
 	if !ok {
 		return transfer.ErrUploadGone
@@ -120,22 +121,23 @@ func newVideo(path string, size int) *memFile {
 
 func TestBigUploadOfANewFileResumesAfterAnInterruption(t *testing.T) {
 	h := newBatchHarness()
-	server := &memMultipart{blobs: map[string]*memBlob{}, reservations: 0, puts: nil, partsLeft: 0, isDropping: false}
+	server := &memMultipart{blobs: map[string]*memBlob{}, reservations: 0, puts: nil, droppedPart: 0}
 	entries := &memUploadEntries{entries: nil}
 	video := newVideo("Videos/Trip.bin", 65<<20)
 	h.run.deps.Uploads = upload.NewUploadFile(upload.Deps{
-		Uploads: server, Cipher: blobseal.Cipher{}, Entries: entries, Crypto: h.crypto, Host: &memHost{Host: nil, file: video}, Random: rand.Reader, Digests: digest.Sha256{},
+		Uploads: server, Cipher: blobseal.New(), Entries: entries, Crypto: h.crypto, Host: &memHost{Host: nil, file: video}, Random: rand.Reader, Digests: digest.Sha256{},
 	})
 	file := transfer.File{Path: video.stat.Path, ModifiedAt: video.stat.ModTime.UnixNano(), Stat: &video.stat}
 	input := ports.CommitInput{VaultID: memVault, Vault: h.run.in.Vault, Files: []transfer.File{file}}
 	use := NewCommitRevisions(h.run.deps)
 
 	for attempt := 1; attempt <= 2; attempt++ {
-		server.dropAfter(2)
+		server.dropPart(3)
 		if _, err := use.Execute(t.Context(), input); !errors.Is(err, errConnectionDropped) {
 			t.Fatalf("attempt %d: err = %v, want the dropped connection", attempt, err)
 		}
 	}
+	server.dropPart(0)
 	if len(entries.entries) != 1 {
 		t.Errorf("upload entries after two interrupted uploads of one new file = %d, want 1", len(entries.entries))
 	}
@@ -147,8 +149,9 @@ func TestBigUploadOfANewFileResumesAfterAnInterruption(t *testing.T) {
 	if len(outcomes) != 1 || outcomes[0].Status != transfer.Committed {
 		t.Fatalf("outcomes = %+v, want one committed", outcomes)
 	}
+	slices.Sort(server.puts)
 	if want := []int{1, 2, 3, 4, 5}; !slices.Equal(server.puts, want) {
-		t.Errorf("parts sent over three attempts = %v, want %v: each attempt started the upload from the beginning", server.puts, want)
+		t.Errorf("parts sent over three attempts = %v, want %v: each part sent once", server.puts, want)
 	}
 	if server.reservations != 1 {
 		t.Errorf("multipart reservations = %d, want the one reservation kept over the interruptions", server.reservations)
@@ -163,10 +166,10 @@ func TestBigUploadOfANewFileResumesAfterAnInterruption(t *testing.T) {
 
 func TestBigUploadReportsAStaleEpochWhenTheServerRefusesTheEpochOfTheShare(t *testing.T) {
 	h := newBatchHarness()
-	server := &memMultipart{blobs: map[string]*memBlob{}, reservations: 0, puts: nil, partsLeft: 0, isDropping: false}
+	server := &memMultipart{blobs: map[string]*memBlob{}, reservations: 0, puts: nil, droppedPart: 0}
 	video := newVideo("Videos/Trip.bin", 65<<20)
 	h.run.deps.Uploads = upload.NewUploadFile(upload.Deps{
-		Uploads: server, Cipher: blobseal.Cipher{}, Entries: &memUploadEntries{entries: nil}, Crypto: h.crypto, Host: &memHost{Host: nil, file: video}, Random: rand.Reader, Digests: digest.Sha256{},
+		Uploads: server, Cipher: blobseal.New(), Entries: &memUploadEntries{entries: nil}, Crypto: h.crypto, Host: &memHost{Host: nil, file: video}, Random: rand.Reader, Digests: digest.Sha256{},
 	})
 	h.revisions.commitFn = func(_ int, _ []byte, revisions []*note.Revision) (note.CommitResult, error) {
 		return note.CommitResult{IsCommitted: false, Conflicts: []note.RevisionConflict{{FileID: revisions[0].FileID, Kind: note.ConflictShareEpoch}}}, nil
@@ -188,11 +191,11 @@ func TestBigUploadReportsAStaleEpochWhenTheServerRefusesTheEpochOfTheShare(t *te
 
 func TestBigUploadOfANewFileDropsItsUploadWhenThePathIsTaken(t *testing.T) {
 	h := newBatchHarness()
-	server := &memMultipart{blobs: map[string]*memBlob{}, reservations: 0, puts: nil, partsLeft: 0, isDropping: false}
+	server := &memMultipart{blobs: map[string]*memBlob{}, reservations: 0, puts: nil, droppedPart: 0}
 	entries := &memUploadEntries{entries: nil}
 	video := newVideo("Videos/Trip.bin", 65<<20)
 	h.run.deps.Uploads = upload.NewUploadFile(upload.Deps{
-		Uploads: server, Cipher: blobseal.Cipher{}, Entries: entries, Crypto: h.crypto, Host: &memHost{Host: nil, file: video}, Random: rand.Reader, Digests: digest.Sha256{},
+		Uploads: server, Cipher: blobseal.New(), Entries: entries, Crypto: h.crypto, Host: &memHost{Host: nil, file: video}, Random: rand.Reader, Digests: digest.Sha256{},
 	})
 	h.revisions.commitFn = func(_ int, _ []byte, revisions []*note.Revision) (note.CommitResult, error) {
 		return note.CommitResult{IsCommitted: false, Conflicts: []note.RevisionConflict{{FileID: revisions[0].FileID, Kind: note.ConflictPathTaken, ExistingFileID: []byte("other-file-id-16")}}}, nil

@@ -15,6 +15,10 @@ import (
 
 var errBlobAddress = errors.New("the sync server sent a storage address that Numen does not use")
 
+// blobIdleConnections is how many connections to the storage stay open between transfers: at least as many as the
+// plugin runs at once, so a transfer does not start a new TLS handshake.
+const blobIdleConnections = 16
+
 // NewBlobHTTPClient returns the client that moves blobs over the presigned addresses of the server at
 // serverAddress. It sends to https addresses only, and to http only on a loopback host when the server is
 // on one; timeout is the time a transfer may stand still, and an upload also ends after a minute and the time its size takes at 64 KiB/s, at most an hour; it never connects to a loopback, private, link-local or carrier-grade address unless the server
@@ -36,6 +40,9 @@ func NewBlobHTTPClientWithTimers(serverAddress string, timeout time.Duration, ti
 		ForceAttemptHTTP2:     true,
 		TLSHandshakeTimeout:   timeout,
 		ResponseHeaderTimeout: timeout,
+		MaxIdleConns:          blobIdleConnections,
+		MaxIdleConnsPerHost:   blobIdleConnections,
+		IdleConnTimeout:       90 * time.Second,
 	}
 	guarded := guardTransport{next: transport, isLocal: isLocal}
 	return &http.Client{Transport: progressTransport{next: guarded, idle: timeout, timers: timers}, CheckRedirect: refuseRedirect}

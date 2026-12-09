@@ -5,10 +5,13 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"io"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/blobcipher"
@@ -425,5 +428,138 @@ func TestDownloadFile_APassKeepsTheStagedFileOfAFetchOnDemandThatIsInFlight(t *t
 
 	if _, isThere := w.getStagedSize(t, "fetch-0bad.part"); !isThere {
 		t.Error("the pass swept the staged file that a fetch on demand holds")
+	}
+}
+
+type pausedBlobs struct {
+	ports.BlobReader
+	after   int64
+	reached chan struct{}
+	release chan struct{}
+	opened  atomic.Int32
+}
+
+func (p *pausedBlobs) OpenBlob(ctx context.Context, vault, blob []byte, from int64) (io.ReadCloser, error) {
+	body, err := p.BlobReader.OpenBlob(ctx, vault, blob, from)
+	if err != nil || p.opened.Add(1) > 1 {
+		return body, err
+	}
+	return &pausedBody{ReadCloser: body, left: p.after, reached: p.reached, release: p.release}, nil
+}
+
+type pausedBody struct {
+	io.ReadCloser
+	left    int64
+	reached chan struct{}
+	release chan struct{}
+}
+
+func (b *pausedBody) Read(p []byte) (int, error) {
+	if b.left == 0 {
+		close(b.reached)
+		<-b.release
+		b.left = -1
+	}
+	if b.left > 0 && int64(len(p)) > b.left {
+		p = p[:b.left]
+	}
+	n, err := b.ReadCloser.Read(p)
+	if b.left > 0 {
+		b.left -= int64(n)
+	}
+	return n, err
+}
+
+func TestDownloadFile_TwoDownloadsOfOneFile_TakeTurnsAndStageTheFile(t *testing.T) {
+	w := newWorld(t)
+	wired := w.p.B.WireDeps()
+	paused := &pausedBlobs{BlobReader: wired.Downloads.Blobs, after: 3 << 20, reached: make(chan struct{}), release: make(chan struct{}), opened: atomic.Int32{}}
+	wired.Downloads.Blobs = paused
+	w.use = wired.Downloads.NewDownloads()
+	stored, meta, source := w.publishBig(t, "Videos/Trip.bin", 5)
+	input := w.input(stored, meta)
+	first := make(chan error, 1)
+	go func() {
+		_, err := w.use.Execute(t.Context(), input)
+		first <- err
+	}()
+	<-paused.reached
+	second := make(chan error, 1)
+	go func() {
+		_, err := w.use.Execute(t.Context(), input)
+		second <- err
+	}()
+
+	for range 200 {
+		if paused.opened.Load() > 1 {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	isOverlapped := paused.opened.Load() > 1
+	close(paused.release)
+
+	if isOverlapped {
+		t.Error("the second download of the file read the blob while the first one wrote the staged file")
+	}
+	for _, done := range []chan error{first, second} {
+		if err := <-done; err != nil {
+			t.Errorf("a download of the file failed: %v", err)
+		}
+	}
+	staged := w.p.B.ReadStoreFile(t, synctest.SecondVault, note.GetStoredName(input.FileID))
+	if note.Hash(staged) != source.GetStat().Hash {
+		t.Error("the staged file is not the file")
+	}
+}
+
+type heldAbsent struct {
+	ports.Absent
+	reached chan struct{}
+	release chan struct{}
+}
+
+func (a heldAbsent) ListAbsentFiles(ctx context.Context) ([]host.AbsentFile, error) {
+	close(a.reached)
+	<-a.release
+	return a.Absent.ListAbsentFiles(ctx)
+}
+
+type heldAbsentHost struct {
+	ports.Host
+	absent heldAbsent
+}
+
+func (h heldAbsentHost) GetAbsent(id domain.VaultID) ports.Absent {
+	h.absent.Absent = h.Host.GetAbsent(id)
+	return h.absent
+}
+
+func TestDownloadFile_Sweep_ListsTheAbsentFilesWithoutLockingTheDownloadsOfTheVault(t *testing.T) {
+	w := newWorld(t)
+	wired := w.p.B.WireDeps()
+	absent := heldAbsent{Absent: nil, reached: make(chan struct{}), release: make(chan struct{})}
+	wired.Downloads.Host = heldAbsentHost{Host: wired.Downloads.Host, absent: absent}
+	w.use = wired.Downloads.NewDownloads()
+	if err := w.p.B.Host.Store(synctest.SecondVault).Write(t.Context(), "fetch-0bad.part", []byte("coming in")); err != nil {
+		t.Fatal(err)
+	}
+	swept := make(chan error, 1)
+	go func() { swept <- w.use.Sweep(t.Context(), synctest.SecondVault) }()
+	<-absent.reached
+	forgot := make(chan error, 1)
+	go func() { forgot <- w.use.Forget(t.Context(), synctest.SecondVault, []byte("0123456789abcdef")) }()
+
+	select {
+	case err := <-forgot:
+		if err != nil {
+			t.Errorf("forget: %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Error("a placed file waited for the sweep to read the absent files of the vault")
+	}
+	close(absent.release)
+	if err := <-swept; err != nil {
+		t.Fatal(err)
 	}
 }

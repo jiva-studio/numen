@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -103,6 +104,7 @@ type recordedPut struct {
 }
 
 type fakeUploads struct {
+	mu              sync.Mutex
 	startOut        transfer.Upload
 	startErr        error
 	startCalls      int
@@ -113,7 +115,7 @@ type fakeUploads struct {
 	resumeCalls     int
 	lastResumeBlob  []byte
 	putErr          error
-	putErrAt        int
+	putErrPart      int
 	puts            []recordedPut
 	finishErr       error
 	finishCalls     int
@@ -142,9 +144,10 @@ func (f *fakeUploads) Resume(_ context.Context, _, blob []byte) (transfer.Upload
 }
 
 func (f *fakeUploads) PutPart(_ context.Context, up transfer.Upload, number int, body []byte) error {
-	call := len(f.puts) + 1
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.puts = append(f.puts, recordedPut{number: number, body: slices.Clone(body), blob: slices.Clone(up.Blob)})
-	if f.putErr != nil && (f.putErrAt == 0 || call == f.putErrAt) {
+	if f.putErr != nil && (f.putErrPart == 0 || number == f.putErrPart) {
 		return f.putErr
 	}
 	return nil

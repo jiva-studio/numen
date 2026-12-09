@@ -3,6 +3,7 @@ package shareapply
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -16,6 +17,10 @@ func (a *Applier) download(ctx context.Context, stored *note.StoredRevision, met
 	if errors.Is(err, share.ErrRateLimited) {
 		a.progress.Hold(stored.Seq)
 		return err
+	}
+	if note.IsBlobFailure(err) {
+		a.progress.Hold(stored.Seq)
+		return fmt.Errorf("download %s: %w", meta.Path, err)
 	}
 	if err != nil {
 		return err
