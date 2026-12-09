@@ -2,7 +2,7 @@
  * Keeps the cloud vaults fresh while the window is shown: a refresh when the window gets focus or
  * becomes visible, at most once a minute, and one every interval while it stays visible.
  */
-import { win } from '@numen/ui'
+import { getCurrentDate, win } from '@numen/ui'
 
 const CLOUD_REFRESH_INTERVAL_MS = 5 * 60 * 1000
 const MIN_WAKE_GAP_MS = 60 * 1000
@@ -29,7 +29,7 @@ const browserCloudWatchPorts: CloudWatchPorts = {
     const timer = setInterval(task, ms)
     return () => clearInterval(timer)
   },
-  getTime: () => Date.now(),
+  getTime: () => getCurrentDate().getTime(),
 }
 
 /**
