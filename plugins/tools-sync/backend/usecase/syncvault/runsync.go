@@ -205,10 +205,14 @@ func (u *RunSync) getDueTime(plan schedule) time.Time {
 	if plan.failures > 0 {
 		return plan.next
 	}
+	due := plan.lastAll.Add(u.deps.Interval())
 	if u.deps.Stream.IsStreamOpen() {
-		return plan.lastAll.Add(plan.safety)
+		due = plan.lastAll.Add(plan.safety)
 	}
-	return plan.lastAll.Add(u.deps.Interval())
+	if plan.refusals > 0 && plan.sendAt.Before(due) {
+		return plan.sendAt
+	}
+	return due
 }
 
 func (u *RunSync) waitRetryAfter(ctx context.Context, retryAt time.Time) error {

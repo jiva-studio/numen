@@ -450,3 +450,16 @@ func TestRunSyncWaitsTheRetryAfterOfTheSubscriptionAfterPassesThatSucceeded(t *t
 		t.Errorf("wait = %v, want the 4 minutes the server named for the subscription", firstWait)
 	}
 }
+
+func TestRunSyncPassesAgainWhenTheBackoffOfRefusedWritesEndsWhileTheStreamIsOpen(t *testing.T) {
+	f := newRunFixture()
+	f.jitter.PickFn = func(_ time.Duration) time.Duration { return 0 }
+	f.stream.isOpen = true
+	plan := f.uc.reschedule(schedule{lastAll: f.clock.Now()}, false)
+	plan.lastAll = f.clock.Now()
+	plan.refusals, plan.sendAt = 1, f.clock.Now().Add(2*time.Minute)
+
+	if due := f.uc.getDueTime(plan); !due.Equal(plan.sendAt) {
+		t.Errorf("due with refused writes = %v, want the end of their backoff, not the safety pass", due.Sub(f.clock.Now()))
+	}
+}
