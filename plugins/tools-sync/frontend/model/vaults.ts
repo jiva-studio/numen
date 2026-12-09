@@ -42,6 +42,25 @@ async function readCloud(client: VaultsClient): Promise<readonly RemoteVault[]> 
   }
 }
 
+interface VaultsShown {
+  readonly hasIdentity: Ref<boolean>
+  readonly isReachable: Ref<boolean>
+  readonly vaults: Ref<readonly Vault[]>
+  readonly remote: Ref<readonly RemoteVault[]>
+}
+
+async function applyChange(
+  shown: VaultsShown,
+  client: VaultsClient,
+  change: StatusChange,
+): Promise<void> {
+  const wasReachable = shown.isReachable.value
+  shown.hasIdentity.value = change.status.hasIdentity
+  shown.isReachable.value = change.status.isReachable
+  shown.vaults.value = change.status.hasIdentity ? change.vaults : []
+  if (!wasReachable && change.status.isReachable) shown.remote.value = await readCloud(client)
+}
+
 function repeatLoad(timer: Timer, load: () => Promise<void>): () => void {
   const poller = createPoller({ timer, delayMs: REFRESH_MS, onFail: () => undefined })
   const keep = async (): Promise<void> => {
@@ -120,13 +139,8 @@ export function useVaults(options: UseVaultsOptions) {
     }
   }
 
-  const apply = async (change: StatusChange): Promise<void> => {
-    const wasReachable = isReachable.value
-    hasIdentity.value = change.status.hasIdentity
-    isReachable.value = change.status.isReachable
-    vaults.value = change.status.hasIdentity ? change.vaults : []
-    if (!wasReachable && change.status.isReachable) remote.value = await readCloud(client)
-  }
+  const apply = (change: StatusChange): Promise<void> =>
+    applyChange({ hasIdentity, isReachable, vaults, remote }, client, change)
 
   /** Loads now, then follows the store, or loads again after each wait without one, until the returned function stops it. */
   const watch = (): (() => void) =>
