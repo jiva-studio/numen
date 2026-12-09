@@ -309,6 +309,8 @@ func (f *State) WriteUnrestoredFiles(_ context.Context, _ domain.VaultID, files 
 type Downloads struct {
 	Inputs     []transfer.DownloadInput
 	Staged     map[string][]byte
+	Pending    int64
+	Moved      int64
 	mu         sync.Mutex
 	Forgot     [][]byte
 	Discarded  [][]byte
@@ -327,6 +329,18 @@ func (f *Downloads) Execute(_ context.Context, in transfer.DownloadInput) (strin
 		return "", f.ExecuteErr
 	}
 	return "staged.part", nil
+}
+
+func (f *Downloads) AddPendingBytes(_ domain.VaultID, n int64) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Pending += n
+}
+
+func (f *Downloads) AddMovedBytes(_ domain.VaultID, n int64) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Moved += n
 }
 
 // StagePlain keeps the plain bytes by the hex of the file id and returns the staged name.

@@ -97,8 +97,8 @@ func (u *DownloadFile) lockEntries(vault domain.VaultID) func() {
 // Execute brings the file down into a staged file of the store folder, checks it against the hash of its blob and
 // its plain hash, and returns the name of the staged file.
 func (u *DownloadFile) Execute(ctx context.Context, in transfer.DownloadInput) (string, error) {
-	r := &run{lockEntries: u.lockEntries, deps: u.deps, in: in, name: note.GetStoredName(in.FileID), store: u.deps.Host.Store(in.Vault)}
-	defer u.Hold(in.Vault, r.name)()
+	r := &run{lockEntries: u.lockEntries, deps: u.deps, in: in, store: u.deps.Host.Store(in.Vault)}
+	defer u.Hold(in.Vault, note.GetStoredName(r.in.FileID))()
 	var err error
 	if in.BlobSize <= note.BigFileLimit {
 		err = r.stageWhole(ctx)
@@ -108,7 +108,7 @@ func (u *DownloadFile) Execute(ctx context.Context, in transfer.DownloadInput) (
 	if errors.Is(err, ErrIntegrity) || errors.Is(err, ErrBlobMissing) {
 		return "", errors.Join(err, r.discard(ctx))
 	}
-	return r.name, err
+	return note.GetStoredName(r.in.FileID), err
 }
 
 // Forget drops the kept state of the download of a file once it is placed.
@@ -130,7 +130,7 @@ func (u *DownloadFile) Discard(ctx context.Context, vault domain.VaultID, fileID
 	r := &run{lockEntries: u.lockEntries, deps: u.deps, in: transfer.DownloadInput{
 		Vault: vault, RemoteID: nil, FileID: fileID, Path: "", BlobID: nil, BlobHash: nil, BlobSize: 0, Key: [32]byte{}, Hash: "", Size: 0, HeadRev: nil, Baseline: nil,
 		IsCounted: false,
-	}, name: note.GetStoredName(fileID), store: u.deps.Host.Store(vault)}
+	}, store: u.deps.Host.Store(vault)}
 	return r.discard(ctx)
 }
 
@@ -190,7 +190,6 @@ type run struct {
 	lockEntries func(domain.VaultID) func()
 	deps        Deps
 	in          transfer.DownloadInput
-	name        string
 	store       ports.Store
 }
 
@@ -200,7 +199,7 @@ func (r *run) discard(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return errors.Join(r.store.Delete(ctx, r.name), r.deps.Entries.WriteDownloads(ctx, r.in.Vault, withoutFile(entries, r.in.FileID)))
+	return errors.Join(r.store.Delete(ctx, note.GetStoredName(r.in.FileID)), r.deps.Entries.WriteDownloads(ctx, r.in.Vault, withoutFile(entries, r.in.FileID)))
 }
 
 func (r *run) stageWhole(ctx context.Context) error {
@@ -216,7 +215,7 @@ func (r *run) stageWhole(ctx context.Context) error {
 	if err != nil || note.Hash(plain) != r.in.Hash {
 		return ErrIntegrity
 	}
-	return writeStageFile(ctx, r.store, r.name, plain)
+	return writeStageFile(ctx, r.store, note.GetStoredName(r.in.FileID), plain)
 }
 
 // StagePlain stages the plain bytes of a file read whole and returns the name of the staged file.
@@ -248,4 +247,18 @@ func (d Deps) getNow() time.Time {
 		return time.Time{}
 	}
 	return d.Clock.Now()
+}
+
+// AddPendingBytes counts bytes the pass over the vault must bring down.
+func (u *DownloadFile) AddPendingBytes(vault domain.VaultID, n int64) {
+	if u.deps.Progress != nil {
+		u.deps.Progress.AddPendingBytes(vault, n)
+	}
+}
+
+// AddMovedBytes counts bytes the pass over the vault brought down.
+func (u *DownloadFile) AddMovedBytes(vault domain.VaultID, n int64) {
+	if u.deps.Progress != nil {
+		u.deps.Progress.AddMovedBytes(vault, n)
+	}
 }

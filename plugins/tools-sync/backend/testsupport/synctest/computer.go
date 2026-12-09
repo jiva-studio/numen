@@ -291,9 +291,7 @@ func (c *Computer) WireDeps() assembly.PassDeps {
 		Changes: groups.Changes{
 			Host: c.Host, State: c.State, Sightings: c.State, Clock: c.Clock, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay },
 		},
-		Uploads:   c.getUploads(revisions),
-		Downloads: c.getDownloads(),
-		Pull:      c.PullDeps(),
+		Uploads: c.getUploads(revisions), Downloads: c.getDownloads(), Pull: c.PullDeps(),
 	}
 }
 
@@ -309,7 +307,8 @@ func (c *Computer) getUploads(revisions ports.RevisionHistory) groups.Uploads {
 }
 
 func (c *Computer) getDownloads() groups.Downloads {
-	return groups.Downloads{Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Parts: cloud.NewBlobs(c.Cloud.BlobAPI), Decoder: blobseal.Cipher{}, Entries: c.State, Records: c.State, Host: c.Host, Digests: digest.Sha256{}, Clock: c.Clock, Progress: c.State}
+	blobs := cloud.NewBlobs(c.Cloud.BlobAPI)
+	return groups.Downloads{Blobs: blobs, Parts: blobs, Decoder: blobseal.Cipher{}, Entries: c.State, Records: c.State, Host: c.Host, Digests: digest.Sha256{}, Clock: c.Clock, Progress: c.State}
 }
 
 func (c *Computer) getDownloadFile() *download.DownloadFile {
@@ -331,7 +330,7 @@ func (c *Computer) PullDeps() groups.Pulls {
 	return groups.Pulls{
 		Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{}, Crypto: c.Account, Host: c.Host, State: c.State,
 		Unrestored: c.State, Guard: c.getDeletions().NewGuard(), Clock: c.Clock, Health: c.NewHealth(), LazyHeavy: c.LazyHeavy,
-		Retries: c.retries, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Addresses: cloud.NewBlobs(c.Cloud.BlobAPI), Progress: c.State, Openers: ports.Openers{Blobs: blobseal.Cipher{}, Metas: syncformat.New()}, Downloads: c.getDownloadFile(),
+		Retries: c.retries, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Openers: ports.Openers{Blobs: blobseal.Cipher{}, Metas: syncformat.New()}, Downloads: c.getDownloadFile(),
 		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}),
 	}
 }

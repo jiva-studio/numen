@@ -80,7 +80,7 @@ func TestPullChanges_ReportsWentBackWhenTheHeadIsBelowWhatItSawButAboveTheHeldPo
 	p.push(t, "Plan.md", "tea", nil)
 	p.push(t, "Shopping list.md", "milk", nil)
 	deps := p.b.PullDeps()
-	deps.Blobs = missingBlob{BlobReader: deps.Blobs, missing: p.a.ReadChanges(t, p.vault.ID)[0].GetRevision().GetBlobId()}
+	deps.Blobs = missingBlob{PageBlobs: deps.Blobs, missing: p.a.ReadChanges(t, p.vault.ID)[0].GetRevision().GetBlobId()}
 	if _, err := deps.NewPullChanges(p.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll}); err == nil {
 		t.Fatal("pull reported no error for a missing blob")
 	}

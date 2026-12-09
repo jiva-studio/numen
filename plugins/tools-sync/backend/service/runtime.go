@@ -168,7 +168,7 @@ func (r *runtime) newPassDeps(p parts, c clouds, s stores) assembly.PassDeps {
 			Digests: digest.Sha256{}, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Identity: id, Crypto: id, Metas: syncformat.New(), Host: p.vaults, Random: loops.NewRandom(), Sent: s.links},
 		Downloads: groups.Downloads{Blobs: blobs, Parts: blobs, Decoder: blobseal.Cipher{}, Entries: s.links, Records: s.links, Host: p.vaults, Digests: digest.Sha256{}, Clock: p.clock, Progress: s.links},
 		Pull: groups.Pulls{Revisions: revisions, Format: cloud.RevisionFormat{}, Crypto: id, Host: p.vaults, State: s.links, Unrestored: s.links, Guard: nil,
-			Clock: p.clock, Health: health, LazyHeavy: r.options.IsOnDemand(), Retries: nil, Blobs: blobs, Addresses: blobs, Progress: s.links, Openers: ports.Openers{Blobs: blobseal.Cipher{}, Metas: syncformat.New()}, Downloads: nil,
+			Clock: p.clock, Health: health, LazyHeavy: r.options.IsOnDemand(), Retries: nil, Blobs: blobs, Openers: ports.Openers{Blobs: blobseal.Cipher{}, Metas: syncformat.New()}, Downloads: nil,
 			Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: p.vaults})},
 	}
 }

@@ -14,10 +14,13 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-// Downloader stages the body of a file: one it brings down itself, or one already read whole.
+// Downloader stages the body of a file, one it reads itself or one already read whole, and counts the bytes the pass
+// over a vault reads.
 type Downloader interface {
 	Execute(ctx context.Context, in transfer.DownloadInput) (string, error)
 	StagePlain(ctx context.Context, vault domain.VaultID, fileID, plain []byte) (string, error)
+	AddPendingBytes(vault domain.VaultID, n int64)
+	AddMovedBytes(vault domain.VaultID, n int64)
 }
 
 // Files writes into the files of the vault.
@@ -27,14 +30,13 @@ type Files interface {
 }
 
 // Deps are what the fetches of one pull read and stage the bodies with. Addresses, which locates the blobs of a page in
-// one call, and Progress, which counts the bytes the pass brings down, may be nil.
+// one call, may be nil.
 type Deps struct {
 	Blobs     ports.BlobReader
 	Opener    ports.BlobOpener
 	Downloads Downloader
 	Files     Files
 	Addresses ports.BlobAddresses
-	Progress  ports.TransferProgress
 }
 
 // Fetcher reads the bodies of the revisions of one remote vault.
@@ -62,9 +64,7 @@ func (f *Fetcher) Start(ctx context.Context, heads []note.Head) {
 	blobs := make([][]byte, 0, len(heads))
 	for _, head := range heads {
 		blobs = append(blobs, head.Stored.Revision.BlobID)
-		if f.deps.Progress != nil {
-			f.deps.Progress.AddPendingBytes(f.vault, checkedint.ClampUint64ToInt64(head.Stored.Revision.BlobSize))
-		}
+		f.deps.Downloads.AddPendingBytes(f.vault, checkedint.ClampUint64ToInt64(head.Stored.Revision.BlobSize))
 	}
 	if f.deps.Addresses != nil {
 		f.deps.Addresses.LocateBlobs(ctx, f.remote, blobs)
@@ -147,8 +147,8 @@ func (f *Fetcher) readWhole(ctx context.Context, rev *note.Revision, meta note.M
 	if err != nil {
 		return nil, err
 	}
-	if isCounted && f.deps.Progress != nil {
-		f.deps.Progress.AddMovedBytes(f.vault, int64(len(blob)))
+	if isCounted {
+		f.deps.Downloads.AddMovedBytes(f.vault, int64(len(blob)))
 	}
 	return note.OpenStoredBlob(meta, rev.FileID, rev.BlobHash, blob, f.deps.Opener.Open)
 }

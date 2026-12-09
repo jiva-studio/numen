@@ -32,9 +32,7 @@ type Pulls struct {
 	Health     ports.Health
 	LazyHeavy  bool
 	Retries    *apply.Retries
-	Blobs      ports.BlobReader
-	Addresses  ports.BlobAddresses
-	Progress   ports.TransferProgress
+	Blobs      ports.PageBlobs
 	Openers    ports.Openers
 	Downloads  *download.DownloadFile
 	Conflicts  write.Resolver
@@ -65,7 +63,7 @@ func (b pullRuns) Build(state pull.RunState) pull.RunParts {
 	files := local.New(deps.Host, vault, deps.LazyHeavy)
 	adopter := adopt.New(deps.Crypto, state.Remote, state.Records, files)
 	fetcher := fetch.New(fetch.Deps{
-		Blobs: deps.Blobs, Opener: deps.Openers.Blobs, Downloads: deps.Downloads, Files: files, Addresses: deps.Addresses, Progress: deps.Progress,
+		Blobs: deps.Blobs, Opener: deps.Openers.Blobs, Downloads: deps.Downloads, Files: files, Addresses: deps.Blobs,
 	}, vault, state.Remote)
 	writer := write.New(
 		write.Deps{Downloads: deps.Downloads, Conflicts: deps.Conflicts, Health: deps.Health, Clock: deps.Clock, Records: deps.State},

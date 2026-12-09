@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 )
 
@@ -74,29 +73,4 @@ func (f *Blobs) enter(ctx context.Context) func() {
 		f.inFlight--
 		f.mu.Unlock()
 	}
-}
-
-// ByteCounter counts the bytes a pull must bring down and brought down, for every vault together.
-type ByteCounter struct {
-	mu      sync.Mutex
-	pending int64
-	moved   int64
-}
-
-func (f *ByteCounter) AddPendingBytes(_ domain.VaultID, n int64) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.pending += n
-}
-
-func (f *ByteCounter) AddMovedBytes(_ domain.VaultID, n int64) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.moved += n
-}
-
-func (f *ByteCounter) GetMovedBytes(_ domain.VaultID) (moved, pending int64) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.moved, f.pending
 }

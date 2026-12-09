@@ -66,6 +66,12 @@ type BlobAddresses interface {
 	LocateBlobs(ctx context.Context, vault []byte, blobs [][]byte)
 }
 
+// PageBlobs reads blobs and locates the blobs of a page in one call.
+type PageBlobs interface {
+	BlobReader
+	BlobAddresses
+}
+
 // DownloadEntries keeps the unfinished downloads of each vault.
 type DownloadEntries interface {
 	ReadDownloads(ctx context.Context, id domain.VaultID) ([]transfer.DownloadEntry, error)

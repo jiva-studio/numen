@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
@@ -98,7 +99,7 @@ func (r *run) findPosition(ctx context.Context) (*position, error) {
 	}
 	at := slices.IndexFunc(entries, func(e transfer.DownloadEntry) bool { return bytes.Equal(e.FileID, r.in.FileID) })
 	if at < 0 {
-		return fresh, r.store.Delete(ctx, r.name)
+		return fresh, r.store.Delete(ctx, note.GetStoredName(r.in.FileID))
 	}
 	restored, isUsable, err := r.restore(ctx, entries[at])
 	if err != nil {
@@ -107,7 +108,7 @@ func (r *run) findPosition(ctx context.Context) (*position, error) {
 	if isUsable {
 		return restored, nil
 	}
-	return fresh, errors.Join(r.store.Delete(ctx, r.name), r.deps.Entries.WriteDownloads(ctx, r.in.Vault, withoutFile(entries, r.in.FileID)))
+	return fresh, errors.Join(r.store.Delete(ctx, note.GetStoredName(r.in.FileID)), r.deps.Entries.WriteDownloads(ctx, r.in.Vault, withoutFile(entries, r.in.FileID)))
 }
 
 func (r *run) restore(ctx context.Context, kept transfer.DownloadEntry) (*position, bool, error) {
@@ -173,7 +174,7 @@ func (r *run) copyChunks(ctx context.Context, plain ports.PlainBlob, at *positio
 			}
 		}
 		if errors.Is(err, io.EOF) {
-			if appendErr := at.appendReadBytes(ctx, r.store, r.name, len(at.unsaved)); appendErr != nil {
+			if appendErr := at.appendReadBytes(ctx, r.store, note.GetStoredName(r.in.FileID), len(at.unsaved)); appendErr != nil {
 				return appendErr
 			}
 			return r.finish(at, total)
@@ -243,7 +244,7 @@ func (at *position) appendReadBytes(ctx context.Context, store ports.Store, name
 }
 
 func (r *run) keep(ctx context.Context, at *position) error {
-	if err := at.appendReadBytes(ctx, r.store, r.name, at.whole); err != nil {
+	if err := at.appendReadBytes(ctx, r.store, note.GetStoredName(r.in.FileID), at.whole); err != nil {
 		return err
 	}
 	at.keptAt = r.deps.getNow()
@@ -254,7 +255,7 @@ func (r *run) keep(ctx context.Context, at *position) error {
 	}
 	entry := transfer.DownloadEntry{
 		FileID: r.in.FileID, Path: r.in.Path, BlobID: r.in.BlobID, Header: at.header, NextChunk: at.next,
-		StoredHashState: at.state, StagedName: r.name, MetaHash: r.in.Hash, HeadRev: r.in.HeadRev,
+		StoredHashState: at.state, StagedName: note.GetStoredName(r.in.FileID), MetaHash: r.in.Hash, HeadRev: r.in.HeadRev,
 	}
 	return r.deps.Entries.WriteDownloads(ctx, r.in.Vault, append(withoutFile(entries, r.in.FileID), entry))
 }
