@@ -10,7 +10,6 @@ import (
 
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/flight"
 )
 
 const (
@@ -68,7 +67,7 @@ type SignIn struct {
 	token     string
 	deletions uint64
 	signedIn  chan struct{}
-	running   *flight.Flight[domain.Session]
+	running   sessionCall
 }
 
 // NewSignIn returns the sign-in over the dependencies.
@@ -91,7 +90,7 @@ func (s *SignIn) join(ctx context.Context) (domain.Session, error) {
 	s.mu.Lock()
 	current := s.getSignIn(ctx)
 	s.mu.Unlock()
-	return current.Wait(ctx)
+	return current.wait(ctx)
 }
 
 func isChosenSince(ctx context.Context, s *SignIn, err error) bool {
@@ -108,17 +107,17 @@ func (s *SignIn) Refresh(ctx context.Context, failed string) error {
 	}
 	current := s.getSignIn(ctx)
 	s.mu.Unlock()
-	_, err := current.Wait(ctx)
+	_, err := current.wait(ctx)
 	if isChosenSince(ctx, s, err) {
 		_, err = s.join(ctx)
 	}
 	return err
 }
 
-func (s *SignIn) getSignIn(ctx context.Context) *flight.Flight[domain.Session] {
-	if s.running == nil || !s.running.Join() {
-		s.running = flight.Start(ctx, s.run)
-		s.running.Join()
+func (s *SignIn) getSignIn(ctx context.Context) sessionCall {
+	if s.running == nil || !s.running.join() {
+		s.running = startFlight(ctx, s.run)
+		s.running.join()
 	}
 	return s.running
 }
