@@ -51,8 +51,7 @@ export function createAccountClient(api: Api): AccountClient {
         api,
         'GetAccountState',
         {},
-        { ifNoIdentity: NO_IDENTITY, ifNotStarted: NOT_CHOSEN },
-        createFailure,
+        { ifNoIdentity: NO_IDENTITY, ifNotStarted: NOT_CHOSEN, toError: createFailure },
       ),
     deleteCloudData: async () => {
       await call<Record<string, never>, Record<string, never>>('DeleteCloudData', {})

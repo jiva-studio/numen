@@ -12,24 +12,25 @@ export const REQUIREMENT_UNMET = 'requirement_unmet'
 export interface ReadAnswers<Res> {
   readonly ifNoIdentity: Res
   readonly ifNotStarted: Res
+  /** Makes the error a failure of any other kind is thrown as. */
+  readonly toError: (failure: ApiError) => Error
 }
 
 /**
  * Calls a method that reads without starting the backend: a backend that does not run gives the answer of `answers`
- * for its reason, and any other failure is thrown as `toError` makes it.
+ * for its reason, and any other failure is thrown as `answers.toError` makes it.
  */
 export async function read<Req, Res>(
   api: Api,
   method: string,
   request: Req,
   answers: ReadAnswers<Res>,
-  toError: (failure: ApiError) => Error,
 ): Promise<Res> {
   const result = await api.call<Req, Res>(method, request, { startsPlugin: false })
   if (result.ok) return result.value
   if (result.error.code === REQUIREMENT_UNMET) return answers.ifNoIdentity
   if (result.error.code === NOT_STARTED) return answers.ifNotStarted
-  throw toError(result.error)
+  throw answers.toError(result.error)
 }
 
 /** Calls a method of the plugin's backend and throws the message and the code of a failure as a ReportedError. */

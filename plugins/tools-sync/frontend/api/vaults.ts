@@ -146,8 +146,7 @@ export function createVaultsClient(api: Api): VaultsClient {
             api,
             'ListVaults',
             {},
-            { ifNoIdentity: NO_VAULTS, ifNotStarted: NO_VAULTS },
-            createFailure,
+            { ifNoIdentity: NO_VAULTS, ifNotStarted: NO_VAULTS, toError: createFailure },
           )
         : call<Empty, ListVaultsResponse>('ListVaults', {}),
     listRemoteVaults: () => call<Empty, ListRemoteVaultsResponse>('ListRemoteVaults', {}),
@@ -164,8 +163,7 @@ export function createVaultsClient(api: Api): VaultsClient {
         api,
         'GetStatus',
         {},
-        { ifNoIdentity: NO_IDENTITY, ifNotStarted: NOT_CHOSEN },
-        createFailure,
+        { ifNoIdentity: NO_IDENTITY, ifNotStarted: NOT_CHOSEN, toError: createFailure },
       ),
     stopSyncingVault: async (request) => {
       await call<StopSyncingVaultRequest, Empty>('StopSyncingVault', request)

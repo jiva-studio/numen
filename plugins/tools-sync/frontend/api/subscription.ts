@@ -126,8 +126,7 @@ export function createSubscriptionClient(api: Api): SubscriptionClient {
         api,
         'GetSubscription',
         {},
-        { ifNoIdentity: NO_IDENTITY, ifNotStarted: NOT_CHOSEN },
-        createFailure,
+        { ifNoIdentity: NO_IDENTITY, ifNotStarted: NOT_CHOSEN, toError: createFailure },
       ),
     listPlans: async () =>
       (await call<Record<string, never>, ListPlansResponse>('ListPlans', {})).plans,
