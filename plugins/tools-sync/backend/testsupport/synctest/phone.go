@@ -2,7 +2,7 @@ package synctest
 
 import (
 	"context"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"errors"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/blobseal"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropdownload"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/finalpass"
@@ -82,7 +83,18 @@ type hintRunner struct {
 }
 
 func (r hintRunner) Execute(ctx context.Context) error {
-	return r.stream.Watch(ctx, func(id domain.VaultID) { _ = r.pass.Execute(ctx, id) })
+	var mu sync.Mutex
+	var failed []error
+	err := r.stream.Watch(ctx, func(id domain.VaultID) {
+		if err := r.pass.Execute(ctx, id); err != nil {
+			mu.Lock()
+			failed = append(failed, err)
+			mu.Unlock()
+		}
+	})
+	mu.Lock()
+	defer mu.Unlock()
+	return errors.Join(append(failed, err)...)
 }
 
 func (c *Computer) WriteFileOfSize(id domain.VaultID, path string, size int) string {

@@ -78,7 +78,9 @@ func TestSignIn_GoesOnForTheCallerThatStillWaits(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 
 	leave()
-	<-left
+	if err := <-left; !errors.Is(err, context.Canceled) {
+		t.Errorf("the caller that left got %v, want context.Canceled", err)
+	}
 	close(host.release)
 
 	if err := <-stays; err != nil {
