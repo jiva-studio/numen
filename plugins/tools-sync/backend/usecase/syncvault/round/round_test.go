@@ -11,6 +11,7 @@ import (
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/contact"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/syncvaulttest"
 )
 
@@ -299,3 +300,18 @@ func TestRoundPassAllAndPassOne(t *testing.T) {
 	})
 }
 
+
+func TestPassVault_RecordsTheServerAsReachedAfterAReceivedSharePass(t *testing.T) {
+	f := newRoundFixture()
+	met := contact.New()
+	met.Record(sessiondomain.ErrUnreachable)
+	f.uc.warnings.contact = met
+	f.links.Links["v1"] = vaultlink.Link{Kind: vaultlink.KindReceived}
+
+	if _, err := f.uc.passVault(t.Context(), "v1", true); err != nil {
+		t.Fatalf("passVault() error = %v", err)
+	}
+	if err := met.GetFailure(); err != nil {
+		t.Errorf("contact after a received-share pass = %v, want the server reached", err)
+	}
+}
