@@ -2,6 +2,7 @@ package pull
 
 import (
 	"context"
+	"errors"
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -38,7 +39,7 @@ func (r *run) execute(ctx context.Context) error {
 			return r.reconcile(ctx)
 		}
 		if err := r.parts.Applier.ApplyPage(ctx, current.Changes); err != nil {
-			return err
+			return errors.Join(err, r.saveRecords(ctx))
 		}
 		r.progress.Advance(current.NextSeq)
 		if err := r.save(ctx); err != nil {
