@@ -1,0 +1,241 @@
+package syncchoice_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncchoice"
+)
+
+type stubIdentity struct {
+	id  session.Identity
+	err error
+}
+
+func (s stubIdentity) GetPublicIdentity(context.Context) (session.Identity, error) {
+	return s.id, s.err
+}
+
+func (s stubIdentity) SignAsDevice(context.Context, []byte) ([]byte, error) { return nil, nil }
+
+type stubChoice struct {
+	chosen     map[string]bool
+	chooseErr  error
+	isChosenEr error
+	chosenAcct string
+}
+
+func (s *stubChoice) IsChosen(_ context.Context, account string) (bool, error) {
+	if s.isChosenEr != nil {
+		return false, s.isChosenEr
+	}
+	return s.chosen[account], nil
+}
+
+func (s *stubChoice) Choose(_ context.Context, account string) error {
+	if s.chooseErr != nil {
+		return s.chooseErr
+	}
+	s.chosenAcct = account
+	if s.chosen == nil {
+		s.chosen = map[string]bool{}
+	}
+	s.chosen[account] = true
+	return nil
+}
+
+func (s *stubChoice) Clear(_ context.Context, account string) error {
+	delete(s.chosen, account)
+	return nil
+}
+
+type stubHost struct {
+	ports.Host
+	vaults []domain.Vault
+	err    error
+}
+
+func (s stubHost) GetVaults(context.Context) ([]domain.Vault, error) {
+	return s.vaults, s.err
+}
+
+type stubLinks struct {
+	ports.Links
+	errs map[domain.VaultID]error
+}
+
+func (s stubLinks) ReadLink(_ context.Context, id domain.VaultID) (vaultlink.Link, error) {
+	if err, ok := s.errs[id]; ok {
+		return vaultlink.Link{}, err
+	}
+	return vaultlink.Link{}, nil
+}
+
+func TestChoose_RecordsAccountAndWakes(t *testing.T) {
+	choice := &stubChoice{}
+	woke := false
+	uc := syncchoice.NewChoose(syncchoice.Deps{
+		Identity: stubIdentity{id: session.Identity{AccountFingerprint: "acct-1"}},
+		Choice:   choice,
+		Wake:     func() { woke = true },
+	})
+
+	if err := uc.Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if choice.chosenAcct != "acct-1" {
+		t.Errorf("chosen account = %q, want acct-1", choice.chosenAcct)
+	}
+	if !woke {
+		t.Error("expected Wake to be called")
+	}
+}
+
+func TestChoose_HandlesNilWakeAndErrors(t *testing.T) {
+	boom := errors.New("boom")
+
+	if err := syncchoice.NewChoose(syncchoice.Deps{
+		Identity: stubIdentity{err: session.ErrNoIdentity},
+		Choice:   &stubChoice{},
+	}).Execute(t.Context()); !errors.Is(err, session.ErrNoIdentity) {
+		t.Fatalf("identity error = %v, want ErrNoIdentity", err)
+	}
+
+	woke := false
+	if err := syncchoice.NewChoose(syncchoice.Deps{
+		Identity: stubIdentity{id: session.Identity{AccountFingerprint: "acct-1"}},
+		Choice:   &stubChoice{chooseErr: boom},
+		Wake:     func() { woke = true },
+	}).Execute(t.Context()); !errors.Is(err, boom) {
+		t.Fatalf("choose error = %v, want boom", err)
+	}
+	if woke {
+		t.Error("Wake should not be called when Choose fails")
+	}
+
+	choice := &stubChoice{}
+	if err := syncchoice.NewChoose(syncchoice.Deps{
+		Identity: stubIdentity{id: session.Identity{AccountFingerprint: "acct-2"}},
+		Choice:   choice,
+	}).Execute(t.Context()); err != nil {
+		t.Fatalf("nil Wake returned error: %v", err)
+	}
+	if choice.chosenAcct != "acct-2" {
+		t.Errorf("chosen account = %q, want acct-2", choice.chosenAcct)
+	}
+}
+
+func TestGetChoice_ChecksIdentityChoiceAndLinkedVaults(t *testing.T) {
+	id := stubIdentity{id: session.Identity{AccountFingerprint: "acct-1"}}
+	boom := errors.New("boom")
+
+	t.Run("identity error", func(t *testing.T) {
+		got, err := syncchoice.NewGetChoice(syncchoice.GetDeps{
+			Identity: stubIdentity{err: session.ErrNoIdentity},
+			Choice:   &stubChoice{},
+		}).Execute(t.Context())
+		if got || !errors.Is(err, session.ErrNoIdentity) {
+			t.Fatalf("got (%v, %v), want (false, ErrNoIdentity)", got, err)
+		}
+	})
+
+	t.Run("choice error", func(t *testing.T) {
+		got, err := syncchoice.NewGetChoice(syncchoice.GetDeps{
+			Identity: id,
+			Choice:   &stubChoice{isChosenEr: boom},
+		}).Execute(t.Context())
+		if got || !errors.Is(err, boom) {
+			t.Fatalf("got (%v, %v), want (false, boom)", got, err)
+		}
+	})
+
+	t.Run("already chosen skips host lookup", func(t *testing.T) {
+		got, err := syncchoice.NewGetChoice(syncchoice.GetDeps{
+			Identity: id,
+			Choice:   &stubChoice{chosen: map[string]bool{"acct-1": true}},
+			Host:     stubHost{err: boom},
+			Links:    stubLinks{},
+		}).Execute(t.Context())
+		if !got || err != nil {
+			t.Fatalf("got (%v, %v), want (true, nil)", got, err)
+		}
+	})
+
+	t.Run("nil host or nil links returns false", func(t *testing.T) {
+		got, err := syncchoice.NewGetChoice(syncchoice.GetDeps{
+			Identity: id,
+			Choice:   &stubChoice{},
+			Links:    stubLinks{},
+		}).Execute(t.Context())
+		if got || err != nil {
+			t.Fatalf("nil host: got (%v, %v), want (false, nil)", got, err)
+		}
+		got, err = syncchoice.NewGetChoice(syncchoice.GetDeps{
+			Identity: id,
+			Choice:   &stubChoice{},
+			Host:     stubHost{vaults: []domain.Vault{{ID: "v1"}}},
+		}).Execute(t.Context())
+		if got || err != nil {
+			t.Fatalf("nil links: got (%v, %v), want (false, nil)", got, err)
+		}
+	})
+
+	t.Run("host get vaults error", func(t *testing.T) {
+		got, err := syncchoice.NewGetChoice(syncchoice.GetDeps{
+			Identity: id,
+			Choice:   &stubChoice{},
+			Host:     stubHost{err: boom},
+			Links:    stubLinks{},
+		}).Execute(t.Context())
+		if got || !errors.Is(err, boom) {
+			t.Fatalf("got (%v, %v), want (false, boom)", got, err)
+		}
+	})
+
+	t.Run("linked vault after unconnected and other-server vaults returns true", func(t *testing.T) {
+		got, err := syncchoice.NewGetChoice(syncchoice.GetDeps{
+			Identity: id,
+			Choice:   &stubChoice{},
+			Host:     stubHost{vaults: []domain.Vault{{ID: "v1"}, {ID: "v2"}, {ID: "v3"}}},
+			Links: stubLinks{errs: map[domain.VaultID]error{
+				"v1": vaultlink.ErrNotConnected,
+				"v2": vaultlink.ErrOtherServer,
+			}},
+		}).Execute(t.Context())
+		if !got || err != nil {
+			t.Fatalf("got (%v, %v), want (true, nil)", got, err)
+		}
+	})
+
+	t.Run("no linked vaults returns false", func(t *testing.T) {
+		got, err := syncchoice.NewGetChoice(syncchoice.GetDeps{
+			Identity: id,
+			Choice:   &stubChoice{},
+			Host:     stubHost{vaults: []domain.Vault{{ID: "v1"}, {ID: "v2"}}},
+			Links: stubLinks{errs: map[domain.VaultID]error{
+				"v1": vaultlink.ErrNotConnected,
+				"v2": vaultlink.ErrOtherServer,
+			}},
+		}).Execute(t.Context())
+		if got || err != nil {
+			t.Fatalf("got (%v, %v), want (false, nil)", got, err)
+		}
+	})
+
+	t.Run("unexpected link read error is returned", func(t *testing.T) {
+		got, err := syncchoice.NewGetChoice(syncchoice.GetDeps{
+			Identity: id,
+			Choice:   &stubChoice{},
+			Host:     stubHost{vaults: []domain.Vault{{ID: "v1"}}},
+			Links:    stubLinks{errs: map[domain.VaultID]error{"v1": boom}},
+		}).Execute(t.Context())
+		if got || !errors.Is(err, boom) {
+			t.Fatalf("got (%v, %v), want (false, boom)", got, err)
+		}
+	})
+}

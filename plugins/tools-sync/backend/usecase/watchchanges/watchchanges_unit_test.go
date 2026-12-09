@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
@@ -496,5 +497,53 @@ func TestExecute_AlreadyCanceledBeforeFirstOpenReturnsImmediately(t *testing.T) 
 	}
 	if len(clock.getWaits()) != 0 {
 		t.Errorf("clock waits = %v, want none", clock.getWaits())
+	}
+}
+
+func TestIsTerminal_CoversEveryTerminalError(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"device revoked", session.DeviceRevokedError{}, true},
+		{"update required", session.ErrUpdateRequired, true},
+		{"no identity", session.ErrNoIdentity, true},
+		{"sync not chosen", session.ErrSyncNotChosen, true},
+		{"transient", errors.New("temporary"), false},
+		{"nil", nil, false},
+	} {
+		if got := isTerminal(tc.err); got != tc.want {
+			t.Errorf("isTerminal(%s) = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestExecute_TerminalErrorCanceledWhileWaitingForSignInReturnsContextError(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+
+	opened := make(chan struct{}, 1)
+	u := NewWatchChanges(Deps{
+		Hints: stubHints{watch: func(context.Context) (ports.Watch, error) {
+			select {
+			case opened <- struct{}{}:
+			default:
+			}
+			return nil, session.ErrSyncNotChosen
+		}},
+		SignIns: stubSignIns{},
+		Clock:   createAutoClock(nil),
+		Jitter:  stubJitter{},
+	})
+
+	finished := make(chan error, 1)
+	go func() { finished <- u.Execute(ctx) }()
+
+	<-opened
+	cancel()
+	if err := <-finished; !errors.Is(err, context.Canceled) {
+		t.Errorf("Execute() error = %v, want context.Canceled", err)
 	}
 }
