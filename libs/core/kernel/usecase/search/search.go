@@ -104,12 +104,11 @@ type Search struct {
 	Extractors int
 }
 
-// SourceStatus is where a search reports whether its search sources answer. A source that misses the
-// timeout of one search is neither: the search answers without it. A nil function is not called.
+// SourceStatus is where a search reports the error a search source answered with, and each answer of a source.
+// A source that misses the timeout of one search is neither: the search answers without it. A nil function is
+// not called.
 type SourceStatus struct {
-	// ReportFailure receives the error a search source answered with.
-	ReportFailure func(error)
-	// ReportAnswered is called each time a search source answers.
+	ReportFailure  func(error)
 	ReportAnswered func()
 }
 

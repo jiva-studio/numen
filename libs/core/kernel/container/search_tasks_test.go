@@ -57,12 +57,15 @@ func (orchard) Describe() searchsource.Description {
 	return searchsource.Description{Name: "orchard-small", Width: 8, SourceRecipe: "mean"}
 }
 
-func (m orchard) Embed(ctx context.Context, _ []string) ([][]float32, error) { return m.embedQuery(ctx) }
+func (m orchard) Embed(ctx context.Context, _ []string) ([][]float32, error) {
+	return m.embedQuery(ctx)
+}
 
-// newOrchardSource is a search source that embeds a query with the function and finds no chunk near it.
 func newOrchardSource(embedQuery func(ctx context.Context) ([][]float32, error)) *sourcefake.Source {
 	return sourcefake.Wrap(orchard{embedQuery: embedQuery}).UseNearest(
-		func(context.Context, domain.VaultID, sourcedomain.NearestQuery) ([]searchsource.Match, error) { return nil, nil },
+		func(context.Context, domain.VaultID, sourcedomain.NearestQuery) ([]searchsource.Match, error) {
+			return nil, nil
+		},
 	)
 }
 

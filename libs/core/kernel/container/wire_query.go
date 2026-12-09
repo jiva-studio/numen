@@ -69,12 +69,11 @@ func readSearchLimits(settingsDeps settingswiring.Parts, reportSettingsError fun
 	return file.Search.GetLimits()
 }
 
-// queryReports is where the searches of the query language report what they cannot read.
+// queryReports is where the searches of the query language report the search limits of a settings file and a
+// stored similarity floor that cannot be read.
 type queryReports struct {
-	// reportSettingsError receives a settings file whose search limits cannot be read.
 	reportSettingsError func(error)
-	// reportFloorError receives a stored similarity floor that cannot be read.
-	reportFloorError func(error)
+	reportFloorError    func(error)
 }
 
 type queryPorts struct {
