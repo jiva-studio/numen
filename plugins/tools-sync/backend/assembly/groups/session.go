@@ -12,8 +12,8 @@ import (
 
 // Session is what the sign-in of this device works with. Chains and Choices are optional; Report writes a failed sign-in to
 // the log. Choices keeps whether the person chose Numen Sync on this device, and a vault of Host that Links links to the
-// server counts as that choice. Keeper, optional, is told to keep the backend running while the choice holds, and Warn takes
-// a failure to tell it.
+// server counts as that choice. Keeper, optional, receives the request to keep the backend running while the choice
+// holds, and Warn logs a failed request.
 type Session struct {
 	Identity signin.Identity
 	Server   signin.Server

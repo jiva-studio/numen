@@ -98,7 +98,7 @@ func TestAPersistentBackendItsPluginDidNotAskToKeepIsNotStartedWithTheApplicatio
 	}
 }
 
-func TestAFileChangeDoesNotStartAPersistentBackendThatIsNotKept(t *testing.T) {
+func TestAFileChangeDoesNotStartAPersistentBackendWithoutTheKeepFlag(t *testing.T) {
 	recorder := &eventRecorder{}
 	host := newUnchosenHost(t, recorder)
 
@@ -122,7 +122,7 @@ func TestAWindowCallThatMustNotStartTheBackendIsAnsweredNotStarted(t *testing.T)
 	}
 }
 
-func TestACallOfTheServiceStartsAPersistentBackendThatIsNotKept(t *testing.T) {
+func TestACallOfTheServiceStartsAPersistentBackendWithoutTheKeepFlag(t *testing.T) {
 	host := newUnchosenHost(t, nil)
 
 	if _, err := host.Management.Activation.EnsureActive(t.Context(), unchosenPlugin, getTestHolder()); err != nil {
@@ -137,7 +137,7 @@ func TestACallOfTheServiceStartsAPersistentBackendThatIsNotKept(t *testing.T) {
 	}
 }
 
-func TestABackendThatIsNotKeptStopsAsIdleAfterItsCallWhateverTheCallsThatMustNotStartIt(t *testing.T) {
+func TestABackendWithoutTheKeepFlagStopsAsIdleAfterItsCallDespiteCallsThatMustNotStartIt(t *testing.T) {
 	host := newUnchosenHost(t, nil)
 	holder := getTestHolder()
 	endpoint, err := host.Management.Activation.EnsureActive(t.Context(), unchosenPlugin, holder)
@@ -158,7 +158,7 @@ func TestABackendThatIsNotKeptStopsAsIdleAfterItsCallWhateverTheCallsThatMustNot
 	}
 }
 
-func TestABackendItsPluginAsksToKeepStaysRunningAndTakesTheFileChanges(t *testing.T) {
+func TestABackendWithTheKeepFlagStaysRunningAndReceivesTheFileChanges(t *testing.T) {
 	recorder := &eventRecorder{}
 	host := newUnchosenHost(t, recorder)
 
@@ -212,7 +212,7 @@ func TestACallThatMustNotStartABackendThatRequiresTheIdentityAnswersTheRequireme
 	}
 }
 
-func TestAPluginThatAsksToKeepItsBackendIsWrittenKept(t *testing.T) {
+func TestAPluginThatAsksToKeepItsBackendWritesTheKeepFlag(t *testing.T) {
 	host := newUnchosenHost(t, nil)
 	writes := &tokenWrites{}
 	host.Management.Settings.SetPersistHandler(writes.add)
@@ -229,7 +229,7 @@ func TestAPluginThatAsksToKeepItsBackendIsWrittenKept(t *testing.T) {
 	}
 }
 
-func TestAPluginWhoseBackendIsNotPersistentCannotAskToBeKept(t *testing.T) {
+func TestAPluginWhoseBackendIsNotPersistentCannotSetTheKeepFlag(t *testing.T) {
 	host := newKeptHost(t)
 	writes := &tokenWrites{}
 	host.Management.Settings.SetPersistHandler(writes.add)

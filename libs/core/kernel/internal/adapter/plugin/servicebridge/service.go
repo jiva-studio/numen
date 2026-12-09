@@ -31,7 +31,7 @@ type Plugins interface {
 }
 
 // Starter starts the plugins whose services the proxy forwards to. EnsureRunning takes a plugin for a call that must
-// not start it, and tells whether the lease it took is a question lease.
+// not start it, and reports whether the lease it took is a question lease.
 type Starter interface {
 	bridge.Activator
 	EnsureRunning(ctx context.Context, pluginID string, holder plugin.Holder) (transport.Endpoint, bool, error)

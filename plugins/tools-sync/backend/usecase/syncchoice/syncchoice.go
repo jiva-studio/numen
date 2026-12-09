@@ -45,7 +45,7 @@ func (u *Choose) Execute(ctx context.Context) error {
 }
 
 // GetDeps are what GetChoice reads. Host and Links are optional: without them only the recorded choice counts. Keeper
-// is optional: it is told to keep the backend running while the choice holds, and Warn takes a failure to tell it.
+// is optional: it receives the request to keep the backend running while the choice holds, and Warn logs a failed request.
 type GetDeps struct {
 	Identity ports.Identity
 	Choice   ports.SyncChoice
@@ -90,7 +90,7 @@ func (u *GetChoice) readChoice(ctx context.Context) (bool, error) {
 	return u.hasLinkedVault(ctx)
 }
 
-// keep tells the keeper whether to keep the backend running. A failed call is told again at the next read.
+// keep tells the keeper whether to keep the backend running. A failed request is sent again at the next read.
 func (u *GetChoice) keep(ctx context.Context, isChosen bool) {
 	if u.deps.Keeper == nil {
 		return
