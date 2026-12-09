@@ -63,7 +63,7 @@ func TestPullDropsTheUploadOfANewFileWhenItsPathGetsAFileID(t *testing.T) {
 	}}}
 	deps := newDeps(w)
 	deps.Uploads = upload.NewUploadFile(upload.Deps{
-		Uploads: server, Cipher: blobseal.Cipher{}, Entries: entries, Crypto: w.Crypto, Host: w.Host, Random: rand.Reader, Digests: digest.Sha256{},
+		Uploads: server, Cipher: blobseal.New(), Entries: entries, Crypto: w.Crypto, Host: w.Host, Random: rand.Reader, Digests: digest.Sha256{},
 	})
 	pulled, _ := w.MakeRevision(t, 1, pulltest.MakeFileID(0x0b), 1, "Lectures/Gita.md", []byte("# Gita"))
 	w.Revisions.Pages = []note.RevisionPage{{Changes: []*note.StoredRevision{pulled}, NextSeq: 1, HasMore: false, HeadSeq: 1}}
