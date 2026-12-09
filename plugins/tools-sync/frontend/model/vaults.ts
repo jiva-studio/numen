@@ -38,21 +38,16 @@ type VaultsStatus = 'loading' | 'ready' | 'error'
 interface CloudList {
   readonly vaults: readonly RemoteVault[]
   readonly problem: string
-  readonly isListed: boolean
 }
 
-const NOT_LISTED: CloudList = { vaults: [], problem: '', isListed: false }
+const NOT_LISTED: CloudList = { vaults: [], problem: '' }
 
 async function readCloud(client: VaultsClient): Promise<CloudList> {
   try {
-    return { vaults: (await client.listRemoteVaults()).vaults, problem: '', isListed: true }
+    return { vaults: (await client.listRemoteVaults()).vaults, problem: '' }
   } catch (failure) {
     const reason = getErrorMessage(failure)
-    return {
-      vaults: [],
-      problem: reason === '' ? '' : words.cloudNotListed(reason),
-      isListed: false,
-    }
+    return { vaults: [], problem: reason === '' ? '' : words.cloudNotListed(reason) }
   }
 }
 
@@ -91,54 +86,44 @@ function showVaults(shown: VaultsShown, read: VaultsRead): void {
   shown.vaults.value = read.vaults
 }
 
-function createVaultsReader(
-  client: VaultsClient,
-  isAskedFor: boolean,
-  shown: VaultsShown,
-  now: () => Date,
-) {
+function createVaultsReader(client: VaultsClient, isAskedFor: boolean, shown: VaultsShown) {
   let latest = 0
   let listing = 0
-  let listedAt = Number.NEGATIVE_INFINITY
-  let isListed = false
-  const startListing = (turn: number): void => {
-    listing = turn
-    listedAt = now().getTime()
-    isListed = false
+  const showListed = (id: number, cloud: CloudList): void => {
+    if (id === listing) showCloud(shown, cloud)
   }
-  const showListed = (turn: number, cloud: CloudList): void => {
-    if (turn !== listing) return
-    showCloud(shown, cloud)
-    isListed = cloud.isListed
+  const listCloud = async (): Promise<void> => {
+    const id = ++listing
+    showListed(id, await readCloud(client))
   }
   return {
     read: async (): Promise<void> => {
       const turn = ++latest
-      startListing(turn)
+      const id = ++listing
       try {
         const read = await readVaults(client, isAskedFor)
         if (turn === latest) showVaults(shown, read)
-        showListed(turn, read.cloud)
+        showListed(id, read.cloud)
       } catch (failure) {
         if (turn === latest) throw failure
       }
     },
     apply: async (change: StatusChange): Promise<void> => {
-      const turn = ++latest
+      latest++
       const wasReachable = shown.isReachable.value
       shown.hasIdentity.value = change.status.hasIdentity
       shown.isReachable.value = change.status.isReachable
       shown.vaults.value = change.status.hasIdentity ? change.vaults : []
-      if (!change.status.hasIdentity || !change.status.isReachable) return
-      const isRetryDue = !isListed && now().getTime() - listedAt >= REFRESH_MS
-      if (wasReachable && !isRetryDue) return
-      startListing(turn)
-      showListed(turn, await readCloud(client))
+      if (wasReachable || !change.status.hasIdentity || !change.status.isReachable) return
+      await listCloud()
+    },
+    listCloud: async (): Promise<void> => {
+      if (shown.hasIdentity.value && shown.isReachable.value) await listCloud()
     },
   }
 }
 
-function repeatLoad(timer: Timer, load: () => Promise<void>): () => void {
+function repeatLoad(timer: Timer, load: () => Promise<void>, isImmediate = true): () => void {
   const poller = createPoller({ timer, delayMs: REFRESH_MS, onFail: () => undefined })
   const keep = async (): Promise<void> => {
     try {
@@ -147,19 +132,28 @@ function repeatLoad(timer: Timer, load: () => Promise<void>): () => void {
       poller.runAgain(keep)
     }
   }
-  poller.start(keep, true)
+  poller.start(keep, isImmediate)
   return poller.stop
 }
 
 function followStore(
   store: Pick<StatusStore, 'change'>,
+  timer: Timer,
+  reader: {
+    readonly apply: (change: StatusChange) => Promise<void>
+    readonly listCloud: () => Promise<void>
+  },
   load: () => Promise<void>,
-  apply: (change: StatusChange) => Promise<void>,
 ): () => void {
   const loading = load()
-  return follow(store.change, (change) => {
-    if (change !== undefined) loading.then(() => apply(change)).catch(() => undefined)
+  const stopFollowing = follow(store.change, (change) => {
+    if (change !== undefined) loading.then(() => reader.apply(change)).catch(() => undefined)
   })
+  const stopListing = repeatLoad(timer, reader.listCloud, false)
+  return () => {
+    stopFollowing()
+    stopListing()
+  }
 }
 
 /**
@@ -195,18 +189,14 @@ export function useVaults(options: UseVaultsOptions) {
   const canGetFromCloud = computed(
     () => hasIdentity.value && isReachable.value && cloudVaults.value.length > 0,
   )
-  const { read, apply } = createVaultsReader(
-    client,
-    isAskedFor,
-    {
-      hasIdentity,
-      isReachable,
-      vaults,
-      remote,
-      cloudProblem,
-    },
-    now,
-  )
+  const reader = createVaultsReader(client, isAskedFor, {
+    hasIdentity,
+    isReachable,
+    vaults,
+    remote,
+    cloudProblem,
+  })
+  const { read } = reader
 
   async function load(): Promise<void> {
     try {
@@ -223,7 +213,7 @@ export function useVaults(options: UseVaultsOptions) {
 
   /** Loads now, then follows the store, or loads again after each wait without one, until the returned function stops it. */
   const watch = (): (() => void) =>
-    store === undefined ? repeatLoad(timer, load) : followStore(store, load, apply)
+    store === undefined ? repeatLoad(timer, load) : followStore(store, timer, reader, load)
   const readAfterChange = (): Promise<void> => read().then(() => store?.refresh())
   const connection = createVaultConnection({
     client,
