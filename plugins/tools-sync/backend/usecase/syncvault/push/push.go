@@ -188,13 +188,14 @@ func (u *Push) restore(ctx context.Context, id domain.VaultID, records, removals
 	kept := slices.DeleteFunc(slices.Clone(records), func(one transfer.FileRecord) bool {
 		return slices.ContainsFunc(removals, func(gone transfer.FileRecord) bool { return bytes.Equal(gone.FileID, one.FileID) })
 	})
-	if err := u.state.WriteRecords(ctx, id, kept); err != nil {
-		return err
-	}
-	return u.state.UpdateLink(ctx, id, func(link *vaultlink.Link) error {
+	err := u.state.UpdateLink(ctx, id, func(link *vaultlink.Link) error {
 		link.ServerSeq = 0
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	return u.state.WriteRecords(ctx, id, kept)
 }
 
 func (u *Push) sendMoves(ctx context.Context, p *pass, vault transfer.Vault, records []transfer.FileRecord, moves []transfer.Move) ([]transfer.FileRecord, bool, error) {
