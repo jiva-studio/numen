@@ -23,6 +23,16 @@ type UploadEntries interface {
 	WriteUploads(ctx context.Context, id domain.VaultID, entries []transfer.UploadEntry) error
 }
 
+// SendProgress counts, in memory, the bytes of the files the pass over a vault sends: those it has to send and those
+// sent so far.
+type SendProgress interface {
+	AddPendingBytes(id domain.VaultID, n int64)
+	AddSentBytes(id domain.VaultID, n int64)
+	// GetSentBytes returns the bytes sent and the bytes to send; pending is 0 when no pass sends files.
+	GetSentBytes(id domain.VaultID) (sent, pending int64)
+	ClearSentBytes(id domain.VaultID)
+}
+
 // Digest is the running hash of the stored bytes of a blob: it takes bytes, gives the sum so far, and saves its state
 // so a later run can restore it and go on.
 type Digest interface {
