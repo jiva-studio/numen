@@ -453,6 +453,7 @@ func TestKeepRaiseMapsConcernsAndHandlesHealth(t *testing.T) {
 		wantKey   string
 		wantText  string
 		wantRetry time.Duration
+		isError   bool
 	}{
 		{
 			name:      "update required",
@@ -460,6 +461,7 @@ func TestKeepRaiseMapsConcernsAndHandlesHealth(t *testing.T) {
 			wantKey:   "update-required",
 			wantText:  "Update Numen",
 			wantRetry: retryAfterFailure,
+			isError:   true,
 		},
 		{
 			name:      "server unreachable",
@@ -475,6 +477,7 @@ func TestKeepRaiseMapsConcernsAndHandlesHealth(t *testing.T) {
 			wantKey:   "account-deleted",
 			wantText:  "Your cloud data was deleted",
 			wantRetry: retryAfterFailure,
+			isError:   true,
 		},
 		{
 			name:      "unauthenticated without deletion is sign-in-failed",
@@ -483,6 +486,7 @@ func TestKeepRaiseMapsConcernsAndHandlesHealth(t *testing.T) {
 			wantKey:   "sign-in-failed",
 			wantText:  "Could not sign in",
 			wantRetry: retryAfterFailure,
+			isError:   true,
 		},
 		{
 			name:      "unreachable when deleted stays server-unreachable",
@@ -498,6 +502,7 @@ func TestKeepRaiseMapsConcernsAndHandlesHealth(t *testing.T) {
 			wantKey:   "sign-in-failed",
 			wantText:  "Could not sign in",
 			wantRetry: retryAfterFailure,
+			isError:   true,
 		},
 	}
 
@@ -515,8 +520,12 @@ func TestKeepRaiseMapsConcernsAndHandlesHealth(t *testing.T) {
 				t.Fatalf("reported len = %d, want 1", len(h.health.reported))
 			}
 			item := h.health.reported[0]
-			if item.Key != tc.wantKey || item.Text != tc.wantText || item.Severity != health.Warning {
-				t.Errorf("item = %+v, want key=%q text=%q warning", item, tc.wantKey, tc.wantText)
+			wantSeverity := health.Warning
+			if tc.isError {
+				wantSeverity = health.Error
+			}
+			if item.Key != tc.wantKey || item.Text != tc.wantText || item.Severity != wantSeverity {
+				t.Errorf("item = %+v, want key=%q text=%q severity=%v", item, tc.wantKey, tc.wantText, wantSeverity)
 			}
 		})
 	}

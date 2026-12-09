@@ -39,17 +39,27 @@ func TestGetErrorReturnsTheFirstRaisedErrorUntilItIsCleared(t *testing.T) {
 	if text := reports.GetError(); text != "" {
 		t.Fatalf("GetError before any report = %q, want empty", text)
 	}
-	_ = reports.Report(ctx, health.Item{Key: "busy", Severity: health.Warning, Text: "The sync server is busy"})
-	_ = reports.Report(ctx, health.Item{Key: "revoked", Severity: health.Error, Text: "This device was revoked"})
-	_ = reports.Report(ctx, health.Item{Key: "full", Severity: health.Error, Text: "Cloud storage is full"})
+	if err := reports.Report(ctx, health.Item{Key: "busy", Severity: health.Warning, Text: "The sync server is busy"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := reports.Report(ctx, health.Item{Key: "revoked", Severity: health.Error, Text: "This device was revoked"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := reports.Report(ctx, health.Item{Key: "full", Severity: health.Error, Text: "Cloud storage is full"}); err != nil {
+		t.Fatal(err)
+	}
 	if text := reports.GetError(); text != "This device was revoked" {
 		t.Fatalf("GetError = %q, want the first error raised", text)
 	}
-	_ = reports.Report(ctx, health.Item{Key: "revoked", Severity: health.Warning, Text: "This device was revoked"})
+	if err := reports.Report(ctx, health.Item{Key: "revoked", Severity: health.Warning, Text: "This device was revoked"}); err != nil {
+		t.Fatal(err)
+	}
 	if text := reports.GetError(); text != "Cloud storage is full" {
 		t.Fatalf("GetError after the first error became a warning = %q, want the second error", text)
 	}
-	_ = reports.Clear(ctx, "full")
+	if err := reports.Clear(ctx, "full"); err != nil {
+		t.Fatal(err)
+	}
 	if text := reports.GetError(); text != "" {
 		t.Fatalf("GetError after every error was cleared = %q, want empty", text)
 	}
