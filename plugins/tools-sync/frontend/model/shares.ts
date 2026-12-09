@@ -89,7 +89,10 @@ export interface SharesViewOptions {
   readonly timer?: Timer
 }
 
-/** What the page "Shared folders" holds: the folders this identity shares with their devices, and the folders shared with it. */
+/**
+ * What the page "Shared folders" holds: the folders this identity shares with their devices, and the folders shared with
+ * it. A removal of a device asked while the same removal runs does nothing.
+ */
 export function createSharesView(options: SharesViewOptions) {
   const { given, received } = options
   const gives = ref<readonly GivenRow[]>([])
@@ -97,6 +100,7 @@ export function createSharesView(options: SharesViewOptions) {
   const error = ref('')
   const loadFailure = ref<LoadFailure | null>(null)
   const pendingLeave = ref<ReceivedRow | null>(null)
+  const removing = new Set<string>()
   const poller = createPoller({
     timer: options.timer ?? GLOBAL_TIMER,
     delayMs: options.refreshMs ?? REFRESH_MS,
@@ -136,6 +140,19 @@ export function createSharesView(options: SharesViewOptions) {
     }
   }
 
+  async function removeAccess(row: GivenRow, device: DeviceRow): Promise<void> {
+    const key = `${row.vaultId}\n${row.folder}\n${device.fingerprint}`
+    if (removing.has(key)) return
+    removing.add(key)
+    try {
+      await change(() =>
+        given.removeReader({ vaultId: row.vaultId, folder: row.folder, fingerprint: device.fingerprint }),
+      )
+    } finally {
+      removing.delete(key)
+    }
+  }
+
   return reactive({
     gives,
     receives,
@@ -143,14 +160,7 @@ export function createSharesView(options: SharesViewOptions) {
     loadFailure,
     load,
     fail,
-    removeAccess: (row: GivenRow, device: DeviceRow): Promise<void> =>
-      change(() =>
-        given.removeReader({
-          vaultId: row.vaultId,
-          folder: row.folder,
-          fingerprint: device.fingerprint,
-        }),
-      ),
+    removeAccess,
     stopSharing: (row: GivenRow): Promise<void> =>
       change(() => given.stopShare({ vaultId: row.vaultId, folder: row.folder })),
     pendingLeave,

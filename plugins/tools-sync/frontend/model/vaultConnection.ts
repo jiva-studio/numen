@@ -17,10 +17,14 @@ export interface VaultConnectionOptions {
   readonly onConnected?: (() => void) | undefined
 }
 
-/** Connecting a vault to a cloud vault; when the notes differ it asks first and connects only when confirmed. */
+/**
+ * Connecting a vault to a cloud vault; when the notes differ it asks first and connects only when confirmed. A preview or
+ * a connection asked while one runs does nothing.
+ */
 export function createVaultConnection(options: VaultConnectionOptions) {
   const { client, error, isReachable, read, onConnected } = options
   const pendingConfirm = shallowRef<PendingConfirm | null>(null)
+  let isBusy = false
 
   function fail(failure: unknown): void {
     if (isServerAway(failure)) isReachable.value = false
@@ -39,7 +43,17 @@ export function createVaultConnection(options: VaultConnectionOptions) {
     }
   }
 
-  async function connectExisting(vaultId: string, remoteId: string): Promise<void> {
+  async function runAlone(work: () => Promise<void>): Promise<void> {
+    if (isBusy) return
+    isBusy = true
+    try {
+      await work()
+    } finally {
+      isBusy = false
+    }
+  }
+
+  async function previewConnect(vaultId: string, remoteId: string): Promise<void> {
     try {
       const { differCount } = await client.getConnectPreview({ vaultId, remoteId })
       error.value = ''
@@ -53,7 +67,7 @@ export function createVaultConnection(options: VaultConnectionOptions) {
     }
   }
 
-  async function confirmConnect(): Promise<void> {
+  async function confirmPending(): Promise<void> {
     const pending = pendingConfirm.value
     if (pending === null) return
     pendingConfirm.value = null
@@ -63,8 +77,9 @@ export function createVaultConnection(options: VaultConnectionOptions) {
   return {
     pendingConfirm,
     actions: {
-      connectExisting,
-      confirmConnect,
+      connectExisting: (vaultId: string, remoteId: string): Promise<void> =>
+        runAlone(() => previewConnect(vaultId, remoteId)),
+      confirmConnect: (): Promise<void> => runAlone(confirmPending),
       cancelConnect: (): void => {
         pendingConfirm.value = null
       },
