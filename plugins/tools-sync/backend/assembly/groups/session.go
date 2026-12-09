@@ -12,7 +12,8 @@ import (
 
 // Session is what the sign-in of this device works with. Chains and Choices are optional; Report writes a failed sign-in to
 // the log. Choices keeps whether the person chose Numen Sync on this device, and a vault of Host that Links links to the
-// server counts as that choice.
+// server counts as that choice. Keeper, optional, is told to keep the backend running while the choice holds, and Warn takes
+// a failure to tell it.
 type Session struct {
 	Identity signin.Identity
 	Server   signin.Server
@@ -24,6 +25,8 @@ type Session struct {
 	Choices  ports.SyncChoice
 	Host     ports.Host
 	Links    ports.Links
+	Keeper   ports.ProcessKeeper
+	Warn     func(message string, err error)
 }
 
 // NewKeep returns the use case that keeps this device signed in and reports the sign-ins that fail, and the sign-in it
@@ -31,7 +34,7 @@ type Session struct {
 func (g Session) NewKeep() (*session.Keep, *signin.SignIn) {
 	var choice signin.Choice
 	if g.Choices != nil {
-		choice = syncchoice.NewGetChoice(syncchoice.GetDeps{Identity: g.Identity, Choice: g.Choices, Host: g.Host, Links: g.Links})
+		choice = syncchoice.NewGetChoice(syncchoice.GetDeps{Identity: g.Identity, Choice: g.Choices, Host: g.Host, Links: g.Links, Keeper: g.Keeper, Warn: g.Warn})
 	}
 	signIn := signin.NewSignIn(signin.Deps{Identity: g.Identity, Server: g.Server, Clock: g.Clock, Chains: g.Chains, Choice: choice})
 	return session.NewKeep(session.Deps{

@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/fileprovider"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/process"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/vaultprovider"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
@@ -51,6 +52,7 @@ func (a *App) Mount(s *server.Server) error {
 		clock:    clock.System{},
 		vaults:   vaults,
 		state:    hoststore.New(vaults),
+		process:  process.NewClient(endpoint),
 	})
 	fileprovider.Mount(s, newFileProvider(a.runtime))
 	vaultprovider.Mount(s, newVaultProvider(a.runtime))

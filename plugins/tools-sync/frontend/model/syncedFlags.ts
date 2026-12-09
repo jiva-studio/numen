@@ -1,5 +1,5 @@
 import type { VaultFlagsHost } from '@numen/plugin-sdk'
-import type { VaultsClient } from '../api/vaults'
+import { WITHOUT_START, type VaultsClient } from '../api/vaults'
 import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 
 const SYNCED_FLAG = 'isSynced'
@@ -51,7 +51,7 @@ export function createSyncedFlags(deps: {
   const refresh = async (): Promise<void> => {
     const connected = new Set<string>()
     try {
-      for (const one of (await deps.client.listVaults()).vaults) {
+      for (const one of (await deps.client.listVaults(WITHOUT_START)).vaults) {
         if (one.state === 'connected') connected.add(one.id)
       }
     } catch {

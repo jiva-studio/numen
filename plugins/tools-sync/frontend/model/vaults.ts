@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef, type Ref } from 'vue'
-import type { RemoteVault, Vault, VaultsClient } from '../api/vaults'
+import { WITHOUT_START, type RemoteVault, type Vault, type VaultsClient } from '../api/vaults'
 import { vaultsClient } from '../api/wire'
 import { getErrorMessage, isServerAway } from './serverFailure'
 import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
@@ -63,7 +63,7 @@ export function useVaults(options: UseVaultsOptions) {
     const state = await client.getStatus()
     hasIdentity.value = state.hasIdentity
     isReachable.value = state.isReachable
-    vaults.value = state.hasIdentity ? (await client.listVaults()).vaults : []
+    vaults.value = state.hasIdentity ? (await client.listVaults(WITHOUT_START)).vaults : []
     const canList = state.isReachable || (isAskedFor && !state.isSyncChosen)
     remote.value = state.hasIdentity && canList ? await readCloud(client) : []
   }

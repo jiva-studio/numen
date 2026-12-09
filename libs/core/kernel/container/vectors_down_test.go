@@ -51,6 +51,11 @@ func (h *downEmbeddingHost) EnsureActive(context.Context, string, plugindomain.H
 
 func (h *downEmbeddingHost) Release(string, string, plugindomain.Holder) { h.released.Add(1) }
 
+func (h *downEmbeddingHost) EnsureRunning(ctx context.Context, id string, holder plugindomain.Holder) (transport.Endpoint, bool, error) {
+	endpoint, err := h.EnsureActive(ctx, id, holder)
+	return endpoint, false, err
+}
+
 func (h *downEmbeddingHost) EnsureActiveForQuestion(ctx context.Context, pluginID string, holder plugindomain.Holder) (transport.Endpoint, error) {
 	return h.EnsureActive(ctx, pluginID, holder)
 }

@@ -1,10 +1,12 @@
-// Package processtest is a host that counts the releases of a plugin's process, for the tests of a plugin.
+// Package processtest is a host that counts the releases of a plugin's process and records whether the plugin asks to
+// keep it, for the tests of a plugin.
 package processtest
 
 import (
 	"context"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"sync"
 	"testing"
 
@@ -30,6 +32,7 @@ type service struct {
 
 	mu       sync.Mutex
 	released int
+	keeps    []bool
 }
 
 func (s *service) ReleaseProcess(
@@ -39,6 +42,15 @@ func (s *service) ReleaseProcess(
 	defer s.mu.Unlock()
 	s.released++
 	return connect.NewResponse(&v1.ReleaseProcessResponse{}), nil
+}
+
+func (s *service) KeepProcess(
+	_ context.Context, req *connect.Request[v1.KeepProcessRequest],
+) (*connect.Response[v1.KeepProcessResponse], error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.keeps = append(s.keeps, req.Msg.GetKeep())
+	return connect.NewResponse(&v1.KeepProcessResponse{}), nil
 }
 
 // NewHost starts the host and stops it when the test ends.
@@ -76,4 +88,11 @@ func (h *Host) CountReleases() int {
 	h.service.mu.Lock()
 	defer h.service.mu.Unlock()
 	return h.service.released
+}
+
+// ListKeeps returns what the plugin asked, in order, each time it told the host whether to keep its backend.
+func (h *Host) ListKeeps() []bool {
+	h.service.mu.Lock()
+	defer h.service.mu.Unlock()
+	return slices.Clone(h.service.keeps)
 }

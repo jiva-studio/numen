@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { createApi } from '@numen/plugin-sdk'
-import { createVaultsClient, SERVICE } from './vaults'
+import { createVaultsClient, SERVICE, WITHOUT_START } from './vaults'
 type VaultsClient = ReturnType<typeof createVaultsClient>
 
 type ListVaultsResponse = Awaited<ReturnType<VaultsClient['listVaults']>>
@@ -92,6 +92,45 @@ describe('the client of the vaults service', () => {
 
     await expect(unavailable.client.getStatus()).rejects.toThrow('down')
     await expect(unmet.client.listVaults()).rejects.toThrow('needs identity')
+  })
+})
+
+describe('the reads of the vaults service before Numen Sync is chosen', () => {
+  const createIdleClient = () => {
+    const starts: (string | null)[] = []
+    const client = createVaultsClient(
+      createApi(SERVICE, {
+        origin: ORIGIN,
+        fetch: async (_url, init) => {
+          starts.push(new Headers(init?.headers).get('Numen-Start-Plugin'))
+          return Response.json({ code: 'not_started', message: 'not running' }, { status: 503 })
+        },
+      }),
+    )
+    return { client, starts }
+  }
+
+  it('reads the status without starting the backend and answers that Numen Sync is not chosen', async () => {
+    const { client, starts } = createIdleClient()
+
+    const status = await client.getStatus()
+
+    expect(status).toStrictEqual({ hasIdentity: true, isSyncChosen: false, isReachable: false, items: [] })
+    expect(starts).toStrictEqual(['never'])
+  })
+
+  it('lists no vault for a view without starting the backend', async () => {
+    const { client, starts } = createIdleClient()
+
+    expect((await client.listVaults(WITHOUT_START)).vaults).toStrictEqual([])
+    expect(starts).toStrictEqual(['never'])
+  })
+
+  it('starts the backend for the vault list of an action', async () => {
+    const { client, starts } = createIdleClient()
+
+    await expect(client.listVaults()).rejects.toThrow('not running')
+    expect(starts).toStrictEqual([null])
   })
 })
 

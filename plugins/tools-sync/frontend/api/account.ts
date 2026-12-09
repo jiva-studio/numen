@@ -4,7 +4,7 @@
  */
 import { ReportedError, type Api, type ApiError } from '@numen/plugin-sdk'
 
-import { REQUIREMENT_UNMET } from './call'
+import { read } from './call'
 
 /**
  * The identity fingerprint is the name of the identity, which the person types to confirm a deletion. `isDeleted` is
@@ -36,23 +36,24 @@ const NO_IDENTITY: AccountStateResponse = {
 const createFailure = (error: ApiError): Error =>
   Object.assign(new ReportedError(error.message), { code: error.code })
 
+const NOT_CHOSEN: AccountStateResponse = { ...NO_IDENTITY, hasIdentity: true }
+
 export function createAccountClient(api: Api): AccountClient {
-  async function call<Req extends object, Res>(
-    method: string,
-    request: Req,
-    ifNoIdentity?: Res,
-  ): Promise<Res> {
+  async function call<Req extends object, Res>(method: string, request: Req): Promise<Res> {
     const result = await api.call<Req, Res>(method, request)
-    if (!result.ok && ifNoIdentity !== undefined && result.error.code === REQUIREMENT_UNMET) {
-      return ifNoIdentity
-    }
     if (!result.ok) throw createFailure(result.error)
     return result.value
   }
 
   return {
     getAccountState: () =>
-      call<Record<string, never>, AccountStateResponse>('GetAccountState', {}, NO_IDENTITY),
+      read<Record<string, never>, AccountStateResponse>(
+        api,
+        'GetAccountState',
+        {},
+        { ifNoIdentity: NO_IDENTITY, ifNotStarted: NOT_CHOSEN },
+        createFailure,
+      ),
     deleteCloudData: async () => {
       await call<Record<string, never>, Record<string, never>>('DeleteCloudData', {})
     },

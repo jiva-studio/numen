@@ -5,7 +5,7 @@
  */
 import { ReportedError, type Api, type ApiError } from '@numen/plugin-sdk'
 
-import { REQUIREMENT_UNMET } from './call'
+import { read } from './call'
 
 import type { BillingPeriod, SubscriptionPhase } from '../lib/subscriptionView'
 
@@ -111,23 +111,24 @@ const NO_IDENTITY: SubscriptionResponse = {
 const createFailure = (error: ApiError): SubscriptionFailure =>
   Object.assign(new ReportedError(error.message), { code: error.code })
 
+const NOT_CHOSEN: SubscriptionResponse = { ...NO_IDENTITY, hasIdentity: true }
+
 export function createSubscriptionClient(api: Api): SubscriptionClient {
-  async function call<Req extends object, Res>(
-    method: string,
-    request: Req,
-    ifNoIdentity?: Res,
-  ): Promise<Res> {
+  async function call<Req extends object, Res>(method: string, request: Req): Promise<Res> {
     const result = await api.call<Req, Res>(method, request)
-    if (!result.ok && ifNoIdentity !== undefined && result.error.code === REQUIREMENT_UNMET) {
-      return ifNoIdentity
-    }
     if (!result.ok) throw createFailure(result.error)
     return result.value
   }
 
   return {
     getSubscription: () =>
-      call<Record<string, never>, SubscriptionResponse>('GetSubscription', {}, NO_IDENTITY),
+      read<Record<string, never>, SubscriptionResponse>(
+        api,
+        'GetSubscription',
+        {},
+        { ifNoIdentity: NO_IDENTITY, ifNotStarted: NOT_CHOSEN },
+        createFailure,
+      ),
     listPlans: async () =>
       (await call<Record<string, never>, ListPlansResponse>('ListPlans', {})).plans,
     createCheckout: async (plan) =>

@@ -18,6 +18,13 @@ export interface ApiError {
 /** The code of a failure that never reached the method: the network or the host answered. */
 export const UNAVAILABLE = 'unavailable'
 
+/** The code of a call made with `startsPlugin: false` while the backend does not run. */
+export const NOT_STARTED = 'not_started'
+
+/** The header, and its value, of a call that must not start the backend. */
+const START_PLUGIN_HEADER = 'Numen-Start-Plugin'
+const START_PLUGIN_NEVER = 'never'
+
 const waitFor = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 interface Attempt<Res> {
@@ -33,6 +40,11 @@ interface ApiOptions {
 
 interface ApiCallOptions {
   readonly signal?: AbortSignal
+  /**
+   * Whether the call starts the backend where it does not run; true where absent. A call with false
+   * reaches a backend that runs, is starting or is kept, and else fails at once with NOT_STARTED.
+   */
+  readonly startsPlugin?: boolean
 }
 
 export interface Api {
@@ -71,13 +83,17 @@ const readFailure = async (response: Response): Promise<ApiError> => {
 
 const createRequest = <Req>(
   request: Req | undefined,
-  signal: AbortSignal | undefined,
+  options: ApiCallOptions,
   accept: string,
 ): RequestInit => ({
   method: 'POST',
-  headers: { 'Content-Type': 'application/json', Accept: accept },
+  headers: {
+    'Content-Type': 'application/json',
+    Accept: accept,
+    ...(options.startsPlugin === false ? { [START_PLUGIN_HEADER]: START_PLUGIN_NEVER } : {}),
+  },
   body: JSON.stringify(request ?? {}),
-  signal: signal ?? null,
+  signal: options.signal ?? null,
 })
 
 async function* readEvents(
@@ -113,7 +129,7 @@ export const createApi = (service: string, options: ApiOptions = {}): Api => {
     try {
       response = await send(
         getUrl(method),
-        createRequest(request, callOptions.signal, 'application/json'),
+        createRequest(request, callOptions, 'application/json'),
       )
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
@@ -141,7 +157,7 @@ export const createApi = (service: string, options: ApiOptions = {}): Api => {
       try {
         response = await send(
           getUrl(method),
-          createRequest(request, callOptions.signal, 'text/event-stream'),
+          createRequest(request, callOptions, 'text/event-stream'),
         )
       } catch (error) {
         return {

@@ -183,6 +183,12 @@ type ProcessRelease interface {
 	ReleaseProcess(ctx context.Context, pluginID string)
 }
 
+// ProcessKeep records whether the host keeps the persistent backend of a plugin running. It returns
+// plugin.ErrNotPersistent for a plugin whose backend is not persistent.
+type ProcessKeep interface {
+	KeepProcess(pluginID string, keep bool) error
+}
+
 // DetailReport records the details a plugin reports about its process.
 type DetailReport interface {
 	SetDetails(pluginID, token string, revision uint64, rows []plugin.ProcessDetail) bool
@@ -192,12 +198,14 @@ type DetailReport interface {
 // not manage plugin processes on request.
 type ProcessCalls interface {
 	ReleaseProcess(ctx context.Context, pluginID string)
+	KeepProcess(pluginID string, keep bool) error
 	ReportDetails(pluginID, token string, revision uint64, rows []plugin.ProcessDetail) bool
 }
 
 // ProcessUseCases serves ProcessCalls with the host's process release and detail store.
 type ProcessUseCases struct {
 	Release ProcessRelease
+	Keep    ProcessKeep
 	Details DetailReport
 }
 
@@ -205,6 +213,13 @@ func (p ProcessUseCases) ReleaseProcess(ctx context.Context, pluginID string) {
 	if p.Release != nil {
 		p.Release.ReleaseProcess(ctx, pluginID)
 	}
+}
+
+func (p ProcessUseCases) KeepProcess(pluginID string, keep bool) error {
+	if p.Keep == nil {
+		return errNoProcesses
+	}
+	return p.Keep.KeepProcess(pluginID, keep)
 }
 
 func (p ProcessUseCases) ReportDetails(pluginID, token string, revision uint64, rows []plugin.ProcessDetail) bool {

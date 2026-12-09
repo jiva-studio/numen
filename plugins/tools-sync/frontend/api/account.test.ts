@@ -60,6 +60,14 @@ describe('createAccountClient', () => {
     expect(sent).toStrictEqual([{ url: `http://window/${SERVICE}/GetAccountState`, body: {} }])
   })
 
+  it('answers an identity that has not chosen Numen Sync while nothing started the backend', async () => {
+    const { client } = createClient(() =>
+      Response.json({ code: 'not_started', message: 'not running' }, { status: 503 }),
+    )
+
+    expect(await client.getAccountState()).toStrictEqual({ hasIdentity: true, account: '', isDeleted: false })
+  })
+
   it('returns the account state from GetAccountState', async () => {
     const body = read('GetAccountState.response')
     const { client, sent } = createClient(() => answer(body))

@@ -15,6 +15,12 @@ service HostProcessService {
   // the call cancels it. A plugin with no process answers success.
   rpc ReleaseProcess(ReleaseProcessRequest) returns (ReleaseProcessResponse);
 
+  // KeepProcess tells the core whether to keep the persistent backend of a plugin running. A kept backend starts with
+  // the application, is started again when its process exits and holds a lease, so it is never stopped as idle; one
+  // that is not kept starts only when it is called, as a backend that is not persistent does. The core remembers the
+  // answer across restarts. A plugin whose backend is not persistent gets FAILED_PRECONDITION.
+  rpc KeepProcess(KeepProcessRequest) returns (KeepProcessResponse);
+
   // ReportDetails reports the details of the process: finished lines of text the plugin
   // names and the core shows without reading them. Each call replaces the whole list.
   rpc ReportDetails(ReportDetailsRequest) returns (ReportDetailsResponse);
@@ -23,6 +29,13 @@ service HostProcessService {
 message ReleaseProcessRequest {}
 
 message ReleaseProcessResponse {}
+
+message KeepProcessRequest {
+  // Whether the core keeps the backend running.
+  bool keep = 1;
+}
+
+message KeepProcessResponse {}
 
 message ReportDetailsRequest {
   repeated ProcessDetail details = 1;

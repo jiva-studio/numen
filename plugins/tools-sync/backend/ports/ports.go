@@ -146,6 +146,11 @@ type Health interface {
 	Clear(ctx context.Context, key string) error
 }
 
+// ProcessKeeper tells the host whether to keep the backend of the plugin running.
+type ProcessKeeper interface {
+	Keep(ctx context.Context, keep bool) error
+}
+
 // SyncChoice is whether the person chose Numen Sync on this device, for one identity at one server.
 type SyncChoice interface {
 	// IsChosen reports whether the account chose Numen Sync at the server of the runtime.

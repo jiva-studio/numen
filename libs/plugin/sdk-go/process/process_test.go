@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
@@ -21,6 +22,21 @@ func TestReleaseTellsTheHost(t *testing.T) {
 
 	if got := host.CountReleases(); got != 1 {
 		t.Errorf("releases = %d, want 1", got)
+	}
+}
+
+func TestKeepTellsTheHostWhetherToKeepTheBackend(t *testing.T) {
+	host := processtest.NewHost(t)
+	client := host.NewClient(t)
+
+	for _, keep := range []bool{true, false} {
+		if err := client.Keep(t.Context(), keep); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if got := host.ListKeeps(); !slices.Equal(got, []bool{true, false}) {
+		t.Errorf("keeps = %v, want [true false]", got)
 	}
 }
 

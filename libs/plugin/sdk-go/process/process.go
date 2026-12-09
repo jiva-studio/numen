@@ -1,4 +1,5 @@
-// Package process lets a plugin tell the host that its process has finished its work. The host stops a
+// Package process lets a plugin tell the host that its process has finished its work, and whether to keep its
+// persistent backend running. The host stops a
 // released process at once where no call into it is open, and else as soon as the last call ends. A
 // call the host makes into the plugin after the release keeps the process for the idle limit again.
 package process
@@ -42,5 +43,13 @@ func NewClientFromEnv() (*Client, error) {
 // has stopped the process, or never where the stop ends the process first.
 func (c *Client) Release(ctx context.Context) error {
 	_, err := c.rpc.ReleaseProcess(ctx, connect.NewRequest(&v1.ReleaseProcessRequest{}))
+	return err
+}
+
+// Keep tells the host whether to keep the persistent backend of the plugin running. A kept backend starts with the
+// application and is never stopped as idle; one that is not kept starts only when it is called. The host remembers
+// the answer across restarts. A plugin whose backend is not persistent gets connect.CodeFailedPrecondition.
+func (c *Client) Keep(ctx context.Context, keep bool) error {
+	_, err := c.rpc.KeepProcess(ctx, connect.NewRequest(&v1.KeepProcessRequest{Keep: keep}))
 	return err
 }

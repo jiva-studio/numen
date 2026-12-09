@@ -64,6 +64,7 @@ type parts struct {
 	clock    clock.System
 	vaults   *hostvault.Vaults
 	state    *hoststore.State
+	process  ports.ProcessKeeper
 }
 
 // runtime keeps the sign-in, the restore of an identity and the sync loop running against the server of the
@@ -178,7 +179,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	s := stores{links: hoststore.NewLinks(p.state), progress: hoststore.NewProgress(p.state), removals: hoststore.NewRemovals(p.state), account: hoststore.NewAccount(p.state)}
 	serverSide := serveradapter.New(serveradapter.Config{Address: address, HTTP: newHTTPClient(), Now: p.clock.Now})
 	signIns := groups.Session{Identity: p.identity, Server: serverSide, Health: p.getHealth(), Clock: p.clock, Chains: p.client, Jitter: jitter.NewSystem(), Report: logging.ReportSignInFailure,
-		Choices: r.choices.GetChoices(address), Host: p.vaults, Links: s.links}
+		Choices: r.choices.GetChoices(address), Host: p.vaults, Links: s.links, Keeper: p.process, Warn: logging.Warn}
 	keep, signIn, choose := signIns.NewChoosingKeep()
 	roots, rootsErr := cloud.GetRoots(address, r.options.GetEpochRoot())
 	r.settings.ReportEpochRoot(ctx, rootsErr)

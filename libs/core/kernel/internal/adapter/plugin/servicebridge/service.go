@@ -30,11 +30,18 @@ type Plugins interface {
 	GetPluginInfos() []plugin.Info
 }
 
+// Starter starts the plugins whose services the proxy forwards to. EnsureRunning takes a plugin for a call that must
+// not start it, and tells whether the lease it took is a question lease.
+type Starter interface {
+	bridge.Activator
+	EnsureRunning(ctx context.Context, pluginID string, holder plugin.Holder) (transport.Endpoint, bool, error)
+}
+
 // Proxy forwards the calls a window receives for the services a plugin serves, with the
 // token by which the plugin identifies the host. It holds a reference on the plugin from the first byte of a
 // call to the last, so a stream cannot outlive its plugin.
 type Proxy struct {
-	activator   bridge.Activator
+	activator   Starter
 	plugins     Plugins
 	services    ServiceResolver
 	handleError func(error)
@@ -65,7 +72,7 @@ func (p *Proxy) releasePlugin(lease *bridge.Lease) {
 }
 
 // Open makes the proxy for the plugins that activator starts. It starts none.
-func Open(activator bridge.Activator, services ServiceResolver, plugins Plugins) *Proxy {
+func Open(activator Starter, services ServiceResolver, plugins Plugins) *Proxy {
 	return &Proxy{activator: activator, services: services, plugins: plugins}
 }
 
@@ -100,13 +107,13 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	holder := plugin.GetHolder(plugin.WithAskingPlugin(r.Context(), found.Manifest.ID), plugin.GetCallTitle(r.URL.Path))
-	endpoint, err := p.activator.EnsureActive(r.Context(), found.Manifest.ID, holder)
+	endpoint, isQuestion, err := p.start(r, found.Manifest.ID, holder)
 	if err != nil {
 		code := getActivationCode(err)
 		p.reportError(writeConnectError(w, http.StatusServiceUnavailable, code, bridge.ConvertActivationError(found.Manifest.ID, err).Error()))
 		return
 	}
-	lease := &bridge.Lease{Host: p.activator, PluginID: found.Manifest.ID, Token: endpoint.Token, Holder: holder}
+	lease := &bridge.Lease{Host: p.activator, PluginID: found.Manifest.ID, Token: endpoint.Token, Holder: holder, IsQuestion: isQuestion}
 	defer p.releasePlugin(lease)
 
 	out, err := http.NewRequestWithContext(r.Context(), r.Method, transport.GetBaseURL(endpoint)+r.URL.RequestURI(), r.Body)
@@ -117,6 +124,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	copyHeaders(out.Header, r.Header)
 	out.Header.Del("Authorization")
 	out.Header.Del("Origin")
+	out.Header.Del(StartPluginHeader)
 	out.Header.Set("Authorization", "Bearer "+endpoint.Token)
 	out.ContentLength = r.ContentLength
 
@@ -129,6 +137,21 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	copyHeaders(w.Header(), res.Header)
 	w.WriteHeader(res.StatusCode)
 	p.reportError(streamBody(w, res.Body))
+}
+
+// StartPluginHeader is the header of a window call that must not start the plugin: with the value StartPluginNever,
+// a plugin whose process does not run answers the code NotStartedCode, and the header is not forwarded.
+const StartPluginHeader = "Numen-Start-Plugin"
+
+// StartPluginNever is the value of StartPluginHeader for a call that must not start the plugin.
+const StartPluginNever = "never"
+
+func (p *Proxy) start(r *http.Request, pluginID string, holder plugin.Holder) (transport.Endpoint, bool, error) {
+	if r.Header.Get(StartPluginHeader) == StartPluginNever {
+		return p.activator.EnsureRunning(r.Context(), pluginID, holder)
+	}
+	endpoint, err := p.activator.EnsureActive(r.Context(), pluginID, holder)
+	return endpoint, false, err
 }
 
 func copyHeaders(to, from http.Header) {
@@ -175,6 +198,9 @@ func writeConnectError(w http.ResponseWriter, status int, code, message string) 
 // condition its manifest requires does not hold.
 const RequirementUnmetCode = "requirement_unmet"
 
+// NotStartedCode is the code of the failure a call that must not start the plugin gets while its process does not run.
+const NotStartedCode = "not_started"
+
 func getActivationCode(err error) string {
 	var unavailable *plugin.UnavailableError
 	switch {
@@ -182,6 +208,8 @@ func getActivationCode(err error) string {
 		return connect.CodeCanceled.String()
 	case errors.As(err, &unavailable) && unavailable.Reason == plugin.RequirementUnmet:
 		return RequirementUnmetCode
+	case errors.As(err, &unavailable) && unavailable.Reason == plugin.NotStarted:
+		return NotStartedCode
 	}
 	return connect.CodeUnavailable.String()
 }

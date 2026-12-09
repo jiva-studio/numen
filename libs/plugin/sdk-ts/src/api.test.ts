@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createApi } from './api'
+import { createApi, NOT_STARTED } from './api'
 
 const createFetch =
   (respond: (url: string, init: RequestInit) => Response): typeof fetch =>
@@ -29,6 +29,23 @@ describe('createApi', () => {
 
     expect(captured).toEqual({ url: 'http://host/org.example.echo/Echo', body: '{"text":"a"}' })
     expect(result).toEqual({ ok: true, value: { text: 'ab' } })
+  })
+
+  it('asks the host not to start the backend for a call that must not start it', async () => {
+    const headers: (string | null)[] = []
+    const api = createApi('org.example.echo', {
+      origin: 'http://host',
+      fetch: createFetch((_url, init) => {
+        headers.push(new Headers(init.headers).get('Numen-Start-Plugin'))
+        return Response.json({ code: NOT_STARTED, message: 'not running' }, { status: 503 })
+      }),
+    })
+
+    const quiet = await api.call('Echo', {}, { startsPlugin: false })
+    await api.call('Echo', {})
+
+    expect(headers).toEqual(['never', null])
+    expect(quiet).toEqual({ ok: false, error: { code: NOT_STARTED, message: 'not running' } })
   })
 
   it('returns the code and the message of a failing method', async () => {
