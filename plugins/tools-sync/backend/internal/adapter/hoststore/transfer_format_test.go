@@ -31,6 +31,7 @@ func newFiles() (records []transfer.FileRecord, uploads []transfer.UploadEntry, 
 		{
 			Version: 1, FileID: []byte{1}, Path: "big.bin", PlainSize: 2, PlainHash: "ph", MTime: 3, ParentRev: []byte{4}, BlobID: []byte{5}, PartSize: 6,
 			PartCount: 7, StoredSize: 8, Salt: []byte{9}, SealedKey: []byte{10}, PartsDone: 11, StoredHashState: []byte{12},
+			Plain: transfer.PlainProgress{HashState: []byte{13}, Hashed: 14, TailHash: []byte{15}},
 		},
 		{},
 	}
@@ -47,9 +48,10 @@ const (
 		`{"fileId":null,"path":"","baseHash":"","headRev":null,"size":0,"mtime":0,"kind":"","blobId":null,"blobHash":null,"blobSize":0,"revKey":null,"version":0}]}`
 	uploadsJSON = `{"uploads":[` +
 		`{"version":1,"fileId":"AQ==","path":"big.bin","plainSize":2,"plainHash":"ph","mtime":3,"parentRev":"BA==","blobId":"BQ==","partSize":6,"partCount":7,` +
-		`"storedSize":8,"salt":"CQ==","sealedKey":"Cg==","partsDone":11,"storedHashState":"DA=="},` +
+		`"storedSize":8,"salt":"CQ==","sealedKey":"Cg==","partsDone":11,` +
+		`"hashes":{"stored":"DA==","plain":"DQ==","plainHashed":14,"plainTail":"Dw=="}},` +
 		`{"fileId":null,"path":"","plainSize":0,"plainHash":"","mtime":0,"parentRev":null,"blobId":null,"partSize":0,"partCount":0,"storedSize":0,"salt":null,` +
-		`"sealedKey":null,"partsDone":0,"storedHashState":null}]}`
+		`"sealedKey":null,"partsDone":0,"hashes":{"stored":null}}]}`
 	downloadsJSON = `{"downloads":[{"fileId":"AQ==","path":"d.bin","blobId":"Ag==","header":"Aw==","nextChunk":4,"storedHashState":"BQ==",` +
 		`"stagedName":"s","metaHash":"mh","headRev":"Bg=="}]}`
 	pendingJSON = `{"id":"p1","direction":"send","files":` + removalsJSON + `,"tracked":5,"createdAt":"2026-11-23T12:00:00Z",` +
