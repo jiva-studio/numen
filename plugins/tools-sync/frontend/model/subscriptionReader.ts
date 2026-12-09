@@ -121,9 +121,11 @@ export function createSubscriptionReader(client: SubscriptionClient, account: Su
 
   /**
    * The person opened the plans: they are asked for, which chooses Numen Sync on this device, and the subscription is
-   * read again, so the card follows what the server now says.
+   * read again, so the card follows what the server now says. A read asked before is dropped: its answer predates the
+   * choice.
    */
   async function openPlans(): Promise<void> {
+    version++
     catalog.clear()
     await catalog.load()
     await refresh()
