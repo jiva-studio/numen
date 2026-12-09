@@ -53,7 +53,7 @@ func TestTheModelIsOmittedWhenTheRequestAsksForTheDefault(t *testing.T) {
 func TestMakeToolsCommandTurnsOffTheShell(t *testing.T) {
 	cmd := Commands{}.MakeToolsCommand(task.Spec{
 		Program:  "/opt/codex",
-		Prompt:   "summarise the note",
+		Prompt:   "summarize the note",
 		ToolsURL: "http://127.0.0.1:4100/mcp",
 	})
 
