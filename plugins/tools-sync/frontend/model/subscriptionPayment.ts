@@ -34,7 +34,6 @@ export function useSubscriptionPayment(
     pollLimitMs = DEFAULT_POLL_LIMIT_MS,
   } = options
   const { account, waiting, problem } = session
-  const { readIfReachable } = session.actions
   const starting = ref(false)
   let attempt = 0
   let polls = 0
@@ -61,13 +60,10 @@ export function useSubscriptionPayment(
 
   async function poll(): Promise<void> {
     polls += 1
-    await readIfReachable()
+    await session.actions.readIfReachable()
     if (!waiting.value) return
-    if (account.phase.value === 'active') {
-      endPaymentPoll()
-      return
-    }
-    poller.runAgain(poll)
+    if (account.phase.value === 'active') endPaymentPoll()
+    else poller.runAgain(poll)
   }
 
   function beginPaymentPoll(): void {
