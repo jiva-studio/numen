@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/catalog"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 // Catalog is the plugins the application lists and finds.
@@ -145,6 +147,7 @@ func newWireEntry(entry catalog.Entry) *v1.CatalogEntry {
 		State:       newWireState(entry.State),
 		AuditStatus: string(entry.AuditStatus),
 		Provenance:  newWireProvenance(entry.Provenance),
+		Audits:      newWireAudits(entry.Audits),
 	}
 	if entry.Incompatibility != nil {
 		wire.Incompatibility = newWireIncompatibility(entry.Incompatibility.Reason)
@@ -204,6 +207,28 @@ func newWireProvenance(provenance *catalog.Provenance) *v1.CatalogProvenance {
 		return nil
 	}
 	return &v1.CatalogProvenance{Commit: provenance.Commit, CommitUrl: provenance.CommitURL, RunUrl: provenance.RunURL}
+}
+
+func newWireAudits(audits []catalog.Audit) []*v1.CatalogAudit {
+	out := make([]*v1.CatalogAudit, 0, len(audits))
+	for _, one := range audits {
+		wire := &v1.CatalogAudit{
+			Version: one.Version, Commit: one.Commit, AuditedAt: "", Status: string(one.Status), Reviewer: one.Reviewer,
+			Summary: one.Summary, CharsRead: int64(one.CharsRead), CharsTotal: int64(one.CharsTotal),
+			Findings: make([]*v1.CatalogAuditFinding, 0, len(one.Findings)),
+		}
+		if !one.AuditedAt.IsZero() {
+			wire.AuditedAt = one.AuditedAt.UTC().Format(time.RFC3339)
+		}
+		for _, finding := range one.Findings {
+			wire.Findings = append(wire.Findings, &v1.CatalogAuditFinding{
+				Severity: string(finding.Severity), Rule: finding.Rule, File: finding.File, Line: checkedint.ClampInt32(finding.Line),
+				Message: finding.Message, Explanation: finding.Explanation,
+			})
+		}
+		out = append(out, wire)
+	}
+	return out
 }
 
 func newWireRevocations(revocations []catalog.Revocation) []*v1.CatalogRevocation {

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -28,7 +29,29 @@ const pdfReaderRevoked = `{
     {
       "id": "org.example.pdf",
       "version": "2.0.0",
-      "audit": { "version": "2.0.0", "status": "pass", "auditedAt": "2026-12-05T10:00:00Z" },
+      "audit": {
+        "version": "2.0.0",
+        "status": "pass",
+        "auditedAt": "2026-12-05T10:00:00Z",
+        "records": [
+          {
+            "version": "2.0.0",
+            "commit": "4f0c2a9",
+            "auditedAt": "2026-12-05T10:00:00.250Z",
+            "status": "pass",
+            "model": "example-model",
+            "modelName": "Example Model",
+            "summary": "Reads books from the vault and opens no network connection.",
+            "coverage": { "filesRead": 12, "filesTotal": 12, "charsRead": 4000, "charsTotal": 5000 },
+            "findings": [
+              { "severity": "info", "rule": "go-exec", "file": "backend/open.go", "line": 52, "message": "Runs a program.", "explanation": "It runs the pdftotext tool." },
+              { "severity": "warning", "file": "manifest.json", "line": null, "message": "Asks to read the vault." }
+            ]
+          },
+          { "version": "1.0.0", "commit": "1a2b3c4", "auditedAt": "2026-11-20T08:00:00Z", "status": "warn", "summary": "Sends book titles to a server.", "findings": [] },
+          { "version": "0.9.0", "commit": "0a0b0c0", "auditedAt": "2026-11-01T08:00:00Z", "status": "skipped", "summary": "" }
+        ]
+      },
       "provenance": {
         "commit": "4f0c2a9",
         "commitUrl": "https://github.com/example/pdf/commit/4f0c2a9",
@@ -140,6 +163,46 @@ func TestReadSecurityReturnsTheAuditProvenanceAndRevocationsOfTheRegistry(t *tes
 	notes := state.ApplyTo(catalog.Entry{ID: "org.example.notes", Version: "1.2.0"})
 	if notes.AuditStatus != catalog.AuditStatusNone || notes.Provenance != nil {
 		t.Errorf("an unaudited plugin = audit %q, provenance %+v", notes.AuditStatus, notes.Provenance)
+	}
+}
+
+// pdfReaderAudits are the audits of PDF Reader that pdfReaderRevoked publishes, newest first; the
+// record whose result is unknown is left out.
+var pdfReaderAudits = []catalog.Audit{
+	{
+		Version: "2.0.0", Commit: "4f0c2a9", AuditedAt: time.Date(2026, 12, 5, 10, 0, 0, 250_000_000, time.UTC), Status: catalog.AuditStatusPass,
+		Reviewer: "Example Model", Summary: "Reads books from the vault and opens no network connection.", CharsRead: 4000, CharsTotal: 5000,
+		Findings: []catalog.AuditFinding{
+			{Severity: catalog.AuditSeverityInfo, Rule: "go-exec", File: "backend/open.go", Line: 52, Message: "Runs a program.", Explanation: "It runs the pdftotext tool."},
+			{Severity: catalog.AuditSeverityWarning, Rule: "", File: "manifest.json", Line: 0, Message: "Asks to read the vault.", Explanation: ""},
+		},
+	},
+	{
+		Version: "1.0.0", Commit: "1a2b3c4", AuditedAt: time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC), Status: catalog.AuditStatusWarn,
+		Reviewer: "", Summary: "Sends book titles to a server.", CharsRead: 0, CharsTotal: 0, Findings: []catalog.AuditFinding{},
+	},
+}
+
+func TestReadSecurityReturnsTheAuditsOfAPluginOfEveryVersion(t *testing.T) {
+	registry := newRegistryServer(t, pdfReaderRevoked)
+	now := &clock{at: time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)}
+	reader := newReader(registry.server.URL, filepath.Join(t.TempDir(), "registry.json"), now, nil, &failureLog{})
+
+	state := reader.ReadSecurity(t.Context())
+
+	installed := state.ApplyTo(catalog.Entry{ID: "org.example.pdf", Version: "1.0.0"})
+	if !reflect.DeepEqual(installed.Audits, pdfReaderAudits) {
+		t.Errorf("PDF Reader 1.0.0 audits = %+v\nwant %+v", installed.Audits, pdfReaderAudits)
+	}
+	if installed.AuditStatus != catalog.AuditStatusWarn || installed.Provenance != nil {
+		t.Errorf("PDF Reader 1.0.0 = audit %q, provenance %+v; want the warning of its own audit and no provenance", installed.AuditStatus, installed.Provenance)
+	}
+	unaudited := state.ApplyTo(catalog.Entry{ID: "org.example.pdf", Version: "3.0.0"})
+	if unaudited.AuditStatus != catalog.AuditStatusNone || len(unaudited.Audits) != 2 {
+		t.Errorf("PDF Reader 3.0.0 = audit %q, %d audits; want no result and the 2 audits of other versions", unaudited.AuditStatus, len(unaudited.Audits))
+	}
+	if notes := state.ApplyTo(catalog.Entry{ID: "org.example.notes", Version: "1.2.0"}); notes.Audits != nil {
+		t.Errorf("Notes audits = %+v, want none", notes.Audits)
 	}
 }
 
@@ -293,6 +356,9 @@ func TestAnOfflineCatalogCarriesTheLastCopyAndNoSourceError(t *testing.T) {
 		case "org.example.pdf":
 			if entry.AuditStatus != catalog.AuditStatusPass || entry.Provenance == nil {
 				t.Errorf("PDF Reader 2.0.0 = audit %q, provenance %+v; want those of the last copy", entry.AuditStatus, entry.Provenance)
+			}
+			if !reflect.DeepEqual(entry.Audits, pdfReaderAudits) {
+				t.Errorf("PDF Reader audits = %+v; want those of the last copy", entry.Audits)
 			}
 		case "org.example.clipper":
 			if entry.Revocation == nil || entry.Revocation.Reason != "Account of the author was taken over" {

@@ -106,3 +106,32 @@ func TestARevokedVersionIsNotInstalled(t *testing.T) {
 		t.Errorf("FindByTabKind offered a revoked version: %v", err)
 	}
 }
+
+func TestApplyToGivesTheAuditsOfThePluginAndTheResultOfItsVersion(t *testing.T) {
+	audits := []catalog.Audit{
+		{Version: "2.0.0", Status: catalog.AuditStatusPass, Summary: "Reads books only."},
+		{Version: "1.0.0", Status: catalog.AuditStatusFail, Summary: "Sends book titles to a server."},
+		{Version: "1.0.0", Status: catalog.AuditStatusPass, Summary: "Reads books only."},
+	}
+	state := catalog.SecurityState{Published: []catalog.PublishedVersion{
+		{PluginID: "org.example.notes", Version: "1.0.0", AuditStatus: catalog.AuditStatusPass, Provenance: nil, Audits: nil},
+		{PluginID: "org.example.pdf", Version: "2.0.0", AuditStatus: catalog.AuditStatusPass, Provenance: nil, Audits: audits},
+	}}
+	cases := []struct {
+		version string
+		status  catalog.AuditStatus
+	}{
+		{"2.0.0", catalog.AuditStatusPass},
+		{"1.0.0", catalog.AuditStatusFail},
+		{"3.0.0", catalog.AuditStatusNone},
+	}
+	for _, one := range cases {
+		got := state.ApplyTo(catalog.Entry{ID: "org.example.pdf", Version: one.version})
+		if got.AuditStatus != one.status || len(got.Audits) != len(audits) || got.Audits[1].Summary != "Sends book titles to a server." {
+			t.Errorf("PDF Reader %s = audit %q, audits %+v; want %q and every audit", one.version, got.AuditStatus, got.Audits, one.status)
+		}
+	}
+	if other := state.ApplyTo(catalog.Entry{ID: "org.example.clipper", Version: "1.0.0", Audits: audits}); other.Audits != nil {
+		t.Errorf("a plugin the registry does not list kept audits %+v", other.Audits)
+	}
+}

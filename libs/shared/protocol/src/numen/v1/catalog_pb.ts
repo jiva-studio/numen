@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/catalog.proto.
  */
 export const file_numen_v1_catalog: GenFile = /*@__PURE__*/
-  fileDesc("ChZudW1lbi92MS9jYXRhbG9nLnByb3RvEghudW1lbi52MSLtAgoMQ2F0YWxvZ0VudHJ5EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIQCghjYXRlZ29yeRgFIAEoCRIyCgtjb250cmlidXRlcxgGIAEoCzIdLm51bWVuLnYxLk1hbmlmZXN0Q29udHJpYnV0ZXMSDgoGc291cmNlGAcgASgJEiUKBXN0YXRlGAggASgOMhYubnVtZW4udjEuQ2F0YWxvZ1N0YXRlEjkKD2luY29tcGF0aWJpbGl0eRgJIAEoDjIgLm51bWVuLnYxLkNhdGFsb2dJbmNvbXBhdGliaWxpdHkSHgoWaW5jb21wYXRpYmlsaXR5X2RldGFpbBgKIAEoCRIUCgxhdWRpdF9zdGF0dXMYCyABKAkSLwoKcHJvdmVuYW5jZRgMIAEoCzIbLm51bWVuLnYxLkNhdGFsb2dQcm92ZW5hbmNlIkgKEUNhdGFsb2dQcm92ZW5hbmNlEg4KBmNvbW1pdBgBIAEoCRISCgpjb21taXRfdXJsGAIgASgJEg8KB3J1bl91cmwYAyABKAkiQAoRQ2F0YWxvZ1Jldm9jYXRpb24SCgoCaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoCRIOCgZyZWFzb24YAyABKAkiNQoSQ2F0YWxvZ1NvdXJjZUVycm9yEg4KBnNvdXJjZRgBIAEoCRIPCgdtZXNzYWdlGAIgASgJIhQKEkxpc3RDYXRhbG9nUmVxdWVzdCKlAQoTTGlzdENhdGFsb2dSZXNwb25zZRInCgdlbnRyaWVzGAEgAygLMhYubnVtZW4udjEuQ2F0YWxvZ0VudHJ5EjMKDXNvdXJjZV9lcnJvcnMYAiADKAsyHC5udW1lbi52MS5DYXRhbG9nU291cmNlRXJyb3ISMAoLcmV2b2NhdGlvbnMYAyADKAsyGy5udW1lbi52MS5DYXRhbG9nUmV2b2NhdGlvbiIkChZHZXRDYXRhbG9nRW50cnlSZXF1ZXN0EgoKAmlkGAEgASgJIpkBChdHZXRDYXRhbG9nRW50cnlSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIlCgVlbnRyeRgCIAEoCzIWLm51bWVuLnYxLkNhdGFsb2dFbnRyeRIzCg1zb3VyY2VfZXJyb3JzGAMgAygLMhwubnVtZW4udjEuQ2F0YWxvZ1NvdXJjZUVycm9yIiUKF0dldENhdGFsb2dSZWFkbWVSZXF1ZXN0EgoKAmlkGAEgASgJIigKGEdldENhdGFsb2dSZWFkbWVSZXNwb25zZRIMCgR0ZXh0GAEgASgJIjAKIEZpbmRDYXRhbG9nRW50cnlCeVRhYktpbmRSZXF1ZXN0EgwKBGtpbmQYASABKAkiowEKIUZpbmRDYXRhbG9nRW50cnlCeVRhYktpbmRSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIlCgVlbnRyeRgCIAEoCzIWLm51bWVuLnYxLkNhdGFsb2dFbnRyeRIzCg1zb3VyY2VfZXJyb3JzGAMgAygLMhwubnVtZW4udjEuQ2F0YWxvZ1NvdXJjZUVycm9yKoMBCgxDYXRhbG9nU3RhdGUSHQoZQ0FUQUxPR19TVEFURV9VTlNQRUNJRklFRBAAEhsKF0NBVEFMT0dfU1RBVEVfSU5TVEFMTEVEEAESGgoWQ0FUQUxPR19TVEFURV9ESVNBQkxFRBACEhsKF0NBVEFMT0dfU1RBVEVfQVZBSUxBQkxFEAMqiwEKFkNhdGFsb2dJbmNvbXBhdGliaWxpdHkSJwojQ0FUQUxPR19JTkNPTVBBVElCSUxJVFlfVU5TUEVDSUZJRUQQABIiCh5DQVRBTE9HX0lOQ09NUEFUSUJJTElUWV9UQVJHRVQQARIkCiBDQVRBTE9HX0lOQ09NUEFUSUJJTElUWV9QUk9UT0NPTBACMoUDCg5DYXRhbG9nU2VydmljZRJKCgtMaXN0Q2F0YWxvZxIcLm51bWVuLnYxLkxpc3RDYXRhbG9nUmVxdWVzdBodLm51bWVuLnYxLkxpc3RDYXRhbG9nUmVzcG9uc2USVgoPR2V0Q2F0YWxvZ0VudHJ5EiAubnVtZW4udjEuR2V0Q2F0YWxvZ0VudHJ5UmVxdWVzdBohLm51bWVuLnYxLkdldENhdGFsb2dFbnRyeVJlc3BvbnNlEnQKGUZpbmRDYXRhbG9nRW50cnlCeVRhYktpbmQSKi5udW1lbi52MS5GaW5kQ2F0YWxvZ0VudHJ5QnlUYWJLaW5kUmVxdWVzdBorLm51bWVuLnYxLkZpbmRDYXRhbG9nRW50cnlCeVRhYktpbmRSZXNwb25zZRJZChBHZXRDYXRhbG9nUmVhZG1lEiEubnVtZW4udjEuR2V0Q2F0YWxvZ1JlYWRtZVJlcXVlc3QaIi5udW1lbi52MS5HZXRDYXRhbG9nUmVhZG1lUmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_numen_v1_manifest, file_numen_v1_shared]);
+  fileDesc("ChZudW1lbi92MS9jYXRhbG9nLnByb3RvEghudW1lbi52MSKVAwoMQ2F0YWxvZ0VudHJ5EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIQCghjYXRlZ29yeRgFIAEoCRIyCgtjb250cmlidXRlcxgGIAEoCzIdLm51bWVuLnYxLk1hbmlmZXN0Q29udHJpYnV0ZXMSDgoGc291cmNlGAcgASgJEiUKBXN0YXRlGAggASgOMhYubnVtZW4udjEuQ2F0YWxvZ1N0YXRlEjkKD2luY29tcGF0aWJpbGl0eRgJIAEoDjIgLm51bWVuLnYxLkNhdGFsb2dJbmNvbXBhdGliaWxpdHkSHgoWaW5jb21wYXRpYmlsaXR5X2RldGFpbBgKIAEoCRIUCgxhdWRpdF9zdGF0dXMYCyABKAkSLwoKcHJvdmVuYW5jZRgMIAEoCzIbLm51bWVuLnYxLkNhdGFsb2dQcm92ZW5hbmNlEiYKBmF1ZGl0cxgNIAMoCzIWLm51bWVuLnYxLkNhdGFsb2dBdWRpdCLQAQoMQ2F0YWxvZ0F1ZGl0Eg8KB3ZlcnNpb24YASABKAkSDgoGY29tbWl0GAIgASgJEhIKCmF1ZGl0ZWRfYXQYAyABKAkSDgoGc3RhdHVzGAQgASgJEhAKCHJldmlld2VyGAUgASgJEg8KB3N1bW1hcnkYBiABKAkSEgoKY2hhcnNfcmVhZBgHIAEoAxITCgtjaGFyc190b3RhbBgIIAEoAxIvCghmaW5kaW5ncxgJIAMoCzIdLm51bWVuLnYxLkNhdGFsb2dBdWRpdEZpbmRpbmcidwoTQ2F0YWxvZ0F1ZGl0RmluZGluZxIQCghzZXZlcml0eRgBIAEoCRIMCgRydWxlGAIgASgJEgwKBGZpbGUYAyABKAkSDAoEbGluZRgEIAEoBRIPCgdtZXNzYWdlGAUgASgJEhMKC2V4cGxhbmF0aW9uGAYgASgJIkgKEUNhdGFsb2dQcm92ZW5hbmNlEg4KBmNvbW1pdBgBIAEoCRISCgpjb21taXRfdXJsGAIgASgJEg8KB3J1bl91cmwYAyABKAkiQAoRQ2F0YWxvZ1Jldm9jYXRpb24SCgoCaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoCRIOCgZyZWFzb24YAyABKAkiNQoSQ2F0YWxvZ1NvdXJjZUVycm9yEg4KBnNvdXJjZRgBIAEoCRIPCgdtZXNzYWdlGAIgASgJIhQKEkxpc3RDYXRhbG9nUmVxdWVzdCKlAQoTTGlzdENhdGFsb2dSZXNwb25zZRInCgdlbnRyaWVzGAEgAygLMhYubnVtZW4udjEuQ2F0YWxvZ0VudHJ5EjMKDXNvdXJjZV9lcnJvcnMYAiADKAsyHC5udW1lbi52MS5DYXRhbG9nU291cmNlRXJyb3ISMAoLcmV2b2NhdGlvbnMYAyADKAsyGy5udW1lbi52MS5DYXRhbG9nUmV2b2NhdGlvbiIkChZHZXRDYXRhbG9nRW50cnlSZXF1ZXN0EgoKAmlkGAEgASgJIpkBChdHZXRDYXRhbG9nRW50cnlSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIlCgVlbnRyeRgCIAEoCzIWLm51bWVuLnYxLkNhdGFsb2dFbnRyeRIzCg1zb3VyY2VfZXJyb3JzGAMgAygLMhwubnVtZW4udjEuQ2F0YWxvZ1NvdXJjZUVycm9yIiUKF0dldENhdGFsb2dSZWFkbWVSZXF1ZXN0EgoKAmlkGAEgASgJIigKGEdldENhdGFsb2dSZWFkbWVSZXNwb25zZRIMCgR0ZXh0GAEgASgJIjAKIEZpbmRDYXRhbG9nRW50cnlCeVRhYktpbmRSZXF1ZXN0EgwKBGtpbmQYASABKAkiowEKIUZpbmRDYXRhbG9nRW50cnlCeVRhYktpbmRSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIlCgVlbnRyeRgCIAEoCzIWLm51bWVuLnYxLkNhdGFsb2dFbnRyeRIzCg1zb3VyY2VfZXJyb3JzGAMgAygLMhwubnVtZW4udjEuQ2F0YWxvZ1NvdXJjZUVycm9yKoMBCgxDYXRhbG9nU3RhdGUSHQoZQ0FUQUxPR19TVEFURV9VTlNQRUNJRklFRBAAEhsKF0NBVEFMT0dfU1RBVEVfSU5TVEFMTEVEEAESGgoWQ0FUQUxPR19TVEFURV9ESVNBQkxFRBACEhsKF0NBVEFMT0dfU1RBVEVfQVZBSUxBQkxFEAMqiwEKFkNhdGFsb2dJbmNvbXBhdGliaWxpdHkSJwojQ0FUQUxPR19JTkNPTVBBVElCSUxJVFlfVU5TUEVDSUZJRUQQABIiCh5DQVRBTE9HX0lOQ09NUEFUSUJJTElUWV9UQVJHRVQQARIkCiBDQVRBTE9HX0lOQ09NUEFUSUJJTElUWV9QUk9UT0NPTBACMoUDCg5DYXRhbG9nU2VydmljZRJKCgtMaXN0Q2F0YWxvZxIcLm51bWVuLnYxLkxpc3RDYXRhbG9nUmVxdWVzdBodLm51bWVuLnYxLkxpc3RDYXRhbG9nUmVzcG9uc2USVgoPR2V0Q2F0YWxvZ0VudHJ5EiAubnVtZW4udjEuR2V0Q2F0YWxvZ0VudHJ5UmVxdWVzdBohLm51bWVuLnYxLkdldENhdGFsb2dFbnRyeVJlc3BvbnNlEnQKGUZpbmRDYXRhbG9nRW50cnlCeVRhYktpbmQSKi5udW1lbi52MS5GaW5kQ2F0YWxvZ0VudHJ5QnlUYWJLaW5kUmVxdWVzdBorLm51bWVuLnYxLkZpbmRDYXRhbG9nRW50cnlCeVRhYktpbmRSZXNwb25zZRJZChBHZXRDYXRhbG9nUmVhZG1lEiEubnVtZW4udjEuR2V0Q2F0YWxvZ1JlYWRtZVJlcXVlc3QaIi5udW1lbi52MS5HZXRDYXRhbG9nUmVhZG1lUmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_numen_v1_manifest, file_numen_v1_shared]);
 
 /**
  * CatalogEntry is one plugin as the catalog knows it.
@@ -89,6 +89,14 @@ export type CatalogEntry = Message<"numen.v1.CatalogEntry"> & {
    * @generated from field: numen.v1.CatalogProvenance provenance = 12;
    */
   provenance?: CatalogProvenance | undefined;
+
+  /**
+   * audits are the code audits of the plugin the public registry publishes, of any version, newest
+   * first.
+   *
+   * @generated from field: repeated numen.v1.CatalogAudit audits = 13;
+   */
+  audits: CatalogAudit[];
 };
 
 /**
@@ -97,6 +105,113 @@ export type CatalogEntry = Message<"numen.v1.CatalogEntry"> & {
  */
 export const CatalogEntrySchema: GenMessage<CatalogEntry> = /*@__PURE__*/
   messageDesc(file_numen_v1_catalog, 0);
+
+/**
+ * CatalogAudit is one automated code audit of a plugin version. status is pass, warn or fail;
+ * audited_at is RFC 3339 in UTC, empty where the registry gives no time; reviewer is the model that
+ * read the code, empty where the registry names none; chars_total is 0 where the registry does not
+ * say how much code there is.
+ *
+ * @generated from message numen.v1.CatalogAudit
+ */
+export type CatalogAudit = Message<"numen.v1.CatalogAudit"> & {
+  /**
+   * @generated from field: string version = 1;
+   */
+  version: string;
+
+  /**
+   * @generated from field: string commit = 2;
+   */
+  commit: string;
+
+  /**
+   * @generated from field: string audited_at = 3;
+   */
+  auditedAt: string;
+
+  /**
+   * @generated from field: string status = 4;
+   */
+  status: string;
+
+  /**
+   * @generated from field: string reviewer = 5;
+   */
+  reviewer: string;
+
+  /**
+   * @generated from field: string summary = 6;
+   */
+  summary: string;
+
+  /**
+   * @generated from field: int64 chars_read = 7;
+   */
+  charsRead: bigint;
+
+  /**
+   * @generated from field: int64 chars_total = 8;
+   */
+  charsTotal: bigint;
+
+  /**
+   * @generated from field: repeated numen.v1.CatalogAuditFinding findings = 9;
+   */
+  findings: CatalogAuditFinding[];
+};
+
+/**
+ * Describes the message numen.v1.CatalogAudit.
+ * Use `create(CatalogAuditSchema)` to create a new message.
+ */
+export const CatalogAuditSchema: GenMessage<CatalogAudit> = /*@__PURE__*/
+  messageDesc(file_numen_v1_catalog, 1);
+
+/**
+ * CatalogAuditFinding is one thing an audit found in the code: severity is critical, warning or info,
+ * and line is 0 where the finding names no line.
+ *
+ * @generated from message numen.v1.CatalogAuditFinding
+ */
+export type CatalogAuditFinding = Message<"numen.v1.CatalogAuditFinding"> & {
+  /**
+   * @generated from field: string severity = 1;
+   */
+  severity: string;
+
+  /**
+   * @generated from field: string rule = 2;
+   */
+  rule: string;
+
+  /**
+   * @generated from field: string file = 3;
+   */
+  file: string;
+
+  /**
+   * @generated from field: int32 line = 4;
+   */
+  line: number;
+
+  /**
+   * @generated from field: string message = 5;
+   */
+  message: string;
+
+  /**
+   * @generated from field: string explanation = 6;
+   */
+  explanation: string;
+};
+
+/**
+ * Describes the message numen.v1.CatalogAuditFinding.
+ * Use `create(CatalogAuditFindingSchema)` to create a new message.
+ */
+export const CatalogAuditFindingSchema: GenMessage<CatalogAuditFinding> = /*@__PURE__*/
+  messageDesc(file_numen_v1_catalog, 2);
 
 /**
  * CatalogProvenance is the verified build of a plugin version: the commit it was built from and the
@@ -126,7 +241,7 @@ export type CatalogProvenance = Message<"numen.v1.CatalogProvenance"> & {
  * Use `create(CatalogProvenanceSchema)` to create a new message.
  */
 export const CatalogProvenanceSchema: GenMessage<CatalogProvenance> = /*@__PURE__*/
-  messageDesc(file_numen_v1_catalog, 1);
+  messageDesc(file_numen_v1_catalog, 3);
 
 /**
  * CatalogRevocation is a plugin version the public registry revokes. The version "*" revokes every
@@ -156,7 +271,7 @@ export type CatalogRevocation = Message<"numen.v1.CatalogRevocation"> & {
  * Use `create(CatalogRevocationSchema)` to create a new message.
  */
 export const CatalogRevocationSchema: GenMessage<CatalogRevocation> = /*@__PURE__*/
-  messageDesc(file_numen_v1_catalog, 2);
+  messageDesc(file_numen_v1_catalog, 4);
 
 /**
  * CatalogSourceError is a source that could not be read in full.
@@ -180,7 +295,7 @@ export type CatalogSourceError = Message<"numen.v1.CatalogSourceError"> & {
  * Use `create(CatalogSourceErrorSchema)` to create a new message.
  */
 export const CatalogSourceErrorSchema: GenMessage<CatalogSourceError> = /*@__PURE__*/
-  messageDesc(file_numen_v1_catalog, 3);
+  messageDesc(file_numen_v1_catalog, 5);
 
 /**
  * @generated from message numen.v1.ListCatalogRequest
@@ -193,7 +308,7 @@ export type ListCatalogRequest = Message<"numen.v1.ListCatalogRequest"> & {
  * Use `create(ListCatalogRequestSchema)` to create a new message.
  */
 export const ListCatalogRequestSchema: GenMessage<ListCatalogRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_catalog, 4);
+  messageDesc(file_numen_v1_catalog, 6);
 
 /**
  * @generated from message numen.v1.ListCatalogResponse
@@ -225,7 +340,7 @@ export type ListCatalogResponse = Message<"numen.v1.ListCatalogResponse"> & {
  * Use `create(ListCatalogResponseSchema)` to create a new message.
  */
 export const ListCatalogResponseSchema: GenMessage<ListCatalogResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_catalog, 5);
+  messageDesc(file_numen_v1_catalog, 7);
 
 /**
  * @generated from message numen.v1.GetCatalogEntryRequest
@@ -242,7 +357,7 @@ export type GetCatalogEntryRequest = Message<"numen.v1.GetCatalogEntryRequest"> 
  * Use `create(GetCatalogEntryRequestSchema)` to create a new message.
  */
 export const GetCatalogEntryRequestSchema: GenMessage<GetCatalogEntryRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_catalog, 6);
+  messageDesc(file_numen_v1_catalog, 8);
 
 /**
  * @generated from message numen.v1.GetCatalogEntryResponse
@@ -269,7 +384,7 @@ export type GetCatalogEntryResponse = Message<"numen.v1.GetCatalogEntryResponse"
  * Use `create(GetCatalogEntryResponseSchema)` to create a new message.
  */
 export const GetCatalogEntryResponseSchema: GenMessage<GetCatalogEntryResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_catalog, 7);
+  messageDesc(file_numen_v1_catalog, 9);
 
 /**
  * @generated from message numen.v1.GetCatalogReadmeRequest
@@ -286,7 +401,7 @@ export type GetCatalogReadmeRequest = Message<"numen.v1.GetCatalogReadmeRequest"
  * Use `create(GetCatalogReadmeRequestSchema)` to create a new message.
  */
 export const GetCatalogReadmeRequestSchema: GenMessage<GetCatalogReadmeRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_catalog, 8);
+  messageDesc(file_numen_v1_catalog, 10);
 
 /**
  * @generated from message numen.v1.GetCatalogReadmeResponse
@@ -305,7 +420,7 @@ export type GetCatalogReadmeResponse = Message<"numen.v1.GetCatalogReadmeRespons
  * Use `create(GetCatalogReadmeResponseSchema)` to create a new message.
  */
 export const GetCatalogReadmeResponseSchema: GenMessage<GetCatalogReadmeResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_catalog, 9);
+  messageDesc(file_numen_v1_catalog, 11);
 
 /**
  * @generated from message numen.v1.FindCatalogEntryByTabKindRequest
@@ -322,7 +437,7 @@ export type FindCatalogEntryByTabKindRequest = Message<"numen.v1.FindCatalogEntr
  * Use `create(FindCatalogEntryByTabKindRequestSchema)` to create a new message.
  */
 export const FindCatalogEntryByTabKindRequestSchema: GenMessage<FindCatalogEntryByTabKindRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_catalog, 10);
+  messageDesc(file_numen_v1_catalog, 12);
 
 /**
  * @generated from message numen.v1.FindCatalogEntryByTabKindResponse
@@ -349,7 +464,7 @@ export type FindCatalogEntryByTabKindResponse = Message<"numen.v1.FindCatalogEnt
  * Use `create(FindCatalogEntryByTabKindResponseSchema)` to create a new message.
  */
 export const FindCatalogEntryByTabKindResponseSchema: GenMessage<FindCatalogEntryByTabKindResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_catalog, 11);
+  messageDesc(file_numen_v1_catalog, 13);
 
 /**
  * CatalogState is the status of a plugin in the application.

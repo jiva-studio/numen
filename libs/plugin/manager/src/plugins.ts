@@ -16,6 +16,36 @@ export interface PluginProvenance {
 /** The result of the security audit of a plugin version. */
 export type PluginAuditStatus = 'pass' | 'warn' | 'fail'
 
+/** How serious a finding of a code audit is. */
+export type PluginAuditSeverity = 'critical' | 'warning' | 'info'
+
+/** One thing a code audit found in the code of a plugin; `line` is null where it names no line. */
+export interface PluginAuditFinding {
+  readonly severity: PluginAuditSeverity
+  readonly rule: string
+  readonly file: string
+  readonly line: number | null
+  readonly message: string
+  readonly explanation: string
+}
+
+/**
+ * One automated code audit of a version of a plugin. `auditedAt` is an ISO 8601 time, empty where
+ * the registry gives none; `reviewer` is the model that read the code, empty where none is named;
+ * `charsTotal` is 0 where the registry does not say how much code there is.
+ */
+export interface PluginAudit {
+  readonly version: string
+  readonly commit: string
+  readonly auditedAt: string
+  readonly status: PluginAuditStatus
+  readonly reviewer: string
+  readonly summary: string
+  readonly charsRead: number
+  readonly charsTotal: number
+  readonly findings: readonly PluginAuditFinding[]
+}
+
 /** A plugin version the public registry revokes; the version `*` revokes every version. */
 export interface PluginRevocation {
   readonly id: string
@@ -25,7 +55,7 @@ export interface PluginRevocation {
 
 /**
  * One plugin a catalog describes, as the manager lists it. `auditStatus` and `provenance` are those
- * of `version`.
+ * of `version`; `audits` are the code audits of the plugin, of any version, newest first.
  */
 export interface PluginListing {
   readonly id: string
@@ -39,13 +69,14 @@ export interface PluginListing {
   readonly isOfficial?: boolean
   readonly provenance?: PluginProvenance | null
   readonly auditStatus?: PluginAuditStatus | null
+  readonly audits?: readonly PluginAudit[]
 }
 
 /**
  * One plugin as the manager lists it: what the host reports of a plugin it knows, and what the
  * catalog declares of it. A plugin the catalog offers and the host does not know has no `info`.
  * The audit, the provenance and the revocation are those of `version`: the installed version where
- * the plugin is installed.
+ * the plugin is installed. `audits` are the code audits of the plugin, of any version, newest first.
  */
 export interface ManagedPlugin {
   readonly id: string
@@ -60,6 +91,7 @@ export interface ManagedPlugin {
   readonly provenance?: PluginProvenance | null
   readonly auditStatus?: PluginAuditStatus | null
   readonly revocationReason?: string | null
+  readonly audits?: readonly PluginAudit[]
 }
 
 /** Whether the host has the plugin on disk. */
@@ -114,6 +146,7 @@ const createInstalledPlugin = (
     provenance: sameVersion?.provenance ?? null,
     auditStatus: sameVersion?.auditStatus ?? null,
     revocationReason: findRevocationReason(revocations, info.id, info.version),
+    audits: listing?.audits ?? [],
     info,
   }
 }
@@ -133,6 +166,7 @@ const createAvailablePlugin = (
   provenance: listing.provenance ?? null,
   auditStatus: listing.auditStatus ?? null,
   revocationReason: findRevocationReason(revocations, listing.id, listing.version),
+  audits: listing.audits ?? [],
   info: undefined,
 })
 

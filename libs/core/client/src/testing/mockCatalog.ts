@@ -13,6 +13,26 @@ import {
   type PluginCatalog,
 } from '../catalog'
 
+/** A code audit a catalog entry made for a test carries, as the wire carries it. */
+export interface MockCatalogAudit {
+  readonly version: string
+  readonly commit: string
+  readonly auditedAt: string
+  readonly status: string
+  readonly reviewer: string
+  readonly summary: string
+  readonly charsRead: bigint
+  readonly charsTotal: bigint
+  readonly findings: readonly {
+    readonly severity: string
+    readonly rule: string
+    readonly file: string
+    readonly line: number
+    readonly message: string
+    readonly explanation: string
+  }[]
+}
+
 /** What a catalog entry made for a test is given. */
 export interface MockCatalogEntryOptions {
   readonly name?: string
@@ -29,6 +49,7 @@ export interface MockCatalogEntryOptions {
     readonly commitUrl: string
     readonly runUrl: string
   }
+  readonly audits?: readonly MockCatalogAudit[]
   readonly tabKinds?: readonly (string | { readonly kind: string; readonly title: string })[]
 }
 
@@ -66,6 +87,7 @@ export function createMockCatalogEntry(
     ...createMockIncompatibility(options),
     auditStatus: options.auditStatus ?? '',
     ...(options.provenance === undefined ? {} : { provenance: options.provenance }),
+    audits: (options.audits ?? []).map((audit) => ({ ...audit, findings: [...audit.findings] })),
     contributes: createMockContributes(options),
   })
 }

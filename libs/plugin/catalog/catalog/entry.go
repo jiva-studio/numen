@@ -37,7 +37,8 @@ var ErrNotFound = errors.New("not found in the catalog")
 var ErrAlreadyOnDisk = errors.New("plugin is already on disk")
 
 // Entry is one plugin as the catalog knows it. AuditStatus, Provenance and Revocation are what the
-// public registry publishes about Version.
+// public registry publishes about Version, and Audits are the audits it publishes of the plugin, of
+// any version, newest first.
 type Entry struct {
 	ID              string
 	Name            string
@@ -53,6 +54,7 @@ type Entry struct {
 	AuditStatus     AuditStatus
 	Provenance      *Provenance
 	Revocation      *Revocation
+	Audits          []Audit
 }
 
 // NewEntry returns the entry of a plugin whose manifest a source has read.
@@ -72,6 +74,7 @@ func NewEntry(source string, state State, m manifest.Manifest) Entry {
 		AuditStatus:     AuditStatusNone,
 		Provenance:      nil,
 		Revocation:      nil,
+		Audits:          nil,
 	}
 }
 

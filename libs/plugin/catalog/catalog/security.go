@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 )
 
 // AuditStatus is the result of the security audit of one version of a plugin.
@@ -16,6 +17,53 @@ const (
 	AuditStatusWarn AuditStatus = "warn"
 	AuditStatusFail AuditStatus = "fail"
 )
+
+// AuditSeverity is how serious a finding of an audit is.
+type AuditSeverity string
+
+// The severities of a finding.
+const (
+	AuditSeverityCritical AuditSeverity = "critical"
+	AuditSeverityWarning  AuditSeverity = "warning"
+	AuditSeverityInfo     AuditSeverity = "info"
+)
+
+// AuditFinding is one thing an audit found in the code of a plugin: the rule, the file and the line,
+// what it found and why it matters or does not. Line is 0 where the finding names no line.
+type AuditFinding struct {
+	Severity    AuditSeverity
+	Rule        string
+	File        string
+	Line        int
+	Message     string
+	Explanation string
+}
+
+// Audit is one automated code audit of a version of a plugin: the commit it read and when, its
+// result, the model that reviewed the code, its summary, how much of the code it read and what it
+// found. CharsTotal is 0 where the registry does not say how much code there is.
+type Audit struct {
+	Version    string
+	Commit     string
+	AuditedAt  time.Time
+	Status     AuditStatus
+	Reviewer   string
+	Summary    string
+	CharsRead  int
+	CharsTotal int
+	Findings   []AuditFinding
+}
+
+// findAuditStatus returns the result of the newest audit of the version among the audits, newest
+// first, and AuditStatusNone where none is of that version.
+func findAuditStatus(audits []Audit, version string) AuditStatus {
+	for _, one := range audits {
+		if one.Version == version {
+			return one.Status
+		}
+	}
+	return AuditStatusNone
+}
 
 // AnyVersion is the version of a revocation that revokes every version of the plugin.
 const AnyVersion = "*"
@@ -35,12 +83,14 @@ type Revocation struct {
 	Reason   string
 }
 
-// PublishedVersion is what the registry publishes about the version of a plugin it lists.
+// PublishedVersion is what the registry publishes about the version of a plugin it lists, and the
+// audits of the plugin it publishes, of any version, newest first.
 type PublishedVersion struct {
 	PluginID    string
 	Version     string
 	AuditStatus AuditStatus
 	Provenance  *Provenance
+	Audits      []Audit
 }
 
 // SecurityState is what the public plugin registry publishes about the security of plugins: the
@@ -71,18 +121,26 @@ func (s SecurityState) FindRevocation(pluginID, version string) (Revocation, boo
 	return Revocation{}, false
 }
 
-// ApplyTo returns the entry with the security the registry publishes about its version: the audit and
-// the provenance where the registry lists that version, and the revocation that covers it.
+// ApplyTo returns the entry with the security the registry publishes about it: the audits of the
+// plugin, of any version; the audit result and the provenance of its version where the registry lists
+// that version, else the result of the newest audit of its version; and the revocation that covers it.
 func (s SecurityState) ApplyTo(entry Entry) Entry {
 	entry.AuditStatus = AuditStatusNone
 	entry.Provenance = nil
 	entry.Revocation = nil
+	entry.Audits = nil
 	for _, one := range s.Published {
-		if one.PluginID == entry.ID && one.Version == entry.Version {
+		if one.PluginID != entry.ID {
+			continue
+		}
+		entry.Audits = one.Audits
+		if one.Version == entry.Version {
 			entry.AuditStatus = one.AuditStatus
 			entry.Provenance = one.Provenance
-			break
 		}
+	}
+	if entry.AuditStatus == AuditStatusNone {
+		entry.AuditStatus = findAuditStatus(entry.Audits, entry.Version)
 	}
 	if revocation, ok := s.FindRevocation(entry.ID, entry.Version); ok {
 		entry.Revocation = &revocation

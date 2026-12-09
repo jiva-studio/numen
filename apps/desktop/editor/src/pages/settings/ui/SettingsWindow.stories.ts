@@ -13,7 +13,7 @@ import { computed, ref, shallowReactive, type Component } from 'vue'
 
 import type { Installation } from '../types'
 import SettingsTab from './SettingsTab.vue'
-import type { PluginHealthItem } from '@/entities/plugin'
+import type { CatalogEntry, PluginHealthItem } from '@/entities/plugin'
 import type { PluginInfo, SettingEdit } from '@/entities/settings'
 import type { JsonValue } from '@/shared/api/json'
 import { SETTINGS } from '@/entities/tab'
@@ -144,13 +144,13 @@ const withShownSettings = (plugin: PluginInfo): PluginInfo => {
   }
 }
 
-const createShippedInstallation = (): Installation =>
+const createShippedInstallation = (catalog: readonly CatalogEntry[] = SHIPPED_CATALOG): Installation =>
   createInstallation({
     getSetting: readValue,
     write: writeValues,
     app: APP_SETTINGS,
     plugins: computed<readonly PluginInfo[]>(() => SHIPPED_PLUGINS.map(withShownSettings)),
-    catalog: ref(SHIPPED_CATALOG),
+    catalog: ref(catalog),
     getReadme: (pluginId) => Promise.resolve(SHIPPED_READMES[pluginId] ?? ''),
     getPluginData: () => Promise.resolve(42),
     items: ref(HEALTH),
@@ -270,5 +270,109 @@ export const SettingsInGroups: Story = {
     await expect(canvasElement.querySelector('.settings-card')).toBeNull()
     await expect(canvas.getByText('Pill background')).toBeVisible()
     await expect(canvas.getByText('Line curvature')).toBeVisible()
+  },
+}
+
+/* The code audit of a plugin. ---------------------------------------------- */
+
+const AUDITED_PLUGIN = 'md.numen.agents.claude'
+
+const AUDITED_VERSION =
+  SHIPPED_CATALOG.find((one) => one.id === AUDITED_PLUGIN)?.version ?? '1.0.0'
+
+type CatalogAudit = NonNullable<CatalogEntry['audits']>[number]
+
+/** An audit that passed with one note, and an earlier one that warned. */
+const createAudits = (version: string): readonly CatalogAudit[] => [
+  {
+    version,
+    commit: '4f0c2a9e1b',
+    auditedAt: '2026-12-05T10:00:00Z',
+    status: 'pass',
+    reviewer: 'Example Model',
+    summary: 'Starts the `claude` program and reads the notes of the vault it is asked about.',
+    charsRead: 3000,
+    charsTotal: 4000,
+    findings: [
+      {
+        severity: 'info',
+        rule: 'go-exec',
+        file: 'backend/adapter/process/child.go',
+        line: 52,
+        message: 'Runs a program.',
+        explanation: 'It runs the `claude` program that the person installed.',
+      },
+    ],
+  },
+  {
+    version: '2026.1.1',
+    commit: '1a2b3c4d5e',
+    auditedAt: '2026-01-10T08:00:00Z',
+    status: 'warn',
+    reviewer: 'Example Model',
+    summary: 'Writes a log file outside the vault.',
+    charsRead: 2000,
+    charsTotal: 2000,
+    findings: [],
+  },
+]
+
+const drawCodeAudit = (catalog: readonly CatalogEntry[]) => ({
+  components: { SettingsTab },
+  setup: () => ({
+    state: createSettingsState(createShippedInstallation(catalog), {
+      initialPluginId: ref(AUDITED_PLUGIN),
+    }),
+  }),
+  template: `
+    <div class="numen" style="block-size: 40rem; background: var(--numen-surface)">
+      <SettingsTab :state="state" />
+    </div>
+  `,
+})
+
+const withAudits = (audits: readonly CatalogAudit[]): readonly CatalogEntry[] =>
+  SHIPPED_CATALOG.map((one) => (one.id === AUDITED_PLUGIN ? { ...one, audits } : one))
+
+/**
+ * The Code audit tab of a plugin whose version is audited: the result, the version, the day, the
+ * commit, the model and the share of the code read, the summary, and the findings and the earlier
+ * audits folded away until opened.
+ */
+export const SettingsCodeAuditOfAPlugin: Story = {
+  render: () => drawCodeAudit(withAudits(createAudits(AUDITED_VERSION))),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Code audit' }))
+    const panel = canvas.getByRole('tabpanel')
+
+    await expect(within(panel).getByText('Passed')).toBeVisible()
+    await expect(within(panel).getByText(`Version ${AUDITED_VERSION}`)).toBeVisible()
+    await expect(within(panel).getByText('Commit 4f0c2a9')).toBeVisible()
+    await expect(within(panel).getByText('Read 75% of the code')).toBeVisible()
+    await expect(within(panel).queryByText(/is not audited yet/)).toBeNull()
+    await expect(within(panel).getByText('child.go:52')).not.toBeVisible()
+
+    await userEvent.click(within(panel).getByText('Findings (1)'))
+    await expect(within(panel).getByText('child.go:52')).toBeVisible()
+    await userEvent.click(within(panel).getByText('Earlier audits (1)'))
+    await expect(within(panel).getByText('v2026.1.1')).toBeVisible()
+  },
+}
+
+/** The Code audit tab of a plugin whose version is not audited yet: it shows the latest audit. */
+export const SettingsCodeAuditOfAVersionNotAuditedYet: Story = {
+  render: () => drawCodeAudit(withAudits(createAudits('2026.1.2').slice(0, 1))),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Code audit' }))
+    const panel = canvas.getByRole('tabpanel')
+
+    await expect(
+      within(panel).getByText(
+        `Version ${AUDITED_VERSION} is not audited yet. The latest audit is of version 2026.1.2.`,
+      ),
+    ).toBeVisible()
+    await expect(within(panel).getByText('Passed')).toBeVisible()
   },
 }

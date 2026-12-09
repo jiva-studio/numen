@@ -145,5 +145,6 @@ func newEntry(stored entryFile) catalog.Entry {
 		AuditStatus:     catalog.AuditStatusNone,
 		Provenance:      nil,
 		Revocation:      nil,
+		Audits:          nil,
 	}
 }

@@ -94,4 +94,24 @@ describe('the security of a catalog entry', () => {
     expect(pdf?.auditStatus).toBe('fail')
     expect(pdf?.provenance).toStrictEqual(provenance)
   })
+
+  it('passes the audits of every version to the plugin manager', () => {
+    const audit = {
+      version: '2.0.0',
+      commit: '4f0c2a9',
+      auditedAt: '2026-12-05T10:00:00Z',
+      status: 'pass' as const,
+      reviewer: 'Example Model',
+      summary: 'Reads books and opens no network connection.',
+      charsRead: 4000,
+      charsTotal: 4000,
+      findings: [],
+    }
+    const [pdf] = createManagedFromEntries(
+      [createMockPluginInfo('org.example.pdf', 'PDF Reader', { version: '1.0.0' })],
+      [createCatalogEntry('org.example.pdf', { version: '1.0.0', audits: [audit] })],
+    )
+
+    expect(pdf?.audits).toStrictEqual([audit])
+  })
 })

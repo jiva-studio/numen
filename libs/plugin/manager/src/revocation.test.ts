@@ -5,6 +5,7 @@ import PluginDetail from './PluginDetail.vue'
 import PluginHeader from './PluginHeader.vue'
 import PluginRow from './PluginRow.vue'
 import { createManagedPlugins, type PluginRevocation } from './plugins'
+import { createMockAudit } from './testing/audits'
 import { createMockListing, createMockPluginInfo } from './testing/listing'
 
 const LEAK = 'Sends opened books to a third-party server'
@@ -72,6 +73,18 @@ describe('createManagedPlugins with revoked versions', () => {
     expect(other?.provenance).toBeNull()
     expect(same?.auditStatus).toBe('fail')
     expect(same?.provenance?.commit).toBe('4f0c2a9')
+  })
+
+  it('carries the audits of every version, whichever version is installed', () => {
+    const audits = [createMockAudit('2.0.0'), createMockAudit('1.0.0', { status: 'warn' })]
+
+    const [installed] = createManagedPlugins([pdfInfo], [{ ...offeredPdf, audits }], [])
+    const [offered] = createManagedPlugins([], [{ ...offeredPdf, audits }], [])
+    const [unaudited] = createManagedPlugins([pdfInfo], [offeredPdf], [])
+
+    expect(installed?.audits).toStrictEqual(audits)
+    expect(offered?.audits).toStrictEqual(audits)
+    expect(unaudited?.audits).toStrictEqual([])
   })
 })
 

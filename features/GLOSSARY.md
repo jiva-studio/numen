@@ -652,6 +652,12 @@ This file lists the things that exist in Numen, the word a person reads for each
 - Texts: "Search plugins…", "No plugins installed.", "No plugins found." (libs/plugin-manager/src/words.ts).
 - Not: a dependency is a program a plugin needs, not a plugin.
 
+### code audit
+
+- Is: The automated review of the code of a plugin version that the plugin registry publishes. The tab "Code audit" of a plugin page shows the result, the version, the day, the commit, the model that read the code, the summary, the findings and the earlier audits.
+- States: "Passed", "Warning", "Failed"; a finding is "Critical", "Warning" or "Note".
+- Texts: "Version <version> is not audited yet. The latest audit is of version <version>."; "No automated code audit has been recorded for this plugin yet."; "Security alert" marks a failed audit or a revoked version (libs/plugin/manager/src/words.ts).
+
 ### theme
 
 - Is: A set of colours for the windows. Plugin "Preset Themes" has forty-four, most with a light and a dark half, among them Amber, Ayu, Catppuccin, Dracula, GitHub, Gruvbox, Nord, Solarized and Tokyo Night.
