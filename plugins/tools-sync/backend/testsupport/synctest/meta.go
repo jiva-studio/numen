@@ -71,7 +71,7 @@ func (c *Computer) FindBlob(t *testing.T, vaultKey [32]byte, revision *syncv1.Re
 		}
 		t.Fatal(err)
 	}
-	plain, err := blobcipher.Open([32]byte(meta.Key), [16]byte(revision.GetFileId()), blob)
+	plain, err := blobcipher.NewCodec().Open([32]byte(meta.Key), [16]byte(revision.GetFileId()), blob)
 	if err != nil {
 		t.Fatalf("the blob does not open with the key of its metadata: %v", err)
 	}

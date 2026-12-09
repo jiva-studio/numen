@@ -158,7 +158,7 @@ func TestUploadFile_SendsASmallFileInOneBodyThatOpensToTheFile(t *testing.T) {
 	}
 	if blob := w.readUploadedBody(t); sha256.Sum256(blob) != result.BlobHash || uint64(len(blob)) != result.BlobSize {
 		t.Error("the blob on the server is not the one the result names")
-	} else if plain, err := blobcipher.Open(result.Key, [16]byte(fileID), blob); err != nil || !bytes.Equal(plain, content) {
+	} else if plain, err := blobcipher.NewCodec().Open(result.Key, [16]byte(fileID), blob); err != nil || !bytes.Equal(plain, content) {
 		t.Errorf("the blob opens to %d bytes (%v), want the file", len(plain), err)
 	}
 }
@@ -209,7 +209,7 @@ func TestUploadFile_ReadsAFileOfSeveralMiBInRangesOfAtMostFourMiB(t *testing.T) 
 		t.Errorf("the largest read asked for %d bytes, want at most %d", got, host.MaxReadBytes)
 	}
 	blob := w.readUploadedBody(t)
-	if plain, err := blobcipher.Open(result.Key, [16]byte(fileID), blob); err != nil || !bytes.Equal(plain, content) {
+	if plain, err := blobcipher.NewCodec().Open(result.Key, [16]byte(fileID), blob); err != nil || !bytes.Equal(plain, content) {
 		t.Errorf("the blob opens to %d bytes (%v), want the file of %d bytes", len(plain), err, len(content))
 	}
 }
