@@ -134,7 +134,7 @@ func (d Deps) mark(ctx context.Context, account string) error {
 }
 
 func (d Deps) unmarkRefused(ctx context.Context, account string, err error) error {
-	if d.Marks == nil || isUnanswered(err) {
+	if d.Marks == nil || isUnanswered(err) || errors.Is(err, context.Canceled) {
 		return nil
 	}
 	return d.Marks.ClearDeletion(ctx, account)
