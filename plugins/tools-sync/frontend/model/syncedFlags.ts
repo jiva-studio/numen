@@ -42,7 +42,7 @@ export function createSyncedFlags(deps: {
 
   const readHasIdentity = async (): Promise<boolean> => {
     try {
-      return (await deps.client.getStatus()).hasIdentity
+      return (await deps.client.getStatus(WITHOUT_START)).hasIdentity
     } catch {
       return false
     }

@@ -99,22 +99,24 @@ interface GetStatusResponse {
   readonly items: readonly StatusItem[]
 }
 
-/** How a vault list is read: `startsPlugin: false` reads it without starting the backend, which then answers none. */
-interface ListVaultsOptions {
+/**
+ * How a read is made: `startsPlugin: false` reads without starting the backend, which then answers no vault and a
+ * status where Numen Sync is not chosen.
+ */
+interface ReadOptions {
   readonly startsPlugin?: boolean
 }
 
-/** The options of a vault list read for a view: it does not start the backend. */
-export const WITHOUT_START: ListVaultsOptions = { startsPlugin: false }
+/** The options of a read for a view: it does not start the backend. */
+export const WITHOUT_START: ReadOptions = { startsPlugin: false }
 
 export interface VaultsClient {
-  listVaults(options?: ListVaultsOptions): Promise<ListVaultsResponse>
+  listVaults(options?: ReadOptions): Promise<ListVaultsResponse>
   listRemoteVaults(): Promise<ListRemoteVaultsResponse>
   getConnectPreview(request: PreviewConnectRequest): Promise<PreviewConnectResponse>
   connectVault(request: ConnectVaultRequest): Promise<void>
   resolveDeletions(request: ResolveDeletionsRequest): Promise<void>
-  /** Reads the status without starting the backend: one that does not run answers that Numen Sync is not chosen. */
-  getStatus(): Promise<GetStatusResponse>
+  getStatus(options?: ReadOptions): Promise<GetStatusResponse>
   stopSyncingVault(request: StopSyncingVaultRequest): Promise<void>
   deleteCloudVault(request: DeleteCloudVaultRequest): Promise<void>
 }
@@ -158,12 +160,17 @@ export function createVaultsClient(api: Api): VaultsClient {
     resolveDeletions: async (request) => {
       await call<ResolveDeletionsRequest, Empty>('ResolveDeletions', request)
     },
-    getStatus: () =>
+    getStatus: (options) =>
       read<Empty, GetStatusResponse>(
         api,
         'GetStatus',
         {},
-        { ifNoIdentity: NO_IDENTITY, ifNotStarted: NOT_CHOSEN, toError: createFailure },
+        {
+          ifNoIdentity: NO_IDENTITY,
+          ifNotStarted: NOT_CHOSEN,
+          toError: createFailure,
+          startsPlugin: options?.startsPlugin !== false,
+        },
       ),
     stopSyncingVault: async (request) => {
       await call<StopSyncingVaultRequest, Empty>('StopSyncingVault', request)

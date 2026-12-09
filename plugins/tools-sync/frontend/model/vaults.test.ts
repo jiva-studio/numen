@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { Vault, VaultsClient } from '../api/vaults'
+import { createVaultsClient, SERVICE, type Vault, type VaultsClient } from '../api/vaults'
 import { useVaults } from './vaults'
-import { ReportedError } from '@numen/plugin-sdk'
+import { createApi, NOT_STARTED, ReportedError } from '@numen/plugin-sdk'
 import { NO_TRANSFER } from '../ui/testing/vaultFixture'
 
 const NOW = new Date('2026-11-23T12:00:00Z')
@@ -712,5 +712,39 @@ describe('useVaults', () => {
     expect(client.deleteCloudVault).not.toHaveBeenCalled()
     expect(client.connectVault).not.toHaveBeenCalled()
     expect(model.state.error.value).toBe('')
+  })
+})
+
+describe('the vaults of the dialog that gets a vault from the cloud while the backend does not run', () => {
+  const createStoppedBackend = () => {
+    let isRunning = false
+    const answers: Record<string, unknown> = {
+      GetStatus: { hasIdentity: true, isSyncChosen: false, isReachable: false, items: [] },
+      ListVaults: { vaults: [createVault({ id: 'v1', name: 'Recipes', state: 'notConnected' })] },
+      ListRemoteVaults: {
+        vaults: [{ remoteId: 'aa11', name: 'Work', isConnected: false, sizeBytes: 0 }],
+      },
+    }
+    return createVaultsClient(
+      createApi(SERVICE, {
+        origin: 'http://window',
+        fetch: async (url, init) => {
+          if (!isRunning && new Headers(init?.headers).get('Numen-Start-Plugin') === 'never') {
+            return Response.json({ code: NOT_STARTED, message: 'not running' }, { status: 503 })
+          }
+          isRunning = true
+          return Response.json(answers[String(url).split('/').at(-1) ?? ''])
+        },
+      }),
+    )
+  }
+
+  it('offers the vaults of this device as the destination of a cloud vault', async () => {
+    const model = useVaults({ client: createStoppedBackend(), now: () => NOW, isAskedFor: true })
+
+    await model.actions.load()
+
+    expect(model.state.cloudVaults.value.map((vault) => vault.name)).toStrictEqual(['Work'])
+    expect(model.state.freeVaults.value.map((vault) => vault.name)).toStrictEqual(['Recipes'])
   })
 })

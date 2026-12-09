@@ -110,10 +110,10 @@ describe('the reads of the vaults service before Numen Sync is chosen', () => {
     return { client, starts }
   }
 
-  it('reads the status without starting the backend and answers that Numen Sync is not chosen', async () => {
+  it('reads the status for a view without starting the backend and answers that Numen Sync is not chosen', async () => {
     const { client, starts } = createIdleClient()
 
-    const status = await client.getStatus()
+    const status = await client.getStatus(WITHOUT_START)
 
     expect(status).toStrictEqual({
       hasIdentity: true,
@@ -135,6 +135,14 @@ describe('the reads of the vaults service before Numen Sync is chosen', () => {
     const { client, starts } = createIdleClient()
 
     await expect(client.listVaults()).rejects.toThrow('not running')
+    expect(starts).toStrictEqual([null])
+  })
+
+  it('starts the backend for the status of an action', async () => {
+    const { client, starts } = createIdleClient()
+
+    await client.getStatus()
+
     expect(starts).toStrictEqual([null])
   })
 })

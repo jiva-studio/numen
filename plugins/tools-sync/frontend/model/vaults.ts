@@ -10,7 +10,10 @@ import { createVaultRemoval } from './vaultRemoval'
 const REFRESH_MS = 15_000
 const MAX_SKELETON_ROWS = 5
 
-/** isAskedFor lists the cloud vaults also before Numen Sync is chosen, and listing them chooses it. */
+/**
+ * isAskedFor lists the cloud vaults also before Numen Sync is chosen, and listing them chooses it; its reads start the
+ * backend, so the vaults of this device are listed as well.
+ */
 interface UseVaultsOptions {
   readonly client?: VaultsClient | undefined
   readonly now: () => Date
@@ -59,11 +62,13 @@ export function useVaults(options: UseVaultsOptions) {
   )
   const skeletonRows = computed(() => knownRowCount.value)
 
+  const reading = isAskedFor ? {} : WITHOUT_START
+
   async function read(): Promise<void> {
-    const state = await client.getStatus()
+    const state = await client.getStatus(reading)
     hasIdentity.value = state.hasIdentity
     isReachable.value = state.isReachable
-    vaults.value = state.hasIdentity ? (await client.listVaults(WITHOUT_START)).vaults : []
+    vaults.value = state.hasIdentity ? (await client.listVaults(reading)).vaults : []
     const canList = state.isReachable || (isAskedFor && !state.isSyncChosen)
     remote.value = state.hasIdentity && canList ? await readCloud(client) : []
   }

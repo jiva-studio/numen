@@ -70,7 +70,7 @@ export function createSyncState(
 
   const update = async (): Promise<boolean> => {
     try {
-      const status = await client.getStatus()
+      const status = await client.getStatus(WITHOUT_START)
       if (!status.hasIdentity) return hide()
       const { vaults } = await client.listVaults(WITHOUT_START)
       const connected = vaults.filter((vault) => vault.state === 'connected')

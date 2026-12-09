@@ -7,17 +7,19 @@ export const REQUIREMENT_UNMET = 'requirement_unmet'
 
 /**
  * What a read answers where the backend does not run: the device has no identity, or nothing has started the backend
- * because the person has not chosen Numen Sync on this device. Any other failure is thrown as toError makes it.
+ * because the person has not chosen Numen Sync on this device. Any other failure is thrown as toError makes it. A read
+ * whose startsPlugin is true starts the backend.
  */
 export interface ReadAnswers<Res> {
   readonly ifNoIdentity: Res
   readonly ifNotStarted: Res
   readonly toError: (failure: ApiError) => Error
+  readonly startsPlugin?: boolean
 }
 
 /**
- * Calls a method that reads without starting the backend: a backend that does not run gives the answer of `answers`
- * for its reason, and any other failure is thrown as `answers.toError` makes it.
+ * Calls a method that reads, without starting the backend unless `answers.startsPlugin` is true: a backend that does not
+ * run gives the answer of `answers` for its reason, and any other failure is thrown as `answers.toError` makes it.
  */
 export async function read<Req, Res>(
   api: Api,
@@ -25,7 +27,9 @@ export async function read<Req, Res>(
   request: Req,
   answers: ReadAnswers<Res>,
 ): Promise<Res> {
-  const result = await api.call<Req, Res>(method, request, { startsPlugin: false })
+  const result = await api.call<Req, Res>(method, request, {
+    startsPlugin: answers.startsPlugin ?? false,
+  })
   if (result.ok) return result.value
   if (result.error.code === REQUIREMENT_UNMET) return answers.ifNoIdentity
   if (result.error.code === NOT_STARTED) return answers.ifNotStarted
