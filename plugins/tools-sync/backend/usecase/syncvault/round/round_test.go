@@ -61,7 +61,7 @@ func TestTruncate(t *testing.T) {
 func TestRoundPassVault(t *testing.T) {
 	t.Run("not connected link skips Pass.Execute", func(t *testing.T) {
 		f := newRoundFixture()
-		isConn, err := f.uc.passVault(t.Context(), "v1")
+		isConn, err := f.uc.passVault(t.Context(), "v1", true)
 		if isConn || err != nil {
 			t.Fatalf("passVault() = (%v, %v), want (false, nil)", isConn, err)
 		}
@@ -73,7 +73,7 @@ func TestRoundPassVault(t *testing.T) {
 	t.Run("received share success returns not connected", func(t *testing.T) {
 		f := newRoundFixture()
 		f.links.Links["v1"] = vaultlink.Link{Kind: vaultlink.KindReceived}
-		isConn, err := f.uc.passVault(t.Context(), "v1")
+		isConn, err := f.uc.passVault(t.Context(), "v1", true)
 		if isConn || err != nil {
 			t.Fatalf("passVault() = (%v, %v), want (false, nil)", isConn, err)
 		}
@@ -86,7 +86,7 @@ func TestRoundPassVault(t *testing.T) {
 		f := newRoundFixture()
 		f.links.Links["v1"] = vaultlink.Link{Kind: vaultlink.KindReceived}
 		f.pass.Run = func(context.Context, domain.VaultID) error { return share.ErrEnded }
-		isConn, err := f.uc.passVault(t.Context(), "v1")
+		isConn, err := f.uc.passVault(t.Context(), "v1", true)
 		if isConn || err != nil {
 			t.Fatalf("passVault() = (%v, %v), want (false, nil)", isConn, err)
 		}
@@ -97,7 +97,7 @@ func TestRoundPassVault(t *testing.T) {
 		f.links.Links["v1"] = vaultlink.Link{Kind: vaultlink.KindReceived}
 		wantErr := errors.New("share fail")
 		f.pass.Run = func(context.Context, domain.VaultID) error { return wantErr }
-		isConn, err := f.uc.passVault(t.Context(), "v1")
+		isConn, err := f.uc.passVault(t.Context(), "v1", true)
 		if isConn || !errors.Is(err, wantErr) {
 			t.Fatalf("passVault() = (%v, %v), want (false, %v)", isConn, err, wantErr)
 		}
@@ -107,7 +107,7 @@ func TestRoundPassVault(t *testing.T) {
 		f := newRoundFixture()
 		f.links.Links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
 		f.pass.Run = func(context.Context, domain.VaultID) error { return vaultlink.ErrNotConnected }
-		isConn, err := f.uc.passVault(t.Context(), "v1")
+		isConn, err := f.uc.passVault(t.Context(), "v1", true)
 		if isConn || err != nil {
 			t.Fatalf("passVault() = (%v, %v), want (false, nil)", isConn, err)
 		}
@@ -116,7 +116,7 @@ func TestRoundPassVault(t *testing.T) {
 	t.Run("synced vault success returns true nil", func(t *testing.T) {
 		f := newRoundFixture()
 		f.links.Links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
-		isConn, err := f.uc.passVault(t.Context(), "v1")
+		isConn, err := f.uc.passVault(t.Context(), "v1", true)
 		if !isConn || err != nil {
 			t.Fatalf("passVault() = (%v, %v), want (true, nil)", isConn, err)
 		}
@@ -127,7 +127,7 @@ func TestRoundPassVault(t *testing.T) {
 		f.links.Links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
 		wantErr := errors.New("sync boom")
 		f.pass.Run = func(context.Context, domain.VaultID) error { return wantErr }
-		isConn, err := f.uc.passVault(t.Context(), "v1")
+		isConn, err := f.uc.passVault(t.Context(), "v1", true)
 		if !isConn || !errors.Is(err, wantErr) {
 			t.Fatalf("passVault() = (%v, %v), want (true, %v)", isConn, err, wantErr)
 		}

@@ -58,7 +58,7 @@ type Deps struct {
 	Contact  Contact
 }
 
-// Round runs the passes of one round and keeps what they may do and what they found: whether they send, whether
+// Round runs the passes of one round and keeps what they found: whether
 // the server refused the writes of one of them, the failed pass the server refused to keep its limits, warned of once
 // the wait before the next pass is known, and the longest wait that a server that limits the calls named for any
 // failed pass.
@@ -69,7 +69,6 @@ type Round struct {
 	warn       Warner
 	report     func(ctx context.Context, vault domain.VaultID, err error)
 	warnings   warnings
-	isSending  bool
 	isRefused  bool
 	limited    *failure
 	retryAfter time.Duration
@@ -79,7 +78,7 @@ type Round struct {
 func NewRound(deps Deps) *Round {
 	return &Round{
 		pass: deps.Pass, host: deps.Host, links: deps.Links, warn: deps.Warn, report: deps.Report,
-		warnings: warnings{health: deps.Health, describe: deps.Describe, contact: deps.Contact}, isSending: true, isRefused: false, limited: nil, retryAfter: 0,
+		warnings: warnings{health: deps.Health, describe: deps.Describe, contact: deps.Contact}, isRefused: false, limited: nil, retryAfter: 0,
 	}
 }
 
@@ -89,8 +88,8 @@ type failure struct {
 	err   error
 }
 
-func (r *Round) begin(isSending bool) {
-	r.isSending, r.isRefused, r.limited, r.retryAfter = isSending, false, nil, 0
+func (r *Round) begin() {
+	r.isRefused, r.limited, r.retryAfter = false, nil, 0
 }
 
 // IsRefused reports whether the server refused the writes of a pass of the round.
@@ -109,7 +108,7 @@ func (r *Round) RaiseLimited(ctx context.Context, wait time.Duration) error {
 
 // PassAll starts a round whose passes send or only pull, passes over every vault and reports whether the round failed.
 func (r *Round) PassAll(ctx context.Context, isSending bool) (bool, error) {
-	r.begin(isSending)
+	r.begin()
 	vaults, err := r.host.GetVaults(ctx)
 	if err != nil {
 		return r.finish(ctx, &failure{vault: domain.Vault{}, err: err}, false)
@@ -117,7 +116,7 @@ func (r *Round) PassAll(ctx context.Context, isSending bool) (bool, error) {
 	var failed []failure
 	isConnected := false
 	for _, vault := range vaults {
-		isPassed, err := r.passVault(ctx, vault.ID)
+		isPassed, err := r.passVault(ctx, vault.ID, isSending)
 		isConnected = isConnected || isPassed
 		if err != nil {
 			failed = append(failed, failure{vault: vault, err: err})
@@ -132,8 +131,8 @@ func (r *Round) PassAll(ctx context.Context, isSending bool) (bool, error) {
 
 // PassOne starts a round whose passes send or only pull, passes over the vault and reports whether the round failed.
 func (r *Round) PassOne(ctx context.Context, id domain.VaultID, isSending bool) (bool, error) {
-	r.begin(isSending)
-	isConnected, err := r.passVault(ctx, id)
+	r.begin()
+	isConnected, err := r.passVault(ctx, id, isSending)
 	if err == nil {
 		return r.finish(ctx, nil, isConnected)
 	}
@@ -167,7 +166,7 @@ func isUnreachable(err error) bool {
 	return errors.Is(err, sessiondomain.ErrUnreachable)
 }
 
-func (r *Round) passVault(ctx context.Context, id domain.VaultID) (bool, error) {
+func (r *Round) passVault(ctx context.Context, id domain.VaultID, isSending bool) (bool, error) {
 	link, err := r.links.ReadLink(ctx, id)
 	if errors.Is(err, vaultlink.ErrNotConnected) {
 		return false, nil
@@ -178,7 +177,7 @@ func (r *Round) passVault(ctx context.Context, id domain.VaultID) (bool, error) 
 		}
 		return false, nil
 	}
-	err = r.runPass(ctx, id)
+	err = r.runPass(ctx, id, isSending)
 	if errors.Is(err, vaultlink.ErrNotConnected) {
 		return false, nil
 	}
@@ -189,8 +188,8 @@ func (r *Round) passVault(ctx context.Context, id domain.VaultID) (bool, error) 
 	return true, err
 }
 
-func (r *Round) runPass(ctx context.Context, id domain.VaultID) error {
-	if r.isSending {
+func (r *Round) runPass(ctx context.Context, id domain.VaultID, isSending bool) error {
+	if isSending {
 		return r.pass.Execute(ctx, id)
 	}
 	return r.pass.Pull(ctx, id)
