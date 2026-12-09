@@ -10,7 +10,7 @@ import type { InstallationPlugin } from '../../types'
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
   plugin: ManagedPlugin
-  getAudits: InstallationPlugin['getAudits']
+  manager: Pick<InstallationPlugin, 'getAudits'>
 }>()
 
 const emit = defineEmits<{
@@ -18,10 +18,11 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const audits = usePluginAudits(
-  () => props.plugin.id,
-  (pluginId) => props.getAudits(pluginId),
-)
+const audited = usePluginAudits({
+  getPluginId: () => props.plugin.id,
+  getPlugin: () => props.plugin,
+  getManager: () => props.manager,
+})
 
 /* -------------------------------- Handlers -------------------------------- */
 function onBack(): void {
@@ -31,8 +32,8 @@ function onBack(): void {
 
 <template>
   <PluginDetailView
-    :plugin="props.plugin"
-    :audits="audits"
+    v-if="audited"
+    :plugin="audited"
     :is-enabled="false"
     :data-file-count="0"
     problem=""

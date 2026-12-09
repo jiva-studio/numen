@@ -57,10 +57,11 @@ const {
   deleteData,
 } = usePluginDetail(detailDeps)
 const { isEnabled, isPending, setEnabled, retry } = usePluginSwitch(detailDeps)
-const audits = usePluginAudits(
-  () => props.plugin.id,
-  (pluginId) => props.manager.getAudits(pluginId),
-)
+const audited = usePluginAudits({
+  getPluginId: () => props.plugin.id,
+  getPlugin: () => managed.value,
+  getManager: () => props.manager,
+})
 const { details: processDetails } = useProcessDetails(
   () => props.plugin.id,
   () => props.manager.processes,
@@ -109,12 +110,11 @@ function onRunAction(key: string): void {
 
 <template>
   <PluginDetailView
-    v-if="managed"
-    :plugin="managed"
+    v-if="audited"
+    :plugin="audited"
     :is-enabled="isEnabled"
     :is-pending="isPending"
     :readme="readme"
-    :audits="audits"
     :data-file-count="fileCount"
     :problem="deleteProblem"
     :can-install="false"

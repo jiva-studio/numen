@@ -46,7 +46,6 @@ export interface InstallationPlugin extends PluginFieldsHost {
   getIdentityViews(): readonly IdentityView[]
   /** The slots a plugin draws, with what is placed in each; absent where the window offers none. */
   getSlotGroups?(pluginId: string): readonly SlotGroup[]
-  /** The code audits of a plugin the public registry publishes, of any version, newest first. */
   readonly getAudits: (pluginId: string) => Promise<readonly PluginAudit[]>
   readonly files: InstallationPluginFiles
 }

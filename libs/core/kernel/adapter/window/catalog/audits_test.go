@@ -98,7 +98,7 @@ func TestTheAuditsOfAPluginAreReadPageByPage(t *testing.T) {
 	}
 }
 
-func TestAPageOfAuditsHoldsAtMostAHundred(t *testing.T) {
+func TestThePageSizeOfAuditsIsCappedAtAHundred(t *testing.T) {
 	handler := newAuditedHandler(t, createAudits(120))
 
 	for size, want := range map[int32]int{5: 5, 1000: 100} {

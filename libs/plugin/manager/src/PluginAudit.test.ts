@@ -44,8 +44,7 @@ const managePdf = (version: string) => {
 const openAudit = async (version: string, audits: readonly PluginAudit[]) => {
   const wrapper = mount(PluginDetail, {
     props: {
-      plugin: managePdf(version),
-      audits,
+      plugin: { ...managePdf(version), audits },
       isEnabled: true,
       dataFileCount: 0,
       problem: '',

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
-import type { PluginAudit } from '@numen/plugin-manager'
-import { createMockAudit } from '@numen/plugin-manager/testing'
+import { createManagedPlugins, type PluginAudit } from '@numen/plugin-manager'
+import { createMockAudit, createMockListing } from '@numen/plugin-manager/testing'
 import { usePluginAudits } from './usePluginAudits'
 
 const settle = async (): Promise<void> => {
@@ -14,14 +14,22 @@ describe('the code audits of the plugin a page shows', () => {
     const answers = new Map<string, (audits: readonly PluginAudit[]) => void>()
     const pluginId = ref('org.example.pdf')
     const scope = effectScope()
-    const audits = scope.run(() =>
-      usePluginAudits(
-        () => pluginId.value,
-        (id) =>
-          new Promise((resolve) => {
-            answers.set(id, resolve)
-          }),
-      ),
+    const plugin = scope.run(() =>
+      usePluginAudits({
+        getPluginId: () => pluginId.value,
+        getPlugin: () =>
+          createManagedPlugins(
+            [],
+            [createMockListing(pluginId.value, { isAvailable: true })],
+            [],
+          )[0],
+        getManager: () => ({
+          getAudits: (id) =>
+            new Promise((resolve) => {
+              answers.set(id, resolve)
+            }),
+        }),
+      }),
     )
 
     pluginId.value = 'org.example.clipper'
@@ -30,7 +38,8 @@ describe('the code audits of the plugin a page shows', () => {
     answers.get('org.example.pdf')?.([createMockAudit('1.0.0')])
     await settle()
 
-    expect(audits?.value.map((one) => one.version)).toStrictEqual(['2.0.0'])
+    expect(plugin?.value?.id).toBe('org.example.clipper')
+    expect(plugin?.value?.audits?.map((one) => one.version)).toStrictEqual(['2.0.0'])
     scope.stop()
   })
 })

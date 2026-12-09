@@ -75,7 +75,8 @@ export interface PluginListing {
  * One plugin as the manager lists it: what the host reports of a plugin it knows, and what the
  * catalog declares of it. A plugin the catalog offers and the host does not know has no `info`.
  * The audit, the provenance and the revocation are those of `version`: the installed version where
- * the plugin is installed.
+ * the plugin is installed. `audits` are the code audits of the plugin, of any version, newest first;
+ * the page that shows the plugin reads them.
  */
 export interface ManagedPlugin {
   readonly id: string
@@ -90,6 +91,7 @@ export interface ManagedPlugin {
   readonly provenance?: PluginProvenance | null
   readonly auditStatus?: PluginAuditStatus | null
   readonly revocationReason?: string | null
+  readonly audits?: readonly PluginAudit[]
 }
 
 /** Whether the host has the plugin on disk. */

@@ -87,7 +87,7 @@ const {
         <AvailablePluginDetail
           v-else-if="uninstalled"
           :plugin="uninstalled"
-          :get-audits="installation.plugin.getAudits"
+          :manager="installation.plugin"
           @back="goBack"
         />
         <PluginsList

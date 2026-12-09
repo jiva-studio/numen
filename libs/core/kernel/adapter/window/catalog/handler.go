@@ -73,7 +73,7 @@ const (
 	maxAuditPageSize = 100
 )
 
-// errAuditPageToken is a page token that no page of audits gave.
+// errAuditPageToken refuses a token that is not a number, is below 1 or lies past the last audit.
 var errAuditPageToken = errors.New("the page token of the audits is not one a page gave")
 
 // ListCatalogAudits returns a page of the code audits of a plugin, newest first. The page token is the
