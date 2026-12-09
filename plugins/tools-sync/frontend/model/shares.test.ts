@@ -270,3 +270,26 @@ describe('the page of the shared folders while a read is late', () => {
     expect(view.gives[0]?.devices).toStrictEqual([])
   })
 })
+
+describe('a reader removed twice before the server answers', () => {
+  it('asks the server once', async () => {
+    const { given, view } = createClients()
+    await view.load()
+    let answer: () => void = () => undefined
+    vi.mocked(given.removeReader).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          answer = resolve
+        }),
+    )
+    const row = view.gives[0]!
+    const device = row.devices[0]!
+
+    const first = view.removeAccess(row, device)
+    const second = view.removeAccess(row, device)
+    answer()
+    await Promise.all([first, second])
+
+    expect(given.removeReader).toHaveBeenCalledTimes(1)
+  })
+})
