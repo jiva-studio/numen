@@ -95,7 +95,7 @@ describe('the isSynced flag of the vaults', () => {
 })
 
 describe('the change of the identity of this device', () => {
-  it('calls onIdentityChange once the first status says whether the device has an identity', () => {
+  it('calls onIdentityChange once with the first status of the identity of the device', () => {
     const { change, onIdentityChange } = setup(answer(true))
 
     change.value = answer(true, [vault('sea', 'connected')])
