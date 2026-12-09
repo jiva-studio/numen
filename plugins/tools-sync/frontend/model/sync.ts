@@ -21,9 +21,9 @@ interface CurrentVault {
   sync(): void
 }
 
+/** `reason` is the text of the error that stops the sync, empty while none does. */
 export interface SyncState {
   readonly phase: Readonly<Ref<SyncPhase>>
-  /** The text of the error that stops the sync, empty while none does. */
   readonly reason: Readonly<Ref<string>>
   readonly rows: Readonly<Ref<readonly VaultRow[]>>
   readonly currentVault: CurrentVault
