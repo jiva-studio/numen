@@ -1,6 +1,9 @@
 package choicefile_test
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
@@ -64,4 +67,101 @@ func TestChoices_LastWhileThePluginRunsWhereTheHostGrantsNoFolder(t *testing.T) 
 
 	expectChosen(t, choices.GetChoices(server), "acct-1", true)
 	expectChosen(t, choicefile.New().GetChoices(server), "acct-1", false)
+}
+
+func TestChoices_HandlesDuplicateChooseLastClearAndMissingClear(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(cache.EnvDataDir, dir)
+	choices := choicefile.New()
+	c := choices.GetChoices(server)
+
+	if err := c.Clear(t.Context(), "missing"); err != nil {
+		t.Fatalf("Clear missing: %v", err)
+	}
+	path := filepath.Join(dir, "choices.json")
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("Clear missing should not write file, stat err = %v", err)
+	}
+
+	if err := c.Choose(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Choose(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(raw), "acct-1") != 1 {
+		t.Errorf("duplicate Choose wrote %s", string(raw))
+	}
+
+	if err := c.Clear(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+	raw, err = os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), server) {
+		t.Errorf("clearing last account should delete server key, got %s", string(raw))
+	}
+	expectChosen(t, c, "acct-1", false)
+}
+
+func TestChoices_InvalidAddressAndCorruptOrNullJSON(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(cache.EnvDataDir, dir)
+
+	// Invalid URL falls back to raw server string.
+	rawServer := "://not-a-url"
+	choices := choicefile.New()
+	if err := choices.GetChoices(rawServer).Choose(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+	expectChosen(t, choices.GetChoices(rawServer), "acct-1", true)
+
+	// Null servers field in JSON is initialized before writing.
+	path := filepath.Join(dir, "choices.json")
+	if err := os.WriteFile(path, []byte(`{"servers":null}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := choices.GetChoices(server).Choose(t.Context(), "acct-2"); err != nil {
+		t.Fatalf("Choose over null servers: %v", err)
+	}
+	expectChosen(t, choices.GetChoices(server), "acct-2", true)
+
+	// Malformed JSON returns an error on IsChosen and Choose.
+	if err := os.WriteFile(path, []byte(`{bad`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := choices.GetChoices(server).IsChosen(t.Context(), "acct-2"); err == nil {
+		t.Error("IsChosen on malformed JSON: expected error")
+	}
+	if err := choices.GetChoices(server).Choose(t.Context(), "acct-2"); err == nil {
+		t.Error("Choose on malformed JSON: expected error")
+	}
+
+	// Read error when choices.json is a directory.
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := choices.GetChoices(server).IsChosen(t.Context(), "acct-2"); err == nil {
+		t.Error("IsChosen on directory: expected error")
+	}
+}
+
+func TestChoices_WriteErrorWhenDataDirIsAFile(t *testing.T) {
+	fileAsDir := filepath.Join(t.TempDir(), "not-a-dir")
+	if err := os.WriteFile(fileAsDir, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(cache.EnvDataDir, filepath.Join(fileAsDir, "sub"))
+	if err := choicefile.New().GetChoices(server).Choose(t.Context(), "acct-1"); err == nil {
+		t.Error("expected write error when data dir parent is a file")
+	}
 }
