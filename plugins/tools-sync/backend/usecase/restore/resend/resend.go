@@ -66,7 +66,7 @@ func (s *Sender) sendAsNew(ctx context.Context, target ports.RecoveryTarget, fil
 	old := file.FileID
 	file.FileID = nil
 	outcomes, err := s.commit(ctx, target, []transfer.File{file})
-	if err != nil || len(outcomes) != 1 || outcomes[0].Status != transfer.Committed {
+	if err != nil || len(outcomes) != 1 || !slices.Contains([]transfer.CommitStatus{transfer.Committed, transfer.StorageRejected, transfer.TooLarge}, outcomes[0].Status) {
 		return err
 	}
 	target.Records.Remove(old)
