@@ -14,11 +14,11 @@ const (
 	statusResendReads  = 30
 )
 
-// ReadStatusChange returns the status of this device and its vaults, as GetStatus and ListVaults answer them. Neither
-// calls the sync server.
+// ReadStatusChange returns the status of this device and its vaults, as GetStatus and ListVaults answer them; a device
+// without identity lists no vaults. Neither calls the sync server.
 func (v *VaultList) ReadStatusChange(ctx context.Context) (api.StatusChange, error) {
 	status, err := v.GetStatus(ctx, api.GetStatusRequest{})
-	if err != nil {
+	if err != nil || !status.HasIdentity {
 		return api.StatusChange{Status: status, Vaults: nil}, err
 	}
 	listed, err := v.ListVaults(ctx, api.ListVaultsRequest{})

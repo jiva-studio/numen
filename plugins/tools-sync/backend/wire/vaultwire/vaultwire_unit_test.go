@@ -661,3 +661,16 @@ func TestVaultList_GetStatusEncodesTheItems(t *testing.T) {
 		t.Errorf("GetStatus identity error = %v, want boom", err)
 	}
 }
+
+func TestVaultList_ReadStatusChangeListsNoVaultsWithoutIdentity(t *testing.T) {
+	t.Parallel()
+	rig := newVaultWireRig()
+	rig.identity.err = sessiondomain.ErrNoIdentity
+	rig.host.err = errors.New("the vaults are not listed without identity")
+
+	change, err := rig.vaults.ReadStatusChange(t.Context())
+
+	if err != nil || change.Status.HasIdentity || change.Vaults != nil {
+		t.Errorf("ReadStatusChange without identity = (%+v, %v), want no identity, no vaults and no error", change, err)
+	}
+}
