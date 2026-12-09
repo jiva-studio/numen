@@ -41,11 +41,17 @@ type Clock interface {
 	Now() time.Time
 }
 
-// Deps are what the use cases need.
+// Vaults lists the vaults of the installation, whose names the item of a pause reads.
+type Vaults interface {
+	GetVaults(ctx context.Context) ([]domain.Vault, error)
+}
+
+// Deps are what the use cases need. Vaults is optional: without it the item of a pause names no vault.
 type Deps struct {
 	Pending ports.PausedStore
 	Health  ports.Health
 	Clock   Clock
+	Vaults  Vaults
 }
 
 // GuardDeletions decides whether a pass may remove files.
@@ -109,7 +115,8 @@ func (u *GuardDeletions) pause(ctx context.Context, in transfer.GuardInput) (tra
 	if err := u.deps.Pending.WritePending(ctx, in.Vault, state); err != nil {
 		return 0, fmt.Errorf("keep the pending removals: %w", err)
 	}
-	item := health.Item{Key: GetHealthKey(in.Vault), Severity: health.Error, Text: getPauseText(state), Detail: "", Action: nil}
+	text := getPauseText(state, u.getVaultName(ctx, in.Vault))
+	item := health.Item{Key: GetHealthKey(in.Vault), Severity: health.Error, Text: text, Detail: "", Action: health.OpenSettings("")}
 	if err := u.deps.Health.Report(ctx, item); err != nil {
 		return 0, fmt.Errorf("report the paused removals: %w", err)
 	}
@@ -121,11 +128,31 @@ func isMass(in transfer.GuardInput) bool {
 	return count >= note.MassDeleteMinFiles && count*100 > note.MassDeleteRatio*in.Tracked
 }
 
-func getPauseText(state transfer.PausedRemovals) string {
-	if state.Direction == transfer.DirectionApply {
-		return fmt.Sprintf("Sync is paused: %d of %d files were removed on another computer", len(state.Files), state.Tracked)
+func (u *GuardDeletions) getVaultName(ctx context.Context, id domain.VaultID) string {
+	if u.deps.Vaults == nil {
+		return ""
 	}
-	return fmt.Sprintf("Sync is paused: %d of %d files are removed", len(state.Files), state.Tracked)
+	vaults, err := u.deps.Vaults.GetVaults(ctx)
+	if err != nil {
+		return ""
+	}
+	for _, one := range vaults {
+		if one.ID == id {
+			return one.Name
+		}
+	}
+	return ""
+}
+
+func getPauseText(state transfer.PausedRemovals, vaultName string) string {
+	subject := "Sync"
+	if vaultName != "" {
+		subject = fmt.Sprintf("Sync of «%s»", vaultName)
+	}
+	if state.Direction == transfer.DirectionApply {
+		return fmt.Sprintf("%s is paused: %d of %d files were removed on another computer", subject, len(state.Files), state.Tracked)
+	}
+	return fmt.Sprintf("%s is paused: %d of %d files are removed", subject, len(state.Files), state.Tracked)
 }
 
 func isShown(paused transfer.PausedRemovals, candidate transfer.Removal) bool {
