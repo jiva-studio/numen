@@ -63,7 +63,6 @@ func startQueue(ctx context.Context, heads []note.Head, fetch func(context.Conte
 	return q
 }
 
-// runSmall starts the fetches of the heads in order, filesAtOnce at once, each once the memory of its body is free.
 func (q *queue) runSmall(ctx context.Context, jobs []*job, fetch func(context.Context, note.Head) (transfer.Body, error)) {
 	slots := make(chan struct{}, filesAtOnce)
 	for i, one := range jobs {
@@ -86,14 +85,11 @@ func (q *queue) runSmall(ctx context.Context, jobs []*job, fetch func(context.Co
 	}
 }
 
-// getMemoryUnits returns the memory units the fetch of a file up to note.BigFileLimit holds: its blob or its plain
-// bytes, whichever is larger, and at most the whole budget.
 func getMemoryUnits(head note.Head) int {
 	size := max(checkedint.ClampUint64ToInt64(head.Stored.Revision.BlobSize), head.Meta.Size, 1)
 	return int(min((size+memoryUnit-1)/memoryUnit, memoryBudget/memoryUnit))
 }
 
-// reserve takes the memory units and a slot of slots, or nothing once ctx ends.
 func (q *queue) reserve(ctx context.Context, units int, slots chan struct{}) bool {
 	for taken := range units {
 		select {
@@ -118,8 +114,6 @@ func (q *queue) release(units int) {
 	}
 }
 
-// finish keeps the body of the job and the memory units it holds until the body is taken or dropped; a dropped job
-// frees them at once.
 func (q *queue) finish(one *job, body transfer.Body, err error, units int) {
 	q.mu.Lock()
 	one.body, one.err, one.units, one.isDone = body, err, units, true
@@ -131,8 +125,6 @@ func (q *queue) finish(one *job, body transfer.Body, err error, units int) {
 	}
 }
 
-// take waits for the body fetched for the revision and frees its memory. isQueued is false for a revision the queue
-// does not fetch.
 func (q *queue) take(ctx context.Context, stored *note.StoredRevision) (transfer.Body, error, bool) {
 	q.mu.Lock()
 	one, isQueued := q.jobs[string(stored.ID)]
@@ -152,7 +144,6 @@ func (q *queue) take(ctx context.Context, stored *note.StoredRevision) (transfer
 	return one.body, one.err, true
 }
 
-// drop frees the body fetched for the revision, or marks it to be freed once its fetch ends.
 func (q *queue) drop(stored *note.StoredRevision) {
 	q.mu.Lock()
 	one, isQueued := q.jobs[string(stored.ID)]
@@ -170,7 +161,6 @@ func (q *queue) drop(stored *note.StoredRevision) {
 	q.release(units)
 }
 
-// stop ends the fetches on their way and waits for them.
 func (q *queue) stop() {
 	q.cancel()
 	q.group.Wait()

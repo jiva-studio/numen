@@ -37,7 +37,7 @@ type Content interface {
 	IsBodyNeeded(ctx context.Context, stored *note.StoredRevision, meta note.Meta, record transfer.FileRecord, isKnown bool) bool
 }
 
-// Fetches brings the bodies of the heads of a page down ahead of their writes, and drops a body the writes did not take.
+// Fetches brings the bodies of the heads of a page down ahead of their writes, and frees a body no write used.
 type Fetches interface {
 	Start(ctx context.Context, heads []note.Head)
 	Drop(stored *note.StoredRevision)
@@ -153,8 +153,6 @@ func (a *Applier) apply(ctx context.Context, stored *note.StoredRevision) error 
 	return nil
 }
 
-// startFetches starts bringing down the bodies of the revisions of the page that apply would write, by the same checks
-// before it writes them.
 func (a *Applier) startFetches(ctx context.Context, page []*note.StoredRevision) {
 	heads := make([]note.Head, 0, len(page))
 	for _, stored := range page {

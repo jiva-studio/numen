@@ -216,16 +216,16 @@ func (r *run) stageWhole(ctx context.Context) error {
 	if err != nil || note.Hash(plain) != r.in.Hash {
 		return ErrIntegrity
 	}
-	return writeStaged(ctx, r.store, r.name, plain)
+	return writeStageFile(ctx, r.store, r.name, plain)
 }
 
 // StagePlain stages the plain bytes of a file read whole and returns the name of the staged file.
 func (u *DownloadFile) StagePlain(ctx context.Context, vault domain.VaultID, fileID, plain []byte) (string, error) {
 	name := note.GetStoredName(fileID)
-	return name, writeStaged(ctx, u.deps.Host.Store(vault), name, plain)
+	return name, writeStageFile(ctx, u.deps.Host.Store(vault), name, plain)
 }
 
-func writeStaged(ctx context.Context, store ports.Store, name string, plain []byte) error {
+func writeStageFile(ctx context.Context, store ports.Store, name string, plain []byte) error {
 	if err := store.Delete(ctx, name); err != nil {
 		return err
 	}
@@ -237,15 +237,12 @@ func writeStaged(ctx context.Context, store ports.Store, name string, plain []by
 	return nil
 }
 
-// addMovedBytes counts bytes a pass brought down, for a download the pass counts.
 func (d Deps) addMovedBytes(in transfer.DownloadInput, n int64) {
 	if in.IsCounted && d.Progress != nil && n > 0 {
 		d.Progress.AddMovedBytes(in.Vault, n)
 	}
 }
 
-// getNow returns the time a download keeps its position by; with no clock it is always the same, so the position is
-// kept by its bytes alone.
 func (d Deps) getNow() time.Time {
 	if d.Clock == nil {
 		return time.Time{}

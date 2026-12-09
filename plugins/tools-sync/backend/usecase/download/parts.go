@@ -85,7 +85,6 @@ func (r *partReader) Read(p []byte) (int, error) {
 	return n, nil
 }
 
-// takePart waits for the next part and frees the slot of the part before it, which is read.
 func (r *partReader) takePart() {
 	select {
 	case result := <-r.parts[r.next]:

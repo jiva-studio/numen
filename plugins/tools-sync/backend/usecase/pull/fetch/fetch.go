@@ -53,7 +53,7 @@ func New(deps Deps, vault domain.VaultID, remote []byte) *Fetcher {
 
 // Start brings the bodies of the heads down ahead of Prepare, in their order and several at once, and counts their
 // bytes for the progress of the pass. It first asks for the addresses of all their blobs in one call. A body Start
-// fetched that Prepare does not take is dropped by Drop or Stop.
+// fetched and left out of Prepare is freed by Drop or Stop.
 func (f *Fetcher) Start(ctx context.Context, heads []note.Head) {
 	f.Stop()
 	if len(heads) == 0 {
@@ -74,7 +74,7 @@ func (f *Fetcher) Start(ctx context.Context, heads []note.Head) {
 	})
 }
 
-// Drop frees the body Start fetched for the revision, when Prepare did not take it.
+// Drop frees the body Start fetched for the revision and left out of Prepare.
 func (f *Fetcher) Drop(stored *note.StoredRevision) {
 	if f.ahead != nil {
 		f.ahead.drop(stored)
@@ -99,8 +99,6 @@ func (f *Fetcher) Prepare(ctx context.Context, stored *note.StoredRevision, meta
 	return f.fetch(ctx, stored, meta, false)
 }
 
-// fetch reads a file up to note.SmallFileLimit whole and stages any other file, and returns its writing. A note is
-// written as text and any other small file is staged from memory when it is written.
 func (f *Fetcher) fetch(ctx context.Context, stored *note.StoredRevision, meta note.Meta, isCounted bool) (transfer.Body, error) {
 	rev := stored.Revision
 	if meta.Size <= note.SmallFileLimit {
@@ -119,8 +117,6 @@ func (f *Fetcher) fetch(ctx context.Context, stored *note.StoredRevision, meta n
 	}, nil
 }
 
-// fetchWhole reads a small file into memory. A note is written as text and any other file is staged when it is written;
-// a damaged blob of such a file is reported as damage, as a staged download reports it.
 func (f *Fetcher) fetchWhole(ctx context.Context, rev *note.Revision, meta note.Meta, isCounted bool) (transfer.Body, error) {
 	plain, err := f.readWhole(ctx, rev, meta, isCounted)
 	if errors.Is(err, note.ErrCorruptBlob) && meta.Kind != note.KindMarkdown {

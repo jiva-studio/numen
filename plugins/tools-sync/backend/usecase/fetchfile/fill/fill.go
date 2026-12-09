@@ -204,7 +204,6 @@ func (u *Fill) readBlob(ctx context.Context, t target, rev *note.Revision) (blob
 	return part, nil
 }
 
-// readKeptPart returns the bytes an earlier download of the blob kept, and deletes them when they are more than the blob.
 func readKeptPart(ctx context.Context, store ports.Store, name string, size int64) ([]byte, error) {
 	part, err := store.Read(ctx, name)
 	if err != nil && !errors.Is(err, host.ErrNotExist) {
@@ -229,8 +228,6 @@ type blobStream struct {
 	body   io.ReadCloser
 }
 
-// read returns up to length bytes from the byte from. A read that broke closes the stream, so the next read opens it
-// again from the bytes taken.
 func (s *blobStream) read(ctx context.Context, from, length int64) ([]byte, error) {
 	if s.body == nil {
 		body, err := s.blobs.OpenBlob(ctx, s.remote, s.blob, from)

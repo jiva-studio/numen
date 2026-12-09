@@ -82,7 +82,6 @@ func (r *run) stageStream(ctx context.Context) error {
 	return errors.Join(err, body.Close())
 }
 
-// openBody reads the blob from the offset in parts, several at once, or as one stream where no part reader is set.
 func (d Deps) openBody(ctx context.Context, in transfer.DownloadInput, offset int64) (io.ReadCloser, error) {
 	if d.Parts == nil {
 		return d.Blobs.OpenBlob(ctx, in.RemoteID, in.BlobID, offset)
@@ -174,7 +173,7 @@ func (r *run) copyChunks(ctx context.Context, plain ports.PlainBlob, at *positio
 			}
 		}
 		if errors.Is(err, io.EOF) {
-			if appendErr := at.writeUnsaved(ctx, r.store, r.name, len(at.unsaved)); appendErr != nil {
+			if appendErr := at.appendReadBytes(ctx, r.store, r.name, len(at.unsaved)); appendErr != nil {
 				return appendErr
 			}
 			return r.finish(at, total)
@@ -232,8 +231,7 @@ func (r *run) keepStarted(ctx context.Context, at *position) error {
 	return r.keep(ctx, at)
 }
 
-// writeUnsaved appends the first n unsaved bytes to the staged file of the name.
-func (at *position) writeUnsaved(ctx context.Context, store ports.Store, name string, n int) error {
+func (at *position) appendReadBytes(ctx context.Context, store ports.Store, name string, n int) error {
 	for start := 0; start < n; start += stageSize {
 		if err := store.Append(ctx, name, at.unsaved[start:min(start+stageSize, n)]); err != nil {
 			return err
@@ -244,10 +242,8 @@ func (at *position) writeUnsaved(ctx context.Context, store ports.Store, name st
 	return nil
 }
 
-// keep puts the bytes of the whole chunks read into the staged file and keeps the position after them, so the staged
-// file always ends where the kept position says.
 func (r *run) keep(ctx context.Context, at *position) error {
-	if err := at.writeUnsaved(ctx, r.store, r.name, at.whole); err != nil {
+	if err := at.appendReadBytes(ctx, r.store, r.name, at.whole); err != nil {
 		return err
 	}
 	at.keptAt = r.deps.getNow()

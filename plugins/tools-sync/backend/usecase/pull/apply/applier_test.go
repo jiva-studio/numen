@@ -243,7 +243,7 @@ func TestApplyPage_SendsARemovalToTheQueue(t *testing.T) {
 	}
 }
 
-func TestApplyPage_BringsTheFilesOfAPageDownSeveralAtOnceAndWritesThemInOrder(t *testing.T) {
+func TestApplyPage_FetchesTheFilesOfAPageSeveralAtOnceAndWritesThemInOrder(t *testing.T) {
 	w := pulltest.NewWorld(t)
 	var page []*note.StoredRevision
 	var names []string

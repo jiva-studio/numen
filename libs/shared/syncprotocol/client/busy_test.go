@@ -11,7 +11,7 @@ import (
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 )
 
-func TestBusyTransport_KeepsTheWaitOfAServerThatTakesNoCallForNow(t *testing.T) {
+func TestBusyTransport_ReturnsTheRetryAfterOfAServerThatRefusesCallsForNow(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set(syncprotocol.HeaderRetryAfter, "5")
 		http.Error(w, "too many requests at once", http.StatusServiceUnavailable)
@@ -30,7 +30,7 @@ func TestBusyTransport_KeepsTheWaitOfAServerThatTakesNoCallForNow(t *testing.T) 
 	}
 }
 
-func TestBusyTransport_LeavesAServerThatIsDownUnreachable(t *testing.T) {
+func TestBusyTransport_ReportsAServerThatIsDownAsUnreachable(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "down", http.StatusServiceUnavailable)
 	}))

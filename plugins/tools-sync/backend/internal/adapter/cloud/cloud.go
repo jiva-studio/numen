@@ -51,7 +51,6 @@ func newCredentials(cfg Config) credentials {
 	return credentials{token: cfg.Token, refresh: cfg.Refresh, clock: cfg.Clock}
 }
 
-// getRPC returns the client of the calls of the server, which keeps the wait a busy server asks for.
 func (cfg Config) getRPC() *http.Client {
 	if cfg.HTTP == nil {
 		return nil
@@ -61,8 +60,6 @@ func (cfg Config) getRPC() *http.Client {
 	return &rpc
 }
 
-// call sends a call with the session, signs in again once when the server refuses the session, and sends it again
-// after the wait a server that takes no call for now names, up to busyWaits times.
 func call[T any](ctx context.Context, s credentials, do func() (T, error)) (T, error) {
 	for waits := 0; ; waits++ {
 		result, err := callSigned(ctx, s, do)

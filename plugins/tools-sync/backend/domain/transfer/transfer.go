@@ -151,7 +151,6 @@ type DownloadInput struct {
 	Size     int64
 	HeadRev  []byte
 	Baseline *domain.FileStat
-	// IsCounted makes the download count the bytes it brings down in the progress of the pass over the vault.
 	IsCounted bool
 }
 

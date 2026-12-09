@@ -309,11 +309,7 @@ func (c *Computer) getUploads(revisions ports.RevisionHistory) groups.Uploads {
 }
 
 func (c *Computer) getDownloads() groups.Downloads {
-	blobs := cloud.NewBlobs(c.Cloud.BlobAPI)
-	return groups.Downloads{
-		Blobs: blobs, Parts: blobs, Decoder: blobseal.Cipher{}, Entries: c.State, Records: c.State, Host: c.Host, Digests: digest.Sha256{}, Clock: c.Clock,
-		Progress: c.State,
-	}
+	return groups.Downloads{Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Parts: cloud.NewBlobs(c.Cloud.BlobAPI), Decoder: blobseal.Cipher{}, Entries: c.State, Records: c.State, Host: c.Host, Digests: digest.Sha256{}, Clock: c.Clock, Progress: c.State}
 }
 
 func (c *Computer) getDownloadFile() *download.DownloadFile {

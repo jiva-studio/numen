@@ -100,7 +100,6 @@ func (b *Blobs) GetBlobPart(ctx context.Context, vault, blob []byte, from, size 
 	return part, err
 }
 
-// getNow returns the time the expiry of an address is judged by; a blob API with no clock keeps every address.
 func (c *BlobAPI) getNow() time.Time {
 	if c.clock == nil {
 		return time.Time{}

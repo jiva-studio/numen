@@ -51,7 +51,7 @@ type World struct {
 	Health    *Health
 	Revisions *Revisions
 	Guard     *Guard
-	Moved     *Moved
+	Bytes     *ByteCounter
 
 	Remote    []byte
 	VaultKey  [32]byte
@@ -102,7 +102,7 @@ func NewWorld(t *testing.T) *World {
 		Health:    &Health{Reported: map[string]health.Item{}, Cleared: nil, ReportErr: nil, ClearErr: nil},
 		Revisions: &Revisions{Pages: nil, Errs: map[int]error{}, Since: nil, Calls: 0},
 		Guard:     &Guard{Verdict: transfer.Go, Err: nil, Inputs: nil},
-		Moved:     &Moved{mu: sync.Mutex{}, pending: 0, moved: 0},
+		Bytes:     &ByteCounter{mu: sync.Mutex{}, pending: 0, moved: 0},
 		Remote:    remote, VaultKey: key,
 		Input:     ports.PullInput{VaultID: Vault, IsAuthor: func([]byte) bool { return true }, Shares: nil},
 		LazyHeavy: false, Link: &link,
@@ -129,7 +129,7 @@ func (w *World) BuildOver(link *vaultlink.Link, records *transfer.Table, progres
 	w.Report = report.New(w.Health, Vault)
 	w.Removals = removal.New(w.Guard, w.Clock, Vault, w.Link, w.Local, w.Records)
 	w.Fetcher = fetch.New(fetch.Deps{
-		Blobs: w.Blobs, Opener: w.Opener, Downloads: w.Downloads, Files: w.Local, Addresses: w.Blobs, Progress: w.Moved,
+		Blobs: w.Blobs, Opener: w.Opener, Downloads: w.Downloads, Files: w.Local, Addresses: w.Blobs, Progress: w.Bytes,
 	}, Vault, w.Remote)
 }
 

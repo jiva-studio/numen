@@ -91,7 +91,7 @@ func TestPrepare_StagesAFileOverTheSmallLimitAndPlacesIt(t *testing.T) {
 	}
 }
 
-func TestStart_CountsTheBytesOfThePageBeforeTheFirstByteComes(t *testing.T) {
+func TestStart_CountsTheBytesOfThePageBeforeTheFirstByteArrives(t *testing.T) {
 	w := pulltest.NewWorld(t)
 	one, oneMeta := w.MakeRevision(t, 1, pulltest.MakeFileID(1), 1, "a.md", []byte("first lecture"))
 	two, twoMeta := w.MakeRevision(t, 2, pulltest.MakeFileID(2), 1, "b.md", []byte("second"))
@@ -100,7 +100,7 @@ func TestStart_CountsTheBytesOfThePageBeforeTheFirstByteComes(t *testing.T) {
 	w.Fetcher.Start(t.Context(), []note.Head{{Stored: one, Meta: oneMeta}, {Stored: two, Meta: twoMeta}})
 	defer w.Fetcher.Stop()
 
-	if done, total := w.Moved.GetMovedBytes(pulltest.Vault); done != 0 || total != 19 {
+	if done, total := w.Bytes.GetMovedBytes(pulltest.Vault); done != 0 || total != 19 {
 		t.Errorf("progress before the first byte = %d of %d, want 0 of 19", done, total)
 	}
 }

@@ -47,7 +47,7 @@ func (g *gatheredParts) GetBlobPart(ctx context.Context, _, _ []byte, from, size
 	return bytes.Clone(g.blob[from : from+size]), nil
 }
 
-func TestPartReader_ReadsFourPartsOfABigBlobAtOnceAndGivesThemInOrder(t *testing.T) {
+func TestPartReader_ReadsFourPartsOfABigBlobAtOnceAndReturnsThemInOrder(t *testing.T) {
 	blob := make([]byte, 5*partSize+123)
 	for i := range blob {
 		blob[i] = byte(i * 7)
