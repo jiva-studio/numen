@@ -23,10 +23,15 @@ type Choose struct{ deps Deps }
 // NewChoose returns the use case over the dependencies.
 func NewChoose(deps Deps) *Choose { return &Choose{deps: deps} }
 
-// Execute records the choice and wakes the sign-in. A device with no identity gets session.ErrNoIdentity.
+// Execute records the choice and wakes the sign-in when the choice is new: a choice made already wakes nothing, so a
+// read that chooses again does not sign in again. A device with no identity gets session.ErrNoIdentity.
 func (u *Choose) Execute(ctx context.Context) error {
 	public, err := u.deps.Identity.GetPublicIdentity(ctx)
 	if err != nil {
+		return err
+	}
+	isChosen, err := u.deps.Choice.IsChosen(ctx, public.AccountFingerprint)
+	if err != nil || isChosen {
 		return err
 	}
 	if err := u.deps.Choice.Choose(ctx, public.AccountFingerprint); err != nil {

@@ -239,3 +239,40 @@ func TestGetChoice_ChecksIdentityChoiceAndLinkedVaults(t *testing.T) {
 		}
 	})
 }
+
+func TestChoose_WakesNothingWhenTheChoiceIsMadeAlready(t *testing.T) {
+	choice := &stubChoice{chosen: map[string]bool{"acct-1": true}}
+	wakes := 0
+	uc := syncchoice.NewChoose(syncchoice.Deps{
+		Identity: stubIdentity{id: session.Identity{AccountFingerprint: "acct-1"}},
+		Choice:   choice,
+		Wake:     func() { wakes++ },
+	})
+
+	for range 3 {
+		if err := uc.Execute(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if wakes != 0 {
+		t.Errorf("Wake was called %d times for a choice made already, want none", wakes)
+	}
+	if choice.chosenAcct != "" {
+		t.Errorf("the choice was written again for %q, want no write", choice.chosenAcct)
+	}
+}
+
+func TestChoose_ReturnsTheErrorOfReadingTheChoice(t *testing.T) {
+	boom := errors.New("boom")
+	woke := false
+	err := syncchoice.NewChoose(syncchoice.Deps{
+		Identity: stubIdentity{id: session.Identity{AccountFingerprint: "acct-1"}},
+		Choice:   &stubChoice{isChosenEr: boom},
+		Wake:     func() { woke = true },
+	}).Execute(t.Context())
+
+	if !errors.Is(err, boom) || woke {
+		t.Errorf("Execute = %v and woke = %v, want boom and no wake", err, woke)
+	}
+}
