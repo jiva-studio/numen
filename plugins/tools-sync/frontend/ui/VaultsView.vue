@@ -154,7 +154,11 @@ function report(failure: unknown): void {
         >
           <template #actions>
             <template v-if="row.canResolve">
-              <Button variant="outline" size="small" @click="onAskRemove(row.id, row.pauseId, row.name)">
+              <Button
+                variant="outline"
+                size="small"
+                @click="onAskRemove(row.id, row.pauseId, row.name)"
+              >
                 {{ words.removeFiles }}
               </Button>
               <Button variant="ghost" size="small" @click="onResolve(row.id, row.pauseId, 'keep')">
