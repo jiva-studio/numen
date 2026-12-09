@@ -155,10 +155,6 @@ const getFailureText = (failure: unknown): string => {
 const getOutcomeText = (kind: 'synced' | 'already'): string =>
   kind === 'synced' ? words.syncStarted : words.syncedAlready
 
-/**
- * Connects the vault to its cloud copy through connect, and asks first when notes of the vault differ from that copy, as
- * Get a vault from the cloud does.
- */
 const connectCloudCopy = async (
   dialogs: DialogHost,
   choice: { readonly vaultId: string; readonly name: string; readonly remoteId: string },
