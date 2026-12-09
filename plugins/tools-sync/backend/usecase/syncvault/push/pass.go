@@ -25,11 +25,13 @@ type pass struct {
 	clashes      []string
 	failures     []vaultlink.UploadFailure
 	kept         []vaultlink.UploadFailure
+	unread       []error
 }
 
 func newPass(id domain.VaultID, shares []share.Root, conflicts []string) *pass {
 	return &pass{
 		id: id, shares: shares, conflicts: conflicts, isSent: false, isAccepted: false, isStaleEpoch: false, clashes: nil, failures: nil, kept: nil,
+		unread: nil,
 	}
 }
 
