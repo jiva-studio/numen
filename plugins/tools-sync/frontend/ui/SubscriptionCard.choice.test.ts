@@ -115,6 +115,9 @@ const openPlans = async (wrapper: VueWrapper) => {
   await flushPromises()
 }
 
+const findTile = (size: string) =>
+  document.body.querySelector<HTMLElement>(`.plan-tile[aria-label="${size}"]`)
+
 const findButton = (text: string) =>
   Array.from(document.body.querySelectorAll('button')).find(
     (one) => (one.getAttribute('aria-label') ?? one.textContent?.trim()) === text,
@@ -193,5 +196,41 @@ describe('SubscriptionCard once Numen Sync is chosen', () => {
 
     expect(await hasAccountAction('Export identity data')).toBe(true)
     expect(await hasAccountAction('Delete cloud data')).toBe(true)
+  })
+})
+
+describe('SubscriptionCard while Choose a plan is open', () => {
+  it('keeps the plan the person picked when the server is away for a moment, and buys that plan', async () => {
+    let answer = (): Promise<SubscriptionResponse> => Promise.resolve(NOT_CHOSEN)
+    const client = createClient([() => answer()])
+    const wrapper = mount(SubscriptionCard, {
+      props: {
+        client,
+        openExternal: vi.fn<PluginContext['identity']['openExternal']>(() =>
+          Promise.resolve(asValue(null)),
+        ),
+        refreshMs: { noIdentity: 20, ready: 20, unreachable: 20 },
+      },
+      attachTo: document.body,
+    })
+    mounted.push(wrapper)
+    await flushPromises()
+    answer = () => Promise.resolve(CHOSEN_WITHOUT_SUBSCRIPTION)
+    await openPlans(wrapper)
+    findTile('10 GB')?.click()
+    await flushPromises()
+
+    answer = () => Promise.reject(SERVER_AWAY)
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain('The sync server is not available.')
+    })
+    answer = () => Promise.resolve(CHOSEN_WITHOUT_SUBSCRIPTION)
+    await vi.waitFor(() => {
+      expect(findTile('10 GB')?.getAttribute('aria-checked')).toBe('true')
+    })
+    findButton('Subscribe')?.click()
+    await flushPromises()
+
+    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plan-10')
   })
 })

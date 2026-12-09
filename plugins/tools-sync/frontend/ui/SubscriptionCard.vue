@@ -11,10 +11,16 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { ServerOff, Settings, UserRound } from '@lucide/vue'
 import { Button, CardAction, EmptyBlock, IslandCard, Spinner } from '@numen/ui'
-import { getOfferLine, type PlanOffer } from '../lib/subscriptionView'
+import {
+  getOfferLine,
+  RECOMMENDED_PICK,
+  type PlanOffer,
+  type PlanPick,
+} from '../lib/subscriptionView'
 import { useSubscription } from '../model/subscription'
 import { WORDS as words } from '../words'
 import AccountActions from './AccountActions.vue'
+import BuyPlanDialog from './BuyPlanDialog.vue'
 import SubscribeStart from './SubscribeStart.vue'
 import PlanPicker from './PlanPicker.vue'
 import type { SubscriptionCardProps } from './SubscriptionCard.types'
@@ -62,6 +68,9 @@ const isStart = computed(
  * A subscription that starts closes it.
  */
 const isChoosingPlan = ref(false)
+
+/** The plan picked in the dialog of the plans, kept here so it outlives the dialog drawn again while it is open. */
+const planPick = ref<PlanPick>(RECOMMENDED_PICK)
 const isChoosingAway = computed(
   () => isChoosingPlan.value && !isStart.value && status.value === 'unreachable',
 )
@@ -158,6 +167,7 @@ function onOpenPage(url: string): void {
         v-else-if="isStart"
         v-model:typed-key="typedKey"
         v-model:is-choosing-plan="isChoosingPlan"
+        v-model:pick="planPick"
         :can-choose-plan="canChoosePlan"
         :can-link-key="canLinkKey"
         :offers="buyOffers"
@@ -242,6 +252,7 @@ function onOpenPage(url: string): void {
     </div>
     <BuyPlanDialog
       v-if="isChoosingAway"
+      v-model:pick="planPick"
       :offers="[]"
       :saving="saving"
       :problem="plansProblem === '' ? words.serverAway : plansProblem"

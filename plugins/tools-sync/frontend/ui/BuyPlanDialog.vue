@@ -3,9 +3,10 @@
  * The plans to subscribe to as three tiles, with a Monthly | Yearly switch over them that carries the saving of a
  * year on its Yearly half. A tile shows the size, what fits in it and the price, and a press picks it; the 100 GB
  * tile is marked as recommended and picked at the start. Under the tiles, what every plan includes. Subscribe emits
- * the picked plan. In place of the tiles it says why there are no plans, or that they load.
+ * the picked plan. In place of the tiles it says why there are no plans, or that they load. The pick is a model: the
+ * card keeps it while the dialog is drawn again, as when the plans load again.
  */
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { Check } from '@lucide/vue'
 import { Button, Dialog } from '@numen/ui'
 import {
@@ -13,8 +14,11 @@ import {
   getOfferLine,
   getShownOffers,
   hasBothPeriods,
+  RECOMMENDED_PICK,
+  RECOMMENDED_SIZE,
   type BillingPeriod,
   type PlanOffer,
+  type PlanPick,
 } from '../lib/subscriptionView'
 import { WORDS as words } from '../words'
 
@@ -29,13 +33,19 @@ const emit = defineEmits<{
   (event: 'cancel'): void
 }>()
 
-const RECOMMENDED = '100 GB'
+const pick = defineModel<PlanPick>('pick', { default: () => RECOMMENDED_PICK })
 
-const period = ref<BillingPeriod>('month')
+const period = computed<BillingPeriod>({
+  get: () => pick.value.period,
+  set: (value) => (pick.value = { ...pick.value, period: value }),
+})
+const pickedSize = computed<string>({
+  get: () => pick.value.size,
+  set: (value) => (pick.value = { ...pick.value, size: value }),
+})
 const hasProblem = computed(() => (props.problem ?? '') !== '')
 const hasSwitch = computed(() => hasBothPeriods(props.offers))
 const shown = computed(() => getShownOffers(props.offers, period.value))
-const pickedSize = ref(RECOMMENDED)
 const picked = computed(() => shown.value.find((offer) => offer.size === pickedSize.value))
 
 function onBuy(): void {
@@ -84,7 +94,7 @@ function onBuy(): void {
         :aria-label="offer.size"
         @click="pickedSize = offer.size"
       >
-        <span v-if="offer.size === RECOMMENDED" class="plan-tile__mark">
+        <span v-if="offer.size === RECOMMENDED_SIZE" class="plan-tile__mark">
           {{ words.recommended }}
         </span>
         <span class="plan-tile__size">{{ offer.size }}</span>

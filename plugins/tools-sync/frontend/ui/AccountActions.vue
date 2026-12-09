@@ -37,9 +37,7 @@ const isConfirmingDelete = ref(false)
 /** The plan chosen in "Change plan" that waits for the person to confirm the switch. */
 const pendingOffer = ref<PlanOffer | undefined>(undefined)
 
-const hasMenu = computed(
-  () => props.hasAccountActions || props.canUnlink || props.legal.length > 0,
-)
+const hasMenu = computed(() => props.hasAccountActions || props.canUnlink || props.legal.length > 0)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onChoosePlan(offer: PlanOffer): void {
@@ -65,7 +63,12 @@ function onConfirmDelete(): void {
 </script>
 
 <template>
-  <CardAction v-if="canChange" is-primary :label="words.changePlan" @click="isChoosingChange = true">
+  <CardAction
+    v-if="canChange"
+    is-primary
+    :label="words.changePlan"
+    @click="isChoosingChange = true"
+  >
     <ArrowLeftRight :size="14" aria-hidden="true" />
   </CardAction>
   <CardAction v-if="canManage" is-primary :label="words.manageSubscription" @click="emit('manage')">

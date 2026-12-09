@@ -251,6 +251,48 @@ export const OffersYearlyPlans: Story = {
   },
 }
 
+const AWAY_SERVER = { isAway: false, bought: [] as string[] }
+
+export const PickKeptWhileServerAway: Story = {
+  args: (() => {
+    const args = createArgs(() =>
+      AWAY_SERVER.isAway
+        ? Promise.reject(new Error('The sync server is not available.'))
+        : Promise.resolve(createResponse({})),
+    )
+    return {
+      ...args,
+      client: {
+        ...args.client,
+        createCheckout: (plan: string) => {
+          AWAY_SERVER.bought.push(plan)
+          return Promise.resolve('https://pay.example/checkout/abc')
+        },
+      },
+      refreshMs: { noIdentity: 50, ready: 50, unreachable: 50 },
+    }
+  })(),
+  play: async ({ canvasElement }) => {
+    AWAY_SERVER.isAway = false
+    AWAY_SERVER.bought.length = 0
+    const canvas = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
+    const dialog = await openBuyDialog(canvasElement)
+    await userEvent.click(dialog.getByRole('radio', { name: /^Yearly/ }))
+    await userEvent.click(dialog.getByRole('radio', { name: '10 GB' }))
+    AWAY_SERVER.isAway = true
+    await expect(await canvas.findByText('The sync server is not available.')).toBeVisible()
+    AWAY_SERVER.isAway = false
+    const tile = await page.findByRole('radio', { name: '10 GB' }, { timeout: 3000 })
+    await expect(tile).toBeChecked()
+    const back = within(tile.closest<HTMLElement>('[role="dialog"]') ?? canvasElement)
+    await expect(back.getByRole('radio', { name: /^Yearly/ })).toBeChecked()
+    await expect(back.getByText('10 GB, $4 / month, billed $48 yearly')).toBeVisible()
+    await userEvent.click(back.getByRole('button', { name: 'Subscribe' }))
+    await expect(AWAY_SERVER.bought).toEqual(['basic-yearly'])
+  },
+}
+
 export const ActiveWithPlanAndUsage: Story = {
   args: createArgs(() =>
     Promise.resolve(
