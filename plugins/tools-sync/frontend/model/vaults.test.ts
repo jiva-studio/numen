@@ -796,3 +796,26 @@ describe('useVaults with the status store of the window', () => {
     expect(store.refresh).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('useVaults with reads that overlap', () => {
+  it('keeps the vault synced when the answer of an older read arrives after a newer one', async () => {
+    const client = createClient()
+    let answerOld = (): void => undefined
+    client.listVaults.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerOld = () => resolve({ vaults: [createVault({ state: 'notConnected' })] })
+        }),
+    )
+    client.listVaults.mockResolvedValueOnce({ vaults: [createVault({ state: 'connected' })] })
+    const model = createModel(client)
+
+    const old = model.actions.load()
+    await model.actions.load()
+    answerOld()
+    await old
+
+    expect(model.state.rows.value).toHaveLength(2)
+    expect(model.state.freeVaults.value).toStrictEqual([])
+  })
+})
