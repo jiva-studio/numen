@@ -96,7 +96,7 @@ jobs:
           GOLANGCI_LINT_CACHE: ${{ env.GOLANGCI_LINT_CACHE }}/core
         run: |
           set -euo pipefail
-          for module in $(git ls-files 'tools/**/go.mod' ':!:**/testdata/**' ':!:tools/checks/structure/go/go.mod' | xargs -n1 dirname); do
+          for module in $(git ls-files 'tools/**/go.mod' ':!:tools/checks/structure/go/go.mod' | xargs -n1 dirname); do
             echo "::group::$module"
             (
               cd "$module"
