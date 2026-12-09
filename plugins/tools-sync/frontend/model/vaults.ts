@@ -7,6 +7,7 @@ import {
   type VaultsClient,
 } from '../api/vaults'
 import { vaultsClient } from '../api/wire'
+import { WORDS as words } from '../words'
 import { getErrorMessage, isServerAway } from './serverFailure'
 import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 import type { StatusStore } from './statusStore'
