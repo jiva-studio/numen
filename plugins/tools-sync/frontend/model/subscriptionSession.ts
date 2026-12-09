@@ -10,7 +10,7 @@ import { createKeyLink } from './subscriptionKey'
 import { createSubscriptionReader } from './subscriptionReader'
 import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 
-/** The wait before the next read by the last status; null reads again only when the window comes back into view. */
+/** The wait before the next read by the last status; null reads again only when the window is shown again. */
 type RefreshMs = Readonly<Record<'noIdentity' | 'ready' | 'unreachable', number | null>>
 
 const REFRESH_MS: RefreshMs = { noIdentity: 3000, ready: null, unreachable: 30_000 }
@@ -39,7 +39,7 @@ const onWindowWake: OnWake = (listener) => {
 
 /**
  * refreshMs is the wait before the next read by the last status; settings hold the server address the card reads and
- * follows. onWake tells when the window comes back into view, and getTime is the clock of the gap between such reads.
+ * follows. onWake tells when the window is focused or shown again, and getTime is the clock of the gap between such reads.
  */
 export interface SubscriptionSessionOptions {
   readonly client?: SubscriptionClient | undefined
@@ -53,8 +53,8 @@ export interface SubscriptionSessionOptions {
 }
 
 /**
- * The account of the card as the server tells it: it reads it when the card opens, again when the window comes back
- * into view, and on a timer only while there is no identity or the read failed; it changes the plan or opens the portal.
+ * The account of the card as the server tells it: it reads it when the card opens, again when the window is
+ * shown again, and on a timer only while there is no identity or the read failed; it changes the plan or opens the portal.
  */
 export function useSubscriptionSession(options: SubscriptionSessionOptions) {
   const {

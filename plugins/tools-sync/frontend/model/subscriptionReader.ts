@@ -5,7 +5,6 @@ import { WORDS as words } from '../words'
 import { applyAnswer, isSyncChosen, type SubscriptionAccount } from './subscriptionAccount'
 import { isServerAway } from './serverFailure'
 
-/** The plans the server sells, read once after each clear: an empty answer is not asked again, a failed read is. */
 function createPlanCatalog(client: SubscriptionClient, account: SubscriptionAccount) {
   const problem = ref('')
   let version = 0
@@ -36,7 +35,6 @@ function createPlanCatalog(client: SubscriptionClient, account: SubscriptionAcco
   return { problem, clear, load, isAsked: (): boolean => isAsked }
 }
 
-/** The first answer after the choice of Numen Sync keeps the plans the person opened before it. */
 function hasBillingChange(account: SubscriptionAccount, answer: SubscriptionResponse): boolean {
   return (
     isSyncChosen(account) &&
@@ -47,7 +45,6 @@ function hasBillingChange(account: SubscriptionAccount, answer: SubscriptionResp
   )
 }
 
-/** The status after a read that threw, and its reason, which is empty for a server that did not answer. */
 function getReadFailure(failure: unknown): { status: 'unreachable' | 'failed'; reason: string } {
   return isServerAway(failure)
     ? { status: 'unreachable', reason: '' }
@@ -56,7 +53,10 @@ function getReadFailure(failure: unknown): { status: 'unreachable' | 'failed'; r
 
 /**
  * Reads the subscription into the account. A change of the account (plan, key, server) supersedes the reads in
- * flight, so an answer that was asked before the change never overwrites it.
+ * flight, so an answer that was asked before the change never overwrites it. The plans are asked once after each change
+ * of the account: an empty answer is not asked again, a failed one is; the first answer after the choice of Numen Sync
+ * keeps the plans the person opened before it. A read that throws is unreachable only for a server that did not answer,
+ * and failed with its reason for any other failure.
  */
 export function createSubscriptionReader(client: SubscriptionClient, account: SubscriptionAccount) {
   const failure = ref('')

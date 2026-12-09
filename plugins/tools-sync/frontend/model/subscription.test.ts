@@ -439,7 +439,7 @@ describe('useSubscription follows the server without a timer while it is ready',
     expect(client.getSubscription).toHaveBeenCalledTimes(1)
   })
 
-  it('reads again when the window comes back into view, at most once in ten seconds', async () => {
+  it('reads again when the window is shown again, at most once in ten seconds', async () => {
     const client = createClient([ACTIVE_ON_PLUS])
     let time = 0
     let wake = (): void => undefined
