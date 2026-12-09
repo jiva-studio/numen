@@ -26,8 +26,6 @@ const browserUserAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 " +
 // ErrAddressNotPublic is returned when a fetch resolves to a non-public IP address.
 var ErrAddressNotPublic = errors.New("address is not public")
 
-var cgnatPrefix = netip.MustParsePrefix("100.64.0.0/10")
-
 // Client fetches the pages that web servers publish.
 type Client struct {
 	client *http.Client
@@ -84,7 +82,7 @@ func rejectNonPublicAddress(_ string, address string, _ syscall.RawConn) error {
 
 func isPublicAddr(addr netip.Addr) bool {
 	addr = addr.Unmap()
-	return addr.IsGlobalUnicast() && !addr.IsPrivate() && !cgnatPrefix.Contains(addr)
+	return addr.IsGlobalUnicast() && !addr.IsPrivate() && !netip.MustParsePrefix("100.64.0.0/10").Contains(addr)
 }
 
 type limitedBody struct {

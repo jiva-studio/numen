@@ -227,7 +227,10 @@ func TestPageFetchRefusesARedirectToLoopback(t *testing.T) {
 	inner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		innerHits.Add(1)
 		w.Header().Set("Content-Type", "text/html")
-		if _, err := w.Write([]byte("<html><head><title>admin</title></head><body><article><p>internal secret token abc123 lives on this local service and should never leave the machine at all.</p></article></body></html>")); err != nil {
+		body := "<html><head><title>admin</title></head><body><article>" +
+			"<p>internal secret token abc123 lives on this local service and should never leave the machine at all.</p>" +
+			"</article></body></html>"
+		if _, err := w.Write([]byte(body)); err != nil {
 			t.Error(err)
 		}
 	}))
