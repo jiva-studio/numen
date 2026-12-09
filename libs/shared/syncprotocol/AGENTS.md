@@ -32,6 +32,10 @@ The package `client` holds the clients. See [the plugin backend layer rule](../.
 
 `AccountService.ExportAccount` is a server stream of `ExportAccountResponse{data}`, each chunk at most `MaxExportChunk` (256 KiB) and free to end inside a JSON token; the chunks in stream order concatenate to one JSON document. `AccountClient.ExportAccount` joins them and returns the bytes, so a caller sees no change. An error after the first chunk fails the read; no partial document is returned.
 
+## A retried change of the subscription acts once
+
+`CreateCheckout`, `ChangePlan` and `UnlinkSubscription` carry a `request_id` that names one action of the person: the client makes it at random for the action and sends it again on every retry of that action, so a retry after a lost answer gets the outcome of the first call and creates no second checkout and makes no second change. The server keeps the outcome of a call that succeeded under the account and the id for at least a day; a failed call keeps nothing. `CheckRequestID` is the shape both sides check: 1 to `MaxRequestID` (64) bytes of ASCII letters, digits, `-` and `_`.
+
 ## Multipart and the metadata-only revision
 
 A body above `MaxBlobSize` goes in parts: `ReserveMultipartBlob` (checked by `CheckReserveMultipart`), `GetPartUrls`, `PutPart` of each part, `ListParts` to go on after a break, `CompleteMultipartBlob` (the server builds the part list; the client never sees an ETag) and `AbortMultipartBlob`. `GetBlobRange` reads a stored body from a byte. `blobcipher.Sealer` gives the stored bytes at any offset, so a part is derived again, never kept. A revision may name the blob of the head of its own file with the same hash and size, and the head as parent: that is a move or a rename without a new body. A tombstone has no blob and may have an empty `enc_meta`. `GetChangesResponse.reset` says the cursor is older than the deletion records the server keeps.
