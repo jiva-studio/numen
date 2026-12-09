@@ -65,10 +65,10 @@ func TestHomeSetupAndMCPConfigEdgeCases(t *testing.T) {
 	}
 
 	// setupAntigravityHome with tools != nil writes the numen server into tempConfig/mcp_config.json
-	// and links entries before and after the excluded name.
+	// and links entries inside .gemini before and after the excluded names.
 	home := t.TempDir()
 	linked := []string{
-		"a-before", "z-after", filepath.Join(".gemini", "sub-a"), filepath.Join(".gemini", "sub-z"),
+		filepath.Join(".gemini", "sub-a"), filepath.Join(".gemini", "sub-z"),
 		filepath.Join(".gemini", "config", "cfg-a"), filepath.Join(".gemini", "config", "cfg-z"),
 	}
 	for _, rel := range linked {
@@ -107,24 +107,12 @@ func TestHomeSetupAndMCPConfigEdgeCases(t *testing.T) {
 		t.Errorf("clean tempHome: %v", err)
 	}
 
-	if err := linkEntries(home, filepath.Join(t.TempDir(), "missing-into"), ".gemini"); err == nil {
+	if err := linkEntries(filepath.Join(home, ".gemini"), filepath.Join(t.TempDir(), "missing-into"), "config"); err == nil {
 		t.Error("linkEntries into missing directory succeeded, want error")
 	}
 
 	// setupAntigravityHome error paths:
-	// 1) HOME is a regular file -> linkEntries(realHome, tempHome, ".gemini") fails and wraps *os.PathError.
-	fileAsHome := filepath.Join(t.TempDir(), "file-home")
-	if err := os.WriteFile(fileAsHome, []byte("x"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("HOME", fileAsHome)
-	if _, clean, err := setupAntigravityHome(nil); err == nil || clean == nil {
-		t.Errorf("expected error and non-nil clean when HOME is a regular file: clean is nil %v, err %v", clean == nil, err)
-	} else if pathErr, ok := errors.AsType[*os.PathError](err); !ok || pathErr.Path == "" {
-		t.Errorf("expected wrapped *os.PathError with a path, got %T (%v)", err, err)
-	}
-
-	// 2) HOME/.gemini is a regular file -> linkEntries(realGemini, tempGemini, "config") fails.
+	// 1) HOME/.gemini is a regular file -> linkEntries(realGemini, tempGemini, "config") fails and wraps *os.PathError.
 	homeWithGeminiFile := t.TempDir()
 	if err := os.WriteFile(filepath.Join(homeWithGeminiFile, ".gemini"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
@@ -132,9 +120,11 @@ func TestHomeSetupAndMCPConfigEdgeCases(t *testing.T) {
 	t.Setenv("HOME", homeWithGeminiFile)
 	if _, clean, err := setupAntigravityHome(nil); err == nil || clean == nil {
 		t.Errorf("expected error and non-nil clean when HOME/.gemini is a regular file: clean is nil %v, err %v", clean == nil, err)
+	} else if pathErr, ok := errors.AsType[*os.PathError](err); !ok || pathErr.Path == "" {
+		t.Errorf("expected wrapped *os.PathError with a path, got %T (%v)", err, err)
 	}
 
-	// 3) HOME/.gemini/config is a regular file -> linkEntries(realConfig, tempConfig, "mcp_config.json") fails.
+	// 2) HOME/.gemini/config is a regular file -> linkEntries(realConfig, tempConfig, "mcp_config.json") fails.
 	homeWithConfigFile := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(homeWithConfigFile, ".gemini"), 0o700); err != nil {
 		t.Fatal(err)
@@ -171,10 +161,10 @@ func TestHomeSetupAndMCPConfigEdgeCases(t *testing.T) {
 	}
 }
 
-// A task with tools approves the permission requests of the program and gives it a home whose MCP
-// configuration names the tools; the default model is not named. An answer approves nothing, and names
-// the model and the conversation it continues. The prompt is the message on the standard input, never an
-// argument. Each command releases the folders made for it.
+// A task with tools keeps permissions on and gives the program a home whose MCP configuration names
+// the tools; the default model is not named. An answer names the model and the conversation it
+// continues. The prompt is the message on the standard input, never an argument. Each command
+// releases the folders made for it.
 func TestTheCommandsAreMadeFromTheRun(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 
@@ -185,7 +175,7 @@ func TestTheCommandsAreMadeFromTheRun(t *testing.T) {
 		t.Fatalf("makeTaskCommand = %+v, %v", withTools, err)
 	}
 	want := []string{
-		"--print=", "--input-format", "stream-json", "--output-format", "stream-json", "--dangerously-skip-permissions", "--conversation", "sess-a",
+		"--print=", "--input-format", "stream-json", "--output-format", "stream-json", "--conversation", "sess-a",
 	}
 	if !slices.Equal(withTools.Args, want) {
 		t.Errorf("the arguments are %v, want %v", withTools.Args, want)
@@ -229,6 +219,91 @@ func TestTheCommandsAreMadeFromTheRun(t *testing.T) {
 	}
 	if err := noTools.Release(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestMakeTaskCommandKeepsPermissions(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+
+	cmd, err := makeTaskCommand("/opt/agy", task.Run{
+		Prompt:     "Summarize the note",
+		ToolsURL:   "http://127.0.0.1:4321/mcp",
+		ToolsToken: "secret-token",
+	})
+	if err != nil {
+		t.Fatalf("makeTaskCommand: %v", err)
+	}
+	defer func() {
+		if err := cmd.Release(); err != nil {
+			t.Errorf("release command: %v", err)
+		}
+	}()
+
+	if slices.Contains(cmd.Args, "--dangerously-skip-permissions") {
+		t.Errorf("makeTaskCommand args include --dangerously-skip-permissions: %v", cmd.Args)
+	}
+	var tempHome string
+	for _, entry := range cmd.Env {
+		if value, isHome := strings.CutPrefix(entry, "HOME="); isHome {
+			tempHome = value
+		}
+	}
+	written, err := os.ReadFile(filepath.Join(tempHome, ".gemini", "config", "mcp_config.json"))
+	if err != nil || !strings.Contains(string(written), "http://127.0.0.1:4321/mcp") || !strings.Contains(string(written), "Bearer secret-token") {
+		t.Errorf("mcp_config.json = %q, %v", written, err)
+	}
+}
+
+func TestSetupAntigravityHomeLinksOnlyItsConfig(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+
+	unrelated := []string{
+		filepath.Join(".ssh", "id_ed25519"),
+		filepath.Join(".aws", "credentials"),
+		"secret.txt",
+	}
+	geminiFiles := []string{
+		filepath.Join(".gemini", "antigravity-cli", "settings.json"),
+		filepath.Join(".gemini", "config", "config.json"),
+	}
+	for _, rel := range slices.Concat(unrelated, geminiFiles) {
+		full := filepath.Join(home, rel)
+		if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(rel), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	tempHome, clean, err := setupAntigravityHome(&endpoint{URL: "http://127.0.0.1:4321/mcp", Token: "tok"})
+	if err != nil {
+		t.Fatalf("setupAntigravityHome: %v", err)
+	}
+	defer func() {
+		if err := clean(); err != nil {
+			t.Errorf("clean tempHome: %v", err)
+		}
+	}()
+
+	for _, name := range []string{".ssh", ".aws", "secret.txt"} {
+		if _, err := os.Lstat(filepath.Join(tempHome, name)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s exists in temporary home: err=%v", name, err)
+		}
+	}
+	for _, rel := range geminiFiles {
+		got, err := os.ReadFile(filepath.Join(tempHome, rel))
+		if err != nil || string(got) != rel {
+			t.Errorf("linked %s = %q, %v", rel, got, err)
+		}
+	}
+	written, err := os.ReadFile(filepath.Join(tempHome, ".gemini", "config", "mcp_config.json"))
+	if err != nil || !strings.Contains(string(written), "http://127.0.0.1:4321/mcp") || !strings.Contains(string(written), "Bearer tok") {
+		t.Errorf("mcp_config.json = %q, %v", written, err)
 	}
 }
 

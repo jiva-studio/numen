@@ -44,9 +44,9 @@ func TestATaskStreamsTheAntigravityTextAndToolCalls(t *testing.T) {
 	}
 }
 
-// A task starts Antigravity to approve its permission requests on its own, with the prompt after the
-// instruction sentences of the tools, in an empty folder of its own and a home whose MCP configuration
-// names the tools of the vault beside the servers of the person, and reads the configuration of the person.
+// A task starts Antigravity with permissions enabled, with the prompt after the instruction sentences
+// of the tools, in an empty folder of its own and a home whose MCP configuration names the tools of
+// the vault beside the servers of the person, and reads the configuration of the person.
 func TestATaskStartsAntigravityWithTheToolsOfTheVault(t *testing.T) {
 	_, client := serveGardenHost(t)
 	out := filepath.Join(t.TempDir(), "run")
@@ -67,8 +67,11 @@ func TestATaskStartsAntigravityWithTheToolsOfTheVault(t *testing.T) {
 	}
 
 	argv := readFile(t, out+".argv")
-	if !strings.HasPrefix(argv, "--print=\n--input-format\nstream-json\n--output-format\nstream-json\n--dangerously-skip-permissions\n") {
+	if !strings.HasPrefix(argv, "--print=\n--input-format\nstream-json\n--output-format\nstream-json\n") {
 		t.Errorf("the arguments are %q", argv)
+	}
+	if strings.Contains(argv, "--dangerously-skip-permissions") {
+		t.Errorf("the arguments skip permissions: %q", argv)
 	}
 	if prompt := readPrompt(t, out); prompt != "Cite the note you read. Ask before you plan.\n\nPlan the beds" {
 		t.Errorf("the prompt is %q", prompt)

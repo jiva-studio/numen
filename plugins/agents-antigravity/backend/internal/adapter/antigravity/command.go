@@ -45,8 +45,7 @@ func makeTaskCommand(path string, run task.Run) (task.Command, error) {
 	if run.ToolsURL == "" {
 		return makeAnswerCommand(path, run)
 	}
-	args := appendRunFlags(append(getPrintArgs(), "--dangerously-skip-permissions"), run)
-	return makeCommand(path, args, run.Prompt, &endpoint{URL: run.ToolsURL, Token: run.ToolsToken})
+	return makeCommand(path, appendRunFlags(getPrintArgs(), run), run.Prompt, &endpoint{URL: run.ToolsURL, Token: run.ToolsToken})
 }
 
 func makeAnswerCommand(path string, run task.Run) (task.Command, error) {
