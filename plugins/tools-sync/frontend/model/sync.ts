@@ -5,7 +5,16 @@ import type { StatusChange, Vault } from '../api/vaults'
 import type { StatusStore } from './statusStore'
 import { getRow, type VaultRow } from './vaultRow'
 
-export type SyncPhase = 'hidden' | 'syncing' | 'synced' | 'waiting' | 'conflict' | 'paused'
+export type SyncPhase =
+  | 'hidden'
+  | 'syncing'
+  | 'synced'
+  | 'waiting'
+  | 'notSyncing'
+  | 'conflict'
+  | 'paused'
+
+const NOT_SYNCING_KEY = 'not-syncing'
 
 /**
  * The vault the window shows. `unsynced` is that vault while Numen Sync is chosen on this device and the vault does
@@ -25,10 +34,12 @@ export interface SyncState {
 }
 
 function getPhase(
+  isStopped: boolean,
   isReachable: boolean,
   connected: readonly Vault[],
   isSyncing: boolean,
 ): SyncPhase {
+  if (isStopped) return 'notSyncing'
   if (!isReachable) return 'waiting'
   if (connected.some((vault) => vault.pausedDeletions)) return 'paused'
   if (connected.some((vault) => vault.conflictCount > 0)) return 'conflict'
@@ -45,6 +56,9 @@ const getConnectedVaults = (change: StatusChange | undefined): readonly Vault[] 
 export function createSyncState(store: Pick<StatusStore, 'change'>): SyncState {
   const connected = computed(() => getConnectedVaults(store.change.value))
   const isReachable = computed(() => store.change.value?.status.isReachable === true)
+  const isStopped = computed(
+    () => store.change.value?.status.items.some((item) => item.key === NOT_SYNCING_KEY) === true,
+  )
   const isSyncing = computed(
     () => isReachable.value && (connected.value ?? []).some((vault) => vault.syncing),
   )
@@ -64,7 +78,7 @@ export function createSyncState(store: Pick<StatusStore, 'change'>): SyncState {
     phase: computed(() =>
       connected.value === undefined
         ? 'hidden'
-        : getPhase(isReachable.value, connected.value, isSyncing.value),
+        : getPhase(isStopped.value, isReachable.value, connected.value, isSyncing.value),
     ),
     rows,
     currentVault: {

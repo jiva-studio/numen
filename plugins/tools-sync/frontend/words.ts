@@ -20,6 +20,7 @@ export const WORDS = {
   syncingLabel: 'Syncing…',
   statusSyncing: 'Syncing',
   statusPaused: 'Paused',
+  statusNotSyncing: 'Not syncing',
   syncProgress: (synced: string, total: string): string => `${synced} of ${total}`,
   syncProgressName: 'Sync progress',
   syncingDetail: 'Synchronizing vault…',

@@ -51,7 +51,11 @@ func NewReporter(health ports.Health, subscription SubscriptionReader) *Reporter
 func getKey(key string, id hostdomain.VaultID) string { return healthkey.Create(key, string(id)) }
 
 func (r *Reporter) raise(ctx context.Context, key, text string) error {
-	return r.health.Report(ctx, health.Item{Key: key, Severity: health.Warning, Text: text, Detail: "", Action: nil})
+	return r.raiseAt(ctx, key, text, health.Warning)
+}
+
+func (r *Reporter) raiseAt(ctx context.Context, key, text string, severity health.Severity) error {
+	return r.health.Report(ctx, health.Item{Key: key, Severity: severity, Text: text, Detail: "", Action: nil})
 }
 
 // RaiseOtherIdentity warns that the vault was synced with another identity and is synced again with this one.
@@ -76,17 +80,17 @@ func (r *Reporter) Settle(ctx context.Context, id hostdomain.VaultID, err error)
 		if err := r.health.Clear(ctx, getKey(keyUploadReservationsFull, id)); err != nil {
 			return err
 		}
-		return r.raise(ctx, getKey(keyStorageFull, id), "Cloud storage is full: changes stay on this device")
+		return r.raiseAt(ctx, getKey(keyStorageFull, id), "Cloud storage is full: changes stay on this device", health.Error)
 	case errors.As(err, &restricted):
 		item := health.Item{
-			Key: domain.RefusedKey, Severity: health.Warning, Text: domain.GetRefusedText(textReadOnly), Detail: domain.GetRestrictedDetail(restricted.ReasonCode), Action: nil,
+			Key: domain.RefusedKey, Severity: health.Error, Text: domain.GetRefusedText(textReadOnly), Detail: domain.GetRestrictedDetail(restricted.ReasonCode), Action: nil,
 		}
 		if err := r.health.Report(ctx, item); err != nil {
 			return err
 		}
 		return domain.ErrWritesRefused
 	case errors.Is(err, transfer.ErrWriteNotAllowed):
-		return r.raise(ctx, domain.WarningKey, r.getRefusedText(ctx))
+		return r.raiseAt(ctx, domain.WarningKey, r.getRefusedText(ctx), health.Error)
 	case errors.As(err, &pending):
 		return r.raise(ctx, getKey(share.RotationPendingKey, id), share.GetRotationPendingText(pending.Folders))
 	case errors.As(err, &notReady):

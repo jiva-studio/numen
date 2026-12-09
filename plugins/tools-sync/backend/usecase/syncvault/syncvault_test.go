@@ -289,8 +289,8 @@ func TestSyncVault_WarnsThatTheCloudStorageIsFullAndUploadsNothing(t *testing.T)
 
 	sync(t, p.a, source)
 
-	if !p.a.HasItem("Cloud storage is full: changes stay on this device") {
-		t.Errorf("health items = %+v, want the warning that the cloud storage is full", p.a.Health.List())
+	if !p.a.HasError("Cloud storage is full: changes stay on this device") {
+		t.Errorf("health items = %+v, want the error that the cloud storage is full", p.a.Health.List())
 	}
 	if got := len(p.a.ReadChanges(t, p.a.GetRemoteID(t, source))); got != 0 {
 		t.Errorf("server holds %d revisions, want none", got)

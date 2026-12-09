@@ -14,9 +14,11 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/vaultprovider"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	accountadapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/account"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/besthealth"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hostvault"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/logging"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/loops"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/vaultnames"
 )
@@ -44,8 +46,8 @@ func (a *App) Mount(s *server.Server) error {
 		return err
 	}
 	vaults := hostvault.New(host.NewHost(endpoint), host.NewStoreClient(endpoint), vaultnames.New())
-	client := account.NewClient(endpoint)
-	a.runtime = newRuntime(parts{identity: accountadapter.New(client), client: client, health: health.NewClient(endpoint), clock: clock.System{},
+	client, healthClient := account.NewClient(endpoint), health.NewClient(endpoint)
+	a.runtime = newRuntime(parts{identity: accountadapter.New(client), client: client, health: healthClient, reports: besthealth.New(healthClient, logging.Warn), clock: clock.System{},
 		vaults: vaults, state: hoststore.New(vaults), process: process.NewClient(endpoint)})
 	fileprovider.Mount(s, newFileProvider(a.runtime))
 	vaultprovider.Mount(s, newVaultProvider(a.runtime))

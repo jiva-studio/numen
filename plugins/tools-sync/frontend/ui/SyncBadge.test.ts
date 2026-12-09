@@ -34,8 +34,9 @@ describe('SyncBadge', () => {
     expect(badge.attributes('aria-label')).toBe(WORDS.syncedDetail)
   })
 
-  it('names a conflict and a paused deletion instead of Synced', () => {
+  it('names a stopped sync, a conflict and a paused deletion instead of Synced', () => {
     const cases = [
+      ['notSyncing', WORDS.statusNotSyncing],
       ['conflict', WORDS.statusProblem],
       ['paused', WORDS.statusPaused],
     ] as const

@@ -88,8 +88,8 @@ func TestKeep_RevokedDeviceRaisesItemAndPassesServerChainToCore(t *testing.T) {
 
 	eventually(t, "the item that says the device was revoked", func() bool { return p.second.HasItemKey("device-revoked") })
 	eventually(t, "the core marking the device revoked", func() bool { return p.second.Fake.Public().IsRevoked })
-	if !p.second.HasItem("This device was revoked") {
-		t.Error("the item does not say This device was revoked")
+	if !p.second.HasError("This device was revoked") {
+		t.Error("no error says This device was revoked")
 	}
 	if p.first.Fake.Public().IsRevoked {
 		t.Error("the device that revoked is revoked too")

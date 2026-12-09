@@ -9,6 +9,7 @@ const props = defineProps<{ phase: SyncPhase }>()
 /* --------------------------------- State ---------------------------------- */
 const labels: Partial<Record<SyncPhase, string>> = {
   waiting: words.statusWaiting,
+  notSyncing: words.statusNotSyncing,
   conflict: words.statusProblem,
   paused: words.statusPaused,
 }
@@ -29,7 +30,10 @@ const detail = computed(() => {
       :class="{
         'sync-badge__dot--syncing': phase === 'syncing',
         'sync-badge__dot--waiting':
-          phase === 'waiting' || phase === 'conflict' || phase === 'paused',
+          phase === 'waiting' ||
+          phase === 'notSyncing' ||
+          phase === 'conflict' ||
+          phase === 'paused',
       }"
       aria-hidden="true"
     />
