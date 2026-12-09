@@ -139,7 +139,7 @@ func (r *runtime) newSyncDeps(p parts, serverSide *serveradapter.Server, c cloud
 	return assembly.Deps{Choose: choose,
 		Catalogs: groups.Catalogs{Log: cataloglog.Deps{Catalog: catalogSide, Format: catalogFormat, Bodies: bodies, Chain: c.account, Crypto: id, Identity: id, Journals: s.account, Core: p.client},
 			Host: p.vaults, Links: s.links, Cloud: catalogSide, Challenges: serverSide, Forget: s.links, Health: health, Random: random, Locker: s.links, Vaults: p.vaults},
-		VaultList: groups.VaultList{Host: p.vaults, State: s.links, Statuses: s.progress, Crypto: id, Locker: s.links, Cloud: catalogSide, Identity: id, Chain: c.account},
+		VaultList: groups.VaultList{Host: p.vaults, State: s.links, Statuses: s.progress, Crypto: id, Locker: s.links, Cloud: catalogSide, Identity: id, Chain: c.account, Sent: s.links},
 		Keys: groups.Keys{Catalog: catalogSide, CatalogFormat: catalogFormat, Bodies: bodies, Chain: c.account, Crypto: id, Identity: id, Host: p.vaults, Links: s.links,
 			Random: random, Revisions: revisions, RevisionFormat: format, Metas: sealed, Shares: shares, ShareFormat: cloud.ShareFormat{}},
 		Shares: groups.Shares{ReaderChains: cloud.NewReaderChains(c.shares), Revisions: revisions, RevisionFormat: format,
@@ -161,11 +161,11 @@ func (r *runtime) newPassDeps(p parts, c clouds, s stores) assembly.PassDeps {
 	revisions, id, health, blobs := cloud.NewRevisions(c.revisions), p.identity, p.getHealth(), cloud.NewBlobs(c.blobs)
 	return assembly.PassDeps{
 		Passes: groups.Passes{Locker: s.links, State: s.links, Progress: s.progress, Clock: p.clock, Crypto: id, Forget: s.links, Identity: id, Chain: c.account,
-			Notes: p.vaults, Pauses: s.removals, Epochs: c.restore, Health: health, Unrestored: s.links, Host: p.vaults},
+			Notes: p.vaults, Pauses: s.removals, Epochs: c.restore, Health: health, Unrestored: s.links, Host: p.vaults, Sent: s.links},
 		Deletions: groups.Deletions{Pending: s.removals, Health: health, Clock: p.clock},
 		Changes:   groups.Changes{Host: p.vaults, State: s.links, Sightings: s.progress, Clock: p.clock, Absences: s.progress, RemovalDelay: r.options.GetRemovalDelay},
 		Uploads: groups.Uploads{Clock: p.clock, Uploader: c.blobs, Encoder: blobseal.Cipher{}, Uploads: cloud.NewUploader(c.blobs, p.clock.Now), Entries: s.links,
-			Digests: digest.Sha256{}, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Identity: id, Crypto: id, Metas: syncformat.New(), Host: p.vaults, Random: loops.NewRandom()},
+			Digests: digest.Sha256{}, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Identity: id, Crypto: id, Metas: syncformat.New(), Host: p.vaults, Random: loops.NewRandom(), Sent: s.links},
 		Downloads: groups.Downloads{Blobs: blobs, Decoder: blobseal.Cipher{}, Entries: s.links, Records: s.links, Host: p.vaults, Digests: digest.Sha256{}},
 		Pull: groups.Pulls{Revisions: revisions, Format: cloud.RevisionFormat{}, Crypto: id, Host: p.vaults, State: s.links, Unrestored: s.links, Guard: nil,
 			Clock: p.clock, Health: health, LazyHeavy: r.options.IsOnDemand(), Retries: nil, Blobs: blobs, Openers: ports.Openers{Blobs: blobseal.Cipher{}, Metas: syncformat.New()}, Downloads: nil,

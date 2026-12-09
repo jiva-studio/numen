@@ -6,6 +6,9 @@ import (
 	"crypto/sha256"
 	"errors"
 	"io"
+	"slices"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -49,6 +52,7 @@ type putCall struct {
 }
 
 type fakeBlobUploader struct {
+	mu             sync.Mutex
 	reserveVaultID []byte
 	reserveSizes   []uint64
 	reserveCalls   int
@@ -58,6 +62,8 @@ type fakeBlobUploader struct {
 }
 
 func (f *fakeBlobUploader) ReserveBlobs(_ context.Context, vaultID []byte, sizes []uint64) ([]transfer.BlobReservation, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.reserveCalls++
 	f.reserveVaultID = bytes.Clone(vaultID)
 	f.reserveSizes = append([]uint64(nil), sizes...)
@@ -76,6 +82,8 @@ func (f *fakeBlobUploader) ReserveBlobs(_ context.Context, vaultID []byte, sizes
 }
 
 func (f *fakeBlobUploader) PutBlob(_ context.Context, reservation transfer.BlobReservation, body []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	idx := len(f.puts)
 	f.puts = append(f.puts, putCall{url: reservation.URL, body: bytes.Clone(body)})
 	if f.putFn != nil {
@@ -327,6 +335,7 @@ func TestBatchExecuteCommitsMultipleFilesAndRecordsMetadata(t *testing.T) {
 	if len(h.blobs.reserveSizes) != 2 || h.blobs.reserveSizes[0] != uint64(len(wantBlob0)) || h.blobs.reserveSizes[1] != uint64(len(wantBlob1)) {
 		t.Errorf("reserveSizes = %v, want [%d %d]", h.blobs.reserveSizes, len(wantBlob0), len(wantBlob1))
 	}
+	slices.SortFunc(h.blobs.puts, func(a, b putCall) int { return strings.Compare(a.url, b.url) })
 	if len(h.blobs.puts) != 2 || !bytes.Equal(h.blobs.puts[0].body, wantBlob0) || !bytes.Equal(h.blobs.puts[1].body, wantBlob1) {
 		t.Errorf("uploaded blobs did not match sealed bytes")
 	}
@@ -891,14 +900,8 @@ func TestBatchExecuteReservesABlobAgainWhenItsURLExpiresBeforeItsUpload(t *testi
 		}
 		return []transfer.BlobReservation{
 			{ID: []byte("first"), URL: "https://blobs.example/a", Size: sizes[0], ExpiresAt: expiresAt},
-			{ID: []byte("second"), URL: "https://blobs.example/b", Size: sizes[1], ExpiresAt: expiresAt},
+			{ID: []byte("second"), URL: "https://blobs.example/b", Size: sizes[1], ExpiresAt: h.clock.now.Add(4 * time.Minute)},
 		}, nil
-	}
-	h.blobs.putFn = func(callIndex int, _ string, _ []byte) error {
-		if callIndex == 0 {
-			h.clock.now = h.clock.now.Add(6 * time.Minute)
-		}
-		return nil
 	}
 	files := []transfer.File{{Path: "Groceries.md", Content: []byte("milk")}, {Path: "Recipes/Bread.md", Content: []byte("flour")}}
 
@@ -907,7 +910,7 @@ func TestBatchExecuteReservesABlobAgainWhenItsURLExpiresBeforeItsUpload(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(h.blobs.puts) != 2 || h.blobs.puts[1].url != "https://blobs.example/renewed" {
+	if len(h.blobs.puts) != 2 || !slices.ContainsFunc(h.blobs.puts, func(put putCall) bool { return put.url == "https://blobs.example/renewed" }) {
 		t.Fatalf("puts = %+v, want the second body sent to the URL of a new reservation", h.blobs.puts)
 	}
 	if got := h.revisions.calls[0].revisions[1].BlobID; string(got) != "renewed" {

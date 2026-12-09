@@ -81,6 +81,7 @@ func (r *run) sendWhole(ctx context.Context, key [32]byte) (transfer.UploadResul
 	if err := r.deps.Uploads.PutPart(ctx, up, 1, blob); err != nil {
 		return transfer.UploadResult{}, err
 	}
+	r.deps.addSentBytes(r.in.Vault, int64(len(blob)))
 	if err := r.deps.Uploads.Finish(ctx, up); err != nil {
 		return transfer.UploadResult{}, err
 	}
@@ -251,18 +252,9 @@ func (s *session) readPart(number int, buffer []byte) ([]byte, error) {
 }
 
 func (r *run) sendRest(ctx context.Context, s *session) (transfer.UploadResult, error) {
-	buffer := make([]byte, s.up.PartSize)
-	for number := s.entry.PartsDone + 1; number <= s.up.PartCount; number++ {
-		part, err := s.readPart(number, buffer[:s.getPartLength(number)])
-		if err != nil {
-			return transfer.UploadResult{}, err
-		}
-		if err := r.deps.Uploads.PutPart(ctx, s.up, number, part); err != nil {
-			return transfer.UploadResult{}, err
-		}
-		if err := r.keep(ctx, s, number); err != nil {
-			return transfer.UploadResult{}, err
-		}
+	r.deps.addSentBytes(r.in.Vault, s.getPrefixLength(s.entry.PartsDone))
+	if err := newFlight(s).send(ctx, r, s); err != nil {
+		return transfer.UploadResult{}, err
 	}
 	if err := r.plain.check(); err != nil {
 		return transfer.UploadResult{}, err
@@ -273,17 +265,23 @@ func (r *run) sendRest(ctx context.Context, s *session) (transfer.UploadResult, 
 	return transfer.UploadResult{BlobID: s.up.Blob, BlobHash: [32]byte(s.hasher.Sum()), BlobSize: checkedint.ClampInt64ToUint64(s.sealer.GetStoredSize()), Key: s.key}, nil
 }
 
-func (r *run) keep(ctx context.Context, s *session, number int) error {
-	state, err := s.hasher.Save()
-	if err != nil {
-		return fmt.Errorf("keep the hash of the stored bytes: %w", err)
-	}
-	s.entry.PartsDone, s.entry.StoredHashState = number, state
+func (s *session) getPrefixLength(parts int) int64 {
+	return min(int64(parts)*s.up.PartSize, s.sealer.GetStoredSize())
+}
+
+func (r *run) keep(ctx context.Context, s *session, parts int, state []byte) error {
+	s.entry.PartsDone, s.entry.StoredHashState = parts, state
 	entries, err := r.deps.Entries.ReadUploads(ctx, r.in.Vault)
 	if err != nil {
 		return err
 	}
 	return r.deps.Entries.WriteUploads(ctx, r.in.Vault, append(withoutFile(entries, s.entry.FileID), s.entry))
+}
+
+func (d Deps) addSentBytes(vault domain.VaultID, n int64) {
+	if d.Sent != nil && n > 0 {
+		d.Sent.AddSentBytes(vault, n)
+	}
 }
 
 func (r *run) drop(ctx context.Context, s *session) error {
