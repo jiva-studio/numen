@@ -127,10 +127,7 @@ export const createApi = (service: string, options: ApiOptions = {}): Api => {
   ): Promise<Attempt<Res>> => {
     let response: Response
     try {
-      response = await send(
-        getUrl(method),
-        createRequest(request, callOptions, 'application/json'),
-      )
+      response = await send(getUrl(method), createRequest(request, callOptions, 'application/json'))
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       return { result: asFailure({ code: UNAVAILABLE, message }), isBusy: false }

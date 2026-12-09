@@ -66,7 +66,8 @@ describe('createApi', () => {
     const createScene = (answers: (() => Response)[]) => {
       let asked = 0
       const waited: number[] = []
-      const fetch = (async () => answers[Math.min(asked++, answers.length - 1)]!()) as typeof globalThis.fetch
+      const fetch = (async () =>
+        answers[Math.min(asked++, answers.length - 1)]!()) as typeof globalThis.fetch
       const wait = async (ms: number) => {
         waited.push(ms)
       }

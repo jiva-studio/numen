@@ -65,7 +65,11 @@ describe('createAccountClient', () => {
       Response.json({ code: 'not_started', message: 'not running' }, { status: 503 }),
     )
 
-    expect(await client.getAccountState()).toStrictEqual({ hasIdentity: true, account: '', isDeleted: false })
+    expect(await client.getAccountState()).toStrictEqual({
+      hasIdentity: true,
+      account: '',
+      isDeleted: false,
+    })
   })
 
   it('returns the account state from GetAccountState', async () => {

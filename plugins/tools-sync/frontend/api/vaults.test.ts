@@ -115,7 +115,12 @@ describe('the reads of the vaults service before Numen Sync is chosen', () => {
 
     const status = await client.getStatus()
 
-    expect(status).toStrictEqual({ hasIdentity: true, isSyncChosen: false, isReachable: false, items: [] })
+    expect(status).toStrictEqual({
+      hasIdentity: true,
+      isSyncChosen: false,
+      isReachable: false,
+      items: [],
+    })
     expect(starts).toStrictEqual(['never'])
   })
 

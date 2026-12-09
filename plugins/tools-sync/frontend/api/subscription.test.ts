@@ -179,7 +179,9 @@ describe('the subscription client', () => {
 
     const subscription = await client.getSubscription()
 
-    expect([subscription.hasIdentity, subscription.isSyncChosen, subscription.phase]).toStrictEqual([true, false, ''])
+    expect([subscription.hasIdentity, subscription.isSyncChosen, subscription.phase]).toStrictEqual(
+      [true, false, ''],
+    )
   })
 
   it('asks GetSubscription and answers its response', async () => {
