@@ -41,7 +41,7 @@ export type {
 export { createNoticeQueue, type NoticeQueue } from './features/notices'
 
 /** The screen a window opens on, and the letter a vault on it is opened by. */
-export { WelcomePage, getVaultForKey, splitVaultName } from './features/welcome'
+export { WelcomePage, getVaultForKey } from './features/welcome'
 export type { VaultRow, WelcomeAction } from './features/welcome'
 
 /** The frame of the desktop window a page is drawn in, as both windows read it. */

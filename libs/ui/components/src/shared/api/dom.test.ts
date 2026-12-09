@@ -6,6 +6,7 @@ import {
   hasDocument,
   hasWindow,
   measureElementRect,
+  measureLength,
   measureRect,
   measureWindow,
 } from './dom'
@@ -54,6 +55,18 @@ describe('the measurements of an element', () => {
   it('are none where there is no element', () => {
     expect(measureRect(null)).toBeUndefined()
     expect(measureRect(undefined)).toBeUndefined()
+  })
+
+  it('read a length a custom property holds, in pixels', () => {
+    const element = document.createElement('div')
+    element.style.setProperty('--gap', '4px')
+    document.body.append(element)
+    try {
+      expect(measureLength(element, '--gap')).toBe(4)
+      expect(measureLength(element, '--unset')).toBe(0)
+    } finally {
+      element.remove()
+    }
   })
 })
 
