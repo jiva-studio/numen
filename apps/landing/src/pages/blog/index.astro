@@ -1,0 +1,77 @@
+---
+/**
+ * The blog index: published posts sorted newest-first, or an empty state when none are published,
+ * plus a link to the RSS feed.
+ */
+import Page from '../../layouts/Page.astro'
+import SiteHeader from '../../components/page/SiteHeader.astro'
+import SiteFooter from '../../components/page/SiteFooter.astro'
+import { formatPostDate, getPostPath } from '../../components/blog/feed'
+import { listPublishedPosts } from '../../components/blog/posts'
+import '../../styles/blog.css'
+
+const posts = await listPublishedPosts()
+const title = 'Blog — numen'
+const description = 'Notes, releases, and engineering articles from Numen.'
+---
+
+<Page title={title} description={description}>
+  <Fragment slot="head">
+    <link rel="alternate" type="application/rss+xml" title="numen blog" href="/blog/rss.xml" />
+  </Fragment>
+
+  <SiteHeader sub="Blog" />
+
+  <main class="blog-page">
+    <div class="blog-wrap">
+      <header class="blog-head">
+        <div class="blog-head__copy">
+          <h1>Blog</h1>
+          <p class="blog-head__lede">Notes, releases, and engineering articles from Numen.</p>
+        </div>
+        <a class="blog-rss" href="/blog/rss.xml">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 11a9 9 0 0 1 9 9" />
+            <path d="M4 4a16 16 0 0 1 16 16" />
+            <circle cx="5" cy="19" r="1" />
+          </svg>
+          <span>RSS feed</span>
+        </a>
+      </header>
+
+      {
+        posts.length === 0 ? (
+          <section class="blog-empty" aria-label="No posts yet">
+            <h2>No posts published yet</h2>
+            <p>
+              Articles and release notes will appear here. Subscribe to the{' '}
+              <a href="/blog/rss.xml">RSS feed</a> to follow new posts.
+            </p>
+          </section>
+        ) : (
+          <ol class="blog-list">
+            {posts.map((post) => (
+              <li class="blog-entry">
+                <h2 class="blog-entry__title">
+                  <a href={getPostPath(post.id)}>{post.data.title}</a>
+                </h2>
+                <p class="blog-entry__desc">{post.data.description}</p>
+                <time class="blog-entry__date" datetime={post.data.publishedAt.toISOString()}>
+                  {formatPostDate(post.data.publishedAt)}
+                </time>
+              </li>
+            ))}
+          </ol>
+        )
+      }
+    </div>
+  </main>
+
+  <SiteFooter />
+
+  <script>
+    import { initSiteControls } from '../../scripts/site-controls'
+
+    initSiteControls()
+  </script>
+</Page>

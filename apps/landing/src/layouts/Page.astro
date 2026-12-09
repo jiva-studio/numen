@@ -10,9 +10,10 @@ import '../styles/landing.css'
 interface Props {
   title: string
   description: string
+  ogType?: 'website' | 'article'
 }
 
-const { title, description } = Astro.props
+const { title, description, ogType = 'website' } = Astro.props
 const canonical = new URL(Astro.url.pathname.replace(/index\.html$/, ''), Astro.site)
 ---
 
@@ -26,12 +27,15 @@ const canonical = new URL(Astro.url.pathname.replace(/index\.html$/, ''), Astro.
     <link rel="canonical" href={canonical.href} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical.href} />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
     <meta name="generator" content={Astro.generator} />
+    <slot name="head" />
     <script is:inline>
       let storedTheme = null
       try {

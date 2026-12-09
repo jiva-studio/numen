@@ -31,6 +31,7 @@ const download = downloadHref ?? (current ? '#get' : DOWNLOAD)
   <nav aria-label="Primary navigation">
     <ProductsMenu current={current} />
     <a href="/plugins">Plugins</a>
+    <a href="/blog">Blog</a>
     <a href={DOCS}>Docs</a>
     <a href={FORUM}>Forum</a>
   </nav>
@@ -79,6 +80,7 @@ const download = downloadHref ?? (current ? '#get' : DOWNLOAD)
     {PRODUCTS.map((one) => <a href={one.href}>{one.name}</a>)}
     <hr />
     <a href="/plugins">Plugins</a>
+    <a href="/blog">Blog</a>
     <a href={DOCS}>Docs</a>
     <a href={FORUM}>Forum</a>
     <a href={GITHUB} target="_blank" rel="noopener">GitHub</a>
