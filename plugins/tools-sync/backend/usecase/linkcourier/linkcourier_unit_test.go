@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/relay"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -168,6 +169,10 @@ func (f *fakeHealth) Clear(ctx context.Context, key string) error {
 	return nil
 }
 
+type fakeJitter struct{}
+
+func (fakeJitter) Pick(limit time.Duration) time.Duration { return limit }
+
 type fakeClock struct {
 	mu     sync.Mutex
 	waits  []time.Duration
@@ -205,6 +210,7 @@ func newCourierHarness() *courierHarness {
 		Relay:         rel,
 		Health:        hlth,
 		Clock:         clk,
+		Jitter:        fakeJitter{},
 		Server:        "https://sync.example",
 		IsSameAddress: func(a, b string) bool { return a == b },
 	})
@@ -512,8 +518,8 @@ func TestCourierReadInboundPaths(t *testing.T) {
 		waitCount := 0
 		h.clock.waitFn = func(_ context.Context, d time.Duration) error {
 			waitCount++
-			if d != retryAfter {
-				t.Errorf("wait duration = %v, want %v", d, retryAfter)
+			if want := time.Duration(waitCount) * time.Second; d != want {
+				t.Errorf("wait %d = %v, want %v", waitCount, d, want)
 			}
 			if waitCount == 1 {
 				return nil
@@ -558,8 +564,8 @@ func TestCourierExecuteLoopChannelSwitchAndCleanup(t *testing.T) {
 
 		coreRetryWaits := 0
 		h.clock.waitFn = func(wctx context.Context, d time.Duration) error {
-			if d != retryAfter {
-				t.Errorf("clock wait = %v, want %v", d, retryAfter)
+			if d != time.Second {
+				t.Errorf("clock wait = %v, want %v", d, time.Second)
 			}
 			if wctx.Err() != nil {
 				return wctx.Err()
@@ -670,4 +676,64 @@ func TestCourierExecuteLoopChannelSwitchAndCleanup(t *testing.T) {
 			t.Fatalf("Execute err = %v, want DeadlineExceeded", err)
 		}
 	})
+}
+
+func TestCourier_ReadInbound_RelayFailsInARow_WaitsLongerEachTime(t *testing.T) {
+	h := newCourierHarness()
+	h.relay.waitFn = func(context.Context, []byte, relay.Side, uint32, time.Duration) (relay.Messages, error) {
+		return relay.Messages{}, errors.New("the relay is away")
+	}
+	waits := 0
+	h.clock.waitFn = func(context.Context, time.Duration) error {
+		if waits++; waits == 4 {
+			return context.Canceled
+		}
+		return nil
+	}
+
+	h.courier.readInbound(t.Context(), []byte("ch1"), relay.Scanner)
+
+	for i := 1; i < len(h.clock.waits); i++ {
+		if h.clock.waits[i] <= h.clock.waits[i-1] {
+			t.Fatalf("waits = %v, want each longer than the one before", h.clock.waits)
+		}
+	}
+}
+
+func TestCourier_ReadInbound_ServerNamesAWait_WaitsIt(t *testing.T) {
+	h := newCourierHarness()
+	h.relay.waitFn = func(context.Context, []byte, relay.Side, uint32, time.Duration) (relay.Messages, error) {
+		return relay.Messages{}, session.RateLimitedError{RetryAfter: time.Minute, Cause: errors.New("too many link calls")}
+	}
+	h.clock.waitFn = func(context.Context, time.Duration) error { return context.Canceled }
+
+	h.courier.readInbound(t.Context(), []byte("ch1"), relay.Scanner)
+
+	if len(h.clock.waits) != 1 || h.clock.waits[0] != time.Minute {
+		t.Errorf("waits = %v, want the minute the server named", h.clock.waits)
+	}
+}
+
+func TestCourier_Execute_CoreFailsInARow_WaitsLongerEachTime(t *testing.T) {
+	h := newCourierHarness()
+	h.core.getWorkFn = func(context.Context, uint64, time.Duration) (ports.LinkWork, error) {
+		return ports.LinkWork{}, errors.New("the core is busy")
+	}
+	waits := 0
+	h.clock.waitFn = func(context.Context, time.Duration) error {
+		if waits++; waits == 4 {
+			return context.Canceled
+		}
+		return nil
+	}
+
+	if err := h.courier.Execute(t.Context()); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute = %v, want the cancel of the wait", err)
+	}
+
+	for i := 1; i < len(h.clock.waits); i++ {
+		if h.clock.waits[i] <= h.clock.waits[i-1] {
+			t.Fatalf("waits = %v, want each longer than the one before", h.clock.waits)
+		}
+	}
 }

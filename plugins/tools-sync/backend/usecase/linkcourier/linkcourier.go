@@ -9,6 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/relay"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -18,7 +19,6 @@ const (
 	healthOtherKey  = "link-other-server"
 	healthOtherText = "The QR code is for another sync server"
 	workWait        = 20 * time.Second
-	retryAfter      = time.Second
 	inboundWait     = 10 * time.Second
 )
 
@@ -28,6 +28,7 @@ type Deps struct {
 	Relay         ports.Relay
 	Health        ports.Health
 	Clock         ports.Clock
+	Jitter        ports.Jitter
 	Server        string
 	IsSameAddress func(a, b string) bool
 	Choose        Chooser
@@ -70,26 +71,29 @@ func (u *Courier) Execute(ctx context.Context) error {
 		current channelState
 	)
 	defer func() { stopWaits(&current) }()
+	var backoff relay.Backoff
 	for {
 		work, err := u.deps.Core.GetLinkWork(ctx, since, workWait)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if err != nil {
-			if waitErr := u.deps.Clock.Wait(ctx, retryAfter); waitErr != nil {
-				return waitErr
-			}
+		if err == nil && work.Version == since && !work.IsActive {
 			continue
 		}
-		if work.Version == since && !work.IsActive {
-			continue
-		}
-		if u.carry(ctx, work, &created, &current) {
+		if err == nil && u.carry(ctx, work, &created, &current) {
 			since = work.Version
-		} else if waitErr := u.deps.Clock.Wait(ctx, retryAfter); waitErr != nil {
+			backoff.Reset()
+			continue
+		}
+		if waitErr := u.deps.Clock.Wait(ctx, backoff.Next(getNamedWait(err), u.deps.Jitter.Pick)); waitErr != nil {
 			return waitErr
 		}
 	}
+}
+
+func getNamedWait(err error) time.Duration {
+	limited, _ := errors.AsType[session.RateLimitedError](err)
+	return limited.RetryAfter
 }
 
 func stopWaits(current *channelState) {
@@ -210,17 +214,19 @@ func (u *Courier) startWaits(ctx context.Context, current *channelState) {
 
 func (u *Courier) readInbound(ctx context.Context, id []byte, side relay.Side) {
 	var after uint32
+	var backoff relay.Backoff
 	for ctx.Err() == nil {
 		answer, err := u.deps.Relay.WaitMessages(ctx, id, side, after, inboundWait)
 		if errors.Is(err, relay.ErrChannelGone) {
 			return
 		}
 		if err != nil {
-			if u.deps.Clock.Wait(ctx, retryAfter) != nil {
+			if u.deps.Clock.Wait(ctx, backoff.Next(getNamedWait(err), u.deps.Jitter.Pick)) != nil {
 				return
 			}
 			continue
 		}
+		backoff.Reset()
 		for _, message := range answer.Messages {
 			after = max(after, message.Seq)
 			if err := u.deps.Core.PutLinkInbound(ctx, message.Body); err != nil {

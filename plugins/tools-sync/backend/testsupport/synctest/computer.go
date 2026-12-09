@@ -468,8 +468,8 @@ func (c *Computer) EndorseDeps() endorse.Deps {
 
 func (c *Computer) LinkDeps() linkcourier.Deps {
 	return linkcourier.Deps{
-		Core: c.Client, Relay: cloud.NewRelay(c.Server.URL, c.Server.NewHTTP()), Health: c.NewHealth(), Clock: c.Clock, Server: c.Server.URL, IsSameAddress: cloud.IsSameAddress,
-		Choose: nil,
+		Core: c.Client, Relay: cloud.NewRelay(c.Server.URL, c.Server.NewHTTP()), Health: c.NewHealth(), Clock: c.Clock, Jitter: NewJitter(1), Server: c.Server.URL,
+		IsSameAddress: cloud.IsSameAddress, Choose: nil,
 	}
 }
 

@@ -154,3 +154,34 @@ func TestCloud_StopsRetryingWhenTheURLExpiresBeforeTheNextAttempt(t *testing.T) 
 		t.Errorf("puts = %d, want one: the URL is no longer usable for a second", storage.countPuts())
 	}
 }
+
+func TestCloud_PutBlob_AddressTheStorageClientRefuses_SendsOnce(t *testing.T) {
+	world := newStorageCloud(t)
+	reservation := transfer.BlobReservation{ID: []byte("blob"), URL: "http://203.0.113.9/blob", Size: 4, ExpiresAt: world.clock.Now().Add(time.Hour)}
+
+	err := world.cloud.PutBlob(t.Context(), reservation, []byte("milk"))
+
+	if err == nil {
+		t.Fatal("PutBlob to an address that is not https succeeded")
+	}
+	if len(world.clock.waits) != 0 {
+		t.Errorf("waits = %v, want none: the same address is refused again", world.clock.waits)
+	}
+}
+
+func TestCloud_PutBlob_StorageWithACertificateNoOneSigned_SendsOnce(t *testing.T) {
+	storage := &bucket{t: t, statuses: nil}
+	server := httptest.NewTLSServer(storage)
+	t.Cleanup(server.Close)
+	world := newStorageCloud(t)
+	reservation := transfer.BlobReservation{ID: []byte("blob"), URL: server.URL + "/blob", Size: 4, ExpiresAt: world.clock.Now().Add(time.Hour)}
+
+	err := world.cloud.PutBlob(t.Context(), reservation, []byte("milk"))
+
+	if err == nil {
+		t.Fatal("PutBlob over a certificate no authority signed succeeded")
+	}
+	if len(world.clock.waits) != 0 {
+		t.Errorf("waits = %v, want none: the same certificate is refused again", world.clock.waits)
+	}
+}

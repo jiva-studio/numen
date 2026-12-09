@@ -108,6 +108,7 @@ type Join struct {
 	links     ports.ShareLinks
 	relay     ports.Relay
 	clock     ports.Clock
+	jitter    ports.Jitter
 	receiving ports.InvitationReceiver
 	prepare   func(ctx context.Context, text, deviceName string) (*join, []byte, error)
 }
@@ -129,7 +130,7 @@ func NewJoin(deps Deps, hub *Hub) *Join {
 		links: deps.Links, clock: deps.Clock, identity: deps.Identity, device: deps.Device, random: deps.Random, choose: deps.Choose,
 		isServer: func(address string) bool { return deps.IsSameAddress(address, deps.Server) },
 	}
-	return &Join{hub: hub, links: deps.Links, relay: deps.Relay, clock: deps.Clock, receiving: deps.Receiving, prepare: start.prepare}
+	return &Join{hub: hub, links: deps.Links, relay: deps.Relay, clock: deps.Clock, jitter: deps.Jitter, receiving: deps.Receiving, prepare: start.prepare}
 }
 
 // Execute checks the link, sends the first message of the handshake and returns; the rest runs in the courier of the
@@ -230,6 +231,7 @@ func (u *GetStatus) Execute(id string) (Status, error) {
 
 func (u *Join) watch(ctx context.Context, mine *join) {
 	var after uint32
+	var backoff relay.Backoff
 	for ctx.Err() == nil && !isJoinFinished(u.hub, mine) {
 		if u.clock.Now().After(mine.invitation.ExpiresAt) {
 			finishJoin(u.hub, mine, PhaseExpired, nil)
@@ -237,11 +239,12 @@ func (u *Join) watch(ctx context.Context, mine *join) {
 		}
 		answer, err := u.relay.WaitMessages(ctx, mine.id, relay.Scanner, after, waitFor)
 		if err != nil {
-			if !u.retry(ctx, mine, err) {
+			if !u.retry(ctx, mine, err, &backoff) {
 				return
 			}
 			continue
 		}
+		backoff.Reset()
 		for _, one := range answer.Messages {
 			after = max(after, one.Seq)
 			u.receive(ctx, mine, one.Body)
@@ -253,7 +256,7 @@ func (u *Join) watch(ctx context.Context, mine *join) {
 	}
 }
 
-func (u *Join) retry(ctx context.Context, mine *join, failure error) bool {
+func (u *Join) retry(ctx context.Context, mine *join, failure error, backoff *relay.Backoff) bool {
 	switch {
 	case errors.Is(failure, relay.ErrChannelGone):
 		finishJoin(u.hub, mine, PhaseExpired, nil)
@@ -262,7 +265,7 @@ func (u *Join) retry(ctx context.Context, mine *join, failure error) bool {
 		finishJoin(u.hub, mine, PhaseUsed, domainshare.ErrLinkUsed)
 		return false
 	}
-	return u.clock.Wait(ctx, retryAfter) == nil
+	return u.clock.Wait(ctx, backoff.Next(getNamedWait(failure), u.jitter.Pick)) == nil
 }
 
 func isJoinFinished(hub *Hub, mine *join) bool {

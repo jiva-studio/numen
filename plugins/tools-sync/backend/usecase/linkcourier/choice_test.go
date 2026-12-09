@@ -17,7 +17,7 @@ func (f *fakeChooser) Execute(context.Context) error {
 
 func newChoosingCourier() (*Courier, *fakeChooser) {
 	choice := &fakeChooser{}
-	courier := NewCourier(Deps{Core: &fakeLinkCore{}, Relay: &fakeRelay{}, Health: &fakeHealth{}, Clock: &fakeClock{},
+	courier := NewCourier(Deps{Core: &fakeLinkCore{}, Relay: &fakeRelay{}, Health: &fakeHealth{}, Clock: &fakeClock{}, Jitter: fakeJitter{},
 		Server: "https://sync.example", IsSameAddress: func(a, b string) bool { return a == b }, Choose: choice})
 	return courier, choice
 }

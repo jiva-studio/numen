@@ -48,6 +48,7 @@ type Deps struct {
 	Relay         ports.Relay
 	Health        ports.Health
 	Clock         ports.Clock
+	Jitter        ports.Jitter
 	Identity      ports.Identity
 	Device        ports.Device
 	Sharing       ports.FolderSharer
