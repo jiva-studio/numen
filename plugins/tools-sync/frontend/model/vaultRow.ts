@@ -71,6 +71,23 @@ export const getCloudRow = (one: RemoteVault): VaultRow => ({
   progress: null,
 })
 
+/** The row of a vault whose state could not be read: the problem is all it tells. */
+export const getUnreadableRow = (vault: Vault): VaultRow => ({
+  id: vault.id,
+  name: vault.name,
+  status: words.statusProblem,
+  tone: 'alarm',
+  kind: 'conflict',
+  qualifier: words.stateUnreadable,
+  canResolve: false,
+  pauseId: '',
+  remoteId: vault.remoteId,
+  isSynced: true,
+  facts: [vault.problem ?? ''],
+  isTransferring: false,
+  progress: null,
+})
+
 export const getRow = (
   vault: Vault,
   now: Date,
@@ -86,11 +103,6 @@ export const getRow = (
     facts: getCloudFacts(cloud, vault.remoteId),
     isTransferring: false,
     progress: null,
-  }
-  if (isUnreadable(vault)) {
-    const qualifier = words.stateUnreadable
-    const facts = [vault.problem ?? '']
-    return { ...base, status: words.statusProblem, tone: 'alarm', kind: 'conflict', qualifier, canResolve: false, facts }
   }
   const paused = getPausedQualifier(vault.pausedDeletions)
   if (paused !== '') {

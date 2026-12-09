@@ -4,7 +4,7 @@ import { vaultsClient } from '../api/wire'
 import { getErrorMessage, isServerAway } from './serverFailure'
 import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 import { createVaultConnection } from './vaultConnection'
-import { getCloudRow, getRow, isUnreadable } from './vaultRow'
+import { getCloudRow, getRow, getUnreadableRow, isUnreadable } from './vaultRow'
 import { createVaultRemoval } from './vaultRemoval'
 
 const REFRESH_MS = 15_000
@@ -50,7 +50,11 @@ export function useVaults(options: UseVaultsOptions) {
   const rows = computed(() => [
     ...vaults.value
       .filter((vault) => vault.state === 'connected' || isUnreadable(vault))
-      .map((vault) => getRow(vault, now(), isReachable.value, remote.value)),
+      .map((vault) =>
+        isUnreadable(vault)
+          ? getUnreadableRow(vault)
+          : getRow(vault, now(), isReachable.value, remote.value),
+      ),
     ...cloudVaults.value.map(getCloudRow),
   ])
   const freeVaults = computed(() =>

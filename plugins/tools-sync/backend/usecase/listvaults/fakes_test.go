@@ -150,7 +150,7 @@ func (c *fakeCloudVaults) GetUsage(context.Context) ([]vaultlink.VaultUsage, err
 func (c *fakeCloudVaults) Delete(context.Context, []byte, []byte, []byte) error { return c.err }
 
 type fakePausedStore struct {
-	pending map[domain.VaultID]*domaintransfer.PausedRemovals
+	pending  map[domain.VaultID]*domaintransfer.PausedRemovals
 	readErr  error
 	readErrs map[domain.VaultID]error
 }
