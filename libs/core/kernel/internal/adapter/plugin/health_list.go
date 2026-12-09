@@ -37,32 +37,33 @@ func (s *HealthList) Set(item plugindomain.HealthItem) {
 	s.setLocked(item)
 }
 
-// SetWithin sets the item as Set does unless it is a new key of a plugin that reported maxKeys items of
-// its own already, and reports whether it set it. A new error past the limit takes the place of the
-// oldest warning of the plugin, and is refused only when every item of the plugin is an error. The items
-// of the core are not counted.
+// SetWithin sets the item as Set does when plugindomain.GetHealthAdmission admits it next to the items the
+// plugin reported, removes the item it replaces, and reports whether it set it. The items of the core are not
+// counted.
 func (s *HealthList) SetWithin(item plugindomain.HealthItem, maxKeys int) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, isListed := s.items[healthItemID{pluginID: item.PluginID, key: item.Key}]; !isListed && s.countOwnLocked(item.PluginID) >= maxKeys {
-		warning, hasWarning := s.findOldestWarningLocked(item.PluginID)
-		if item.Severity != plugindomain.HealthError || !hasWarning {
-			return false
-		}
-		delete(s.items, warning)
-		s.order = slices.DeleteFunc(s.order, func(id healthItemID) bool { return id == warning })
+	admission := plugindomain.GetHealthAdmission(s.listOwnLocked(item.PluginID), item, maxKeys)
+	if !admission.IsAdmitted {
+		return false
+	}
+	if admission.ReplacedKey != "" {
+		replaced := healthItemID{pluginID: item.PluginID, key: admission.ReplacedKey}
+		delete(s.items, replaced)
+		s.order = slices.DeleteFunc(s.order, func(id healthItemID) bool { return id == replaced })
 	}
 	s.setLocked(item)
 	return true
 }
 
-func (s *HealthList) findOldestWarningLocked(pluginID string) (healthItemID, bool) {
+func (s *HealthList) listOwnLocked(pluginID string) []plugindomain.HealthItem {
+	var own []plugindomain.HealthItem
 	for _, id := range s.order {
-		if id.pluginID == pluginID && !plugindomain.IsCoreHealthKey(id.key) && s.items[id].Severity == plugindomain.HealthWarning {
-			return id, true
+		if id.pluginID == pluginID && !plugindomain.IsCoreHealthKey(id.key) {
+			own = append(own, s.items[id])
 		}
 	}
-	return healthItemID{}, false
+	return own
 }
 
 func (s *HealthList) setLocked(item plugindomain.HealthItem) {
@@ -76,16 +77,6 @@ func (s *HealthList) setLocked(item plugindomain.HealthItem) {
 	}
 	s.items[id] = plugindomain.CloneHealthItem(item)
 	s.notifyLocked()
-}
-
-func (s *HealthList) countOwnLocked(pluginID string) int {
-	count := 0
-	for id := range s.items {
-		if id.pluginID == pluginID && !plugindomain.IsCoreHealthKey(id.key) {
-			count++
-		}
-	}
-	return count
 }
 
 // Remove takes the item of the plugin under the key out of the list.
