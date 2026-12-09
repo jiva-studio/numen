@@ -18,8 +18,10 @@ func (p *pair) removeThenRestoreDuringPull(t *testing.T, first ports.CommitOutco
 	file := transfer.File{Path: first.Path, Content: []byte(text), FileID: first.FileID, ParentRev: removed[0].RevID, ParentVersion: first.Record.Version + 1}
 	p.server.RunAfterNext("/GetChanges", func() {
 		outcomes, err := commit.NewCommitRevisions(p.a.CommitDeps()).Execute(t.Context(), ports.CommitInput{Vault: p.vault, Files: []transfer.File{file}})
-		if err != nil || outcomes[0].Status != transfer.Committed {
+		if err != nil || len(outcomes) != 1 || outcomes[0].Status != transfer.Committed {
 			t.Errorf("restore = %+v, %v, want committed", outcomes, err)
+			restored <- ports.CommitOutcome{}
+			return
 		}
 		restored <- outcomes[0]
 	})
