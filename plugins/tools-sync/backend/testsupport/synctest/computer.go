@@ -35,6 +35,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/signins"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/commit"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/download"
@@ -121,9 +122,7 @@ type Computer struct {
 	network        *link
 	healthEndpoint hostcall.Endpoint
 	token          atomic.Value
-	signInMu       sync.Mutex
-	signIns        uint64
-	signedIn       chan struct{}
+	signIns        *signins.Count
 	downloadsOnce  sync.Once
 	downloads      *download.DownloadFile
 	retries        *apply.Retries
@@ -216,7 +215,7 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 	c := &Computer{
 		Clock: clock, Server: server, Fake: fake, Client: client, Health: healthHost, Vaults: root, Host: host, Notes: host,
 		Cloud: nil, Roots: server.getRoots(), State: nil,
-		LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }), token: atomic.Value{}, signInMu: sync.Mutex{}, signIns: 0, signedIn: make(chan struct{}),
+		LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }), token: atomic.Value{}, signIns: signins.NewCount(),
 		network: network, downloadsOnce: sync.Once{}, downloads: nil, retries: apply.NewRetries(), subscriptions: nil,
 		Account:        accountadapter.New(client),
 		Sessions:       serveradapter.New(serveradapter.Config{Address: server.URL, HTTP: web, Now: clock.Now}),
@@ -256,30 +255,10 @@ func (c *Computer) SignIn(ctx context.Context) error {
 		return err
 	}
 	c.token.Store(opened.Token)
-	c.signInMu.Lock()
-	defer c.signInMu.Unlock()
-	c.signIns++
-	close(c.signedIn)
-	c.signedIn = make(chan struct{})
+	c.signIns.AddSignIn()
 	return nil
 }
 
-func (c *Computer) CountSignIns() uint64 {
-	c.signInMu.Lock()
-	defer c.signInMu.Unlock()
-	return c.signIns
-}
-
-func (c *Computer) WatchSignIn(count uint64) <-chan struct{} {
-	c.signInMu.Lock()
-	defer c.signInMu.Unlock()
-	if c.signIns > count {
-		passed := make(chan struct{})
-		close(passed)
-		return passed
-	}
-	return c.signedIn
-}
 
 func (c *Computer) AddVault(t *testing.T, name string) {
 	t.Helper()

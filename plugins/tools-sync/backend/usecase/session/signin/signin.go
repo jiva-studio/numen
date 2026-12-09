@@ -10,6 +10,7 @@ import (
 
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/signins"
 )
 
 const (
@@ -65,8 +66,7 @@ type SignIn struct {
 	mu        sync.Mutex
 	token     string
 	deletions uint64
-	signedIn  chan struct{}
-	signIns   uint64
+	signIns   *signins.Count
 	running   *sharedSignIn
 }
 
@@ -79,7 +79,7 @@ type sharedSignIn struct {
 
 // NewSignIn returns the sign-in over the dependencies.
 func NewSignIn(deps Deps) *SignIn {
-	return &SignIn{deps: deps, mu: sync.Mutex{}, token: "", deletions: 0, signedIn: make(chan struct{}), signIns: 0, running: nil}
+	return &SignIn{deps: deps, mu: sync.Mutex{}, token: "", deletions: 0, signIns: signins.NewCount(), running: nil}
 }
 
 // Execute signs in, or joins the sign-in that runs, and returns its session. Before the person chose Numen Sync on this
@@ -164,23 +164,11 @@ func (s *SignIn) SetDeleted() {
 	s.deletions++
 }
 
-// CountSignIns returns how many sign-ins succeeded so far.
-func (s *SignIn) CountSignIns() uint64 {
+// GetSignIns returns the count of the sign-ins that succeeded.
+func (s *SignIn) GetSignIns() *signins.Count {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.signIns
-}
-
-// WatchSignIn returns a channel that closes once more than count sign-ins succeeded.
-func (s *SignIn) WatchSignIn(count uint64) <-chan struct{} {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.signIns > count {
-		passed := make(chan struct{})
-		close(passed)
-		return passed
-	}
-	return s.signedIn
 }
 
 // GetToken returns the token of the session, empty before the first sign-in.
@@ -239,9 +227,7 @@ func (s *SignIn) signInOnce(ctx context.Context) (domain.Session, error) {
 	}
 	s.deletions = 0
 	s.token = current.Token
-	s.signIns++
-	close(s.signedIn)
-	s.signedIn = make(chan struct{})
+	s.signIns.AddSignIn()
 	current.ExpiresAt = started.Add(current.ExpiresAt.Sub(getIssuedBy(challenge)))
 	return current, nil
 }
