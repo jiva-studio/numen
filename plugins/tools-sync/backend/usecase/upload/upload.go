@@ -43,6 +43,10 @@ func (u *UploadFile) Execute(ctx context.Context, in transfer.UploadInput) (tran
 	return (&run{deps: u.deps, in: in, plain: nil}).execute(ctx)
 }
 
+// AddSentBytes counts bytes a pass over the vault sent in other bodies, such as those of a batch of small files, for
+// the progress of the vault.
+func (u *UploadFile) AddSentBytes(vault domain.VaultID, n int64) { u.deps.addSentBytes(vault, n) }
+
 // FindNewFileID returns the id of a file never committed whose upload to the path is kept, or nil when there is none,
 // so that a new file keeps one id, and one reservation, over every attempt to send it.
 func (u *UploadFile) FindNewFileID(ctx context.Context, vault domain.VaultID, path string) ([]byte, error) {

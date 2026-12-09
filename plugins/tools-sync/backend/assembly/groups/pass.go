@@ -145,7 +145,7 @@ type Uploads struct {
 func (g Uploads) NewCommitDeps() commit.Deps {
 	return commit.Deps{
 		Revisions: g.Revisions, Format: g.RevisionFormat, Blobs: g.Uploader, Sealer: g.Encoder, Identity: g.Identity, Crypto: g.Crypto, Metas: g.Metas,
-		Uploads: g.NewUploadFile(), Random: g.Random, Clock: g.Clock, Sent: g.Sent,
+		Uploads: g.NewUploadFile(), Random: g.Random, Clock: g.Clock,
 	}
 }
 

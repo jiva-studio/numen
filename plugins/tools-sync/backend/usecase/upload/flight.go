@@ -18,8 +18,6 @@ const (
 // server already holds is read for the hash and not sent again. After a failure it starts no part and waits for the
 // parts on their way, so the parts the server took are kept.
 type flight struct {
-	run      *run
-	session  *session
 	limit    int
 	results  chan sentPart
 	buffers  [][]byte
@@ -35,32 +33,30 @@ type sentPart struct {
 	err    error
 }
 
-func newFlight(r *run, s *session) *flight {
+func newFlight(s *session) *flight {
 	limit := int(max(1, min(maxPartsInFlight, maxBytesInFlight/max(s.up.PartSize, 1))))
 	return &flight{
-		run: r, session: s, limit: limit, results: make(chan sentPart, limit), buffers: nil, states: map[int][]byte{}, finished: map[int]bool{},
-		running: 0, failure: nil,
+		limit: limit, results: make(chan sentPart, limit), buffers: nil, states: map[int][]byte{}, finished: map[int]bool{}, running: 0, failure: nil,
 	}
 }
 
-func (f *flight) send(ctx context.Context) error {
-	for number := f.session.entry.PartsDone + 1; number <= f.session.up.PartCount && f.failure == nil; number++ {
+func (f *flight) send(ctx context.Context, r *run, s *session) error {
+	for number := s.entry.PartsDone + 1; number <= s.up.PartCount && f.failure == nil; number++ {
 		if f.running == f.limit {
-			f.receive(ctx)
+			f.receive(ctx, r, s)
 		}
 		if f.failure == nil {
-			f.start(ctx, number)
+			f.start(ctx, r, s, number)
 		}
 	}
 	for f.running > 0 {
-		f.receive(ctx)
+		f.receive(ctx, r, s)
 	}
 	return f.failure
 }
 
-func (f *flight) start(ctx context.Context, number int) {
-	s := f.session
-	part, err := s.readPart(number, f.takeBuffer()[:s.getPartLength(number)])
+func (f *flight) start(ctx context.Context, r *run, s *session, number int) {
+	part, err := s.readPart(number, f.takeBuffer(s.up.PartSize)[:s.getPartLength(number)])
 	if err != nil {
 		f.fail(err)
 		return
@@ -73,26 +69,26 @@ func (f *flight) start(ctx context.Context, number int) {
 	f.states[number] = state
 	if slices.Contains(s.up.Done, number) {
 		f.buffers = append(f.buffers, part)
-		f.finish(ctx, number, int64(len(part)))
+		f.finish(ctx, r, s, number, int64(len(part)))
 		return
 	}
 	f.running++
 	go func() {
-		f.results <- sentPart{number: number, buffer: part, err: f.run.deps.Uploads.PutPart(ctx, s.up, number, part)}
+		f.results <- sentPart{number: number, buffer: part, err: r.deps.Uploads.PutPart(ctx, s.up, number, part)}
 	}()
 }
 
-func (f *flight) takeBuffer() []byte {
+func (f *flight) takeBuffer(size int64) []byte {
 	last := len(f.buffers) - 1
 	if last < 0 {
-		return make([]byte, f.session.up.PartSize)
+		return make([]byte, size)
 	}
 	buffer := f.buffers[last]
 	f.buffers = f.buffers[:last]
 	return buffer[:cap(buffer)]
 }
 
-func (f *flight) receive(ctx context.Context) {
+func (f *flight) receive(ctx context.Context, r *run, s *session) {
 	answer := <-f.results
 	f.running--
 	f.buffers = append(f.buffers, answer.buffer)
@@ -100,13 +96,13 @@ func (f *flight) receive(ctx context.Context) {
 		f.fail(answer.err)
 		return
 	}
-	f.finish(ctx, answer.number, int64(len(answer.buffer)))
+	f.finish(ctx, r, s, answer.number, int64(len(answer.buffer)))
 }
 
-func (f *flight) finish(ctx context.Context, number int, length int64) {
-	f.run.addSentBytes(length)
+func (f *flight) finish(ctx context.Context, r *run, s *session, number int, length int64) {
+	r.deps.addSentBytes(r.in.Vault, length)
 	f.finished[number] = true
-	first, last := f.session.entry.PartsDone, f.session.entry.PartsDone
+	first, last := s.entry.PartsDone, s.entry.PartsDone
 	for f.finished[last+1] {
 		last++
 		delete(f.finished, last)
@@ -118,7 +114,7 @@ func (f *flight) finish(ctx context.Context, number int, length int64) {
 	for gone := first + 1; gone <= last; gone++ {
 		delete(f.states, gone)
 	}
-	if err := f.run.keep(ctx, f.session, last, state); err != nil {
+	if err := r.keep(ctx, s, last, state); err != nil {
 		f.fail(err)
 	}
 }

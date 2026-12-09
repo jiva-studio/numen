@@ -13,15 +13,16 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-// Uploader sends a file too big to read whole.
+// Uploader sends a file too big to read whole, and counts the bytes of the bodies a batch sent.
 type Uploader interface {
 	Execute(ctx context.Context, in transfer.UploadInput) (transfer.UploadResult, error)
 	FindNewFileID(ctx context.Context, vault domain.VaultID, path string) ([]byte, error)
 	Forget(ctx context.Context, vault domain.VaultID, fileID []byte) error
 	Drop(ctx context.Context, vault domain.VaultID, remote, fileID []byte) error
+	AddSentBytes(vault domain.VaultID, n int64)
 }
 
-// Deps are what the use case needs. Sent, which counts the bytes sent for the progress of the vault, may be nil.
+// Deps are what the use case needs.
 type Deps struct {
 	Sealer    ports.BlobSealer
 	Revisions ports.RevisionWriter
@@ -33,7 +34,6 @@ type Deps struct {
 	Uploads   Uploader
 	Random    io.Reader
 	Clock     ports.Clock
-	Sent      ports.SendProgress
 }
 
 func (d Deps) signRevision(ctx context.Context, revision *note.Revision) error {

@@ -81,7 +81,7 @@ func (r *run) sendWhole(ctx context.Context, key [32]byte) (transfer.UploadResul
 	if err := r.deps.Uploads.PutPart(ctx, up, 1, blob); err != nil {
 		return transfer.UploadResult{}, err
 	}
-	r.addSentBytes(int64(len(blob)))
+	r.deps.addSentBytes(r.in.Vault, int64(len(blob)))
 	if err := r.deps.Uploads.Finish(ctx, up); err != nil {
 		return transfer.UploadResult{}, err
 	}
@@ -252,8 +252,8 @@ func (s *session) readPart(number int, buffer []byte) ([]byte, error) {
 }
 
 func (r *run) sendRest(ctx context.Context, s *session) (transfer.UploadResult, error) {
-	r.addSentBytes(s.getPrefixLength(s.entry.PartsDone))
-	if err := newFlight(r, s).send(ctx); err != nil {
+	r.deps.addSentBytes(r.in.Vault, s.getPrefixLength(s.entry.PartsDone))
+	if err := newFlight(s).send(ctx, r, s); err != nil {
 		return transfer.UploadResult{}, err
 	}
 	if err := r.plain.check(); err != nil {
@@ -278,9 +278,9 @@ func (r *run) keep(ctx context.Context, s *session, parts int, state []byte) err
 	return r.deps.Entries.WriteUploads(ctx, r.in.Vault, append(withoutFile(entries, s.entry.FileID), s.entry))
 }
 
-func (r *run) addSentBytes(n int64) {
-	if r.deps.Sent != nil && n > 0 {
-		r.deps.Sent.AddSentBytes(r.in.Vault, n)
+func (d Deps) addSentBytes(vault domain.VaultID, n int64) {
+	if d.Sent != nil && n > 0 {
+		d.Sent.AddSentBytes(vault, n)
 	}
 }
 

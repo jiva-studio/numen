@@ -71,7 +71,6 @@ type Deps struct {
 type Push struct {
 	state   State
 	crypto  ports.Crypto
-	clock   ports.Clock
 	changes ChangesReader
 	guard   Guard
 	move    MoveCommitter
@@ -83,7 +82,7 @@ type Push struct {
 // NewPush returns the use case over the dependencies.
 func NewPush(deps Deps) *Push {
 	return &Push{
-		state: deps.State, crypto: deps.Crypto, clock: deps.Clock, changes: deps.Changes, guard: deps.Guard, move: deps.Move, remove: deps.Remove, keys: deps.Keys,
+		state: deps.State, crypto: deps.Crypto, changes: deps.Changes, guard: deps.Guard, move: deps.Move, remove: deps.Remove, keys: deps.Keys,
 		files: &files{commit: deps.Commit, host: deps.Host, records: deps.State, clock: deps.Clock, sent: deps.Sent},
 	}
 }
@@ -125,7 +124,7 @@ func (u *Push) readChanges(ctx context.Context, p *pass, isSettlingListed bool) 
 	if err != nil {
 		return found, err
 	}
-	found.Changes = p.holdBack(found.Failures, found.Changes, u.clock.Now())
+	found.Changes = p.holdBack(found.Failures, found.Changes, u.files.clock.Now())
 	return found, nil
 }
 
@@ -238,7 +237,7 @@ func (u *Push) keepRemoved(ctx context.Context, id domain.VaultID, outcomes []po
 	var removed []vaultlink.RemovedFile
 	for _, outcome := range outcomes {
 		if outcome.Status == transfer.Committed {
-			removed = append(removed, vaultlink.CreateRemovedFile(outcome.FileID, outcome.Path, outcome.RevID, outcome.Record.Version+1, u.clock.Now()))
+			removed = append(removed, vaultlink.CreateRemovedFile(outcome.FileID, outcome.Path, outcome.RevID, outcome.Record.Version+1, u.files.clock.Now()))
 		}
 	}
 	if len(removed) == 0 {

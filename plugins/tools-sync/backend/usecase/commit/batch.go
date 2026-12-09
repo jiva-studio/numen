@@ -117,7 +117,18 @@ func (r *batchRun) upload(ctx context.Context, items []*sealedNote, files []tran
 	if len(uploads) != len(items) {
 		return nil, fmt.Errorf("reserve blobs: the server made %d reservations for %d blobs", len(uploads), len(items))
 	}
-	reservations, failures, err := r.putBlobs(ctx, uploads, items)
+	reservations := make([]transfer.BlobReservation, len(items))
+	failures, err := putAll(ctx, len(items), func(ctx context.Context, i int) error {
+		reservation, err := r.putBlob(ctx, uploads[i], items[i].blob)
+		if err != nil {
+			return err
+		}
+		reservations[i] = reservation
+		if r.deps.Uploads != nil {
+			r.deps.Uploads.AddSentBytes(r.in.VaultID, int64(len(items[i].blob)))
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -281,35 +292,31 @@ func (r *batchRun) sealMeta(path string, fileID []byte, meta note.Meta) (sealedM
 }
 
 // blobsInFlight is how many bodies of a batch go to the bucket at once. One stream is bound by the round trip, and the
-// bodies of a batch are in memory already.
+// bodies of a batch are in memory already. A refusal of the storage skips one body; any other failure stops the rest.
 const blobsInFlight = 8
 
-func (r *batchRun) putBlobs(ctx context.Context, uploads []transfer.BlobReservation, items []*sealedNote) ([]transfer.BlobReservation, []error, error) {
+func putAll(ctx context.Context, count int, put func(ctx context.Context, i int) error) ([]error, error) {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
-	reservations, rejections := make([]transfer.BlobReservation, len(items)), make([]error, len(items))
+	rejections := make([]error, count)
 	slots := make(chan struct{}, blobsInFlight)
 	var running sync.WaitGroup
-	for i, item := range items {
+	for i := range count {
 		if !takeSlot(ctx, slots) {
 			break
 		}
 		running.Go(func() {
 			defer func() { <-slots }()
-			reservation, err := r.putBlob(ctx, uploads[i], item.blob)
-			switch {
-			case err == nil:
-				reservations[i] = reservation
-				r.addSentBytes(int64(len(item.blob)))
-			case transfer.IsRejectedByStorage(err):
+			err := put(ctx, i)
+			if transfer.IsRejectedByStorage(err) {
 				rejections[i] = err
-			default:
+			} else if err != nil {
 				cancel(err)
 			}
 		})
 	}
 	running.Wait()
-	return reservations, rejections, context.Cause(ctx)
+	return rejections, context.Cause(ctx)
 }
 
 func takeSlot(ctx context.Context, slots chan struct{}) bool {
@@ -318,11 +325,5 @@ func takeSlot(ctx context.Context, slots chan struct{}) bool {
 		return true
 	case <-ctx.Done():
 		return false
-	}
-}
-
-func (r *batchRun) addSentBytes(n int64) {
-	if r.deps.Sent != nil {
-		r.deps.Sent.AddSentBytes(r.in.VaultID, n)
 	}
 }
