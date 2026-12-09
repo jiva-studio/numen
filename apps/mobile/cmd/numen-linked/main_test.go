@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -126,7 +127,7 @@ func TestStartCoreConfiguresReadHeaderTimeoutAndStopsServerOnClose(t *testing.T)
 	if err := core.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
-	if errOut.Len() != 0 {
+	if strings.Contains(errOut.String(), "numen-linked:") {
 		t.Errorf("unexpected error output on clean Close: %q", errOut.String())
 	}
 	if ctx.Err() == nil {

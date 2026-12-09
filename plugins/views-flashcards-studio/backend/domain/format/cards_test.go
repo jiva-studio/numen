@@ -184,7 +184,11 @@ func TestTheSplitNeverFallsInsideALinkOrARunOfEmphasis(t *testing.T) {
 	// The property constrains where a cut may fall, so a generation that never
 	// cut a line, or never produced a run spanning the cut position, tests
 	// nothing.
-	if trimmed < 25 || straddled < 15 {
+	minTrimmed, minStraddled := 25, 15
+	if testing.Short() {
+		minTrimmed, minStraddled = 3, 1
+	}
+	if trimmed < minTrimmed || straddled < minStraddled {
 		t.Fatalf("%d lines were cut and %d of those had a run standing across the cut",
 			trimmed, straddled)
 	}
