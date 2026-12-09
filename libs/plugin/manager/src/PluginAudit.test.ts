@@ -82,12 +82,14 @@ describe('the Code audit tab', () => {
     const [findings, earlier] = panel.findAll('details')
 
     expect(findings?.get('summary').text()).toBe('Findings (1)')
-    expect(findings?.get('.plugin-audit__severity').text()).toBe('Note')
-    expect(findings?.get('.plugin-audit__place').text()).toBe('open.go:52, 60')
-    expect(findings?.get('.plugin-audit__explanation').text()).toBe('It runs the pdftotext tool.')
+    expect(findings?.get('.plugin-audit-finding__severity').text()).toBe('Note')
+    expect(findings?.get('.plugin-audit-finding__place').text()).toBe('open.go:52, 60')
+    expect(findings?.get('.plugin-audit-finding__explanation').text()).toBe(
+      'It runs the pdftotext tool.',
+    )
     expect(earlier?.get('summary').text()).toBe('Earlier audits (1)')
-    expect(earlier?.get('.plugin-audit__record').text()).toContain('v1.0.0')
-    expect(earlier?.get('.plugin-audit__record').text()).toContain('Warning')
+    expect(earlier?.get('.plugin-audit-record').text()).toContain('v1.0.0')
+    expect(earlier?.get('.plugin-audit-record').text()).toContain('Warning')
   })
 
   it('says the installed version is not audited yet and shows the latest audit', async () => {

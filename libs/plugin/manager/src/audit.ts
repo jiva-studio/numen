@@ -1,5 +1,6 @@
 /** What the Code audit tab of a plugin page shows, read from the audits the registry publishes. */
 import type { PluginAudit, PluginAuditFinding, PluginAuditSeverity } from './plugins'
+import { PLUGIN_WORDS as words } from './words'
 
 /** The findings of one rule and one text in one file, with every line they were found on. */
 export interface PluginAuditFindingGroup {
@@ -36,7 +37,9 @@ const SEVERITY_ORDER: Readonly<Record<PluginAuditSeverity, number>> = {
 }
 
 const getGroupKey = (finding: PluginAuditFinding): string =>
-  [finding.severity, finding.rule, finding.file, finding.message, finding.explanation].join('\u0000')
+  [finding.severity, finding.rule, finding.file, finding.message, finding.explanation].join(
+    '\u0000',
+  )
 
 const groupFindings = (findings: readonly PluginAuditFinding[]): PluginAuditFindingGroup[] => {
   const sorted = [...findings].sort(
@@ -64,12 +67,10 @@ const getReadShare = (audit: PluginAudit): number | null =>
   audit.charsTotal > 0 ? Math.round((100 * audit.charsRead) / audit.charsTotal) : null
 
 /** What the Code audit tab of a plugin at `version` shows of `audits`, newest first. */
-export const getAuditView = (
-  audits: readonly PluginAudit[],
-  version: string,
-): PluginAuditView => {
+export const getAuditView = (audits: readonly PluginAudit[], version: string): PluginAuditView => {
   const shown = audits.find((one) => one.version === version) ?? audits[0] ?? null
-  if (!shown) return { shown: null, isOtherVersion: false, findings: [], earlier: [], readShare: null }
+  if (!shown)
+    return { shown: null, isOtherVersion: false, findings: [], earlier: [], readShare: null }
   return {
     shown,
     isOtherVersion: shown.version !== version,
@@ -103,4 +104,20 @@ const DATE_FORMAT = new Intl.DateTimeFormat('en', {
 export const formatAuditDate = (iso: string): string => {
   const time = iso ? new Date(iso) : null
   return time && !Number.isNaN(time.getTime()) ? DATE_FORMAT.format(time) : ''
+}
+
+/**
+ * The facts beside the result of the shown audit: its version, its day, its commit, the model that
+ * reviewed the code and the share of the code it read, each where it is known.
+ */
+export const getAuditFacts = (view: PluginAuditView): readonly string[] => {
+  const { shown, readShare } = view
+  if (!shown) return []
+  return [
+    words.auditOfVersion(shown.version),
+    formatAuditDate(shown.auditedAt),
+    shown.commit ? words.auditCommit(shown.commit) : '',
+    shown.reviewer ? words.auditReviewer(shown.reviewer) : '',
+    readShare === null ? '' : words.auditReadShare(readShare),
+  ].filter((fact) => fact !== '')
 }

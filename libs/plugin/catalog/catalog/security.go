@@ -54,8 +54,6 @@ type Audit struct {
 	Findings   []AuditFinding
 }
 
-// findAuditStatus returns the result of the newest audit of the version among the audits, newest
-// first, and AuditStatusNone where none is of that version.
 func findAuditStatus(audits []Audit, version string) AuditStatus {
 	for _, one := range audits {
 		if one.Version == version {

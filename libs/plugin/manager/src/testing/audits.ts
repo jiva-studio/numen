@@ -1,7 +1,10 @@
 import type { PluginAudit } from '../plugins'
 
 /** An audit of version `version` that passed with nothing found, with what a test cares about over it. */
-export function createMockAudit(version: string, overrides: Partial<PluginAudit> = {}): PluginAudit {
+export function createMockAudit(
+  version: string,
+  overrides: Partial<PluginAudit> = {},
+): PluginAudit {
   return {
     version,
     commit: '4f0c2a9e1b',

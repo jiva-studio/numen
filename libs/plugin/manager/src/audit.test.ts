@@ -45,15 +45,26 @@ describe('getAuditView', () => {
   })
 
   it('gives the share of the code read in whole percent, and none where the total is unknown', () => {
-    expect(getAuditView([createMockAudit('1.0.0', { charsRead: 2, charsTotal: 3 })], '1.0.0').readShare).toBe(67)
-    expect(getAuditView([createMockAudit('1.0.0', { charsRead: 0, charsTotal: 0 })], '1.0.0').readShare).toBeNull()
+    expect(
+      getAuditView([createMockAudit('1.0.0', { charsRead: 2, charsTotal: 3 })], '1.0.0').readShare,
+    ).toBe(67)
+    expect(
+      getAuditView([createMockAudit('1.0.0', { charsRead: 0, charsTotal: 0 })], '1.0.0').readShare,
+    ).toBeNull()
   })
 
   it('groups the findings of one rule and text in one file with their lines, most serious first', () => {
     const audit = createMockAudit('1.0.0', {
       findings: [
         finding({ line: 52 }),
-        finding({ severity: 'warning', file: 'manifest.json', line: null, rule: '', message: 'Asks to read the vault.', explanation: '' }),
+        finding({
+          severity: 'warning',
+          file: 'manifest.json',
+          line: null,
+          rule: '',
+          message: 'Asks to read the vault.',
+          explanation: '',
+        }),
         finding({ line: 60 }),
         finding({ severity: 'critical', message: 'Sends notes away.', line: 9 }),
       ],
@@ -88,10 +99,22 @@ describe('splitAuditText', () => {
 describe('getFindingPlace', () => {
   it('names the file without its folders, with its lines', () => {
     expect(
-      getFindingPlace({ severity: 'info', file: 'backend/open.go', lines: [52, 60], message: '', explanation: '' }),
+      getFindingPlace({
+        severity: 'info',
+        file: 'backend/open.go',
+        lines: [52, 60],
+        message: '',
+        explanation: '',
+      }),
     ).toBe('open.go:52, 60')
     expect(
-      getFindingPlace({ severity: 'info', file: 'manifest.json', lines: [], message: '', explanation: '' }),
+      getFindingPlace({
+        severity: 'info',
+        file: 'manifest.json',
+        lines: [],
+        message: '',
+        explanation: '',
+      }),
     ).toBe('manifest.json')
   })
 })

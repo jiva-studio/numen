@@ -107,7 +107,7 @@ func TestARevokedVersionIsNotInstalled(t *testing.T) {
 	}
 }
 
-func TestApplyToGivesTheAuditsOfThePluginAndTheResultOfItsVersion(t *testing.T) {
+func TestApplyToReturnsTheAuditsOfThePluginAndTheResultOfItsVersion(t *testing.T) {
 	audits := []catalog.Audit{
 		{Version: "2.0.0", Status: catalog.AuditStatusPass, Summary: "Reads books only."},
 		{Version: "1.0.0", Status: catalog.AuditStatusFail, Summary: "Sends book titles to a server."},

@@ -6,7 +6,9 @@
  * is of says so and shows the newest audit of another version.
  */
 import { computed } from 'vue'
-import { formatAuditDate, getAuditView, getFindingPlace } from './audit'
+import { getAuditFacts, getAuditView } from './audit'
+import PluginAuditFinding from './PluginAuditFinding.vue'
+import PluginAuditRecord from './PluginAuditRecord.vue'
 import PluginAuditText from './PluginAuditText.vue'
 import type { PluginAudit } from './plugins'
 import { PLUGIN_WORDS as words } from './words'
@@ -19,18 +21,7 @@ const props = defineProps<{
 
 /* --------------------------------- State ---------------------------------- */
 const view = computed(() => getAuditView(props.audits, props.version))
-const facts = computed(() => {
-  const shown = view.value.shown
-  if (!shown) return []
-  const share = view.value.readShare
-  return [
-    words.auditOfVersion(shown.version),
-    formatAuditDate(shown.auditedAt),
-    shown.commit ? words.auditCommit(shown.commit) : '',
-    shown.reviewer ? words.auditReviewer(shown.reviewer) : '',
-    share === null ? '' : words.auditReadShare(share),
-  ].filter((fact) => fact !== '')
-})
+const facts = computed(() => getAuditFacts(view.value))
 </script>
 
 <template>
@@ -51,37 +42,13 @@ const facts = computed(() => {
     <details v-if="view.findings.length > 0" class="plugin-audit__fold">
       <summary>{{ words.auditFindings(view.findings.length) }}</summary>
       <ul class="plugin-audit__list">
-        <li
-          v-for="(group, index) in view.findings"
-          :key="index"
-          class="plugin-audit__finding"
-          :data-severity="group.severity"
-        >
-          <span class="plugin-audit__severity">{{ words.auditSeverity[group.severity] }}</span>
-          <span class="plugin-audit__message">
-            <PluginAuditText :text="group.message" />
-            <span v-if="group.explanation" class="plugin-audit__explanation">
-              <PluginAuditText :text="group.explanation" />
-            </span>
-          </span>
-          <code v-if="group.file" class="plugin-audit__place" :title="group.file">
-            {{ getFindingPlace(group) }}
-          </code>
-        </li>
+        <PluginAuditFinding v-for="(group, index) in view.findings" :key="index" :group="group" />
       </ul>
     </details>
     <details v-if="view.earlier.length > 0" class="plugin-audit__fold">
       <summary>{{ words.auditEarlier(view.earlier.length) }}</summary>
       <ul class="plugin-audit__list">
-        <li v-for="(record, index) in view.earlier" :key="index" class="plugin-audit__record">
-          <span class="plugin-audit__version">{{ words.pluginVersion(record.version) }}</span>
-          <strong class="plugin-audit__status" :data-status="record.status">
-            {{ words.auditStatus[record.status] }}
-          </strong>
-          <time v-if="record.auditedAt" :datetime="record.auditedAt">
-            {{ formatAuditDate(record.auditedAt) }}
-          </time>
-        </li>
+        <PluginAuditRecord v-for="(audit, index) in view.earlier" :key="index" :audit="audit" />
       </ul>
     </details>
   </div>
@@ -114,8 +81,7 @@ const facts = computed(() => {
   margin: 0;
 }
 
-.plugin-audit__fact,
-.plugin-audit__version {
+.plugin-audit__fact {
   color: var(--numen-hushed);
   font-size: var(--numen-text-1);
   font-variant-numeric: tabular-nums;
@@ -155,64 +121,5 @@ const facts = computed(() => {
   margin: var(--settings-near) 0 0;
   padding: 0;
   list-style: none;
-}
-
-.plugin-audit__finding {
-  display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 0.25rem 0.75rem;
-}
-
-.plugin-audit__severity {
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-1);
-  font-weight: 500;
-}
-
-.plugin-audit__finding[data-severity='critical'] .plugin-audit__severity {
-  color: var(--numen-alarm);
-}
-
-.plugin-audit__finding[data-severity='warning'] .plugin-audit__severity {
-  color: var(--numen-caution-fg);
-}
-
-.plugin-audit__message {
-  display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-
-.plugin-audit__explanation {
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-1);
-}
-
-.plugin-audit__place {
-  color: var(--numen-hushed);
-  font-family: var(--numen-font-mono);
-  font-size: var(--numen-text-1);
-  overflow-wrap: anywhere;
-}
-
-.plugin-audit__record {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.75rem;
-}
-
-.plugin-audit__record time {
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-1);
-}
-
-@container settings (max-width: 34rem) {
-  .plugin-audit__finding {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 </style>

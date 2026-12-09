@@ -152,7 +152,6 @@ func readAuditSeverity(severity string) catalog.AuditSeverity {
 	return catalog.AuditSeverityInfo
 }
 
-// readAudits keeps the records that name a version and a known result, in the order of the registry.
 func (a *audit) readAudits() []catalog.Audit {
 	if a == nil {
 		return nil

@@ -144,7 +144,9 @@ const withShownSettings = (plugin: PluginInfo): PluginInfo => {
   }
 }
 
-const createShippedInstallation = (catalog: readonly CatalogEntry[] = SHIPPED_CATALOG): Installation =>
+const createShippedInstallation = (
+  catalog: readonly CatalogEntry[] = SHIPPED_CATALOG,
+): Installation =>
   createInstallation({
     getSetting: readValue,
     write: writeValues,
@@ -232,10 +234,9 @@ export const SettingsHeadingOfAnApplicationPage: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const path = await canvas.findByRole('navigation', { name: 'Path' })
-    await expect(within(path).getByRole('heading', { level: 1, name: 'Appearance' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
+    await expect(
+      within(path).getByRole('heading', { level: 1, name: 'Appearance' }),
+    ).toHaveAttribute('aria-current', 'page')
     await expect(canvas.queryByRole('button', { name: 'Back' })).toBeNull()
 
     await userEvent.click(within(path).getByRole('button', { name: 'Settings' }))
@@ -277,12 +278,10 @@ export const SettingsInGroups: Story = {
 
 const AUDITED_PLUGIN = 'md.numen.agents.claude'
 
-const AUDITED_VERSION =
-  SHIPPED_CATALOG.find((one) => one.id === AUDITED_PLUGIN)?.version ?? '1.0.0'
+const AUDITED_VERSION = SHIPPED_CATALOG.find((one) => one.id === AUDITED_PLUGIN)?.version ?? '1.0.0'
 
 type CatalogAudit = NonNullable<CatalogEntry['audits']>[number]
 
-/** An audit that passed with one note, and an earlier one that warned. */
 const createAudits = (version: string): readonly CatalogAudit[] => [
   {
     version,
