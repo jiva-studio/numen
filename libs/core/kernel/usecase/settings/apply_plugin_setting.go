@@ -101,7 +101,7 @@ func (u *ApplyPluginSetting) applyKeptFlag(ctx context.Context, pluginID string,
 	if u.keeper == nil {
 		return
 	}
-	if kept, _ := value.(bool); kept {
+	if kept, isBool := value.(bool); isBool && kept {
 		u.keeper.Keep(ctx, pluginID)
 		return
 	}

@@ -240,7 +240,7 @@ func openVaultTextVersions(v vaultwiring.Parts, db *vaultwiring.Index, plugins t
 func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEndpoints, res *Resources) vaultwiring.SourceOpener {
 	runtime := getRunningExecution(exec, safeMode).Runtime
 	binding := sourcebridge.Binding{
-		Activator:    runtime.Activator,
+		Activator:    runtime.Starter,
 		Plugins:      sourcebridge.PluginAccess{CapabilityResolver: runtime.Resolver, ConfigWatcher: runtime.ConfigWatcher},
 		Descriptions: getPluginEndpoints(endpoints).SourceDescriptions,
 		Chunks:       res.Chunks,

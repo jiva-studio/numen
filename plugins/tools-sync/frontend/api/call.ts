@@ -7,12 +7,11 @@ export const REQUIREMENT_UNMET = 'requirement_unmet'
 
 /**
  * What a read answers where the backend does not run: the device has no identity, or nothing has started the backend
- * because the person has not chosen Numen Sync on this device.
+ * because the person has not chosen Numen Sync on this device. Any other failure is thrown as toError makes it.
  */
 export interface ReadAnswers<Res> {
   readonly ifNoIdentity: Res
   readonly ifNotStarted: Res
-  /** Makes the error a failure of any other kind is thrown as. */
   readonly toError: (failure: ApiError) => Error
 }
 

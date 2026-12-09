@@ -65,7 +65,9 @@ type GetChoice struct {
 }
 
 // NewGetChoice returns the use case over the dependencies.
-func NewGetChoice(deps GetDeps) *GetChoice { return &GetChoice{deps: deps} }
+func NewGetChoice(deps GetDeps) *GetChoice {
+	return &GetChoice{deps: deps, mu: sync.Mutex{}, reported: nil}
+}
 
 // Execute reports whether the identity of this device chose Numen Sync at the server, or a vault of this device is linked
 // to the server, and tells the keeper each answer that differs from the last it took. A device with no identity gets

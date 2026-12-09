@@ -107,12 +107,6 @@ func (a *Activation) SetOnStart(handleStart func(pluginID string)) {
 	a.handleStart.Store(&handleStart)
 }
 
-func (a *Activation) reportStart(pluginID string) {
-	if handleStart := a.handleStart.Load(); handleStart != nil && *handleStart != nil {
-		(*handleStart)(pluginID)
-	}
-}
-
 // ClientLookup finds the HTTP client for calls to the plugin process an endpoint belongs to.
 func (a *Activation) ClientLookup() transport.ClientLookup {
 	return transport.NewClientLookup(a.sups.Clients())
@@ -413,7 +407,9 @@ func (a *Activation) startProcess(
 		a.config.clearFirstConfigure(p.Manifest.ID)
 		return supervision.CreateNoEndpoint(), nil, errors.Join(err, stopErr)
 	}
-	a.reportStart(p.Manifest.ID)
+	if handleStart := a.handleStart.Load(); handleStart != nil && *handleStart != nil {
+		(*handleStart)(p.Manifest.ID)
+	}
 	return endpoint, func() { a.sups.Release(p.Manifest.ID, endpoint.Token, lease, a.clock.Now()) }, nil
 }
 

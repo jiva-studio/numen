@@ -56,12 +56,9 @@ type pluginResolver interface {
 	CanServe(pluginID string) bool
 }
 
-// Activator starts the plugins, and takes one for a call that must not start it.
-type Activator = servicebridge.Starter
-
 // pluginRuntime is what runs, finds and addresses the plugins.
 type pluginRuntime struct {
-	Activator
+	servicebridge.Starter
 	pluginRetrier
 	Listing   installedPlugins
 	Resolver  pluginResolver
@@ -144,7 +141,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 	management.Activation.SetOnStart(detection.DetectInBackground)
 	exec := &PluginExecution{
 		Runtime: pluginRuntime{
-			Activator:          management.Activation,
+			Starter:            management.Activation,
 			pluginRetrier:      management.Retry,
 			Listing:            management.Registry,
 			Resolver:           plugin.NewServingLookups(management.Registry, management.Requirements),

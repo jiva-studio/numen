@@ -38,12 +38,12 @@ interface ApiOptions {
   readonly wait?: (ms: number) => Promise<void>
 }
 
+/**
+ * The options of one call. A call whose startsPlugin is false, where it is true when absent, reaches a backend that
+ * runs, is starting or is kept, and else fails at once with NOT_STARTED.
+ */
 interface ApiCallOptions {
   readonly signal?: AbortSignal
-  /**
-   * Whether the call starts the backend where it does not run; true where absent. A call with false
-   * reaches a backend that runs, is starting or is kept, and else fails at once with NOT_STARTED.
-   */
   readonly startsPlugin?: boolean
 }
 

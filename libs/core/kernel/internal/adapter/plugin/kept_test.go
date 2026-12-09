@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -59,9 +60,7 @@ func (h keptHost) callWindow(t *testing.T, header http.Header) (int, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, values := range header {
-		request.Header[name] = values
-	}
+	maps.Copy(request.Header, header)
 	res, err := http.DefaultClient.Do(request)
 	if err != nil {
 		t.Fatal(err)
