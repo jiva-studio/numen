@@ -52,6 +52,21 @@ const stubServer = (server: Server) => {
             items: [],
           }),
         )
+      case 'WatchStatus':
+        return Promise.resolve(
+          new Response(
+            `data: ${JSON.stringify({
+              status: {
+                hasIdentity: server.hasIdentity,
+                isSyncChosen: server.hasIdentity,
+                isReachable: true,
+                items: [],
+              },
+              vaults: [],
+            })}\n\n`,
+            { headers: { 'Content-Type': 'text/event-stream' } },
+          ),
+        )
       case 'ListVaults':
         return Promise.resolve(listVaults(server))
       case 'ListRemoteVaults':
@@ -153,7 +168,7 @@ describe('the sync plugin frontend', () => {
     expect(wrapper.find('.sync-badge').exists()).toBe(false)
   })
 
-  it('follows the identity of the device every 10 seconds', async () => {
+  it('follows the identity of the device when the status stream opens again', async () => {
     const server: Server = { hasIdentity: true }
     const { wrapper } = setup(server)
     await vi.advanceTimersByTimeAsync(0)

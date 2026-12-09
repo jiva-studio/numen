@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { createApi } from '@numen/plugin-sdk'
-import { createVaultsClient, SERVICE, WITHOUT_START } from './vaults'
+import { createStatusClient, createVaultsClient, SERVICE, WITHOUT_START } from './vaults'
 type VaultsClient = ReturnType<typeof createVaultsClient>
 
 type ListVaultsResponse = Awaited<ReturnType<VaultsClient['listVaults']>>
@@ -98,16 +98,14 @@ describe('the client of the vaults service', () => {
 describe('the reads of the vaults service before Numen Sync is chosen', () => {
   const createIdleClient = () => {
     const starts: (string | null)[] = []
-    const client = createVaultsClient(
-      createApi(SERVICE, {
-        origin: ORIGIN,
-        fetch: async (_url, init) => {
-          starts.push(new Headers(init?.headers).get('Numen-Start-Plugin'))
-          return Response.json({ code: 'not_started', message: 'not running' }, { status: 503 })
-        },
-      }),
-    )
-    return { client, starts }
+    const api = createApi(SERVICE, {
+      origin: ORIGIN,
+      fetch: async (_url, init) => {
+        starts.push(new Headers(init?.headers).get('Numen-Start-Plugin'))
+        return Response.json({ code: 'not_started', message: 'not running' }, { status: 503 })
+      },
+    })
+    return { client: createVaultsClient(api), status: createStatusClient(api), starts }
   }
 
   it('reads the status for a view without starting the backend and answers that Numen Sync is not chosen', async () => {
@@ -132,8 +130,8 @@ describe('the reads of the vaults service before Numen Sync is chosen', () => {
   })
 
   it('watches the status without starting the backend and ends with the failure that says why', async () => {
-    const { client, starts } = createIdleClient()
-    const stream = client.watchStatus(new AbortController().signal)
+    const { status, starts } = createIdleClient()
+    const stream = status.watchStatus(new AbortController().signal)
 
     const first = await stream.next()
 

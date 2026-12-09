@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NOT_STARTED, type ApiError } from '@numen/plugin-sdk'
 import { REQUIREMENT_UNMET } from '../api/call'
-import type { StatusChange, VaultsClient } from '../api/vaults'
+import type { StatusChange, StatusClient } from '../api/vaults'
 import { createStatusStore, type Visibility } from './statusStore'
 
 beforeEach(() => {
@@ -21,7 +21,7 @@ const answer = (isReachable: boolean): StatusChange => ({
 const createBackend = () => {
   const opened: { send(change: StatusChange): void; end(failure: ApiError | null): void }[] = []
   const signals: AbortSignal[] = []
-  const watchStatus: VaultsClient['watchStatus'] = async function* (signal) {
+  const watchStatus: StatusClient['watchStatus'] = async function* (signal) {
     signals.push(signal)
     const queue: (StatusChange | { failure: ApiError | null })[] = []
     let wake = (): void => undefined

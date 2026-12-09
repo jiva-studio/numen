@@ -2,7 +2,7 @@ import { shallowRef, type ShallowRef } from 'vue'
 import { NOT_STARTED, type ApiError } from '@numen/plugin-sdk'
 import { win } from '@numen/ui'
 import { REQUIREMENT_UNMET } from '../api/call'
-import type { StatusChange, VaultsClient } from '../api/vaults'
+import type { StatusChange, StatusClient } from '../api/vaults'
 import { GLOBAL_TIMER, type Timer } from './polling'
 
 const RETRY_IDLE_MS = 30_000
@@ -22,7 +22,7 @@ export interface Visibility {
 }
 
 const WINDOW_VISIBILITY: Visibility = {
-  isVisible: () => win.document.visibilityState === 'visible',
+  isVisible: () => win.document.visibilityState !== 'hidden',
   onChange: (listener) => {
     win.document.addEventListener('visibilitychange', listener)
     return () => win.document.removeEventListener('visibilitychange', listener)
@@ -54,7 +54,7 @@ const getEndedChange = (failure: ApiError | null): StatusChange | undefined => {
  * no identity, and the store asks again after 30 s or at the next refresh; any other end is asked again after 5 s.
  */
 export function createStatusStore(deps: {
-  readonly client: Pick<VaultsClient, 'watchStatus'>
+  readonly client: StatusClient
   readonly timer?: Timer
   readonly visibility?: Visibility
 }): StatusStore {

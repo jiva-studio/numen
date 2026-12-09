@@ -125,11 +125,6 @@ export interface VaultsClient {
   getStatus(options?: ReadOptions): Promise<GetStatusResponse>
   stopSyncingVault(request: StopSyncingVaultRequest): Promise<void>
   deleteCloudVault(request: DeleteCloudVaultRequest): Promise<void>
-  /**
-   * Yields the status and the vaults when the stream opens and each time they change, without starting the backend: the
-   * stream of a backend that does not run ends at once with the failure that says why.
-   */
-  watchStatus(signal: AbortSignal): AsyncGenerator<StatusChange, ApiError | null>
 }
 
 const NO_IDENTITY: GetStatusResponse = {
@@ -189,7 +184,19 @@ export function createVaultsClient(api: Api): VaultsClient {
     deleteCloudVault: async (request) => {
       await call<DeleteCloudVaultRequest, Empty>('DeleteCloudVault', request)
     },
-    watchStatus: (signal) =>
-      api.stream<Empty, StatusChange>('WatchStatus', {}, { signal, startsPlugin: false }),
   }
 }
+
+/** The stream of the status of the vaults service. */
+export interface StatusClient {
+  /**
+   * Yields the status and the vaults when the stream opens and each time they change, without starting the backend: the
+   * stream of a backend that does not run ends at once with the failure that says why.
+   */
+  watchStatus(signal: AbortSignal): AsyncGenerator<StatusChange, ApiError | null>
+}
+
+export const createStatusClient = (api: Api): StatusClient => ({
+  watchStatus: (signal) =>
+    api.stream<Empty, StatusChange>('WatchStatus', {}, { signal, startsPlugin: false }),
+})
