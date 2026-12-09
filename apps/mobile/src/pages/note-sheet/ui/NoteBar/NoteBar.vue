@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The bar above a note: the path it is filed under, the way back, and the way
- * to keep it. The progress bar is up while the note is still being read.
+ * to keep it. The progress bar is up and Keep is disabled while the note is still being read.
  */
 import { defineComponent, h } from 'vue'
 import {
@@ -47,7 +47,9 @@ const IonToolbar = defineComponent({
       </template>
       <IonTitle size="small">{{ path }}</IonTitle>
       <template #end>
-        <IonButton data-testid="keep" @click="emit('keep')">{{ WORDS.keep }}</IonButton>
+        <IonButton data-testid="keep" :disabled="isReading" @click="emit('keep')">
+          {{ WORDS.keep }}
+        </IonButton>
       </template>
     </IonToolbar>
     <IonProgressBar v-if="isReading" type="indeterminate" />
