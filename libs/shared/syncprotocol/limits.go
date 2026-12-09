@@ -40,6 +40,7 @@ const (
 	MaxEncShareBody       = 1 << 10
 	MaxEncMemberOwnerBody = 2 << 10
 	MaxShareReaderChains  = 100
+	MaxShareLogEntries    = 100_000
 )
 
 const (
