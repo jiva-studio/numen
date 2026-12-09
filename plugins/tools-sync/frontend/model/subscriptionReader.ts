@@ -3,19 +3,24 @@ import { formatErrorMessage } from '@numen/plugin-sdk'
 import type { SubscriptionClient, SubscriptionResponse } from '../api/subscription'
 import { WORDS as words } from '../words'
 import { applyAnswer, isSyncChosen, type SubscriptionAccount } from './subscriptionAccount'
+import { isServerAway } from './serverFailure'
 
+/** The plans the server sells, read once after each clear: an empty answer or a failure is not asked again by itself. */
 function createPlanCatalog(client: SubscriptionClient, account: SubscriptionAccount) {
   const problem = ref('')
   let version = 0
+  let isAsked = false
 
   function clear(): void {
     version++
+    isAsked = false
     account.plans.value = []
     problem.value = ''
   }
 
   async function load(): Promise<void> {
     const loading = ++version
+    isAsked = true
     try {
       const plans = await client.listPlans()
       if (loading !== version) return
@@ -28,7 +33,7 @@ function createPlanCatalog(client: SubscriptionClient, account: SubscriptionAcco
     }
   }
 
-  return { problem, clear, load }
+  return { problem, clear, load, isAsked: (): boolean => isAsked }
 }
 
 /**
@@ -59,7 +64,7 @@ export function createSubscriptionReader(client: SubscriptionClient, account: Su
     )
       catalog.clear()
     applyAnswer(account, answer)
-    if (answer.hasIdentity && answer.isSyncChosen && account.plans.value.length === 0)
+    if (answer.hasIdentity && answer.isSyncChosen && !catalog.isAsked())
       await catalog.load()
   }
 
@@ -83,8 +88,12 @@ export function createSubscriptionReader(client: SubscriptionClient, account: Su
     const asked = version
     try {
       await read()
-    } catch {
-      if (asked === version) account.status.value = 'unreachable'
+    } catch (failure) {
+      if (asked === version) {
+        const isAway = isServerAway(failure)
+        account.status.value = isAway ? 'unreachable' : 'failed'
+        account.failure.value = isAway ? '' : formatErrorMessage(failure)
+      }
       return false
     }
     return true

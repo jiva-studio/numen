@@ -25,6 +25,7 @@ export function useSubscriptionSummary(
       phase: phase.value,
       dates: account.dates.value,
       server: server.value,
+      failure: account.failure.value,
     })
     const isBlocked =
       isPurchaseBlocked &&
