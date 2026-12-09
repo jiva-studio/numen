@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
@@ -289,8 +291,8 @@ func TestSyncVault_WarnsThatTheCloudStorageIsFullAndUploadsNothing(t *testing.T)
 
 	sync(t, p.a, source)
 
-	if !p.a.HasItem("Cloud storage is full: changes stay on this device") {
-		t.Errorf("health items = %+v, want the warning that the cloud storage is full", p.a.Health.List())
+	if !hasError(p.a, "Cloud storage is full: changes stay on this device") {
+		t.Errorf("health items = %+v, want the error that the cloud storage is full", p.a.Health.List())
 	}
 	if got := len(p.a.ReadChanges(t, p.a.GetRemoteID(t, source))); got != 0 {
 		t.Errorf("server holds %d revisions, want none", got)
@@ -401,4 +403,8 @@ func TestConnectVault_SyncThisVaultRegistersAgainWithAFreshKey(t *testing.T) {
 		t.Error("the vault kept its old registration")
 	}
 	p.a.GetVaultKey(t, source)
+}
+
+func hasError(c *synctest.Computer, text string) bool {
+	return slices.ContainsFunc(c.Health.List(), func(item health.Item) bool { return item.Text == text && item.Severity == health.Error })
 }

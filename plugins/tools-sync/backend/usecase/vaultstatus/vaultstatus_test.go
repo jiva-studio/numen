@@ -29,6 +29,10 @@ type fakeContact struct{ failure error }
 
 func (c *fakeContact) GetFailure() error { return c.failure }
 
+type fakeErrors struct{ text string }
+
+func (e fakeErrors) GetError() string { return e.text }
+
 type fakeHost struct {
 	ports.Host
 	vaults []domain.Vault
@@ -134,5 +138,21 @@ func TestGetStatus_CountsADeviceWithoutChoiceOrContactAsChosenAndReachable(t *te
 
 	if err != nil || !got.IsChosen || !got.IsReachable {
 		t.Errorf("Execute without Choice and Contact = (%+v, %v), want chosen and reachable", got, err)
+	}
+}
+
+func TestGetStatus_TellsTheErrorThatStopsTheSyncOnlyOnceItIsChosen(t *testing.T) {
+	t.Parallel()
+	choice := &fakeChoice{isChosen: false}
+	statuses := &fakeStatuses{statuses: map[domain.VaultID]ports.Status{}, errs: map[domain.VaultID]error{}}
+	use := NewGetStatus(Deps{Identity: &fakeIdentity{}, Choice: choice, Contact: nil, Errors: fakeErrors{text: "This device was revoked"}, Host: &fakeHost{}, Statuses: statuses})
+
+	if got, err := use.Execute(t.Context()); err != nil || got.Error != "" {
+		t.Errorf("not chosen = (%+v, %v), want no error text", got, err)
+	}
+
+	choice.isChosen = true
+	if got, err := use.Execute(t.Context()); err != nil || got.Error != "This device was revoked" {
+		t.Errorf("chosen = (%+v, %v), want the error text", got, err)
 	}
 }

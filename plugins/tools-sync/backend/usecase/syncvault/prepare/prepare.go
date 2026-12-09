@@ -187,7 +187,7 @@ func (u *Prepare) registerAgain(ctx context.Context, a *attempt) (bool, error) {
 }
 
 func (u *Prepare) raise(ctx context.Context, key string, id domain.VaultID, text string) error {
-	return u.deps.Health.Report(ctx, health.Item{Key: healthkey.Create(key, string(id)), Severity: health.Warning, Text: text, Detail: "", Action: nil})
+	return u.deps.Health.Report(ctx, health.Item{Key: healthkey.Create(key, string(id)), Severity: health.Error, Text: text, Detail: "", Action: nil})
 }
 
 func (u *Prepare) clearRestore(ctx context.Context, id domain.VaultID) error {

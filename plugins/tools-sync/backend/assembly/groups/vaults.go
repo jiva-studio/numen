@@ -78,6 +78,7 @@ type VaultList struct {
 	Identity ports.Identity
 	Choice   vaultstatus.Choice
 	Contact  vaultstatus.Contact
+	Errors   vaultstatus.Errors
 }
 
 // NewListing returns the dependencies of the list of the vaults, with no pause and no transfers.
@@ -92,7 +93,7 @@ func (g VaultList) NewListing() listvaults.Deps {
 // of the sync on this device.
 func (g VaultList) NewVaultListUses(listing listvaults.Deps) (*listvaults.ListVaults, *vaultstatus.GetStatus) {
 	return listvaults.NewListVaults(listing), vaultstatus.NewGetStatus(vaultstatus.Deps{
-		Identity: g.Identity, Choice: g.Choice, Contact: g.Contact, Host: g.Host, Statuses: g.Statuses,
+		Identity: g.Identity, Choice: g.Choice, Contact: g.Contact, Errors: g.Errors, Host: g.Host, Statuses: g.Statuses,
 	})
 }
 

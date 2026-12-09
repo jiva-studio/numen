@@ -4,11 +4,15 @@ import type { SyncPhase } from '../model/sync'
 import { WORDS as words } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ phase: SyncPhase }>()
+const props = defineProps<{
+  phase: SyncPhase
+  reason?: string
+}>()
 
 /* --------------------------------- State ---------------------------------- */
 const labels: Partial<Record<SyncPhase, string>> = {
   waiting: words.statusWaiting,
+  notSyncing: words.statusNotSyncing,
   conflict: words.statusProblem,
   paused: words.statusPaused,
 }
@@ -18,6 +22,7 @@ const label = computed(() => {
 })
 const detail = computed(() => {
   if (props.phase === 'syncing') return words.syncingDetail
+  if (props.phase === 'notSyncing' && props.reason) return words.notSyncingDetail(props.reason)
   return labels[props.phase] ?? words.syncedDetail
 })
 </script>
@@ -29,7 +34,10 @@ const detail = computed(() => {
       :class="{
         'sync-badge__dot--syncing': phase === 'syncing',
         'sync-badge__dot--waiting':
-          phase === 'waiting' || phase === 'conflict' || phase === 'paused',
+          phase === 'waiting' ||
+          phase === 'notSyncing' ||
+          phase === 'conflict' ||
+          phase === 'paused',
       }"
       aria-hidden="true"
     />
