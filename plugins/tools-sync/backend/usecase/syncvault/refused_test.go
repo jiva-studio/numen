@@ -47,7 +47,7 @@ func startRefusedRun(t *testing.T, p *pair, wakes syncvault.Wakes) {
 func TestRunSync_RaisesTheWritesRefusedItemWhenTheAccountIsRestricted(t *testing.T) {
 	p := newPair(t)
 
-	startRefusedRun(t, p, nil)
+	startRefusedRun(t, p, p.a.NewWakes())
 
 	item, _ := findItem(p.a, keyRefused)
 	if !strings.HasPrefix(item.Text, refusedHead) || !strings.HasSuffix(item.Text, refusedTail) {
@@ -112,7 +112,7 @@ func advanceUntil(t *testing.T, c *synctest.Computer, waited time.Duration, roun
 
 func TestRunSync_ClearsTheWritesRefusedItemWhenAWriteIsAccepted(t *testing.T) {
 	p := newPair(t)
-	startRefusedRun(t, p, nil)
+	startRefusedRun(t, p, p.a.NewWakes())
 
 	p.a.GetWrites().Allow()
 
@@ -122,7 +122,7 @@ func TestRunSync_ClearsTheWritesRefusedItemWhenAWriteIsAccepted(t *testing.T) {
 
 func TestRunSync_ClearsTheWritesRefusedItemWhenNoChangeIsUnsent(t *testing.T) {
 	p := newPair(t)
-	startRefusedRun(t, p, nil)
+	startRefusedRun(t, p, p.a.NewWakes())
 
 	p.a.Vaults.With(source).Remove("Shopping list.md")
 	p.a.Clock.Advance(interval)
@@ -133,7 +133,7 @@ func TestRunSync_ClearsTheWritesRefusedItemWhenNoChangeIsUnsent(t *testing.T) {
 
 func TestRunSync_ReceivesNotesOnTheNormalScheduleWhileWritesAreRefused(t *testing.T) {
 	p := newPair(t)
-	startRefusedRun(t, p, nil)
+	startRefusedRun(t, p, p.a.NewWakes())
 	p.b.WriteNote(target, "Recipes.md", "soup")
 	sync(t, p.b, target)
 
@@ -150,7 +150,7 @@ func TestRunSync_ReceivesNotesOnTheNormalScheduleWhileWritesAreRefused(t *testin
 
 func TestRunSync_RetriesSendingWithBackoffWhileWritesAreRefused(t *testing.T) {
 	p := newPair(t)
-	startRefusedRun(t, p, nil)
+	startRefusedRun(t, p, p.a.NewWakes())
 	first := p.a.GetWrites().CountRefused()
 
 	p.a.Clock.Advance(interval)
@@ -181,7 +181,7 @@ func TestRunSync_KeepsTheOtherWarningsAndTheLastSyncTimeOfARefusedPass(t *testin
 	}
 	p.a.Clock.Advance(time.Minute)
 
-	startRefusedRun(t, p, nil)
+	startRefusedRun(t, p, p.a.NewWakes())
 
 	if !p.a.HasItemKey(clash) {
 		t.Errorf("health items = %+v, want the warning of the name that matches another name next to %s", p.a.Health.List(), keyRefused)
