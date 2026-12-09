@@ -104,6 +104,7 @@ export function createSharesView(options: SharesViewOptions) {
   })
 
   if (getCurrentScope() !== undefined) onScopeDispose(poller.stop)
+  let latest = 0
 
   function fail(failure: unknown): void {
     error.value = isServerAway(failure)
@@ -112,8 +113,10 @@ export function createSharesView(options: SharesViewOptions) {
   }
 
   async function load(): Promise<void> {
+    const turn = ++latest
     try {
       const [shared, taken] = await Promise.all([given.listShares(), received.listReceived()])
+      if (turn !== latest) return
       gives.value = shared.map(getGivenRow)
       receives.value = taken.map(getReceivedRow)
       error.value = ''
@@ -123,7 +126,7 @@ export function createSharesView(options: SharesViewOptions) {
         taken.some((one) => one.state === 'receiving')
       if (isBusy) poller.runAgain(load)
     } catch (failure) {
-      loadFailure.value = getLoadFailure(failure)
+      if (turn === latest) loadFailure.value = getLoadFailure(failure)
     }
   }
 
