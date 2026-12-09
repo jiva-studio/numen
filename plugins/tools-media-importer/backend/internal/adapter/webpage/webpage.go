@@ -34,6 +34,10 @@ type Client struct {
 
 // New returns a client that reaches public IP addresses directly and through the proxy the environment names.
 func New() *Client {
+	return newClient(net.DefaultResolver.LookupNetIP)
+}
+
+func newClient(lookupNetIP lookupNetIPFunc) *Client {
 	dialer := new(net.Dialer)
 	// gomutants:disable-next-line STATEMENT_REMOVE,INTEGER_DECREMENT,INTEGER_INCREMENT,ARITHMETIC_BASE reason="net.Dialer fields are captured in closure and not observable without waiting 30s"
 	dialer.Timeout = 30 * time.Second
@@ -41,7 +45,7 @@ func New() *Client {
 	dialer.KeepAlive = 30 * time.Second
 	publicDialer := *dialer
 	publicDialer.Control = rejectNonPublicAddress
-	routes := newProxyRoutes(httpproxy.FromEnvironment())
+	routes := newProxyRoutes(httpproxy.FromEnvironment(), lookupNetIP)
 
 	transport := new(http.Transport)
 	transport.Proxy = routes.getProxy
@@ -76,13 +80,18 @@ func New() *Client {
 // proxyRoutes picks the environment proxy for each request and knows the addresses of the proxies the environment names.
 // The dial to a proxy address skips the public-address check, so a request that goes direct to a proxy address
 // is refused unless that address is a public IP.
+// A proxied host name is resolved here first and refused if it names a non-public address. A name that does not
+// resolve here goes to the proxy, which may be the only resolver on the network.
 type proxyRoutes struct {
 	getEnvironmentProxy func(*url.URL) (*url.URL, error)
+	lookupNetIP         lookupNetIPFunc
 	addresses           map[string]struct{}
 }
 
-func newProxyRoutes(config *httpproxy.Config) *proxyRoutes {
-	routes := &proxyRoutes{getEnvironmentProxy: config.ProxyFunc(), addresses: map[string]struct{}{}}
+type lookupNetIPFunc func(ctx context.Context, network, host string) ([]netip.Addr, error)
+
+func newProxyRoutes(config *httpproxy.Config, lookupNetIP lookupNetIPFunc) *proxyRoutes {
+	routes := &proxyRoutes{getEnvironmentProxy: config.ProxyFunc(), lookupNetIP: lookupNetIP, addresses: map[string]struct{}{}}
 	for _, raw := range []string{config.HTTPProxy, config.HTTPSProxy} {
 		if proxy := parseProxy(raw); proxy != nil {
 			routes.addresses[getDialAddress(proxy)] = struct{}{}
@@ -121,7 +130,23 @@ func (r *proxyRoutes) getProxy(req *http.Request) (*url.URL, error) {
 	if parseErr == nil && !isPublic {
 		return nil, fmt.Errorf("%w: %s", ErrAddressNotPublic, addr)
 	}
+	if parseErr != nil {
+		if err := r.rejectNonPublicName(req.Context(), req.URL.Hostname()); err != nil {
+			return nil, err
+		}
+	}
 	return proxy, nil
+}
+
+func (r *proxyRoutes) rejectNonPublicName(ctx context.Context, host string) error {
+	if addrs, err := r.lookupNetIP(ctx, "ip", host); err == nil {
+		for _, addr := range addrs {
+			if !isPublicAddr(addr) {
+				return fmt.Errorf("%w: %s resolves to %s", ErrAddressNotPublic, host, addr)
+			}
+		}
+	}
+	return nil
 }
 
 func (r *proxyRoutes) isProxy(address string) bool {

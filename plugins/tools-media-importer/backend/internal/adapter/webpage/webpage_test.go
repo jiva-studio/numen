@@ -1,10 +1,13 @@
 package webpage
 
 import (
+	"context"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
 	"strings"
 	"sync/atomic"
@@ -249,7 +252,7 @@ func TestFetchReachesAPublicHostThroughTheEnvironmentProxy(t *testing.T) {
 	hosts := make(chan string, 1)
 	startProxy(t, &proxyHits, hosts)
 
-	page, err := New().Fetch(t.Context(), "http://numen.example/talks/bhakti")
+	page, err := newClient(resolveTo(map[string]string{"numen.example": "93.184.216.34"})).Fetch(t.Context(), "http://numen.example/talks/bhakti")
 	if err != nil {
 		t.Fatalf("Fetch through the proxy = %v, want nil", err)
 	}
@@ -416,7 +419,7 @@ func TestFetchRefusesARedirectFromAProxiedPageToTheProxyAddress(t *testing.T) {
 	proxy := startCountingProxy(t, &proxied, &direct)
 	setProxyEnvironment(t, proxy.URL)
 
-	_, err := New().Fetch(t.Context(), "http://numen.example/talks/bhakti")
+	_, err := newClient(resolveTo(map[string]string{"numen.example": "93.184.216.34"})).Fetch(t.Context(), "http://numen.example/talks/bhakti")
 	if !errors.Is(err, ErrAddressNotPublic) {
 		t.Fatalf("Fetch through a redirect to the proxy address = %v, want %v", err, ErrAddressNotPublic)
 	}
@@ -429,7 +432,7 @@ func TestFetchRefusesARedirectFromAProxiedPageToTheProxyAddress(t *testing.T) {
 }
 
 func TestGetProxyLetsADirectRequestReachAPublicProxyAddress(t *testing.T) {
-	routes := newProxyRoutes(&httpproxy.Config{HTTPProxy: "93.184.216.34:3128", NoProxy: "93.184.216.34"})
+	routes := newProxyRoutes(&httpproxy.Config{HTTPProxy: "93.184.216.34:3128", NoProxy: "93.184.216.34"}, resolveTo(nil))
 	target, err := url.Parse("http://93.184.216.34:3128/")
 	if err != nil {
 		t.Fatal(err)
@@ -440,6 +443,69 @@ func TestGetProxyLetsADirectRequestReachAPublicProxyAddress(t *testing.T) {
 	}
 	if !routes.isProxy("93.184.216.34:3128") {
 		t.Error("the proxy the environment names is not known as a proxy address")
+	}
+}
+
+func resolveTo(names map[string]string) lookupNetIPFunc {
+	return func(_ context.Context, _, host string) ([]netip.Addr, error) {
+		raw, ok := names[host]
+		if !ok {
+			return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
+		}
+		return []netip.Addr{netip.MustParseAddr(raw)}, nil
+	}
+}
+
+func TestFetchRefusesAProxiedNameThatResolvesToAPrivateAddress(t *testing.T) {
+	var proxyHits atomic.Int32
+	startProxy(t, &proxyHits, nil)
+	pages := newClient(resolveTo(map[string]string{"intranet.example": "10.0.0.5"}))
+
+	_, err := pages.Fetch(t.Context(), "http://intranet.example/admin")
+	if !errors.Is(err, ErrAddressNotPublic) {
+		t.Fatalf("Fetch of a name that resolves to 10.0.0.5 = %v, want %v", err, ErrAddressNotPublic)
+	}
+	if proxyHits.Load() != 0 {
+		t.Errorf("proxy was hit %d times, want 0", proxyHits.Load())
+	}
+}
+
+func TestFetchSendsANameThatDoesNotResolveToTheProxy(t *testing.T) {
+	var proxyHits atomic.Int32
+	hosts := make(chan string, 1)
+	startProxy(t, &proxyHits, hosts)
+
+	page, err := newClient(resolveTo(nil)).Fetch(t.Context(), "http://numen.example/talks/bhakti")
+	if err != nil {
+		t.Fatalf("Fetch of a name that does not resolve here = %v, want nil", err)
+	}
+	if err := page.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if proxyHits.Load() != 1 {
+		t.Errorf("proxy was hit %d times, want 1", proxyHits.Load())
+	}
+	if host := <-hosts; host != "numen.example" {
+		t.Errorf("proxy was asked for %q, want numen.example", host)
+	}
+}
+
+func TestFetchRefusesARedirectFromAProxiedPageToANameThatResolvesToAPrivateAddress(t *testing.T) {
+	var proxied atomic.Int32
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		proxied.Add(1)
+		http.Redirect(w, r, "http://intranet.example/admin", http.StatusFound)
+	}))
+	t.Cleanup(proxy.Close)
+	setProxyEnvironment(t, proxy.URL)
+	pages := newClient(resolveTo(map[string]string{"numen.example": "93.184.216.34", "intranet.example": "10.0.0.5"}))
+
+	_, err := pages.Fetch(t.Context(), "http://numen.example/talks/bhakti")
+	if !errors.Is(err, ErrAddressNotPublic) {
+		t.Fatalf("Fetch through a redirect to a private name = %v, want %v", err, ErrAddressNotPublic)
+	}
+	if proxied.Load() != 1 {
+		t.Errorf("proxy was asked %d times, want 1", proxied.Load())
 	}
 }
 
