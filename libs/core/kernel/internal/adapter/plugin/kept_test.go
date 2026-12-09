@@ -250,7 +250,7 @@ func TestAPluginWhoseBackendIsNotPersistentCannotSetTheKeepFlag(t *testing.T) {
 	}
 }
 
-func TestAPersistentBackendWhosePluginNeverAnsweredStartsWithTheApplicationAndStaysOnceKept(t *testing.T) {
+func TestAPersistentBackendWithoutTheKeepFlagStartsWithTheApplicationAndStaysOnceItAsksToKeep(t *testing.T) {
 	host := newUnansweredHost(t, nil)
 	host.waitForRunning(t, unchosenPlugin)
 
@@ -265,7 +265,7 @@ func TestAPersistentBackendWhosePluginNeverAnsweredStartsWithTheApplicationAndSt
 	}
 }
 
-func TestAPersistentBackendWhosePluginNeverAnsweredStopsAsIdleOnceNotKeptAndIsNotStartedAgain(t *testing.T) {
+func TestAPersistentBackendWithoutTheKeepFlagStopsAsIdleOnceItAsksNotToKeepAndIsNotStartedAgain(t *testing.T) {
 	recorder := &eventRecorder{}
 	host := newUnansweredHost(t, recorder)
 	host.waitForRunning(t, unchosenPlugin)
