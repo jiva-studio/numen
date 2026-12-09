@@ -3,6 +3,8 @@ package resolveconflict
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"time"
@@ -50,7 +52,8 @@ func (r *ResolveConflict) Execute(ctx context.Context, in ports.ConflictInput) (
 
 func (r *ResolveConflict) copyFile(ctx context.Context, in ports.ConflictInput, copyPath string) error {
 	store, transfers := r.deps.Host.Store(in.Vault), r.deps.Host.GetTransfers(in.Vault)
-	name := "conflict-" + in.Local.Stat.Hash + ".part"
+	pathHash := sha256.Sum256([]byte(copyPath))
+	name := "conflict-" + hex.EncodeToString(pathHash[:]) + ".part"
 	err := stageFile(ctx, store, transfers, in, name)
 	if err == nil {
 		_, err = transfers.PlaceFile(ctx, name, copyPath, in.Local.Stat.Hash, nil)
