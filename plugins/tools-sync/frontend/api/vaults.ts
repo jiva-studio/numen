@@ -92,7 +92,7 @@ interface DeleteCloudVaultRequest {
 }
 
 /** isReachable is false while isSyncChosen is false: the server is not asked before the person chooses Numen Sync. */
-interface GetStatusResponse {
+export interface GetStatusResponse {
   readonly hasIdentity: boolean
   readonly isSyncChosen: boolean
   readonly isReachable: boolean
@@ -110,6 +110,12 @@ interface ReadOptions {
 /** The options of a read for a view: it does not start the backend. */
 export const WITHOUT_START: ReadOptions = { startsPlugin: false }
 
+/** The status of this device and its vaults, as getStatus and listVaults answer them. */
+export interface StatusChange {
+  readonly status: GetStatusResponse
+  readonly vaults: readonly Vault[]
+}
+
 export interface VaultsClient {
   listVaults(options?: ReadOptions): Promise<ListVaultsResponse>
   listRemoteVaults(): Promise<ListRemoteVaultsResponse>
@@ -119,6 +125,11 @@ export interface VaultsClient {
   getStatus(options?: ReadOptions): Promise<GetStatusResponse>
   stopSyncingVault(request: StopSyncingVaultRequest): Promise<void>
   deleteCloudVault(request: DeleteCloudVaultRequest): Promise<void>
+  /**
+   * Yields the status and the vaults when the stream opens and each time they change, without starting the backend: the
+   * stream of a backend that does not run ends at once with the failure that says why.
+   */
+  watchStatus(signal: AbortSignal): AsyncGenerator<StatusChange, ApiError | null>
 }
 
 const NO_IDENTITY: GetStatusResponse = {
@@ -178,5 +189,7 @@ export function createVaultsClient(api: Api): VaultsClient {
     deleteCloudVault: async (request) => {
       await call<DeleteCloudVaultRequest, Empty>('DeleteCloudVault', request)
     },
+    watchStatus: (signal) =>
+      api.stream<Empty, StatusChange>('WatchStatus', {}, { signal, startsPlugin: false }),
   }
 }

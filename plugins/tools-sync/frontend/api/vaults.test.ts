@@ -131,6 +131,16 @@ describe('the reads of the vaults service before Numen Sync is chosen', () => {
     expect(starts).toStrictEqual(['never'])
   })
 
+  it('watches the status without starting the backend and ends with the failure that says why', async () => {
+    const { client, starts } = createIdleClient()
+    const stream = client.watchStatus(new AbortController().signal)
+
+    const first = await stream.next()
+
+    expect(first).toStrictEqual({ done: true, value: { code: 'not_started', message: 'not running' } })
+    expect(starts).toStrictEqual(['never'])
+  })
+
   it('starts the backend for the vault list of an action', async () => {
     const { client, starts } = createIdleClient()
 

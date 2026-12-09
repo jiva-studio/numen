@@ -11,6 +11,7 @@ const (
 	MethodConnectVault             = "ConnectVault"
 	MethodPreviewConnect           = "PreviewConnect"
 	MethodGetStatus                = "GetStatus"
+	MethodWatchStatus              = "WatchStatus"
 	MethodGetSubscription          = "GetSubscription"
 	MethodCreateCheckout           = "CreateCheckout"
 	MethodListPlans                = "ListPlans"
@@ -148,6 +149,15 @@ type GetStatusResponse struct {
 	IsSyncChosen bool         `json:"isSyncChosen"`
 	IsReachable  bool         `json:"isReachable"`
 	Items        []StatusItem `json:"items"`
+}
+
+// WatchStatusRequest asks for the status and the vaults of this device each time they change.
+type WatchStatusRequest struct{}
+
+// StatusChange is the status of this device and its vaults, as GetStatus and ListVaults answer them.
+type StatusChange struct {
+	Status GetStatusResponse `json:"status"`
+	Vaults []Vault           `json:"vaults"`
 }
 
 // Phase is where the subscription of the account stands, as the sync server tells it.

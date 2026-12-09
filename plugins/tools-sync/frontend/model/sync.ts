@@ -1,11 +1,9 @@
-import { computed, ref, shallowRef, type Ref } from 'vue'
+import { computed, shallowRef, type Ref } from 'vue'
 import type { VaultSummary } from '@numen/plugin-sdk'
 import { getCurrentDate } from '@numen/ui'
-import { WITHOUT_START, type Vault, type VaultsClient } from '../api/vaults'
+import type { StatusChange, Vault } from '../api/vaults'
+import type { StatusStore } from './statusStore'
 import { getRow, type VaultRow } from './vaultRow'
-import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
-
-const DEFAULT_POLL_EVERY_MS = 10_000
 
 export type SyncPhase = 'hidden' | 'syncing' | 'synced' | 'waiting' | 'conflict' | 'paused'
 
@@ -24,9 +22,6 @@ export interface SyncState {
   readonly phase: Readonly<Ref<SyncPhase>>
   readonly rows: Readonly<Ref<readonly VaultRow[]>>
   readonly currentVault: CurrentVault
-  refresh(): Promise<void>
-  start(): void
-  stop(): void
 }
 
 function getPhase(
@@ -40,60 +35,38 @@ function getPhase(
   return isSyncing ? 'syncing' : 'synced'
 }
 
-export function createSyncState(
-  client: Pick<VaultsClient, 'getStatus' | 'listVaults'>,
-  options: { readonly pollEveryMs?: number; readonly timer?: Timer } = {},
-): SyncState {
-  const { pollEveryMs = DEFAULT_POLL_EVERY_MS, timer = GLOBAL_TIMER } = options
-  const phase = ref<SyncPhase>('hidden')
-  const rows = shallowRef<readonly VaultRow[]>([])
+/** The synced vaults of a change, or none while the device has no identity or does not sync. */
+const getConnected = (change: StatusChange | undefined): readonly Vault[] | undefined => {
+  if (change === undefined || !change.status.hasIdentity) return undefined
+  const connected = change.vaults.filter((vault) => vault.state === 'connected')
+  return !change.status.isSyncChosen && connected.length === 0 ? undefined : connected
+}
+
+/** What the title bar shows of the sync, from the status the store of the window last heard. */
+export function createSyncState(store: Pick<StatusStore, 'change'>): SyncState {
+  const connected = computed(() => getConnected(store.change.value))
+  const isReachable = computed(() => store.change.value?.status.isReachable === true)
+  const isSyncing = computed(
+    () => isReachable.value && (connected.value ?? []).some((vault) => vault.syncing),
+  )
+  const rows = computed(() =>
+    (connected.value ?? []).map((vault) => getRow(vault, getCurrentDate(), isReachable.value, [])),
+  )
   const current = shallowRef<VaultSummary | null>(null)
-  const isSyncChosen = ref(false)
   const unsynced = computed(() => {
     const vault = current.value
-    if (!isSyncChosen.value || vault === null) return null
+    const change = store.change.value
+    if (vault === null || change === undefined || !change.status.hasIdentity) return null
+    if (!change.status.isSyncChosen) return null
     return rows.value.some((row) => row.id === vault.id) ? null : vault
   })
-  const poller = createPoller({ timer, delayMs: pollEveryMs, onFail: () => undefined })
   let syncAction = (): Promise<void> => Promise.resolve()
-
-  const clear = (): void => {
-    rows.value = []
-    isSyncChosen.value = false
-  }
-
-  const hide = (): boolean => {
-    phase.value = 'hidden'
-    clear()
-    return true
-  }
-
-  const update = async (): Promise<boolean> => {
-    try {
-      const status = await client.getStatus(WITHOUT_START)
-      if (!status.hasIdentity) return hide()
-      const { vaults } = await client.listVaults(WITHOUT_START)
-      const connected = vaults.filter((vault) => vault.state === 'connected')
-      if (!status.isSyncChosen && connected.length === 0) return hide()
-      rows.value = connected.map((vault) => getRow(vault, getCurrentDate(), status.isReachable, []))
-      isSyncChosen.value = status.isSyncChosen
-      const isSyncing = status.isReachable && connected.some((vault) => vault.syncing)
-      phase.value = getPhase(status.isReachable, connected, isSyncing)
-      return true
-    } catch {
-      phase.value = 'hidden'
-      clear()
-      return false
-    }
-  }
-
-  const poll = async (): Promise<void> => {
-    await update()
-    poller.runAgain(poll)
-  }
-
   return {
-    phase,
+    phase: computed(() =>
+      connected.value === undefined
+        ? 'hidden'
+        : getPhase(isReachable.value, connected.value, isSyncing.value),
+    ),
     rows,
     currentVault: {
       unsynced,
@@ -107,13 +80,5 @@ export function createSyncState(
         syncAction().catch(() => undefined)
       },
     },
-    refresh: async () => {
-      await update()
-    },
-    start: () => {
-      phase.value = 'syncing'
-      poller.start(poll, true)
-    },
-    stop: poller.stop,
   }
 }

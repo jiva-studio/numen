@@ -11,6 +11,7 @@ import { getCurrentDate } from '@numen/ui'
 import { createAcceptanceView } from './model/acceptance'
 import { createInvitationView } from './model/invitation'
 import { GLOBAL_TIMER } from './model/polling'
+import { createStatusStore } from './model/statusStore'
 import { createSyncState } from './model/sync'
 import { createSyncedFlags } from './model/syncedFlags'
 import { finishSync, startSync } from './model/syncVault'
@@ -157,7 +158,7 @@ const getOutcomeText = (kind: 'synced' | 'already'): string =>
 const registerSync = (
   plugin: PluginContext,
   host: HostServices,
-  refresh: () => Promise<void>,
+  refreshStatus: () => void,
 ): (() => Promise<void>) => {
   const show = (failure: unknown): void => host.ui.notices.show(getFailureText(failure), 'error')
   const choose = (vaultId: string, name: string, remoteId: string): void => {
@@ -168,7 +169,7 @@ const registerSync = (
       finishSync(vaultsClient, vaultId, id)
         .then(() => {
           host.ui.notices.show(words.syncStarted)
-          return refresh()
+          refreshStatus()
         })
         .catch(show)
     }
@@ -195,7 +196,7 @@ const registerSync = (
       const outcome = await startSync(vaultsClient, vaultId)
       if (outcome.kind === 'choose') choose(vaultId, outcome.name, outcome.remoteId)
       else host.ui.notices.show(getOutcomeText(outcome.kind))
-      await refresh()
+      refreshStatus()
     } catch (failure) {
       show(failure)
     }
@@ -205,7 +206,8 @@ const registerSync = (
 }
 
 export const activate = (plugin: PluginContext, host: HostServices): void => {
-  const state = createSyncState(vaultsClient, { timer: GLOBAL_TIMER })
+  const status = createStatusStore({ client: vaultsClient })
+  const state = createSyncState(status)
   plugin.register.addSlotView({ id: SYNC_VIEW, component: createSyncView(state) })
   const openIdentity = createSettingsOpener(host, { page: SETTINGS_IDENTITY_PAGE })
   plugin.register.addSettingsView({
@@ -225,24 +227,29 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
   const flags = host.ui.vaultFlags
   if (flags === undefined) throw new Error('the window gives no vault flags')
   const flagSync = createSyncedFlags({
-    client: vaultsClient,
+    store: status,
     flags,
-    timer: GLOBAL_TIMER,
+    onVaultsChange: (listener) => {
+      const watching = host.vault.vaults?.watch(listener)
+      return () => watching?.dispose()
+    },
     getVaultIds: () => host.vault.vaults?.getState().vaults.map((one) => one.id) ?? [],
     onIdentityChange: () => host.events.emitVaultChange({}),
   })
-  const sync = registerSync(plugin, host, async () => {
-    await Promise.all([flagSync.refresh(), state.refresh()])
-  })
+  const sync = registerSync(plugin, host, status.refresh)
   state.currentVault.setSyncAction(sync)
   const watched = host.vault.vaults?.watch((vaults) => state.currentVault.set(vaults.current))
   if (watched !== undefined) plugin.identity.subscriptions.push(watched)
-  registerUnsync(plugin, host, { vaults: vaultsClient, shareInbox: sharing?.shareInbox })
+  registerUnsync(
+    plugin,
+    host,
+    { vaults: vaultsClient, shareInbox: sharing?.shareInbox },
+    status.refresh,
+  )
   registerCloudVault(plugin, host)
-  plugin.identity.subscriptions.push({ dispose: () => state.stop() })
-  flagSync.start()
+  plugin.identity.subscriptions.push({ dispose: () => status.stop() })
   plugin.identity.subscriptions.push({ dispose: () => flagSync.stop() })
-  state.start()
+  status.start()
 }
 
 export default definePlugin({
