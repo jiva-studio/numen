@@ -212,7 +212,9 @@ const registerSync = (
         name,
         onUse: () => {
           dialog.close()
-          connectCloudCopy(dialogs, { vaultId, name, remoteId }, () => connect(remoteId)).catch(show)
+          connectCloudCopy(dialogs, { vaultId, name, remoteId }, () => connect(remoteId)).catch(
+            show,
+          )
         },
         onSend: () => {
           dialog.close()
