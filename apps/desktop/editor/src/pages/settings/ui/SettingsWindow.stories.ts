@@ -144,14 +144,16 @@ const withShownSettings = (plugin: PluginInfo): PluginInfo => {
   }
 }
 
-const createShippedInstallation = (): Installation =>
+const getShippedReadme = (pluginId: string) => Promise.resolve(SHIPPED_READMES[pluginId] ?? '')
+
+const createShippedInstallation = (getReadme = getShippedReadme): Installation =>
   createInstallation({
     getSetting: readValue,
     write: writeValues,
     app: APP_SETTINGS,
     plugins: computed<readonly PluginInfo[]>(() => SHIPPED_PLUGINS.map(withShownSettings)),
     catalog: ref(SHIPPED_CATALOG),
-    getReadme: (pluginId) => Promise.resolve(SHIPPED_READMES[pluginId] ?? ''),
+    getReadme,
     getPluginData: () => Promise.resolve(42),
     items: ref(HEALTH),
   })
@@ -232,10 +234,9 @@ export const SettingsHeadingOfAnApplicationPage: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const path = await canvas.findByRole('navigation', { name: 'Path' })
-    await expect(within(path).getByRole('heading', { level: 1, name: 'Appearance' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
+    await expect(
+      within(path).getByRole('heading', { level: 1, name: 'Appearance' }),
+    ).toHaveAttribute('aria-current', 'page')
     await expect(canvas.queryByRole('button', { name: 'Back' })).toBeNull()
 
     await userEvent.click(within(path).getByRole('button', { name: 'Settings' }))
@@ -270,5 +271,94 @@ export const SettingsInGroups: Story = {
     await expect(canvasElement.querySelector('.settings-card')).toBeNull()
     await expect(canvas.getByText('Pill background')).toBeVisible()
     await expect(canvas.getByText('Line curvature')).toBeVisible()
+  },
+}
+
+/** A README that sets one word apart in every way Markdown has, beside the explanation of a setting. */
+const MARKED_README = [
+  '# Plex Graph',
+  '',
+  'Draw a pill behind each title',
+  '',
+  'Pills **Pills** *Pills* [Pills](https://example.org/plex) `Pills`',
+  '',
+  '### Pills',
+  '',
+  '- Pills',
+  '',
+  '> Pills',
+].join('\n')
+
+interface TextBox {
+  readonly width: number
+  readonly height: number
+}
+
+/** The box the text of an element is drawn in, which its face, size, weight and slant decide. */
+const getTextBox = (element: Element): TextBox => {
+  const range = document.createRange()
+  range.selectNodeContents(element)
+  const { width, height } = range.getBoundingClientRect()
+  return { width, height }
+}
+
+/** Whether two texts are drawn in the same room, to the half pixel a word split into pieces may round to. */
+const expectSameTextBox = async (actual: TextBox, expected: TextBox) => {
+  await expect(actual.width).toBeCloseTo(expected.width, 0)
+  await expect(actual.height).toBe(expected.height)
+}
+
+/** The height of an element of one line, which its line height decides. */
+const getLineBox = (element: Element) => element.getBoundingClientRect().height
+
+/**
+ * The README on About reads as the settings of the same page: its text takes the room the
+ * explanation of a row takes, a heading the room of the heading of a group of settings, and a
+ * word set in bold, slanted or linked takes the room of the plain word. Code keeps only its face.
+ */
+export const SettingsReadmeInTheTypeOfTheSettings: Story = {
+  render: () => ({
+    components: { SettingsTab },
+    setup: () => ({
+      state: createSettingsState(
+        createShippedInstallation(() => Promise.resolve(MARKED_README)),
+        { initialPluginId: ref('md.numen.views.plex.graph') },
+      ),
+    }),
+    template: `
+      <div class="numen" style="block-size: 60rem; background: var(--numen-surface)">
+        <SettingsTab :state="state" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const groupHeading = await canvas.findByRole('heading', { level: 3, name: 'Pills' })
+    const headingText = getTextBox(groupHeading)
+    const headingLine = getLineBox(groupHeading)
+    const rowDetail = canvas.getByText('Draw a pill behind each title')
+    const detailText = getTextBox(rowDetail)
+    const detailLine = getLineBox(rowDetail)
+
+    await userEvent.click(canvas.getByRole('tab', { name: 'About' }))
+    const explanation = (await canvas.findByText('behind')).closest('p')!
+    await expectSameTextBox(getTextBox(explanation), detailText)
+    await expect(getLineBox(explanation)).toBe(detailLine)
+
+    const readme = within(explanation.closest('.prose') as HTMLElement)
+    const heading = readme.getByRole('heading', { level: 3, name: 'Pills' })
+    await expectSameTextBox(getTextBox(heading), headingText)
+    await expect(getLineBox(heading)).toBe(headingLine)
+
+    const runs = explanation.nextElementSibling!
+    const plain = getTextBox(runs.querySelector(':scope > .prose__word')!)
+    for (const run of runs.querySelectorAll('strong, em, a'))
+      await expect(getTextBox(run)).toStrictEqual(plain)
+    await expect(getTextBox(readme.getByRole('listitem'))).toStrictEqual(plain)
+    await expect(getTextBox(canvasElement.querySelector('blockquote p')!)).toStrictEqual(plain)
+
+    const code = runs.querySelector('code')!
+    await expect(getTextBox(code).width).not.toBe(plain.width)
+    await expect(code.getBoundingClientRect().width).toBe(getTextBox(code).width)
   },
 }

@@ -34,11 +34,7 @@ function onOpen(level: number): void {
   <header class="settings-header">
     <nav class="settings-header__path" :aria-label="words.path">
       <template v-for="(crumb, level) in props.path" :key="level">
-        <ChevronRight
-          v-if="level > 0"
-          class="settings-header__separator"
-          aria-hidden="true"
-        />
+        <ChevronRight v-if="level > 0" class="settings-header__separator" aria-hidden="true" />
         <button
           v-if="level < props.path.length - 1"
           type="button"
@@ -77,7 +73,7 @@ function onOpen(level: number): void {
   color: var(--numen-hushed);
   font-size: var(--numen-title-size);
   font-weight: 600;
-  line-height: 1.3;
+  line-height: var(--numen-line-height);
 }
 
 .settings-header__separator {
