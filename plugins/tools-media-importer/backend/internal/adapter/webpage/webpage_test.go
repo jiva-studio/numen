@@ -55,8 +55,8 @@ func TestClientConfigurationAndBodyLimit(t *testing.T) {
 	if !ok || tr == nil {
 		t.Fatalf("client.Transport = %T, want *http.Transport", pages.client.Transport)
 	}
-	if tr.Proxy != nil || tr.DialContext == nil || !tr.ForceAttemptHTTP2 {
-		t.Errorf("transport should dial directly with DialContext and ForceAttemptHTTP2: %+v", tr)
+	if tr.Proxy == nil || tr.DialContext == nil || !tr.ForceAttemptHTTP2 {
+		t.Errorf("transport should take the environment proxy, DialContext and ForceAttemptHTTP2: %+v", tr)
 	}
 	if tr.MaxIdleConns != 100 || tr.MaxIdleConnsPerHost != 20 {
 		t.Errorf("idle conns = (%d, %d), want (100, 20)", tr.MaxIdleConns, tr.MaxIdleConnsPerHost)
@@ -222,26 +222,103 @@ func TestFetchRefusesDirectLoopback(t *testing.T) {
 	}
 }
 
-func TestFetchIgnoresEnvironmentProxy(t *testing.T) {
-	var proxyHits atomic.Int32
-	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		proxyHits.Add(1)
-		w.WriteHeader(http.StatusOK)
+func startProxy(t *testing.T, hits *atomic.Int32, hosts chan<- string) {
+	t.Helper()
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		if hosts != nil {
+			hosts <- r.URL.Host
+		}
+		w.Header().Set("Content-Type", "text/html")
+		if _, err := w.Write([]byte("<html><head><title>Bhakti</title></head></html>")); err != nil {
+			t.Error(err)
+		}
 	}))
-	defer proxy.Close()
-
-	t.Setenv("HTTP_PROXY", proxy.URL)
-	t.Setenv("HTTPS_PROXY", proxy.URL)
-
-	_, err := New().Fetch(t.Context(), "http://10.0.0.1/secret")
-	if !errors.Is(err, ErrAddressNotPublic) {
-		t.Fatalf("Fetch with HTTP_PROXY = %v, want %v", err, ErrAddressNotPublic)
+	t.Cleanup(proxy.Close)
+	for _, name := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"} {
+		t.Setenv(name, proxy.URL)
 	}
-	if !strings.Contains(err.Error(), "10.0.0.1") {
-		t.Errorf("Fetch error = %v, want it to name target address 10.0.0.1", err)
+	t.Setenv("NO_PROXY", "")
+	t.Setenv("no_proxy", "")
+}
+
+func TestFetchReachesAPublicHostThroughTheEnvironmentProxy(t *testing.T) {
+	var proxyHits atomic.Int32
+	hosts := make(chan string, 1)
+	startProxy(t, &proxyHits, hosts)
+
+	page, err := New().Fetch(t.Context(), "http://numen.example/talks/bhakti")
+	if err != nil {
+		t.Fatalf("Fetch through the proxy = %v, want nil", err)
+	}
+	body, err := io.ReadAll(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := page.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), "Bhakti") {
+		t.Errorf("Fetch body = %q, want the page the proxy served", body)
+	}
+	if proxyHits.Load() != 1 {
+		t.Errorf("proxy was hit %d times, want 1", proxyHits.Load())
+	}
+	if host := <-hosts; host != "numen.example" {
+		t.Errorf("proxy was asked for %q, want numen.example", host)
+	}
+}
+
+func TestFetchRefusesANonPublicAddressThroughTheEnvironmentProxy(t *testing.T) {
+	var proxyHits atomic.Int32
+	startProxy(t, &proxyHits, nil)
+
+	for _, target := range []string{"http://10.0.0.1/secret", "http://169.254.169.254/latest/meta-data", "https://[fc00::1]/secret"} {
+		_, err := New().Fetch(t.Context(), target)
+		if !errors.Is(err, ErrAddressNotPublic) {
+			t.Errorf("Fetch(%s) through the proxy = %v, want %v", target, err, ErrAddressNotPublic)
+		}
 	}
 	if proxyHits.Load() != 0 {
 		t.Errorf("proxy was hit %d times, want 0", proxyHits.Load())
+	}
+}
+
+func TestFetchRefusesLoopbackWhenAProxyIsSet(t *testing.T) {
+	var proxyHits, innerHits atomic.Int32
+	startProxy(t, &proxyHits, nil)
+	inner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		innerHits.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer inner.Close()
+
+	_, err := New().Fetch(t.Context(), inner.URL)
+	if !errors.Is(err, ErrAddressNotPublic) {
+		t.Fatalf("Fetch(%s) = %v, want %v", inner.URL, err, ErrAddressNotPublic)
+	}
+	if proxyHits.Load() != 0 || innerHits.Load() != 0 {
+		t.Errorf("proxy hits = %d, loopback hits = %d, want 0 and 0", proxyHits.Load(), innerHits.Load())
+	}
+}
+
+func TestProxyAddressTakesTheDefaultPortOfTheScheme(t *testing.T) {
+	cases := map[string]string{
+		"http://proxy.example":      "proxy.example:80",
+		"https://proxy.example":     "proxy.example:443",
+		"socks5://proxy.example":    "proxy.example:1080",
+		"socks5h://proxy.example":   "proxy.example:1080",
+		"http://proxy.example:3128": "proxy.example:3128",
+		"http://[fd00::1]:3128":     "[fd00::1]:3128",
+	}
+	for raw, want := range cases {
+		proxy, err := url.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := proxyAddress(proxy); got != want {
+			t.Errorf("proxyAddress(%s) = %q, want %q", raw, got, want)
+		}
 	}
 }
 

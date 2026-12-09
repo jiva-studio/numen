@@ -10,10 +10,12 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"sync"
 	"syscall"
 	"time"
 
 	readability "github.com/go-shiori/go-readability"
+	"golang.org/x/net/http/httpproxy"
 
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download"
 )
@@ -31,17 +33,25 @@ type Client struct {
 	client *http.Client
 }
 
-// New returns a client that dials public IP addresses directly.
+// New returns a client that reaches public IP addresses directly and through the proxy the environment names.
 func New() *Client {
 	dialer := new(net.Dialer)
 	// gomutants:disable-next-line STATEMENT_REMOVE,INTEGER_DECREMENT,INTEGER_INCREMENT,ARITHMETIC_BASE reason="net.Dialer fields are captured in closure and not observable without waiting 30s"
 	dialer.Timeout = 30 * time.Second
 	// gomutants:disable-next-line STATEMENT_REMOVE,INTEGER_DECREMENT,INTEGER_INCREMENT,ARITHMETIC_BASE reason="net.Dialer fields are captured in closure and not observable without waiting 30s"
 	dialer.KeepAlive = 30 * time.Second
-	dialer.Control = rejectNonPublicAddress
+	publicDialer := *dialer
+	publicDialer.Control = rejectNonPublicAddress
+	routes := &proxyRoutes{proxyFor: httpproxy.FromEnvironment().ProxyFunc()}
 
 	transport := new(http.Transport)
-	transport.DialContext = dialer.DialContext
+	transport.Proxy = routes.getProxy
+	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		if routes.isProxy(address) {
+			return dialer.DialContext(ctx, network, address)
+		}
+		return publicDialer.DialContext(ctx, network, address)
+	}
 	transport.ForceAttemptHTTP2 = true
 	transport.MaxIdleConns = 100
 	transport.MaxIdleConnsPerHost = 20
@@ -62,6 +72,49 @@ func New() *Client {
 		return nil
 	}
 	return &Client{client: client}
+}
+
+// proxyRoutes picks the environment proxy for each request and remembers the addresses of the proxies it picked.
+type proxyRoutes struct {
+	proxyFor  func(*url.URL) (*url.URL, error)
+	addresses sync.Map
+}
+
+// getProxy returns the proxy for req and refuses a proxied target that is a non-public IP address.
+func (r *proxyRoutes) getProxy(req *http.Request) (*url.URL, error) {
+	proxy, err := r.proxyFor(req.URL)
+	if err != nil || proxy == nil {
+		return proxy, err
+	}
+	if addr, err := netip.ParseAddr(req.URL.Hostname()); err == nil && !isPublicAddr(addr) {
+		return nil, fmt.Errorf("%w: %s", ErrAddressNotPublic, addr)
+	}
+	r.addresses.Store(proxyAddress(proxy), struct{}{})
+	return proxy, nil
+}
+
+func (r *proxyRoutes) isProxy(address string) bool {
+	_, ok := r.addresses.Load(address)
+	return ok
+}
+
+func proxyAddress(proxy *url.URL) string {
+	port := proxy.Port()
+	if port == "" {
+		port = getDefaultPort(proxy.Scheme)
+	}
+	return net.JoinHostPort(proxy.Hostname(), port)
+}
+
+func getDefaultPort(scheme string) string {
+	switch scheme {
+	case "https":
+		return "443"
+	case "socks5", "socks5h":
+		return "1080"
+	default:
+		return "80"
+	}
 }
 
 func rejectNonPublicAddress(_ string, address string, _ syscall.RawConn) error {
