@@ -101,7 +101,7 @@ func (r *Round) RaiseLimited(ctx context.Context, wait time.Duration) error {
 	return r.warnings.raiseFailed(ctx, r.limited.vault, sessiondomain.RateLimitedError{RetryAfter: wait, Cause: r.limited.err})
 }
 
-// PassAll starts a round whose passes send or only pull, passes over every vault and reports whether the round failed.
+// PassAll starts a round whose passes send or only pull, passes over every vault until the server limits one, and reports whether the round failed.
 func (r *Round) PassAll(ctx context.Context, isSending bool) (bool, error) {
 	r.begin(isSending)
 	vaults, err := r.host.GetVaults(ctx)

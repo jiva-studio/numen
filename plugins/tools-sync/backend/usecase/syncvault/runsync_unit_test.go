@@ -300,7 +300,7 @@ func TestRunSyncPassesOnAChangeOfFilesOnlyAfterTheRetryAfterOfTheServer(t *testi
 	}
 }
 
-func TestRunSyncWaitsTheLongestRetryAfterOfEveryVaultTheServerLimited(t *testing.T) {
+func TestRunSyncWaitsTheRetryAfterOfALimitedVaultAfterAVaultThatFailedOtherwise(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		first error
