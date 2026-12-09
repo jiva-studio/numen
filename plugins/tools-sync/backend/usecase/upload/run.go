@@ -99,6 +99,9 @@ type session struct {
 }
 
 func (r *run) sendParts(ctx context.Context, key [32]byte, salt [16]byte) (transfer.UploadResult, error) {
+	if result, isFinished := r.finishSent(ctx); isFinished {
+		return result, nil
+	}
 	s, err := r.open(ctx, key, salt)
 	if err != nil {
 		return transfer.UploadResult{}, err
@@ -286,4 +289,36 @@ func (d Deps) addSentBytes(vault domain.VaultID, n int64) {
 
 func (r *run) drop(ctx context.Context, s *session) error {
 	return errors.Join(r.deps.Uploads.Abort(ctx, s.up), r.removeEntry(ctx, s.entry))
+}
+
+func (r *run) finishSent(ctx context.Context) (transfer.UploadResult, bool) {
+	none := transfer.UploadResult{BlobID: nil, BlobHash: [32]byte{}, BlobSize: 0, Key: [32]byte{}}
+	entries, err := r.deps.Entries.ReadUploads(ctx, r.in.Vault)
+	if err != nil {
+		return none, false
+	}
+	at := slices.IndexFunc(entries, func(e transfer.UploadEntry) bool { return bytes.Equal(e.FileID, r.in.FileID) })
+	if at < 0 {
+		return none, false
+	}
+	e := entries[at]
+	if e.PartCount == 0 || e.PartsDone < e.PartCount || !isSameFile(e, r.in.Stat) || e.Version != uploadVersion {
+		return none, false
+	}
+	if _, err := r.deps.Uploads.Resume(ctx, r.in.RemoteID, e.BlobID); !errors.Is(err, transfer.ErrUploadGone) {
+		return none, false
+	}
+	hasher := r.deps.Digests.Create()
+	if hasher.Restore(e.StoredHashState) != nil {
+		return none, false
+	}
+	opened, err := r.deps.Crypto.OpenData(ctx, getKeyContext(r.in), e.SealedKey)
+	if err != nil || len(opened) != 32 {
+		return none, false
+	}
+	up := transfer.Upload{Vault: r.in.RemoteID, URL: "", ExpiresAt: time.Time{}, Blob: e.BlobID, PartSize: e.PartSize, PartCount: e.PartCount, Done: nil}
+	if r.deps.Uploads.Finish(ctx, up) != nil {
+		return none, false
+	}
+	return transfer.UploadResult{BlobID: e.BlobID, BlobHash: [32]byte(hasher.Sum()), BlobSize: checkedint.ClampInt64ToUint64(e.StoredSize), Key: [32]byte(opened)}, true
 }
