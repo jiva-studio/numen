@@ -86,10 +86,6 @@ function showVaults(shown: VaultsShown, read: VaultsRead): void {
   showCloud(shown, read.cloud)
 }
 
-/**
- * Reads the vaults into what is shown, and shows the changes of the store. Reads and changes overlap, so only the
- * latest one started is shown: an answer that arrives after a newer read or change began is dropped.
- */
 function createVaultsReader(client: VaultsClient, isAskedFor: boolean, shown: VaultsShown) {
   let latest = 0
   const takeTurn = (): (() => boolean) => {
@@ -143,6 +139,10 @@ function followStore(
   })
 }
 
+/**
+ * The vaults of this device and of the cloud as the views show them. Reads and changes of the store overlap, so only the
+ * latest one started is shown: an answer that arrives after a newer read or change began is dropped.
+ */
 export function useVaults(options: UseVaultsOptions) {
   const {
     client = vaultsClient,
