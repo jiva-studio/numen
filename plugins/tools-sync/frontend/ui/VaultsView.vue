@@ -10,6 +10,7 @@ import { Button, EmptyBlock, getCurrentDate, IslandCard, type MenuItem } from '@
 import type { VaultsClient } from '../api/vaults'
 import { getErrorMessage } from '../model/serverFailure'
 import type { VaultRow as CloudRow } from '../model/vaultRow'
+import type { StatusStore } from '../model/statusStore'
 import { useVaults } from '../model/vaults'
 import { WORDS as words } from '../words'
 import DeleteCloudCopyDialog from './DeleteCloudCopyDialog.vue'
@@ -26,6 +27,7 @@ const props = defineProps<{
   now?: () => Date
   getVault?: (remoteId: string) => void
   knownRowCount?: Ref<number>
+  store?: Pick<StatusStore, 'change' | 'refresh'>
 }>()
 
 /* --------------------------------- State ---------------------------------- */
@@ -33,6 +35,7 @@ const model = useVaults({
   client: props.client,
   now: props.now ?? getCurrentDate,
   knownRowCount: props.knownRowCount,
+  store: props.store,
 })
 const { status, error, hasIdentity, rows, skeletonRows, pendingStop, pendingDelete } = model.state
 const {

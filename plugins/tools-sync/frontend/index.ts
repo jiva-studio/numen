@@ -11,7 +11,7 @@ import { getCurrentDate } from '@numen/ui'
 import { createAcceptanceView } from './model/acceptance'
 import { createInvitationView } from './model/invitation'
 import { GLOBAL_TIMER } from './model/polling'
-import { createStatusStore } from './model/statusStore'
+import { createStatusStore, type StatusStore } from './model/statusStore'
 import { createSyncState } from './model/sync'
 import { createSyncedFlags } from './model/syncedFlags'
 import { finishSync, startSync } from './model/syncVault'
@@ -134,13 +134,13 @@ const registerSharing = (
   return clients
 }
 
-const registerCloudVault = (plugin: PluginContext, host: HostServices): void => {
+const registerCloudVault = (plugin: PluginContext, host: HostServices, store: StatusStore): void => {
   plugin.register.addCommand({
     id: CLOUD_COMMAND,
     handler: () => {
       const dialog = host.ui.dialogs?.open({
         component: GetVaultDialog,
-        props: { onClose: () => dialog?.close() },
+        props: { store, onClose: () => dialog?.close() },
       })
       return Promise.resolve()
     },
@@ -212,7 +212,7 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
   const openIdentity = createSettingsOpener(host, { page: SETTINGS_IDENTITY_PAGE })
   plugin.register.addSettingsView({
     id: VAULTS_VIEW,
-    component: createVaultsView(host),
+    component: createVaultsView(host, status),
   })
   const sharing = __NUMEN_SHARING__ ? registerSharing(plugin, host, openIdentity) : undefined
   plugin.register.addSettingsView({
@@ -246,7 +246,7 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
     { vaults: vaultsClient, shareInbox: sharing?.shareInbox },
     status.refresh,
   )
-  registerCloudVault(plugin, host)
+  registerCloudVault(plugin, host, status)
   plugin.identity.subscriptions.push({ dispose: () => status.stop() })
   plugin.identity.subscriptions.push({ dispose: () => flagSync.stop() })
   status.start()

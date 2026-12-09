@@ -1,8 +1,15 @@
-import { computed, ref, shallowRef, type Ref } from 'vue'
-import { WITHOUT_START, type RemoteVault, type Vault, type VaultsClient } from '../api/vaults'
+import { computed, ref, shallowRef, watch as follow, type Ref } from 'vue'
+import {
+  WITHOUT_START,
+  type RemoteVault,
+  type StatusChange,
+  type Vault,
+  type VaultsClient,
+} from '../api/vaults'
 import { vaultsClient } from '../api/wire'
 import { getErrorMessage, isServerAway } from './serverFailure'
 import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
+import type { StatusStore } from './statusStore'
 import { createVaultConnection } from './vaultConnection'
 import { getCloudRow, getRow } from './vaultRow'
 import { createVaultRemoval } from './vaultRemoval'
@@ -12,7 +19,8 @@ const MAX_SKELETON_ROWS = 5
 
 /**
  * isAskedFor lists the cloud vaults also before Numen Sync is chosen, and listing them chooses it; its reads start the
- * backend, so the vaults of this device are listed as well.
+ * backend, so the vaults of this device are listed as well. With store the vaults follow the status store of the window
+ * instead of a timer, and a connection or a removal refreshes the store.
  */
 interface UseVaultsOptions {
   readonly client?: VaultsClient | undefined
@@ -21,6 +29,7 @@ interface UseVaultsOptions {
   readonly knownRowCount?: Ref<number> | undefined
   readonly timer?: Timer | undefined
   readonly isAskedFor?: boolean | undefined
+  readonly store?: Pick<StatusStore, 'change' | 'refresh'> | undefined
 }
 
 type VaultsStatus = 'loading' | 'ready' | 'error'
@@ -41,6 +50,7 @@ export function useVaults(options: UseVaultsOptions) {
     knownRowCount = ref(1),
     timer = GLOBAL_TIMER,
     isAskedFor = false,
+    store,
   } = options
   const vaults = shallowRef<readonly Vault[]>([])
   const remote = shallowRef<readonly RemoteVault[]>([])
@@ -86,8 +96,22 @@ export function useVaults(options: UseVaultsOptions) {
     }
   }
 
-  /** Loads now and again after each wait until the returned function stops it. */
+  async function apply(change: StatusChange): Promise<void> {
+    const wasReachable = isReachable.value
+    hasIdentity.value = change.status.hasIdentity
+    isReachable.value = change.status.isReachable
+    vaults.value = change.status.hasIdentity ? change.vaults : []
+    if (!wasReachable && change.status.isReachable) remote.value = await readCloud(client)
+  }
+
+  /** Loads now, then follows the store, or loads again after each wait without one, until the returned function stops it. */
   function watch(): () => void {
+    if (store !== undefined) {
+      const loading = load()
+      return follow(store.change, (change) => {
+        if (change !== undefined) loading.then(() => apply(change)).catch(() => undefined)
+      })
+    }
     const poller = createPoller({ timer, delayMs: REFRESH_MS, onFail: () => undefined })
     const keep = async (): Promise<void> => {
       try {
@@ -100,8 +124,12 @@ export function useVaults(options: UseVaultsOptions) {
     return poller.stop
   }
 
-  const connection = createVaultConnection({ client, error, isReachable, read, onConnected })
-  const removal = createVaultRemoval({ client, error, read })
+  const readAfterChange = async (): Promise<void> => {
+    await read()
+    store?.refresh()
+  }
+  const connection = createVaultConnection({ client, error, isReachable, read: readAfterChange, onConnected })
+  const removal = createVaultRemoval({ client, error, read: readAfterChange })
 
   return {
     state: {

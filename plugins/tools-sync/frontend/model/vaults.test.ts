@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createVaultsClient, SERVICE, type Vault, type VaultsClient } from '../api/vaults'
+import { shallowRef } from 'vue'
+import {
+  createVaultsClient,
+  SERVICE,
+  type StatusChange,
+  type Vault,
+  type VaultsClient,
+} from '../api/vaults'
 import { useVaults } from './vaults'
 import { createApi, NOT_STARTED, ReportedError } from '@numen/plugin-sdk'
 import { NO_TRANSFER } from '../ui/testing/vaultFixture'
@@ -746,5 +753,42 @@ describe('the vaults of the dialog that gets a vault from the cloud while the ba
 
     expect(model.state.cloudVaults.value.map((vault) => vault.name)).toStrictEqual(['Work'])
     expect(model.state.freeVaults.value.map((vault) => vault.name)).toStrictEqual(['Recipes'])
+  })
+})
+
+describe('useVaults with the status store of the window', () => {
+  const createStore = () => ({
+    change: shallowRef<StatusChange | undefined>(undefined),
+    refresh: vi.fn<() => void>(),
+  })
+
+  it('follows the vaults the store sends without asking the backend again', async () => {
+    const client = createClient([createVault({ id: 'a', state: 'connected' })])
+    const store = createStore()
+    const model = useVaults({ client, now: () => NOW, store })
+    const stop = model.actions.watch()
+    await vi.waitFor(() => expect(model.state.status.value).toBe('ready'))
+    const reads = client.getStatus.mock.calls.length
+
+    store.change.value = {
+      status: { hasIdentity: true, isSyncChosen: true, isReachable: true, items: [] },
+      vaults: [createVault({ id: 'a', state: 'connected' }), createVault({ id: 'b', state: 'connected' })],
+    }
+    await vi.waitFor(() => expect(model.state.rows.value.map((row) => row.id)).toContain('b'))
+
+    expect(client.getStatus.mock.calls.length).toBe(reads)
+    stop()
+  })
+
+  it('refreshes the store once the sync of a vault stopped', async () => {
+    const client = createClient([createVault({ id: 'a', state: 'connected' })])
+    const store = createStore()
+    const model = useVaults({ client, now: () => NOW, store })
+    await model.actions.load()
+
+    model.actions.askStop(model.state.rows.value[0]!)
+    await model.actions.confirmStop(false)
+
+    expect(store.refresh).toHaveBeenCalledTimes(1)
   })
 })

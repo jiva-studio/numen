@@ -4,11 +4,16 @@ import { onMounted } from 'vue'
 import { getCurrentDate } from '@numen/ui'
 import type { VaultsClient } from '../api/vaults'
 import { getErrorMessage } from '../model/serverFailure'
+import type { StatusStore } from '../model/statusStore'
 import { useVaults } from '../model/vaults'
 import CloudVaultDialog from './CloudVaultDialog.vue'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ client?: VaultsClient; remoteId?: string }>()
+const props = defineProps<{
+  client?: VaultsClient
+  remoteId?: string
+  store?: Pick<StatusStore, 'change' | 'refresh'>
+}>()
 
 const emit = defineEmits<{ (event: 'close'): void }>()
 
@@ -18,6 +23,7 @@ const { state, actions } = useVaults({
   now: getCurrentDate,
   onConnected: () => emit('close'),
   isAskedFor: true,
+  store: props.store,
 })
 const { cloudVaults, freeVaults, pendingConfirm, error } = state
 
