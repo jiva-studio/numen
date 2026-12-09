@@ -6,10 +6,16 @@ import { formatError } from '@/shared/api/errors'
 import type { WindowClients } from '@/shared/api/clients'
 import type { CloudVault, VaultPlace } from '../lib/cloudVault'
 
+/** The cloud vaults, and the reason the provider gives when it refuses to list them, empty otherwise. */
+export interface CloudList {
+  readonly vaults: readonly CloudVault[]
+  readonly problem: string
+}
+
 /** What the window asks of the cloud vaults. A failure carries the sentence the person reads. */
 export interface RemoteVaults {
-  /** The cloud vaults; none where the cloud is off, signed out or out of reach. */
-  list(): Promise<readonly CloudVault[]>
+  /** The cloud vaults; none where the cloud is off or out of reach, and none with the reason where the provider refuses. */
+  list(): Promise<CloudList>
   suggestPath(name: string, folder?: string): Promise<Result<VaultPlace>>
   /** Starts getting the vault into `path` and answers with the id of the local vault. */
   open(remoteId: string, path: string): Promise<Result<string>>
@@ -19,6 +25,8 @@ interface Failed {
   readonly ok: false
   readonly error: { readonly message: string }
 }
+
+const NOT_LISTED: CloudList = { vaults: [], problem: '' }
 
 const asFailed = (failure: Failed): Result<never> => ({ ok: false, error: failure.error.message })
 
@@ -35,10 +43,13 @@ export const createRemoteVaults = (client: WindowClients['remoteVaults']): Remot
   list: async () => {
     try {
       const answer = await client.listRemoteVaults()
-      if (!answer.ok) return []
-      return answer.value
+      if (answer.ok) return { vaults: answer.value, problem: '' }
+      return {
+        vaults: [],
+        problem: answer.error.error === 'unavailable' ? answer.error.message : '',
+      }
     } catch {
-      return []
+      return NOT_LISTED
     }
   },
   suggestPath: (name, folder) =>

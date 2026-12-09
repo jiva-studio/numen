@@ -1,11 +1,14 @@
 package providerwire
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/vaultprovider"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
+	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 )
 
 func TestJoinRemoteVaults_NamesTheLocalVaultOfAConnectedRemoteVault(t *testing.T) {
@@ -27,5 +30,38 @@ func TestJoinRemoteVaults_NamesTheLocalVaultOfAConnectedRemoteVault(t *testing.T
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("JoinRemoteVaults = %v, want %v", got, want)
+	}
+}
+
+func TestIsNotSetUp_MatchesNoIdentityAndSyncNotChosenOnly(t *testing.T) {
+	t.Parallel()
+	for _, err := range []error{sessiondomain.ErrNoIdentity, fmt.Errorf("list: %w", sessiondomain.ErrSyncNotChosen)} {
+		if !IsNotSetUp(err) {
+			t.Errorf("IsNotSetUp(%v) = false, want true", err)
+		}
+	}
+	for _, err := range []error{sessiondomain.ErrUnauthenticated, sessiondomain.ErrUnreachable, nil} {
+		if IsNotSetUp(err) {
+			t.Errorf("IsNotSetUp(%v) = true, want false", err)
+		}
+	}
+}
+
+func TestIsOffline_MatchesAnUnavailableFailureOnly(t *testing.T) {
+	t.Parallel()
+	if !IsOffline(server.NewAPIError(server.CodeUnavailable, "The sync server cannot be reached.")) {
+		t.Error("an unavailable failure is not offline")
+	}
+	if IsOffline(server.NewAPIError(server.CodeFailedPrecondition, "Sign in again.")) {
+		t.Error("a refused sign-in is offline")
+	}
+}
+
+func TestNewFailedPrecondition_ReturnsTheTextOfTheFailure(t *testing.T) {
+	t.Parallel()
+	err := NewFailedPrecondition(server.NewAPIError(server.CodeInternal, "The sync server answered with an error."))
+
+	if err == nil || err.Error() != "failed_precondition: The sync server answered with an error." {
+		t.Fatalf("NewFailedPrecondition = %v, want a failed precondition with the text of the failure", err)
 	}
 }

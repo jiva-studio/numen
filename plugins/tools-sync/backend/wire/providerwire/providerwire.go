@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/vaultprovider"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
+	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 )
 
 // NewError returns the failure the core reads for the error of a backend method.
@@ -31,10 +32,24 @@ func getRPCCode(code server.ErrorCode) rpcerror.Code {
 	return rpcerror.Internal
 }
 
-// IsOffline reports whether the plugin cannot reach its cloud: no server, no identity, no sign-in or an unreachable server.
+// IsNotSetUp reports whether the error of the backend is a device that has no identity or did not choose Numen Sync.
+func IsNotSetUp(err error) bool {
+	return errors.Is(err, sessiondomain.ErrNoIdentity) || errors.Is(err, sessiondomain.ErrSyncNotChosen)
+}
+
+// IsOffline reports whether the failure of a backend method is a cloud out of reach: no server, an unreachable or a busy server.
 func IsOffline(err error) bool {
 	failure, ok := errors.AsType[*server.APIError](err)
-	return ok && (failure.Code == server.CodeUnavailable || failure.Code == server.CodeFailedPrecondition)
+	return ok && failure.Code == server.CodeUnavailable
+}
+
+// NewFailedPrecondition returns the failure the core reads as the reason the cloud vaults are not listed: a failed
+// precondition with the text of err.
+func NewFailedPrecondition(err error) error {
+	if failure, ok := errors.AsType[*server.APIError](err); ok {
+		return rpcerror.New(rpcerror.FailedPrecondition, errors.New(failure.Message))
+	}
+	return rpcerror.New(rpcerror.FailedPrecondition, err)
 }
 
 // JoinRemoteVaults lists the cloud vaults, each with the local vault that is connected to it.

@@ -97,7 +97,11 @@ export function createWindowPalettes(deps: WindowPalettesDeps) {
     searchOptions: { menu: createSearchMenu(pluginHost.slots) },
     vaultLists: {
       listVaults: foundation.api.vault.listVaults,
-      cloudVaults: { list: vault.vaults.cloud.fresh, refresh: vault.vaults.cloud.refresh },
+      cloudVaults: {
+        list: vault.vaults.cloud.fresh,
+        problem: vault.vaults.cloud.problem,
+        refresh: vault.vaults.cloud.refresh,
+      },
     },
     searchCore: foundation.api.vault.search,
   })

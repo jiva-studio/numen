@@ -14,16 +14,23 @@ type vaultProvider struct{ runtime *runtime }
 
 func newVaultProvider(r *runtime) vaultProvider { return vaultProvider{runtime: r} }
 
-// ListRemoteVaults returns the cloud vaults of the account, or none while the plugin cannot reach them: no server, no identity, Numen Sync not chosen, no sign-in, an unreachable server.
+// ListRemoteVaults returns the cloud vaults of the account. A cloud out of reach (no server, an unreachable or busy server)
+// and a device that has no identity or did not choose Numen Sync give none; any other failure is refused with its text.
 func (p vaultProvider) ListRemoteVaults(ctx context.Context) ([]vaultprovider.RemoteVault, error) {
+	isNotSetUp := false
 	remote, err := handle(ctx, p.runtime, api.MethodListRemoteVaults, func(b *Backend) (api.ListRemoteVaultsResponse, error) {
-		return b.Vaults.ReadRemoteVaults(ctx, api.ListRemoteVaultsRequest{})
-	})
-	if err != nil {
-		if providerwire.IsOffline(err) {
-			return []vaultprovider.RemoteVault{}, nil
+		listed, err := b.Vaults.ReadRemoteVaults(ctx, api.ListRemoteVaultsRequest{})
+		if providerwire.IsNotSetUp(err) {
+			isNotSetUp = true
+			return api.ListRemoteVaultsResponse{Vaults: nil}, nil
 		}
-		return nil, providerwire.NewError(err)
+		return listed, err
+	})
+	if isNotSetUp || providerwire.IsOffline(err) {
+		return []vaultprovider.RemoteVault{}, nil
+	}
+	if err != nil {
+		return nil, providerwire.NewFailedPrecondition(err)
 	}
 	local, err := handle(ctx, p.runtime, api.MethodListVaults, func(b *Backend) (api.ListVaultsResponse, error) {
 		return b.Vaults.ListVaults(ctx, api.ListVaultsRequest{})

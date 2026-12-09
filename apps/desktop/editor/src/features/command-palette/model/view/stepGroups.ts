@@ -207,7 +207,14 @@ export type StepGroupsState = Pick<ViewState, 'words' | 'lists' | 'getStepTitle'
 /** What the groups of the steps that choose a note or a vault read. */
 export type ChoiceGroupsState = Pick<
   ViewState,
-  'words' | 'found' | 'known' | 'showing' | 'isWorking' | 'failureMessage' | 'getCloudVaults'
+  | 'words'
+  | 'found'
+  | 'known'
+  | 'showing'
+  | 'isWorking'
+  | 'failureMessage'
+  | 'getCloudVaults'
+  | 'getCloudProblem'
 >
 
 /** The groups of the steps that ask for a name, an argument, an item or a confirmation. */
@@ -239,7 +246,16 @@ export function createStepGroups(state: StepGroupsState) {
 
 /** The groups of the steps that choose a note or a vault, over what the search found. */
 export function createChoiceGroups(state: ChoiceGroupsState) {
-  const { words, found, known, showing, isWorking, failureMessage, getCloudVaults } = state
+  const {
+    words,
+    found,
+    known,
+    showing,
+    isWorking,
+    failureMessage,
+    getCloudVaults,
+    getCloudProblem,
+  } = state
 
   const findTabKind = (id: string): string | null => {
     const note = found.value.find((one) => one.path === id)
@@ -263,7 +279,11 @@ export function createChoiceGroups(state: ChoiceGroupsState) {
     })
 
   const getCloudGroup = (text: string, step: PendingStep): PaletteGroup | null =>
-    createCloudGroup(getCloudVaults?.() ?? [], step, { text, words })
+    createCloudGroup(getCloudVaults?.() ?? [], step, {
+      text,
+      words,
+      problem: getCloudProblem?.() ?? '',
+    })
 
   return {
     getPickingGroup,
@@ -277,8 +297,11 @@ export function createChoiceGroups(state: ChoiceGroupsState) {
 function createCloudGroup(
   cloud: readonly CloudVault[],
   step: PendingStep,
-  meta: { text: string; words: Words },
+  meta: { text: string; words: Words; problem: string },
 ): PaletteGroup | null {
+  if (cloud.length === 0 && meta.problem !== '') {
+    return { id: 'cloud', title: meta.words.cloud, items: [], silence: meta.problem }
+  }
   const word = meta.text.trim().toLowerCase()
   const items: PaletteItem[] = cloud
     .filter((one) => one.name.toLowerCase().includes(word))

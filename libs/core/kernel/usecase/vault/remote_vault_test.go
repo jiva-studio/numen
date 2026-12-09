@@ -3,6 +3,7 @@ package vault_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -263,8 +264,11 @@ func TestAFailedConnectionKeepsAFileThatIsOlderThanTheCall(t *testing.T) {
 func TestRemoteVaultsAreListedFromTheProvider(t *testing.T) {
 	provider := &fakeProvider{listed: []vaultdomain.RemoteVault{{RemoteID: "r-1", Name: "Notes", SizeBytes: 5, VaultID: "v-1"}}}
 
-	got := vaults.NewListRemoteVaults(provider).Execute(t.Context())
+	got, err := vaults.NewListRemoteVaults(provider).Execute(t.Context())
 
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(got) != 1 || got[0].RemoteID != "r-1" || got[0].VaultID != "v-1" || got[0].SizeBytes != 5 {
 		t.Errorf("the list is %+v", got)
 	}
@@ -277,11 +281,24 @@ func TestListRemoteVaults_ProviderFailsOrOffersNothing_ReturnsEmptyList(t *testi
 	}
 
 	for name, provider := range cases {
-		got := vaults.NewListRemoteVaults(provider).Execute(t.Context())
+		got, err := vaults.NewListRemoteVaults(provider).Execute(t.Context())
 
-		if got == nil || len(got) != 0 {
-			t.Errorf("%s: the list is %#v, want an empty one", name, got)
+		if err != nil || got == nil || len(got) != 0 {
+			t.Errorf("%s: the list is %#v and the error %v, want an empty list and no error", name, got, err)
 		}
+	}
+}
+
+func TestListRemoteVaults_ProviderRefuses_ReturnsTheReason(t *testing.T) {
+	provider := &fakeProvider{listFailure: fmt.Errorf("list: %w", vaultdomain.RemoteListRefusedError{Reason: "This device was removed from the account."})}
+
+	got, err := vaults.NewListRemoteVaults(provider).Execute(t.Context())
+
+	if refused, ok := errors.AsType[vaultdomain.RemoteListRefusedError](err); !ok || refused.Reason != "This device was removed from the account." {
+		t.Errorf("the error is %v, want the reason of the provider", err)
+	}
+	if got == nil || len(got) != 0 {
+		t.Errorf("the list is %#v, want an empty one", got)
 	}
 }
 

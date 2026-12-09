@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { watchCloudVaults } from './watchCloudVaults'
+import type { RemoteVaults } from '../api/remoteVaults'
 import { useCloudVaults } from './useCloudVaults'
 
 const CLOUD_REFRESH_INTERVAL_MS = 5 * 60 * 1000
@@ -116,14 +117,14 @@ describe('watching the cloud vaults', () => {
     const { state, ports } = setup()
     let release: (() => void) | undefined
     const list = vi
-      .fn<() => Promise<readonly []>>()
+      .fn<RemoteVaults['list']>()
       .mockImplementationOnce(
         () =>
-          new Promise<readonly []>((resolve) => {
-            release = () => resolve([])
+          new Promise((resolve) => {
+            release = () => resolve({ vaults: [], problem: '' })
           }),
       )
-      .mockResolvedValue([])
+      .mockResolvedValue({ vaults: [], problem: '' })
     const cloud = useCloudVaults({ list })
     watchCloudVaults(() => runInBackground(cloud.refresh(), reportFailure), ports)
 
