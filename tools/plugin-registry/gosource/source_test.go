@@ -408,8 +408,9 @@ func TestReadAuditSkipsTestFiles(t *testing.T) {
 import "unsafe"
 var _ = unsafe.Sizeof(0)
 `
-	if got := readAudit("plugin_test.go", []byte(src)); len(got.Signals) != 0 {
-		t.Fatalf("signals = %+v, want none", got.Signals)
+	got := readAudit("plugin_test.go", []byte(src))
+	if got.Signals == nil || len(got.Signals) != 0 {
+		t.Fatalf("signals = %#v, want empty non-nil slice", got.Signals)
 	}
 }
 
@@ -491,5 +492,106 @@ var public embed.FS
 	}
 	if !reflect.DeepEqual(got.Signals, want) {
 		t.Fatalf("signals = %+v, want %+v", got.Signals, want)
+	}
+}
+
+func TestReadAuditIgnoresNonMatchingExecAndInitCalls(t *testing.T) {
+	src := `package plugin
+
+import (
+	"io/ioutil"
+	"os"
+	"os/exec"
+	"syscall"
+
+	"example.com/other"
+	"github.com/gorilla/websocket"
+)
+
+type svc struct{}
+
+func (svc) init() {
+	_ = os.WriteFile("/tmp/method", nil, 0o600)
+}
+
+func init()
+
+func run() {
+	_, _ = exec.LookPath("sh")
+	_ = other.Command("sh")
+	_ = syscall.Getpid()
+	_ = other.Exec("/bin/sh")
+}
+
+func init() {
+	_ = os.Getenv("HOME")
+	_ = other.WriteFile("/tmp/other", nil, 0o600)
+	_ = other.ReadDir("/tmp")
+	_ = ioutil.NopCloser(nil)
+	_, _ = ioutil.ReadFile("/tmp/r")
+	_ = ioutil.WriteFile("/tmp/w", nil, 0o600)
+	_, _ = ioutil.ReadDir("/tmp")
+	_, _, _ = websocket.Dial("wss://example.com", nil)
+}
+`
+	got := readAudit("filter.go", []byte(src))
+	want := []auditSignal{
+		{Kind: "init_side_effect", Name: "ioutil.ReadFile", Line: 33, Detail: "filesystem in init()"},
+		{Kind: "init_side_effect", Name: "ioutil.WriteFile", Line: 34, Detail: "filesystem in init()"},
+		{Kind: "init_side_effect", Name: "ioutil.ReadDir", Line: 35, Detail: "filesystem in init()"},
+		{Kind: "init_side_effect", Name: "websocket.Dial", Line: 36, Detail: "network in init()"},
+	}
+	if !reflect.DeepEqual(got.Signals, want) {
+		t.Fatalf("signals = %+v, want %+v", got.Signals, want)
+	}
+}
+
+func TestReadAuditHandlesUnparseableAndPartialFiles(t *testing.T) {
+	unparseable := readAudit("broken.go", []byte("!!!"))
+	if unparseable.Signals == nil || len(unparseable.Signals) != 0 {
+		t.Fatalf("unparseable signals = %#v, want empty non-nil slice", unparseable.Signals)
+	}
+
+	partial := readAudit("partial.go", []byte("package plugin\n\nimport \"unsafe\"\n\nfunc broken( {\n"))
+	want := []auditSignal{{Kind: "unsafe", Name: "unsafe", Line: 3}}
+	if !reflect.DeepEqual(partial.Signals, want) {
+		t.Fatalf("partial signals = %+v, want %+v", partial.Signals, want)
+	}
+}
+
+func TestParseEmbedPatternsCoversQuotingAndSeparators(t *testing.T) {
+	cases := []struct {
+		name    string
+		comment string
+		want    []string
+	}{
+		{name: "not embed comment", comment: "// hello", want: nil},
+		{name: "bare directive", comment: "//go:embed", want: nil},
+		{name: "directive with suffix", comment: "//go:embedded a.bin", want: nil},
+		{name: "tab separator", comment: "//go:embed\ta.bin", want: []string{"a.bin"}},
+		{name: "single char pattern", comment: "//go:embed x", want: []string{"x"}},
+		{name: "empty double quoted followed by pattern", comment: `//go:embed "" a.bin`, want: []string{"", "a.bin"}},
+		{name: "two double quoted patterns", comment: `//go:embed "a.bin" "b.bin"`, want: []string{"a.bin", "b.bin"}},
+		{name: "escaped quote in double quotes", comment: `//go:embed "a\"b.bin" c.bin`, want: []string{`a"b.bin`, "c.bin"}},
+		{name: "escaped backslash before closing quote", comment: `//go:embed "a\\" c.bin`, want: []string{`a\`, "c.bin"}},
+		{name: "backtick quoted with backslash and trailing pattern", comment: "//go:embed `a\\b.bin` c.bin", want: []string{`a\b.bin`, "c.bin"}},
+		{name: "unterminated double quote", comment: `//go:embed "unterminated`, want: nil},
+		{name: "trailing backslash in unterminated quote", comment: `//go:embed "abc\`, want: nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := parseEmbedPatterns(tc.comment)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("parseEmbedPatterns(%q) = %#v, want %#v", tc.comment, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestListDisallowedEmbedsReturnsInvalidGlobPattern(t *testing.T) {
+	got := listDisallowedEmbeds(t.TempDir(), "[")
+	want := []string{"["}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("listDisallowedEmbeds invalid glob = %#v, want %#v", got, want)
 	}
 }
