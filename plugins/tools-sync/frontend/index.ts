@@ -7,6 +7,7 @@ import {
   formatErrorMessage,
 } from '@numen/plugin-sdk'
 import { accountClient, createSharingClients, statusClient, vaultsClient } from './api/wire'
+import type { DeletionsChoice } from './api/vaults'
 import { getCurrentDate } from '@numen/ui'
 import { createAcceptanceView } from './model/acceptance'
 import { createInvitationView } from './model/invitation'
@@ -212,7 +213,13 @@ const registerSync = (
 export const activate = (plugin: PluginContext, host: HostServices): void => {
   const status = createStatusStore({ client: statusClient })
   const state = createSyncState(status)
-  plugin.register.addSlotView({ id: SYNC_VIEW, component: createSyncView(state) })
+  const resolve = (vaultId: string, pauseId: string, choice: DeletionsChoice): void => {
+    vaultsClient
+      .resolveDeletions({ vaultId, pauseId, choice })
+      .then(status.refresh)
+      .catch((failure: unknown) => host.ui.notices.show(getFailureText(failure), 'error'))
+  }
+  plugin.register.addSlotView({ id: SYNC_VIEW, component: createSyncView(state, resolve) })
   const openIdentity = createSettingsOpener(host, { page: SETTINGS_IDENTITY_PAGE })
   plugin.register.addSettingsView({
     id: VAULTS_VIEW,

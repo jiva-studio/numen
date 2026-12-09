@@ -7,7 +7,7 @@ describe('createSyncView', () => {
   it('defines a SyncStatusView component', () => {
     const state = createSyncState({ change: shallowRef(undefined) })
 
-    const View = createSyncView(state)
+    const View = createSyncView(state, () => undefined)
 
     expect(View.name).toBe('SyncStatusView')
   })
