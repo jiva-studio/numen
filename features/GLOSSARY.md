@@ -602,6 +602,12 @@ This file lists the things that exist in Numen, the word a person reads for each
 - Texts: "Could not reach the sync server", "Update Numen", "Could not sign in" (plugins/tools-sync/backend/usecase/session/keep.go).
 - Not: not a login and not a password. A session is not the identity, and the server sees the public signing key of the device and its signed device chain, and never the recovery words or a private key of the identity.
 
+### sync status
+
+- Is: The item of Numen Sync in the title bar, shown only on a device with an identity where Numen Sync is chosen. It says the state of the synced vaults ("Syncing…", "Synced") and opens the list "Synced vaults". While the open vault does not sync, an item with the square of a vault that does not sync says "Not syncing"; its hint is "Click to sync this vault", and a click runs "Sync this vault" for the open vault, with the same questions.
+- Texts: "Syncing…", "Synced", "Not syncing", "Click to sync this vault" (plugins/tools-sync/frontend/words.ts).
+- Not: not the card "Synced vaults" of the settings. The badge shows no percent; the ring of each vault in the list shows its progress.
+
 ### share
 
 - Is: A folder of a synced vault that its owner lets other people read. The folder is chosen with "Share..." on a folder of the file tree; the readers get changes of the folder only, never the rest of the vault.

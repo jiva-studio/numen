@@ -206,7 +206,7 @@ describe('createSyncState when the status cannot be read', () => {
     state.stop()
   })
 
-  it('tracks connected rows and percent, clears them on missing identity or error, and does not reschedule if stopped mid-poll', async () => {
+  it('tracks connected rows, clears them on missing identity or error, and does not reschedule if stopped mid-poll', async () => {
     let status = createStatus()
     let fail = false
     const client = createClient(() =>
@@ -229,22 +229,18 @@ describe('createSyncState when the status cannot be read', () => {
     state.start()
     await vi.advanceTimersByTimeAsync(0)
     expect(state.phase.value).toBe('syncing')
-    expect(state.percent.value).toBe(50)
     expect(state.rows.value.map((r) => r.id)).toStrictEqual(['a'])
 
     status = createStatus({ hasIdentity: false })
     await vi.advanceTimersByTimeAsync(1000)
-    expect(state.percent.value).toBeNull()
     expect(state.rows.value).toStrictEqual([])
 
     status = createStatus()
     await vi.advanceTimersByTimeAsync(1000)
-    expect(state.percent.value).toBe(50)
     expect(state.rows.value).toHaveLength(1)
 
     fail = true
     await vi.advanceTimersByTimeAsync(1000)
-    expect(state.percent.value).toBeNull()
     expect(state.rows.value).toStrictEqual([])
     state.stop()
 
@@ -256,5 +252,58 @@ describe('createSyncState when the status cannot be read', () => {
     finish(createStatus())
     await vi.advanceTimersByTimeAsync(5000)
     expect(deferredClient.getStatus).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the vault the window shows while it does not sync', () => {
+  const NOTES = { id: 'v1', name: 'Notes' }
+
+  const startWith = async (status: GetStatusResponse, connected: readonly Vault[]) => {
+    const client = createClient(() => Promise.resolve(status))
+    client.listVaults.mockResolvedValue({ vaults: connected })
+    const state = createSyncState(client)
+    state.currentVault.set(NOTES)
+    state.start()
+    await vi.advanceTimersByTimeAsync(0)
+    return { client, state }
+  }
+
+  it('is the vault the window shows where Numen Sync is chosen and the vault does not sync', async () => {
+    const { state } = await startWith(createStatus(), [createVault({ id: 'v2', name: 'Work' })])
+
+    expect(state.currentVault.unsynced.value).toStrictEqual(NOTES)
+    state.stop()
+  })
+
+  it('is none once the vault syncs', async () => {
+    const { client, state } = await startWith(createStatus(), [])
+    client.listVaults.mockResolvedValue({ vaults: [createVault()] })
+
+    await state.refresh()
+
+    expect(state.currentVault.unsynced.value).toBeNull()
+    state.stop()
+  })
+
+  it('follows the vault the window shows', async () => {
+    const { state } = await startWith(createStatus(), [createVault()])
+    expect(state.currentVault.unsynced.value).toBeNull()
+
+    state.currentVault.set({ id: 'v2', name: 'Work' })
+
+    expect(state.currentVault.unsynced.value).toStrictEqual({ id: 'v2', name: 'Work' })
+    state.currentVault.set(null)
+    expect(state.currentVault.unsynced.value).toBeNull()
+    state.stop()
+  })
+
+  it.each([
+    ['Numen Sync is not chosen on this device', createStatus({ isSyncChosen: false })],
+    ['the device has no identity', createStatus({ hasIdentity: false, isSyncChosen: false })],
+  ])('is none while %s', async (_case, status) => {
+    const { state } = await startWith(status, [])
+
+    expect(state.currentVault.unsynced.value).toBeNull()
+    state.stop()
   })
 })

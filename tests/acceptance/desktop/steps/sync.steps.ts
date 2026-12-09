@@ -50,6 +50,14 @@ When('the person syncs the vault {string}', async ({ person }, vault: string) =>
   await person.computers.connectNew('first', vault)
 })
 
+When('the person syncs the vault {string} from the title bar', async ({ person }, vault: string) => {
+  await person.syncVaults.syncFromTitleBar(vault)
+})
+
+Then('the title bar {offer} to sync the vault {string}', async ({ person }, isOffered: boolean, vault: string) => {
+  await person.syncVaults.expectTitleBarOffer(vault, isOffered)
+})
+
 When('the person opens the sync settings', async ({ person }) => {
   await person.syncVaults.open()
 })
