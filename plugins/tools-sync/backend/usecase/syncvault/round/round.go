@@ -68,7 +68,6 @@ type Round struct {
 	links      ports.Links
 	warn       Warner
 	report     func(ctx context.Context, vault domain.VaultID, err error)
-	contact    Contact
 	warnings   warnings
 	isSending  bool
 	isRefused  bool
@@ -79,8 +78,8 @@ type Round struct {
 // NewRound returns a round over the dependencies whose passes send.
 func NewRound(deps Deps) *Round {
 	return &Round{
-		pass: deps.Pass, host: deps.Host, links: deps.Links, warn: deps.Warn, report: deps.Report, contact: deps.Contact,
-		warnings: warnings{health: deps.Health, describe: deps.Describe}, isSending: true, isRefused: false, limited: nil, retryAfter: 0,
+		pass: deps.Pass, host: deps.Host, links: deps.Links, warn: deps.Warn, report: deps.Report,
+		warnings: warnings{health: deps.Health, describe: deps.Describe, contact: deps.Contact}, isSending: true, isRefused: false, limited: nil, retryAfter: 0,
 	}
 }
 
@@ -209,12 +208,12 @@ func (r *Round) finish(ctx context.Context, failed *failure, isConnected bool) (
 	}
 	if failed == nil {
 		if isConnected {
-			r.record(nil)
+			r.warnings.record(nil)
 		}
 		return false, r.warnings.clear(ctx)
 	}
 	if isUnreachable(failed.err) {
-		r.record(failed.err)
+		r.warnings.record(failed.err)
 		return true, r.warnings.health.Report(ctx, health.Item{Key: keyUnreachable, Text: "Could not reach the sync server", Detail: "", Action: nil, Severity: health.Warning})
 	}
 	if errors.As(failed.err, new(sessiondomain.RateLimitedError)) {
@@ -225,16 +224,17 @@ func (r *Round) finish(ctx context.Context, failed *failure, isConnected bool) (
 	return true, r.warnings.raiseFailed(ctx, failed.vault, failed.err)
 }
 
-func (r *Round) record(err error) {
-	if r.contact != nil {
-		r.contact.Record(err)
+func (w warnings) record(err error) {
+	if w.contact != nil {
+		w.contact.Record(err)
 	}
 }
 
-// warnings raises and clears the warnings of a failed round.
+// warnings raises and clears the warnings of a failed round, and records whether the round reached the server.
 type warnings struct {
 	health   ports.Health
 	describe func(err error) string
+	contact  Contact
 }
 
 func (w warnings) raiseFailed(ctx context.Context, vault domain.Vault, err error) error {

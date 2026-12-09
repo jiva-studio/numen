@@ -50,7 +50,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/revokebounds"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/contact"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share/readshares"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/subscription"
@@ -117,8 +116,6 @@ type Computer struct {
 	State     *State
 	Folders   *folders.ReceivedFolders
 	LazyHeavy bool
-	// Contact keeps how the last round of the computer that called the server ended.
-	Contact *contact.Contact
 
 	subscriptions  ports.Subscriptions
 	network        *link
@@ -217,7 +214,7 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 	c := &Computer{
 		Clock: clock, Server: server, Fake: fake, Client: client, Health: healthHost, Vaults: root, Host: host, Notes: host,
 		Cloud: nil, Roots: server.getRoots(), State: nil,
-		Contact: contact.New(), LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }), token: atomic.Value{}, signedIn: atomic.Pointer[chan struct{}]{},
+		LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }), token: atomic.Value{}, signedIn: atomic.Pointer[chan struct{}]{},
 		network: network, downloadsOnce: sync.Once{}, downloads: nil, retries: apply.NewRetries(), subscriptions: nil,
 		Account:        accountadapter.New(client),
 		Sessions:       serveradapter.New(serveradapter.Config{Address: server.URL, HTTP: web, Now: clock.Now}),
@@ -352,7 +349,7 @@ func (c *Computer) SyncDeps() assembly.Deps {
 			Host: c.Host, Links: c.State, Cloud: catalogSide, Challenges: c.Sessions, Forget: c.State, Health: c.NewHealth(), Random: rand.Reader, Locker: c.State, Vaults: c.Vaults,
 		},
 		VaultList: groups.VaultList{
-			Host: c.Host, State: c.State, Statuses: c.State, Crypto: c.Account, Locker: c.State, Cloud: catalogSide, Identity: c.Account, Choice: chosen{}, Contact: c.Contact,
+			Host: c.Host, State: c.State, Statuses: c.State, Crypto: c.Account, Locker: c.State, Cloud: catalogSide, Identity: c.Account,
 		},
 		Keys: groups.Keys{
 			Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Host: c.Host,
@@ -400,7 +397,7 @@ func (c *Computer) RoundDeps() round.Deps {
 	return round.Deps{
 		Pass: c.NewSyncVault(), Host: c.Host, Links: c.State, Health: c.NewHealth(),
 		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: c.getSubscriptions(), Health: c.NewHealth()}),
-		Describe: errorwire.GetText, Report: func(context.Context, domain.VaultID, error) {}, Contact: c.Contact,
+		Describe: errorwire.GetText, Report: func(context.Context, domain.VaultID, error) {},
 	}
 }
 
@@ -495,8 +492,3 @@ func (c *Computer) ClearRoots() {
 	c.Roots = nil
 	c.Cloud = c.NewCloud(c.Server.URL, c.SignIn)
 }
-
-// chosen is the choice of Numen Sync of a computer of the tests, which always chose it.
-type chosen struct{}
-
-func (chosen) Execute(context.Context) (bool, error) { return true, nil }

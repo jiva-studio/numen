@@ -20,7 +20,8 @@ type Contact interface {
 	GetFailure() error
 }
 
-// Deps are what the status reads. None of them calls the sync server.
+// Deps are what the status reads. None of them calls the sync server. Choice and Contact are optional: without Choice the
+// device counts as having chosen Numen Sync, without Contact the server counts as reachable.
 type Deps struct {
 	Identity ports.Identity
 	Choice   Choice
@@ -56,16 +57,23 @@ func (u *GetStatus) Execute(ctx context.Context) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	isChosen, err := u.deps.Choice.Execute(ctx)
+	isChosen, err := u.isChosen(ctx)
 	if err != nil {
 		return Status{}, err
 	}
-	reachable := isChosen && !errors.Is(u.deps.Contact.GetFailure(), session.ErrUnreachable)
+	reachable := isChosen && (u.deps.Contact == nil || !errors.Is(u.deps.Contact.GetFailure(), session.ErrUnreachable))
 	count, err := u.countConflicts(ctx)
 	if err != nil {
 		return Status{}, err
 	}
 	return Status{HasIdentity: true, IsChosen: isChosen, IsReachable: reachable, ConflictCount: count}, nil
+}
+
+func (u *GetStatus) isChosen(ctx context.Context) (bool, error) {
+	if u.deps.Choice == nil {
+		return true, nil
+	}
+	return u.deps.Choice.Execute(ctx)
 }
 
 func (u *GetStatus) countConflicts(ctx context.Context) (int, error) {

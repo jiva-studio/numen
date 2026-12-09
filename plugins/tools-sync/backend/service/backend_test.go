@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/service"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/contact"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/round"
 )
 
@@ -178,14 +179,29 @@ func TestGetStatus_WarnsThatThisDeviceHasNoIdentity(t *testing.T) {
 	}
 }
 
+// newContactBackend returns the backend of the computer and a pass over all its vaults, which record in one contact how
+// the last call to the server ended, as the runtime wires them.
+func newContactBackend(w *world) (*service.Backend, func(t *testing.T)) {
+	met := contact.New()
+	deps := w.c.SyncDeps()
+	deps.VaultList.Contact = met
+	pass := func(t *testing.T) {
+		t.Helper()
+		roundDeps := w.c.RoundDeps()
+		roundDeps.Contact = met
+		if _, err := round.NewRound(roundDeps).PassAll(t.Context(), true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return service.NewBackend(deps), pass
+}
+
 func TestGetStatus_ReportsAServerThatWasAwayInTheLastRound(t *testing.T) {
 	w := newWorld(t)
 	w.c.Connect(t, "Test")
 	w.server.SetDown(true)
-	backend := service.NewBackend(w.c.SyncDeps())
-	if _, err := round.NewRound(w.c.RoundDeps()).PassAll(t.Context(), true); err != nil {
-		t.Fatal(err)
-	}
+	backend, pass := newContactBackend(w)
+	pass(t)
 
 	status, err := backend.Vaults.GetStatus(t.Context(), api.GetStatusRequest{})
 	if err != nil {
@@ -200,15 +216,11 @@ func TestGetStatus_ReportsAServerThatWasAwayInTheLastRound(t *testing.T) {
 func TestGetStatus_ReportsTheServerReachableAgainAfterARoundItAnswered(t *testing.T) {
 	w := newWorld(t)
 	w.c.Connect(t, "Test")
-	backend := service.NewBackend(w.c.SyncDeps())
+	backend, pass := newContactBackend(w)
 	w.server.SetDown(true)
-	if _, err := round.NewRound(w.c.RoundDeps()).PassAll(t.Context(), true); err != nil {
-		t.Fatal(err)
-	}
+	pass(t)
 	w.server.SetDown(false)
-	if _, err := round.NewRound(w.c.RoundDeps()).PassAll(t.Context(), true); err != nil {
-		t.Fatal(err)
-	}
+	pass(t)
 
 	status, err := backend.Vaults.GetStatus(t.Context(), api.GetStatusRequest{})
 	if err != nil {

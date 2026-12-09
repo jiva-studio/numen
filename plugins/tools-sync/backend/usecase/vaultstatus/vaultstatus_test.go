@@ -124,3 +124,15 @@ func TestGetStatus_AnswersFromTheChoiceAndTheLastCall(t *testing.T) {
 		t.Errorf("choice error = %v, want boom", err)
 	}
 }
+
+func TestGetStatus_CountsADeviceWithoutChoiceOrContactAsChosenAndReachable(t *testing.T) {
+	t.Parallel()
+	statuses := &fakeStatuses{statuses: map[domain.VaultID]ports.Status{}, errs: map[domain.VaultID]error{}}
+	use := NewGetStatus(Deps{Identity: &fakeIdentity{}, Choice: nil, Contact: nil, Host: &fakeHost{}, Statuses: statuses})
+
+	got, err := use.Execute(t.Context())
+
+	if err != nil || !got.IsChosen || !got.IsReachable {
+		t.Errorf("Execute without Choice and Contact = (%+v, %v), want chosen and reachable", got, err)
+	}
+}
