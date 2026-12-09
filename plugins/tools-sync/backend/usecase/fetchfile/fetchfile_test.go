@@ -287,7 +287,7 @@ func (g *goneBlobs) OpenBlob(ctx context.Context, vault, blob []byte, from int64
 	return g.BlobReader.OpenBlob(ctx, vault, blob, from)
 }
 
-func TestFetchFile_BlobOfTheRecordGone_RefusesAHeadOfTheServerWithABadSignature(t *testing.T) {
+func TestFetchFile_BlobOfTheRecordMissing_RefusesAHeadOfTheServerWithABadSignature(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	w.WriteGuide(t, guidePath)
 	deps := w.Phone.FetchDeps()
@@ -304,7 +304,7 @@ func TestFetchFile_BlobOfTheRecordGone_RefusesAHeadOfTheServerWithABadSignature(
 	}
 }
 
-func TestFetchFile_BlobOfTheRecordGone_TakesTheHeadOfTheServer(t *testing.T) {
+func TestFetchFile_BlobOfTheRecordMissing_UsesTheHeadOfTheServer(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	want := w.WriteGuide(t, guidePath)
 	deps := w.Phone.FetchDeps()

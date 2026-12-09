@@ -535,7 +535,7 @@ func (h heldAbsentHost) GetAbsent(id domain.VaultID) ports.Absent {
 	return h.absent
 }
 
-func TestDownloadFile_Sweep_ReadsTheAbsentFilesWithoutHoldingTheDownloadsOfTheVault(t *testing.T) {
+func TestDownloadFile_Sweep_ListsTheAbsentFilesWithoutLockingTheDownloadsOfTheVault(t *testing.T) {
 	w := newWorld(t)
 	wired := w.p.B.WireDeps()
 	absent := heldAbsent{Absent: nil, reached: make(chan struct{}), release: make(chan struct{})}
