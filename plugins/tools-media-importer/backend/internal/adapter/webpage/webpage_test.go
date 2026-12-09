@@ -6,8 +6,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -103,17 +108,29 @@ func TestClientConfigurationAndBodyLimit(t *testing.T) {
 }
 
 func TestFetchRefusesAnAnswerOtherThanOK(t *testing.T) {
-	web := httptest.NewServer(http.NotFoundHandler())
-	defer web.Close()
-	if _, err := New().Fetch(t.Context(), web.URL); err == nil {
-		t.Error("Fetch of a missing page = nil error, want one")
+	pages := New()
+	pages.client = &http.Client{
+		Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusNotFound,
+				Status:     "404 Not Found",
+				Body:       http.NoBody,
+			}, nil
+		}),
+	}
+	_, err := pages.Fetch(t.Context(), "https://example.com/missing")
+	if err == nil {
+		t.Fatal("Fetch of a missing page = nil error, want one")
+	}
+	if !strings.Contains(err.Error(), "404") {
+		t.Errorf("Fetch error = %v, want it to mention 404", err)
 	}
 }
 
-func TestFollowARedirectToAnAddressOnThisMachine(t *testing.T) {
+func TestCheckRedirectAllowsHTTPAndHTTPSUpToNineHops(t *testing.T) {
 	pages := New()
 	via := make([]*http.Request, 9)
-	for _, raw := range []string{"http://127.0.0.1/secret", "http://192.168.1.10/"} {
+	for _, raw := range []string{"http://example.com/next", "https://example.com/next"} {
 		target, err := url.Parse(raw)
 		if err != nil {
 			t.Fatal(err)
@@ -127,6 +144,19 @@ func TestFollowARedirectToAnAddressOnThisMachine(t *testing.T) {
 	}
 }
 
+func TestCheckRedirectRefusesNonHTTPSchemes(t *testing.T) {
+	pages := New()
+	for _, raw := range []string{"file:///etc/passwd", "ftp://example.com/file", "gopher://example.com/"} {
+		target, err := url.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := pages.client.CheckRedirect(&http.Request{URL: target}, nil); err == nil {
+			t.Errorf("CheckRedirect(%s) = nil, want an error", raw)
+		}
+	}
+}
+
 func TestStopAfterTenRedirects(t *testing.T) {
 	target, err := url.Parse("https://example.com/next")
 	if err != nil {
@@ -134,5 +164,99 @@ func TestStopAfterTenRedirects(t *testing.T) {
 	}
 	if err := New().client.CheckRedirect(&http.Request{URL: target}, make([]*http.Request, 10)); err == nil {
 		t.Error("CheckRedirect after 10 hops = nil, want an error")
+	}
+}
+
+func TestRejectNonPublicAddress(t *testing.T) {
+	blocked := []string{
+		"127.0.0.1:80",
+		"[::1]:443",
+		"[::ffff:127.0.0.1]:80",
+		"10.0.0.1:80",
+		"172.16.0.1:80",
+		"192.168.1.1:80",
+		"[fc00::1]:443",
+		"169.254.169.254:80",
+		"[fe80::1]:443",
+		"100.64.0.1:80",
+		"0.0.0.0:80",
+		"[::]:443",
+		"224.0.0.1:80",
+		"[ff02::1]:443",
+		"255.255.255.255:80",
+		"not-a-host-port",
+		"not-an-ip:80",
+	}
+	for _, address := range blocked {
+		if err := rejectNonPublicAddress("tcp", address, nil); !errors.Is(err, ErrAddressNotPublic) {
+			t.Errorf("rejectNonPublicAddress(%q) = %v, want %v", address, err, ErrAddressNotPublic)
+		}
+	}
+
+	allowed := []string{
+		"93.184.216.34:443",
+		"[2606:2800:220:1::1]:443",
+		"[::ffff:93.184.216.34]:443",
+	}
+	for _, address := range allowed {
+		if err := rejectNonPublicAddress("tcp", address, nil); err != nil {
+			t.Errorf("rejectNonPublicAddress(%q) = %v, want nil", address, err)
+		}
+	}
+}
+
+func TestFetchRefusesDirectLoopback(t *testing.T) {
+	var hits atomic.Int32
+	inner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer inner.Close()
+
+	_, err := New().Fetch(t.Context(), inner.URL)
+	if !errors.Is(err, ErrAddressNotPublic) {
+		t.Fatalf("Fetch(%s) = %v, want %v", inner.URL, err, ErrAddressNotPublic)
+	}
+	if hits.Load() != 0 {
+		t.Errorf("loopback server was hit %d times, want 0", hits.Load())
+	}
+}
+
+func TestPageFetchRefusesARedirectToLoopback(t *testing.T) {
+	var outerHits, innerHits atomic.Int32
+	inner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		innerHits.Add(1)
+		w.Header().Set("Content-Type", "text/html")
+		if _, err := w.Write([]byte("<html><head><title>admin</title></head><body><article><p>internal secret token abc123 lives on this local service and should never leave the machine at all.</p></article></body></html>")); err != nil {
+			t.Error(err)
+		}
+	}))
+	defer inner.Close()
+
+	pages := New()
+	realTransport := pages.client.Transport
+	pages.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		if req.URL.Host == "public.example" {
+			outerHits.Add(1)
+			return &http.Response{
+				StatusCode: http.StatusFound,
+				Status:     "302 Found",
+				Header:     http.Header{"Location": []string{inner.URL + "/admin"}},
+				Body:       http.NoBody,
+				Request:    req,
+			}, nil
+		}
+		return realTransport.RoundTrip(req)
+	})
+
+	_, err := download.NewPages(pages).GetText(t.Context(), "https://public.example/x", fetch.PreferredCaptions{})
+	if !errors.Is(err, ErrAddressNotPublic) {
+		t.Fatalf("GetText through redirect to loopback = %v, want %v", err, ErrAddressNotPublic)
+	}
+	if outerHits.Load() != 1 {
+		t.Errorf("outer redirect hop was hit %d times, want 1", outerHits.Load())
+	}
+	if innerHits.Load() != 0 {
+		t.Errorf("inner loopback server was hit %d times, want 0", innerHits.Load())
 	}
 }
