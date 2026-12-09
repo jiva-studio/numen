@@ -30,7 +30,6 @@ export interface VaultList {
   readonly hasVaults: ComputedRef<boolean>
   readonly isListOpen: ComputedRef<boolean>
   readonly popup: ComputedRef<VaultListPopup>
-  /** The emoji each vault whose name starts with one is drawn with, by vault id. */
   readonly emojis: ComputedRef<ReadonlyMap<string, string>>
   readonly toggle: () => void
   readonly select: (id: string) => void
