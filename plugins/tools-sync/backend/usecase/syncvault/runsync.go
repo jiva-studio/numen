@@ -119,50 +119,59 @@ func (u *RunSync) runLoop(ctx context.Context) error {
 	}
 }
 
+// passed is what a round found: whether it failed and whether the server refused the writes of one of its passes.
+type passed struct {
+	isFailed  bool
+	isRefused bool
+}
+
 func (u *RunSync) runRound(ctx context.Context, plan schedule, woken wake) (schedule, error) {
 	isSending := plan.refusals == 0 || !u.deps.Clock.Now().Before(plan.sendAt)
 	isAll := woken.isTimer || woken.pending.IsAll
-	plan, isFailed, err := u.passWoken(ctx, plan, woken, isAll, isSending)
+	plan, result, err := u.passWoken(ctx, plan, woken, isAll, isSending)
 	if err != nil {
 		return plan, err
 	}
 	if err := u.deps.Round.RaiseLimited(ctx, u.getDueTime(plan).Sub(u.deps.Clock.Now())); err != nil {
 		return plan, err
 	}
-	return u.countRefusals(plan, isSending, isAll && !isFailed), nil
+	return u.countRefusals(plan, result.isRefused, isSending, isAll && !result.isFailed), nil
 }
 
-func (u *RunSync) passWoken(ctx context.Context, plan schedule, woken wake, isAll, isSending bool) (schedule, bool, error) {
+func (u *RunSync) passWoken(ctx context.Context, plan schedule, woken wake, isAll, isSending bool) (schedule, passed, error) {
 	if !isAll {
 		if len(woken.pending.Changed) > 0 && plan.failures > 0 {
 			plan = u.reschedule(plan, false)
 		}
-		isFailed, err := u.passNamed(ctx, woken.pending, isSending)
-		if err == nil && isFailed {
+		result, err := u.passNamed(ctx, woken.pending, isSending)
+		if err == nil && result.isFailed {
 			plan = u.reschedule(plan, true)
 		}
-		return plan, isFailed, err
+		return plan, result, err
 	}
 	u.deps.Wakes.TakeWakes(true)
 	isFailed, err := u.deps.Round.PassAll(ctx, isSending)
+	result := passed{isFailed: isFailed, isRefused: u.deps.Round.IsRefused()}
 	if err != nil {
-		return plan, isFailed, err
+		return plan, result, err
 	}
 	plan = u.reschedule(plan, isFailed)
 	if !isFailed {
 		plan.lastAll = u.deps.Clock.Now()
 	}
-	return plan, isFailed, nil
+	return plan, result, nil
 }
 
-func (u *RunSync) passNamed(ctx context.Context, pending ports.PendingWakes, isSending bool) (bool, error) {
+func (u *RunSync) passNamed(ctx context.Context, pending ports.PendingWakes, isSending bool) (passed, error) {
+	result := passed{isFailed: false, isRefused: false}
 	for _, id := range pickVaults(ctx, &u.deps, pending) {
 		isFailed, err := u.deps.Round.PassOne(ctx, id, isSending)
+		result.isFailed, result.isRefused = isFailed, result.isRefused || u.deps.Round.IsRefused()
 		if err != nil || isFailed {
-			return isFailed, err
+			return result, err
 		}
 	}
-	return false, nil
+	return result, nil
 }
 
 func pickVaults(ctx context.Context, deps *RunDeps, pending ports.PendingWakes) []domain.VaultID {
@@ -222,8 +231,7 @@ func (u *RunSync) waitRetryAfter(ctx context.Context, retryAt time.Time) error {
 	return nil
 }
 
-func (u *RunSync) countRefusals(plan schedule, isSending, isWhole bool) schedule {
-	isRefused := u.deps.Round.IsRefused()
+func (u *RunSync) countRefusals(plan schedule, isRefused, isSending, isWhole bool) schedule {
 	switch {
 	case isRefused && isSending:
 		plan.refusals++

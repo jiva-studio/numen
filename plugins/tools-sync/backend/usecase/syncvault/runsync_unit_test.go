@@ -12,6 +12,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
+	subscriptiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/round"
@@ -461,5 +462,32 @@ func TestRunSyncPassesAgainWhenTheBackoffOfRefusedWritesEndsWhileTheStreamIsOpen
 
 	if due := f.uc.getDueTime(plan); !due.Equal(plan.sendAt) {
 		t.Errorf("due with refused writes = %v, want the end of their backoff, not the safety pass", due.Sub(f.clock.Now()))
+	}
+}
+
+func TestRunSyncSendsAgainAfterTheBackoffWhenAnEarlierVaultOfANamedRoundHadItsWritesRefused(t *testing.T) {
+	f := newRunFixture()
+	f.jitter.PickFn = func(_ time.Duration) time.Duration { return 0 }
+	f.stream.isOpen = true
+	f.addVault("Notes", 4)
+	f.addVault("Journal", 4)
+	f.work.vaults["Notes"], f.work.vaults["Journal"] = true, true
+	f.pass.Run = func(_ context.Context, id domain.VaultID) error {
+		if id == "Notes" {
+			return subscriptiondomain.ErrWritesRefused
+		}
+		return nil
+	}
+	plan := f.uc.reschedule(schedule{lastAll: f.clock.Now()}, false)
+	plan.lastAll = f.clock.Now()
+	woken := wake{isTimer: false, pending: ports.PendingWakes{Changed: []domain.VaultID{"Notes", "Journal"}, Hinted: nil, IsAll: false}}
+
+	plan, err := f.uc.runRound(t.Context(), plan, woken)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if plan.refusals != 1 || !plan.sendAt.Equal(f.clock.Now().Add(time.Minute)) {
+		t.Errorf("refusals = %d, send at %v, want one refusal and the send after its backoff of a minute", plan.refusals, plan.sendAt.Sub(f.clock.Now()))
 	}
 }

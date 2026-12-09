@@ -66,7 +66,9 @@ func mountVaultMethods(service *server.API, r *runtime) {
 	mountCall(service, r, api.MethodDeleteCloudVault, vaults, (*vaultwire.Vaults).DeleteCloudVault)
 	mountCall(service, r, api.MethodPreviewConnect, vaults, (*vaultwire.Vaults).GetConnectPreview)
 	mountCall(service, r, api.MethodGetStatus, vaults, (*vaultwire.Vaults).GetStatus)
-	mountCall(service, r, api.MethodResolveDeletions, vaults, (*vaultwire.Vaults).ResolveDeletions)
+	server.Handle(service, api.MethodResolveDeletions, func(ctx context.Context, request api.ResolveDeletionsRequest) (api.ResolveDeletionsResponse, error) {
+		return handle(ctx, r, api.MethodResolveDeletions, func(b *Backend) (api.ResolveDeletionsResponse, error) { return r.resolveDeletions(ctx, b, request) })
+	})
 }
 
 func mountSubscriptionMethods(service *server.API, r *runtime) {
@@ -117,4 +119,14 @@ func mountDownloadMethods(service *server.API, r *runtime) {
 	mountCall(service, r, api.MethodFetchFile, downloads, (*downloadwire.Downloads).FetchFile)
 	mountCall(service, r, api.MethodDropDownload, downloads, (*downloadwire.Downloads).DropDownload)
 	mountCall(service, r, api.MethodGetDownloads, downloads, (*downloadwire.Downloads).GetDownloads)
+}
+
+// resolveDeletions takes the answer and asks the loop for a pass over the vault, which neither a file nor the server
+// names while the paused removals wait.
+func (r *runtime) resolveDeletions(ctx context.Context, b *Backend, request api.ResolveDeletionsRequest) (api.ResolveDeletionsResponse, error) {
+	response, err := b.Vaults.ResolveDeletions(ctx, request)
+	if err == nil {
+		r.wakes.PassVault(domain.VaultID(request.VaultID))
+	}
+	return response, err
 }
