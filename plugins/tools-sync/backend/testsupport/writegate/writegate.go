@@ -27,7 +27,7 @@ type refusal struct {
 
 // New returns a gate that lets every write through.
 func New() *Gate {
-	return &Gate{refusal: atomic.Pointer[refusal]{}, refused: atomic.Int32{}, uploads: uploads{mu: sync.Mutex{}, gathering: nil, refusedPart: "", mostAtOnce: 0}}
+	return &Gate{refusal: atomic.Pointer[refusal]{}, refused: atomic.Int32{}, uploads: uploads{mu: sync.Mutex{}, group: nil, refusedPart: "", mostAtOnce: 0}}
 }
 
 // Restrict refuses every write as the server refuses the writes of an account the operator restricted to reading, with the reason code.

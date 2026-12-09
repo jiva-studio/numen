@@ -449,7 +449,7 @@ func (w *world) writeEntries(t *testing.T, entries []transfer.UploadEntry) {
 	}
 }
 
-func TestUploadFile_SkipsThePartsTheServerHoldsBeyondTheState(t *testing.T) {
+func TestUploadFile_SendsOnlyMissingPartsWhenTheStateIsBehindTheServer(t *testing.T) {
 	w := newWorld(t)
 	source := w.newSource("Videos/Trip.bin", 6)
 	fileID := newFileID(t)

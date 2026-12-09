@@ -13,12 +13,12 @@ import (
 // uploads so that the uploads the computer runs at once reach the bucket at once.
 type uploads struct {
 	mu          sync.Mutex
-	gathering   *gathering
+	group       *putGroup
 	refusedPart string
 	mostAtOnce  int
 }
 
-type gathering struct {
+type putGroup struct {
 	want    int
 	arrived int
 	open    chan struct{}
@@ -38,10 +38,10 @@ func (g *Gate) RefuseUploadOfPart(part int) {
 func (g *Gate) GatherUploads(n int) {
 	g.uploads.mu.Lock()
 	defer g.uploads.mu.Unlock()
-	g.uploads.gathering = &gathering{want: n, arrived: 0, open: make(chan struct{})}
+	g.uploads.group = &putGroup{want: n, arrived: 0, open: make(chan struct{})}
 }
 
-// GetMostUploadsAtOnce returns the most uploads that waited together at a gathering.
+// GetMostUploadsAtOnce returns the most uploads that waited together in a group.
 func (g *Gate) GetMostUploadsAtOnce() int {
 	g.uploads.mu.Lock()
 	defer g.uploads.mu.Unlock()
@@ -51,7 +51,7 @@ func (g *Gate) GetMostUploadsAtOnce() int {
 func (u *uploads) answer(r *http.Request) (*http.Response, bool, error) {
 	u.mu.Lock()
 	isRefused := u.refusedPart != "" && r.URL.Query().Get("partNumber") == u.refusedPart
-	current := u.gathering
+	current := u.group
 	if !isRefused && current != nil {
 		current.arrived++
 		u.mostAtOnce = max(u.mostAtOnce, current.arrived)
@@ -74,7 +74,7 @@ func (u *uploads) answer(r *http.Request) (*http.Response, bool, error) {
 	return nil, false, nil
 }
 
-func (u *uploads) wait(current *gathering) {
+func (u *uploads) wait(current *putGroup) {
 	select {
 	case <-current.open:
 	case <-time.After(time.Second):
@@ -84,9 +84,9 @@ func (u *uploads) wait(current *gathering) {
 	}
 }
 
-func (u *uploads) open(current *gathering) {
-	if u.gathering == current {
+func (u *uploads) open(current *putGroup) {
+	if u.group == current {
 		close(current.open)
-		u.gathering = nil
+		u.group = nil
 	}
 }
