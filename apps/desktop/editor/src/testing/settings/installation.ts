@@ -62,6 +62,7 @@ const PLUGIN_KEYS = [
   'getSettingsViews',
   'getIdentityViews',
   'getSlotGroups',
+  'getAudits',
 ]
 const FILES_KEYS = ['getPluginData', 'deletePluginData', 'getReadme']
 const HEALTH_KEYS = ['items', 'canRunCommand', 'runCommand']
@@ -107,6 +108,7 @@ export const createInstallation = (overrides: InstallationOverrides = {}): Insta
     },
     getSettingsViews: () => new Map(),
     getIdentityViews: () => [],
+    getAudits: () => Promise.resolve([]),
     files: {
       getPluginData: () => Promise.resolve(0),
       deletePluginData: () => Promise.resolve(''),

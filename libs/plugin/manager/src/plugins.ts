@@ -55,7 +55,7 @@ export interface PluginRevocation {
 
 /**
  * One plugin a catalog describes, as the manager lists it. `auditStatus` and `provenance` are those
- * of `version`; `audits` are the code audits of the plugin, of any version, newest first.
+ * of `version`.
  */
 export interface PluginListing {
   readonly id: string
@@ -69,14 +69,13 @@ export interface PluginListing {
   readonly isOfficial?: boolean
   readonly provenance?: PluginProvenance | null
   readonly auditStatus?: PluginAuditStatus | null
-  readonly audits?: readonly PluginAudit[]
 }
 
 /**
  * One plugin as the manager lists it: what the host reports of a plugin it knows, and what the
  * catalog declares of it. A plugin the catalog offers and the host does not know has no `info`.
  * The audit, the provenance and the revocation are those of `version`: the installed version where
- * the plugin is installed. `audits` are the code audits of the plugin, of any version, newest first.
+ * the plugin is installed.
  */
 export interface ManagedPlugin {
   readonly id: string
@@ -91,7 +90,6 @@ export interface ManagedPlugin {
   readonly provenance?: PluginProvenance | null
   readonly auditStatus?: PluginAuditStatus | null
   readonly revocationReason?: string | null
-  readonly audits?: readonly PluginAudit[]
 }
 
 /** Whether the host has the plugin on disk. */
@@ -146,7 +144,6 @@ const createInstalledPlugin = (
     provenance: sameVersion?.provenance ?? null,
     auditStatus: sameVersion?.auditStatus ?? null,
     revocationReason: findRevocationReason(revocations, info.id, info.version),
-    audits: listing?.audits ?? [],
     info,
   }
 }
@@ -166,7 +163,6 @@ const createAvailablePlugin = (
   provenance: listing.provenance ?? null,
   auditStatus: listing.auditStatus ?? null,
   revocationReason: findRevocationReason(revocations, listing.id, listing.version),
-  audits: listing.audits ?? [],
   info: undefined,
 })
 

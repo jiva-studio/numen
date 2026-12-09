@@ -179,7 +179,7 @@ function onRunAction(key: string): void {
 
       <PluginAudit
         v-if="activeTab === 'audit'"
-        :audits="props.plugin.audits ?? []"
+        :audits="props.audits ?? []"
         :version="props.plugin.version"
       />
 

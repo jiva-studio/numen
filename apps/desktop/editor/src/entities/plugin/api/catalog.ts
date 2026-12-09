@@ -11,38 +11,6 @@ type AuditStatus = NonNullable<CatalogEntry['auditStatus']>
 const isAuditStatus = (value: string): value is AuditStatus =>
   value === 'pass' || value === 'warn' || value === 'fail'
 
-type CatalogAudit = NonNullable<CatalogEntry['audits']>[number]
-type AuditSeverity = CatalogAudit['findings'][number]['severity']
-
-const getAuditSeverity = (value: string): AuditSeverity =>
-  value === 'critical' || value === 'warning' ? value : 'info'
-
-const getAudits = (entry: CatalogEntryMessage): readonly CatalogAudit[] =>
-  entry.audits.flatMap((audit) =>
-    isAuditStatus(audit.status)
-      ? [
-          {
-            version: audit.version,
-            commit: audit.commit,
-            auditedAt: audit.auditedAt,
-            status: audit.status,
-            reviewer: audit.reviewer,
-            summary: audit.summary,
-            charsRead: Number(audit.charsRead),
-            charsTotal: Number(audit.charsTotal),
-            findings: audit.findings.map((finding) => ({
-              severity: getAuditSeverity(finding.severity),
-              rule: finding.rule,
-              file: finding.file,
-              line: finding.line > 0 ? finding.line : null,
-              message: finding.message,
-              explanation: finding.explanation,
-            })),
-          },
-        ]
-      : [],
-  )
-
 interface RevocationMessage {
   readonly id: string
   readonly version: string
@@ -77,7 +45,6 @@ const createEntry = (
   isAvailable: entry.state === CATALOG_STATE.AVAILABLE,
   auditStatus: isAuditStatus(entry.auditStatus) ? entry.auditStatus : null,
   provenance: getProvenance(entry),
-  audits: getAudits(entry),
   revocations: revocations
     .filter((one) => one.id === entry.id)
     .map((one) => ({ version: one.version, reason: one.reason })),

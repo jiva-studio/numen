@@ -18,6 +18,9 @@ service CatalogService {
   // enabled or not. A plugin that is not installed, or whose folder holds none, answers an empty text. No plugin
   // is started.
   rpc GetCatalogReadme(GetCatalogReadmeRequest) returns (GetCatalogReadmeResponse);
+  // ListCatalogAudits lists the code audits of a plugin that the public registry publishes, of any
+  // version, newest first, a page at a time. A plugin no source lists has none.
+  rpc ListCatalogAudits(ListCatalogAuditsRequest) returns (ListCatalogAuditsResponse);
 }
 
 // CatalogState is the status of a plugin in the application.
@@ -59,9 +62,6 @@ message CatalogEntry {
   string audit_status = 11;
   // provenance is the verified build of this version, absent where the registry publishes none.
   CatalogProvenance provenance = 12;
-  // audits are the code audits of the plugin the public registry publishes, of any version, newest
-  // first.
-  repeated CatalogAudit audits = 13;
 }
 
 // CatalogAudit is one automated code audit of a plugin version. status is pass, warn or fail;
@@ -141,6 +141,20 @@ message GetCatalogReadmeRequest {
 message GetCatalogReadmeResponse {
   // The text of README.md, empty where there is none.
   string text = 1;
+}
+
+message ListCatalogAuditsRequest {
+  string id = 1;
+  // page_size is the number of audits of a page: 0 reads 20, and 100 is the most.
+  int32 page_size = 2;
+  // page_token is the next_page_token of the page before, empty for the first.
+  string page_token = 3;
+}
+
+message ListCatalogAuditsResponse {
+  repeated CatalogAudit audits = 1;
+  // next_page_token reads the next page; empty after the last.
+  string next_page_token = 2;
 }
 
 message FindCatalogEntryByTabKindRequest {

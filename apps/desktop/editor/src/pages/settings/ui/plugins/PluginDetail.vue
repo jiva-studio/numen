@@ -10,6 +10,7 @@ import { getPluginPictureRoot } from '@/entities/plugin'
 import type { JsonValue } from '@/shared/api/json'
 import { usePluginDetail, usePluginSwitch } from '../../model/usePluginDetail'
 import { useProcessDetails } from '../../model/useProcessDetails'
+import { usePluginAudits } from '../../model/usePluginAudits'
 import {
   usePluginFields,
   PluginSettings,
@@ -56,6 +57,10 @@ const {
   deleteData,
 } = usePluginDetail(detailDeps)
 const { isEnabled, isPending, setEnabled, retry } = usePluginSwitch(detailDeps)
+const audits = usePluginAudits(
+  () => props.plugin.id,
+  (pluginId) => props.manager.getAudits(pluginId),
+)
 const { details: processDetails } = useProcessDetails(
   () => props.plugin.id,
   () => props.manager.processes,
@@ -109,6 +114,7 @@ function onRunAction(key: string): void {
     :is-enabled="isEnabled"
     :is-pending="isPending"
     :readme="readme"
+    :audits="audits"
     :data-file-count="fileCount"
     :problem="deleteProblem"
     :can-install="false"

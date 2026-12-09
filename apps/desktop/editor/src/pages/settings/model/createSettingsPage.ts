@@ -24,6 +24,7 @@ import {
   PLUGIN_FAILURE_WORDS,
   useCatalogEntries,
   type CatalogReader,
+  type AuditReader,
   type ReadmeReader,
   type PluginHealthItem,
 } from '@/entities/plugin'
@@ -54,6 +55,7 @@ interface SettingsPageApi {
   readonly processes: InstallationPlugin['processes']
   readonly listCatalog: CatalogReader
   readonly readReadme: ReadmeReader
+  readonly readAudits: AuditReader
   readonly listRowOptions: ConnectionApi['listRowOptions']
 }
 
@@ -95,7 +97,7 @@ interface InstallationSettingsDeps {
 }
 
 interface InstallationPluginDeps {
-  api: Pick<SettingsPageApi, 'settings' | 'readReadme' | 'processes'>
+  api: Pick<SettingsPageApi, 'settings' | 'readReadme' | 'readAudits' | 'processes'>
   rest: SettingsStore
   retry: ReturnType<typeof createPluginRetry>
   getSettingsViews: InstallationPlugin['getSettingsViews']
@@ -212,7 +214,7 @@ function createInstallationPlugin(
   deps: Omit<InstallationPluginDeps, 'getSettingsViews' | 'getSlotGroups'>,
 ) {
   const { api, rest, retry, catalogEntries, reportError } = deps
-  const { settings, readReadme, processes } = api
+  const { settings, readReadme, readAudits, processes } = api
   return {
     catalog: catalogEntries,
     processes,
@@ -230,6 +232,7 @@ function createInstallationPlugin(
       }
     },
     files: createInstallationPluginFiles(settings, readReadme),
+    getAudits: readAudits,
     plugins: rest.state.plugins,
   }
 }

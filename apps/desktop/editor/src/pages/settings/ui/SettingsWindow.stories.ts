@@ -13,7 +13,8 @@ import { computed, ref, shallowReactive, type Component } from 'vue'
 
 import type { Installation } from '../types'
 import SettingsTab from './SettingsTab.vue'
-import type { CatalogEntry, PluginHealthItem } from '@/entities/plugin'
+import type { PluginAudit } from '@numen/plugin-manager'
+import type { PluginHealthItem } from '@/entities/plugin'
 import type { PluginInfo, SettingEdit } from '@/entities/settings'
 import type { JsonValue } from '@/shared/api/json'
 import { SETTINGS } from '@/entities/tab'
@@ -145,14 +146,15 @@ const withShownSettings = (plugin: PluginInfo): PluginInfo => {
 }
 
 const createShippedInstallation = (
-  catalog: readonly CatalogEntry[] = SHIPPED_CATALOG,
+  getAudits: Installation['plugin']['getAudits'] = () => Promise.resolve([]),
 ): Installation =>
   createInstallation({
     getSetting: readValue,
     write: writeValues,
     app: APP_SETTINGS,
     plugins: computed<readonly PluginInfo[]>(() => SHIPPED_PLUGINS.map(withShownSettings)),
-    catalog: ref(catalog),
+    catalog: ref(SHIPPED_CATALOG),
+    getAudits,
     getReadme: (pluginId) => Promise.resolve(SHIPPED_READMES[pluginId] ?? ''),
     getPluginData: () => Promise.resolve(42),
     items: ref(HEALTH),
@@ -280,9 +282,7 @@ const AUDITED_PLUGIN = 'md.numen.agents.claude'
 
 const AUDITED_VERSION = SHIPPED_CATALOG.find((one) => one.id === AUDITED_PLUGIN)?.version ?? '1.0.0'
 
-type CatalogAudit = NonNullable<CatalogEntry['audits']>[number]
-
-const createAudits = (version: string): readonly CatalogAudit[] => [
+const createAudits = (version: string): readonly PluginAudit[] => [
   {
     version,
     commit: '4f0c2a9e1b',
@@ -316,12 +316,15 @@ const createAudits = (version: string): readonly CatalogAudit[] => [
   },
 ]
 
-const drawCodeAudit = (catalog: readonly CatalogEntry[]) => ({
+const drawCodeAudit = (audits: readonly PluginAudit[]) => ({
   components: { SettingsTab },
   setup: () => ({
-    state: createSettingsState(createShippedInstallation(catalog), {
-      initialPluginId: ref(AUDITED_PLUGIN),
-    }),
+    state: createSettingsState(
+      createShippedInstallation((pluginId) =>
+        Promise.resolve(pluginId === AUDITED_PLUGIN ? audits : []),
+      ),
+      { initialPluginId: ref(AUDITED_PLUGIN) },
+    ),
   }),
   template: `
     <div class="numen" style="block-size: 40rem; background: var(--numen-surface)">
@@ -330,22 +333,19 @@ const drawCodeAudit = (catalog: readonly CatalogEntry[]) => ({
   `,
 })
 
-const withAudits = (audits: readonly CatalogAudit[]): readonly CatalogEntry[] =>
-  SHIPPED_CATALOG.map((one) => (one.id === AUDITED_PLUGIN ? { ...one, audits } : one))
-
 /**
  * The Code audit tab of a plugin whose version is audited: the result, the version, the day, the
  * commit, the model and the share of the code read, the summary, and the findings and the earlier
  * audits folded away until opened.
  */
 export const SettingsCodeAuditOfAPlugin: Story = {
-  render: () => drawCodeAudit(withAudits(createAudits(AUDITED_VERSION))),
+  render: () => drawCodeAudit(createAudits(AUDITED_VERSION)),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(await canvas.findByRole('tab', { name: 'Code audit' }))
     const panel = canvas.getByRole('tabpanel')
 
-    await expect(within(panel).getByText('Passed')).toBeVisible()
+    await expect(await within(panel).findByText('Passed')).toBeVisible()
     await expect(within(panel).getByText(`Version ${AUDITED_VERSION}`)).toBeVisible()
     await expect(within(panel).getByText('Commit 4f0c2a9')).toBeVisible()
     await expect(within(panel).getByText('Read 75% of the code')).toBeVisible()
@@ -361,14 +361,14 @@ export const SettingsCodeAuditOfAPlugin: Story = {
 
 /** The Code audit tab of a plugin whose version is not audited yet: it shows the latest audit. */
 export const SettingsCodeAuditOfAVersionNotAuditedYet: Story = {
-  render: () => drawCodeAudit(withAudits(createAudits('2026.1.2').slice(0, 1))),
+  render: () => drawCodeAudit(createAudits('2026.1.2').slice(0, 1)),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(await canvas.findByRole('tab', { name: 'Code audit' }))
     const panel = canvas.getByRole('tabpanel')
 
     await expect(
-      within(panel).getByText(
+      await within(panel).findByText(
         `Version ${AUDITED_VERSION} is not audited yet. The latest audit is of version 2026.1.2.`,
       ),
     ).toBeVisible()

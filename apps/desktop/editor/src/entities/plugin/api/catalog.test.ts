@@ -57,7 +57,6 @@ describe('the entries of the catalog', () => {
             isAvailable: false,
             auditStatus: null,
             provenance: null,
-            audits: [],
             revocations: [],
           },
           {
@@ -71,7 +70,6 @@ describe('the entries of the catalog', () => {
             isAvailable: true,
             auditStatus: null,
             provenance: null,
-            audits: [],
             revocations: [],
           },
           {
@@ -85,7 +83,6 @@ describe('the entries of the catalog', () => {
             isAvailable: false,
             auditStatus: null,
             provenance: null,
-            audits: [],
             revocations: [],
           },
         ],
@@ -156,82 +153,6 @@ describe('the entries of the catalog', () => {
     expect(notes?.auditStatus).toBeNull()
     expect(notes?.provenance).toBeNull()
     expect(notes?.revocations).toStrictEqual([])
-  })
-
-  it('carry the code audits of their plugin and leave out an audit of an unknown result', async () => {
-    const audit = {
-      version: '2.0.0',
-      commit: '4f0c2a9',
-      auditedAt: '2026-12-05T10:00:00Z',
-      status: 'warn',
-      reviewer: 'Example Model',
-      summary: 'Sends book titles to a server.',
-      charsRead: 3000n,
-      charsTotal: 4000n,
-      findings: [
-        {
-          severity: 'warning',
-          rule: 'network',
-          file: 'backend/send.go',
-          line: 12,
-          message: 'Posts titles.',
-          explanation: 'The address is fixed.',
-        },
-        {
-          severity: 'unknown',
-          rule: '',
-          file: 'manifest.json',
-          line: 0,
-          message: 'Asks to read the vault.',
-          explanation: '',
-        },
-      ],
-    }
-    const { listCatalog } = createAnsweredApi({
-      pluginCatalog: {
-        listCatalog: () => ({
-          entries: [
-            createMockCatalogEntry('org.example.pdf', {
-              audits: [audit, { ...audit, version: '1.0.0', status: 'skipped', findings: [] }],
-            }),
-          ],
-        }),
-      },
-    }).plugins
-
-    const answer = await listCatalog()
-
-    if (!answer.ok) throw new Error(answer.error)
-    expect(answer.value.entries[0]?.audits).toStrictEqual([
-      {
-        version: '2.0.0',
-        commit: '4f0c2a9',
-        auditedAt: '2026-12-05T10:00:00Z',
-        status: 'warn',
-        reviewer: 'Example Model',
-        summary: 'Sends book titles to a server.',
-        charsRead: 3000,
-        charsTotal: 4000,
-        findings: [
-          {
-            severity: 'warning',
-            rule: 'network',
-            file: 'backend/send.go',
-            line: 12,
-            message: 'Posts titles.',
-            explanation: 'The address is fixed.',
-          },
-          {
-            severity: 'info',
-            rule: '',
-            file: 'manifest.json',
-            line: null,
-            message: 'Asks to read the vault.',
-            explanation: '',
-          },
-        ],
-      },
-    ])
   })
 
   it('name the sources that could not be read', async () => {

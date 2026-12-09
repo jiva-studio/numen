@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/catalog.proto.
  */
 export const file_numen_v1_catalog: GenFile = /*@__PURE__*/
-  fileDesc("ChZudW1lbi92MS9jYXRhbG9nLnByb3RvEghudW1lbi52MSKVAwoMQ2F0YWxvZ0VudHJ5EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIQCghjYXRlZ29yeRgFIAEoCRIyCgtjb250cmlidXRlcxgGIAEoCzIdLm51bWVuLnYxLk1hbmlmZXN0Q29udHJpYnV0ZXMSDgoGc291cmNlGAcgASgJEiUKBXN0YXRlGAggASgOMhYubnVtZW4udjEuQ2F0YWxvZ1N0YXRlEjkKD2luY29tcGF0aWJpbGl0eRgJIAEoDjIgLm51bWVuLnYxLkNhdGFsb2dJbmNvbXBhdGliaWxpdHkSHgoWaW5jb21wYXRpYmlsaXR5X2RldGFpbBgKIAEoCRIUCgxhdWRpdF9zdGF0dXMYCyABKAkSLwoKcHJvdmVuYW5jZRgMIAEoCzIbLm51bWVuLnYxLkNhdGFsb2dQcm92ZW5hbmNlEiYKBmF1ZGl0cxgNIAMoCzIWLm51bWVuLnYxLkNhdGFsb2dBdWRpdCLQAQoMQ2F0YWxvZ0F1ZGl0Eg8KB3ZlcnNpb24YASABKAkSDgoGY29tbWl0GAIgASgJEhIKCmF1ZGl0ZWRfYXQYAyABKAkSDgoGc3RhdHVzGAQgASgJEhAKCHJldmlld2VyGAUgASgJEg8KB3N1bW1hcnkYBiABKAkSEgoKY2hhcnNfcmVhZBgHIAEoAxITCgtjaGFyc190b3RhbBgIIAEoAxIvCghmaW5kaW5ncxgJIAMoCzIdLm51bWVuLnYxLkNhdGFsb2dBdWRpdEZpbmRpbmcidwoTQ2F0YWxvZ0F1ZGl0RmluZGluZxIQCghzZXZlcml0eRgBIAEoCRIMCgRydWxlGAIgASgJEgwKBGZpbGUYAyABKAkSDAoEbGluZRgEIAEoBRIPCgdtZXNzYWdlGAUgASgJEhMKC2V4cGxhbmF0aW9uGAYgASgJIkgKEUNhdGFsb2dQcm92ZW5hbmNlEg4KBmNvbW1pdBgBIAEoCRISCgpjb21taXRfdXJsGAIgASgJEg8KB3J1bl91cmwYAyABKAkiQAoRQ2F0YWxvZ1Jldm9jYXRpb24SCgoCaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoCRIOCgZyZWFzb24YAyABKAkiNQoSQ2F0YWxvZ1NvdXJjZUVycm9yEg4KBnNvdXJjZRgBIAEoCRIPCgdtZXNzYWdlGAIgASgJIhQKEkxpc3RDYXRhbG9nUmVxdWVzdCKlAQoTTGlzdENhdGFsb2dSZXNwb25zZRInCgdlbnRyaWVzGAEgAygLMhYubnVtZW4udjEuQ2F0YWxvZ0VudHJ5EjMKDXNvdXJjZV9lcnJvcnMYAiADKAsyHC5udW1lbi52MS5DYXRhbG9nU291cmNlRXJyb3ISMAoLcmV2b2NhdGlvbnMYAyADKAsyGy5udW1lbi52MS5DYXRhbG9nUmV2b2NhdGlvbiIkChZHZXRDYXRhbG9nRW50cnlSZXF1ZXN0EgoKAmlkGAEgASgJIpkBChdHZXRDYXRhbG9nRW50cnlSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIlCgVlbnRyeRgCIAEoCzIWLm51bWVuLnYxLkNhdGFsb2dFbnRyeRIzCg1zb3VyY2VfZXJyb3JzGAMgAygLMhwubnVtZW4udjEuQ2F0YWxvZ1NvdXJjZUVycm9yIiUKF0dldENhdGFsb2dSZWFkbWVSZXF1ZXN0EgoKAmlkGAEgASgJIigKGEdldENhdGFsb2dSZWFkbWVSZXNwb25zZRIMCgR0ZXh0GAEgASgJIjAKIEZpbmRDYXRhbG9nRW50cnlCeVRhYktpbmRSZXF1ZXN0EgwKBGtpbmQYASABKAkiowEKIUZpbmRDYXRhbG9nRW50cnlCeVRhYktpbmRSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIlCgVlbnRyeRgCIAEoCzIWLm51bWVuLnYxLkNhdGFsb2dFbnRyeRIzCg1zb3VyY2VfZXJyb3JzGAMgAygLMhwubnVtZW4udjEuQ2F0YWxvZ1NvdXJjZUVycm9yKoMBCgxDYXRhbG9nU3RhdGUSHQoZQ0FUQUxPR19TVEFURV9VTlNQRUNJRklFRBAAEhsKF0NBVEFMT0dfU1RBVEVfSU5TVEFMTEVEEAESGgoWQ0FUQUxPR19TVEFURV9ESVNBQkxFRBACEhsKF0NBVEFMT0dfU1RBVEVfQVZBSUxBQkxFEAMqiwEKFkNhdGFsb2dJbmNvbXBhdGliaWxpdHkSJwojQ0FUQUxPR19JTkNPTVBBVElCSUxJVFlfVU5TUEVDSUZJRUQQABIiCh5DQVRBTE9HX0lOQ09NUEFUSUJJTElUWV9UQVJHRVQQARIkCiBDQVRBTE9HX0lOQ09NUEFUSUJJTElUWV9QUk9UT0NPTBACMoUDCg5DYXRhbG9nU2VydmljZRJKCgtMaXN0Q2F0YWxvZxIcLm51bWVuLnYxLkxpc3RDYXRhbG9nUmVxdWVzdBodLm51bWVuLnYxLkxpc3RDYXRhbG9nUmVzcG9uc2USVgoPR2V0Q2F0YWxvZ0VudHJ5EiAubnVtZW4udjEuR2V0Q2F0YWxvZ0VudHJ5UmVxdWVzdBohLm51bWVuLnYxLkdldENhdGFsb2dFbnRyeVJlc3BvbnNlEnQKGUZpbmRDYXRhbG9nRW50cnlCeVRhYktpbmQSKi5udW1lbi52MS5GaW5kQ2F0YWxvZ0VudHJ5QnlUYWJLaW5kUmVxdWVzdBorLm51bWVuLnYxLkZpbmRDYXRhbG9nRW50cnlCeVRhYktpbmRSZXNwb25zZRJZChBHZXRDYXRhbG9nUmVhZG1lEiEubnVtZW4udjEuR2V0Q2F0YWxvZ1JlYWRtZVJlcXVlc3QaIi5udW1lbi52MS5HZXRDYXRhbG9nUmVhZG1lUmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_numen_v1_manifest, file_numen_v1_shared]);
+  fileDesc("ChZudW1lbi92MS9jYXRhbG9nLnByb3RvEghudW1lbi52MSLtAgoMQ2F0YWxvZ0VudHJ5EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIQCghjYXRlZ29yeRgFIAEoCRIyCgtjb250cmlidXRlcxgGIAEoCzIdLm51bWVuLnYxLk1hbmlmZXN0Q29udHJpYnV0ZXMSDgoGc291cmNlGAcgASgJEiUKBXN0YXRlGAggASgOMhYubnVtZW4udjEuQ2F0YWxvZ1N0YXRlEjkKD2luY29tcGF0aWJpbGl0eRgJIAEoDjIgLm51bWVuLnYxLkNhdGFsb2dJbmNvbXBhdGliaWxpdHkSHgoWaW5jb21wYXRpYmlsaXR5X2RldGFpbBgKIAEoCRIUCgxhdWRpdF9zdGF0dXMYCyABKAkSLwoKcHJvdmVuYW5jZRgMIAEoCzIbLm51bWVuLnYxLkNhdGFsb2dQcm92ZW5hbmNlItABCgxDYXRhbG9nQXVkaXQSDwoHdmVyc2lvbhgBIAEoCRIOCgZjb21taXQYAiABKAkSEgoKYXVkaXRlZF9hdBgDIAEoCRIOCgZzdGF0dXMYBCABKAkSEAoIcmV2aWV3ZXIYBSABKAkSDwoHc3VtbWFyeRgGIAEoCRISCgpjaGFyc19yZWFkGAcgASgDEhMKC2NoYXJzX3RvdGFsGAggASgDEi8KCGZpbmRpbmdzGAkgAygLMh0ubnVtZW4udjEuQ2F0YWxvZ0F1ZGl0RmluZGluZyJ3ChNDYXRhbG9nQXVkaXRGaW5kaW5nEhAKCHNldmVyaXR5GAEgASgJEgwKBHJ1bGUYAiABKAkSDAoEZmlsZRgDIAEoCRIMCgRsaW5lGAQgASgFEg8KB21lc3NhZ2UYBSABKAkSEwoLZXhwbGFuYXRpb24YBiABKAkiSAoRQ2F0YWxvZ1Byb3ZlbmFuY2USDgoGY29tbWl0GAEgASgJEhIKCmNvbW1pdF91cmwYAiABKAkSDwoHcnVuX3VybBgDIAEoCSJAChFDYXRhbG9nUmV2b2NhdGlvbhIKCgJpZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgJEg4KBnJlYXNvbhgDIAEoCSI1ChJDYXRhbG9nU291cmNlRXJyb3ISDgoGc291cmNlGAEgASgJEg8KB21lc3NhZ2UYAiABKAkiFAoSTGlzdENhdGFsb2dSZXF1ZXN0IqUBChNMaXN0Q2F0YWxvZ1Jlc3BvbnNlEicKB2VudHJpZXMYASADKAsyFi5udW1lbi52MS5DYXRhbG9nRW50cnkSMwoNc291cmNlX2Vycm9ycxgCIAMoCzIcLm51bWVuLnYxLkNhdGFsb2dTb3VyY2VFcnJvchIwCgtyZXZvY2F0aW9ucxgDIAMoCzIbLm51bWVuLnYxLkNhdGFsb2dSZXZvY2F0aW9uIiQKFkdldENhdGFsb2dFbnRyeVJlcXVlc3QSCgoCaWQYASABKAkimQEKF0dldENhdGFsb2dFbnRyeVJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEiUKBWVudHJ5GAIgASgLMhYubnVtZW4udjEuQ2F0YWxvZ0VudHJ5EjMKDXNvdXJjZV9lcnJvcnMYAyADKAsyHC5udW1lbi52MS5DYXRhbG9nU291cmNlRXJyb3IiJQoXR2V0Q2F0YWxvZ1JlYWRtZVJlcXVlc3QSCgoCaWQYASABKAkiKAoYR2V0Q2F0YWxvZ1JlYWRtZVJlc3BvbnNlEgwKBHRleHQYASABKAkiTQoYTGlzdENhdGFsb2dBdWRpdHNSZXF1ZXN0EgoKAmlkGAEgASgJEhEKCXBhZ2Vfc2l6ZRgCIAEoBRISCgpwYWdlX3Rva2VuGAMgASgJIlwKGUxpc3RDYXRhbG9nQXVkaXRzUmVzcG9uc2USJgoGYXVkaXRzGAEgAygLMhYubnVtZW4udjEuQ2F0YWxvZ0F1ZGl0EhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSIwCiBGaW5kQ2F0YWxvZ0VudHJ5QnlUYWJLaW5kUmVxdWVzdBIMCgRraW5kGAEgASgJIqMBCiFGaW5kQ2F0YWxvZ0VudHJ5QnlUYWJLaW5kUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSJQoFZW50cnkYAiABKAsyFi5udW1lbi52MS5DYXRhbG9nRW50cnkSMwoNc291cmNlX2Vycm9ycxgDIAMoCzIcLm51bWVuLnYxLkNhdGFsb2dTb3VyY2VFcnJvciqDAQoMQ2F0YWxvZ1N0YXRlEh0KGUNBVEFMT0dfU1RBVEVfVU5TUEVDSUZJRUQQABIbChdDQVRBTE9HX1NUQVRFX0lOU1RBTExFRBABEhoKFkNBVEFMT0dfU1RBVEVfRElTQUJMRUQQAhIbChdDQVRBTE9HX1NUQVRFX0FWQUlMQUJMRRADKosBChZDYXRhbG9nSW5jb21wYXRpYmlsaXR5EicKI0NBVEFMT0dfSU5DT01QQVRJQklMSVRZX1VOU1BFQ0lGSUVEEAASIgoeQ0FUQUxPR19JTkNPTVBBVElCSUxJVFlfVEFSR0VUEAESJAogQ0FUQUxPR19JTkNPTVBBVElCSUxJVFlfUFJPVE9DT0wQAjLjAwoOQ2F0YWxvZ1NlcnZpY2USSgoLTGlzdENhdGFsb2cSHC5udW1lbi52MS5MaXN0Q2F0YWxvZ1JlcXVlc3QaHS5udW1lbi52MS5MaXN0Q2F0YWxvZ1Jlc3BvbnNlElYKD0dldENhdGFsb2dFbnRyeRIgLm51bWVuLnYxLkdldENhdGFsb2dFbnRyeVJlcXVlc3QaIS5udW1lbi52MS5HZXRDYXRhbG9nRW50cnlSZXNwb25zZRJ0ChlGaW5kQ2F0YWxvZ0VudHJ5QnlUYWJLaW5kEioubnVtZW4udjEuRmluZENhdGFsb2dFbnRyeUJ5VGFiS2luZFJlcXVlc3QaKy5udW1lbi52MS5GaW5kQ2F0YWxvZ0VudHJ5QnlUYWJLaW5kUmVzcG9uc2USWQoQR2V0Q2F0YWxvZ1JlYWRtZRIhLm51bWVuLnYxLkdldENhdGFsb2dSZWFkbWVSZXF1ZXN0GiIubnVtZW4udjEuR2V0Q2F0YWxvZ1JlYWRtZVJlc3BvbnNlElwKEUxpc3RDYXRhbG9nQXVkaXRzEiIubnVtZW4udjEuTGlzdENhdGFsb2dBdWRpdHNSZXF1ZXN0GiMubnVtZW4udjEuTGlzdENhdGFsb2dBdWRpdHNSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_manifest, file_numen_v1_shared]);
 
 /**
  * CatalogEntry is one plugin as the catalog knows it.
@@ -89,14 +89,6 @@ export type CatalogEntry = Message<"numen.v1.CatalogEntry"> & {
    * @generated from field: numen.v1.CatalogProvenance provenance = 12;
    */
   provenance?: CatalogProvenance | undefined;
-
-  /**
-   * audits are the code audits of the plugin the public registry publishes, of any version, newest
-   * first.
-   *
-   * @generated from field: repeated numen.v1.CatalogAudit audits = 13;
-   */
-  audits: CatalogAudit[];
 };
 
 /**
@@ -423,6 +415,61 @@ export const GetCatalogReadmeResponseSchema: GenMessage<GetCatalogReadmeResponse
   messageDesc(file_numen_v1_catalog, 11);
 
 /**
+ * @generated from message numen.v1.ListCatalogAuditsRequest
+ */
+export type ListCatalogAuditsRequest = Message<"numen.v1.ListCatalogAuditsRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * page_size is the number of audits of a page: 0 reads 20, and 100 is the most.
+   *
+   * @generated from field: int32 page_size = 2;
+   */
+  pageSize: number;
+
+  /**
+   * page_token is the next_page_token of the page before, empty for the first.
+   *
+   * @generated from field: string page_token = 3;
+   */
+  pageToken: string;
+};
+
+/**
+ * Describes the message numen.v1.ListCatalogAuditsRequest.
+ * Use `create(ListCatalogAuditsRequestSchema)` to create a new message.
+ */
+export const ListCatalogAuditsRequestSchema: GenMessage<ListCatalogAuditsRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_catalog, 12);
+
+/**
+ * @generated from message numen.v1.ListCatalogAuditsResponse
+ */
+export type ListCatalogAuditsResponse = Message<"numen.v1.ListCatalogAuditsResponse"> & {
+  /**
+   * @generated from field: repeated numen.v1.CatalogAudit audits = 1;
+   */
+  audits: CatalogAudit[];
+
+  /**
+   * next_page_token reads the next page; empty after the last.
+   *
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
+
+/**
+ * Describes the message numen.v1.ListCatalogAuditsResponse.
+ * Use `create(ListCatalogAuditsResponseSchema)` to create a new message.
+ */
+export const ListCatalogAuditsResponseSchema: GenMessage<ListCatalogAuditsResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_catalog, 13);
+
+/**
  * @generated from message numen.v1.FindCatalogEntryByTabKindRequest
  */
 export type FindCatalogEntryByTabKindRequest = Message<"numen.v1.FindCatalogEntryByTabKindRequest"> & {
@@ -437,7 +484,7 @@ export type FindCatalogEntryByTabKindRequest = Message<"numen.v1.FindCatalogEntr
  * Use `create(FindCatalogEntryByTabKindRequestSchema)` to create a new message.
  */
 export const FindCatalogEntryByTabKindRequestSchema: GenMessage<FindCatalogEntryByTabKindRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_catalog, 12);
+  messageDesc(file_numen_v1_catalog, 14);
 
 /**
  * @generated from message numen.v1.FindCatalogEntryByTabKindResponse
@@ -464,7 +511,7 @@ export type FindCatalogEntryByTabKindResponse = Message<"numen.v1.FindCatalogEnt
  * Use `create(FindCatalogEntryByTabKindResponseSchema)` to create a new message.
  */
 export const FindCatalogEntryByTabKindResponseSchema: GenMessage<FindCatalogEntryByTabKindResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_catalog, 13);
+  messageDesc(file_numen_v1_catalog, 15);
 
 /**
  * CatalogState is the status of a plugin in the application.
@@ -581,6 +628,17 @@ export const CatalogService: GenService<{
     methodKind: "unary";
     input: typeof GetCatalogReadmeRequestSchema;
     output: typeof GetCatalogReadmeResponseSchema;
+  },
+  /**
+   * ListCatalogAudits lists the code audits of a plugin that the public registry publishes, of any
+   * version, newest first, a page at a time. A plugin no source lists has none.
+   *
+   * @generated from rpc numen.v1.CatalogService.ListCatalogAudits
+   */
+  listCatalogAudits: {
+    methodKind: "unary";
+    input: typeof ListCatalogAuditsRequestSchema;
+    output: typeof ListCatalogAuditsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_numen_v1_catalog, 0);

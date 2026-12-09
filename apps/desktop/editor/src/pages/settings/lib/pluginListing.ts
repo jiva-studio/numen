@@ -22,7 +22,6 @@ const createPluginListing = (entry: CatalogEntry): PluginListing => ({
   isAvailable: entry.isAvailable,
   provenance: entry.provenance ?? null,
   auditStatus: entry.auditStatus ?? null,
-  audits: entry.audits ?? [],
 })
 
 const listRevocations = (entries: readonly CatalogEntry[]): readonly PluginRevocation[] =>

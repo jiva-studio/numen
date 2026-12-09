@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strconv"
 	"time"
 
 	"connectrpc.com/connect"
@@ -64,6 +65,64 @@ func (h *Handler) GetCatalogReadme(
 		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.GetCatalogReadmeResponse{Text: string(text)}), nil
+}
+
+// auditPageSize is the number of audits of a page whose size is not given, and maxAuditPageSize the most.
+const (
+	auditPageSize    = 20
+	maxAuditPageSize = 100
+)
+
+// errAuditPageToken is a page token that no page of audits gave.
+var errAuditPageToken = errors.New("the page token of the audits is not one a page gave")
+
+// ListCatalogAudits returns a page of the code audits of a plugin, newest first. The page token is the
+// place of the first audit of the page. A plugin no source lists has no audits.
+func (h *Handler) ListCatalogAudits(
+	ctx context.Context, r *connect.Request[v1.ListCatalogAuditsRequest],
+) (*connect.Response[v1.ListCatalogAuditsResponse], error) {
+	start, err := readAuditPageToken(r.Msg.GetPageToken())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	entry, err := h.plugins.Get(ctx, r.Msg.GetId())
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, connect.NewError(connect.CodeCanceled, ctxErr)
+	}
+	if errors.Is(err, catalog.ErrNotFound) {
+		return connect.NewResponse(&v1.ListCatalogAuditsResponse{}), nil
+	}
+	if err != nil && len(catalog.FindSourceErrors(err)) == 0 {
+		return nil, rpcerror.NewInternalError(err)
+	}
+	audits := entry.Audits
+	if start > len(audits) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errAuditPageToken)
+	}
+	end := min(start+getAuditPageSize(r.Msg.GetPageSize()), len(audits))
+	next := ""
+	if end < len(audits) {
+		next = strconv.Itoa(end)
+	}
+	return connect.NewResponse(&v1.ListCatalogAuditsResponse{Audits: newWireAudits(audits[start:end]), NextPageToken: next}), nil
+}
+
+func readAuditPageToken(token string) (int, error) {
+	if token == "" {
+		return 0, nil
+	}
+	start, err := strconv.Atoi(token)
+	if err != nil || start < 1 {
+		return 0, errAuditPageToken
+	}
+	return start, nil
+}
+
+func getAuditPageSize(size int32) int {
+	if size <= 0 {
+		return auditPageSize
+	}
+	return int(min(size, maxAuditPageSize))
 }
 
 // ListCatalog lists the entries after the merge. A source that failed is listed in source_errors and
@@ -147,7 +206,6 @@ func newWireEntry(entry catalog.Entry) *v1.CatalogEntry {
 		State:       newWireState(entry.State),
 		AuditStatus: string(entry.AuditStatus),
 		Provenance:  newWireProvenance(entry.Provenance),
-		Audits:      newWireAudits(entry.Audits),
 	}
 	if entry.Incompatibility != nil {
 		wire.Incompatibility = newWireIncompatibility(entry.Incompatibility.Reason)

@@ -11,6 +11,7 @@ import {
   type CatalogEntry as CatalogEntryMessage,
   type CatalogSourceError as CatalogSourceErrorMessage,
   type CatalogRevocation as CatalogRevocationMessage,
+  type CatalogAudit as CatalogAuditMessage,
 } from '@numen/protocol'
 import { asFailure, asValue, formatErrorMessage, type Failure, type Result } from '@numen/result'
 
@@ -20,6 +21,8 @@ export type CatalogEntry = CatalogEntryMessage
 export type CatalogSourceError = CatalogSourceErrorMessage
 /** A plugin version the public registry revokes; the version `*` revokes every version. */
 type CatalogRevocation = CatalogRevocationMessage
+/** One code audit of a plugin version that the public registry publishes. */
+export type CatalogAudit = CatalogAuditMessage
 
 export const CATALOG_STATE = CatalogState
 export type CatalogStateValue = CatalogState
@@ -30,7 +33,11 @@ export type CatalogIncompatibilityValue = CatalogIncompatibility
 /** The calls of CatalogService the catalog is read through. */
 export type CatalogClient = Pick<
   Client<typeof CatalogService>,
-  'listCatalog' | 'getCatalogEntry' | 'findCatalogEntryByTabKind' | 'getCatalogReadme'
+  | 'listCatalog'
+  | 'getCatalogEntry'
+  | 'findCatalogEntryByTabKind'
+  | 'getCatalogReadme'
+  | 'listCatalogAudits'
 >
 
 /**
@@ -61,6 +68,8 @@ export interface PluginCatalog {
   findByTabKind(kind: string): Promise<Result<CatalogMatch, CatalogFailure>>
   /** The README.md of an installed plugin, enabled or not; empty where the plugin has none. */
   getReadme(id: string): Promise<Result<string, CatalogFailure>>
+  /** The code audits of a plugin, of any version, newest first; none where no source lists it. */
+  listAudits(id: string): Promise<Result<readonly CatalogAudit[], CatalogFailure>>
 }
 
 interface EntryAnswer {
@@ -114,6 +123,20 @@ export const createPluginCatalog = (client: CatalogClient): PluginCatalog => ({
   getReadme: async (id) => {
     try {
       return asValue((await client.getCatalogReadme({ id })).text)
+    } catch (error) {
+      return readUnavailableFailure(error)
+    }
+  },
+  listAudits: async (id) => {
+    try {
+      const audits: CatalogAudit[] = []
+      let pageToken = ''
+      do {
+        const page = await client.listCatalogAudits({ id, pageToken })
+        audits.push(...page.audits)
+        pageToken = page.nextPageToken
+      } while (pageToken !== '')
+      return asValue(audits)
     } catch (error) {
       return readUnavailableFailure(error)
     }

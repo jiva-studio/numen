@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import PluginDetail from './PluginDetail.vue'
-import { createManagedPlugins, type PluginAudit, type PluginListing } from './plugins'
+import { createManagedPlugins, type PluginAudit } from './plugins'
 import { createMockAudit } from './testing/audits'
 import { createMockListing, createMockPluginInfo } from './testing/listing'
 
@@ -31,11 +31,10 @@ const PASSED = createMockAudit('2.0.0', {
 })
 const WARNED = createMockAudit('1.0.0', { auditedAt: '2026-11-20T08:00:00Z', status: 'warn' })
 
-const managePdf = (version: string, audits: readonly PluginAudit[]) => {
-  const listing: PluginListing = { ...createMockListing('org.example.pdf', { version }), audits }
+const managePdf = (version: string) => {
   const [plugin] = createManagedPlugins(
     [createMockPluginInfo('org.example.pdf', 'PDF Reader', { version })],
-    [listing],
+    [createMockListing('org.example.pdf', { version })],
     [],
   )
   if (!plugin) throw new Error('the plugin did not merge')
@@ -45,7 +44,8 @@ const managePdf = (version: string, audits: readonly PluginAudit[]) => {
 const openAudit = async (version: string, audits: readonly PluginAudit[]) => {
   const wrapper = mount(PluginDetail, {
     props: {
-      plugin: managePdf(version, audits),
+      plugin: managePdf(version),
+      audits,
       isEnabled: true,
       dataFileCount: 0,
       problem: '',

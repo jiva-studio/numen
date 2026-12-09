@@ -1,6 +1,6 @@
 import type { PluginHealth } from './pluginInfo'
 import type { ContributedTab } from './tabs'
-import type { ManagedPlugin } from './plugins'
+import type { ManagedPlugin, PluginAudit } from './plugins'
 
 /**
  * The README.md of a plugin and the root the files of the plugin are served under, ending in a
@@ -14,13 +14,14 @@ export interface PluginReadme {
 /**
  * What the plugin page draws; the page keeps no state of the plugin and reads it from here.
  * `isApple` draws the `mod` of a shortcut as Command. Without a README, or with an empty one, About
- * draws the description.
+ * draws the description. `audits` are the code audits of the plugin, of any version, newest first.
  */
 export interface PluginDetailProps {
   readonly plugin: ManagedPlugin
   readonly isEnabled: boolean
   readonly isPending?: boolean
   readonly readme?: PluginReadme | undefined
+  readonly audits?: readonly PluginAudit[]
   readonly dataFileCount: number
   readonly problem: string
   readonly canInstall: boolean
