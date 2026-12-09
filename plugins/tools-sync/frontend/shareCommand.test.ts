@@ -31,7 +31,12 @@ beforeEach(() => {
     calls.push(method)
     return Promise.resolve(
       Response.json(
-        ANSWERS[method] ?? { hasIdentity: false, isSyncChosen: false, isReachable: true, items: [] },
+        ANSWERS[method] ?? {
+          hasIdentity: false,
+          isSyncChosen: false,
+          isReachable: true,
+          items: [],
+        },
       ),
     )
   })
