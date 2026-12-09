@@ -162,7 +162,7 @@ func TestGetStatus_ReportsAnIdentityAndAReachableServer(t *testing.T) {
 	}
 }
 
-func TestGetStatus_SaysNothingOnADeviceWithNoIdentity(t *testing.T) {
+func TestGetStatus_ReturnsNoItemWithoutAnIdentity(t *testing.T) {
 	w := newWorld(t)
 	w.c.Fake.RemoveIdentity()
 	backend := service.NewBackend(w.c.SyncDeps())
