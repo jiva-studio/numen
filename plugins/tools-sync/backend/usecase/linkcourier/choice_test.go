@@ -28,8 +28,8 @@ func carryAll(t *testing.T, courier *Courier, works ...ports.LinkWork) {
 	var current channelState
 	defer stopWaits(&current)
 	for _, work := range works {
-		if !courier.carry(t.Context(), work, &created, &current) {
-			t.Fatalf("carry(%+v) = false, want true", work)
+		if err := courier.carry(t.Context(), work, &created, &current); err != nil {
+			t.Fatalf("carry(%+v) = %v, want no error", work, err)
 		}
 	}
 }

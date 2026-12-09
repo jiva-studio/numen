@@ -80,7 +80,10 @@ func (u *Courier) Execute(ctx context.Context) error {
 		if err == nil && work.Version == since && !work.IsActive {
 			continue
 		}
-		if err == nil && u.carry(ctx, work, &created, &current) {
+		if err == nil {
+			err = u.carry(ctx, work, &created, &current)
+		}
+		if err == nil {
 			since = work.Version
 			backoff.Reset()
 			continue
@@ -103,32 +106,34 @@ func stopWaits(current *channelState) {
 	}
 }
 
-func (u *Courier) carry(ctx context.Context, work ports.LinkWork, created *[]byte, current *channelState) bool {
+func (u *Courier) carry(ctx context.Context, work ports.LinkWork, created *[]byte, current *channelState) error {
 	if work.Server != "" && !u.deps.IsSameAddress(work.Server, u.deps.Server) {
 		u.reportOtherServer(ctx)
-		return true
+		return nil
 	}
 	if work.WantsChannel && len(work.ChannelID) == 0 {
 		return u.makeChannel(ctx, created)
 	}
 	if len(work.ChannelID) == 0 {
-		return true
+		return nil
 	}
 	if !bytes.Equal(current.id, work.ChannelID) {
 		stopWaits(current)
 		*current = channelState{id: bytes.Clone(work.ChannelID), side: getSide(work.ChannelID, *created), isClosed: false, isChosen: false, stopWaits: nil, ended: nil}
 	}
-	if !u.sendBlobs(ctx, current, work.Outbound) {
-		return false
+	if err := u.sendBlobs(ctx, current, work.Outbound); err != nil {
+		return err
 	}
-	if work.IsJoined && !u.choose(ctx, current) {
-		return false
+	if work.IsJoined {
+		if err := u.choose(ctx, current); err != nil {
+			return err
+		}
 	}
 	if work.IsClosed {
 		return u.close(ctx, current)
 	}
 	u.startWaits(ctx, current)
-	return true
+	return nil
 }
 
 func getSide(id, created []byte) relay.Side {
@@ -145,57 +150,57 @@ func getOtherSide(side relay.Side) relay.Side {
 	return relay.Displayer
 }
 
-func (u *Courier) makeChannel(ctx context.Context, created *[]byte) bool {
+func (u *Courier) makeChannel(ctx context.Context, created *[]byte) error {
 	channel, err := u.deps.Relay.CreateChannel(ctx)
 	if err != nil {
 		u.report(ctx)
-		return false
+		return err
 	}
 	if err := u.deps.Core.SetLinkChannel(ctx, channel.ID); err != nil {
-		return false
+		return err
 	}
 	*created = bytes.Clone(channel.ID)
 	u.clear(ctx)
-	return true
+	return nil
 }
 
-func (u *Courier) sendBlobs(ctx context.Context, current *channelState, blobs [][]byte) bool {
+func (u *Courier) sendBlobs(ctx context.Context, current *channelState, blobs [][]byte) error {
 	for _, blob := range blobs {
 		_, err := u.deps.Relay.SendMessage(ctx, current.id, getOtherSide(current.side), blob)
 		if errors.Is(err, relay.ErrChannelGone) {
-			return true
+			return nil
 		}
 		if err != nil {
 			u.report(ctx)
-			return false
+			return err
 		}
 	}
-	return true
+	return nil
 }
 
-func (u *Courier) choose(ctx context.Context, current *channelState) bool {
+func (u *Courier) choose(ctx context.Context, current *channelState) error {
 	if current.isChosen || u.deps.Choose == nil {
-		return true
+		return nil
 	}
-	if u.deps.Choose.Execute(ctx) != nil {
-		return false
+	if err := u.deps.Choose.Execute(ctx); err != nil {
+		return err
 	}
 	current.isChosen = true
-	return true
+	return nil
 }
 
-func (u *Courier) close(ctx context.Context, current *channelState) bool {
+func (u *Courier) close(ctx context.Context, current *channelState) error {
 	stopWaits(current)
 	if current.isClosed {
-		return true
+		return nil
 	}
 	err := u.deps.Relay.CloseChannel(ctx, current.id)
 	if err != nil && !errors.Is(err, relay.ErrChannelGone) {
 		u.report(ctx)
-		return false
+		return err
 	}
 	current.isClosed = true
-	return true
+	return nil
 }
 
 func (u *Courier) startWaits(ctx context.Context, current *channelState) {
