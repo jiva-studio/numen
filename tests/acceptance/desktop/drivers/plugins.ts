@@ -30,11 +30,11 @@ const findPluginManifest = (name: string): { id: string; version: string } => {
 const findPluginId = (name: string): string => findPluginManifest(name).id
 
 /** The results of an audit by the word the plugin page shows for each. */
-const AUDIT_STATUSES: Readonly<Record<string, string>> = {
-  Passed: 'pass',
-  Warning: 'warn',
-  Failed: 'fail',
-}
+const AUDIT_STATUSES: ReadonlyMap<string, string> = new Map([
+  ['Passed', 'pass'],
+  ['Warning', 'warn'],
+  ['Failed', 'fail'],
+])
 
 interface AuditedPlugin {
   readonly id: string
@@ -91,9 +91,9 @@ export class PluginDriver {
    * application has, with an audit of that version: its result is the word the plugin page shows.
    */
   async audit(name: string, version: string, result: string, summary: string): Promise<void> {
-    const status = AUDIT_STATUSES[result]
+    const status = AUDIT_STATUSES.get(result)
     if (status === undefined)
-      throw new Error(`"${result}" is not a result of an audit: use ${Object.keys(AUDIT_STATUSES).join(', ')}`)
+      throw new Error(`"${result}" is not a result of an audit: use ${[...AUDIT_STATUSES.keys()].join(', ')}`)
     const plugin = findPluginManifest(name)
     const audited = this.resolveVersion(name, version)
     const record = { version: audited, commit: '4f0c2a9e1b', auditedAt: '2026-12-05T10:00:00Z', status, summary }
