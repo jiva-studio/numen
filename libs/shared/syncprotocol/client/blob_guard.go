@@ -18,7 +18,7 @@ var errBlobAddress = errors.New("the sync server sent a storage address that Num
 // NewBlobHTTPClient returns the client that moves blobs over the presigned addresses of the server at
 // serverAddress. It sends to https addresses only, and to http only on a loopback host when the server is
 // on one; timeout is the time a transfer may stand still, and an upload also ends after a minute and the time its size takes at 64 KiB/s, at most an hour; it never connects to a loopback, private, link-local or carrier-grade address unless the server
-// is on a loopback host; and it follows no redirect. The dial check runs on the resolved address, so a name
+// is on a loopback host; and it follows no redirect. A connection left idle for timeout closes, so the clients a reload replaced hold none. The dial check runs on the resolved address, so a name
 // that resolves to such an address is refused. A request through a proxy is checked by its address only.
 func NewBlobHTTPClient(serverAddress string, timeout time.Duration) *http.Client {
 	return NewBlobHTTPClientWithTimers(serverAddress, timeout, systemTimers{})
@@ -36,6 +36,7 @@ func NewBlobHTTPClientWithTimers(serverAddress string, timeout time.Duration, ti
 		ForceAttemptHTTP2:     true,
 		TLSHandshakeTimeout:   timeout,
 		ResponseHeaderTimeout: timeout,
+		IdleConnTimeout:       timeout,
 	}
 	guarded := guardTransport{next: transport, isLocal: isLocal}
 	return &http.Client{Transport: progressTransport{next: guarded, idle: timeout, timers: timers}, CheckRedirect: refuseRedirect}

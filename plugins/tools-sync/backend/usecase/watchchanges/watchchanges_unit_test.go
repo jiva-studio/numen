@@ -520,6 +520,7 @@ func TestIsTerminal_CoversEveryTerminalError(t *testing.T) {
 		{"update required", session.ErrUpdateRequired, true},
 		{"no identity", session.ErrNoIdentity, true},
 		{"sync not chosen", session.ErrSyncNotChosen, true},
+		{"unauthenticated", session.ErrUnauthenticated, true},
 		{"transient", errors.New("temporary"), false},
 		{"nil", nil, false},
 	} {
@@ -610,5 +611,64 @@ func TestExecute_WaitsTheRetryAfterOfAServerThatLimitsTheOpen(t *testing.T) {
 
 	if req.duration != 4*time.Minute {
 		t.Errorf("wait after a limited open = %v, want the 4m the server named", req.duration)
+	}
+}
+
+type countedSignIns struct {
+	mu      sync.Mutex
+	next    chan struct{}
+	watches int
+}
+
+func (s *countedSignIns) WatchSignIn() <-chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.watches++
+	return s.next
+}
+
+func (s *countedSignIns) signIn() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	close(s.next)
+	s.next = make(chan struct{})
+}
+
+func TestExecute_OpenRefusedAfterItsOwnSignIn_OpensAgainOnlyAfterTheNextSignIn(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	signIns := &countedSignIns{mu: sync.Mutex{}, next: make(chan struct{}), watches: 0}
+	opens := make(chan struct{}, 8)
+	hints := stubHints{watch: func(context.Context) (ports.Watch, error) {
+		// The adapter signs in again once before it reports the refusal, and that sign-in succeeds.
+		signIns.signIn()
+		opens <- struct{}{}
+		return nil, session.ErrUnauthenticated
+	}}
+	clock := createBlockingClock()
+	u := NewWatchChanges(Deps{Hints: hints, SignIns: signIns, Clock: clock, Jitter: stubJitter{}})
+	finished := make(chan error, 1)
+	go func() { finished <- u.Execute(ctx) }()
+	defer func() {
+		cancel()
+		if err := <-finished; !errors.Is(err, context.Canceled) {
+			t.Errorf("Execute() error = %v, want context.Canceled", err)
+		}
+	}()
+
+	<-opens
+	select {
+	case <-opens:
+		t.Fatal("opened again at once after the open was refused for want of a session")
+	case req := <-clock.requests:
+		t.Fatalf("waited %v to open again, want to open only after the next sign-in", req.duration)
+	case <-time.After(200 * time.Millisecond):
+	}
+	signIns.signIn()
+	select {
+	case <-opens:
+	case <-time.After(5 * time.Second):
+		t.Fatal("did not open again after the next sign-in")
 	}
 }

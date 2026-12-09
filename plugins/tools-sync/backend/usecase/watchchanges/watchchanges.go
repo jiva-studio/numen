@@ -38,8 +38,9 @@ type WatchChanges struct {
 func NewWatchChanges(deps Deps) *WatchChanges { return &WatchChanges{deps: deps} }
 
 // Execute opens the stream, wakes the vaults it names and opens it again after each end, until ctx ends. An open
-// refused because the server needs another version, the device was revoked, it holds no identity or the person did not
-// choose Numen Sync is not tried again before the next sign-in that succeeds. It writes nothing and raises no health item:
+// refused because the server needs another version, the device was revoked, it holds no identity, the person did not
+// choose Numen Sync or the server refused the session the open signed in for is not tried again before the next sign-in
+// that succeeds. It writes nothing and raises no health item:
 // a stream that does not work only costs the speed, the sign-in reports those refusals, and the pass at the interval
 // reports a server that is away.
 func (u *WatchChanges) Execute(ctx context.Context) error {
@@ -50,6 +51,10 @@ func (u *WatchChanges) Execute(ctx context.Context) error {
 		openErr, closeErr := u.runOnce(ctx)
 		if err := ctx.Err(); err != nil {
 			return errors.Join(err, closeErr)
+		}
+		if errors.Is(openErr, session.ErrUnauthenticated) {
+			// The open signed in again once already, and that sign-in closed the channel taken before it.
+			signedIn = u.deps.SignIns.WatchSignIn()
 		}
 		if isTerminal(openErr) {
 			if err := waitForSignIn(ctx, signedIn); err != nil {
@@ -71,7 +76,7 @@ func (u *WatchChanges) Execute(ctx context.Context) error {
 
 func isTerminal(err error) bool {
 	return errors.As(err, new(session.DeviceRevokedError)) || errors.Is(err, session.ErrUpdateRequired) || errors.Is(err, session.ErrNoIdentity) ||
-		errors.Is(err, session.ErrSyncNotChosen)
+		errors.Is(err, session.ErrSyncNotChosen) || errors.Is(err, session.ErrUnauthenticated)
 }
 
 func waitForSignIn(ctx context.Context, signedIn <-chan struct{}) error {
