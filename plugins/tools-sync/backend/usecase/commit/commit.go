@@ -48,7 +48,8 @@ type CommitRevisions struct{ deps Deps }
 func NewCommitRevisions(deps Deps) *CommitRevisions { return &CommitRevisions{deps: deps} }
 
 // Execute returns one outcome for each file, in the order of the input. A note under a folder of shares is sealed under
-// the key of that share.
+// the key of that share. On an error it returns, with the error, the outcomes of the
+// batches the server committed before it.
 func (u *CommitRevisions) Execute(ctx context.Context, in ports.CommitInput) ([]ports.CommitOutcome, error) {
 	author, err := u.deps.Identity.GetPublicIdentity(ctx)
 	if err != nil {
@@ -60,14 +61,14 @@ func (u *CommitRevisions) Execute(ctx context.Context, in ports.CommitInput) ([]
 		if transfer.IsBig(batch) {
 			outcome, err := run.executeBig(ctx, in.VaultID, batch[0])
 			if err != nil {
-				return nil, err
+				return outcomes, err
 			}
 			outcomes = append(outcomes, outcome)
 			continue
 		}
 		committed, err := run.execute(ctx, batch)
 		if err != nil {
-			return nil, err
+			return outcomes, err
 		}
 		outcomes = append(outcomes, committed...)
 	}

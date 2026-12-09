@@ -33,7 +33,7 @@ func (f *files) send(ctx context.Context, p *pass, vault transfer.Vault, records
 		changes = rest
 		sent, isAgain, err := f.sendBatch(ctx, p, vault, records, batch)
 		if err != nil {
-			return records, false, err
+			return sent, false, err
 		}
 		records, isRetry = sent, isRetry || isAgain
 		if err := f.records.WriteRecords(ctx, p.id, records); err != nil {
@@ -64,7 +64,7 @@ func (f *files) sendBatch(ctx context.Context, p *pass, vault transfer.Vault, re
 	input := ports.CommitInput{VaultID: p.id, Vault: vault, Files: read, Shares: p.shares}
 	outcomes, err := f.commit.Execute(ctx, input)
 	if err != nil {
-		return records, false, err
+		return p.apply(records, outcomes), false, err
 	}
 	if again := getEditsOverRemovals(read, outcomes); len(again) > 0 {
 		input.Files = make([]transfer.File, len(again))
@@ -73,7 +73,7 @@ func (f *files) sendBatch(ctx context.Context, p *pass, vault transfer.Vault, re
 		}
 		second, err := f.commit.Execute(ctx, input)
 		if err != nil {
-			return records, false, err
+			return p.apply(records, outcomes), false, err
 		}
 		for i, one := range again {
 			outcomes[one.index] = second[i]
