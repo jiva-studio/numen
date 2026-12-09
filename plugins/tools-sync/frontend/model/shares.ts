@@ -15,6 +15,7 @@ import { REQUIREMENT_UNMET } from '../api/call'
 import { getErrorMessage, isServerAway } from './serverFailure'
 
 const REFRESH_MS = 2000
+const MAX_RETRY_MS = 60_000
 
 export interface ReceivedRow {
   readonly vaultId: string
@@ -97,9 +98,11 @@ export function createSharesView(options: SharesViewOptions) {
   const error = ref('')
   const loadFailure = ref<LoadFailure | null>(null)
   const pendingLeave = ref<ReceivedRow | null>(null)
+  const refreshMs = options.refreshMs ?? REFRESH_MS
+  let failedReads = 0
   const poller = createPoller({
     timer: options.timer ?? GLOBAL_TIMER,
-    delayMs: options.refreshMs ?? REFRESH_MS,
+    delayMs: () => Math.min(refreshMs * 2 ** failedReads, MAX_RETRY_MS),
     onFail: fail,
   })
 
@@ -118,12 +121,15 @@ export function createSharesView(options: SharesViewOptions) {
       receives.value = taken.map(getReceivedRow)
       error.value = ''
       loadFailure.value = null
+      failedReads = 0
       const isBusy =
         shared.some((one) => one.state === 'creating') ||
         taken.some((one) => one.state === 'receiving')
       if (isBusy) poller.runAgain(load)
     } catch (failure) {
       loadFailure.value = getLoadFailure(failure)
+      failedReads += 1
+      poller.runAgain(load)
     }
   }
 

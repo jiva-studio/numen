@@ -64,3 +64,24 @@ func TestListOpenShares_Execute(t *testing.T) {
 		}
 	})
 }
+
+func TestListOpenShares_AsksTheServerForTheSharesOfTheAccountOnce(t *testing.T) {
+	t.Parallel()
+	var key [32]byte
+	key[0] = 7
+	env := newShareEnv(t)
+	addActiveShareFixture(t, env, []byte{3, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}, "Docs", key, nil, domainshare.PhaseActive)
+	vaults := []domain.Vault{{ID: unitShareVault}, {ID: "Recipes"}, {ID: "Travel"}}
+
+	listed, err := NewListOpenShares(env.deps.wire(), fakeVaultLister{vaults: vaults}).Execute(t.Context())
+
+	if err != nil {
+		t.Fatalf("Execute err = %v", err)
+	}
+	if env.shares.listCalls != 1 {
+		t.Errorf("the shares of the account were asked %d times for %d vaults, want once", env.shares.listCalls, len(vaults))
+	}
+	if len(listed) != len(vaults) || listed[2].VaultID != "Travel" || listed[2].Root.Folder != "Docs" {
+		t.Errorf("listed = %+v, want the share Docs once for each vault the link names", listed)
+	}
+}

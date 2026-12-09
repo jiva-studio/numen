@@ -251,4 +251,30 @@ describe('the page of the shared folders', () => {
       vi.useRealTimers()
     }
   })
+
+  it('reads the folders again after a failed read, waiting longer after each failure', async () => {
+    vi.useFakeTimers()
+    try {
+      const { given, received } = createClients([
+        { vaultId: 'v2', folder: 'Draft', state: 'creating', readers: [] },
+      ])
+      const view = createSharesView({ given, received, refreshMs: 500 })
+      await view.load()
+      vi.mocked(given.listShares).mockRejectedValue(new Error('the plugin did not answer'))
+
+      await vi.advanceTimersByTimeAsync(500)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(vi.mocked(given.listShares).mock.calls.length).toBe(3)
+      await vi.advanceTimersByTimeAsync(1999)
+      expect(vi.mocked(given.listShares).mock.calls.length).toBe(3)
+
+      vi.mocked(given.listShares).mockResolvedValue([FOOD])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(view.loadFailure).toBeNull()
+      expect(view.gives[0]?.folder).toBe('Food')
+      view.stop()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
