@@ -197,10 +197,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		Crypto: p.identity, Host: p.vaults, State: s.links, Shares: deps.Shares.NewReadShares(), Identity: p.identity, Chain: c.account}, p.vaults, s.links, blobseal.GetReceivedBytes)
 	downloads := downloadwire.New(downloadUses.Fetch, downloadUses.Drop, downloadUses.List, downloadUses.Progress)
 	accountDeps := accountdata.Deps{Identity: p.identity, Challenges: serverSide, Account: c.account, Deletion: signIn, Choice: signIns.Choices, Vaults: p.vaults, Links: s.links, Marks: r.choices.GetChoices(address)}
-	backend := NewBackend(deps).
-		WithDeletions(s.removals, wired.Deletions.NewResolveDeletions()).
-		WithTransfers(s.links, s.links).
-		WithAccountData(accountDeps)
+	backend := NewBackend(deps).WithDeletions(s.removals, wired.Deletions.NewResolveDeletions()).WithTransfers(s.links, s.links).WithAccountData(accountDeps)
 	life := assembly.NewLifecycle(finalpass.Deps{Pass: pass, Host: p.vaults, State: s.links, Clock: p.clock, IsUnreachable: cloud.IsUnreachable}, loop, loops.IdleStream{})
 	backend.Downloads = downloads
 	chain, chooseAndAdopt := assembly.NewChain(chaincourier.Deps{Identity: p.identity, Core: p.client, Chain: c.account, Health: p.getHealth(), Clock: p.clock, Sightings: s.account,
