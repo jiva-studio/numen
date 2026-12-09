@@ -112,7 +112,12 @@ describe('the fixtures of the vaults service', () => {
       state: 'connected',
       lastSyncedAt: '2026-11-23T12:00:00Z',
       conflictCount: 1,
-      pausedDeletions: { id: '4f1c2a9e7b3d5608c1e2f3a4b5c6d7e8', count: 5, tracked: 10, direction: 'send' },
+      pausedDeletions: {
+        id: '4f1c2a9e7b3d5608c1e2f3a4b5c6d7e8',
+        count: 5,
+        tracked: 10,
+        direction: 'send',
+      },
       remoteId: '00112233445566778899aabbccddeeff',
       syncing: true,
       syncedBytes: 1_932_735_283,
