@@ -15,6 +15,7 @@ export interface VaultRow {
   readonly kind: VaultRowKind
   readonly qualifier: string
   readonly canResolve: boolean
+  readonly pauseId: string
   readonly remoteId: string
   readonly isSynced: boolean
   readonly facts: readonly string[]
@@ -67,6 +68,7 @@ export const getCloudRow = (one: RemoteVault): VaultRow => ({
   kind: 'off',
   qualifier: '',
   canResolve: false,
+  pauseId: '',
   remoteId: one.remoteId,
   isSynced: false,
   facts: [words.sizeInCloud(formatCloudSize(one.sizeBytes))],
@@ -85,6 +87,7 @@ export const getRow = (
     name: vault.name,
     remoteId: vault.remoteId,
     isSynced: true,
+    pauseId: vault.pausedDeletions?.id ?? '',
     facts: getCloudFacts(cloud, vault.remoteId),
     isTransferring: false,
     progress: null,

@@ -28,7 +28,7 @@ describe('getRow', () => {
 
   it('asks the person to resolve paused deletions', () => {
     const row = getRow(
-      createVault({ pausedDeletions: { direction: 'apply', count: 3, tracked: 10 } }),
+      createVault({ pausedDeletions: { id: 'p1', direction: 'apply', count: 3, tracked: 10 } }),
       NOW,
       true,
       [],

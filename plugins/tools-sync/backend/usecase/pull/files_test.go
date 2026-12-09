@@ -292,9 +292,7 @@ func TestPullChanges_RemovesTheFilesOnceThePersonConfirmsTheRemoval(t *testing.T
 	}
 	p.remove(t, records...)
 	p.pull(t, trustAll)
-	if _, err := deletions.NewResolveDeletions(p.b.DeleteDeps()).Execute(t.Context(), target, transfer.ChoiceRemove); err != nil {
-		t.Fatal(err)
-	}
+	p.b.ResolveDeletions(t, target, transfer.ChoiceRemove)
 
 	p.pull(t, trustAll)
 
@@ -323,9 +321,7 @@ func TestPullChanges_KeepsTheFilesWhenThePersonKeepsThemAndSendsThemAsEdits(t *t
 	}
 	removals := p.remove(t, records...)
 	p.pull(t, trustAll)
-	if _, err := deletions.NewResolveDeletions(p.b.DeleteDeps()).Execute(t.Context(), target, transfer.ChoiceKeep); err != nil {
-		t.Fatal(err)
-	}
+	p.b.ResolveDeletions(t, target, transfer.ChoiceKeep)
 
 	p.pull(t, trustAll)
 

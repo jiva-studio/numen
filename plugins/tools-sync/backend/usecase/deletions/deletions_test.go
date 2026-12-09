@@ -2,6 +2,7 @@ package deletions_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -181,20 +182,20 @@ func TestGuardDeletions_PausesAVaultAndDoesNotPauseAnotherVault(t *testing.T) {
 	}
 }
 
-func TestResolveDeletions_ReturnsThePendingStateAndClearsItAndTheHealthItemForEitherChoice(t *testing.T) {
+func TestResolveDeletions_KeepsTheAnswerWithThePauseAndClearsTheHealthItemForEitherChoice(t *testing.T) {
 	t.Parallel()
 
 	for _, choice := range []transfer.Choice{transfer.ChoiceRemove, transfer.ChoiceKeep} {
 		s := newSetup()
 		s.check(t, transfer.DirectionApply, 6, 10)
 
-		state, err := s.answer.Execute(t.Context(), vaultID, choice)
+		state, err := s.answer.Execute(t.Context(), vaultID, s.store.states[vaultID].ID, choice)
 
 		if err != nil || state.Direction != transfer.DirectionApply || len(state.Files) != 6 {
 			t.Errorf("%s: state = %+v, error = %v, want the pending apply of 6 files", choice, state, err)
 		}
-		if _, isPending := s.store.states[vaultID]; isPending {
-			t.Errorf("%s: the state is still pending", choice)
+		if kept := s.store.states[vaultID]; kept.Answer == nil || kept.Answer.Choice != choice || !kept.Answer.GivenAt.Equal(s.now) {
+			t.Errorf("%s: kept answer = %+v, want %s given now", choice, kept.Answer, choice)
 		}
 		if _, isShown := s.health.items[deletions.GetHealthKey(vaultID)]; isShown {
 			t.Errorf("%s: the health item is still shown", choice)
@@ -206,15 +207,15 @@ func TestResolveDeletions_RefusesAnAnswerWhereNothingIsPendingAndAChoiceItDoesNo
 	t.Parallel()
 	s := newSetup()
 
-	if _, err := s.answer.Execute(t.Context(), vaultID, transfer.ChoiceRemove); err == nil {
-		t.Error("an answer with nothing pending gave no error")
+	if _, err := s.answer.Execute(t.Context(), vaultID, "", transfer.ChoiceRemove); !errors.Is(err, deletions.ErrNothingPending) {
+		t.Errorf("error = %v, want ErrNothingPending", err)
 	}
 	s.check(t, transfer.DirectionSend, 6, 10)
-	_, err := s.answer.Execute(t.Context(), vaultID, transfer.Choice("later"))
+	_, err := s.answer.Execute(t.Context(), vaultID, s.store.states[vaultID].ID, transfer.Choice("later"))
 	if err == nil || !strings.Contains(err.Error(), "later") {
 		t.Errorf("error = %v, want the unknown choice named", err)
 	}
-	if _, isPending := s.store.states[vaultID]; !isPending {
-		t.Error("an unknown choice cleared the pending state")
+	if paused := s.store.states[vaultID]; paused.Answer != nil {
+		t.Error("an unknown choice answered the pause")
 	}
 }

@@ -466,12 +466,12 @@ describe('useVaults', () => {
       createVault({
         id: 'a',
         state: 'connected',
-        pausedDeletions: { count: 5, tracked: 10, direction: 'send' },
+        pausedDeletions: { id: 'p1', count: 5, tracked: 10, direction: 'send' },
       }),
       createVault({
         id: 'b',
         state: 'connected',
-        pausedDeletions: { count: 3, tracked: 9, direction: 'apply' },
+        pausedDeletions: { id: 'p2', count: 3, tracked: 9, direction: 'apply' },
       }),
       createVault({
         id: 'c',

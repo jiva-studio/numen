@@ -142,7 +142,7 @@ export const ChangedOnTwoDevices: Story = {
 export const DeletionsPaused: Story = {
   args: {
     client: createClient({
-      vaults: [{ ...work, pausedDeletions: { count: 5, tracked: 10, direction: 'send' } }],
+      vaults: [{ ...work, pausedDeletions: { id: 'p1', count: 5, tracked: 10, direction: 'send' } }],
     }),
     now: () => NOW,
   },

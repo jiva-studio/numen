@@ -52,8 +52,8 @@ const (
 		`"sealedKey":null,"partsDone":0,"storedHashState":null}]}`
 	downloadsJSON = `{"downloads":[{"fileId":"AQ==","path":"d.bin","blobId":"Ag==","header":"Aw==","nextChunk":4,"storedHashState":"BQ==",` +
 		`"stagedName":"s","metaHash":"mh","headRev":"Bg=="}]}`
-	pendingJSON  = `{"direction":"send","files":` + removalsJSON + `,"tracked":5,"createdAt":"2026-11-23T12:00:00Z"}`
-	approvalJSON = `{"direction":"apply","choice":"remove","files":` + removalsJSON + `,"givenAt":"2026-11-23T12:00:00Z"}`
+	pendingJSON = `{"id":"p1","direction":"send","files":` + removalsJSON + `,"tracked":5,"createdAt":"2026-11-23T12:00:00Z",` +
+		`"answer":{"choice":"keep","givenAt":"2026-11-23T12:00:00Z"}}`
 )
 
 func TestLinks_WritesTheRecordsAndTheUnfinishedTransfersAsJSONFiles(t *testing.T) {
@@ -103,30 +103,26 @@ func TestLinks_ReadsTheRecordsAndTheUnfinishedTransfersFromJSONFiles(t *testing.
 	}
 }
 
-func TestRemovals_WritesThePausedRemovalsAndTheAnswerAsJSONFiles(t *testing.T) {
+func TestRemovals_WritesThePausedRemovalsWithTheAnswerAsOneJSONFile(t *testing.T) {
 	vault := hosttest.CreateOnDisk(t, vaultName, nil)
 	host := synctest.Host{Root: vault}
 	id := vault.Vault().ID
 	store := hoststore.NewRemovals(hoststore.New(host))
-	paused := transfer.PausedRemovals{Direction: transfer.DirectionSend, Files: newRemovals(), Tracked: 5, CreatedAt: getGivenAt()}
-	approval := transfer.Approval{Direction: transfer.DirectionApply, Choice: transfer.ChoiceRemove, Files: newRemovals(), GivenAt: getGivenAt()}
+	paused := transfer.PausedRemovals{
+		ID: "p1", Direction: transfer.DirectionSend, Files: newRemovals(), Tracked: 5, CreatedAt: getGivenAt(),
+		Answer: &transfer.Answer{Choice: transfer.ChoiceKeep, GivenAt: getGivenAt()},
+	}
 
 	if err := store.WritePending(t.Context(), id, paused); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.WriteApproval(t.Context(), id, approval); err != nil {
-		t.Fatal(err)
-	}
 
-	for file, want := range map[string]string{"pending-deletions.json": pendingJSON, "answer-deletions.json": approvalJSON} {
-		got, err := host.Store(id).Read(t.Context(), file)
-		if err != nil || string(got) != want {
-			t.Errorf("%s = %s, %v, want %s", file, got, err, want)
-		}
+	got, err := host.Store(id).Read(t.Context(), "pending-deletions.json")
+	if err != nil || string(got) != pendingJSON {
+		t.Errorf("pending-deletions.json = %s, %v, want %s", got, err, pendingJSON)
 	}
-	readPaused, pausedErr := store.ReadPending(t.Context(), id)
-	readApproval, approvalErr := store.ReadApproval(t.Context(), id)
-	if pausedErr != nil || approvalErr != nil || !reflect.DeepEqual(*readPaused, paused) || !reflect.DeepEqual(*readApproval, approval) {
-		t.Errorf("read = %+v, %+v, %v, %v, want the values written", readPaused, readApproval, pausedErr, approvalErr)
+	read, err := store.ReadPending(t.Context(), id)
+	if err != nil || !reflect.DeepEqual(*read, paused) {
+		t.Errorf("read = %+v, %v, want the value written", read, err)
 	}
 }

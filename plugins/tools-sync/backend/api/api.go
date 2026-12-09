@@ -349,16 +349,19 @@ const (
 	ChoiceKeep Choice = "keep"
 )
 
-// PausedDeletions is the removals of a vault that wait for an answer. Direction says which way they go.
+// PausedDeletions is the removals of a vault that wait for an answer. Direction says which way they go. ID names the
+// pause, and an answer carries it back.
 type PausedDeletions struct {
+	ID        string    `json:"id"`
 	Count     int       `json:"count"`
 	Tracked   int       `json:"tracked"`
 	Direction Direction `json:"direction"`
 }
 
-// ResolveDeletionsRequest answers for a vault.
+// ResolveDeletionsRequest answers the pause PauseID of a vault. An answer for a pause that no longer waits is refused.
 type ResolveDeletionsRequest struct {
 	VaultID string `json:"vaultId"`
+	PauseID string `json:"pauseId"`
 	Choice  Choice `json:"choice"`
 }
 

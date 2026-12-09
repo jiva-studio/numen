@@ -21,6 +21,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	domainsession "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	accountadapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/blobseal"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
@@ -298,7 +299,7 @@ func (c *Computer) WireDeps() assembly.PassDeps {
 }
 
 func (c *Computer) getDeletions() groups.Deletions {
-	return groups.Deletions{Pending: c.State, Approvals: c.State, Health: c.NewHealth(), Clock: c.Clock}
+	return groups.Deletions{Pending: c.State, Health: c.NewHealth(), Clock: c.Clock}
 }
 
 func (c *Computer) getUploads(revisions ports.RevisionHistory) groups.Uploads {
@@ -426,7 +427,19 @@ func (c *Computer) DetectDeps() localchanges.DetectDeps {
 }
 
 func (c *Computer) DeleteDeps() deletions.Deps {
-	return deletions.Deps{Pending: c.State, Approvals: c.State, Health: c.NewHealth(), Clock: c.Clock}
+	return deletions.Deps{Pending: c.State, Health: c.NewHealth(), Clock: c.Clock}
+}
+
+// ResolveDeletions answers the pause of the vault that waits with the choice.
+func (c *Computer) ResolveDeletions(t *testing.T, id domain.VaultID, choice transfer.Choice) {
+	t.Helper()
+	pending, err := c.State.ReadPending(t.Context(), id)
+	if err != nil || pending == nil {
+		t.Fatalf("pending = %+v (%v), want a pause to answer", pending, err)
+	}
+	if _, err := deletions.NewResolveDeletions(c.DeleteDeps()).Execute(t.Context(), id, pending.ID, choice); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func (c *Computer) PreviewDeps() preview.Deps {

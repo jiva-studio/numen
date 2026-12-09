@@ -15,7 +15,6 @@ const (
 	uploadsFile    = "uploads.json"
 	downloadsFile  = "downloads.json"
 	pendingFile    = "pending-deletions.json"
-	answerFile     = "answer-deletions.json"
 	absencesFile   = "absences.json"
 	unrestoredFile = "unrestored.json"
 )

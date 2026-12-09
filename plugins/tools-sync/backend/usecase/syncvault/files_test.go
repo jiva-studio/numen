@@ -463,9 +463,7 @@ func TestSyncVault_TheRemovalOfManyFilesIsSentOnceThePersonConfirmsItOnEachCompu
 	sync(t, p.a, source)
 	p.afterDelay()
 	sync(t, p.a, source)
-	if _, err := deletions.NewResolveDeletions(p.a.DeleteDeps()).Execute(t.Context(), source, transfer.ChoiceRemove); err != nil {
-		t.Fatal(err)
-	}
+	p.a.ResolveDeletions(t, source, transfer.ChoiceRemove)
 
 	sync(t, p.a, source)
 	sync(t, p.b, target)
@@ -474,9 +472,7 @@ func TestSyncVault_TheRemovalOfManyFilesIsSentOnceThePersonConfirmsItOnEachCompu
 		t.Errorf("live files on the server = %d, want none", len(live))
 	}
 	wantNote(t, p.b, target, "Papers/File 1.pdf", "file 1")
-	if _, err := deletions.NewResolveDeletions(p.b.DeleteDeps()).Execute(t.Context(), target, transfer.ChoiceRemove); err != nil {
-		t.Fatal(err)
-	}
+	p.b.ResolveDeletions(t, target, transfer.ChoiceRemove)
 
 	sync(t, p.b, target)
 
@@ -497,9 +493,7 @@ func TestSyncVault_TheFilesAreRestoredWhenThePersonKeepsThemAfterTheyWereRemoved
 	sync(t, p.a, source)
 	p.afterDelay()
 	sync(t, p.a, source)
-	if _, err := deletions.NewResolveDeletions(p.a.DeleteDeps()).Execute(t.Context(), source, transfer.ChoiceKeep); err != nil {
-		t.Fatal(err)
-	}
+	p.a.ResolveDeletions(t, source, transfer.ChoiceKeep)
 
 	sync(t, p.a, source)
 
@@ -542,9 +536,7 @@ func TestSyncVault_ManyFilesRemovedOnTheOtherComputerPauseThisOneAndAreRestoredW
 	sync(t, p.a, source)
 	p.afterDelay()
 	sync(t, p.a, source)
-	if _, err := deletions.NewResolveDeletions(p.a.DeleteDeps()).Execute(t.Context(), source, transfer.ChoiceRemove); err != nil {
-		t.Fatal(err)
-	}
+	p.a.ResolveDeletions(t, source, transfer.ChoiceRemove)
 	sync(t, p.a, source)
 
 	sync(t, p.b, target)
@@ -557,9 +549,7 @@ func TestSyncVault_ManyFilesRemovedOnTheOtherComputerPauseThisOneAndAreRestoredW
 		t.Errorf("health items = %+v, want the pause", p.b.Health.List())
 	}
 	wantNote(t, p.b, target, "Papers/File 1.pdf", "file 1")
-	if _, err := deletions.NewResolveDeletions(p.b.DeleteDeps()).Execute(t.Context(), target, transfer.ChoiceKeep); err != nil {
-		t.Fatal(err)
-	}
+	p.b.ResolveDeletions(t, target, transfer.ChoiceKeep)
 
 	sync(t, p.b, target)
 	sync(t, p.a, source)

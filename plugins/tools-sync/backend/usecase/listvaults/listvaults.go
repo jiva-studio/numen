@@ -30,8 +30,9 @@ const (
 	StateReceived State = "received"
 )
 
-// PausedRemovals is the removals of a vault that wait for an answer.
+// PausedRemovals is the removals of a vault that wait for an answer. ID names the pause an answer is given for.
 type PausedRemovals struct {
+	ID        string
 	Count     int
 	Tracked   int
 	Direction transfer.Direction
@@ -136,10 +137,10 @@ func (u *ListVaults) getPausedRemovals(ctx context.Context, id domain.VaultID) (
 		return nil, nil
 	}
 	state, err := u.deps.Pending.ReadPending(ctx, id)
-	if err != nil || state == nil {
+	if err != nil || state == nil || state.Answer != nil {
 		return nil, err
 	}
-	return &PausedRemovals{Count: len(state.Files), Tracked: state.Tracked, Direction: state.Direction}, nil
+	return &PausedRemovals{ID: state.ID, Count: len(state.Files), Tracked: state.Tracked, Direction: state.Direction}, nil
 }
 
 func (u *ListVaults) getProgress(ctx context.Context, id domain.VaultID) (transfer.Progress, error) {
