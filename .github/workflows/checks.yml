@@ -72,11 +72,20 @@ jobs:
         run: node --test tools/git-hooks/*.test.mjs
 
       - id: go
-        if: ${{ !cancelled() && inputs.workflows }}
+        if: ${{ !cancelled() }}
         uses: ./.github/actions/setup-go
         with:
           go-version-file: libs/core/kernel/go.mod
           cache-key: workflows
+
+      # Every Go file of the repository, the plugins included, is as gofmt writes it; the lint jobs run only
+      # on the areas a change touches.
+      - name: Check that every Go file is gofmt-ed
+        if: ${{ !cancelled() && steps.go.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          unformatted=$(git ls-files -z '*.go' ':!:**/testdata/**' | xargs -0 gofmt -l)
+          if [ -n "$unformatted" ]; then echo "not gofmt-ed:"; echo "$unformatted"; exit 1; fi
 
       - name: Verify GitHub Actions workflows
         if: ${{ !cancelled() && inputs.workflows }}
