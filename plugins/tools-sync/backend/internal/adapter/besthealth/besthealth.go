@@ -8,6 +8,8 @@ import (
 	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -39,6 +41,24 @@ func (h *Health) Clear(ctx context.Context, key string) error {
 	h.keep(health.Item{Key: key, Severity: health.Warning, Text: "", Detail: "", Action: nil})
 	if err := h.inner.Clear(ctx, key); err != nil {
 		h.warn("clearing the health item "+key+" failed", err)
+	}
+	return nil
+}
+
+// ClearVault clears the items at error severity raised for the vault.
+func (h *Health) ClearVault(ctx context.Context, id domain.VaultID) error {
+	h.mu.Lock()
+	var keys []string
+	for _, item := range h.errors {
+		if healthkey.IsOf(item.Key, string(id)) {
+			keys = append(keys, item.Key)
+		}
+	}
+	h.mu.Unlock()
+	for _, key := range keys {
+		if err := h.Clear(ctx, key); err != nil {
+			return err
+		}
 	}
 	return nil
 }
