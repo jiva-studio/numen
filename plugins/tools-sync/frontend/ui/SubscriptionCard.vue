@@ -4,7 +4,7 @@
  * there has never been a subscription, says what Numen Sync does and opens the dialog of the plans or the dialog of
  * the license key from its two links; the plans that buy one on a click when a subscription ended; and the
  * rows of the plan, the end of the paid period and the space used with the actions to change or manage
- * it in the menu "..." when there is. "Change plan" opens the plans, and a plan chosen there is changed to only
+ * it in the card header when there is. "Change plan" opens the plans, and a plan chosen there is changed to only
  * after the person confirms the switch. While a payment is awaited, a layer over the rows keeps them in place, says so and offers to
  * stop waiting.
  */

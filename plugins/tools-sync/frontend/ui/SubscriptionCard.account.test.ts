@@ -139,6 +139,22 @@ describe('SubscriptionCard account actions', () => {
     expect(findButton('Delete identity')).toBeUndefined()
   })
 
+  it('keeps Change plan and Manage subscription in the header, out of the menu', async () => {
+    const { wrapper } = await render(createState())
+    await press('More actions')
+
+    const menu = Array.from(document.body.querySelectorAll('[role="menuitem"]')).map(
+      (one) => one.textContent?.trim() ?? '',
+    )
+    expect(menu).toContain('Export identity data')
+    expect(menu).not.toContain('Change plan')
+    expect(menu).not.toContain('Manage subscription')
+    expect(wrapper.find('.island-card__aside button[aria-label="Change plan"]').exists()).toBe(true)
+    expect(
+      wrapper.find('.island-card__aside button[aria-label="Manage subscription"]').exists(),
+    ).toBe(true)
+  })
+
   it('shows no account action on a card that has no account client', async () => {
     const wrapper = mount(SubscriptionCard, {
       props: {

@@ -1,19 +1,11 @@
 <script setup lang="ts">
 /**
- * The "..." action of the card header and the menu it opens: change the plan, manage the subscription,
- * open a legal document, export the identity data, and delete the cloud data, which is marked as dangerous. Choosing
- * an item emits it; nothing is done here.
+ * The "..." action of the card header and the menu it opens: unlink the key, open a legal document, export the
+ * identity data, and delete the cloud data, which is marked as dangerous. Choosing an item emits it; nothing is
+ * done here.
  */
 import { computed, ref, useTemplateRef } from 'vue'
-import {
-  ArrowLeftRight,
-  Download,
-  Ellipsis,
-  FileText,
-  Unlink,
-  Trash2,
-  WalletCards,
-} from '@lucide/vue'
+import { Download, Ellipsis, FileText, Unlink, Trash2 } from '@lucide/vue'
 import { CardAction, Menu, measureRect, type MenuItem, type Position } from '@numen/ui'
 import type { LegalDocument } from '@numen/plugin-sdk'
 import { WORDS as words } from '../words'
@@ -23,14 +15,10 @@ import { DANGER_ITEM, getLegalItems } from './planItems'
 const props = defineProps<{
   isExporting?: boolean
   hasAccountActions?: boolean
-  canManage?: boolean
   canUnlink?: boolean
-  canChange?: boolean
   legal: readonly LegalDocument[]
 }>()
 const emit = defineEmits<{
-  (event: 'change-plan'): void
-  (event: 'manage'): void
   (event: 'unlink'): void
   (event: 'open-legal', document: LegalDocument): void
   (event: 'export'): void
@@ -44,13 +32,9 @@ const getTrigger = (): HTMLElement | null => {
   return element instanceof HTMLElement ? element : null
 }
 
-const planActions = computed<readonly MenuItem[]>(() => [
-  ...(props.canChange === true ? [{ id: 'change', text: words.changePlan, group: 'plan' }] : []),
-  ...(props.canUnlink === true ? [{ id: 'unlink', text: words.unlinkKey, group: 'plan' }] : []),
-  ...(props.canManage === true
-    ? [{ id: 'manage', text: words.manageSubscription, group: 'plan' }]
-    : []),
-])
+const planActions = computed<readonly MenuItem[]>(() =>
+  props.canUnlink === true ? [{ id: 'unlink', text: words.unlinkKey, group: 'plan' }] : [],
+)
 const accountActions = computed<readonly MenuItem[]>(() =>
   props.hasAccountActions === true
     ? [
@@ -89,9 +73,7 @@ function onClose(): void {
 function onChoose(id: string): void {
   onClose()
   const legalDocument = props.legal.find((one) => `legal:${one.id}` === id)
-  if (id === 'change') emit('change-plan')
-  else if (id === 'unlink') emit('unlink')
-  else if (id === 'manage') emit('manage')
+  if (id === 'unlink') emit('unlink')
   else if (legalDocument !== undefined) emit('open-legal', legalDocument)
   else if (id === 'export') emit('export')
   else if (id === 'delete') emit('delete')
@@ -123,9 +105,7 @@ function onChoose(id: string): void {
     @dismiss="onClose"
   >
     <template #icon="{ id }">
-      <ArrowLeftRight v-if="id === 'change'" :size="14" aria-hidden="true" />
-      <Unlink v-else-if="id === 'unlink'" :size="14" aria-hidden="true" />
-      <WalletCards v-else-if="id === 'manage'" :size="14" aria-hidden="true" />
+      <Unlink v-if="id === 'unlink'" :size="14" aria-hidden="true" />
       <FileText v-else-if="id.startsWith('legal:')" :size="14" aria-hidden="true" />
       <Download v-else-if="id === 'export'" :size="14" aria-hidden="true" />
       <Trash2

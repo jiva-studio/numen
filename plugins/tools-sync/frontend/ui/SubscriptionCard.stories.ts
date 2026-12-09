@@ -136,10 +136,9 @@ export const Active: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(await canvas.findByText('December 23, 2026')).toBeVisible()
-    await userEvent.click(await canvas.findByRole('button', { name: 'More actions' }))
-    const page = within(canvasElement.ownerDocument.body)
-    await expect(await page.findByRole('menuitem', { name: 'Change plan' })).toBeVisible()
-    await expect(await page.findByRole('menuitem', { name: 'Manage subscription' })).toBeVisible()
+    await expect(await canvas.findByRole('button', { name: 'Change plan' })).toBeVisible()
+    await expect(await canvas.findByRole('button', { name: 'Manage subscription' })).toBeVisible()
+    await expect(canvas.queryByRole('button', { name: 'More actions' })).toBeNull()
     await expect(canvas.queryByRole('button', { name: /^Choose / })).toBeNull()
   },
 }
@@ -271,9 +270,7 @@ export const ActiveWithPlanAndUsage: Story = {
     await expect(await canvas.findByText(PLUS_LINE)).toBeVisible()
     await expect(await canvas.findByText('2 GB of 100 GB')).toBeVisible()
     await expect(await canvas.findByRole('progressbar', { name: 'Space used' })).toBeVisible()
-    await userEvent.click(await canvas.findByRole('button', { name: 'More actions' }))
-    const page = within(canvasElement.ownerDocument.body)
-    await expect(await page.findByRole('menuitem', { name: 'Change plan' })).toBeVisible()
+    await expect(await canvas.findByRole('button', { name: 'Change plan' })).toBeVisible()
   },
 }
 
@@ -295,9 +292,8 @@ export const ChangePlanOpen: Story = {
   args: changePlanArgs,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: 'More actions' }))
+    await userEvent.click(await canvas.findByRole('button', { name: 'Change plan' }))
     const page = within(canvasElement.ownerDocument.body)
-    await userEvent.click(await page.findByRole('menuitem', { name: 'Change plan' }))
     const dialog = await page.findByRole('dialog', { name: 'Change plan' })
     const plans = within(dialog).getAllByRole('button', { name: /GB/ })
     await expect(plans).toHaveLength(3)
@@ -328,9 +324,8 @@ export const ChangeYearlyPlanOpen: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(await canvas.findByText('100 GB, $8 / month, billed yearly')).toBeVisible()
-    await userEvent.click(await canvas.findByRole('button', { name: 'More actions' }))
+    await userEvent.click(await canvas.findByRole('button', { name: 'Change plan' }))
     const page = within(canvasElement.ownerDocument.body)
-    await userEvent.click(await page.findByRole('menuitem', { name: 'Change plan' }))
     const dialog = await page.findByRole('dialog', { name: 'Change plan' })
     await expect(within(dialog).getByRole('radio', { name: 'Yearly' })).toBeChecked()
     await expect(within(dialog).getByRole('button', { name: /^100 GB/ })).toBeDisabled()
@@ -341,9 +336,8 @@ export const ConfirmSwitch: Story = {
   args: changePlanArgs,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: 'More actions' }))
+    await userEvent.click(await canvas.findByRole('button', { name: 'Change plan' }))
     const page = within(canvasElement.ownerDocument.body)
-    await userEvent.click(await page.findByRole('menuitem', { name: 'Change plan' }))
     await userEvent.click(await page.findByRole('button', { name: 'Choose 250 GB, $15 / month' }))
     const dialog = await page.findByRole('alertdialog', { name: 'Switch to 250 GB monthly?' })
     await expect(dialog).toHaveTextContent('100 GB, $10 / month')
@@ -396,10 +390,8 @@ export const EndedWithPlan: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(await canvas.findByText(PLUS_LINE)).toBeVisible()
-    await userEvent.click(await canvas.findByRole('button', { name: 'More actions' }))
-    const page = within(canvasElement.ownerDocument.body)
-    await expect(await page.findByRole('menuitem', { name: 'Manage subscription' })).toBeVisible()
-    await expect(page.queryByRole('menuitem', { name: 'Change plan' })).toBeNull()
+    await expect(await canvas.findByRole('button', { name: 'Manage subscription' })).toBeVisible()
+    await expect(canvas.queryByRole('button', { name: 'Change plan' })).toBeNull()
   },
 }
 
@@ -421,9 +413,7 @@ export const Trial: Story = {
     const canvas = within(canvasElement)
     await expect(await canvas.findByText('Trial until')).toBeVisible()
     await expect(await canvas.findByText('December 7, 2026')).toBeVisible()
-    await userEvent.click(await canvas.findByRole('button', { name: 'More actions' }))
-    const page = within(canvasElement.ownerDocument.body)
-    await expect(await page.findByRole('menuitem', { name: 'Manage subscription' })).toBeVisible()
+    await expect(await canvas.findByRole('button', { name: 'Manage subscription' })).toBeVisible()
   },
 }
 
@@ -500,7 +490,8 @@ export const LegalDocuments: Story = {
     await expect(await canvas.findByText(PLUS_LINE)).toBeVisible()
     await userEvent.click(await canvas.findByRole('button', { name: 'More actions' }))
     const page = within(canvasElement.ownerDocument.body)
-    await expect(await page.findByRole('menuitem', { name: 'Manage subscription' })).toBeVisible()
+    await expect(page.queryByRole('menuitem', { name: 'Manage subscription' })).toBeNull()
+    await expect(page.queryByRole('menuitem', { name: 'Change plan' })).toBeNull()
     await expect(await page.findByRole('menuitem', { name: 'Terms' })).toBeVisible()
     await userEvent.click(await page.findByRole('menuitem', { name: 'Privacy' }))
     await expect(OPENED).toEqual(['https://numen.md/sync/privacy'])
