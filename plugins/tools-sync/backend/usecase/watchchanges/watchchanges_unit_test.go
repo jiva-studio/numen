@@ -36,6 +36,8 @@ type stubClock struct {
 	waits    []time.Duration
 	autoErr  error
 	autoPass bool
+	step     time.Duration
+	nows     int
 }
 
 func createBlockingClock() *stubClock {
@@ -46,7 +48,13 @@ func createAutoClock(err error) *stubClock {
 	return &stubClock{autoPass: true, autoErr: err}
 }
 
-func (c *stubClock) Now() time.Time { return time.Unix(1_700_000_000, 0) }
+// Now moves by step at each call, so a stream lives step between its open and its end.
+func (c *stubClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.nows++
+	return time.Unix(1_700_000_000, 0).Add(time.Duration(c.nows) * c.step)
+}
 
 func (c *stubClock) Wait(ctx context.Context, d time.Duration) error {
 	c.mu.Lock()
@@ -230,12 +238,13 @@ func TestWakeFor_FiltersByHeartbeatHostErrorLinkErrorRemoteAndSeq(t *testing.T) 
 	}
 }
 
-func TestExecute_BackoffDoublesToCapAndResetsAfterOpen(t *testing.T) {
+func TestExecute_BackoffDoublesToCapAndResetsAfterAStreamThatLasted(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
 	clock := createBlockingClock()
+	clock.step = longestRetryWait
 	attempt := 0
 	hints := stubHints{
 		watch: func(context.Context) (ports.Watch, error) {
@@ -545,5 +554,61 @@ func TestExecute_TerminalErrorCanceledWhileWaitingForSignInReturnsContextError(t
 	cancel()
 	if err := <-finished; !errors.Is(err, context.Canceled) {
 		t.Errorf("Execute() error = %v, want context.Canceled", err)
+	}
+}
+
+func TestExecute_StreamThatEndsAtOnceKeepsTheBackoff(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	clock := createBlockingClock()
+	hints := stubHints{watch: func(context.Context) (ports.Watch, error) {
+		return &stubWatch{heartbeat: 5 * time.Second, receive: func(context.Context) (ports.HintEvent, error) {
+			return ports.HintEvent{}, errors.New("stream ended")
+		}}, nil
+	}}
+	u := NewWatchChanges(Deps{Hints: hints, SignIns: stubSignIns{}, Clock: clock, Jitter: stubJitter{}})
+	finished := make(chan error, 1)
+	go func() { finished <- u.Execute(ctx) }()
+	defer func() {
+		cancel()
+		<-finished
+	}()
+
+	var waits []time.Duration
+	for len(waits) < 3 {
+		req := <-clock.requests
+		if req.duration != 15*time.Second {
+			waits = append(waits, req.duration)
+		}
+		req.release <- nil
+	}
+
+	if want := []time.Duration{3 * time.Second, 6 * time.Second, 12 * time.Second}; !slices.Equal(waits, want) {
+		t.Errorf("waits between opens of a stream that ends at once = %v, want %v", waits, want)
+	}
+}
+
+func TestExecute_WaitsTheRetryAfterOfAServerThatLimitsTheOpen(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	clock := createBlockingClock()
+	hints := stubHints{watch: func(context.Context) (ports.Watch, error) {
+		return nil, session.RateLimitedError{RetryAfter: 4 * time.Minute, Cause: errors.New("too many calls")}
+	}}
+	u := NewWatchChanges(Deps{Hints: hints, SignIns: stubSignIns{}, Clock: clock, Jitter: stubJitter{}})
+	finished := make(chan error, 1)
+	go func() { finished <- u.Execute(ctx) }()
+	defer func() {
+		cancel()
+		<-finished
+	}()
+
+	req := <-clock.requests
+	req.release <- nil
+
+	if req.duration != 4*time.Minute {
+		t.Errorf("wait after a limited open = %v, want the 4m the server named", req.duration)
 	}
 }

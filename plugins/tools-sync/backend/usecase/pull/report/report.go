@@ -22,6 +22,8 @@ const (
 	KeyVersionJump = "version-jump"
 	// KeyUnsaved is the prefix of the health item of files the host could not write.
 	KeyUnsaved = unsaved.Key
+	// KeyDownloadFailed is the prefix of the health item of files whose blob is missing or damaged on the server.
+	KeyDownloadFailed = "download-failed"
 )
 
 // Report is the files one pull of a vault did not apply, by reason.
@@ -80,9 +82,20 @@ func (r *Report) AddFailure(err error) error {
 	return nil
 }
 
-// JoinFailures returns the failures of the blobs, or nil.
-func (r *Report) JoinFailures() error {
-	return errors.Join(r.failures...)
+// ReportFailures shows the files whose blob is missing or damaged on the server, or clears the item. The pull holds
+// its position before them, so each pass tries them again.
+func (r *Report) ReportFailures(ctx context.Context) error {
+	key := healthkey.Create(KeyDownloadFailed, string(r.vault))
+	if len(r.failures) == 0 {
+		return r.health.Clear(ctx, key)
+	}
+	detail := errors.Join(r.failures...).Error()
+	if len(detail) > health.MaxDetailLength {
+		detail = strings.ToValidUTF8(detail[:health.MaxDetailLength], "")
+	}
+	return r.health.Report(ctx, health.Item{
+		Key: key, Severity: health.Error, Text: "Some files could not be downloaded from the sync server", Detail: detail, Action: nil,
+	})
 }
 
 // ReportRollbacks shows the first file the server sent an older version of, or clears the item.
