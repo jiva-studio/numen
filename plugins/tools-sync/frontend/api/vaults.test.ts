@@ -135,7 +135,10 @@ describe('the reads of the vaults service before Numen Sync is chosen', () => {
 
     const first = await stream.next()
 
-    expect(first).toStrictEqual({ done: true, value: { code: 'not_started', message: 'not running' } })
+    expect(first).toStrictEqual({
+      done: true,
+      value: { code: 'not_started', message: 'not running' },
+    })
     expect(starts).toStrictEqual(['never'])
   })
 

@@ -74,7 +74,10 @@ const settle = () => vi.advanceTimersByTimeAsync(0)
 describe('the status store of the window', () => {
   it('holds each status the stream sends', async () => {
     const backend = createBackend()
-    const store = createStatusStore({ client: backend.client, visibility: createVisibility().visibility })
+    const store = createStatusStore({
+      client: backend.client,
+      visibility: createVisibility().visibility,
+    })
     store.start()
     await settle()
 
@@ -90,7 +93,10 @@ describe('the status store of the window', () => {
 
   it('reads a backend that does not run as not chosen, and listens again after 30 seconds', async () => {
     const backend = createBackend()
-    const store = createStatusStore({ client: backend.client, visibility: createVisibility().visibility })
+    const store = createStatusStore({
+      client: backend.client,
+      visibility: createVisibility().visibility,
+    })
     store.start()
     await settle()
 
@@ -107,7 +113,10 @@ describe('the status store of the window', () => {
 
   it('reads a device without an identity from the refused stream', async () => {
     const backend = createBackend()
-    const store = createStatusStore({ client: backend.client, visibility: createVisibility().visibility })
+    const store = createStatusStore({
+      client: backend.client,
+      visibility: createVisibility().visibility,
+    })
     store.start()
     await settle()
 
@@ -120,7 +129,10 @@ describe('the status store of the window', () => {
 
   it('keeps the last status after another failure and listens again after 5 seconds', async () => {
     const backend = createBackend()
-    const store = createStatusStore({ client: backend.client, visibility: createVisibility().visibility })
+    const store = createStatusStore({
+      client: backend.client,
+      visibility: createVisibility().visibility,
+    })
     store.start()
     await settle()
     backend.opened[0]?.send(answer(true))
@@ -154,7 +166,10 @@ describe('the status store of the window', () => {
 
   it('opens a new stream at once on refresh, and none after it stops', async () => {
     const backend = createBackend()
-    const store = createStatusStore({ client: backend.client, visibility: createVisibility().visibility })
+    const store = createStatusStore({
+      client: backend.client,
+      visibility: createVisibility().visibility,
+    })
     store.start()
     await settle()
 

@@ -13,7 +13,10 @@ const NO_IDENTITY: StatusChange = {
   vaults: [],
 }
 
-const NOT_CHOSEN: StatusChange = { ...NO_IDENTITY, status: { ...NO_IDENTITY.status, hasIdentity: true } }
+const NOT_CHOSEN: StatusChange = {
+  ...NO_IDENTITY,
+  status: { ...NO_IDENTITY.status, hasIdentity: true },
+}
 
 /** Whether the window is shown, and a listener of its changes that the returned function removes. */
 export interface Visibility {
