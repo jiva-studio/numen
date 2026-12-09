@@ -11,12 +11,29 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/resolveconflict"
 )
 
-// gatedHost lets no conflict read the local file until both conflicts have started their copy.
+// meeting lets no caller past until two callers have come.
+type meeting struct {
+	mu    sync.Mutex
+	count int
+	both  chan struct{}
+}
+
+func newMeeting() *meeting { return &meeting{mu: sync.Mutex{}, count: 0, both: make(chan struct{})} }
+
+func (m *meeting) wait() {
+	m.mu.Lock()
+	m.count++
+	if m.count == 2 {
+		close(m.both)
+	}
+	m.mu.Unlock()
+	<-m.both
+}
+
+// gatedHost holds both conflicts before they read the local file and again before they place their copies.
 type gatedHost struct {
 	ports.Host
-	mu      *sync.Mutex
-	waiting *int
-	both    chan struct{}
+	read, place *meeting
 }
 
 func (h gatedHost) GetTransfers(id domain.VaultID) ports.Transfers {
@@ -29,14 +46,13 @@ type gatedTransfers struct {
 }
 
 func (t gatedTransfers) ReadBytes(ctx context.Context, path string, start, length int64) (host.ByteRange, error) {
-	t.host.mu.Lock()
-	*t.host.waiting++
-	if *t.host.waiting == 2 {
-		close(t.host.both)
-	}
-	t.host.mu.Unlock()
-	<-t.host.both
+	t.host.read.wait()
 	return t.Transfers.ReadBytes(ctx, path, start, length)
+}
+
+func (t gatedTransfers) PlaceFile(ctx context.Context, name, path, expectedHash string, baseline *domain.FileStat) (domain.FileStat, error) {
+	t.host.place.wait()
+	return t.Transfers.PlaceFile(ctx, name, path, expectedHash, baseline)
 }
 
 func TestResolve_KeepsTwoFilesWithTheSameBytesInTheirCopiesAtTheSameTime(t *testing.T) {
@@ -47,7 +63,7 @@ func TestResolve_KeepsTwoFilesWithTheSameBytesInTheirCopiesAtTheSameTime(t *test
 		s.input(t, pdf, "edited there", new(int)),
 		s.input(t, "Papers/Scan.pdf", "scanned there", new(int)),
 	}
-	gated := gatedHost{Host: s.host, mu: &sync.Mutex{}, waiting: new(int), both: make(chan struct{})}
+	gated := gatedHost{Host: s.host, read: newMeeting(), place: newMeeting()}
 	res := resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: gated})
 	errs := make([]error, len(inputs))
 	var done sync.WaitGroup
