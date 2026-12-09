@@ -13,8 +13,8 @@ import (
 // requestTimeout stands for the whole-call timeout of the client of short calls.
 const requestTimeout = 200 * time.Millisecond
 
-// getExportChunks returns the three messages of the export, each a field 1 of bytes: its tag, its length and its bytes.
 func getExportChunks() [][]byte {
+	// Each message is field 1 of bytes: its tag, its length and its bytes.
 	return [][]byte{
 		append([]byte{0x0a, 10}, `{"vaults":`...),
 		append([]byte{0x0a, 2}, `[]`...),
