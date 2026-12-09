@@ -884,3 +884,41 @@ func TestKeepPicksTheWaitAfterAFailureFromTheUpperHalfOfTheBackoff(t *testing.T)
 		t.Errorf("waits = %v, %v with jitter limits %v, want half of 30s and of 1m", first, second, limits)
 	}
 }
+
+func TestKeepRefreshSignsInToNothingWhileTheSignInsFail(t *testing.T) {
+	h := newKeepHarness()
+	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
+		return domain.Session{}, domain.ErrUnreachable
+	}
+	h.keep.signIn(t.Context())
+	before := len(h.server.proofs)
+
+	for range 5 {
+		if err := h.keep.Refresh(t.Context(), h.signIn.GetToken()); !errors.Is(err, domain.ErrUnreachable) {
+			t.Fatalf("Refresh during the backoff = %v, want %v", err, domain.ErrUnreachable)
+		}
+	}
+
+	if sent := len(h.server.proofs) - before; sent != 0 {
+		t.Errorf("Refresh during the backoff signed in %d times, want none", sent)
+	}
+}
+
+func TestKeepRefreshSignsInAgainOnceTheLoopSignedIn(t *testing.T) {
+	h := newKeepHarness()
+	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
+		return domain.Session{}, domain.ErrUnreachable
+	}
+	h.keep.signIn(t.Context())
+	h.server.signInFn = nil
+	h.keep.signIn(t.Context())
+	before := len(h.server.proofs)
+
+	if err := h.keep.Refresh(t.Context(), h.signIn.GetToken()); err != nil {
+		t.Fatalf("Refresh after the loop signed in = %v, want nil", err)
+	}
+
+	if sent := len(h.server.proofs) - before; sent != 1 {
+		t.Errorf("Refresh after the loop signed in signed in %d times, want 1", sent)
+	}
+}
