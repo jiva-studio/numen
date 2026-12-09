@@ -4,7 +4,10 @@ import type { SyncPhase } from '../model/sync'
 import { WORDS as words } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ phase: SyncPhase }>()
+const props = defineProps<{
+  phase: SyncPhase
+  reason?: string
+}>()
 
 /* --------------------------------- State ---------------------------------- */
 const labels: Partial<Record<SyncPhase, string>> = {
@@ -19,6 +22,7 @@ const label = computed(() => {
 })
 const detail = computed(() => {
   if (props.phase === 'syncing') return words.syncingDetail
+  if (props.phase === 'notSyncing' && props.reason) return words.notSyncingDetail(props.reason)
   return labels[props.phase] ?? words.syncedDetail
 })
 </script>

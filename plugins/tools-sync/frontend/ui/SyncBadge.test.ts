@@ -48,6 +48,17 @@ describe('SyncBadge', () => {
     }
   })
 
+  it('names the error that stops the sync in its detail', () => {
+    const wrapper = mount(SyncBadge, {
+      props: { phase: 'notSyncing', reason: 'This device was revoked' },
+    })
+
+    expect(wrapper.get('.sync-badge__label').text()).toBe('Not syncing')
+    expect(wrapper.get('.sync-badge').attributes('aria-label')).toBe(
+      'Not syncing: This device was revoked',
+    )
+  })
+
   it('renders nothing when hidden', () => {
     const wrapper = mount(SyncBadge, {
       props: { phase: 'hidden' },

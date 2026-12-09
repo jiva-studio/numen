@@ -23,6 +23,8 @@ interface CurrentVault {
 
 export interface SyncState {
   readonly phase: Readonly<Ref<SyncPhase>>
+  /** The text of the error that stops the sync, empty while none does. */
+  readonly reason: Readonly<Ref<string>>
   readonly rows: Readonly<Ref<readonly VaultRow[]>>
   readonly currentVault: CurrentVault
 }
@@ -50,8 +52,9 @@ const getConnectedVaults = (change: StatusChange | undefined): readonly Vault[] 
 export function createSyncState(store: Pick<StatusStore, 'change'>): SyncState {
   const connected = computed(() => getConnectedVaults(store.change.value))
   const isReachable = computed(() => store.change.value?.status.isReachable === true)
-  const isStopped = computed(
-    () => store.change.value?.status.items.some((item) => item.key === NOT_SYNCING_KEY) === true,
+  const reason = computed(
+    () =>
+      store.change.value?.status.items.find((item) => item.key === NOT_SYNCING_KEY)?.text ?? '',
   )
   const isSyncing = computed(
     () => isReachable.value && (connected.value ?? []).some((vault) => vault.syncing),
@@ -72,8 +75,9 @@ export function createSyncState(store: Pick<StatusStore, 'change'>): SyncState {
     phase: computed(() =>
       connected.value === undefined
         ? 'hidden'
-        : getPhase(isStopped.value, isReachable.value, connected.value, isSyncing.value),
+        : getPhase(reason.value !== '', isReachable.value, connected.value, isSyncing.value),
     ),
+    reason,
     rows,
     currentVault: {
       unsynced,

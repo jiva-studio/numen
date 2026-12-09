@@ -64,6 +64,7 @@ describe('createSyncState', () => {
     ])
 
     expect(state.phase.value).toBe('notSyncing')
+    expect(state.reason.value).toBe('This device was revoked')
   })
 
   it('is hidden while the device has no identity', () => {
