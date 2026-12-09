@@ -4,9 +4,10 @@ package numen.sync.v1;
 
 option go_package = "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1;syncv1";
 
-// WatchService tells a device that a vault of its account has a change.
+// WatchService tells a device that a vault, the account or a share of its account has a change.
 service WatchService {
-  // WatchChanges opens a stream of change hints for every vault of the account of the session.
+  // WatchChanges opens a stream of change hints for every vault, the catalog, the chain, the subscription and every
+  // share of the account of the session.
   rpc WatchChanges(WatchChangesRequest) returns (stream WatchChangesResponse);
 }
 
@@ -17,6 +18,8 @@ message WatchChangesResponse {
     Started started = 1;
     ChangeHint hint = 2;
     Heartbeat heartbeat = 3;
+    AccountHint account = 4;
+    ShareHint share = 5;
   }
 }
 
@@ -35,3 +38,28 @@ message ChangeHint {
 
 // Heartbeat is sent when nothing else was sent for heartbeat_seconds.
 message Heartbeat {}
+
+// AccountHint says that a part of the account besides the files of its vaults changed. It carries no content; a field
+// at zero or false says nothing.
+message AccountHint {
+  // catalog_version says that the catalog is at this version, or later.
+  uint64 catalog_version = 1;
+  // chain_length says that the account chain holds this many links, or more.
+  uint64 chain_length = 2;
+  // entitlement_changed says that GetSubscription may answer otherwise than before: a payment, a plan, a key, a grant.
+  bool entitlement_changed = 3;
+  // usage_changed says that the stored bytes of the account changed without a commit: a vault was deleted.
+  bool usage_changed = 4;
+}
+
+// ShareHint says that a share root the account owns or reads changed. It carries no content; a field at zero says nothing.
+message ShareHint {
+  // share_root_id is 16 bytes.
+  bytes share_root_id = 1;
+  // log_version says that the member log of the share is at this version, or later.
+  uint64 log_version = 2;
+  // seq says that the vault of the share is at this seq, or later. A reader reads the files with GetShareChanges.
+  uint64 seq = 3;
+  // rotation_due goes to the owner when a reader revoked a device: the share needs a new key, and ListShares says so.
+  bool rotation_due = 4;
+}
