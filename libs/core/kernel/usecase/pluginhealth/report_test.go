@@ -212,7 +212,7 @@ func TestAPluginReportsADetailOfFiveHundredCharactersAndNoMore(t *testing.T) {
 	}
 }
 
-func TestAnErrorPastTheLimitTakesThePlaceOfTheOldestWarningAndIsRefusedWhenEveryItemIsAnError(t *testing.T) {
+func TestAnErrorPastTheLimitReplacesTheOldestWarningAndIsRefusedWhenEveryItemIsAnError(t *testing.T) {
 	report, items := newReport()
 	keys := []string{"tiles", "names", "routes", "heights", "rivers", "roads", "borders", "labels"}
 	for index, key := range keys {
