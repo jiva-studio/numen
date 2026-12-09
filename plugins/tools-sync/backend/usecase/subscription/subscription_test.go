@@ -25,7 +25,9 @@ func (s server) GetSubscription(context.Context) (syncprotocol.Subscription, err
 	return s.state, s.err
 }
 
-func (s server) CreateCheckout(context.Context, string, string) (string, error) { return s.checkout, s.err }
+func (s server) CreateCheckout(context.Context, string, string) (string, error) {
+	return s.checkout, s.err
+}
 
 func (s server) CreatePortalSession(context.Context) (string, error) { return "", s.err }
 
