@@ -40,7 +40,7 @@ func TestDeleteCloudData_FinishesOnThisDeviceWhenTheAnswerOfTheServerIsLost(t *t
 	if !slices.Equal(device.forgotten, []domain.VaultID{"here"}) {
 		t.Errorf("forgotten = %v, want the vault linked to the server", device.forgotten)
 	}
-	if isChosen, _ := choice.IsChosen(t.Context(), account); isChosen {
+	if isChosen, err := choice.IsChosen(t.Context(), account); err != nil || isChosen {
 		t.Error("Numen Sync is still chosen for the deleted account")
 	}
 	if !deleted.IsDeleted() {
@@ -139,7 +139,7 @@ func TestDeleteCloudData_KeepsTheDeletionWaitingWhileTheServerDoesNotAnswer(t *t
 
 func TestDeleteCloudData_DropsTheWaitingDeletionWhenTheServerRefusesIt(t *testing.T) {
 	t.Parallel()
-	refused := errors.New("the subscription cannot be cancelled")
+	refused := errors.New("the subscription cannot be canceled")
 	waiting := &marks{}
 
 	err := accountdata.NewDeleteCloudData(newMarkedDeps(&countingServer{err: refused}, waiting, &vaults{})).Execute(t.Context())
