@@ -66,7 +66,8 @@ async function applyChange(
   shown.hasIdentity.value = change.status.hasIdentity
   shown.isReachable.value = change.status.isReachable
   shown.vaults.value = change.status.hasIdentity ? change.vaults : []
-  if (!wasReachable && change.status.isReachable) shown.remote.value = await readCloud(client, shown.cloudProblem)
+  if (!wasReachable && change.status.isReachable)
+    shown.remote.value = await readCloud(client, shown.cloudProblem)
 }
 
 function repeatLoad(timer: Timer, load: () => Promise<void>): () => void {
@@ -122,8 +123,6 @@ export function useVaults(options: UseVaultsOptions) {
   const canGetFromCloud = computed(
     () => hasIdentity.value && isReachable.value && cloudVaults.value.length > 0,
   )
-  const skeletonRows = computed(() => knownRowCount.value)
-
   const reading = isAskedFor ? {} : WITHOUT_START
 
   async function read(): Promise<void> {
@@ -171,7 +170,7 @@ export function useVaults(options: UseVaultsOptions) {
       isReachable,
       hasIdentity,
       rows,
-      skeletonRows,
+      skeletonRows: computed(() => knownRowCount.value),
       freeVaults,
       cloudVaults,
       cloudProblem,
