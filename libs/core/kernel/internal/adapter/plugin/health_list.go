@@ -38,15 +38,31 @@ func (s *HealthList) Set(item plugindomain.HealthItem) {
 }
 
 // SetWithin sets the item as Set does unless it is a new key of a plugin that reported maxKeys items of
-// its own already, and reports whether it set it. The items of the core are not counted.
+// its own already, and reports whether it set it. A new error past the limit takes the place of the
+// oldest warning of the plugin, and is refused only when every item of the plugin is an error. The items
+// of the core are not counted.
 func (s *HealthList) SetWithin(item plugindomain.HealthItem, maxKeys int) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, isListed := s.items[healthItemID{pluginID: item.PluginID, key: item.Key}]; !isListed && s.countOwnLocked(item.PluginID) >= maxKeys {
-		return false
+		warning, hasWarning := s.findOldestWarningLocked(item.PluginID)
+		if item.Severity != plugindomain.HealthError || !hasWarning {
+			return false
+		}
+		delete(s.items, warning)
+		s.order = slices.DeleteFunc(s.order, func(id healthItemID) bool { return id == warning })
 	}
 	s.setLocked(item)
 	return true
+}
+
+func (s *HealthList) findOldestWarningLocked(pluginID string) (healthItemID, bool) {
+	for _, id := range s.order {
+		if id.pluginID == pluginID && !plugindomain.IsCoreHealthKey(id.key) && s.items[id].Severity == plugindomain.HealthWarning {
+			return id, true
+		}
+	}
+	return healthItemID{}, false
 }
 
 func (s *HealthList) setLocked(item plugindomain.HealthItem) {
