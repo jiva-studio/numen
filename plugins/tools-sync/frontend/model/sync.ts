@@ -13,7 +13,7 @@ export type SyncPhase = 'hidden' | 'syncing' | 'synced' | 'waiting' | 'conflict'
  * The vault the window shows. `unsynced` is that vault while Numen Sync is chosen on this device and the vault does
  * not sync, else null; `sync` runs the action `setSyncAction` gave.
  */
-export interface CurrentVault {
+interface CurrentVault {
   readonly unsynced: Readonly<Ref<VaultSummary | null>>
   set(vault: VaultSummary | null): void
   setSyncAction(action: () => Promise<void>): void
