@@ -149,12 +149,16 @@ func (f *onTheList) standOnNothing() {
 	f.current = domain.Vault{}
 }
 
+type fixedHome string
+
+func (h fixedHome) GetHomeFolder() (string, error) { return string(h), nil }
+
 func onAList(t *testing.T) *onTheList {
 	t.Helper()
 
 	registry := appstate.OpenAt(filepath.Join(t.TempDir(), "state", "vaults.json"))
 	identity := vaultreader.Identity{}
-	adding := vaults.NewAdd(identity, registry, registry, registry, testsupport.NewClock())
+	adding := vaults.NewAdd(identity, registry, registry, registry, testsupport.NewClock(), fixedHome(filepath.Join(t.TempDir(), "home")))
 
 	rows := &vaultRows{}
 	forget := vaults.NewUnregister(registry, registry, rows)

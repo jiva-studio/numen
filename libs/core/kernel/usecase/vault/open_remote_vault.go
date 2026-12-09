@@ -51,7 +51,7 @@ type OpenRemoteVault struct {
 	paths    NewVaultPaths
 	folders  NewVaultFolders
 	user     UserFolders
-	add      Add
+	add      func(root, name string) (domain.Vault, error)
 	provider RemoteVaultProvider
 	now      machineport.Clock
 }
@@ -61,7 +61,7 @@ func NewOpenRemoteVault(
 	provider RemoteVaultProvider, now machineport.Clock,
 ) *OpenRemoteVault {
 	return &OpenRemoteVault{
-		vaults: vaults, remover: remover, paths: places.Paths, folders: places.Folders, user: places.User, add: add, provider: provider, now: now,
+		vaults: vaults, remover: remover, paths: places.Paths, folders: places.Folders, user: places.User, add: add.Execute, provider: provider, now: now,
 	}
 }
 
@@ -94,7 +94,7 @@ func (u *OpenRemoteVault) Execute(ctx context.Context, remoteID, path string) (i
 			err = errors.Join(err, u.undo(path, since, !state.Exists, added.ID))
 		}
 	}()
-	added, err = u.add.Execute(path, "")
+	added, err = u.add(path, "")
 	if err != nil {
 		return "", err
 	}

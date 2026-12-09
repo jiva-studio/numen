@@ -58,7 +58,7 @@ func newFixture(t *testing.T) *fixture {
 	parent := t.TempDir()
 	user := userFolders{home: filepath.Join(parent, "home"), documents: filepath.Join(parent, "Documents")}
 	remote := &provider{}
-	add := vaults.NewAdd(vaultreader.Identity{}, registry, registry, registry, clock)
+	add := vaults.NewAdd(vaultreader.Identity{}, registry, registry, registry, clock, user)
 	handler := remotevault.NewHandler(
 		vaults.NewListRemoteVaults(remote),
 		vaults.NewSuggestVaultPath(func() string { return "" }, user, vaultfolder.Folders{}, vaultfolder.Folders{}),

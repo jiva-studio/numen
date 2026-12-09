@@ -173,10 +173,14 @@ type vaultParts struct {
 	rows     func(context.Context) (indexport.VaultRepository, func() error, error)
 }
 
+type fixedHome string
+
+func (h fixedHome) GetHomeFolder() (string, error) { return string(h), nil }
+
 func (p vaultParts) build() cli.Vaults {
 	find := p.ports.Lookup
 	return cli.Vaults{
-		Add:        vaults.NewAdd(p.identity, p.ports.Vaults, p.ports.Lookup, p.ports.Saver, p.now),
+		Add:        vaults.NewAdd(p.identity, p.ports.Vaults, p.ports.Lookup, p.ports.Saver, p.now, fixedHome("")),
 		Known:      registry.NewGetKnownVaults(p.ports.Vaults, p.ports.Last, p.readers),
 		RecordOpen: vaults.NewRecordOpenByName(find, vaults.NewRecordOpen(p.ports.Recorder)),
 	}

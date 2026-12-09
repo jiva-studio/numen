@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"golang.org/x/text/unicode/norm"
@@ -16,10 +17,23 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
+type fixedHome string
+
+func (h fixedHome) GetHomeFolder() (string, error) { return string(h), nil }
+
+type failingHome struct{ err error }
+
+func (h failingHome) GetHomeFolder() (string, error) { return "", h.err }
+
 func newAdd(t *testing.T) (vaults.Add, *appstate.VaultRegistry) {
 	t.Helper()
+	return newAddWithHome(t, fixedHome(filepath.Join(t.TempDir(), "home")))
+}
+
+func newAddWithHome(t *testing.T, home vaults.HomeFolder) (vaults.Add, *appstate.VaultRegistry) {
+	t.Helper()
 	registry := registryAt(t)
-	return vaults.NewAdd(vaultreader.Identity{}, registry, registry, registry, testsupport.NewClock()), registry
+	return vaults.NewAdd(vaultreader.Identity{}, registry, registry, registry, testsupport.NewClock(), home), registry
 }
 
 func registryAt(t *testing.T) *appstate.VaultRegistry {
@@ -212,7 +226,7 @@ func TestAdd_UnreadableVaultIsNotAdded(t *testing.T) {
 			root := folder(t, "notes")
 			inner := registryAt(t)
 			refusing := tc.registry(inner)
-			add := vaults.NewAdd(tc.identity, refusing, refusing, refusing, testsupport.NewClock())
+			add := vaults.NewAdd(tc.identity, refusing, refusing, refusing, testsupport.NewClock(), fixedHome(filepath.Join(t.TempDir(), "home")))
 
 			_, err := add.Execute(root, "")
 			if !errors.Is(err, errRefused) {
@@ -274,7 +288,8 @@ func TestACopyOfAVaultIsRefusedAndAMoveIsFollowed(t *testing.T) {
 func TestAnOldLocationThatCannotBeReadStopsTheAdd(t *testing.T) {
 	t.Parallel()
 	registry := registryAt(t)
-	first, err := vaults.NewAdd(vaultreader.Identity{}, registry, registry, registry, testsupport.NewClock()).Execute(folder(t, "old"), "")
+	home := fixedHome(filepath.Join(t.TempDir(), "home"))
+	first, err := vaults.NewAdd(vaultreader.Identity{}, registry, registry, registry, testsupport.NewClock(), home).Execute(folder(t, "old"), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +300,7 @@ func TestAnOldLocationThatCannotBeReadStopsTheAdd(t *testing.T) {
 		},
 	}
 
-	_, err = vaults.NewAdd(identity, registry, registry, registry, testsupport.NewClock()).Execute(folder(t, "moved"), "")
+	_, err = vaults.NewAdd(identity, registry, registry, registry, testsupport.NewClock(), home).Execute(folder(t, "moved"), "")
 	if !errors.Is(err, errRefused) {
 		t.Fatalf("want the rejection back, got %v", err)
 	}
@@ -294,7 +309,8 @@ func TestAnOldLocationThatCannotBeReadStopsTheAdd(t *testing.T) {
 func TestAnUnreadableFolderKeepsTheCauseInTheError(t *testing.T) {
 	t.Parallel()
 	registry := registryAt(t)
-	add := vaults.NewAdd(refusingIdentity{checkReadable: errRefused}, registry, registry, registry, testsupport.NewClock())
+	home := fixedHome(filepath.Join(t.TempDir(), "home"))
+	add := vaults.NewAdd(refusingIdentity{checkReadable: errRefused}, registry, registry, registry, testsupport.NewClock(), home)
 
 	_, err := add.Execute(folder(t, "notes"), "")
 	if !errors.Is(err, vaultdomain.ErrUnreadable) || !errors.Is(err, errRefused) {
@@ -316,7 +332,8 @@ func TestAnOldLocationThatIsNotThisVaultAnyMoreIsAMove(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			registry := registryAt(t)
-			first, err := vaults.NewAdd(vaultreader.Identity{}, registry, registry, registry, testsupport.NewClock()).Execute(folder(t, "old"), "")
+			home := fixedHome(filepath.Join(t.TempDir(), "home"))
+			first, err := vaults.NewAdd(vaultreader.Identity{}, registry, registry, registry, testsupport.NewClock(), home).Execute(folder(t, "old"), "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -331,7 +348,7 @@ func TestAnOldLocationThatIsNotThisVaultAnyMoreIsAMove(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			v, err := vaults.NewAdd(identity, registry, registry, registry, testsupport.NewClock()).Execute(moved, "")
+			v, err := vaults.NewAdd(identity, registry, registry, registry, testsupport.NewClock(), home).Execute(moved, "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -385,5 +402,169 @@ func TestAddOfFolderContainingVaultReturnsOnlyOverlapText(t *testing.T) {
 	named := vaultreader.Identity{}.GetName(outer)
 	if want := named + " contains the vault Deltas; a vault cannot contain another vault"; err.Error() != want {
 		t.Errorf("a folder containing a vault returned %q, want %q", err.Error(), want)
+	}
+}
+
+func TestAddRefusesAHiddenFolderOfTheHome(t *testing.T) {
+	t.Parallel()
+	home := folder(t, "home")
+	for _, rel := range []string{".ssh", ".aws", ".config", filepath.Join(".config", "gcloud"), filepath.Join(".ssh", "keys")} {
+		t.Run(rel, func(t *testing.T) {
+			t.Parallel()
+			target := filepath.Join(home, rel)
+			if err := os.MkdirAll(target, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			add, registry := newAddWithHome(t, fixedHome(home))
+
+			_, err := add.Execute(target, "")
+			if !errors.Is(err, vaultdomain.ErrInvalidPath) {
+				t.Fatalf("adding %s returned %v, want ErrInvalidPath", target, err)
+			}
+			if _, carriesOne, idErr := (vaultreader.Identity{}).GetVaultID(target); idErr != nil || carriesOne {
+				t.Errorf("the rejected folder %s was given an identity: %v %v", target, carriesOne, idErr)
+			}
+			recognized, listErr := registry.List()
+			if listErr != nil {
+				t.Fatal(listErr)
+			}
+			if len(recognized) != 0 {
+				t.Errorf("the list holds %v, want empty", recognized)
+			}
+		})
+	}
+}
+
+func TestAddRefusesTheHomeFolderItself(t *testing.T) {
+	t.Parallel()
+	home := folder(t, "home")
+	add, registry := newAddWithHome(t, fixedHome(home))
+
+	_, err := add.Execute(home, "")
+	if !errors.Is(err, vaultdomain.ErrInvalidPath) {
+		t.Fatalf("adding home %s returned %v, want ErrInvalidPath", home, err)
+	}
+	recognized, listErr := registry.List()
+	if listErr != nil {
+		t.Fatal(listErr)
+	}
+	if len(recognized) != 0 {
+		t.Errorf("the list holds %v, want empty", recognized)
+	}
+}
+
+func TestAddRefusesRootAndSystemFolders(t *testing.T) {
+	t.Parallel()
+	var targets []string
+	if runtime.GOOS == "windows" {
+		drive := filepath.VolumeName(t.TempDir()) + `\`
+		targets = []string{drive, filepath.Join(drive, "Windows")}
+	} else {
+		targets = []string{"/", "/etc"}
+	}
+	for _, target := range targets {
+		t.Run(target, func(t *testing.T) {
+			t.Parallel()
+			add, registry := newAdd(t)
+
+			_, err := add.Execute(target, "")
+			if !errors.Is(err, vaultdomain.ErrInvalidPath) {
+				t.Fatalf("adding %s returned %v, want ErrInvalidPath", target, err)
+			}
+			recognized, listErr := registry.List()
+			if listErr != nil {
+				t.Fatal(listErr)
+			}
+			if len(recognized) != 0 {
+				t.Errorf("the list holds %v, want empty", recognized)
+			}
+		})
+	}
+}
+
+func TestAddRefusesASymlinkToAHiddenHomeFolder(t *testing.T) {
+	t.Parallel()
+	home := folder(t, "home")
+	sshDir := filepath.Join(home, ".ssh")
+	if err := os.MkdirAll(sshDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(home, "link")
+	if err := os.Symlink(sshDir, link); err != nil {
+		t.Skipf("this machine does not make symlinks: %v", err)
+	}
+	add, registry := newAddWithHome(t, fixedHome(home))
+
+	_, err := add.Execute(link, "")
+	if !errors.Is(err, vaultdomain.ErrInvalidPath) {
+		t.Fatalf("adding symlink %s to %s returned %v, want ErrInvalidPath", link, sshDir, err)
+	}
+	recognized, listErr := registry.List()
+	if listErr != nil {
+		t.Fatal(listErr)
+	}
+	if len(recognized) != 0 {
+		t.Errorf("the list holds %v, want empty", recognized)
+	}
+}
+
+func TestAddRefusesAHiddenFolderWhenHomeIsASymlink(t *testing.T) {
+	t.Parallel()
+	realHome := folder(t, "real-home")
+	sshDir := filepath.Join(realHome, ".ssh")
+	if err := os.MkdirAll(sshDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	linkHome := filepath.Join(t.TempDir(), "link-home")
+	if err := os.Symlink(realHome, linkHome); err != nil {
+		t.Skipf("this machine does not make symlinks: %v", err)
+	}
+	add, _ := newAddWithHome(t, fixedHome(linkHome))
+
+	_, err := add.Execute(sshDir, "")
+	if !errors.Is(err, vaultdomain.ErrInvalidPath) {
+		t.Fatalf("adding %s with symlinked home %s returned %v, want ErrInvalidPath", sshDir, linkHome, err)
+	}
+}
+
+func TestAdd_UserFolderInHome(t *testing.T) {
+	t.Parallel()
+	home := folder(t, "home")
+	vaultDir := filepath.Join(home, "Notes", "Vault")
+	if err := os.MkdirAll(vaultDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	add, registry := newAddWithHome(t, fixedHome(home))
+
+	got, err := add.Execute(vaultDir, "")
+	if err != nil {
+		t.Fatalf("adding %s returned %v, want nil", vaultDir, err)
+	}
+	if got.Name != "Vault" {
+		t.Errorf("got vault name %q, want %q", got.Name, "Vault")
+	}
+	recognized, listErr := registry.List()
+	if listErr != nil {
+		t.Fatal(listErr)
+	}
+	if len(recognized) != 1 {
+		t.Errorf("the list holds %d vaults, want 1", len(recognized))
+	}
+}
+
+func TestAddStopsWhenHomeFolderCannotBeRead(t *testing.T) {
+	t.Parallel()
+	add, registry := newAddWithHome(t, failingHome{err: errRefused})
+
+	_, err := add.Execute(folder(t, "notes"), "")
+	if !errors.Is(err, errRefused) {
+		t.Fatalf("want %v, got %v", errRefused, err)
+	}
+	recognized, listErr := registry.List()
+	if listErr != nil {
+		t.Fatal(listErr)
+	}
+	if len(recognized) != 0 {
+		t.Errorf("the list holds %v, want empty", recognized)
 	}
 }

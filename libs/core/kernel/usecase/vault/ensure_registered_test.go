@@ -14,7 +14,7 @@ import (
 func newEnsure(t *testing.T, registry *appstate.VaultRegistry) vaults.EnsureRegistered {
 	t.Helper()
 	identity := vaultreader.Identity{}
-	add := vaults.NewAdd(identity, registry, registry, registry, testsupport.NewClock())
+	add := vaults.NewAdd(identity, registry, registry, registry, testsupport.NewClock(), fixedHome(filepath.Join(t.TempDir(), "home")))
 	return vaults.NewEnsureRegistered(identity, registry, add, registry)
 }
 

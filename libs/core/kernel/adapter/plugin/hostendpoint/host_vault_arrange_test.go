@@ -850,6 +850,11 @@ func TestAddVaultOfARejectedFolderReturnsTheCoreMessage(t *testing.T) {
 			want:    v1.ErrorCode_ERROR_CODE_VAULT_OVERLAPS,
 			message: "/vaults/Seas is inside the vault Rivers; a vault cannot be inside another vault",
 		},
+		"invalid vault path": {
+			err:     vaultdomain.CheckVaultPath("/etc", "/home/alice"),
+			want:    v1.ErrorCode_ERROR_CODE_INVALID,
+			message: "/etc is a system folder and cannot be added as a vault",
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			list := newRecordingList()
