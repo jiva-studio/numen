@@ -44,9 +44,10 @@ func TestATaskStreamsTheCodexTextAndToolCalls(t *testing.T) {
 	}
 }
 
-// A task with tools runs `codex exec --json` without approvals or a sandbox, in the folder of the
-// plugin, with the server of the tools named on the command line and its token in NUMEN_TOKEN alone.
-// The instruction sentences of the tools come before the prompt, which the program reads on its input.
+// A task with tools runs `codex exec --json` in a read-only sandbox with user config ignored and
+// Codex's own tools disabled, in the folder of the plugin, with the server of the tools named on the
+// command line and its token in NUMEN_TOKEN alone. The instruction sentences of the tools come before
+// the prompt, which the program reads on its input.
 func TestATaskPassesCodexTheToolServerAndItsTokenInTheEnvironment(t *testing.T) {
 	_, client := serveGardenHost(t)
 	dir := t.TempDir()
@@ -66,12 +67,16 @@ func TestATaskPassesCodexTheToolServerAndItsTokenInTheEnvironment(t *testing.T) 
 	}
 	joined := strings.Join(argv, "\n")
 	for _, want := range []string{
-		"--dangerously-bypass-approvals-and-sandbox", "--model\ngpt-x", "-c\nmodel_reasoning_effort=\"high\"",
+		"--skip-git-repo-check", "--ignore-user-config", "--sandbox\nread-only", "--disable\nshell_tool",
+		"--model\ngpt-x", "-c\nmodel_reasoning_effort=\"high\"",
 		"-c\nmcp_servers.numen.url=\"http://127.0.0.1:", "-c\nmcp_servers.numen.bearer_token_env_var=\"NUMEN_TOKEN\"",
 	} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("%q absent from %q", want, argv)
 		}
+	}
+	if strings.Contains(joined, "--dangerously-bypass-approvals-and-sandbox") {
+		t.Errorf("bypass flag is among %q", argv)
 	}
 	token := readFile(t, filepath.Join(dir, "token"))
 	if len(token) < 32 {
