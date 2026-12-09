@@ -140,7 +140,7 @@
 .unsynced-vault__trigger {
   --vault-row-icon: var(--chip-mark);
   --vault-row-glyph: calc(0.75 * var(--chip-mark));
-  --vault-row-radius: var(--numen-radius-tight);
+  --vault-row-radius: var(--numen-chrome-radius-tight);
   --vault-row-tint: var(--numen-hushed);
 }
 
