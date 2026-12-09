@@ -23,7 +23,7 @@ export interface VaultRow {
   readonly progress: number | null
 }
 
-const isUnreadable = (vault: Vault): boolean => (vault.problem ?? '') !== ''
+const isUnreadable = (vault: Vault): boolean => vault.problem !== ''
 
 const getSyncedLabel = (vault: Vault, now: Date): string => {
   if (vault.lastSyncedAt === '') return ''
@@ -81,7 +81,7 @@ const getUnreadableRow = (vault: Vault): VaultRow => ({
   pauseId: '',
   remoteId: vault.remoteId,
   isSynced: true,
-  facts: [vault.problem ?? ''],
+  facts: [vault.problem],
   isTransferring: false,
   progress: null,
 })

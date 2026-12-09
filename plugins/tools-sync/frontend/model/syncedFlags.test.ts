@@ -14,6 +14,7 @@ const vault = (id: string, state: Listed['state']): Listed => ({
   remoteId: `remote-${id}`,
   conflictCount: 0,
   ...NO_TRANSFER,
+  problem: '',
 })
 
 const status = (hasIdentity: boolean): Awaited<ReturnType<VaultsClient['getStatus']>> => ({

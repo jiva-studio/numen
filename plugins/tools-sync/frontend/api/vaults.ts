@@ -37,7 +37,7 @@ export interface Vault {
   readonly onDemandFiles: number
   readonly onDemandBytes: number
   readonly remoteId: string
-  readonly problem?: string
+  readonly problem: string
 }
 
 export interface RemoteVault {

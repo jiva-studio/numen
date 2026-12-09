@@ -12,6 +12,7 @@ const createVault = (patch: Partial<Vault> = {}): Vault => ({
   conflictCount: 0,
   remoteId: 'r1',
   ...NO_TRANSFER,
+  problem: '',
   ...patch,
 })
 
