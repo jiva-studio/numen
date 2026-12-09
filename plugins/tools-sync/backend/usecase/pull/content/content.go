@@ -3,6 +3,7 @@
 package content
 
 import (
+	"bytes"
 	"context"
 	"errors"
 
@@ -79,7 +80,7 @@ func (a *Applier) Apply(ctx context.Context, stored *note.StoredRevision, meta n
 	if isRemovedHere(hash, stored, meta, record, isKnown) {
 		return a.parts.Adopter.Adopt(ctx, stored, meta, record, isKnown)
 	}
-	switch note.Decide(hash, record.BaseHash, meta.Hash) {
+	switch note.Decide(hash, getBase(stored, meta, record, isKnown), meta.Hash) {
 	case note.Adopt:
 		return a.parts.Adopter.Adopt(ctx, stored, meta, record, isKnown)
 	case note.Download:
@@ -90,6 +91,13 @@ func (a *Applier) Apply(ctx context.Context, stored *note.StoredRevision, meta n
 	case note.Conflict:
 	}
 	return a.parts.Writer.Resolve(ctx, stored, meta, hash, stat)
+}
+
+func getBase(stored *note.StoredRevision, meta note.Meta, record transfer.FileRecord, isKnown bool) string {
+	if isKnown && record.SentHash != "" && record.SentHash == meta.Hash && bytes.Equal(stored.Revision.ParentID, record.HeadRev) {
+		return meta.Hash
+	}
+	return record.BaseHash
 }
 
 func isRemovedHere(hash string, stored *note.StoredRevision, meta note.Meta, record transfer.FileRecord, isKnown bool) bool {

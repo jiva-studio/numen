@@ -33,7 +33,7 @@ func (f *files) send(ctx context.Context, p *pass, vault transfer.Vault, records
 		changes = rest
 		sent, isAgain, err := f.sendBatch(ctx, p, vault, records, batch)
 		if err != nil {
-			return records, false, err
+			return sent, false, err
 		}
 		records, isRetry = sent, isRetry || isAgain
 		if err := f.records.WriteRecords(ctx, p.id, records); err != nil {
@@ -59,6 +59,9 @@ func takeBatch(changes []transfer.Change) (batch, rest []transfer.Change) {
 func (f *files) sendBatch(ctx context.Context, p *pass, vault transfer.Vault, records []transfer.FileRecord, changes []transfer.Change) ([]transfer.FileRecord, bool, error) {
 	read, err := f.readFiles(ctx, p, records, changes)
 	if err != nil || len(read) == 0 {
+		return records, false, err
+	}
+	if records, err = f.markSent(ctx, p.id, records, changes, read); err != nil {
 		return records, false, err
 	}
 	input := ports.CommitInput{VaultID: p.id, Vault: vault, Files: read, Shares: p.shares}
@@ -171,4 +174,23 @@ func ignoreMissing(err error) error {
 		return nil
 	}
 	return err
+}
+
+func (f *files) markSent(ctx context.Context, id domain.VaultID, records []transfer.FileRecord, changes []transfer.Change, read []transfer.File) ([]transfer.FileRecord, error) {
+	records = slices.Clone(records)
+	isMarked := false
+	for _, file := range read {
+		at := slices.IndexFunc(records, func(one transfer.FileRecord) bool {
+			return len(file.FileID) > 0 && bytes.Equal(one.FileID, file.FileID)
+		})
+		change := slices.IndexFunc(changes, func(one transfer.Change) bool { return one.Path == file.Path })
+		if at < 0 || change < 0 || records[at].SentHash != "" {
+			continue
+		}
+		records[at].SentHash, isMarked = changes[change].Hash, true
+	}
+	if !isMarked {
+		return records, nil
+	}
+	return records, f.records.WriteRecords(ctx, id, records)
 }

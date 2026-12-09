@@ -19,6 +19,7 @@ type fileRecord struct {
 	BlobSize   uint64 `json:"blobSize"`
 	SealedKey  []byte `json:"revKey"`
 	Version    uint64 `json:"version"`
+	SentHash   string `json:"sentHash,omitempty"`
 }
 
 type recordsDocument struct {
@@ -80,6 +81,7 @@ func toFileRecord(record transfer.FileRecord) fileRecord {
 	return fileRecord{
 		FileID: record.FileID, Path: record.Path, BaseHash: record.BaseHash, HeadRev: record.HeadRev, Size: record.Size, ModifiedAt: record.ModifiedAt,
 		Kind: record.Kind, BlobID: record.BlobID, BlobHash: record.BlobHash, BlobSize: record.BlobSize, SealedKey: record.SealedKey, Version: record.Version,
+		SentHash: record.SentHash,
 	}
 }
 
@@ -87,6 +89,7 @@ func fromFileRecord(record fileRecord) transfer.FileRecord {
 	return transfer.FileRecord{
 		FileID: record.FileID, Path: record.Path, BaseHash: record.BaseHash, HeadRev: record.HeadRev, Size: record.Size, ModifiedAt: record.ModifiedAt,
 		Kind: record.Kind, BlobID: record.BlobID, BlobHash: record.BlobHash, BlobSize: record.BlobSize, SealedKey: record.SealedKey, Version: record.Version,
+		SentHash: record.SentHash,
 	}
 }
 
