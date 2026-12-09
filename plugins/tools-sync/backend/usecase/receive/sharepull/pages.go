@@ -50,39 +50,46 @@ func (u *PullShare) pull(ctx context.Context, id domain.VaultID, link *vaultlink
 
 func (r pageRun) execute(ctx context.Context) error {
 	since := r.link.ServerSeq
+	var failures []error
 	for pages := 1; ; pages++ {
 		page, err := r.shares.GetSharePage(ctx, r.shareID, since, 0)
 		if err != nil {
-			return err
+			return errors.Join(append(failures, err)...)
 		}
-		isStopped, err := r.applyPage(ctx, page)
+		isStopped, failed, err := r.applyPage(ctx, page)
+		failures = append(failures, failed...)
 		if err != nil {
-			return err
+			return errors.Join(append(failures, err)...)
 		}
 		if err := r.save(ctx, page.NextSeq); err != nil {
-			return err
+			return errors.Join(append(failures, err)...)
 		}
 		if isStopped || !page.HasMore {
-			return nil
+			return errors.Join(failures...)
 		}
 		if err := r.format.CheckPage(pages, since, page.NextSeq, page.HasMore); err != nil {
-			return err
+			return errors.Join(append(failures, err)...)
 		}
 		since = page.NextSeq
 	}
 }
 
-func (r pageRun) applyPage(ctx context.Context, page note.SharePage) (bool, error) {
+func (r pageRun) applyPage(ctx context.Context, page note.SharePage) (bool, []error, error) {
+	var failed []error
 	for _, change := range page.Changes {
 		err := r.applier.Apply(ctx, change)
 		if errors.Is(err, domainshare.ErrRateLimited) {
-			return true, nil
+			return true, failed, nil
+		}
+		if note.IsBlobFailure(err) {
+			failed = append(failed, err)
+			continue
 		}
 		if err != nil {
-			return false, err
+			return false, failed, err
 		}
 	}
-	return false, nil
+	return false, failed, nil
 }
 
 func (r pageRun) save(ctx context.Context, next uint64) error {
