@@ -23,3 +23,4 @@ e17145d5fe8c01d8834fda4d40edd82a772f4d9c:modules/apps/desktop/internal/adapter/c
 e3da42800f681543756125d20b1cb537a45c111f:plugins/engines-reranking/backend/domain/profile/profiles.json:generic-api-key:27
 126d480aa58a98def734dd10a7fed176f1a67691:plugins/engines-reranking/backend/domain/profile/profiles.json:generic-api-key:13
 126d480aa58a98def734dd10a7fed176f1a67691:plugins/engines-reranking/backend/domain/profile/profiles.json:generic-api-key:27
+6369eb97275705eb377e3b8648c1769027ffbac6:plugins/connections-llm/backend/internal/adapter/openaiapi/trace_test.go:generic-api-key:128
