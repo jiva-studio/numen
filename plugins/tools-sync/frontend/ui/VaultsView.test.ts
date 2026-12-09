@@ -282,7 +282,11 @@ describe('VaultsView', () => {
     expect(wrapper.text()).toContain('5 of 10 files are removed here')
     await findButton(wrapper, 'Keep the files')?.trigger('click')
 
-    expect(client.resolveDeletions).toHaveBeenCalledWith({ vaultId: 'Test', pauseId: 'p1', choice: 'keep' })
+    expect(client.resolveDeletions).toHaveBeenCalledWith({
+      vaultId: 'Test',
+      pauseId: 'p1',
+      choice: 'keep',
+    })
   })
 
   describe('Remove the files', () => {
@@ -315,7 +319,11 @@ describe('VaultsView', () => {
       expect(client.resolveDeletions).not.toHaveBeenCalled()
       await answer('Remove the files')
       expect(client.resolveDeletions).toHaveBeenCalledOnce()
-      expect(client.resolveDeletions).toHaveBeenCalledWith({ vaultId: 'Test', pauseId: 'p1', choice: 'remove' })
+      expect(client.resolveDeletions).toHaveBeenCalledWith({
+        vaultId: 'Test',
+        pauseId: 'p1',
+        choice: 'remove',
+      })
       expect(findDialog()).toBeNull()
       wrapper.unmount()
     })

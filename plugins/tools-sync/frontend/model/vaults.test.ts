@@ -527,9 +527,13 @@ describe('useVaults', () => {
     const client = createClient()
     const model = createModel(client)
 
-    await model.actions.resolveDeletions('Test', 'keep')
+    await model.actions.resolveDeletions('Test', 'p1', 'keep')
 
-    expect(client.resolveDeletions).toHaveBeenCalledWith({ vaultId: 'Test', choice: 'keep' })
+    expect(client.resolveDeletions).toHaveBeenCalledWith({
+      vaultId: 'Test',
+      pauseId: 'p1',
+      choice: 'keep',
+    })
     expect(client.listVaults).toHaveBeenCalled()
   })
 
@@ -602,7 +606,7 @@ describe('useVaults', () => {
     client.resolveDeletions.mockRejectedValue(new ReportedError('refused'))
     const model = createModel(client)
 
-    await model.actions.resolveDeletions('Test', 'remove')
+    await model.actions.resolveDeletions('Test', 'p1', 'remove')
 
     expect(model.state.error.value).toBe('refused')
   })
@@ -612,7 +616,7 @@ describe('useVaults', () => {
     client.resolveDeletions.mockRejectedValue(new Error('rpc failed at 10.0.0.1'))
     const model = createModel(client)
 
-    await model.actions.resolveDeletions('Test', 'remove')
+    await model.actions.resolveDeletions('Test', 'p1', 'remove')
 
     expect(model.state.error.value).not.toContain('10.0.0.1')
     expect(model.state.error.value).not.toBe('')
@@ -672,7 +676,7 @@ describe('useVaults', () => {
     const model = createModel(client)
     const setError = async () => {
       client.resolveDeletions.mockRejectedValueOnce(new ReportedError('prior'))
-      await model.actions.resolveDeletions('a', 'keep')
+      await model.actions.resolveDeletions('a', 'p1', 'keep')
       expect(model.state.error.value).toBe('prior')
     }
 
@@ -690,7 +694,7 @@ describe('useVaults', () => {
     expect(model.state.error.value).toBe('')
 
     await setError()
-    await model.actions.resolveDeletions('a', 'keep')
+    await model.actions.resolveDeletions('a', 'p1', 'keep')
     expect(model.state.error.value).toBe('')
 
     await setError()

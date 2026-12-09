@@ -22,7 +22,7 @@ func (p *pair) pauseRemovals(t *testing.T, count int) {
 
 func (p *pair) answer(t *testing.T, choice transfer.Choice) {
 	t.Helper()
-	p.a.ResolveDeletions(t, source, choice)
+	resolveDeletions(t, p.a, source, choice)
 }
 
 func (p *pair) wantPaused(t *testing.T, count int) {

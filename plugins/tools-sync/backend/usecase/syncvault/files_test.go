@@ -463,7 +463,7 @@ func TestSyncVault_TheRemovalOfManyFilesIsSentOnceThePersonConfirmsItOnEachCompu
 	sync(t, p.a, source)
 	p.afterDelay()
 	sync(t, p.a, source)
-	p.a.ResolveDeletions(t, source, transfer.ChoiceRemove)
+	resolveDeletions(t, p.a, source, transfer.ChoiceRemove)
 
 	sync(t, p.a, source)
 	sync(t, p.b, target)
@@ -472,7 +472,7 @@ func TestSyncVault_TheRemovalOfManyFilesIsSentOnceThePersonConfirmsItOnEachCompu
 		t.Errorf("live files on the server = %d, want none", len(live))
 	}
 	wantNote(t, p.b, target, "Papers/File 1.pdf", "file 1")
-	p.b.ResolveDeletions(t, target, transfer.ChoiceRemove)
+	resolveDeletions(t, p.b, target, transfer.ChoiceRemove)
 
 	sync(t, p.b, target)
 
@@ -493,7 +493,7 @@ func TestSyncVault_TheFilesAreRestoredWhenThePersonKeepsThemAfterTheyWereRemoved
 	sync(t, p.a, source)
 	p.afterDelay()
 	sync(t, p.a, source)
-	p.a.ResolveDeletions(t, source, transfer.ChoiceKeep)
+	resolveDeletions(t, p.a, source, transfer.ChoiceKeep)
 
 	sync(t, p.a, source)
 
@@ -503,8 +503,8 @@ func TestSyncVault_TheFilesAreRestoredWhenThePersonKeepsThemAfterTheyWereRemoved
 	if live := p.getLiveHeads(t); len(live) != 10 {
 		t.Errorf("live files on the server = %d, want all 10", len(live))
 	}
-	if pending, err := p.a.State.ReadPending(t.Context(), source); err != nil || pending != nil {
-		t.Errorf("pending = %+v (%v), want none after the answer", pending, err)
+	if isPaused, err := p.a.State.HasPending(t.Context(), source); err != nil || isPaused {
+		t.Errorf("paused = %v (%v), want no pause after the answer", isPaused, err)
 	}
 }
 
@@ -536,7 +536,7 @@ func TestSyncVault_ManyFilesRemovedOnTheOtherComputerPauseThisOneAndAreRestoredW
 	sync(t, p.a, source)
 	p.afterDelay()
 	sync(t, p.a, source)
-	p.a.ResolveDeletions(t, source, transfer.ChoiceRemove)
+	resolveDeletions(t, p.a, source, transfer.ChoiceRemove)
 	sync(t, p.a, source)
 
 	sync(t, p.b, target)
@@ -549,7 +549,7 @@ func TestSyncVault_ManyFilesRemovedOnTheOtherComputerPauseThisOneAndAreRestoredW
 		t.Errorf("health items = %+v, want the pause", p.b.Health.List())
 	}
 	wantNote(t, p.b, target, "Papers/File 1.pdf", "file 1")
-	p.b.ResolveDeletions(t, target, transfer.ChoiceKeep)
+	resolveDeletions(t, p.b, target, transfer.ChoiceKeep)
 
 	sync(t, p.b, target)
 	sync(t, p.a, source)
@@ -677,5 +677,16 @@ func TestSyncVault_AChangeBeatsARemovalTheServerPrunedAsANewFile(t *testing.T) {
 	}
 	if len(records) != 1 || !bytes.Equal(records[0].FileID, live[0].GetRevision().GetFileId()) {
 		t.Errorf("records = %d, want the one of the new file only", len(records))
+	}
+}
+
+func resolveDeletions(t *testing.T, c *synctest.Computer, id domain.VaultID, choice transfer.Choice) {
+	t.Helper()
+	pending, err := c.State.ReadPending(t.Context(), id)
+	if err != nil || pending == nil {
+		t.Fatalf("pending = %+v (%v), want a pause to answer", pending, err)
+	}
+	if _, err := deletions.NewResolveDeletions(c.DeleteDeps()).Execute(t.Context(), id, pending.ID, choice); err != nil {
+		t.Fatal(err)
 	}
 }

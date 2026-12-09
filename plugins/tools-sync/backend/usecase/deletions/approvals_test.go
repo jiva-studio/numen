@@ -66,7 +66,7 @@ func TestGuardDeletions_KeepsTheFilesWhenOneOfThemWasEditedAfterTheAnswer(t *tes
 	}
 }
 
-func TestResolveDeletions_KeepsThePauseWhenTheAnswerIsNotWritten(t *testing.T) {
+func TestResolveDeletions_KeepsThePauseWhenTheWriteOfTheAnswerFails(t *testing.T) {
 	t.Parallel()
 	s := newSetup()
 	s.check(t, transfer.DirectionApply, 5, 10)

@@ -79,7 +79,7 @@ describe('createSyncState', () => {
 
   it('shows a pause when a connected vault holds back deletions', async () => {
     const client = createClient(() => Promise.resolve(createStatus()))
-    const pausedDeletions = { count: 5, tracked: 9, direction: 'send' } as const
+    const pausedDeletions = { id: 'p1', count: 5, tracked: 9, direction: 'send' } as const
     client.listVaults.mockResolvedValue({
       vaults: [createVault({ conflictCount: 1, pausedDeletions })],
     })
