@@ -71,7 +71,7 @@ describe('the plans opened while a read of the subscription is under way', () =>
     period: 'month',
   } as const
 
-  it('drops the answer asked before the plans were opened', async () => {
+  it('drops the answer of a read started before the plans were opened', async () => {
     let answerEarlyRead: (answer: typeof NOT_CHOSEN) => void = () => undefined
     const client = createClient()
     vi.mocked(client.getSubscription)
