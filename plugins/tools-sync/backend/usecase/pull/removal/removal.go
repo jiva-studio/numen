@@ -3,8 +3,11 @@
 package removal
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -31,6 +34,7 @@ type removal struct {
 	stat     domain.FileStat
 	revID    []byte
 	version  uint64
+	seq      uint64
 	isListed bool
 }
 
@@ -43,12 +47,11 @@ type Queue struct {
 	files   Files
 	records *transfer.Table
 	items   []removal
-	seq     uint64
 }
 
 // New returns the empty queue of the pull of the vault.
 func New(guard Guard, clock ports.Clock, vault domain.VaultID, link *vaultlink.Link, files Files, table *transfer.Table) *Queue {
-	return &Queue{guard: guard, clock: clock, vault: vault, link: link, files: files, records: table, items: nil, seq: 0}
+	return &Queue{guard: guard, clock: clock, vault: vault, link: link, files: files, records: table, items: nil}
 }
 
 // Apply applies the removal of a file: it retires a file this device does not hold, keeps a file changed here and
@@ -75,17 +78,14 @@ func (q *Queue) Apply(ctx context.Context, stored *note.StoredRevision, record t
 		record.HeadRev, record.Version = stored.ID, version
 		q.records.Set(record)
 	default:
-		return q.add(removal{record: record, stat: stat, revID: stored.ID, version: version, isListed: isListed}, stored.Seq)
+		return q.add(removal{record: record, stat: stat, revID: stored.ID, version: version, seq: stored.Seq, isListed: isListed})
 	}
 	return nil
 }
 
-func (q *Queue) add(one removal, seq uint64) error {
+func (q *Queue) add(one removal) error {
 	if err := note.CheckRoom(len(q.items)); err != nil {
 		return err
-	}
-	if len(q.items) == 0 || seq < q.seq {
-		q.seq = seq
 	}
 	q.items = append(q.items, one)
 	return nil
@@ -96,7 +96,13 @@ func (q *Queue) GetFloor() (uint64, bool) {
 	if len(q.items) == 0 {
 		return 0, false
 	}
-	return q.seq - 1, true
+	first := slices.MinFunc(q.items, func(a, b removal) int { return cmp.Compare(a.seq, b.seq) })
+	return first.seq - 1, true
+}
+
+// Forget drops the queued removal of the file: a later revision of the same pull brought the file back.
+func (q *Queue) Forget(fileID []byte) {
+	q.items = slices.DeleteFunc(q.items, func(one removal) bool { return bytes.Equal(one.record.FileID, fileID) })
 }
 
 // Settle asks the guard and removes the queued files or keeps them. It reports whether it settled any.
