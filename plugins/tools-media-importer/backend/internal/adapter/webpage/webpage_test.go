@@ -55,8 +55,8 @@ func TestClientConfigurationAndBodyLimit(t *testing.T) {
 	if !ok || tr == nil {
 		t.Fatalf("client.Transport = %T, want *http.Transport", pages.client.Transport)
 	}
-	if tr.Proxy == nil || tr.DialContext == nil || !tr.ForceAttemptHTTP2 {
-		t.Errorf("transport missing Proxy, DialContext, or ForceAttemptHTTP2: %+v", tr)
+	if tr.Proxy != nil || tr.DialContext == nil || !tr.ForceAttemptHTTP2 {
+		t.Errorf("transport should dial directly with DialContext and ForceAttemptHTTP2: %+v", tr)
 	}
 	if tr.MaxIdleConns != 100 || tr.MaxIdleConnsPerHost != 20 {
 		t.Errorf("idle conns = (%d, %d), want (100, 20)", tr.MaxIdleConns, tr.MaxIdleConnsPerHost)
@@ -219,6 +219,29 @@ func TestFetchRefusesDirectLoopback(t *testing.T) {
 	}
 	if hits.Load() != 0 {
 		t.Errorf("loopback server was hit %d times, want 0", hits.Load())
+	}
+}
+
+func TestFetchIgnoresEnvironmentProxy(t *testing.T) {
+	var proxyHits atomic.Int32
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		proxyHits.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer proxy.Close()
+
+	t.Setenv("HTTP_PROXY", proxy.URL)
+	t.Setenv("HTTPS_PROXY", proxy.URL)
+
+	_, err := New().Fetch(t.Context(), "http://10.0.0.1/secret")
+	if !errors.Is(err, ErrAddressNotPublic) {
+		t.Fatalf("Fetch with HTTP_PROXY = %v, want %v", err, ErrAddressNotPublic)
+	}
+	if !strings.Contains(err.Error(), "10.0.0.1") {
+		t.Errorf("Fetch error = %v, want it to name target address 10.0.0.1", err)
+	}
+	if proxyHits.Load() != 0 {
+		t.Errorf("proxy was hit %d times, want 0", proxyHits.Load())
 	}
 }
 

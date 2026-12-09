@@ -31,7 +31,7 @@ type Client struct {
 	client *http.Client
 }
 
-// New returns a client that uses the proxy of the environment and refuses non-public IP addresses.
+// New returns a client that dials public IP addresses directly.
 func New() *Client {
 	dialer := new(net.Dialer)
 	// gomutants:disable-next-line STATEMENT_REMOVE,INTEGER_DECREMENT,INTEGER_INCREMENT,ARITHMETIC_BASE reason="net.Dialer fields are captured in closure and not observable without waiting 30s"
@@ -41,7 +41,6 @@ func New() *Client {
 	dialer.Control = rejectNonPublicAddress
 
 	transport := new(http.Transport)
-	transport.Proxy = http.ProxyFromEnvironment
 	transport.DialContext = dialer.DialContext
 	transport.ForceAttemptHTTP2 = true
 	transport.MaxIdleConns = 100
