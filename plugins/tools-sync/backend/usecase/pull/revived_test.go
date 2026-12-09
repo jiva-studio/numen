@@ -1,7 +1,6 @@
 package pull_test
 
 import (
-	"context"
 	"encoding/json"
 	"testing"
 
@@ -11,8 +10,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/commit"
 )
 
-// removeThenRestoreDuringPull removes the note on the first computer, adds enough notes after it that the pull of the
-// second computer takes two pages, and restores the note with text between the two pages.
 func (p *pair) removeThenRestoreDuringPull(t *testing.T, first ports.CommitOutcome, text string) <-chan ports.CommitOutcome {
 	t.Helper()
 	removed := p.remove(t, first.Record)
@@ -20,7 +17,7 @@ func (p *pair) removeThenRestoreDuringPull(t *testing.T, first ports.CommitOutco
 	restored := make(chan ports.CommitOutcome, 1)
 	file := transfer.File{Path: first.Path, Content: []byte(text), FileID: first.FileID, ParentRev: removed[0].RevID, ParentVersion: first.Record.Version + 1}
 	p.server.RunAfterNext("/GetChanges", func() {
-		outcomes, err := commit.NewCommitRevisions(p.a.CommitDeps()).Execute(context.Background(), ports.CommitInput{Vault: p.vault, Files: []transfer.File{file}})
+		outcomes, err := commit.NewCommitRevisions(p.a.CommitDeps()).Execute(t.Context(), ports.CommitInput{Vault: p.vault, Files: []transfer.File{file}})
 		if err != nil || outcomes[0].Status != transfer.Committed {
 			t.Errorf("restore = %+v, %v, want committed", outcomes, err)
 		}
