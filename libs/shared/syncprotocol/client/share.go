@@ -67,7 +67,14 @@ func (c *ShareClient) GetShareLog(ctx context.Context, shareRootID []byte, since
 		if len(page) == 0 {
 			return nil, fmt.Errorf("the sync server has more share log entries after version %d and sent none", sinceVersion)
 		}
-		sinceVersion = page[len(page)-1].GetVersion()
+		if next := page[len(page)-1].GetVersion(); next > sinceVersion {
+			sinceVersion = next
+		} else {
+			return nil, fmt.Errorf("the sync server sent a share log page that ends at version %d, not after %d", next, sinceVersion)
+		}
+		if len(entries) >= syncprotocol.MaxShareLogEntries {
+			return nil, fmt.Errorf("the sync server sent more than %d share log entries", syncprotocol.MaxShareLogEntries)
+		}
 	}
 }
 

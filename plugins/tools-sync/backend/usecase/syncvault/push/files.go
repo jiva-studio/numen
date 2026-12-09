@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -24,9 +25,11 @@ type files struct {
 	host    ports.Host
 	records ports.Records
 	clock   ports.Clock
+	sent    ports.SendProgress
 }
 
 func (f *files) send(ctx context.Context, p *pass, vault transfer.Vault, records []transfer.FileRecord, changes []transfer.Change) ([]transfer.FileRecord, bool, error) {
+	f.addPendingBytes(p, changes)
 	isRetry := false
 	for len(changes) > 0 {
 		batch, rest := takeBatch(changes)
@@ -40,7 +43,7 @@ func (f *files) send(ctx context.Context, p *pass, vault transfer.Vault, records
 			return records, false, err
 		}
 	}
-	return records, isRetry, nil
+	return records, isRetry, errors.Join(p.unread...)
 }
 
 func takeBatch(changes []transfer.Change) (batch, rest []transfer.Change) {
@@ -67,7 +70,7 @@ func (f *files) sendBatch(ctx context.Context, p *pass, vault transfer.Vault, re
 	input := ports.CommitInput{VaultID: p.id, Vault: vault, Files: read, Shares: p.shares}
 	outcomes, err := f.commit.Execute(ctx, input)
 	if err != nil {
-		return records, false, err
+		return p.apply(records, outcomes), false, err
 	}
 	if again := getEditsOverRemovals(read, outcomes); len(again) > 0 {
 		input.Files = make([]transfer.File, len(again))
@@ -76,7 +79,7 @@ func (f *files) sendBatch(ctx context.Context, p *pass, vault transfer.Vault, re
 		}
 		second, err := f.commit.Execute(ctx, input)
 		if err != nil {
-			return records, false, err
+			return p.apply(records, outcomes), false, err
 		}
 		for i, one := range again {
 			outcomes[one.index] = second[i]
@@ -131,8 +134,12 @@ func (f *files) readFiles(ctx context.Context, p *pass, records []transfer.FileR
 		}
 		file := transfer.File{FileID: nil, ParentRev: nil, ParentVersion: 0, Path: change.Path, Content: nil, ModifiedAt: change.ModifiedAt, Stat: nil}
 		isFound, err := readBody(ctx, f.host, p.id, &file, change.Size)
-		if err != nil {
+		if err != nil && ctx.Err() != nil {
 			return nil, err
+		}
+		if err != nil {
+			p.unread = append(p.unread, fmt.Errorf("read %s: %w", change.Path, err))
+			continue
 		}
 		if !isFound {
 			continue
@@ -193,4 +200,23 @@ func (f *files) markSent(ctx context.Context, id domain.VaultID, records []trans
 		return records, nil
 	}
 	return records, f.records.WriteRecords(ctx, id, records)
+}
+
+func (f *files) addPendingBytes(p *pass, changes []transfer.Change) {
+	if f.sent == nil {
+		return
+	}
+	for _, change := range changes {
+		if p.counted[change.Path] || slices.Contains(p.conflicts, change.Path) {
+			continue
+		}
+		p.counted[change.Path] = true
+		f.sent.AddPendingBytes(p.id, change.Size)
+	}
+}
+
+func (f *files) clearSent(id domain.VaultID) {
+	if f.sent != nil {
+		f.sent.ClearSentBytes(id)
+	}
 }
