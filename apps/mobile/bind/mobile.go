@@ -57,7 +57,7 @@ func (c *Core) Start(dir string) (int, error) {
 	if c.running != nil && !c.running.isDown.Load() {
 		return c.running.port, nil
 	}
-	if err := c.closeRunning(); err != nil {
+	if err := c.closeServer(); err != nil {
 		return 0, err
 	}
 	return c.openAndServe(dir)
@@ -188,10 +188,10 @@ func listenLocal(ctx context.Context) (localListener, error) {
 func (c *Core) Stop() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.closeRunning()
+	return c.closeServer()
 }
 
-func (c *Core) closeRunning() error {
+func (c *Core) closeServer() error {
 	if c.running == nil {
 		return nil
 	}
