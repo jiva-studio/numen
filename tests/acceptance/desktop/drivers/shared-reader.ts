@@ -10,7 +10,6 @@ import { waitForWindow } from '../../../e2e/desktop/tests/support/workspace.js'
 import { ApplicationDriver } from './application.js'
 import { FileTreeDriver } from './file-tree.js'
 import { IdentityDriver } from './identity.js'
-import { readSyncWarnings } from './notices.js'
 import { PaletteDriver } from './palette.js'
 import { SubscriptionDriver } from './subscription.js'
 import { Scenario } from './scenario.js'
@@ -268,12 +267,14 @@ export class SharedReaderDriver {
     )
   }
 
-  /** Expects the words the reader sees. A message for a vault comes from Sync health, and the vault must still be listed. */
+  /** Expects the words the reader sees. A message for a vault shows on the page of Numen Sync, and the vault must still be listed. */
   async expectTold(name: ReaderName, text: string, vault?: string): Promise<void> {
     const reader = this.require(name)
     const { scenario } = reader
     if (vault !== undefined) {
-      await expect.poll(() => readSyncWarnings(scenario), { timeout: ARRIVAL_LIMIT_MS }).toContain(text)
+      const page = await reader.settings.showPage(PLUGIN_NAME)
+      const notice = page.getByRole('status').or(page.getByRole('alert')).filter({ hasText: text })
+      await expect(notice.first()).toBeVisible({ timeout: ARRIVAL_LIMIT_MS })
       expect(await this.findVaultFolder(reader, vault)).toBeDefined()
       return
     }
