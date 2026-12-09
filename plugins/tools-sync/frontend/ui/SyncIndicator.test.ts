@@ -133,7 +133,7 @@ describe('SyncIndicator while the window shows a vault that does not sync', () =
       items: [],
     })
     const state = createSyncState(client)
-    state.setCurrentVault(NOTES)
+    state.currentVault.set(NOTES)
     state.start()
     const wrapper = mount(SyncIndicator, { props: { state }, attachTo: document.body })
     mounted.push(wrapper)

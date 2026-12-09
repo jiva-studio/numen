@@ -262,7 +262,7 @@ describe('the vault the window shows while it does not sync', () => {
     const client = createClient(() => Promise.resolve(status))
     client.listVaults.mockResolvedValue({ vaults: connected })
     const state = createSyncState(client)
-    state.setCurrentVault(NOTES)
+    state.currentVault.set(NOTES)
     state.start()
     await vi.advanceTimersByTimeAsync(0)
     return { client, state }
@@ -271,7 +271,7 @@ describe('the vault the window shows while it does not sync', () => {
   it('is the vault the window shows where Numen Sync is chosen and the vault does not sync', async () => {
     const { state } = await startWith(createStatus(), [createVault({ id: 'v2', name: 'Work' })])
 
-    expect(state.unsynced.value).toStrictEqual(NOTES)
+    expect(state.currentVault.unsynced.value).toStrictEqual(NOTES)
     state.stop()
   })
 
@@ -281,19 +281,19 @@ describe('the vault the window shows while it does not sync', () => {
 
     await state.refresh()
 
-    expect(state.unsynced.value).toBeNull()
+    expect(state.currentVault.unsynced.value).toBeNull()
     state.stop()
   })
 
   it('follows the vault the window shows', async () => {
     const { state } = await startWith(createStatus(), [createVault()])
-    expect(state.unsynced.value).toBeNull()
+    expect(state.currentVault.unsynced.value).toBeNull()
 
-    state.setCurrentVault({ id: 'v2', name: 'Work' })
+    state.currentVault.set({ id: 'v2', name: 'Work' })
 
-    expect(state.unsynced.value).toStrictEqual({ id: 'v2', name: 'Work' })
-    state.setCurrentVault(null)
-    expect(state.unsynced.value).toBeNull()
+    expect(state.currentVault.unsynced.value).toStrictEqual({ id: 'v2', name: 'Work' })
+    state.currentVault.set(null)
+    expect(state.currentVault.unsynced.value).toBeNull()
     state.stop()
   })
 
@@ -303,7 +303,7 @@ describe('the vault the window shows while it does not sync', () => {
   ])('is none while %s', async (_case, status) => {
     const { state } = await startWith(status, [])
 
-    expect(state.unsynced.value).toBeNull()
+    expect(state.currentVault.unsynced.value).toBeNull()
     state.stop()
   })
 })

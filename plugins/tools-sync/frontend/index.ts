@@ -234,8 +234,8 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
   const sync = registerSync(plugin, host, async () => {
     await Promise.all([flagSync.refresh(), state.refresh()])
   })
-  state.setSyncAction(sync)
-  const watched = host.vault.vaults?.watch((vaults) => state.setCurrentVault(vaults.current))
+  state.currentVault.setSyncAction(sync)
+  const watched = host.vault.vaults?.watch((vaults) => state.currentVault.set(vaults.current))
   if (watched !== undefined) plugin.identity.subscriptions.push(watched)
   registerUnsync(plugin, host, { vaults: vaultsClient, shareInbox: sharing?.shareInbox })
   registerCloudVault(plugin, host)

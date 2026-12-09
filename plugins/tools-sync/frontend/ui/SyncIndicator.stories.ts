@@ -36,7 +36,7 @@ const state = createSyncState(
 
 /** The vault the window shows, which does not sync while Numen Sync is chosen and no vault syncs. */
 const unsynced = createSyncState(createClient([]))
-unsynced.setCurrentVault({ id: 'notes', name: 'Notes' })
+unsynced.currentVault.set({ id: 'notes', name: 'Notes' })
 const onSync = fn()
 
 const frame = (indicator: string): string => `

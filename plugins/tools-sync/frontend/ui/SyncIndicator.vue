@@ -21,7 +21,7 @@ const emit = defineEmits<{ (event: 'sync'): void }>()
 
 /* --------------------------------- State ---------------------------------- */
 const tip = useTooltip()
-const isUnsynced = computed(() => props.state.unsynced.value !== null)
+const isUnsynced = computed(() => props.state.currentVault.unsynced.value !== null)
 const hasBadge = computed(
   () =>
     props.state.phase.value !== 'hidden' &&
