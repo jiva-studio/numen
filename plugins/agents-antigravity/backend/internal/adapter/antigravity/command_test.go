@@ -107,7 +107,7 @@ func TestHomeSetupAndMCPConfigEdgeCases(t *testing.T) {
 		t.Errorf("clean tempHome: %v", err)
 	}
 
-	if err := linkEntries(home, filepath.Join(t.TempDir(), "missing-into"), ".gemini"); err == nil {
+	if err := linkEntries(filepath.Join(home, ".gemini"), filepath.Join(t.TempDir(), "missing-into"), "config"); err == nil {
 		t.Error("linkEntries into missing directory succeeded, want error")
 	}
 
