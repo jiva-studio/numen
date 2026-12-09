@@ -18,14 +18,14 @@ const NOTES = { id: 'v1', name: 'Notes' }
 
 const getVaults = (server: Server) =>
   (server.connected ?? []).map((id) => ({
-      id,
-      name: NOTES.name,
-      path: `/vaults/${id}`,
-      state: 'connected',
-      lastSyncedAt: '',
-      conflictCount: 0,
-      remoteId: `r-${id}`,
-      ...NO_TRANSFER,
+    id,
+    name: NOTES.name,
+    path: `/vaults/${id}`,
+    state: 'connected',
+    lastSyncedAt: '',
+    conflictCount: 0,
+    remoteId: `r-${id}`,
+    ...NO_TRANSFER,
   }))
 
 const listVaults = (server: Server): Response => Response.json({ vaults: getVaults(server) })
