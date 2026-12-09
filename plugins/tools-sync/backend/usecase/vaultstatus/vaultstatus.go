@@ -10,10 +10,22 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-// Deps are what the status reads.
+// Choice reports whether the person chose Numen Sync on this device, from what the device keeps.
+type Choice interface {
+	Execute(ctx context.Context) (bool, error)
+}
+
+// Contact tells how the last call of this device to the sync server ended.
+type Contact interface {
+	GetFailure() error
+}
+
+// Deps are what the status reads. None of them calls the sync server. Choice and Contact are optional: without Choice the
+// device counts as having chosen Numen Sync, without Contact the server counts as reachable.
 type Deps struct {
 	Identity ports.Identity
-	Chain    ports.Chain
+	Choice   Choice
+	Contact  Contact
 	Host     ports.Host
 	Statuses ports.Statuses
 }
@@ -27,15 +39,16 @@ type Status struct {
 	ConflictCount int
 }
 
-// GetStatus reports the sync of this device from the identity, the account chain and the status of each vault.
+// GetStatus reports the sync of this device from the identity, the choice, the last call to the server and the status
+// of each vault.
 type GetStatus struct{ deps Deps }
 
 // NewGetStatus returns the use case over the dependencies.
 func NewGetStatus(deps Deps) *GetStatus { return &GetStatus{deps: deps} }
 
-// Execute returns the status. A device with no identity has neither a reachable server nor conflicts to count. The
-// server is reachable unless asking it for the account chain fails with session.ErrUnreachable. A device that did not
-// choose Numen Sync signs in to nothing, so the chain is not asked for.
+// Execute returns the status without calling the sync server. A device with no identity has neither a reachable server
+// nor conflicts to count. A device that did not choose Numen Sync calls no server, so none is reachable. The server is
+// reachable unless the last call to it failed with session.ErrUnreachable.
 func (u *GetStatus) Execute(ctx context.Context) (Status, error) {
 	_, err := u.deps.Identity.GetPublicIdentity(ctx)
 	if errors.Is(err, session.ErrNoIdentity) {
@@ -44,14 +57,23 @@ func (u *GetStatus) Execute(ctx context.Context) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	_, err = u.deps.Chain.GetAccountChain(ctx)
-	isChosen := !errors.Is(err, session.ErrSyncNotChosen)
-	reachable := isChosen && !errors.Is(err, session.ErrUnreachable)
+	isChosen, err := u.isChosen(ctx)
+	if err != nil {
+		return Status{}, err
+	}
+	reachable := isChosen && (u.deps.Contact == nil || !errors.Is(u.deps.Contact.GetFailure(), session.ErrUnreachable))
 	count, err := u.countConflicts(ctx)
 	if err != nil {
 		return Status{}, err
 	}
 	return Status{HasIdentity: true, IsChosen: isChosen, IsReachable: reachable, ConflictCount: count}, nil
+}
+
+func (u *GetStatus) isChosen(ctx context.Context) (bool, error) {
+	if u.deps.Choice == nil {
+		return true, nil
+	}
+	return u.deps.Choice.Execute(ctx)
 }
 
 func (u *GetStatus) countConflicts(ctx context.Context) (int, error) {

@@ -12,6 +12,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/contact"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/failure"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/signin"
 )
@@ -168,6 +169,7 @@ type keepHarness struct {
 	reported []error
 	signIn   *signin.SignIn
 	keep     *Keep
+	contact  *contact.Contact
 }
 
 func newKeepHarness() *keepHarness {
@@ -181,7 +183,8 @@ func newKeepHarness() *keepHarness {
 	failures := failure.NewFailures(failure.Deps{
 		Health: hlth, Jitter: h.jitter, Report: func(_ context.Context, err error) { h.reported = append(h.reported, err) },
 	})
-	h.keep = NewKeep(Deps{SignIn: h.signIn, Failures: failures, Clock: clk, Chains: ch})
+	h.contact = contact.New()
+	h.keep = NewKeep(Deps{SignIn: h.signIn, Failures: failures, Clock: clk, Chains: ch, Contact: h.contact})
 	return h
 }
 
@@ -882,6 +885,34 @@ func TestKeepPicksTheWaitAfterAFailureFromTheUpperHalfOfTheBackoff(t *testing.T)
 
 	if first != retryAfterFailure/2 || second != retryAfterFailure || !slices.Equal(limits, []time.Duration{retryAfterFailure / 2, retryAfterFailure}) {
 		t.Errorf("waits = %v, %v with jitter limits %v, want half of 30s and of 1m", first, second, limits)
+	}
+}
+
+func TestKeepRecordsHowTheLastSignInEnded(t *testing.T) {
+	h := newKeepHarness()
+	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
+		return domain.Session{}, domain.ErrUnreachable
+	}
+
+	h.keep.signIn(t.Context())
+	if err := h.contact.GetFailure(); !errors.Is(err, domain.ErrUnreachable) {
+		t.Errorf("contact after a sign-in the server did not answer = %v, want %v", err, domain.ErrUnreachable)
+	}
+
+	h.server.signInFn = nil
+	h.keep.signIn(t.Context())
+	if err := h.contact.GetFailure(); err != nil {
+		t.Errorf("contact after a sign-in that succeeded = %v, want nil", err)
+	}
+
+	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
+		return domain.Session{}, domain.ErrUnreachable
+	}
+	if err := h.keep.Refresh(t.Context(), h.signIn.GetToken()); !errors.Is(err, domain.ErrUnreachable) {
+		t.Errorf("Refresh while the server is away = %v, want %v", err, domain.ErrUnreachable)
+	}
+	if err := h.contact.GetFailure(); !errors.Is(err, domain.ErrUnreachable) {
+		t.Errorf("contact after a refresh the server did not answer = %v, want %v", err, domain.ErrUnreachable)
 	}
 }
 
