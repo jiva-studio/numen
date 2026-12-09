@@ -90,12 +90,20 @@ func TestMutationDirectiveRule_RejectsADirectiveWithoutAReason(t *testing.T) {
 		`a.go:3: // gomutants:disable-next-line BRANCH_IF reason=""`,
 		`a.go:4: // gomutants:disable-next-line BRANCH_IF reason="fine"`,
 		`a.go:5: // gomutants:disable-next-line BRANCH_IF reason="the constant page always parses"`,
+		`a.go:6: // gomutants:disable-next-line BRANCH_IF reason="no test makes it fail"`,
+		`a.go:7: // gomutants:disable-next-line BRANCH_IF reason="this branch is not tested yet"`,
+		`a.go:8: // gomutants:disable-next-line BRANCH_IF reason="untested error path here"`,
+		`a.go:9: // gomutants:disable-next-line BRANCH_IF reason="missing a test for this"`,
 	})
 	want := []string{
 		`a.go:1: // gomutants:disable-next-line`,
 		`a.go:2: // gomutants:disable-next-line BRANCH_IF`,
 		`a.go:3: // gomutants:disable-next-line BRANCH_IF reason=""`,
 		`a.go:4: // gomutants:disable-next-line BRANCH_IF reason="fine"`,
+		`a.go:6: // gomutants:disable-next-line BRANCH_IF reason="no test makes it fail"`,
+		`a.go:7: // gomutants:disable-next-line BRANCH_IF reason="this branch is not tested yet"`,
+		`a.go:8: // gomutants:disable-next-line BRANCH_IF reason="untested error path here"`,
+		`a.go:9: // gomutants:disable-next-line BRANCH_IF reason="missing a test for this"`,
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("the rule rejects %v, want %v", got, want)
