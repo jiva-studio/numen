@@ -151,12 +151,16 @@ func (c *fakeCloudVaults) Delete(context.Context, []byte, []byte, []byte) error 
 
 type fakePausedStore struct {
 	pending map[domain.VaultID]*domaintransfer.PausedRemovals
-	readErr error
+	readErr  error
+	readErrs map[domain.VaultID]error
 }
 
 func (p *fakePausedStore) ReadPending(_ context.Context, id domain.VaultID) (*domaintransfer.PausedRemovals, error) {
 	if p.readErr != nil {
 		return nil, p.readErr
+	}
+	if err, ok := p.readErrs[id]; ok {
+		return nil, err
 	}
 	return p.pending[id], nil
 }
