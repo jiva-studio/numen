@@ -491,3 +491,27 @@ func TestRunSyncSendsAgainAfterTheBackoffWhenAnEarlierVaultOfANamedRoundHadItsWr
 		t.Errorf("refusals = %d, send at %v, want one refusal and the send after its backoff of a minute", plan.refusals, plan.sendAt.Sub(f.clock.Now()))
 	}
 }
+
+func TestRunSyncKeepsTheBackoffOfAFailedPassWhenAChangeOfFilesHasNothingToSend(t *testing.T) {
+	f := newRunFixture()
+	f.jitter.PickFn = func(_ time.Duration) time.Duration { return 0 }
+	f.stream.isOpen = true
+	f.addVault("Notes", 4)
+	plan := f.uc.reschedule(schedule{lastAll: f.clock.Now()}, false)
+	plan.lastAll = f.clock.Now()
+	plan = f.uc.reschedule(plan, true)
+	retry := plan.next
+	woken := wake{isTimer: false, pending: ports.PendingWakes{Changed: []domain.VaultID{"Notes"}, Hinted: nil, IsAll: false}}
+
+	plan, err := f.uc.runRound(t.Context(), plan, woken)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if passes := f.countPasses(); passes != 0 {
+		t.Errorf("passes = %d, want none for a change with nothing to send", passes)
+	}
+	if due := f.uc.getDueTime(plan); plan.failures != 1 || !due.Equal(retry) {
+		t.Errorf("failures = %d, due in %v, want the retry of the failed pass in %v", plan.failures, due.Sub(f.clock.Now()), retry.Sub(f.clock.Now()))
+	}
+}

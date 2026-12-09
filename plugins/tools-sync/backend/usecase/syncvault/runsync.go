@@ -61,7 +61,7 @@ const SafetyInterval = time.Hour
 // files changed once a change is old enough to send, and over every vault when the server names a change of the account.
 // While the stream of hints is open it passes over every vault about once an hour besides, and looks at each interval
 // whether the stream closed; while it is closed, it passes at the interval. After a failed pass the wait doubles from the interval up to MaxBackoff, picked at random from its upper half;
-// a pass that succeeds or a change of files ends that, and a hint of the server waits for it. A server that limits the
+// a pass that succeeds or a change of files to send ends that, and a hint of the server waits for it. A server that limits the
 // calls is not called before the wait it named, up to five minutes, a change of files included. While the server refuses
 // the writes of the account, the passes send again after the same backoff and only pull before it.
 type RunSync struct {
@@ -140,10 +140,11 @@ func (u *RunSync) runRound(ctx context.Context, plan schedule, woken wake) (sche
 
 func (u *RunSync) passWoken(ctx context.Context, plan schedule, woken wake, isAll, isSending bool) (schedule, passed, error) {
 	if !isAll {
-		if len(woken.pending.Changed) > 0 && plan.failures > 0 {
+		picked, isChangePicked := pickVaults(ctx, &u.deps, woken.pending)
+		if isChangePicked && plan.failures > 0 {
 			plan = u.reschedule(plan, false)
 		}
-		result, err := u.passNamed(ctx, woken.pending, isSending)
+		result, err := u.passNamed(ctx, picked, isSending)
 		if err == nil && result.isFailed {
 			plan = u.reschedule(plan, true)
 		}
@@ -162,9 +163,9 @@ func (u *RunSync) passWoken(ctx context.Context, plan schedule, woken wake, isAl
 	return plan, result, nil
 }
 
-func (u *RunSync) passNamed(ctx context.Context, pending ports.PendingWakes, isSending bool) (passed, error) {
+func (u *RunSync) passNamed(ctx context.Context, picked []domain.VaultID, isSending bool) (passed, error) {
 	result := passed{isFailed: false, isRefused: false}
-	for _, id := range pickVaults(ctx, &u.deps, pending) {
+	for _, id := range picked {
 		isFailed, err := u.deps.Round.PassOne(ctx, id, isSending)
 		result.isFailed, result.isRefused = isFailed, result.isRefused || u.deps.Round.IsRefused()
 		if err != nil || isFailed {
@@ -174,9 +175,12 @@ func (u *RunSync) passNamed(ctx context.Context, pending ports.PendingWakes, isS
 	return result, nil
 }
 
-func pickVaults(ctx context.Context, deps *RunDeps, pending ports.PendingWakes) []domain.VaultID {
+// pickVaults returns the named vaults a pass has something to do in, and whether one of them was named for a change of its
+// files.
+func pickVaults(ctx context.Context, deps *RunDeps, pending ports.PendingWakes) ([]domain.VaultID, bool) {
 	var picked []domain.VaultID
 	isPicked := map[domain.VaultID]bool{}
+	isChangePicked := false
 	for id, seq := range pending.Hinted {
 		if link, err := deps.Links.ReadLink(ctx, id); err == nil && link.ServerSeq >= seq {
 			continue
@@ -185,14 +189,15 @@ func pickVaults(ctx context.Context, deps *RunDeps, pending ports.PendingWakes) 
 	}
 	for _, id := range pending.Changed {
 		if isPicked[id] {
+			isChangePicked = true
 			continue
 		}
 		if hasWork, err := deps.Work.HasWork(ctx, id); err == nil && !hasWork {
 			continue
 		}
-		picked, isPicked[id] = append(picked, id), true
+		picked, isPicked[id], isChangePicked = append(picked, id), true, true
 	}
-	return picked
+	return picked, isChangePicked
 }
 
 func (u *RunSync) reschedule(plan schedule, isFailed bool) schedule {
