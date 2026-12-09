@@ -8,7 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 )
 
-func TestCheckRequestID_AcceptsOnlyOneToSixtyFourLettersDigitsDashesAndUnderscores(t *testing.T) {
+func TestCheckRequestID_AcceptsOnlyTheShapeOfTheProtocol(t *testing.T) {
 	t.Parallel()
 	for _, one := range []struct {
 		name, id   string
