@@ -155,7 +155,7 @@ func TestCloud_StopsRetryingWhenTheURLExpiresBeforeTheNextAttempt(t *testing.T) 
 	}
 }
 
-func TestCloud_PutBlob_AddressTheStorageClientRefuses_SendsOnce(t *testing.T) {
+func TestCloud_SendsABodyToAnAddressTheStorageClientRefusesOnlyOnce(t *testing.T) {
 	world := newStorageCloud(t)
 	reservation := transfer.BlobReservation{ID: []byte("blob"), URL: "http://203.0.113.9/blob", Size: 4, ExpiresAt: world.clock.Now().Add(time.Hour)}
 
@@ -169,7 +169,7 @@ func TestCloud_PutBlob_AddressTheStorageClientRefuses_SendsOnce(t *testing.T) {
 	}
 }
 
-func TestCloud_PutBlob_StorageWithACertificateNoOneSigned_SendsOnce(t *testing.T) {
+func TestCloud_SendsABodyToAStorageWithAnUnsignedCertificateOnlyOnce(t *testing.T) {
 	storage := &bucket{t: t, statuses: nil}
 	server := httptest.NewTLSServer(storage)
 	t.Cleanup(server.Close)
