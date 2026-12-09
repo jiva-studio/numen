@@ -352,7 +352,7 @@ describe('useVaults', () => {
 
     expect(model.state.rows.value).toHaveLength(1)
     expect(model.state.cloudVaults.value).toStrictEqual([])
-    expect(model.state.cloudProblem.value).toBe('The cloud vaults could not be listed: Down')
+    expect(model.state.cloudProblem.value).toBe('The cloud vaults could not be listed: down')
   })
 
   it('connects a vault to a vault of the identity and reads the vaults again', async () => {
