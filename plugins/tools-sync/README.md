@@ -32,6 +32,7 @@ Numen Sync renders its status in the `titleBar.status` slot at the top-right of 
 - While it asks the backend for the first time after startup, it displays **Syncing…** with a progress indicator.
 - Once the backend answers, it displays **Synced**.
 - While the device has no identity, the indicator is hidden.
+- While Numen Sync is chosen and the open vault does not sync, it displays **Not syncing** with the square of a vault that does not sync. Its hint is **Click to sync this vault**, and a click runs **Sync this vault** for the open vault.
 
 ## Settings
 

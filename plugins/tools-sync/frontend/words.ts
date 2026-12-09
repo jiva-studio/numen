@@ -21,7 +21,6 @@ export const WORDS = {
   statusSyncing: 'Syncing',
   statusPaused: 'Paused',
   syncProgress: (synced: string, total: string): string => `${synced} of ${total}`,
-  syncingPercent: (percent: number): string => `Syncing ${percent}%`,
   syncProgressName: 'Sync progress',
   syncingDetail: 'Synchronizing vault…',
   syncedLabel: 'Synced',
@@ -217,6 +216,7 @@ export const WORDS = {
   removeFilesQuestion: (name: string): string => `Remove the files of ${name}?`,
   keepFiles: 'Keep the files',
   syncVault: 'Sync this vault',
+  syncVaultHint: 'Click to sync this vault',
   syncVaultTitle: (name: string): string => `Sync ${name}`,
   syncVaultText: (name: string): string =>
     `Your cloud holds the vault ${name}. Use it or send this one.`,

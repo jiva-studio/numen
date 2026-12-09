@@ -1,7 +1,8 @@
-import { ref, shallowRef, type Ref } from 'vue'
+import { computed, ref, shallowRef, type Ref } from 'vue'
+import type { VaultSummary } from '@numen/plugin-sdk'
 import { getCurrentDate } from '@numen/ui'
 import type { Vault, VaultsClient } from '../api/vaults'
-import { getRow, getSyncPercent, type VaultRow } from './vaultRow'
+import { getRow, type VaultRow } from './vaultRow'
 import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 
 const DEFAULT_POLL_EVERY_MS = 10_000
@@ -10,8 +11,11 @@ export type SyncPhase = 'hidden' | 'syncing' | 'synced' | 'waiting' | 'conflict'
 
 export interface SyncState {
   readonly phase: Readonly<Ref<SyncPhase>>
-  readonly percent: Readonly<Ref<number | null>>
   readonly rows: Readonly<Ref<readonly VaultRow[]>>
+  /** The vault the window shows while Numen Sync is chosen on this device and the vault does not sync, else null. */
+  readonly unsynced: Readonly<Ref<VaultSummary | null>>
+  setCurrentVault(vault: VaultSummary | null): void
+  refresh(): Promise<void>
   start(): void
   stop(): void
 }
@@ -33,13 +37,19 @@ export function createSyncState(
 ): SyncState {
   const { pollEveryMs = DEFAULT_POLL_EVERY_MS, timer = GLOBAL_TIMER } = options
   const phase = ref<SyncPhase>('hidden')
-  const percent = ref<number | null>(null)
   const rows = shallowRef<readonly VaultRow[]>([])
+  const current = shallowRef<VaultSummary | null>(null)
+  const isSyncChosen = ref(false)
+  const unsynced = computed(() => {
+    const vault = current.value
+    if (!isSyncChosen.value || vault === null) return null
+    return rows.value.some((row) => row.id === vault.id) ? null : vault
+  })
   const poller = createPoller({ timer, delayMs: pollEveryMs, onFail: () => undefined })
 
   const clear = (): void => {
-    percent.value = null
     rows.value = []
+    isSyncChosen.value = false
   }
 
   const hide = (): boolean => {
@@ -56,8 +66,8 @@ export function createSyncState(
       const connected = vaults.filter((vault) => vault.state === 'connected')
       if (!status.isSyncChosen && connected.length === 0) return hide()
       rows.value = connected.map((vault) => getRow(vault, getCurrentDate(), status.isReachable, []))
+      isSyncChosen.value = status.isSyncChosen
       const isSyncing = status.isReachable && connected.some((vault) => vault.syncing)
-      percent.value = isSyncing ? getSyncPercent(connected) : null
       phase.value = getPhase(status.isReachable, connected, isSyncing)
       return true
     } catch {
@@ -74,8 +84,14 @@ export function createSyncState(
 
   return {
     phase,
-    percent,
     rows,
+    unsynced,
+    setCurrentVault: (vault) => {
+      current.value = vault
+    },
+    refresh: async () => {
+      await update()
+    },
     start: () => {
       phase.value = 'syncing'
       poller.start(poll, true)

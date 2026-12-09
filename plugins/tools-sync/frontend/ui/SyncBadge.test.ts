@@ -14,13 +14,6 @@ describe('SyncBadge', () => {
     expect(badge.attributes('aria-label')).toBe(WORDS.syncingDetail)
   })
 
-  it('writes the percent next to the pinging dot', () => {
-    const wrapper = mount(SyncBadge, { props: { phase: 'syncing', percent: 50 } })
-
-    expect(wrapper.get('.sync-badge__label').text()).toBe(WORDS.syncingPercent(50))
-    expect(wrapper.find('svg').exists()).toBe(false)
-  })
-
   it('keeps the dot still when synced and when waiting', () => {
     for (const phase of ['synced', 'waiting'] as const) {
       const wrapper = mount(SyncBadge, { props: { phase } })

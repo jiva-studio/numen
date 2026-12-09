@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Vault, VaultsClient } from '../api/vaults'
-import { getSyncPercent } from './vaultRow'
 import { useVaults } from './vaults'
 import { ReportedError } from '@numen/plugin-sdk'
 import { NO_TRANSFER } from '../ui/testing/vaultFixture'
@@ -185,30 +184,6 @@ describe('useVaults', () => {
     await model.actions.load()
 
     expect(model.state.rows.value.at(0)?.progress).toBe(1)
-  })
-
-  it('counts the percent over the syncing vaults without their files on demand', () => {
-    const vaults = [
-      createVault({
-        id: 'a',
-        syncing: true,
-        syncedBytes: 100,
-        totalBytes: 1_100,
-        onDemandBytes: 1_000,
-      }),
-      createVault({ id: 'b', syncing: true, syncedBytes: 0, totalBytes: 100 }),
-    ]
-
-    expect(getSyncPercent(vaults)).toBe(50)
-  })
-
-  it('ignores non-syncing vaults and returns zero when syncing total is zero', () => {
-    expect(
-      getSyncPercent([
-        createVault({ id: 'a', syncing: false, syncedBytes: 500, totalBytes: 500 }),
-        createVault({ id: 'b', syncing: true, syncedBytes: 0, totalBytes: 0 }),
-      ]),
-    ).toBe(0)
   })
 
   it('says a minute in the singular and just now for a fresh sync', async () => {

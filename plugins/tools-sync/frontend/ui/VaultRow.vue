@@ -5,17 +5,15 @@
  * and what the person does with the vault on the right.
  */
 import { computed } from 'vue'
-import { Check, CircleAlert, CloudOff, RefreshCw } from '@lucide/vue'
 import type { VaultRowProps } from './VaultRow.types'
 import { WORDS as words } from '../words'
 import { ProgressRing, splitLeadingEmoji } from '@numen/ui'
+import VaultSquare from './VaultSquare.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<VaultRowProps>()
 
 /* --------------------------------- State ---------------------------------- */
-const ICONS = { ok: Check, syncing: RefreshCw, off: CloudOff, conflict: CircleAlert } as const
-const icon = computed(() => ICONS[props.kind])
 const shownFacts = computed(() => [props.qualifier, ...props.facts].filter((one) => one !== ''))
 const ring = computed(() => props.progress ?? undefined)
 const shownName = computed(() => splitLeadingEmoji(props.name))
@@ -26,12 +24,7 @@ const shownName = computed(() => splitLeadingEmoji(props.name))
     <span v-if="isTransferring" class="vault-row__icon vault-row__icon--ring">
       <ProgressRing :value="ring" :label="words.syncProgressName" />
     </span>
-    <span v-else-if="status === ''" class="vault-row__icon" aria-hidden="true">
-      <component :is="icon" />
-    </span>
-    <span v-else class="vault-row__icon" role="img" :aria-label="status">
-      <component :is="icon" aria-hidden="true" />
-    </span>
+    <VaultSquare v-else :kind="kind" :status="status" />
     <div class="vault-row__label">
       <span class="vault-row__name">
         <span v-if="shownName.emoji" class="vault-row__emoji" aria-hidden="true">

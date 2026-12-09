@@ -154,11 +154,12 @@ const getFailureText = (failure: unknown): string => {
 const getOutcomeText = (kind: 'synced' | 'already'): string =>
   kind === 'synced' ? words.syncStarted : words.syncedAlready
 
+/** Registers "Sync this vault" and returns what it runs, for the title bar to start the same sync. */
 const registerSync = (
   plugin: PluginContext,
   host: HostServices,
-  refreshFlags: () => Promise<void>,
-): void => {
+  refresh: () => Promise<void>,
+): (() => Promise<void>) => {
   const show = (failure: unknown): void => host.ui.notices.show(getFailureText(failure), 'error')
   const choose = (vaultId: string, name: string, remoteId: string): void => {
     const dialogs = host.ui.dialogs
@@ -168,7 +169,7 @@ const registerSync = (
       finishSync(vaultsClient, vaultId, id)
         .then(() => {
           host.ui.notices.show(words.syncStarted)
-          return refreshFlags()
+          return refresh()
         })
         .catch(show)
     }
@@ -182,32 +183,30 @@ const registerSync = (
       },
     })
   }
-  plugin.register.addCommand({
-    id: SYNC_COMMAND,
-    handler: async () => {
-      const vaultId = getCurrentVault(host)
-      try {
-        host.work.logs
-          ?.write({
-            level: 'debug',
-            message: 'Sync this vault was chosen',
-            properties: { vault: vaultId },
-          })
-          .catch(() => undefined)
-        const outcome = await startSync(vaultsClient, vaultId)
-        if (outcome.kind === 'choose') choose(vaultId, outcome.name, outcome.remoteId)
-        else host.ui.notices.show(getOutcomeText(outcome.kind))
-        await refreshFlags()
-      } catch (failure) {
-        show(failure)
-      }
-    },
-  })
+  const sync = async (): Promise<void> => {
+    const vaultId = getCurrentVault(host)
+    try {
+      host.work.logs
+        ?.write({
+          level: 'debug',
+          message: 'Sync this vault was chosen',
+          properties: { vault: vaultId },
+        })
+        .catch(() => undefined)
+      const outcome = await startSync(vaultsClient, vaultId)
+      if (outcome.kind === 'choose') choose(vaultId, outcome.name, outcome.remoteId)
+      else host.ui.notices.show(getOutcomeText(outcome.kind))
+      await refresh()
+    } catch (failure) {
+      show(failure)
+    }
+  }
+  plugin.register.addCommand({ id: SYNC_COMMAND, handler: sync })
+  return sync
 }
 
 export const activate = (plugin: PluginContext, host: HostServices): void => {
   const state = createSyncState(vaultsClient, { timer: GLOBAL_TIMER })
-  plugin.register.addSlotView({ id: SYNC_VIEW, component: createSyncView(state) })
   const openIdentity = createSettingsOpener(host, { page: SETTINGS_IDENTITY_PAGE })
   plugin.register.addSettingsView({
     id: VAULTS_VIEW,
@@ -232,7 +231,15 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
     getVaultIds: () => host.vault.vaults?.getState().vaults.map((one) => one.id) ?? [],
     onIdentityChange: () => host.events.emitVaultChange({}),
   })
-  registerSync(plugin, host, flagSync.refresh)
+  const sync = registerSync(plugin, host, async () => {
+    await Promise.all([flagSync.refresh(), state.refresh()])
+  })
+  plugin.register.addSlotView({
+    id: SYNC_VIEW,
+    component: createSyncView(state, () => void sync()),
+  })
+  const watched = host.vault.vaults?.watch((vaults) => state.setCurrentVault(vaults.current))
+  if (watched !== undefined) plugin.identity.subscriptions.push(watched)
   registerUnsync(plugin, host, { vaults: vaultsClient, shareInbox: sharing?.shareInbox })
   registerCloudVault(plugin, host)
   plugin.identity.subscriptions.push({ dispose: () => state.stop() })

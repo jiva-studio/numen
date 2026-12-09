@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, fn, userEvent, within } from 'storybook/test'
 import type { VaultsClient } from '../api/vaults'
 import { createSyncState } from '../model/sync'
 import { WORDS } from '../words'
@@ -34,6 +34,19 @@ const state = createSyncState(
   ]),
 )
 
+/** The vault the window shows, which does not sync while Numen Sync is chosen and no vault syncs. */
+const unsynced = createSyncState(createClient([]))
+unsynced.setCurrentVault({ id: 'notes', name: 'Notes' })
+const onSync = fn()
+
+const frame = (indicator: string): string => `
+  <div class="numen" style="display:flex;align-items:flex-start;justify-content:flex-end;block-size:100vh;background:var(--numen-surface);color:var(--numen-ink);font-family:var(--numen-font-sans);font-size:var(--numen-font-size)">
+    <header style="display:flex;align-items:center;justify-content:flex-end;position:relative;inline-size:100%;block-size:2.25rem;background:var(--numen-surface);border-bottom:1px solid var(--numen-rule);font-size:var(--numen-text-1)">
+      ${indicator}
+    </header>
+  </div>
+`
+
 const meta = {
   title: 'NumenSync/Indicator',
   component: SyncIndicator,
@@ -45,13 +58,7 @@ const meta = {
       state.start()
       return { state }
     },
-    template: `
-      <div class="numen" style="display:flex;align-items:flex-start;justify-content:flex-end;block-size:100vh;background:var(--numen-surface);color:var(--numen-ink);font-family:var(--numen-font-sans);font-size:var(--numen-font-size)">
-        <header style="display:flex;align-items:center;justify-content:flex-end;position:relative;inline-size:100%;block-size:2.25rem;background:var(--numen-surface);border-bottom:1px solid var(--numen-rule);font-size:var(--numen-text-1)">
-          <SyncIndicator :state="state" />
-        </header>
-      </div>
-    `,
+    template: frame('<SyncIndicator :state="state" />'),
   }),
 } satisfies Meta<typeof SyncIndicator>
 
@@ -71,5 +78,25 @@ export const Open: Story = {
     ).toBeVisible()
     await userEvent.click(within(popover).getByRole('button', { name: WORDS.close }))
     await expect(canvas.queryByRole('dialog')).toBeNull()
+  },
+}
+
+/** The vault the window shows does not sync: the item names its state, and a click asks to sync it. */
+export const NotSyncing: Story = {
+  render: () => ({
+    components: { SyncIndicator },
+    setup: () => {
+      unsynced.start()
+      return { state: unsynced, onSync }
+    },
+    template: frame('<SyncIndicator :state="state" @sync="onSync" />'),
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const item = await canvas.findByRole('button', { name: WORDS.syncVaultHint })
+    await expect(item).toHaveTextContent(WORDS.notSyncing)
+    await expect(canvas.queryByText(WORDS.syncedLabel)).toBeNull()
+    await userEvent.click(item)
+    await expect(onSync).toHaveBeenCalledOnce()
   },
 }

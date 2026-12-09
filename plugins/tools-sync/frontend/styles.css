@@ -131,3 +131,19 @@
   padding: var(--popover-pad);
   color: var(--numen-hushed);
 }
+
+.sync-indicator-group {
+  display: contents;
+}
+
+/* The square of a vault in the chip of the vault that does not sync, at the size of a chip mark */
+.unsynced-vault__trigger {
+  --vault-row-icon: var(--chip-mark);
+  --vault-row-glyph: calc(0.75 * var(--chip-mark));
+  --vault-row-radius: var(--numen-radius-tight);
+  --vault-row-tint: var(--numen-hushed);
+}
+
+.unsynced-vault__label {
+  white-space: nowrap;
+}

@@ -38,13 +38,14 @@ afterEach(() => {
 })
 
 describe('SyncIndicator', () => {
-  it('shows the percentage of the bytes of all syncing vaults', async () => {
+  it('says the vaults sync without a percent, which the ring of each vault shows', async () => {
     const { wrapper, state } = await render([
       createVault({ id: 'a', syncing: true, syncedBytes: 100, totalBytes: 200 }),
       createVault({ id: 'b', syncing: true, syncedBytes: 260, totalBytes: 400 }),
     ])
 
-    expect(wrapper.text()).toContain('Syncing 60%')
+    expect(wrapper.get('.sync-badge__label').text()).toBe(words.syncingLabel)
+    expect(wrapper.text()).not.toContain('%')
     state.stop()
   })
 
@@ -111,6 +112,67 @@ describe('SyncIndicator', () => {
     await wrapper.find('.sync-indicator__trigger').trigger('click')
 
     expect(wrapper.get('.sync-indicator__body').text()).toBe(words.noVaultsTitle)
+    state.stop()
+  })
+})
+
+describe('SyncIndicator while the window shows a vault that does not sync', () => {
+  const NOTES = { id: 'notes', name: 'Notes' }
+
+  const renderShown = async (vaults: Vault[], isSyncChosen = true) => {
+    const client = createClient(vaults)
+    client.getStatus.mockResolvedValue({
+      hasIdentity: true,
+      isSyncChosen,
+      isReachable: true,
+      items: [],
+    })
+    const state = createSyncState(client)
+    state.setCurrentVault(NOTES)
+    state.start()
+    const wrapper = mount(SyncIndicator, { props: { state }, attachTo: document.body })
+    await flushPromises()
+    return { wrapper, state }
+  }
+
+  it('shows the vault as not syncing with the hint to sync it, and no badge while no vault syncs', async () => {
+    const { wrapper, state } = await renderShown([])
+
+    const item = wrapper.get('.unsynced-vault__trigger')
+    expect(item.text()).toBe(words.notSyncing)
+    expect(item.attributes('aria-label')).toBe(words.syncVaultHint)
+    await item.trigger('mouseenter')
+    expect(document.body.querySelector('[role="tooltip"]')?.textContent?.trim()).toBe(
+      words.syncVaultHint,
+    )
+    expect(wrapper.find('.sync-badge').exists()).toBe(false)
+    state.stop()
+  })
+
+  it('keeps the badge beside it while another vault syncs', async () => {
+    const { wrapper, state } = await renderShown([createVault({ id: 'work', name: 'Work' })])
+
+    expect(wrapper.find('.unsynced-vault').exists()).toBe(true)
+    expect(wrapper.get('.sync-badge__label').text()).toBe(words.syncedLabel)
+    state.stop()
+  })
+
+  it('asks to sync the vault on every click and opens no popover', async () => {
+    const { wrapper, state } = await renderShown([])
+
+    await wrapper.get('.unsynced-vault__trigger').trigger('click')
+    await wrapper.get('.unsynced-vault__trigger').trigger('click')
+
+    expect(wrapper.emitted('sync')).toHaveLength(2)
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    state.stop()
+  })
+
+  it('shows nothing while Numen Sync is not chosen on this device', async () => {
+    const { wrapper, state } = await renderShown([], false)
+
+    expect(wrapper.find('.unsynced-vault').exists()).toBe(false)
+    expect(wrapper.find('.sync-badge').exists()).toBe(false)
     state.stop()
   })
 })
