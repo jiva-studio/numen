@@ -123,7 +123,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 	t.Run("rejects changed bytes when resuming an unchanged stat", func(t *testing.T) {
 		r, uploads, _, entries, _, _ := newBigRun(t)
 		uploads.putErr = errors.New("offline")
-		uploads.putErrAt = 2
+		uploads.putErrPart = 2
 		if _, err := r.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); err == nil || len(entries.entries) != 1 {
 			t.Fatalf("could not interrupt multipart upload: %v", err)
 		}
@@ -145,7 +145,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 	t.Run("restarts an upload from a previous format with a fresh key", func(t *testing.T) {
 		r, uploads, _, entries, _, _ := newBigRun(t)
 		uploads.putErr = errors.New("offline")
-		uploads.putErrAt = 2
+		uploads.putErrPart = 2
 		if _, err := r.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); err == nil || len(entries.entries) != 1 {
 			t.Fatalf("could not interrupt multipart upload: %v", err)
 		}
@@ -439,7 +439,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 		r, uploads, _, entries, _, _ := newBigRun(t)
 		sentinel := errors.New("network blip")
 		uploads.putErr = sentinel
-		uploads.putErrAt = 2
+		uploads.putErrPart = 2
 
 		_, err := r.sendParts(t.Context(), [32]byte{1}, [16]byte{2})
 		if !errors.Is(err, sentinel) {
