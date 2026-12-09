@@ -26,9 +26,6 @@ func setupAntigravityHome(tools *endpoint) (string, func() error, error) {
 	if err != nil {
 		return "", releaseNothing, errors.Join(err, cleanup())
 	}
-	if err := linkEntries(realHome, tempHome, ".gemini"); err != nil {
-		return "", releaseNothing, errors.Join(err, cleanup())
-	}
 
 	realGemini := filepath.Join(realHome, ".gemini")
 	tempGemini := filepath.Join(tempHome, ".gemini")
