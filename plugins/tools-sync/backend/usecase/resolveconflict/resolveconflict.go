@@ -58,6 +58,9 @@ func findCopy(ctx context.Context, files ports.Files, filePath string, day time.
 		if errors.Is(err, host.ErrNotExist) {
 			return name, false, nil
 		}
+		if errors.Is(err, host.ErrFileAbsent) {
+			continue
+		}
 		if err != nil {
 			return "", false, fmt.Errorf("look for the copy: %w", err)
 		}
