@@ -9,7 +9,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-func TestRecoverVault_LeavesANoteWhoseBodyTheStorageRejectedForThePushToSend(t *testing.T) {
+func TestRecoverVault_PointsTheRecordOfARejectedNoteAtTheServerHeadForThePush(t *testing.T) {
 	f := newRestoreFixture(t)
 	fileID := makeTestID(0x10)
 	stat := f.addLocalFile("Shopping list.md", []byte("milk and eggs"), 13)
