@@ -183,3 +183,30 @@ describe('the status store of the window', () => {
     expect(backend.opened).toHaveLength(2)
   })
 })
+
+describe('createStatusStore after a refresh', () => {
+  it('drops the late answer of the stream that the refresh closed', async () => {
+    const late: { send: (change: StatusChange) => void }[] = []
+    const watchStatus: StatusClient['watchStatus'] = async function* () {
+      const answer = await new Promise<StatusChange>((resolve) => late.push({ send: resolve }))
+      yield answer
+      await new Promise<never>(() => undefined)
+      return null
+    }
+    const store = createStatusStore({
+      client: { watchStatus },
+      visibility: createVisibility().visibility,
+    })
+    store.start()
+    await settle()
+    store.refresh()
+    await settle()
+
+    late[1]?.send(answer(true))
+    await settle()
+    late[0]?.send(answer(false))
+    await settle()
+
+    expect(store.change.value).toStrictEqual(answer(true))
+  })
+})
