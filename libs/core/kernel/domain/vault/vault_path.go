@@ -8,8 +8,8 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-var (
-	posixSystemFolders = []string{
+func getPosixSystemFolders() []string {
+	return []string{
 		"/etc",
 		"/var",
 		"/usr",
@@ -29,21 +29,26 @@ var (
 		"/private/etc",
 		"/private/var",
 	}
+}
 
-	posixTempSubtrees = []string{
+func getPosixTempSubtrees() []string {
+	return []string{
 		"/var/folders",
 		"/private/var/folders",
 		"/var/tmp",
 		"/private/var/tmp",
+		"/dev/shm",
 	}
+}
 
-	windowsSystemFolders = []string{
+func getWindowsSystemFolders() []string {
+	return []string{
 		"/Windows",
 		"/Program Files",
 		"/Program Files (x86)",
 		"/ProgramData",
 	}
-)
+}
 
 // CheckVaultPath refuses paths that name a filesystem root, an operating system
 // folder, the user's home folder, or a hidden folder inside the home folder.
@@ -122,15 +127,15 @@ func isHiddenUnderHome(cleanRoot, cleanHome string) bool {
 
 func isSystemFolder(clean string) bool {
 	if hasDrivePrefix(clean) {
-		return matchesAnyFolder(clean[2:], windowsSystemFolders)
+		return isInAnyFolder(clean[2:], getWindowsSystemFolders())
 	}
-	if isBelowAnyFolder(clean, posixTempSubtrees) {
+	if isBelowAnyFolder(clean, getPosixTempSubtrees()) {
 		return false
 	}
-	return matchesAnyFolder(clean, posixSystemFolders)
+	return isInAnyFolder(clean, getPosixSystemFolders())
 }
 
-func matchesAnyFolder(target string, folders []string) bool {
+func isInAnyFolder(target string, folders []string) bool {
 	for _, folder := range folders {
 		if isSameOrBelow(target, folder) {
 			return true

@@ -527,7 +527,7 @@ func TestAddRefusesAHiddenFolderWhenHomeIsASymlink(t *testing.T) {
 	}
 }
 
-func TestAddAllowsAnOrdinaryFolderUnderHome(t *testing.T) {
+func TestAdd_OrdinaryFolderUnderHome(t *testing.T) {
 	t.Parallel()
 	home := folder(t, "home")
 	vaultDir := filepath.Join(home, "Notes", "Vault")
