@@ -1,4 +1,4 @@
-import { computed, type Ref } from 'vue'
+import { computed, ref, type Ref } from 'vue'
 import {
   formatSize,
   getPlanLine,
@@ -11,11 +11,15 @@ import {
 import { WORDS as words } from '../words'
 import { isSyncChosen, type SubscriptionAccount } from './subscriptionAccount'
 
-/** What the card tells of the identity: the badge and the text, the plan, the space used and how long it is paid for. */
+/**
+ * What the card tells of the identity: the badge and the text, the plan, the space used and how long it is paid for.
+ * failure is the reason of the last read that failed.
+ */
 export function useSubscriptionSummary(
   account: SubscriptionAccount,
   server: Ref<string>,
   isPurchaseBlocked = false,
+  failure: Ref<string> = ref(''),
 ) {
   const { status, phase, plan, quotaBytes, usedBytes } = account
   const knownPlan = computed(() => account.plans.value.find((one) => one.id === plan.value))
@@ -25,6 +29,7 @@ export function useSubscriptionSummary(
       phase: phase.value,
       dates: account.dates.value,
       server: server.value,
+      failure: failure.value,
     })
     const isBlocked =
       isPurchaseBlocked &&

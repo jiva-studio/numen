@@ -151,6 +151,10 @@ export const WORDS = {
   noPlans: 'The sync server sells no plans.',
   plansNotLoaded: (reason: string): string => `The plans could not be loaded: ${reason}`,
   serverAway: 'The sync server is not available.',
+  subscriptionNotRead: (reason: string): string =>
+    reason === ''
+      ? 'The subscription could not be read.'
+      : `The subscription could not be read: ${reason}`,
   openSettings: 'Open the settings',
   paymentNotSeen: 'The payment is not seen yet. Open this page again after you pay.',
   vaultsTitle: 'Synced vaults',

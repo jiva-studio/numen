@@ -9,7 +9,7 @@
  * stop waiting.
  */
 import { computed, onMounted, ref, watch } from 'vue'
-import { ServerOff, Settings, UserRound } from '@lucide/vue'
+import { ServerOff, Settings, TriangleAlert, UserRound } from '@lucide/vue'
 import { Button, CardAction, EmptyBlock, IslandCard, Spinner } from '@numen/ui'
 import { getOfferLine, type PlanOffer } from '../lib/subscriptionView'
 import { useSubscription } from '../model/subscription'
@@ -158,6 +158,7 @@ function onOpenPage(url: string): void {
     <div v-else class="subscription__content" :inert="isPaying || undefined" :aria-busy="isPaying">
       <p v-if="isFull" class="subscription__full">{{ words.cloudFull }}</p>
       <EmptyBlock v-if="status === 'unreachable'" :icon="ServerOff" :title="view.text" />
+      <EmptyBlock v-else-if="status === 'failed'" :icon="TriangleAlert" :title="view.text" />
       <EmptyBlock
         v-else-if="status === 'noIdentity'"
         :icon="UserRound"

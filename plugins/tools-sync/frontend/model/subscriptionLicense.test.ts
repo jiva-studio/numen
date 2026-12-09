@@ -457,7 +457,7 @@ describe('useSubscriptionSession edge cases', () => {
     await session.actions.load()
     expect(session.problem.value).toBe('portal down')
 
-    client.getSubscription.mockRejectedValueOnce(new ReportedError('offline'))
+    client.getSubscription.mockRejectedValueOnce(createFailure('unavailable', 'offline'))
     await session.actions.load()
     expect(session.account.status.value).toBe('unreachable')
 

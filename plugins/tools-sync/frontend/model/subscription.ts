@@ -6,7 +6,7 @@ import { useAccountData } from './accountData'
 import type { Timer } from './polling'
 import { useSubscriptionOffers } from './subscriptionOffers'
 import { useSubscriptionPayment } from './subscriptionPayment'
-import { useSubscriptionSession } from './subscriptionSession'
+import { useSubscriptionSession, type SubscriptionSessionOptions } from './subscriptionSession'
 import { useSubscriptionSummary } from './subscriptionSummary'
 
 export interface UseSubscriptionOptions {
@@ -18,7 +18,9 @@ export interface UseSubscriptionOptions {
   readonly now?: (() => Date) | undefined
   readonly pollEveryMs?: number | undefined
   readonly pollLimitMs?: number | undefined
-  readonly refreshMs?: Readonly<Record<'noIdentity' | 'ready' | 'unreachable', number>> | undefined
+  readonly refreshMs?: SubscriptionSessionOptions['refreshMs']
+  readonly onWake?: SubscriptionSessionOptions['onWake']
+  readonly getTime?: SubscriptionSessionOptions['getTime']
   readonly settings?: Pick<PluginSettings, 'get' | 'onChange'> | undefined
   readonly timer?: Timer | undefined
 }
@@ -43,7 +45,12 @@ export function useSubscription(options: UseSubscriptionOptions) {
   })
   const payment = useSubscriptionPayment(options, session)
   const offers = useSubscriptionOffers(session.account, options.isPurchaseBlocked)
-  const summary = useSubscriptionSummary(session.account, session.server, options.isPurchaseBlocked)
+  const summary = useSubscriptionSummary(
+    session.account,
+    session.server,
+    options.isPurchaseBlocked,
+    session.failure,
+  )
 
   async function start(): Promise<void> {
     if (accountData !== undefined) await accountData.actions.load()
