@@ -197,6 +197,8 @@ func (v *Vault) PlaceFile(ctx context.Context, name, filePath, expectedHash stri
 		return domain.FileStat{}, host.ErrHashMismatch
 	case baseline == nil && v.isPresent(filePath):
 		return domain.FileStat{}, host.ErrAlreadyExists
+	case v.unwritable[filePath] != nil:
+		return domain.FileStat{}, v.unwritable[filePath]
 	}
 	if err := v.checkBaseline(filePath, baseline); err != nil {
 		return domain.FileStat{}, err

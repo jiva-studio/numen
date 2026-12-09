@@ -54,7 +54,9 @@ func (h *streamingHost) measure() {
 
 func (h *streamingHost) GetFiles(domain.VaultID) ports.Files { return streamingFiles{host: h} }
 
-func (h *streamingHost) GetTransfers(domain.VaultID) ports.Transfers { return streamingTransfers{host: h} }
+func (h *streamingHost) GetTransfers(domain.VaultID) ports.Transfers {
+	return streamingTransfers{host: h}
+}
 
 func (h *streamingHost) Store(domain.VaultID) ports.Store { return streamingStore{host: h} }
 
