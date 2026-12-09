@@ -17,7 +17,7 @@ type AccountAPI struct {
 // NewAccountAPI returns the account of the server of the config.
 func NewAccountAPI(cfg Config) *AccountAPI {
 	return &AccountAPI{
-		session: newCredentials(cfg), account: syncclient.NewAccountClient(cfg.Address, cfg.HTTP, cfg.Token),
+		session: newCredentials(cfg), account: syncclient.NewAccountClient(cfg.Address, cfg.getRPC(), cfg.Token),
 		export: syncclient.NewAccountClient(cfg.Address, cfg.Stream, cfg.Token),
 	}
 }

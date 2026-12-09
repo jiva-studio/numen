@@ -15,7 +15,7 @@ type SubscriptionAPI struct {
 
 // NewSubscriptionAPI returns the subscription of the server of the config.
 func NewSubscriptionAPI(cfg Config) *SubscriptionAPI {
-	return &SubscriptionAPI{session: newCredentials(cfg), subscription: syncclient.NewSubscriptionClient(cfg.Address, cfg.HTTP, cfg.Token)}
+	return &SubscriptionAPI{session: newCredentials(cfg), subscription: syncclient.NewSubscriptionClient(cfg.Address, cfg.getRPC(), cfg.Token)}
 }
 
 func (c *SubscriptionAPI) GetSubscription(ctx context.Context) (syncprotocol.Subscription, error) {

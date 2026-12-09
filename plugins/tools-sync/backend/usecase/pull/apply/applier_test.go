@@ -242,3 +242,28 @@ func TestApplyPage_SendsARemovalToTheQueue(t *testing.T) {
 		t.Errorf("floor = %d, want 2", got)
 	}
 }
+
+func TestApplyPage_BringsTheFilesOfAPageDownSeveralAtOnceAndWritesThemInOrder(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	var page []*note.StoredRevision
+	var names []string
+	for i := range 8 {
+		name := "lecture-" + string(rune('a'+i)) + ".md"
+		rev, _ := w.MakeRevision(t, uint64(i+1), pulltest.MakeFileID(byte(i+1)), 1, name, []byte("notes of "+name))
+		page, names = append(page, rev), append(names, name)
+	}
+	w.Blobs.Gather = 8
+
+	if err := applyPage(t, w, page...); err != nil {
+		t.Fatalf("ApplyPage() err = %v, want nil", err)
+	}
+	if w.Blobs.MostAtOnce != 8 {
+		t.Errorf("most files on their way at once = %d, want 8", w.Blobs.MostAtOnce)
+	}
+	if got := w.Progress.GetResult().Applied; !slices.Equal(got, names) {
+		t.Errorf("applied = %v, want %v", got, names)
+	}
+	if len(w.Blobs.Located) != 1 || len(w.Blobs.Located[0]) != 8 {
+		t.Errorf("address requests = %d, want one for the 8 files of the page", len(w.Blobs.Located))
+	}
+}

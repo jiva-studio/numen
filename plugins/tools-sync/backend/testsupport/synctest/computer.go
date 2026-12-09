@@ -309,7 +309,11 @@ func (c *Computer) getUploads(revisions ports.RevisionHistory) groups.Uploads {
 }
 
 func (c *Computer) getDownloads() groups.Downloads {
-	return groups.Downloads{Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Decoder: blobseal.Cipher{}, Entries: c.State, Records: c.State, Host: c.Host, Digests: digest.Sha256{}}
+	blobs := cloud.NewBlobs(c.Cloud.BlobAPI)
+	return groups.Downloads{
+		Blobs: blobs, Parts: blobs, Decoder: blobseal.Cipher{}, Entries: c.State, Records: c.State, Host: c.Host, Digests: digest.Sha256{}, Clock: c.Clock,
+		Progress: c.State,
+	}
 }
 
 func (c *Computer) getDownloadFile() *download.DownloadFile {
@@ -331,7 +335,7 @@ func (c *Computer) PullDeps() groups.Pulls {
 	return groups.Pulls{
 		Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{}, Crypto: c.Account, Host: c.Host, State: c.State,
 		Unrestored: c.State, Guard: c.getDeletions().NewGuard(), Clock: c.Clock, Health: c.NewHealth(), LazyHeavy: c.LazyHeavy,
-		Retries: c.retries, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Openers: ports.Openers{Blobs: blobseal.Cipher{}, Metas: syncformat.New()}, Downloads: c.getDownloadFile(),
+		Retries: c.retries, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Addresses: cloud.NewBlobs(c.Cloud.BlobAPI), Progress: c.State, Openers: ports.Openers{Blobs: blobseal.Cipher{}, Metas: syncformat.New()}, Downloads: c.getDownloadFile(),
 		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}),
 	}
 }
@@ -349,7 +353,7 @@ func (c *Computer) SyncDeps() assembly.Deps {
 			Host: c.Host, Links: c.State, Cloud: catalogSide, Challenges: c.Sessions, Forget: c.State, Health: c.NewHealth(), Random: rand.Reader, Locker: c.State, Vaults: c.Vaults,
 		},
 		VaultList: groups.VaultList{
-			Host: c.Host, State: c.State, Statuses: c.State, Crypto: c.Account, Locker: c.State, Cloud: catalogSide, Identity: c.Account, Chain: c.Cloud, Sent: c.State,
+			Host: c.Host, State: c.State, Statuses: c.State, Crypto: c.Account, Identity: c.Account, Chain: c.Cloud, Transfers: c.State,
 		},
 		Keys: groups.Keys{
 			Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Host: c.Host,

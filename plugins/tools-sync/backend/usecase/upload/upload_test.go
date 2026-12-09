@@ -385,7 +385,7 @@ func TestUploadFile_CountsTheBytesOfEachPartTheBucketTook(t *testing.T) {
 
 	kept := w.breakAtPart(t, source, newFileID(t), 5)
 
-	sent, pending := w.c.State.GetSentBytes(vaultID)
+	sent, pending := w.c.State.GetMovedBytes(vaultID)
 	if kept.PartsDone != 4 || sent != 4*partSize || pending != source.GetStat().Size {
 		t.Errorf("sent %d of %d bytes with %d parts done, want the %d bytes of the 4 parts the bucket took", sent, pending, kept.PartsDone, 4*partSize)
 	}

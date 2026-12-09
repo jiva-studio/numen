@@ -33,6 +33,12 @@ type StoredRevision struct {
 	Seq      uint64
 }
 
+// Head is a revision whose body a pull brings down, with its opened metadata.
+type Head struct {
+	Stored *StoredRevision
+	Meta   Meta
+}
+
 // GetID returns the ID if the server returned a stored revision.
 func (s *StoredRevision) GetID() []byte {
 	if s == nil {

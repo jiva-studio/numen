@@ -33,6 +33,8 @@ type Pulls struct {
 	LazyHeavy  bool
 	Retries    *apply.Retries
 	Blobs      ports.BlobReader
+	Addresses  ports.BlobAddresses
+	Progress   ports.TransferProgress
 	Openers    ports.Openers
 	Downloads  *download.DownloadFile
 	Conflicts  write.Resolver
@@ -62,10 +64,13 @@ func (b pullRuns) Build(state pull.RunState) pull.RunParts {
 	detector := rollback.New(state.Link, state.Unrestored)
 	files := local.New(deps.Host, vault, deps.LazyHeavy)
 	adopter := adopt.New(deps.Crypto, state.Remote, state.Records, files)
+	fetcher := fetch.New(fetch.Deps{
+		Blobs: deps.Blobs, Opener: deps.Openers.Blobs, Downloads: deps.Downloads, Files: files, Addresses: deps.Addresses, Progress: deps.Progress,
+	}, vault, state.Remote)
 	writer := write.New(
 		write.Deps{Downloads: deps.Downloads, Conflicts: deps.Conflicts, Health: deps.Health, Clock: deps.Clock, Records: deps.State},
 		write.Parts{
-			Vault: vault, Fetcher: fetch.New(deps.Blobs, deps.Openers.Blobs, deps.Downloads, files, vault, state.Remote),
+			Vault: vault, Fetcher: fetcher,
 			Adopter: adopter, Files: files, Table: state.Records, Progress: state.Progress,
 		},
 	)
@@ -79,7 +84,7 @@ func (b pullRuns) Build(state pull.RunState) pull.RunParts {
 		Content: content.New(content.Parts{
 			Files: files, AbsentFiles: files, Adopter: adopter, Writer: writer, Table: state.Records, Progress: state.Progress,
 		}),
-		Removals: removals, Records: state.Records, Report: notes, Progress: state.Progress, Retries: deps.Retries, Clock: deps.Clock,
+		Fetches: fetcher, Removals: removals, Records: state.Records, Report: notes, Progress: state.Progress, Retries: deps.Retries, Clock: deps.Clock,
 		Vault: vault,
 	})
 	pages := page.New(deps.Revisions, deps.Format, deps.State, page.Parts{

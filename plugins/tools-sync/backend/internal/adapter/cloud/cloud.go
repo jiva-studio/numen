@@ -10,7 +10,9 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/epochtrust"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -30,17 +32,56 @@ type Config struct {
 	Serials        epochtrust.Serials
 }
 
-// credentials is the token of each call and the way to sign in again after the server refuses it.
+// busyWaits is how many times a call waits for a server that takes no call for now, and longestBusyWait the longest
+// wait it asks for that a call waits out; a longer one fails the call at once.
+const (
+	busyWaits       = 3
+	longestBusyWait = 10 * time.Second
+)
+
+// credentials is the token of each call, the way to sign in again after the server refuses it, and the clock a call
+// waits for a busy server with.
 type credentials struct {
 	token   func() string
 	refresh func(ctx context.Context, failed string) error
+	clock   ports.Clock
 }
 
 func newCredentials(cfg Config) credentials {
-	return credentials{token: cfg.Token, refresh: cfg.Refresh}
+	return credentials{token: cfg.Token, refresh: cfg.Refresh, clock: cfg.Clock}
 }
 
+// getRPC returns the client of the calls of the server, which keeps the wait a busy server asks for.
+func (cfg Config) getRPC() *http.Client {
+	if cfg.HTTP == nil {
+		return nil
+	}
+	rpc := *cfg.HTTP
+	rpc.Transport = syncclient.BusyTransport{Next: cfg.HTTP.Transport}
+	return &rpc
+}
+
+// call sends a call with the session, signs in again once when the server refuses the session, and sends it again
+// after the wait a server that takes no call for now names, up to busyWaits times.
 func call[T any](ctx context.Context, s credentials, do func() (T, error)) (T, error) {
+	for waits := 0; ; waits++ {
+		result, err := callSigned(ctx, s, do)
+		wait, isBusy := getBusyWait(err)
+		if !isBusy || waits == busyWaits || s.clock == nil {
+			return result, err
+		}
+		if waitErr := s.clock.Wait(ctx, wait); waitErr != nil {
+			return result, errors.Join(err, waitErr)
+		}
+	}
+}
+
+func getBusyWait(err error) (time.Duration, bool) {
+	limited, isLimited := errors.AsType[session.RateLimitedError](err)
+	return limited.RetryAfter, isLimited && limited.RetryAfter > 0 && limited.RetryAfter <= longestBusyWait
+}
+
+func callSigned[T any](ctx context.Context, s credentials, do func() (T, error)) (T, error) {
 	used := s.token()
 	if used == "" {
 		if err := s.refresh(ctx, used); err != nil {

@@ -85,7 +85,7 @@ func (u *Uploader) PutPart(ctx context.Context, up transfer.Upload, number int, 
 	if err != nil {
 		return err
 	}
-	return u.blobs.putWithRetries(ctx, readExpiry(part.GetExpiresAt()), func() error {
+	return u.blobs.retryStorage(ctx, readExpiry(part.GetExpiresAt()), func() error {
 		return classifyError(syncclient.PutPart(ctx, u.blobs.storage, part.GetUrl(), body))
 	})
 }
@@ -175,6 +175,9 @@ type Blobs struct{ blobs *BlobAPI }
 func NewBlobs(blobs *BlobAPI) *Blobs { return &Blobs{blobs: blobs} }
 
 func (b *Blobs) getURL(ctx context.Context, vault, blob []byte) (string, error) {
+	if url, isKept := b.blobs.urls.getURL(vault, blob, b.blobs.getNow()); isKept {
+		return url, nil
+	}
 	downloads, err := b.blobs.GetBlobUrls(ctx, vault, [][]byte{blob})
 	if err != nil {
 		return "", err
@@ -182,6 +185,7 @@ func (b *Blobs) getURL(ctx context.Context, vault, blob []byte) (string, error) 
 	if len(downloads) != 1 || !downloads[0].GetFound() {
 		return "", transfer.ErrBlobMissing
 	}
+	b.blobs.urls.keepURLs(vault, downloads, b.blobs.getNow())
 	return downloads[0].GetUrl(), nil
 }
 

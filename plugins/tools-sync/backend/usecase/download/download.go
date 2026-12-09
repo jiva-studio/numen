@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -29,14 +30,19 @@ const (
 	stageSize = 1 << 20
 )
 
-// Deps are what the use case needs.
+// Deps are what the use case needs. Parts, which reads a big blob several parts at once, Clock, which times how often a
+// download keeps its position, and Progress, which counts the bytes a pass brings down, may be nil: then a big blob comes
+// as one stream, a download keeps its position by its bytes alone, and nothing is counted.
 type Deps struct {
-	Blobs   ports.BlobReader
-	Cipher  ports.BlobDecoder
-	Entries ports.DownloadEntries
-	Records ports.Records
-	Host    ports.Host
-	Digests ports.Digests
+	Blobs    ports.BlobReader
+	Parts    ports.BlobParts
+	Cipher   ports.BlobDecoder
+	Entries  ports.DownloadEntries
+	Records  ports.Records
+	Host     ports.Host
+	Digests  ports.Digests
+	Clock    ports.Clock
+	Progress ports.TransferProgress
 }
 
 // DownloadFile stages the body of a file.
@@ -123,6 +129,7 @@ func (u *DownloadFile) Forget(ctx context.Context, vault domain.VaultID, fileID 
 func (u *DownloadFile) Discard(ctx context.Context, vault domain.VaultID, fileID []byte) error {
 	r := &run{lockEntries: u.lockEntries, deps: u.deps, in: transfer.DownloadInput{
 		Vault: vault, RemoteID: nil, FileID: fileID, Path: "", BlobID: nil, BlobHash: nil, BlobSize: 0, Key: [32]byte{}, Hash: "", Size: 0, HeadRev: nil, Baseline: nil,
+		IsCounted: false,
 	}, name: note.GetStoredName(fileID), store: u.deps.Host.Store(vault)}
 	return r.discard(ctx)
 }
@@ -201,6 +208,7 @@ func (r *run) stageWhole(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	r.deps.addMovedBytes(r.in, int64(len(blob)))
 	if sum := sha256.Sum256(blob); !bytes.Equal(sum[:], r.in.BlobHash) {
 		return ErrIntegrity
 	}
@@ -208,13 +216,39 @@ func (r *run) stageWhole(ctx context.Context) error {
 	if err != nil || note.Hash(plain) != r.in.Hash {
 		return ErrIntegrity
 	}
-	if err := r.store.Delete(ctx, r.name); err != nil {
+	return writeStaged(ctx, r.store, r.name, plain)
+}
+
+// StagePlain stages the plain bytes of a file read whole and returns the name of the staged file.
+func (u *DownloadFile) StagePlain(ctx context.Context, vault domain.VaultID, fileID, plain []byte) (string, error) {
+	name := note.GetStoredName(fileID)
+	return name, writeStaged(ctx, u.deps.Host.Store(vault), name, plain)
+}
+
+func writeStaged(ctx context.Context, store ports.Store, name string, plain []byte) error {
+	if err := store.Delete(ctx, name); err != nil {
 		return err
 	}
 	for start := 0; start == 0 || start < len(plain); start += stageSize {
-		if err := r.store.Append(ctx, r.name, plain[start:min(start+stageSize, len(plain))]); err != nil {
+		if err := store.Append(ctx, name, plain[start:min(start+stageSize, len(plain))]); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// addMovedBytes counts bytes a pass brought down, for a download the pass counts.
+func (d Deps) addMovedBytes(in transfer.DownloadInput, n int64) {
+	if in.IsCounted && d.Progress != nil && n > 0 {
+		d.Progress.AddMovedBytes(in.Vault, n)
+	}
+}
+
+// getNow returns the time a download keeps its position by; with no clock it is always the same, so the position is
+// kept by its bytes alone.
+func (d Deps) getNow() time.Time {
+	if d.Clock == nil {
+		return time.Time{}
+	}
+	return d.Clock.Now()
 }

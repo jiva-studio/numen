@@ -113,13 +113,18 @@ func (p *fakeProgress) WriteStatus(_ context.Context, id domain.VaultID, status 
 	return nil
 }
 
-type fakeLocker struct{ locked map[domain.VaultID]bool }
-
-func (l *fakeLocker) LockVault(context.Context, domain.VaultID) (func(), error) {
-	return func() {}, nil
+type fakeTransfers struct {
+	moved   map[domain.VaultID]int64
+	pending map[domain.VaultID]int64
 }
 
-func (l *fakeLocker) IsLocked(id domain.VaultID) bool { return l.locked[id] }
+func (m *fakeTransfers) AddPendingBytes(id domain.VaultID, n int64) { m.pending[id] += n }
+
+func (m *fakeTransfers) AddMovedBytes(id domain.VaultID, n int64) { m.moved[id] += n }
+
+func (m *fakeTransfers) GetMovedBytes(id domain.VaultID) (moved, pending int64) {
+	return m.moved[id], m.pending[id]
+}
 
 type fakeCrypto struct {
 	openFn func(dataContext, sealed []byte) ([]byte, error)
@@ -135,19 +140,6 @@ func (c *fakeCrypto) OpenData(_ context.Context, dataContext, sealed []byte) ([]
 	}
 	return slices.Clone(sealed), nil
 }
-
-type fakeCloudVaults struct {
-	usage     []vaultlink.VaultUsage
-	err       error
-	usageCall int
-}
-
-func (c *fakeCloudVaults) GetUsage(context.Context) ([]vaultlink.VaultUsage, error) {
-	c.usageCall++
-	return c.usage, c.err
-}
-
-func (c *fakeCloudVaults) Delete(context.Context, []byte, []byte, []byte) error { return c.err }
 
 type fakePausedStore struct {
 	pending map[domain.VaultID]*domaintransfer.PausedRemovals

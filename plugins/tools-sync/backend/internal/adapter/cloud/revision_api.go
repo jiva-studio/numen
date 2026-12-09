@@ -19,7 +19,7 @@ type RevisionAPI struct {
 
 // NewRevisionAPI returns the revisions of the server of the config.
 func NewRevisionAPI(cfg Config) *RevisionAPI {
-	return &RevisionAPI{session: newCredentials(cfg), revisions: syncclient.NewRevisionClient(cfg.Address, cfg.HTTP, cfg.Token)}
+	return &RevisionAPI{session: newCredentials(cfg), revisions: syncclient.NewRevisionClient(cfg.Address, cfg.getRPC(), cfg.Token)}
 }
 
 func (c *RevisionAPI) CommitRevisions(ctx context.Context, vaultID []byte, revisions []*syncv1.Revision) (*syncv1.CommitRevisionsResponse, error) {
@@ -43,7 +43,7 @@ type RestoreAPI struct {
 
 // NewRestoreAPI returns the restore epoch of the server of the config, verified against its roots.
 func NewRestoreAPI(cfg Config) *RestoreAPI {
-	restore := syncclient.NewRestoreClient(cfg.Address, cfg.HTTP, cfg.Token, cfg.Roots, cfg.Now)
+	restore := syncclient.NewRestoreClient(cfg.Address, cfg.getRPC(), cfg.Token, cfg.Roots, cfg.Now)
 	if cfg.Serials != nil {
 		restore.WithSerials(cfg.Serials)
 	}

@@ -37,7 +37,7 @@ type Passes struct {
 	Health     ports.Health
 	Unrestored ports.UnrestoredFiles
 	Host       ports.Host
-	Sent       ports.SendProgress
+	Sent       ports.TransferProgress
 }
 
 // NewOpen returns the step that readies a vault for a pass; register connects it again under a fresh key when the
@@ -138,7 +138,7 @@ type Uploads struct {
 	Host           ports.Host
 	Random         io.Reader
 	Clock          ports.Clock
-	Sent           ports.SendProgress
+	Sent           ports.TransferProgress
 }
 
 // NewCommitDeps returns the dependencies of the commits of files, moves and removals.
@@ -158,15 +158,21 @@ func (g Uploads) NewUploadFile() *upload.UploadFile {
 
 // Downloads is what staging the files a pull brings down works with.
 type Downloads struct {
-	Blobs   ports.BlobReader
-	Decoder ports.BlobDecoder
-	Entries ports.DownloadEntries
-	Records ports.Records
-	Host    ports.Host
-	Digests ports.Digests
+	Blobs    ports.BlobReader
+	Parts    ports.BlobParts
+	Decoder  ports.BlobDecoder
+	Entries  ports.DownloadEntries
+	Records  ports.Records
+	Host     ports.Host
+	Digests  ports.Digests
+	Clock    ports.Clock
+	Progress ports.TransferProgress
 }
 
 // NewDownloads returns the use case that stages the files the pull brings down.
 func (g Downloads) NewDownloads() *download.DownloadFile {
-	return download.NewDownloadFile(download.Deps{Blobs: g.Blobs, Cipher: g.Decoder, Entries: g.Entries, Records: g.Records, Host: g.Host, Digests: g.Digests})
+	return download.NewDownloadFile(download.Deps{
+		Blobs: g.Blobs, Parts: g.Parts, Cipher: g.Decoder, Entries: g.Entries, Records: g.Records, Host: g.Host, Digests: g.Digests, Clock: g.Clock,
+		Progress: g.Progress,
+	})
 }

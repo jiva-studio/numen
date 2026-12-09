@@ -64,7 +64,7 @@ type Deps struct {
 	Remove  RemovalCommitter
 	Commit  Committer
 	Keys    Keys
-	Sent    ports.SendProgress
+	Sent    ports.TransferProgress
 }
 
 // Push sends the changes of a vault to the server.
@@ -88,11 +88,9 @@ func NewPush(deps Deps) *Push {
 }
 
 // Execute sends the changes of the vault and returns what the pushes learned, also when they failed. When the server
-// refused a revision sealed under an old key of a share, it reads the shares again and sends once more. The bytes of
-// the files it counted for the progress of the vault are forgotten once it ends.
+// refused a revision sealed under an old key of a share, it reads the shares again and sends once more.
 func (u *Push) Execute(ctx context.Context, in ports.PushInput) (ports.PushResult, error) {
 	p := newPass(in.VaultID, in.Shares, in.Conflicts)
-	defer u.files.clearSent(in.VaultID)
 	isRetry, err := u.execute(ctx, p)
 	return p.getResult(isRetry), err
 }

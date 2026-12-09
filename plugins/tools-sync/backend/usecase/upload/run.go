@@ -280,7 +280,7 @@ func (r *run) keep(ctx context.Context, s *session, parts int, state []byte) err
 
 func (d Deps) addSentBytes(vault domain.VaultID, n int64) {
 	if d.Sent != nil && n > 0 {
-		d.Sent.AddSentBytes(vault, n)
+		d.Sent.AddMovedBytes(vault, n)
 	}
 }
 
