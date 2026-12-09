@@ -51,7 +51,7 @@ func (a *Adopter) MakeRecord(ctx context.Context, stored *note.StoredRevision, m
 	record := transfer.FileRecord{
 		FileID: rev.FileID, Path: meta.Path, BaseHash: meta.Hash, HeadRev: stored.ID, Size: meta.Size, ModifiedAt: meta.MTime,
 		Kind: meta.Kind, BlobID: rev.BlobID, BlobHash: rev.BlobHash, BlobSize: rev.BlobSize, SealedKey: nil,
-		Version: rev.FileVersion,
+		Version: rev.FileVersion, SentHash: "",
 	}
 	if isKnown && len(previous.SealedKey) > 0 && bytes.Equal(previous.BlobID, rev.BlobID) {
 		record.SealedKey = previous.SealedKey

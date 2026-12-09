@@ -99,6 +99,7 @@ func (r *batchRun) seal(ctx context.Context, file transfer.File, index int) (*se
 	record := transfer.FileRecord{
 		FileID: fileID, Path: path, BaseHash: meta.Hash, HeadRev: nil, Size: meta.Size, ModifiedAt: meta.MTime, Kind: kind,
 		BlobID: nil, BlobHash: hash[:], BlobSize: uint64(len(blob)), SealedKey: sealedKey, Version: revision.FileVersion,
+		SentHash: "",
 	}
 	return &sealedNote{index: index, blob: blob, revision: revision, record: record}, nil
 }

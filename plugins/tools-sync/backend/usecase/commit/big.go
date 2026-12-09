@@ -65,6 +65,7 @@ func (r *batchRun) executeBig(ctx context.Context, vaultID domain.VaultID, file 
 		outcome.Record = transfer.FileRecord{
 			FileID: fileID, Path: path, BaseHash: file.Stat.Hash, HeadRev: outcome.RevID, Size: file.Stat.Size, ModifiedAt: file.ModifiedAt, Kind: kind,
 			BlobID: sent.BlobID, BlobHash: sent.BlobHash[:], BlobSize: sent.BlobSize, SealedKey: sealedKey, Version: revision.FileVersion,
+			SentHash: "",
 		}
 		return outcome, r.deps.Uploads.Forget(ctx, vaultID, fileID)
 	}

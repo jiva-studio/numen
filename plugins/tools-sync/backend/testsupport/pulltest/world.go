@@ -213,7 +213,7 @@ func MakeRecord(stored *note.StoredRevision, meta note.Meta, recordPath string, 
 	return transfer.FileRecord{
 		FileID: stored.Revision.FileID, Path: recordPath, BaseHash: meta.Hash, HeadRev: []byte("old-head"), Size: meta.Size,
 		ModifiedAt: meta.MTime, Kind: meta.Kind, BlobID: stored.Revision.BlobID, BlobHash: stored.Revision.BlobHash,
-		BlobSize: stored.Revision.BlobSize, SealedKey: []byte("cached-key"), Version: version,
+		BlobSize: stored.Revision.BlobSize, SealedKey: []byte("cached-key"), Version: version, SentHash: "",
 	}
 }
 
