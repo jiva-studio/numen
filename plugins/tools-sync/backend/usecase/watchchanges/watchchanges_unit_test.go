@@ -672,3 +672,37 @@ func TestExecute_OpenRefusedAfterItsOwnSignIn_OpensAgainOnlyAfterTheNextSignIn(t
 		t.Fatal("did not open again after the next sign-in")
 	}
 }
+
+func TestExecute_OpenRefusedAfterItsOwnSignIn_OpensAgainAfterASignInThatFollowedIt(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	signIns := &countedSignIns{mu: sync.Mutex{}, next: make(chan struct{}), watches: 0}
+	opens := make(chan struct{}, 8)
+	hints := stubHints{watch: func(context.Context) (ports.Watch, error) {
+		opens <- struct{}{}
+		if len(opens) > 1 {
+			return nil, session.ErrUnauthenticated
+		}
+		// The open signs in once of its own, and a sign-in of the pass loop ends after it, before the refusal returns.
+		signIns.signIn()
+		signIns.signIn()
+		return nil, session.ErrUnauthenticated
+	}}
+	u := NewWatchChanges(Deps{Hints: hints, SignIns: signIns, Clock: createBlockingClock(), Jitter: stubJitter{}})
+	finished := make(chan error, 1)
+	go func() { finished <- u.Execute(ctx) }()
+	defer func() {
+		cancel()
+		if err := <-finished; !errors.Is(err, context.Canceled) {
+			t.Errorf("Execute() error = %v, want context.Canceled", err)
+		}
+	}()
+
+	<-opens
+	select {
+	case <-opens:
+	case <-time.After(5 * time.Second):
+		t.Fatal("did not open again with the session of the sign-in that followed the refused one")
+	}
+}
