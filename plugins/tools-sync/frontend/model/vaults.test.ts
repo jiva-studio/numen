@@ -343,7 +343,7 @@ describe('useVaults', () => {
     expect(model.state.cloudVaults.value).toStrictEqual([])
   })
 
-  it('still lists the vaults when the vaults of the identity cannot be read', async () => {
+  it('still lists the vaults and names the reason when the vaults of the identity cannot be read', async () => {
     const client = createClient([createVault({ state: 'connected' })])
     client.listRemoteVaults.mockRejectedValue(new ReportedError('down'))
     const model = createModel(client)
@@ -352,6 +352,7 @@ describe('useVaults', () => {
 
     expect(model.state.rows.value).toHaveLength(1)
     expect(model.state.cloudVaults.value).toStrictEqual([])
+    expect(model.state.cloudProblem.value).toBe('The cloud vaults could not be listed: Down')
   })
 
   it('connects a vault to a vault of the identity and reads the vaults again', async () => {

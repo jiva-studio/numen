@@ -37,7 +37,8 @@ const model = useVaults({
   knownRowCount: props.knownRowCount,
   store: props.store,
 })
-const { status, error, hasIdentity, rows, skeletonRows, pendingStop, pendingDelete } = model.state
+const { status, error, cloudProblem, hasIdentity, rows, skeletonRows, pendingStop, pendingDelete } =
+  model.state
 const {
   load,
   watch,
@@ -55,7 +56,7 @@ const SYNC_ITEM: MenuItem = { id: 'sync', text: words.syncToDevice }
 const CLOUD_ITEMS: readonly MenuItem[] =
   props.getVault === undefined ? [DELETE_ITEM] : [SYNC_ITEM, DELETE_ITEM]
 const pendingRemoval = ref<{ id: string; pauseId: string; name: string } | null>(null)
-const hasProblem = computed(() => error.value !== '' && status.value !== 'error')
+const problem = computed(() => (status.value === 'error' ? '' : error.value || cloudProblem.value))
 
 /* --------------------------------- Hooks ---------------------------------- */
 let stopWatching: (() => void) | undefined
@@ -130,8 +131,8 @@ function report(failure: unknown): void {
       <Button variant="ghost" size="small" @click="onRetry">{{ words.tryAgain }}</Button>
     </EmptyBlock>
     <template v-else>
-      <p v-if="hasProblem" class="sync-card__note sync-card__note--alarm" role="alert">
-        {{ error }}
+      <p v-if="problem !== ''" class="sync-card__note sync-card__note--alarm" role="alert">
+        {{ problem }}
       </p>
       <EmptyBlock
         v-if="rows.length === 0"

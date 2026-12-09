@@ -34,10 +34,17 @@ interface UseVaultsOptions {
 
 type VaultsStatus = 'loading' | 'ready' | 'error'
 
-async function readCloud(client: VaultsClient): Promise<readonly RemoteVault[]> {
+async function readCloud(
+  client: VaultsClient,
+  problem: Ref<string>,
+): Promise<readonly RemoteVault[]> {
   try {
-    return (await client.listRemoteVaults()).vaults
-  } catch {
+    const { vaults } = await client.listRemoteVaults()
+    problem.value = ''
+    return vaults
+  } catch (failure) {
+    const reason = getErrorMessage(failure)
+    problem.value = reason === '' ? '' : words.cloudNotListed(reason)
     return []
   }
 }
@@ -47,6 +54,7 @@ interface VaultsShown {
   readonly isReachable: Ref<boolean>
   readonly vaults: Ref<readonly Vault[]>
   readonly remote: Ref<readonly RemoteVault[]>
+  readonly cloudProblem: Ref<string>
 }
 
 async function applyChange(
@@ -58,7 +66,7 @@ async function applyChange(
   shown.hasIdentity.value = change.status.hasIdentity
   shown.isReachable.value = change.status.isReachable
   shown.vaults.value = change.status.hasIdentity ? change.vaults : []
-  if (!wasReachable && change.status.isReachable) shown.remote.value = await readCloud(client)
+  if (!wasReachable && change.status.isReachable) shown.remote.value = await readCloud(client, shown.cloudProblem)
 }
 
 function repeatLoad(timer: Timer, load: () => Promise<void>): () => void {
@@ -97,6 +105,7 @@ export function useVaults(options: UseVaultsOptions) {
   } = options
   const vaults = shallowRef<readonly Vault[]>([])
   const remote = shallowRef<readonly RemoteVault[]>([])
+  const cloudProblem = ref('')
   const status = ref<VaultsStatus>('loading')
   const error = ref('')
   const hasIdentity = ref(true)
@@ -123,7 +132,7 @@ export function useVaults(options: UseVaultsOptions) {
     isReachable.value = state.isReachable
     vaults.value = state.hasIdentity ? (await client.listVaults(reading)).vaults : []
     const canList = state.isReachable || (isAskedFor && !state.isSyncChosen)
-    remote.value = state.hasIdentity && canList ? await readCloud(client) : []
+    remote.value = state.hasIdentity && canList ? await readCloud(client, cloudProblem) : []
   }
 
   async function load(): Promise<void> {
@@ -140,7 +149,7 @@ export function useVaults(options: UseVaultsOptions) {
   }
 
   const apply = (change: StatusChange): Promise<void> =>
-    applyChange({ hasIdentity, isReachable, vaults, remote }, client, change)
+    applyChange({ hasIdentity, isReachable, vaults, remote, cloudProblem }, client, change)
 
   /** Loads now, then follows the store, or loads again after each wait without one, until the returned function stops it. */
   const watch = (): (() => void) =>
@@ -165,6 +174,7 @@ export function useVaults(options: UseVaultsOptions) {
       skeletonRows,
       freeVaults,
       cloudVaults,
+      cloudProblem,
       canGetFromCloud,
       pendingConfirm: connection.pendingConfirm,
       ...removal.state,

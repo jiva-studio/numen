@@ -25,7 +25,7 @@ const { state, actions } = useVaults({
   isAskedFor: true,
   store: props.store,
 })
-const { cloudVaults, freeVaults, pendingConfirm, error } = state
+const { cloudVaults, cloudProblem, freeVaults, pendingConfirm, error } = state
 
 /* --------------------------------- Hooks ---------------------------------- */
 onMounted(() => {
@@ -53,7 +53,7 @@ function onFail(failure: unknown): void {
     :cloud-vaults="cloudVaults"
     :free-vaults="freeVaults"
     :question="pendingConfirm?.text ?? ''"
-    :problem="error"
+    :problem="error || cloudProblem"
     :remote-id="remoteId"
     @choose="onChoose"
     @confirm="onConfirm"
