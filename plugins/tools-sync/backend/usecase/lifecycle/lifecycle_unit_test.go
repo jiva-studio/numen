@@ -62,30 +62,6 @@ func (l *stubLoop) countStarts() int {
 	return l.starts
 }
 
-type stubStream struct {
-	mu     sync.Mutex
-	starts int
-	watch  func(ctx context.Context, changed func(domain.VaultID)) error
-}
-
-func (s *stubStream) Watch(ctx context.Context, changed func(domain.VaultID)) error {
-	s.mu.Lock()
-	s.starts++
-	fn := s.watch
-	s.mu.Unlock()
-	if fn != nil {
-		return fn(ctx, changed)
-	}
-	<-ctx.Done()
-	return ctx.Err()
-}
-
-func (s *stubStream) countStarts() int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.starts
-}
-
 type stubHost struct {
 	vaults []domain.Vault
 	err    error
@@ -140,110 +116,159 @@ func (c *stubClock) Wait(ctx context.Context, d time.Duration) error {
 	return ctx.Err()
 }
 
-func newUnitLifecycle(pass *stubPass, loop *stubLoop, stream *stubStream, h *stubHost, links *stubLinks, clock *stubClock, isUnreachable func(error) bool) *Lifecycle {
+type reports struct {
+	mu    sync.Mutex
+	names []string
+}
+
+func (r *reports) report(name string, _ error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.names = append(r.names, name)
+}
+
+func (r *reports) getNames() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.names)
+}
+
+func newUnitLifecycle(pass *stubPass, loops map[string]Loop, h *stubHost, links *stubLinks, clock *stubClock, isUnreachable func(error) bool) *Lifecycle {
 	if isUnreachable == nil {
 		isUnreachable = func(error) bool { return false }
 	}
 	return NewLifecycle(Deps{
-		Pass:          pass,
-		Loop:          loop,
-		Stream:        stream,
+		Loops:         loops,
 		FinalPass:     finalpass.NewFinalPass(finalpass.Deps{Pass: pass, Host: h, State: links, Clock: clock, IsUnreachable: isUnreachable}),
 		IsUnreachable: isUnreachable,
+		Report:        nil,
 	})
 }
 
-func TestLifecycle_ResumeDetachesContextIsIdempotentAndHandlesStreamHints(t *testing.T) {
-	t.Parallel()
-	hintDone := make(chan struct{})
-	errHint := errors.New("hint pass failure")
-	errCustomUnreachable := errors.New("custom unreachable")
+func newIdleLifecycle(h *stubHost, links *stubLinks, clock *stubClock, loops ...*stubLoop) *Lifecycle {
+	named := map[string]Loop{}
+	for i, loop := range loops {
+		named[string(rune('a'+i))] = loop
+	}
+	return newUnitLifecycle(&stubPass{}, named, h, links, clock, nil)
+}
 
-	pass := &stubPass{
-		execute: func(_ context.Context, id domain.VaultID) error {
-			switch id {
-			case "v1":
-				return errHint
-			case "v2":
-				return errCustomUnreachable
-			default:
-				return nil
-			}
-		},
-	}
-	loopStarted := make(chan struct{})
-	loopCtxErr := make(chan error, 1)
-	loop := &stubLoop{
-		execute: func(ctx context.Context) error {
-			close(loopStarted)
+func TestLifecycle_ResumeStartsEveryLoopOnceAndKeepsThemPastTheContextOfTheCall(t *testing.T) {
+	t.Parallel()
+	errLoop := errors.New("loop failure")
+	errCustomUnreachable := errors.New("custom unreachable")
+	ended := map[string]error{"sync": sessiondomain.ErrUnreachable, "watch": errCustomUnreachable, "sign-in": errLoop}
+	started := map[string]chan struct{}{}
+	stopped := map[string]chan error{}
+	loops := map[string]*stubLoop{}
+	for name, err := range ended {
+		started[name], stopped[name] = make(chan struct{}, 2), make(chan error, 2)
+		loops[name] = &stubLoop{execute: func(ctx context.Context) error {
+			started[name] <- struct{}{}
 			<-ctx.Done()
-			loopCtxErr <- ctx.Err()
-			return sessiondomain.ErrUnreachable
-		},
+			stopped[name] <- ctx.Err()
+			return err
+		}}
 	}
-	stream := &stubStream{
-		watch: func(ctx context.Context, changed func(domain.VaultID)) error {
-			changed("v1")
-			changed("v2")
-			close(hintDone)
-			<-ctx.Done()
-			return ctx.Err()
-		},
+	named := map[string]Loop{}
+	for name, loop := range loops {
+		named[name] = loop
 	}
-	h := &stubHost{}
-	links := &stubLinks{links: map[domain.VaultID]vaultlink.Link{}}
-	clock := &stubClock{}
-	life := newUnitLifecycle(pass, loop, stream, h, links, clock, func(err error) bool {
+	life := newUnitLifecycle(&stubPass{}, named, &stubHost{}, &stubLinks{}, &stubClock{}, func(err error) bool {
 		return errors.Is(err, errCustomUnreachable)
 	})
 
-	// Cancel caller context immediately after Resume: runCtx must stay alive.
 	callerCtx, cancelCaller := context.WithCancel(t.Context())
 	if err := life.Resume(callerCtx); err != nil {
 		t.Fatalf("Resume: %v", err)
 	}
-	<-loopStarted
-	<-hintDone
+	for name := range loops {
+		<-started[name]
+	}
 	cancelCaller()
-
-	// Second Resume while running is a no-op.
 	if err := life.Resume(t.Context()); err != nil {
 		t.Fatalf("second Resume: %v", err)
 	}
-	if loop.countStarts() != 1 || stream.countStarts() != 1 {
-		t.Fatalf("starts = (loop=%d, stream=%d), want (1, 1)", loop.countStarts(), stream.countStarts())
-	}
-	select {
-	case err := <-loopCtxErr:
-		t.Fatalf("loop stopped when caller context was canceled: %v", err)
-	default:
+	for name, loop := range loops {
+		if loop.countStarts() != 1 {
+			t.Errorf("loop %s started %d times by two calls, want 1", name, loop.countStarts())
+		}
+		select {
+		case err := <-stopped[name]:
+			t.Fatalf("loop %s stopped when the context of the call ended: %v", name, err)
+		default:
+		}
 	}
 
-	// Suspend collects non-ignored error (errHint), ignores ErrUnreachable and custom unreachable.
 	err := life.Suspend(t.Context())
-	if !errors.Is(err, errHint) {
-		t.Errorf("Suspend err = %v, want errHint", err)
+	if !errors.Is(err, errLoop) {
+		t.Errorf("Suspend err = %v, want errLoop", err)
 	}
 	if errors.Is(err, errCustomUnreachable) || errors.Is(err, sessiondomain.ErrUnreachable) {
-		t.Errorf("Suspend err = %v, must not include ignored unreachable errors", err)
+		t.Errorf("Suspend err = %v, must not include unreachable errors", err)
 	}
-	if ctxErr := <-loopCtxErr; !errors.Is(ctxErr, context.Canceled) {
-		t.Errorf("loop ctx err after Suspend = %v, want context.Canceled", ctxErr)
+	for name := range loops {
+		if ctxErr := <-stopped[name]; !errors.Is(ctxErr, context.Canceled) {
+			t.Errorf("loop %s context after Suspend = %v, want context.Canceled", name, ctxErr)
+		}
 	}
 
-	// Resume after Suspend starts fresh loop and stream.
-	loopStarted = make(chan struct{})
-	hintDone = make(chan struct{})
 	if err := life.Resume(t.Context()); err != nil {
 		t.Fatalf("Resume after Suspend: %v", err)
 	}
-	<-loopStarted
-	<-hintDone
-	if loop.countStarts() != 2 || stream.countStarts() != 2 {
-		t.Errorf("starts after second Resume = (loop=%d, stream=%d), want (2, 2)", loop.countStarts(), stream.countStarts())
+	for name, loop := range loops {
+		<-started[name]
+		if loop.countStarts() != 2 {
+			t.Errorf("loop %s started %d times after the second Resume, want 2", name, loop.countStarts())
+		}
 	}
-	if err := life.Close(); !errors.Is(err, errHint) {
-		t.Errorf("Close err = %v, want errHint", err)
+	if err := life.Close(); !errors.Is(err, errLoop) {
+		t.Errorf("Close err = %v, want errLoop", err)
+	}
+}
+
+func TestLifecycle_ReportsALoopThatEndsWhileItIsToRun(t *testing.T) {
+	t.Parallel()
+	got := &reports{}
+	early := &stubLoop{execute: func(context.Context) error { return errors.New("the stream refused") }}
+	steady := &stubLoop{}
+	life := NewLifecycle(Deps{
+		Loops: map[string]Loop{"watch": early, "sync": steady}, IsUnreachable: func(error) bool { return false }, Report: got.report,
+		FinalPass: finalpass.NewFinalPass(finalpass.Deps{Pass: &stubPass{}, Host: &stubHost{}, State: &stubLinks{}, Clock: &stubClock{}, IsUnreachable: func(error) bool { return false }}),
+	})
+	if err := life.Resume(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := life.Close(); err == nil {
+		t.Error("Close returned nil, want the error of the loop that ended")
+	}
+	if names := got.getNames(); !slices.Equal(names, []string{"watch"}) {
+		t.Errorf("reported loops = %v, want only [watch]: a loop stopped by Close is not reported", names)
+	}
+}
+
+func TestLifecycle_ExecuteRunsTheLoopsUntilItsContextEnds(t *testing.T) {
+	t.Parallel()
+	loop := &stubLoop{}
+	life := newIdleLifecycle(&stubHost{}, &stubLinks{}, &stubClock{}, loop)
+	ctx, stop := context.WithCancel(t.Context())
+	ended := make(chan error, 1)
+
+	go func() { ended <- life.Execute(ctx) }()
+	for loop.countStarts() == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	stop()
+
+	if err := <-ended; !errors.Is(err, context.Canceled) {
+		t.Errorf("Execute returned %v, want context.Canceled", err)
+	}
+	if err := life.Resume(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if loop.countStarts() != 1 {
+		t.Errorf("a Resume after the session ended started the loop again: %d starts", loop.countStarts())
 	}
 }
 
@@ -251,26 +276,14 @@ func TestLifecycle_CloseStopsWithoutFlushAndBlocksFutureCalls(t *testing.T) {
 	t.Parallel()
 	errLoop := errors.New("loop failure")
 	errStream := errors.New("stream failure")
-
 	pass := &stubPass{}
-	loop := &stubLoop{
-		execute: func(ctx context.Context) error {
-			<-ctx.Done()
-			return errLoop
-		},
-	}
-	stream := &stubStream{
-		watch: func(ctx context.Context, _ func(domain.VaultID)) error {
-			<-ctx.Done()
-			return errStream
-		},
-	}
+	loop := &stubLoop{execute: func(ctx context.Context) error { <-ctx.Done(); return errLoop }}
+	stream := &stubLoop{execute: func(ctx context.Context) error { <-ctx.Done(); return errStream }}
 	h := &stubHost{vaults: []domain.Vault{{ID: "v1"}}}
 	links := &stubLinks{links: map[domain.VaultID]vaultlink.Link{"v1": {RemoteVaultID: "0102"}}}
-	life := newUnitLifecycle(pass, loop, stream, h, links, &stubClock{}, nil)
+	life := newUnitLifecycle(pass, map[string]Loop{"sync": loop, "watch": stream}, h, links, &stubClock{}, nil)
 
-	// Close before Resume returns nil and marks closed + flushed.
-	idleLife := newUnitLifecycle(&stubPass{}, &stubLoop{}, &stubStream{}, h, links, &stubClock{}, nil)
+	idleLife := newIdleLifecycle(h, links, &stubClock{}, &stubLoop{})
 	if err := idleLife.Close(); err != nil {
 		t.Fatalf("Close when idle: %v", err)
 	}
@@ -281,7 +294,6 @@ func TestLifecycle_CloseStopsWithoutFlushAndBlocksFutureCalls(t *testing.T) {
 		t.Errorf("GetVaults calls after Close+Suspend = %d, want 0", h.calls)
 	}
 
-	// Close while running returns joined loop + stream errors and performs no flush.
 	if err := life.Resume(t.Context()); err != nil {
 		t.Fatalf("Resume: %v", err)
 	}
@@ -293,12 +305,11 @@ func TestLifecycle_CloseStopsWithoutFlushAndBlocksFutureCalls(t *testing.T) {
 		t.Errorf("Close flushed: hostCalls=%d passCalls=%v, want 0", h.calls, pass.getCalls())
 	}
 
-	// Resume and Suspend after Close are no-ops.
 	if err := life.Resume(t.Context()); err != nil {
 		t.Fatalf("Resume after Close: %v", err)
 	}
 	if loop.countStarts() != 1 || stream.countStarts() != 1 {
-		t.Errorf("Resume after Close started loop/stream: (%d, %d)", loop.countStarts(), stream.countStarts())
+		t.Errorf("Resume after Close started the loops: (%d, %d)", loop.countStarts(), stream.countStarts())
 	}
 	if err := life.Suspend(t.Context()); err != nil {
 		t.Fatalf("Suspend after Close: %v", err)
@@ -356,7 +367,7 @@ func TestLifecycle_SuspendFlushFiltersConnectedVaultsAndJoinsFailures(t *testing
 			return errClock
 		},
 	}
-	life := newUnitLifecycle(pass, &stubLoop{}, &stubStream{}, h, links, clock, func(err error) bool {
+	life := newUnitLifecycle(pass, map[string]Loop{"sync": &stubLoop{}}, h, links, clock, func(err error) bool {
 		return errors.Is(err, errCustomUnreachable)
 	})
 
@@ -413,7 +424,7 @@ func TestLifecycle_SuspendGraceExpiryCancelsHangingPassesAndReportsError(t *test
 			return <-releaseGrace
 		},
 	}
-	life := newUnitLifecycle(pass, &stubLoop{}, &stubStream{}, h, links, clock, nil)
+	life := newUnitLifecycle(pass, map[string]Loop{"sync": &stubLoop{}}, h, links, clock, nil)
 
 	errGrace := errors.New("grace timer fault")
 	resultCh := make(chan error, 1)
@@ -433,7 +444,7 @@ func TestLifecycle_SuspendPropagatesGetVaultsError(t *testing.T) {
 	t.Parallel()
 	errHost := errors.New("host unavailable")
 	h := &stubHost{err: errHost}
-	life := newUnitLifecycle(&stubPass{}, &stubLoop{}, &stubStream{}, h, &stubLinks{}, &stubClock{}, nil)
+	life := newUnitLifecycle(&stubPass{}, map[string]Loop{"sync": &stubLoop{}}, h, &stubLinks{}, &stubClock{}, nil)
 
 	if err := life.Suspend(t.Context()); !errors.Is(err, errHost) {
 		t.Errorf("Suspend GetVaults err = %v, want errHost", err)

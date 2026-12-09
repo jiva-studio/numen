@@ -153,7 +153,7 @@ func TestSuspend_StopsAfterTheGraceWhenThePassDoesNotEnd(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	deps := w.Phone.GetLifecycleDeps(interval, &synctest.Stream{}, make(chan domain.VaultID))
 	pass := slowPass{started: make(chan struct{}, 1)}
-	deps.Pass, deps.FinalPass = pass, w.Phone.NewFinalPass(pass)
+	deps.FinalPass = w.Phone.NewFinalPass(pass)
 	life := lifecycle.NewLifecycle(deps)
 	w.Phone.WriteNote(synctest.PhoneVault, "Shopping list.md", "bread")
 	w.Clock.Advance(time.Minute)

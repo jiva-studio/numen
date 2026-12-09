@@ -11,7 +11,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
@@ -28,10 +27,7 @@ func TestRuntimeStart_ReturnsTheLoopsByName(t *testing.T) {
 	_, loops := r.start(t.Context(), "http://sync.example.test")
 
 	got := slices.Sorted(maps.Keys(loops))
-	want := []string{"chain", "downloads", "lifecycle", "link", "orphans", "restore", "rotate", "sign-in", "sync", "watch"}
-	if assembly.IsSharingBuilt {
-		want = slices.Sorted(slices.Values(append(want, "share-invite")))
-	}
+	want := []string{"downloads", "lifecycle"}
 	if !slices.Equal(got, want) {
 		t.Errorf("loops = %v, want %v", got, want)
 	}

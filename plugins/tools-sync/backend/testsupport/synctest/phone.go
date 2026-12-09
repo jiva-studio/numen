@@ -43,13 +43,21 @@ func (c *Computer) DropDeps() dropdownload.Deps {
 	return dropdownload.Deps{Host: c.Host, State: c.State}
 }
 
+// HintStream is the stream of hints of the server: Watch returns when its context ends, and calls changed with the vault
+// each hint names.
+type HintStream interface {
+	Watch(ctx context.Context, changed func(domain.VaultID)) error
+}
+
 // GetLifecycleDeps are the dependencies of the lifecycle: the loop over the vaults at the interval, and the stream
-// the test gives.
-func (c *Computer) GetLifecycleDeps(interval time.Duration, stream lifecycle.Stream, changed <-chan domain.VaultID) lifecycle.Deps {
+// the test gives, whose hints pass over the vault they name.
+func (c *Computer) GetLifecycleDeps(interval time.Duration, stream HintStream, changed <-chan domain.VaultID) lifecycle.Deps {
 	pass := c.NewSyncVault()
 	return lifecycle.Deps{
-		Pass: pass, Loop: syncRunner{c: c, interval: interval, changed: changed}, Stream: stream, FinalPass: c.NewFinalPass(pass),
-		IsUnreachable: cloud.IsUnreachable,
+		Loops: map[string]lifecycle.Loop{
+			"sync": syncRunner{c: c, interval: interval, changed: changed}, "hints": hintRunner{stream: stream, pass: pass},
+		},
+		FinalPass: c.NewFinalPass(pass), IsUnreachable: cloud.IsUnreachable, Report: nil,
 	}
 }
 
@@ -66,6 +74,15 @@ type syncRunner struct {
 
 func (r syncRunner) Execute(ctx context.Context) error {
 	return syncvault.NewRunSync(r.c.RunDeps(r.interval, r.changed)).Execute(ctx)
+}
+
+type hintRunner struct {
+	stream HintStream
+	pass   finalpass.Pass
+}
+
+func (r hintRunner) Execute(ctx context.Context) error {
+	return r.stream.Watch(ctx, func(id domain.VaultID) { _ = r.pass.Execute(ctx, id) })
 }
 
 func (c *Computer) WriteFileOfSize(id domain.VaultID, path string, size int) string {

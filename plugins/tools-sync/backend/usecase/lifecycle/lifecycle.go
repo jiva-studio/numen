@@ -6,25 +6,14 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	subscriptiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
 )
 
-// Pass is one pass over one vault.
-type Pass interface {
-	Execute(ctx context.Context, id domain.VaultID) error
-}
-
-// Loop is the interval loop over the connected vaults. It runs until its context ends.
+// Loop is background work of the sync: the interval loop over the connected vaults, the stream of hints, the sign-in. It
+// runs until its context ends.
 type Loop interface {
 	Execute(ctx context.Context) error
-}
-
-// Stream is the stream of hints of the server. Watch returns when its context ends, and calls changed with
-// the vault each hint names.
-type Stream interface {
-	Watch(ctx context.Context, changed func(domain.VaultID)) error
 }
 
 // FinalPass passes over every connected vault within a grace time and returns when every pass has ended.
@@ -32,40 +21,43 @@ type FinalPass interface {
 	Execute(ctx context.Context) error
 }
 
-// Deps are what the use case needs.
+// Deps are what the use case needs. Loops are every loop of the sync by name; Report gets a loop that ended while it
+// was to run.
 type Deps struct {
-	Pass          Pass
-	Loop          Loop
-	Stream        Stream
+	Loops         map[string]Loop
 	FinalPass     FinalPass
 	IsUnreachable func(error) bool
+	Report        func(name string, err error)
 }
 
-// Lifecycle starts and stops the loops of the sync as the application comes to the screen and leaves it.
+// Lifecycle is the one owner of the loops of the sync: it starts them as the application comes to the screen and stops
+// them all as it leaves it.
 type Lifecycle struct {
 	deps Deps
 
 	mu        sync.Mutex
-	running   *activeLoop
+	running   *activeLoops
 	isFlushed bool
 	isClosed  bool
 }
 
-// activeLoop is the loop and the stream while the application is on the screen.
-type activeLoop struct {
+// activeLoops are the loops while the application is on the screen.
+type activeLoops struct {
 	cancel context.CancelFunc
 	done   sync.WaitGroup
 	mu     sync.Mutex
 	failed []error
 }
 
-func (r *activeLoop) stop() error {
+func (r *activeLoops) stop() error {
 	r.cancel()
 	r.done.Wait()
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	return errors.Join(r.failed...)
 }
 
-func (r *activeLoop) record(err error) {
+func (r *activeLoops) record(err error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.failed = append(r.failed, err)
@@ -76,8 +68,18 @@ func NewLifecycle(deps Deps) *Lifecycle {
 	return &Lifecycle{deps: deps, mu: sync.Mutex{}, running: nil, isFlushed: false, isClosed: false}
 }
 
-// Resume starts the loop, which passes over every connected vault at once, and the stream. A second call
-// while they run does nothing.
+// Execute runs the loops from the start of the session, as the application starts on the screen, until ctx ends, and
+// then stops them without a last pass.
+func (u *Lifecycle) Execute(ctx context.Context) error {
+	if err := u.Resume(ctx); err != nil {
+		return err
+	}
+	<-ctx.Done()
+	return errors.Join(ctx.Err(), u.Close())
+}
+
+// Resume starts every loop; the loop over the vaults passes over every connected vault at once. A second call while
+// they run does nothing.
 func (u *Lifecycle) Resume(ctx context.Context) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -85,24 +87,22 @@ func (u *Lifecycle) Resume(ctx context.Context) error {
 		return nil
 	}
 	runCtx, stop := context.WithCancel(context.WithoutCancel(ctx))
-	started := &activeLoop{cancel: stop, done: sync.WaitGroup{}, mu: sync.Mutex{}, failed: nil}
-	started.done.Add(2)
-	go func() {
-		defer started.done.Done()
-		u.recordFailure(started, u.deps.Loop.Execute(runCtx))
-	}()
-	go func() {
-		defer started.done.Done()
-		u.recordFailure(started, u.deps.Stream.Watch(runCtx, func(id domain.VaultID) {
-			u.recordFailure(started, u.deps.Pass.Execute(runCtx, id))
-		}))
-	}()
+	started := &activeLoops{cancel: stop, done: sync.WaitGroup{}, mu: sync.Mutex{}, failed: nil}
+	for name, loop := range u.deps.Loops {
+		started.done.Go(func() {
+			err := loop.Execute(runCtx)
+			if runCtx.Err() == nil && u.deps.Report != nil {
+				u.deps.Report(name, err)
+			}
+			u.recordFailure(started, err)
+		})
+	}
 	u.running, u.isFlushed = started, false
 	return nil
 }
 
-// Suspend stops the loop and the stream, and then runs the final pass over every connected vault. A second call
-// while they are stopped does nothing. It returns when nothing of the sync runs.
+// Suspend stops every loop, and then runs the final pass over every connected vault. A second call while they are
+// stopped does nothing. It returns when nothing of the sync runs.
 func (u *Lifecycle) Suspend(ctx context.Context) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -117,7 +117,7 @@ func (u *Lifecycle) Suspend(ctx context.Context) error {
 	return errors.Join(stopped, u.deps.FinalPass.Execute(context.WithoutCancel(ctx)))
 }
 
-// Close stops the loop and the stream without a last pass, for a session that ends. A later Suspend does nothing.
+// Close stops every loop without a last pass, for a session that ends. A later Suspend or Resume does nothing.
 func (u *Lifecycle) Close() error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -130,7 +130,7 @@ func (u *Lifecycle) Close() error {
 	return failed
 }
 
-func (u *Lifecycle) recordFailure(running *activeLoop, err error) {
+func (u *Lifecycle) recordFailure(running *activeLoops, err error) {
 	if err == nil || errors.Is(err, context.Canceled) || u.deps.IsUnreachable(err) ||
 		errors.Is(err, sessiondomain.ErrUnreachable) || errors.Is(err, subscriptiondomain.ErrWritesRefused) {
 		return

@@ -143,11 +143,3 @@ func NewStreamHTTP(headerTimeout time.Duration) *http.Client {
 		ResponseHeaderTimeout: headerTimeout,
 	}}
 }
-
-// IdleStream is the stream of a server that sends no hints: it holds until the sync stops.
-type IdleStream struct{}
-
-func (IdleStream) Watch(ctx context.Context, _ func(domain.VaultID)) error {
-	<-ctx.Done()
-	return ctx.Err()
-}
