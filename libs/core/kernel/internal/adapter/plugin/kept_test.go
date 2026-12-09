@@ -29,8 +29,6 @@ const (
 	unchosenService = "org.example.LedgerService"
 )
 
-// newUnchosenHost is a host with one persistent backend that follows file changes, as a sync plugin does, and that
-// its plugin has not asked to keep. The recorder, where given, takes the events the backend is delivered.
 func newUnchosenHost(t *testing.T, recorder *eventRecorder) keptHost {
 	t.Helper()
 	clock := testsupport.NewClock()

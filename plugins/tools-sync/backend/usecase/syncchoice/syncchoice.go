@@ -92,7 +92,6 @@ func (u *GetChoice) readChoice(ctx context.Context) (bool, error) {
 	return u.hasLinkedVault(ctx)
 }
 
-// keep tells the keeper whether to keep the backend running. A failed request is sent again at the next read.
 func (u *GetChoice) keep(ctx context.Context, isChosen bool) {
 	if u.deps.Keeper == nil {
 		return

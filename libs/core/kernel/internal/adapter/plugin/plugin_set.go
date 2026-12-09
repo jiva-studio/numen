@@ -107,7 +107,6 @@ func (v setView) isEnabled(pluginID string) bool {
 	return !p.Manifest.IsOffByDefault
 }
 
-// isKept reports whether the plugin asked the host to keep its backend running.
 func (v setView) isKept(pluginID string) bool {
 	kept, isBool := v.set.values.get(pluginID)[settingKept].(bool)
 	return isBool && kept
