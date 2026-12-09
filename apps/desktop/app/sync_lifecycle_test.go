@@ -3,7 +3,7 @@ package app
 import (
 	"io/fs"
 	"os"
-	"path/filepath"
+	"path"
 	"regexp"
 	"strings"
 	"testing"
@@ -15,22 +15,23 @@ var pluginLifecycleCall = regexp.MustCompile(`["'](Suspend|Resume)["']`)
 // TestTheDesktopNeverSuspendsThePlugins guards that a hidden or minimized window keeps the sync running: the desktop
 // asks no plugin to Suspend or Resume.
 func TestTheDesktopNeverSuspendsThePlugins(t *testing.T) {
-	err := filepath.WalkDir("..", func(path string, entry fs.DirEntry, err error) error {
+	desktop := os.DirFS("..")
+	err := fs.WalkDir(desktop, ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if entry.IsDir() && (entry.Name() == "node_modules" || entry.Name() == "dist" || entry.Name() == "build") {
-			return filepath.SkipDir
+			return fs.SkipDir
 		}
-		if entry.IsDir() || strings.HasSuffix(path, "_test.go") || !isSource(path) {
+		if entry.IsDir() || strings.HasSuffix(name, "_test.go") || !isSource(name) {
 			return nil
 		}
-		text, err := os.ReadFile(path)
+		text, err := fs.ReadFile(desktop, name)
 		if err != nil {
 			return err
 		}
 		if found := pluginLifecycleCall.Find(text); found != nil {
-			t.Errorf("%s calls %s: a desktop window that is hidden or minimized must keep the sync running", path, found)
+			t.Errorf("%s calls %s: a desktop window that is hidden or minimized must keep the sync running", name, found)
 		}
 		return nil
 	})
@@ -39,10 +40,10 @@ func TestTheDesktopNeverSuspendsThePlugins(t *testing.T) {
 	}
 }
 
-func isSource(path string) bool {
-	switch filepath.Ext(path) {
+func isSource(name string) bool {
+	switch path.Ext(name) {
 	case ".go", ".ts", ".vue":
-		return !strings.HasSuffix(path, ".test.ts")
+		return !strings.HasSuffix(name, ".test.ts")
 	}
 	return false
 }

@@ -2,7 +2,6 @@ package synctest
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -44,22 +43,11 @@ func (c *Computer) DropDeps() dropdownload.Deps {
 	return dropdownload.Deps{Host: c.Host, State: c.State}
 }
 
-// HintStream is the stream of hints of the server: Watch returns when its context ends, and calls changed with the vault
-// each hint names.
-type HintStream interface {
-	Watch(ctx context.Context, changed func(domain.VaultID)) error
-}
-
-// GetLifecycleDeps are the dependencies of the lifecycle: the loop over the vaults at the interval, and the stream
-// the test gives, whose hints pass over the vault they name.
-func (c *Computer) GetLifecycleDeps(interval time.Duration, stream HintStream, changed <-chan domain.VaultID) lifecycle.Deps {
-	pass := c.NewSyncVault()
-	return lifecycle.Deps{
-		Loops: map[string]lifecycle.Loop{
-			"sync": syncRunner{c: c, interval: interval, changed: changed}, "hints": hintRunner{stream: stream, pass: pass},
-		},
-		FinalPass: c.NewFinalPass(pass), IsUnreachable: cloud.IsUnreachable, Report: nil,
-	}
+// GetLifecycleDeps are the dependencies of the lifecycle: the loop over the vaults at the interval, and the loop of hints
+// the test gives.
+func (c *Computer) GetLifecycleDeps(interval time.Duration, hints lifecycle.Loop, changed <-chan domain.VaultID) lifecycle.Deps {
+	loops := map[string]lifecycle.Loop{"sync": syncRunner{c: c, interval: interval, changed: changed}, "hints": hints}
+	return lifecycle.Deps{Loops: loops, FinalPass: c.NewFinalPass(c.NewSyncVault()), IsUnreachable: cloud.IsUnreachable, Report: nil}
 }
 
 // NewFinalPass returns the final pass of the lifecycle over pass.
@@ -75,26 +63,6 @@ type syncRunner struct {
 
 func (r syncRunner) Execute(ctx context.Context) error {
 	return syncvault.NewRunSync(r.c.RunDeps(r.interval, r.changed)).Execute(ctx)
-}
-
-type hintRunner struct {
-	stream HintStream
-	pass   finalpass.Pass
-}
-
-func (r hintRunner) Execute(ctx context.Context) error {
-	var mu sync.Mutex
-	var failed []error
-	err := r.stream.Watch(ctx, func(id domain.VaultID) {
-		if err := r.pass.Execute(ctx, id); err != nil {
-			mu.Lock()
-			failed = append(failed, err)
-			mu.Unlock()
-		}
-	})
-	mu.Lock()
-	defer mu.Unlock()
-	return errors.Join(append(failed, err)...)
 }
 
 func (c *Computer) WriteFileOfSize(id domain.VaultID, path string, size int) string {

@@ -55,11 +55,11 @@ type Deps struct {
 	Choice   Choice
 }
 
-// SignIn signs in and keeps the token of the session. Callers of the same moment share one sign-in, which goes on while
-// one of them waits and stops when the last one leaves. It counts the lifetime of a session on the clock of the server,
-// from the latest moment the server could have issued the challenge: the server gives a challenge 60 seconds and writes
-// its expiry rounded down to the second.
-// It counts the deletions of the cloud data since the last sign-in that succeeded.
+// SignIn signs in and keeps the token of the session. Callers of the same moment share one sign-in, which runs while
+// one of them waits and is canceled when the last one stops waiting. It counts the lifetime of a session on the clock of
+// the server, from the latest moment the server could have issued the challenge: the server gives a challenge 60 seconds
+// and writes its expiry rounded down to the second. It counts the deletions of the cloud data since the last sign-in that
+// succeeded.
 type SignIn struct {
 	deps Deps
 
@@ -100,7 +100,7 @@ func (s *SignIn) join(ctx context.Context) (domain.Session, error) {
 	s.mu.Lock()
 	current := s.getSignIn(ctx)
 	s.mu.Unlock()
-	return s.waitSignIn(ctx, current)
+	return waitSignIn(ctx, s, current)
 }
 
 func isChosenSince(ctx context.Context, s *SignIn, err error) bool {
@@ -117,7 +117,7 @@ func (s *SignIn) Refresh(ctx context.Context, failed string) error {
 	}
 	current := s.getSignIn(ctx)
 	s.mu.Unlock()
-	_, err := s.waitSignIn(ctx, current)
+	_, err := waitSignIn(ctx, s, current)
 	if isChosenSince(ctx, s, err) {
 		_, err = s.join(ctx)
 	}
@@ -136,18 +136,18 @@ func (s *SignIn) getSignIn(ctx context.Context) *sharedSignIn {
 	return s.running
 }
 
-func (s *SignIn) waitSignIn(ctx context.Context, current *sharedSignIn) (domain.Session, error) {
+func waitSignIn(ctx context.Context, s *SignIn, current *sharedSignIn) (domain.Session, error) {
 	select {
 	case <-current.done:
-		s.leave(current)
+		stopWaiting(s, current)
 		return current.session, current.err
 	case <-ctx.Done():
-		s.leave(current)
+		stopWaiting(s, current)
 		return domain.Session{}, ctx.Err()
 	}
 }
 
-func (s *SignIn) leave(current *sharedSignIn) {
+func stopWaiting(s *SignIn, current *sharedSignIn) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	current.callers--
