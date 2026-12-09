@@ -255,7 +255,11 @@ func (u *RunSync) wait(ctx context.Context, plan schedule) (wake, error) {
 		if !now.Before(due) {
 			return wake{isTimer: true, pending: ports.PendingWakes{Changed: nil, Hinted: nil, IsAll: false}}, nil
 		}
-		isWoken, err := u.waitFor(ctx, min(due.Sub(now), u.deps.Interval()))
+		step := due.Sub(now)
+		if !isBackingOff && u.deps.Stream.IsStreamOpen() {
+			step = min(step, u.deps.Interval())
+		}
+		isWoken, err := u.waitFor(ctx, step)
 		if err != nil {
 			return wake{}, err
 		}
