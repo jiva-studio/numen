@@ -29,7 +29,7 @@ type files struct {
 }
 
 func (f *files) send(ctx context.Context, p *pass, vault transfer.Vault, records []transfer.FileRecord, changes []transfer.Change) ([]transfer.FileRecord, bool, error) {
-	f.countPending(p, changes)
+	f.addPendingBytes(p, changes)
 	isRetry := false
 	for len(changes) > 0 {
 		batch, rest := takeBatch(changes)
@@ -202,8 +202,7 @@ func (f *files) markSent(ctx context.Context, id domain.VaultID, records []trans
 	return records, f.records.WriteRecords(ctx, id, records)
 }
 
-// countPending adds to the progress of the vault the bytes of the files the pass has not counted yet.
-func (f *files) countPending(p *pass, changes []transfer.Change) {
+func (f *files) addPendingBytes(p *pass, changes []transfer.Change) {
 	if f.sent == nil {
 		return
 	}

@@ -324,14 +324,13 @@ func countEach(parts []synctest.PartLogEntry) map[uint32]int {
 	return seen
 }
 
-// breakAtPart runs an upload through a bucket that refuses the part with the number and returns the entry it keeps.
-func (w *world) breakAtPart(t *testing.T, source *synctest.Source, fileID []byte, part uint32) transfer.UploadEntry {
+func (w *world) breakAtPart(t *testing.T, source *synctest.Source, fileID []byte, part int) transfer.UploadEntry {
 	t.Helper()
-	w.server.RefuseBlobPart(part)
+	w.c.GetWrites().RefuseUploadOfPart(part)
 	if _, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID)); err == nil {
 		t.Fatalf("the upload went through a bucket that refuses part %d", part)
 	}
-	w.server.RefuseBlobPart(0)
+	w.c.GetWrites().RefuseUploadOfPart(0)
 	kept := w.readEntries(t)
 	if len(kept) != 1 {
 		t.Fatalf("entries after the break = %+v, want the one upload", kept)
@@ -342,13 +341,13 @@ func (w *world) breakAtPart(t *testing.T, source *synctest.Source, fileID []byte
 func TestUploadFile_SendsSeveralPartsOfABigFileAtOnce(t *testing.T) {
 	w := newWorld(t)
 	source := w.newSource("Videos/Trip.bin", 9)
-	w.server.GatherBlobPuts(4)
+	w.c.GetWrites().GatherUploads(4)
 
 	if _, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), newFileID(t))); err != nil {
 		t.Fatal(err)
 	}
 
-	if got := w.server.GetMostBlobPutsAtOnce(); got < 2 || got > 4 {
+	if got := w.c.GetWrites().GetMostUploadsAtOnce(); got < 2 || got > 4 {
 		t.Errorf("the bucket received %d parts at once, want from 2 to 4", got)
 	}
 }
@@ -450,7 +449,7 @@ func (w *world) writeEntries(t *testing.T, entries []transfer.UploadEntry) {
 	}
 }
 
-func TestUploadFile_ReadsThePartsTheServerHoldsBeyondTheStateWithoutSendingThemAgain(t *testing.T) {
+func TestUploadFile_SkipsThePartsTheServerHoldsBeyondTheState(t *testing.T) {
 	w := newWorld(t)
 	source := w.newSource("Videos/Trip.bin", 6)
 	fileID := newFileID(t)

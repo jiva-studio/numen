@@ -284,8 +284,6 @@ func (r *batchRun) sealMeta(path string, fileID []byte, meta note.Meta) (sealedM
 // bodies of a batch are in memory already.
 const blobsInFlight = 8
 
-// putBlobs uploads the bodies of a batch several at a time. It returns the reservation each body went to, the refusal
-// of the storage for each body it refused, and the first other failure, which stops the uploads still running.
 func (r *batchRun) putBlobs(ctx context.Context, uploads []transfer.BlobReservation, items []*sealedNote) ([]transfer.BlobReservation, []error, error) {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)

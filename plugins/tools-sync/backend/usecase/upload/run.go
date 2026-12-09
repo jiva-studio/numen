@@ -269,7 +269,6 @@ func (s *session) getPrefixLength(parts int) int64 {
 	return min(int64(parts)*s.up.PartSize, s.sealer.GetStoredSize())
 }
 
-// keep writes that the server holds the first parts of the upload, with the state of the hash of their stored bytes.
 func (r *run) keep(ctx context.Context, s *session, parts int, state []byte) error {
 	s.entry.PartsDone, s.entry.StoredHashState = parts, state
 	entries, err := r.deps.Entries.ReadUploads(ctx, r.in.Vault)

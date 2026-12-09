@@ -145,8 +145,6 @@ func (u *ListVaults) getPausedRemovals(ctx context.Context, id domain.VaultID) (
 	return &PausedRemovals{ID: state.ID, Count: len(state.Files), Tracked: state.Tracked, Direction: state.Direction}, nil
 }
 
-// getProgress counts the records of the vault, or, while a pass sends files, the bytes it has sent of all those it has
-// to send.
 func (u *ListVaults) getProgress(ctx context.Context, id domain.VaultID) (transfer.Progress, error) {
 	listed, err := u.deps.Host.GetAbsent(id).ListAbsentFiles(ctx)
 	if err != nil {
@@ -171,7 +169,6 @@ func (u *ListVaults) getProgress(ctx context.Context, id domain.VaultID) (transf
 	return one, nil
 }
 
-// getSentBytes returns the bytes the pass over the vault has sent of its files and those it has to send.
 func (u *ListVaults) getSentBytes(id domain.VaultID) (sent, pending int64) {
 	if u.deps.Sent == nil {
 		return 0, 0

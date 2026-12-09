@@ -29,7 +29,6 @@ type flight struct {
 	failure  error
 }
 
-// sentPart is the answer to the upload of one part.
 type sentPart struct {
 	number int
 	buffer []byte

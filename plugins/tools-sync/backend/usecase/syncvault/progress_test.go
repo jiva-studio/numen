@@ -58,11 +58,11 @@ func TestSyncVault_SendsTheFilesOfABatchSeveralAtOnce(t *testing.T) {
 		p.a.WriteNote(source, fmt.Sprintf("Notes/N%d.md", i), fmt.Sprintf("text %d", i))
 	}
 	p.a.Clock.Advance(time.Minute)
-	p.server.GatherBlobPuts(8)
+	p.a.GetWrites().GatherUploads(8)
 
 	sync(t, p.a, source)
 
-	if got := p.server.GetMostBlobPutsAtOnce(); got < 2 || got > 8 {
+	if got := p.a.GetWrites().GetMostUploadsAtOnce(); got < 2 || got > 8 {
 		t.Errorf("the bucket received %d files at once, want from 2 to 8", got)
 	}
 }
