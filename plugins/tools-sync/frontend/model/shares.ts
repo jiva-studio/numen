@@ -89,7 +89,6 @@ export interface SharesViewOptions {
   readonly timer?: Timer
 }
 
-/** Runs the removal of a device from a folder unless the same removal runs. */
 function createRemovalGuard() {
   const running = new Set<string>()
   return async (row: GivenRow, device: DeviceRow, work: () => Promise<void>): Promise<void> => {
