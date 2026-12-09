@@ -239,6 +239,9 @@ func TestLifecycle_ReportsALoopThatEndsWhileItIsToRun(t *testing.T) {
 	if err := life.Resume(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+	for len(got.getNames()) == 0 {
+		time.Sleep(time.Millisecond)
+	}
 
 	if err := life.Close(); err == nil {
 		t.Error("Close returned nil, want the error of the loop that ended")
