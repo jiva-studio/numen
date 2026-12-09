@@ -69,7 +69,7 @@ func TestApprove_SendsTheInvitationAgainAfterAFailedDelivery(t *testing.T) {
 		(<-env.hub.tasks)(t.Context())
 	}
 
-	if !o.isDone {
-		t.Errorf("the request is not done after the retries, want the invitation sent; sends: %d", len(env.relay.sendCalls))
+	if sends := len(env.relay.sendCalls); sends != 3 || !o.isDone {
+		t.Errorf("sends = %d, done = %v; want the invitation sent on the third try", sends, o.isDone)
 	}
 }
