@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
-	"sync"
 	"syscall"
 	"time"
 
@@ -42,7 +41,7 @@ func New() *Client {
 	dialer.KeepAlive = 30 * time.Second
 	publicDialer := *dialer
 	publicDialer.Control = rejectNonPublicAddress
-	routes := &proxyRoutes{getEnvironmentProxy: httpproxy.FromEnvironment().ProxyFunc(), addresses: sync.Map{}}
+	routes := newProxyRoutes(httpproxy.FromEnvironment())
 
 	transport := new(http.Transport)
 	transport.Proxy = routes.getProxy
@@ -74,35 +73,68 @@ func New() *Client {
 	return &Client{client: client}
 }
 
-// proxyRoutes picks the environment proxy for each request and remembers the addresses of the proxies it picked.
+// proxyRoutes picks the environment proxy for each request and knows the addresses of the proxies the environment names.
+// The dial to a proxy address skips the public-address check, so a request that goes direct to a proxy address
+// is refused unless that address is a public IP.
 type proxyRoutes struct {
 	getEnvironmentProxy func(*url.URL) (*url.URL, error)
-	addresses           sync.Map
+	addresses           map[string]struct{}
+}
+
+func newProxyRoutes(config *httpproxy.Config) *proxyRoutes {
+	routes := &proxyRoutes{getEnvironmentProxy: config.ProxyFunc(), addresses: map[string]struct{}{}}
+	for _, raw := range []string{config.HTTPProxy, config.HTTPSProxy} {
+		if proxy := parseProxy(raw); proxy != nil {
+			routes.addresses[getDialAddress(proxy)] = struct{}{}
+		}
+	}
+	return routes
+}
+
+func parseProxy(raw string) *url.URL {
+	if raw == "" {
+		return nil
+	}
+	proxy, err := url.Parse(raw)
+	if err != nil || proxy.Scheme == "" || proxy.Host == "" {
+		proxy, err = url.Parse("http://" + raw)
+	}
+	if err != nil {
+		return nil
+	}
+	return proxy
 }
 
 func (r *proxyRoutes) getProxy(req *http.Request) (*url.URL, error) {
 	proxy, err := r.getEnvironmentProxy(req.URL)
-	if err != nil || proxy == nil {
-		return proxy, err
+	if err != nil {
+		return nil, err
 	}
-	if addr, err := netip.ParseAddr(req.URL.Hostname()); err == nil && !isPublicAddr(addr) {
+	addr, parseErr := netip.ParseAddr(req.URL.Hostname())
+	isPublic := parseErr == nil && isPublicAddr(addr)
+	if proxy == nil {
+		if r.isProxy(getDialAddress(req.URL)) && !isPublic {
+			return nil, fmt.Errorf("%w: %s", ErrAddressNotPublic, req.URL.Host)
+		}
+		return nil, nil
+	}
+	if parseErr == nil && !isPublic {
 		return nil, fmt.Errorf("%w: %s", ErrAddressNotPublic, addr)
 	}
-	r.addresses.Store(getProxyAddress(proxy), struct{}{})
 	return proxy, nil
 }
 
 func (r *proxyRoutes) isProxy(address string) bool {
-	_, ok := r.addresses.Load(address)
+	_, ok := r.addresses[address]
 	return ok
 }
 
-func getProxyAddress(proxy *url.URL) string {
-	port := proxy.Port()
+func getDialAddress(target *url.URL) string {
+	port := target.Port()
 	if port == "" {
-		port = getDefaultPort(proxy.Scheme)
+		port = getDefaultPort(target.Scheme)
 	}
-	return net.JoinHostPort(proxy.Hostname(), port)
+	return net.JoinHostPort(target.Hostname(), port)
 }
 
 func getDefaultPort(scheme string) string {
