@@ -53,7 +53,7 @@ export function createVaultConnection(options: VaultConnectionOptions) {
     }
   }
 
-  async function previewConnect(vaultId: string, remoteId: string): Promise<void> {
+  async function readConnectPreview(vaultId: string, remoteId: string): Promise<void> {
     try {
       const { differCount } = await client.getConnectPreview({ vaultId, remoteId })
       error.value = ''
@@ -78,7 +78,7 @@ export function createVaultConnection(options: VaultConnectionOptions) {
     pendingConfirm,
     actions: {
       connectExisting: (vaultId: string, remoteId: string): Promise<void> =>
-        runAlone(() => previewConnect(vaultId, remoteId)),
+        runAlone(() => readConnectPreview(vaultId, remoteId)),
       confirmConnect: (): Promise<void> => runAlone(confirmPending),
       cancelConnect: (): void => {
         pendingConfirm.value = null
