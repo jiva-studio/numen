@@ -55,11 +55,15 @@ func (s *subscriptions) LinkSubscription(_ context.Context, key string) (subscri
 	return s.state, s.err
 }
 
+func newPayments(id identity, source *subscriptions) *subscriptionwire.Payments {
+	return subscriptionwire.NewPayments(id, nil, nil, usecase.NewResumeSubscription(source))
+}
+
 func newMethods(id identity, source *subscriptions) *subscriptionwire.Subscription {
 	deps := usecase.Deps{Subscriptions: source}
 	return subscriptionwire.New(id, subscriptionwire.UseCases{
 		Read: usecase.NewReadSubscription(deps), List: usecase.NewListPlans(deps), Change: usecase.NewChangePlan(deps),
-		Link: usecase.NewLinkSubscription(deps), Unlink: usecase.NewUnlinkSubscription(deps), Resume: usecase.NewResumeSubscription(deps),
+		Link: usecase.NewLinkSubscription(deps), Unlink: usecase.NewUnlinkSubscription(deps),
 	})
 }
 
@@ -236,7 +240,7 @@ func TestGetSubscription_ReturnsTheCancellation(t *testing.T) {
 func TestResumeSubscription_SendsTheRequestIDAndReturnsTheSubscriptionThatRenews(t *testing.T) {
 	source := &subscriptions{state: subscription.State{Phase: subscription.PhaseActive, PlanID: "plus", Actions: []subscription.Action{subscription.ActionResume}}}
 
-	got, err := newMethods(identity{}, source).ResumeSubscription(t.Context(), api.ResumeSubscriptionRequest{RequestID: "renew-plus"})
+	got, err := newPayments(identity{}, source).ResumeSubscription(t.Context(), api.ResumeSubscriptionRequest{RequestID: "renew-plus"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -249,7 +253,7 @@ func TestResumeSubscription_SendsTheRequestIDAndReturnsTheSubscriptionThatRenews
 func TestResumeSubscription_AsksNoServerWithoutIdentity(t *testing.T) {
 	source := &subscriptions{}
 
-	_, err := newMethods(identity{err: sessiondomain.ErrNoIdentity}, source).ResumeSubscription(t.Context(), api.ResumeSubscriptionRequest{RequestID: "renew-plus"})
+	_, err := newPayments(identity{err: sessiondomain.ErrNoIdentity}, source).ResumeSubscription(t.Context(), api.ResumeSubscriptionRequest{RequestID: "renew-plus"})
 
 	if !errors.Is(err, sessiondomain.ErrNoIdentity) || len(source.asked) != 0 {
 		t.Errorf("error = %v and %d calls, want ErrNoIdentity and none", err, len(source.asked))

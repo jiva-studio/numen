@@ -127,13 +127,15 @@ func (u *UnlinkSubscription) Execute(ctx context.Context, requestID string) (dom
 }
 
 // ResumeSubscription takes back the cancellation of a subscription that does not renew.
-type ResumeSubscription struct{ deps Deps }
+type ResumeSubscription struct{ renewals ports.Renewals }
 
-// NewResumeSubscription returns the use case over the dependencies.
-func NewResumeSubscription(deps Deps) *ResumeSubscription { return &ResumeSubscription{deps: deps} }
+// NewResumeSubscription returns the use case over the renewals of the server.
+func NewResumeSubscription(renewals ports.Renewals) *ResumeSubscription {
+	return &ResumeSubscription{renewals: renewals}
+}
 
 // Execute returns the subscription of the account after the resumption. The server refuses a subscription that is not
 // canceled or that the provider has ended already.
 func (u *ResumeSubscription) Execute(ctx context.Context, requestID string) (domain.State, error) {
-	return u.deps.Subscriptions.ResumeSubscription(ctx, requestID)
+	return u.renewals.ResumeSubscription(ctx, requestID)
 }

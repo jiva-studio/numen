@@ -22,7 +22,6 @@ type Subscription struct {
 	change   *usecase.ChangePlan
 	link     *usecase.LinkSubscription
 	unlink   *usecase.UnlinkSubscription
-	resume   *usecase.ResumeSubscription
 }
 
 // UseCases are the use cases the methods of the subscription run.
@@ -32,27 +31,29 @@ type UseCases struct {
 	Change *usecase.ChangePlan
 	Link   *usecase.LinkSubscription
 	Unlink *usecase.UnlinkSubscription
-	Resume *usecase.ResumeSubscription
 }
 
 // New returns the methods over the identity of the device and the use cases they run.
 func New(identity ports.Identity, uses UseCases) *Subscription {
 	return &Subscription{
-		identity: identity, read: uses.Read, list: uses.List, change: uses.Change, link: uses.Link, unlink: uses.Unlink, resume: uses.Resume,
+		identity: identity, read: uses.Read, list: uses.List, change: uses.Change, link: uses.Link, unlink: uses.Unlink,
 	}
 }
 
 // Payments answers the methods of the settings view that open a page of the server where the person pays or manages
-// the subscription.
+// the subscription, and the resumption of a canceled subscription.
 type Payments struct {
 	identity ports.Identity
 	checkout *usecase.CreateCheckout
 	portal   *usecase.CreatePortalSession
+	resume   *usecase.ResumeSubscription
 }
 
 // NewPayments returns the methods over the identity and the use cases they run.
-func NewPayments(identity ports.Identity, checkout *usecase.CreateCheckout, portal *usecase.CreatePortalSession) *Payments {
-	return &Payments{identity: identity, checkout: checkout, portal: portal}
+func NewPayments(
+	identity ports.Identity, checkout *usecase.CreateCheckout, portal *usecase.CreatePortalSession, resume *usecase.ResumeSubscription,
+) *Payments {
+	return &Payments{identity: identity, checkout: checkout, portal: portal, resume: resume}
 }
 
 // GetSubscription returns the subscription of the account. A device with no identity, or on which the person did not
@@ -235,7 +236,7 @@ func (s *Subscription) UnlinkSubscription(ctx context.Context, request api.Unlin
 
 // ResumeSubscription takes back the cancellation of the subscription and returns the subscription of the account.
 // A device with no identity gets ErrNoIdentity and the server is not asked.
-func (s *Subscription) ResumeSubscription(ctx context.Context, request api.ResumeSubscriptionRequest) (api.ResumeSubscriptionResponse, error) {
+func (s *Payments) ResumeSubscription(ctx context.Context, request api.ResumeSubscriptionRequest) (api.ResumeSubscriptionResponse, error) {
 	none := api.ResumeSubscriptionResponse{Subscription: getNoSubscriptionResponse()}
 	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
 		return none, err
