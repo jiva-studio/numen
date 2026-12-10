@@ -92,8 +92,8 @@ func (s *service) OpenData(_ context.Context, req *connect.Request[v1.OpenDataRe
 	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		return connect.NewResponse(&v1.OpenDataResponse{Error: code}), nil
 	}
-	plain, err := keys.OpenForPlugin(s.fake.pluginID, req.Msg.GetContext(), req.Msg.GetSealed())
-	if err != nil {
+	plain, ok := openPluginData(keys, s.fake.pluginID, req.Msg.GetContext(), req.Msg.GetSealed())
+	if !ok {
 		return connect.NewResponse(&v1.OpenDataResponse{Error: v1.ErrorCode_ERROR_CODE_CANNOT_OPEN}), nil
 	}
 	return connect.NewResponse(&v1.OpenDataResponse{Plain: plain}), nil
@@ -171,12 +171,8 @@ func joinRestore(restore *pendingRestore, chainBytes []byte, now time.Time) (fak
 		id, err := appendDevice(restore, chain, keys, now)
 		return id, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, err
 	}
-	chain, err := identity.ParseChain(chainBytes)
-	if err != nil || !bytes.Equal(chain.Root().Sign, restore.recovery.Public().Sign) {
-		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_INVALID_CHAIN, nil
-	}
-	keys, err := restore.recovery.UnwrapAccountKeys(chain.GetKeyHistory().WrappedForRecovery())
-	if err != nil {
+	chain, keys, ok := parseRestoreChain(restore.recovery, chainBytes)
+	if !ok {
 		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_INVALID_CHAIN, nil
 	}
 	if restore.rotates {
@@ -187,8 +183,8 @@ func joinRestore(restore *pendingRestore, chainBytes []byte, now time.Time) (fak
 }
 
 func rotateAfterJoin(restore *pendingRestore, chain identity.Chain, keys identity.AccountKeys, now time.Time) (fakeIdentity, v1.ErrorCode, error) {
-	history, err := chain.GetKeyHistory().Open(keys)
-	if err != nil {
+	history, ok := openKeyHistory(chain, keys)
+	if !ok {
 		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_INVALID_CHAIN, nil
 	}
 	joined, err := chain.AppendDevice(restore.recovery, restore.device.Public(), "Test device", now)
@@ -226,9 +222,36 @@ func (s *service) OpenSealedBox(_ context.Context, req *connect.Request[v1.OpenS
 	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		return connect.NewResponse(&v1.OpenSealedBoxResponse{Error: code}), nil
 	}
-	plain, err := keys.OpenSealedBox(s.fake.pluginID, req.Msg.GetContext(), req.Msg.GetSealed())
-	if err != nil {
+	plain, ok := openPluginBox(keys, s.fake.pluginID, req.Msg.GetContext(), req.Msg.GetSealed())
+	if !ok {
 		return connect.NewResponse(&v1.OpenSealedBoxResponse{Error: v1.ErrorCode_ERROR_CODE_CANNOT_OPEN}), nil
 	}
 	return connect.NewResponse(&v1.OpenSealedBoxResponse{Plain: plain}), nil
+}
+
+func openPluginData(keys identity.AccountKeys, pluginID string, dataContext, sealed []byte) ([]byte, bool) {
+	plain, err := keys.OpenForPlugin(pluginID, dataContext, sealed)
+	return plain, err == nil
+}
+
+func openPluginBox(keys identity.AccountKeys, pluginID string, boxContext, sealed []byte) ([]byte, bool) {
+	plain, err := keys.OpenSealedBox(pluginID, boxContext, sealed)
+	return plain, err == nil
+}
+
+func parseRestoreChain(recovery identity.RecoveryKey, chainBytes []byte) (identity.Chain, identity.AccountKeys, bool) {
+	chain, err := identity.ParseChain(chainBytes)
+	if err != nil || !bytes.Equal(chain.Root().Sign, recovery.Public().Sign) {
+		return identity.Chain{}, identity.AccountKeys{}, false
+	}
+	keys, err := recovery.UnwrapAccountKeys(chain.GetKeyHistory().WrappedForRecovery())
+	if err != nil {
+		return identity.Chain{}, identity.AccountKeys{}, false
+	}
+	return chain, keys, true
+}
+
+func openKeyHistory(chain identity.Chain, keys identity.AccountKeys) (identity.AccountKeys, bool) {
+	history, err := chain.GetKeyHistory().Open(keys)
+	return history, err == nil
 }

@@ -17,7 +17,7 @@ func TestFileProvider_AnswersAFailureOfTheMethodWithItsCodeAndPlainText(t *testi
 	t.Parallel()
 	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
 	mux := http.NewServeMux()
-	mux.Handle(fileprovider.NewHandler(newFileProvider(r)))
+	mux.Handle(fileprovider.NewHandler(fileProvider{runtime: r}))
 	web := httptest.NewServer(mux)
 	t.Cleanup(web.Close)
 

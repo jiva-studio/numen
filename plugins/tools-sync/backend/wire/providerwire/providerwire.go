@@ -2,9 +2,12 @@
 package providerwire
 
 import (
+	"context"
 	"errors"
 	"math"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/fileprovider"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/rpcerror"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
@@ -12,6 +15,28 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 )
+
+// NewDropError returns the file-provider failure for a DropDownload error, described by describe.
+func NewDropError(
+	ctx context.Context, err error, describe func(context.Context, string, error) (server.ErrorCode, string),
+) error {
+	if err == nil {
+		return nil
+	}
+	code, text := describe(ctx, api.MethodDropDownload, err)
+	switch {
+	case errors.Is(err, host.ErrChanged):
+		return fileprovider.NewDropError(fileprovider.CodeChanged, text)
+	case errors.Is(err, host.ErrNotExist), code == server.CodeNotFound:
+		return fileprovider.NewDropError(fileprovider.CodeNotFound, text)
+	case code == server.CodeUnavailable:
+		return fileprovider.NewDropError(fileprovider.CodeUnavailable, text)
+	case code == server.CodeFailedPrecondition:
+		return fileprovider.NewDropError(fileprovider.CodeFailed, text)
+	default:
+		return NewError(server.NewAPIError(code, text))
+	}
+}
 
 // NewError returns the failure the core reads for the error of a backend method.
 func NewError(err error) error {
