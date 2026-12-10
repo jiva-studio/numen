@@ -6,6 +6,7 @@ import type { SaveFile } from '../api/saveFile'
 import { useAccountData } from './accountData'
 import type { Timer } from './polling'
 import { useSubscriptionOffers } from './subscriptionOffers'
+import { useSubscriptionRenewal } from './subscriptionRenewal'
 import { createRequestIds } from './requestIds'
 import {
   getSubscriptionChanges,
@@ -34,7 +35,7 @@ export interface UseSubscriptionOptions {
 }
 
 /**
- * The subscription card: the account as the server tells it, the plans it offers, the purchase and what the card says.
+ * The subscription card: the account as the server tells it, the plans it offers, the purchase, the renewal and what the card says.
  * With an account client it also holds the deletion of the cloud data; once this device deleted it the server stops
  * answering the subscription, so the card stops asking. While a change of the plan is awaited, it reads the subscription
  * at once when the status of the window tells that the subscription changed. hasIdentity is whether this device has an identity as the status
@@ -58,6 +59,14 @@ export function useSubscription(options: UseSubscriptionOptions) {
   })
   const payment = useSubscriptionPayment({ ...options, requestIds }, session)
   const offers = useSubscriptionOffers(session.account, options.isPurchaseBlocked)
+  const renewal = useSubscriptionRenewal({
+    account: session.account,
+    isPurchaseBlocked: options.isPurchaseBlocked === true,
+    canBuy: offers.canBuy,
+    canResume: offers.actions.canResume,
+    resume: session.actions.resume,
+    startPurchase: payment.startPurchase,
+  })
   const summary = useSubscriptionSummary(
     session.account,
     session.server,
@@ -92,5 +101,5 @@ export function useSubscription(options: UseSubscriptionOptions) {
     },
   )
 
-  return { session, payment, offers, summary, accountData, start, run }
+  return { session, payment, offers, renewal, summary, accountData, start, run }
 }

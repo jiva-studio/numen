@@ -2,7 +2,7 @@
 /**
  * The plans to subscribe to as three tiles, with a Monthly | Yearly switch over them that carries the saving of a
  * year on its Yearly half. A tile shows the size, what fits in it and the price, and a press picks it; the 100 GB
- * tile is marked as recommended and picked at the start. Under the tiles, what every plan includes. Subscribe emits
+ * tile is picked at the start and, when the dialog buys a plan, marked as recommended. Under the tiles, what every plan includes. Subscribe emits
  * the picked plan. In place of the tiles it says why there are no plans, or that they load. The pick is a model: the
  * card keeps it while the dialog is drawn again, as when the plans load again. Given the id of the current plan, the
  * dialog changes the plan: the tile of the current plan is marked and cannot be picked, and Change plan emits the pick.
@@ -101,7 +101,10 @@ function onBuy(): void {
         @click="pickedSize = offer.size"
       >
         <span v-if="isCurrent(offer)" class="plan-tile__mark">{{ words.currentPlan }}</span>
-        <span v-else-if="offer.size === RECOMMENDED_SIZE" class="plan-tile__mark">
+        <span
+          v-else-if="currentId === undefined && offer.size === RECOMMENDED_SIZE"
+          class="plan-tile__mark"
+        >
           {{ words.recommended }}
         </span>
         <span class="plan-tile__size">{{ offer.size }}</span>

@@ -47,7 +47,7 @@ function createPaymentPoller(
 
 /**
  * The purchase of a plan: it opens the payment page in the browser, then asks the server every few seconds until the
- * subscription is active, the limit passes, the person stops waiting or the server setting changes. It asks at once
+ * subscription is active and renews, the limit passes, the person stops waiting or the server setting changes. It asks at once
  * when the status of the window tells that the subscription changed.
  */
 export function useSubscriptionPayment(
@@ -82,7 +82,8 @@ export function useSubscriptionPayment(
   async function poll(): Promise<void> {
     await session.actions.readIfReachable()
     if (!waiting.value) return
-    if (account.phase.value === 'active') endPaymentPoll()
+    if (account.phase.value === 'active' && account.billing.value.isCanceled !== true)
+      endPaymentPoll()
     else poller.runAgain(poll)
   }
 

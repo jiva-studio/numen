@@ -965,8 +965,37 @@ describe('SubscriptionCard trial and portal', () => {
     expect(getRow(wrapper, 'Renews')).toContain('December 23, 2026')
   })
 
-  it('offers no Renew for a canceled subscription the server does not let resume', async () => {
-    const { wrapper } = await render(createResponse({ ...ACTIVE_ON_PLUS, isCanceled: true }))
+  it('renews a canceled subscription the server cannot resume through the payment page of the same plan', async () => {
+    const { wrapper, client, openExternal } = await render(
+      createResponse({ ...ACTIVE_ON_PLUS, isCanceled: true }),
+    )
+
+    await findButton(wrapper, 'Renew')?.trigger('click')
+    await flushPromises()
+
+    expect(client.resumeSubscription).not.toHaveBeenCalled()
+    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plus', expect.any(String))
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith(CHECKOUT_URL)
+    expect(wrapper.get('[role="status"]').text()).toBe(
+      'Finish the payment in your browser. This card updates by itself.',
+    )
+    expect(getContent(wrapper).attributes('inert')).toBeDefined()
+  })
+
+  it('offers no Renew for a canceled subscription the server cannot resume when its plan is not sold', async () => {
+    const { wrapper } = await render(
+      createResponse({ ...ACTIVE_ON_PLUS, isCanceled: true }),
+      {},
+      (plans) => plans.filter((plan) => plan.id !== 'plus'),
+    )
+
+    expect(getButtonNames(wrapper)).toStrictEqual([])
+  })
+
+  it('offers no Renew for a canceled subscription the server cannot resume where purchases are blocked', async () => {
+    const { wrapper } = await render(createResponse({ ...ACTIVE_ON_PLUS, isCanceled: true }), {
+      isPurchaseBlocked: true,
+    })
 
     expect(getButtonNames(wrapper)).toStrictEqual([])
   })

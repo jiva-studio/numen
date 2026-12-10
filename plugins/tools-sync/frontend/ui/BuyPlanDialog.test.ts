@@ -87,6 +87,13 @@ describe('BuyPlanDialog', () => {
     expect(getDialog().textContent).toContain('100 GB, $10 / month')
   })
 
+  it('marks the 100 GB tile as recommended', () => {
+    open()
+
+    expect(getTile('100 GB').textContent).toContain('Recommended')
+    expect(getTile('10 GB').textContent).not.toContain('Recommended')
+  })
+
   it('shows the prices of a month on Monthly and the prices of a year on Yearly', async () => {
     open()
 
@@ -167,6 +174,13 @@ describe('BuyPlanDialog changing the plan', () => {
     await click(getTile('250 GB'))
     expect(getButton('Change plan').disabled).toBe(true)
     expect(wrapper.emitted('choose')).toBeUndefined()
+  })
+
+  it('marks no tile as recommended', async () => {
+    await openChange()
+    await flushPromises()
+
+    expect(getDialog().textContent).not.toContain('Recommended')
   })
 
   it('starts on the period of the current plan with nothing picked', async () => {

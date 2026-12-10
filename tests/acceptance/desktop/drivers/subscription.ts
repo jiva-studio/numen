@@ -25,6 +25,8 @@ const CURRENT_PLAN = 'Current plan'
 const SWITCH_QUESTION = /^Switch to .+\?$/
 const CANCEL = 'Cancel'
 const RENEWS = 'Renews'
+const RENEW = 'Renew'
+const RECOMMENDED = 'Recommended'
 const PAYMENT_ROUTE = /\/pay\//
 /** The plugin reads the subscription when the card opens and every 3 seconds while a payment is awaited. */
 const SUBSCRIPTION_LIMIT_MS = 20_000
@@ -156,6 +158,13 @@ export class SubscriptionDriver {
     await sendSubscriptionStatus(requireStack(), this.getPurchasedSubscriptionId(), 'active')
   }
 
+  /** Presses Renew of a canceled subscription, pays the same plan at the stand-in and waits until the card shows the subscription as active. */
+  async subscribeAgain(): Promise<void> {
+    const card = this.getCard(await this.showPage())
+    await this.completePayment(await this.openCheckout(card.getByRole('button', { name: RENEW, exact: true })))
+    await this.expectActive()
+  }
+
   /** Pays at the stand-in and waits until the card shows the subscription as active. */
   async startPurchase(): Promise<void> {
     await this.completePayment(await this.openPayment())
@@ -250,6 +259,17 @@ export class SubscriptionDriver {
     const item = await this.openChangeItem(card, name)
     await expect(item).toBeDisabled()
     await expect(item).toContainText(CURRENT_PLAN)
+    await this.scenario.page.keyboard.press('Escape')
+  }
+
+  /** Expects "Change plan" of the card to mark no plan as recommended. */
+  async expectNoRecommendedChange(): Promise<void> {
+    const card = this.getCard(await this.showPage())
+    await this.openMenu(card)
+    await this.scenario.page.getByRole('menuitem', { name: CHANGE_PLAN, exact: true }).click()
+    const dialog = this.getChangeDialog()
+    await expect(dialog.getByRole('radio', { name: PLAN_TILE }).first()).toBeVisible({ timeout: SUBSCRIPTION_LIMIT_MS })
+    await expect(dialog.getByText(RECOMMENDED, { exact: true })).toHaveCount(0)
     await this.scenario.page.keyboard.press('Escape')
   }
 
