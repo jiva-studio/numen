@@ -72,32 +72,37 @@ func (u *PublishSettingChanges) Subscribe() (<-chan []settingsdomain.Setting, fu
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	changes, leave, isFirst := u.broker.Join()
-	if isFirst {
-		stopFile := u.watcher.WatchFile(path, u.report, u.Refresh)
-		stopDetected := func() {}
-		if u.detected != nil {
-			detectedChanges, stopWatch := u.detected.WatchChanges()
-			if detectedChanges != nil {
-				go func() {
-					for range detectedChanges {
-						u.Refresh()
-					}
-				}()
-			}
-			stopDetected = stopWatch
-		}
-		stop := func() {
-			stopFile()
-			stopDetected()
-		}
-		values, err := u.read()
-		if err != nil {
-			u.report(err)
-			values = u.getInitial()
-		}
-		u.broker.Start(values, stop)
+	if !isFirst {
+		return changes, leave
 	}
+	stopFile := u.watcher.WatchFile(path, u.report, u.Refresh)
+	stopDetected := u.watchDetected()
+	stop := func() {
+		stopFile()
+		stopDetected()
+	}
+	values, err := u.read()
+	if err != nil {
+		u.report(err)
+		values = u.getInitial()
+	}
+	u.broker.Start(values, stop)
 	return changes, leave
+}
+
+func (u *PublishSettingChanges) watchDetected() func() {
+	if u.detected == nil {
+		return func() {}
+	}
+	detectedChanges, stopWatch := u.detected.WatchChanges()
+	if detectedChanges != nil {
+		go func() {
+			for range detectedChanges {
+				u.Refresh()
+			}
+		}()
+	}
+	return stopWatch
 }
 
 // Refresh delivers every setting that differs from what the readers were last told. Reading the settings and
