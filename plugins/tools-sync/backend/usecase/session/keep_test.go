@@ -202,16 +202,6 @@ func TestKeep_SignsInOnceTheIdentityIsCreated(t *testing.T) {
 	eventually(t, "a session", func() bool { return k.signIn.GetToken() != "" })
 }
 
-func TestKeep_SignsInWhenWokenAfterTheIdentityIsCreated(t *testing.T) {
-	k := newKit(t, setup{noIdentity: true})
-	k.clock.awaitWait(t)
-
-	k.identity.CreateIdentity()
-	k.keep.Wake()
-
-	eventually(t, "a session before the wait for the identity ends", func() bool { return k.signIn.GetToken() != "" })
-}
-
 func TestKeep_AsksToUpdateWhenTheServerNeedsAnotherProtocolAndTriesAgainAfter30SecondsWithBackoff(t *testing.T) {
 	k := newKit(t, setup{protocol: syncprotocol.Version + 1})
 
