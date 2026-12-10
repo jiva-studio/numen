@@ -7,10 +7,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/subscription"
 )
 
@@ -303,5 +305,34 @@ func TestUnlinkSubscription_ReturnsServerErrorsUnchanged(t *testing.T) {
 
 	if !errors.Is(err, want) {
 		t.Errorf("error = %v, want %v", err, want)
+	}
+}
+
+// askedServer is the server of a subscription that records whether each read asked for an answer from the server.
+type askedServer struct {
+	server
+	asked []bool
+}
+
+func (s *askedServer) GetSubscription(ctx context.Context) (syncprotocol.Subscription, error) {
+	s.asked = append(s.asked, ports.IsFreshAsked(ctx))
+	return s.state, s.err
+}
+
+type quietHealth struct{}
+
+func (quietHealth) Report(context.Context, health.Item) error { return nil }
+
+func (quietHealth) Clear(context.Context, string) error { return nil }
+
+func TestWarn_ReadsTheSubscriptionFromTheServer(t *testing.T) {
+	remote := &askedServer{server: server{state: syncprotocol.Subscription{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_READ_ONLY}}}
+
+	if err := subscription.NewWarn(subscription.WarnDeps{Subscriptions: cloud.NewSubscriptionAccess(remote), Health: quietHealth{}}).Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Equal(remote.asked, []bool{true}) {
+		t.Errorf("reads asked from the server = %v, want one: an end of the subscription has no hint", remote.asked)
 	}
 }

@@ -45,6 +45,6 @@ func TestLoop_AdoptsAtTheRoundAfterARoundWithoutTheChoice(t *testing.T) {
 	}
 
 	if adopt.calls != 2 {
-		t.Errorf("adopt ran %d times in 4 rounds, want 2: at round 0 without the choice, at round 1 once chosen, then not before round 30", adopt.calls)
+		t.Errorf("adopt ran %d times in 4 rounds, want 2: at round 0 without the choice, at round 1 once chosen, then not before an hour", adopt.calls)
 	}
 }

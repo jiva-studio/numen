@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/lifecycle"
@@ -23,7 +22,7 @@ const (
 )
 
 func newLifecycle(w *synctest.PhoneWorld, s *synctest.Stream) *lifecycle.Lifecycle {
-	return lifecycle.NewLifecycle(w.Phone.GetLifecycleDeps(30*time.Second, hintLoop{stream: s, pass: w.Phone.NewSyncVault()}, make(chan domain.VaultID)))
+	return lifecycle.NewLifecycle(w.Phone.GetLifecycleDeps(30*time.Second, hintLoop{stream: s, pass: w.Phone.NewSyncVault()}, w.Phone.NewWakes()))
 }
 
 func suspendAfter(t *testing.T, life *lifecycle.Lifecycle) {

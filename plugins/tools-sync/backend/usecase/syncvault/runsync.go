@@ -21,41 +21,58 @@ type Round interface {
 	RaiseLimited(ctx context.Context, wait time.Duration) error
 }
 
-// RunDeps are what the loop needs. Interval is read before each wait. Changed names a vault whose files changed, and
-// Hinted a vault the server has changes of. Jitter picks the random part of a wait after a failed pass.
+// Wakes is what the loop is asked to pass over between its rounds.
+type Wakes interface {
+	WatchWakes() <-chan struct{}
+	TakeWakes(isHintTaken bool) ports.PendingWakes
+}
+
+// LocalWork reports whether a vault holds a change of this device that is old enough to send, without the server.
+type LocalWork interface {
+	HasWork(ctx context.Context, id domain.VaultID) (bool, error)
+}
+
+// Stream reports whether the stream of hints is open, so the server names each change it holds.
+type Stream interface {
+	IsStreamOpen() bool
+}
+
+// RunDeps are what the loop needs. Interval is read before each wait: it is the time between two passes over every
+// vault while the stream of hints is closed. Jitter picks the random part of a wait.
 type RunDeps struct {
 	Round    Round
 	Clock    ports.Clock
 	Jitter   ports.Jitter
 	Interval func() time.Duration
-	Changed  <-chan domain.VaultID
-	Hinted   <-chan domain.VaultID
+	Wakes    Wakes
+	Work     LocalWork
+	Links    ports.Links
+	Stream   Stream
 }
 
 // MaxBackoff is the longest wait after failed passes.
 const MaxBackoff = 30 * time.Minute
 
-// RunSync passes over every connected vault at an interval, and at once over a vault whose files changed or that the
-// server has changes of. After a failed pass the wait doubles from the interval up to MaxBackoff, picked at random
-// from its upper half; a pass that succeeds or a change of files ends that, and a hint of the server waits for it.
-// A server that limits the calls is not called before the wait it named, up to five minutes, a change of files included.
-// While the server refuses the writes of the account, the loop keeps the interval, and the passes send again after the
-// same backoff and only pull before it.
+// SafetyInterval is the mean time between two passes over every vault while the stream of hints is open; each wait is
+// picked within a quarter of it either way.
+const SafetyInterval = time.Hour
+
+// RunSync passes over every connected vault at start, then over a vault the server names a change of, over a vault whose
+// files changed once a change is old enough to send, and over every vault when the server names a change of the account.
+// While the stream of hints is open it passes over every vault about once an hour besides, and looks at each interval
+// whether the stream closed; while it is closed, it passes at the interval. After a failed pass the wait doubles from the interval up to MaxBackoff, picked at random from its upper half;
+// a pass that succeeds, a change of files to send or a stream that opens again ends that, and the other hints of the server
+// wait for it. A server that limits the
+// calls is not called before the wait it named, up to five minutes, a change of files included. While the server refuses
+// the writes of the account, the passes only pull, and send again after the same backoff or at once when the server
+// names a change of the account, as a subscription bought again.
 type RunSync struct {
-	clock    ports.Clock
-	jitter   ports.Jitter
-	interval func() time.Duration
-	changed  <-chan domain.VaultID
-	hinted   <-chan domain.VaultID
-	round    Round
+	deps RunDeps
 }
 
 // NewRunSync returns the use case over the dependencies.
 func NewRunSync(deps RunDeps) *RunSync {
-	return &RunSync{
-		clock: deps.Clock, jitter: deps.Jitter, interval: deps.Interval, changed: deps.Changed, hinted: deps.Hinted,
-		round: deps.Round,
-	}
+	return &RunSync{deps: deps}
 }
 
 // Execute runs until ctx ends and returns its error. A server that is away raises a warning and the loop waits longer
@@ -68,9 +85,12 @@ func (u *RunSync) Execute(ctx context.Context) error {
 	return err
 }
 
-// schedule is when the loop passes over every vault next, how many passes in a row failed, how many rounds in a row
-// had their writes refused and when the passes send again, and until when a server that limits the calls asked for no pass.
+// schedule is when the loop last passed over every vault and how long it waits for the next such pass with the stream
+// open, how many passes in a row failed and when it passes after them, how many rounds in a row had their writes
+// refused and when the passes send again, and until when a server that limits the calls asked for no pass.
 type schedule struct {
+	lastAll  time.Time
+	safety   time.Duration
 	next     time.Time
 	failures int
 	refusals int
@@ -78,75 +98,149 @@ type schedule struct {
 	retryAt  time.Time
 }
 
+// wake is what ended a wait of the loop: the timer of the pass over every vault, or what was named.
+type wake struct {
+	isTimer bool
+	pending ports.PendingWakes
+}
+
 func (u *RunSync) runLoop(ctx context.Context) error {
-	plan := schedule{next: time.Time{}, failures: 0, refusals: 0, sendAt: time.Time{}, retryAt: time.Time{}}
-	id, kind := domain.VaultID(""), wakeTimer
+	plan := schedule{lastAll: time.Time{}, safety: 0, next: time.Time{}, failures: 0, refusals: 0, sendAt: time.Time{}, retryAt: time.Time{}}
+	woken := wake{isTimer: true, pending: ports.PendingWakes{Changed: nil, Hinted: nil, IsAll: false}}
 	for {
 		var err error
-		if plan, err = u.runRound(ctx, plan, id, kind); err != nil {
+		if plan, err = u.runRound(ctx, plan, woken); err != nil {
 			return err
 		}
 		if err := u.waitRetryAfter(ctx, plan.retryAt); err != nil {
 			return err
 		}
-		if id, kind, err = u.wait(ctx, plan.next, plan.failures > 0); err != nil {
+		if woken, err = u.wait(ctx, plan); err != nil {
 			return err
 		}
 	}
 }
 
-func (u *RunSync) runRound(ctx context.Context, plan schedule, id domain.VaultID, kind wakeKind) (schedule, error) {
-	isSending := plan.refusals == 0 || !u.clock.Now().Before(plan.sendAt)
-	var isFailed bool
-	var err error
-	if kind == wakeTimer {
-		isFailed, err = u.round.PassAll(ctx, isSending)
-	} else {
-		if kind == wakeChange && plan.failures > 0 {
-			plan = u.reschedule(plan, false)
-		}
-		isFailed, err = u.round.PassOne(ctx, id, isSending)
-	}
+// roundResult is what a round found: whether it failed and whether the server refused the writes of one of its passes.
+type roundResult struct {
+	isFailed  bool
+	isRefused bool
+}
+
+func (u *RunSync) runRound(ctx context.Context, plan schedule, woken wake) (schedule, error) {
+	isSending := plan.refusals == 0 || !u.deps.Clock.Now().Before(plan.sendAt) || woken.pending.IsAll
+	isAll := woken.isTimer || woken.pending.IsAll
+	plan, result, err := u.passWoken(ctx, plan, woken, isAll, isSending)
 	if err != nil {
 		return plan, err
 	}
-	if kind == wakeTimer || isFailed {
-		plan = u.reschedule(plan, isFailed)
-	}
-	if err := u.round.RaiseLimited(ctx, plan.next.Sub(u.clock.Now())); err != nil {
+	if err := u.deps.Round.RaiseLimited(ctx, u.getDueTime(plan).Sub(u.deps.Clock.Now())); err != nil {
 		return plan, err
 	}
-	return u.countRefusals(plan, isSending, kind == wakeTimer && !isFailed), nil
+	return u.countRefusals(plan, result.isRefused, isSending, isAll && !result.isFailed), nil
+}
+
+func (u *RunSync) passWoken(ctx context.Context, plan schedule, woken wake, isAll, isSending bool) (schedule, roundResult, error) {
+	if !isAll {
+		picked, isChangePicked := pickVaults(ctx, &u.deps, woken.pending)
+		if isChangePicked && plan.failures > 0 {
+			plan = u.reschedule(plan, false)
+		}
+		result, err := u.passNamed(ctx, picked, isSending)
+		if err == nil && result.isFailed {
+			plan = u.reschedule(plan, true)
+		}
+		return plan, result, err
+	}
+	u.deps.Wakes.TakeWakes(true)
+	isFailed, err := u.deps.Round.PassAll(ctx, isSending)
+	result := roundResult{isFailed: isFailed, isRefused: u.deps.Round.IsRefused()}
+	if err != nil {
+		return plan, result, err
+	}
+	plan = u.reschedule(plan, isFailed)
+	if !isFailed {
+		plan.lastAll = u.deps.Clock.Now()
+	}
+	return plan, result, nil
+}
+
+func (u *RunSync) passNamed(ctx context.Context, picked []domain.VaultID, isSending bool) (roundResult, error) {
+	result := roundResult{isFailed: false, isRefused: false}
+	for _, id := range picked {
+		isFailed, err := u.deps.Round.PassOne(ctx, id, isSending)
+		result.isFailed, result.isRefused = isFailed, result.isRefused || u.deps.Round.IsRefused()
+		if err != nil || isFailed {
+			return result, err
+		}
+	}
+	return result, nil
+}
+
+func pickVaults(ctx context.Context, deps *RunDeps, pending ports.PendingWakes) ([]domain.VaultID, bool) {
+	var picked []domain.VaultID
+	isPicked := map[domain.VaultID]bool{}
+	isChangePicked := false
+	for id, seq := range pending.Hinted {
+		if link, err := deps.Links.ReadLink(ctx, id); err == nil && link.ServerSeq >= seq {
+			continue
+		}
+		picked, isPicked[id] = append(picked, id), true
+	}
+	for _, id := range pending.Changed {
+		if isPicked[id] {
+			isChangePicked = true
+			continue
+		}
+		if hasWork, err := deps.Work.HasWork(ctx, id); err == nil && !hasWork {
+			continue
+		}
+		picked, isPicked[id], isChangePicked = append(picked, id), true, true
+	}
+	return picked, isChangePicked
 }
 
 func (u *RunSync) reschedule(plan schedule, isFailed bool) schedule {
-	now := u.clock.Now()
+	now := u.deps.Clock.Now()
 	if !isFailed {
-		plan.next, plan.failures = now.Add(u.interval()), 0
+		plan.failures, plan.safety = 0, SafetyInterval*3/4+u.deps.Jitter.Pick(SafetyInterval/2)
 		return plan
 	}
 	plan.failures++
 	wait := u.getBackoff(plan.failures)
-	if retryAfter := u.round.GetRetryAfter(); retryAfter > 0 {
+	if retryAfter := u.deps.Round.GetRetryAfter(); retryAfter > 0 {
 		wait, plan.retryAt = max(wait, retryAfter), now.Add(retryAfter)
 	}
 	plan.next = now.Add(wait)
 	return plan
 }
 
+func (u *RunSync) getDueTime(plan schedule) time.Time {
+	if plan.failures > 0 {
+		return plan.next
+	}
+	due := plan.lastAll.Add(u.deps.Interval())
+	if u.deps.Stream.IsStreamOpen() {
+		due = plan.lastAll.Add(plan.safety)
+	}
+	if plan.refusals > 0 && plan.sendAt.Before(due) {
+		return plan.sendAt
+	}
+	return due
+}
+
 func (u *RunSync) waitRetryAfter(ctx context.Context, retryAt time.Time) error {
-	if wait := retryAt.Sub(u.clock.Now()); wait > 0 {
-		return u.clock.Wait(ctx, wait)
+	if wait := retryAt.Sub(u.deps.Clock.Now()); wait > 0 {
+		return u.deps.Clock.Wait(ctx, wait)
 	}
 	return nil
 }
 
-func (u *RunSync) countRefusals(plan schedule, isSending, isWhole bool) schedule {
-	isRefused := u.round.IsRefused()
+func (u *RunSync) countRefusals(plan schedule, isRefused, isSending, isWhole bool) schedule {
 	switch {
 	case isRefused && isSending:
 		plan.refusals++
-		plan.sendAt = u.clock.Now().Add(u.getBackoff(plan.refusals))
+		plan.sendAt = u.deps.Clock.Now().Add(u.getBackoff(plan.refusals))
 	case !isRefused && isWhole:
 		plan.refusals, plan.sendAt = 0, time.Time{}
 	}
@@ -154,7 +248,7 @@ func (u *RunSync) countRefusals(plan schedule, isSending, isWhole bool) schedule
 }
 
 func (u *RunSync) getBackoff(failures int) time.Duration {
-	interval := u.interval()
+	interval := u.deps.Interval()
 	limit, ceiling := interval, max(MaxBackoff, interval)
 	for range failures {
 		if limit >= ceiling {
@@ -163,39 +257,48 @@ func (u *RunSync) getBackoff(failures int) time.Duration {
 		limit *= 2
 	}
 	limit = min(limit, ceiling)
-	return limit - limit/2 + u.jitter.Pick(limit/2)
+	return limit - limit/2 + u.deps.Jitter.Pick(limit/2)
 }
 
-// wakeKind is what ended a wait of the loop.
-type wakeKind int
+func (u *RunSync) wait(ctx context.Context, plan schedule) (wake, error) {
+	isBackingOff := plan.failures > 0
+	for {
+		now := u.deps.Clock.Now()
+		due := u.getDueTime(plan)
+		if !now.Before(due) {
+			return wake{isTimer: true, pending: ports.PendingWakes{Changed: nil, Hinted: nil, IsAll: false}}, nil
+		}
+		step := due.Sub(now)
+		if !isBackingOff && u.deps.Stream.IsStreamOpen() {
+			step = min(step, u.deps.Interval())
+		}
+		isWoken, err := u.waitFor(ctx, step)
+		if err != nil {
+			return wake{}, err
+		}
+		if !isWoken {
+			continue
+		}
+		pending := u.deps.Wakes.TakeWakes(!isBackingOff)
+		if len(pending.Changed) > 0 || len(pending.Hinted) > 0 || pending.IsAll {
+			return wake{isTimer: false, pending: pending}, nil
+		}
+	}
+}
 
-const (
-	wakeTimer wakeKind = iota + 1
-	wakeChange
-	wakeHint
-)
-
-func (u *RunSync) wait(ctx context.Context, next time.Time, isBackingOff bool) (domain.VaultID, wakeKind, error) {
+func (u *RunSync) waitFor(ctx context.Context, d time.Duration) (bool, error) {
 	waitCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	ended := make(chan error, 1)
-	go func() { ended <- u.clock.Wait(waitCtx, max(0, next.Sub(u.clock.Now()))) }()
-	hints := u.hinted
-	if isBackingOff {
-		hints = nil
-	}
-	var id domain.VaultID
-	kind := wakeChange
+	go func() { ended <- u.deps.Clock.Wait(waitCtx, d) }()
 	select {
 	case err := <-ended:
-		return "", wakeTimer, err
-	case id = <-u.changed:
-	case id = <-hints:
-		kind = wakeHint
+		return false, err
+	case <-u.deps.Wakes.WatchWakes():
 	}
 	cancel()
 	if err := <-ended; err != nil && !errors.Is(err, context.Canceled) {
-		return "", kind, err
+		return true, err
 	}
-	return id, kind, ctx.Err()
+	return true, ctx.Err()
 }

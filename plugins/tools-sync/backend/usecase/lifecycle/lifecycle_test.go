@@ -16,7 +16,7 @@ import (
 const interval = 30 * time.Second
 
 func newLifecycle(w *synctest.PhoneWorld, s *synctest.Stream) *lifecycle.Lifecycle {
-	return lifecycle.NewLifecycle(w.Phone.GetLifecycleDeps(interval, hintLoop{stream: s, pass: w.Phone.NewSyncVault()}, make(chan domain.VaultID)))
+	return lifecycle.NewLifecycle(w.Phone.GetLifecycleDeps(interval, hintLoop{stream: s, pass: w.Phone.NewSyncVault()}, w.Phone.NewWakes()))
 }
 
 func TestResume_RunsAPassAtOnceAndOpensTheStream(t *testing.T) {
@@ -153,7 +153,7 @@ func (p slowPass) Execute(ctx context.Context, _ domain.VaultID) error {
 
 func TestSuspend_StopsAfterTheGraceWhenThePassDoesNotEnd(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
-	deps := w.Phone.GetLifecycleDeps(interval, hintLoop{stream: &synctest.Stream{}, pass: w.Phone.NewSyncVault()}, make(chan domain.VaultID))
+	deps := w.Phone.GetLifecycleDeps(interval, hintLoop{stream: &synctest.Stream{}, pass: w.Phone.NewSyncVault()}, w.Phone.NewWakes())
 	pass := slowPass{started: make(chan struct{}, 1)}
 	deps.FinalPass = w.Phone.NewFinalPass(pass)
 	life := lifecycle.NewLifecycle(deps)

@@ -103,7 +103,7 @@ func NewWorld(t *testing.T) *World {
 		Remote:    remote, VaultKey: key,
 		Input:     ports.PullInput{VaultID: Vault, IsAuthor: func([]byte) bool { return true }, Shares: nil},
 		LazyHeavy: false, Link: &link,
-		Local: nil, Records: nil, Progress: nil, Report: nil, Retries: apply.NewRetries(), Verifier: nil, Detector: nil, Removals: nil,
+		Local: nil, Records: nil, Progress: nil, Report: nil, Retries: apply.NewRetries(nil), Verifier: nil, Detector: nil, Removals: nil,
 	}
 	w.Build()
 	return w

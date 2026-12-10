@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/loops"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
@@ -13,22 +14,18 @@ import (
 )
 
 func (c *Computer) WatchDeps(waker ports.Waker) watchchanges.Deps {
-	return watchchanges.Deps{Hints: c.Cloud, SignIns: c.signIns, Host: c.Host, Links: c.State, Waker: waker, Clock: c.Clock, Jitter: NewJitter(1)}
+	return watchchanges.Deps{Hints: c.Cloud, SignIns: c.signIns, Host: c.Host, Links: c.State, Waker: waker, Snapshot: cloud.NewSnapshot(c.Clock.Now),
+		Chain: loops.NewChainWake(), Clock: c.Clock, Jitter: NewJitter(1)}
 }
 
-// StartPush runs the sync loop of this computer with the given interval, fed by the stream of change hints as the
-// plugin runs them, until the test ends.
+// StartPush runs the sync loop and the stream of hints of this computer, as the plugin runs them, until the test ends.
 func (c *Computer) StartPush(t *testing.T, interval time.Duration) {
 	t.Helper()
-	hints := loops.NewWakes(16)
+	wakes := loops.NewWakes(c.Clock)
 	ctx, cancel := context.WithCancel(t.Context())
-	deps := c.RunDeps(interval, nil)
-	deps.Hinted = hints.WatchVaults()
-	run := syncvault.NewRunSync(deps)
-	watch := watchchanges.NewWatchChanges(c.WatchDeps(hints))
 	done := make(chan error, 2)
-	go func() { done <- run.Execute(ctx) }()
-	go func() { done <- watch.Execute(ctx) }()
+	go func() { done <- syncvault.NewRunSync(c.RunDeps(interval, wakes)).Execute(ctx) }()
+	go func() { done <- watchchanges.NewWatchChanges(c.WatchDeps(wakes)).Execute(ctx) }()
 	t.Cleanup(func() {
 		cancel()
 		for range 2 {
@@ -38,3 +35,6 @@ func (c *Computer) StartPush(t *testing.T, interval time.Duration) {
 		}
 	})
 }
+
+// NewWakes returns the wakes of a sync loop of the computer, as the plugin keeps them.
+func (c *Computer) NewWakes() *loops.Wakes { return loops.NewWakes(c.Clock) }

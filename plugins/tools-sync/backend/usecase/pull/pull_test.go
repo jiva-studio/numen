@@ -406,3 +406,30 @@ func TestPullChanges_AppliesNothingWhenTheHeadOfTheServerIsBelowThePosition(t *t
 		t.Error("a note of a server that went back was applied")
 	}
 }
+
+type countedRecordWrites struct {
+	pull.State
+	writes int
+}
+
+func (s *countedRecordWrites) WriteRecords(ctx context.Context, id domain.VaultID, records []transfer.FileRecord) error {
+	s.writes++
+	return s.State.WriteRecords(ctx, id, records)
+}
+
+func TestPullChanges_WritesNoRecordsWhenTheServerHasNothingNew(t *testing.T) {
+	p := newPair(t)
+	p.push(t, "Shopping list.md", "milk", nil)
+	p.pull(t, trustAll)
+	deps := p.b.PullDeps()
+	state := &countedRecordWrites{State: deps.State, writes: 0}
+	deps.State = state
+
+	if _, err := deps.NewPullChanges(p.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll}); err != nil {
+		t.Fatalf("pull = %v", err)
+	}
+
+	if state.writes != 0 {
+		t.Errorf("records written %d times, want none for a pull that brought nothing", state.writes)
+	}
+}

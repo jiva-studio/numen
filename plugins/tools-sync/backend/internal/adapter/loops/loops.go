@@ -20,23 +20,6 @@ const streamConnectTimeout = 10 * time.Second
 // Random reads the entropy of the machine.
 func NewRandom() io.Reader { return rand.Reader }
 
-// Wakes carries the vaults whose files changed to the loop that passes over them.
-type Wakes struct{ vaults chan domain.VaultID }
-
-// NewWakes returns wakes that hold up to buffer vaults.
-func NewWakes(buffer int) *Wakes { return &Wakes{vaults: make(chan domain.VaultID, buffer)} }
-
-// Wake names a vault to pass over now. A vault named while the buffer is full is dropped.
-func (w *Wakes) Wake(vault domain.VaultID) {
-	select {
-	case w.vaults <- vault:
-	default:
-	}
-}
-
-// Vaults returns the vaults named by Wake.
-func (w *Wakes) WatchVaults() <-chan domain.VaultID { return w.vaults }
-
 // Start builds the session over address: the value its callers use, and the loops that run until ctx ends.
 type Start[T any] func(ctx context.Context, address string) (T, map[string]func(context.Context) error)
 

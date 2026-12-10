@@ -216,7 +216,7 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 		Clock: clock, Server: server, Fake: fake, Client: client, Health: healthHost, Vaults: root, Host: host, Notes: host,
 		Cloud: nil, Roots: server.getRoots(), State: nil,
 		LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }), token: atomic.Value{}, signIns: signincount.NewCount(),
-		network: network, downloadsOnce: sync.Once{}, downloads: nil, retries: apply.NewRetries(), subscriptions: nil,
+		network: network, downloadsOnce: sync.Once{}, downloads: nil, retries: apply.NewRetries(nil), subscriptions: nil,
 		Account:        accountadapter.New(client),
 		Sessions:       serveradapter.New(serveradapter.Config{Address: server.URL, HTTP: web, Now: clock.Now}),
 		healthEndpoint: healthEndpoint,
@@ -273,7 +273,7 @@ func (c *Computer) NewHealth() *health.Client { return health.NewClient(c.health
 func (c *Computer) CatalogDeps() catalog.Deps { return c.SyncDeps().Catalogs.NewCatalogDeps() }
 
 func (c *Computer) LocalChangesDeps() localchanges.Deps {
-	return localchanges.Deps{Host: c.Host, State: c.State, Clock: c.Clock}
+	return localchanges.Deps{Host: c.Host, State: c.State, Clock: c.Clock, Settle: nil}
 }
 
 func (c *Computer) WireDeps() assembly.PassDeps {
@@ -285,7 +285,7 @@ func (c *Computer) WireDeps() assembly.PassDeps {
 		},
 		Deletions: c.getDeletions(),
 		Changes: groups.Changes{
-			Host: c.Host, State: c.State, Sightings: c.State, Clock: c.Clock, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay },
+			Host: c.Host, State: c.State, Sightings: c.State, Clock: c.Clock, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay }, Settle: nil,
 		},
 		Uploads: c.getUploads(revisions), Downloads: c.getDownloads(), Pull: c.PullDeps(),
 	}
@@ -396,11 +396,11 @@ func (c *Computer) RoundDeps() round.Deps {
 	}
 }
 
-// RunDeps returns what the sync loop of the computer needs, with its rounds over RoundDeps.
-func (c *Computer) RunDeps(interval time.Duration, changed <-chan domain.VaultID) syncvault.RunDeps {
+// RunDeps returns what the sync loop of the computer needs, with its rounds over RoundDeps and the stream of hints closed.
+func (c *Computer) RunDeps(interval time.Duration, wakes syncvault.Wakes) syncvault.RunDeps {
 	return syncvault.RunDeps{
-		Round: round.NewRound(c.RoundDeps()), Clock: c.Clock, Jitter: NewJitter(1), Hinted: nil,
-		Interval: func() time.Duration { return interval }, Changed: changed,
+		Round: round.NewRound(c.RoundDeps()), Clock: c.Clock, Jitter: NewJitter(1), Interval: func() time.Duration { return interval }, Wakes: wakes,
+		Work: c.WireDeps().Changes.NewReadChanges(), Links: c.State, Stream: cloud.NewSnapshot(c.Clock.Now),
 	}
 }
 
@@ -417,7 +417,7 @@ func (c *Computer) Spy() *SpyHost {
 }
 
 func (c *Computer) DetectDeps() localchanges.DetectDeps {
-	return localchanges.DetectDeps{Host: c.Host, State: c.State, Clock: c.Clock, Delay: func() time.Duration { return RemovalDelay }}
+	return localchanges.DetectDeps{Host: c.Host, State: c.State, Clock: c.Clock, Delay: func() time.Duration { return RemovalDelay }, Settle: nil}
 }
 
 func (c *Computer) DeleteDeps() deletions.Deps {

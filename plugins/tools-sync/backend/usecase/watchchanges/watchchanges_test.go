@@ -403,7 +403,11 @@ type wakeLog struct {
 	vaults []domain.VaultID
 }
 
-func (w *wakeLog) Wake(vault domain.VaultID) {
+func (w *wakeLog) WakeAll() {}
+
+func (w *wakeLog) WakeAllNow() {}
+
+func (w *wakeLog) WakeForSeq(vault domain.VaultID, _ uint64) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.vaults = append(w.vaults, vault)

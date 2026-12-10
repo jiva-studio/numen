@@ -1,6 +1,6 @@
 // Package prepare readies a pass over a synced vault before anything is sent: it sweeps the staged files, waits
 // for the answer to paused removals, pulls the changes of the server, and recovers the vault after the server was
-// restored.
+// restored or deleted it, with the account read from the server rather than from the answers kept for the passes.
 package prepare
 
 import (
@@ -147,7 +147,7 @@ func (u *Prepare) recoverIfAnnounced(ctx context.Context, a *attempt) (bool, err
 }
 
 func (u *Prepare) recover(ctx context.Context, a *attempt) (bool, error) {
-	id := a.in.VaultID
+	ctx, id := ports.WithFreshReads(ctx), a.in.VaultID
 	err := u.deps.RecoverAccount.Execute(ctx)
 	if err == nil {
 		err = u.deps.RecoverVault.Execute(ctx, id)

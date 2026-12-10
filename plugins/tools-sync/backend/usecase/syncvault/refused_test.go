@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 )
 
 const (
@@ -33,11 +33,11 @@ func isRefused(c *synctest.Computer) func() bool {
 	return func() bool { return c.HasItemKey(keyRefused) }
 }
 
-func startRefusedRun(t *testing.T, p *pair, changed <-chan domain.VaultID) {
+func startRefusedRun(t *testing.T, p *pair, wakes syncvault.Wakes) {
 	t.Helper()
 	p.a.GetWrites().Restrict(reasonCode)
 	p.a.WriteNote(source, "Shopping list.md", "milk")
-	startRun(t, p.a, changed)
+	startRun(t, p.a, wakes)
 	synctest.WaitUntil(t, "the item of the refused writes", isRefused(p.a))
 	if waited := p.a.Clock.AwaitWait(t); waited != interval {
 		t.Fatalf("wait after the refused round = %v, want the interval of %v", waited, interval)
@@ -47,7 +47,7 @@ func startRefusedRun(t *testing.T, p *pair, changed <-chan domain.VaultID) {
 func TestRunSync_RaisesTheWritesRefusedItemWhenTheAccountIsRestricted(t *testing.T) {
 	p := newPair(t)
 
-	startRefusedRun(t, p, nil)
+	startRefusedRun(t, p, p.a.NewWakes())
 
 	item, _ := findItem(p.a, keyRefused)
 	if !strings.HasPrefix(item.Text, refusedHead) || !strings.HasSuffix(item.Text, refusedTail) {
@@ -70,7 +70,7 @@ func TestRunSync_ShowsOnlyTheSubscriptionItemWhenTheServerDoesNotAllowWrites(t *
 	p.a.GetWrites().Refuse()
 	p.a.WriteNote(source, "Shopping list.md", "milk")
 
-	startRun(t, p.a, nil)
+	startRun(t, p.a, p.a.NewWakes())
 	p.a.Clock.AwaitWait(t)
 
 	if p.a.GetWrites().CountRefused() == 0 {
@@ -85,10 +85,10 @@ func TestRunSync_ASuccessfulPassOfAnotherVaultDoesNotClearTheWritesRefusedItem(t
 	p := newPair(t)
 	p.a.AddVault(t, "Second")
 	p.a.Connect(t, "Second")
-	changed := make(chan domain.VaultID, 1)
-	startRefusedRun(t, p, changed)
+	wakes := p.a.NewWakes()
+	startRefusedRun(t, p, wakes)
 
-	changed <- "Second"
+	wakes.PassVault("Second")
 	p.a.Clock.AwaitWait(t)
 
 	if !p.a.HasItemKey(keyRefused) {
@@ -112,7 +112,7 @@ func advanceUntil(t *testing.T, c *synctest.Computer, waited time.Duration, roun
 
 func TestRunSync_ClearsTheWritesRefusedItemWhenAWriteIsAccepted(t *testing.T) {
 	p := newPair(t)
-	startRefusedRun(t, p, nil)
+	startRefusedRun(t, p, p.a.NewWakes())
 
 	p.a.GetWrites().Allow()
 
@@ -122,7 +122,7 @@ func TestRunSync_ClearsTheWritesRefusedItemWhenAWriteIsAccepted(t *testing.T) {
 
 func TestRunSync_ClearsTheWritesRefusedItemWhenNoChangeIsUnsent(t *testing.T) {
 	p := newPair(t)
-	startRefusedRun(t, p, nil)
+	startRefusedRun(t, p, p.a.NewWakes())
 
 	p.a.Vaults.With(source).Remove("Shopping list.md")
 	p.a.Clock.Advance(interval)
@@ -133,7 +133,7 @@ func TestRunSync_ClearsTheWritesRefusedItemWhenNoChangeIsUnsent(t *testing.T) {
 
 func TestRunSync_ReceivesNotesOnTheNormalScheduleWhileWritesAreRefused(t *testing.T) {
 	p := newPair(t)
-	startRefusedRun(t, p, nil)
+	startRefusedRun(t, p, p.a.NewWakes())
 	p.b.WriteNote(target, "Recipes.md", "soup")
 	sync(t, p.b, target)
 
@@ -150,7 +150,7 @@ func TestRunSync_ReceivesNotesOnTheNormalScheduleWhileWritesAreRefused(t *testin
 
 func TestRunSync_RetriesSendingWithBackoffWhileWritesAreRefused(t *testing.T) {
 	p := newPair(t)
-	startRefusedRun(t, p, nil)
+	startRefusedRun(t, p, p.a.NewWakes())
 	first := p.a.GetWrites().CountRefused()
 
 	p.a.Clock.Advance(interval)
@@ -181,7 +181,7 @@ func TestRunSync_KeepsTheOtherWarningsAndTheLastSyncTimeOfARefusedPass(t *testin
 	}
 	p.a.Clock.Advance(time.Minute)
 
-	startRefusedRun(t, p, nil)
+	startRefusedRun(t, p, p.a.NewWakes())
 
 	if !p.a.HasItemKey(clash) {
 		t.Errorf("health items = %+v, want the warning of the name that matches another name next to %s", p.a.Health.List(), keyRefused)
@@ -199,7 +199,7 @@ func startRefusedDiskRun(t *testing.T, p *pair) {
 	t.Helper()
 	p.b.GetWrites().Restrict(reasonCode)
 	p.b.WriteNote(target, "Shopping list.md", "milk")
-	startRun(t, p.b, nil)
+	startRun(t, p.b, p.b.NewWakes())
 	advanceUntil(t, p.b, p.b.Clock.AwaitWait(t), 4, isRefused(p.b))
 }
 

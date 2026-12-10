@@ -109,31 +109,28 @@ func TestRuntimeConfigure_TurnsOnDemandOffWithTheSetting(t *testing.T) {
 	}
 }
 
-func TestNewRuntime_SetsDefaultIntervalRemovalDelayAndWakeBuffer(t *testing.T) {
+func TestNewRuntime_SetsDefaultIntervalAndRemovalDelay(t *testing.T) {
 	t.Parallel()
 	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
-	if got := r.options.GetInterval(); got != 30*time.Second {
-		t.Errorf("default interval = %v, want 30s", got)
+	if got := r.options.GetInterval(); got != time.Minute {
+		t.Errorf("default interval = %v, want 1m", got)
 	}
 	if got := r.options.GetRemovalDelay(); got != 60*time.Second {
 		t.Errorf("default removal delay = %v, want 60s", got)
 	}
-	if got := cap(r.wakes.WatchVaults()); got != 16 {
-		t.Errorf("wake buffer cap = %d, want 16", got)
-	}
 }
 
-func TestRuntimeWake_DeliversVaultIDToChannel(t *testing.T) {
+func TestRuntimeWake_NamesTheVaultWhoseFilesChanged(t *testing.T) {
 	t.Parallel()
 	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
 	r.wake(domain.VaultID("v-1"))
 	select {
-	case got := <-r.wakes.WatchVaults():
-		if got != domain.VaultID("v-1") {
-			t.Fatalf("wake vault = %q, want v-1", got)
-		}
+	case <-r.wakes.WatchWakes():
 	default:
-		t.Fatal("expected wake channel to receive vault ID")
+		t.Fatal("the loop was not woken")
+	}
+	if got := r.wakes.TakeWakes(true).Changed; len(got) != 1 || got[0] != "v-1" {
+		t.Fatalf("changed vaults = %v, want v-1", got)
 	}
 }
 
@@ -147,15 +144,15 @@ func TestRuntimeConfigure_UpdatesSettingsStartsBackendAndStopClearsIt(t *testing
 	t.Cleanup(r.stop)
 
 	r.configure(map[string]string{
-		settingswire.SettingInterval:       "45",
+		settingswire.SettingInterval:       "75",
 		settingswire.SettingRemovalDelay:   "90",
 		settingswire.SettingReceivedFolder: "Inbox",
 		settingswire.SettingEpochRoot:      "root-a",
 		settingswire.SettingServer:         "https://sync.example.test",
 	})
 
-	if got := r.options.GetInterval(); got != 45*time.Second {
-		t.Errorf("interval = %v, want 45s", got)
+	if got := r.options.GetInterval(); got != 75*time.Second {
+		t.Errorf("interval = %v, want 75s", got)
 	}
 	if got := r.options.GetRemovalDelay(); got != 90*time.Second {
 		t.Errorf("removal = %v, want 90s", got)

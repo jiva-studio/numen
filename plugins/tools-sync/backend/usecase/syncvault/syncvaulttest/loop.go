@@ -15,6 +15,7 @@ import (
 type LoopPass struct {
 	mu    sync.Mutex
 	Calls []domain.VaultID
+	Pulls []domain.VaultID
 	Run   func(ctx context.Context, id domain.VaultID) error
 }
 
@@ -29,7 +30,13 @@ func (f *LoopPass) Execute(ctx context.Context, id domain.VaultID) error {
 	return nil
 }
 
-func (f *LoopPass) Pull(ctx context.Context, id domain.VaultID) error { return f.Execute(ctx, id) }
+// Pull records the vault as passed over without sending, then runs it as Execute does.
+func (f *LoopPass) Pull(ctx context.Context, id domain.VaultID) error {
+	f.mu.Lock()
+	f.Pulls = append(f.Pulls, id)
+	f.mu.Unlock()
+	return f.Execute(ctx, id)
+}
 
 // LoopHost lists Vaults and counts the listings.
 type LoopHost struct {

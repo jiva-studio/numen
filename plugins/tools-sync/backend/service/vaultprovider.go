@@ -36,11 +36,7 @@ func (p vaultProvider) ListRemoteVaults(ctx context.Context) ([]vaultprovider.Re
 // ConnectRemoteVault connects the empty local vault to the cloud vault and starts the download, as the command to get a vault from the cloud does.
 func (p vaultProvider) ConnectRemoteVault(ctx context.Context, remoteID string, vaultID domain.VaultID) error {
 	_, err := handle(ctx, p.runtime, api.MethodConnectVault, func(b *Backend) (api.ConnectVaultResponse, error) {
-		response, err := b.Vaults.ConnectVault(ctx, api.ConnectVaultRequest{VaultID: string(vaultID), Mode: api.ModeExisting, RemoteID: remoteID})
-		if err == nil {
-			p.runtime.wake(vaultID)
-		}
-		return response, err
+		return b.Vaults.ConnectVault(ctx, api.ConnectVaultRequest{VaultID: string(vaultID), Mode: api.ModeExisting, RemoteID: remoteID})
 	})
 	return providerwire.NewError(err)
 }

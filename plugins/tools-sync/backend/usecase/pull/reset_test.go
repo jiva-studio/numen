@@ -19,7 +19,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/commit"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/report"
 )
 
@@ -492,8 +491,11 @@ func TestPullChanges_ReturnsTheBlobErrorOfAListing(t *testing.T) {
 
 	_, err := w.b.PullDeps().NewPullChanges(w.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
 
-	if !errors.Is(err, pull.ErrCorruptBlob) {
-		t.Errorf("error = %v, want ErrCorruptBlob", err)
+	if err != nil {
+		t.Errorf("error = %v, want the pull to finish with the file held", err)
+	}
+	if !w.b.HasItemKey(healthkey.Create(report.KeyDownloadFailed, target)) {
+		t.Errorf("health items = %+v, want the item of the file that could not be downloaded", w.b.Health.List())
 	}
 	if _, isThere := w.b.ReadNote(target, "Ideas.md"); isThere {
 		t.Error("a note was written from a damaged blob")
