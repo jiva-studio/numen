@@ -121,10 +121,10 @@ describe('watching the cloud vaults', () => {
       .mockImplementationOnce(
         () =>
           new Promise((resolve) => {
-            release = () => resolve({ vaults: [], problem: '' })
+            release = () => resolve({ ok: true, value: [] })
           }),
       )
-      .mockResolvedValue({ vaults: [], problem: '' })
+      .mockResolvedValue({ ok: true, value: [] })
     const cloud = useCloudVaults({ list })
     watchCloudVaults(() => runInBackground(cloud.refresh(), reportFailure), ports)
 

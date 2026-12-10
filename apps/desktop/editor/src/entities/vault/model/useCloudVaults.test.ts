@@ -13,6 +13,32 @@ const createClient = (
   openRemoteVault: vi.fn<RemoteVaultClient['openRemoteVault']>(),
 })
 
+describe('createRemoteVaults', () => {
+  it('answers a refused listing as a failure with the reason of the provider', async () => {
+    const remote = createRemoteVaults(
+      createClient(async () => ({
+        ok: false,
+        error: { error: 'unavailable', message: 'This device was removed from the account.' },
+      })),
+    )
+
+    expect(await remote.list()).toStrictEqual({
+      ok: false,
+      error: 'This device was removed from the account.',
+    })
+  })
+
+  it('answers no cloud vaults, without a failure, when the call itself fails', async () => {
+    const remote = createRemoteVaults(
+      createClient(async () => {
+        throw new Error('connection reset')
+      }),
+    )
+
+    expect(await remote.list()).toStrictEqual({ ok: true, value: [] })
+  })
+})
+
 describe('useCloudVaults', () => {
   it('keeps the reason the provider gives for not listing the cloud vaults', async () => {
     const cloud = useCloudVaults(
