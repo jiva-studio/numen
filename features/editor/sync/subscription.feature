@@ -36,6 +36,13 @@ Feature: Numen Sync subscription
       And the page does not offer to buy the subscription
 
     @stand
+    Scenario: A deleted identity takes its subscription off the page
+      Given the person buys the plan "Basic"
+      When the person deletes the identity from this device
+      Then the page shows no subscription
+      And the person is told "Create an identity in the card above to start."
+
+    @stand
     Scenario: The page tells when the server is away
       Given the sync server stops
       And the person opens the page "Identity and licenses"

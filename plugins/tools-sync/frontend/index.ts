@@ -259,7 +259,7 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
     component: createSubscriptionView(
       plugin,
       host,
-      accountClient,
+      { client: accountClient, hasIdentity: () => status.change.value?.status.hasIdentity },
       createSettingsOpener(host, { plugin: plugin.identity.id }),
     ),
   })

@@ -6,13 +6,19 @@ import SubscriptionCard from './SubscriptionCard.vue'
 
 const MOBILE_TARGET = 'mobile.app'
 
+/** The account of the card: its client, and whether this device has an identity as the status of the sync says it. */
+interface CardAccount {
+  readonly client: AccountClient
+  readonly hasIdentity: () => boolean | undefined
+}
+
 export function createSubscriptionView(
   plugin: {
     readonly settings: PluginSettings
     readonly identity: Pick<PluginIdentity, 'openExternal' | 'legal' | 'target'>
   },
   host: { readonly ui: PluginUi },
-  accountClient: AccountClient,
+  account: CardAccount,
   openSettings?: (() => void) | undefined,
 ) {
   const saveFile = createSaveFile(host.ui.dialogs)
@@ -25,7 +31,8 @@ export function createSubscriptionView(
         isPurchaseBlocked: plugin.identity.target === MOBILE_TARGET,
         legal: plugin.identity.legal,
         settings: plugin.settings,
-        accountClient,
+        accountClient: account.client,
+        hasIdentity: account.hasIdentity,
         saveFile,
         openSettings,
       }),

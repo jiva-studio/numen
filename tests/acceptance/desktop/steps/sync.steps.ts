@@ -159,6 +159,10 @@ Then('the page offers to buy the subscription', async ({ person }) => {
   await person.subscription.expectOffer(true)
 })
 
+Then('the page shows no subscription', async ({ person }) => {
+  await person.subscription.expectNoSubscription()
+})
+
 Then('the page does not offer to buy the subscription', async ({ person }) => {
   await person.subscription.expectOffer(false)
 })

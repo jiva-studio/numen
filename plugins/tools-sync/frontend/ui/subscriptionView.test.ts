@@ -24,7 +24,7 @@ describe('createSubscriptionView', () => {
         },
       },
       host,
-      accountClient,
+      { client: accountClient, hasIdentity: () => true },
     )
 
     expect(View.name).toBe('SubscriptionView')
