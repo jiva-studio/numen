@@ -148,7 +148,7 @@ const CHECKED = { set: 'true', mixed: 'mixed', unset: 'false' } as const
 
   border-radius: var(--corner);
   background: var(--numen-highlight);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .palette__dot {

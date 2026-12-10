@@ -25,7 +25,7 @@
 
 .update-popover .update-popover__title {
   font-size: var(--numen-text-2);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .update-popover .update-popover__close-btn {
@@ -49,7 +49,7 @@
 .update-popover .update-popover__desc {
   margin: 0;
   font-size: var(--numen-text-2);
-  line-height: 1.35;
+  line-height: var(--numen-line-height);
 }
 
 .update-popover .update-popover__release {

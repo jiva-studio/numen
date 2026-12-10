@@ -163,7 +163,7 @@
   display: grid;
   place-items: center;
   font-size: var(--numen-chrome-text-2);
-  line-height: 1;
+  line-height: var(--numen-line-height-none);
 }
 
 /* The emoji of the open vault in the title, set apart from the name after it. */

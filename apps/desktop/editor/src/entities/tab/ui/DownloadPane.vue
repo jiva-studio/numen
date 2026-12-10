@@ -77,7 +77,7 @@ const caption = computed(() => [view.value.title, view.value.size].filter(Boolea
 .download-pane__title {
   margin: 0;
   font-size: var(--numen-text-4);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
   color: var(--numen-ink);
   overflow-wrap: anywhere;
 }
@@ -86,7 +86,7 @@ const caption = computed(() => [view.value.title, view.value.size].filter(Boolea
   margin: 0;
   color: var(--numen-hushed);
   font-size: var(--numen-text-2);
-  line-height: 1.4;
+  line-height: var(--numen-line-height);
   overflow-wrap: anywhere;
 }
 </style>

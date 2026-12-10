@@ -152,7 +152,7 @@ function onBuy(): void {
   background: none;
   color: var(--numen-hushed);
   font: inherit;
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
   cursor: pointer;
   transition:
     background-color var(--numen-motion-hover),
@@ -176,7 +176,7 @@ function onBuy(): void {
   background: color-mix(in oklab, var(--numen-positive) 15%, transparent);
   color: var(--numen-positive);
   font-size: var(--numen-text-1);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .plan-note {
@@ -235,7 +235,7 @@ function onBuy(): void {
   background: color-mix(in oklab, var(--numen-raised), var(--numen-ink) 10%);
   color: var(--numen-ink);
   font-size: var(--numen-text-1);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
   white-space: nowrap;
   transform: translate(-50%, -50%);
 }
@@ -249,9 +249,9 @@ function onBuy(): void {
 .plan-tile__size {
   margin-block-end: var(--numen-inset-wide);
   font-size: var(--numen-text-4);
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.01em;
+  font-weight: var(--numen-weight-semibold);
+  line-height: var(--numen-line-height-tight);
+  letter-spacing: var(--numen-tracking-tight);
 }
 
 .plan-tile__fits {
@@ -278,7 +278,7 @@ function onBuy(): void {
 
 .plan-tile__price {
   font-size: var(--numen-text-3);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 
@@ -286,7 +286,7 @@ function onBuy(): void {
 .plan-tile__billed {
   color: var(--numen-hushed);
   font-size: var(--numen-text-2);
-  font-weight: 400;
+  font-weight: var(--numen-weight-regular);
 }
 
 .plan-buy {
@@ -323,7 +323,7 @@ function onBuy(): void {
 
 .plan-included__name {
   display: block;
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
 }
 
 .plan-included__text {

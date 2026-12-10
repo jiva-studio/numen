@@ -61,7 +61,7 @@ const tip = useTooltip()
   /* Scales the mono face to the x-height of the interface face beside it. */
   font-size-adjust: 0.5;
   font-variant-ligatures: none;
-  letter-spacing: 0;
+  letter-spacing: normal;
   user-select: text;
 }
 

@@ -126,8 +126,8 @@ body > main {
   gap: 0.7rem;
   font-family: var(--font-display);
   font-size: 1.25rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  font-weight: var(--numen-weight-heavy);
+  letter-spacing: var(--numen-tracking-tighter);
 }
 
 .brand-logo {
@@ -147,17 +147,17 @@ body > main {
 
 .brand-name {
   font-size: 1.35rem;
-  line-height: 0.9;
-  letter-spacing: -0.03em;
+  line-height: var(--numen-line-height-none);
+  letter-spacing: var(--numen-tracking-tighter);
 }
 
 .brand-sub {
   white-space: nowrap;
   font-family: var(--font-body);
   font-size: 0.6rem;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0.05em;
+  font-weight: var(--numen-weight-bold);
+  line-height: var(--numen-line-height-none);
+  letter-spacing: var(--numen-caps-tracking);
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -173,7 +173,7 @@ body > footer .brand-logo {
   align-items: center;
   gap: 0.25rem;
   font-size: 0.9rem;
-  font-weight: 700;
+  font-weight: var(--numen-weight-bold);
 }
 
 .site-header nav > a,
@@ -184,7 +184,7 @@ body > footer .brand-logo {
   height: 2.4rem;
   padding: 0 0.8rem;
   border-radius: 0.5rem;
-  letter-spacing: 0.01em;
+  letter-spacing: var(--numen-tracking-wide);
   opacity: 0.78;
   transition:
     opacity 0.15s,
@@ -232,8 +232,8 @@ body > footer .brand-logo {
   background: var(--paper);
   border-bottom: 1px solid var(--border-strong);
   box-shadow: var(--panel-shadow);
-  font-weight: 400;
-  letter-spacing: 0;
+  font-weight: var(--numen-weight-regular);
+  letter-spacing: normal;
 }
 
 .mega[hidden] {
@@ -308,14 +308,14 @@ a.mega-card:hover {
   align-items: center;
   gap: 0.5rem;
   font-size: 0.95rem;
-  line-height: 1.3;
-  font-weight: 800;
+  line-height: var(--numen-line-height-snug);
+  font-weight: var(--numen-weight-heavy);
   color: var(--ink);
 }
 
 .mega-card__text {
   font-size: 0.82rem;
-  line-height: 1.45;
+  line-height: var(--numen-line-height-relaxed);
   color: var(--muted);
 }
 
@@ -337,9 +337,9 @@ a.mega-card:hover {
   border-radius: 999px;
   background: var(--chip);
   font-size: 0.58rem;
-  line-height: 1.4;
-  font-weight: 800;
-  letter-spacing: 0.06em;
+  line-height: var(--numen-line-height);
+  font-weight: var(--numen-weight-heavy);
+  letter-spacing: var(--numen-caps-tracking);
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -399,7 +399,7 @@ a.mega-card:hover {
 
 .mega-plugin__copy span {
   font-size: 0.78rem;
-  line-height: 1.35;
+  line-height: var(--numen-line-height);
   color: var(--muted);
 }
 
@@ -407,7 +407,7 @@ a.mega-card:hover {
   display: inline-flex;
   padding: 0.6rem 0 0;
   font-size: 0.85rem;
-  font-weight: 800;
+  font-weight: var(--numen-weight-heavy);
   color: var(--rust);
 }
 
@@ -482,7 +482,7 @@ a.mega-card:hover {
   align-items: center;
   min-height: 2.75rem;
   font-size: 1rem;
-  font-weight: 700;
+  font-weight: var(--numen-weight-bold);
 }
 
 .mobile-nav hr {
@@ -576,7 +576,7 @@ a.mega-card:hover {
   border-radius: 0.5rem;
   background: var(--lime);
   color: var(--btn-ink);
-  font-weight: 800;
+  font-weight: var(--numen-weight-heavy);
   font-size: 0.95rem;
   cursor: pointer;
   box-shadow: 0.3rem 0.3rem var(--lime-shadow);
@@ -611,7 +611,7 @@ a.mega-card:hover {
   border-radius: 0.5rem;
   background: var(--card-bg);
   color: var(--ink);
-  font-weight: 800;
+  font-weight: var(--numen-weight-heavy);
   font-size: 0.95rem;
   cursor: pointer;
   box-shadow: 0.3rem 0.3rem var(--border-strong);
@@ -679,8 +679,8 @@ a.mega-card:hover {
 .section-kicker {
   margin: 0 0 0.9rem;
   font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
+  font-weight: var(--numen-weight-heavy);
+  letter-spacing: var(--numen-tracking-widest);
   text-transform: uppercase;
 }
 
@@ -700,9 +700,9 @@ a.mega-card:hover {
   margin-bottom: 1.1rem;
   font-family: var(--font-display);
   font-size: clamp(2.9rem, 4.8vw, 4.5rem);
-  font-weight: 800;
-  line-height: 0.97;
-  letter-spacing: -0.045em;
+  font-weight: var(--numen-weight-heavy);
+  line-height: var(--numen-line-height-none);
+  letter-spacing: var(--numen-tracking-display);
 }
 
 /* avoid-ai-design-ignore: SD5 */
@@ -716,7 +716,7 @@ a.mega-card:hover {
   margin-bottom: 0;
   color: var(--muted);
   font-size: 1.1rem;
-  line-height: 1.56;
+  line-height: var(--numen-line-height-relaxed);
 }
 
 .hero-actions {
@@ -766,7 +766,7 @@ a.mega-card:hover {
   border-radius: 0.45rem 0.45rem 0 0;
   font-family: var(--font-mono);
   font-size: 0.7rem;
-  line-height: 1.2;
+  line-height: var(--numen-line-height-snug);
 }
 
 .window-lights {
@@ -798,13 +798,13 @@ a.mega-card:hover {
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--numen-tracking-wide);
   color: var(--muted);
 }
 
 .window-titlebar__title strong {
   color: var(--ink);
-  font-weight: 700;
+  font-weight: var(--numen-weight-bold);
 }
 
 .flashcards-pair {
@@ -831,16 +831,16 @@ a.mega-card:hover {
   margin-bottom: 0.9rem;
   font-family: var(--font-display);
   font-size: clamp(2.1rem, 3.6vw, 3.25rem);
-  font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.04em;
+  font-weight: var(--numen-weight-heavy);
+  line-height: var(--numen-line-height-tight);
+  letter-spacing: var(--numen-tracking-display);
 }
 
 .section-head p {
   margin: 0;
   color: var(--muted);
   font-size: 1.05rem;
-  line-height: 1.6;
+  line-height: var(--numen-line-height-loose);
 }
 
 /* ------ Band 1: Forest/Umber Band (Editorial Split + 2x2 Architectural Grid) ---- */
@@ -864,16 +864,16 @@ a.mega-card:hover {
   margin-bottom: 0.9rem;
   font-family: var(--font-display);
   font-size: clamp(2.1rem, 3.6vw, 3.25rem);
-  font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.04em;
+  font-weight: var(--numen-weight-heavy);
+  line-height: var(--numen-line-height-tight);
+  letter-spacing: var(--numen-tracking-display);
 }
 
 .problem-copy p {
   margin: 0;
   color: var(--on-forest-muted);
   font-size: 1.05rem;
-  line-height: 1.65;
+  line-height: var(--numen-line-height-loose);
 }
 
 /* ------------------- Deep Dark Download Section (#get) -------------------- */
@@ -897,16 +897,16 @@ a.mega-card:hover {
   margin-bottom: 0.9rem;
   font-family: var(--font-display);
   font-size: clamp(2.1rem, 3.6vw, 3.25rem);
-  font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.04em;
+  font-weight: var(--numen-weight-heavy);
+  line-height: var(--numen-line-height-tight);
+  letter-spacing: var(--numen-tracking-display);
 }
 
 .evidence-copy > p:not(.section-kicker) {
   margin: 0;
   color: var(--on-deep-muted);
   font-size: 1rem;
-  line-height: 1.6;
+  line-height: var(--numen-line-height-loose);
 }
 
 .resource-action {
@@ -934,8 +934,8 @@ a.mega-card:hover {
 .builds thead th {
   border-top: 0;
   font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
+  font-weight: var(--numen-weight-heavy);
+  letter-spacing: var(--numen-caps-tracking);
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -958,7 +958,7 @@ a.mega-card:hover {
   width: 28%;
   font-family: var(--font-display);
   font-size: 1.05rem;
-  font-weight: 800;
+  font-weight: var(--numen-weight-heavy);
   white-space: nowrap;
 }
 
@@ -992,7 +992,7 @@ a.mega-card:hover {
 }
 
 .builds__link b {
-  font-weight: 800;
+  font-weight: var(--numen-weight-heavy);
 }
 
 .builds__link span {
@@ -1006,7 +1006,7 @@ a.mega-card:hover {
 }
 
 .builds__soon {
-  font-weight: 400;
+  font-weight: var(--numen-weight-regular);
   color: var(--muted);
 }
 
@@ -1024,7 +1024,7 @@ a.mega-card:hover {
 
 .version-note {
   margin: 0;
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .channels {
@@ -1040,7 +1040,7 @@ a.mega-card:hover {
   background: none;
   color: var(--muted);
   font: inherit;
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
   cursor: pointer;
 }
 
@@ -1074,8 +1074,8 @@ a.mega-card:hover {
   border-left: 1px solid var(--border);
   list-style: none;
   font-size: 0.8125rem;
-  font-weight: 600;
-  line-height: 1.35;
+  font-weight: var(--numen-weight-semibold);
+  line-height: var(--numen-line-height);
   color: var(--muted);
 }
 
@@ -1132,7 +1132,7 @@ a.mega-card:hover {
 .band-more {
   display: inline-flex;
   margin-top: 1.5rem;
-  font-weight: 800;
+  font-weight: var(--numen-weight-heavy);
   color: var(--rust);
 }
 
@@ -1170,9 +1170,9 @@ a.mega-card:hover {
   margin: 0.4rem 0 1rem;
   font-family: var(--font-display);
   font-size: clamp(1.6rem, 2.6vw, 2.2rem);
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-  font-weight: 800;
+  line-height: var(--numen-line-height-tight);
+  letter-spacing: var(--numen-tracking-tighter);
+  font-weight: var(--numen-weight-heavy);
   text-wrap: balance;
 }
 
@@ -1180,7 +1180,7 @@ a.mega-card:hover {
   margin: 0 0 1.4rem;
   color: var(--muted);
   font-size: 1.05rem;
-  line-height: 1.6;
+  line-height: var(--numen-line-height-loose);
 }
 
 .feature__list {
@@ -1196,7 +1196,7 @@ a.mega-card:hover {
   display: flex;
   gap: 0.65rem;
   align-items: flex-start;
-  line-height: 1.45;
+  line-height: var(--numen-line-height-relaxed);
 }
 
 .feature__list svg {
@@ -1263,7 +1263,7 @@ a.mega-card:hover {
 .trust-list p {
   margin: 0;
   font-size: 0.92rem;
-  line-height: 1.55;
+  line-height: var(--numen-line-height-relaxed);
   color: var(--on-deep-muted);
 }
 
@@ -1312,13 +1312,13 @@ a.mega-card:hover {
 .icon-card p {
   margin: 0;
   font-size: 0.92rem;
-  line-height: 1.55;
+  line-height: var(--numen-line-height-relaxed);
   color: var(--muted);
 }
 
 /* ------------------------- Plugin wall ------------------------- */
 .text-link {
-  font-weight: 800;
+  font-weight: var(--numen-weight-heavy);
   color: var(--rust);
   white-space: nowrap;
 }
@@ -1372,7 +1372,7 @@ a.mega-card:hover {
   grid-area: name;
   overflow: hidden;
   font-size: 0.95rem;
-  font-weight: 700;
+  font-weight: var(--numen-weight-bold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1391,7 +1391,7 @@ a.mega-card:hover {
   display: -webkit-box;
   overflow: hidden;
   font-size: 0.85rem;
-  line-height: 1.45;
+  line-height: var(--numen-line-height-relaxed);
   color: var(--muted);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1428,7 +1428,7 @@ h2 {
   justify-content: space-between;
   gap: 1rem;
   padding: 1.15rem 0;
-  font-weight: 800;
+  font-weight: var(--numen-weight-heavy);
   font-size: 1.05rem;
   cursor: pointer;
   list-style: none;
@@ -1441,7 +1441,7 @@ h2 {
 .faq summary::after {
   content: '+';
   font-size: 1.3rem;
-  line-height: 1;
+  line-height: var(--numen-line-height-none);
   color: var(--muted);
 }
 
@@ -1453,7 +1453,7 @@ h2 {
   margin: 0 0 1.15rem;
   max-width: 42rem;
   color: var(--muted);
-  line-height: 1.6;
+  line-height: var(--numen-line-height-loose);
 }
 
 /* ---------------------------- Pricing ---------------------------- */
@@ -1492,8 +1492,8 @@ h2 {
   background: var(--sage);
   color: var(--muted);
   font-size: 1rem;
-  font-weight: 800;
-  line-height: 1.4;
+  font-weight: var(--numen-weight-heavy);
+  line-height: var(--numen-line-height);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -1511,7 +1511,7 @@ h2 {
 .pricing__period-option small {
   color: var(--rust);
   font-size: 0.8rem;
-  font-weight: 800;
+  font-weight: var(--numen-weight-heavy);
 }
 
 .pricing__period-choice,
@@ -1565,21 +1565,21 @@ h2 {
 .pricing__size {
   margin: 0;
   font-size: 1.5rem;
-  font-weight: 800;
-  line-height: 1.15;
+  font-weight: var(--numen-weight-heavy);
+  line-height: var(--numen-line-height-tight);
 }
 
 .pricing__size span {
   margin-left: 0.3rem;
   font-size: 1rem;
-  font-weight: 700;
+  font-weight: var(--numen-weight-bold);
   color: var(--muted);
 }
 
 .pricing__fits {
   margin: 0;
   font-size: 0.85rem;
-  line-height: 1.35;
+  line-height: var(--numen-line-height);
   color: var(--muted);
 }
 
@@ -1595,8 +1595,8 @@ h2 {
 
 .pricing__price {
   font-size: 0.9rem;
-  font-weight: 700;
-  line-height: 1.15;
+  font-weight: var(--numen-weight-bold);
+  line-height: var(--numen-line-height-tight);
   white-space: nowrap;
   color: var(--muted);
 }
@@ -1604,13 +1604,13 @@ h2 {
 .pricing__price b {
   margin-right: 0.25rem;
   font-size: 1.5rem;
-  font-weight: 800;
+  font-weight: var(--numen-weight-heavy);
   color: var(--ink);
 }
 
 .pricing__billed {
   font-size: 0.8rem;
-  line-height: 1.35;
+  line-height: var(--numen-line-height);
   white-space: nowrap;
   color: var(--muted);
 }
@@ -1642,13 +1642,13 @@ h2 {
 .pricing__list h3 {
   margin: 0;
   font-size: 0.98rem;
-  font-weight: 800;
+  font-weight: var(--numen-weight-heavy);
 }
 
 .pricing__list p {
   margin: 0;
   font-size: 0.875rem;
-  line-height: 1.35;
+  line-height: var(--numen-line-height);
   color: var(--muted);
 }
 
@@ -1703,17 +1703,17 @@ h2 {
 
 .pricing__buy-text {
   display: grid;
-  line-height: 1.2;
+  line-height: var(--numen-line-height-snug);
 }
 
 .pricing__buy-text b {
   font-size: 0.95rem;
-  font-weight: 800;
+  font-weight: var(--numen-weight-heavy);
 }
 
 .pricing__buy-text span {
   font-size: 0.78rem;
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
   white-space: nowrap;
   opacity: 0.85;
 }
@@ -1724,7 +1724,7 @@ h2 {
   gap: 0.2rem;
   min-width: 0;
   font-size: 0.9rem;
-  line-height: 1.4;
+  line-height: var(--numen-line-height);
 }
 
 .pricing__buy p {
@@ -1759,7 +1759,7 @@ h2 {
   .pricing__list h3 {
     position: relative;
     padding-left: 1.6rem;
-    font-weight: 700;
+    font-weight: var(--numen-weight-bold);
   }
 
   .pricing__list h3::before {
@@ -1867,7 +1867,7 @@ h2 {
   gap: 0.7rem;
   margin: 0 0 0.6rem;
   font-size: 1.25rem;
-  font-weight: 800;
+  font-weight: var(--numen-weight-heavy);
 }
 
 .how__copy svg,
@@ -1886,7 +1886,7 @@ h2 {
 .how__terms p {
   margin: 0;
   font-size: 0.95rem;
-  line-height: 1.6;
+  line-height: var(--numen-line-height-loose);
   color: var(--muted);
 }
 
@@ -1943,7 +1943,7 @@ h2 {
 
 .how__path li > span:last-child {
   font-size: 0.85rem;
-  line-height: 1.4;
+  line-height: var(--numen-line-height);
   color: var(--muted);
 }
 
@@ -1986,7 +1986,7 @@ body > footer {
   margin: 0;
   color: var(--footer-muted);
   font-size: 0.875rem;
-  line-height: 1.5;
+  line-height: var(--numen-line-height-relaxed);
 }
 
 .footer-links {
@@ -2006,14 +2006,14 @@ body > footer {
   margin: 0 0 0.25rem;
   color: var(--footer-muted);
   font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
+  font-weight: var(--numen-weight-heavy);
+  letter-spacing: var(--numen-caps-tracking);
   text-transform: uppercase;
 }
 
 .footer-links a {
   font-size: 0.9rem;
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .footer-bottom {
@@ -2025,7 +2025,7 @@ body > footer {
 
 .footer-bottom a {
   color: var(--on-accent);
-  font-weight: 700;
+  font-weight: var(--numen-weight-bold);
 }
 
 body > footer a:hover {
@@ -2185,13 +2185,13 @@ body > footer a:hover {
   max-width: 44rem;
   margin: 0 auto;
   font-size: 0.9375rem;
-  line-height: 1.7;
+  line-height: var(--numen-line-height-loose);
 }
 
 .legal__text h1 {
   margin: 0 0 0.5rem;
   font-size: clamp(1.75rem, 3vw, 2.25rem);
-  line-height: 1.15;
+  line-height: var(--numen-line-height-tight);
   text-wrap: balance;
 }
 
@@ -2204,7 +2204,7 @@ body > footer a:hover {
 .legal__text h2 {
   margin: 2rem 0 0.6rem;
   font-size: 1.05rem;
-  font-weight: 700;
+  font-weight: var(--numen-weight-bold);
 }
 
 .legal__text p,
@@ -2222,7 +2222,7 @@ body > footer a:hover {
   width: 3rem;
   margin-right: -0.3em;
   text-indent: 0;
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
   color: var(--muted);
 }
 
@@ -2279,9 +2279,9 @@ body > footer a:hover {
   background: color-mix(in srgb, var(--deep) 88%, transparent);
   color: var(--on-accent);
   font-size: 0.9rem;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.01em;
+  font-weight: var(--numen-weight-bold);
+  line-height: var(--numen-line-height-none);
+  letter-spacing: var(--numen-tracking-tight);
   box-shadow: var(--lightbox-shadow);
   backdrop-filter: blur(10px);
   transition:

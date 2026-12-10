@@ -49,7 +49,7 @@ function onChange(): void {
 
 .key-file-option__title {
   grid-column: 2;
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
 }
 
 .key-file-option__detail {

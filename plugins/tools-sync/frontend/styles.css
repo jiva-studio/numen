@@ -95,7 +95,7 @@
 
 .sync-indicator__popover .sync-indicator__title {
   font-size: var(--numen-text-2);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
   color: var(--numen-ink);
 }
 

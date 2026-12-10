@@ -118,7 +118,7 @@ function onClose(): void {
 .license-buy__provider {
   grid-column: 1;
   font-size: var(--numen-text-2);
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
 }
 
 .license-buy__methods {

@@ -116,7 +116,7 @@ function onDelete(): void {
 .connection-dialog__label {
   color: var(--numen-hushed);
   font-size: var(--numen-text-2);
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
 }
 
 .connection-dialog__hint,

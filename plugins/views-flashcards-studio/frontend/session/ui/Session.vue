@@ -140,7 +140,7 @@ const buildChord = (letter: string) => getKeyChord(letter, nav.userAgent)
 
 .session__deck {
   color: var(--numen-ink);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 /* A pill in the same row as the one that counts what is waiting, so it is the

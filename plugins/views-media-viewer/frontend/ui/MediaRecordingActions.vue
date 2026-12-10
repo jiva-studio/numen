@@ -98,7 +98,7 @@ function onAction(type: RecordAction) {
   gap: var(--btn-gap);
   padding: var(--btn-padding-block) var(--btn-padding-inline);
   font-size: var(--btn-font-size);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
   border-radius: var(--numen-radius);
   border: none;
   cursor: pointer;

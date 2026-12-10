@@ -81,7 +81,7 @@ defineEmits<{
   margin-inline-end: var(--lean);
   font-family: ui-serif, Georgia, 'Times New Roman', serif;
   font-size: var(--numen-display-size);
-  font-weight: 400;
+  font-weight: var(--numen-weight-regular);
   letter-spacing: var(--tracking);
 }
 

@@ -45,7 +45,7 @@
 
 .plugin-popover .plugin-popover__title {
   font-size: var(--numen-text-2);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
   color: var(--numen-ink);
 }
 
@@ -97,7 +97,7 @@
   align-items: center;
   padding: var(--row-pad-block) var(--row-pad-inline);
   border-radius: var(--numen-radius);
-  line-height: 1.25;
+  line-height: var(--numen-line-height-snug);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -132,7 +132,7 @@
 
 .plugin-popover .plugin-popover__name {
   flex: 0 1 auto;
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .plugin-popover .plugin-popover__tag {

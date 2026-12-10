@@ -146,7 +146,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
 }
 
 .log-row__details {
@@ -206,7 +206,7 @@
 
 .log-row__token--keyword {
   color: var(--numen-syntax-keyword);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .log-row__token--key {

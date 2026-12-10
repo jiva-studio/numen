@@ -56,7 +56,7 @@ defineProps<{ stages: readonly Stage[] }>()
 }
 
 .stage-list__row--active .stage-list__label {
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .stage-list__marker {

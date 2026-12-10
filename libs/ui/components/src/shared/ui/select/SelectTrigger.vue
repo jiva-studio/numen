@@ -71,7 +71,7 @@ const problemTip = useTooltip()
   --lead: 0.125rem;
 
   padding-block: var(--lead);
-  line-height: 1.4;
+  line-height: var(--numen-line-height);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

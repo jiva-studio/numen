@@ -23,7 +23,7 @@
   margin: 0;
   padding-block: var(--numen-inset-wide) 0;
   font-size: var(--numen-text-2);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
   color: var(--numen-ink);
 }
 
@@ -105,7 +105,7 @@
 
 .vault-row__name {
   line-height: var(--numen-line-height);
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
   overflow-wrap: anywhere;
 }
 
@@ -145,7 +145,7 @@
 }
 
 .sync-field__label {
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
 }
 
 .sync-field__line {
@@ -233,7 +233,7 @@
 .share-people__title {
   margin: 0;
   font-size: var(--numen-font-size);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .subscription {
@@ -252,7 +252,7 @@
   background-color: color-mix(in oklab, var(--numen-accent), transparent 82%);
   color: var(--numen-ink);
   font-size: var(--numen-text-1);
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
   white-space: nowrap;
 }
 
@@ -373,7 +373,7 @@
 }
 
 .subscription__name {
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
 }
 
 .subscription__detail {
@@ -409,7 +409,7 @@
 .subscription__save {
   color: var(--numen-positive);
   font-size: var(--numen-text-1);
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
 }
 
 .subscription__cost {
@@ -440,7 +440,7 @@
   background-color: color-mix(in oklab, var(--numen-accent), transparent 82%);
   color: var(--numen-ink);
   font-size: var(--numen-text-1);
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
 }
 
 .subscription__facts {
@@ -527,8 +527,8 @@
   margin: 0;
   font-family: var(--numen-font-mono);
   font-size: var(--numen-text-3);
-  font-weight: 600;
-  letter-spacing: 0.1em;
+  font-weight: var(--numen-weight-semibold);
+  letter-spacing: var(--numen-caps-tracking);
   color: var(--numen-ink);
 }
 
@@ -549,7 +549,7 @@
 }
 
 .sync-row__name {
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
   overflow-wrap: anywhere;
 }
 
@@ -574,7 +574,7 @@
   color: var(--numen-accent);
   font: inherit;
   font-size: var(--numen-font-size);
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
   white-space: nowrap;
   cursor: pointer;
   transition: color var(--numen-motion-hover) var(--numen-easing);

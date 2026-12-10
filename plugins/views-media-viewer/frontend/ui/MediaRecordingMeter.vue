@@ -45,7 +45,7 @@ const props = defineProps<{
   --timer-font-size: 2.5rem;
   --timer-letter-spacing: 0.05em;
   font-size: var(--timer-font-size);
-  font-weight: 700;
+  font-weight: var(--numen-weight-bold);
   font-variant-numeric: tabular-nums;
   letter-spacing: var(--timer-letter-spacing);
   color: var(--numen-ink);

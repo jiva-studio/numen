@@ -40,7 +40,7 @@ const emit = defineEmits<{ (event: 'close'): void }>()
 .dialog__title {
   margin: 0;
   font-size: var(--numen-font-size);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .dialog__close {

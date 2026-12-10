@@ -71,7 +71,7 @@ const getIconStyle = (icon: keyof typeof ICONS) => ({ '--fills': ICONS[icon].fil
   color: var(--numen-ink);
   font-family: var(--numen-font-sans);
   font-size: var(--numen-text-1);
-  line-height: 1;
+  line-height: var(--numen-line-height-none);
 }
 
 /* Lucide draws every icon centred on its own grid, so one box and one middle

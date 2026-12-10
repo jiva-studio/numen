@@ -81,7 +81,7 @@ function onLeaveMore() {
   margin-block-start: var(--numen-node-gap);
   max-inline-size: 100%;
   font-size: var(--numen-text-1);
-  line-height: 1.2;
+  line-height: var(--numen-line-height-snug);
 }
 
 .plex-tags__chip {

@@ -113,7 +113,7 @@ function onBuy(offer: PlanOffer): void {
   background: none;
   color: var(--numen-accent);
   font: inherit;
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
   cursor: pointer;
 }
 

@@ -57,7 +57,7 @@ const emit = defineEmits<{
 .section-heading__title {
   grid-area: 1 / 1;
   font: inherit;
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
 }
 
 /* Hidden mirror pseudo-element matching input text for auto-sizing. */
