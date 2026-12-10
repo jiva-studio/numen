@@ -45,15 +45,10 @@ type Deps struct {
 // The snapshot counts the stream as open only once it sent the heads of the account: a server that sends no hint of the
 // account names no change of it, so the passes keep the interval against it.
 type WatchChanges struct {
-	deps    Deps
-	catalog uint64
-	chain   uint64
-	heads   headsState
-
-	mu         sync.Mutex
-	drops      uint64
-	seenDrops  uint64
-	stopStream context.CancelFunc
+	deps   Deps
+	latest ports.AccountHint
+	heads  headsState
+	drops  chan struct{}
 }
 
 // headsState is whether the stream that is open sent the heads of the account, and whether a stream before it did.
@@ -67,7 +62,8 @@ const (
 
 // NewWatchChanges returns the use case over deps.
 func NewWatchChanges(deps Deps) *WatchChanges {
-	return &WatchChanges{deps: deps, catalog: 0, chain: 0, heads: firstHeadsUnread, mu: sync.Mutex{}, drops: 0, seenDrops: 0, stopStream: nil}
+	var none ports.AccountHint
+	return &WatchChanges{deps: deps, latest: none, heads: firstHeadsUnread, drops: make(chan struct{}, 1)}
 }
 
 // Execute opens the stream, wakes the vaults it names and opens it again after each end, until ctx ends. An open
@@ -130,8 +126,11 @@ func (u *WatchChanges) pickWait(d time.Duration) time.Duration {
 }
 
 func (u *WatchChanges) runOnce(ctx context.Context) (openErr, closeErr error) {
-	ctx, stop := u.startStream(ctx)
-	defer u.stopCurrentStream(stop)
+	select {
+	case <-u.drops:
+		u.dropHeads()
+	default:
+	}
 	watch, err := u.deps.Hints.Watch(ctx)
 	if err != nil {
 		return err, nil
@@ -169,6 +168,9 @@ func (u *WatchChanges) read(ctx context.Context, watch ports.Watch) {
 		case <-ctx.Done():
 			return
 		case <-silence.fired:
+			return
+		case <-u.drops:
+			u.dropHeads()
 			return
 		case got := <-events:
 			if got.err != nil {
@@ -251,8 +253,8 @@ func (u *WatchChanges) applyAccount(hint ports.AccountHint) {
 		u.deps.Snapshot.OpenStream()
 	}
 	u.deps.Snapshot.ApplyAccount(hint)
-	isCatalogGrown, isChainGrown := hint.CatalogVersion > u.catalog, hint.ChainLength > u.chain
-	u.catalog, u.chain = max(u.catalog, hint.CatalogVersion), max(u.chain, hint.ChainLength)
+	isCatalogGrown, isChainGrown := hint.CatalogVersion > u.latest.CatalogVersion, hint.ChainLength > u.latest.ChainLength
+	u.latest.CatalogVersion, u.latest.ChainLength = max(u.latest.CatalogVersion, hint.CatalogVersion), max(u.latest.ChainLength, hint.ChainLength)
 	if isChainGrown {
 		u.deps.Chain.WakeChain()
 	}
@@ -267,29 +269,13 @@ func (u *WatchChanges) applyAccount(hint ports.AccountHint) {
 // DropAccount closes the stream that is open, for an identity that is gone or belongs to another account. The next stream
 // opens with the session of the identity and its heads count as the first ones.
 func (u *WatchChanges) DropAccount() {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	u.drops++
-	if u.stopStream != nil {
-		u.stopStream()
+	select {
+	case u.drops <- struct{}{}:
+	default:
 	}
 }
 
-func (u *WatchChanges) startStream(ctx context.Context) (context.Context, context.CancelFunc) {
-	streamCtx, stop := context.WithCancel(ctx)
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	if u.drops != u.seenDrops {
-		u.seenDrops = u.drops
-		u.catalog, u.chain, u.heads = 0, 0, firstHeadsUnread
-	}
-	u.stopStream = stop
-	return streamCtx, stop
-}
-
-func (u *WatchChanges) stopCurrentStream(stop context.CancelFunc) {
-	stop()
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	u.stopStream = nil
+func (u *WatchChanges) dropHeads() {
+	var none ports.AccountHint
+	u.latest, u.heads = none, firstHeadsUnread
 }

@@ -44,8 +44,8 @@ func (g Session) NewChoosingKeep(met *contact.Contact) (*session.Keep, *signin.S
 	return keep, signIn, syncchoice.NewChoose(syncchoice.Deps{Identity: g.Identity, Choice: g.Choices, Wake: keep.Wake})
 }
 
-// NewIdentityCheck returns the identity of this device that drops what the holders keep once the identity is gone or
-// belongs to another account.
+// NewIdentityCheck returns the identity of this device that drops what the holders keep once the device holds no identity
+// or an identity of another account.
 func (g Session) NewIdentityCheck(holders ...accountcheck.Holder) *accountcheck.Identity {
 	return accountcheck.NewIdentity(g.Identity, holders...)
 }

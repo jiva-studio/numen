@@ -846,3 +846,21 @@ func TestWakeFor_WakesEveryVaultOnceAtTheHeadsOfAStreamThatOpensAgain(t *testing
 		t.Errorf("wakes of every vault = %d, at once %d; want 1 for the grown heads, then 1 at once for the stream that opened again", waker.all, waker.allNow)
 	}
 }
+
+func TestRunOnce_CountsTheHeadsOfTheNextStreamAsTheFirstOnesAfterTheAccountIsDropped(t *testing.T) {
+	t.Parallel()
+	waker, chain, refused := &stubWaker{}, &stubChain{}, errors.New("open refused")
+	u := NewWatchChanges(Deps{Waker: waker, Snapshot: &stubSnapshot{}, Chain: chain,
+		Hints: stubHints{watch: func(context.Context) (ports.Watch, error) { return nil, refused }}})
+	u.wakeFor(t.Context(), ports.HintEvent{Account: &ports.AccountHint{CatalogVersion: 9, ChainLength: 5}})
+
+	u.DropAccount()
+	if openErr, closeErr := u.runOnce(t.Context()); !errors.Is(openErr, refused) || closeErr != nil {
+		t.Fatalf("runOnce = (%v, %v), want the refused open and no close", openErr, closeErr)
+	}
+	u.wakeFor(t.Context(), ports.HintEvent{Account: &ports.AccountHint{CatalogVersion: 2, ChainLength: 1}})
+
+	if waker.all != 2 || waker.allNow != 0 || chain.wakes != 2 {
+		t.Errorf("wakes of every vault = %d, at once %d, of the chain = %d; want 2, 0 and 2: the heads of the next account grew from none", waker.all, waker.allNow, chain.wakes)
+	}
+}

@@ -4,7 +4,6 @@ package signin
 import (
 	"context"
 	"errors"
-	"fmt"
 	"sync"
 	"time"
 
@@ -17,8 +16,6 @@ const (
 	signInTimeout     = 2 * time.Minute
 	challengeLifetime = 60 * time.Second
 )
-
-var errAccountDropped = errors.New("the account was dropped during the sign-in")
 
 // Identity is the identity of this device, which the host keeps.
 type Identity interface {
@@ -65,17 +62,15 @@ type Deps struct {
 type SignIn struct {
 	deps Deps
 
-	mu        sync.Mutex
-	token     string
-	deletions uint64
-	drops     uint64
-	signIns   *Count
-	running   sessionCall
+	mu      sync.Mutex
+	state   domain.TokenState
+	signIns *Count
+	running sessionCall
 }
 
 // NewSignIn returns the sign-in over the dependencies.
 func NewSignIn(deps Deps) *SignIn {
-	return &SignIn{deps: deps, mu: sync.Mutex{}, token: "", deletions: 0, drops: 0, signIns: NewCount(), running: nil}
+	return &SignIn{deps: deps, mu: sync.Mutex{}, state: domain.TokenState{}, signIns: NewCount(), running: nil}
 }
 
 // Execute signs in, or joins the sign-in that runs, and returns its session. Before the person chose Numen Sync on this
@@ -97,14 +92,14 @@ func (s *SignIn) join(ctx context.Context) (domain.Session, error) {
 }
 
 func isChosenSince(ctx context.Context, s *SignIn, err error) bool {
-	return errors.Is(err, domain.ErrSyncNotChosen) && s.checkChoice(ctx) == nil
+	return errors.Is(err, domain.ErrSyncNotChosen) && checkChoice(ctx, s.deps.Choice) == nil
 }
 
 // Refresh signs in again after a call that sent the failed token was refused, as Execute does. It returns at once when the
 // session changed since.
 func (s *SignIn) Refresh(ctx context.Context, failed string) error {
 	s.mu.Lock()
-	if s.token != "" && s.token != failed {
+	if token := s.state.GetToken(); token != "" && token != failed {
 		s.mu.Unlock()
 		return nil
 	}
@@ -129,7 +124,7 @@ func (s *SignIn) run(ctx context.Context) (domain.Session, error) {
 	ctx, cancel := context.WithTimeout(ctx, signInTimeout)
 	defer cancel()
 	current, err := s.open(ctx)
-	if errors.Is(err, errAccountDropped) {
+	if errors.Is(err, domain.ErrAccountDropped) {
 		return s.open(ctx)
 	}
 	return current, err
@@ -139,7 +134,7 @@ func (s *SignIn) run(ctx context.Context) (domain.Session, error) {
 func (s *SignIn) IsDeleted() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.deletions > 0
+	return s.state.IsDeleted()
 }
 
 // SetDeleted records that this device deleted the cloud data of the account, and drops the token of the session the
@@ -147,16 +142,14 @@ func (s *SignIn) IsDeleted() bool {
 func (s *SignIn) SetDeleted() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.token = ""
-	s.deletions++
+	s.state.SetDeleted()
 }
 
 // DropAccount drops the token of the session, for an identity that is gone or belongs to another account.
 func (s *SignIn) DropAccount() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.token = ""
-	s.drops++
+	s.state.DropAccount()
 }
 
 // GetSignIns returns the count the watch of changes waits on after the server refuses its open for want of a session.
@@ -170,7 +163,7 @@ func (s *SignIn) GetSignIns() *Count {
 func (s *SignIn) GetToken() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.token
+	return s.state.GetToken()
 }
 
 func (s *SignIn) open(ctx context.Context) (domain.Session, error) {
@@ -187,7 +180,7 @@ func (s *SignIn) open(ctx context.Context) (domain.Session, error) {
 
 func (s *SignIn) signInOnce(ctx context.Context) (domain.Session, error) {
 	s.mu.Lock()
-	deletions, drops := s.deletions, s.drops
+	initial := s.state
 	s.mu.Unlock()
 	identityCtx, cancelIdentity := context.WithTimeout(ctx, hostCallTimeout)
 	public, err := s.deps.Identity.GetPublicIdentity(identityCtx)
@@ -195,7 +188,7 @@ func (s *SignIn) signInOnce(ctx context.Context) (domain.Session, error) {
 	if err != nil {
 		return domain.Session{}, err
 	}
-	if err := s.checkChoice(ctx); err != nil {
+	if err := checkChoice(ctx, s.deps.Choice); err != nil {
 		return domain.Session{}, err
 	}
 	started := s.deps.Clock.Now()
@@ -217,24 +210,19 @@ func (s *SignIn) signInOnce(ctx context.Context) (domain.Session, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.deletions != deletions {
-		return domain.Session{}, fmt.Errorf("the cloud data was deleted during the sign-in: %w", domain.ErrUnauthenticated)
+	if err := s.state.SetToken(initial, current.Token); err != nil {
+		return domain.Session{}, err
 	}
-	if s.drops != drops {
-		return domain.Session{}, errAccountDropped
-	}
-	s.deletions = 0
-	s.token = current.Token
 	s.signIns.AddSignIn()
 	current.ExpiresAt = started.Add(current.ExpiresAt.Sub(getIssuedBy(challenge)))
 	return current, nil
 }
 
-func (s *SignIn) checkChoice(ctx context.Context) error {
-	if s.deps.Choice == nil {
+func checkChoice(ctx context.Context, choice Choice) error {
+	if choice == nil {
 		return nil
 	}
-	isChosen, err := s.deps.Choice.Execute(ctx)
+	isChosen, err := choice.Execute(ctx)
 	if err != nil {
 		return err
 	}
