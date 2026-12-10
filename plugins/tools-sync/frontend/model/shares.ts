@@ -90,7 +90,24 @@ export interface SharesViewOptions {
   readonly timer?: Timer
 }
 
-/** What the page "Shared folders" holds: the folders this identity shares with their devices, and the folders shared with it. */
+function createRemovalGuard() {
+  const running = new Set<string>()
+  return async (row: GivenRow, device: DeviceRow, work: () => Promise<void>): Promise<void> => {
+    const key = `${row.vaultId}\n${row.folder}\n${device.fingerprint}`
+    if (running.has(key)) return
+    running.add(key)
+    try {
+      await work()
+    } finally {
+      running.delete(key)
+    }
+  }
+}
+
+/**
+ * What the page "Shared folders" holds: the folders this identity shares with their devices, and the folders shared with
+ * it. A removal of a device asked while the same removal runs does nothing.
+ */
 export function createSharesView(options: SharesViewOptions) {
   const { given, received } = options
   const gives = ref<readonly GivenRow[]>([])
@@ -100,6 +117,7 @@ export function createSharesView(options: SharesViewOptions) {
   const pendingLeave = ref<ReceivedRow | null>(null)
   const refreshMs = options.refreshMs ?? REFRESH_MS
   let failedReads = 0
+  const runRemoval = createRemovalGuard()
   const poller = createPoller({
     timer: options.timer ?? GLOBAL_TIMER,
     delayMs: () => Math.min(refreshMs * 2 ** failedReads, MAX_RETRY_MS),
@@ -150,12 +168,14 @@ export function createSharesView(options: SharesViewOptions) {
     load,
     fail,
     removeAccess: (row: GivenRow, device: DeviceRow): Promise<void> =>
-      change(() =>
-        given.removeReader({
-          vaultId: row.vaultId,
-          folder: row.folder,
-          fingerprint: device.fingerprint,
-        }),
+      runRemoval(row, device, () =>
+        change(() =>
+          given.removeReader({
+            vaultId: row.vaultId,
+            folder: row.folder,
+            fingerprint: device.fingerprint,
+          }),
+        ),
       ),
     stopSharing: (row: GivenRow): Promise<void> =>
       change(() => given.stopShare({ vaultId: row.vaultId, folder: row.folder })),

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -20,6 +21,7 @@ type Parallels struct {
 	BootWait      time.Duration
 	NetworkPrefix string
 	CopyOnWrite   bool
+	Clones        *sync.Mutex
 }
 
 func (p Parallels) FindImage(ctx context.Context, prefix string) (string, error) {
@@ -28,7 +30,7 @@ func (p Parallels) FindImage(ctx context.Context, prefix string) (string, error)
 		return "", fmt.Errorf("list the virtual machines: %w", err)
 	}
 	var names []string
-	for _, line := range strings.Split(string(out), "\n") {
+	for line := range strings.SplitSeq(string(out), "\n") {
 		name := strings.TrimSpace(line)
 		if strings.HasPrefix(name, prefix) {
 			names = append(names, name)
@@ -100,8 +102,11 @@ func (p Parallels) RunCommand(ctx context.Context, instance Instance, script, st
 }
 
 func (p Parallels) DestroyInstance(ctx context.Context, instance Instance) error {
-	_ = run(ctx, "prlctl", "stop", instance.Name, "--kill")
-	return run(ctx, "prlctl", "delete", instance.Name)
+	stopErr := run(ctx, "prlctl", "stop", instance.Name, "--kill")
+	if err := run(ctx, "prlctl", "delete", instance.Name); err != nil {
+		return errors.Join(err, stopErr)
+	}
+	return nil
 }
 
 func run(ctx context.Context, name string, args ...string) error {
@@ -117,7 +122,7 @@ func (p Parallels) DestroyLeftovers(ctx context.Context, prefix string) error {
 	if err != nil {
 		return fmt.Errorf("list the virtual machines: %w", err)
 	}
-	for _, line := range strings.Split(string(out), "\n") {
+	for line := range strings.SplitSeq(string(out), "\n") {
 		name := strings.TrimSpace(line)
 		if strings.HasPrefix(name, prefix) {
 			if err := p.DestroyInstance(ctx, Instance{Name: name}); err != nil {
@@ -142,7 +147,7 @@ func normalizeMAC(raw string) string {
 }
 
 func findAddressInTable(table, mac string) string {
-	for _, line := range strings.Split(table, "\n") {
+	for line := range strings.SplitSeq(table, "\n") {
 		fields := strings.Fields(line)
 		if len(fields) >= 4 && fields[2] == "at" && strings.EqualFold(fields[3], mac) {
 			return strings.Trim(fields[1], "()")
@@ -168,14 +173,12 @@ func (p Parallels) findAddressByMAC(ctx context.Context, name string) string {
 	return findAddressInTable(string(table), normalizeMAC(found[1]))
 }
 
-var cloneMutex sync.Mutex
-
 func (p Parallels) cloneImage(ctx context.Context, image, name string) (err error) {
 	if !p.CopyOnWrite {
 		return run(ctx, "prlctl", "clone", image, "--name", name, "--linked")
 	}
-	cloneMutex.Lock()
-	defer cloneMutex.Unlock()
+	p.Clones.Lock()
+	defer p.Clones.Unlock()
 	home, err := readHome(ctx, image)
 	if err != nil {
 		return err
@@ -183,7 +186,7 @@ func (p Parallels) cloneImage(ctx context.Context, image, name string) (err erro
 	target := filepath.Join(filepath.Dir(home), name+filepath.Ext(home))
 	defer func() {
 		if err != nil {
-			_ = os.RemoveAll(target)
+			err = errors.Join(err, os.RemoveAll(target))
 		}
 	}()
 	if err := run(ctx, "cp", "-Rc", home, target); err != nil {
@@ -215,7 +218,7 @@ func confirmRegistered(ctx context.Context, name string) error {
 	if err != nil {
 		return fmt.Errorf("list the virtual machines: %w", err)
 	}
-	for _, line := range strings.Split(string(out), "\n") {
+	for line := range strings.SplitSeq(string(out), "\n") {
 		if strings.TrimSpace(line) == name {
 			return nil
 		}
@@ -228,7 +231,7 @@ func readHome(ctx context.Context, machine string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("read %s: %w", machine, err)
 	}
-	for _, line := range strings.Split(string(out), "\n") {
+	for line := range strings.SplitSeq(string(out), "\n") {
 		if home, found := strings.CutPrefix(strings.TrimSpace(line), "Home: "); found {
 			return filepath.Clean(strings.TrimSpace(home)), nil
 		}

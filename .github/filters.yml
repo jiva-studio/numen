@@ -123,6 +123,9 @@ core: &core
   - plugins/*/manifest.json
   - tools/build-plugin-index/**
   - tools/checks/structure/go/**
+  - tools/**/*.go
+  - tools/**/go.mod
+  - tools/**/go.sum
   - '!**/*.md'
 # The Go structure checks read the core and the Go code of every plugin backend.
 structure:

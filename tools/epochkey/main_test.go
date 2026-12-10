@@ -23,7 +23,7 @@ type errReader struct{ err error }
 
 func (r errReader) Read([]byte) (int, error) { return 0, r.err }
 
-var testNow = func() time.Time { return time.Unix(1_800_000_000, 0) }
+func testNow() time.Time { return time.Unix(1_800_000_000, 0) }
 
 func runTool(tb testing.TB, now func() time.Time, args ...string) (string, error) {
 	tb.Helper()
@@ -286,7 +286,11 @@ func TestMain_ExecutesKeygen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer devNull.Close()
+	defer func() {
+		if err := devNull.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 
 	keyPath := filepath.Join(t.TempDir(), "main.key")
 	os.Args = []string{"epochkey", "keygen", "-out", keyPath}

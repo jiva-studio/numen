@@ -39,7 +39,7 @@
       versions = {
         go = findVersion ./go.work "go ";
         node = lib.trim (builtins.readFile ./.node-version);
-        golangci-lint = "2.14.0";
+        golangci-lint = "2.15.0";
         buf = "1.72.0";
         protoc-gen-go = findVersion ./libs/shared/protocol/go.mod "google.golang.org/protobuf v";
         protoc-gen-connect-go = findVersion ./libs/shared/protocol/go.mod "connectrpc.com/connect v";
@@ -66,14 +66,14 @@
           );
           golangci-lint = pkgs.golangci-lint.overrideAttrs (
             finalAttrs: _: {
-              version = "2.14.0";
+              version = "2.15.0";
               src = pkgs.fetchFromGitHub {
                 owner = "golangci";
                 repo = "golangci-lint";
                 tag = "v${finalAttrs.version}";
-                hash = "sha256-HATA7JKHwEouM+8jYZbQrkX7p4gut4IpyTvcBexu/4o=";
+                hash = "sha256-m9PoJHescRuT9DiKsb6LL+lQlc7RKAWDiRyf8pNMffA=";
               };
-              vendorHash = "sha256-ekP/zDhYMpMG+tYAyYHNfLOCt/JkxrXUw1jHUEfsM8k=";
+              vendorHash = "sha256-gWbhZc/BJwuiwyTMaR1ShEBI1lo0bGLCXsdj5n91baw=";
             }
           );
           protoc-gen-connect-go = pkgs.protoc-gen-connect-go.overrideAttrs (

@@ -74,6 +74,29 @@ func TestDrivenAdaptersCallATechnology(t *testing.T) {
 	}
 }
 
+// The check loads the kernel once per shipped platform and reads the dependencies from their source, so it compiles
+// none of them for a platform.
+func TestPlatformLoad_TypeChecksTheDependenciesFromSource(t *testing.T) {
+	if testing.Short() {
+		t.Skip("loads and type-checks a module of the workspace")
+	}
+	workspace := load.LoadWorkspaceFor(t, load.Platform{GOOS: "windows", GOARCH: "amd64"}, "libs/shared/pathscope")
+	read := 0
+	for _, pkgs := range workspace {
+		for _, pkg := range pkgs {
+			for path, dependency := range pkg.Imports {
+				read++
+				if dependency.TypesInfo == nil {
+					t.Errorf("%s reads %s from its export data, not from its source", pkg.PkgPath, path)
+				}
+			}
+		}
+	}
+	if read == 0 {
+		t.Fatal("no import read: the load is checked against nothing")
+	}
+}
+
 func TestMain(m *testing.M) {
 	os.Exit(load.RunTests(m))
 }

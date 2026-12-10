@@ -271,7 +271,7 @@ func TestPullChanges_DefersManyRemovalsToTheGuardAndStopsThePosition(t *testing.
 	if err != nil || paused == nil || paused.Direction != transfer.DirectionApply || len(paused.Files) != 10 || paused.Tracked != 10 {
 		t.Fatalf("pending = %+v (%v), want a pause of 10 removals to apply of 10 tracked", paused, err)
 	}
-	if !p.b.HasItem("Sync is paused: 10 of 10 files were removed on another computer") {
+	if !p.b.HasItem("Sync of «Copy» is paused: 10 of 10 files were removed on another computer") {
 		t.Errorf("health items = %+v, want the pause", p.b.Health.List())
 	}
 	if got := p.b.Link(t, target).ServerSeq; got != before || got >= p.a.ReadChanges(t, p.vault.ID)[0].GetSeq() {
