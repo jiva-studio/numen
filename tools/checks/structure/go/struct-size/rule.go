@@ -263,24 +263,8 @@ func Check(t *testing.T, workspace load.WorkspacePackages) {
 	read := 0
 	var desktopWorkspace load.WorkspacePackages
 	for _, module := range modules {
-		src := workspace
-		if module.rel == "apps/desktop" {
-			if desktopWorkspace == nil {
-				desktopWorkspace = load.LoadWorkspaceWithTag(t, "purego", "apps/desktop")
-			}
-			src = desktopWorkspace
-		}
-		prefix := load.NumenRoot + module.rel
-		found, count := getOversizedTypes(load.GetModulePackages(t, src, module.rel), func(path string) (structLimit, bool) {
-			if !load.IsWithin(path, prefix) {
-				return structLimit{}, false
-			}
-			return module.getLimit(strings.TrimPrefix(strings.TrimPrefix(path, prefix), "/"))
-		})
-		for _, one := range found {
-			t.Errorf("%s: %s", one.Position, one.Name)
-		}
-		read += count
+		src := getModuleWorkspace(t, module.rel, workspace, &desktopWorkspace)
+		read += checkSizedModule(t, src, module)
 	}
 	pkgs := load.GetModulePackages(t, workspace, "libs/core/kernel")
 	count, ok := getExportedMethodCount(pkgs, load.CoreImportPath+"/container", "Config")
@@ -294,6 +278,37 @@ func Check(t *testing.T, workspace load.WorkspacePackages) {
 	if read == 0 {
 		t.Fatalf("%d types of the adapters, the container and the use cases read: the rule is checked against nothing", read)
 	}
+}
+
+func getModuleWorkspace(
+	t *testing.T,
+	rel string,
+	workspace load.WorkspacePackages,
+	desktop *load.WorkspacePackages,
+) load.WorkspacePackages {
+	t.Helper()
+	if rel != "apps/desktop" {
+		return workspace
+	}
+	if *desktop == nil {
+		*desktop = load.LoadWorkspaceWithTag(t, "purego", "apps/desktop")
+	}
+	return *desktop
+}
+
+func checkSizedModule(t *testing.T, src load.WorkspacePackages, module sizedModule) int {
+	t.Helper()
+	prefix := load.NumenRoot + module.rel
+	found, count := getOversizedTypes(load.GetModulePackages(t, src, module.rel), func(path string) (structLimit, bool) {
+		if !load.IsWithin(path, prefix) {
+			return structLimit{}, false
+		}
+		return module.getLimit(strings.TrimPrefix(strings.TrimPrefix(path, prefix), "/"))
+	})
+	for _, one := range found {
+		t.Errorf("%s: %s", one.Position, one.Name)
+	}
+	return count
 }
 
 func countStructFields(shape *types.Struct, home *types.Package, visiting map[*types.Struct]bool) int {
