@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { asValue } from '@numen/result'
 import { createAnsweredClients } from '@/testing/coreAnswers'
 import { createAuditReader } from './audits'
 
@@ -49,7 +50,7 @@ describe('createAuditReader', () => {
     const audits = await read('org.example.pdf')
 
     expect(asked).toStrictEqual(['org.example.pdf'])
-    expect(audits).toStrictEqual([
+    expect(audits).toStrictEqual(asValue([
       {
         version: '2.0.0',
         commit: '4f0c2a9',
@@ -78,14 +79,16 @@ describe('createAuditReader', () => {
           },
         ],
       },
-    ])
+    ]))
   })
 
-  it('returns no audits where the core cannot answer', async () => {
+  it('returns a failure, not an empty list, where the core cannot answer', async () => {
     const read = createReader(() => {
       throw new Error('the core is closed')
     })
 
-    expect(await read('org.example.pdf')).toStrictEqual([])
+    const answer = await read('org.example.pdf')
+
+    expect(answer.ok).toBe(false)
   })
 })

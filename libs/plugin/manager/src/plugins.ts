@@ -76,7 +76,7 @@ export interface PluginListing {
  * catalog declares of it. A plugin the catalog offers and the host does not know has no `info`.
  * The audit, the provenance and the revocation are those of `version`: the installed version where
  * the plugin is installed. `audits` are the code audits of the plugin, of any version, newest first;
- * the page that shows the plugin reads them.
+ * the page that shows the plugin reads them. `isAuditUnavailable` marks audits that could not be read.
  */
 export interface ManagedPlugin {
   readonly id: string
@@ -92,6 +92,7 @@ export interface ManagedPlugin {
   readonly auditStatus?: PluginAuditStatus | null
   readonly revocationReason?: string | null
   readonly audits?: readonly PluginAudit[]
+  readonly isAuditUnavailable?: boolean
 }
 
 /** Whether the host has the plugin on disk. */

@@ -108,7 +108,7 @@ export const createInstallation = (overrides: InstallationOverrides = {}): Insta
     },
     getSettingsViews: () => new Map(),
     getIdentityViews: () => [],
-    getAudits: () => Promise.resolve([]),
+    getAudits: () => Promise.resolve(asValue([])),
     files: {
       getPluginData: () => Promise.resolve(0),
       deletePluginData: () => Promise.resolve(''),

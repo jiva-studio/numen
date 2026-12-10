@@ -1,4 +1,5 @@
-import type { CatalogAudit } from '@numen/core-client'
+import type { CatalogAudit, CatalogFailure } from '@numen/core-client'
+import { asValue, type Result } from '@numen/result'
 import type { PluginAudit, PluginAuditSeverity, PluginAuditStatus } from '@numen/plugin-manager'
 import type { WindowClients } from '@/shared/api/clients'
 
@@ -29,16 +30,21 @@ const createAudit = (audit: CatalogAudit, status: PluginAuditStatus): PluginAudi
 
 /**
  * The code audits of a plugin over `pluginCatalog`, of any version, newest first. An audit of a
- * result this window does not know is left out, and none are returned where the core cannot answer.
+ * result this window does not know is left out. Where the core cannot answer, the failure is returned.
  */
 export const createAuditReader =
   (pluginCatalog: WindowClients['pluginCatalog']) =>
-  async (pluginId: string): Promise<readonly PluginAudit[]> => {
+  async (pluginId: string): Promise<AuditAnswer> => {
     const answer = await pluginCatalog.listAudits(pluginId)
-    if (!answer.ok) return []
-    return answer.value.flatMap((audit) =>
-      isAuditStatus(audit.status) ? [createAudit(audit, audit.status)] : [],
+    if (!answer.ok) return answer
+    return asValue(
+      answer.value.flatMap((audit) =>
+        isAuditStatus(audit.status) ? [createAudit(audit, audit.status)] : [],
+      ),
     )
   }
+
+/** The code audits of a plugin, or why the core gave none. */
+export type AuditAnswer = Result<readonly PluginAudit[], CatalogFailure>
 
 export type AuditReader = ReturnType<typeof createAuditReader>

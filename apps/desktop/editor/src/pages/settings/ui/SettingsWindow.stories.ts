@@ -13,6 +13,7 @@ import { computed, ref, shallowReactive, type Component } from 'vue'
 
 import type { Installation } from '../types'
 import SettingsTab from './SettingsTab.vue'
+import { asValue } from '@numen/result'
 import type { PluginAudit } from '@numen/plugin-manager'
 import type { PluginHealthItem } from '@/entities/plugin'
 import type { PluginInfo, SettingEdit } from '@/entities/settings'
@@ -146,7 +147,7 @@ const withShownSettings = (plugin: PluginInfo): PluginInfo => {
 }
 
 const createShippedInstallation = (
-  getAudits: Installation['plugin']['getAudits'] = () => Promise.resolve([]),
+  getAudits: Installation['plugin']['getAudits'] = () => Promise.resolve(asValue([])),
 ): Installation =>
   createInstallation({
     getSetting: readValue,
@@ -321,7 +322,7 @@ const drawCodeAudit = (audits: readonly PluginAudit[]) => ({
   setup: () => ({
     state: createSettingsState(
       createShippedInstallation((pluginId) =>
-        Promise.resolve(pluginId === AUDITED_PLUGIN ? audits : []),
+        Promise.resolve(asValue(pluginId === AUDITED_PLUGIN ? audits : [])),
       ),
       { initialPluginId: ref(AUDITED_PLUGIN) },
     ),

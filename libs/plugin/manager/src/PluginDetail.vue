@@ -180,6 +180,7 @@ function onRunAction(key: string): void {
       <PluginAudit
         v-if="activeTab === 'audit'"
         :audits="props.plugin.audits ?? []"
+        :is-unavailable="props.plugin.isAuditUnavailable ?? false"
         :version="props.plugin.version"
       />
 

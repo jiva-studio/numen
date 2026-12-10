@@ -7,8 +7,7 @@
  */
 import type { Ref } from 'vue'
 import type { ProcessHost } from '@numen/plugin-loader'
-import type { PluginAudit } from '@numen/plugin-manager'
-import type { CatalogEntry, PluginHealthItem } from '@/entities/plugin'
+import type { AuditAnswer, CatalogEntry, PluginHealthItem } from '@/entities/plugin'
 import type { InstallationConnections } from '@/features/connection-settings'
 import type {
   IdentityView,
@@ -46,7 +45,7 @@ export interface InstallationPlugin extends PluginFieldsHost {
   getIdentityViews(): readonly IdentityView[]
   /** The slots a plugin draws, with what is placed in each; absent where the window offers none. */
   getSlotGroups?(pluginId: string): readonly SlotGroup[]
-  readonly getAudits: (pluginId: string) => Promise<readonly PluginAudit[]>
+  readonly getAudits: (pluginId: string) => Promise<AuditAnswer>
   readonly files: InstallationPluginFiles
 }
 

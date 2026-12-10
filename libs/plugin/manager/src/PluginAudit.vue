@@ -3,7 +3,7 @@
  * The Code audit tab of a plugin page: the result of the newest audit of the plugin's version, the
  * version and the commit it read, its day, the model that reviewed the code and the share of the code
  * it read, then its summary and, folded away, its findings and the earlier audits. A version no audit
- * is of says so and shows the newest audit of another version.
+ * is of says so and shows the newest audit of another version. Audits that could not be read say so.
  */
 import { computed } from 'vue'
 import { getAuditFacts, getAuditView } from './audit'
@@ -17,6 +17,7 @@ import { PLUGIN_WORDS as words } from './words'
 const props = defineProps<{
   audits: readonly PluginAudit[]
   version: string
+  isUnavailable?: boolean
 }>()
 
 /* --------------------------------- State ---------------------------------- */
@@ -25,7 +26,8 @@ const facts = computed(() => getAuditFacts(view.value))
 </script>
 
 <template>
-  <p v-if="!view.shown" class="plugin-audit__none">{{ words.auditNone }}</p>
+  <p v-if="props.isUnavailable" class="plugin-audit__none">{{ words.auditUnavailable }}</p>
+  <p v-else-if="!view.shown" class="plugin-audit__none">{{ words.auditNone }}</p>
   <div v-else class="settings-card plugin-audit">
     <p v-if="view.isOtherVersion" class="plugin-audit__other">
       {{ words.auditOtherVersion(props.version, view.shown.version) }}

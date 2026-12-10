@@ -41,10 +41,10 @@ const managePdf = (version: string) => {
   return plugin
 }
 
-const openAudit = async (version: string, audits: readonly PluginAudit[]) => {
+const openAudit = async (version: string, audits: readonly PluginAudit[], isAuditUnavailable = false) => {
   const wrapper = mount(PluginDetail, {
     props: {
-      plugin: { ...managePdf(version), audits },
+      plugin: { ...managePdf(version), audits, isAuditUnavailable },
       isEnabled: true,
       dataFileCount: 0,
       problem: '',
@@ -106,6 +106,12 @@ describe('the Code audit tab', () => {
 
     expect(panel.text()).toBe('No automated code audit has been recorded for this plugin yet.')
     expect(panel.find('.plugin-audit__status').exists()).toBe(false)
+  })
+
+  it('says the audits could not be read where the core gave none', async () => {
+    const panel = await openAudit('1.0.0', [], true)
+
+    expect(panel.text()).toBe('The code audits of this plugin could not be read.')
   })
 
   it('leaves out the folds where the audit found nothing and has no earlier audit', async () => {

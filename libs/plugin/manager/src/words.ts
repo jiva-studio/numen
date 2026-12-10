@@ -149,6 +149,7 @@ export const PLUGIN_WORDS = {
   auditStatus: AUDIT_STATUSES,
   auditSeverity: AUDIT_SEVERITIES,
   auditNone: 'No automated code audit has been recorded for this plugin yet.',
+  auditUnavailable: 'The code audits of this plugin could not be read.',
   auditOtherVersion: (version: string, audited: string) =>
     `Version ${version} is not audited yet. The latest audit is of version ${audited}.`,
   auditOfVersion: (version: string) => `Version ${version}`,
