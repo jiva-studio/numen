@@ -100,6 +100,15 @@ func (s *Snapshot) CloseStream() {
 	s.dropAll()
 }
 
+// DropAccount drops every answer and counts the stream as closed, for an identity that is gone or belongs to another
+// account: the open stream and the answers belong to the account the session signed in to.
+func (s *Snapshot) DropAccount() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.isOpen = false
+	s.dropAll()
+}
+
 // ApplyAccount drops the answers the hint names a change of. A stream that opens sends the heads of the account first;
 // the drop at the open already covers them.
 func (s *Snapshot) ApplyAccount(hint ports.AccountHint) {
@@ -249,5 +258,3 @@ func getCatalogVersion(entries []*syncv1.CatalogEntry) uint64 {
 	}
 	return entries[len(entries)-1].GetVersion()
 }
-
-func (s *Snapshot) DropAccount() {}

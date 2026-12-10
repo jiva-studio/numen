@@ -18,6 +18,8 @@ const (
 	challengeLifetime = 60 * time.Second
 )
 
+var errAccountDropped = errors.New("the account was dropped during the sign-in")
+
 // Identity is the identity of this device, which the host keeps.
 type Identity interface {
 	// GetPublicIdentity returns session.ErrNoIdentity where the device holds none.
@@ -59,20 +61,21 @@ type Deps struct {
 // one of them waits and is canceled when the last one stops waiting. It counts the lifetime of a session on the clock of
 // the server, from the latest moment the server could have issued the challenge: the server gives a challenge 60 seconds
 // and writes its expiry rounded down to the second. It counts the deletions of the cloud data since the last sign-in that
-// succeeded.
+// succeeded. A sign-in that ran while the account was dropped keeps no token and signs in again.
 type SignIn struct {
 	deps Deps
 
 	mu        sync.Mutex
 	token     string
 	deletions uint64
+	drops     uint64
 	signIns   *Count
 	running   sessionCall
 }
 
 // NewSignIn returns the sign-in over the dependencies.
 func NewSignIn(deps Deps) *SignIn {
-	return &SignIn{deps: deps, mu: sync.Mutex{}, token: "", deletions: 0, signIns: NewCount(), running: nil}
+	return &SignIn{deps: deps, mu: sync.Mutex{}, token: "", deletions: 0, drops: 0, signIns: NewCount(), running: nil}
 }
 
 // Execute signs in, or joins the sign-in that runs, and returns its session. Before the person chose Numen Sync on this
@@ -125,7 +128,11 @@ func (s *SignIn) getSignIn(ctx context.Context) sessionCall {
 func (s *SignIn) run(ctx context.Context) (domain.Session, error) {
 	ctx, cancel := context.WithTimeout(ctx, signInTimeout)
 	defer cancel()
-	return s.open(ctx)
+	current, err := s.open(ctx)
+	if errors.Is(err, errAccountDropped) {
+		return s.open(ctx)
+	}
+	return current, err
 }
 
 // IsDeleted reports whether this device deleted the cloud data of the account since the last sign-in that succeeded.
@@ -142,6 +149,14 @@ func (s *SignIn) SetDeleted() {
 	defer s.mu.Unlock()
 	s.token = ""
 	s.deletions++
+}
+
+// DropAccount drops the token of the session, for an identity that is gone or belongs to another account.
+func (s *SignIn) DropAccount() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.token = ""
+	s.drops++
 }
 
 // GetSignIns returns the count the watch of changes waits on after the server refuses its open for want of a session.
@@ -172,7 +187,7 @@ func (s *SignIn) open(ctx context.Context) (domain.Session, error) {
 
 func (s *SignIn) signInOnce(ctx context.Context) (domain.Session, error) {
 	s.mu.Lock()
-	deletions := s.deletions
+	deletions, drops := s.deletions, s.drops
 	s.mu.Unlock()
 	identityCtx, cancelIdentity := context.WithTimeout(ctx, hostCallTimeout)
 	public, err := s.deps.Identity.GetPublicIdentity(identityCtx)
@@ -205,6 +220,9 @@ func (s *SignIn) signInOnce(ctx context.Context) (domain.Session, error) {
 	if s.deletions != deletions {
 		return domain.Session{}, fmt.Errorf("the cloud data was deleted during the sign-in: %w", domain.ErrUnauthenticated)
 	}
+	if s.drops != drops {
+		return domain.Session{}, errAccountDropped
+	}
 	s.deletions = 0
 	s.token = current.Token
 	s.signIns.AddSignIn()
@@ -229,5 +247,3 @@ func (s *SignIn) checkChoice(ctx context.Context) error {
 func getIssuedBy(challenge domain.Challenge) time.Time {
 	return challenge.ExpiresAt.Add(time.Second - challengeLifetime)
 }
-
-func (s *SignIn) DropAccount() {}
