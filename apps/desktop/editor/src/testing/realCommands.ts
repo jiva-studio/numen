@@ -26,7 +26,7 @@ import {
   createSearchRequests,
   createWindowPalette,
   runSupport,
-  type NoteLookup,
+  type createNoteLookup,
   type PaletteLists,
 } from '@/features/command-palette'
 import {
@@ -156,7 +156,7 @@ const toOptions = (options: object): ComposeOptions => options as ComposeOptions
 interface ComposeOptions {
   readonly windowTabs: WindowTabs
   readonly getTarget: () => CommandTarget
-  readonly knows: NoteLookup
+  readonly knows: ReturnType<typeof createNoteLookup>
   readonly paletteLists: PaletteLists
   readonly runs: RunSupport
   readonly registry: CommandRegistry
