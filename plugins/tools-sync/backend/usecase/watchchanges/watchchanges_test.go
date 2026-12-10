@@ -264,7 +264,7 @@ func TestWatchChanges_SignsInOnceAndOpensAgainWhenTheOpenIsRefusedForWantOfASess
 	}
 }
 
-func TestWatchChanges_WaitsTheRetryWaitWhenTheSecondOpenIsRefusedToo(t *testing.T) {
+func TestWatchChanges_OpensNoMoreWhenTheSecondOpenIsRefusedTooAndOpensAgainAfterTheNextSignIn(t *testing.T) {
 	w := newWorld(t)
 	var refreshes atomic.Int32
 	hints := w.b.NewCloud(w.server.URL, func(context.Context) error {
@@ -272,12 +272,17 @@ func TestWatchChanges_WaitsTheRetryWaitWhenTheSecondOpenIsRefusedToo(t *testing.
 		return nil
 	})
 	w.server.EndSessions()
-
 	start(t, w.b, hints, w.wakes)
+	synctest.WaitUntil(t, "the second refused open", func() bool { return w.countOpenings() == 2 })
 
-	awaitWaitOf(t, w.b.Clock, retryWait)
+	w.expectOpenings(t, 2)
+
+	if err := w.b.SignIn(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	w.awaitStream(t)
 	if got := refreshes.Load(); got != 1 {
-		t.Errorf("sign-ins before the retry wait = %d, want 1", got)
+		t.Errorf("sign-ins of the stream = %d, want 1", got)
 	}
 }
 
@@ -339,6 +344,11 @@ func TestWatchChanges_SpreadsTheWaitOfManyDevicesOverTheRetryWait(t *testing.T) 
 
 func (w *world) expectNoReopen(t *testing.T) {
 	t.Helper()
+	w.expectOpenings(t, 1)
+}
+
+func (w *world) expectOpenings(t *testing.T, want int) {
+	t.Helper()
 	started := w.b.Clock.Now()
 	// The real server signs challenges by the clock of the machine; a sign-in 40 minutes ahead of it is refused.
 	defer w.b.Clock.Set(started)
@@ -346,8 +356,8 @@ func (w *world) expectNoReopen(t *testing.T) {
 		w.b.Clock.Advance(longestRetryWait)
 		time.Sleep(5 * time.Millisecond)
 	}
-	if got := w.countOpenings(); got != 1 {
-		t.Fatalf("opens = %d, want the one refused open and no retry before the next sign-in", got)
+	if got := w.countOpenings(); got != want {
+		t.Fatalf("opens = %d, want %d: the refused opens and no retry before the next sign-in", got, want)
 	}
 }
 

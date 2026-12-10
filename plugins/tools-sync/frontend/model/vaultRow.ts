@@ -23,6 +23,8 @@ export interface VaultRow {
   readonly progress: number | null
 }
 
+const isUnreadable = (vault: Vault): boolean => vault.problem !== ''
+
 const getSyncedLabel = (vault: Vault, now: Date): string => {
   if (vault.lastSyncedAt === '') return ''
   return words.lastSync(formatLastSync(new Date(vault.lastSyncedAt), now))
@@ -68,7 +70,23 @@ export const getCloudRow = (one: RemoteVault): VaultRow => ({
   progress: null,
 })
 
-export const getRow = (
+const getUnreadableRow = (vault: Vault): VaultRow => ({
+  id: vault.id,
+  name: vault.name,
+  status: words.statusProblem,
+  tone: 'alarm',
+  kind: 'conflict',
+  qualifier: words.stateUnreadable,
+  canResolve: false,
+  pauseId: '',
+  remoteId: vault.remoteId,
+  isSynced: true,
+  facts: [vault.problem],
+  isTransferring: false,
+  progress: null,
+})
+
+const getRow = (
   vault: Vault,
   now: Date,
   isReachable: boolean,
@@ -124,3 +142,20 @@ export const getRow = (
   const qualifier = synced
   return { ...base, status: '', tone: 'ok', kind: 'ok', qualifier, canResolve: false, facts }
 }
+
+/** The rows of the vaults this device syncs, with the vaults whose state could not be read among them. */
+export const getVaultRows = (
+  vaults: readonly Vault[],
+  now: Date,
+  isReachable: boolean,
+  cloud: readonly RemoteVault[],
+): VaultRow[] =>
+  vaults
+    .filter((vault) => vault.state === 'connected' || isUnreadable(vault))
+    .map((vault) =>
+      isUnreadable(vault) ? getUnreadableRow(vault) : getRow(vault, now, isReachable, cloud),
+    )
+
+/** Whether the vault is one this device can start to sync. */
+export const isFreeVault = (vault: Vault): boolean =>
+  vault.state === 'notConnected' && !isUnreadable(vault)

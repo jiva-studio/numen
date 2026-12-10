@@ -118,7 +118,7 @@ func (e RateLimitedError) Error() string {
 	return fmt.Sprintf("the share is rate limited for %s", e.RetryAfter)
 }
 func (e RateLimitedError) Is(target error) bool { return target == ErrRateLimited }
-func (e RateLimitedError) Unwrap() error { return e.Cause }
+func (e RateLimitedError) Unwrap() error        { return e.Cause }
 
 // RotationPendingError names the shared folders that still wait for a new key; it is ErrRotationPending.
 type RotationPendingError struct {

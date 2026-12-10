@@ -38,21 +38,22 @@ type WatchChanges struct {
 func NewWatchChanges(deps Deps) *WatchChanges { return &WatchChanges{deps: deps} }
 
 // Execute opens the stream, wakes the vaults it names and opens it again after each end, until ctx ends. An open
-// refused because the server needs another version, the device was revoked, it holds no identity or the person did not
-// choose Numen Sync is not tried again before the next sign-in that succeeds. It writes nothing and raises no health item:
+// refused because the server needs another version, the device was revoked, it holds no identity, the person did not
+// choose Numen Sync or the server refused the session the open signed in for is not tried again before the next sign-in
+// that succeeds. It writes nothing and raises no health item:
 // a stream that does not work only costs the speed, the sign-in reports those refusals, and the pass at the interval
 // reports a server that is away.
 func (u *WatchChanges) Execute(ctx context.Context) error {
 	wait := retryWait
 	for {
-		signedIn := u.deps.SignIns.WatchSignIn()
+		seen := u.deps.SignIns.CountSignIns()
 		openedAt := u.deps.Clock.Now()
 		openErr, closeErr := u.runOnce(ctx)
 		if err := ctx.Err(); err != nil {
 			return errors.Join(err, closeErr)
 		}
 		if isTerminal(openErr) {
-			if err := waitForSignIn(ctx, signedIn); err != nil {
+			if err := waitForSignIn(ctx, u.deps.SignIns.WatchSignIn(u.countOwnSignIn(openErr, seen))); err != nil {
 				return err
 			}
 			wait = retryWait
@@ -69,9 +70,17 @@ func (u *WatchChanges) Execute(ctx context.Context) error {
 	}
 }
 
+func (u *WatchChanges) countOwnSignIn(openErr error, seen uint64) uint64 {
+	// The open made the first sign-in after seen itself before the refusal; only a later one brings a session it did not try.
+	if errors.Is(openErr, session.ErrUnauthenticated) && u.deps.SignIns.CountSignIns() > seen {
+		return seen + 1
+	}
+	return seen
+}
+
 func isTerminal(err error) bool {
 	return errors.As(err, new(session.DeviceRevokedError)) || errors.Is(err, session.ErrUpdateRequired) || errors.Is(err, session.ErrNoIdentity) ||
-		errors.Is(err, session.ErrSyncNotChosen)
+		errors.Is(err, session.ErrSyncNotChosen) || errors.Is(err, session.ErrUnauthenticated)
 }
 
 func waitForSignIn(ctx context.Context, signedIn <-chan struct{}) error {

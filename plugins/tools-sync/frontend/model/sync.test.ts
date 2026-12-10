@@ -12,6 +12,7 @@ const createVault = (patch: Partial<Vault> = {}): Vault => ({
   conflictCount: 0,
   remoteId: 'r1',
   ...NO_TRANSFER,
+  problem: '',
   ...patch,
 })
 
@@ -74,6 +75,46 @@ describe('createSyncState', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(state.phase.value).toBe('conflict')
+    state.stop()
+  })
+
+  it('shows a problem, not synced, when the status of a connected vault cannot be read', async () => {
+    const client = createClient(() => Promise.resolve(createStatus()))
+    client.listVaults.mockResolvedValue({
+      vaults: [
+        createVault({ name: 'Garden' }),
+        createVault({ id: 'v2', name: 'Recipes', problem: 'The vault folder cannot be read.' }),
+      ],
+    })
+    const state = createSyncState(client)
+
+    state.start()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(state.phase.value).toBe('conflict')
+    state.stop()
+  })
+
+  it('shows a problem and the row of a vault whose link cannot be read', async () => {
+    const client = createClient(() => Promise.resolve(createStatus({ isSyncChosen: false })))
+    client.listVaults.mockResolvedValue({
+      vaults: [
+        createVault({
+          name: 'Recipes',
+          state: 'notConnected',
+          problem: 'The link of the vault cannot be read.',
+        }),
+      ],
+    })
+    const state = createSyncState(client)
+
+    state.start()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(state.phase.value).toBe('conflict')
+    expect(state.rows.value.map((row) => [row.name, row.facts])).toEqual([
+      ['Recipes', ['The link of the vault cannot be read.']],
+    ])
     state.stop()
   })
 
