@@ -38,6 +38,14 @@ export class SyncVaultsDriver {
     return panel
   }
 
+  /** Shows the tab Sync: its card "Synced vaults", or on a device with no identity, which draws no such card, the words that say so. */
+  private async showSyncTab(): Promise<Locator> {
+    const panel = await this.settings.showPluginSection(PLUGIN_NAME, SYNC_TAB)
+    const noIdentity = panel.getByRole('heading', { name: NO_IDENTITY, exact: true })
+    await expect(panel.getByText(SECTION, { exact: true }).or(noIdentity).first()).toBeVisible()
+    return panel
+  }
+
   private getRow(panel: Locator, vault: string): Locator {
     return panel.getByRole('listitem').filter({ hasText: vault })
   }
@@ -124,11 +132,9 @@ export class SyncVaultsDriver {
     await expect(this.scenario.page.getByRole('dialog')).toHaveCount(0)
   }
 
-  /** Expects no synced row of the vault. A device with no identity draws no card "Synced vaults". */
+  /** Expects no synced row of the vault. */
   async expectNotConnected(vault: string): Promise<void> {
-    const panel = await this.settings.showPluginSection(PLUGIN_NAME, SYNC_TAB)
-    const noIdentity = panel.getByRole('heading', { name: NO_IDENTITY, exact: true })
-    await expect(panel.getByText(SECTION, { exact: true }).or(noIdentity).first()).toBeVisible()
+    const panel = await this.showSyncTab()
     const notSyncing = this.scenario.page.getByRole('img', { name: NOT_SYNCING, exact: true })
     await expect(this.getRow(panel, vault).filter({ hasNot: notSyncing })).toHaveCount(0, { timeout: SYNC_LIMIT_MS })
   }
@@ -167,7 +173,7 @@ export class SyncVaultsDriver {
   }
 
   async open(): Promise<void> {
-    await this.show()
+    await this.showSyncTab()
   }
 
   async rename(vault: string, name: string): Promise<void> {
