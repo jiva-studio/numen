@@ -76,7 +76,8 @@ type VaultList struct {
 	Locker   ports.VaultLocker
 	Cloud    ports.CloudVaults
 	Identity ports.Identity
-	Chain    ports.Chain
+	Choice   vaultstatus.Choice
+	Contact  vaultstatus.Contact
 	Sent     ports.SendProgress
 }
 
@@ -89,9 +90,11 @@ func (g VaultList) NewListing() listvaults.Deps {
 }
 
 // NewVaultListUses returns what the vault list of the backend reads: each vault with its link and pause, and the state
-// of the account on the server.
+// of the sync on this device.
 func (g VaultList) NewVaultListUses(listing listvaults.Deps) (*listvaults.ListVaults, *vaultstatus.GetStatus) {
-	return listvaults.NewListVaults(listing), vaultstatus.NewGetStatus(vaultstatus.Deps{Identity: g.Identity, Chain: g.Chain, Host: g.Host, Statuses: g.Statuses})
+	return listvaults.NewListVaults(listing), vaultstatus.NewGetStatus(vaultstatus.Deps{
+		Identity: g.Identity, Choice: g.Choice, Contact: g.Contact, Host: g.Host, Statuses: g.Statuses,
+	})
 }
 
 // Keys is what the use cases of the keys of the vaults under the epochs of the account work with: their rotation, their

@@ -26,6 +26,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/contact"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/report"
 )
 
@@ -232,6 +233,10 @@ func (c *fakeChain) AppendChain(_ context.Context, chain []byte) ([]byte, error)
 	return chain, c.err
 }
 
+type fakeChosen struct{}
+
+func (fakeChosen) Execute(context.Context) (bool, error) { return true, nil }
+
 type fakeCloudVaults struct {
 	usage     []vaultlink.VaultUsage
 	err       error
@@ -386,6 +391,7 @@ type vaultWireRig struct {
 	crypto    *fakeCrypto
 	identity  *fakeIdentity
 	chain     *fakeChain
+	contact   *contact.Contact
 	cloud     *fakeCloudVaults
 	forgetter *fakeForgetter
 	heads     *fakeHeads
@@ -403,8 +409,9 @@ func newVaultWireRig() vaultWireRig {
 	fg := &fakeForgetter{}
 	hd := &fakeHeads{heads: map[string][]ports.Head{}}
 	catalogs := groups.Catalogs{Log: cataloglog.Deps{Crypto: cr, Identity: id, Chain: ch}, Host: h, Links: st, Locker: lock, Cloud: cl, Forget: fg}
-	list := groups.VaultList{Host: h, State: st, Statuses: prog, Locker: lock, Crypto: cr, Identity: id, Chain: ch, Cloud: cl}
-	return vaultWireRig{vaults: newVaults(catalogs, list, hd), host: h, state: st, progress: prog, locker: lock, crypto: cr, identity: id, chain: ch, cloud: cl, forgetter: fg, heads: hd}
+	met := contact.New()
+	list := groups.VaultList{Host: h, State: st, Statuses: prog, Locker: lock, Crypto: cr, Identity: id, Choice: fakeChosen{}, Contact: met, Cloud: cl}
+	return vaultWireRig{vaults: newVaults(catalogs, list, hd), host: h, state: st, progress: prog, locker: lock, crypto: cr, identity: id, chain: ch, contact: met, cloud: cl, forgetter: fg, heads: hd}
 }
 
 func TestVaultList_ResolveDeletions(t *testing.T) {
@@ -519,7 +526,7 @@ func TestConnections_ListRemoteVaultsConnectAndPreview(t *testing.T) {
 			Log:  cataloglog.Deps{Catalog: cat, Format: fakeCatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: chPort, Crypto: cr, Identity: idPort, Journals: fakeMirror{}},
 			Host: h, Links: st, Cloud: cl, Locker: lock,
 		},
-		groups.VaultList{Chain: chPort, Cloud: cl, Crypto: cr, Identity: idPort, Host: h, State: st, Locker: lock},
+		groups.VaultList{Choice: fakeChosen{}, Contact: contact.New(), Cloud: cl, Crypto: cr, Identity: idPort, Host: h, State: st, Locker: lock},
 		hd,
 	)
 
@@ -616,7 +623,7 @@ func TestVaultList_ListVaultsEncodesTheStateOfTheVault(t *testing.T) {
 func TestVaultList_GetStatusEncodesTheItems(t *testing.T) {
 	t.Parallel()
 	rig := newVaultWireRig()
-	vaults, h, prog, idPort, chPort := rig.vaults, rig.host, rig.progress, rig.identity, rig.chain
+	vaults, h, prog, idPort, met := rig.vaults, rig.host, rig.progress, rig.identity, rig.contact
 
 	idPort.err = sessiondomain.ErrNoIdentity
 	st, err := vaults.GetStatus(t.Context(), api.GetStatusRequest{})
@@ -637,7 +644,7 @@ func TestVaultList_GetStatusEncodesTheItems(t *testing.T) {
 		t.Errorf("GetStatus no conflicts = %+v", st)
 	}
 
-	chPort.err = sessiondomain.ErrUnreachable
+	met.Record(sessiondomain.ErrUnreachable)
 	prog.statuses["v1"] = ports.Status{ConflictCount: 1}
 	prog.statuses["v2"] = ports.Status{ConflictCount: 2}
 	st, err = vaults.GetStatus(t.Context(), api.GetStatusRequest{})

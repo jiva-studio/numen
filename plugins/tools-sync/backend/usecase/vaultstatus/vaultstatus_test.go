@@ -18,13 +18,16 @@ func (i *fakeIdentity) GetPublicIdentity(context.Context) (session.Identity, err
 
 func (i *fakeIdentity) SignAsDevice(context.Context, []byte) ([]byte, error) { return nil, i.err }
 
-type fakeChain struct{ err error }
-
-func (c *fakeChain) GetAccountChain(context.Context) ([]byte, error) { return nil, c.err }
-func (c *fakeChain) SendAccountChain(context.Context) error          { return c.err }
-func (c *fakeChain) AppendChain(_ context.Context, chain []byte) ([]byte, error) {
-	return chain, c.err
+type fakeChoice struct {
+	isChosen bool
+	err      error
 }
+
+func (c *fakeChoice) Execute(context.Context) (bool, error) { return c.isChosen, c.err }
+
+type fakeContact struct{ failure error }
+
+func (c *fakeContact) GetFailure() error { return c.failure }
 
 type fakeHost struct {
 	ports.Host
@@ -54,10 +57,10 @@ func (s *fakeStatuses) WriteStatus(_ context.Context, id domain.VaultID, status 
 func TestGetStatus_Execute(t *testing.T) {
 	t.Parallel()
 	boom := errors.New("boom")
-	identity, chain := &fakeIdentity{}, &fakeChain{}
+	identity, choice, contact := &fakeIdentity{}, &fakeChoice{isChosen: true}, &fakeContact{}
 	host := &fakeHost{}
 	statuses := &fakeStatuses{statuses: map[domain.VaultID]ports.Status{}, errs: map[domain.VaultID]error{}}
-	use := NewGetStatus(Deps{Identity: identity, Chain: chain, Host: host, Statuses: statuses})
+	use := NewGetStatus(Deps{Identity: identity, Choice: choice, Contact: contact, Host: host, Statuses: statuses})
 
 	identity.err = session.ErrNoIdentity
 	got, err := use.Execute(t.Context())
@@ -77,7 +80,7 @@ func TestGetStatus_Execute(t *testing.T) {
 		t.Errorf("reachable with no conflicts = (%+v, %v)", got, err)
 	}
 
-	chain.err = session.ErrUnreachable
+	contact.failure = session.ErrUnreachable
 	statuses.statuses["v1"] = ports.Status{ConflictCount: 1}
 	statuses.statuses["v2"] = ports.Status{ConflictCount: 2}
 	got, err = use.Execute(t.Context())
@@ -95,5 +98,42 @@ func TestGetStatus_Execute(t *testing.T) {
 	got, err = use.Execute(t.Context())
 	if err != nil || !got.HasIdentity || got.ConflictCount != 1 {
 		t.Errorf("a vault whose status cannot be read = (%+v, %v), want the status with the 1 conflict of the other vault", got, err)
+	}
+}
+
+func TestGetStatus_AnswersFromTheChoiceAndTheLastCall(t *testing.T) {
+	t.Parallel()
+	boom := errors.New("boom")
+	choice, contact := &fakeChoice{isChosen: false}, &fakeContact{}
+	statuses := &fakeStatuses{statuses: map[domain.VaultID]ports.Status{}, errs: map[domain.VaultID]error{}}
+	use := NewGetStatus(Deps{Identity: &fakeIdentity{}, Choice: choice, Contact: contact, Host: &fakeHost{}, Statuses: statuses})
+
+	got, err := use.Execute(t.Context())
+	if err != nil || !got.HasIdentity || got.IsChosen || got.IsReachable {
+		t.Errorf("not chosen = (%+v, %v), want an identity, not chosen, not reachable", got, err)
+	}
+
+	choice.isChosen = true
+	contact.failure = boom
+	got, err = use.Execute(t.Context())
+	if err != nil || !got.IsChosen || !got.IsReachable {
+		t.Errorf("chosen after a call the server answered with an error = (%+v, %v), want chosen and reachable", got, err)
+	}
+
+	choice.err = boom
+	if _, err := use.Execute(t.Context()); !errors.Is(err, boom) {
+		t.Errorf("choice error = %v, want boom", err)
+	}
+}
+
+func TestGetStatus_CountsADeviceWithoutChoiceOrContactAsChosenAndReachable(t *testing.T) {
+	t.Parallel()
+	statuses := &fakeStatuses{statuses: map[domain.VaultID]ports.Status{}, errs: map[domain.VaultID]error{}}
+	use := NewGetStatus(Deps{Identity: &fakeIdentity{}, Choice: nil, Contact: nil, Host: &fakeHost{}, Statuses: statuses})
+
+	got, err := use.Execute(t.Context())
+
+	if err != nil || !got.IsChosen || !got.IsReachable {
+		t.Errorf("Execute without Choice and Contact = (%+v, %v), want chosen and reachable", got, err)
 	}
 }
