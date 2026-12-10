@@ -165,3 +165,36 @@ func TestChoices_WriteErrorWhenDataDirIsAFile(t *testing.T) {
 		t.Error("expected write error when data dir parent is a file")
 	}
 }
+
+func expectPending(t *testing.T, choices *choicefile.Choices, account string, want bool) {
+	t.Helper()
+	isPending, err := choices.IsDeletionPending(t.Context(), account)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if isPending != want {
+		t.Errorf("IsDeletionPending(%q) = %v, want %v", account, isPending, want)
+	}
+}
+
+func TestChoices_KeepADeletionThatWaitsAcrossARestartApartFromTheChoice(t *testing.T) {
+	t.Setenv(cache.EnvDataDir, t.TempDir())
+	choices := choicefile.New().GetChoices(server)
+	if err := choices.Choose(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := choices.MarkDeletion(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+
+	again := choicefile.New()
+
+	expectPending(t, again.GetChoices(server), "acct-1", true)
+	expectPending(t, again.GetChoices(other), "acct-1", false)
+	expectChosen(t, again.GetChoices(server), "acct-1", true)
+	if err := again.GetChoices(server).ClearDeletion(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+	expectPending(t, choicefile.New().GetChoices(server), "acct-1", false)
+	expectChosen(t, choicefile.New().GetChoices(server), "acct-1", true)
+}
