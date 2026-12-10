@@ -22,8 +22,8 @@ type heldStarter interface {
 	ReleaseOwn(pluginID, token string, holder plugindomain.Holder)
 }
 
-// Keeper keeps the processes of the plugins whose manifest asks to stay running and that did not ask the host to release them
-// (the field kept of their settings is not false): it holds a lease on each,
+// Keeper keeps the processes of the plugins whose manifest asks to stay running and that asked the host to keep them
+// (the field kept of their settings): it holds a lease on each,
 // starts it, and starts it again once for each exit of a process that was up, also an exit that comes before
 // the start that brought the process up has returned. A start has the activation limit; one that fails is not
 // repeated by the keeper until the next exit, use or enabling.

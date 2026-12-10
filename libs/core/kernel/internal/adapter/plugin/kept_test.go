@@ -14,7 +14,6 @@ import (
 	"time"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
@@ -30,7 +29,7 @@ const (
 	unchosenService = "org.example.LedgerService"
 )
 
-func newPersistentHost(t *testing.T, recorder *eventRecorder, settings map[string]any) keptHost {
+func newUnchosenHost(t *testing.T, recorder *eventRecorder) keptHost {
 	t.Helper()
 	clock := testsupport.NewClock()
 	host := newEventHostWithClock(t, clock, map[string]catalogmanifest.Manifest{
@@ -40,7 +39,6 @@ func newPersistentHost(t *testing.T, recorder *eventRecorder, settings map[strin
 			ActivationEvents: []catalogmanifest.ActivationEvent{{Event: catalogmanifest.ActivationEventFilesChanged}},
 		},
 	}, map[string]int{unchosenPlugin: servePlugin(t, nil)})
-	host.Management.Settings.SetSettings(map[string]map[string]any{unchosenPlugin: settings})
 	launcher := &keptLauncher{t: t, port: servePlugin(t, recorder)}
 	host.Supervision.Processes.SetLauncher(func(ctx context.Context, p catalogmanifest.DiscoveredPlugin, port int, token string) (*os.Process, io.ReadCloser, error) {
 		return launcher.launch(ctx, p, port, token)
@@ -50,16 +48,6 @@ func newPersistentHost(t *testing.T, recorder *eventRecorder, settings map[strin
 	host.Supervision.Processes.SetActivationPolicy(policy)
 	host.Management.Keeper.KeepAll(t.Context())
 	return keptHost{Host: host, clock: clock, launcher: launcher}
-}
-
-func newUnchosenHost(t *testing.T, recorder *eventRecorder) keptHost {
-	t.Helper()
-	return newPersistentHost(t, recorder, map[string]any{settingsdomain.HostFieldKept: false})
-}
-
-func newUnansweredHost(t *testing.T, recorder *eventRecorder) keptHost {
-	t.Helper()
-	return newPersistentHost(t, recorder, map[string]any{})
 }
 
 func (h keptHost) callWindow(t *testing.T, header http.Header) (int, string) {
@@ -97,7 +85,7 @@ func withoutStart() http.Header {
 	return http.Header{servicebridge.StartPluginHeader: {servicebridge.StartPluginNever}}
 }
 
-func TestAPersistentBackendItsPluginAskedNotToKeepIsNotStartedWithTheApplication(t *testing.T) {
+func TestAPersistentBackendItsPluginDidNotAskToKeepIsNotStartedWithTheApplication(t *testing.T) {
 	host := newUnchosenHost(t, nil)
 
 	time.Sleep(quietPeriod)
@@ -107,7 +95,7 @@ func TestAPersistentBackendItsPluginAskedNotToKeepIsNotStartedWithTheApplication
 	}
 }
 
-func TestAFileChangeDoesNotStartAPersistentBackendItsPluginAskedNotToKeep(t *testing.T) {
+func TestAFileChangeDoesNotStartAPersistentBackendWithoutTheKeepFlag(t *testing.T) {
 	recorder := &eventRecorder{}
 	host := newUnchosenHost(t, recorder)
 
@@ -131,7 +119,7 @@ func TestAWindowCallThatMustNotStartTheBackendIsAnsweredNotStarted(t *testing.T)
 	}
 }
 
-func TestACallOfTheServiceStartsAPersistentBackendItsPluginAskedNotToKeep(t *testing.T) {
+func TestACallOfTheServiceStartsAPersistentBackendWithoutTheKeepFlag(t *testing.T) {
 	host := newUnchosenHost(t, nil)
 
 	if _, err := host.Management.Activation.EnsureActive(t.Context(), unchosenPlugin, getTestHolder()); err != nil {
@@ -146,7 +134,7 @@ func TestACallOfTheServiceStartsAPersistentBackendItsPluginAskedNotToKeep(t *tes
 	}
 }
 
-func TestABackendItsPluginAskedNotToKeepStopsAsIdleAfterItsCallDespiteCallsThatMustNotStartIt(t *testing.T) {
+func TestABackendWithoutTheKeepFlagStopsAsIdleAfterItsCallDespiteCallsThatMustNotStartIt(t *testing.T) {
 	host := newUnchosenHost(t, nil)
 	holder := getTestHolder()
 	endpoint, err := host.Management.Activation.EnsureActive(t.Context(), unchosenPlugin, holder)
@@ -255,40 +243,5 @@ func TestAPluginWhoseBackendIsNotPersistentCannotSetTheKeepFlag(t *testing.T) {
 
 	if !errors.Is(err, plugindomain.ErrNotPersistent) || len(writes.get(demandPlugin, "kept")) != 0 {
 		t.Errorf("error = %v, writes = %v, want the plugin refused and nothing written", err, writes.get(demandPlugin, "kept"))
-	}
-}
-
-func TestAPersistentBackendWithoutTheKeepFlagStartsWithTheApplicationAndStaysOnceItAsksToKeep(t *testing.T) {
-	host := newUnansweredHost(t, nil)
-	host.waitForRunning(t, unchosenPlugin)
-
-	host.setKept(t, unchosenPlugin, true)
-
-	host.clock.Advance(supervision.IdleThreshold + time.Second)
-	if evicted := host.Management.Teardown.EvictIdle(t.Context(), supervision.IdleThreshold, releaseGrace); len(evicted) != 0 {
-		t.Errorf("evicted %v, want the kept backend running", evicted)
-	}
-	if launches := host.launcher.launches.Load(); launches != 1 {
-		t.Errorf("launches = %d, want 1", launches)
-	}
-}
-
-func TestAPersistentBackendWithoutTheKeepFlagStopsAsIdleOnceItAsksNotToKeepAndIsNotStartedAgain(t *testing.T) {
-	recorder := &eventRecorder{}
-	host := newUnansweredHost(t, recorder)
-	host.waitForRunning(t, unchosenPlugin)
-
-	host.setKept(t, unchosenPlugin, false)
-
-	host.clock.Advance(supervision.IdleThreshold + time.Second)
-	if evicted := host.Management.Teardown.EvictIdle(t.Context(), supervision.IdleThreshold, releaseGrace); len(evicted) != 1 {
-		t.Fatalf("evicted %v, want the backend that is not kept", evicted)
-	}
-	host.emitFileChange(t)
-	if status, answer := host.callWindow(t, withoutStart()); status != http.StatusServiceUnavailable {
-		t.Errorf("the window was answered %d %s, want the backend not started", status, answer)
-	}
-	if got := recorder.getEvents(); len(got) != 0 || host.launcher.launches.Load() != 1 {
-		t.Errorf("events = %v, launches = %d, want the backend started once only", got, host.launcher.launches.Load())
 	}
 }

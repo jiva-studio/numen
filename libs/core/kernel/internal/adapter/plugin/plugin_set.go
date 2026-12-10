@@ -17,8 +17,7 @@ import (
 
 const settingEnabled = "enabled"
 
-// settingKept is the field of the settings of a plugin that holds whether the host keeps its persistent backend. A plugin
-// without it is kept until it answers KeepProcess, so a backend that ran with the application before still does.
+// settingKept is the field of the settings of a plugin that holds whether the host keeps its persistent backend.
 const settingKept = "kept"
 
 // builtInPlugin is a plugin linked into the host's binary: the plugin its manifest describes and
@@ -110,7 +109,7 @@ func (v setView) isEnabled(pluginID string) bool {
 
 func (v setView) isKept(pluginID string) bool {
 	kept, isBool := v.set.values.get(pluginID)[settingKept].(bool)
-	return !isBool || kept
+	return isBool && kept
 }
 
 func (v setView) getSettings(pluginID string) map[string]any {

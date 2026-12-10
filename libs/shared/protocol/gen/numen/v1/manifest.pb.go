@@ -2378,9 +2378,9 @@ type ManifestBackend struct {
 	IdleStopSeconds int32 `protobuf:"varint,3,opt,name=idle_stop_seconds,json=idleStopSeconds,proto3" json:"idle_stop_seconds,omitempty"`
 	// lifecycle is "onDemand", where the host starts the process when something uses the plugin and stops it
 	// after the idle limit, or "persistent", where the host keeps it running while the plugin is enabled and has
-	// not asked to be released (HostProcessService.KeepProcess with keep false), and starts it again when it exits; a
-	// released one starts as an onDemand backend does and no activation event starts it. Absent is "onDemand".
-	// A persistent backend sets no idle_stop_seconds.
+	// asked to be kept (HostProcessService.KeepProcess), and starts it again when it exits; until the plugin asks, it
+	// starts as an onDemand backend does and no activation event starts it. Absent is "onDemand". A persistent backend
+	// sets no idle_stop_seconds.
 	Lifecycle string `protobuf:"bytes,4,opt,name=lifecycle,proto3" json:"lifecycle,omitempty"`
 	// requires names host conditions the process runs under. The host starts the process only while every
 	// one holds, stops it when one stops holding, and answers a call that would start it with a failure of code
