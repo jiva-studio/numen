@@ -1,10 +1,14 @@
 <script setup lang="ts">
 /**
- * The "..." menu of the subscription card and the questions its items ask: the plans to change to, the confirmation
+ * The actions of the subscription card header, "Change plan" and "Manage subscription" as buttons and the others
+ * in the "..." menu, and the questions they ask: the plans to change to, the confirmation
  * of the chosen plan, of the unlinking of the key and of the deletion of the cloud data. It holds which question is
  * open and the plan waiting for the confirmation, and emits what the person confirmed.
  */
 import { computed, ref } from 'vue'
+import { ArrowLeftRight, WalletCards } from '@lucide/vue'
+import { CardAction } from '@numen/ui'
+import { WORDS as words } from '../words'
 import type { PlanOffer } from '../lib/subscriptionView'
 import type { AccountActionsProps } from './AccountActions.types'
 import AccountMenu from './AccountMenu.vue'
@@ -33,14 +37,7 @@ const isConfirmingDelete = ref(false)
 /** The plan chosen in "Change plan" that waits for the person to confirm the switch. */
 const pendingOffer = ref<PlanOffer | undefined>(undefined)
 
-const hasMenu = computed(
-  () =>
-    props.hasAccountActions ||
-    props.canManage ||
-    props.canUnlink ||
-    props.canChange ||
-    props.legal.length > 0,
-)
+const hasMenu = computed(() => props.hasAccountActions || props.canUnlink || props.legal.length > 0)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onChoosePlan(offer: PlanOffer): void {
@@ -66,16 +63,23 @@ function onConfirmDelete(): void {
 </script>
 
 <template>
+  <CardAction
+    v-if="canChange"
+    is-primary
+    :label="words.changePlan"
+    @click="isChoosingChange = true"
+  >
+    <ArrowLeftRight :size="14" aria-hidden="true" />
+  </CardAction>
+  <CardAction v-if="canManage" is-primary :label="words.manageSubscription" @click="emit('manage')">
+    <WalletCards :size="14" aria-hidden="true" />
+  </CardAction>
   <AccountMenu
     v-if="hasMenu"
     :has-account-actions="hasAccountActions"
-    :can-manage="canManage"
-    :can-change="canChange"
     :can-unlink="canUnlink"
     :legal="legal"
     :is-exporting="isExporting"
-    @change-plan="isChoosingChange = true"
-    @manage="emit('manage')"
     @unlink="isConfirmingUnlink = true"
     @open-legal="emit('open-page', $event.url)"
     @export="emit('export')"

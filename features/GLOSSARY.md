@@ -591,7 +591,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 
 - Is: What the person buys to sync their vaults with Numen Sync, for the identity and not for one computer. The sync server tells where it stands: no subscription, active, ended with changes still sent, read only, or deleted; the app only shows it.
 - States: no identity ("Needs an identity" as the badge, the card says what Numen Sync does), no subscription (a row per plan to choose, no badge), active (the plan as the badge, the day it renews), Ended (changes are sent until a date), Read only (changes stay on this device, the cloud deletes the vaults on a date), Deleted.
-- Actions: a click on a plan row of the card "Numen Sync" of the page "Identity and licenses" (named "Choose Plus, 100 GB, $15 / month"); it opens the payment page in the system browser and the card follows the payment. An active subscription changes its plan from the menu "Change plan": it lists every plan with its size and price, the current plan checked and tagged "Current plan" and not to choose; choosing another plan asks "Switch to 250 GB monthly?" with "Now", "New plan", "Charged now" (the difference for the rest of this period, to the card on file) or "Next invoice" when the adjustment is deferred, answered "Switch to 250 GB monthly" or "Cancel". The plan changes only after "Switch to 250 GB monthly".
+- Actions: a click on a plan row of the card "Numen Sync" of the page "Identity and licenses" (named "Choose Plus, 100 GB, $15 / month"); it opens the payment page in the system browser and the card follows the payment. An active subscription changes its plan from the button "Change plan" of the card header: it lists every plan with its size and price, the current plan checked and tagged "Current plan" and not to choose; choosing another plan asks "Switch to 250 GB monthly?" with "Now", "New plan", "Charged now" (the difference for the rest of this period, to the card on file) or "Next invoice" when the adjustment is deferred, answered "Switch to 250 GB monthly" or "Cancel". The plan changes only after "Switch to 250 GB monthly".
 - Texts: "Sync needs a subscription", "Subscription ended: changes are sent until <date>", "Subscription ended: changes stay on this device" (plugins/tools-sync/backend/usecase/subscription/warn.go, plugins/tools-sync/frontend/words.ts).
 - Not: not a license key; there is no key to enter. Nothing about a payment or a card is kept in the app.
 
@@ -601,6 +601,12 @@ This file lists the things that exist in Numen, the word a person reads for each
 - States: signed in; not signed in, with the plugin warning about why; no identity on this device, with no warning, since such a device does not use Numen Sync.
 - Texts: "Could not reach the sync server", "Update Numen", "Could not sign in" (plugins/tools-sync/backend/usecase/session/keep.go).
 - Not: not a login and not a password. A session is not the identity, and the server sees the public signing key of the device and its signed device chain, and never the recovery words or a private key of the identity.
+
+### sync status
+
+- Is: The item of Numen Sync in the title bar, shown only on a device with an identity where Numen Sync is chosen. It says the state of the synced vaults ("Syncing…", "Synced") and opens the list "Synced vaults". While the open vault does not sync, an item with the square of a vault that does not sync says "Not syncing"; its hint is "Click to sync this vault", and a click runs "Sync this vault" for the open vault, with the same questions.
+- Texts: "Syncing…", "Synced", "Not syncing", "Click to sync this vault" (plugins/tools-sync/frontend/words.ts).
+- Not: not the card "Synced vaults" of the settings. The badge shows no percent; the ring of each vault in the list shows its progress.
 
 ### share
 

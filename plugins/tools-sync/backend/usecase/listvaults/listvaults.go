@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -30,8 +31,9 @@ const (
 	StateReceived State = "received"
 )
 
-// PausedRemovals is the removals of a vault that wait for an answer.
+// PausedRemovals is the removals of a vault that wait for an answer. ID names the pause an answer is given for.
 type PausedRemovals struct {
+	ID        string
 	Count     int
 	Tracked   int
 	Direction transfer.Direction
@@ -49,7 +51,7 @@ type Vault struct {
 	Progress transfer.Progress
 }
 
-// Deps are what the list reads. Pending, Downloads, Uploads and Cloud may be nil.
+// Deps are what the list reads. Pending, Downloads, Uploads, Cloud and Sent may be nil.
 type Deps struct {
 	Host      ports.Host
 	Links     ports.Links
@@ -61,6 +63,7 @@ type Deps struct {
 	Pending   ports.PausedStore
 	Downloads ports.DownloadEntries
 	Uploads   ports.UploadEntries
+	Sent      ports.SendProgress
 }
 
 // ListVaults lists every vault of the installation with its state.
@@ -136,10 +139,10 @@ func (u *ListVaults) getPausedRemovals(ctx context.Context, id domain.VaultID) (
 		return nil, nil
 	}
 	state, err := u.deps.Pending.ReadPending(ctx, id)
-	if err != nil || state == nil {
+	if err != nil || state == nil || state.Answer != nil {
 		return nil, err
 	}
-	return &PausedRemovals{Count: len(state.Files), Tracked: state.Tracked, Direction: state.Direction}, nil
+	return &PausedRemovals{ID: state.ID, Count: len(state.Files), Tracked: state.Tracked, Direction: state.Direction}, nil
 }
 
 func (u *ListVaults) getProgress(ctx context.Context, id domain.VaultID) (transfer.Progress, error) {
@@ -159,7 +162,18 @@ func (u *ListVaults) getProgress(ctx context.Context, id domain.VaultID) (transf
 	for _, file := range listed {
 		absent[file.Path] = file.Size
 	}
-	return transfer.NewProgress(records, absent, waiting, u.deps.Locker.IsLocked(id)), nil
+	one := transfer.NewProgress(records, absent, waiting, u.deps.Locker.IsLocked(id))
+	if sent, pending := u.getSentBytes(id); pending > 0 {
+		one.SyncedBytes, one.TotalBytes = checkedint.ClampInt64ToUint64(sent), checkedint.ClampInt64ToUint64(pending)+one.OnDemandBytes
+	}
+	return one, nil
+}
+
+func (u *ListVaults) getSentBytes(id domain.VaultID) (sent, pending int64) {
+	if u.deps.Sent == nil {
+		return 0, 0
+	}
+	return u.deps.Sent.GetSentBytes(id)
 }
 
 func (u *ListVaults) getWaitingPaths(ctx context.Context, id domain.VaultID) (map[string]bool, error) {
@@ -205,7 +219,7 @@ func (u *ListVaults) setCloudTotals(ctx context.Context, listed []Vault) {
 		usage[hex.EncodeToString(row.VaultID)] = row.UsedBytes
 	}
 	for i := range listed {
-		if listed[i].Progress.Syncing && listed[i].RemoteID != "" {
+		if _, pending := u.getSentBytes(listed[i].ID); listed[i].Progress.Syncing && listed[i].RemoteID != "" && pending == 0 {
 			listed[i].Progress.TotalBytes = max(listed[i].Progress.TotalBytes, usage[listed[i].RemoteID])
 		}
 	}

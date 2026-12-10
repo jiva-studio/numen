@@ -19,11 +19,15 @@ export interface VaultRemovalOptions {
   readonly read: () => Promise<void>
 }
 
-/** Stopping the sync of a vault and deleting its cloud copy: each is asked first and happens only when confirmed. */
+/**
+ * Stopping the sync of a vault and deleting its cloud copy: each is asked first and happens only when confirmed. An answer
+ * to the paused removals of a vault given while one for that vault runs does nothing.
+ */
 export function createVaultRemoval(options: VaultRemovalOptions) {
   const { client, error, read } = options
   const pendingStop = shallowRef<PendingStop | null>(null)
   const pendingDelete = shallowRef<PendingDelete | null>(null)
+  const resolving = new Set<string>()
 
   async function finish(work: () => Promise<void>): Promise<void> {
     try {
@@ -32,6 +36,20 @@ export function createVaultRemoval(options: VaultRemovalOptions) {
       await read()
     } catch (failure) {
       error.value = getErrorMessage(failure)
+    }
+  }
+
+  async function resolveDeletions(
+    vaultId: string,
+    pauseId: string,
+    choice: DeletionsChoice,
+  ): Promise<void> {
+    if (resolving.has(vaultId)) return
+    resolving.add(vaultId)
+    try {
+      await finish(() => client.resolveDeletions({ vaultId, pauseId, choice }))
+    } finally {
+      resolving.delete(vaultId)
     }
   }
 
@@ -66,8 +84,7 @@ export function createVaultRemoval(options: VaultRemovalOptions) {
         pendingDelete.value = null
       },
       confirmDelete,
-      resolveDeletions: (vaultId: string, choice: DeletionsChoice): Promise<void> =>
-        finish(() => client.resolveDeletions({ vaultId, choice })),
+      resolveDeletions,
     },
   }
 }

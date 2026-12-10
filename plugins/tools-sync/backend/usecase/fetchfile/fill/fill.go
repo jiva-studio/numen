@@ -72,7 +72,9 @@ type target struct {
 }
 
 // Execute downloads the file at path of the vault and fills it, counting what came in progress. A file that is no longer
-// absent and is present in the vault is not downloaded again.
+// absent and is present in the vault is not downloaded again. The head comes from the record that the pass which listed
+// the file verified; the server is asked for it only when the record names another hash or no key, or the server no
+// longer holds the blob of the record.
 func (u *Fill) Execute(ctx context.Context, progress ports.FetchCount, id domain.VaultID, path string) error {
 	t, keys, err := u.open(ctx, id, path)
 	if errors.Is(err, errHeld) {
@@ -83,17 +85,42 @@ func (u *Fill) Execute(ctx context.Context, progress ports.FetchCount, id domain
 	}
 	t.progress = progress
 	progress.SetTotal(t.entry.Size)
+	if rev, meta, isKept := u.readKeptHead(ctx, t); isKept {
+		if err := u.fetchHead(ctx, t, rev, meta); !errors.Is(err, transfer.ErrBlobMissing) {
+			return err
+		}
+	}
 	file := ports.AbsentHead{Vault: t.id, Remote: t.remote, Path: t.path, FileID: t.record.FileID, Hash: t.entry.Hash}
 	rev, meta, err := u.deps.Head.Execute(ctx, file, keys)
 	if err != nil {
 		return err
 	}
+	return u.fetchHead(ctx, t, rev, meta)
+}
+
+func (u *Fill) readKeptHead(ctx context.Context, t target) (*note.Revision, note.Meta, bool) {
+	r := t.record
+	if r.BaseHash != t.entry.Hash || len(r.BlobID) == 0 || len(r.BlobHash) == 0 || r.BlobSize == 0 || len(r.SealedKey) == 0 {
+		return nil, note.Meta{}, false
+	}
+	key, err := u.deps.Crypto.OpenData(ctx, note.GetRecordKeyContext(t.remote, r.FileID), r.SealedKey)
+	if err != nil || len(key) != 32 {
+		return nil, note.Meta{}, false
+	}
+	rev := &note.Revision{
+		VaultID: t.remote, FileID: r.FileID, ParentID: nil, BlobID: r.BlobID, BlobHash: r.BlobHash, BlobSize: r.BlobSize, EncryptedMeta: nil,
+		PathHash: nil, ShareRootID: nil, IsDeleted: false, Epoch: 0, AuthorKey: nil, Signature: nil, FileVersion: r.Version,
+	}
+	return rev, note.Meta{Path: r.Path, Size: r.Size, MTime: r.ModifiedAt, Hash: r.BaseHash, Key: key, Kind: r.Kind}, true
+}
+
+func (u *Fill) fetchHead(ctx context.Context, t target, rev *note.Revision, meta note.Meta) error {
 	if rev.BlobSize > note.BigFileLimit {
-		defer u.deps.Stage.Hold(id, note.GetStoredName(t.record.FileID))()
+		defer u.deps.Stage.Hold(t.id, note.GetStoredName(t.record.FileID))()
 		return u.runLarge(ctx, t, rev, meta)
 	}
-	defer u.deps.Stage.Hold(id, note.GetFetchPartName(rev.BlobID))()
-	defer u.deps.Stage.Hold(id, note.GetFetchPlainName(t.record.FileID))()
+	defer u.deps.Stage.Hold(t.id, note.GetFetchPartName(rev.BlobID))()
+	defer u.deps.Stage.Hold(t.id, note.GetFetchPlainName(t.record.FileID))()
 	blob, err := u.readBlob(ctx, t, rev)
 	if err != nil {
 		return err
@@ -133,6 +160,9 @@ func (u *Fill) runLarge(ctx context.Context, t target, rev *note.Revision, meta 
 		return err
 	}
 	fillErr := u.deps.Host.GetAbsent(t.id).FillFile(ctx, t.path, name)
+	if fillErr != nil && !errors.Is(fillErr, host.ErrHashMismatch) {
+		return fillErr
+	}
 	return errors.Join(fillErr, u.deps.Host.Store(t.id).Delete(ctx, name), u.deps.Stage.Forget(ctx, t.id, t.record.FileID))
 }
 

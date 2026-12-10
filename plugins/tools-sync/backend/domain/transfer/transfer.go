@@ -115,7 +115,7 @@ type Scan struct {
 
 // NewEmptyRecord returns the record of a file that has none.
 func NewEmptyRecord() FileRecord {
-	return FileRecord{FileID: nil, Path: "", BaseHash: "", HeadRev: nil, Size: 0, ModifiedAt: 0, Kind: "", BlobID: nil, BlobHash: nil, BlobSize: 0, SealedKey: nil, Version: 0}
+	return FileRecord{FileID: nil, Path: "", BaseHash: "", HeadRev: nil, Size: 0, ModifiedAt: 0, Kind: "", BlobID: nil, BlobHash: nil, BlobSize: 0, SealedKey: nil, Version: 0, SentHash: ""}
 }
 
 // UploadInput names the file to send in one body or in parts.
@@ -192,12 +192,15 @@ type GuardInput struct {
 	Tracked    int
 }
 
-// PausedRemovals is the removals of one vault that wait for an answer, kept in the store of the plugin.
+// PausedRemovals is the removals of one vault that wait for an answer, kept in the store of the plugin together with
+// the answer once it is given. ID names this pause and its files, so an answer meant for another pause is refused.
 type PausedRemovals struct {
+	ID        string
 	Direction Direction
 	Files     []Removal
 	Tracked   int
 	CreatedAt time.Time
+	Answer    *Answer
 }
 
 // Choice is the answer of the person to paused removals.
@@ -210,13 +213,10 @@ const (
 	ChoiceKeep Choice = "keep"
 )
 
-// Approval is the answer of the person to a pause, kept until the next pass over the vault takes it. It holds for the
-// files the person was shown and for no others.
-type Approval struct {
-	Direction Direction
-	Choice    Choice
-	Files     []Removal
-	GivenAt   time.Time
+// Answer is the answer of the person to a pause. It holds for the files of the pause and for no others.
+type Answer struct {
+	Choice  Choice
+	GivenAt time.Time
 }
 
 // URLMargin is how long before its expiry a presigned URL is no longer used for a new request.
@@ -252,8 +252,8 @@ type Upload struct {
 	Done      []int
 }
 
-// UploadEntry is an upload of a big file that is not finished, kept between runs. Its key is sealed and its hash
-// state is the state of the hash of ciphertext only.
+// UploadEntry is an upload of a big file that is not finished, kept between runs. Its key is sealed. Its hash states
+// are those of the stored and of the plain bytes of its parts done.
 type UploadEntry struct {
 	Version         int
 	FileID          []byte
@@ -270,6 +270,15 @@ type UploadEntry struct {
 	SealedKey       []byte
 	PartsDone       int
 	StoredHashState []byte
+	Plain           PlainProgress
+}
+
+// PlainProgress is how far the plain bytes of an upload are hashed: the state of the hash, the count of bytes in it
+// and the hash of the last block of them, which the next part reads again.
+type PlainProgress struct {
+	HashState []byte
+	Hashed    int64
+	TailHash  []byte
 }
 
 // DownloadEntry is a download that is not finished, kept between runs. Its hash state is the state of the hash of
@@ -302,7 +311,9 @@ var (
 // FileRecord is what this device knows of a synced file: the file on the server, where it is, the hash both
 // computers last agreed on, the revision that is its head and what the head's blob is, so that a move can be
 // sent without reading the file. SealedKey is the revision key of the head, sealed with the vault key. Version is the
-// signed version of the head: a revision of the file below it is never taken.
+// signed version of the head: a revision of the file below it is never taken. SentHash is the hash of the
+// content a commit sent on top of HeadRev and got no answer for, kept until the answer or the head is read: a head
+// with that content and HeadRev as its parent is the revision this device sent.
 type FileRecord struct {
 	FileID     []byte
 	Path       string
@@ -316,6 +327,7 @@ type FileRecord struct {
 	BlobSize   uint64
 	SealedKey  []byte
 	Version    uint64
+	SentHash   string
 }
 
 // MaxBlobLocations bounds each lookup of the locations of stored blobs.

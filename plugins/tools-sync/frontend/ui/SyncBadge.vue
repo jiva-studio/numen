@@ -4,10 +4,7 @@ import type { SyncPhase } from '../model/sync'
 import { WORDS as words } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{
-  phase: SyncPhase
-  percent?: number | null
-}>()
+const props = defineProps<{ phase: SyncPhase }>()
 
 /* --------------------------------- State ---------------------------------- */
 const labels: Partial<Record<SyncPhase, string>> = {
@@ -16,11 +13,7 @@ const labels: Partial<Record<SyncPhase, string>> = {
   paused: words.statusPaused,
 }
 const label = computed(() => {
-  if (props.phase === 'syncing') {
-    return props.percent === undefined || props.percent === null
-      ? words.syncingLabel
-      : words.syncingPercent(props.percent)
-  }
+  if (props.phase === 'syncing') return words.syncingLabel
   return labels[props.phase] ?? words.syncedLabel
 })
 const detail = computed(() => {

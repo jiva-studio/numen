@@ -160,7 +160,7 @@ describe('useSubscription startPurchase', () => {
     expect(subscription.payment.waiting.value).toBe(true)
   })
 
-  it('asks the server again every 3 seconds and ends when the phase is active', async () => {
+  it('asks the server again after 3 seconds, then less often, and ends when the phase is active', async () => {
     const client = createClient([createResponse(), createResponse(), createResponse(), ACTIVE])
     const { subscription } = mountSubscription(client)
     await subscription.session.actions.load()
@@ -171,7 +171,9 @@ describe('useSubscription startPurchase', () => {
     expect(client.getSubscription).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(1)
     expect(client.getSubscription).toHaveBeenCalledTimes(2)
-    await vi.advanceTimersByTimeAsync(6000)
+    await vi.advanceTimersByTimeAsync(5999)
+    expect(client.getSubscription).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(12_001)
 
     expect(subscription.session.account.phase.value).toBe('active')
     expect(subscription.payment.waiting.value).toBe(false)

@@ -112,7 +112,7 @@ func getAPIVault(one listvaults.Vault) api.Vault {
 	}
 	var paused *api.PausedDeletions
 	if one.Paused != nil {
-		paused = &api.PausedDeletions{Count: one.Paused.Count, Tracked: one.Paused.Tracked, Direction: api.Direction(one.Paused.Direction)}
+		paused = &api.PausedDeletions{ID: one.Paused.ID, Count: one.Paused.Count, Tracked: one.Paused.Tracked, Direction: api.Direction(one.Paused.Direction)}
 	}
 	return api.Vault{
 		ID: string(one.ID), Name: one.Name, Path: one.Path, State: api.State(one.State), LastSyncedAt: lastSynced, ConflictCount: one.Status.ConflictCount,
@@ -126,7 +126,7 @@ func (v *VaultList) ResolveDeletions(ctx context.Context, request api.ResolveDel
 	if v.resolve == nil {
 		return api.ResolveDeletionsResponse{}, deletions.ErrNothingPending
 	}
-	_, err := v.resolve.Execute(ctx, domain.VaultID(request.VaultID), domaintransfer.Choice(request.Choice))
+	_, err := v.resolve.Execute(ctx, domain.VaultID(request.VaultID), request.PauseID, domaintransfer.Choice(request.Choice))
 	return api.ResolveDeletionsResponse{}, err
 }
 

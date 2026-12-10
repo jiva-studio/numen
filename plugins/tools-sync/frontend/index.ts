@@ -4,22 +4,21 @@ import {
   SETTINGS_OPEN_COMMAND,
   type HostServices,
   type PluginContext,
+  type DialogHost,
   formatErrorMessage,
 } from '@numen/plugin-sdk'
 import { accountClient, createSharingClients, vaultsClient } from './api/wire'
-import { getCurrentDate } from '@numen/ui'
-import { createAcceptanceView } from './model/acceptance'
-import { createInvitationView } from './model/invitation'
+import { ConfirmDialog, getCurrentDate } from '@numen/ui'
 import { GLOBAL_TIMER } from './model/polling'
 import { createSyncState } from './model/sync'
 import { createSyncedFlags } from './model/syncedFlags'
 import { finishSync, startSync } from './model/syncVault'
 import { createSubscriptionView } from './ui/subscriptionView'
 import { createSharesPage } from './ui/sharesPage'
+import { createAcceptDialog } from './ui/acceptDialog'
+import { createShareDialog } from './ui/shareDialog'
 import { registerUnsync } from './ui/unsyncCommand'
-import AcceptInvitationDialog from './ui/AcceptInvitationDialog.vue'
 import GetVaultDialog from './ui/GetVaultDialog.vue'
-import ShareInvitationDialog from './ui/ShareInvitationDialog.vue'
 import SyncChoiceDialog from './ui/SyncChoiceDialog.vue'
 import { createSyncView } from './ui/syncStatusView'
 import { createVaultsView } from './ui/vaultsView'
@@ -71,20 +70,16 @@ const registerShare = (
     handler: (note) => {
       const dialogs = host.ui.dialogs
       if (dialogs === undefined) return Promise.resolve()
-      const view = createInvitationView({
+      const component = createShareDialog({
         invitations: clients.shareInvitation,
         shares: clients.folderShares,
         target: { vaultId: getCurrentVault(host), folder: getFolder(note.path) },
         vaultName: host.vault.vaults?.getState().current?.name ?? '',
         timer: GLOBAL_TIMER,
         now: getCurrentDate,
-        close: () => {
-          view.stop()
-          dialog.close()
-        },
+        close: () => dialog.close(),
       })
-      const dialog = dialogs.open({ component: ShareInvitationDialog, props: { state: view } })
-      view.start().catch(view.fail)
+      const dialog = dialogs.open({ component })
       return Promise.resolve()
     },
   })
@@ -100,15 +95,12 @@ const registerAccept = (
     handler: () => {
       const dialogs = host.ui.dialogs
       if (dialogs === undefined) return Promise.resolve()
-      const view = createAcceptanceView({
+      const component = createAcceptDialog({
         client: clients.acceptInvitation,
         timer: GLOBAL_TIMER,
-        close: () => {
-          view.stop()
-          dialog.close()
-        },
+        close: () => dialog.close(),
       })
-      const dialog = dialogs.open({ component: AcceptInvitationDialog, props: { view } })
+      const dialog = dialogs.open({ component })
       return Promise.resolve()
     },
   })
@@ -154,21 +146,50 @@ const getFailureText = (failure: unknown): string => {
 const getOutcomeText = (kind: 'synced' | 'already'): string =>
   kind === 'synced' ? words.syncStarted : words.syncedAlready
 
+const connectCloudCopy = async (
+  dialogs: DialogHost,
+  choice: { readonly vaultId: string; readonly name: string; readonly remoteId: string },
+  connect: () => void,
+): Promise<void> => {
+  const { differCount } = await vaultsClient.getConnectPreview({
+    vaultId: choice.vaultId,
+    remoteId: choice.remoteId,
+  })
+  if (differCount === 0) {
+    connect()
+    return
+  }
+  const question = dialogs.open({
+    component: ConfirmDialog,
+    props: {
+      label: words.syncVaultTitle(choice.name),
+      text: words.notesDiffer(differCount),
+      closeLabel: words.closeDialog,
+      confirmText: words.useCloudCopy,
+      cancelText: words.cancel,
+      onConfirm: () => {
+        question.close()
+        connect()
+      },
+      onCancel: () => question.close(),
+    },
+  })
+}
+
 const registerSync = (
   plugin: PluginContext,
   host: HostServices,
-  refreshFlags: () => Promise<void>,
-): void => {
+  refresh: () => Promise<void>,
+): (() => Promise<void>) => {
   const show = (failure: unknown): void => host.ui.notices.show(getFailureText(failure), 'error')
   const choose = (vaultId: string, name: string, remoteId: string): void => {
     const dialogs = host.ui.dialogs
     if (dialogs === undefined) return
-    const finish = (id: string): void => {
-      dialog.close()
+    const connect = (id: string): void => {
       finishSync(vaultsClient, vaultId, id)
         .then(() => {
           host.ui.notices.show(words.syncStarted)
-          return refreshFlags()
+          return refresh()
         })
         .catch(show)
     }
@@ -176,33 +197,40 @@ const registerSync = (
       component: SyncChoiceDialog,
       props: {
         name,
-        onUse: () => finish(remoteId),
-        onSend: () => finish(''),
+        onUse: () => {
+          dialog.close()
+          connectCloudCopy(dialogs, { vaultId, name, remoteId }, () => connect(remoteId)).catch(
+            show,
+          )
+        },
+        onSend: () => {
+          dialog.close()
+          connect('')
+        },
         onCancel: () => dialog.close(),
       },
     })
   }
-  plugin.register.addCommand({
-    id: SYNC_COMMAND,
-    handler: async () => {
-      const vaultId = getCurrentVault(host)
-      try {
-        host.work.logs
-          ?.write({
-            level: 'debug',
-            message: 'Sync this vault was chosen',
-            properties: { vault: vaultId },
-          })
-          .catch(() => undefined)
-        const outcome = await startSync(vaultsClient, vaultId)
-        if (outcome.kind === 'choose') choose(vaultId, outcome.name, outcome.remoteId)
-        else host.ui.notices.show(getOutcomeText(outcome.kind))
-        await refreshFlags()
-      } catch (failure) {
-        show(failure)
-      }
-    },
-  })
+  const sync = async (): Promise<void> => {
+    const vaultId = getCurrentVault(host)
+    try {
+      host.work.logs
+        ?.write({
+          level: 'debug',
+          message: 'Sync this vault was chosen',
+          properties: { vault: vaultId },
+        })
+        .catch(() => undefined)
+      const outcome = await startSync(vaultsClient, vaultId)
+      if (outcome.kind === 'choose') choose(vaultId, outcome.name, outcome.remoteId)
+      else host.ui.notices.show(getOutcomeText(outcome.kind))
+      await refresh()
+    } catch (failure) {
+      show(failure)
+    }
+  }
+  plugin.register.addCommand({ id: SYNC_COMMAND, handler: sync })
+  return sync
 }
 
 export const activate = (plugin: PluginContext, host: HostServices): void => {
@@ -232,7 +260,12 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
     getVaultIds: () => host.vault.vaults?.getState().vaults.map((one) => one.id) ?? [],
     onIdentityChange: () => host.events.emitVaultChange({}),
   })
-  registerSync(plugin, host, flagSync.refresh)
+  const sync = registerSync(plugin, host, async () => {
+    await Promise.all([flagSync.refresh(), state.refresh()])
+  })
+  state.currentVault.setSyncAction(sync)
+  const watched = host.vault.vaults?.watch((vaults) => state.currentVault.set(vaults.current))
+  if (watched !== undefined) plugin.identity.subscriptions.push(watched)
   registerUnsync(plugin, host, { vaults: vaultsClient, shareInbox: sharing?.shareInbox })
   registerCloudVault(plugin, host)
   plugin.identity.subscriptions.push({ dispose: () => state.stop() })

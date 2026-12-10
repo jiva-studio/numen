@@ -37,6 +37,7 @@ type Passes struct {
 	Health     ports.Health
 	Unrestored ports.UnrestoredFiles
 	Host       ports.Host
+	Sent       ports.SendProgress
 }
 
 // NewOpen returns the step that readies a vault for a pass; register connects it again under a fresh key when the
@@ -72,6 +73,7 @@ func (g Passes) NewPush(
 ) *push.Push {
 	return push.NewPush(push.Deps{
 		State: g.State, Crypto: g.Crypto, Host: g.Host, Clock: g.Clock, Changes: changes, Guard: guard, Move: move, Remove: remove, Commit: files, Keys: keys,
+		Sent: g.Sent,
 	})
 }
 
@@ -82,10 +84,9 @@ func (g Passes) NewSyncVault(steps syncvault.Steps) *syncvault.SyncVault {
 
 // Deletions is what the pause before many removals and the answers of the person to it work with.
 type Deletions struct {
-	Pending   ports.PausedStore
-	Approvals ports.Approvals
-	Health    ports.Health
-	Clock     ports.Clock
+	Pending ports.PausedStore
+	Health  ports.Health
+	Clock   ports.Clock
 }
 
 // NewGuard returns the guard of removals the steps of a pass ask.
@@ -99,7 +100,7 @@ func (g Deletions) NewResolveDeletions() *deletions.ResolveDeletions {
 }
 
 func (g Deletions) getDeps() deletions.Deps {
-	return deletions.Deps{Pending: g.Pending, Approvals: g.Approvals, Health: g.Health, Clock: g.Clock}
+	return deletions.Deps{Pending: g.Pending, Health: g.Health, Clock: g.Clock}
 }
 
 // Changes is what reading the changes of a vault on this device works with. Absences keeps the files missed before
@@ -137,6 +138,7 @@ type Uploads struct {
 	Host           ports.Host
 	Random         io.Reader
 	Clock          ports.Clock
+	Sent           ports.SendProgress
 }
 
 // NewCommitDeps returns the dependencies of the commits of files, moves and removals.
@@ -150,7 +152,7 @@ func (g Uploads) NewCommitDeps() commit.Deps {
 // NewUploadFile returns the upload of the body of one file.
 func (g Uploads) NewUploadFile() *upload.UploadFile {
 	return upload.NewUploadFile(upload.Deps{
-		Uploads: g.Uploads, Cipher: g.Encoder, Entries: g.Entries, Crypto: g.Crypto, Host: g.Host, Random: g.Random, Digests: g.Digests,
+		Uploads: g.Uploads, Cipher: g.Encoder, Entries: g.Entries, Crypto: g.Crypto, Host: g.Host, Random: g.Random, Digests: g.Digests, Sent: g.Sent,
 	})
 }
 

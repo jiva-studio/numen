@@ -7,6 +7,7 @@ import { callRPC, listVaults } from '../../../e2e/desktop/tests/support/vault.js
 import type { ApplicationDriver } from './application.js'
 import type { Scenario } from './scenario.js'
 import type { SettingsDriver } from './settings.js'
+import { TitleBar } from './components/TitleBar.js'
 
 const PLUGIN_NAME = 'Numen Sync'
 const SYNC_TAB = 'Sync'
@@ -19,6 +20,7 @@ const FROM_CLOUD = 'Get a vault from the cloud'
 const CLOUD_VAULT = 'Vault in the cloud'
 const DEVICE_VAULT = 'Vault on this device'
 const GET = 'Get vault'
+const SYNC_HINT = 'Click to sync this vault'
 /** The plugin reads the vaults when the card opens and asks the server every second: a vault is synced within this time. */
 const SYNC_LIMIT_MS = 20_000
 
@@ -138,6 +140,21 @@ export class SyncVaultsDriver {
         .getByRole('button', { name: action, exact: true })
         .click()
     }
+  }
+
+  /** Clicks the item "Not syncing" of the open vault in the title bar, which runs "Sync this vault". */
+  async syncFromTitleBar(_vault: string): Promise<void> {
+    await this.scenario.ensureWorkspace()
+    const item = new TitleBar(this.scenario.page).getButton(SYNC_HINT)
+    await expect(item, `the title bar has no item "${SYNC_HINT}"`).toBeVisible({ timeout: SYNC_LIMIT_MS })
+    await item.click()
+  }
+
+  /** Expects the title bar to show the open vault as not syncing, or not to, within the time of one status read. */
+  async expectTitleBarOffer(_vault: string, isOffered: boolean): Promise<void> {
+    await this.scenario.ensureWorkspace()
+    const item = new TitleBar(this.scenario.page).getButton(SYNC_HINT)
+    await expect(item).toHaveCount(isOffered ? 1 : 0, { timeout: SYNC_LIMIT_MS })
   }
 
   async open(): Promise<void> {

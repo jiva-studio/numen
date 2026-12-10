@@ -23,6 +23,16 @@ type UploadEntries interface {
 	WriteUploads(ctx context.Context, id domain.VaultID, entries []transfer.UploadEntry) error
 }
 
+// SendProgress counts, in memory, the bytes of the files the pass over a vault sends: those it has to send and those
+// sent so far.
+type SendProgress interface {
+	AddPendingBytes(id domain.VaultID, n int64)
+	AddSentBytes(id domain.VaultID, n int64)
+	// GetSentBytes returns the bytes sent and the bytes to send; pending is 0 when no pass sends files.
+	GetSentBytes(id domain.VaultID) (sent, pending int64)
+	ClearSentBytes(id domain.VaultID)
+}
+
 // Digest is the running hash of the stored bytes of a blob: it takes bytes, gives the sum so far, and saves its state
 // so a later run can restore it and go on.
 type Digest interface {
@@ -51,19 +61,12 @@ type DownloadEntries interface {
 	WriteDownloads(ctx context.Context, id domain.VaultID, entries []transfer.DownloadEntry) error
 }
 
-// PausedStore keeps the removals of each vault that wait for an answer. ReadPending returns nil where nothing is
-// pending.
+// PausedStore keeps the removals of each vault that wait for an answer, with the answer once it is given. ReadPending
+// returns nil where nothing is pending. WritePending replaces the whole state in one write.
 type PausedStore interface {
 	ReadPending(ctx context.Context, id domain.VaultID) (*transfer.PausedRemovals, error)
 	WritePending(ctx context.Context, id domain.VaultID, state transfer.PausedRemovals) error
 	DeletePending(ctx context.Context, id domain.VaultID) error
-}
-
-// Approvals keeps the answers of the person to paused removals. ReadApproval returns nil where there is none.
-type Approvals interface {
-	ReadApproval(ctx context.Context, id domain.VaultID) (*transfer.Approval, error)
-	WriteApproval(ctx context.Context, id domain.VaultID, approval transfer.Approval) error
-	DeleteApproval(ctx context.Context, id domain.VaultID) error
 }
 
 // Device is the computer the plugin runs on.

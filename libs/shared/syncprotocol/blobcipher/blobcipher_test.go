@@ -12,12 +12,12 @@ import (
 )
 
 func openWith(l layout, blob []byte) ([]byte, error) {
-	return blobcipher.Open(l.revisionKey, l.fileID, blob)
+	return blobcipher.NewCodec().Open(l.revisionKey, l.fileID, blob)
 }
 
 func sealWith(tb testing.TB, l layout, plain []byte, isText bool) []byte {
 	tb.Helper()
-	sealed, err := blobcipher.Seal(bytes.NewReader(l.salt[:]), l.revisionKey, l.fileID, plain, isText)
+	sealed, err := blobcipher.NewCodec().Seal(bytes.NewReader(l.salt[:]), l.revisionKey, l.fileID, plain, isText)
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -148,11 +148,11 @@ func TestSeal_UsesANewSaltAndSoNewBytesForTheSameBodyEachTime(t *testing.T) {
 	var key [32]byte
 	var fileID [16]byte
 
-	first, err := blobcipher.Seal(rand.Reader, key, fileID, []byte("milk"), false)
+	first, err := blobcipher.NewCodec().Seal(rand.Reader, key, fileID, []byte("milk"), false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := blobcipher.Seal(rand.Reader, key, fileID, []byte("milk"), false)
+	second, err := blobcipher.NewCodec().Seal(rand.Reader, key, fileID, []byte("milk"), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestSeal_ReportsARandomReaderThatFails(t *testing.T) {
 	var key [32]byte
 	var fileID [16]byte
 
-	sealed, err := blobcipher.Seal(bytes.NewReader([]byte{1, 2, 3}), key, fileID, []byte("milk"), false)
+	sealed, err := blobcipher.NewCodec().Seal(bytes.NewReader([]byte{1, 2, 3}), key, fileID, []byte("milk"), false)
 
 	if err == nil || sealed != nil {
 		t.Errorf("sealed = %x, error = %v, want nil and an error for a reader with 3 bytes", sealed, err)
@@ -180,7 +180,7 @@ func TestSeal_RefusesABodyWhoseStoredSizeIsOverTheLimit(t *testing.T) {
 	const limit = 64 << 20
 
 	over := make([]byte, limit-7-8)
-	if sealed, err := blobcipher.Seal(bytes.NewReader(l.salt[:]), l.revisionKey, l.fileID, over, false); !errors.Is(err, blobcipher.ErrTooLarge) || sealed != nil {
+	if sealed, err := blobcipher.NewCodec().Seal(bytes.NewReader(l.salt[:]), l.revisionKey, l.fileID, over, false); !errors.Is(err, blobcipher.ErrTooLarge) || sealed != nil {
 		t.Errorf("a body of %d bytes: sealed %d bytes, error = %v, want ErrTooLarge", len(over), len(sealed), err)
 	}
 }
@@ -190,7 +190,7 @@ func TestSeal_AcceptsTheLargestBodyThatStaysWithinTheLimit(t *testing.T) {
 	l := newLayout()
 	largest := make([]byte, 63*mebibyte-8)
 
-	sealed, err := blobcipher.Seal(bytes.NewReader(l.salt[:]), l.revisionKey, l.fileID, largest, false)
+	sealed, err := blobcipher.NewCodec().Seal(bytes.NewReader(l.salt[:]), l.revisionKey, l.fileID, largest, false)
 
 	if err != nil {
 		t.Fatal(err)
@@ -444,7 +444,7 @@ func TestSeal_RefusesATextBodyOverTheDecoderLimitThatCompressesBelowTheStoredLim
 	l := newLayout()
 	over := bytes.Repeat([]byte("milk\n"), (256<<20)/5+1)
 
-	sealed, err := blobcipher.Seal(bytes.NewReader(l.salt[:]), l.revisionKey, l.fileID, over, true)
+	sealed, err := blobcipher.NewCodec().Seal(bytes.NewReader(l.salt[:]), l.revisionKey, l.fileID, over, true)
 
 	if !errors.Is(err, blobcipher.ErrTooLarge) || sealed != nil {
 		t.Errorf("a text body of %d bytes: sealed %d bytes, error = %v, want ErrTooLarge", len(over), len(sealed), err)
@@ -456,7 +456,7 @@ func TestSeal_AcceptsATextBodyAtTheExactDecoderLimit(t *testing.T) {
 	l := newLayout()
 	atLimit := make([]byte, 256<<20-8)
 
-	sealed, err := blobcipher.Seal(bytes.NewReader(l.salt[:]), l.revisionKey, l.fileID, atLimit, true)
+	sealed, err := blobcipher.NewCodec().Seal(bytes.NewReader(l.salt[:]), l.revisionKey, l.fileID, atLimit, true)
 
 	if err != nil || len(sealed) == 0 {
 		t.Errorf("a text body at the 256 MiB limit: sealed %d bytes, error = %v, want success", len(sealed), err)
@@ -468,7 +468,7 @@ func TestSeal_WrapsRandomReaderError(t *testing.T) {
 	l := newLayout()
 	wantErr := errors.New("random failed")
 
-	_, err := blobcipher.Seal(&headerThenErrReader{err: wantErr}, l.revisionKey, l.fileID, []byte("hello"), false)
+	_, err := blobcipher.NewCodec().Seal(&headerThenErrReader{err: wantErr}, l.revisionKey, l.fileID, []byte("hello"), false)
 
 	if !errors.Is(err, wantErr) {
 		t.Errorf("error = %v, want wrapped %v", err, wantErr)

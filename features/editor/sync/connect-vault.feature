@@ -36,6 +36,16 @@ Feature: Connect a vault to Numen Sync
       When the person renames the vault "Test" to "Work"
       Then the sync settings list the synced vault "Work"
 
+  Rule: The title bar offers to sync the open vault that does not sync
+
+    Scenario: The title bar shows that the open vault does not sync
+      Then the title bar offers to sync the vault "Test"
+
+    Scenario: A vault syncs from the title bar
+      When the person syncs the vault "Test" from the title bar
+      Then the sync settings list the synced vault "Test"
+      And the title bar does not offer to sync the vault "Test"
+
   Rule: A copy of a connected vault is not added twice
 
     Scenario: A copy of a connected folder is refused
@@ -50,3 +60,4 @@ Feature: Connect a vault to Numen Sync
       Given the person deletes the identity from this device
       When the person opens the sync settings
       Then the vault "Test" is not synced
+      And the title bar does not offer to sync the vault "Test"

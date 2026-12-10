@@ -425,7 +425,7 @@ func TestVaultList_ResolveDeletions(t *testing.T) {
 
 	paused := &fakePausedStore{
 		pending: map[domain.VaultID]*domaintransfer.PausedRemovals{
-			"v1": {Direction: domaintransfer.DirectionApply, Files: []domaintransfer.Removal{{Path: "x.md"}}, Tracked: 4},
+			"v1": {ID: "pause-1", Direction: domaintransfer.DirectionApply, Files: []domaintransfer.Removal{{Path: "x.md"}}, Tracked: 4},
 		},
 	}
 	hlth := &fakeHealth{}
@@ -436,16 +436,16 @@ func TestVaultList_ResolveDeletions(t *testing.T) {
 	})
 	vaults.SetDeletions(paused, resolver)
 
-	if _, err := vaults.ResolveDeletions(t.Context(), api.ResolveDeletionsRequest{VaultID: "v1", Choice: api.ChoiceRemove}); err != nil {
+	if _, err := vaults.ResolveDeletions(t.Context(), api.ResolveDeletionsRequest{VaultID: "v1", PauseID: "pause-1", Choice: api.ChoiceRemove}); err != nil {
 		t.Fatalf("ResolveDeletions: %v", err)
 	}
-	if !slices.Equal(paused.deleted, []domain.VaultID{"v1"}) || len(hlth.cleared) != 1 {
-		t.Errorf("deleted=%v cleared=%v, want [v1] and 1 cleared health item", paused.deleted, hlth.cleared)
+	if answer := paused.pending["v1"].Answer; answer == nil || answer.Choice != domaintransfer.ChoiceRemove || len(hlth.cleared) != 1 {
+		t.Errorf("answer=%+v cleared=%v, want remove kept with the pause and 1 cleared health item", answer, hlth.cleared)
 	}
 
-	// Second call has nothing pending.
-	if _, err := vaults.ResolveDeletions(t.Context(), api.ResolveDeletionsRequest{VaultID: "v1", Choice: api.ChoiceRemove}); !errors.Is(err, deletions.ErrNothingPending) {
-		t.Errorf("second ResolveDeletions err = %v, want ErrNothingPending", err)
+	// A second answer to the same pause is refused.
+	if _, err := vaults.ResolveDeletions(t.Context(), api.ResolveDeletionsRequest{VaultID: "v1", PauseID: "pause-1", Choice: api.ChoiceRemove}); !errors.Is(err, deletions.ErrPauseChanged) {
+		t.Errorf("second ResolveDeletions err = %v, want ErrPauseChanged", err)
 	}
 }
 

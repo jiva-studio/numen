@@ -35,9 +35,11 @@ type Content interface {
 	Apply(ctx context.Context, stored *note.StoredRevision, meta note.Meta, record transfer.FileRecord, isKnown bool) error
 }
 
-// Removals applies the files another computer removed.
+// Removals applies the files another computer removed. Forget drops a removal that waits when a later revision of the
+// same pull brings its file back.
 type Removals interface {
 	Apply(ctx context.Context, stored *note.StoredRevision, record transfer.FileRecord, isKnown bool) error
+	Forget(fileID []byte)
 }
 
 // Report keeps the files a pull did not apply, by reason.
@@ -122,6 +124,7 @@ func (a *Applier) apply(ctx context.Context, stored *note.StoredRevision) error 
 	if rev.IsDeleted {
 		return a.parts.Removals.Apply(ctx, stored, record, isKnown)
 	}
+	a.parts.Removals.Forget(rev.FileID)
 	if a.isWaiting(stored) {
 		a.keepUnsaved(stored, meta.Path)
 		return nil

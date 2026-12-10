@@ -172,21 +172,20 @@ func TestFetchFile_LargeFileStagerPath(t *testing.T) {
 		}
 	})
 
-	t.Run("large FillFile failure still deletes staged file and calls Forget", func(t *testing.T) {
+	t.Run("large FillFile failure keeps the staged file and its download state", func(t *testing.T) {
 		t.Parallel()
 		plain := []byte("large-stub")
 		bigSize := uint64(note.BigFileLimit) + 1
 		h := newFetchHarness(t, "Big.bin", plain)
 		h.revisions.pages[0].Changes[0] = h.makeStoredRevision(t, 1, h.fileID, h.blobID, "Big.bin", plain, bigSize, 0, h.vaultKey)
 		h.absent.fillErr = errFakeFill
-		h.stager.forgetErr = errFakeForget
 
 		err := h.uc.Execute(t.Context(), testFetchVault, "Big.bin")
-		if !errors.Is(err, errFakeFill) || !errors.Is(err, errFakeForget) {
-			t.Fatalf("err = %v, want both errFakeFill and errFakeForget", err)
+		if !errors.Is(err, errFakeFill) {
+			t.Fatalf("err = %v, want errFakeFill", err)
 		}
-		if h.stager.forgetCalls != 1 {
-			t.Fatalf("forgetCalls = %d, want 1", h.stager.forgetCalls)
+		if h.stager.forgetCalls != 0 {
+			t.Fatalf("forgetCalls = %d, want 0", h.stager.forgetCalls)
 		}
 	})
 }

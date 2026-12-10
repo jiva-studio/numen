@@ -45,6 +45,9 @@ type stores struct {
 	owned  sync.Mutex
 	mu     sync.Mutex
 	vaults map[domain.VaultID]*vaultFiles
+
+	sending sync.Mutex
+	sent    map[domain.VaultID]sentBytes
 }
 
 type vaultFiles struct {
@@ -56,7 +59,10 @@ type vaultFiles struct {
 // New returns the state kept through the host, for no sync server.
 func New(vaults ports.Host) *State {
 	return &State{
-		stores: &stores{host: vaults, pins: sync.Mutex{}, owned: sync.Mutex{}, mu: sync.Mutex{}, vaults: map[domain.VaultID]*vaultFiles{}},
+		stores: &stores{
+			host: vaults, pins: sync.Mutex{}, owned: sync.Mutex{}, mu: sync.Mutex{}, vaults: map[domain.VaultID]*vaultFiles{},
+			sending: sync.Mutex{}, sent: map[domain.VaultID]sentBytes{},
+		},
 		server: "",
 	}
 }
@@ -83,7 +89,7 @@ func (s *stores) getVault(id domain.VaultID) *vaultFiles {
 }
 
 // Links is the link of each vault, the records of its synced files, the transfers of those files that are not finished
-// and the files a recovery could not bring back, and the lock of a pass over the vault.
+// and the files a recovery could not bring back, the lock of a pass over the vault and the bytes the pass has sent.
 type Links struct{ state *State }
 
 // NewLinks returns the links of the vaults kept in the files of state.
@@ -226,7 +232,7 @@ func (s *Links) ForgetVault(ctx context.Context, id domain.VaultID) error {
 		return err
 	}
 	for _, name := range []string{
-		recordsFile, statusFile, sightingsFile, feedFile, uploadsFile, downloadsFile, pendingFile, answerFile, absencesFile, unrestoredFile, sharesFile, linkFile,
+		recordsFile, statusFile, sightingsFile, feedFile, uploadsFile, downloadsFile, pendingFile, absencesFile, unrestoredFile, sharesFile, linkFile,
 	} {
 		if err := s.state.delete(ctx, id, name); err != nil {
 			return err

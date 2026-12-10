@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -168,7 +169,7 @@ func writeSeed(folder string, file seedFile) error {
 }
 
 func subscribe(ctx context.Context, client *http.Client, subscription *syncclient.SubscriptionClient, control, plan string) error {
-	address, err := subscription.CreateCheckout(ctx, plan)
+	address, err := subscription.CreateCheckout(ctx, plan, rand.Text())
 	if err != nil {
 		return fmt.Errorf("create a checkout for %s: %w", plan, err)
 	}

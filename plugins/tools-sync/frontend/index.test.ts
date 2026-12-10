@@ -4,31 +4,60 @@ import { SETTINGS_OPEN_COMMAND } from '@numen/plugin-sdk'
 import { createMockHostServices, createMockPluginContext } from '@numen/plugin-sdk/testing'
 import { activate, SYNC_VIEW } from './index'
 import { WORDS } from './words'
+import { NO_TRANSFER } from './ui/testing/vaultFixture'
 
 const CHECKOUT_URL = 'https://pay.example/checkout/abc'
 
 interface Server {
   hasIdentity: boolean
+  isSyncChosen?: boolean
+  connected?: string[]
+}
+
+const NOTES = { id: 'v1', name: 'Notes' }
+
+const listVaults = (server: Server): Response =>
+  Response.json({
+    vaults: (server.connected ?? []).map((id) => ({
+      id,
+      name: NOTES.name,
+      path: `/vaults/${id}`,
+      state: 'connected',
+      lastSyncedAt: '',
+      conflictCount: 0,
+      remoteId: `r-${id}`,
+      ...NO_TRANSFER,
+    })),
+  })
+
+const connectVault = (server: Server, init: RequestInit | undefined): Response => {
+  const request = JSON.parse(String(init?.body)) as { vaultId: string }
+  server.connected = [...(server.connected ?? []), request.vaultId]
+  return Response.json({})
 }
 
 const refuseNoIdentity = (): Response =>
   Response.json({ code: 'requirement_unmet', message: 'No identity' }, { status: 412 })
 
 const stubServer = (server: Server) => {
-  const fetchStub = vi.fn((url: string | URL | Request) => {
+  const fetchStub = vi.fn((url: string | URL | Request, init?: RequestInit) => {
     const method = String(url).split('/').at(-1)
     switch (method) {
       case 'GetStatus':
         return Promise.resolve(
           Response.json({
             hasIdentity: server.hasIdentity,
-            isSyncChosen: server.hasIdentity,
+            isSyncChosen: server.isSyncChosen ?? server.hasIdentity,
             isReachable: true,
             items: [],
           }),
         )
       case 'ListVaults':
+        return Promise.resolve(listVaults(server))
+      case 'ListRemoteVaults':
         return Promise.resolve(Response.json({ vaults: [] }))
+      case 'ConnectVault':
+        return Promise.resolve(connectVault(server, init))
       case 'ListShares':
       case 'ListReceived':
         return Promise.resolve(
@@ -208,6 +237,56 @@ describe('the sync plugin frontend', () => {
 
     expect(context.getOpenedAddresses()).toStrictEqual([CHECKOUT_URL])
     wrapper.unmount()
+  })
+})
+
+describe('the title bar while the window shows a vault that does not sync', () => {
+  const setupWithVault = (server: Server) => {
+    stubServer(server)
+    const context = createMockPluginContext({ pluginId: 'md.numen.tools.sync' })
+    const host = createMockHostServices()
+    host.vault.vaults.setState({ vaults: [NOTES], current: NOTES })
+    activate(context, host)
+    const wrapper = mount(context.getRegisteredSlotViews()[0]?.component as never)
+    return { context, wrapper }
+  }
+
+  it('shows the vault as not syncing and offers to sync it where Numen Sync is chosen', async () => {
+    const { context, wrapper } = setupWithVault({ hasIdentity: true })
+    await vi.advanceTimersByTimeAsync(0)
+
+    const item = wrapper.get('.unsynced-vault__trigger')
+    expect(item.text()).toBe(WORDS.notSyncing)
+    expect(item.attributes('aria-label')).toBe(WORDS.syncVaultHint)
+    expect(wrapper.find('.sync-badge').exists()).toBe(false)
+    context.dispose()
+  })
+
+  it('syncs the vault on a click and then shows the sync state', async () => {
+    const server: Server = { hasIdentity: true }
+    const { context, wrapper } = setupWithVault(server)
+    await vi.advanceTimersByTimeAsync(0)
+
+    await wrapper.get('.unsynced-vault__trigger').trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
+    await flushPromises()
+
+    expect(server.connected).toStrictEqual([NOTES.id])
+    expect(wrapper.find('.unsynced-vault').exists()).toBe(false)
+    expect(wrapper.get('.sync-badge__label').text()).toBe(WORDS.syncedLabel)
+    context.dispose()
+  })
+
+  it.each([
+    ['Numen Sync is not chosen on this device', { hasIdentity: true, isSyncChosen: false }],
+    ['the device has no identity', { hasIdentity: false }],
+  ])('shows nothing while %s', async (_case, server: Server) => {
+    const { context, wrapper } = setupWithVault(server)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(wrapper.find('.unsynced-vault').exists()).toBe(false)
+    expect(wrapper.find('.sync-badge').exists()).toBe(false)
+    context.dispose()
   })
 })
 

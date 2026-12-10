@@ -112,6 +112,12 @@ defineParameterType({
 })
 
 defineParameterType({
+  name: 'offer',
+  regexp: /offers|does not offer/,
+  transformer: (offer: string) => offer === 'offers',
+})
+
+defineParameterType({
   name: 'display',
   regexp: /shows|does not show/,
   transformer: (display: string) => display === 'shows',

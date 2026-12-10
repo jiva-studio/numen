@@ -25,6 +25,18 @@ export interface SubscriptionDates {
 /** How often a plan bills. */
 export type BillingPeriod = 'month' | 'year'
 
+/** The plan picked in "Choose a plan" by its period and its size, such as "10 GB". */
+export interface PlanPick {
+  readonly period: BillingPeriod
+  readonly size: string
+}
+
+/** The size marked as recommended in "Choose a plan". */
+export const RECOMMENDED_SIZE = '100 GB'
+
+/** The pick "Choose a plan" opens with: the recommended size by the month. */
+export const RECOMMENDED_PICK: PlanPick = { period: 'month', size: RECOMMENDED_SIZE }
+
 /**
  * A plan the person can buy or move to: its period, its size such as "100 GB", its price for a month such as "$8"
  * and the price of its period such as "$96". The prices are empty for a plan with no price.

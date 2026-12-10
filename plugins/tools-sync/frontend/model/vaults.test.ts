@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Vault, VaultsClient } from '../api/vaults'
-import { getSyncPercent } from './vaultRow'
 import { useVaults } from './vaults'
 import { ReportedError } from '@numen/plugin-sdk'
 import { NO_TRANSFER } from '../ui/testing/vaultFixture'
@@ -185,30 +184,6 @@ describe('useVaults', () => {
     await model.actions.load()
 
     expect(model.state.rows.value.at(0)?.progress).toBe(1)
-  })
-
-  it('counts the percent over the syncing vaults without their files on demand', () => {
-    const vaults = [
-      createVault({
-        id: 'a',
-        syncing: true,
-        syncedBytes: 100,
-        totalBytes: 1_100,
-        onDemandBytes: 1_000,
-      }),
-      createVault({ id: 'b', syncing: true, syncedBytes: 0, totalBytes: 100 }),
-    ]
-
-    expect(getSyncPercent(vaults)).toBe(50)
-  })
-
-  it('ignores non-syncing vaults and returns zero when syncing total is zero', () => {
-    expect(
-      getSyncPercent([
-        createVault({ id: 'a', syncing: false, syncedBytes: 500, totalBytes: 500 }),
-        createVault({ id: 'b', syncing: true, syncedBytes: 0, totalBytes: 0 }),
-      ]),
-    ).toBe(0)
   })
 
   it('says a minute in the singular and just now for a fresh sync', async () => {
@@ -466,12 +441,12 @@ describe('useVaults', () => {
       createVault({
         id: 'a',
         state: 'connected',
-        pausedDeletions: { count: 5, tracked: 10, direction: 'send' },
+        pausedDeletions: { id: 'p1', count: 5, tracked: 10, direction: 'send' },
       }),
       createVault({
         id: 'b',
         state: 'connected',
-        pausedDeletions: { count: 3, tracked: 9, direction: 'apply' },
+        pausedDeletions: { id: 'p2', count: 3, tracked: 9, direction: 'apply' },
       }),
       createVault({
         id: 'c',
@@ -527,9 +502,13 @@ describe('useVaults', () => {
     const client = createClient()
     const model = createModel(client)
 
-    await model.actions.resolveDeletions('Test', 'keep')
+    await model.actions.resolveDeletions('Test', 'p1', 'keep')
 
-    expect(client.resolveDeletions).toHaveBeenCalledWith({ vaultId: 'Test', choice: 'keep' })
+    expect(client.resolveDeletions).toHaveBeenCalledWith({
+      vaultId: 'Test',
+      pauseId: 'p1',
+      choice: 'keep',
+    })
     expect(client.listVaults).toHaveBeenCalled()
   })
 
@@ -602,7 +581,7 @@ describe('useVaults', () => {
     client.resolveDeletions.mockRejectedValue(new ReportedError('refused'))
     const model = createModel(client)
 
-    await model.actions.resolveDeletions('Test', 'remove')
+    await model.actions.resolveDeletions('Test', 'p1', 'remove')
 
     expect(model.state.error.value).toBe('refused')
   })
@@ -612,7 +591,7 @@ describe('useVaults', () => {
     client.resolveDeletions.mockRejectedValue(new Error('rpc failed at 10.0.0.1'))
     const model = createModel(client)
 
-    await model.actions.resolveDeletions('Test', 'remove')
+    await model.actions.resolveDeletions('Test', 'p1', 'remove')
 
     expect(model.state.error.value).not.toContain('10.0.0.1')
     expect(model.state.error.value).not.toBe('')
@@ -672,7 +651,7 @@ describe('useVaults', () => {
     const model = createModel(client)
     const setError = async () => {
       client.resolveDeletions.mockRejectedValueOnce(new ReportedError('prior'))
-      await model.actions.resolveDeletions('a', 'keep')
+      await model.actions.resolveDeletions('a', 'p1', 'keep')
       expect(model.state.error.value).toBe('prior')
     }
 
@@ -690,7 +669,7 @@ describe('useVaults', () => {
     expect(model.state.error.value).toBe('')
 
     await setError()
-    await model.actions.resolveDeletions('a', 'keep')
+    await model.actions.resolveDeletions('a', 'p1', 'keep')
     expect(model.state.error.value).toBe('')
 
     await setError()
@@ -733,5 +712,61 @@ describe('useVaults', () => {
     expect(client.deleteCloudVault).not.toHaveBeenCalled()
     expect(client.connectVault).not.toHaveBeenCalled()
     expect(model.state.error.value).toBe('')
+  })
+})
+
+describe('an answer of the vaults given twice before the server answers', () => {
+  const holdOnce = <T>(mock: { mockImplementationOnce: (run: () => Promise<T>) => unknown }) => {
+    let answer: (value: T) => void = () => undefined
+    mock.mockImplementationOnce(
+      () =>
+        new Promise<T>((resolve) => {
+          answer = resolve
+        }),
+    )
+    return (value: T) => answer(value)
+  }
+
+  it('asks the preview of a connection once', async () => {
+    const client = createClient()
+    const answer = holdOnce(client.getConnectPreview)
+    const model = createModel(client)
+
+    const first = model.actions.connectExisting('Test', 'aa11')
+    const second = model.actions.connectExisting('Test', 'aa11')
+    answer({ differCount: 0 })
+    await Promise.all([first, second])
+
+    expect(client.getConnectPreview).toHaveBeenCalledTimes(1)
+    expect(client.connectVault).toHaveBeenCalledTimes(1)
+  })
+
+  it('connects once when the connection is confirmed twice', async () => {
+    const client = createClient()
+    client.getConnectPreview.mockResolvedValue({ differCount: 2 })
+    const model = createModel(client)
+    await model.actions.connectExisting('Test', 'aa11')
+    const answer = holdOnce(client.connectVault)
+
+    const first = model.actions.confirmConnect()
+    const again = model.actions.connectExisting('Test', 'aa11')
+    answer(undefined)
+    await Promise.all([first, again])
+
+    expect(client.connectVault).toHaveBeenCalledTimes(1)
+    expect(client.getConnectPreview).toHaveBeenCalledTimes(1)
+  })
+
+  it('answers the paused removals of a vault once', async () => {
+    const client = createClient()
+    const answer = holdOnce(client.resolveDeletions)
+    const model = createModel(client)
+
+    const first = model.actions.resolveDeletions('Test', 'p1', 'remove')
+    const second = model.actions.resolveDeletions('Test', 'p1', 'keep')
+    answer(undefined)
+    await Promise.all([first, second])
+
+    expect(client.resolveDeletions).toHaveBeenCalledTimes(1)
   })
 })

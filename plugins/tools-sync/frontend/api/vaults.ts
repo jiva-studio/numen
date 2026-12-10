@@ -16,6 +16,7 @@ type DeletionsDirection = 'send' | 'apply'
 export type DeletionsChoice = 'remove' | 'keep'
 
 export interface PausedDeletions {
+  readonly id: string
   readonly count: number
   readonly tracked: number
   readonly direction: DeletionsDirection
@@ -77,6 +78,7 @@ interface PreviewConnectResponse {
 
 interface ResolveDeletionsRequest {
   readonly vaultId: string
+  readonly pauseId: string
   readonly choice: DeletionsChoice
 }
 
