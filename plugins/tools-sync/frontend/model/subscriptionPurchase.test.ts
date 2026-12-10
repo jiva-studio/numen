@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, shallowRef } from 'vue'
 import { mount } from '@vue/test-utils'
 import { asFailure, asValue, ReportedError, type PluginContext } from '@numen/plugin-sdk'
 import type { SubscriptionClient } from '../api/subscription'
+import type { StatusChange } from '../api/vaults'
 import { useSubscription } from './subscription'
 
 beforeEach(() => {
@@ -160,7 +161,7 @@ describe('useSubscription startPurchase', () => {
     expect(subscription.payment.waiting.value).toBe(true)
   })
 
-  it('asks the server again after 3 seconds, then less often, and ends when the phase is active', async () => {
+  it('asks the server every 3 seconds and ends when the phase is active', async () => {
     const client = createClient([createResponse(), createResponse(), createResponse(), ACTIVE])
     const { subscription } = mountSubscription(client)
     await subscription.session.actions.load()
@@ -171,15 +172,15 @@ describe('useSubscription startPurchase', () => {
     expect(client.getSubscription).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(1)
     expect(client.getSubscription).toHaveBeenCalledTimes(2)
-    await vi.advanceTimersByTimeAsync(5999)
-    expect(client.getSubscription).toHaveBeenCalledTimes(2)
-    await vi.advanceTimersByTimeAsync(12_001)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(client.getSubscription).toHaveBeenCalledTimes(3)
+    await vi.advanceTimersByTimeAsync(3000)
 
+    expect(client.getSubscription).toHaveBeenCalledTimes(4)
     expect(subscription.session.account.phase.value).toBe('active')
     expect(subscription.payment.waiting.value).toBe(false)
-    const reads = client.getSubscription.mock.calls.length
     await vi.advanceTimersByTimeAsync(30_000)
-    expect(client.getSubscription).toHaveBeenCalledTimes(reads)
+    expect(client.getSubscription).toHaveBeenCalledTimes(4)
   })
 
   it('gives up after 10 minutes and says the payment is not seen yet', async () => {
@@ -587,5 +588,79 @@ describe('useSubscription change of the plan', () => {
 
     expect(subscription.session.problem.value).toBe('the sync server does not sell subscriptions')
     expect(subscription.summary.planLine.value).toBe('100 GB, $10 / month, billed monthly')
+  })
+})
+
+const createStatusChange = (subscriptionChanges: number): StatusChange => ({
+  status: { hasIdentity: true, isSyncChosen: true, isReachable: true, items: [], subscriptionChanges },
+  vaults: [],
+})
+
+const createStatus = () => ({
+  change: shallowRef<StatusChange | undefined>(createStatusChange(0)),
+  refresh: vi.fn<() => void>(),
+})
+
+describe('useSubscription after the server tells that the subscription changed', () => {
+  it('reads the subscription at once while a payment is awaited and ends the wait when it is active', async () => {
+    const client = createClient([createResponse(), ACTIVE])
+    const status = createStatus()
+    const { subscription } = mountSubscription(client, createOpen(), { status })
+    await subscription.session.actions.load()
+    await subscription.payment.startPurchase('plus')
+
+    status.change.value = createStatusChange(1)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(client.getSubscription).toHaveBeenCalledTimes(2)
+    expect(subscription.session.account.phase.value).toBe('active')
+    expect(subscription.payment.waiting.value).toBe(false)
+  })
+
+  it('listens to the status again once the payment page opens', async () => {
+    const status = createStatus()
+    const { subscription } = mountSubscription(createClient([createResponse()]), createOpen(), {
+      status,
+    })
+    await subscription.session.actions.load()
+    expect(status.refresh).not.toHaveBeenCalled()
+
+    await subscription.payment.startPurchase('plus')
+
+    expect(status.refresh).toHaveBeenCalledOnce()
+  })
+
+  it('reads the subscription at once while a change of the plan is awaited', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    let answerChange: (answer: SubscriptionResponse) => void = () => undefined
+    client.changePlan.mockReturnValue(
+      new Promise<SubscriptionResponse>((resolve) => {
+        answerChange = resolve
+      }),
+    )
+    const status = createStatus()
+    const { subscription } = mountSubscription(client, createOpen(), { status })
+    await subscription.session.actions.load()
+
+    const changed = subscription.session.actions.change('pro')
+    status.change.value = createStatusChange(1)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(client.getSubscription).toHaveBeenCalledTimes(2)
+    answerChange(createResponse({ ...ACTIVE_ON_PLUS, plan: 'pro', quotaBytes: quotaOf('pro') }))
+    await changed
+
+    expect(subscription.offers.currentOffer.value?.id).toBe('pro')
+  })
+
+  it('reads nothing when nothing is awaited', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    const status = createStatus()
+    const { subscription } = mountSubscription(client, createOpen(), { status })
+    await subscription.session.actions.load()
+
+    status.change.value = createStatusChange(1)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(client.getSubscription).toHaveBeenCalledOnce()
   })
 })
