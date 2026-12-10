@@ -19,10 +19,7 @@ func newVaultProvider(r *runtime) vaultProvider { return vaultProvider{runtime: 
 func (p vaultProvider) ListRemoteVaults(ctx context.Context) ([]vaultprovider.RemoteVault, error) {
 	remote, err := handle(ctx, p.runtime, api.MethodListRemoteVaults, func(b *Backend) (api.ListRemoteVaultsResponse, error) {
 		listed, err := b.Vaults.ReadRemoteVaults(ctx, api.ListRemoteVaultsRequest{})
-		if providerwire.IsNotSetUp(err) {
-			return api.ListRemoteVaultsResponse{Vaults: nil}, nil
-		}
-		return listed, err
+		return listed, providerwire.IgnoreNotSetUp(err)
 	})
 	if err != nil {
 		return []vaultprovider.RemoteVault{}, providerwire.GetListFailure(err)

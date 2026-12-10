@@ -32,9 +32,12 @@ func getRPCCode(code server.ErrorCode) rpcerror.Code {
 	return rpcerror.Internal
 }
 
-// IsNotSetUp reports whether the error of the backend is a device that has no identity or did not choose Numen Sync.
-func IsNotSetUp(err error) bool {
-	return errors.Is(err, sessiondomain.ErrNoIdentity) || errors.Is(err, sessiondomain.ErrSyncNotChosen)
+// IgnoreNotSetUp returns err, or none when it is a device that has no identity or did not choose Numen Sync.
+func IgnoreNotSetUp(err error) error {
+	if errors.Is(err, sessiondomain.ErrNoIdentity) || errors.Is(err, sessiondomain.ErrSyncNotChosen) {
+		return nil
+	}
+	return err
 }
 
 // IsOffline reports whether the failure of a backend method is a cloud out of reach: no server, an unreachable or a busy server.

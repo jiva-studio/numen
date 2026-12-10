@@ -1,6 +1,7 @@
 package providerwire
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -33,16 +34,16 @@ func TestJoinRemoteVaults_NamesTheLocalVaultOfAConnectedRemoteVault(t *testing.T
 	}
 }
 
-func TestIsNotSetUp_MatchesNoIdentityAndSyncNotChosenOnly(t *testing.T) {
+func TestIgnoreNotSetUp_DropsNoIdentityAndSyncNotChosenOnly(t *testing.T) {
 	t.Parallel()
 	for _, err := range []error{sessiondomain.ErrNoIdentity, fmt.Errorf("list: %w", sessiondomain.ErrSyncNotChosen)} {
-		if !IsNotSetUp(err) {
-			t.Errorf("IsNotSetUp(%v) = false, want true", err)
+		if got := IgnoreNotSetUp(err); got != nil {
+			t.Errorf("IgnoreNotSetUp(%v) = %v, want none", err, got)
 		}
 	}
-	for _, err := range []error{sessiondomain.ErrUnauthenticated, sessiondomain.ErrUnreachable, nil} {
-		if IsNotSetUp(err) {
-			t.Errorf("IsNotSetUp(%v) = true, want false", err)
+	for _, err := range []error{sessiondomain.ErrUnauthenticated, sessiondomain.ErrUnreachable} {
+		if got := IgnoreNotSetUp(err); !errors.Is(got, err) {
+			t.Errorf("IgnoreNotSetUp(%v) = %v, want the error", err, got)
 		}
 	}
 }
