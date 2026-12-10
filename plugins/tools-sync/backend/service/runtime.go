@@ -124,8 +124,7 @@ type clouds struct {
 func newClouds(cfg cloud.Config) clouds {
 	return clouds{
 		catalog: cloud.NewCatalogAPI(cfg), revisions: cloud.NewRevisionAPI(cfg), blobs: cloud.NewBlobAPI(cfg), account: cloud.NewAccountAPI(cfg),
-		subscription: cloud.NewSubscriptionAPI(cfg), restore: cloud.NewRestoreAPI(cfg), shares: cloud.NewShareAPI(cfg), watch: cloud.NewWatchAPI(cfg),
-		hints: nil,
+		subscription: cloud.NewSubscriptionAPI(cfg), restore: cloud.NewRestoreAPI(cfg), shares: cloud.NewShareAPI(cfg), watch: cloud.NewWatchAPI(cfg), hints: nil,
 	}
 }
 
@@ -157,10 +156,8 @@ func (r *runtime) newSyncDeps(p parts, serverSide *serveradapter.Server, c cloud
 			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: blobseal.New(), Metas: sealed}, Logs: sealed}, Crypto: id, Box: id,
 			Identity: id, Host: p.vaults, Notes: p.vaults, State: s.links, Statuses: s.progress, Vaults: p.vaults, Clock: p.clock, Locker: s.links,
 			Folders: folders.NewReceivedFolders(r.options.GetReceivedFolder)},
-		Subscription: groups.Subscription{
-			Subscriptions: cloud.NewSubscriptionAccess(c.subscription), Renewals: cloud.NewRenewals(c.subscription), Shop: c.subscription,
-			Identity: id, Health: health, Choose: choose,
-		},
+		Subscription: groups.Subscription{Subscriptions: cloud.NewSubscriptionAccess(c.subscription), Renewals: cloud.NewRenewals(c.subscription),
+			Shop: c.subscription, Identity: id, Health: health, Choose: choose},
 		Recovery: groups.Recovery{Epochs: c.restore, Mirror: s.account, Catalog: catalogSide, CatalogFormat: catalogFormat,
 			BlobLocations: cloud.NewBlobs(c.blobs), Unrestored: s.links, Chain: c.account, Identity: id, Revisions: revisions, RevisionFormat: format, Metas: sealed, Crypto: id,
 			Host: p.vaults, State: s.links, Clock: p.clock},
