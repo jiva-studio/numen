@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -65,7 +66,10 @@ func TestRenameInConfigEscapesTheNamesAsXml(t *testing.T) {
 	if err := renameInConfig(path, "a & b <1>", "c & d"); err != nil {
 		t.Fatal(err)
 	}
-	config, _ := os.ReadFile(path)
+	config, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !strings.Contains(string(config), "<VmName>c &amp; d</VmName>") {
 		t.Errorf("unexpected config: %s", config)
 	}
@@ -218,7 +222,7 @@ esac
 		t.Fatalf("linked CreateInstance got (%+v, %v)", inst, err)
 	}
 
-	pCow := Parallels{SSHKey: "/tmp/k", SSHUser: "admin", BootWait: time.Second, CopyOnWrite: true}
+	pCow := Parallels{SSHKey: "/tmp/k", SSHUser: "admin", BootWait: time.Second, CopyOnWrite: true, Clones: &sync.Mutex{}}
 	inst, err = pCow.CreateInstance(t.Context(), "golden", "job-cow")
 	if err != nil || inst.Name != "job-cow" || inst.Host != "10.211.55.12" {
 		t.Fatalf("cow CreateInstance got (%+v, %v)", inst, err)
@@ -266,7 +270,10 @@ exit 0
 		if inst.Name != "job-fail" {
 			t.Errorf("inst.Name = %q, want job-fail", inst.Name)
 		}
-		raw, _ := os.ReadFile(logFile)
+		raw, err := os.ReadFile(logFile)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if strings.Contains(string(raw), "start") {
 			t.Errorf("prlctl start was called after clone failure:\n%s", raw)
 		}
@@ -301,7 +308,7 @@ exit 0
 			t.Fatal(err)
 		}
 		useFakePath(t, binDir)
-		p := Parallels{CopyOnWrite: true}
+		p := Parallels{CopyOnWrite: true, Clones: &sync.Mutex{}}
 
 		// 1. readHome fails
 		installFakeBin(t, binDir, "prlctl", `exit 1`)

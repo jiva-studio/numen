@@ -26,6 +26,7 @@ const getVaults = (server: Server) =>
     conflictCount: 0,
     remoteId: `r-${id}`,
     ...NO_TRANSFER,
+    problem: '',
   }))
 
 const listVaults = (server: Server): Response => Response.json({ vaults: getVaults(server) })

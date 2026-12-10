@@ -28,30 +28,34 @@ type fileAudit struct {
 	Signals []auditSignal `json:"signals"`
 }
 
-var allowedEmbedExts = map[string]bool{
-	".svg":  true,
-	".css":  true,
-	".json": true,
-	".sql":  true,
-	".md":   true,
-	".txt":  true,
-	".html": true,
-	".tmpl": true,
+func getAllowedEmbedExts() map[string]bool {
+	return map[string]bool{
+		".svg":  true,
+		".css":  true,
+		".json": true,
+		".sql":  true,
+		".md":   true,
+		".txt":  true,
+		".html": true,
+		".tmpl": true,
+	}
 }
 
-var initFSCalls = []string{
-	"Create",
-	"Open",
-	"OpenFile",
-	"ReadFile",
-	"WriteFile",
-	"Remove",
-	"RemoveAll",
-	"Mkdir",
-	"MkdirAll",
-	"Rename",
-	"Chmod",
-	"ReadDir",
+func listInitFSCalls() []string {
+	return []string{
+		"Create",
+		"Open",
+		"OpenFile",
+		"ReadFile",
+		"WriteFile",
+		"Remove",
+		"RemoveAll",
+		"Mkdir",
+		"MkdirAll",
+		"Rename",
+		"Chmod",
+		"ReadDir",
+	}
 }
 
 func isExecCall(in imports, expr ast.Expr) (string, bool) {
@@ -74,7 +78,7 @@ func isRemoveAllCall(in imports, expr ast.Expr) bool {
 func isInitFSCall(in imports, expr ast.Expr) (string, bool) {
 	paths, name := in.readQualifiedName(expr)
 	for _, importPath := range paths {
-		if importPath == "os" && slices.Contains(initFSCalls, name) {
+		if importPath == "os" && slices.Contains(listInitFSCalls(), name) {
 			return "os." + name, true
 		}
 		if importPath == "io/ioutil" && (name == "ReadFile" || name == "WriteFile" || name == "ReadDir") {
@@ -128,7 +132,7 @@ func parseEmbedPatterns(comment string) []string {
 }
 
 func isAllowedEmbedFile(name string) bool {
-	return allowedEmbedExts[strings.ToLower(path.Ext(name))]
+	return getAllowedEmbedExts()[strings.ToLower(path.Ext(name))]
 }
 
 func listDisallowedEmbeds(dir, pattern string) []string {
@@ -145,8 +149,11 @@ func listDisallowedEmbeds(dir, pattern string) []string {
 	}
 	var found []string
 	for _, match := range matches {
-		_ = filepath.WalkDir(match, func(p string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() || isAllowedEmbedFile(d.Name()) {
+		err := filepath.WalkDir(match, func(p string, d fs.DirEntry, walkErr error) error {
+			if walkErr != nil {
+				return walkErr
+			}
+			if d.IsDir() || isAllowedEmbedFile(d.Name()) {
 				return nil
 			}
 			rel, relErr := filepath.Rel(dir, p)
@@ -156,6 +163,9 @@ func listDisallowedEmbeds(dir, pattern string) []string {
 			found = append(found, filepath.ToSlash(rel))
 			return nil
 		})
+		if err != nil {
+			return []string{pattern}
+		}
 	}
 	return found
 }

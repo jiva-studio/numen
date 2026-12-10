@@ -10,6 +10,7 @@ import {
 import { useVaults } from './vaults'
 import { createApi, NOT_STARTED, ReportedError } from '@numen/plugin-sdk'
 import { NO_TRANSFER } from '../ui/testing/vaultFixture'
+import { WORDS } from '../words'
 
 const NOW = new Date('2026-11-23T12:00:00Z')
 
@@ -22,6 +23,7 @@ const createVault = (patch: Partial<Vault> = {}): Vault => ({
   conflictCount: 0,
   remoteId: '',
   ...NO_TRANSFER,
+  problem: '',
   ...patch,
 })
 
@@ -79,6 +81,30 @@ describe('useVaults', () => {
 
     expect(model.state.status.value).toBe('ready')
     expect(model.state.rows.value.map((row) => row.name)).toStrictEqual(['Synced', 'Work'])
+  })
+
+  it('shows a vault whose state could not be read with the problem, and offers it nowhere to sync', async () => {
+    const client = createClient([
+      createVault({
+        id: 'a',
+        name: 'Broken',
+        state: 'notConnected',
+        problem: 'read the link: disk I/O error',
+      }),
+      createVault({ id: 'b', name: 'Synced', state: 'connected' }),
+    ])
+    const model = createModel(client)
+
+    await model.actions.load()
+
+    const broken = model.state.rows.value.find((row) => row.name === 'Broken')
+    expect(broken).toMatchObject({
+      tone: 'alarm',
+      qualifier: WORDS.stateUnreadable,
+      facts: ['read the link: disk I/O error'],
+    })
+    expect(model.state.rows.value.find((row) => row.name === 'Synced')?.tone).toBe('ok')
+    expect(model.state.freeVaults.value.map((vault) => vault.name)).not.toContain('Broken')
   })
 
   it('says how long ago a synced vault it synced', async () => {
