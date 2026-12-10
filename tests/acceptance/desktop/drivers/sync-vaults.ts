@@ -156,7 +156,6 @@ export class SyncVaultsDriver {
     }
   }
 
-  /** Clicks the item "Not syncing" of the open vault in the title bar, which runs "Sync this vault". */
   private getTitleBarItem(): Locator {
     return this.scenario.page.locator('[data-title-bar]').getByRole('button', { name: NOT_SYNCING })
   }
@@ -165,7 +164,6 @@ export class SyncVaultsDriver {
     return this.scenario.page.getByRole('dialog', { name: SECTION, exact: true })
   }
 
-  /** Opens the list of the vaults from the item of Numen Sync in the title bar, unless it is open. */
   private async openTitleBarList(): Promise<Locator> {
     await this.scenario.ensureWorkspace()
     const list = this.getTitleBarList()

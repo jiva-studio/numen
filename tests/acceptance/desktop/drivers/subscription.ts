@@ -201,7 +201,6 @@ export class SubscriptionDriver {
     return this.scenario.page.getByRole('dialog', { name: CHOOSE_A_PLAN, exact: true })
   }
 
-  /** Opens "Change plan" from the "..." menu of the card and returns the tile of the plan of a name. */
   private async openChangeItem(card: Locator, name: string): Promise<Locator> {
     const gigabytes = await getGigabytes(name)
     await this.openMenu(card)
