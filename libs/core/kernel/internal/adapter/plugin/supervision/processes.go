@@ -294,7 +294,7 @@ func (p *Processes) startPluginProcess(ctx context.Context, launch Launch, sup *
 				RecordPluginExit(p.Output.Record, plug.Manifest.ID, exit.State)
 			}
 		},
-		Lease:      launch.Lease,
+		Lease: launch.Lease,
 	})
 	if err != nil {
 		p.sups.Clients().Remove(token)
