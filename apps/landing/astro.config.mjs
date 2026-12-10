@@ -4,6 +4,7 @@ import rehypeRaw from 'rehype-raw'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import seller from './seller.json' with { type: 'json' }
 import { rehypeBlogShots } from './src/plugins/rehype-blog-shots.mjs'
+import { rehypeSvgRefs } from './src/plugins/rehype-svg-refs.mjs'
 import { remarkSeller } from './src/plugins/remark-seller.mjs'
 
 const root = resolve(import.meta.dirname, '../..')
@@ -97,7 +98,7 @@ export default defineConfig({
   site: 'https://numen.md',
   markdown: {
     remarkPlugins: [remarkSeller(seller)],
-    rehypePlugins: [rehypeRaw, [rehypeSanitize, sanitizeSchema], rehypeBlogShots],
+    rehypePlugins: [rehypeRaw, [rehypeSanitize, sanitizeSchema], rehypeSvgRefs, rehypeBlogShots],
   },
   vite: {
     resolve: {
