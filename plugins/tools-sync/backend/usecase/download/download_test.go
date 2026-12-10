@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
-	"io"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -445,50 +444,28 @@ func getFroms(ranges []synctest.PartLogEntry) []int64 {
 	return froms
 }
 
+// pausedBlobs holds the first read of the first part of a blob until release, and counts the reads of a first part:
+// each download that reads the blob from its start reads it once.
 type pausedBlobs struct {
-	ports.BlobReader
-	after   int64
+	ports.BlobParts
 	reached chan struct{}
 	release chan struct{}
-	opened  atomic.Int32
+	starts  atomic.Int32
 }
 
-func (p *pausedBlobs) OpenBlob(ctx context.Context, vault, blob []byte, from int64) (io.ReadCloser, error) {
-	body, err := p.BlobReader.OpenBlob(ctx, vault, blob, from)
-	if err != nil || p.opened.Add(1) > 1 {
-		return body, err
+func (p *pausedBlobs) GetBlobPart(ctx context.Context, vault, blob []byte, from, size int64) ([]byte, error) {
+	if from == 0 && p.starts.Add(1) == 1 {
+		close(p.reached)
+		<-p.release
 	}
-	return &pausedBody{ReadCloser: body, left: p.after, reached: p.reached, release: p.release}, nil
-}
-
-type pausedBody struct {
-	io.ReadCloser
-	left    int64
-	reached chan struct{}
-	release chan struct{}
-}
-
-func (b *pausedBody) Read(p []byte) (int, error) {
-	if b.left == 0 {
-		close(b.reached)
-		<-b.release
-		b.left = -1
-	}
-	if b.left > 0 && int64(len(p)) > b.left {
-		p = p[:b.left]
-	}
-	n, err := b.ReadCloser.Read(p)
-	if b.left > 0 {
-		b.left -= int64(n)
-	}
-	return n, err
+	return p.BlobParts.GetBlobPart(ctx, vault, blob, from, size)
 }
 
 func TestDownloadFile_TwoDownloadsOfOneFile_TakeTurnsAndStageTheFile(t *testing.T) {
 	w := newWorld(t)
 	wired := w.p.B.WireDeps()
-	paused := &pausedBlobs{BlobReader: wired.Downloads.Blobs, after: 3 << 20, reached: make(chan struct{}), release: make(chan struct{}), opened: atomic.Int32{}}
-	wired.Downloads.Blobs = paused
+	paused := &pausedBlobs{BlobParts: wired.Downloads.Parts, reached: make(chan struct{}), release: make(chan struct{}), starts: atomic.Int32{}}
+	wired.Downloads.Parts = paused
 	w.use = wired.Downloads.NewDownloads()
 	stored, meta, source := w.publishBig(t, "Videos/Trip.bin", 5)
 	input := w.input(stored, meta)
@@ -509,16 +486,16 @@ func TestDownloadFile_TwoDownloadsOfOneFile_TakeTurnsAndStageTheFile(t *testing.
 	}()
 
 	for range 200 {
-		if paused.opened.Load() > 1 {
+		if paused.starts.Load() > 1 {
 			break
 		}
 		time.Sleep(time.Millisecond)
 	}
-	isOverlapped := paused.opened.Load() > 1
+	isOverlapped := paused.starts.Load() > 1
 	close(paused.release)
 
 	if isOverlapped {
-		t.Error("the second download of the file read the blob while the first one wrote the staged file")
+		t.Error("the second download of the file read the blob while the first one read it")
 	}
 	for _, done := range []chan error{first, second} {
 		if err := <-done; err != nil {
