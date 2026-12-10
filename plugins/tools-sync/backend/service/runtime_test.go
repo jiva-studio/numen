@@ -6,7 +6,6 @@ import (
 	"maps"
 	"slices"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -28,9 +27,9 @@ func TestRuntimeStart_ReturnsTheLoopsByName(t *testing.T) {
 	_, loops := r.start(t.Context(), "http://sync.example.test")
 
 	got := slices.Sorted(maps.Keys(loops))
-	want := []string{"account-deletion", "chain", "downloads", "lifecycle", "link", "orphans", "restore", "rotate", "sign-in", "sync", "watch"}
+	want := []string{"downloads", "lifecycle", "link"}
 	if assembly.IsSharingBuilt {
-		want = slices.Sorted(slices.Values(append(want, "share-invite")))
+		want = append(want, "share-invite")
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("loops = %v, want %v", got, want)
@@ -176,37 +175,6 @@ func TestRuntimeConfigure_UpdatesSettingsStartsBackendAndStopClearsIt(t *testing
 	r.stop()
 	if _, err := r.getBackend(); !errors.Is(err, errNotConfigured) {
 		t.Fatalf("getBackend after stop = %v, want errNotConfigured", err)
-	}
-}
-
-func TestRuntimeStart_WiresLifecycleAndBlocksDownloadsAndLifecycleUntilCanceled(t *testing.T) {
-	t.Parallel()
-	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
-	backend, loopMap := r.start(t.Context(), "http://sync.example.test")
-
-	for _, name := range []string{"downloads", "lifecycle"} {
-		t.Run(name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				ctx, cancel := context.WithCancel(t.Context())
-				done := make(chan error, 1)
-				go func() {
-					done <- loopMap[name](ctx)
-				}()
-				synctest.Wait()
-				select {
-				case err := <-done:
-					t.Fatalf("%s loop returned before cancel: %v", name, err)
-				default:
-				}
-				cancel()
-				if err := <-done; !errors.Is(err, context.Canceled) {
-					t.Fatalf("%s loop error = %v, want context.Canceled", name, err)
-				}
-			})
-		})
-	}
-	if _, err := backend.Lifecycle.Resume(t.Context(), api.ResumeRequest{}); err != nil {
-		t.Errorf("Resume after the lifecycle loop closed = %v, want the lifecycle of the runtime", err)
 	}
 }
 

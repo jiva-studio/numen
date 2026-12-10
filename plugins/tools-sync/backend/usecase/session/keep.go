@@ -166,7 +166,7 @@ func (u *Keep) Wake() {
 }
 
 // Refresh signs in again after a call refused the session token failed, and returns why it could not. It returns at once
-// when the session changed since. Callers of the same moment share one sign-in, which a caller that ends does not end.
+// when the session changed since. Callers of the same moment share one sign-in, which stops only when every caller ended.
 // A sign-in that fails ends the wait for the renewal. While the sign-ins of the loop fail, it signs in to nothing and
 // returns the last failure: the loop tries again after its backoff.
 func (u *Keep) Refresh(ctx context.Context, failed string) error {
