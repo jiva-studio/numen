@@ -1,6 +1,6 @@
 import { defineComponent, h, onMounted } from 'vue'
-import { createSharesView, type SharesViewOptions } from '../model/shares'
-import SharesView from './SharesView.vue'
+import { createSharesView, SharesView, type SharesViewOptions } from '../shares'
+import './settings.css'
 
 interface SharesPageOptions extends SharesViewOptions {
   readonly openIdentity?: (() => void) | undefined

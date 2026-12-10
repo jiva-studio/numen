@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { ReportedError } from '@numen/plugin-sdk'
-import type { FolderSharesClient, ReceivedSharesClient } from '../api/shares'
-import SharesView from './SharesView.vue'
+import { SharesView, type ReceivedSharesClient } from '../shares'
+import type { FolderSharesClient } from '../shares/api/shares'
 import { createSharesPage } from './sharesPage'
 
 const NEVER_MS = 2 ** 30

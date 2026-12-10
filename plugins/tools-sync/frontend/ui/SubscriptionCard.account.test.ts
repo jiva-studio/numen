@@ -1,10 +1,12 @@
+import { effectScope, h, type EffectScope } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { asValue, ReportedError, type PluginContext } from '@numen/plugin-sdk'
-import type { AccountClient } from '../api/account'
-import type { SaveFile } from '../api/saveFile'
-import type { SubscriptionClient } from '../api/subscription'
-import SubscriptionCard from './SubscriptionCard.vue'
+import { DeleteCloudDataDialog, useAccountData, type AccountClient } from '../account'
+import type { SaveFile } from '../account/api/saveFile'
+import { SubscriptionCard } from '../subscription'
+import type { SubscriptionClient } from '../subscription/api/subscription'
+import type { SubscriptionRole } from '../types'
 
 type SubscriptionResponse = Awaited<ReturnType<SubscriptionClient['getSubscription']>>
 
@@ -60,9 +62,11 @@ const createAccountClient = (state: AccountStateResponse) => {
 }
 
 const mounted: VueWrapper[] = []
+const scopes: EffectScope[] = []
 
 afterEach(() => {
   mounted.splice(0).forEach((one) => one.unmount())
+  scopes.splice(0).forEach((one) => one.stop())
 })
 
 const render = async (state: AccountStateResponse, subscription = ACTIVE) => {
@@ -89,13 +93,22 @@ const render = async (state: AccountStateResponse, subscription = ACTIVE) => {
   const openExternal = vi.fn<PluginContext['identity']['openExternal']>(() =>
     Promise.resolve(asValue(null)),
   )
+  const scope = effectScope()
+  scopes.push(scope)
+  const accountData = scope.run(() => useAccountData({ client: accountClient, saveFile }))!
   const wrapper = mount(SubscriptionCard, {
     props: {
       client,
-      accountClient,
-      saveFile,
+      accountData,
       openExternal,
       now: () => new Date('2026-11-23T12:00:00Z'),
+    },
+    slots: {
+      'delete-dialog': (slotProps: {
+        role: SubscriptionRole | undefined
+        onConfirm: () => void
+        onCancel: () => void
+      }) => h(DeleteCloudDataDialog, slotProps),
     },
     attachTo: document.body,
   })

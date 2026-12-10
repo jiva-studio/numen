@@ -7,22 +7,27 @@ import {
   type DialogHost,
   formatErrorMessage,
 } from '@numen/plugin-sdk'
-import { accountClient, createSharingClients, statusClient, vaultsClient } from './api/wire'
 import { ConfirmDialog, getCurrentDate } from '@numen/ui'
-import { GLOBAL_TIMER } from './model/polling'
-import { createStatusStore, type StatusStore } from './model/statusStore'
-import { createSyncState } from './model/sync'
-import { createSyncedFlags } from './model/syncedFlags'
-import { finishSync, startSync } from './model/syncVault'
-import { createSubscriptionView } from './ui/subscriptionView'
+import { accountClient } from './account'
+import { GLOBAL_TIMER } from './api/polling'
+import { createAcceptDialog, createShareDialog, createSharingClients } from './shares'
 import { createSharesPage } from './ui/sharesPage'
-import { createAcceptDialog } from './ui/acceptDialog'
-import { createShareDialog } from './ui/shareDialog'
+import { createSubscriptionView } from './ui/subscriptionView'
 import { registerUnsync } from './ui/unsyncCommand'
-import GetVaultDialog from './ui/GetVaultDialog.vue'
-import SyncChoiceDialog from './ui/SyncChoiceDialog.vue'
-import { createSyncView } from './ui/syncStatusView'
 import { createVaultsView } from './ui/vaultsView'
+import {
+  createStatusStore,
+  createSyncState,
+  createSyncedFlags,
+  createSyncView,
+  finishSync,
+  GetVaultDialog,
+  startSync,
+  statusClient,
+  SyncChoiceDialog,
+  vaultsClient,
+  type StatusStore,
+} from './vaults'
 import { WORDS as words } from './words'
 import './styles.css'
 

@@ -1,9 +1,8 @@
 import { formatErrorMessage } from '@numen/plugin-sdk'
 import type { PluginRegistrations, PluginUi, PluginVault } from '@numen/plugin-sdk'
-import type { ReceivedSharesClient } from '../api/shares'
-import type { VaultsClient } from '../api/vaults'
+import type { ReceivedSharesClient } from '../shares'
+import { EndSyncDialog, type VaultsClient } from '../vaults'
 import { WORDS as words } from '../words'
-import EndSyncDialog from './EndSyncDialog.vue'
 
 interface UnsyncHost {
   readonly ui: Pick<PluginUi, 'notices' | 'dialogs'>

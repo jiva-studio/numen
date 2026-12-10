@@ -4,7 +4,7 @@ import { SETTINGS_OPEN_COMMAND } from '@numen/plugin-sdk'
 import { createMockHostServices, createMockPluginContext } from '@numen/plugin-sdk/testing'
 import { activate, SYNC_VIEW } from './index'
 import { WORDS } from './words'
-import { NO_TRANSFER } from './ui/testing/vaultFixture'
+import { NO_TRANSFER } from './testing/vaultFixture'
 
 const CHECKOUT_URL = 'https://pay.example/checkout/abc'
 

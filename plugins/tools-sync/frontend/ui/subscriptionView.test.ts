@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { asValue } from '@numen/plugin-sdk'
 import { createMockHostServices, createMockPluginContext } from '@numen/plugin-sdk/testing'
-import type { AccountClient } from '../api/account'
-import { createStatusStore } from '../model/statusStore'
+import type { AccountClient } from '../account'
+import { createStatusStore } from '../vaults'
 import { createSubscriptionView } from './subscriptionView'
 
 describe('createSubscriptionView', () => {

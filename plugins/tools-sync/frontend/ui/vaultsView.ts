@@ -1,8 +1,7 @@
 import { defineComponent, h, ref } from 'vue'
 import type { PluginUi } from '@numen/plugin-sdk'
-import type { StatusStore } from '../model/statusStore'
-import GetVaultDialog from './GetVaultDialog.vue'
-import VaultsView from './VaultsView.vue'
+import { GetVaultDialog, VaultsView, type StatusStore } from '../vaults'
+import './settings.css'
 
 export function createVaultsView(
   host: { readonly ui: PluginUi },

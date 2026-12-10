@@ -7,8 +7,8 @@ import {
   createMockPluginContext,
 } from '@numen/plugin-sdk/testing'
 import { activate } from './index'
-import AcceptInvitationDialog from './ui/AcceptInvitationDialog.vue'
-import ShareInvitationDialog from './ui/ShareInvitationDialog.vue'
+import AcceptInvitationDialog from './shares/ui/AcceptInvitationDialog.vue'
+import ShareInvitationDialog from './shares/ui/ShareInvitationDialog.vue'
 
 const LINK_ID = 'link-1'
 
