@@ -9,7 +9,7 @@ import (
 
 func TestRetriesWaitAfterEachFailure(t *testing.T) {
 	t.Parallel()
-	retries := NewRetries()
+	retries := NewRetries(nil)
 	vault, file := domain.VaultID("vault-1"), []byte("notes/plan.md")
 	now := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
 	for failure := 1; failure <= 65; failure++ {
@@ -37,7 +37,7 @@ func getExpectedRetryWait(failure int) time.Duration {
 
 func TestRetriesNewRevisionAfterManyFailures(t *testing.T) {
 	t.Parallel()
-	retries := NewRetries()
+	retries := NewRetries(nil)
 	vault, file := domain.VaultID("vault-1"), []byte("notes/plan.md")
 	now := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
 	for range 65 {
@@ -54,12 +54,37 @@ func TestRetriesNewRevisionAfterManyFailures(t *testing.T) {
 
 func TestRetriesForgetEndsTheWait(t *testing.T) {
 	t.Parallel()
-	retries := NewRetries()
+	retries := NewRetries(nil)
 	vault, file := domain.VaultID("vault-1"), []byte("notes/plan.md")
 	now := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
 	retries.Fail(vault, file, []byte("rev-1"), now)
 	retries.Forget(vault, file)
 	if retries.IsWaiting(vault, file, []byte("rev-1"), now) {
 		t.Error("a forgotten file still waits")
+	}
+}
+
+// timedWaker is the loop that keeps the times it was asked to pass over a vault at.
+type timedWaker struct {
+	at map[domain.VaultID][]time.Time
+}
+
+func (w *timedWaker) PassVaultAt(vault domain.VaultID, at time.Time) {
+	w.at[vault] = append(w.at[vault], at)
+}
+
+func TestRetriesAskForAPassOverTheVaultAtTheEndOfEachWait(t *testing.T) {
+	t.Parallel()
+	loop := &timedWaker{at: map[domain.VaultID][]time.Time{}}
+	retries := NewRetries(loop)
+	vault, file := domain.VaultID("vault-1"), []byte("notes/plan.md")
+	now := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
+
+	retries.Fail(vault, file, []byte("rev-1"), now)
+	retries.Fail(vault, file, []byte("rev-1"), now.Add(time.Minute))
+
+	want := []time.Time{now.Add(time.Minute), now.Add(3 * time.Minute)}
+	if got := loop.at[vault]; len(got) != 2 || !got[0].Equal(want[0]) || !got[1].Equal(want[1]) {
+		t.Errorf("passes asked at %v, want %v", got, want)
 	}
 }

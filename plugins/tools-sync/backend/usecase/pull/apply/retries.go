@@ -20,14 +20,23 @@ type wait struct {
 }
 
 // Retries is when each file the host refused is tried again, by the wait of transfer.GetRetryWait. A new
-// revision of the file is tried at once. They are kept while the plugin runs.
+// revision of the file is tried at once. They are kept while the plugin runs. Each refusal asks wake for a pass over the
+// vault at the end of its wait, since nothing else may name the vault before then.
 type Retries struct {
 	mu   sync.Mutex
 	held map[retryKey]wait
+	wake RetryWaker
 }
 
-// NewRetries returns the waits of no file.
-func NewRetries() *Retries { return &Retries{mu: sync.Mutex{}, held: map[retryKey]wait{}} }
+// RetryWaker asks for a pass over a vault at a time.
+type RetryWaker interface {
+	PassVaultAt(vault domain.VaultID, at time.Time)
+}
+
+// NewRetries returns the waits of no file. A nil wake asks for no pass.
+func NewRetries(wake RetryWaker) *Retries {
+	return &Retries{mu: sync.Mutex{}, held: map[retryKey]wait{}, wake: wake}
+}
 
 // IsWaiting reports whether the revision of the file was refused and its wait has not passed.
 func (r *Retries) IsWaiting(vault domain.VaultID, fileID, rev []byte, now time.Time) bool {
@@ -49,6 +58,9 @@ func (r *Retries) Fail(vault domain.VaultID, fileID, rev []byte, now time.Time) 
 	one.failures++
 	one.until = now.Add(transfer.GetRetryWait(one.failures))
 	r.held[at] = one
+	if r.wake != nil {
+		r.wake.PassVaultAt(vault, one.until)
+	}
 }
 
 // Forget drops the wait of the file.

@@ -128,6 +128,24 @@ func TestWakes_PassVaultNamesAVaultWhateverItsSeq(t *testing.T) {
 	}
 }
 
+func TestWakes_PassesOverAVaultAtTheTimeAHeldFileIsTriedAgain(t *testing.T) {
+	t.Parallel()
+	clock := newStepClock()
+	wakes := NewWakes(clock)
+	start := clock.Now()
+
+	wakes.PassVaultAt("Notes", start.Add(time.Minute))
+	<-clock.started
+	wakes.WakeAt("Notes", start.Add(2*time.Minute))
+	<-clock.started
+	clock.Advance(time.Minute)
+
+	<-wakes.WatchWakes()
+	if taken := wakes.TakeWakes(true); taken.Hinted["Notes"] == 0 || len(taken.Changed) != 0 {
+		t.Errorf("taken = %+v, want a pass over Notes whatever its seq and no change of its files yet", taken)
+	}
+}
+
 func TestChainWake_KeepsHintsSentBeforeTheTakeAsOne(t *testing.T) {
 	t.Parallel()
 	wake := NewChainWake()

@@ -19,10 +19,12 @@ type Wakes struct {
 	clock   ports.Clock
 	pending ports.PendingWakes
 	settles map[domain.VaultID]settle
+	passes  map[domain.VaultID]settle
 	signal  chan struct{}
 }
 
-// settle is the one wake of a vault at the time its changed files are old enough to send.
+// settle is the one wake of a vault at a time: when its changed files are old enough to send, or when a file it held is
+// tried again.
 type settle struct {
 	at     time.Time
 	cancel context.CancelFunc
@@ -30,7 +32,8 @@ type settle struct {
 
 // NewWakes returns wakes whose wakes at a time wait on clock.
 func NewWakes(clock ports.Clock) *Wakes {
-	return &Wakes{mu: sync.Mutex{}, clock: clock, pending: newPendingWakes(), settles: map[domain.VaultID]settle{}, signal: make(chan struct{}, 1)}
+	return &Wakes{mu: sync.Mutex{}, clock: clock, pending: newPendingWakes(), settles: map[domain.VaultID]settle{},
+		passes: map[domain.VaultID]settle{}, signal: make(chan struct{}, 1)}
 }
 
 func newPendingWakes() ports.PendingWakes {
@@ -75,27 +78,38 @@ func (w *Wakes) WakeAll() {
 func (w *Wakes) WakeAt(vault domain.VaultID, at time.Time) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if kept, isKept := w.settles[vault]; isKept && !kept.at.After(at) {
+	w.wakeAt(w.settles, vault, at, w.Wake)
+}
+
+// PassVaultAt names the vault to pass over whatever seq it has at the time, unless such a wake of it comes no later.
+func (w *Wakes) PassVaultAt(vault domain.VaultID, at time.Time) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.wakeAt(w.passes, vault, at, w.PassVault)
+}
+
+func (w *Wakes) wakeAt(timers map[domain.VaultID]settle, vault domain.VaultID, at time.Time, wake func(domain.VaultID)) {
+	if kept, isKept := timers[vault]; isKept && !kept.at.After(at) {
 		return
 	}
-	if kept, isKept := w.settles[vault]; isKept {
+	if kept, isKept := timers[vault]; isKept {
 		kept.cancel()
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	w.settles[vault] = settle{at: at, cancel: cancel}
-	go w.wakeLater(ctx, vault, at)
+	timers[vault] = settle{at: at, cancel: cancel}
+	go w.wakeLater(ctx, timers, vault, at, wake)
 }
 
-func (w *Wakes) wakeLater(ctx context.Context, vault domain.VaultID, at time.Time) {
+func (w *Wakes) wakeLater(ctx context.Context, timers map[domain.VaultID]settle, vault domain.VaultID, at time.Time, wake func(domain.VaultID)) {
 	if w.clock.Wait(ctx, at.Sub(w.clock.Now())) != nil {
 		return
 	}
 	w.mu.Lock()
-	if kept, isKept := w.settles[vault]; isKept && kept.at.Equal(at) {
-		delete(w.settles, vault)
+	if kept, isKept := timers[vault]; isKept && kept.at.Equal(at) {
+		delete(timers, vault)
 	}
 	w.mu.Unlock()
-	w.Wake(vault)
+	wake(vault)
 }
 
 // WatchWakes returns a channel that receives once something is named after the last take.

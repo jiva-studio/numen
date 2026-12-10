@@ -42,7 +42,7 @@ type Pulls struct {
 // of new files through uploads. Without Retries the pull keeps its own.
 func (deps Pulls) NewPullChanges(uploads pull.Uploader) *pull.PullChanges {
 	if deps.Retries == nil {
-		deps.Retries = apply.NewRetries()
+		deps.Retries = apply.NewRetries(nil)
 	}
 	return pull.NewPullChanges(pull.Deps{
 		Crypto: deps.Crypto, State: deps.State, Unrestored: deps.Unrestored, Downloads: deps.Downloads, Uploads: uploads,
