@@ -128,7 +128,7 @@ describe('the rows', () => {
   })
 
   it('stay shut until something is typed where a query is needed', async () => {
-    const list = mountList({ needsQuery: true })
+    const list = mountList({ isQueryRequired: true })
     expect(list.get('.searchable-list__area').attributes('data-open')).toBe('false')
     expect(getOptions(list)).toHaveLength(0)
     await getInput(list).setValue('o')

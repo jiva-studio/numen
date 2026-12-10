@@ -88,6 +88,37 @@ describe("the composable return size rule", () => {
     const own = ["function useA() {", "  const tabs = useTabs()", "  return { group: { x: tabs.items, y: tabs.active, z: 1, other: 1 } }", "}"].join("\n");
     assert.deepEqual(findReports(own), []);
   });
+
+  it("checks a return nested in a block and ignores a return of a nested function", () => {
+    const inIf = [
+      "function useA(flag) {",
+      "  if (flag) {",
+      "    return { a: 1, b: 2, c: 3, d: 4 }",
+      "  }",
+      "  return { a: 1 }",
+      "}",
+    ].join("\n");
+    assert.deepEqual(findReports(inIf), ["3 tooManyReturnedProperties"]);
+
+    const inTry = [
+      "function useB() {",
+      "  try {",
+      "    return { a: 1, b: 2, c: 3, d: 4 }",
+      "  } catch {",
+      "    return { a: 1 }",
+      "  }",
+      "}",
+    ].join("\n");
+    assert.deepEqual(findReports(inTry), ["3 tooManyReturnedProperties"]);
+
+    const nestedFn = [
+      "function useC() {",
+      "  const helper = () => ({ a: 1, b: 2, c: 3, d: 4 })",
+      "  return { helper }",
+      "}",
+    ].join("\n");
+    assert.deepEqual(findReports(nestedFn), []);
+  });
 });
 
 const project = fs.mkdtempSync(path.join(os.tmpdir(), "lint-layers-composable-"));

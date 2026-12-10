@@ -17,7 +17,7 @@ export interface SearchableListProps {
   isFiltered?: boolean
   isPending?: boolean
   hasAction?: boolean
-  needsQuery?: boolean
+  isQueryRequired?: boolean
   chosen?: readonly string[] | undefined
   from?: HTMLElement | null
 }

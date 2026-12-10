@@ -263,7 +263,20 @@ export function createClockSelectors(clockFunction, monotonicFunction) {
   const message = 'the clock is a port — take the now a Clock carries'
   return [
     { selector: `MemberExpression[object.name="Date"][property.name="now"]${inside(clockFunction)}`, message },
+    {
+      selector: `MemberExpression[object.type="MemberExpression"][object.object.name="globalThis"][object.property.name="Date"][property.name="now"]${inside(clockFunction)}`,
+      message,
+    },
     { selector: `NewExpression[callee.name="Date"][arguments.length=0]${inside(clockFunction)}`, message },
+    {
+      selector: `NewExpression[callee.type="MemberExpression"][callee.object.name="globalThis"][callee.property.name="Date"][arguments.length=0]${inside(clockFunction)}`,
+      message,
+    },
+    { selector: `CallExpression[callee.name="Date"]${inside(clockFunction)}`, message },
+    {
+      selector: `CallExpression[callee.type="MemberExpression"][callee.object.name="globalThis"][callee.property.name="Date"]${inside(clockFunction)}`,
+      message,
+    },
     {
       selector: `MemberExpression[object.name="performance"][property.name="now"]${inside(monotonicFunction)}`,
       message,

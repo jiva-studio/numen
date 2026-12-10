@@ -24,7 +24,7 @@ interface Knobs {
   isPending: boolean
   isFiltered: boolean
   hasAction: boolean
-  needsQuery: boolean
+  isQueryRequired: boolean
   modelValue: string | null
   onSelect: (id: string) => void
   onAct: (query: string) => void
@@ -57,7 +57,7 @@ const meta: Meta<Knobs> = {
     isPending: false,
     isFiltered: true,
     hasAction: false,
-    needsQuery: false,
+    isQueryRequired: false,
     modelValue: null,
     onSelect: fn(),
     onAct: fn(),
@@ -79,7 +79,7 @@ const meta: Meta<Knobs> = {
           :is-pending="args.isPending"
           :is-filtered="args.isFiltered"
           :has-action="args.hasAction"
-          :needs-query="args.needsQuery"
+          :is-query-required="args.isQueryRequired"
           @select="args.onSelect"
           @act="args.onAct"
           @close="args.onClose"
@@ -214,7 +214,7 @@ export const LoadingWithoutRows: Story = {
 
 /** An action stands first while a name is typed, and Enter acts on it. */
 export const WithAction: Story = {
-  args: { items: SHELVES.slice(0, 3), isFiltered: false, hasAction: true, needsQuery: true },
+  args: { items: SHELVES.slice(0, 3), isFiltered: false, hasAction: true, isQueryRequired: true },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement)
     await expect(canvas.queryAllByRole('option')).toHaveLength(0)
@@ -230,7 +230,7 @@ export const WithAction: Story = {
 
 /** A row named exactly as typed takes the place of the action. */
 export const ExactMatch: Story = {
-  args: { items: SHELVES.slice(0, 3), isFiltered: false, hasAction: true, needsQuery: true },
+  args: { items: SHELVES.slice(0, 3), isFiltered: false, hasAction: true, isQueryRequired: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.type(canvas.getByRole('combobox'), 'shelf 2')

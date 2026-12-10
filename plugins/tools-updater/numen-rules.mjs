@@ -267,13 +267,41 @@ const maxComposableReturnProperties = {
       }
     }
 
+    const NESTED_FUNCTION_TYPES = new Set([
+      'FunctionDeclaration',
+      'FunctionExpression',
+      'ArrowFunctionExpression',
+    ])
+
+    function collectReturnStatements(node, returns) {
+      if (!node || typeof node !== 'object') return
+      if (NESTED_FUNCTION_TYPES.has(node.type)) return
+      if (node.type === 'ReturnStatement') {
+        returns.push(node)
+        return
+      }
+      for (const key of Object.keys(node)) {
+        if (key === 'parent') continue
+        const child = node[key]
+        if (Array.isArray(child)) {
+          for (const item of child) {
+            if (item && typeof item === 'object' && item.type) collectReturnStatements(item, returns)
+          }
+        } else if (child && typeof child === 'object' && child.type) {
+          collectReturnStatements(child, returns)
+        }
+      }
+    }
+
     function checkBody(body, fnName) {
       if (body.type !== 'BlockStatement') {
         checkReturnedObject(body, fnName, body.parent)
         return
       }
-      for (const stmt of body.body) {
-        if (stmt.type === 'ReturnStatement') checkReturnedObject(stmt.argument, fnName, body.parent)
+      const returns = []
+      collectReturnStatements(body, returns)
+      for (const stmt of returns) {
+        checkReturnedObject(stmt.argument, fnName, body.parent)
       }
     }
 
@@ -503,16 +531,18 @@ export default {
         return {
           Program() {
             const docFrag = context.sourceCode.parserServices.getDocumentFragment?.()
-            const script = docFrag?.children?.find(
-              (c) => c.type === 'VElement' && c.name === 'script',
-            )
-            if (!script) return
+            const scripts =
+              docFrag?.children?.filter((c) => c.type === 'VElement' && c.name === 'script') ?? []
+            if (scripts.length === 0) return
 
-            const codeLines = countScriptCodeLines(context.sourceCode, script)
+            const codeLines = scripts.reduce(
+              (total, script) => total + countScriptCodeLines(context.sourceCode, script),
+              0,
+            )
 
             if (codeLines > max) {
               context.report({
-                node: script,
+                node: scripts[0],
                 messageId: 'tooManyLines',
                 data: { count: codeLines, max },
               })
@@ -535,28 +565,89 @@ export default {
         },
       },
       create(context) {
-        return {
-          'CallExpression[callee.name="defineProps"] > TSTypeParameterInstantiation > TSTypeLiteral > TSPropertySignature'(
-            node,
-          ) {
-            const name = node.key?.name || node.key?.value
-            if (!name) return
+        const services = context.sourceCode.parserServices
+        const checker = services?.program?.getTypeChecker() ?? null
 
-            const typeAnnotation = node.typeAnnotation?.typeAnnotation
-            if (!typeAnnotation) return
+        function reportIfInvalidBooleanName(name, reportNode) {
+          if (!name || name === 'modelValue' || /^(is|has|can)[A-Z]/.test(name)) return
+          const capitalized = name.charAt(0).toUpperCase() + name.slice(1)
+          context.report({
+            node: reportNode,
+            messageId: 'invalidBooleanPrefix',
+            data: { name, capitalized },
+          })
+        }
 
-            let isBoolean = typeAnnotation.type === 'TSBooleanKeyword'
-            if (typeAnnotation.type === 'TSUnionType') {
-              isBoolean = typeAnnotation.types.some((t) => t.type === 'TSBooleanKeyword')
+        function isAstBooleanType(typeAnnotation) {
+          if (!typeAnnotation) return false
+          if (typeAnnotation.type === 'TSBooleanKeyword') return true
+          if (typeAnnotation.type === 'TSUnionType') {
+            return typeAnnotation.types.some((t) => t.type === 'TSBooleanKeyword')
+          }
+          return false
+        }
+
+        function isTsBooleanType(type) {
+          if (checker.typeToString(type) === 'boolean') return true
+          if (!type.isUnion()) return false
+          let hasTrue = false
+          let hasFalse = false
+          for (const one of type.types) {
+            const text = checker.typeToString(one)
+            if (text === 'boolean') return true
+            if (text === 'true') hasTrue = true
+            if (text === 'false') hasFalse = true
+          }
+          return hasTrue && hasFalse
+        }
+
+        function checkMembers(members, reportNode) {
+          for (const member of members) {
+            if (member.type !== 'TSPropertySignature') continue
+            const name = member.key?.name || member.key?.value
+            if (isAstBooleanType(member.typeAnnotation?.typeAnnotation)) {
+              reportIfInvalidBooleanName(name, reportNode ?? member.key)
             }
+          }
+        }
 
-            if (isBoolean && name !== 'modelValue' && !/^(is|has|can)[A-Z]/.test(name)) {
-              const capitalized = name.charAt(0).toUpperCase() + name.slice(1)
-              context.report({
-                node: node.key,
-                messageId: 'invalidBooleanPrefix',
-                data: { name, capitalized },
-              })
+        return {
+          'CallExpression[callee.name="defineProps"] > TSTypeParameterInstantiation'(node) {
+            const typeParam = node.params[0]
+            if (!typeParam) return
+            if (typeParam.type === 'TSTypeLiteral') {
+              checkMembers(typeParam.members, null)
+              return
+            }
+            if (checker) {
+              const tsNode = services.esTreeNodeToTSNodeMap.get(typeParam)
+              if (tsNode) {
+                const type = checker.getTypeAtLocation(tsNode)
+                for (const prop of type.getProperties()) {
+                  const declarations = prop.getDeclarations() ?? []
+                  if (
+                    declarations.length > 0 &&
+                    declarations.every((one) => one.getSourceFile().isDeclarationFile)
+                  ) {
+                    continue
+                  }
+                  const propType = checker.getTypeOfSymbolAtLocation(prop, tsNode)
+                  if (isTsBooleanType(propType)) {
+                    reportIfInvalidBooleanName(prop.getName(), typeParam)
+                  }
+                }
+                return
+              }
+            }
+            if (typeParam.type !== 'TSTypeReference' || typeParam.typeName.type !== 'Identifier') return
+            const declaration = findVariable(context, typeParam, typeParam.typeName.name)?.defs[0]?.node
+            if (declaration?.type === 'TSInterfaceDeclaration') {
+              checkMembers(declaration.body.body, typeParam)
+            } else if (
+              declaration?.type === 'TSTypeAliasDeclaration' &&
+              declaration.typeAnnotation.type === 'TSTypeLiteral'
+            ) {
+              checkMembers(declaration.typeAnnotation.members, typeParam)
             }
           },
         }
@@ -651,9 +742,43 @@ export default {
         const services = context.sourceCode.parserServices
         if (!services?.defineTemplateBodyVisitor) return {}
         const hasLetter = (text) => /\p{L}/u.test(text)
+
+        function checkExpression(node, report) {
+          if (!node) return
+          if (node.type === 'Literal' && typeof node.value === 'string') {
+            if (hasLetter(node.value)) report(node, node.value.trim())
+            return
+          }
+          if (node.type === 'TemplateLiteral') {
+            const text = node.quasis.map((q) => q.value.cooked ?? q.value.raw).join('')
+            if (hasLetter(text)) report(node, text.trim())
+            for (const expr of node.expressions) checkExpression(expr, report)
+            return
+          }
+          if (node.type === 'ConditionalExpression') {
+            checkExpression(node.consequent, report)
+            checkExpression(node.alternate, report)
+            return
+          }
+          if (node.type === 'LogicalExpression') {
+            checkExpression(node.left, report)
+            checkExpression(node.right, report)
+            return
+          }
+          if (node.type === 'BinaryExpression' && node.operator === '+') {
+            checkExpression(node.left, report)
+            checkExpression(node.right, report)
+          }
+        }
+
         return services.defineTemplateBodyVisitor({
           VText(node) {
             if (hasLetter(node.value)) context.report({ node, messageId: 'literalText', data: { text: node.value.trim() } })
+          },
+          'VElement > VExpressionContainer'(node) {
+            checkExpression(node.expression, (at, text) =>
+              context.report({ node: at, messageId: 'literalText', data: { text } }),
+            )
           },
           'VAttribute[directive=false]'(node) {
             const name = node.key.name
@@ -661,6 +786,13 @@ export default {
             if (LITERAL_TEXT_ATTRIBUTES.has(name) && typeof text === 'string' && hasLetter(text)) {
               context.report({ node, messageId: 'literalAttribute', data: { name, text } })
             }
+          },
+          'VAttribute[directive=true][key.name.name="bind"]'(node) {
+            const name = node.key.argument?.type === 'VIdentifier' ? node.key.argument.name : null
+            if (!name || !LITERAL_TEXT_ATTRIBUTES.has(name)) return
+            checkExpression(node.value?.expression, (at, text) =>
+              context.report({ node: at, messageId: 'literalAttribute', data: { name, text } }),
+            )
           },
         })
       },
