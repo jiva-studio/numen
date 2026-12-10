@@ -205,6 +205,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	chain, chooseAndAdopt := assembly.NewChain(chaincourier.Deps{Identity: p.identity, Core: p.client, Chain: c.account, Health: p.getHealth(), Clock: p.clock, Sightings: s.account,
 		Endorse: endorse.NewEndorse(deps.Keys.NewEndorseDeps(deps.Shares.NewReadShares())), Boundaries: deps.Keys.NewReadBoundaries(), Choose: choose}, chainWake.WatchChain())
 	backend.Vaults.SetChooser(chooseAndAdopt)
+	backend.Vaults.SetWaker(r.wakes)
 	backend.Lifecycle.Use(life)
 	loopsOf := map[string]func(context.Context) error{
 		"sign-in": keep.Execute, "restore": watch.Execute, "chain": chain.Execute,

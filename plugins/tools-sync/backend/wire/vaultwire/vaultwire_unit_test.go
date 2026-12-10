@@ -245,6 +245,12 @@ func (c *fakeCloudVaults) GetUsage(context.Context) ([]vaultlink.VaultUsage, err
 
 func (c *fakeCloudVaults) Delete(context.Context, []byte, []byte, []byte) error { return c.err }
 
+type fakeWaker struct {
+	passed []domain.VaultID
+}
+
+func (w *fakeWaker) PassVault(vault domain.VaultID) { w.passed = append(w.passed, vault) }
+
 type fakePausedStore struct {
 	pending map[domain.VaultID]*domaintransfer.PausedRemovals
 	readErr error
@@ -410,6 +416,8 @@ func newVaultWireRig() vaultWireRig {
 func TestVaultList_ResolveDeletions(t *testing.T) {
 	t.Parallel()
 	vaults := newVaultWireRig().vaults
+	wake := &fakeWaker{}
+	vaults.SetWaker(wake)
 
 	// Nil resolver returns ErrNothingPending.
 	if _, err := vaults.ResolveDeletions(t.Context(), api.ResolveDeletionsRequest{VaultID: "v1", Choice: api.ChoiceKeep}); !errors.Is(err, deletions.ErrNothingPending) {
@@ -435,10 +443,16 @@ func TestVaultList_ResolveDeletions(t *testing.T) {
 	if answer := paused.pending["v1"].Answer; answer == nil || answer.Choice != domaintransfer.ChoiceRemove || len(hlth.cleared) != 1 {
 		t.Errorf("answer=%+v cleared=%v, want remove kept with the pause and 1 cleared health item", answer, hlth.cleared)
 	}
+	if !slices.Equal(wake.passed, []domain.VaultID{"v1"}) {
+		t.Errorf("passes asked = %v, want one over v1 once the answer is kept", wake.passed)
+	}
 
 	// A second answer to the same pause is refused.
 	if _, err := vaults.ResolveDeletions(t.Context(), api.ResolveDeletionsRequest{VaultID: "v1", PauseID: "pause-1", Choice: api.ChoiceRemove}); !errors.Is(err, deletions.ErrPauseChanged) {
 		t.Errorf("second ResolveDeletions err = %v, want ErrPauseChanged", err)
+	}
+	if len(wake.passed) != 1 {
+		t.Errorf("passes asked = %v, want none for a refused answer or a vault with no pause", wake.passed)
 	}
 }
 
@@ -522,6 +536,8 @@ func TestConnections_ListRemoteVaultsConnectAndPreview(t *testing.T) {
 		groups.VaultList{Chain: chPort, Cloud: cl, Crypto: cr, Identity: idPort, Host: h, State: st, Locker: lock},
 		hd,
 	)
+	wake := &fakeWaker{}
+	vaults.SetWaker(wake)
 
 	// ListRemoteVaults success.
 	listed, err := vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
@@ -555,6 +571,9 @@ func TestConnections_ListRemoteVaultsConnectAndPreview(t *testing.T) {
 	}
 	if _, err := vaults.ConnectVault(t.Context(), api.ConnectVaultRequest{VaultID: "v1", Mode: "other"}); err == nil || errors.Is(err, sessiondomain.ErrNoIdentity) {
 		t.Errorf("ConnectVault unknown mode err = %v, want unknown mode error", err)
+	}
+	if len(wake.passed) != 0 {
+		t.Errorf("passes asked = %v, want none for a connection that failed", wake.passed)
 	}
 	idPort.err = nil
 

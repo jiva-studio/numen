@@ -119,8 +119,8 @@ func (u *RunSync) runLoop(ctx context.Context) error {
 	}
 }
 
-// passed is what a round found: whether it failed and whether the server refused the writes of one of its passes.
-type passed struct {
+// roundResult is what a round found: whether it failed and whether the server refused the writes of one of its passes.
+type roundResult struct {
 	isFailed  bool
 	isRefused bool
 }
@@ -138,7 +138,7 @@ func (u *RunSync) runRound(ctx context.Context, plan schedule, woken wake) (sche
 	return u.countRefusals(plan, result.isRefused, isSending, isAll && !result.isFailed), nil
 }
 
-func (u *RunSync) passWoken(ctx context.Context, plan schedule, woken wake, isAll, isSending bool) (schedule, passed, error) {
+func (u *RunSync) passWoken(ctx context.Context, plan schedule, woken wake, isAll, isSending bool) (schedule, roundResult, error) {
 	if !isAll {
 		picked, isChangePicked := pickVaults(ctx, &u.deps, woken.pending)
 		if isChangePicked && plan.failures > 0 {
@@ -152,7 +152,7 @@ func (u *RunSync) passWoken(ctx context.Context, plan schedule, woken wake, isAl
 	}
 	u.deps.Wakes.TakeWakes(true)
 	isFailed, err := u.deps.Round.PassAll(ctx, isSending)
-	result := passed{isFailed: isFailed, isRefused: u.deps.Round.IsRefused()}
+	result := roundResult{isFailed: isFailed, isRefused: u.deps.Round.IsRefused()}
 	if err != nil {
 		return plan, result, err
 	}
@@ -163,8 +163,8 @@ func (u *RunSync) passWoken(ctx context.Context, plan schedule, woken wake, isAl
 	return plan, result, nil
 }
 
-func (u *RunSync) passNamed(ctx context.Context, picked []domain.VaultID, isSending bool) (passed, error) {
-	result := passed{isFailed: false, isRefused: false}
+func (u *RunSync) passNamed(ctx context.Context, picked []domain.VaultID, isSending bool) (roundResult, error) {
+	result := roundResult{isFailed: false, isRefused: false}
 	for _, id := range picked {
 		isFailed, err := u.deps.Round.PassOne(ctx, id, isSending)
 		result.isFailed, result.isRefused = isFailed, result.isRefused || u.deps.Round.IsRefused()
@@ -175,8 +175,6 @@ func (u *RunSync) passNamed(ctx context.Context, picked []domain.VaultID, isSend
 	return result, nil
 }
 
-// pickVaults returns the named vaults a pass has something to do in, and whether one of them was named for a change of its
-// files.
 func pickVaults(ctx context.Context, deps *RunDeps, pending ports.PendingWakes) ([]domain.VaultID, bool) {
 	var picked []domain.VaultID
 	isPicked := map[domain.VaultID]bool{}

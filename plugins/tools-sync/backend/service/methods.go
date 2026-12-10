@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
@@ -53,22 +52,12 @@ func mountVaultMethods(service *server.API, r *runtime) {
 	vaults := func(b *Backend) *vaultwire.Vaults { return b.Vaults }
 	mountCall(service, r, api.MethodListVaults, vaults, (*vaultwire.Vaults).ListVaults)
 	mountCall(service, r, api.MethodListRemoteVaults, vaults, (*vaultwire.Vaults).ListRemoteVaults)
-	server.Handle(service, api.MethodConnectVault, func(ctx context.Context, request api.ConnectVaultRequest) (api.ConnectVaultResponse, error) {
-		return handle(ctx, r, api.MethodConnectVault, func(b *Backend) (api.ConnectVaultResponse, error) {
-			response, err := b.Vaults.ConnectVault(ctx, request)
-			if err == nil {
-				r.wakes.PassVault(domain.VaultID(request.VaultID))
-			}
-			return response, err
-		})
-	})
+	mountCall(service, r, api.MethodConnectVault, vaults, (*vaultwire.Vaults).ConnectVault)
 	mountCall(service, r, api.MethodStopSyncingVault, vaults, (*vaultwire.Vaults).StopSyncingVault)
 	mountCall(service, r, api.MethodDeleteCloudVault, vaults, (*vaultwire.Vaults).DeleteCloudVault)
 	mountCall(service, r, api.MethodPreviewConnect, vaults, (*vaultwire.Vaults).GetConnectPreview)
 	mountCall(service, r, api.MethodGetStatus, vaults, (*vaultwire.Vaults).GetStatus)
-	server.Handle(service, api.MethodResolveDeletions, func(ctx context.Context, request api.ResolveDeletionsRequest) (api.ResolveDeletionsResponse, error) {
-		return handle(ctx, r, api.MethodResolveDeletions, func(b *Backend) (api.ResolveDeletionsResponse, error) { return r.resolveDeletions(ctx, b, request) })
-	})
+	mountCall(service, r, api.MethodResolveDeletions, vaults, (*vaultwire.Vaults).ResolveDeletions)
 }
 
 func mountSubscriptionMethods(service *server.API, r *runtime) {
@@ -119,14 +108,4 @@ func mountDownloadMethods(service *server.API, r *runtime) {
 	mountCall(service, r, api.MethodFetchFile, downloads, (*downloadwire.Downloads).FetchFile)
 	mountCall(service, r, api.MethodDropDownload, downloads, (*downloadwire.Downloads).DropDownload)
 	mountCall(service, r, api.MethodGetDownloads, downloads, (*downloadwire.Downloads).GetDownloads)
-}
-
-// resolveDeletions takes the answer and asks the loop for a pass over the vault, which neither a file nor the server
-// names while the paused removals wait.
-func (r *runtime) resolveDeletions(ctx context.Context, b *Backend, request api.ResolveDeletionsRequest) (api.ResolveDeletionsResponse, error) {
-	response, err := b.Vaults.ResolveDeletions(ctx, request)
-	if err == nil {
-		r.wakes.PassVault(domain.VaultID(request.VaultID))
-	}
-	return response, err
 }
