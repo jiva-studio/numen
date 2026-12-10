@@ -50,36 +50,38 @@ describe('createAuditReader', () => {
     const audits = await read('org.example.pdf')
 
     expect(asked).toStrictEqual(['org.example.pdf'])
-    expect(audits).toStrictEqual(asValue([
-      {
-        version: '2.0.0',
-        commit: '4f0c2a9',
-        auditedAt: '2026-12-05T10:00:00Z',
-        status: 'warn',
-        reviewer: 'Example Model',
-        summary: 'Sends book titles to a server.',
-        charsRead: 3000,
-        charsTotal: 4000,
-        findings: [
-          {
-            severity: 'warning',
-            rule: 'network',
-            file: 'backend/send.go',
-            line: 12,
-            message: 'Posts titles.',
-            explanation: 'The address is fixed.',
-          },
-          {
-            severity: 'info',
-            rule: '',
-            file: 'manifest.json',
-            line: null,
-            message: 'Asks to read the vault.',
-            explanation: '',
-          },
-        ],
-      },
-    ]))
+    expect(audits).toStrictEqual(
+      asValue([
+        {
+          version: '2.0.0',
+          commit: '4f0c2a9',
+          auditedAt: '2026-12-05T10:00:00Z',
+          status: 'warn',
+          reviewer: 'Example Model',
+          summary: 'Sends book titles to a server.',
+          charsRead: 3000,
+          charsTotal: 4000,
+          findings: [
+            {
+              severity: 'warning',
+              rule: 'network',
+              file: 'backend/send.go',
+              line: 12,
+              message: 'Posts titles.',
+              explanation: 'The address is fixed.',
+            },
+            {
+              severity: 'info',
+              rule: '',
+              file: 'manifest.json',
+              line: null,
+              message: 'Asks to read the vault.',
+              explanation: '',
+            },
+          ],
+        },
+      ]),
+    )
   })
 
   it('returns a failure, not an empty list, where the core cannot answer', async () => {
