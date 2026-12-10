@@ -27,22 +27,24 @@ func (w WorkspacePackages) ListModule(t *testing.T, dir string) []*packages.Pack
 // root, or every module when none is named.
 func LoadWorkspace(t *testing.T, modules ...string) WorkspacePackages {
 	t.Helper()
-	return loadWorkspace(t, nil, nil, true, modules)
+	return loadWorkspace(t, nil, nil, true, 0, modules)
 }
 
 // LoadWorkspaceWithTag loads and type-checks the production packages of the modules with the build tag set. No test is read.
 func LoadWorkspaceWithTag(t *testing.T, tag string, modules ...string) WorkspacePackages {
 	t.Helper()
-	return loadWorkspace(t, nil, []string{"-tags=" + tag}, false, modules)
+	return loadWorkspace(t, nil, []string{"-tags=" + tag}, false, 0, modules)
 }
 
 // LoadWorkspaceFor loads and type-checks the production packages of the modules, built for platform. No test is read.
+// The dependencies are type-checked from source: reading their export data would compile every one of them for
+// the platform, minutes a platform on an empty build cache.
 func LoadWorkspaceFor(t *testing.T, platform Platform, modules ...string) WorkspacePackages {
 	t.Helper()
-	return loadWorkspace(t, platform.GetEnv(), nil, false, modules)
+	return loadWorkspace(t, platform.GetEnv(), nil, false, packages.NeedDeps, modules)
 }
 
-func loadWorkspace(t *testing.T, env, flags []string, withTests bool, modules []string) WorkspacePackages {
+func loadWorkspace(t *testing.T, env, flags []string, withTests bool, extra packages.LoadMode, modules []string) WorkspacePackages {
 	t.Helper()
 	dirs := ListWorkspaceModules(t)
 	if len(modules) > 0 {
@@ -65,6 +67,7 @@ func loadWorkspace(t *testing.T, env, flags []string, withTests bool, modules []
 			config := NewTypedConfig(dir, env)
 			config.Tests = withTests
 			config.BuildFlags = flags
+			config.Mode |= extra
 			pkgs, err := packages.Load(config, "./...")
 			mu.Lock()
 			defer mu.Unlock()

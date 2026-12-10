@@ -9,6 +9,7 @@ import (
 	"time"
 
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/signincount"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -65,7 +66,7 @@ type SignIn struct {
 	mu        sync.Mutex
 	token     string
 	deletions uint64
-	signedIn  chan struct{}
+	signIns   *signincount.Count
 	running   *sharedSignIn
 }
 
@@ -78,7 +79,7 @@ type sharedSignIn struct {
 
 // NewSignIn returns the sign-in over the dependencies.
 func NewSignIn(deps Deps) *SignIn {
-	return &SignIn{deps: deps, mu: sync.Mutex{}, token: "", deletions: 0, signedIn: make(chan struct{}), running: nil}
+	return &SignIn{deps: deps, mu: sync.Mutex{}, token: "", deletions: 0, signIns: signincount.NewCount(), running: nil}
 }
 
 // Execute signs in, or joins the sign-in that runs, and returns its session. Before the person chose Numen Sync on this
@@ -163,11 +164,11 @@ func (s *SignIn) SetDeleted() {
 	s.deletions++
 }
 
-// WatchSignIn returns a channel that closes at the next sign-in that succeeds.
-func (s *SignIn) WatchSignIn() <-chan struct{} {
+// GetSignIns returns the count the watch of changes waits on after the server refuses its open for want of a session.
+func (s *SignIn) GetSignIns() *signincount.Count {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.signedIn
+	return s.signIns
 }
 
 // GetToken returns the token of the session, empty before the first sign-in.
@@ -226,8 +227,7 @@ func (s *SignIn) signInOnce(ctx context.Context) (domain.Session, error) {
 	}
 	s.deletions = 0
 	s.token = current.Token
-	close(s.signedIn)
-	s.signedIn = make(chan struct{})
+	s.signIns.AddSignIn()
 	current.ExpiresAt = started.Add(current.ExpiresAt.Sub(getIssuedBy(challenge)))
 	return current, nil
 }

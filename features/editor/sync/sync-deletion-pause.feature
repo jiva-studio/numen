@@ -17,7 +17,7 @@ Feature: Pause the sync when many files are removed
       Given the person adds 10 files to the folder "Papers" in the vault "Test"
       And the second computer has 10 files in its folder "Papers" in its vault "Copy"
       When the person removes the folder "Papers" in the vault "Test"
-      Then the person is told "Sync is paused: 10 of 10 files are removed"
+      Then the person is told "Sync of «Test» is paused: 10 of 10 files are removed"
       And the second computer has 10 files in its folder "Papers" in its vault "Copy"
 
     Scenario: The person confirms the removal of many files on both computers

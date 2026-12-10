@@ -2,6 +2,7 @@ package listvaults
 
 import (
 	"bytes"
+	"context"
 	"encoding/hex"
 	"errors"
 	"slices"
@@ -157,49 +158,53 @@ func TestListVaults_ErrorPaths(t *testing.T) {
 			t.Errorf("GetVaults err = %v, want boom", err)
 		}
 	})
+}
 
-	t.Run("link", func(t *testing.T) {
-		t.Parallel()
-		r := newRig()
-		r.host.vaults = []domain.Vault{{ID: "v1", Name: "A"}}
-		r.state.linkErrs["v1"] = boom
-		if _, err := NewListVaults(r.deps).Execute(t.Context()); !errors.Is(err, boom) {
-			t.Errorf("ReadLink err = %v, want boom", err)
-		}
-	})
+func TestListVaults_ListsAVaultWhoseStateCannotBeReadWithTheProblemAndTheOtherVaultsAsTheyAre(t *testing.T) {
+	t.Parallel()
+	boom := errors.New("boom")
+	cases := map[string]func(r *rig){
+		"link":     func(r *rig) { r.state.linkErrs["v1"] = boom },
+		"status":   func(r *rig) { r.progress.statusErrs["v1"] = boom },
+		"progress": func(r *rig) { r.host.absents["v1"] = &fakeAbsent{err: boom} },
+		"pending":  func(r *rig) { r.deps.Pending = &fakePausedStore{readErrs: map[domain.VaultID]error{"v1": boom}} },
+	}
+	for name, breakFirst := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newRig()
+			r.host.vaults = []domain.Vault{{ID: "v1", Name: "A"}, {ID: "v2", Name: "B"}}
+			r.state.links["v1"] = vaultlink.Link{RemoteVaultID: "0102"}
+			r.state.links["v2"] = vaultlink.Link{RemoteVaultID: "0304"}
+			r.progress.statuses["v2"] = ports.Status{ConflictCount: 2}
+			breakFirst(r)
 
-	t.Run("status", func(t *testing.T) {
-		t.Parallel()
-		r := newRig()
-		r.host.vaults = []domain.Vault{{ID: "v1", Name: "A"}}
-		r.state.links["v1"] = vaultlink.Link{RemoteVaultID: "0102"}
-		r.progress.statusErrs["v1"] = boom
-		if _, err := NewListVaults(r.deps).Execute(t.Context()); !errors.Is(err, boom) {
-			t.Errorf("ReadStatus err = %v, want boom", err)
-		}
-	})
+			vaults, err := NewListVaults(r.deps).Execute(t.Context())
+			if err != nil {
+				t.Fatalf("Execute: %v, want the vaults listed", err)
+			}
+			if len(vaults) != 2 || vaults[0].ID != "v1" || vaults[0].Problem != "boom" {
+				t.Fatalf("vaults = %+v, want v1 listed with the problem %q", vaults, "boom")
+			}
+			if vaults[1].Problem != "" || vaults[1].State != StateConnected || vaults[1].Status.ConflictCount != 2 {
+				t.Errorf("v2 = %+v, want it connected with its 2 conflicts and no problem", vaults[1])
+			}
+		})
+	}
+}
 
-	t.Run("progress", func(t *testing.T) {
-		t.Parallel()
-		r := newRig()
-		r.host.vaults = []domain.Vault{{ID: "v1", Name: "A"}}
-		r.state.links["v1"] = vaultlink.Link{RemoteVaultID: "0102"}
-		r.host.absents["v1"] = &fakeAbsent{err: boom}
-		if _, err := NewListVaults(r.deps).Execute(t.Context()); !errors.Is(err, boom) {
-			t.Errorf("ListAbsentFiles err = %v, want boom", err)
-		}
-	})
+func TestListVaults_FailsWhenTheContextEnds(t *testing.T) {
+	t.Parallel()
+	r := newRig()
+	r.host.vaults = []domain.Vault{{ID: "v1", Name: "A"}}
+	r.state.links["v1"] = vaultlink.Link{RemoteVaultID: "0102"}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	r.state.linkErrs["v1"] = ctx.Err()
 
-	t.Run("pending", func(t *testing.T) {
-		t.Parallel()
-		r := newRig()
-		r.host.vaults = []domain.Vault{{ID: "v1", Name: "A"}}
-		r.state.links["v1"] = vaultlink.Link{RemoteVaultID: "0102"}
-		r.deps.Pending = &fakePausedStore{readErr: boom}
-		if _, err := NewListVaults(r.deps).Execute(t.Context()); !errors.Is(err, boom) {
-			t.Errorf("ReadPending err = %v, want boom", err)
-		}
-	})
+	if _, err := NewListVaults(r.deps).Execute(ctx); !errors.Is(err, context.Canceled) {
+		t.Errorf("Execute = %v, want %v", err, context.Canceled)
+	}
 }
 
 func TestListVaults_GetProgressCountsOnDemandSyncedPendingAndSyncing(t *testing.T) {

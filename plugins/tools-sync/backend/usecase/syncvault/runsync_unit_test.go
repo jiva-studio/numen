@@ -360,4 +360,3 @@ func TestRunSyncWaitsTheRetryAfterOfTheSubscriptionAfterPassesThatSucceeded(t *t
 		t.Errorf("wait = %v, want the 4 minutes the server named for the subscription", firstWait)
 	}
 }
-

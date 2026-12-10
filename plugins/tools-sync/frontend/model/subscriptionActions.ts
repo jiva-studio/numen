@@ -17,17 +17,23 @@ export function createSubscriptionActions(options: SubscriptionActionsOptions) {
   const { client, account, reader, openExternal } = options
   const problem = ref('')
   const isUnlinking = ref(false)
+  const isChanging = ref(false)
 
   async function change(offer: string): Promise<void> {
+    if (isChanging.value || isUnlinking.value) return
+    isChanging.value = true
     problem.value = ''
+    const asked = reader.getVersion()
     try {
-      const asked = reader.getVersion()
       await reader.applyIfCurrent(asked, await client.changePlan(offer))
     } catch (failure) {
+      if (asked !== reader.getVersion()) return
       const code = getFailureCode(failure)
       if (code === 'already_exists' || code === 'failed_precondition')
         await reader.readIfReachable()
       problem.value = formatErrorMessage(failure)
+    } finally {
+      isChanging.value = false
     }
   }
 
@@ -35,6 +41,7 @@ export function createSubscriptionActions(options: SubscriptionActionsOptions) {
     if (
       account.status.value !== 'ready' ||
       isUnlinking.value ||
+      isChanging.value ||
       account.billing.value.actions?.includes('unlink') !== true
     )
       return
