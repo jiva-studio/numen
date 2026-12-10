@@ -79,6 +79,30 @@ jobs:
                 GOOS=$goos go vet ./...
                 GOOS=$goos golangci-lint run --timeout 15m ./...
                 GOOS=$goos golangci-lint run --timeout 15m -c "$GITHUB_WORKSPACE/.golangci-structure.yml" ./...
+                if grep -rqs --include='*.go' '^//go:build numen_debug' .; then
+                  GOOS=$goos go vet -tags numen_debug ./...
+                  GOOS=$goos golangci-lint run --timeout 15m --build-tags numen_debug ./...
+                fi
+              done
+            )
+            echo "::endgroup::"
+          done
+
+      # The Go tools under tools/, each a module of its own, against the rules of the repository.
+      - name: Lint the Go tools
+        if: ${{ !cancelled() && inputs.core }}
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/core
+          GOLANGCI_LINT_CACHE: ${{ env.GOLANGCI_LINT_CACHE }}/core
+        run: |
+          set -euo pipefail
+          for module in $(git ls-files 'tools/**/go.mod' | xargs -n1 dirname); do
+            echo "::group::$module"
+            (
+              cd "$module"
+              for goos in linux windows; do
+                GOOS=$goos go vet ./...
+                GOOS=$goos golangci-lint run --timeout 15m ./...
               done
             )
             echo "::endgroup::"
@@ -157,6 +181,10 @@ jobs:
                 GOOS=$goos go vet ./...
                 GOOS=$goos golangci-lint run --timeout 15m ./...
                 GOOS=$goos golangci-lint run --timeout 15m -c "$GITHUB_WORKSPACE/.golangci-structure.yml" ./...
+                if grep -rqs --include='*.go' '^//go:build numen_debug' .; then
+                  GOOS=$goos go vet -tags numen_debug ./...
+                  GOOS=$goos golangci-lint run --timeout 15m --build-tags numen_debug ./...
+                fi
               done
             )
             echo "::endgroup::"

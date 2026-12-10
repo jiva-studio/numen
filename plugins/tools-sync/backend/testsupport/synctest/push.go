@@ -13,7 +13,7 @@ import (
 )
 
 func (c *Computer) WatchDeps(waker ports.Waker) watchchanges.Deps {
-	return watchchanges.Deps{Hints: c.Cloud, SignIns: c, Host: c.Host, Links: c.State, Waker: waker, Clock: c.Clock, Jitter: NewJitter(1)}
+	return watchchanges.Deps{Hints: c.Cloud, SignIns: c.signIns, Host: c.Host, Links: c.State, Waker: waker, Clock: c.Clock, Jitter: NewJitter(1)}
 }
 
 // StartPush runs the sync loop of this computer with the given interval, fed by the stream of change hints as the

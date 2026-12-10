@@ -118,6 +118,9 @@ func readLinkError(err error) error {
 	case connect.CodeAborted:
 		return syncprotocol.NewLinkRefusal(syncprotocol.ErrLinkBusy, failure)
 	case connect.CodeResourceExhausted:
+		if limited, isLimited := errors.AsType[syncprotocol.RateLimitedError](syncprotocol.ReadError(err)); isLimited {
+			return syncprotocol.NewLinkRefusal(syncprotocol.ErrRateLimited, limited)
+		}
 		return syncprotocol.NewLinkRefusal(syncprotocol.ErrRateLimited, failure)
 	}
 	return syncprotocol.ReadError(err)

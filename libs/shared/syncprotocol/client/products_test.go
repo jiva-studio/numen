@@ -87,6 +87,9 @@ func (s *subscriptionStub) UnlinkSubscription(_ context.Context, req *connect.Re
 	if err := s.record(req.Header()); err != nil {
 		return nil, err
 	}
+	s.mu.Lock()
+	s.actions = append(s.actions, req.Msg.GetRequestId())
+	s.mu.Unlock()
 	return connect.NewResponse(&syncv1.UnlinkSubscriptionResponse{Subscription: s.state}), nil
 }
 
@@ -98,7 +101,7 @@ func TestUnlinkSubscriptionReadsTheRemainingRoleAndActions(t *testing.T) {
 		Role:    syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_OWNER,
 		Actions: []syncv1.SubscriptionAction{syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_OPEN_BILLING_PORTAL},
 	}
-	got, err := newSubscriptionClient(address).UnlinkSubscription(t.Context())
+	got, err := newSubscriptionClient(address).UnlinkSubscription(t.Context(), "action-1")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -462,7 +462,7 @@ lib_plugin_sdk_go_test: ## run plugin/sdk-go tests
 
 .PHONY: lib_plugin_sdk_go_lint
 lib_plugin_sdk_go_lint: ## run linters for plugin/sdk-go
-	for m in $(PLUGIN_SDK_GO_MODULES); do (cd $$m && go vet ./... && golangci-lint run ./... && golangci-lint run -c $(CURDIR)/$(PLUGIN_SDK_GO)/.golangci-structure.yml ./...) || exit 1; done
+	for m in $(PLUGIN_SDK_GO_MODULES); do (cd $$m && go vet ./... && golangci-lint run ./... && golangci-lint run -c $(CURDIR)/$(PLUGIN_SDK_GO)/.golangci-structure.yml ./... && if grep -rqs --include='*.go' '^//go:build numen_debug' .; then go vet -tags numen_debug ./... && golangci-lint run --build-tags numen_debug ./...; fi) || exit 1; done
 
 # ------------------------------ Lib: Shared Go -------------------------------
 .PHONY: lib_shared_go_build

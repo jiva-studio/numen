@@ -29,6 +29,7 @@ type subscriptionStub struct {
 	checkout string
 	plans    []*syncv1.Plan
 	asked    []string
+	actions  []string
 
 	portal string
 }
@@ -53,6 +54,7 @@ func (s *subscriptionStub) CreateCheckout(_ context.Context, req *connect.Reques
 	}
 	s.mu.Lock()
 	s.asked = append(s.asked, req.Msg.GetPlan())
+	s.actions = append(s.actions, req.Msg.GetRequestId())
 	s.mu.Unlock()
 	return connect.NewResponse(&syncv1.CreateCheckoutResponse{CheckoutUrl: s.checkout}), nil
 }
@@ -80,7 +82,7 @@ func TestSubscriptionClient_SendsTheVersionAndTheBearerOfTheTokenInEachRequest(t
 	if _, err := client.GetSubscription(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := client.CreateCheckout(t.Context(), "plus"); err != nil {
+	if _, err := client.CreateCheckout(t.Context(), "plus", "action-1"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -154,7 +156,7 @@ func TestCreateCheckout_ReturnsTheUrlOfTheServer(t *testing.T) {
 	stub, address := serveSubscriptionStub(t, syncprotocol.Version)
 	stub.checkout = "https://pay.example/checkout/abc"
 
-	got, err := newSubscriptionClient(address).CreateCheckout(t.Context(), "plus")
+	got, err := newSubscriptionClient(address).CreateCheckout(t.Context(), "plus", "action-1")
 
 	if err != nil || got != "https://pay.example/checkout/abc" {
 		t.Errorf("url = %q, error = %v, want the url of the server", got, err)
@@ -167,7 +169,7 @@ func TestCreateCheckout_AcceptsHttpOnALoopbackHost(t *testing.T) {
 		stub, address := serveSubscriptionStub(t, syncprotocol.Version)
 		stub.checkout = url
 
-		got, err := newSubscriptionClient(address).CreateCheckout(t.Context(), "plus")
+		got, err := newSubscriptionClient(address).CreateCheckout(t.Context(), "plus", "action-1")
 
 		if err != nil || got != url {
 			t.Errorf("url %q: got %q, error = %v, want the url accepted", url, got, err)
@@ -190,7 +192,7 @@ func TestCreateCheckout_RefusesAnAddressThatABrowserMustNotOpen(t *testing.T) {
 		stub, address := serveSubscriptionStub(t, syncprotocol.Version)
 		stub.checkout = url
 
-		got, err := newSubscriptionClient(address).CreateCheckout(t.Context(), "plus")
+		got, err := newSubscriptionClient(address).CreateCheckout(t.Context(), "plus", "action-1")
 
 		if err == nil {
 			t.Errorf("%s: CreateCheckout returned %q, want an error", name, got)
@@ -216,7 +218,7 @@ func TestSubscriptionClient_MapsServerFailuresToTheErrorsOfThePackage(t *testing
 		client := newSubscriptionClient(address)
 
 		_, getErr := client.GetSubscription(t.Context())
-		_, checkoutErr := client.CreateCheckout(t.Context(), "plus")
+		_, checkoutErr := client.CreateCheckout(t.Context(), "plus", "action-1")
 
 		if !errors.Is(getErr, one.want) {
 			t.Errorf("GetSubscription of %s: error = %v, want %v", name, getErr, one.want)
@@ -232,7 +234,7 @@ func TestCreateCheckout_ReportsAnActiveSubscriptionNotAsAnExistingVault(t *testi
 	stub, address := serveSubscriptionStub(t, syncprotocol.Version)
 	stub.fail = connect.NewError(connect.CodeAlreadyExists, errors.New("active"))
 
-	_, err := newSubscriptionClient(address).CreateCheckout(t.Context(), "plus")
+	_, err := newSubscriptionClient(address).CreateCheckout(t.Context(), "plus", "action-1")
 
 	if errors.Is(err, syncprotocol.ErrVaultExists) {
 		t.Errorf("error = %v, want ErrAlreadySubscribed and not ErrVaultExists", err)
@@ -245,7 +247,7 @@ func TestSubscriptionClient_ReportsAServerOfAnotherVersionAsUpdateRequired(t *te
 	client := newSubscriptionClient(address)
 
 	_, getErr := client.GetSubscription(t.Context())
-	_, checkoutErr := client.CreateCheckout(t.Context(), "plus")
+	_, checkoutErr := client.CreateCheckout(t.Context(), "plus", "action-1")
 
 	if !errors.Is(getErr, syncprotocol.ErrUpdateRequired) || !errors.Is(checkoutErr, syncprotocol.ErrUpdateRequired) {
 		t.Errorf("errors = %v and %v, want ErrUpdateRequired", getErr, checkoutErr)
@@ -270,6 +272,7 @@ func (s *subscriptionStub) ChangePlan(_ context.Context, req *connect.Request[sy
 	}
 	s.mu.Lock()
 	s.asked = append(s.asked, req.Msg.GetPlan())
+	s.actions = append(s.actions, req.Msg.GetRequestId())
 	s.mu.Unlock()
 	return connect.NewResponse(&syncv1.ChangePlanResponse{Subscription: s.state}), nil
 }
@@ -365,7 +368,7 @@ func TestCreateCheckout_SendsThePlanToTheServer(t *testing.T) {
 	stub, address := serveSubscriptionStub(t, syncprotocol.Version)
 	stub.checkout = "https://pay.example/checkout/abc"
 
-	if _, err := newSubscriptionClient(address).CreateCheckout(t.Context(), "plus"); err != nil {
+	if _, err := newSubscriptionClient(address).CreateCheckout(t.Context(), "plus", "action-1"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -381,7 +384,7 @@ func TestCreateCheckout_ReportsAnUnknownPlan(t *testing.T) {
 	stub, address := serveSubscriptionStub(t, syncprotocol.Version)
 	stub.fail = connect.NewError(connect.CodeInvalidArgument, errors.New("no such plan"))
 
-	_, err := newSubscriptionClient(address).CreateCheckout(t.Context(), "gold")
+	_, err := newSubscriptionClient(address).CreateCheckout(t.Context(), "gold", "action-1")
 
 	if !errors.Is(err, syncprotocol.ErrUnknownPlan) {
 		t.Errorf("error = %v, want ErrUnknownPlan", err)
@@ -395,7 +398,7 @@ func TestChangePlan_SendsThePlanAndReturnsTheSubscriptionAfterTheChange(t *testi
 		Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, PeriodEndAt: 1_700_000_000, Plan: "pro", QuotaBytes: 250 << 30, UsedBytes: 1 << 30,
 	}
 
-	got, err := newSubscriptionClient(address).ChangePlan(t.Context(), "pro")
+	got, err := newSubscriptionClient(address).ChangePlan(t.Context(), "pro", "action-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -429,7 +432,7 @@ func TestChangePlan_MapsServerFailuresToTheErrorsOfThePackage(t *testing.T) {
 		stub, address := serveSubscriptionStub(t, syncprotocol.Version)
 		stub.fail = one.err
 
-		_, err := newSubscriptionClient(address).ChangePlan(t.Context(), "plus")
+		_, err := newSubscriptionClient(address).ChangePlan(t.Context(), "plus", "action-1")
 
 		if !errors.Is(err, one.want) {
 			t.Errorf("ChangePlan of %s: error = %v, want %v", name, err, one.want)
@@ -442,7 +445,7 @@ func TestChangePlan_ReportsASamePlanNotAsAnActiveSubscription(t *testing.T) {
 	stub, address := serveSubscriptionStub(t, syncprotocol.Version)
 	stub.fail = connect.NewError(connect.CodeAlreadyExists, errors.New("same"))
 
-	_, err := newSubscriptionClient(address).ChangePlan(t.Context(), "plus")
+	_, err := newSubscriptionClient(address).ChangePlan(t.Context(), "plus", "action-1")
 
 	if errors.Is(err, syncprotocol.ErrAlreadySubscribed) {
 		t.Errorf("error = %v, want ErrSamePlan and not ErrAlreadySubscribed", err)
@@ -453,7 +456,7 @@ func TestChangePlan_ReportsAServerOfAnotherVersionAsUpdateRequired(t *testing.T)
 	t.Parallel()
 	stub, address := serveSubscriptionStub(t, syncprotocol.Version+1)
 
-	_, err := newSubscriptionClient(address).ChangePlan(t.Context(), "plus")
+	_, err := newSubscriptionClient(address).ChangePlan(t.Context(), "plus", "action-1")
 
 	if !errors.Is(err, syncprotocol.ErrUpdateRequired) || errors.Is(err, syncprotocol.ErrNoActiveSubscription) {
 		t.Errorf("error = %v, want ErrUpdateRequired and not ErrNoActiveSubscription", err)
@@ -549,5 +552,50 @@ func TestLinkSubscription_KeepsAnUpdateRequiredApartFromARefusedLink(t *testing.
 
 	if !errors.Is(err, syncprotocol.ErrUpdateRequired) || errors.Is(err, syncprotocol.ErrAlreadySubscribed) {
 		t.Errorf("error = %v, want ErrUpdateRequired only", err)
+	}
+}
+
+func TestSubscriptionClient_SendsTheRequestIDOfTheActionWithEachChange(t *testing.T) {
+	t.Parallel()
+	stub, address := serveSubscriptionStub(t, syncprotocol.Version)
+	stub.checkout = "https://pay.example/checkout/1"
+	stub.state = &syncv1.GetSubscriptionResponse{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, Plan: "pro"}
+	client := newSubscriptionClient(address)
+
+	if _, err := client.CreateCheckout(t.Context(), "plus", "checkout-of-plus"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.ChangePlan(t.Context(), "pro", "change-to-pro"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.UnlinkSubscription(t.Context(), "leave-the-family"); err != nil {
+		t.Fatal(err)
+	}
+
+	stub.mu.Lock()
+	defer stub.mu.Unlock()
+	if want := []string{"checkout-of-plus", "change-to-pro", "leave-the-family"}; !slices.Equal(stub.actions, want) {
+		t.Errorf("request ids = %v, want %v", stub.actions, want)
+	}
+}
+
+func TestSubscriptionClient_RefusesAMalformedRequestIDWithoutACall(t *testing.T) {
+	t.Parallel()
+	stub, address := serveSubscriptionStub(t, syncprotocol.Version)
+	client := newSubscriptionClient(address)
+
+	_, checkoutErr := client.CreateCheckout(t.Context(), "plus", "")
+	_, changeErr := client.ChangePlan(t.Context(), "pro", "two words")
+	_, unlinkErr := client.UnlinkSubscription(t.Context(), "")
+
+	for _, err := range []error{checkoutErr, changeErr, unlinkErr} {
+		if !errors.Is(err, syncprotocol.ErrInvalidRequestID) {
+			t.Errorf("error = %v, want ErrInvalidRequestID", err)
+		}
+	}
+	stub.mu.Lock()
+	defer stub.mu.Unlock()
+	if len(stub.headers) != 0 {
+		t.Errorf("the server saw %d requests, want none", len(stub.headers))
 	}
 }
