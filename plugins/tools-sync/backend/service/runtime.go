@@ -136,7 +136,8 @@ type stores struct {
 	contact  *contact.Contact
 }
 
-func (r *runtime) newSyncDeps(p parts, serverSide *serveradapter.Server, c clouds, s stores, signIns groups.Session, choose interface{ Execute(context.Context) error }) assembly.Deps {
+func (r *runtime) newSyncDeps(p parts, serverSide *serveradapter.Server, c clouds, s stores, signIns groups.Session, choose interface{ Execute(context.Context) error },
+	snapshot *cloud.Snapshot) assembly.Deps {
 	catalogSide, shares, revisions := cloud.NewCatalog(c.catalog, c.catalog), cloud.NewShares(c.shares, c.blobs), cloud.NewRevisions(c.revisions)
 	id, health, random, format, catalogFormat := p.identity, p.reports, loops.NewRandom(), cloud.RevisionFormat{}, cloud.CatalogFormat{}
 	sealed, bodies := syncformat.New(), syncformat.NewCatalogBodies()
@@ -144,7 +145,7 @@ func (r *runtime) newSyncDeps(p parts, serverSide *serveradapter.Server, c cloud
 		Catalogs: groups.Catalogs{Log: cataloglog.Deps{Catalog: catalogSide, Format: catalogFormat, Bodies: bodies, Chain: c.account, Crypto: id, Identity: id, Journals: s.account, Core: p.client},
 			Host: p.vaults, Links: s.links, Cloud: catalogSide, Challenges: serverSide, Forget: s.links, Health: health, Random: random, Locker: s.links, Vaults: p.vaults, Errors: p.reports},
 		VaultList: groups.VaultList{Host: p.vaults, State: s.links, Statuses: s.progress, Crypto: id, Identity: id,
-			Choice: signIns.NewGetChoice(), Contact: s.contact, Errors: p.reports, Transfers: s.links},
+			Choice: signIns.NewGetChoice(), Contact: s.contact, Errors: p.reports, Subscription: snapshot, Transfers: s.links},
 		Keys: groups.Keys{Catalog: catalogSide, CatalogFormat: catalogFormat, Bodies: bodies, Chain: c.account, Crypto: id, Identity: id, Host: p.vaults, Links: s.links,
 			Random: random, Revisions: revisions, RevisionFormat: format, Metas: sealed, Shares: shares, ShareFormat: cloud.ShareFormat{}},
 		Shares: groups.Shares{ReaderChains: cloud.NewReaderChains(c.shares), Revisions: revisions, RevisionFormat: format,
@@ -190,7 +191,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	c, snapshot := newClouds(cloud.Config{Address: address, HTTP: newHTTPClient(), Token: signIn.GetToken, Refresh: keep.Refresh, Stream: newStreamHTTPClient(), Storage: nil,
 		StorageTimeout: requestTimeout, Clock: p.clock, Jitter: jitter.NewSystem(), Roots: roots, Now: p.clock.Now, Serials: cloud.NewSerials(s.account, address)}), cloud.NewSnapshot(p.clock.Now)
 	snapshot.Serve(c.account, c.catalog, c.subscription, c.shares, c.revisions)
-	deps, wired := r.newSyncDeps(p, serverSide, c, s, signIns, choose), r.newPassDeps(p, c, s)
+	deps, wired := r.newSyncDeps(p, serverSide, c, s, signIns, choose, snapshot), r.newPassDeps(p, c, s)
 	wired.Pull.Downloads = wired.Downloads.NewDownloads()
 	pass, chainWake := assembly.NewSyncVault(deps, wired), loops.NewChainWake()
 	rounds := round.NewRound(round.Deps{Pass: pass, Host: p.vaults, Links: s.links, Health: p.reports, Warn: deps.Subscription.NewWarn(), Describe: errorwire.GetText,

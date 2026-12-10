@@ -25,27 +25,35 @@ type Errors interface {
 	GetError() string
 }
 
-// Deps are what the status reads. None of them calls the sync server. Choice, Contact and Errors are optional: without
-// Choice the device counts as having chosen Numen Sync, without Contact the server counts as reachable, and without
-// Errors nothing stops the sync.
+// SubscriptionChanges counts the changes of the subscription the server hinted.
+type SubscriptionChanges interface {
+	CountSubscriptionChanges() uint64
+}
+
+// Deps are what the status reads. None of them calls the sync server. Choice, Contact, Errors and Subscription are
+// optional: without Choice the device counts as having chosen Numen Sync, without Contact the server counts as reachable,
+// without Errors nothing stops the sync, and without Subscription the subscription never changes.
 type Deps struct {
-	Identity ports.Identity
-	Choice   Choice
-	Contact  Contact
-	Errors   Errors
-	Host     ports.Host
-	Statuses ports.Statuses
+	Identity     ports.Identity
+	Choice       Choice
+	Contact      Contact
+	Errors       Errors
+	Subscription SubscriptionChanges
+	Host         ports.Host
+	Statuses     ports.Statuses
 }
 
 // Status is the state of the sync of this device. ConflictCount is zero when HasIdentity is false. IsChosen is whether the
 // person chose Numen Sync on this device; the server is not asked while it is false. Error is the text of what stops the
-// sync of a device that chose it, empty while nothing does.
+// sync of a device that chose it, empty while nothing does. SubscriptionChanges counts the changes of the
+// subscription the server hinted; it is zero when HasIdentity is false.
 type Status struct {
-	HasIdentity   bool
-	IsChosen      bool
-	IsReachable   bool
-	ConflictCount int
-	Error         string
+	HasIdentity         bool
+	IsChosen            bool
+	IsReachable         bool
+	ConflictCount       int
+	Error               string
+	SubscriptionChanges uint64
 }
 
 // GetStatus reports the sync of this device from the identity, the choice, the last call to the server and the status
@@ -61,7 +69,7 @@ func NewGetStatus(deps Deps) *GetStatus { return &GetStatus{deps: deps} }
 func (u *GetStatus) Execute(ctx context.Context) (Status, error) {
 	_, err := u.deps.Identity.GetPublicIdentity(ctx)
 	if errors.Is(err, session.ErrNoIdentity) {
-		return Status{HasIdentity: false, IsChosen: false, IsReachable: false, ConflictCount: 0, Error: ""}, nil
+		return Status{HasIdentity: false, IsChosen: false, IsReachable: false, ConflictCount: 0, Error: "", SubscriptionChanges: 0}, nil
 	}
 	if err != nil {
 		return Status{}, err
@@ -79,7 +87,14 @@ func (u *GetStatus) Execute(ctx context.Context) (Status, error) {
 	if isChosen && u.deps.Errors != nil {
 		text = u.deps.Errors.GetError()
 	}
-	return Status{HasIdentity: true, IsChosen: isChosen, IsReachable: reachable, ConflictCount: count, Error: text}, nil
+	return Status{HasIdentity: true, IsChosen: isChosen, IsReachable: reachable, ConflictCount: count, Error: text, SubscriptionChanges: u.countSubscriptionChanges()}, nil
+}
+
+func (u *GetStatus) countSubscriptionChanges() uint64 {
+	if u.deps.Subscription == nil {
+		return 0
+	}
+	return u.deps.Subscription.CountSubscriptionChanges()
 }
 
 func (u *GetStatus) isChosen(ctx context.Context) (bool, error) {
