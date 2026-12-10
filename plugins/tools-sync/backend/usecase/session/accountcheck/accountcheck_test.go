@@ -84,7 +84,9 @@ type hintStream struct {
 	closed chan struct{}
 }
 
-func (s *hintStream) Watch(context.Context) (ports.Watch, error) { return &openWatch{stream: s, isSent: false}, nil }
+func (s *hintStream) Watch(context.Context) (ports.Watch, error) {
+	return &openWatch{stream: s, isSent: false}, nil
+}
 
 type openWatch struct {
 	stream *hintStream
@@ -138,7 +140,6 @@ type device struct {
 	identity *accountcheck.Identity
 }
 
-// startDevice signs in with the identity of the account, opens the stream of hints and waits until it sent the heads.
 func startDevice(t *testing.T, account string) *device {
 	t.Helper()
 	host := &hostIdentity{account: account}
@@ -181,7 +182,7 @@ func (d *device) readIdentity(t *testing.T) {
 	}
 }
 
-func TestIdentity_DropsTheSessionTheStreamAndTheKeptReadsOnceTheIdentityIsDeleted(t *testing.T) {
+func TestIdentity_DropsTheSessionAndTheStreamOnceTheIdentityIsDeleted(t *testing.T) {
 	t.Parallel()
 	device := startDevice(t, "account-1")
 	device.readIdentity(t)
@@ -198,7 +199,7 @@ func TestIdentity_DropsTheSessionTheStreamAndTheKeptReadsOnceTheIdentityIsDelete
 	waitFor(t, device.stream.closed, "the stream of the deleted identity to close")
 }
 
-func TestIdentity_DropsTheSessionTheStreamAndTheKeptReadsOnceTheIdentityBelongsToAnotherAccount(t *testing.T) {
+func TestIdentity_DropsTheSessionAndTheStreamOnceTheIdentityBelongsToAnotherAccount(t *testing.T) {
 	t.Parallel()
 	device := startDevice(t, "account-1")
 	device.readIdentity(t)

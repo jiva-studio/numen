@@ -47,7 +47,7 @@ func (i *Identity) GetPublicIdentity(ctx context.Context) (session.Identity, err
 	return public, err
 }
 
-// SignAsDevice signs the message with the key of the device.
+// SignAsDevice signs with the key of the device of the host and checks no account: only a read of the identity drops.
 func (i *Identity) SignAsDevice(ctx context.Context, message []byte) ([]byte, error) {
 	return i.identity.SignAsDevice(ctx, message)
 }
