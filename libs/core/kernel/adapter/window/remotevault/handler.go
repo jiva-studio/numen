@@ -74,13 +74,48 @@ func (h *Handler) OpenRemoteVault(
 	ctx context.Context, r *connect.Request[v1.OpenRemoteVaultRequest],
 ) (*connect.Response[v1.OpenRemoteVaultResponse], error) {
 	if r.Msg.GetRemoteId() == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("the remote vault is not named"))
+		return connect.NewResponse(&v1.OpenRemoteVaultResponse{
+			Error:  v1.ErrorCode_ERROR_CODE_INVALID,
+			Detail: "the remote vault is not named",
+		}), nil
 	}
 	id, err := h.open.Execute(ctx, r.Msg.GetRemoteId(), r.Msg.GetPath())
 	if err != nil {
-		return nil, newOpenError(err)
+		if code, detail, ok := getOpenErrorCode(err); ok {
+			return connect.NewResponse(&v1.OpenRemoteVaultResponse{Error: code, Detail: detail}), nil
+		}
+		if answered, ok := errors.AsType[*connect.Error](err); ok {
+			return nil, answered
+		}
+		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.OpenRemoteVaultResponse{VaultId: string(id)}), nil
+}
+
+func getOpenErrorCode(err error) (v1.ErrorCode, string, bool) {
+	if answered, ok := errors.AsType[*connect.Error](err); ok {
+		switch answered.Code() {
+		case connect.CodeInvalidArgument:
+			return v1.ErrorCode_ERROR_CODE_INVALID, answered.Message(), true
+		case connect.CodeFailedPrecondition, connect.CodeUnavailable:
+			return v1.ErrorCode_ERROR_CODE_UNAVAILABLE, answered.Message(), true
+		default:
+			return v1.ErrorCode_ERROR_CODE_UNSPECIFIED, "", false
+		}
+	}
+	switch {
+	case errors.Is(err, domain.ErrUnavailable):
+		return v1.ErrorCode_ERROR_CODE_UNAVAILABLE, err.Error(), true
+	case errors.Is(err, vaultdomain.ErrInvalidPath):
+		return v1.ErrorCode_ERROR_CODE_INVALID, err.Error(), true
+	case errors.Is(err, domain.ErrOverlaps):
+		return v1.ErrorCode_ERROR_CODE_VAULT_OVERLAPS, err.Error(), true
+	case errors.Is(err, vaultdomain.ErrUnreadable):
+		return v1.ErrorCode_ERROR_CODE_UNREADABLE, err.Error(), true
+	case errors.Is(err, vaultdomain.ErrCopy):
+		return v1.ErrorCode_ERROR_CODE_VAULT_COPY, err.Error(), true
+	}
+	return v1.ErrorCode_ERROR_CODE_UNSPECIFIED, "", false
 }
 
 func newOpenError(err error) error {

@@ -2,6 +2,7 @@ package filebridge
 
 import (
 	"context"
+	"errors"
 
 	"connectrpc.com/connect"
 
@@ -43,9 +44,39 @@ func (p *Provider) FetchFile(ctx context.Context, v domain.Vault, path string) e
 // DropDownload asks the plugin to remove the download of the file at path of the vault.
 func (p *Provider) DropDownload(ctx context.Context, v domain.Vault, path string) error {
 	return call(ctx, p, "drop download", func(client numenv1connect.FileProviderServiceClient) error {
-		_, err := client.DropDownload(ctx, connect.NewRequest(&v1.FileProviderServiceDropDownloadRequest{VaultId: string(v.ID), Path: path}))
-		return err
+		answer, err := client.DropDownload(ctx, connect.NewRequest(&v1.FileProviderServiceDropDownloadRequest{VaultId: string(v.ID), Path: path}))
+		if err != nil {
+			return err
+		}
+		return readDropError(answer.Msg.GetError(), answer.Msg.GetDetail())
 	})
+}
+
+func readDropError(code v1.ErrorCode, detail string) error {
+	switch code {
+	case v1.ErrorCode_ERROR_CODE_UNSPECIFIED:
+		return nil
+	case v1.ErrorCode_ERROR_CODE_CHANGED:
+		if detail == "" {
+			detail = "the file has changes that are not sent"
+		}
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New(detail))
+	case v1.ErrorCode_ERROR_CODE_NOT_FOUND:
+		if detail == "" {
+			detail = "file not found"
+		}
+		return connect.NewError(connect.CodeNotFound, errors.New(detail))
+	case v1.ErrorCode_ERROR_CODE_UNAVAILABLE:
+		if detail == "" {
+			detail = "service unavailable"
+		}
+		return connect.NewError(connect.CodeUnavailable, errors.New(detail))
+	default:
+		if detail == "" {
+			detail = code.String()
+		}
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New(detail))
+	}
 }
 
 // GetDownloadProgress asks the plugin how far the download of the file at path has come.

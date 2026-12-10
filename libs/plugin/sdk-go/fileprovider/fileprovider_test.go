@@ -59,14 +59,27 @@ func TestTheHandlerPassesTheVaultAndThePathOfEachCallToThePlugin(t *testing.T) {
 }
 
 func TestAFailureOfThePluginReachesTheClientWithItsCodeAndMessage(t *testing.T) {
-	plugin := &recorder{err: rpcerror.New(rpcerror.FailedPrecondition, errors.New("The file has changes that are not sent"))}
+	plugin := &recorder{err: NewDropError(CodeChanged, "The file has changes that are not sent")}
+	client := serve(t, plugin)
+
+	answer, err := client.DropDownload(t.Context(), connect.NewRequest(&v1.FileProviderServiceDropDownloadRequest{VaultId: "v-1", Path: "a.pdf"}))
+
+	if err != nil {
+		t.Fatalf("the call failed: %v", err)
+	}
+	if answer.Msg.GetError() != v1.ErrorCode_ERROR_CODE_CHANGED || answer.Msg.GetDetail() != "The file has changes that are not sent" {
+		t.Errorf("the answer is %v, want ERROR_CODE_CHANGED with the refusal message", answer.Msg)
+	}
+}
+
+func TestDropDownload_UnrelatedPrecondition_DoesNotReportChanged(t *testing.T) {
+	plugin := &recorder{err: rpcerror.New(rpcerror.FailedPrecondition, errors.New("choose a sync plan first"))}
 	client := serve(t, plugin)
 
 	_, err := client.DropDownload(t.Context(), connect.NewRequest(&v1.FileProviderServiceDropDownloadRequest{VaultId: "v-1", Path: "a.pdf"}))
 
-	var failure *connect.Error
-	if !errors.As(err, &failure) || failure.Code() != connect.CodeFailedPrecondition || failure.Message() != "The file has changes that are not sent" {
-		t.Errorf("the call failed with %v", err)
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("error = %v, want CodeFailedPrecondition", err)
 	}
 }
 

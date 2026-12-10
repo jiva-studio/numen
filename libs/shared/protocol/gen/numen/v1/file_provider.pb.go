@@ -163,6 +163,8 @@ func (x *FileProviderServiceDropDownloadRequest) GetPath() string {
 
 type FileProviderServiceDropDownloadResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	Error         ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	Detail        string                 `protobuf:"bytes,2,opt,name=detail,proto3" json:"detail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -195,6 +197,20 @@ func (x *FileProviderServiceDropDownloadResponse) ProtoReflect() protoreflect.Me
 // Deprecated: Use FileProviderServiceDropDownloadResponse.ProtoReflect.Descriptor instead.
 func (*FileProviderServiceDropDownloadResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_file_provider_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *FileProviderServiceDropDownloadResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
+	}
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
+func (x *FileProviderServiceDropDownloadResponse) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
 }
 
 type FileProviderServiceGetDownloadProgressRequest struct {
@@ -313,15 +329,17 @@ var File_numen_v1_file_provider_proto protoreflect.FileDescriptor
 
 const file_numen_v1_file_provider_proto_rawDesc = "" +
 	"\n" +
-	"\x1cnumen/v1/file_provider.proto\x12\bnumen.v1\"T\n" +
+	"\x1cnumen/v1/file_provider.proto\x12\bnumen.v1\x1a\x15numen/v1/shared.proto\"T\n" +
 	"#FileProviderServiceFetchFileRequest\x12\x19\n" +
 	"\bvault_id\x18\x01 \x01(\tR\avaultId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\"&\n" +
 	"$FileProviderServiceFetchFileResponse\"W\n" +
 	"&FileProviderServiceDropDownloadRequest\x12\x19\n" +
 	"\bvault_id\x18\x01 \x01(\tR\avaultId\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\")\n" +
-	"'FileProviderServiceDropDownloadResponse\"^\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"l\n" +
+	"'FileProviderServiceDropDownloadResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
+	"\x06detail\x18\x02 \x01(\tR\x06detail\"^\n" +
 	"-FileProviderServiceGetDownloadProgressRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x19\n" +
 	"\bvault_id\x18\x02 \x01(\tR\avaultId\"\x8b\x01\n" +
@@ -356,19 +374,21 @@ var file_numen_v1_file_provider_proto_goTypes = []any{
 	(*FileProviderServiceDropDownloadResponse)(nil),        // 3: numen.v1.FileProviderServiceDropDownloadResponse
 	(*FileProviderServiceGetDownloadProgressRequest)(nil),  // 4: numen.v1.FileProviderServiceGetDownloadProgressRequest
 	(*FileProviderServiceGetDownloadProgressResponse)(nil), // 5: numen.v1.FileProviderServiceGetDownloadProgressResponse
+	(ErrorCode)(0), // 6: numen.v1.ErrorCode
 }
 var file_numen_v1_file_provider_proto_depIdxs = []int32{
-	0, // 0: numen.v1.FileProviderService.FetchFile:input_type -> numen.v1.FileProviderServiceFetchFileRequest
-	2, // 1: numen.v1.FileProviderService.DropDownload:input_type -> numen.v1.FileProviderServiceDropDownloadRequest
-	4, // 2: numen.v1.FileProviderService.GetDownloadProgress:input_type -> numen.v1.FileProviderServiceGetDownloadProgressRequest
-	1, // 3: numen.v1.FileProviderService.FetchFile:output_type -> numen.v1.FileProviderServiceFetchFileResponse
-	3, // 4: numen.v1.FileProviderService.DropDownload:output_type -> numen.v1.FileProviderServiceDropDownloadResponse
-	5, // 5: numen.v1.FileProviderService.GetDownloadProgress:output_type -> numen.v1.FileProviderServiceGetDownloadProgressResponse
-	3, // [3:6] is the sub-list for method output_type
-	0, // [0:3] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	6, // 0: numen.v1.FileProviderServiceDropDownloadResponse.error:type_name -> numen.v1.ErrorCode
+	0, // 1: numen.v1.FileProviderService.FetchFile:input_type -> numen.v1.FileProviderServiceFetchFileRequest
+	2, // 2: numen.v1.FileProviderService.DropDownload:input_type -> numen.v1.FileProviderServiceDropDownloadRequest
+	4, // 3: numen.v1.FileProviderService.GetDownloadProgress:input_type -> numen.v1.FileProviderServiceGetDownloadProgressRequest
+	1, // 4: numen.v1.FileProviderService.FetchFile:output_type -> numen.v1.FileProviderServiceFetchFileResponse
+	3, // 5: numen.v1.FileProviderService.DropDownload:output_type -> numen.v1.FileProviderServiceDropDownloadResponse
+	5, // 6: numen.v1.FileProviderService.GetDownloadProgress:output_type -> numen.v1.FileProviderServiceGetDownloadProgressResponse
+	4, // [4:7] is the sub-list for method output_type
+	1, // [1:4] is the sub-list for method input_type
+	1, // [1:1] is the sub-list for extension type_name
+	1, // [1:1] is the sub-list for extension extendee
+	0, // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_file_provider_proto_init() }
@@ -376,6 +396,7 @@ func file_numen_v1_file_provider_proto_init() {
 	if File_numen_v1_file_provider_proto != nil {
 		return
 	}
+	file_numen_v1_shared_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

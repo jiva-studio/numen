@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
@@ -122,7 +121,16 @@ func (f *Fake) StartRestoreAsCore(words []string) {
 
 // GetAccountKeys returns the account keys the host holds now, with the history of the earlier epochs. A test keeps them to check what a
 // device that was revoked later could still open.
-func (f *Fake) GetAccountKeys() (identity.AccountKeys, error) { return f.readAccountKeys() }
+func (f *Fake) GetAccountKeys() (identity.AccountKeys, error) {
+	keys, code, err := f.readAccountKeys()
+	if err != nil {
+		return identity.AccountKeys{}, err
+	}
+	if code == v1.ErrorCode_ERROR_CODE_NO_IDENTITY {
+		return identity.AccountKeys{}, account.ErrNoIdentity
+	}
+	return keys, nil
+}
 
 // Fail makes every call fail with err, which is not account.ErrNoIdentity. A nil err ends the failure.
 func (f *Fake) Fail(err error) {
@@ -157,9 +165,12 @@ type service struct {
 
 func (s *service) SignAsDevice(_ context.Context, req *connect.Request[v1.SignAsDeviceRequest]) (*connect.Response[v1.SignAsDeviceResponse], error) {
 	f := s.fake
-	record, err := f.read()
+	record, code, err := f.read()
 	if err != nil {
 		return nil, err
+	}
+	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return connect.NewResponse(&v1.SignAsDeviceResponse{Error: code}), nil
 	}
 	signature := record.Device.SignForPlugin(f.pluginID, req.Msg.GetMessage())
 	f.mu.Lock()
@@ -169,9 +180,12 @@ func (s *service) SignAsDevice(_ context.Context, req *connect.Request[v1.SignAs
 }
 
 func (s *service) GetPublicIdentity(_ context.Context, _ *connect.Request[v1.GetPublicIdentityRequest]) (*connect.Response[v1.GetPublicIdentityResponse], error) {
-	record, err := s.fake.read()
+	record, code, err := s.fake.read()
 	if err != nil {
 		return nil, err
+	}
+	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return connect.NewResponse(&v1.GetPublicIdentityResponse{Error: code}), nil
 	}
 	public := toPublicIdentity(record)
 	return connect.NewResponse(&v1.GetPublicIdentityResponse{
@@ -181,20 +195,16 @@ func (s *service) GetPublicIdentity(_ context.Context, _ *connect.Request[v1.Get
 	}), nil
 }
 
-func (f *Fake) read() (fakeIdentity, error) {
+func (f *Fake) read() (fakeIdentity, v1.ErrorCode, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.failure != nil {
-		return fakeIdentity{}, connect.NewError(connect.CodeInternal, f.failure)
+		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, connect.NewError(connect.CodeInternal, f.failure)
 	}
 	if f.record == nil {
-		failure := connect.NewError(connect.CodeFailedPrecondition, account.ErrNoIdentity)
-		if detail, err := connect.NewErrorDetail(&errdetails.ErrorInfo{Reason: "NO_IDENTITY"}); err == nil {
-			failure.AddDetail(detail)
-		}
-		return fakeIdentity{}, failure
+		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_NO_IDENTITY, nil
 	}
-	return *f.record, nil
+	return *f.record, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, nil
 }
 
 func toPublicIdentity(record fakeIdentity) account.PublicIdentity {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { create } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import {
+  ErrorCode as ProtoErrorCode,
   OpenRemoteVaultResponseSchema,
   RemoteVaultSchema,
   RemoteVaultServiceListRemoteVaultsResponseSchema,
@@ -122,7 +123,12 @@ describe('createRemoteVaultClient', () => {
     const client = createRemoteVaultClient(
       createCalls({
         openRemoteVault: () =>
-          Promise.reject(new ConnectError('/docs/Notes is not empty', Code.InvalidArgument)),
+          Promise.resolve(
+            create(OpenRemoteVaultResponseSchema, {
+              error: ProtoErrorCode.INVALID,
+              detail: '/docs/Notes is not empty',
+            }),
+          ),
       }),
     )
 
@@ -138,7 +144,12 @@ describe('createRemoteVaultClient', () => {
     const unavailable = createRemoteVaultClient(
       createCalls({
         openRemoteVault: () =>
-          Promise.reject(new ConnectError('Sign in to open the vault', Code.FailedPrecondition)),
+          Promise.resolve(
+            create(OpenRemoteVaultResponseSchema, {
+              error: ProtoErrorCode.UNAVAILABLE,
+              detail: 'Sign in to open the vault',
+            }),
+          ),
       }),
     )
     const broken = createRemoteVaultClient(

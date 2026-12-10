@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
@@ -42,45 +41,41 @@ func newPendingRestore(t *testing.T, words []string) *pendingRestore {
 	return &pendingRestore{recovery: recovery, device: device}
 }
 
-func refuse(code connect.Code, reason string) error {
-	failure := connect.NewError(code, errors.New(reason))
-	if detail, err := connect.NewErrorDetail(&errdetails.ErrorInfo{Reason: reason}); err == nil {
-		failure.AddDetail(detail)
-	}
-	return failure
-}
-
-func (f *Fake) readPendingRestore() (*pendingRestore, error) {
+func (f *Fake) readPendingRestore() (*pendingRestore, v1.ErrorCode, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.failure != nil {
-		return nil, connect.NewError(connect.CodeInternal, f.failure)
+		return nil, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, connect.NewError(connect.CodeInternal, f.failure)
 	}
 	if f.pending == nil {
-		return nil, refuse(connect.CodeFailedPrecondition, "NO_PENDING_RESTORE")
+		return nil, v1.ErrorCode_ERROR_CODE_NO_PENDING_RESTORE, nil
 	}
-	return f.pending, nil
+	return f.pending, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, nil
 }
 
-func (f *Fake) readAccountKeys() (identity.AccountKeys, error) {
-	record, err := f.read()
-	if err != nil {
-		return identity.AccountKeys{}, err
+func (f *Fake) readAccountKeys() (identity.AccountKeys, v1.ErrorCode, error) {
+	record, code, err := f.read()
+	if err != nil || code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return identity.AccountKeys{}, code, err
 	}
 	keys, err := record.Device.UnwrapAccountKeys(record.Wrapped)
 	if err != nil {
-		return identity.AccountKeys{}, err
+		return identity.AccountKeys{}, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, err
 	}
-	return record.Chain.GetKeyHistory().Open(keys)
+	opened, err := record.Chain.GetKeyHistory().Open(keys)
+	return opened, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, err
 }
 
 func (s *service) SealData(_ context.Context, req *connect.Request[v1.SealDataRequest]) (*connect.Response[v1.SealDataResponse], error) {
 	if len(req.Msg.GetPlain()) > maxSealPlain {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errDataSize)
 	}
-	keys, err := s.fake.readAccountKeys()
+	keys, code, err := s.fake.readAccountKeys()
 	if err != nil {
 		return nil, err
+	}
+	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return connect.NewResponse(&v1.SealDataResponse{Error: code}), nil
 	}
 	sealed, err := keys.SealForPlugin(rand.Reader, s.fake.pluginID, req.Msg.GetContext(), req.Msg.GetPlain())
 	if err != nil {
@@ -90,23 +85,26 @@ func (s *service) SealData(_ context.Context, req *connect.Request[v1.SealDataRe
 }
 
 func (s *service) OpenData(_ context.Context, req *connect.Request[v1.OpenDataRequest]) (*connect.Response[v1.OpenDataResponse], error) {
-	keys, err := s.fake.readAccountKeys()
+	keys, code, err := s.fake.readAccountKeys()
 	if err != nil {
 		return nil, err
 	}
+	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return connect.NewResponse(&v1.OpenDataResponse{Error: code}), nil
+	}
 	plain, err := keys.OpenForPlugin(s.fake.pluginID, req.Msg.GetContext(), req.Msg.GetSealed())
 	if err != nil {
-		return nil, refuse(connect.CodeFailedPrecondition, "CANNOT_OPEN")
+		return connect.NewResponse(&v1.OpenDataResponse{Error: v1.ErrorCode_ERROR_CODE_CANNOT_OPEN}), nil
 	}
 	return connect.NewResponse(&v1.OpenDataResponse{Plain: plain}), nil
 }
 
 func (s *service) GetPendingRestore(context.Context, *connect.Request[v1.GetPendingRestoreRequest]) (*connect.Response[v1.GetPendingRestoreResponse], error) {
-	restore, err := s.fake.readPendingRestore()
+	restore, code, err := s.fake.readPendingRestore()
 	if err != nil {
-		if connect.CodeOf(err) == connect.CodeInternal {
-			return nil, err
-		}
+		return nil, err
+	}
+	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		return connect.NewResponse(&v1.GetPendingRestoreResponse{}), nil
 	}
 	return connect.NewResponse(&v1.GetPendingRestoreResponse{
@@ -117,9 +115,12 @@ func (s *service) GetPendingRestore(context.Context, *connect.Request[v1.GetPend
 }
 
 func (s *service) SignAsRecovery(_ context.Context, req *connect.Request[v1.SignAsRecoveryRequest]) (*connect.Response[v1.SignAsRecoveryResponse], error) {
-	restore, err := s.fake.readPendingRestore()
+	restore, code, err := s.fake.readPendingRestore()
 	if err != nil {
 		return nil, err
+	}
+	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return connect.NewResponse(&v1.SignAsRecoveryResponse{Error: code}), nil
 	}
 	message := req.Msg.GetMessage()
 	if len(message) == 0 || len(message) > 4096 {
@@ -130,71 +131,79 @@ func (s *service) SignAsRecovery(_ context.Context, req *connect.Request[v1.Sign
 }
 
 func (s *service) CompleteRestore(_ context.Context, req *connect.Request[v1.CompleteRestoreRequest]) (*connect.Response[v1.CompleteRestoreResponse], error) {
-	restore, err := s.fake.readPendingRestore()
+	restore, code, err := s.fake.readPendingRestore()
 	if err != nil {
 		return nil, err
+	}
+	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return connect.NewResponse(&v1.CompleteRestoreResponse{Error: code}), nil
 	}
 	if s.fake.completeHook != nil {
 		s.fake.completeHook()
 	}
-	state, err := joinRestore(restore, req.Msg.GetChain(), s.fake.now())
+	state, joinCode, err := joinRestore(restore, req.Msg.GetChain(), s.fake.now())
 	if err != nil {
 		return nil, err
+	}
+	if joinCode != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return connect.NewResponse(&v1.CompleteRestoreResponse{Error: joinCode}), nil
 	}
 	s.fake.mu.Lock()
 	defer s.fake.mu.Unlock()
 	if s.fake.pending != restore {
-		return nil, refuse(connect.CodeFailedPrecondition, "NO_PENDING_RESTORE")
+		return connect.NewResponse(&v1.CompleteRestoreResponse{Error: v1.ErrorCode_ERROR_CODE_NO_PENDING_RESTORE}), nil
 	}
 	s.fake.record = &state
 	s.fake.pending = nil
 	return connect.NewResponse(&v1.CompleteRestoreResponse{}), nil
 }
 
-func joinRestore(restore *pendingRestore, chainBytes []byte, now time.Time) (fakeIdentity, error) {
+func joinRestore(restore *pendingRestore, chainBytes []byte, now time.Time) (fakeIdentity, v1.ErrorCode, error) {
 	if len(chainBytes) == 0 {
 		keys, err := identity.NewAccountKeys(rand.Reader)
 		if err != nil {
-			return fakeIdentity{}, connect.NewError(connect.CodeInternal, err)
+			return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, connect.NewError(connect.CodeInternal, err)
 		}
 		chain, err := identity.NewChain(restore.recovery, keys, now)
 		if err != nil {
-			return fakeIdentity{}, connect.NewError(connect.CodeInternal, err)
+			return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, connect.NewError(connect.CodeInternal, err)
 		}
-		return appendDevice(restore, chain, keys, now)
+		id, err := appendDevice(restore, chain, keys, now)
+		return id, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, err
 	}
 	chain, err := identity.ParseChain(chainBytes)
 	if err != nil || !bytes.Equal(chain.Root().Sign, restore.recovery.Public().Sign) {
-		return fakeIdentity{}, refuse(connect.CodeInvalidArgument, "INVALID_CHAIN")
+		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_INVALID_CHAIN, nil
 	}
 	keys, err := restore.recovery.UnwrapAccountKeys(chain.GetKeyHistory().WrappedForRecovery())
 	if err != nil {
-		return fakeIdentity{}, refuse(connect.CodeInvalidArgument, "INVALID_CHAIN")
+		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_INVALID_CHAIN, nil
 	}
 	if restore.rotates {
 		return rotateAfterJoin(restore, chain, keys, now)
 	}
-	return appendDevice(restore, chain, keys, now)
+	id, err := appendDevice(restore, chain, keys, now)
+	return id, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, err
 }
 
-func rotateAfterJoin(restore *pendingRestore, chain identity.Chain, keys identity.AccountKeys, now time.Time) (fakeIdentity, error) {
+func rotateAfterJoin(restore *pendingRestore, chain identity.Chain, keys identity.AccountKeys, now time.Time) (fakeIdentity, v1.ErrorCode, error) {
 	history, err := chain.GetKeyHistory().Open(keys)
 	if err != nil {
-		return fakeIdentity{}, refuse(connect.CodeInvalidArgument, "INVALID_CHAIN")
+		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_INVALID_CHAIN, nil
 	}
 	joined, err := chain.AppendDevice(restore.recovery, restore.device.Public(), "Test device", now)
 	if err != nil {
-		return fakeIdentity{}, connect.NewError(connect.CodeInternal, err)
+		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, connect.NewError(connect.CodeInternal, err)
 	}
 	rotated, fresh, err := joined.RotateKeys(restore.recovery, history, rand.Reader, now)
 	if err != nil {
-		return fakeIdentity{}, connect.NewError(connect.CodeInternal, err)
+		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, connect.NewError(connect.CodeInternal, err)
 	}
 	wrapped, ok := rotated.GetKeyHistory().GetWrappedFor(restore.device.SignerKey())
 	if !ok {
-		return fakeIdentity{}, connect.NewError(connect.CodeInternal, errors.New("the rotation holds no keys for the device"))
+		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, connect.NewError(connect.CodeInternal, errors.New("the rotation holds no keys for the device"))
 	}
-	return fakeIdentity{Record: identity.Record{Device: restore.device, Wrapped: wrapped}, Chain: rotated, root: restore.recovery, keys: fresh}, nil
+	return fakeIdentity{Record: identity.Record{Device: restore.device, Wrapped: wrapped}, Chain: rotated, root: restore.recovery, keys: fresh}, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, nil
 }
 
 func appendDevice(restore *pendingRestore, chain identity.Chain, keys identity.AccountKeys, now time.Time) (fakeIdentity, error) {
@@ -210,13 +219,16 @@ func appendDevice(restore *pendingRestore, chain identity.Chain, keys identity.A
 }
 
 func (s *service) OpenSealedBox(_ context.Context, req *connect.Request[v1.OpenSealedBoxRequest]) (*connect.Response[v1.OpenSealedBoxResponse], error) {
-	keys, err := s.fake.readAccountKeys()
+	keys, code, err := s.fake.readAccountKeys()
 	if err != nil {
 		return nil, err
 	}
+	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return connect.NewResponse(&v1.OpenSealedBoxResponse{Error: code}), nil
+	}
 	plain, err := keys.OpenSealedBox(s.fake.pluginID, req.Msg.GetContext(), req.Msg.GetSealed())
 	if err != nil {
-		return nil, refuse(connect.CodeFailedPrecondition, "CANNOT_OPEN")
+		return connect.NewResponse(&v1.OpenSealedBoxResponse{Error: v1.ErrorCode_ERROR_CODE_CANNOT_OPEN}), nil
 	}
 	return connect.NewResponse(&v1.OpenSealedBoxResponse{Plain: plain}), nil
 }

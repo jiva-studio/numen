@@ -4,6 +4,8 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { ErrorCode } from "./shared_pb.js";
+import { file_numen_v1_shared } from "./shared_pb.js";
 import type { RemoteVault } from "./vault_provider_pb.js";
 import { file_numen_v1_vault_provider } from "./vault_provider_pb.js";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/remote_vault.proto.
  */
 export const file_numen_v1_remote_vault: GenFile = /*@__PURE__*/
-  fileDesc("ChtudW1lbi92MS9yZW1vdGVfdmF1bHQucHJvdG8SCG51bWVuLnYxIisKKVJlbW90ZVZhdWx0U2VydmljZUxpc3RSZW1vdGVWYXVsdHNSZXF1ZXN0IlMKKlJlbW90ZVZhdWx0U2VydmljZUxpc3RSZW1vdGVWYXVsdHNSZXNwb25zZRIlCgZ2YXVsdHMYASADKAsyFS5udW1lbi52MS5SZW1vdGVWYXVsdCI3ChdTdWdnZXN0VmF1bHRQYXRoUmVxdWVzdBIMCgRuYW1lGAEgASgJEg4KBmZvbGRlchgCIAEoCSJKChhTdWdnZXN0VmF1bHRQYXRoUmVzcG9uc2USDgoGZm9sZGVyGAEgASgJEgwKBHBhdGgYAiABKAkSEAoIaXNfdGFrZW4YAyABKAgiOQoWT3BlblJlbW90ZVZhdWx0UmVxdWVzdBIRCglyZW1vdGVfaWQYASABKAkSDAoEcGF0aBgCIAEoCSIrChdPcGVuUmVtb3RlVmF1bHRSZXNwb25zZRIQCgh2YXVsdF9pZBgBIAEoCTLGAgoSUmVtb3RlVmF1bHRTZXJ2aWNlEn0KEExpc3RSZW1vdGVWYXVsdHMSMy5udW1lbi52MS5SZW1vdGVWYXVsdFNlcnZpY2VMaXN0UmVtb3RlVmF1bHRzUmVxdWVzdBo0Lm51bWVuLnYxLlJlbW90ZVZhdWx0U2VydmljZUxpc3RSZW1vdGVWYXVsdHNSZXNwb25zZRJZChBTdWdnZXN0VmF1bHRQYXRoEiEubnVtZW4udjEuU3VnZ2VzdFZhdWx0UGF0aFJlcXVlc3QaIi5udW1lbi52MS5TdWdnZXN0VmF1bHRQYXRoUmVzcG9uc2USVgoPT3BlblJlbW90ZVZhdWx0EiAubnVtZW4udjEuT3BlblJlbW90ZVZhdWx0UmVxdWVzdBohLm51bWVuLnYxLk9wZW5SZW1vdGVWYXVsdFJlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw", [file_numen_v1_vault_provider]);
+  fileDesc("ChtudW1lbi92MS9yZW1vdGVfdmF1bHQucHJvdG8SCG51bWVuLnYxIisKKVJlbW90ZVZhdWx0U2VydmljZUxpc3RSZW1vdGVWYXVsdHNSZXF1ZXN0IlMKKlJlbW90ZVZhdWx0U2VydmljZUxpc3RSZW1vdGVWYXVsdHNSZXNwb25zZRIlCgZ2YXVsdHMYASADKAsyFS5udW1lbi52MS5SZW1vdGVWYXVsdCI3ChdTdWdnZXN0VmF1bHRQYXRoUmVxdWVzdBIMCgRuYW1lGAEgASgJEg4KBmZvbGRlchgCIAEoCSJKChhTdWdnZXN0VmF1bHRQYXRoUmVzcG9uc2USDgoGZm9sZGVyGAEgASgJEgwKBHBhdGgYAiABKAkSEAoIaXNfdGFrZW4YAyABKAgiOQoWT3BlblJlbW90ZVZhdWx0UmVxdWVzdBIRCglyZW1vdGVfaWQYASABKAkSDAoEcGF0aBgCIAEoCSJfChdPcGVuUmVtb3RlVmF1bHRSZXNwb25zZRIQCgh2YXVsdF9pZBgBIAEoCRIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIOCgZkZXRhaWwYAyABKAkyxgIKElJlbW90ZVZhdWx0U2VydmljZRJ9ChBMaXN0UmVtb3RlVmF1bHRzEjMubnVtZW4udjEuUmVtb3RlVmF1bHRTZXJ2aWNlTGlzdFJlbW90ZVZhdWx0c1JlcXVlc3QaNC5udW1lbi52MS5SZW1vdGVWYXVsdFNlcnZpY2VMaXN0UmVtb3RlVmF1bHRzUmVzcG9uc2USWQoQU3VnZ2VzdFZhdWx0UGF0aBIhLm51bWVuLnYxLlN1Z2dlc3RWYXVsdFBhdGhSZXF1ZXN0GiIubnVtZW4udjEuU3VnZ2VzdFZhdWx0UGF0aFJlc3BvbnNlElYKD09wZW5SZW1vdGVWYXVsdBIgLm51bWVuLnYxLk9wZW5SZW1vdGVWYXVsdFJlcXVlc3QaIS5udW1lbi52MS5PcGVuUmVtb3RlVmF1bHRSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_shared, file_numen_v1_vault_provider]);
 
 /**
  * @generated from message numen.v1.RemoteVaultServiceListRemoteVaultsRequest
@@ -138,6 +140,16 @@ export type OpenRemoteVaultResponse = Message<"numen.v1.OpenRemoteVaultResponse"
    * @generated from field: string vault_id = 1;
    */
   vaultId: string;
+
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 2;
+   */
+  error: ErrorCode;
+
+  /**
+   * @generated from field: string detail = 3;
+   */
+  detail: string;
 };
 
 /**

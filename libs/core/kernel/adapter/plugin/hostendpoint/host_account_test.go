@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
@@ -204,33 +203,33 @@ func TestAMessageOfNoBytesOrOverTheLimitIsAnInvalidArgument(t *testing.T) {
 	}
 }
 
-func TestADeviceWithoutAnIdentityAnswersAFailedPreconditionWithTheReasonNoIdentity(t *testing.T) {
+func TestADeviceWithoutAnIdentityAnswersErrorCodeNoIdentity(t *testing.T) {
 	h := newAccountHost(t)
 	h.operations.err = identitydomain.ErrNoIdentity
 	client := h.client("token-a")
 
-	_, signErr := client.SignAsDevice(t.Context(), connect.NewRequest(&v1.SignAsDeviceRequest{Message: []byte("m")}))
-	_, readErr := client.GetPublicIdentity(t.Context(), connect.NewRequest(&v1.GetPublicIdentityRequest{}))
+	signResp, signErr := client.SignAsDevice(t.Context(), connect.NewRequest(&v1.SignAsDeviceRequest{Message: []byte("m")}))
+	readResp, readErr := client.GetPublicIdentity(t.Context(), connect.NewRequest(&v1.GetPublicIdentityRequest{}))
 
-	for name, err := range map[string]error{"sign": signErr, "read": readErr} {
-		if connect.CodeOf(err) != connect.CodeFailedPrecondition {
-			t.Errorf("%s: error = %v, want failed precondition", name, err)
-			continue
-		}
-		if reason := readReason(err); reason != "NO_IDENTITY" {
-			t.Errorf("%s: reason = %q, want NO_IDENTITY", name, reason)
-		}
+	if signErr != nil || readErr != nil {
+		t.Fatalf("sign = %v, read = %v", signErr, readErr)
+	}
+	if signResp.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_IDENTITY || len(signResp.Msg.GetSignature()) != 0 {
+		t.Errorf("sign = %v, want ERROR_CODE_NO_IDENTITY with empty signature", signResp.Msg)
+	}
+	if readResp.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_IDENTITY || readResp.Msg.GetAccountFingerprint() != "" {
+		t.Errorf("read = %v, want ERROR_CODE_NO_IDENTITY with empty fields", readResp.Msg)
 	}
 }
 
-func TestAKeyStoreFailureIsInternalAndNamesNoReason(t *testing.T) {
+func TestAKeyStoreFailureIsInternal(t *testing.T) {
 	h := newAccountHost(t)
 	h.operations.err = errors.New("the keychain refuses")
 
 	_, err := h.client("token-a").GetPublicIdentity(t.Context(), connect.NewRequest(&v1.GetPublicIdentityRequest{}))
 
-	if connect.CodeOf(err) != connect.CodeInternal || readReason(err) != "" {
-		t.Errorf("error = %v, reason %q, want internal with no reason", err, readReason(err))
+	if connect.CodeOf(err) != connect.CodeInternal {
+		t.Errorf("error = %v, want internal", err)
 	}
 }
 
@@ -248,26 +247,9 @@ func TestThePublicIdentityHasFingerprintsTheSignKeyAndTheChainAndNothingSecret(t
 		!bytes.Equal(got.GetDeviceSignKey(), want.DeviceSignKey) || !bytes.Equal(got.GetChain(), want.Chain) {
 		t.Errorf("response = %v, want %+v", got, want)
 	}
-	if fields := got.ProtoReflect().Descriptor().Fields().Len(); fields != 7 {
-		t.Errorf("the response has %d fields, want the 7 public ones: 4 of the identity, the key epoch, the length of the chain and the revoked flag", fields)
+	if fields := got.ProtoReflect().Descriptor().Fields().Len(); fields != 8 {
+		t.Errorf("the response has %d fields, want the 7 public ones and error", fields)
 	}
-}
-
-func readReason(err error) string {
-	var failure *connect.Error
-	if !errors.As(err, &failure) {
-		return ""
-	}
-	for _, detail := range failure.Details() {
-		value, valueErr := detail.Value()
-		if valueErr != nil {
-			continue
-		}
-		if info, isInfo := value.(*errdetails.ErrorInfo); isInfo {
-			return info.GetReason()
-		}
-	}
-	return ""
 }
 
 func TestLinkChainAndRestoreCallsNeedThePermissionIdentityLinkAndNotIdentity(t *testing.T) {
@@ -331,13 +313,16 @@ func TestLinkChainAndRestoreCallsNeedThePermissionIdentityLinkAndNotIdentity(t *
 	}
 }
 
-func TestADeviceWhoseIdentityHasNoChainFileAnswersTheReasonNoIdentity(t *testing.T) {
+func TestADeviceWhoseIdentityHasNoChainFileAnswersErrorCodeNoIdentity(t *testing.T) {
 	h := newAccountHost(t)
 	h.operations.err = identitydomain.ErrNoChain
 
-	_, err := h.client("token-a").GetPublicIdentity(t.Context(), connect.NewRequest(&v1.GetPublicIdentityRequest{}))
+	response, err := h.client("token-a").GetPublicIdentity(t.Context(), connect.NewRequest(&v1.GetPublicIdentityRequest{}))
 
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition || readReason(err) != "NO_IDENTITY" {
-		t.Errorf("error = %v, reason %q, want failed precondition with NO_IDENTITY", err, readReason(err))
+	if err != nil {
+		t.Fatalf("GetPublicIdentity() = %v", err)
+	}
+	if response.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_IDENTITY {
+		t.Errorf("error = %v, want ERROR_CODE_NO_IDENTITY", response.Msg.GetError())
 	}
 }

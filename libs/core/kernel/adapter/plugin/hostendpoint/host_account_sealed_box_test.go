@@ -72,14 +72,17 @@ func TestOpenSealedBoxRefusesMoreThan1KiBAndAcceptsExactly1KiB(t *testing.T) {
 	}
 }
 
-func TestABoxThatCannotBeOpenedAnswersAFailedPreconditionWithTheReasonCannotOpen(t *testing.T) {
+func TestABoxThatCannotBeOpenedAnswersErrorCodeCannotOpen(t *testing.T) {
 	h := newAccountHost(t)
 	h.operations.err = identitydomain.ErrCannotOpen
 
-	_, err := h.client("token-a").OpenSealedBox(t.Context(), connect.NewRequest(&v1.OpenSealedBoxRequest{Sealed: []byte("box")}))
+	response, err := h.client("token-a").OpenSealedBox(t.Context(), connect.NewRequest(&v1.OpenSealedBoxRequest{Sealed: []byte("box")}))
 
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition || readReason(err) != "CANNOT_OPEN" {
-		t.Errorf("error = %v, reason %q, want failed precondition with CANNOT_OPEN", err, readReason(err))
+	if err != nil {
+		t.Fatalf("OpenSealedBox() = %v", err)
+	}
+	if response.Msg.GetError() != v1.ErrorCode_ERROR_CODE_CANNOT_OPEN || len(response.Msg.GetPlain()) != 0 {
+		t.Errorf("response = %v, want ERROR_CODE_CANNOT_OPEN with empty plain", response.Msg)
 	}
 }
 

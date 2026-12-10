@@ -2,13 +2,14 @@ syntax = "proto3";
 
 package numen.v1;
 
+import "numen/v1/shared.proto";
+
 option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
 
 // HostAccountService serves the identity of this device to the plugins. The host identifies the plugin
 // by its token, and every call needs the permission identity, except the link, chain and restore calls, which need identity:link. No call returns or accepts a secret key.
 //
-// A device with no identity answers FAILED_PRECONDITION with an ErrorInfo detail whose reason is
-// NO_IDENTITY.
+// A device with no identity sets ERROR_CODE_NO_IDENTITY on the response.
 service HostAccountService {
   // SignAsDevice signs the message with the key of this device. The signed bytes are
   // "numen/v1/plugin-sign/", the id of the plugin of the token, a zero byte and the message.
@@ -22,12 +23,12 @@ service HostAccountService {
   rpc SealData(SealDataRequest) returns (SealDataResponse);
 
   // OpenData decrypts bytes that SealData sealed for the plugin of the token and the same context, on any
-  // device of the account. Bytes that do not open answer FAILED_PRECONDITION with the reason CANNOT_OPEN.
+  // device of the account. Bytes that do not open set ERROR_CODE_CANNOT_OPEN on the response.
   rpc OpenData(OpenDataRequest) returns (OpenDataResponse);
 
   // OpenSealedBox opens a box that identity.SealToAccountBox sealed to the account box key of this device, for the
-  // plugin of the token and the same context. The secret key stays in the host. Bytes that do not open answer
-  // FAILED_PRECONDITION with the reason CANNOT_OPEN.
+  // plugin of the token and the same context. The secret key stays in the host. Bytes that do not open set
+  // ERROR_CODE_CANNOT_OPEN on the response.
   rpc OpenSealedBox(OpenSealedBoxRequest) returns (OpenSealedBoxResponse);
 
   // GetPendingRestore returns the public keys of a restore that waits for the account chain of the server.
@@ -35,12 +36,12 @@ service HostAccountService {
 
   // SignAsRecovery signs the message with the recovery key of the pending restore. The signed bytes are
   // "numen/v1/recovery-sign/", the id of the plugin of the token, a zero byte and the message. Nothing
-  // pending answers FAILED_PRECONDITION with the reason NO_PENDING_RESTORE.
+  // pending sets ERROR_CODE_NO_PENDING_RESTORE on the response.
   rpc SignAsRecovery(SignAsRecoveryRequest) returns (SignAsRecoveryResponse);
 
   // CompleteRestore finishes the pending restore with the chain the server stores for the account, or
   // with no chain when the server has no such account. A chain that does not verify or does not belong to
-  // the words answers INVALID_ARGUMENT with the reason INVALID_CHAIN.
+  // the words sets ERROR_CODE_INVALID_CHAIN on the response.
   rpc CompleteRestore(CompleteRestoreRequest) returns (CompleteRestoreResponse);
 
   // GetLinkWork returns what the courier of a link carries: the channel to make or use, the blobs to post to
@@ -51,8 +52,7 @@ service HostAccountService {
   // SetLinkChannel gives the link the channel the courier made on the relay, 16 bytes.
   rpc SetLinkChannel(SetLinkChannelRequest) returns (SetLinkChannelResponse);
 
-  // PutLinkInbound hands the core a blob the other side posted. No link answers FAILED_PRECONDITION with the
-  // reason NO_LINK.
+  // PutLinkInbound hands the core a blob the other side posted. No link sets ERROR_CODE_NO_LINK on the response.
   rpc PutLinkInbound(PutLinkInboundRequest) returns (PutLinkInboundResponse);
 
   // GetChainPublish returns the chain the core waits to have accepted by the server.
@@ -62,11 +62,11 @@ service HostAccountService {
   rpc PutChainPublished(PutChainPublishedRequest) returns (PutChainPublishedResponse);
 
   // AdoptChain gives the core a chain the server holds. A chain that does not parse or does not extend the chain
-  // of this device answers INVALID_ARGUMENT with the reason INVALID_CHAIN.
+  // of this device sets ERROR_CODE_INVALID_CHAIN on the response.
   rpc AdoptChain(AdoptChainRequest) returns (AdoptChainResponse);
 
   // PutRevokeBoundaries signs the pending revoke of the device again with the boundaries and returns the chain to publish, which
-  // the core then waits to have accepted. No pending revoke of the device answers FAILED_PRECONDITION; a boundary that is not a
+  // the core then waits to have accepted. No pending revoke of the device sets ERROR_CODE_NO_PENDING_REVOKE on the response; a boundary that is not a
   // position of a log answers INVALID_ARGUMENT.
   rpc PutRevokeBoundaries(PutRevokeBoundariesRequest) returns (PutRevokeBoundariesResponse);
 }
@@ -79,6 +79,7 @@ message SignAsDeviceRequest {
 message SignAsDeviceResponse {
   // signature is an Ed25519 signature of 64 bytes.
   bytes signature = 1;
+  ErrorCode error = 2;
 }
 
 message GetPublicIdentityRequest {}
@@ -97,6 +98,7 @@ message GetPublicIdentityResponse {
   uint32 chain_length = 6;
   // is_revoked is true when the account revoked this device.
   bool is_revoked = 7;
+  ErrorCode error = 8;
 }
 
 message SealDataRequest {
@@ -108,6 +110,7 @@ message SealDataRequest {
 
 message SealDataResponse {
   bytes sealed = 1;
+  ErrorCode error = 2;
 }
 
 message OpenDataRequest {
@@ -117,6 +120,7 @@ message OpenDataRequest {
 
 message OpenDataResponse {
   bytes plain = 1;
+  ErrorCode error = 2;
 }
 
 message OpenSealedBoxRequest {
@@ -127,6 +131,7 @@ message OpenSealedBoxRequest {
 
 message OpenSealedBoxResponse {
   bytes plain = 1;
+  ErrorCode error = 2;
 }
 
 message GetPendingRestoreRequest {}
@@ -137,6 +142,7 @@ message GetPendingRestoreResponse {
   bytes root_sign_key = 2;
   // device_sign_key is the Ed25519 public key of the device that joins, 32 bytes.
   bytes device_sign_key = 3;
+  ErrorCode error = 4;
 }
 
 message SignAsRecoveryRequest {
@@ -147,6 +153,7 @@ message SignAsRecoveryRequest {
 message SignAsRecoveryResponse {
   // signature is an Ed25519 signature of 64 bytes.
   bytes signature = 1;
+  ErrorCode error = 2;
 }
 
 message CompleteRestoreRequest {
@@ -154,7 +161,9 @@ message CompleteRestoreRequest {
   bytes chain = 1;
 }
 
-message CompleteRestoreResponse {}
+message CompleteRestoreResponse {
+  ErrorCode error = 1;
+}
 
 message GetLinkWorkRequest {
   uint64 since_version = 1;
@@ -177,25 +186,31 @@ message GetLinkWorkResponse {
   bool is_closed = 7;
   // is_joined is true on the new device once the person confirmed the account it joined.
   bool is_joined = 8;
+  ErrorCode error = 9;
 }
 
 message SetLinkChannelRequest {
   bytes channel_id = 1;
 }
 
-message SetLinkChannelResponse {}
+message SetLinkChannelResponse {
+  ErrorCode error = 1;
+}
 
 message PutLinkInboundRequest {
   bytes blob = 1;
 }
 
-message PutLinkInboundResponse {}
+message PutLinkInboundResponse {
+  ErrorCode error = 1;
+}
 
 message GetChainPublishRequest {}
 
 message GetChainPublishResponse {
   bool is_pending = 1;
   bytes chain = 2;
+  ErrorCode error = 3;
 }
 
 message PutChainPublishedRequest {
@@ -204,13 +219,17 @@ message PutChainPublishedRequest {
   bytes latest = 2;
 }
 
-message PutChainPublishedResponse {}
+message PutChainPublishedResponse {
+  ErrorCode error = 1;
+}
 
 message AdoptChainRequest {
   bytes chain = 1;
 }
 
-message AdoptChainResponse {}
+message AdoptChainResponse {
+  ErrorCode error = 1;
+}
 
 // LogPosition is an entry of a log a plugin keeps outside the chain: the id of the log (1 to 32 bytes), the version of the entry
 // (1 or more) and its hash (32 bytes).
@@ -228,4 +247,5 @@ message PutRevokeBoundariesRequest {
 
 message PutRevokeBoundariesResponse {
   bytes chain = 1;
+  ErrorCode error = 2;
 }

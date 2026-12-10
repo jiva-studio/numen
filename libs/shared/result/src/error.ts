@@ -187,6 +187,10 @@ const ERROR_CODE_MESSAGES: Readonly<Partial<Record<number, string>>> = {
   58: 'the passphrase is empty',
   59: 'the text is not the text of a link',
   60: 'a folder is at this path',
+  61: 'the sealed data cannot be opened',
+  62: 'no restore is pending on this device',
+  63: 'the account chain is not valid',
+  64: 'no revoke of this device is pending',
 }
 
 /** The message for one error code; empty when there was no error. */

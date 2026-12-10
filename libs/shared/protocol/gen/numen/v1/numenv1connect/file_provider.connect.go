@@ -50,7 +50,7 @@ type FileProviderServiceClient interface {
 	// holds its bytes.
 	FetchFile(context.Context, *connect.Request[v1.FileProviderServiceFetchFileRequest]) (*connect.Response[v1.FileProviderServiceFetchFileResponse], error)
 	// DropDownload removes the download of the file at the path of the vault. A file with changes the
-	// provider has not kept is a failed precondition, and its bytes stay.
+	// provider has not kept sets ERROR_CODE_CHANGED on the response, and its bytes stay.
 	DropDownload(context.Context, *connect.Request[v1.FileProviderServiceDropDownloadRequest]) (*connect.Response[v1.FileProviderServiceDropDownloadResponse], error)
 	// GetDownloadProgress says how many bytes of the download at the path of the vault have come and how many the file has.
 	// It is not known when no download of that path runs.
@@ -117,7 +117,7 @@ type FileProviderServiceHandler interface {
 	// holds its bytes.
 	FetchFile(context.Context, *connect.Request[v1.FileProviderServiceFetchFileRequest]) (*connect.Response[v1.FileProviderServiceFetchFileResponse], error)
 	// DropDownload removes the download of the file at the path of the vault. A file with changes the
-	// provider has not kept is a failed precondition, and its bytes stay.
+	// provider has not kept sets ERROR_CODE_CHANGED on the response, and its bytes stay.
 	DropDownload(context.Context, *connect.Request[v1.FileProviderServiceDropDownloadRequest]) (*connect.Response[v1.FileProviderServiceDropDownloadResponse], error)
 	// GetDownloadProgress says how many bytes of the download at the path of the vault have come and how many the file has.
 	// It is not known when no download of that path runs.

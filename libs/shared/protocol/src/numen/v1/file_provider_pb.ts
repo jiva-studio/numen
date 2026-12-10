@@ -4,13 +4,15 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { ErrorCode } from "./shared_pb.js";
+import { file_numen_v1_shared } from "./shared_pb.js";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file numen/v1/file_provider.proto.
  */
 export const file_numen_v1_file_provider: GenFile = /*@__PURE__*/
-  fileDesc("ChxudW1lbi92MS9maWxlX3Byb3ZpZGVyLnByb3RvEghudW1lbi52MSJFCiNGaWxlUHJvdmlkZXJTZXJ2aWNlRmV0Y2hGaWxlUmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJIiYKJEZpbGVQcm92aWRlclNlcnZpY2VGZXRjaEZpbGVSZXNwb25zZSJICiZGaWxlUHJvdmlkZXJTZXJ2aWNlRHJvcERvd25sb2FkUmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJIikKJ0ZpbGVQcm92aWRlclNlcnZpY2VEcm9wRG93bmxvYWRSZXNwb25zZSJPCi1GaWxlUHJvdmlkZXJTZXJ2aWNlR2V0RG93bmxvYWRQcm9ncmVzc1JlcXVlc3QSDAoEcGF0aBgBIAEoCRIQCgh2YXVsdF9pZBgCIAEoCSJrCi5GaWxlUHJvdmlkZXJTZXJ2aWNlR2V0RG93bmxvYWRQcm9ncmVzc1Jlc3BvbnNlEhAKCGlzX2tub3duGAEgASgIEhIKCmJ5dGVzX2RvbmUYAiABKAMSEwoLYnl0ZXNfdG90YWwYAyABKAMygQMKE0ZpbGVQcm92aWRlclNlcnZpY2USagoJRmV0Y2hGaWxlEi0ubnVtZW4udjEuRmlsZVByb3ZpZGVyU2VydmljZUZldGNoRmlsZVJlcXVlc3QaLi5udW1lbi52MS5GaWxlUHJvdmlkZXJTZXJ2aWNlRmV0Y2hGaWxlUmVzcG9uc2UScwoMRHJvcERvd25sb2FkEjAubnVtZW4udjEuRmlsZVByb3ZpZGVyU2VydmljZURyb3BEb3dubG9hZFJlcXVlc3QaMS5udW1lbi52MS5GaWxlUHJvdmlkZXJTZXJ2aWNlRHJvcERvd25sb2FkUmVzcG9uc2USiAEKE0dldERvd25sb2FkUHJvZ3Jlc3MSNy5udW1lbi52MS5GaWxlUHJvdmlkZXJTZXJ2aWNlR2V0RG93bmxvYWRQcm9ncmVzc1JlcXVlc3QaOC5udW1lbi52MS5GaWxlUHJvdmlkZXJTZXJ2aWNlR2V0RG93bmxvYWRQcm9ncmVzc1Jlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw");
+  fileDesc("ChxudW1lbi92MS9maWxlX3Byb3ZpZGVyLnByb3RvEghudW1lbi52MSJFCiNGaWxlUHJvdmlkZXJTZXJ2aWNlRmV0Y2hGaWxlUmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJIiYKJEZpbGVQcm92aWRlclNlcnZpY2VGZXRjaEZpbGVSZXNwb25zZSJICiZGaWxlUHJvdmlkZXJTZXJ2aWNlRHJvcERvd25sb2FkUmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJIl0KJ0ZpbGVQcm92aWRlclNlcnZpY2VEcm9wRG93bmxvYWRSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIOCgZkZXRhaWwYAiABKAkiTwotRmlsZVByb3ZpZGVyU2VydmljZUdldERvd25sb2FkUHJvZ3Jlc3NSZXF1ZXN0EgwKBHBhdGgYASABKAkSEAoIdmF1bHRfaWQYAiABKAkiawouRmlsZVByb3ZpZGVyU2VydmljZUdldERvd25sb2FkUHJvZ3Jlc3NSZXNwb25zZRIQCghpc19rbm93bhgBIAEoCBISCgpieXRlc19kb25lGAIgASgDEhMKC2J5dGVzX3RvdGFsGAMgASgDMoEDChNGaWxlUHJvdmlkZXJTZXJ2aWNlEmoKCUZldGNoRmlsZRItLm51bWVuLnYxLkZpbGVQcm92aWRlclNlcnZpY2VGZXRjaEZpbGVSZXF1ZXN0Gi4ubnVtZW4udjEuRmlsZVByb3ZpZGVyU2VydmljZUZldGNoRmlsZVJlc3BvbnNlEnMKDERyb3BEb3dubG9hZBIwLm51bWVuLnYxLkZpbGVQcm92aWRlclNlcnZpY2VEcm9wRG93bmxvYWRSZXF1ZXN0GjEubnVtZW4udjEuRmlsZVByb3ZpZGVyU2VydmljZURyb3BEb3dubG9hZFJlc3BvbnNlEogBChNHZXREb3dubG9hZFByb2dyZXNzEjcubnVtZW4udjEuRmlsZVByb3ZpZGVyU2VydmljZUdldERvd25sb2FkUHJvZ3Jlc3NSZXF1ZXN0GjgubnVtZW4udjEuRmlsZVByb3ZpZGVyU2VydmljZUdldERvd25sb2FkUHJvZ3Jlc3NSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_shared]);
 
 /**
  * @generated from message numen.v1.FileProviderServiceFetchFileRequest
@@ -73,6 +75,15 @@ export const FileProviderServiceDropDownloadRequestSchema: GenMessage<FileProvid
  * @generated from message numen.v1.FileProviderServiceDropDownloadResponse
  */
 export type FileProviderServiceDropDownloadResponse = Message<"numen.v1.FileProviderServiceDropDownloadResponse"> & {
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 1;
+   */
+  error: ErrorCode;
+
+  /**
+   * @generated from field: string detail = 2;
+   */
+  detail: string;
 };
 
 /**
@@ -152,7 +163,7 @@ export const FileProviderService: GenService<{
   },
   /**
    * DropDownload removes the download of the file at the path of the vault. A file with changes the
-   * provider has not kept is a failed precondition, and its bytes stay.
+   * provider has not kept sets ERROR_CODE_CHANGED on the response, and its bytes stay.
    *
    * @generated from rpc numen.v1.FileProviderService.DropDownload
    */

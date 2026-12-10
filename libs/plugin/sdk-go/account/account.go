@@ -7,9 +7,9 @@ package account
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"connectrpc.com/connect"
-	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/internal/transport"
@@ -18,16 +18,10 @@ import (
 )
 
 const (
-	maxMessageSize         = 4096
-	maxSealedData          = 32 << 10
-	maxSealedOverhead      = 256
-	maxSealedBox           = 1 << 10
-	noIdentityReason       = "NO_IDENTITY"
-	cannotOpenReason       = "CANNOT_OPEN"
-	noPendingRestoreReason = "NO_PENDING_RESTORE"
-	invalidChainReason     = "INVALID_CHAIN"
-	noLinkReason           = "NO_LINK"
-	noPendingRevokeReason  = "NO_PENDING_REVOKE"
+	maxMessageSize    = 4096
+	maxSealedData     = 32 << 10
+	maxSealedOverhead = 256
+	maxSealedBox      = 1 << 10
 )
 
 var (
@@ -91,7 +85,10 @@ func (c *Client) SignAsDevice(ctx context.Context, message []byte) ([]byte, erro
 	}
 	response, err := c.rpc.SignAsDevice(ctx, connect.NewRequest(&v1.SignAsDeviceRequest{Message: message}))
 	if err != nil {
-		return nil, readError(err)
+		return nil, err
+	}
+	if err := readErrorCode(response.Msg.GetError()); err != nil {
+		return nil, err
 	}
 	return response.Msg.GetSignature(), nil
 }
@@ -101,7 +98,10 @@ func (c *Client) SignAsDevice(ctx context.Context, message []byte) ([]byte, erro
 func (c *Client) GetPublicIdentity(ctx context.Context) (PublicIdentity, error) {
 	response, err := c.rpc.GetPublicIdentity(ctx, connect.NewRequest(&v1.GetPublicIdentityRequest{}))
 	if err != nil {
-		return PublicIdentity{}, readError(err)
+		return PublicIdentity{}, err
+	}
+	if err := readErrorCode(response.Msg.GetError()); err != nil {
+		return PublicIdentity{}, err
 	}
 	return PublicIdentity{
 		AccountFingerprint: response.Msg.GetAccountFingerprint(),
@@ -136,7 +136,10 @@ func (c *Client) SealData(ctx context.Context, dataContext, plain []byte) ([]byt
 	}
 	response, err := c.rpc.SealData(ctx, connect.NewRequest(&v1.SealDataRequest{Context: dataContext, Plain: plain}))
 	if err != nil {
-		return nil, readError(err)
+		return nil, err
+	}
+	if err := readErrorCode(response.Msg.GetError()); err != nil {
+		return nil, err
 	}
 	return response.Msg.GetSealed(), nil
 }
@@ -149,7 +152,10 @@ func (c *Client) OpenData(ctx context.Context, dataContext, sealed []byte) ([]by
 	}
 	response, err := c.rpc.OpenData(ctx, connect.NewRequest(&v1.OpenDataRequest{Context: dataContext, Sealed: sealed}))
 	if err != nil {
-		return nil, readError(err)
+		return nil, err
+	}
+	if err := readErrorCode(response.Msg.GetError()); err != nil {
+		return nil, err
 	}
 	return response.Msg.GetPlain(), nil
 }
@@ -158,7 +164,10 @@ func (c *Client) OpenData(ctx context.Context, dataContext, sealed []byte) ([]by
 func (c *Client) GetPendingRestore(ctx context.Context) (PendingRestore, error) {
 	response, err := c.rpc.GetPendingRestore(ctx, connect.NewRequest(&v1.GetPendingRestoreRequest{}))
 	if err != nil {
-		return PendingRestore{}, readError(err)
+		return PendingRestore{}, err
+	}
+	if err := readErrorCode(response.Msg.GetError()); err != nil {
+		return PendingRestore{}, err
 	}
 	return PendingRestore{
 		IsPending:     response.Msg.GetIsPending(),
@@ -176,7 +185,10 @@ func (c *Client) SignAsRecovery(ctx context.Context, message []byte) ([]byte, er
 	}
 	response, err := c.rpc.SignAsRecovery(ctx, connect.NewRequest(&v1.SignAsRecoveryRequest{Message: message}))
 	if err != nil {
-		return nil, readError(err)
+		return nil, err
+	}
+	if err := readErrorCode(response.Msg.GetError()); err != nil {
+		return nil, err
 	}
 	return response.Msg.GetSignature(), nil
 }
@@ -185,45 +197,32 @@ func (c *Client) SignAsRecovery(ctx context.Context, message []byte) ([]byte, er
 // where the server has no such account. It returns ErrNoPendingRestore where none is pending and ErrInvalidChain
 // for a chain that does not verify or does not belong to the recovery words.
 func (c *Client) CompleteRestore(ctx context.Context, chain []byte) error {
-	if _, err := c.rpc.CompleteRestore(ctx, connect.NewRequest(&v1.CompleteRestoreRequest{Chain: chain})); err != nil {
-		return readError(err)
-	}
-	return nil
-}
-
-func readError(err error) error {
-	var failure *connect.Error
-	if !errors.As(err, &failure) {
+	response, err := c.rpc.CompleteRestore(ctx, connect.NewRequest(&v1.CompleteRestoreRequest{Chain: chain}))
+	if err != nil {
 		return err
 	}
-	switch readReason(failure) {
-	case noIdentityReason:
-		return ErrNoIdentity
-	case cannotOpenReason:
-		return ErrCannotOpen
-	case noPendingRestoreReason:
-		return ErrNoPendingRestore
-	case invalidChainReason:
-		return ErrInvalidChain
-	case noLinkReason:
-		return ErrNoLink
-	case noPendingRevokeReason:
-		return ErrNoPendingRevoke
-	}
-	return err
+	return readErrorCode(response.Msg.GetError())
 }
 
-func readReason(failure *connect.Error) string {
-	for _, detail := range failure.Details() {
-		value, valueErr := detail.Value()
-		if valueErr != nil {
-			continue
-		}
-		if info, isInfo := value.(*errdetails.ErrorInfo); isInfo {
-			return info.GetReason()
-		}
+func readErrorCode(code v1.ErrorCode) error {
+	switch code {
+	case v1.ErrorCode_ERROR_CODE_UNSPECIFIED:
+		return nil
+	case v1.ErrorCode_ERROR_CODE_NO_IDENTITY:
+		return ErrNoIdentity
+	case v1.ErrorCode_ERROR_CODE_CANNOT_OPEN:
+		return ErrCannotOpen
+	case v1.ErrorCode_ERROR_CODE_NO_PENDING_RESTORE:
+		return ErrNoPendingRestore
+	case v1.ErrorCode_ERROR_CODE_INVALID_CHAIN:
+		return ErrInvalidChain
+	case v1.ErrorCode_ERROR_CODE_NO_LINK:
+		return ErrNoLink
+	case v1.ErrorCode_ERROR_CODE_NO_PENDING_REVOKE:
+		return ErrNoPendingRevoke
+	default:
+		return fmt.Errorf("host account error: %s", code)
 	}
-	return ""
 }
 
 // OpenSealedBox opens a box that identity.SealToAccountBox sealed to the account box key of this device, for this
@@ -235,7 +234,10 @@ func (c *Client) OpenSealedBox(ctx context.Context, boxContext, sealed []byte) (
 	}
 	response, err := c.rpc.OpenSealedBox(ctx, connect.NewRequest(&v1.OpenSealedBoxRequest{Context: boxContext, Sealed: sealed}))
 	if err != nil {
-		return nil, readError(err)
+		return nil, err
+	}
+	if err := readErrorCode(response.Msg.GetError()); err != nil {
+		return nil, err
 	}
 	return response.Msg.GetPlain(), nil
 }

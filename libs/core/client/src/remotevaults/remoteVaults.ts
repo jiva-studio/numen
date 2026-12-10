@@ -3,8 +3,18 @@
  * with one call.
  */
 import { Code, ConnectError, createClient, type Client, type Transport } from '@connectrpc/connect'
-import { type RemoteVault as ProtoRemoteVault, RemoteVaultService } from '@numen/protocol'
-import { asFailure, asValue, type Failure, type Result } from '@numen/result'
+import {
+  ErrorCode as ProtoErrorCode,
+  type RemoteVault as ProtoRemoteVault,
+  RemoteVaultService,
+} from '@numen/protocol'
+import {
+  asFailure,
+  asValue,
+  formatErrorCodeMessage,
+  type Failure,
+  type Result,
+} from '@numen/result'
 
 /** A vault a plugin keeps remotely. */
 export interface RemoteVault {
@@ -66,6 +76,21 @@ const readFailure = (thrown: unknown): RemoteVaultFailure => {
   }
 }
 
+const readOpenError = (error: ProtoErrorCode, detail: string): RemoteVaultFailure => {
+  const message = detail || formatErrorCodeMessage(error)
+  switch (error) {
+    case ProtoErrorCode.INVALID:
+    case ProtoErrorCode.VAULT_OVERLAPS:
+    case ProtoErrorCode.UNREADABLE:
+    case ProtoErrorCode.VAULT_COPY:
+      return { error: 'invalidPath', message }
+    case ProtoErrorCode.UNAVAILABLE:
+      return { error: 'unavailable', message }
+    default:
+      return { error: 'failed', message }
+  }
+}
+
 const answer = async <T>(call: () => Promise<T>): Promise<Result<T, RemoteVaultFailure>> => {
   try {
     return asValue(await call())
@@ -83,8 +108,17 @@ export const createRemoteVaultClient = (calls: RemoteVaultCalls): RemoteVaultRpc
       const suggestion = await calls.suggestVaultPath({ name, folder: folder ?? '' })
       return { folder: suggestion.folder, path: suggestion.path, isTaken: suggestion.isTaken }
     }),
-  openRemoteVault: async (remoteId, path) =>
-    answer(async () => (await calls.openRemoteVault({ remoteId, path })).vaultId),
+  openRemoteVault: async (remoteId, path) => {
+    try {
+      const response = await calls.openRemoteVault({ remoteId, path })
+      if (response.error !== ProtoErrorCode.UNSPECIFIED) {
+        return asFailure(readOpenError(response.error, response.detail))
+      }
+      return asValue(response.vaultId)
+    } catch (thrown) {
+      return asFailure(readFailure(thrown))
+    }
+  },
 })
 
 /** The remote vaults, called over the transport. */

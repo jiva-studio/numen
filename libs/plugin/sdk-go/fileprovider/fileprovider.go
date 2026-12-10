@@ -6,6 +6,7 @@ package fileprovider
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"connectrpc.com/connect"
@@ -55,9 +56,57 @@ func (a *adapter) DropDownload(
 	ctx context.Context, req *connect.Request[v1.FileProviderServiceDropDownloadRequest],
 ) (*connect.Response[v1.FileProviderServiceDropDownloadResponse], error) {
 	if err := a.h.DropDownload(ctx, req.Msg.GetVaultId(), req.Msg.GetPath()); err != nil {
+		if code, detail, ok := getDropErrorCode(err); ok {
+			return connect.NewResponse(&v1.FileProviderServiceDropDownloadResponse{Error: code, Detail: detail}), nil
+		}
 		return nil, err
 	}
 	return connect.NewResponse(&v1.FileProviderServiceDropDownloadResponse{}), nil
+}
+
+// DropErrorCode names why DropDownload refused to drop a file.
+type DropErrorCode int
+
+const (
+	// CodeChanged means the file has changes the provider has not kept.
+	CodeChanged DropErrorCode = iota + 1
+	// CodeNotFound means the file is not tracked by the provider.
+	CodeNotFound
+	// CodeUnavailable means the provider cannot drop the file right now.
+	CodeUnavailable
+	// CodeFailed means the provider refused the drop for another domain reason.
+	CodeFailed
+)
+
+// DropError carries the negative result of DropDownload.
+type DropError struct {
+	Code   DropErrorCode
+	Detail string
+}
+
+func (e *DropError) Error() string { return e.Detail }
+
+// NewDropError returns a DropDownload negative result with code and detail.
+func NewDropError(code DropErrorCode, detail string) error {
+	return &DropError{Code: code, Detail: detail}
+}
+
+func getDropErrorCode(err error) (v1.ErrorCode, string, bool) {
+	drop, ok := errors.AsType[*DropError](err)
+	if !ok {
+		return v1.ErrorCode_ERROR_CODE_UNSPECIFIED, "", false
+	}
+	switch drop.Code {
+	case CodeChanged:
+		return v1.ErrorCode_ERROR_CODE_CHANGED, drop.Detail, true
+	case CodeNotFound:
+		return v1.ErrorCode_ERROR_CODE_NOT_FOUND, drop.Detail, true
+	case CodeUnavailable:
+		return v1.ErrorCode_ERROR_CODE_UNAVAILABLE, drop.Detail, true
+	case CodeFailed:
+		return v1.ErrorCode_ERROR_CODE_INTERNAL, drop.Detail, true
+	}
+	return v1.ErrorCode_ERROR_CODE_UNSPECIFIED, "", false
 }
 
 func (a *adapter) GetDownloadProgress(
