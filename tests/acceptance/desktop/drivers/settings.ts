@@ -39,6 +39,11 @@ export class SettingsDriver {
     return this.settings.showPage(plugin, windowPage)
   }
 
+  async openPage(plugin?: string, windowPage?: WindowPage): Promise<Locator> {
+    await this.openTab()
+    return this.settings.openPage(plugin, windowPage)
+  }
+
   async showPluginSection(plugin: string, section: string): Promise<Locator> {
     const page = await this.showPage(plugin)
     await page.getByRole('tab', { name: section, exact: true }).click()

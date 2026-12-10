@@ -376,6 +376,8 @@ export class ComputerDriver {
 
   async expectPlan(computer: ComputerName, gigabytes: number): Promise<void> {
     const subscription = computer === 'first' ? this.owner.subscription : this.requireSecond().subscription
+    // The person looks at the page on that computer anew: a card that is ready does not read the subscription again.
+    await subscription.openPage()
     await subscription.expectPlan(gigabytes)
   }
 

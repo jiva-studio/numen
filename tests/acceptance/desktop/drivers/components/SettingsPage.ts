@@ -30,6 +30,15 @@ export class SettingsPage {
     return this.getPanel().getByRole('navigation', { name: 'Path', exact: true }).getByRole('button', { name: HOME_CRUMB })
   }
 
+  /** Opens the page anew from the list of the pages, as the person does: a page reads what it shows when it opens. */
+  async openPage(plugin?: string, windowPage: WindowPage = 'System'): Promise<Locator> {
+    const panel = this.getPanel()
+    await expect(panel).toBeVisible()
+    const back = this.getBackButton()
+    if (await back.isVisible()) await back.click()
+    return this.showPage(plugin, windowPage)
+  }
+
   /** The panel on the page of the plugin, or on the page of the window when no plugin is named; the tab is open already. */
   async showPage(plugin?: string, windowPage: WindowPage = 'System'): Promise<Locator> {
     const panel = this.getPanel()
