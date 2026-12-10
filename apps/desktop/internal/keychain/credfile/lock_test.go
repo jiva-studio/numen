@@ -1,4 +1,4 @@
-package keychain
+package credfile
 
 import (
 	"context"
@@ -11,9 +11,20 @@ import (
 	"time"
 )
 
+func newTestStore(dir string) *Store {
+	return New(dir, func(ctx context.Context, d time.Duration) error {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(d):
+			return nil
+		}
+	})
+}
+
 func TestTwoWritesOfOneStoreRunOneAfterTheOther(t *testing.T) {
 	var waitCalls atomic.Int32
-	store := NewStore(t.TempDir(), func(ctx context.Context, _ time.Duration) error {
+	store := New(t.TempDir(), func(ctx context.Context, _ time.Duration) error {
 		waitCalls.Add(1)
 		return nil
 	})
@@ -51,7 +62,7 @@ func TestAWriteWaitingForTheLockReturnsWhenItsContextEnds(t *testing.T) {
 	dir := t.TempDir()
 	var polled atomic.Int64
 	first := newTestStore(dir)
-	second := NewStore(dir, func(ctx context.Context, d time.Duration) error {
+	second := New(dir, func(ctx context.Context, d time.Duration) error {
 		polled.Store(int64(d))
 		select {
 		case <-ctx.Done():

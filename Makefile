@@ -695,6 +695,10 @@ tool_stories_check: ## verify story references
 tool_commands_check: ## verify how plugin commands are read for the manual
 	cd $(COMMANDS) && npm run check
 
+.PHONY: tools_lint
+tools_lint: ## lint the node scripts under tools/
+	cd tools && ../node_modules/.bin/eslint .
+
 .PHONY: plugin_versions_check
 plugin_versions_check: ## verify every changed plugin raised its <year>.<month>.<build> version (usage: make plugin_versions_check [base=origin/main])
 	node $(PLUGIN_VERSIONS)/check.mjs --base $(or $(base),origin/main)

@@ -1,6 +1,6 @@
 //go:build unix
 
-package keychain
+package credfile
 
 import (
 	"errors"

@@ -5,12 +5,12 @@ import (
 	"os"
 	"testing"
 
+	"github.com/jiva-studio/numen/apps/desktop/internal/keychain/credfile"
 	domainkeyfile "github.com/jiva-studio/numen/libs/core/kernel/domain/keyfile"
 )
 
 func newKeyFile(dir string) (*KeyFile, *Store) {
 	store := NewStore(dir, waitOnTimer)
-	store.kdf = kdfParams{memoryKiB: minKDFMemoryKiB, time: 1, threads: 1}
 	return NewKeyFile(store, &Passphrase{}), store
 }
 
@@ -52,8 +52,8 @@ func TestKeyFileKeepsKeysEncryptedAfterAPassphraseChoice(t *testing.T) {
 	}
 
 	raw, err := os.ReadFile(credentialsPath(dir))
-	if err != nil || !isEncryptedFile(raw) {
-		t.Fatalf("file encrypted %v, err %v", isEncryptedFile(raw), err)
+	if err != nil || !credfile.IsEncryptedFile(raw) {
+		t.Fatalf("file encrypted %v, err %v", credfile.IsEncryptedFile(raw), err)
 	}
 	state, stateErr := file.GetState(t.Context())
 	if stateErr != nil {
@@ -137,8 +137,8 @@ func TestKeyFileKeepsKeysAsTextAfterAPlaintextChoice(t *testing.T) {
 	if stateErr != nil {
 		t.Fatal(stateErr)
 	}
-	if isEncryptedFile(raw) || state.Mode != domainkeyfile.Plaintext {
-		t.Fatalf("encrypted %v, state %+v", isEncryptedFile(raw), state)
+	if credfile.IsEncryptedFile(raw) || state.Mode != domainkeyfile.Plaintext {
+		t.Fatalf("encrypted %v, state %+v", credfile.IsEncryptedFile(raw), state)
 	}
 }
 
@@ -162,8 +162,8 @@ func TestKeyFileWritesTheKeysAgainWhenTheModeChanges(t *testing.T) {
 		t.Fatal(rawErr)
 	}
 	got, err := store.GetKey(t.Context(), entryName)
-	if isEncryptedFile(raw) || err != nil || got != seedValue {
-		t.Fatalf("encrypted %v, key %q, err %v", isEncryptedFile(raw), got, err)
+	if credfile.IsEncryptedFile(raw) || err != nil || got != seedValue {
+		t.Fatalf("encrypted %v, key %q, err %v", credfile.IsEncryptedFile(raw), got, err)
 	}
 	if err := file.UsePassphrase(t.Context(), passphraseTwo); err != nil {
 		t.Fatal(err)
@@ -172,7 +172,7 @@ func TestKeyFileWritesTheKeysAgainWhenTheModeChanges(t *testing.T) {
 	if rawErr != nil {
 		t.Fatal(rawErr)
 	}
-	if !isEncryptedFile(raw) {
+	if !credfile.IsEncryptedFile(raw) {
 		t.Fatal("the keys stayed as plaintext after the passphrase was chosen")
 	}
 }

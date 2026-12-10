@@ -157,7 +157,7 @@ export function parseLlmResponse(raw) {
   try {
     parsed = JSON.parse(stripMarkdownFences(raw))
   } catch (error) {
-    throw new Error(`Invalid LLM JSON response: ${error.message}`)
+    throw new Error(`Invalid LLM JSON response: ${error.message}`, { cause: error })
   }
 
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {

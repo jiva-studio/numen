@@ -1063,6 +1063,8 @@
       "name": "go/struct-size",
       "paths": [
         "libs/core/kernel/**",
+        "apps/**/*.go",
+        "apps/**/go.mod",
         "plugins/**/*.go",
         "plugins/**/go.mod",
         "libs/plugin/**/*.go",
@@ -1075,6 +1077,7 @@
         "structure",
         "go",
         "core",
+        "window",
         "plugin",
         "library",
         "slow"
@@ -1634,8 +1637,13 @@
       "paths": [
         "plugins/*/manifest.json",
         "libs/core/kernel/**/*.go",
+        "apps/desktop/**/*.go",
         "apps/desktop/editor/src/**",
         "apps/desktop/flashcards/src/**",
+        "apps/mobile/src/**",
+        "libs/core/client/src/**",
+        "libs/plugin/loader/src/**",
+        "libs/plugin/manager/src/**",
         "libs/ui/components/src/**",
         "libs/ui/workbench/src/**"
       ],

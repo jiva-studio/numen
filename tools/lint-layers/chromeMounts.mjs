@@ -13,7 +13,7 @@ const RESOLVER_OPTIONS = { moduleResolution: ts.ModuleResolutionKind.Bundler, al
 
 /** The ids of the views the manifest of the plugin places in a slot of one of the bars, or in a slot below one. */
 export function readChromeViews(dir, bars) {
-  let slots = [];
+  let slots;
   try {
     slots = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8")).contributes?.slots ?? [];
   } catch {

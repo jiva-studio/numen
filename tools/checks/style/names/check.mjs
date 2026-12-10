@@ -636,7 +636,6 @@ function scanFile(filePath) {
     }
 
     const lineWithoutStrings = line.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/`[^`]*`/g, '``').replace(/'(?:[^'\\]|\\.)*'/g, "''")
-    const lineWithoutComments = removeLineComment(lineWithoutStrings).replace(/\/\*.*?\*\//g, '')
 
     // 5. Third-person singular function names
     if (isCode && !isCommentLine && shouldCheckCategory('third-person')) {

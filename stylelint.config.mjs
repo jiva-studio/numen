@@ -17,8 +17,8 @@ export default {
   overrides: [
     { files: ["**/*.vue"], customSyntax: "postcss-html" },
     {
-      // Lengths: the shared libraries, the plugin manager, the desktop windows and the plugin frontends.
-      files: ["libs/ui/**/*.{css,vue}", "libs/plugin/manager/**/*.{css,vue}", "apps/desktop/**/*.{css,vue}", "plugins/*/frontend/**/*.{css,vue}"],
+      // Lengths: the shared libraries, the plugin manager, the desktop and mobile windows and the plugin frontends.
+      files: ["libs/ui/**/*.{css,vue}", "libs/plugin/manager/**/*.{css,vue}", "apps/desktop/**/*.{css,vue}", "apps/mobile/**/*.{css,vue}", "plugins/*/frontend/**/*.{css,vue}"],
       rules: { "numen/no-bare-length": true },
     },
     {

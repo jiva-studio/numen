@@ -4,9 +4,9 @@
  * between two emoji is part of an emoji sequence and is not reported.
  */
 
-const TROJAN_PATTERN = /[‪-‮⁦-⁩​-‏]/g
-const ZERO_WIDTH_JOINER = '‍'
-const EMOJI_BEFORE_JOINER = /\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}️]*$/u
+const TROJAN_PATTERN = /[\u202A-\u202E\u2066-\u2069\u200B-\u200F]/g
+const ZERO_WIDTH_JOINER = '\u200D'
+const EMOJI_BEFORE_JOINER = /\p{Extended_Pictographic}(?:[\u{1F3FB}-\u{1F3FF}]|\uFE0F)*$/u
 const EMOJI_AFTER_JOINER = /^\p{Extended_Pictographic}/u
 
 const isEmojiJoiner = (lineText, index) =>

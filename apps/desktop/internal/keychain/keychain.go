@@ -12,6 +12,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
+	"github.com/jiva-studio/numen/apps/desktop/internal/keychain/credfile"
 	domainkeyfile "github.com/jiva-studio/numen/libs/core/kernel/domain/keyfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -21,6 +22,13 @@ import (
 const service = "md.numen"
 
 var (
+	// ErrFileBackendNotConfirmed is returned when a key would go to the credentials file and the app has chosen neither a passphrase nor a plaintext file.
+	ErrFileBackendNotConfirmed = credfile.ErrFileBackendNotConfirmed
+	// ErrWrongPassphrase is returned when the passphrase does not open the credentials file, or the file was changed.
+	ErrWrongPassphrase = credfile.ErrWrongPassphrase
+	// ErrPlaintextCredentials is returned when the person chose a passphrase and the credentials file holds plaintext entries.
+	ErrPlaintextCredentials = credfile.ErrPlaintextCredentials
+
 	errEmptyName = errors.New("a key needs a name")
 	errTooLong   = errors.New("the value is too long")
 )
@@ -36,21 +44,12 @@ const maxValueBytes = 2560
 // A keychain that is there and refuses fails the call with port.ErrNoKeyStore, and nothing is written to the file.
 // The zero Store is keychain only: a machine without one fails every call with port.ErrNoKeyStore.
 type Store struct {
-	dir     string
-	writer  chan struct{}
-	wait    machine.Wait
+	file    *credfile.Store
 	backend keychainBackend
-
-	kdf  kdfParams
-	warn func(string)
 
 	mu           sync.Mutex
 	isKeychainUp bool
 	probe        *probeCall
-	fileMode     domainkeyfile.Mode
-	source       PassphraseSource
-	passphrase   string
-	hasWarned    bool
 }
 
 // keychainBackend is the keychain a store calls. The system keychain is the default.
@@ -80,14 +79,89 @@ type probeCall struct {
 	err      error
 }
 
-// singleSlot is the buffer capacity for single-writer locks and one-shot call outcomes.
+// singleSlot is the buffer capacity for one-shot call outcomes.
 const singleSlot = 1
 
 // NewStore returns a store that keeps keys in the system keychain, and in
 // <dir>/credentials/credentials.json where the keychain cannot be reached. dir is the folder of
 // the settings file.
 func NewStore(dir string, wait machine.Wait) *Store {
-	return &Store{dir: dir, wait: wait, writer: make(chan struct{}, singleSlot)}
+	var file *credfile.Store
+	if dir != "" {
+		file = credfile.New(dir, wait)
+	}
+	return &Store{file: file}
+}
+
+// UsePlaintextFile records the explicit choice of a plaintext credentials file.
+func (s *Store) UsePlaintextFile() {
+	if s.file != nil {
+		s.file.UsePlaintext()
+	}
+}
+
+// UsePassphraseFile records the choice of a credentials file encrypted with a passphrase that the source supplies.
+func (s *Store) UsePassphraseFile(source credfile.PassphraseSource) {
+	if s.file != nil {
+		s.file.UsePassphrase(source)
+	}
+}
+
+// GetFileState returns how this store keeps keys where the keychain cannot be reached. While the keychain is
+// reachable, an encrypted file whose passphrase this run has not been given is locked: it can still hold keys
+// that move into the keychain once it is unlocked.
+func (s *Store) GetFileState(ctx context.Context) (domainkeyfile.State, error) {
+	isUp, err := s.isKeychainReachable(ctx)
+	if err != nil {
+		return domainkeyfile.State{}, err
+	}
+	if s.file == nil {
+		return domainkeyfile.State{}, nil
+	}
+	if isUp {
+		return s.file.GetLeftoverState(), nil
+	}
+	return s.file.GetState(), nil
+}
+
+// MoveFileKeys moves the keys of the credentials file into the keychain and removes the file, while the
+// keychain is reachable. A key the keychain holds already stays as it is and its copy in the file is dropped.
+func (s *Store) MoveFileKeys(ctx context.Context) error {
+	isUp, err := s.isKeychainReachable(ctx)
+	if err != nil || !isUp || s.file == nil {
+		return err
+	}
+	return s.file.Drain(ctx, func(name, key string) error {
+		return s.moveToKeychain(ctx, name, key)
+	})
+}
+
+func (s *Store) moveToKeychain(ctx context.Context, name, key string) error {
+	_, err := s.getFromKeychain(ctx, name)
+	if !errors.Is(err, plugin.ErrNoKey) {
+		return err
+	}
+	_, err = await(ctx, func() (struct{}, error) { return struct{}{}, s.getBackend().Set(name, key) })
+	return mapError(name, err)
+}
+
+// ChangeFileMode reads the keys the file holds with the mode in force, calls apply to change the mode, and
+// writes the keys again in the new mode. A file that cannot be read or written again keeps its mode.
+func (s *Store) ChangeFileMode(ctx context.Context, apply func()) error {
+	if s.file == nil {
+		apply()
+		return nil
+	}
+	return s.file.ChangeMode(ctx, apply)
+}
+
+// CheckFile reads the credentials file with the passphrase the source gives, so that a wrong passphrase
+// fails here and a right one is kept for the keys that follow.
+func (s *Store) CheckFile(ctx context.Context) error {
+	if s.file == nil {
+		return nil
+	}
+	return s.file.Check(ctx)
 }
 
 // GetKey returns the key stored under the name: the one in the keychain, or the one in the file.
@@ -101,17 +175,17 @@ func (s *Store) GetKey(ctx context.Context, name string) (string, error) {
 		return "", err
 	}
 	if !isUp {
-		return s.readFromFile(ctx, name)
+		return s.file.Read(ctx, name)
 	}
 	key, err := s.getFromKeychain(ctx, name)
-	if !errors.Is(err, plugin.ErrNoKey) || s.dir == "" {
+	if !errors.Is(err, plugin.ErrNoKey) || s.file == nil {
 		return key, err
 	}
 	return s.moveFromFile(ctx, name, err)
 }
 
 func (s *Store) moveFromFile(ctx context.Context, name string, errNoKey error) (string, error) {
-	key, err := s.readFromFile(ctx, name)
+	key, err := s.file.Read(ctx, name)
 	if isFileLocked(err) {
 		return "", errNoKey
 	}
@@ -142,7 +216,7 @@ func (s *Store) SetKey(ctx context.Context, name, key string) error {
 		return err
 	}
 	if !isUp {
-		return s.writeToFile(ctx, name, key)
+		return s.file.Write(ctx, name, key)
 	}
 	_, err = await(ctx, func() (struct{}, error) { return struct{}{}, s.getBackend().Set(name, key) })
 	if err = mapError(name, err); err != nil {
@@ -152,13 +226,13 @@ func (s *Store) SetKey(ctx context.Context, name, key string) error {
 }
 
 func (s *Store) removeStaleCopy(ctx context.Context, name string) error {
-	if s.dir == "" {
+	if s.file == nil {
 		return nil
 	}
-	if _, err := os.Stat(s.getCredentialsFile()); errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Stat(s.file.GetPath()); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
-	if err := s.removeFromFile(ctx, name); !errors.Is(err, plugin.ErrNoKey) && !isFileLocked(err) {
+	if err := s.file.Remove(ctx, name); !errors.Is(err, plugin.ErrNoKey) && !isFileLocked(err) {
 		return err
 	}
 	return nil
@@ -187,7 +261,7 @@ func (s *Store) DeleteKey(ctx context.Context, name string) error {
 			failures = append(failures, err)
 		}
 	}
-	if s.dir != "" {
+	if s.file != nil {
 		isRemoved, err := s.deleteFromFile(ctx, name, isUp)
 		hasRemoved = hasRemoved || isRemoved
 		if err != nil {
@@ -204,7 +278,7 @@ func (s *Store) DeleteKey(ctx context.Context, name string) error {
 }
 
 func (s *Store) deleteFromFile(ctx context.Context, name string, isKeychainUp bool) (bool, error) {
-	switch err := s.removeFromFile(ctx, name); {
+	switch err := s.file.Remove(ctx, name); {
 	case err == nil:
 		return true, nil
 	case isKeychainUp && isFileLocked(err), errors.Is(err, plugin.ErrNoKey):
@@ -215,7 +289,7 @@ func (s *Store) deleteFromFile(ctx context.Context, name string, isKeychainUp bo
 }
 
 func (s *Store) isKeychainReachable(ctx context.Context) (bool, error) {
-	if s.dir == "" {
+	if s.file == nil {
 		return true, nil
 	}
 	s.mu.Lock()

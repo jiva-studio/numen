@@ -54,7 +54,7 @@ describe('a skip with no condition in a TypeScript test', () => {
   })
 
   it('rejects a skip whose title is no literal, and a title with an issue in a template', () => {
-    assert.deepEqual(lines("const title = 'x'\nit.skip(title, () => {})\nif (a) it.skip(`waits #5 \${a}`, () => {})"), [
+    assert.deepEqual(lines("const title = 'x'\nit.skip(title, () => {})\nif (a) it.skip(`waits #5 ${a}`, () => {})"), [
       '2 it.skip skips a test with no condition',
       '3 it.skip names an issue',
     ])
