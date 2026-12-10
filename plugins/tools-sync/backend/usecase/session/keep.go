@@ -62,8 +62,8 @@ type Deps struct {
 // Keep signs in with the identity of this device, signs in again before the session ends, and tries again where it
 // cannot after the wait Failures picks. It signs in before the renewal when a call finds the session refused and
 // cannot sign in again, and before the wait for an identity ends when Wake is called, as after a restore of the identity. A device on which the person did not choose Numen Sync reads the choice again every few seconds, or
-// when Wake is called, and raises nothing. While the sign-ins fail, a call that asks for a sign-in gets the last failure and
-// waits for the loop, which tries again after the backoff.
+// when Wake is called, and raises nothing. While the sign-ins fail, a call keeps the session this device holds; one that
+// was refused it, or holds none, gets the last failure and waits for the loop, which tries again after the backoff.
 type Keep struct {
 	deps  Deps
 	woken chan struct{}
@@ -168,9 +168,12 @@ func (u *Keep) Wake() {
 // Refresh signs in again after a call refused the session token failed, and returns why it could not. It returns at once
 // when the session changed since. Callers of the same moment share one sign-in, which stops only when every caller ended.
 // A sign-in that fails ends the wait for the renewal. While the sign-ins of the loop fail, it signs in to nothing and
-// returns the last failure: the loop tries again after its backoff.
+// returns the last failure, unless it holds a session other than the failed one: the loop tries again after its backoff.
 func (u *Keep) Refresh(ctx context.Context, failed string) error {
 	if cause := u.getFailure(); cause != nil && u.deps.Failures.IsFailing() {
+		if u.isReplaced(failed) {
+			return nil
+		}
 		return cause
 	}
 	err := u.deps.SignIn.Refresh(ctx, failed)
@@ -193,6 +196,11 @@ func (u *Keep) getFailure() error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	return u.failure
+}
+
+func (u *Keep) isReplaced(failed string) bool {
+	held := u.deps.SignIn.GetToken()
+	return held != "" && held != failed
 }
 
 func (u *Keep) wakeOnRefusal(failed string) {
