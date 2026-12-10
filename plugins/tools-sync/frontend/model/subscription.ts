@@ -29,7 +29,7 @@ export interface UseSubscriptionOptions {
   readonly getTime?: SubscriptionSessionOptions['getTime']
   readonly settings?: Pick<PluginSettings, 'get' | 'onChange'> | undefined
   readonly timer?: Timer | undefined
-  readonly status?: SubscriptionPaymentOptions['status']
+  readonly syncStatus?: SubscriptionPaymentOptions['syncStatus']
 }
 
 /**
@@ -59,7 +59,7 @@ export function useSubscription(options: UseSubscriptionOptions) {
     session.account,
     session.server,
     options.isPurchaseBlocked,
-    session.failure,
+    session.problems.read,
   )
 
   async function start(): Promise<void> {
@@ -75,7 +75,7 @@ export function useSubscription(options: UseSubscriptionOptions) {
   }
 
   watch(
-    computed(() => getSubscriptionChanges(options.status)),
+    computed(() => getSubscriptionChanges(options.syncStatus)),
     () => {
       if (session.isChanging.value) run(session.actions.readIfReachable)
     },

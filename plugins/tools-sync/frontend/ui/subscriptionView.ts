@@ -7,16 +7,22 @@ import SubscriptionCard from './SubscriptionCard.vue'
 
 const MOBILE_TARGET = 'mobile.app'
 
+/** The clients and the status store the card reads; openSettings opens the settings of the plugin. */
+export interface SubscriptionViewServices {
+  readonly accountClient: AccountClient
+  readonly syncStatus: StatusStore
+  readonly openSettings?: (() => void) | undefined
+}
+
 export function createSubscriptionView(
   plugin: {
     readonly settings: PluginSettings
     readonly identity: Pick<PluginIdentity, 'openExternal' | 'legal' | 'target'>
   },
   host: { readonly ui: PluginUi },
-  accountClient: AccountClient,
-  status: StatusStore,
-  openSettings?: (() => void) | undefined,
+  services: SubscriptionViewServices,
 ) {
+  const { accountClient, syncStatus, openSettings } = services
   const saveFile = createSaveFile(host.ui.dialogs)
   return defineComponent({
     name: 'SubscriptionView',
@@ -30,7 +36,7 @@ export function createSubscriptionView(
         accountClient,
         saveFile,
         openSettings,
-        status,
+        syncStatus,
       }),
   })
 }

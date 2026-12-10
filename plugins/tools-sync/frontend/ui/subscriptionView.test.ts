@@ -25,8 +25,10 @@ describe('createSubscriptionView', () => {
         },
       },
       host,
-      accountClient,
-      createStatusStore({ client: { watchStatus: vi.fn() } }),
+      {
+        accountClient,
+        syncStatus: createStatusStore({ client: { watchStatus: vi.fn() } }),
+      },
     )
 
     expect(View.name).toBe('SubscriptionView')

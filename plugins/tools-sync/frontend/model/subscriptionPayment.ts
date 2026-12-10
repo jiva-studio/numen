@@ -18,13 +18,32 @@ export interface SubscriptionPaymentOptions {
   readonly pollLimitMs?: number | undefined
   readonly timer?: Timer | undefined
   readonly requestIds?: RequestIds | undefined
-  readonly status?: Pick<StatusStore, 'change' | 'refresh'> | undefined
+  readonly syncStatus?: Pick<StatusStore, 'change' | 'refresh'> | undefined
 }
 
 /** The count of the changes of the subscription the server hinted, as the status of the window last told it. */
 export const getSubscriptionChanges = (
   status: Pick<StatusStore, 'change'> | undefined,
 ): number | undefined => status?.change.value?.status.subscriptionChanges
+
+function createPaymentPoller(
+  options: Pick<SubscriptionPaymentOptions, 'timer'> & { pollEveryMs: number; pollLimitMs: number },
+  session: Pick<ReturnType<typeof useSubscriptionSession>, 'waiting' | 'problem'>,
+  onFail: (failure: unknown) => void,
+) {
+  return createPoller({
+    timer: options.timer ?? GLOBAL_TIMER,
+    delayMs: options.pollEveryMs,
+    onFail,
+    limit: {
+      afterMs: options.pollLimitMs,
+      onReached: () => {
+        session.waiting.value = false
+        session.problem.value = words.paymentNotSeen
+      },
+    },
+  })
+}
 
 /**
  * The purchase of a plan: it opens the payment page in the browser, then asks the server every few seconds until the
@@ -46,22 +65,10 @@ export function useSubscriptionPayment(
   const starting = ref(false)
   let attempt = 0
 
-  function reportFailure(failure: unknown): void {
+  const reportFailure = (failure: unknown): void => {
     problem.value = formatErrorMessage(failure)
   }
-
-  const poller = createPoller({
-    timer: options.timer ?? GLOBAL_TIMER,
-    delayMs: pollEveryMs,
-    onFail: reportFailure,
-    limit: {
-      afterMs: pollLimitMs,
-      onReached: () => {
-        waiting.value = false
-        problem.value = words.paymentNotSeen
-      },
-    },
-  })
+  const poller = createPaymentPoller({ ...options, pollEveryMs, pollLimitMs }, session, reportFailure)
 
   function endPaymentPoll(): void {
     poller.stop()
@@ -77,7 +84,7 @@ export function useSubscriptionPayment(
 
   function beginPaymentPoll(): void {
     waiting.value = true
-    options.status?.refresh()
+    options.syncStatus?.refresh()
     poller.start(poll)
   }
 
@@ -118,7 +125,7 @@ export function useSubscriptionPayment(
 
   watch(session.server, cancel)
   watch(
-    computed(() => getSubscriptionChanges(options.status)),
+    computed(() => getSubscriptionChanges(options.syncStatus)),
     () => {
       if (waiting.value) poll().catch(reportFailure)
     },

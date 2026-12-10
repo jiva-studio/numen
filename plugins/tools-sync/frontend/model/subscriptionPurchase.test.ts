@@ -458,7 +458,7 @@ describe('useSubscription plans', () => {
     await subscription.session.actions.load()
 
     expect(subscription.offers.buyOffers.value).toStrictEqual([])
-    expect(subscription.session.plansProblem.value).toBe(
+    expect(subscription.session.problems.plans.value).toBe(
       'The plans could not be loaded: the sync server does not sell subscriptions',
     )
   })
@@ -472,7 +472,7 @@ describe('useSubscription plans', () => {
     await subscription.session.actions.load()
 
     expect(subscription.offers.buyOffers.value).not.toStrictEqual([])
-    expect(subscription.session.plansProblem.value).toBe('')
+    expect(subscription.session.problems.plans.value).toBe('')
   })
 })
 
@@ -611,7 +611,7 @@ describe('useSubscription on a subscription change from the status stream', () =
   it('reads the subscription at once while a payment is awaited and ends the wait when it is active', async () => {
     const client = createClient([createResponse(), ACTIVE])
     const status = createStatus()
-    const { subscription } = mountSubscription(client, createOpen(), { status })
+    const { subscription } = mountSubscription(client, createOpen(), { syncStatus: status })
     await subscription.session.actions.load()
     await subscription.payment.startPurchase('plus')
 
@@ -626,7 +626,7 @@ describe('useSubscription on a subscription change from the status stream', () =
   it('listens to the status again once the payment page opens', async () => {
     const status = createStatus()
     const { subscription } = mountSubscription(createClient([createResponse()]), createOpen(), {
-      status,
+      syncStatus: status,
     })
     await subscription.session.actions.load()
     expect(status.refresh).not.toHaveBeenCalled()
@@ -645,7 +645,7 @@ describe('useSubscription on a subscription change from the status stream', () =
       }),
     )
     const status = createStatus()
-    const { subscription } = mountSubscription(client, createOpen(), { status })
+    const { subscription } = mountSubscription(client, createOpen(), { syncStatus: status })
     await subscription.session.actions.load()
 
     const changed = subscription.session.actions.change('pro')
@@ -661,7 +661,7 @@ describe('useSubscription on a subscription change from the status stream', () =
   it('reads nothing when nothing is awaited', async () => {
     const client = createClient([ACTIVE_ON_PLUS])
     const status = createStatus()
-    const { subscription } = mountSubscription(client, createOpen(), { status })
+    const { subscription } = mountSubscription(client, createOpen(), { syncStatus: status })
     await subscription.session.actions.load()
 
     status.change.value = createStatusChange(1)

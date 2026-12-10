@@ -422,10 +422,10 @@ describe('useSubscriptionSession edge cases', () => {
     const { subscription } = mountSubscription(client)
 
     expect(subscription.session.server.value).toBe('')
-    expect(subscription.session.plansProblem.value).toBe('')
+    expect(subscription.session.problems.plans.value).toBe('')
 
     await subscription.session.actions.load()
-    expect(subscription.session.plansProblem.value).not.toBe('')
+    expect(subscription.session.problems.plans.value).not.toBe('')
 
     const withSettings = mountSubscription(createClient([ACTIVE_ON_PLUS]), createOpen(), {
       settings: {

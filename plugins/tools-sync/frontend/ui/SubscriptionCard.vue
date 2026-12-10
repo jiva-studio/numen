@@ -33,13 +33,13 @@ const props = defineProps<SubscriptionCardProps>()
 
 /* --------------------------------- State ---------------------------------- */
 const { session, payment, offers, summary, accountData, start, run } = useSubscription(props)
-const { problem, plansProblem } = session
+const { problem } = session
+const plansProblem = session.problems.plans
 const { change, manage, unlink, openPage } = session.actions
 const { status, billing, phase } = session.account
 const { isChanging } = session
 const { waiting, starting, startPurchase, cancel } = payment
-const { buyOffers, canChoosePlan, canLinkKey, changeOffers, currentOffer, renewOffer, saving } =
-  offers
+const { buyOffers, canChoosePlan, canLinkKey, changeOffers, currentOffer, saving } = offers
 const { canManage, canUnlink, canChange } = offers.actions
 const { view, planLine, usage, usedPercent, isFull, validity } = summary
 const { typed: typedKey, problem: keyProblem, isLinking, submit: submitKey } = session.key
@@ -50,6 +50,9 @@ const hasSettingsAction = computed(
 )
 const isPaying = computed(() => waiting.value || starting.value)
 const isBusy = computed(() => isPaying.value || isChanging.value)
+const renewOffer = computed(() =>
+  buyOffers.value.find((one) => one.id === session.account.plan.value),
+)
 const isEnded = computed(() => phase.value === 'readOnly' || phase.value === 'deleted')
 const hasNote = computed(() => phase.value === 'grace' || isEnded.value)
 const shownPlanLine = computed(() =>

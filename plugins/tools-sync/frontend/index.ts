@@ -256,13 +256,11 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
   const sharing = __NUMEN_SHARING__ ? registerSharing(plugin, host, openIdentity) : undefined
   plugin.register.addSettingsView({
     id: SUBSCRIPTION_VIEW,
-    component: createSubscriptionView(
-      plugin,
-      host,
+    component: createSubscriptionView(plugin, host, {
       accountClient,
-      status,
-      createSettingsOpener(host, { plugin: plugin.identity.id }),
-    ),
+      syncStatus: status,
+      openSettings: createSettingsOpener(host, { plugin: plugin.identity.id }),
+    }),
   })
   const flags = host.ui.vaultFlags
   if (flags === undefined) throw new Error('the window gives no vault flags')

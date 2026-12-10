@@ -152,14 +152,14 @@ describe('BuyPlanDialog', () => {
 })
 
 describe('BuyPlanDialog changing the plan', () => {
-  const openChange = () => {
+  const openChange = async () => {
     const wrapper = open(OFFERS, { currentId: 'pro-yearly' })
-    void wrapper.setProps({ pick: { period: 'year', size: '' } })
+    await wrapper.setProps({ pick: { period: 'year', size: '' } })
     return wrapper
   }
 
   it('marks the tile of the current plan and disables it', async () => {
-    const wrapper = openChange()
+    const wrapper = await openChange()
     await flushPromises()
 
     expect(getTile('250 GB').disabled).toBe(true)
@@ -170,7 +170,7 @@ describe('BuyPlanDialog changing the plan', () => {
   })
 
   it('starts on the period of the current plan with nothing picked', async () => {
-    openChange()
+    await openChange()
     await flushPromises()
 
     expect(getPeriod('Yearly').getAttribute('aria-checked')).toBe('true')
@@ -181,7 +181,7 @@ describe('BuyPlanDialog changing the plan', () => {
   })
 
   it('emits the plan picked on Change plan', async () => {
-    const wrapper = openChange()
+    const wrapper = await openChange()
     await flushPromises()
 
     await click(getTile('100 GB'))
@@ -191,7 +191,7 @@ describe('BuyPlanDialog changing the plan', () => {
   })
 
   it('offers the current size on the other period', async () => {
-    const wrapper = openChange()
+    const wrapper = await openChange()
     await flushPromises()
 
     await click(getPeriod('Monthly'))
