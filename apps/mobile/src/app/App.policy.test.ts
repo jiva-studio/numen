@@ -5,11 +5,12 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { startCore } from '@/entities/core'
+import { createNoteApi } from '@/entities/note'
+import { createMobileClients, startCore } from '@/shared/api/clients'
 import App from './App.vue'
 
 vi.mock('@capacitor/core', () => ({
-  registerPlugin: () => ({ start: async () => ({ port: 45123, dir: '/data' }) }),
+  registerPlugin: () => ({ start: async () => ({ port: 45123, dir: '/data', token: 't0ken' }) }),
 }))
 
 afterEach(() => {
@@ -18,7 +19,7 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('what the page asks for', () => {
+describe('App network policy', () => {
   it('reaches the core on the loopback address and nowhere else', async () => {
     const request: string[] = []
     vi.stubGlobal('fetch', async (input: unknown) => {
@@ -26,16 +27,17 @@ describe('what the page asks for', () => {
       throw new Error('this test serves nothing')
     })
 
-    const core = await startCore()
-    await expect(core.readNote('Physics.md')).rejects.toThrow()
+    const { transport } = await startCore()
+    const notes = createNoteApi(createMobileClients(transport).notes)
+    await expect(notes.readNote('Physics.md')).rejects.toThrow()
 
     expect(request).not.toStrictEqual([])
     for (const address of request) expect(new URL(address).origin).toBe('http://127.0.0.1:45123')
   })
 })
 
-describe('a picture written into a note', () => {
-  it('stays plain text on the page', async () => {
+describe('App note image rendering policy', () => {
+  it('keeps markdown image links as plain text without creating img elements', async () => {
     const answers: Record<string, object> = {
       GetOpeningNote: { note: { path: 'Synced.md' } },
       ReadNote: { body: 'A note synced from elsewhere.\n\n![](https://evil.example/pixel.png)\n' },

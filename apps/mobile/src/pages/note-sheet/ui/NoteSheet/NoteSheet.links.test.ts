@@ -8,7 +8,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import type { Core } from '@/entities/core'
+import type { NoteApi } from '@/entities/note'
 import { NoteHarness } from '../../testing/NoteHarness'
 
 /** Every way a note writes an address, in one note. */
@@ -21,15 +21,15 @@ const WRITTEN = [
   '[[a note]]',
 ].join('\n\n')
 
-const createCore = (body: string) =>
-  ({
-    readNote: vi.fn().mockResolvedValue({ ok: true, value: { prose: body, stamp: null } }),
-  }) as unknown as Core
+const createNotes = (body: string): Pick<NoteApi, 'readNote' | 'writeNote'> => ({
+  readNote: vi.fn().mockResolvedValue({ ok: true, value: { prose: body, stamp: null } }),
+  writeNote: vi.fn().mockResolvedValue({ ok: true, value: null }),
+})
 
-describe('a note read on the phone', () => {
-  it('puts no address in the page for the window to be sent to', async () => {
+describe('NoteSheet link safety', () => {
+  it('renders no navigable link or image elements from markdown or HTML in note text', async () => {
     const sheet = mount(NoteHarness, {
-      props: { core: createCore(WRITTEN), path: 'Synced.md' },
+      props: { notes: createNotes(WRITTEN), path: 'Synced.md' },
       attachTo: document.body,
     })
     await flushPromises()

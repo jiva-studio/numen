@@ -1,13 +1,13 @@
-import { onMounted, ref, shallowRef, watch } from 'vue'
-import { createNoteEditor, startCore, type Core, type NoteEditor } from '@/entities/core'
+import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import type { NoteApi } from '@/entities/note'
+import { createNoteEditor, type NoteEditor } from '@/features/note-editor'
 import { formatError } from '@/shared/api/errors'
 
 /**
- * The core the page started and the note it opens on. A failure to start the core or to read the
- * opening note is reported as `errorMessage`.
+ * The opening note of the vault and the editor for the note currently being written.
+ * Reads the opening note once `getNotes()` returns a client; failures are reported as `errorMessage`.
  */
-export function useVault() {
-  const core = ref<Core | null>(null)
+export function useVault(getNotes: () => NoteApi | null) {
   const errorMessage = ref('')
 
   /** The note the vault opens on, and nothing while it has none. */
@@ -19,15 +19,34 @@ export function useVault() {
   /** The reading and the writing of the note being written. */
   const editor = shallowRef<NoteEditor | undefined>(undefined)
 
-  watch(editingPath, (path) => {
-    const started = core.value
-    if (started === null || path === null) {
+  let latestLoad = 0
+
+  watch(
+    getNotes,
+    async (notes) => {
+      if (notes === null) return
+      latestLoad += 1
+      const mine = latestLoad
+      try {
+        const path = await notes.getOpeningPath()
+        if (mine !== latestLoad) return
+        openingPath.value = path
+        editingPath.value = path
+      } catch (why) {
+        if (mine === latestLoad) errorMessage.value = formatError(why)
+      }
+    },
+    { immediate: true },
+  )
+
+  watch([getNotes, editingPath], ([notes, path]) => {
+    if (notes === null || path === null) {
       editor.value = undefined
       return
     }
     const isCurrent = (): boolean => editor.value === noteEditor
     const noteEditor: NoteEditor = createNoteEditor({
-      core: started,
+      notes,
       path,
       onError: (message) => {
         if (isCurrent()) errorMessage.value = message
@@ -40,16 +59,9 @@ export function useVault() {
     noteEditor.open()
   })
 
-  onMounted(async () => {
-    try {
-      const started = await startCore()
-      core.value = started
-      openingPath.value = await started.getOpeningPath()
-      editingPath.value = openingPath.value
-    } catch (why) {
-      errorMessage.value = formatError(why)
-    }
+  onBeforeUnmount(() => {
+    latestLoad += 1
   })
 
-  return { core, errorMessage, openingPath, editingPath, editor }
+  return { errorMessage, openingPath, editingPath, editor }
 }

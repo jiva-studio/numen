@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NOTE_ERROR_CODE, createBearerTransport } from '@numen/core-client'
 import { formatErrorCodeMessage } from '@numen/result'
+import { createMobileClients } from '@/shared/api/clients'
 import { createNoteApi } from './notes'
 
 /** The file a note was read from, as the wire writes it. */
@@ -18,7 +19,8 @@ function answerWith(answer: object) {
       headers: { 'content-type': 'application/json' },
     })
   })
-  const api = createNoteApi(createBearerTransport('http://127.0.0.1:1', 't0ken'))
+  const clients = createMobileClients(createBearerTransport('http://127.0.0.1:1', 't0ken'))
+  const api = createNoteApi(clients.notes)
   return { api, requests }
 }
 
@@ -26,23 +28,23 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('getting the opening note', () => {
-  it('gives the path of the opening note', async () => {
+describe('createNoteApi.getOpeningPath', () => {
+  it('returns the path of the opening note', async () => {
     const { api, requests } = answerWith({ note: { path: 'Physics.md' } })
 
     expect(await api.getOpeningPath()).toBe('Physics.md')
     expect(requests).toStrictEqual([{}])
   })
 
-  it('gives null when the vault has no opening note', async () => {
+  it('returns null when the vault has no opening note', async () => {
     const { api } = answerWith({})
 
     expect(await api.getOpeningPath()).toBeNull()
   })
 })
 
-describe('reading a note', () => {
-  it('gives the prose and the file it came out of', async () => {
+describe('createNoteApi.readNote', () => {
+  it('returns the prose and the file stamp', async () => {
     const { api, requests } = answerWith({ body: 'One line.\n', fileStat: FILE })
 
     expect(await api.readNote('Kept.md')).toStrictEqual({
@@ -52,7 +54,7 @@ describe('reading a note', () => {
     expect(requests).toStrictEqual([{ path: 'Kept.md' }])
   })
 
-  it('says why the core did not read it, in words', async () => {
+  it('formats a note error code as a message', async () => {
     const { api } = answerWith({ error: NOTE_ERROR_CODE.NOT_FOUND })
 
     const answer = await api.readNote('Gone.md')
@@ -65,8 +67,8 @@ describe('reading a note', () => {
   })
 })
 
-describe('writing a note', () => {
-  it('sends the prose with the version the caller read', async () => {
+describe('createNoteApi.writeNote', () => {
+  it('sends the prose with the read baseline', async () => {
     const { api, requests } = answerWith({})
 
     const answer = await api.writeNote('Kept.md', 'Two lines.\n', {
@@ -84,7 +86,7 @@ describe('writing a note', () => {
     ])
   })
 
-  it('sends no version for a note that was read without one', async () => {
+  it('omits baseline when null', async () => {
     const { api, requests } = answerWith({})
 
     await api.writeNote('Kept.md', 'Two lines.\n', null)
@@ -92,7 +94,7 @@ describe('writing a note', () => {
     expect(requests).toStrictEqual([{ path: 'Kept.md', body: 'Two lines.\n' }])
   })
 
-  it('says why the core did not write it, in words', async () => {
+  it('formats a write conflict error code as a message', async () => {
     const { api } = answerWith({ error: NOTE_ERROR_CODE.CONFLICT })
 
     expect(await api.writeNote('Kept.md', 'Two lines.\n', null)).toStrictEqual({

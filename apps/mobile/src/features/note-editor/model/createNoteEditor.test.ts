@@ -1,26 +1,26 @@
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import type { Core } from '../lib/core'
+import type { NoteApi } from '@/entities/note'
 import { createNoteEditor } from './createNoteEditor'
 
-describe('a note editor', () => {
-  it('writes nothing when Keep is pressed while the note is reading', async () => {
-    let finishRead: (answer: Awaited<ReturnType<Core['readNote']>>) => void = () => undefined
+describe('createNoteEditor', () => {
+  it('writes nothing when save is called while the note is still reading', async () => {
+    let finishRead: (answer: Awaited<ReturnType<NoteApi['readNote']>>) => void = () => undefined
     const writeNote = vi.fn().mockResolvedValue({ ok: true, value: null })
-    const core = {
+    const notes: Pick<NoteApi, 'readNote' | 'writeNote'> = {
       readNote: vi.fn(
         () =>
-          new Promise<Awaited<ReturnType<Core['readNote']>>>((resolve) => {
+          new Promise<Awaited<ReturnType<NoteApi['readNote']>>>((resolve) => {
             finishRead = resolve
           }),
       ),
       writeNote,
-    } as unknown as Core
+    }
     const onError = vi.fn()
     const onClose = vi.fn()
 
     const editor = createNoteEditor({
-      core,
+      notes,
       path: 'Important.md',
       onError,
       onClose,
@@ -42,15 +42,15 @@ describe('a note editor', () => {
   it('writes the edited text against the read baseline once reading finishes', async () => {
     const stamp = { path: 'Important.md', size: 8n, mtime: 1n }
     const writeNote = vi.fn().mockResolvedValue({ ok: true, value: null })
-    const core = {
+    const notes: Pick<NoteApi, 'readNote' | 'writeNote'> = {
       readNote: vi.fn().mockResolvedValue({ ok: true, value: { prose: 'Existing', stamp } }),
       writeNote,
-    } as unknown as Core
+    }
     const onError = vi.fn()
     const onClose = vi.fn()
 
     const editor = createNoteEditor({
-      core,
+      notes,
       path: 'Important.md',
       onError,
       onClose,

@@ -1,12 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
-import type { Core, FileRow } from '@/entities/core'
+import type { FileApi, FileRow } from '@/entities/file'
 import { useFileTree } from './useFileTree'
-
-const start = vi.hoisted(() => ({ startCore: vi.fn() }))
-
-vi.mock('@/entities/core', () => start)
 
 const guide: FileRow = {
   path: 'Books/Guide.pdf',
@@ -22,12 +18,21 @@ const list: FileRow = {
   isAbsent: false,
 }
 
-function mountTree(open: (path: string) => void = vi.fn()) {
+function createFilesStub(rows: FileRow[], overrides: Partial<FileApi> = {}) {
+  return {
+    listFiles: vi.fn(async (_path: string) => rows),
+    fetchFile: vi.fn(async () => ({ ok: true as const, value: null })),
+    dropDownload: vi.fn(async () => ({ ok: true as const, value: null })),
+    ...overrides,
+  }
+}
+
+function mountTree(files: FileApi, open: (path: string) => void = vi.fn()) {
   let tree!: ReturnType<typeof useFileTree>
   const wrapper = mount(
     defineComponent({
       setup() {
-        tree = useFileTree(open)
+        tree = useFileTree(files, open)
         return () => h('div')
       },
     }),
@@ -35,44 +40,22 @@ function mountTree(open: (path: string) => void = vi.fn()) {
   return { tree, wrapper, open }
 }
 
-function coreWith(
-  rows: FileRow[],
-  overrides: Partial<Pick<Core, 'listFiles' | 'fetchFile' | 'dropDownload'>> = {},
-) {
-  const core = {
-    listFiles: vi.fn(async (_path: string) => rows),
-    fetchFile: vi.fn(async () => ({ ok: true as const, value: null })),
-    dropDownload: vi.fn(async () => ({ ok: true as const, value: null })),
-    ...overrides,
-  }
-  start.startCore.mockResolvedValue(core)
-  return core
-}
-
-beforeEach(() => {
-  start.startCore.mockReset()
-})
-
 describe('useFileTree', () => {
-  it('starts with empty folder and error message and ignores actions before core starts', async () => {
-    start.startCore.mockImplementation(() => new Promise(() => undefined))
-    const { tree, wrapper } = mountTree()
+  it('starts with empty folder and error message before the initial listing resolves', async () => {
+    const files = createFilesStub([], {
+      listFiles: vi.fn(() => new Promise<FileRow[]>(() => undefined)),
+    })
+    const { tree, wrapper } = mountTree(files)
 
     expect(tree.folder.value).toBe('')
     expect(tree.errorMessage.value).toBe('')
-
-    await tree.show('Books')
-    await tree.tap({ ...guide, isDownloading: false })
-    await tree.dropDownload({ ...list, isDownloading: false })
-
     expect(tree.rows.value).toStrictEqual([])
-    expect(tree.errorMessage.value).toBe('')
     wrapper.unmount()
   })
 
   it('marks only the tapped row as downloading, clears prior error, and marks it present after fetch', async () => {
     let finishFetch: () => void = () => undefined
-    coreWith([list, guide], {
+    const files = createFilesStub([list, guide], {
       fetchFile: vi.fn(
         () =>
           new Promise<{ ok: true; value: null }>((resolve) => {
@@ -82,10 +65,9 @@ describe('useFileTree', () => {
       dropDownload: vi.fn(async () => ({ ok: false as const, error: 'unsent changes' })),
     })
     const open = vi.fn()
-    const { tree, wrapper } = mountTree(open)
+    const { tree, wrapper } = mountTree(files, open)
     await flushPromises()
 
-    // Produce an error first so download must clear it.
     await tree.dropDownload(tree.rows.value[0]!)
     expect(tree.errorMessage.value).toBe('unsent changes')
 
@@ -107,7 +89,7 @@ describe('useFileTree', () => {
 
   it('clears prior error message when dropDownload begins', async () => {
     let finishDrop: () => void = () => undefined
-    coreWith([list], {
+    const files = createFilesStub([list], {
       dropDownload: vi
         .fn()
         .mockResolvedValueOnce({ ok: false as const, error: 'first failure' })
@@ -118,7 +100,7 @@ describe('useFileTree', () => {
             }),
         ),
     })
-    const { tree, wrapper } = mountTree()
+    const { tree, wrapper } = mountTree(files)
     await flushPromises()
 
     await tree.dropDownload(tree.rows.value[0]!)
@@ -134,7 +116,7 @@ describe('useFileTree', () => {
   it('ignores rejection from a superseded show call', async () => {
     const rejections = new Map<string, (err: Error) => void>()
     const resolves = new Map<string, (rows: FileRow[]) => void>()
-    coreWith([list], {
+    const files = createFilesStub([list], {
       listFiles: vi.fn((path: string) => {
         if (path === '') return Promise.resolve([list])
         return new Promise<FileRow[]>((resolve, reject) => {
@@ -143,7 +125,7 @@ describe('useFileTree', () => {
         })
       }),
     })
-    const { tree, wrapper } = mountTree()
+    const { tree, wrapper } = mountTree(files)
     await flushPromises()
 
     const first = tree.show('Books')
@@ -161,7 +143,7 @@ describe('useFileTree', () => {
   it('ignores list rejection and download completion after unmount', async () => {
     let rejectShow: (err: Error) => void = () => undefined
     let finishFetch: () => void = () => undefined
-    coreWith([guide], {
+    const files = createFilesStub([guide], {
       listFiles: vi
         .fn()
         .mockResolvedValueOnce([guide])
@@ -179,7 +161,7 @@ describe('useFileTree', () => {
       ),
     })
     const open = vi.fn()
-    const { tree, wrapper } = mountTree(open)
+    const { tree, wrapper } = mountTree(files, open)
     await flushPromises()
 
     const showPromise = tree.show('Books')

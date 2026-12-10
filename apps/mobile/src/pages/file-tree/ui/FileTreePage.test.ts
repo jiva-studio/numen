@@ -1,17 +1,13 @@
 /**
- * What the person sees and does in the files of a vault on the phone: which files are not downloaded, what
- * a tap does to them, and what removing a download does.
+ * What the person sees and does in the files of a vault on the phone: which files are not
+ * downloaded, what a tap does to them, and what removing a download does.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import type { Core, FileRow } from '@/entities/core'
+import type { FileApi, FileRow } from '@/entities/file'
 import FileTreePage from './FileTreePage.vue'
 
 const NOT_DOWNLOADED = 'Not downloaded'
-
-const start = vi.hoisted(() => ({ startCore: vi.fn() }))
-
-vi.mock('@/entities/core', () => start)
 
 const guide: FileRow = {
   path: 'Books/Guide.pdf',
@@ -26,22 +22,20 @@ const list: FileRow = {
   isAbsent: false,
 }
 
-function coreWith(
+function createFilesStub(
   rows: FileRow[],
-  answers: Partial<Pick<Core, 'fetchFile' | 'dropDownload'>> = {},
+  answers: Partial<Pick<FileApi, 'fetchFile' | 'dropDownload'>> = {},
 ) {
-  const core = {
+  return {
     listFiles: vi.fn(async (_path: string) => rows),
     fetchFile: vi.fn(async () => ({ ok: true as const, value: null })),
     dropDownload: vi.fn(async () => ({ ok: true as const, value: null })),
     ...answers,
   }
-  start.startCore.mockResolvedValue(core)
-  return core
 }
 
-async function showFiles() {
-  const page = mount(FileTreePage)
+async function showFiles(files: FileApi) {
+  const page = mount(FileTreePage, { props: { files } })
   await flushPromises()
   return page
 }
@@ -49,14 +43,9 @@ async function showFiles() {
 const rowOf = (page: Awaited<ReturnType<typeof showFiles>>, name: string) =>
   page.findAll('[data-testid="file-row"]').find((row) => row.text().includes(name))
 
-beforeEach(() => {
-  start.startCore.mockReset()
-})
-
-describe('the files of the vault', () => {
-  it('lists every file and marks the one that is not downloaded in words', async () => {
-    coreWith([list, guide])
-    const page = await showFiles()
+describe('FileTreePage listing', () => {
+  it('lists every file and marks absent files as not downloaded', async () => {
+    const page = await showFiles(createFilesStub([list, guide]))
 
     expect(page.findAll('[data-testid="file-row"]')).toHaveLength(2)
     expect(rowOf(page, 'Guide.pdf')?.text()).toContain(NOT_DOWNLOADED)
@@ -64,32 +53,32 @@ describe('the files of the vault', () => {
   })
 })
 
-describe('tapping a file', () => {
-  it('opens a downloaded file without downloading anything', async () => {
-    const core = coreWith([list, guide])
-    const page = await showFiles()
+describe('FileTreePage tapping a file', () => {
+  it('opens a downloaded file without calling fetchFile', async () => {
+    const files = createFilesStub([list, guide])
+    const page = await showFiles(files)
 
     await rowOf(page, 'Shopping list.md')?.get('[data-testid="row-tap"]').trigger('click')
     await flushPromises()
 
-    expect(core.fetchFile).not.toHaveBeenCalled()
+    expect(files.fetchFile).not.toHaveBeenCalled()
     expect(page.emitted('open')).toStrictEqual([['Shopping list.md']])
   })
 
-  it('downloads a file that is not downloaded and opens it once it is there', async () => {
-    const core = coreWith([guide])
-    const page = await showFiles()
+  it('downloads an absent file and emits open once it finishes', async () => {
+    const files = createFilesStub([guide])
+    const page = await showFiles(files)
 
     await rowOf(page, 'Guide.pdf')?.get('[data-testid="row-tap"]').trigger('click')
     await flushPromises()
 
-    expect(core.fetchFile).toHaveBeenCalledExactlyOnceWith('Books/Guide.pdf')
+    expect(files.fetchFile).toHaveBeenCalledExactlyOnceWith('Books/Guide.pdf')
     expect(page.emitted('open')).toStrictEqual([['Books/Guide.pdf']])
   })
 
-  it('shows that the file is downloading until the download ends and opens nothing before', async () => {
+  it('shows downloading state until fetchFile settles and emits open only after', async () => {
     let finish: () => void = () => undefined
-    const core = coreWith([guide], {
+    const files = createFilesStub([guide], {
       fetchFile: vi.fn(
         () =>
           new Promise<{ ok: true; value: null }>((resolve) => {
@@ -97,7 +86,7 @@ describe('tapping a file', () => {
           }),
       ),
     })
-    const page = await showFiles()
+    const page = await showFiles(files)
 
     await rowOf(page, 'Guide.pdf')?.get('[data-testid="row-tap"]').trigger('click')
 
@@ -105,30 +94,30 @@ describe('tapping a file', () => {
     expect(page.emitted('open')).toBeUndefined()
     finish()
     await flushPromises()
-    expect(core.fetchFile).toHaveBeenCalledTimes(1)
+    expect(files.fetchFile).toHaveBeenCalledTimes(1)
     expect(page.emitted('open')).toHaveLength(1)
   })
 
-  it('downloads once for two taps on the same file', async () => {
-    const core = coreWith([guide], {
+  it('ignores a second tap while a download is already in flight', async () => {
+    const files = createFilesStub([guide], {
       fetchFile: vi.fn(() => new Promise<{ ok: true; value: null }>(() => undefined)),
     })
-    const page = await showFiles()
+    const page = await showFiles(files)
 
     await rowOf(page, 'Guide.pdf')?.get('[data-testid="row-tap"]').trigger('click')
     await rowOf(page, 'Guide.pdf')?.get('[data-testid="row-tap"]').trigger('click')
 
-    expect(core.fetchFile).toHaveBeenCalledTimes(1)
+    expect(files.fetchFile).toHaveBeenCalledTimes(1)
   })
 
-  it('warns in words and opens nothing when the download fails', async () => {
-    coreWith([guide], {
+  it('shows the error message and does not emit open when fetchFile returns a failure', async () => {
+    const files = createFilesStub([guide], {
       fetchFile: vi.fn(async () => ({
         ok: false as const,
         error: 'Could not reach the sync server',
       })),
     })
-    const page = await showFiles()
+    const page = await showFiles(files)
 
     await rowOf(page, 'Guide.pdf')?.get('[data-testid="row-tap"]').trigger('click')
     await flushPromises()
@@ -139,10 +128,9 @@ describe('tapping a file', () => {
   })
 })
 
-describe('removing the download of a file', () => {
-  it('is offered for a downloaded file and not for one that is not downloaded', async () => {
-    coreWith([list, guide])
-    const page = await showFiles()
+describe('FileTreePage removing a download', () => {
+  it('shows the remove button only for downloaded files', async () => {
+    const page = await showFiles(createFilesStub([list, guide]))
 
     expect(rowOf(page, 'Shopping list.md')?.find('[data-testid="drop-download"]').exists()).toBe(
       true,
@@ -150,26 +138,26 @@ describe('removing the download of a file', () => {
     expect(rowOf(page, 'Guide.pdf')?.find('[data-testid="drop-download"]').exists()).toBe(false)
   })
 
-  it('turns the row to not downloaded', async () => {
-    const core = coreWith([list])
-    const page = await showFiles()
+  it('marks the row not downloaded after dropDownload succeeds', async () => {
+    const files = createFilesStub([list])
+    const page = await showFiles(files)
 
     await rowOf(page, 'Shopping list.md')?.find('[data-testid="drop-download"]').trigger('click')
     await flushPromises()
 
-    expect(core.dropDownload).toHaveBeenCalledExactlyOnceWith('Shopping list.md')
+    expect(files.dropDownload).toHaveBeenCalledExactlyOnceWith('Shopping list.md')
     expect(rowOf(page, 'Shopping list.md')?.text()).toContain(NOT_DOWNLOADED)
     expect(page.emitted('open')).toBeUndefined()
   })
 
-  it('warns in words and keeps the row downloaded when the file has changes that are not sent', async () => {
-    coreWith([list], {
+  it('shows the error message and keeps the row downloaded when dropDownload refuses', async () => {
+    const files = createFilesStub([list], {
       dropDownload: vi.fn(async () => ({
         ok: false as const,
         error: 'The file has changes that are not sent',
       })),
     })
-    const page = await showFiles()
+    const page = await showFiles(files)
 
     await rowOf(page, 'Shopping list.md')?.find('[data-testid="drop-download"]').trigger('click')
     await flushPromises()
@@ -181,10 +169,12 @@ describe('removing the download of a file', () => {
   })
 })
 
-describe('a failure that is thrown', () => {
-  it('stops showing a download that threw and shows why', async () => {
-    coreWith([guide], { fetchFile: vi.fn(() => Promise.reject(new Error('the link broke'))) })
-    const page = await showFiles()
+describe('FileTreePage thrown rejections', () => {
+  it('clears downloading state and shows an error when fetchFile rejects', async () => {
+    const files = createFilesStub([guide], {
+      fetchFile: vi.fn(() => Promise.reject(new Error('the link broke'))),
+    })
+    const page = await showFiles(files)
 
     await rowOf(page, 'Guide.pdf')?.get('[data-testid="row-tap"]').trigger('click')
     await flushPromises()
@@ -195,9 +185,11 @@ describe('a failure that is thrown', () => {
     expect(page.emitted('open')).toBeUndefined()
   })
 
-  it('shows why a removal of a download threw and keeps the row downloaded', async () => {
-    coreWith([list], { dropDownload: vi.fn(() => Promise.reject(new Error('the link broke'))) })
-    const page = await showFiles()
+  it('shows an error and keeps the row downloaded when dropDownload rejects', async () => {
+    const files = createFilesStub([list], {
+      dropDownload: vi.fn(() => Promise.reject(new Error('the link broke'))),
+    })
+    const page = await showFiles(files)
 
     await rowOf(page, 'Shopping list.md')?.find('[data-testid="drop-download"]').trigger('click')
     await flushPromises()
@@ -207,7 +199,7 @@ describe('a failure that is thrown', () => {
   })
 })
 
-describe('moving between folders', () => {
+describe('FileTreePage folder navigation', () => {
   const books: FileRow = { path: 'Books', name: 'Books', isFolder: true, isAbsent: false }
   const notes: FileRow = { path: 'Notes', name: 'Notes', isFolder: true, isAbsent: false }
   const inBooks: FileRow = {
@@ -223,15 +215,15 @@ describe('moving between folders', () => {
     isAbsent: false,
   }
 
-  it('shows the folder the person tapped last when the answers come in the other order', async () => {
+  it('displays the last tapped folder when listFiles responses arrive out of order', async () => {
     const answers = new Map<string, (rows: FileRow[]) => void>()
-    const core = coreWith([books, notes])
-    core.listFiles.mockImplementation((path: string) =>
+    const files = createFilesStub([books, notes])
+    files.listFiles.mockImplementation((path: string) =>
       path === ''
         ? Promise.resolve([books, notes])
         : new Promise<FileRow[]>((resolve) => answers.set(path, resolve)),
     )
-    const page = await showFiles()
+    const page = await showFiles(files)
 
     await rowOf(page, 'Books')?.get('[data-testid="row-tap"]').trigger('click')
     await rowOf(page, 'Notes')?.get('[data-testid="row-tap"]').trigger('click')
@@ -245,12 +237,12 @@ describe('moving between folders', () => {
     ).toStrictEqual(['Diary.md'])
   })
 
-  it('clears the warning when a folder shows', async () => {
-    const core = coreWith([books])
-    core.listFiles.mockImplementationOnce(() => Promise.resolve([books]))
-    core.listFiles.mockImplementationOnce(() => Promise.reject(new Error('the link broke')))
-    core.listFiles.mockImplementationOnce(() => Promise.resolve([inBooks]))
-    const page = await showFiles()
+  it('clears the error alert when a subsequent folder listing succeeds', async () => {
+    const files = createFilesStub([books])
+    files.listFiles.mockImplementationOnce(() => Promise.resolve([books]))
+    files.listFiles.mockImplementationOnce(() => Promise.reject(new Error('the link broke')))
+    files.listFiles.mockImplementationOnce(() => Promise.resolve([inBooks]))
+    const page = await showFiles(files)
 
     await rowOf(page, 'Books')?.get('[data-testid="row-tap"]').trigger('click')
     await flushPromises()
@@ -261,11 +253,13 @@ describe('moving between folders', () => {
     expect(page.find('[data-testid="error"]').exists()).toBe(false)
   })
 
-  it('draws nothing from a list that arrives after the page is unmounted', async () => {
+  it('renders nothing from a listing that resolves after unmount', async () => {
     let answer: (rows: FileRow[]) => void = () => undefined
-    const core = coreWith([books])
-    core.listFiles.mockImplementation(() => new Promise<FileRow[]>((resolve) => (answer = resolve)))
-    const page = mount(FileTreePage)
+    const files = createFilesStub([books])
+    files.listFiles.mockImplementation(
+      () => new Promise<FileRow[]>((resolve) => (answer = resolve)),
+    )
+    const page = mount(FileTreePage, { props: { files } })
     await flushPromises()
     page.unmount()
     answer([inBooks])
