@@ -199,8 +199,8 @@ func (u *Keep) getFailure() error {
 }
 
 func (u *Keep) isReplaced(failed string) bool {
-	held := u.deps.SignIn.GetToken()
-	return held != "" && held != failed
+	token := u.deps.SignIn.GetToken()
+	return token != "" && token != failed
 }
 
 func (u *Keep) wakeOnRefusal(failed string) {
