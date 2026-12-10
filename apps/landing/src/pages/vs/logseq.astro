@@ -1,0 +1,226 @@
+---
+/**
+ * Plain-English comparison between Numen and Logseq for researchers,
+ * students, writers, and knowledge workers.
+ */
+import Page from '../../layouts/Page.astro'
+import SiteHeader from '../../components/page/SiteHeader.astro'
+import SiteFooter from '../../components/page/SiteFooter.astro'
+import '../../styles/blog.css'
+
+const title = 'Numen vs. Logseq | numen'
+const description =
+  'Numen and Logseq compared: Markdown documents vs. a bullet outliner, file vs. database storage, PDF and recording search, and sync.'
+---
+
+<Page title={title} description={description}>
+  <SiteHeader sub="Compare" />
+
+  <main class="blog-page">
+    <div class="blog-wrap">
+      <article>
+        <header class="blog-article__head">
+          <h1 class="blog-article__title">Numen vs. Logseq</h1>
+          <p class="blog-article__desc">
+            Both are free, open-source apps that work offline. They differ in how you write (whole
+            documents vs. nested bullets), how notes are stored, and what they do with scanned books
+            and recordings.
+          </p>
+          <div class="blog-article__meta">
+            <span>Last verified: December 2026</span>
+            <span class="blog-article__sep" aria-hidden="true">·</span>
+            <span>Logseq vs. Numen</span>
+          </div>
+        </header>
+
+        <div class="blog-prose">
+          <p>
+            Since both apps are open source and local, the choice comes down to how you think and
+            what you work with. Logseq is built around daily journals, nested bullets, and block
+            references. Numen is built around whole Markdown documents, a map of one note and its
+            neighbors, and readers for PDFs, books, and recordings.
+          </p>
+
+          <h2>At a glance</h2>
+
+          <table class="blog-compare">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>Numen</th>
+                <th>Logseq</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Price &amp; license</strong></td>
+                <td>Free. Open source (AGPL-3.0).</td>
+                <td>Free. Open source (AGPL-3.0).</td>
+              </tr>
+              <tr>
+                <td><strong>Where notes live</strong></td>
+                <td>Markdown files in folders on your computer.</td>
+                <td>
+                  File graphs keep Markdown or Org files. The newer DB version, in beta, keeps each
+                  graph in a SQLite database.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Writing style</strong></td>
+                <td>Whole Markdown documents: essays, reading notes, long drafts.</td>
+                <td>
+                  An outliner: every line is a block you can fold, indent, reference, and embed
+                  elsewhere. Daily journals by default.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Connections &amp; views</strong></td>
+                <td>
+                  The plex: one note and its neighbors, with parents above, children below, and
+                  links across the hierarchy to the side. Saved Searches re-run as the vault
+                  changes.
+                </td>
+                <td>
+                  Linked references under each page, a graph of the whole library, and queries.
+                  File graphs also have whiteboards.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>PDFs, books &amp; audio</strong></td>
+                <td>
+                  Built-in readers for PDF and EPUB, text recognition for scanned pages, and
+                  transcription of recordings, all on your computer. A search result opens the book
+                  at the page or plays the recording from the matching moment.
+                </td>
+                <td>Built-in PDF reader with highlights that link back into your notes.</td>
+              </tr>
+              <tr>
+                <td><strong>AI assistant</strong></td>
+                <td>
+                  Built in. Runs through a connection you add: a cloud provider or a model on your
+                  own computer, such as Ollama.
+                </td>
+                <td>Not built in. Community plugins add one.</td>
+              </tr>
+              <tr>
+                <td><strong>Sync &amp; platforms</strong></td>
+                <td>
+                  Any folder sync tool, or <a href="/sync">Numen Sync</a> (end-to-end encrypted,
+                  paid). macOS, Windows, and Linux.
+                </td>
+                <td>
+                  File graphs: any folder sync tool, or Logseq Sync for monthly Open Collective
+                  backers. DB graphs (beta): Logseq's own Real Time Collaboration. Desktop, iOS, and
+                  Android.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h2>When Logseq is the better choice</h2>
+
+          <ul>
+            <li>
+              <strong>You think in bullets and daily journals.</strong> If your day starts on a blank
+              journal page where you jot tasks, meeting notes, and links without naming files,
+              Logseq fits from the first minute.
+            </li>
+            <li>
+              <strong>You reuse single blocks.</strong> Logseq can reference or embed one bullet in
+              another page and keep both in step. Numen links whole notes and headings, not single
+              blocks.
+            </li>
+            <li>
+              <strong>You annotate digital PDFs.</strong> Logseq's highlights become blocks you can
+              reference from any page.
+            </li>
+            <li>
+              <strong>You track tasks in your notes.</strong> TODO and DONE markers, scheduled and
+              deadline dates, and queries over them are part of the outliner.
+            </li>
+            <li>
+              <strong>You use Org mode or want plugins and themes.</strong> File graphs read Org
+              files, and plugins add features and themes.
+            </li>
+            <li>
+              <strong>You capture on your phone.</strong> Logseq has iOS and Android apps. Numen
+              runs on macOS, Windows, and Linux.
+            </li>
+          </ul>
+
+          <h2>When Numen is a better fit</h2>
+
+          <ul>
+            <li>
+              <strong>You want Markdown files to stay the store.</strong> Logseq file graphs keep
+              Markdown files; the DB version (beta) keeps each graph in a SQLite database. Numen
+              keeps each note as a Markdown file in your folders, so any app can open, edit, or back
+              it up.
+            </li>
+            <li>
+              <strong>You write paragraphs, not bullet trees.</strong> An article, a thesis chapter,
+              or a book summary reads better as a document than as deeply indented bullets.
+            </li>
+            <li>
+              <strong>You work with scanned books and recorded lectures.</strong> Numen recognizes
+              text in scanned pages and transcribes recordings on your computer, then searches them
+              with your notes by words and by meaning.
+            </li>
+            <li>
+              <strong>The whole-library graph stopped helping.</strong> The plex shows only the
+              current note and its neighbors, so the picture does not grow with the library.
+            </li>
+          </ul>
+
+          <h2>Everyday differences</h2>
+
+          <p>
+            In Logseq, in file graphs and DB graphs alike, every line is a block; in Numen each note
+            is a whole document. To find a sentence in lectures you have already recorded, Numen
+            transcribes them on your computer and searches the transcripts with your notes, and a
+            result plays the recording from that moment. Logseq does not transcribe recordings.
+          </p>
+
+          <h2>See how Numen works in practice</h2>
+
+          <ul>
+            <li>
+              <a href="/blog/stop-building-a-note-graveyard">
+                Why note vaults become graveyards, and how Saved Searches help
+              </a>
+            </li>
+            <li>
+              <a href="/blog/search-hundreds-of-pdfs-and-lectures-locally">
+                Searching scanned PDFs, books, and lectures offline
+              </a>
+            </li>
+            <li>
+              <a href="/blog/turn-two-hour-lectures-into-notes-offline">
+                Turning two-hour lectures into notes offline
+              </a>
+            </li>
+            <li>
+              <a href="/blog/verify-ai-research-citations">
+                Using an AI agent over your own library
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <footer class="blog-article__foot">
+          <a class="blog-back" href="/vs/anytype">Next: Numen vs. Anytype →</a>
+          <a class="blog-back" href="/sync">Numen Sync →</a>
+          <a class="blog-back" href="/#get">Download Numen →</a>
+        </footer>
+      </article>
+    </div>
+  </main>
+
+  <SiteFooter />
+
+  <script>
+    import { initSiteControls } from '../../scripts/site-controls'
+
+    initSiteControls()
+  </script>
+</Page>

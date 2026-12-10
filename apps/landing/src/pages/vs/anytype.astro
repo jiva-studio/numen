@@ -1,0 +1,205 @@
+---
+/**
+ * Plain-English comparison between Numen and Anytype for researchers,
+ * students, writers, and knowledge workers.
+ */
+import Page from '../../layouts/Page.astro'
+import SiteHeader from '../../components/page/SiteHeader.astro'
+import SiteFooter from '../../components/page/SiteFooter.astro'
+import '../../styles/blog.css'
+
+const title = 'Numen vs. Anytype | numen'
+const description =
+  'Numen and Anytype compared: Markdown files vs. an encrypted object database, custom types vs. readers for PDFs and recordings, and sync.'
+---
+
+<Page title={title} description={description}>
+  <SiteHeader sub="Compare" />
+
+  <main class="blog-page">
+    <div class="blog-wrap">
+      <article>
+        <header class="blog-article__head">
+          <h1 class="blog-article__title">Numen vs. Anytype</h1>
+          <p class="blog-article__desc">
+            Both apps keep your data on your own devices and work offline. They differ in how notes
+            are stored, how you organize them, and which research tools are built in.
+          </p>
+          <div class="blog-article__meta">
+            <span>Last verified: December 2026</span>
+            <span class="blog-article__sep" aria-hidden="true">·</span>
+            <span>Anytype vs. Numen</span>
+          </div>
+        </header>
+
+        <div class="blog-prose">
+          <p>
+            Anytype works like a private, encrypted personal database where you define types for
+            books, tasks, people, and projects. Numen keeps notes as Markdown files in ordinary
+            folders and is built around reading, searching, and connecting ideas across books,
+            scanned PDFs, and recordings.
+          </p>
+
+          <h2>At a glance</h2>
+
+          <table class="blog-compare">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>Numen</th>
+                <th>Anytype</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Price &amp; license</strong></td>
+                <td>Free for personal and commercial use. Open source (AGPL-3.0).</td>
+                <td>Free apps under a source-available license. Paid plans add remote storage.</td>
+              </tr>
+              <tr>
+                <td><strong>Where notes live</strong></td>
+                <td>Markdown files in folders on your computer. Any text editor can open them.</td>
+                <td>
+                  Anytype's own encrypted local database. Pages export to Markdown, but the live
+                  notes are not files other apps can open.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Organization</strong></td>
+                <td>
+                  The plex: one note and its neighbors, with parents above, children below, and
+                  links across the hierarchy to the side. Saved Searches re-run as the vault
+                  changes.
+                </td>
+                <td>
+                  Object types with their own fields (books, tasks, projects, people), queries and
+                  collections shown in grid, list, gallery, or kanban views, and a graph.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>PDFs, books &amp; audio</strong></td>
+                <td>
+                  Built-in readers for PDF and EPUB, text recognition for scanned pages, and
+                  transcription of recordings, all on your computer. A search result opens the book
+                  at the page or plays the recording from the matching moment.
+                </td>
+                <td>Files are stored as attachments.</td>
+              </tr>
+              <tr>
+                <td><strong>Sync &amp; platforms</strong></td>
+                <td>
+                  Any folder sync tool, or <a href="/sync">Numen Sync</a> (end-to-end encrypted,
+                  paid, no email or password to sign in). macOS, Windows, and Linux.
+                </td>
+                <td>
+                  Encrypted sync through Anytype's network, with a free storage allowance and paid
+                  plans for more. Devices on the same local network can sync directly. Desktop, iOS,
+                  and Android.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h2>When Anytype is the better choice</h2>
+
+          <ul>
+            <li>
+              <strong>You want structured objects.</strong> If you like cards for books, recipes,
+              contacts, and projects, each with its own fields, Anytype gives you that database
+              model offline. Numen notes are documents with frontmatter, not typed records.
+            </li>
+            <li>
+              <strong>You want table and board views.</strong> Queries and collections show the same
+              objects as a grid, a kanban board, a gallery, or a list. Numen has no table or board
+              view of notes.
+            </li>
+            <li>
+              <strong>You want sync with no third party at all.</strong> Anytype can sync devices
+              directly over a local network, and it can run local-only or against a sync node you
+              host yourself.
+            </li>
+            <li>
+              <strong>You share spaces with other people.</strong> Anytype has shared spaces for
+              working with others. Numen is built for one person.
+            </li>
+            <li>
+              <strong>You use it every day on your phone.</strong> Anytype has iOS and Android apps.
+              Numen runs on macOS, Windows, and Linux.
+            </li>
+          </ul>
+
+          <h2>When Numen is a better fit</h2>
+
+          <ul>
+            <li>
+              <strong>You want your notes as plain files.</strong> Every note is a Markdown file in
+              your folders. Other apps can read and edit it, and backups need no export step.
+            </li>
+            <li>
+              <strong>You want an OSI-approved open-source license.</strong> Numen is published under
+              AGPL-3.0.
+            </li>
+            <li>
+              <strong>Your work revolves around PDFs, EPUBs, and recordings.</strong> Numen
+              recognizes text in scanned pages and transcribes recordings on your computer, then
+              searches them with your notes by words and by meaning.
+            </li>
+            <li>
+              <strong>You want an AI assistant over your library.</strong> Numen's assistant reads
+              your notes and documents through a connection you add, including a model on your own
+              computer.
+            </li>
+          </ul>
+
+          <h2>Everyday differences</h2>
+
+          <p>
+            In Anytype, a book can be a record with Author and Status fields. In Numen, you can open
+            the book and search its text alongside your notes. To find a sentence in lectures you
+            have already recorded, Numen transcribes them on your computer and searches the
+            transcripts; in Anytype the recordings stay attachments.
+          </p>
+
+          <h2>See how Numen works in practice</h2>
+
+          <ul>
+            <li>
+              <a href="/blog/search-hundreds-of-pdfs-and-lectures-locally">
+                Searching scanned PDFs, books, and lectures offline
+              </a>
+            </li>
+            <li>
+              <a href="/blog/stop-building-a-note-graveyard">
+                Why note vaults become graveyards, and how Saved Searches help
+              </a>
+            </li>
+            <li>
+              <a href="/blog/turn-two-hour-lectures-into-notes-offline">
+                Turning two-hour lectures into notes offline
+              </a>
+            </li>
+            <li>
+              <a href="/blog/verify-ai-research-citations">
+                Using an AI agent over your own library
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <footer class="blog-article__foot">
+          <a class="blog-back" href="/vs/obsidian">Next: Numen vs. Obsidian →</a>
+          <a class="blog-back" href="/sync">Numen Sync →</a>
+          <a class="blog-back" href="/#get">Download Numen →</a>
+        </footer>
+      </article>
+    </div>
+  </main>
+
+  <SiteFooter />
+
+  <script>
+    import { initSiteControls } from '../../scripts/site-controls'
+
+    initSiteControls()
+  </script>
+</Page>

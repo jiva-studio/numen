@@ -1,0 +1,255 @@
+---
+/**
+ * Practical comparison between Numen and Obsidian for everyday users:
+ * file ownership, built-in research tools, syntax support, and sync.
+ */
+import Page from '../../layouts/Page.astro'
+import SiteHeader from '../../components/page/SiteHeader.astro'
+import SiteFooter from '../../components/page/SiteFooter.astro'
+import '../../styles/blog.css'
+
+const title = 'Numen vs. Obsidian | numen'
+const description =
+  'Numen and Obsidian compared: Markdown files in your own folders, built-in search over PDFs and recordings, Obsidian syntax support, and sync.'
+---
+
+<Page title={title} description={description}>
+  <SiteHeader sub="Compare" />
+
+  <main class="blog-page">
+    <div class="blog-wrap">
+      <article>
+        <header class="blog-article__head">
+          <h1 class="blog-article__title">Numen vs. Obsidian</h1>
+          <p class="blog-article__desc">
+            Both apps keep your notes as Markdown files in folders on your computer. They differ in
+            what is built in, which Markdown extensions they render, and how they show the links
+            between notes.
+          </p>
+          <div class="blog-article__meta">
+            <span>Last verified: December 2026</span>
+            <span class="blog-article__sep" aria-hidden="true">·</span>
+            <span>Obsidian vs. Numen</span>
+          </div>
+        </header>
+
+        <div class="blog-prose">
+          <p>
+            Obsidian showed that a folder of plain Markdown files can hold a serious personal
+            library. Numen starts from the same place: no account, works offline, and the files stay
+            readable in any text editor. Numen can open an existing Obsidian vault in place, and both
+            apps can work on the same folder. The choice is mostly between assembling your setup from
+            community plugins and using an app where reading, search, transcription, and the link
+            map are built in.
+          </p>
+
+          <h2>At a glance</h2>
+
+          <table class="blog-compare">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>Numen</th>
+                <th>Obsidian</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Price &amp; license</strong></td>
+                <td>Free for personal and commercial use. Open source (AGPL-3.0).</td>
+                <td>Free for personal and commercial use. Closed source.</td>
+              </tr>
+              <tr>
+                <td><strong>Your files</strong></td>
+                <td>Markdown files in folders on your computer. No account; works offline.</td>
+                <td>Markdown files in folders on your computer. No account; works offline.</td>
+              </tr>
+              <tr>
+                <td><strong>Markdown</strong></td>
+                <td>
+                  CommonMark and GitHub-flavored Markdown. Obsidian extensions such as embeds,
+                  callouts, and math show as plain text.
+                </td>
+                <td>
+                  CommonMark plus its own extensions: embeds, callouts, math, Mermaid, highlights,
+                  comments, footnotes, block references.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Connecting notes</strong></td>
+                <td>
+                  The plex: one note and its neighbors, with parents above, children below, and
+                  links across the hierarchy to the side. Saved Searches re-run as the vault
+                  changes.
+                </td>
+                <td>
+                  Free-form links, a graph of the whole vault, and Canvas for spatial boards.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>PDFs, books &amp; audio</strong></td>
+                <td>
+                  Built-in readers for PDF and EPUB, text recognition for scanned pages, and
+                  transcription of recordings, all on your computer. A search result opens the book
+                  at the page or plays the recording from the matching moment.
+                </td>
+                <td>
+                  PDF viewing built in. Text recognition for scans, transcription, and EPUB reading
+                  come from community plugins or other apps.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>AI assistant</strong></td>
+                <td>
+                  Built in. Runs through a connection you add: a cloud provider or a model on your
+                  own computer, such as Ollama.
+                </td>
+                <td>Not built in. Community plugins add one.</td>
+              </tr>
+              <tr>
+                <td><strong>Sync</strong></td>
+                <td>
+                  Any folder sync tool you already use, or <a href="/sync">Numen Sync</a>:
+                  end-to-end encrypted, paid, and it signs you in without an email or password.
+                </td>
+                <td>
+                  Any folder sync tool, or Obsidian Sync with an account: Standard has 1 GB in total
+                  and 5 MB per file; Plus has 10 GB to 100 GB and 200 MB per file.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Platforms</strong></td>
+                <td>macOS, Windows, and Linux.</td>
+                <td>macOS, Windows, Linux, iOS, and Android.</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h2>When Obsidian is the better choice</h2>
+
+          <ul>
+            <li>
+              <strong>You depend on community plugins.</strong> Obsidian has a large plugin
+              ecosystem: calendars, task lists, Dataview queries, Excalidraw drawings, and imports
+              from Zotero, Readwise, and Kindle. Numen does not run Obsidian plugins.
+            </li>
+            <li>
+              <strong>Your notes use Obsidian syntax.</strong> Embeds, callouts, math, and Mermaid
+              diagrams render in Obsidian. In Numen they stay as the text you typed.
+            </li>
+            <li>
+              <strong>You want a free-form whiteboard.</strong> Obsidian Canvas places notes, images,
+              and cards anywhere on an open board. Numen's plex is arranged around one note at a
+              time.
+            </li>
+            <li>
+              <strong>You write on your phone.</strong> Obsidian has iOS and Android apps. Numen runs
+              on macOS, Windows, and Linux.
+            </li>
+          </ul>
+
+          <h2>When Numen is a better fit</h2>
+
+          <ul>
+            <li>
+              <strong>You want research tools without assembling plugins.</strong> PDF and EPUB
+              reading, text recognition for scans, transcription, search by meaning, Saved Searches,
+              and an AI assistant ship with the app and share one search.
+            </li>
+            <li>
+              <strong>Your library holds scanned books and recorded lectures.</strong> Their text is
+              produced on your computer and searched together with your notes.
+            </li>
+            <li>
+              <strong>The whole-vault graph stopped helping.</strong> The plex shows only the current
+              note and the notes one link away, so the picture does not grow with the vault.
+            </li>
+            <li>
+              <strong>You sync books and recordings.</strong> Obsidian Sync Standard limits files to
+              5 MB, which rules out many PDF books and lecture recordings. Numen works with any
+              folder sync tool, and Numen Sync encrypts the files on your computer before they
+              leave it.
+            </li>
+            <li>
+              <strong>You want open source.</strong> Numen's code is published under AGPL-3.0.
+            </li>
+          </ul>
+
+          <h2>Obsidian syntax Numen shows as plain text</h2>
+
+          <p>
+            Numen renders CommonMark and GitHub-flavored Markdown: headings, lists, quotes, code
+            blocks, tables, emphasis, links, and images. Wikilinks such as
+            <code>[[Note]]</code>, <code>[[Note|alias]]</code>, and <code>[[Note#Heading]]</code>
+            resolve as in Obsidian. The following are kept in the file unchanged but are not
+            rendered or used:
+          </p>
+
+          <ul>
+            <li>Embeds (<code>![[Note]]</code>, <code>![[image.png]]</code>) show as a link with a leading <code>!</code>.</li>
+            <li>Callouts (<code>&gt; [!note]</code>) show as ordinary quotes.</li>
+            <li>Math, Mermaid diagrams, highlights (<code>==text==</code>), comments (<code>%% … %%</code>), and footnotes stay as plain text.</li>
+            <li>Block references (<code>[[Note#^id]]</code>) open the note but do not jump to the block.</li>
+            <li>
+              <code>aliases:</code> and <code>title:</code> are not used to resolve links. A link
+              resolves as an exact path from the vault root, then as a path relative to the linking
+              note's folder, then by file name (the nearest file if several share the name).
+            </li>
+            <li>Inline <code>#tags</code> in the body are not read; only <code>tags:</code> in frontmatter counts.</li>
+          </ul>
+
+          <p>
+            The step-by-step guide
+            <a href="/blog/moving-from-obsidian-to-numen">Moving from Obsidian to Numen</a> covers
+            opening a vault, what carries over, and running both apps on one folder.
+          </p>
+
+          <h2>Everyday differences</h2>
+
+          <p>
+            To find a sentence in lectures you have already recorded, Numen transcribes them on your
+            computer and searches the transcripts with your notes and books; a result plays the
+            recording from that moment. In Obsidian that takes community plugins or another app.
+          </p>
+
+          <h2>See how Numen works in practice</h2>
+
+          <ul>
+            <li>
+              <a href="/blog/moving-from-obsidian-to-numen">Moving from Obsidian to Numen</a>
+            </li>
+            <li>
+              <a href="/blog/search-hundreds-of-pdfs-and-lectures-locally">
+                Searching scanned PDFs, books, and lectures offline
+              </a>
+            </li>
+            <li>
+              <a href="/blog/stop-building-a-note-graveyard">
+                Why note vaults become graveyards, and how Saved Searches help
+              </a>
+            </li>
+            <li>
+              <a href="/blog/turn-two-hour-lectures-into-notes-offline">
+                Turning two-hour lectures into notes offline
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <footer class="blog-article__foot">
+          <a class="blog-back" href="/vs/notion">Next: Numen vs. Notion →</a>
+          <a class="blog-back" href="/sync">Numen Sync →</a>
+          <a class="blog-back" href="/#get">Download Numen →</a>
+        </footer>
+      </article>
+    </div>
+  </main>
+
+  <SiteFooter />
+
+  <script>
+    import { initSiteControls } from '../../scripts/site-controls'
+
+    initSiteControls()
+  </script>
+</Page>

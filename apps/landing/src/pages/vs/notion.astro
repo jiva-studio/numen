@@ -1,0 +1,231 @@
+---
+/**
+ * Practical comparison between Numen and Notion for everyday users:
+ * a cloud team workspace vs. local files and built-in research tools.
+ */
+import Page from '../../layouts/Page.astro'
+import SiteHeader from '../../components/page/SiteHeader.astro'
+import SiteFooter from '../../components/page/SiteFooter.astro'
+import '../../styles/blog.css'
+
+const title = 'Numen vs. Notion | numen'
+const description =
+  'Numen and Notion compared: a cloud workspace for teams vs. Markdown files on your computer, offline use, PDF and recording search, and AI.'
+---
+
+<Page title={title} description={description}>
+  <SiteHeader sub="Compare" />
+
+  <main class="blog-page">
+    <div class="blog-wrap">
+      <article>
+        <header class="blog-article__head">
+          <h1 class="blog-article__title">Numen vs. Notion</h1>
+          <p class="blog-article__desc">
+            Notion is a cloud workspace for teams, shared wikis, and databases. Numen is a desktop
+            app that keeps your notes, books, and recordings as files on your own computer.
+          </p>
+          <div class="blog-article__meta">
+            <span>Last verified: December 2026</span>
+            <span class="blog-article__sep" aria-hidden="true">·</span>
+            <span>Notion vs. Numen</span>
+          </div>
+        </header>
+
+        <div class="blog-prose">
+          <p>
+            The two apps solve different problems. Notion keeps pages on its servers so a team can
+            edit them together, track projects in shared databases, and publish to the web. Numen
+            keeps Markdown files in folders on your computer so one person can read, search, and
+            write without an account or a connection.
+          </p>
+
+          <h2>At a glance</h2>
+
+          <table class="blog-compare">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>Numen</th>
+                <th>Notion</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Price &amp; license</strong></td>
+                <td>Free for personal and commercial use. Open source (AGPL-3.0).</td>
+                <td>
+                  Closed-source cloud service. Free plan; paid Plus, Business, and Enterprise
+                  plans.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Where data lives</strong></td>
+                <td>Markdown files in folders on your computer. No account.</td>
+                <td>
+                  On Notion's servers, under a Notion account. Pages export to Markdown and CSV.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Offline</strong></td>
+                <td>
+                  Works offline; there is no server copy to depend on. Text recognition,
+                  transcription, and search-by-meaning models download once, on first use.
+                </td>
+                <td>
+                  Offline mode in the desktop and mobile apps. On the free plan you choose pages to
+                  download; paid plans also download recent and favorite pages automatically.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Organization</strong></td>
+                <td>
+                  The plex: one note and its neighbors, with parents above, children below, and
+                  links across the hierarchy to the side. Saved Searches re-run as the vault
+                  changes.
+                </td>
+                <td>
+                  Nested pages, team spaces, and databases shown as tables, boards, calendars, and
+                  timelines.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Collaboration</strong></td>
+                <td>For one person. No live editing by several people.</td>
+                <td>
+                  Live editing by several people, comments, page permissions, guests, and web
+                  publishing.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>PDFs, books &amp; audio</strong></td>
+                <td>
+                  Built-in readers for PDF and EPUB, text recognition for scanned pages, and
+                  transcription of recordings, all on your computer. A search result opens the book
+                  at the page or plays the recording from the matching moment.
+                </td>
+                <td>File attachments with previews.</td>
+              </tr>
+              <tr>
+                <td><strong>AI assistant</strong></td>
+                <td>
+                  Built in. Runs through a connection you add: a cloud provider or a model on your
+                  own computer, such as Ollama.
+                </td>
+                <td>
+                  Notion AI, run by Notion. Included in Business and Enterprise; Free and Plus get a
+                  trial.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Sync &amp; platforms</strong></td>
+                <td>
+                  Any folder sync tool, or <a href="/sync">Numen Sync</a> (end-to-end encrypted,
+                  paid). macOS, Windows, and Linux.
+                </td>
+                <td>Notion's cloud. Desktop, web, iOS, and Android.</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h2>When Notion is the better choice</h2>
+
+          <ul>
+            <li>
+              <strong>You work with a team in real time.</strong> Several people editing one page,
+              comments, task assignment, and per-page permissions are what Notion is built for.
+            </li>
+            <li>
+              <strong>You run projects in databases.</strong> Filtering one tracker as a table, a
+              board, a calendar, or a timeline with custom properties is one of Notion's strengths.
+            </li>
+            <li>
+              <strong>You keep a team wiki or publish pages.</strong> An internal handbook or a
+              public page is a setting in Notion.
+            </li>
+            <li>
+              <strong>You need access from a browser or a phone.</strong> Notion opens on any
+              computer after sign-in and has iOS and Android apps. Numen runs on macOS, Windows, and
+              Linux.
+            </li>
+          </ul>
+
+          <h2>When Numen is a better fit</h2>
+
+          <ul>
+            <li>
+              <strong>You want your notes as plain files.</strong> Each note is a Markdown file you
+              can open in any text editor, back up with any tool, and keep without an export step.
+            </li>
+            <li>
+              <strong>You keep private material.</strong> Drafts, journals, client notes, and
+              recorded interviews stay on your computer. Numen Sync, if you use it, encrypts them
+              before they leave the machine.
+            </li>
+            <li>
+              <strong>Your library holds scanned books and recorded lectures.</strong> Their text is
+              produced on your computer and searched together with your notes.
+            </li>
+            <li>
+              <strong>You want to choose where the AI runs.</strong> The assistant can use a cloud
+              provider or a model on your own computer. A note it names in its answer is a link you
+              can open.
+            </li>
+            <li>
+              <strong>You connect ideas across topics.</strong> A note can have several parents at
+              once instead of one place in a page tree.
+            </li>
+          </ul>
+
+          <h2>Everyday differences</h2>
+
+          <p>
+            Notion keeps pages in its cloud under an account; Numen keeps files on your drive. To
+            find a sentence in lectures you have already recorded, Numen transcribes them on your
+            computer and searches the transcripts with your notes; in Notion a recording is an
+            attachment.
+          </p>
+
+          <h2>See how Numen works in practice</h2>
+
+          <ul>
+            <li>
+              <a href="/blog/search-hundreds-of-pdfs-and-lectures-locally">
+                Searching scanned PDFs, books, and lectures offline
+              </a>
+            </li>
+            <li>
+              <a href="/blog/stop-building-a-note-graveyard">
+                Why note vaults become graveyards, and how Saved Searches help
+              </a>
+            </li>
+            <li>
+              <a href="/blog/turn-two-hour-lectures-into-notes-offline">
+                Turning two-hour lectures into notes offline
+              </a>
+            </li>
+            <li>
+              <a href="/blog/verify-ai-research-citations">
+                Using an AI agent over your own library
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <footer class="blog-article__foot">
+          <a class="blog-back" href="/vs/thebrain">Next: Numen vs. TheBrain →</a>
+          <a class="blog-back" href="/sync">Numen Sync →</a>
+          <a class="blog-back" href="/#get">Download Numen →</a>
+        </footer>
+      </article>
+    </div>
+  </main>
+
+  <SiteFooter />
+
+  <script>
+    import { initSiteControls } from '../../scripts/site-controls'
+
+    initSiteControls()
+  </script>
+</Page>

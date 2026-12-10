@@ -1,0 +1,93 @@
+---
+/**
+ * A published blog article: reading typography, publication metadata, OpenGraph and Twitter Card
+ * tags, canonical URL, and a schema.org TechArticle JSON-LD block.
+ */
+import { render } from 'astro:content'
+import Page from '../../layouts/Page.astro'
+import SiteHeader from '../../components/page/SiteHeader.astro'
+import SiteFooter from '../../components/page/SiteFooter.astro'
+import { STUDIO } from '../../components/page/site'
+import { buildTechArticleJsonLd, formatPostDate } from '../../components/blog/feed'
+import { listPublishedPosts, toBlogPostMeta } from '../../components/blog/posts'
+import '../../styles/blog.css'
+
+export async function getStaticPaths() {
+  const posts = await listPublishedPosts()
+  return posts.map((post) => ({ params: { slug: post.id }, props: { post } }))
+}
+
+const { post } = Astro.props
+const { Content } = await render(post)
+const meta = toBlogPostMeta(post)
+const canonical = new URL(Astro.url.pathname.replace(/index\.html$/, ''), Astro.site)
+const jsonLd = buildTechArticleJsonLd(meta, canonical.href, STUDIO)
+---
+
+<Page title={`${meta.title} — numen`} description={meta.description} ogType="article">
+  <Fragment slot="head">
+    <link rel="alternate" type="application/rss+xml" title="numen blog" href="/blog/rss.xml" />
+    <meta property="article:published_time" content={meta.publishedAt.toISOString()} />
+    {meta.updatedAt && <meta property="article:modified_time" content={meta.updatedAt.toISOString()} />}
+    <meta property="article:author" content={meta.author} />
+    {meta.tags.map((tag) => <meta property="article:tag" content={tag} />)}
+    <script is:inline type="application/ld+json" set:html={jsonLd} />
+  </Fragment>
+
+  <SiteHeader sub="Blog" />
+
+  <main class="blog-page">
+    <div class="blog-wrap blog-wrap--article">
+      <a class="blog-back" href="/blog">← All posts</a>
+
+      <article>
+        <header class="blog-article__head">
+          <h1 class="blog-article__title">{meta.title}</h1>
+          <p class="blog-article__desc">{meta.description}</p>
+          <div class="blog-article__meta">
+            <time datetime={meta.publishedAt.toISOString()}>{formatPostDate(meta.publishedAt)}</time>
+            {
+              meta.updatedAt && (
+                <>
+                  <span class="blog-article__sep" aria-hidden="true">·</span>
+                  <span>
+                    Updated{' '}
+                    <time datetime={meta.updatedAt.toISOString()}>
+                      {formatPostDate(meta.updatedAt)}
+                    </time>
+                  </span>
+                </>
+              )
+            }
+            <span class="blog-article__sep" aria-hidden="true">·</span>
+            <span>{meta.author}</span>
+          </div>
+        </header>
+
+        <div class="blog-prose">
+          <Content />
+        </div>
+
+        <footer class="blog-article__foot">
+          <a class="blog-back" href="/blog">← All posts</a>
+          <a class="blog-rss" href="/blog/rss.xml">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 11a9 9 0 0 1 9 9" />
+              <path d="M4 4a16 16 0 0 1 16 16" />
+              <circle cx="5" cy="19" r="1" />
+            </svg>
+            <span>RSS feed</span>
+          </a>
+        </footer>
+      </article>
+    </div>
+  </main>
+
+  <SiteFooter />
+
+  <script>
+    import { initSiteControls } from '../../scripts/site-controls'
+
+    initSiteControls()
+  </script>
+</Page>

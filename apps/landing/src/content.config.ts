@@ -47,4 +47,21 @@ const legal = defineCollection({
   schema: z.object({ title: z.string(), updated: z.string() }),
 })
 
-export const collections = { plugins, legal }
+/**
+ * Blog articles stored under `src/content/blog/`: published entries render at `/blog/<slug>` and
+ * appear in `/blog` and `/blog/rss.xml`.
+ */
+const blog = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/blog' }),
+  schema: z.object({
+    title: z.string(),
+    description: z.string(),
+    publishedAt: z.coerce.date(),
+    updatedAt: z.coerce.date().optional(),
+    author: z.string().default('Jiva Studio'),
+    tags: z.array(z.string()).default([]),
+    draft: z.boolean().default(false),
+  }),
+})
+
+export const collections = { plugins, legal, blog }

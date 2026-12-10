@@ -1,0 +1,221 @@
+---
+/**
+ * Plain-English comparison between Numen and TheBrain for researchers,
+ * students, writers, and knowledge workers.
+ */
+import Page from '../../layouts/Page.astro'
+import SiteHeader from '../../components/page/SiteHeader.astro'
+import SiteFooter from '../../components/page/SiteFooter.astro'
+import '../../styles/blog.css'
+
+const title = 'Numen vs. TheBrain | numen'
+const description =
+  'Numen and TheBrain compared: the same parents-above, children-below map, where notes and links are stored, PDF and recording search, and pricing.'
+---
+
+<Page title={title} description={description}>
+  <SiteHeader sub="Compare" />
+
+  <main class="blog-page">
+    <div class="blog-wrap">
+      <article>
+        <header class="blog-article__head">
+          <h1 class="blog-article__title">Numen vs. TheBrain</h1>
+          <p class="blog-article__desc">
+            TheBrain introduced the map with parents above, children below, and related thoughts to
+            the side. Numen uses the same idea over Markdown files on your computer and adds readers
+            for PDFs, books, and recordings.
+          </p>
+          <div class="blog-article__meta">
+            <span>Last verified: December 2026</span>
+            <span class="blog-article__sep" aria-hidden="true">·</span>
+            <span>TheBrain vs. Numen</span>
+          </div>
+        </header>
+
+        <div class="blog-prose">
+          <p>
+            If you have used TheBrain, you know why a map around one idea works when folders and
+            whole-library graphs stop helping: an idea can have two parent topics at once, and
+            clicking a neighbor recenters the map on it. The two apps differ in where the notes are
+            stored, what the paid plans cover, and what they do with scanned books and recordings.
+          </p>
+
+          <h2>At a glance</h2>
+
+          <table class="blog-compare">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>Numen</th>
+                <th>TheBrain</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Price &amp; license</strong></td>
+                <td>Free for personal and commercial use. Open source (AGPL-3.0).</td>
+                <td>
+                  Desktop app free for personal and commercial use. Closed source. Paid services
+                  per year: Pro Service $180 (sync, AI, 30 GB), TeamBrain $299 per person (team
+                  sharing, 100 GB), Max Service $479 (more AI, 250 GB).
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Where notes live</strong></td>
+                <td>
+                  Markdown files in folders on your computer. Links are written in the files, so
+                  any text editor can read them.
+                </td>
+                <td>
+                  Since version 15.0.610, note text is saved as Markdown (GitHub-flavored) in a
+                  Notes.md file per thought; new brains use it, existing brains can switch.
+                  Relationships between thoughts are managed in the Brain.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>The map</strong></td>
+                <td>
+                  The plex: one note and its neighbors, with parents above, children below, links
+                  across the hierarchy on the left, and siblings on the right.
+                </td>
+                <td>
+                  The Plex, plus outline and mind-map views, pins, and themes.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>PDFs, books &amp; audio</strong></td>
+                <td>
+                  Built-in readers for PDF and EPUB, text recognition for scanned pages, and
+                  transcription of recordings, all on your computer. A search result opens the book
+                  at the page or plays the recording from the matching moment.
+                </td>
+                <td>Files attach to thoughts, with previews.</td>
+              </tr>
+              <tr>
+                <td><strong>Search &amp; AI</strong></td>
+                <td>
+                  Search by words and by meaning, Saved Searches that re-run as the vault changes,
+                  and an AI assistant that runs through a cloud provider or a model on your own
+                  computer.
+                </td>
+                <td>
+                  Search with phrases, exclusions, and filters by type or tag. AI within the free
+                  allowance or a paid service.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Sync &amp; platforms</strong></td>
+                <td>
+                  Any folder sync tool, or <a href="/sync">Numen Sync</a> (end-to-end encrypted,
+                  paid, no email or password to sign in). macOS, Windows, and Linux.
+                </td>
+                <td>
+                  Cloud sync: a free allowance, unlimited in the paid services. Windows, macOS,
+                  Linux, iOS, Android, and a web client.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h2>When TheBrain is the better choice</h2>
+
+          <ul>
+            <li>
+              <strong>You want more ways to view the map.</strong> Besides the Plex, TheBrain has outline
+              and mind-map views, pins, and theme editors. Numen has one layout around the current
+              note.
+            </li>
+            <li>
+              <strong>You need phone and browser access.</strong> TheBrain has iOS, Android, and web
+              clients. Numen runs on macOS, Windows, and Linux.
+            </li>
+            <li>
+              <strong>You share a brain with a team.</strong> TeamBrain adds sharing and admin tools
+              for groups. Numen is built for one person.
+            </li>
+            <li>
+              <strong>You want sync, backup, and support from one vendor.</strong> Pro Service bundles
+              cloud sync, encrypted backup, online storage, AI, and one-on-one support.
+            </li>
+            <li>
+              <strong>You already have years of work in TheBrain.</strong> The Brain keeps the
+              relationships and attachments as you built them; moving them to Numen would mean
+              rebuilding some of that.
+            </li>
+          </ul>
+
+          <h2>When Numen is a better fit</h2>
+
+          <ul>
+            <li>
+              <strong>You want links in the files too.</strong> Numen opens an existing folder and
+              stores link roles in the note files, so any text editor shows both the text and its
+              connections.
+            </li>
+            <li>
+              <strong>You study from scanned books and recorded lectures.</strong> Numen reads PDFs
+              and EPUBs, recognizes text in scanned pages, and transcribes recordings on your
+              computer, then searches them with your notes.
+            </li>
+            <li>
+              <strong>You want to choose where the AI runs.</strong> The assistant uses a connection
+              you add, including a model on your own computer, so nothing has to leave the machine.
+            </li>
+            <li>
+              <strong>You want open source.</strong> Numen's code is published under AGPL-3.0.
+            </li>
+          </ul>
+
+          <h2>Everyday differences</h2>
+
+          <p>
+            TheBrain saves note text as Markdown and manages relationships in the Brain. Numen opens
+            an existing folder and stores link roles in the note files. To find a sentence in
+            lectures you have already recorded, Numen transcribes them on your computer and searches
+            the transcripts with your notes; in TheBrain a recording is an attachment.
+          </p>
+
+          <h2>See how Numen works in practice</h2>
+
+          <ul>
+            <li>
+              <a href="/blog/stop-building-a-note-graveyard">
+                Why note vaults become graveyards, and how Saved Searches help
+              </a>
+            </li>
+            <li>
+              <a href="/blog/search-hundreds-of-pdfs-and-lectures-locally">
+                Searching scanned PDFs, books, and lectures offline
+              </a>
+            </li>
+            <li>
+              <a href="/blog/turn-two-hour-lectures-into-notes-offline">
+                Turning two-hour lectures into notes offline
+              </a>
+            </li>
+            <li>
+              <a href="/blog/verify-ai-research-citations">
+                Using an AI agent over your own library
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <footer class="blog-article__foot">
+          <a class="blog-back" href="/vs/logseq">Next: Numen vs. Logseq →</a>
+          <a class="blog-back" href="/sync">Numen Sync →</a>
+          <a class="blog-back" href="/#get">Download Numen →</a>
+        </footer>
+      </article>
+    </div>
+  </main>
+
+  <SiteFooter />
+
+  <script>
+    import { initSiteControls } from '../../scripts/site-controls'
+
+    initSiteControls()
+  </script>
+</Page>
