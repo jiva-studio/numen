@@ -38,11 +38,6 @@ const onWindowWake: OnWake = (listener) => {
   }
 }
 
-/**
- * Takes whether this device has an identity as the status of the sync says it. An identity that the account shown does
- * not match drops the reads in flight, and a deleted one clears the account at once. It answers whether the account must
- * be read again.
- */
 function applyIdentity(
   hasIdentity: boolean,
   account: SubscriptionAccount,

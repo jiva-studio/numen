@@ -263,7 +263,7 @@ describe('useSubscription following the account and the server', () => {
     expect(subscription.session.account.plans.value).toStrictEqual([])
   })
 
-  it('drops the subscription of the deleted identity that a read asked before the deletion', async () => {
+  it('ignores a pending subscription read after the identity deletion', async () => {
     const client = createClient([ACTIVE_ON_PLUS])
     const hasIdentity = ref<boolean | undefined>(true)
     const { subscription } = mountSubscription(client, createOpen(), {
