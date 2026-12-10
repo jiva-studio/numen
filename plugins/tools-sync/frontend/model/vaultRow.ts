@@ -86,7 +86,7 @@ const getUnreadableRow = (vault: Vault): VaultRow => ({
   progress: null,
 })
 
-export const getRow = (
+const getRow = (
   vault: Vault,
   now: Date,
   isReachable: boolean,

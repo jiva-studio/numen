@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Vault } from '../api/vaults'
+import type { RemoteVault, Vault } from '../api/vaults'
 import { NO_TRANSFER } from '../ui/testing/vaultFixture'
-import { getCloudRow, getRow } from './vaultRow'
+import { getCloudRow, getVaultRows, type VaultRow } from './vaultRow'
 
 const NOW = new Date('2026-11-23T12:00:00Z')
 
@@ -18,7 +18,18 @@ const createVault = (patch: Partial<Vault> = {}): Vault => ({
   ...patch,
 })
 
-describe('getRow', () => {
+const getRow = (
+  vault: Vault,
+  now: Date,
+  isReachable: boolean,
+  cloud: readonly RemoteVault[],
+): VaultRow => {
+  const [row] = getVaultRows([vault], now, isReachable, cloud)
+  if (row === undefined) throw new Error(`no row for the vault ${vault.name}`)
+  return row
+}
+
+describe('the row of a synced vault', () => {
   it('says a quiet vault is ok and adds its size in the cloud', () => {
     const row = getRow(createVault(), NOW, true, [
       { remoteId: 'aa11', name: 'Notes', isConnected: true, sizeBytes: 3_670_016 },
