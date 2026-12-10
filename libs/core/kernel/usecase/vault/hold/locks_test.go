@@ -72,7 +72,7 @@ func TestAHoldIsNotReleasedByAnotherOwner(t *testing.T) {
 	}
 }
 
-func TestReleaseOwnerReleasesOnlyThatOwnersHolds(t *testing.T) {
+func TestReleaseOwnerScope(t *testing.T) {
 	locks := &fakeLocks{}
 	clock := testsupport.NewClock()
 	holds := hold.NewLocks(locks, clock, testsupport.NewEntropy(), time.Minute)
