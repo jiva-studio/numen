@@ -964,3 +964,35 @@ func TestKeepRefreshSignsInAgainOnceTheLoopSignedIn(t *testing.T) {
 		t.Errorf("Refresh after the loop signed in signed in %d times, want 1", sent)
 	}
 }
+
+func TestKeepSignsInWhenWokenWhileItWaitsForAnIdentity(t *testing.T) {
+	h := newKeepHarness()
+	hasIdentity := false
+	h.identity.getFn = func(context.Context) (domain.Identity, error) {
+		if !hasIdentity {
+			return domain.Identity{}, domain.ErrNoIdentity
+		}
+		return domain.Identity{DeviceSignKey: []byte("dev-sign-key"), Chain: []byte("dev-chain")}, nil
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	h.clock.waitFn = func(waitCtx context.Context, _ time.Duration) error {
+		if len(h.clock.waits) == 1 {
+			hasIdentity = true
+			h.keep.Wake()
+			<-waitCtx.Done()
+			return waitCtx.Err()
+		}
+		cancel()
+		return ctx.Err()
+	}
+
+	err := h.keep.Execute(ctx)
+
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("Execute = %v, want it stopped in the wait for the renewal", err)
+	}
+	if h.signIn.GetToken() != "tok-1" {
+		t.Errorf("token after the identity was made and the sign-in woken = %q, want tok-1", h.signIn.GetToken())
+	}
+}

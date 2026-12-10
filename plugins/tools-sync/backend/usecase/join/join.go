@@ -31,11 +31,12 @@ type Chooser interface {
 	Execute(ctx context.Context) error
 }
 
-// Deps are what Join needs. Choose is optional.
+// Deps are what Join needs. Choose and Wake are optional: Wake ends the wait of the sign-in for an identity.
 type Deps struct {
 	Identity Identity
 	Server   Server
 	Choose   Chooser
+	Wake     func()
 }
 
 // Join completes a pending restore.
@@ -46,7 +47,7 @@ func NewJoin(deps Deps) *Join { return &Join{deps: deps} }
 
 // Execute completes the pending restore with the chain of the account, or with none when the server has no such
 // account, and reports whether there was one to complete. A restore of an account the server holds chooses Numen Sync on
-// this device.
+// this device. A completed restore wakes the sign-in, which waits for the identity it made.
 func (u *Join) Execute(ctx context.Context) (bool, error) {
 	pending, err := u.deps.Identity.GetPendingRestore(ctx)
 	if err != nil || !pending.IsPending {
@@ -69,6 +70,9 @@ func (u *Join) Execute(ctx context.Context) (bool, error) {
 	}
 	if err := u.deps.Identity.CompleteRestore(ctx, chain); err != nil {
 		return false, ignoreNoRestore(err)
+	}
+	if u.deps.Wake != nil {
+		defer u.deps.Wake()
 	}
 	if found && u.deps.Choose != nil {
 		return true, u.deps.Choose.Execute(ctx)

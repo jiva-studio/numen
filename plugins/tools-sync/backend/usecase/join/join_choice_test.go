@@ -80,3 +80,18 @@ func TestJoin_ChoosesNothingWhenTheServerDoesNotKnowTheIdentity(t *testing.T) {
 		t.Errorf("Numen Sync was chosen %d times, want never for an identity the server does not know", choice.calls)
 	}
 }
+
+func TestJoin_WakesTheSignInOnceTheRestoreIsComplete(t *testing.T) {
+	t.Parallel()
+	restore := &pendingRestore{}
+	var completedBefore []int
+	wake := func() { completedBefore = append(completedBefore, len(restore.completed)) }
+
+	if _, err := join.NewJoin(join.Deps{Identity: restore, Server: knownRoots{chain: []byte("chain")}, Choose: nil, Wake: wake}).Execute(t.Context()); err != nil {
+		t.Fatalf("Execute = %v, want the restore completed", err)
+	}
+
+	if len(completedBefore) != 1 || completedBefore[0] != 1 {
+		t.Errorf("wakes with the restores completed before each = %v, want one wake after the restore", completedBefore)
+	}
+}

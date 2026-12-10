@@ -127,8 +127,12 @@ export class Person {
     if (this.scenario.isOpen && settings.some((one) => one.name === 'latest release')) await this.window.askFeedAgain()
   }
 
+  /** Returns the log of the application of the person and, after it, the logs of the other computers. */
   readServerLog(): string | undefined {
-    return this.scenario.readServerLog()
+    const others = this.computers.readLogs()
+    const own = this.scenario.readServerLog()
+    if (others === '') return own
+    return `${own ?? ''}\n${others}`
   }
 
   /** Leaves the vault as the scenario found it; a scenario with a world of its own removes the world and its server. */

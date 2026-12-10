@@ -33,9 +33,13 @@ export function getSettingsFolder(state: string): string {
     : path.join(state, 'config', 'numen')
 }
 
+function getDataFolder(state: string): string {
+  return process.platform === 'linux' ? path.join(state, 'data', 'numen') : getSettingsFolder(state)
+}
+
 export function readApplicationLog(state: string): string {
   const serverLog = fs.readFileSync(path.join(state, 'server.log'), 'utf8')
-  const folder = path.join(getSettingsFolder(state), 'logs')
+  const folder = path.join(getDataFolder(state), 'logs')
   if (!fs.existsSync(folder)) return serverLog
   const files = fs.readdirSync(folder).filter((name) => name.endsWith('.jsonl')).sort()
   return [serverLog, ...files.map((name) => `--- ${name}\n${fs.readFileSync(path.join(folder, name), 'utf8')}`)].join('\n')

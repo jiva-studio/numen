@@ -84,7 +84,7 @@ export class SyncVaultsDriver {
             data: {},
             timeout: SYNC_LIMIT_MS,
           })
-          return response.ok() ? ((await response.json()) as JsonObject) : null
+          return response.ok() ? ((await response.json()) as JsonObject) : { failure: await response.text() }
         },
         { message: `the cloud catalog lists the vault "${synced}" for this computer`, timeout: SYNC_LIMIT_MS },
       )
