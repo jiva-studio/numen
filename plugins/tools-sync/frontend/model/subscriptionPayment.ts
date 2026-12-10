@@ -68,7 +68,11 @@ export function useSubscriptionPayment(
   const reportFailure = (failure: unknown): void => {
     problem.value = formatErrorMessage(failure)
   }
-  const poller = createPaymentPoller({ ...options, pollEveryMs, pollLimitMs }, session, reportFailure)
+  const poller = createPaymentPoller(
+    { ...options, pollEveryMs, pollLimitMs },
+    session,
+    reportFailure,
+  )
 
   function endPaymentPoll(): void {
     poller.stop()
