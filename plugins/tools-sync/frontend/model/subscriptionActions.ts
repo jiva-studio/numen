@@ -27,9 +27,8 @@ export function createSubscriptionActions(options: SubscriptionActionsOptions) {
     problem.value = ''
     const asked = reader.getVersion()
     try {
-      const action = `change:${offer}`
-      const changed = await client.changePlan(offer, requestIds.getRequestId(action))
-      requestIds.endAction(action)
+      const changed = await client.changePlan(offer, requestIds.getRequestId(`change:${offer}`))
+      requestIds.endAction()
       await reader.applyIfCurrent(asked, changed)
     } catch (failure) {
       if (asked !== reader.getVersion()) return
@@ -55,7 +54,7 @@ export function createSubscriptionActions(options: SubscriptionActionsOptions) {
     problem.value = ''
     try {
       const released = await client.unlinkSubscription(requestIds.getRequestId('unlink'))
-      requestIds.endAction('unlink')
+      requestIds.endAction()
       await reader.applyIfCurrent(asked, released)
     } catch (failure) {
       if (asked !== reader.getVersion()) return

@@ -76,7 +76,7 @@ export function useSubscriptionPayment(
 
   async function openCheckout(offer: string, isCurrent: () => boolean): Promise<void> {
     const url = await client.createCheckout(offer, requestIds.getRequestId(`checkout:${offer}`))
-    requestIds.endAction(`checkout:${offer}`)
+    requestIds.endAction()
     if (!isCurrent()) return
     const opened = await openExternal(url)
     if (!isCurrent()) return

@@ -1,19 +1,19 @@
 /**
- * The request id of each action of the person on the subscription. An action that fails keeps its id, so the person
- * who tries it again sends the same request and the server, which may have done it before the answer was lost, does
- * it once. An action that succeeds drops its id.
+ * The request id of the last action of the person on the subscription that has not succeeded. Trying that action
+ * again sends the same id, so the server, which may have done it before the answer was lost, does it once. Another
+ * action or a success drops the id: after the subscription has moved on, an outcome stored for an older action no
+ * longer answers the person.
  */
 export function createRequestIds(createId: () => string = () => crypto.randomUUID()) {
-  const pending = new Map<string, string>()
+  let pending: { action: string; requestId: string } | undefined
 
   return {
     getRequestId(action: string): string {
-      const requestId = pending.get(action) ?? createId()
-      pending.set(action, requestId)
-      return requestId
+      if (pending?.action !== action) pending = { action, requestId: createId() }
+      return pending.requestId
     },
-    endAction(action: string): void {
-      pending.delete(action)
+    endAction(): void {
+      pending = undefined
     },
   }
 }

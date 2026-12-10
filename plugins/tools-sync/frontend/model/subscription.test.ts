@@ -630,6 +630,21 @@ describe('useSubscription names each action of the person with one request id', 
     expect(next?.[1]).not.toBe(failed?.[1])
   })
 
+  it('sends a plan change the person picks again after another change succeeded with a new request id', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    client.changePlan.mockRejectedValueOnce(unreachableServer())
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+
+    await subscription.session.actions.change('pro')
+    await subscription.session.actions.change('basic')
+    await subscription.session.actions.change('pro')
+
+    const [failed, , picked] = client.changePlan.mock.calls
+    expect(picked?.[0]).toBe('pro')
+    expect(picked?.[1]).not.toBe(failed?.[1])
+  })
+
   it('sends the release the person tries again after a failure with the same request id', async () => {
     const member = createResponse({ ...ACTIVE, role: 'member', actions: ['unlink'] })
     const client = createClient([member])
