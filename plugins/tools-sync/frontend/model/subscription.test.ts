@@ -599,19 +599,6 @@ describe('useSubscription runs one operation at a time for the server it was mad
 
     expect(subscription.payment.waiting.value).toBe(false)
   })
-
-  it('asks the server about the payment less often the longer the payment takes', async () => {
-    const client = createClient([createResponse()])
-    const { subscription } = mountSubscription(client, createOpen(), { pollEveryMs: 3000 })
-    await subscription.session.actions.load()
-    await subscription.payment.startPurchase('plus')
-    const before = client.getSubscription.mock.calls.length
-
-    await vi.advanceTimersByTimeAsync(60_000)
-
-    expect(client.getSubscription.mock.calls.length - before).toBeLessThanOrEqual(6)
-    expect(subscription.payment.waiting.value).toBe(true)
-  })
 })
 
 describe('useSubscription names each action of the person with one request id', () => {

@@ -137,6 +137,7 @@ const NO_IDENTITY: GetStatusResponse = {
   isSyncChosen: false,
   isReachable: false,
   items: [],
+  subscriptionChanges: 0,
 }
 
 const NOT_CHOSEN: GetStatusResponse = { ...NO_IDENTITY, hasIdentity: true }
