@@ -202,7 +202,7 @@ func (v *VaultList) GetStatus(ctx context.Context, _ api.GetStatusRequest) (api.
 	if err != nil {
 		return api.GetStatusResponse{HasIdentity: true, IsSyncChosen: false, IsReachable: false, Items: nil}, err
 	}
-	response := api.GetStatusResponse{HasIdentity: status.HasIdentity, IsSyncChosen: status.IsChosen, IsReachable: status.IsReachable, Items: nil}
+	response := api.GetStatusResponse{HasIdentity: status.HasIdentity, IsSyncChosen: status.IsChosen, IsReachable: status.IsReachable, Items: []api.StatusItem{}}
 	if status.Error != "" {
 		response.Items = append(response.Items, api.StatusItem{Key: keyNotSyncing, Text: status.Error})
 	}
