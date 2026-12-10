@@ -76,6 +76,12 @@ func release(hub *Hub, o *offer) {
 	hub.mu.Unlock()
 }
 
+func isApproved(hub *Hub, o *offer) bool {
+	hub.mu.Lock()
+	defer hub.mu.Unlock()
+	return o.approval != nil
+}
+
 func end(hub *Hub, o *offer) {
 	hub.mu.Lock()
 	o.isDone = true
@@ -234,11 +240,16 @@ type Decline struct{ offers offers }
 // NewDecline returns the use case over the dependencies and the hub.
 func NewDecline(deps Deps, hub *Hub) *Decline { return &Decline{offers: newOffers(deps, hub)} }
 
-// Execute tells the person over the channel that the request was declined and uses the link up.
+// Execute tells the person over the channel that the request was declined and uses the link up. A request that was
+// allowed and whose invitation is still being sent is ErrApprovalSending: the person reads the folder already.
 func (u *Decline) Execute(ctx context.Context, id string) error {
 	o, _, err := u.offers.claim(id)
 	if err != nil {
 		return err
+	}
+	if isApproved(u.offers.hub, o) {
+		release(u.offers.hub, o)
+		return domainshare.ErrApprovalSending
 	}
 	end(u.offers.hub, o)
 	u.offers.reportWaiting(ctx)
