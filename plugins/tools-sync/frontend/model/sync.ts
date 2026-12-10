@@ -1,7 +1,7 @@
 import { computed, shallowRef, type Ref } from 'vue'
 import type { VaultSummary } from '@numen/plugin-sdk'
 import { getCurrentDate } from '@numen/ui'
-import type { StatusChange, Vault } from '../api/vaults'
+import type { DeletionsChoice, StatusChange, Vault } from '../api/vaults'
 import type { StatusStore } from './statusStore'
 import { getVaultRows, type VaultRow } from './vaultRow'
 
@@ -21,12 +21,16 @@ interface CurrentVault {
   sync(): void
 }
 
-/** `reason` is the text of the error that stops the sync, empty while none does. */
+type ResolveAction = (vaultId: string, pauseId: string, choice: DeletionsChoice) => Promise<void>
+
+/** `reason` is the text of the error that stops the sync, empty while none does. `resolveDeletions` runs the action `setResolveAction` gave. */
 export interface SyncState {
   readonly phase: Readonly<Ref<SyncPhase>>
   readonly reason: Readonly<Ref<string>>
   readonly rows: Readonly<Ref<readonly VaultRow[]>>
   readonly currentVault: CurrentVault
+  setResolveAction(action: ResolveAction): void
+  resolveDeletions(vaultId: string, pauseId: string, choice: DeletionsChoice): void
 }
 
 function getPhase(
@@ -72,6 +76,7 @@ export function createSyncState(store: Pick<StatusStore, 'change'>): SyncState {
     return rows.value.some((row) => row.id === vault.id) ? null : vault
   })
   let syncAction = (): Promise<void> => Promise.resolve()
+  let resolveAction: ResolveAction = () => Promise.resolve()
   return {
     phase: computed(() =>
       connected.value === undefined
@@ -91,6 +96,12 @@ export function createSyncState(store: Pick<StatusStore, 'change'>): SyncState {
       sync: () => {
         syncAction().catch(() => undefined)
       },
+    },
+    setResolveAction: (action) => {
+      resolveAction = action
+    },
+    resolveDeletions: (vaultId, pauseId, choice) => {
+      resolveAction(vaultId, pauseId, choice).catch(() => undefined)
     },
   }
 }

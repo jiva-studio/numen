@@ -242,6 +242,12 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
   const status = createStatusStore({ client: statusClient })
   const state = createSyncState(status)
   plugin.register.addSlotView({ id: SYNC_VIEW, component: createSyncView(state) })
+  state.setResolveAction((vaultId, pauseId, choice) =>
+    vaultsClient
+      .resolveDeletions({ vaultId, pauseId, choice })
+      .then(status.refresh)
+      .catch((failure: unknown) => host.ui.notices.show(getFailureText(failure), 'error')),
+  )
   const openIdentity = createSettingsOpener(host, { page: SETTINGS_IDENTITY_PAGE })
   plugin.register.addSettingsView({
     id: VAULTS_VIEW,
