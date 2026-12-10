@@ -157,3 +157,23 @@ func TestGetStatus_TellsTheErrorThatStopsTheSyncOnlyOnceItIsChosen(t *testing.T)
 		t.Errorf("chosen = (%+v, %v), want the error text", got, err)
 	}
 }
+
+type fakeSubscriptionChanges struct{ count uint64 }
+
+func (c *fakeSubscriptionChanges) CountSubscriptionChanges() uint64 { return c.count }
+
+func TestGetStatus_TellsHowManyTimesTheSubscriptionChanged(t *testing.T) {
+	t.Parallel()
+	identity, changes := &fakeIdentity{}, &fakeSubscriptionChanges{count: 3}
+	statuses := &fakeStatuses{statuses: map[domain.VaultID]ports.Status{}, errs: map[domain.VaultID]error{}}
+	use := NewGetStatus(Deps{Identity: identity, Subscription: changes, Host: &fakeHost{}, Statuses: statuses})
+
+	if got, err := use.Execute(t.Context()); err != nil || got.SubscriptionChanges != 3 {
+		t.Errorf("Execute = (%+v, %v), want 3 changes of the subscription", got, err)
+	}
+
+	identity.err = session.ErrNoIdentity
+	if got, err := use.Execute(t.Context()); err != nil || got.SubscriptionChanges != 0 {
+		t.Errorf("Execute without identity = (%+v, %v), want no changes of the subscription", got, err)
+	}
+}
