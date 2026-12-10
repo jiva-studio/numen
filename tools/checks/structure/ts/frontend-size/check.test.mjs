@@ -5,11 +5,15 @@ import { countCodeLines, findLargeSlices, findWideComponents, getSlice } from '.
 const symbols = (found) => found.findings.map((one) => `${one.file}:${one.line} ${one.symbol}`)
 
 describe('the slices', () => {
-  it('finds the slice of a window, a UI library and a plugin, and none for a segment, test support or a loose file', () => {
+  it('finds the slice of a window, a UI library, a sliced plugin and a flat root, and none for shared, test support or a loose file', () => {
     assert.equal(getSlice('apps/desktop/editor/src/pages/settings/ui/Page.vue'), 'apps/desktop/editor/src/pages/settings')
     assert.equal(getSlice('libs/ui/workbench/src/features/palette/model/a.ts'), 'libs/ui/workbench/src/features/palette')
     assert.equal(getSlice('plugins/views-plex-graph/frontend/plex/ui/props.ts'), 'plugins/views-plex-graph/frontend/plex')
-    assert.equal(getSlice('plugins/views-agent-chat/frontend/ui/Agent.vue'), undefined)
+    assert.equal(getSlice('plugins/views-plex-graph/frontend/ui/Graph.vue', new Set(['plugins/views-plex-graph/frontend'])), undefined)
+    assert.equal(getSlice('plugins/views-agent-chat/frontend/ui/Agent.vue'), 'plugins/views-agent-chat/frontend')
+    assert.equal(getSlice('libs/core/client/src/lib/a.ts'), 'libs/core/client/src')
+    assert.equal(getSlice('plugins/views-agent-chat/frontend/index.ts'), undefined)
+    assert.equal(getSlice('plugins/views-agent-chat/frontend/testing/a.ts'), undefined)
     assert.equal(getSlice('apps/desktop/editor/src/shared/lib/a.ts'), undefined)
     assert.equal(getSlice('apps/desktop/editor/src/features/testing/a.ts'), undefined)
     assert.equal(getSlice('apps/desktop/editor/src/features/a.ts'), undefined)
@@ -38,6 +42,33 @@ describe('the slices', () => {
     const found = findLargeSlices(files, 4)
     assert.deepEqual(symbols(found), ['apps/desktop/editor/src/pages/settings:1 the slice has 5 lines of code, more than 4'])
     assert.equal(found.read, 2)
+  })
+
+  it('counts root segments of a flat frontend as one slice, failing over the 3000-line limit and passing under it', () => {
+    const lines = (n) => Array.from({ length: n }, (_, i) => `export const a${i} = ${i}`).join('\n')
+    const files = [
+      { file: 'plugins/tools-sync/frontend/ui/View.ts', text: lines(1500) },
+      { file: 'plugins/tools-sync/frontend/model/state.ts', text: lines(1000) },
+      { file: 'plugins/tools-sync/frontend/api/rpc.ts', text: lines(500) },
+      { file: 'plugins/tools-sync/frontend/lib/format.ts', text: lines(1) },
+      { file: 'plugins/views-agent-chat/frontend/ui/Agent.ts', text: lines(1500) },
+      { file: 'plugins/views-agent-chat/frontend/lib/format.ts', text: lines(1499) },
+    ]
+    const found = findLargeSlices(files)
+    assert.deepEqual(symbols(found), ['plugins/tools-sync/frontend:1 the slice has 3001 lines of code, more than 3000'])
+    assert.equal(found.read, 2)
+  })
+
+  it('excludes root segments of a sliced plugin from slice counting while counting its named slices', () => {
+    const lines = (n) => Array.from({ length: n }, (_, i) => `export const a${i} = ${i}`).join('\n')
+    const files = [
+      { file: 'plugins/views-plex-graph/frontend/plex/ui/Graph.ts', text: lines(2) },
+      { file: 'plugins/views-plex-graph/frontend/ui/Shell.ts', text: lines(4) },
+      { file: 'plugins/views-plex-graph/frontend/lib/layout.ts', text: lines(4) },
+    ]
+    const found = findLargeSlices(files, 4)
+    assert.deepEqual(symbols(found), [])
+    assert.equal(found.read, 1)
   })
 })
 
