@@ -5,9 +5,12 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/relay"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
@@ -22,10 +25,11 @@ type offers struct {
 	relay  ports.Relay
 	health ports.Health
 	clock  ports.Clock
+	random io.Reader
 }
 
 func newOffers(deps Deps, hub *Hub) offers {
-	return offers{hub: hub, links: deps.Links, relay: deps.Relay, health: deps.Health, clock: deps.Clock}
+	return offers{hub: hub, links: deps.Links, relay: deps.Relay, health: deps.Health, clock: deps.Clock, random: deps.Random}
 }
 
 func (s offers) add(ctx context.Context, o *offer) error {
@@ -37,6 +41,7 @@ func (s offers) add(ctx context.Context, o *offer) error {
 
 func (s offers) watch(ctx context.Context, o *offer) {
 	var after uint32
+	var backoff relay.Backoff
 	defer s.finish(ctx, o)
 	for ctx.Err() == nil && !s.clock.Now().After(o.expiresAt) && !isOfferDone(s.hub, o) {
 		answer, err := s.relay.WaitMessages(ctx, o.id, relay.Displayer, after, waitFor)
@@ -44,11 +49,12 @@ func (s offers) watch(ctx context.Context, o *offer) {
 			return
 		}
 		if err != nil {
-			if s.clock.Wait(ctx, retryAfter) != nil {
+			if s.clock.Wait(ctx, backoff.Next(getNamedWait(err), relay.PickFrom(s.random))) != nil {
 				return
 			}
 			continue
 		}
+		backoff.Reset()
 		for _, one := range answer.Messages {
 			after = max(after, one.Seq)
 			s.receive(ctx, o, one.Body)
@@ -57,6 +63,11 @@ func (s offers) watch(ctx context.Context, o *offer) {
 			return
 		}
 	}
+}
+
+func getNamedWait(err error) time.Duration {
+	limited, _ := errors.AsType[session.RateLimitedError](err)
+	return limited.RetryAfter
 }
 
 func isOfferDone(hub *Hub, o *offer) bool {

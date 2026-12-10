@@ -227,7 +227,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 }
 
 func (p parts) newLinkCourier(address string, choose linkcourier.Chooser) *linkcourier.Courier {
-	return linkcourier.NewCourier(linkcourier.Deps{Core: p.client, Relay: cloud.NewRelay(address, newHTTPClient()), Health: p.getHealth(), Clock: p.clock, Server: address,
+	return linkcourier.NewCourier(linkcourier.Deps{Core: p.client, Relay: cloud.NewRelay(address, newHTTPClient()), Health: p.getHealth(), Clock: p.clock, Jitter: jitter.NewSystem(), Server: address,
 		IsSameAddress: cloud.IsSameAddress, Choose: choose})
 }
 
