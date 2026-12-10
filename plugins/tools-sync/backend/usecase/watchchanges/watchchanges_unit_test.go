@@ -712,3 +712,19 @@ func TestWakeFor_OpensTheSnapshotOnlyOnceTheStreamSendsTheHeadsOfTheAccount(t *t
 		t.Errorf("opens = %d, want one at the heads of the account", snapshot.opens)
 	}
 }
+
+func TestWakeFor_WakesEveryVaultOnceAtTheHeadsOfAStreamThatOpensAgain(t *testing.T) {
+	t.Parallel()
+	waker := &stubWaker{}
+	u := NewWatchChanges(Deps{Waker: waker, Snapshot: &stubSnapshot{}, Chain: &stubChain{}})
+	heads := ports.HintEvent{Account: &ports.AccountHint{CatalogVersion: 4, ChainLength: 2}}
+
+	u.wakeFor(t.Context(), heads)
+	u.isHeadsRead = false
+	u.wakeFor(t.Context(), heads)
+	u.wakeFor(t.Context(), heads)
+
+	if waker.all != 2 {
+		t.Errorf("wakes of every vault = %d, want 2: for the grown heads, then once for the stream that opened again", waker.all)
+	}
+}

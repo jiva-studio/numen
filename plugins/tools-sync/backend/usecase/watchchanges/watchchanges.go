@@ -38,20 +38,22 @@ type Deps struct {
 }
 
 // WatchChanges reads the stream of hints until its context ends. It keeps the heads of the catalog and of the chain the
-// server named, so a stream that opens again wakes nothing for heads it already knew. A longer catalog or chain, or a
-// changed subscription, wakes every vault: a vault may be new, renamed or given a new key, a device may be revoked, or
-// writes may be allowed again. The snapshot counts the stream as open only once it sent the heads of the account: a server
-// that sends no hint of the account names no change of it, so the passes keep the interval against it.
+// server named. A longer catalog or chain, or a changed subscription, wakes every vault: a vault may be new, renamed or
+// given a new key, a device may be revoked, or writes may be allowed again. The heads of a stream that opens again after
+// one closed wake every vault once, since the server may have been away while a pass failed or a change went unnamed.
+// The snapshot counts the stream as open only once it sent the heads of the account: a server that sends no hint of the
+// account names no change of it, so the passes keep the interval against it.
 type WatchChanges struct {
-	deps        Deps
-	catalog     uint64
-	chain       uint64
-	isHeadsRead bool
+	deps         Deps
+	catalog      uint64
+	chain        uint64
+	isHeadsRead  bool
+	isOpenedOnce bool
 }
 
 // NewWatchChanges returns the use case over deps.
 func NewWatchChanges(deps Deps) *WatchChanges {
-	return &WatchChanges{deps: deps, catalog: 0, chain: 0, isHeadsRead: false}
+	return &WatchChanges{deps: deps, catalog: 0, chain: 0, isHeadsRead: false, isOpenedOnce: false}
 }
 
 // Execute opens the stream, wakes the vaults it names and opens it again after each end, until ctx ends. An open
@@ -216,9 +218,11 @@ func (u *WatchChanges) wakeFor(ctx context.Context, event ports.HintEvent) {
 }
 
 func (u *WatchChanges) applyAccount(hint ports.AccountHint) {
+	isReopened := false
 	if !u.isHeadsRead {
 		u.isHeadsRead = true
 		u.deps.Snapshot.OpenStream()
+		isReopened, u.isOpenedOnce = u.isOpenedOnce, true
 	}
 	u.deps.Snapshot.ApplyAccount(hint)
 	isCatalogGrown, isChainGrown := hint.CatalogVersion > u.catalog, hint.ChainLength > u.chain
@@ -226,7 +230,7 @@ func (u *WatchChanges) applyAccount(hint ports.AccountHint) {
 	if isChainGrown {
 		u.deps.Chain.WakeChain()
 	}
-	if isCatalogGrown || isChainGrown || hint.IsEntitlementChanged {
+	if isCatalogGrown || isChainGrown || hint.IsEntitlementChanged || isReopened {
 		u.deps.Waker.WakeAll()
 	}
 }
