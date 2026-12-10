@@ -6,11 +6,7 @@
  * by the owner of a license key offers no plan action but Unlink key.
  */
 import { computed, ref } from 'vue'
-import {
-  getStartPeriod,
-  type PlanOffer,
-  type PlanPick,
-} from '../lib/subscriptionView'
+import { getStartPeriod, type PlanOffer, type PlanPick } from '../lib/subscriptionView'
 import type { AccountActionsProps } from './AccountActions.types'
 import AccountMenu from './AccountMenu.vue'
 import BuyPlanDialog from './BuyPlanDialog.vue'

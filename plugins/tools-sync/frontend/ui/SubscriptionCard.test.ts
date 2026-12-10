@@ -264,7 +264,9 @@ describe('SubscriptionCard', () => {
 
     expect(await hasMenuItem(wrapper, 'Change plan')).toBe(true)
     expect(await hasMenuItem(wrapper, 'Manage subscription')).toBe(true)
-    expect(wrapper.find('.island-card__aside button[aria-label="Change plan"]').exists()).toBe(false)
+    expect(wrapper.find('.island-card__aside button[aria-label="Change plan"]').exists()).toBe(
+      false,
+    )
   })
   it('opens the dialog of the plans from Change plan of the menu', async () => {
     const { wrapper } = await render(ACTIVE_ON_PLUS)
@@ -566,7 +568,9 @@ describe('SubscriptionCard', () => {
     const current = getPlanItems().filter((one) => one.disabled)
     expect(current.map(getPlanName)).toStrictEqual(['100 GB'])
     expect(current[0]?.textContent).toContain('Current plan')
-    expect(getPlanItems().filter((one) => one.getAttribute('aria-checked') === 'true')).toStrictEqual([])
+    expect(
+      getPlanItems().filter((one) => one.getAttribute('aria-checked') === 'true'),
+    ).toStrictEqual([])
   })
   it('offers the same size with the other period and starts on the period of a yearly plan', async () => {
     const { wrapper } = await render(createResponse({ ...ACTIVE_ON_PLUS, plan: 'plus-yearly' }))

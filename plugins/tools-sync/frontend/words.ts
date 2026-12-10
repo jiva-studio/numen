@@ -229,7 +229,7 @@ export const WORDS = {
   leaveText: 'You stop receiving changes. Files stay on this device.',
   removeFiles: 'Remove the files',
   removeFilesQuestion: (name: string): string => `Remove the files of ${name}?`,
-  removeFilesText: 'The files are removed on every device that syncs this vault.',
+  removeFilesText: 'Every synced device removes these files too.',
   keepFiles: 'Keep the files',
   syncVault: 'Sync this vault',
   syncVaultHint: 'Click to sync this vault',

@@ -592,7 +592,13 @@ describe('useSubscription change of the plan', () => {
 })
 
 const createStatusChange = (subscriptionChanges: number): StatusChange => ({
-  status: { hasIdentity: true, isSyncChosen: true, isReachable: true, items: [], subscriptionChanges },
+  status: {
+    hasIdentity: true,
+    isSyncChosen: true,
+    isReachable: true,
+    items: [],
+    subscriptionChanges,
+  },
   vaults: [],
 })
 

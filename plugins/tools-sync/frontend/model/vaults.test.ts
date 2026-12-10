@@ -46,7 +46,13 @@ const createClient = (vaults: Vault[] = [createVault()]) => {
     stopSyncingVault: vi.fn<VaultsClient['stopSyncingVault']>(() => Promise.resolve()),
     deleteCloudVault: vi.fn<VaultsClient['deleteCloudVault']>(() => Promise.resolve()),
     getStatus: vi.fn<VaultsClient['getStatus']>(() =>
-      Promise.resolve({ hasIdentity: true, isSyncChosen: true, isReachable: true, items: [], subscriptionChanges: 0 }),
+      Promise.resolve({
+        hasIdentity: true,
+        isSyncChosen: true,
+        isReachable: true,
+        items: [],
+        subscriptionChanges: 0,
+      }),
     ),
   }
   return client
@@ -757,7 +763,13 @@ describe('the vaults of the dialog that gets a vault from the cloud while the ba
   const createStoppedBackend = () => {
     let isRunning = false
     const answers: Record<string, unknown> = {
-      GetStatus: { hasIdentity: true, isSyncChosen: false, isReachable: false, items: [], subscriptionChanges: 0 },
+      GetStatus: {
+        hasIdentity: true,
+        isSyncChosen: false,
+        isReachable: false,
+        items: [],
+        subscriptionChanges: 0,
+      },
       ListVaults: { vaults: [createVault({ id: 'v1', name: 'Recipes', state: 'notConnected' })] },
       ListRemoteVaults: {
         vaults: [{ remoteId: 'aa11', name: 'Work', isConnected: false, sizeBytes: 0 }],
@@ -802,7 +814,13 @@ describe('useVaults with the status store of the window', () => {
     const reads = client.getStatus.mock.calls.length
 
     store.change.value = {
-      status: { hasIdentity: true, isSyncChosen: true, isReachable: true, items: [], subscriptionChanges: 0 },
+      status: {
+        hasIdentity: true,
+        isSyncChosen: true,
+        isReachable: true,
+        items: [],
+        subscriptionChanges: 0,
+      },
       vaults: [
         createVault({ id: 'a', state: 'connected' }),
         createVault({ id: 'b', state: 'connected' }),
@@ -847,7 +865,13 @@ describe('useVaults with the status store of the window', () => {
     await vi.waitFor(() => expect(model.state.status.value).toBe('error'))
 
     store.change.value = {
-      status: { hasIdentity: true, isSyncChosen: true, isReachable: true, items: [], subscriptionChanges: 0 },
+      status: {
+        hasIdentity: true,
+        isSyncChosen: true,
+        isReachable: true,
+        items: [],
+        subscriptionChanges: 0,
+      },
       vaults: [createVault({ id: 'a', state: 'connected' })],
     }
 
@@ -969,7 +993,13 @@ describe('useVaults with a change of the store during a read', () => {
     await vi.waitFor(() => expect(client.listRemoteVaults).toHaveBeenCalledTimes(2))
 
     change.value = {
-      status: { hasIdentity: true, isSyncChosen: true, isReachable: true, items: [], subscriptionChanges: 0 },
+      status: {
+        hasIdentity: true,
+        isSyncChosen: true,
+        isReachable: true,
+        items: [],
+        subscriptionChanges: 0,
+      },
       vaults: [createVault({ state: 'connected' })],
     }
     await Promise.resolve()
@@ -985,7 +1015,13 @@ describe('useVaults with the status store while the server stays reachable', () 
   afterEach(() => vi.useRealTimers())
 
   const REACHABLE: StatusChange = {
-    status: { hasIdentity: true, isSyncChosen: true, isReachable: true, items: [], subscriptionChanges: 0 },
+    status: {
+      hasIdentity: true,
+      isSyncChosen: true,
+      isReachable: true,
+      items: [],
+      subscriptionChanges: 0,
+    },
     vaults: [createVault({ state: 'connected' })],
   }
 

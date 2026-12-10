@@ -158,7 +158,7 @@ describe('BuyPlanDialog changing the plan', () => {
     return wrapper
   }
 
-  it('marks the tile of the current plan and lets nobody pick it', async () => {
+  it('marks the tile of the current plan and disables it', async () => {
     const wrapper = openChange()
     await flushPromises()
 
@@ -174,7 +174,9 @@ describe('BuyPlanDialog changing the plan', () => {
     await flushPromises()
 
     expect(getPeriod('Yearly').getAttribute('aria-checked')).toBe('true')
-    expect(getRadios('Storage').filter((one) => one.getAttribute('aria-checked') === 'true')).toStrictEqual([])
+    expect(
+      getRadios('Storage').filter((one) => one.getAttribute('aria-checked') === 'true'),
+    ).toStrictEqual([])
     expect(getButton('Change plan').disabled).toBe(true)
   })
 

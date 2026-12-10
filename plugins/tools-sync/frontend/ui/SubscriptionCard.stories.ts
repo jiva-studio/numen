@@ -185,9 +185,7 @@ export const Grace: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(await canvas.findByText('Payment failed')).toBeVisible()
-    await expect(
-      await canvas.findByRole('button', { name: 'Update payment method' }),
-    ).toBeVisible()
+    await expect(await canvas.findByRole('button', { name: 'Update payment method' })).toBeVisible()
   },
 }
 
@@ -431,7 +429,10 @@ export const ChangingPlan: Story = {
     const args = changePlanArgs
     return {
       ...args,
-      client: { ...args.client, changePlan: () => new Promise<SubscriptionResponse>(() => undefined) },
+      client: {
+        ...args.client,
+        changePlan: () => new Promise<SubscriptionResponse>(() => undefined),
+      },
     }
   })(),
   play: async ({ canvasElement }) => {
@@ -487,9 +488,7 @@ export const EndedWithPlan: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(await canvas.findByText(PLUS_LINE)).toBeVisible()
-    await expect(
-      await canvas.findByRole('button', { name: 'Update payment method' }),
-    ).toBeVisible()
+    await expect(await canvas.findByRole('button', { name: 'Update payment method' })).toBeVisible()
   },
 }
 

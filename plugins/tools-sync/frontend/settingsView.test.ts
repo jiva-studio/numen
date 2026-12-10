@@ -6,7 +6,13 @@ describe('the settings views of the sync plugin', () => {
   it('registers the vaults, shares and subscription views the manifest declares', () => {
     vi.stubGlobal('fetch', () =>
       Promise.resolve(
-        Response.json({ hasIdentity: false, isSyncChosen: false, isReachable: true, items: [], subscriptionChanges: 0 }),
+        Response.json({
+          hasIdentity: false,
+          isSyncChosen: false,
+          isReachable: true,
+          items: [],
+          subscriptionChanges: 0,
+        }),
       ),
     )
     const context = createMockPluginContext({ pluginId: 'md.numen.tools.sync' })

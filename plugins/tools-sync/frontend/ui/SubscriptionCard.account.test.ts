@@ -149,7 +149,9 @@ describe('SubscriptionCard account actions', () => {
     expect(menu).toContain('Export identity data')
     expect(menu).toContain('Change plan')
     expect(menu).toContain('Manage subscription')
-    expect(wrapper.find('.island-card__aside button[aria-label="Change plan"]').exists()).toBe(false)
+    expect(wrapper.find('.island-card__aside button[aria-label="Change plan"]').exists()).toBe(
+      false,
+    )
   })
 
   it('shows no account action on a card that has no account client', async () => {

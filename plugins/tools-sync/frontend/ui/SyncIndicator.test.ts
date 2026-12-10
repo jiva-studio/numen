@@ -114,7 +114,13 @@ describe('SyncIndicator while the window shows a vault that does not sync', () =
   const renderWithVault = async (vaults: Vault[], isSyncChosen = true) => {
     const state = createSyncState({
       change: shallowRef<StatusChange | undefined>({
-        status: { hasIdentity: true, isSyncChosen, isReachable: true, items: [], subscriptionChanges: 0 },
+        status: {
+          hasIdentity: true,
+          isSyncChosen,
+          isReachable: true,
+          items: [],
+          subscriptionChanges: 0,
+        },
         vaults,
       }),
     })
