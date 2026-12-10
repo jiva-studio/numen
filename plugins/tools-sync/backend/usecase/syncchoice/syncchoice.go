@@ -62,20 +62,23 @@ type GetChoice struct {
 
 	mu       sync.Mutex
 	reported *bool
+	reads    uint64
+	told     uint64
 }
 
 // NewGetChoice returns the use case over the dependencies.
 func NewGetChoice(deps GetDeps) *GetChoice {
-	return &GetChoice{deps: deps, mu: sync.Mutex{}, reported: nil}
+	return &GetChoice{deps: deps, mu: sync.Mutex{}, reported: nil, reads: 0, told: 0}
 }
 
 // Execute reports whether the identity of this device chose Numen Sync at the server, or a vault of this device is linked
-// to the server, and tells the keeper each answer that differs from the last it took. A device with no identity gets
-// session.ErrNoIdentity.
+// to the server, and tells the keeper each answer that differs from the last it took. The answer of a read that started
+// before the read whose answer the keeper took is not told. A device with no identity gets session.ErrNoIdentity.
 func (u *GetChoice) Execute(ctx context.Context) (bool, error) {
+	read := u.startRead()
 	isChosen, err := u.readChoice(ctx)
 	if err == nil {
-		u.keep(ctx, isChosen)
+		u.keep(ctx, read, isChosen)
 	}
 	return isChosen, err
 }
@@ -92,13 +95,24 @@ func (u *GetChoice) readChoice(ctx context.Context) (bool, error) {
 	return u.hasLinkedVault(ctx)
 }
 
-func (u *GetChoice) keep(ctx context.Context, isChosen bool) {
+func (u *GetChoice) startRead() uint64 {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.reads++
+	return u.reads
+}
+
+func (u *GetChoice) keep(ctx context.Context, read uint64, isChosen bool) {
 	if u.deps.Keeper == nil {
 		return
 	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
+	if read < u.told {
+		return
+	}
 	if u.reported != nil && *u.reported == isChosen {
+		u.told = read
 		return
 	}
 	if err := u.deps.Keeper.Keep(ctx, isChosen); err != nil {
@@ -108,6 +122,7 @@ func (u *GetChoice) keep(ctx context.Context, isChosen bool) {
 		return
 	}
 	u.reported = &isChosen
+	u.told = read
 }
 
 func (u *GetChoice) hasLinkedVault(ctx context.Context) (bool, error) {
