@@ -9,6 +9,12 @@ export type ComposeCommand = (args: readonly string[], stdin?: string, options?:
 
 const BREAK_LIMIT_MS = 30_000
 const PROBE_LIMIT_MS = 10_000
+/**
+ * A download fetches several parts at once and outruns the probes, so the proxy in front of the bucket slows it to 10 MB/s until the
+ * bucket stops.
+ */
+const SLOW_DOWNLOAD = ['exec', '-T', 'bucket-gate', '/toxiproxy-cli', 'toxic', 'add', '--type', 'bandwidth', '--downstream', '--toxicName', 'slow', '--attribute', 'rate=10240', 'bucket']
+const FAST_DOWNLOAD = ['exec', '-T', 'bucket-gate', '/toxiproxy-cli', 'toxic', 'remove', '--toxicName', 'slow', 'bucket']
 const STOPPED_SAMPLE = [
   'for status in /proc/1/task/*/status; do grep "^State:" "$status" || exit 1; done',
   'printf "\nqueues\n"',
@@ -127,6 +133,16 @@ export class BucketTransfer {
   }
 
   private async watchTraffic(request: InterruptionRequest, baseline: TransferBaseline, signal: AbortSignal): Promise<undefined> {
+    if (request.direction === 'received') return this.watchAndInterrupt(request, baseline, signal)
+    await this.compose(SLOW_DOWNLOAD, undefined, { signal, timeout: PROBE_LIMIT_MS })
+    try {
+      return await this.watchAndInterrupt(request, baseline, signal)
+    } finally {
+      await this.compose(FAST_DOWNLOAD, undefined, { timeout: PROBE_LIMIT_MS })
+    }
+  }
+
+  private async watchAndInterrupt(request: InterruptionRequest, baseline: TransferBaseline, signal: AbortSignal): Promise<undefined> {
     for (;;) {
       const output = await this.compose(['exec', '-T', 'bucket', 'cat', '/proc/net/dev'], undefined, { signal, timeout: PROBE_LIMIT_MS })
       signal.throwIfAborted()
