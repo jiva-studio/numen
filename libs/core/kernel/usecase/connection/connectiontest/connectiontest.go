@@ -36,7 +36,7 @@ type Connections struct {
 // Configuration and Report are what an update of a connection configures its plugins with and reports their
 // failures to; left out, no plugin is configured.
 type Parts struct {
-	Repository    connectionport.Repository
+	Repository    connection.Repository
 	Types         connectionport.Types
 	Keys          pluginport.KeyStore
 	Uses          connection.Uses

@@ -5,14 +5,13 @@ import (
 	"testing"
 
 	themedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
-	themeusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/theme"
 )
 
 func TestPluginThemesAreListedBetweenTheShippedAndThePersonsThemes(t *testing.T) {
 	desk := createThemesDesk(t, themedomain.Appearance{})
 	desk.writeTheme(t, "mine.css", ":root {}")
 
-	names := getNames(themeusecase.NewListThemes(desk.sources).Execute())
+	names := getNames(desk.getThemes().List)
 
 	want := []string{themedomain.Default, "plugin:" + pluginID + "/night", "plugin:" + pluginID + "/day", "mine:mine"}
 	if strings.Join(names, ",") != strings.Join(want, ",") {

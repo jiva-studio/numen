@@ -12,10 +12,11 @@ import (
 // NoDetection is the detection of a machine where no provider detects connections.
 type NoDetection struct{}
 
-func (NoDetection) ListDetected() []connection.Connection { return nil }
-func (NoDetection) IsPending(string) bool                 { return false }
-func (NoDetection) Detect(string)                         {}
-func (NoDetection) Refresh()                              {}
+func (NoDetection) ListDetected() []connection.Connection   { return nil }
+func (NoDetection) IsPending(string) bool                   { return false }
+func (NoDetection) Detect(string)                           {}
+func (NoDetection) Refresh()                                {}
+func (NoDetection) WatchChanges() (<-chan struct{}, func()) { return nil, func() {} }
 
 // EmptyNoteQueries is an index that holds no vault, no note and no name.
 type EmptyNoteQueries struct{}

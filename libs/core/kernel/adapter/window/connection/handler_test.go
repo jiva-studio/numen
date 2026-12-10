@@ -218,6 +218,8 @@ func (kiteDetected) Detect(string) {}
 
 func (kiteDetected) Refresh() {}
 
+func (kiteDetected) WatchChanges() (<-chan struct{}, func()) { return nil, func() {} }
+
 func newKeys() *memoryKeys { return &memoryKeys{values: map[string]string{}} }
 
 func createRequest(name string) *connect.Request[v1.CreateProviderConnectionRequest] {

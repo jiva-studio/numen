@@ -7,11 +7,11 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settingshook"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/theme"
 	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/naming"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
+	themedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwatch"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/settingevents"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/themefiles"
@@ -76,8 +76,10 @@ func getRegistries(c Parts) settingsdomain.Registries {
 
 func getThemeRegistry(c Parts) settingsadapter.RegistryOptions {
 	folder := themefiles.NewFolder(func() (themefiles.Files, error) { return openThemeFiles(c) }, c.HandleError)
-	list := themeusecase.NewListThemes(themeusecase.Sources{Presets: folder, Own: folder, Plugins: themefiles.NewPluginThemes(c.Infos)})
-	return settingsadapter.BuildThemeRegistry(settingshook.NewThemes(list).ListThemes)
+	plugins := themefiles.NewPluginThemes(c.Infos)
+	return settingsadapter.BuildThemeRegistry(func() []themedomain.Theme {
+		return themedomain.ListThemes(folder.ListPresets(), plugins.ListThemes(), folder.ListOwnThemes())
+	})
 }
 
 func newListAppSettings(c Parts) *settingsusecase.ListAppSettings {
@@ -122,16 +124,33 @@ func OpenWriteSettings(c Parts) *settingsusecase.WriteSettings {
 	check := settingsusecase.NewCheckSettings(settingsadapter.JSONCodec{}, GetDeclarations(c), getRegistries(c), cmp.Or[settingsusecase.PluginSettings](c.Checks, none.PluginSettings{}))
 	return settingsusecase.NewWriteSettings(check, CreateSettingsStore(c), GetFeed(c))
 }
+
+type appearanceReader func() (themedomain.Appearance, error)
+
+func (r appearanceReader) ReadAppearance() (themedomain.Appearance, error) { return r() }
+
+type appearanceWriter func(themedomain.Appearance) error
+
+func (w appearanceWriter) WriteAppearance(selected themedomain.Appearance) error { return w(selected) }
+
+type themeWarnings func(string)
+
+func (w themeWarnings) WarnTheme(text string) {
+	if w != nil {
+		w(text)
+	}
+}
+
 func CreateThemeService(c Parts, interfaceScale, textScale float64, say func(string)) (*theme.Service, error) {
 	files, err := openThemeFiles(c)
 	sources := getThemeSources(c, files)
-	read := settingsusecase.NewReadAppearance(CreateSettingsStore(c)).Execute
-	write := settingsusecase.NewWriteAppearance(settingsadapter.JSONCodec{}, OpenWriteSettings(c)).Execute
-	store := settingsadapter.NewAppearanceStore(read, write, say)
+	read := appearanceReader(settingsusecase.NewReadAppearance(CreateSettingsStore(c)).Execute)
+	write := appearanceWriter(settingsusecase.NewWriteAppearance(settingsadapter.JSONCodec{}, OpenWriteSettings(c)).Execute)
+	warnings := themeWarnings(say)
 	sizes := themeusecase.NewScales(interfaceScale, textScale)
 	return theme.NewService(
-		themeusecase.NewGetThemes(sources, store, store, sizes, themeusecase.Bounds(settingsadapter.GetInterfaceScaleBounds()), themeusecase.Bounds(settingsadapter.GetTextScaleBounds())),
-		themeusecase.NewReadTheme(sources), themeusecase.NewWriteAppearance(sources, store, store, sizes),
+		themeusecase.NewGetThemes(sources, read, warnings, sizes, themeusecase.Bounds(settingsadapter.GetInterfaceScaleBounds()), themeusecase.Bounds(settingsadapter.GetTextScaleBounds())),
+		themeusecase.NewReadTheme(sources), themeusecase.NewWriteAppearance(sources, write, warnings, sizes),
 		themeusecase.NewWatchThemes(sources, files, 0, getPluginChangeSubscriber(c)),
 	), err
 }
@@ -157,7 +176,7 @@ func GetFeed(c Parts) *settingsusecase.PublishSettingChanges {
 	infos := cmp.Or[settingsusecase.PluginInfos](c.PluginInfos, none.PluginInfos{})
 	list := settingsusecase.NewListSettingValues(settingsadapter.JSONCodec{}, CreateSettingsStore(c), settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, infos)
 	return settingsusecase.NewPublishSettingChanges(list, settingsusecase.PublishDeps{
-		Broker: c.SettingEvents, Watcher: settingevents.FileWatcher{Hub: c.Watches.GetShared()}, Report: c.HandleError,
+		Broker: c.SettingEvents, Watcher: settingevents.FileWatcher{Hub: c.Watches.GetShared()}, Detected: c.Detection, Report: c.HandleError,
 		GetPath:     func() (string, error) { return GetSettingsFile(c) },
 		AddDetected: func(values settingsdomain.Values) { settingsadapter.AddDetectedConnectionIDs(values, c.Detection) },
 	})
@@ -172,8 +191,8 @@ type SettingDeclarer interface {
 
 func GetWhenConfig(settingsDeps Parts, plugins pluginmanifest.PluginLister) pluginport.WhenConfig {
 	return settingsadapter.WhenConfig{
-		ListAppSettings: settingshook.NewAppSettings(newListAppSettings(settingsDeps)).ListAppSettings,
-		ListPlugins:     plugins.GetPluginInfos,
+		Store:       CreateSettingsStore(settingsDeps),
+		ListPlugins: plugins.GetPluginInfos,
 	}
 }
 

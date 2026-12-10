@@ -28,45 +28,18 @@ type catalog struct {
 }
 
 func (c catalog) list() []themedomain.Theme {
-	var themes []themedomain.Theme
-	for _, file := range c.sources.Presets.ListPresets() {
-		themes = append(themes, describe(themedomain.Preset, file))
+	var plugins []themedomain.PluginTheme
+	if c.sources.Plugins != nil {
+		plugins = c.sources.Plugins.ListThemes()
 	}
-	themes = append(themes, c.listPluginThemes()...)
-	for _, file := range c.sources.Own.ListOwnThemes() {
-		themes = append(themes, describe(themedomain.Mine, file))
-	}
-	return themes
-}
-
-func describe(origin themedomain.Origin, file themedomain.File) themedomain.Theme {
-	return themedomain.Theme{
-		Name:       themedomain.GetName(origin, file.Title),
-		Title:      file.Title,
-		Origin:     origin,
-		IsPinned:   file.IsPinned,
-		PluginID:   "",
-		Appearance: "",
-	}
+	return themedomain.ListThemes(c.sources.Presets.ListPresets(), plugins, c.sources.Own.ListOwnThemes())
 }
 
 func (c catalog) listPluginThemes() []themedomain.Theme {
 	if c.sources.Plugins == nil {
 		return nil
 	}
-	declared := c.sources.Plugins.ListThemes()
-	themes := make([]themedomain.Theme, 0, len(declared))
-	for _, one := range declared {
-		themes = append(themes, themedomain.Theme{
-			Name:       themedomain.BuildPluginName(one.PluginID, one.ID),
-			Title:      one.Name,
-			Origin:     themedomain.Plugin,
-			IsPinned:   one.Appearance != "",
-			PluginID:   one.PluginID,
-			Appearance: one.Appearance,
-		})
-	}
-	return themes
+	return themedomain.ListThemes(nil, c.sources.Plugins.ListThemes(), nil)
 }
 
 func (c catalog) listPluginThemeNames() []string {

@@ -103,7 +103,7 @@ type detectionFixture struct {
 	detection *providerbridge.Detection
 	types     detectingTypes
 	clock     *standingClock
-	changes   chan struct{}
+	changes   <-chan struct{}
 }
 
 func newDetectionFixture() *detectionFixture {
@@ -113,14 +113,14 @@ func newDetectionFixture() *detectionFixture {
 			Path: kitePath,
 		}},
 		"wren": {{Name: "Wren agent"}},
-	}}, changes: make(chan struct{}, 8)}
+	}}}
 	types := detectingTypes{
 		detectingType(agentsPluginID, "kite", true), detectingType("org.example.gone", "wren", false),
 		{PluginID: agentsPluginID, IsAvailable: true, Declaration: manifest.ConnectionType{ID: "heron", Title: "Heron", Operations: []string{"acp.task"}}},
 	}
 	f.types, f.clock = types, &standingClock{now: time.Date(2026, time.March, 2, 12, 0, 0, 0, time.UTC)}
 	f.detection = providerbridge.NewDetection(types, f.source, f.clock)
-	f.detection.Follow(func() { f.changes <- struct{}{} }, func(error) {})
+	f.changes, _ = f.detection.WatchChanges()
 	return f
 }
 

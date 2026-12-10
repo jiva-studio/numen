@@ -28,7 +28,7 @@ func startWithCrashFile(t *testing.T, crash string) (string, time.Time, []error)
 	}
 	timer := GetClock(NewResources())
 	now := timer.Now()
-	record := openRecordLog(index, logsusecase.NewEntries(), func() logs.Level { return logs.LevelInfo }, timer)
+	record := openRecordLog(index, logfiles.NewEntries(), func() logs.Level { return logs.LevelInfo }, timer)
 	var reported []error
 	reportCrash(index, record, func(err error) { reported = append(reported, err) })
 	return index, now, reported
@@ -59,7 +59,7 @@ func TestCrashOfAnEarlierRunBecomesOneErrorInTheLog(t *testing.T) {
 		t.Errorf("crash file after the report = %q, %v; want empty", left, err)
 	}
 
-	reportCrash(index, openRecordLog(index, logsusecase.NewEntries(), func() logs.Level { return logs.LevelInfo }, GetClock(NewResources())), func(err error) { t.Error(err) })
+	reportCrash(index, openRecordLog(index, logfiles.NewEntries(), func() logs.Level { return logs.LevelInfo }, GetClock(NewResources())), func(err error) { t.Error(err) })
 	again, err := logfiles.NewBesideIndex(index).ReadRecent(now, 10)
 	if err != nil || len(again) != 1 {
 		t.Errorf("second start: %v, entries: %+v", err, again)
@@ -83,7 +83,7 @@ func TestUnreadableCrashFileIsReported(t *testing.T) {
 		t.Fatal(err)
 	}
 	var reported []error
-	record := openRecordLog(index, logsusecase.NewEntries(), func() logs.Level { return logs.LevelInfo }, GetClock(NewResources()))
+	record := openRecordLog(index, logfiles.NewEntries(), func() logs.Level { return logs.LevelInfo }, GetClock(NewResources()))
 	reportCrash(index, record, func(err error) { reported = append(reported, err) })
 	if len(reported) != 1 {
 		t.Errorf("reported = %v", reported)

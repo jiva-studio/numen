@@ -6,6 +6,15 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
+// Repository is the ordered list of connections kept in the settings file.
+type Repository interface {
+	// ListConnections returns the valid connections in list order.
+	ListConnections() ([]connection.Connection, error)
+	// ChangeConnections reads the list, applies change and writes the result as one step. Nothing is
+	// written when change fails or leaves the list as it was.
+	ChangeConnections(change func([]connection.Connection) ([]connection.Connection, error)) error
+}
+
 // Uses connects a connection to the settings of rows that name it, and lists the plugins whose grants reach it.
 type Uses interface {
 	// ListUses returns the settings of rows in force that name the connection, one for each plugin and

@@ -62,6 +62,8 @@ func (d *answeredDetection) Refresh() {
 	d.refreshes++
 }
 
+func (d *answeredDetection) WatchChanges() (<-chan struct{}, func()) { return nil, func() {} }
+
 func (d *answeredDetection) listAskedPlugins() []string {
 	d.mu.Lock()
 	defer d.mu.Unlock()

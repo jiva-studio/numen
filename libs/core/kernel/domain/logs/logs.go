@@ -102,6 +102,25 @@ type Entry struct {
 	Properties map[string]string
 }
 
+// Prepare checks entry against activeLevel, stamps now when entry.Time is zero, and normalizes it.
+// It returns false with a nil error when activeLevel drops the entry.
+func Prepare(entry Entry, activeLevel Level, now time.Time) (Entry, bool, error) {
+	if !activeLevel.CanRecord(entry.Level) {
+		if strings.TrimSpace(entry.Message) == "" {
+			return Entry{}, false, ErrEmptyMessage
+		}
+		return Entry{}, false, nil
+	}
+	if entry.Time.IsZero() {
+		entry.Time = now
+	}
+	normalized, err := Normalize(entry)
+	if err != nil {
+		return Entry{}, false, err
+	}
+	return normalized, true, nil
+}
+
 // Normalize validates and sanitizes an entry, filling default source and level and redacting or truncating properties.
 func Normalize(entry Entry) (Entry, error) {
 	msg := strings.TrimSpace(entry.Message)

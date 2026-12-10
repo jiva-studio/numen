@@ -12,7 +12,28 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
-const rowsPluginID = "md.numen.tools.proofreading"
+const (
+	rowsPluginID = "md.numen.tools.proofreading"
+	kiteAgentID  = "org.example.agents/kite/Kite agent"
+	heronTypeID  = "org.example.agents/heron"
+	heronAgentID = heronTypeID + "/Heron agent"
+	wrenAgentID  = "org.example.gone/wren/Wren agent"
+)
+
+// fixedDetection has detected Kite agent of the type kite, and the provider of the type heron has not answered yet.
+type fixedDetection struct{}
+
+func (fixedDetection) ListDetected() []connection.Connection {
+	return []connection.Connection{{ID: kiteAgentID, TypeID: "org.example.agents/kite", Name: "Kite agent"}}
+}
+
+func (fixedDetection) IsPending(typeID string) bool { return typeID == heronTypeID }
+
+func (fixedDetection) Detect(string) {}
+
+func (fixedDetection) Refresh() {}
+
+func (fixedDetection) WatchChanges() (<-chan struct{}, func()) { return nil, func() {} }
 
 func declaredWithRows(owner string) ([]manifest.Setting, bool) {
 	switch owner {

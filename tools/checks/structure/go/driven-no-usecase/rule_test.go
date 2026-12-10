@@ -41,14 +41,26 @@ func listViolations(adapters, core []*packages.Package, root string) []load.Find
 			found = append(found, listUseCaseReferences(adapterByPath(adapters, role.PkgPath), root, ports)...)
 		}
 	}
-	seen := map[string]bool{}
-	for _, pkg := range append(append([]*packages.Package{}, core...), adapters...) {
-		if !seen[pkg.PkgPath] {
-			seen[pkg.PkgPath] = true
-			found = append(found, listFilledCallbacks(pkg, driven, isUseCaseFunc, isUseCaseType)...)
-		}
+	allPkgs := uniquePackages(core, adapters)
+	index := buildUseCaseIndex(allPkgs, isUseCaseFunc, isUseCaseType)
+	for _, pkg := range allPkgs {
+		found = append(found, listFilledCallbacks(pkg, driven, index)...)
 	}
 	return load.SortFindings(found)
+}
+
+func uniquePackages(groups ...[]*packages.Package) []*packages.Package {
+	seen := map[string]bool{}
+	var all []*packages.Package
+	for _, group := range groups {
+		for _, pkg := range group {
+			if !seen[pkg.PkgPath] {
+				seen[pkg.PkgPath] = true
+				all = append(all, pkg)
+			}
+		}
+	}
+	return all
 }
 
 func listUseCaseReferences(pkg *packages.Package, root string, ports []load.PortInterface) []load.Finding {
@@ -129,10 +141,156 @@ func collectNamedTypes(t types.Type, set map[types.Object]bool) {
 	}
 }
 
-func listFilledCallbacks(pkg *packages.Package, driven map[string]bool, isUseCaseFunc func(types.Object) bool, isUseCaseType func(types.Type) bool) []load.Finding {
+type funcBody struct {
+	info *types.Info
+	body *ast.BlockStmt
+}
+
+type varExpr struct {
+	info *types.Info
+	expr ast.Expr
+}
+
+type useCaseIndex struct {
+	isUseCaseFunc func(types.Object) bool
+	isUseCaseType func(types.Type) bool
+	funcs         map[*types.Func]funcBody
+	vars          map[*types.Var][]varExpr
+}
+
+func buildUseCaseIndex(pkgs []*packages.Package, isUseCaseFunc func(types.Object) bool, isUseCaseType func(types.Type) bool) *useCaseIndex {
+	index := &useCaseIndex{
+		isUseCaseFunc: isUseCaseFunc,
+		isUseCaseType: isUseCaseType,
+		funcs:         map[*types.Func]funcBody{},
+		vars:          map[*types.Var][]varExpr{},
+	}
+	for _, pkg := range pkgs {
+		for _, file := range pkg.Syntax {
+			if strings.HasSuffix(pkg.Fset.Position(file.Pos()).Filename, "_test.go") {
+				continue
+			}
+			index.collectFile(pkg.TypesInfo, file)
+		}
+	}
+	return index
+}
+
+func (idx *useCaseIndex) collectFile(info *types.Info, file *ast.File) {
+	ast.Inspect(file, func(node ast.Node) bool {
+		switch node := node.(type) {
+		case *ast.FuncDecl:
+			if fn, ok := info.Defs[node.Name].(*types.Func); ok && node.Body != nil {
+				idx.funcs[fn] = funcBody{info: info, body: node.Body}
+			}
+		case *ast.AssignStmt:
+			if len(node.Lhs) != len(node.Rhs) {
+				return true
+			}
+			for i, left := range node.Lhs {
+				ident, ok := left.(*ast.Ident)
+				if !ok {
+					continue
+				}
+				if variable := getVarObject(info, ident); variable != nil && !variable.IsField() {
+					idx.vars[variable] = append(idx.vars[variable], varExpr{info: info, expr: node.Rhs[i]})
+				}
+			}
+		case *ast.ValueSpec:
+			if len(node.Names) != len(node.Values) {
+				return true
+			}
+			for i, name := range node.Names {
+				if variable, ok := info.Defs[name].(*types.Var); ok && !variable.IsField() {
+					idx.vars[variable] = append(idx.vars[variable], varExpr{info: info, expr: node.Values[i]})
+				}
+			}
+		}
+		return true
+	})
+}
+
+func getVarObject(info *types.Info, ident *ast.Ident) *types.Var {
+	if variable, ok := info.Defs[ident].(*types.Var); ok {
+		return variable
+	}
+	if variable, ok := info.Uses[ident].(*types.Var); ok {
+		return variable
+	}
+	return nil
+}
+
+func (idx *useCaseIndex) runsUseCase(info *types.Info, value ast.Expr, isFunc bool) bool {
+	if idx.isUseCaseType(info.TypeOf(value)) {
+		return true
+	}
+	if !isFunc {
+		return false
+	}
+	return idx.nodeUsesUseCase(info, value, map[any]bool{})
+}
+
+func (idx *useCaseIndex) nodeUsesUseCase(info *types.Info, root ast.Node, visited map[any]bool) bool {
+	found := false
+	ast.Inspect(root, func(node ast.Node) bool {
+		if found {
+			return false
+		}
+		if expr, ok := node.(ast.Expr); ok && idx.isUseCaseType(info.TypeOf(expr)) {
+			found = true
+			return false
+		}
+		ident, ok := node.(*ast.Ident)
+		if !ok {
+			return true
+		}
+		switch object := info.Uses[ident].(type) {
+		case *types.Func:
+			if idx.funcUsesUseCase(object, visited) {
+				found = true
+			}
+		case *types.Var:
+			if idx.varUsesUseCase(object, visited) {
+				found = true
+			}
+		}
+		return !found
+	})
+	return found
+}
+
+func (idx *useCaseIndex) funcUsesUseCase(fn *types.Func, visited map[any]bool) bool {
+	if idx.isUseCaseFunc(fn) {
+		return true
+	}
+	if visited[fn] {
+		return false
+	}
+	visited[fn] = true
+	decl, ok := idx.funcs[fn]
+	if !ok {
+		return false
+	}
+	return idx.nodeUsesUseCase(decl.info, decl.body, visited)
+}
+
+func (idx *useCaseIndex) varUsesUseCase(variable *types.Var, visited map[any]bool) bool {
+	if visited[variable] {
+		return false
+	}
+	visited[variable] = true
+	for _, bound := range idx.vars[variable] {
+		if idx.nodeUsesUseCase(bound.info, bound.expr, visited) {
+			return true
+		}
+	}
+	return false
+}
+
+func listFilledCallbacks(pkg *packages.Package, driven map[string]bool, index *useCaseIndex) []load.Finding {
 	var found []load.Finding
 	add := func(value ast.Expr, name string, isFunc bool) {
-		if isUseCaseType(pkg.TypesInfo.TypeOf(value)) || isFunc && callsUseCase(pkg.TypesInfo, value, isUseCaseFunc) {
+		if index.runsUseCase(pkg.TypesInfo, value, isFunc) {
 			found = append(found, load.NewFinding(pkg.Fset, value.Pos(), name))
 		}
 	}
@@ -213,17 +371,6 @@ func getCallee(info *types.Info, call *ast.CallExpr) *types.Func {
 		return fn
 	}
 	return nil
-}
-
-func callsUseCase(info *types.Info, value ast.Expr, isUseCaseFunc func(types.Object) bool) bool {
-	found := false
-	ast.Inspect(value, func(node ast.Node) bool {
-		if ident, ok := node.(*ast.Ident); ok && isUseCaseFunc(info.Uses[ident]) {
-			found = true
-		}
-		return !found
-	})
-	return found
 }
 
 func adapterByPath(adapters []*packages.Package, path string) *packages.Package {

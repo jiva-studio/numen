@@ -14,6 +14,7 @@ import (
 
 	windowlogs "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/logs"
 	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/logfiles"
 	usecaselogs "github.com/jiva-studio/numen/libs/core/kernel/usecase/logs"
 )
 
@@ -22,7 +23,7 @@ type fixedClock struct{}
 func (fixedClock) Now() time.Time { return time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC) }
 
 func TestWriteLogAndWatchLogsStreamEntriesOverConnect(t *testing.T) {
-	entries := usecaselogs.NewEntries()
+	entries := logfiles.NewEntries()
 	record := usecaselogs.NewRecord(entries, nil, func() domainlogs.Level { return domainlogs.LevelDebug }, fixedClock{})
 	watch := usecaselogs.NewWatch(entries, nil, fixedClock{})
 	handler := windowlogs.NewHandler(watch, record, func() domainlogs.Level { return domainlogs.LevelDebug }, func(domainlogs.Level) error { return nil })
