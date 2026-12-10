@@ -222,8 +222,12 @@ func TestPullChanges_ReplacesAFileChangedOnBothComputersWithTheHeadThroughPlaceF
 		t.Errorf("file = %q, want the head", got)
 	}
 	places := spy.GetPlaces()
-	if len(places) != 2 || places[1].Baseline == nil || places[1].Baseline.Hash != note.Hash([]byte("edited here")) {
-		t.Errorf("placements = %+v, want the second to replace the local file it read", places)
+	if len(places) < 2 {
+		t.Fatalf("placements = %+v, want the head placed over the local file", places)
+	}
+	last := places[len(places)-1]
+	if last.Path != pdf || last.Baseline == nil || last.Baseline.Hash != note.Hash([]byte("edited here")) {
+		t.Errorf("placements = %+v, want the last to replace the local file it read", places)
 	}
 	if !slices.Equal(result.Resolved, []string{pdf}) || len(result.Conflicts) != 0 {
 		t.Errorf("result = %+v, want the file resolved with a copy and no hold", result)

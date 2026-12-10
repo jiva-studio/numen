@@ -497,7 +497,11 @@ func TestDownloadFile_TwoDownloadsOfOneFile_TakeTurnsAndStageTheFile(t *testing.
 		_, err := w.use.Execute(t.Context(), input)
 		first <- err
 	}()
-	<-paused.reached
+	select {
+	case <-paused.reached:
+	case err := <-first:
+		t.Fatalf("the first download ended before it read the blob: %v", err)
+	}
 	second := make(chan error, 1)
 	go func() {
 		_, err := w.use.Execute(t.Context(), input)
