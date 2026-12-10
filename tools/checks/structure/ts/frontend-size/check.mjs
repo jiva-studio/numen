@@ -21,7 +21,7 @@ const SLICED_LAYERS = ['entities', 'features', 'pages', 'screens']
 
 const isSourceFile = (file) => /\.(ts|vue)$/.test(file) && !/\.d\.ts$/.test(file)
 
-/** The flat root a file sits under, or undefined. */
+/** The flat root a file belongs to, or undefined. */
 function getFlatRoot(file) {
   return /^(plugins\/[^/.][^/]*\/frontend)\//.exec(file)?.[1] ?? FLAT_ROOTS.map((one) => one.root).find((root) => file.startsWith(`${root}/`))
 }
