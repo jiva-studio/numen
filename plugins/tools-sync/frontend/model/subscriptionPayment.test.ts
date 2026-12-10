@@ -29,6 +29,7 @@ function createSession(
     account,
     server: ref(''),
     waiting: ref(false),
+    isChanging: ref(false),
     problem: ref(''),
     plansProblem: ref(''),
     failure: ref(''),

@@ -14,7 +14,10 @@ export interface SubscriptionActionsOptions {
   readonly openExternal: PluginIdentity['openExternal']
 }
 
-/** What the person does to the subscription; `problem` holds what the last action could not do. */
+/**
+ * What the person does to the subscription; `problem` holds what the last action could not do, and `isChanging` is
+ * true while a change of the plan waits for the server.
+ */
 export function createSubscriptionActions(options: SubscriptionActionsOptions) {
   const { client, account, reader, requestIds, openExternal } = options
   const problem = ref('')
@@ -76,6 +79,7 @@ export function createSubscriptionActions(options: SubscriptionActionsOptions) {
 
   return {
     problem,
+    isChanging,
     actions: {
       change,
       unlink,

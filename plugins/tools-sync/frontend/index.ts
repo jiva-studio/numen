@@ -260,6 +260,7 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
       plugin,
       host,
       accountClient,
+      status,
       createSettingsOpener(host, { plugin: plugin.identity.id }),
     ),
   })

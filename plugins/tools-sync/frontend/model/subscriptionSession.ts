@@ -137,6 +137,7 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
     account,
     server,
     waiting,
+    isChanging: mutations.isChanging,
     problem: mutations.problem,
     plansProblem: reader.problems.plans,
     failure: reader.problems.read,

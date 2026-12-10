@@ -2,6 +2,7 @@ import { defineComponent, h } from 'vue'
 import type { PluginIdentity, PluginSettings, PluginUi } from '@numen/plugin-sdk'
 import type { AccountClient } from '../api/account'
 import { createSaveFile } from '../api/saveFile'
+import type { StatusStore } from '../model/statusStore'
 import SubscriptionCard from './SubscriptionCard.vue'
 
 const MOBILE_TARGET = 'mobile.app'
@@ -13,6 +14,7 @@ export function createSubscriptionView(
   },
   host: { readonly ui: PluginUi },
   accountClient: AccountClient,
+  status: StatusStore,
   openSettings?: (() => void) | undefined,
 ) {
   const saveFile = createSaveFile(host.ui.dialogs)
@@ -28,6 +30,7 @@ export function createSubscriptionView(
         accountClient,
         saveFile,
         openSettings,
+        status,
       }),
   })
 }

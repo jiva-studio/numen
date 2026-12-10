@@ -1,3 +1,4 @@
+import { computed, watch } from 'vue'
 import { formatErrorMessage, type PluginIdentity, type PluginSettings } from '@numen/plugin-sdk'
 import type { AccountClient } from '../api/account'
 import type { SubscriptionClient } from '../api/subscription'
@@ -6,7 +7,11 @@ import { useAccountData } from './accountData'
 import type { Timer } from './polling'
 import { useSubscriptionOffers } from './subscriptionOffers'
 import { createRequestIds } from './requestIds'
-import { useSubscriptionPayment } from './subscriptionPayment'
+import {
+  getSubscriptionChanges,
+  useSubscriptionPayment,
+  type SubscriptionPaymentOptions,
+} from './subscriptionPayment'
 import { useSubscriptionSession, type SubscriptionSessionOptions } from './subscriptionSession'
 import { useSubscriptionSummary } from './subscriptionSummary'
 
@@ -24,12 +29,14 @@ export interface UseSubscriptionOptions {
   readonly getTime?: SubscriptionSessionOptions['getTime']
   readonly settings?: Pick<PluginSettings, 'get' | 'onChange'> | undefined
   readonly timer?: Timer | undefined
+  readonly status?: SubscriptionPaymentOptions['status']
 }
 
 /**
  * The subscription card: the account as the server tells it, the plans it offers, the purchase and what the card says.
  * With an account client it also holds the deletion of the cloud data; once this device deleted it the server stops
- * answering the subscription, so the card stops asking.
+ * answering the subscription, so the card stops asking. While a change of the plan is awaited, it reads the subscription
+ * at once when the status of the window tells that the subscription changed.
  */
 export function useSubscription(options: UseSubscriptionOptions) {
   const accountData =
@@ -66,6 +73,13 @@ export function useSubscription(options: UseSubscriptionOptions) {
       session.problem.value = formatErrorMessage(failure)
     })
   }
+
+  watch(
+    computed(() => getSubscriptionChanges(options.status)),
+    () => {
+      if (session.isChanging.value) run(session.actions.readIfReachable)
+    },
+  )
 
   return { session, payment, offers, summary, accountData, start, run }
 }
