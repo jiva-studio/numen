@@ -126,6 +126,21 @@
   overflow-y: auto;
 }
 
+.sync-indicator__popover .sync-indicator__start {
+  inline-size: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.sync-indicator__popover .sync-indicator__start:hover,
+.sync-indicator__popover .sync-indicator__start:focus-visible {
+  background: color-mix(in oklab, var(--numen-raised), var(--numen-ink) 6%);
+}
+
 .sync-indicator__popover .sync-indicator__empty {
   margin: 0;
   padding: var(--popover-pad);
@@ -137,7 +152,10 @@
 }
 
 /* The square of a vault in the chip of the vault that does not sync, at the size of a chip mark */
-.unsynced-vault__trigger {
+.unsynced-vault {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
   --vault-row-icon: var(--chip-mark);
   --vault-row-glyph: calc(0.75 * var(--chip-mark));
   --vault-row-radius: var(--numen-chrome-radius-tight);

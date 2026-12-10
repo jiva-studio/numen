@@ -231,8 +231,7 @@ export const WORDS = {
   removeFilesQuestion: (name: string): string => `Remove the files of ${name}?`,
   removeFilesText: 'Every synced device removes these files too.',
   keepFiles: 'Keep the files',
-  syncVault: 'Sync this vault',
-  syncVaultHint: 'Click to sync this vault',
+  startSyncingHint: 'Click to start syncing',
   syncVaultTitle: (name: string): string => `Sync ${name}`,
   syncVaultText: (name: string): string =>
     `Your cloud holds the vault ${name}. Use it or send this one.`,

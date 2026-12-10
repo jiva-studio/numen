@@ -42,9 +42,10 @@ Feature: Connect a vault to Numen Sync
       Then the title bar offers to sync the vault "Test"
 
     Scenario: A vault syncs from the title bar
+      Given the title bar lists the vault "Test" as "Click to start syncing"
       When the person syncs the vault "Test" from the title bar
-      Then the sync settings list the synced vault "Test"
-      And the title bar does not offer to sync the vault "Test"
+      Then the title bar lists the vault "Test" as synced
+      And the sync settings list the synced vault "Test"
 
   Rule: A copy of a connected vault is not added twice
 

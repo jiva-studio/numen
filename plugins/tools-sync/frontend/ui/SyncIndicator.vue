@@ -3,8 +3,8 @@
  * The title bar item of Numen Sync: the badge with the state of all vaults, and the popover that lists
  * every synced vault with its state and, while it syncs, its progress; a vault whose removals wait for an answer offers
  * Remove the files, asked first, and Keep the files. While Numen Sync is chosen and the vault
- * the window shows does not sync, an item says so and a click on it asks to sync the vault; the badge then shows
- * only where another vault syncs.
+ * the window shows does not sync, the item says "Not syncing" in place of the badge, and the popover lists that vault
+ * first with "Click to start syncing": a click on it asks to sync the vault, and the vault then shows as the others.
  */
 import { computed, shallowRef } from 'vue'
 import { Button, Popover, Tooltip, useTooltip } from '@numen/ui'
@@ -14,8 +14,8 @@ import type { VaultRow as Row } from '../model/vaultRow'
 import { WORDS as words } from '../words'
 import RemoveFilesDialog from './RemoveFilesDialog.vue'
 import SyncBadge from './SyncBadge.vue'
-import UnsyncedVault from './UnsyncedVault.vue'
 import VaultRow from './VaultRow.vue'
+import VaultSquare from './VaultSquare.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ state: SyncState }>()
@@ -29,12 +29,8 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const tip = useTooltip()
 const pendingRemoval = shallowRef<Row | null>(null)
-const isUnsynced = computed(() => props.state.currentVault.unsynced.value !== null)
-const hasBadge = computed(
-  () =>
-    props.state.phase.value !== 'hidden' &&
-    !(isUnsynced.value && props.state.rows.value.length === 0),
-)
+const unsynced = computed(() => props.state.currentVault.unsynced.value)
+const isShown = computed(() => unsynced.value !== null || props.state.phase.value !== 'hidden')
 
 /* -------------------------------- Handlers -------------------------------- */
 function onConfirmRemove(): void {
@@ -46,15 +42,18 @@ function onConfirmRemove(): void {
 
 <template>
   <span class="sync-indicator-group">
-    <UnsyncedVault v-if="isUnsynced" @sync="emit('sync')" />
     <Popover
-      v-if="hasBadge"
+      v-if="isShown"
       class="sync-indicator"
       trigger-class="sync-indicator__trigger"
       :title="words.vaultsTitle"
     >
       <template #trigger>
-        <SyncBadge :phase="props.state.phase.value" :reason="props.state.reason.value" />
+        <span v-if="unsynced !== null" class="unsynced-vault">
+          <VaultSquare kind="off" status="" />
+          <span class="unsynced-vault__label">{{ words.notSyncing }}</span>
+        </span>
+        <SyncBadge v-else :phase="props.state.phase.value" :reason="props.state.reason.value" />
       </template>
       <template #default="{ close }">
         <div class="sync-indicator__popover">
@@ -74,10 +73,26 @@ function onConfirmRemove(): void {
             </button>
           </div>
           <div class="sync-indicator__body">
-            <p v-if="props.state.rows.value.length === 0" class="sync-indicator__empty">
+            <p
+              v-if="props.state.rows.value.length === 0 && unsynced === null"
+              class="sync-indicator__empty"
+            >
               {{ words.noVaultsTitle }}
             </p>
             <ul v-else class="sync-card__list">
+              <li v-if="unsynced !== null">
+                <button
+                  type="button"
+                  class="vault-row vault-row--off sync-indicator__start"
+                  @click="emit('sync')"
+                >
+                  <VaultSquare kind="off" status="" />
+                  <span class="vault-row__label">
+                    <span class="vault-row__name">{{ unsynced.name }}</span>
+                    <span class="vault-row__line">{{ words.startSyncingHint }}</span>
+                  </span>
+                </button>
+              </li>
               <VaultRow
                 v-for="row in props.state.rows.value"
                 :key="row.id"
