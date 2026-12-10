@@ -17,6 +17,7 @@ const free: Vault = {
   conflictCount: 0,
   remoteId: '',
   ...NO_TRANSFER,
+  problem: '',
 }
 
 const createClient = () => ({

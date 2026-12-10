@@ -27,6 +27,7 @@ const listVaults = (server: Server): Response =>
       conflictCount: 0,
       remoteId: `r-${id}`,
       ...NO_TRANSFER,
+      problem: '',
     })),
   })
 
