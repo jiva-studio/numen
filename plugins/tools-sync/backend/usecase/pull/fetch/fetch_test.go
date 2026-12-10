@@ -1,6 +1,7 @@
 package fetch_test
 
 import (
+	"encoding/hex"
 	"errors"
 	"testing"
 
@@ -10,7 +11,7 @@ import (
 )
 
 func newFetcher(w *pulltest.World) *fetch.Fetcher {
-	return fetch.New(w.Blobs, w.Opener, w.Downloads, w.Local, pulltest.Vault, w.Remote)
+	return w.NewFetcher()
 }
 
 func TestPrepare_ReadsASmallNoteWhole(t *testing.T) {
@@ -53,7 +54,7 @@ func TestPrepare_MapsTheErrorsOfTheBlob(t *testing.T) {
 	}
 }
 
-func TestPrepare_StagesAnyOtherFileAndPlacesIt(t *testing.T) {
+func TestPrepare_ReadsASmallPictureWholeAndPlacesIt(t *testing.T) {
 	w := pulltest.NewWorld(t)
 	rev, meta := w.MakeRevision(t, 1, pulltest.MakeFileID(2), 1, "img.png", []byte("png"))
 	meta.Kind = note.KindBinary
@@ -65,7 +66,42 @@ func TestPrepare_StagesAnyOtherFileAndPlacesIt(t *testing.T) {
 	if err := body(t.Context(), nil); err != nil {
 		t.Fatal(err)
 	}
-	if len(w.Downloads.Inputs) != 1 || len(w.Transfers.Placed) != 1 || w.Transfers.Placed[0] != "img.png" {
+	if len(w.Downloads.Inputs) != 0 || string(w.Downloads.Staged[hex.EncodeToString(rev.Revision.FileID)]) != "png" {
+		t.Errorf("downloads = %d staged = %q", len(w.Downloads.Inputs), w.Downloads.Staged)
+	}
+	if len(w.Transfers.Placed) != 1 || w.Transfers.Placed[0] != "img.png" {
+		t.Errorf("placed = %v", w.Transfers.Placed)
+	}
+}
+
+func TestPrepare_StagesAFileOverTheSmallLimitAndPlacesIt(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	rev, meta := w.MakeRevision(t, 1, pulltest.MakeFileID(2), 1, "lecture.mp3", []byte("mp3"))
+	meta.Kind, meta.Size = note.KindBinary, note.SmallFileLimit+1
+
+	body, err := newFetcher(w).Prepare(t.Context(), rev, meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := body(t.Context(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.Downloads.Inputs) != 1 || len(w.Transfers.Placed) != 1 || w.Transfers.Placed[0] != "lecture.mp3" {
 		t.Errorf("downloads = %d placed = %v", len(w.Downloads.Inputs), w.Transfers.Placed)
+	}
+}
+
+func TestStart_CountsTheBytesOfThePageBeforeTheFirstByteArrives(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	one, oneMeta := w.MakeRevision(t, 1, pulltest.MakeFileID(1), 1, "a.md", []byte("first lecture"))
+	two, twoMeta := w.MakeRevision(t, 2, pulltest.MakeFileID(2), 1, "b.md", []byte("second"))
+	w.Blobs.Err = errors.New("the server does not answer yet")
+
+	fetcher := w.NewFetcher()
+	fetcher.Start(t.Context(), []note.Head{{Stored: one, Meta: oneMeta}, {Stored: two, Meta: twoMeta}})
+	defer fetcher.Stop()
+
+	if done, total := w.Downloads.Moved, w.Downloads.Pending; done != 0 || total != 19 {
+		t.Errorf("progress before the first byte = %d of %d, want 0 of 19", done, total)
 	}
 }

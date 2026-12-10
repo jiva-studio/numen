@@ -3,12 +3,12 @@
 package pulltest
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
-	"io"
+	"encoding/hex"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
@@ -70,27 +70,6 @@ func (f *Opener) Open(_ [32]byte, _ [16]byte, blob []byte) ([]byte, error) {
 		return nil, f.Err
 	}
 	return blob, nil
-}
-
-// Blobs is the blobs of the server by id.
-type Blobs struct {
-	Bodies map[string][]byte
-	Err    error
-}
-
-func (f *Blobs) GetBlob(_ context.Context, _, blobID []byte) ([]byte, error) {
-	if f.Err != nil {
-		return nil, f.Err
-	}
-	body, isFound := f.Bodies[string(blobID)]
-	if !isFound {
-		return nil, transfer.ErrBlobMissing
-	}
-	return body, nil
-}
-
-func (f *Blobs) OpenBlob(_ context.Context, _, _ []byte, _ int64) (io.ReadCloser, error) {
-	return io.NopCloser(bytes.NewReader(nil)), nil
 }
 
 // Crypto seals by a prefix and opens by copying.
@@ -329,6 +308,10 @@ func (f *State) WriteUnrestoredFiles(_ context.Context, _ domain.VaultID, files 
 // Downloads stages a download under a fixed name and records what it forgot and discarded.
 type Downloads struct {
 	Inputs     []transfer.DownloadInput
+	Staged     map[string][]byte
+	Pending    int64
+	Moved      int64
+	mu         sync.Mutex
 	Forgot     [][]byte
 	Discarded  [][]byte
 	ExecuteErr error
@@ -339,10 +322,35 @@ type Downloads struct {
 }
 
 func (f *Downloads) Execute(_ context.Context, in transfer.DownloadInput) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.Inputs = append(f.Inputs, in)
 	if f.ExecuteErr != nil {
 		return "", f.ExecuteErr
 	}
+	return "staged.part", nil
+}
+
+func (f *Downloads) AddPendingBytes(_ domain.VaultID, n int64) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Pending += n
+}
+
+func (f *Downloads) AddMovedBytes(_ domain.VaultID, n int64) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Moved += n
+}
+
+// StagePlain keeps the plain bytes by the hex of the file id and returns the staged name.
+func (f *Downloads) StagePlain(_ context.Context, _ domain.VaultID, fileID, plain []byte) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.Staged == nil {
+		f.Staged = map[string][]byte{}
+	}
+	f.Staged[hex.EncodeToString(fileID)] = slices.Clone(plain)
 	return "staged.part", nil
 }
 

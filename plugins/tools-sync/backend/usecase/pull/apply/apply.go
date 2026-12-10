@@ -1,4 +1,5 @@
-// Package apply applies a page of revisions from the server to the vault, one file at a time.
+// Package apply applies a page of revisions from the server to the vault, one file at a time, while the bodies of its
+// files come down ahead several at once.
 package apply
 
 import (
@@ -33,6 +34,14 @@ type Folders interface {
 // Content brings a file to the head the server sent.
 type Content interface {
 	Apply(ctx context.Context, stored *note.StoredRevision, meta note.Meta, record transfer.FileRecord, isKnown bool) error
+	IsBodyNeeded(ctx context.Context, stored *note.StoredRevision, meta note.Meta, record transfer.FileRecord, isKnown bool) bool
+}
+
+// Fetches brings the bodies of the heads of a page down ahead of their writes, and frees a body no write used.
+type Fetches interface {
+	Start(ctx context.Context, heads []note.Head)
+	Drop(stored *note.StoredRevision)
+	Stop()
 }
 
 // Removals applies the files another computer removed. Forget drops a removal that waits when a later revision of the
@@ -57,6 +66,7 @@ type Parts struct {
 	Detector Detector
 	Folders  Folders
 	Content  Content
+	Fetches  Fetches
 	Removals Removals
 	Records  *transfer.Table
 	Report   Report
@@ -76,14 +86,18 @@ func New(parts Parts) *Applier {
 	return &Applier{parts: parts}
 }
 
-// ApplyPage applies the folder moves of the page and then each revision. A file the host refused or whose blob is
-// missing is held for the next pull; any other failure stops the page.
+// ApplyPage applies the folder moves of the page and then each revision, in order, while the bodies the revisions need
+// come down ahead. A file the host refused or whose blob is missing is held for the next pull; any other failure stops
+// the page.
 func (a *Applier) ApplyPage(ctx context.Context, page []*note.StoredRevision) error {
 	if err := a.parts.Folders.Apply(ctx, page); err != nil {
 		return err
 	}
+	a.startFetches(ctx, page)
+	defer a.parts.Fetches.Stop()
 	for _, stored := range page {
 		err := a.apply(ctx, stored)
+		a.parts.Fetches.Drop(stored)
 		if err == nil {
 			continue
 		}
@@ -137,6 +151,33 @@ func (a *Applier) apply(ctx context.Context, stored *note.StoredRevision) error 
 	}
 	a.parts.Retries.Forget(a.parts.Vault, rev.FileID)
 	return nil
+}
+
+func (a *Applier) startFetches(ctx context.Context, page []*note.StoredRevision) {
+	heads := make([]note.Head, 0, len(page))
+	for _, stored := range page {
+		if meta, isNeeded := a.getFetchedMeta(ctx, stored); isNeeded {
+			heads = append(heads, note.Head{Stored: stored, Meta: meta})
+		}
+	}
+	a.parts.Fetches.Start(ctx, heads)
+}
+
+func (a *Applier) getFetchedMeta(ctx context.Context, stored *note.StoredRevision) (note.Meta, bool) {
+	if stored == nil || stored.Revision == nil || stored.Revision.IsDeleted {
+		return note.Meta{}, false
+	}
+	meta, err := a.parts.Verifier.Check(stored)
+	if err != nil {
+		return note.Meta{}, false
+	}
+	rev := stored.Revision
+	record, isKnown := a.parts.Records.Get(rev.FileID)
+	if a.parts.Detector.IsKnownHead(stored, record, isKnown) || a.parts.Detector.IsJump(rev, record, isKnown) ||
+		a.parts.Detector.IsRegressed(rev, record, isKnown) || a.isWaiting(stored) {
+		return note.Meta{}, false
+	}
+	return meta, a.parts.Content.IsBodyNeeded(ctx, stored, meta, record, isKnown)
 }
 
 func (a *Applier) verify(stored *note.StoredRevision) (note.Meta, bool) {

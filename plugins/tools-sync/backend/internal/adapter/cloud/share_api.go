@@ -15,7 +15,7 @@ type ShareAPI struct {
 
 // NewShareAPI returns the shares of the server of the config.
 func NewShareAPI(cfg Config) *ShareAPI {
-	return &ShareAPI{session: newCredentials(cfg), shares: syncclient.NewShareClient(cfg.Address, cfg.HTTP, cfg.Token)}
+	return &ShareAPI{session: newCredentials(cfg), shares: syncclient.NewShareClient(cfg.Address, cfg.getRPC(), cfg.Token)}
 }
 
 // AppendShareLogEntry adds an entry to the member log of a share, with the seals beside it. A refused entry is

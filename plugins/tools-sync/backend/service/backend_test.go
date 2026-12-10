@@ -9,6 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/service"
@@ -437,7 +438,7 @@ func TestListVaults_ReportsAbsentFilesWithNoCommittedRevisionAsPendingAndNotInTh
 	}
 }
 
-func TestListVaults_MarksVaultSyncingDuringPass(t *testing.T) {
+func TestListVaults_MarksAVaultSyncingOnlyWhileItsPassMovesBytes(t *testing.T) {
 	w := newWorld(t)
 	w.c.Connect(t, "Test")
 	backend := service.NewBackend(w.c.SyncDeps())
@@ -445,10 +446,24 @@ func TestListVaults_MarksVaultSyncingDuringPass(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	isSyncing := findVault(t, listVaults(t, backend), "Test").Syncing
+	usage := w.server.CountCalls(syncv1connect.CatalogServiceGetVaultUsageProcedure)
+	idle := findVault(t, listVaults(t, backend), "Test")
+	w.c.State.AddPendingBytes("Test", 100)
+	w.c.State.AddMovedBytes("Test", 40)
+	moving := findVault(t, listVaults(t, backend), "Test")
 	unlock()
+	ended := findVault(t, listVaults(t, backend), "Test")
 
-	if !isSyncing || findVault(t, listVaults(t, backend), "Test").Syncing {
-		t.Errorf("syncing while locked = %v, want true, and false once released", isSyncing)
+	if calls := w.server.CountCalls(syncv1connect.CatalogServiceGetVaultUsageProcedure) - usage; calls != 0 {
+		t.Errorf("three lists of the vaults asked the server for its usage %d times, want none", calls)
+	}
+	if idle.Syncing {
+		t.Errorf("a pass that moves no bytes shows the vault as %+v, want it not syncing", idle)
+	}
+	if !moving.Syncing || moving.SyncedBytes != 40 || moving.TotalBytes != 100 {
+		t.Errorf("a pass that moved 40 of 100 bytes shows the vault as %+v, want it syncing with 40 of 100 bytes", moving)
+	}
+	if ended.Syncing {
+		t.Errorf("once the pass ended the vault is %+v, want it not syncing", ended)
 	}
 }

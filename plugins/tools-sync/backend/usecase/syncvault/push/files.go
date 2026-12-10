@@ -25,7 +25,7 @@ type files struct {
 	host    ports.Host
 	records ports.Records
 	clock   ports.Clock
-	sent    ports.SendProgress
+	sent    ports.TransferProgress
 }
 
 func (f *files) send(ctx context.Context, p *pass, vault transfer.Vault, records []transfer.FileRecord, changes []transfer.Change) ([]transfer.FileRecord, bool, error) {
@@ -212,11 +212,5 @@ func (f *files) addPendingBytes(p *pass, changes []transfer.Change) {
 		}
 		p.counted[change.Path] = true
 		f.sent.AddPendingBytes(p.id, change.Size)
-	}
-}
-
-func (f *files) clearSent(id domain.VaultID) {
-	if f.sent != nil {
-		f.sent.ClearSentBytes(id)
 	}
 }

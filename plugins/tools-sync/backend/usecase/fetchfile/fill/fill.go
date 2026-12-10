@@ -150,7 +150,7 @@ func (u *Fill) runLarge(ctx context.Context, t target, rev *note.Revision, meta 
 	t.progress.MarkStaged()
 	in := transfer.DownloadInput{
 		Vault: t.id, RemoteID: t.remote, FileID: t.record.FileID, Path: t.path, BlobID: rev.BlobID, BlobHash: rev.BlobHash,
-		BlobSize: rev.BlobSize, Key: [32]byte(meta.Key), Hash: meta.Hash, Size: meta.Size, HeadRev: nil, Baseline: nil,
+		BlobSize: rev.BlobSize, Key: [32]byte(meta.Key), Hash: meta.Hash, Size: meta.Size, HeadRev: nil, Baseline: nil, IsCounted: false,
 	}
 	name, err := u.deps.Stage.Execute(ctx, in)
 	if errors.Is(err, transfer.ErrIntegrity) {
@@ -198,52 +198,85 @@ func (u *Fill) open(ctx context.Context, id domain.VaultID, path string) (target
 	return target{id: id, path: path, remote: remote, record: records[recordAt], entry: listed[at], progress: nil}, keys, nil
 }
 
-func (u *Fill) readBlob(ctx context.Context, t target, rev *note.Revision) ([]byte, error) {
+func (u *Fill) readBlob(ctx context.Context, t target, rev *note.Revision) (blob []byte, failure error) {
 	size := checkedint.ClampUint64ToInt64(rev.BlobSize)
 	if size <= 0 {
 		return nil, fmt.Errorf("download %s: the blob has a size of %d bytes: %w", t.path, size, note.ErrCorruptBlob)
 	}
 	store := u.deps.Host.Store(t.id)
 	name := note.GetFetchPartName(rev.BlobID)
+	part, err := readKeptPart(ctx, store, name, size)
+	if err != nil {
+		return nil, err
+	}
+	t.progress.SetBytes(int64(len(part)))
+	stream := &blobStream{blobs: u.deps.Blobs, remote: t.remote, blob: rev.BlobID, body: nil}
+	defer func() { failure = errors.Join(failure, stream.close()) }()
+	for int64(len(part)) < size {
+		next, err := stream.read(ctx, int64(len(part)), min(RangeSize, size-int64(len(part))))
+		if len(next) > 0 {
+			part = append(part, next...)
+			if err := store.Append(ctx, name, next); err != nil {
+				return nil, err
+			}
+			t.progress.SetBytes(int64(len(part)))
+		}
+		switch {
+		case err != nil && len(next) == 0:
+			return nil, err
+		case err == nil && len(next) == 0:
+			return nil, fmt.Errorf("download %s: the server ended the blob at %d of %d bytes: %w", t.path, len(part), size, note.ErrCorruptBlob)
+		}
+	}
+	return part, nil
+}
+
+func readKeptPart(ctx context.Context, store ports.Store, name string, size int64) ([]byte, error) {
 	part, err := store.Read(ctx, name)
 	if err != nil && !errors.Is(err, host.ErrNotExist) {
 		return nil, err
 	}
-	if int64(len(part)) > size {
-		part = nil
-		if err := store.Delete(ctx, name); err != nil {
-			return nil, err
-		}
+	if int64(len(part)) <= size {
+		return part, nil
 	}
-	t.progress.SetBytes(int64(len(part)))
-	for int64(len(part)) < size {
-		next, err := u.readRange(ctx, t, rev, int64(len(part)), min(RangeSize, size-int64(len(part))))
-		if err != nil {
-			return nil, err
-		}
-		if len(next) == 0 {
-			return nil, fmt.Errorf("download %s: the server ended the blob at %d of %d bytes: %w", t.path, len(part), size, note.ErrCorruptBlob)
-		}
-		part = append(part, next...)
-		if err := store.Append(ctx, name, next); err != nil {
-			return nil, err
-		}
-		t.progress.SetBytes(int64(len(part)))
-	}
-	return part, nil
+	return nil, store.Delete(ctx, name)
 }
 
 func (u *Fill) dropPart(ctx context.Context, t target, rev *note.Revision, cause error) error {
 	return errors.Join(cause, u.deps.Host.Store(t.id).Delete(ctx, note.GetFetchPartName(rev.BlobID)))
 }
 
-func (u *Fill) readRange(ctx context.Context, t target, rev *note.Revision, from, length int64) ([]byte, error) {
-	body, err := u.deps.Blobs.OpenBlob(ctx, t.remote, rev.BlobID, from)
-	if err != nil {
-		return nil, err
+// blobStream reads a blob as one stream from the byte the download reached, and opens it again from the bytes it has
+// only after a read that broke.
+type blobStream struct {
+	blobs  ports.BlobReader
+	remote []byte
+	blob   []byte
+	body   io.ReadCloser
+}
+
+func (s *blobStream) read(ctx context.Context, from, length int64) ([]byte, error) {
+	if s.body == nil {
+		body, err := s.blobs.OpenBlob(ctx, s.remote, s.blob, from)
+		if err != nil {
+			return nil, err
+		}
+		s.body = body
 	}
-	next, readErr := io.ReadAll(io.LimitReader(body, length))
-	return next, errors.Join(readErr, body.Close())
+	next, err := io.ReadAll(io.LimitReader(s.body, length))
+	if err != nil {
+		err = errors.Join(err, s.close())
+	}
+	return next, err
+}
+
+func (s *blobStream) close() error {
+	if s.body == nil {
+		return nil
+	}
+	err := s.body.Close()
+	s.body = nil
+	return err
 }
 
 func (u *Fill) checkHeld(ctx context.Context, id domain.VaultID, path string) error {

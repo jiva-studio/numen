@@ -412,7 +412,7 @@ func newVaultWireRig() vaultWireRig {
 	hd := &fakeHeads{heads: map[string][]ports.Head{}}
 	catalogs := groups.Catalogs{Log: cataloglog.Deps{Crypto: cr, Identity: id, Chain: ch}, Host: h, Links: st, Locker: lock, Cloud: cl, Forget: fg}
 	met := contact.New()
-	list := groups.VaultList{Host: h, State: st, Statuses: prog, Locker: lock, Crypto: cr, Identity: id, Choice: fakeChosen{}, Contact: met, Cloud: cl}
+	list := groups.VaultList{Host: h, State: st, Statuses: prog, Crypto: cr, Identity: id, Choice: fakeChosen{}, Contact: met}
 	return vaultWireRig{vaults: newVaults(catalogs, list, hd), host: h, state: st, progress: prog, locker: lock, crypto: cr, identity: id, chain: ch, contact: met, cloud: cl, forgetter: fg, heads: hd}
 }
 
@@ -528,7 +528,7 @@ func TestConnections_ListRemoteVaultsConnectAndPreview(t *testing.T) {
 			Log:  cataloglog.Deps{Catalog: cat, Format: fakeCatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: chPort, Crypto: cr, Identity: idPort, Journals: fakeMirror{}},
 			Host: h, Links: st, Cloud: cl, Locker: lock,
 		},
-		groups.VaultList{Choice: fakeChosen{}, Contact: contact.New(), Cloud: cl, Crypto: cr, Identity: idPort, Host: h, State: st, Locker: lock},
+		groups.VaultList{Choice: fakeChosen{}, Contact: contact.New(), Crypto: cr, Identity: idPort, Host: h, State: st},
 		hd,
 	)
 

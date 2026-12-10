@@ -254,17 +254,16 @@ func TestPullChanges_ReportsSameWhenTheServerAnnouncedNoRestore(t *testing.T) {
 	}
 }
 
-type missingFirstBlob struct {
-	ports.BlobReader
-	calls int
+type missingBlob struct {
+	ports.PageBlobs
+	missing []byte
 }
 
-func (b *missingFirstBlob) GetBlob(ctx context.Context, vaultID, blobID []byte) ([]byte, error) {
-	b.calls++
-	if b.calls == 1 {
+func (b missingBlob) GetBlob(ctx context.Context, vaultID, blobID []byte) ([]byte, error) {
+	if bytes.Equal(blobID, b.missing) {
 		return nil, transfer.ErrBlobMissing
 	}
-	return b.BlobReader.GetBlob(ctx, vaultID, blobID)
+	return b.PageBlobs.GetBlob(ctx, vaultID, blobID)
 }
 
 type powerLossHost struct{ ports.Host }
@@ -297,7 +296,7 @@ func TestPullChanges_AppliesTheOtherNotesWhenOneBlobIsMissing(t *testing.T) {
 	p.push(t, "Plan.md", "tea", nil)
 	p.push(t, "Shopping list.md", "milk", nil)
 	deps := p.b.PullDeps()
-	deps.Blobs = &missingFirstBlob{BlobReader: deps.Blobs}
+	deps.Blobs = missingBlob{PageBlobs: deps.Blobs, missing: p.a.ReadChanges(t, p.vault.ID)[0].GetRevision().GetBlobId()}
 
 	_, err := deps.NewPullChanges(p.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
 	if err != nil || !p.b.HasItemKey(healthkey.Create(report.KeyDownloadFailed, target)) {

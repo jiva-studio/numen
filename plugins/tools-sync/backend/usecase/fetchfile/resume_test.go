@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile/fill"
 )
 
 var errRefused = errors.New("the vault refuses the file")
@@ -13,12 +14,11 @@ var errRefused = errors.New("the vault refuses the file")
 func TestFetchFile_ResumesAfterAPassRanBetweenTheBreakAndTheTry(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	w.WriteGuide(t, guidePath)
-	want := countRanges(t, w)
-	w.Server.FailBlobGetsAfter(2)
+	w.Server.StopAfterDownloadBytes(t, 2*fill.RangeSize)
 	if err := w.Fetch(t.Context(), guidePath); err == nil {
 		t.Fatal("a download that lost the server succeeded")
 	}
-	w.Server.FailBlobGetsAfter(-1)
+	w.Server.SetDown(false)
 	w.Clock.Advance(time.Minute)
 	w.SyncPhone(t)
 	before := w.Server.CountBlobGets()
@@ -27,8 +27,8 @@ func TestFetchFile_ResumesAfterAPassRanBetweenTheBreakAndTheTry(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := w.Server.CountBlobGets() - before; got != want-2 {
-		t.Errorf("the try after a pass took %d blob requests, want the %d ranges the first did not get", got, want-2)
+	if got := w.Server.CountBlobGets() - before; got != 1 {
+		t.Errorf("the try after a pass took %d blob requests, want one for the bytes the first did not get", got)
 	}
 }
 
@@ -76,10 +76,11 @@ func TestFetchFile_APassDeletesWhatNoFileWaitsFor(t *testing.T) {
 func TestFetchFile_APassKeepsThePartOfAListedFile(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	w.WriteGuide(t, guidePath)
-	w.Server.FailBlobGetsAfter(1)
+	w.Server.StopAfterDownloadBytes(t, fill.RangeSize)
 	if err := w.Fetch(t.Context(), guidePath); err == nil {
 		t.Fatal("a download that lost the server succeeded")
 	}
+	w.Server.SetDown(false)
 	w.Clock.Advance(time.Minute)
 
 	w.SyncPhone(t)
@@ -92,10 +93,11 @@ func TestFetchFile_APassKeepsThePartOfAListedFile(t *testing.T) {
 func TestFetchFile_APassDeletesThePartOfAFileThatIsNotListedAnyMore(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	w.WriteGuide(t, guidePath)
-	w.Server.FailBlobGetsAfter(1)
+	w.Server.StopAfterDownloadBytes(t, fill.RangeSize)
 	if err := w.Fetch(t.Context(), guidePath); err == nil {
 		t.Fatal("a download that lost the server succeeded")
 	}
+	w.Server.SetDown(false)
 	w.Phone.Vaults.With(synctest.PhoneVault).Remove(guidePath)
 	w.Clock.Advance(time.Minute)
 

@@ -15,7 +15,7 @@ type CatalogAPI struct {
 
 // NewCatalogAPI returns the catalog of the server of the config.
 func NewCatalogAPI(cfg Config) *CatalogAPI {
-	return &CatalogAPI{session: newCredentials(cfg), catalog: syncclient.NewCatalogClient(cfg.Address, cfg.HTTP, cfg.Token)}
+	return &CatalogAPI{session: newCredentials(cfg), catalog: syncclient.NewCatalogClient(cfg.Address, cfg.getRPC(), cfg.Token)}
 }
 
 func (c *CatalogAPI) AppendCatalogEntry(ctx context.Context, entry *syncv1.CatalogEntry) (*syncv1.AppendCatalogEntryResponse, error) {

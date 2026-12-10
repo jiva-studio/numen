@@ -18,6 +18,7 @@ type BlobAPI struct {
 	storage *http.Client
 	clock   ports.Clock
 	jitter  ports.Jitter
+	urls    *blobURLs
 }
 
 // NewBlobAPI returns the blobs of the server of the config.
@@ -27,8 +28,8 @@ func NewBlobAPI(cfg Config) *BlobAPI {
 		storage = syncclient.NewBlobHTTPClient(cfg.Address, cfg.StorageTimeout)
 	}
 	return &BlobAPI{
-		session: newCredentials(cfg), blobs: syncclient.NewBlobClient(cfg.Address, cfg.HTTP, cfg.Token), storage: cmp.Or(storage, cfg.HTTP),
-		clock: cfg.Clock, jitter: cfg.Jitter,
+		session: newCredentials(cfg), blobs: syncclient.NewBlobClient(cfg.Address, cfg.getRPC(), cfg.Token), storage: cmp.Or(storage, cfg.HTTP),
+		clock: cfg.Clock, jitter: cfg.Jitter, urls: newBlobURLs(),
 	}
 }
 
@@ -52,7 +53,7 @@ func (c *BlobAPI) GetBlobUrls(ctx context.Context, vaultID []byte, blobIDs [][]b
 // PutBlob uploads a blob to the URL of its reservation and sends it again after a transient failure while the URL
 // is usable. An answer of the storage outside 2xx is a transfer.StorageError.
 func (c *BlobAPI) PutBlob(ctx context.Context, reservation transfer.BlobReservation, body []byte) error {
-	return c.putWithRetries(ctx, reservation.ExpiresAt, func() error {
+	return c.retryStorage(ctx, reservation.ExpiresAt, func() error {
 		return classifyError(syncclient.PutBlob(ctx, c.storage, reservation.URL, body))
 	})
 }

@@ -4,11 +4,9 @@ package listvaults
 
 import (
 	"context"
-	"encoding/hex"
 	"errors"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -54,39 +52,24 @@ type Vault struct {
 	Problem  string
 }
 
-// Deps are what the list reads. Pending, Downloads, Uploads, Cloud, Sent and Clock may be nil; without Clock the usage of
-// the server is read at each list.
+// Deps are what the list reads. Pending, Downloads, Uploads and Transfers may be nil.
 type Deps struct {
 	Host      ports.Host
 	Links     ports.Links
 	Records   ports.Records
 	Statuses  ports.Statuses
 	Crypto    ports.Crypto
-	Locker    ports.VaultLocker
-	Cloud     ports.CloudVaults
 	Pending   ports.PausedStore
 	Downloads ports.DownloadEntries
 	Uploads   ports.UploadEntries
-	Sent      ports.SendProgress
-	Clock     ports.Clock
+	Transfers ports.TransferProgress
 }
-
-// usageMaxAge is how long the usage of the server read for a list serves the next lists; the status stream lists every
-// second.
-const usageMaxAge = 10 * time.Second
 
 // ListVaults lists every vault of the installation with its state.
-type ListVaults struct {
-	deps    Deps
-	mu      sync.Mutex
-	usage   map[string]uint64
-	usageAt time.Time
-}
+type ListVaults struct{ deps Deps }
 
 // NewListVaults returns the use case over the dependencies.
-func NewListVaults(deps Deps) *ListVaults {
-	return &ListVaults{deps: deps, mu: sync.Mutex{}, usage: nil, usageAt: time.Time{}}
-}
+func NewListVaults(deps Deps) *ListVaults { return &ListVaults{deps: deps} }
 
 // Execute returns the vaults ordered by name, then by id. Of vaults linked to one synced vault only the first is
 // connected and the others are copies. A vault whose key this identity cannot open is not connected. A vault whose
@@ -111,7 +94,6 @@ func (u *ListVaults) Execute(ctx context.Context) ([]Vault, error) {
 		}
 		listed = append(listed, one)
 	}
-	u.setCloudTotals(ctx, listed)
 	return listed, nil
 }
 
@@ -182,18 +164,19 @@ func (u *ListVaults) getProgress(ctx context.Context, id domain.VaultID) (transf
 	for _, file := range listed {
 		absent[file.Path] = file.Size
 	}
-	one := transfer.NewProgress(records, absent, waiting, u.deps.Locker.IsLocked(id))
-	if sent, pending := u.getSentBytes(id); pending > 0 {
-		one.SyncedBytes, one.TotalBytes = checkedint.ClampInt64ToUint64(sent), checkedint.ClampInt64ToUint64(pending)+one.OnDemandBytes
+	moved, pending := u.getMovedBytes(id)
+	one := transfer.NewProgress(records, absent, waiting, moved < pending)
+	if pending > 0 {
+		one.SyncedBytes, one.TotalBytes = checkedint.ClampInt64ToUint64(moved), checkedint.ClampInt64ToUint64(pending)+one.OnDemandBytes
 	}
 	return one, nil
 }
 
-func (u *ListVaults) getSentBytes(id domain.VaultID) (sent, pending int64) {
-	if u.deps.Sent == nil {
+func (u *ListVaults) getMovedBytes(id domain.VaultID) (moved, pending int64) {
+	if u.deps.Transfers == nil {
 		return 0, 0
 	}
-	return u.deps.Sent.GetSentBytes(id)
+	return u.deps.Transfers.GetMovedBytes(id)
 }
 
 func (u *ListVaults) getWaitingPaths(ctx context.Context, id domain.VaultID) (map[string]bool, error) {
@@ -217,48 +200,4 @@ func (u *ListVaults) getWaitingPaths(ctx context.Context, id domain.VaultID) (ma
 		}
 	}
 	return waiting, nil
-}
-
-func (u *ListVaults) setCloudTotals(ctx context.Context, listed []Vault) {
-	if u.deps.Cloud == nil {
-		return
-	}
-	isSyncing := false
-	for _, one := range listed {
-		isSyncing = isSyncing || (one.Progress.Syncing && one.RemoteID != "")
-	}
-	if !isSyncing {
-		return
-	}
-	usage, err := u.getUsage(ctx)
-	if err != nil {
-		return
-	}
-	for i := range listed {
-		if _, pending := u.getSentBytes(listed[i].ID); listed[i].Progress.Syncing && listed[i].RemoteID != "" && pending == 0 {
-			listed[i].Progress.TotalBytes = max(listed[i].Progress.TotalBytes, usage[listed[i].RemoteID])
-		}
-	}
-}
-
-func (u *ListVaults) getUsage(ctx context.Context) (map[string]uint64, error) {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	var now time.Time
-	if u.deps.Clock != nil {
-		now = u.deps.Clock.Now()
-		if u.usage != nil && now.Sub(u.usageAt) < usageMaxAge {
-			return u.usage, nil
-		}
-	}
-	rows, err := u.deps.Cloud.GetUsage(ctx)
-	if err != nil {
-		return nil, err
-	}
-	usage := make(map[string]uint64, len(rows))
-	for _, row := range rows {
-		usage[hex.EncodeToString(row.VaultID)] = row.UsedBytes
-	}
-	u.usage, u.usageAt = usage, now
-	return usage, nil
 }

@@ -70,25 +70,22 @@ func (g Catalogs) NewLeave() *unlink.Leave {
 
 // VaultList is what the list of the vaults of this device and their status work with.
 type VaultList struct {
-	Host     ports.Host
-	State    State
-	Statuses ports.Statuses
-	Crypto   ports.Crypto
-	Locker   ports.VaultLocker
-	Cloud    ports.CloudVaults
-	Identity ports.Identity
-	Choice   vaultstatus.Choice
-	Contact  vaultstatus.Contact
-	Errors   vaultstatus.Errors
-	Sent     ports.SendProgress
-	Clock    ports.Clock
+	Host      ports.Host
+	State     State
+	Statuses  ports.Statuses
+	Crypto    ports.Crypto
+	Identity  ports.Identity
+	Choice    vaultstatus.Choice
+	Contact   vaultstatus.Contact
+	Errors    vaultstatus.Errors
+	Transfers ports.TransferProgress
 }
 
 // NewListing returns the dependencies of the list of the vaults, with no pause and no transfers.
 func (g VaultList) NewListing() listvaults.Deps {
 	return listvaults.Deps{
-		Host: g.Host, Links: g.State, Records: g.State, Statuses: g.Statuses, Crypto: g.Crypto, Locker: g.Locker, Cloud: g.Cloud,
-		Pending: nil, Downloads: nil, Uploads: nil, Sent: g.Sent, Clock: g.Clock,
+		Host: g.Host, Links: g.State, Records: g.State, Statuses: g.Statuses, Crypto: g.Crypto,
+		Pending: nil, Downloads: nil, Uploads: nil, Transfers: g.Transfers,
 	}
 }
 

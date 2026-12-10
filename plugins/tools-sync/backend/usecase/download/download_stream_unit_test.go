@@ -78,23 +78,12 @@ func TestStageStream_FreshDownloadWritesHeaderChunksAndVerifiesIntegrity(t *test
 	if got := h.host.storeFor(unitVault).files[stagedName]; !bytes.Equal(got, fullPlain) {
 		t.Fatalf("staged bytes = %q, want %q", got, fullPlain)
 	}
-	// Verify empty read (n == 0, err == nil) did not append, only the 3 non-empty parts did.
-	if len(h.host.storeFor(unitVault).appendCalls) != 3 {
-		t.Fatalf("appendCalls = %+v, want 3", h.host.storeFor(unitVault).appendCalls)
+	// A download under 32 MiB appends its bytes once, at its end, and keeps no position on the way.
+	if len(h.host.storeFor(unitVault).appendCalls) != 1 {
+		t.Fatalf("appendCalls = %+v, want 1", h.host.storeFor(unitVault).appendCalls)
 	}
-	// Verify only chunk boundaries triggered WriteDownloads (2 boundary steps).
-	if h.entries.writeCalls != 2 {
-		t.Fatalf("writeCalls = %d, want 2", h.entries.writeCalls)
-	}
-	entries := h.entries.byVault[unitVault]
-	if len(entries) != 2 {
-		t.Fatalf("entries len = %d, want 2 (other + current)", len(entries))
-	}
-	saved := entries[1]
-	if !bytes.Equal(saved.FileID, fileID) || saved.Path != in.Path || !bytes.Equal(saved.BlobID, in.BlobID) ||
-		!bytes.Equal(saved.Header, header) || saved.NextChunk != 2 || !bytes.Equal(saved.StoredHashState, allStored) ||
-		saved.StagedName != stagedName || saved.MetaHash != in.Hash || !bytes.Equal(saved.HeadRev, in.HeadRev) {
-		t.Fatalf("saved entry = %+v, fields mismatch", saved)
+	if h.entries.writeCalls != 0 {
+		t.Fatalf("writeCalls = %d, want 0", h.entries.writeCalls)
 	}
 }
 

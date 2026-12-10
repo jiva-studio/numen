@@ -151,6 +151,7 @@ type DownloadInput struct {
 	Size     int64
 	HeadRev  []byte
 	Baseline *domain.FileStat
+	IsCounted bool
 }
 
 // Direction is which way removals go: sent to the server or applied in the vault.
