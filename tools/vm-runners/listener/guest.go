@@ -56,7 +56,7 @@ const taskNeverRan = "267011"
 
 func hasTaskFinished(listing string) bool {
 	var status, lastResult string
-	for _, line := range strings.Split(listing, "\n") {
+	for line := range strings.SplitSeq(listing, "\n") {
 		if value, found := strings.CutPrefix(strings.TrimSpace(line), "Status:"); found {
 			status = strings.TrimSpace(value)
 		}
@@ -120,11 +120,18 @@ func waitForRunnerEnd(ctx context.Context, guest Guest, backend Backend, instanc
 func (g WindowsGuest) ReadRunnerLog(ctx context.Context, backend Backend, instance Instance) string {
 	latest := fmt.Sprintf(`Get-ChildItem '%s\_diag\Runner_*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content -Tail 20`, g.RunnerDir)
 	script := latest + fmt.Sprintf(`; schtasks /query /tn %s /v /fo list | Select-String 'Last Result|Status'`, windowsTask)
-	out, _ := backend.RunCommand(ctx, instance, script, "")
-	return strings.TrimSpace(out)
+	out, err := backend.RunCommand(ctx, instance, script, "")
+	return getLogText(out, err)
 }
 
 func (g PosixGuest) ReadRunnerLog(ctx context.Context, backend Backend, instance Instance) string {
-	out, _ := backend.RunCommand(ctx, instance, "tail -n 20 /tmp/runner.log; ls "+g.RunnerDir+"/_diag 2>/dev/null | tail -3", "")
+	out, err := backend.RunCommand(ctx, instance, "tail -n 20 /tmp/runner.log; ls "+g.RunnerDir+"/_diag 2>/dev/null | tail -3", "")
+	return getLogText(out, err)
+}
+
+func getLogText(out string, err error) string {
+	if err != nil {
+		out += "\nthe log could not be read: " + err.Error()
+	}
 	return strings.TrimSpace(out)
 }

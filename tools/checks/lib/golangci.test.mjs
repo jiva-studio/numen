@@ -40,8 +40,8 @@ describe("the golangci-lint release", () => {
     assert.equal(getLinterVersionGap(report(GOLANGCI_LINT_VERSION)), "");
   });
   it("fails an older and a newer release", () => {
-    assert.match(getLinterVersionGap(report("2.13.2")), /golangci-lint is 2\.13\.2, the repository is linted with 2\.14\.0/);
-    assert.match(getLinterVersionGap(report("2.15.0")), /golangci-lint is 2\.15\.0/);
+    assert.match(getLinterVersionGap(report("2.13.2")), /golangci-lint is 2\.13\.2, the repository is linted with 2\.15\.0/);
+    assert.match(getLinterVersionGap(report("2.16.0")), /golangci-lint is 2\.16\.0/);
   });
   it("fails output without a version", () => {
     assert.match(getLinterVersionGap("golangci-lint: command output"), /does not report its version/);

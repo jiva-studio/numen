@@ -27,7 +27,9 @@ type videoCopy struct {
 	sizeCheckInterval time.Duration
 }
 
-func (c *videoCopy) CanHandle(target string) bool { return isVideoSite(target) && c.command.isPresent() }
+func (c *videoCopy) CanHandle(target string) bool {
+	return isVideoSite(target) && c.command.isPresent()
+}
 
 func (c *videoCopy) Download(ctx context.Context, target string, media fetch.Media, into io.Writer) (fetch.Copy, error) {
 	var result fetch.Copy

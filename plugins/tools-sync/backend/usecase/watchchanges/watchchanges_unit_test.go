@@ -572,7 +572,9 @@ func TestExecute_StreamThatEndsAtOnceKeepsTheBackoff(t *testing.T) {
 	go func() { finished <- u.Execute(ctx) }()
 	defer func() {
 		cancel()
-		<-finished
+		if err := <-finished; !errors.Is(err, context.Canceled) {
+			t.Errorf("Execute() error = %v, want context.Canceled", err)
+		}
 	}()
 
 	var waits []time.Duration
@@ -602,7 +604,9 @@ func TestExecute_WaitsTheRetryAfterOfAServerThatLimitsTheOpen(t *testing.T) {
 	go func() { finished <- u.Execute(ctx) }()
 	defer func() {
 		cancel()
-		<-finished
+		if err := <-finished; !errors.Is(err, context.Canceled) {
+			t.Errorf("Execute() error = %v, want context.Canceled", err)
+		}
 	}()
 
 	req := <-clock.requests
