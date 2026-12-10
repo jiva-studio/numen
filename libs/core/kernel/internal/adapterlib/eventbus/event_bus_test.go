@@ -3,6 +3,8 @@ package eventbus
 import (
 	"context"
 	"errors"
+	"fmt"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -217,5 +219,258 @@ func TestEventBusReportsTheFailureOfADelivery(t *testing.T) {
 	bus.Publish("failing:second")
 	if err := bus.Flush(t.Context()); !errors.Is(err, failure) {
 		t.Errorf("Flush returned %v, want %v", err, failure)
+	}
+}
+
+func TestEventBusThrottleBurstStartsOneDispatch(t *testing.T) {
+	prev := runtime.GOMAXPROCS(1)
+	defer runtime.GOMAXPROCS(prev)
+
+	clk := testsupport.NewClock()
+	bus := New(nil, clk, 100*time.Millisecond, 50*time.Millisecond, nil)
+	defer func() {
+		if err := bus.Close(t.Context()); err != nil {
+			t.Error(err)
+		}
+	}()
+
+	delivered := make(chan string, 2)
+	unsub := bus.Subscribe("onSave", func(_ context.Context, event string) error {
+		delivered <- event
+		return nil
+	})
+	defer unsub()
+
+	bus.Publish("onSave")
+	clk.Advance(50 * time.Millisecond)
+
+	before := runtime.NumGoroutine()
+	for range 200 {
+		bus.Publish("onSave")
+	}
+	spawned := runtime.NumGoroutine() - before
+	if spawned > 1 {
+		t.Fatalf("throttled burst spawned %d goroutines, want at most 1", spawned)
+	}
+
+	select {
+	case got := <-delivered:
+		if got != "onSave" {
+			t.Fatalf("delivered = %q, want onSave", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("throttled burst did not dispatch before Close")
+	}
+}
+
+func TestEventBusSchedulesDelayThroughClock(t *testing.T) {
+	clk := testsupport.NewClock()
+	bus := New(nil, clk, 50*time.Millisecond, 200*time.Millisecond, nil)
+	defer func() {
+		if err := bus.Close(t.Context()); err != nil {
+			t.Error(err)
+		}
+	}()
+
+	var mu sync.Mutex
+	var received []string
+	unsub := bus.Subscribe("onTyping", func(_ context.Context, event string) error {
+		mu.Lock()
+		received = append(received, event)
+		mu.Unlock()
+		return nil
+	})
+	defer unsub()
+
+	bus.Publish("onTyping:first")
+	clk.Advance(30 * time.Millisecond)
+	mu.Lock()
+	if len(received) != 0 {
+		t.Fatalf("delivered before debounce delay: %v", received)
+	}
+	mu.Unlock()
+
+	bus.Publish("onTyping:second")
+	clk.Advance(30 * time.Millisecond)
+	mu.Lock()
+	if len(received) != 0 {
+		t.Fatalf("delivered before reset debounce delay: %v", received)
+	}
+	mu.Unlock()
+
+	clk.Advance(20 * time.Millisecond)
+	mu.Lock()
+	defer mu.Unlock()
+	if len(received) != 1 || received[0] != "onTyping:second" {
+		t.Fatalf("received = %v, want [onTyping:second]", received)
+	}
+}
+
+func TestEventBusCloseCancelsInFlightDispatch(t *testing.T) {
+	clk := testsupport.NewClock()
+	reported := make(chan error, 1)
+	bus := New(nil, clk, 50*time.Millisecond, 200*time.Millisecond, func(err error) {
+		reported <- err
+	})
+
+	entered := make(chan struct{})
+	handlerErr := make(chan error, 1)
+	unsub := bus.Subscribe("onSlow", func(ctx context.Context, _ string) error {
+		close(entered)
+		select {
+		case <-ctx.Done():
+			handlerErr <- ctx.Err()
+			return ctx.Err()
+		case <-time.After(2 * time.Second):
+			handlerErr <- errors.New("dispatch context was not canceled on Close")
+			return nil
+		}
+	})
+	defer unsub()
+
+	bus.Publish("onSlow")
+	advanced := make(chan struct{})
+	go func() {
+		defer close(advanced)
+		clk.Advance(50 * time.Millisecond)
+	}()
+	<-entered
+
+	if err := bus.Close(t.Context()); err != nil {
+		t.Fatalf("Close returned %v, want nil", err)
+	}
+	<-advanced
+
+	if err := <-handlerErr; !errors.Is(err, context.Canceled) {
+		t.Fatalf("handler ctx.Err() = %v, want context.Canceled", err)
+	}
+	select {
+	case err := <-reported:
+		t.Fatalf("shutdown cancellation was reported as error: %v", err)
+	default:
+	}
+}
+
+func TestEventBusClosePreservesUnrelatedDeliveryErrors(t *testing.T) {
+	clk := testsupport.NewClock()
+	failure := errors.New("handler failed during shutdown")
+	reported := make(chan error, 1)
+	bus := New(nil, clk, 50*time.Millisecond, 200*time.Millisecond, func(err error) {
+		reported <- err
+	})
+
+	entered := make(chan struct{})
+	unsub := bus.Subscribe("onSlow", func(ctx context.Context, _ string) error {
+		close(entered)
+		<-ctx.Done()
+		return fmt.Errorf("saving: %w", errors.Join(ctx.Err(), failure))
+	})
+	defer unsub()
+
+	bus.Publish("onSlow")
+	advanced := make(chan struct{})
+	go func() {
+		defer close(advanced)
+		clk.Advance(50 * time.Millisecond)
+	}()
+	<-entered
+
+	if err := bus.Close(t.Context()); err != nil {
+		t.Fatalf("Close returned %v, want nil", err)
+	}
+	<-advanced
+
+	select {
+	case err := <-reported:
+		if !errors.Is(err, failure) {
+			t.Fatalf("reported = %v, want %v", err, failure)
+		}
+		if errors.Is(err, context.Canceled) {
+			t.Fatalf("reported = %v, shutdown cancellation should be filtered out", err)
+		}
+	default:
+		t.Fatal("unrelated delivery failure during shutdown was not reported")
+	}
+}
+
+func TestEventBusClosePreservesEarlierCancelAndSuppressesCause(t *testing.T) {
+	clk := testsupport.NewClock()
+	reported := make(chan error, 1)
+	bus := New(nil, clk, 50*time.Millisecond, 200*time.Millisecond, func(err error) {
+		reported <- err
+	})
+
+	priorErr := fmt.Errorf("upstream call: %w", context.Canceled)
+	enteredSecond := make(chan struct{})
+	unsubFirst := bus.Subscribe("onMixed", func(_ context.Context, _ string) error {
+		return priorErr
+	})
+	defer unsubFirst()
+	unsubSecond := bus.Subscribe("onMixed", func(ctx context.Context, _ string) error {
+		close(enteredSecond)
+		<-ctx.Done()
+		return context.Cause(ctx)
+	})
+	defer unsubSecond()
+
+	bus.Publish("onMixed")
+	advanced := make(chan struct{})
+	go func() {
+		defer close(advanced)
+		clk.Advance(50 * time.Millisecond)
+	}()
+	<-enteredSecond
+
+	if err := bus.Close(t.Context()); err != nil {
+		t.Fatalf("Close returned %v, want nil", err)
+	}
+	<-advanced
+
+	select {
+	case err := <-reported:
+		if !errors.Is(err, priorErr) {
+			t.Fatalf("reported = %v, want %v", err, priorErr)
+		}
+		if errors.Is(err, errBusClosed) {
+			t.Fatalf("reported = %v, shutdown cause should be suppressed", err)
+		}
+	default:
+		t.Fatal("cancellation before shutdown was dropped")
+	}
+}
+
+func TestEventBusCloseSkipsRemainingHandlersAfterCancel(t *testing.T) {
+	clk := testsupport.NewClock()
+	bus := New(nil, clk, 50*time.Millisecond, 200*time.Millisecond, nil)
+
+	entered := make(chan struct{})
+	var secondCalled atomic.Bool
+	unsubFirst := bus.Subscribe("onOrdered", func(ctx context.Context, _ string) error {
+		close(entered)
+		<-ctx.Done()
+		return ctx.Err()
+	})
+	defer unsubFirst()
+	unsubSecond := bus.Subscribe("onOrdered", func(_ context.Context, _ string) error {
+		secondCalled.Store(true)
+		return nil
+	})
+	defer unsubSecond()
+
+	bus.Publish("onOrdered")
+	advanced := make(chan struct{})
+	go func() {
+		defer close(advanced)
+		clk.Advance(50 * time.Millisecond)
+	}()
+	<-entered
+
+	if err := bus.Close(t.Context()); err != nil {
+		t.Fatalf("Close returned %v, want nil", err)
+	}
+	<-advanced
+
+	if secondCalled.Load() {
+		t.Fatal("second handler started after dispatch context was canceled by Close")
 	}
 }

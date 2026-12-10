@@ -37,7 +37,7 @@ func getTestHolder() plugindomain.Holder {
 	return plugindomain.Holder{Who: plugindomain.WhoWindow, Why: "open view"}
 }
 
-func newDiscoveredHostAt(t *testing.T, clock supervision.Clock, root string) *pluginhost.Host {
+func newDiscoveredHostAt(t *testing.T, clock container.PluginClock, root string) *pluginhost.Host {
 	t.Helper()
 	host := pluginhost.New(clock, "desktop.editor", root)
 	if err := host.Management.Discovery.Discover(); err != nil {

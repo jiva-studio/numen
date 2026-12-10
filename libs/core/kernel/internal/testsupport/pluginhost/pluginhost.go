@@ -50,7 +50,7 @@ type Host struct {
 	Supervision *container.PluginSupervision
 }
 
-func New(clock supervision.Clock, target string, dirs ...string) *Host {
+func New(clock container.PluginClock, target string, dirs ...string) *Host {
 	management, supervision := container.NewPluginRoles(clock, target, dirs...)
 	return &Host{Management: management, Supervision: supervision}
 }

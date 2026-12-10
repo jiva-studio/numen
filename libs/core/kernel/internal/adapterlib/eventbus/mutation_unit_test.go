@@ -6,24 +6,9 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 )
-
-type stubClock struct {
-	mu  sync.Mutex
-	now time.Time
-}
-
-func (c *stubClock) Now() time.Time {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.now
-}
-
-func (c *stubClock) advance(d time.Duration) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.now = c.now.Add(d)
-}
 
 type stubTrigger struct {
 	mu     sync.Mutex
@@ -39,7 +24,7 @@ func (s *stubTrigger) TriggerEvent(_ context.Context, event string) ([]string, e
 }
 
 func TestEventBusDefaultsSubscribeUnsubscribeAndErrors(t *testing.T) {
-	clk := &stubClock{now: time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)}
+	clk := testsupport.NewClockAt(time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC))
 	trig := &stubTrigger{err: errors.New("trigger failed")}
 
 	// Zero/negative delays take defaults (50ms, 250ms).
@@ -78,7 +63,7 @@ func TestEventBusDefaultsSubscribeUnsubscribeAndErrors(t *testing.T) {
 
 	// onTyping:* coalesces under "onTyping" debounce key.
 	bus.Publish("onTyping:a")
-	clk.advance(10 * time.Millisecond)
+	clk.Advance(10 * time.Millisecond)
 	bus.Publish("onTyping:b")
 
 	err := bus.Flush(t.Context())
@@ -113,7 +98,7 @@ func TestEventBusDefaultsSubscribeUnsubscribeAndErrors(t *testing.T) {
 }
 
 func TestEventBusThrottleAndAsyncErrorReporting(t *testing.T) {
-	clk := &stubClock{now: time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)}
+	clk := testsupport.NewClockAt(time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC))
 	errCh := make(chan error, 1)
 	trig := &stubTrigger{err: errors.New("async boom")}
 	bus := New(trig, clk, 100*time.Millisecond, 50*time.Millisecond, func(err error) {
@@ -121,7 +106,7 @@ func TestEventBusThrottleAndAsyncErrorReporting(t *testing.T) {
 	})
 
 	bus.Publish("onSave")
-	clk.advance(50 * time.Millisecond) // elapsed >= throttleInterval triggers immediate async dispatch
+	clk.Advance(50 * time.Millisecond) // elapsed >= throttleInterval triggers immediate async dispatch
 	bus.Publish("onSave")
 
 	select {

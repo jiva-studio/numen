@@ -46,8 +46,14 @@ type PluginSupervision struct {
 	AccountLink      *devicelink.AccountLink
 }
 
+// PluginClock is the clock and timer the plugin runtime uses.
+type PluginClock interface {
+	machineport.Clock
+	machineport.Timer
+}
+
 // NewPluginRoles shares one supervisor set and activation mode across discovery, execution and teardown.
-func NewPluginRoles(clock supervision.Clock, target string, dirs ...string) (*PluginManagement, *PluginSupervision) {
+func NewPluginRoles(clock PluginClock, target string, dirs ...string) (*PluginManagement, *PluginSupervision) {
 	errs := plugin.NewErrorSink()
 	mode := plugin.NewMode()
 	values := plugin.NewSettingValues()
