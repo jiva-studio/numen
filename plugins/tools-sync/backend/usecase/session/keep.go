@@ -45,26 +45,36 @@ type Chains interface {
 	AdoptChain(ctx context.Context, chain []byte) error
 }
 
-// Deps are what Keep signs in with. Chains is optional.
+// Contact keeps how the last call to the sync server ended: nil when the server answered.
+type Contact interface {
+	Record(err error)
+}
+
+// Deps are what Keep signs in with. Chains and Contact are optional.
 type Deps struct {
 	SignIn   SignIns
 	Failures Failures
 	Clock    ports.Clock
 	Chains   Chains
+	Contact  Contact
 }
 
 // Keep signs in with the identity of this device, signs in again before the session ends, and tries again where it
 // cannot after the wait Failures picks. It signs in before the renewal when a call finds the session refused and
 // cannot sign in again. A device on which the person did not choose Numen Sync reads the choice again every few seconds, or
-// when Wake is called, and raises nothing.
+// when Wake is called, and raises nothing. While the sign-ins fail, a call that asks for a sign-in gets the last failure and
+// waits for the loop, which tries again after the backoff.
 type Keep struct {
 	deps  Deps
 	woken chan struct{}
+
+	mu      sync.Mutex
+	failure error
 }
 
 // NewKeep returns the use case over the dependencies.
 func NewKeep(deps Deps) *Keep {
-	return &Keep{deps: deps, woken: make(chan struct{}, 1)}
+	return &Keep{deps: deps, woken: make(chan struct{}, 1), mu: sync.Mutex{}, failure: nil}
 }
 
 // Execute runs until ctx ends and returns its error.
@@ -89,12 +99,19 @@ func (u *Keep) Execute(ctx context.Context) error {
 func (u *Keep) signIn(ctx context.Context) time.Duration {
 	current, err := u.deps.SignIn.Execute(ctx)
 	if errors.Is(err, domain.ErrSyncNotChosen) {
+		u.setFailure(nil)
 		u.deps.Failures.Clear(ctx)
 		return choiceReadInterval
 	}
 	if err != nil {
+		if ctx.Err() == nil {
+			u.record(err)
+			u.setFailure(err)
+		}
 		return u.raise(ctx, err)
 	}
+	u.record(nil)
+	u.setFailure(nil)
 	u.deps.Failures.Clear(ctx)
 	return max(current.ExpiresAt.Sub(u.deps.Clock.Now())-renewBeforeExpiry, shortestRenewal)
 }
@@ -116,6 +133,12 @@ func (u *Keep) waitRenewal(ctx context.Context, wait time.Duration) error {
 		return ctx.Err()
 	}
 	return nil
+}
+
+func (u *Keep) record(err error) {
+	if u.deps.Contact != nil {
+		u.deps.Contact.Record(err)
+	}
 }
 
 func (u *Keep) raise(ctx context.Context, cause error) time.Duration {
@@ -143,14 +166,33 @@ func (u *Keep) Wake() {
 }
 
 // Refresh signs in again after a call refused the session token failed, and returns why it could not. It returns at once
-// when the session changed since. Callers of the same moment share one sign-in, which a caller that ends does not end.
-// A sign-in that fails ends the wait for the renewal.
+// when the session changed since. Callers of the same moment share one sign-in, which stops only when every caller ended.
+// A sign-in that fails ends the wait for the renewal. While the sign-ins of the loop fail, it signs in to nothing and
+// returns the last failure: the loop tries again after its backoff.
 func (u *Keep) Refresh(ctx context.Context, failed string) error {
+	if cause := u.getFailure(); cause != nil && u.deps.Failures.IsFailing() {
+		return cause
+	}
 	err := u.deps.SignIn.Refresh(ctx, failed)
+	if ctx.Err() == nil {
+		u.record(err)
+	}
 	if err != nil && ctx.Err() == nil {
 		u.wakeOnRefusal(failed)
 	}
 	return err
+}
+
+func (u *Keep) setFailure(err error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.failure = err
+}
+
+func (u *Keep) getFailure() error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.failure
 }
 
 func (u *Keep) wakeOnRefusal(failed string) {

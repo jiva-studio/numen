@@ -37,6 +37,7 @@ type Passes struct {
 	Health     ports.Health
 	Unrestored ports.UnrestoredFiles
 	Host       ports.Host
+	Sent       ports.TransferProgress
 }
 
 // NewOpen returns the step that readies a vault for a pass; register connects it again under a fresh key when the
@@ -72,6 +73,7 @@ func (g Passes) NewPush(
 ) *push.Push {
 	return push.NewPush(push.Deps{
 		State: g.State, Crypto: g.Crypto, Host: g.Host, Clock: g.Clock, Changes: changes, Guard: guard, Move: move, Remove: remove, Commit: files, Keys: keys,
+		Sent: g.Sent,
 	})
 }
 
@@ -82,10 +84,10 @@ func (g Passes) NewSyncVault(steps syncvault.Steps) *syncvault.SyncVault {
 
 // Deletions is what the pause before many removals and the answers of the person to it work with.
 type Deletions struct {
-	Pending   ports.PausedStore
-	Approvals ports.Approvals
-	Health    ports.Health
-	Clock     ports.Clock
+	Pending ports.PausedStore
+	Health  ports.Health
+	Clock   ports.Clock
+	Vaults  deletions.Vaults
 }
 
 // NewGuard returns the guard of removals the steps of a pass ask.
@@ -99,11 +101,12 @@ func (g Deletions) NewResolveDeletions() *deletions.ResolveDeletions {
 }
 
 func (g Deletions) getDeps() deletions.Deps {
-	return deletions.Deps{Pending: g.Pending, Approvals: g.Approvals, Health: g.Health, Clock: g.Clock}
+	return deletions.Deps{Pending: g.Pending, Health: g.Health, Clock: g.Clock, Vaults: g.Vaults}
 }
 
 // Changes is what reading the changes of a vault on this device works with. Absences keeps the files missed before
-// their removal is sent, and RemovalDelay is how long they are missed first.
+// their removal is sent, and RemovalDelay is how long they are missed first. Settle is notified when a change left for
+// later is old enough to send; it may be nil.
 type Changes struct {
 	Host         ports.Host
 	State        State
@@ -111,14 +114,15 @@ type Changes struct {
 	Clock        ports.Clock
 	Absences     localchanges.DetectState
 	RemovalDelay func() time.Duration
+	Settle       ports.SettleWaker
 }
 
 // NewReadChanges returns the step that lists what changed in a vault on this device, with the moves it detects.
 func (g Changes) NewReadChanges() *changes.ReadChanges {
 	return changes.NewReadChanges(changes.Deps{
 		State:  g.State,
-		Scan:   localchanges.NewScanLocalChanges(localchanges.Deps{Host: g.Host, State: g.Sightings, Clock: g.Clock}),
-		Detect: localchanges.NewDetectMoves(localchanges.DetectDeps{Host: g.Host, State: g.Absences, Clock: g.Clock, Delay: g.RemovalDelay}),
+		Scan:   localchanges.NewScanLocalChanges(localchanges.Deps{Host: g.Host, State: g.Sightings, Clock: g.Clock, Settle: g.Settle}),
+		Detect: localchanges.NewDetectMoves(localchanges.DetectDeps{Host: g.Host, State: g.Absences, Clock: g.Clock, Delay: g.RemovalDelay, Settle: g.Settle}),
 	})
 }
 
@@ -137,6 +141,7 @@ type Uploads struct {
 	Host           ports.Host
 	Random         io.Reader
 	Clock          ports.Clock
+	Sent           ports.TransferProgress
 }
 
 // NewCommitDeps returns the dependencies of the commits of files, moves and removals.
@@ -150,21 +155,27 @@ func (g Uploads) NewCommitDeps() commit.Deps {
 // NewUploadFile returns the upload of the body of one file.
 func (g Uploads) NewUploadFile() *upload.UploadFile {
 	return upload.NewUploadFile(upload.Deps{
-		Uploads: g.Uploads, Cipher: g.Encoder, Entries: g.Entries, Crypto: g.Crypto, Host: g.Host, Random: g.Random, Digests: g.Digests,
+		Uploads: g.Uploads, Cipher: g.Encoder, Entries: g.Entries, Crypto: g.Crypto, Host: g.Host, Random: g.Random, Digests: g.Digests, Sent: g.Sent,
 	})
 }
 
 // Downloads is what staging the files a pull brings down works with.
 type Downloads struct {
-	Blobs   ports.BlobReader
-	Decoder ports.BlobDecoder
-	Entries ports.DownloadEntries
-	Records ports.Records
-	Host    ports.Host
-	Digests ports.Digests
+	Blobs    ports.BlobReader
+	Parts    ports.BlobParts
+	Decoder  ports.BlobDecoder
+	Entries  ports.DownloadEntries
+	Records  ports.Records
+	Host     ports.Host
+	Digests  ports.Digests
+	Clock    ports.Clock
+	Progress ports.TransferProgress
 }
 
 // NewDownloads returns the use case that stages the files the pull brings down.
 func (g Downloads) NewDownloads() *download.DownloadFile {
-	return download.NewDownloadFile(download.Deps{Blobs: g.Blobs, Cipher: g.Decoder, Entries: g.Entries, Records: g.Records, Host: g.Host, Digests: g.Digests})
+	return download.NewDownloadFile(download.Deps{
+		Blobs: g.Blobs, Parts: g.Parts, Cipher: g.Decoder, Entries: g.Entries, Records: g.Records, Host: g.Host, Digests: g.Digests, Clock: g.Clock,
+		Progress: g.Progress,
+	})
 }

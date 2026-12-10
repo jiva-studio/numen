@@ -22,9 +22,7 @@ func (p *pair) pauseRemovals(t *testing.T, count int) {
 
 func (p *pair) answer(t *testing.T, choice transfer.Choice) {
 	t.Helper()
-	if _, err := deletions.NewResolveDeletions(p.a.DeleteDeps()).Execute(t.Context(), source, choice); err != nil {
-		t.Fatal(err)
-	}
+	resolveDeletions(t, p.a, source, choice)
 }
 
 func (p *pair) wantPaused(t *testing.T, count int) {
@@ -48,8 +46,8 @@ func TestSyncVault_AnAnswerIsDroppedWhenThePersonRestoredTheFilesBeforeTheNextPa
 
 	sync(t, p.a, source)
 
-	if approval, err := p.a.State.ReadApproval(t.Context(), source); err != nil || approval != nil {
-		t.Errorf("approval = %+v (%v), want none once a pass found nothing to remove", approval, err)
+	if answered, err := p.a.State.ReadPending(t.Context(), source); err != nil || answered != nil {
+		t.Errorf("answered pause = %+v (%v), want none once a pass found nothing to remove", answered, err)
 	}
 	p.removeMany(8)
 	sync(t, p.a, source)

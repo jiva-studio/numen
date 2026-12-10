@@ -107,12 +107,6 @@ func (a *Activation) SetOnStart(handleStart func(pluginID string)) {
 	a.handleStart.Store(&handleStart)
 }
 
-func (a *Activation) reportStart(pluginID string) {
-	if handleStart := a.handleStart.Load(); handleStart != nil && *handleStart != nil {
-		(*handleStart)(pluginID)
-	}
-}
-
 // ClientLookup finds the HTTP client for calls to the plugin process an endpoint belongs to.
 func (a *Activation) ClientLookup() transport.ClientLookup {
 	return transport.NewClientLookup(a.sups.Clients())
@@ -268,6 +262,33 @@ func (a *Activation) EnsureActive(ctx context.Context, pluginID string, holder p
 	return endpoint, nil
 }
 
+// EnsureRunning takes the plugin for a call that must not start it. Where its process runs or is starting it takes a
+// question lease, which does not move the idle countdown, so the call does not keep a backend running that nothing
+// else uses; where the host keeps the persistent backend and its process does not run it starts it as EnsureActive
+// does and takes a use lease. Else it returns an UnavailableError with the reason NotStarted. A plugin whose
+// requirement does not hold returns that first. isQuestion tells which lease was taken: ReleaseQuestion returns a
+// question lease and Release a use lease.
+func (a *Activation) EnsureRunning(
+	ctx context.Context, pluginID string, holder plugindomain.Holder,
+) (endpoint transport.Endpoint, isQuestion bool, err error) {
+	p, sup, err := a.prepareSupervisor(pluginID)
+	if err != nil {
+		return supervision.CreateNoEndpoint(), false, err
+	}
+	if state := sup.GetState(); state != lifecycle.StateDormant && state != lifecycle.StateDeactivating {
+		endpoint, err := a.EnsureActiveForQuestion(ctx, pluginID, holder)
+		return endpoint, true, err
+	}
+	v, release := a.set.getView()
+	isKept := p.Manifest.Backend.IsPersistent() && v.isKept(pluginID)
+	release()
+	if !isKept {
+		return supervision.CreateNoEndpoint(), false, &plugindomain.UnavailableError{PluginID: pluginID, Reason: plugindomain.NotStarted}
+	}
+	endpoint, err = a.EnsureActive(ctx, pluginID, holder)
+	return endpoint, false, err
+}
+
 type withoutProvisioningKey struct{}
 
 func withoutProvisioning(ctx context.Context) context.Context {
@@ -386,7 +407,9 @@ func (a *Activation) startProcess(
 		a.config.clearFirstConfigure(p.Manifest.ID)
 		return supervision.CreateNoEndpoint(), nil, errors.Join(err, stopErr)
 	}
-	a.reportStart(p.Manifest.ID)
+	if handleStart := a.handleStart.Load(); handleStart != nil && *handleStart != nil {
+		(*handleStart)(p.Manifest.ID)
+	}
 	return endpoint, func() { a.sups.Release(p.Manifest.ID, endpoint.Token, lease, a.clock.Now()) }, nil
 }
 

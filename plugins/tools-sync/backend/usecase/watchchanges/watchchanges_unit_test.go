@@ -36,6 +36,8 @@ type stubClock struct {
 	waits    []time.Duration
 	autoErr  error
 	autoPass bool
+	step     time.Duration
+	nows     int
 }
 
 func createBlockingClock() *stubClock {
@@ -46,7 +48,13 @@ func createAutoClock(err error) *stubClock {
 	return &stubClock{autoPass: true, autoErr: err}
 }
 
-func (c *stubClock) Now() time.Time { return time.Unix(1_700_000_000, 0) }
+// Now moves by step at each call, so a stream lives step between its open and its end.
+func (c *stubClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.nows++
+	return time.Unix(1_700_000_000, 0).Add(time.Duration(c.nows) * c.step)
+}
 
 func (c *stubClock) Wait(ctx context.Context, d time.Duration) error {
 	c.mu.Lock()
@@ -105,7 +113,9 @@ func (w *stubWatch) getCloseCount() int {
 
 type stubSignIns struct{}
 
-func (stubSignIns) WatchSignIn() <-chan struct{} { return make(chan struct{}) }
+func (stubSignIns) CountSignIns() uint64 { return 0 }
+
+func (stubSignIns) WatchSignIn(uint64) <-chan struct{} { return make(chan struct{}) }
 
 type stubHints struct {
 	watch func(ctx context.Context) (ports.Watch, error)
@@ -143,10 +153,61 @@ func (l *stubLinks) ReadLink(_ context.Context, id domain.VaultID) (vaultlink.Li
 type stubWaker struct {
 	mu     sync.Mutex
 	woken  []domain.VaultID
+	all    int
+	allNow int
 	notify chan domain.VaultID
 }
 
-func (w *stubWaker) Wake(vault domain.VaultID) {
+// stubSnapshot records what the stream told it.
+type stubSnapshot struct {
+	mu       sync.Mutex
+	opens    int
+	closes   int
+	accounts []ports.AccountHint
+	shares   []ports.ShareHint
+}
+
+func (s *stubSnapshot) OpenStream() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.opens++
+}
+
+func (s *stubSnapshot) CloseStream() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.closes++
+}
+
+func (s *stubSnapshot) ApplyAccount(hint ports.AccountHint) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.accounts = append(s.accounts, hint)
+}
+
+func (s *stubSnapshot) ApplyShare(hint ports.ShareHint) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.shares = append(s.shares, hint)
+}
+
+type stubChain struct{ wakes int }
+
+func (c *stubChain) WakeChain() { c.wakes++ }
+
+func (w *stubWaker) WakeAll() {
+	w.mu.Lock()
+	w.all++
+	w.mu.Unlock()
+}
+
+func (w *stubWaker) WakeAllNow() {
+	w.mu.Lock()
+	w.allNow++
+	w.mu.Unlock()
+}
+
+func (w *stubWaker) WakeForSeq(vault domain.VaultID, _ uint64) {
 	w.mu.Lock()
 	w.woken = append(w.woken, vault)
 	w.mu.Unlock()
@@ -206,7 +267,7 @@ func TestWakeFor_FiltersByHeartbeatHostErrorLinkErrorRemoteAndSeq(t *testing.T) 
 		},
 	}
 	waker := &stubWaker{}
-	u := NewWatchChanges(Deps{Host: host, Links: links, Waker: waker})
+	u := NewWatchChanges(Deps{Host: host, Links: links, Waker: waker, Snapshot: &stubSnapshot{}, Chain: &stubChain{}})
 
 	// Heartbeat does not query host or wake anything.
 	u.wakeFor(t.Context(), ports.HintEvent{RemoteVaultID: "", Seq: 99})
@@ -230,12 +291,13 @@ func TestWakeFor_FiltersByHeartbeatHostErrorLinkErrorRemoteAndSeq(t *testing.T) 
 	}
 }
 
-func TestExecute_BackoffDoublesToCapAndResetsAfterOpen(t *testing.T) {
+func TestExecute_BackoffDoublesToCapAndResetsAfterAStreamThatLasted(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
 	clock := createBlockingClock()
+	clock.step = longestRetryWait
 	attempt := 0
 	hints := stubHints{
 		watch: func(context.Context) (ports.Watch, error) {
@@ -254,6 +316,7 @@ func TestExecute_BackoffDoublesToCapAndResetsAfterOpen(t *testing.T) {
 	}
 
 	u := NewWatchChanges(Deps{
+		Snapshot: &stubSnapshot{}, Chain: &stubChain{},
 		Hints:   hints,
 		SignIns: stubSignIns{},
 		Clock:   clock,
@@ -336,6 +399,7 @@ func TestExecute_SilenceTimeoutUsesMinHeartbeatAndReopens(t *testing.T) {
 	}
 
 	u := NewWatchChanges(Deps{
+		Snapshot: &stubSnapshot{}, Chain: &stubChain{},
 		Hints:   hints,
 		SignIns: stubSignIns{},
 		Clock:   clock,
@@ -392,6 +456,7 @@ func TestExecute_JoinsCloseErrorOnCancel(t *testing.T) {
 		},
 	}
 	u := NewWatchChanges(Deps{
+		Snapshot: &stubSnapshot{}, Chain: &stubChain{},
 		Hints:   stubHints{watch: func(context.Context) (ports.Watch, error) { return w, nil }},
 		SignIns: stubSignIns{},
 		Clock:   createBlockingClock(),
@@ -434,6 +499,7 @@ func TestExecute_ReceivesHeartbeatAndHintEventsAndResetsSilence(t *testing.T) {
 		},
 	}
 	u := NewWatchChanges(Deps{
+		Snapshot: &stubSnapshot{}, Chain: &stubChain{},
 		Hints:   stubHints{watch: func(context.Context) (ports.Watch, error) { return w, nil }},
 		SignIns: stubSignIns{},
 		Host:    host,
@@ -485,6 +551,7 @@ func TestExecute_AlreadyCanceledBeforeFirstOpenReturnsImmediately(t *testing.T) 
 
 	clock := createAutoClock(nil)
 	u := NewWatchChanges(Deps{
+		Snapshot: &stubSnapshot{}, Chain: &stubChain{},
 		Hints:   stubHints{watch: func(context.Context) (ports.Watch, error) { return nil, errors.New("canceled") }},
 		SignIns: stubSignIns{},
 		Clock:   clock,
@@ -511,6 +578,7 @@ func TestIsTerminal_CoversEveryTerminalError(t *testing.T) {
 		{"update required", session.ErrUpdateRequired, true},
 		{"no identity", session.ErrNoIdentity, true},
 		{"sync not chosen", session.ErrSyncNotChosen, true},
+		{"unauthenticated", session.ErrUnauthenticated, true},
 		{"transient", errors.New("temporary"), false},
 		{"nil", nil, false},
 	} {
@@ -526,6 +594,7 @@ func TestExecute_TerminalErrorCanceledWhileWaitingForSignInReturnsContextError(t
 
 	opened := make(chan struct{}, 1)
 	u := NewWatchChanges(Deps{
+		Snapshot: &stubSnapshot{}, Chain: &stubChain{},
 		Hints: stubHints{watch: func(context.Context) (ports.Watch, error) {
 			select {
 			case opened <- struct{}{}:
@@ -545,5 +614,235 @@ func TestExecute_TerminalErrorCanceledWhileWaitingForSignInReturnsContextError(t
 	cancel()
 	if err := <-finished; !errors.Is(err, context.Canceled) {
 		t.Errorf("Execute() error = %v, want context.Canceled", err)
+	}
+}
+
+func TestExecute_StreamThatEndsAtOnceKeepsTheBackoff(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	clock := createBlockingClock()
+	hints := stubHints{watch: func(context.Context) (ports.Watch, error) {
+		return &stubWatch{heartbeat: 5 * time.Second, receive: func(context.Context) (ports.HintEvent, error) {
+			return ports.HintEvent{}, errors.New("stream ended")
+		}}, nil
+	}}
+	u := NewWatchChanges(Deps{Hints: hints, SignIns: stubSignIns{}, Clock: clock, Jitter: stubJitter{}, Snapshot: &stubSnapshot{}})
+	finished := make(chan error, 1)
+	go func() { finished <- u.Execute(ctx) }()
+	defer func() {
+		cancel()
+		if err := <-finished; !errors.Is(err, context.Canceled) {
+			t.Errorf("Execute() error = %v, want context.Canceled", err)
+		}
+	}()
+
+	var waits []time.Duration
+	for len(waits) < 3 {
+		req := <-clock.requests
+		if req.duration != 15*time.Second {
+			waits = append(waits, req.duration)
+		}
+		req.release <- nil
+	}
+
+	if want := []time.Duration{3 * time.Second, 6 * time.Second, 12 * time.Second}; !slices.Equal(waits, want) {
+		t.Errorf("waits between opens of a stream that ends at once = %v, want %v", waits, want)
+	}
+}
+
+func TestExecute_WaitsTheRetryAfterOfAServerThatLimitsTheOpen(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	clock := createBlockingClock()
+	hints := stubHints{watch: func(context.Context) (ports.Watch, error) {
+		return nil, session.RateLimitedError{RetryAfter: 4 * time.Minute, Cause: errors.New("too many calls")}
+	}}
+	u := NewWatchChanges(Deps{Hints: hints, SignIns: stubSignIns{}, Clock: clock, Jitter: stubJitter{}})
+	finished := make(chan error, 1)
+	go func() { finished <- u.Execute(ctx) }()
+	defer func() {
+		cancel()
+		if err := <-finished; !errors.Is(err, context.Canceled) {
+			t.Errorf("Execute() error = %v, want context.Canceled", err)
+		}
+	}()
+
+	req := <-clock.requests
+	req.release <- nil
+
+	if req.duration != 4*time.Minute {
+		t.Errorf("wait after a limited open = %v, want the 4m the server named", req.duration)
+	}
+}
+
+type countedSignIns struct {
+	mu    sync.Mutex
+	next  chan struct{}
+	count uint64
+}
+
+func (s *countedSignIns) CountSignIns() uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.count
+}
+
+func (s *countedSignIns) WatchSignIn(count uint64) <-chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.count > count {
+		passed := make(chan struct{})
+		close(passed)
+		return passed
+	}
+	return s.next
+}
+
+func (s *countedSignIns) signIn() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.count++
+	close(s.next)
+	s.next = make(chan struct{})
+}
+
+func TestExecute_OpenRefusedAfterItsOwnSignIn_OpensAgainOnlyAfterTheNextSignIn(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	signIns := &countedSignIns{mu: sync.Mutex{}, next: make(chan struct{}), count: 0}
+	opens := make(chan struct{}, 8)
+	hints := stubHints{watch: func(context.Context) (ports.Watch, error) {
+		// The adapter signs in again once before it reports the refusal, and that sign-in succeeds.
+		signIns.signIn()
+		opens <- struct{}{}
+		return nil, session.ErrUnauthenticated
+	}}
+	clock := createBlockingClock()
+	u := NewWatchChanges(Deps{Hints: hints, SignIns: signIns, Clock: clock, Jitter: stubJitter{}})
+	finished := make(chan error, 1)
+	go func() { finished <- u.Execute(ctx) }()
+	defer func() {
+		cancel()
+		if err := <-finished; !errors.Is(err, context.Canceled) {
+			t.Errorf("Execute() error = %v, want context.Canceled", err)
+		}
+	}()
+
+	<-opens
+	select {
+	case <-opens:
+		t.Fatal("opened again at once after the open was refused for want of a session")
+	case req := <-clock.requests:
+		t.Fatalf("waited %v to open again, want to open only after the next sign-in", req.duration)
+	case <-time.After(200 * time.Millisecond):
+	}
+	signIns.signIn()
+	select {
+	case <-opens:
+	case <-time.After(5 * time.Second):
+		t.Fatal("did not open again after the next sign-in")
+	}
+}
+
+func TestExecute_OpenRefusedAfterItsOwnSignIn_OpensAgainAfterASignInThatFollowedIt(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	signIns := &countedSignIns{mu: sync.Mutex{}, next: make(chan struct{}), count: 0}
+	opens := make(chan struct{}, 8)
+	hints := stubHints{watch: func(context.Context) (ports.Watch, error) {
+		opens <- struct{}{}
+		if len(opens) > 1 {
+			return nil, session.ErrUnauthenticated
+		}
+		// The open signs in once of its own, and a sign-in of the pass loop ends after it, before the refusal returns.
+		signIns.signIn()
+		signIns.signIn()
+		return nil, session.ErrUnauthenticated
+	}}
+	u := NewWatchChanges(Deps{Hints: hints, SignIns: signIns, Clock: createBlockingClock(), Jitter: stubJitter{}})
+	finished := make(chan error, 1)
+	go func() { finished <- u.Execute(ctx) }()
+	defer func() {
+		cancel()
+		if err := <-finished; !errors.Is(err, context.Canceled) {
+			t.Errorf("Execute() error = %v, want context.Canceled", err)
+		}
+	}()
+
+	<-opens
+	select {
+	case <-opens:
+	case <-time.After(5 * time.Second):
+		t.Fatal("did not open again with the session of the sign-in that followed the refused one")
+	}
+}
+
+func TestWakeFor_TellsTheSnapshotAndWakesEveryVaultOnlyForAGrownHeadOrAChangedSubscription(t *testing.T) {
+	t.Parallel()
+	waker, snapshot, chain := &stubWaker{}, &stubSnapshot{}, &stubChain{}
+	u := NewWatchChanges(Deps{Waker: waker, Snapshot: snapshot, Chain: chain})
+
+	u.wakeFor(t.Context(), ports.HintEvent{Account: &ports.AccountHint{CatalogVersion: 4, ChainLength: 2}})
+	u.wakeFor(t.Context(), ports.HintEvent{Account: &ports.AccountHint{CatalogVersion: 4, ChainLength: 2}})
+	u.wakeFor(t.Context(), ports.HintEvent{Account: &ports.AccountHint{IsUsageChanged: true}})
+	if waker.all != 1 || chain.wakes != 1 || len(snapshot.accounts) != 3 {
+		t.Fatalf("wakes of every vault = %d, of the chain = %d, hints to the snapshot = %d, want 1, 1 and 3", waker.all, chain.wakes, len(snapshot.accounts))
+	}
+
+	u.wakeFor(t.Context(), ports.HintEvent{Account: &ports.AccountHint{IsEntitlementChanged: true}})
+	u.wakeFor(t.Context(), ports.HintEvent{Account: &ports.AccountHint{CatalogVersion: 5}})
+	u.wakeFor(t.Context(), ports.HintEvent{Share: &ports.ShareHint{ShareRootID: "ab", LogVersion: 2}})
+	if waker.all != 4 || chain.wakes != 1 || len(snapshot.shares) != 1 {
+		t.Errorf("wakes of every vault = %d, of the chain = %d, share hints = %d, want 4, 1 and 1", waker.all, chain.wakes, len(snapshot.shares))
+	}
+}
+
+func TestWakeFor_TellsTheSnapshotThatAVaultHintChangedTheStoredBytes(t *testing.T) {
+	t.Parallel()
+	snapshot := &stubSnapshot{}
+	u := NewWatchChanges(Deps{Host: &stubHost{}, Links: &stubLinks{}, Waker: &stubWaker{}, Snapshot: snapshot, Chain: &stubChain{}})
+
+	u.wakeFor(t.Context(), ports.HintEvent{RemoteVaultID: "remote-a", Seq: 3})
+
+	if len(snapshot.accounts) != 1 || !snapshot.accounts[0].IsUsageChanged {
+		t.Errorf("hints to the snapshot = %+v, want one change of the stored bytes", snapshot.accounts)
+	}
+}
+
+func TestWakeFor_OpensTheSnapshotOnlyOnceTheStreamSendsTheHeadsOfTheAccount(t *testing.T) {
+	t.Parallel()
+	snapshot := &stubSnapshot{}
+	u := NewWatchChanges(Deps{Host: &stubHost{}, Links: &stubLinks{}, Waker: &stubWaker{}, Snapshot: snapshot, Chain: &stubChain{}})
+
+	u.wakeFor(t.Context(), ports.HintEvent{RemoteVaultID: "remote-a", Seq: 3})
+	if snapshot.opens != 0 {
+		t.Fatalf("opens = %d after a hint of a vault alone, want none: a server that sends no hint of the account names no change of it", snapshot.opens)
+	}
+
+	u.wakeFor(t.Context(), ports.HintEvent{Account: &ports.AccountHint{CatalogVersion: 4, ChainLength: 2}})
+	u.wakeFor(t.Context(), ports.HintEvent{Account: &ports.AccountHint{ChainLength: 3}})
+
+	if snapshot.opens != 1 {
+		t.Errorf("opens = %d, want one at the heads of the account", snapshot.opens)
+	}
+}
+
+func TestWakeFor_WakesEveryVaultOnceAtTheHeadsOfAStreamThatOpensAgain(t *testing.T) {
+	t.Parallel()
+	waker := &stubWaker{}
+	u := NewWatchChanges(Deps{Waker: waker, Snapshot: &stubSnapshot{}, Chain: &stubChain{}})
+	heads := ports.HintEvent{Account: &ports.AccountHint{CatalogVersion: 4, ChainLength: 2}}
+
+	u.wakeFor(t.Context(), heads)
+	u.heads = laterHeadsUnread
+	u.wakeFor(t.Context(), heads)
+	u.wakeFor(t.Context(), heads)
+
+	if waker.all != 1 || waker.allNow != 1 {
+		t.Errorf("wakes of every vault = %d, at once %d; want 1 for the grown heads, then 1 at once for the stream that opened again", waker.all, waker.allNow)
 	}
 }

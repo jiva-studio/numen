@@ -45,6 +45,9 @@ const (
 	// CatalogServiceGetCatalogReadmeProcedure is the fully-qualified name of the CatalogService's
 	// GetCatalogReadme RPC.
 	CatalogServiceGetCatalogReadmeProcedure = "/numen.v1.CatalogService/GetCatalogReadme"
+	// CatalogServiceListCatalogAuditsProcedure is the fully-qualified name of the CatalogService's
+	// ListCatalogAudits RPC.
+	CatalogServiceListCatalogAuditsProcedure = "/numen.v1.CatalogService/ListCatalogAudits"
 )
 
 // CatalogServiceClient is a client for the numen.v1.CatalogService service.
@@ -57,6 +60,9 @@ type CatalogServiceClient interface {
 	// enabled or not. A plugin that is not installed, or whose folder holds none, answers an empty text. No plugin
 	// is started.
 	GetCatalogReadme(context.Context, *connect.Request[v1.GetCatalogReadmeRequest]) (*connect.Response[v1.GetCatalogReadmeResponse], error)
+	// ListCatalogAudits lists the code audits of a plugin that the public registry publishes, of any
+	// version, newest first, a page at a time. A plugin no source lists has none.
+	ListCatalogAudits(context.Context, *connect.Request[v1.ListCatalogAuditsRequest]) (*connect.Response[v1.ListCatalogAuditsResponse], error)
 }
 
 // NewCatalogServiceClient constructs a client for the numen.v1.CatalogService service. By default,
@@ -94,6 +100,12 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(catalogServiceMethods.ByName("GetCatalogReadme")),
 			connect.WithClientOptions(opts...),
 		),
+		listCatalogAudits: connect.NewClient[v1.ListCatalogAuditsRequest, v1.ListCatalogAuditsResponse](
+			httpClient,
+			baseURL+CatalogServiceListCatalogAuditsProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("ListCatalogAudits")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -103,6 +115,7 @@ type catalogServiceClient struct {
 	getCatalogEntry           *connect.Client[v1.GetCatalogEntryRequest, v1.GetCatalogEntryResponse]
 	findCatalogEntryByTabKind *connect.Client[v1.FindCatalogEntryByTabKindRequest, v1.FindCatalogEntryByTabKindResponse]
 	getCatalogReadme          *connect.Client[v1.GetCatalogReadmeRequest, v1.GetCatalogReadmeResponse]
+	listCatalogAudits         *connect.Client[v1.ListCatalogAuditsRequest, v1.ListCatalogAuditsResponse]
 }
 
 // ListCatalog calls numen.v1.CatalogService.ListCatalog.
@@ -125,6 +138,11 @@ func (c *catalogServiceClient) GetCatalogReadme(ctx context.Context, req *connec
 	return c.getCatalogReadme.CallUnary(ctx, req)
 }
 
+// ListCatalogAudits calls numen.v1.CatalogService.ListCatalogAudits.
+func (c *catalogServiceClient) ListCatalogAudits(ctx context.Context, req *connect.Request[v1.ListCatalogAuditsRequest]) (*connect.Response[v1.ListCatalogAuditsResponse], error) {
+	return c.listCatalogAudits.CallUnary(ctx, req)
+}
+
 // CatalogServiceHandler is an implementation of the numen.v1.CatalogService service.
 type CatalogServiceHandler interface {
 	// ListCatalog lists the entries of every source, one for each plugin id.
@@ -135,6 +153,9 @@ type CatalogServiceHandler interface {
 	// enabled or not. A plugin that is not installed, or whose folder holds none, answers an empty text. No plugin
 	// is started.
 	GetCatalogReadme(context.Context, *connect.Request[v1.GetCatalogReadmeRequest]) (*connect.Response[v1.GetCatalogReadmeResponse], error)
+	// ListCatalogAudits lists the code audits of a plugin that the public registry publishes, of any
+	// version, newest first, a page at a time. A plugin no source lists has none.
+	ListCatalogAudits(context.Context, *connect.Request[v1.ListCatalogAuditsRequest]) (*connect.Response[v1.ListCatalogAuditsResponse], error)
 }
 
 // NewCatalogServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -168,6 +189,12 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		connect.WithSchema(catalogServiceMethods.ByName("GetCatalogReadme")),
 		connect.WithHandlerOptions(opts...),
 	)
+	catalogServiceListCatalogAuditsHandler := connect.NewUnaryHandler(
+		CatalogServiceListCatalogAuditsProcedure,
+		svc.ListCatalogAudits,
+		connect.WithSchema(catalogServiceMethods.ByName("ListCatalogAudits")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.v1.CatalogService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CatalogServiceListCatalogProcedure:
@@ -178,6 +205,8 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 			catalogServiceFindCatalogEntryByTabKindHandler.ServeHTTP(w, r)
 		case CatalogServiceGetCatalogReadmeProcedure:
 			catalogServiceGetCatalogReadmeHandler.ServeHTTP(w, r)
+		case CatalogServiceListCatalogAuditsProcedure:
+			catalogServiceListCatalogAuditsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -201,4 +230,8 @@ func (UnimplementedCatalogServiceHandler) FindCatalogEntryByTabKind(context.Cont
 
 func (UnimplementedCatalogServiceHandler) GetCatalogReadme(context.Context, *connect.Request[v1.GetCatalogReadmeRequest]) (*connect.Response[v1.GetCatalogReadmeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.CatalogService.GetCatalogReadme is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) ListCatalogAudits(context.Context, *connect.Request[v1.ListCatalogAuditsRequest]) (*connect.Response[v1.ListCatalogAuditsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.CatalogService.ListCatalogAudits is not implemented"))
 }

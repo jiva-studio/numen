@@ -132,7 +132,7 @@ func TestExecute_ReadsEveryPageAndSavesThePosition(t *testing.T) {
 	if w.Downloads.SweepCalls != 1 {
 		t.Errorf("sweeps = %d, want 1", w.Downloads.SweepCalls)
 	}
-	wantCleared := []string{healthkey.Create(report.KeyUnsaved, "v1"), report.KeyRollback, healthkey.Create(report.KeyVersionJump, "v1")}
+	wantCleared := []string{healthkey.Create(report.KeyUnsaved, "v1"), healthkey.Create(report.KeyDownloadFailed, "v1"), report.KeyRollback, healthkey.Create(report.KeyVersionJump, "v1")}
 	if !slices.Equal(w.Health.Cleared, wantCleared) {
 		t.Errorf("health cleared = %v, want %v", w.Health.Cleared, wantCleared)
 	}
@@ -315,8 +315,11 @@ func TestFinish_ReturnsTheErrorsOfTheGuardTheReportAndTheBlobs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := r.finish(t.Context()); !errors.Is(err, note.ErrNoBlob) || !errors.Is(err, ErrCorruptBlob) {
-		t.Fatalf("finish(failures) = %v, want both blob failures", err)
+	if err := r.finish(t.Context()); err != nil {
+		t.Fatalf("finish(failures) = %v, want the pull to finish", err)
+	}
+	if item := w.Health.Reported[healthkey.Create(report.KeyDownloadFailed, string(pulltest.Vault))]; !strings.Contains(item.Detail, ErrCorruptBlob.Error()) {
+		t.Errorf("item = %+v, want the blob failures shown", item)
 	}
 }
 

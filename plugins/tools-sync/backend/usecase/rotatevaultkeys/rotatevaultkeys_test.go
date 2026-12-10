@@ -227,8 +227,8 @@ func TestLoop_ShowsAFailedRoundAndDoublesTheWaitUntilARoundSucceeds(t *testing.T
 	c.Clock.Advance(first)
 	second := c.Clock.AwaitWait(t)
 
-	if first != 10*time.Second || second != 20*time.Second {
-		t.Errorf("waits = %v, %v, want 10s and 20s", first, second)
+	if first != time.Minute || second != 2*time.Minute {
+		t.Errorf("waits = %v, %v, want 1m and 2m", first, second)
 	}
 	if !c.HasItemKey("rotate-vault-keys-failed") {
 		t.Error("the failed round is not shown")

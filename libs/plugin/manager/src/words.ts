@@ -1,4 +1,5 @@
 import type { PluginContributionKind } from './pluginInfo'
+import type { PluginAuditSeverity, PluginAuditStatus } from './plugins'
 import type { PluginState } from './state'
 import { PERMISSION, type PermissionName } from './vocabulary.ts'
 
@@ -71,6 +72,18 @@ const CONTRIBUTION_KINDS: Readonly<Record<PluginContributionKind, string>> = {
   tools: 'MCP tools',
 }
 
+const AUDIT_STATUSES: Readonly<Record<PluginAuditStatus, string>> = {
+  pass: 'Passed',
+  warn: 'Warning',
+  fail: 'Failed',
+}
+
+const AUDIT_SEVERITIES: Readonly<Record<PluginAuditSeverity, string>> = {
+  critical: 'Critical',
+  warning: 'Warning',
+  info: 'Note',
+}
+
 /** UI copy of the plugin list and the plugin page. */
 export const PLUGIN_WORDS = {
   settings: 'Settings',
@@ -126,11 +139,25 @@ export const PLUGIN_WORDS = {
     slots: 'Slots',
     about: 'About',
     contributions: 'Contributes',
+    audit: 'Code audit',
     data: 'Data',
   },
   pluginSections: 'Sections',
   contributionKinds: CONTRIBUTION_KINDS,
   noContributions: 'Contributes nothing.',
+  /** The Code audit tab: the automated code audit the public registry publishes of a plugin. */
+  auditStatus: AUDIT_STATUSES,
+  auditSeverity: AUDIT_SEVERITIES,
+  auditNone: 'No automated code audit has been recorded for this plugin yet.',
+  auditUnavailable: 'The code audits of this plugin could not be read.',
+  auditOtherVersion: (version: string, audited: string) =>
+    `Version ${version} is not audited yet. The latest audit is of version ${audited}.`,
+  auditOfVersion: (version: string) => `Version ${version}`,
+  auditCommit: (commit: string) => `Commit ${commit.slice(0, 7)}`,
+  auditReviewer: (reviewer: string) => `Reviewed by ${reviewer}`,
+  auditReadShare: (share: number) => `Read ${share}% of the code`,
+  auditFindings: (count: number) => `Findings (${count})`,
+  auditEarlier: (count: number) => `Earlier audits (${count})`,
   noPluginsMatch: (query: string) => `No plugins match “${query}”`,
   noPluginsHint: 'Search by name, description or category, such as agents or readers.',
   /** The folder a plugin keeps in the shown vault, and its deletion. */

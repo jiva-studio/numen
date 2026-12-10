@@ -101,7 +101,7 @@ func (c Config) OpenShell(exec *PluginExecution, prefs *PluginPreferences, endpo
 	api := &shell.API{
 		Window:          shell.NewWindow(opening.Target, run.NewTasks()),
 		Frontends:       shell.NewFrontendPlugins(exec.Runtime.Manifests.ListFrontendPluginIDs, func(id string) (string, bool) { return getPluginDir(exec.Runtime.Resolver, id) }),
-		PluginServices:  servicebridge.Open(exec.Runtime.Activator, exec.Runtime.Resolver, exec.Runtime.Listing),
+		PluginServices:  servicebridge.Open(exec.Runtime.Starter, exec.Runtime.Resolver, exec.Runtime.Listing),
 		ConnectionCalls: connectioncall.NewService(calls, connectionwiring.OpenRowLists(getConnectionPlugins(install, exec), settingsDeps, vaultDeps), searchcancel.NewSearches(GetClock(res))),
 	}
 	connectionwiring.SetModelCalls(getConnectionPlugins(install, exec), settingsDeps, vaultDeps, connectionlog.NewLogNotices().ReportSetAside)

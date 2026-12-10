@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { watchCloudVaults } from './watchCloudVaults'
+import type { RemoteVaults } from '../api/remoteVaults'
 import { useCloudVaults } from './useCloudVaults'
 
 const CLOUD_REFRESH_INTERVAL_MS = 5 * 60 * 1000
@@ -9,12 +10,14 @@ type CloudWatchPorts = NonNullable<Parameters<typeof watchCloudVaults>[1]>
 function setup(visible = true) {
   const state = {
     visible,
+    time: 0,
     wake: undefined as (() => void) | undefined,
     tick: undefined as (() => void) | undefined,
   }
   const stopped = { wake: 0, timer: 0 }
   const ports: CloudWatchPorts = {
     isVisible: () => state.visible,
+    getTime: () => state.time,
     onWake: (listener) => {
       state.wake = listener
       return () => {
@@ -54,6 +57,32 @@ describe('watching the cloud vaults', () => {
     expect(refresh).toHaveBeenCalledTimes(1)
   })
 
+  it('refreshes on a focus at most once a minute', () => {
+    const { state, ports, refresh } = setup()
+    watchCloudVaults(refresh, ports)
+
+    state.wake?.()
+    state.time = 30_000
+    state.wake?.()
+    expect(refresh).toHaveBeenCalledTimes(1)
+
+    state.time = 60_000
+    state.wake?.()
+    expect(refresh).toHaveBeenCalledTimes(2)
+  })
+
+  it('counts the refresh of the interval in the gap of a focus', () => {
+    const { state, ports, refresh } = setup()
+    watchCloudVaults(refresh, ports)
+
+    state.time = 100_000
+    state.tick?.()
+    state.time = 130_000
+    state.wake?.()
+
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
   it('stops the interval when the window is hidden and starts it again when it is shown', () => {
     const { state, ports, refresh } = setup()
     watchCloudVaults(refresh, ports)
@@ -88,14 +117,14 @@ describe('watching the cloud vaults', () => {
     const { state, ports } = setup()
     let release: (() => void) | undefined
     const list = vi
-      .fn<() => Promise<readonly []>>()
+      .fn<RemoteVaults['list']>()
       .mockImplementationOnce(
         () =>
-          new Promise<readonly []>((resolve) => {
-            release = () => resolve([])
+          new Promise((resolve) => {
+            release = () => resolve({ ok: true, value: [] })
           }),
       )
-      .mockResolvedValue([])
+      .mockResolvedValue({ ok: true, value: [] })
     const cloud = useCloudVaults({ list })
     watchCloudVaults(() => runInBackground(cloud.refresh(), reportFailure), ports)
 

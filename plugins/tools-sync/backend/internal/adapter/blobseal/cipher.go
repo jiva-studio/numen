@@ -16,11 +16,14 @@ const (
 	lengthPrefixSize = 8
 )
 
-// Cipher translates the plugin blob ports to the v1 cipher.
-type Cipher struct{}
+// Cipher translates the plugin blob ports to the v1 cipher. The copies of a cipher share one codec.
+type Cipher struct{ codec *blobcipher.Codec }
 
-func (Cipher) Seal(random io.Reader, key [32]byte, fileID [16]byte, plain []byte, isCompressible bool) ([]byte, error) {
-	blob, err := blobcipher.Seal(random, key, fileID, plain, isCompressible)
+// New returns a cipher with a codec of its own.
+func New() Cipher { return Cipher{codec: blobcipher.NewCodec()} }
+
+func (c Cipher) Seal(random io.Reader, key [32]byte, fileID [16]byte, plain []byte, isCompressible bool) ([]byte, error) {
+	blob, err := c.codec.Seal(random, key, fileID, plain, isCompressible)
 	return blob, mapError(err)
 }
 
@@ -40,8 +43,8 @@ type storedBlob struct{ *blobcipher.Sealer }
 
 func (b storedBlob) GetStoredSize() int64 { return b.StoredSize() }
 
-func (Cipher) Open(key [32]byte, fileID [16]byte, blob []byte) ([]byte, error) {
-	plain, err := blobcipher.Open(key, fileID, blob)
+func (c Cipher) Open(key [32]byte, fileID [16]byte, blob []byte) ([]byte, error) {
+	plain, err := c.codec.Open(key, fileID, blob)
 	return plain, mapError(err)
 }
 

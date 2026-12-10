@@ -24,6 +24,7 @@ export interface ViewState {
   readonly known: Readonly<Ref<readonly Vault[]>>
   readonly showing: Readonly<Ref<string>>
   readonly getCloudVaults?: () => readonly CloudVault[]
+  readonly getCloudProblem?: () => string
   readonly isWorking: Readonly<Ref<boolean>>
   readonly failureMessage: Readonly<Ref<string>>
   readonly getStepTitle: (step: PendingStep) => string

@@ -16,6 +16,7 @@ const vault = (id: string, state: Vault['state']): Vault => ({
   conflictCount: 0,
   remoteId: '',
   ...NO_TRANSFER,
+  problem: '',
 })
 
 const cloud: RemoteVault[] = [

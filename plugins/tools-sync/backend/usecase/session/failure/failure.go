@@ -28,38 +28,36 @@ type Deps struct {
 	Report func(ctx context.Context, err error)
 }
 
-// concern is an item of health the plugin raises, and how long it waits before it tries again.
+// concern is an item of health the plugin raises, how long it waits before it tries again, and its severity: an error
+// for a failure that stops the sync until the person acts, a warning for one that passes by itself.
 type concern struct {
 	key, text string
 	retry     time.Duration
-}
-
-func newNoIdentityConcern() concern {
-	return concern{"no-identity", "No identity on this device", retryWithoutIdentity}
+	severity  health.Severity
 }
 
 func newServerUnreachableConcern() concern {
-	return concern{"server-unreachable", "Could not reach the sync server", retryAfterFailure}
+	return concern{"server-unreachable", "Could not reach the sync server", retryAfterFailure, health.Warning}
 }
 
 func newUpdateRequiredConcern() concern {
-	return concern{"update-required", "Update Numen", retryAfterFailure}
+	return concern{"update-required", "Update Numen", retryAfterFailure, health.Error}
 }
 
 func newRevokedConcern() concern {
-	return concern{"device-revoked", "This device was revoked", retryAfterFailure}
+	return concern{"device-revoked", "This device was revoked", retryAfterFailure, health.Error}
 }
 
 func newAccountDeletedConcern() concern {
-	return concern{"account-deleted", "Your cloud data was deleted", retryAfterFailure}
+	return concern{"account-deleted", "Your cloud data was deleted", retryAfterFailure, health.Error}
 }
 
 func newSignInFailedConcern() concern {
-	return concern{"sign-in-failed", "Could not sign in", retryAfterFailure}
+	return concern{"sign-in-failed", "Could not sign in", retryAfterFailure, health.Error}
 }
 
 func newRateLimitedConcern() concern {
-	return concern{"rate-limited", "The sync server is busy", retryAfterFailure}
+	return concern{"rate-limited", "The sync server is busy", retryAfterFailure, health.Warning}
 }
 
 // Failures counts the sign-ins that failed in a row and keeps the item of health of the last one. The wait after a
@@ -80,10 +78,16 @@ func NewFailures(deps Deps) *Failures {
 
 // Record reports the failed sign-in of the cause and returns the wait before the next one. isDeleted is whether this
 // device deleted the cloud data since its last sign-in; isAdopted is whether the core took the chain of a revoke the
-// cause names.
+// cause names. A device with no identity does not use Numen Sync, so its cause raises no item and clears the item of
+// an earlier failure.
 func (f *Failures) Record(ctx context.Context, cause error, isDeleted, isAdopted bool) time.Duration {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if errors.Is(cause, domain.ErrNoIdentity) {
+		wait := f.backOff(retryWithoutIdentity)
+		f.clear(ctx)
+		return wait
+	}
 	what := getConcern(cause, isDeleted, isAdopted)
 	wait := f.backOff(what.retry)
 	if limited, isLimited := errors.AsType[domain.RateLimitedError](cause); isLimited {
@@ -99,7 +103,7 @@ func (f *Failures) Record(ctx context.Context, cause error, isDeleted, isAdopted
 	}
 	reportCtx, cancel := context.WithTimeout(ctx, hostCallTimeout)
 	defer cancel()
-	if f.deps.Health.Report(reportCtx, health.Item{Key: what.key, Severity: health.Warning, Text: what.text}) == nil {
+	if f.deps.Health.Report(reportCtx, health.Item{Key: what.key, Severity: what.severity, Text: what.text}) == nil {
 		f.raised = what.key
 	}
 	return wait
@@ -140,8 +144,6 @@ func getConcern(cause error, isDeleted, isAdopted bool) concern {
 		return newAccountDeletedConcern()
 	case errors.Is(cause, domain.ErrRateLimited):
 		return newRateLimitedConcern()
-	case errors.Is(cause, domain.ErrNoIdentity):
-		return newNoIdentityConcern()
 	case errors.Is(cause, domain.ErrUpdateRequired):
 		return newUpdateRequiredConcern()
 	case errors.Is(cause, domain.ErrUnreachable):
@@ -168,8 +170,8 @@ func (f *Failures) clearLeft(ctx context.Context) {
 	}
 	clearCtx, cancel := context.WithTimeout(ctx, hostCallTimeout)
 	defer cancel()
-	for _, what := range []concern{newNoIdentityConcern(), newServerUnreachableConcern(), newUpdateRequiredConcern(),
-		newRevokedConcern(), newAccountDeletedConcern(), newSignInFailedConcern(), newRateLimitedConcern()} {
+	for _, what := range []concern{newServerUnreachableConcern(), newUpdateRequiredConcern(), newRevokedConcern(),
+		newAccountDeletedConcern(), newSignInFailedConcern(), newRateLimitedConcern()} {
 		if f.deps.Health.Clear(clearCtx, what.key) != nil {
 			return
 		}

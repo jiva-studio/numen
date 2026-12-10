@@ -1,7 +1,9 @@
 package synctest_test
 
 import (
+	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -21,7 +23,7 @@ const (
 )
 
 func newLifecycle(w *synctest.PhoneWorld, s *synctest.Stream) *lifecycle.Lifecycle {
-	return lifecycle.NewLifecycle(w.Phone.GetLifecycleDeps(30*time.Second, s, make(chan domain.VaultID)))
+	return lifecycle.NewLifecycle(w.Phone.GetLifecycleDeps(30*time.Second, hintLoop{stream: s, pass: w.Phone.NewSyncVault()}, w.Phone.NewWakes()))
 }
 
 func suspendAfter(t *testing.T, life *lifecycle.Lifecycle) {
@@ -318,4 +320,27 @@ func TestANoteCreatedWithoutTheNetworkIsSentLater(t *testing.T) {
 	if !hasComputerNote(w, listPath, "eggs") {
 		t.Error("the computer has no note with the text eggs")
 	}
+}
+
+// hintLoop reads the stream of the test and passes over each vault a hint names.
+type hintLoop struct {
+	stream *synctest.Stream
+	pass   interface {
+		Execute(ctx context.Context, id domain.VaultID) error
+	}
+}
+
+func (l hintLoop) Execute(ctx context.Context) error {
+	var mu sync.Mutex
+	var failed []error
+	err := l.stream.Watch(ctx, func(id domain.VaultID) {
+		if err := l.pass.Execute(ctx, id); err != nil {
+			mu.Lock()
+			failed = append(failed, err)
+			mu.Unlock()
+		}
+	})
+	mu.Lock()
+	defer mu.Unlock()
+	return errors.Join(append(failed, err)...)
 }

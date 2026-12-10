@@ -106,5 +106,6 @@ export function createMockPluginCatalog(initial: readonly CatalogEntry[] = []): 
       )
     },
     getReadme: () => Promise.resolve(asValue('')),
+    listAudits: () => Promise.resolve(asValue([])),
   }
 }

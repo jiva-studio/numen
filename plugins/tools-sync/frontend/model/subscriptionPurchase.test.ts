@@ -160,7 +160,7 @@ describe('useSubscription startPurchase', () => {
     expect(subscription.payment.waiting.value).toBe(true)
   })
 
-  it('asks the server again every 3 seconds and ends when the phase is active', async () => {
+  it('asks the server again after 3 seconds, then less often, and ends when the phase is active', async () => {
     const client = createClient([createResponse(), createResponse(), createResponse(), ACTIVE])
     const { subscription } = mountSubscription(client)
     await subscription.session.actions.load()
@@ -171,7 +171,9 @@ describe('useSubscription startPurchase', () => {
     expect(client.getSubscription).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(1)
     expect(client.getSubscription).toHaveBeenCalledTimes(2)
-    await vi.advanceTimersByTimeAsync(6000)
+    await vi.advanceTimersByTimeAsync(5999)
+    expect(client.getSubscription).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(12_001)
 
     expect(subscription.session.account.phase.value).toBe('active')
     expect(subscription.payment.waiting.value).toBe(false)
@@ -481,7 +483,7 @@ describe('useSubscription purchase of a plan', () => {
 
     await subscription.payment.startPurchase('pro')
 
-    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('pro')
+    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('pro', expect.any(String))
   })
 
   it('is starting until the payment page opens and asks one payment page for two clicks', async () => {
@@ -501,7 +503,7 @@ describe('useSubscription purchase of a plan', () => {
     openCheckout(CHECKOUT_URL)
     await first
 
-    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('pro')
+    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('pro', expect.any(String))
     expect(subscription.payment.starting.value).toBe(false)
     expect(subscription.payment.waiting.value).toBe(true)
   })
@@ -515,7 +517,7 @@ describe('useSubscription change of the plan', () => {
 
     await subscription.session.actions.change('pro')
 
-    expect(client.changePlan).toHaveBeenCalledExactlyOnceWith('pro')
+    expect(client.changePlan).toHaveBeenCalledExactlyOnceWith('pro', expect.any(String))
     expect(subscription.summary.planLine.value).toBe('250 GB, $15 / month, billed monthly')
     expect(subscription.offers.currentOffer.value?.id).toBe('pro')
     expect(openExternal).not.toHaveBeenCalled()

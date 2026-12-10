@@ -13,8 +13,13 @@ func (a *Account) IsPresent(ctx context.Context) bool {
 	if err == nil || !isNoKey(err) {
 		return true
 	}
-	return a.progress.pending.read(ctx) != nil
+	return a.IsRestoring(ctx)
 }
 
 // OnChange sets a function that is called when IsPresent may have changed. It returns at once and calls no use case.
 func (a *Account) OnChange(listener func()) { a.progress.OnChange(listener) }
+
+// IsRestoring reports whether a restore of the identity waits for the chain of the server.
+func (a *Account) IsRestoring(ctx context.Context) bool {
+	return a.progress.pending.read(ctx) != nil
+}

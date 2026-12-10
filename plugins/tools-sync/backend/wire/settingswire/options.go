@@ -8,7 +8,8 @@ import (
 )
 
 const (
-	// SettingInterval is the name of the setting of the seconds between two passes.
+	// SettingInterval is the name of the setting of the seconds between two passes over every vault while the stream of
+	// hints of the server is closed.
 	SettingInterval = "syncIntervalSeconds"
 	// SettingRemovalDelay is the name of the setting of the seconds a removed file is watched before its removal is sent.
 	SettingRemovalDelay = "removalDelaySeconds"
@@ -64,7 +65,7 @@ func loadText(value *atomic.Pointer[string]) string {
 	return ""
 }
 
-// GetInterval returns the time between two passes.
+// GetInterval returns the time between two passes over every vault while the stream of hints is closed.
 func (o *Options) GetInterval() time.Duration { return time.Duration(o.interval.Load()) * time.Second }
 
 // GetRemovalDelay returns how long a removed file is watched before its removal is sent.

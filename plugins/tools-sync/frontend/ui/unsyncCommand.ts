@@ -16,12 +16,13 @@ const getCurrentVault = (host: UnsyncHost): string =>
 /**
  * Registers the command that ends the sync of the vault the file tree shows: it asks first, a synced vault stops
  * syncing and, given the client of received shares, a received folder is left; any other vault gets a notice that
- * it is not synced. The files stay.
+ * it is not synced. The files stay. onEnded runs once the sync of the vault ended.
  */
 export const registerUnsync = (
   plugin: { readonly register: Pick<PluginRegistrations, 'addCommand'> },
   host: UnsyncHost,
   clients: { vaults: VaultsClient; shareInbox: ReceivedSharesClient | undefined },
+  onEnded: () => void = () => undefined,
 ): void => {
   const { vaults: vaultsClient, shareInbox: shareInboxClient } = clients
   const show = (failure: unknown): void =>
@@ -40,7 +41,7 @@ export const registerUnsync = (
         name,
         onConfirm: (deleteCloudCopy: boolean) => {
           dialog.close()
-          end(deleteCloudCopy).catch(show)
+          end(deleteCloudCopy).then(onEnded, show)
         },
         onCancel: () => dialog.close(),
       },

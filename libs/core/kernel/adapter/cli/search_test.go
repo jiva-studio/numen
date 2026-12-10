@@ -41,7 +41,7 @@ func createSearchDeps(folder string, index fakeSearchIndex, words error) stubSes
 		Vaults: createVaultList(newVault(folder)),
 		Indexed: func(context.Context, cli.IndexOptions) (cli.IndexRun, error) {
 			return cli.IndexRun{Search: cli.Search{
-				Search: search.NewByName(singleVaultList{newVault(folder)}, preparing(search.New(index, vaultreader.Readers{}, nil, nil, nil, nil))),
+				Search: search.NewByName(singleVaultList{newVault(folder)}, preparing(search.New(index, vaultreader.Readers{}, nil, nil, search.SourceStatus{}))),
 				Words:  words,
 			}}, nil
 		},
@@ -71,7 +71,7 @@ func TestSearchReturnsWhatWentWrong(t *testing.T) {
 	for name, provided := range map[string]stubSession{
 		"the list of vaults cannot be opened": {
 			Indexed: func(context.Context, cli.IndexOptions) (cli.IndexRun, error) {
-				prepared := preparing(search.New(fakeSearchIndex{}, vaultreader.Readers{}, nil, nil, nil, nil))
+				prepared := preparing(search.New(fakeSearchIndex{}, vaultreader.Readers{}, nil, nil, search.SourceStatus{}))
 				return cli.IndexRun{Search: cli.Search{Search: search.NewByName(brokenVaultList{}, prepared)}}, nil
 			},
 		},

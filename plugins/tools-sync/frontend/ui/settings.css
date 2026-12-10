@@ -109,6 +109,11 @@
   overflow-wrap: anywhere;
 }
 
+/* The emoji a vault name starts with, drawn as its icon before the rest of the name. */
+.vault-row__emoji {
+  margin-inline-end: var(--vault-row-piece-gap);
+}
+
 .vault-row__line {
   display: flex;
   flex-wrap: wrap;

@@ -366,9 +366,9 @@ func TestStageStream_CopyChunksAdvanceAndSettleErrors(t *testing.T) {
 		if !errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, ErrIntegrity) || gotName != stagedName {
 			t.Fatalf("name=%q err=%v, want io.ErrUnexpectedEOF", gotName, err)
 		}
-		// One write on advance(chunk 1), one write on keepStarted during settleReadFailure.
-		if h.entries.writeCalls != 2 {
-			t.Fatalf("writeCalls = %d, want 2", h.entries.writeCalls)
+		// The position after chunk 1 is kept once, when the read fails.
+		if h.entries.writeCalls != 1 {
+			t.Fatalf("writeCalls = %d, want 1", h.entries.writeCalls)
 		}
 
 		// Verify keepStarted error is joined with read error.
@@ -384,10 +384,10 @@ func TestStageStream_CopyChunksAdvanceAndSettleErrors(t *testing.T) {
 				},
 			}, nil
 		}
-		// Fail the second write (inside keepStarted).
+		// Fail the first write, the one inside keepStarted.
 		origWrite := h2.entries
 		step := 0
-		h2.use.deps.Entries = &failingNthWriteEntries{inner: origWrite, failAt: 2, err: errUnitWriteEnt, count: &step}
+		h2.use.deps.Entries = &failingNthWriteEntries{inner: origWrite, failAt: 1, err: errUnitWriteEnt, count: &step}
 		_, err = h2.use.Execute(t.Context(), in)
 		if !errors.Is(err, errUnitNetwork) || !errors.Is(err, errUnitWriteEnt) {
 			t.Fatalf("err = %v, want joined network and write errors", err)

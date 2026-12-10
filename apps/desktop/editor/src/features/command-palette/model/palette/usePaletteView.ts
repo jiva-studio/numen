@@ -3,7 +3,7 @@
  */
 import { computed, type Component } from 'vue'
 import { Folder } from '@lucide/vue'
-import { splitVaultName } from '@numen/workbench'
+import { splitLeadingEmoji } from '@numen/ui'
 import type { Vault } from '@/entities/vault'
 import { findIcon } from '@/shared/model/command'
 import { getPaletteView } from '../view/view'
@@ -27,6 +27,7 @@ export function usePaletteView(session: PaletteSession) {
     known: state.results.known,
     showing: state.results.showing,
     getCloudVaults: () => deps.core.cloudVaults?.list.value ?? [],
+    getCloudProblem: () => deps.core.cloudVaults?.problem.value ?? '',
     isWorking: state.results.isWorking,
     failureMessage: state.results.failureMessage,
     getStepTitle: steps.naming.getStepTitle,
@@ -50,7 +51,7 @@ export function usePaletteView(session: PaletteSession) {
   const findItemEmoji = (id: string): string => {
     if (steps.here.value?.step !== 'vault') return ''
     const one = state.results.known.value.find((vault) => vault.id === id)
-    return one ? splitVaultName(one.name).emoji : ''
+    return one ? splitLeadingEmoji(one.name).emoji : ''
   }
 
   /** Whether the vault is shown aside, and cannot be chosen. */

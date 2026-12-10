@@ -75,6 +75,7 @@ export { Prose } from './shared/ui/prose'
 export type { LinkPiece } from './shared/lib/text/marks'
 
 export type { TextRange } from './shared/lib/text/textRange'
+export { splitLeadingEmoji, type LeadingEmoji } from './shared/lib/text/leadingEmoji'
 
 export type { Position, Size } from './shared/lib/math/geometry'
 export { clamp } from './shared/lib/math/bounds'
@@ -90,6 +91,7 @@ export {
   getNow,
   hasDocument,
   hasWindow,
+  measureLength,
   measureRect,
   measureWindow,
   nav,

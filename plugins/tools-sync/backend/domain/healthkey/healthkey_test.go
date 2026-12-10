@@ -29,3 +29,16 @@ func TestIsValid_RefusesWhatTheHostRefuses(t *testing.T) {
 		}
 	}
 }
+
+func TestIsOf_MatchesTheKeysOfOneID(t *testing.T) {
+	id := "01M7WEFFR86SKR8EG3SV5HF4XS"
+	if !healthkey.IsOf(healthkey.Create("storage-full", id), id) {
+		t.Fatal("the key of the id did not match it")
+	}
+	if healthkey.IsOf(healthkey.Create("storage-full", "01M7WEFFR86SKR8EG3SV5HF4XT"), id) {
+		t.Fatal("the key of another id matched")
+	}
+	if healthkey.IsOf("account-refused", id) {
+		t.Fatal("a key of no id matched")
+	}
+}

@@ -84,6 +84,16 @@ func TestCheckValueHostFields(t *testing.T) {
 		t.Fatalf("non-bool enabled gave %v, want ErrWrongType", err)
 	}
 
+	// HostFieldKept
+	for _, valid := range []any{true, false, nil} {
+		if err := settings.CheckValue(declared, nil, []string{"plugin-a", settings.HostFieldKept}, valid); err != nil {
+			t.Fatalf("kept=%v gave %v", valid, err)
+		}
+	}
+	if err := settings.CheckValue(declared, nil, []string{"plugin-a", settings.HostFieldKept}, "yes"); !errors.Is(err, settings.ErrWrongType) {
+		t.Fatalf("non-bool kept gave %v, want ErrWrongType", err)
+	}
+
 	// HostFieldDiscover
 	if err := settings.CheckValue(declared, nil, []string{"plugin-a", settings.HostFieldDiscover}, nil); err != nil {
 		t.Fatalf("discover=nil gave %v", err)

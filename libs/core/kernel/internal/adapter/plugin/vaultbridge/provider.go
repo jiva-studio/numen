@@ -2,6 +2,7 @@ package vaultbridge
 
 import (
 	"context"
+	"errors"
 
 	"connectrpc.com/connect"
 
@@ -32,11 +33,15 @@ func NewProvider(activator bridge.Activator, plugins CapabilityResolver) *Provid
 	return &Provider{activator: activator, plugins: plugins}
 }
 
-// ListRemoteVaults asks the plugin for the remote vaults it offers this device.
+// ListRemoteVaults asks the plugin for the remote vaults it offers this device. A refusal of the plugin is a
+// vaultdomain.RemoteListRefusedError with its reason.
 func (p *Provider) ListRemoteVaults(ctx context.Context) ([]vaultdomain.RemoteVault, error) {
 	var listed []vaultdomain.RemoteVault
 	err := call(ctx, p, "list remote vaults", func(client numenv1connect.VaultProviderServiceClient) error {
 		answer, err := client.ListRemoteVaults(ctx, connect.NewRequest(&v1.ListRemoteVaultsRequest{}))
+		if failure, ok := errors.AsType[*connect.Error](err); ok && failure.Code() == connect.CodeFailedPrecondition {
+			return vaultdomain.RemoteListRefusedError{Reason: failure.Message()}
+		}
 		if err != nil {
 			return err
 		}

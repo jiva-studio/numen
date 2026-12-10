@@ -39,3 +39,13 @@ func (r *Requirements) GetUnmet(backend manifest.Backend) string {
 	}
 	return ""
 }
+
+// IsMet reports whether the condition holds.
+func (r *Requirements) IsMet(requirement string) bool {
+	if r == nil {
+		return false
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.met[requirement]
+}

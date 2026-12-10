@@ -17,6 +17,7 @@ const createVault = (patch: Partial<Vault> = {}): Vault => ({
   conflictCount: 0,
   remoteId: '',
   ...NO_TRANSFER,
+  problem: '',
   ...patch,
 })
 
@@ -75,7 +76,7 @@ describe('VaultsView', () => {
     vi.useFakeTimers()
     try {
       const { wrapper, client } = await render({ hasIdentity: false })
-      expect(wrapper.text()).toContain('No identity on this device')
+      expect(wrapper.text()).toBe('')
       client.getStatus.mockResolvedValue({
         hasIdentity: true,
         isSyncChosen: true,
@@ -86,7 +87,7 @@ describe('VaultsView', () => {
       await vi.advanceTimersByTimeAsync(15_000)
       await flushPromises()
 
-      expect(wrapper.text()).not.toContain('No identity on this device')
+      expect(wrapper.text()).toContain('Synced vaults')
       wrapper.unmount()
       const calls = client.getStatus.mock.calls.length
       await vi.advanceTimersByTimeAsync(60_000)
@@ -170,6 +171,18 @@ describe('VaultsView', () => {
       '151 files on demand ·',
       '1 MB in the cloud',
     ])
+  })
+
+  it('draws the emoji a vault name starts with as its icon, before the rest of the name', async () => {
+    const { wrapper } = await render({
+      vaults: [createVault({ id: 'l', name: '📚 Library', state: 'connected' })],
+      remote: [],
+    })
+
+    const name = wrapper.get('li .vault-row__name')
+    expect(name.get('.vault-row__emoji').text()).toBe('📚')
+    expect(name.get('.vault-row__emoji').attributes('aria-hidden')).toBe('true')
+    expect(name.text()).toBe('📚Library')
   })
 
   it('shows the progress as the only line under the name of a vault that syncs now', async () => {
@@ -273,7 +286,7 @@ describe('VaultsView', () => {
       vaults: [
         createVault({
           state: 'connected',
-          pausedDeletions: { count: 5, tracked: 10, direction: 'send' },
+          pausedDeletions: { id: 'p1', count: 5, tracked: 10, direction: 'send' },
         }),
       ],
       remote: [],
@@ -282,7 +295,11 @@ describe('VaultsView', () => {
     expect(wrapper.text()).toContain('5 of 10 files are removed here')
     await findButton(wrapper, 'Keep the files')?.trigger('click')
 
-    expect(client.resolveDeletions).toHaveBeenCalledWith({ vaultId: 'Test', choice: 'keep' })
+    expect(client.resolveDeletions).toHaveBeenCalledWith({
+      vaultId: 'Test',
+      pauseId: 'p1',
+      choice: 'keep',
+    })
   })
 
   describe('Remove the files', () => {
@@ -291,7 +308,7 @@ describe('VaultsView', () => {
         vaults: [
           createVault({
             state: 'connected',
-            pausedDeletions: { count: 5, tracked: 10, direction: 'send' },
+            pausedDeletions: { id: 'p1', count: 5, tracked: 10, direction: 'send' },
           }),
         ],
         remote: [],
@@ -315,7 +332,11 @@ describe('VaultsView', () => {
       expect(client.resolveDeletions).not.toHaveBeenCalled()
       await answer('Remove the files')
       expect(client.resolveDeletions).toHaveBeenCalledOnce()
-      expect(client.resolveDeletions).toHaveBeenCalledWith({ vaultId: 'Test', choice: 'remove' })
+      expect(client.resolveDeletions).toHaveBeenCalledWith({
+        vaultId: 'Test',
+        pauseId: 'p1',
+        choice: 'remove',
+      })
       expect(findDialog()).toBeNull()
       wrapper.unmount()
     })

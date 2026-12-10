@@ -42,6 +42,15 @@ func NewReadChanges(deps Deps) *ReadChanges {
 	return &ReadChanges{deps: deps}
 }
 
+// HasWork reports whether the vault holds a change, a move or a removal old enough to send, without the server.
+func (u *ReadChanges) HasWork(ctx context.Context, id domain.VaultID) (bool, error) {
+	found, err := u.Execute(ctx, id, false)
+	if err != nil {
+		return false, err
+	}
+	return len(found.Changes)+len(found.Scan.Moves)+len(found.Scan.Removals) > 0, nil
+}
+
 // Execute reads the changes of the vault. isSettlingListed is that of transfer.ScanInput.
 func (u *ReadChanges) Execute(ctx context.Context, id domain.VaultID, isSettlingListed bool) (ports.LocalChanges, error) {
 	var found ports.LocalChanges

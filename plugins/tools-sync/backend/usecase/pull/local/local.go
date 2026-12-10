@@ -100,9 +100,11 @@ func (f *Files) Place(ctx context.Context, name, path, hash string, baseline *do
 	return err
 }
 
-// Move moves the file or folder over the baseline.
+// Move moves the file or folder over the baseline. The listed files are read again after it: a folder moves all
+// it lists.
 func (f *Files) Move(ctx context.Context, from, to string, baseline *domain.FileStat) error {
 	_, err := f.moves.MoveFile(ctx, from, to, baseline)
+	f.listed = nil
 	return err
 }
 
@@ -114,7 +116,13 @@ func (f *Files) Remove(ctx context.Context, path string, baseline *domain.FileSt
 
 // Evict drops the content of the file with the hash and keeps it listed.
 func (f *Files) Evict(ctx context.Context, path, hash string) error {
-	return f.absent.EvictFile(ctx, path, hash)
+	if err := f.absent.EvictFile(ctx, path, hash); err != nil {
+		return err
+	}
+	if f.listed != nil {
+		f.listed[path] = hash
+	}
+	return nil
 }
 
 // List lists the file without its content.

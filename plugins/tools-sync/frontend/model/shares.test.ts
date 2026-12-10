@@ -251,4 +251,71 @@ describe('the page of the shared folders', () => {
       vi.useRealTimers()
     }
   })
+
+  it('reads the folders again after a failed read, waiting longer after each failure', async () => {
+    vi.useFakeTimers()
+    try {
+      const { given, received } = createClients([
+        { vaultId: 'v2', folder: 'Draft', state: 'creating', readers: [] },
+      ])
+      const view = createSharesView({ given, received, refreshMs: 500 })
+      await view.load()
+      vi.mocked(given.listShares).mockRejectedValue(new Error('the plugin did not answer'))
+
+      await vi.advanceTimersByTimeAsync(500)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(vi.mocked(given.listShares).mock.calls.length).toBe(3)
+      await vi.advanceTimersByTimeAsync(1999)
+      expect(vi.mocked(given.listShares).mock.calls.length).toBe(3)
+
+      vi.mocked(given.listShares).mockResolvedValue([FOOD])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(view.loadFailure).toBeNull()
+      expect(view.gives[0]?.folder).toBe('Food')
+      view.stop()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('the page of the shared folders while a read is late', () => {
+  it('keeps the removed device out when a read from before the removal answers last', async () => {
+    const { given, view } = createClients()
+    await view.load()
+    let answerOld = (): void => undefined
+    vi.mocked(given.listShares).mockImplementationOnce(
+      () => new Promise((resolve) => (answerOld = () => resolve([FOOD]))),
+    )
+    const old = view.load()
+
+    await view.removeAccess(view.gives[0]!, view.gives[0]!.devices[0]!)
+    answerOld()
+    await old
+
+    expect(view.gives[0]?.devices).toStrictEqual([])
+  })
+})
+
+describe('a reader removed twice before the server answers', () => {
+  it('asks the server once', async () => {
+    const { given, view } = createClients()
+    await view.load()
+    let answer: () => void = () => undefined
+    vi.mocked(given.removeReader).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          answer = resolve
+        }),
+    )
+    const row = view.gives[0]!
+    const device = row.devices[0]!
+
+    const first = view.removeAccess(row, device)
+    const second = view.removeAccess(row, device)
+    answer()
+    await Promise.all([first, second])
+
+    expect(given.removeReader).toHaveBeenCalledTimes(1)
+  })
 })

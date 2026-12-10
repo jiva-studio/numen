@@ -1,7 +1,7 @@
 {
   "id": "md.numen.tools.sync",
   "name": "Numen Sync",
-  "version": "2026.12.10",
+  "version": "2026.12.11",
   "protocol": 1,
   "description": "Synchronizes your vaults across devices",
   "targets": ["desktop.editor", "mobile.app"],
@@ -72,8 +72,9 @@
       "key": "syncIntervalSeconds",
       "type": "number",
       "title": "Sync interval",
-      "description": "How often this device asks the server for changes",
-      "default": 30,
+      "description": "Seconds between checks while the server is not heard",
+      "details": "Seconds between the checks of this device for changes while it cannot hear from the server. While it can, the server names each change, and this device checks every vault about once an hour.",
+      "default": 60,
       "min": 1
     },
     {

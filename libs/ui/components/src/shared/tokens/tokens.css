@@ -127,6 +127,18 @@
   --numen-chrome-radius-tight: 3px;
 }
 
+/* The room between the bottom of the title bar and what hangs under it: the palette and the lists the
+   bar opens. It is registered as a length, so a script that places a list reads it in pixels. */
+@property --numen-title-bar-gap {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+:where(:root) {
+  --numen-title-bar-gap: 0.25rem;
+}
+
 :where(:root) {
   --numen-font-sans:
     ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans',

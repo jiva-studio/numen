@@ -23,6 +23,15 @@ type UploadEntries interface {
 	WriteUploads(ctx context.Context, id domain.VaultID, entries []transfer.UploadEntry) error
 }
 
+// TransferProgress counts, in memory, the bytes of the files the pass over a vault moves, sent and brought down: those
+// it has to move and those moved so far. The counts end with the pass.
+type TransferProgress interface {
+	AddPendingBytes(id domain.VaultID, n int64)
+	AddMovedBytes(id domain.VaultID, n int64)
+	// GetMovedBytes returns the bytes moved and the bytes to move; pending is 0 when no pass moves files.
+	GetMovedBytes(id domain.VaultID) (moved, pending int64)
+}
+
 // Digest is the running hash of the stored bytes of a blob: it takes bytes, gives the sum so far, and saves its state
 // so a later run can restore it and go on.
 type Digest interface {
@@ -45,25 +54,36 @@ type BlobReader interface {
 	OpenBlob(ctx context.Context, vault, blob []byte, from int64) (io.ReadCloser, error)
 }
 
+// BlobParts reads a blob on the server part by part, so that several parts of one blob come at once.
+type BlobParts interface {
+	// GetBlobPart returns the size bytes of the blob from the byte from.
+	GetBlobPart(ctx context.Context, vault, blob []byte, from, size int64) ([]byte, error)
+}
+
+// BlobAddresses asks the server for the download addresses of many blobs in one call, so that reading each of them
+// does not ask again. A blob it could not locate is located when it is read.
+type BlobAddresses interface {
+	LocateBlobs(ctx context.Context, vault []byte, blobs [][]byte)
+}
+
+// PageBlobs reads blobs and locates the blobs of a page in one call.
+type PageBlobs interface {
+	BlobReader
+	BlobAddresses
+}
+
 // DownloadEntries keeps the unfinished downloads of each vault.
 type DownloadEntries interface {
 	ReadDownloads(ctx context.Context, id domain.VaultID) ([]transfer.DownloadEntry, error)
 	WriteDownloads(ctx context.Context, id domain.VaultID, entries []transfer.DownloadEntry) error
 }
 
-// PausedStore keeps the removals of each vault that wait for an answer. ReadPending returns nil where nothing is
-// pending.
+// PausedStore keeps the removals of each vault that wait for an answer, with the answer once it is given. ReadPending
+// returns nil where nothing is pending. WritePending replaces the whole state in one write.
 type PausedStore interface {
 	ReadPending(ctx context.Context, id domain.VaultID) (*transfer.PausedRemovals, error)
 	WritePending(ctx context.Context, id domain.VaultID, state transfer.PausedRemovals) error
 	DeletePending(ctx context.Context, id domain.VaultID) error
-}
-
-// Approvals keeps the answers of the person to paused removals. ReadApproval returns nil where there is none.
-type Approvals interface {
-	ReadApproval(ctx context.Context, id domain.VaultID) (*transfer.Approval, error)
-	WriteApproval(ctx context.Context, id domain.VaultID, approval transfer.Approval) error
-	DeleteApproval(ctx context.Context, id domain.VaultID) error
 }
 
 // Device is the computer the plugin runs on.

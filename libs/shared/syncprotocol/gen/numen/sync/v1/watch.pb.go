@@ -64,6 +64,8 @@ type WatchChangesResponse struct {
 	//	*WatchChangesResponse_Started
 	//	*WatchChangesResponse_Hint
 	//	*WatchChangesResponse_Heartbeat
+	//	*WatchChangesResponse_Account
+	//	*WatchChangesResponse_Share
 	Event         isWatchChangesResponse_Event `protobuf_oneof:"event"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -133,6 +135,24 @@ func (x *WatchChangesResponse) GetHeartbeat() *Heartbeat {
 	return nil
 }
 
+func (x *WatchChangesResponse) GetAccount() *AccountHint {
+	if x != nil {
+		if x, ok := x.Event.(*WatchChangesResponse_Account); ok {
+			return x.Account
+		}
+	}
+	return nil
+}
+
+func (x *WatchChangesResponse) GetShare() *ShareHint {
+	if x != nil {
+		if x, ok := x.Event.(*WatchChangesResponse_Share); ok {
+			return x.Share
+		}
+	}
+	return nil
+}
+
 type isWatchChangesResponse_Event interface {
 	isWatchChangesResponse_Event()
 }
@@ -149,11 +169,23 @@ type WatchChangesResponse_Heartbeat struct {
 	Heartbeat *Heartbeat `protobuf:"bytes,3,opt,name=heartbeat,proto3,oneof"`
 }
 
+type WatchChangesResponse_Account struct {
+	Account *AccountHint `protobuf:"bytes,4,opt,name=account,proto3,oneof"`
+}
+
+type WatchChangesResponse_Share struct {
+	Share *ShareHint `protobuf:"bytes,5,opt,name=share,proto3,oneof"`
+}
+
 func (*WatchChangesResponse_Started) isWatchChangesResponse_Event() {}
 
 func (*WatchChangesResponse_Hint) isWatchChangesResponse_Event() {}
 
 func (*WatchChangesResponse_Heartbeat) isWatchChangesResponse_Event() {}
+
+func (*WatchChangesResponse_Account) isWatchChangesResponse_Event() {}
+
+func (*WatchChangesResponse_Share) isWatchChangesResponse_Event() {}
 
 // Started is always the first message.
 type Started struct {
@@ -292,16 +324,165 @@ func (*Heartbeat) Descriptor() ([]byte, []int) {
 	return file_numen_sync_v1_watch_proto_rawDescGZIP(), []int{4}
 }
 
+// AccountHint says that a part of the account besides the files of its vaults changed. It carries no content; a field
+// at zero or false says nothing.
+type AccountHint struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// catalog_version says that the catalog is at this version, or later.
+	CatalogVersion uint64 `protobuf:"varint,1,opt,name=catalog_version,json=catalogVersion,proto3" json:"catalog_version,omitempty"`
+	// chain_length says that the account chain holds this many links, or more.
+	ChainLength uint64 `protobuf:"varint,2,opt,name=chain_length,json=chainLength,proto3" json:"chain_length,omitempty"`
+	// entitlement_changed says that GetSubscription may answer otherwise than before: a payment, a plan, a key, a grant.
+	EntitlementChanged bool `protobuf:"varint,3,opt,name=entitlement_changed,json=entitlementChanged,proto3" json:"entitlement_changed,omitempty"`
+	// usage_changed says that the stored bytes of the account changed without a commit: a vault was deleted.
+	UsageChanged  bool `protobuf:"varint,4,opt,name=usage_changed,json=usageChanged,proto3" json:"usage_changed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountHint) Reset() {
+	*x = AccountHint{}
+	mi := &file_numen_sync_v1_watch_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountHint) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountHint) ProtoMessage() {}
+
+func (x *AccountHint) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_sync_v1_watch_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountHint.ProtoReflect.Descriptor instead.
+func (*AccountHint) Descriptor() ([]byte, []int) {
+	return file_numen_sync_v1_watch_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *AccountHint) GetCatalogVersion() uint64 {
+	if x != nil {
+		return x.CatalogVersion
+	}
+	return 0
+}
+
+func (x *AccountHint) GetChainLength() uint64 {
+	if x != nil {
+		return x.ChainLength
+	}
+	return 0
+}
+
+func (x *AccountHint) GetEntitlementChanged() bool {
+	if x != nil {
+		return x.EntitlementChanged
+	}
+	return false
+}
+
+func (x *AccountHint) GetUsageChanged() bool {
+	if x != nil {
+		return x.UsageChanged
+	}
+	return false
+}
+
+// ShareHint says that a share root the account owns or reads changed. It carries no content; a field at zero says nothing.
+type ShareHint struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// share_root_id is 16 bytes.
+	ShareRootId []byte `protobuf:"bytes,1,opt,name=share_root_id,json=shareRootId,proto3" json:"share_root_id,omitempty"`
+	// log_version says that the member log of the share is at this version, or later.
+	LogVersion uint64 `protobuf:"varint,2,opt,name=log_version,json=logVersion,proto3" json:"log_version,omitempty"`
+	// seq says that the vault of the share is at this seq, or later. A reader reads the files with GetShareChanges.
+	Seq uint64 `protobuf:"varint,3,opt,name=seq,proto3" json:"seq,omitempty"`
+	// rotation_due goes to the owner when a reader revoked a device: the share needs a new key, and ListShares says so.
+	RotationDue   bool `protobuf:"varint,4,opt,name=rotation_due,json=rotationDue,proto3" json:"rotation_due,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShareHint) Reset() {
+	*x = ShareHint{}
+	mi := &file_numen_sync_v1_watch_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShareHint) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShareHint) ProtoMessage() {}
+
+func (x *ShareHint) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_sync_v1_watch_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShareHint.ProtoReflect.Descriptor instead.
+func (*ShareHint) Descriptor() ([]byte, []int) {
+	return file_numen_sync_v1_watch_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ShareHint) GetShareRootId() []byte {
+	if x != nil {
+		return x.ShareRootId
+	}
+	return nil
+}
+
+func (x *ShareHint) GetLogVersion() uint64 {
+	if x != nil {
+		return x.LogVersion
+	}
+	return 0
+}
+
+func (x *ShareHint) GetSeq() uint64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+func (x *ShareHint) GetRotationDue() bool {
+	if x != nil {
+		return x.RotationDue
+	}
+	return false
+}
+
 var File_numen_sync_v1_watch_proto protoreflect.FileDescriptor
 
 const file_numen_sync_v1_watch_proto_rawDesc = "" +
 	"\n" +
 	"\x19numen/sync/v1/watch.proto\x12\rnumen.sync.v1\"\x15\n" +
-	"\x13WatchChangesRequest\"\xbe\x01\n" +
+	"\x13WatchChangesRequest\"\xa8\x02\n" +
 	"\x14WatchChangesResponse\x122\n" +
 	"\astarted\x18\x01 \x01(\v2\x16.numen.sync.v1.StartedH\x00R\astarted\x12/\n" +
 	"\x04hint\x18\x02 \x01(\v2\x19.numen.sync.v1.ChangeHintH\x00R\x04hint\x128\n" +
-	"\theartbeat\x18\x03 \x01(\v2\x18.numen.sync.v1.HeartbeatH\x00R\theartbeatB\a\n" +
+	"\theartbeat\x18\x03 \x01(\v2\x18.numen.sync.v1.HeartbeatH\x00R\theartbeat\x126\n" +
+	"\aaccount\x18\x04 \x01(\v2\x1a.numen.sync.v1.AccountHintH\x00R\aaccount\x120\n" +
+	"\x05share\x18\x05 \x01(\v2\x18.numen.sync.v1.ShareHintH\x00R\x05shareB\a\n" +
 	"\x05event\"6\n" +
 	"\aStarted\x12+\n" +
 	"\x11heartbeat_seconds\x18\x01 \x01(\rR\x10heartbeatSeconds\"9\n" +
@@ -309,7 +490,18 @@ const file_numen_sync_v1_watch_proto_rawDesc = "" +
 	"ChangeHint\x12\x19\n" +
 	"\bvault_id\x18\x01 \x01(\fR\avaultId\x12\x10\n" +
 	"\x03seq\x18\x02 \x01(\x04R\x03seq\"\v\n" +
-	"\tHeartbeat2i\n" +
+	"\tHeartbeat\"\xaf\x01\n" +
+	"\vAccountHint\x12'\n" +
+	"\x0fcatalog_version\x18\x01 \x01(\x04R\x0ecatalogVersion\x12!\n" +
+	"\fchain_length\x18\x02 \x01(\x04R\vchainLength\x12/\n" +
+	"\x13entitlement_changed\x18\x03 \x01(\bR\x12entitlementChanged\x12#\n" +
+	"\rusage_changed\x18\x04 \x01(\bR\fusageChanged\"\x85\x01\n" +
+	"\tShareHint\x12\"\n" +
+	"\rshare_root_id\x18\x01 \x01(\fR\vshareRootId\x12\x1f\n" +
+	"\vlog_version\x18\x02 \x01(\x04R\n" +
+	"logVersion\x12\x10\n" +
+	"\x03seq\x18\x03 \x01(\x04R\x03seq\x12!\n" +
+	"\frotation_due\x18\x04 \x01(\bR\vrotationDue2i\n" +
 	"\fWatchService\x12Y\n" +
 	"\fWatchChanges\x12\".numen.sync.v1.WatchChangesRequest\x1a#.numen.sync.v1.WatchChangesResponse0\x01BPZNgithub.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1;syncv1b\x06proto3"
 
@@ -325,25 +517,29 @@ func file_numen_sync_v1_watch_proto_rawDescGZIP() []byte {
 	return file_numen_sync_v1_watch_proto_rawDescData
 }
 
-var file_numen_sync_v1_watch_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_numen_sync_v1_watch_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_numen_sync_v1_watch_proto_goTypes = []any{
 	(*WatchChangesRequest)(nil),  // 0: numen.sync.v1.WatchChangesRequest
 	(*WatchChangesResponse)(nil), // 1: numen.sync.v1.WatchChangesResponse
 	(*Started)(nil),              // 2: numen.sync.v1.Started
 	(*ChangeHint)(nil),           // 3: numen.sync.v1.ChangeHint
 	(*Heartbeat)(nil),            // 4: numen.sync.v1.Heartbeat
+	(*AccountHint)(nil),          // 5: numen.sync.v1.AccountHint
+	(*ShareHint)(nil),            // 6: numen.sync.v1.ShareHint
 }
 var file_numen_sync_v1_watch_proto_depIdxs = []int32{
 	2, // 0: numen.sync.v1.WatchChangesResponse.started:type_name -> numen.sync.v1.Started
 	3, // 1: numen.sync.v1.WatchChangesResponse.hint:type_name -> numen.sync.v1.ChangeHint
 	4, // 2: numen.sync.v1.WatchChangesResponse.heartbeat:type_name -> numen.sync.v1.Heartbeat
-	0, // 3: numen.sync.v1.WatchService.WatchChanges:input_type -> numen.sync.v1.WatchChangesRequest
-	1, // 4: numen.sync.v1.WatchService.WatchChanges:output_type -> numen.sync.v1.WatchChangesResponse
-	4, // [4:5] is the sub-list for method output_type
-	3, // [3:4] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	5, // 3: numen.sync.v1.WatchChangesResponse.account:type_name -> numen.sync.v1.AccountHint
+	6, // 4: numen.sync.v1.WatchChangesResponse.share:type_name -> numen.sync.v1.ShareHint
+	0, // 5: numen.sync.v1.WatchService.WatchChanges:input_type -> numen.sync.v1.WatchChangesRequest
+	1, // 6: numen.sync.v1.WatchService.WatchChanges:output_type -> numen.sync.v1.WatchChangesResponse
+	6, // [6:7] is the sub-list for method output_type
+	5, // [5:6] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_numen_sync_v1_watch_proto_init() }
@@ -355,6 +551,8 @@ func file_numen_sync_v1_watch_proto_init() {
 		(*WatchChangesResponse_Started)(nil),
 		(*WatchChangesResponse_Hint)(nil),
 		(*WatchChangesResponse_Heartbeat)(nil),
+		(*WatchChangesResponse_Account)(nil),
+		(*WatchChangesResponse_Share)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -362,7 +560,7 @@ func file_numen_sync_v1_watch_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_sync_v1_watch_proto_rawDesc), len(file_numen_sync_v1_watch_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

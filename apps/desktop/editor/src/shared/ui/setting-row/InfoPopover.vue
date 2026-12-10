@@ -75,7 +75,7 @@ function onEscape(): void {
   box-shadow: var(--numen-shadow-card);
   color: var(--numen-ink);
   font-size: var(--numen-text-2);
-  line-height: 1.5;
+  line-height: var(--numen-line-height);
 }
 
 .settings__popover:focus-visible {

@@ -16,15 +16,15 @@ func makePlan(workers int) machinedomain.ResolvedCompute {
 func TestASearchExtractsAsManySourcesAtOnceAsThePlanHasWorkers(t *testing.T) {
 	cfg := NewTestInstallation(Config{}, nil)
 	cfg.machine = Machine{ResolvedCompute: makePlan(5)}
-	got := searchwiring.NewSearchOver(vaultwiring.NewTextSearch(indexPlanOf(cfg), cfg.machine.ResolvedCompute.Workers), nil, nil, nil, nil).Extractors
+	got := searchwiring.NewSearchOver(vaultwiring.NewTextSearch(indexPlanOf(cfg), cfg.machine.ResolvedCompute.Workers), nil, nil, search.SourceStatus{}).Extractors
 	if got != 5 {
 		t.Errorf("a search extracts %d sources at once, want the 5 planned", got)
 	}
 }
 
 func TestNewSearchOver_UsesDefaultExtractorCountWithoutPlan(t *testing.T) {
-	want := search.New(nil, nil, nil, nil, nil, nil).Extractors
-	if got := searchwiring.NewSearchOver(vaultwiring.NewTextSearch(indexPlanOf(NewTestInstallation(Config{}, nil)), 0), nil, nil, nil, nil).Extractors; got != want {
+	want := search.New(nil, nil, nil, nil, search.SourceStatus{}).Extractors
+	if got := searchwiring.NewSearchOver(vaultwiring.NewTextSearch(indexPlanOf(NewTestInstallation(Config{}, nil)), 0), nil, nil, search.SourceStatus{}).Extractors; got != want {
 		t.Errorf("a search extracts %d sources at once, want %d", got, want)
 	}
 }

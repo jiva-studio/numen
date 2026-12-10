@@ -51,6 +51,11 @@ func (h *servingHost) EnsureActive(_ context.Context, id string, _ plugindomain.
 	return endpoint, nil
 }
 
+func (h *servingHost) EnsureRunning(ctx context.Context, id string, holder plugindomain.Holder) (transport.Endpoint, bool, error) {
+	endpoint, err := h.EnsureActive(ctx, id, holder)
+	return endpoint, false, err
+}
+
 func (h *servingHost) Release(string, string, plugindomain.Holder) {
 	h.mu.Lock()
 	defer h.mu.Unlock()

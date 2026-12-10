@@ -15,12 +15,15 @@ export interface VaultRow {
   readonly kind: VaultRowKind
   readonly qualifier: string
   readonly canResolve: boolean
+  readonly pauseId: string
   readonly remoteId: string
   readonly isSynced: boolean
   readonly facts: readonly string[]
   readonly isTransferring: boolean
   readonly progress: number | null
 }
+
+const isUnreadable = (vault: Vault): boolean => vault.problem !== ''
 
 const getSyncedLabel = (vault: Vault, now: Date): string => {
   if (vault.lastSyncedAt === '') return ''
@@ -51,14 +54,6 @@ const getDownloadTotal = (vault: Vault): number =>
 const getProgress = (synced: number, total: number): number =>
   total > 0 ? Math.min(Math.max(synced / total, 0), 1) : 0
 
-/** The share of bytes done over the vaults that sync now, in whole percents. */
-export function getSyncPercent(vaults: readonly Vault[]): number {
-  const active = vaults.filter((vault) => vault.syncing)
-  const total = active.reduce((sum, vault) => sum + getDownloadTotal(vault), 0)
-  const synced = active.reduce((sum, vault) => sum + vault.syncedBytes, 0)
-  return Math.round(getProgress(synced, total) * 100)
-}
-
 export const getCloudRow = (one: RemoteVault): VaultRow => ({
   id: one.remoteId,
   name: one.name,
@@ -67,6 +62,7 @@ export const getCloudRow = (one: RemoteVault): VaultRow => ({
   kind: 'off',
   qualifier: '',
   canResolve: false,
+  pauseId: '',
   remoteId: one.remoteId,
   isSynced: false,
   facts: [words.sizeInCloud(formatCloudSize(one.sizeBytes))],
@@ -74,7 +70,23 @@ export const getCloudRow = (one: RemoteVault): VaultRow => ({
   progress: null,
 })
 
-export const getRow = (
+const getUnreadableRow = (vault: Vault): VaultRow => ({
+  id: vault.id,
+  name: vault.name,
+  status: words.statusProblem,
+  tone: 'alarm',
+  kind: 'conflict',
+  qualifier: words.stateUnreadable,
+  canResolve: false,
+  pauseId: '',
+  remoteId: vault.remoteId,
+  isSynced: true,
+  facts: [vault.problem],
+  isTransferring: false,
+  progress: null,
+})
+
+const getRow = (
   vault: Vault,
   now: Date,
   isReachable: boolean,
@@ -85,6 +97,7 @@ export const getRow = (
     name: vault.name,
     remoteId: vault.remoteId,
     isSynced: true,
+    pauseId: vault.pausedDeletions?.id ?? '',
     facts: getCloudFacts(cloud, vault.remoteId),
     isTransferring: false,
     progress: null,
@@ -129,3 +142,20 @@ export const getRow = (
   const qualifier = synced
   return { ...base, status: '', tone: 'ok', kind: 'ok', qualifier, canResolve: false, facts }
 }
+
+/** The rows of the vaults this device syncs, with the vaults whose state could not be read among them. */
+export const getVaultRows = (
+  vaults: readonly Vault[],
+  now: Date,
+  isReachable: boolean,
+  cloud: readonly RemoteVault[],
+): VaultRow[] =>
+  vaults
+    .filter((vault) => vault.state === 'connected' || isUnreadable(vault))
+    .map((vault) =>
+      isUnreadable(vault) ? getUnreadableRow(vault) : getRow(vault, now, isReachable, cloud),
+    )
+
+/** Whether the vault is one this device can start to sync. */
+export const isFreeVault = (vault: Vault): boolean =>
+  vault.state === 'notConnected' && !isUnreadable(vault)

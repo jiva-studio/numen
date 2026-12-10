@@ -9,22 +9,22 @@ import {
 } from './tabs'
 
 describe('getPluginTabs', () => {
-  it('lists Settings, Slots, About, Contributes and Data in that order', () => {
+  it('lists Settings, Slots, About, Contributes, Code audit and Data in that order', () => {
     expect(
       getPluginTabs({ hasSettings: true, hasSlots: true, hasData: true }).map((one) => one.text),
-    ).toStrictEqual(['Settings', 'Slots', 'About', 'Contributes', 'Data'])
+    ).toStrictEqual(['Settings', 'Slots', 'About', 'Contributes', 'Code audit', 'Data'])
   })
 
   it('leaves out Data where the plugin has none', () => {
     expect(getPluginTabs({ hasSettings: true, hasData: false }).map((one) => one.id)).toStrictEqual(
-      ['settings', 'about', 'contributions'],
+      ['settings', 'about', 'contributions', 'audit'],
     )
   })
 
   it('leaves out Settings where the plugin has none', () => {
     expect(
       getPluginTabs({ hasSettings: false, hasData: false }).map((one) => one.id),
-    ).toStrictEqual(['about', 'contributions'])
+    ).toStrictEqual(['about', 'contributions', 'audit'])
   })
 })
 
@@ -64,7 +64,7 @@ describe('the Slots tab', () => {
   it('is there only where the plugin has slot entries, after Settings', () => {
     expect(
       getPluginTabs({ hasSettings: true, hasSlots: true, hasData: false }).map((one) => one.id),
-    ).toStrictEqual(['settings', 'slots', 'about', 'contributions'])
+    ).toStrictEqual(['settings', 'slots', 'about', 'contributions', 'audit'])
     expect(getPluginTabs({ hasSettings: true, hasData: false }).map((one) => one.id)).not.toContain(
       'slots',
     )
@@ -74,24 +74,24 @@ describe('the Slots tab', () => {
 describe('the tabs a plugin contributes', () => {
   const contributed = [{ id: 'sync', title: 'Sync' }]
 
-  it('follow Settings and come before Slots, About, Contributes and Data', () => {
+  it('follow Settings and come before Slots, About, Contributes, Code audit and Data', () => {
     expect(
       getPluginTabs({ hasSettings: true, hasSlots: true, hasData: true, contributed }).map(
         (one) => one.text,
       ),
-    ).toStrictEqual(['Settings', 'Sync', 'Slots', 'About', 'Contributes', 'Data'])
+    ).toStrictEqual(['Settings', 'Sync', 'Slots', 'About', 'Contributes', 'Code audit', 'Data'])
   })
 
   it('come first where the plugin has no Settings tab', () => {
     expect(
       getPluginTabs({ hasSettings: false, hasData: false, contributed }).map((one) => one.id),
-    ).toStrictEqual(['sync', 'about', 'contributions'])
+    ).toStrictEqual(['sync', 'about', 'contributions', 'audit'])
   })
 
   it('leave the tabs of a plugin that contributes none as they were', () => {
     expect(
       getPluginTabs({ hasSettings: true, hasData: false, contributed: [] }).map((one) => one.id),
-    ).toStrictEqual(['settings', 'about', 'contributions'])
+    ).toStrictEqual(['settings', 'about', 'contributions', 'audit'])
   })
 
   it('get element ids from their own id', () => {

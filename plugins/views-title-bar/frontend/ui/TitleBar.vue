@@ -10,7 +10,7 @@ import { Cloud, Ellipsis, Folder } from '@lucide/vue'
 import { SearchableListPopup } from '@numen/ui'
 import { SLOT, type SlotItem } from '@numen/plugin-sdk'
 import { CORNER_INSET, getControls, getControlsRoom } from '../lib/frame'
-import { formatTitle } from '../lib/title'
+import { getTitleParts } from '../lib/title'
 import { TITLE_BAR_WORDS } from '../lib/words'
 import { useVaultList } from '../model/useVaultList'
 import MacButtonsInset from './frame/MacButtonsInset.vue'
@@ -58,7 +58,7 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const controls = computed(() => getControls(props.platform, props.buttons))
 const start = useTemplateRef<HTMLElement>('start')
-const fullTitle = computed(() => formatTitle(props.appName, props.vaults.current?.name ?? ''))
+const title = computed(() => getTitleParts(props.appName, props.vaults.current?.name ?? ''))
 
 const rows = computed<readonly BarRow[]>(() => [
   { prefix: SLOT.titleBarCommands, entries: props.commands },
@@ -86,7 +86,7 @@ const localIds = computed(() => new Set(props.vaults.vaults.map(({ id }) => id))
 const sizes = computed(
   () => new Map((props.vaults.cloud ?? []).map(({ id, detail }) => [id, detail])),
 )
-const { hasVaults, isListOpen, popup, toggle, select, close } = useVaultList({
+const { hasVaults, isListOpen, popup, emojis, toggle, select, close } = useVaultList({
   trigger,
   getVaults: () => props.vaults,
   canCreate: () => props.canCreateVault,
@@ -187,9 +187,19 @@ function onRunCommand(
           style="--wails-draggable: no-drag"
           @click="toggle"
         >
-          {{ fullTitle }}
+          <span>{{ title.app }}</span>
+          <span v-if="title.emoji" class="title-bar__emoji" aria-hidden="true">
+            {{ title.emoji }}
+          </span>
+          <span>{{ title.vault }}</span>
         </button>
-        <span v-else class="title-bar__title" data-title>{{ fullTitle }}</span>
+        <span v-else class="title-bar__title" data-title>
+          <span>{{ title.app }}</span>
+          <span v-if="title.emoji" class="title-bar__emoji" aria-hidden="true">
+            {{ title.emoji }}
+          </span>
+          <span>{{ title.vault }}</span>
+        </span>
       </div>
 
       <div class="title-bar__trail" data-title-bar-trail>
@@ -219,8 +229,15 @@ function onRunCommand(
       @close="close"
     >
       <template #leading="{ item }">
+        <span
+          v-if="emojis.has(item.id)"
+          class="title-bar__vault-icon title-bar__vault-emoji"
+          aria-hidden="true"
+        >
+          {{ emojis.get(item.id) }}
+        </span>
         <Cloud
-          v-if="item.group === TITLE_BAR_WORDS.cloud"
+          v-else-if="item.group === TITLE_BAR_WORDS.cloud"
           class="title-bar__vault-icon"
           aria-hidden="true"
         />

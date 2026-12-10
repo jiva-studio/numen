@@ -6,9 +6,10 @@ import { createAcceptInvitationClient, createShareInvitationClient } from './inv
 import { createFolderSharesClient, createReceivedSharesClient } from './shares'
 import { createAccountClient } from './account'
 import { createSubscriptionClient } from './subscription'
-import { createVaultsClient, SERVICE } from './vaults'
+import { createStatusClient, createVaultsClient, SERVICE } from './vaults'
 
 export const vaultsClient = createVaultsClient(createApi(SERVICE))
+export const statusClient = createStatusClient(createApi(SERVICE))
 export const subscriptionClient = createSubscriptionClient(createApi(SERVICE))
 export const accountClient = createAccountClient(createApi(SERVICE))
 

@@ -7,6 +7,7 @@ import { callRPC, listVaults } from '../../../e2e/desktop/tests/support/vault.js
 import type { ApplicationDriver } from './application.js'
 import type { Scenario } from './scenario.js'
 import type { SettingsDriver } from './settings.js'
+import { TitleBar } from './components/TitleBar.js'
 
 const PLUGIN_NAME = 'Numen Sync'
 const SYNC_TAB = 'Sync'
@@ -19,6 +20,8 @@ const FROM_CLOUD = 'Get a vault from the cloud'
 const CLOUD_VAULT = 'Vault in the cloud'
 const DEVICE_VAULT = 'Vault on this device'
 const GET = 'Get vault'
+const SYNC_HINT = 'Click to sync this vault'
+const NO_IDENTITY = 'No identity on this device'
 /** The plugin reads the vaults when the card opens and asks the server every second: a vault is synced within this time. */
 const SYNC_LIMIT_MS = 20_000
 
@@ -32,6 +35,14 @@ export class SyncVaultsDriver {
   private async show(): Promise<Locator> {
     const panel = await this.settings.showPluginSection(PLUGIN_NAME, SYNC_TAB)
     await expect(panel.getByText(SECTION, { exact: true }).first()).toBeVisible()
+    return panel
+  }
+
+  private async showSyncTab(): Promise<Locator> {
+    const panel = await this.settings.showPluginSection(PLUGIN_NAME, SYNC_TAB)
+    // A device with no identity draws no card "Synced vaults".
+    const noIdentity = panel.getByRole('heading', { name: NO_IDENTITY, exact: true })
+    await expect(panel.getByText(SECTION, { exact: true }).or(noIdentity).first()).toBeVisible()
     return panel
   }
 
@@ -64,8 +75,7 @@ export class SyncVaultsDriver {
       .getByRole('option', { name: vault, exact: true })
   }
 
-  /** Opens the dialog "Get a vault from the cloud" and expects the vault of the identity in it, then closes it. */
-  async expectCanConnectTo(vault: string, synced: string): Promise<void> {
+  private async waitForCloudVault(synced: string): Promise<void> {
     // The dialog reads the catalog once when it opens.
     await expect
       .poll(
@@ -81,6 +91,11 @@ export class SyncVaultsDriver {
       .toMatchObject({
         vaults: expect.arrayContaining([expect.objectContaining({ name: synced, isConnected: false })]),
       })
+  }
+
+  /** Opens the dialog "Get a vault from the cloud" and expects the vault of the identity in it, then closes it. */
+  async expectCanConnectTo(vault: string, synced: string): Promise<void> {
+    await this.waitForCloudVault(synced)
     const dialog = await this.openCloud()
     await (await this.getVaultChoice(dialog, CLOUD_VAULT, synced)).click({ timeout: SYNC_LIMIT_MS })
     await (await this.getVaultChoice(dialog, DEVICE_VAULT, vault)).click()
@@ -88,6 +103,7 @@ export class SyncVaultsDriver {
   }
 
   async connectExisting(vault: string, synced: string): Promise<void> {
+    await this.waitForCloudVault(synced)
     const dialog = await this.openCloud()
     await (await this.getVaultChoice(dialog, CLOUD_VAULT, synced)).click({ timeout: SYNC_LIMIT_MS })
     await (await this.getVaultChoice(dialog, DEVICE_VAULT, vault)).click()
@@ -116,8 +132,9 @@ export class SyncVaultsDriver {
     await expect(this.scenario.page.getByRole('dialog')).toHaveCount(0)
   }
 
+  /** Expects no synced row of the vault. */
   async expectNotConnected(vault: string): Promise<void> {
-    const panel = await this.show()
+    const panel = await this.showSyncTab()
     const notSyncing = this.scenario.page.getByRole('img', { name: NOT_SYNCING, exact: true })
     await expect(this.getRow(panel, vault).filter({ hasNot: notSyncing })).toHaveCount(0, { timeout: SYNC_LIMIT_MS })
   }
@@ -140,8 +157,23 @@ export class SyncVaultsDriver {
     }
   }
 
+  /** Clicks the item "Not syncing" of the open vault in the title bar, which runs "Sync this vault". */
+  async syncFromTitleBar(_vault: string): Promise<void> {
+    await this.scenario.ensureWorkspace()
+    const item = new TitleBar(this.scenario.page).getButton(SYNC_HINT)
+    await expect(item, `the title bar has no item "${SYNC_HINT}"`).toBeVisible({ timeout: SYNC_LIMIT_MS })
+    await item.click()
+  }
+
+  /** Expects the title bar to show the open vault as not syncing, or not to, within the time of one status read. */
+  async expectTitleBarOffer(_vault: string, isOffered: boolean): Promise<void> {
+    await this.scenario.ensureWorkspace()
+    const item = new TitleBar(this.scenario.page).getButton(SYNC_HINT)
+    await expect(item).toHaveCount(isOffered ? 1 : 0, { timeout: SYNC_LIMIT_MS })
+  }
+
   async open(): Promise<void> {
-    await this.show()
+    await this.showSyncTab()
   }
 
   async rename(vault: string, name: string): Promise<void> {

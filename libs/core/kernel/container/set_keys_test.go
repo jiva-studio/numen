@@ -8,6 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
 type presenceSink struct {
@@ -15,7 +16,10 @@ type presenceSink struct {
 	met bool
 }
 
-func (s *presenceSink) SetMet(_ string, met bool) {
+func (s *presenceSink) SetMet(requirement string, met bool) {
+	if requirement != manifest.RequirementIdentity {
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.met = met

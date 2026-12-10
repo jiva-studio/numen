@@ -55,7 +55,7 @@ func (c Config) openWindow(
 	settingsDeps, searchDeps, vaultDeps := buildVaultSearch(c, exec, prefs, res, versions)
 	plugins := openWindowPlugins(install, exec, settingsDeps, vaultDeps, db, newSourceBinding(exec, c.SafeMode, install.Endpoints, res))
 	themes := c.openThemes(settingsDeps, plugins.Tasks)
-	pluginServices := servicebridge.Open(exec.Runtime.Activator, exec.Runtime.Resolver, exec.Runtime.Listing)
+	pluginServices := servicebridge.Open(exec.Runtime.Starter, exec.Runtime.Resolver, exec.Runtime.Listing)
 	folders := editor.NewPluginDirs(
 		func(id string) (string, bool) { return getPluginDir(exec.Runtime.Resolver, id) },
 		func(id string) (string, bool) { return getInstalledPluginDir(exec.Runtime.Listing, id) },
@@ -66,7 +66,8 @@ func (c Config) openWindow(
 	search := vaultwiring.NewTextSearch(searchDeps, c.machine.ResolvedCompute.Workers)
 	session := windowwiring.Search{Index: db, Source: launch.Source, Kinds: plugins.Kinds.List}
 	status := editor.SearchTasks{Tasks: opened.Page.Window}
-	query := newFindSearchResults(openQueryPorts(install, exec, settingsDeps, vaultDeps), settingsDeps, search, db, launch.Source, status.ReportFloorError)
+	reports := queryReports{reportSettingsError: status.ReportSettingsError, reportFloorError: status.ReportFloorError}
+	query := newFindSearchResults(openQueryPorts(install, exec, settingsDeps, vaultDeps), settingsDeps, search, db, launch.Source, reports)
 	runs := searchwiring.NewSearchRuns(plugins.Tasks, launch.Generations, query, getPluginNames(exec.Runtime.Resolver), exec.Runtime.Manifests, vaultDeps.Clock)
 	windowwiring.MountSearch(opened, session, search, install.Endpoints.Lender, vaultDeps.Clock, runs)
 	mountServices(opened, install, exec, settingsDeps, vaultDeps, editor.GetFrameDialog(startup.Frame))
@@ -110,8 +111,8 @@ func openWindowPlugins(
 		Tasks:      tasks, Events: exec.Runtime.pluginEventEmitter, Vault: exec.Runtime.pluginBinding,
 		Triggers:  getTriggerSource(install, exec, settingsDeps, vaultDeps, db.FrontmatterChanges()),
 		StartFeed: getFeedStart(exec, settingsDeps, vaultDeps, db), Kinds: newTabKinds(exec, settingsDeps, vaultDeps, db),
-		Files:           filebridge.NewProvider(exec.Runtime.Activator, exec.Runtime.Resolver),
-		RemoteVaults:    vaultbridge.NewProvider(exec.Runtime.Activator, exec.Runtime.Resolver),
+		Files:           filebridge.NewProvider(exec.Runtime.Starter, exec.Runtime.Resolver),
+		RemoteVaults:    vaultbridge.NewProvider(exec.Runtime.Starter, exec.Runtime.Resolver),
 		NewVaultsFolder: settingsadapter.NewNewVaultsFolderReader(func() (settingsadapter.File, error) { return settingswiring.CreateSettings(settingsDeps) }, settingsDeps.HandleError),
 		ReaderTypes:     exec.Runtime.Manifests,
 	}

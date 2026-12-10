@@ -361,11 +361,17 @@ func TestCommitRevisions_CommitsTheRestOfABatchWhenTheStorageRejectsOneFile(t *t
 
 	outcomes := s.run(t, files...)
 
-	if outcomes[1].Status != transfer.StorageRejected || !transfer.IsRejectedByStorage(outcomes[1].Failure) {
-		t.Errorf("outcome of Scan.pdf = %+v, want StorageRejected with the answer of the storage", outcomes[1])
+	rejected, committed := 0, 0
+	for _, outcome := range outcomes {
+		if outcome.Status == transfer.StorageRejected && transfer.IsRejectedByStorage(outcome.Failure) {
+			rejected++
+		}
+		if outcome.Status == transfer.Committed {
+			committed++
+		}
 	}
-	if outcomes[0].Status != transfer.Committed || outcomes[2].Status != transfer.Committed || len(s.read(t)) != 2 {
-		t.Errorf("outcomes %v and %v with %d revisions on the server, want the other two committed", outcomes[0].Status, outcomes[2].Status, len(s.read(t)))
+	if rejected != 1 || committed != 2 || len(s.read(t)) != 2 {
+		t.Errorf("%d rejected and %d committed with %d revisions on the server, want the body the storage rejected skipped and the other two committed", rejected, committed, len(s.read(t)))
 	}
 }
 

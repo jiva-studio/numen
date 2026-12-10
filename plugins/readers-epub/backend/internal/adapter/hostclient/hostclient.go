@@ -21,9 +21,9 @@ type vaultFiles struct {
 // Host is the clients of the host the plugin works through.
 type Host struct {
 	vaults *host.Host
-	texts *host.TextClient
-	store *host.StoreClient
-	queue host.Queue
+	texts  *host.TextClient
+	store  *host.StoreClient
+	queue  host.Queue
 }
 
 // OpenFromEnv connects to the host the environment of the plugin process names.

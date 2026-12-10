@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"path"
 	"time"
 
@@ -29,13 +28,12 @@ type Start struct {
 	offers   offers
 	sharing  ports.FolderSharer
 	identity ports.Identity
-	random   io.Reader
 	server   string
 }
 
 // NewStart returns the use case over the dependencies and the hub.
 func NewStart(deps Deps, hub *Hub) *Start {
-	return &Start{offers: newOffers(deps, hub), sharing: deps.Sharing, identity: deps.Identity, random: deps.Random, server: deps.Server}
+	return &Start{offers: newOffers(deps, hub), sharing: deps.Sharing, identity: deps.Identity, server: deps.Server}
 }
 
 // Execute makes a channel on the relay and a key for it, and returns the link that holds them. The link works once,
@@ -69,7 +67,7 @@ func (u *Start) Execute(ctx context.Context, id domain.VaultID, folder string) (
 	if limit := u.offers.clock.Now().Add(MaxLifetime); expiresAt.After(limit) {
 		expiresAt = limit
 	}
-	displayer, payload, err := identity.NewLinkDisplayer(u.random, [idSize]byte(channel.ID), u.server)
+	displayer, payload, err := identity.NewLinkDisplayer(u.offers.random, [idSize]byte(channel.ID), u.server)
 	if err != nil {
 		return SharedLink{}, fmt.Errorf("make the key of the link: %w", err)
 	}
@@ -81,7 +79,7 @@ func (u *Start) Execute(ctx context.Context, id domain.VaultID, folder string) (
 	}
 	made := &offer{
 		id: channel.ID, vault: id, folder: normalized, name: name, owner: chain.Root().Fingerprint().String(), expiresAt: expiresAt, displayer: displayer,
-		channel: nil, request: nil, isRequestBusy: false, isDone: false,
+		channel: nil, request: nil, approval: nil, isRequestBusy: false, isDone: false,
 	}
 	if err := u.offers.add(ctx, made); err != nil {
 		return SharedLink{}, err

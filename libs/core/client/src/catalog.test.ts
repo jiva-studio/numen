@@ -5,6 +5,7 @@ import {
   FindCatalogEntryByTabKindResponseSchema,
   GetCatalogEntryResponseSchema,
   GetCatalogReadmeResponseSchema,
+  ListCatalogAuditsResponseSchema,
   ListCatalogResponseSchema,
 } from '@numen/protocol'
 import { CATALOG_STATE, createPluginCatalog, type CatalogClient } from './catalog'
@@ -27,6 +28,7 @@ const createClient = (overrides: Partial<CatalogClient> = {}): CatalogClient => 
   findCatalogEntryByTabKind: () =>
     Promise.resolve(create(FindCatalogEntryByTabKindResponseSchema, { entry: notes })),
   getCatalogReadme: () => Promise.resolve(create(GetCatalogReadmeResponseSchema, {})),
+  listCatalogAudits: () => Promise.resolve(create(ListCatalogAuditsResponseSchema, {})),
   ...overrides,
 })
 
@@ -72,6 +74,35 @@ describe('createPluginCatalog', () => {
 
     expect(askedIds).toStrictEqual(['notes'])
     expect(answer).toStrictEqual({ ok: true, value: '# Notes' })
+  })
+
+  it('reads the audits of a plugin page by page', async () => {
+    const asked: Array<[string, string]> = []
+    const pages: Record<string, { versions: string[]; next: string }> = {
+      '': { versions: ['3.0.0', '2.0.0'], next: '2' },
+      '2': { versions: ['1.0.0'], next: '' },
+    }
+    const client = createClient({
+      listCatalogAudits: (req) => {
+        asked.push([req.id ?? '', req.pageToken ?? ''])
+        const page = pages[req.pageToken ?? ''] ?? { versions: [], next: '' }
+        return Promise.resolve(
+          create(ListCatalogAuditsResponseSchema, {
+            audits: page.versions.map((version) => ({ version, status: 'pass' })),
+            nextPageToken: page.next,
+          }),
+        )
+      },
+    })
+
+    const answer = await createPluginCatalog(client).listAudits('notes')
+
+    expect(asked).toStrictEqual([
+      ['notes', ''],
+      ['notes', '2'],
+    ])
+    if (!answer.ok) throw new Error(answer.error.message)
+    expect(answer.value.map((one) => one.version)).toStrictEqual(['3.0.0', '2.0.0', '1.0.0'])
   })
 
   it('gets the entry for a requested plugin id', async () => {

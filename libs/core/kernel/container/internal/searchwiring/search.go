@@ -3,22 +3,23 @@ package searchwiring
 
 import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostsearch"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/embedqueries"
 	searchusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 )
 
-func NewSearch(c vaultwiring.TextSearch, db *vaultwiring.Index, asking searchsourceport.Source, errorHandler func(error), reportAnswered func()) searchusecase.Search {
+func NewSearch(c vaultwiring.TextSearch, db *vaultwiring.Index, asking searchsourceport.Source, status searchusecase.SourceStatus) searchusecase.Search {
 	var participants []searchusecase.Participant
 	if asking != nil {
 		participants = []searchusecase.Participant{searchusecase.NewSource(asking, db.ChunkSearch())}
 	}
-	return NewSearchOver(c, db.ChunkSearch(), participants, errorHandler, reportAnswered)
+	return NewSearchOver(c, db.ChunkSearch(), participants, status)
 }
 
-func NewSearchOver(c vaultwiring.TextSearch, queries searchusecase.LexicalQueries, sources []searchusecase.Participant, errorHandler func(error), reportAnswered func()) searchusecase.Search {
-	searching := searchusecase.New(queries, c.VaultReaders, c.TextReaders, sources, errorHandler, reportAnswered)
+func NewSearchOver(c vaultwiring.TextSearch, queries searchusecase.LexicalQueries, sources []searchusecase.Participant, status searchusecase.SourceStatus) searchusecase.Search {
+	searching := searchusecase.New(queries, c.VaultReaders, c.TextReaders, sources, status)
 	if workers := c.Workers; workers > 0 {
 		searching.Extractors = workers
 	}
@@ -29,15 +30,21 @@ func NewFloorPolicy(db *vaultwiring.Index, hint searchusecase.FloorHint, errorHa
 	return searchusecase.NewFloorPolicy(db.SearchFloors(), hint, errorHandler)
 }
 
-func BuildPluginSearch(c vaultwiring.TextSearch, db *vaultwiring.Index, source vaultwiring.SourceAccess, errorHandler func(error), stats *searchusecase.Stats) hostsearch.Search {
-	policy := NewFloorPolicy(db, source.FloorHint, errorHandler)
+// GetSourceStatus reports on the task list of a window a search source that fails as a search by words only, until
+// a source answers again.
+func GetSourceStatus(tasks editor.SearchTasks) searchusecase.SourceStatus {
+	return searchusecase.SourceStatus{ReportFailure: tasks.ReportWordsAlone, ReportAnswered: tasks.ClearWordsAlone}
+}
+
+func BuildPluginSearch(c vaultwiring.TextSearch, db *vaultwiring.Index, source vaultwiring.SourceAccess, tasks editor.SearchTasks, stats *searchusecase.Stats) hostsearch.Search {
+	policy := NewFloorPolicy(db, source.FloorHint, tasks.ReportFloorError)
 	return hostsearch.Search{
 		PluginSearch: searchusecase.NewPluginSearch(searchusecase.PluginSearchDeps{
 			Samples: db.SearchFloors(), Nearest: searchusecase.NewGetBestSimilarity(db.ChunkSearch()),
 			Places: searchusecase.NewFindNearest(db.ChunkSearch()), Progress: db.ChunkVectors(),
 			Stats: stats, Policy: policy, Source: source.SearchSource, EmbedQueries: newEmbedQueries(source.Queries),
 		}),
-		TextSearch: searchusecase.NewSearchText(NewSearch(c, db, source.SearchSource, errorHandler, nil)),
+		TextSearch: searchusecase.NewSearchText(NewSearch(c, db, source.SearchSource, GetSourceStatus(tasks))),
 	}
 }
 

@@ -20,8 +20,8 @@ import (
 )
 
 const (
-	keyNoIdentity = "no-identity"
 	keyConflicts  = "conflicts"
+	keyNotSyncing = "not-syncing"
 )
 
 // Vaults answers the methods about the vaults, as the three parts below.
@@ -36,6 +36,7 @@ type VaultList struct {
 	list    *listvaults.ListVaults
 	status  *vaultstatus.GetStatus
 	resolve *deletions.ResolveDeletions
+	wake    Waker
 }
 
 // Connections answers the methods about connecting a vault to a synced vault. Each of them chooses Numen Sync on this device
@@ -45,11 +46,18 @@ type Connections struct {
 	connect *catalog.ConnectVault
 	preview *preview.PreviewConnect
 	choose  Chooser
+	wake    Waker
 }
 
 // Chooser records that the person chose Numen Sync on this device.
 type Chooser interface {
 	Execute(ctx context.Context) error
+}
+
+// Waker asks the sync loop for a pass over a vault that neither the server nor its files name: one just connected, or one
+// whose paused removals were answered.
+type Waker interface {
+	PassVault(vault domain.VaultID)
 }
 
 // Removals answers the methods that end the sync of a vault or delete a synced vault.
@@ -66,17 +74,27 @@ func New(vaults *VaultList, connections *Connections, removals *Removals) *Vault
 // NewVaultList returns the methods about the state of the vaults over the use cases they run. The answer to the pause
 // before many removals comes with SetResolver.
 func NewVaultList(list *listvaults.ListVaults, status *vaultstatus.GetStatus) *VaultList {
-	return &VaultList{list: list, status: status, resolve: nil}
+	return &VaultList{list: list, status: status, resolve: nil, wake: nil}
 }
 
 // NewConnections returns the methods about connecting a vault over the use cases they run.
 func NewConnections(list *catalog.ListRemoteVaults, connect *catalog.ConnectVault, previewing *preview.PreviewConnect) *Connections {
-	return &Connections{list: list, connect: connect, preview: previewing, choose: nil}
+	return &Connections{list: list, connect: connect, preview: previewing, choose: nil, wake: nil}
 }
 
 // NewRemovals returns the methods that end the sync of a vault or delete a synced vault over the use cases they run.
 func NewRemovals(stop *unlink.StopSync, remove *catalog.DeleteCloudVault) *Removals {
 	return &Removals{stop: stop, delete: remove}
+}
+
+// SetWaker gives the methods that connect a vault or answer its paused removals the loop they ask for a pass over it.
+func (v *Vaults) SetWaker(wake Waker) { v.VaultList.wake, v.Connections.wake = wake, wake }
+
+func passVault(wake Waker, vault domain.VaultID, err error) error {
+	if err == nil && wake != nil {
+		wake.PassVault(vault)
+	}
+	return err
 }
 
 // SetChooser gives the methods that connect a vault the choice of Numen Sync.
@@ -115,12 +133,12 @@ func getAPIVault(one listvaults.Vault) api.Vault {
 	}
 	var paused *api.PausedDeletions
 	if one.Paused != nil {
-		paused = &api.PausedDeletions{Count: one.Paused.Count, Tracked: one.Paused.Tracked, Direction: api.Direction(one.Paused.Direction)}
+		paused = &api.PausedDeletions{ID: one.Paused.ID, Count: one.Paused.Count, Tracked: one.Paused.Tracked, Direction: api.Direction(one.Paused.Direction)}
 	}
 	return api.Vault{
 		ID: string(one.ID), Name: one.Name, Path: one.Path, State: api.State(one.State), LastSyncedAt: lastSynced, ConflictCount: one.Status.ConflictCount,
 		PausedDeletions: paused, RemoteID: one.RemoteID, Syncing: one.Progress.Syncing, SyncedBytes: one.Progress.SyncedBytes, TotalBytes: one.Progress.TotalBytes,
-		PendingFiles: one.Progress.PendingFiles, OnDemandFiles: one.Progress.OnDemandFiles, OnDemandBytes: one.Progress.OnDemandBytes,
+		PendingFiles: one.Progress.PendingFiles, OnDemandFiles: one.Progress.OnDemandFiles, OnDemandBytes: one.Progress.OnDemandBytes, Problem: one.Problem,
 	}
 }
 
@@ -129,8 +147,8 @@ func (v *VaultList) ResolveDeletions(ctx context.Context, request api.ResolveDel
 	if v.resolve == nil {
 		return api.ResolveDeletionsResponse{}, deletions.ErrNothingPending
 	}
-	_, err := v.resolve.Execute(ctx, domain.VaultID(request.VaultID), domaintransfer.Choice(request.Choice))
-	return api.ResolveDeletionsResponse{}, err
+	_, err := v.resolve.Execute(ctx, domain.VaultID(request.VaultID), request.PauseID, domaintransfer.Choice(request.Choice))
+	return api.ResolveDeletionsResponse{}, passVault(v.wake, domain.VaultID(request.VaultID), err)
 }
 
 // StopSyncingVault ends the sync of the vault on this device. Its files and its synced vault on the server stay.
@@ -180,7 +198,7 @@ func (v *Connections) ConnectVault(ctx context.Context, request api.ConnectVault
 	if err := v.chooseSync(ctx); err != nil {
 		return api.ConnectVaultResponse{}, err
 	}
-	return api.ConnectVaultResponse{}, v.connect.Execute(ctx, input)
+	return api.ConnectVaultResponse{}, passVault(v.wake, input.VaultID, v.connect.Execute(ctx, input))
 }
 
 // GetConnectPreview counts the notes of a vault that have another text than the note at the same path of a synced vault.
@@ -196,15 +214,15 @@ func (v *Connections) GetConnectPreview(ctx context.Context, request api.Preview
 }
 
 // GetStatus returns whether this device has an identity, whether the person chose Numen Sync on it, whether the server
-// answers and what warns.
+// answers and what warns. A device with no identity gets no item.
 func (v *VaultList) GetStatus(ctx context.Context, _ api.GetStatusRequest) (api.GetStatusResponse, error) {
 	status, err := v.status.Execute(ctx)
 	if err != nil {
 		return api.GetStatusResponse{HasIdentity: true, IsSyncChosen: false, IsReachable: false, Items: nil}, err
 	}
-	response := api.GetStatusResponse{HasIdentity: status.HasIdentity, IsSyncChosen: status.IsChosen, IsReachable: status.IsReachable, Items: nil}
-	if !status.HasIdentity {
-		response.Items = append(response.Items, api.StatusItem{Key: keyNoIdentity, Text: "No identity on this device"})
+	response := api.GetStatusResponse{HasIdentity: status.HasIdentity, IsSyncChosen: status.IsChosen, IsReachable: status.IsReachable, Items: []api.StatusItem{}}
+	if status.Error != "" {
+		response.Items = append(response.Items, api.StatusItem{Key: keyNotSyncing, Text: status.Error})
 	}
 	if status.ConflictCount > 0 {
 		response.Items = append(response.Items, api.StatusItem{Key: keyConflicts, Text: report.GetConflictText(status.ConflictCount)})

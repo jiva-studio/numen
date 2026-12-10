@@ -5,7 +5,7 @@
  */
 import { ReportedError, type Api, type ApiError } from '@numen/plugin-sdk'
 
-import { REQUIREMENT_UNMET } from './call'
+import { read } from './call'
 
 export const SERVICE = 'md.numen.tools.sync'
 
@@ -16,6 +16,7 @@ type DeletionsDirection = 'send' | 'apply'
 export type DeletionsChoice = 'remove' | 'keep'
 
 export interface PausedDeletions {
+  readonly id: string
   readonly count: number
   readonly tracked: number
   readonly direction: DeletionsDirection
@@ -36,6 +37,7 @@ export interface Vault {
   readonly onDemandFiles: number
   readonly onDemandBytes: number
   readonly remoteId: string
+  readonly problem: string
 }
 
 export interface RemoteVault {
@@ -77,6 +79,7 @@ interface PreviewConnectResponse {
 
 interface ResolveDeletionsRequest {
   readonly vaultId: string
+  readonly pauseId: string
   readonly choice: DeletionsChoice
 }
 
@@ -97,13 +100,30 @@ interface GetStatusResponse {
   readonly items: readonly StatusItem[]
 }
 
+/**
+ * How a read is made: `startsPlugin: false` reads without starting the backend, which then answers no vault and a
+ * status where Numen Sync is not chosen.
+ */
+interface ReadOptions {
+  readonly startsPlugin?: boolean
+}
+
+/** The options of a read for a view: it does not start the backend. */
+export const WITHOUT_START: ReadOptions = { startsPlugin: false }
+
+/** The status of this device and its vaults, as getStatus and listVaults answer them. */
+export interface StatusChange {
+  readonly status: GetStatusResponse
+  readonly vaults: readonly Vault[]
+}
+
 export interface VaultsClient {
-  listVaults(): Promise<ListVaultsResponse>
+  listVaults(options?: ReadOptions): Promise<ListVaultsResponse>
   listRemoteVaults(): Promise<ListRemoteVaultsResponse>
   getConnectPreview(request: PreviewConnectRequest): Promise<PreviewConnectResponse>
   connectVault(request: ConnectVaultRequest): Promise<void>
   resolveDeletions(request: ResolveDeletionsRequest): Promise<void>
-  getStatus(): Promise<GetStatusResponse>
+  getStatus(options?: ReadOptions): Promise<GetStatusResponse>
   stopSyncingVault(request: StopSyncingVaultRequest): Promise<void>
   deleteCloudVault(request: DeleteCloudVaultRequest): Promise<void>
 }
@@ -115,20 +135,29 @@ const NO_IDENTITY: GetStatusResponse = {
   items: [],
 }
 
+const NOT_CHOSEN: GetStatusResponse = { ...NO_IDENTITY, hasIdentity: true }
+
+const NO_VAULTS: ListVaultsResponse = { vaults: [] }
+
 const createFailure = (error: ApiError): Error => new ReportedError(error.message)
 
 export function createVaultsClient(api: Api): VaultsClient {
-  async function call<Req, Res>(method: string, request: Req, ifNoIdentity?: Res): Promise<Res> {
+  async function call<Req, Res>(method: string, request: Req): Promise<Res> {
     const result = await api.call<Req, Res>(method, request)
-    if (!result.ok && ifNoIdentity !== undefined && result.error.code === REQUIREMENT_UNMET) {
-      return ifNoIdentity
-    }
     if (!result.ok) throw createFailure(result.error)
     return result.value
   }
 
   return {
-    listVaults: () => call<Empty, ListVaultsResponse>('ListVaults', {}),
+    listVaults: (options) =>
+      options?.startsPlugin === false
+        ? read<Empty, ListVaultsResponse>(
+            api,
+            'ListVaults',
+            {},
+            { ifNoIdentity: NO_VAULTS, ifNotStarted: NO_VAULTS, toError: createFailure },
+          )
+        : call<Empty, ListVaultsResponse>('ListVaults', {}),
     listRemoteVaults: () => call<Empty, ListRemoteVaultsResponse>('ListRemoteVaults', {}),
     getConnectPreview: (request) =>
       call<PreviewConnectRequest, PreviewConnectResponse>('PreviewConnect', request),
@@ -138,7 +167,18 @@ export function createVaultsClient(api: Api): VaultsClient {
     resolveDeletions: async (request) => {
       await call<ResolveDeletionsRequest, Empty>('ResolveDeletions', request)
     },
-    getStatus: () => call<Empty, GetStatusResponse>('GetStatus', {}, NO_IDENTITY),
+    getStatus: (options) =>
+      read<Empty, GetStatusResponse>(
+        api,
+        'GetStatus',
+        {},
+        {
+          ifNoIdentity: NO_IDENTITY,
+          ifNotStarted: NOT_CHOSEN,
+          toError: createFailure,
+          startsPlugin: options?.startsPlugin !== false,
+        },
+      ),
     stopSyncingVault: async (request) => {
       await call<StopSyncingVaultRequest, Empty>('StopSyncingVault', request)
     },
@@ -147,3 +187,17 @@ export function createVaultsClient(api: Api): VaultsClient {
     },
   }
 }
+
+/** The stream of the status of the vaults service. */
+export interface StatusClient {
+  /**
+   * Yields the status and the vaults when the stream opens and each time they change, without starting the backend: the
+   * stream of a backend that does not run ends at once with the failure that says why.
+   */
+  watchStatus(signal: AbortSignal): AsyncGenerator<StatusChange, ApiError | null>
+}
+
+export const createStatusClient = (api: Api): StatusClient => ({
+  watchStatus: (signal) =>
+    api.stream<Empty, StatusChange>('WatchStatus', {}, { signal, startsPlugin: false }),
+})

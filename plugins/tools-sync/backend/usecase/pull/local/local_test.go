@@ -39,3 +39,42 @@ func TestRead_ReturnsTheListedHashOfAnAbsentFile(t *testing.T) {
 		t.Errorf("Read(ok) = (%q, %v, %v)", h, isListed, err)
 	}
 }
+
+func TestRead_ReturnsTheListedHashAtThePathAListedFileMovedTo(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	w.Files.StatErr["Lecture.mp4"] = host.ErrFileAbsent
+	w.Absent.Listed = []host.AbsentFile{{Path: "Lecture.mp4", Hash: "h-lecture"}}
+	if _, err := w.Local.Read(t.Context(), "Lecture.mp4"); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Local.Move(t.Context(), "Lecture.mp4", "Talks/Lecture.mp4", nil); err != nil {
+		t.Fatal(err)
+	}
+	w.Files.StatErr["Talks/Lecture.mp4"] = host.ErrFileAbsent
+	w.Absent.Listed = []host.AbsentFile{{Path: "Talks/Lecture.mp4", Hash: "h-lecture"}}
+
+	local, err := w.Local.Read(t.Context(), "Talks/Lecture.mp4")
+
+	if err != nil || !local.IsListed || local.Hash != "h-lecture" {
+		t.Errorf("Read(moved) = (%q, %v, %v), want the listed hash", local.Hash, local.IsListed, err)
+	}
+}
+
+func TestRead_ReturnsTheHashAnEvictedFileIsListedWith(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	w.Files.StatErr["Lecture.mp4"] = host.ErrFileAbsent
+	w.Absent.Listed = []host.AbsentFile{{Path: "Lecture.mp4", Hash: "h-lecture"}}
+	if _, err := w.Local.Read(t.Context(), "Lecture.mp4"); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Local.Evict(t.Context(), "Slides.pdf", "h-slides"); err != nil {
+		t.Fatal(err)
+	}
+	w.Files.StatErr["Slides.pdf"] = host.ErrFileAbsent
+
+	local, err := w.Local.Read(t.Context(), "Slides.pdf")
+
+	if err != nil || !local.IsListed || local.Hash != "h-slides" {
+		t.Errorf("Read(evicted) = (%q, %v, %v), want the listed hash", local.Hash, local.IsListed, err)
+	}
+}

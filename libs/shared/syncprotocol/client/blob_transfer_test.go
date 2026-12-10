@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"crypto/md5" //nolint:gosec // Content-MD5 is the integrity header the Object Lock bucket requires, not a security hash.
 	"encoding/base64"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 )
@@ -106,5 +108,27 @@ func TestBlobUpload_ReportsOnlyTheStatusCodeWhenTheBodyHasNoS3Error(t *testing.T
 
 	if err == nil || err.Error() != "upload a blob: the storage answered 403" {
 		t.Errorf("error = %v, want %q", err, "upload a blob: the storage answered 403")
+	}
+}
+
+func TestBlobPart_ReturnsTheBytesOfTheRangeAndRefusesAShortOne(t *testing.T) {
+	blob := []byte("the plan for the week, then the list of the shop")
+	storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/short") {
+			w.Header().Set("Content-Range", "bytes 4-7/49")
+			w.WriteHeader(http.StatusPartialContent)
+			writeBody(t, w, "plan")
+			return
+		}
+		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(blob))
+	}))
+	t.Cleanup(storage.Close)
+
+	part, err := syncclient.GetBlobPart(t.Context(), storage.Client(), storage.URL+"/blob", 4, 8)
+	if err != nil || string(part) != "plan for" {
+		t.Errorf("GetBlobPart(4, 8) = %q, %v, want %q", part, err, "plan for")
+	}
+	if _, err := syncclient.GetBlobPart(t.Context(), storage.Client(), storage.URL+"/short", 4, 8); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Errorf("GetBlobPart of a part the storage cut short = %v, want io.ErrUnexpectedEOF", err)
 	}
 }

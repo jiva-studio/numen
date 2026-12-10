@@ -27,3 +27,8 @@ func (s SearchTasks) ClearWordsAlone() {
 func (s SearchTasks) ReportFloorError(err error) {
 	s.Tasks.AddTask(work.Task{ID: readingTheFloor, Title: "Read search floor", Error: err.Error()})
 }
+
+// ReportSettingsError records a settings file whose search settings cannot be read.
+func (s SearchTasks) ReportSettingsError(err error) {
+	s.Tasks.AddTask(work.Task{ID: readingTheSettings, Title: "Read settings", Error: err.Error()})
+}

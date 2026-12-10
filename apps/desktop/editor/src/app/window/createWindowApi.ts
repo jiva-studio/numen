@@ -17,6 +17,7 @@ import { createLicenseApi } from '@/entities/license'
 import { createLinkApi, createNoteApi, createRelations } from '@/entities/note'
 import {
   createCatalogReader,
+  createAuditReader,
   createReadmeReader,
   createDeclaredCommandsApi,
   createHealthApi,
@@ -106,6 +107,7 @@ export function createWindowApi(transports: WindowTransports) {
       logs: createLogHost(workspaceClients.logService),
       listCatalog: createCatalogReader(pluginClients.pluginCatalog),
       readReadme: createReadmeReader(pluginClients.pluginCatalog),
+      readAudits: createAuditReader(pluginClients.pluginCatalog),
       findTabKindPlugin: createTabKindPluginFinder(pluginClients.pluginCatalog),
     },
     configuration: {

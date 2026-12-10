@@ -13,9 +13,9 @@ import (
 type subscriptionClient interface {
 	GetSubscription(ctx context.Context) (syncprotocol.Subscription, error)
 	ListPlans(ctx context.Context) ([]syncprotocol.Plan, error)
-	ChangePlan(ctx context.Context, plan string) (syncprotocol.Subscription, error)
+	ChangePlan(ctx context.Context, plan, requestID string) (syncprotocol.Subscription, error)
 	LinkSubscription(ctx context.Context, licenseKey string) (syncprotocol.Subscription, error)
-	UnlinkSubscription(ctx context.Context) (syncprotocol.Subscription, error)
+	UnlinkSubscription(ctx context.Context, requestID string) (syncprotocol.Subscription, error)
 }
 
 // SubscriptionAccess reads the account's subscription and asks for a payment page or a plan change.
@@ -62,8 +62,8 @@ func getPeriod(wire syncprotocol.BillingPeriod) (domain.Period, error) {
 	return 0, fmt.Errorf("the sync server sent the billing period %v that this version does not know", wire)
 }
 
-func (b *SubscriptionAccess) ChangePlan(ctx context.Context, plan string) (domain.State, error) {
-	read, err := b.client.ChangePlan(ctx, plan)
+func (b *SubscriptionAccess) ChangePlan(ctx context.Context, plan, requestID string) (domain.State, error) {
+	read, err := b.client.ChangePlan(ctx, plan, requestID)
 	if err != nil {
 		return domain.State{}, err
 	}
@@ -136,8 +136,8 @@ func (b *SubscriptionAccess) LinkSubscription(ctx context.Context, licenseKey st
 	return getState(read)
 }
 
-func (b *SubscriptionAccess) UnlinkSubscription(ctx context.Context) (domain.State, error) {
-	read, err := b.client.UnlinkSubscription(ctx)
+func (b *SubscriptionAccess) UnlinkSubscription(ctx context.Context, requestID string) (domain.State, error) {
+	read, err := b.client.UnlinkSubscription(ctx, requestID)
 	if err != nil {
 		return domain.State{}, err
 	}

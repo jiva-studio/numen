@@ -4,31 +4,76 @@ import { SETTINGS_OPEN_COMMAND } from '@numen/plugin-sdk'
 import { createMockHostServices, createMockPluginContext } from '@numen/plugin-sdk/testing'
 import { activate, SYNC_VIEW } from './index'
 import { WORDS } from './words'
+import { NO_TRANSFER } from './ui/testing/vaultFixture'
 
 const CHECKOUT_URL = 'https://pay.example/checkout/abc'
 
 interface Server {
   hasIdentity: boolean
+  isSyncChosen?: boolean
+  connected?: string[]
+}
+
+const NOTES = { id: 'v1', name: 'Notes' }
+
+const getVaults = (server: Server) =>
+  (server.connected ?? []).map((id) => ({
+    id,
+    name: NOTES.name,
+    path: `/vaults/${id}`,
+    state: 'connected',
+    lastSyncedAt: '',
+    conflictCount: 0,
+    remoteId: `r-${id}`,
+    ...NO_TRANSFER,
+    problem: '',
+  }))
+
+const listVaults = (server: Server): Response => Response.json({ vaults: getVaults(server) })
+
+const connectVault = (server: Server, init: RequestInit | undefined): Response => {
+  const request = JSON.parse(String(init?.body)) as { vaultId: string }
+  server.connected = [...(server.connected ?? []), request.vaultId]
+  return Response.json({})
 }
 
 const refuseNoIdentity = (): Response =>
   Response.json({ code: 'requirement_unmet', message: 'No identity' }, { status: 412 })
 
 const stubServer = (server: Server) => {
-  const fetchStub = vi.fn((url: string | URL | Request) => {
+  const fetchStub = vi.fn((url: string | URL | Request, init?: RequestInit) => {
     const method = String(url).split('/').at(-1)
     switch (method) {
       case 'GetStatus':
         return Promise.resolve(
           Response.json({
             hasIdentity: server.hasIdentity,
-            isSyncChosen: server.hasIdentity,
+            isSyncChosen: server.isSyncChosen ?? server.hasIdentity,
             isReachable: true,
             items: [],
           }),
         )
+      case 'WatchStatus':
+        return Promise.resolve(
+          new Response(
+            `data: ${JSON.stringify({
+              status: {
+                hasIdentity: server.hasIdentity,
+                isSyncChosen: server.isSyncChosen ?? server.hasIdentity,
+                isReachable: true,
+                items: [],
+              },
+              vaults: getVaults(server),
+            })}\n\n`,
+            { headers: { 'Content-Type': 'text/event-stream' } },
+          ),
+        )
       case 'ListVaults':
+        return Promise.resolve(listVaults(server))
+      case 'ListRemoteVaults':
         return Promise.resolve(Response.json({ vaults: [] }))
+      case 'ConnectVault':
+        return Promise.resolve(connectVault(server, init))
       case 'ListShares':
       case 'ListReceived':
         return Promise.resolve(
@@ -124,7 +169,7 @@ describe('the sync plugin frontend', () => {
     expect(wrapper.find('.sync-badge').exists()).toBe(false)
   })
 
-  it('follows the identity of the device every 10 seconds', async () => {
+  it('follows the identity of the device when the status stream opens again', async () => {
     const server: Server = { hasIdentity: true }
     const { wrapper } = setup(server)
     await vi.advanceTimersByTimeAsync(0)
@@ -211,6 +256,56 @@ describe('the sync plugin frontend', () => {
   })
 })
 
+describe('the title bar while the window shows a vault that does not sync', () => {
+  const setupWithVault = (server: Server) => {
+    stubServer(server)
+    const context = createMockPluginContext({ pluginId: 'md.numen.tools.sync' })
+    const host = createMockHostServices()
+    host.vault.vaults.setState({ vaults: [NOTES], current: NOTES })
+    activate(context, host)
+    const wrapper = mount(context.getRegisteredSlotViews()[0]?.component as never)
+    return { context, wrapper }
+  }
+
+  it('shows the vault as not syncing and offers to sync it where Numen Sync is chosen', async () => {
+    const { context, wrapper } = setupWithVault({ hasIdentity: true })
+    await vi.advanceTimersByTimeAsync(0)
+
+    const item = wrapper.get('.unsynced-vault__trigger')
+    expect(item.text()).toBe(WORDS.notSyncing)
+    expect(item.attributes('aria-label')).toBe(WORDS.syncVaultHint)
+    expect(wrapper.find('.sync-badge').exists()).toBe(false)
+    context.dispose()
+  })
+
+  it('syncs the vault on a click and then shows the sync state', async () => {
+    const server: Server = { hasIdentity: true }
+    const { context, wrapper } = setupWithVault(server)
+    await vi.advanceTimersByTimeAsync(0)
+
+    await wrapper.get('.unsynced-vault__trigger').trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
+    await flushPromises()
+
+    expect(server.connected).toStrictEqual([NOTES.id])
+    expect(wrapper.find('.unsynced-vault').exists()).toBe(false)
+    expect(wrapper.get('.sync-badge__label').text()).toBe(WORDS.syncedLabel)
+    context.dispose()
+  })
+
+  it.each([
+    ['Numen Sync is not chosen on this device', { hasIdentity: true, isSyncChosen: false }],
+    ['the device has no identity', { hasIdentity: false }],
+  ])('shows nothing while %s', async (_case, server: Server) => {
+    const { context, wrapper } = setupWithVault(server)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(wrapper.find('.unsynced-vault').exists()).toBe(false)
+    expect(wrapper.find('.sync-badge').exists()).toBe(false)
+    context.dispose()
+  })
+})
+
 describe('the Sync tab of the plugin settings on a device with no identity', () => {
   const mountCard = async (id: string) => {
     stubServer({ hasIdentity: false })
@@ -224,27 +319,32 @@ describe('the Sync tab of the plugin settings on a device with no identity', () 
     return { context, host, wrapper }
   }
 
-  it.each(['vaults', 'shares'])(
-    'says so in the card %s and opens the page "Identity and licenses" from its button',
-    async (id) => {
-      const { context, host, wrapper } = await mountCard(id)
+  it('shows nothing in the card vaults', async () => {
+    const { context, wrapper } = await mountCard('vaults')
 
-      expect(wrapper.get('.empty-block__title').text()).toBe(WORDS.noIdentity)
-      const button = wrapper.findAll('button').find((one) => one.text() === 'Create identity')
-      await button?.trigger('click')
+    expect(wrapper.text()).toBe('')
+    wrapper.unmount()
+    context.dispose()
+  })
 
-      expect(host.ui.commands.getRuns()).toStrictEqual([
-        {
-          command: SETTINGS_OPEN_COMMAND,
-          target: undefined,
-          itemId: undefined,
-          values: { page: 'identity' },
-        },
-      ])
-      wrapper.unmount()
-      context.dispose()
-    },
-  )
+  it('says so in the card shares and opens the page "Identity and licenses" from its button', async () => {
+    const { context, host, wrapper } = await mountCard('shares')
+
+    expect(wrapper.get('.empty-block__title').text()).toBe(WORDS.noIdentity)
+    const button = wrapper.findAll('button').find((one) => one.text() === 'Create identity')
+    await button?.trigger('click')
+
+    expect(host.ui.commands.getRuns()).toStrictEqual([
+      {
+        command: SETTINGS_OPEN_COMMAND,
+        target: undefined,
+        itemId: undefined,
+        values: { page: 'identity' },
+      },
+    ])
+    wrapper.unmount()
+    context.dispose()
+  })
 
   it('offers no button in the card on the page "Identity and licenses"', async () => {
     const { context, wrapper } = await mountCard('subscription')

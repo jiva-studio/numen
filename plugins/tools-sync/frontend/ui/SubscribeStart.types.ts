@@ -8,4 +8,5 @@ export interface SubscribeStartProps {
   keyProblem: string
   isLinking: boolean
   plansProblem?: string | undefined
+  problems?: readonly string[] | undefined
 }

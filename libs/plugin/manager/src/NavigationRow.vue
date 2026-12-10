@@ -126,7 +126,7 @@ function onClick(): void {
   background-color: color-mix(in oklab, var(--numen-accent) 16%, transparent);
   color: var(--numen-accent);
   font-size: var(--numen-text-1);
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
 }
 

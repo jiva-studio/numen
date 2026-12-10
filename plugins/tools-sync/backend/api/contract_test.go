@@ -22,7 +22,8 @@ func getContracts() map[string]plugintest.MessageContract {
 		api.MethodResolveDeletions: {
 			CreateRequest: func() any { return &api.ResolveDeletionsRequest{} }, CreateResponse: func() any { return &api.ResolveDeletionsResponse{} },
 		},
-		api.MethodGetStatus: {CreateRequest: func() any { return &api.GetStatusRequest{} }, CreateResponse: func() any { return &api.GetStatusResponse{} }},
+		api.MethodGetStatus:   {CreateRequest: func() any { return &api.GetStatusRequest{} }, CreateResponse: func() any { return &api.GetStatusResponse{} }},
+		api.MethodWatchStatus: {CreateRequest: func() any { return &api.WatchStatusRequest{} }, CreateResponse: func() any { return &api.StatusChange{} }},
 		api.MethodGetSubscription: {
 			CreateRequest: func() any { return &api.GetSubscriptionRequest{} }, CreateResponse: func() any { return &api.GetSubscriptionResponse{} },
 		},

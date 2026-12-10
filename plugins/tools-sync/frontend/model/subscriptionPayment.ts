@@ -1,13 +1,15 @@
-import { onScopeDispose, ref } from 'vue'
+import { onScopeDispose, ref, watch } from 'vue'
 import { formatErrorMessage, type PluginIdentity } from '@numen/plugin-sdk'
 import { getFailureCode, type SubscriptionClient } from '../api/subscription'
 import { subscriptionClient } from '../api/wire'
 import { WORDS as words } from '../words'
 import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
+import { createRequestIds, type RequestIds } from './requestIds'
 import type { useSubscriptionSession } from './subscriptionSession'
 
 const DEFAULT_POLL_EVERY_MS = 3000
 const DEFAULT_POLL_LIMIT_MS = 600_000
+const MAX_POLL_EVERY_MS = 30_000
 
 export interface SubscriptionPaymentOptions {
   readonly client?: SubscriptionClient | undefined
@@ -15,11 +17,13 @@ export interface SubscriptionPaymentOptions {
   readonly pollEveryMs?: number | undefined
   readonly pollLimitMs?: number | undefined
   readonly timer?: Timer | undefined
+  readonly requestIds?: RequestIds | undefined
 }
 
 /**
  * The purchase of a plan: it opens the payment page in the browser, then asks the server until the
- * subscription is active, the limit passes or the person stops waiting.
+ * subscription is active, the limit passes, the person stops waiting or the server setting changes. It asks less often
+ * the longer the payment takes.
  */
 export function useSubscriptionPayment(
   options: SubscriptionPaymentOptions,
@@ -30,22 +34,19 @@ export function useSubscriptionPayment(
     openExternal,
     pollEveryMs = DEFAULT_POLL_EVERY_MS,
     pollLimitMs = DEFAULT_POLL_LIMIT_MS,
+    requestIds = createRequestIds(),
   } = options
   const { account, waiting, problem } = session
-  const { readIfReachable } = session.actions
   const starting = ref(false)
   let attempt = 0
-
-  const isPaid = (): boolean => account.phase.value === 'active'
-
-  function reportProblem(failure: unknown): void {
-    problem.value = formatErrorMessage(failure)
-  }
+  let polls = 0
 
   const poller = createPoller({
     timer: options.timer ?? GLOBAL_TIMER,
-    delayMs: pollEveryMs,
-    onFail: reportProblem,
+    delayMs: () => Math.min(pollEveryMs * 2 ** polls, MAX_POLL_EVERY_MS),
+    onFail: (failure) => {
+      problem.value = formatErrorMessage(failure)
+    },
     limit: {
       afterMs: pollLimitMs,
       onReached: () => {
@@ -61,22 +62,22 @@ export function useSubscriptionPayment(
   }
 
   async function poll(): Promise<void> {
-    await readIfReachable()
+    polls += 1
+    await session.actions.readIfReachable()
     if (!waiting.value) return
-    if (isPaid()) {
-      endPaymentPoll()
-      return
-    }
-    poller.runAgain(poll)
+    if (account.phase.value === 'active') endPaymentPoll()
+    else poller.runAgain(poll)
   }
 
   function beginPaymentPoll(): void {
     waiting.value = true
+    polls = 0
     poller.start(poll)
   }
 
   async function openCheckout(offer: string, isCurrent: () => boolean): Promise<void> {
-    const url = await client.createCheckout(offer)
+    const url = await client.createCheckout(offer, requestIds.getRequestId(`checkout:${offer}`))
+    requestIds.endAction()
     if (!isCurrent()) return
     const opened = await openExternal(url)
     if (!isCurrent()) return
@@ -109,6 +110,7 @@ export function useSubscriptionPayment(
     endPaymentPoll()
   }
 
+  watch(session.server, cancel)
   onScopeDispose(cancel)
 
   return { waiting, starting, startPurchase, cancel }

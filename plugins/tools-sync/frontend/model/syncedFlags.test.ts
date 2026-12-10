@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { VaultsClient } from '../api/vaults'
-import { createSyncedFlags } from './syncedFlags'
+import { shallowRef } from 'vue'
+import type { StatusChange, Vault } from '../api/vaults'
 import { NO_TRANSFER } from '../ui/testing/vaultFixture'
+import { createSyncedFlags } from './syncedFlags'
 
-type Listed = Awaited<ReturnType<VaultsClient['listVaults']>>['vaults'][number]
-
-const vault = (id: string, state: Listed['state']): Listed => ({
+const vault = (id: string, state: Vault['state']): Vault => ({
   id,
   name: id,
   path: `/${id}`,
@@ -14,174 +13,106 @@ const vault = (id: string, state: Listed['state']): Listed => ({
   remoteId: `remote-${id}`,
   conflictCount: 0,
   ...NO_TRANSFER,
+  problem: '',
 })
 
-const status = (hasIdentity: boolean): Awaited<ReturnType<VaultsClient['getStatus']>> => ({
-  hasIdentity,
-  isSyncChosen: hasIdentity,
-  isReachable: hasIdentity,
-  items: [],
+const answer = (hasIdentity: boolean, vaults: readonly Vault[] = []): StatusChange => ({
+  status: { hasIdentity, isSyncChosen: hasIdentity, isReachable: hasIdentity, items: [] },
+  vaults,
 })
 
-const setup = (
-  listVaults: VaultsClient['listVaults'],
-  getStatus: VaultsClient['getStatus'] = () => Promise.resolve(status(true)),
-) => {
-  const set = vi.fn<(vaultId: string, key: string, value: boolean) => void>()
+const setup = (first: StatusChange | undefined, vaultIds = ['sea', 'hill', 'lake']) => {
+  const change = shallowRef<StatusChange | undefined>(first)
+  const setFlag = vi.fn<(vaultId: string, key: string, value: boolean) => void>()
   const onIdentityChange = vi.fn<() => void>()
+  let vaultsChanged = (): void => undefined
+  const ids = { current: vaultIds }
   const synced = createSyncedFlags({
-    client: { listVaults, getStatus },
-    flags: { setFlag: set },
-    getVaultIds: () => ['sea', 'hill', 'lake'],
+    store: { change },
+    flags: { setFlag },
+    getVaultIds: () => ids.current,
+    onVaultsChange: (listener) => {
+      vaultsChanged = listener
+      return () => undefined
+    },
     onIdentityChange,
   })
-  return { set, synced, onIdentityChange }
+  return { change, setFlag, onIdentityChange, synced, ids, changeVaults: () => vaultsChanged() }
 }
 
+const getSyncFlagCalls = (setFlag: ReturnType<typeof setup>['setFlag']) =>
+  setFlag.mock.calls.filter((one) => one[1] === 'isSynced')
+
 describe('the isSynced flag of the vaults', () => {
-  it('is true for a connected vault and false for any other vault of the window', async () => {
-    const { set, synced } = setup(() =>
-      Promise.resolve({ vaults: [vault('sea', 'connected'), vault('hill', 'notConnected')] }),
+  it('is true for a connected vault and false for any other vault of the window', () => {
+    const { setFlag } = setup(
+      answer(true, [vault('sea', 'connected'), vault('hill', 'notConnected')]),
     )
 
-    await synced.refresh()
-
-    expect(set.mock.calls.filter((one) => one[1] === 'isSynced')).toStrictEqual([
+    expect(getSyncFlagCalls(setFlag)).toStrictEqual([
       ['sea', 'isSynced', true],
       ['hill', 'isSynced', false],
       ['lake', 'isSynced', false],
     ])
   })
 
-  it('is false for every vault where the list cannot be read', async () => {
-    const { set, synced } = setup(() => Promise.reject(new Error('no identity')))
+  it('is set on no vault before the status arrives', () => {
+    const { setFlag } = setup(undefined)
 
-    await synced.refresh()
-
-    expect(
-      set.mock.calls.filter((one) => one[1] === 'isSynced').map((one) => one[2]),
-    ).toStrictEqual([false, false, false])
+    expect(setFlag).not.toHaveBeenCalled()
   })
 
-  it('clears partial connected flags if iterating vaults throws mid-way', async () => {
-    const broken = {
-      *[Symbol.iterator]() {
-        yield vault('sea', 'connected')
-        throw new Error('corrupt')
-      },
-    } as unknown as Listed[]
-    const { set, synced } = setup(() => Promise.resolve({ vaults: broken }))
+  it('is set again only on the vault whose value changes', () => {
+    const { change, setFlag } = setup(answer(true, [vault('sea', 'connected')]))
+    setFlag.mockClear()
 
-    await synced.refresh()
+    change.value = answer(true, [vault('sea', 'connected'), vault('hill', 'connected')])
 
-    expect(set.mock.calls.filter((one) => one[1] === 'isSynced')).toStrictEqual([
-      ['sea', 'isSynced', false],
-      ['hill', 'isSynced', false],
-      ['lake', 'isSynced', false],
+    expect(setFlag.mock.calls).toStrictEqual([['hill', 'isSynced', true]])
+  })
+
+  it('is set on a vault the window opens later', () => {
+    const { setFlag, ids, changeVaults } = setup(answer(true, [vault('pond', 'connected')]))
+    setFlag.mockClear()
+
+    ids.current = ['sea', 'hill', 'lake', 'pond']
+    changeVaults()
+
+    expect(setFlag.mock.calls).toStrictEqual([
+      ['pond', 'hasIdentity', true],
+      ['pond', 'isSynced', true],
     ])
   })
 
-  it('refreshes immediately on start, repeats on the configured interval, and stops on stop', async () => {
-    vi.useFakeTimers()
-    try {
-      const listVaults = vi.fn<VaultsClient['listVaults']>(() =>
-        Promise.resolve({ vaults: [vault('sea', 'connected')] }),
-      )
-      const setFlag = vi.fn()
-      const synced = createSyncedFlags({
-        client: { listVaults, getStatus: () => Promise.resolve(status(true)) },
-        flags: { setFlag },
-        getVaultIds: () => ['sea'],
-        onIdentityChange: () => undefined,
-        refreshEveryMs: 1000,
-      })
+  it('stops following the status once stopped', () => {
+    const { change, setFlag, synced } = setup(answer(true))
+    synced.stop()
+    setFlag.mockClear()
 
-      synced.start()
-      await Promise.resolve()
-      expect(listVaults).toHaveBeenCalledTimes(1)
+    change.value = answer(true, [vault('sea', 'connected')])
 
-      await vi.advanceTimersByTimeAsync(1000)
-      expect(listVaults).toHaveBeenCalledTimes(2)
-
-      synced.stop()
-      await vi.advanceTimersByTimeAsync(5000)
-      expect(listVaults).toHaveBeenCalledTimes(2)
-    } finally {
-      vi.useRealTimers()
-    }
+    expect(setFlag).not.toHaveBeenCalled()
   })
 })
 
 describe('the change of the identity of this device', () => {
-  const noVaults: VaultsClient['listVaults'] = () => Promise.resolve({ vaults: [] })
+  it('calls onIdentityChange once with the first status of the identity of the device', () => {
+    const { change, onIdentityChange } = setup(answer(true))
 
-  it('calls onIdentityChange once the first refresh knows whether the device has an identity', async () => {
-    const { synced, onIdentityChange } = setup(noVaults)
-
-    await synced.refresh()
-    await synced.refresh()
+    change.value = answer(true, [vault('sea', 'connected')])
 
     expect(onIdentityChange).toHaveBeenCalledTimes(1)
   })
 
-  it('calls onIdentityChange when the identity is deleted, and again when one is made', async () => {
-    let hasIdentity = true
-    const { synced, onIdentityChange } = setup(noVaults, () => Promise.resolve(status(hasIdentity)))
-    await synced.refresh()
+  it('calls onIdentityChange when the identity is deleted, and again when one is made', () => {
+    const { change, onIdentityChange, setFlag } = setup(answer(true))
     onIdentityChange.mockClear()
 
-    hasIdentity = false
-    await synced.refresh()
+    change.value = answer(false)
     expect(onIdentityChange).toHaveBeenCalledTimes(1)
+    expect(setFlag).toHaveBeenCalledWith('sea', 'hasIdentity', false)
 
-    hasIdentity = true
-    await synced.refresh()
+    change.value = answer(true)
     expect(onIdentityChange).toHaveBeenCalledTimes(2)
-  })
-
-  it('counts a status that cannot be read as no identity', async () => {
-    const { synced, onIdentityChange } = setup(noVaults, () => Promise.reject(new Error('stopped')))
-    await synced.refresh()
-    onIdentityChange.mockClear()
-
-    await synced.refresh()
-
-    expect(onIdentityChange).not.toHaveBeenCalled()
-  })
-})
-
-describe('the hasIdentity flag of the vaults', () => {
-  const noVaults: VaultsClient['listVaults'] = () => Promise.resolve({ vaults: [] })
-  const getFlag = (set: ReturnType<typeof setup>['set'], id: string): boolean | undefined =>
-    set.mock.calls.filter((one) => one[0] === id && one[1] === 'hasIdentity').at(-1)?.[2]
-
-  it('is true for every vault while the device has an identity', async () => {
-    const { set, synced } = setup(noVaults)
-
-    await synced.refresh()
-
-    expect(['sea', 'hill', 'lake'].map((id) => getFlag(set, id))).toStrictEqual([true, true, true])
-  })
-
-  it('is false for every vault once the identity is deleted, and true again once one is made', async () => {
-    let hasIdentity = true
-    const { set, synced } = setup(noVaults, () => Promise.resolve(status(hasIdentity)))
-    await synced.refresh()
-
-    hasIdentity = false
-    await synced.refresh()
-    expect(getFlag(set, 'sea')).toBe(false)
-
-    hasIdentity = true
-    await synced.refresh()
-    expect(getFlag(set, 'sea')).toBe(true)
-  })
-
-  it('is false where the sync backend does not answer', async () => {
-    const { set, synced } = setup(noVaults, () => Promise.reject(new Error('stopped')))
-
-    await synced.refresh()
-
-    expect(getFlag(set, 'lake')).toBe(false)
   })
 })

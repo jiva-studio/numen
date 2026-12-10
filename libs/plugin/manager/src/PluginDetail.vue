@@ -4,11 +4,12 @@
  * the enabled switch or the install button, the header, the reason a revoked version is not run
  * (its switch is off and locked and it offers no install), the failure of a suspended
  * plugin or the bar of its worst health item, then the tabs Settings (only where the plugin has settings, then the tab the page opens on), Slots (only where views are placed in its slots), About,
- * Contributes and Data; the tabs the plugin contributes follow Settings and their panels are the `tab` slot. The application draws the card or the islands of the settings in the `settings` slot and the sections under them in `sections`;
+ * Contributes, Code audit and Data; the tabs the plugin contributes follow Settings and their panels are the `tab` slot. The application draws the card or the islands of the settings in the `settings` slot and the sections under them in `sections`;
  * Data is there only while the plugin keeps files in the vault or their deletion failed.
  */
 import { computed, ref, watch, type VNode } from 'vue'
 import { Button, Prose, Switch } from '@numen/ui'
+import PluginAudit from './PluginAudit.vue'
 import PluginContributions from './PluginContributions.vue'
 import PluginData from './PluginData.vue'
 import type { PluginDetailProps } from './PluginDetail.types'
@@ -176,6 +177,13 @@ function onRunAction(key: string): void {
         {{ words.noContributions }}
       </p>
 
+      <PluginAudit
+        v-if="activeTab === 'audit'"
+        :audits="props.plugin.audits ?? []"
+        :is-unavailable="props.plugin.isAuditUnavailable ?? false"
+        :version="props.plugin.version"
+      />
+
       <PluginData
         v-if="activeTab === 'data'"
         :plugin-id="props.plugin.id"
@@ -216,26 +224,17 @@ function onRunAction(key: string): void {
   padding: var(--settings-card-pad);
 }
 
-.plugin-detail__readme :deep(.prose) {
-  font-size: var(--numen-font-size);
-  line-height: var(--numen-line-height);
+/* The README is set in the type of the settings page around it; a heading is the heading of a group
+   of settings and code keeps only its face. */
+.plugin-detail__readme :deep(.prose),
+.plugin-detail__readme :deep(.prose *) {
+  color: inherit;
+  font: inherit;
 }
 
-.plugin-detail__readme :deep(.prose :where(p, ul, ol, li, blockquote, pre, table)) {
-  font-size: var(--numen-font-size);
-  line-height: var(--numen-line-height);
-}
-
-.plugin-detail__readme :deep(.prose :where(h1, h2)) {
+.plugin-detail__readme :deep(.prose :where(h1, h2, h3, h4, h5, h6)) {
   margin-block: 1rem var(--settings-near);
-  font-size: var(--numen-title-size);
-  line-height: var(--numen-line-height);
-}
-
-.plugin-detail__readme :deep(.prose :where(h3, h4, h5, h6)) {
-  margin-block: 0.75rem var(--settings-near);
-  font-size: var(--numen-font-size);
-  line-height: var(--numen-line-height);
+  font-weight: 600;
 }
 
 .plugin-detail__readme :deep(.prose :where(p, ul, ol, pre, blockquote, table)) {
@@ -251,24 +250,23 @@ function onRunAction(key: string): void {
   padding-inline-start: 0;
 }
 
-.plugin-detail__readme :deep(.prose :where(code, pre code)) {
-  font-size: var(--numen-text-1);
+.plugin-detail__readme :deep(.prose :where(blockquote)) {
+  quotes: none;
 }
 
-.plugin-detail__readme :deep(.prose :where(:not(pre) > code)) {
-  padding: 0.125rem 0.25rem;
+.plugin-detail__readme :deep(.prose :where(mark)) {
+  background: none;
 }
 
-.plugin-detail__readme :deep(.prose :where(strong, b)) {
-  font-weight: 500;
+.plugin-detail__readme :deep(.prose :where(code, kbd, samp, pre)) {
+  font-family: var(--numen-font-mono);
 }
 
-.plugin-detail__readme :deep(.prose :where(h1, h2, h3, h4, h5, h6)) {
-  font-weight: 600;
-}
-
-.plugin-detail__readme :deep(.prose :where(a, blockquote, code, pre code)) {
-  font-weight: 400;
+.plugin-detail__readme :deep(.prose :where(:not(pre) > code, kbd)) {
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
 }
 
 .plugin-detail__readme :deep(.prose > :first-child) {

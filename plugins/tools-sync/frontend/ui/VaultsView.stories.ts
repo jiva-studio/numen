@@ -1,6 +1,6 @@
 import { ReportedError } from '@numen/plugin-sdk'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, fn, userEvent, within } from 'storybook/test'
+import { expect, within } from 'storybook/test'
 import type { RemoteVault, Vault, VaultsClient } from '../api/vaults'
 import { decorateWithFrame } from './testing/storyFrame'
 import VaultsView from './VaultsView.vue'
@@ -19,6 +19,7 @@ const work: Vault = {
   conflictCount: 0,
   remoteId: 'aa11',
   ...NO_TRANSFER,
+  problem: '',
 }
 
 const home: Vault = {
@@ -38,6 +39,7 @@ const plain: Vault = {
   conflictCount: 0,
   remoteId: '',
   ...NO_TRANSFER,
+  problem: '',
 }
 
 const cloud: RemoteVault[] = [
@@ -48,7 +50,6 @@ const cloud: RemoteVault[] = [
 interface Setup {
   readonly vaults?: Vault[]
   readonly remote?: RemoteVault[]
-  readonly hasIdentity?: boolean
   readonly isReachable?: boolean
   readonly differCount?: number
   readonly failure?: string
@@ -69,8 +70,8 @@ const createClient = (setup: Setup): VaultsClient => ({
     if (setup.isPending === true) return never()
     if (setup.failure !== undefined) return Promise.reject(new ReportedError(setup.failure))
     return Promise.resolve({
-      hasIdentity: setup.hasIdentity ?? true,
-      isSyncChosen: setup.hasIdentity ?? true,
+      hasIdentity: true,
+      isSyncChosen: true,
       isReachable: setup.isReachable ?? true,
       items: [],
     })
@@ -142,7 +143,9 @@ export const ChangedOnTwoDevices: Story = {
 export const DeletionsPaused: Story = {
   args: {
     client: createClient({
-      vaults: [{ ...work, pausedDeletions: { count: 5, tracked: 10, direction: 'send' } }],
+      vaults: [
+        { ...work, pausedDeletions: { id: 'p1', count: 5, tracked: 10, direction: 'send' } },
+      ],
     }),
     now: () => NOW,
   },
@@ -158,16 +161,6 @@ export const ServerAway: Story = {
   args: { client: createClient({ vaults: [work], isReachable: false }), now: () => NOW },
   play: async ({ canvasElement }) => {
     await expect(await within(canvasElement).findByText('Last sync 5 minutes ago')).toBeVisible()
-  },
-}
-
-export const NoIdentity: Story = {
-  args: { client: createClient({ hasIdentity: false }), now: () => NOW, openIdentity: fn() },
-  play: async ({ args, canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(await canvas.findByText('No identity on this device')).toBeVisible()
-    await userEvent.click(canvas.getByRole('button', { name: 'Create identity' }))
-    await expect(args.openIdentity).toHaveBeenCalledOnce()
   },
 }
 

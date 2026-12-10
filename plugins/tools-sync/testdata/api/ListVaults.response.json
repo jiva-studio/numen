@@ -14,7 +14,8 @@
       "pendingFiles": 49,
       "onDemandFiles": 12,
       "onDemandBytes": 524288000,
-      "pausedDeletions": { "count": 5, "tracked": 10, "direction": "send" }
+      "problem": "",
+      "pausedDeletions": { "id": "4f1c2a9e7b3d5608c1e2f3a4b5c6d7e8", "count": 5, "tracked": 10, "direction": "send" }
     },
     {
       "id": "01JCX6Q4ZB3W8N2V7T5R9K1M0Q",
@@ -30,6 +31,7 @@
       "pendingFiles": 0,
       "onDemandFiles": 0,
       "onDemandBytes": 0,
+      "problem": "",
       "pausedDeletions": null
     },
     {
@@ -46,6 +48,7 @@
       "pendingFiles": 0,
       "onDemandFiles": 0,
       "onDemandBytes": 0,
+      "problem": "",
       "pausedDeletions": null
     }
   ]

@@ -2,7 +2,11 @@ import { WORDS as words } from '../words'
 
 export type SubscriptionPhase = 'none' | 'active' | 'grace' | 'readOnly' | 'deleted'
 
-export type SubscriptionStatus = 'loading' | 'ready' | 'unreachable' | 'noIdentity'
+/**
+ * unreachable is a sync server that did not answer; failed is a read that the server or the backend refused, whose
+ * reason the account keeps.
+ */
+export type SubscriptionStatus = 'loading' | 'ready' | 'unreachable' | 'failed' | 'noIdentity'
 
 /** What the card says: the badge and the text under the title. */
 export interface SubscriptionView {
@@ -21,6 +25,18 @@ export interface SubscriptionDates {
 /** How often a plan bills. */
 export type BillingPeriod = 'month' | 'year'
 
+/** The plan picked in "Choose a plan" by its period and its size, such as "10 GB". */
+export interface PlanPick {
+  readonly period: BillingPeriod
+  readonly size: string
+}
+
+/** The size marked as recommended in "Choose a plan". */
+export const RECOMMENDED_SIZE = '100 GB'
+
+/** The pick "Choose a plan" opens with: the recommended size by the month. */
+export const RECOMMENDED_PICK: PlanPick = { period: 'month', size: RECOMMENDED_SIZE }
+
 /**
  * A plan the person can buy or move to: its period, its size such as "100 GB", its price for a month such as "$8"
  * and the price of its period such as "$96". The prices are empty for a plan with no price.
@@ -34,12 +50,16 @@ export interface PlanOffer {
   readonly periodPrice: string
 }
 
-/** What the card shows; the server address and the plan name are empty when the client does not know them. */
+/**
+ * What the card shows; the server address and the plan name are empty when the client does not know them. failure is
+ * the reason of a failed read.
+ */
 interface SubscriptionSnapshot {
   readonly status: SubscriptionStatus
   readonly phase: SubscriptionPhase | ''
   readonly dates: SubscriptionDates
   readonly server?: string | undefined
+  readonly failure?: string | undefined
 }
 
 const LONG_DATE = new Intl.DateTimeFormat('en-US', {
@@ -90,6 +110,12 @@ export function getSubscriptionView(snapshot: SubscriptionSnapshot): Subscriptio
       return {
         badge: '',
         text: words.serverAway,
+        tone: 'warning',
+      }
+    case 'failed':
+      return {
+        badge: '',
+        text: words.subscriptionNotRead(snapshot.failure ?? ''),
         tone: 'warning',
       }
     case 'noIdentity':

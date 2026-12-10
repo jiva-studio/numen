@@ -4,13 +4,13 @@ package listvaults
 
 import (
 	"context"
-	"encoding/hex"
 	"errors"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -30,14 +30,16 @@ const (
 	StateReceived State = "received"
 )
 
-// PausedRemovals is the removals of a vault that wait for an answer.
+// PausedRemovals is the removals of a vault that wait for an answer. ID names the pause an answer is given for.
 type PausedRemovals struct {
+	ID        string
 	Count     int
 	Tracked   int
 	Direction transfer.Direction
 }
 
-// Vault is a vault of the installation with its state. LastSyncedAt is zero when it never synced.
+// Vault is a vault of the installation with its state. LastSyncedAt is zero when it never synced. Problem is why the
+// state of the vault could not be read; empty when it was read.
 type Vault struct {
 	ID       domain.VaultID
 	Name     string
@@ -47,20 +49,20 @@ type Vault struct {
 	Paused   *PausedRemovals
 	Status   ports.Status
 	Progress transfer.Progress
+	Problem  string
 }
 
-// Deps are what the list reads. Pending, Downloads, Uploads and Cloud may be nil.
+// Deps are what the list reads. Pending, Downloads, Uploads and Transfers may be nil.
 type Deps struct {
 	Host      ports.Host
 	Links     ports.Links
 	Records   ports.Records
 	Statuses  ports.Statuses
 	Crypto    ports.Crypto
-	Locker    ports.VaultLocker
-	Cloud     ports.CloudVaults
 	Pending   ports.PausedStore
 	Downloads ports.DownloadEntries
 	Uploads   ports.UploadEntries
+	Transfers ports.TransferProgress
 }
 
 // ListVaults lists every vault of the installation with its state.
@@ -70,7 +72,8 @@ type ListVaults struct{ deps Deps }
 func NewListVaults(deps Deps) *ListVaults { return &ListVaults{deps: deps} }
 
 // Execute returns the vaults ordered by name, then by id. Of vaults linked to one synced vault only the first is
-// connected and the others are copies. A vault whose key this identity cannot open is not connected.
+// connected and the others are copies. A vault whose key this identity cannot open is not connected. A vault whose
+// state cannot be read is listed with the problem, and the others as they are.
 func (u *ListVaults) Execute(ctx context.Context) ([]Vault, error) {
 	vaults, err := u.deps.Host.GetVaults(ctx)
 	if err != nil {
@@ -84,11 +87,13 @@ func (u *ListVaults) Execute(ctx context.Context) ([]Vault, error) {
 	for _, vault := range vaults {
 		one, err := u.getVault(ctx, vault, holders)
 		if err != nil {
-			return nil, err
+			if ctx.Err() != nil {
+				return nil, err
+			}
+			one.Problem = err.Error()
 		}
 		listed = append(listed, one)
 	}
-	u.setCloudTotals(ctx, listed)
 	return listed, nil
 }
 
@@ -96,7 +101,7 @@ func (u *ListVaults) getVault(ctx context.Context, vault domain.Vault, holders m
 	one := Vault{
 		ID: vault.ID, Name: vault.Name, Path: vault.Path, State: StateNotConnected, RemoteID: "", Paused: nil,
 		Status:   ports.Status{LastSyncedAt: time.Time{}, ConflictCount: 0},
-		Progress: transfer.NewProgress(nil, nil, nil, false),
+		Progress: transfer.NewProgress(nil, nil, nil, false), Problem: "",
 	}
 	link, err := u.deps.Links.ReadLink(ctx, vault.ID)
 	if errors.Is(err, vaultlink.ErrNotConnected) {
@@ -136,10 +141,10 @@ func (u *ListVaults) getPausedRemovals(ctx context.Context, id domain.VaultID) (
 		return nil, nil
 	}
 	state, err := u.deps.Pending.ReadPending(ctx, id)
-	if err != nil || state == nil {
+	if err != nil || state == nil || state.Answer != nil {
 		return nil, err
 	}
-	return &PausedRemovals{Count: len(state.Files), Tracked: state.Tracked, Direction: state.Direction}, nil
+	return &PausedRemovals{ID: state.ID, Count: len(state.Files), Tracked: state.Tracked, Direction: state.Direction}, nil
 }
 
 func (u *ListVaults) getProgress(ctx context.Context, id domain.VaultID) (transfer.Progress, error) {
@@ -159,7 +164,19 @@ func (u *ListVaults) getProgress(ctx context.Context, id domain.VaultID) (transf
 	for _, file := range listed {
 		absent[file.Path] = file.Size
 	}
-	return transfer.NewProgress(records, absent, waiting, u.deps.Locker.IsLocked(id)), nil
+	moved, pending := u.getMovedBytes(id)
+	one := transfer.NewProgress(records, absent, waiting, moved < pending)
+	if pending > 0 {
+		one.SyncedBytes, one.TotalBytes = checkedint.ClampInt64ToUint64(moved), checkedint.ClampInt64ToUint64(pending)+one.OnDemandBytes
+	}
+	return one, nil
+}
+
+func (u *ListVaults) getMovedBytes(id domain.VaultID) (moved, pending int64) {
+	if u.deps.Transfers == nil {
+		return 0, 0
+	}
+	return u.deps.Transfers.GetMovedBytes(id)
 }
 
 func (u *ListVaults) getWaitingPaths(ctx context.Context, id domain.VaultID) (map[string]bool, error) {
@@ -183,30 +200,4 @@ func (u *ListVaults) getWaitingPaths(ctx context.Context, id domain.VaultID) (ma
 		}
 	}
 	return waiting, nil
-}
-
-func (u *ListVaults) setCloudTotals(ctx context.Context, listed []Vault) {
-	if u.deps.Cloud == nil {
-		return
-	}
-	isSyncing := false
-	for _, one := range listed {
-		isSyncing = isSyncing || (one.Progress.Syncing && one.RemoteID != "")
-	}
-	if !isSyncing {
-		return
-	}
-	rows, err := u.deps.Cloud.GetUsage(ctx)
-	if err != nil {
-		return
-	}
-	usage := make(map[string]uint64, len(rows))
-	for _, row := range rows {
-		usage[hex.EncodeToString(row.VaultID)] = row.UsedBytes
-	}
-	for i := range listed {
-		if listed[i].Progress.Syncing && listed[i].RemoteID != "" {
-			listed[i].Progress.TotalBytes = max(listed[i].Progress.TotalBytes, usage[listed[i].RemoteID])
-		}
-	}
 }

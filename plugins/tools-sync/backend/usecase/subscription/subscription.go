@@ -47,11 +47,11 @@ func NewCreateCheckout(deps ShopDeps) *CreateCheckout { return &CreateCheckout{d
 
 // Execute returns the address of the payment page for the plan. An account with an active subscription gets
 // domain.ErrAlreadySubscribed.
-func (u *CreateCheckout) Execute(ctx context.Context, plan string) (string, error) {
+func (u *CreateCheckout) Execute(ctx context.Context, plan, requestID string) (string, error) {
 	if err := choose(ctx, u.deps.Choose); err != nil {
 		return "", err
 	}
-	return u.deps.Shop.CreateCheckout(ctx, plan)
+	return u.deps.Shop.CreateCheckout(ctx, plan, requestID)
 }
 
 // ListPlans asks the server for the plans it sells. Opening the plans chooses Numen Sync on this device.
@@ -76,8 +76,8 @@ func NewChangePlan(deps Deps) *ChangePlan { return &ChangePlan{deps: deps} }
 
 // Execute returns the subscription after the change. The refusals of the server are returned as it sent them:
 // domain.ErrNoActiveSubscription, ErrSamePlan, ErrUnknownPlan and ErrBillingUnavailable.
-func (u *ChangePlan) Execute(ctx context.Context, plan string) (domain.State, error) {
-	return u.deps.Subscriptions.ChangePlan(ctx, plan)
+func (u *ChangePlan) Execute(ctx context.Context, plan, requestID string) (domain.State, error) {
+	return u.deps.Subscriptions.ChangePlan(ctx, plan, requestID)
 }
 
 // ShopDeps supply the checkout and portal operations. Choose is optional: CreateCheckout runs it before it asks the server.
@@ -122,6 +122,6 @@ type UnlinkSubscription struct{ deps Deps }
 func NewUnlinkSubscription(deps Deps) *UnlinkSubscription { return &UnlinkSubscription{deps: deps} }
 
 // Execute returns the subscription of the account after the release. The server refuses an account that holds no such subscription.
-func (u *UnlinkSubscription) Execute(ctx context.Context) (domain.State, error) {
-	return u.deps.Subscriptions.UnlinkSubscription(ctx)
+func (u *UnlinkSubscription) Execute(ctx context.Context, requestID string) (domain.State, error) {
+	return u.deps.Subscriptions.UnlinkSubscription(ctx, requestID)
 }

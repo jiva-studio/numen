@@ -1,85 +1,107 @@
-import { ref, shallowRef, type Ref } from 'vue'
+import { computed, shallowRef, type Ref } from 'vue'
+import type { VaultSummary } from '@numen/plugin-sdk'
 import { getCurrentDate } from '@numen/ui'
-import type { Vault, VaultsClient } from '../api/vaults'
-import { getRow, getSyncPercent, type VaultRow } from './vaultRow'
-import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
+import type { DeletionsChoice, StatusChange, Vault } from '../api/vaults'
+import type { StatusStore } from './statusStore'
+import { getVaultRows, type VaultRow } from './vaultRow'
 
-const DEFAULT_POLL_EVERY_MS = 10_000
+export type SyncPhase =
+  'hidden' | 'syncing' | 'synced' | 'waiting' | 'notSyncing' | 'conflict' | 'paused'
 
-export type SyncPhase = 'hidden' | 'syncing' | 'synced' | 'waiting' | 'conflict' | 'paused'
+const NOT_SYNCING_KEY = 'not-syncing'
 
+/**
+ * The vault the window shows. `unsynced` is that vault while Numen Sync is chosen on this device and the vault does
+ * not sync, else null; `sync` runs the action `setSyncAction` gave.
+ */
+interface CurrentVault {
+  readonly unsynced: Readonly<Ref<VaultSummary | null>>
+  set(vault: VaultSummary | null): void
+  setSyncAction(action: () => Promise<void>): void
+  sync(): void
+}
+
+type ResolveAction = (vaultId: string, pauseId: string, choice: DeletionsChoice) => Promise<void>
+
+/** `reason` is the text of the error that stops the sync, empty while none does. `resolveDeletions` runs the action `setResolveAction` gave. */
 export interface SyncState {
   readonly phase: Readonly<Ref<SyncPhase>>
-  readonly percent: Readonly<Ref<number | null>>
+  readonly reason: Readonly<Ref<string>>
   readonly rows: Readonly<Ref<readonly VaultRow[]>>
-  start(): void
-  stop(): void
+  readonly currentVault: CurrentVault
+  setResolveAction(action: ResolveAction): void
+  resolveDeletions(vaultId: string, pauseId: string, choice: DeletionsChoice): void
 }
 
 function getPhase(
+  isStopped: boolean,
   isReachable: boolean,
   connected: readonly Vault[],
   isSyncing: boolean,
 ): SyncPhase {
+  if (isStopped) return 'notSyncing'
   if (!isReachable) return 'waiting'
   if (connected.some((vault) => vault.pausedDeletions)) return 'paused'
-  if (connected.some((vault) => vault.conflictCount > 0)) return 'conflict'
+  if (connected.some((vault) => vault.conflictCount > 0 || vault.problem !== '')) return 'conflict'
   return isSyncing ? 'syncing' : 'synced'
 }
 
-export function createSyncState(
-  client: Pick<VaultsClient, 'getStatus' | 'listVaults'>,
-  options: { readonly pollEveryMs?: number; readonly timer?: Timer } = {},
-): SyncState {
-  const { pollEveryMs = DEFAULT_POLL_EVERY_MS, timer = GLOBAL_TIMER } = options
-  const phase = ref<SyncPhase>('hidden')
-  const percent = ref<number | null>(null)
-  const rows = shallowRef<readonly VaultRow[]>([])
-  const poller = createPoller({ timer, delayMs: pollEveryMs, onFail: () => undefined })
+const getConnectedVaults = (change: StatusChange | undefined): readonly Vault[] | undefined => {
+  if (change === undefined || !change.status.hasIdentity) return undefined
+  const connected = change.vaults.filter(
+    (vault) => vault.state === 'connected' || vault.problem !== '',
+  )
+  return !change.status.isSyncChosen && connected.length === 0 ? undefined : connected
+}
 
-  const clear = (): void => {
-    percent.value = null
-    rows.value = []
-  }
-
-  const hide = (): boolean => {
-    phase.value = 'hidden'
-    clear()
-    return true
-  }
-
-  const update = async (): Promise<boolean> => {
-    try {
-      const status = await client.getStatus()
-      if (!status.hasIdentity) return hide()
-      const { vaults } = await client.listVaults()
-      const connected = vaults.filter((vault) => vault.state === 'connected')
-      if (!status.isSyncChosen && connected.length === 0) return hide()
-      rows.value = connected.map((vault) => getRow(vault, getCurrentDate(), status.isReachable, []))
-      const isSyncing = status.isReachable && connected.some((vault) => vault.syncing)
-      percent.value = isSyncing ? getSyncPercent(connected) : null
-      phase.value = getPhase(status.isReachable, connected, isSyncing)
-      return true
-    } catch {
-      phase.value = 'hidden'
-      clear()
-      return false
-    }
-  }
-
-  const poll = async (): Promise<void> => {
-    await update()
-    poller.runAgain(poll)
-  }
-
+/** What the title bar shows of the sync, from the last status of the store of the window. */
+export function createSyncState(store: Pick<StatusStore, 'change'>): SyncState {
+  const connected = computed(() => getConnectedVaults(store.change.value))
+  const isReachable = computed(() => store.change.value?.status.isReachable === true)
+  const reason = computed(
+    () => store.change.value?.status.items.find((item) => item.key === NOT_SYNCING_KEY)?.text ?? '',
+  )
+  const isSyncing = computed(
+    () => isReachable.value && (connected.value ?? []).some((vault) => vault.syncing),
+  )
+  const rows = computed(() =>
+    getVaultRows(connected.value ?? [], getCurrentDate(), isReachable.value, []),
+  )
+  const current = shallowRef<VaultSummary | null>(null)
+  const unsynced = computed(() => {
+    const vault = current.value
+    const change = store.change.value
+    if (vault === null || change === undefined || !change.status.hasIdentity) return null
+    if (!change.status.isSyncChosen) return null
+    return rows.value.some((row) => row.id === vault.id) ? null : vault
+  })
+  let syncAction = (): Promise<void> => Promise.resolve()
+  let resolveAction: ResolveAction = () => Promise.resolve()
   return {
-    phase,
-    percent,
+    phase: computed(() =>
+      connected.value === undefined
+        ? 'hidden'
+        : getPhase(reason.value !== '', isReachable.value, connected.value, isSyncing.value),
+    ),
+    reason,
     rows,
-    start: () => {
-      phase.value = 'syncing'
-      poller.start(poll, true)
+    currentVault: {
+      unsynced,
+      set: (vault) => {
+        current.value = vault
+      },
+      setSyncAction: (action) => {
+        syncAction = action
+      },
+      sync: () => {
+        syncAction().catch(() => undefined)
+      },
     },
-    stop: poller.stop,
+    setResolveAction: (action) => {
+      resolveAction = action
+    },
+    resolveDeletions: (vaultId, pauseId, choice) => {
+      resolveAction(vaultId, pauseId, choice).catch(() => undefined)
+    },
   }
 }

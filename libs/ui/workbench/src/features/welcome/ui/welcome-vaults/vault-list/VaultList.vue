@@ -8,9 +8,8 @@ import { FolderRoot } from '@lucide/vue'
 import { WelcomeRow } from '../../welcome-row'
 import { getFolderNotes } from '../../../lib/folders'
 import { getVaultLetter } from '../../../lib/letters'
-import { splitVaultName } from '../../../lib/vaultIcon'
 import type { VaultRow } from '../../../model/welcome'
-import type { Keystroke } from '@numen/ui'
+import { splitLeadingEmoji, type Keystroke } from '@numen/ui'
 
 const props = defineProps<{
   vaults: readonly VaultRow[]
@@ -28,7 +27,7 @@ defineSlots<{
 
 const notes = computed(() => getFolderNotes(props.vaults))
 
-const names = computed(() => props.vaults.map((one) => splitVaultName(one.name)))
+const names = computed(() => props.vaults.map((one) => splitLeadingEmoji(one.name)))
 
 const getVaultKeys = (pos: number, vault: VaultRow): Keystroke | undefined => {
   const letter = getVaultLetter(pos)

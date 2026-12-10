@@ -112,17 +112,22 @@ describe('PluginDetail', () => {
     expect(wrapper.emitted('toggle-enabled')).toStrictEqual([[true]])
   })
 
-  it('opens on Settings, followed by About and Contributes, and no Data without data', () => {
+  it('opens on Settings, followed by About, Contributes and Code audit, and no Data without data', () => {
     const tabs = mountDetail({ hasSettings: true }).findAll('[role="tab"]')
 
-    expect(tabs.map((one) => one.text())).toStrictEqual(['Settings', 'About', 'Contributes'])
+    expect(tabs.map((one) => one.text())).toStrictEqual([
+      'Settings',
+      'About',
+      'Contributes',
+      'Code audit',
+    ])
     expect(tabs[0]?.attributes('aria-selected')).toBe('true')
   })
 
   it('has no Settings tab and opens on About where the plugin has no settings', () => {
     const tabs = mountDetail().findAll('[role="tab"]')
 
-    expect(tabs.map((one) => one.text())).toStrictEqual(['About', 'Contributes'])
+    expect(tabs.map((one) => one.text())).toStrictEqual(['About', 'Contributes', 'Code audit'])
     expect(tabs[0]?.attributes('aria-selected')).toBe('true')
   })
 
@@ -148,11 +153,11 @@ describe('PluginDetail', () => {
     await wrapper.findAll('[role="tab"]')[0]?.trigger('keydown', { key: 'ArrowRight' })
     expect(selected()).toBe('About')
     await wrapper.findAll('[role="tab"]')[1]?.trigger('keydown', { key: 'End' })
-    expect(selected()).toBe('Contributes')
-    await wrapper.findAll('[role="tab"]')[2]?.trigger('keydown', { key: 'Home' })
+    expect(selected()).toBe('Code audit')
+    await wrapper.findAll('[role="tab"]')[3]?.trigger('keydown', { key: 'Home' })
     expect(selected()).toBe('Settings')
     await wrapper.findAll('[role="tab"]')[0]?.trigger('keydown', { key: 'ArrowLeft' })
-    expect(selected()).toBe('Contributes')
+    expect(selected()).toBe('Code audit')
   })
 
   it('draws the README on About without its title and its comments', async () => {
@@ -371,6 +376,7 @@ describe('PluginDetail with a contributed tab', () => {
       'Sync',
       'About',
       'Contributes',
+      'Code audit',
     ])
   })
 

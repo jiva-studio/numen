@@ -424,3 +424,276 @@ describe('useSubscription run', () => {
     expect(subscription.session.problem.value).toBe('')
   })
 })
+
+describe('useSubscription follows the server without a timer while it is ready', () => {
+  it('reads the subscription once when the card opens', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    const { subscription } = mountSubscription(client, createOpen(), {
+      refreshMs: undefined,
+      onWake: () => () => undefined,
+    })
+    await subscription.session.actions.load()
+
+    await vi.advanceTimersByTimeAsync(30 * 60_000)
+
+    expect(client.getSubscription).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads again when the window is shown again, at most once in ten seconds', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    let time = 0
+    let wake = (): void => undefined
+    const { subscription } = mountSubscription(client, createOpen(), {
+      refreshMs: undefined,
+      getTime: () => time,
+      onWake: (listener) => {
+        wake = listener
+        return () => undefined
+      },
+    })
+    await subscription.session.actions.load()
+
+    time = 5000
+    wake()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(client.getSubscription).toHaveBeenCalledTimes(1)
+
+    time = 11_000
+    wake()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(client.getSubscription).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks for the plans once while the server sells none', async () => {
+    const client = createClient([createResponse()])
+    client.listPlans.mockResolvedValue([])
+    const { subscription } = mountSubscription(client, createOpen(), {
+      refreshMs: { ...NEVER, ready: 1000 },
+    })
+    await subscription.session.actions.load()
+
+    await vi.advanceTimersByTimeAsync(5000)
+
+    expect(client.getSubscription.mock.calls.length).toBeGreaterThan(1)
+    expect(client.listPlans).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('useSubscription when the read fails', () => {
+  it('says why the subscription could not be read, not that the server is away', async () => {
+    const client = createClient([createResponse()])
+    client.getSubscription.mockRejectedValue(
+      createFailure('failed_precondition', 'This device was revoked'),
+    )
+    const { subscription } = mountSubscription(client)
+
+    await subscription.session.actions.load()
+
+    expect(subscription.session.account.status.value).toBe('failed')
+    expect(subscription.summary.view.value.text).toBe(
+      'The subscription could not be read: This device was revoked',
+    )
+  })
+
+  it('says the server is away only when it did not answer', async () => {
+    const client = createClient([createResponse()])
+    client.getSubscription.mockRejectedValue(createFailure('unavailable', 'no answer'))
+    const { subscription } = mountSubscription(client)
+
+    await subscription.session.actions.load()
+
+    expect(subscription.session.account.status.value).toBe('unreachable')
+    expect(subscription.summary.view.value.text).toBe('The sync server is not available.')
+  })
+})
+
+describe('useSubscription runs one operation at a time for the server it was made for', () => {
+  const followSettings = () => {
+    const server = { notify: (_address: string): void => undefined }
+    const settings = {
+      get: <T>() => 'https://sync.numen.md' as T,
+      onChange: <T>(_key: string, handler: (value: T) => void) => {
+        server.notify = handler as (address: string) => void
+        return { dispose: () => undefined }
+      },
+    }
+    return { server, settings }
+  }
+
+  it('changes the plan once when the person picks a plan twice before the server answers', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    let answer!: (state: SubscriptionResponse) => void
+    client.changePlan.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+
+    const first = subscription.session.actions.change('pro')
+    const second = subscription.session.actions.change('pro')
+    answer(createResponse({ ...ACTIVE_ON_PLUS, plan: 'pro', quotaBytes: quotaOf('pro') }))
+    await Promise.all([first, second])
+
+    expect(client.changePlan).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows no failure of the old server once the server setting changed', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    let refuse!: (failure: unknown) => void
+    client.changePlan.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        refuse = reject
+      }),
+    )
+    const { server, settings } = followSettings()
+    const { subscription } = mountSubscription(client, createOpen(), { settings })
+    await subscription.session.actions.load()
+
+    const pending = subscription.session.actions.change('pro')
+    server.notify('http://127.0.0.1:8787')
+    await vi.advanceTimersByTimeAsync(0)
+    refuse(createFailure('internal', 'the payment provider did not answer'))
+    await pending
+
+    expect(subscription.session.problem.value).toBe('')
+  })
+
+  it('stops waiting for the payment and opens no payment page of the old server when the server setting changes', async () => {
+    const client = createClient([createResponse()])
+    let checkout!: (url: string) => void
+    client.createCheckout.mockReturnValueOnce(
+      new Promise((resolve) => {
+        checkout = resolve
+      }),
+    )
+    const { server, settings } = followSettings()
+    const { subscription, openExternal } = mountSubscription(client, createOpen(), { settings })
+    await subscription.session.actions.load()
+
+    const pending = subscription.payment.startPurchase('plus')
+    server.notify('http://127.0.0.1:8787')
+    await vi.advanceTimersByTimeAsync(0)
+    checkout(CHECKOUT_URL)
+    await pending
+
+    expect(openExternal).not.toHaveBeenCalled()
+    expect(subscription.payment.waiting.value).toBe(false)
+    expect(subscription.payment.starting.value).toBe(false)
+  })
+
+  it('ends the wait for a payment begun on the old server when the server setting changes', async () => {
+    const client = createClient([createResponse()])
+    const { server, settings } = followSettings()
+    const { subscription } = mountSubscription(client, createOpen(), {
+      settings,
+      pollEveryMs: 3000,
+    })
+    await subscription.session.actions.load()
+    await subscription.payment.startPurchase('plus')
+    expect(subscription.payment.waiting.value).toBe(true)
+
+    server.notify('http://127.0.0.1:8787')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(subscription.payment.waiting.value).toBe(false)
+  })
+
+  it('asks the server about the payment less often the longer the payment takes', async () => {
+    const client = createClient([createResponse()])
+    const { subscription } = mountSubscription(client, createOpen(), { pollEveryMs: 3000 })
+    await subscription.session.actions.load()
+    await subscription.payment.startPurchase('plus')
+    const before = client.getSubscription.mock.calls.length
+
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(client.getSubscription.mock.calls.length - before).toBeLessThanOrEqual(6)
+    expect(subscription.payment.waiting.value).toBe(true)
+  })
+})
+
+describe('useSubscription names each action of the person with one request id', () => {
+  it('sends the plan change the person tries again after a failure with the same request id', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    client.changePlan.mockRejectedValueOnce(unreachableServer())
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+
+    await subscription.session.actions.change('pro')
+    await subscription.session.actions.change('pro')
+    await subscription.session.actions.change('basic')
+
+    const [failed, retried, next] = client.changePlan.mock.calls
+    expect(retried).toStrictEqual(failed)
+    expect(next?.[1]).not.toBe(failed?.[1])
+  })
+
+  it('sends a plan change the person picks again after another change succeeded with a new request id', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    client.changePlan.mockRejectedValueOnce(unreachableServer())
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+
+    await subscription.session.actions.change('pro')
+    await subscription.session.actions.change('basic')
+    await subscription.session.actions.change('pro')
+
+    const [failed, , picked] = client.changePlan.mock.calls
+    expect(picked?.[0]).toBe('pro')
+    expect(picked?.[1]).not.toBe(failed?.[1])
+  })
+
+  it('sends the release the person tries again after a failure with the same request id', async () => {
+    const member = createResponse({ ...ACTIVE, role: 'member', actions: ['unlink'] })
+    const client = createClient([member])
+    client.unlinkSubscription.mockRejectedValueOnce(unreachableServer())
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+
+    await subscription.session.actions.unlink()
+    await subscription.session.actions.unlink()
+
+    const [failed, retried] = client.unlinkSubscription.mock.calls
+    expect(retried).toStrictEqual(failed)
+    expect(failed?.[0]).toMatch(/^[A-Za-z0-9_-]{1,64}$/)
+  })
+
+  it('sends a release after a key was linked with a new request id', async () => {
+    const member = createResponse({ ...ACTIVE, role: 'member', actions: ['unlink'] })
+    const client = createClient([member])
+    client.unlinkSubscription.mockRejectedValueOnce(unreachableServer())
+    client.linkSubscription.mockResolvedValueOnce({ subscription: member })
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+
+    await subscription.session.actions.unlink()
+    await subscription.session.key.link('NUMEN-FAMILY-KEY')
+    await subscription.session.actions.unlink()
+
+    const [failed, afterLink] = client.unlinkSubscription.mock.calls
+    expect(client.linkSubscription).toHaveBeenCalledOnce()
+    expect(afterLink?.[0]).not.toBe(failed?.[0])
+  })
+
+  it('sends the purchase the person tries again after a failure with the same request id and a new purchase with a new one', async () => {
+    const client = createClient([createResponse()])
+    client.createCheckout.mockRejectedValueOnce(unreachableServer())
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+
+    await subscription.payment.startPurchase('plus')
+    await subscription.payment.startPurchase('plus')
+    subscription.payment.cancel()
+    await subscription.payment.startPurchase('plus')
+
+    const [failed, retried, next] = client.createCheckout.mock.calls
+    expect(retried).toStrictEqual(failed)
+    expect(next?.[1]).not.toBe(failed?.[1])
+  })
+})
+
+function unreachableServer(): Error {
+  return createFailure('unavailable', 'Could not reach the sync server')
+}

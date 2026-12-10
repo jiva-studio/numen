@@ -109,7 +109,7 @@ func wrapAt(label string, err error) error {
 }
 
 func checkHostField(name string, value any) (reserved bool, err error) {
-	if name != HostFieldEnabled {
+	if name != HostFieldEnabled && name != HostFieldKept {
 		return false, nil
 	}
 	if _, isBool := value.(bool); !isBool && value != nil {

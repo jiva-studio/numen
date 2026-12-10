@@ -4,14 +4,17 @@ import (
 	"encoding/hex"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/pulltest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/report"
 )
 
 // maxVersionStep is the most a version may rise above the known version of its file.
@@ -52,8 +55,12 @@ func TestApplyPage_DefersMissingAndDamagedBlobs(t *testing.T) {
 	if err := applyPage(t, w, rev1, rev2); err != nil {
 		t.Fatalf("ApplyPage() err = %v, want nil", err)
 	}
-	if err := w.Report.JoinFailures(); !errors.Is(err, note.ErrNoBlob) || !errors.Is(err, note.ErrCorruptBlob) {
-		t.Fatalf("failures = %v, want ErrBlobMissing and ErrCorruptBlob", err)
+	if err := w.Report.ReportFailures(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	item := w.Health.Reported[healthkey.Create(report.KeyDownloadFailed, string(pulltest.Vault))]
+	if !strings.Contains(item.Detail, "missing.md") || !strings.Contains(item.Detail, "corrupt.md") {
+		t.Fatalf("item = %+v, want both files named", item)
 	}
 	if at, isHeld := pulltest.GetHold(w.Progress); !isHeld || at != 7 {
 		t.Errorf("hold = (%d, %v), want (7, true)", at, isHeld)
@@ -233,5 +240,30 @@ func TestApplyPage_SendsARemovalToTheQueue(t *testing.T) {
 	}
 	if got := w.Link.GetFloor(id); got != 2 {
 		t.Errorf("floor = %d, want 2", got)
+	}
+}
+
+func TestApplyPage_FetchesTheFilesOfAPageSeveralAtOnceAndWritesThemInOrder(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	var page []*note.StoredRevision
+	var names []string
+	for i := range 8 {
+		name := "lecture-" + string(rune('a'+i)) + ".md"
+		rev, _ := w.MakeRevision(t, uint64(i+1), pulltest.MakeFileID(byte(i+1)), 1, name, []byte("notes of "+name))
+		page, names = append(page, rev), append(names, name)
+	}
+	w.Blobs.Gather = 8
+
+	if err := applyPage(t, w, page...); err != nil {
+		t.Fatalf("ApplyPage() err = %v, want nil", err)
+	}
+	if w.Blobs.MostAtOnce != 8 {
+		t.Errorf("most files on their way at once = %d, want 8", w.Blobs.MostAtOnce)
+	}
+	if got := w.Progress.GetResult().Applied; !slices.Equal(got, names) {
+		t.Errorf("applied = %v, want %v", got, names)
+	}
+	if len(w.Blobs.Located) != 1 || len(w.Blobs.Located[0]) != 8 {
+		t.Errorf("address requests = %d, want one for the 8 files of the page", len(w.Blobs.Located))
 	}
 }

@@ -55,8 +55,10 @@ type PluginConfigPush interface {
 }
 
 // PluginKeeper keeps the processes of the plugins that stay running: Keep starts one and holds it, Drop
-// stops keeping it so that its process may be stopped.
+// stops keeping it so that its process may be stopped, and Release stops keeping it and returns the lease it held,
+// so that its process stops once it is idle.
 type PluginKeeper interface {
 	Keep(ctx context.Context, pluginID string)
 	Drop(ctx context.Context, pluginID string)
+	Release(ctx context.Context, pluginID string)
 }

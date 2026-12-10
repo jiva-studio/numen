@@ -50,6 +50,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/revokebounds"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/signin"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share/readshares"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/subscription"
@@ -121,7 +122,7 @@ type Computer struct {
 	network        *link
 	healthEndpoint hostcall.Endpoint
 	token          atomic.Value
-	signedIn       atomic.Pointer[chan struct{}]
+	signIns        *signin.Count
 	downloadsOnce  sync.Once
 	downloads      *download.DownloadFile
 	retries        *apply.Retries
@@ -214,15 +215,14 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 	c := &Computer{
 		Clock: clock, Server: server, Fake: fake, Client: client, Health: healthHost, Vaults: root, Host: host, Notes: host,
 		Cloud: nil, Roots: server.getRoots(), State: nil,
-		LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }), token: atomic.Value{}, signedIn: atomic.Pointer[chan struct{}]{},
-		network: network, downloadsOnce: sync.Once{}, downloads: nil, retries: apply.NewRetries(), subscriptions: nil,
+		LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }), token: atomic.Value{}, signIns: signin.NewCount(),
+		network: network, downloadsOnce: sync.Once{}, downloads: nil, retries: apply.NewRetries(nil), subscriptions: nil,
 		Account:        accountadapter.New(client),
 		Sessions:       serveradapter.New(serveradapter.Config{Address: server.URL, HTTP: web, Now: clock.Now}),
 		healthEndpoint: healthEndpoint,
 	}
 	c.State = NewState(hoststore.New(c.Host).WithServer(server.URL))
 	c.token.Store("")
-	c.signedIn.Store(new(make(chan struct{})))
 	c.Cloud = c.NewCloud(server.URL, c.SignIn)
 	return c
 }
@@ -255,12 +255,8 @@ func (c *Computer) SignIn(ctx context.Context) error {
 		return err
 	}
 	c.token.Store(opened.Token)
-	close(*c.signedIn.Swap(new(make(chan struct{}))))
+	c.signIns.AddSignIn()
 	return nil
-}
-
-func (c *Computer) WatchSignIn() <-chan struct{} {
-	return *c.signedIn.Load()
 }
 
 func (c *Computer) AddVault(t *testing.T, name string) {
@@ -277,7 +273,7 @@ func (c *Computer) NewHealth() *health.Client { return health.NewClient(c.health
 func (c *Computer) CatalogDeps() catalog.Deps { return c.SyncDeps().Catalogs.NewCatalogDeps() }
 
 func (c *Computer) LocalChangesDeps() localchanges.Deps {
-	return localchanges.Deps{Host: c.Host, State: c.State, Clock: c.Clock}
+	return localchanges.Deps{Host: c.Host, State: c.State, Clock: c.Clock, Settle: nil}
 }
 
 func (c *Computer) WireDeps() assembly.PassDeps {
@@ -285,31 +281,30 @@ func (c *Computer) WireDeps() assembly.PassDeps {
 	return assembly.PassDeps{
 		Passes: groups.Passes{
 			Locker: c.State, State: c.State, Progress: c.State, Clock: c.Clock, Crypto: c.Account, Forget: c.State, Identity: c.Account, Chain: c.Cloud, Notes: c.Notes,
-			Pauses: c.State, Epochs: c.Cloud, Health: c.NewHealth(), Unrestored: c.State, Host: c.Host,
+			Pauses: c.State, Epochs: c.Cloud, Health: c.NewHealth(), Unrestored: c.State, Host: c.Host, Sent: c.State,
 		},
 		Deletions: c.getDeletions(),
 		Changes: groups.Changes{
-			Host: c.Host, State: c.State, Sightings: c.State, Clock: c.Clock, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay },
+			Host: c.Host, State: c.State, Sightings: c.State, Clock: c.Clock, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay }, Settle: nil,
 		},
-		Uploads:   c.getUploads(revisions),
-		Downloads: c.getDownloads(),
-		Pull:      c.PullDeps(),
+		Uploads: c.getUploads(revisions), Downloads: c.getDownloads(), Pull: c.PullDeps(),
 	}
 }
 
 func (c *Computer) getDeletions() groups.Deletions {
-	return groups.Deletions{Pending: c.State, Approvals: c.State, Health: c.NewHealth(), Clock: c.Clock}
+	return groups.Deletions{Pending: c.State, Health: c.NewHealth(), Clock: c.Clock, Vaults: c.Host}
 }
 
 func (c *Computer) getUploads(revisions ports.RevisionHistory) groups.Uploads {
 	return groups.Uploads{
-		Uploader: c.Cloud, Encoder: blobseal.Cipher{}, Uploads: cloud.NewUploader(c.Cloud.BlobAPI, c.Clock.Now), Entries: c.State, Digests: digest.Sha256{},
-		Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Identity: c.Account, Crypto: c.Account, Metas: syncformat.New(), Host: c.Host, Random: rand.Reader, Clock: c.Clock,
+		Uploader: c.Cloud, Encoder: blobseal.New(), Uploads: cloud.NewUploader(c.Cloud.BlobAPI, c.Clock.Now), Entries: c.State, Digests: digest.Sha256{},
+		Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Identity: c.Account, Crypto: c.Account, Metas: syncformat.New(), Host: c.Host, Random: rand.Reader, Clock: c.Clock, Sent: c.State,
 	}
 }
 
 func (c *Computer) getDownloads() groups.Downloads {
-	return groups.Downloads{Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Decoder: blobseal.Cipher{}, Entries: c.State, Records: c.State, Host: c.Host, Digests: digest.Sha256{}}
+	blobs := cloud.NewBlobs(c.Cloud.BlobAPI)
+	return groups.Downloads{Blobs: blobs, Parts: blobs, Decoder: blobseal.New(), Entries: c.State, Records: c.State, Host: c.Host, Digests: digest.Sha256{}, Clock: c.Clock, Progress: c.State}
 }
 
 func (c *Computer) getDownloadFile() *download.DownloadFile {
@@ -331,7 +326,7 @@ func (c *Computer) PullDeps() groups.Pulls {
 	return groups.Pulls{
 		Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{}, Crypto: c.Account, Host: c.Host, State: c.State,
 		Unrestored: c.State, Guard: c.getDeletions().NewGuard(), Clock: c.Clock, Health: c.NewHealth(), LazyHeavy: c.LazyHeavy,
-		Retries: c.retries, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Openers: ports.Openers{Blobs: blobseal.Cipher{}, Metas: syncformat.New()}, Downloads: c.getDownloadFile(),
+		Retries: c.retries, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Openers: ports.Openers{Blobs: blobseal.New(), Metas: syncformat.New()}, Downloads: c.getDownloadFile(),
 		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}),
 	}
 }
@@ -346,10 +341,10 @@ func (c *Computer) SyncDeps() assembly.Deps {
 		Catalogs: groups.Catalogs{
 			Log: cataloglog.Deps{Catalog: catalogSide, Format: cloud.CatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: c.Cloud, Crypto: c.Account, Identity: c.Account,
 				Journals: c.State, Core: c.Client},
-			Host: c.Host, Links: c.State, Cloud: catalogSide, Challenges: c.Sessions, Forget: c.State, Health: c.NewHealth(), Random: rand.Reader, Locker: c.State, Vaults: c.Vaults,
+			Host: c.Host, Links: c.State, Cloud: catalogSide, Challenges: c.Sessions, Forget: c.State, Health: c.NewHealth(), Random: rand.Reader, Locker: c.State, Vaults: c.Vaults, Errors: nil,
 		},
 		VaultList: groups.VaultList{
-			Host: c.Host, State: c.State, Statuses: c.State, Crypto: c.Account, Locker: c.State, Cloud: catalogSide, Identity: c.Account, Chain: c.Cloud,
+			Host: c.Host, State: c.State, Statuses: c.State, Crypto: c.Account, Identity: c.Account, Choice: nil, Contact: nil, Errors: nil, Transfers: c.State,
 		},
 		Keys: groups.Keys{
 			Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Host: c.Host,
@@ -358,7 +353,7 @@ func (c *Computer) SyncDeps() assembly.Deps {
 		Shares: c.ShareSources(),
 		ReceivedShares: groups.ReceivedShares{
 			Shares: shares, ShareFormat: cloud.ShareFormat{}, RevisionFormat: cloud.RevisionFormat{},
-			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: blobseal.Cipher{}, Metas: syncformat.New()}, Logs: syncformat.New()}, Crypto: c.Account, Box: c.Account,
+			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: blobseal.New(), Metas: syncformat.New()}, Logs: syncformat.New()}, Crypto: c.Account, Box: c.Account,
 			Identity: c.Account, Host: c.Host, Notes: c.Notes, State: c.State, Statuses: c.State, Vaults: c.Vaults, Folders: c.Folders, Clock: c.Clock, Locker: c.State,
 		},
 		Subscription: groups.Subscription{Subscriptions: c.getSubscriptions(), Shop: c.Cloud, Identity: c.Account, Health: c.NewHealth(), Choose: nil},
@@ -397,15 +392,15 @@ func (c *Computer) RoundDeps() round.Deps {
 	return round.Deps{
 		Pass: c.NewSyncVault(), Host: c.Host, Links: c.State, Health: c.NewHealth(),
 		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: c.getSubscriptions(), Health: c.NewHealth()}),
-		Describe: errorwire.GetText, Report: func(context.Context, domain.VaultID, error) {},
+		Describe: errorwire.GetText, Report: func(context.Context, domain.VaultID, error) {}, Contact: nil,
 	}
 }
 
-// RunDeps returns what the sync loop of the computer needs, with its rounds over RoundDeps.
-func (c *Computer) RunDeps(interval time.Duration, changed <-chan domain.VaultID) syncvault.RunDeps {
+// RunDeps returns what the sync loop of the computer needs, with its rounds over RoundDeps and the stream of hints closed.
+func (c *Computer) RunDeps(interval time.Duration, wakes syncvault.Wakes) syncvault.RunDeps {
 	return syncvault.RunDeps{
-		Round: round.NewRound(c.RoundDeps()), Clock: c.Clock, Jitter: NewJitter(1), Hinted: nil,
-		Interval: func() time.Duration { return interval }, Changed: changed,
+		Round: round.NewRound(c.RoundDeps()), Clock: c.Clock, Jitter: NewJitter(1), Interval: func() time.Duration { return interval }, Wakes: wakes,
+		Work: c.WireDeps().Changes.NewReadChanges(), Links: c.State, Stream: cloud.NewSnapshot(c.Clock.Now),
 	}
 }
 
@@ -422,11 +417,11 @@ func (c *Computer) Spy() *SpyHost {
 }
 
 func (c *Computer) DetectDeps() localchanges.DetectDeps {
-	return localchanges.DetectDeps{Host: c.Host, State: c.State, Clock: c.Clock, Delay: func() time.Duration { return RemovalDelay }}
+	return localchanges.DetectDeps{Host: c.Host, State: c.State, Clock: c.Clock, Delay: func() time.Duration { return RemovalDelay }, Settle: nil}
 }
 
 func (c *Computer) DeleteDeps() deletions.Deps {
-	return deletions.Deps{Pending: c.State, Approvals: c.State, Health: c.NewHealth(), Clock: c.Clock}
+	return deletions.Deps{Pending: c.State, Health: c.NewHealth(), Clock: c.Clock, Vaults: c.Host}
 }
 
 func (c *Computer) PreviewDeps() preview.Deps {
@@ -468,8 +463,8 @@ func (c *Computer) EndorseDeps() endorse.Deps {
 
 func (c *Computer) LinkDeps() linkcourier.Deps {
 	return linkcourier.Deps{
-		Core: c.Client, Relay: cloud.NewRelay(c.Server.URL, c.Server.NewHTTP()), Health: c.NewHealth(), Clock: c.Clock, Server: c.Server.URL, IsSameAddress: cloud.IsSameAddress,
-		Choose: nil,
+		Core: c.Client, Relay: cloud.NewRelay(c.Server.URL, c.Server.NewHTTP()), Health: c.NewHealth(), Clock: c.Clock, Jitter: NewJitter(1), Server: c.Server.URL,
+		IsSameAddress: cloud.IsSameAddress, Choose: nil,
 	}
 }
 

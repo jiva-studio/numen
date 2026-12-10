@@ -5,12 +5,14 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/contact"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/syncvaulttest"
 )
 
@@ -61,7 +63,7 @@ func TestTruncate(t *testing.T) {
 func TestRoundPassVault(t *testing.T) {
 	t.Run("not connected link skips Pass.Execute", func(t *testing.T) {
 		f := newRoundFixture()
-		isConn, err := f.uc.passVault(t.Context(), "v1")
+		isConn, err := f.uc.passVault(t.Context(), "v1", true)
 		if isConn || err != nil {
 			t.Fatalf("passVault() = (%v, %v), want (false, nil)", isConn, err)
 		}
@@ -73,7 +75,7 @@ func TestRoundPassVault(t *testing.T) {
 	t.Run("received share success returns not connected", func(t *testing.T) {
 		f := newRoundFixture()
 		f.links.Links["v1"] = vaultlink.Link{Kind: vaultlink.KindReceived}
-		isConn, err := f.uc.passVault(t.Context(), "v1")
+		isConn, err := f.uc.passVault(t.Context(), "v1", true)
 		if isConn || err != nil {
 			t.Fatalf("passVault() = (%v, %v), want (false, nil)", isConn, err)
 		}
@@ -86,7 +88,7 @@ func TestRoundPassVault(t *testing.T) {
 		f := newRoundFixture()
 		f.links.Links["v1"] = vaultlink.Link{Kind: vaultlink.KindReceived}
 		f.pass.Run = func(context.Context, domain.VaultID) error { return share.ErrEnded }
-		isConn, err := f.uc.passVault(t.Context(), "v1")
+		isConn, err := f.uc.passVault(t.Context(), "v1", true)
 		if isConn || err != nil {
 			t.Fatalf("passVault() = (%v, %v), want (false, nil)", isConn, err)
 		}
@@ -97,7 +99,7 @@ func TestRoundPassVault(t *testing.T) {
 		f.links.Links["v1"] = vaultlink.Link{Kind: vaultlink.KindReceived}
 		wantErr := errors.New("share fail")
 		f.pass.Run = func(context.Context, domain.VaultID) error { return wantErr }
-		isConn, err := f.uc.passVault(t.Context(), "v1")
+		isConn, err := f.uc.passVault(t.Context(), "v1", true)
 		if isConn || !errors.Is(err, wantErr) {
 			t.Fatalf("passVault() = (%v, %v), want (false, %v)", isConn, err, wantErr)
 		}
@@ -107,7 +109,7 @@ func TestRoundPassVault(t *testing.T) {
 		f := newRoundFixture()
 		f.links.Links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
 		f.pass.Run = func(context.Context, domain.VaultID) error { return vaultlink.ErrNotConnected }
-		isConn, err := f.uc.passVault(t.Context(), "v1")
+		isConn, err := f.uc.passVault(t.Context(), "v1", true)
 		if isConn || err != nil {
 			t.Fatalf("passVault() = (%v, %v), want (false, nil)", isConn, err)
 		}
@@ -116,7 +118,7 @@ func TestRoundPassVault(t *testing.T) {
 	t.Run("synced vault success returns true nil", func(t *testing.T) {
 		f := newRoundFixture()
 		f.links.Links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
-		isConn, err := f.uc.passVault(t.Context(), "v1")
+		isConn, err := f.uc.passVault(t.Context(), "v1", true)
 		if !isConn || err != nil {
 			t.Fatalf("passVault() = (%v, %v), want (true, nil)", isConn, err)
 		}
@@ -127,7 +129,7 @@ func TestRoundPassVault(t *testing.T) {
 		f.links.Links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
 		wantErr := errors.New("sync boom")
 		f.pass.Run = func(context.Context, domain.VaultID) error { return wantErr }
-		isConn, err := f.uc.passVault(t.Context(), "v1")
+		isConn, err := f.uc.passVault(t.Context(), "v1", true)
 		if !isConn || !errors.Is(err, wantErr) {
 			t.Fatalf("passVault() = (%v, %v), want (true, %v)", isConn, err, wantErr)
 		}
@@ -299,3 +301,56 @@ func TestRoundPassAllAndPassOne(t *testing.T) {
 	})
 }
 
+func TestPassVault_RecordsTheServerAsReachedAfterAReceivedSharePass(t *testing.T) {
+	f := newRoundFixture()
+	met := contact.New()
+	met.Record(sessiondomain.ErrUnreachable)
+	f.uc.warnings.contact = met
+	f.links.Links["v1"] = vaultlink.Link{Kind: vaultlink.KindReceived}
+
+	if _, err := f.uc.passVault(t.Context(), "v1", true); err != nil {
+		t.Fatalf("passVault() error = %v", err)
+	}
+	if err := met.GetFailure(); err != nil {
+		t.Errorf("contact after a received-share pass = %v, want the server reached", err)
+	}
+}
+
+func TestPassVault_KeepsTheContactAfterSkippingAnEndedShare(t *testing.T) {
+	f := newRoundFixture()
+	met := contact.New()
+	met.Record(sessiondomain.ErrUnreachable)
+	f.uc.warnings.contact = met
+	f.links.Links["v1"] = vaultlink.Link{Kind: vaultlink.KindReceived}
+	f.pass.Run = func(context.Context, domain.VaultID) error { return share.ErrEnded }
+
+	if _, err := f.uc.passVault(t.Context(), "v1", true); err != nil {
+		t.Fatalf("passVault() error = %v", err)
+	}
+	if err := met.GetFailure(); !errors.Is(err, sessiondomain.ErrUnreachable) {
+		t.Errorf("contact after skipping an ended share = %v, want %v kept", err, sessiondomain.ErrUnreachable)
+	}
+}
+
+func TestPassAll_StopsAtTheFirstVaultTheServerLimits(t *testing.T) {
+	f := newRoundFixture()
+	f.host.Vaults = []domain.Vault{{ID: "v1", Name: "Journal"}, {ID: "v2", Name: "Lectures"}}
+	f.links.Links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
+	f.links.Links["v2"] = vaultlink.Link{RemoteVaultID: "r2"}
+	var passed []domain.VaultID
+	f.pass.Run = func(_ context.Context, id domain.VaultID) error {
+		passed = append(passed, id)
+		return sessiondomain.RateLimitedError{RetryAfter: 4 * time.Minute, Cause: errors.New("too many calls")}
+	}
+
+	if _, err := f.uc.PassAll(t.Context(), true); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(passed) != 1 || passed[0] != "v1" {
+		t.Errorf("passes = %v, want [v1]: the server limits the account, not the vault", passed)
+	}
+	if got := f.uc.GetRetryAfter(); got != 4*time.Minute {
+		t.Errorf("retry after = %v, want 4m", got)
+	}
+}

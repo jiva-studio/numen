@@ -277,6 +277,13 @@ func (l *Link) AddRetired(one RetiredFile) {
 // offline, so an old signed revision of a removed file stays refused for that long.
 const FloorRetention = 2 * 365 * 24 * time.Hour
 
+// HasExpiredFloors reports whether a floor was removed more than FloorRetention before now, so PruneFloors would drop it.
+func (l *Link) HasExpiredFloors(now time.Time) bool {
+	limit := now.Add(-FloorRetention).Unix()
+	return slices.ContainsFunc(l.Removed, func(one RemovedFile) bool { return one.RemovedAt < limit }) ||
+		slices.ContainsFunc(l.Retired, func(one RetiredFile) bool { return one.RemovedAt < limit })
+}
+
 // PruneFloors drops the floors removed more than FloorRetention before now. Nothing else drops a floor.
 func (l *Link) PruneFloors(now time.Time) {
 	limit := now.Add(-FloorRetention).Unix()

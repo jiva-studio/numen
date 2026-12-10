@@ -45,6 +45,9 @@ type stores struct {
 	owned  sync.Mutex
 	mu     sync.Mutex
 	vaults map[domain.VaultID]*vaultFiles
+
+	moving sync.Mutex
+	moved  map[domain.VaultID]movedBytes
 }
 
 type vaultFiles struct {
@@ -56,7 +59,10 @@ type vaultFiles struct {
 // New returns the state kept through the host, for no sync server.
 func New(vaults ports.Host) *State {
 	return &State{
-		stores: &stores{host: vaults, pins: sync.Mutex{}, owned: sync.Mutex{}, mu: sync.Mutex{}, vaults: map[domain.VaultID]*vaultFiles{}},
+		stores: &stores{
+			host: vaults, pins: sync.Mutex{}, owned: sync.Mutex{}, mu: sync.Mutex{}, vaults: map[domain.VaultID]*vaultFiles{},
+			moving: sync.Mutex{}, moved: map[domain.VaultID]movedBytes{},
+		},
 		server: "",
 	}
 }
@@ -83,19 +89,24 @@ func (s *stores) getVault(id domain.VaultID) *vaultFiles {
 }
 
 // Links is the link of each vault, the records of its synced files, the transfers of those files that are not finished
-// and the files a recovery could not bring back, and the lock of a pass over the vault.
+// and the files a recovery could not bring back, the lock of a pass over the vault and the bytes the pass moves.
 type Links struct{ state *State }
 
 // NewLinks returns the links of the vaults kept in the files of state.
 func NewLinks(state *State) *Links { return &Links{state: state} }
 
 // LockVault waits until no other holder has the vault and returns the function that releases it, or the error of ctx.
-// A holder is one pass over the vault; it does not block the reads and writes of the state.
+// A holder is one pass over the vault; it does not block the reads and writes of the state. The bytes a pass moves are
+// counted from the lock to its release.
 func (s *Links) LockVault(ctx context.Context, id domain.VaultID) (func(), error) {
 	files := s.state.getVault(id)
 	select {
 	case files.pass <- struct{}{}:
-		return func() { <-files.pass }, nil
+		s.state.clearMovedBytes(id)
+		return func() {
+			s.state.clearMovedBytes(id)
+			<-files.pass
+		}, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
@@ -226,7 +237,7 @@ func (s *Links) ForgetVault(ctx context.Context, id domain.VaultID) error {
 		return err
 	}
 	for _, name := range []string{
-		recordsFile, statusFile, sightingsFile, feedFile, uploadsFile, downloadsFile, pendingFile, answerFile, absencesFile, unrestoredFile, sharesFile, linkFile,
+		recordsFile, statusFile, sightingsFile, feedFile, uploadsFile, downloadsFile, pendingFile, absencesFile, unrestoredFile, sharesFile, linkFile,
 	} {
 		if err := s.state.delete(ctx, id, name); err != nil {
 			return err

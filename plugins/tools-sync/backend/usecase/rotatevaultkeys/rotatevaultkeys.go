@@ -253,7 +253,7 @@ func (u *RotateVaultKeys) newEntry(ctx context.Context, entries []*vaultlink.Cat
 }
 
 const (
-	roundInterval = 10 * time.Second
+	roundInterval = time.Minute
 	longestWait   = 5 * time.Minute
 	maxDetail     = 500
 	failedKey     = "rotate-vault-keys-failed"

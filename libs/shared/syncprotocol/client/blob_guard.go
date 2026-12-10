@@ -13,7 +13,12 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/netaddr"
 )
 
-var errBlobAddress = errors.New("the sync server sent a storage address that Numen does not use")
+// ErrBlobAddress means the client refused a storage address that is not https or not public, before it sent anything.
+var ErrBlobAddress = errors.New("the sync server sent a storage address that Numen does not use")
+
+// blobIdleConnections is how many connections to the storage stay open between transfers: at least as many as the
+// plugin runs at once, so a transfer does not start a new TLS handshake.
+const blobIdleConnections = 16
 
 // NewBlobHTTPClient returns the client that moves blobs over the presigned addresses of the server at
 // serverAddress. It sends to https addresses only, and to http only on a loopback host when the server is
@@ -36,6 +41,9 @@ func NewBlobHTTPClientWithTimers(serverAddress string, timeout time.Duration, ti
 		ForceAttemptHTTP2:     true,
 		TLSHandshakeTimeout:   timeout,
 		ResponseHeaderTimeout: timeout,
+		MaxIdleConns:          blobIdleConnections,
+		MaxIdleConnsPerHost:   blobIdleConnections,
+		IdleConnTimeout:       90 * time.Second,
 	}
 	guarded := guardTransport{next: transport, isLocal: isLocal}
 	return &http.Client{Transport: progressTransport{next: guarded, idle: timeout, timers: timers}, CheckRedirect: refuseRedirect}
@@ -61,10 +69,10 @@ func isLoopbackAddress(address string) bool {
 func checkBlobAddress(address *url.URL, isLocal bool) error {
 	host := address.Hostname()
 	if host == "" || (address.Scheme != "https" && !(address.Scheme == "http" && isLocal && netaddr.IsLoopbackHost(host))) {
-		return fmt.Errorf("%w: %q is not https", errBlobAddress, address.Scheme)
+		return fmt.Errorf("%w: %q is not https", ErrBlobAddress, address.Scheme)
 	}
 	if !isPublicAddress(host, isLocal) {
-		return fmt.Errorf("%w: the host %q is not a public address", errBlobAddress, host)
+		return fmt.Errorf("%w: the host %q is not a public address", ErrBlobAddress, host)
 	}
 	return nil
 }
@@ -72,13 +80,13 @@ func checkBlobAddress(address *url.URL, isLocal bool) error {
 func checkDialAddress(address string, isLocal bool) error {
 	host, _, err := net.SplitHostPort(address)
 	if err != nil {
-		return fmt.Errorf("%w: %w", errBlobAddress, err)
+		return fmt.Errorf("%w: %w", ErrBlobAddress, err)
 	}
 	if _, err := netip.ParseAddr(host); err != nil {
-		return fmt.Errorf("%w: %w", errBlobAddress, err)
+		return fmt.Errorf("%w: %w", ErrBlobAddress, err)
 	}
 	if !isPublicAddress(host, isLocal) {
-		return fmt.Errorf("%w: %q is not a public address", errBlobAddress, host)
+		return fmt.Errorf("%w: %q is not a public address", ErrBlobAddress, host)
 	}
 	return nil
 }

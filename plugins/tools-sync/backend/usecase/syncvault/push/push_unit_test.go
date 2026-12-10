@@ -93,6 +93,27 @@ func TestPassPushGuardAndRestoreAndErrors(t *testing.T) {
 		}
 	})
 
+	t.Run("a failed cursor reset keeps the removed records for the next pass", func(t *testing.T) {
+		f := newFixture(t)
+		rec1 := transfer.FileRecord{FileID: []byte{1}, Path: "gone.md", BaseHash: "h1"}
+		rec2 := transfer.FileRecord{FileID: []byte{2}, Path: "stay.md", BaseHash: "h2"}
+		f.state.Records = []transfer.FileRecord{rec1, rec2}
+		f.state.Link.ServerSeq = 40
+		f.detect.Scan.Removals = []transfer.FileRecord{rec1}
+		f.guard.Verdict = transfer.Keep
+		updErr := errors.New("update link failed")
+		f.state.UpdateErr = updErr
+
+		_, err := f.use.push(t.Context(), f.p)
+
+		if !errors.Is(err, updErr) {
+			t.Fatalf("push() err = %v, want %v", err, updErr)
+		}
+		if len(f.state.Records) != 2 {
+			t.Errorf("records = %+v, want both kept: the cursor stays at 40, so a dropped record would never come back", f.state.Records)
+		}
+	})
+
 	t.Run("restore propagates WriteRecords and UpdateLink errors", func(t *testing.T) {
 		f := newFixture(t)
 		writeErr := errors.New("write records failed")
@@ -100,15 +121,15 @@ func TestPassPushGuardAndRestoreAndErrors(t *testing.T) {
 		if err := f.use.restore(t.Context(), vaultID, nil, nil); !errors.Is(err, writeErr) {
 			t.Fatalf("restore() err = %v, want %v", err, writeErr)
 		}
-		if f.state.UpdateCalls != 0 {
-			t.Errorf("UpdateLink called despite WriteRecords error")
-		}
 
 		f2 := newFixture(t)
 		updErr := errors.New("update link failed")
 		f2.state.UpdateErr = updErr
 		if err := f2.use.restore(t.Context(), vaultID, nil, nil); !errors.Is(err, updErr) {
 			t.Fatalf("restore() err = %v, want %v", err, updErr)
+		}
+		if len(f2.state.Written) != 0 {
+			t.Errorf("records written = %d times after the cursor reset failed, want none", len(f2.state.Written))
 		}
 	})
 

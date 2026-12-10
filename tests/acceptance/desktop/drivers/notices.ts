@@ -1,6 +1,7 @@
 /** What a computer or a reader tells the person: the warnings of Numen Sync and the words the window shows. */
 import { expect } from 'playwright/test'
 import type { ComputerName } from '../support/syncArguments.js'
+import { TaskList } from './components/TaskList.js'
 import type { ComputerDriver } from './computer.js'
 import type { SharedReaderDriver } from './shared-reader.js'
 import type { SharingDriver } from './sharing.js'
@@ -56,15 +57,16 @@ export class NoticeDriver {
     }
   }
 
-  /** Expects the teller to see the words: in a warning of Numen Sync, or by any text the window shows, whatever its case. */
+  /** Expects the teller to see the words on the screen: any text the window shows, whatever its case, or a failed task of the task list. */
   async expectTold(teller: string, text: string): Promise<void> {
     if (teller === 'the reader') return this.readers.expectTold('reader', text)
     if (teller === 'the second reader') return this.readers.expectTold('second reader', text)
     if (teller === 'the person' && this.sharing.isRefusedWith(text)) return
     const scenario = this.computers.getScenario(teller === 'the person' ? 'first' : 'second')
     const words = new RegExp(escapePattern(text), 'i')
+    const tasks = new TaskList(scenario.page)
     await expect
-      .poll(async () => (await readSyncWarnings(scenario)).includes(text) || scenario.page.getByText(words).first().isVisible(), {
+      .poll(async () => (await scenario.page.getByText(words).first().isVisible()) || (await tasks.count(text, true)) > 0, {
         message: `${teller} is told "${text}"`,
         timeout: TOLD_LIMIT_MS,
       })

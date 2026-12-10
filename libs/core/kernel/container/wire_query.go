@@ -22,9 +22,9 @@ import (
 const operationResultRows = 200_000
 
 func newFindSearchResults(
-	ports queryPorts, settingsDeps settingswiring.Parts, searchDeps vaultwiring.TextSearch, db *vaultwiring.Index, source vaultwiring.SourceAccess, errorHandler func(error),
+	ports queryPorts, settingsDeps settingswiring.Parts, searchDeps vaultwiring.TextSearch, db *vaultwiring.Index, source vaultwiring.SourceAccess, reports queryReports,
 ) *searchqueryusecase.FindSearchResults {
-	limits, stageLimits := readSearchLimits(settingsDeps, errorHandler)
+	limits, stageLimits := readSearchLimits(settingsDeps, reports.reportSettingsError)
 	search := db.ChunkSearch()
 	evaluate := searchqueryusecase.NewEvaluateQuery(searchqueryusecase.EvaluateQueryDeps{
 		Documents: search,
@@ -36,7 +36,7 @@ func newFindSearchResults(
 		Readers:   searchDeps.VaultReaders,
 		Texts:     searchDeps.TextReaders,
 		Source:    source.Queries,
-		Floors:    searchwiring.NewFloorPolicy(db, source.FloorHint, errorHandler),
+		Floors:    searchwiring.NewFloorPolicy(db, source.FloorHint, reports.reportFloorError),
 		Kinds:     searchqueryusecase.DocumentKinds{ContentTypes: ports.contentTypes, ReaderTypes: ports.readerTypes},
 	})
 	stages := searchqueryusecase.NewApplyStages(searchqueryusecase.ApplyStagesDeps{
@@ -60,13 +60,20 @@ func newFindSearchResults(
 	})
 }
 
-func readSearchLimits(settingsDeps settingswiring.Parts, errorHandler func(error)) (searchquerydomain.Limits, searchquerydomain.StageLimits) {
+func readSearchLimits(settingsDeps settingswiring.Parts, reportSettingsError func(error)) (searchquerydomain.Limits, searchquerydomain.StageLimits) {
 	file, err := settingswiring.CreateSettingsStore(settingsDeps).ReadCheckedFile()
 	if err != nil {
-		reportError(errorHandler, err)
+		reportError(reportSettingsError, err)
 		return searchquerydomain.DefaultLimits(), searchquerydomain.DefaultStageLimits()
 	}
 	return file.Search.GetLimits()
+}
+
+// queryReports is where the searches of the query language report the search limits of a settings file and a
+// stored similarity floor that cannot be read.
+type queryReports struct {
+	reportSettingsError func(error)
+	reportFloorError    func(error)
 }
 
 type queryPorts struct {
@@ -81,7 +88,7 @@ type queryPorts struct {
 }
 
 func openQueryPorts(install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts) queryPorts {
-	ports := queryPorts{functions: searchfunctionbridge.Open(exec.Runtime.Activator), contentTypes: exec.Watch.ContentTypeTable, readerTypes: exec.Runtime.Manifests,
+	ports := queryPorts{functions: searchfunctionbridge.Open(exec.Runtime.Starter), contentTypes: exec.Watch.ContentTypeTable, readerTypes: exec.Runtime.Manifests,
 		getCatalog: searchwiring.GetSearchCatalog(exec.Runtime.Manifests), clock: vaultDeps.Clock, rows: none.RerankRows{}}
 	connections, ok := connectionwiring.OpenConnectionDeps(getConnectionPlugins(install, exec), settingsDeps, vaultDeps)
 	if !ok {

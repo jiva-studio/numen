@@ -1,6 +1,6 @@
 /**
  * The person at the settings of the plugins: turning one off and, when the scenario ends, on again,
- * and the plugin versions the plugin registry revokes.
+ * the plugin versions the plugin registry revokes, and the code audits it publishes.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -12,19 +12,40 @@ import type { Scenario } from './scenario.js'
 
 const PLUGINS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../plugins')
 
-const findPluginId = (name: string): string => {
+const findPluginManifest = (name: string): { id: string; version: string } => {
   for (const folder of fs.readdirSync(PLUGINS)) {
     const file = path.join(PLUGINS, folder, 'manifest.json')
     if (!fs.existsSync(file)) continue
-    const manifest = JSON.parse(fs.readFileSync(file, 'utf8')) as { id?: string; name?: string }
-    if (manifest.name === name && manifest.id) return manifest.id
+    const manifest = JSON.parse(fs.readFileSync(file, 'utf8')) as {
+      id?: string
+      name?: string
+      version?: string
+    }
+    if (manifest.name === name && manifest.id)
+      return { id: manifest.id, version: manifest.version ?? '' }
   }
   throw new Error(`no plugin of the repository is named "${name}"`)
+}
+
+const findPluginId = (name: string): string => findPluginManifest(name).id
+
+/** The results of an audit by the word the plugin page shows for each. */
+const AUDIT_STATUSES: ReadonlyMap<string, string> = new Map([
+  ['Passed', 'pass'],
+  ['Warning', 'warn'],
+  ['Failed', 'fail'],
+])
+
+interface AuditedPlugin {
+  readonly id: string
+  readonly version: string
+  readonly audit: { version: string; status: string; records: Record<string, string>[] }
 }
 
 export class PluginDriver {
   private readonly disabled = new Set<string>()
   private readonly revoked: { id: string; version: string; reason: string }[] = []
+  private readonly audited: AuditedPlugin[] = []
 
   constructor(private readonly scenario: Scenario) {}
 
@@ -65,6 +86,38 @@ export class PluginDriver {
     ])
   }
 
+  /**
+   * Makes the plugin registry list the plugin at the version, "installed" for the version the
+   * application has, with an audit of that version: its result is the word the plugin page shows.
+   */
+  async audit(name: string, version: string, result: string, summary: string): Promise<void> {
+    const status = AUDIT_STATUSES.get(result)
+    if (status === undefined)
+      throw new Error(`"${result}" is not a result of an audit: use ${[...AUDIT_STATUSES.keys()].join(', ')}`)
+    const plugin = findPluginManifest(name)
+    const audited = this.resolveVersion(name, version)
+    const record = { version: audited, commit: '4f0c2a9e1b', auditedAt: '2026-12-05T10:00:00Z', status, summary }
+    this.audited.push({ id: plugin.id, version: audited, audit: { version: audited, status, records: [record] } })
+    await this.scenario.setEnvironment([
+      { name: 'audited plugins', state: JSON.stringify(this.audited) },
+    ])
+  }
+
+  /** The Code audit tab of the plugin shows the result, the version and the summary of an audit. */
+  async expectAudit(name: string, result: string, version: string, summary: string): Promise<void> {
+    const panel = await this.showAudit(name)
+    await expect(panel.locator('.plugin-audit__status').first()).toHaveText(result)
+    await expect(panel.getByText(`Version ${this.resolveVersion(name, version)}`, { exact: true })).toBeVisible()
+    await expect(panel.getByText(summary)).toBeVisible()
+  }
+
+  /** The Code audit tab of the plugin says the version the application has is not audited yet. */
+  async expectNotAuditedYet(name: string): Promise<void> {
+    const panel = await this.showAudit(name)
+    const version = findPluginManifest(name).version
+    await expect(panel.getByText(`Version ${version} is not audited yet.`, { exact: false })).toBeVisible()
+  }
+
   async expectRevoked(name: string, reason: string): Promise<void> {
     await this.scenario.ensureWorkspace()
     await this.showToggle(name)
@@ -96,6 +149,18 @@ export class PluginDriver {
     // The switch moves when the core has answered its write, so the click is not waited for to change it.
     if ((await toggle.isChecked()) !== isEnabled) await toggle.click()
     await expect(toggle).toBeChecked({ checked: isEnabled })
+  }
+
+  private resolveVersion(name: string, version: string): string {
+    return version === 'installed' ? findPluginManifest(name).version : version
+  }
+
+  private async showAudit(name: string): Promise<Locator> {
+    await this.scenario.ensureWorkspace()
+    await this.showToggle(name)
+    const settings = new SettingsPage(this.scenario.page).getPanel()
+    await settings.getByRole('tab', { name: 'Code audit', exact: true }).click()
+    return settings.locator('.plugin-audit')
   }
 
   private async showToggle(name: string): Promise<Locator> {

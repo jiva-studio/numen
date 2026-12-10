@@ -3,6 +3,8 @@ package syncprotocol
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 	"syscall"
@@ -34,6 +36,9 @@ func ReadError(err error) error {
 	}
 	if limited, ok := readRateLimited(err); ok {
 		return limited
+	}
+	if limited, ok := errors.AsType[RateLimitedError](err); ok {
+		return RateLimitedError{RetryAfter: limited.RetryAfter, cause: err}
 	}
 	switch {
 	case errors.Is(err, ErrUpdateRequired):
@@ -302,4 +307,18 @@ func readLinkRefusal(failure *connect.Error) error {
 		}
 	}
 	return nil
+}
+
+// ReadBusyAnswer returns the RateLimitedError of an answer of the server that takes no call for now: 429 or 503 with a
+// Retry-After in seconds, such as the answer of its limit of calls of one account at once. Such an answer has no
+// Connect body, so the wait would be lost on the way to the caller.
+func ReadBusyAnswer(status int, header http.Header) (RateLimitedError, bool) {
+	if status != http.StatusServiceUnavailable && status != http.StatusTooManyRequests {
+		return RateLimitedError{}, false
+	}
+	wait, isNamed := readRetryAfter(header.Get(HeaderRetryAfter))
+	if !isNamed {
+		return RateLimitedError{}, false
+	}
+	return RateLimitedError{RetryAfter: wait, cause: fmt.Errorf("the sync server answered %d", status)}, true
 }

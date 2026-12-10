@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { createApi } from '@numen/plugin-sdk'
-import { createVaultsClient, SERVICE } from './vaults'
+import { createStatusClient, createVaultsClient, SERVICE, WITHOUT_START } from './vaults'
 type VaultsClient = ReturnType<typeof createVaultsClient>
 
 type ListVaultsResponse = Awaited<ReturnType<VaultsClient['listVaults']>>
@@ -75,10 +75,10 @@ describe('the client of the vaults service', () => {
   it('resolves paused deletions for a vault', async () => {
     const { client, sent } = createClient(() => Response.json({}))
 
-    await client.resolveDeletions({ vaultId: 'v1', choice: 'keep' })
+    await client.resolveDeletions({ vaultId: 'v1', pauseId: 'p1', choice: 'keep' })
 
     expect(sent.map((one) => [one.url.split('/').at(-1), one.body])).toStrictEqual([
-      ['ResolveDeletions', { vaultId: 'v1', choice: 'keep' }],
+      ['ResolveDeletions', { vaultId: 'v1', pauseId: 'p1', choice: 'keep' }],
     ])
   })
 
@@ -92,6 +92,69 @@ describe('the client of the vaults service', () => {
 
     await expect(unavailable.client.getStatus()).rejects.toThrow('down')
     await expect(unmet.client.listVaults()).rejects.toThrow('needs identity')
+  })
+})
+
+describe('the reads of the vaults service before Numen Sync is chosen', () => {
+  const createIdleClient = () => {
+    const starts: (string | null)[] = []
+    const api = createApi(SERVICE, {
+      origin: ORIGIN,
+      fetch: async (_url, init) => {
+        starts.push(new Headers(init?.headers).get('Numen-Start-Plugin'))
+        return Response.json({ code: 'not_started', message: 'not running' }, { status: 503 })
+      },
+    })
+    return { client: createVaultsClient(api), status: createStatusClient(api), starts }
+  }
+
+  it('reads the status for a view without starting the backend and answers that Numen Sync is not chosen', async () => {
+    const { client, starts } = createIdleClient()
+
+    const status = await client.getStatus(WITHOUT_START)
+
+    expect(status).toStrictEqual({
+      hasIdentity: true,
+      isSyncChosen: false,
+      isReachable: false,
+      items: [],
+    })
+    expect(starts).toStrictEqual(['never'])
+  })
+
+  it('lists no vault for a view without starting the backend', async () => {
+    const { client, starts } = createIdleClient()
+
+    expect((await client.listVaults(WITHOUT_START)).vaults).toStrictEqual([])
+    expect(starts).toStrictEqual(['never'])
+  })
+
+  it('watches the status without starting the backend and ends with the failure that says why', async () => {
+    const { status, starts } = createIdleClient()
+    const stream = status.watchStatus(new AbortController().signal)
+
+    const first = await stream.next()
+
+    expect(first).toStrictEqual({
+      done: true,
+      value: { code: 'not_started', message: 'not running' },
+    })
+    expect(starts).toStrictEqual(['never'])
+  })
+
+  it('starts the backend for the vault list of an action', async () => {
+    const { client, starts } = createIdleClient()
+
+    await expect(client.listVaults()).rejects.toThrow('not running')
+    expect(starts).toStrictEqual([null])
+  })
+
+  it('starts the backend for the status of an action', async () => {
+    const { client, starts } = createIdleClient()
+
+    await client.getStatus()
+
+    expect(starts).toStrictEqual([null])
   })
 })
 
@@ -112,7 +175,12 @@ describe('the fixtures of the vaults service', () => {
       state: 'connected',
       lastSyncedAt: '2026-11-23T12:00:00Z',
       conflictCount: 1,
-      pausedDeletions: { count: 5, tracked: 10, direction: 'send' },
+      pausedDeletions: {
+        id: '4f1c2a9e7b3d5608c1e2f3a4b5c6d7e8',
+        count: 5,
+        tracked: 10,
+        direction: 'send',
+      },
       remoteId: '00112233445566778899aabbccddeeff',
       syncing: true,
       syncedBytes: 1_932_735_283,
@@ -120,6 +188,7 @@ describe('the fixtures of the vaults service', () => {
       pendingFiles: 49,
       onDemandFiles: 12,
       onDemandBytes: 524_288_000,
+      problem: '',
     })
   })
 
@@ -157,6 +226,7 @@ describe('the fixtures of the vaults service', () => {
   it('reads the ResolveDeletions fixture as ResolveDeletionsRequest', () => {
     expect(read('ResolveDeletions.request')).toStrictEqual({
       vaultId: '01JCX6Q4ZB3W8N2V7T5R9K1M0P',
+      pauseId: '4f1c2a9e7b3d5608c1e2f3a4b5c6d7e8',
       choice: 'keep',
     })
     expect(read('ResolveDeletions.response')).toStrictEqual({})

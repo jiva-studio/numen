@@ -2,7 +2,7 @@ package listvaults
 
 import (
 	"bytes"
-	"encoding/hex"
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -20,9 +20,8 @@ type rig struct {
 	host     *fakeHost
 	state    *fakeState
 	progress *fakeProgress
-	locker   *fakeLocker
 	crypto   *fakeCrypto
-	cloud    *fakeCloudVaults
+	moves    *fakeTransfers
 	deps     Deps
 }
 
@@ -34,13 +33,12 @@ func newRig() *rig {
 			records: map[domain.VaultID][]domaintransfer.FileRecord{}, recordErrs: map[domain.VaultID]error{},
 		},
 		progress: &fakeProgress{statuses: map[domain.VaultID]ports.Status{}, statusErrs: map[domain.VaultID]error{}},
-		locker:   &fakeLocker{locked: map[domain.VaultID]bool{}},
 		crypto:   &fakeCrypto{},
-		cloud:    &fakeCloudVaults{},
+		moves:    &fakeTransfers{moved: map[domain.VaultID]int64{}, pending: map[domain.VaultID]int64{}},
 	}
 	r.deps = Deps{
-		Host: r.host, Links: r.state, Records: r.state, Statuses: r.progress, Crypto: r.crypto, Locker: r.locker, Cloud: r.cloud,
-		Pending: nil, Downloads: nil, Uploads: nil,
+		Host: r.host, Links: r.state, Records: r.state, Statuses: r.progress, Crypto: r.crypto,
+		Pending: nil, Downloads: nil, Uploads: nil, Transfers: r.moves,
 	}
 	return r
 }
@@ -50,10 +48,6 @@ func TestListVaults_SortsClassifiesAndPopulatesFields(t *testing.T) {
 	r := newRig()
 
 	remoteHex := "0102030405060708090a0b0c0d0e0f10"
-	remoteBytes, err := hex.DecodeString(remoteHex)
-	if err != nil {
-		t.Fatal(err)
-	}
 	foreignHex := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 	r.host.vaults = []domain.Vault{
@@ -87,8 +81,7 @@ func TestListVaults_SortsClassifiesAndPopulatesFields(t *testing.T) {
 	syncedAt := time.Date(2026, 3, 15, 14, 30, 0, 0, time.UTC)
 	r.progress.statuses["v-a"] = ports.Status{LastSyncedAt: syncedAt, ConflictCount: 3}
 	r.progress.statuses["v-recv"] = ports.Status{LastSyncedAt: time.Time{}, ConflictCount: 1}
-	r.locker.locked["v-a"] = true
-	r.cloud.usage = []vaultlink.VaultUsage{{VaultID: remoteBytes, UsedBytes: 5000}}
+	r.moves.moved["v-a"], r.moves.pending["v-a"] = 1200, 5000
 	r.deps.Pending = &fakePausedStore{
 		pending: map[domain.VaultID]*domaintransfer.PausedRemovals{
 			"v-a": {
@@ -116,9 +109,9 @@ func TestListVaults_SortsClassifiesAndPopulatesFields(t *testing.T) {
 
 	va := byID["v-a"]
 	if va.State != StateConnected || va.RemoteID != remoteHex || !va.Status.LastSyncedAt.Equal(syncedAt) ||
-		va.Status.ConflictCount != 3 || !va.Progress.Syncing || va.Progress.TotalBytes != 5000 ||
+		va.Status.ConflictCount != 3 || !va.Progress.Syncing || va.Progress.TotalBytes != 5000 || va.Progress.SyncedBytes != 1200 ||
 		va.Paused == nil || va.Paused.Count != 2 || va.Paused.Tracked != 10 || va.Paused.Direction != domaintransfer.DirectionSend {
-		t.Errorf("v-a = %+v, want connected, conflicts=3, cloud total=5000, paused=2/10/send", va)
+		t.Errorf("v-a = %+v, want connected, conflicts=3, 1200 of 5000 bytes moved, paused=2/10/send", va)
 	}
 
 	vCopy := byID["v-copy"]
@@ -157,49 +150,53 @@ func TestListVaults_ErrorPaths(t *testing.T) {
 			t.Errorf("GetVaults err = %v, want boom", err)
 		}
 	})
+}
 
-	t.Run("link", func(t *testing.T) {
-		t.Parallel()
-		r := newRig()
-		r.host.vaults = []domain.Vault{{ID: "v1", Name: "A"}}
-		r.state.linkErrs["v1"] = boom
-		if _, err := NewListVaults(r.deps).Execute(t.Context()); !errors.Is(err, boom) {
-			t.Errorf("ReadLink err = %v, want boom", err)
-		}
-	})
+func TestListVaults_ListsAVaultWhoseStateCannotBeReadWithTheProblemAndTheOtherVaultsAsTheyAre(t *testing.T) {
+	t.Parallel()
+	boom := errors.New("boom")
+	cases := map[string]func(r *rig){
+		"link":     func(r *rig) { r.state.linkErrs["v1"] = boom },
+		"status":   func(r *rig) { r.progress.statusErrs["v1"] = boom },
+		"progress": func(r *rig) { r.host.absents["v1"] = &fakeAbsent{err: boom} },
+		"pending":  func(r *rig) { r.deps.Pending = &fakePausedStore{readErrs: map[domain.VaultID]error{"v1": boom}} },
+	}
+	for name, breakFirst := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newRig()
+			r.host.vaults = []domain.Vault{{ID: "v1", Name: "A"}, {ID: "v2", Name: "B"}}
+			r.state.links["v1"] = vaultlink.Link{RemoteVaultID: "0102"}
+			r.state.links["v2"] = vaultlink.Link{RemoteVaultID: "0304"}
+			r.progress.statuses["v2"] = ports.Status{ConflictCount: 2}
+			breakFirst(r)
 
-	t.Run("status", func(t *testing.T) {
-		t.Parallel()
-		r := newRig()
-		r.host.vaults = []domain.Vault{{ID: "v1", Name: "A"}}
-		r.state.links["v1"] = vaultlink.Link{RemoteVaultID: "0102"}
-		r.progress.statusErrs["v1"] = boom
-		if _, err := NewListVaults(r.deps).Execute(t.Context()); !errors.Is(err, boom) {
-			t.Errorf("ReadStatus err = %v, want boom", err)
-		}
-	})
+			vaults, err := NewListVaults(r.deps).Execute(t.Context())
+			if err != nil {
+				t.Fatalf("Execute: %v, want the vaults listed", err)
+			}
+			if len(vaults) != 2 || vaults[0].ID != "v1" || vaults[0].Problem != "boom" {
+				t.Fatalf("vaults = %+v, want v1 listed with the problem %q", vaults, "boom")
+			}
+			if vaults[1].Problem != "" || vaults[1].State != StateConnected || vaults[1].Status.ConflictCount != 2 {
+				t.Errorf("v2 = %+v, want it connected with its 2 conflicts and no problem", vaults[1])
+			}
+		})
+	}
+}
 
-	t.Run("progress", func(t *testing.T) {
-		t.Parallel()
-		r := newRig()
-		r.host.vaults = []domain.Vault{{ID: "v1", Name: "A"}}
-		r.state.links["v1"] = vaultlink.Link{RemoteVaultID: "0102"}
-		r.host.absents["v1"] = &fakeAbsent{err: boom}
-		if _, err := NewListVaults(r.deps).Execute(t.Context()); !errors.Is(err, boom) {
-			t.Errorf("ListAbsentFiles err = %v, want boom", err)
-		}
-	})
+func TestListVaults_FailsWhenTheContextEnds(t *testing.T) {
+	t.Parallel()
+	r := newRig()
+	r.host.vaults = []domain.Vault{{ID: "v1", Name: "A"}}
+	r.state.links["v1"] = vaultlink.Link{RemoteVaultID: "0102"}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	r.state.linkErrs["v1"] = ctx.Err()
 
-	t.Run("pending", func(t *testing.T) {
-		t.Parallel()
-		r := newRig()
-		r.host.vaults = []domain.Vault{{ID: "v1", Name: "A"}}
-		r.state.links["v1"] = vaultlink.Link{RemoteVaultID: "0102"}
-		r.deps.Pending = &fakePausedStore{readErr: boom}
-		if _, err := NewListVaults(r.deps).Execute(t.Context()); !errors.Is(err, boom) {
-			t.Errorf("ReadPending err = %v, want boom", err)
-		}
-	})
+	if _, err := NewListVaults(r.deps).Execute(ctx); !errors.Is(err, context.Canceled) {
+		t.Errorf("Execute = %v, want %v", err, context.Canceled)
+	}
 }
 
 func TestListVaults_GetProgressCountsOnDemandSyncedPendingAndSyncing(t *testing.T) {
@@ -254,13 +251,22 @@ func TestListVaults_GetProgressCountsOnDemandSyncedPendingAndSyncing(t *testing.
 		t.Errorf("idle progress = %+v, want Syncing=false PendingFiles=0 TotalBytes=0", idle)
 	}
 
-	r.locker.locked[id] = true
-	locked, err := NewListVaults(r.deps).getProgress(t.Context(), id)
+	r.moves.moved[id], r.moves.pending[id] = 10, 30
+	moving, err := NewListVaults(r.deps).getProgress(t.Context(), id)
 	if err != nil {
-		t.Fatalf("getProgress locked: %v", err)
+		t.Fatalf("getProgress moving: %v", err)
 	}
-	if !locked.Syncing {
-		t.Error("locked progress.Syncing = false, want true")
+	if !moving.Syncing || moving.SyncedBytes != 10 || moving.TotalBytes != 30 {
+		t.Errorf("progress while bytes move = %+v, want Syncing=true SyncedBytes=10 TotalBytes=30", moving)
+	}
+
+	r.moves.moved[id] = 30
+	moved, err := NewListVaults(r.deps).getProgress(t.Context(), id)
+	if err != nil {
+		t.Fatalf("getProgress moved: %v", err)
+	}
+	if moved.Syncing {
+		t.Errorf("progress once every byte moved = %+v, want Syncing=false", moved)
 	}
 }
 
@@ -304,57 +310,4 @@ func TestListVaults_GetProgressErrorPaths(t *testing.T) {
 			t.Errorf("ReadUploads err = %v, want boom", err)
 		}
 	})
-}
-
-func TestListVaults_SetCloudTotals(t *testing.T) {
-	t.Parallel()
-	idA := []byte{0x01, 0x02}
-	idB := []byte{0x03, 0x04}
-	idC := []byte{0x05, 0x06}
-	hexA := hex.EncodeToString(idA)
-	hexB := hex.EncodeToString(idB)
-	hexC := hex.EncodeToString(idC)
-
-	nilCloud := NewListVaults(Deps{Cloud: nil})
-	listed := []Vault{{RemoteID: hexA, Progress: domaintransfer.Progress{Syncing: true, TotalBytes: 100}}}
-	nilCloud.setCloudTotals(t.Context(), listed)
-	if listed[0].Progress.TotalBytes != 100 {
-		t.Errorf("nil cloud modified TotalBytes = %d, want 100", listed[0].Progress.TotalBytes)
-	}
-
-	cl := &fakeCloudVaults{usage: []vaultlink.VaultUsage{{VaultID: idA, UsedBytes: 500}}}
-	vl := NewListVaults(Deps{Cloud: cl})
-	noSync := []Vault{
-		{RemoteID: "", Progress: domaintransfer.Progress{Syncing: true, TotalBytes: 100}},
-		{RemoteID: hexA, Progress: domaintransfer.Progress{Syncing: false, TotalBytes: 100}},
-	}
-	vl.setCloudTotals(t.Context(), noSync)
-	if cl.usageCall != 0 || noSync[0].Progress.TotalBytes != 100 || noSync[1].Progress.TotalBytes != 100 {
-		t.Errorf("noSync usageCall=%d totals=%+v, want 0 calls and unchanged totals", cl.usageCall, noSync)
-	}
-
-	cl.err = errors.New("usage unavailable")
-	errCase := []Vault{{RemoteID: hexA, Progress: domaintransfer.Progress{Syncing: true, TotalBytes: 100}}}
-	vl.setCloudTotals(t.Context(), errCase)
-	if cl.usageCall != 1 || errCase[0].Progress.TotalBytes != 100 {
-		t.Errorf("errCase usageCall=%d total=%d, want 1 call and TotalBytes=100", cl.usageCall, errCase[0].Progress.TotalBytes)
-	}
-	cl.err = nil
-
-	cl.usage = []vaultlink.VaultUsage{
-		{VaultID: idA, UsedBytes: 500},
-		{VaultID: idB, UsedBytes: 400},
-		{VaultID: idC, UsedBytes: 800},
-	}
-	mixed := []Vault{
-		{RemoteID: hexA, Progress: domaintransfer.Progress{Syncing: true, TotalBytes: 100}},
-		{RemoteID: hexB, Progress: domaintransfer.Progress{Syncing: true, TotalBytes: 900}},
-		{RemoteID: hexC, Progress: domaintransfer.Progress{Syncing: false, TotalBytes: 100}},
-		{RemoteID: "", Progress: domaintransfer.Progress{Syncing: true, TotalBytes: 100}},
-	}
-	vl.setCloudTotals(t.Context(), mixed)
-	if mixed[0].Progress.TotalBytes != 500 || mixed[1].Progress.TotalBytes != 900 || mixed[2].Progress.TotalBytes != 100 || mixed[3].Progress.TotalBytes != 100 {
-		t.Errorf("mixed totals = [%d %d %d %d], want [500 900 100 100]",
-			mixed[0].Progress.TotalBytes, mixed[1].Progress.TotalBytes, mixed[2].Progress.TotalBytes, mixed[3].Progress.TotalBytes)
-	}
 }

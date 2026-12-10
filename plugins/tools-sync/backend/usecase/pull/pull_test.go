@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
@@ -22,6 +23,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/commit"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/report"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
 )
 
@@ -191,8 +193,11 @@ func TestPullChanges_RejectsABlobThatDiffersFromItsHash(t *testing.T) {
 
 	_, err := p.b.PullDeps().NewPullChanges(p.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
 
-	if !errors.Is(err, pull.ErrCorruptBlob) {
-		t.Errorf("error = %v, want ErrCorruptBlob", err)
+	if err != nil {
+		t.Errorf("error = %v, want the pull to finish with the file held", err)
+	}
+	if !p.b.HasItemKey(healthkey.Create(report.KeyDownloadFailed, target)) {
+		t.Errorf("health items = %+v, want the item of the file that could not be downloaded", p.b.Health.List())
 	}
 	if _, ok := p.b.ReadNote(target, "Shopping list.md"); ok {
 		t.Error("a note was written from a damaged blob")
@@ -249,17 +254,16 @@ func TestPullChanges_ReportsSameWhenTheServerAnnouncedNoRestore(t *testing.T) {
 	}
 }
 
-type missingFirstBlob struct {
-	ports.BlobReader
-	calls int
+type missingBlob struct {
+	ports.PageBlobs
+	missing []byte
 }
 
-func (b *missingFirstBlob) GetBlob(ctx context.Context, vaultID, blobID []byte) ([]byte, error) {
-	b.calls++
-	if b.calls == 1 {
+func (b missingBlob) GetBlob(ctx context.Context, vaultID, blobID []byte) ([]byte, error) {
+	if bytes.Equal(blobID, b.missing) {
 		return nil, transfer.ErrBlobMissing
 	}
-	return b.BlobReader.GetBlob(ctx, vaultID, blobID)
+	return b.PageBlobs.GetBlob(ctx, vaultID, blobID)
 }
 
 type powerLossHost struct{ ports.Host }
@@ -292,11 +296,11 @@ func TestPullChanges_AppliesTheOtherNotesWhenOneBlobIsMissing(t *testing.T) {
 	p.push(t, "Plan.md", "tea", nil)
 	p.push(t, "Shopping list.md", "milk", nil)
 	deps := p.b.PullDeps()
-	deps.Blobs = &missingFirstBlob{BlobReader: deps.Blobs}
+	deps.Blobs = missingBlob{PageBlobs: deps.Blobs, missing: p.a.ReadChanges(t, p.vault.ID)[0].GetRevision().GetBlobId()}
 
 	_, err := deps.NewPullChanges(p.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
-	if err == nil {
-		t.Fatal("pull reported no error for a missing blob")
+	if err != nil || !p.b.HasItemKey(healthkey.Create(report.KeyDownloadFailed, target)) {
+		t.Fatalf("pull = %v, want it finished with the missing blob shown", err)
 	}
 	if text, _ := p.b.ReadNote(target, "Shopping list.md"); text != "milk" {
 		t.Errorf("note after the failure = %q, want milk from the healthy revision", text)
@@ -400,5 +404,32 @@ func TestPullChanges_AppliesNothingWhenTheHeadOfTheServerIsBelowThePosition(t *t
 	}
 	if _, ok := p.b.ReadNote(target, "Plan.md"); ok {
 		t.Error("a note of a server that went back was applied")
+	}
+}
+
+type countedRecordWrites struct {
+	pull.State
+	writes int
+}
+
+func (s *countedRecordWrites) WriteRecords(ctx context.Context, id domain.VaultID, records []transfer.FileRecord) error {
+	s.writes++
+	return s.State.WriteRecords(ctx, id, records)
+}
+
+func TestPullChanges_WritesNoRecordsWhenTheServerHasNothingNew(t *testing.T) {
+	p := newPair(t)
+	p.push(t, "Shopping list.md", "milk", nil)
+	p.pull(t, trustAll)
+	deps := p.b.PullDeps()
+	state := &countedRecordWrites{State: deps.State, writes: 0}
+	deps.State = state
+
+	if _, err := deps.NewPullChanges(p.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll}); err != nil {
+		t.Fatalf("pull = %v", err)
+	}
+
+	if state.writes != 0 {
+		t.Errorf("records written %d times, want none for a pull that brought nothing", state.writes)
 	}
 }

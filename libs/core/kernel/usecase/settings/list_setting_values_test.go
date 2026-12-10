@@ -12,13 +12,14 @@ import (
 func key(path ...string) string { return settingsdomain.JoinPath(path) }
 
 // A setting holds the stored value, else the default its plugin declares; a plugin with no stored
-// flag is enabled; the connections section joins the app settings.
+// flag is enabled; a plugin that asked to be kept lists it; the connections section joins the app settings.
 func TestListSettingValuesListsTheValueInForceOfEverySetting(t *testing.T) {
 	file := &memoryFile{current: stored{
 		values: map[string]any{
 			"app.appearance.theme":    "preset:night",
 			"org.example.scans.depth": 4.0,
 			"org.example.off.enabled": false,
+			"org.example.off.kept":    true,
 		},
 		connections: `[{"id":"c"}]`,
 	}}
@@ -36,6 +37,7 @@ func TestListSettingValuesListsTheValueInForceOfEverySetting(t *testing.T) {
 		key("org.example.scans", "mode"):    `"fast"`,
 		key("org.example.scans", "enabled"): `true`,
 		key("org.example.off", "enabled"):   `false`,
+		key("org.example.off", "kept"):      `true`,
 		key("connections"):                  `[{"id":"c"}]`,
 	}
 	if err != nil || len(got) != len(want) {

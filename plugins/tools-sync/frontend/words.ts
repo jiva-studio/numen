@@ -20,8 +20,10 @@ export const WORDS = {
   syncingLabel: 'Syncing…',
   statusSyncing: 'Syncing',
   statusPaused: 'Paused',
+  statusNotSyncing: 'Not syncing',
+  notSyncingDetail: (reason: string): string => `Not syncing: ${reason}`,
   syncProgress: (synced: string, total: string): string => `${synced} of ${total}`,
-  syncingPercent: (percent: number): string => `Syncing ${percent}%`,
+  cloudNotListed: (reason: string): string => `The cloud vaults could not be listed: ${reason}`,
   syncProgressName: 'Sync progress',
   syncingDetail: 'Synchronizing vault…',
   syncedLabel: 'Synced',
@@ -151,6 +153,10 @@ export const WORDS = {
   noPlans: 'The sync server sells no plans.',
   plansNotLoaded: (reason: string): string => `The plans could not be loaded: ${reason}`,
   serverAway: 'The sync server is not available.',
+  subscriptionNotRead: (reason: string): string =>
+    reason === ''
+      ? 'The subscription could not be read.'
+      : `The subscription could not be read: ${reason}`,
   openSettings: 'Open the settings',
   paymentNotSeen: 'The payment is not seen yet. Open this page again after you pay.',
   vaultsTitle: 'Synced vaults',
@@ -178,6 +184,7 @@ export const WORDS = {
   createIdentity: 'Create identity',
   statusWaiting: 'Connecting…',
   statusProblem: 'Needs attention',
+  stateUnreadable: 'The sync state of this vault could not be read',
   lastSync: (when: string): string => `Last sync ${when}`,
   justNow: 'just now',
   minutesAgo: (count: number): string => (count === 1 ? 'a minute ago' : `${count} minutes ago`),
@@ -213,6 +220,7 @@ export const WORDS = {
   removeFilesQuestion: (name: string): string => `Remove the files of ${name}?`,
   keepFiles: 'Keep the files',
   syncVault: 'Sync this vault',
+  syncVaultHint: 'Click to sync this vault',
   syncVaultTitle: (name: string): string => `Sync ${name}`,
   syncVaultText: (name: string): string =>
     `Your cloud holds the vault ${name}. Use it or send this one.`,

@@ -19,13 +19,17 @@ import (
 const (
 	cursorFile = "feed.json"
 	settleTime = 10 * time.Second
+	// unreadableRetry is how long after a scan that could not read a file Settle is notified to read it again.
+	unreadableRetry = time.Minute
 )
 
-// Deps are what the use case needs.
+// Deps are what the use case needs. Settle is notified at the time a change it leaves for later is old enough to send,
+// by the rule of note.FileSnapshot.IsSettled, and a minute after a scan that could not read a changed file; it may be nil.
 type Deps struct {
-	Host  ports.Host
-	State ports.Sightings
-	Clock ports.Clock
+	Host   ports.Host
+	State  ports.Sightings
+	Clock  ports.Clock
+	Settle ports.SettleWaker
 }
 
 // ScanLocalChanges follows the file change feed of a vault and lists the notes that are not what their base says.
@@ -106,6 +110,7 @@ func (u *ScanLocalChanges) list(ctx context.Context, files ports.Files, seen map
 	for _, path := range paths {
 		change, err := u.scanFile(ctx, files, path, seen, in)
 		if errors.Is(err, errUnreadable) {
+			wakeAt(u.deps.Settle, in.VaultID, u.deps.Clock.Now().Add(unreadableRetry))
 			continue
 		}
 		if err != nil {
@@ -138,10 +143,28 @@ func (u *ScanLocalChanges) scanFile(ctx context.Context, files ports.Files, path
 	}
 	now := u.deps.Clock.Now()
 	seen[path] = updateSnapshot(seen[path], stat, now)
-	if stat.Hash == in.Bases[path] || (!in.IsSettlingListed && !seen[path].IsSettled(now, settleTime)) {
+	if stat.Hash == in.Bases[path] {
+		return nil, nil
+	}
+	if !in.IsSettlingListed && !seen[path].IsSettled(now, settleTime) {
+		wakeAt(u.deps.Settle, in.VaultID, getSettledAt(seen[path], now))
 		return nil, nil
 	}
 	return &transfer.Change{Path: path, Hash: stat.Hash, Size: stat.Size, ModifiedAt: stat.ModTime.UnixNano()}, nil
+}
+
+func getSettledAt(snapshot note.FileSnapshot, now time.Time) time.Time {
+	at := time.Unix(0, snapshot.ModifiedAt)
+	if at.After(now) {
+		at = time.Unix(0, snapshot.SeenAt)
+	}
+	return at.Add(settleTime)
+}
+
+func wakeAt(settle ports.SettleWaker, id domain.VaultID, at time.Time) {
+	if settle != nil {
+		settle.WakeAt(id, at)
+	}
 }
 
 func updateSnapshot(before note.FileSnapshot, stat domain.FileStat, now time.Time) note.FileSnapshot {

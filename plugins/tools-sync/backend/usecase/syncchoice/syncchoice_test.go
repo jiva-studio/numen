@@ -3,6 +3,7 @@ package syncchoice_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -238,4 +239,116 @@ func TestGetChoice_ChecksIdentityChoiceAndLinkedVaults(t *testing.T) {
 			t.Fatalf("got (%v, %v), want (false, boom)", got, err)
 		}
 	})
+}
+
+func TestChoose_WakesNothingWhenTheChoiceIsMadeAlready(t *testing.T) {
+	choice := &stubChoice{chosen: map[string]bool{"acct-1": true}}
+	wakes := 0
+	uc := syncchoice.NewChoose(syncchoice.Deps{
+		Identity: stubIdentity{id: session.Identity{AccountFingerprint: "acct-1"}},
+		Choice:   choice,
+		Wake:     func() { wakes++ },
+	})
+
+	for range 3 {
+		if err := uc.Execute(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if wakes != 0 {
+		t.Errorf("Wake was called %d times for a choice made already, want none", wakes)
+	}
+	if choice.chosenAcct != "" {
+		t.Errorf("the choice was written again for %q, want no write", choice.chosenAcct)
+	}
+}
+
+func TestChoose_ReturnsTheErrorOfReadingTheChoice(t *testing.T) {
+	boom := errors.New("boom")
+	woke := false
+	err := syncchoice.NewChoose(syncchoice.Deps{
+		Identity: stubIdentity{id: session.Identity{AccountFingerprint: "acct-1"}},
+		Choice:   &stubChoice{isChosenEr: boom},
+		Wake:     func() { woke = true },
+	}).Execute(t.Context())
+
+	if !errors.Is(err, boom) || woke {
+		t.Errorf("Execute = %v and woke = %v, want boom and no wake", err, woke)
+	}
+}
+
+type recordedKeeper struct {
+	keeps []bool
+	err   error
+}
+
+func (k *recordedKeeper) Keep(_ context.Context, keep bool) error {
+	if k.err != nil {
+		return k.err
+	}
+	k.keeps = append(k.keeps, keep)
+	return nil
+}
+
+func TestGetChoice_TellsTheKeeperEachAnswerThatChanged(t *testing.T) {
+	choice, keeper := &stubChoice{}, &recordedKeeper{}
+	identity := stubIdentity{id: session.Identity{AccountFingerprint: "acct-1"}}
+	get := syncchoice.NewGetChoice(syncchoice.GetDeps{Identity: identity, Choice: choice, Keeper: keeper})
+	choose := syncchoice.NewChoose(syncchoice.Deps{Identity: identity, Choice: choice})
+
+	read := func() {
+		t.Helper()
+		if _, err := get.Execute(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read()
+	read()
+	if err := choose.Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	read()
+	read()
+	if err := choice.Clear(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+	read()
+
+	if want := []bool{false, true, false}; !slices.Equal(keeper.keeps, want) {
+		t.Errorf("keeps = %v, want %v", keeper.keeps, want)
+	}
+}
+
+func TestGetChoice_TellsTheKeeperAgainAfterACallThatFailed(t *testing.T) {
+	keeper := &recordedKeeper{err: errors.New("host away")}
+	var warned []error
+	get := syncchoice.NewGetChoice(syncchoice.GetDeps{
+		Identity: stubIdentity{id: session.Identity{AccountFingerprint: "acct-1"}}, Choice: &stubChoice{}, Keeper: keeper,
+		Warn: func(_ string, err error) { warned = append(warned, err) },
+	})
+
+	if _, err := get.Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	keeper.err = nil
+	if _, err := get.Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Equal(keeper.keeps, []bool{false}) || len(warned) != 1 {
+		t.Errorf("keeps = %v, warned = %v, want the answer told once after the failure was warned", keeper.keeps, warned)
+	}
+}
+
+func TestGetChoice_TellsTheKeeperNothingWithoutAnIdentity(t *testing.T) {
+	keeper := &recordedKeeper{}
+	get := syncchoice.NewGetChoice(syncchoice.GetDeps{Identity: stubIdentity{err: session.ErrNoIdentity}, Choice: &stubChoice{}, Keeper: keeper})
+
+	if _, err := get.Execute(t.Context()); !errors.Is(err, session.ErrNoIdentity) {
+		t.Fatalf("error = %v, want ErrNoIdentity", err)
+	}
+	if len(keeper.keeps) != 0 {
+		t.Errorf("keeps = %v, want none", keeper.keeps)
+	}
 }

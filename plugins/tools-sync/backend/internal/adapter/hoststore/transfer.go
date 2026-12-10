@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore/uploadrecord"
 )
 
 type fileRecord struct {
@@ -19,6 +20,7 @@ type fileRecord struct {
 	BlobSize   uint64 `json:"blobSize"`
 	SealedKey  []byte `json:"revKey"`
 	Version    uint64 `json:"version"`
+	SentHash   string `json:"sentHash,omitempty"`
 }
 
 type recordsDocument struct {
@@ -26,21 +28,21 @@ type recordsDocument struct {
 }
 
 type uploadRecord struct {
-	Version         int    `json:"version,omitempty"`
-	FileID          []byte `json:"fileId"`
-	Path            string `json:"path"`
-	PlainSize       int64  `json:"plainSize"`
-	PlainHash       string `json:"plainHash"`
-	MTime           int64  `json:"mtime"`
-	ParentRev       []byte `json:"parentRev"`
-	BlobID          []byte `json:"blobId"`
-	PartSize        int64  `json:"partSize"`
-	PartCount       int    `json:"partCount"`
-	StoredSize      int64  `json:"storedSize"`
-	Salt            []byte `json:"salt"`
-	SealedKey       []byte `json:"sealedKey"`
-	PartsDone       int    `json:"partsDone"`
-	StoredHashState []byte `json:"storedHashState"`
+	Version    int                 `json:"version,omitempty"`
+	FileID     []byte              `json:"fileId"`
+	Path       string              `json:"path"`
+	PlainSize  int64               `json:"plainSize"`
+	PlainHash  string              `json:"plainHash"`
+	MTime      int64               `json:"mtime"`
+	ParentRev  []byte              `json:"parentRev"`
+	BlobID     []byte              `json:"blobId"`
+	PartSize   int64               `json:"partSize"`
+	PartCount  int                 `json:"partCount"`
+	StoredSize int64               `json:"storedSize"`
+	Salt       []byte              `json:"salt"`
+	SealedKey  []byte              `json:"sealedKey"`
+	PartsDone  int                 `json:"partsDone"`
+	Hashes     uploadrecord.Hashes `json:"hashes"`
 }
 
 type downloadRecord struct {
@@ -63,23 +65,24 @@ type removalRecord struct {
 }
 
 type pausedRecord struct {
+	ID        string          `json:"id"`
 	Direction string          `json:"direction"`
 	Files     []removalRecord `json:"files"`
 	Tracked   int             `json:"tracked"`
 	CreatedAt time.Time       `json:"createdAt"`
+	Answer    *answerRecord   `json:"answer"`
 }
 
-type approvalRecord struct {
-	Direction string          `json:"direction"`
-	Choice    string          `json:"choice"`
-	Files     []removalRecord `json:"files"`
-	GivenAt   time.Time       `json:"givenAt"`
+type answerRecord struct {
+	Choice  string    `json:"choice"`
+	GivenAt time.Time `json:"givenAt"`
 }
 
 func toFileRecord(record transfer.FileRecord) fileRecord {
 	return fileRecord{
 		FileID: record.FileID, Path: record.Path, BaseHash: record.BaseHash, HeadRev: record.HeadRev, Size: record.Size, ModifiedAt: record.ModifiedAt,
 		Kind: record.Kind, BlobID: record.BlobID, BlobHash: record.BlobHash, BlobSize: record.BlobSize, SealedKey: record.SealedKey, Version: record.Version,
+		SentHash: record.SentHash,
 	}
 }
 
@@ -87,6 +90,7 @@ func fromFileRecord(record fileRecord) transfer.FileRecord {
 	return transfer.FileRecord{
 		FileID: record.FileID, Path: record.Path, BaseHash: record.BaseHash, HeadRev: record.HeadRev, Size: record.Size, ModifiedAt: record.ModifiedAt,
 		Kind: record.Kind, BlobID: record.BlobID, BlobHash: record.BlobHash, BlobSize: record.BlobSize, SealedKey: record.SealedKey, Version: record.Version,
+		SentHash: record.SentHash,
 	}
 }
 
@@ -94,7 +98,8 @@ func toUploadRecord(entry transfer.UploadEntry) uploadRecord {
 	return uploadRecord{
 		Version: entry.Version, FileID: entry.FileID, Path: entry.Path, PlainSize: entry.PlainSize, PlainHash: entry.PlainHash, MTime: entry.MTime,
 		ParentRev: entry.ParentRev, BlobID: entry.BlobID, PartSize: entry.PartSize, PartCount: entry.PartCount, StoredSize: entry.StoredSize, Salt: entry.Salt,
-		SealedKey: entry.SealedKey, PartsDone: entry.PartsDone, StoredHashState: entry.StoredHashState,
+		SealedKey: entry.SealedKey, PartsDone: entry.PartsDone,
+		Hashes: uploadrecord.NewHashes(entry),
 	}
 }
 
@@ -102,7 +107,8 @@ func fromUploadRecord(record uploadRecord) transfer.UploadEntry {
 	return transfer.UploadEntry{
 		Version: record.Version, FileID: record.FileID, Path: record.Path, PlainSize: record.PlainSize, PlainHash: record.PlainHash, MTime: record.MTime,
 		ParentRev: record.ParentRev, BlobID: record.BlobID, PartSize: record.PartSize, PartCount: record.PartCount, StoredSize: record.StoredSize, Salt: record.Salt,
-		SealedKey: record.SealedKey, PartsDone: record.PartsDone, StoredHashState: record.StoredHashState,
+		SealedKey: record.SealedKey, PartsDone: record.PartsDone, StoredHashState: record.Hashes.Stored,
+		Plain: record.Hashes.GetPlainProgress(),
 	}
 }
 
@@ -129,25 +135,23 @@ func fromRemovalRecord(record removalRecord) transfer.Removal {
 }
 
 func toPausedRecord(paused transfer.PausedRemovals) pausedRecord {
+	var answer *answerRecord
+	if paused.Answer != nil {
+		answer = &answerRecord{Choice: string(paused.Answer.Choice), GivenAt: paused.Answer.GivenAt}
+	}
 	return pausedRecord{
-		Direction: string(paused.Direction), Files: mapSlice(paused.Files, toRemovalRecord), Tracked: paused.Tracked, CreatedAt: paused.CreatedAt,
+		ID: paused.ID, Direction: string(paused.Direction), Files: mapSlice(paused.Files, toRemovalRecord), Tracked: paused.Tracked, CreatedAt: paused.CreatedAt,
+		Answer: answer,
 	}
 }
 
 func fromPausedRecord(record pausedRecord) transfer.PausedRemovals {
+	var answer *transfer.Answer
+	if record.Answer != nil {
+		answer = &transfer.Answer{Choice: transfer.Choice(record.Answer.Choice), GivenAt: record.Answer.GivenAt}
+	}
 	return transfer.PausedRemovals{
-		Direction: transfer.Direction(record.Direction), Files: mapSlice(record.Files, fromRemovalRecord), Tracked: record.Tracked, CreatedAt: record.CreatedAt,
-	}
-}
-
-func toApprovalRecord(approval transfer.Approval) approvalRecord {
-	return approvalRecord{
-		Direction: string(approval.Direction), Choice: string(approval.Choice), Files: mapSlice(approval.Files, toRemovalRecord), GivenAt: approval.GivenAt,
-	}
-}
-
-func fromApprovalRecord(record approvalRecord) transfer.Approval {
-	return transfer.Approval{
-		Direction: transfer.Direction(record.Direction), Choice: transfer.Choice(record.Choice), Files: mapSlice(record.Files, fromRemovalRecord), GivenAt: record.GivenAt,
+		ID: record.ID, Direction: transfer.Direction(record.Direction), Files: mapSlice(record.Files, fromRemovalRecord), Tracked: record.Tracked,
+		CreatedAt: record.CreatedAt, Answer: answer,
 	}
 }

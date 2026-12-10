@@ -20,7 +20,7 @@ import (
 // ErrFileChanged means the file changed while it was read; the pass tries it again later.
 var ErrFileChanged = errors.New("the file changed while it was sent")
 
-// Deps are what the use case needs.
+// Deps are what the use case needs. Sent, which counts the bytes sent for the progress of the vault, may be nil.
 type Deps struct {
 	Uploads ports.Uploads
 	Cipher  ports.BlobEncoder
@@ -29,6 +29,7 @@ type Deps struct {
 	Host    ports.Host
 	Random  io.Reader
 	Digests ports.Digests
+	Sent    ports.TransferProgress
 }
 
 // UploadFile sends one file.
@@ -41,6 +42,10 @@ func NewUploadFile(deps Deps) *UploadFile { return &UploadFile{deps: deps} }
 func (u *UploadFile) Execute(ctx context.Context, in transfer.UploadInput) (transfer.UploadResult, error) {
 	return (&run{deps: u.deps, in: in, plain: nil}).execute(ctx)
 }
+
+// AddSentBytes counts bytes a pass over the vault sent in other bodies, such as those of a batch of small files, for
+// the progress of the vault.
+func (u *UploadFile) AddSentBytes(vault domain.VaultID, n int64) { u.deps.addSentBytes(vault, n) }
 
 // FindNewFileID returns the id of a file never committed whose upload to the path is kept, or nil when there is none,
 // so that a new file keeps one id, and one reservation, over every attempt to send it.

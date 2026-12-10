@@ -15,6 +15,7 @@ import { REQUIREMENT_UNMET } from '../api/call'
 import { getErrorMessage, isServerAway } from './serverFailure'
 
 const REFRESH_MS = 2000
+const MAX_RETRY_MS = 60_000
 
 export interface ReceivedRow {
   readonly vaultId: string
@@ -89,21 +90,59 @@ export interface SharesViewOptions {
   readonly timer?: Timer
 }
 
-/** What the page "Shared folders" holds: the folders this identity shares with their devices, and the folders shared with it. */
+function createRemovalGuard() {
+  const running = new Set<string>()
+  return async (row: GivenRow, device: DeviceRow, work: () => Promise<void>): Promise<void> => {
+    const key = `${row.vaultId}\n${row.folder}\n${device.fingerprint}`
+    if (running.has(key)) return
+    running.add(key)
+    try {
+      await work()
+    } finally {
+      running.delete(key)
+    }
+  }
+}
+
+function createLeave(leave: (row: ReceivedRow) => Promise<void>) {
+  const pendingLeave = ref<ReceivedRow | null>(null)
+  return {
+    pendingLeave,
+    askLeave: (row: ReceivedRow): void => {
+      pendingLeave.value = row
+    },
+    cancelLeave: (): void => {
+      pendingLeave.value = null
+    },
+    confirmLeave: (): Promise<void> => {
+      const row = pendingLeave.value
+      pendingLeave.value = null
+      return row === null ? Promise.resolve() : leave(row)
+    },
+  }
+}
+
+/**
+ * What the page "Shared folders" holds: the folders this identity shares with their devices, and the folders shared with
+ * it. A removal of a device asked while the same removal runs does nothing.
+ */
 export function createSharesView(options: SharesViewOptions) {
   const { given, received } = options
   const gives = ref<readonly GivenRow[]>([])
   const receives = ref<readonly ReceivedRow[]>([])
   const error = ref('')
   const loadFailure = ref<LoadFailure | null>(null)
-  const pendingLeave = ref<ReceivedRow | null>(null)
+  const refreshMs = options.refreshMs ?? REFRESH_MS
+  let failedReads = 0
+  const runRemoval = createRemovalGuard()
   const poller = createPoller({
     timer: options.timer ?? GLOBAL_TIMER,
-    delayMs: options.refreshMs ?? REFRESH_MS,
+    delayMs: () => Math.min(refreshMs * 2 ** failedReads, MAX_RETRY_MS),
     onFail: fail,
   })
 
   if (getCurrentScope() !== undefined) onScopeDispose(poller.stop)
+  let latest = 0
 
   function fail(failure: unknown): void {
     error.value = isServerAway(failure)
@@ -112,18 +151,24 @@ export function createSharesView(options: SharesViewOptions) {
   }
 
   async function load(): Promise<void> {
+    const turn = ++latest
     try {
       const [shared, taken] = await Promise.all([given.listShares(), received.listReceived()])
+      if (turn !== latest) return
       gives.value = shared.map(getGivenRow)
       receives.value = taken.map(getReceivedRow)
       error.value = ''
       loadFailure.value = null
+      failedReads = 0
       const isBusy =
         shared.some((one) => one.state === 'creating') ||
         taken.some((one) => one.state === 'receiving')
       if (isBusy) poller.runAgain(load)
     } catch (failure) {
+      if (turn !== latest) return
       loadFailure.value = getLoadFailure(failure)
+      failedReads += 1
+      poller.runAgain(load)
     }
   }
 
@@ -144,28 +189,18 @@ export function createSharesView(options: SharesViewOptions) {
     load,
     fail,
     removeAccess: (row: GivenRow, device: DeviceRow): Promise<void> =>
-      change(() =>
-        given.removeReader({
-          vaultId: row.vaultId,
-          folder: row.folder,
-          fingerprint: device.fingerprint,
-        }),
+      runRemoval(row, device, () =>
+        change(() =>
+          given.removeReader({
+            vaultId: row.vaultId,
+            folder: row.folder,
+            fingerprint: device.fingerprint,
+          }),
+        ),
       ),
     stopSharing: (row: GivenRow): Promise<void> =>
       change(() => given.stopShare({ vaultId: row.vaultId, folder: row.folder })),
-    pendingLeave,
-    askLeave: (row: ReceivedRow): void => {
-      pendingLeave.value = row
-    },
-    cancelLeave: (): void => {
-      pendingLeave.value = null
-    },
-    confirmLeave: (): Promise<void> => {
-      const row = pendingLeave.value
-      pendingLeave.value = null
-      if (row === null) return Promise.resolve()
-      return change(() => received.leaveShare({ vaultId: row.vaultId }))
-    },
+    ...createLeave((row) => change(() => received.leaveShare({ vaultId: row.vaultId }))),
     stop: poller.stop,
   })
 }

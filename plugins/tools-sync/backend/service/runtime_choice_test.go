@@ -18,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health/healthtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/process/processtest"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
@@ -88,6 +89,7 @@ func newEmptyHost(t *testing.T) hostcall.Endpoint {
 type computer struct {
 	identity *accounttest.Fake
 	health   *healthtest.Host
+	process  *processtest.Host
 	parts    parts
 }
 
@@ -100,6 +102,7 @@ func newComputerOf(t *testing.T, fake *accounttest.Fake, hostEndpoint hostcall.E
 	t.Helper()
 	t.Setenv(cache.EnvDataDir, t.TempDir())
 	healthHost := healthtest.NewHost(t)
+	processHost := processtest.NewHost(t)
 	accountEndpoint, err := hostcall.ReadVars(fake.BuildVars("token"))
 	if err != nil {
 		t.Fatal(err)
@@ -111,10 +114,10 @@ func newComputerOf(t *testing.T, fake *accounttest.Fake, hostEndpoint hostcall.E
 	client := account.NewClient(accountEndpoint)
 	vaults := hostvault.New(host.NewHost(hostEndpoint), host.NewStoreClient(hostEndpoint), vaultnames.New())
 	return &computer{
-		identity: fake, health: healthHost,
+		identity: fake, health: healthHost, process: processHost,
 		parts: parts{
 			identity: accountadapter.New(client), client: client, health: health.NewClient(healthEndpoint), clock: clock.System{},
-			vaults: vaults, state: hoststore.New(vaults),
+			vaults: vaults, state: hoststore.New(vaults), process: processHost.NewClient(t),
 		},
 	}
 }
@@ -238,7 +241,7 @@ func TestRuntime_SignsInAfterEachActionThatChoosesNumenSync(t *testing.T) {
 			return getError(backend.Subscription.ListPlans(ctx, api.ListPlansRequest{}))
 		},
 		"the person buys a plan": func(ctx context.Context, backend *Backend) error {
-			return getError(backend.Payments.CreateCheckout(ctx, api.CreateCheckoutRequest{Plan: "prod_basic"}))
+			return getError(backend.Payments.CreateCheckout(ctx, api.CreateCheckoutRequest{Plan: "prod_basic", RequestID: "buy-basic"}))
 		},
 		"the person links a license key": func(ctx context.Context, backend *Backend) error {
 			return getError(backend.Subscription.LinkSubscription(ctx, api.LinkSubscriptionRequest{LicenseKey: "KEY-1234"}))
@@ -385,4 +388,48 @@ func logError(t *testing.T, err error) {
 	if err != nil {
 		t.Logf("the call failed: %v", err)
 	}
+}
+
+func expectKeeps(t *testing.T, d *computer, want []bool, when string) {
+	t.Helper()
+	wall := clock.System{}
+	deadline := wall.Now().Add(signInLimit)
+	for !slices.Equal(d.process.ListKeeps(), want) {
+		if wall.Now().After(deadline) {
+			t.Fatalf("%s the plugin asked the host %v whether to keep it running, want %v", when, d.process.ListKeeps(), want)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestRuntime_DoesNotAskTheHostToKeepItRunningWhileNumenSyncIsNotChosen(t *testing.T) {
+	d := newComputer(t)
+	d.start(t, newCountingServer(t))
+
+	expectKeeps(t, d, []bool{false}, "with an identity and no choice")
+	time.Sleep(quietPeriod)
+	expectKeeps(t, d, []bool{false}, "after the reads of the choice")
+}
+
+func TestRuntime_AsksTheHostToKeepItRunningOnceNumenSyncIsChosen(t *testing.T) {
+	d := newComputer(t)
+	_, backend := d.start(t, newCountingServer(t))
+	expectKeeps(t, d, []bool{false}, "before the plans opened")
+
+	logError(t, getError(backend.Subscription.ListPlans(t.Context(), api.ListPlansRequest{})))
+
+	expectKeeps(t, d, []bool{false, true}, "after the plans opened")
+}
+
+func TestRuntime_AsksTheHostToKeepItRunningAfterARestartOnceNumenSyncIsChosen(t *testing.T) {
+	d, server := newComputer(t), newCountingServer(t)
+	first, backend := d.start(t, server)
+	expectKeeps(t, d, []bool{false}, "before the plans opened")
+	logError(t, getError(backend.Subscription.ListPlans(t.Context(), api.ListPlansRequest{})))
+	expectKeeps(t, d, []bool{false, true}, "after the plans opened")
+	first.stop()
+
+	d.start(t, server)
+
+	expectKeeps(t, d, []bool{false, true, true}, "after the restart")
 }

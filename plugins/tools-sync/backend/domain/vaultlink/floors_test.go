@@ -75,3 +75,17 @@ func TestLink_DropsTheFloorsOlderThanTheRetentionAndKeepsTheNewerOnes(t *testing
 		t.Errorf("floors = %v, want %v: the removals older than the retention dropped, the newer kept", got, want)
 	}
 }
+
+func TestLink_ReportsAnExpiredFloorOnlyAfterTheRetention(t *testing.T) {
+	t.Parallel()
+	start := time.Date(2026, time.November, 23, 12, 0, 0, 0, time.UTC)
+	var link vaultlink.Link
+	link.AddRemoved(vaultlink.CreateRemovedFile(fileID(2), "Draft.md", nil, 4, start))
+
+	if link.HasExpiredFloors(start.Add(vaultlink.FloorRetention)) {
+		t.Error("a floor is expired at the last moment of the retention, want it kept")
+	}
+	if !link.HasExpiredFloors(start.Add(vaultlink.FloorRetention + time.Second)) {
+		t.Error("no floor is expired one second after the retention, want the removal to expire")
+	}
+}

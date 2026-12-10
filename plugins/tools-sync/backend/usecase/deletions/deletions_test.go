@@ -2,10 +2,12 @@ package deletions_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -181,20 +183,20 @@ func TestGuardDeletions_PausesAVaultAndDoesNotPauseAnotherVault(t *testing.T) {
 	}
 }
 
-func TestResolveDeletions_ReturnsThePendingStateAndClearsItAndTheHealthItemForEitherChoice(t *testing.T) {
+func TestResolveDeletions_KeepsTheAnswerWithThePauseAndClearsTheHealthItemForEitherChoice(t *testing.T) {
 	t.Parallel()
 
 	for _, choice := range []transfer.Choice{transfer.ChoiceRemove, transfer.ChoiceKeep} {
 		s := newSetup()
 		s.check(t, transfer.DirectionApply, 6, 10)
 
-		state, err := s.answer.Execute(t.Context(), vaultID, choice)
+		state, err := s.answer.Execute(t.Context(), vaultID, s.store.states[vaultID].ID, choice)
 
 		if err != nil || state.Direction != transfer.DirectionApply || len(state.Files) != 6 {
 			t.Errorf("%s: state = %+v, error = %v, want the pending apply of 6 files", choice, state, err)
 		}
-		if _, isPending := s.store.states[vaultID]; isPending {
-			t.Errorf("%s: the state is still pending", choice)
+		if kept := s.store.states[vaultID]; kept.Answer == nil || kept.Answer.Choice != choice || !kept.Answer.GivenAt.Equal(s.now) {
+			t.Errorf("%s: kept answer = %+v, want %s given now", choice, kept.Answer, choice)
 		}
 		if _, isShown := s.health.items[deletions.GetHealthKey(vaultID)]; isShown {
 			t.Errorf("%s: the health item is still shown", choice)
@@ -206,15 +208,60 @@ func TestResolveDeletions_RefusesAnAnswerWhereNothingIsPendingAndAChoiceItDoesNo
 	t.Parallel()
 	s := newSetup()
 
-	if _, err := s.answer.Execute(t.Context(), vaultID, transfer.ChoiceRemove); err == nil {
-		t.Error("an answer with nothing pending gave no error")
+	if _, err := s.answer.Execute(t.Context(), vaultID, "", transfer.ChoiceRemove); !errors.Is(err, deletions.ErrNothingPending) {
+		t.Errorf("error = %v, want ErrNothingPending", err)
 	}
 	s.check(t, transfer.DirectionSend, 6, 10)
-	_, err := s.answer.Execute(t.Context(), vaultID, transfer.Choice("later"))
+	_, err := s.answer.Execute(t.Context(), vaultID, s.store.states[vaultID].ID, transfer.Choice("later"))
 	if err == nil || !strings.Contains(err.Error(), "later") {
 		t.Errorf("error = %v, want the unknown choice named", err)
 	}
-	if _, isPending := s.store.states[vaultID]; !isPending {
-		t.Error("an unknown choice cleared the pending state")
+	if paused := s.store.states[vaultID]; paused.Answer != nil {
+		t.Error("an unknown choice answered the pause")
+	}
+}
+
+type namedVaults []domain.Vault
+
+func (v namedVaults) GetVaults(context.Context) ([]domain.Vault, error) { return v, nil }
+
+func TestGuardDeletions_NamesTheVaultAndOpensTheSettingsWhereThePauseIsAnswered(t *testing.T) {
+	t.Parallel()
+	store := &pendingStore{states: map[domain.VaultID]transfer.PausedRemovals{}}
+	items := &healthItems{items: map[string]health.Item{}}
+	vaults := namedVaults{{ID: "vault-2", Name: "Recipes"}, {ID: vaultID, Name: "Papers"}}
+	guard := deletions.NewGuardDeletions(deletions.Deps{Pending: store, Health: items, Clock: fixedClock{now: time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC)}, Vaults: vaults})
+
+	if _, err := guard.Execute(t.Context(), transfer.GuardInput{Vault: vaultID, Direction: transfer.DirectionSend, Candidates: removals(6), Tracked: 10}); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+
+	item := items.items[deletions.GetHealthKey(vaultID)]
+	if want := "Sync of «Papers» is paused: 6 of 10 files are removed"; item.Text != want {
+		t.Errorf("text = %q, want %q", item.Text, want)
+	}
+	if item.Action == nil || item.Action.Command != health.OpenSettings("").Command {
+		t.Errorf("action = %+v, want the settings of Numen Sync, where the pause is answered", item.Action)
+	}
+}
+
+func TestGuardDeletions_ShortensALongVaultNameToTheTextLimitOfTheHost(t *testing.T) {
+	t.Parallel()
+	store := &pendingStore{states: map[domain.VaultID]transfer.PausedRemovals{}}
+	items := &healthItems{items: map[string]health.Item{}}
+	name := strings.Repeat("Field notes of the expedition ", 3)[:80]
+	vaults := namedVaults{{ID: vaultID, Name: name}}
+	guard := deletions.NewGuardDeletions(deletions.Deps{Pending: store, Health: items, Clock: fixedClock{now: time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC)}, Vaults: vaults})
+
+	if _, err := guard.Execute(t.Context(), transfer.GuardInput{Vault: vaultID, Direction: transfer.DirectionApply, Candidates: removals(6), Tracked: 10}); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+
+	text := items.items[deletions.GetHealthKey(vaultID)].Text
+	if count := utf8.RuneCountInString(text); count != health.MaxTextLength {
+		t.Errorf("text has %d characters, want %d: %q", count, health.MaxTextLength, text)
+	}
+	if !strings.HasPrefix(text, "Sync of «Field notes") || !strings.Contains(text, "…» is paused: 6 of 10 files were removed on another computer") {
+		t.Errorf("text = %q, want the start of the name, an ellipsis and the whole sentence", text)
 	}
 }

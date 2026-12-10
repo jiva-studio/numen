@@ -25,7 +25,7 @@ func newKeepHarnessWithChoice(choice *fakeChoice) *keepHarness {
 	failures := failure.NewFailures(failure.Deps{
 		Health: h.health, Jitter: h.jitter, Report: func(_ context.Context, err error) { h.reported = append(h.reported, err) },
 	})
-	h.keep = NewKeep(Deps{SignIn: h.signIn, Failures: failures, Clock: h.clock, Chains: h.chains})
+	h.keep = NewKeep(Deps{SignIn: h.signIn, Failures: failures, Clock: h.clock, Chains: h.chains, Contact: nil})
 	return h
 }
 

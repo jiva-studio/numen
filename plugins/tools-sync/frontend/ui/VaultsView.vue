@@ -1,14 +1,16 @@
 <script setup lang="ts">
 /**
  * The card "Synced vaults" of the plugin's settings: the vaults of this device that sync, each with a calm
- * status in words. It only reads: a vault gets in the list from the file tree.
+ * status in words. It only reads: a vault gets in the list from the file tree. A device with no identity does not use
+ * Numen Sync, so the card is not drawn there.
  */
 import { computed, onMounted, onUnmounted, ref, type Ref } from 'vue'
-import { Cloud, TriangleAlert, UserRound } from '@lucide/vue'
+import { Cloud, TriangleAlert } from '@lucide/vue'
 import { Button, EmptyBlock, getCurrentDate, IslandCard, type MenuItem } from '@numen/ui'
 import type { VaultsClient } from '../api/vaults'
 import { getErrorMessage } from '../model/serverFailure'
 import type { VaultRow as CloudRow } from '../model/vaultRow'
+import type { StatusStore } from '../model/statusStore'
 import { useVaults } from '../model/vaults'
 import { WORDS as words } from '../words'
 import DeleteCloudCopyDialog from './DeleteCloudCopyDialog.vue'
@@ -25,7 +27,7 @@ const props = defineProps<{
   now?: () => Date
   getVault?: (remoteId: string) => void
   knownRowCount?: Ref<number>
-  openIdentity?: (() => void) | undefined
+  store?: Pick<StatusStore, 'change' | 'refresh'> | undefined
 }>()
 
 /* --------------------------------- State ---------------------------------- */
@@ -33,8 +35,10 @@ const model = useVaults({
   client: props.client,
   now: props.now ?? getCurrentDate,
   knownRowCount: props.knownRowCount,
+  store: props.store,
 })
-const { status, error, warning, rows, skeletonRows, pendingStop, pendingDelete } = model.state
+const { status, error, cloudProblem, hasIdentity, rows, skeletonRows, pendingStop, pendingDelete } =
+  model.state
 const {
   load,
   watch,
@@ -51,8 +55,8 @@ const DELETE_ITEM: MenuItem = { id: 'delete', text: words.deleteCloudItem, group
 const SYNC_ITEM: MenuItem = { id: 'sync', text: words.syncToDevice }
 const CLOUD_ITEMS: readonly MenuItem[] =
   props.getVault === undefined ? [DELETE_ITEM] : [SYNC_ITEM, DELETE_ITEM]
-const pendingRemoval = ref<{ id: string; name: string } | null>(null)
-const hasProblem = computed(() => error.value !== '' && status.value !== 'error')
+const pendingRemoval = ref<{ id: string; pauseId: string; name: string } | null>(null)
+const problem = computed(() => (status.value === 'error' ? '' : error.value || cloudProblem.value))
 
 /* --------------------------------- Hooks ---------------------------------- */
 let stopWatching: (() => void) | undefined
@@ -66,12 +70,12 @@ onUnmounted(() => {
 })
 
 /* -------------------------------- Handlers -------------------------------- */
-function onResolve(vaultId: string, choice: 'remove' | 'keep'): void {
-  resolveDeletions(vaultId, choice).catch(report)
+function onResolve(vaultId: string, pauseId: string, choice: 'remove' | 'keep'): void {
+  resolveDeletions(vaultId, pauseId, choice).catch(report)
 }
 
-function onAskRemove(id: string, name: string): void {
-  pendingRemoval.value = { id, name }
+function onAskRemove(id: string, pauseId: string, name: string): void {
+  pendingRemoval.value = { id, pauseId, name }
 }
 
 function onCancelRemove(): void {
@@ -81,7 +85,7 @@ function onCancelRemove(): void {
 function onConfirmRemove(): void {
   const removal = pendingRemoval.value
   pendingRemoval.value = null
-  if (removal !== null) onResolve(removal.id, 'remove')
+  if (removal !== null) onResolve(removal.id, removal.pauseId, 'remove')
 }
 
 function onChooseCloud(row: CloudRow, itemId: string): void {
@@ -101,10 +105,6 @@ function onRetry(): void {
   load().catch(report)
 }
 
-function onOpenIdentity(): void {
-  props.openIdentity?.()
-}
-
 /* --------------------------------- Helpers -------------------------------- */
 function report(failure: unknown): void {
   error.value = getErrorMessage(failure)
@@ -112,7 +112,12 @@ function report(failure: unknown): void {
 </script>
 
 <template>
-  <IslandCard class="sync-card" :title="words.vaultsTitle" :aria-label="words.vaultsTitle">
+  <IslandCard
+    v-if="hasIdentity"
+    class="sync-card"
+    :title="words.vaultsTitle"
+    :aria-label="words.vaultsTitle"
+  >
     <ul v-if="status === 'loading'" class="sync-card__list" aria-busy="true">
       <VaultRowSkeleton v-for="index in skeletonRows" :key="index" />
     </ul>
@@ -126,16 +131,11 @@ function report(failure: unknown): void {
       <Button variant="ghost" size="small" @click="onRetry">{{ words.tryAgain }}</Button>
     </EmptyBlock>
     <template v-else>
-      <p v-if="hasProblem" class="sync-card__note sync-card__note--alarm" role="alert">
-        {{ error }}
+      <p v-if="problem !== ''" class="sync-card__note sync-card__note--alarm" role="alert">
+        {{ problem }}
       </p>
-      <EmptyBlock v-if="warning !== ''" :icon="UserRound" :title="warning">
-        <Button v-if="props.openIdentity !== undefined" @click="onOpenIdentity">
-          {{ words.createIdentity }}
-        </Button>
-      </EmptyBlock>
       <EmptyBlock
-        v-else-if="rows.length === 0"
+        v-if="rows.length === 0"
         :icon="Cloud"
         :title="words.noVaultsTitle"
         :text="words.noVaultsText"
@@ -154,10 +154,14 @@ function report(failure: unknown): void {
         >
           <template #actions>
             <template v-if="row.canResolve">
-              <Button variant="outline" size="small" @click="onAskRemove(row.id, row.name)">
+              <Button
+                variant="outline"
+                size="small"
+                @click="onAskRemove(row.id, row.pauseId, row.name)"
+              >
                 {{ words.removeFiles }}
               </Button>
-              <Button variant="ghost" size="small" @click="onResolve(row.id, 'keep')">
+              <Button variant="ghost" size="small" @click="onResolve(row.id, row.pauseId, 'keep')">
                 {{ words.keepFiles }}
               </Button>
             </template>

@@ -1,11 +1,14 @@
 /** The list of vaults the title opens: its rows, its position and the effect of choosing a row. */
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
-import { measureRect, type ListItem } from '@numen/ui'
+import { measureLength, measureRect, splitLeadingEmoji, type ListItem } from '@numen/ui'
 import type { VaultsState } from '@numen/plugin-sdk'
 import { TITLE_BAR_WORDS } from '../lib/words'
 
 /** The id of the last row of the list; its NUL character keeps it apart from every vault id. */
 const CREATE_VAULT_ROW = '\u0000create-vault'
+
+/** The token of the room between the bottom of the title bar and what hangs under it. */
+const TITLE_BAR_GAP = '--numen-title-bar-gap'
 
 export interface VaultListSources {
   readonly trigger: Readonly<Ref<HTMLElement | null>>
@@ -27,6 +30,7 @@ export interface VaultList {
   readonly hasVaults: ComputedRef<boolean>
   readonly isListOpen: ComputedRef<boolean>
   readonly popup: ComputedRef<VaultListPopup>
+  readonly emojis: ComputedRef<ReadonlyMap<string, string>>
   readonly toggle: () => void
   readonly select: (id: string) => void
   readonly close: () => void
@@ -39,12 +43,21 @@ export function useVaultList(sources: VaultListSources): VaultList {
   const triggerWidth = ref(0)
   const hasVaults = computed(() => getVaults().current !== null && getVaults().vaults.length > 0)
   const isListOpen = computed(() => isOpen.value && hasVaults.value)
+  const emojis = computed<ReadonlyMap<string, string>>(
+    () =>
+      new Map(
+        [...getVaults().vaults, ...(getVaults().cloud ?? [])].flatMap(({ id, name }) => {
+          const { emoji } = splitLeadingEmoji(name)
+          return emoji === '' ? [] : [[id, emoji] as const]
+        }),
+      ),
+  )
   const popup = computed<VaultListPopup>(() => ({
     items: [
-      ...getVaults().vaults.map(({ id, name }) => ({ id, text: name })),
+      ...getVaults().vaults.map(({ id, name }) => ({ id, text: splitLeadingEmoji(name).label })),
       ...(getVaults().cloud ?? []).map(({ id, name }) => ({
         id,
-        text: name,
+        text: splitLeadingEmoji(name).label,
         group: TITLE_BAR_WORDS.cloud,
       })),
       ...(canCreate()
@@ -62,7 +75,8 @@ export function useVaultList(sources: VaultListSources): VaultList {
       return
     }
     const box = measureRect(trigger.value)
-    anchor.value = { x: box?.left ?? 0, y: box?.bottom ?? 0 }
+    const gap = trigger.value ? measureLength(trigger.value, TITLE_BAR_GAP) : 0
+    anchor.value = { x: box?.left ?? 0, y: (box?.bottom ?? 0) + gap }
     triggerWidth.value = box?.width ?? 0
     isOpen.value = true
   }
@@ -77,5 +91,5 @@ export function useVaultList(sources: VaultListSources): VaultList {
     isOpen.value = false
   }
 
-  return { hasVaults, isListOpen, popup, toggle, select, close }
+  return { hasVaults, isListOpen, popup, emojis, toggle, select, close }
 }

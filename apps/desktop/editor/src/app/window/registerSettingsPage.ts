@@ -46,6 +46,7 @@ export function registerSettingsPage(deps: SettingsPageDeps): void {
       listCatalog: api.plugins.listCatalog,
       processes: api.plugins.processes,
       readReadme: api.plugins.readReadme,
+      readAudits: api.plugins.readAudits,
       listRowOptions: api.configuration.connection.listRowOptions,
     },
     rest: foundation.rest,

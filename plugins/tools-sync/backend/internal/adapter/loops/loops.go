@@ -11,31 +11,12 @@ import (
 	"net/http"
 	"sync"
 	"time"
-
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 )
 
 const streamConnectTimeout = 10 * time.Second
 
 // Random reads the entropy of the machine.
 func NewRandom() io.Reader { return rand.Reader }
-
-// Wakes carries the vaults whose files changed to the loop that passes over them.
-type Wakes struct{ vaults chan domain.VaultID }
-
-// NewWakes returns wakes that hold up to buffer vaults.
-func NewWakes(buffer int) *Wakes { return &Wakes{vaults: make(chan domain.VaultID, buffer)} }
-
-// Wake names a vault to pass over now. A vault named while the buffer is full is dropped.
-func (w *Wakes) Wake(vault domain.VaultID) {
-	select {
-	case w.vaults <- vault:
-	default:
-	}
-}
-
-// Vaults returns the vaults named by Wake.
-func (w *Wakes) WatchVaults() <-chan domain.VaultID { return w.vaults }
 
 // Start builds the session over address: the value its callers use, and the loops that run until ctx ends.
 type Start[T any] func(ctx context.Context, address string) (T, map[string]func(context.Context) error)
@@ -132,7 +113,8 @@ func report(ctx context.Context, name string, err error) {
 }
 
 // NewStreamHTTP returns the client of a long response: it has no Timeout, which would end the read of the body,
-// and ends an open whose headers do not come within headerTimeout.
+// and ends an open whose headers do not come within headerTimeout. A connection left idle closes after headerTimeout too,
+// so the clients of the streams a reload replaced hold none.
 func NewStreamHTTP(headerTimeout time.Duration) *http.Client {
 	dialer := &net.Dialer{Timeout: streamConnectTimeout}
 	return &http.Client{Transport: &http.Transport{
@@ -141,13 +123,6 @@ func NewStreamHTTP(headerTimeout time.Duration) *http.Client {
 		ForceAttemptHTTP2:     true,
 		TLSHandshakeTimeout:   streamConnectTimeout,
 		ResponseHeaderTimeout: headerTimeout,
+		IdleConnTimeout:       headerTimeout,
 	}}
-}
-
-// IdleStream is the stream of a server that sends no hints: it holds until the sync stops.
-type IdleStream struct{}
-
-func (IdleStream) Watch(ctx context.Context, _ func(domain.VaultID)) error {
-	<-ctx.Done()
-	return ctx.Err()
 }

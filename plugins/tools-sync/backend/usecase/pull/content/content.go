@@ -3,6 +3,7 @@
 package content
 
 import (
+	"bytes"
 	"context"
 	"errors"
 
@@ -79,7 +80,7 @@ func (a *Applier) Apply(ctx context.Context, stored *note.StoredRevision, meta n
 	if isRemovedHere(hash, stored, meta, record, isKnown) {
 		return a.parts.Adopter.Adopt(ctx, stored, meta, record, isKnown)
 	}
-	switch note.Decide(hash, record.BaseHash, meta.Hash) {
+	switch note.Decide(hash, getBase(stored, meta, record, isKnown), meta.Hash) {
 	case note.Adopt:
 		return a.parts.Adopter.Adopt(ctx, stored, meta, record, isKnown)
 	case note.Download:
@@ -90,6 +91,30 @@ func (a *Applier) Apply(ctx context.Context, stored *note.StoredRevision, meta n
 	case note.Conflict:
 	}
 	return a.parts.Writer.Resolve(ctx, stored, meta, hash, stat)
+}
+
+func getBase(stored *note.StoredRevision, meta note.Meta, record transfer.FileRecord, isKnown bool) string {
+	if isKnown && record.SentHash != "" && record.SentHash == meta.Hash && bytes.Equal(stored.Revision.ParentID, record.HeadRev) {
+		return meta.Hash
+	}
+	return record.BaseHash
+}
+
+// IsBodyNeeded reports whether Apply brings the body of the revision down, by the same state of the local file, so a pull
+// can fetch it ahead. It changes nothing; a file it cannot read is left to Apply.
+func (a *Applier) IsBodyNeeded(ctx context.Context, stored *note.StoredRevision, meta note.Meta, record transfer.FileRecord, isKnown bool) bool {
+	local, err := a.parts.Files.Read(ctx, meta.Path)
+	if err != nil || isKnown && transfer.IsMetadataOnly(record, stored.Revision.BlobID, meta.Hash) {
+		return false
+	}
+	switch note.Decide(local.Hash, getBase(stored, meta, record, isKnown), meta.Hash) {
+	case note.Adopt:
+		return false
+	case note.Download:
+		return !a.parts.AbsentFiles.IsLazy(meta, local.IsListed)
+	case note.Conflict:
+	}
+	return true
 }
 
 func isRemovedHere(hash string, stored *note.StoredRevision, meta note.Meta, record transfer.FileRecord, isKnown bool) bool {

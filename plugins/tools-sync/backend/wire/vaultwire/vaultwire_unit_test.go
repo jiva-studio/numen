@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -26,6 +28,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/contact"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/report"
 )
 
@@ -232,6 +235,10 @@ func (c *fakeChain) AppendChain(_ context.Context, chain []byte) ([]byte, error)
 	return chain, c.err
 }
 
+type fakeChosen struct{}
+
+func (fakeChosen) Execute(context.Context) (bool, error) { return true, nil }
+
 type fakeCloudVaults struct {
 	usage     []vaultlink.VaultUsage
 	err       error
@@ -244,6 +251,12 @@ func (c *fakeCloudVaults) GetUsage(context.Context) ([]vaultlink.VaultUsage, err
 }
 
 func (c *fakeCloudVaults) Delete(context.Context, []byte, []byte, []byte) error { return c.err }
+
+type fakeWaker struct {
+	passed []domain.VaultID
+}
+
+func (w *fakeWaker) PassVault(vault domain.VaultID) { w.passed = append(w.passed, vault) }
 
 type fakePausedStore struct {
 	pending map[domain.VaultID]*domaintransfer.PausedRemovals
@@ -386,6 +399,7 @@ type vaultWireRig struct {
 	crypto    *fakeCrypto
 	identity  *fakeIdentity
 	chain     *fakeChain
+	contact   *contact.Contact
 	cloud     *fakeCloudVaults
 	forgetter *fakeForgetter
 	heads     *fakeHeads
@@ -403,13 +417,16 @@ func newVaultWireRig() vaultWireRig {
 	fg := &fakeForgetter{}
 	hd := &fakeHeads{heads: map[string][]ports.Head{}}
 	catalogs := groups.Catalogs{Log: cataloglog.Deps{Crypto: cr, Identity: id, Chain: ch}, Host: h, Links: st, Locker: lock, Cloud: cl, Forget: fg}
-	list := groups.VaultList{Host: h, State: st, Statuses: prog, Locker: lock, Crypto: cr, Identity: id, Chain: ch, Cloud: cl}
-	return vaultWireRig{vaults: newVaults(catalogs, list, hd), host: h, state: st, progress: prog, locker: lock, crypto: cr, identity: id, chain: ch, cloud: cl, forgetter: fg, heads: hd}
+	met := contact.New()
+	list := groups.VaultList{Host: h, State: st, Statuses: prog, Crypto: cr, Identity: id, Choice: fakeChosen{}, Contact: met}
+	return vaultWireRig{vaults: newVaults(catalogs, list, hd), host: h, state: st, progress: prog, locker: lock, crypto: cr, identity: id, chain: ch, contact: met, cloud: cl, forgetter: fg, heads: hd}
 }
 
 func TestVaultList_ResolveDeletions(t *testing.T) {
 	t.Parallel()
 	vaults := newVaultWireRig().vaults
+	wake := &fakeWaker{}
+	vaults.SetWaker(wake)
 
 	// Nil resolver returns ErrNothingPending.
 	if _, err := vaults.ResolveDeletions(t.Context(), api.ResolveDeletionsRequest{VaultID: "v1", Choice: api.ChoiceKeep}); !errors.Is(err, deletions.ErrNothingPending) {
@@ -418,7 +435,7 @@ func TestVaultList_ResolveDeletions(t *testing.T) {
 
 	paused := &fakePausedStore{
 		pending: map[domain.VaultID]*domaintransfer.PausedRemovals{
-			"v1": {Direction: domaintransfer.DirectionApply, Files: []domaintransfer.Removal{{Path: "x.md"}}, Tracked: 4},
+			"v1": {ID: "pause-1", Direction: domaintransfer.DirectionApply, Files: []domaintransfer.Removal{{Path: "x.md"}}, Tracked: 4},
 		},
 	}
 	hlth := &fakeHealth{}
@@ -429,16 +446,22 @@ func TestVaultList_ResolveDeletions(t *testing.T) {
 	})
 	vaults.SetDeletions(paused, resolver)
 
-	if _, err := vaults.ResolveDeletions(t.Context(), api.ResolveDeletionsRequest{VaultID: "v1", Choice: api.ChoiceRemove}); err != nil {
+	if _, err := vaults.ResolveDeletions(t.Context(), api.ResolveDeletionsRequest{VaultID: "v1", PauseID: "pause-1", Choice: api.ChoiceRemove}); err != nil {
 		t.Fatalf("ResolveDeletions: %v", err)
 	}
-	if !slices.Equal(paused.deleted, []domain.VaultID{"v1"}) || len(hlth.cleared) != 1 {
-		t.Errorf("deleted=%v cleared=%v, want [v1] and 1 cleared health item", paused.deleted, hlth.cleared)
+	if answer := paused.pending["v1"].Answer; answer == nil || answer.Choice != domaintransfer.ChoiceRemove || len(hlth.cleared) != 1 {
+		t.Errorf("answer=%+v cleared=%v, want remove kept with the pause and 1 cleared health item", answer, hlth.cleared)
+	}
+	if !slices.Equal(wake.passed, []domain.VaultID{"v1"}) {
+		t.Errorf("passes asked = %v, want one over v1 once the answer is kept", wake.passed)
 	}
 
-	// Second call has nothing pending.
-	if _, err := vaults.ResolveDeletions(t.Context(), api.ResolveDeletionsRequest{VaultID: "v1", Choice: api.ChoiceRemove}); !errors.Is(err, deletions.ErrNothingPending) {
-		t.Errorf("second ResolveDeletions err = %v, want ErrNothingPending", err)
+	// A second answer to the same pause is refused.
+	if _, err := vaults.ResolveDeletions(t.Context(), api.ResolveDeletionsRequest{VaultID: "v1", PauseID: "pause-1", Choice: api.ChoiceRemove}); !errors.Is(err, deletions.ErrPauseChanged) {
+		t.Errorf("second ResolveDeletions err = %v, want ErrPauseChanged", err)
+	}
+	if len(wake.passed) != 1 {
+		t.Errorf("passes asked = %v, want none for a refused answer or a vault with no pause", wake.passed)
 	}
 }
 
@@ -519,9 +542,11 @@ func TestConnections_ListRemoteVaultsConnectAndPreview(t *testing.T) {
 			Log:  cataloglog.Deps{Catalog: cat, Format: fakeCatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: chPort, Crypto: cr, Identity: idPort, Journals: fakeMirror{}},
 			Host: h, Links: st, Cloud: cl, Locker: lock,
 		},
-		groups.VaultList{Chain: chPort, Cloud: cl, Crypto: cr, Identity: idPort, Host: h, State: st, Locker: lock},
+		groups.VaultList{Choice: fakeChosen{}, Contact: contact.New(), Crypto: cr, Identity: idPort, Host: h, State: st},
 		hd,
 	)
+	wake := &fakeWaker{}
+	vaults.SetWaker(wake)
 
 	// ListRemoteVaults success.
 	listed, err := vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
@@ -555,6 +580,9 @@ func TestConnections_ListRemoteVaultsConnectAndPreview(t *testing.T) {
 	}
 	if _, err := vaults.ConnectVault(t.Context(), api.ConnectVaultRequest{VaultID: "v1", Mode: "other"}); err == nil || errors.Is(err, sessiondomain.ErrNoIdentity) {
 		t.Errorf("ConnectVault unknown mode err = %v, want unknown mode error", err)
+	}
+	if len(wake.passed) != 0 {
+		t.Errorf("passes asked = %v, want none for a connection that failed", wake.passed)
 	}
 	idPort.err = nil
 
@@ -616,14 +644,14 @@ func TestVaultList_ListVaultsEncodesTheStateOfTheVault(t *testing.T) {
 func TestVaultList_GetStatusEncodesTheItems(t *testing.T) {
 	t.Parallel()
 	rig := newVaultWireRig()
-	vaults, h, prog, idPort, chPort := rig.vaults, rig.host, rig.progress, rig.identity, rig.chain
+	vaults, h, prog, idPort, met := rig.vaults, rig.host, rig.progress, rig.identity, rig.contact
 
 	idPort.err = sessiondomain.ErrNoIdentity
 	st, err := vaults.GetStatus(t.Context(), api.GetStatusRequest{})
 	if err != nil {
 		t.Fatalf("GetStatus no identity: %v", err)
 	}
-	if st.HasIdentity || st.IsReachable || len(st.Items) != 1 || st.Items[0].Key != keyNoIdentity || st.Items[0].Text != "No identity on this device" {
+	if st.HasIdentity || st.IsReachable || len(st.Items) != 0 {
 		t.Errorf("GetStatus no identity = %+v", st)
 	}
 
@@ -637,7 +665,7 @@ func TestVaultList_GetStatusEncodesTheItems(t *testing.T) {
 		t.Errorf("GetStatus no conflicts = %+v", st)
 	}
 
-	chPort.err = sessiondomain.ErrUnreachable
+	met.Record(sessiondomain.ErrUnreachable)
 	prog.statuses["v1"] = ports.Status{ConflictCount: 1}
 	prog.statuses["v2"] = ports.Status{ConflictCount: 2}
 	st, err = vaults.GetStatus(t.Context(), api.GetStatusRequest{})
@@ -652,5 +680,36 @@ func TestVaultList_GetStatusEncodesTheItems(t *testing.T) {
 	idPort.err = boom
 	if _, err := vaults.GetStatus(t.Context(), api.GetStatusRequest{}); !errors.Is(err, boom) {
 		t.Errorf("GetStatus identity error = %v, want boom", err)
+	}
+}
+
+func TestVaultList_GetStatusSendsAnEmptyListOfItems(t *testing.T) {
+	t.Parallel()
+	rig := newVaultWireRig()
+	rig.host.vaults = []domain.Vault{{ID: "v1"}}
+
+	st, err := rig.vaults.GetStatus(t.Context(), api.GetStatusRequest{})
+	if err != nil {
+		t.Fatalf("GetStatus: %v", err)
+	}
+	encoded, err := json.Marshal(st)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	if !strings.Contains(string(encoded), `"items":[]`) {
+		t.Errorf("GetStatus = %s, want an empty list of items", encoded)
+	}
+}
+
+func TestVaultList_ReadStatusChangeListsNoVaultsWithoutIdentity(t *testing.T) {
+	t.Parallel()
+	rig := newVaultWireRig()
+	rig.identity.err = sessiondomain.ErrNoIdentity
+	rig.host.err = errors.New("the vaults are not listed without identity")
+
+	change, err := rig.vaults.ReadStatusChange(t.Context())
+
+	if err != nil || change.Status.HasIdentity || change.Vaults != nil {
+		t.Errorf("ReadStatusChange without identity = (%+v, %v), want no identity, no vaults and no error", change, err)
 	}
 }

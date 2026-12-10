@@ -11,6 +11,7 @@ const (
 	MethodConnectVault             = "ConnectVault"
 	MethodPreviewConnect           = "PreviewConnect"
 	MethodGetStatus                = "GetStatus"
+	MethodWatchStatus              = "WatchStatus"
 	MethodGetSubscription          = "GetSubscription"
 	MethodCreateCheckout           = "CreateCheckout"
 	MethodListPlans                = "ListPlans"
@@ -70,7 +71,7 @@ const (
 	ModeExisting Mode = "existing"
 )
 
-// Vault is a vault of this installation.
+// Vault is a vault of this installation. Problem is why the state of the vault could not be read; empty when it was.
 type Vault struct {
 	ID              string           `json:"id"`
 	Name            string           `json:"name"`
@@ -86,6 +87,7 @@ type Vault struct {
 	PendingFiles    int              `json:"pendingFiles"`
 	OnDemandFiles   int              `json:"onDemandFiles"`
 	OnDemandBytes   uint64           `json:"onDemandBytes"`
+	Problem         string           `json:"problem"`
 }
 
 // ListVaultsRequest asks for every vault of the installation.
@@ -150,6 +152,15 @@ type GetStatusResponse struct {
 	Items        []StatusItem `json:"items"`
 }
 
+// WatchStatusRequest asks for the status and the vaults of this device each time they change.
+type WatchStatusRequest struct{}
+
+// StatusChange is the status of this device and its vaults, as GetStatus and ListVaults answer them.
+type StatusChange struct {
+	Status GetStatusResponse `json:"status"`
+	Vaults []Vault           `json:"vaults"`
+}
+
 // Phase is where the subscription of the account stands, as the sync server tells it.
 type Phase string
 
@@ -211,9 +222,11 @@ type GetSubscriptionResponse struct {
 	Actions      []Action `json:"actions,omitempty"`
 }
 
-// CreateCheckoutRequest asks for a payment page for the plan with this id.
+// CreateCheckoutRequest asks for a payment page for the plan with this id. RequestID names the action of the person and is sent
+// again unchanged when the person retries it, so the server opens one checkout for it.
 type CreateCheckoutRequest struct {
-	Plan string `json:"plan"`
+	Plan      string `json:"plan"`
+	RequestID string `json:"requestId"`
 }
 
 // CreateCheckoutResponse is the address of the payment page.
@@ -251,9 +264,11 @@ type ListPlansResponse struct {
 	Plans []Plan `json:"plans"`
 }
 
-// ChangePlanRequest asks to move the active subscription to the plan with this id.
+// ChangePlanRequest asks to move the active subscription to the plan with this id. RequestID names the action of the person and
+// is sent again unchanged when the person retries it, so the server changes the plan once for it.
 type ChangePlanRequest struct {
-	Plan string `json:"plan"`
+	Plan      string `json:"plan"`
+	RequestID string `json:"requestId"`
 }
 
 // ChangePlanResponse is the subscription after the change.
@@ -349,16 +364,19 @@ const (
 	ChoiceKeep Choice = "keep"
 )
 
-// PausedDeletions is the removals of a vault that wait for an answer. Direction says which way they go.
+// PausedDeletions is the removals of a vault that wait for an answer. Direction says which way they go. ID names the
+// pause, and an answer carries it back.
 type PausedDeletions struct {
+	ID        string    `json:"id"`
 	Count     int       `json:"count"`
 	Tracked   int       `json:"tracked"`
 	Direction Direction `json:"direction"`
 }
 
-// ResolveDeletionsRequest answers for a vault.
+// ResolveDeletionsRequest answers the pause PauseID of a vault. An answer for a pause that no longer waits is refused.
 type ResolveDeletionsRequest struct {
 	VaultID string `json:"vaultId"`
+	PauseID string `json:"pauseId"`
 	Choice  Choice `json:"choice"`
 }
 
@@ -431,8 +449,11 @@ type LinkSubscriptionResponse struct {
 	RetryAfterSeconds int                     `json:"retryAfterSeconds,omitempty"`
 }
 
-// UnlinkSubscriptionRequest asks to release the subscription the account was given.
-type UnlinkSubscriptionRequest struct{}
+// UnlinkSubscriptionRequest asks to release the subscription the account was given. RequestID names the action of the person and
+// is sent again unchanged when the person retries it, so the server releases the subscription once for it.
+type UnlinkSubscriptionRequest struct {
+	RequestID string `json:"requestId"`
+}
 
 // UnlinkSubscriptionResponse is the subscription of the account after the release.
 type UnlinkSubscriptionResponse struct {

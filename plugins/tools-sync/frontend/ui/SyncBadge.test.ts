@@ -14,13 +14,6 @@ describe('SyncBadge', () => {
     expect(badge.attributes('aria-label')).toBe(WORDS.syncingDetail)
   })
 
-  it('writes the percent next to the pinging dot', () => {
-    const wrapper = mount(SyncBadge, { props: { phase: 'syncing', percent: 50 } })
-
-    expect(wrapper.get('.sync-badge__label').text()).toBe(WORDS.syncingPercent(50))
-    expect(wrapper.find('svg').exists()).toBe(false)
-  })
-
   it('keeps the dot still when synced and when waiting', () => {
     for (const phase of ['synced', 'waiting'] as const) {
       const wrapper = mount(SyncBadge, { props: { phase } })
@@ -41,8 +34,9 @@ describe('SyncBadge', () => {
     expect(badge.attributes('aria-label')).toBe(WORDS.syncedDetail)
   })
 
-  it('names a conflict and a paused deletion instead of Synced', () => {
+  it('names a stopped sync, a conflict and a paused deletion instead of Synced', () => {
     const cases = [
+      ['notSyncing', WORDS.statusNotSyncing],
       ['conflict', WORDS.statusProblem],
       ['paused', WORDS.statusPaused],
     ] as const
@@ -52,6 +46,17 @@ describe('SyncBadge', () => {
       expect(wrapper.get('.sync-badge__label').text()).toBe(text)
       expect(wrapper.get('.sync-badge').attributes('aria-label')).toBe(text)
     }
+  })
+
+  it('names the error that stops the sync in its detail', () => {
+    const wrapper = mount(SyncBadge, {
+      props: { phase: 'notSyncing', reason: 'This device was revoked' },
+    })
+
+    expect(wrapper.get('.sync-badge__label').text()).toBe('Not syncing')
+    expect(wrapper.get('.sync-badge').attributes('aria-label')).toBe(
+      'Not syncing: This device was revoked',
+    )
   })
 
   it('renders nothing when hidden', () => {
