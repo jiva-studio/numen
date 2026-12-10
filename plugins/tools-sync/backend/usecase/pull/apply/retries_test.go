@@ -88,3 +88,20 @@ func TestRetriesAskForAPassOverTheVaultAtTheEndOfEachWait(t *testing.T) {
 		t.Errorf("passes asked at %v, want %v", got, want)
 	}
 }
+
+func TestRetriesAskAgainForAPassAtTheEndOfTheWaitOfAFileAPassSkips(t *testing.T) {
+	t.Parallel()
+	loop := &timedWaker{at: map[domain.VaultID][]time.Time{}}
+	retries := NewRetries(loop)
+	vault, file := domain.VaultID("vault-1"), []byte("notes/plan.md")
+	now := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
+	retries.Fail(vault, file, []byte("rev-1"), now)
+
+	if !retries.IsWaiting(vault, file, []byte("rev-1"), now.Add(30*time.Second)) {
+		t.Fatal("the file does not wait half a minute after its refusal")
+	}
+
+	if got := loop.at[vault]; len(got) != 2 || !got[1].Equal(now.Add(time.Minute)) {
+		t.Errorf("passes asked at %v, want the end of the wait asked again", got)
+	}
+}

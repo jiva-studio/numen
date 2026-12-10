@@ -395,6 +395,8 @@ type wakeLog struct {
 
 func (w *wakeLog) WakeAll() {}
 
+func (w *wakeLog) WakeAllNow() {}
+
 func (w *wakeLog) WakeForSeq(vault domain.VaultID, _ uint64) {
 	w.mu.Lock()
 	defer w.mu.Unlock()

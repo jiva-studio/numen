@@ -61,7 +61,8 @@ const SafetyInterval = time.Hour
 // files changed once a change is old enough to send, and over every vault when the server names a change of the account.
 // While the stream of hints is open it passes over every vault about once an hour besides, and looks at each interval
 // whether the stream closed; while it is closed, it passes at the interval. After a failed pass the wait doubles from the interval up to MaxBackoff, picked at random from its upper half;
-// a pass that succeeds or a change of files to send ends that, and a hint of the server waits for it. A server that limits the
+// a pass that succeeds, a change of files to send or a stream that opens again ends that, and the other hints of the server
+// wait for it. A server that limits the
 // calls is not called before the wait it named, up to five minutes, a change of files included. While the server refuses
 // the writes of the account, the passes only pull, and send again after the same backoff or at once when the server
 // names a change of the account, as a subscription bought again.

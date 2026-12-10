@@ -15,12 +15,13 @@ import (
 // Wakes keeps what the sync loop has to pass over until the loop takes it: a vault named twice before is kept once,
 // with the highest seq the server named for it, so no wake is lost and none is repeated.
 type Wakes struct {
-	mu      sync.Mutex
-	clock   ports.Clock
-	pending ports.PendingWakes
-	settles map[domain.VaultID]settle
-	passes  map[domain.VaultID]settle
-	signal  chan struct{}
+	mu       sync.Mutex
+	clock    ports.Clock
+	pending  ports.PendingWakes
+	settles  map[domain.VaultID]settle
+	passes   map[domain.VaultID]settle
+	isAllNow bool
+	signal   chan struct{}
 }
 
 // settle is the one wake of a vault at a time: when its changed files are old enough to send, or when a file it held is
@@ -66,10 +67,18 @@ func (w *Wakes) WakeForSeq(vault domain.VaultID, seq uint64) {
 // PassVault names a vault to pass over whatever seq it has, as a vault that was just connected.
 func (w *Wakes) PassVault(vault domain.VaultID) { w.WakeForSeq(vault, math.MaxUint64) }
 
-// WakeAll asks for a pass over every vault.
+// WakeAll asks for a pass over every vault; while the loop backs off it is left for a later take.
 func (w *Wakes) WakeAll() {
 	w.mu.Lock()
 	w.pending.IsAll = true
+	w.mu.Unlock()
+	w.notify()
+}
+
+// WakeAllNow asks for a pass over every vault at the next take, even while the loop backs off.
+func (w *Wakes) WakeAllNow() {
+	w.mu.Lock()
+	w.pending.IsAll, w.isAllNow = true, true
 	w.mu.Unlock()
 	w.notify()
 }
@@ -115,7 +124,8 @@ func (w *Wakes) wakeLater(ctx context.Context, timers map[domain.VaultID]settle,
 // WatchWakes returns a channel that receives once something is named after the last take.
 func (w *Wakes) WatchWakes() <-chan struct{} { return w.signal }
 
-// TakeWakes returns what was named and forgets it. Hints are left for a later take unless isHintTaken.
+// TakeWakes returns what was named and forgets it. Hints, and a pass over every vault not asked for now, are left for a
+// later take unless isHintTaken.
 func (w *Wakes) TakeWakes(isHintTaken bool) ports.PendingWakes {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -123,6 +133,12 @@ func (w *Wakes) TakeWakes(isHintTaken bool) ports.PendingWakes {
 	w.pending = newPendingWakes()
 	if !isHintTaken {
 		taken.Hinted, w.pending.Hinted = map[domain.VaultID]uint64{}, maps.Clone(taken.Hinted)
+		if !w.isAllNow {
+			taken.IsAll, w.pending.IsAll = false, taken.IsAll
+		}
+	}
+	if taken.IsAll {
+		w.isAllNow = false
 	}
 	return taken
 }

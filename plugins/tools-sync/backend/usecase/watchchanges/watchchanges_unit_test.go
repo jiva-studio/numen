@@ -152,6 +152,7 @@ type stubWaker struct {
 	mu     sync.Mutex
 	woken  []domain.VaultID
 	all    int
+	allNow int
 	notify chan domain.VaultID
 }
 
@@ -195,6 +196,12 @@ func (c *stubChain) WakeChain() { c.wakes++ }
 func (w *stubWaker) WakeAll() {
 	w.mu.Lock()
 	w.all++
+	w.mu.Unlock()
+}
+
+func (w *stubWaker) WakeAllNow() {
+	w.mu.Lock()
+	w.allNow++
 	w.mu.Unlock()
 }
 
@@ -724,7 +731,7 @@ func TestWakeFor_WakesEveryVaultOnceAtTheHeadsOfAStreamThatOpensAgain(t *testing
 	u.wakeFor(t.Context(), heads)
 	u.wakeFor(t.Context(), heads)
 
-	if waker.all != 2 {
-		t.Errorf("wakes of every vault = %d, want 2: for the grown heads, then once for the stream that opened again", waker.all)
+	if waker.all != 1 || waker.allNow != 1 {
+		t.Errorf("wakes of every vault = %d, at once %d; want 1 for the grown heads, then 1 at once for the stream that opened again", waker.all, waker.allNow)
 	}
 }

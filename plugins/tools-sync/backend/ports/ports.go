@@ -306,11 +306,12 @@ type SignIns interface {
 	WatchSignIn() <-chan struct{}
 }
 
-// Waker asks the sync loop to pass over a vault the server has the change seq of, over every vault, or over a vault
-// whose files settle at a time.
+// Waker asks the sync loop to pass over a vault the server has the change seq of, or over every vault. WakeAll waits for
+// the end of a backoff after failed passes; WakeAllNow, for a server that is heard again, ends it.
 type Waker interface {
 	WakeForSeq(vault domain.VaultID, seq uint64)
 	WakeAll()
+	WakeAllNow()
 }
 
 // PendingWakes is what the sync loop has to pass over: the vaults whose files changed, each vault the server named with

@@ -146,6 +146,33 @@ func TestWakes_PassesOverAVaultAtTheTimeAHeldFileIsTriedAgain(t *testing.T) {
 	}
 }
 
+func TestWakes_LeavesAPassOverEveryVaultForALaterTakeWhileTheLoopBacksOff(t *testing.T) {
+	t.Parallel()
+	wakes := NewWakes(newStepClock())
+
+	wakes.WakeAll()
+	backingOff := wakes.TakeWakes(false)
+	later := wakes.TakeWakes(true)
+
+	if backingOff.IsAll || !later.IsAll {
+		t.Errorf("every vault while backing off = %v, at the later take = %v; want false, then true", backingOff.IsAll, later.IsAll)
+	}
+}
+
+func TestWakes_ReturnsAPassOverEveryVaultAskedForNowWhileTheLoopBacksOff(t *testing.T) {
+	t.Parallel()
+	wakes := NewWakes(newStepClock())
+
+	wakes.WakeAllNow()
+	backingOff := wakes.TakeWakes(false)
+	wakes.WakeAll()
+	next := wakes.TakeWakes(false)
+
+	if !backingOff.IsAll || next.IsAll {
+		t.Errorf("every vault asked now = %v, asked later = %v while backing off; want true, then false", backingOff.IsAll, next.IsAll)
+	}
+}
+
 func TestChainWake_KeepsHintsSentBeforeTheTakeAsOne(t *testing.T) {
 	t.Parallel()
 	wake := NewChainWake()
