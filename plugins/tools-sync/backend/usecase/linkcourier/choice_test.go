@@ -17,7 +17,7 @@ func (f *fakeChooser) Execute(context.Context) error {
 
 func newChoosingCourier() (*Courier, *fakeChooser) {
 	choice := &fakeChooser{}
-	courier := NewCourier(Deps{Core: &fakeLinkCore{}, Relay: &fakeRelay{}, Health: &fakeHealth{}, Clock: &fakeClock{},
+	courier := NewCourier(Deps{Core: &fakeLinkCore{}, Relay: &fakeRelay{}, Health: &fakeHealth{}, Clock: &fakeClock{}, Jitter: fakeJitter{},
 		Server: "https://sync.example", IsSameAddress: func(a, b string) bool { return a == b }, Choose: choice})
 	return courier, choice
 }
@@ -28,8 +28,8 @@ func carryAll(t *testing.T, courier *Courier, works ...ports.LinkWork) {
 	var current channelState
 	defer stopWaits(&current)
 	for _, work := range works {
-		if !courier.carry(t.Context(), work, &created, &current) {
-			t.Fatalf("carry(%+v) = false, want true", work)
+		if err := courier.carry(t.Context(), work, &created, &current); err != nil {
+			t.Fatalf("carry(%+v) = %v, want no error", work, err)
 		}
 	}
 }

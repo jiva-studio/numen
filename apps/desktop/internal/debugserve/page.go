@@ -5,6 +5,7 @@ package debugserve
 import (
 	"bytes"
 	_ "embed"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -45,9 +46,7 @@ func writePage(w http.ResponseWriter, r *http.Request, handler http.Handler) {
 	if strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") {
 		body = addScript(body)
 	}
-	for name, values := range rec.Header() {
-		w.Header()[name] = values
-	}
+	maps.Copy(w.Header(), rec.Header())
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(rec.Code)
 	writeBody(w, body)

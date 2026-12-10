@@ -185,3 +185,16 @@ func TestAResourceExhaustedWithoutAWaitStaysTheConnectError(t *testing.T) {
 }
 
 func getNoon() time.Time { return time.Date(2026, time.December, 3, 12, 0, 0, 0, time.UTC) }
+
+func TestALimitOfTheRelayReadsAsRateLimitedWithTheWaitOfTheServer(t *testing.T) {
+	address := startRefusingServer(t, writeWithRetryAfter(connect.CodeResourceExhausted, &syncv1.RateLimited{RetryAfterSeconds: 30}))
+
+	_, err := syncclient.NewLinkClient(address, &http.Client{}).WaitMessages(t.Context(), make([]byte, 16), syncclient.LinkSideScanner, 0, time.Second)
+
+	if !errors.Is(err, syncprotocol.ErrRateLimited) {
+		t.Errorf("WaitMessages = %v, want ErrRateLimited", err)
+	}
+	if limited, ok := errors.AsType[syncprotocol.RateLimitedError](err); !ok || limited.RetryAfter != 30*time.Second {
+		t.Errorf("WaitMessages = %v, want RateLimitedError after 30 seconds", err)
+	}
+}

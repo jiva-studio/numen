@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -112,7 +113,7 @@ func serve(o options) error {
 		labels = o.name
 	}
 	var scaleSetLabels []scaleset.Label
-	for _, label := range strings.Split(labels, ",") {
+	for label := range strings.SplitSeq(labels, ",") {
 		scaleSetLabels = append(scaleSetLabels, scaleset.Label{Type: "System", Name: strings.TrimSpace(label)})
 	}
 	set, err := client.GetRunnerScaleSet(ctx, group.ID, o.name)
@@ -131,12 +132,19 @@ func serve(o options) error {
 		}
 	}
 
-	hostname, _ := os.Hostname()
+	hostname, err := os.Hostname()
+	if err != nil {
+		return fmt.Errorf("read the host name: %w", err)
+	}
 	session, err := openSession(ctx, client, set.ID, hostname, logger)
 	if err != nil {
 		return fmt.Errorf("open the session: %w", err)
 	}
-	defer session.Close(context.WithoutCancel(ctx))
+	defer func() {
+		if err := session.Close(context.WithoutCancel(ctx)); err != nil {
+			logger.Error("close the session", "error", err)
+		}
+	}()
 
 	var guest Guest = PosixGuest{RunnerDir: o.runnerDir, InSession: o.guestOS == "macos"}
 	if o.guestOS == "windows" {
@@ -146,7 +154,7 @@ func serve(o options) error {
 	scaler := &Scaler{
 		Client: client, ScaleSetID: set.ID, MaxRunners: o.maxRunners,
 		Image: o.image, ImagePrefix: o.imagePrefix,
-		Backend:       Parallels{SSHKey: o.sshKey, SSHUser: o.sshUser, BootWait: o.bootWait, NetworkPrefix: o.networkPrefix, CopyOnWrite: o.copyOnWrite},
+		Backend:       Parallels{SSHKey: o.sshKey, SSHUser: o.sshUser, BootWait: o.bootWait, NetworkPrefix: o.networkPrefix, CopyOnWrite: o.copyOnWrite, Clones: &sync.Mutex{}},
 		Guest:         guest,
 		RunnerTimeout: o.runnerTimeout,
 		Logger:        logger,

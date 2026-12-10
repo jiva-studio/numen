@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/binary"
+	"slices"
 	"testing"
 )
 
@@ -19,7 +20,7 @@ func TestLabelStream_ProducesDeterministicCounterHashedBytes(t *testing.T) {
 	const label = "alpha"
 
 	var want []byte
-	for counter := uint64(0); counter < 3; counter++ {
+	for counter := range uint64(3) {
 		var buf [8]byte
 		binary.BigEndian.PutUint64(buf[:], counter)
 		sum := sha256.Sum256(append([]byte("numen sync test account "+label), buf[:]...))
@@ -45,7 +46,7 @@ func TestLabelStream_ProducesDeterministicCounterHashedBytes(t *testing.T) {
 	if n, err := split.Read(part2); err != nil || n != 30 {
 		t.Fatalf("Read(30) = (%d, %v), want (30, nil)", n, err)
 	}
-	if !bytes.Equal(append(part1, part2...), want[:40]) {
+	if !bytes.Equal(slices.Concat(part1, part2), want[:40]) {
 		t.Errorf("split reads did not match contiguous stream")
 	}
 }

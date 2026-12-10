@@ -50,11 +50,7 @@ func (s *Scaler) HandleDesiredRunnerCount(_ context.Context, count int) (int, er
 		s.mutex.Lock()
 		s.active[name] = Instance{Name: name}
 		s.mutex.Unlock()
-		s.group.Add(1)
-		go func() {
-			defer s.group.Done()
-			s.runJob(s.Jobs, name)
-		}()
+		s.group.Go(func() { s.runJob(s.Jobs, name) })
 	}
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
@@ -95,12 +91,16 @@ func (s *Scaler) runJob(ctx context.Context, name string) {
 	}
 	if err := s.Guest.StartRunner(ctx, s.Backend, instance, jit.EncodedJITConfig); err != nil {
 		logger.Error("start the runner", "error", err)
-		_ = s.Client.RemoveRunner(ctx, int64(jit.Runner.ID))
+		if err := s.Client.RemoveRunner(ctx, int64(jit.Runner.ID)); err != nil {
+			logger.Error("remove the runner", "error", err)
+		}
 		return
 	}
 	if err := waitForRunnerEnd(ctx, s.Guest, s.Backend, instance, s.RunnerTimeout); err != nil {
 		logger.Error("wait for the runner", "error", err)
-		_ = s.Client.RemoveRunner(ctx, int64(jit.Runner.ID))
+		if err := s.Client.RemoveRunner(ctx, int64(jit.Runner.ID)); err != nil {
+			logger.Error("remove the runner", "error", err)
+		}
 		return
 	}
 	logger.Info("runner ended", "log", s.Guest.ReadRunnerLog(context.WithoutCancel(ctx), s.Backend, instance))

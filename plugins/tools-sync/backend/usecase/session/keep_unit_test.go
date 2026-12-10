@@ -264,7 +264,7 @@ func TestKeepReportsAFailedSignInOnceForEachNewConcern(t *testing.T) {
 
 func TestKeepClosesTheSignInChannelAtASignInThatSucceedsOnly(t *testing.T) {
 	h := newKeepHarness()
-	refused := h.signIn.WatchSignIn()
+	refused := h.signIn.GetSignIns().WatchSignIn(h.signIn.GetSignIns().CountSignIns())
 	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
 		return domain.Session{}, domain.ErrUnauthenticated
 	}
@@ -288,7 +288,7 @@ func TestKeepClosesTheSignInChannelAtASignInThatSucceedsOnly(t *testing.T) {
 		t.Fatal("the channel stayed open after a sign-in that succeeded")
 	}
 	select {
-	case <-h.signIn.WatchSignIn():
+	case <-h.signIn.GetSignIns().WatchSignIn(h.signIn.GetSignIns().CountSignIns()):
 		t.Fatal("the channel of the next sign-in is closed already")
 	default:
 	}

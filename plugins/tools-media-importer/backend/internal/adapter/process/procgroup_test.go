@@ -252,7 +252,10 @@ func TestAToolThatIgnoresTheStopIsKilledWhenTheGraceHasPassed(t *testing.T) {
 	}
 	timer.getKill()()
 	select {
-	case <-returned:
+	case err := <-returned:
+		if err == nil {
+			t.Error("a killed run answered no error")
+		}
 	case <-time.After(30 * time.Second):
 		t.Fatal("the run did not return after the kill")
 	}
