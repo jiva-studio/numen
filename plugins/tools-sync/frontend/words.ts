@@ -71,7 +71,12 @@ export const WORDS = {
   keyPlaceholder: 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX',
   unlinkKey: 'Unlink key',
   unlinkKeyQuestion: 'Unlink the key?',
-  paidByBuyer: 'Paid by the buyer of the key',
+  unlinkKeyText:
+    'This key stops paying for Numen Sync on your account. Then the vaults in the cloud can only be read; the cloud deletes them 60 days later unless you add a plan or a key.',
+  unlinkKeyStays: 'The key stays valid: you can link it again.',
+  billingRow: 'Billing',
+  paidByKeyOwner: 'Paid and managed by the owner of the license key',
+  activeUntil: 'Active until',
   deleteMemberKey:
     'Your key is released and can be linked to another identity. The buyer’s subscription continues.',
   linkKey: 'Link key',
@@ -88,7 +93,10 @@ export const WORDS = {
   billingUnavailable: 'This sync server does not sell subscriptions.',
   renews: 'Renews',
   trialUntil: 'Trial until',
-  canceledUntil: 'Canceled — active until',
+  ends: 'Ends',
+  endsDate: (date: string): string => `${date}. Nothing more is charged.`,
+  wontRenew: 'Won’t renew',
+  renew: 'Renew',
   planRow: 'Plan',
   storageRow: 'Storage',
   storageDetail: 'Space used by your synced vaults',
@@ -103,17 +111,21 @@ export const WORDS = {
   saveShare: (percent: number): string => `Save ${percent}%`,
   planName: (size: string, isYearly: boolean): string =>
     `${size} ${isYearly ? 'yearly' : 'monthly'}`,
-  ended: 'Ended',
-  graceText: (periodEnd: string, writesEnd: string): string =>
-    `The subscription ended on ${periodEnd}. Changes are sent until ${writesEnd}, then the vaults in the cloud can only be read.`,
+  paymentFailed: 'Payment failed',
+  paymentFailedText: (writesEnd: string): string =>
+    `The payment did not go through. Changes keep syncing until ${writesEnd}; update the payment method to keep syncing.`,
+  updatePaymentMethod: 'Update payment method',
   readOnly: 'Read only',
-  readOnlyText: (periodEnd: string, deleteAt: string): string =>
-    `The subscription ended on ${periodEnd}. The vaults in the cloud can only be read and changes stay on this device. The cloud deletes them on ${deleteAt}.`,
+  readOnlyText: (deleteAt: string): string =>
+    `Changes stay on this device. The cloud deletes your synced vaults on ${deleteAt}.`,
+  endedPlan: (line: string, date: string): string =>
+    date === '' ? `${line} — ended` : `${line} — ended ${date}`,
+  renewPlan: (name: string): string => `Renew ${name}`,
+  chooseAnotherPlan: 'Choose another plan',
   deleted: 'Deleted',
   deletedText: 'The cloud deleted your vaults. Buy a subscription to sync again.',
   noIdentityText:
     'Sync your vaults between your devices. Notes and files are encrypted on your devices before they leave them. Create an identity in the card above to start.',
-  choosePlan: (line: string): string => `Choose ${line}`,
   changePlan: 'Change plan',
   currentPlan: 'Current plan',
   switchQuestion: (name: string): string => `Switch to ${name}?`,
@@ -145,6 +157,7 @@ export const WORDS = {
   cloudFull:
     'Cloud storage is full: changes stay on this device. Move to a larger plan to keep syncing.',
   waitingForPayment: 'Finish the payment in your browser. This card updates by itself.',
+  changingPlan: 'Changing the plan…',
   pageNotOpened: {
     notWebAddress: 'The page has an address the browser cannot open.',
     openFailed: 'The browser did not open the page.',
@@ -210,6 +223,7 @@ export const WORDS = {
   deleteCloudQuestion: (name: string): string =>
     `Delete the cloud copy of ${name}? It cannot be restored.`,
   deleteCloudConfirm: 'Delete',
+  deleteCloudText: 'The notes and files on your devices stay.',
   notSyncing: 'Not syncing',
   sizeInCloud: (size: string): string => `${size} in the cloud`,
   filesOnDemand: (count: number): string => `${count} ${count === 1 ? 'file' : 'files'} on demand`,
@@ -219,9 +233,9 @@ export const WORDS = {
   leaveText: 'You stop receiving changes. Files stay on this device.',
   removeFiles: 'Remove the files',
   removeFilesQuestion: (name: string): string => `Remove the files of ${name}?`,
+  removeFilesText: 'Every synced device removes these files too.',
   keepFiles: 'Keep the files',
-  syncVault: 'Sync this vault',
-  syncVaultHint: 'Click to sync this vault',
+  startSyncingHint: 'Click to start syncing',
   syncVaultTitle: (name: string): string => `Sync ${name}`,
   syncVaultText: (name: string): string =>
     `Your cloud holds the vault ${name}. Use it or send this one.`,

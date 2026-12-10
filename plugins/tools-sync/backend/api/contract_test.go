@@ -32,6 +32,9 @@ func getContracts() map[string]plugintest.MessageContract {
 		api.MethodUnlinkSubscription: {
 			CreateRequest: func() any { return &api.UnlinkSubscriptionRequest{} }, CreateResponse: func() any { return &api.UnlinkSubscriptionResponse{} },
 		},
+		api.MethodResumeSubscription: {
+			CreateRequest: func() any { return &api.ResumeSubscriptionRequest{} }, CreateResponse: func() any { return &api.ResumeSubscriptionResponse{} },
+		},
 		api.MethodChangePlan: {CreateRequest: func() any { return &api.ChangePlanRequest{} }, CreateResponse: func() any { return &api.ChangePlanResponse{} }},
 		api.MethodCreatePortalSession: {
 			CreateRequest: func() any { return &api.CreatePortalSessionRequest{} }, CreateResponse: func() any { return &api.CreatePortalSessionResponse{} },

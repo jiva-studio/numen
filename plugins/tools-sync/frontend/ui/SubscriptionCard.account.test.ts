@@ -77,6 +77,7 @@ const render = async (state: AccountStateResponse, subscription = ACTIVE) => {
     linkSubscription: vi.fn<SubscriptionClient['linkSubscription']>(() =>
       Promise.resolve({ subscription }),
     ),
+    resumeSubscription: vi.fn<SubscriptionClient['resumeSubscription']>(),
     unlinkSubscription: vi.fn<SubscriptionClient['unlinkSubscription']>(() =>
       Promise.resolve(subscription),
     ),
@@ -139,7 +140,7 @@ describe('SubscriptionCard account actions', () => {
     expect(findButton('Delete identity')).toBeUndefined()
   })
 
-  it('keeps Change plan and Manage subscription in the header, out of the menu', async () => {
+  it('holds Change plan and Manage subscription in the menu with the account actions', async () => {
     const { wrapper } = await render(createState())
     await press('More actions')
 
@@ -147,12 +148,11 @@ describe('SubscriptionCard account actions', () => {
       (one) => one.textContent?.trim() ?? '',
     )
     expect(menu).toContain('Export identity data')
-    expect(menu).not.toContain('Change plan')
-    expect(menu).not.toContain('Manage subscription')
-    expect(wrapper.find('.island-card__aside button[aria-label="Change plan"]').exists()).toBe(true)
-    expect(
-      wrapper.find('.island-card__aside button[aria-label="Manage subscription"]').exists(),
-    ).toBe(true)
+    expect(menu).toContain('Change plan')
+    expect(menu).toContain('Manage subscription')
+    expect(wrapper.find('.island-card__aside button[aria-label="Change plan"]').exists()).toBe(
+      false,
+    )
   })
 
   it('shows no account action on a card that has no account client', async () => {
@@ -165,6 +165,7 @@ describe('SubscriptionCard account actions', () => {
           createCheckout: () => Promise.resolve(''),
           linkSubscription: () => Promise.resolve({ subscription: ACTIVE }),
           unlinkSubscription: () => Promise.resolve(ACTIVE),
+          resumeSubscription: () => Promise.resolve(ACTIVE),
           createPortalSession: () => Promise.resolve(''),
         },
         openExternal: () => Promise.resolve(asValue(null)),

@@ -29,9 +29,9 @@ function createSession(
     account,
     server: ref(''),
     waiting: ref(false),
+    isChanging: ref(false),
     problem: ref(''),
-    plansProblem: ref(''),
-    failure: ref(''),
+    problems: { plans: ref(''), read: ref('') },
     key: {
       typed: ref(''),
       problem: ref(''),
@@ -46,6 +46,7 @@ function createSession(
       change: vi.fn(() => Promise.resolve()),
       manage: vi.fn(() => Promise.resolve()),
       unlink: vi.fn(() => Promise.resolve()),
+      resume: vi.fn(() => Promise.resolve()),
       openPage: vi.fn(() => Promise.resolve()),
       openPlans: vi.fn(() => Promise.resolve()),
     },
@@ -62,6 +63,7 @@ function createClient(
     changePlan: vi.fn(),
     createCheckout,
     linkSubscription: vi.fn(),
+    resumeSubscription: vi.fn<SubscriptionClient['resumeSubscription']>(),
     unlinkSubscription: vi.fn(),
     createPortalSession: vi.fn(),
   }

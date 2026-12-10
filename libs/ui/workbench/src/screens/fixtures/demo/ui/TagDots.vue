@@ -25,7 +25,7 @@ defineProps<{ tags: readonly string[] }>()
   display: inline-flex;
   align-items: center;
   font-size: var(--numen-text-1);
-  line-height: 1;
+  line-height: var(--numen-line-height-none);
 }
 
 .tag-dots__dot {

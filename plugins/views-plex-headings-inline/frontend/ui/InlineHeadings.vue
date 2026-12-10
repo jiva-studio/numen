@@ -32,7 +32,7 @@ const emit = defineEmits<{
   margin-block-start: var(--numen-node-gap);
   font-family: var(--numen-font-sans);
   font-size: var(--numen-text-1);
-  line-height: 1.3;
+  line-height: var(--numen-line-height-snug);
 }
 
 .inline-headings__heading {

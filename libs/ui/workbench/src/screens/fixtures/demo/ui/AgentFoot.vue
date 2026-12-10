@@ -61,7 +61,7 @@ function onSend() {
   color: inherit;
   font: inherit;
   font-size: var(--numen-text-1);
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
   cursor: pointer;
 }
 

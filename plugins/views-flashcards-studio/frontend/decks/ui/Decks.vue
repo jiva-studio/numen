@@ -83,7 +83,7 @@ const allDue = computed(() => props.vault.totals.due + props.vault.totals.new)
   flex: none;
   margin: 0;
   font-size: var(--numen-title-size);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .decks__actions {
@@ -98,7 +98,7 @@ const allDue = computed(() => props.vault.totals.due + props.vault.totals.new)
 /* The whole vault is the daily act, so it is the one button filled in. It
    stands as tall as the one beside it: two things done from one line. */
 .decks__all {
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .decks__saying {

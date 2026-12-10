@@ -104,7 +104,7 @@ function focus(options?: FocusOptions): void {
 .menu__group-name {
   margin: 0;
   font-size: var(--numen-text-1);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
   letter-spacing: var(--numen-caps-tracking);
   text-transform: uppercase;
 }

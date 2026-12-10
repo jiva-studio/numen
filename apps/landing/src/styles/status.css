@@ -16,9 +16,9 @@
   margin: 0;
   color: var(--ink);
   font-size: clamp(2rem, 4vw, 3rem);
-  font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.04em;
+  font-weight: var(--numen-weight-heavy);
+  line-height: var(--numen-line-height-tight);
+  letter-spacing: var(--numen-tracking-display);
 }
 
 .st-headline em {
@@ -72,8 +72,8 @@
   margin: 0;
   color: var(--ink);
   font-size: 1.05rem;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-weight: var(--numen-weight-heavy);
+  letter-spacing: var(--numen-tracking-tight);
 }
 
 .chip {
@@ -81,8 +81,8 @@
   border: 1px solid;
   border-radius: 999px;
   font-size: 0.65rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
+  font-weight: var(--numen-weight-heavy);
+  letter-spacing: var(--numen-caps-tracking);
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -141,7 +141,7 @@
 
 .st-card__foot b {
   color: var(--ink);
-  font-weight: 700;
+  font-weight: var(--numen-weight-bold);
 }
 
 .st-incidents {
@@ -152,8 +152,8 @@
   margin: 0 0 1rem;
   color: var(--ink);
   font-size: 1.35rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-weight: var(--numen-weight-heavy);
+  letter-spacing: var(--numen-tracking-tighter);
 }
 
 .st-incidents__list {
@@ -192,7 +192,7 @@
 }
 
 .st-incident__name {
-  font-weight: 800;
+  font-weight: var(--numen-weight-heavy);
 }
 
 .st-incident__what {
@@ -208,7 +208,7 @@
 
 .st-incident--ongoing .st-incident__what {
   color: var(--rust);
-  font-weight: 700;
+  font-weight: var(--numen-weight-bold);
 }
 
 @media (max-width: 56rem) {

@@ -36,7 +36,7 @@
   align-items: center;
   gap: var(--title-gap);
   font-size: var(--numen-text-2);
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
   color: var(--numen-hushed);
   min-inline-size: 0;
   max-inline-size: calc(100% - var(--title-inset));
@@ -83,7 +83,7 @@
   font-size: var(--numen-text-2);
   color: var(--numen-hushed);
   padding: var(--empty-state-padding-block) var(--empty-state-padding-inline);
-  line-height: 1.4;
+  line-height: var(--numen-line-height);
 }
 .plex-link-popover__body {
   --body-gap: 0.5rem;
@@ -130,7 +130,7 @@
 .plex-link-popover__btn--done {
   background: var(--numen-accent);
   color: var(--numen-accent-ink);
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
   margin-inline-start: auto;
 }
 .plex-link-popover__btn--done:hover {

@@ -86,7 +86,7 @@ const fields = computed(() => getGoalFields(settings.value.goal, settings.value.
    weight and the colour that tell them apart. */
 .preset-settings__name {
   color: var(--numen-ink);
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
 }
 
 .preset-settings__detail {

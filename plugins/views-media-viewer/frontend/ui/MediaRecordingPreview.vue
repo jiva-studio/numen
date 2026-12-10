@@ -116,7 +116,7 @@ function onSaveRecording() {
   --preview-title-font-size: var(--numen-font-size);
   margin: 0;
   font-size: var(--preview-title-font-size);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .media-recorder__preview-controls {
@@ -136,7 +136,7 @@ function onSaveRecording() {
   gap: var(--btn-gap);
   padding: var(--btn-padding-block) var(--btn-padding-inline);
   font-size: var(--btn-font-size);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
   border-radius: var(--numen-radius);
   border: none;
   cursor: pointer;
@@ -182,7 +182,7 @@ function onSaveRecording() {
   margin-inline-start: auto;
   padding: var(--save-btn-padding-block) var(--save-btn-padding-inline);
   font-size: var(--save-btn-font-size);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
   border-radius: var(--numen-radius);
   border: 1px solid var(--numen-accent);
   background: var(--numen-accent);

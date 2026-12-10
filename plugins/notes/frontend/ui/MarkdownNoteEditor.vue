@@ -177,7 +177,7 @@ function onOpen(url: string) {
   border: none;
   color: inherit;
   font-size: var(--dismiss-text);
-  line-height: 1;
+  line-height: var(--numen-line-height-none);
   cursor: pointer;
   border-radius: var(--numen-radius-pill);
   opacity: 0.8;

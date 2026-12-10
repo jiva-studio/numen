@@ -24,6 +24,7 @@ const createStatus = (patch: Partial<GetStatusResponse> = {}): GetStatusResponse
   isSyncChosen: true,
   isReachable: true,
   items: [],
+  subscriptionChanges: 0,
   ...patch,
 })
 

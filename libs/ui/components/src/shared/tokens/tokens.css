@@ -164,6 +164,25 @@
   --numen-line-height: 1.35;
   --numen-caps-tracking: 0.08em;
 
+  /* The weights, line heights and letter spacings of the type. A large figure,
+     such as a price or a size, is set tight. */
+  --numen-weight-regular: 400;
+  --numen-weight-medium: 500;
+  --numen-weight-semibold: 600;
+  --numen-weight-bold: 700;
+  --numen-weight-heavy: 800;
+  --numen-weight-black: 900;
+  --numen-line-height-none: 1;
+  --numen-line-height-tight: 1.1;
+  --numen-line-height-snug: 1.25;
+  --numen-line-height-relaxed: 1.5;
+  --numen-line-height-loose: 1.6;
+  --numen-tracking-display: -0.04em;
+  --numen-tracking-tighter: -0.025em;
+  --numen-tracking-tight: -0.01em;
+  --numen-tracking-wide: 0.02em;
+  --numen-tracking-widest: 0.14em;
+
   /* Inside a node: the clearance around its label, and between an icon and it. */
   --numen-node-padding: 0.625rem;
   --numen-node-gap: 0.375rem;

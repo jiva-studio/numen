@@ -92,7 +92,7 @@ defineProps<{ title: string; sync: string }>()
   padding-inline: calc(0.5 * var(--numen-chrome-unit));
   background: var(--numen-surface);
   border-radius: var(--numen-chrome-radius);
-  line-height: 1;
+  line-height: var(--numen-line-height-none);
 }
 
 .title-bar__sync i {

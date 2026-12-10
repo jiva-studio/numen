@@ -23,7 +23,7 @@
   margin: 0;
   padding-block: var(--numen-inset-wide) 0;
   font-size: var(--numen-text-2);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
   color: var(--numen-ink);
 }
 
@@ -105,7 +105,7 @@
 
 .vault-row__name {
   line-height: var(--numen-line-height);
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
   overflow-wrap: anywhere;
 }
 
@@ -145,7 +145,7 @@
 }
 
 .sync-field__label {
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
 }
 
 .sync-field__line {
@@ -202,6 +202,10 @@
   margin: 0;
 }
 
+.sync-dialog__text + .sync-dialog__text {
+  margin-block-start: var(--numen-inset);
+}
+
 .sync-dialog__text--hushed {
   color: var(--numen-hushed);
   font-size: var(--numen-text-1);
@@ -233,7 +237,7 @@
 .share-people__title {
   margin: 0;
   font-size: var(--numen-font-size);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .subscription {
@@ -252,7 +256,7 @@
   background-color: color-mix(in oklab, var(--numen-accent), transparent 82%);
   color: var(--numen-ink);
   font-size: var(--numen-text-1);
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
   white-space: nowrap;
 }
 
@@ -270,6 +274,39 @@
 .subscription__text {
   padding-block: calc(var(--numen-inset) / 2);
   color: var(--numen-hushed);
+}
+
+.subscription__note {
+  margin-block: var(--row-pad) 0;
+  padding: var(--numen-inset) var(--numen-inset-wide);
+  border-radius: var(--numen-radius-panel);
+  background-color: var(--numen-alarm-bg);
+  color: var(--numen-alarm);
+}
+
+.subscription__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--numen-inset-wide);
+  padding-block: var(--row-pad);
+}
+
+.subscription__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--numen-accent);
+  font: inherit;
+  font-weight: var(--numen-weight-medium);
+  cursor: pointer;
+}
+
+.subscription__link:hover,
+.subscription__link:focus-visible {
+  outline: none;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .subscription__full {
@@ -322,50 +359,6 @@
   padding-block: var(--row-pad);
 }
 
-.subscription__key {
-  padding-block: var(--row-pad);
-}
-
-.subscription__key .subscription__problem {
-  padding-block: calc(var(--numen-inset) / 2) 0;
-}
-
-.subscription__offer {
-  inline-size: calc(100% + 2 * var(--settings-card-pad));
-  margin-inline: calc(-1 * var(--settings-card-pad));
-  padding-inline: var(--settings-card-pad);
-  border: none;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-  transition: background-color var(--numen-motion-hover) ease;
-}
-
-.subscription__offer:disabled {
-  cursor: default;
-}
-
-.subscription__offer:hover:not(:disabled),
-.subscription__offer:focus-visible {
-  background-color: color-mix(in oklab, var(--numen-raised), var(--numen-ink) 6%);
-}
-
-.subscription__offer:focus-visible {
-  outline: var(--numen-stroke) solid var(--numen-accent);
-  outline-offset: calc(-1 * var(--numen-stroke));
-}
-
-.subscription__chevron {
-  flex: none;
-  color: var(--numen-hushed);
-}
-
-.subscription__chevron--hidden {
-  visibility: hidden;
-}
-
 .subscription__label {
   display: flex;
   flex-direction: column;
@@ -373,7 +366,7 @@
 }
 
 .subscription__name {
-  font-weight: 500;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .subscription__detail {
@@ -386,61 +379,6 @@
   justify-content: flex-end;
   gap: var(--row-pad);
   min-inline-size: 0;
-}
-
-.subscription__price {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.subscription__plans {
-  --row-pad: var(--numen-inset-wide);
-  display: flex;
-  flex-direction: column;
-}
-
-.subscription__period {
-  display: flex;
-  align-items: center;
-  gap: var(--numen-inset);
-  padding-block: var(--row-pad) var(--numen-inset);
-}
-
-.subscription__save {
-  color: var(--numen-positive);
-  font-size: var(--numen-text-1);
-  font-weight: 500;
-}
-
-.subscription__cost {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-
-.subscription__billed {
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-1);
-  white-space: nowrap;
-}
-
-.subscription__change {
-  --settings-card-pad: calc(var(--numen-inset) / 2);
-}
-
-.subscription__price small {
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-1);
-}
-
-.subscription__current-tag {
-  margin-inline-start: var(--numen-inset);
-  padding: 0 var(--settings-near);
-  border-radius: var(--numen-radius-tight);
-  background-color: color-mix(in oklab, var(--numen-accent), transparent 82%);
-  color: var(--numen-ink);
-  font-size: var(--numen-text-1);
-  font-weight: 500;
 }
 
 .subscription__facts {
@@ -527,8 +465,8 @@
   margin: 0;
   font-family: var(--numen-font-mono);
   font-size: var(--numen-text-3);
-  font-weight: 600;
-  letter-spacing: 0.1em;
+  font-weight: var(--numen-weight-semibold);
+  letter-spacing: var(--numen-caps-tracking);
   color: var(--numen-ink);
 }
 
@@ -549,7 +487,7 @@
 }
 
 .sync-row__name {
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
   overflow-wrap: anywhere;
 }
 
@@ -574,7 +512,7 @@
   color: var(--numen-accent);
   font: inherit;
   font-size: var(--numen-font-size);
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
   white-space: nowrap;
   cursor: pointer;
   transition: color var(--numen-motion-hover) var(--numen-easing);

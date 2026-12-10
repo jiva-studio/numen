@@ -93,7 +93,7 @@ const tip = useTooltip()
   inline-size: var(--icon);
   block-size: var(--icon);
   font-size: 0.9rem;
-  line-height: 1;
+  line-height: var(--numen-line-height-none);
 }
 
 .welcome-page__row:hover:not(:disabled) {

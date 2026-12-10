@@ -61,7 +61,7 @@ const element = useTemplateRef<HTMLElement>('element')
 
   border-radius: var(--corner);
   background: var(--numen-highlight);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 /* A key written on a row is the last thing on it, and is read after the name. */

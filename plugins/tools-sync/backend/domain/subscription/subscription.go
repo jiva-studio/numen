@@ -42,6 +42,8 @@ const (
 	ActionOpenBillingPortal
 	// ActionUnlink releases the subscription the account was given.
 	ActionUnlink
+	// ActionResume takes back the cancellation of a subscription that does not renew.
+	ActionResume
 )
 
 // State is the subscription with its times. A time the server did not send is the zero time. PlanID is empty while

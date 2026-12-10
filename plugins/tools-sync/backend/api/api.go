@@ -18,6 +18,7 @@ const (
 	MethodChangePlan               = "ChangePlan"
 	MethodLinkSubscription         = "LinkSubscription"
 	MethodUnlinkSubscription       = "UnlinkSubscription"
+	MethodResumeSubscription       = "ResumeSubscription"
 	MethodCreatePortalSession      = "CreatePortalSession"
 	MethodGetAccountState          = "GetAccountState"
 	MethodDeleteCloudData          = "DeleteCloudData"
@@ -145,11 +146,13 @@ type StatusItem struct {
 
 // GetStatusResponse holds whether this device has an identity, whether the person chose Numen Sync on it, whether the server
 // answers and what warns. IsReachable is false while IsSyncChosen is false: the server is not asked then.
+// SubscriptionChanges counts the changes of the subscription the server hinted since the backend started.
 type GetStatusResponse struct {
-	HasIdentity  bool         `json:"hasIdentity"`
-	IsSyncChosen bool         `json:"isSyncChosen"`
-	IsReachable  bool         `json:"isReachable"`
-	Items        []StatusItem `json:"items"`
+	HasIdentity         bool         `json:"hasIdentity"`
+	IsSyncChosen        bool         `json:"isSyncChosen"`
+	IsReachable         bool         `json:"isReachable"`
+	Items               []StatusItem `json:"items"`
+	SubscriptionChanges uint64       `json:"subscriptionChanges"`
 }
 
 // WatchStatusRequest asks for the status and the vaults of this device each time they change.
@@ -197,6 +200,8 @@ const (
 	ActionOpenBillingPortal Action = "openBillingPortal"
 	// ActionUnlink releases the subscription the account was given.
 	ActionUnlink Action = "unlink"
+	// ActionResume takes back the cancellation of a subscription that does not renew.
+	ActionResume Action = "resume"
 )
 
 // GetSubscriptionRequest asks for the subscription of the account.
@@ -459,5 +464,16 @@ type UnlinkSubscriptionRequest struct {
 
 // UnlinkSubscriptionResponse is the subscription of the account after the release.
 type UnlinkSubscriptionResponse struct {
+	Subscription GetSubscriptionResponse `json:"subscription"`
+}
+
+// ResumeSubscriptionRequest asks to take back the cancellation of the subscription. RequestID names the action of the
+// person and is sent again unchanged when the person retries it.
+type ResumeSubscriptionRequest struct {
+	RequestID string `json:"requestId"`
+}
+
+// ResumeSubscriptionResponse is the subscription of the account after the resumption.
+type ResumeSubscriptionResponse struct {
 	Subscription GetSubscriptionResponse `json:"subscription"`
 }

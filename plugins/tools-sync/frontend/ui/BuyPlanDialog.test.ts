@@ -25,9 +25,9 @@ afterEach(() => {
   mounted.splice(0).forEach((one) => one.unmount())
 })
 
-const open = (offers: readonly PlanOffer[] = OFFERS) => {
+const open = (offers: readonly PlanOffer[] = OFFERS, extra: { currentId?: string } = {}) => {
   const wrapper = mount(BuyPlanDialog, {
-    props: { offers, saving: 'Save 20%' },
+    props: { offers, saving: 'Save 20%', ...extra },
     attachTo: document.body,
   })
   mounted.push(wrapper)
@@ -148,5 +148,56 @@ describe('BuyPlanDialog', () => {
 
     expect(wrapper.emitted('cancel')).toHaveLength(1)
     expect(wrapper.emitted('choose')).toBeUndefined()
+  })
+})
+
+describe('BuyPlanDialog changing the plan', () => {
+  const openChange = async () => {
+    const wrapper = open(OFFERS, { currentId: 'pro-yearly' })
+    await wrapper.setProps({ pick: { period: 'year', size: '' } })
+    return wrapper
+  }
+
+  it('marks the tile of the current plan and disables it', async () => {
+    const wrapper = await openChange()
+    await flushPromises()
+
+    expect(getTile('250 GB').disabled).toBe(true)
+    expect(getTile('250 GB').textContent).toContain('Current plan')
+    await click(getTile('250 GB'))
+    expect(getButton('Change plan').disabled).toBe(true)
+    expect(wrapper.emitted('choose')).toBeUndefined()
+  })
+
+  it('starts on the period of the current plan with nothing picked', async () => {
+    await openChange()
+    await flushPromises()
+
+    expect(getPeriod('Yearly').getAttribute('aria-checked')).toBe('true')
+    expect(
+      getRadios('Storage').filter((one) => one.getAttribute('aria-checked') === 'true'),
+    ).toStrictEqual([])
+    expect(getButton('Change plan').disabled).toBe(true)
+  })
+
+  it('emits the plan picked on Change plan', async () => {
+    const wrapper = await openChange()
+    await flushPromises()
+
+    await click(getTile('100 GB'))
+    await click(getButton('Change plan'))
+
+    expect(wrapper.emitted('choose')?.[0]?.[0]).toMatchObject({ id: 'plus-yearly' })
+  })
+
+  it('offers the current size on the other period', async () => {
+    const wrapper = await openChange()
+    await flushPromises()
+
+    await click(getPeriod('Monthly'))
+    await click(getTile('250 GB'))
+    await click(getButton('Change plan'))
+
+    expect(wrapper.emitted('choose')?.[0]?.[0]).toMatchObject({ id: 'pro' })
   })
 })

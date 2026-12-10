@@ -181,7 +181,7 @@ function scrollIntoView(): void {
   min-inline-size: 0;
   overflow-wrap: anywhere;
   color: var(--numen-ink);
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
 }
 
 .settings__reset {

@@ -116,7 +116,7 @@ function onDismissScheduleMenu() {
   background: var(--numen-field-bg);
   color: inherit;
   font: inherit;
-  line-height: 1.2;
+  line-height: var(--numen-line-height-snug);
   cursor: pointer;
 }
 

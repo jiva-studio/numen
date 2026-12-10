@@ -9,7 +9,13 @@ const RETRY_NOT_STARTED_MS = 30_000
 const RETRY_SOON_MS = 5000
 
 const NO_IDENTITY: StatusChange = {
-  status: { hasIdentity: false, isSyncChosen: false, isReachable: false, items: [] },
+  status: {
+    hasIdentity: false,
+    isSyncChosen: false,
+    isReachable: false,
+    items: [],
+    subscriptionChanges: 0,
+  },
   vaults: [],
 }
 

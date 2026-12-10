@@ -76,6 +76,7 @@ func mountSubscriptionMethods(service *server.API, r *runtime) {
 	payments := func(b *Backend) *subscriptionwire.Payments { return b.Payments }
 	mountCall(service, r, api.MethodCreateCheckout, payments, (*subscriptionwire.Payments).CreateCheckout)
 	mountCall(service, r, api.MethodCreatePortalSession, payments, (*subscriptionwire.Payments).CreatePortalSession)
+	mountCall(service, r, api.MethodResumeSubscription, payments, (*subscriptionwire.Payments).ResumeSubscription)
 }
 
 func mountAccountMethods(service *server.API, r *runtime) {

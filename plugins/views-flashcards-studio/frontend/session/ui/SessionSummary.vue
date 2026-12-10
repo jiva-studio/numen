@@ -35,7 +35,7 @@ defineEmits<{ (event: 'leave'): void }>()
 .finished__transcript {
   margin: 0;
   font-size: var(--numen-display-size);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .finished__count {

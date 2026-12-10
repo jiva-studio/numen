@@ -68,7 +68,7 @@ function getTip(): string {
   color: var(--numen-hushed);
   font: inherit;
   font-size: var(--numen-text-2);
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
   white-space: nowrap;
   cursor: pointer;
   transition: color var(--numen-motion-hover) var(--numen-easing);

@@ -70,7 +70,7 @@ export const Open: Story = {
   },
 }
 
-/** The vault the window shows does not sync: the item names its state, and a click asks to sync it. */
+/** The vault the window shows does not sync: the item names its state, and its row in the list asks to sync it. */
 export const NotSyncing: Story = {
   render: () => ({
     components: { SyncIndicator },
@@ -79,10 +79,11 @@ export const NotSyncing: Story = {
   }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const item = await canvas.findByRole('button', { name: WORDS.syncVaultHint })
-    await expect(item).toHaveTextContent(WORDS.notSyncing)
+    const item = await canvas.findByRole('button', { name: WORDS.notSyncing })
     await expect(canvas.queryByText(WORDS.syncedLabel)).toBeNull()
     await userEvent.click(item)
+    const page = within(canvasElement.ownerDocument.body)
+    await userEvent.click(await page.findByRole('button', { name: /Click to start syncing/ }))
     await expect(onSync).toHaveBeenCalledOnce()
   },
 }

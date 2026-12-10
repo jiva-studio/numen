@@ -6,6 +6,7 @@
  * length the token files declare, and only a 1px hairline border is written in `px`. A sixth keeps the window
  * chrome at one size: its stylesheets write no `rem` and read neither scale nor a token that follows the root font size,
  * except a file that no view of a bar mounts, such as the settings card of a plugin that also draws a widget in a bar.
+ * A seventh keeps the type to the scale: a font weight, a line height and a letter spacing are tokens, never numbers.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -370,6 +371,39 @@ const chromeFixedSize = (primary, secondary) => (root, result) => {
 chromeFixedSize.ruleName = CHROME_FIXED_SIZE;
 chromeFixedSize.messages = chromeFixedSizeMessages;
 
+const NO_BARE_TYPOGRAPHY = "numen/no-bare-typography";
+
+const noBareTypographyMessages = ruleMessages(NO_BARE_TYPOGRAPHY, {
+  rejected: (number, prop) => `${number} on ${prop}: write a typography token (--numen-weight-*, --numen-line-height*, --numen-tracking-*)`,
+});
+
+/** The properties whose value is a step of the type scale. */
+const TYPOGRAPHY_PROPERTIES = new Set(["font-weight", "line-height", "letter-spacing"]);
+
+/** The numbers of a declaration value, with a unit or without one, outside `var()`. */
+function findNumbers(value) {
+  const numbers = [];
+  valueParser(value).walk((node) => {
+    if (node.type === "function" && node.value.toLowerCase() === "var") return false;
+    if (node.type === "word" && valueParser.unit(node.value)) numbers.push(node.value);
+    return undefined;
+  });
+  return numbers;
+}
+
+const noBareTypography = (primary) => (root, result) => {
+  if (!validateOptions(result, NO_BARE_TYPOGRAPHY, { actual: primary })) return;
+  root.walkDecls((decl) => {
+    const prop = decl.prop.toLowerCase();
+    if (!TYPOGRAPHY_PROPERTIES.has(prop)) return;
+    for (const number of findNumbers(decl.value)) {
+      report({ ruleName: NO_BARE_TYPOGRAPHY, result, node: decl, message: noBareTypographyMessages.rejected(number, prop), word: number });
+    }
+  });
+};
+noBareTypography.ruleName = NO_BARE_TYPOGRAPHY;
+noBareTypography.messages = noBareTypographyMessages;
+
 export default [
   createPlugin(NO_FALLBACK, noFallback),
   createPlugin(NO_TOKEN_DECLARATION, noTokenDeclaration),
@@ -377,4 +411,5 @@ export default [
   createPlugin(NO_ROUNDED_SIDE_BORDER, noRoundedSideBorder),
   createPlugin(NO_BARE_LENGTH, noBareLength),
   createPlugin(CHROME_FIXED_SIZE, chromeFixedSize),
+  createPlugin(NO_BARE_TYPOGRAPHY, noBareTypography),
 ];

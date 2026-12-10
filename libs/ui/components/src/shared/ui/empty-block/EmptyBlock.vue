@@ -39,7 +39,7 @@ defineProps<{ icon: Component; title: string; text?: string }>()
   margin: 0;
   font-size: var(--numen-font-size);
   line-height: var(--numen-line-height);
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
 }
 
 .empty-block__text {

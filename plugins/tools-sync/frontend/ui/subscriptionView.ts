@@ -2,14 +2,19 @@ import { defineComponent, h } from 'vue'
 import type { PluginIdentity, PluginSettings, PluginUi } from '@numen/plugin-sdk'
 import type { AccountClient } from '../api/account'
 import { createSaveFile } from '../api/saveFile'
+import type { StatusStore } from '../model/statusStore'
 import SubscriptionCard from './SubscriptionCard.vue'
 
 const MOBILE_TARGET = 'mobile.app'
 
-/** The account of the card: its client, and whether this device has an identity as the status of the sync says it. */
-interface CardAccount {
-  readonly client: AccountClient
-  readonly hasIdentity: () => boolean | undefined
+/**
+ * The clients and the status store the card reads. The status carries hasIdentity, and the card clears the account
+ * when the identity is deleted. openSettings opens the settings of the plugin.
+ */
+export interface SubscriptionViewServices {
+  readonly accountClient: AccountClient
+  readonly syncStatus: StatusStore
+  readonly openSettings?: (() => void) | undefined
 }
 
 export function createSubscriptionView(
@@ -18,9 +23,9 @@ export function createSubscriptionView(
     readonly identity: Pick<PluginIdentity, 'openExternal' | 'legal' | 'target'>
   },
   host: { readonly ui: PluginUi },
-  account: CardAccount,
-  openSettings?: (() => void) | undefined,
+  services: SubscriptionViewServices,
 ) {
+  const { accountClient, syncStatus, openSettings } = services
   const saveFile = createSaveFile(host.ui.dialogs)
   return defineComponent({
     name: 'SubscriptionView',
@@ -31,10 +36,11 @@ export function createSubscriptionView(
         isPurchaseBlocked: plugin.identity.target === MOBILE_TARGET,
         legal: plugin.identity.legal,
         settings: plugin.settings,
-        accountClient: account.client,
-        hasIdentity: account.hasIdentity,
+        accountClient,
+        hasIdentity: () => syncStatus.change.value?.status.hasIdentity,
         saveFile,
         openSettings,
+        syncStatus,
       }),
   })
 }

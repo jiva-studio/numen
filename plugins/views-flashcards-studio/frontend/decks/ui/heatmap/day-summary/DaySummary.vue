@@ -55,7 +55,7 @@ const recallRate = computed(() => {
 
 .day-summary__day {
   margin: 0;
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .day-summary__count {

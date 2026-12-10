@@ -84,7 +84,7 @@ const {
   --title-font-size: var(--numen-title-size);
   margin: 0;
   font-size: var(--title-font-size);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .media-recorder__status {
@@ -93,7 +93,7 @@ const {
   --status-font-size: var(--numen-font-size);
   padding: var(--status-padding-block) var(--status-padding-inline);
   font-size: var(--status-font-size);
-  font-weight: 700;
+  font-weight: var(--numen-weight-bold);
   border-radius: var(--numen-radius-pill);
   background: var(--numen-field-bg);
 }

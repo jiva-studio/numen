@@ -59,7 +59,7 @@ const getCardsIn = (section: string) => INITIAL_CARDS.filter((one) => one.sectio
   gap: 0.75rem;
   margin: 2rem 0 1rem;
   font-size: inherit;
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
 }
 
 .deck__title::before,

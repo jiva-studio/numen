@@ -153,6 +153,6 @@ function getRowEmoji(id: string): string {
   inline-size: 100%;
   block-size: 100%;
   font-size: 0.9rem;
-  line-height: 1;
+  line-height: var(--numen-line-height-none);
 }
 </style>

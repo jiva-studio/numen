@@ -105,6 +105,7 @@ const createClient = (answers: readonly SubscriptionResponse[]) => {
     linkSubscription: vi.fn<SubscriptionClient['linkSubscription']>(() =>
       Promise.resolve({ subscription: ACTIVE_ON_PLUS }),
     ),
+    resumeSubscription: vi.fn<SubscriptionClient['resumeSubscription']>(),
     unlinkSubscription: vi.fn<SubscriptionClient['unlinkSubscription']>(() =>
       Promise.resolve(createResponse()),
     ),
@@ -669,19 +670,6 @@ describe('useSubscription runs one operation at a time for the server it was mad
     await vi.advanceTimersByTimeAsync(0)
 
     expect(subscription.payment.waiting.value).toBe(false)
-  })
-
-  it('asks the server about the payment less often the longer the payment takes', async () => {
-    const client = createClient([createResponse()])
-    const { subscription } = mountSubscription(client, createOpen(), { pollEveryMs: 3000 })
-    await subscription.session.actions.load()
-    await subscription.payment.startPurchase('plus')
-    const before = client.getSubscription.mock.calls.length
-
-    await vi.advanceTimersByTimeAsync(60_000)
-
-    expect(client.getSubscription.mock.calls.length - before).toBeLessThanOrEqual(6)
-    expect(subscription.payment.waiting.value).toBe(true)
   })
 })
 

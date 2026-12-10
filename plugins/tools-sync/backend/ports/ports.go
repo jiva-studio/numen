@@ -182,6 +182,11 @@ type Subscriptions interface {
 	UnlinkSubscription(ctx context.Context, requestID string) (subscription.State, error)
 }
 
+// Renewals takes back the cancellation of the subscription of the account, so it renews again.
+type Renewals interface {
+	ResumeSubscription(ctx context.Context, requestID string) (subscription.State, error)
+}
+
 // Shop opens the checkout and billing portal for the account.
 type Shop interface {
 	CreateCheckout(ctx context.Context, plan, requestID string) (string, error)

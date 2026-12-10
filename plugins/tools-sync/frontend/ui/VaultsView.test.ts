@@ -52,6 +52,7 @@ const createClient = (setup: Setup = {}) => ({
       isSyncChosen: setup.hasIdentity ?? true,
       isReachable: true,
       items: [],
+      subscriptionChanges: 0,
     }),
   ),
 })
@@ -82,6 +83,7 @@ describe('VaultsView', () => {
         isSyncChosen: true,
         isReachable: true,
         items: [],
+        subscriptionChanges: 0,
       })
 
       await vi.advanceTimersByTimeAsync(15_000)

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { asValue } from '@numen/plugin-sdk'
 import { createMockHostServices, createMockPluginContext } from '@numen/plugin-sdk/testing'
 import type { AccountClient } from '../api/account'
+import { createStatusStore } from '../model/statusStore'
 import { createSubscriptionView } from './subscriptionView'
 
 describe('createSubscriptionView', () => {
@@ -24,7 +25,10 @@ describe('createSubscriptionView', () => {
         },
       },
       host,
-      { client: accountClient, hasIdentity: () => true },
+      {
+        accountClient,
+        syncStatus: createStatusStore({ client: { watchStatus: vi.fn() } }),
+      },
     )
 
     expect(View.name).toBe('SubscriptionView')

@@ -28,7 +28,7 @@
   color: var(--numen-hushed);
   font-family: var(--numen-font-sans);
   font-size: var(--numen-text-1);
-  line-height: 1;
+  line-height: var(--numen-line-height-none);
 }
 
 /* Read up the picture, the way an axis is named on a chart. */
@@ -87,7 +87,7 @@
   font-family: var(--numen-font-sans);
   font-size: var(--numen-text-1);
   font-variant-numeric: tabular-nums;
-  line-height: 1.2;
+  line-height: var(--numen-line-height-snug);
   white-space: nowrap;
   text-shadow:
     0 0 var(--numen-edge-label-halo) var(--numen-raised),
@@ -138,14 +138,14 @@
   font-family: var(--numen-font-sans);
   font-size: var(--numen-text-2);
   font-variant-numeric: tabular-nums;
-  line-height: 1.1;
+  line-height: var(--numen-line-height-tight);
 }
 
 .curve-slider__word {
   color: var(--numen-hushed);
   font-family: var(--numen-font-sans);
   font-size: var(--numen-text-1);
-  line-height: 1;
+  line-height: var(--numen-line-height-none);
   overflow-wrap: break-word;
 }
 
@@ -211,7 +211,7 @@
   box-shadow: var(--numen-shadow-card);
   font-family: var(--numen-font-sans);
   font-size: var(--numen-text-1);
-  line-height: 1.2;
+  line-height: var(--numen-line-height-snug);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -250,7 +250,7 @@
   color: var(--numen-accent);
   font-family: var(--numen-font-sans);
   font-size: var(--numen-text-1);
-  line-height: 1;
+  line-height: var(--numen-line-height-none);
   white-space: nowrap;
   text-shadow:
     0 0 var(--numen-edge-label-halo) var(--numen-raised),

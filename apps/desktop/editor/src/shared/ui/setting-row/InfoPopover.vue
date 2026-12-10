@@ -84,7 +84,7 @@ function onEscape(): void {
 
 .settings__popover-title {
   margin: 0 0 0.25rem;
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .settings__popover-text {

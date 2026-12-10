@@ -143,6 +143,7 @@ func (g ReceivedShares) NewReceiverUses() (*receive.ReadInvitation, *receive.Acc
 // it records the choice of Numen Sync when the person opens the plans, buys a plan or links a key.
 type Subscription struct {
 	Subscriptions ports.Subscriptions
+	Renewals      ports.Renewals
 	Shop          ports.Shop
 	Identity      ports.Identity
 	Health        ports.Health
@@ -179,8 +180,16 @@ func (g Subscription) NewSubscriptionUses() SubscriptionUses {
 	}
 }
 
-// NewPaymentUses returns the identity first, as the wire constructor takes it, then the use cases.
-func (g Subscription) NewPaymentUses() (ports.Identity, *subscription.CreateCheckout, *subscription.CreatePortalSession) {
-	return g.Identity, subscription.NewCreateCheckout(subscription.ShopDeps{Shop: g.Shop, Choose: g.Choose}),
-		subscription.NewCreatePortalSession(subscription.ShopDeps{Shop: g.Shop, Choose: nil})
+// PaymentUses is the identity of the account and the use cases that open a page of the server or resume a subscription.
+type PaymentUses struct {
+	Identity ports.Identity
+	Checkout *subscription.CreateCheckout
+	Portal   *subscription.CreatePortalSession
+	Resume   *subscription.ResumeSubscription
+}
+
+// NewPaymentUses returns the identity and the payment use cases.
+func (g Subscription) NewPaymentUses() PaymentUses {
+	return PaymentUses{Identity: g.Identity, Checkout: subscription.NewCreateCheckout(subscription.ShopDeps{Shop: g.Shop, Choose: g.Choose}),
+		Portal: subscription.NewCreatePortalSession(subscription.ShopDeps{Shop: g.Shop, Choose: nil}), Resume: subscription.NewResumeSubscription(g.Renewals)}
 }
