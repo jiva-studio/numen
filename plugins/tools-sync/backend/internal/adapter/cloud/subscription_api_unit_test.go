@@ -21,13 +21,12 @@ type endedSessionServer struct {
 	ids []string
 }
 
-// record stores the request id and reports whether the call is the first of its change, which the server refuses.
-func (s *endedSessionServer) record(id string) bool {
+func (s *endedSessionServer) recordRequestID(id string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.ids = append(s.ids, id)
 
-	return len(s.ids)%2 == 1
+	return len(s.ids)
 }
 
 func (s *endedSessionServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -71,7 +70,7 @@ func (s *endedSessionServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.t.Errorf("decode the request of %q: %v", r.URL.Path, err)
 	}
-	if s.record(id) {
+	if s.recordRequestID(id)%2 == 1 {
 		writeConnectError(s.t, w, http.StatusUnauthorized, "unauthenticated", "expired")
 		return
 	}
