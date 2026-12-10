@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"slices"
+
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 )
 
 // One stream to the bucket is bound by the round trip, so the parts go several at a time: at most maxPartsInFlight of
@@ -14,14 +16,14 @@ const (
 )
 
 // flight sends the parts of an upload several at a time. It reads and hashes them in order and keeps the parts up to
-// the first one not yet sent, with the state of the hash of their bytes, so a later run goes on from there. A part the
-// server already holds is read for the hash and not sent again. After a failure it starts no part and waits for the
-// parts on their way, so the parts the server took are kept.
+// the first one not yet sent, with the states of the hashes of their stored and plain bytes, so a later run goes on
+// from there. A part the server already holds is read for the hashes and not sent again. After a failure it starts no
+// part and waits for the parts on their way, so the parts the server took are kept.
 type flight struct {
 	limit    int
 	results  chan sentPart
 	buffers  [][]byte
-	states   map[int][]byte
+	states   map[int]partState
 	finished map[int]bool
 	running  int
 	failure  error
@@ -36,7 +38,7 @@ type sentPart struct {
 func newFlight(s *session) *flight {
 	limit := int(max(1, min(maxPartsInFlight, maxBytesInFlight/max(s.up.PartSize, 1))))
 	return &flight{
-		limit: limit, results: make(chan sentPart, limit), buffers: nil, states: map[int][]byte{}, finished: map[int]bool{}, running: 0, failure: nil,
+		limit: limit, results: make(chan sentPart, limit), buffers: nil, states: map[int]partState{}, finished: map[int]bool{}, running: 0, failure: nil,
 	}
 }
 
@@ -61,12 +63,17 @@ func (f *flight) start(ctx context.Context, r *run, s *session, number int) {
 		f.fail(err)
 		return
 	}
-	state, err := s.hasher.Save()
+	stored, err := s.hasher.Save()
 	if err != nil {
 		f.fail(fmt.Errorf("keep the hash of the stored bytes: %w", err))
 		return
 	}
-	f.states[number] = state
+	plain, err := s.plain.save()
+	if err != nil {
+		f.fail(err)
+		return
+	}
+	f.states[number] = partState{stored: stored, plain: plain}
 	if slices.Contains(s.up.Done, number) {
 		f.buffers = append(f.buffers, part)
 		f.finish(ctx, r, s, number, int64(len(part)))
@@ -123,4 +130,11 @@ func (f *flight) fail(err error) {
 	if f.failure == nil {
 		f.failure = err
 	}
+}
+
+// partState is what a later run needs to go on from the end of a part: the states of the hashes of the stored and
+// the plain bytes up to there.
+type partState struct {
+	stored []byte
+	plain  transfer.PlainProgress
 }

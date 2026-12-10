@@ -9,8 +9,6 @@ import {
 } from '@numen/plugin-sdk'
 import { accountClient, createSharingClients, statusClient, vaultsClient } from './api/wire'
 import { ConfirmDialog, getCurrentDate } from '@numen/ui'
-import { createAcceptanceView } from './model/acceptance'
-import { createInvitationView } from './model/invitation'
 import { GLOBAL_TIMER } from './model/polling'
 import { createStatusStore, type StatusStore } from './model/statusStore'
 import { createSyncState } from './model/sync'
@@ -18,10 +16,10 @@ import { createSyncedFlags } from './model/syncedFlags'
 import { finishSync, startSync } from './model/syncVault'
 import { createSubscriptionView } from './ui/subscriptionView'
 import { createSharesPage } from './ui/sharesPage'
+import { createAcceptDialog } from './ui/acceptDialog'
+import { createShareDialog } from './ui/shareDialog'
 import { registerUnsync } from './ui/unsyncCommand'
-import AcceptInvitationDialog from './ui/AcceptInvitationDialog.vue'
 import GetVaultDialog from './ui/GetVaultDialog.vue'
-import ShareInvitationDialog from './ui/ShareInvitationDialog.vue'
 import SyncChoiceDialog from './ui/SyncChoiceDialog.vue'
 import { createSyncView } from './ui/syncStatusView'
 import { createVaultsView } from './ui/vaultsView'
@@ -73,20 +71,16 @@ const registerShare = (
     handler: (note) => {
       const dialogs = host.ui.dialogs
       if (dialogs === undefined) return Promise.resolve()
-      const view = createInvitationView({
+      const component = createShareDialog({
         invitations: clients.shareInvitation,
         shares: clients.folderShares,
         target: { vaultId: getCurrentVault(host), folder: getFolder(note.path) },
         vaultName: host.vault.vaults?.getState().current?.name ?? '',
         timer: GLOBAL_TIMER,
         now: getCurrentDate,
-        close: () => {
-          view.stop()
-          dialog.close()
-        },
+        close: () => dialog.close(),
       })
-      const dialog = dialogs.open({ component: ShareInvitationDialog, props: { state: view } })
-      view.start().catch(view.fail)
+      const dialog = dialogs.open({ component })
       return Promise.resolve()
     },
   })
@@ -102,15 +96,12 @@ const registerAccept = (
     handler: () => {
       const dialogs = host.ui.dialogs
       if (dialogs === undefined) return Promise.resolve()
-      const view = createAcceptanceView({
+      const component = createAcceptDialog({
         client: clients.acceptInvitation,
         timer: GLOBAL_TIMER,
-        close: () => {
-          view.stop()
-          dialog.close()
-        },
+        close: () => dialog.close(),
       })
-      const dialog = dialogs.open({ component: AcceptInvitationDialog, props: { view } })
+      const dialog = dialogs.open({ component })
       return Promise.resolve()
     },
   })

@@ -52,11 +52,15 @@ func readSubscription(message *syncv1.GetSubscriptionResponse) (syncprotocol.Sub
 	}, nil
 }
 
-// CreateCheckout returns the address of a payment page for the plan and the account of the session. An account with an
-// active subscription gets ErrAlreadySubscribed. An address that syncprotocol.CheckPaymentAddress refuses is an
-// error: the caller opens it in a browser.
-func (c *SubscriptionClient) CreateCheckout(ctx context.Context, plan string) (string, error) {
-	response, err := c.rpc.CreateCheckout(ctx, connect.NewRequest(&syncv1.CreateCheckoutRequest{Plan: plan}))
+// CreateCheckout returns the address of a payment page for the plan and the account of the session. requestID names
+// the action of the person and is the same on every retry of it. An account with an active subscription gets
+// ErrAlreadySubscribed. An address that syncprotocol.CheckPaymentAddress refuses is an error: the caller opens it in
+// a browser.
+func (c *SubscriptionClient) CreateCheckout(ctx context.Context, plan, requestID string) (string, error) {
+	if err := syncprotocol.CheckRequestID(requestID); err != nil {
+		return "", err
+	}
+	response, err := c.rpc.CreateCheckout(ctx, connect.NewRequest(&syncv1.CreateCheckoutRequest{Plan: plan, RequestId: requestID}))
 	if err != nil {
 		return "", syncprotocol.ReadSubscriptionError(err)
 	}
@@ -92,9 +96,13 @@ func (c *SubscriptionClient) ListPlans(ctx context.Context) ([]syncprotocol.Plan
 }
 
 // ChangePlan moves the active subscription of the account of the session to the plan and returns the subscription
-// after the change. The refusals are ErrNoActiveSubscription, ErrSamePlan, ErrUnknownPlan and ErrBillingUnavailable.
-func (c *SubscriptionClient) ChangePlan(ctx context.Context, plan string) (syncprotocol.Subscription, error) {
-	response, err := c.rpc.ChangePlan(ctx, connect.NewRequest(&syncv1.ChangePlanRequest{Plan: plan}))
+// after the change. requestID names the action of the person and is the same on every retry of it. The refusals are
+// ErrNoActiveSubscription, ErrSamePlan, ErrUnknownPlan and ErrBillingUnavailable.
+func (c *SubscriptionClient) ChangePlan(ctx context.Context, plan, requestID string) (syncprotocol.Subscription, error) {
+	if err := syncprotocol.CheckRequestID(requestID); err != nil {
+		return syncprotocol.Subscription{}, err
+	}
+	response, err := c.rpc.ChangePlan(ctx, connect.NewRequest(&syncv1.ChangePlanRequest{Plan: plan, RequestId: requestID}))
 	if err != nil {
 		return syncprotocol.Subscription{}, syncprotocol.ReadChangePlanError(err)
 	}
@@ -126,9 +134,13 @@ func (c *SubscriptionClient) LinkSubscription(ctx context.Context, licenseKey st
 	return readSubscription(response.Msg.GetSubscription())
 }
 
-// UnlinkSubscription releases the member grant and reads the account's resulting subscription.
-func (c *SubscriptionClient) UnlinkSubscription(ctx context.Context) (syncprotocol.Subscription, error) {
-	response, err := c.rpc.UnlinkSubscription(ctx, connect.NewRequest(&syncv1.UnlinkSubscriptionRequest{}))
+// UnlinkSubscription releases the member grant and reads the account's resulting subscription. requestID names the
+// action of the person and is the same on every retry of it.
+func (c *SubscriptionClient) UnlinkSubscription(ctx context.Context, requestID string) (syncprotocol.Subscription, error) {
+	if err := syncprotocol.CheckRequestID(requestID); err != nil {
+		return syncprotocol.Subscription{}, err
+	}
+	response, err := c.rpc.UnlinkSubscription(ctx, connect.NewRequest(&syncv1.UnlinkSubscriptionRequest{RequestId: requestID}))
 	if err != nil {
 		return syncprotocol.Subscription{}, syncprotocol.ReadSubscriptionError(err)
 	}

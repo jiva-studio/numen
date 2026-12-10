@@ -71,7 +71,7 @@ const (
 	ModeExisting Mode = "existing"
 )
 
-// Vault is a vault of this installation.
+// Vault is a vault of this installation. Problem is why the state of the vault could not be read; empty when it was.
 type Vault struct {
 	ID              string           `json:"id"`
 	Name            string           `json:"name"`
@@ -87,6 +87,7 @@ type Vault struct {
 	PendingFiles    int              `json:"pendingFiles"`
 	OnDemandFiles   int              `json:"onDemandFiles"`
 	OnDemandBytes   uint64           `json:"onDemandBytes"`
+	Problem         string           `json:"problem"`
 }
 
 // ListVaultsRequest asks for every vault of the installation.

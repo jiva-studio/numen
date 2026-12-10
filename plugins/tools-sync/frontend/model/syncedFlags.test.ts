@@ -13,6 +13,7 @@ const vault = (id: string, state: Vault['state']): Vault => ({
   remoteId: `remote-${id}`,
   conflictCount: 0,
   ...NO_TRANSFER,
+  problem: '',
 })
 
 const answer = (hasIdentity: boolean, vaults: readonly Vault[] = []): StatusChange => ({

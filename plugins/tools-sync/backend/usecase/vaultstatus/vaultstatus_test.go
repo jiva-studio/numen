@@ -99,8 +99,9 @@ func TestGetStatus_Execute(t *testing.T) {
 	host.err = nil
 
 	statuses.errs["v2"] = boom
-	if _, err := use.Execute(t.Context()); !errors.Is(err, boom) {
-		t.Errorf("ReadStatus error = %v, want boom", err)
+	got, err = use.Execute(t.Context())
+	if err != nil || !got.HasIdentity || got.ConflictCount != 1 {
+		t.Errorf("a vault whose status cannot be read = (%+v, %v), want the status with the 1 conflict of the other vault", got, err)
 	}
 }
 
