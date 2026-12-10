@@ -38,6 +38,7 @@ Each entry names a check or a lint rule and what it forbids. The verifiers run w
 - `styles-use-tokens` (stylelint): a color literal, a `--numen-` declaration outside the token and theme files, a `var()` fallback, an undeclared token.
 - `make plugins_lint`: `@/**` or `@plugins/**` imported by a plugin frontend.
 - `styles-use-tokens` also holds the rule `numen/no-bare-length`: no `px` for a size except a 1px hairline border; a `rem` or `em` literal may stand on a property; a `rem` or `em` literal may also stand in any custom property.
+- `styles-use-tokens` also holds the rule `numen/no-bare-typography`: a font weight, a line height and a letter spacing take a token or a keyword, never a number.
 
 ## Whole repository
 

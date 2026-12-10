@@ -121,7 +121,7 @@ describe("the rule on lengths", () => {
 
   it("accepts a 1px hairline border, zero, proportions and a length inside url()", async () => {
     assert.deepEqual(await lint("plugins/notes/frontend/a.css", "a { border: 1px solid currentColor; border-block-end: 1px dashed currentColor; border-width: 1px; }"), []);
-    assert.deepEqual(await lint("plugins/notes/frontend/a.css", "a { margin: 0; padding: 0px; inline-size: 50%; block-size: 100vh; flex: 1 1 0%; line-height: 1.4; }"), []);
+    assert.deepEqual(await lint("plugins/notes/frontend/a.css", "a { margin: 0; padding: 0px; inline-size: 50%; block-size: 100vh; flex: 1 1 0%; opacity: 0.4; }"), []);
     assert.deepEqual(await lint("plugins/notes/frontend/a.css", "a { background: url(icon-16px.png); transition-duration: 150ms; }"), []);
   });
 
@@ -131,6 +131,38 @@ describe("the rule on lengths", () => {
 
   it("leaves the token files alone", async () => {
     assert.deepEqual(await lint("libs/ui/components/src/shared/tokens/tokens.css", ":root { --numen-hairline: 1px; --numen-radius: 4px; --numen-w: 1000rem; }"), []);
+  });
+});
+
+describe("the rule on type", () => {
+  /** The rules stylelint reports for `code` written at `file`. */
+  const lint = async (file, code) => {
+    const { results } = await stylelint.lint({ code, codeFilename: path.join(REPO_ROOT, file), config, configBasedir: REPO_ROOT });
+    return results[0].warnings.map((one) => one.rule);
+  };
+  const rejected = ["numen/no-bare-typography"];
+
+  it("rejects a planted component that writes a font weight as a number", async () => {
+    const planted = "<template><p /></template>\n<style scoped>\np { font-weight: 600; }\n</style>\n";
+    assert.deepEqual(await lint("libs/ui/components/src/Planted.vue", planted), rejected);
+  });
+
+  it("rejects a number on a line height and on a letter spacing, with a unit or without one, and zero", async () => {
+    assert.deepEqual(await lint("plugins/notes/frontend/a.css", "a { line-height: 1.4; }"), rejected);
+    assert.deepEqual(await lint("apps/desktop/editor/src/a.css", "a { letter-spacing: -0.01em; }"), rejected);
+    assert.deepEqual(await lint("apps/landing/src/a.css", "a { letter-spacing: 0; }"), rejected);
+    assert.deepEqual(await lint("apps/mobile/src/a.css", "a { line-height: calc(1.2 * var(--numen-line-height)); }"), rejected);
+  });
+
+  it("accepts a token and a keyword", async () => {
+    const code = "a { line-height: var(--numen-line-height); letter-spacing: var(--numen-caps-tracking); }";
+    assert.deepEqual(await lint("plugins/notes/frontend/a.css", code), []);
+    assert.deepEqual(await lint("plugins/notes/frontend/a.css", "a { font-weight: inherit; line-height: normal; }"), []);
+  });
+
+  it("leaves the token files and a site that does not read the tokens alone", async () => {
+    assert.deepEqual(await lint("libs/ui/components/src/shared/tokens/tokens.css", ":root { --numen-line-height: 1.35; }"), []);
+    assert.deepEqual(await lint("apps/docs/src/a.css", "a { font-weight: 600; line-height: 1.7; }"), []);
   });
 });
 
