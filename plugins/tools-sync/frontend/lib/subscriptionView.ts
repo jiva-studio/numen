@@ -74,7 +74,6 @@ function formatDate(time: string): string {
 }
 
 const getPhaseView = (phase: SubscriptionPhase, dates: SubscriptionDates): SubscriptionView => {
-  const periodEnd = formatDate(dates.periodEnd)
   switch (phase) {
     case 'none':
       return { badge: '', text: words.noSubscriptionText, tone: 'neutral' }
@@ -82,14 +81,14 @@ const getPhaseView = (phase: SubscriptionPhase, dates: SubscriptionDates): Subsc
       return { badge: '', text: '', tone: 'positive' }
     case 'grace':
       return {
-        badge: words.ended,
-        text: words.graceText(periodEnd, formatDate(dates.writesEnd)),
+        badge: words.paymentFailed,
+        text: words.paymentFailedText(formatDate(dates.writesEnd)),
         tone: 'warning',
       }
     case 'readOnly':
       return {
         badge: words.readOnly,
-        text: words.readOnlyText(periodEnd, formatDate(dates.deleteAt)),
+        text: words.readOnlyText(formatDate(dates.deleteAt)),
         tone: 'warning',
       }
     case 'deleted':
@@ -133,16 +132,26 @@ export interface Validity {
   readonly date: string
 }
 
+/** Whether a trial runs that no payment has followed, and whether the owner of a license key pays the subscription. */
+export interface Renewal {
+  readonly isTrial: boolean
+  readonly isKeyMember: boolean
+}
+
 /**
  * The end of the paid period, such as "November 23, 2026"; it is the end of the trial while a trial runs that
- * no payment has followed, and the date is empty when the time is empty or unreadable.
+ * no payment has followed, the day a subscription paid by the owner of a license key is active until, and the date
+ * is empty when the time is empty or unreadable.
  */
-export function getValidity(dates: SubscriptionDates, isTrial: boolean): Validity {
-  return {
-    label: isTrial ? words.trialUntil : words.renews,
-    date: formatDate(dates.periodEnd),
-  }
+export function getValidity(dates: SubscriptionDates, renewal: Renewal): Validity {
+  const date = formatDate(dates.periodEnd)
+  if (renewal.isKeyMember) return { label: words.activeUntil, date }
+  return { label: renewal.isTrial ? words.trialUntil : words.renews, date }
 }
+
+/** The plan row of an ended subscription, such as "250 GB, yearly — ended December 10, 2026". */
+export const getEndedPlanLine = (line: string, dates: SubscriptionDates): string =>
+  words.endedPlan(line, formatDate(dates.periodEnd))
 
 /** A plan to show, as the server lists it; the price is for its period. */
 export interface PlanSize {

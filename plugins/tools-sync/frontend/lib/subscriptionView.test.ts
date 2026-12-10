@@ -11,6 +11,7 @@ import {
   getSubscriptionView,
   getUsagePercent,
   getUsageText,
+  getEndedPlanLine,
   getValidity,
   type SubscriptionPhase,
 } from './subscriptionView'
@@ -153,10 +154,25 @@ describe('getSubscriptionView', () => {
     expect(ready('active')).toStrictEqual({ badge: '', text: '', tone: 'positive' })
   })
 
-  it('badges an ended subscription with how it ended', () => {
-    expect(ready('grace')).toMatchObject({ badge: 'Ended', tone: 'warning' })
+  it('badges a failed payment and an ended subscription with how it ended', () => {
+    expect(ready('grace')).toMatchObject({ badge: 'Payment failed', tone: 'warning' })
     expect(ready('readOnly')).toMatchObject({ badge: 'Read only', tone: 'warning' })
     expect(ready('deleted')).toMatchObject({ badge: 'Deleted', tone: 'warning' })
+  })
+
+  it('says until when changes sync after a failed payment, and when the cloud deletes the vaults of an ended one', () => {
+    const dates = {
+      periodEnd: '2026-12-10T12:00:00Z',
+      writesEnd: '2026-12-17T12:00:00Z',
+      deleteAt: '2027-02-08T12:00:00Z',
+    }
+
+    expect(getSubscriptionView({ status: 'ready', phase: 'grace', dates }).text).toBe(
+      'The payment did not go through. Changes keep syncing until December 17, 2026; update the payment method to keep syncing.',
+    )
+    expect(getSubscriptionView({ status: 'ready', phase: 'readOnly', dates }).text).toBe(
+      'Changes stay on this device. The cloud deletes your synced vaults on February 8, 2027.',
+    )
   })
 
   it('shows a loading message before the first answer arrives', () => {
@@ -203,27 +219,51 @@ describe('getSubscriptionView', () => {
 
 describe('getValidity', () => {
   const DATES = { periodEnd: '2026-12-23T12:00:00Z', writesEnd: '', deleteAt: '' }
+  const OWNER = { isTrial: false, isKeyMember: false }
 
   it('says when the paid period renews', () => {
-    expect(getValidity(DATES, false)).toStrictEqual({
+    expect(getValidity(DATES, OWNER)).toStrictEqual({
       label: 'Renews',
       date: 'December 23, 2026',
     })
   })
 
   it('says until when the trial lasts', () => {
-    expect(getValidity(DATES, true).label).toBe('Trial until')
+    expect(getValidity(DATES, { ...OWNER, isTrial: true }).label).toBe('Trial until')
+  })
+
+  it('says until when the owner of the license key pays the subscription', () => {
+    expect(getValidity(DATES, { isTrial: false, isKeyMember: true })).toStrictEqual({
+      label: 'Active until',
+      date: 'December 23, 2026',
+    })
   })
 
   it('writes the month in full, then the day and the year', () => {
-    expect(getValidity({ ...DATES, periodEnd: '2026-11-23T12:00:00Z' }, false).date).toBe(
+    expect(getValidity({ ...DATES, periodEnd: '2026-11-23T12:00:00Z' }, OWNER).date).toBe(
       'November 23, 2026',
     )
   })
 
   it('has no date for an empty or an unreadable end of the period', () => {
-    expect(getValidity({ ...DATES, periodEnd: '' }, false).date).toBe('')
-    expect(getValidity({ ...DATES, periodEnd: 'soon' }, false).date).toBe('')
+    expect(getValidity({ ...DATES, periodEnd: '' }, OWNER).date).toBe('')
+    expect(getValidity({ ...DATES, periodEnd: 'soon' }, OWNER).date).toBe('')
+  })
+})
+
+describe('getEndedPlanLine', () => {
+  it('says the plan ended and on which day', () => {
+    const dates = { periodEnd: '2026-12-10T12:00:00Z', writesEnd: '', deleteAt: '' }
+
+    expect(getEndedPlanLine('250 GB, $12 / month, billed yearly', dates)).toBe(
+      '250 GB, $12 / month, billed yearly — ended December 10, 2026',
+    )
+  })
+
+  it('says only that the plan ended when the day is not known', () => {
+    expect(getEndedPlanLine('250 GB', { periodEnd: '', writesEnd: '', deleteAt: '' })).toBe(
+      '250 GB — ended',
+    )
   })
 })
 

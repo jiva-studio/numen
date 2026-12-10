@@ -4,7 +4,8 @@
  * year on its Yearly half. A tile shows the size, what fits in it and the price, and a press picks it; the 100 GB
  * tile is marked as recommended and picked at the start. Under the tiles, what every plan includes. Subscribe emits
  * the picked plan. In place of the tiles it says why there are no plans, or that they load. The pick is a model: the
- * card keeps it while the dialog is drawn again, as when the plans load again.
+ * card keeps it while the dialog is drawn again, as when the plans load again. Given the id of the current plan, the
+ * dialog changes the plan: the tile of the current plan is marked and cannot be picked, and Change plan emits the pick.
  */
 import { computed } from 'vue'
 import { Check } from '@lucide/vue'
@@ -26,6 +27,7 @@ const props = defineProps<{
   offers: readonly PlanOffer[]
   saving: string
   problem?: string | undefined
+  currentId?: string | undefined
 }>()
 
 const emit = defineEmits<{
@@ -46,7 +48,10 @@ const pickedSize = computed<string>({
 const hasProblem = computed(() => (props.problem ?? '') !== '')
 const hasSwitch = computed(() => hasBothPeriods(props.offers))
 const shown = computed(() => getShownOffers(props.offers, period.value))
-const picked = computed(() => shown.value.find((offer) => offer.size === pickedSize.value))
+const isCurrent = (offer: PlanOffer): boolean => offer.id === props.currentId
+const picked = computed(() =>
+  shown.value.find((offer) => offer.size === pickedSize.value && !isCurrent(offer)),
+)
 
 function onBuy(): void {
   if (picked.value !== undefined) emit('choose', picked.value)
@@ -90,11 +95,13 @@ function onBuy(): void {
         type="button"
         role="radio"
         class="plan-tile"
-        :aria-checked="offer.size === pickedSize"
+        :aria-checked="offer.size === pickedSize && !isCurrent(offer)"
         :aria-label="offer.size"
+        :disabled="isCurrent(offer)"
         @click="pickedSize = offer.size"
       >
-        <span v-if="offer.size === RECOMMENDED_SIZE" class="plan-tile__mark">
+        <span v-if="isCurrent(offer)" class="plan-tile__mark">{{ words.currentPlan }}</span>
+        <span v-else-if="offer.size === RECOMMENDED_SIZE" class="plan-tile__mark">
           {{ words.recommended }}
         </span>
         <span class="plan-tile__size">{{ offer.size }}</span>
@@ -124,7 +131,7 @@ function onBuy(): void {
     <template #actions>
       <span class="plan-summary">{{ picked === undefined ? '' : getOfferLine(picked) }}</span>
       <Button class="plan-buy" :disabled="picked === undefined" @click="onBuy">
-        {{ words.subscribe }}
+        {{ currentId === undefined ? words.subscribe : words.changePlan }}
       </Button>
     </template>
   </Dialog>
@@ -206,7 +213,13 @@ function onBuy(): void {
   cursor: pointer;
 }
 
-.plan-tile:hover {
+.plan-tile:disabled {
+  background: color-mix(in oklab, var(--numen-raised), var(--numen-ink) 4%);
+  color: var(--numen-hushed);
+  cursor: default;
+}
+
+.plan-tile:hover:not(:disabled) {
   background: color-mix(in oklab, var(--numen-raised), var(--numen-ink) 4%);
 }
 

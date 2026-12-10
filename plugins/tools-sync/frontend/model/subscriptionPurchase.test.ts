@@ -601,7 +601,7 @@ const createStatus = () => ({
   refresh: vi.fn<() => void>(),
 })
 
-describe('useSubscription after the server tells that the subscription changed', () => {
+describe('useSubscription on a subscription change from the status stream', () => {
   it('reads the subscription at once while a payment is awaited and ends the wait when it is active', async () => {
     const client = createClient([createResponse(), ACTIVE])
     const status = createStatus()

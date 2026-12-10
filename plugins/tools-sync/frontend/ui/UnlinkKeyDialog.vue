@@ -18,5 +18,8 @@ const emit = defineEmits<{
     :cancel-text="words.cancel"
     @confirm="emit('confirm')"
     @cancel="emit('cancel')"
-  />
+  >
+    <p class="sync-dialog__text">{{ words.unlinkKeyText }}</p>
+    <p class="sync-dialog__text sync-dialog__text--hushed">{{ words.unlinkKeyStays }}</p>
+  </ConfirmDialog>
 </template>

@@ -1,18 +1,19 @@
 <script setup lang="ts">
 /**
- * The actions of the subscription card header, "Change plan" and "Manage subscription" as buttons and the others
- * in the "..." menu, and the questions they ask: the plans to change to, the confirmation
- * of the chosen plan, of the unlinking of the key and of the deletion of the cloud data. It holds which question is
- * open and the plan waiting for the confirmation, and emits what the person confirmed.
+ * The "..." menu of the subscription card header and the questions its items ask: the plans to change to, the
+ * confirmation of the chosen plan, of the unlinking of the key and of the deletion of the cloud data. It holds which
+ * question is open and the plan waiting for the confirmation, and emits what the person confirmed. A subscription paid
+ * by the owner of a license key offers no plan action but Unlink key.
  */
 import { computed, ref } from 'vue'
-import { ArrowLeftRight, WalletCards } from '@lucide/vue'
-import { CardAction } from '@numen/ui'
-import { WORDS as words } from '../words'
-import type { PlanOffer } from '../lib/subscriptionView'
+import {
+  getStartPeriod,
+  type PlanOffer,
+  type PlanPick,
+} from '../lib/subscriptionView'
 import type { AccountActionsProps } from './AccountActions.types'
 import AccountMenu from './AccountMenu.vue'
-import ChangePlanDialog from './ChangePlanDialog.vue'
+import BuyPlanDialog from './BuyPlanDialog.vue'
 import DeleteCloudDataDialog from './DeleteCloudDataDialog.vue'
 import SwitchPlanDialog from './SwitchPlanDialog.vue'
 import UnlinkKeyDialog from './UnlinkKeyDialog.vue'
@@ -33,13 +34,29 @@ const emit = defineEmits<{
 const isChoosingChange = ref(false)
 const isConfirmingUnlink = ref(false)
 const isConfirmingDelete = ref(false)
+const changePick = ref<PlanPick>({ period: 'month', size: '' })
 
 /** The plan chosen in "Change plan" that waits for the person to confirm the switch. */
 const pendingOffer = ref<PlanOffer | undefined>(undefined)
 
-const hasMenu = computed(() => props.hasAccountActions || props.canUnlink || props.legal.length > 0)
+const isKeyMember = computed(() => props.role === 'member')
+const canChange = computed(() => props.canChange && !isKeyMember.value)
+const canManage = computed(() => props.canManage && !isKeyMember.value)
+const hasMenu = computed(
+  () =>
+    props.hasAccountActions ||
+    props.canUnlink ||
+    canChange.value ||
+    canManage.value ||
+    props.legal.length > 0,
+)
 
 /* -------------------------------- Handlers -------------------------------- */
+function onOpenChange(): void {
+  changePick.value = { period: getStartPeriod(props.offers, props.currentId), size: '' }
+  isChoosingChange.value = true
+}
+
 function onChoosePlan(offer: PlanOffer): void {
   isChoosingChange.value = false
   pendingOffer.value = offer
@@ -63,23 +80,16 @@ function onConfirmDelete(): void {
 </script>
 
 <template>
-  <CardAction
-    v-if="canChange"
-    is-primary
-    :label="words.changePlan"
-    @click="isChoosingChange = true"
-  >
-    <ArrowLeftRight :size="14" aria-hidden="true" />
-  </CardAction>
-  <CardAction v-if="canManage" is-primary :label="words.manageSubscription" @click="emit('manage')">
-    <WalletCards :size="14" aria-hidden="true" />
-  </CardAction>
   <AccountMenu
     v-if="hasMenu"
     :has-account-actions="hasAccountActions"
+    :can-change="canChange"
+    :can-manage="canManage"
     :can-unlink="canUnlink"
     :legal="legal"
     :is-exporting="isExporting"
+    @change="onOpenChange"
+    @manage="emit('manage')"
     @unlink="isConfirmingUnlink = true"
     @open-legal="emit('open-page', $event.url)"
     @export="emit('export')"
@@ -96,8 +106,9 @@ function onConfirmDelete(): void {
     @confirm="onConfirmUnlink"
     @cancel="isConfirmingUnlink = false"
   />
-  <ChangePlanDialog
+  <BuyPlanDialog
     v-if="isChoosingChange && canChange"
+    v-model:pick="changePick"
     :offers="offers"
     :saving="saving"
     :current-id="currentId"

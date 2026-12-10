@@ -275,7 +275,6 @@ const buyThroughChoice = async (afterChoice: SubscriptionResponse) => {
   }
   const expectDialogOpen = () => {
     expect(findDialog('Choose a plan')).toBeDefined()
-    expect(wrapper.find('.subscription__offer').exists()).toBe(false)
   }
 
   await answerRead(0, NOT_CHOSEN)
