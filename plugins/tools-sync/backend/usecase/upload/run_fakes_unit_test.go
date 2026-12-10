@@ -257,12 +257,16 @@ func (d *fakeDigest) Restore(state []byte) error {
 	return nil
 }
 
+// fakeDigests gives next as the digest of the stored bytes. A session makes that digest first and the digest of the
+// plain bytes second.
 type fakeDigests struct {
-	next *fakeDigest
+	next    *fakeDigest
+	created int
 }
 
 func (f *fakeDigests) Create() ports.Digest {
-	if f.next != nil {
+	f.created++
+	if f.next != nil && f.created%2 == 1 {
 		return f.next
 	}
 	return &fakeDigest{}

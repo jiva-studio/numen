@@ -69,11 +69,13 @@ type SubscriptionServiceClient interface {
 	// ListPlans returns the plans the server sells, ascending by quota and then by period, with the name, the price and the period of each.
 	ListPlans(context.Context, *connect.Request[v1.ListPlansRequest]) (*connect.Response[v1.ListPlansResponse], error)
 	// CreateCheckout returns the address of a payment page for the plan and the account of the session. It is
-	// ALREADY_EXISTS while the subscription is ACTIVE and INVALID_ARGUMENT for an empty or unknown plan.
+	// ALREADY_EXISTS while the subscription is ACTIVE and INVALID_ARGUMENT for an empty or unknown plan. A repeat of its
+	// request_id gets the address of the first call and creates no checkout (see CreateCheckoutRequest).
 	CreateCheckout(context.Context, *connect.Request[v1.CreateCheckoutRequest]) (*connect.Response[v1.CreateCheckoutResponse], error)
 	// ChangePlan moves the ACTIVE subscription of the account to another plan and returns the subscription after the
 	// change. It is FAILED_PRECONDITION without an active subscription bought by payment, ALREADY_EXISTS for the plan
-	// the account has, INVALID_ARGUMENT for an unknown plan and UNAVAILABLE when the payment provider fails.
+	// the account has, INVALID_ARGUMENT for an unknown plan and UNAVAILABLE when the payment provider fails. A repeat of
+	// its request_id gets the subscription of the account and changes nothing (see CreateCheckoutRequest).
 	ChangePlan(context.Context, *connect.Request[v1.ChangePlanRequest]) (*connect.Response[v1.ChangePlanResponse], error)
 	// ListProducts returns the products the server sells that are no plans: those without a quota, such as a one-time purchase.
 	ListProducts(context.Context, *connect.Request[v1.ListProductsRequest]) (*connect.Response[v1.ListProductsResponse], error)
@@ -90,7 +92,8 @@ type SubscriptionServiceClient interface {
 	// refused keys, UNAVAILABLE when the payment provider fails and UNIMPLEMENTED on a server that sells no subscriptions.
 	LinkSubscription(context.Context, *connect.Request[v1.LinkSubscriptionRequest]) (*connect.Response[v1.LinkSubscriptionResponse], error)
 	// UnlinkSubscription releases the member’s grant and returns the subscription of the account after unlinking.
-	// An owner receives FAILED_PRECONDITION.
+	// An owner receives FAILED_PRECONDITION. A repeat of its request_id gets the subscription of the account and releases
+	// nothing (see CreateCheckoutRequest).
 	UnlinkSubscription(context.Context, *connect.Request[v1.UnlinkSubscriptionRequest]) (*connect.Response[v1.UnlinkSubscriptionResponse], error)
 }
 
@@ -227,11 +230,13 @@ type SubscriptionServiceHandler interface {
 	// ListPlans returns the plans the server sells, ascending by quota and then by period, with the name, the price and the period of each.
 	ListPlans(context.Context, *connect.Request[v1.ListPlansRequest]) (*connect.Response[v1.ListPlansResponse], error)
 	// CreateCheckout returns the address of a payment page for the plan and the account of the session. It is
-	// ALREADY_EXISTS while the subscription is ACTIVE and INVALID_ARGUMENT for an empty or unknown plan.
+	// ALREADY_EXISTS while the subscription is ACTIVE and INVALID_ARGUMENT for an empty or unknown plan. A repeat of its
+	// request_id gets the address of the first call and creates no checkout (see CreateCheckoutRequest).
 	CreateCheckout(context.Context, *connect.Request[v1.CreateCheckoutRequest]) (*connect.Response[v1.CreateCheckoutResponse], error)
 	// ChangePlan moves the ACTIVE subscription of the account to another plan and returns the subscription after the
 	// change. It is FAILED_PRECONDITION without an active subscription bought by payment, ALREADY_EXISTS for the plan
-	// the account has, INVALID_ARGUMENT for an unknown plan and UNAVAILABLE when the payment provider fails.
+	// the account has, INVALID_ARGUMENT for an unknown plan and UNAVAILABLE when the payment provider fails. A repeat of
+	// its request_id gets the subscription of the account and changes nothing (see CreateCheckoutRequest).
 	ChangePlan(context.Context, *connect.Request[v1.ChangePlanRequest]) (*connect.Response[v1.ChangePlanResponse], error)
 	// ListProducts returns the products the server sells that are no plans: those without a quota, such as a one-time purchase.
 	ListProducts(context.Context, *connect.Request[v1.ListProductsRequest]) (*connect.Response[v1.ListProductsResponse], error)
@@ -248,7 +253,8 @@ type SubscriptionServiceHandler interface {
 	// refused keys, UNAVAILABLE when the payment provider fails and UNIMPLEMENTED on a server that sells no subscriptions.
 	LinkSubscription(context.Context, *connect.Request[v1.LinkSubscriptionRequest]) (*connect.Response[v1.LinkSubscriptionResponse], error)
 	// UnlinkSubscription releases the member’s grant and returns the subscription of the account after unlinking.
-	// An owner receives FAILED_PRECONDITION.
+	// An owner receives FAILED_PRECONDITION. A repeat of its request_id gets the subscription of the account and releases
+	// nothing (see CreateCheckoutRequest).
 	UnlinkSubscription(context.Context, *connect.Request[v1.UnlinkSubscriptionRequest]) (*connect.Response[v1.UnlinkSubscriptionResponse], error)
 }
 
