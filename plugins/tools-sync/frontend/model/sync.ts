@@ -2,7 +2,7 @@ import { computed, ref, shallowRef, type Ref } from 'vue'
 import type { VaultSummary } from '@numen/plugin-sdk'
 import { getCurrentDate } from '@numen/ui'
 import type { Vault, VaultsClient } from '../api/vaults'
-import { getRow, type VaultRow } from './vaultRow'
+import { getVaultRows, type VaultRow } from './vaultRow'
 import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 
 const DEFAULT_POLL_EVERY_MS = 10_000
@@ -73,9 +73,11 @@ export function createSyncState(
       const status = await client.getStatus()
       if (!status.hasIdentity) return hide()
       const { vaults } = await client.listVaults()
-      const connected = vaults.filter((vault) => vault.state === 'connected')
+      const connected = vaults.filter(
+        (vault) => vault.state === 'connected' || vault.problem !== '',
+      )
       if (!status.isSyncChosen && connected.length === 0) return hide()
-      rows.value = connected.map((vault) => getRow(vault, getCurrentDate(), status.isReachable, []))
+      rows.value = getVaultRows(connected, getCurrentDate(), status.isReachable, [])
       isSyncChosen.value = status.isSyncChosen
       const isSyncing = status.isReachable && connected.some((vault) => vault.syncing)
       phase.value = getPhase(status.isReachable, connected, isSyncing)
