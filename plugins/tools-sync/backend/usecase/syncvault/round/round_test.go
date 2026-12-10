@@ -301,7 +301,6 @@ func TestRoundPassAllAndPassOne(t *testing.T) {
 	})
 }
 
-
 func TestPassVault_RecordsTheServerAsReachedAfterAReceivedSharePass(t *testing.T) {
 	f := newRoundFixture()
 	met := contact.New()
