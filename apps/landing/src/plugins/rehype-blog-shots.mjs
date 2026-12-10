@@ -16,7 +16,7 @@ function isLocalShot(node) {
   if (node?.type !== 'element' || node.tagName !== 'img') return false
   const src = String(node.properties?.src ?? '')
   if (src.includes('window-demo')) return false // the picture has its own title bar
-  return src.includes('window-') || src.includes('blog-agent-')
+  return src.includes('window-')
 }
 
 function isStandaloneShotParagraph(node) {

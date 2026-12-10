@@ -93,9 +93,9 @@ jobs:
           node --test tools/plugin-registry/*.test.mjs tools/plugin-audit/*.test.mjs apps/landing/tools/plugin-registry.test.mjs apps/landing/tools/audit-view.test.mjs
           (cd tools/plugin-registry/gosource && go test ./...)
 
-      - name: Test the status page
+      - name: Test the status page and the blog feed
         if: github.event_name != 'workflow_dispatch'
-        run: node --test apps/landing/tools/status-page.test.mjs
+        run: node --test apps/landing/tools/status-page.test.mjs apps/landing/tools/blog-feed.test.mjs
 
       # Astro keeps the images it has resized here, keyed by their content.
       - name: Restore the image cache
