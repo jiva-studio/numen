@@ -30,11 +30,11 @@ func TestFetchFile_RangeChunkingResumeAndCleanup(t *testing.T) {
 		if !bytes.Equal(h.absent.filled["Guide.pdf"], plain) {
 			t.Fatalf("filled len = %d, want %d", len(h.absent.filled["Guide.pdf"]), len(plain))
 		}
-		if !slices.Equal(h.blobs.openFroms, []int64{0, fill.RangeSize}) {
-			t.Fatalf("openFroms = %v, want [0 %d]", h.blobs.openFroms, fill.RangeSize)
+		if !slices.Equal(h.blobs.openFroms, []int64{0}) {
+			t.Fatalf("openFroms = %v, want one open from 0", h.blobs.openFroms)
 		}
-		if h.blobs.closeCount != 2 {
-			t.Fatalf("closeCount = %d, want 2", h.blobs.closeCount)
+		if h.blobs.closeCount != 1 {
+			t.Fatalf("closeCount = %d, want 1", h.blobs.closeCount)
 		}
 		partName := note.GetFetchPartName(h.blobID)
 		plainName := note.GetFetchPlainName(h.fileID)

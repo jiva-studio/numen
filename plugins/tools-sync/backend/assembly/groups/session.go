@@ -5,6 +5,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/contact"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/failure"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/signin"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncchoice"
@@ -12,7 +13,8 @@ import (
 
 // Session is what the sign-in of this device works with. Chains and Choices are optional; Report writes a failed sign-in to
 // the log. Choices keeps whether the person chose Numen Sync on this device, and a vault of Host that Links links to the
-// server counts as that choice.
+// server counts as that choice. Keeper, optional, receives the request to keep the backend running while the choice
+// holds, and Warn logs a failed request.
 type Session struct {
 	Identity signin.Identity
 	Server   signin.Server
@@ -24,24 +26,40 @@ type Session struct {
 	Choices  ports.SyncChoice
 	Host     ports.Host
 	Links    ports.Links
+	Keeper   ports.ProcessKeeper
+	Warn     func(message string, err error)
 }
 
 // NewKeep returns the use case that keeps this device signed in and reports the sign-ins that fail, and the sign-in it
 // keeps, which holds the token of the session. Without Choices the sign-in does not wait for the choice of Numen Sync.
 func (g Session) NewKeep() (*session.Keep, *signin.SignIn) {
-	var choice signin.Choice
-	if g.Choices != nil {
-		choice = syncchoice.NewGetChoice(syncchoice.GetDeps{Identity: g.Identity, Choice: g.Choices, Host: g.Host, Links: g.Links})
-	}
-	signIn := signin.NewSignIn(signin.Deps{Identity: g.Identity, Server: g.Server, Clock: g.Clock, Chains: g.Chains, Choice: choice})
-	return session.NewKeep(session.Deps{
-		SignIn: signIn, Failures: failure.NewFailures(failure.Deps{Health: g.Health, Jitter: g.Jitter, Report: g.Report}), Clock: g.Clock, Chains: g.Chains,
-	}), signIn
+	return g.newKeep(nil)
 }
 
 // NewChoosingKeep returns what NewKeep returns, and the use case that records the choice of Numen Sync and starts the
-// sign-in that waits for it.
-func (g Session) NewChoosingKeep() (*session.Keep, *signin.SignIn, *syncchoice.Choose) {
-	keep, signIn := g.NewKeep()
+// sign-in that waits for it. The sign-ins record in met how they ended.
+func (g Session) NewChoosingKeep(met *contact.Contact) (*session.Keep, *signin.SignIn, *syncchoice.Choose) {
+	keep, signIn := g.newKeep(met)
 	return keep, signIn, syncchoice.NewChoose(syncchoice.Deps{Identity: g.Identity, Choice: g.Choices, Wake: keep.Wake})
+}
+
+func (g Session) newKeep(met *contact.Contact) (*session.Keep, *signin.SignIn) {
+	var choice signin.Choice
+	if g.Choices != nil {
+		choice = g.NewGetChoice()
+	}
+	var recorder session.Contact
+	if met != nil {
+		recorder = met
+	}
+	signIn := signin.NewSignIn(signin.Deps{Identity: g.Identity, Server: g.Server, Clock: g.Clock, Chains: g.Chains, Choice: choice})
+	return session.NewKeep(session.Deps{
+		SignIn: signIn, Failures: failure.NewFailures(failure.Deps{Health: g.Health, Jitter: g.Jitter, Report: g.Report}), Clock: g.Clock, Chains: g.Chains, Contact: recorder,
+	}), signIn
+}
+
+// NewGetChoice returns the use case that reads, on this device, whether the person chose Numen Sync on it. Choices must
+// be set.
+func (g Session) NewGetChoice() *syncchoice.GetChoice {
+	return syncchoice.NewGetChoice(syncchoice.GetDeps{Identity: g.Identity, Choice: g.Choices, Host: g.Host, Links: g.Links, Keeper: g.Keeper, Warn: g.Warn})
 }

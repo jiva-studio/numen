@@ -45,12 +45,18 @@ type Chains interface {
 	AdoptChain(ctx context.Context, chain []byte) error
 }
 
-// Deps are what Keep signs in with. Chains is optional.
+// Contact keeps how the last call to the sync server ended: nil when the server answered.
+type Contact interface {
+	Record(err error)
+}
+
+// Deps are what Keep signs in with. Chains and Contact are optional.
 type Deps struct {
 	SignIn   SignIns
 	Failures Failures
 	Clock    ports.Clock
 	Chains   Chains
+	Contact  Contact
 }
 
 // Keep signs in with the identity of this device, signs in again before the session ends, and tries again where it
@@ -99,10 +105,12 @@ func (u *Keep) signIn(ctx context.Context) time.Duration {
 	}
 	if err != nil {
 		if ctx.Err() == nil {
+			u.record(err)
 			u.setFailure(err)
 		}
 		return u.raise(ctx, err)
 	}
+	u.record(nil)
 	u.setFailure(nil)
 	u.deps.Failures.Clear(ctx)
 	return max(current.ExpiresAt.Sub(u.deps.Clock.Now())-renewBeforeExpiry, shortestRenewal)
@@ -125,6 +133,12 @@ func (u *Keep) waitRenewal(ctx context.Context, wait time.Duration) error {
 		return ctx.Err()
 	}
 	return nil
+}
+
+func (u *Keep) record(err error) {
+	if u.deps.Contact != nil {
+		u.deps.Contact.Record(err)
+	}
 }
 
 func (u *Keep) raise(ctx context.Context, cause error) time.Duration {
@@ -152,7 +166,7 @@ func (u *Keep) Wake() {
 }
 
 // Refresh signs in again after a call refused the session token failed, and returns why it could not. It returns at once
-// when the session changed since. Callers of the same moment share one sign-in, which a caller that ends does not end.
+// when the session changed since. Callers of the same moment share one sign-in, which stops only when every caller ended.
 // A sign-in that fails ends the wait for the renewal. While the sign-ins of the loop fail, it signs in to nothing and
 // returns the last failure: the loop tries again after its backoff.
 func (u *Keep) Refresh(ctx context.Context, failed string) error {
@@ -160,6 +174,9 @@ func (u *Keep) Refresh(ctx context.Context, failed string) error {
 		return cause
 	}
 	err := u.deps.SignIn.Refresh(ctx, failed)
+	if ctx.Err() == nil {
+		u.record(err)
+	}
 	if err != nil && ctx.Err() == nil {
 		u.wakeOnRefusal(failed)
 	}

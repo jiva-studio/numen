@@ -19,7 +19,10 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/vaultstatus"
 )
 
-const keyConflicts = "conflicts"
+const (
+	keyConflicts  = "conflicts"
+	keyNotSyncing = "not-syncing"
+)
 
 // Vaults answers the methods about the vaults, as the three parts below.
 type Vaults struct {
@@ -33,6 +36,7 @@ type VaultList struct {
 	list    *listvaults.ListVaults
 	status  *vaultstatus.GetStatus
 	resolve *deletions.ResolveDeletions
+	wake    Waker
 }
 
 // Connections answers the methods about connecting a vault to a synced vault. Each of them chooses Numen Sync on this device
@@ -42,11 +46,18 @@ type Connections struct {
 	connect *catalog.ConnectVault
 	preview *preview.PreviewConnect
 	choose  Chooser
+	wake    Waker
 }
 
 // Chooser records that the person chose Numen Sync on this device.
 type Chooser interface {
 	Execute(ctx context.Context) error
+}
+
+// Waker asks the sync loop for a pass over a vault that neither the server nor its files name: one just connected, or one
+// whose paused removals were answered.
+type Waker interface {
+	PassVault(vault domain.VaultID)
 }
 
 // Removals answers the methods that end the sync of a vault or delete a synced vault.
@@ -63,17 +74,27 @@ func New(vaults *VaultList, connections *Connections, removals *Removals) *Vault
 // NewVaultList returns the methods about the state of the vaults over the use cases they run. The answer to the pause
 // before many removals comes with SetResolver.
 func NewVaultList(list *listvaults.ListVaults, status *vaultstatus.GetStatus) *VaultList {
-	return &VaultList{list: list, status: status, resolve: nil}
+	return &VaultList{list: list, status: status, resolve: nil, wake: nil}
 }
 
 // NewConnections returns the methods about connecting a vault over the use cases they run.
 func NewConnections(list *catalog.ListRemoteVaults, connect *catalog.ConnectVault, previewing *preview.PreviewConnect) *Connections {
-	return &Connections{list: list, connect: connect, preview: previewing, choose: nil}
+	return &Connections{list: list, connect: connect, preview: previewing, choose: nil, wake: nil}
 }
 
 // NewRemovals returns the methods that end the sync of a vault or delete a synced vault over the use cases they run.
 func NewRemovals(stop *unlink.StopSync, remove *catalog.DeleteCloudVault) *Removals {
 	return &Removals{stop: stop, delete: remove}
+}
+
+// SetWaker gives the methods that connect a vault or answer its paused removals the loop they ask for a pass over it.
+func (v *Vaults) SetWaker(wake Waker) { v.VaultList.wake, v.Connections.wake = wake, wake }
+
+func passVault(wake Waker, vault domain.VaultID, err error) error {
+	if err == nil && wake != nil {
+		wake.PassVault(vault)
+	}
+	return err
 }
 
 // SetChooser gives the methods that connect a vault the choice of Numen Sync.
@@ -127,7 +148,7 @@ func (v *VaultList) ResolveDeletions(ctx context.Context, request api.ResolveDel
 		return api.ResolveDeletionsResponse{}, deletions.ErrNothingPending
 	}
 	_, err := v.resolve.Execute(ctx, domain.VaultID(request.VaultID), request.PauseID, domaintransfer.Choice(request.Choice))
-	return api.ResolveDeletionsResponse{}, err
+	return api.ResolveDeletionsResponse{}, passVault(v.wake, domain.VaultID(request.VaultID), err)
 }
 
 // StopSyncingVault ends the sync of the vault on this device. Its files and its synced vault on the server stay.
@@ -177,7 +198,7 @@ func (v *Connections) ConnectVault(ctx context.Context, request api.ConnectVault
 	if err := v.chooseSync(ctx); err != nil {
 		return api.ConnectVaultResponse{}, err
 	}
-	return api.ConnectVaultResponse{}, v.connect.Execute(ctx, input)
+	return api.ConnectVaultResponse{}, passVault(v.wake, input.VaultID, v.connect.Execute(ctx, input))
 }
 
 // GetConnectPreview counts the notes of a vault that have another text than the note at the same path of a synced vault.
@@ -199,7 +220,10 @@ func (v *VaultList) GetStatus(ctx context.Context, _ api.GetStatusRequest) (api.
 	if err != nil {
 		return api.GetStatusResponse{HasIdentity: true, IsSyncChosen: false, IsReachable: false, Items: nil}, err
 	}
-	response := api.GetStatusResponse{HasIdentity: status.HasIdentity, IsSyncChosen: status.IsChosen, IsReachable: status.IsReachable, Items: nil}
+	response := api.GetStatusResponse{HasIdentity: status.HasIdentity, IsSyncChosen: status.IsChosen, IsReachable: status.IsReachable, Items: []api.StatusItem{}}
+	if status.Error != "" {
+		response.Items = append(response.Items, api.StatusItem{Key: keyNotSyncing, Text: status.Error})
+	}
 	if status.ConflictCount > 0 {
 		response.Items = append(response.Items, api.StatusItem{Key: keyConflicts, Text: report.GetConflictText(status.ConflictCount)})
 	}

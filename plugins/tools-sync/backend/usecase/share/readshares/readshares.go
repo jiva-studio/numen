@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
@@ -107,6 +109,47 @@ func (u *ReadShares) GetRoot(ctx context.Context, id domain.VaultID, folder stri
 // ReadRemote returns every share of the synced vault with the remote id, closed ones too, whose keys still open what was shared. Each is
 // in the active phase: the phase is kept by the computer that connects the vault.
 func (u *ReadShares) ReadRemote(ctx context.Context, remote []byte) ([]domainshare.Root, error) {
+	byRemote, err := u.readRemotes(ctx, [][]byte{remote})
+	return byRemote[hex.EncodeToString(remote)], err
+}
+
+// ReadVaults returns the shares of each vault of ids as Execute does, asking the server for the shares of the account
+// once. A vault that is not connected, or is received, is left out.
+func (u *ReadShares) ReadVaults(ctx context.Context, ids []domain.VaultID) (map[domain.VaultID][]domainshare.Root, error) {
+	remotes := map[domain.VaultID][]byte{}
+	for _, id := range ids {
+		remote, err := u.GetRemote(ctx, id)
+		if errors.Is(err, domainshare.ErrNotConnected) || errors.Is(err, domainshare.ErrReceivedVault) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		remotes[id] = remote
+	}
+	if len(remotes) == 0 {
+		return map[domain.VaultID][]domainshare.Root{}, nil
+	}
+	byRemote, err := u.readRemotes(ctx, slices.Collect(maps.Values(remotes)))
+	if err != nil {
+		return nil, err
+	}
+	read := map[domain.VaultID][]domainshare.Root{}
+	for id, remote := range remotes {
+		roots := slices.Clone(byRemote[hex.EncodeToString(remote)])
+		states, err := u.deps.States.ReadShareStates(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		for i := range roots {
+			roots[i].Phase = getPhase(states, roots[i].ID)
+		}
+		read[id] = roots
+	}
+	return read, nil
+}
+
+func (u *ReadShares) readRemotes(ctx context.Context, remotes [][]byte) (map[string][]domainshare.Root, error) {
 	summaries, err := u.deps.Shares.ListOwnedShares(ctx)
 	if err != nil {
 		return nil, err
@@ -119,16 +162,17 @@ func (u *ReadShares) ReadRemote(ctx context.Context, remote []byte) ([]domainsha
 	if err != nil {
 		return nil, err
 	}
-	var roots []domainshare.Root
+	roots := map[string][]domainshare.Root{}
 	for _, summary := range summaries {
-		if !bytes.Equal(summary.VaultID, remote) {
+		if !slices.ContainsFunc(remotes, func(remote []byte) bool { return bytes.Equal(summary.VaultID, remote) }) {
 			continue
 		}
 		root, err := u.readRoot(ctx, summary, own, cache)
 		if err != nil {
 			return nil, err
 		}
-		roots = append(roots, root)
+		key := hex.EncodeToString(summary.VaultID)
+		roots[key] = append(roots[key], root)
 	}
 	if !cache.isChanged {
 		return roots, nil

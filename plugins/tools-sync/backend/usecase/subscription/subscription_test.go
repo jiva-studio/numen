@@ -7,10 +7,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/subscription"
 )
 
@@ -25,7 +27,9 @@ func (s server) GetSubscription(context.Context) (syncprotocol.Subscription, err
 	return s.state, s.err
 }
 
-func (s server) CreateCheckout(context.Context, string) (string, error) { return s.checkout, s.err }
+func (s server) CreateCheckout(context.Context, string, string) (string, error) {
+	return s.checkout, s.err
+}
 
 func (s server) CreatePortalSession(context.Context) (string, error) { return "", s.err }
 
@@ -35,11 +39,11 @@ func (s server) LinkSubscription(context.Context, string) (syncprotocol.Subscrip
 	return s.state, s.err
 }
 
-func (s server) UnlinkSubscription(context.Context) (syncprotocol.Subscription, error) {
+func (s server) UnlinkSubscription(context.Context, string) (syncprotocol.Subscription, error) {
 	return s.state, s.err
 }
 
-func (s server) ChangePlan(context.Context, string) (syncprotocol.Subscription, error) {
+func (s server) ChangePlan(context.Context, string, string) (syncprotocol.Subscription, error) {
 	return s.state, s.err
 }
 
@@ -87,7 +91,7 @@ func TestReadSubscription_ReturnsTheErrorOfTheServer(t *testing.T) {
 }
 
 func TestCreateCheckout_ReturnsTheAddressOfThePaymentPage(t *testing.T) {
-	got, err := subscription.NewCreateCheckout(subscription.ShopDeps{Shop: server{checkout: "https://pay.example/checkout/abc"}}).Execute(t.Context(), "plus")
+	got, err := subscription.NewCreateCheckout(subscription.ShopDeps{Shop: server{checkout: "https://pay.example/checkout/abc"}}).Execute(t.Context(), "plus", "buy-plus")
 
 	if err != nil || got != "https://pay.example/checkout/abc" {
 		t.Errorf("url = %q, error = %v, want the address of the server", got, err)
@@ -96,7 +100,7 @@ func TestCreateCheckout_ReturnsTheAddressOfThePaymentPage(t *testing.T) {
 
 func TestCreateCheckout_ReturnsAlreadySubscribedAndBillingUnavailableAsTheServerSentThem(t *testing.T) {
 	for _, want := range []error{syncprotocol.ErrAlreadySubscribed, syncprotocol.ErrBillingUnavailable} {
-		_, err := subscription.NewCreateCheckout(subscription.ShopDeps{Shop: server{err: want}}).Execute(t.Context(), "plus")
+		_, err := subscription.NewCreateCheckout(subscription.ShopDeps{Shop: server{err: want}}).Execute(t.Context(), "plus", "buy-plus")
 
 		if !errors.Is(err, want) {
 			t.Errorf("error = %v, want %v", err, want)
@@ -193,7 +197,7 @@ func TestChangePlan_ReturnsTheSubscriptionAfterTheChange(t *testing.T) {
 		Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, PlanID: "pro", QuotaBytes: 250 << 30, UsedBytes: 1 << 30,
 	}
 
-	got, err := subscription.NewChangePlan(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{state: state})}).Execute(t.Context(), "pro")
+	got, err := subscription.NewChangePlan(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{state: state})}).Execute(t.Context(), "pro", "change-to-pro")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +211,7 @@ func TestChangePlan_ReturnsServerErrorsUnchanged(t *testing.T) {
 	for _, want := range []error{
 		syncprotocol.ErrNoActiveSubscription, syncprotocol.ErrSamePlan, syncprotocol.ErrUnknownPlan, syncprotocol.ErrBillingUnavailable, syncprotocol.ErrUnreachable,
 	} {
-		_, err := subscription.NewChangePlan(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{err: want})}).Execute(t.Context(), "plus")
+		_, err := subscription.NewChangePlan(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{err: want})}).Execute(t.Context(), "plus", "change-to-plus")
 
 		if !errors.Is(err, want) {
 			t.Errorf("error = %v, want %v", err, want)
@@ -286,7 +290,7 @@ func TestReadSubscription_ReturnsTheRoleAndTheActionsTheServerSent(t *testing.T)
 func TestUnlinkSubscription_ReturnsTheSubscriptionOfTheAccountAfterTheRelease(t *testing.T) {
 	state := syncprotocol.Subscription{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE, Role: syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_UNSPECIFIED}
 
-	got, err := subscription.NewUnlinkSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{state: state})}).Execute(t.Context())
+	got, err := subscription.NewUnlinkSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{state: state})}).Execute(t.Context(), "leave-the-family")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,9 +303,38 @@ func TestUnlinkSubscription_ReturnsTheSubscriptionOfTheAccountAfterTheRelease(t 
 func TestUnlinkSubscription_ReturnsServerErrorsUnchanged(t *testing.T) {
 	want := syncprotocol.ErrUnreachable
 
-	_, err := subscription.NewUnlinkSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{err: want})}).Execute(t.Context())
+	_, err := subscription.NewUnlinkSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{err: want})}).Execute(t.Context(), "leave-the-family")
 
 	if !errors.Is(err, want) {
 		t.Errorf("error = %v, want %v", err, want)
+	}
+}
+
+// askedServer is the server of a subscription that records whether each read asked for an answer from the server.
+type askedServer struct {
+	server
+	asked []bool
+}
+
+func (s *askedServer) GetSubscription(ctx context.Context) (syncprotocol.Subscription, error) {
+	s.asked = append(s.asked, ports.IsFreshAsked(ctx))
+	return s.state, s.err
+}
+
+type quietHealth struct{}
+
+func (quietHealth) Report(context.Context, health.Item) error { return nil }
+
+func (quietHealth) Clear(context.Context, string) error { return nil }
+
+func TestWarn_ReadsTheSubscriptionFromTheServer(t *testing.T) {
+	remote := &askedServer{server: server{state: syncprotocol.Subscription{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_READ_ONLY}}}
+
+	if err := subscription.NewWarn(subscription.WarnDeps{Subscriptions: cloud.NewSubscriptionAccess(remote), Health: quietHealth{}}).Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Equal(remote.asked, []bool{true}) {
+		t.Errorf("reads asked from the server = %v, want one: an end of the subscription has no hint", remote.asked)
 	}
 }

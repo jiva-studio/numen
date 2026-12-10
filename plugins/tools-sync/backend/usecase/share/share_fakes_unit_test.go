@@ -195,6 +195,7 @@ type stubShareOwner struct {
 	summaries     []domainshare.Summary
 	later         []domainshare.Summary
 	listErr       error
+	listCalls     int
 	logs          map[string][]*domainshare.LogEntry
 	logChain      []byte
 	getLogErr     error
@@ -226,6 +227,7 @@ func (s *stubShareOwner) GetReaderChains(_ context.Context, _ []byte, roots [][]
 }
 
 func (s *stubShareOwner) ListOwnedShares(_ context.Context) ([]domainshare.Summary, error) {
+	s.listCalls++
 	if s.listErr != nil {
 		return nil, s.listErr
 	}

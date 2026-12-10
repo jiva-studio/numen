@@ -1,13 +1,14 @@
-import { computed, ref, shallowRef, type Ref } from 'vue'
+import { computed, shallowRef, type Ref } from 'vue'
 import type { VaultSummary } from '@numen/plugin-sdk'
 import { getCurrentDate } from '@numen/ui'
-import type { Vault, VaultsClient } from '../api/vaults'
+import type { DeletionsChoice, StatusChange, Vault } from '../api/vaults'
+import type { StatusStore } from './statusStore'
 import { getVaultRows, type VaultRow } from './vaultRow'
-import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 
-const DEFAULT_POLL_EVERY_MS = 10_000
+export type SyncPhase =
+  'hidden' | 'syncing' | 'synced' | 'waiting' | 'notSyncing' | 'conflict' | 'paused'
 
-export type SyncPhase = 'hidden' | 'syncing' | 'synced' | 'waiting' | 'conflict' | 'paused'
+const NOT_SYNCING_KEY = 'not-syncing'
 
 /**
  * The vault the window shows. `unsynced` is that vault while Numen Sync is chosen on this device and the vault does
@@ -20,82 +21,69 @@ interface CurrentVault {
   sync(): void
 }
 
+type ResolveAction = (vaultId: string, pauseId: string, choice: DeletionsChoice) => Promise<void>
+
+/** `reason` is the text of the error that stops the sync, empty while none does. `resolveDeletions` runs the action `setResolveAction` gave. */
 export interface SyncState {
   readonly phase: Readonly<Ref<SyncPhase>>
+  readonly reason: Readonly<Ref<string>>
   readonly rows: Readonly<Ref<readonly VaultRow[]>>
   readonly currentVault: CurrentVault
-  refresh(): Promise<void>
-  start(): void
-  stop(): void
+  setResolveAction(action: ResolveAction): void
+  resolveDeletions(vaultId: string, pauseId: string, choice: DeletionsChoice): void
 }
 
 function getPhase(
+  isStopped: boolean,
   isReachable: boolean,
   connected: readonly Vault[],
   isSyncing: boolean,
 ): SyncPhase {
+  if (isStopped) return 'notSyncing'
   if (!isReachable) return 'waiting'
   if (connected.some((vault) => vault.pausedDeletions)) return 'paused'
   if (connected.some((vault) => vault.conflictCount > 0 || vault.problem !== '')) return 'conflict'
   return isSyncing ? 'syncing' : 'synced'
 }
 
-export function createSyncState(
-  client: Pick<VaultsClient, 'getStatus' | 'listVaults'>,
-  options: { readonly pollEveryMs?: number; readonly timer?: Timer } = {},
-): SyncState {
-  const { pollEveryMs = DEFAULT_POLL_EVERY_MS, timer = GLOBAL_TIMER } = options
-  const phase = ref<SyncPhase>('hidden')
-  const rows = shallowRef<readonly VaultRow[]>([])
+const getConnectedVaults = (change: StatusChange | undefined): readonly Vault[] | undefined => {
+  if (change === undefined || !change.status.hasIdentity) return undefined
+  const connected = change.vaults.filter(
+    (vault) => vault.state === 'connected' || vault.problem !== '',
+  )
+  return !change.status.isSyncChosen && connected.length === 0 ? undefined : connected
+}
+
+/** What the title bar shows of the sync, from the last status of the store of the window. */
+export function createSyncState(store: Pick<StatusStore, 'change'>): SyncState {
+  const connected = computed(() => getConnectedVaults(store.change.value))
+  const isReachable = computed(() => store.change.value?.status.isReachable === true)
+  const reason = computed(
+    () => store.change.value?.status.items.find((item) => item.key === NOT_SYNCING_KEY)?.text ?? '',
+  )
+  const isSyncing = computed(
+    () => isReachable.value && (connected.value ?? []).some((vault) => vault.syncing),
+  )
+  const rows = computed(() =>
+    getVaultRows(connected.value ?? [], getCurrentDate(), isReachable.value, []),
+  )
   const current = shallowRef<VaultSummary | null>(null)
-  const isSyncChosen = ref(false)
   const unsynced = computed(() => {
     const vault = current.value
-    if (!isSyncChosen.value || vault === null) return null
+    const change = store.change.value
+    if (vault === null || change === undefined || !change.status.hasIdentity) return null
+    if (!change.status.isSyncChosen) return null
     return rows.value.some((row) => row.id === vault.id) ? null : vault
   })
-  const poller = createPoller({ timer, delayMs: pollEveryMs, onFail: () => undefined })
   let syncAction = (): Promise<void> => Promise.resolve()
-
-  const clear = (): void => {
-    rows.value = []
-    isSyncChosen.value = false
-  }
-
-  const hide = (): boolean => {
-    phase.value = 'hidden'
-    clear()
-    return true
-  }
-
-  const update = async (): Promise<boolean> => {
-    try {
-      const status = await client.getStatus()
-      if (!status.hasIdentity) return hide()
-      const { vaults } = await client.listVaults()
-      const connected = vaults.filter(
-        (vault) => vault.state === 'connected' || vault.problem !== '',
-      )
-      if (!status.isSyncChosen && connected.length === 0) return hide()
-      rows.value = getVaultRows(connected, getCurrentDate(), status.isReachable, [])
-      isSyncChosen.value = status.isSyncChosen
-      const isSyncing = status.isReachable && connected.some((vault) => vault.syncing)
-      phase.value = getPhase(status.isReachable, connected, isSyncing)
-      return true
-    } catch {
-      phase.value = 'hidden'
-      clear()
-      return false
-    }
-  }
-
-  const poll = async (): Promise<void> => {
-    await update()
-    poller.runAgain(poll)
-  }
-
+  let resolveAction: ResolveAction = () => Promise.resolve()
   return {
-    phase,
+    phase: computed(() =>
+      connected.value === undefined
+        ? 'hidden'
+        : getPhase(reason.value !== '', isReachable.value, connected.value, isSyncing.value),
+    ),
+    reason,
     rows,
     currentVault: {
       unsynced,
@@ -109,13 +97,11 @@ export function createSyncState(
         syncAction().catch(() => undefined)
       },
     },
-    refresh: async () => {
-      await update()
+    setResolveAction: (action) => {
+      resolveAction = action
     },
-    start: () => {
-      phase.value = 'syncing'
-      poller.start(poll, true)
+    resolveDeletions: (vaultId, pauseId, choice) => {
+      resolveAction(vaultId, pauseId, choice).catch(() => undefined)
     },
-    stop: poller.stop,
   }
 }

@@ -6,7 +6,6 @@ import (
 	"maps"
 	"slices"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -28,9 +27,9 @@ func TestRuntimeStart_ReturnsTheLoopsByName(t *testing.T) {
 	_, loops := r.start(t.Context(), "http://sync.example.test")
 
 	got := slices.Sorted(maps.Keys(loops))
-	want := []string{"account-deletion", "chain", "downloads", "lifecycle", "link", "orphans", "restore", "rotate", "sign-in", "sync", "watch"}
+	want := []string{"downloads", "lifecycle", "link"}
 	if assembly.IsSharingBuilt {
-		want = slices.Sorted(slices.Values(append(want, "share-invite")))
+		want = append(want, "share-invite")
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("loops = %v, want %v", got, want)
@@ -110,31 +109,28 @@ func TestRuntimeConfigure_TurnsOnDemandOffWithTheSetting(t *testing.T) {
 	}
 }
 
-func TestNewRuntime_SetsDefaultIntervalRemovalDelayAndWakeBuffer(t *testing.T) {
+func TestNewRuntime_SetsDefaultIntervalAndRemovalDelay(t *testing.T) {
 	t.Parallel()
 	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
-	if got := r.options.GetInterval(); got != 30*time.Second {
-		t.Errorf("default interval = %v, want 30s", got)
+	if got := r.options.GetInterval(); got != time.Minute {
+		t.Errorf("default interval = %v, want 1m", got)
 	}
 	if got := r.options.GetRemovalDelay(); got != 60*time.Second {
 		t.Errorf("default removal delay = %v, want 60s", got)
 	}
-	if got := cap(r.wakes.WatchVaults()); got != 16 {
-		t.Errorf("wake buffer cap = %d, want 16", got)
-	}
 }
 
-func TestRuntimeWake_DeliversVaultIDToChannel(t *testing.T) {
+func TestRuntimeWake_NamesTheVaultWhoseFilesChanged(t *testing.T) {
 	t.Parallel()
 	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
 	r.wake(domain.VaultID("v-1"))
 	select {
-	case got := <-r.wakes.WatchVaults():
-		if got != domain.VaultID("v-1") {
-			t.Fatalf("wake vault = %q, want v-1", got)
-		}
+	case <-r.wakes.WatchWakes():
 	default:
-		t.Fatal("expected wake channel to receive vault ID")
+		t.Fatal("the loop was not woken")
+	}
+	if got := r.wakes.TakeWakes(true).Changed; len(got) != 1 || got[0] != "v-1" {
+		t.Fatalf("changed vaults = %v, want v-1", got)
 	}
 }
 
@@ -148,15 +144,15 @@ func TestRuntimeConfigure_UpdatesSettingsStartsBackendAndStopClearsIt(t *testing
 	t.Cleanup(r.stop)
 
 	r.configure(map[string]string{
-		settingswire.SettingInterval:       "45",
+		settingswire.SettingInterval:       "75",
 		settingswire.SettingRemovalDelay:   "90",
 		settingswire.SettingReceivedFolder: "Inbox",
 		settingswire.SettingEpochRoot:      "root-a",
 		settingswire.SettingServer:         "https://sync.example.test",
 	})
 
-	if got := r.options.GetInterval(); got != 45*time.Second {
-		t.Errorf("interval = %v, want 45s", got)
+	if got := r.options.GetInterval(); got != 75*time.Second {
+		t.Errorf("interval = %v, want 75s", got)
 	}
 	if got := r.options.GetRemovalDelay(); got != 90*time.Second {
 		t.Errorf("removal = %v, want 90s", got)
@@ -179,46 +175,8 @@ func TestRuntimeConfigure_UpdatesSettingsStartsBackendAndStopClearsIt(t *testing
 	}
 }
 
-func TestRuntimeStart_WiresLifecycleAndBlocksDownloadsAndLifecycleUntilCanceled(t *testing.T) {
+func TestRuntimeHelpers_ConstructRotateDeps(t *testing.T) {
 	t.Parallel()
-	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
-	backend, loopMap := r.start(t.Context(), "http://sync.example.test")
-
-	for _, name := range []string{"downloads", "lifecycle"} {
-		t.Run(name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				ctx, cancel := context.WithCancel(t.Context())
-				done := make(chan error, 1)
-				go func() {
-					done <- loopMap[name](ctx)
-				}()
-				synctest.Wait()
-				select {
-				case err := <-done:
-					t.Fatalf("%s loop returned before cancel: %v", name, err)
-				default:
-				}
-				cancel()
-				if err := <-done; !errors.Is(err, context.Canceled) {
-					t.Fatalf("%s loop error = %v, want context.Canceled", name, err)
-				}
-			})
-		})
-	}
-	if _, err := backend.Lifecycle.Resume(t.Context(), api.ResumeRequest{}); err != nil {
-		t.Errorf("Resume after the lifecycle loop closed = %v, want the lifecycle of the runtime", err)
-	}
-}
-
-func TestRuntimeHelpers_ConstructLinkCourierRotateDepsAndHealth(t *testing.T) {
-	t.Parallel()
-	p := parts{clock: clock.System{}, state: hoststore.New(nil)}
-	if got := p.newLinkCourier("https://sync.example.test", nil); got == nil {
-		t.Error("newLinkCourier returned nil")
-	}
-	if got := p.getHealth(); got == nil {
-		t.Error("getHealth returned nil")
-	}
 	got := groups.Keys{CatalogFormat: cloud.CatalogFormat{}, Random: loops.NewRandom()}.NewRotateDeps()
 	if got.Format == nil || got.Random == nil {
 		t.Errorf("NewRotateDeps returned zero fields: %+v", got)

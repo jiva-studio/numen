@@ -29,7 +29,7 @@ type Deps struct {
 	Host    ports.Host
 	Random  io.Reader
 	Digests ports.Digests
-	Sent    ports.SendProgress
+	Sent    ports.TransferProgress
 }
 
 // UploadFile sends one file.

@@ -231,7 +231,7 @@ describe('SubscriptionCard while Choose a plan is open', () => {
     findButton('Subscribe')?.click()
     await flushPromises()
 
-    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plan-10')
+    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plan-10', expect.any(String))
   })
 })
 
@@ -305,12 +305,12 @@ describe('SubscriptionCard while Choose a plan records the choice of Numen Sync'
   it('keeps the dialog and the picked plan when a read started before the choice answers late, and buys the plan picked', async () => {
     const client = await buyThroughChoice(CHOSEN_WITHOUT_SUBSCRIPTION)
 
-    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plan-10')
+    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plan-10', expect.any(String))
   })
 
   it('keeps the dialog open when the choice reveals an ended subscription, and buys the plan picked', async () => {
     const client = await buyThroughChoice(ENDED)
 
-    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plan-10')
+    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plan-10', expect.any(String))
   })
 })

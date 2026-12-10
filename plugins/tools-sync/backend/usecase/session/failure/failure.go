@@ -28,34 +28,36 @@ type Deps struct {
 	Report func(ctx context.Context, err error)
 }
 
-// concern is an item of health the plugin raises, and how long it waits before it tries again.
+// concern is an item of health the plugin raises, how long it waits before it tries again, and its severity: an error
+// for a failure that stops the sync until the person acts, a warning for one that passes by itself.
 type concern struct {
 	key, text string
 	retry     time.Duration
+	severity  health.Severity
 }
 
 func newServerUnreachableConcern() concern {
-	return concern{"server-unreachable", "Could not reach the sync server", retryAfterFailure}
+	return concern{"server-unreachable", "Could not reach the sync server", retryAfterFailure, health.Warning}
 }
 
 func newUpdateRequiredConcern() concern {
-	return concern{"update-required", "Update Numen", retryAfterFailure}
+	return concern{"update-required", "Update Numen", retryAfterFailure, health.Error}
 }
 
 func newRevokedConcern() concern {
-	return concern{"device-revoked", "This device was revoked", retryAfterFailure}
+	return concern{"device-revoked", "This device was revoked", retryAfterFailure, health.Error}
 }
 
 func newAccountDeletedConcern() concern {
-	return concern{"account-deleted", "Your cloud data was deleted", retryAfterFailure}
+	return concern{"account-deleted", "Your cloud data was deleted", retryAfterFailure, health.Error}
 }
 
 func newSignInFailedConcern() concern {
-	return concern{"sign-in-failed", "Could not sign in", retryAfterFailure}
+	return concern{"sign-in-failed", "Could not sign in", retryAfterFailure, health.Error}
 }
 
 func newRateLimitedConcern() concern {
-	return concern{"rate-limited", "The sync server is busy", retryAfterFailure}
+	return concern{"rate-limited", "The sync server is busy", retryAfterFailure, health.Warning}
 }
 
 // Failures counts the sign-ins that failed in a row and keeps the item of health of the last one. The wait after a
@@ -101,7 +103,7 @@ func (f *Failures) Record(ctx context.Context, cause error, isDeleted, isAdopted
 	}
 	reportCtx, cancel := context.WithTimeout(ctx, hostCallTimeout)
 	defer cancel()
-	if f.deps.Health.Report(reportCtx, health.Item{Key: what.key, Severity: health.Warning, Text: what.text}) == nil {
+	if f.deps.Health.Report(reportCtx, health.Item{Key: what.key, Severity: what.severity, Text: what.text}) == nil {
 		f.raised = what.key
 	}
 	return wait

@@ -21,7 +21,7 @@ func TestRunSync_WarnsThatChangesAreSentUntilTheEndOfTheGraceAndStillSendsTheNot
 	p := newGracePair(t)
 	p.a.WriteNote(source, "Shopping list.md", "milk")
 
-	startRun(t, p.a, nil)
+	startRun(t, p.a, p.a.NewWakes())
 
 	writesEnd := p.a.Clock.Now().Add(6 * 24 * time.Hour).Format("2 Jan 2006")
 	synctest.WaitUntil(t, "the grace warning", func() bool { return p.a.HasItem(graceTextHead + writesEnd) })
@@ -35,7 +35,7 @@ func TestRunSync_RaisesNoWarningForAnActiveSubscription(t *testing.T) {
 	p := newPair(t)
 	p.a.WriteNote(source, "Shopping list.md", "milk")
 
-	startRun(t, p.a, nil)
+	startRun(t, p.a, p.a.NewWakes())
 
 	synctest.WaitUntil(t, "the note on the server", hasHeadOf(t, p.a, "milk"))
 	p.a.Clock.AwaitWait(t)
@@ -50,7 +50,7 @@ func TestRunSync_ReadsTheSubscriptionOncePerRoundWhateverTheNumberOfVaults(t *te
 	p.a.Connect(t, "Second")
 	before := countSubscriptionReads(p)
 
-	startRun(t, p.a, nil)
+	startRun(t, p.a, p.a.NewWakes())
 	p.a.Clock.AwaitWait(t)
 
 	if got := countSubscriptionReads(p) - before; got != 1 {
@@ -64,7 +64,7 @@ func TestRunSync_ReadsNoSubscriptionWhenNoVaultIsConnected(t *testing.T) {
 	c := synctest.NewFirstComputer(t, server, clock, string(source), synctest.NewWords(t))
 	before := server.CountCalls(syncv1connect.SubscriptionServiceGetSubscriptionProcedure)
 
-	startRun(t, c, nil)
+	startRun(t, c, c.NewWakes())
 	c.Clock.AwaitWait(t)
 
 	if got := server.CountCalls(syncv1connect.SubscriptionServiceGetSubscriptionProcedure) - before; got != 0 {

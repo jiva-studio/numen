@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/besthealth"
 )
 
@@ -25,5 +27,62 @@ func TestRefusedReportsAreLoggedAndNeverReturned(t *testing.T) {
 	}
 	if len(warned) != 2 {
 		t.Fatalf("warned %d times, want 2", len(warned))
+	}
+}
+
+type accepting struct{}
+
+func (accepting) Report(context.Context, health.Item) error { return nil }
+func (accepting) Clear(context.Context, string) error       { return nil }
+
+func TestGetErrorReturnsTheFirstRaisedErrorUntilItIsCleared(t *testing.T) {
+	ctx := t.Context()
+	reports := besthealth.New(accepting{}, func(string, error) {})
+	if text := reports.GetError(); text != "" {
+		t.Fatalf("GetError before any report = %q, want empty", text)
+	}
+	if err := reports.Report(ctx, health.Item{Key: "busy", Severity: health.Warning, Text: "The sync server is busy"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := reports.Report(ctx, health.Item{Key: "revoked", Severity: health.Error, Text: "This device was revoked"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := reports.Report(ctx, health.Item{Key: "full", Severity: health.Error, Text: "Cloud storage is full"}); err != nil {
+		t.Fatal(err)
+	}
+	if text := reports.GetError(); text != "This device was revoked" {
+		t.Fatalf("GetError = %q, want the first error raised", text)
+	}
+	if err := reports.Report(ctx, health.Item{Key: "revoked", Severity: health.Warning, Text: "This device was revoked"}); err != nil {
+		t.Fatal(err)
+	}
+	if text := reports.GetError(); text != "Cloud storage is full" {
+		t.Fatalf("GetError after the first error became a warning = %q, want the second error", text)
+	}
+	if err := reports.Clear(ctx, "full"); err != nil {
+		t.Fatal(err)
+	}
+	if text := reports.GetError(); text != "" {
+		t.Fatalf("GetError after every error was cleared = %q, want empty", text)
+	}
+}
+
+func TestClearVaultClearsOnlyTheErrorsOfThatVault(t *testing.T) {
+	ctx := t.Context()
+	reports := besthealth.New(accepting{}, func(string, error) {})
+	recipes, journal := domain.VaultID("recipes"), domain.VaultID("journal")
+	if err := reports.Report(ctx, health.Item{Key: healthkey.Create("storage-full", string(recipes)), Severity: health.Error, Text: "Cloud storage is full"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := reports.Report(ctx, health.Item{Key: healthkey.Create("storage-rejected", string(journal)), Severity: health.Error, Text: "The server refused 2 files"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := reports.ClearVault(ctx, recipes); err != nil {
+		t.Fatal(err)
+	}
+
+	if text := reports.GetError(); text != "The server refused 2 files" {
+		t.Fatalf("GetError after the errors of recipes were cleared = %q, want the error of journal", text)
 	}
 }

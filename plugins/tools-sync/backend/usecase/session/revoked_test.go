@@ -3,8 +3,10 @@ package session_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
@@ -88,8 +90,8 @@ func TestKeep_RevokedDeviceRaisesItemAndPassesServerChainToCore(t *testing.T) {
 
 	eventually(t, "the item that says the device was revoked", func() bool { return p.second.HasItemKey("device-revoked") })
 	eventually(t, "the core marking the device revoked", func() bool { return p.second.Fake.Public().IsRevoked })
-	if !p.second.HasItem("This device was revoked") {
-		t.Error("the item does not say This device was revoked")
+	if !hasError(p.second, "This device was revoked") {
+		t.Error("no error says This device was revoked")
 	}
 	if p.first.Fake.Public().IsRevoked {
 		t.Error("the device that revoked is revoked too")
@@ -109,4 +111,8 @@ func TestKeep_RaisesTheRevokeACallFindsBeforeTheSessionIsDueForRenewal(t *testin
 	}
 	eventually(t, "the item that says the device was revoked", func() bool { return p.second.HasItemKey("device-revoked") })
 	eventually(t, "the core marking the device revoked", func() bool { return p.second.Fake.Public().IsRevoked })
+}
+
+func hasError(c *synctest.Computer, text string) bool {
+	return slices.ContainsFunc(c.Health.List(), func(item health.Item) bool { return item.Text == text && item.Severity == health.Error })
 }

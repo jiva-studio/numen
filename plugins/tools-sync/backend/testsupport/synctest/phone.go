@@ -2,7 +2,6 @@ package synctest
 
 import (
 	"context"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -15,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/blobseal"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropdownload"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/finalpass"
@@ -43,14 +43,11 @@ func (c *Computer) DropDeps() dropdownload.Deps {
 	return dropdownload.Deps{Host: c.Host, State: c.State}
 }
 
-// GetLifecycleDeps are the dependencies of the lifecycle: the loop over the vaults at the interval, and the stream
+// GetLifecycleDeps are the dependencies of the lifecycle: the loop over the vaults at the interval, and the loop of hints
 // the test gives.
-func (c *Computer) GetLifecycleDeps(interval time.Duration, stream lifecycle.Stream, changed <-chan domain.VaultID) lifecycle.Deps {
-	pass := c.NewSyncVault()
-	return lifecycle.Deps{
-		Pass: pass, Loop: syncRunner{c: c, interval: interval, changed: changed}, Stream: stream, FinalPass: c.NewFinalPass(pass),
-		IsUnreachable: cloud.IsUnreachable,
-	}
+func (c *Computer) GetLifecycleDeps(interval time.Duration, hints lifecycle.Loop, wakes syncvault.Wakes) lifecycle.Deps {
+	loops := map[string]lifecycle.Loop{"sync": syncRunner{c: c, interval: interval, wakes: wakes}, "hints": hints}
+	return lifecycle.Deps{Loops: loops, FinalPass: c.NewFinalPass(c.NewSyncVault()), IsUnreachable: cloud.IsUnreachable, Report: nil}
 }
 
 // NewFinalPass returns the final pass of the lifecycle over pass.
@@ -61,11 +58,11 @@ func (c *Computer) NewFinalPass(pass finalpass.Pass) *finalpass.FinalPass {
 type syncRunner struct {
 	c        *Computer
 	interval time.Duration
-	changed  <-chan domain.VaultID
+	wakes    syncvault.Wakes
 }
 
 func (r syncRunner) Execute(ctx context.Context) error {
-	return syncvault.NewRunSync(r.c.RunDeps(r.interval, r.changed)).Execute(ctx)
+	return syncvault.NewRunSync(r.c.RunDeps(r.interval, r.wakes)).Execute(ctx)
 }
 
 func (c *Computer) WriteFileOfSize(id domain.VaultID, path string, size int) string {

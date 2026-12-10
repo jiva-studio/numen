@@ -2,6 +2,8 @@ package lifecycle_test
 
 import (
 	"context"
+	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,7 +16,7 @@ import (
 const interval = 30 * time.Second
 
 func newLifecycle(w *synctest.PhoneWorld, s *synctest.Stream) *lifecycle.Lifecycle {
-	return lifecycle.NewLifecycle(w.Phone.GetLifecycleDeps(interval, s, make(chan domain.VaultID)))
+	return lifecycle.NewLifecycle(w.Phone.GetLifecycleDeps(interval, hintLoop{stream: s, pass: w.Phone.NewSyncVault()}, w.Phone.NewWakes()))
 }
 
 func TestResume_RunsAPassAtOnceAndOpensTheStream(t *testing.T) {
@@ -151,9 +153,9 @@ func (p slowPass) Execute(ctx context.Context, _ domain.VaultID) error {
 
 func TestSuspend_StopsAfterTheGraceWhenThePassDoesNotEnd(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
-	deps := w.Phone.GetLifecycleDeps(interval, &synctest.Stream{}, make(chan domain.VaultID))
+	deps := w.Phone.GetLifecycleDeps(interval, hintLoop{stream: &synctest.Stream{}, pass: w.Phone.NewSyncVault()}, w.Phone.NewWakes())
 	pass := slowPass{started: make(chan struct{}, 1)}
-	deps.Pass, deps.FinalPass = pass, w.Phone.NewFinalPass(pass)
+	deps.FinalPass = w.Phone.NewFinalPass(pass)
 	life := lifecycle.NewLifecycle(deps)
 	w.Phone.WriteNote(synctest.PhoneVault, "Shopping list.md", "bread")
 	w.Clock.Advance(time.Minute)
@@ -233,4 +235,27 @@ func TestResume_StartsNothingAfterClose(t *testing.T) {
 	if got := s.CountOpened(); got != 0 {
 		t.Errorf("streams opened = %d, want nothing started after Close", got)
 	}
+}
+
+// hintLoop reads the stream of the test and passes over each vault a hint names.
+type hintLoop struct {
+	stream *synctest.Stream
+	pass   interface {
+		Execute(ctx context.Context, id domain.VaultID) error
+	}
+}
+
+func (l hintLoop) Execute(ctx context.Context) error {
+	var mu sync.Mutex
+	var failed []error
+	err := l.stream.Watch(ctx, func(id domain.VaultID) {
+		if err := l.pass.Execute(ctx, id); err != nil {
+			mu.Lock()
+			failed = append(failed, err)
+			mu.Unlock()
+		}
+	})
+	mu.Lock()
+	defer mu.Unlock()
+	return errors.Join(append(failed, err)...)
 }

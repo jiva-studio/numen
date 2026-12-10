@@ -314,3 +314,18 @@ func statOf(tb testing.TB, v *hosttest.Vault, name string) domain.FileStat {
 	}
 	return stat
 }
+
+func TestPlaceFileRefusesAPathTheHostMayNotWrite(t *testing.T) {
+	v := hosttest.New("Documents")
+	v.Store().WriteFile("a.part", []byte("x"))
+	v.RefuseWriting("Papers/A.pdf", host.ErrStale)
+
+	_, err := v.PlaceFile(t.Context(), "a.part", "Papers/A.pdf", domain.HashContent([]byte("x")), nil)
+
+	if !errors.Is(err, host.ErrStale) {
+		t.Errorf("error = %v, want the refusal of the path", err)
+	}
+	if _, isThere := v.ReadContent("Papers/A.pdf"); isThere {
+		t.Error("the refused path holds the placed bytes, want nothing there")
+	}
+}

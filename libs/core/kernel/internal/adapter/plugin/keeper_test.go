@@ -12,6 +12,7 @@ import (
 	"time"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
@@ -94,6 +95,7 @@ func newKeptHost(t *testing.T) keptHost {
 		keptPlugin:   {Backend: catalogmanifest.Backend{Lifecycle: catalogmanifest.LifecyclePersistent}},
 		demandPlugin: {},
 	}, map[string]int{keptPlugin: servePlugin(t, nil), demandPlugin: servePlugin(t, nil)})
+	host.Management.Settings.SetSettings(map[string]map[string]any{keptPlugin: {settingsdomain.HostFieldKept: true}})
 	launcher := &keptLauncher{t: t, port: servePlugin(t, nil)}
 	host.Supervision.Processes.SetLauncher(func(ctx context.Context, p catalogmanifest.DiscoveredPlugin, port int, token string) (*os.Process, io.ReadCloser, error) {
 		return launcher.launch(ctx, p, port, token)
@@ -120,10 +122,20 @@ func (h keptHost) waitForRunning(t *testing.T, id string) {
 
 func (h keptHost) setEnabled(t *testing.T, id string, enabled bool) {
 	t.Helper()
+	h.applySetting(t, id, settingsdomain.HostFieldEnabled, enabled)
+}
+
+func (h keptHost) setKept(t *testing.T, id string, kept bool) {
+	t.Helper()
+	h.applySetting(t, id, settingsdomain.HostFieldKept, kept)
+}
+
+func (h keptHost) applySetting(t *testing.T, id, key string, value any) {
+	t.Helper()
 	err := settingsusecase.NewApplyPluginSetting(settingsusecase.ApplyPluginSettingDeps{
 		Values: h.Management.Settings, Stopper: h.Management.Teardown, Failures: h.Supervision.Failures, Listeners: h.Management.Listeners,
 		Push: h.Management.Config, Health: h.Supervision.Health, Keeper: h.Management.Keeper,
-	}).Execute(t.Context(), id, "enabled", enabled)
+	}).Execute(t.Context(), id, key, value)
 	if err != nil {
 		t.Fatal(err)
 	}

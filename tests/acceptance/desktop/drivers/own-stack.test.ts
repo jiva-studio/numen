@@ -5,6 +5,8 @@ import { ENV_STAND_URL, OwnStack } from './own-stack.js'
 
 const SWEEP_LINE = '{"level":"INFO","msg":"retention sweep","removed":0}\n'
 const LOGS_COMMAND = /^logs --no-color --since \S+ sync$/
+const SLOW_DOWNLOAD = 'exec -T bucket-gate /toxiproxy-cli toxic add --type bandwidth --downstream --toxicName slow --attribute rate=10240 bucket'
+const FAST_DOWNLOAD = 'exec -T bucket-gate /toxiproxy-cli toxic remove --toxicName slow bucket'
 
 const formatTraffic = (received: number, sent = 0): string => 'eth0: ' + received + ' 0 0 0 0 0 0 0 ' + sent
 
@@ -227,7 +229,14 @@ describe('stand recovery', () => {
     stack.bucketTransfer.breakAfter('file', 'sent', 20)
 
     await expect(stack.startServer()).rejects.toThrow('the full file could have transferred before the bucket stopped')
-    expect(commands).toEqual(['kill -s SIGSTOP bucket', 'ps --status running --quiet bucket', 'kill bucket', 'ps --status running --quiet bucket'])
+    expect(commands).toEqual([
+      SLOW_DOWNLOAD,
+      'kill -s SIGSTOP bucket',
+      'ps --status running --quiet bucket',
+      'kill bucket',
+      'ps --status running --quiet bucket',
+      FAST_DOWNLOAD,
+    ])
   })
 
   it('fails when the whole file transferred before the first interruption probe', async () => {
@@ -242,7 +251,7 @@ describe('stand recovery', () => {
     stack.bucketTransfer.breakAfter('file', 'sent', 20)
 
     await expect(stack.startServer()).rejects.toThrow('the file transfer reached its full size before the bucket could be stopped')
-    expect(commands).toEqual([])
+    expect(commands).toEqual([SLOW_DOWNLOAD, FAST_DOWNLOAD])
   })
 
   it('reports a timeout and leaves the stand stopped when the transfer never breaks', async () => {

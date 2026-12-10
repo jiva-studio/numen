@@ -16,20 +16,20 @@ interface Server {
 
 const NOTES = { id: 'v1', name: 'Notes' }
 
-const listVaults = (server: Server): Response =>
-  Response.json({
-    vaults: (server.connected ?? []).map((id) => ({
-      id,
-      name: NOTES.name,
-      path: `/vaults/${id}`,
-      state: 'connected',
-      lastSyncedAt: '',
-      conflictCount: 0,
-      remoteId: `r-${id}`,
-      ...NO_TRANSFER,
-      problem: '',
-    })),
-  })
+const getVaults = (server: Server) =>
+  (server.connected ?? []).map((id) => ({
+    id,
+    name: NOTES.name,
+    path: `/vaults/${id}`,
+    state: 'connected',
+    lastSyncedAt: '',
+    conflictCount: 0,
+    remoteId: `r-${id}`,
+    ...NO_TRANSFER,
+    problem: '',
+  }))
+
+const listVaults = (server: Server): Response => Response.json({ vaults: getVaults(server) })
 
 const connectVault = (server: Server, init: RequestInit | undefined): Response => {
   const request = JSON.parse(String(init?.body)) as { vaultId: string }
@@ -52,6 +52,21 @@ const stubServer = (server: Server) => {
             isReachable: true,
             items: [],
           }),
+        )
+      case 'WatchStatus':
+        return Promise.resolve(
+          new Response(
+            `data: ${JSON.stringify({
+              status: {
+                hasIdentity: server.hasIdentity,
+                isSyncChosen: server.isSyncChosen ?? server.hasIdentity,
+                isReachable: true,
+                items: [],
+              },
+              vaults: getVaults(server),
+            })}\n\n`,
+            { headers: { 'Content-Type': 'text/event-stream' } },
+          ),
         )
       case 'ListVaults':
         return Promise.resolve(listVaults(server))
@@ -154,7 +169,7 @@ describe('the sync plugin frontend', () => {
     expect(wrapper.find('.sync-badge').exists()).toBe(false)
   })
 
-  it('follows the identity of the device every 10 seconds', async () => {
+  it('follows the identity of the device when the status stream opens again', async () => {
     const server: Server = { hasIdentity: true }
     const { wrapper } = setup(server)
     await vi.advanceTimersByTimeAsync(0)

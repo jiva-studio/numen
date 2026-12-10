@@ -9,7 +9,6 @@ import (
 	"time"
 
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/signincount"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -56,30 +55,24 @@ type Deps struct {
 	Choice   Choice
 }
 
-// SignIn signs in and keeps the token of the session. Callers of the same moment share one sign-in, which a caller that
-// ends does not end. It counts the lifetime of a session on the clock of the server, from the latest moment the server
-// could have issued the challenge: the server gives a challenge 60 seconds and writes its expiry rounded down to the second.
-// It counts the deletions of the cloud data since the last sign-in that succeeded.
+// SignIn signs in and keeps the token of the session. Callers of the same moment share one sign-in, which runs while
+// one of them waits and is canceled when the last one stops waiting. It counts the lifetime of a session on the clock of
+// the server, from the latest moment the server could have issued the challenge: the server gives a challenge 60 seconds
+// and writes its expiry rounded down to the second. It counts the deletions of the cloud data since the last sign-in that
+// succeeded.
 type SignIn struct {
 	deps Deps
 
 	mu        sync.Mutex
 	token     string
 	deletions uint64
-	signIns   *signincount.Count
-	running   *sharedSignIn
-}
-
-// sharedSignIn is a sign-in that the callers of the same moment share. done closes when session and err are set.
-type sharedSignIn struct {
-	done    chan struct{}
-	session domain.Session
-	err     error
+	signIns   *Count
+	running   sessionCall
 }
 
 // NewSignIn returns the sign-in over the dependencies.
 func NewSignIn(deps Deps) *SignIn {
-	return &SignIn{deps: deps, mu: sync.Mutex{}, token: "", deletions: 0, signIns: signincount.NewCount(), running: nil}
+	return &SignIn{deps: deps, mu: sync.Mutex{}, token: "", deletions: 0, signIns: NewCount(), running: nil}
 }
 
 // Execute signs in, or joins the sign-in that runs, and returns its session. Before the person chose Numen Sync on this
@@ -97,7 +90,7 @@ func (s *SignIn) join(ctx context.Context) (domain.Session, error) {
 	s.mu.Lock()
 	current := s.getSignIn(ctx)
 	s.mu.Unlock()
-	return waitSignIn(ctx, current)
+	return current.wait(ctx)
 }
 
 func isChosenSince(ctx context.Context, s *SignIn, err error) bool {
@@ -114,38 +107,25 @@ func (s *SignIn) Refresh(ctx context.Context, failed string) error {
 	}
 	current := s.getSignIn(ctx)
 	s.mu.Unlock()
-	_, err := waitSignIn(ctx, current)
+	_, err := current.wait(ctx)
 	if isChosenSince(ctx, s, err) {
 		_, err = s.join(ctx)
 	}
 	return err
 }
 
-func (s *SignIn) getSignIn(ctx context.Context) *sharedSignIn {
-	if s.running == nil {
-		s.running = &sharedSignIn{done: make(chan struct{}), session: domain.Session{Token: "", ExpiresAt: time.Time{}, AccountFingerprint: ""}, err: nil}
-		go s.run(context.WithoutCancel(ctx), s.running)
+func (s *SignIn) getSignIn(ctx context.Context) sessionCall {
+	if s.running == nil || !s.running.join() {
+		s.running = startFlight(ctx, s.run)
+		s.running.join()
 	}
 	return s.running
 }
 
-func waitSignIn(ctx context.Context, current *sharedSignIn) (domain.Session, error) {
-	select {
-	case <-current.done:
-		return current.session, current.err
-	case <-ctx.Done():
-		return domain.Session{}, ctx.Err()
-	}
-}
-
-func (s *SignIn) run(ctx context.Context, current *sharedSignIn) {
+func (s *SignIn) run(ctx context.Context) (domain.Session, error) {
 	ctx, cancel := context.WithTimeout(ctx, signInTimeout)
 	defer cancel()
-	current.session, current.err = s.open(ctx)
-	s.mu.Lock()
-	s.running = nil
-	s.mu.Unlock()
-	close(current.done)
+	return s.open(ctx)
 }
 
 // IsDeleted reports whether this device deleted the cloud data of the account since the last sign-in that succeeded.
@@ -165,7 +145,7 @@ func (s *SignIn) SetDeleted() {
 }
 
 // GetSignIns returns the count the watch of changes waits on after the server refuses its open for want of a session.
-func (s *SignIn) GetSignIns() *signincount.Count {
+func (s *SignIn) GetSignIns() *Count {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.signIns

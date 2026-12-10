@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"math"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -82,7 +83,9 @@ func NewWorld(t *testing.T) *World {
 	link.RemoteVaultID, link.SealedKey = hex.EncodeToString(remote), slices.Clone(key[:])
 	w := &World{
 		Format: &Format{CheckErr: nil, IsVerified: true, CheckPageErr: nil, PageChecks: nil},
-		Opener: &Opener{Err: nil}, Blobs: &Blobs{Bodies: map[string][]byte{}, Err: nil},
+		Opener: &Opener{Err: nil}, Blobs: &Blobs{
+			Bodies: map[string][]byte{}, Err: nil, Gather: 0, MostAtOnce: 0, Located: nil, mu: sync.Mutex{}, inFlight: 0, gathered: nil,
+		},
 		Crypto: &Crypto{SealCalls: 0, SealErr: nil, OpenErr: nil}, Files: files, Transfers: transfers, Absent: absent,
 		Host: &Host{Files: files, Transfers: transfers, Absent: absent},
 		State: &State{
@@ -90,7 +93,7 @@ func NewWorld(t *testing.T) *World {
 			UpdateLinkCalls: 0, WriteRecordsCalls: 0,
 		},
 		Downloads: &Downloads{
-			Inputs: nil, Forgot: nil, Discarded: nil, ExecuteErr: nil, ForgetErr: nil, DiscardErr: nil, SweepErr: nil, SweepCalls: 0,
+			Inputs: nil, Staged: nil, Pending: 0, Moved: 0, mu: sync.Mutex{}, Forgot: nil, Discarded: nil, ExecuteErr: nil, ForgetErr: nil, DiscardErr: nil, SweepErr: nil, SweepCalls: 0,
 		},
 		Conflicts: &Conflicts{Inputs: nil, Outcome: ports.ConflictOutcome{Applied: nil, Copy: ""}, Err: nil},
 		Clock:     &Clock{Time: time.Date(2026, time.February, 10, 12, 0, 0, 0, time.UTC)},
@@ -100,7 +103,7 @@ func NewWorld(t *testing.T) *World {
 		Remote:    remote, VaultKey: key,
 		Input:     ports.PullInput{VaultID: Vault, IsAuthor: func([]byte) bool { return true }, Shares: nil},
 		LazyHeavy: false, Link: &link,
-		Local: nil, Records: nil, Progress: nil, Report: nil, Retries: apply.NewRetries(), Verifier: nil, Detector: nil, Removals: nil,
+		Local: nil, Records: nil, Progress: nil, Report: nil, Retries: apply.NewRetries(nil), Verifier: nil, Detector: nil, Removals: nil,
 	}
 	w.Build()
 	return w
@@ -123,26 +126,35 @@ func (w *World) BuildOver(link *vaultlink.Link, records *transfer.Table, progres
 	w.Removals = removal.New(w.Guard, w.Clock, Vault, w.Link, w.Local, w.Records)
 }
 
+// NewFetcher returns a fresh fetcher over the blobs and downloads of the world, so each applier starts and stops its own.
+func (w *World) NewFetcher() *fetch.Fetcher {
+	return fetch.New(fetch.Deps{Blobs: w.Blobs, Opener: w.Opener, Downloads: w.Downloads, Files: w.Local, Addresses: w.Blobs}, Vault, w.Remote)
+}
+
 // NewAdopter returns the adopter of the records of the pull.
 func (w *World) NewAdopter() *adopt.Adopter {
 	return adopt.New(w.Crypto, w.Remote, w.Records, w.Local)
 }
 
 // NewWriter returns the writer of the heads of the pull.
-func (w *World) NewWriter() *write.Writer {
+func (w *World) NewWriter() *write.Writer { return w.newWriter(w.NewFetcher()) }
+
+func (w *World) newWriter(fetcher *fetch.Fetcher) *write.Writer {
 	return write.New(
 		write.Deps{Downloads: w.Downloads, Conflicts: w.Conflicts, Health: w.Health, Clock: w.Clock, Records: w.State},
 		write.Parts{
-			Vault: Vault, Fetcher: fetch.New(w.Blobs, w.Opener, w.Downloads, w.Local, Vault, w.Remote), Adopter: w.NewAdopter(),
+			Vault: Vault, Fetcher: fetcher, Adopter: w.NewAdopter(),
 			Files: w.Local, Table: w.Records, Progress: w.Progress,
 		},
 	)
 }
 
 // NewContent returns the applier of the heads of the pull.
-func (w *World) NewContent() *content.Applier {
+func (w *World) NewContent() *content.Applier { return w.newContent(w.NewFetcher()) }
+
+func (w *World) newContent(fetcher *fetch.Fetcher) *content.Applier {
 	return content.New(content.Parts{
-		Files: w.Local, AbsentFiles: w.Local, Adopter: w.NewAdopter(), Writer: w.NewWriter(), Table: w.Records, Progress: w.Progress,
+		Files: w.Local, AbsentFiles: w.Local, Adopter: w.NewAdopter(), Writer: w.newWriter(fetcher), Table: w.Records, Progress: w.Progress,
 	})
 }
 
@@ -153,8 +165,9 @@ func (w *World) NewFolders() *folder.Mover {
 
 // NewApplier returns the applier of the pages of the pull.
 func (w *World) NewApplier() *apply.Applier {
+	fetcher := w.NewFetcher()
 	return apply.New(apply.Parts{
-		Verifier: w.Verifier, Detector: w.Detector, Folders: w.NewFolders(), Content: w.NewContent(), Removals: w.Removals,
+		Verifier: w.Verifier, Detector: w.Detector, Folders: w.NewFolders(), Content: w.newContent(fetcher), Fetches: fetcher, Removals: w.Removals,
 		Records: w.Records, Report: w.Report, Progress: w.Progress, Retries: w.Retries, Clock: w.Clock, Vault: Vault,
 	})
 }

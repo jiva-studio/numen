@@ -258,7 +258,8 @@ func TestWatchChanges_SignsInOnceAndOpensAgainWhenTheOpenIsRefusedForWantOfASess
 
 	start(t, w.b, hints, w.wakes)
 
-	w.awaitStream(t)
+	// The server counts the refused open as a stream until it answers, so the test waits for the sign-in too.
+	synctest.WaitUntil(t, "a stream opened after the sign-in", func() bool { return refreshes.Load() > 0 && w.streams() == 1 })
 	if got := refreshes.Load(); got != 1 {
 		t.Errorf("sign-ins = %d, want 1", got)
 	}
@@ -403,7 +404,11 @@ type wakeLog struct {
 	vaults []domain.VaultID
 }
 
-func (w *wakeLog) Wake(vault domain.VaultID) {
+func (w *wakeLog) WakeAll() {}
+
+func (w *wakeLog) WakeAllNow() {}
+
+func (w *wakeLog) WakeForSeq(vault domain.VaultID, _ uint64) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.vaults = append(w.vaults, vault)

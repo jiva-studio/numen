@@ -27,6 +27,14 @@ services:
     volumes:
       - bucket-data:/data
       - bucket-meta:/meta
+
+  # The computers reach the bucket through this proxy, which a test slows down to stop a download midway: the bucket sends faster than the stand can stop it.
+  bucket-gate:
+    image: ghcr.io/shopify/toxiproxy:2.13.0@sha256:5d3dae09bc185dcc5ff6cf43abf6062a4a720aff0c4306a471e773acdcd107aa
+    command: ["-host=0.0.0.0", "-config=/bucket-gate.json"]
+    configs:
+      - source: bucket-gate
+        target: /bucket-gate.json
     ports:
       - "127.0.0.1:${NUMEN_SYNC_PORT_BUCKET:-8790}:8790"
 
@@ -141,6 +149,9 @@ services:
       retries: 30
 
 configs:
+  bucket-gate:
+    content: |
+      [{"name": "bucket", "listen": "0.0.0.0:8790", "upstream": "bucket:8790", "enabled": true}]
   database:
     content: |
       CREATE USER numen_sync_owner PASSWORD 'numen_sync_owner';

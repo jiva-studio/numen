@@ -115,6 +115,35 @@ func PutPart(ctx context.Context, httpClient *http.Client, url string, body []by
 	return checkTransferStatus("upload a part", response)
 }
 
+// GetBlobPart downloads the size bytes of a blob from the byte from with one presigned GET, with no bearer and no
+// protocol version. It accepts 206 with exactly size bytes, and refuses a size above syncprotocol.MaxBlobSize.
+func GetBlobPart(ctx context.Context, httpClient *http.Client, url string, from, size int64) (part []byte, err error) {
+	if from < 0 || size <= 0 || size > syncprotocol.MaxBlobSize {
+		return nil, fmt.Errorf("download a part: %d bytes from %d is not a part of a blob", size, from)
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, fmt.Errorf("prepare the download of a part: %w", err)
+	}
+	request.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", from, from+size-1))
+	response, err := withoutRedirects(httpClient).Do(request)
+	if err != nil {
+		return nil, fmt.Errorf("download a part: %w", redactURL(err))
+	}
+	defer closeBody(response, &err)
+	if response.StatusCode != http.StatusPartialContent {
+		return nil, describeTransferError("download a part", response)
+	}
+	part, err = io.ReadAll(io.LimitReader(response.Body, size+1))
+	if err != nil {
+		return nil, fmt.Errorf("download a part: %w", redactURL(err))
+	}
+	if int64(len(part)) != size {
+		return nil, fmt.Errorf("download a part: the storage sent %d bytes of %d: %w", len(part), size, io.ErrUnexpectedEOF)
+	}
+	return part, nil
+}
+
 // GetBlobRange starts a presigned GET at the byte from and returns the streamed body; the caller closes it. It
 // accepts 206, or 200 when from is 0.
 func GetBlobRange(ctx context.Context, httpClient *http.Client, url string, from int64) (io.ReadCloser, error) {

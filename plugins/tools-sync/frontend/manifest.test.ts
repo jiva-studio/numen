@@ -49,14 +49,14 @@ describe('the manifest of the sync plugin', () => {
     expect(manifest.activationEvents).toStrictEqual([{ event: 'onFilesChanged' }])
   })
 
-  it('has a setting of how often this device asks the server for changes', () => {
+  it('has a setting of the seconds between checks while the server is not heard', () => {
     const interval = manifest.settings.find((one) => one.key === 'syncIntervalSeconds')
 
     expect(interval).toMatchObject({
       type: 'number',
-      default: 30,
+      default: 60,
       min: 1,
-      description: 'How often this device asks the server for changes',
+      description: 'Seconds between checks while the server is not heard',
     })
   })
 

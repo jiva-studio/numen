@@ -112,6 +112,18 @@ func TestAProviderThatIsNotAvailableIsAnEmptyListAndNoError(t *testing.T) {
 	}
 }
 
+func TestAProviderThatRefusesToListIsAFailedPreconditionWithItsReason(t *testing.T) {
+	f := newFixture(t)
+	f.provider.listFailure = vaultdomain.RemoteListRefusedError{Reason: "This device was removed from the account."}
+
+	_, err := f.client.ListRemoteVaults(t.Context(), connect.NewRequest(&v1.RemoteVaultServiceListRemoteVaultsRequest{}))
+
+	var failure *connect.Error
+	if !errors.As(err, &failure) || failure.Code() != connect.CodeFailedPrecondition || failure.Message() != "This device was removed from the account." {
+		t.Errorf("the call failed with %v, want a failed precondition with the reason of the provider", err)
+	}
+}
+
 func TestANewVaultIsSuggestedAFolderInTheDocumentsFolder(t *testing.T) {
 	f := newFixture(t)
 

@@ -8,13 +8,16 @@ import { selectNewCloudVaults, type CloudVault } from '../lib/cloudVault'
 
 export function useCloudVaults(remote: Pick<RemoteVaults, 'list'>) {
   const known = shallowRef<readonly CloudVault[]>([])
+  const problem = shallowRef('')
   let isRefreshing = false
 
   const refresh = async (): Promise<void> => {
     if (isRefreshing) return
     isRefreshing = true
     try {
-      known.value = await remote.list()
+      const listed = await remote.list()
+      known.value = listed.ok ? listed.value : []
+      problem.value = listed.ok ? '' : listed.error
     } finally {
       isRefreshing = false
     }
@@ -25,6 +28,8 @@ export function useCloudVaults(remote: Pick<RemoteVaults, 'list'>) {
     fresh: computed(() => selectNewCloudVaults(known.value)),
     /** Every cloud vault, as last known. */
     all: known,
+    /** Why the last list holds no vault: the reason the provider refused to list, empty when it did not refuse. */
+    problem,
     refresh,
   }
 }

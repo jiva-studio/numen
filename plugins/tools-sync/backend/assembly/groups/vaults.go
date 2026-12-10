@@ -39,6 +39,7 @@ type Catalogs struct {
 	Random     io.Reader
 	Locker     ports.VaultLocker
 	Vaults     ports.VaultList
+	Errors     unlink.VaultErrors
 }
 
 // NewCatalogDeps returns the dependencies of the use cases of the catalog.
@@ -59,39 +60,41 @@ func (g Catalogs) NewConnectionUses(heads preview.Heads) (*catalog.ListRemoteVau
 // open share of the vault through shares.
 func (g Catalogs) NewRemovalUses(shares catalog.ShareCloser) (*unlink.StopSync, *catalog.DeleteCloudVault) {
 	deleting := catalog.NewDeleteCloudVault(g.NewCatalogDeps(), shares)
-	return unlink.NewStopSync(unlink.Deps{Links: g.Links, Forget: g.Forget, Vaults: g.Vaults, Cloud: deleting, Locker: g.Locker}), deleting
+	return unlink.NewStopSync(unlink.Deps{Links: g.Links, Forget: g.Forget, Vaults: g.Vaults, Cloud: deleting, Locker: g.Locker, Errors: g.Errors}), deleting
 }
 
 // NewLeave returns the use case that leaves a vault shared with this account.
 func (g Catalogs) NewLeave() *unlink.Leave {
-	return unlink.NewLeave(unlink.Deps{Links: g.Links, Forget: g.Forget, Vaults: g.Vaults, Cloud: nil, Locker: g.Locker})
+	return unlink.NewLeave(unlink.Deps{Links: g.Links, Forget: g.Forget, Vaults: g.Vaults, Cloud: nil, Locker: g.Locker, Errors: g.Errors})
 }
 
 // VaultList is what the list of the vaults of this device and their status work with.
 type VaultList struct {
-	Host     ports.Host
-	State    State
-	Statuses ports.Statuses
-	Crypto   ports.Crypto
-	Locker   ports.VaultLocker
-	Cloud    ports.CloudVaults
-	Identity ports.Identity
-	Chain    ports.Chain
-	Sent     ports.SendProgress
+	Host      ports.Host
+	State     State
+	Statuses  ports.Statuses
+	Crypto    ports.Crypto
+	Identity  ports.Identity
+	Choice    vaultstatus.Choice
+	Contact   vaultstatus.Contact
+	Errors    vaultstatus.Errors
+	Transfers ports.TransferProgress
 }
 
 // NewListing returns the dependencies of the list of the vaults, with no pause and no transfers.
 func (g VaultList) NewListing() listvaults.Deps {
 	return listvaults.Deps{
-		Host: g.Host, Links: g.State, Records: g.State, Statuses: g.Statuses, Crypto: g.Crypto, Locker: g.Locker, Cloud: g.Cloud,
-		Pending: nil, Downloads: nil, Uploads: nil, Sent: g.Sent,
+		Host: g.Host, Links: g.State, Records: g.State, Statuses: g.Statuses, Crypto: g.Crypto,
+		Pending: nil, Downloads: nil, Uploads: nil, Transfers: g.Transfers,
 	}
 }
 
 // NewVaultListUses returns what the vault list of the backend reads: each vault with its link and pause, and the state
-// of the account on the server.
+// of the sync on this device.
 func (g VaultList) NewVaultListUses(listing listvaults.Deps) (*listvaults.ListVaults, *vaultstatus.GetStatus) {
-	return listvaults.NewListVaults(listing), vaultstatus.NewGetStatus(vaultstatus.Deps{Identity: g.Identity, Chain: g.Chain, Host: g.Host, Statuses: g.Statuses})
+	return listvaults.NewListVaults(listing), vaultstatus.NewGetStatus(vaultstatus.Deps{
+		Identity: g.Identity, Choice: g.Choice, Contact: g.Contact, Errors: g.Errors, Host: g.Host, Statuses: g.Statuses,
+	})
 }
 
 // Keys is what the use cases of the keys of the vaults under the epochs of the account work with: their rotation, their

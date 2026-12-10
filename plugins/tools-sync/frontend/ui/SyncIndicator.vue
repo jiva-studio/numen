@@ -1,14 +1,18 @@
 <script setup lang="ts">
 /**
  * The title bar item of Numen Sync: the badge with the state of all vaults, and the popover that lists
- * every synced vault with its state and, while it syncs, its progress. While Numen Sync is chosen and the vault
+ * every synced vault with its state and, while it syncs, its progress; a vault whose removals wait for an answer offers
+ * Remove the files, asked first, and Keep the files. While Numen Sync is chosen and the vault
  * the window shows does not sync, an item says so and a click on it asks to sync the vault; the badge then shows
  * only where another vault syncs.
  */
-import { computed } from 'vue'
-import { Popover, Tooltip, useTooltip } from '@numen/ui'
+import { computed, shallowRef } from 'vue'
+import { Button, Popover, Tooltip, useTooltip } from '@numen/ui'
+import type { DeletionsChoice } from '../api/vaults'
 import type { SyncState } from '../model/sync'
+import type { VaultRow as Row } from '../model/vaultRow'
 import { WORDS as words } from '../words'
+import RemoveFilesDialog from './RemoveFilesDialog.vue'
 import SyncBadge from './SyncBadge.vue'
 import UnsyncedVault from './UnsyncedVault.vue'
 import VaultRow from './VaultRow.vue'
@@ -17,16 +21,27 @@ import VaultRow from './VaultRow.vue'
 const props = defineProps<{ state: SyncState }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ (event: 'sync'): void }>()
+const emit = defineEmits<{
+  (event: 'sync'): void
+  (event: 'resolve', vaultId: string, pauseId: string, choice: DeletionsChoice): void
+}>()
 
 /* --------------------------------- State ---------------------------------- */
 const tip = useTooltip()
+const pendingRemoval = shallowRef<Row | null>(null)
 const isUnsynced = computed(() => props.state.currentVault.unsynced.value !== null)
 const hasBadge = computed(
   () =>
     props.state.phase.value !== 'hidden' &&
     !(isUnsynced.value && props.state.rows.value.length === 0),
 )
+
+/* -------------------------------- Handlers -------------------------------- */
+function onConfirmRemove(): void {
+  const row = pendingRemoval.value
+  pendingRemoval.value = null
+  if (row !== null) emit('resolve', row.id, row.pauseId, 'remove')
+}
 </script>
 
 <template>
@@ -39,7 +54,7 @@ const hasBadge = computed(
       :title="words.vaultsTitle"
     >
       <template #trigger>
-        <SyncBadge :phase="props.state.phase.value" />
+        <SyncBadge :phase="props.state.phase.value" :reason="props.state.reason.value" />
       </template>
       <template #default="{ close }">
         <div class="sync-indicator__popover">
@@ -73,7 +88,20 @@ const hasBadge = computed(
                 :facts="row.facts"
                 :is-transferring="row.isTransferring"
                 :progress="row.progress"
-              />
+              >
+                <template v-if="row.canResolve" #actions>
+                  <Button variant="outline" size="small" @click="pendingRemoval = row">
+                    {{ words.removeFiles }}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="small"
+                    @click="emit('resolve', row.id, row.pauseId, 'keep')"
+                  >
+                    {{ words.keepFiles }}
+                  </Button>
+                </template>
+              </VaultRow>
             </ul>
           </div>
           <Teleport to="body">
@@ -84,5 +112,11 @@ const hasBadge = computed(
         </div>
       </template>
     </Popover>
+    <RemoveFilesDialog
+      v-if="pendingRemoval !== null"
+      :name="pendingRemoval.name"
+      @confirm="onConfirmRemove"
+      @cancel="pendingRemoval = null"
+    />
   </span>
 </template>

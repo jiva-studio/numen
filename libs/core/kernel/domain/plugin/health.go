@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"regexp"
+	"slices"
 	"unicode/utf8"
 )
 
@@ -136,4 +137,29 @@ func IsSameHealthItem(a, b HealthItem) bool {
 		return true
 	}
 	return a.Action.Command == b.Action.Command && a.Action.Title == b.Action.Title && maps.Equal(a.Action.Values, b.Action.Values)
+}
+
+// HealthAdmission is whether a new item of a plugin is listed and, when it takes the place of an item of the plugin,
+// the key of that item.
+type HealthAdmission struct {
+	IsAdmitted  bool
+	ReplacedKey string
+}
+
+// GetHealthAdmission decides whether the item is listed next to own, the items of its plugin without the items of the
+// core, in the order they were first set. An item under a key the plugin holds, and a new key while the plugin holds
+// fewer than maxKeys, are listed. A new error past the limit takes the place of the oldest warning of the plugin, and
+// is refused only when every item of the plugin is an error; a new warning past the limit is refused.
+func GetHealthAdmission(own []HealthItem, item HealthItem, maxKeys int) HealthAdmission {
+	if len(own) < maxKeys || slices.ContainsFunc(own, func(one HealthItem) bool { return one.Key == item.Key }) {
+		return HealthAdmission{IsAdmitted: true, ReplacedKey: ""}
+	}
+	if item.Severity != HealthError {
+		return HealthAdmission{IsAdmitted: false, ReplacedKey: ""}
+	}
+	at := slices.IndexFunc(own, func(one HealthItem) bool { return one.Severity == HealthWarning })
+	if at < 0 {
+		return HealthAdmission{IsAdmitted: false, ReplacedKey: ""}
+	}
+	return HealthAdmission{IsAdmitted: true, ReplacedKey: own[at].Key}
 }

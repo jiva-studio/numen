@@ -93,3 +93,19 @@ describe('the menu of a row of the file tree', () => {
     expect(list()).toStrictEqual([])
   })
 })
+
+describe('a flag set to the value it has', () => {
+  it('changes nothing the conditions read', () => {
+    const flags = createVaultFlags()
+    const host = flags.createHost(PLUGIN)
+    host.setFlag('sea', 'isMirrored', true)
+    const read = computed(() => flags.getFlags('sea'))
+    const before = read.value
+
+    host.setFlag('sea', 'isMirrored', true)
+
+    expect(read.value).toBe(before)
+    host.setFlag('sea', 'isMirrored', false)
+    expect(read.value).not.toBe(before)
+  })
+})

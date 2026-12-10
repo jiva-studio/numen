@@ -188,7 +188,7 @@ export type {
   EditorExtensionHost,
   EditorExtensionRegistry,
 } from './editorExtensions'
-export { createApi, UNAVAILABLE } from './api'
+export { createApi, NOT_STARTED, UNAVAILABLE } from './api'
 export type { Api, ApiError } from './api'
 export {
   asFailure,

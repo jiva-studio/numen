@@ -146,6 +146,11 @@ type Health interface {
 	Clear(ctx context.Context, key string) error
 }
 
+// ProcessKeeper tells the host whether to keep the backend of the plugin running.
+type ProcessKeeper interface {
+	Keep(ctx context.Context, keep bool) error
+}
+
 // SyncChoice is whether the person chose Numen Sync on this device, for one identity at one server.
 type SyncChoice interface {
 	// IsChosen reports whether the account chose Numen Sync at the server of the runtime.
@@ -172,14 +177,14 @@ type Jitter interface {
 type Subscriptions interface {
 	GetSubscription(ctx context.Context) (subscription.State, error)
 	ListPlans(ctx context.Context) ([]subscription.Plan, error)
-	ChangePlan(ctx context.Context, plan string) (subscription.State, error)
+	ChangePlan(ctx context.Context, plan, requestID string) (subscription.State, error)
 	LinkSubscription(ctx context.Context, licenseKey string) (subscription.State, error)
-	UnlinkSubscription(ctx context.Context) (subscription.State, error)
+	UnlinkSubscription(ctx context.Context, requestID string) (subscription.State, error)
 }
 
 // Shop opens the checkout and billing portal for the account.
 type Shop interface {
-	CreateCheckout(ctx context.Context, plan string) (string, error)
+	CreateCheckout(ctx context.Context, plan, requestID string) (string, error)
 	CreatePortalSession(ctx context.Context) (string, error)
 }
 
@@ -259,14 +264,34 @@ type ConflictOutcome struct {
 	Copy    string
 }
 
-// HintEvent is a message of the stream: a hint of a synced vault, or a heartbeat.
+// HintEvent is a message of the stream: a hint of a synced vault, of the account or of a share, or a heartbeat.
 type HintEvent struct {
 	RemoteVaultID string
 	Seq           uint64
+	Account       *AccountHint
+	Share         *ShareHint
+}
+
+// AccountHint names the heads of the catalog and of the chain, and whether the subscription or the stored bytes changed.
+type AccountHint struct {
+	CatalogVersion       uint64
+	ChainLength          uint64
+	IsEntitlementChanged bool
+	IsUsageChanged       bool
+}
+
+// ShareHint names the head of the log and the feed of a share, and whether its owner has to give it a new key.
+type ShareHint struct {
+	ShareRootID   string
+	LogVersion    uint64
+	Seq           uint64
+	IsRotationDue bool
 }
 
 // IsHeartbeat reports whether the event is a heartbeat.
-func (e HintEvent) IsHeartbeat() bool { return e.RemoteVaultID == "" }
+func (e HintEvent) IsHeartbeat() bool {
+	return e.RemoteVaultID == "" && e.Account == nil && e.Share == nil
+}
 
 // Watch is one open stream of hints.
 type Watch interface {
@@ -288,9 +313,49 @@ type SignIns interface {
 	WatchSignIn(count uint64) <-chan struct{}
 }
 
-// Waker asks the sync loop to pass over a vault now.
+// Waker asks the sync loop to pass over a vault the server has the change seq of, or over every vault. WakeAll waits for
+// the end of a backoff after failed passes; WakeAllNow, for a server that is heard again, ends it.
 type Waker interface {
-	Wake(vault domain.VaultID)
+	WakeForSeq(vault domain.VaultID, seq uint64)
+	WakeAll()
+	WakeAllNow()
+}
+
+// PendingWakes is what the sync loop has to pass over: the vaults whose files changed, each vault the server named with
+// the highest seq it named, and whether every vault waits for a pass.
+type PendingWakes struct {
+	Changed []domain.VaultID
+	Hinted  map[domain.VaultID]uint64
+	IsAll   bool
+}
+
+// SettleWaker asks the sync loop to look at a vault again once a change of its files is old enough to send.
+type SettleWaker interface {
+	WakeAt(vault domain.VaultID, at time.Time)
+}
+
+// freshReads marks a context whose reads of the snapshot go to the server.
+type freshReads struct{}
+
+// WithFreshReads returns ctx under which a read the snapshot keeps goes to the server and keeps its answer for the passes:
+// a read the person asked for, or one that must see a change no hint names, as a payment or the end of a subscription.
+func WithFreshReads(ctx context.Context) context.Context {
+	return context.WithValue(ctx, freshReads{}, true)
+}
+
+// IsFreshAsked reports whether ctx asks the reads of the snapshot to go to the server.
+func IsFreshAsked(ctx context.Context) bool {
+	isAsked, isSet := ctx.Value(freshReads{}).(bool)
+	return isSet && isAsked
+}
+
+// Snapshot is what this device keeps of the account between the hints of the stream: it is kept while the stream is
+// open and read again once the stream names a change of it. The stream opens for it once it sent the heads of the account.
+type Snapshot interface {
+	OpenStream()
+	CloseStream()
+	ApplyAccount(hint AccountHint)
+	ApplyShare(hint ShareHint)
 }
 
 // LinkWork is what the core of this device wants carried for its pending link.

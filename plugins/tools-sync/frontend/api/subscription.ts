@@ -5,7 +5,7 @@
  */
 import { ReportedError, type Api, type ApiError } from '@numen/plugin-sdk'
 
-import { REQUIREMENT_UNMET } from './call'
+import { read } from './call'
 
 import type { BillingPeriod, SubscriptionPhase } from '../lib/subscriptionView'
 
@@ -80,11 +80,12 @@ export interface SubscriptionClient {
   getSubscription(): Promise<SubscriptionResponse>
   /** The plans ascending by quota and then by period. */
   listPlans(): Promise<readonly PlanResponse[]>
-  /** The address of the payment page for the plan with this id. */
-  createCheckout(plan: string): Promise<string>
-  /** The subscription after the active subscription moved to the plan with this id. */
-  changePlan(plan: string): Promise<SubscriptionResponse>
-  unlinkSubscription(): Promise<SubscriptionResponse>
+  /** The address of the payment page for the plan with this id. `requestId` names the action of the person: a retry sends it again. */
+  createCheckout(plan: string, requestId: string): Promise<string>
+  /** The subscription after the active subscription moved to the plan with this id. `requestId` names the action of the person: a retry sends it again. */
+  changePlan(plan: string, requestId: string): Promise<SubscriptionResponse>
+  /** The subscription after the release. `requestId` names the action of the person: a retry sends it again. */
+  unlinkSubscription(requestId: string): Promise<SubscriptionResponse>
   /** The answer of the server to the license key as the person typed it. */
   linkSubscription(licenseKey: string): Promise<LinkSubscriptionResponse>
   /** The address of the page of the payment provider where the person manages the subscription. */
@@ -111,34 +112,45 @@ const NO_IDENTITY: SubscriptionResponse = {
 const createFailure = (error: ApiError): SubscriptionFailure =>
   Object.assign(new ReportedError(error.message), { code: error.code })
 
+const NOT_CHOSEN: SubscriptionResponse = { ...NO_IDENTITY, hasIdentity: true }
+
 export function createSubscriptionClient(api: Api): SubscriptionClient {
-  async function call<Req extends object, Res>(
-    method: string,
-    request: Req,
-    ifNoIdentity?: Res,
-  ): Promise<Res> {
+  async function call<Req extends object, Res>(method: string, request: Req): Promise<Res> {
     const result = await api.call<Req, Res>(method, request)
-    if (!result.ok && ifNoIdentity !== undefined && result.error.code === REQUIREMENT_UNMET) {
-      return ifNoIdentity
-    }
     if (!result.ok) throw createFailure(result.error)
     return result.value
   }
 
   return {
     getSubscription: () =>
-      call<Record<string, never>, SubscriptionResponse>('GetSubscription', {}, NO_IDENTITY),
+      read<Record<string, never>, SubscriptionResponse>(
+        api,
+        'GetSubscription',
+        {},
+        { ifNoIdentity: NO_IDENTITY, ifNotStarted: NOT_CHOSEN, toError: createFailure },
+      ),
     listPlans: async () =>
       (await call<Record<string, never>, ListPlansResponse>('ListPlans', {})).plans,
-    createCheckout: async (plan) =>
-      (await call<{ plan: string }, CreateCheckoutResponse>('CreateCheckout', { plan }))
-        .checkoutUrl,
-    changePlan: async (plan) =>
-      (await call<{ plan: string }, SubscriptionMutationResponse>('ChangePlan', { plan }))
-        .subscription,
-    unlinkSubscription: async () =>
-      (await call<Record<string, never>, SubscriptionMutationResponse>('UnlinkSubscription', {}))
-        .subscription,
+    createCheckout: async (plan, requestId) =>
+      (
+        await call<{ plan: string; requestId: string }, CreateCheckoutResponse>('CreateCheckout', {
+          plan,
+          requestId,
+        })
+      ).checkoutUrl,
+    changePlan: async (plan, requestId) =>
+      (
+        await call<{ plan: string; requestId: string }, SubscriptionMutationResponse>(
+          'ChangePlan',
+          { plan, requestId },
+        )
+      ).subscription,
+    unlinkSubscription: async (requestId) =>
+      (
+        await call<{ requestId: string }, SubscriptionMutationResponse>('UnlinkSubscription', {
+          requestId,
+        })
+      ).subscription,
     linkSubscription: (licenseKey) =>
       call<{ licenseKey: string }, LinkSubscriptionResponse>('LinkSubscription', { licenseKey }),
     createPortalSession: async () =>

@@ -57,15 +57,15 @@ func TestLoop_BackoffCapsAtLongestWaitAndResetsOnSuccess(t *testing.T) {
 		t.Fatalf("err = %v, want %v", err, stopErr)
 	}
 	wantWaits := []time.Duration{
-		10 * time.Second,
-		20 * time.Second,
-		40 * time.Second,
-		80 * time.Second,
-		160 * time.Second,
+		time.Minute,
+		2 * time.Minute,
+		4 * time.Minute,
 		5 * time.Minute,
 		5 * time.Minute,
-		10 * time.Second,
-		10 * time.Second,
+		5 * time.Minute,
+		5 * time.Minute,
+		time.Minute,
+		time.Minute,
 	}
 	if len(clock.waits) != len(wantWaits) {
 		t.Fatalf("waits = %v, want %v", clock.waits, wantWaits)

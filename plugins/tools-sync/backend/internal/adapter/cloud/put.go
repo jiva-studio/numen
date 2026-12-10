@@ -15,7 +15,7 @@ const (
 	firstPutRetry = time.Second
 )
 
-func (c *BlobAPI) putWithRetries(ctx context.Context, expiresAt time.Time, put func() error) error {
+func (c *BlobAPI) retryStorage(ctx context.Context, expiresAt time.Time, put func() error) error {
 	limit := firstPutRetry
 	for attempt := 0; ; attempt++ {
 		err := put()

@@ -55,7 +55,7 @@ func (c Config) openWindow(
 	settingsDeps, searchDeps, vaultDeps := buildVaultSearch(c, exec, prefs, res, versions)
 	plugins := openWindowPlugins(install, exec, settingsDeps, vaultDeps, db, newSourceBinding(exec, c.SafeMode, install.Endpoints, res))
 	themes := c.openThemes(settingsDeps, plugins.Tasks)
-	pluginServices := servicebridge.Open(exec.Runtime.Activator, exec.Runtime.Resolver, exec.Runtime.Listing)
+	pluginServices := servicebridge.Open(exec.Runtime.Starter, exec.Runtime.Resolver, exec.Runtime.Listing)
 	folders := editor.NewPluginDirs(
 		func(id string) (string, bool) { return getPluginDir(exec.Runtime.Resolver, id) },
 		func(id string) (string, bool) { return getInstalledPluginDir(exec.Runtime.Listing, id) },
@@ -111,8 +111,8 @@ func openWindowPlugins(
 		Tasks:      tasks, Events: exec.Runtime.pluginEventEmitter, Vault: exec.Runtime.pluginBinding,
 		Triggers:  getTriggerSource(install, exec, settingsDeps, vaultDeps, db.FrontmatterChanges()),
 		StartFeed: getFeedStart(exec, settingsDeps, vaultDeps, db), Kinds: newTabKinds(exec, settingsDeps, vaultDeps, db),
-		Files:           filebridge.NewProvider(exec.Runtime.Activator, exec.Runtime.Resolver),
-		RemoteVaults:    vaultbridge.NewProvider(exec.Runtime.Activator, exec.Runtime.Resolver),
+		Files:           filebridge.NewProvider(exec.Runtime.Starter, exec.Runtime.Resolver),
+		RemoteVaults:    vaultbridge.NewProvider(exec.Runtime.Starter, exec.Runtime.Resolver),
 		NewVaultsFolder: settingsadapter.NewNewVaultsFolderReader(func() (settingsadapter.File, error) { return settingswiring.CreateSettings(settingsDeps) }, settingsDeps.HandleError),
 		ReaderTypes:     exec.Runtime.Manifests,
 	}

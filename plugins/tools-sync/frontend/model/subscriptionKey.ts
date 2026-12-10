@@ -8,6 +8,7 @@ import {
 } from '@numen/plugin-sdk'
 import type { LinkRefusal, SubscriptionClient } from '../api/subscription'
 import { WORDS as words } from '../words'
+import type { RequestIds } from './requestIds'
 import type { SubscriptionReader } from './subscriptionReader'
 
 type LinkKeyError = LinkRefusal | 'emptyKey' | 'failed'
@@ -21,7 +22,11 @@ function getLinkKeyText(refusal: LinkRefusal, retryAfterSeconds: number): string
 const normalizeKey = (typed: string): string => typed.replace(/[\s-]/g, '').toUpperCase()
 
 /** The key the person types to link a subscription: the text, what the server refused, and the link in flight. */
-export function createKeyLink(client: SubscriptionClient, reader: SubscriptionReader) {
+export function createKeyLink(
+  client: SubscriptionClient,
+  reader: SubscriptionReader,
+  requestIds: RequestIds,
+) {
   const typed = ref('')
   const problem = ref('')
   const isLinking = ref(false)
@@ -36,6 +41,7 @@ export function createKeyLink(client: SubscriptionClient, reader: SubscriptionRe
         const message = getLinkKeyText(answer.refusal, answer.retryAfterSeconds ?? 0)
         return asFailure({ error: answer.refusal, message })
       }
+      requestIds.endAction()
       await reader.applyIfCurrent(asked, answer.subscription)
       return asValue(null)
     } catch (failure) {

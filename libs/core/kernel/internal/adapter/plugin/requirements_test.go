@@ -13,6 +13,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
@@ -38,6 +39,7 @@ func newRequiringHost(t *testing.T) requiringHost {
 			ActivationEvents: []catalogmanifest.ActivationEvent{{Event: requiringEvent}},
 		},
 	}, map[string]int{requiringPlugin: servePlugin(t, nil)})
+	host.Management.Settings.SetSettings(map[string]map[string]any{requiringPlugin: {settingsdomain.HostFieldKept: true}})
 	launcher := &keptLauncher{t: t, port: servePlugin(t, nil)}
 	host.Supervision.Processes.SetLauncher(func(ctx context.Context, p catalogmanifest.DiscoveredPlugin, port int, token string) (*os.Process, io.ReadCloser, error) {
 		return launcher.launch(ctx, p, port, token)
@@ -184,4 +186,20 @@ func TestAPluginThatIsNotInstalledCannotServe(t *testing.T) {
 	if execution.Runtime.Resolver.CanServe("org.example.missing") {
 		t.Error("a plugin that is not installed can serve")
 	}
+}
+
+func TestKeeper_StartsABackendThatRequiresTheIdentityWhileARestoreIsPending(t *testing.T) {
+	host := newRequiringHost(t)
+	host.Management.Settings.SetSettings(map[string]map[string]any{requiringPlugin: {settingsdomain.HostFieldKept: false}})
+	host.Management.Keeper.KeepAll(t.Context())
+	host.setPresent(true)
+	time.Sleep(quietPeriod)
+	if host.isRunning(requiringPlugin) {
+		t.Fatal("the backend runs before the restore, want it stopped as its plugin asked")
+	}
+
+	host.Management.Requirements.SetMet(plugindomain.ConditionRestoring, true)
+	host.Management.Keeper.Refresh(t.Context())
+
+	host.waitForRunning(t, requiringPlugin)
 }

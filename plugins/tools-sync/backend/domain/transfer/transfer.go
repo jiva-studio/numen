@@ -139,18 +139,19 @@ type UploadResult struct {
 // DownloadInput names the file to bring down. Baseline is the stat of the local file the download replaces, nil
 // when the path must be free.
 type DownloadInput struct {
-	Vault    domain.VaultID
-	RemoteID []byte
-	FileID   []byte
-	Path     string
-	BlobID   []byte
-	BlobHash []byte
-	BlobSize uint64
-	Key      [32]byte
-	Hash     string
-	Size     int64
-	HeadRev  []byte
-	Baseline *domain.FileStat
+	Vault     domain.VaultID
+	RemoteID  []byte
+	FileID    []byte
+	Path      string
+	BlobID    []byte
+	BlobHash  []byte
+	BlobSize  uint64
+	Key       [32]byte
+	Hash      string
+	Size      int64
+	HeadRev   []byte
+	Baseline  *domain.FileStat
+	IsCounted bool
 }
 
 // Direction is which way removals go: sent to the server or applied in the vault.

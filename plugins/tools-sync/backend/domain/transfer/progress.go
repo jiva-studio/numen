@@ -12,10 +12,10 @@ type Progress struct {
 }
 
 // NewProgress returns the progress of a vault from its records, the size of each file that is not downloaded by path,
-// the paths that wait for an upload or a download, and whether a pass holds the vault. An absent file without a record
-// of a confirmed revision waits to be sent.
-func NewProgress(records []FileRecord, absent map[string]int64, waiting map[string]bool, isLocked bool) Progress {
-	one := Progress{Syncing: isLocked || len(waiting) > 0, SyncedBytes: 0, TotalBytes: 0, PendingFiles: 0, OnDemandFiles: 0, OnDemandBytes: 0}
+// the paths that wait for an upload or a download, and whether a pass moves bytes of files now. An absent file without a
+// record of a confirmed revision waits to be sent.
+func NewProgress(records []FileRecord, absent map[string]int64, waiting map[string]bool, isMoving bool) Progress {
+	one := Progress{Syncing: isMoving || len(waiting) > 0, SyncedBytes: 0, TotalBytes: 0, PendingFiles: 0, OnDemandFiles: 0, OnDemandBytes: 0}
 	confirmed := getConfirmedPaths(records)
 	unconfirmed := 0
 	for path, size := range absent {

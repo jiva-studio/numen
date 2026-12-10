@@ -38,7 +38,7 @@ func TestHold_TracksReferenceCountAndReleasesCleanly(t *testing.T) {
 	if h.use.isHeld(unitVault, "a.part") {
 		t.Fatal("expected file to be unheld after all releases")
 	}
-	if _, exists := h.use.held[unitVault]["a.part"]; exists {
+	if _, exists := h.use.vaults[unitVault].held["a.part"]; exists {
 		t.Fatal("expected map entry to be deleted after count reaches zero")
 	}
 	if !h.use.isHeld(unitOtherVault, "a.part") {
@@ -69,17 +69,17 @@ func TestLockEntries_ReusesVaultMutexAndSerializesAccess(t *testing.T) {
 	}
 	unlockOther()
 
-	if firstLock.TryLock() {
-		firstLock.Unlock()
+	if firstLock.entries.TryLock() {
+		firstLock.entries.Unlock()
 		t.Fatal("vault mutex was not locked by lockEntries")
 	}
 
 	unlock1()
 
-	if !firstLock.TryLock() {
+	if !firstLock.entries.TryLock() {
 		t.Fatal("vault mutex was not released by unlock")
 	}
-	firstLock.Unlock()
+	firstLock.entries.Unlock()
 
 	unlock2 := h.use.lockEntries(unitVault)
 	if h.use.vaults[unitVault] != firstLock {

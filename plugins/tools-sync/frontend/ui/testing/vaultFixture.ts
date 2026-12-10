@@ -1,3 +1,6 @@
+import { shallowRef, type ShallowRef } from 'vue'
+import type { StatusChange, Vault } from '../../api/vaults'
+
 /** The transfer counts of a vault that moves nothing, which the core always sends. */
 export const NO_TRANSFER = {
   syncing: false,
@@ -7,3 +10,13 @@ export const NO_TRANSFER = {
   onDemandFiles: 0,
   onDemandBytes: 0,
 } as const
+
+/** A status source that answers the vaults once, for a device with an identity that chose Numen Sync. */
+export const createStatusSource = (
+  vaults: readonly Vault[],
+): { readonly change: ShallowRef<StatusChange | undefined> } => ({
+  change: shallowRef<StatusChange | undefined>({
+    status: { hasIdentity: true, isSyncChosen: true, isReachable: true, items: [] },
+    vaults,
+  }),
+})

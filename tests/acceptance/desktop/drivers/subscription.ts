@@ -53,6 +53,11 @@ export class SubscriptionDriver {
     return this.settings.showPage(PAGE)
   }
 
+  /** Opens the page anew: the card reads the subscription when it opens, and not again while it is ready. */
+  async openPage(): Promise<void> {
+    await this.settings.openPage(PAGE)
+  }
+
   private getCard(panel: Locator): Locator {
     return panel.getByRole('region', { name: SUBSCRIPTION_TITLE, exact: true })
   }
@@ -153,6 +158,7 @@ export class SubscriptionDriver {
     await this.completePayment(await this.openPayment(), periodEnd)
     const card = this.getCard(await this.showPage())
     await card.getByRole('button', { name: CANCEL, exact: true }).click({ timeout: SUBSCRIPTION_LIMIT_MS })
+    await this.openPage()
     await this.expectSubscription('Deleted')
   }
 

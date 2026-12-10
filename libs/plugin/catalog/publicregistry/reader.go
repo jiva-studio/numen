@@ -1,6 +1,6 @@
 // Package publicregistry reads what the public plugin registry publishes about the security of
-// plugins: the audit and the provenance of the version it lists of each plugin, and the revoked
-// plugin versions.
+// plugins: the audit and the provenance of the version it lists of each plugin, the audits of each
+// plugin it keeps, and the revoked plugin versions.
 //
 // The registry is the JSON document URL. The last copy read is kept in a file, so that an
 // application that starts offline still knows the revoked versions.

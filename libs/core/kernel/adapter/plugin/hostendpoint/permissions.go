@@ -44,6 +44,7 @@ func getHostPermissions() map[string]string {
 		numenv1connect.PluginHealthServiceReportHealthProcedure:       noPermission,
 		numenv1connect.PluginHealthServiceClearHealthProcedure:        noPermission,
 		numenv1connect.HostProcessServiceReleaseProcessProcedure:      noPermission,
+		numenv1connect.HostProcessServiceKeepProcessProcedure:         noPermission,
 		numenv1connect.HostProcessServiceReportDetailsProcedure:       noPermission,
 		numenv1connect.LogServiceWriteLogProcedure:                    noPermission,
 		numenv1connect.HostCacheServiceReadCacheProcedure:             noPermission,

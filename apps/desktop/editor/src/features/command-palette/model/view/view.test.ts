@@ -425,7 +425,7 @@ describe('the vault step with cloud vaults', () => {
   const open = createCommand({ id: COMMAND.openVault, text: 'Open vault', group: 'vault' })
   const remove = createCommand({ id: COMMAND.removeVault, text: 'Remove vault', group: 'vault' })
   const hare = { remoteId: 'r1', name: 'Hare Krishna', sizeBytes: 2040109466, vaultId: '' }
-  const createCloudView = (cloud: readonly (typeof hare)[]) =>
+  const createCloudView = (cloud: readonly (typeof hare)[], problem = '') =>
     getPaletteView({
       words,
       commands: [open, remove],
@@ -438,6 +438,7 @@ describe('the vault step with cloud vaults', () => {
       isWorking: ref(false),
       failureMessage: ref(''),
       getCloudVaults: () => cloud,
+      getCloudProblem: () => problem,
       getStepTitle: () => '',
       getStepLabel: () => '',
     })
@@ -460,5 +461,20 @@ describe('the vault step with cloud vaults', () => {
 
   it('shows none in the step of a command that removes a vault', () => {
     expect(createCloudView([hare]).createGroups(stepOf(remove), front(), '')).toHaveLength(1)
+  })
+
+  it('says why there are none where the cloud refused to list them', () => {
+    const groups = createCloudView([], 'This device was removed from the account.').createGroups(
+      stepOf(open),
+      front(),
+      '',
+    )
+
+    expect(groups[1]).toMatchObject({
+      id: 'cloud',
+      title: 'Cloud',
+      items: [],
+      silence: 'This device was removed from the account.',
+    })
   })
 })

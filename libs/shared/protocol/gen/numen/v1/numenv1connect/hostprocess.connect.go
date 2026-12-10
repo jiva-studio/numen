@@ -36,6 +36,9 @@ const (
 	// HostProcessServiceReleaseProcessProcedure is the fully-qualified name of the HostProcessService's
 	// ReleaseProcess RPC.
 	HostProcessServiceReleaseProcessProcedure = "/numen.v1.HostProcessService/ReleaseProcess"
+	// HostProcessServiceKeepProcessProcedure is the fully-qualified name of the HostProcessService's
+	// KeepProcess RPC.
+	HostProcessServiceKeepProcessProcedure = "/numen.v1.HostProcessService/KeepProcess"
 	// HostProcessServiceReportDetailsProcedure is the fully-qualified name of the HostProcessService's
 	// ReportDetails RPC.
 	HostProcessServiceReportDetailsProcedure = "/numen.v1.HostProcessService/ReportDetails"
@@ -48,6 +51,11 @@ type HostProcessServiceClient interface {
 	// that holds a lease as soon as it returns the last. A lease taken after
 	// the call cancels it. A plugin with no process answers success.
 	ReleaseProcess(context.Context, *connect.Request[v1.ReleaseProcessRequest]) (*connect.Response[v1.ReleaseProcessResponse], error)
+	// KeepProcess tells the core whether to keep the persistent backend of a plugin running. A kept backend starts with
+	// the application, is started again when its process exits and holds a lease, so it is never stopped as idle; one
+	// that is not kept starts only when it is called, as a backend that is not persistent does. The core remembers the
+	// answer across restarts. A plugin whose backend is not persistent gets FAILED_PRECONDITION.
+	KeepProcess(context.Context, *connect.Request[v1.KeepProcessRequest]) (*connect.Response[v1.KeepProcessResponse], error)
 	// ReportDetails reports the details of the process: finished lines of text the plugin
 	// names and the core shows without reading them. Each call replaces the whole list.
 	ReportDetails(context.Context, *connect.Request[v1.ReportDetailsRequest]) (*connect.Response[v1.ReportDetailsResponse], error)
@@ -70,6 +78,12 @@ func NewHostProcessServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(hostProcessServiceMethods.ByName("ReleaseProcess")),
 			connect.WithClientOptions(opts...),
 		),
+		keepProcess: connect.NewClient[v1.KeepProcessRequest, v1.KeepProcessResponse](
+			httpClient,
+			baseURL+HostProcessServiceKeepProcessProcedure,
+			connect.WithSchema(hostProcessServiceMethods.ByName("KeepProcess")),
+			connect.WithClientOptions(opts...),
+		),
 		reportDetails: connect.NewClient[v1.ReportDetailsRequest, v1.ReportDetailsResponse](
 			httpClient,
 			baseURL+HostProcessServiceReportDetailsProcedure,
@@ -82,12 +96,18 @@ func NewHostProcessServiceClient(httpClient connect.HTTPClient, baseURL string, 
 // hostProcessServiceClient implements HostProcessServiceClient.
 type hostProcessServiceClient struct {
 	releaseProcess *connect.Client[v1.ReleaseProcessRequest, v1.ReleaseProcessResponse]
+	keepProcess    *connect.Client[v1.KeepProcessRequest, v1.KeepProcessResponse]
 	reportDetails  *connect.Client[v1.ReportDetailsRequest, v1.ReportDetailsResponse]
 }
 
 // ReleaseProcess calls numen.v1.HostProcessService.ReleaseProcess.
 func (c *hostProcessServiceClient) ReleaseProcess(ctx context.Context, req *connect.Request[v1.ReleaseProcessRequest]) (*connect.Response[v1.ReleaseProcessResponse], error) {
 	return c.releaseProcess.CallUnary(ctx, req)
+}
+
+// KeepProcess calls numen.v1.HostProcessService.KeepProcess.
+func (c *hostProcessServiceClient) KeepProcess(ctx context.Context, req *connect.Request[v1.KeepProcessRequest]) (*connect.Response[v1.KeepProcessResponse], error) {
+	return c.keepProcess.CallUnary(ctx, req)
 }
 
 // ReportDetails calls numen.v1.HostProcessService.ReportDetails.
@@ -102,6 +122,11 @@ type HostProcessServiceHandler interface {
 	// that holds a lease as soon as it returns the last. A lease taken after
 	// the call cancels it. A plugin with no process answers success.
 	ReleaseProcess(context.Context, *connect.Request[v1.ReleaseProcessRequest]) (*connect.Response[v1.ReleaseProcessResponse], error)
+	// KeepProcess tells the core whether to keep the persistent backend of a plugin running. A kept backend starts with
+	// the application, is started again when its process exits and holds a lease, so it is never stopped as idle; one
+	// that is not kept starts only when it is called, as a backend that is not persistent does. The core remembers the
+	// answer across restarts. A plugin whose backend is not persistent gets FAILED_PRECONDITION.
+	KeepProcess(context.Context, *connect.Request[v1.KeepProcessRequest]) (*connect.Response[v1.KeepProcessResponse], error)
 	// ReportDetails reports the details of the process: finished lines of text the plugin
 	// names and the core shows without reading them. Each call replaces the whole list.
 	ReportDetails(context.Context, *connect.Request[v1.ReportDetailsRequest]) (*connect.Response[v1.ReportDetailsResponse], error)
@@ -120,6 +145,12 @@ func NewHostProcessServiceHandler(svc HostProcessServiceHandler, opts ...connect
 		connect.WithSchema(hostProcessServiceMethods.ByName("ReleaseProcess")),
 		connect.WithHandlerOptions(opts...),
 	)
+	hostProcessServiceKeepProcessHandler := connect.NewUnaryHandler(
+		HostProcessServiceKeepProcessProcedure,
+		svc.KeepProcess,
+		connect.WithSchema(hostProcessServiceMethods.ByName("KeepProcess")),
+		connect.WithHandlerOptions(opts...),
+	)
 	hostProcessServiceReportDetailsHandler := connect.NewUnaryHandler(
 		HostProcessServiceReportDetailsProcedure,
 		svc.ReportDetails,
@@ -130,6 +161,8 @@ func NewHostProcessServiceHandler(svc HostProcessServiceHandler, opts ...connect
 		switch r.URL.Path {
 		case HostProcessServiceReleaseProcessProcedure:
 			hostProcessServiceReleaseProcessHandler.ServeHTTP(w, r)
+		case HostProcessServiceKeepProcessProcedure:
+			hostProcessServiceKeepProcessHandler.ServeHTTP(w, r)
 		case HostProcessServiceReportDetailsProcedure:
 			hostProcessServiceReportDetailsHandler.ServeHTTP(w, r)
 		default:
@@ -143,6 +176,10 @@ type UnimplementedHostProcessServiceHandler struct{}
 
 func (UnimplementedHostProcessServiceHandler) ReleaseProcess(context.Context, *connect.Request[v1.ReleaseProcessRequest]) (*connect.Response[v1.ReleaseProcessResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostProcessService.ReleaseProcess is not implemented"))
+}
+
+func (UnimplementedHostProcessServiceHandler) KeepProcess(context.Context, *connect.Request[v1.KeepProcessRequest]) (*connect.Response[v1.KeepProcessResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostProcessService.KeepProcess is not implemented"))
 }
 
 func (UnimplementedHostProcessServiceHandler) ReportDetails(context.Context, *connect.Request[v1.ReportDetailsRequest]) (*connect.Response[v1.ReportDetailsResponse], error) {

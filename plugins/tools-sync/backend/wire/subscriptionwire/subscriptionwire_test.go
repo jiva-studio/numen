@@ -31,8 +31,13 @@ type subscriptions struct {
 	asked []string
 }
 
-func (s *subscriptions) UnlinkSubscription(context.Context) (subscription.State, error) {
-	s.asked = append(s.asked, "unlink")
+func (s *subscriptions) UnlinkSubscription(_ context.Context, requestID string) (subscription.State, error) {
+	s.asked = append(s.asked, "unlink "+requestID)
+	return s.state, s.err
+}
+
+func (s *subscriptions) ChangePlan(_ context.Context, plan, requestID string) (subscription.State, error) {
+	s.asked = append(s.asked, plan+" "+requestID)
 	return s.state, s.err
 }
 
@@ -164,12 +169,12 @@ func TestGetSubscription_AnswersAMemberRoleAndNoRoleWhenTheServerSentNone(t *tes
 func TestUnlinkSubscription_ReturnsTheSubscriptionAfterTheRelease(t *testing.T) {
 	source := &subscriptions{state: subscription.State{Phase: subscription.PhaseNone}}
 
-	got, err := newMethods(identity{}, source).UnlinkSubscription(t.Context(), api.UnlinkSubscriptionRequest{})
+	got, err := newMethods(identity{}, source).UnlinkSubscription(t.Context(), api.UnlinkSubscriptionRequest{RequestID: "leave-the-family"})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if got.Subscription.Phase != api.PhaseNone || !got.Subscription.HasIdentity || got.Subscription.Role != "" || len(source.asked) != 1 {
+	if got.Subscription.Phase != api.PhaseNone || !got.Subscription.HasIdentity || got.Subscription.Role != "" || !slices.Equal(source.asked, []string{"unlink leave-the-family"}) {
 		t.Errorf("response = %+v after %d calls, want the subscription of the account with no role after one call", got, len(source.asked))
 	}
 }
@@ -178,13 +183,29 @@ func TestUnlinkSubscription_ReturnsServerErrorsAndAsksNoServerWithoutIdentity(t 
 	want := errors.New("the server is down")
 	source := &subscriptions{}
 
-	_, errServer := newMethods(identity{}, &subscriptions{err: want}).UnlinkSubscription(t.Context(), api.UnlinkSubscriptionRequest{})
-	_, errIdentity := newMethods(identity{err: sessiondomain.ErrNoIdentity}, source).UnlinkSubscription(t.Context(), api.UnlinkSubscriptionRequest{})
+	_, errServer := newMethods(identity{}, &subscriptions{err: want}).UnlinkSubscription(t.Context(), api.UnlinkSubscriptionRequest{RequestID: "leave-the-family"})
+	_, errIdentity := newMethods(identity{err: sessiondomain.ErrNoIdentity}, source).UnlinkSubscription(t.Context(), api.UnlinkSubscriptionRequest{RequestID: "leave-the-family"})
 
 	if !errors.Is(errServer, want) {
 		t.Errorf("error = %v, want %v", errServer, want)
 	}
 	if !errors.Is(errIdentity, sessiondomain.ErrNoIdentity) || len(source.asked) != 0 {
 		t.Errorf("error = %v and %d calls, want ErrNoIdentity and none", errIdentity, len(source.asked))
+	}
+}
+
+func TestChangePlanAndUnlinkSubscription_SendTheRequestIDOfTheAction(t *testing.T) {
+	source := &subscriptions{state: subscription.State{Phase: subscription.PhaseActive, PlanID: "pro"}}
+	methods := newMethods(identity{}, source)
+
+	if _, err := methods.ChangePlan(t.Context(), api.ChangePlanRequest{Plan: "pro", RequestID: "change-to-pro"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := methods.UnlinkSubscription(t.Context(), api.UnlinkSubscriptionRequest{RequestID: "leave-the-family"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if want := []string{"pro change-to-pro", "unlink leave-the-family"}; !slices.Equal(source.asked, want) {
+		t.Errorf("asked = %v, want %v", source.asked, want)
 	}
 }

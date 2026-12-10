@@ -34,3 +34,21 @@ Then(
     await person.plugin.expectRevoked(name, reason)
   },
 )
+
+Given(
+  'the plugin registry audits {string} version {string} as {string} with {string}',
+  async ({ person }, name: string, version: string, result: string, summary: string) => {
+    await person.plugin.audit(name, version, result, summary)
+  },
+)
+
+Then(
+  'the code audit of {string} is {string} for version {string} with {string}',
+  async ({ person }, name: string, result: string, version: string, summary: string) => {
+    await person.plugin.expectAudit(name, result, version, summary)
+  },
+)
+
+Then('the code audit of {string} says the version is not audited yet', async ({ person }, name: string) => {
+  await person.plugin.expectNotAuditedYet(name)
+})

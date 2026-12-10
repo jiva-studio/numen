@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
@@ -25,13 +24,15 @@ import (
 
 const guidePath = "Books/Guide.pdf"
 
-func countRanges(t *testing.T, w *synctest.PhoneWorld) int {
+func getRanges(t *testing.T, w *synctest.PhoneWorld) []synctest.PartLogEntry {
 	t.Helper()
-	stored := w.Phone.ReadChanges(t, w.Phone.GetRemoteID(t, synctest.PhoneVault))
-	if len(stored) != 1 {
-		t.Fatalf("the server holds %d files, want the guide only", len(stored))
+	var ranges []synctest.PartLogEntry
+	for _, one := range w.Server.GetPartLog(t) {
+		if one.Direction == "get-range" {
+			ranges = append(ranges, one)
+		}
 	}
-	return int((checkedint.ClampUint64ToInt64(stored[0].GetRevision().GetBlobSize()) + fill.RangeSize - 1) / fill.RangeSize)
+	return ranges
 }
 
 func TestFetchFile_PlacesTheWholeFileAndListsItNoMore(t *testing.T) {
@@ -84,41 +85,41 @@ func TestFetchFile_ReadsNoChangesOfTheVault(t *testing.T) {
 	}
 }
 
-func TestFetchFile_AsksForTheFileInRanges(t *testing.T) {
+func TestFetchFile_AsksForTheFileOnceOnAHealthyConnection(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	w.WriteGuide(t, guidePath)
 	before := w.Server.CountBlobGets()
-	want := countRanges(t, w)
 
 	if err := w.Fetch(t.Context(), guidePath); err != nil {
 		t.Fatal(err)
 	}
 
-	if got := w.Server.CountBlobGets() - before; got != want {
-		t.Errorf("the server took %d blob requests, want %d, one for each range of %d bytes", got, want, fill.RangeSize)
+	if got := w.Server.CountBlobGets() - before; got != 1 {
+		t.Errorf("the server took %d blob requests, want 1 for the whole file", got)
 	}
 }
 
 func TestFetchFile_ResumesWhereAnInterruptedDownloadStopped(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	w.WriteGuide(t, guidePath)
-	want := countRanges(t, w)
-	w.Server.FailBlobGetsAfter(2)
+	w.Server.StopAfterDownloadBytes(t, 2*fill.RangeSize)
 	if err := w.Fetch(t.Context(), guidePath); err == nil {
 		t.Fatal("a download that lost the server succeeded")
 	}
 	if !w.Phone.IsAbsent(t, synctest.PhoneVault, guidePath) {
 		t.Fatal("a partial download is a file in the vault")
 	}
-	w.Server.FailBlobGetsAfter(-1)
+	w.Server.SetDown(false)
 	before := w.Server.CountBlobGets()
+	ranges := getRanges(t, w)
 
 	if err := w.Fetch(t.Context(), guidePath); err != nil {
 		t.Fatal(err)
 	}
 
-	if got := w.Server.CountBlobGets() - before; got != want-2 {
-		t.Errorf("the second try took %d blob requests, want the %d ranges the first did not get", got, want-2)
+	resumed := getRanges(t, w)[len(ranges):]
+	if got := w.Server.CountBlobGets() - before; got != 1 || len(resumed) != 1 || resumed[0].From != 2*fill.RangeSize {
+		t.Errorf("the second try took %d blob requests from %+v, want one from the byte the first try reached", got, resumed)
 	}
 	if _, ok := w.Phone.ReadNote(synctest.PhoneVault, guidePath); !ok {
 		t.Error("the file is not in the vault after the resumed download")
@@ -162,7 +163,6 @@ func TestFetchFile_RunsOneDownloadForOnePathAtATime(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	w.WriteGuide(t, guidePath)
 	before := w.Server.CountBlobGets()
-	want := countRanges(t, w)
 	var wg sync.WaitGroup
 	failures := make(chan error, 2)
 	for range 2 {
@@ -176,8 +176,8 @@ func TestFetchFile_RunsOneDownloadForOnePathAtATime(t *testing.T) {
 			t.Errorf("a download failed: %v", err)
 		}
 	}
-	if got := w.Server.CountBlobGets() - before; got != want {
-		t.Errorf("the server took %d blob requests for two taps, want the %d of one download", got, want)
+	if got := w.Server.CountBlobGets() - before; got != 1 {
+		t.Errorf("the server took %d blob requests for two taps, want the one of one download", got)
 	}
 }
 
@@ -367,30 +367,56 @@ func TestFetchFile_EndsTheDownloadWhenNoCallWaitsForIt(t *testing.T) {
 	}
 }
 
-// gatedBlobs lets a download take the given number of ranges and holds the next one until released.
+// gatedBlobs lets a download take the bytes of the given number of ranges and holds the read of the next byte until
+// released.
 type gatedBlobs struct {
 	ports.BlobReader
 	allowed int
 	reached chan struct{}
 	release chan struct{}
 	mu      sync.Mutex
-	opened  int
+	taken   int64
+	isHeld  bool
 }
 
 func (g *gatedBlobs) OpenBlob(ctx context.Context, vault, blob []byte, from int64) (io.ReadCloser, error) {
+	body, err := g.BlobReader.OpenBlob(ctx, vault, blob, from)
+	if err != nil {
+		return nil, err
+	}
+	return gatedBody{ReadCloser: body, gate: g, ctx: ctx}, nil
+}
+
+// gatedBody is a body whose reads pass the gate.
+type gatedBody struct {
+	io.ReadCloser
+	gate *gatedBlobs
+	ctx  context.Context
+}
+
+func (b gatedBody) Read(p []byte) (int, error) {
+	g := b.gate
 	g.mu.Lock()
-	g.opened++
-	isHeld := g.opened == g.allowed+1
+	limit := int64(g.allowed)*fill.RangeSize - g.taken
+	isHeld := limit <= 0 && !g.isHeld
+	g.isHeld = g.isHeld || isHeld
 	g.mu.Unlock()
 	if isHeld {
 		close(g.reached)
 		select {
 		case <-g.release:
-		case <-ctx.Done():
-			return nil, ctx.Err()
+		case <-b.ctx.Done():
+			return 0, b.ctx.Err()
 		}
 	}
-	return g.BlobReader.OpenBlob(ctx, vault, blob, from)
+	if limit > 0 {
+		p = p[:min(int64(len(p)), limit)]
+	}
+	n, err := b.ReadCloser.Read(p)
+	g.mu.Lock()
+	g.taken += int64(n)
+	g.mu.Unlock()
+	return n, err
 }
 
 func TestFetchFile_GetProgress_RunningDownload_ReturnsTheBytesOfTheRangesThatCameAndTheSizeOfTheFile(t *testing.T) {
@@ -435,11 +461,11 @@ func TestFetchFile_GetProgress_NoDownloadRuns_ReturnsNotRunning(t *testing.T) {
 func TestFetchFile_GetProgress_ResumedDownload_StartsAtTheBytesOfThePart(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	w.WriteGuide(t, guidePath)
-	w.Server.FailBlobGetsAfter(2)
+	w.Server.StopAfterDownloadBytes(t, 2*fill.RangeSize)
 	if err := w.Fetch(t.Context(), guidePath); err == nil {
 		t.Fatal("a download that lost the server succeeded")
 	}
-	w.Server.FailBlobGetsAfter(-1)
+	w.Server.SetDown(false)
 	deps := w.Phone.FetchDeps()
 	gate := &gatedBlobs{BlobReader: deps.Blobs, allowed: 0, reached: make(chan struct{}), release: make(chan struct{})}
 	deps.Blobs = gate

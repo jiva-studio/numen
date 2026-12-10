@@ -35,13 +35,17 @@ func (u *ListOpenShares) Execute(ctx context.Context) ([]OpenShare, error) {
 	if err != nil {
 		return nil, err
 	}
+	ids := make([]domain.VaultID, 0, len(vaults))
+	for _, vault := range vaults {
+		ids = append(ids, vault.ID)
+	}
+	read, err := u.read.ReadVaults(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
 	open := []OpenShare{}
 	for _, vault := range vaults {
-		roots, err := u.read.Execute(ctx, vault.ID)
-		if err != nil {
-			return nil, err
-		}
-		for _, root := range roots {
+		for _, root := range read[vault.ID] {
 			if !root.IsClosed {
 				open = append(open, OpenShare{VaultID: vault.ID, Root: root})
 			}

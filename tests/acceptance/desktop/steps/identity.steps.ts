@@ -1,7 +1,7 @@
 import { Given, Then, When } from '../support/bdd.js'
 
 When('the person opens the page {string}', async ({ person }, name: string) => {
-  await person.settings.showPage(name)
+  await person.settings.openPage(name)
 })
 
 When('the person starts a new identity', async ({ person }) => {

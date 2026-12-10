@@ -6,7 +6,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	searchquerydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
@@ -59,7 +58,7 @@ type pluginResolver interface {
 
 // pluginRuntime is what runs, finds and addresses the plugins.
 type pluginRuntime struct {
-	bridge.Activator
+	servicebridge.Starter
 	pluginRetrier
 	Listing   installedPlugins
 	Resolver  pluginResolver
@@ -142,7 +141,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 	management.Activation.SetOnStart(detection.DetectInBackground)
 	exec := &PluginExecution{
 		Runtime: pluginRuntime{
-			Activator:          management.Activation,
+			Starter:            management.Activation,
 			pluginRetrier:      management.Retry,
 			Listing:            management.Registry,
 			Resolver:           plugin.NewServingLookups(management.Registry, management.Requirements),
@@ -211,7 +210,7 @@ func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision
 		Dependencies: hostendpoint.DependencyUseCases{
 			Model: plugindependency.NewFetch(getDependencyProvisioner(processes.Services)), Declared: plugindependency.NewFetchDeclaredModel(management.Registry, getDependencyProvisioner(processes.Services))},
 		Activation: management.Activation,
-		Processes:  hostendpoint.ProcessUseCases{Release: management.Teardown, Details: processes.RunningProcesses},
+		Processes:  hostendpoint.ProcessUseCases{Release: management.Teardown, Keep: management.Settings, Details: processes.RunningProcesses},
 		Files:      management.ContentTypes,
 		Lent:       services, CallCancels: searchcancel.NewSearches(processes.Clock),
 		GetTools: func() hostendpoint.PluginTools { return tools },

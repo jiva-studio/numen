@@ -38,11 +38,15 @@ func NewRoute(handler *Handler, counted connect.HandlerOption) (string, http.Han
 	return numenv1connect.NewRemoteVaultServiceHandler(handler, counted)
 }
 
-// ListRemoteVaults lists the remote vaults the provider offers, and none when it offers none.
+// ListRemoteVaults lists the remote vaults the provider offers, and none when it offers none. A provider that
+// refuses to list answers FailedPrecondition with its reason.
 func (h *Handler) ListRemoteVaults(
 	ctx context.Context, _ *connect.Request[v1.RemoteVaultServiceListRemoteVaultsRequest],
 ) (*connect.Response[v1.RemoteVaultServiceListRemoteVaultsResponse], error) {
-	listed := h.list.Execute(ctx)
+	listed, err := h.list.Execute(ctx)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
 	out := &v1.RemoteVaultServiceListRemoteVaultsResponse{Vaults: make([]*v1.RemoteVault, 0, len(listed))}
 	for _, one := range listed {
 		out.Vaults = append(out.Vaults, &v1.RemoteVault{

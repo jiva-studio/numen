@@ -11,25 +11,24 @@ Feature: Numen Sync keeps working
     Given the empty vault "Test"
     And a sync server runs
     And the person has an identity
+    And the application "editor" starts
+    And the person opens the plans
 
   Rule: Numen Sync works while it is on
 
     Scenario: Numen Sync works after the application starts
-      When the application "editor" starts
+      When the application "editor" restarts
       Then Numen Sync works
 
     Scenario: Numen Sync works again after it stops by itself
-      Given the application "editor" starts
       When Numen Sync stops by itself
       Then Numen Sync works
 
     Scenario: A disabled Numen Sync does not work
-      Given the application "editor" starts
       When the person disables the plugin "Numen Sync"
       Then Numen Sync does not work
 
     Scenario: An enabled Numen Sync works again
-      Given the application "editor" starts
-      And the person disables the plugin "Numen Sync"
+      Given the person disables the plugin "Numen Sync"
       When the person enables the plugin "Numen Sync"
       Then Numen Sync works

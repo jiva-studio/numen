@@ -4,7 +4,6 @@ package listvaults
 
 import (
 	"context"
-	"encoding/hex"
 	"errors"
 	"slices"
 	"strings"
@@ -53,19 +52,17 @@ type Vault struct {
 	Problem  string
 }
 
-// Deps are what the list reads. Pending, Downloads, Uploads, Cloud and Sent may be nil.
+// Deps are what the list reads. Pending, Downloads, Uploads and Transfers may be nil.
 type Deps struct {
 	Host      ports.Host
 	Links     ports.Links
 	Records   ports.Records
 	Statuses  ports.Statuses
 	Crypto    ports.Crypto
-	Locker    ports.VaultLocker
-	Cloud     ports.CloudVaults
 	Pending   ports.PausedStore
 	Downloads ports.DownloadEntries
 	Uploads   ports.UploadEntries
-	Sent      ports.SendProgress
+	Transfers ports.TransferProgress
 }
 
 // ListVaults lists every vault of the installation with its state.
@@ -97,7 +94,6 @@ func (u *ListVaults) Execute(ctx context.Context) ([]Vault, error) {
 		}
 		listed = append(listed, one)
 	}
-	u.setCloudTotals(ctx, listed)
 	return listed, nil
 }
 
@@ -168,18 +164,19 @@ func (u *ListVaults) getProgress(ctx context.Context, id domain.VaultID) (transf
 	for _, file := range listed {
 		absent[file.Path] = file.Size
 	}
-	one := transfer.NewProgress(records, absent, waiting, u.deps.Locker.IsLocked(id))
-	if sent, pending := u.getSentBytes(id); pending > 0 {
-		one.SyncedBytes, one.TotalBytes = checkedint.ClampInt64ToUint64(sent), checkedint.ClampInt64ToUint64(pending)+one.OnDemandBytes
+	moved, pending := u.getMovedBytes(id)
+	one := transfer.NewProgress(records, absent, waiting, moved < pending)
+	if pending > 0 {
+		one.SyncedBytes, one.TotalBytes = checkedint.ClampInt64ToUint64(moved), checkedint.ClampInt64ToUint64(pending)+one.OnDemandBytes
 	}
 	return one, nil
 }
 
-func (u *ListVaults) getSentBytes(id domain.VaultID) (sent, pending int64) {
-	if u.deps.Sent == nil {
+func (u *ListVaults) getMovedBytes(id domain.VaultID) (moved, pending int64) {
+	if u.deps.Transfers == nil {
 		return 0, 0
 	}
-	return u.deps.Sent.GetSentBytes(id)
+	return u.deps.Transfers.GetMovedBytes(id)
 }
 
 func (u *ListVaults) getWaitingPaths(ctx context.Context, id domain.VaultID) (map[string]bool, error) {
@@ -203,30 +200,4 @@ func (u *ListVaults) getWaitingPaths(ctx context.Context, id domain.VaultID) (ma
 		}
 	}
 	return waiting, nil
-}
-
-func (u *ListVaults) setCloudTotals(ctx context.Context, listed []Vault) {
-	if u.deps.Cloud == nil {
-		return
-	}
-	isSyncing := false
-	for _, one := range listed {
-		isSyncing = isSyncing || (one.Progress.Syncing && one.RemoteID != "")
-	}
-	if !isSyncing {
-		return
-	}
-	rows, err := u.deps.Cloud.GetUsage(ctx)
-	if err != nil {
-		return
-	}
-	usage := make(map[string]uint64, len(rows))
-	for _, row := range rows {
-		usage[hex.EncodeToString(row.VaultID)] = row.UsedBytes
-	}
-	for i := range listed {
-		if _, pending := u.getSentBytes(listed[i].ID); listed[i].Progress.Syncing && listed[i].RemoteID != "" && pending == 0 {
-			listed[i].Progress.TotalBytes = max(listed[i].Progress.TotalBytes, usage[listed[i].RemoteID])
-		}
-	}
 }
