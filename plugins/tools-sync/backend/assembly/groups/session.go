@@ -5,6 +5,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/accountcheck"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/contact"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/failure"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/signin"
@@ -41,6 +42,12 @@ func (g Session) NewKeep() (*session.Keep, *signin.SignIn) {
 func (g Session) NewChoosingKeep(met *contact.Contact) (*session.Keep, *signin.SignIn, *syncchoice.Choose) {
 	keep, signIn := g.newKeep(met)
 	return keep, signIn, syncchoice.NewChoose(syncchoice.Deps{Identity: g.Identity, Choice: g.Choices, Wake: keep.Wake})
+}
+
+// NewIdentityCheck returns the identity of this device that drops what the holders keep once the device holds no identity
+// or an identity of another account.
+func (g Session) NewIdentityCheck(holders ...accountcheck.Holder) *accountcheck.Identity {
+	return accountcheck.NewIdentity(g.Identity, holders...)
 }
 
 func (g Session) newKeep(met *contact.Contact) (*session.Keep, *signin.SignIn) {
