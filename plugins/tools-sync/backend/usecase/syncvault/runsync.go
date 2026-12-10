@@ -63,7 +63,8 @@ const SafetyInterval = time.Hour
 // whether the stream closed; while it is closed, it passes at the interval. After a failed pass the wait doubles from the interval up to MaxBackoff, picked at random from its upper half;
 // a pass that succeeds or a change of files to send ends that, and a hint of the server waits for it. A server that limits the
 // calls is not called before the wait it named, up to five minutes, a change of files included. While the server refuses
-// the writes of the account, the passes send again after the same backoff and only pull before it.
+// the writes of the account, the passes only pull, and send again after the same backoff or at once when the server
+// names a change of the account, as a subscription bought again.
 type RunSync struct {
 	deps RunDeps
 }
@@ -126,7 +127,7 @@ type roundResult struct {
 }
 
 func (u *RunSync) runRound(ctx context.Context, plan schedule, woken wake) (schedule, error) {
-	isSending := plan.refusals == 0 || !u.deps.Clock.Now().Before(plan.sendAt)
+	isSending := plan.refusals == 0 || !u.deps.Clock.Now().Before(plan.sendAt) || woken.pending.IsAll
 	isAll := woken.isTimer || woken.pending.IsAll
 	plan, result, err := u.passWoken(ctx, plan, woken, isAll, isSending)
 	if err != nil {

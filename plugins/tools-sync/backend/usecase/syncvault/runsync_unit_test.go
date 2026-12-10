@@ -515,3 +515,23 @@ func TestRunSyncKeepsTheBackoffOfAFailedPassWhenAChangeOfFilesHasNothingToSend(t
 		t.Errorf("failures = %d, due in %v, want the retry of the failed pass in %v", plan.failures, due.Sub(f.clock.Now()), retry.Sub(f.clock.Now()))
 	}
 }
+
+func TestRunSyncSendsAtOnceWhenTheServerNamesAChangeOfTheAccountWhileWritesAreRefused(t *testing.T) {
+	f := newRunFixture()
+	f.jitter.PickFn = func(_ time.Duration) time.Duration { return 0 }
+	f.stream.isOpen = true
+	f.addVault("Notes", 4)
+	plan := f.uc.reschedule(schedule{lastAll: f.clock.Now()}, false)
+	plan.lastAll = f.clock.Now()
+	plan.refusals, plan.sendAt = 3, f.clock.Now().Add(8*time.Minute)
+	woken := wake{isTimer: false, pending: ports.PendingWakes{Changed: nil, Hinted: nil, IsAll: true}}
+
+	plan, err := f.uc.runRound(t.Context(), plan, woken)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(f.pass.Pulls) != 0 || len(f.pass.Calls) != 1 || plan.refusals != 0 {
+		t.Errorf("pulls %v, passes %v, refusals %d; want one pass that sends at once, as after a subscription bought again", f.pass.Pulls, f.pass.Calls, plan.refusals)
+	}
+}
