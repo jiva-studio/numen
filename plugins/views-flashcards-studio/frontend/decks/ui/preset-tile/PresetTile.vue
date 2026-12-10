@@ -74,7 +74,7 @@ defineEmits<{
 }
 
 .presets__name {
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .presets__goal {
@@ -98,7 +98,7 @@ defineEmits<{
 
 .presets__done {
   font-size: var(--numen-title-size);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 
@@ -106,7 +106,7 @@ defineEmits<{
 .presets__left {
   color: var(--numen-hushed);
   font-size: var(--numen-text-1);
-  font-weight: 400;
+  font-weight: var(--numen-weight-regular);
   white-space: nowrap;
 }
 

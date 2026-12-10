@@ -344,7 +344,8 @@ func (c *Computer) SyncDeps() assembly.Deps {
 			Host: c.Host, Links: c.State, Cloud: catalogSide, Challenges: c.Sessions, Forget: c.State, Health: c.NewHealth(), Random: rand.Reader, Locker: c.State, Vaults: c.Vaults, Errors: nil,
 		},
 		VaultList: groups.VaultList{
-			Host: c.Host, State: c.State, Statuses: c.State, Crypto: c.Account, Identity: c.Account, Choice: nil, Contact: nil, Errors: nil, Transfers: c.State,
+			Host: c.Host, State: c.State, Statuses: c.State, Crypto: c.Account, Identity: c.Account, Choice: nil, Contact: nil, Errors: nil, Subscription: nil,
+			Transfers: c.State,
 		},
 		Keys: groups.Keys{
 			Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Host: c.Host,
@@ -356,7 +357,7 @@ func (c *Computer) SyncDeps() assembly.Deps {
 			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: blobseal.New(), Metas: syncformat.New()}, Logs: syncformat.New()}, Crypto: c.Account, Box: c.Account,
 			Identity: c.Account, Host: c.Host, Notes: c.Notes, State: c.State, Statuses: c.State, Vaults: c.Vaults, Folders: c.Folders, Clock: c.Clock, Locker: c.State,
 		},
-		Subscription: groups.Subscription{Subscriptions: c.getSubscriptions(), Shop: c.Cloud, Identity: c.Account, Health: c.NewHealth(), Choose: nil},
+		Subscription: groups.Subscription{Subscriptions: c.getSubscriptions(), Renewals: cloud.NewRenewals(c.Cloud), Shop: c.Cloud, Identity: c.Account, Health: c.NewHealth(), Choose: nil},
 		Recovery: groups.Recovery{
 			Epochs: c.Cloud, Mirror: c.State, Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud.BlobAPI),
 			Unrestored: c.State, Chain: c.Cloud, Identity: c.Account, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Metas: syncformat.New(), Crypto: c.Account, Host: c.Host,

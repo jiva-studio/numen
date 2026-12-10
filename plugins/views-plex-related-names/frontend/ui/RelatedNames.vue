@@ -47,7 +47,7 @@ const emit = defineEmits<{
   gap: 0 0.9em;
   font-family: var(--numen-font-sans);
   font-size: var(--numen-text-1);
-  line-height: 1.3;
+  line-height: var(--numen-line-height-snug);
 }
 
 .related-names--above {

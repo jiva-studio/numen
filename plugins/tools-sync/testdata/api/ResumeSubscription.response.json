@@ -1,0 +1,13 @@
+{
+  "subscription": {
+    "hasIdentity": true,
+    "isSyncChosen": true,
+    "phase": "none",
+    "periodEndAt": "",
+    "writesEndAt": "",
+    "deleteAt": "",
+    "plan": "",
+    "quotaBytes": 0,
+    "usedBytes": 0
+  }
+}

@@ -184,7 +184,7 @@ function onDateChange(event: Event) {
   background: var(--numen-field-bg);
   color: inherit;
   font: inherit;
-  line-height: 1;
+  line-height: var(--numen-line-height-none);
 }
 
 .preset-settings__day::-webkit-inner-spin-button,
@@ -196,7 +196,7 @@ function onDateChange(event: Event) {
 
 .preset-settings__day::-webkit-datetime-edit {
   padding: 0;
-  line-height: 1;
+  line-height: var(--numen-line-height-none);
 }
 
 .preset-settings__day:focus-visible {

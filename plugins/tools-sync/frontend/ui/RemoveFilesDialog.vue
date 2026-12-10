@@ -15,6 +15,7 @@ const emit = defineEmits<{
   <ConfirmDialog
     tone="danger"
     :label="words.removeFilesQuestion(name)"
+    :text="words.removeFilesText"
     :close-label="words.closeDialog"
     :confirm-text="words.removeFiles"
     :cancel-text="words.cancel"

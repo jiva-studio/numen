@@ -47,7 +47,7 @@ defineProps<{ title: string; detail?: string; isDone?: boolean }>()
 .link-status__title {
   margin: 0;
   color: var(--numen-ink);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .link-status__detail {

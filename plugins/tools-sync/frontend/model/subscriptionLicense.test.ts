@@ -97,6 +97,7 @@ const createClient = (answers: readonly SubscriptionResponse[]) => {
     linkSubscription: vi.fn<SubscriptionClient['linkSubscription']>(() =>
       Promise.resolve({ subscription: ACTIVE_ON_PLUS }),
     ),
+    resumeSubscription: vi.fn<SubscriptionClient['resumeSubscription']>(),
     unlinkSubscription: vi.fn<SubscriptionClient['unlinkSubscription']>(() =>
       Promise.resolve(createResponse()),
     ),
@@ -401,7 +402,7 @@ describe('useSubscription summary', () => {
     expect(none.subscription.summary.validity.value).toBeUndefined()
   })
 
-  it('says that a canceled subscription is active until the end of the period, and renews again once resumed', async () => {
+  it('says when a canceled subscription ends, and that it renews again once resumed', async () => {
     const { subscription } = mountSubscription(
       createClient([createResponse({ ...ACTIVE_ON_PLUS, isCanceled: true }), ACTIVE_ON_PLUS]),
     )
@@ -410,7 +411,10 @@ describe('useSubscription summary', () => {
     const canceled = subscription.summary.validity.value
     await subscription.session.actions.load()
 
-    expect(canceled).toStrictEqual({ label: 'Canceled — active until', date: 'December 23, 2026' })
+    expect(canceled).toStrictEqual({
+      label: 'Ends',
+      date: 'December 23, 2026. Nothing more is charged.',
+    })
     expect(subscription.summary.validity.value).toStrictEqual({
       label: 'Renews',
       date: 'December 23, 2026',
@@ -438,10 +442,10 @@ describe('useSubscriptionSession edge cases', () => {
     const { subscription } = mountSubscription(client)
 
     expect(subscription.session.server.value).toBe('')
-    expect(subscription.session.plansProblem.value).toBe('')
+    expect(subscription.session.problems.plans.value).toBe('')
 
     await subscription.session.actions.load()
-    expect(subscription.session.plansProblem.value).not.toBe('')
+    expect(subscription.session.problems.plans.value).not.toBe('')
 
     const withSettings = mountSubscription(createClient([ACTIVE_ON_PLUS]), createOpen(), {
       settings: {

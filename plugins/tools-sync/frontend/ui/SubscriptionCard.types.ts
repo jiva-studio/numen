@@ -15,5 +15,6 @@ export interface SubscriptionCardProps {
   settings?: Pick<PluginSettings, 'get' | 'onChange'> | undefined
   openSettings?: (() => void) | undefined
   refreshMs?: UseSubscriptionOptions['refreshMs']
+  syncStatus?: UseSubscriptionOptions['syncStatus']
   hasIdentity?: UseSubscriptionOptions['hasIdentity']
 }

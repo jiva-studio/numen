@@ -98,7 +98,7 @@ const hasText = computed(() => props.size === 'large' && view.value.isKnown)
 .progress-ring__text {
   position: relative;
   font-size: var(--numen-text-2);
-  font-weight: 700;
+  font-weight: var(--numen-weight-bold);
   font-variant-numeric: tabular-nums;
   color: var(--numen-ink);
 }

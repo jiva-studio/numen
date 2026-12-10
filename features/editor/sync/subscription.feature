@@ -57,7 +57,7 @@ Feature: Numen Sync subscription
       And the person buys the subscription
       When the person cancels the subscription
       And the person opens the page "Identity and licenses"
-      Then the person is told "Canceled — active until"
+      Then the person is told "Won’t renew"
 
     @stand
     Scenario: A resumed subscription renews again
@@ -65,7 +65,7 @@ Feature: Numen Sync subscription
       And the person buys the subscription
       And the person cancels the subscription
       And the person opens the page "Identity and licenses"
-      And the person is told "Canceled — active until"
+      And the person is told "Won’t renew"
       When the person resumes the subscription
       And the person opens the page "Identity and licenses"
       Then the person is told "Renews"

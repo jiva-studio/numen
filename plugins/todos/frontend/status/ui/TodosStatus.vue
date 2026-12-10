@@ -137,7 +137,7 @@ function onTick(task: Task) {
   margin: 0;
   padding: 0.25rem 0.5rem;
   font-size: var(--numen-text-1);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
   color: var(--numen-hushed);
 }
 

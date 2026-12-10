@@ -44,6 +44,7 @@ Each entry names a check or a lint rule by what it forbids. `make checks LIST=1`
 - Components (`numen-rules.mjs`): at most six inline props (`numen/max-inline-props`), the statement order props and events, state, hooks, handlers, helpers (`numen/vue-script-sections`), `on<Action>` names for template event handlers (`numen/handler-naming`), at most 100 script lines (`numen/max-script-lines`); the template, depth and composable-return limits of §8.
 - `no-component-below-ui`: no `.vue` file in a `lib`, `api` or `model` segment.
 - `styles-use-tokens`: no colour literal, no `--numen-` declaration outside the token files, no `var()` fallback and no undeclared token in a style sheet.
+- `styles-use-tokens` also holds the rule `numen/no-bare-typography`: a font weight, a line height and a letter spacing take a token or a keyword, never a number.
 - Every package with a `package.json` or an ESLint configuration is linted with the strict rule set, and no `tsconfig` excludes a tracked file.
 
 ## Everywhere

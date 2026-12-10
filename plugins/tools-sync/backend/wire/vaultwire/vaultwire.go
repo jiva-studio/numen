@@ -218,9 +218,10 @@ func (v *Connections) GetConnectPreview(ctx context.Context, request api.Preview
 func (v *VaultList) GetStatus(ctx context.Context, _ api.GetStatusRequest) (api.GetStatusResponse, error) {
 	status, err := v.status.Execute(ctx)
 	if err != nil {
-		return api.GetStatusResponse{HasIdentity: true, IsSyncChosen: false, IsReachable: false, Items: nil}, err
+		return api.GetStatusResponse{HasIdentity: true, IsSyncChosen: false, IsReachable: false, Items: nil, SubscriptionChanges: 0}, err
 	}
-	response := api.GetStatusResponse{HasIdentity: status.HasIdentity, IsSyncChosen: status.IsChosen, IsReachable: status.IsReachable, Items: []api.StatusItem{}}
+	response := api.GetStatusResponse{HasIdentity: status.HasIdentity, IsSyncChosen: status.IsChosen, IsReachable: status.IsReachable, Items: []api.StatusItem{},
+		SubscriptionChanges: status.SubscriptionChanges}
 	if status.Error != "" {
 		response.Items = append(response.Items, api.StatusItem{Key: keyNotSyncing, Text: status.Error})
 	}

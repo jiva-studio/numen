@@ -54,6 +54,15 @@ When('the person syncs the vault {string} from the title bar', async ({ person }
   await person.syncVaults.syncFromTitleBar(vault)
 })
 
+Given('the title bar lists the vault {string} as {string}', async ({ person }, vault: string, text: string) => {
+  if (text !== 'Click to start syncing') throw new Error(`the title bar lists a vault as "Click to start syncing", not "${text}"`)
+  await person.syncVaults.expectTitleBarStart(vault)
+})
+
+Then('the title bar lists the vault {string} as synced', async ({ person }, vault: string) => {
+  await person.syncVaults.expectTitleBarSynced(vault)
+})
+
 Then('the title bar {offer} to sync the vault {string}', async ({ person }, isOffered: boolean, vault: string) => {
   await person.syncVaults.expectTitleBarOffer(vault, isOffered)
 })
@@ -165,6 +174,10 @@ When('the person opens the payment page without paying', async ({ person }) => {
 
 Then('the page offers to buy the subscription', async ({ person }) => {
   await person.subscription.expectOffer(true)
+})
+
+Then('the page offers to update the payment method', async ({ person }) => {
+  await person.subscription.expectPaymentUpdate()
 })
 
 Then('the page shows no subscription', async ({ person }) => {

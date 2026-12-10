@@ -101,7 +101,7 @@ function onAct(target: UnavailableView): void {
   --margin: 0 0 0.5rem 0;
   margin: var(--margin);
   font-size: var(--numen-text-4);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
   color: var(--numen-ink);
 }
 
@@ -110,7 +110,7 @@ function onAct(target: UnavailableView): void {
   margin: var(--margin);
   color: var(--numen-hushed);
   font-size: var(--numen-text-2);
-  line-height: 1.4;
+  line-height: var(--numen-line-height);
 }
 
 .tab-unavailable__action {

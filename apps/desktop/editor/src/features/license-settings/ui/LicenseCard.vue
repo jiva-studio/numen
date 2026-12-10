@@ -161,7 +161,7 @@ function onDeactivate(): void {
 }
 
 .license-card__plugin {
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
   color: var(--numen-ink);
 }
 

@@ -24,25 +24,36 @@ type Subscription struct {
 	unlink   *usecase.UnlinkSubscription
 }
 
+// UseCases are the use cases the methods of the subscription run.
+type UseCases struct {
+	Read   *usecase.ReadSubscription
+	List   *usecase.ListPlans
+	Change *usecase.ChangePlan
+	Link   *usecase.LinkSubscription
+	Unlink *usecase.UnlinkSubscription
+}
+
 // New returns the methods over the identity of the device and the use cases they run.
-func New(
-	identity ports.Identity, read *usecase.ReadSubscription, list *usecase.ListPlans, change *usecase.ChangePlan,
-	link *usecase.LinkSubscription, unlink *usecase.UnlinkSubscription,
-) *Subscription {
-	return &Subscription{identity: identity, read: read, list: list, change: change, link: link, unlink: unlink}
+func New(identity ports.Identity, uses UseCases) *Subscription {
+	return &Subscription{
+		identity: identity, read: uses.Read, list: uses.List, change: uses.Change, link: uses.Link, unlink: uses.Unlink,
+	}
 }
 
 // Payments answers the methods of the settings view that open a page of the server where the person pays or manages
-// the subscription.
+// the subscription, and the resumption of a canceled subscription.
 type Payments struct {
 	identity ports.Identity
 	checkout *usecase.CreateCheckout
 	portal   *usecase.CreatePortalSession
+	resume   *usecase.ResumeSubscription
 }
 
 // NewPayments returns the methods over the identity and the use cases they run.
-func NewPayments(identity ports.Identity, checkout *usecase.CreateCheckout, portal *usecase.CreatePortalSession) *Payments {
-	return &Payments{identity: identity, checkout: checkout, portal: portal}
+func NewPayments(
+	identity ports.Identity, checkout *usecase.CreateCheckout, portal *usecase.CreatePortalSession, resume *usecase.ResumeSubscription,
+) *Payments {
+	return &Payments{identity: identity, checkout: checkout, portal: portal, resume: resume}
 }
 
 // GetSubscription returns the subscription of the account. A device with no identity, or on which the person did not
@@ -104,6 +115,8 @@ func getActions(actions []subscription.Action) []api.Action {
 			wire = append(wire, api.ActionOpenBillingPortal)
 		case subscription.ActionUnlink:
 			wire = append(wire, api.ActionUnlink)
+		case subscription.ActionResume:
+			wire = append(wire, api.ActionResume)
 		}
 	}
 	return wire
@@ -219,6 +232,20 @@ func (s *Subscription) UnlinkSubscription(ctx context.Context, request api.Unlin
 		return none, err
 	}
 	return api.UnlinkSubscriptionResponse{Subscription: getSubscriptionResponse(state)}, nil
+}
+
+// ResumeSubscription takes back the cancellation of the subscription and returns the subscription of the account.
+// A device with no identity gets ErrNoIdentity and the server is not asked.
+func (s *Payments) ResumeSubscription(ctx context.Context, request api.ResumeSubscriptionRequest) (api.ResumeSubscriptionResponse, error) {
+	none := api.ResumeSubscriptionResponse{Subscription: getNoSubscriptionResponse()}
+	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
+		return none, err
+	}
+	state, err := s.resume.Execute(ctx, request.RequestID)
+	if err != nil {
+		return none, err
+	}
+	return api.ResumeSubscriptionResponse{Subscription: getSubscriptionResponse(state)}, nil
 }
 
 func createLinkResponse(state api.GetSubscriptionResponse, refusal api.LinkRefusal, retryAfterSeconds int) api.LinkSubscriptionResponse {

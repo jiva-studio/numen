@@ -22,6 +22,11 @@ export default {
       rules: { "numen/no-bare-length": true },
     },
     {
+      // Type: the interface libraries, the windows, the site and the plugins, which read the tokens of @numen/ui.
+      files: ["libs/ui/**/*.{css,vue}", "apps/desktop/**/*.{css,vue}", "apps/mobile/**/*.{css,vue}", "apps/landing/**/*.{css,vue}", "plugins/**/*.{css,vue}"],
+      rules: { "numen/no-bare-typography": true },
+    },
+    {
       // The window chrome keeps one size at every scale: the bars and the plugins that draw a view in a slot of a bar.
       files: ["plugins/*/frontend/**/*.{css,vue}"],
       rules: { "numen/chrome-fixed-size": [true, { slots: ["titleBar", "statusBar"] }] },
@@ -34,6 +39,7 @@ export default {
         "function-disallowed-list": null,
         "numen/no-token-declaration": null,
         "numen/no-bare-length": null,
+        "numen/no-bare-typography": null,
       },
     },
   ],

@@ -125,7 +125,7 @@ const says = useObjectionMessage(objections, () => props.words.describeTemplateO
   --title-min-inline-size: 5rem;
   flex: 0 1 var(--title-flex-basis);
   min-inline-size: var(--title-min-inline-size);
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
 }
 
 /* The fields are a group under the heading, not its equal. A long row scrolls

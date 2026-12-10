@@ -79,7 +79,7 @@ function onInput(event: Event): void {
   color: var(--numen-ink);
   font: inherit;
   font-size: var(--numen-reading-size);
-  line-height: 1.6;
+  line-height: var(--numen-line-height-loose);
 }
 
 .note__text:focus {

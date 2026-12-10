@@ -43,6 +43,10 @@ func (s server) UnlinkSubscription(context.Context, string) (syncprotocol.Subscr
 	return s.state, s.err
 }
 
+func (s server) ResumeSubscription(context.Context, string) (syncprotocol.Subscription, error) {
+	return s.state, s.err
+}
+
 func (s server) ChangePlan(context.Context, string, string) (syncprotocol.Subscription, error) {
 	return s.state, s.err
 }

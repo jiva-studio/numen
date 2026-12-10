@@ -51,6 +51,7 @@ const stubServer = (server: Server) => {
             isSyncChosen: server.isSyncChosen ?? server.hasIdentity,
             isReachable: true,
             items: [],
+            subscriptionChanges: 0,
           }),
         )
       case 'WatchStatus':
@@ -62,6 +63,7 @@ const stubServer = (server: Server) => {
                 isSyncChosen: server.isSyncChosen ?? server.hasIdentity,
                 isReachable: true,
                 items: [],
+                subscriptionChanges: 0,
               },
               vaults: getVaults(server),
             })}\n\n`,
@@ -271,19 +273,18 @@ describe('the title bar while the window shows a vault that does not sync', () =
     const { context, wrapper } = setupWithVault({ hasIdentity: true })
     await vi.advanceTimersByTimeAsync(0)
 
-    const item = wrapper.get('.unsynced-vault__trigger')
-    expect(item.text()).toBe(WORDS.notSyncing)
-    expect(item.attributes('aria-label')).toBe(WORDS.syncVaultHint)
+    expect(wrapper.get('.sync-indicator__trigger').text()).toBe(WORDS.notSyncing)
     expect(wrapper.find('.sync-badge').exists()).toBe(false)
     context.dispose()
   })
 
-  it('syncs the vault on a click and then shows the sync state', async () => {
+  it('syncs the vault from its row in the list and then shows the sync state', async () => {
     const server: Server = { hasIdentity: true }
     const { context, wrapper } = setupWithVault(server)
     await vi.advanceTimersByTimeAsync(0)
 
-    await wrapper.get('.unsynced-vault__trigger').trigger('click')
+    await wrapper.get('.sync-indicator__trigger').trigger('click')
+    await wrapper.get('.sync-indicator__start').trigger('click')
     await vi.advanceTimersByTimeAsync(0)
     await flushPromises()
 

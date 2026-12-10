@@ -283,7 +283,7 @@ function onDismissLinkInspector() {
 .plex__empty-title {
   margin: 0;
   color: var(--numen-ink);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .plex__empty-hint {

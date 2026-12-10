@@ -16,7 +16,13 @@ export const createStatusSource = (
   vaults: readonly Vault[],
 ): { readonly change: ShallowRef<StatusChange | undefined> } => ({
   change: shallowRef<StatusChange | undefined>({
-    status: { hasIdentity: true, isSyncChosen: true, isReachable: true, items: [] },
+    status: {
+      hasIdentity: true,
+      isSyncChosen: true,
+      isReachable: true,
+      items: [],
+      subscriptionChanges: 0,
+    },
     vaults,
   }),
 })

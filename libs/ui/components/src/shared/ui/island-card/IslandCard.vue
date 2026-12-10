@@ -48,7 +48,7 @@ const level = useHeaderFit(header)
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--numen-text-2);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
   color: var(--numen-ink);
 }
 

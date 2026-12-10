@@ -142,7 +142,7 @@ function onContextMenu(event: MouseEvent): void {
 
   inline-size: var(--close);
   block-size: var(--close);
-  line-height: 1;
+  line-height: var(--numen-line-height-none);
   opacity: 0;
 }
 

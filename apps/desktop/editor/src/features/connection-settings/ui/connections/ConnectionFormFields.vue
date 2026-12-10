@@ -94,7 +94,7 @@ function getValue(field: ConnectionFieldInfo): ConnectionValue | undefined {
 .connection-form__label {
   color: var(--numen-hushed);
   font-size: var(--numen-text-1);
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
 }
 
 .connection-form__input {

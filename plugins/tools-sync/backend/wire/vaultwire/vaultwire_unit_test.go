@@ -403,6 +403,7 @@ type vaultWireRig struct {
 	cloud     *fakeCloudVaults
 	forgetter *fakeForgetter
 	heads     *fakeHeads
+	changes   *fakeSubscriptionChanges
 }
 
 func newVaultWireRig() vaultWireRig {
@@ -418,8 +419,10 @@ func newVaultWireRig() vaultWireRig {
 	hd := &fakeHeads{heads: map[string][]ports.Head{}}
 	catalogs := groups.Catalogs{Log: cataloglog.Deps{Crypto: cr, Identity: id, Chain: ch}, Host: h, Links: st, Locker: lock, Cloud: cl, Forget: fg}
 	met := contact.New()
-	list := groups.VaultList{Host: h, State: st, Statuses: prog, Crypto: cr, Identity: id, Choice: fakeChosen{}, Contact: met}
-	return vaultWireRig{vaults: newVaults(catalogs, list, hd), host: h, state: st, progress: prog, locker: lock, crypto: cr, identity: id, chain: ch, contact: met, cloud: cl, forgetter: fg, heads: hd}
+	changes := &fakeSubscriptionChanges{}
+	list := groups.VaultList{Host: h, State: st, Statuses: prog, Crypto: cr, Identity: id, Choice: fakeChosen{}, Contact: met, Subscription: changes}
+	return vaultWireRig{vaults: newVaults(catalogs, list, hd), host: h, state: st, progress: prog, locker: lock, crypto: cr, identity: id, chain: ch, contact: met,
+		cloud: cl, forgetter: fg, heads: hd, changes: changes}
 }
 
 func TestVaultList_ResolveDeletions(t *testing.T) {
@@ -711,5 +714,22 @@ func TestVaultList_ReadStatusChangeListsNoVaultsWithoutIdentity(t *testing.T) {
 
 	if err != nil || change.Status.HasIdentity || change.Vaults != nil {
 		t.Errorf("ReadStatusChange without identity = (%+v, %v), want no identity, no vaults and no error", change, err)
+	}
+}
+
+// fakeSubscriptionChanges is a count of the changes of the subscription the server hinted.
+type fakeSubscriptionChanges struct{ count uint64 }
+
+func (c *fakeSubscriptionChanges) CountSubscriptionChanges() uint64 { return c.count }
+
+func TestVaultList_ReadStatusChangeCarriesTheCountOfSubscriptionChanges(t *testing.T) {
+	t.Parallel()
+	rig := newVaultWireRig()
+	rig.changes.count = 4
+
+	change, err := rig.vaults.ReadStatusChange(t.Context())
+
+	if err != nil || change.Status.SubscriptionChanges != 4 {
+		t.Errorf("ReadStatusChange = (%+v, %v), want 4 changes of the subscription", change.Status, err)
 	}
 }

@@ -26,6 +26,7 @@ A red check is fixed in the code, not by changing the check or moving code out o
 
 - `styles-use-tokens`: a colour literal outside a token or theme file, a `--numen-` declaration outside those files, a `var()` with a fallback, and a `var(--numen-…)` that no token file declares.
 - `styles-use-tokens` also holds the rule `numen/no-bare-length`: no `px` for a size except a 1px hairline border; a `rem` or `em` literal may stand on a property; a `rem` or `em` literal may also stand in any custom property.
+- `styles-use-tokens` also holds the rule `numen/no-bare-typography`: a font weight, a line height and a letter spacing take a token or a keyword, never a number.
 
 ## Shape and discipline
 

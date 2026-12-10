@@ -48,7 +48,7 @@
 
 .index-popover .index-popover__title {
   font-size: var(--numen-text-2);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
   color: var(--numen-ink);
 }
 
@@ -87,7 +87,7 @@
   padding: var(--row-pad-block) var(--row-pad-inline);
   border-radius: var(--numen-radius);
   font-size: var(--numen-text-2);
-  line-height: 1.25;
+  line-height: var(--numen-line-height-snug);
 }
 
 .index-popover .index-popover__row:hover {

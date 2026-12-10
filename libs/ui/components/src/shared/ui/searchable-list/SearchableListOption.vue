@@ -80,7 +80,7 @@ const context = inject(LIST_CONTEXT)
   margin: 0;
   padding: var(--pad);
   font-size: var(--numen-text-1);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
   letter-spacing: var(--numen-caps-tracking);
   text-transform: uppercase;
   color: var(--numen-hushed);

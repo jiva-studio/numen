@@ -20,6 +20,7 @@ export function useSubscriptionOffers(account: SubscriptionAccount, isPurchaseBl
     account.status.value === 'ready' && account.billing.value.actions?.includes(action) === true
   const canChange = computed(() => hasAction('changePlan'))
   const canUnlink = computed(() => hasAction('unlink'))
+  const canResume = computed(() => hasAction('resume'))
   const changeOffers = computed<readonly PlanOffer[]>(() =>
     canChange.value ? account.plans.value.map((plan) => getPlanOffer(plan)) : [],
   )
@@ -37,7 +38,7 @@ export function useSubscriptionOffers(account: SubscriptionAccount, isPurchaseBl
     canBuy,
     canLinkKey,
     canChoosePlan,
-    actions: { canChange, canManage, canUnlink },
+    actions: { canChange, canManage, canUnlink, canResume },
     buyOffers,
     changeOffers,
     currentOffer,

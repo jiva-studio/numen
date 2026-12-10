@@ -1,15 +1,15 @@
-import { onScopeDispose, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { formatErrorMessage, type PluginIdentity } from '@numen/plugin-sdk'
 import { getFailureCode, type SubscriptionClient } from '../api/subscription'
 import { subscriptionClient } from '../api/wire'
 import { WORDS as words } from '../words'
 import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 import { createRequestIds, type RequestIds } from './requestIds'
+import type { StatusStore } from './statusStore'
 import type { useSubscriptionSession } from './subscriptionSession'
 
 const DEFAULT_POLL_EVERY_MS = 3000
 const DEFAULT_POLL_LIMIT_MS = 600_000
-const MAX_POLL_EVERY_MS = 30_000
 
 export interface SubscriptionPaymentOptions {
   readonly client?: SubscriptionClient | undefined
@@ -18,12 +18,37 @@ export interface SubscriptionPaymentOptions {
   readonly pollLimitMs?: number | undefined
   readonly timer?: Timer | undefined
   readonly requestIds?: RequestIds | undefined
+  readonly syncStatus?: Pick<StatusStore, 'change' | 'refresh'> | undefined
+}
+
+/** The count of the changes of the subscription the server hinted, as the status of the window last told it. */
+export const getSubscriptionChanges = (
+  status: Pick<StatusStore, 'change'> | undefined,
+): number | undefined => status?.change.value?.status.subscriptionChanges
+
+function createPaymentPoller(
+  options: Pick<SubscriptionPaymentOptions, 'timer'> & { pollEveryMs: number; pollLimitMs: number },
+  session: Pick<ReturnType<typeof useSubscriptionSession>, 'waiting' | 'problem'>,
+  onFail: (failure: unknown) => void,
+) {
+  return createPoller({
+    timer: options.timer ?? GLOBAL_TIMER,
+    delayMs: options.pollEveryMs,
+    onFail,
+    limit: {
+      afterMs: options.pollLimitMs,
+      onReached: () => {
+        session.waiting.value = false
+        session.problem.value = words.paymentNotSeen
+      },
+    },
+  })
 }
 
 /**
- * The purchase of a plan: it opens the payment page in the browser, then asks the server until the
- * subscription is active, the limit passes, the person stops waiting or the server setting changes. It asks less often
- * the longer the payment takes.
+ * The purchase of a plan: it opens the payment page in the browser, then asks the server every few seconds until the
+ * subscription is active, the limit passes, the person stops waiting or the server setting changes. It asks at once
+ * when the status of the window tells that the subscription changed.
  */
 export function useSubscriptionPayment(
   options: SubscriptionPaymentOptions,
@@ -39,22 +64,15 @@ export function useSubscriptionPayment(
   const { account, waiting, problem } = session
   const starting = ref(false)
   let attempt = 0
-  let polls = 0
 
-  const poller = createPoller({
-    timer: options.timer ?? GLOBAL_TIMER,
-    delayMs: () => Math.min(pollEveryMs * 2 ** polls, MAX_POLL_EVERY_MS),
-    onFail: (failure) => {
-      problem.value = formatErrorMessage(failure)
-    },
-    limit: {
-      afterMs: pollLimitMs,
-      onReached: () => {
-        waiting.value = false
-        problem.value = words.paymentNotSeen
-      },
-    },
-  })
+  const reportFailure = (failure: unknown): void => {
+    problem.value = formatErrorMessage(failure)
+  }
+  const poller = createPaymentPoller(
+    { ...options, pollEveryMs, pollLimitMs },
+    session,
+    reportFailure,
+  )
 
   function endPaymentPoll(): void {
     poller.stop()
@@ -62,7 +80,6 @@ export function useSubscriptionPayment(
   }
 
   async function poll(): Promise<void> {
-    polls += 1
     await session.actions.readIfReachable()
     if (!waiting.value) return
     if (account.phase.value === 'active') endPaymentPoll()
@@ -71,7 +88,7 @@ export function useSubscriptionPayment(
 
   function beginPaymentPoll(): void {
     waiting.value = true
-    polls = 0
+    options.syncStatus?.refresh()
     poller.start(poll)
   }
 
@@ -111,6 +128,12 @@ export function useSubscriptionPayment(
   }
 
   watch(session.server, cancel)
+  watch(
+    computed(() => getSubscriptionChanges(options.syncStatus)),
+    () => {
+      if (waiting.value) poll().catch(reportFailure)
+    },
+  )
   onScopeDispose(cancel)
 
   return { waiting, starting, startPurchase, cancel }

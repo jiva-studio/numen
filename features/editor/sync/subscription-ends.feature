@@ -27,11 +27,11 @@ Feature: Numen Sync after the subscription ends
       Then the second computer has the note "Shopping list" with the text "milk" in its vault "Copy"
 
     @stand
-    Scenario: The page warns that the subscription ended
+    Scenario: The page warns that the payment failed
       When the subscription ended 3 days ago
       And the person opens the page "Identity and licenses"
-      Then the person is told "Ended"
-      And the page offers to buy the subscription
+      Then the person is told "Payment failed"
+      And the page offers to update the payment method
 
   Rule: Changes are not sent after the 7 days
 

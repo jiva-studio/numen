@@ -150,7 +150,7 @@ function close(): void {
   font: inherit;
   font-size: var(--chip-text);
   font-variant-numeric: tabular-nums;
-  line-height: 1;
+  line-height: var(--numen-line-height-none);
   cursor: pointer;
 }
 
@@ -170,7 +170,7 @@ function close(): void {
 .popover__trigger[data-tone='accent'][aria-expanded='true'] {
   background: var(--numen-accent);
   color: var(--numen-accent-ink);
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
   white-space: nowrap;
 }
 

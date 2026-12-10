@@ -103,7 +103,7 @@ const taskList = computed(() => sortTasks(props.tasks))
 
 .task-popover .task-popover__title {
   font-size: var(--numen-text-2);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
   color: var(--numen-ink);
 }
 

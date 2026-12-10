@@ -1,6 +1,11 @@
-import { ref } from 'vue'
+import { ref, type Ref } from 'vue'
 import { formatErrorMessage, type PluginIdentity } from '@numen/plugin-sdk'
-import { getFailureCode, type SubscriptionClient } from '../api/subscription'
+import {
+  getFailureCode,
+  type SubscriptionAction,
+  type SubscriptionClient,
+  type SubscriptionResponse,
+} from '../api/subscription'
 import { WORDS as words } from '../words'
 import type { SubscriptionAccount } from './subscriptionAccount'
 import type { RequestIds } from './requestIds'
@@ -14,12 +19,53 @@ export interface SubscriptionActionsOptions {
   readonly openExternal: PluginIdentity['openExternal']
 }
 
-/** What the person does to the subscription; `problem` holds what the last action could not do. */
+function createAccountCall(
+  options: SubscriptionActionsOptions,
+  problem: Ref<string>,
+  isChanging: () => boolean,
+) {
+  const { account, reader, requestIds } = options
+  const isRunning = ref(false)
+
+  async function run(
+    action: SubscriptionAction,
+    send: (requestId: string) => Promise<SubscriptionResponse>,
+  ): Promise<void> {
+    if (
+      account.status.value !== 'ready' ||
+      isRunning.value ||
+      isChanging() ||
+      account.billing.value.actions?.includes(action) !== true
+    )
+      return
+    const asked = reader.getVersion()
+    isRunning.value = true
+    problem.value = ''
+    try {
+      const answered = await send(requestIds.getRequestId(action))
+      requestIds.endAction()
+      await reader.applyIfCurrent(asked, answered)
+    } catch (failure) {
+      if (asked !== reader.getVersion()) return
+      if (await reader.recover()) problem.value = formatErrorMessage(failure)
+    } finally {
+      isRunning.value = false
+    }
+  }
+
+  return { isRunning, run }
+}
+
+/**
+ * What the person does to the subscription; `problem` holds what the last action could not do, and `isChanging` is
+ * true while a change of the plan waits for the server.
+ */
 export function createSubscriptionActions(options: SubscriptionActionsOptions) {
-  const { client, account, reader, requestIds, openExternal } = options
+  const { client, reader, requestIds, openExternal } = options
   const problem = ref('')
-  const isUnlinking = ref(false)
   const isChanging = ref(false)
+  const accountCall = createAccountCall(options, problem, () => isChanging.value)
+  const isUnlinking = accountCall.isRunning
 
   async function change(offer: string): Promise<void> {
     if (isChanging.value || isUnlinking.value) return
@@ -41,29 +87,6 @@ export function createSubscriptionActions(options: SubscriptionActionsOptions) {
     }
   }
 
-  async function unlink(): Promise<void> {
-    if (
-      account.status.value !== 'ready' ||
-      isUnlinking.value ||
-      isChanging.value ||
-      account.billing.value.actions?.includes('unlink') !== true
-    )
-      return
-    const asked = reader.getVersion()
-    isUnlinking.value = true
-    problem.value = ''
-    try {
-      const released = await client.unlinkSubscription(requestIds.getRequestId('unlink'))
-      requestIds.endAction()
-      await reader.applyIfCurrent(asked, released)
-    } catch (failure) {
-      if (asked !== reader.getVersion()) return
-      if (await reader.recover()) problem.value = formatErrorMessage(failure)
-    } finally {
-      isUnlinking.value = false
-    }
-  }
-
   async function open(getUrl: () => Promise<string> | string): Promise<void> {
     problem.value = ''
     try {
@@ -76,9 +99,11 @@ export function createSubscriptionActions(options: SubscriptionActionsOptions) {
 
   return {
     problem,
+    isChanging,
     actions: {
       change,
-      unlink,
+      unlink: () => accountCall.run('unlink', (id) => client.unlinkSubscription(id)),
+      resume: () => accountCall.run('resume', (id) => client.resumeSubscription(id)),
       manage: (): Promise<void> => open(() => client.createPortalSession()),
       openPage: (url: string): Promise<void> => open(() => url),
     },
