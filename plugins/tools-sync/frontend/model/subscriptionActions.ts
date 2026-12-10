@@ -3,18 +3,20 @@ import { formatErrorMessage, type PluginIdentity } from '@numen/plugin-sdk'
 import { getFailureCode, type SubscriptionClient } from '../api/subscription'
 import { WORDS as words } from '../words'
 import type { SubscriptionAccount } from './subscriptionAccount'
+import type { RequestIds } from './requestIds'
 import type { SubscriptionReader } from './subscriptionReader'
 
 export interface SubscriptionActionsOptions {
   readonly client: SubscriptionClient
   readonly account: SubscriptionAccount
   readonly reader: SubscriptionReader
+  readonly requestIds: RequestIds
   readonly openExternal: PluginIdentity['openExternal']
 }
 
 /** What the person does to the subscription; `problem` holds what the last action could not do. */
 export function createSubscriptionActions(options: SubscriptionActionsOptions) {
-  const { client, account, reader, openExternal } = options
+  const { client, account, reader, requestIds, openExternal } = options
   const problem = ref('')
   const isUnlinking = ref(false)
   const isChanging = ref(false)
@@ -25,7 +27,9 @@ export function createSubscriptionActions(options: SubscriptionActionsOptions) {
     problem.value = ''
     const asked = reader.getVersion()
     try {
-      await reader.applyIfCurrent(asked, await client.changePlan(offer))
+      const changed = await client.changePlan(offer, requestIds.getRequestId(`change:${offer}`))
+      requestIds.endAction()
+      await reader.applyIfCurrent(asked, changed)
     } catch (failure) {
       if (asked !== reader.getVersion()) return
       const code = getFailureCode(failure)
@@ -49,7 +53,9 @@ export function createSubscriptionActions(options: SubscriptionActionsOptions) {
     isUnlinking.value = true
     problem.value = ''
     try {
-      await reader.applyIfCurrent(asked, await client.unlinkSubscription())
+      const released = await client.unlinkSubscription(requestIds.getRequestId('unlink'))
+      requestIds.endAction()
+      await reader.applyIfCurrent(asked, released)
     } catch (failure) {
       if (asked !== reader.getVersion()) return
       if (await reader.recover()) problem.value = formatErrorMessage(failure)

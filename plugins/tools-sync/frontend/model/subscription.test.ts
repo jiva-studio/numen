@@ -613,3 +613,87 @@ describe('useSubscription runs one operation at a time for the server it was mad
     expect(subscription.payment.waiting.value).toBe(true)
   })
 })
+
+describe('useSubscription names each action of the person with one request id', () => {
+  it('sends the plan change the person tries again after a failure with the same request id', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    client.changePlan.mockRejectedValueOnce(unreachableServer())
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+
+    await subscription.session.actions.change('pro')
+    await subscription.session.actions.change('pro')
+    await subscription.session.actions.change('basic')
+
+    const [failed, retried, next] = client.changePlan.mock.calls
+    expect(retried).toStrictEqual(failed)
+    expect(next?.[1]).not.toBe(failed?.[1])
+  })
+
+  it('sends a plan change the person picks again after another change succeeded with a new request id', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    client.changePlan.mockRejectedValueOnce(unreachableServer())
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+
+    await subscription.session.actions.change('pro')
+    await subscription.session.actions.change('basic')
+    await subscription.session.actions.change('pro')
+
+    const [failed, , picked] = client.changePlan.mock.calls
+    expect(picked?.[0]).toBe('pro')
+    expect(picked?.[1]).not.toBe(failed?.[1])
+  })
+
+  it('sends the release the person tries again after a failure with the same request id', async () => {
+    const member = createResponse({ ...ACTIVE, role: 'member', actions: ['unlink'] })
+    const client = createClient([member])
+    client.unlinkSubscription.mockRejectedValueOnce(unreachableServer())
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+
+    await subscription.session.actions.unlink()
+    await subscription.session.actions.unlink()
+
+    const [failed, retried] = client.unlinkSubscription.mock.calls
+    expect(retried).toStrictEqual(failed)
+    expect(failed?.[0]).toMatch(/^[A-Za-z0-9_-]{1,64}$/)
+  })
+
+  it('sends a release after a key was linked with a new request id', async () => {
+    const member = createResponse({ ...ACTIVE, role: 'member', actions: ['unlink'] })
+    const client = createClient([member])
+    client.unlinkSubscription.mockRejectedValueOnce(unreachableServer())
+    client.linkSubscription.mockResolvedValueOnce({ subscription: member })
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+
+    await subscription.session.actions.unlink()
+    await subscription.session.key.link('NUMEN-FAMILY-KEY')
+    await subscription.session.actions.unlink()
+
+    const [failed, afterLink] = client.unlinkSubscription.mock.calls
+    expect(client.linkSubscription).toHaveBeenCalledOnce()
+    expect(afterLink?.[0]).not.toBe(failed?.[0])
+  })
+
+  it('sends the purchase the person tries again after a failure with the same request id and a new purchase with a new one', async () => {
+    const client = createClient([createResponse()])
+    client.createCheckout.mockRejectedValueOnce(unreachableServer())
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+
+    await subscription.payment.startPurchase('plus')
+    await subscription.payment.startPurchase('plus')
+    subscription.payment.cancel()
+    await subscription.payment.startPurchase('plus')
+
+    const [failed, retried, next] = client.createCheckout.mock.calls
+    expect(retried).toStrictEqual(failed)
+    expect(next?.[1]).not.toBe(failed?.[1])
+  })
+})
+
+function unreachableServer(): Error {
+  return createFailure('unavailable', 'Could not reach the sync server')
+}

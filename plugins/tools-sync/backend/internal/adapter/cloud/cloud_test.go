@@ -243,7 +243,7 @@ func TestCloud_SignsInAgainOnceAndReportsAnAccountWithoutASubscriptionOnAPlanCha
 	before := server.CountCalls(syncv1connect.SignInServiceSignInProcedure)
 	server.EndSessions()
 
-	_, err := cloud.NewSubscriptionAccess(c.Cloud).ChangePlan(t.Context(), "prod_pro")
+	_, err := cloud.NewSubscriptionAccess(c.Cloud).ChangePlan(t.Context(), "prod_pro", "change-to-pro")
 
 	if !errors.Is(err, subscription.ErrNoActiveSubscription) || !errors.Is(err, syncprotocol.ErrNoActiveSubscription) {
 		t.Errorf("error = %v, want the domain refusal and its wire cause", err)

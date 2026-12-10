@@ -64,7 +64,10 @@ describe('the fixtures of the subscription methods', () => {
   it('reads the CreateCheckout fixture as CreateCheckoutResponse', () => {
     const response: CreateCheckoutResponse = { checkoutUrl: 'https://pay.example/checkout/abc' }
 
-    expect(read('CreateCheckout.request')).toStrictEqual({ plan: 'plus' })
+    expect(read('CreateCheckout.request')).toStrictEqual({
+      plan: 'plus',
+      requestId: '7d2e9c41-1b3a-4f5e-8c6d-2a9b8e7f6c5d',
+    })
     expect(read('CreateCheckout.response')).toStrictEqual(response)
   })
 
@@ -146,7 +149,10 @@ describe('the fixtures of the subscription methods', () => {
   })
 
   it('reads the ChangePlan fixture as the subscription after the change', () => {
-    expect(read('ChangePlan.request')).toStrictEqual({ plan: 'pro' })
+    expect(read('ChangePlan.request')).toStrictEqual({
+      plan: 'pro',
+      requestId: '0b6f3a52-6a0e-4c2d-9a8e-3f1c2d4e5a6b',
+    })
     expect(read('ChangePlan.response')).toStrictEqual({
       subscription: {
         hasIdentity: true,
@@ -198,10 +204,13 @@ describe('the subscription client', () => {
     const answer = read('CreateCheckout.response') as CreateCheckoutResponse
     const { client, sent } = createClient(() => Response.json(answer))
 
-    const url = await client.createCheckout('plus')
+    const url = await client.createCheckout('plus', 'buy-plus')
 
     expect(sent).toStrictEqual([
-      { url: `${ORIGIN}/${SERVICE}/CreateCheckout`, body: { plan: 'plus' } },
+      {
+        url: `${ORIGIN}/${SERVICE}/CreateCheckout`,
+        body: { plan: 'plus', requestId: 'buy-plus' },
+      },
     ])
     expect(url).toBe('https://pay.example/checkout/abc')
   })
@@ -220,17 +229,27 @@ describe('the subscription client', () => {
     const answer = read('ChangePlan.response') as { subscription: SubscriptionResponse }
     const { client, sent } = createClient(() => Response.json(answer))
 
-    const subscription = await client.changePlan('pro')
+    const subscription = await client.changePlan('pro', 'change-to-pro')
 
-    expect(sent).toStrictEqual([{ url: `${ORIGIN}/${SERVICE}/ChangePlan`, body: { plan: 'pro' } }])
+    expect(sent).toStrictEqual([
+      {
+        url: `${ORIGIN}/${SERVICE}/ChangePlan`,
+        body: { plan: 'pro', requestId: 'change-to-pro' },
+      },
+    ])
     expect(subscription).toStrictEqual(answer.subscription)
   })
 
   it('unlinks the key and returns the new subscription', async () => {
     const answer = read('UnlinkSubscription.response') as { subscription: SubscriptionResponse }
     const { client, sent } = createClient(() => Response.json(answer))
-    expect(await client.unlinkSubscription()).toStrictEqual(answer.subscription)
-    expect(sent).toStrictEqual([{ url: `${ORIGIN}/${SERVICE}/UnlinkSubscription`, body: {} }])
+    expect(await client.unlinkSubscription('leave-the-family')).toStrictEqual(answer.subscription)
+    expect(sent).toStrictEqual([
+      {
+        url: `${ORIGIN}/${SERVICE}/UnlinkSubscription`,
+        body: { requestId: 'leave-the-family' },
+      },
+    ])
   })
 
   it('asks LinkSubscription with the key and answers the subscription after the link', async () => {
@@ -271,7 +290,7 @@ describe('the subscription client', () => {
       ),
     )
 
-    const answer = client.createCheckout('plus')
+    const answer = client.createCheckout('plus', 'buy-plus')
 
     await expect(answer).rejects.toMatchObject({
       message: 'the account has an active subscription',

@@ -483,7 +483,7 @@ describe('useSubscription purchase of a plan', () => {
 
     await subscription.payment.startPurchase('pro')
 
-    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('pro')
+    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('pro', expect.any(String))
   })
 
   it('is starting until the payment page opens and asks one payment page for two clicks', async () => {
@@ -503,7 +503,7 @@ describe('useSubscription purchase of a plan', () => {
     openCheckout(CHECKOUT_URL)
     await first
 
-    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('pro')
+    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('pro', expect.any(String))
     expect(subscription.payment.starting.value).toBe(false)
     expect(subscription.payment.waiting.value).toBe(true)
   })
@@ -517,7 +517,7 @@ describe('useSubscription change of the plan', () => {
 
     await subscription.session.actions.change('pro')
 
-    expect(client.changePlan).toHaveBeenCalledExactlyOnceWith('pro')
+    expect(client.changePlan).toHaveBeenCalledExactlyOnceWith('pro', expect.any(String))
     expect(subscription.summary.planLine.value).toBe('250 GB, $15 / month, billed monthly')
     expect(subscription.offers.currentOffer.value?.id).toBe('pro')
     expect(openExternal).not.toHaveBeenCalled()

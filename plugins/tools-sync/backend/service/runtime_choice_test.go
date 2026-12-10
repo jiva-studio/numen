@@ -241,7 +241,7 @@ func TestRuntime_SignsInAfterEachActionThatChoosesNumenSync(t *testing.T) {
 			return getError(backend.Subscription.ListPlans(ctx, api.ListPlansRequest{}))
 		},
 		"the person buys a plan": func(ctx context.Context, backend *Backend) error {
-			return getError(backend.Payments.CreateCheckout(ctx, api.CreateCheckoutRequest{Plan: "prod_basic"}))
+			return getError(backend.Payments.CreateCheckout(ctx, api.CreateCheckoutRequest{Plan: "prod_basic", RequestID: "buy-basic"}))
 		},
 		"the person links a license key": func(ctx context.Context, backend *Backend) error {
 			return getError(backend.Subscription.LinkSubscription(ctx, api.LinkSubscriptionRequest{LicenseKey: "KEY-1234"}))

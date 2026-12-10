@@ -2,7 +2,6 @@ package cloud
 
 import (
 	"context"
-	"crypto/rand"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
@@ -40,9 +39,8 @@ func (c *SubscriptionAPI) GetSubscription(ctx context.Context) (syncprotocol.Sub
 }
 
 // CreateCheckout returns the address of a payment page for the plan.
-func (c *SubscriptionAPI) CreateCheckout(ctx context.Context, plan string) (string, error) {
-	action := rand.Text()
-	return call(ctx, c.session, func() (string, error) { return c.subscription.CreateCheckout(ctx, plan, action) })
+func (c *SubscriptionAPI) CreateCheckout(ctx context.Context, plan, requestID string) (string, error) {
+	return call(ctx, c.session, func() (string, error) { return c.subscription.CreateCheckout(ctx, plan, requestID) })
 }
 
 // ListPlans returns the plans the server sells, ascending by quota.
@@ -51,10 +49,9 @@ func (c *SubscriptionAPI) ListPlans(ctx context.Context) ([]syncprotocol.Plan, e
 }
 
 // ChangePlan moves the active subscription to the plan and returns the subscription after the change.
-func (c *SubscriptionAPI) ChangePlan(ctx context.Context, plan string) (syncprotocol.Subscription, error) {
+func (c *SubscriptionAPI) ChangePlan(ctx context.Context, plan, requestID string) (syncprotocol.Subscription, error) {
 	defer c.dropSubscription()
-	action := rand.Text()
-	return call(ctx, c.session, func() (syncprotocol.Subscription, error) { return c.subscription.ChangePlan(ctx, plan, action) })
+	return call(ctx, c.session, func() (syncprotocol.Subscription, error) { return c.subscription.ChangePlan(ctx, plan, requestID) })
 }
 
 // CreatePortalSession returns the address of the page where the person manages the subscription.
@@ -63,10 +60,9 @@ func (c *SubscriptionAPI) CreatePortalSession(ctx context.Context) (string, erro
 }
 
 // UnlinkSubscription releases the subscription the account was given and returns the subscription of the account.
-func (c *SubscriptionAPI) UnlinkSubscription(ctx context.Context) (syncprotocol.Subscription, error) {
+func (c *SubscriptionAPI) UnlinkSubscription(ctx context.Context, requestID string) (syncprotocol.Subscription, error) {
 	defer c.dropSubscription()
-	action := rand.Text()
-	return call(ctx, c.session, func() (syncprotocol.Subscription, error) { return c.subscription.UnlinkSubscription(ctx, action) })
+	return call(ctx, c.session, func() (syncprotocol.Subscription, error) { return c.subscription.UnlinkSubscription(ctx, requestID) })
 }
 
 // LinkSubscription gives the subscription of the license key to the account and returns the subscription of the account.

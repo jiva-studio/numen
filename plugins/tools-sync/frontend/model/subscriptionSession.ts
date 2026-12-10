@@ -7,6 +7,7 @@ import { subscriptionClient } from '../api/wire'
 import { createAccount } from './subscriptionAccount'
 import { createSubscriptionActions } from './subscriptionActions'
 import { createKeyLink } from './subscriptionKey'
+import { createRequestIds, type RequestIds } from './requestIds'
 import { createSubscriptionReader } from './subscriptionReader'
 import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 
@@ -50,6 +51,7 @@ export interface SubscriptionSessionOptions {
   readonly timer?: Timer | undefined
   readonly onWake?: OnWake | undefined
   readonly getTime?: (() => number) | undefined
+  readonly requestIds?: RequestIds | undefined
 }
 
 /**
@@ -65,13 +67,14 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
     timer = GLOBAL_TIMER,
     onWake = onWindowWake,
     getTime = () => getCurrentDate().getTime(),
+    requestIds = createRequestIds(),
   } = options
   const account = createAccount()
   const server = ref(settings?.get<string>(SERVER_SETTING) ?? '')
   const waiting = ref(false)
   const reader = createSubscriptionReader(client, account)
-  const key = createKeyLink(client, reader)
-  const subscriptionChanges = createSubscriptionActions({ client, account, reader, openExternal })
+  const key = createKeyLink(client, reader, requestIds)
+  const mutations = createSubscriptionActions({ client, account, reader, requestIds, openExternal })
   let readAt = Number.NEGATIVE_INFINITY
 
   async function refresh(): Promise<void> {
@@ -79,11 +82,11 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
     readAt = getTime()
     const before = account.status.value
     const wasFailing = before === 'unreachable' || before === 'failed'
-    if ((await reader.refresh()) && wasFailing) subscriptionChanges.problem.value = ''
+    if ((await reader.refresh()) && wasFailing) mutations.problem.value = ''
   }
 
   function reportProblem(failure: unknown): void {
-    subscriptionChanges.problem.value = formatErrorMessage(failure)
+    mutations.problem.value = formatErrorMessage(failure)
   }
 
   const getDelay = (): number | null => getRefreshDelay(account.status.value, refreshMs)
@@ -119,7 +122,7 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
   const followServer = settings?.onChange<string>(SERVER_SETTING, (address) => {
     reader.reset()
     account.status.value = 'loading'
-    subscriptionChanges.problem.value = ''
+    mutations.problem.value = ''
     server.value = address
     runInBackground(load(), reportProblem)
   })
@@ -134,7 +137,7 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
     account,
     server,
     waiting,
-    problem: subscriptionChanges.problem,
+    problem: mutations.problem,
     plansProblem: reader.problems.plans,
     failure: reader.problems.read,
     key,
@@ -142,7 +145,7 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
       load,
       readIfReachable: reader.readIfReachable,
       openPlans: reader.openPlans,
-      ...subscriptionChanges.actions,
+      ...mutations.actions,
     },
   }
 }

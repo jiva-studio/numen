@@ -142,7 +142,7 @@ func (s *Payments) CreateCheckout(ctx context.Context, request api.CreateCheckou
 	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
 		return api.CreateCheckoutResponse{CheckoutURL: ""}, err
 	}
-	address, err := s.checkout.Execute(ctx, request.Plan)
+	address, err := s.checkout.Execute(ctx, request.Plan, request.RequestID)
 	return api.CreateCheckoutResponse{CheckoutURL: address}, err
 }
 
@@ -153,7 +153,7 @@ func (s *Subscription) ChangePlan(ctx context.Context, request api.ChangePlanReq
 	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
 		return none, err
 	}
-	state, err := s.change.Execute(ctx, request.Plan)
+	state, err := s.change.Execute(ctx, request.Plan, request.RequestID)
 	if err != nil {
 		return none, err
 	}
@@ -209,12 +209,12 @@ func (s *Subscription) LinkSubscription(ctx context.Context, request api.LinkSub
 
 // UnlinkSubscription releases the subscription the account was given and returns the subscription of the account.
 // A device with no identity gets ErrNoIdentity and the server is not asked.
-func (s *Subscription) UnlinkSubscription(ctx context.Context, _ api.UnlinkSubscriptionRequest) (api.UnlinkSubscriptionResponse, error) {
+func (s *Subscription) UnlinkSubscription(ctx context.Context, request api.UnlinkSubscriptionRequest) (api.UnlinkSubscriptionResponse, error) {
 	none := api.UnlinkSubscriptionResponse{Subscription: getNoSubscriptionResponse()}
 	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
 		return none, err
 	}
-	state, err := s.unlink.Execute(ctx)
+	state, err := s.unlink.Execute(ctx, request.RequestID)
 	if err != nil {
 		return none, err
 	}
