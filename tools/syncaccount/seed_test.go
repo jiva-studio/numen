@@ -163,7 +163,15 @@ func TestSubscribe_CompletesCheckoutPollsAndHandlesErrors(t *testing.T) {
 	var gotPeriodEnd int64
 
 	payServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		parsedEnd, _ := strconv.ParseInt(r.URL.Query().Get("period_end"), 10, 64)
+		var parsedEnd int64
+		if raw := r.URL.Query().Get("period_end"); raw != "" {
+			parsed, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			parsedEnd = parsed
+		}
 		payMu.Lock()
 		gotCheckout = r.URL.Query().Get("checkout")
 		gotPeriodEnd = parsedEnd
@@ -440,12 +448,14 @@ func TestRunAndExecute_DispatchCommandsAndCloseQuietly(t *testing.T) {
 		}
 		os.Stdout, os.Stderr = wOut, wErr
 		fn()
-		_ = wOut.Close()
-		_ = wErr.Close()
-		outBytes, _ := io.ReadAll(rOut)
-		errBytes, _ := io.ReadAll(rErr)
-		_ = rOut.Close()
-		_ = rErr.Close()
+		if err := errors.Join(wOut.Close(), wErr.Close()); err != nil {
+			t.Fatal(err)
+		}
+		outBytes, outErr := io.ReadAll(rOut)
+		errBytes, errErr := io.ReadAll(rErr)
+		if err := errors.Join(outErr, errErr, rOut.Close(), rErr.Close()); err != nil {
+			t.Fatal(err)
+		}
 		return string(outBytes), string(errBytes)
 	}
 

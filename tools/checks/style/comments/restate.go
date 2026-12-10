@@ -3,6 +3,7 @@ package main
 import (
 	_ "embed"
 	"encoding/json"
+	"fmt"
 	"go/ast"
 	"strings"
 	"unicode"
@@ -20,20 +21,24 @@ type restateRules struct {
 	Synonyms         map[string][]string `json:"synonyms"`
 }
 
-var (
-	rules                   = readRestateRules()
-	restateThresholdPercent = rules.ThresholdPercent
-	minPrefixLength         = rules.MinPrefixLength
-	stopWords               = toSet(rules.StopWords)
-	synonyms                = invertSynonyms(rules.Synonyms)
-)
+type restater struct {
+	thresholdPercent int
+	minPrefixLength  int
+	stopWords        map[string]bool
+	synonyms         map[string]string
+}
 
-func readRestateRules() restateRules {
+func readRestater() (restater, error) {
 	var read restateRules
 	if err := json.Unmarshal(restateJSON, &read); err != nil {
-		panic("restate.json: " + err.Error())
+		return restater{}, fmt.Errorf("restate.json: %w", err)
 	}
-	return read
+	return restater{
+		thresholdPercent: read.ThresholdPercent,
+		minPrefixLength:  read.MinPrefixLength,
+		stopWords:        toSet(read.StopWords),
+		synonyms:         invertSynonyms(read.Synonyms),
+	}, nil
 }
 
 func invertSynonyms(groups map[string][]string) map[string]string {
@@ -83,7 +88,7 @@ func splitWords(text string) []string {
 	return words
 }
 
-func getStem(word string) string {
+func (r restater) getStem(word string) string {
 	// The form a name and a sentence share: no plural or third-person ending, and one word for the verbs that mean the same operation.
 	switch {
 	case strings.HasSuffix(word, "ies") && len(word) > 4:
@@ -93,38 +98,38 @@ func getStem(word string) string {
 	case len(word) > 3 && strings.HasSuffix(word, "s") && !strings.HasSuffix(word, "ss") && !strings.HasSuffix(word, "us"):
 		word = word[:len(word)-1]
 	}
-	if canonical, ok := synonyms[word]; ok {
+	if canonical, ok := r.synonyms[word]; ok {
 		return canonical
 	}
 	return word
 }
 
-func isSameWord(commentWord, nameWord string) bool {
+func (r restater) isSameWord(commentWord, nameWord string) bool {
 	// One word is the start of the other (`window` and the package name `windowsession`) when both have `minPrefixLength` letters or more.
 	if commentWord == nameWord {
 		return true
 	}
-	if len(commentWord) < minPrefixLength || len(nameWord) < minPrefixLength {
+	if len(commentWord) < r.minPrefixLength || len(nameWord) < r.minPrefixLength {
 		return false
 	}
 	return strings.HasPrefix(nameWord, commentWord) || strings.HasPrefix(commentWord, nameWord)
 }
 
-func countRestatement(comment string, names []string) (matched, total int) {
+func (r restater) countRestatement(comment string, names []string) (matched, total int) {
 	nameWords := map[string]bool{}
 	for _, name := range names {
 		for _, word := range splitWords(name) {
-			nameWords[getStem(word)] = true
+			nameWords[r.getStem(word)] = true
 		}
 	}
 	for _, word := range splitWords(comment) {
-		if stopWords[word] {
+		if r.stopWords[word] {
 			continue
 		}
 		total++
-		stemmed := getStem(word)
+		stemmed := r.getStem(word)
 		for name := range nameWords {
-			if isSameWord(stemmed, name) {
+			if r.isSameWord(stemmed, name) {
 				matched++
 				break
 			}
@@ -133,9 +138,9 @@ func countRestatement(comment string, names []string) (matched, total int) {
 	return matched, total
 }
 
-func isRestating(comment string, names []string) (matched, total int, ok bool) {
-	matched, total = countRestatement(comment, names)
-	return matched, total, total > 0 && matched*100 >= restateThresholdPercent*total
+func (r restater) isRestating(comment string, names []string) (matched, total int, ok bool) {
+	matched, total = r.countRestatement(comment, names)
+	return matched, total, total > 0 && matched*100 >= r.thresholdPercent*total
 }
 
 func listTypeNames(expr ast.Expr) []string {

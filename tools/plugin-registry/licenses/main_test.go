@@ -268,8 +268,11 @@ func TestMainWritesJSONMapForDirectories(t *testing.T) {
 	t.Cleanup(func() {
 		os.Args = origArgs
 		os.Stdout = origStdout
-		_ = r.Close()
-		_ = w.Close()
+		for _, end := range []*os.File{r, w} {
+			if err := end.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
+				t.Error(err)
+			}
+		}
 	})
 
 	os.Args = []string{"licenses", dirA, dirB}
@@ -323,8 +326,9 @@ func TestMainExitsWithErrorWhenStdoutWriteFails(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_ = r.Close()
-		_ = w.Close()
+		if err := errors.Join(r.Close(), w.Close()); err != nil {
+			t.Fatal(err)
+		}
 		os.Stdout = w
 		os.Args = []string{"licenses", dir}
 		main()
