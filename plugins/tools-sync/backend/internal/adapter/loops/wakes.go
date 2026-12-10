@@ -34,7 +34,7 @@ type settle struct {
 // NewWakes returns wakes whose wakes at a time wait on clock.
 func NewWakes(clock ports.Clock) *Wakes {
 	return &Wakes{mu: sync.Mutex{}, clock: clock, pending: newPendingWakes(), settles: map[domain.VaultID]settle{},
-		passes: map[domain.VaultID]settle{}, signal: make(chan struct{}, 1)}
+		passes: map[domain.VaultID]settle{}, isAllNow: false, signal: make(chan struct{}, 1)}
 }
 
 func newPendingWakes() ports.PendingWakes {
