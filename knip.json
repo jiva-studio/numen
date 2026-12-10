@@ -168,10 +168,12 @@
     },
     "apps/landing": {
       "entry": [
+        "src/plugins/markdown.mjs!",
+        "src/plugins/remark-seller.mjs!",
         "tools/*.mjs!"
       ],
       "project": [
-        "src/**/*.{ts,astro}!",
+        "src/**/*.{ts,mjs,astro}!",
         "tools/**/*.mjs!"
       ]
     },
