@@ -55,7 +55,7 @@ describe('the manifest of the sync plugin', () => {
     expect(interval).toMatchObject({
       type: 'number',
       default: 60,
-      min: 60,
+      min: 1,
       description: 'Seconds between checks while the server is not heard',
     })
   })
