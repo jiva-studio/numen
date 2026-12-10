@@ -17,7 +17,7 @@ const snapshotLife = 30 * time.Second
 // While the stream of hints is open an answer is kept until the stream names a change of it; without the stream it is
 // kept for snapshotLife. A write of this device drops what it changes, since the server does not hint a change back to
 // the session that made it. A read keeps its answer only when no drop came while it ran. A changed catalog is read only
-// after the last kept version, since the log only grows. A read under WithFreshReads, which the person asked for, goes to the server and
+// after the last kept version, since the log only grows. A read under ports.WithFreshReads goes to the server and
 // keeps its answer for the passes.
 type Snapshot struct {
 	mu           sync.Mutex
@@ -27,20 +27,6 @@ type Snapshot struct {
 	catalog      snapshotEntry[[]*syncv1.CatalogEntry]
 	subscription snapshotEntry[syncprotocol.Subscription]
 	shares       snapshotEntry[[]*syncv1.ShareSummary]
-}
-
-// freshReads marks a context whose reads go to the server.
-type freshReads struct{}
-
-// WithFreshReads returns ctx under which a read of the snapshot goes to the server, as a read the person asked for does: a
-// change no hint named, as a payment at the shop, shows at once.
-func WithFreshReads(ctx context.Context) context.Context {
-	return context.WithValue(ctx, freshReads{}, true)
-}
-
-func isFreshAsked(ctx context.Context) bool {
-	isAsked, isSet := ctx.Value(freshReads{}).(bool)
-	return isSet && isAsked
 }
 
 // snapshotEntry is one kept answer; a zero readAt means none is kept.
@@ -213,7 +199,7 @@ func readEntry[T any](ctx context.Context, s *Snapshot, entry *snapshotEntry[T],
 }
 
 func (s *Snapshot) isKept(ctx context.Context, readAt time.Time) bool {
-	return !isFreshAsked(ctx) && !readAt.IsZero() && (s.isOpen || s.now().Sub(readAt) < snapshotLife)
+	return !ports.IsFreshAsked(ctx) && !readAt.IsZero() && (s.isOpen || s.now().Sub(readAt) < snapshotLife)
 }
 
 func (s *Snapshot) readCatalog(ctx context.Context, fetch func(ctx context.Context, sinceVersion uint64) ([]*syncv1.CatalogEntry, error)) ([]*syncv1.CatalogEntry, error) {

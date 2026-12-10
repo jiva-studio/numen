@@ -26,10 +26,11 @@ func NewWarn(deps WarnDeps) *Warn {
 	return &Warn{read: NewReadSubscription(Deps{Subscriptions: deps.Subscriptions, Choose: nil}), health: deps.Health}
 }
 
-// Execute reads the subscription and raises the health item in every phase but active, which clears it. An
-// error of the server is returned and leaves the item as it is. A refused write raises the same text.
+// Execute reads the subscription from the server, since its end and its grace pass with time and no hint names them, and
+// raises the health item in every phase but active, which clears it. An error of the server is returned and leaves the
+// item as it is. A refused write raises the same text.
 func (u *Warn) Execute(ctx context.Context) error {
-	state, err := u.read.Execute(ctx)
+	state, err := u.read.Execute(ports.WithFreshReads(ctx))
 	if err != nil {
 		return fmt.Errorf("read the subscription: %w", err)
 	}

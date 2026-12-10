@@ -326,6 +326,21 @@ type SettleWaker interface {
 	WakeAt(vault domain.VaultID, at time.Time)
 }
 
+// freshReads marks a context whose reads of the snapshot go to the server.
+type freshReads struct{}
+
+// WithFreshReads returns ctx under which a read the snapshot keeps goes to the server and keeps its answer for the passes:
+// a read the person asked for, or one that must see a change no hint names, as a payment or the end of a subscription.
+func WithFreshReads(ctx context.Context) context.Context {
+	return context.WithValue(ctx, freshReads{}, true)
+}
+
+// IsFreshAsked reports whether ctx asks the reads of the snapshot to go to the server.
+func IsFreshAsked(ctx context.Context) bool {
+	isAsked, isSet := ctx.Value(freshReads{}).(bool)
+	return isSet && isAsked
+}
+
 // Snapshot is what this device keeps of the account between the hints of the stream: it is kept while the stream is
 // open and read again once the stream names a change of it. The stream opens for it once it sent the heads of the account.
 type Snapshot interface {

@@ -179,7 +179,7 @@ func TestSnapshot_ReadsTheServerForAReadThePersonAskedForAndKeepsItsAnswer(t *te
 	mustRead(t, snapshot, server.read)
 
 	server.chain = []byte("chain-2")
-	asked, err := snapshot.readChain(WithFreshReads(t.Context()), server.read)
+	asked, err := snapshot.readChain(ports.WithFreshReads(t.Context()), server.read)
 	if err != nil {
 		t.Fatal(err)
 	}
