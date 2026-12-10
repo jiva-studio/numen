@@ -15,7 +15,8 @@ const (
 )
 
 // ReadStatusChange returns the status of this device and its vaults, as GetStatus and ListVaults answer them; a device
-// without identity lists no vaults. Neither calls the sync server.
+// without identity lists no vaults. Only the list calls the sync server, for its usage while a vault syncs, at most
+// every ten seconds.
 func (v *VaultList) ReadStatusChange(ctx context.Context) (api.StatusChange, error) {
 	status, err := v.GetStatus(ctx, api.GetStatusRequest{})
 	if err != nil || !status.HasIdentity {
