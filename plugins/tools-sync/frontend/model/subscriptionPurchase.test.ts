@@ -184,6 +184,22 @@ describe('useSubscription startPurchase', () => {
     expect(client.getSubscription).toHaveBeenCalledTimes(4)
   })
 
+  it('keeps waiting while the subscription is still canceled and ends when the new one renews', async () => {
+    const canceled = createResponse({ ...ACTIVE_ON_PLUS, isCanceled: true })
+    const client = createClient([canceled, canceled, ACTIVE_ON_PLUS])
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+    await subscription.payment.startPurchase('plus')
+
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(subscription.payment.waiting.value).toBe(true)
+    await vi.advanceTimersByTimeAsync(3000)
+
+    expect(client.getSubscription).toHaveBeenCalledTimes(3)
+    expect(subscription.payment.waiting.value).toBe(false)
+    expect(subscription.session.account.billing.value.isCanceled).toBeUndefined()
+  })
+
   it('gives up after 10 minutes and says the payment is not seen yet', async () => {
     const client = createClient([createResponse()])
     const { subscription } = mountSubscription(client)

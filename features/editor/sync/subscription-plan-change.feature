@@ -36,6 +36,11 @@ Feature: Numen Sync plan change
       Then the page offers to buy the plan "Plus" with 100 GB
       And plan changes are unavailable for the subscription
 
+    @stand
+    Scenario: The plans of a change mark none as recommended
+      When the person opens the page "Identity and licenses"
+      Then the plans of a change mark no plan as recommended
+
   Rule: The person confirms the change
 
     @stand

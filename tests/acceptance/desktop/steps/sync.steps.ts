@@ -168,6 +168,10 @@ When('the person resumes the subscription', async ({ person }) => {
   await person.subscription.resume()
 })
 
+When('the person renews the subscription', async ({ person }) => {
+  await person.subscription.subscribeAgain()
+})
+
 When('the person opens the payment page without paying', async ({ person }) => {
   await person.subscription.openPaymentWithoutPaying()
 })
@@ -222,6 +226,10 @@ When('the person confirms the switch to {string}', async ({ person }, name: stri
 
 When('the person cancels the switch', async ({ person }) => {
   await person.subscription.cancelChange()
+})
+
+Then('the plans of a change mark no plan as recommended', async ({ person }) => {
+  await person.subscription.expectNoRecommendedChange()
 })
 
 Then('the page shows the plan {string} as the current plan', async ({ person }, name: string) => {

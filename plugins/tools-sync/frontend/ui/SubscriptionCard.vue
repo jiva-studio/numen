@@ -32,15 +32,17 @@ import './settings.css'
 const props = defineProps<SubscriptionCardProps>()
 
 /* --------------------------------- State ---------------------------------- */
-const { session, payment, offers, summary, accountData, start, run } = useSubscription(props)
+const { session, payment, offers, renewal, summary, accountData, start, run } =
+  useSubscription(props)
 const { problem } = session
 const plansProblem = session.problems.plans
-const { change, manage, unlink, resume, openPage } = session.actions
+const { change, manage, unlink, openPage } = session.actions
 const { status, billing, phase } = session.account
 const { isChanging } = session
 const { waiting, starting, startPurchase, cancel } = payment
 const { buyOffers, canChoosePlan, canLinkKey, changeOffers, currentOffer, saving } = offers
-const { canManage, canUnlink, canChange, canResume } = offers.actions
+const { canManage, canUnlink, canChange } = offers.actions
+const { offer: renewOffer, canRenew, subscribeAgain } = renewal
 const { view, planLine, usage, usedPercent, isFull, validity } = summary
 const { typed: typedKey, problem: keyProblem, isLinking, submit: submitKey } = session.key
 
@@ -50,9 +52,6 @@ const hasSettingsAction = computed(
 )
 const isPaying = computed(() => waiting.value || starting.value)
 const isBusy = computed(() => isPaying.value || isChanging.value)
-const renewOffer = computed(() =>
-  buyOffers.value.find((one) => one.id === session.account.plan.value),
-)
 const isEnded = computed(() => phase.value === 'readOnly' || phase.value === 'deleted')
 const hasNote = computed(() => phase.value === 'grace' || isEnded.value)
 const shownPlanLine = computed(() =>
@@ -266,11 +265,8 @@ function onOpenPage(url: string): void {
       >
         <Button type="button" @click="run(manage)">{{ words.updatePaymentMethod }}</Button>
       </div>
-      <div
-        v-if="status === 'ready' && phase === 'active' && canResume"
-        class="subscription__actions"
-      >
-        <Button type="button" @click="run(resume)">{{ words.renew }}</Button>
+      <div v-if="canRenew" class="subscription__actions">
+        <Button type="button" @click="run(subscribeAgain)">{{ words.renew }}</Button>
       </div>
       <div v-if="status === 'ready' && isEnded && !isStart" class="subscription__actions">
         <Button v-if="renewOffer !== undefined" type="button" @click="onBuy(renewOffer)">

@@ -69,3 +69,13 @@ Feature: Numen Sync subscription
       When the person resumes the subscription
       And the person opens the page "Identity and licenses"
       Then the person is told "Renews"
+
+    @stand
+    Scenario: A canceled subscription that cannot be resumed is bought again with Renew
+      Given the person opens the page "Identity and licenses"
+      And the person buys the subscription
+      And the person cancels the subscription
+      And the person opens the page "Identity and licenses"
+      And the person is told "Won’t renew"
+      When the person renews the subscription
+      Then the person is told "Renews"
