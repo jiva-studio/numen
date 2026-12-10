@@ -15,7 +15,7 @@ import (
 const (
 	publishInterval  = time.Second
 	longestRetryWait = time.Minute
-	adoptEvery       = int(time.Hour / publishInterval)
+	adoptInterval    = time.Hour
 	publishFailedKey = "chain-publish-failed"
 	// publishFailedText names what failed and not that the plugin cannot sync: the vaults sync on their own.
 	publishFailedText = "Could not save the change of the devices on the server"
@@ -44,20 +44,22 @@ type Loop struct {
 	isFailed   bool
 	isClean    bool
 	isAdoptDue bool
+	adoptedAt  time.Time
 }
 
 // NewLoop returns the loop over the dependencies.
 func NewLoop(deps Deps) *Loop {
-	return &Loop{deps: deps, isFailed: false, isClean: false, isAdoptDue: false}
+	return &Loop{deps: deps, isFailed: false, isClean: false, isAdoptDue: true, adoptedAt: time.Time{}}
 }
 
 // Execute runs until ctx ends and returns its error with the failures of the last round. A failed round is tried again at the next one;
 // a failed publish is logged and shown to the person until a round publishes again. A round on a device that did not choose Numen Sync
-// did not reach the server and is no failure, and its adopt runs again at the next round.
+// did not reach the server and is no failure. An adopt that did not finish, for want of the choice or for a failure, runs again at the next
+// round; one that finished runs again after adoptInterval or at the next hint.
 func (u *Loop) Execute(ctx context.Context) error {
 	wait := publishInterval
-	for round := 0; ; round++ {
-		published, adopted := u.runRound(ctx, round)
+	for {
+		published, adopted := u.runRound(ctx)
 		isFailed := published != nil || adopted != nil
 		if !isFailed {
 			wait = publishInterval
@@ -71,13 +73,15 @@ func (u *Loop) Execute(ctx context.Context) error {
 	}
 }
 
-func (u *Loop) runRound(ctx context.Context, round int) (published, adopted error) {
+func (u *Loop) runRound(ctx context.Context) (published, adopted error) {
 	_, published = u.deps.Publish.Execute(ctx)
 	published = ignoreNotChosen(published)
 	u.reportPublish(ctx, published)
-	if round%adoptEvery == 0 || u.isAdoptDue {
+	if u.isAdoptDue || u.deps.Clock.Now().Sub(u.adoptedAt) >= adoptInterval {
 		_, adopted = u.deps.Adopt.Execute(ctx)
-		u.isAdoptDue = errors.Is(adopted, session.ErrSyncNotChosen)
+		if u.isAdoptDue = adopted != nil; !u.isAdoptDue {
+			u.adoptedAt = u.deps.Clock.Now()
+		}
 		adopted = ignoreNotChosen(adopted)
 	}
 	return published, adopted

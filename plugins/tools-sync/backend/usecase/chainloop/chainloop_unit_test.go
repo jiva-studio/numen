@@ -3,6 +3,7 @@ package chainloop
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -48,13 +49,19 @@ func (f *fakeHealth) Clear(_ context.Context, key string) error {
 	return f.clearErr
 }
 
-// fakeClock ends the loop at the wait of round stopAt.
+// fakeClock ends the loop at the wait of round stopAt; its time moves on by each wait.
 type fakeClock struct {
 	waits  []time.Duration
 	stopAt int
 }
 
-func (f *fakeClock) Now() time.Time { return time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC) }
+func (f *fakeClock) Now() time.Time {
+	now := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
+	for _, d := range f.waits {
+		now = now.Add(d)
+	}
+	return now
+}
 
 func (f *fakeClock) Wait(_ context.Context, d time.Duration) error {
 	f.waits = append(f.waits, d)
@@ -67,18 +74,19 @@ func (f *fakeClock) Wait(_ context.Context, d time.Duration) error {
 func TestLoop_RunsAdoptOnceAnHourWithoutAHint(t *testing.T) {
 	t.Parallel()
 	publish, adopt := &fakeCourier{}, &fakeCourier{}
-	clock := &fakeClock{stopAt: adoptEvery + 1}
+	rounds := int(adoptInterval/publishInterval) + 1
+	clock := &fakeClock{stopAt: rounds}
 
 	err := NewLoop(Deps{Publish: publish, Adopt: adopt, Clock: clock, Health: &fakeHealth{}}).Execute(t.Context())
 
 	if !errors.Is(err, errFakeWaitStop) {
 		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
 	}
-	if publish.calls != adoptEvery+1 {
-		t.Fatalf("publish ran %d times, want %d", publish.calls, adoptEvery+1)
+	if publish.calls != rounds {
+		t.Fatalf("publish ran %d times, want %d", publish.calls, rounds)
 	}
-	if adopt.calls != 2 || time.Duration(adoptEvery)*publishInterval != time.Hour {
-		t.Fatalf("adopt ran %d times every %v, want 2: at the first round and an hour later", adopt.calls, time.Duration(adoptEvery)*publishInterval)
+	if adopt.calls != 2 {
+		t.Fatalf("adopt ran %d times, want 2: at the first round and an hour later", adopt.calls)
 	}
 	for i, w := range clock.waits {
 		if w != publishInterval {
@@ -253,5 +261,28 @@ func TestLoop_AdoptsTheChainAtOnceWhenTheServerNamesALongerOne(t *testing.T) {
 
 	if adopt.calls != 2 {
 		t.Errorf("adopt ran %d times, want 2: at the first round and at the round after the hint", adopt.calls)
+	}
+}
+
+func TestLoop_AdoptsAgainAtTheNextRoundAfterAFailedAdopt(t *testing.T) {
+	t.Parallel()
+	adopt := &fakeCourier{failOn: func(call int) error {
+		if call <= 2 {
+			return errFakeAdopt
+		}
+		return nil
+	}}
+	clock := &fakeClock{stopAt: 5}
+
+	if err := NewLoop(Deps{Publish: &fakeCourier{}, Adopt: adopt, Clock: clock, Health: &fakeHealth{}}).Execute(t.Context()); !errors.Is(err, errFakeWaitStop) {
+		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
+	}
+
+	if adopt.calls != 3 {
+		t.Errorf("adopt ran %d times in 5 rounds, want 3: twice failed, once adopted, then not before an hour", adopt.calls)
+	}
+	want := []time.Duration{time.Second, 2 * time.Second, time.Second, time.Second, time.Second}
+	if !slices.Equal(clock.waits, want) {
+		t.Errorf("waits = %v, want %v: the failed adopts back off and the adopted round resets the wait", clock.waits, want)
 	}
 }
