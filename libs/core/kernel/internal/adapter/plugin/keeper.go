@@ -114,7 +114,8 @@ func (k *Keeper) isKeepable(pluginID string) bool {
 	v, release := k.set.getView()
 	defer release()
 	p, ok := v.get(pluginID)
-	return ok && p.Manifest.Backend.IsPersistent() && v.isEnabled(pluginID) && v.isKept(pluginID) && k.requires.GetUnmet(p.Manifest.Backend) == ""
+	isWanted := v.isKept(pluginID) || p.Manifest.Backend.HasRequirement(manifest.RequirementIdentity) && k.requires.IsMet(plugindomain.ConditionRestoring)
+	return ok && p.Manifest.Backend.IsPersistent() && v.isEnabled(pluginID) && isWanted && k.requires.GetUnmet(p.Manifest.Backend) == ""
 }
 
 func (k *Keeper) isKept(pluginID string) bool {

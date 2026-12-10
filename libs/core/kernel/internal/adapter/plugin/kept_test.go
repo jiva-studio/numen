@@ -198,9 +198,8 @@ func TestABackendItsPluginNoLongerKeepsLosesTheLeaseOfTheKeeper(t *testing.T) {
 		return true
 	})
 	host.clock.Advance(supervision.IdleThreshold + time.Second)
-	if evicted := host.Management.Teardown.EvictIdle(t.Context(), supervision.IdleThreshold, releaseGrace); len(evicted) != 1 {
-		t.Errorf("evicted %v, want the backend that is no longer kept", evicted)
-	}
+	host.Management.Teardown.EvictIdle(t.Context(), supervision.IdleThreshold, releaseGrace)
+	wiretest.WaitUntil(t, "the backend that is no longer kept to stop as idle", func() bool { return !host.isRunning(unchosenPlugin) })
 }
 
 func TestACallThatMustNotStartABackendThatRequiresTheIdentityAnswersTheRequirement(t *testing.T) {

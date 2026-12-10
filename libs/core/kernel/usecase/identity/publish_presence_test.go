@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -79,7 +80,9 @@ func TestPublishPresence_FollowsARestoreThatBeginsWithNoKeyRecord(t *testing.T) 
 		t.Fatal(err)
 	}
 
-	testsupport.WaitFor(t, func() bool { return sink.isMet(manifest.RequirementIdentity) && refresh.count.Load() > 0 })
+	testsupport.WaitFor(t, func() bool {
+		return sink.isMet(manifest.RequirementIdentity) && sink.isMet(plugindomain.ConditionRestoring) && refresh.count.Load() > 0
+	})
 }
 
 // changingPresence changes its answer while it is read: the first read tells the listener of the change, and only then

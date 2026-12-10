@@ -187,3 +187,19 @@ func TestAPluginThatIsNotInstalledCannotServe(t *testing.T) {
 		t.Error("a plugin that is not installed can serve")
 	}
 }
+
+func TestKeeper_StartsABackendThatRequiresTheIdentityWhileARestoreIsPending(t *testing.T) {
+	host := newRequiringHost(t)
+	host.Management.Settings.SetSettings(map[string]map[string]any{requiringPlugin: {settingsdomain.HostFieldKept: false}})
+	host.Management.Keeper.KeepAll(t.Context())
+	host.setPresent(true)
+	time.Sleep(quietPeriod)
+	if host.isRunning(requiringPlugin) {
+		t.Fatal("the backend runs before the restore, want it stopped as its plugin asked")
+	}
+
+	host.Management.Requirements.SetMet(plugindomain.ConditionRestoring, true)
+	host.Management.Keeper.Refresh(t.Context())
+
+	host.waitForRunning(t, requiringPlugin)
+}
