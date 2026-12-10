@@ -62,6 +62,7 @@ function createClient(
     changePlan: vi.fn(),
     createCheckout,
     linkSubscription: vi.fn(),
+    resumeSubscription: vi.fn<SubscriptionClient['resumeSubscription']>(),
     unlinkSubscription: vi.fn(),
     createPortalSession: vi.fn(),
   }

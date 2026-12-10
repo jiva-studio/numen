@@ -183,6 +183,15 @@ func ReadChangePlanError(err error) error {
 	return ReadError(err)
 }
 
+// ReadResumeError is ReadSubscriptionError for the call of ResumeSubscription: it also maps FAILED_PRECONDITION, a subscription
+// that is not scheduled to cancel or an account that may not resume it, to ErrNoActiveSubscription.
+func ReadResumeError(err error) error {
+	if failure, ok := errors.AsType[*connect.Error](err); ok && failure.Code() == connect.CodeFailedPrecondition {
+		return refusalError{sentinel: ErrNoActiveSubscription, cause: failure}
+	}
+	return ReadSubscriptionError(err)
+}
+
 func readStaleRefusal(err error) (error, bool) {
 	failure, ok := errors.AsType[*connect.Error](err)
 	if !ok {

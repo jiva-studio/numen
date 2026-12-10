@@ -97,6 +97,7 @@ const createClient = (answers: readonly SubscriptionResponse[]) => {
     linkSubscription: vi.fn<SubscriptionClient['linkSubscription']>(() =>
       Promise.resolve({ subscription: ACTIVE_ON_PLUS }),
     ),
+    resumeSubscription: vi.fn<SubscriptionClient['resumeSubscription']>(),
     unlinkSubscription: vi.fn<SubscriptionClient['unlinkSubscription']>(() =>
       Promise.resolve(createResponse()),
     ),
@@ -399,6 +400,25 @@ describe('useSubscription summary', () => {
     })
     expect(trial.subscription.summary.validity.value?.label).toBe('Trial until')
     expect(none.subscription.summary.validity.value).toBeUndefined()
+  })
+
+  it('says when a canceled subscription ends, and that it renews again once resumed', async () => {
+    const { subscription } = mountSubscription(
+      createClient([createResponse({ ...ACTIVE_ON_PLUS, isCanceled: true }), ACTIVE_ON_PLUS]),
+    )
+
+    await subscription.session.actions.load()
+    const canceled = subscription.summary.validity.value
+    await subscription.session.actions.load()
+
+    expect(canceled).toStrictEqual({
+      label: 'Ends',
+      date: 'December 23, 2026. Nothing more is charged.',
+    })
+    expect(subscription.summary.validity.value).toStrictEqual({
+      label: 'Renews',
+      date: 'December 23, 2026',
+    })
   })
 
   it('gives the share of the space used, up to the whole when the space is over the quota', async () => {

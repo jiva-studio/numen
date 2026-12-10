@@ -108,6 +108,7 @@ const createClient = (answers: readonly SubscriptionResponse[]) => {
     linkSubscription: vi.fn<SubscriptionClient['linkSubscription']>(() =>
       Promise.resolve({ subscription: ACTIVE_ON_PLUS }),
     ),
+    resumeSubscription: vi.fn<SubscriptionClient['resumeSubscription']>(),
     unlinkSubscription: vi.fn<SubscriptionClient['unlinkSubscription']>(() =>
       Promise.resolve(createResponse()),
     ),

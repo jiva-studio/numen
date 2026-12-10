@@ -58,6 +58,7 @@ const createClient = (answer: () => Promise<SubscriptionResponse>) => ({
   linkSubscription: vi.fn<SubscriptionClient['linkSubscription']>(() =>
     Promise.resolve({ subscription: ACTIVE_ON_PLUS }),
   ),
+  resumeSubscription: vi.fn<SubscriptionClient['resumeSubscription']>(),
   unlinkSubscription: vi.fn<SubscriptionClient['unlinkSubscription']>(() =>
     Promise.resolve(createResponse()),
   ),
@@ -939,6 +940,35 @@ describe('SubscriptionCard trial and portal', () => {
 
     expect(getRow(wrapper, 'Trial until')).toContain('December 7, 2026')
     expect(wrapper.text()).not.toContain('Renews')
+  })
+
+  it('says that a canceled subscription will not renew and when it ends', async () => {
+    const { wrapper } = await render(
+      createResponse({ ...ACTIVE_ON_PLUS, isCanceled: true, periodEndAt: '2027-12-10T09:46:37Z' }),
+    )
+
+    expect(wrapper.get('.subscription__badge').text()).toBe('Won’t renew')
+    expect(getRow(wrapper, 'Ends')).toContain('December 10, 2027. Nothing more is charged.')
+    expect(wrapper.text()).not.toContain('Renews')
+  })
+
+  it('renews a canceled subscription with Renew when the server allows it', async () => {
+    const canceled = { ...ACTIVE_ON_PLUS, isCanceled: true, actions: ['resume' as const] }
+    const { wrapper, client } = await render(createResponse(canceled))
+    client.resumeSubscription.mockResolvedValue(ACTIVE_ON_PLUS)
+
+    await findButton(wrapper, 'Renew')?.trigger('click')
+    await flushPromises()
+
+    expect(client.resumeSubscription).toHaveBeenCalledOnce()
+    expect(wrapper.find('.subscription__badge').exists()).toBe(false)
+    expect(getRow(wrapper, 'Renews')).toContain('December 23, 2026')
+  })
+
+  it('offers no Renew for a canceled subscription the server does not let resume', async () => {
+    const { wrapper } = await render(createResponse({ ...ACTIVE_ON_PLUS, isCanceled: true }))
+
+    expect(getButtonNames(wrapper)).toStrictEqual([])
   })
 
   it('opens the portal in the browser with Manage subscription of the menu', async () => {

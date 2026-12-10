@@ -34,7 +34,7 @@ The package `client` holds the clients. See [the plugin backend layer rule](../.
 
 ## A retried change of the subscription acts once
 
-`CreateCheckout`, `ChangePlan` and `UnlinkSubscription` carry a `request_id` that names one action of the person: the client makes it at random for the action and sends it again on every retry of that action, so a retry after a lost answer gets the outcome of the first call and creates no second checkout and makes no second change. The server keeps the outcome of a call that succeeded under the account and the id for at least a day; a failed call keeps nothing. `CheckRequestID` is the shape both sides check: 1 to `MaxRequestID` (64) bytes of ASCII letters, digits, `-` and `_`.
+`CreateCheckout`, `ChangePlan`, `UnlinkSubscription` and `ResumeSubscription` carry a `request_id` that names one action of the person: the client makes it at random for the action and sends it again on every retry of that action, so a retry after a lost answer gets the outcome of the first call and creates no second checkout and makes no second change. The server keeps the outcome of a call that succeeded under the account and the id for at least a day; a failed call keeps nothing. `CheckRequestID` is the shape both sides check: 1 to `MaxRequestID` (64) bytes of ASCII letters, digits, `-` and `_`.
 
 ## Multipart and the metadata-only revision
 

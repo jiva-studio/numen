@@ -77,6 +77,7 @@ const render = async (state: AccountStateResponse, subscription = ACTIVE) => {
     linkSubscription: vi.fn<SubscriptionClient['linkSubscription']>(() =>
       Promise.resolve({ subscription }),
     ),
+    resumeSubscription: vi.fn<SubscriptionClient['resumeSubscription']>(),
     unlinkSubscription: vi.fn<SubscriptionClient['unlinkSubscription']>(() =>
       Promise.resolve(subscription),
     ),
@@ -164,6 +165,7 @@ describe('SubscriptionCard account actions', () => {
           createCheckout: () => Promise.resolve(''),
           linkSubscription: () => Promise.resolve({ subscription: ACTIVE }),
           unlinkSubscription: () => Promise.resolve(ACTIVE),
+          resumeSubscription: () => Promise.resolve(ACTIVE),
           createPortalSession: () => Promise.resolve(''),
         },
         openExternal: () => Promise.resolve(asValue(null)),

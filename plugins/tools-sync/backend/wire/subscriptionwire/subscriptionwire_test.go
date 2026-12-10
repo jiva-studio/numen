@@ -36,6 +36,11 @@ func (s *subscriptions) UnlinkSubscription(_ context.Context, requestID string) 
 	return s.state, s.err
 }
 
+func (s *subscriptions) ResumeSubscription(_ context.Context, requestID string) (subscription.State, error) {
+	s.asked = append(s.asked, "resume "+requestID)
+	return s.state, s.err
+}
+
 func (s *subscriptions) ChangePlan(_ context.Context, plan, requestID string) (subscription.State, error) {
 	s.asked = append(s.asked, plan+" "+requestID)
 	return s.state, s.err
@@ -52,10 +57,10 @@ func (s *subscriptions) LinkSubscription(_ context.Context, key string) (subscri
 
 func newMethods(id identity, source *subscriptions) *subscriptionwire.Subscription {
 	deps := usecase.Deps{Subscriptions: source}
-	return subscriptionwire.New(
-		id, usecase.NewReadSubscription(deps), usecase.NewListPlans(deps), usecase.NewChangePlan(deps),
-		usecase.NewLinkSubscription(deps), usecase.NewUnlinkSubscription(deps),
-	)
+	return subscriptionwire.New(id, subscriptionwire.UseCases{
+		Read: usecase.NewReadSubscription(deps), List: usecase.NewListPlans(deps), Change: usecase.NewChangePlan(deps),
+		Link: usecase.NewLinkSubscription(deps), Unlink: usecase.NewUnlinkSubscription(deps), Resume: usecase.NewResumeSubscription(deps),
+	})
 }
 
 func TestLinkSubscription_ReturnsTheSubscriptionAfterTheLink(t *testing.T) {
@@ -207,5 +212,46 @@ func TestChangePlanAndUnlinkSubscription_SendTheRequestIDOfTheAction(t *testing.
 
 	if want := []string{"pro change-to-pro", "unlink leave-the-family"}; !slices.Equal(source.asked, want) {
 		t.Errorf("asked = %v, want %v", source.asked, want)
+	}
+}
+
+func TestGetSubscription_ReturnsTheCancellation(t *testing.T) {
+	canceled := &subscriptions{state: subscription.State{Phase: subscription.PhaseActive, IsCanceled: true}}
+	renewing := &subscriptions{state: subscription.State{Phase: subscription.PhaseActive}}
+
+	gotCanceled, err := newMethods(identity{}, canceled).GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotRenewing, err := newMethods(identity{}, renewing).GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !gotCanceled.IsCanceled || gotRenewing.IsCanceled {
+		t.Errorf("canceled %v and renewing %v, want true and false", gotCanceled.IsCanceled, gotRenewing.IsCanceled)
+	}
+}
+
+func TestResumeSubscription_SendsTheRequestIDAndReturnsTheSubscriptionThatRenews(t *testing.T) {
+	source := &subscriptions{state: subscription.State{Phase: subscription.PhaseActive, PlanID: "plus", Actions: []subscription.Action{subscription.ActionResume}}}
+
+	got, err := newMethods(identity{}, source).ResumeSubscription(t.Context(), api.ResumeSubscriptionRequest{RequestID: "renew-plus"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.Subscription.IsCanceled || !slices.Equal(got.Subscription.Actions, []api.Action{api.ActionResume}) || !slices.Equal(source.asked, []string{"resume renew-plus"}) {
+		t.Errorf("response = %+v after %v, want the renewing subscription after one resume", got, source.asked)
+	}
+}
+
+func TestResumeSubscription_AsksNoServerWithoutIdentity(t *testing.T) {
+	source := &subscriptions{}
+
+	_, err := newMethods(identity{err: sessiondomain.ErrNoIdentity}, source).ResumeSubscription(t.Context(), api.ResumeSubscriptionRequest{RequestID: "renew-plus"})
+
+	if !errors.Is(err, sessiondomain.ErrNoIdentity) || len(source.asked) != 0 {
+		t.Errorf("error = %v and %d calls, want ErrNoIdentity and none", err, len(source.asked))
 	}
 }

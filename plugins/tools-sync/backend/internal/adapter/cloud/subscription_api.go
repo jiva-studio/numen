@@ -65,6 +65,12 @@ func (c *SubscriptionAPI) UnlinkSubscription(ctx context.Context, requestID stri
 	return call(ctx, c.session, func() (syncprotocol.Subscription, error) { return c.subscription.UnlinkSubscription(ctx, requestID) })
 }
 
+// ResumeSubscription takes back the cancellation of the subscription and returns the subscription of the account.
+func (c *SubscriptionAPI) ResumeSubscription(ctx context.Context, requestID string) (syncprotocol.Subscription, error) {
+	defer c.dropSubscription()
+	return call(ctx, c.session, func() (syncprotocol.Subscription, error) { return c.subscription.ResumeSubscription(ctx, requestID) })
+}
+
 // LinkSubscription gives the subscription of the license key to the account and returns the subscription of the account.
 func (c *SubscriptionAPI) LinkSubscription(ctx context.Context, licenseKey string) (syncprotocol.Subscription, error) {
 	defer c.dropSubscription()

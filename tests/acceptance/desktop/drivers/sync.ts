@@ -6,7 +6,7 @@ import { expect, test } from 'playwright/test'
 import type { PlanSpec } from '../support/syncArguments.js'
 import { removeSeed, makeSeed, type IdentitySeed } from './identity-seed.js'
 import type { IdentityDriver } from './identity.js'
-import { ENV_ROOT_KEY, expectTextNotStored, NO_STACK_MESSAGE, readDevices, readPlans, readStack, requireStack, sendExpiredSubscription, type SyncStack } from './sync-stack.js'
+import { ENV_ROOT_KEY, expectTextNotStored, NO_STACK_MESSAGE, readDevices, readPlans, readStack, requireStack, sendSubscriptionStatus, type SyncStack } from './sync-stack.js'
 import type { Scenario } from './scenario.js'
 import { readFileTarget, readRemoteVaultId, type FileTarget } from './syncRemoval.js'
 import { ENV_OWN_STACK, OwnStack } from './own-stack.js'
@@ -323,7 +323,7 @@ export class SyncDriver {
     const stand = this.controlStand('sweep vaults with expired retention')
     const account = this.identity.getAccountFingerprint()
     expect(await stand.readRetentionState(account)).toEqual({ hasErasure: false, vaultCount: 1 })
-    await sendExpiredSubscription(this.requireStack(), subscription)
+    await sendSubscriptionStatus(this.requireStack(), subscription, 'expired')
     await expect.poll(() => stand.readExpiredPaidSubscription(account), { timeout: DEVICE_LIST_TIMEOUT_MS }).toBe(subscription)
 
     const since = new Date()

@@ -45,6 +45,13 @@ service SubscriptionService {
   // An owner receives FAILED_PRECONDITION. A repeat of its request_id gets the subscription of the account and releases
   // nothing (see CreateCheckoutRequest).
   rpc UnlinkSubscription(UnlinkSubscriptionRequest) returns (UnlinkSubscriptionResponse);
+
+  // ResumeSubscription takes back the cancellation of a subscription that is scheduled to cancel at the end of the
+  // period, with no new payment, and returns the subscription of the account after it. Only an account whose actions
+  // list RESUME may call it; any other is FAILED_PRECONDITION, also a subscription the provider has canceled already.
+  // It is UNAVAILABLE when the payment provider fails. A repeat of its request_id gets the subscription of the account
+  // and resumes nothing (see CreateCheckoutRequest).
+  rpc ResumeSubscription(ResumeSubscriptionRequest) returns (ResumeSubscriptionResponse);
 }
 
 enum SubscriptionPhase {
@@ -72,6 +79,8 @@ enum SubscriptionAction {
   SUBSCRIPTION_ACTION_CHANGE_PLAN = 1;
   SUBSCRIPTION_ACTION_OPEN_BILLING_PORTAL = 2;
   SUBSCRIPTION_ACTION_UNLINK = 3;
+  // SUBSCRIPTION_ACTION_RESUME: ResumeSubscription takes back a cancellation scheduled for the end of the period.
+  SUBSCRIPTION_ACTION_RESUME = 4;
 }
 
 message GetSubscriptionRequest {}
@@ -97,6 +106,9 @@ message GetSubscriptionResponse {
   SubscriptionRole role = 10;
   // actions lists the operations the server currently allows this account to perform.
   repeated SubscriptionAction actions = 11;
+  // is_canceled is true while the subscription does not renew: it was canceled, at once or at the end of the period, and
+  // keeps its phase until period_end_at. It is false again once the subscription is resumed.
+  bool is_canceled = 12;
 }
 
 enum BillingPeriod {
@@ -128,7 +140,7 @@ message ListPlansResponse {
   repeated Plan plans = 1;
 }
 
-// The request_id of CreateCheckout, ChangePlan and UnlinkSubscription names one action of the person. The client makes
+// The request_id of CreateCheckout, ChangePlan, UnlinkSubscription and ResumeSubscription names one action of the person. The client makes
 // it at random for the action and sends the same id on every retry of that action. The server keeps the outcome of a
 // call that succeeded under the account and the id for at least a day, and answers a repeat with it instead of acting
 // again; a call that failed keeps nothing, so its repeat acts. An id is 1 to 64 bytes of ASCII letters, digits, '-'
@@ -213,6 +225,15 @@ message UnlinkSubscriptionRequest {
 }
 
 message UnlinkSubscriptionResponse {
+  GetSubscriptionResponse subscription = 1;
+}
+
+message ResumeSubscriptionRequest {
+  // request_id names the action, as CreateCheckoutRequest tells.
+  string request_id = 1;
+}
+
+message ResumeSubscriptionResponse {
   GetSubscriptionResponse subscription = 1;
 }
 

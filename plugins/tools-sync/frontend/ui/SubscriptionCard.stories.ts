@@ -74,6 +74,7 @@ const createArgs = (
     createCheckout: () => Promise.resolve('https://pay.example/checkout/abc'),
     linkSubscription: link,
     unlinkSubscription: () => Promise.resolve(createResponse({})),
+    resumeSubscription: () => Promise.resolve(createResponse({})),
     createPortalSession: () => Promise.resolve('https://portal.example/session/1'),
   },
   openExternal: () => Promise.resolve(asValue(null)),

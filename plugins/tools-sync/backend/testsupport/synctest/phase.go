@@ -35,12 +35,13 @@ func (c *Computer) ShowPhase(t *testing.T, phase string) {
 	now := c.Clock.Now()
 	subscription := domain.State{
 		Phase: domain.PhaseNone, PeriodEnd: time.Time{}, WritesEnd: time.Time{}, DeleteAt: time.Time{},
-		PlanID: "", QuotaBytes: 0, UsedBytes: 0, IsTrial: false, Role: domain.RoleNone, Actions: nil,
+		PlanID: "", QuotaBytes: 0, UsedBytes: 0, IsTrial: false, IsCanceled: false, Role: domain.RoleNone, Actions: nil,
 	}
 	ended := func(phase domain.Phase, ago time.Duration) domain.State {
 		end := now.Add(-ago)
 		return domain.State{
-			Phase: phase, PeriodEnd: end, WritesEnd: end.Add(7 * day), DeleteAt: end.Add(60 * day), PlanID: DefaultPlan, QuotaBytes: 10 << 30, UsedBytes: 0, IsTrial: false, Role: domain.RoleNone, Actions: nil,
+			Phase: phase, PeriodEnd: end, WritesEnd: end.Add(7 * day), DeleteAt: end.Add(60 * day), PlanID: DefaultPlan, QuotaBytes: 10 << 30, UsedBytes: 0,
+			IsTrial: false, IsCanceled: false, Role: domain.RoleNone, Actions: nil,
 		}
 	}
 	switch phase {

@@ -10,13 +10,14 @@ import { read } from './call'
 import type { BillingPeriod, SubscriptionPhase } from '../lib/subscriptionView'
 
 export type SubscriptionRole = 'owner' | 'member'
-export type SubscriptionAction = 'changePlan' | 'openBillingPortal' | 'unlink'
+export type SubscriptionAction = 'changePlan' | 'openBillingPortal' | 'unlink' | 'resume'
 
 /**
  * The phase is empty when the device has no identity, or when the person did not choose Numen Sync on it
  * (isSyncChosen is false): the server is not asked then. A time is RFC 3339, and empty when the server sent none.
  * The plan is the id of the plan, empty while the phase is none. The used bytes may be above the quota.
  * isTrial is true while a trial runs that no payment has followed, and the backend leaves it out otherwise.
+ * isCanceled is true while the subscription does not renew; it stays active until periodEndAt. The backend leaves it out otherwise.
  */
 export interface SubscriptionResponse {
   readonly role?: SubscriptionRole | undefined
@@ -31,6 +32,7 @@ export interface SubscriptionResponse {
   readonly quotaBytes: number
   readonly usedBytes: number
   readonly isTrial?: boolean | undefined
+  readonly isCanceled?: boolean | undefined
 }
 
 /** A plan the server sells. The price is for one period in cents of the currency, tax included, and is information only. */
@@ -86,6 +88,8 @@ export interface SubscriptionClient {
   changePlan(plan: string, requestId: string): Promise<SubscriptionResponse>
   /** The subscription after the release. `requestId` names the action of the person: a retry sends it again. */
   unlinkSubscription(requestId: string): Promise<SubscriptionResponse>
+  /** The subscription that renews again after its cancellation is taken back. `requestId` names the action of the person: a retry sends it again. */
+  resumeSubscription(requestId: string): Promise<SubscriptionResponse>
   /** The answer of the server to the license key as the person typed it. */
   linkSubscription(licenseKey: string): Promise<LinkSubscriptionResponse>
   /** The address of the page of the payment provider where the person manages the subscription. */
@@ -148,6 +152,12 @@ export function createSubscriptionClient(api: Api): SubscriptionClient {
     unlinkSubscription: async (requestId) =>
       (
         await call<{ requestId: string }, SubscriptionMutationResponse>('UnlinkSubscription', {
+          requestId,
+        })
+      ).subscription,
+    resumeSubscription: async (requestId) =>
+      (
+        await call<{ requestId: string }, SubscriptionMutationResponse>('ResumeSubscription', {
           requestId,
         })
       ).subscription,

@@ -168,6 +168,7 @@ type SubscriptionUses struct {
 	Change   *subscription.ChangePlan
 	Link     *subscription.LinkSubscription
 	Unlink   *subscription.UnlinkSubscription
+	Resume   *subscription.ResumeSubscription
 }
 
 // NewSubscriptionUses returns the identity and the use cases of the subscription.
@@ -176,6 +177,7 @@ func (g Subscription) NewSubscriptionUses() SubscriptionUses {
 	return SubscriptionUses{
 		Identity: g.Identity, Read: subscription.NewReadSubscription(billing), List: subscription.NewListPlans(choosing),
 		Change: subscription.NewChangePlan(billing), Link: subscription.NewLinkSubscription(choosing), Unlink: subscription.NewUnlinkSubscription(billing),
+		Resume: subscription.NewResumeSubscription(billing),
 	}
 }
 

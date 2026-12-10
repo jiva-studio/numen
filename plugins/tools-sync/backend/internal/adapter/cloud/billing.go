@@ -16,6 +16,7 @@ type subscriptionClient interface {
 	ChangePlan(ctx context.Context, plan, requestID string) (syncprotocol.Subscription, error)
 	LinkSubscription(ctx context.Context, licenseKey string) (syncprotocol.Subscription, error)
 	UnlinkSubscription(ctx context.Context, requestID string) (syncprotocol.Subscription, error)
+	ResumeSubscription(ctx context.Context, requestID string) (syncprotocol.Subscription, error)
 }
 
 // SubscriptionAccess reads the account's subscription and asks for a payment page or a plan change.
@@ -77,7 +78,7 @@ func getState(read syncprotocol.Subscription) (domain.State, error) {
 	}
 	return domain.State{
 		Role: getRole(read.Role), Actions: getActions(read.Actions), Phase: phase, PeriodEnd: read.PeriodEnd, WritesEnd: read.WritesEnd, DeleteAt: read.DeleteAt,
-		PlanID: read.PlanID, QuotaBytes: read.QuotaBytes, UsedBytes: read.UsedBytes, IsTrial: read.IsTrial,
+		PlanID: read.PlanID, QuotaBytes: read.QuotaBytes, UsedBytes: read.UsedBytes, IsTrial: read.IsTrial, IsCanceled: read.IsCanceled,
 	}, nil
 }
 
@@ -102,6 +103,8 @@ func getActions(wire []syncv1.SubscriptionAction) []domain.Action {
 			actions = append(actions, domain.ActionOpenBillingPortal)
 		case syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_UNLINK:
 			actions = append(actions, domain.ActionUnlink)
+		case syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_RESUME:
+			actions = append(actions, domain.ActionResume)
 		case syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_UNSPECIFIED:
 		}
 	}
@@ -138,6 +141,14 @@ func (b *SubscriptionAccess) LinkSubscription(ctx context.Context, licenseKey st
 
 func (b *SubscriptionAccess) UnlinkSubscription(ctx context.Context, requestID string) (domain.State, error) {
 	read, err := b.client.UnlinkSubscription(ctx, requestID)
+	if err != nil {
+		return domain.State{}, err
+	}
+	return getState(read)
+}
+
+func (b *SubscriptionAccess) ResumeSubscription(ctx context.Context, requestID string) (domain.State, error) {
+	read, err := b.client.ResumeSubscription(ctx, requestID)
 	if err != nil {
 		return domain.State{}, err
 	}

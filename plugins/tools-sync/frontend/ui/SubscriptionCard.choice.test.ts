@@ -55,6 +55,7 @@ const createClient = (answers: (() => Promise<SubscriptionResponse>)[]) => {
     linkSubscription: vi.fn<SubscriptionClient['linkSubscription']>(() =>
       Promise.resolve({ subscription: NOT_CHOSEN }),
     ),
+    resumeSubscription: vi.fn<SubscriptionClient['resumeSubscription']>(),
     unlinkSubscription: vi.fn<SubscriptionClient['unlinkSubscription']>(() =>
       Promise.resolve(NOT_CHOSEN),
     ),

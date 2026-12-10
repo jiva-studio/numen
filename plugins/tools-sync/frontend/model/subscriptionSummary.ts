@@ -35,7 +35,10 @@ export function useSubscriptionSummary(
       isPurchaseBlocked &&
       status.value === 'ready' &&
       (phase.value === 'none' || !isSyncChosen(account))
-    return isBlocked ? { ...shown, text: words.noSubscriptionHereText } : shown
+    if (isBlocked) return { ...shown, text: words.noSubscriptionHereText }
+    const isCanceled =
+      status.value === 'ready' && phase.value === 'active' && account.billing.value.isCanceled === true
+    return isCanceled ? { ...shown, badge: words.wontRenew, tone: 'warning' as const } : shown
   })
   const planLine = computed(() => {
     if (plan.value === '') return ''
@@ -56,7 +59,8 @@ export function useSubscriptionSummary(
   const validity = computed<Validity | undefined>(() =>
     status.value === 'ready' && phase.value === 'active'
       ? getValidity(account.dates.value, {
-          isTrial: account.billing.value.isTrial === true,
+          isTrial: account.billing.value.isTrial,
+          isCanceled: account.billing.value.isCanceled,
           isKeyMember: account.billing.value.role === 'member',
         })
       : undefined,

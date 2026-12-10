@@ -239,6 +239,14 @@ describe('getValidity', () => {
     })
   })
 
+  it('says when a canceled subscription ends and that nothing more is charged', () => {
+    expect(getValidity(DATES, { isCanceled: true })).toStrictEqual({
+      label: 'Ends',
+      date: 'December 23, 2026. Nothing more is charged.',
+    })
+    expect(getValidity(DATES, { isTrial: true, isCanceled: true }).label).toBe('Ends')
+  })
+
   it('writes the month in full, then the day and the year', () => {
     expect(getValidity({ ...DATES, periodEnd: '2026-11-23T12:00:00Z' }, OWNER).date).toBe(
       'November 23, 2026',

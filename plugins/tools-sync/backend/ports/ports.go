@@ -180,6 +180,7 @@ type Subscriptions interface {
 	ChangePlan(ctx context.Context, plan, requestID string) (subscription.State, error)
 	LinkSubscription(ctx context.Context, licenseKey string) (subscription.State, error)
 	UnlinkSubscription(ctx context.Context, requestID string) (subscription.State, error)
+	ResumeSubscription(ctx context.Context, requestID string) (subscription.State, error)
 }
 
 // Shop opens the checkout and billing portal for the account.

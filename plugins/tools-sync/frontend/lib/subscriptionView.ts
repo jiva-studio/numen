@@ -132,21 +132,26 @@ export interface Validity {
   readonly date: string
 }
 
-/** Whether a trial runs that no payment has followed, and whether the owner of a license key pays the subscription. */
+/**
+ * Whether a trial runs that no payment has followed, whether the subscription does not renew, and whether the owner of
+ * a license key pays it.
+ */
 export interface Renewal {
-  readonly isTrial: boolean
-  readonly isKeyMember: boolean
+  readonly isTrial?: boolean | undefined
+  readonly isCanceled?: boolean | undefined
+  readonly isKeyMember?: boolean | undefined
 }
 
 /**
  * The end of the paid period, such as "November 23, 2026"; it is the end of the trial while a trial runs that
- * no payment has followed, the day a subscription paid by the owner of a license key is active until, and the date
- * is empty when the time is empty or unreadable.
+ * no payment has followed, the day a subscription paid by the owner of a license key is active until, the day a
+ * subscription that does not renew ends, and the date is empty when the time is empty or unreadable.
  */
 export function getValidity(dates: SubscriptionDates, renewal: Renewal): Validity {
   const date = formatDate(dates.periodEnd)
-  if (renewal.isKeyMember) return { label: words.activeUntil, date }
-  return { label: renewal.isTrial ? words.trialUntil : words.renews, date }
+  if (renewal.isKeyMember === true) return { label: words.activeUntil, date }
+  if (renewal.isCanceled === true) return { label: words.ends, date: words.endsDate(date) }
+  return { label: renewal.isTrial === true ? words.trialUntil : words.renews, date }
 }
 
 /** The plan row of an ended subscription, such as "250 GB, yearly — ended December 10, 2026". */

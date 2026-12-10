@@ -4,7 +4,7 @@
  * there has never been a subscription, says what Numen Sync does and opens the dialog of the plans or the dialog of
  * the license key from its two links. With a subscription it shows rows of a bold name over a grey line: who pays,
  * the plan, the end of the paid period and the space used, with the actions in the "..." menu of the header. After a
- * failed payment it offers to update the payment method; an ended subscription says when the cloud deletes the
+ * failed payment it offers to update the payment method; a canceled subscription says when it ends and offers to renew it; an ended subscription says when the cloud deletes the
  * vaults and offers to renew its plan, another plan or a key, each in its dialog. While a payment is awaited, a layer
  * over the rows keeps them in place, says so and offers to stop waiting; while a plan change is sent, it says so.
  */
@@ -35,12 +35,12 @@ const props = defineProps<SubscriptionCardProps>()
 const { session, payment, offers, summary, accountData, start, run } = useSubscription(props)
 const { problem } = session
 const plansProblem = session.problems.plans
-const { change, manage, unlink, openPage } = session.actions
+const { change, manage, unlink, resume, openPage } = session.actions
 const { status, billing, phase } = session.account
 const { isChanging } = session
 const { waiting, starting, startPurchase, cancel } = payment
 const { buyOffers, canChoosePlan, canLinkKey, changeOffers, currentOffer, saving } = offers
-const { canManage, canUnlink, canChange } = offers.actions
+const { canManage, canUnlink, canChange, canResume } = offers.actions
 const { view, planLine, usage, usedPercent, isFull, validity } = summary
 const { typed: typedKey, problem: keyProblem, isLinking, submit: submitKey } = session.key
 
@@ -265,6 +265,12 @@ function onOpenPage(url: string): void {
         class="subscription__actions"
       >
         <Button type="button" @click="run(manage)">{{ words.updatePaymentMethod }}</Button>
+      </div>
+      <div
+        v-if="status === 'ready' && phase === 'active' && canResume"
+        class="subscription__actions"
+      >
+        <Button type="button" @click="run(resume)">{{ words.renew }}</Button>
       </div>
       <div v-if="status === 'ready' && isEnded && !isStart" class="subscription__actions">
         <Button v-if="renewOffer !== undefined" type="button" @click="onBuy(renewOffer)">
