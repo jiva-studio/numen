@@ -4,11 +4,12 @@
  * the enabled switch or the install button, the header, the reason a revoked version is not run
  * (its switch is off and locked and it offers no install), the failure of a suspended
  * plugin or the bar of its worst health item, then the tabs Settings (only where the plugin has settings, then the tab the page opens on), Slots (only where views are placed in its slots), About,
- * Contributes and Data; the tabs the plugin contributes follow Settings and their panels are the `tab` slot. The application draws the card or the islands of the settings in the `settings` slot and the sections under them in `sections`;
+ * Contributes, Code audit and Data; the tabs the plugin contributes follow Settings and their panels are the `tab` slot. The application draws the card or the islands of the settings in the `settings` slot and the sections under them in `sections`;
  * Data is there only while the plugin keeps files in the vault or their deletion failed.
  */
 import { computed, ref, watch, type VNode } from 'vue'
 import { Button, Prose, Switch } from '@numen/ui'
+import PluginAudit from './PluginAudit.vue'
 import PluginContributions from './PluginContributions.vue'
 import PluginData from './PluginData.vue'
 import type { PluginDetailProps } from './PluginDetail.types'
@@ -175,6 +176,13 @@ function onRunAction(key: string): void {
       <p v-else-if="activeTab === 'contributions'" class="plugin-detail__nothing">
         {{ words.noContributions }}
       </p>
+
+      <PluginAudit
+        v-if="activeTab === 'audit'"
+        :audits="props.plugin.audits ?? []"
+        :is-unavailable="props.plugin.isAuditUnavailable ?? false"
+        :version="props.plugin.version"
+      />
 
       <PluginData
         v-if="activeTab === 'data'"
