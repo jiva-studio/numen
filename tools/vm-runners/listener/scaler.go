@@ -12,8 +12,17 @@ import (
 	"github.com/actions/scaleset/listener"
 )
 
+const removeRunnerTimeout = 15 * time.Second
+
+type RunnerClient interface {
+	GenerateJitRunnerConfig(ctx context.Context, jitRunnerSetting *scaleset.RunnerScaleSetJitRunnerSetting, scaleSetID int) (*scaleset.RunnerScaleSetJitRunnerConfig, error)
+	RemoveRunner(ctx context.Context, runnerID int64) error
+}
+
+var _ RunnerClient = (*scaleset.Client)(nil)
+
 type Scaler struct {
-	Client        *scaleset.Client
+	Client        RunnerClient
 	ScaleSetID    int
 	MaxRunners    int
 	Image         string
@@ -91,19 +100,23 @@ func (s *Scaler) runJob(ctx context.Context, name string) {
 	}
 	if err := s.Guest.StartRunner(ctx, s.Backend, instance, jit.EncodedJITConfig); err != nil {
 		logger.Error("start the runner", "error", err)
-		if err := s.Client.RemoveRunner(ctx, int64(jit.Runner.ID)); err != nil {
-			logger.Error("remove the runner", "error", err)
-		}
+		s.group.Go(func() { s.removeRunner(ctx, int64(jit.Runner.ID), logger) })
 		return
 	}
 	if err := waitForRunnerEnd(ctx, s.Guest, s.Backend, instance, s.RunnerTimeout); err != nil {
 		logger.Error("wait for the runner", "error", err)
-		if err := s.Client.RemoveRunner(ctx, int64(jit.Runner.ID)); err != nil {
-			logger.Error("remove the runner", "error", err)
-		}
+		s.group.Go(func() { s.removeRunner(ctx, int64(jit.Runner.ID), logger) })
 		return
 	}
 	logger.Info("runner ended", "log", s.Guest.ReadRunnerLog(context.WithoutCancel(ctx), s.Backend, instance))
+}
+
+func (s *Scaler) removeRunner(ctx context.Context, runnerID int64, logger *slog.Logger) {
+	removeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), removeRunnerTimeout)
+	defer cancel()
+	if err := s.Client.RemoveRunner(removeCtx, runnerID); err != nil {
+		logger.Error("remove the runner", "error", err)
+	}
 }
 
 func (s *Scaler) Shutdown() {

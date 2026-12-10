@@ -8,6 +8,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/actions/scaleset"
 )
 
 func TestGetTargetCount(t *testing.T) {
@@ -49,6 +53,7 @@ type fakeScalerBackend struct {
 	createdImage string
 	destroyed    []string
 	onCreate     func()
+	onDestroy    func()
 }
 
 func (b *fakeScalerBackend) FindImage(_ context.Context, prefix string) (string, error) {
@@ -76,9 +81,14 @@ func (b *fakeScalerBackend) RunCommand(context.Context, Instance, string, string
 
 func (b *fakeScalerBackend) DestroyInstance(_ context.Context, instance Instance) error {
 	b.mu.Lock()
-	defer b.mu.Unlock()
 	b.destroyed = append(b.destroyed, instance.Name)
-	return b.destroyErr
+	hook := b.onDestroy
+	err := b.destroyErr
+	b.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
+	return err
 }
 
 func (b *fakeScalerBackend) DestroyLeftovers(context.Context, string) error {
@@ -220,6 +230,220 @@ func TestScalerHandleDesiredRunnerCountCleansUpOnErrors(t *testing.T) {
 		s.Shutdown()
 		if strings.Contains(logBuf.String(), "destroy the instance") {
 			t.Errorf("logs = %q, did not expect destroy warning when DestroyInstance succeeds", logBuf.String())
+		}
+	})
+}
+
+type fakeRunnerClient struct {
+	mu                sync.Mutex
+	runnerID          int
+	removeErr         error
+	onRemove          func(ctx context.Context) error
+	removedIDs        []int64
+	removeCtxErr      error
+	removeHasDeadline bool
+}
+
+func (c *fakeRunnerClient) GenerateJitRunnerConfig(_ context.Context, setting *scaleset.RunnerScaleSetJitRunnerSetting, _ int) (*scaleset.RunnerScaleSetJitRunnerConfig, error) {
+	return &scaleset.RunnerScaleSetJitRunnerConfig{
+		Runner:           &scaleset.RunnerReference{ID: c.runnerID, Name: setting.Name},
+		EncodedJITConfig: "encoded-jit",
+	}, nil
+}
+
+func (c *fakeRunnerClient) RemoveRunner(ctx context.Context, runnerID int64) error {
+	c.mu.Lock()
+	c.removedIDs = append(c.removedIDs, runnerID)
+	c.removeCtxErr = ctx.Err()
+	_, c.removeHasDeadline = ctx.Deadline()
+	hook := c.onRemove
+	err := c.removeErr
+	c.mu.Unlock()
+	if hook != nil {
+		return hook(ctx)
+	}
+	return err
+}
+
+type fakeScalerGuest struct {
+	onStart func(ctx context.Context) error
+}
+
+func (g *fakeScalerGuest) StartRunner(ctx context.Context, _ Backend, _ Instance, _ string) error {
+	if g.onStart != nil {
+		return g.onStart(ctx)
+	}
+	return nil
+}
+
+func (g *fakeScalerGuest) IsRunnerDone(context.Context, Backend, Instance) (bool, error) {
+	return false, nil
+}
+
+func (g *fakeScalerGuest) ReadRunnerLog(context.Context, Backend, Instance) string {
+	return ""
+}
+
+func TestScalerShutdownRemovesRunnerWithActiveContext(t *testing.T) {
+	cases := []struct {
+		name    string
+		onStart func(started chan struct{}) func(context.Context) error
+	}{
+		{
+			name: "while waiting for runner",
+			onStart: func(started chan struct{}) func(context.Context) error {
+				return func(context.Context) error {
+					close(started)
+					return nil
+				}
+			},
+		},
+		{
+			name: "while starting runner",
+			onStart: func(started chan struct{}) func(context.Context) error {
+				return func(ctx context.Context) error {
+					close(started)
+					<-ctx.Done()
+					return ctx.Err()
+				}
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var logBuf bytes.Buffer
+			logger := slog.New(slog.NewTextHandler(&logBuf, nil))
+			started := make(chan struct{})
+			client := &fakeRunnerClient{runnerID: 42}
+			backend := &fakeScalerBackend{findImage: "golden-2026"}
+			jobs, stopJobs := context.WithCancel(t.Context())
+			s := &Scaler{
+				Client:        client,
+				ScaleSetID:    7,
+				MaxRunners:    1,
+				Image:         "golden-2026",
+				Backend:       backend,
+				Guest:         &fakeScalerGuest{onStart: tc.onStart(started)},
+				RunnerTimeout: time.Minute,
+				Logger:        logger,
+				NamePrefix:    "job-",
+				Jobs:          jobs,
+				StopJobs:      stopJobs,
+				active:        map[string]Instance{},
+			}
+
+			if _, err := s.HandleDesiredRunnerCount(t.Context(), 1); err != nil {
+				t.Fatal(err)
+			}
+			<-started
+			s.Shutdown()
+
+			if jobs.Err() == nil {
+				t.Error("Shutdown did not cancel Jobs context")
+			}
+			if len(client.removedIDs) != 1 || client.removedIDs[0] != 42 {
+				t.Fatalf("removedIDs = %v, want [42]", client.removedIDs)
+			}
+			if client.removeCtxErr != nil {
+				t.Errorf("RemoveRunner context err = %v, want nil", client.removeCtxErr)
+			}
+			if !client.removeHasDeadline {
+				t.Error("RemoveRunner context has no deadline")
+			}
+		})
+	}
+}
+
+func TestScalerShutdownDestroysInstanceWithoutWaitingForRemoveRunner(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var logBuf bytes.Buffer
+		logger := slog.New(slog.NewTextHandler(&logBuf, nil))
+		started := make(chan struct{})
+		destroyed := make(chan struct{})
+		removeStarted := make(chan struct{})
+		removeFinished := make(chan struct{})
+		var removeDoneErr error
+
+		client := &fakeRunnerClient{
+			runnerID: 42,
+			onRemove: func(ctx context.Context) error {
+				close(removeStarted)
+				<-ctx.Done()
+				removeDoneErr = ctx.Err()
+				close(removeFinished)
+				return removeDoneErr
+			},
+		}
+		backend := &fakeScalerBackend{
+			findImage: "golden-2026",
+			onDestroy: func() {
+				close(destroyed)
+			},
+		}
+		jobs, stopJobs := context.WithCancel(t.Context())
+		s := &Scaler{
+			Client:     client,
+			ScaleSetID: 7,
+			MaxRunners: 1,
+			Image:      "golden-2026",
+			Backend:    backend,
+			Guest: &fakeScalerGuest{
+				onStart: func(context.Context) error {
+					close(started)
+					return nil
+				},
+			},
+			RunnerTimeout: time.Minute,
+			Logger:        logger,
+			NamePrefix:    "job-",
+			Jobs:          jobs,
+			StopJobs:      stopJobs,
+			active:        map[string]Instance{},
+		}
+
+		if _, err := s.HandleDesiredRunnerCount(t.Context(), 1); err != nil {
+			t.Fatal(err)
+		}
+		<-started
+
+		shutdownDone := make(chan struct{})
+		go func() {
+			s.Shutdown()
+			close(shutdownDone)
+		}()
+
+		synctest.Wait()
+		select {
+		case <-destroyed:
+		default:
+			t.Fatal("DestroyInstance did not run while RemoveRunner was pending")
+		}
+		select {
+		case <-removeStarted:
+		default:
+			t.Fatal("RemoveRunner did not start")
+		}
+		select {
+		case <-removeFinished:
+			t.Fatal("RemoveRunner finished before DestroyInstance was verified")
+		default:
+		}
+		select {
+		case <-shutdownDone:
+			t.Fatal("Shutdown returned before RemoveRunner completed or timed out")
+		default:
+		}
+
+		<-shutdownDone
+		if client.removeCtxErr != nil {
+			t.Errorf("RemoveRunner initial context err = %v, want nil", client.removeCtxErr)
+		}
+		if !errors.Is(removeDoneErr, context.DeadlineExceeded) {
+			t.Errorf("RemoveRunner terminal err = %v, want %v", removeDoneErr, context.DeadlineExceeded)
+		}
+		if !strings.Contains(logBuf.String(), "remove the runner") {
+			t.Errorf("logs = %q, want remove the runner error", logBuf.String())
 		}
 	})
 }
