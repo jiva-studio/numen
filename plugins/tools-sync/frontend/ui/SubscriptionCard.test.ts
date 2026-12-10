@@ -95,7 +95,7 @@ const render = async (
 
 const choosePeriod = async (root: ParentNode, text: string) => {
   Array.from(root.querySelectorAll<HTMLElement>('[role="radio"]'))
-    .find((one) => one.textContent?.trim() === text)
+    .find((one) => one.textContent?.trim().startsWith(text) === true)
     ?.click()
   await flushPromises()
 }
