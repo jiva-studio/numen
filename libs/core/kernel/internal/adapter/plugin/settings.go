@@ -170,6 +170,24 @@ func createToken() (string, error) {
 	return hex.EncodeToString(raw), nil
 }
 
+// KeepProcess records whether the host keeps the persistent backend of the plugin running, through the same write
+// as a setting of the person. The plugin follows the record once the write reaches the host.
+func (s *Settings) KeepProcess(pluginID string, keep bool) error {
+	p, ok := s.set.getKnownPlugin(pluginID)
+	if !ok || !p.Manifest.Backend.IsPersistent() {
+		return fmt.Errorf("keep plugin %s: %w", pluginID, plugindomain.ErrNotPersistent)
+	}
+	s.mu.RLock()
+	persist := s.persist
+	s.mu.RUnlock()
+	if persist == nil {
+		return fmt.Errorf("keep plugin %s: %w", pluginID, errSettingsNotWritable)
+	}
+	return persist(pluginID, settingKept, keep)
+}
+
+var errSettingsNotWritable = errors.New("the settings are not written by this host")
+
 // The reasons a setting of type file does not accept a path.
 var (
 	errPathNotFound = errors.New("not found")

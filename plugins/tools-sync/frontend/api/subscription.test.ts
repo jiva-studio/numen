@@ -172,6 +172,18 @@ describe('the subscription client', () => {
     expect((await client.getSubscription()).hasIdentity).toBe(false)
   })
 
+  it('answers an identity that has not chosen Numen Sync while nothing started the backend', async () => {
+    const { client } = createClient(() =>
+      Response.json({ code: 'not_started', message: 'not running' }, { status: 503 }),
+    )
+
+    const subscription = await client.getSubscription()
+
+    expect([subscription.hasIdentity, subscription.isSyncChosen, subscription.phase]).toStrictEqual(
+      [true, false, ''],
+    )
+  })
+
   it('asks GetSubscription and answers its response', async () => {
     const answer = read('GetSubscription.response') as SubscriptionResponse
     const { client, sent } = createClient(() => Response.json(answer))

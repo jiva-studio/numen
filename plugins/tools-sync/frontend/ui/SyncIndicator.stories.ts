@@ -1,20 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, within } from 'storybook/test'
-import type { VaultsClient } from '../api/vaults'
 import { createSyncState } from '../model/sync'
 import { WORDS } from '../words'
 import SyncIndicator from './SyncIndicator.vue'
-import { NO_TRANSFER } from './testing/vaultFixture'
+import { createStatusSource, NO_TRANSFER } from './testing/vaultFixture'
 import '../styles.css'
 import './settings.css'
-
-const createClient = (
-  vaults: Awaited<ReturnType<VaultsClient['listVaults']>>['vaults'],
-): Pick<VaultsClient, 'getStatus' | 'listVaults'> => ({
-  getStatus: () =>
-    Promise.resolve({ hasIdentity: true, isSyncChosen: true, isReachable: true, items: [] }),
-  listVaults: () => Promise.resolve({ vaults }),
-})
 
 const work = {
   id: 'work',
@@ -29,14 +20,14 @@ const work = {
 } as const
 
 const state = createSyncState(
-  createClient([
+  createStatusSource([
     work,
     { ...work, id: 'home', name: 'Home', syncing: true, syncedBytes: 1, totalBytes: 4 },
   ]),
 )
 
 /** The vault the window shows, which does not sync while Numen Sync is chosen and no vault syncs. */
-const unsynced = createSyncState(createClient([]))
+const unsynced = createSyncState(createStatusSource([]))
 unsynced.currentVault.set({ id: 'notes', name: 'Notes' })
 const onSync = fn()
 
@@ -55,10 +46,7 @@ const meta = {
   args: { state },
   render: () => ({
     components: { SyncIndicator },
-    setup: () => {
-      state.start()
-      return { state }
-    },
+    setup: () => ({ state }),
     template: frame('<SyncIndicator :state="state" />'),
   }),
 } satisfies Meta<typeof SyncIndicator>
@@ -86,10 +74,7 @@ export const Open: Story = {
 export const NotSyncing: Story = {
   render: () => ({
     components: { SyncIndicator },
-    setup: () => {
-      unsynced.start()
-      return { state: unsynced, onSync }
-    },
+    setup: () => ({ state: unsynced, onSync }),
     template: frame('<SyncIndicator :state="state" @sync="onSync" />'),
   }),
   play: async ({ canvasElement }) => {

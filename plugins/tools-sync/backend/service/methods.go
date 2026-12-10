@@ -66,6 +66,10 @@ func mountVaultMethods(service *server.API, r *runtime) {
 	mountCall(service, r, api.MethodDeleteCloudVault, vaults, (*vaultwire.Vaults).DeleteCloudVault)
 	mountCall(service, r, api.MethodPreviewConnect, vaults, (*vaultwire.Vaults).GetConnectPreview)
 	mountCall(service, r, api.MethodGetStatus, vaults, (*vaultwire.Vaults).GetStatus)
+	server.Stream(service, api.MethodWatchStatus, func(ctx context.Context, _ api.WatchStatusRequest, send func(api.StatusChange) error) error {
+		read := func(b *Backend) (api.StatusChange, error) { return b.Vaults.ReadStatusChange(ctx) }
+		return vaultwire.WatchStatus(ctx, r.parts.clock, func() (api.StatusChange, error) { return handle(ctx, r, api.MethodWatchStatus, read) }, send)
+	})
 	mountCall(service, r, api.MethodResolveDeletions, vaults, (*vaultwire.Vaults).ResolveDeletions)
 }
 

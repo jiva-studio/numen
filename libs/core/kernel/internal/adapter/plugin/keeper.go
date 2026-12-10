@@ -19,9 +19,11 @@ func newPersistentHolder() plugindomain.Holder {
 
 type heldStarter interface {
 	ensureActiveDuringDiscovery(ctx context.Context, pluginID string, lease lifecycle.Lease) (transport.Endpoint, error)
+	ReleaseOwn(pluginID, token string, holder plugindomain.Holder)
 }
 
-// Keeper keeps the processes of the plugins whose manifest asks to stay running: it holds a lease on each,
+// Keeper keeps the processes of the plugins whose manifest asks to stay running and that did not ask the host to release them
+// (the field kept of their settings is not false): it holds a lease on each,
 // starts it, and starts it again once for each exit of a process that was up, also an exit that comes before
 // the start that brought the process up has returned. A start has the activation limit; one that fails is not
 // repeated by the keeper until the next exit, use or enabling.
@@ -99,11 +101,20 @@ func (k *Keeper) Drop(_ context.Context, pluginID string) {
 	k.mu.Unlock()
 }
 
+// Release stops keeping the plugin and returns the lease the keeper holds on its process, which then stops once it is
+// idle.
+func (k *Keeper) Release(ctx context.Context, pluginID string) {
+	k.Drop(ctx, pluginID)
+	if endpoint, ok := k.sups.GetEndpoint(pluginID); ok && k.isHolding(pluginID) {
+		k.starter.ReleaseOwn(pluginID, endpoint.Token, newPersistentHolder())
+	}
+}
+
 func (k *Keeper) isKeepable(pluginID string) bool {
 	v, release := k.set.getView()
 	defer release()
 	p, ok := v.get(pluginID)
-	return ok && p.Manifest.Backend.IsPersistent() && v.isEnabled(pluginID) && k.requires.GetUnmet(p.Manifest.Backend) == ""
+	return ok && p.Manifest.Backend.IsPersistent() && v.isEnabled(pluginID) && v.isKept(pluginID) && k.requires.GetUnmet(p.Manifest.Backend) == ""
 }
 
 func (k *Keeper) isKept(pluginID string) bool {

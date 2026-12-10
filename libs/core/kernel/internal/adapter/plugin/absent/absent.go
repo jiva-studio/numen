@@ -36,6 +36,12 @@ func (r Runtime) EnsureActiveForQuestion(
 	return r.EnsureActive(ctx, pluginID, holder)
 }
 
+// EnsureRunning reports that the plugin is unavailable.
+func (r Runtime) EnsureRunning(ctx context.Context, pluginID string, holder plugindomain.Holder) (transport.Endpoint, bool, error) {
+	endpoint, err := r.EnsureActive(ctx, pluginID, holder)
+	return endpoint, false, err
+}
+
 // RetryPlugin reports that the plugin is unavailable.
 func (r Runtime) RetryPlugin(_ context.Context, pluginID string) (*plugindomain.Failure, error) {
 	return nil, r.createUnavailableError("", pluginID)

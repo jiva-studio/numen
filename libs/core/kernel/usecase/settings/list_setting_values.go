@@ -87,4 +87,7 @@ func listPluginValues(stored settingsdomain.StoredSettings, one plugin.Info, add
 	if value, found := stored.GetValue(one.ID, settingsdomain.HostFieldDiscover); found {
 		add([]string{one.ID, settingsdomain.HostFieldDiscover}, value)
 	}
+	if value, found := stored.GetValue(one.ID, settingsdomain.HostFieldKept); found {
+		add([]string{one.ID, settingsdomain.HostFieldKept}, value)
+	}
 }

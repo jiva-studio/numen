@@ -1420,8 +1420,10 @@ export type ManifestBackend = Message<"numen.v1.ManifestBackend"> & {
 
   /**
    * lifecycle is "onDemand", where the host starts the process when something uses the plugin and stops it
-   * after the idle limit, or "persistent", where the host keeps it running while the plugin is enabled and
-   * starts it again when it exits. Absent is "onDemand". A persistent backend sets no idle_stop_seconds.
+   * after the idle limit, or "persistent", where the host keeps it running while the plugin is enabled and has
+   * not asked to be released (HostProcessService.KeepProcess with keep false), and starts it again when it exits; a
+   * released one starts as an onDemand backend does and no activation event starts it. Absent is "onDemand".
+   * A persistent backend sets no idle_stop_seconds.
    *
    * @generated from field: string lifecycle = 4;
    */

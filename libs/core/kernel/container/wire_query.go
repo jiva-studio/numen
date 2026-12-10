@@ -88,7 +88,7 @@ type queryPorts struct {
 }
 
 func openQueryPorts(install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts) queryPorts {
-	ports := queryPorts{functions: searchfunctionbridge.Open(exec.Runtime.Activator), contentTypes: exec.Watch.ContentTypeTable, readerTypes: exec.Runtime.Manifests,
+	ports := queryPorts{functions: searchfunctionbridge.Open(exec.Runtime.Starter), contentTypes: exec.Watch.ContentTypeTable, readerTypes: exec.Runtime.Manifests,
 		getCatalog: searchwiring.GetSearchCatalog(exec.Runtime.Manifests), clock: vaultDeps.Clock, rows: none.RerankRows{}}
 	connections, ok := connectionwiring.OpenConnectionDeps(getConnectionPlugins(install, exec), settingsDeps, vaultDeps)
 	if !ok {

@@ -1,7 +1,10 @@
 import { reactive } from 'vue'
 import type { JsonObject, VaultFlagsHost } from '@numen/plugin-loader'
 
-/** The flags plugins set on the vaults, which the when conditions read as `vault.flags`. */
+/**
+ * The flags plugins set on the vaults, which the when conditions read as `vault.flags`. Setting a flag to the value it
+ * has changes nothing, so the conditions that read it are not evaluated again.
+ */
 export interface VaultFlags {
   getFlags: (vaultId: string) => JsonObject
   createHost: (pluginId: string) => VaultFlagsHost
@@ -33,7 +36,9 @@ export function createVaultFlags(): VaultFlags {
     getFlags: (vaultId) => nest(flags[vaultId] ?? {}),
     createHost: (pluginId) => ({
       setFlag: (vaultId, key, value) => {
-        flags[vaultId] = { ...flags[vaultId], [`${pluginId}.${key}`]: value }
+        const name = `${pluginId}.${key}`
+        if (flags[vaultId]?.[name] === value) return
+        flags[vaultId] = { ...flags[vaultId], [name]: value }
       },
     }),
   }

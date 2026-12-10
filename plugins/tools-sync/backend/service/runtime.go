@@ -65,6 +65,7 @@ type parts struct {
 	clock    clock.System
 	vaults   *hostvault.Vaults
 	state    *hoststore.State
+	process  ports.ProcessKeeper
 }
 
 // runtime keeps the sign-in, the restore of an identity and the sync loop running against the server of the
@@ -142,7 +143,7 @@ func (r *runtime) newSyncDeps(p parts, serverSide *serveradapter.Server, c cloud
 		Catalogs: groups.Catalogs{Log: cataloglog.Deps{Catalog: catalogSide, Format: catalogFormat, Bodies: bodies, Chain: c.account, Crypto: id, Identity: id, Journals: s.account, Core: p.client},
 			Host: p.vaults, Links: s.links, Cloud: catalogSide, Challenges: serverSide, Forget: s.links, Health: health, Random: random, Locker: s.links, Vaults: p.vaults},
 		VaultList: groups.VaultList{Host: p.vaults, State: s.links, Statuses: s.progress, Crypto: id, Locker: s.links, Cloud: catalogSide, Identity: id,
-			Choice: signIns.NewGetChoice(), Contact: s.contact, Sent: s.links},
+			Choice: signIns.NewGetChoice(), Contact: s.contact, Sent: s.links, Clock: p.clock},
 		Keys: groups.Keys{Catalog: catalogSide, CatalogFormat: catalogFormat, Bodies: bodies, Chain: c.account, Crypto: id, Identity: id, Host: p.vaults, Links: s.links,
 			Random: random, Revisions: revisions, RevisionFormat: format, Metas: sealed, Shares: shares, ShareFormat: cloud.ShareFormat{}},
 		Shares: groups.Shares{ReaderChains: cloud.NewReaderChains(c.shares), Revisions: revisions, RevisionFormat: format,
@@ -181,7 +182,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	s := stores{links: hoststore.NewLinks(p.state), progress: hoststore.NewProgress(p.state), removals: hoststore.NewRemovals(p.state), account: hoststore.NewAccount(p.state), contact: contact.New()}
 	serverSide := serveradapter.New(serveradapter.Config{Address: address, HTTP: newHTTPClient(), Now: p.clock.Now})
 	signIns := groups.Session{Identity: p.identity, Server: serverSide, Health: p.getHealth(), Clock: p.clock, Chains: p.client, Jitter: jitter.NewSystem(), Report: logging.ReportSignInFailure,
-		Choices: r.choices.GetChoices(address), Host: p.vaults, Links: s.links}
+		Choices: r.choices.GetChoices(address), Host: p.vaults, Links: s.links, Keeper: p.process, Warn: logging.Warn}
 	keep, signIn, choose := signIns.NewChoosingKeep(s.contact)
 	roots, rootsErr := cloud.GetRoots(address, r.options.GetEpochRoot())
 	r.settings.ReportEpochRoot(ctx, rootsErr)

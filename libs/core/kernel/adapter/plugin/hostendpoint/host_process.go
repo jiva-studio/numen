@@ -36,6 +36,29 @@ func (e *processEndpoint) ReleaseProcess(
 	return connect.NewResponse(&v1.ReleaseProcessResponse{}), nil
 }
 
+func (e *processEndpoint) KeepProcess(
+	_ context.Context, req *connect.Request[v1.KeepProcessRequest],
+) (*connect.Response[v1.KeepProcessResponse], error) {
+	pluginID, err := e.endpoint.Authenticate(req.Header().Get("Authorization"))
+	if err != nil {
+		return nil, err
+	}
+	processes := e.endpoint.callers.Processes
+	if processes == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errNoProcesses)
+	}
+	err = processes.KeepProcess(pluginID, req.Msg.GetKeep())
+	switch {
+	case errors.Is(err, plugin.ErrNotPersistent):
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	case errors.Is(err, errNoProcesses):
+		return nil, connect.NewError(connect.CodeUnavailable, err)
+	case err != nil:
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&v1.KeepProcessResponse{}), nil
+}
+
 const (
 	maxDetails     = 16
 	maxDetailBytes = 96

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/hostprocess.proto.
  */
 export const file_numen_v1_hostprocess: GenFile = /*@__PURE__*/
-  fileDesc("ChpudW1lbi92MS9ob3N0cHJvY2Vzcy5wcm90bxIIbnVtZW4udjEiFwoVUmVsZWFzZVByb2Nlc3NSZXF1ZXN0IhgKFlJlbGVhc2VQcm9jZXNzUmVzcG9uc2UiUgoUUmVwb3J0RGV0YWlsc1JlcXVlc3QSKAoHZGV0YWlscxgBIAMoCzIXLm51bWVuLnYxLlByb2Nlc3NEZXRhaWwSEAoIcmV2aXNpb24YAiABKAQiFwoVUmVwb3J0RGV0YWlsc1Jlc3BvbnNlMrsBChJIb3N0UHJvY2Vzc1NlcnZpY2USUwoOUmVsZWFzZVByb2Nlc3MSHy5udW1lbi52MS5SZWxlYXNlUHJvY2Vzc1JlcXVlc3QaIC5udW1lbi52MS5SZWxlYXNlUHJvY2Vzc1Jlc3BvbnNlElAKDVJlcG9ydERldGFpbHMSHi5udW1lbi52MS5SZXBvcnREZXRhaWxzUmVxdWVzdBofLm51bWVuLnYxLlJlcG9ydERldGFpbHNSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_plugin]);
+  fileDesc("ChpudW1lbi92MS9ob3N0cHJvY2Vzcy5wcm90bxIIbnVtZW4udjEiFwoVUmVsZWFzZVByb2Nlc3NSZXF1ZXN0IhgKFlJlbGVhc2VQcm9jZXNzUmVzcG9uc2UiIgoSS2VlcFByb2Nlc3NSZXF1ZXN0EgwKBGtlZXAYASABKAgiFQoTS2VlcFByb2Nlc3NSZXNwb25zZSJSChRSZXBvcnREZXRhaWxzUmVxdWVzdBIoCgdkZXRhaWxzGAEgAygLMhcubnVtZW4udjEuUHJvY2Vzc0RldGFpbBIQCghyZXZpc2lvbhgCIAEoBCIXChVSZXBvcnREZXRhaWxzUmVzcG9uc2UyhwIKEkhvc3RQcm9jZXNzU2VydmljZRJTCg5SZWxlYXNlUHJvY2VzcxIfLm51bWVuLnYxLlJlbGVhc2VQcm9jZXNzUmVxdWVzdBogLm51bWVuLnYxLlJlbGVhc2VQcm9jZXNzUmVzcG9uc2USSgoLS2VlcFByb2Nlc3MSHC5udW1lbi52MS5LZWVwUHJvY2Vzc1JlcXVlc3QaHS5udW1lbi52MS5LZWVwUHJvY2Vzc1Jlc3BvbnNlElAKDVJlcG9ydERldGFpbHMSHi5udW1lbi52MS5SZXBvcnREZXRhaWxzUmVxdWVzdBofLm51bWVuLnYxLlJlcG9ydERldGFpbHNSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_plugin]);
 
 /**
  * @generated from message numen.v1.ReleaseProcessRequest
@@ -41,6 +41,38 @@ export const ReleaseProcessResponseSchema: GenMessage<ReleaseProcessResponse> = 
   messageDesc(file_numen_v1_hostprocess, 1);
 
 /**
+ * @generated from message numen.v1.KeepProcessRequest
+ */
+export type KeepProcessRequest = Message<"numen.v1.KeepProcessRequest"> & {
+  /**
+   * Whether the core keeps the backend running.
+   *
+   * @generated from field: bool keep = 1;
+   */
+  keep: boolean;
+};
+
+/**
+ * Describes the message numen.v1.KeepProcessRequest.
+ * Use `create(KeepProcessRequestSchema)` to create a new message.
+ */
+export const KeepProcessRequestSchema: GenMessage<KeepProcessRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_hostprocess, 2);
+
+/**
+ * @generated from message numen.v1.KeepProcessResponse
+ */
+export type KeepProcessResponse = Message<"numen.v1.KeepProcessResponse"> & {
+};
+
+/**
+ * Describes the message numen.v1.KeepProcessResponse.
+ * Use `create(KeepProcessResponseSchema)` to create a new message.
+ */
+export const KeepProcessResponseSchema: GenMessage<KeepProcessResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_hostprocess, 3);
+
+/**
  * @generated from message numen.v1.ReportDetailsRequest
  */
 export type ReportDetailsRequest = Message<"numen.v1.ReportDetailsRequest"> & {
@@ -62,7 +94,7 @@ export type ReportDetailsRequest = Message<"numen.v1.ReportDetailsRequest"> & {
  * Use `create(ReportDetailsRequestSchema)` to create a new message.
  */
 export const ReportDetailsRequestSchema: GenMessage<ReportDetailsRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostprocess, 2);
+  messageDesc(file_numen_v1_hostprocess, 4);
 
 /**
  * @generated from message numen.v1.ReportDetailsResponse
@@ -75,7 +107,7 @@ export type ReportDetailsResponse = Message<"numen.v1.ReportDetailsResponse"> & 
  * Use `create(ReportDetailsResponseSchema)` to create a new message.
  */
 export const ReportDetailsResponseSchema: GenMessage<ReportDetailsResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostprocess, 3);
+  messageDesc(file_numen_v1_hostprocess, 5);
 
 /**
  * HostProcessService is the process of a plugin, as the plugin ends it. The host endpoint names the plugin by
@@ -96,6 +128,19 @@ export const HostProcessService: GenService<{
     methodKind: "unary";
     input: typeof ReleaseProcessRequestSchema;
     output: typeof ReleaseProcessResponseSchema;
+  },
+  /**
+   * KeepProcess tells the core whether to keep the persistent backend of a plugin running. A kept backend starts with
+   * the application, is started again when its process exits and holds a lease, so it is never stopped as idle; one
+   * that is not kept starts only when it is called, as a backend that is not persistent does. The core remembers the
+   * answer across restarts. A plugin whose backend is not persistent gets FAILED_PRECONDITION.
+   *
+   * @generated from rpc numen.v1.HostProcessService.KeepProcess
+   */
+  keepProcess: {
+    methodKind: "unary";
+    input: typeof KeepProcessRequestSchema;
+    output: typeof KeepProcessResponseSchema;
   },
   /**
    * ReportDetails reports the details of the process: finished lines of text the plugin

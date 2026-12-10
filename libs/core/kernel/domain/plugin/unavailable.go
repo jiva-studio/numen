@@ -1,6 +1,10 @@
 package plugin
 
-import "github.com/jiva-studio/numen/libs/shared/note/domain"
+import (
+	"errors"
+
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+)
 
 // UnavailableReason is why no plugin answers.
 type UnavailableReason int
@@ -16,6 +20,8 @@ const (
 	WithoutBackend
 	// RequirementUnmet is a plugin whose manifest requires a condition of the host that does not hold, so it is not started.
 	RequirementUnmet
+	// NotStarted is a plugin whose process does not run, for a call that must not start it.
+	NotStarted
 )
 
 // UnavailableError is a plugin, or a capability, that no plugin answers for, and why. It is
@@ -44,6 +50,8 @@ func (e *UnavailableError) Error() string {
 		response = subject + " has no backend"
 	case RequirementUnmet:
 		response = subject + " is not started"
+	case NotStarted:
+		response = subject + " is not running"
 	default:
 		response = subject + " failed to start"
 	}
@@ -62,3 +70,6 @@ func (e *UnavailableError) Is(target error) bool {
 func (e *UnavailableError) Unwrap() error {
 	return e.Err
 }
+
+// ErrNotPersistent is a plugin that asks to keep a backend its manifest does not declare persistent.
+var ErrNotPersistent = errors.New("the backend of the plugin is not persistent")

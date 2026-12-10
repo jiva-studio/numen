@@ -253,6 +253,24 @@ describe('the page of the shared folders', () => {
   })
 })
 
+describe('the page of the shared folders while a read is late', () => {
+  it('keeps the removed device out when a read from before the removal answers last', async () => {
+    const { given, view } = createClients()
+    await view.load()
+    let answerOld = (): void => undefined
+    vi.mocked(given.listShares).mockImplementationOnce(
+      () => new Promise((resolve) => (answerOld = () => resolve([FOOD]))),
+    )
+    const old = view.load()
+
+    await view.removeAccess(view.gives[0]!, view.gives[0]!.devices[0]!)
+    answerOld()
+    await old
+
+    expect(view.gives[0]?.devices).toStrictEqual([])
+  })
+})
+
 describe('a reader removed twice before the server answers', () => {
   it('asks the server once', async () => {
     const { given, view } = createClients()

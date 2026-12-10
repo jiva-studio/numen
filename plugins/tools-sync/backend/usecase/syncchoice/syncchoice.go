@@ -5,6 +5,7 @@ package syncchoice
 import (
 	"context"
 	"errors"
+	"sync"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -43,23 +44,43 @@ func (u *Choose) Execute(ctx context.Context) error {
 	return nil
 }
 
-// GetDeps are what GetChoice reads. Host and Links are optional: without them only the recorded choice counts.
+// GetDeps are what GetChoice reads. Host and Links are optional: without them only the recorded choice counts. Keeper
+// is optional: it receives the request to keep the backend running while the choice holds, and Warn logs a failed request.
 type GetDeps struct {
 	Identity ports.Identity
 	Choice   ports.SyncChoice
 	Host     ports.Host
 	Links    ports.Links
+	Keeper   ports.ProcessKeeper
+	Warn     func(message string, err error)
 }
 
-// GetChoice reports whether this device may call the sync server.
-type GetChoice struct{ deps GetDeps }
+// GetChoice reports whether this device may call the sync server, and has the host keep the backend running while it
+// may: the backend of a device that did not choose Numen Sync runs only while it is used.
+type GetChoice struct {
+	deps GetDeps
+
+	mu       sync.Mutex
+	reported *bool
+}
 
 // NewGetChoice returns the use case over the dependencies.
-func NewGetChoice(deps GetDeps) *GetChoice { return &GetChoice{deps: deps} }
+func NewGetChoice(deps GetDeps) *GetChoice {
+	return &GetChoice{deps: deps, mu: sync.Mutex{}, reported: nil}
+}
 
 // Execute reports whether the identity of this device chose Numen Sync at the server, or a vault of this device is linked
-// to the server. A device with no identity gets session.ErrNoIdentity.
+// to the server, and tells the keeper each answer that differs from the last it took. A device with no identity gets
+// session.ErrNoIdentity.
 func (u *GetChoice) Execute(ctx context.Context) (bool, error) {
+	isChosen, err := u.readChoice(ctx)
+	if err == nil {
+		u.keep(ctx, isChosen)
+	}
+	return isChosen, err
+}
+
+func (u *GetChoice) readChoice(ctx context.Context) (bool, error) {
 	public, err := u.deps.Identity.GetPublicIdentity(ctx)
 	if err != nil {
 		return false, err
@@ -69,6 +90,24 @@ func (u *GetChoice) Execute(ctx context.Context) (bool, error) {
 		return isChosen, err
 	}
 	return u.hasLinkedVault(ctx)
+}
+
+func (u *GetChoice) keep(ctx context.Context, isChosen bool) {
+	if u.deps.Keeper == nil {
+		return
+	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.reported != nil && *u.reported == isChosen {
+		return
+	}
+	if err := u.deps.Keeper.Keep(ctx, isChosen); err != nil {
+		if u.deps.Warn != nil {
+			u.deps.Warn("tell the host whether to keep Numen Sync running", err)
+		}
+		return
+	}
+	u.reported = &isChosen
 }
 
 func (u *GetChoice) hasLinkedVault(ctx context.Context) (bool, error) {

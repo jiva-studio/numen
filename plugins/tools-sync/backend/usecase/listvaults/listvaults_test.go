@@ -363,3 +363,36 @@ func TestListVaults_SetCloudTotals(t *testing.T) {
 			mixed[0].Progress.TotalBytes, mixed[1].Progress.TotalBytes, mixed[2].Progress.TotalBytes, mixed[3].Progress.TotalBytes)
 	}
 }
+
+type usageClock struct{ now time.Time }
+
+func (c *usageClock) Now() time.Time                            { return c.now }
+func (c *usageClock) Wait(context.Context, time.Duration) error { return nil }
+
+func TestListVaults_SetCloudTotals_ReadsTheUsageOfTheServerAtMostEveryTenSeconds(t *testing.T) {
+	t.Parallel()
+	idA := []byte{0x01, 0x02}
+	syncing := func() []Vault {
+		return []Vault{{RemoteID: hex.EncodeToString(idA), Progress: domaintransfer.Progress{Syncing: true, TotalBytes: 100}}}
+	}
+	cl := &fakeCloudVaults{usage: []vaultlink.VaultUsage{{VaultID: idA, UsedBytes: 500}}}
+	clock := &usageClock{now: time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)}
+	vl := NewListVaults(Deps{Cloud: cl, Clock: clock})
+
+	first := syncing()
+	vl.setCloudTotals(t.Context(), first)
+	clock.now = clock.now.Add(9 * time.Second)
+	cl.usage = []vaultlink.VaultUsage{{VaultID: idA, UsedBytes: 700}}
+	cached := syncing()
+	vl.setCloudTotals(t.Context(), cached)
+	if cl.usageCall != 1 || first[0].Progress.TotalBytes != 500 || cached[0].Progress.TotalBytes != 500 {
+		t.Fatalf("usageCall=%d totals=%d,%d, want 1 call and 500 twice", cl.usageCall, first[0].Progress.TotalBytes, cached[0].Progress.TotalBytes)
+	}
+
+	clock.now = clock.now.Add(time.Second)
+	fresh := syncing()
+	vl.setCloudTotals(t.Context(), fresh)
+	if cl.usageCall != 2 || fresh[0].Progress.TotalBytes != 700 {
+		t.Errorf("usageCall=%d total=%d, want 2 calls and 700", cl.usageCall, fresh[0].Progress.TotalBytes)
+	}
+}

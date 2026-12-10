@@ -13,7 +13,7 @@ type PluginHealth interface {
 // ApplyPluginSetting makes a plugin follow a setting that changed: it stores the value in memory,
 // stops the plugin when its dependencies are others, and syncs its listeners and sends it its
 // configuration. A listener that cannot be bound puts the previous value back. A plugin switched off
-// loses its health items.
+// loses its health items. A plugin that asks to be kept is kept, and one that no longer asks is released.
 type ApplyPluginSetting struct {
 	values    PluginSettingValues
 	stopper   PluginStopper
@@ -45,6 +45,10 @@ func NewApplyPluginSetting(deps ApplyPluginSettingDeps) *ApplyPluginSetting {
 
 func (u *ApplyPluginSetting) Execute(ctx context.Context, pluginID, key string, value any) error {
 	previous, hadPrevious, changesDependencies := u.values.ReplaceSetting(pluginID, key, value)
+	if key == settingsdomain.HostFieldKept {
+		u.applyKeptFlag(ctx, pluginID, value)
+		return nil
+	}
 
 	if changesDependencies && key != settingsdomain.HostFieldEnabled {
 		if err := u.stopper.StopPlugin(ctx, pluginID); err != nil {
@@ -91,4 +95,15 @@ func (u *ApplyPluginSetting) dropKept(ctx context.Context, pluginID string) {
 	if u.keeper != nil {
 		u.keeper.Drop(ctx, pluginID)
 	}
+}
+
+func (u *ApplyPluginSetting) applyKeptFlag(ctx context.Context, pluginID string, value any) {
+	if u.keeper == nil {
+		return
+	}
+	if kept, isBool := value.(bool); isBool && kept {
+		u.keeper.Keep(ctx, pluginID)
+		return
+	}
+	u.keeper.Release(ctx, pluginID)
 }

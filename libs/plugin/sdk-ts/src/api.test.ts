@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createApi } from './api'
+import { createApi, NOT_STARTED } from './api'
 
 const createFetch =
   (respond: (url: string, init: RequestInit) => Response): typeof fetch =>
@@ -31,6 +31,23 @@ describe('createApi', () => {
     expect(result).toEqual({ ok: true, value: { text: 'ab' } })
   })
 
+  it('asks the host not to start the backend for a call that must not start it', async () => {
+    const headers: (string | null)[] = []
+    const api = createApi('org.example.echo', {
+      origin: 'http://host',
+      fetch: createFetch((_url, init) => {
+        headers.push(new Headers(init.headers).get('Numen-Start-Plugin'))
+        return Response.json({ code: NOT_STARTED, message: 'not running' }, { status: 503 })
+      }),
+    })
+
+    const quiet = await api.call('Echo', {}, { startsPlugin: false })
+    await api.call('Echo', {})
+
+    expect(headers).toEqual(['never', null])
+    expect(quiet).toEqual({ ok: false, error: { code: NOT_STARTED, message: 'not running' } })
+  })
+
   it('returns the code and the message of a failing method', async () => {
     const api = createApi('s', {
       origin: 'http://host',
@@ -49,7 +66,8 @@ describe('createApi', () => {
     const createScene = (answers: (() => Response)[]) => {
       let asked = 0
       const waited: number[] = []
-      const fetch = (async () => answers[Math.min(asked++, answers.length - 1)]!()) as typeof globalThis.fetch
+      const fetch = (async () =>
+        answers[Math.min(asked++, answers.length - 1)]!()) as typeof globalThis.fetch
       const wait = async (ms: number) => {
         waited.push(ms)
       }

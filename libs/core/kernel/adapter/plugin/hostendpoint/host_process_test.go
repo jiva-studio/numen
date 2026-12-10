@@ -108,3 +108,61 @@ func TestInvalidDetailReportsPreserveTheRunningDetails(t *testing.T) {
 		t.Fatalf("close: %v, details %v", err, details)
 	}
 }
+
+type keptProcesses struct {
+	mu         sync.Mutex
+	asks       []string
+	persistent string
+}
+
+func (k *keptProcesses) KeepProcess(pluginID string, keep bool) error {
+	if pluginID != k.persistent {
+		return plugin.ErrNotPersistent
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	answer := "release"
+	if keep {
+		answer = "keep"
+	}
+	k.asks = append(k.asks, pluginID+" "+answer)
+	return nil
+}
+
+func newKeepClient(t *testing.T, kept *keptProcesses, token string) numenv1connect.HostProcessServiceClient {
+	t.Helper()
+	callers := newCallers().asCallers()
+	callers.Processes = ProcessUseCases{Keep: kept}
+	mux := http.NewServeMux()
+	mux.Handle(numenv1connect.NewHostProcessServiceHandler(&processEndpoint{endpoint: &Endpoint{callers: callers}}))
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	return numenv1connect.NewHostProcessServiceClient(server.Client(), server.URL, connect.WithInterceptors(transport.CreateAuthInterceptor(token)))
+}
+
+// A plugin asks to keep its own backend and later stops asking: the token names the plugin.
+func TestAPluginAsksToKeepItsOwnBackend(t *testing.T) {
+	kept := &keptProcesses{persistent: "md.numen.a"}
+	client := newKeepClient(t, kept, "token-a")
+
+	for _, keep := range []bool{true, false} {
+		if _, err := client.KeepProcess(t.Context(), connect.NewRequest(&v1.KeepProcessRequest{Keep: keep})); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if !slices.Equal(kept.asks, []string{"md.numen.a keep", "md.numen.a release"}) {
+		t.Errorf("asks = %v, want keep then release of md.numen.a", kept.asks)
+	}
+}
+
+func TestAPluginWhoseBackendIsNotPersistentIsRefusedTheKeep(t *testing.T) {
+	kept := &keptProcesses{persistent: "md.numen.other"}
+	client := newKeepClient(t, kept, "token-a")
+
+	_, err := client.KeepProcess(t.Context(), connect.NewRequest(&v1.KeepProcessRequest{Keep: true}))
+
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("keep = %v, want FAILED_PRECONDITION", err)
+	}
+}

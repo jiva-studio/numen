@@ -147,6 +147,9 @@ func (e *Events) listDeclaringPlugins(event string, types []domain.FileType, isF
 	defer release()
 	var declaring []manifest.DiscoveredPlugin
 	for _, p := range v.enabled() {
+		if p.Manifest.Backend.IsPersistent() && !v.isKept(p.Manifest.ID) {
+			continue
+		}
 		if len(p.Manifest.ActivationEvents.ListMatching(event, types, isFiltered)) > 0 {
 			declaring = append(declaring, p)
 		}
