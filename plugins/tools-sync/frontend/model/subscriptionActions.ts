@@ -19,10 +19,6 @@ export interface SubscriptionActionsOptions {
   readonly openExternal: PluginIdentity['openExternal']
 }
 
-/**
- * A call that the server allows by an action of the account and that answers with the subscription, such as the
- * release of a linked subscription or the resumption of a canceled one; one runs at a time, and none while a plan change waits.
- */
 function createAccountCall(
   options: SubscriptionActionsOptions,
   problem: Ref<string>,
