@@ -13,6 +13,10 @@ import (
 type subscriptionClient interface {
 	GetSubscription(ctx context.Context) (syncprotocol.Subscription, error)
 	ListPlans(ctx context.Context) ([]syncprotocol.Plan, error)
+	subscriptionChanges
+}
+
+type subscriptionChanges interface {
 	ChangePlan(ctx context.Context, plan, requestID string) (syncprotocol.Subscription, error)
 	LinkSubscription(ctx context.Context, licenseKey string) (syncprotocol.Subscription, error)
 	UnlinkSubscription(ctx context.Context, requestID string) (syncprotocol.Subscription, error)

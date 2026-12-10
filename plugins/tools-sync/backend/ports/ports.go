@@ -177,6 +177,11 @@ type Jitter interface {
 type Subscriptions interface {
 	GetSubscription(ctx context.Context) (subscription.State, error)
 	ListPlans(ctx context.Context) ([]subscription.Plan, error)
+	SubscriptionChanges
+}
+
+// SubscriptionChanges are the changes of the subscription of the account, each answered with the subscription after it.
+type SubscriptionChanges interface {
 	ChangePlan(ctx context.Context, plan, requestID string) (subscription.State, error)
 	LinkSubscription(ctx context.Context, licenseKey string) (subscription.State, error)
 	UnlinkSubscription(ctx context.Context, requestID string) (subscription.State, error)
