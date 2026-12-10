@@ -1,6 +1,6 @@
 module github.com/jiva-studio/numen/apps/desktop
 
-go 1.26.11
+go 1.26.12
 
 require (
 	connectrpc.com/connect v1.21.1

@@ -1,6 +1,6 @@
 module github.com/jiva-studio/numen/libs/shared/onnx
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/ebitengine/purego v0.11.3

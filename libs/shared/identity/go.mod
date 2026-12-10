@@ -1,6 +1,6 @@
 module github.com/jiva-studio/numen/libs/shared/identity
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/jiva-studio/numen/libs/shared/netaddr v0.0.0

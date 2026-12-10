@@ -1,6 +1,6 @@
 module github.com/jiva-studio/numen/tools/checks/structure/go
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/jiva-studio/numen/libs/plugin/catalog v0.0.0

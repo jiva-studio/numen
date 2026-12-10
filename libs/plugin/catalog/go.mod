@@ -1,6 +1,6 @@
 module github.com/jiva-studio/numen/libs/plugin/catalog
 
-go 1.26.11
+go 1.26.12
 
 require (
 	cel.dev/cel-go v0.32.0
