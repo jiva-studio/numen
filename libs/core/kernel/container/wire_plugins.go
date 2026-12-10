@@ -1,9 +1,6 @@
 package container
 
 import (
-	"context"
-	"time"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/searchwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
@@ -88,18 +85,6 @@ type PluginWatch struct {
 	contenttypeport.ContentTypeTable
 }
 
-type presenceLifecycle struct {
-	pluginLifecycle
-	stopPresence func()
-}
-
-func (l presenceLifecycle) TeardownAll(ctx context.Context, gracePeriod time.Duration) error {
-	if l.stopPresence != nil {
-		l.stopPresence()
-	}
-	return l.pluginLifecycle.TeardownAll(ctx, gracePeriod)
-}
-
 // pluginViews are the parts of the host that the settings take as they are, and that stay unset where the host runs
 // nothing: the settings then accept every plugin value and list no plugin, and no connection type exists. Follow returns the
 // subscription to the setting changes that the host follows, or none.
@@ -154,9 +139,9 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 	types := plugin.NewConnectionTypes(management.Registry)
 	detection := providerbridge.NewDetection(types, providerbridge.NewQuestionSource(management.Activation), roles.Clock)
 	management.Activation.SetOnStart(detection.DetectInBackground)
-	lifecycle := pluginLifecycle(plugin.NewLifecycle(management.Teardown, management.Keeper))
+	var stopPresence func()
 	if roles.Presence != nil {
-		lifecycle = presenceLifecycle{pluginLifecycle: lifecycle, stopPresence: roles.Presence.Close}
+		stopPresence = roles.Presence.Close
 	}
 	exec := &PluginExecution{
 		Runtime: pluginRuntime{
@@ -172,7 +157,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 			ConfigWatcher:      management.Config,
 		},
 		Watch: PluginWatch{
-			pluginLifecycle:    lifecycle,
+			pluginLifecycle:    plugin.NewLifecycle(management.Teardown, management.Keeper, stopPresence),
 			dependencyReporter: roles.Services,
 			ContentTypeTable:   management.ContentTypes,
 		},

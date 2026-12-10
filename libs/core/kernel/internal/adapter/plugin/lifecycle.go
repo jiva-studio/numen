@@ -15,16 +15,22 @@ type pluginKeeper interface {
 
 // Lifecycle stops the plugins when the host shuts down and starts the ones that stay running.
 type Lifecycle struct {
-	teardown pluginTeardown
-	keeper   pluginKeeper
+	teardown   pluginTeardown
+	keeper     pluginKeeper
+	beforeStop []func()
 }
 
-func NewLifecycle(teardown pluginTeardown, keeper pluginKeeper) Lifecycle {
-	return Lifecycle{teardown: teardown, keeper: keeper}
+func NewLifecycle(teardown pluginTeardown, keeper pluginKeeper, beforeStop ...func()) Lifecycle {
+	return Lifecycle{teardown: teardown, keeper: keeper, beforeStop: beforeStop}
 }
 
-// TeardownAll stops every plugin within the grace period.
+// TeardownAll stops pre-shutdown hooks and every plugin within the grace period.
 func (l Lifecycle) TeardownAll(ctx context.Context, gracePeriod time.Duration) error {
+	for _, stop := range l.beforeStop {
+		if stop != nil {
+			stop()
+		}
+	}
 	return l.teardown.TeardownAll(ctx, gracePeriod)
 }
 
