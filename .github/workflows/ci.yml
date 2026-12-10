@@ -217,7 +217,7 @@ jobs:
       - id: keys
         env:
           KEYS: ${{ needs.ci.outputs.keys }}
-          AREAS: code mutation_tool narrative references staging workflows docs e2e desktop_fe mobile_fe ui atomicfile core desktop mobile protocol sdk_go plugin_dirs plugin_stories plugin_versions
+          AREAS: code mutation_tool narrative references staging workflows docs e2e desktop_fe mobile_fe ui atomicfile core structure desktop mobile protocol sdk_go plugin_dirs plugin_stories plugin_versions
         run: |
           touch "$RUNNER_TEMP/passed"
           for area in $AREAS; do
@@ -303,6 +303,12 @@ jobs:
         with:
           path: ${{ runner.temp }}/passed
           key: ${{ steps.keys.outputs.core }}
+
+      - if: steps.keys.outputs.structure != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/passed
+          key: ${{ steps.keys.outputs.structure }}
 
       - if: steps.keys.outputs.desktop != ''
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
