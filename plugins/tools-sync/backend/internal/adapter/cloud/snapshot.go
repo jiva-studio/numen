@@ -17,8 +17,8 @@ const snapshotLife = 30 * time.Second
 // While the stream of hints is open an answer is kept until the stream names a change of it; without the stream it is
 // kept for snapshotLife. A write of this device drops what it changes, since the server does not hint a change back to
 // the session that made it. A read keeps its answer only when no drop came while it ran. A changed catalog is read only
-// after the last kept version, since the log only grows. A read under ports.WithFreshReads goes to the server and
-// keeps its answer for the passes.
+// after the last kept version, since the log only grows; a hint that a vault was deleted drops the kept catalog. A read
+// under ports.WithFreshReads goes to the server, for the whole catalog, and keeps its answer for the passes.
 type Snapshot struct {
 	mu           sync.Mutex
 	now          func() time.Time
@@ -110,6 +110,9 @@ func (s *Snapshot) ApplyAccount(hint ports.AccountHint) {
 	}
 	if hint.ChainLength > 0 {
 		drop(&s.chain)
+	}
+	if hint.IsUsageChanged {
+		drop(&s.catalog)
 	}
 	if hint.IsEntitlementChanged || hint.IsUsageChanged {
 		drop(&s.subscription)
@@ -211,6 +214,9 @@ func (s *Snapshot) readCatalog(ctx context.Context, fetch func(ctx context.Conte
 	}
 	kept, generation := s.catalog.value, s.catalog.generation
 	s.mu.Unlock()
+	if ports.IsFreshAsked(ctx) {
+		kept = nil
+	}
 	since := getCatalogVersion(kept)
 	fresh, err := fetch(ctx, since)
 	if err != nil {

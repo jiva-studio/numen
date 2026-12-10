@@ -189,3 +189,50 @@ func TestSnapshot_ReadsTheServerForAReadThePersonAskedForAndKeepsItsAnswer(t *te
 		t.Errorf("reads = %d, asked %q, kept %q; want 2 reads and the asked answer kept for the passes", server.reads, asked, kept)
 	}
 }
+
+func TestSnapshot_ReadsTheWholeCatalogAfterAHintThatAVaultWasDeleted(t *testing.T) {
+	t.Parallel()
+	clock := &snapshotClock{now: time.Date(2026, time.December, 9, 12, 0, 0, 0, time.UTC)}
+	snapshot := NewSnapshot(clock.Now)
+	snapshot.OpenStream()
+	server := catalogOf(1, 2)
+	var since []uint64
+	fetch := func(_ context.Context, after uint64) ([]*syncv1.CatalogEntry, error) {
+		since = append(since, after)
+		return slices.DeleteFunc(slices.Clone(server), func(entry *syncv1.CatalogEntry) bool { return entry.GetVersion() <= after }), nil
+	}
+
+	mustReadCatalog(t, snapshot, fetch)
+	server = nil
+	snapshot.ApplyAccount(ports.AccountHint{IsUsageChanged: true})
+	got := mustReadCatalog(t, snapshot, fetch)
+
+	if len(got) != 0 || !slices.Equal(since, []uint64{0, 0}) {
+		t.Errorf("catalog = %v after reads after %v, want the empty catalog of the server read whole", versionsOf(got), since)
+	}
+}
+
+func TestSnapshot_ReadsTheWholeCatalogForAReadThePersonAskedFor(t *testing.T) {
+	t.Parallel()
+	clock := &snapshotClock{now: time.Date(2026, time.December, 9, 12, 0, 0, 0, time.UTC)}
+	snapshot := NewSnapshot(clock.Now)
+	snapshot.OpenStream()
+	server := catalogOf(1, 2)
+	var since []uint64
+	fetch := func(_ context.Context, after uint64) ([]*syncv1.CatalogEntry, error) {
+		since = append(since, after)
+		return slices.DeleteFunc(slices.Clone(server), func(entry *syncv1.CatalogEntry) bool { return entry.GetVersion() <= after }), nil
+	}
+
+	mustReadCatalog(t, snapshot, fetch)
+	server = nil
+	asked, err := snapshot.readCatalog(ports.WithFreshReads(t.Context()), fetch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := mustReadCatalog(t, snapshot, fetch)
+
+	if len(asked) != 0 || len(kept) != 0 || !slices.Equal(since, []uint64{0, 0}) {
+		t.Errorf("asked %v, kept %v after reads after %v; want the empty catalog of the server read whole and kept", versionsOf(asked), versionsOf(kept), since)
+	}
+}
