@@ -20,3 +20,8 @@ type FolderState struct {
 
 // DefaultFolderName is the name of the folder of a new vault whose name leaves nothing a folder can be named.
 const DefaultFolderName = "Vault"
+
+// RemoteListRefusedError is the reason the provider gives for not listing its remote vaults, in words the person reads.
+type RemoteListRefusedError struct{ Reason string }
+
+func (e RemoteListRefusedError) Error() string { return e.Reason }

@@ -13,7 +13,10 @@ import type { StepGroup } from '@/shared/model/command'
 
 export type { StepRow } from '@/shared/model/command'
 
-/** What the commands ask of the application before anything is chosen. */
+/**
+ * What the commands ask of the application before anything is chosen. The `problem` of the cloud vaults is the reason
+ * the provider gave for not listing them, empty when it did not refuse.
+ */
 export interface CommandsDeps {
   /** The names in the vault that match. */
   searchNames(query: string, limit: number, signal?: AbortSignal): Promise<readonly NameMatch[]>
@@ -21,6 +24,7 @@ export interface CommandsDeps {
   listVaults(): Promise<VaultList>
   readonly cloudVaults?: {
     readonly list: Readonly<Ref<readonly CloudVault[]>>
+    readonly problem: Readonly<Ref<string>>
     refresh(): Promise<void>
   }
 }

@@ -27,6 +27,7 @@ export function usePaletteView(session: PaletteSession) {
     known: state.results.known,
     showing: state.results.showing,
     getCloudVaults: () => deps.core.cloudVaults?.list.value ?? [],
+    getCloudProblem: () => deps.core.cloudVaults?.problem.value ?? '',
     isWorking: state.results.isWorking,
     failureMessage: state.results.failureMessage,
     getStepTitle: steps.naming.getStepTitle,
