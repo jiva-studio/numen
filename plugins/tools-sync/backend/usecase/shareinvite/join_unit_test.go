@@ -287,6 +287,7 @@ func TestWatchJoin_LoopRetriesAndTermination(t *testing.T) {
 
 		// ErrLinkBusy AFTER channel bind -> retries via Clock.Wait instead of PhaseUsed.
 		env3 := newUnitEnv(reader)
+		env3.deps.Random = bytes.NewReader(make([]byte, 64))
 		calls3 := 0
 		env3.relay.waitFn = func(_ context.Context, _ []byte, _ relay.Side, _ uint32, _ time.Duration) (relay.Messages, error) {
 			calls3++
@@ -297,7 +298,7 @@ func TestWatchJoin_LoopRetriesAndTermination(t *testing.T) {
 		}
 		m3 := &join{id: channelID[:], invitation: domainshare.LinkInvitation{ExpiresAt: env3.clock.now.Add(time.Hour)}, channel: hs.scannerCh, phase: PhaseWaiting}
 		NewJoin(env3.deps, env3.hub).watch(t.Context(), m3)
-		if m3.phase != PhaseExpired || len(env3.clock.waits) != 1 || env3.clock.waits[0] != retryAfter {
+		if m3.phase != PhaseExpired || len(env3.clock.waits) != 1 || env3.clock.waits[0] != firstWait {
 			t.Fatalf("ErrLinkBusy bound: phase=%s waits=%v", m3.phase, env3.clock.waits)
 		}
 

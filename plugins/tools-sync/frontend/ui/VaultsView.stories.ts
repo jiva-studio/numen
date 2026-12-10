@@ -19,6 +19,7 @@ const work: Vault = {
   conflictCount: 0,
   remoteId: 'aa11',
   ...NO_TRANSFER,
+  problem: '',
 }
 
 const home: Vault = {
@@ -38,6 +39,7 @@ const plain: Vault = {
   conflictCount: 0,
   remoteId: '',
   ...NO_TRANSFER,
+  problem: '',
 }
 
 const cloud: RemoteVault[] = [

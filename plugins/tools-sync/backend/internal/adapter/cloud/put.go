@@ -2,9 +2,11 @@ package cloud
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"time"
 
+	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 )
 
@@ -38,7 +40,11 @@ func isTransient(ctx context.Context, err error) bool {
 	if storageError, isStorage := errors.AsType[transfer.StorageError](err); isStorage {
 		return storageError.IsTransient()
 	}
-	return true
+	return !isRefusedForGood(err)
+}
+
+func isRefusedForGood(err error) bool {
+	return errors.Is(err, syncclient.ErrBlobAddress) || errors.As(err, new(*tls.CertificateVerificationError))
 }
 
 func readExpiry(unixSeconds int64) time.Time {

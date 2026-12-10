@@ -412,6 +412,7 @@ func TestWatchOfferStopsOnExitConditions(t *testing.T) {
 		}
 
 		envRetry := newUnitEnv(owner)
+		envRetry.deps.Random = bytes.NewReader(make([]byte, 64))
 		calls := 0
 		envRetry.relay.waitFn = func(_ context.Context, _ []byte, _ relay.Side, _ uint32, _ time.Duration) (relay.Messages, error) {
 			calls++
@@ -423,8 +424,8 @@ func TestWatchOfferStopsOnExitConditions(t *testing.T) {
 		oRetry := &offer{id: channelID[:], expiresAt: envRetry.clock.now.Add(time.Hour)}
 		envRetry.hub.offers[key] = oRetry
 		newOffers(envRetry.deps, envRetry.hub).watch(t.Context(), oRetry)
-		if len(envRetry.relay.waitCalls) != 2 || len(envRetry.clock.waits) != 1 || envRetry.clock.waits[0] != retryAfter {
-			t.Fatalf("retry calls = (wait:%d, sleeps:%v), want (2, [%v])", len(envRetry.relay.waitCalls), envRetry.clock.waits, retryAfter)
+		if len(envRetry.relay.waitCalls) != 2 || len(envRetry.clock.waits) != 1 || envRetry.clock.waits[0] != firstWait {
+			t.Fatalf("retry calls = (wait:%d, sleeps:%v), want (2, [%v])", len(envRetry.relay.waitCalls), envRetry.clock.waits, firstWait)
 		}
 
 		envWaitFail := newUnitEnv(owner)
@@ -638,3 +639,71 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 		}
 	})
 }
+
+func failRelayAndStopAtFourthWait(env *unitEnv) {
+	env.deps.Random = bytes.NewReader(make([]byte, 64))
+	env.relay.waitFn = func(context.Context, []byte, relay.Side, uint32, time.Duration) (relay.Messages, error) {
+		return relay.Messages{}, errors.New("the relay is away")
+	}
+	waits := 0
+	env.clock.waitFn = func(context.Context, time.Duration) error {
+		if waits++; waits == 4 {
+			return context.Canceled
+		}
+		return nil
+	}
+}
+
+func checkWaitsGrow(t *testing.T, waits []time.Duration) {
+	t.Helper()
+	if len(waits) < 2 {
+		t.Fatalf("waits = %v, want more than one", waits)
+	}
+	for i := 1; i < len(waits); i++ {
+		if waits[i] <= waits[i-1] {
+			t.Fatalf("waits = %v, want each longer than the one before", waits)
+		}
+	}
+}
+
+func TestOffers_Watch_RelayFailsInARow_WaitsLongerEachTime(t *testing.T) {
+	t.Parallel()
+	env := newUnitEnv(newUnitPerson(t))
+	failRelayAndStopAtFourthWait(env)
+	o := &offer{id: bytes.Repeat([]byte{7}, idSize), expiresAt: env.clock.now.Add(time.Hour)}
+	env.hub.offers[hex.EncodeToString(o.id)] = o
+
+	newOffers(env.deps, env.hub).watch(t.Context(), o)
+
+	checkWaitsGrow(t, env.clock.waits)
+}
+
+func TestJoin_Watch_RelayFailsInARow_WaitsLongerEachTime(t *testing.T) {
+	t.Parallel()
+	env := newUnitEnv(newUnitPerson(t))
+	failRelayAndStopAtFourthWait(env)
+	mine := &join{id: bytes.Repeat([]byte{8}, idSize), invitation: domainshare.LinkInvitation{ExpiresAt: env.clock.now.Add(time.Hour)}, phase: PhaseConnecting}
+
+	NewJoin(env.deps, env.hub).watch(t.Context(), mine)
+
+	checkWaitsGrow(t, env.clock.waits)
+}
+
+func TestOffers_Watch_ServerNamesAWait_WaitsIt(t *testing.T) {
+	t.Parallel()
+	env := newUnitEnv(newUnitPerson(t))
+	env.relay.waitFn = func(context.Context, []byte, relay.Side, uint32, time.Duration) (relay.Messages, error) {
+		return relay.Messages{}, session.RateLimitedError{RetryAfter: time.Minute, Cause: errors.New("too many link calls")}
+	}
+	env.clock.waitFn = func(context.Context, time.Duration) error { return context.Canceled }
+	o := &offer{id: bytes.Repeat([]byte{9}, idSize), expiresAt: env.clock.now.Add(time.Hour)}
+	env.hub.offers[hex.EncodeToString(o.id)] = o
+
+	newOffers(env.deps, env.hub).watch(t.Context(), o)
+
+	if len(env.clock.waits) != 1 || env.clock.waits[0] != time.Minute {
+		t.Errorf("waits = %v, want the minute the server named", env.clock.waits)
+	}
+}
+
+const firstWait = 500 * time.Millisecond

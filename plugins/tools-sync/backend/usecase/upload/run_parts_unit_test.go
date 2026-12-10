@@ -77,7 +77,12 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 		cipher := &fakeBlobEncoder{
 			sealer: &fakeStoredBlob{
 				storedSize: note.BigFileLimit + 1,
-				readFn: func(p []byte, _ int64, _ io.ReaderAt) (int, error) {
+				readFn: func(p []byte, offset int64, plain io.ReaderAt) (int, error) {
+					if offset == 0 {
+						if _, err := plain.ReadAt(make([]byte, len(stored)), 0); err != nil {
+							return 0, err
+						}
+					}
 					for i := range p {
 						p[i] = 0x5a
 					}
@@ -132,8 +137,8 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 		uploads.putErr = nil
 		r.plain.read = func(start, length int64) (host.ByteRange, error) {
 			b := slices.Clone(stored[start:min(start+length, int64(len(stored)))])
-			if start == 0 {
-				b[0]++
+			if at := int64(150); start <= at && at < start+int64(len(b)) {
+				b[at-start]++
 			}
 			return host.ByteRange{Content: b, Stat: stat}, nil
 		}
@@ -225,6 +230,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 			SealedKey:       sealedKey,
 			PartsDone:       2,
 			StoredHashState: slices.Clone(stored[:200]),
+			Plain:           transfer.PlainProgress{HashState: slices.Clone(stored[:200]), Hashed: 200, TailHash: nil},
 		}}
 		uploads.resumeOut = transfer.Upload{Vault: remote, Blob: []byte("blob-resumed"), Done: []int{1, 2}}
 

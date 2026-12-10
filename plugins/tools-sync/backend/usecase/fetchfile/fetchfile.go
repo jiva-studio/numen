@@ -42,10 +42,15 @@ type Deps struct {
 // folder when the vault refuses the file, and a pass keeps them while the file is listed as absent.
 type FetchFile struct {
 	fill     Filler
+	slots    chan struct{}
 	mu       sync.Mutex
 	running  map[string]*download
 	isClosed bool
 }
+
+// fillsAtOnce is how many files come down at once. A file of up to 64 MiB is held whole in memory while it is opened,
+// so the taps on many absent files wait for their turn instead of filling the memory.
+const fillsAtOnce = 4
 
 type download struct {
 	done     chan struct{}
@@ -72,7 +77,7 @@ func (u *FetchFile) GetProgress(vault domain.VaultID, path string) (ports.FetchP
 
 // NewFetchFile returns the use case over the dependencies.
 func NewFetchFile(deps Deps) *FetchFile {
-	return &FetchFile{fill: deps.Fill, mu: sync.Mutex{}, running: map[string]*download{}, isClosed: false}
+	return &FetchFile{fill: deps.Fill, slots: make(chan struct{}, fillsAtOnce), mu: sync.Mutex{}, running: map[string]*download{}, isClosed: false}
 }
 
 // Execute downloads the file at path. Two calls for one path share one download, and each returns its result. The
@@ -139,12 +144,22 @@ func (u *FetchFile) Close() {
 }
 
 func (u *FetchFile) finish(ctx context.Context, key string, own *download, id domain.VaultID, path string) {
-	own.err = u.fill.Execute(ctx, own.progress, id, path)
+	own.err = u.fillInTurn(ctx, own, id, path)
 	u.mu.Lock()
 	delete(u.running, key)
 	u.mu.Unlock()
 	own.cancel()
 	close(own.done)
+}
+
+func (u *FetchFile) fillInTurn(ctx context.Context, own *download, id domain.VaultID, path string) error {
+	select {
+	case u.slots <- struct{}{}:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	defer func() { <-u.slots }()
+	return u.fill.Execute(ctx, own.progress, id, path)
 }
 
 func (u *FetchFile) leave(own *download) {

@@ -175,6 +175,10 @@ func TestSplitWords(t *testing.T) {
 }
 
 func TestStemAndSameWord(t *testing.T) {
+	r, err := readRestater()
+	if err != nil {
+		t.Fatal(err)
+	}
 	stems := []struct {
 		in, want string
 	}{
@@ -190,29 +194,29 @@ func TestStemAndSameWord(t *testing.T) {
 		{"status", "status"},
 	}
 	for _, c := range stems {
-		if got := getStem(c.in); got != c.want {
+		if got := r.getStem(c.in); got != c.want {
 			t.Fatalf("getStem(%q) = %q, want %q", c.in, got, c.want)
 		}
 	}
-	if isSameWord("win", "window") || isSameWord("window", "win") {
+	if r.isSameWord("win", "window") || r.isSameWord("window", "win") {
 		t.Fatal("words shorter than minPrefixLength must not prefix-match")
 	}
-	if !isSameWord("wind", "window") || !isSameWord("window", "wind") {
+	if !r.isSameWord("wind", "window") || !r.isSameWord("window", "wind") {
 		t.Fatal("words of minPrefixLength must prefix-match in both directions")
 	}
-	if matched, total, ok := isRestating("", []string{"open"}); matched != 0 || total != 0 || ok {
+	if matched, total, ok := r.isRestating("", []string{"open"}); matched != 0 || total != 0 || ok {
 		t.Fatalf("isRestating empty = (%d, %d, %v), want (0, 0, false)", matched, total, ok)
 	}
-	if matched, total := countRestatement("window", []string{"window", "windowsession"}); matched != 1 || total != 1 {
+	if matched, total := r.countRestatement("window", []string{"window", "windowsession"}); matched != 1 || total != 1 {
 		t.Fatalf("restatement = (%d, %d), want (1, 1)", matched, total)
 	}
-	if got := getStem("class"); got != "class" {
+	if got := r.getStem("class"); got != "class" {
 		t.Fatalf("getStem(class) = %q, want class", got)
 	}
-	if matched, total, ok := isRestating("alpha beta gamma delta extra", []string{"alpha", "beta", "gamma", "delta"}); matched != 4 || total != 5 || !ok {
+	if matched, total, ok := r.isRestating("alpha beta gamma delta extra", []string{"alpha", "beta", "gamma", "delta"}); matched != 4 || total != 5 || !ok {
 		t.Fatalf("isRestating 80%% = (%d, %d, %v), want (4, 5, true)", matched, total, ok)
 	}
-	if matched, total, ok := isRestating("alpha beta gamma extra other", []string{"alpha", "beta", "gamma", "delta"}); matched != 3 || total != 5 || ok {
+	if matched, total, ok := r.isRestating("alpha beta gamma extra other", []string{"alpha", "beta", "gamma", "delta"}); matched != 3 || total != 5 || ok {
 		t.Fatalf("isRestating 60%% = (%d, %d, %v), want (3, 5, false)", matched, total, ok)
 	}
 }

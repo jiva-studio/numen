@@ -10,7 +10,9 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
@@ -63,6 +65,23 @@ func TestFetchFile_ProducesNoChangeForThePassToSend(t *testing.T) {
 	after := w.Phone.ReadChanges(t, w.Phone.GetRemoteID(t, synctest.PhoneVault))
 	if len(after) != before {
 		t.Errorf("the server holds %d revisions after the pass, want the %d it held: a fill is no change", len(after), before)
+	}
+}
+
+func TestFetchFile_ReadsNoChangesOfTheVault(t *testing.T) {
+	w := synctest.NewPhoneWorld(t)
+	want := w.WriteGuide(t, guidePath)
+	before := w.Server.CountCalls(syncv1connect.RevisionServiceGetChangesProcedure)
+
+	if err := w.Fetch(t.Context(), guidePath); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := w.Server.CountCalls(syncv1connect.RevisionServiceGetChangesProcedure) - before; got != 0 {
+		t.Errorf("the fetch read %d pages of changes, want none: the pull that listed the file kept its head", got)
+	}
+	if got, ok := w.Phone.ReadNote(synctest.PhoneVault, guidePath); !ok || got != want {
+		t.Errorf("file of %d bytes (there: %v), want the 5 MiB of the computer", len(got), ok)
 	}
 }
 
@@ -251,11 +270,29 @@ func TestFetchFile_PlacesAFileSealedAtALaterEpochOfTheVault(t *testing.T) {
 	}
 }
 
-func TestFetchFile_RefusesAHeadWithABadSignature(t *testing.T) {
+type goneBlobs struct {
+	ports.BlobReader
+	mu   sync.Mutex
+	gone int
+}
+
+func (g *goneBlobs) OpenBlob(ctx context.Context, vault, blob []byte, from int64) (io.ReadCloser, error) {
+	g.mu.Lock()
+	isGone := g.gone > 0
+	g.gone--
+	g.mu.Unlock()
+	if isGone {
+		return nil, transfer.ErrBlobMissing
+	}
+	return g.BlobReader.OpenBlob(ctx, vault, blob, from)
+}
+
+func TestFetchFile_BlobOfTheRecordMissing_RefusesAHeadOfTheServerWithABadSignature(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	w.WriteGuide(t, guidePath)
 	deps := w.Phone.FetchDeps()
 	deps.Revisions = cloud.NewRevisions(synctest.ForgedSignatures{Revisions: w.Phone.Cloud})
+	deps.Blobs = &goneBlobs{BlobReader: deps.Blobs, mu: sync.Mutex{}, gone: 1}
 
 	err := deps.NewFetchFile().Execute(t.Context(), synctest.PhoneVault, guidePath)
 
@@ -264,6 +301,25 @@ func TestFetchFile_RefusesAHeadWithABadSignature(t *testing.T) {
 	}
 	if _, ok := w.Phone.ReadNote(synctest.PhoneVault, guidePath); ok {
 		t.Error("a file was placed from a revision with a bad signature")
+	}
+}
+
+func TestFetchFile_BlobOfTheRecordMissing_UsesTheHeadOfTheServer(t *testing.T) {
+	w := synctest.NewPhoneWorld(t)
+	want := w.WriteGuide(t, guidePath)
+	deps := w.Phone.FetchDeps()
+	deps.Blobs = &goneBlobs{BlobReader: deps.Blobs, mu: sync.Mutex{}, gone: 1}
+	before := w.Server.CountCalls(syncv1connect.RevisionServiceGetChangesProcedure)
+
+	if err := deps.NewFetchFile().Execute(t.Context(), synctest.PhoneVault, guidePath); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := w.Server.CountCalls(syncv1connect.RevisionServiceGetChangesProcedure) - before; got == 0 {
+		t.Error("the fetch did not ask the server for the head after the blob of the record was gone")
+	}
+	if got, ok := w.Phone.ReadNote(synctest.PhoneVault, guidePath); !ok || got != want {
+		t.Errorf("file of %d bytes (there: %v), want the 5 MiB of the computer", len(got), ok)
 	}
 }
 

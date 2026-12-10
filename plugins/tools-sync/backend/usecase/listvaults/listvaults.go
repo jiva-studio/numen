@@ -38,7 +38,8 @@ type PausedRemovals struct {
 	Direction transfer.Direction
 }
 
-// Vault is a vault of the installation with its state. LastSyncedAt is zero when it never synced.
+// Vault is a vault of the installation with its state. LastSyncedAt is zero when it never synced. Problem is why the
+// state of the vault could not be read; empty when it was read.
 type Vault struct {
 	ID       domain.VaultID
 	Name     string
@@ -48,6 +49,7 @@ type Vault struct {
 	Paused   *PausedRemovals
 	Status   ports.Status
 	Progress transfer.Progress
+	Problem  string
 }
 
 // Deps are what the list reads. Pending, Downloads, Uploads and Transfers may be nil.
@@ -70,7 +72,8 @@ type ListVaults struct{ deps Deps }
 func NewListVaults(deps Deps) *ListVaults { return &ListVaults{deps: deps} }
 
 // Execute returns the vaults ordered by name, then by id. Of vaults linked to one synced vault only the first is
-// connected and the others are copies. A vault whose key this identity cannot open is not connected.
+// connected and the others are copies. A vault whose key this identity cannot open is not connected. A vault whose
+// state cannot be read is listed with the problem, and the others as they are.
 func (u *ListVaults) Execute(ctx context.Context) ([]Vault, error) {
 	vaults, err := u.deps.Host.GetVaults(ctx)
 	if err != nil {
@@ -84,7 +87,10 @@ func (u *ListVaults) Execute(ctx context.Context) ([]Vault, error) {
 	for _, vault := range vaults {
 		one, err := u.getVault(ctx, vault, holders)
 		if err != nil {
-			return nil, err
+			if ctx.Err() != nil {
+				return nil, err
+			}
+			one.Problem = err.Error()
 		}
 		listed = append(listed, one)
 	}
@@ -95,7 +101,7 @@ func (u *ListVaults) getVault(ctx context.Context, vault domain.Vault, holders m
 	one := Vault{
 		ID: vault.ID, Name: vault.Name, Path: vault.Path, State: StateNotConnected, RemoteID: "", Paused: nil,
 		Status:   ports.Status{LastSyncedAt: time.Time{}, ConflictCount: 0},
-		Progress: transfer.NewProgress(nil, nil, nil, false),
+		Progress: transfer.NewProgress(nil, nil, nil, false), Problem: "",
 	}
 	link, err := u.deps.Links.ReadLink(ctx, vault.ID)
 	if errors.Is(err, vaultlink.ErrNotConnected) {

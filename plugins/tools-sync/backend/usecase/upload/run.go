@@ -18,7 +18,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-const uploadVersion = 1
+const uploadVersion = 2
 
 const keyContext = "numen-sync/upload-key/v1"
 
@@ -95,7 +95,7 @@ type session struct {
 	key    [32]byte
 	sealer ports.StoredBlob
 	hasher ports.Digest
-	source io.ReaderAt
+	plain  *plainSource
 }
 
 func (r *run) sendParts(ctx context.Context, key [32]byte, salt [16]byte) (transfer.UploadResult, error) {
@@ -103,23 +103,11 @@ func (r *run) sendParts(ctx context.Context, key [32]byte, salt [16]byte) (trans
 	if err != nil {
 		return transfer.UploadResult{}, err
 	}
-	result, err := r.sendVerified(ctx, s)
+	result, err := r.sendRest(ctx, s)
 	if errors.Is(err, ErrFileChanged) {
 		return transfer.UploadResult{}, errors.Join(err, r.drop(ctx, s))
 	}
 	return result, err
-}
-
-func (r *run) sendVerified(ctx context.Context, s *session) (transfer.UploadResult, error) {
-	source, err := verifySource(r.plain, r.in.Stat.Size, r.in.Stat.Hash)
-	if err != nil {
-		return transfer.UploadResult{}, err
-	}
-	s.source = source
-	if err := s.restoreHash(); err != nil {
-		return transfer.UploadResult{}, err
-	}
-	return r.sendRest(ctx, s)
 }
 
 func (r *run) open(ctx context.Context, key [32]byte, salt [16]byte) (*session, error) {
@@ -160,7 +148,9 @@ func (r *run) resume(ctx context.Context, e transfer.UploadEntry) (*session, err
 	if err != nil {
 		return nil, fmt.Errorf("open the key of an upload: %w", err)
 	}
-	s := &session{up: up, entry: e, key: [32]byte(opened), sealer: nil, hasher: r.deps.Digests.Create(), source: nil}
+	s := &session{
+		up: up, entry: e, key: [32]byte(opened), sealer: nil, hasher: r.deps.Digests.Create(), plain: newPlainSource(r.plain, r.deps.Digests.Create()),
+	}
 	if s.sealer, err = r.deps.Cipher.NewSealer(s.key, [16]byte(r.in.FileID), [16]byte(e.Salt), e.PlainSize); err != nil {
 		return nil, err
 	}
@@ -200,13 +190,16 @@ func (r *run) start(ctx context.Context, entries []transfer.UploadEntry, key [32
 		FileID: r.in.FileID, Path: r.in.Path, PlainSize: r.in.Stat.Size, PlainHash: r.in.Stat.Hash, MTime: r.in.Stat.ModTime.UnixNano(),
 		ParentRev: r.in.ParentRev, BlobID: up.Blob, PartSize: up.PartSize, PartCount: up.PartCount, StoredSize: sealer.GetStoredSize(),
 		Version: uploadVersion, Salt: salt[:], SealedKey: sealed, PartsDone: 0, StoredHashState: nil,
+		Plain: transfer.PlainProgress{HashState: nil, Hashed: 0, TailHash: nil},
 	}
 	if err := r.deps.Entries.WriteUploads(ctx, r.in.Vault, append(entries, entry)); err != nil {
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer cancel()
 		return nil, errors.Join(err, r.deps.Uploads.Abort(cleanup, up))
 	}
-	return &session{up: up, entry: entry, key: key, sealer: sealer, hasher: r.deps.Digests.Create(), source: nil}, nil
+	return &session{
+		up: up, entry: entry, key: key, sealer: sealer, hasher: r.deps.Digests.Create(), plain: newPlainSource(r.plain, r.deps.Digests.Create()),
+	}, nil
 }
 
 func (s *session) restoreHash() error {
@@ -234,7 +227,7 @@ func (s *session) unmarshalHash() error {
 	if err := s.hasher.Restore(s.entry.StoredHashState); err != nil {
 		return fmt.Errorf("restore the hash of the stored bytes: %w", err)
 	}
-	return nil
+	return s.plain.restore(s.entry.Plain)
 }
 
 func (s *session) getPartLength(number int) int64 {
@@ -242,7 +235,7 @@ func (s *session) getPartLength(number int) int64 {
 }
 
 func (s *session) readPart(number int, buffer []byte) ([]byte, error) {
-	if _, err := s.sealer.ReadStoredAt(buffer, int64(number-1)*s.up.PartSize, s.source); err != nil && !errors.Is(err, io.EOF) {
+	if _, err := s.sealer.ReadStoredAt(buffer, int64(number-1)*s.up.PartSize, s.plain); err != nil && !errors.Is(err, io.EOF) {
 		return nil, err
 	}
 	if _, err := s.hasher.Write(buffer); err != nil {
@@ -252,9 +245,15 @@ func (s *session) readPart(number int, buffer []byte) ([]byte, error) {
 }
 
 func (r *run) sendRest(ctx context.Context, s *session) (transfer.UploadResult, error) {
+	if err := s.restoreHash(); err != nil {
+		return transfer.UploadResult{}, err
+	}
 	r.deps.addSentBytes(r.in.Vault, s.getPrefixLength(s.entry.PartsDone))
 	if err := newFlight(s).send(ctx, r, s); err != nil {
 		return transfer.UploadResult{}, err
+	}
+	if !s.plain.isWhole(r.in.Stat.Size, r.in.Stat.Hash) {
+		return transfer.UploadResult{}, ErrFileChanged
 	}
 	if err := r.plain.check(); err != nil {
 		return transfer.UploadResult{}, err
@@ -269,8 +268,9 @@ func (s *session) getPrefixLength(parts int) int64 {
 	return min(int64(parts)*s.up.PartSize, s.sealer.GetStoredSize())
 }
 
-func (r *run) keep(ctx context.Context, s *session, parts int, state []byte) error {
-	s.entry.PartsDone, s.entry.StoredHashState = parts, state
+func (r *run) keep(ctx context.Context, s *session, parts int, state partState) error {
+	s.entry.PartsDone, s.entry.StoredHashState = parts, state.stored
+	s.entry.Plain = state.plain
 	entries, err := r.deps.Entries.ReadUploads(ctx, r.in.Vault)
 	if err != nil {
 		return err

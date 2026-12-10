@@ -253,8 +253,8 @@ type Upload struct {
 	Done      []int
 }
 
-// UploadEntry is an upload of a big file that is not finished, kept between runs. Its key is sealed and its hash
-// state is the state of the hash of ciphertext only.
+// UploadEntry is an upload of a big file that is not finished, kept between runs. Its key is sealed. Its hash states
+// are those of the stored and of the plain bytes of its parts done.
 type UploadEntry struct {
 	Version         int
 	FileID          []byte
@@ -271,6 +271,15 @@ type UploadEntry struct {
 	SealedKey       []byte
 	PartsDone       int
 	StoredHashState []byte
+	Plain           PlainProgress
+}
+
+// PlainProgress is how far the plain bytes of an upload are hashed: the state of the hash, the count of bytes in it
+// and the hash of the last block of them, which the next part reads again.
+type PlainProgress struct {
+	HashState []byte
+	Hashed    int64
+	TailHash  []byte
 }
 
 // DownloadEntry is a download that is not finished, kept between runs. Its hash state is the state of the hash of

@@ -181,6 +181,7 @@ export const WORDS = {
   createIdentity: 'Create identity',
   statusWaiting: 'Connecting…',
   statusProblem: 'Needs attention',
+  stateUnreadable: 'The sync state of this vault could not be read',
   lastSync: (when: string): string => `Last sync ${when}`,
   justNow: 'just now',
   minutesAgo: (count: number): string => (count === 1 ? 'a minute ago' : `${count} minutes ago`),

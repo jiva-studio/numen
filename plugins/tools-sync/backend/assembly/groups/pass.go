@@ -87,6 +87,7 @@ type Deletions struct {
 	Pending ports.PausedStore
 	Health  ports.Health
 	Clock   ports.Clock
+	Vaults  deletions.Vaults
 }
 
 // NewGuard returns the guard of removals the steps of a pass ask.
@@ -100,7 +101,7 @@ func (g Deletions) NewResolveDeletions() *deletions.ResolveDeletions {
 }
 
 func (g Deletions) getDeps() deletions.Deps {
-	return deletions.Deps{Pending: g.Pending, Health: g.Health, Clock: g.Clock}
+	return deletions.Deps{Pending: g.Pending, Health: g.Health, Clock: g.Clock, Vaults: g.Vaults}
 }
 
 // Changes is what reading the changes of a vault on this device works with. Absences keeps the files missed before

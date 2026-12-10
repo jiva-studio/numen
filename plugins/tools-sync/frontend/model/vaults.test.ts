@@ -3,6 +3,7 @@ import type { Vault, VaultsClient } from '../api/vaults'
 import { useVaults } from './vaults'
 import { ReportedError } from '@numen/plugin-sdk'
 import { NO_TRANSFER } from '../ui/testing/vaultFixture'
+import { WORDS } from '../words'
 
 const NOW = new Date('2026-11-23T12:00:00Z')
 
@@ -15,6 +16,7 @@ const createVault = (patch: Partial<Vault> = {}): Vault => ({
   conflictCount: 0,
   remoteId: '',
   ...NO_TRANSFER,
+  problem: '',
   ...patch,
 })
 
@@ -72,6 +74,30 @@ describe('useVaults', () => {
 
     expect(model.state.status.value).toBe('ready')
     expect(model.state.rows.value.map((row) => row.name)).toStrictEqual(['Synced', 'Work'])
+  })
+
+  it('shows a vault whose state could not be read with the problem, and offers it nowhere to sync', async () => {
+    const client = createClient([
+      createVault({
+        id: 'a',
+        name: 'Broken',
+        state: 'notConnected',
+        problem: 'read the link: disk I/O error',
+      }),
+      createVault({ id: 'b', name: 'Synced', state: 'connected' }),
+    ])
+    const model = createModel(client)
+
+    await model.actions.load()
+
+    const broken = model.state.rows.value.find((row) => row.name === 'Broken')
+    expect(broken).toMatchObject({
+      tone: 'alarm',
+      qualifier: WORDS.stateUnreadable,
+      facts: ['read the link: disk I/O error'],
+    })
+    expect(model.state.rows.value.find((row) => row.name === 'Synced')?.tone).toBe('ok')
+    expect(model.state.freeVaults.value.map((vault) => vault.name)).not.toContain('Broken')
   })
 
   it('says how long ago a synced vault it synced', async () => {
@@ -712,5 +738,61 @@ describe('useVaults', () => {
     expect(client.deleteCloudVault).not.toHaveBeenCalled()
     expect(client.connectVault).not.toHaveBeenCalled()
     expect(model.state.error.value).toBe('')
+  })
+})
+
+describe('an answer of the vaults given twice before the server answers', () => {
+  const holdOnce = <T>(mock: { mockImplementationOnce: (run: () => Promise<T>) => unknown }) => {
+    let answer: (value: T) => void = () => undefined
+    mock.mockImplementationOnce(
+      () =>
+        new Promise<T>((resolve) => {
+          answer = resolve
+        }),
+    )
+    return (value: T) => answer(value)
+  }
+
+  it('asks the preview of a connection once', async () => {
+    const client = createClient()
+    const answer = holdOnce(client.getConnectPreview)
+    const model = createModel(client)
+
+    const first = model.actions.connectExisting('Test', 'aa11')
+    const second = model.actions.connectExisting('Test', 'aa11')
+    answer({ differCount: 0 })
+    await Promise.all([first, second])
+
+    expect(client.getConnectPreview).toHaveBeenCalledTimes(1)
+    expect(client.connectVault).toHaveBeenCalledTimes(1)
+  })
+
+  it('connects once when the connection is confirmed twice', async () => {
+    const client = createClient()
+    client.getConnectPreview.mockResolvedValue({ differCount: 2 })
+    const model = createModel(client)
+    await model.actions.connectExisting('Test', 'aa11')
+    const answer = holdOnce(client.connectVault)
+
+    const first = model.actions.confirmConnect()
+    const again = model.actions.connectExisting('Test', 'aa11')
+    answer(undefined)
+    await Promise.all([first, again])
+
+    expect(client.connectVault).toHaveBeenCalledTimes(1)
+    expect(client.getConnectPreview).toHaveBeenCalledTimes(1)
+  })
+
+  it('answers the paused removals of a vault once', async () => {
+    const client = createClient()
+    const answer = holdOnce(client.resolveDeletions)
+    const model = createModel(client)
+
+    const first = model.actions.resolveDeletions('Test', 'p1', 'remove')
+    const second = model.actions.resolveDeletions('Test', 'p1', 'keep')
+    answer(undefined)
+    await Promise.all([first, second])
+
+    expect(client.resolveDeletions).toHaveBeenCalledTimes(1)
   })
 })

@@ -60,36 +60,28 @@ func readPayload(stream []byte) ([]byte, error) {
 	return stream[lengthPrefixSize : lengthPrefixSize+checkedint.ClampUint64ToInt(length)], nil
 }
 
-func compress(plain []byte) ([]byte, error) {
-	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="zstd encoder concurrency setting does not affect compressed output validity"
+func newZstd() (*zstd.Encoder, *zstd.Decoder, error) {
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="the concurrency of the encoder does not change its output"
 	encoder, err := zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1))
 	// gomutants:disable-next-line BRANCH_IF reason="zstd.NewWriter with nil writer and valid constant options cannot fail"
 	if err != nil {
 		// gomutants:disable-next-line RETURN_ERROR_NIL,ERRORF_WRAP reason="zstd.NewWriter with nil writer and valid constant options cannot fail"
-		return nil, fmt.Errorf("create the zstd encoder: %w", err)
+		return nil, nil, fmt.Errorf("create the zstd encoder: %w", err)
 	}
-	compressed := encoder.EncodeAll(plain, nil)
-	// gomutants:disable-next-line BRANCH_IF reason="closing a nil-backed zstd encoder cannot fail"
-	if err := encoder.Close(); err != nil {
-		// gomutants:disable-next-line RETURN_ERROR_NIL,ERRORF_WRAP reason="closing a nil-backed zstd encoder cannot fail"
-		return nil, fmt.Errorf("close the zstd encoder: %w", err)
+	decoder, err := zstd.NewReader(nil, zstd.WithDecoderMaxMemory(maxPlainSize))
+	// gomutants:disable-next-line BRANCH_IF reason="zstd.NewReader with nil reader and valid constant options cannot fail"
+	if err != nil {
+		// gomutants:disable-next-line RETURN_ERROR_NIL,ERRORF_WRAP reason="zstd.NewReader with nil reader and valid constant options cannot fail"
+		return nil, nil, fmt.Errorf("create the zstd decoder: %w", err)
 	}
-	return compressed, nil
+	return encoder, decoder, nil
 }
 
-func decompress(compressed []byte) ([]byte, error) {
+func decompress(decoder *zstd.Decoder, compressed []byte) ([]byte, error) {
 	// gomutants:disable-next-line INTEGER_DECREMENT,BRANCH_IF reason="zstd.DecodeAll on empty input also returns nil, nil"
 	if len(compressed) == 0 {
 		return nil, nil
 	}
-	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="zstd decoder concurrency setting does not affect decoded output"
-	decoder, err := zstd.NewReader(nil, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(maxPlainSize))
-	// gomutants:disable-next-line BRANCH_IF reason="zstd.NewReader with nil reader and valid constant options cannot fail"
-	if err != nil {
-		// gomutants:disable-next-line RETURN_ERROR_NIL,ERRORF_WRAP reason="zstd.NewReader with nil reader and valid constant options cannot fail"
-		return nil, fmt.Errorf("create the zstd decoder: %w", err)
-	}
-	defer decoder.Close()
 	plain, err := decoder.DecodeAll(compressed, nil)
 	if err != nil {
 		return nil, fmt.Errorf("%w: the body is not valid zstd", ErrCannotOpen)
