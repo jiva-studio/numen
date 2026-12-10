@@ -192,9 +192,9 @@ func TestProgressResponseBody_ReadAndClose(t *testing.T) {
 			},
 			closeFn: func() error { return closeErr },
 		},
-		timer:  pt,
-		ctx:    ctx,
-		cancel: cancel,
+		timer:    pt,
+		getCause: func() error { return context.Cause(ctx) },
+		cancel:   cancel,
 	}
 
 	buf := make([]byte, 4)
@@ -224,10 +224,10 @@ func TestProgressResponseBody_ReadAndClose(t *testing.T) {
 	pt2 := newProgressTimer(timers, time.Second, cancel2)
 	st2 := timers.timers[1]
 	body2 := &progressResponseBody{
-		source: stubReadCloser{closeFn: func() error { return closeErr }},
-		timer:  pt2,
-		ctx:    ctx2,
-		cancel: cancel2,
+		source:   stubReadCloser{closeFn: func() error { return closeErr }},
+		timer:    pt2,
+		getCause: func() error { return context.Cause(ctx2) },
+		cancel:   cancel2,
 	}
 	if err := body2.Close(); !errors.Is(err, closeErr) {
 		t.Errorf("Close() = %v, want %v", err, closeErr)
@@ -237,6 +237,34 @@ func TestProgressResponseBody_ReadAndClose(t *testing.T) {
 	}
 	if ctx2.Err() == nil {
 		t.Error("Close did not cancel response context")
+	}
+}
+
+func TestProgressResponseBody_PreservesCallerCancellationWhenTimerFiresLater(t *testing.T) {
+	t.Parallel()
+	timers := &spyTimers{}
+	callerCtx, callerCancel := context.WithCancel(t.Context())
+	ctx, cancel := context.WithCancelCause(callerCtx)
+	defer cancel(nil)
+
+	pt := newProgressTimer(timers, time.Second, cancel)
+	st := timers.timers[0]
+	body := &progressResponseBody{
+		source: stubReadCloser{
+			readFn: func([]byte) (int, error) {
+				return 0, context.Canceled
+			},
+		},
+		timer:    pt,
+		getCause: func() error { return context.Cause(ctx) },
+		cancel:   cancel,
+	}
+
+	callerCancel()
+	st.callback()
+
+	if _, err := body.Read(make([]byte, 4)); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Read() after caller cancel + late timer = %v, want context.Canceled", err)
 	}
 }
 

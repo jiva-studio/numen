@@ -94,11 +94,11 @@ func checkShareLogSizes(entry *syncv1.ShareLogEntry) error {
 	return checkSizes(ErrInvalidShareLogEntry, []sizedField{
 		{"share_root_id", entry.GetShareRootId(), []int{idSize}},
 		{"prev_hash", entry.GetPrevHash(), previous},
-		{"vault_id", entry.GetVaultId(), []int{0, idSize}},
+		{fieldVaultID, entry.GetVaultId(), []int{0, idSize}},
 		{"subject_root_sign_key", entry.GetSubjectRootSignKey(), []int{0, signKeySize}},
 		{"key_commitment", entry.GetKeyCommitment(), []int{0, keyCommitmentSize}},
-		{"author_device_sign_key", entry.GetAuthorDeviceSignKey(), []int{signKeySize}},
-		{"signature", entry.GetSignature(), []int{signatureSize}},
+		{fieldAuthorDeviceSignKey, entry.GetAuthorDeviceSignKey(), []int{signKeySize}},
+		{fieldSignature, entry.GetSignature(), []int{signatureSize}},
 	})
 }
 
@@ -114,29 +114,45 @@ func checkShareLogKind(entry *syncv1.ShareLogEntry) error {
 	if kind < syncv1.ShareLogKind_SHARE_LOG_KIND_CREATE || kind > syncv1.ShareLogKind_SHARE_LOG_KIND_CLOSE {
 		return fmt.Errorf("%w: kind is %d", ErrInvalidShareLogEntry, kind)
 	}
-	isCreate := kind == syncv1.ShareLogKind_SHARE_LOG_KIND_CREATE
-	isAdd := kind == syncv1.ShareLogKind_SHARE_LOG_KIND_ADD_READER
-	isRemove := kind == syncv1.ShareLogKind_SHARE_LOG_KIND_REMOVE_READER
-	startsEpoch := isRemove || kind == syncv1.ShareLogKind_SHARE_LOG_KIND_ROTATE
-	var problem string
-	switch {
-	case isCreate != (entry.GetVersion() == 1):
-		problem = "only a create entry is version 1"
-	case isCreate != (len(entry.GetVaultId()) != 0):
-		problem = "only a create entry has vault_id"
-	case (isAdd || isRemove) != (len(entry.GetSubjectRootSignKey()) != 0):
-		problem = "only an add or remove entry has a subject"
-	case startsEpoch != (len(entry.GetPrevKeySeal()) != 0):
-		problem = "only an entry that starts an epoch has prev_key_seal"
-	case (isCreate || startsEpoch) != (len(entry.GetKeyCommitment()) != 0):
-		problem = "only an entry that sets a key has key_commitment"
-	case (isCreate && entry.GetEpoch() != 0) || (startsEpoch && entry.GetEpoch() < 1):
-		problem = "epoch does not fit the kind"
+	if problem := getShareLogFieldProblem(entry); problem != "" {
+		return fmt.Errorf("%w: %s", ErrInvalidShareLogEntry, problem)
 	}
-	if problem != "" {
+	if problem := getShareLogEpochProblem(entry); problem != "" {
 		return fmt.Errorf("%w: %s", ErrInvalidShareLogEntry, problem)
 	}
 	return nil
+}
+
+func getShareLogFieldProblem(entry *syncv1.ShareLogEntry) string {
+	kind := entry.GetKind()
+	isCreate := kind == syncv1.ShareLogKind_SHARE_LOG_KIND_CREATE
+	hasSubjectKind := kind == syncv1.ShareLogKind_SHARE_LOG_KIND_ADD_READER || kind == syncv1.ShareLogKind_SHARE_LOG_KIND_REMOVE_READER
+	switch {
+	case isCreate != (entry.GetVersion() == 1):
+		return "only a create entry is version 1"
+	case isCreate != (len(entry.GetVaultId()) != 0):
+		return "only a create entry has vault_id"
+	case hasSubjectKind != (len(entry.GetSubjectRootSignKey()) != 0):
+		return "only an add or remove entry has a subject"
+	default:
+		return ""
+	}
+}
+
+func getShareLogEpochProblem(entry *syncv1.ShareLogEntry) string {
+	kind := entry.GetKind()
+	isCreate := kind == syncv1.ShareLogKind_SHARE_LOG_KIND_CREATE
+	startsEpoch := kind == syncv1.ShareLogKind_SHARE_LOG_KIND_REMOVE_READER || kind == syncv1.ShareLogKind_SHARE_LOG_KIND_ROTATE
+	switch {
+	case startsEpoch != (len(entry.GetPrevKeySeal()) != 0):
+		return "only an entry that starts an epoch has prev_key_seal"
+	case (isCreate || startsEpoch) != (len(entry.GetKeyCommitment()) != 0):
+		return "only an entry that sets a key has key_commitment"
+	case (isCreate && entry.GetEpoch() != 0) || (startsEpoch && entry.GetEpoch() < 1):
+		return "epoch does not fit the kind"
+	default:
+		return ""
+	}
 }
 
 // CheckShareRevision is CheckRevision for a change served to a reader: enc_meta may be empty when the file left, and

@@ -21,7 +21,7 @@ func CheckServerAddress(address string) error {
 	if err != nil {
 		return err
 	}
-	if parsed.Scheme == "https" || netaddr.IsLoopbackHost(parsed.Hostname()) {
+	if parsed.Scheme == schemeHTTPS || netaddr.IsLoopbackHost(parsed.Hostname()) {
 		return nil
 	}
 	return ErrInsecureAddress

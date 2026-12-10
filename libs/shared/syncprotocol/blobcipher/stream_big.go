@@ -122,16 +122,22 @@ func (s *Sealer) sealChunk(sealed, stream []byte, index uint64, plain io.ReaderA
 	}
 	from, to := max(start, lengthPrefixSize), min(end, lengthPrefixSize+s.plainSize)
 	if to > from {
-		want := to - from
-		n, err := plain.ReadAt(chunk[from-start:to-start], from-lengthPrefixSize)
-		if int64(n) < want {
-			if err != nil && !errors.Is(err, io.EOF) {
-				return nil, fmt.Errorf("read the plain body: %w", err)
-			}
-			return nil, ErrShortPlain
+		if err := readPlainRange(plain, chunk[from-start:to-start], from-lengthPrefixSize); err != nil {
+			return nil, err
 		}
 	}
 	return s.chunks.seal(sealed[:0], index, end == s.padded, chunk), nil
+}
+
+func readPlainRange(plain io.ReaderAt, dst []byte, offset int64) error {
+	n, err := plain.ReadAt(dst, offset)
+	if n >= len(dst) {
+		return nil
+	}
+	if err != nil && !errors.Is(err, io.EOF) {
+		return fmt.Errorf("read the plain body: %w", err)
+	}
+	return ErrShortPlain
 }
 
 // ParseHeader reads the flags and the chunk size of a header, so a resumed download can continue.
@@ -276,18 +282,25 @@ func (r *PlainReader) loadChunk() error {
 	}
 	r.index++
 	if !r.hasSize {
-		if len(opened) < lengthPrefixSize {
-			return fmt.Errorf("%w: the stream is shorter than its length prefix", ErrCannotOpen)
+		opened, err = r.readLengthPrefix(opened)
+		if err != nil {
+			return err
 		}
-		length := binary.BigEndian.Uint64(opened)
-		if length > maxMultipartSize {
-			return fmt.Errorf("%w: the length prefix is larger than the stream", ErrCannotOpen)
-		}
-		r.remaining, r.hasSize = int64(length), true
-		opened = opened[lengthPrefixSize:]
 	}
 	take := min(int64(len(opened)), r.remaining)
 	r.remaining -= take
 	r.pending = opened[:take]
 	return nil
+}
+
+func (r *PlainReader) readLengthPrefix(opened []byte) ([]byte, error) {
+	if len(opened) < lengthPrefixSize {
+		return nil, fmt.Errorf("%w: the stream is shorter than its length prefix", ErrCannotOpen)
+	}
+	length := binary.BigEndian.Uint64(opened)
+	if length > maxMultipartSize {
+		return nil, fmt.Errorf("%w: the length prefix is larger than the stream", ErrCannotOpen)
+	}
+	r.remaining, r.hasSize = int64(length), true
+	return opened[lengthPrefixSize:], nil
 }

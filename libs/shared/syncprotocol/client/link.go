@@ -122,8 +122,9 @@ func readLinkError(err error) error {
 			return syncprotocol.NewLinkRefusal(syncprotocol.ErrRateLimited, limited)
 		}
 		return syncprotocol.NewLinkRefusal(syncprotocol.ErrRateLimited, failure)
+	default:
+		return syncprotocol.ReadError(err)
 	}
-	return syncprotocol.ReadError(err)
 }
 
 // AppendChain presents a longer chain and returns the chain the server stores after the call. A chain that does not extend

@@ -32,7 +32,7 @@ func CheckRestoreEpoch(key []byte, epoch *syncv1.RestoreEpoch) error {
 	err := checkSizes(ErrInvalidRestoreEpoch, []sizedField{
 		{"epoch_sign_key", key, []int{signKeySize}},
 		{"id", epoch.GetId(), []int{idSize}},
-		{"signature", epoch.GetSignature(), []int{signatureSize}},
+		{fieldSignature, epoch.GetSignature(), []int{signatureSize}},
 	})
 	if err != nil {
 		return err

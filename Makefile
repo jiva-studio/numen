@@ -227,7 +227,7 @@ lib_atomicfile_test: ## run atomic file tests
 .PHONY: lib_atomicfile_lint
 lib_atomicfile_lint: ## run linters for atomic file
 	cd $(ATOMICFILE) && go vet ./...
-	cd $(ATOMICFILE) && golangci-lint run ./...
+	cd $(ATOMICFILE) && golangci-lint run ./... && golangci-lint run -c $(CURDIR)/.golangci-structure.yml ./...
 
 # -------------------------------- Lib: Notes ---------------------------------
 .PHONY: lib_note_build
@@ -478,7 +478,7 @@ lib_shared_go_test: ## run the tests of libs/shared (NUMEN_TEST_MODELS adds the 
 
 .PHONY: lib_shared_go_lint
 lib_shared_go_lint: ## run linters for libs/shared
-	for m in $(SHARED_GO_MODULES); do (cd $$m && go vet ./... && golangci-lint run ./...) || exit 1; done
+	for m in $(SHARED_GO_MODULES); do (cd $$m && go vet ./... && golangci-lint run ./... && golangci-lint run -c $(CURDIR)/.golangci-structure.yml ./...) || exit 1; done
 
 # ------------------------------ Plugins Tooling -------------------------------
 .PHONY: create_plugin

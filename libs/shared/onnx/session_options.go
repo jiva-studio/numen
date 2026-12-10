@@ -104,15 +104,39 @@ func applyGraphOptimizationLevel(
 	return fmt.Errorf("OrtSetSessionGraphOptimizationLevel failed with level %d", level)
 }
 
-// NewSessionOptions creates and configures session options according to the
-// requested provider, applying hardware acceleration with fallback to CPU.
-func (l *Library) NewSessionOptions(engine *ort.Engine, s SessionSettings) (*ort.SessionOptions, Provider, error) {
-	threads := s.Threads
+func resolveSessionThreads(threads int) (int32, error) {
 	if threads <= 0 {
 		threads = GetDefaultThreads()
 	}
 	if threads < 1 || threads > math.MaxInt32 {
-		return nil, "", fmt.Errorf("session thread count %d is outside 1..%d", threads, math.MaxInt32)
+		return 0, fmt.Errorf("session thread count %d is outside 1..%d", threads, math.MaxInt32)
+	}
+	return int32(threads), nil
+}
+
+func (l *Library) configureBaseSessionOptions(opts *ort.SessionOptions, threads int32, computeUnits ComputeUnits) error {
+	if err := opts.SetIntraOpNumThreads(threads); err != nil {
+		return err
+	}
+	if err := opts.SetCpuMemArena(true); err != nil {
+		return err
+	}
+	if err := l.setGraphOptimizationLevel(opts, 99); err != nil {
+		return err
+	}
+	if err := l.disableSpinning(opts); err != nil {
+		return err
+	}
+	_, err := ParseComputeUnits(string(computeUnits))
+	return err
+}
+
+// NewSessionOptions creates and configures session options according to the
+// requested provider, applying hardware acceleration with fallback to CPU.
+func (l *Library) NewSessionOptions(engine *ort.Engine, s SessionSettings) (*ort.SessionOptions, Provider, error) {
+	threads, err := resolveSessionThreads(s.Threads)
+	if err != nil {
+		return nil, "", err
 	}
 	_, libPath := l.runtime.GetLoaded()
 	if err := checkProvider(libPath, s.Provider); err != nil {
@@ -122,28 +146,7 @@ func (l *Library) NewSessionOptions(engine *ort.Engine, s SessionSettings) (*ort
 	if err != nil {
 		return nil, "", err
 	}
-
-	if err := opts.SetIntraOpNumThreads(int32(threads)); err != nil {
-		opts.Destroy()
-		return nil, "", err
-	}
-
-	if err := opts.SetCpuMemArena(true); err != nil {
-		opts.Destroy()
-		return nil, "", err
-	}
-
-	if err := l.setGraphOptimizationLevel(opts, 99); err != nil {
-		opts.Destroy()
-		return nil, "", err
-	}
-
-	if err := l.disableSpinning(opts); err != nil {
-		opts.Destroy()
-		return nil, "", err
-	}
-
-	if _, err := ParseComputeUnits(string(s.ComputeUnits)); err != nil {
+	if err := l.configureBaseSessionOptions(opts, threads, s.ComputeUnits); err != nil {
 		opts.Destroy()
 		return nil, "", err
 	}
