@@ -428,6 +428,19 @@ export class ComputerDriver {
     await this.getVaults(computer).expectNotConnected(vault)
   }
 
+  /** Returns the logs of the applications of the second computer and of the checker, each under its name. */
+  readLogs(): string {
+    const logs = [
+      ['second computer', this.second],
+      ['checker', this.checker],
+    ] as const
+    return logs
+      .map(([name, computer]) => [name, computer?.scenario.readServerLog()] as const)
+      .filter(([, log]) => log !== undefined)
+      .map(([name, log]) => `=== ${name}\n${log}`)
+      .join('\n')
+  }
+
   /** Ends the second computer: its window, its application and its folders. */
   async remove(): Promise<void> {
     const second = this.second
