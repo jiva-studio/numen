@@ -22,8 +22,15 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
+	toolssync "github.com/jiva-studio/numen/plugins/tools-sync"
+	syncapi "github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
+	syncservice "github.com/jiva-studio/numen/plugins/tools-sync/backend/service"
 )
+
+// mobileTarget is the target name plugins declare to run in the mobile application.
+const mobileTarget = "mobile.app"
 
 // Core holds the one server the platform starts. Starting again while active
 // answers with the port it already has.
@@ -37,13 +44,28 @@ type Core struct {
 func NewCore() *Core { return &Core{} }
 
 type runningCore struct {
-	lifecycles []lifecycleCall
-	port       int
-	token      string
-	isDown     atomic.Bool
-	stop       context.CancelFunc
-	opened     *editor.Installation
-	server     *http.Server
+	lifecycles  []lifecycleCall
+	inFlight    sync.WaitGroup
+	port        int
+	token       string
+	isDown      atomic.Bool
+	watches     *watchCanceler
+	stop        context.CancelFunc
+	opened      *editor.Installation
+	server      *http.Server
+	stopPlugins func(context.Context) error
+}
+
+type mobilePlugins struct {
+	execution         *container.PluginExecution
+	preferences       *container.PluginPreferences
+	endpoints         *container.PluginEndpoints
+	lifecycleServices []string
+	followAccount     func(context.Context)
+}
+
+func (p mobilePlugins) stop(ctx context.Context) error {
+	return container.StopPlugins(p.execution.Watch, ctx)
 }
 
 // Start opens the vault under dir and serves it. It returns the port, which the
@@ -79,8 +101,6 @@ func (c *Core) openAndServe(dir string) (int, error) {
 		container.SetKeys(res, keys)
 		container.GetIdentityProgress(res).NotifyChange()
 	}
-	execution, preferences, endpoints := container.PreparePluginHost(nil, nil, nil, cfg.SafeMode)
-
 	// The list holds a folder under the name it resolves to, and that is the
 	// name the vault is opened by.
 	filed, err := registerVault(cfg, res, root)
@@ -96,24 +116,38 @@ func (c *Core) openAndServe(dir string) (int, error) {
 		return 0, err
 	}
 
+	plugins, err := openPluginHost(dir, cfg, res)
+	if err != nil {
+		return 0, err
+	}
+
 	ctx, stop := context.WithCancel(context.Background())
-	// The themes come from the installation. The config has no plugin host, so
-	// the catalog offers the default theme and the person's own. If the themes
-	// folder cannot be created, only the default theme is loaded. A theme
-	// named in the settings that is missing from the catalog is reported on
-	// the platform log.
-	opened, err := cfg.OpenWindow(execution, preferences, endpoints, res, ctx, container.WindowRequest{Vault: first, Out: os.Stderr})
+	plugins.followAccount(ctx)
+	// The themes come from the installation. If the themes folder cannot be
+	// created, only the default theme is loaded. A theme named in the settings
+	// that is missing from the catalog is reported on the platform log.
+	opened, err := cfg.OpenEditor(plugins.execution, plugins.preferences, plugins.endpoints, res, ctx, container.WindowRequest{Vault: first, Out: os.Stderr})
 	if err != nil {
 		stop()
-		return 0, err
+		return 0, errors.Join(err, plugins.stop(context.Background()))
 	}
 
 	listener, err := listenLocal(ctx)
 	if err != nil {
 		stop()
-		return 0, errors.Join(err, opened.Close())
+		return 0, errors.Join(err, opened.Close(), plugins.stop(context.Background()))
 	}
 
+	return c.startLocalServer(listener, stop, opened, plugins, res)
+}
+
+func (c *Core) startLocalServer(
+	listener localListener,
+	stop context.CancelFunc,
+	opened *editor.Installation,
+	plugins mobilePlugins,
+	res *container.Resources,
+) (int, error) {
 	// The phone shows the vault, its notes and the tree they are filed in, the
 	// health items of the plugins and the services of the plugins of the phone. The socket is reachable by every process
 	// on the phone, so only those are mounted. The settings and
@@ -128,24 +162,31 @@ func (c *Core) openAndServe(dir string) (int, error) {
 	)
 	if err != nil {
 		stop()
-		return 0, errors.Join(err, listener.Close(), opened.Close())
+		return 0, errors.Join(err, listener.Close(), opened.Close(), plugins.stop(context.Background()))
 	}
+	watches := &watchCanceler{}
 	// The preflight of the browser carries no credentials, so the origin policy stands outside the
 	// token check.
-	server := &http.Server{ReadHeaderTimeout: readHeaderTimeout, Handler: allowOrigin(handler)}
+	httpServer := &http.Server{
+		ReadHeaderTimeout: readHeaderTimeout,
+		Handler:           allowOrigin(withWatchCancel(watches, handler)),
+	}
 	c.running = &runningCore{
-		port:   listener.port,
-		token:  token,
-		stop:   stop,
-		opened: opened,
-		server: server,
+		lifecycles:  collectLifecycles(plugins.lifecycleServices, handler, token),
+		port:        listener.port,
+		token:       token,
+		watches:     watches,
+		stop:        stop,
+		opened:      opened,
+		server:      httpServer,
+		stopPlugins: plugins.stop,
 	}
 	current := c.running
 	// Start has already returned the port, so a serve that ends on its own
 	// leaves the caller with a port that has no listener. The error is written to
 	// the stream the platform collects, and the port is reported as 0.
 	go func() {
-		err := server.Serve(listener)
+		err := httpServer.Serve(listener)
 		if errors.Is(err, http.ErrServerClosed) {
 			return
 		}
@@ -191,18 +232,129 @@ func (c *Core) Stop() error {
 	return c.closeServer()
 }
 
+func openPluginHost(dir string, cfg container.Config, res *container.Resources) (mobilePlugins, error) {
+	management, supervision := container.NewPluginRoles(container.GetClock(res), mobileTarget)
+	account := container.OpenPluginAccount(res, management, supervision)
+	if err := container.InitializePluginRoles(cfg.IndexPath, res, management, supervision, res.ErrorHandler); err != nil {
+		return mobilePlugins{}, err
+	}
+	if err := management.Discovery.RegisterBuiltIn(toolssync.Manifest, serveSyncPlugin); err != nil {
+		return mobilePlugins{}, err
+	}
+	execution, preferences, endpoints := container.CreatePluginHost(management, supervision)
+	preferences.SetStorage(filepath.Join(dir, "plugin-cache"), filepath.Join(dir, "plugin-data"))
+	execution, preferences, endpoints = container.PreparePluginHost(execution, preferences, endpoints, cfg.SafeMode)
+	return mobilePlugins{
+		execution:         execution,
+		preferences:       preferences,
+		endpoints:         endpoints,
+		lifecycleServices: []string{syncapi.Service},
+		followAccount:     account.Follow,
+	}, nil
+}
+
+func serveSyncPlugin(vars map[string]string) (http.Handler, error) {
+	app := syncservice.NewApp()
+	return server.NewLinkedHandlerWithOptions(vars, app.Mount, server.WithEventHandler(app.HandleEvent))
+}
+
 func (c *Core) closeServer() error {
 	if c.running == nil {
 		return nil
 	}
 	current := c.running
 	c.running = nil
-	err := current.server.Close()
+	if current.watches != nil {
+		current.watches.cancelAll()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	err := shutdownServer(ctx, current.server)
+	current.inFlight.Wait()
 	current.stop()
-	if closed := current.opened.Close(); err == nil {
-		err = closed
+	err = errors.Join(err, current.opened.Close())
+	if current.stopPlugins != nil {
+		err = errors.Join(err, current.stopPlugins(context.Background()))
 	}
 	return err
+}
+
+func shutdownServer(ctx context.Context, httpServer *http.Server) error {
+	if err := httpServer.Shutdown(ctx); err != nil {
+		return errors.Join(err, httpServer.Close())
+	}
+	return nil
+}
+
+type watchCanceler struct {
+	mu      sync.Mutex
+	closed  bool
+	cancels map[uint64]context.CancelFunc
+	nextID  uint64
+}
+
+func (w *watchCanceler) add(cancel context.CancelFunc) func() {
+	w.mu.Lock()
+	if w.closed {
+		w.mu.Unlock()
+		cancel()
+		return func() {}
+	}
+	w.nextID++
+	id := w.nextID
+	if w.cancels == nil {
+		w.cancels = make(map[uint64]context.CancelFunc)
+	}
+	w.cancels[id] = cancel
+	w.mu.Unlock()
+	return func() {
+		w.mu.Lock()
+		delete(w.cancels, id)
+		w.mu.Unlock()
+	}
+}
+
+func (w *watchCanceler) cancelAll() {
+	w.mu.Lock()
+	w.closed = true
+	active := w.cancels
+	w.cancels = nil
+	w.mu.Unlock()
+	for _, cancel := range active {
+		cancel()
+	}
+}
+
+func withWatchCancel(watches *watchCanceler, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !isWatchStream(r.URL.Path) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		reqCtx, cancelReq := context.WithCancel(r.Context())
+		remove := watches.add(cancelReq)
+		defer func() {
+			remove()
+			cancelReq()
+		}()
+		next.ServeHTTP(w, r.WithContext(reqCtx))
+	})
+}
+
+func isWatchStream(urlPath string) bool {
+	_, method, hasMethod := strings.Cut(strings.TrimPrefix(urlPath, "/"), "/")
+	return hasMethod && strings.HasPrefix(method, "Watch")
+}
+
+func collectLifecycles(services []string, handler http.Handler, token string) []lifecycleCall {
+	if len(services) == 0 {
+		return nil
+	}
+	calls := make([]lifecycleCall, 0, len(services))
+	for _, service := range services {
+		calls = append(calls, lifecycleCall{handler: handler, service: service, token: token})
+	}
+	return calls
 }
 
 // Token returns the secret every request to the server must carry as a bearer credential, or the
@@ -262,6 +414,9 @@ const Page = "http://localhost"
 
 // readHeaderTimeout is how long a client of the local service may take to send its request headers.
 const readHeaderTimeout = 10 * time.Second
+
+// shutdownTimeout is how long closeServer waits for open HTTP requests to finish.
+const shutdownTimeout = 5 * time.Second
 
 func allowOrigin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

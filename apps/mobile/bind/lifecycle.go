@@ -31,10 +31,14 @@ func (c *Core) Resume() error { return c.notifyPlugins("Resume") }
 func (c *Core) notifyPlugins(method string) error {
 	c.mu.Lock()
 	running := c.running
+	if running != nil {
+		running.inFlight.Add(1)
+	}
 	c.mu.Unlock()
 	if running == nil {
 		return nil
 	}
+	defer running.inFlight.Done()
 	ctx, cancel := context.WithTimeout(context.Background(), lifecycleTimeout)
 	defer cancel()
 	var failures []error
@@ -74,3 +78,5 @@ func (a *answerBuffer) Header() http.Header { return a.header }
 func (a *answerBuffer) WriteHeader(status int) { a.status = status }
 
 func (a *answerBuffer) Write(p []byte) (int, error) { return a.body.Write(p) }
+
+func (*answerBuffer) Flush() {}

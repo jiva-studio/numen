@@ -213,3 +213,25 @@ func TestLifecycleCallSendSetsJSONContentTypeHeader(t *testing.T) {
 		t.Errorf("Content-Type = %q, want application/json", gotContentType)
 	}
 }
+
+func TestCollectLifecycles_WiresDeclaredLifecycleServices(t *testing.T) {
+	plugin := &answeringPlugin{}
+	handler, err := server.NewLinkedHandler(map[string]string{hostcall.PluginTokenEnv: "plugin-token"}, plugin.mount(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := collectLifecycles([]string{lifecycleService}, handler, "plugin-token")
+	if len(calls) != 1 || calls[0].service != lifecycleService {
+		t.Fatalf("collectLifecycles() = %+v, want one call for %s", calls, lifecycleService)
+	}
+	core := newRunningWith(calls...)
+	if err := core.Suspend(); err != nil {
+		t.Fatalf("Suspend: %v", err)
+	}
+	if err := core.Resume(); err != nil {
+		t.Fatalf("Resume: %v", err)
+	}
+	if got := plugin.getCallNames(); !slices.Equal(got, []string{"Suspend", "Resume"}) {
+		t.Errorf("plugin calls = %v, want [Suspend Resume]", got)
+	}
+}
