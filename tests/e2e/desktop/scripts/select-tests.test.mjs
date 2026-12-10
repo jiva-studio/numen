@@ -6,7 +6,186 @@ import { fileURLToPath } from 'node:url'
 import { getPlan, getPluginTokens, getScope, getScopePaths, isE2eInput, planJobs } from './select-tests.mjs'
 
 const e2eRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const pluginsRoot = path.resolve(e2eRoot, '../../../plugins')
+const repoRoot = path.resolve(e2eRoot, '../../..')
+const pluginsRoot = path.resolve(repoRoot, 'plugins')
+const desktopFeatureRoots = ['features/editor', 'features/flashcards'].map((dir) =>
+  path.resolve(repoRoot, dir),
+)
+
+/** All .feature files under `dir`. */
+const listFeatureFiles = (dir) =>
+  fs.readdirSync(dir, { recursive: true })
+    .map(String)
+    .filter((name) => name.endsWith('.feature'))
+    .map((name) => path.join(dir, name))
+
+/** Splits the interior of a Gherkin table row on unescaped `|` and unescapes cell escapes. */
+const splitGherkinCells = (inner) => {
+  const cells = []
+  let cell = ''
+  for (let i = 0; i < inner.length; i += 1) {
+    if (inner[i] === '\\' && i + 1 < inner.length) {
+      cell += inner[i + 1] === 'n' ? '\n' : inner[i + 1]
+      i += 1
+    } else if (inner[i] === '|') {
+      cells.push(cell.trim())
+      cell = ''
+    } else {
+      cell += inner[i]
+    }
+  }
+  cells.push(cell.trim())
+  return cells
+}
+
+/** Parses the trimmed cells of a Gherkin table row, or null when `line` is not a table row. */
+const parseTableRow = (line) => {
+  const trimmed = line.trim()
+  if (!trimmed.startsWith('|') || !trimmed.endsWith('|')) return null
+  return splitGherkinCells(trimmed.slice(1, -1))
+}
+
+const BLOCK_HEADER = /^\s*(Background|Rule|Scenario|Scenario Outline|Scenario Template):/
+const EXAMPLES_HEADER = /^\s*(?:Examples|Scenarios):/
+const STEP_KEYWORD = /^\s*(?:Given|When|Then|And|But|\*)\s+/
+const PLACEHOLDER = /<([^>]+)>/g
+const PLUGIN_STEP_ARGUMENTS = [
+  /\bplugin "([^"]+)"/g,
+  /\bplugin registry (?:revokes|audits) "([^"]+)"/g,
+  /\bcode audit of "([^"]+)"/g,
+]
+
+/** Returns the doc-string delimiter that starts `line`, or null. */
+const getDocStringFence = (line) => {
+  const trimmed = line.trim()
+  if (trimmed.startsWith('"""')) return '"""'
+  return trimmed.startsWith('```') ? '```' : null
+}
+
+/** Returns Gherkin lines outside doc strings and comments. */
+const readGherkinLines = (text) => {
+  const lines = []
+  let activeFence = null
+  for (const line of text.split('\n')) {
+    const fence = getDocStringFence(line)
+    if (activeFence !== null) {
+      if (fence === activeFence) activeFence = null
+      continue
+    }
+    if (fence !== null) activeFence = fence
+    else if (!/^\s*#/.test(line)) lines.push(line)
+  }
+  return lines
+}
+
+/** Appends a Gherkin table row to the active examples table or step data table. */
+const appendTableRow = (state, cells) => {
+  if (state.examples !== null) {
+    if (state.examples.headers === null) state.examples.headers = cells
+    else state.examples.rows.push(cells)
+  } else if (state.step !== null) {
+    state.step.table.push(cells)
+  }
+}
+
+/** Updates parser state for one non-comment Gherkin line. */
+const parseFeatureLine = (state, line) => {
+  const cells = parseTableRow(line)
+  if (cells !== null) {
+    appendTableRow(state, cells)
+    return
+  }
+  const header = BLOCK_HEADER.exec(line)
+  if (header !== null) {
+    state.step = null
+    state.examples = null
+    state.block = header[1] === 'Rule' ? null : { steps: [], examples: [] }
+    if (state.block !== null) state.blocks.push(state.block)
+    return
+  }
+  if (EXAMPLES_HEADER.test(line)) {
+    state.step = null
+    state.examples = { headers: null, rows: [] }
+    if (state.block !== null) state.block.examples.push(state.examples)
+    return
+  }
+  if (STEP_KEYWORD.test(line) && state.block !== null) {
+    state.examples = null
+    state.step = { line, table: [] }
+    state.block.steps.push(state.step)
+  }
+}
+
+/** Substitutes outline placeholders in `steps` with one Examples row. */
+const expandExampleRow = (steps, headers, row) => {
+  const substitute = (value) =>
+    value.replace(PLACEHOLDER, (full, name) => {
+      const index = headers.indexOf(name)
+      return index >= 0 ? row[index] : full
+    })
+  return steps.map((step) => ({
+    line: substitute(step.line),
+    table: step.table.map((cells) => cells.map(substitute)),
+  }))
+}
+
+/** Expands a scenario with Examples against each Examples row; other blocks return their steps unchanged. */
+const expandFeatureBlock = (block) =>
+  block.examples.length === 0
+    ? [block.steps]
+    : block.examples.flatMap(({ headers, rows }) =>
+        headers === null ? [] : rows.map((row) => expandExampleRow(block.steps, headers, row)),
+      )
+
+/** Plugin names or ids passed to one expanded step or its `plugin` table column. */
+const extractStepPluginReferences = (step) => {
+  const refs = PLUGIN_STEP_ARGUMENTS.flatMap((pattern) =>
+    [...step.line.matchAll(pattern)].map((match) => match[1]),
+  )
+  const pluginColumn = step.table.length > 1 ? step.table[0].indexOf('plugin') : -1
+  if (pluginColumn < 0) return refs
+  return [...refs, ...step.table.slice(1).map((row) => row[pluginColumn]).filter(Boolean)]
+}
+
+/** Plugin names or ids passed to plugin steps or `plugin` table columns after outline expansion. */
+const extractFeaturePluginReferences = (text) => {
+  const state = { blocks: [], block: null, step: null, examples: null }
+  for (const line of readGherkinLines(text)) parseFeatureLine(state, line)
+  return new Set(
+    state.blocks
+      .flatMap(expandFeatureBlock)
+      .flatMap((steps) => steps.flatMap(extractStepPluginReferences)),
+  )
+}
+
+/** Map of plugin display name and plugin id to plugin directory name. */
+const readPluginsByLabel = () => {
+  const pluginsByLabel = new Map()
+  for (const dir of fs.readdirSync(pluginsRoot)) {
+    const manifestPath = path.join(pluginsRoot, dir, 'manifest.json')
+    if (!fs.existsSync(manifestPath)) continue
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+    if (manifest.name) pluginsByLabel.set(manifest.name, dir)
+    if (manifest.id) pluginsByLabel.set(manifest.id, dir)
+  }
+  return pluginsByLabel
+}
+
+/** Map of plugin directory name to desktop feature files that reference that plugin. */
+const collectFeaturePluginReferences = (pluginsByLabel) => {
+  const referencedByPlugin = new Map()
+  for (const file of desktopFeatureRoots.flatMap(listFeatureFiles)) {
+    const rel = path.relative(repoRoot, file)
+    for (const label of extractFeaturePluginReferences(fs.readFileSync(file, 'utf8'))) {
+      const dir = pluginsByLabel.get(label)
+      if (dir === undefined) continue
+      const list = referencedByPlugin.get(dir) ?? []
+      list.push(rel)
+      referencedByPlugin.set(dir, list)
+    }
+  }
+  return referencedByPlugin
+}
 
 await test('a plugin change selects its folder, the specs that name it and the acceptance scenarios', () => {
   assert.equal(
@@ -190,4 +369,23 @@ await test('a change to the plex headings plugin selects the acceptance scenario
   assert.ok(
     getScope(['plugins/views-plex-headings-dropdown/frontend/index.ts']).split(' ').includes('acceptance'),
   )
+})
+
+await test('a change to a plugin with acceptance scenarios selects the acceptance scenarios', () => {
+  const dirs = ['agents-claude', 'themes-presets', 'tools-taxonomy', 'views-file-tree', 'views-tasks', 'views-title-bar']
+  for (const dir of dirs) {
+    assert.ok(
+      getScope([`plugins/${dir}/frontend/index.ts`]).split(' ').includes('acceptance'),
+      `${dir} must select acceptance`,
+    )
+  }
+})
+
+await test('every plugin named in a scenario under features/ has the acceptance token', () => {
+  const referencedByPlugin = collectFeaturePluginReferences(readPluginsByLabel())
+  assert.ok(referencedByPlugin.size > 0, 'expected scenarios under features/ to name plugins')
+  const missing = [...referencedByPlugin]
+    .filter(([dir]) => !getPluginTokens(dir).includes('acceptance'))
+    .map(([dir, files]) => `${dir} (named in ${files.join(', ')})`)
+  assert.deepEqual(missing, [])
 })
