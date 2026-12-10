@@ -212,16 +212,15 @@ export class SyncDriver {
   }
 
   /** Ends the process of the backend of the plugin the way the system would, and waits until the list of processes no longer shows that process. */
-  async endProcess(plugin: string): Promise<void> {
+  async endProcess(plugin: string, scenario: Scenario = this.scenario): Promise<void> {
     const { id, backend } = findPlugin(plugin)
-    const before = (await this.readProcesses()).find((one) => one.pluginId === id)
-    const listed = await run('ps', ['-A', '-o', 'pid=,args='])
-    const pids = findBackendPids(listed.stdout, backend)
+    const before = (await this.readProcesses(scenario)).find((one) => one.pluginId === id)
+    const pids = await this.findPluginPids(scenario, backend)
     if (pids.length === 0) throw new Error(`no process of the backend of the plugin "${plugin}" runs`)
     for (const pid of pids) process.kill(pid, 'SIGKILL')
     await expect
       .poll(async () => {
-        const now = (await this.readProcesses()).find((one) => one.pluginId === id)
+        const now = (await this.readProcesses(scenario)).find((one) => one.pluginId === id)
         return now === undefined || now.startTimeUnixMs !== before?.startTimeUnixMs
       })
       .toBe(true)
@@ -248,8 +247,8 @@ export class SyncDriver {
     return this.stack
   }
 
-  private async readProcesses(): Promise<ProcessRow[]> {
-    const head = await this.scenario.getServer().readStreamHead('PluginProcessService/WatchPluginProcesses', {})
+  private async readProcesses(scenario: Scenario = this.scenario): Promise<ProcessRow[]> {
+    const head = await scenario.getServer().readStreamHead('PluginProcessService/WatchPluginProcesses', {})
     return (head['processes'] ?? []) as ProcessRow[]
   }
 
@@ -271,11 +270,11 @@ export class SyncDriver {
     return own
   }
 
-  private async findPluginPids(scenario: Scenario): Promise<number[]> {
+  private async findPluginPids(scenario: Scenario, backend = findPlugin('Numen Sync').backend): Promise<number[]> {
     const root = scenario.getServer().getPid()
     if (root === undefined) return []
     const listed = (await run('ps', ['-A', '-o', 'pid=,ppid=,args='])).stdout
-    return findChildBackendPids(listed, root, findPlugin('Numen Sync').backend)
+    return findChildBackendPids(listed, root, backend)
   }
 
   private async pausePlugin(scenario: Scenario): Promise<void> {
