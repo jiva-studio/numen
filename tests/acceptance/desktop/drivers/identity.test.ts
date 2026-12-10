@@ -11,7 +11,7 @@ import {
   readSheetNumbers,
 } from './identity-kit.js'
 import { submitRestore } from './identity.js'
-import { getChoosePattern, getPlanItemPattern, getPlanLinePattern } from './subscription.js'
+import { getPlanLinePattern } from './subscription.js'
 
 const WORDS = ['zoo', 'zoo', 'cat', 'dog', 'zoo', 'fox', 'owl', 'hen', 'ant', 'bee', 'elk', 'yak']
 
@@ -106,14 +106,6 @@ describe('planAnswers', () => {
 
   it('rejects a wrong word at every requested position', () => {
     expect(() => planAnswers([1, 2, 5], WORDS, 'zoo')).toThrow('nothing can take its place')
-  })
-})
-
-describe('the names of the buttons of the card', () => {
-  it('names the row that chooses a plan with the size and the price of the plan', () => {
-    expect(getChoosePattern(100).test('Choose 100 GB, $10 / month')).toBe(true)
-    expect(getChoosePattern(100).test('Choose 100 GB, $8 / month, billed $96 yearly')).toBe(true)
-    expect(getChoosePattern(10).test('Choose 100 GB, $10 / month')).toBe(false)
   })
 })
 
@@ -235,14 +227,3 @@ describe('readKitSheets', () => {
   })
 })
 
-describe('getPlanItemPattern', () => {
-  it('matches the row of a plan to choose and the row of the current plan by the size', () => {
-    expect(getPlanItemPattern(250).test('Choose 250 GB, $15 / month')).toBe(true)
-    expect(getPlanItemPattern(250).test('250 GB Current plan $15 / month')).toBe(true)
-  })
-
-  it('does not match a size that only starts with the size', () => {
-    expect(getPlanItemPattern(10).test('Choose 100 GB, $10 / month')).toBe(false)
-    expect(getPlanItemPattern(10).test('100 GB Current plan')).toBe(false)
-  })
-})

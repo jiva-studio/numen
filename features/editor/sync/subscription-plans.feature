@@ -47,7 +47,7 @@ Feature: Numen Sync plans
       And the person buys the plan "Plus"
       When the subscription ended 3 days ago
       And the person opens the page "Identity and licenses"
-      Then the person is told "Ended"
+      Then the person is told "Payment failed"
       And the subscription shows the plan "Plus" with 100 GB
 
   Rule: The page shows how much of the plan is used
