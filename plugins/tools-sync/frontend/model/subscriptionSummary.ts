@@ -37,7 +37,9 @@ export function useSubscriptionSummary(
       (phase.value === 'none' || !isSyncChosen(account))
     if (isBlocked) return { ...shown, text: words.noSubscriptionHereText }
     const isCanceled =
-      status.value === 'ready' && phase.value === 'active' && account.billing.value.isCanceled === true
+      status.value === 'ready' &&
+      phase.value === 'active' &&
+      account.billing.value.isCanceled === true
     return isCanceled ? { ...shown, badge: words.wontRenew, tone: 'warning' as const } : shown
   })
   const planLine = computed(() => {

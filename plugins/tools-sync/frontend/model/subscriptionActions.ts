@@ -65,7 +65,7 @@ function createAccountCall(
  * true while a change of the plan waits for the server.
  */
 export function createSubscriptionActions(options: SubscriptionActionsOptions) {
-  const { client, account, reader, requestIds, openExternal } = options
+  const { client, reader, requestIds, openExternal } = options
   const problem = ref('')
   const isChanging = ref(false)
   const accountCall = createAccountCall(options, problem, () => isChanging.value)
