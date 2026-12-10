@@ -16,8 +16,8 @@ export function useCloudVaults(remote: Pick<RemoteVaults, 'list'>) {
     isRefreshing = true
     try {
       const listed = await remote.list()
-      known.value = listed.vaults
-      problem.value = listed.problem
+      known.value = listed.ok ? listed.value : []
+      problem.value = listed.ok ? '' : listed.error
     } finally {
       isRefreshing = false
     }
