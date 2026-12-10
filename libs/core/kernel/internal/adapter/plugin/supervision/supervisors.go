@@ -67,7 +67,7 @@ func (s *Supervisors) Register(p manifest.DiscoveredPlugin) *lifecycle.Superviso
 	sup, exists := s.byPlugin[id]
 	if !exists {
 		sup = lifecycle.New(s.report)
-		sup.SetOnExit(func() { s.Drop(id) })
+		sup.SetOnExit(func(lifecycle.Exit) { s.Drop(id) })
 		s.byPlugin[id] = sup
 	}
 	sup.Permissions.Set(p.Manifest.Permissions)
@@ -300,7 +300,7 @@ type ProcessAttachment struct {
 	Endpoint   transport.Endpoint
 	Listeners  map[string]int
 	Now        time.Time
-	HandleExit func()
+	HandleExit func(lifecycle.Exit)
 	Lease      lifecycle.Lease
 }
 
@@ -317,9 +317,9 @@ func (s *Supervisors) AttachProcess(ctx context.Context, attach ProcessAttachmen
 	if !isActivatingFor(sup, attach.Start) {
 		return lifecycle.ErrActivationAborted
 	}
-	sup.SetOnExit(func() {
+	sup.SetOnExit(func(exit lifecycle.Exit) {
 		s.Drop(pluginID)
-		onExit()
+		onExit(exit)
 		s.Exits.Notify(pluginID, sup.GetExitSignal())
 	})
 	if err := sup.Attach(ctx, group, now); err != nil {

@@ -996,3 +996,27 @@ func TestKeepSignsInWhenWokenWhileItWaitsForAnIdentity(t *testing.T) {
 		t.Errorf("token after the identity was made and the sign-in woken = %q, want tok-1", h.signIn.GetToken())
 	}
 }
+
+func TestKeepRefreshKeepsTheHeldSessionWhileTheSignInsFail(t *testing.T) {
+	h := newKeepHarness()
+	h.keep.signIn(t.Context())
+	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
+		return domain.Session{}, domain.ErrUnreachable
+	}
+	h.keep.signIn(t.Context())
+	before := len(h.server.proofs)
+
+	if err := h.keep.Refresh(t.Context(), "an older session"); err != nil {
+		t.Errorf("Refresh of a call refused with an older session while tok-1 is held = %v, want nil", err)
+	}
+	if err := h.keep.Refresh(t.Context(), h.signIn.GetToken()); !errors.Is(err, domain.ErrUnreachable) {
+		t.Errorf("Refresh of a call refused with the held session = %v, want %v", err, domain.ErrUnreachable)
+	}
+
+	if sent := len(h.server.proofs) - before; sent != 0 {
+		t.Errorf("Refresh during the backoff signed in %d times, want none", sent)
+	}
+	if h.signIn.GetToken() != "tok-1" {
+		t.Errorf("token during the backoff = %q, want tok-1", h.signIn.GetToken())
+	}
+}

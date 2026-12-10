@@ -16,4 +16,5 @@ export interface SubscriptionCardProps {
   openSettings?: (() => void) | undefined
   refreshMs?: UseSubscriptionOptions['refreshMs']
   syncStatus?: UseSubscriptionOptions['syncStatus']
+  hasIdentity?: UseSubscriptionOptions['hasIdentity']
 }

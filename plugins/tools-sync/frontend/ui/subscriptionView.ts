@@ -7,7 +7,10 @@ import SubscriptionCard from './SubscriptionCard.vue'
 
 const MOBILE_TARGET = 'mobile.app'
 
-/** The clients and the status store the card reads; openSettings opens the settings of the plugin. */
+/**
+ * The clients and the status store the card reads; the status tells whether this device has an identity, so the card
+ * follows its deletion. openSettings opens the settings of the plugin.
+ */
 export interface SubscriptionViewServices {
   readonly accountClient: AccountClient
   readonly syncStatus: StatusStore
@@ -34,6 +37,7 @@ export function createSubscriptionView(
         legal: plugin.identity.legal,
         settings: plugin.settings,
         accountClient,
+        hasIdentity: () => syncStatus.change.value?.status.hasIdentity,
         saveFile,
         openSettings,
         syncStatus,

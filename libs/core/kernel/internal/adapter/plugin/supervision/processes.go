@@ -288,8 +288,13 @@ func (p *Processes) startPluginProcess(ctx context.Context, launch Launch, sup *
 	err = p.sups.AttachProcess(ctx, ProcessAttachment{
 		PluginID: plug.Manifest.ID, Supervisor: sup, Start: launch.Start, Group: group, Endpoint: endpoint,
 		Listeners: handshake.Listeners, Now: p.clock.Now(),
-		HandleExit: func() { p.CloseStdin(plug.Manifest.ID, proc.Pid) },
-		Lease:      launch.Lease,
+		HandleExit: func(exit lifecycle.Exit) {
+			p.CloseStdin(plug.Manifest.ID, proc.Pid)
+			if !exit.IsRequested {
+				RecordPluginExit(p.Output.Record, plug.Manifest.ID, exit.State)
+			}
+		},
+		Lease: launch.Lease,
 	})
 	if err != nil {
 		p.sups.Clients().Remove(token)

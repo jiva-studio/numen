@@ -41,6 +41,7 @@ function createSession(
     },
     actions: {
       load: vi.fn(() => Promise.resolve()),
+      applyIdentity: vi.fn(() => false),
       readIfReachable,
       change: vi.fn(() => Promise.resolve()),
       manage: vi.fn(() => Promise.resolve()),

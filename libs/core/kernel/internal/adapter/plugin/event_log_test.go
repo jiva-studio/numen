@@ -5,6 +5,8 @@ import (
 	"io"
 	"maps"
 	"os"
+	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -271,5 +273,58 @@ func TestAStartAcceptsALineLongerThan64KBBeforeTheReadyLine(t *testing.T) {
 
 	if _, err := host.Management.Activation.EnsureActive(t.Context(), "org.example.sample", getTestHolder()); err != nil {
 		t.Fatalf("EnsureActive of a plugin that wrote a 70 KB line before its ready line: %v", err)
+	}
+}
+
+const exitedMessage = "Plugin exited"
+
+func startSamplePlugin(t *testing.T, host *pluginhost.Host) *exec.Cmd {
+	t.Helper()
+	cmd := wiretest.NewIdleCommand(context.WithoutCancel(t.Context()))
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("start the plugin process: %v", err)
+	}
+	t.Cleanup(func() { wiretest.KillProcess(t, cmd.Process) })
+	host.Supervision.Processes.SetLauncher(launchProcess(cmd, wiretest.ServeHostPing(t)))
+	if _, err := host.Management.Activation.EnsureActive(t.Context(), "org.example.sample", getTestHolder()); err != nil {
+		t.Fatalf("EnsureActive: %v", err)
+	}
+	return cmd
+}
+
+func getKilledStatus() string {
+	if runtime.GOOS == "windows" {
+		return "exit status 1"
+	}
+	return "signal: killed"
+}
+
+func TestAPluginProcessThatEndsOnItsOwnIsLoggedWithHowItEnded(t *testing.T) {
+	host := newDiscoveredHost(t)
+	log := openHostLog(host)
+	cmd := startSamplePlugin(t, host)
+
+	wiretest.KillProcess(t, cmd.Process)
+
+	wiretest.WaitUntil(t, "the exit of the plugin in the log", func() bool {
+		return len(log.listEntries(exitedMessage)) == 1
+	})
+	want := quote(map[string]string{"plugin": "org.example.sample", "status": getKilledStatus()})
+	if got := log.listEntries(exitedMessage)[0]; got.Level != domainlogs.LevelError || got.Source != domainlogs.SourceCore || !maps.Equal(got.Properties, want) {
+		t.Errorf("the exit entry = %+v, want level error, source core and properties %v", got, want)
+	}
+}
+
+func TestAPluginTheHostStopsWritesNoExitEntry(t *testing.T) {
+	host := newDiscoveredHost(t)
+	log := openHostLog(host)
+	startSamplePlugin(t, host)
+
+	if err := host.Management.Teardown.StopPlugin(t.Context(), "org.example.sample"); err != nil {
+		t.Fatalf("StopPlugin: %v", err)
+	}
+
+	if got := log.listEntries(exitedMessage); len(got) != 0 {
+		t.Errorf("the log holds exit entries %+v for a plugin the host stopped", got)
 	}
 }
