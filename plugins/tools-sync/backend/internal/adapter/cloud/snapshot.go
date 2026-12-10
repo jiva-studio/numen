@@ -249,3 +249,5 @@ func getCatalogVersion(entries []*syncv1.CatalogEntry) uint64 {
 	}
 	return entries[len(entries)-1].GetVersion()
 }
+
+func (s *Snapshot) DropAccount() {}

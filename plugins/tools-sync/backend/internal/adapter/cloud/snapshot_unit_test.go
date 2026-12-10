@@ -236,3 +236,54 @@ func TestSnapshot_ReadsTheWholeCatalogForAReadThePersonAskedFor(t *testing.T) {
 		t.Errorf("asked %v, kept %v after reads after %v; want the empty catalog of the server read whole and kept", versionsOf(asked), versionsOf(kept), since)
 	}
 }
+
+func TestSnapshot_ReadsTheWholeCatalogAndTheChainOfTheNextAccountAfterTheAccountIsDropped(t *testing.T) {
+	t.Parallel()
+	clock := &snapshotClock{now: time.Date(2026, time.December, 9, 12, 0, 0, 0, time.UTC)}
+	snapshot, chains := NewSnapshot(clock.Now), &countedChain{chain: []byte("chain-of-account-1")}
+	snapshot.OpenStream()
+	server := catalogOf(1, 2)
+	var since []uint64
+	fetch := func(_ context.Context, after uint64) ([]*syncv1.CatalogEntry, error) {
+		since = append(since, after)
+		return slices.DeleteFunc(slices.Clone(server), func(entry *syncv1.CatalogEntry) bool { return entry.GetVersion() <= after }), nil
+	}
+	mustReadCatalog(t, snapshot, fetch)
+	mustRead(t, snapshot, chains.read)
+
+	snapshot.DropAccount()
+	server, chains.chain = catalogOf(1), []byte("chain-of-account-2")
+	catalog := mustReadCatalog(t, snapshot, fetch)
+	chain := mustRead(t, snapshot, chains.read)
+
+	if !slices.Equal(versionsOf(catalog), []uint64{1}) || !slices.Equal(since, []uint64{0, 0}) {
+		t.Errorf("catalog = %v after reads after %v, want the catalog of the next account read whole", versionsOf(catalog), since)
+	}
+	if string(chain) != "chain-of-account-2" {
+		t.Errorf("chain = %q, want the chain of the next account", chain)
+	}
+	if snapshot.IsStreamOpen() {
+		t.Error("the snapshot counts the stream of the dropped account as open")
+	}
+}
+
+func TestSnapshot_DoesNotKeepAnAnswerReadWhileTheAccountWasDropped(t *testing.T) {
+	t.Parallel()
+	clock := &snapshotClock{now: time.Date(2026, time.December, 9, 12, 0, 0, 0, time.UTC)}
+	snapshot := NewSnapshot(clock.Now)
+	reads := 0
+	read := func() ([]byte, error) {
+		reads++
+		if reads == 1 {
+			snapshot.DropAccount()
+		}
+		return []byte("chain"), nil
+	}
+
+	mustRead(t, snapshot, read)
+	mustRead(t, snapshot, read)
+
+	if reads != 2 {
+		t.Errorf("reads = %d, want 2: the first answer may belong to the dropped account", reads)
+	}
+}

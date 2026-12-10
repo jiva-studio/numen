@@ -256,3 +256,5 @@ func (u *WatchChanges) applyAccount(hint ports.AccountHint) {
 		u.deps.Waker.WakeAll()
 	}
 }
+
+func (u *WatchChanges) DropAccount() {}

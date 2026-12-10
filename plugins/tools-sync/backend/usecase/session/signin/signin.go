@@ -229,3 +229,5 @@ func (s *SignIn) checkChoice(ctx context.Context) error {
 func getIssuedBy(challenge domain.Challenge) time.Time {
 	return challenge.ExpiresAt.Add(time.Second - challengeLifetime)
 }
+
+func (s *SignIn) DropAccount() {}
