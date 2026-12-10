@@ -4,12 +4,13 @@
  */
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { runInBackground } from '@numen/ui'
-import { createAppearanceOutput, useAppearancePalette, type NoticeQueue } from '@numen/workbench'
+import { createAppearanceOutput, type NoticeQueue } from '@numen/workbench'
 import type { PluginLister } from '@/entities/plugin'
 import { formatError } from '@/shared/api/errors'
 import { WINDOW_SOURCE } from '@/shared/lib/window'
 import { createWindowAppearance, type ThemeClient } from '../api/theme'
 import { WORDS } from '../words'
+import { useAppearancePalette } from './useAppearancePalette'
 
 /** The calls the appearance reads the themes and the names of the plugins through. */
 export interface AppearanceApi {

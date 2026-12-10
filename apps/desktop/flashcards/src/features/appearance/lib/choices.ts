@@ -2,7 +2,7 @@
  * The appearance as choices of a palette: the themes the application lists, grouped by where they
  * come from, and the three modes of a color pair. The groups are shaped as the palette draws them.
  */
-import { MODES, type Mode, type Theme } from './appearance'
+import { MODES, type Mode, type Theme } from '@numen/workbench'
 
 export interface AppearanceChoiceWords {
   readonly apply: string

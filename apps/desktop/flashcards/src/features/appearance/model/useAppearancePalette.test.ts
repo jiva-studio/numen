@@ -1,7 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, ref, shallowRef } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
-import { type Mode, type Theme } from '../lib/appearance'
+import type { Mode, Theme } from '@numen/workbench'
+import { formatError } from '@/shared/api/errors'
 import { useAppearancePalette } from './useAppearancePalette'
 
 type AppearancePaletteDeps = Parameters<typeof useAppearancePalette>[0]
@@ -90,7 +91,7 @@ describe('the appearance palette', () => {
     deps.onOpen.mockRejectedValueOnce(new Error('open failed'))
     pressToggle()
     await flushPromises()
-    expect(errors).toStrictEqual([['open failed', 'error']])
+    expect(errors).toStrictEqual([[formatError(new Error('open failed')), 'error']])
 
     wrapper.unmount()
     pressToggle()
