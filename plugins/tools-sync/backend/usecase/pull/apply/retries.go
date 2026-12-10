@@ -39,7 +39,7 @@ func NewRetries(wake RetryWaker) *Retries {
 }
 
 // IsWaiting reports whether the revision of the file was refused and its wait has not passed. A file that waits asks
-// wake again for a pass at the end of its wait, so a pass that skips it comes back for it.
+// wake again for a pass at the end of its wait, so a later pass handles the file a pass skipped.
 func (r *Retries) IsWaiting(vault domain.VaultID, fileID, rev []byte, now time.Time) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()

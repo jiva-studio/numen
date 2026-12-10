@@ -50,9 +50,23 @@ type DownloadFile struct {
 	deps Deps
 
 	mu     sync.Mutex
-	held   map[domain.VaultID]map[string]int
-	vaults map[domain.VaultID]*sync.Mutex
+	vaults map[domain.VaultID]*vaultState
 	files  map[string]*fileTurn
+}
+
+// vaultState is the lock of the download entries of a vault and the count of the holds of each staged name in it.
+type vaultState struct {
+	entries sync.Mutex
+	held    map[string]int
+}
+
+func getVaultState(vaults map[domain.VaultID]*vaultState, vault domain.VaultID) *vaultState {
+	state, isKnown := vaults[vault]
+	if !isKnown {
+		state = &vaultState{entries: sync.Mutex{}, held: map[string]int{}}
+		vaults[vault] = state
+	}
+	return state
 }
 
 type fileTurn struct {
@@ -62,22 +76,20 @@ type fileTurn struct {
 
 // NewDownloadFile returns the use case over the dependencies.
 func NewDownloadFile(deps Deps) *DownloadFile {
-	return &DownloadFile{deps: deps, mu: sync.Mutex{}, held: map[domain.VaultID]map[string]int{}, vaults: map[domain.VaultID]*sync.Mutex{}, files: map[string]*fileTurn{}}
+	return &DownloadFile{deps: deps, mu: sync.Mutex{}, vaults: map[domain.VaultID]*vaultState{}, files: map[string]*fileTurn{}}
 }
 
 // Hold keeps Sweep from deleting the staged file of the name in the vault until the returned function is called.
 func (u *DownloadFile) Hold(vault domain.VaultID, name string) func() {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	if u.held[vault] == nil {
-		u.held[vault] = map[string]int{}
-	}
-	u.held[vault][name]++
+	state := getVaultState(u.vaults, vault)
+	state.held[name]++
 	return func() {
 		u.mu.Lock()
 		defer u.mu.Unlock()
-		if u.held[vault][name]--; u.held[vault][name] <= 0 {
-			delete(u.held[vault], name)
+		if state.held[name]--; state.held[name] <= 0 {
+			delete(state.held, name)
 		}
 	}
 }
@@ -85,7 +97,8 @@ func (u *DownloadFile) Hold(vault domain.VaultID, name string) func() {
 func (u *DownloadFile) isHeld(vault domain.VaultID, name string) bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	return u.held[vault][name] > 0
+	state, isKnown := u.vaults[vault]
+	return isKnown && state.held[name] > 0
 }
 
 func (u *DownloadFile) takeTurn(ctx context.Context, vault domain.VaultID, fileID []byte) (func(), error) {
@@ -119,14 +132,10 @@ func (u *DownloadFile) takeTurn(ctx context.Context, vault domain.VaultID, fileI
 
 func (u *DownloadFile) lockEntries(vault domain.VaultID) func() {
 	u.mu.Lock()
-	lock, isKnown := u.vaults[vault]
-	if !isKnown {
-		lock = &sync.Mutex{}
-		u.vaults[vault] = lock
-	}
+	state := getVaultState(u.vaults, vault)
 	u.mu.Unlock()
-	lock.Lock()
-	return lock.Unlock
+	state.entries.Lock()
+	return state.entries.Unlock
 }
 
 // Execute brings the file down into a staged file of the store folder, checks it against the hash of its blob and

@@ -88,17 +88,6 @@ func (s offers) seal(o *offer, m domainshare.LinkMessage) []byte {
 	return o.channel.Seal(s.links.EncodeLinkMessage(m))
 }
 
-// sealApproval seals the approval once and returns the same bytes to every send of it: each seal takes the next counter
-// of the channel, and the person opens only the next one, so a resealed approval after a failed send is never opened.
-func (s offers) sealApproval(o *offer, invited string) []byte {
-	s.hub.mu.Lock()
-	defer s.hub.mu.Unlock()
-	if o.approval == nil {
-		o.approval = o.channel.Seal(s.links.EncodeLinkMessage(domainshare.LinkMessage{Kind: domainshare.MessageApproved, Chain: nil, Name: "", Invitation: invited}))
-	}
-	return o.approval
-}
-
 func (s offers) sendAnswer(ctx context.Context, o *offer, sealed []byte) error {
 	if _, err := s.relay.SendMessage(ctx, o.id, relay.Scanner, sealed); err != nil {
 		return err
@@ -155,16 +144,16 @@ func (u *Approve) Execute(ctx context.Context, id, fingerprint string) error {
 		release(u.offers.hub, o)
 		return domainshare.ErrFingerprintNotConfirmed
 	}
-	invited, err := u.getInvitation(ctx, o, p)
+	approval, err := u.getApproval(ctx, o, p)
 	if err != nil {
 		release(u.offers.hub, o)
 		return err
 	}
-	if err := u.deliver(ctx, o, invited); err != nil {
+	if err := u.deliver(ctx, o, approval); err != nil {
 		queueCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), retryAfter)
 		defer cancel()
 		select {
-		case u.offers.hub.tasks <- func(run context.Context) { u.retryDelivery(run, o, invited) }:
+		case u.offers.hub.tasks <- func(run context.Context) { u.retryDelivery(run, o, approval) }:
 		case <-queueCtx.Done():
 		}
 		return err
@@ -172,25 +161,26 @@ func (u *Approve) Execute(ctx context.Context, id, fingerprint string) error {
 	return nil
 }
 
-func (u *Approve) getInvitation(ctx context.Context, o *offer, p *domainshare.LinkRequest) (string, error) {
+func (u *Approve) getApproval(ctx context.Context, o *offer, p *domainshare.LinkRequest) ([]byte, error) {
 	u.offers.hub.mu.Lock()
-	invited := o.invitation
+	approval := o.approval
 	u.offers.hub.mu.Unlock()
-	if invited != "" {
-		return invited, nil
+	if approval != nil {
+		return approval, nil
 	}
 	invited, err := u.addReader(ctx, o, p)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
+	approval = u.offers.seal(o, domainshare.LinkMessage{Kind: domainshare.MessageApproved, Chain: nil, Name: "", Invitation: invited})
 	u.offers.hub.mu.Lock()
-	o.invitation = invited
+	o.approval = approval
 	u.offers.hub.mu.Unlock()
-	return invited, nil
+	return approval, nil
 }
 
-func (u *Approve) deliver(ctx context.Context, o *offer, invited string) error {
-	err := u.offers.sendAnswer(ctx, o, u.offers.sealApproval(o, invited))
+func (u *Approve) deliver(ctx context.Context, o *offer, approval []byte) error {
+	err := u.offers.sendAnswer(ctx, o, approval)
 	if err != nil {
 		release(u.offers.hub, o)
 		return err
@@ -200,7 +190,7 @@ func (u *Approve) deliver(ctx context.Context, o *offer, invited string) error {
 	return nil
 }
 
-func (u *Approve) retryDelivery(ctx context.Context, o *offer, invited string) {
+func (u *Approve) retryDelivery(ctx context.Context, o *offer, approval []byte) {
 	for delay := retryAfter; ; delay = min(2*delay, maxDeliveryWait) {
 		if u.offers.clock.Wait(ctx, delay) != nil {
 			return
@@ -211,7 +201,7 @@ func (u *Approve) retryDelivery(ctx context.Context, o *offer, invited string) {
 			}
 			continue
 		}
-		if u.deliver(ctx, o, invited) == nil {
+		if u.deliver(ctx, o, approval) == nil {
 			return
 		}
 	}

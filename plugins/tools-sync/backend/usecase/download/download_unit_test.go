@@ -38,7 +38,7 @@ func TestHold_TracksReferenceCountAndReleasesCleanly(t *testing.T) {
 	if h.use.isHeld(unitVault, "a.part") {
 		t.Fatal("expected file to be unheld after all releases")
 	}
-	if _, exists := h.use.held[unitVault]["a.part"]; exists {
+	if _, exists := h.use.vaults[unitVault].held["a.part"]; exists {
 		t.Fatal("expected map entry to be deleted after count reaches zero")
 	}
 	if !h.use.isHeld(unitOtherVault, "a.part") {

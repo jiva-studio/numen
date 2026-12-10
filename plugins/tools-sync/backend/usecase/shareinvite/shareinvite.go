@@ -89,7 +89,8 @@ func (h *Hub) add(ctx context.Context, task func(context.Context)) error {
 }
 
 // offer is a link the sharer made. request is set when a person joined it and sent its identity; isRequestBusy while
-// the sharer answers it; invitation once the person was added as a reader.
+// the sharer answers it; approval once the person was added as a reader. The approval is sealed once and every send
+// sends the same bytes: each seal takes the next counter of the channel, and the person opens only the next one.
 type offer struct {
 	id            []byte
 	vault         domain.VaultID
@@ -100,7 +101,6 @@ type offer struct {
 	displayer     *identity.LinkDisplayer
 	channel       *identity.LinkChannel
 	request       *domainshare.LinkRequest
-	invitation    string
 	approval      []byte
 	isRequestBusy bool
 	isDone        bool

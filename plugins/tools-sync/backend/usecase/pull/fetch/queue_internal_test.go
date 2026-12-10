@@ -13,9 +13,6 @@ import (
 
 type payload struct{ bytes [4096]byte }
 
-// startFullQueue starts a queue over three heads that each take the whole memory budget, so the third waits for memory
-// while the queue still lists the first. The body of the first holds a payload whose collection closes the returned
-// channel.
 func startFullQueue(t *testing.T) (*queue, []note.Head, chan struct{}) {
 	t.Helper()
 	heads := make([]note.Head, 3)
@@ -50,7 +47,7 @@ func waitForCollection(t *testing.T, collected chan struct{}) {
 	}
 }
 
-func TestQueue_TakenBody_IsNotKeptByTheQueue(t *testing.T) {
+func TestQueue_TakenBody_IsNotRetainedByTheQueue(t *testing.T) {
 	q, heads, collected := startFullQueue(t)
 
 	body, err, isQueued := q.take(t.Context(), heads[0].Stored)
@@ -66,7 +63,7 @@ func TestQueue_TakenBody_IsNotKeptByTheQueue(t *testing.T) {
 	waitForCollection(t, collected)
 }
 
-func TestQueue_DroppedBody_IsNotKeptByTheQueue(t *testing.T) {
+func TestQueue_DroppedBody_IsNotRetainedByTheQueue(t *testing.T) {
 	q, heads, collected := startFullQueue(t)
 	q.mu.Lock()
 	first := q.jobs[string(heads[0].Stored.ID)]

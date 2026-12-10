@@ -10,7 +10,6 @@ import (
 
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/signincount"
 )
 
 const (
@@ -67,13 +66,13 @@ type SignIn struct {
 	mu        sync.Mutex
 	token     string
 	deletions uint64
-	signIns   *signincount.Count
+	signIns   *Count
 	running   sessionCall
 }
 
 // NewSignIn returns the sign-in over the dependencies.
 func NewSignIn(deps Deps) *SignIn {
-	return &SignIn{deps: deps, mu: sync.Mutex{}, token: "", deletions: 0, signIns: signincount.NewCount(), running: nil}
+	return &SignIn{deps: deps, mu: sync.Mutex{}, token: "", deletions: 0, signIns: NewCount(), running: nil}
 }
 
 // Execute signs in, or joins the sign-in that runs, and returns its session. Before the person chose Numen Sync on this
@@ -146,7 +145,7 @@ func (s *SignIn) SetDeleted() {
 }
 
 // GetSignIns returns the count the watch of changes waits on after the server refuses its open for want of a session.
-func (s *SignIn) GetSignIns() *signincount.Count {
+func (s *SignIn) GetSignIns() *Count {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.signIns

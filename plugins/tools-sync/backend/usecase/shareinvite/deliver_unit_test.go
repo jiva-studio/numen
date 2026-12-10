@@ -16,7 +16,14 @@ import (
 
 var errRelayAway = errors.New("the relay did not answer")
 
-func newApprovedOffer(t *testing.T, failures int32) (*unitEnv, *offer, string, *identity.LinkChannel) {
+type approvedOffer struct {
+	env         *unitEnv
+	offer       *offer
+	fingerprint string
+	person      *identity.LinkChannel
+}
+
+func newApprovedOffer(t *testing.T, failures int32) approvedOffer {
 	t.Helper()
 	owner, reader := newUnitPerson(t), newUnitPerson(t)
 	channelID := [idSize]byte{31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46}
@@ -36,12 +43,13 @@ func newApprovedOffer(t *testing.T, failures int32) (*unitEnv, *offer, string, *
 		request: &domainshare.LinkRequest{Chain: reader.chain, Name: "Anna Laptop", Fingerprint: reader.fingerprint},
 	}
 	env.hub.offers[key] = o
-	return env, o, reader.fingerprint, hs.scannerCh
+	return approvedOffer{env: env, offer: o, fingerprint: reader.fingerprint, person: hs.scannerCh}
 }
 
 func TestApprove_ConfirmingAgainAfterAFailedDeliverySendsTheSameInvitation(t *testing.T) {
 	t.Parallel()
-	env, o, fingerprint, _ := newApprovedOffer(t, 1)
+	a := newApprovedOffer(t, 1)
+	env, o, fingerprint := a.env, a.offer, a.fingerprint
 	key := hex.EncodeToString(o.id)
 	if err := NewApprove(env.deps, env.hub).Execute(t.Context(), key, fingerprint); !errors.Is(err, errRelayAway) {
 		t.Fatalf("first Approve = %v, want the failure of the relay", err)
@@ -61,7 +69,8 @@ func TestApprove_ConfirmingAgainAfterAFailedDeliverySendsTheSameInvitation(t *te
 
 func TestApprove_SendsTheInvitationAgainAfterAFailedDelivery(t *testing.T) {
 	t.Parallel()
-	env, o, fingerprint, _ := newApprovedOffer(t, 2)
+	a := newApprovedOffer(t, 2)
+	env, o, fingerprint := a.env, a.offer, a.fingerprint
 	if err := NewApprove(env.deps, env.hub).Execute(t.Context(), hex.EncodeToString(o.id), fingerprint); !errors.Is(err, errRelayAway) {
 		t.Fatalf("Approve = %v, want the failure of the relay", err)
 	}
@@ -77,7 +86,8 @@ func TestApprove_SendsTheInvitationAgainAfterAFailedDelivery(t *testing.T) {
 
 func TestApprove_RetriedInvitation_OpensForThePerson(t *testing.T) {
 	t.Parallel()
-	env, o, fingerprint, person := newApprovedOffer(t, 2)
+	a := newApprovedOffer(t, 2)
+	env, o, fingerprint, person := a.env, a.offer, a.fingerprint, a.person
 	if err := NewApprove(env.deps, env.hub).Execute(t.Context(), hex.EncodeToString(o.id), fingerprint); !errors.Is(err, errRelayAway) {
 		t.Fatalf("Approve = %v, want the failure of the relay", err)
 	}

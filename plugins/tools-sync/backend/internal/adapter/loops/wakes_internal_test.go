@@ -146,7 +146,7 @@ func TestWakes_PassesOverAVaultAtTheTimeAHeldFileIsTriedAgain(t *testing.T) {
 	}
 }
 
-func TestWakes_LeavesAPassOverEveryVaultForALaterTakeWhileTheLoopBacksOff(t *testing.T) {
+func TestWakes_QueuesAPassOverEveryVaultForALaterTakeWhileTheLoopBacksOff(t *testing.T) {
 	t.Parallel()
 	wakes := NewWakes(newStepClock())
 
