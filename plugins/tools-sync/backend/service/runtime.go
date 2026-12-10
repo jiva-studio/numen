@@ -145,7 +145,7 @@ func (r *runtime) newSyncDeps(p parts, serverSide *serveradapter.Server, c cloud
 		Catalogs: groups.Catalogs{Log: cataloglog.Deps{Catalog: catalogSide, Format: catalogFormat, Bodies: bodies, Chain: c.account, Crypto: id, Identity: id, Journals: s.account, Core: p.client},
 			Host: p.vaults, Links: s.links, Cloud: catalogSide, Challenges: serverSide, Forget: s.links, Health: health, Random: random, Locker: s.links, Vaults: p.vaults, Errors: p.reports},
 		VaultList: groups.VaultList{Host: p.vaults, State: s.links, Statuses: s.progress, Crypto: id, Locker: s.links, Cloud: catalogSide, Identity: id,
-			Choice: signIns.NewGetChoice(), Contact: s.contact, Errors: p.reports, Sent: s.links},
+			Choice: signIns.NewGetChoice(), Contact: s.contact, Errors: p.reports, Sent: s.links, Clock: p.clock},
 		Keys: groups.Keys{Catalog: catalogSide, CatalogFormat: catalogFormat, Bodies: bodies, Chain: c.account, Crypto: id, Identity: id, Host: p.vaults, Links: s.links,
 			Random: random, Revisions: revisions, RevisionFormat: format, Metas: sealed, Shares: shares, ShareFormat: cloud.ShareFormat{}},
 		Shares: groups.Shares{ReaderChains: cloud.NewReaderChains(c.shares), Revisions: revisions, RevisionFormat: format,

@@ -21,7 +21,7 @@ const MAX_SKELETON_ROWS = 5
 /**
  * isAskedFor lists the cloud vaults also before Numen Sync is chosen, and listing them chooses it; its reads start the
  * backend, so the vaults of this device are listed as well. With store the vaults follow the status store of the window
- * instead of a timer, and a connection or a removal refreshes the store.
+ * instead of a timer, the cloud vaults are listed again on a timer, and a connection or a removal refreshes the store.
  */
 interface UseVaultsOptions {
   readonly client?: VaultsClient | undefined
@@ -73,6 +73,8 @@ interface VaultsShown {
   readonly vaults: Ref<readonly Vault[]>
   readonly remote: Ref<readonly RemoteVault[]>
   readonly cloudProblem: Ref<string>
+  readonly status: Ref<VaultsStatus>
+  readonly error: Ref<string>
 }
 
 function showCloud(shown: VaultsShown, cloud: CloudList): void {
@@ -110,6 +112,10 @@ function createVaultsReader(client: VaultsClient, isAskedFor: boolean, shown: Va
     },
     apply: async (change: StatusChange): Promise<void> => {
       latest++
+      if (shown.status.value === 'error') {
+        shown.status.value = 'ready'
+        shown.error.value = ''
+      }
       const wasReachable = shown.isReachable.value
       shown.hasIdentity.value = change.status.hasIdentity
       shown.isReachable.value = change.status.isReachable
@@ -193,6 +199,8 @@ export function useVaults(options: UseVaultsOptions) {
     vaults,
     remote,
     cloudProblem,
+    status,
+    error,
   })
   const { read } = reader
 
