@@ -17,20 +17,15 @@ func newVaultProvider(r *runtime) vaultProvider { return vaultProvider{runtime: 
 // ListRemoteVaults returns the cloud vaults of the account. A cloud out of reach (no server, an unreachable or busy server)
 // and a device that has no identity or did not choose Numen Sync give none; any other failure is refused with its text.
 func (p vaultProvider) ListRemoteVaults(ctx context.Context) ([]vaultprovider.RemoteVault, error) {
-	isNotSetUp := false
 	remote, err := handle(ctx, p.runtime, api.MethodListRemoteVaults, func(b *Backend) (api.ListRemoteVaultsResponse, error) {
 		listed, err := b.Vaults.ReadRemoteVaults(ctx, api.ListRemoteVaultsRequest{})
 		if providerwire.IsNotSetUp(err) {
-			isNotSetUp = true
 			return api.ListRemoteVaultsResponse{Vaults: nil}, nil
 		}
 		return listed, err
 	})
-	if isNotSetUp || providerwire.IsOffline(err) {
-		return []vaultprovider.RemoteVault{}, nil
-	}
 	if err != nil {
-		return nil, providerwire.NewFailedPrecondition(err)
+		return []vaultprovider.RemoteVault{}, providerwire.GetListFailure(err)
 	}
 	local, err := handle(ctx, p.runtime, api.MethodListVaults, func(b *Backend) (api.ListVaultsResponse, error) {
 		return b.Vaults.ListVaults(ctx, api.ListVaultsRequest{})

@@ -7,7 +7,7 @@ import type { WindowClients } from '@/shared/api/clients'
 import type { CloudVault, VaultPlace } from '../lib/cloudVault'
 
 /** The cloud vaults, and the reason the provider gives when it refuses to list them, empty otherwise. */
-export interface CloudList {
+interface CloudList {
   readonly vaults: readonly CloudVault[]
   readonly problem: string
 }

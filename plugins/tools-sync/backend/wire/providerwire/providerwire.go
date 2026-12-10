@@ -43,9 +43,12 @@ func IsOffline(err error) bool {
 	return ok && failure.Code == server.CodeUnavailable
 }
 
-// NewFailedPrecondition returns the failure the core reads as the reason the cloud vaults are not listed: a failed
-// precondition with the text of err.
-func NewFailedPrecondition(err error) error {
+// GetListFailure returns the failure the core reads as the reason the cloud vaults are not listed: none for a cloud out
+// of reach, else a failed precondition with the text of err.
+func GetListFailure(err error) error {
+	if IsOffline(err) {
+		return nil
+	}
 	if failure, ok := errors.AsType[*server.APIError](err); ok {
 		return rpcerror.New(rpcerror.FailedPrecondition, errors.New(failure.Message))
 	}

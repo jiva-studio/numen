@@ -57,11 +57,18 @@ func TestIsOffline_MatchesAnUnavailableFailureOnly(t *testing.T) {
 	}
 }
 
-func TestNewFailedPrecondition_ReturnsTheTextOfTheFailure(t *testing.T) {
+func TestGetListFailure_ReturnsTheTextOfTheFailure(t *testing.T) {
 	t.Parallel()
-	err := NewFailedPrecondition(server.NewAPIError(server.CodeInternal, "The sync server answered with an error."))
+	err := GetListFailure(server.NewAPIError(server.CodeInternal, "The sync server answered with an error."))
 
 	if err == nil || err.Error() != "failed_precondition: The sync server answered with an error." {
-		t.Fatalf("NewFailedPrecondition = %v, want a failed precondition with the text of the failure", err)
+		t.Fatalf("GetListFailure = %v, want a failed precondition with the text of the failure", err)
+	}
+}
+
+func TestGetListFailure_ReturnsNoneForACloudOutOfReach(t *testing.T) {
+	t.Parallel()
+	if err := GetListFailure(server.NewAPIError(server.CodeUnavailable, "The sync server cannot be reached.")); err != nil {
+		t.Fatalf("GetListFailure = %v, want none", err)
 	}
 }
