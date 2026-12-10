@@ -46,7 +46,7 @@ func (a *App) Mount(s *server.Server) error {
 	vaults := hostvault.New(host.NewHost(endpoint), host.NewStoreClient(endpoint), vaultnames.New())
 	client := account.NewClient(endpoint)
 	a.runtime = newRuntime(parts{identity: accountadapter.New(client), client: client, health: health.NewClient(endpoint), clock: clock.System{},
-		vaults: vaults, state: hoststore.New(vaults), process: process.NewClient(endpoint)})
+		vaults: vaults, state: hoststore.New(vaults), process: process.NewClient(endpoint), reports: nil})
 	fileprovider.Mount(s, newFileProvider(a.runtime))
 	vaultprovider.Mount(s, newVaultProvider(a.runtime))
 	service := s.NewAPI(api.Service)

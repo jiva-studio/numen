@@ -40,6 +40,7 @@ Feature: Numen Sync after the subscription ends
       Given the subscription ended 10 days ago
       When the person writes the note "Shopping list" with the text "milk" in the vault "Test"
       Then the person is told "Subscription ended: changes stay on this device"
+      And the person is told "Not syncing"
       And the second computer does not have the file "Shopping list.md" in its vault "Copy"
 
     @stand

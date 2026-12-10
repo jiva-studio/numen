@@ -19,7 +19,10 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/vaultstatus"
 )
 
-const keyConflicts = "conflicts"
+const (
+	keyConflicts  = "conflicts"
+	keyNotSyncing = "not-syncing"
+)
 
 // Vaults answers the methods about the vaults, as the three parts below.
 type Vaults struct {
@@ -199,7 +202,10 @@ func (v *VaultList) GetStatus(ctx context.Context, _ api.GetStatusRequest) (api.
 	if err != nil {
 		return api.GetStatusResponse{HasIdentity: true, IsSyncChosen: false, IsReachable: false, Items: nil}, err
 	}
-	response := api.GetStatusResponse{HasIdentity: status.HasIdentity, IsSyncChosen: status.IsChosen, IsReachable: status.IsReachable, Items: nil}
+	response := api.GetStatusResponse{HasIdentity: status.HasIdentity, IsSyncChosen: status.IsChosen, IsReachable: status.IsReachable, Items: []api.StatusItem{}}
+	if status.Error != "" {
+		response.Items = append(response.Items, api.StatusItem{Key: keyNotSyncing, Text: status.Error})
+	}
 	if status.ConflictCount > 0 {
 		response.Items = append(response.Items, api.StatusItem{Key: keyConflicts, Text: report.GetConflictText(status.ConflictCount)})
 	}

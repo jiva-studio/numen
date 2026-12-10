@@ -20,23 +20,32 @@ type Contact interface {
 	GetFailure() error
 }
 
-// Deps are what the status reads. None of them calls the sync server. Choice and Contact are optional: without Choice the
-// device counts as having chosen Numen Sync, without Contact the server counts as reachable.
+// Errors tells the first error that stops the sync of this device, empty when there is none.
+type Errors interface {
+	GetError() string
+}
+
+// Deps are what the status reads. None of them calls the sync server. Choice, Contact and Errors are optional: without
+// Choice the device counts as having chosen Numen Sync, without Contact the server counts as reachable, and without
+// Errors nothing stops the sync.
 type Deps struct {
 	Identity ports.Identity
 	Choice   Choice
 	Contact  Contact
+	Errors   Errors
 	Host     ports.Host
 	Statuses ports.Statuses
 }
 
 // Status is the state of the sync of this device. ConflictCount is zero when HasIdentity is false. IsChosen is whether the
-// person chose Numen Sync on this device; the server is not asked while it is false.
+// person chose Numen Sync on this device; the server is not asked while it is false. Error is the text of what stops the
+// sync of a device that chose it, empty while nothing does.
 type Status struct {
 	HasIdentity   bool
 	IsChosen      bool
 	IsReachable   bool
 	ConflictCount int
+	Error         string
 }
 
 // GetStatus reports the sync of this device from the identity, the choice, the last call to the server and the status
@@ -52,7 +61,7 @@ func NewGetStatus(deps Deps) *GetStatus { return &GetStatus{deps: deps} }
 func (u *GetStatus) Execute(ctx context.Context) (Status, error) {
 	_, err := u.deps.Identity.GetPublicIdentity(ctx)
 	if errors.Is(err, session.ErrNoIdentity) {
-		return Status{HasIdentity: false, IsChosen: false, IsReachable: false, ConflictCount: 0}, nil
+		return Status{HasIdentity: false, IsChosen: false, IsReachable: false, ConflictCount: 0, Error: ""}, nil
 	}
 	if err != nil {
 		return Status{}, err
@@ -66,7 +75,11 @@ func (u *GetStatus) Execute(ctx context.Context) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	return Status{HasIdentity: true, IsChosen: isChosen, IsReachable: reachable, ConflictCount: count}, nil
+	text := ""
+	if isChosen && u.deps.Errors != nil {
+		text = u.deps.Errors.GetError()
+	}
+	return Status{HasIdentity: true, IsChosen: isChosen, IsReachable: reachable, ConflictCount: count, Error: text}, nil
 }
 
 func (u *GetStatus) isChosen(ctx context.Context) (bool, error) {

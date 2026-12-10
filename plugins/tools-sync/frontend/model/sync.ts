@@ -5,7 +5,10 @@ import type { StatusChange, Vault } from '../api/vaults'
 import type { StatusStore } from './statusStore'
 import { getVaultRows, type VaultRow } from './vaultRow'
 
-export type SyncPhase = 'hidden' | 'syncing' | 'synced' | 'waiting' | 'conflict' | 'paused'
+export type SyncPhase =
+  'hidden' | 'syncing' | 'synced' | 'waiting' | 'notSyncing' | 'conflict' | 'paused'
+
+const NOT_SYNCING_KEY = 'not-syncing'
 
 /**
  * The vault the window shows. `unsynced` is that vault while Numen Sync is chosen on this device and the vault does
@@ -18,17 +21,21 @@ interface CurrentVault {
   sync(): void
 }
 
+/** `reason` is the text of the error that stops the sync, empty while none does. */
 export interface SyncState {
   readonly phase: Readonly<Ref<SyncPhase>>
+  readonly reason: Readonly<Ref<string>>
   readonly rows: Readonly<Ref<readonly VaultRow[]>>
   readonly currentVault: CurrentVault
 }
 
 function getPhase(
+  isStopped: boolean,
   isReachable: boolean,
   connected: readonly Vault[],
   isSyncing: boolean,
 ): SyncPhase {
+  if (isStopped) return 'notSyncing'
   if (!isReachable) return 'waiting'
   if (connected.some((vault) => vault.pausedDeletions)) return 'paused'
   if (connected.some((vault) => vault.conflictCount > 0 || vault.problem !== '')) return 'conflict'
@@ -47,6 +54,9 @@ const getConnectedVaults = (change: StatusChange | undefined): readonly Vault[] 
 export function createSyncState(store: Pick<StatusStore, 'change'>): SyncState {
   const connected = computed(() => getConnectedVaults(store.change.value))
   const isReachable = computed(() => store.change.value?.status.isReachable === true)
+  const reason = computed(
+    () => store.change.value?.status.items.find((item) => item.key === NOT_SYNCING_KEY)?.text ?? '',
+  )
   const isSyncing = computed(
     () => isReachable.value && (connected.value ?? []).some((vault) => vault.syncing),
   )
@@ -66,8 +76,9 @@ export function createSyncState(store: Pick<StatusStore, 'change'>): SyncState {
     phase: computed(() =>
       connected.value === undefined
         ? 'hidden'
-        : getPhase(isReachable.value, connected.value, isSyncing.value),
+        : getPhase(reason.value !== '', isReachable.value, connected.value, isSyncing.value),
     ),
+    reason,
     rows,
     currentVault: {
       unsynced,

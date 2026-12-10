@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -659,6 +661,24 @@ func TestVaultList_GetStatusEncodesTheItems(t *testing.T) {
 	idPort.err = boom
 	if _, err := vaults.GetStatus(t.Context(), api.GetStatusRequest{}); !errors.Is(err, boom) {
 		t.Errorf("GetStatus identity error = %v, want boom", err)
+	}
+}
+
+func TestVaultList_GetStatusSendsAnEmptyListOfItems(t *testing.T) {
+	t.Parallel()
+	rig := newVaultWireRig()
+	rig.host.vaults = []domain.Vault{{ID: "v1"}}
+
+	st, err := rig.vaults.GetStatus(t.Context(), api.GetStatusRequest{})
+	if err != nil {
+		t.Fatalf("GetStatus: %v", err)
+	}
+	encoded, err := json.Marshal(st)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	if !strings.Contains(string(encoded), `"items":[]`) {
+		t.Errorf("GetStatus = %s, want an empty list of items", encoded)
 	}
 }
 

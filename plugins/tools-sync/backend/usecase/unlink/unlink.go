@@ -11,13 +11,19 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-// Deps are what the use cases need.
+// Deps are what the use cases need. Errors is optional: without it no error the sync raised is cleared.
 type Deps struct {
 	Links  ports.Links
 	Forget ports.Forgetter
 	Vaults ports.VaultList
 	Cloud  CloudDeleter
 	Locker ports.VaultLocker
+	Errors VaultErrors
+}
+
+// VaultErrors clears the errors the sync raised for a vault, so a vault that no longer syncs does not stop the sync of the device.
+type VaultErrors interface {
+	ClearVault(ctx context.Context, id domain.VaultID) error
 }
 
 // CloudDeleter deletes a synced vault from the cloud and forgets the links of this device to it. The caller holds the lock of held.
@@ -51,9 +57,21 @@ func (u *StopSync) Execute(ctx context.Context, id domain.VaultID, isDeleting bo
 		return domainshare.ErrReceivedStop
 	}
 	if isDeleting {
-		return u.deps.Cloud.ExecuteHeld(ctx, link.RemoteVaultID, id)
+		err = u.deps.Cloud.ExecuteHeld(ctx, link.RemoteVaultID, id)
+	} else {
+		err = u.deps.Forget.ForgetVault(ctx, id)
 	}
-	return u.deps.Forget.ForgetVault(ctx, id)
+	if err != nil {
+		return err
+	}
+	return clearVaultErrors(ctx, u.deps.Errors, id)
+}
+
+func clearVaultErrors(ctx context.Context, errs VaultErrors, id domain.VaultID) error {
+	if errs == nil {
+		return nil
+	}
+	return errs.ClearVault(ctx, id)
 }
 
 // Leave drops a share another person made with this account.
@@ -85,5 +103,5 @@ func (u *Leave) Execute(ctx context.Context, id domain.VaultID) error {
 		link.ServerSeq = 0
 		return errors.Join(err, u.deps.Links.WriteLink(ctx, id, link))
 	}
-	return nil
+	return clearVaultErrors(ctx, u.deps.Errors, id)
 }

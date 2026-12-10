@@ -82,6 +82,16 @@ describe('createSyncState', () => {
     expect(state.phase.value).toBe('paused')
   })
 
+  it('is not syncing while an error stops the sync, even with conflicts and a server away', () => {
+    const items = [{ key: 'not-syncing', text: 'This device was revoked' }]
+    const { state } = setup(createStatus({ isReachable: false, items }), [
+      createVault({ conflictCount: 1 }),
+    ])
+
+    expect(state.phase.value).toBe('notSyncing')
+    expect(state.reason.value).toBe('This device was revoked')
+  })
+
   it('is hidden while the device has no identity', () => {
     expect(setup(createStatus({ hasIdentity: false })).state.phase.value).toBe('hidden')
   })

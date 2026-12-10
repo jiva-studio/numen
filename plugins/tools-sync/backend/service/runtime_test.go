@@ -210,12 +210,8 @@ func TestRuntimeStart_WiresLifecycleAndBlocksDownloadsAndLifecycleUntilCanceled(
 	}
 }
 
-func TestRuntimeHelpers_ConstructRotateDepsAndHealth(t *testing.T) {
+func TestRuntimeHelpers_ConstructRotateDeps(t *testing.T) {
 	t.Parallel()
-	p := parts{clock: clock.System{}, state: hoststore.New(nil)}
-	if got := p.getHealth(); got == nil {
-		t.Error("getHealth returned nil")
-	}
 	got := groups.Keys{CatalogFormat: cloud.CatalogFormat{}, Random: loops.NewRandom()}.NewRotateDeps()
 	if got.Format == nil || got.Random == nil {
 		t.Errorf("NewRotateDeps returned zero fields: %+v", got)

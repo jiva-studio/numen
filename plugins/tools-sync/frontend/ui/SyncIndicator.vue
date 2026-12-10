@@ -39,7 +39,7 @@ const hasBadge = computed(
       :title="words.vaultsTitle"
     >
       <template #trigger>
-        <SyncBadge :phase="props.state.phase.value" />
+        <SyncBadge :phase="props.state.phase.value" :reason="props.state.reason.value" />
       </template>
       <template #default="{ close }">
         <div class="sync-indicator__popover">

@@ -6,10 +6,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/besthealth"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
@@ -27,7 +30,7 @@ func TestStopSyncing_WaitsForTheHolderOfTheVaultBeforeForgettingIt(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	stop := unlink.NewStopSync(unlink.Deps{Links: state, Forget: state, Vaults: nil, Cloud: nil, Locker: state})
+	stop := unlink.NewStopSync(unlink.Deps{Links: state, Forget: state, Vaults: nil, Cloud: nil, Locker: state, Errors: nil})
 	done := make(chan error, 1)
 	go func() { done <- stop.Execute(t.Context(), id, false) }()
 
@@ -58,7 +61,7 @@ func TestLeave_RestoresTheLinkFromTheStartWhenTheHostKeepsTheVault(t *testing.T)
 	if err := state.WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00", Kind: vaultlink.KindReceived, ServerSeq: 7}); err != nil {
 		t.Fatal(err)
 	}
-	leave := unlink.NewLeave(unlink.Deps{Links: state, Forget: state, Vaults: refusingVaults{}, Cloud: nil, Locker: state})
+	leave := unlink.NewLeave(unlink.Deps{Links: state, Forget: state, Vaults: refusingVaults{}, Cloud: nil, Locker: state, Errors: nil})
 
 	if err := leave.Execute(t.Context(), id); err == nil {
 		t.Fatal("the refusal of the host was not seen")
@@ -292,4 +295,32 @@ func TestLeave_ReturnsErrorsAndRemovesReceivedVault(t *testing.T) {
 			t.Fatalf("forget=%v vaults=(%v, %q), want true and (true, v1)", forget.called, vaults.called, vaults.removed)
 		}
 	})
+}
+
+type acceptingHealth struct{}
+
+func (acceptingHealth) Report(context.Context, health.Item) error { return nil }
+func (acceptingHealth) Clear(context.Context, string) error       { return nil }
+
+func TestStopSyncing_ClearsTheErrorsOfTheVault(t *testing.T) {
+	vault := hosttest.CreateOnDisk(t, "recipes", nil)
+	state := hoststore.NewLinks(hoststore.New(synctest.Host{Root: vault}))
+	id := vault.Vault().ID
+	if err := state.WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
+		t.Fatal(err)
+	}
+	reports := besthealth.New(acceptingHealth{}, func(string, error) {})
+	full := health.Item{Key: healthkey.Create("storage-full", string(id)), Severity: health.Error, Text: "Cloud storage is full", Detail: "", Action: nil}
+	if err := reports.Report(t.Context(), full); err != nil {
+		t.Fatal(err)
+	}
+	stop := unlink.NewStopSync(unlink.Deps{Links: state, Forget: state, Vaults: nil, Cloud: nil, Locker: state, Errors: reports})
+
+	if err := stop.Execute(t.Context(), id, false); err != nil {
+		t.Fatal(err)
+	}
+
+	if text := reports.GetError(); text != "" {
+		t.Fatalf("GetError after the vault stopped syncing = %q, want empty", text)
+	}
 }
