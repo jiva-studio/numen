@@ -18,7 +18,8 @@ interface HealthAction {
 
 // HealthItem is one concern of the plugin that does not work. `key` is the plugin's name for the
 // concern: lowercase letters, digits and hyphens, at most 32 characters. `text` is one sentence of
-// at most 120 characters, `detail` at most 500. A plugin holds at most 8 keys.
+// at most 120 characters, `detail` at most 500. A plugin holds at most 8 keys; a ninth that is an
+// error takes the place of its oldest warning.
 export interface HealthItem {
   readonly key: string
   readonly severity: HealthSeverity
