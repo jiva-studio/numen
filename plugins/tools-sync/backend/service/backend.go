@@ -39,6 +39,7 @@ type Backend struct {
 func NewBackend(deps assembly.Deps) *Backend {
 	heads := listheads.NewListHeads(listheads.Deps{Keys: catalog.NewListVaultKeys(deps.Catalogs.NewCatalogDeps()), Heads: deps.Keys.NewListVaultHeads()})
 	listing, shares, subscription := deps.VaultList.NewListing(), deps.Shares.NewShareUses(deps.VaultList.Host), deps.Subscription.NewSubscriptionUses()
+	pay := deps.Subscription.NewPaymentUses()
 	return &Backend{
 		Lifecycle: lifecyclewire.New(), Downloads: nil, Invites: nil, listing: listing,
 		Vaults: vaultwire.New(
@@ -50,7 +51,7 @@ func NewBackend(deps assembly.Deps) *Backend {
 		ReceivedShares: sharewire.NewReceivedShares(receive.NewListReceivedShares(deps.ReceivedShares.NewReceiveDeps()), deps.Catalogs.NewLeave(), deps.Choose),
 		Subscription: subscriptionwire.New(subscription.Identity, subscriptionwire.UseCases{Read: subscription.Read, List: subscription.List,
 			Change: subscription.Change, Link: subscription.Link, Unlink: subscription.Unlink}),
-		Payments: subscriptionwire.NewPayments(deps.Subscription.NewPaymentUses()),
+		Payments: subscriptionwire.NewPayments(pay.Identity, pay.Checkout, pay.Portal, pay.Resume),
 		Account:  accountwire.New(),
 	}
 }

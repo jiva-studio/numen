@@ -180,8 +180,16 @@ func (g Subscription) NewSubscriptionUses() SubscriptionUses {
 	}
 }
 
-// NewPaymentUses returns the identity first, as the wire constructor takes it, then the use cases.
-func (g Subscription) NewPaymentUses() (ports.Identity, *subscription.CreateCheckout, *subscription.CreatePortalSession, *subscription.ResumeSubscription) {
-	return g.Identity, subscription.NewCreateCheckout(subscription.ShopDeps{Shop: g.Shop, Choose: g.Choose}),
-		subscription.NewCreatePortalSession(subscription.ShopDeps{Shop: g.Shop, Choose: nil}), subscription.NewResumeSubscription(g.Renewals)
+// PaymentUses is the identity of the account and the use cases that open a page of the server or resume a subscription.
+type PaymentUses struct {
+	Identity ports.Identity
+	Checkout *subscription.CreateCheckout
+	Portal   *subscription.CreatePortalSession
+	Resume   *subscription.ResumeSubscription
+}
+
+// NewPaymentUses returns the identity and the payment use cases.
+func (g Subscription) NewPaymentUses() PaymentUses {
+	return PaymentUses{Identity: g.Identity, Checkout: subscription.NewCreateCheckout(subscription.ShopDeps{Shop: g.Shop, Choose: g.Choose}),
+		Portal: subscription.NewCreatePortalSession(subscription.ShopDeps{Shop: g.Shop, Choose: nil}), Resume: subscription.NewResumeSubscription(g.Renewals)}
 }
