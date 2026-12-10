@@ -57,16 +57,16 @@ func (u *List) Execute(ctx context.Context) ([]license.Info, error) {
 	return infos, nil
 }
 
-// Close cancels running background revalidations and waits for them to finish.
-func (u *List) Close() {
+// Close cancels running background revalidations and waits for them to finish or for ctx to end.
+func (u *List) Close(ctx context.Context) error {
 	if u.work == nil {
-		return
+		return nil
 	}
-	u.work.close()
+	return u.work.close(ctx)
 }
 
 func (u *List) startRevalidation(ctx context.Context, licenseIDs []string) {
-	workCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), revalidateTimeout)
+	ownerCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	id, ok := u.work.begin(cancel)
 	if !ok {
 		cancel()
@@ -74,17 +74,19 @@ func (u *List) startRevalidation(ctx context.Context, licenseIDs []string) {
 	}
 	go func() {
 		defer u.work.end(id, cancel)
-		u.revalidateInBackground(workCtx, licenseIDs)
+		u.revalidateInBackground(ownerCtx, licenseIDs)
 	}()
 }
 
-func (u *List) revalidateInBackground(ctx context.Context, licenseIDs []string) {
+func (u *List) revalidateInBackground(ownerCtx context.Context, licenseIDs []string) {
+	timeoutCtx, stopTimeout := context.WithTimeout(ownerCtx, revalidateTimeout)
+	defer stopTimeout()
 	for _, id := range licenseIDs {
-		if ctx.Err() != nil {
+		if ownerCtx.Err() != nil {
 			return
 		}
-		if _, err := u.verify.Execute(ctx, id); err != nil {
-			if ctx.Err() != nil {
+		if _, err := u.verify.Execute(timeoutCtx, id); err != nil {
+			if ownerCtx.Err() != nil {
 				return
 			}
 			if u.reportError != nil {
@@ -118,7 +120,7 @@ func (w *backgroundWork) end(id uint64, cancel context.CancelFunc) {
 	w.running.Done()
 }
 
-func (w *backgroundWork) close() {
+func (w *backgroundWork) close(ctx context.Context) error {
 	w.mu.Lock()
 	w.isClosed = true
 	cancels := w.cancels
@@ -127,5 +129,19 @@ func (w *backgroundWork) close() {
 	for _, cancel := range cancels {
 		cancel()
 	}
-	w.running.Wait()
+	if ctx.Done() == nil {
+		w.running.Wait()
+		return nil
+	}
+	finished := make(chan struct{})
+	go func() {
+		w.running.Wait()
+		close(finished)
+	}()
+	select {
+	case <-finished:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }

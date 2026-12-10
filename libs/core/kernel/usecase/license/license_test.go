@@ -32,6 +32,15 @@ func syncPlugins() []manifest.DiscoveredPlugin {
 	}}
 }
 
+func closeList(t *testing.T, listUC *licenseusecase.List) {
+	t.Helper()
+	t.Cleanup(func() {
+		if err := listUC.Close(context.Background()); err != nil {
+			t.Errorf("List.Close() error = %v", err)
+		}
+	})
+}
+
 func TestActivateIdempotencyAndDeactivateConfirmation(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
@@ -61,7 +70,7 @@ func TestActivateIdempotencyAndDeactivateConfirmation(t *testing.T) {
 	)
 
 	listUC := licenseusecase.NewList(deps, licenseusecase.NewVerify(deps))
-	t.Cleanup(listUC.Close)
+	closeList(t, listUC)
 	activateUC := licenseusecase.NewActivate(deps)
 	deactivateUC := licenseusecase.NewDeactivate(deps)
 
@@ -192,7 +201,7 @@ func TestVerifyDoesNotRestoreDeactivatedLicense(t *testing.T) {
 	verifyUC := licenseusecase.NewVerify(deps)
 	deactivateUC := licenseusecase.NewDeactivate(deps)
 	listUC := licenseusecase.NewList(deps, verifyUC)
-	t.Cleanup(listUC.Close)
+	closeList(t, listUC)
 
 	if _, err := activateUC.Execute(t.Context(), licenseusecase.ActivateRequest{
 		LicenseID: "sync",
@@ -266,7 +275,7 @@ func TestListRevalidatesAStaleLicenseAfterTheRequestEnds(t *testing.T) {
 	answered()
 
 	listUC := licenseusecase.NewList(deps, licenseusecase.NewVerify(deps))
-	t.Cleanup(listUC.Close)
+	closeList(t, listUC)
 	if _, err := listUC.Execute(request); err != nil {
 		t.Fatalf("List() error = %v", err)
 	}
@@ -291,7 +300,8 @@ func TestListUsesInjectedVerifier(t *testing.T) {
 		validateResult: license.ValidationResult{Status: license.StatusActive},
 	}
 	verifyValidator := &fakeValidator{
-		validateResult: license.ValidationResult{Status: license.StatusActive},
+		validateResult:  license.ValidationResult{Status: license.StatusActive},
+		validateStarted: make(chan struct{}),
 	}
 
 	listDeps := licenseusecase.NewDeps(decls, licenseusecase.NewEnvelopes(keys, fakeCodec{}), listValidator, machine, clock, newFakeChangeHub())
@@ -306,7 +316,14 @@ func TestListUsesInjectedVerifier(t *testing.T) {
 	if _, err := listUC.Execute(t.Context()); err != nil {
 		t.Fatalf("List() error = %v", err)
 	}
-	listUC.Close()
+	select {
+	case <-verifyValidator.validateStarted:
+	case <-time.After(5 * time.Second):
+		t.Fatal("injected verifier was not called")
+	}
+	if err := listUC.Close(context.Background()); err != nil {
+		t.Fatalf("List.Close() error = %v", err)
+	}
 
 	verifyValidator.mu.Lock()
 	verifyCalls := verifyValidator.validateCalls
@@ -352,10 +369,9 @@ func TestListCloseCancelsAndWaitsForBackgroundRevalidation(t *testing.T) {
 		t.Fatal("background revalidation did not start")
 	}
 
-	closeDone := make(chan struct{})
+	closeDone := make(chan error, 1)
 	go func() {
-		listUC.Close()
-		close(closeDone)
+		closeDone <- listUC.Close(context.Background())
 	}()
 
 	select {
@@ -365,14 +381,17 @@ func TestListCloseCancelsAndWaitsForBackgroundRevalidation(t *testing.T) {
 	}
 
 	select {
-	case <-closeDone:
-		t.Fatal("Close() returned before background revalidation exited")
+	case err := <-closeDone:
+		t.Fatalf("Close() returned (%v) before background revalidation exited", err)
 	default:
 	}
 
 	close(validator.validateRelease)
 	select {
-	case <-closeDone:
+	case err := <-closeDone:
+		if err != nil {
+			t.Fatalf("Close() error = %v", err)
+		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("Close() did not return after background revalidation exited")
 	}

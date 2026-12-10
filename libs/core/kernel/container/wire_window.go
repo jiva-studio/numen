@@ -55,7 +55,7 @@ func (c Config) openWindow(
 	settingsDeps, searchDeps, vaultDeps := buildVaultSearch(c, exec, prefs, res, versions)
 	licenses, closeLicenses := openLicenseUseCases(install, settingsDeps, vaultDeps)
 	if closeLicenses != nil {
-		startup.Closers = append(startup.Closers, func(context.Context) error { closeLicenses(); return nil })
+		startup.Closers = append(startup.Closers, closeLicenses)
 	}
 	plugins := openWindowPlugins(install, exec, settingsDeps, vaultDeps, db, newSourceBinding(exec, c.SafeMode, install.Endpoints, res))
 	themes := c.openThemes(settingsDeps, plugins.Tasks)

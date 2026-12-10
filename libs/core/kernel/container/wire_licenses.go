@@ -10,7 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/license"
 )
 
-func openLicenseUseCases(install pluginInstall, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts) (*windowlicense.UseCases, func()) {
+func openLicenseUseCases(install pluginInstall, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts) (*windowlicense.UseCases, func(context.Context) error) {
 	if install.Licenses == nil {
 		return nil, nil
 	}
