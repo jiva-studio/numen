@@ -36,11 +36,12 @@ import (
 
 const (
 	// MaxLifetime is how long a link works, at most. The relay ends a channel sooner when its own lifetime is shorter.
-	MaxLifetime = 24 * time.Hour
-	waitFor     = 10 * time.Second
-	retryAfter  = time.Second
-	taskBuffer  = 16
-	idSize      = 16
+	MaxLifetime     = 24 * time.Hour
+	waitFor         = 10 * time.Second
+	retryAfter      = time.Second
+	maxDeliveryWait = time.Minute
+	taskBuffer      = 16
+	idSize          = 16
 )
 
 // Deps are what the use cases of sharing by link need besides the hub. Choose is optional.
@@ -88,7 +89,7 @@ func (h *Hub) add(ctx context.Context, task func(context.Context)) error {
 }
 
 // offer is a link the sharer made. request is set when a person joined it and sent its identity; isRequestBusy while
-// the sharer answers it.
+// the sharer answers it; invitation once the person was added as a reader.
 type offer struct {
 	id            []byte
 	vault         domain.VaultID
@@ -99,6 +100,8 @@ type offer struct {
 	displayer     *identity.LinkDisplayer
 	channel       *identity.LinkChannel
 	request       *domainshare.LinkRequest
+	invitation    string
+	approval      []byte
 	isRequestBusy bool
 	isDone        bool
 }

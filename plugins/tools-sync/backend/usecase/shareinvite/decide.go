@@ -82,10 +82,24 @@ func end(hub *Hub, o *offer) {
 	hub.mu.Unlock()
 }
 
-func (s offers) sendAnswer(ctx context.Context, o *offer, m domainshare.LinkMessage) error {
+func (s offers) seal(o *offer, m domainshare.LinkMessage) []byte {
 	s.hub.mu.Lock()
-	sealed := o.channel.Seal(s.links.EncodeLinkMessage(m))
-	s.hub.mu.Unlock()
+	defer s.hub.mu.Unlock()
+	return o.channel.Seal(s.links.EncodeLinkMessage(m))
+}
+
+// sealApproval seals the approval once and returns the same bytes to every send of it: each seal takes the next counter
+// of the channel, and the person opens only the next one, so a resealed approval after a failed send is never opened.
+func (s offers) sealApproval(o *offer, invited string) []byte {
+	s.hub.mu.Lock()
+	defer s.hub.mu.Unlock()
+	if o.approval == nil {
+		o.approval = o.channel.Seal(s.links.EncodeLinkMessage(domainshare.LinkMessage{Kind: domainshare.MessageApproved, Chain: nil, Name: "", Invitation: invited}))
+	}
+	return o.approval
+}
+
+func (s offers) sendAnswer(ctx context.Context, o *offer, sealed []byte) error {
 	if _, err := s.relay.SendMessage(ctx, o.id, relay.Scanner, sealed); err != nil {
 		return err
 	}
@@ -128,9 +142,10 @@ func NewApprove(deps Deps, hub *Hub) *Approve {
 }
 
 // Execute shares the folder if it is not shared yet, adds the person as a reader, and sends the person the invitation
-// over the channel of the link. The link is used up. The fingerprint is the one the sharer confirmed with the person and must be the
-// fingerprint of the request (ErrFingerprintNotConfirmed otherwise, and the request stays to answer). A failure before the reader is
-// added leaves the request to answer again; a request after its link expired is ErrLinkExpired.
+// over the channel of the link. The link is used up once the invitation is sent. The fingerprint is the one the sharer confirmed with the person and must be the
+// fingerprint of the request (ErrFingerprintNotConfirmed otherwise, and the request stays to answer). A failure leaves the request to answer
+// again, and a failed send is retried until the link expires; the person is added as a reader once. A request after its
+// link expired is ErrLinkExpired.
 func (u *Approve) Execute(ctx context.Context, id, fingerprint string) error {
 	o, p, err := u.offers.claim(id)
 	if err != nil {
@@ -140,14 +155,77 @@ func (u *Approve) Execute(ctx context.Context, id, fingerprint string) error {
 		release(u.offers.hub, o)
 		return domainshare.ErrFingerprintNotConfirmed
 	}
+	invited, err := u.getInvitation(ctx, o, p)
+	if err != nil {
+		release(u.offers.hub, o)
+		return err
+	}
+	if err := u.deliver(ctx, o, invited); err != nil {
+		queueCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), retryAfter)
+		defer cancel()
+		select {
+		case u.offers.hub.tasks <- func(run context.Context) { u.retryDelivery(run, o, invited) }:
+		case <-queueCtx.Done():
+		}
+		return err
+	}
+	return nil
+}
+
+func (u *Approve) getInvitation(ctx context.Context, o *offer, p *domainshare.LinkRequest) (string, error) {
+	u.offers.hub.mu.Lock()
+	invited := o.invitation
+	u.offers.hub.mu.Unlock()
+	if invited != "" {
+		return invited, nil
+	}
 	invited, err := u.addReader(ctx, o, p)
+	if err != nil {
+		return "", err
+	}
+	u.offers.hub.mu.Lock()
+	o.invitation = invited
+	u.offers.hub.mu.Unlock()
+	return invited, nil
+}
+
+func (u *Approve) deliver(ctx context.Context, o *offer, invited string) error {
+	err := u.offers.sendAnswer(ctx, o, u.offers.sealApproval(o, invited))
 	if err != nil {
 		release(u.offers.hub, o)
 		return err
 	}
 	end(u.offers.hub, o)
 	u.offers.reportWaiting(ctx)
-	return u.offers.sendAnswer(ctx, o, domainshare.LinkMessage{Kind: domainshare.MessageApproved, Chain: nil, Name: "", Invitation: invited})
+	return nil
+}
+
+func (u *Approve) retryDelivery(ctx context.Context, o *offer, invited string) {
+	for delay := retryAfter; ; delay = min(2*delay, maxDeliveryWait) {
+		if u.offers.clock.Wait(ctx, delay) != nil {
+			return
+		}
+		if !u.claimForDelivery(o) {
+			if isOfferDone(u.offers.hub, o) || u.offers.clock.Now().After(o.expiresAt) {
+				return
+			}
+			continue
+		}
+		if u.deliver(ctx, o, invited) == nil {
+			return
+		}
+	}
+}
+
+func (u *Approve) claimForDelivery(o *offer) bool {
+	hub := u.offers.hub
+	hub.mu.Lock()
+	defer hub.mu.Unlock()
+	if o.isDone || o.isRequestBusy || o.request == nil || u.offers.clock.Now().After(o.expiresAt) {
+		return false
+	}
+	o.isRequestBusy = true
+	return true
 }
 
 func (u *Approve) addReader(ctx context.Context, o *offer, p *domainshare.LinkRequest) (string, error) {
@@ -174,7 +252,7 @@ func (u *Decline) Execute(ctx context.Context, id string) error {
 	}
 	end(u.offers.hub, o)
 	u.offers.reportWaiting(ctx)
-	err = u.offers.sendAnswer(ctx, o, domainshare.LinkMessage{Kind: domainshare.MessageDeclined, Chain: nil, Name: "", Invitation: ""})
+	err = u.offers.sendAnswer(ctx, o, u.offers.seal(o, domainshare.LinkMessage{Kind: domainshare.MessageDeclined, Chain: nil, Name: "", Invitation: ""}))
 	release(u.offers.hub, o)
 	return err
 }

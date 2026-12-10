@@ -21,6 +21,7 @@ type Reader interface {
 	Execute(ctx context.Context, id domain.VaultID) ([]domainshare.Root, error)
 	GetRoot(ctx context.Context, id domain.VaultID, folder string, missing error) (domainshare.Root, error)
 	GetRemote(ctx context.Context, id domain.VaultID) ([]byte, error)
+	ReadVaults(ctx context.Context, ids []domain.VaultID) (map[domain.VaultID][]domainshare.Root, error)
 }
 
 // LogWriter signs the entries of the log of a share and appends them.
