@@ -4,11 +4,11 @@ import { getCurrentDate, runInBackground, win } from '@numen/ui'
 import type { SubscriptionClient } from '../api/subscription'
 import type { SubscriptionStatus } from '../lib/subscriptionView'
 import { subscriptionClient } from '../api/wire'
-import { createAccount } from './subscriptionAccount'
+import { clearAccount, createAccount, type SubscriptionAccount } from './subscriptionAccount'
 import { createSubscriptionActions } from './subscriptionActions'
 import { createKeyLink } from './subscriptionKey'
 import { createRequestIds, type RequestIds } from './requestIds'
-import { createSubscriptionReader } from './subscriptionReader'
+import { createSubscriptionReader, type SubscriptionReader } from './subscriptionReader'
 import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 
 /** The wait before the next read by the last status; null reads again only when the window is shown again. */
@@ -36,6 +36,22 @@ const onWindowWake: OnWake = (listener) => {
     win.removeEventListener('focus', listener)
     win.document.removeEventListener('visibilitychange', onVisible)
   }
+}
+
+/**
+ * Takes whether this device has an identity as the status of the sync says it. An identity that the account shown does
+ * not match drops the reads in flight, and a deleted one clears the account at once. It answers whether the account must
+ * be read again.
+ */
+function applyIdentity(
+  hasIdentity: boolean,
+  account: SubscriptionAccount,
+  reader: SubscriptionReader,
+): boolean {
+  if (hasIdentity !== (account.status.value === 'noIdentity')) return false
+  reader.reset()
+  if (!hasIdentity) clearAccount(account)
+  return true
 }
 
 /**
@@ -143,6 +159,7 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
     key,
     actions: {
       load,
+      applyIdentity: (hasIdentity: boolean) => applyIdentity(hasIdentity, account, reader),
       readIfReachable: reader.readIfReachable,
       openPlans: reader.openPlans,
       ...mutations.actions,

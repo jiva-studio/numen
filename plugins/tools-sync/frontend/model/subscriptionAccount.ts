@@ -8,6 +8,18 @@ import type {
 
 const NO_DATES: SubscriptionDates = { periodEnd: '', writesEnd: '', deleteAt: '' }
 
+const NO_IDENTITY: SubscriptionResponse = {
+  hasIdentity: false,
+  isSyncChosen: false,
+  phase: '',
+  periodEndAt: '',
+  writesEndAt: '',
+  deleteAt: '',
+  plan: '',
+  quotaBytes: 0,
+  usedBytes: 0,
+}
+
 type Billing = Pick<SubscriptionResponse, 'role' | 'actions' | 'isTrial'> & {
   readonly isSyncChosen?: boolean
 }
@@ -63,4 +75,9 @@ export function applyAnswer(account: SubscriptionAccount, answer: SubscriptionRe
   account.plan.value = answer.hasIdentity ? answer.plan : ''
   account.quotaBytes.value = answer.hasIdentity ? answer.quotaBytes : 0
   account.usedBytes.value = answer.hasIdentity ? answer.usedBytes : 0
+}
+
+/** Takes that this device has no identity, as an answer of the server for a device without one would. */
+export function clearAccount(account: SubscriptionAccount): void {
+  applyAnswer(account, NO_IDENTITY)
 }
