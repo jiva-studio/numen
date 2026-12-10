@@ -35,7 +35,7 @@ func syncPlugins() []manifest.DiscoveredPlugin {
 func closeList(t *testing.T, listUC *licenseusecase.List) {
 	t.Helper()
 	t.Cleanup(func() {
-		if err := listUC.Close(context.Background()); err != nil {
+		if err := listUC.Close(context.WithoutCancel(t.Context())); err != nil {
 			t.Errorf("List.Close() error = %v", err)
 		}
 	})
@@ -321,7 +321,7 @@ func TestListUsesInjectedVerifier(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("injected verifier was not called")
 	}
-	if err := listUC.Close(context.Background()); err != nil {
+	if err := listUC.Close(t.Context()); err != nil {
 		t.Fatalf("List.Close() error = %v", err)
 	}
 
@@ -371,7 +371,7 @@ func TestListCloseCancelsAndWaitsForBackgroundRevalidation(t *testing.T) {
 
 	closeDone := make(chan error, 1)
 	go func() {
-		closeDone <- listUC.Close(context.Background())
+		closeDone <- listUC.Close(t.Context())
 	}()
 
 	select {

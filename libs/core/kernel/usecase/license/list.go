@@ -10,12 +10,23 @@ import (
 
 const revalidateTimeout = time.Minute
 
+// Verifier verifies a stored license online.
+type Verifier interface {
+	Execute(ctx context.Context, licenseID string) (license.Info, error)
+}
+
+type workOwner interface {
+	begin(cancel context.CancelFunc) (uint64, bool)
+	end(id uint64, cancel context.CancelFunc)
+	close(ctx context.Context) error
+}
+
 // List returns every license declared by the installed plugins together with its activation state
 // on this machine.
 type List struct {
 	operation
-	verify *Verify
-	work   *backgroundWork
+	verify Verifier
+	work   workOwner
 }
 
 type backgroundWork struct {
@@ -27,7 +38,7 @@ type backgroundWork struct {
 }
 
 // NewList returns the use case that lists all declared licenses and revalidates stale ones through verify.
-func NewList(deps Deps, verify *Verify) *List {
+func NewList(deps Deps, verify Verifier) *List {
 	return &List{operation: deps.base, verify: verify, work: &backgroundWork{}}
 }
 
