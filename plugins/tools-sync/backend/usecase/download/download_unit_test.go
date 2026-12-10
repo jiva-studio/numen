@@ -69,17 +69,17 @@ func TestLockEntries_ReusesVaultMutexAndSerializesAccess(t *testing.T) {
 	}
 	unlockOther()
 
-	if firstLock.TryLock() {
-		firstLock.Unlock()
+	if firstLock.entries.TryLock() {
+		firstLock.entries.Unlock()
 		t.Fatal("vault mutex was not locked by lockEntries")
 	}
 
 	unlock1()
 
-	if !firstLock.TryLock() {
+	if !firstLock.entries.TryLock() {
 		t.Fatal("vault mutex was not released by unlock")
 	}
-	firstLock.Unlock()
+	firstLock.entries.Unlock()
 
 	unlock2 := h.use.lockEntries(unitVault)
 	if h.use.vaults[unitVault] != firstLock {
