@@ -105,16 +105,18 @@ func (h *fakeChangeHub) Subscribe() (<-chan struct{}, func()) {
 }
 
 type fakeValidator struct {
-	mu              sync.Mutex
-	activateCalls   int
-	validateCalls   int
-	deactivateErr   error
-	activateResult  license.ActivationResult
-	activateErr     error
-	validateResult  license.ValidationResult
-	validateErr     error
-	validateStarted chan struct{}
-	validateRelease chan struct{}
+	mu               sync.Mutex
+	activateCalls    int
+	validateCalls    int
+	deactivateErr    error
+	activateResult   license.ActivationResult
+	activateErr      error
+	validateResult   license.ValidationResult
+	validateErr      error
+	validateStarted  chan struct{}
+	validateCanceled chan struct{}
+	validateRelease  chan struct{}
+	validateExited   chan struct{}
 }
 
 func (v *fakeValidator) ListProviderOptions(providers []manifest.LicenseProvider) []license.ProviderOption {
@@ -138,17 +140,27 @@ func (v *fakeValidator) Activate(_ context.Context, _ []manifest.LicenseProvider
 	return v.activateResult, v.activateErr
 }
 
-func (v *fakeValidator) Validate(_ context.Context, _, _, _ string) (license.ValidationResult, error) {
+func (v *fakeValidator) Validate(ctx context.Context, _, _, _ string) (license.ValidationResult, error) {
 	v.mu.Lock()
 	v.validateCalls++
 	result, err := v.validateResult, v.validateErr
-	started, release := v.validateStarted, v.validateRelease
+	started, canceled, release, exited := v.validateStarted, v.validateCanceled, v.validateRelease, v.validateExited
 	v.mu.Unlock()
+	if exited != nil {
+		defer close(exited)
+	}
 	if started != nil {
 		close(started)
 	}
+	if canceled != nil {
+		<-ctx.Done()
+		close(canceled)
+	}
 	if release != nil {
 		<-release
+	}
+	if canceled != nil && err == nil {
+		return license.ValidationResult{}, ctx.Err()
 	}
 	return result, err
 }

@@ -10,11 +10,12 @@ import (
 // the set of plugins changes.
 type Watch struct {
 	operation
+	list *List
 }
 
 // NewWatch returns the use case that watches license changes.
-func NewWatch(deps Deps) *Watch {
-	return &Watch{operation: deps.base}
+func NewWatch(deps Deps, list *List) *Watch {
+	return &Watch{operation: deps.base, list: list}
 }
 
 // Execute sends the current list of licenses immediately and again whenever a change signal
@@ -24,11 +25,10 @@ func (u *Watch) Execute(ctx context.Context, send func([]license.Info) error) er
 	if stop != nil {
 		defer stop()
 	}
-	list := NewList(Deps{base: u.operation})
-	if err := sendLicenseList(ctx, list, send); err != nil {
+	if err := sendLicenseList(ctx, u.list, send); err != nil {
 		return err
 	}
-	return u.waitForChanges(ctx, changes, list, send)
+	return u.waitForChanges(ctx, changes, u.list, send)
 }
 
 func (u *Watch) subscribe() (<-chan struct{}, func()) {

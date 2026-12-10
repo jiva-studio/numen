@@ -63,6 +63,7 @@ type Startup struct {
 	Frame   editor.Frame
 	Ports   registry.Ports
 	DB      *vaultwiring.Index
+	Closers []windowsession.CloseFunc
 }
 
 // Events emits an event to the plugins.
@@ -131,7 +132,7 @@ func Build(
 		shouldRebuild: searchDeps.ShouldRebuildIndex,
 		indexer:       indexer, embedding: embedding,
 		recordOpen: ports.Recorder, lookup: ports.Lookup, importFiles: moves.Tree.Import, diagnostics: diag,
-		embedderError: why, closeEmbedder: closeEmbedder, closeIndex: db.Close,
+		embedderError: why, closeEmbedder: closeEmbedder, closeIndex: db.Close, closers: s.Closers,
 	}
 	session := newWindowSession(parts, plugins.Vault, runner, vaultDeps, state, page)
 	openFile := file.NewOpenVaultFile(ports.Lookup, file.NewOpenFile(vaultDeps.Readers), vaultwiring.OpenPluginFile(vaultDeps.Options), vaultwiring.GetMediaType(), plugins.ReaderTypes)

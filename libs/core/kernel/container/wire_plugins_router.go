@@ -85,8 +85,11 @@ func InitializePluginRoles(indexPath string, res *Resources, management *PluginM
 	return err
 }
 
-// StopPlugins cancels pending dependencies before stopping plugin processes.
+// StopPlugins cancels pending dependencies and presence updates before stopping plugin processes.
 func StopPlugins(watch PluginWatch, ctx context.Context) error {
+	if watch.stopPresence != nil {
+		watch.stopPresence()
+	}
 	watch.CancelDependencies()
 	return watch.TeardownAll(ctx, pluginGracePeriod)
 }

@@ -83,6 +83,7 @@ type PluginWatch struct {
 	pluginLifecycle
 	dependencyReporter
 	contenttypeport.ContentTypeTable
+	stopPresence func()
 }
 
 // pluginViews are the parts of the host that the settings take as they are, and that stay unset where the host runs
@@ -156,6 +157,11 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 			pluginLifecycle:    plugin.NewLifecycle(management.Teardown, management.Keeper),
 			dependencyReporter: roles.Services,
 			ContentTypeTable:   management.ContentTypes,
+			stopPresence: func() {
+				if roles.Presence != nil {
+					roles.Presence.Close()
+				}
+			},
 		},
 		Health:    roles.Health,
 		Processes: roles.RunningProcesses,

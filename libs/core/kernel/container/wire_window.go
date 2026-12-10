@@ -53,6 +53,10 @@ func (c Config) openWindow(
 	install := newPluginInstall(c, prefs, endpoints, res)
 	versions := getWindowVersions(c, exec, res, startup)
 	settingsDeps, searchDeps, vaultDeps := buildVaultSearch(c, exec, prefs, res, versions)
+	licenses, closeLicenses := openLicenseUseCases(install, settingsDeps, vaultDeps)
+	if closeLicenses != nil {
+		startup.Closers = append(startup.Closers, func(context.Context) error { closeLicenses(); return nil })
+	}
 	plugins := openWindowPlugins(install, exec, settingsDeps, vaultDeps, db, newSourceBinding(exec, c.SafeMode, install.Endpoints, res))
 	themes := c.openThemes(settingsDeps, plugins.Tasks)
 	pluginServices := servicebridge.Open(exec.Runtime.Starter, exec.Runtime.Resolver, exec.Runtime.Listing)
@@ -71,6 +75,8 @@ func (c Config) openWindow(
 	runs := searchwiring.NewSearchRuns(plugins.Tasks, launch.Generations, query, getPluginNames(exec.Runtime.Resolver), exec.Runtime.Manifests, vaultDeps.Clock)
 	windowwiring.MountSearch(opened, session, search, install.Endpoints.Lender, vaultDeps.Clock, runs)
 	mountServices(opened, install, exec, settingsDeps, vaultDeps, editor.GetFrameDialog(startup.Frame))
+	licenseHandler := windowlicense.NewService(licenses)
+	opened.Installation.Mount(editor.NewRoute(windowlicense.NewRoute(licenseHandler, opened.Page.Gate.CountQuestions())))
 	mountIdentity(opened, install, exec, vaultDeps, res, editor.GetFrameDialog(startup.Frame))
 	mountKeyFile(opened, res)
 	mountLogs(opened, getLogEntries(res), install, settingsDeps, vaultDeps)
@@ -134,8 +140,6 @@ func mountServices(w *windowwiring.Routes, install pluginInstall, exec *PluginEx
 	connectionHandler := windowconnection.NewService(connectionwiring.OpenConnectionUseCases(getConnectionPlugins(install, exec), settingsDeps, vaultDeps))
 	w.Installation.Mount(editor.NewRoute(windowconnection.NewRoute(connectionHandler, w.Page.Gate.CountQuestions())))
 	mountConnectionCall(w, install, exec, settingsDeps, vaultDeps)
-	licenseHandler := windowlicense.NewService(openLicenseUseCases(install, settingsDeps, vaultDeps))
-	w.Installation.Mount(editor.NewRoute(windowlicense.NewRoute(licenseHandler, w.Page.Gate.CountQuestions())))
 	windowwiring.MountText(w, vaultDeps)
 	mountPlugin(w, install, exec, settingsDeps, vaultDeps)
 	healthHandler := windowhealth.NewHandler(

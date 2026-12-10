@@ -9,5 +9,7 @@ import (
 func OpenPluginAccount(res *Resources, management *PluginManagement, supervision *PluginSupervision) *identity.PublishPresence {
 	supervision.Account = openAccount(res)
 	supervision.AccountLink = openAccountLink(res, supervision.Account)
-	return identity.NewPublishPresence(management.Requirements, management.Keeper, supervision.Account, res.links)
+	presence := identity.NewPublishPresence(management.Requirements, management.Keeper, supervision.Account, res.links)
+	supervision.Presence = presence
+	return presence
 }

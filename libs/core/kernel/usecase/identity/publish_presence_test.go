@@ -5,6 +5,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
@@ -36,7 +37,9 @@ func (c *countedRefresh) Refresh(context.Context) { c.count.Add(1) }
 func follow(t *testing.T, k presenceKit) (*recordedRequirements, *countedRefresh) {
 	t.Helper()
 	sink, refresh := &recordedRequirements{met: map[string]bool{}}, &countedRefresh{}
-	identity.NewPublishPresence(sink, refresh, k.account).Follow(t.Context())
+	presence := identity.NewPublishPresence(sink, refresh, k.account)
+	t.Cleanup(presence.Close)
+	presence.Follow(t.Context())
 	return sink, refresh
 }
 
@@ -115,7 +118,9 @@ func TestPublishPresence_PublishesTheLastReadWhenTheAccountChangesDuringTheFirst
 	t.Parallel()
 	sink, refresh := &recordedRequirements{met: map[string]bool{}}, &countedRefresh{}
 
-	identity.NewPublishPresence(sink, refresh, &changingPresence{}).Follow(t.Context())
+	presence := identity.NewPublishPresence(sink, refresh, &changingPresence{})
+	t.Cleanup(presence.Close)
+	presence.Follow(t.Context())
 
 	testsupport.WaitFor(t, func() bool { return sink.isMet(manifest.RequirementIdentity) && refresh.count.Load() > 0 })
 }
@@ -154,7 +159,9 @@ func TestPublishPresence_IsMetWhileAnotherSourceIsPresentWithNoIdentity(t *testi
 	k := newPresenceKit()
 	linking := &switchedPresence{}
 	sink, refresh := &recordedRequirements{met: map[string]bool{}}, &countedRefresh{}
-	identity.NewPublishPresence(sink, refresh, k.account, linking).Follow(t.Context())
+	presence := identity.NewPublishPresence(sink, refresh, k.account, linking)
+	t.Cleanup(presence.Close)
+	presence.Follow(t.Context())
 
 	linking.set(true)
 	testsupport.WaitFor(t, func() bool { return sink.isMet(manifest.RequirementIdentity) && refresh.count.Load() > 0 })
@@ -172,5 +179,80 @@ func TestProgress_NotifyChangeTellsTheListenersOfTheAccount(t *testing.T) {
 
 	if k.changes.Load() != before+1 {
 		t.Errorf("changes told = %d, want %d", k.changes.Load(), before+1)
+	}
+}
+
+type blockingRefresher struct {
+	calls    atomic.Int32
+	started  chan struct{}
+	canceled chan struct{}
+	release  chan struct{}
+	exited   chan struct{}
+}
+
+func (r *blockingRefresher) Refresh(ctx context.Context) {
+	r.calls.Add(1)
+	defer close(r.exited)
+	close(r.started)
+	<-ctx.Done()
+	close(r.canceled)
+	<-r.release
+}
+
+func TestPublishPresence_CloseCancelsAndWaitsForBackgroundRefresh(t *testing.T) {
+	t.Parallel()
+	sink := &recordedRequirements{met: map[string]bool{}}
+	source := &switchedPresence{}
+	refresher := &blockingRefresher{
+		started:  make(chan struct{}),
+		canceled: make(chan struct{}),
+		release:  make(chan struct{}),
+		exited:   make(chan struct{}),
+	}
+	presence := identity.NewPublishPresence(sink, refresher, source)
+	presence.Follow(t.Context())
+
+	source.set(true)
+	select {
+	case <-refresher.started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("background presence refresh did not start")
+	}
+
+	closeDone := make(chan struct{})
+	go func() {
+		presence.Close()
+		close(closeDone)
+	}()
+
+	select {
+	case <-refresher.canceled:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Close() did not cancel background presence refresh context")
+	}
+
+	select {
+	case <-closeDone:
+		t.Fatal("Close() returned before background presence refresh exited")
+	default:
+	}
+
+	close(refresher.release)
+	select {
+	case <-closeDone:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Close() did not return after background presence refresh exited")
+	}
+
+	select {
+	case <-refresher.exited:
+	default:
+		t.Fatal("background presence goroutine outlived Close()")
+	}
+
+	// Changes after Close must not schedule new refreshes.
+	source.set(false)
+	if calls := refresher.calls.Load(); calls != 1 {
+		t.Fatalf("refresh calls after Close() = %d, want 1", calls)
 	}
 }

@@ -44,6 +44,7 @@ type PluginSupervision struct {
 	Clock            machineport.Clock
 	Account          *identity.Account
 	AccountLink      *devicelink.AccountLink
+	Presence         *identity.PublishPresence
 }
 
 // NewPluginRoles shares one supervisor set and activation mode across discovery, execution and teardown.
