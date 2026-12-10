@@ -28,6 +28,8 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/atomicfile"
 )
 
+const readHeaderTimeout = 10 * time.Second
+
 // Clock gets the current time.
 type Clock interface {
 	Now() time.Time
@@ -44,7 +46,7 @@ func Serve(
 	handler http.Handler,
 	out io.Writer,
 ) (result error) {
-	server := &http.Server{Addr: addr, Handler: newHandler(handler)}
+	server := &http.Server{Addr: addr, Handler: newHandler(handler), ReadHeaderTimeout: readHeaderTimeout}
 
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
 	if err != nil {

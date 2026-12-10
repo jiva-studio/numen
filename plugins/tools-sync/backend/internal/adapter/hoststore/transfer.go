@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore/uploadrecord"
 )
 
 type fileRecord struct {
@@ -27,21 +28,21 @@ type recordsDocument struct {
 }
 
 type uploadRecord struct {
-	Version         int    `json:"version,omitempty"`
-	FileID          []byte `json:"fileId"`
-	Path            string `json:"path"`
-	PlainSize       int64  `json:"plainSize"`
-	PlainHash       string `json:"plainHash"`
-	MTime           int64  `json:"mtime"`
-	ParentRev       []byte `json:"parentRev"`
-	BlobID          []byte `json:"blobId"`
-	PartSize        int64  `json:"partSize"`
-	PartCount       int    `json:"partCount"`
-	StoredSize      int64  `json:"storedSize"`
-	Salt            []byte `json:"salt"`
-	SealedKey       []byte `json:"sealedKey"`
-	PartsDone       int    `json:"partsDone"`
-	StoredHashState []byte `json:"storedHashState"`
+	Version    int                 `json:"version,omitempty"`
+	FileID     []byte              `json:"fileId"`
+	Path       string              `json:"path"`
+	PlainSize  int64               `json:"plainSize"`
+	PlainHash  string              `json:"plainHash"`
+	MTime      int64               `json:"mtime"`
+	ParentRev  []byte              `json:"parentRev"`
+	BlobID     []byte              `json:"blobId"`
+	PartSize   int64               `json:"partSize"`
+	PartCount  int                 `json:"partCount"`
+	StoredSize int64               `json:"storedSize"`
+	Salt       []byte              `json:"salt"`
+	SealedKey  []byte              `json:"sealedKey"`
+	PartsDone  int                 `json:"partsDone"`
+	Hashes     uploadrecord.Hashes `json:"hashes"`
 }
 
 type downloadRecord struct {
@@ -97,7 +98,8 @@ func toUploadRecord(entry transfer.UploadEntry) uploadRecord {
 	return uploadRecord{
 		Version: entry.Version, FileID: entry.FileID, Path: entry.Path, PlainSize: entry.PlainSize, PlainHash: entry.PlainHash, MTime: entry.MTime,
 		ParentRev: entry.ParentRev, BlobID: entry.BlobID, PartSize: entry.PartSize, PartCount: entry.PartCount, StoredSize: entry.StoredSize, Salt: entry.Salt,
-		SealedKey: entry.SealedKey, PartsDone: entry.PartsDone, StoredHashState: entry.StoredHashState,
+		SealedKey: entry.SealedKey, PartsDone: entry.PartsDone,
+		Hashes: uploadrecord.NewHashes(entry),
 	}
 }
 
@@ -105,7 +107,8 @@ func fromUploadRecord(record uploadRecord) transfer.UploadEntry {
 	return transfer.UploadEntry{
 		Version: record.Version, FileID: record.FileID, Path: record.Path, PlainSize: record.PlainSize, PlainHash: record.PlainHash, MTime: record.MTime,
 		ParentRev: record.ParentRev, BlobID: record.BlobID, PartSize: record.PartSize, PartCount: record.PartCount, StoredSize: record.StoredSize, Salt: record.Salt,
-		SealedKey: record.SealedKey, PartsDone: record.PartsDone, StoredHashState: record.StoredHashState,
+		SealedKey: record.SealedKey, PartsDone: record.PartsDone, StoredHashState: record.Hashes.Stored,
+		Plain: record.Hashes.GetPlainProgress(),
 	}
 }
 

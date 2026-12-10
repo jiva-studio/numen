@@ -34,7 +34,7 @@ func NewPhone(t *testing.T, server *Server, clock *Clock, vault string, words []
 func (c *Computer) FetchDeps() groups.Fetch {
 	return groups.Fetch{
 		Stage: c.getDownloadFile(), Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{},
-		Openers: ports.Openers{Blobs: blobseal.Cipher{}, Metas: syncformat.New()}, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Crypto: c.Account, Host: c.Host, State: c.State,
+		Openers: ports.Openers{Blobs: blobseal.New(), Metas: syncformat.New()}, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Crypto: c.Account, Host: c.Host, State: c.State,
 		Shares: c.ShareDeps().Reader, Identity: c.Account, Chain: c.Cloud,
 	}
 }

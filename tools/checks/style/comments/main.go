@@ -132,7 +132,11 @@ func Check(path string, src []byte) ([]Finding, []byte, error) {
 		}
 		return true
 	})
-	reportRestating(fset, file, report)
+	rules, err := readRestater()
+	if err != nil {
+		return nil, src, err
+	}
+	reportRestating(rules, file, report)
 	if len(cuts) == 0 {
 		return findings, src, nil
 	}
@@ -214,7 +218,7 @@ func removeSpans(src []byte, cuts []span) []byte {
 	return out
 }
 
-func reportRestating(fset *token.FileSet, file *ast.File, report func(*ast.CommentGroup, string)) {
+func reportRestating(rules restater, file *ast.File, report func(*ast.CommentGroup, string)) {
 	// The comment is the group right above the declaration, or the last group between the previous declaration and this one that starts with
 	// the name, even with a blank line between.
 	pkg := file.Name.Name
@@ -225,7 +229,7 @@ func reportRestating(fset *token.FileSet, file *ast.File, report func(*ast.Comme
 		}
 		checked[group] = true
 		text := stripComment(group)
-		if matched, total, ok := isRestating(text, names); ok {
+		if matched, total, ok := rules.isRestating(text, names); ok {
 			report(group, fmt.Sprintf("doc comment on %s %s restates its name and signature (%d of %d words); say the fact the name and type cannot show", kind, name, matched, total))
 		}
 	}

@@ -132,7 +132,8 @@ func report(ctx context.Context, name string, err error) {
 }
 
 // NewStreamHTTP returns the client of a long response: it has no Timeout, which would end the read of the body,
-// and ends an open whose headers do not come within headerTimeout.
+// and ends an open whose headers do not come within headerTimeout. A connection left idle closes after headerTimeout too,
+// so the clients of the streams a reload replaced hold none.
 func NewStreamHTTP(headerTimeout time.Duration) *http.Client {
 	dialer := &net.Dialer{Timeout: streamConnectTimeout}
 	return &http.Client{Transport: &http.Transport{
@@ -141,5 +142,6 @@ func NewStreamHTTP(headerTimeout time.Duration) *http.Client {
 		ForceAttemptHTTP2:     true,
 		TLSHandshakeTimeout:   streamConnectTimeout,
 		ResponseHeaderTimeout: headerTimeout,
+		IdleConnTimeout:       headerTimeout,
 	}}
 }

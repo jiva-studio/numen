@@ -67,8 +67,8 @@ func TestCheckBlobAddress(t *testing.T) {
 			}
 			err = checkBlobAddress(parsed, tc.isLocal)
 			if tc.wantErr {
-				if !errors.Is(err, errBlobAddress) {
-					t.Errorf("checkBlobAddress(%q, %v) = %v, want errBlobAddress", tc.rawURL, tc.isLocal, err)
+				if !errors.Is(err, ErrBlobAddress) {
+					t.Errorf("checkBlobAddress(%q, %v) = %v, want ErrBlobAddress", tc.rawURL, tc.isLocal, err)
 				}
 			} else if err != nil {
 				t.Errorf("checkBlobAddress(%q, %v) = %v, want nil", tc.rawURL, tc.isLocal, err)
@@ -80,22 +80,22 @@ func TestCheckBlobAddress(t *testing.T) {
 func TestCheckDialAddress(t *testing.T) {
 	t.Parallel()
 
-	// Missing port wraps net.AddrError and errBlobAddress.
-	if err := checkDialAddress("no-port", false); !errors.Is(err, errBlobAddress) {
-		t.Errorf("no-port: err = %v, want errBlobAddress", err)
+	// Missing port wraps net.AddrError and ErrBlobAddress.
+	if err := checkDialAddress("no-port", false); !errors.Is(err, ErrBlobAddress) {
+		t.Errorf("no-port: err = %v, want ErrBlobAddress", err)
 	} else if addrErr, ok := errors.AsType[*net.AddrError](err); !ok || addrErr == nil {
 		t.Errorf("no-port: err = %v, want wrapped *net.AddrError", err)
 	}
 
-	// Non-IP host wraps netip.ParseAddr error and errBlobAddress.
+	// Non-IP host wraps netip.ParseAddr error and ErrBlobAddress.
 	err := checkDialAddress("not-an-ip:443", false)
-	if !errors.Is(err, errBlobAddress) {
-		t.Errorf("not-an-ip: err = %v, want errBlobAddress", err)
+	if !errors.Is(err, ErrBlobAddress) {
+		t.Errorf("not-an-ip: err = %v, want ErrBlobAddress", err)
 	}
 	if _, parseErr := netip.ParseAddr("not-an-ip"); parseErr != nil && err != nil {
 		// Unwrap should reach the underlying parse error (not flattened with %v).
-		if !errors.Is(err, errBlobAddress) {
-			t.Errorf("expected errBlobAddress")
+		if !errors.Is(err, ErrBlobAddress) {
+			t.Errorf("expected ErrBlobAddress")
 		}
 		var unwrapped interface{ Unwrap() []error }
 		if !errors.As(err, &unwrapped) || len(unwrapped.Unwrap()) != 2 {
@@ -103,14 +103,14 @@ func TestCheckDialAddress(t *testing.T) {
 		}
 	}
 
-	// Private IP fails with errBlobAddress.
-	if err := checkDialAddress("10.0.0.1:443", false); !errors.Is(err, errBlobAddress) {
-		t.Errorf("private ip: err = %v, want errBlobAddress", err)
+	// Private IP fails with ErrBlobAddress.
+	if err := checkDialAddress("10.0.0.1:443", false); !errors.Is(err, ErrBlobAddress) {
+		t.Errorf("private ip: err = %v, want ErrBlobAddress", err)
 	}
 
 	// Loopback fails when not local, succeeds when local.
-	if err := checkDialAddress("127.0.0.1:443", false); !errors.Is(err, errBlobAddress) {
-		t.Errorf("loopback non-local: err = %v, want errBlobAddress", err)
+	if err := checkDialAddress("127.0.0.1:443", false); !errors.Is(err, ErrBlobAddress) {
+		t.Errorf("loopback non-local: err = %v, want ErrBlobAddress", err)
 	}
 	if err := checkDialAddress("127.0.0.1:443", true); err != nil {
 		t.Errorf("loopback local: err = %v, want nil", err)
@@ -176,8 +176,8 @@ func TestGuardTransport_RefusesBadAddressWithoutCallingNext(t *testing.T) {
 			}
 		}()
 	}
-	if !errors.Is(err, errBlobAddress) || resp != nil {
-		t.Errorf("RoundTrip = (%v, %v), want (nil, errBlobAddress)", resp, err)
+	if !errors.Is(err, ErrBlobAddress) || resp != nil {
+		t.Errorf("RoundTrip = (%v, %v), want (nil, ErrBlobAddress)", resp, err)
 	}
 	if called {
 		t.Error("next.RoundTrip was called for a refused address")
@@ -197,8 +197,8 @@ func TestNewBlobHTTPClient_DialControlRefusesLoopbackWithErrBlobAddress(t *testi
 
 	web := NewBlobHTTPClient("https://sync.example.org", time.Minute)
 	_, err = GetBlob(t.Context(), web, "https://localhost:"+parsed.Port()+"/blob")
-	if !errors.Is(err, errBlobAddress) {
-		t.Errorf("dialing localhost for remote server: err = %v, want errBlobAddress", err)
+	if !errors.Is(err, ErrBlobAddress) {
+		t.Errorf("dialing localhost for remote server: err = %v, want ErrBlobAddress", err)
 	}
 }
 

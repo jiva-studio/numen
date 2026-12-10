@@ -1,6 +1,7 @@
 package synctest
 
 import (
+	"crypto/rand"
 	"fmt"
 	"io"
 	"net/http"
@@ -110,9 +111,8 @@ func completeCheckout(t *testing.T, control, checkout string, periodEnd time.Tim
 
 func createCheckout(t *testing.T, client *syncclient.SubscriptionClient, plan string) (string, error) {
 	t.Helper()
-	deadline := GetNow().Add(subscribeTimeout)
-	for {
-		address, err := client.CreateCheckout(t.Context(), plan)
+	for deadline, action := GetNow().Add(subscribeTimeout), rand.Text(); ; {
+		address, err := client.CreateCheckout(t.Context(), plan, action)
 		if !wiretest.IsResourceExhausted(err) || GetNow().After(deadline) {
 			return address, err
 		}

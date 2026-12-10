@@ -13,12 +13,14 @@ service SubscriptionService {
   rpc ListPlans(ListPlansRequest) returns (ListPlansResponse);
 
   // CreateCheckout returns the address of a payment page for the plan and the account of the session. It is
-  // ALREADY_EXISTS while the subscription is ACTIVE and INVALID_ARGUMENT for an empty or unknown plan.
+  // ALREADY_EXISTS while the subscription is ACTIVE and INVALID_ARGUMENT for an empty or unknown plan. A repeat of its
+  // request_id gets the address of the first call and creates no checkout (see CreateCheckoutRequest).
   rpc CreateCheckout(CreateCheckoutRequest) returns (CreateCheckoutResponse);
 
   // ChangePlan moves the ACTIVE subscription of the account to another plan and returns the subscription after the
   // change. It is FAILED_PRECONDITION without an active subscription bought by payment, ALREADY_EXISTS for the plan
-  // the account has, INVALID_ARGUMENT for an unknown plan and UNAVAILABLE when the payment provider fails.
+  // the account has, INVALID_ARGUMENT for an unknown plan and UNAVAILABLE when the payment provider fails. A repeat of
+  // its request_id gets the subscription of the account and changes nothing (see CreateCheckoutRequest).
   rpc ChangePlan(ChangePlanRequest) returns (ChangePlanResponse);
 
   // ListProducts returns the products the server sells that are no plans: those without a quota, such as a one-time purchase.
@@ -40,7 +42,8 @@ service SubscriptionService {
   rpc LinkSubscription(LinkSubscriptionRequest) returns (LinkSubscriptionResponse);
 
   // UnlinkSubscription releases the member’s grant and returns the subscription of the account after unlinking.
-  // An owner receives FAILED_PRECONDITION.
+  // An owner receives FAILED_PRECONDITION. A repeat of its request_id gets the subscription of the account and releases
+  // nothing (see CreateCheckoutRequest).
   rpc UnlinkSubscription(UnlinkSubscriptionRequest) returns (UnlinkSubscriptionResponse);
 }
 
@@ -125,8 +128,15 @@ message ListPlansResponse {
   repeated Plan plans = 1;
 }
 
+// The request_id of CreateCheckout, ChangePlan and UnlinkSubscription names one action of the person. The client makes
+// it at random for the action and sends the same id on every retry of that action. The server keeps the outcome of a
+// call that succeeded under the account and the id for at least a day, and answers a repeat with it instead of acting
+// again; a call that failed keeps nothing, so its repeat acts. An id is 1 to 64 bytes of ASCII letters, digits, '-'
+// and '_' (syncprotocol.CheckRequestID). An id that is empty or malformed, or that the account used for another method
+// or plan, is INVALID_ARGUMENT.
 message CreateCheckoutRequest {
   string plan = 1;
+  string request_id = 2;
 }
 
 message CreateCheckoutResponse {
@@ -180,6 +190,8 @@ message CreatePortalSessionResponse {
 
 message ChangePlanRequest {
   string plan = 1;
+  // request_id names the action, as CreateCheckoutRequest tells.
+  string request_id = 2;
 }
 
 message ChangePlanResponse {
@@ -195,7 +207,10 @@ message LinkSubscriptionResponse {
   GetSubscriptionResponse subscription = 1;
 }
 
-message UnlinkSubscriptionRequest {}
+message UnlinkSubscriptionRequest {
+  // request_id names the action, as CreateCheckoutRequest tells.
+  string request_id = 1;
+}
 
 message UnlinkSubscriptionResponse {
   GetSubscriptionResponse subscription = 1;

@@ -21,6 +21,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	domainsession "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/signincount"
 	accountadapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/blobseal"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
@@ -121,7 +122,7 @@ type Computer struct {
 	network        *link
 	healthEndpoint hostcall.Endpoint
 	token          atomic.Value
-	signedIn       atomic.Pointer[chan struct{}]
+	signIns        *signincount.Count
 	downloadsOnce  sync.Once
 	downloads      *download.DownloadFile
 	retries        *apply.Retries
@@ -214,7 +215,7 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 	c := &Computer{
 		Clock: clock, Server: server, Fake: fake, Client: client, Health: healthHost, Vaults: root, Host: host, Notes: host,
 		Cloud: nil, Roots: server.getRoots(), State: nil,
-		LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }), token: atomic.Value{}, signedIn: atomic.Pointer[chan struct{}]{},
+		LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }), token: atomic.Value{}, signIns: signincount.NewCount(),
 		network: network, downloadsOnce: sync.Once{}, downloads: nil, retries: apply.NewRetries(), subscriptions: nil,
 		Account:        accountadapter.New(client),
 		Sessions:       serveradapter.New(serveradapter.Config{Address: server.URL, HTTP: web, Now: clock.Now}),
@@ -222,7 +223,6 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 	}
 	c.State = NewState(hoststore.New(c.Host).WithServer(server.URL))
 	c.token.Store("")
-	c.signedIn.Store(new(make(chan struct{})))
 	c.Cloud = c.NewCloud(server.URL, c.SignIn)
 	return c
 }
@@ -255,12 +255,8 @@ func (c *Computer) SignIn(ctx context.Context) error {
 		return err
 	}
 	c.token.Store(opened.Token)
-	close(*c.signedIn.Swap(new(make(chan struct{}))))
+	c.signIns.AddSignIn()
 	return nil
-}
-
-func (c *Computer) WatchSignIn() <-chan struct{} {
-	return *c.signedIn.Load()
 }
 
 func (c *Computer) AddVault(t *testing.T, name string) {
@@ -298,18 +294,18 @@ func (c *Computer) WireDeps() assembly.PassDeps {
 }
 
 func (c *Computer) getDeletions() groups.Deletions {
-	return groups.Deletions{Pending: c.State, Health: c.NewHealth(), Clock: c.Clock}
+	return groups.Deletions{Pending: c.State, Health: c.NewHealth(), Clock: c.Clock, Vaults: c.Host}
 }
 
 func (c *Computer) getUploads(revisions ports.RevisionHistory) groups.Uploads {
 	return groups.Uploads{
-		Uploader: c.Cloud, Encoder: blobseal.Cipher{}, Uploads: cloud.NewUploader(c.Cloud.BlobAPI, c.Clock.Now), Entries: c.State, Digests: digest.Sha256{},
+		Uploader: c.Cloud, Encoder: blobseal.New(), Uploads: cloud.NewUploader(c.Cloud.BlobAPI, c.Clock.Now), Entries: c.State, Digests: digest.Sha256{},
 		Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Identity: c.Account, Crypto: c.Account, Metas: syncformat.New(), Host: c.Host, Random: rand.Reader, Clock: c.Clock, Sent: c.State,
 	}
 }
 
 func (c *Computer) getDownloads() groups.Downloads {
-	return groups.Downloads{Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Decoder: blobseal.Cipher{}, Entries: c.State, Records: c.State, Host: c.Host, Digests: digest.Sha256{}}
+	return groups.Downloads{Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Decoder: blobseal.New(), Entries: c.State, Records: c.State, Host: c.Host, Digests: digest.Sha256{}}
 }
 
 func (c *Computer) getDownloadFile() *download.DownloadFile {
@@ -331,7 +327,7 @@ func (c *Computer) PullDeps() groups.Pulls {
 	return groups.Pulls{
 		Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{}, Crypto: c.Account, Host: c.Host, State: c.State,
 		Unrestored: c.State, Guard: c.getDeletions().NewGuard(), Clock: c.Clock, Health: c.NewHealth(), LazyHeavy: c.LazyHeavy,
-		Retries: c.retries, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Openers: ports.Openers{Blobs: blobseal.Cipher{}, Metas: syncformat.New()}, Downloads: c.getDownloadFile(),
+		Retries: c.retries, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Openers: ports.Openers{Blobs: blobseal.New(), Metas: syncformat.New()}, Downloads: c.getDownloadFile(),
 		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}),
 	}
 }
@@ -358,7 +354,7 @@ func (c *Computer) SyncDeps() assembly.Deps {
 		Shares: c.ShareSources(),
 		ReceivedShares: groups.ReceivedShares{
 			Shares: shares, ShareFormat: cloud.ShareFormat{}, RevisionFormat: cloud.RevisionFormat{},
-			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: blobseal.Cipher{}, Metas: syncformat.New()}, Logs: syncformat.New()}, Crypto: c.Account, Box: c.Account,
+			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: blobseal.New(), Metas: syncformat.New()}, Logs: syncformat.New()}, Crypto: c.Account, Box: c.Account,
 			Identity: c.Account, Host: c.Host, Notes: c.Notes, State: c.State, Statuses: c.State, Vaults: c.Vaults, Folders: c.Folders, Clock: c.Clock, Locker: c.State,
 		},
 		Subscription: groups.Subscription{Subscriptions: c.getSubscriptions(), Shop: c.Cloud, Identity: c.Account, Health: c.NewHealth(), Choose: nil},
@@ -426,7 +422,7 @@ func (c *Computer) DetectDeps() localchanges.DetectDeps {
 }
 
 func (c *Computer) DeleteDeps() deletions.Deps {
-	return deletions.Deps{Pending: c.State, Health: c.NewHealth(), Clock: c.Clock}
+	return deletions.Deps{Pending: c.State, Health: c.NewHealth(), Clock: c.Clock, Vaults: c.Host}
 }
 
 func (c *Computer) PreviewDeps() preview.Deps {
@@ -468,8 +464,8 @@ func (c *Computer) EndorseDeps() endorse.Deps {
 
 func (c *Computer) LinkDeps() linkcourier.Deps {
 	return linkcourier.Deps{
-		Core: c.Client, Relay: cloud.NewRelay(c.Server.URL, c.Server.NewHTTP()), Health: c.NewHealth(), Clock: c.Clock, Server: c.Server.URL, IsSameAddress: cloud.IsSameAddress,
-		Choose: nil,
+		Core: c.Client, Relay: cloud.NewRelay(c.Server.URL, c.Server.NewHTTP()), Health: c.NewHealth(), Clock: c.Clock, Jitter: NewJitter(1), Server: c.Server.URL,
+		IsSameAddress: cloud.IsSameAddress, Choose: nil,
 	}
 }
 
