@@ -57,10 +57,10 @@
         let
           go = pkgs.go_1_26.overrideAttrs (
             finalAttrs: _: {
-              version = "1.26.11";
+              version = "1.26.12";
               src = pkgs.fetchurl {
                 url = "https://go.dev/dl/go${finalAttrs.version}.src.tar.gz";
-                hash = "sha256-1EEBsP8n7SpMda1GwXucdDWSCeLrLKfJ32y0/baOGWk=";
+                hash = "sha256-e6hJwtfQxIXHm+RGcKNpMQbmwWrbNz2NUPkvW9EAPAE=";
               };
             }
           );

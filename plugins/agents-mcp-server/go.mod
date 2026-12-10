@@ -1,6 +1,6 @@
 module github.com/jiva-studio/numen/plugins/agents-mcp-server
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/jiva-studio/numen/libs/plugin/sdk-go v0.0.0
