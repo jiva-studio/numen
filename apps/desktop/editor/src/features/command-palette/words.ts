@@ -6,7 +6,7 @@
  */
 // Stryker disable StringLiteral: interface copy
 import type { Keystroke } from '@numen/ui'
-import type { EmptyWords } from './model/search/search'
+import type { EmptyWords } from './lib/search/types'
 
 /** Everything the commands say in the window's voice. */
 export interface Words extends EmptyWords {

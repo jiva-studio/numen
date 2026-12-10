@@ -1,7 +1,7 @@
 /**
  * The settings tab: the installation it edits and the kind of tab that shows it.
  */
-import type { Ref } from 'vue'
+import type { Component, Ref } from 'vue'
 import type { CommandsHost } from '@numen/plugin-loader'
 import type { createWindowAppearance } from '@/features/settings-commands'
 import {
@@ -31,7 +31,7 @@ import {
 import { runInBackground } from '@numen/ui'
 import { formatError } from '@/shared/api/errors'
 import { getIdentityViews, type InstallationSettings } from '@/features/plugin-settings'
-import { useSettingsTabKind } from '../useSettingsTabKind'
+import { useSettingsTabKind } from './useSettingsTabKind'
 import type { Installation, InstallationPlugin } from '../types'
 import type { MessageLog } from '@/shared/model/notices/messages'
 import type { WindowTabs } from '@/entities/tab'
@@ -312,16 +312,10 @@ function createSettingsTabConfig(deps: SettingsTabConfigDeps): Installation {
 }
 
 /** The settings tab of a window: the page that edits numen.json, as a kind of tab. */
-export function createSettingsPage({
-  rest,
-  connections,
-  appearance,
-  log,
-  windowTabs,
-  getPlatform,
-  plugins,
-  api,
-}: SettingsPageDeps) {
+export function createSettingsPage(
+  { rest, connections, appearance, log, windowTabs, getPlatform, plugins, api }: SettingsPageDeps,
+  pane: Component,
+) {
   const getPluginName = (pluginId: string): string =>
     rest.state.plugins.value.find((one) => one.id === pluginId)?.name ?? pluginId
   const reportError = (error: unknown) => log.getWriter('configured')(formatError(error), 'error')
@@ -350,6 +344,7 @@ export function createSettingsPage({
   const catalogEntries = useCatalogEntries(api.listCatalog, rest.state.plugins, reportError)
 
   const configured = useSettingsTabKind(
+    pane,
     windowTabs.handle,
     createSettingsTabConfig({
       settings: { appearance, rest, getPlatform, reportError },

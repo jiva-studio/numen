@@ -17,18 +17,12 @@ import {
   type SearchMenuDeps,
   type SearchRow,
 } from './lookup'
-import type { SearchDeps } from '../../lib/search/types'
+import type { EmptyWords, SearchDeps } from '../../lib/search/types'
 import { getCreateNoteActions } from '../../lib/entries/entries'
 import type { CommandTarget } from '@/shared/model/command'
 import { GROUP_RESULT_LIMIT, type SearchGroup } from './score'
 
 export type { NameMatch, SearchHit, SearchGroup, ResultChoice, SearchDeps }
-
-/** The text a palette group shows when it is empty. */
-export interface EmptyWords {
-  readonly noneFound: string
-  readonly noQuery: string
-}
 
 /** Every user-visible string of the palette. */
 export interface Words extends EmptyWords {

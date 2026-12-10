@@ -1,5 +1,5 @@
 import type { WindowTabs } from '@/entities/tab'
-import type { NoteLookup } from '@/features/command-palette'
+import type { NoteLookup } from '../../types'
 
 function findEditorTabAt(windowTabs: Pick<WindowTabs, 'tabs'>, path: string): string | null {
   for (const tab of windowTabs.tabs.tabs.value) {

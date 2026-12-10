@@ -1,17 +1,17 @@
 /**
  * The settings tab, as the window keeps it.
  */
-import { ref } from 'vue'
+import { ref, type Component } from 'vue'
 import { runInBackground } from '@numen/ui'
 import type { TabKind, WindowHandle } from '@/entities/tab'
 import { SETTINGS } from '@/entities/tab'
-import SettingsTab from './ui/SettingsTab.vue'
 import type { MarkedSetting } from '@/features/plugin-settings'
-import type { Installation, SettingsTabState } from './types'
-import { WORDS as words } from './words'
+import type { Installation, SettingsTabState } from '../types'
+import { WORDS as words } from '../words'
 import type { SettingsRequest } from '@/shared/model/command'
 
 export function useSettingsTabKind(
+  pane: Component,
   handle: WindowHandle,
   installation: Installation,
   reportError: (error: unknown) => void,
@@ -37,7 +37,7 @@ export function useSettingsTabKind(
       }
       return state
     },
-    pane: SettingsTab,
+    pane,
     getTitle: () => words.settings,
     display: { isTool: true },
     address: { getIdentity: () => SETTINGS },
