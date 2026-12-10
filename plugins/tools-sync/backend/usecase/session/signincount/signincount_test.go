@@ -3,7 +3,7 @@ package signincount_test
 import (
 	"testing"
 
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/signincount"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/signincount"
 )
 
 func isClosed(done <-chan struct{}) bool {
