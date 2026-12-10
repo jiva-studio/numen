@@ -352,3 +352,49 @@ func TestGetChoice_TellsTheKeeperNothingWithoutAnIdentity(t *testing.T) {
 		t.Errorf("keeps = %v, want none", keeper.keeps)
 	}
 }
+
+type pausedChoice struct {
+	reads   int
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (p *pausedChoice) IsChosen(context.Context, string) (bool, error) {
+	p.reads++
+	if p.reads > 1 {
+		return true, nil
+	}
+	close(p.entered)
+	<-p.release
+	return false, nil
+}
+
+func (p *pausedChoice) Choose(context.Context, string) error { return nil }
+
+func (p *pausedChoice) Clear(context.Context, string) error { return nil }
+
+func TestGetChoice_TellsTheKeeperNoAnswerOfAReadThatANewerReadOvertook(t *testing.T) {
+	choice := &pausedChoice{reads: 0, entered: make(chan struct{}), release: make(chan struct{})}
+	keeper := &recordedKeeper{}
+	get := syncchoice.NewGetChoice(syncchoice.GetDeps{
+		Identity: stubIdentity{id: session.Identity{AccountFingerprint: "acct-1"}}, Choice: choice, Keeper: keeper,
+	})
+	older := make(chan error, 1)
+	go func() {
+		_, err := get.Execute(t.Context())
+		older <- err
+	}()
+	<-choice.entered
+
+	if _, err := get.Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	close(choice.release)
+	if err := <-older; err != nil {
+		t.Fatal(err)
+	}
+
+	if want := []bool{true}; !slices.Equal(keeper.keeps, want) {
+		t.Errorf("keeps = %v, want %v: the read made before the choice ended after the one made after it", keeper.keeps, want)
+	}
+}

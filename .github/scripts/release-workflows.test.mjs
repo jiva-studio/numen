@@ -229,3 +229,72 @@ test('the nightly prunes old builds on GitHub only', () => {
     assert.doesNotMatch(JSON.stringify(job), /BUNNY_/u, 'job ' + name + ' talks to Bunny')
   }
 })
+
+const UNSIGNED_EXECUTABLE_MEMORY = /<key>com\.apple\.security\.cs\.allow-unsigned-executable-memory<\/key>\s*<true\/>/u
+
+function writeGoModule(directory, files) {
+  mkdirSync(directory, { recursive: true })
+  for (const [name, content] of Object.entries(files)) writeFileSync(join(directory, name), content)
+}
+
+function buildPluginBinary(runnerTemp, name, importsWazero) {
+  const source = join(runnerTemp, 'source', name)
+  const wazero = join(runnerTemp, 'source', 'wazero')
+  writeGoModule(wazero, {
+    'go.mod': 'module github.com/tetratelabs/wazero\n\ngo 1.22\n',
+    'wazero.go': 'package wazero\n\nfunc NewRuntimeConfig() int { return 1 }\n',
+  })
+  const requirement = 'require github.com/tetratelabs/wazero v1.12.0\n\nreplace github.com/tetratelabs/wazero => ../wazero\n'
+  writeGoModule(source, {
+    'go.mod': 'module example.test/' + name + '\n\ngo 1.22\n\n' + (importsWazero ? requirement : ''),
+    'main.go': importsWazero
+      ? 'package main\n\nimport "github.com/tetratelabs/wazero"\n\nfunc main() { println(wazero.NewRuntimeConfig()) }\n'
+      : 'package main\n\nfunc main() { println(1) }\n',
+  })
+  const binary = join(runnerTemp, 'Numen.app', 'Contents', 'Resources', 'plugins', name, 'bin', name)
+  const build = spawnSync('go', ['build', '-o', binary, '.'], {
+    cwd: source,
+    encoding: 'utf8',
+    env: { ...process.env, GOWORK: 'off', GOFLAGS: '-mod=mod', GOPROXY: 'off', GOTOOLCHAIN: 'local' },
+  })
+  assert.equal(build.status, 0, 'go build of ' + name + ' failed:\n' + build.stderr)
+  return binary
+}
+
+function writeFakeCodesign(runnerTemp) {
+  const tools = join(runnerTemp, 'tools')
+  const log = join(runnerTemp, 'codesign.log')
+  mkdirSync(tools, { recursive: true })
+  const script = '#!/usr/bin/env node\nrequire("node:fs").appendFileSync(' + JSON.stringify(log) + ', JSON.stringify(process.argv.slice(2)) + "\\n")\n'
+  writeFileSync(join(tools, 'codesign'), script, { mode: 0o755 })
+  return { tools, log }
+}
+
+function readEntitlements(log, target) {
+  const calls = readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line))
+  const signing = calls.find((args) => args.at(-1) === target && args.includes('--entitlements'))
+  assert.ok(signing, target + ' was not signed with entitlements')
+  return readFileSync(join(ROOT, signing[signing.indexOf('--entitlements') + 1]), 'utf8')
+}
+
+// Guards the rule that a plugin that compiles WebAssembly to machine code may run unsigned code pages under the
+// hardened runtime, and that no other binary of the bundle may.
+test('the macOS bundle lets only the plugins that link wazero run unsigned executable memory', (context) => {
+  const runnerTemp = createRunnerTemp(context)
+  const pdf = buildPluginBinary(runnerTemp, 'readers-pdf', true)
+  const epub = buildPluginBinary(runnerTemp, 'readers-epub', false)
+  mkdirSync(join(runnerTemp, 'Numen Flashcards.app'), { recursive: true })
+  const { tools, log } = writeFakeCodesign(runnerTemp)
+  const step = getStep(readWorkflow('release'), 'macos', 'Sign application bundle')
+
+  const run = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', step.run], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    env: { PATH: tools + ':' + process.env.PATH, HOME: runnerTemp, RUNNER_TEMP: runnerTemp, KEYCHAIN: 'signing.keychain-db', IDENTITY: 'ABC123' },
+  })
+  assert.equal(run.status, 0, step.name + ' failed:\n' + run.stdout + run.stderr)
+
+  assert.match(readEntitlements(log, pdf), UNSIGNED_EXECUTABLE_MEMORY)
+  assert.doesNotMatch(readEntitlements(log, epub), UNSIGNED_EXECUTABLE_MEMORY)
+  assert.doesNotMatch(readEntitlements(log, join(runnerTemp, 'Numen.app')), UNSIGNED_EXECUTABLE_MEMORY)
+})
