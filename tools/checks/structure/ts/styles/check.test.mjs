@@ -135,10 +135,10 @@ describe("the rule on lengths", () => {
 });
 
 describe("the rule on type", () => {
-  /** The rules stylelint reports for `code` written at `file`. */
+  /** The type rule reports for `code` written at `file`; the token files of the repository are not read here. */
   const lint = async (file, code) => {
     const { results } = await stylelint.lint({ code, codeFilename: path.join(REPO_ROOT, file), config, configBasedir: REPO_ROOT });
-    return results[0].warnings.map((one) => one.rule);
+    return results[0].warnings.map((one) => one.rule).filter((rule) => rule === "numen/no-bare-typography");
   };
   const rejected = ["numen/no-bare-typography"];
 
