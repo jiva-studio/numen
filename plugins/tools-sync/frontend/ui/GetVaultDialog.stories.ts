@@ -33,7 +33,7 @@ const createClient = (vaults: Vault[], differCount = 0): VaultsClient => ({
   stopSyncingVault: () => Promise.resolve(),
   deleteCloudVault: () => Promise.resolve(),
   getStatus: () =>
-    Promise.resolve({ hasIdentity: true, isSyncChosen: true, isReachable: true, items: [] }),
+    Promise.resolve({ hasIdentity: true, isSyncChosen: true, isReachable: true, items: [], subscriptionChanges: 0 }),
 })
 
 const meta = {

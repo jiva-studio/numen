@@ -36,6 +36,7 @@ beforeEach(() => {
           isSyncChosen: false,
           isReachable: true,
           items: [],
+          subscriptionChanges: 0,
         },
       ),
     )

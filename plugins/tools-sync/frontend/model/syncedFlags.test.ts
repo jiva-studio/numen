@@ -17,7 +17,7 @@ const vault = (id: string, state: Vault['state']): Vault => ({
 })
 
 const answer = (hasIdentity: boolean, vaults: readonly Vault[] = []): StatusChange => ({
-  status: { hasIdentity, isSyncChosen: hasIdentity, isReachable: hasIdentity, items: [] },
+  status: { hasIdentity, isSyncChosen: hasIdentity, isReachable: hasIdentity, items: [], subscriptionChanges: 0 },
   vaults,
 })
 
