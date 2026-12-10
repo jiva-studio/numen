@@ -759,6 +759,23 @@ func TestScanLocalChangesAsksForAWakeWhenAChangeItLeftForLaterSettles(t *testing
 	}
 }
 
+func TestScanLocalChangesAsksForAWakeToReadAChangedFileItCouldNotRead(t *testing.T) {
+	sf := newScanFixture()
+	spy := &settleSpy{}
+	sf.uc = NewScanLocalChanges(Deps{Host: &scanFakeHost{files: sf.files, store: sf.store}, State: sf.sightings, Clock: sf.clock, Settle: spy})
+	sf.sightings.snapshots["Shopping list.md"] = note.FileSnapshot{Hash: "h2", Size: 5, SourceID: 1}
+	sf.files.statErr["Shopping list.md"] = errors.New("the file is locked")
+
+	changes, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Bases: map[string]string{"Shopping list.md": "h1"}})
+
+	if err != nil || len(changes) != 0 {
+		t.Fatalf("Execute() = %+v, %v, want no change while the file cannot be read", changes, err)
+	}
+	if want := sf.clock.now.Add(unreadableRetry); len(spy.times) != 1 || spy.vaults[0] != "v1" || !spy.times[0].Equal(want) {
+		t.Errorf("wakes = %v at %v, want v1 once at %v", spy.vaults, spy.times, want)
+	}
+}
+
 func TestGetSettledAt_CountsFromTheFirstSightingOfAFileWhoseTimeIsAhead(t *testing.T) {
 	now := time.Date(2026, time.December, 9, 12, 0, 0, 0, time.UTC)
 	ahead := note.FileSnapshot{ModifiedAt: now.Add(time.Hour).UnixNano(), SeenAt: now.Add(-2 * time.Second).UnixNano()}

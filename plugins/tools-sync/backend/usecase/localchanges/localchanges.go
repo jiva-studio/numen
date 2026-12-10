@@ -19,10 +19,12 @@ import (
 const (
 	cursorFile = "feed.json"
 	settleTime = 10 * time.Second
+	// unreadableRetry is how long after a scan that could not read a file Settle is notified to read it again.
+	unreadableRetry = time.Minute
 )
 
 // Deps are what the use case needs. Settle is notified at the time a change it leaves for later is old enough to send,
-// by the rule of note.FileSnapshot.IsSettled; it may be nil.
+// by the rule of note.FileSnapshot.IsSettled, and a minute after a scan that could not read a changed file; it may be nil.
 type Deps struct {
 	Host   ports.Host
 	State  ports.Sightings
@@ -108,6 +110,7 @@ func (u *ScanLocalChanges) list(ctx context.Context, files ports.Files, seen map
 	for _, path := range paths {
 		change, err := u.scanFile(ctx, files, path, seen, in)
 		if errors.Is(err, errUnreadable) {
+			wakeAt(u.deps.Settle, in.VaultID, u.deps.Clock.Now().Add(unreadableRetry))
 			continue
 		}
 		if err != nil {
