@@ -809,6 +809,48 @@ describe('useVaults with the status store of the window', () => {
     stop()
   })
 
+  it('lists the cloud vaults again every 15 seconds while the server stays reachable', async () => {
+    vi.useFakeTimers()
+    try {
+      const client = createClient([createVault({ id: 'a', state: 'connected' })])
+      const store = createStore()
+      const model = useVaults({ client, now: () => NOW, store })
+      const stop = model.actions.watch()
+      await vi.advanceTimersByTimeAsync(0)
+      client.listRemoteVaults.mockResolvedValue({
+        vaults: [{ remoteId: 'cc33', name: 'Recipes', isConnected: false, sizeBytes: 0 }],
+      })
+
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(model.state.cloudVaults.value.map((one) => one.name)).toStrictEqual(['Recipes'])
+      stop()
+      const listings = client.listRemoteVaults.mock.calls.length
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(client.listRemoteVaults.mock.calls.length).toBe(listings)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shows the vaults the store sends once the first read failed', async () => {
+    const client = createClient([createVault({ id: 'a', state: 'connected' })])
+    client.getStatus.mockRejectedValueOnce(new ReportedError('The vaults could not be read.'))
+    const store = createStore()
+    const model = useVaults({ client, now: () => NOW, store })
+    const stop = model.actions.watch()
+    await vi.waitFor(() => expect(model.state.status.value).toBe('error'))
+
+    store.change.value = {
+      status: { hasIdentity: true, isSyncChosen: true, isReachable: true, items: [] },
+      vaults: [createVault({ id: 'a', state: 'connected' })],
+    }
+
+    await vi.waitFor(() => expect(model.state.status.value).toBe('ready'))
+    expect(model.state.error.value).toBe('')
+    stop()
+  })
+
   it('refreshes the store once the sync of a vault stopped', async () => {
     const client = createClient([createVault({ id: 'a', state: 'connected' })])
     const store = createStore()
