@@ -101,6 +101,7 @@ type offer struct {
 	channel       *identity.LinkChannel
 	request       *domainshare.LinkRequest
 	invitation    string
+	approval      []byte
 	isRequestBusy bool
 	isDone        bool
 }

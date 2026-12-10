@@ -82,10 +82,24 @@ func end(hub *Hub, o *offer) {
 	hub.mu.Unlock()
 }
 
-func (s offers) sendAnswer(ctx context.Context, o *offer, m domainshare.LinkMessage) error {
+func (s offers) seal(o *offer, m domainshare.LinkMessage) []byte {
 	s.hub.mu.Lock()
-	sealed := o.channel.Seal(s.links.EncodeLinkMessage(m))
-	s.hub.mu.Unlock()
+	defer s.hub.mu.Unlock()
+	return o.channel.Seal(s.links.EncodeLinkMessage(m))
+}
+
+// sealApproval seals the approval once and returns the same bytes to every send of it: each seal takes the next counter
+// of the channel, and the person opens only the next one, so a resealed approval after a failed send is never opened.
+func (s offers) sealApproval(o *offer, invited string) []byte {
+	s.hub.mu.Lock()
+	defer s.hub.mu.Unlock()
+	if o.approval == nil {
+		o.approval = o.channel.Seal(s.links.EncodeLinkMessage(domainshare.LinkMessage{Kind: domainshare.MessageApproved, Chain: nil, Name: "", Invitation: invited}))
+	}
+	return o.approval
+}
+
+func (s offers) sendAnswer(ctx context.Context, o *offer, sealed []byte) error {
 	if _, err := s.relay.SendMessage(ctx, o.id, relay.Scanner, sealed); err != nil {
 		return err
 	}
@@ -176,7 +190,7 @@ func (u *Approve) getInvitation(ctx context.Context, o *offer, p *domainshare.Li
 }
 
 func (u *Approve) deliver(ctx context.Context, o *offer, invited string) error {
-	err := u.offers.sendAnswer(ctx, o, domainshare.LinkMessage{Kind: domainshare.MessageApproved, Chain: nil, Name: "", Invitation: invited})
+	err := u.offers.sendAnswer(ctx, o, u.offers.sealApproval(o, invited))
 	if err != nil {
 		release(u.offers.hub, o)
 		return err
@@ -238,7 +252,7 @@ func (u *Decline) Execute(ctx context.Context, id string) error {
 	}
 	end(u.offers.hub, o)
 	u.offers.reportWaiting(ctx)
-	err = u.offers.sendAnswer(ctx, o, domainshare.LinkMessage{Kind: domainshare.MessageDeclined, Chain: nil, Name: "", Invitation: ""})
+	err = u.offers.sendAnswer(ctx, o, u.offers.seal(o, domainshare.LinkMessage{Kind: domainshare.MessageDeclined, Chain: nil, Name: "", Invitation: ""}))
 	release(u.offers.hub, o)
 	return err
 }

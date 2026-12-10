@@ -79,7 +79,7 @@ func (u *Start) Execute(ctx context.Context, id domain.VaultID, folder string) (
 	}
 	made := &offer{
 		id: channel.ID, vault: id, folder: normalized, name: name, owner: chain.Root().Fingerprint().String(), expiresAt: expiresAt, displayer: displayer,
-		channel: nil, request: nil, invitation: "", isRequestBusy: false, isDone: false,
+		channel: nil, request: nil, invitation: "", approval: nil, isRequestBusy: false, isDone: false,
 	}
 	if err := u.offers.add(ctx, made); err != nil {
 		return SharedLink{}, err
