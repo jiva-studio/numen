@@ -280,10 +280,12 @@ type Hints interface {
 	Watch(ctx context.Context) (Watch, error)
 }
 
-// SignIns tells when this device signs in to the sync server.
+// SignIns counts the sign-ins of this device to the sync server that succeeded.
 type SignIns interface {
-	// WatchSignIn returns a channel that closes at the next sign-in that succeeds.
-	WatchSignIn() <-chan struct{}
+	// CountSignIns returns how many sign-ins succeeded so far.
+	CountSignIns() uint64
+	// WatchSignIn returns a channel that closes once more than count sign-ins succeeded.
+	WatchSignIn(count uint64) <-chan struct{}
 }
 
 // Waker asks the sync loop to pass over a vault now.

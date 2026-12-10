@@ -113,7 +113,9 @@ func (w *stubWatch) getCloseCount() int {
 
 type stubSignIns struct{}
 
-func (stubSignIns) WatchSignIn() <-chan struct{} { return make(chan struct{}) }
+func (stubSignIns) CountSignIns() uint64 { return 0 }
+
+func (stubSignIns) WatchSignIn(uint64) <-chan struct{} { return make(chan struct{}) }
 
 type stubHints struct {
 	watch func(ctx context.Context) (ports.Watch, error)
@@ -520,6 +522,7 @@ func TestIsTerminal_CoversEveryTerminalError(t *testing.T) {
 		{"update required", session.ErrUpdateRequired, true},
 		{"no identity", session.ErrNoIdentity, true},
 		{"sync not chosen", session.ErrSyncNotChosen, true},
+		{"unauthenticated", session.ErrUnauthenticated, true},
 		{"transient", errors.New("temporary"), false},
 		{"nil", nil, false},
 	} {
@@ -614,5 +617,109 @@ func TestExecute_WaitsTheRetryAfterOfAServerThatLimitsTheOpen(t *testing.T) {
 
 	if req.duration != 4*time.Minute {
 		t.Errorf("wait after a limited open = %v, want the 4m the server named", req.duration)
+	}
+}
+
+type countedSignIns struct {
+	mu    sync.Mutex
+	next  chan struct{}
+	count uint64
+}
+
+func (s *countedSignIns) CountSignIns() uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.count
+}
+
+func (s *countedSignIns) WatchSignIn(count uint64) <-chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.count > count {
+		passed := make(chan struct{})
+		close(passed)
+		return passed
+	}
+	return s.next
+}
+
+func (s *countedSignIns) signIn() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.count++
+	close(s.next)
+	s.next = make(chan struct{})
+}
+
+func TestExecute_OpenRefusedAfterItsOwnSignIn_OpensAgainOnlyAfterTheNextSignIn(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	signIns := &countedSignIns{mu: sync.Mutex{}, next: make(chan struct{}), count: 0}
+	opens := make(chan struct{}, 8)
+	hints := stubHints{watch: func(context.Context) (ports.Watch, error) {
+		// The adapter signs in again once before it reports the refusal, and that sign-in succeeds.
+		signIns.signIn()
+		opens <- struct{}{}
+		return nil, session.ErrUnauthenticated
+	}}
+	clock := createBlockingClock()
+	u := NewWatchChanges(Deps{Hints: hints, SignIns: signIns, Clock: clock, Jitter: stubJitter{}})
+	finished := make(chan error, 1)
+	go func() { finished <- u.Execute(ctx) }()
+	defer func() {
+		cancel()
+		if err := <-finished; !errors.Is(err, context.Canceled) {
+			t.Errorf("Execute() error = %v, want context.Canceled", err)
+		}
+	}()
+
+	<-opens
+	select {
+	case <-opens:
+		t.Fatal("opened again at once after the open was refused for want of a session")
+	case req := <-clock.requests:
+		t.Fatalf("waited %v to open again, want to open only after the next sign-in", req.duration)
+	case <-time.After(200 * time.Millisecond):
+	}
+	signIns.signIn()
+	select {
+	case <-opens:
+	case <-time.After(5 * time.Second):
+		t.Fatal("did not open again after the next sign-in")
+	}
+}
+
+func TestExecute_OpenRefusedAfterItsOwnSignIn_OpensAgainAfterASignInThatFollowedIt(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	signIns := &countedSignIns{mu: sync.Mutex{}, next: make(chan struct{}), count: 0}
+	opens := make(chan struct{}, 8)
+	hints := stubHints{watch: func(context.Context) (ports.Watch, error) {
+		opens <- struct{}{}
+		if len(opens) > 1 {
+			return nil, session.ErrUnauthenticated
+		}
+		// The open signs in once of its own, and a sign-in of the pass loop ends after it, before the refusal returns.
+		signIns.signIn()
+		signIns.signIn()
+		return nil, session.ErrUnauthenticated
+	}}
+	u := NewWatchChanges(Deps{Hints: hints, SignIns: signIns, Clock: createBlockingClock(), Jitter: stubJitter{}})
+	finished := make(chan error, 1)
+	go func() { finished <- u.Execute(ctx) }()
+	defer func() {
+		cancel()
+		if err := <-finished; !errors.Is(err, context.Canceled) {
+			t.Errorf("Execute() error = %v, want context.Canceled", err)
+		}
+	}()
+
+	<-opens
+	select {
+	case <-opens:
+	case <-time.After(5 * time.Second):
+		t.Fatal("did not open again with the session of the sign-in that followed the refused one")
 	}
 }
