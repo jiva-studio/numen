@@ -42,7 +42,7 @@ Feature: Numen Sync subscription
       When the person opens the plans
       Then the person is told "The sync server is not available."
 
-  Rule: A canceled subscription stays active until the end of the paid period and does not renew
+  Rule: A canceled subscription stays active and does not renew
 
     @stand
     Scenario: The page tells that a canceled subscription does not renew

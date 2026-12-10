@@ -210,7 +210,7 @@ func TestChangePlanAndUnlinkSubscription_SendTheRequestIDOfTheAction(t *testing.
 	}
 }
 
-func TestGetSubscription_AnswersWhetherTheSubscriptionRenews(t *testing.T) {
+func TestGetSubscription_ReturnsTheCancellation(t *testing.T) {
 	canceled := &subscriptions{state: subscription.State{Phase: subscription.PhaseActive, IsCanceled: true}}
 	renewing := &subscriptions{state: subscription.State{Phase: subscription.PhaseActive}}
 
