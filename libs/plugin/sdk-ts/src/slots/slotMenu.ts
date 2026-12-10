@@ -70,7 +70,10 @@ function createItemsRow(entry: SlotCommand, group: string, parts: MenuParts): Me
   const [only] = children
   // A shared command with one handler is drawn as the row of that handler.
   if (isShared && only && list.length === 1 && list[0]?.group === undefined) {
-    return { ...only, group }
+    if (only.detail !== undefined) {
+      return { id: only.id, text: only.text, detail: only.detail, group }
+    }
+    return { id: only.id, text: only.text, group }
   }
   return { ...row, children }
 }
