@@ -1,12 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 import { SERVICE } from '../../api/call'
-import {
-  createVaultsClient,
-  type StatusChange,
-  type Vault,
-  type VaultsClient,
-} from '../api/vaults'
+import { createVaultsClient, type StatusChange, type Vault, type VaultsClient } from '../api/vaults'
 import { useVaults } from './vaults'
 import { createApi, NOT_STARTED, ReportedError } from '@numen/plugin-sdk'
 import { NO_TRANSFER } from '../../testing/vaultFixture'
