@@ -391,7 +391,7 @@ describe('SubscriptionCard', () => {
 
     await subscribeTo(wrapper, '100 GB')
 
-    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plus')
+    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plus', expect.any(String))
     expect(openExternal).toHaveBeenCalledExactlyOnceWith(CHECKOUT_URL)
     expect(findDialog('Choose a plan')).toBeUndefined()
     expect(wrapper.get('[role="status"]').text()).toBe(
@@ -407,7 +407,7 @@ describe('SubscriptionCard', () => {
 
     await subscribeTo(wrapper, '250 GB', 'Yearly')
 
-    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('pro-yearly')
+    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('pro-yearly', expect.any(String))
   })
 
   it('buys nothing when Choose a plan is closed', async () => {
@@ -438,7 +438,7 @@ describe('SubscriptionCard', () => {
     await findChoose(wrapper, '100 GB')?.trigger('click')
     await flushPromises()
 
-    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plus')
+    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plus', expect.any(String))
     expect(openExternal).toHaveBeenCalledExactlyOnceWith(CHECKOUT_URL)
     expect(wrapper.get('[role="status"]').text()).toBe(
       'Finish the payment in your browser. This card updates by itself.',
@@ -492,7 +492,7 @@ describe('SubscriptionCard', () => {
     ])
     await findChoose(wrapper, '100 GB')?.trigger('click')
     await flushPromises()
-    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plus-yearly')
+    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plus-yearly', expect.any(String))
   })
 
   it('has no switch and no saving when the server sells one period only', async () => {
@@ -780,7 +780,7 @@ describe('SubscriptionCard', () => {
 
     await changePlanTo(wrapper, '250 GB')
 
-    expect(client.changePlan).toHaveBeenCalledExactlyOnceWith('pro')
+    expect(client.changePlan).toHaveBeenCalledExactlyOnceWith('pro', expect.any(String))
     expect(openExternal).not.toHaveBeenCalled()
     expect(getRow(wrapper, 'Plan')).toContain('250 GB, $15 / month, billed monthly')
     expect(findSwitchDialog()).toBeNull()

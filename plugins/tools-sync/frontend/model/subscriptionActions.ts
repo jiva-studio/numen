@@ -19,7 +19,7 @@ export function createSubscriptionActions(options: SubscriptionActionsOptions) {
   const problem = ref('')
   const isUnlinking = ref(false)
   const isChanging = ref(false)
-  const requests = createRequestIds()
+  const requestIds = createRequestIds()
 
   async function change(offer: string): Promise<void> {
     if (isChanging.value || isUnlinking.value) return
@@ -28,8 +28,8 @@ export function createSubscriptionActions(options: SubscriptionActionsOptions) {
     const asked = reader.getVersion()
     try {
       const action = `change:${offer}`
-      const changed = await client.changePlan(offer, requests.getRequestId(action))
-      requests.endAction(action)
+      const changed = await client.changePlan(offer, requestIds.getRequestId(action))
+      requestIds.endAction(action)
       await reader.applyIfCurrent(asked, changed)
     } catch (failure) {
       if (asked !== reader.getVersion()) return
@@ -54,8 +54,8 @@ export function createSubscriptionActions(options: SubscriptionActionsOptions) {
     isUnlinking.value = true
     problem.value = ''
     try {
-      const released = await client.unlinkSubscription(requests.getRequestId('unlink'))
-      requests.endAction('unlink')
+      const released = await client.unlinkSubscription(requestIds.getRequestId('unlink'))
+      requestIds.endAction('unlink')
       await reader.applyIfCurrent(asked, released)
     } catch (failure) {
       if (asked !== reader.getVersion()) return

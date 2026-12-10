@@ -36,7 +36,7 @@ export function useSubscriptionPayment(
   } = options
   const { account, waiting, problem } = session
   const starting = ref(false)
-  const requests = createRequestIds()
+  const requestIds = createRequestIds()
   let attempt = 0
   let polls = 0
 
@@ -75,8 +75,8 @@ export function useSubscriptionPayment(
   }
 
   async function openCheckout(offer: string, isCurrent: () => boolean): Promise<void> {
-    const url = await client.createCheckout(offer, requests.getRequestId(`checkout:${offer}`))
-    requests.endAction(`checkout:${offer}`)
+    const url = await client.createCheckout(offer, requestIds.getRequestId(`checkout:${offer}`))
+    requestIds.endAction(`checkout:${offer}`)
     if (!isCurrent()) return
     const opened = await openExternal(url)
     if (!isCurrent()) return
