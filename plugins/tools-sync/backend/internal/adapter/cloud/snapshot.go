@@ -39,8 +39,8 @@ func WithFreshReads(ctx context.Context) context.Context {
 }
 
 func isFreshAsked(ctx context.Context) bool {
-	isAsked, _ := ctx.Value(freshReads{}).(bool)
-	return isAsked
+	isAsked, isSet := ctx.Value(freshReads{}).(bool)
+	return isSet && isAsked
 }
 
 // snapshotEntry is one kept answer; a zero readAt means none is kept.
