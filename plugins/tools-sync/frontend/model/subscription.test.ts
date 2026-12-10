@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
-import { mount } from '@vue/test-utils'
+import { defineComponent, h, nextTick, ref } from 'vue'
+import { flushPromises, mount } from '@vue/test-utils'
 import { asValue, formatErrorMessage, ReportedError, type PluginContext } from '@numen/plugin-sdk'
 import type { SubscriptionClient } from '../api/subscription'
 import { useSubscription } from './subscription'
@@ -242,6 +242,77 @@ describe('useSubscription following the account and the server', () => {
 
     expect(subscription.session.account.status.value).toBe('noIdentity')
     expect(subscription.offers.buyOffers.value).toStrictEqual([])
+  })
+
+  it('shows no subscription at once when the status says the identity was deleted', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    const hasIdentity = ref<boolean | undefined>(true)
+    const { subscription } = mountSubscription(client, createOpen(), {
+      hasIdentity: () => hasIdentity.value,
+    })
+    await subscription.session.actions.load()
+    client.getSubscription.mockImplementation(() => new Promise(() => undefined))
+
+    hasIdentity.value = false
+    await nextTick()
+
+    expect(subscription.session.account.status.value).toBe('noIdentity')
+    expect(subscription.session.account.phase.value).toBe('')
+    expect(subscription.session.account.plan.value).toBe('')
+    expect(subscription.session.account.usedBytes.value).toBe(0)
+    expect(subscription.session.account.plans.value).toStrictEqual([])
+  })
+
+  it('drops the subscription of the deleted identity that a read asked before the deletion', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    const hasIdentity = ref<boolean | undefined>(true)
+    const { subscription } = mountSubscription(client, createOpen(), {
+      hasIdentity: () => hasIdentity.value,
+    })
+    await subscription.session.actions.load()
+    let answerOldRead: (answer: SubscriptionResponse) => void = () => undefined
+    client.getSubscription
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerOldRead = resolve
+          }),
+      )
+      .mockResolvedValue(NO_IDENTITY)
+    const oldRead = subscription.session.actions.load()
+
+    hasIdentity.value = false
+    await nextTick()
+    answerOldRead(ACTIVE_ON_PLUS)
+    await oldRead
+    await flushPromises()
+
+    expect(subscription.session.account.status.value).toBe('noIdentity')
+    expect(subscription.session.account.plan.value).toBe('')
+  })
+
+  it('reads the identity made after the deletion without the subscription of the deleted one', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    const hasIdentity = ref<boolean | undefined>(true)
+    const { subscription } = mountSubscription(client, createOpen(), {
+      hasIdentity: () => hasIdentity.value,
+    })
+    await subscription.session.actions.load()
+    client.getSubscription.mockResolvedValue(NO_IDENTITY)
+    hasIdentity.value = false
+    await nextTick()
+    await flushPromises()
+    client.getSubscription.mockResolvedValue(createResponse({ isSyncChosen: false, phase: '' }))
+
+    hasIdentity.value = true
+    await nextTick()
+    await flushPromises()
+
+    expect(subscription.session.account.status.value).toBe('ready')
+    expect(subscription.session.account.billing.value.isSyncChosen).toBe(false)
+    expect(subscription.session.account.plan.value).toBe('')
+    expect(subscription.session.account.usedBytes.value).toBe(0)
+    expect(subscription.session.account.plans.value).toStrictEqual([])
   })
 
   it('tries the unreachable server again every 30 seconds and recovers when it answers', async () => {

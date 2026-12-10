@@ -167,6 +167,13 @@ export class SubscriptionDriver {
     await this.expectSubscription(RENEWS)
   }
 
+  /** Expects the card, without opening the page anew, to show no subscription: no row of the day it renews. */
+  async expectNoSubscription(): Promise<void> {
+    const card = this.getCard(await this.showPage())
+    await expect(card.getByText(SUBSCRIPTION_TITLE).first()).toBeVisible()
+    await expect(card.getByText(RENEWS, { exact: true })).toHaveCount(0, { timeout: SUBSCRIPTION_LIMIT_MS })
+  }
+
   /** Buys the monthly plan of a name at the stand-in and waits until the card shows the subscription as active. */
   async choosePlan(name: string): Promise<void> {
     const gigabytes = await getGigabytes(name)
