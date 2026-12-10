@@ -77,6 +77,8 @@ var (
 	ErrUnknownRequest = errors.New("this request does not exist any more")
 	// ErrLinkDeclined means the sharer declined the request.
 	ErrLinkDeclined = errors.New("the owner declined the request")
+	// ErrApprovalSending means the sharer allowed the request and its invitation is still being sent, so it cannot be declined.
+	ErrApprovalSending = errors.New("this person is allowed already; the invitation is being sent")
 	// ErrLinkMismatch means what the sharer sent is not what the link promised: another fingerprint than the link names.
 	ErrLinkMismatch = errors.New("the answer does not match the link")
 )

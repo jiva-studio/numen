@@ -105,3 +105,24 @@ func TestApprove_RetriedInvitation_OpensForThePerson(t *testing.T) {
 		t.Errorf("delivered message = (%+v, %v), want the invitation", message, err)
 	}
 }
+
+func TestDecline_RefusedWhileTheApprovalIsSent(t *testing.T) {
+	t.Parallel()
+	a := newApprovedOffer(t, 1)
+	env, o, fingerprint := a.env, a.offer, a.fingerprint
+	key := hex.EncodeToString(o.id)
+	if err := NewApprove(env.deps, env.hub).Execute(t.Context(), key, fingerprint); !errors.Is(err, errRelayAway) {
+		t.Fatalf("Approve = %v, want the failure of the relay", err)
+	}
+
+	if err := NewDecline(env.deps, env.hub).Execute(t.Context(), key); !errors.Is(err, domainshare.ErrApprovalSending) {
+		t.Fatalf("Decline = %v, want %v", err, domainshare.ErrApprovalSending)
+	}
+	for len(env.hub.tasks) > 0 {
+		(<-env.hub.tasks)(t.Context())
+	}
+
+	if sends := len(env.relay.sendCalls); sends != 2 || !o.isDone {
+		t.Errorf("sends = %d, done = %v; want the invitation sent on the second try and no decline sent", sends, o.isDone)
+	}
+}
