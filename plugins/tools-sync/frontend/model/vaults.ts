@@ -11,7 +11,7 @@ import { getErrorMessage, isServerAway } from './serverFailure'
 import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 import type { StatusStore } from './statusStore'
 import { createVaultConnection } from './vaultConnection'
-import { getCloudRow, getRow } from './vaultRow'
+import { getCloudRow, getVaultRows, isFreeVault } from './vaultRow'
 import { createVaultRemoval } from './vaultRemoval'
 
 const REFRESH_MS = 15_000
@@ -104,12 +104,10 @@ export function useVaults(options: UseVaultsOptions) {
 
   const cloudVaults = computed(() => remote.value.filter((one) => !one.isConnected))
   const rows = computed(() => [
-    ...vaults.value
-      .filter((vault) => vault.state === 'connected')
-      .map((vault) => getRow(vault, now(), isReachable.value, remote.value)),
+    ...getVaultRows(vaults.value, now(), isReachable.value, remote.value),
     ...cloudVaults.value.map(getCloudRow),
   ])
-  const freeVaults = computed(() => vaults.value.filter((vault) => vault.state === 'notConnected'))
+  const freeVaults = computed(() => vaults.value.filter(isFreeVault))
   const canGetFromCloud = computed(
     () => hasIdentity.value && isReachable.value && cloudVaults.value.length > 0,
   )

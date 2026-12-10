@@ -624,9 +624,16 @@ func (x *ListPlansResponse) GetPlans() []*Plan {
 	return nil
 }
 
+// The request_id of CreateCheckout, ChangePlan and UnlinkSubscription names one action of the person. The client makes
+// it at random for the action and sends the same id on every retry of that action. The server keeps the outcome of a
+// call that succeeded under the account and the id for at least a day, and answers a repeat with it instead of acting
+// again; a call that failed keeps nothing, so its repeat acts. An id is 1 to 64 bytes of ASCII letters, digits, '-'
+// and '_' (syncprotocol.CheckRequestID). An id that is empty or malformed, or that the account used for another method
+// or plan, is INVALID_ARGUMENT.
 type CreateCheckoutRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Plan          string                 `protobuf:"bytes,1,opt,name=plan,proto3" json:"plan,omitempty"`
+	RequestId     string                 `protobuf:"bytes,2,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -664,6 +671,13 @@ func (*CreateCheckoutRequest) Descriptor() ([]byte, []int) {
 func (x *CreateCheckoutRequest) GetPlan() string {
 	if x != nil {
 		return x.Plan
+	}
+	return ""
+}
+
+func (x *CreateCheckoutRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
 	}
 	return ""
 }
@@ -1123,8 +1137,10 @@ func (x *CreatePortalSessionResponse) GetPortalUrl() string {
 }
 
 type ChangePlanRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Plan          string                 `protobuf:"bytes,1,opt,name=plan,proto3" json:"plan,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Plan  string                 `protobuf:"bytes,1,opt,name=plan,proto3" json:"plan,omitempty"`
+	// request_id names the action, as CreateCheckoutRequest tells.
+	RequestId     string `protobuf:"bytes,2,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1162,6 +1178,13 @@ func (*ChangePlanRequest) Descriptor() ([]byte, []int) {
 func (x *ChangePlanRequest) GetPlan() string {
 	if x != nil {
 		return x.Plan
+	}
+	return ""
+}
+
+func (x *ChangePlanRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
 	}
 	return ""
 }
@@ -1300,7 +1323,9 @@ func (x *LinkSubscriptionResponse) GetSubscription() *GetSubscriptionResponse {
 }
 
 type UnlinkSubscriptionRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// request_id names the action, as CreateCheckoutRequest tells.
+	RequestId     string `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1333,6 +1358,13 @@ func (x *UnlinkSubscriptionRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use UnlinkSubscriptionRequest.ProtoReflect.Descriptor instead.
 func (*UnlinkSubscriptionRequest) Descriptor() ([]byte, []int) {
 	return file_numen_sync_v1_subscription_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *UnlinkSubscriptionRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
 }
 
 type UnlinkSubscriptionResponse struct {
@@ -1458,9 +1490,11 @@ const file_numen_sync_v1_subscription_proto_rawDesc = "" +
 	"\x0f_is_charged_now\"\x12\n" +
 	"\x10ListPlansRequest\">\n" +
 	"\x11ListPlansResponse\x12)\n" +
-	"\x05plans\x18\x01 \x03(\v2\x13.numen.sync.v1.PlanR\x05plans\"+\n" +
+	"\x05plans\x18\x01 \x03(\v2\x13.numen.sync.v1.PlanR\x05plans\"J\n" +
 	"\x15CreateCheckoutRequest\x12\x12\n" +
-	"\x04plan\x18\x01 \x01(\tR\x04plan\";\n" +
+	"\x04plan\x18\x01 \x01(\tR\x04plan\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x02 \x01(\tR\trequestId\";\n" +
 	"\x16CreateCheckoutResponse\x12!\n" +
 	"\fcheckout_url\x18\x01 \x01(\tR\vcheckoutUrl\"\x99\x01\n" +
 	"\aProduct\x12\x0e\n" +
@@ -1488,17 +1522,21 @@ const file_numen_sync_v1_subscription_proto_rawDesc = "" +
 	"\x1aCreatePortalSessionRequest\"<\n" +
 	"\x1bCreatePortalSessionResponse\x12\x1d\n" +
 	"\n" +
-	"portal_url\x18\x01 \x01(\tR\tportalUrl\"'\n" +
+	"portal_url\x18\x01 \x01(\tR\tportalUrl\"F\n" +
 	"\x11ChangePlanRequest\x12\x12\n" +
-	"\x04plan\x18\x01 \x01(\tR\x04plan\"`\n" +
+	"\x04plan\x18\x01 \x01(\tR\x04plan\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x02 \x01(\tR\trequestId\"`\n" +
 	"\x12ChangePlanResponse\x12J\n" +
 	"\fsubscription\x18\x01 \x01(\v2&.numen.sync.v1.GetSubscriptionResponseR\fsubscription\":\n" +
 	"\x17LinkSubscriptionRequest\x12\x1f\n" +
 	"\vlicense_key\x18\x01 \x01(\tR\n" +
 	"licenseKey\"f\n" +
 	"\x18LinkSubscriptionResponse\x12J\n" +
-	"\fsubscription\x18\x01 \x01(\v2&.numen.sync.v1.GetSubscriptionResponseR\fsubscription\"\x1b\n" +
-	"\x19UnlinkSubscriptionRequest\"h\n" +
+	"\fsubscription\x18\x01 \x01(\v2&.numen.sync.v1.GetSubscriptionResponseR\fsubscription\":\n" +
+	"\x19UnlinkSubscriptionRequest\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\"h\n" +
 	"\x1aUnlinkSubscriptionResponse\x12J\n" +
 	"\fsubscription\x18\x01 \x01(\v2&.numen.sync.v1.GetSubscriptionResponseR\fsubscription\"A\n" +
 	"\vLinkRefused\x122\n" +

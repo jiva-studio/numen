@@ -95,6 +95,7 @@ describe('registerUnsync', () => {
     conflictCount: 0,
     remoteId: '',
     ...NO_TRANSFER,
+    problem: '',
     ...patch,
   })
 

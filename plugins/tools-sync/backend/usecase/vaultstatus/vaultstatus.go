@@ -84,8 +84,11 @@ func (u *GetStatus) countConflicts(ctx context.Context) (int, error) {
 	total := 0
 	for _, vault := range vaults {
 		status, err := u.deps.Statuses.ReadStatus(ctx, vault.ID)
+		if ctx.Err() != nil {
+			return 0, ctx.Err()
+		}
 		if err != nil {
-			return 0, err
+			continue
 		}
 		total += status.ConflictCount
 	}

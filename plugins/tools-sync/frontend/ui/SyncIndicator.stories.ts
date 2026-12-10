@@ -16,6 +16,7 @@ const work = {
   conflictCount: 0,
   remoteId: 'aa11',
   ...NO_TRANSFER,
+  problem: '',
 } as const
 
 const state = createSyncState(

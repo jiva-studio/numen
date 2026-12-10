@@ -188,6 +188,7 @@ describe('the fixtures of the vaults service', () => {
       pendingFiles: 49,
       onDemandFiles: 12,
       onDemandBytes: 524_288_000,
+      problem: '',
     })
   })
 

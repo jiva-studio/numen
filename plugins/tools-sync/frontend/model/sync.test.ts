@@ -15,6 +15,7 @@ const createVault = (patch: Partial<Vault> = {}): Vault => ({
   conflictCount: 0,
   remoteId: 'r1',
   ...NO_TRANSFER,
+  problem: '',
   ...patch,
 })
 
@@ -48,6 +49,30 @@ describe('createSyncState', () => {
     expect(setup(createStatus(), [createVault({ conflictCount: 2 })]).state.phase.value).toBe(
       'conflict',
     )
+  })
+
+  it('shows a problem, not synced, when the status of a connected vault cannot be read', () => {
+    const { state } = setup(createStatus(), [
+      createVault({ name: 'Garden' }),
+      createVault({ id: 'v2', name: 'Recipes', problem: 'The vault folder cannot be read.' }),
+    ])
+
+    expect(state.phase.value).toBe('conflict')
+  })
+
+  it('shows a problem and the row of a vault whose link cannot be read', () => {
+    const { state } = setup(createStatus({ isSyncChosen: false }), [
+      createVault({
+        name: 'Recipes',
+        state: 'notConnected',
+        problem: 'The link of the vault cannot be read.',
+      }),
+    ])
+
+    expect(state.phase.value).toBe('conflict')
+    expect(state.rows.value.map((row) => [row.name, row.facts])).toEqual([
+      ['Recipes', ['The link of the vault cannot be read.']],
+    ])
   })
 
   it('shows a pause when a connected vault holds back deletions', () => {

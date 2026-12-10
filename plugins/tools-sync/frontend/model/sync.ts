@@ -3,7 +3,7 @@ import type { VaultSummary } from '@numen/plugin-sdk'
 import { getCurrentDate } from '@numen/ui'
 import type { StatusChange, Vault } from '../api/vaults'
 import type { StatusStore } from './statusStore'
-import { getRow, type VaultRow } from './vaultRow'
+import { getVaultRows, type VaultRow } from './vaultRow'
 
 export type SyncPhase = 'hidden' | 'syncing' | 'synced' | 'waiting' | 'conflict' | 'paused'
 
@@ -31,13 +31,15 @@ function getPhase(
 ): SyncPhase {
   if (!isReachable) return 'waiting'
   if (connected.some((vault) => vault.pausedDeletions)) return 'paused'
-  if (connected.some((vault) => vault.conflictCount > 0)) return 'conflict'
+  if (connected.some((vault) => vault.conflictCount > 0 || vault.problem !== '')) return 'conflict'
   return isSyncing ? 'syncing' : 'synced'
 }
 
 const getConnectedVaults = (change: StatusChange | undefined): readonly Vault[] | undefined => {
   if (change === undefined || !change.status.hasIdentity) return undefined
-  const connected = change.vaults.filter((vault) => vault.state === 'connected')
+  const connected = change.vaults.filter(
+    (vault) => vault.state === 'connected' || vault.problem !== '',
+  )
   return !change.status.isSyncChosen && connected.length === 0 ? undefined : connected
 }
 
@@ -49,7 +51,7 @@ export function createSyncState(store: Pick<StatusStore, 'change'>): SyncState {
     () => isReachable.value && (connected.value ?? []).some((vault) => vault.syncing),
   )
   const rows = computed(() =>
-    (connected.value ?? []).map((vault) => getRow(vault, getCurrentDate(), isReachable.value, [])),
+    getVaultRows(connected.value ?? [], getCurrentDate(), isReachable.value, []),
   )
   const current = shallowRef<VaultSummary | null>(null)
   const unsynced = computed(() => {
