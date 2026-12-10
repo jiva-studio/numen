@@ -210,24 +210,23 @@ func TestPullChanges_KeepsTheNoteAndWarnsWhenTheResolverFails(t *testing.T) {
 
 func TestPullChanges_ReplacesAFileChangedOnBothComputersWithTheHeadThroughPlaceFileWithBaseline(t *testing.T) {
 	p := newPair(t)
-	spy := p.b.Spy()
 	first := p.push(t, pdf, pdfText, nil)
 	p.pull(t, trustAll)
 	p.b.WriteNote(target, pdf, "edited here")
 	p.push(t, pdf, pdfText+" edited there", &first)
+	spy := p.b.Spy()
 
 	result := p.pull(t, trustAll)
 
 	if got := p.readNote(t, pdf); got != pdfText+" edited there" {
 		t.Errorf("file = %q, want the head", got)
 	}
+	local := note.Hash([]byte("edited here"))
+	copyPath := "Papers/Report (conflict " + p.b.Clock.Now().Format(time.DateOnly) + ").pdf"
 	places := spy.GetPlaces()
-	if len(places) < 2 {
-		t.Fatalf("placements = %+v, want the head placed over the local file", places)
-	}
-	last := places[len(places)-1]
-	if last.Path != pdf || last.Baseline == nil || last.Baseline.Hash != note.Hash([]byte("edited here")) {
-		t.Errorf("placements = %+v, want the last to replace the local file it read", places)
+	if len(places) != 2 || places[0].Path != copyPath || places[0].Hash != local || places[0].Baseline != nil ||
+		places[1].Path != pdf || places[1].Baseline == nil || places[1].Baseline.Hash != local {
+		t.Errorf("placements = %+v, want the copy of the local file, then the head over the local file it read", places)
 	}
 	if !slices.Equal(result.Resolved, []string{pdf}) || len(result.Conflicts) != 0 {
 		t.Errorf("result = %+v, want the file resolved with a copy and no hold", result)
