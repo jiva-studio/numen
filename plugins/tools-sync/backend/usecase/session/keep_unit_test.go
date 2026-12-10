@@ -987,8 +987,11 @@ func TestKeepSignsInWhenWokenWhileItWaitsForAnIdentity(t *testing.T) {
 		return ctx.Err()
 	}
 
-	_ = h.keep.Execute(ctx)
+	err := h.keep.Execute(ctx)
 
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("Execute = %v, want it stopped in the wait for the renewal", err)
+	}
 	if h.signIn.GetToken() != "tok-1" {
 		t.Errorf("token after the identity was made and the sign-in woken = %q, want tok-1", h.signIn.GetToken())
 	}

@@ -33,7 +33,6 @@ export function getSettingsFolder(state: string): string {
     : path.join(state, 'config', 'numen')
 }
 
-/** The folder of the index of the application, which keeps its logs beside the index. */
 function getDataFolder(state: string): string {
   return process.platform === 'linux' ? path.join(state, 'data', 'numen') : getSettingsFolder(state)
 }
