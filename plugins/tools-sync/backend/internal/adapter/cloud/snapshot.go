@@ -18,17 +18,15 @@ const snapshotLife = 30 * time.Second
 // kept for snapshotLife. A write of this device drops what it changes, since the server does not hint a change back to
 // the session that made it. A read keeps its answer only when no drop came while it ran. A changed catalog is read only
 // after the last kept version, since the log only grows; a hint that a vault was deleted drops the kept catalog. A read
-// under ports.WithFreshReads goes to the server, for the whole catalog, and keeps its answer for the passes. It counts the
-// hints that the subscription changed, so the window reads it again.
+// under ports.WithFreshReads goes to the server, for the whole catalog, and keeps its answer for the passes.
 type Snapshot struct {
-	mu                  sync.Mutex
-	now                 func() time.Time
-	isOpen              bool
-	chain               snapshotEntry[[]byte]
-	catalog             snapshotEntry[[]*syncv1.CatalogEntry]
-	subscription        snapshotEntry[syncprotocol.Subscription]
-	shares              snapshotEntry[[]*syncv1.ShareSummary]
-	subscriptionChanges uint64
+	mu           sync.Mutex
+	now          func() time.Time
+	isOpen       bool
+	chain        snapshotEntry[[]byte]
+	catalog      snapshotEntry[[]*syncv1.CatalogEntry]
+	subscription snapshotEntry[syncprotocol.Subscription]
+	shares       snapshotEntry[[]*syncv1.ShareSummary]
 }
 
 // snapshotEntry is one kept answer; a zero readAt means none is kept.
@@ -61,7 +59,7 @@ type shareReads interface {
 // NewSnapshot returns an empty snapshot over the clock now.
 func NewSnapshot(now func() time.Time) *Snapshot {
 	return &Snapshot{mu: sync.Mutex{}, now: now, isOpen: false, chain: newEntry[[]byte](), catalog: newEntry[[]*syncv1.CatalogEntry](),
-		subscription: newEntry[syncprotocol.Subscription](), shares: newEntry[[]*syncv1.ShareSummary](), subscriptionChanges: 0}
+		subscription: newEntry[syncprotocol.Subscription](), shares: newEntry[[]*syncv1.ShareSummary]()}
 }
 
 // Serve keeps the reads of each API in the snapshot; a write of an API drops what it changes.
@@ -116,19 +114,9 @@ func (s *Snapshot) ApplyAccount(hint ports.AccountHint) {
 	if hint.IsUsageChanged {
 		drop(&s.catalog)
 	}
-	if hint.IsEntitlementChanged {
-		s.subscriptionChanges++
-	}
 	if hint.IsEntitlementChanged || hint.IsUsageChanged {
 		drop(&s.subscription)
 	}
-}
-
-// CountSubscriptionChanges returns how many hints named a change of the subscription since the snapshot was made.
-func (s *Snapshot) CountSubscriptionChanges() uint64 {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.subscriptionChanges
 }
 
 // ApplyShare drops the list of the shares.

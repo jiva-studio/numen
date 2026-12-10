@@ -421,7 +421,8 @@ func newVaultWireRig() vaultWireRig {
 	met := contact.New()
 	changes := &fakeSubscriptionChanges{}
 	list := groups.VaultList{Host: h, State: st, Statuses: prog, Crypto: cr, Identity: id, Choice: fakeChosen{}, Contact: met, Subscription: changes}
-	return vaultWireRig{vaults: newVaults(catalogs, list, hd), host: h, state: st, progress: prog, locker: lock, crypto: cr, identity: id, chain: ch, contact: met, cloud: cl, forgetter: fg, heads: hd, changes: changes}
+	return vaultWireRig{vaults: newVaults(catalogs, list, hd), host: h, state: st, progress: prog, locker: lock, crypto: cr, identity: id, chain: ch, contact: met,
+		cloud: cl, forgetter: fg, heads: hd, changes: changes}
 }
 
 func TestVaultList_ResolveDeletions(t *testing.T) {

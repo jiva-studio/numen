@@ -236,21 +236,3 @@ func TestSnapshot_ReadsTheWholeCatalogForAReadThePersonAskedFor(t *testing.T) {
 		t.Errorf("asked %v, kept %v after reads after %v; want the empty catalog of the server read whole and kept", versionsOf(asked), versionsOf(kept), since)
 	}
 }
-
-func TestSnapshot_CountsTheHintsThatTheSubscriptionChanged(t *testing.T) {
-	t.Parallel()
-	snapshot := NewSnapshot((&snapshotClock{now: time.Date(2026, time.December, 10, 12, 0, 0, 0, time.UTC)}).Now)
-	snapshot.OpenStream()
-
-	snapshot.ApplyAccount(ports.AccountHint{ChainLength: 2, IsUsageChanged: true})
-	if got := snapshot.CountSubscriptionChanges(); got != 0 {
-		t.Fatalf("changes after a hint of the chain and the usage = %d, want 0", got)
-	}
-	snapshot.ApplyAccount(ports.AccountHint{IsEntitlementChanged: true})
-	snapshot.CloseStream()
-	snapshot.ApplyAccount(ports.AccountHint{IsEntitlementChanged: true})
-
-	if got := snapshot.CountSubscriptionChanges(); got != 2 {
-		t.Errorf("changes after two hints of the subscription = %d, want 2", got)
-	}
-}
