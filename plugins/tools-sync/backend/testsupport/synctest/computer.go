@@ -332,7 +332,7 @@ func (c *Computer) PullDeps() groups.Pulls {
 }
 
 func (c *Computer) JoinDeps() join.Deps {
-	return join.Deps{Identity: c.Account, Server: c.Sessions, Choose: nil}
+	return join.Deps{Identity: c.Account, Server: c.Sessions, Choose: nil, Wake: nil}
 }
 
 func (c *Computer) SyncDeps() assembly.Deps {

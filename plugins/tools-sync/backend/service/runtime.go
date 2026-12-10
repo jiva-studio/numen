@@ -199,7 +199,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		Work: wired.Changes.NewReadChanges(), Links: s.links, Stream: snapshot})
 	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: c.watch, SignIns: signIn.GetSignIns(), Host: p.vaults, Links: s.links, Waker: r.wakes, Snapshot: snapshot,
 		Chain: chainWake, Clock: p.clock, Jitter: jitter.NewSystem()})
-	watch := join.NewWatch(join.NewJoin(join.Deps{Identity: p.identity, Server: serverSide, Choose: choose}), p.clock)
+	watch := join.NewWatch(join.NewJoin(join.Deps{Identity: p.identity, Server: serverSide, Choose: choose, Wake: keep.Wake}), p.clock)
 	downloadUses := assembly.NewDownloadUses(groups.Fetch{Stage: wired.Pull.Downloads, Revisions: wired.Pull.Revisions, Format: wired.Pull.Format, Openers: wired.Pull.Openers, Blobs: wired.Pull.Blobs,
 		Crypto: p.identity, Host: p.vaults, State: s.links, Shares: deps.Shares.NewReadShares(), Identity: p.identity, Chain: c.account}, p.vaults, s.links, blobseal.GetReceivedBytes)
 	downloads := downloadwire.New(downloadUses.Fetch, downloadUses.Drop, downloadUses.List, downloadUses.Progress)

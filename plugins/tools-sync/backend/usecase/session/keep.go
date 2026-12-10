@@ -61,7 +61,7 @@ type Deps struct {
 
 // Keep signs in with the identity of this device, signs in again before the session ends, and tries again where it
 // cannot after the wait Failures picks. It signs in before the renewal when a call finds the session refused and
-// cannot sign in again. A device on which the person did not choose Numen Sync reads the choice again every few seconds, or
+// cannot sign in again, and before the wait for an identity ends when Wake is called, as after a restore of the identity. A device on which the person did not choose Numen Sync reads the choice again every few seconds, or
 // when Wake is called, and raises nothing. While the sign-ins fail, a call that asks for a sign-in gets the last failure and
 // waits for the loop, which tries again after the backoff.
 type Keep struct {
@@ -84,7 +84,7 @@ func (u *Keep) Execute(ctx context.Context) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if u.deps.Failures.IsFailing() {
+		if u.deps.Failures.IsFailing() && !errors.Is(u.getFailure(), domain.ErrNoIdentity) {
 			if err := u.deps.Clock.Wait(ctx, wait); err != nil {
 				return err
 			}
