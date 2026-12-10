@@ -8,6 +8,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -53,7 +54,8 @@ type Vault struct {
 	Problem  string
 }
 
-// Deps are what the list reads. Pending, Downloads, Uploads, Cloud and Sent may be nil.
+// Deps are what the list reads. Pending, Downloads, Uploads, Cloud, Sent and Clock may be nil; without Clock the usage of
+// the server is read at each list.
 type Deps struct {
 	Host      ports.Host
 	Links     ports.Links
@@ -66,13 +68,25 @@ type Deps struct {
 	Downloads ports.DownloadEntries
 	Uploads   ports.UploadEntries
 	Sent      ports.SendProgress
+	Clock     ports.Clock
 }
 
+// usageMaxAge is how long the usage of the server read for a list serves the next lists; the status stream lists every
+// second.
+const usageMaxAge = 10 * time.Second
+
 // ListVaults lists every vault of the installation with its state.
-type ListVaults struct{ deps Deps }
+type ListVaults struct {
+	deps    Deps
+	mu      sync.Mutex
+	usage   map[string]uint64
+	usageAt time.Time
+}
 
 // NewListVaults returns the use case over the dependencies.
-func NewListVaults(deps Deps) *ListVaults { return &ListVaults{deps: deps} }
+func NewListVaults(deps Deps) *ListVaults {
+	return &ListVaults{deps: deps, mu: sync.Mutex{}, usage: nil, usageAt: time.Time{}}
+}
 
 // Execute returns the vaults ordered by name, then by id. Of vaults linked to one synced vault only the first is
 // connected and the others are copies. A vault whose key this identity cannot open is not connected. A vault whose
@@ -216,17 +230,35 @@ func (u *ListVaults) setCloudTotals(ctx context.Context, listed []Vault) {
 	if !isSyncing {
 		return
 	}
-	rows, err := u.deps.Cloud.GetUsage(ctx)
+	usage, err := u.getUsage(ctx)
 	if err != nil {
 		return
-	}
-	usage := make(map[string]uint64, len(rows))
-	for _, row := range rows {
-		usage[hex.EncodeToString(row.VaultID)] = row.UsedBytes
 	}
 	for i := range listed {
 		if _, pending := u.getSentBytes(listed[i].ID); listed[i].Progress.Syncing && listed[i].RemoteID != "" && pending == 0 {
 			listed[i].Progress.TotalBytes = max(listed[i].Progress.TotalBytes, usage[listed[i].RemoteID])
 		}
 	}
+}
+
+func (u *ListVaults) getUsage(ctx context.Context) (map[string]uint64, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	var now time.Time
+	if u.deps.Clock != nil {
+		now = u.deps.Clock.Now()
+		if u.usage != nil && now.Sub(u.usageAt) < usageMaxAge {
+			return u.usage, nil
+		}
+	}
+	rows, err := u.deps.Cloud.GetUsage(ctx)
+	if err != nil {
+		return nil, err
+	}
+	usage := make(map[string]uint64, len(rows))
+	for _, row := range rows {
+		usage[hex.EncodeToString(row.VaultID)] = row.UsedBytes
+	}
+	u.usage, u.usageAt = usage, now
+	return usage, nil
 }
