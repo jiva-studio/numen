@@ -20,7 +20,8 @@
       "pendingFiles": 0,
       "onDemandFiles": 0,
       "onDemandBytes": 0,
-      "pausedDeletions": null
+      "pausedDeletions": null,
+      "problem": ""
     }
   ]
 }

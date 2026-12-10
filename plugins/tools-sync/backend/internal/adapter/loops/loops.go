@@ -12,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 )
 
 const streamConnectTimeout = 10 * time.Second

@@ -104,6 +104,24 @@ function createRemovalGuard() {
   }
 }
 
+function createLeave(leave: (row: ReceivedRow) => Promise<void>) {
+  const pendingLeave = ref<ReceivedRow | null>(null)
+  return {
+    pendingLeave,
+    askLeave: (row: ReceivedRow): void => {
+      pendingLeave.value = row
+    },
+    cancelLeave: (): void => {
+      pendingLeave.value = null
+    },
+    confirmLeave: (): Promise<void> => {
+      const row = pendingLeave.value
+      pendingLeave.value = null
+      return row === null ? Promise.resolve() : leave(row)
+    },
+  }
+}
+
 /**
  * What the page "Shared folders" holds: the folders this identity shares with their devices, and the folders shared with
  * it. A removal of a device asked while the same removal runs does nothing.
@@ -114,7 +132,6 @@ export function createSharesView(options: SharesViewOptions) {
   const receives = ref<readonly ReceivedRow[]>([])
   const error = ref('')
   const loadFailure = ref<LoadFailure | null>(null)
-  const pendingLeave = ref<ReceivedRow | null>(null)
   const refreshMs = options.refreshMs ?? REFRESH_MS
   let failedReads = 0
   const runRemoval = createRemovalGuard()
@@ -183,19 +200,7 @@ export function createSharesView(options: SharesViewOptions) {
       ),
     stopSharing: (row: GivenRow): Promise<void> =>
       change(() => given.stopShare({ vaultId: row.vaultId, folder: row.folder })),
-    pendingLeave,
-    askLeave: (row: ReceivedRow): void => {
-      pendingLeave.value = row
-    },
-    cancelLeave: (): void => {
-      pendingLeave.value = null
-    },
-    confirmLeave: (): Promise<void> => {
-      const row = pendingLeave.value
-      pendingLeave.value = null
-      if (row === null) return Promise.resolve()
-      return change(() => received.leaveShare({ vaultId: row.vaultId }))
-    },
+    ...createLeave((row) => change(() => received.leaveShare({ vaultId: row.vaultId }))),
     stop: poller.stop,
   })
 }

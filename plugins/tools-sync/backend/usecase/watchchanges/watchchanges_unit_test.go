@@ -778,6 +778,9 @@ func TestExecute_OpenRefusedAfterItsOwnSignIn_OpensAgainAfterASignInThatFollowed
 	case <-opens:
 	case <-time.After(5 * time.Second):
 		t.Fatal("did not open again with the session of the sign-in that followed the refused one")
+	}
+}
+
 func TestWakeFor_TellsTheSnapshotAndWakesEveryVaultOnlyForAGrownHeadOrAChangedSubscription(t *testing.T) {
 	t.Parallel()
 	waker, snapshot, chain := &stubWaker{}, &stubSnapshot{}, &stubChain{}
