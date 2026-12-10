@@ -122,8 +122,8 @@ type Backend struct {
 const (
 	// LifecycleOnDemand starts the process when something uses the plugin and stops it after the idle limit.
 	LifecycleOnDemand = "onDemand"
-	// LifecyclePersistent keeps the process running while the plugin is enabled and has not asked the host to release
-	// it; a released process starts when something calls the plugin, and no activation event starts it.
+	// LifecyclePersistent keeps the process running while the plugin is enabled and has asked the host to keep it; until
+	// then the process starts when something calls the plugin, and no activation event starts it.
 	LifecyclePersistent = "persistent"
 )
 

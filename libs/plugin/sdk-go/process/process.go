@@ -48,8 +48,7 @@ func (c *Client) Release(ctx context.Context) error {
 
 // Keep tells the host whether to keep the persistent backend of the plugin running. A kept backend starts with the
 // application and is never stopped as idle; one that is not kept starts only when it is called. The host remembers
-// the answer across restarts and keeps the backend of a plugin that has not answered yet. A plugin whose backend is not
-// persistent gets connect.CodeFailedPrecondition.
+// the answer across restarts. A plugin whose backend is not persistent gets connect.CodeFailedPrecondition.
 func (c *Client) Keep(ctx context.Context, keep bool) error {
 	_, err := c.rpc.KeepProcess(ctx, connect.NewRequest(&v1.KeepProcessRequest{Keep: keep}))
 	return err
