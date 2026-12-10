@@ -75,8 +75,7 @@ func runKeygen(args []string, out io.Writer) error {
 		return err
 	}
 	if _, err := file.WriteString(hex.EncodeToString(private.Seed()) + "\n"); err != nil {
-		_ = file.Close()
-		return err
+		return errors.Join(err, file.Close())
 	}
 	if err := file.Close(); err != nil {
 		return err

@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/relay"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -168,6 +169,10 @@ func (f *fakeHealth) Clear(ctx context.Context, key string) error {
 	return nil
 }
 
+type fakeJitter struct{}
+
+func (fakeJitter) Pick(limit time.Duration) time.Duration { return limit }
+
 type fakeClock struct {
 	mu     sync.Mutex
 	waits  []time.Duration
@@ -205,6 +210,7 @@ func newCourierHarness() *courierHarness {
 		Relay:         rel,
 		Health:        hlth,
 		Clock:         clk,
+		Jitter:        fakeJitter{},
 		Server:        "https://sync.example",
 		IsSameAddress: func(a, b string) bool { return a == b },
 	})
@@ -240,10 +246,10 @@ func TestCourierCarryOtherServer(t *testing.T) {
 		var current channelState
 		work := ports.LinkWork{Version: 1, IsActive: true, Server: "https://other.example", WantsChannel: true}
 
-		if ok := h.courier.carry(t.Context(), work, &created, &current); !ok {
+		if err := h.courier.carry(t.Context(), work, &created, &current); err != nil {
 			t.Fatalf("carry = false, want true")
 		}
-		if ok := h.courier.carry(t.Context(), work, &created, &current); !ok {
+		if err := h.courier.carry(t.Context(), work, &created, &current); err != nil {
 			t.Fatalf("second carry = false, want true")
 		}
 		if len(h.health.reported) != 1 {
@@ -271,9 +277,13 @@ func TestCourierCarryOtherServer(t *testing.T) {
 		var current channelState
 		work := ports.LinkWork{Version: 1, IsActive: true, Server: "https://other.example"}
 
-		h.courier.carry(t.Context(), work, &created, &current)
+		if err := h.courier.carry(t.Context(), work, &created, &current); err != nil {
+			t.Fatal(err)
+		}
 		fail = false
-		h.courier.carry(t.Context(), work, &created, &current)
+		if err := h.courier.carry(t.Context(), work, &created, &current); err != nil {
+			t.Fatal(err)
+		}
 		if len(h.health.reported) != 2 {
 			t.Errorf("reported len = %d, want 2", len(h.health.reported))
 		}
@@ -285,7 +295,7 @@ func TestCourierCarryOtherServer(t *testing.T) {
 		var current channelState
 		work := ports.LinkWork{Version: 1, IsActive: true, Server: "https://sync.example", WantsChannel: true}
 
-		if ok := h.courier.carry(t.Context(), work, &created, &current); !ok {
+		if err := h.courier.carry(t.Context(), work, &created, &current); err != nil {
 			t.Fatalf("carry = false, want true")
 		}
 		if h.relay.createCalls != 1 || len(h.health.reported) != 0 {
@@ -308,7 +318,7 @@ func TestCourierMakeChannelAndHealthClear(t *testing.T) {
 		var current channelState
 		work := ports.LinkWork{Version: 1, IsActive: true, WantsChannel: true}
 
-		if ok := h.courier.carry(t.Context(), work, &created, &current); ok {
+		if err := h.courier.carry(t.Context(), work, &created, &current); err == nil {
 			t.Fatalf("carry = true on CreateChannel error, want false")
 		}
 		if len(h.health.reported) != 1 || h.health.reported[0].Key != healthKey || h.health.reported[0].Text != healthText {
@@ -316,7 +326,7 @@ func TestCourierMakeChannelAndHealthClear(t *testing.T) {
 		}
 
 		failCreate = false
-		if ok := h.courier.carry(t.Context(), work, &created, &current); !ok {
+		if err := h.courier.carry(t.Context(), work, &created, &current); err != nil {
 			t.Fatalf("carry = false on retry, want true")
 		}
 		if !bytes.Equal(created, []byte("chan-abc")) {
@@ -337,7 +347,7 @@ func TestCourierMakeChannelAndHealthClear(t *testing.T) {
 		var current channelState
 		work := ports.LinkWork{Version: 1, IsActive: true, WantsChannel: true}
 
-		if ok := h.courier.carry(t.Context(), work, &created, &current); ok {
+		if err := h.courier.carry(t.Context(), work, &created, &current); err == nil {
 			t.Fatalf("carry = true on SetLinkChannel error, want false")
 		}
 		if len(created) != 0 {
@@ -375,7 +385,7 @@ func TestCourierSendBlobsAndCloseChannel(t *testing.T) {
 		h := newCourierHarness()
 		var created []byte
 		var current channelState
-		if ok := h.courier.carry(t.Context(), ports.LinkWork{Version: 1, IsActive: true}, &created, &current); !ok {
+		if err := h.courier.carry(t.Context(), ports.LinkWork{Version: 1, IsActive: true}, &created, &current); err != nil {
 			t.Fatalf("carry = false, want true")
 		}
 	})
@@ -389,7 +399,7 @@ func TestCourierSendBlobsAndCloseChannel(t *testing.T) {
 			return 1, nil
 		}
 		cur := &channelState{id: []byte("ch1"), side: relay.Displayer}
-		if ok := h.courier.sendBlobs(t.Context(), cur, [][]byte{[]byte("b1"), []byte("b2")}); !ok {
+		if err := h.courier.sendBlobs(t.Context(), cur, [][]byte{[]byte("b1"), []byte("b2")}); err != nil {
 			t.Fatalf("sendBlobs = false on ErrChannelGone, want true")
 		}
 		if len(h.relay.sends) != 1 || h.relay.sends[0].to != relay.Scanner {
@@ -406,7 +416,7 @@ func TestCourierSendBlobsAndCloseChannel(t *testing.T) {
 			return 0, errors.New("network")
 		}
 		cur := &channelState{id: []byte("ch1"), side: relay.Scanner}
-		if ok := h.courier.sendBlobs(t.Context(), cur, [][]byte{[]byte("b1")}); ok {
+		if err := h.courier.sendBlobs(t.Context(), cur, [][]byte{[]byte("b1")}); err == nil {
 			t.Fatalf("sendBlobs = true on error, want false")
 		}
 		if len(h.relay.sends) != 1 || h.relay.sends[0].to != relay.Displayer {
@@ -420,13 +430,13 @@ func TestCourierSendBlobsAndCloseChannel(t *testing.T) {
 	t.Run("close handles success, idempotency, ErrChannelGone, and failure", func(t *testing.T) {
 		h := newCourierHarness()
 		cur := &channelState{id: []byte("ch1"), side: relay.Displayer}
-		if ok := h.courier.close(t.Context(), cur); !ok {
+		if err := h.courier.close(t.Context(), cur); err != nil {
 			t.Fatalf("close = false, want true")
 		}
 		if !cur.isClosed || len(h.relay.closedIDs) != 1 {
 			t.Fatalf("isClosed = %v, closedIDs = %d", cur.isClosed, len(h.relay.closedIDs))
 		}
-		if ok := h.courier.close(t.Context(), cur); !ok {
+		if err := h.courier.close(t.Context(), cur); err != nil {
 			t.Fatalf("second close = false, want true")
 		}
 		if len(h.relay.closedIDs) != 1 {
@@ -436,8 +446,8 @@ func TestCourierSendBlobsAndCloseChannel(t *testing.T) {
 		h2 := newCourierHarness()
 		h2.relay.closeFn = func(context.Context, []byte) error { return relay.ErrChannelGone }
 		cur2 := &channelState{id: []byte("ch2"), side: relay.Scanner}
-		if ok := h2.courier.close(t.Context(), cur2); !ok || !cur2.isClosed {
-			t.Fatalf("close on ErrChannelGone: ok=%v isClosed=%v", ok, cur2.isClosed)
+		if err := h2.courier.close(t.Context(), cur2); err != nil || !cur2.isClosed {
+			t.Fatalf("close on ErrChannelGone: err=%v isClosed=%v", err, cur2.isClosed)
 		}
 		if len(h2.health.reported) != 0 {
 			t.Errorf("expected no health report on ErrChannelGone")
@@ -446,8 +456,8 @@ func TestCourierSendBlobsAndCloseChannel(t *testing.T) {
 		h3 := newCourierHarness()
 		h3.relay.closeFn = func(context.Context, []byte) error { return errors.New("close failed") }
 		cur3 := &channelState{id: []byte("ch3"), side: relay.Scanner}
-		if ok := h3.courier.close(t.Context(), cur3); ok || cur3.isClosed {
-			t.Fatalf("close on error: ok=%v isClosed=%v", ok, cur3.isClosed)
+		if err := h3.courier.close(t.Context(), cur3); err == nil || cur3.isClosed {
+			t.Fatalf("close on error: err=%v isClosed=%v", err, cur3.isClosed)
 		}
 		if len(h3.health.reported) != 1 || h3.health.reported[0].Key != healthKey {
 			t.Errorf("expected health report on close error")
@@ -512,8 +522,8 @@ func TestCourierReadInboundPaths(t *testing.T) {
 		waitCount := 0
 		h.clock.waitFn = func(_ context.Context, d time.Duration) error {
 			waitCount++
-			if d != retryAfter {
-				t.Errorf("wait duration = %v, want %v", d, retryAfter)
+			if want := time.Duration(waitCount) * time.Second; d != want {
+				t.Errorf("wait %d = %v, want %v", waitCount, d, want)
 			}
 			if waitCount == 1 {
 				return nil
@@ -558,8 +568,8 @@ func TestCourierExecuteLoopChannelSwitchAndCleanup(t *testing.T) {
 
 		coreRetryWaits := 0
 		h.clock.waitFn = func(wctx context.Context, d time.Duration) error {
-			if d != retryAfter {
-				t.Errorf("clock wait = %v, want %v", d, retryAfter)
+			if d != time.Second {
+				t.Errorf("clock wait = %v, want %v", d, time.Second)
 			}
 			if wctx.Err() != nil {
 				return wctx.Err()
@@ -670,4 +680,83 @@ func TestCourierExecuteLoopChannelSwitchAndCleanup(t *testing.T) {
 			t.Fatalf("Execute err = %v, want DeadlineExceeded", err)
 		}
 	})
+}
+
+func TestCourier_ReadInbound_RelayFailsInARow_WaitsLongerEachTime(t *testing.T) {
+	h := newCourierHarness()
+	h.relay.waitFn = func(context.Context, []byte, relay.Side, uint32, time.Duration) (relay.Messages, error) {
+		return relay.Messages{}, errors.New("the relay is away")
+	}
+	waits := 0
+	h.clock.waitFn = func(context.Context, time.Duration) error {
+		if waits++; waits == 4 {
+			return context.Canceled
+		}
+		return nil
+	}
+
+	h.courier.readInbound(t.Context(), []byte("ch1"), relay.Scanner)
+
+	for i := 1; i < len(h.clock.waits); i++ {
+		if h.clock.waits[i] <= h.clock.waits[i-1] {
+			t.Fatalf("waits = %v, want each longer than the one before", h.clock.waits)
+		}
+	}
+}
+
+func TestCourier_ReadInbound_ServerNamesAWait_WaitsIt(t *testing.T) {
+	h := newCourierHarness()
+	h.relay.waitFn = func(context.Context, []byte, relay.Side, uint32, time.Duration) (relay.Messages, error) {
+		return relay.Messages{}, session.RateLimitedError{RetryAfter: time.Minute, Cause: errors.New("too many link calls")}
+	}
+	h.clock.waitFn = func(context.Context, time.Duration) error { return context.Canceled }
+
+	h.courier.readInbound(t.Context(), []byte("ch1"), relay.Scanner)
+
+	if len(h.clock.waits) != 1 || h.clock.waits[0] != time.Minute {
+		t.Errorf("waits = %v, want the minute the server named", h.clock.waits)
+	}
+}
+
+func TestCourier_Execute_CoreFailsInARow_WaitsLongerEachTime(t *testing.T) {
+	h := newCourierHarness()
+	h.core.getWorkFn = func(context.Context, uint64, time.Duration) (ports.LinkWork, error) {
+		return ports.LinkWork{}, errors.New("the core is busy")
+	}
+	waits := 0
+	h.clock.waitFn = func(context.Context, time.Duration) error {
+		if waits++; waits == 4 {
+			return context.Canceled
+		}
+		return nil
+	}
+
+	if err := h.courier.Execute(t.Context()); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute = %v, want the cancel of the wait", err)
+	}
+
+	for i := 1; i < len(h.clock.waits); i++ {
+		if h.clock.waits[i] <= h.clock.waits[i-1] {
+			t.Fatalf("waits = %v, want each longer than the one before", h.clock.waits)
+		}
+	}
+}
+
+func TestCourier_Execute_RelayNamesAWaitForANewChannel_WaitsIt(t *testing.T) {
+	h := newCourierHarness()
+	h.core.getWorkFn = func(context.Context, uint64, time.Duration) (ports.LinkWork, error) {
+		return ports.LinkWork{Version: 1, IsActive: true, WantsChannel: true}, nil
+	}
+	h.relay.createFn = func(context.Context) (relay.Channel, error) {
+		return relay.Channel{}, session.RateLimitedError{RetryAfter: time.Minute, Cause: errors.New("too many link calls")}
+	}
+	h.clock.waitFn = func(context.Context, time.Duration) error { return context.Canceled }
+
+	if err := h.courier.Execute(t.Context()); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute = %v, want the cancel of the wait", err)
+	}
+
+	if len(h.clock.waits) != 1 || h.clock.waits[0] != time.Minute {
+		t.Errorf("waits = %v, want the minute the server named", h.clock.waits)
+	}
 }

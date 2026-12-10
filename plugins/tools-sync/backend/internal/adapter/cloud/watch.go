@@ -3,6 +3,7 @@ package cloud
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"sync"
@@ -10,6 +11,7 @@ import (
 
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -24,9 +26,19 @@ func NewWatchAPI(cfg Config) *WatchAPI {
 	return &WatchAPI{session: newCredentials(cfg), watch: syncclient.NewWatchClient(cfg.Address, cfg.Stream, cfg.Token)}
 }
 
-// Watch opens the stream of change hints. An open the server refuses for want of a session signs in again once.
+// Watch opens the stream of change hints. An open the server refuses for want of a session signs in again once, and an
+// open refused after that opens once more when a sign-in elsewhere replaced the token it was refused with.
 func (c *WatchAPI) Watch(ctx context.Context) (ports.Watch, error) {
-	stream, err := call(ctx, c.session, func() (*syncclient.WatchStream, error) { return c.watch.WatchChanges(ctx) })
+	var used string
+	open := func() (*syncclient.WatchStream, error) {
+		used = c.session.token()
+		return c.watch.WatchChanges(ctx)
+	}
+	stream, err := call(ctx, c.session, open)
+	if errors.Is(err, session.ErrUnauthenticated) && c.session.token() != used {
+		stream, err = open()
+		err = classifyError(err)
+	}
 	if err != nil {
 		return nil, err
 	}

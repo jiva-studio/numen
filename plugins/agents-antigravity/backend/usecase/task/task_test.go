@@ -102,13 +102,13 @@ func (l *stubLauncher) Start(_ context.Context, _ Command) (Process, error) {
 
 func newValidDeps() Dependencies {
 	return Dependencies{
-		Settings:   noSettings{},
-		Program:    &stubProgram{path: "/usr/bin/agy"},
-		Models:     stubModels{model: "gemini-3"},
-		Launcher:   &stubLauncher{proc: &stubProcess{output: io.NopCloser(strings.NewReader(""))}},
-		Tools:      &stubTools{},
+		Settings:  noSettings{},
+		Program:   &stubProgram{path: "/usr/bin/agy"},
+		Models:    stubModels{model: "gemini-3"},
+		Launcher:  &stubLauncher{proc: &stubProcess{output: io.NopCloser(strings.NewReader(""))}},
+		Tools:     &stubTools{},
 		Arguments: toolarguments.Codec{}, ToolServer: &stubToolServer{served: &stubServed{url: "http://127.0.0.1:9999", token: "tok"}},
-		Runs:       runs.New(),
+		Runs: runs.New(),
 	}
 }
 

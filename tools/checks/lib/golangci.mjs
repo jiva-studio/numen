@@ -18,7 +18,7 @@ export function compareGoVersions(a, b) {
 }
 
 /** The golangci-lint release the repository is linted with; flake.nix and .github/workflows pin the same one. */
-export const GOLANGCI_LINT_VERSION = "2.14.0";
+export const GOLANGCI_LINT_VERSION = "2.15.0";
 
 /** The release `golangci-lint --version` reports, or undefined. */
 export function parseLinterVersion(output) {

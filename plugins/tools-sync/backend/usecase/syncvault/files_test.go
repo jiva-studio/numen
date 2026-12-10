@@ -443,7 +443,7 @@ func TestSyncVault_ManyRemovedFilesPauseTheSyncAndSendNothingUntilTheAnswer(t *t
 	if err != nil || paused == nil || paused.Direction != transfer.DirectionSend || len(paused.Files) != 10 || paused.Tracked != 10 {
 		t.Fatalf("pending = %+v (%v), want a pause of 10 removals to send of 10 tracked", paused, err)
 	}
-	if !p.a.HasItem("Sync is paused: 10 of 10 files are removed") {
+	if !p.a.HasItem("Sync of «Test» is paused: 10 of 10 files are removed") {
 		t.Errorf("health items = %+v, want the pause", p.a.Health.List())
 	}
 	if live := p.getLiveHeads(t); len(live) != 10 {
@@ -545,7 +545,7 @@ func TestSyncVault_ManyFilesRemovedOnTheOtherComputerPauseThisOneAndAreRestoredW
 	if err != nil || paused == nil || paused.Direction != transfer.DirectionApply || len(paused.Files) != 10 {
 		t.Fatalf("pending = %+v (%v), want a pause of 10 removals to apply", paused, err)
 	}
-	if !p.b.HasItem("Sync is paused: 10 of 10 files were removed on another computer") {
+	if !p.b.HasItem("Sync of «Copy» is paused: 10 of 10 files were removed on another computer") {
 		t.Errorf("health items = %+v, want the pause", p.b.Health.List())
 	}
 	wantNote(t, p.b, target, "Papers/File 1.pdf", "file 1")

@@ -49,6 +49,9 @@ func (r *Relay) CloseChannel(ctx context.Context, channelID []byte) error {
 }
 
 func getRelayError(err error) error {
+	if limited, isLimited := errors.AsType[syncprotocol.RateLimitedError](err); isLimited {
+		return session.RateLimitedError{RetryAfter: limited.RetryAfter, Cause: err}
+	}
 	switch {
 	case errors.Is(err, syncprotocol.ErrChannelGone):
 		return classifiedError{error: err, kind: relay.ErrChannelGone}
