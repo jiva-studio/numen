@@ -9,8 +9,8 @@ import (
 	"time"
 
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/signincount"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/signincount"
 )
 
 const (
