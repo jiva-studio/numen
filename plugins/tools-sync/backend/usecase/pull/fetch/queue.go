@@ -19,7 +19,7 @@ const (
 )
 
 // job is the fetch of one head: closed done once body or err is set, and the memory units it holds until its body is
-// taken or dropped.
+// taken or dropped. Taking or dropping clears body, so a written body is not kept while the rest of the page comes.
 type job struct {
 	head      note.Head
 	done      chan struct{}
@@ -116,6 +116,9 @@ func (q *queue) release(units int) {
 
 func (q *queue) finish(one *job, body transfer.Body, err error, units int) {
 	q.mu.Lock()
+	if one.isDropped {
+		body = nil
+	}
 	one.body, one.err, one.units, one.isDone = body, err, units, true
 	close(one.done)
 	isDropped := one.isDropped
@@ -140,8 +143,12 @@ func (q *queue) take(ctx context.Context, stored *note.StoredRevision) (transfer
 	case <-ctx.Done():
 		return nil, ctx.Err(), true
 	}
+	q.mu.Lock()
+	body, err := one.body, one.err
+	one.body = nil
+	q.mu.Unlock()
 	q.release(one.units)
-	return one.body, one.err, true
+	return body, err, true
 }
 
 func (q *queue) drop(stored *note.StoredRevision) {
@@ -152,7 +159,7 @@ func (q *queue) drop(stored *note.StoredRevision) {
 		return
 	}
 	delete(q.jobs, string(stored.ID))
-	one.isDropped = true
+	one.isDropped, one.body = true, nil
 	units := 0
 	if one.isDone {
 		units = one.units
