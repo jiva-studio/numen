@@ -34,7 +34,7 @@ func (c *AccountAPI) GetAccountChain(ctx context.Context) ([]byte, error) {
 	if c.snapshot == nil {
 		return fetch()
 	}
-	return c.snapshot.readChain(fetch)
+	return c.snapshot.readChain(ctx, fetch)
 }
 
 // SendAccountChain signs in again, which sends the chain of this device, so a server that lost devices of the chain

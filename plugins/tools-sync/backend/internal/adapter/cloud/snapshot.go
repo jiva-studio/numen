@@ -17,7 +17,8 @@ const snapshotLife = 30 * time.Second
 // While the stream of hints is open an answer is kept until the stream names a change of it; without the stream it is
 // kept for snapshotLife. A write of this device drops what it changes, since the server does not hint a change back to
 // the session that made it. A read keeps its answer only when no drop came while it ran. A changed catalog is read only
-// after the last kept version, since the log only grows.
+// after the last kept version, since the log only grows. A read under WithFreshReads, which the person asked for, goes to the server and
+// keeps its answer for the passes.
 type Snapshot struct {
 	mu           sync.Mutex
 	now          func() time.Time
@@ -28,6 +29,20 @@ type Snapshot struct {
 	shares       snapshotEntry[[]*syncv1.ShareSummary]
 }
 
+// freshReads marks a context whose reads go to the server.
+type freshReads struct{}
+
+// WithFreshReads returns ctx under which a read of the snapshot goes to the server, as a read the person asked for does: a
+// change no hint named, as a payment at the shop, shows at once.
+func WithFreshReads(ctx context.Context) context.Context {
+	return context.WithValue(ctx, freshReads{}, true)
+}
+
+func isFreshAsked(ctx context.Context) bool {
+	isAsked, _ := ctx.Value(freshReads{}).(bool)
+	return isAsked
+}
+
 // snapshotEntry is one kept answer; a zero readAt means none is kept.
 type snapshotEntry[T any] struct {
 	value      T
@@ -36,7 +51,7 @@ type snapshotEntry[T any] struct {
 }
 
 type chainReads interface {
-	readChain(fetch func() ([]byte, error)) ([]byte, error)
+	readChain(ctx context.Context, fetch func() ([]byte, error)) ([]byte, error)
 	dropChain()
 }
 
@@ -46,12 +61,12 @@ type catalogReads interface {
 }
 
 type subscriptionReads interface {
-	readSubscription(fetch func() (syncprotocol.Subscription, error)) (syncprotocol.Subscription, error)
+	readSubscription(ctx context.Context, fetch func() (syncprotocol.Subscription, error)) (syncprotocol.Subscription, error)
 	dropSubscription()
 }
 
 type shareReads interface {
-	readShares(fetch func() ([]*syncv1.ShareSummary, error)) ([]*syncv1.ShareSummary, error)
+	readShares(ctx context.Context, fetch func() ([]*syncv1.ShareSummary, error)) ([]*syncv1.ShareSummary, error)
 	dropShares()
 }
 
@@ -164,21 +179,21 @@ func drop[T any](entry *snapshotEntry[T]) {
 	entry.generation++
 }
 
-func (s *Snapshot) readChain(fetch func() ([]byte, error)) ([]byte, error) {
-	return readEntry(s, &s.chain, fetch)
+func (s *Snapshot) readChain(ctx context.Context, fetch func() ([]byte, error)) ([]byte, error) {
+	return readEntry(ctx, s, &s.chain, fetch)
 }
 
-func (s *Snapshot) readSubscription(fetch func() (syncprotocol.Subscription, error)) (syncprotocol.Subscription, error) {
-	return readEntry(s, &s.subscription, fetch)
+func (s *Snapshot) readSubscription(ctx context.Context, fetch func() (syncprotocol.Subscription, error)) (syncprotocol.Subscription, error) {
+	return readEntry(ctx, s, &s.subscription, fetch)
 }
 
-func (s *Snapshot) readShares(fetch func() ([]*syncv1.ShareSummary, error)) ([]*syncv1.ShareSummary, error) {
-	return readEntry(s, &s.shares, fetch)
+func (s *Snapshot) readShares(ctx context.Context, fetch func() ([]*syncv1.ShareSummary, error)) ([]*syncv1.ShareSummary, error) {
+	return readEntry(ctx, s, &s.shares, fetch)
 }
 
-func readEntry[T any](s *Snapshot, entry *snapshotEntry[T], fetch func() (T, error)) (T, error) {
+func readEntry[T any](ctx context.Context, s *Snapshot, entry *snapshotEntry[T], fetch func() (T, error)) (T, error) {
 	s.mu.Lock()
-	if s.isFresh(entry.readAt) {
+	if s.isKept(ctx, entry.readAt) {
 		value := entry.value
 		s.mu.Unlock()
 		return value, nil
@@ -197,13 +212,13 @@ func readEntry[T any](s *Snapshot, entry *snapshotEntry[T], fetch func() (T, err
 	return value, nil
 }
 
-func (s *Snapshot) isFresh(readAt time.Time) bool {
-	return !readAt.IsZero() && (s.isOpen || s.now().Sub(readAt) < snapshotLife)
+func (s *Snapshot) isKept(ctx context.Context, readAt time.Time) bool {
+	return !isFreshAsked(ctx) && !readAt.IsZero() && (s.isOpen || s.now().Sub(readAt) < snapshotLife)
 }
 
 func (s *Snapshot) readCatalog(ctx context.Context, fetch func(ctx context.Context, sinceVersion uint64) ([]*syncv1.CatalogEntry, error)) ([]*syncv1.CatalogEntry, error) {
 	s.mu.Lock()
-	if s.isFresh(s.catalog.readAt) {
+	if s.isKept(ctx, s.catalog.readAt) {
 		kept := s.catalog.value
 		s.mu.Unlock()
 		return kept, nil

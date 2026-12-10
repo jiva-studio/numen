@@ -6,6 +6,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/accountwire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/downloadwire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/invitewire"
@@ -31,7 +32,8 @@ func mountMethods(service *server.API, r *runtime) {
 
 func mountCall[G, Q, R any](service *server.API, r *runtime, method string, group func(*Backend) G, call func(G, context.Context, Q) (R, error)) {
 	server.Handle(service, method, func(ctx context.Context, request Q) (R, error) {
-		return handle(ctx, r, method, func(b *Backend) (R, error) { return call(group(b), ctx, request) })
+		asked := cloud.WithFreshReads(ctx)
+		return handle(asked, r, method, func(b *Backend) (R, error) { return call(group(b), asked, request) })
 	})
 }
 

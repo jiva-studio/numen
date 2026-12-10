@@ -155,7 +155,7 @@ func TestSnapshot_ReadsTheWholeCatalogWhenTheNewEntriesDoNotFollowTheLastReadVer
 
 func mustRead(t *testing.T, snapshot *Snapshot, read func() ([]byte, error)) []byte {
 	t.Helper()
-	chain, err := snapshot.readChain(read)
+	chain, err := snapshot.readChain(t.Context(), read)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,4 +169,23 @@ func mustReadCatalog(t *testing.T, snapshot *Snapshot, fetch func(context.Contex
 		t.Fatal(err)
 	}
 	return entries
+}
+
+func TestSnapshot_ReadsTheServerForAReadThePersonAskedForAndKeepsItsAnswer(t *testing.T) {
+	t.Parallel()
+	clock := &snapshotClock{now: time.Date(2026, time.December, 9, 12, 0, 0, 0, time.UTC)}
+	snapshot, server := NewSnapshot(clock.Now), &countedChain{chain: []byte("chain-1")}
+	snapshot.OpenStream()
+	mustRead(t, snapshot, server.read)
+
+	server.chain = []byte("chain-2")
+	asked, err := snapshot.readChain(WithFreshReads(t.Context()), server.read)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := mustRead(t, snapshot, server.read)
+
+	if server.reads != 2 || string(asked) != "chain-2" || string(kept) != "chain-2" {
+		t.Errorf("reads = %d, asked %q, kept %q; want 2 reads and the asked answer kept for the passes", server.reads, asked, kept)
+	}
 }

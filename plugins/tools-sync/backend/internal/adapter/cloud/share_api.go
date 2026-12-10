@@ -51,7 +51,7 @@ func (c *ShareAPI) ListShares(ctx context.Context) ([]*syncv1.ShareSummary, erro
 	if c.snapshot == nil {
 		return fetch()
 	}
-	return c.snapshot.readShares(fetch)
+	return c.snapshot.readShares(ctx, fetch)
 }
 
 // GetShareLog returns the entries of the share log after the version, the chain of the owner and the seal of the caller.

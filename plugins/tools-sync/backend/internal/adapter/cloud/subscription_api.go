@@ -36,7 +36,7 @@ func (c *SubscriptionAPI) GetSubscription(ctx context.Context) (syncprotocol.Sub
 	if c.snapshot == nil {
 		return fetch()
 	}
-	return c.snapshot.readSubscription(fetch)
+	return c.snapshot.readSubscription(ctx, fetch)
 }
 
 // CreateCheckout returns the address of a payment page for the plan.
