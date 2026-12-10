@@ -200,10 +200,9 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	downloadUses := assembly.NewDownloadUses(groups.Fetch{Stage: wired.Pull.Downloads, Revisions: wired.Pull.Revisions, Format: wired.Pull.Format, Openers: wired.Pull.Openers, Blobs: wired.Pull.Blobs,
 		Crypto: p.identity, Host: p.vaults, State: s.links, Shares: deps.Shares.NewReadShares(), Identity: p.identity, Chain: c.account}, p.vaults, s.links, blobseal.GetReceivedBytes)
 	downloads := downloadwire.New(downloadUses.Fetch, downloadUses.Drop, downloadUses.List, downloadUses.Progress)
-	backend := NewBackend(deps).
-		WithDeletions(s.removals, wired.Deletions.NewResolveDeletions()).
-		WithTransfers(s.links, s.links).
-		WithAccountData(accountdata.Deps{Identity: p.identity, Challenges: serverSide, Account: c.account, Deletion: signIn, Choice: signIns.Choices, Vaults: p.vaults, Links: s.links})
+	accountDeps := accountdata.Deps{Identity: p.identity, Challenges: serverSide, Account: c.account, Deletion: signIn, Choice: signIns.Choices,
+		Vaults: p.vaults, Links: s.links, Marks: r.choices.GetChoices(address)}
+	backend := NewBackend(deps).WithDeletions(s.removals, wired.Deletions.NewResolveDeletions()).WithTransfers(s.links, s.links).WithAccountData(accountDeps)
 	life := assembly.NewLifecycle(finalpass.Deps{Pass: pass, Host: p.vaults, State: s.links, Clock: p.clock, IsUnreachable: cloud.IsUnreachable}, loop, loops.IdleStream{})
 	backend.Downloads = downloads
 	chain, chooseAndAdopt := assembly.NewChain(chaincourier.Deps{Identity: p.identity, Core: p.client, Chain: c.account, Health: p.getHealth(), Clock: p.clock, Sightings: s.account,
@@ -214,12 +213,13 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		"sign-in": keep.Execute, "restore": watch.Execute, "chain": chain.Execute,
 		"link": linkcourier.NewCourier(linkcourier.Deps{Core: p.client, Relay: cloud.NewRelay(address, newHTTPClient()), Health: p.getHealth(), Clock: p.clock, Jitter: jitter.NewSystem(), Server: address,
 			IsSameAddress: cloud.IsSameAddress, Choose: choose}).Execute,
-		"orphans":   assembly.NewOrphanLoop(p.vaults, s.links, s.links, logging.Warn).Execute,
-		"downloads": func(ctx context.Context) error { <-ctx.Done(); downloads.Close(); return ctx.Err() },
-		"lifecycle": func(ctx context.Context) error { <-ctx.Done(); return errors.Join(ctx.Err(), life.Close()) },
-		"rotate":    rotatevaultkeys.NewLoop(rotatevaultkeys.LoopDeps{Deps: deps.Keys.NewRotateDeps(), Health: p.getHealth()}, p.clock).Execute,
-		"sync":      loop.Execute,
-		"watch":     push.Execute,
+		"orphans":          assembly.NewOrphanLoop(p.vaults, s.links, s.links, logging.Warn).Execute,
+		"downloads":        func(ctx context.Context) error { <-ctx.Done(); downloads.Close(); return ctx.Err() },
+		"lifecycle":        func(ctx context.Context) error { <-ctx.Done(); return errors.Join(ctx.Err(), life.Close()) },
+		"rotate":           rotatevaultkeys.NewLoop(rotatevaultkeys.LoopDeps{Deps: deps.Keys.NewRotateDeps(), Health: p.getHealth()}, p.clock).Execute,
+		"sync":             loop.Execute,
+		"watch":            push.Execute,
+		"account-deletion": accountdata.NewFinishLoop(accountdata.NewFinishCloudDeletion(accountDeps), p.clock).Execute,
 	}
 	if assembly.IsSharingBuilt {
 		hub, invites := shareinvite.NewHub(), shareinvite.Deps{Relay: cloud.NewRelay(address, newHTTPClient()), Health: p.getHealth(), Clock: p.clock, Identity: p.identity,
