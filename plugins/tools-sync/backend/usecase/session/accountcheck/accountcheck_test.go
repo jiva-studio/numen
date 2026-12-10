@@ -53,11 +53,11 @@ func (h *hostIdentity) SignAsDevice(_ context.Context, message []byte) ([]byte, 
 type syncServer struct{}
 
 func (syncServer) GetChallenge(context.Context, []byte) (session.Challenge, error) {
-	return session.Challenge{ID: []byte("challenge"), Message: []byte("sign me"), ExpiresAt: time.Now().Add(time.Minute)}, nil
+	return session.Challenge{ID: []byte("challenge"), Message: []byte("sign me"), ExpiresAt: realClock{}.Now().Add(time.Minute)}, nil
 }
 
 func (syncServer) SignIn(_ context.Context, proof session.Proof) (session.Session, error) {
-	return session.Session{Token: "token-for-" + string(proof.DeviceSignKey), ExpiresAt: time.Now().Add(time.Hour)}, nil
+	return session.Session{Token: "token-for-" + string(proof.DeviceSignKey), ExpiresAt: realClock{}.Now().Add(time.Hour)}, nil
 }
 
 type realClock struct{}
@@ -147,7 +147,7 @@ func startDevice(t *testing.T, account string) *device {
 	if _, err := signIn.Execute(t.Context()); err != nil {
 		t.Fatalf("sign-in = %v, want a session", err)
 	}
-	snapshot, stream, woken := cloud.NewSnapshot(time.Now), &hintStream{closed: make(chan struct{}, 4)}, wakes{all: make(chan struct{}, 4)}
+	snapshot, stream, woken := cloud.NewSnapshot(realClock{}.Now), &hintStream{closed: make(chan struct{}, 4)}, wakes{all: make(chan struct{}, 4)}
 	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: stream, SignIns: signIn.GetSignIns(), Host: nil, Links: nil, Waker: woken,
 		Snapshot: snapshot, Chain: chainWake{}, Clock: realClock{}, Jitter: noJitter{}})
 	ctx, cancel := context.WithCancel(t.Context())

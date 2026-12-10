@@ -172,7 +172,8 @@ func (r *runtime) newPassDeps(p parts, c clouds, s stores) assembly.PassDeps {
 		Deletions: groups.Deletions{Pending: s.removals, Health: health, Clock: p.clock, Vaults: p.vaults},
 		Changes:   groups.Changes{Host: p.vaults, State: s.links, Sightings: s.progress, Clock: p.clock, Absences: s.progress, RemovalDelay: r.options.GetRemovalDelay, Settle: r.wakes},
 		Uploads: groups.Uploads{Clock: p.clock, Uploader: c.blobs, Encoder: cipher, Uploads: cloud.NewUploader(c.blobs, p.clock.Now), Entries: s.links,
-			Digests: digest.Sha256{}, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Identity: s.checked, Crypto: id, Metas: syncformat.New(), Host: p.vaults, Random: loops.NewRandom(), Sent: s.links},
+			Digests: digest.Sha256{}, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Identity: s.checked, Crypto: id,
+			Metas: syncformat.New(), Host: p.vaults, Random: loops.NewRandom(), Sent: s.links},
 		Downloads: groups.Downloads{Blobs: blobs, Parts: blobs, Decoder: cipher, Entries: s.links, Records: s.links, Host: p.vaults, Digests: digest.Sha256{}, Clock: p.clock, Progress: s.links},
 		Pull: groups.Pulls{Revisions: revisions, Format: cloud.RevisionFormat{}, Crypto: id, Host: p.vaults, State: s.links, Unrestored: s.links, Guard: nil,
 			Clock: p.clock, Health: health, LazyHeavy: r.options.IsOnDemand(), Retries: apply.NewRetries(r.wakes), Blobs: blobs, Openers: ports.Openers{Blobs: cipher, Metas: syncformat.New()}, Downloads: nil,
@@ -182,7 +183,8 @@ func (r *runtime) newPassDeps(p parts, c clouds, s stores) assembly.PassDeps {
 
 func (r *runtime) start(ctx context.Context, address string) (*Backend, map[string]func(context.Context) error) {
 	p := r.parts.withServer(address)
-	s := stores{links: hoststore.NewLinks(p.state), progress: hoststore.NewProgress(p.state), removals: hoststore.NewRemovals(p.state), account: hoststore.NewAccount(p.state), contact: contact.New(), checked: nil}
+	s := stores{links: hoststore.NewLinks(p.state), progress: hoststore.NewProgress(p.state), removals: hoststore.NewRemovals(p.state), account: hoststore.NewAccount(p.state),
+		contact: contact.New(), checked: nil}
 	serverSide := serveradapter.New(serveradapter.Config{Address: address, HTTP: newHTTPClient(), Now: p.clock.Now})
 	signIns := groups.Session{Identity: p.identity, Server: serverSide, Health: p.reports, Clock: p.clock, Chains: p.client, Jitter: jitter.NewSystem(), Report: logging.ReportSignInFailure,
 		Choices: r.choices.GetChoices(address), Host: p.vaults, Links: s.links, Keeper: p.process, Warn: logging.Warn}
