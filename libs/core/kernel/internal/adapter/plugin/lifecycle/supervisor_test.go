@@ -141,7 +141,7 @@ func TestSupervisorTeardownForceKill(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected successful force kill teardown, got: %v", err)
 	}
-	if exit, _ := exitInOnExit.Load().(Exit); !exit.IsRequested {
+	if exit, isSet := exitInOnExit.Load().(Exit); !isSet || !exit.IsRequested {
 		t.Errorf("onExit got %+v, want the exit of a process the host asked to stop", exit)
 	}
 	if sup.GetState() != StateDormant {
@@ -179,7 +179,7 @@ func TestSupervisorProcessCrashTriggersOnExit(t *testing.T) {
 	if state := stateInOnExit.Load(); state != StateActive {
 		t.Errorf("onExit ran in state %v, want it to run before the supervisor leaves StateActive", state)
 	}
-	if exit, _ := exitInOnExit.Load().(Exit); exit.IsRequested || exit.State == nil || exit.State.Success() {
+	if exit, isSet := exitInOnExit.Load().(Exit); !isSet || exit.IsRequested || exit.State == nil || exit.State.Success() {
 		t.Errorf("onExit got %+v, want the failed state of a process the host did not ask to stop", exit)
 	}
 	if sup.GetState() != StateDormant {
