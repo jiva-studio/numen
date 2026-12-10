@@ -49,6 +49,7 @@ func readSubscription(message *syncv1.GetSubscriptionResponse) (syncprotocol.Sub
 		QuotaBytes: message.GetQuotaBytes(),
 		UsedBytes:  message.GetUsedBytes(),
 		IsTrial:    message.GetIsTrial(),
+		IsCanceled: message.GetIsCanceled(),
 	}, nil
 }
 
@@ -143,6 +144,19 @@ func (c *SubscriptionClient) UnlinkSubscription(ctx context.Context, requestID s
 	response, err := c.rpc.UnlinkSubscription(ctx, connect.NewRequest(&syncv1.UnlinkSubscriptionRequest{RequestId: requestID}))
 	if err != nil {
 		return syncprotocol.Subscription{}, syncprotocol.ReadSubscriptionError(err)
+	}
+	return readSubscription(response.Msg.GetSubscription())
+}
+
+// ResumeSubscription takes back the cancellation of a subscription scheduled to cancel at the end of the period and reads
+// the account's resulting subscription. requestID names the action of the person and is the same on every retry of it.
+func (c *SubscriptionClient) ResumeSubscription(ctx context.Context, requestID string) (syncprotocol.Subscription, error) {
+	if err := syncprotocol.CheckRequestID(requestID); err != nil {
+		return syncprotocol.Subscription{}, err
+	}
+	response, err := c.rpc.ResumeSubscription(ctx, connect.NewRequest(&syncv1.ResumeSubscriptionRequest{RequestId: requestID}))
+	if err != nil {
+		return syncprotocol.Subscription{}, syncprotocol.ReadResumeError(err)
 	}
 	return readSubscription(response.Msg.GetSubscription())
 }

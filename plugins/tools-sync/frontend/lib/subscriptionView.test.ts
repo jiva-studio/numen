@@ -205,25 +205,33 @@ describe('getValidity', () => {
   const DATES = { periodEnd: '2026-12-23T12:00:00Z', writesEnd: '', deleteAt: '' }
 
   it('says when the paid period renews', () => {
-    expect(getValidity(DATES, false)).toStrictEqual({
+    expect(getValidity(DATES, {})).toStrictEqual({
       label: 'Renews',
       date: 'December 23, 2026',
     })
   })
 
   it('says until when the trial lasts', () => {
-    expect(getValidity(DATES, true).label).toBe('Trial until')
+    expect(getValidity(DATES, { isTrial: true }).label).toBe('Trial until')
+  })
+
+  it('says that a canceled subscription is active until the end of the period and does not renew', () => {
+    expect(getValidity(DATES, { isCanceled: true })).toStrictEqual({
+      label: 'Canceled — active until',
+      date: 'December 23, 2026',
+    })
+    expect(getValidity(DATES, { isTrial: true, isCanceled: true }).label).toBe('Canceled — active until')
   })
 
   it('writes the month in full, then the day and the year', () => {
-    expect(getValidity({ ...DATES, periodEnd: '2026-11-23T12:00:00Z' }, false).date).toBe(
+    expect(getValidity({ ...DATES, periodEnd: '2026-11-23T12:00:00Z' }, {}).date).toBe(
       'November 23, 2026',
     )
   })
 
   it('has no date for an empty or an unreadable end of the period', () => {
-    expect(getValidity({ ...DATES, periodEnd: '' }, false).date).toBe('')
-    expect(getValidity({ ...DATES, periodEnd: 'soon' }, false).date).toBe('')
+    expect(getValidity({ ...DATES, periodEnd: '' }, {}).date).toBe('')
+    expect(getValidity({ ...DATES, periodEnd: 'soon' }, {}).date).toBe('')
   })
 })
 

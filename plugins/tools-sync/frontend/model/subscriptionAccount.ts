@@ -8,7 +8,7 @@ import type {
 
 const NO_DATES: SubscriptionDates = { periodEnd: '', writesEnd: '', deleteAt: '' }
 
-type Billing = Pick<SubscriptionResponse, 'role' | 'actions' | 'isTrial'> & {
+type Billing = Pick<SubscriptionResponse, 'role' | 'actions' | 'isTrial' | 'isCanceled'> & {
   readonly isSyncChosen?: boolean
 }
 
@@ -52,6 +52,7 @@ export function applyAnswer(account: SubscriptionAccount, answer: SubscriptionRe
         role: answer.role,
         actions: answer.actions,
         isTrial: answer.isTrial,
+        isCanceled: answer.isCanceled,
         isSyncChosen: answer.isSyncChosen,
       }
     : {}

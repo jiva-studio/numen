@@ -77,7 +77,7 @@ func getState(read syncprotocol.Subscription) (domain.State, error) {
 	}
 	return domain.State{
 		Role: getRole(read.Role), Actions: getActions(read.Actions), Phase: phase, PeriodEnd: read.PeriodEnd, WritesEnd: read.WritesEnd, DeleteAt: read.DeleteAt,
-		PlanID: read.PlanID, QuotaBytes: read.QuotaBytes, UsedBytes: read.UsedBytes, IsTrial: read.IsTrial,
+		PlanID: read.PlanID, QuotaBytes: read.QuotaBytes, UsedBytes: read.UsedBytes, IsTrial: read.IsTrial, IsCanceled: read.IsCanceled,
 	}, nil
 }
 
@@ -102,7 +102,7 @@ func getActions(wire []syncv1.SubscriptionAction) []domain.Action {
 			actions = append(actions, domain.ActionOpenBillingPortal)
 		case syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_UNLINK:
 			actions = append(actions, domain.ActionUnlink)
-		case syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_UNSPECIFIED:
+		case syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_UNSPECIFIED, syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_RESUME:
 		}
 	}
 	return actions

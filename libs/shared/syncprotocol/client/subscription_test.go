@@ -571,10 +571,13 @@ func TestSubscriptionClient_SendsTheRequestIDOfTheActionWithEachChange(t *testin
 	if _, err := client.UnlinkSubscription(t.Context(), "leave-the-family"); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := client.ResumeSubscription(t.Context(), "renew-again"); err != nil {
+		t.Fatal(err)
+	}
 
 	stub.mu.Lock()
 	defer stub.mu.Unlock()
-	if want := []string{"checkout-of-plus", "change-to-pro", "leave-the-family"}; !slices.Equal(stub.actions, want) {
+	if want := []string{"checkout-of-plus", "change-to-pro", "leave-the-family", "renew-again"}; !slices.Equal(stub.actions, want) {
 		t.Errorf("request ids = %v, want %v", stub.actions, want)
 	}
 }
@@ -587,8 +590,9 @@ func TestSubscriptionClient_RefusesAMalformedRequestIDWithoutACall(t *testing.T)
 	_, checkoutErr := client.CreateCheckout(t.Context(), "plus", "")
 	_, changeErr := client.ChangePlan(t.Context(), "pro", "two words")
 	_, unlinkErr := client.UnlinkSubscription(t.Context(), "")
+	_, resumeErr := client.ResumeSubscription(t.Context(), "")
 
-	for _, err := range []error{checkoutErr, changeErr, unlinkErr} {
+	for _, err := range []error{checkoutErr, changeErr, unlinkErr, resumeErr} {
 		if !errors.Is(err, syncprotocol.ErrInvalidRequestID) {
 			t.Errorf("error = %v, want ErrInvalidRequestID", err)
 		}

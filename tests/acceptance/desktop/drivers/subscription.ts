@@ -5,7 +5,7 @@
 import { expect, type Locator, type Page } from 'playwright/test'
 import type { Scenario } from './scenario.js'
 import type { SettingsDriver } from './settings.js'
-import { getCheckoutId, readPlans, sendPayment, requireStack } from './sync-stack.js'
+import { getCheckoutId, readPlans, sendPayment, sendSubscriptionStatus, requireStack } from './sync-stack.js'
 
 const PAGE = 'Identity and licenses'
 const SUBSCRIPTION_TITLE = 'Numen Sync'
@@ -144,6 +144,16 @@ export class SubscriptionDriver {
   getPurchasedSubscriptionId(): string {
     if (this.purchasedSubscriptionId === undefined) throw new Error('the person has not bought a subscription')
     return this.purchasedSubscriptionId
+  }
+
+  /** Cancels the purchased subscription at the payment stand-in, as the person does on the page of the provider. */
+  async cancel(): Promise<void> {
+    await sendSubscriptionStatus(requireStack(), this.getPurchasedSubscriptionId(), 'canceled')
+  }
+
+  /** Resumes the canceled subscription at the payment stand-in, as the person does on the page of the provider. */
+  async resume(): Promise<void> {
+    await sendSubscriptionStatus(requireStack(), this.getPurchasedSubscriptionId(), 'active')
   }
 
   /** Pays at the stand-in and waits until the card shows the subscription as active. */

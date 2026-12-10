@@ -46,7 +46,8 @@ const (
 
 // State is the subscription with its times. A time the server did not send is the zero time. PlanID is empty while
 // the phase is none, and UsedBytes may be above QuotaBytes. IsTrial is true while a trial runs that no payment has followed; PeriodEnd is then the
-// end of the trial. Role is RoleNone and Actions is empty when the server sent none; the server alone decides what an account may do.
+// end of the trial. IsCanceled is true while the subscription does not renew; it keeps its phase until PeriodEnd. Role is RoleNone and
+// Actions is empty when the server sent none; the server alone decides what an account may do.
 type State struct {
 	Role       Role
 	Actions    []Action
@@ -58,6 +59,7 @@ type State struct {
 	QuotaBytes uint64
 	UsedBytes  uint64
 	IsTrial    bool
+	IsCanceled bool
 }
 
 // Period is how often a plan bills.

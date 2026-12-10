@@ -88,6 +88,7 @@ export const WORDS = {
   billingUnavailable: 'This sync server does not sell subscriptions.',
   renews: 'Renews',
   trialUntil: 'Trial until',
+  canceledUntil: 'Canceled — active until',
   planRow: 'Plan',
   storageRow: 'Storage',
   storageDetail: 'Space used by your synced vaults',

@@ -983,6 +983,15 @@ describe('SubscriptionCard trial and portal', () => {
     expect(wrapper.text()).not.toContain('Renews')
   })
 
+  it('says that a canceled subscription is active until the end of the period and does not renew', async () => {
+    const { wrapper } = await render(
+      createResponse({ ...ACTIVE_ON_PLUS, isCanceled: true, periodEndAt: '2027-12-10T09:46:37Z' }),
+    )
+
+    expect(getRow(wrapper, 'Canceled — active until')).toContain('December 10, 2027')
+    expect(wrapper.text()).not.toContain('Renews')
+  })
+
   it('opens the portal in the browser with the header button Manage subscription', async () => {
     const { wrapper, openExternal } = await render(ACTIVE_ON_PLUS)
 

@@ -401,6 +401,22 @@ describe('useSubscription summary', () => {
     expect(none.subscription.summary.validity.value).toBeUndefined()
   })
 
+  it('says that a canceled subscription is active until the end of the period, and renews again once resumed', async () => {
+    const { subscription } = mountSubscription(
+      createClient([createResponse({ ...ACTIVE_ON_PLUS, isCanceled: true }), ACTIVE_ON_PLUS]),
+    )
+
+    await subscription.session.actions.load()
+    const canceled = subscription.summary.validity.value
+    await subscription.session.actions.load()
+
+    expect(canceled).toStrictEqual({ label: 'Canceled — active until', date: 'December 23, 2026' })
+    expect(subscription.summary.validity.value).toStrictEqual({
+      label: 'Renews',
+      date: 'December 23, 2026',
+    })
+  })
+
   it('gives the share of the space used, up to the whole when the space is over the quota', async () => {
     const some = mountSubscription(createClient([ACTIVE_ON_PLUS]))
     const over = mountSubscription(

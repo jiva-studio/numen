@@ -149,7 +149,7 @@ func (r *Reporter) getRefusedText(ctx context.Context) string {
 	}
 	return domain.GetWarningText(domain.State{
 		Phase: domain.PhaseNone, PeriodEnd: time.Time{}, WritesEnd: time.Time{}, DeleteAt: time.Time{},
-		PlanID: "", QuotaBytes: 0, UsedBytes: 0, IsTrial: false, Role: domain.RoleNone, Actions: nil,
+		PlanID: "", QuotaBytes: 0, UsedBytes: 0, IsTrial: false, IsCanceled: false, Role: domain.RoleNone, Actions: nil,
 	})
 }
 

@@ -60,6 +60,9 @@ const (
 	// SubscriptionServiceUnlinkSubscriptionProcedure is the fully-qualified name of the
 	// SubscriptionService's UnlinkSubscription RPC.
 	SubscriptionServiceUnlinkSubscriptionProcedure = "/numen.sync.v1.SubscriptionService/UnlinkSubscription"
+	// SubscriptionServiceResumeSubscriptionProcedure is the fully-qualified name of the
+	// SubscriptionService's ResumeSubscription RPC.
+	SubscriptionServiceResumeSubscriptionProcedure = "/numen.sync.v1.SubscriptionService/ResumeSubscription"
 )
 
 // SubscriptionServiceClient is a client for the numen.sync.v1.SubscriptionService service.
@@ -95,6 +98,12 @@ type SubscriptionServiceClient interface {
 	// An owner receives FAILED_PRECONDITION. A repeat of its request_id gets the subscription of the account and releases
 	// nothing (see CreateCheckoutRequest).
 	UnlinkSubscription(context.Context, *connect.Request[v1.UnlinkSubscriptionRequest]) (*connect.Response[v1.UnlinkSubscriptionResponse], error)
+	// ResumeSubscription takes back the cancellation of a subscription that is scheduled to cancel at the end of the
+	// period, with no new payment, and returns the subscription of the account after it. Only an account whose actions
+	// list RESUME may call it; any other is FAILED_PRECONDITION, also a subscription the provider has canceled already.
+	// It is UNAVAILABLE when the payment provider fails. A repeat of its request_id gets the subscription of the account
+	// and resumes nothing (see CreateCheckoutRequest).
+	ResumeSubscription(context.Context, *connect.Request[v1.ResumeSubscriptionRequest]) (*connect.Response[v1.ResumeSubscriptionResponse], error)
 }
 
 // NewSubscriptionServiceClient constructs a client for the numen.sync.v1.SubscriptionService
@@ -162,6 +171,12 @@ func NewSubscriptionServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(subscriptionServiceMethods.ByName("UnlinkSubscription")),
 			connect.WithClientOptions(opts...),
 		),
+		resumeSubscription: connect.NewClient[v1.ResumeSubscriptionRequest, v1.ResumeSubscriptionResponse](
+			httpClient,
+			baseURL+SubscriptionServiceResumeSubscriptionProcedure,
+			connect.WithSchema(subscriptionServiceMethods.ByName("ResumeSubscription")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -176,6 +191,7 @@ type subscriptionServiceClient struct {
 	createPortalSession *connect.Client[v1.CreatePortalSessionRequest, v1.CreatePortalSessionResponse]
 	linkSubscription    *connect.Client[v1.LinkSubscriptionRequest, v1.LinkSubscriptionResponse]
 	unlinkSubscription  *connect.Client[v1.UnlinkSubscriptionRequest, v1.UnlinkSubscriptionResponse]
+	resumeSubscription  *connect.Client[v1.ResumeSubscriptionRequest, v1.ResumeSubscriptionResponse]
 }
 
 // GetSubscription calls numen.sync.v1.SubscriptionService.GetSubscription.
@@ -223,6 +239,11 @@ func (c *subscriptionServiceClient) UnlinkSubscription(ctx context.Context, req 
 	return c.unlinkSubscription.CallUnary(ctx, req)
 }
 
+// ResumeSubscription calls numen.sync.v1.SubscriptionService.ResumeSubscription.
+func (c *subscriptionServiceClient) ResumeSubscription(ctx context.Context, req *connect.Request[v1.ResumeSubscriptionRequest]) (*connect.Response[v1.ResumeSubscriptionResponse], error) {
+	return c.resumeSubscription.CallUnary(ctx, req)
+}
+
 // SubscriptionServiceHandler is an implementation of the numen.sync.v1.SubscriptionService service.
 type SubscriptionServiceHandler interface {
 	// GetSubscription returns the phase of the subscription of the account of the session, its plan and its times.
@@ -256,6 +277,12 @@ type SubscriptionServiceHandler interface {
 	// An owner receives FAILED_PRECONDITION. A repeat of its request_id gets the subscription of the account and releases
 	// nothing (see CreateCheckoutRequest).
 	UnlinkSubscription(context.Context, *connect.Request[v1.UnlinkSubscriptionRequest]) (*connect.Response[v1.UnlinkSubscriptionResponse], error)
+	// ResumeSubscription takes back the cancellation of a subscription that is scheduled to cancel at the end of the
+	// period, with no new payment, and returns the subscription of the account after it. Only an account whose actions
+	// list RESUME may call it; any other is FAILED_PRECONDITION, also a subscription the provider has canceled already.
+	// It is UNAVAILABLE when the payment provider fails. A repeat of its request_id gets the subscription of the account
+	// and resumes nothing (see CreateCheckoutRequest).
+	ResumeSubscription(context.Context, *connect.Request[v1.ResumeSubscriptionRequest]) (*connect.Response[v1.ResumeSubscriptionResponse], error)
 }
 
 // NewSubscriptionServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -319,6 +346,12 @@ func NewSubscriptionServiceHandler(svc SubscriptionServiceHandler, opts ...conne
 		connect.WithSchema(subscriptionServiceMethods.ByName("UnlinkSubscription")),
 		connect.WithHandlerOptions(opts...),
 	)
+	subscriptionServiceResumeSubscriptionHandler := connect.NewUnaryHandler(
+		SubscriptionServiceResumeSubscriptionProcedure,
+		svc.ResumeSubscription,
+		connect.WithSchema(subscriptionServiceMethods.ByName("ResumeSubscription")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.sync.v1.SubscriptionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SubscriptionServiceGetSubscriptionProcedure:
@@ -339,6 +372,8 @@ func NewSubscriptionServiceHandler(svc SubscriptionServiceHandler, opts ...conne
 			subscriptionServiceLinkSubscriptionHandler.ServeHTTP(w, r)
 		case SubscriptionServiceUnlinkSubscriptionProcedure:
 			subscriptionServiceUnlinkSubscriptionHandler.ServeHTTP(w, r)
+		case SubscriptionServiceResumeSubscriptionProcedure:
+			subscriptionServiceResumeSubscriptionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -382,4 +417,8 @@ func (UnimplementedSubscriptionServiceHandler) LinkSubscription(context.Context,
 
 func (UnimplementedSubscriptionServiceHandler) UnlinkSubscription(context.Context, *connect.Request[v1.UnlinkSubscriptionRequest]) (*connect.Response[v1.UnlinkSubscriptionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.sync.v1.SubscriptionService.UnlinkSubscription is not implemented"))
+}
+
+func (UnimplementedSubscriptionServiceHandler) ResumeSubscription(context.Context, *connect.Request[v1.ResumeSubscriptionRequest]) (*connect.Response[v1.ResumeSubscriptionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.sync.v1.SubscriptionService.ResumeSubscription is not implemented"))
 }

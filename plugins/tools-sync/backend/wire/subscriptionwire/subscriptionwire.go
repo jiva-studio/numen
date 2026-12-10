@@ -70,7 +70,7 @@ func (s *Subscription) GetSubscription(ctx context.Context, _ api.GetSubscriptio
 func getNoSubscriptionResponse() api.GetSubscriptionResponse {
 	return api.GetSubscriptionResponse{
 		HasIdentity: false, IsSyncChosen: false, Phase: "", PeriodEndAt: "", WritesEndAt: "", DeleteAt: "", Plan: "",
-		QuotaBytes: 0, UsedBytes: 0, IsTrial: false, Role: "", Actions: nil,
+		QuotaBytes: 0, UsedBytes: 0, IsTrial: false, IsCanceled: false, Role: "", Actions: nil,
 	}
 }
 
@@ -78,7 +78,7 @@ func getSubscriptionResponse(state subscription.State) api.GetSubscriptionRespon
 	return api.GetSubscriptionResponse{
 		HasIdentity: true, IsSyncChosen: true, Phase: getPhase(state.Phase), PeriodEndAt: formatTime(state.PeriodEnd),
 		WritesEndAt: formatTime(state.WritesEnd), DeleteAt: formatTime(state.DeleteAt),
-		Plan: state.PlanID, QuotaBytes: state.QuotaBytes, UsedBytes: state.UsedBytes, IsTrial: state.IsTrial,
+		Plan: state.PlanID, QuotaBytes: state.QuotaBytes, UsedBytes: state.UsedBytes, IsTrial: state.IsTrial, IsCanceled: state.IsCanceled,
 		Role: getRole(state.Role), Actions: getActions(state.Actions),
 	}
 }
