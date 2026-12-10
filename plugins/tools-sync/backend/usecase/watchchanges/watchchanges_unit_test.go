@@ -720,7 +720,7 @@ func TestWakeFor_WakesEveryVaultOnceAtTheHeadsOfAStreamThatOpensAgain(t *testing
 	heads := ports.HintEvent{Account: &ports.AccountHint{CatalogVersion: 4, ChainLength: 2}}
 
 	u.wakeFor(t.Context(), heads)
-	u.isHeadsRead = false
+	u.heads = laterHeadsUnread
 	u.wakeFor(t.Context(), heads)
 	u.wakeFor(t.Context(), heads)
 

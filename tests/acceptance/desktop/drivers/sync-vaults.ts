@@ -38,9 +38,9 @@ export class SyncVaultsDriver {
     return panel
   }
 
-  /** Shows the tab Sync: its card "Synced vaults", or on a device with no identity, which draws no such card, the words that say so. */
   private async showSyncTab(): Promise<Locator> {
     const panel = await this.settings.showPluginSection(PLUGIN_NAME, SYNC_TAB)
+    // A device with no identity draws no card "Synced vaults".
     const noIdentity = panel.getByRole('heading', { name: NO_IDENTITY, exact: true })
     await expect(panel.getByText(SECTION, { exact: true }).or(noIdentity).first()).toBeVisible()
     return panel
@@ -75,8 +75,8 @@ export class SyncVaultsDriver {
       .getByRole('option', { name: vault, exact: true })
   }
 
-  /** Waits until the cloud catalog lists the synced vault for this computer: the dialog reads the catalog once when it opens. */
   private async waitForCloudVault(synced: string): Promise<void> {
+    // The dialog reads the catalog once when it opens.
     await expect
       .poll(
         async () => {

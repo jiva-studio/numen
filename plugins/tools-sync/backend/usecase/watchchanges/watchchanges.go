@@ -44,16 +44,24 @@ type Deps struct {
 // The snapshot counts the stream as open only once it sent the heads of the account: a server that sends no hint of the
 // account names no change of it, so the passes keep the interval against it.
 type WatchChanges struct {
-	deps         Deps
-	catalog      uint64
-	chain        uint64
-	isHeadsRead  bool
-	isOpenedOnce bool
+	deps    Deps
+	catalog uint64
+	chain   uint64
+	heads   headsState
 }
+
+// headsState is whether the stream that is open sent the heads of the account, and whether a stream before it did.
+type headsState int
+
+const (
+	firstHeadsUnread headsState = iota
+	headsRead
+	laterHeadsUnread
+)
 
 // NewWatchChanges returns the use case over deps.
 func NewWatchChanges(deps Deps) *WatchChanges {
-	return &WatchChanges{deps: deps, catalog: 0, chain: 0, isHeadsRead: false, isOpenedOnce: false}
+	return &WatchChanges{deps: deps, catalog: 0, chain: 0, heads: firstHeadsUnread}
 }
 
 // Execute opens the stream, wakes the vaults it names and opens it again after each end, until ctx ends. An open
@@ -111,7 +119,9 @@ func (u *WatchChanges) runOnce(ctx context.Context) (openErr, closeErr error) {
 	if err != nil {
 		return err, nil
 	}
-	u.isHeadsRead = false
+	if u.heads != firstHeadsUnread {
+		u.heads = laterHeadsUnread
+	}
 	defer func() {
 		u.deps.Snapshot.CloseStream()
 		closeErr = watch.Close()
@@ -218,11 +228,10 @@ func (u *WatchChanges) wakeFor(ctx context.Context, event ports.HintEvent) {
 }
 
 func (u *WatchChanges) applyAccount(hint ports.AccountHint) {
-	isReopened := false
-	if !u.isHeadsRead {
-		u.isHeadsRead = true
+	isReopened := u.heads == laterHeadsUnread
+	if u.heads != headsRead {
+		u.heads = headsRead
 		u.deps.Snapshot.OpenStream()
-		isReopened, u.isOpenedOnce = u.isOpenedOnce, true
 	}
 	u.deps.Snapshot.ApplyAccount(hint)
 	isCatalogGrown, isChainGrown := hint.CatalogVersion > u.catalog, hint.ChainLength > u.chain
