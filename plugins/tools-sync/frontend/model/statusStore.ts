@@ -5,8 +5,8 @@ import { REQUIREMENT_UNMET } from '../api/call'
 import type { StatusChange, StatusClient } from '../api/vaults'
 import { GLOBAL_TIMER, type Timer } from './polling'
 
-const RETRY_IDLE_MS = 30_000
-const RETRY_FAILED_MS = 5000
+const RETRY_NOT_STARTED_MS = 30_000
+const RETRY_SOON_MS = 5000
 
 const NO_IDENTITY: StatusChange = {
   status: { hasIdentity: false, isSyncChosen: false, isReachable: false, items: [] },
@@ -44,16 +44,26 @@ export interface StatusStore {
   stop(): void
 }
 
-const getEndedChange = (failure: ApiError | null): StatusChange | undefined => {
-  if (failure?.code === NOT_STARTED) return NOT_CHOSEN
-  if (failure?.code === REQUIREMENT_UNMET) return NO_IDENTITY
-  return undefined
+interface StreamEnd {
+  readonly change: StatusChange | undefined
+  readonly retryMs: number
+}
+
+const NOT_STARTED_END: StreamEnd = { change: NOT_CHOSEN, retryMs: RETRY_NOT_STARTED_MS }
+const NO_IDENTITY_END: StreamEnd = { change: NO_IDENTITY, retryMs: RETRY_SOON_MS }
+const FAILED_END: StreamEnd = { change: undefined, retryMs: RETRY_SOON_MS }
+
+const getStreamEnd = (failure: ApiError | null): StreamEnd => {
+  if (failure?.code === NOT_STARTED) return NOT_STARTED_END
+  if (failure?.code === REQUIREMENT_UNMET) return NO_IDENTITY_END
+  return FAILED_END
 }
 
 /**
  * Follows the status stream of the backend while the window is shown, and closes it while the window is hidden. The
- * stream never starts the backend: one that does not run answers that Numen Sync is not chosen, or that the device has
- * no identity, and the store asks again after 30 s or at the next refresh; any other end is asked again after 5 s.
+ * stream never starts the backend: one that does not run answers that Numen Sync is not chosen, and the store asks
+ * again after 30 s or at the next refresh, or that the device has no identity, and the store asks again after 5 s, for
+ * the window tells no plugin when an identity is made. Any other end is asked again after 5 s.
  */
 export function createStatusStore(deps: {
   readonly client: StatusClient
@@ -89,9 +99,9 @@ export function createStatusStore(deps: {
     const end = (failure: ApiError | null): void => {
       if (controller.signal.aborted) return
       listening = undefined
-      const ended = getEndedChange(failure)
-      if (ended !== undefined) change.value = ended
-      retry = timer.set(listen, ended === undefined ? RETRY_FAILED_MS : RETRY_IDLE_MS)
+      const ended = getStreamEnd(failure)
+      if (ended.change !== undefined) change.value = ended.change
+      retry = timer.set(listen, ended.retryMs)
     }
     follow(controller.signal).then(end, () => end(null))
   }

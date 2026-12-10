@@ -126,6 +126,25 @@ describe('the status store of the window', () => {
     store.stop()
   })
 
+  it('reads the identity made after a refused stream within 5 seconds', async () => {
+    const backend = createBackend()
+    const store = createStatusStore({
+      client: backend.client,
+      visibility: createVisibility().visibility,
+    })
+    store.start()
+    await settle()
+    backend.opened[0]?.end({ code: REQUIREMENT_UNMET, message: 'no identity' })
+    await settle()
+
+    await vi.advanceTimersByTimeAsync(5000)
+    backend.opened[1]?.end({ code: NOT_STARTED, message: 'not started' })
+    await settle()
+
+    expect(store.change.value?.status.hasIdentity).toBe(true)
+    store.stop()
+  })
+
   it('keeps the last status after another failure and listens again after 5 seconds', async () => {
     const backend = createBackend()
     const store = createStatusStore({
