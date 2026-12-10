@@ -40,7 +40,8 @@ func (c *Computer) ShowPhase(t *testing.T, phase string) {
 	ended := func(phase domain.Phase, ago time.Duration) domain.State {
 		end := now.Add(-ago)
 		return domain.State{
-			Phase: phase, PeriodEnd: end, WritesEnd: end.Add(7 * day), DeleteAt: end.Add(60 * day), PlanID: DefaultPlan, QuotaBytes: 10 << 30, UsedBytes: 0, IsTrial: false, IsCanceled: false, Role: domain.RoleNone, Actions: nil,
+			Phase: phase, PeriodEnd: end, WritesEnd: end.Add(7 * day), DeleteAt: end.Add(60 * day), PlanID: DefaultPlan, QuotaBytes: 10 << 30, UsedBytes: 0,
+			IsTrial: false, IsCanceled: false, Role: domain.RoleNone, Actions: nil,
 		}
 	}
 	switch phase {

@@ -220,7 +220,9 @@ describe('getValidity', () => {
       label: 'Canceled — active until',
       date: 'December 23, 2026',
     })
-    expect(getValidity(DATES, { isTrial: true, isCanceled: true }).label).toBe('Canceled — active until')
+    expect(getValidity(DATES, { isTrial: true, isCanceled: true }).label).toBe(
+      'Canceled — active until',
+    )
   })
 
   it('writes the month in full, then the day and the year', () => {
