@@ -3,23 +3,23 @@ import { formatErrorMessage, type PluginIdentity } from '@numen/plugin-sdk'
 import { getFailureCode, type SubscriptionClient } from '../api/subscription'
 import { WORDS as words } from '../words'
 import type { SubscriptionAccount } from './subscriptionAccount'
-import { createRequestIds } from './requestIds'
+import type { RequestIds } from './requestIds'
 import type { SubscriptionReader } from './subscriptionReader'
 
 export interface SubscriptionActionsOptions {
   readonly client: SubscriptionClient
   readonly account: SubscriptionAccount
   readonly reader: SubscriptionReader
+  readonly requestIds: RequestIds
   readonly openExternal: PluginIdentity['openExternal']
 }
 
 /** What the person does to the subscription; `problem` holds what the last action could not do. */
 export function createSubscriptionActions(options: SubscriptionActionsOptions) {
-  const { client, account, reader, openExternal } = options
+  const { client, account, reader, requestIds, openExternal } = options
   const problem = ref('')
   const isUnlinking = ref(false)
   const isChanging = ref(false)
-  const requestIds = createRequestIds()
 
   async function change(offer: string): Promise<void> {
     if (isChanging.value || isUnlinking.value) return

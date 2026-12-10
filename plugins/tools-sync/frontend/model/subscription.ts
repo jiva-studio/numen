@@ -5,6 +5,7 @@ import type { SaveFile } from '../api/saveFile'
 import { useAccountData } from './accountData'
 import type { Timer } from './polling'
 import { useSubscriptionOffers } from './subscriptionOffers'
+import { createRequestIds } from './requestIds'
 import { useSubscriptionPayment } from './subscriptionPayment'
 import { useSubscriptionSession, type SubscriptionSessionOptions } from './subscriptionSession'
 import { useSubscriptionSummary } from './subscriptionSummary'
@@ -39,11 +40,13 @@ export function useSubscription(options: UseSubscriptionOptions) {
           saveFile: options.saveFile,
           timer: options.timer,
         })
+  const requestIds = createRequestIds()
   const session = useSubscriptionSession({
     ...options,
+    requestIds,
     isPaused: () => accountData?.state.isDeleted.value === true,
   })
-  const payment = useSubscriptionPayment(options, session)
+  const payment = useSubscriptionPayment({ ...options, requestIds }, session)
   const offers = useSubscriptionOffers(session.account, options.isPurchaseBlocked)
   const summary = useSubscriptionSummary(
     session.account,

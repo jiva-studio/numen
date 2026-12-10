@@ -660,6 +660,23 @@ describe('useSubscription names each action of the person with one request id', 
     expect(failed?.[0]).toMatch(/^[A-Za-z0-9_-]{1,64}$/)
   })
 
+  it('sends a release after a key was linked with a new request id', async () => {
+    const member = createResponse({ ...ACTIVE, role: 'member', actions: ['unlink'] })
+    const client = createClient([member])
+    client.unlinkSubscription.mockRejectedValueOnce(unreachableServer())
+    client.linkSubscription.mockResolvedValueOnce({ subscription: member })
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+
+    await subscription.session.actions.unlink()
+    await subscription.session.key.link('NUMEN-FAMILY-KEY')
+    await subscription.session.actions.unlink()
+
+    const [failed, afterLink] = client.unlinkSubscription.mock.calls
+    expect(client.linkSubscription).toHaveBeenCalledOnce()
+    expect(afterLink?.[0]).not.toBe(failed?.[0])
+  })
+
   it('sends the purchase the person tries again after a failure with the same request id and a new purchase with a new one', async () => {
     const client = createClient([createResponse()])
     client.createCheckout.mockRejectedValueOnce(unreachableServer())
