@@ -83,15 +83,17 @@ function repeatLoad(timer: Timer, load: () => Promise<void>, isImmediate = true)
 function followStore(
   store: Pick<StatusStore, 'change'>,
   timer: Timer,
+  reader: {
+    readonly apply: (change: StatusChange) => Promise<void>
+    readonly listCloud: () => Promise<void>
+  },
   load: () => Promise<void>,
-  apply: (change: StatusChange) => Promise<void>,
-  listCloud: () => Promise<void>,
 ): () => void {
   const loading = load()
   const stopFollowing = follow(store.change, (change) => {
-    if (change !== undefined) loading.then(() => apply(change)).catch(() => undefined)
+    if (change !== undefined) loading.then(() => reader.apply(change)).catch(() => undefined)
   })
-  const stopListing = repeatLoad(timer, listCloud, false)
+  const stopListing = repeatLoad(timer, reader.listCloud, false)
   return () => {
     stopFollowing()
     stopListing()
@@ -158,7 +160,9 @@ export function useVaults(options: UseVaultsOptions) {
 
   /** Loads now, then follows the store, or loads again after each wait without one, until the returned function stops it. */
   const watch = (): (() => void) =>
-    store === undefined ? repeatLoad(timer, load) : followStore(store, timer, load, apply, listCloud)
+    store === undefined
+      ? repeatLoad(timer, load)
+      : followStore(store, timer, { apply, listCloud }, load)
   const readAfterChange = (): Promise<void> => read().then(() => store?.refresh())
   const connection = createVaultConnection({
     client,
