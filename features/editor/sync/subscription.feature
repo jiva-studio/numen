@@ -48,3 +48,24 @@ Feature: Numen Sync subscription
       And the person opens the page "Identity and licenses"
       When the person opens the plans
       Then the person is told "The sync server is not available."
+
+  Rule: A canceled subscription stays active and does not renew
+
+    @stand
+    Scenario: The page tells that a canceled subscription does not renew
+      Given the person opens the page "Identity and licenses"
+      And the person buys the subscription
+      When the person cancels the subscription
+      And the person opens the page "Identity and licenses"
+      Then the person is told "Canceled — active until"
+
+    @stand
+    Scenario: A resumed subscription renews again
+      Given the person opens the page "Identity and licenses"
+      And the person buys the subscription
+      And the person cancels the subscription
+      And the person opens the page "Identity and licenses"
+      And the person is told "Canceled — active until"
+      When the person resumes the subscription
+      And the person opens the page "Identity and licenses"
+      Then the person is told "Renews"

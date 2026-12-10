@@ -206,7 +206,8 @@ type GetSubscriptionRequest struct{}
 // IsSyncChosen is false when the person did not choose Numen Sync on it; in both cases the server is not asked and Phase
 // is empty. A time is RFC 3339, and empty when the server sent none. Plan is the id of the plan, empty while the phase is
 // none; QuotaBytes is 0 then. UsedBytes may be above QuotaBytes. Role and Actions are what the server sent: Role is empty
-// and Actions has none when it sent none, and the view offers only the listed actions.
+// and Actions has none when it sent none, and the view offers only the listed actions. IsCanceled is true while the subscription
+// does not renew; it stays in its phase until PeriodEndAt.
 type GetSubscriptionResponse struct {
 	HasIdentity  bool     `json:"hasIdentity"`
 	IsSyncChosen bool     `json:"isSyncChosen"`
@@ -218,6 +219,7 @@ type GetSubscriptionResponse struct {
 	QuotaBytes   uint64   `json:"quotaBytes"`
 	UsedBytes    uint64   `json:"usedBytes"`
 	IsTrial      bool     `json:"isTrial,omitempty"`
+	IsCanceled   bool     `json:"isCanceled,omitempty"`
 	Role         Role     `json:"role,omitempty"`
 	Actions      []Action `json:"actions,omitempty"`
 }

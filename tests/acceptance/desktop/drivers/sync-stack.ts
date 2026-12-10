@@ -102,15 +102,16 @@ export const sendPayment = async (stack: SyncStack, checkout: string, periodEnd 
   return subscription
 }
 
-export const sendExpiredSubscription = async (stack: SyncStack, subscription: string): Promise<void> => {
+/** Sets the status of the subscription at the payment stand-in and sends the sync server the event of that status. */
+export const sendSubscriptionStatus = async (stack: SyncStack, subscription: string, status: 'expired' | 'canceled' | 'active'): Promise<void> => {
   const address = requirePayment(stack)
   const id = encodeURIComponent(subscription)
-  const status = await fetch(`${address}/status?subscription=${id}&status=expired`, { method: 'POST' })
-  if (!status.ok) throw new Error(`the payment stand-in did not expire the subscription: ${status.status}`)
-  const event = await fetch(`${address}/event?subscription=${id}&type=subscription.expired`, { method: 'POST' })
-  if (!event.ok) throw new Error(`the payment stand-in did not send the expiry event: ${event.status}`)
+  const set = await fetch(`${address}/status?subscription=${id}&status=${status}`, { method: 'POST' })
+  if (!set.ok) throw new Error(`the payment stand-in did not set the subscription ${status}: ${set.status}`)
+  const event = await fetch(`${address}/event?subscription=${id}&type=subscription.${status}`, { method: 'POST' })
+  if (!event.ok) throw new Error(`the payment stand-in did not send the event subscription.${status}: ${event.status}`)
   const { webhook_status: webhookStatus } = (await event.json()) as { readonly webhook_status?: unknown }
-  if (webhookStatus !== 200) throw new Error(`the sync server did not accept the expiry event: ${String(webhookStatus)}`)
+  if (webhookStatus !== 200) throw new Error(`the sync server did not accept the event subscription.${status}: ${String(webhookStatus)}`)
 }
 
 /** The plans the stand-in sells, as the name and the size in GB a person reads. */

@@ -55,7 +55,7 @@ export function useSubscriptionSummary(
   const isFull = computed(() => hasUsage.value && usedBytes.value >= quotaBytes.value)
   const validity = computed<Validity | undefined>(() =>
     status.value === 'ready' && phase.value === 'active'
-      ? getValidity(account.dates.value, account.billing.value.isTrial === true)
+      ? getValidity(account.dates.value, account.billing.value)
       : undefined,
   )
 

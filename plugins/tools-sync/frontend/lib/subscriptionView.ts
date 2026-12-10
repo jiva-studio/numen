@@ -133,15 +133,21 @@ export interface Validity {
   readonly date: string
 }
 
+/** Whether the subscription runs a trial that no payment has followed, and whether it does not renew. */
+export interface Renewal {
+  readonly isTrial?: boolean | undefined
+  readonly isCanceled?: boolean | undefined
+}
+
 /**
  * The end of the paid period, such as "November 23, 2026"; it is the end of the trial while a trial runs that
- * no payment has followed, and the date is empty when the time is empty or unreadable.
+ * no payment has followed, and the date is empty when the time is empty or unreadable. A canceled subscription
+ * is active until that day and does not renew.
  */
-export function getValidity(dates: SubscriptionDates, isTrial: boolean): Validity {
-  return {
-    label: isTrial ? words.trialUntil : words.renews,
-    date: formatDate(dates.periodEnd),
-  }
+export function getValidity(dates: SubscriptionDates, renewal: Renewal): Validity {
+  const date = formatDate(dates.periodEnd)
+  if (renewal.isCanceled === true) return { label: words.canceledUntil, date }
+  return { label: renewal.isTrial === true ? words.trialUntil : words.renews, date }
 }
 
 /** A plan to show, as the server lists it; the price is for its period. */

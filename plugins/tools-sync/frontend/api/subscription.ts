@@ -17,6 +17,7 @@ export type SubscriptionAction = 'changePlan' | 'openBillingPortal' | 'unlink'
  * (isSyncChosen is false): the server is not asked then. A time is RFC 3339, and empty when the server sent none.
  * The plan is the id of the plan, empty while the phase is none. The used bytes may be above the quota.
  * isTrial is true while a trial runs that no payment has followed, and the backend leaves it out otherwise.
+ * isCanceled is true while the subscription does not renew; it stays active until periodEndAt. The backend leaves it out otherwise.
  */
 export interface SubscriptionResponse {
   readonly role?: SubscriptionRole | undefined
@@ -31,6 +32,7 @@ export interface SubscriptionResponse {
   readonly quotaBytes: number
   readonly usedBytes: number
   readonly isTrial?: boolean | undefined
+  readonly isCanceled?: boolean | undefined
 }
 
 /** A plan the server sells. The price is for one period in cents of the currency, tax included, and is information only. */

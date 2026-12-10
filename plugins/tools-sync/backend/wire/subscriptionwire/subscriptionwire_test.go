@@ -209,3 +209,21 @@ func TestChangePlanAndUnlinkSubscription_SendTheRequestIDOfTheAction(t *testing.
 		t.Errorf("asked = %v, want %v", source.asked, want)
 	}
 }
+
+func TestGetSubscription_ReturnsTheCancellation(t *testing.T) {
+	canceled := &subscriptions{state: subscription.State{Phase: subscription.PhaseActive, IsCanceled: true}}
+	renewing := &subscriptions{state: subscription.State{Phase: subscription.PhaseActive}}
+
+	gotCanceled, err := newMethods(identity{}, canceled).GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotRenewing, err := newMethods(identity{}, renewing).GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !gotCanceled.IsCanceled || gotRenewing.IsCanceled {
+		t.Errorf("canceled %v and renewing %v, want true and false", gotCanceled.IsCanceled, gotRenewing.IsCanceled)
+	}
+}

@@ -151,6 +151,14 @@ When('the person buys the subscription', async ({ person }) => {
   await person.subscription.startPurchase()
 })
 
+When('the person cancels the subscription', async ({ person }) => {
+  await person.subscription.cancel()
+})
+
+When('the person resumes the subscription', async ({ person }) => {
+  await person.subscription.resume()
+})
+
 When('the person opens the payment page without paying', async ({ person }) => {
   await person.subscription.openPaymentWithoutPaying()
 })
