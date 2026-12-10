@@ -38,28 +38,81 @@ func (l *fakeLocks) getCount() int {
 
 func TestAHoldIsReleasedByItsID(t *testing.T) {
 	locks := &fakeLocks{}
-	hold := hold.NewLocks(locks, testsupport.NewClock(), hold.LockHold)
+	holds := hold.NewLocks(locks, testsupport.NewClock(), testsupport.NewEntropy(), hold.LockHold)
 
-	id, err := hold.Execute(t.Context(), domain.Vault{})
+	id, err := holds.Execute(t.Context(), "md.numen.a", domain.Vault{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if locks.getCount() != 1 {
 		t.Fatalf("count %d locks after the hold began, want 1", locks.getCount())
 	}
-	hold.Release(id)
-	hold.Release(id)
+	holds.Release("md.numen.a", id)
+	holds.Release("md.numen.a", id)
 	if locks.getCount() != 0 {
 		t.Errorf("count %d locks after the release, want 0", locks.getCount())
+	}
+}
+
+func TestAHoldIsNotReleasedByAnotherOwner(t *testing.T) {
+	locks := &fakeLocks{}
+	holds := hold.NewLocks(locks, testsupport.NewClock(), testsupport.NewEntropy(), hold.LockHold)
+
+	id, err := holds.Execute(t.Context(), "md.numen.a", domain.Vault{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	holds.Release("md.numen.b", id)
+	if locks.getCount() != 1 {
+		t.Fatalf("count %d locks after release by another owner, want 1", locks.getCount())
+	}
+	holds.Release("md.numen.a", id)
+	if locks.getCount() != 0 {
+		t.Errorf("count %d locks after release by owner, want 0", locks.getCount())
+	}
+}
+
+func TestReleaseOwnerReleasesOnlyThatOwnersHolds(t *testing.T) {
+	locks := &fakeLocks{}
+	clock := testsupport.NewClock()
+	holds := hold.NewLocks(locks, clock, testsupport.NewEntropy(), time.Minute)
+
+	if _, err := holds.Execute(t.Context(), "md.numen.a", domain.Vault{ID: "v1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := holds.Execute(t.Context(), "md.numen.a", domain.Vault{ID: "v2"}); err != nil {
+		t.Fatal(err)
+	}
+	otherID, err := holds.Execute(t.Context(), "md.numen.b", domain.Vault{ID: "v3"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if locks.getCount() != 3 {
+		t.Fatalf("count %d locks before release, want 3", locks.getCount())
+	}
+
+	holds.ReleaseOwner("md.numen.a")
+	holds.ReleaseOwner("md.numen.a")
+	if locks.getCount() != 1 {
+		t.Fatalf("count %d locks after releasing owner a, want 1", locks.getCount())
+	}
+
+	clock.Advance(30 * time.Second)
+	if locks.getCount() != 1 {
+		t.Fatalf("count %d locks before owner b hold expires, want 1", locks.getCount())
+	}
+	holds.Release("md.numen.b", otherID)
+	if locks.getCount() != 0 {
+		t.Errorf("count %d locks after releasing owner b, want 0", locks.getCount())
 	}
 }
 
 func TestAHoldThatEndedIsReleasedWithoutTheHolder(t *testing.T) {
 	locks := &fakeLocks{}
 	clock := testsupport.NewClock()
-	hold := hold.NewLocks(locks, clock, time.Minute)
+	holds := hold.NewLocks(locks, clock, testsupport.NewEntropy(), time.Minute)
 
-	if _, err := hold.Execute(t.Context(), domain.Vault{}); err != nil {
+	if _, err := holds.Execute(t.Context(), "md.numen.a", domain.Vault{}); err != nil {
 		t.Fatal(err)
 	}
 	clock.Advance(time.Minute - time.Nanosecond)
@@ -75,14 +128,14 @@ func TestAHoldThatEndedIsReleasedWithoutTheHolder(t *testing.T) {
 func TestAHoldReleasedBeforeItsEndIsReleasedOnce(t *testing.T) {
 	locks := &fakeLocks{}
 	clock := testsupport.NewClock()
-	hold := hold.NewLocks(locks, clock, time.Minute)
+	holds := hold.NewLocks(locks, clock, testsupport.NewEntropy(), time.Minute)
 
-	id, err := hold.Execute(t.Context(), domain.Vault{})
+	id, err := holds.Execute(t.Context(), "md.numen.a", domain.Vault{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	hold.Release(id)
-	next, err := hold.Execute(t.Context(), domain.Vault{})
+	holds.Release("md.numen.a", id)
+	next, err := holds.Execute(t.Context(), "md.numen.a", domain.Vault{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +144,7 @@ func TestAHoldReleasedBeforeItsEndIsReleasedOnce(t *testing.T) {
 	if locks.getCount() != 0 {
 		t.Errorf("count %d locks after both holds ended, want 0", locks.getCount())
 	}
-	hold.Release(next)
+	holds.Release("md.numen.a", next)
 	if locks.getCount() != 0 {
 		t.Errorf("count %d locks after a release of a hold that ended, want 0", locks.getCount())
 	}
@@ -100,15 +153,15 @@ func TestAHoldReleasedBeforeItsEndIsReleasedOnce(t *testing.T) {
 func TestAHoldKeepsTheLockOfALaterHoldWhenItsOwnTimerWasStopped(t *testing.T) {
 	locks := &fakeLocks{}
 	clock := testsupport.NewClock()
-	hold := hold.NewLocks(locks, clock, time.Minute)
+	holds := hold.NewLocks(locks, clock, testsupport.NewEntropy(), time.Minute)
 
-	id, err := hold.Execute(t.Context(), domain.Vault{})
+	id, err := holds.Execute(t.Context(), "md.numen.a", domain.Vault{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	hold.Release(id)
+	holds.Release("md.numen.a", id)
 	clock.Advance(30 * time.Second)
-	if _, err := hold.Execute(t.Context(), domain.Vault{}); err != nil {
+	if _, err := holds.Execute(t.Context(), "md.numen.a", domain.Vault{}); err != nil {
 		t.Fatal(err)
 	}
 	clock.Advance(30 * time.Second)
@@ -132,14 +185,40 @@ func (l *cancelingLocks) Lock(ctx context.Context, v domain.Vault) (func(), erro
 func TestAHoldForACallerCanceledDuringTheLockIsReleased(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	locks := &cancelingLocks{cancel: cancel}
-	hold := hold.NewLocks(locks, testsupport.NewClock(), hold.LockHold)
+	holds := hold.NewLocks(locks, testsupport.NewClock(), testsupport.NewEntropy(), hold.LockHold)
 
-	id, err := hold.Execute(ctx, domain.Vault{})
+	id, err := holds.Execute(ctx, "md.numen.a", domain.Vault{})
 
 	if err == nil {
 		t.Errorf("a canceled caller got the hold %q", id)
 	}
 	if locks.getCount() != 0 {
 		t.Errorf("count %d locks after the cancel, want 0", locks.getCount())
+	}
+}
+
+type clearingLocks struct {
+	fakeLocks
+	onLock func()
+}
+
+func (l *clearingLocks) Lock(ctx context.Context, v domain.Vault) (func(), error) {
+	release, err := l.fakeLocks.Lock(ctx, v)
+	l.onLock()
+	return release, err
+}
+
+func TestAHoldForAnOwnerClearedDuringAcquisitionIsReleased(t *testing.T) {
+	locks := &clearingLocks{}
+	holds := hold.NewLocks(locks, testsupport.NewClock(), testsupport.NewEntropy(), hold.LockHold)
+	locks.onLock = func() { holds.ReleaseOwner("md.numen.a") }
+
+	id, err := holds.Execute(t.Context(), "md.numen.a", domain.Vault{})
+
+	if err == nil {
+		t.Errorf("a cleared owner got the hold %q", id)
+	}
+	if locks.getCount() != 0 {
+		t.Errorf("count %d locks after owner clear during acquisition, want 0", locks.getCount())
 	}
 }

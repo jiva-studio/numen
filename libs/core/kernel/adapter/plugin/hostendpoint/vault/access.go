@@ -179,10 +179,12 @@ type Access struct {
 
 // Locks holds the writers of a vault for a plugin, until the plugin releases them or the hold ends.
 type Locks interface {
-	// Execute waits while another holder has the writers of the vault, holds them, and returns the id of the hold.
-	Execute(ctx context.Context, v domain.Vault) (string, error)
-	// Release gives the writers of the hold back.
-	Release(id string)
+	// Execute waits while another holder has the writers of the vault, holds them for owner, and returns the id of the hold.
+	Execute(ctx context.Context, owner string, v domain.Vault) (string, error)
+	// Release gives the writers of the hold back when it belongs to owner.
+	Release(owner, id string)
+	// ReleaseOwner gives back every hold that belongs to owner.
+	ReleaseOwner(owner string)
 }
 
 // List is the installation's list of vaults and the vault the window shows, changed by the

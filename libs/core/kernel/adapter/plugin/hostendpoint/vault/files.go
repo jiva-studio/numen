@@ -205,20 +205,27 @@ func (e *filesCalls) CreateFile(
 func (e *filesCalls) LockVault(
 	ctx context.Context, req *connect.Request[v1.LockVaultRequest],
 ) (*connect.Response[v1.LockVaultResponse], error) {
-	return serve(ctx, e.calls, req,
-		func(code v1.ErrorCode) *v1.LockVaultResponse { return &v1.LockVaultResponse{Error: code} },
-		func(vault *Access) (*v1.LockVaultResponse, error) {
-			v, showing := vault.Switch.GetVault()
-			locks := e.getLocks()
-			if !showing || locks == nil {
-				return &v1.LockVaultResponse{Error: noVault}, nil
-			}
-			id, err := locks.Execute(ctx, v)
-			if err != nil {
-				return nil, err
-			}
-			return &v1.LockVaultResponse{Lock: id}, nil
-		})
+	pluginID, vault, err := e.beginAs(req.Header())
+	if err != nil {
+		return nil, err
+	}
+	if vault == nil {
+		return connect.NewResponse(&v1.LockVaultResponse{Error: noVault}), nil
+	}
+	v, showing := vault.Switch.GetVault()
+	locks := e.getLocks()
+	if !showing || locks == nil {
+		return connect.NewResponse(&v1.LockVaultResponse{Error: noVault}), nil
+	}
+	id, err := locks.Execute(ctx, pluginID, v)
+	if err != nil {
+		code, failure := answer(ctx, err)
+		if failure != nil {
+			return nil, failure
+		}
+		return connect.NewResponse(&v1.LockVaultResponse{Error: code}), nil
+	}
+	return connect.NewResponse(&v1.LockVaultResponse{Lock: id}), nil
 }
 
 func (e *filesCalls) getLocks() Locks {
@@ -231,11 +238,12 @@ func (e *filesCalls) getLocks() Locks {
 func (e *filesCalls) UnlockVault(
 	_ context.Context, req *connect.Request[v1.UnlockVaultRequest],
 ) (*connect.Response[v1.UnlockVaultResponse], error) {
-	if _, err := e.begin(req.Header()); err != nil {
+	pluginID, _, err := e.beginAs(req.Header())
+	if err != nil {
 		return nil, err
 	}
 	if locks := e.getLocks(); locks != nil {
-		locks.Release(req.Msg.GetLock())
+		locks.Release(pluginID, req.Msg.GetLock())
 	}
 	return connect.NewResponse(&v1.UnlockVaultResponse{}), nil
 }

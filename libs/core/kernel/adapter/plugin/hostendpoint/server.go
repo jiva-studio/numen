@@ -68,7 +68,7 @@ func (s *Server) Close(ctx context.Context) error {
 	return endpoint.Close(ctx)
 }
 
-// ClearPlugin forgets the tasks and the turns of a plugin whose process has ended.
+// ClearPlugin forgets the tasks, the turns and the vault holds of a plugin whose process has ended.
 func (s *Server) ClearPlugin(pluginID string) {
 	s.mu.Lock()
 	endpoint := s.endpoint
@@ -78,6 +78,9 @@ func (s *Server) ClearPlugin(pluginID string) {
 	}
 	if work := s.callers.Lent.GetPluginWork(); work != nil {
 		work.ClearPlugin(pluginID)
+	}
+	if pluginVault := s.callers.Lent.GetPluginVault(); pluginVault != nil && pluginVault.Locks != nil {
+		pluginVault.Locks.ReleaseOwner(pluginID)
 	}
 }
 
