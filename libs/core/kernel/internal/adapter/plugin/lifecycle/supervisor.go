@@ -73,7 +73,7 @@ type Supervisor struct {
 	teardownBegun bool
 	leases        plugin.Leases
 	exitCh        chan struct{}
-	handleExit    func()
+	handleExit    func(Exit)
 	activatingCh  chan struct{}
 	activationErr error
 	callShutdown  func(ctx context.Context) error
@@ -118,8 +118,15 @@ func (s *Supervisor) GetUsage() (Usage, bool) {
 	}, true
 }
 
+// Exit is how a plugin process ended: the state the system reports for it, nil where the wait failed, and
+// whether the host had asked it to stop.
+type Exit struct {
+	State       *os.ProcessState
+	IsRequested bool
+}
+
 // SetOnExit sets a callback invoked when the plugin process terminates, before the supervisor goes Dormant.
-func (s *Supervisor) SetOnExit(fn func()) {
+func (s *Supervisor) SetOnExit(fn func(Exit)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.handleExit = fn
@@ -211,11 +218,13 @@ func (s *Supervisor) Attach(ctx context.Context, group *Group, now time.Time) er
 
 	go func() {
 		// The processes the plugin started do not outlive it: Wait ends them before it reaps the plugin.
-		if _, err := group.Wait(); err != nil && !errors.Is(err, os.ErrProcessDone) && s.handleError != nil {
+		state, err := group.Wait()
+		if err != nil && !errors.Is(err, os.ErrProcessDone) && s.handleError != nil {
 			s.handleError(fmt.Errorf("wait for plugin process %d: %w", p.Pid, err))
 		}
 		s.mu.Lock()
-		var handleExit func()
+		var handleExit func(Exit)
+		exit := Exit{State: state, IsRequested: s.teardownBegun}
 		if s.Child.GetProcess() == p {
 			handleExit = s.handleExit
 		}
@@ -223,7 +232,7 @@ func (s *Supervisor) Attach(ctx context.Context, group *Group, now time.Time) er
 		// The supervisor holds p until onExit returns, so no replacement starts before the host has
 		// forgotten the state of the ended process.
 		if handleExit != nil {
-			handleExit()
+			handleExit(exit)
 		}
 		s.mu.Lock()
 		if s.Child.GetProcess() == p {

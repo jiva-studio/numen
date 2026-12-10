@@ -3,6 +3,7 @@ package supervision
 import (
 	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"os"
 	"strconv"
 )
 
@@ -45,6 +46,16 @@ func RecordPluginStart(record func(domainlogs.Entry), pluginID string, starter p
 		properties["requester_connection"] = strconv.Quote(starter.ConnectionID)
 	}
 	record(domainlogs.Entry{Level: domainlogs.LevelInfo, Source: domainlogs.SourceCore, Message: "Plugin started", Properties: properties})
+}
+
+// RecordPluginExit records that the process of the plugin ended without the host asking it to stop, with the
+// exit status or the signal that ended it where the system reported one.
+func RecordPluginExit(record func(domainlogs.Entry), pluginID string, state *os.ProcessState) {
+	properties := map[string]string{pluginProperty: strconv.Quote(pluginID)}
+	if state != nil {
+		properties["status"] = strconv.Quote(state.String())
+	}
+	record(domainlogs.Entry{Level: domainlogs.LevelError, Source: domainlogs.SourceCore, Message: "Plugin exited", Properties: properties})
 }
 
 // RecordEventDelivery records that the event was delivered to the plugin, with the vault the event names and

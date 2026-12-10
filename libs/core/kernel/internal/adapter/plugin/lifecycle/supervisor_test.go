@@ -131,6 +131,8 @@ func TestSupervisorTeardownForceKill(t *testing.T) {
 	}
 
 	sup := New(nil)
+	var exitInOnExit atomic.Value
+	sup.SetOnExit(func(exit Exit) { exitInOnExit.Store(exit) })
 	if err := sup.Attach(t.Context(), newGroup(t, cmd.Process), testsupport.GetEpoch()); err != nil {
 		t.Fatalf("failed to attach: %v", err)
 	}
@@ -138,6 +140,9 @@ func TestSupervisorTeardownForceKill(t *testing.T) {
 	err := sup.Teardown(t.Context(), 20*time.Millisecond, nil)
 	if err != nil {
 		t.Fatalf("expected successful force kill teardown, got: %v", err)
+	}
+	if exit, isSet := exitInOnExit.Load().(Exit); !isSet || !exit.IsRequested {
+		t.Errorf("onExit got %+v, want the exit of a process the host asked to stop", exit)
 	}
 	if sup.GetState() != StateDormant {
 		t.Fatalf("expected StateDormant, got %v", sup.GetState())
@@ -152,8 +157,10 @@ func TestSupervisorProcessCrashTriggersOnExit(t *testing.T) {
 
 	sup := New(nil)
 	var stateInOnExit atomic.Value
-	sup.SetOnExit(func() {
+	var exitInOnExit atomic.Value
+	sup.SetOnExit(func(exit Exit) {
 		stateInOnExit.Store(sup.GetState())
+		exitInOnExit.Store(exit)
 	})
 
 	if err := sup.Attach(t.Context(), newGroup(t, cmd.Process), testsupport.GetEpoch()); err != nil {
@@ -171,6 +178,9 @@ func TestSupervisorProcessCrashTriggersOnExit(t *testing.T) {
 
 	if state := stateInOnExit.Load(); state != StateActive {
 		t.Errorf("onExit ran in state %v, want it to run before the supervisor leaves StateActive", state)
+	}
+	if exit, isSet := exitInOnExit.Load().(Exit); !isSet || exit.IsRequested || exit.State == nil || exit.State.Success() {
+		t.Errorf("onExit got %+v, want the failed state of a process the host did not ask to stop", exit)
 	}
 	if sup.GetState() != StateDormant {
 		t.Errorf("expected StateDormant after crash, got %v", sup.GetState())
