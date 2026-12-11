@@ -24,7 +24,7 @@ const asRefused = (): Result<never, IdentityFailure> => ({
 export type IdentityCalls = AccountClient & LinkClient & DevicesClient
 
 export const createIdentityClient = (overrides: Partial<IdentityCalls> = {}): IdentityCalls => ({
-  get: () => Promise.resolve(undefined),
+  get: () => Promise.resolve({ ok: true, value: undefined }),
   generateWords: () => Promise.resolve([]),
   create: () => Promise.resolve(asRefused()),
   startRestore: () => Promise.resolve(asRefused()),

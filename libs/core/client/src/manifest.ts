@@ -4,7 +4,7 @@
  */
 import { fromJson, type JsonValue } from '@bufbuild/protobuf'
 import { ManifestSchema, type Manifest as ManifestMessage } from '@numen/protocol'
-import { asFailure, asValue, formatErrorMessage, type Result } from '@numen/result'
+import { asFailure, asValue, type Result } from '@numen/result'
 
 /** The schema of a plugin's manifest.json. */
 export type Manifest = ManifestMessage
@@ -18,6 +18,6 @@ export const parseManifest = (text: string): Result<Manifest, string> => {
     const document = JSON.parse(text) as JsonValue
     return asValue(fromJson(ManifestSchema, document, { ignoreUnknownFields: true }))
   } catch (error) {
-    return asFailure(formatErrorMessage(error))
+    return asFailure(error instanceof Error ? error.message : String(error))
   }
 }

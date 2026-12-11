@@ -3,12 +3,7 @@
  * from them or from the sheets of a recovery kit, saving a new kit as a PDF, and deleting it from this
  * device; the link of a device; the devices of the identity.
  */
-import {
-  ChainOutdatedError,
-  type AccountClient,
-  type DevicesClient,
-  type LinkClient,
-} from '@numen/core-client'
+import type { AccountClient, DevicesClient, LinkClient } from '@numen/core-client'
 import { ReportedError, type Result } from '@numen/result'
 import type { IdentityFailure, IdentityInfo, KitProof, LinkMode, LinkRole } from '../lib/types'
 import { IDENTITY_WORDS } from '../words'
@@ -21,20 +16,20 @@ export const createAccountApi = (identity: AccountClient) => ({
   /** The identity of this device, or undefined when it has none. */
   getIdentity: async (): Promise<IdentityInfo | undefined> => {
     const found = await identity.get()
-    return found === undefined ? undefined : { ...found }
+    if (!found.ok) throw new Error(found.error.message)
+    return found.value === undefined ? undefined : { ...found.value }
   },
 
   /** The identity of this device while a restore runs; throws `RestoreChainOutdatedError` once the core ended the restore as outdated. */
   getRestoredIdentity: async (): Promise<IdentityInfo | undefined> => {
-    try {
-      const found = await identity.get()
-      return found === undefined ? undefined : { ...found }
-    } catch (caughtError) {
-      if (caughtError instanceof ChainOutdatedError) {
+    const found = await identity.get()
+    if (!found.ok) {
+      if (found.error.error === 'chainOutdated') {
         throw new RestoreChainOutdatedError(IDENTITY_WORDS.chainOutdated)
       }
-      throw caughtError
+      throw new Error(found.error.message)
     }
+    return found.value === undefined ? undefined : { ...found.value }
   },
 
   /** Twelve new recovery words; the core keeps none of them. */
