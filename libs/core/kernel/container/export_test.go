@@ -266,27 +266,22 @@ func AdaptTestPlugins(management *PluginManagement, supervision *PluginSupervisi
 	return &TestPlugins{Execution: execution, Preferences: preferences, Endpoints: endpoints}
 }
 
-// SetStorageRoots sets where the plugins of supervision keep their caches and their data.
 func SetStorageRoots(supervision *PluginSupervision, cacheRoot, dataRoot string) {
 	supervision.Storage.SetStorageRoots(cacheRoot, dataRoot)
 }
 
-// UpdateLent changes what the host endpoint of plugins lends.
 func UpdateLent(plugins *TestPlugins, update func(*hostendpoint.Lent)) {
 	plugins.Endpoints.lender.Update(update)
 }
 
-// GetPluginConfig returns what carries the settings to the plugins of plugins.
 func GetPluginConfig(plugins *TestPlugins) settings.PluginConfig {
 	return plugins.Preferences.configuration.PluginConfig
 }
 
-// SetPluginConfig has config carry the settings to the plugins of plugins.
 func SetPluginConfig(plugins *TestPlugins, config settings.PluginConfig) {
 	plugins.Preferences.configuration.PluginConfig = config
 }
 
-// GetChunkTokens returns the chunk size the installation of res cuts notes at.
 func GetChunkTokens(res *Resources) *sourcebridge.ChunkTokens { return res.chunks }
 
 func GetRefresh(c TestInstallation, db *Index) indexing.Refresh {
