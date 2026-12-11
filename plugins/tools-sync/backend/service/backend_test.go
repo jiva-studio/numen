@@ -188,8 +188,15 @@ func newContactBackend(w *world) (*service.Backend, func(t *testing.T)) {
 		t.Helper()
 		roundDeps := w.c.RoundDeps()
 		roundDeps.Contact = met
-		if _, err := round.NewRound(roundDeps).PassAll(t.Context(), true); err != nil {
+		r := round.NewRound(roundDeps)
+		vaults, _, err := r.ListVaults(t.Context())
+		if err != nil {
 			t.Fatal(err)
+		}
+		for _, vault := range vaults {
+			if _, err := r.PassVault(t.Context(), vault, true); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 	return service.NewBackend(deps), pass
