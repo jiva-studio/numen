@@ -34,8 +34,6 @@ func DisableOverlayScrollbars(app *application.App) {
 	})
 }
 
-// isRenderingWithoutCompositing matches the check of WebKitGTK: a WEBKIT_DISABLE_DMABUF_RENDERER set to
-// anything but "0" leaves the webview without hardware acceleration, so nothing is composited.
 func isRenderingWithoutCompositing(lookup func(string) (string, bool)) bool {
 	value, isSet := lookup(dmabufEnv)
 	return isSet && value != "0"
