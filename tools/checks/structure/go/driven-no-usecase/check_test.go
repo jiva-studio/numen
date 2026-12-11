@@ -48,12 +48,17 @@ func TestDrivenRule_FindsTheUseCaseRunByADrivenAdapter(t *testing.T) {
 	want := []string{
 		"typed.go:13 fixture/usecase/configure.Execute",
 		"typed.go:15 fixture/usecase/configure.Count",
-		"wire.go:14 rows.Refresh",
 		"wire.go:15 rows.Refresh",
-		"wire.go:17 rows.Refresh",
-		"wire.go:18 Each",
-		"wire.go:22 held.Notify",
-		"wire.go:23 New",
+		"wire.go:16 rows.Refresh",
+		"wire.go:18 rows.Refresh",
+		"wire.go:19 Each",
+		"wire.go:23 held.Notify",
+		"wire.go:24 New",
+		"wire.go:27 Each",
+		"wire.go:30 Each",
+		"wire.go:31 Each",
+		"wire.go:32 Each",
+		"wire.go:34 Each",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("the rule rejects %v, want %v", got, want)
@@ -151,6 +156,16 @@ func Run(use *configure.Configure, each func(id string) error) error {
 	return each("")
 }
 `,
+		"adapter/hook/hook.go": `package hook
+
+import "fixture/usecase/configure"
+
+type Hook struct{ use *configure.Configure }
+
+func New(use *configure.Configure) Hook { return Hook{use: use} }
+
+func (h Hook) Reload(id string) error { return h.use.Reload(id) }
+`,
 		"container/wire.go": `package container
 
 import (
@@ -159,6 +174,7 @@ import (
 	"fixture/adapter/clean"
 	"fixture/adapter/cli"
 	"fixture/adapter/held"
+	"fixture/adapter/hook"
 	"fixture/adapter/rows"
 	"fixture/usecase/configure"
 )
@@ -175,7 +191,25 @@ func Wire(use *configure.Configure) {
 	held.New(held.Options{Notify: use}, nil)
 	held.New(held.Options{}, use)
 	held.New(held.Options{Notify: plain{}}, plain{})
+	local := use.Reload
+	_ = rows.Each(local)
+	var assigned func(string) error
+	assigned = func(id string) error { return use.Reload(id) }
+	_ = rows.Each(assigned)
+	_ = rows.Each(getReloader(use))
+	_ = rows.Each(hook.New(use).Reload)
+	wrapped := hook.New(use)
+	_ = rows.Each(wrapped.Reload)
+	plainFn := func(string) error { return nil }
+	_ = rows.Each(plainFn)
+	_ = rows.Each(getPlain())
+	_ = cli.Run(use, local)
+	_ = cli.Run(use, hook.New(use).Reload)
 }
+
+func getReloader(use *configure.Configure) func(string) error { return use.Reload }
+
+func getPlain() func(string) error { return func(string) error { return nil } }
 
 type plain struct{}
 

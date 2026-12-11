@@ -23,6 +23,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
 
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
+	themedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/clock"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
@@ -251,7 +252,7 @@ func openThemes(registryPath string, interfaceScale, textScale float64, say func
 			return nil, false
 		}
 		var names []string
-		for _, one := range themeusecase.NewListThemes(sources).Execute() {
+		for _, one := range themedomain.ListThemes(files.ListPresets(), nil, files.ListOwnThemes()) {
 			names = append(names, one.Name)
 		}
 		return names, true
@@ -269,19 +270,35 @@ func openThemes(registryPath string, interfaceScale, textScale float64, say func
 	)
 	write := settingsusecase.NewWriteSettings(check, store, feed)
 
-	appearance := settingsadapter.NewAppearanceStore(
-		settingsusecase.NewReadAppearance(store).Execute,
-		settingsusecase.NewWriteAppearance(settingsadapter.JSONCodec{}, write).Execute,
-		say,
-	)
+	readAppearance := appearanceReaderFunc(settingsusecase.NewReadAppearance(store).Execute)
+	writeAppearance := appearanceWriterFunc(settingsusecase.NewWriteAppearance(settingsadapter.JSONCodec{}, write).Execute)
+	warnings := themeWarningsFunc(say)
 	scales := themeusecase.NewScales(interfaceScale, textScale)
 	interfaceBounds, textBounds := settingsadapter.GetInterfaceScaleBounds(), settingsadapter.GetTextScaleBounds()
 	return theme.NewService(
-		themeusecase.NewGetThemes(sources, appearance, appearance, scales,
+		themeusecase.NewGetThemes(sources, readAppearance, warnings, scales,
 			themeusecase.Bounds{Min: interfaceBounds.Min, Max: interfaceBounds.Max},
 			themeusecase.Bounds{Min: textBounds.Min, Max: textBounds.Max}),
 		themeusecase.NewReadTheme(sources),
-		themeusecase.NewWriteAppearance(sources, appearance, appearance, scales),
+		themeusecase.NewWriteAppearance(sources, writeAppearance, warnings, scales),
 		themeusecase.NewWatchThemes(sources, files, 0, nil),
 	), err
+}
+
+type appearanceReaderFunc func() (themedomain.Appearance, error)
+
+func (r appearanceReaderFunc) ReadAppearance() (themedomain.Appearance, error) { return r() }
+
+type appearanceWriterFunc func(themedomain.Appearance) error
+
+func (w appearanceWriterFunc) WriteAppearance(selected themedomain.Appearance) error {
+	return w(selected)
+}
+
+type themeWarningsFunc func(string)
+
+func (w themeWarningsFunc) WarnTheme(text string) {
+	if w != nil {
+		w(text)
+	}
 }

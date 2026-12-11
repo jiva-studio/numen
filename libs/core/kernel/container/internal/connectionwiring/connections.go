@@ -7,7 +7,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settingshook"
 	windowconnection "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
@@ -32,24 +31,23 @@ type Plugins struct {
 }
 
 func openConnectionRepository(c settingswiring.Parts) *settingsadapter.ConnectionRepository {
-	repository := settingsadapter.NewConnectionRepository(
+	return settingsadapter.NewConnectionRepository(
 		c.SettingsFiles,
 		func() (string, error) { return settingswiring.GetSettingsFile(c) },
 		func() (settingsadapter.File, error) { return settingswiring.CreateSettingsStore(c).ReadCheckedFile() },
 	)
-	repository.WatchChange(settingshook.NewChanges(settingswiring.GetFeed(c)).RefreshChanges)
-	return repository
 }
 
-func OpenConnectionRows(plugins Plugins, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts) *settingsadapter.ConnectionRows {
+func OpenConnectionRows(plugins Plugins, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts) *connection.ConnectionRows {
 	s := settingsDeps
-	return settingsadapter.NewConnectionRows(settingsadapter.ConnectionRowsSource{
+	return connection.NewConnectionRows(connection.ConnectionRowsSource{
 		Connections: openConnectionRepository(s),
 		Detected:    openDetection(plugins, settingsDeps, vaultDeps),
 		ListPlugins: s.Infos.GetPluginInfos,
 		Declared:    settingswiring.GetDeclarations(s),
-		ReadStored:  settingswiring.CreateSettingsStore(s).ReadUncheckedFile,
+		ReadStored:  settingswiring.CreateSettingsStore(s).ReadUncheckedValues,
 		Write:       settingswiring.GetSettingsWriter(s),
+		Codec:       settingsadapter.JSONCodec{},
 	})
 }
 
@@ -60,6 +58,7 @@ func OpenConnectionDeps(plugins Plugins, settingsDeps settingswiring.Parts, vaul
 	deps := connection.NewDeps(openConnectionRepository(settingsDeps), settingsDeps.ConnectionTypes, plugins.Keys,
 		OpenConnectionRows(plugins, settingsDeps, vaultDeps), openDetection(plugins, settingsDeps, vaultDeps))
 	deps = deps.AddPluginConfiguration(plugins.Configuration, settingsDeps.HandleError)
+	deps = deps.AddSettingRefresher(settingswiring.GetFeed(settingsDeps))
 	if options := openRowOptions(plugins, deps); options != nil {
 		deps = deps.AddOptionLists(options)
 	}
@@ -72,7 +71,7 @@ func openDetection(plugins Plugins, settingsDeps settingswiring.Parts, vaultDeps
 		source := providerbridge.NewQuestionSource(plugins.Activator)
 		return providerbridge.NewDetection(settingsDeps.ConnectionTypes, source, vaultDeps.Clock)
 	}
-	detection.Follow(settingshook.NewChanges(settingswiring.GetFeed(settingsDeps)).RefreshChanges, settingsDeps.HandleError)
+	detection.SetErrorHandler(settingsDeps.HandleError)
 	return detection
 }
 

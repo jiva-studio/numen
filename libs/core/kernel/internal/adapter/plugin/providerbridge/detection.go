@@ -48,7 +48,8 @@ type Detection struct {
 	running      map[string]chan struct{}
 	files        DetectionFiles
 	loaded       map[string]bool
-	handleChange func()
+	listeners    map[uint64]chan struct{}
+	nextListener uint64
 	report       func(error)
 
 	writeMu sync.Mutex
@@ -59,7 +60,7 @@ type Detection struct {
 func NewDetection(types connectionport.Types, source connectionport.ProviderSource, clock machineport.Clock) *Detection {
 	return &Detection{
 		types: types, source: source, clock: clock, answers: map[string]answer{}, askedAt: map[string]time.Time{},
-		running: map[string]chan struct{}{}, loaded: map[string]bool{}, handleChange: func() {}, report: func(error) {},
+		running: map[string]chan struct{}{}, loaded: map[string]bool{}, listeners: map[uint64]chan struct{}{}, report: func(error) {},
 	}
 }
 
@@ -71,12 +72,33 @@ func (d *Detection) SetFiles(files DetectionFiles) {
 	d.files, d.loaded = files, map[string]bool{}
 }
 
-// Follow sets what runs after an answer changed the detected connections, and what receives the failures of
-// a provider and of the store file; it replaces what was set before.
-func (d *Detection) Follow(handleChange func(), report func(error)) {
+// SetErrorHandler sets what receives the failures of a provider and of the store file; it replaces what was set before.
+func (d *Detection) SetErrorHandler(report func(error)) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.handleChange, d.report = handleChange, report
+	if report == nil {
+		report = func(error) {}
+	}
+	d.report = report
+}
+
+// WatchChanges returns a channel signaled when an answer changes the detected connections, and the function that ends the watch.
+func (d *Detection) WatchChanges() (changes <-chan struct{}, stop func()) {
+	ch := make(chan struct{}, 16)
+	d.mu.Lock()
+	id := d.nextListener
+	d.nextListener++
+	d.listeners[id] = ch
+	d.mu.Unlock()
+	var once sync.Once
+	return ch, func() {
+		once.Do(func() {
+			d.mu.Lock()
+			delete(d.listeners, id)
+			close(ch)
+			d.mu.Unlock()
+		})
+	}
 }
 
 // ListDetected returns the connections the providers last reported for the available types, in the order of
@@ -132,7 +154,7 @@ func (d *Detection) detect(ctx context.Context, pluginID string) {
 		return
 	}
 	defer d.end(pluginID, done)
-	handleChange, report := d.getFollowers()
+	report := d.getReport()
 	types := d.listDetectingTypes(pluginID)
 	if len(types) == 0 {
 		return
@@ -158,7 +180,7 @@ func (d *Detection) detect(ctx context.Context, pluginID string) {
 		if err := d.writeStoreFile(pluginID); err != nil {
 			report(fmt.Errorf("keep the detected connections: %w", err))
 		}
-		handleChange()
+		d.notifyChanged()
 	}
 }
 
@@ -211,10 +233,21 @@ func (d *Detection) end(pluginID string, done chan struct{}) {
 	close(done)
 }
 
-func (d *Detection) getFollowers() (handleChange func(), report func(error)) {
+func (d *Detection) getReport() func(error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return d.handleChange, d.report
+	return d.report
+}
+
+func (d *Detection) notifyChanged() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for _, ch := range d.listeners {
+		select {
+		case ch <- struct{}{}:
+		default:
+		}
+	}
 }
 
 func (d *Detection) listDetectingTypes(pluginID string) []connection.Type {

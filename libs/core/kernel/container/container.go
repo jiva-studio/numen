@@ -25,6 +25,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/clock"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/logfiles"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwatch"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
@@ -34,7 +35,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
 
 	keyfileusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/keyfile"
-	logsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/logs"
 
 	settingsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/catalog"
@@ -85,7 +85,7 @@ type Resources struct {
 	settingFiles  *settingsadapter.Files
 	settingEvents *settingevents.Events
 	subscriptions settingsusecase.Subscriptions
-	logEntries    *logsusecase.Entries
+	logEntries    *logfiles.Entries
 	links         *devicelink.Links
 	absentFiles   vaultport.AbsentFiles
 }
@@ -114,17 +114,17 @@ func NewResources() *Resources {
 		settingFiles:  settingsadapter.NewFiles(),
 		settingEvents: settingevents.New(),
 		subscriptions: settingsusecase.Subscriptions{Changes: settingsusecase.PluginChanges{}, Hosts: settingsusecase.HostSubscriptions{}},
-		logEntries:    logsusecase.NewEntries(),
+		logEntries:    logfiles.NewEntries(),
 		Stores:        identity.Stores{CreateGate: gate, Progress: identity.NewProgressWithGate(gate)},
 		links:         devicelink.NewLinks(),
 	}
 }
 
-func getLogEntries(res *Resources) *logsusecase.Entries {
+func getLogEntries(res *Resources) *logfiles.Entries {
 	if res.logEntries != nil {
 		return res.logEntries
 	}
-	return logsusecase.NewEntries()
+	return logfiles.NewEntries()
 }
 
 // PreparePluginHost selects the installation's roles and applies its launch mode.

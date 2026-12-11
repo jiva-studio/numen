@@ -7,7 +7,6 @@ import (
 	"slices"
 	"testing"
 
-	themedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/themefiles"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/watchhub"
 )
@@ -44,9 +43,9 @@ func TestFolderReportsAFolderItCannotMakeAtEachRead(t *testing.T) {
 
 	presets := folder.ListPresets()
 	folder.ListOwnThemes()
-	_, err := folder.ReadOwnTheme("Dusk")
+	folder.ListOwnThemes()
 
-	if len(presets) == 0 || len(reported) != 2 || !errors.Is(err, themedomain.ErrNoFolder) {
-		t.Errorf("presets = %d, reported = %v, read error = %v", len(presets), reported, err)
+	if len(presets) == 0 || len(reported) != 2 {
+		t.Errorf("presets = %d, reported = %v", len(presets), reported)
 	}
 }

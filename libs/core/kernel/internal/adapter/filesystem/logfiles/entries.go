@@ -1,14 +1,14 @@
-// Package logs records structured log entries to the in-memory buffer and the daily file store,
-// and streams them to watchers.
-package logs
+package logfiles
 
 import (
 	"context"
 	"maps"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 )
 
 // MaxBufferedEntries is the number of recent log entries kept in memory for watchers.
@@ -61,6 +61,38 @@ func (s *Entries) Watch(ctx context.Context, initial []logs.Entry) <-chan []logs
 		close(watcher)
 	}()
 	return watcher
+}
+
+// NewSink returns a function that records structured log entries into entries and store,
+// reporting any write failure to report.
+func NewSink(entries *Entries, store *Files, getLevel func() logs.Level, clock machineport.Clock, report func(error)) func(logs.Entry) {
+	return func(entry logs.Entry) {
+		if err := recordEntry(entries, store, getLevel, clock, entry); err != nil && report != nil {
+			report(err)
+		}
+	}
+}
+
+func recordEntry(entries *Entries, store *Files, getLevel func() logs.Level, clock machineport.Clock, entry logs.Entry) error {
+	activeLevel := logs.DefaultLevel
+	if getLevel != nil {
+		activeLevel = getLevel()
+	}
+	var now time.Time
+	if entry.Time.IsZero() && clock != nil {
+		now = clock.Now()
+	}
+	normalized, shouldRecord, err := logs.Prepare(entry, activeLevel, now)
+	if err != nil || !shouldRecord {
+		return err
+	}
+	if entries != nil {
+		entries.Append(normalized)
+	}
+	if store != nil {
+		return store.WriteEntry(normalized)
+	}
+	return nil
 }
 
 func mergeInitial(disk, memory []logs.Entry) []logs.Entry {

@@ -1,7 +1,7 @@
 package logs
 
 import (
-	"strings"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
@@ -12,9 +12,14 @@ type Store interface {
 	WriteEntry(entry logs.Entry) error
 }
 
+// EntryAppender appends a normalized log entry to an in-memory buffer.
+type EntryAppender interface {
+	Append(entry logs.Entry)
+}
+
 // Record validates, filters by the active log level, buffers and persists a structured log entry.
 type Record struct {
-	entries  *Entries
+	entries  EntryAppender
 	store    Store
 	getLevel func() logs.Level
 	clock    machineport.Clock
@@ -22,7 +27,7 @@ type Record struct {
 
 // NewRecord returns the use case over the in-memory buffer, the file store, the active log level
 // reader and the clock.
-func NewRecord(entries *Entries, store Store, level func() logs.Level, clock machineport.Clock) *Record {
+func NewRecord(entries EntryAppender, store Store, level func() logs.Level, clock machineport.Clock) *Record {
 	return &Record{
 		entries:  entries,
 		store:    store,
@@ -38,17 +43,12 @@ func (r *Record) Execute(entry logs.Entry) error {
 	if r.getLevel != nil {
 		activeLevel = r.getLevel()
 	}
-	if !activeLevel.CanRecord(entry.Level) {
-		if strings.TrimSpace(entry.Message) == "" {
-			return logs.ErrEmptyMessage
-		}
-		return nil
-	}
+	var now time.Time
 	if entry.Time.IsZero() && r.clock != nil {
-		entry.Time = r.clock.Now()
+		now = r.clock.Now()
 	}
-	normalized, err := logs.Normalize(entry)
-	if err != nil {
+	normalized, shouldRecord, err := logs.Prepare(entry, activeLevel, now)
+	if err != nil || !shouldRecord {
 		return err
 	}
 	if r.entries != nil {

@@ -6,15 +6,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 )
 
-// Repository is the ordered list of connections kept in the settings file.
-type Repository interface {
-	// ListConnections returns the valid connections in list order.
-	ListConnections() ([]connection.Connection, error)
-	// ChangeConnections reads the list, applies change and writes the result as one step. Nothing is
-	// written when change fails or leaves the list as it was.
-	ChangeConnections(change func([]connection.Connection) ([]connection.Connection, error)) error
-}
-
 // Types is the registry of the kinds of connection the installed plugins provide.
 type Types interface {
 	// ListTypes returns the types of the enabled plugins, in the order of the plugin ids and then of the manifest.
@@ -40,6 +31,8 @@ type DetectedConnections interface {
 	Detect(pluginID string)
 	// Refresh asks every provider not asked lately again in the background.
 	Refresh()
+	// WatchChanges signals when an answer changes the detected connections, and returns the function that ends the watch.
+	WatchChanges() (changes <-chan struct{}, stop func())
 }
 
 // ReadConnectionSecrets reads the secret fields of a resolved connection from the key store. It fails with

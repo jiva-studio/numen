@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
+	"slices"
 
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -61,6 +63,23 @@ func (s *Store) ReadUncheckedFile() (File, error) {
 		return DefaultFile(), nil
 	}
 	return s.ReadUncheckedAt(path)
+}
+
+// ReadUncheckedValues returns the stored values of the file by owner and setting key, without leaving out
+// any value.
+func (s *Store) ReadUncheckedValues() (map[string]map[string]any, error) {
+	stored, err := s.ReadUncheckedFile()
+	if err != nil {
+		return nil, err
+	}
+	values := make(map[string]map[string]any, len(stored.Plugins)+1)
+	for owner, entries := range stored.Plugins {
+		values[owner] = maps.Clone(entries)
+	}
+	if len(stored.Search.Reranking) > 0 {
+		values[settingsdomain.AppOwner] = map[string]any{keyReranking: slices.Clone(stored.Search.Reranking)}
+	}
+	return values, nil
 }
 
 // ReadUnchecked returns the settings as the file holds them.

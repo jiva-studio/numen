@@ -75,8 +75,9 @@ func TestTheKeyOfAConnectionIsInTheKeyStoreAndNotInTheFile(t *testing.T) {
 		func() (string, error) { return path, nil },
 		func() (settings.File, error) { return openAt(path) })
 	next := 0
-	no := settings.NewConnectionRows(settings.ConnectionRowsSource{
+	no := usecases.NewConnectionRows(usecases.ConnectionRowsSource{
 		Connections: repository, Detected: fixedDetection{}, ListPlugins: func() []plugin.Info { return nil },
+		Codec: settings.JSONCodec{},
 	})
 	connections := connectiontest.New(connectiontest.Parts{
 		Repository: repository, Types: oneType{}, Keys: keys, Uses: no,

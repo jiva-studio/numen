@@ -102,7 +102,7 @@ func TestAFileThatCannotBeReadIsReportedAndHasNoAnswer(t *testing.T) {
 	cacheIn(t, root).WriteDetectedConnections(agentsPluginID, []byte("{not json"))
 	var reported []error
 	restarted := f.restart(f.types, cacheIn(t, root))
-	restarted.Follow(func() {}, func(err error) { reported = append(reported, err) })
+	restarted.SetErrorHandler(func(err error) { reported = append(reported, err) })
 
 	if !restarted.IsPending(kiteTypeID) || len(reported) != 1 {
 		t.Errorf("pending = %v, reported = %v, want pending and one report", restarted.IsPending(kiteTypeID), reported)

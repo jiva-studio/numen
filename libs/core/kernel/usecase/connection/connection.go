@@ -28,7 +28,7 @@ var (
 
 // operation is what every use case of this package is built from.
 type operation struct {
-	repository connectionport.Repository
+	repository Repository
 	types      connectionport.Types
 	keys       pluginport.KeyStore
 	uses       Uses
@@ -38,6 +38,28 @@ type operation struct {
 
 	configuration PluginConfiguration
 	report        func(error)
+}
+
+// SettingRefresher tells the readers of the setting changes what changed after a connection write.
+type SettingRefresher interface {
+	Refresh()
+}
+
+type notifyingRepository struct {
+	base    Repository
+	refresh SettingRefresher
+}
+
+func (r notifyingRepository) ListConnections() ([]connection.Connection, error) {
+	return r.base.ListConnections()
+}
+
+func (r notifyingRepository) ChangeConnections(change func([]connection.Connection) ([]connection.Connection, error)) error {
+	if err := r.base.ChangeConnections(change); err != nil {
+		return err
+	}
+	r.refresh.Refresh()
+	return nil
 }
 
 // OptionLists asks again for the option lists kept for a connection after it changed, and forgets them
@@ -74,7 +96,7 @@ type Deps struct{ base operation }
 // connection and the connections the providers detect, listed after the stored ones. keys is nil on a
 // machine with no key store; a connection with no secret field value still works there.
 func NewDeps(
-	repository connectionport.Repository, types connectionport.Types, keys pluginport.KeyStore, uses Uses,
+	repository Repository, types connectionport.Types, keys pluginport.KeyStore, uses Uses,
 	detected connectionport.DetectedConnections,
 ) Deps {
 	return Deps{base: operation{
@@ -82,6 +104,14 @@ func NewDeps(
 		detected: detected, lists: noOptionLists{}, gate: &sync.Mutex{},
 		configuration: noPluginConfiguration{}, report: func(error) {},
 	}}
+}
+
+// AddSettingRefresher returns the shared parts with the refresher called after a write of the connections.
+func (d Deps) AddSettingRefresher(refresher SettingRefresher) Deps {
+	if refresher != nil {
+		d.base.repository = notifyingRepository{base: d.base.repository, refresh: refresher}
+	}
+	return d
 }
 
 type noOptionLists struct{}

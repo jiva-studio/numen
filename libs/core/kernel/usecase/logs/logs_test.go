@@ -2,6 +2,8 @@ package logs_test
 
 import (
 	"context"
+	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -12,6 +14,41 @@ import (
 type stubClock struct{ now time.Time }
 
 func (c stubClock) Now() time.Time { return c.now }
+
+type memEntries struct {
+	mu      sync.Mutex
+	items   []domainlogs.Entry
+	waiting []chan []domainlogs.Entry
+}
+
+func (m *memEntries) Append(entry domainlogs.Entry) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.items = append(m.items, entry)
+	for _, ch := range m.waiting {
+		ch <- []domainlogs.Entry{entry}
+	}
+}
+
+func (m *memEntries) Watch(ctx context.Context, initial []domainlogs.Entry) <-chan []domainlogs.Entry {
+	ch := make(chan []domainlogs.Entry, 16)
+	m.mu.Lock()
+	m.waiting = append(m.waiting, ch)
+	if len(m.items) > 0 {
+		ch <- slices.Clone(m.items)
+	} else {
+		ch <- slices.Clone(initial)
+	}
+	m.mu.Unlock()
+	go func() {
+		<-ctx.Done()
+		m.mu.Lock()
+		m.waiting = slices.DeleteFunc(m.waiting, func(one chan []domainlogs.Entry) bool { return one == ch })
+		close(ch)
+		m.mu.Unlock()
+	}()
+	return ch
+}
 
 type memStore struct {
 	written []domainlogs.Entry
@@ -28,7 +65,7 @@ func (m *memStore) ReadRecent(_ time.Time, _ int) ([]domainlogs.Entry, error) {
 
 func TestRecordFiltersByConfiguredLevelAndStreamsToWatchers(t *testing.T) {
 	instant := time.Date(2026, 11, 18, 15, 0, 0, 0, time.UTC)
-	entries := usecaselogs.NewEntries()
+	entries := &memEntries{}
 	store := &memStore{}
 	currentLevel := domainlogs.LevelInfo
 	record := usecaselogs.NewRecord(entries, store, func() domainlogs.Level { return currentLevel }, stubClock{now: instant})

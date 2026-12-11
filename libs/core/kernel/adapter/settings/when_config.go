@@ -10,21 +10,46 @@ import (
 
 // WhenConfig reads the resolved settings of the application and of the plugins.
 type WhenConfig struct {
-	ListAppSettings func() []plugin.Setting
-	ListPlugins     func() []plugin.Info
+	Store       *Store
+	ListPlugins func() []plugin.Info
 }
 
-// GetWhenConfig returns the config of the settings App and Plugins give; see BuildWhenConfig.
+// GetWhenConfig returns the config of the settings Store and ListPlugins give; see BuildWhenConfig.
 func (s WhenConfig) GetWhenConfig() map[string]any {
 	var app []plugin.Setting
-	if s.ListAppSettings != nil {
-		app = s.ListAppSettings()
+	if s.Store != nil {
+		app = readAppWhenSettings(s.Store)
 	}
 	var plugins []plugin.Info
 	if s.ListPlugins != nil {
 		plugins = s.ListPlugins()
 	}
 	return BuildWhenConfig(app, plugins)
+}
+
+func readAppWhenSettings(store *Store) []plugin.Setting {
+	current, err := store.ReadCheckedFile()
+	if err != nil {
+		current = DefaultFile()
+	}
+	declared := GetAppDeclaration()
+	entries := make([]plugin.Setting, 0, len(declared))
+	codec := JSONCodec{}
+	for _, one := range declared {
+		setting := plugin.Setting{Key: one.Key}
+		if one.Default != nil {
+			if encoded, err := codec.Encode(one.Default); err == nil {
+				setting.DefaultJSON = encoded
+			}
+		}
+		if value, found := current.GetValue(settingsdomain.GetAppPath(one.Key)...); found {
+			if encoded, err := codec.Encode(value); err == nil {
+				setting.ValueJSON = encoded
+			}
+		}
+		entries = append(entries, setting)
+	}
+	return entries
 }
 
 // BuildWhenConfig builds the config of when conditions from resolved settings: a setting of the

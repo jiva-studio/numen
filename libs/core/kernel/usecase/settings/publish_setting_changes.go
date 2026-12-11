@@ -4,6 +4,7 @@ import (
 	"sync"
 
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 )
 
 // ChangeBroker keeps the readers of the setting changes and the values they were last told.
@@ -30,6 +31,7 @@ type PublishSettingChanges struct {
 	mu          sync.Mutex
 	broker      ChangeBroker
 	watcher     FileWatcher
+	detected    connectionport.DetectedConnections
 	list        *ListSettingValues
 	getPath     func() (string, error)
 	addDetected func(settingsdomain.Values)
@@ -41,6 +43,7 @@ type PublishSettingChanges struct {
 type PublishDeps struct {
 	Broker      ChangeBroker
 	Watcher     FileWatcher
+	Detected    connectionport.DetectedConnections
 	GetPath     func() (string, error)
 	AddDetected func(settingsdomain.Values)
 	Report      func(error)
@@ -49,7 +52,8 @@ type PublishDeps struct {
 // NewPublishSettingChanges returns the use case over list.
 func NewPublishSettingChanges(list *ListSettingValues, deps PublishDeps) *PublishSettingChanges {
 	return &PublishSettingChanges{
-		broker: deps.Broker, watcher: deps.Watcher, list: list, getPath: deps.GetPath, addDetected: deps.AddDetected, report: deps.Report,
+		broker: deps.Broker, watcher: deps.Watcher, detected: deps.Detected, list: list,
+		getPath: deps.GetPath, addDetected: deps.AddDetected, report: deps.Report,
 	}
 }
 
@@ -68,16 +72,37 @@ func (u *PublishSettingChanges) Subscribe() (<-chan []settingsdomain.Setting, fu
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	changes, leave, isFirst := u.broker.Join()
-	if isFirst {
-		stop := u.watcher.WatchFile(path, u.report, u.Refresh)
-		values, err := u.read()
-		if err != nil {
-			u.report(err)
-			values = u.getInitial()
-		}
-		u.broker.Start(values, stop)
+	if !isFirst {
+		return changes, leave
 	}
+	stopFile := u.watcher.WatchFile(path, u.report, u.Refresh)
+	stopDetected := u.watchDetected()
+	stop := func() {
+		stopFile()
+		stopDetected()
+	}
+	values, err := u.read()
+	if err != nil {
+		u.report(err)
+		values = u.getInitial()
+	}
+	u.broker.Start(values, stop)
 	return changes, leave
+}
+
+func (u *PublishSettingChanges) watchDetected() func() {
+	if u.detected == nil {
+		return func() {}
+	}
+	detectedChanges, stopWatch := u.detected.WatchChanges()
+	if detectedChanges != nil {
+		go func() {
+			for range detectedChanges {
+				u.Refresh()
+			}
+		}()
+	}
+	return stopWatch
 }
 
 // Refresh delivers every setting that differs from what the readers were last told. Reading the settings and

@@ -59,7 +59,7 @@ func mountPlugin(w *windowwiring.Routes, install pluginInstall, exec *PluginExec
 	w.Installation.Mount(editor.NewRoute(windowplugin.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }
 
-func openRecordLog(indexPath string, entries *logsusecase.Entries, getLevel func() domainlogs.Level, timer vaultwiring.Clock) *logsusecase.Record {
+func openRecordLog(indexPath string, entries logsusecase.EntryAppender, getLevel func() domainlogs.Level, timer vaultwiring.Clock) *logsusecase.Record {
 	return logsusecase.NewRecord(entries, logfiles.NewBesideIndex(indexPath), getLevel, timer)
 }
 
@@ -67,8 +67,7 @@ func openOptionalRecordLog(indexPath string, res *Resources) func(domainlogs.Ent
 	if res == nil {
 		return nil
 	}
-	record := openRecordLog(indexPath, getLogEntries(res), res.settingFiles.GetLogLevel, GetClock(res))
-	return windowlogs.NewRecordFunc(record, res.ErrorHandler)
+	return logfiles.NewSink(getLogEntries(res), logfiles.NewBesideIndex(indexPath), res.settingFiles.GetLogLevel, GetClock(res), res.ErrorHandler)
 }
 
 // RecordStart writes the entry that names the build into the log beside the index.
@@ -95,7 +94,7 @@ func (c Config) OpenCrashReport(res *Resources) CrashReport {
 	}
 }
 
-func mountLogs(w *windowwiring.Routes, entries *logsusecase.Entries, install pluginInstall, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts) {
+func mountLogs(w *windowwiring.Routes, entries *logfiles.Entries, install pluginInstall, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts) {
 	record := openRecordLog(vaultDeps.IndexPath, entries, settingsDeps.SettingsFiles.GetLogLevel, vaultDeps.Clock)
 	w.Page.Gate.SetCallTrace(vaultDeps.Clock, vaultDeps.RecordLog)
 	install.Endpoints.Lender.Update(func(l *hostendpoint.Lent) { l.Logs = record })

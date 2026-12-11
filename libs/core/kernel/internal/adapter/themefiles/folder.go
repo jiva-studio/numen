@@ -16,11 +16,7 @@ func NewFolder(open func() (Files, error), report func(error)) Folder {
 
 func (f Folder) ListPresets() []themedomain.File { return Files{}.ListPresets() }
 
-func (f Folder) ReadPreset(title string) (string, error) { return Files{}.ReadPreset(title) }
-
 func (f Folder) ListOwnThemes() []themedomain.File { return f.get().ListOwnThemes() }
-
-func (f Folder) ReadOwnTheme(title string) (string, error) { return f.get().ReadOwnTheme(title) }
 
 func (f Folder) get() Files {
 	files, err := f.open()
