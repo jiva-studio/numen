@@ -26,29 +26,29 @@ const readPixels = (
 }
 
 describe('a QR code', () => {
-  it('is a picture named QR code', () => {
-    const wrapper = mount(QrCode, { props: { text: TEXT } })
+  it('is a picture named by its label', () => {
+    const wrapper = mount(QrCode, { props: { text: TEXT, label: 'QR code' } })
     expect(wrapper.get('svg').attributes('role')).toBe('img')
     expect(wrapper.get('svg').attributes('aria-label')).toBe('QR code')
   })
 
   it('holds the text it was given', () => {
-    const { data, side } = readPixels(mount(QrCode, { props: { text: TEXT } }))
+    const { data, side } = readPixels(mount(QrCode, { props: { text: TEXT, label: 'QR code' } }))
     expect(jsQR(data, side, side)?.data).toBe(TEXT)
   })
 
   it('draws another text as another picture', () => {
-    const first = mount(QrCode, { props: { text: TEXT } })
+    const first = mount(QrCode, { props: { text: TEXT, label: 'QR code' } })
       .get('path')
       .attributes('d')
-    const second = mount(QrCode, { props: { text: `${TEXT}x` } })
+    const second = mount(QrCode, { props: { text: `${TEXT}x`, label: 'QR code' } })
       .get('path')
       .attributes('d')
     expect(first).not.toBe(second)
   })
 
   it('takes the size it is given', () => {
-    const wrapper = mount(QrCode, { props: { text: TEXT, size: 120 } })
+    const wrapper = mount(QrCode, { props: { text: TEXT, size: 120, label: 'QR code' } })
     expect(wrapper.get('svg').attributes('width')).toBe('120')
   })
 })

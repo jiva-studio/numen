@@ -12,4 +12,5 @@ export const WORDS = {
   plex: 'Plex',
   play: 'Play',
   follow: 'Follow',
+  models: 'Models',
 }

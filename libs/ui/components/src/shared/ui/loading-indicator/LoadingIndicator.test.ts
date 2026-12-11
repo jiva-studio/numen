@@ -16,13 +16,13 @@ afterEach(() => {
 
 describe('a pane that is loading', () => {
   it('is announced as busy and as a status, from the first moment', () => {
-    const pane = mount(LoadingIndicator)
+    const pane = mount(LoadingIndicator, { props: { label: 'Loading…' } })
     expect(pane.attributes('role')).toBe('status')
     expect(pane.attributes('aria-busy')).toBe('true')
   })
 
   it('draws nothing until the delay has passed', async () => {
-    const pane = mount(LoadingIndicator, { props: { delay: 400 } })
+    const pane = mount(LoadingIndicator, { props: { label: 'Loading…', delay: 400 } })
     expect(pane.attributes('data-shown')).toBe('false')
     expect(pane.find('.spinner').exists()).toBe(false)
 
@@ -36,7 +36,7 @@ describe('a pane that is loading', () => {
   })
 
   it('draws at once where the delay is none', () => {
-    const pane = mount(LoadingIndicator, { props: { delay: 0 } })
+    const pane = mount(LoadingIndicator, { props: { label: 'Loading…', delay: 0 } })
     expect(pane.find('.spinner').exists()).toBe(true)
     expect(vi.getTimerCount()).toBe(0)
   })
@@ -47,7 +47,7 @@ describe('a pane that is loading', () => {
   })
 
   it('takes its timer away with it, so nothing is drawn into a pane that has gone', () => {
-    const pane = mount(LoadingIndicator, { props: { delay: 400 } })
+    const pane = mount(LoadingIndicator, { props: { label: 'Loading…', delay: 400 } })
     expect(vi.getTimerCount()).toBe(1)
     pane.unmount()
     expect(vi.getTimerCount()).toBe(0)

@@ -13,6 +13,7 @@ import {
 import {
   templateRows,
   NO_CARD_MODEL_PROBLEMS,
+  CARD_MODEL_NAME,
   CARD_MODEL_WORDS,
   type CardModelTemplate,
   type CardModelWords,
@@ -30,7 +31,7 @@ const props = withDefaults(
     words?: CardModelWords
   }>(),
   {
-    name: 'Card model',
+    name: CARD_MODEL_NAME,
     wrong: () => NO_CARD_MODEL_PROBLEMS,
     words: () => CARD_MODEL_WORDS,
   },

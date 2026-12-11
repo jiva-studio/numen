@@ -8,6 +8,8 @@ export const WORDS = {
   plex: 'Plex',
   /** The name of the graph of related notes, for a screen reader. */
   relatedNotes: 'Related notes',
+  /** The context menu of a note in the graph. */
+  menu: 'Note actions',
   /** The name of the handle that starts a link from a note. */
   reachOut: 'Reach out from here',
   /** The name of the quick-link popover. */

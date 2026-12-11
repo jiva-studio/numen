@@ -5,13 +5,18 @@ import { createBaseConfig } from "./base-eslint.mjs";
 
 const config = createBaseConfig(import.meta.dirname, { useProjectService: false });
 
-/** The lines the literal text rule reports in a component with the given template. */
-function findLiteralTextLines(template, filename = "src/Part.vue") {
-  const source = `<script setup lang="ts">\nconst words = { save: 'Save' }\n</script>\n\n<template>\n${template}\n</template>\n`;
+/** The lines the literal text rule reports in a component with the given script and template. */
+function findLiteralTextLinesInSource(source, filename = "src/Part.vue") {
   return new Linter()
     .verify(source, config, { filename })
     .filter((message) => message.ruleId === "numen/no-literal-text")
     .map((message) => message.line);
+}
+
+/** The lines the literal text rule reports in a component with the given template. */
+function findLiteralTextLines(template, filename = "src/Part.vue") {
+  const source = `<script setup lang="ts">\nconst words = { save: 'Save' }\n</script>\n\n<template>\n${template}\n</template>\n`;
+  return findLiteralTextLinesInSource(source, filename);
 }
 
 describe("the literal text rule", () => {
@@ -66,5 +71,49 @@ describe("the literal text rule", () => {
 describe("the literal text rule in a fixture", () => {
   it("fails, as a fixture component reads its text from words too", () => {
     assert.deepEqual(findLiteralTextLines("<p>Title bar</p>", "src/dialog/fixtures/DialogFrame.vue"), [6]);
+  });
+});
+
+describe("the literal text rule in withDefaults", () => {
+  it("fails a string literal default for a prop rendered in template text or accessible attributes", () => {
+    const source = [
+      '<script setup lang="ts">',
+      "const props = withDefaults(",
+      "  defineProps<{ keys?: string; play?: string; pause?: string; isPlaying?: boolean; searchName?: string; name?: string }>(),",
+      "  {",
+      "    keys: 'Press Escape to leave',",
+      "    play: 'Play',",
+      "    pause: 'Pause',",
+      "    isPlaying: false,",
+      "    searchName: 'Search',",
+      "    name: 'Choices',",
+      "  },",
+      ")",
+      "</script>",
+      "<template>",
+      "  <span>{{ keys }}</span>",
+      '  <button :aria-label="props.isPlaying ? props.pause : props.play" />',
+      '  <Popup :words="{ label: name, placeholder: searchName }" />',
+      "</template>",
+    ].join("\n");
+    assert.deepEqual(findLiteralTextLinesInSource(source), [5, 6, 7, 9, 10]);
+  });
+
+  it("passes non-text defaults, empty strings and word references in withDefaults", () => {
+    const source = [
+      '<script setup lang="ts">',
+      "const words = { menu: 'Menu' }",
+      "withDefaults(defineProps<{ variant?: string; to?: string; placeholder?: string; name?: string }>(), {",
+      "  variant: 'primary',",
+      "  to: 'body',",
+      "  placeholder: '',",
+      "  name: words.menu,",
+      "})",
+      "</script>",
+      "<template>",
+      '  <div :class="variant" :data-to="to" :aria-label="name" :placeholder="placeholder" />',
+      "</template>",
+    ].join("\n");
+    assert.deepEqual(findLiteralTextLinesInSource(source), []);
   });
 });

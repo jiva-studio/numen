@@ -7,6 +7,7 @@ import { DECK_CONTEXT } from '../../../model/cards/context'
 import { useDrag } from '../../../model/cards/drag'
 import { Button } from '@numen/ui'
 import {
+  DECK_NAME,
   DECK_WORDS,
   HEAD,
   NO_DECK_PROBLEMS,
@@ -29,7 +30,7 @@ const props = withDefaults(
     wrong?: DeckProblems
     words?: DeckWords
   }>(),
-  { sections: () => [], name: 'Deck', wrong: () => NO_DECK_PROBLEMS, words: () => DECK_WORDS },
+  { sections: () => [], name: DECK_NAME, wrong: () => NO_DECK_PROBLEMS, words: () => DECK_WORDS },
 )
 
 const emit = defineEmits<{

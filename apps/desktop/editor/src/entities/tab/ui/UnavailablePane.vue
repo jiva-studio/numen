@@ -44,11 +44,11 @@ function onAct(target: UnavailableView): void {
 <template>
   <div v-if="isStarting" class="tab-unavailable" role="status" data-starting>
     <div class="tab-unavailable__content">
-      <LoadingIndicator />
+      <LoadingIndicator :label="WORDS.loading" />
       <p class="tab-unavailable__message">{{ WORDS.startingPlugin }}</p>
     </div>
   </div>
-  <LoadingIndicator v-else-if="view === undefined" />
+  <LoadingIndicator v-else-if="view === undefined" :label="WORDS.loading" />
   <div v-else class="tab-unavailable" role="status">
     <div class="tab-unavailable__content">
       <TriangleAlert class="tab-unavailable__icon" aria-hidden="true" />

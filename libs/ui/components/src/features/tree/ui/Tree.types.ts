@@ -10,7 +10,7 @@ export interface TreeProps {
   open?: readonly RowId[]
   selected?: readonly RowId[]
   threshold?: number
-  name?: string
+  name: string
   getCountText?: (rows: number) => string
   marking?: RowMarker | undefined
   clock?: Clock

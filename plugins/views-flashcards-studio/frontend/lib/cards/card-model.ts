@@ -47,6 +47,8 @@ export interface CardModelWords {
   readonly wrong: string
 }
 
+export const CARD_MODEL_NAME = 'Card model'
+
 export const CARD_MODEL_WORDS: CardModelWords = {
   fields: 'Fields',
   templates: 'Templates',

@@ -8,9 +8,8 @@ import { encode } from 'uqr'
 import { getQrPath } from '@/shared/lib/qr/qrPath'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = withDefaults(defineProps<{ text: string; size?: number; label?: string }>(), {
+const props = withDefaults(defineProps<{ text: string; size?: number; label: string }>(), {
   size: 220,
-  label: 'QR code',
 })
 
 /* --------------------------------- State ---------------------------------- */

@@ -243,7 +243,7 @@ export const NotClipped: Story = {
 
           <!-- Written where a menu would be written: inside the thing that
                asked for it, which is the thing that clips. -->
-          <Menu :items="args.items" :at="at" :is-open="open" :from="from" :bounds="{ margin: args.margin }" />
+          <Menu :items="args.items" :at="at" :is-open="open" :from="from" :bounds="{ margin: args.margin }" name="Menu" />
         </div>
       </div>
     `,
@@ -551,6 +551,7 @@ const renderScrollingOpening = (args: Knobs) => ({
         :at="at"
         :is-open="open"
         :from="from"
+        name="Language"
         @dismiss="open = false; args.onDismiss()"
       />
     </div>

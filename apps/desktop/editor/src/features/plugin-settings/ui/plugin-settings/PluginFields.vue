@@ -136,6 +136,7 @@ function getValueLayout(setting: PluginSettingInfo): SettingRowValueLayout {
           :model-value="getEnumValue(setting)"
           :choices="getEnumChoices(setting)"
           :name="setting.title"
+          :search-name="setting.title"
           :aria-labelledby="labelledBy"
           :empty-text="words.selectEmpty"
           :aria-describedby="describedBy"

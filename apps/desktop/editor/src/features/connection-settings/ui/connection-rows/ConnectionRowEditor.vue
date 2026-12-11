@@ -122,6 +122,7 @@ function onFieldChoose(index: number, value: string): void {
         :model-value="one.value"
         :choices="one.choices"
         :name="one.field.title"
+        :search-name="words.searchValues(one.field.title)"
         :empty-text="words.selectEmpty"
         :custom-note="words.selectCustom"
         :aria-label="one.field.title"
@@ -131,7 +132,6 @@ function onFieldChoose(index: number, value: string): void {
           one.field.type === CONNECTION_FIELD_TYPE.string
             ? {
                 placeholder: words.connectionRowsValuePlaceholder(one.field.title),
-                searchName: words.searchValues(one.field.title),
                 isSearchable: true,
                 canEnterCustom: true,
               }

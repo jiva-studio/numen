@@ -3,8 +3,7 @@
 import { useDelayedFlag } from '@/shared/model/useDelayedFlag'
 import { Spinner } from '../spinner'
 
-const props = withDefaults(defineProps<{ label?: string; delay?: number }>(), {
-  label: 'Loading…',
+const props = withDefaults(defineProps<{ label: string; delay?: number }>(), {
   delay: 400,
 })
 

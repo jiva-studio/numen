@@ -29,7 +29,7 @@ const rows = (width: string) => () => ({
         <Switch :aria-labelledby="labelledBy" :aria-describedby="describedBy" />
       </SettingRow>
       <SettingRow v-slot="{ labelledBy, describedBy }" at="select" :name="longName" :detail="longDetail" value-layout="fill">
-        <Select :choices="choices" :aria-labelledby="labelledBy" :aria-describedby="describedBy" model-value="quick" />
+        <Select :choices="choices" name="Choices" search-name="Search" empty-text="Nothing to choose" :aria-labelledby="labelledBy" :aria-describedby="describedBy" model-value="quick" />
       </SettingRow>
       <SettingRow v-slot="{ labelledBy, describedBy }" at="text" name="Day starts at" detail="Time a review day starts. Answers before it count toward the day before." value-layout="fill">
         <input type="text" value="04:00" :aria-labelledby="labelledBy" :aria-describedby="describedBy" />

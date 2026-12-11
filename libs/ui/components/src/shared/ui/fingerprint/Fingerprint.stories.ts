@@ -52,3 +52,18 @@ export const Short: Story = {
     selection.removeAllRanges()
   },
 }
+
+/** Keyboard focus on a short fingerprint opens its full value in a tooltip and blur closes it. */
+export const OpensTooltipOnFocus: Story = {
+  args: { isShort: true },
+  tags: ['!dev'],
+  play: async ({ canvasElement }) => {
+    const fingerprint = within(canvasElement).getByLabelText(VALUE)
+    await userEvent.tab()
+    await expect(fingerprint).toHaveFocus()
+    const tooltip = within(document.body).getByRole('tooltip')
+    await expect(tooltip).toHaveTextContent(VALUE)
+    await userEvent.tab()
+    await expect(within(document.body).queryByRole('tooltip')).toBeNull()
+  },
+}

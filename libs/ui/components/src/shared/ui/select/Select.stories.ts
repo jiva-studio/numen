@@ -65,7 +65,7 @@ const meta: Meta<Knobs> = {
     },
     template: `
       <div :style="{ padding: '2rem', inlineSize: args.width }">
-        <Select :model-value="current" aria-label="How large it is drawn" empty-text="Nothing to choose" :choices="choices" :is-disabled="args.isDisabled" :is-searchable="args.isSearchable" @update:model-value="onChange" />
+        <Select :model-value="current" aria-label="How large it is drawn" name="Choices" search-name="Search" empty-text="Nothing to choose" :choices="choices" :is-disabled="args.isDisabled" :is-searchable="args.isSearchable" @update:model-value="onChange" />
       </div>
     `,
   }),
@@ -185,7 +185,8 @@ export const ADisabledChoice: Story = {
       ]
       return { args, current, choices }
     },
-    template: '<Select v-model="current" :choices="choices" />',
+    template:
+      '<Select v-model="current" name="Choices" search-name="Search" empty-text="Nothing to choose" :choices="choices" />',
   }),
   play: async ({ canvasElement }) => {
     await userEvent.click(control(canvasElement))

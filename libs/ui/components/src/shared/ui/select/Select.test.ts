@@ -26,6 +26,8 @@ const mountSelect = (props: Partial<SelectProps> = {}) => {
     props: {
       choices: CHOICES,
       modelValue: 'small',
+      name: 'Choices',
+      searchName: 'Search',
       emptyText: 'Nothing to choose',
       customNote: 'Use custom value',
       ...props,

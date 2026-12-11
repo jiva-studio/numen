@@ -17,6 +17,7 @@ const { adding, ways, vaults, onRun, onOpen, onTakeFooter } = useWelcomeScreen(p
 
 <template>
   <WelcomePage
+    :name="words.appName"
     :ways="ways"
     :vaults="vaults"
     :heading="words.vaults"

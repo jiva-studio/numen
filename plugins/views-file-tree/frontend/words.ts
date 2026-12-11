@@ -4,6 +4,8 @@ export const WORDS = {
   files: 'Files',
   /** The tree, announced to screen readers. */
   tree: 'Vault files',
+  /** The context menu of a row in the file tree. */
+  menu: 'File actions',
   empty: 'No files in this vault',
   /** The name of the cloud icon and the hint of a file whose bytes are not on this device. */
   absent: 'Not on this device',

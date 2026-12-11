@@ -24,7 +24,7 @@ const footer: FooterEntry = {
 }
 
 const draw = (vaults: readonly VaultRow[]) =>
-  mount(WelcomePage, { props: { vaults, heading: 'Vaults' } })
+  mount(WelcomePage, { props: { name: 'numen', vaults, heading: 'Vaults' } })
 
 const caps = (screen: ReturnType<typeof draw>): readonly string[] =>
   screen.findAllComponents(KeyCap).map((cap) => cap.props('keys').letter)
@@ -45,7 +45,7 @@ describe('a vault on the list', () => {
 
   it('carries what the window says at the end of its row, and its letter after it', () => {
     const screen = mount(WelcomePage, {
-      props: { vaults: [vault('physics')], heading: 'Vaults' },
+      props: { name: 'numen', vaults: [vault('physics')], heading: 'Vaults' },
       slots: { vault: '<span class="due">2</span>' },
     })
 
@@ -97,7 +97,7 @@ describe('a vault the window has not answered for yet', () => {
 describe('the room the list will fill', () => {
   const drawEmpty = (vaults: readonly VaultRow[]) =>
     mount(WelcomePage, {
-      props: { vaults, heading: 'Vaults' },
+      props: { name: 'numen', vaults, heading: 'Vaults' },
       slots: { waiting: '<p class="counting">Counting</p>' },
     })
 
@@ -122,7 +122,9 @@ describe('the room the list will fill', () => {
 
 describe('what the screen offers below the list', () => {
   const drawWith = (one: FooterEntry) =>
-    mount(WelcomePage, { props: { vaults: [vault('physics')], heading: 'Vaults', footer: one } })
+    mount(WelcomePage, {
+      props: { name: 'numen', vaults: [vault('physics')], heading: 'Vaults', footer: one },
+    })
 
   it('carries the keystroke that reaches it, after the letters on the list', () => {
     expect(caps(drawWith(footer))).toStrictEqual(['A', 'N'])
@@ -142,6 +144,7 @@ describe('the screen drawn narrow', () => {
   const drawWith = (one: FooterEntry) =>
     mount(WelcomePage, {
       props: {
+        name: 'numen',
         vaults: [vault('physics')],
         heading: 'Vaults',
         footer: one,
@@ -166,7 +169,10 @@ describe('the screen drawn narrow', () => {
 
 describe('a row of the list is one line', () => {
   const drawWith = (vaults: readonly VaultRow[]) =>
-    mount(WelcomePage, { props: { vaults, heading: 'Vaults', footer }, attachTo: document.body })
+    mount(WelcomePage, {
+      props: { name: 'numen', vaults, heading: 'Vaults', footer },
+      attachTo: document.body,
+    })
 
   const getTip = () => document.body.querySelector('[role="tooltip"]')?.textContent?.trim()
 
@@ -233,7 +239,7 @@ describe('a row of the list is one line', () => {
 describe('a vault named after an emoji', () => {
   const drawNamed = (name: string) =>
     mount(WelcomePage, {
-      props: { vaults: [{ id: 'one', name, path: '/vaults/one' }], heading: 'Vaults' },
+      props: { name: 'numen', vaults: [{ id: 'one', name, path: '/vaults/one' }], heading: 'Vaults' },
     })
 
   it('draws the emoji as its icon and the rest of the name as its label', () => {
@@ -295,6 +301,7 @@ describe('the screen drawn short', () => {
   const drawBoth = () =>
     mount(WelcomePage, {
       props: {
+        name: 'numen',
         vaults: [vault('physics'), vault('heat'), vault('optics')],
         heading: 'Vaults',
         ways: WAYS,

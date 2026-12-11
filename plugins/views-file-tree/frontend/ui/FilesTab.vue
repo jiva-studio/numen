@@ -133,6 +133,7 @@ function onDismissMenu() {
       v-if="props.state.menu.request.value"
       :items="items"
       :at="props.state.menu.request.value!.at"
+      :name="words.menu"
       is-open
       @choose="onChooseMenuItem"
       @dismiss="onDismissMenu"

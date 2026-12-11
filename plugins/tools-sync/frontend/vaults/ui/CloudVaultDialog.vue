@@ -85,6 +85,7 @@ function onSecondary(): void {
           v-model="remoteId"
           :choices="cloudChoices"
           :name="words.cloudVault"
+          :search-name="words.cloudVault"
           :empty-text="words.selectEmpty"
           :aria-labelledby="cloudLabelId"
           is-searchable
@@ -96,6 +97,7 @@ function onSecondary(): void {
           v-model="vaultId"
           :choices="deviceChoices"
           :name="words.deviceVault"
+          :search-name="words.deviceVault"
           :empty-text="words.selectEmpty"
           :aria-labelledby="deviceLabelId"
           :is-disabled="freeVaults.length === 0"

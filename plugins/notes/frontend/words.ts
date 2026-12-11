@@ -7,4 +7,7 @@ export const WORDS = {
   take: 'Use disk version',
   makeAgain: 'Recreate it',
   dismiss: 'Dismiss banner',
+  editorPlaceholder: 'Write',
+  editorName: 'Editor',
+  editorKeys: 'Tab indents. Press Escape, then Tab, to leave the editor.',
 }

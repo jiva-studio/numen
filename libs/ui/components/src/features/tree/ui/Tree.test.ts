@@ -23,7 +23,7 @@ const atOnce: Clock = {
 const mountTree = (props: Record<string, unknown> = {}, slots: Record<string, string> = {}) =>
   mount(Tree, {
     attachTo: document.body,
-    props: { rows: ROWS, open: ['work'], clock: atOnce, ...props },
+    props: { rows: ROWS, open: ['work'], name: 'Tree', clock: atOnce, ...props },
     slots,
   })
 

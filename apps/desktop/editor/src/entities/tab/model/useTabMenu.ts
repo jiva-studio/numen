@@ -16,6 +16,7 @@ import {
   type SlotMenu,
 } from '@numen/plugin-loader'
 import { WORDS } from '@/shared/ui/words'
+import { WORDS as TAB_WORDS } from '../words'
 export interface TabMenuDeps {
   readonly slots?: SlotHost | undefined
   readonly moveCommand: string
@@ -106,7 +107,7 @@ export function useTabMenu(deps: TabMenuDeps) {
     const visible = slotMenu.target.value
     const tree = slotMenu.menu.value
     if (visible === null || tree === null) return null
-    return { tab: visible.tab, at: visible.at, items: tree.items }
+    return { tab: visible.tab, at: visible.at, items: tree.items, name: TAB_WORDS.tabMenu }
   })
 
   const highlight = (id: string | null): void => {

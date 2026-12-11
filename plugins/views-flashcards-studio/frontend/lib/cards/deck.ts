@@ -68,6 +68,8 @@ export interface DeckWords extends CardWords {
   readonly sectionObjection: string
 }
 
+export const DECK_NAME = 'Deck'
+
 export const DECK_WORDS: DeckWords = {
   add: 'Add a card',
   addSection: 'Add a section',
