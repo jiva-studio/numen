@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 
-	indexnote "github.com/jiva-studio/numen/libs/core/kernel/adapter/index/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostevents"
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	windowconnection "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/connection"
@@ -126,10 +125,12 @@ func openWindowPlugins(
 
 func newTabKinds(exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts, db *vaultwiring.Index) windowwiring.TabKinds {
 	files := file.NewGetFileKinds(vaultDeps.Readers, db.NoteQueries())
-	choice := plugin.NewTabKindChoice(
-		exec.Runtime.Manifests.ListTabKinds, exec.Watch.ContentTypeTable.GetContentType, settingswiring.GetWhenConfig(settingsDeps, exec.Runtime.Listing).GetWhenConfig,
-	)
-	return windowwiring.TabKinds{Files: files, Choice: choice, List: indexnote.NewTabKinds(db.NoteQueries(), choice)}
+	choice := plugin.NewTabKindChoice()
+	config := settingswiring.GetWhenConfig(settingsDeps, exec.Runtime.Listing)
+	return windowwiring.TabKinds{
+		FileKinds: file.NewListFileKinds(files, choice, exec.Runtime.Manifests, exec.Watch.ContentTypeTable, config),
+		List:      file.NewListTabKinds(db.NoteQueries(), choice, exec.Runtime.Manifests, exec.Watch.ContentTypeTable, config),
+	}
 }
 
 func mountServices(w *windowwiring.Routes, install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts, dialog editor.PathDialog) {

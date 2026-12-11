@@ -3,8 +3,6 @@
 package pluginmanifest
 
 import (
-	"slices"
-
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
@@ -70,27 +68,21 @@ func (m Manifests) ListCommands() []plugindomain.CommandEntry {
 // tab kind, a reader or a type of dropped data an earlier plugin already declares is left out whole.
 // No plugin is started.
 func (m Manifests) ListTabKinds() []plugindomain.TabKindEntry {
-	var found []plugindomain.TabKindEntry
-	for _, plugin := range m.listUncontestedPlugins() {
-		for _, kind := range plugin.Manifest.Contributes.TabKinds {
-			found = append(found, plugindomain.TabKindEntry{PluginID: plugin.Manifest.ID, TabKind: kind})
-		}
-	}
-	return found
+	return plugindomain.ListTabKinds(listEnabledPlugins(m.host))
 }
 
-func (m Manifests) listUncontestedPlugins() []manifest.DiscoveredPlugin {
+func listEnabledPlugins(host Host) []manifest.DiscoveredPlugin {
 	var enabled []manifest.DiscoveredPlugin
-	for _, info := range m.host.GetPluginInfos() {
-		if plugin, isEnabled := m.host.GetPlugin(info.ID); isEnabled {
+	for _, info := range host.GetPluginInfos() {
+		if plugin, isEnabled := host.GetPlugin(info.ID); isEnabled {
 			enabled = append(enabled, plugin)
 		}
 	}
-	conflicting := map[string]bool{}
-	for _, conflict := range manifest.ListContributionConflicts(enabled, manifest.CoreClaims{}) {
-		conflicting[conflict.PluginID] = true
-	}
-	return slices.DeleteFunc(enabled, func(plugin manifest.DiscoveredPlugin) bool { return conflicting[plugin.Manifest.ID] })
+	return enabled
+}
+
+func (m Manifests) listUncontestedPlugins() []manifest.DiscoveredPlugin {
+	return plugindomain.FilterUncontestedPlugins(listEnabledPlugins(m.host))
 }
 
 // ListSlots lists the slot entries the manifests of the enabled plugins declare. No plugin is started.

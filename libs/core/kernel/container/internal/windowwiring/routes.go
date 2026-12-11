@@ -103,7 +103,7 @@ func mountFile(w *Routes, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, pl
 	folders := filewindow.NewFolders(
 		&w.Session.Runtime,
 		file.NewListFolder(file.NewGetFolderEntries(readers, db.NoteQueries()), kinds.List),
-		file.NewListFileKinds(kinds.Files, kinds.Choice),
+		kinds.FileKinds,
 		file.NewCreateFolder(vaultDeps.Writers, w.Page.Writes.AdmitWrite),
 	)
 	moveFile := note.NewMoveFile(placing.Move, db.Sources(), w.Page.Writes.AdmitWrite).WithAbsent(vaultDeps.AbsentFiles)

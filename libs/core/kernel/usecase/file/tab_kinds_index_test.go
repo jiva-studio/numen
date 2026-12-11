@@ -2,6 +2,7 @@ package file_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
-	indexnote "github.com/jiva-studio/numen/libs/core/kernel/adapter/index/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/frontmatter"
 	pluginentries "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
@@ -55,15 +55,29 @@ func (c countingReader) StatFile(ctx context.Context, path string) (domain.FileS
 
 // countingHeads counts the questions put to the index.
 type countingHeads struct {
-	heads interface {
-		GetHeads(context.Context, domain.VaultID, []string) (map[string]frontmatter.Head, error)
-	}
+	heads file.TabKindHeads
 	calls atomic.Int64
 }
 
 func (c *countingHeads) GetHeads(ctx context.Context, id domain.VaultID, paths []string) (map[string]frontmatter.Head, error) {
 	c.calls.Add(1)
 	return c.heads.GetHeads(ctx, id, paths)
+}
+
+type failingHeads struct{ err error }
+
+func (f failingHeads) GetHeads(context.Context, domain.VaultID, []string) (map[string]frontmatter.Head, error) {
+	return nil, f.err
+}
+
+type countingConfig struct {
+	config map[string]any
+	calls  atomic.Int64
+}
+
+func (c *countingConfig) GetWhenConfig() map[string]any {
+	c.calls.Add(1)
+	return c.config
 }
 
 // shipped lists the tab kinds the shipped plugins declare, by the conditions they use.
@@ -82,18 +96,18 @@ func (markdownTypes) GetContentType(path string) domain.ContentType {
 
 func (markdownTypes) ListExtensions(domain.ContentType) []string { return []string{"md"} }
 
-func newShippedChoice() *pluginentries.TabKindChoice {
+func getShippedKinds() shipped {
 	entry := func(plugin, kind, when string, rank domain.HandlerRank) pluginentries.TabKindEntry {
 		return pluginentries.TabKindEntry{PluginID: plugin, TabKind: manifest.TabKind{Kind: kind, Title: kind, When: when, Rank: rank}}
 	}
-	return pluginentries.NewTabKindChoice(shipped{
+	return shipped{
 		entry("org.example.editor", "note", "target.isNote", domain.RankAlternate),
 		entry("org.example.decks", "deck", "target.noteType == 'deck'", domain.RankDefault),
 		entry("org.example.search", "search", "target.noteType == 'search'", domain.RankDefault),
 		entry("org.example.links", "link", "target.noteType == 'link' && has(target.properties.url)", domain.RankDefault),
 		entry("org.example.media", "media", "has(target.properties.media)", domain.RankDefault),
 		entry("org.example.rated", "rated", "has(target.properties.rank) && target.properties.rank > 2", domain.RankDefault),
-	}.ListTabKinds, markdownTypes{}.GetContentType, nil)
+	}
 }
 
 func getTabKindNotes() map[string]string {
@@ -119,6 +133,7 @@ type tabKindWorld struct {
 	stats  *atomic.Int64
 	heads  *countingHeads
 	choose *pluginentries.TabKindChoice
+	kinds  shipped
 }
 
 func newTabKindWorld(t *testing.T, notes map[string]string) tabKindWorld {
@@ -135,7 +150,7 @@ func newTabKindWorld(t *testing.T, notes map[string]string) tabKindWorld {
 	}
 	return tabKindWorld{
 		db: db, vault: v, reads: new(atomic.Int64), stats: new(atomic.Int64),
-		heads: &countingHeads{heads: db.NoteQueries()}, choose: newShippedChoice(),
+		heads: &countingHeads{heads: db.NoteQueries()}, choose: pluginentries.NewTabKindChoice(), kinds: getShippedKinds(),
 	}
 }
 
@@ -145,7 +160,8 @@ func (w tabKindWorld) fromFiles(t *testing.T, paths []string) map[string]string 
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := map[string]string{}
+	heads := make(map[string]frontmatter.Head, len(paths))
+	contentTypes := make(map[string]domain.ContentType, len(paths))
 	for _, path := range paths {
 		if !strings.HasSuffix(path, ".md") {
 			continue
@@ -155,16 +171,19 @@ func (w tabKindWorld) fromFiles(t *testing.T, paths []string) map[string]string 
 			continue
 		}
 		parsed := markdown.Parse(domain.FileStat{Path: path, Kind: domain.KindNote}, raw)
-		if kind := w.choose.Choose(path, parsed.Type, parsed.Frontmatter); kind != "" {
-			out[path] = kind
-		}
+		heads[path] = frontmatter.Head{Type: parsed.Type, Values: parsed.Frontmatter}
+		contentTypes[path] = markdownTypes{}.GetContentType(path)
 	}
-	return out
+	return w.choose.ChooseMany(w.kinds.ListTabKinds(), contentTypes, nil, heads)
+}
+
+func (w tabKindWorld) newTabKinds() *file.ListTabKinds {
+	return file.NewListTabKinds(w.heads, w.choose, w.kinds, markdownTypes{}, nil)
 }
 
 func (w tabKindWorld) listTabKinds(t *testing.T, paths []string) map[string]string {
 	t.Helper()
-	kinds, err := indexnote.NewTabKinds(w.heads, w.choose).ListTabKinds(t.Context(), w.vault, paths)
+	kinds, err := w.newTabKinds().ListTabKinds(t.Context(), w.vault, paths)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +223,7 @@ func TestTheTabKindsOfIndexedNotesAreTheOnesTheirFilesGive(t *testing.T) {
 func TestTheTabKindsOfAFolderAreChosenWithoutReadingAFile(t *testing.T) {
 	w := newTabKindWorld(t, getTabKindNotes())
 	readers := countingReaders{VaultReaders: vaultreader.Readers{}, reads: w.reads, stats: w.stats}
-	folder := file.NewListFolder(file.NewGetFolderEntries(readers, w.db.NoteQueries()), indexnote.NewTabKinds(w.heads, w.choose))
+	folder := file.NewListFolder(file.NewGetFolderEntries(readers, w.db.NoteQueries()), w.newTabKinds())
 
 	listing, err := folder.Execute(t.Context(), w.vault, "")
 	if err != nil {
@@ -225,7 +244,7 @@ func TestANoteTheIndexDoesNotHoldYetHasNoTabKindAndIsNotRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	readers := countingReaders{VaultReaders: vaultreader.Readers{}, reads: w.reads, stats: w.stats}
-	folder := file.NewListFolder(file.NewGetFolderEntries(readers, w.db.NoteQueries()), indexnote.NewTabKinds(w.heads, w.choose))
+	folder := file.NewListFolder(file.NewGetFolderEntries(readers, w.db.NoteQueries()), w.newTabKinds())
 
 	listing, err := folder.Execute(t.Context(), w.vault, "")
 	if err != nil {
@@ -279,5 +298,48 @@ func TestPropertyConditionsUseTheIndexedProperties(t *testing.T) {
 	}
 	if got["folder/inner.md"] != "deck" {
 		t.Errorf("the deck opens in %q, want deck", got["folder/inner.md"])
+	}
+}
+
+func TestListTabKinds_HandlesEmptyInputsAndPropagatesHeadErrors(t *testing.T) {
+	w := newTabKindWorld(t, getTabKindNotes())
+
+	if kinds, err := file.NewListTabKinds(nil, w.choose, w.kinds, markdownTypes{}, nil).ListTabKinds(t.Context(), w.vault, []string{"deck.md"}); err != nil || len(kinds) != 0 {
+		t.Fatalf("nil heads = %v, %v", kinds, err)
+	}
+	if kinds, err := w.newTabKinds().ListTabKinds(t.Context(), w.vault, nil); err != nil || len(kinds) != 0 {
+		t.Fatalf("nil paths = %v, %v", kinds, err)
+	}
+	boom := errors.New("boom")
+	if _, err := file.NewListTabKinds(failingHeads{err: boom}, w.choose, w.kinds, markdownTypes{}, nil).ListTabKinds(t.Context(), w.vault, []string{"deck.md"}); !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want boom", err)
+	}
+}
+
+func TestListTabKinds_ReadsWhenConfigOnlyWhenAConditionUsesConfig(t *testing.T) {
+	w := newTabKindWorld(t, map[string]string{"talk.md": "# Talk\n"})
+	cfg := &countingConfig{
+		config: map[string]any{"org": map[string]any{"example": map[string]any{"viewer": map[string]any{"isOn": true}}}},
+	}
+
+	if _, err := file.NewListTabKinds(w.heads, w.choose, w.kinds, markdownTypes{}, cfg).ListTabKinds(t.Context(), w.vault, []string{"talk.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.calls.Load() != 0 {
+		t.Errorf("config read %d times without a config condition, want 0", cfg.calls.Load())
+	}
+
+	withConfig := shipped{
+		{PluginID: "org.example.viewer", TabKind: manifest.TabKind{Kind: "media", Title: "Media", When: "target.isNote && config.org.example.viewer.isOn == true", Rank: domain.RankDefault}},
+	}
+	got, err := file.NewListTabKinds(w.heads, w.choose, withConfig, markdownTypes{}, cfg).ListTabKinds(t.Context(), w.vault, []string{"talk.md"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["talk.md"] != "media" {
+		t.Errorf("kind = %q, want media", got["talk.md"])
+	}
+	if cfg.calls.Load() != 1 {
+		t.Errorf("config read %d times, want 1", cfg.calls.Load())
 	}
 }
