@@ -748,7 +748,7 @@ lint_comments: ## reject comments on fields and properties and doc comments on u
 
 
 .PHONY: check_typecheck
-check_typecheck: lib_ui_components_build ## typecheck every frontend package and plugin with vue-tsc
+check_typecheck: lib_workbench_build ## typecheck every frontend package and plugin with vue-tsc
 	$(MAKE) typecheck_packages
 
 # What check_typecheck does once the UI library is built, so the gate can build the library once.
@@ -761,12 +761,12 @@ typecheck_workspaces:
 
 .PHONY: typecheck_plugins
 typecheck_plugins:
-	printf '%s\n' plugins/*/ | xargs -P $(JOBS) -I{} sh -c 'if [ -f "{}package.json" ] && grep -q "\"typecheck\"" "{}package.json"; then cd "{}" && npm run typecheck; fi'
+	printf '%s\n' plugins/*/ | xargs -P $(JOBS) -I{} sh -c 'if [ -f "$$1/package.json" ] && grep -q "\"typecheck\"" "$$1/package.json"; then cd "$$1" && npm run typecheck; fi' _ {}
 
 # The generated code and the UI library are made first, because every part reads them; the parts are
 # independent and run $(JOBS) at a time.
 .PHONY: check_gate
-check_gate: lib_protocol_generate_check lib_ui_components_build ## run every architectural check and the quality gates on changed files
+check_gate: lib_protocol_generate_check lib_workbench_build ## run every architectural check and the quality gates on changed files
 	$(MAKE) -j $(JOBS) $(OUTPUT_SYNC) gate_parts
 
 .PHONY: gate_parts
@@ -784,7 +784,7 @@ gate_quality:
 gate: check_gate ## alias for check_gate
 
 .PHONY: check_all
-check_all: lib_ui_components_build ## run full architectural and quality suites across all modules
+check_all: lib_workbench_build ## run full architectural and quality suites across all modules
 	$(MAKE) -j $(JOBS) $(OUTPUT_SYNC) all_parts
 
 .PHONY: all_parts

@@ -22,6 +22,9 @@ on:
       code:
         type: boolean
         required: true
+      legal:
+        type: boolean
+        required: true
       references:
         type: boolean
         required: true
@@ -166,7 +169,7 @@ jobs:
 
   quality:
     name: Quality
-    if: inputs.narrative
+    if: inputs.narrative || inputs.legal
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -186,7 +189,12 @@ jobs:
       - uses: ./.github/actions/install-node-modules
 
       - name: Check narrative identifiers, test names, comments, documents and phrases
+        if: inputs.narrative
         run: make lint_narrative
+
+      - name: Check legal pages
+        if: inputs.legal
+        run: node tools/checks/run.mjs --only docs/legal-pages
 
       - name: Check duplication, unused code and directory size
         if: inputs.code

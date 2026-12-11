@@ -87,6 +87,10 @@ jobs:
         if: github.event_name != 'workflow_dispatch'
         run: npm run lint --prefix apps/landing
 
+      - name: Lint landing page styles
+        if: github.event_name != 'workflow_dispatch'
+        run: npx stylelint "apps/landing/src/**/*.{css,vue}"
+
       - name: Test the plugin registry and the plugin audit
         if: github.event_name != 'workflow_dispatch'
         run: |
