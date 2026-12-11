@@ -232,7 +232,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 ### fatal start report
 
 - Is: The message shown when Numen cannot start.
-- Texts: "Numen can't start", "Numen can't read its settings", "Numen can't open its index", "The settings file is not valid JSON.", "This file is not a Numen index." (apps/desktop/app/fatal_report.go).
+- Texts: "Numen can't start", "Numen can't read its settings", "Numen can't open its index", "The settings file is not valid JSON.", "This file is not a Numen index." (apps/desktop/internal/desktophost/fatal_report.go).
 
 ## Search and index
 

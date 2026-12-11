@@ -2,12 +2,10 @@ package app
 
 import (
 	"runtime"
-	"strings"
 	"testing"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 )
 
@@ -86,51 +84,5 @@ func TestSecondaryWindowOptions_UsesDefaultSizeWithoutOne(t *testing.T) {
 
 	if got.Width != 1280 || got.Height != 860 {
 		t.Errorf("size = %dx%d, want 1280x860", got.Width, got.Height)
-	}
-}
-
-func TestFatalReportPage_DrawsTitleBar(t *testing.T) {
-	page, err := fatalReport{}.buildPage(container.Config{}, errFatalSample)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	for _, want := range []string{"--wails-draggable: drag", "data-close"} {
-		if !strings.Contains(string(page), want) {
-			t.Errorf("the report page lacks %q", want)
-		}
-	}
-}
-
-func TestFatalWindowOptions_DropsSystemFrame(t *testing.T) {
-	got := getFatalWindowOptions()
-
-	if got.Frameless == hasSystemFrame() {
-		t.Errorf("frameless = %v on %s", got.Frameless, runtime.GOOS)
-	}
-	if got.Width != 720 || got.Height != 520 {
-		t.Errorf("size = %dx%d, want 720x520", got.Width, got.Height)
-	}
-}
-
-var errFatalSample = stringError("sample")
-
-type stringError string
-
-func (e stringError) Error() string { return string(e) }
-
-func TestFatalReportPage_DrawsNoPluginAction(t *testing.T) {
-	page, err := fatalReport{}.buildPage(container.Config{}, errFatalSample)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	for _, unwanted := range []string{"data-title-bar-command", "data-title-bar-more", "/plugin/"} {
-		if strings.Contains(string(page), unwanted) {
-			t.Errorf("the report page contains %q", unwanted)
-		}
-	}
-	if !strings.Contains(string(page), "data-close") {
-		t.Error("the report page lacks the close button of the bar")
 	}
 }

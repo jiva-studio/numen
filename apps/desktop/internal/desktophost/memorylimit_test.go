@@ -1,4 +1,4 @@
-package app
+package desktophost
 
 import (
 	"math"
@@ -24,7 +24,7 @@ func noEnv(string) (string, bool) { return "", false }
 func TestApplyMemoryLimit_SetsTheLimitInBytes(t *testing.T) {
 	for _, mb := range []int64{1, 1024} {
 		f := &fakeLimit{current: math.MaxInt64}
-		applyMemoryLimit(mb, f.setLimit, noEnv)
+		ApplyMemoryLimit(mb, f.setLimit, noEnv)
 		if len(f.set) != 1 || f.set[0] != mb<<20 {
 			t.Fatalf("set = %v, want one call of %d", f.set, mb<<20)
 		}
@@ -33,7 +33,7 @@ func TestApplyMemoryLimit_SetsTheLimitInBytes(t *testing.T) {
 
 func TestApplyMemoryLimit_KeepsAnExplicitEnvironmentLimit(t *testing.T) {
 	f := &fakeLimit{current: math.MaxInt64}
-	applyMemoryLimit(1024, f.setLimit, func(string) (string, bool) { return "2GiB", true })
+	ApplyMemoryLimit(1024, f.setLimit, func(string) (string, bool) { return "2GiB", true })
 	if len(f.set) != 0 {
 		t.Fatalf("set = %v, want none", f.set)
 	}
@@ -41,7 +41,7 @@ func TestApplyMemoryLimit_KeepsAnExplicitEnvironmentLimit(t *testing.T) {
 
 func TestApplyMemoryLimit_AppliesWhenTheEnvironmentLimitIsEmpty(t *testing.T) {
 	f := &fakeLimit{current: math.MaxInt64}
-	applyMemoryLimit(1024, f.setLimit, func(string) (string, bool) { return "", true })
+	ApplyMemoryLimit(1024, f.setLimit, func(string) (string, bool) { return "", true })
 	if len(f.set) != 1 {
 		t.Fatalf("set = %v, want one call", f.set)
 	}
@@ -49,7 +49,7 @@ func TestApplyMemoryLimit_AppliesWhenTheEnvironmentLimitIsEmpty(t *testing.T) {
 
 func TestApplyMemoryLimit_DoesNothingWhenMemoryIsUnknown(t *testing.T) {
 	f := &fakeLimit{current: math.MaxInt64}
-	applyMemoryLimit(0, f.setLimit, noEnv)
+	ApplyMemoryLimit(0, f.setLimit, noEnv)
 	if len(f.set) != 0 {
 		t.Fatalf("set = %v, want none", f.set)
 	}
@@ -57,7 +57,7 @@ func TestApplyMemoryLimit_DoesNothingWhenMemoryIsUnknown(t *testing.T) {
 
 func TestApplyMemoryLimit_KeepsALowerExistingLimit(t *testing.T) {
 	f := &fakeLimit{current: 256 << 20}
-	applyMemoryLimit(1024, f.setLimit, noEnv)
+	ApplyMemoryLimit(1024, f.setLimit, noEnv)
 	if len(f.set) != 0 || f.current != 256<<20 {
 		t.Fatalf("set = %v, current = %d, want the existing limit kept", f.set, f.current)
 	}

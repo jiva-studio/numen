@@ -2,13 +2,8 @@
 
 package app
 
-import (
-	"testing"
-
-	"github.com/jiva-studio/numen/libs/core/kernel/container"
-)
+import "testing"
 
 func TestWebkitOtherStubs(t *testing.T) {
-	applyWebviewEnvironment(container.Config{})
 	enableMediaCapture(nil)
 }

@@ -1,9 +1,10 @@
-package app
+package desktophost
 
 import "github.com/wailsapp/wails/v3/pkg/application"
 
-func makeApplicationMenu(goos string) *application.Menu {
-	// Empty everywhere but on macOS, where the system needs a menu for Cmd+C, Cmd+V and Cmd+Q.
+// NewApplicationMenu returns the application menu for goos.
+// On macOS it includes the app and Edit menus required for Cmd+C, Cmd+V and Cmd+Q.
+func NewApplicationMenu(appName, goos string) *application.Menu {
 	menu := application.NewMenu()
 	if goos != "darwin" {
 		return menu

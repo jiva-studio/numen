@@ -11,6 +11,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/events"
 
+	"github.com/jiva-studio/numen/apps/desktop/internal/desktophost"
 	"github.com/jiva-studio/numen/apps/desktop/internal/platform"
 	"github.com/jiva-studio/numen/apps/desktop/internal/shutdown"
 	"github.com/jiva-studio/numen/apps/desktop/internal/windowframe"
@@ -186,8 +187,8 @@ func TestApplicationAndWindows(t *testing.T) {
 	}
 
 	for _, goos := range []string{"darwin", "linux"} {
-		if menu := makeApplicationMenu(goos); menu == nil {
-			t.Fatalf("makeApplicationMenu(%q) returned nil", goos)
+		if menu := desktophost.NewApplicationMenu(appName, goos); menu == nil {
+			t.Fatalf("NewApplicationMenu(%q, %q) returned nil", appName, goos)
 		}
 	}
 

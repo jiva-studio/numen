@@ -1,4 +1,4 @@
-package app
+package desktophost
 
 import (
 	"slices"
@@ -7,11 +7,13 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
+const testAppName = "numen"
+
 func makeMacMenu(t *testing.T) *application.Menu {
 	// The role constructors read the application name, so the application exists first.
 	t.Helper()
-	application.New(application.Options{Name: appName})
-	return makeApplicationMenu("darwin")
+	application.New(application.Options{Name: testAppName})
+	return NewApplicationMenu(testAppName, "darwin")
 }
 
 func getKey(accelerator string) string {
@@ -84,7 +86,7 @@ func TestApplicationMenu_OnMacOSHasTheAppAndEditMenusOnly(t *testing.T) {
 	for _, item := range listItems(menu) {
 		labels = append(labels, item.Label())
 	}
-	if want := []string{appName, "Edit"}; !slices.Equal(labels, want) {
+	if want := []string{testAppName, "Edit"}; !slices.Equal(labels, want) {
 		t.Fatalf("menu bar = %q, want %q", labels, want)
 	}
 }
@@ -166,11 +168,25 @@ func TestApplicationMenu_OnMacOSHasOnlyTheSystemKeys(t *testing.T) {
 	}
 }
 
+func TestApplicationMenu_OnMacOSUsesGivenAppName(t *testing.T) {
+	const name = "numen-flashcards"
+	application.New(application.Options{Name: name})
+	menu := NewApplicationMenu(name, "darwin")
+
+	var labels []string
+	for _, item := range listItems(menu) {
+		labels = append(labels, item.Label())
+	}
+	if want := []string{name, "Edit"}; !slices.Equal(labels, want) {
+		t.Fatalf("menu bar = %q, want %q", labels, want)
+	}
+}
+
 func TestApplicationMenu_IsEmptyOffMacOS(t *testing.T) {
-	application.New(application.Options{Name: appName})
+	application.New(application.Options{Name: testAppName})
 	for _, goos := range []string{"linux", "windows"} {
 		t.Run(goos, func(t *testing.T) {
-			if item := makeApplicationMenu(goos).ItemAt(0); item != nil {
+			if item := NewApplicationMenu(testAppName, goos).ItemAt(0); item != nil {
 				t.Errorf("menu on %s has %q", goos, item.Label())
 			}
 		})

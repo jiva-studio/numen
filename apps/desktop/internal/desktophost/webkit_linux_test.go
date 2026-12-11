@@ -1,6 +1,6 @@
 //go:build linux
 
-package app
+package desktophost
 
 import (
 	"os"
@@ -31,7 +31,7 @@ func runWithSettings(t *testing.T, content string, external *string) (string, bo
 	} else {
 		t.Setenv(dmabufEnv, *external)
 	}
-	applyWebviewEnvironment(container.Config{})
+	ApplyWebviewEnvironment(container.Config{}, "numen")
 	return os.LookupEnv(dmabufEnv)
 }
 
@@ -90,7 +90,7 @@ func runWithRegistry(t *testing.T, content string) (string, bool) {
 			t.Fatal(err)
 		}
 	}
-	applyWebviewEnvironment(container.Config{Paths: container.Paths{RegistryPath: filepath.Join(dir, "registry.json")}})
+	ApplyWebviewEnvironment(container.Config{Paths: container.Paths{RegistryPath: filepath.Join(dir, "registry.json")}}, "numen")
 	return os.LookupEnv(dmabufEnv)
 }
 
