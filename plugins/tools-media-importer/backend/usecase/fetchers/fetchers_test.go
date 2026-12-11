@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/ytdlpjson"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download/downloadtest"
 )
 
 const videoAddress = "https://www.youtube.com/watch?v=tidalmill01"
@@ -89,7 +90,7 @@ func newHolder(isMock bool) *Holder {
 	tools := download.Tools{Runner: process.Runner{}, Files: tempfiles.Files{}, Paths: tempfiles.Files{}, Web: webpage.New(), Output: ytdlpjson.Output{}}
 	return New(func(programs fetch.Config) ports.Fetcher {
 		if isMock {
-			return download.NewMock(tools.Web)
+			return downloadtest.NewMock(tools.Web)
 		}
 		return download.Open(tools, programs)
 	})

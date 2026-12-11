@@ -27,7 +27,8 @@ type switchUse struct {
 }
 
 func isMockName(name string) bool {
-	return strings.HasPrefix(name, "Mock") || strings.HasPrefix(name, "IsMock")
+	return strings.HasPrefix(name, "Mock") || strings.HasPrefix(name, "IsMock") ||
+		strings.HasPrefix(name, "mock") || strings.HasPrefix(name, "isMock")
 }
 
 func getSwitchName(pkg *packages.Package, node ast.Node) string {
@@ -93,9 +94,9 @@ func checkShippedCodeHasNoTestSwitch(t *testing.T, root string, workspacePkgs []
 	}
 }
 
-// Check fails, in the apps, libs and plugins and not in tools, on a string literal that holds NUMEN_TEST_ and on a declared name that starts with Mock or IsMock in a
-// non-test, non-generated Go file that is built without the numen_debug tag, outside a testsupport folder and a folder
-// whose name ends in test.
+// Check fails, in the apps, libs and plugins and not in tools, on a string literal that holds NUMEN_TEST_ and on a
+// declared name that starts with Mock, IsMock, mock or isMock in a non-test, non-generated Go file that is built
+// without the numen_debug tag, outside a testsupport folder and a folder whose name ends in test.
 func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	var all [][]*packages.Package

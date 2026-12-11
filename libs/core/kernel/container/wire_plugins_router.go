@@ -123,7 +123,7 @@ func getPluginNames(resolver pluginResolver) func(pluginID string) string {
 func newDependencyRegistry(
 	clock machineport.Clock, observe func(manifest.DependencyRequirement, plugindomain.DependencyStatus), runMode, defaultDir string,
 ) supervision.Dependencies {
-	if registry, isMock := newMockRegistry(runMode, observe); isMock {
+	if registry, ok := newMockRegistry(runMode, observe); ok {
 		return registry
 	}
 	return provision.NewObservedRegistry(observe, provision.NewFileProvisioner(getModelsConfig(clock, defaultDir)))

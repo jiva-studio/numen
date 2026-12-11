@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 // PluginCaches keeps what a plugin worked out for a vault, one file to a plugin, a name and a vault,
@@ -69,9 +70,13 @@ func (c *PluginCaches) Write(
 
 func (c *PluginCaches) getFiles(pluginID, name string) (*VaultFiles, error) {
 	for _, part := range []string{pluginID, name} {
-		if part == "" || strings.ContainsAny(part, `/\`) || strings.HasPrefix(part, ".") || strings.Contains(part, "..") {
+		if part == "" || strings.ContainsAny(part, `/\`) || strings.HasPrefix(part, ".") || !pathscope.IsBaseName(part) {
 			return nil, fmt.Errorf("%q is not a name a cache is kept under", part)
 		}
 	}
-	return NewVaultFiles(filepath.Join(c.dir, pluginID, name)), nil
+	dir := filepath.Join(c.dir, pluginID, name)
+	if !pathscope.IsBelow(c.dir, dir) {
+		return nil, fmt.Errorf("%q is not a name a cache is kept under", name)
+	}
+	return NewVaultFiles(dir), nil
 }

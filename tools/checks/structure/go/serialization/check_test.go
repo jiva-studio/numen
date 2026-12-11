@@ -41,6 +41,7 @@ func TestSerializationRule_RejectsFormatImportsAndTagsInCoreAndPluginLayers(t *t
 		"plugins/todos/backend/ports/store/store.go":             plantedFile("store", "gopkg.in/yaml.v3", "Row", "ID", `validate:"required"`),
 		"plugins/todos/backend/ports/store/sqlstore/sqlstore.go": plantedFile("sqlstore", "", "Row", "ID", `sql:"id"`),
 		"plugins/todos/backend/usecase/add/add.go":               plantedFile("add", "github.com/pelletier/go-toml", "Input", "Text", `xml:"text"`),
+		"plugins/todos/backend/usecase/add/nested.go":            "package add\n\ntype Config struct {\n\tTitle string `toml:\"title\"`\n\tMeta struct {\n\t\tAuthor string `json:\"author\"`\n\t}\n}\n\nfunc parse() {\n\tvar inline struct {\n\t\tKey string `toml:\"key\"`\n\t}\n\t_ = inline\n}\n",
 		"plugins/todos/backend/usecase/add/add_test.go":          plantedFile("add", "encoding/json", "fixture", "Name", `json:"name"`),
 		"plugins/todos/backend/wire/todoswire/wire.go":           plantedFile("todoswire", "encoding/json", "Request", "Text", `json:"text"`),
 	})
@@ -64,13 +65,16 @@ func TestSerializationRule_RejectsFormatImportsAndTagsInCoreAndPluginLayers(t *t
 		at("plugins/todos/backend/ports/store/store.go") + " imports gopkg.in/yaml.v3: inner layers do not parse wire or storage formats",
 		at("plugins/todos/backend/usecase/add/add.go") + " Input.Text has serialization tag `xml:\"text\"`: format tags belong on adapter DTOs",
 		at("plugins/todos/backend/usecase/add/add.go") + " imports github.com/pelletier/go-toml: inner layers do not parse wire or storage formats",
+		at("plugins/todos/backend/usecase/add/nested.go") + " Config.Title has serialization tag `toml:\"title\"`: format tags belong on adapter DTOs",
+		at("plugins/todos/backend/usecase/add/nested.go") + " <struct>.Author has serialization tag `json:\"author\"`: format tags belong on adapter DTOs",
+		at("plugins/todos/backend/usecase/add/nested.go") + " <struct>.Key has serialization tag `toml:\"key\"`: format tags belong on adapter DTOs",
 	}
 	slices.Sort(want)
 	if !slices.Equal(wrong, want) {
 		t.Errorf("the rule rejects %v, want %v", wrong, want)
 	}
-	if read != 6 {
-		t.Errorf("%d files read, want 6", read)
+	if read != 7 {
+		t.Errorf("%d files read, want 7", read)
 	}
 }
 

@@ -41,7 +41,7 @@ func TestMutationDirectiveRule_RejectsMissingReasons(t *testing.T) {
 
 // The count of the directives when the ceiling was set. It only falls: a change that adds a directive fails until the
 // code it covers is tested instead.
-const mutationDirectiveCeiling = 763
+const mutationDirectiveCeiling = 737
 
 func TestMutationDirectiveRule_RejectsMoreDirectivesThanTheCeiling(t *testing.T) {
 	root, err := filepath.Abs(load.RepoRootDir)

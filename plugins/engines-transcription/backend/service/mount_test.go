@@ -15,8 +15,13 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/hostclient"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/feed"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/model"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/transcribe"
 )
+
+type closingModel struct{ model.Model }
+
+func (closingModel) Close() error { return nil }
 
 func TestAppHandleEventAndMount(t *testing.T) {
 	app := NewApp()
@@ -82,7 +87,7 @@ func TestNewOpenerNonMockErrorAndActiveTranscriberClose(t *testing.T) {
 
 	released := false
 	active := activeTranscriber{
-		Model:   engine.NewMockTranscriber(),
+		Model:   closingModel{},
 		release: func() { released = true },
 	}
 	if err := active.Close(); err != nil {

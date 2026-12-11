@@ -21,7 +21,12 @@ type Downloader struct {
 // article.
 func New(c fetch.Config, runner Runner, files Files, paths Paths, web Web, output Output) *Downloader {
 	reader, copies := newYtDLP(c, runner, files, paths, output)
-	return &Downloader{providers: []Provider{reader, NewPages(web)}, players: []Player{copies}}
+	return NewFromProviders([]Provider{reader, NewPages(web)}, []Player{copies})
+}
+
+// NewFromProviders constructs a downloader from the given providers and players.
+func NewFromProviders(providers []Provider, players []Player) *Downloader {
+	return &Downloader{providers: providers, players: players}
 }
 
 // CanHandle reports whether any provider handles the address.

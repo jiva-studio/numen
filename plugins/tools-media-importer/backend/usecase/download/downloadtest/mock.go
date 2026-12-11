@@ -1,4 +1,5 @@
-package download
+// Package downloadtest provides a synthetic video downloader for tests and debug runs.
+package downloadtest
 
 import (
 	"context"
@@ -6,7 +7,10 @@ import (
 	"io"
 
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download"
 )
+
+const producerCaptions = "captions"
 
 // mockVideo replaces yt-dlp on the video sites: it publishes the captions of a short
 // clip and copies a clip of silent audio written here, and makes no network request.
@@ -14,8 +18,11 @@ type mockVideo struct{}
 
 // NewMock is a downloader that answers a video site with the mock and reads every other page as
 // itself.
-func NewMock(web Web) *Downloader {
-	return &Downloader{providers: []Provider{mockVideo{}, NewPages(web)}, players: []Player{mockVideo{}}}
+func NewMock(web download.Web) *download.Downloader {
+	return download.NewFromProviders(
+		[]download.Provider{mockVideo{}, download.NewPages(web)},
+		[]download.Player{mockVideo{}},
+	)
 }
 
 // mockSeconds is how long the clip runs.
@@ -29,7 +36,7 @@ func getMockCues() []fetch.Cue {
 	}
 }
 
-func (mockVideo) CanHandle(address string) bool { return isVideoSite(address) }
+func (mockVideo) CanHandle(address string) bool { return download.IsVideoSite(address) }
 
 func (mockVideo) GetDownloadModel(context.Context, string) fetch.Model {
 	return fetch.Model{Tool: "mock", Version: "", Producer: producerCaptions}

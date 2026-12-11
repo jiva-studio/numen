@@ -13,8 +13,9 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-// The rule rejects a mock switch in a file built without the tag: the text NUMEN_TEST_ and a declared name Mock or IsMock,
-// found by the declaration, so a field, a method and a constant are found too.
+// The rule rejects a mock switch in a file built without the tag: the text NUMEN_TEST_ and a declared name starting
+// with Mock, IsMock, mock or isMock, found by the declaration, so a field, a method, an unexported type and a constant
+// are found too.
 func TestTestSwitchRule_RejectsAMockSwitchBuiltWithoutTheDebugTag(t *testing.T) {
 	dir := writeFixture(t, map[string]string{
 		"plugins/ocr/backend/engine/engine.go": `package engine
@@ -28,6 +29,10 @@ type MockRecognizer struct{ MockMode bool }
 func (MockRecognizer) MockRun() bool { return os.Getenv("NUMEN_TEST_MOCK") != "" }
 
 func IsMockRun() bool { return true }
+
+type mockRecognizer struct{}
+
+func isMockEnabled() bool { return false }
 `,
 		"plugins/ocr/backend/engine/engine_off.go": `//go:build !numen_debug
 
@@ -43,6 +48,8 @@ func IsMockOff() bool { return false }
 	}
 	want := []string{
 		"plugins/ocr/backend/engine/engine.go:11 the name IsMockRun",
+		"plugins/ocr/backend/engine/engine.go:13 the name mockRecognizer",
+		"plugins/ocr/backend/engine/engine.go:15 the name isMockEnabled",
 		"plugins/ocr/backend/engine/engine.go:5 the name MockText",
 		"plugins/ocr/backend/engine/engine.go:7 the name MockMode",
 		"plugins/ocr/backend/engine/engine.go:7 the name MockRecognizer",
@@ -64,9 +71,9 @@ func TestTestSwitchRule_AcceptsTheTagTestsAndOrdinaryNames(t *testing.T) {
 	dir := writeFixture(t, map[string]string{
 		"plugins/ocr/backend/engine/engine.go": `package engine
 
-type mockRecognizer struct{}
+type engineState struct{}
 
-func NewMock() mockRecognizer { return mockRecognizer{} }
+func NewMock() engineState { return engineState{} }
 
 func Remock() bool { return false }
 `,
