@@ -75,13 +75,15 @@ const FAQ = [
   <SiteFooter product="sync" />
 
   <script>
+    import { PUBLIC_PADDLE_CLIENT_TOKEN, PUBLIC_PADDLE_ENVIRONMENT, PUBLIC_SYNC_SERVER_URL } from 'astro:env/client'
     import { initSiteControls } from '../scripts/site-controls'
     import { initReleaseLinks } from '../scripts/release-links'
+    import { loadPaddle } from '../scripts/paddle'
     import { initPricing } from '../scripts/pricing'
     import { initPromoLightbox } from '../scripts/promo-lightbox'
 
     initSiteControls()
-    initPricing()
+    initPricing({ paddle: loadPaddle(PUBLIC_PADDLE_ENVIRONMENT, PUBLIC_PADDLE_CLIENT_TOKEN), serverUrl: PUBLIC_SYNC_SERVER_URL })
     initPromoLightbox()
     await initReleaseLinks()
   </script>

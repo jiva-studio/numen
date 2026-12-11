@@ -70,6 +70,8 @@ export const WORDS = {
     'Bought Numen Sync on the website? Enter the license key shown after the payment to link the subscription to your identity.',
   aboutKeys: 'About license keys',
   keyDocsUrl: 'https://docs.numen.md/subscribe-sync/',
+  lostKey: 'Lost your key?',
+  lostKeyUrl: 'https://numen.md/sync/key',
   keyPlaceholder: 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX',
   unlinkKey: 'Unlink key',
   unlinkKeyQuestion: 'Unlink the key?',

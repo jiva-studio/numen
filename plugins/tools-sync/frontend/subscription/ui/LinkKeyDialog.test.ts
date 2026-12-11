@@ -103,14 +103,18 @@ describe('LinkKeyDialog', () => {
     expect(getField().getAttribute('aria-invalid')).toBe('true')
   })
 
-  it('emits open-docs from About license keys and cancel from the close button', async () => {
+  it('opens the page about keys, the lost key page and cancels from the close button', async () => {
     const wrapper = open()
 
     getButton('About license keys').click()
+    getButton('Lost your key?').click()
     getButton('Close').click()
     await flushPromises()
 
-    expect(wrapper.emitted('open-docs')).toHaveLength(1)
+    expect(wrapper.emitted('open-page')).toStrictEqual([
+      ['https://docs.numen.md/subscribe-sync/'],
+      ['https://numen.md/sync/key'],
+    ])
     expect(wrapper.emitted('cancel')).toHaveLength(1)
     expect(wrapper.emitted('link')).toBeUndefined()
   })

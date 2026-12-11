@@ -74,8 +74,8 @@ services:
       - -listen=0.0.0.0:${NUMEN_SYNC_PORT_PAYMENT:-8788}
       - -public-url=http://127.0.0.1:${NUMEN_SYNC_PORT_PAYMENT:-8788}
       - -control=0.0.0.0:8789
-      - -webhook-target=http://127.0.0.1:8787/webhooks/creem
-      - -webhook-secret=whsec_numen_dev_standin_secret
+      - -webhook-target=http://127.0.0.1:8787/webhooks/paddle
+      - -webhook-secret=pdl_ntfset_numen_dev_standin_secret
     # The server and the stand control share this container's network, so their ports are published here too. The stand-in is at 127.0.0.1 for the server, which the real client
     # accepts for a payment page over plain http, so no host name needs an entry in /etc/hosts.
     ports:
@@ -104,9 +104,10 @@ services:
       NUMEN_SYNC_BUCKET_SECRET_ACCESS_KEY: numendevsecret
       NUMEN_SYNC_HEALTH_TOKEN: numen-dev-health-token
       NUMEN_SYNC_PAYMENT_API_URL: http://127.0.0.1:${NUMEN_SYNC_PORT_PAYMENT:-8788}
-      NUMEN_SYNC_PAYMENT_API_KEY: creem_test_standin
-      NUMEN_SYNC_PAYMENT_WEBHOOK_SECRET: whsec_numen_dev_standin_secret
-      NUMEN_SYNC_PAYMENT_MODE: test
+      NUMEN_SYNC_PAYMENT_ENVIRONMENT: sandbox
+      NUMEN_SYNC_PAYMENT_API_KEY: pdl_sdbx_apikey_standin
+      NUMEN_SYNC_PAYMENT_PORTAL_URL: https://sandbox-customer-portal.paddle.com/cpl_standin
+      NUMEN_SYNC_PAYMENT_WEBHOOK_SECRET: pdl_ntfset_numen_dev_standin_secret
       NUMEN_SYNC_PAYMENT_PLANS_INTERVAL: 5s
       NUMEN_SYNC_LIMIT_SIGN_IN_SOURCE_PER_MINUTE: "100000"
       NUMEN_SYNC_LIMIT_ACCOUNTS_NEW_SOURCE_PER_HOUR: "100000"

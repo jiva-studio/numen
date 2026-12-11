@@ -75,7 +75,7 @@ describe('SubscribeStart', () => {
     expect(findDialog()).toBeNull()
   })
 
-  it('opens the key dialog from I have a key and emits link-key and open-docs from it', async () => {
+  it('opens the key dialog from I have a key and emits link-key and open-page from it', async () => {
     const wrapper = render()
 
     await clickLink(wrapper, 'I have a key')
@@ -84,7 +84,7 @@ describe('SubscribeStart', () => {
     await clickDialogButton('About license keys')
 
     expect(wrapper.emitted('link-key')).toHaveLength(1)
-    expect(wrapper.emitted('open-docs')).toHaveLength(1)
+    expect(wrapper.emitted('open-page')).toStrictEqual([['https://docs.numen.md/subscribe-sync/']])
   })
 
   it('offers only the link it is allowed', () => {

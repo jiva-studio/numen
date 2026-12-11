@@ -97,9 +97,9 @@ jobs:
           node --test tools/plugin-registry/*.test.mjs tools/plugin-audit/*.test.mjs apps/landing/tools/plugin-registry.test.mjs apps/landing/tools/audit-view.test.mjs
           (cd tools/plugin-registry/gosource && go test ./...)
 
-      - name: Test the status page and the blog
+      - name: Test the status page, the blog and the Numen Sync checkout
         if: github.event_name != 'workflow_dispatch'
-        run: node --test apps/landing/tools/status-page.test.mjs apps/landing/tools/blog-feed.test.mjs apps/landing/tools/rehype-svg-refs.test.mjs
+        run: node --test apps/landing/tools/status-page.test.mjs apps/landing/tools/blog-feed.test.mjs apps/landing/tools/rehype-svg-refs.test.mjs apps/landing/tools/sync-billing.test.mjs
 
       # Astro keeps the images it has resized here, keyed by their content.
       - name: Restore the image cache
@@ -109,10 +109,14 @@ jobs:
           key: landing-astro-${{ github.run_id }}
           restore-keys: landing-astro-
 
+      # The Paddle environment, its client token and the sync server have no defaults: the build fails without them.
       - name: Build landing page
         env:
           PUBLIC_NUMEN_DOWNLOADS_BASE: ${{ vars.PUBLIC_NUMEN_DOWNLOADS_BASE }}
           PUBLIC_NUMEN_STATUS_FEED: ${{ vars.PUBLIC_NUMEN_STATUS_FEED }}
+          PUBLIC_PADDLE_ENVIRONMENT: ${{ vars.PUBLIC_PADDLE_ENVIRONMENT }}
+          PUBLIC_PADDLE_CLIENT_TOKEN: ${{ vars.PUBLIC_PADDLE_CLIENT_TOKEN }}
+          PUBLIC_SYNC_SERVER_URL: ${{ vars.PUBLIC_SYNC_SERVER_URL }}
         run: npm run build --prefix apps/landing
 
       - name: Save the image cache

@@ -1,60 +1,50 @@
 ---
 /** The Numen Sync plans, which differ only in storage, and what every plan includes. */
+import { PUBLIC_PADDLE_CLIENT_TOKEN, PUBLIC_PADDLE_ENVIRONMENT } from 'astro:env/client'
 import { DOCS } from './site'
+import { checkClientToken, getPlanPrices, type PlanId } from './sync-prices'
 
-const CREEM_MODE: 'live' | 'test' = 'test'
-const CREEM_PRODUCT_URL = {
-  live: 'https://www.creem.io/product/',
-  test: 'https://creem.io/test/product/',
-}
+checkClientToken(PUBLIC_PADDLE_ENVIRONMENT, PUBLIC_PADDLE_CLIENT_TOKEN)
 
-const PRODUCTS = [
+const PRODUCTS: {
+  id: PlanId
+  gigabytes: number
+  monthly: string
+  yearly: string
+  key: string
+  fits: string
+  isPicked: boolean
+}[] = [
   {
     id: 'gb10',
     gigabytes: 10,
-    monthly: 5,
-    yearly: 4,
+    monthly: '$5',
+    yearly: '$48',
     key: 'plan_fits_basic',
     fits: '≈ 1,000 PDF books or 170 hours of lectures',
     isPicked: false,
-    products: {
-      live: { monthly: 'prod_5O3Pn3f3ST5c1R078U4RLg', yearly: 'prod_25AMZhgaBKotB09aAFu6yG' },
-      test: { monthly: 'prod_3Bk6TjDN7NFr5kAFGip7lp', yearly: 'prod_UkgeNp5DYUzdNr3PB8su6' },
-    },
   },
   {
     id: 'gb100',
     gigabytes: 100,
-    monthly: 10,
-    yearly: 8,
+    monthly: '$10',
+    yearly: '$96',
     key: 'plan_fits_plus',
     fits: '≈ 10,000 PDF books or 1,700 hours of lectures',
     isPicked: true,
-    products: {
-      live: { monthly: 'prod_4ANQkNHZcNPFHtspOSoL7N', yearly: 'prod_ovkHzd6oRE8Gr6oFJAOX1' },
-      test: { monthly: 'prod_5Z1gxrRSU62Wk8ewWNAhTT', yearly: 'prod_wzOHTxIwg01MisS8hOWHK' },
-    },
   },
   {
     id: 'gb250',
     gigabytes: 250,
-    monthly: 15,
-    yearly: 12,
+    monthly: '$15',
+    yearly: '$144',
     key: 'plan_fits_pro',
     fits: '≈ 25,000 PDF books or 4,300 hours of lectures',
     isPicked: false,
-    products: {
-      live: { monthly: 'prod_zdKQmILzilwMhTRu8C7c', yearly: 'prod_4LGQbAYERrQxI7lkN0Odn8' },
-      test: { monthly: 'prod_1cThPWzdBvQizbGI2MaETM', yearly: 'prod_7I7owbwovVjrMCqunhomW3' },
-    },
   },
 ]
 
-const PLANS = PRODUCTS.map(({ products, ...plan }) => ({
-  ...plan,
-  checkoutMonthly: CREEM_PRODUCT_URL[CREEM_MODE] + products[CREEM_MODE].monthly,
-  checkoutYearly: CREEM_PRODUCT_URL[CREEM_MODE] + products[CREEM_MODE].yearly,
-}))
+const PLANS = PRODUCTS.map((plan) => ({ ...plan, prices: getPlanPrices(PUBLIC_PADDLE_ENVIRONMENT, plan.id) }))
 
 const INCLUDED = [
   { title: 'End-to-end encrypted', text: 'Vault files are encrypted on your device before upload.' },
@@ -99,11 +89,10 @@ const INCLUDED = [
                 name="plan"
                 value={plan.id}
                 checked={plan.isPicked}
-                data-price-monthly={`$${plan.monthly}`}
-                data-price-yearly={`$${plan.yearly}`}
-                data-billed-yearly={`$${plan.yearly * 12}`}
-                data-checkout-monthly={plan.checkoutMonthly}
-                data-checkout-yearly={plan.checkoutYearly}
+                data-monthly-price={plan.monthly}
+                data-yearly-price={plan.yearly}
+                data-monthly-price-id={plan.prices.monthly}
+                data-yearly-price-id={plan.prices.yearly}
               />
               <span class="pricing__main">
                 <span class="pricing__size">
@@ -114,8 +103,8 @@ const INCLUDED = [
               </span>
               <span class="pricing__side">
                 <span class="pricing__price">
-                  <b data-price>{`$${plan.monthly}`}</b>
-                  <span>/ month</span>
+                  <b data-price>{plan.monthly}</b>
+                  <span data-unit>/ month</span>
                 </span>
                 <small class="pricing__billed" data-billed>billed monthly</small>
               </span>
@@ -152,13 +141,14 @@ const INCLUDED = [
                 <span>Choose your plan in the app</span>
               </span>
             </a>
-            <a class="button pricing__subscribe" href={PLANS.find((plan) => plan.isPicked)?.checkoutMonthly}>
+            <button class="button pricing__subscribe" type="button">
               <span class="pricing__buy-text">
                 <b>Subscribe</b>
                 <span>Enter the key in the app</span>
               </span>
-            </a>
+            </button>
           </div>
+          <p class="pricing__error" role="alert" data-pricing-error hidden></p>
         </div>
       </div>
     </div>

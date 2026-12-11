@@ -28,6 +28,26 @@ story declares a screenshot, which Storybooks must be built first, and how
 
 Change what is in the picture by changing the story, not by editing the file.
 
+## The Numen Sync checkout
+
+`/sync` loads Paddle.js on every visit: the default payment link of the Paddle
+account is `https://numen.md/sync`, and Paddle.js opens the checkout of the
+`_ptxn` transaction a purchase in the app sends there. Subscribe asks the sync
+server for a transaction (`POST /billing/checkout`) and opens its checkout;
+`/sync/key` asks it for a new license key (`POST /billing/key/recover`).
+
+The build needs three variables and has no default for any of them:
+
+```
+PUBLIC_PADDLE_ENVIRONMENT=sandbox        # or production
+PUBLIC_PADDLE_CLIENT_TOKEN=test_...      # live_... in production
+PUBLIC_SYNC_SERVER_URL=https://sync.numen.md
+```
+
+The price ids of each plan and period are in
+`src/components/page/sync-prices.ts`, one set per environment. In CI the
+variables are repository variables of the same names.
+
 ## The plugin catalog
 
 `/plugins` and `/plugins/<id>` are built from the plugin registry

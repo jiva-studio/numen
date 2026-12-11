@@ -906,6 +906,14 @@ describe('SubscriptionCard license key', () => {
     expect(openExternal).toHaveBeenCalledExactlyOnceWith('https://docs.numen.md/subscribe-sync/')
   })
 
+  it('opens the lost key page of the site from the key dialog', async () => {
+    const { wrapper, openExternal } = await render(createResponse({ phase: 'none' }))
+
+    await clickIn(await openKeyDialog(wrapper), 'Lost your key?')
+
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith('https://numen.md/sync/key')
+  })
+
   it('links a key from I have a key after the subscription ended', async () => {
     const { wrapper, client } = await render(ENDED)
 

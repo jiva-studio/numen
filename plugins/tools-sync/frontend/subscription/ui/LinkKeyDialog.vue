@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Where the license key comes from, the field for it, a link to the page of the documentation about keys, and the
- * button to link it. A problem with the key is named under the field.
+ * Where the license key comes from, the field for it, links to the page of the documentation about keys and to the
+ * lost key page of the site, and the button to link it. A problem with the key is named under the field.
  */
 import { ExternalLink } from '@lucide/vue'
 import { Button, Dialog } from '@numen/ui'
@@ -13,7 +13,7 @@ const typed = defineModel<string>({ required: true })
 
 const emit = defineEmits<{
   (event: 'link'): void
-  (event: 'open-docs'): void
+  (event: 'open-page', url: string): void
   (event: 'cancel'): void
 }>()
 
@@ -50,8 +50,16 @@ function onSubmit(): void {
       <p v-if="problem !== ''" role="alert" class="subscription__problem">{{ problem }}</p>
     </div>
     <template #actions>
-      <button type="button" class="key-docs" @click="emit('open-docs')">
+      <button type="button" class="key-docs" @click="emit('open-page', words.keyDocsUrl)">
         {{ words.aboutKeys }}
+        <ExternalLink :size="12" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        class="key-docs key-docs--last"
+        @click="emit('open-page', words.lostKeyUrl)"
+      >
+        {{ words.lostKey }}
         <ExternalLink :size="12" aria-hidden="true" />
       </button>
       <Button type="submit" :disabled="isLinking || typed.trim() === ''">
@@ -71,7 +79,6 @@ function onSubmit(): void {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  margin-inline-end: auto;
   padding: 0;
   border: 0;
   background: none;
@@ -79,6 +86,10 @@ function onSubmit(): void {
   font: inherit;
   font-weight: var(--numen-weight-medium);
   cursor: pointer;
+}
+
+.key-docs--last {
+  margin-inline-end: auto;
 }
 
 .key-docs:hover {

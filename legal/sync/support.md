@@ -57,7 +57,9 @@ updated: 11 December 2026
 
 ## 7. Lost key
 
-**7.1** Write to [{{seller.email}}](mailto:{{seller.email}}) with the Paddle transaction ID or the email address used for the payment.
+**7.1** Get a new key on the [lost key page](/sync/key) with the Paddle transaction ID from the receipt. Every earlier key of the Subscription stops working. A Subscription already linked to an Identity needs no key.
+
+**7.2** If that does not work, write to [{{seller.email}}](mailto:{{seller.email}}) with the Paddle transaction ID or the email address used for the payment.
 
 ## 8. This key is already used by another identity
 
