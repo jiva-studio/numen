@@ -12,7 +12,14 @@ import {
   type CallFailure,
 } from '@numen/protocol'
 import type { RowOption } from '../connections'
-import { asFailure, asValue, type Failure, type Result } from '@numen/result'
+import {
+  asFailure,
+  asValue,
+  formatErrorCodeMessage,
+  ReportedError,
+  type Failure,
+  type Result,
+} from '@numen/result'
 
 /** The calls of ConnectionCallService. */
 export type ConnectionCallRpc = Pick<
@@ -241,7 +248,10 @@ export const createConnectionCallClient = (rpc: ConnectionCallRpc): ConnectionCa
     }))
   },
   listRowOptions: async (request) => {
-    const { options } = await rpc.listRowOptions({ ...request, options: { ...request.options } })
-    return options.map(({ value, title, group }) => ({ value, title, group }))
+    const answer = await rpc.listRowOptions({ ...request, options: { ...request.options } })
+    if (answer.error !== ErrorCode.UNSPECIFIED) {
+      throw new ReportedError(answer.detail || formatErrorCodeMessage(answer.error))
+    }
+    return answer.options.map(({ value, title, group }) => ({ value, title, group }))
   },
 })

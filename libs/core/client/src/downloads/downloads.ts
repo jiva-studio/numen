@@ -1,12 +1,22 @@
 /**
- * How far the download of a file that is not on this device has come.
+ * Downloads of files that are not on this device: bringing bytes onto the device, taking them off,
+ * and asking how far a download has come.
  */
 import { ConnectError, type Client } from '@connectrpc/connect'
-import type { FileService } from '@numen/protocol'
-import { asFailure, asValue, type Result } from '@numen/result'
+import { ErrorCode as ProtoErrorCode, type FileService } from '@numen/protocol'
+import {
+  asFailure,
+  asValue,
+  formatErrorCodeMessage,
+  formatErrorMessage,
+  type Result,
+} from '@numen/result'
 
-/** The call of FileService a window makes to ask how far a download has come. */
-export type DownloadRpc = Pick<Client<typeof FileService>, 'getDownloadProgress'>
+/** The calls of FileService a window makes for downloads. */
+export type DownloadRpc = Pick<
+  Client<typeof FileService>,
+  'fetchFile' | 'dropDownload' | 'getDownloadProgress'
+>
 
 /** How far a download has come; `isKnown` is false when no download of the file runs. */
 export interface DownloadProgress {
@@ -15,15 +25,57 @@ export interface DownloadProgress {
   readonly bytesTotal: number
 }
 
+/** Why a download call did not succeed. */
+export interface DownloadFailure {
+  readonly message: string
+  readonly unmetRequirement: string
+}
+
 /** The downloads of the files that are not on this device, as a window asks about them. */
 export interface DownloadClient {
+  /** Brings the bytes of the absent file at `path` onto this device. */
+  fetchFile(path: string): Promise<Result<null, DownloadFailure>>
+  /** Takes the bytes of the downloaded file at `path` off this device. */
+  dropDownload(path: string): Promise<Result<null, DownloadFailure>>
   /** How many bytes of the file at `path` have come and how many the file has; the failure is the words the person reads. */
   getDownloadProgress(path: string): Promise<Result<DownloadProgress>>
 }
 
+const readDownloadAnswer = (answer: {
+  readonly error?: ProtoErrorCode | undefined
+  readonly detail?: string | undefined
+  readonly unmetRequirement?: string | undefined
+}): Result<null, DownloadFailure> => {
+  const code = answer.error ?? ProtoErrorCode.UNSPECIFIED
+  if (code !== ProtoErrorCode.UNSPECIFIED) {
+    return asFailure({
+      message: answer.detail || formatErrorCodeMessage(code),
+      unmetRequirement: answer.unmetRequirement ?? '',
+    })
+  }
+  return asValue(null)
+}
+
+const readDownloadFailure = (failure: unknown): Result<null, DownloadFailure> =>
+  asFailure({ message: formatErrorMessage(failure), unmetRequirement: '' })
+
 /** The download calls of a window over `rpc`. */
 export function createDownloadClient(rpc: DownloadRpc): DownloadClient {
   return {
+    async fetchFile(path) {
+      try {
+        return readDownloadAnswer(await rpc.fetchFile({ path }))
+      } catch (failure) {
+        return readDownloadFailure(failure)
+      }
+    },
+    async dropDownload(path) {
+      try {
+        return readDownloadAnswer(await rpc.dropDownload({ path }))
+      } catch (failure) {
+        return readDownloadFailure(failure)
+      }
+    },
     async getDownloadProgress(path) {
       try {
         const answer = await rpc.getDownloadProgress({ path })
@@ -37,22 +89,4 @@ export function createDownloadClient(rpc: DownloadRpc): DownloadClient {
       }
     },
   }
-}
-
-/** The header of a failed download that names the condition the file provider requires and does not hold. */
-export const UNMET_REQUIREMENT_HEADER = 'Numen-Unmet-Requirement'
-
-/**
- * The condition the file provider requires and does not hold, such as `identity`, as the failed download
- * names it; empty for any other failure. The failure is read by its shape, because every package that holds
- * the transport has its own copy of the error class.
- */
-export const getUnmetRequirement = (failure: unknown): string => {
-  if (typeof failure !== 'object' || failure === null || !('metadata' in failure)) return ''
-  const { metadata } = failure
-  if (typeof metadata !== 'object' || metadata === null || !('get' in metadata)) return ''
-  const { get } = metadata
-  if (typeof get !== 'function') return ''
-  const value: unknown = get.call(metadata, UNMET_REQUIREMENT_HEADER)
-  return typeof value === 'string' ? value : ''
 }

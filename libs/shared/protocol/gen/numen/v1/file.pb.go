@@ -933,9 +933,16 @@ func (x *FetchFileRequest) GetPath() string {
 }
 
 type FetchFileResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// UNAVAILABLE, NOT_FOUND, ALREADY_EXISTS or INVALID for an expected failure; UNSPECIFIED when the
+	// file was fetched.
+	Error ErrorCode `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	// User-facing reason when error is set.
+	Detail string `protobuf:"bytes,2,opt,name=detail,proto3" json:"detail,omitempty"`
+	// The condition the file provider requires and does not hold, such as "identity". Empty otherwise.
+	UnmetRequirement string `protobuf:"bytes,3,opt,name=unmet_requirement,json=unmetRequirement,proto3" json:"unmet_requirement,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *FetchFileResponse) Reset() {
@@ -966,6 +973,27 @@ func (x *FetchFileResponse) ProtoReflect() protoreflect.Message {
 // Deprecated: Use FetchFileResponse.ProtoReflect.Descriptor instead.
 func (*FetchFileResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_file_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *FetchFileResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
+	}
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
+func (x *FetchFileResponse) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+func (x *FetchFileResponse) GetUnmetRequirement() string {
+	if x != nil {
+		return x.UnmetRequirement
+	}
+	return ""
 }
 
 type DropDownloadRequest struct {
@@ -1014,9 +1042,16 @@ func (x *DropDownloadRequest) GetPath() string {
 }
 
 type DropDownloadResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// UNAVAILABLE, NOT_FOUND, ALREADY_EXISTS or INVALID for an expected failure; UNSPECIFIED when the
+	// download was dropped.
+	Error ErrorCode `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	// User-facing reason when error is set.
+	Detail string `protobuf:"bytes,2,opt,name=detail,proto3" json:"detail,omitempty"`
+	// The condition the file provider requires and does not hold, such as "identity". Empty otherwise.
+	UnmetRequirement string `protobuf:"bytes,3,opt,name=unmet_requirement,json=unmetRequirement,proto3" json:"unmet_requirement,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *DropDownloadResponse) Reset() {
@@ -1047,6 +1082,27 @@ func (x *DropDownloadResponse) ProtoReflect() protoreflect.Message {
 // Deprecated: Use DropDownloadResponse.ProtoReflect.Descriptor instead.
 func (*DropDownloadResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_file_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *DropDownloadResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
+	}
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
+func (x *DropDownloadResponse) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+func (x *DropDownloadResponse) GetUnmetRequirement() string {
+	if x != nil {
+		return x.UnmetRequirement
+	}
+	return ""
 }
 
 type GetDownloadProgressRequest struct {
@@ -1453,11 +1509,17 @@ const file_numen_v1_file_proto_rawDesc = "" +
 	"\x14CreateFolderResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"&\n" +
 	"\x10FetchFileRequest\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\"\x13\n" +
-	"\x11FetchFileResponse\")\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\"\x83\x01\n" +
+	"\x11FetchFileResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
+	"\x06detail\x18\x02 \x01(\tR\x06detail\x12+\n" +
+	"\x11unmet_requirement\x18\x03 \x01(\tR\x10unmetRequirement\")\n" +
 	"\x13DropDownloadRequest\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\"\x16\n" +
-	"\x14DropDownloadResponse\"0\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\"\x86\x01\n" +
+	"\x14DropDownloadResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
+	"\x06detail\x18\x02 \x01(\tR\x06detail\x12+\n" +
+	"\x11unmet_requirement\x18\x03 \x01(\tR\x10unmetRequirement\"0\n" +
 	"\x1aGetDownloadProgressRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\"x\n" +
 	"\x1bGetDownloadProgressResponse\x12\x19\n" +
@@ -1551,38 +1613,40 @@ var file_numen_v1_file_proto_depIdxs = []int32{
 	26, // 4: numen.v1.MoveFileResponse.error:type_name -> numen.v1.ErrorCode
 	26, // 5: numen.v1.RemoveFileResponse.error:type_name -> numen.v1.ErrorCode
 	26, // 6: numen.v1.CreateFolderResponse.error:type_name -> numen.v1.ErrorCode
-	26, // 7: numen.v1.ReadTextFileResponse.error:type_name -> numen.v1.ErrorCode
-	27, // 8: numen.v1.ReadTextFileResponse.file_stat:type_name -> numen.v1.FileStat
-	27, // 9: numen.v1.WriteTextFileRequest.baseline:type_name -> numen.v1.FileStat
-	26, // 10: numen.v1.WriteTextFileResponse.error:type_name -> numen.v1.ErrorCode
-	27, // 11: numen.v1.WriteTextFileResponse.file_stat:type_name -> numen.v1.FileStat
-	0,  // 12: numen.v1.FileService.ListFiles:input_type -> numen.v1.ListFilesRequest
-	3,  // 13: numen.v1.FileService.ListFileKinds:input_type -> numen.v1.ListFileKindsRequest
-	6,  // 14: numen.v1.FileService.MoveFile:input_type -> numen.v1.MoveFileRequest
-	9,  // 15: numen.v1.FileService.RemoveFile:input_type -> numen.v1.RemoveFileRequest
-	10, // 16: numen.v1.FileService.EmptyTrash:input_type -> numen.v1.EmptyTrashRequest
-	13, // 17: numen.v1.FileService.CreateFolder:input_type -> numen.v1.CreateFolderRequest
-	15, // 18: numen.v1.FileService.FetchFile:input_type -> numen.v1.FetchFileRequest
-	17, // 19: numen.v1.FileService.DropDownload:input_type -> numen.v1.DropDownloadRequest
-	19, // 20: numen.v1.FileService.GetDownloadProgress:input_type -> numen.v1.GetDownloadProgressRequest
-	21, // 21: numen.v1.FileService.ReadTextFile:input_type -> numen.v1.ReadTextFileRequest
-	23, // 22: numen.v1.FileService.WriteTextFile:input_type -> numen.v1.WriteTextFileRequest
-	1,  // 23: numen.v1.FileService.ListFiles:output_type -> numen.v1.ListFilesResponse
-	4,  // 24: numen.v1.FileService.ListFileKinds:output_type -> numen.v1.ListFileKindsResponse
-	7,  // 25: numen.v1.FileService.MoveFile:output_type -> numen.v1.MoveFileResponse
-	12, // 26: numen.v1.FileService.RemoveFile:output_type -> numen.v1.RemoveFileResponse
-	11, // 27: numen.v1.FileService.EmptyTrash:output_type -> numen.v1.EmptyTrashResponse
-	14, // 28: numen.v1.FileService.CreateFolder:output_type -> numen.v1.CreateFolderResponse
-	16, // 29: numen.v1.FileService.FetchFile:output_type -> numen.v1.FetchFileResponse
-	18, // 30: numen.v1.FileService.DropDownload:output_type -> numen.v1.DropDownloadResponse
-	20, // 31: numen.v1.FileService.GetDownloadProgress:output_type -> numen.v1.GetDownloadProgressResponse
-	22, // 32: numen.v1.FileService.ReadTextFile:output_type -> numen.v1.ReadTextFileResponse
-	24, // 33: numen.v1.FileService.WriteTextFile:output_type -> numen.v1.WriteTextFileResponse
-	23, // [23:34] is the sub-list for method output_type
-	12, // [12:23] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	26, // 7: numen.v1.FetchFileResponse.error:type_name -> numen.v1.ErrorCode
+	26, // 8: numen.v1.DropDownloadResponse.error:type_name -> numen.v1.ErrorCode
+	26, // 9: numen.v1.ReadTextFileResponse.error:type_name -> numen.v1.ErrorCode
+	27, // 10: numen.v1.ReadTextFileResponse.file_stat:type_name -> numen.v1.FileStat
+	27, // 11: numen.v1.WriteTextFileRequest.baseline:type_name -> numen.v1.FileStat
+	26, // 12: numen.v1.WriteTextFileResponse.error:type_name -> numen.v1.ErrorCode
+	27, // 13: numen.v1.WriteTextFileResponse.file_stat:type_name -> numen.v1.FileStat
+	0,  // 14: numen.v1.FileService.ListFiles:input_type -> numen.v1.ListFilesRequest
+	3,  // 15: numen.v1.FileService.ListFileKinds:input_type -> numen.v1.ListFileKindsRequest
+	6,  // 16: numen.v1.FileService.MoveFile:input_type -> numen.v1.MoveFileRequest
+	9,  // 17: numen.v1.FileService.RemoveFile:input_type -> numen.v1.RemoveFileRequest
+	10, // 18: numen.v1.FileService.EmptyTrash:input_type -> numen.v1.EmptyTrashRequest
+	13, // 19: numen.v1.FileService.CreateFolder:input_type -> numen.v1.CreateFolderRequest
+	15, // 20: numen.v1.FileService.FetchFile:input_type -> numen.v1.FetchFileRequest
+	17, // 21: numen.v1.FileService.DropDownload:input_type -> numen.v1.DropDownloadRequest
+	19, // 22: numen.v1.FileService.GetDownloadProgress:input_type -> numen.v1.GetDownloadProgressRequest
+	21, // 23: numen.v1.FileService.ReadTextFile:input_type -> numen.v1.ReadTextFileRequest
+	23, // 24: numen.v1.FileService.WriteTextFile:input_type -> numen.v1.WriteTextFileRequest
+	1,  // 25: numen.v1.FileService.ListFiles:output_type -> numen.v1.ListFilesResponse
+	4,  // 26: numen.v1.FileService.ListFileKinds:output_type -> numen.v1.ListFileKindsResponse
+	7,  // 27: numen.v1.FileService.MoveFile:output_type -> numen.v1.MoveFileResponse
+	12, // 28: numen.v1.FileService.RemoveFile:output_type -> numen.v1.RemoveFileResponse
+	11, // 29: numen.v1.FileService.EmptyTrash:output_type -> numen.v1.EmptyTrashResponse
+	14, // 30: numen.v1.FileService.CreateFolder:output_type -> numen.v1.CreateFolderResponse
+	16, // 31: numen.v1.FileService.FetchFile:output_type -> numen.v1.FetchFileResponse
+	18, // 32: numen.v1.FileService.DropDownload:output_type -> numen.v1.DropDownloadResponse
+	20, // 33: numen.v1.FileService.GetDownloadProgress:output_type -> numen.v1.GetDownloadProgressResponse
+	22, // 34: numen.v1.FileService.ReadTextFile:output_type -> numen.v1.ReadTextFileResponse
+	24, // 35: numen.v1.FileService.WriteTextFile:output_type -> numen.v1.WriteTextFileResponse
+	25, // [25:36] is the sub-list for method output_type
+	14, // [14:25] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_file_proto_init() }

@@ -207,14 +207,30 @@ message FetchFileRequest {
   string path = 1;
 }
 
-message FetchFileResponse {}
+message FetchFileResponse {
+  // UNAVAILABLE, NOT_FOUND, ALREADY_EXISTS or INVALID for an expected failure; UNSPECIFIED when the
+  // file was fetched.
+  ErrorCode error = 1;
+  // User-facing reason when error is set.
+  string detail = 2;
+  // The condition the file provider requires and does not hold, such as "identity". Empty otherwise.
+  string unmet_requirement = 3;
+}
 
 message DropDownloadRequest {
   // The downloaded file to take off this device, as the vault calls it.
   string path = 1;
 }
 
-message DropDownloadResponse {}
+message DropDownloadResponse {
+  // UNAVAILABLE, NOT_FOUND, ALREADY_EXISTS or INVALID for an expected failure; UNSPECIFIED when the
+  // download was dropped.
+  ErrorCode error = 1;
+  // User-facing reason when error is set.
+  string detail = 2;
+  // The condition the file provider requires and does not hold, such as "identity". Empty otherwise.
+  string unmet_requirement = 3;
+}
 
 message GetDownloadProgressRequest {
   // The file whose download to ask about, as the vault calls it.
