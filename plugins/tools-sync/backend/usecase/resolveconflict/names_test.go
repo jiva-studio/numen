@@ -86,7 +86,7 @@ func TestResolve_KeepsTheConflictWhenNoCopyNameIsFree(t *testing.T) {
 	}
 }
 
-func TestResolve_KeepsTheConflictWhenTheFolderLeavesNoRoomForACopy(t *testing.T) {
+func TestResolve_KeepsTheConflictForAFolderNearThePathLimit(t *testing.T) {
 	s := newSetup(t)
 	folder := strings.Repeat(strings.Repeat("d", 98)+"/", 10)
 	filePath := folder + "a.md"

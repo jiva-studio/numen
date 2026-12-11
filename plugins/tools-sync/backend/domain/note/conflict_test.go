@@ -165,7 +165,7 @@ func TestGetConflictCopyPath_KeepsThePathWithinTheLimitOfASyncedPath(t *testing.
 	}
 }
 
-func TestGetConflictCopyPath_ReportsNoCopyWhenTheFolderLeavesNoRoomForTheDay(t *testing.T) {
+func TestGetConflictCopyPath_ReportsNoCopyForAFolderNearThePathLimit(t *testing.T) {
 	folder := strings.Repeat("d", 990)
 
 	got, ok := note.GetConflictCopyPath(folder+"/a.md", day(), 1)
