@@ -34,7 +34,13 @@ import {
   createCheck,
 } from './checks.mjs'
 import { describeDownloads } from './downloads.mjs'
-import { describeManifest, listAddedPermissions, splitReadme, toManifestJson } from './entry.mjs'
+import {
+  describeManifest,
+  listAddedPermissions,
+  resolveReadmeLinks,
+  splitReadme,
+  toManifestJson,
+} from './entry.mjs'
 import {
   REGISTRY_PATH,
   createGitHub,
@@ -342,7 +348,13 @@ export const collectExternal = async (source, context) => {
   if (!isManifestPublic(manifest)) return null
   const fields = describeManifest(json)
   const readmeBytes = await github.getFile(source.repo, ref, 'README.md')
-  const readme = splitReadme(readmeBytes === null ? null : readmeBytes.toString('utf8'))
+  const readme = splitReadme(
+    resolveReadmeLinks(readmeBytes === null ? null : readmeBytes.toString('utf8'), {
+      repo: source.repo,
+      ref,
+      folder: '',
+    }),
+  )
   const repository = await github.getJson(`/repos/${source.repo}`)
   const spdx = repository.body?.license?.spdx_id
   const license = spdx && spdx !== 'NOASSERTION' ? spdx : null
