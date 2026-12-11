@@ -542,4 +542,39 @@ func TestDetectMovesRemovalDelayAndAbsenceLifecycle(t *testing.T) {
 			t.Errorf("removals = %+v, want empty for present and absent files", scan.Removals)
 		}
 	})
+
+	t.Run("lists delayed removals when IsSettlingListed is true and still filters non-gone files", func(t *testing.T) {
+		df := newDetectFixture()
+		spy := &settleSpy{}
+		df.uc = NewDetectMoves(DetectDeps{
+			Host:   &detectFakeHost{files: df.files, absent: df.absent},
+			State:  df.state,
+			Clock:  df.clock,
+			Delay:  func() time.Duration { return df.delay },
+			Settle: spy,
+		})
+		recGone := makeDetectRecord(1, "docs/gone.md", "gone")
+		recPresent := makeDetectRecord(2, "docs/present.md", "present")
+		recAbsent := makeDetectRecord(3, "docs/absent.md", "absent")
+		df.files.stats["docs/present.md"] = domain.FileStat{Path: "docs/present.md", Hash: recPresent.BaseHash}
+		df.files.statErr["docs/absent.md"] = host.ErrFileAbsent
+
+		scan, err := df.uc.Execute(t.Context(), transfer.ScanInput{
+			VaultID:          "v1",
+			Records:          []transfer.FileRecord{recGone, recPresent, recAbsent},
+			IsSettlingListed: true,
+		})
+		if err != nil {
+			t.Fatalf("Execute() err = %v", err)
+		}
+		if len(scan.Removals) != 1 || scan.Removals[0].Path != "docs/gone.md" {
+			t.Errorf("removals = %+v, want [docs/gone.md]", scan.Removals)
+		}
+		if df.state.absences["docs/gone.md"] != df.clock.now.UnixNano() {
+			t.Errorf("absences[docs/gone.md] = %d, want %d", df.state.absences["docs/gone.md"], df.clock.now.UnixNano())
+		}
+		if len(spy.times) != 0 {
+			t.Errorf("wakes = %v, want none when IsSettlingListed is true", spy.times)
+		}
+	})
 }

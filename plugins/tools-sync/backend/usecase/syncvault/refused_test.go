@@ -275,3 +275,57 @@ func TestRunSync_ClearsTheWritesRefusedItemWhenNothingIsLeftToSend(t *testing.T)
 		t.Errorf("last sync = %v, want %v of the round that had nothing to send", after, now)
 	}
 }
+
+func TestRunSync_KeepsTheWritesRefusedItemWhileARemovalIsWaiting(t *testing.T) {
+	p := newPair(t)
+	p.a.WriteNote(source, "Recipes.md", "soup")
+	sync(t, p.a, source)
+	startRefusedRun(t, p, p.a.NewWakes())
+	before, err := p.a.State.ReadStatus(t.Context(), source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.a.Vaults.With(source).Remove("Shopping list.md")
+	p.a.Vaults.With(source).Remove("Recipes.md")
+
+	p.a.Clock.Advance(interval)
+	p.a.Clock.AwaitWait(t)
+
+	if !p.a.HasItemKey(keyRefused) {
+		t.Errorf("health items = %+v, want %s while the removal is waiting", p.a.Health.List(), keyRefused)
+	}
+	after, err := p.a.State.ReadStatus(t.Context(), source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !after.LastSyncedAt.Equal(before.LastSyncedAt) {
+		t.Errorf("last sync = %v, want %v of the last pass whose changes were sent", after.LastSyncedAt, before.LastSyncedAt)
+	}
+}
+
+func TestRunSync_KeepsTheBackoffOfRefusedWritesWhileARemovalIsWaiting(t *testing.T) {
+	p := newPair(t)
+	p.a.WriteNote(source, "Recipes.md", "soup")
+	sync(t, p.a, source)
+	startRefusedRun(t, p, p.a.NewWakes())
+	first := p.a.GetWrites().CountRefused()
+	p.a.Vaults.With(source).Remove("Shopping list.md")
+	p.a.Vaults.With(source).Remove("Recipes.md")
+	p.a.Clock.Advance(interval)
+	p.a.Clock.AwaitWait(t)
+
+	p.a.Clock.Advance(interval)
+	p.a.Clock.AwaitWait(t)
+	second := p.a.GetWrites().CountRefused()
+	p.a.Clock.Advance(interval)
+	p.a.Clock.AwaitWait(t)
+	p.a.Clock.Advance(interval)
+	p.a.Clock.AwaitWait(t)
+
+	if second <= first {
+		t.Fatalf("refused writes after the retry at +%v = %d, want more than %d", 2*interval, second, first)
+	}
+	if third := p.a.GetWrites().CountRefused(); third != second {
+		t.Errorf("refused writes after the rounds at +%v and +%v = %d and %d, want none more before the doubled backoff ends", 2*interval, 4*interval, second, third)
+	}
+}
