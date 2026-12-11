@@ -67,7 +67,7 @@ export const WORDS = {
   subscribe: 'Subscribe',
   licenseKey: 'License key',
   keyIntro:
-    'Bought Numen Sync on the website? Enter the license key you received after the payment to link the subscription to your identity.',
+    'Bought Numen Sync on the website? Enter the license key shown after the payment to link the subscription to your identity.',
   aboutKeys: 'About license keys',
   keyDocsUrl: 'https://docs.numen.md/subscribe-sync/',
   keyPlaceholder: 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX',

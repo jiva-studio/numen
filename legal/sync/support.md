@@ -43,7 +43,7 @@ updated: 11 December 2026
 
 ## 6. License key
 
-**6.1** We issue a license key after a payment on the website.
+**6.1** We issue a license key after a payment on the website. The page shows the key after the payment.
 
 **6.2** Enter the key in the Numen desktop application. Open Settings, go to Identity and licenses and select I have a key on the Numen Sync card.
 
