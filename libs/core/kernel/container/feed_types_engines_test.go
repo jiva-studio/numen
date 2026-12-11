@@ -9,12 +9,10 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-// listDecodedRecordings lists recordings in the formats the transcription plugin decodes.
 func listDecodedRecordings() []string {
 	return []string{"talks/lecture.mp3", "talks/lecture.wav", "talks/lecture.flac"}
 }
 
-// listUndecodedRecordings lists recordings in formats the transcription plugin does not decode.
 func listUndecodedRecordings() []string {
 	return []string{"talks/lecture.m4a", "talks/lecture.ogg", "talks/lecture.webm", "talks/lecture.mp4", "talks/lecture.mkv", "talks/lecture.mov"}
 }
