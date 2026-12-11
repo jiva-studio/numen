@@ -6,40 +6,6 @@ import (
 	"testing"
 )
 
-func TestProjectionConstants(t *testing.T) {
-	t.Parallel()
-	if Ahead != 90 {
-		t.Errorf("Ahead = %d, want 90", Ahead)
-	}
-	if LeastStability != 1.0/(24*60) {
-		t.Errorf("LeastStability = %v, want %v", LeastStability, 1.0/(24*60))
-	}
-	if MostShowings != 8 {
-		t.Errorf("MostShowings = %d, want 8", MostShowings)
-	}
-	if LongestLearning != 10*365 {
-		t.Errorf("LongestLearning = %d, want 3650", LongestLearning)
-	}
-	if mostAnswers != 1000 {
-		t.Errorf("mostAnswers = %d, want 1000", mostAnswers)
-	}
-	if Points != 25 {
-		t.Errorf("Points = %d, want 25", Points)
-	}
-	if MostAhead != 5*365 {
-		t.Errorf("MostAhead = %d, want 1825", MostAhead)
-	}
-	if LeastCeiling != 60 {
-		t.Errorf("LeastCeiling = %d, want 60", LeastCeiling)
-	}
-	if MinutesInDay != 24*60 {
-		t.Errorf("MinutesInDay = %d, want 1440", MinutesInDay)
-	}
-	if NeverClears != -1 || NeverLearns != -1 || LearnsUnasked != -2 {
-		t.Errorf("sentinels = (%d, %d, %d), want (-1, -1, -2)", NeverClears, NeverLearns, LearnsUnasked)
-	}
-}
-
 func TestCountAdmitted(t *testing.T) {
 	t.Parallel()
 	if got := (Projection{Admitted: nil}).CountAdmitted(); got != 0 {

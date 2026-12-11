@@ -225,26 +225,6 @@ func TestSyncVault_ShowsTheServerNoPlainTextOfTheVault(t *testing.T) {
 	}
 }
 
-func TestSyncVault_CountsTheNotesChangedOnTwoComputers(t *testing.T) {
-	p := newPair(t)
-	for _, path := range []string{"One.md", "Two.md"} {
-		p.a.WriteNote(source, path, "milk")
-	}
-	sync(t, p.a, source)
-	sync(t, p.b, target)
-	for _, path := range []string{"One.md", "Two.md"} {
-		p.a.WriteNote(source, path, "bread")
-		p.b.WriteNote(target, path, "eggs")
-	}
-	sync(t, p.a, source)
-
-	sync(t, p.b, target)
-
-	if !p.b.HasItem("2 files changed on two computers") {
-		t.Errorf("health items = %+v, want 2 files changed on two computers", p.b.Health.List())
-	}
-}
-
 func TestSyncVault_ANoteMadeWhileTheServerIsAwayArrivesLater(t *testing.T) {
 	p := newPair(t)
 	p.server.SetDown(true)

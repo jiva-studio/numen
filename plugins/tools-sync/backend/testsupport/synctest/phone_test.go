@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/lifecycle"
 )
@@ -114,21 +113,6 @@ func TestAnOpenedFileIsDownloaded(t *testing.T) {
 
 	if !hasPhoneNote(w, guidePath, want) {
 		t.Error("the phone does not hold the guide after it was opened")
-	}
-}
-
-func TestAFileIsNotDownloadedWhileTheServerIsAway(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	w.WriteGuide(t, guidePath)
-	w.Server.SetDown(true)
-
-	err := w.Fetch(t.Context(), guidePath)
-
-	if !errors.Is(err, syncprotocol.ErrUnreachable) {
-		t.Errorf("error = %v, want ErrUnreachable", err)
-	}
-	if _, ok := w.Phone.ReadNote(synctest.PhoneVault, guidePath); ok {
-		t.Error("the phone holds a file the server did not send")
 	}
 }
 

@@ -131,34 +131,28 @@ func TestACardModelBodyOpeningWithFrontmatterIsNotSaved(t *testing.T) {
 // A card model whose frontmatter is never closed has no body to replace, and the
 // file is left as it was.
 func TestACardModelWhoseFrontmatterIsNeverClosedIsNotSaved(t *testing.T) {
-	vs := newVaults(t)
-	write(t, vs.first, "Open.md", "---\ntype: card-model\nfields:\n  - Name\n\n## Recognize\n")
-	before := read(t, vs.first, "Open.md")
-	w := cards.NewWrite(
-		vs.ports.Readers, vs.ports.Writers, vs.queries, indexNothing, vaulttest.NewClock(), machineclock.Entropy{})
-
-	_, err := w.WriteCardModel(t.Context(), vs.first, "Open.md", "\n## Spot it\n", []string{"Sample"}, domain.FileStat{})
-	if !errors.Is(err, markdown.ErrUnterminated) {
-		t.Fatalf("write = %v, want the frontmatter unterminated", err)
+	cases := []struct {
+		name   string
+		fields []string
+	}{
+		{name: "different fields", fields: []string{"Sample"}},
+		{name: "declared fields", fields: []string{"Name"}},
 	}
-	if after := read(t, vs.first, "Open.md"); after != before {
-		t.Error("the card model was written")
-	}
-}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			vs := newVaults(t)
+			write(t, vs.first, "Open.md", "---\ntype: card-model\nfields:\n  - Name\n\n## Recognize\n")
+			before := read(t, vs.first, "Open.md")
+			w := cards.NewWrite(
+				vs.ports.Readers, vs.ports.Writers, vs.queries, indexNothing, vaulttest.NewClock(), machineclock.Entropy{})
 
-// written are the ones it declares.
-func TestWriteCardModel_ErrorsOnUnterminatedFrontmatter(t *testing.T) {
-	vs := newVaults(t)
-	write(t, vs.first, "Open.md", "---\ntype: card-model\nfields:\n  - Name\n\n## Recognize\n")
-	before := read(t, vs.first, "Open.md")
-	w := cards.NewWrite(
-		vs.ports.Readers, vs.ports.Writers, vs.queries, indexNothing, vaulttest.NewClock(), machineclock.Entropy{})
-
-	_, err := w.WriteCardModel(t.Context(), vs.first, "Open.md", "\n## Spot it\n", []string{"Name"}, domain.FileStat{})
-	if !errors.Is(err, markdown.ErrUnterminated) {
-		t.Fatalf("write = %v, want the frontmatter unterminated", err)
-	}
-	if after := read(t, vs.first, "Open.md"); after != before {
-		t.Error("the card model was written")
+			_, err := w.WriteCardModel(t.Context(), vs.first, "Open.md", "\n## Spot it\n", tc.fields, domain.FileStat{})
+			if !errors.Is(err, markdown.ErrUnterminated) {
+				t.Fatalf("write = %v, want the frontmatter unterminated", err)
+			}
+			if after := read(t, vs.first, "Open.md"); after != before {
+				t.Error("the card model was written")
+			}
+		})
 	}
 }

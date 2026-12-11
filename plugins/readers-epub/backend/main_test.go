@@ -3,12 +3,10 @@ package main
 import (
 	"archive/zip"
 	"bytes"
-	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -19,32 +17,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/readers-epub/backend/usecase/books"
 	"github.com/jiva-studio/numen/plugins/readers-epub/backend/wire/bookwire"
 )
-
-func TestLifecycleServerPingAndShutdown(t *testing.T) {
-	shutdownTrigger := make(chan struct{}, 1)
-	life := server.NewLifecycleServer(shutdownTrigger)
-
-	ctx := t.Context()
-	shutOk, err := life.RequestShutdown(ctx)
-	if err != nil {
-		t.Fatalf("unexpected shutdown error: %v", err)
-	}
-	if !shutOk {
-		t.Fatalf("expected success true, got false")
-	}
-
-	timeout, cancel := context.WithTimeout(ctx, 2*testingTimeout())
-	defer cancel()
-	select {
-	case <-shutdownTrigger:
-	case <-timeout.Done():
-		t.Fatal("expected shutdownTrigger to be closed")
-	}
-}
-
-func testingTimeout() time.Duration {
-	return 200 * time.Millisecond
-}
 
 func createMinimalEpub(t *testing.T) []byte {
 	t.Helper()

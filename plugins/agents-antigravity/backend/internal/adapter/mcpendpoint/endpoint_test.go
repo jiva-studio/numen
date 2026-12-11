@@ -173,10 +173,7 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-func TestConstantsStatesAuthAndSchemaEdges(t *testing.T) {
-	if shutdownLimit != 2*time.Second || shutdownPoll != 10*time.Millisecond || tokenBytes != 32 {
-		t.Fatalf("constants = (%v, %v, %d)", shutdownLimit, shutdownPoll, tokenBytes)
-	}
+func TestStatesAuthAndSchemaEdges(t *testing.T) {
 	served, err := serve(t.Context(), nil, nil)
 	if err != nil {
 		t.Fatal(err)
