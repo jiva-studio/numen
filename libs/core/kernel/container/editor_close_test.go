@@ -32,7 +32,11 @@ func TestAnEditorWhosePluginVaultFailsToOpenIsClosed(t *testing.T) {
 
 	installation, err := cfg.Config.openWindow(cfg.Execution, cfg.Preferences, cfg.Endpoints, cfg.Resources, t.Context(), startup)
 	if err == nil {
-		t.Cleanup(func() { _ = installation.Close() })
+		t.Cleanup(func() {
+			if err := installation.Close(); err != nil {
+				t.Error(err)
+			}
+		})
 		t.Fatal("the editor opened with no folder for the plugin caches")
 	}
 	if !closed.Load() {

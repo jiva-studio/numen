@@ -151,7 +151,12 @@ func (o *Installation) Start(ctx context.Context, first domain.Vault, files *Fil
 
 // Close shuts the door on every question, stops the passes behind the vault,
 // waits for them, and closes what the window holds open.
-func (o *Installation) Close() error { return o.lifecycle.Close.Execute(context.Background()) }
+func (o *Installation) Close() error { return o.CloseContext(context.Background()) }
+
+// CloseContext is Close for a caller that holds ctx; the shutdown runs to its end when ctx is canceled.
+func (o *Installation) CloseContext(ctx context.Context) error {
+	return o.lifecycle.Close.Execute(context.WithoutCancel(ctx))
+}
 
 // Show puts a vault in the window, in place of the current one or as the first. `open` is the plugin
 // open whose lock the switch shares, nil for a user switch.

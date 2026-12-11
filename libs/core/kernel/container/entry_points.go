@@ -61,7 +61,7 @@ func connectWindow(
 	exec.Runtime.pluginBinding.SetVaultPath(state.GetCurrentVault().Path)
 	hooks := pluginVaultHooks{WriteWake: access.WriteWake, ReportListed: state.ReportFilesListed, Notes: &access.Notes}
 	if err := installPluginVault(install, vaultDeps, startup.Ports, startup.DB, state.GetShownVault, hooks); err != nil {
-		return nil, errors.Join(err, opened.Installation.Close())
+		return nil, errors.Join(err, opened.Installation.CloseContext(ctx))
 	}
 	install.Endpoints.lender.Update(func(l *hostendpoint.Lent) { l.VaultList = access.Vaults })
 	vaultwiring.SetPluginTexts(install.Endpoints.lender, vaultDeps.TextVersions)
