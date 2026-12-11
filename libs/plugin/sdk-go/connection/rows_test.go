@@ -39,7 +39,10 @@ func (h *rowsHost) ListRowOptions(
 ) (*connect.Response[v1.ConnectionCallServiceListRowOptionsResponse], error) {
 	h.options = request.Msg
 	if request.Msg.GetConnectionId() != "c-meadow" {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("not among the rows"))
+		return connect.NewResponse(&v1.ConnectionCallServiceListRowOptionsResponse{
+			Error:  v1.ErrorCode_ERROR_CODE_NOT_FOUND,
+			Detail: "not among the rows",
+		}), nil
 	}
 	return connect.NewResponse(&v1.ConnectionCallServiceListRowOptionsResponse{
 		Options: []*v1.Option{{Value: "wren-2", Title: "Wren 2", Group: "Birds"}},
@@ -105,8 +108,8 @@ func TestListRowOptionsOfAConnectionThatIsNotAmongTheRowsFails(t *testing.T) {
 		Operation: "llm.chat", ConnectionID: "c-elsewhere", Field: "model", Options: nil,
 	})
 
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Errorf("err = %v, want not found", err)
+	if !errors.Is(err, ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
 	}
 }
 

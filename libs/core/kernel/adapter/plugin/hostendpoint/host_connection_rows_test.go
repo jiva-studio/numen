@@ -88,12 +88,15 @@ func TestListRowOptionsListsTheValuesOfARowFieldForThePluginTheTokenNames(t *tes
 func TestListRowOptionsOfAConnectionThatIsNotAmongTheRowsIsNotFound(t *testing.T) {
 	client := newRowsClient(t, &meadowRows{}, "token-b")
 
-	_, err := client.ListRowOptions(t.Context(), connect.NewRequest(&v1.ConnectionCallServiceListRowOptionsRequest{
+	response, err := client.ListRowOptions(t.Context(), connect.NewRequest(&v1.ConnectionCallServiceListRowOptionsRequest{
 		Operation: "llm.chat", ConnectionId: "c-elsewhere", Field: "model",
 	}))
 
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Errorf("code = %v, want not found", connect.CodeOf(err))
+	if err != nil {
+		t.Fatalf("unexpected status error: %v", err)
+	}
+	if response.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
+		t.Errorf("error = %v, want ERROR_CODE_NOT_FOUND", response.Msg.GetError())
 	}
 }
 

@@ -106,10 +106,10 @@ describe('createFileApi.fetchFile and dropDownload', () => {
     expect(calls[0]?.body).toStrictEqual({ path: 'Books/Guide.pdf' })
   })
 
-  it('returns the carried message for a failed_precondition refusal', async () => {
-    const { api } = answerFileService(400, {
-      code: 'failed_precondition',
-      message: 'The file has changes that are not sent',
+  it('returns the detail for a DropDownload error code response', async () => {
+    const { api } = answerFileService(200, {
+      error: 'ERROR_CODE_UNAVAILABLE',
+      detail: 'The file has changes that are not sent',
     })
 
     const answer = await api.dropDownload('Books/Guide.pdf')
@@ -117,10 +117,10 @@ describe('createFileApi.fetchFile and dropDownload', () => {
     expect(answer).toStrictEqual({ ok: false, error: 'The file has changes that are not sent' })
   })
 
-  it('returns the carried message when no provider plugin is installed', async () => {
-    const { api } = answerFileService(400, {
-      code: 'failed_precondition',
-      message: 'the plugin for files.provider is not installed',
+  it('returns the detail when no provider plugin is installed', async () => {
+    const { api } = answerFileService(200, {
+      error: 'ERROR_CODE_UNAVAILABLE',
+      detail: 'the plugin for files.provider is not installed',
     })
 
     const answer = await api.fetchFile('Books/Guide.pdf')

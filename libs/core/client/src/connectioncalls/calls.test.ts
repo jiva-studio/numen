@@ -329,4 +329,28 @@ describe('createConnectionCallClient', () => {
     expect(asked).toStrictEqual([request])
     expect(options).toStrictEqual([{ value: 'high', title: 'High', group: '' }])
   })
+
+  it('throws the detail when ListRowOptions returns an error code', async () => {
+    const rpc: ConnectionCallRpc = {
+      ...NO_LISTS,
+      call: () => streamOf(),
+      listRowOptions: () =>
+        Promise.resolve(
+          create(ConnectionCallServiceListRowOptionsResponseSchema, {
+            error: ErrorCode.NOT_FOUND,
+            detail: 'not among the rows',
+          }),
+        ),
+    }
+
+    await expect(
+      createConnectionCallClient(rpc).listRowOptions({
+        pluginId: 'md.numen.views.agent.chat',
+        operation: 'acp.task',
+        connectionId: 'c-other',
+        field: 'model',
+        options: {},
+      }),
+    ).rejects.toThrow('not among the rows')
+  })
 })

@@ -136,14 +136,24 @@ func (h *Handler) ListRowOptions(
 	}
 	lists := h.getRows()
 	if lists == nil {
-		return nil, convert.NewRowListError(ctx, connection.ErrNotFound)
+		return connect.NewResponse(&v1.ConnectionCallServiceListRowOptionsResponse{
+			Error:  v1.ErrorCode_ERROR_CODE_NOT_FOUND,
+			Detail: connection.ErrNotFound.Error(),
+		}), nil
 	}
 	message := request.Msg
 	options, err := lists.ListRowOptions(
 		ctx, pluginID, message.GetOperation(), message.GetConnectionId(), message.GetField(), message.GetOptions(),
 	)
 	if err != nil {
-		return nil, convert.NewRowListError(ctx, err)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, connect.NewError(connect.CodeCanceled, ctxErr)
+		}
+		code, detail := convert.ConvertRowOptionsErrorToWire(err)
+		return connect.NewResponse(&v1.ConnectionCallServiceListRowOptionsResponse{
+			Error:  code,
+			Detail: detail,
+		}), nil
 	}
 	return connect.NewResponse(&v1.ConnectionCallServiceListRowOptionsResponse{Options: convert.ConvertOptionsToWire(options)}), nil
 }

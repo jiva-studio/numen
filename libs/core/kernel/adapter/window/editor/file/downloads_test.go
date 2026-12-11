@@ -72,26 +72,31 @@ func TestDroppingADownloadAsksTheProviderForTheFileOfTheShownVault(t *testing.T)
 	}
 }
 
-func TestADownloadRefusedByTheProviderKeepsItsCodeAndMessage(t *testing.T) {
+func TestADownloadRefusedByTheProviderReturnsErrorCodeAndDetail(t *testing.T) {
 	refusal := connect.NewError(connect.CodeFailedPrecondition, errors.New("The file has changes that are not sent"))
 	handler := newDownloadsHandler(window{vault: domain.Vault{ID: "v-1"}}, &provider{err: refusal})
 
-	_, err := handler.DropDownload(t.Context(), connect.NewRequest(&v1.DropDownloadRequest{Path: "a.pdf"}))
+	answer, err := handler.DropDownload(t.Context(), connect.NewRequest(&v1.DropDownloadRequest{Path: "a.pdf"}))
 
-	var failure *connect.Error
-	if !errors.As(err, &failure) || failure.Code() != connect.CodeFailedPrecondition || failure.Message() != "The file has changes that are not sent" {
-		t.Errorf("the call failed with %v", err)
+	if err != nil {
+		t.Fatalf("unexpected status error: %v", err)
+	}
+	if answer.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNAVAILABLE || answer.Msg.GetDetail() != "The file has changes that are not sent" {
+		t.Errorf("answer = %v, want UNAVAILABLE with provider detail", answer.Msg)
 	}
 }
 
-func TestFetchFile_NoProviderPlugin_FailedPrecondition(t *testing.T) {
+func TestFetchFile_NoProviderPlugin_ReturnsUnavailableErrorCode(t *testing.T) {
 	missing := &plugindomain.UnavailableError{Capability: "files.provider", Reason: plugindomain.NotInstalled}
 	handler := newDownloadsHandler(window{vault: domain.Vault{ID: "v-1"}}, &provider{err: missing})
 
-	_, err := handler.FetchFile(t.Context(), connect.NewRequest(&v1.FetchFileRequest{Path: "a.pdf"}))
+	answer, err := handler.FetchFile(t.Context(), connect.NewRequest(&v1.FetchFileRequest{Path: "a.pdf"}))
 
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Errorf("the call failed with %v", err)
+	if err != nil {
+		t.Fatalf("unexpected status error: %v", err)
+	}
+	if answer.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNAVAILABLE || answer.Msg.GetDetail() == "" {
+		t.Errorf("answer = %v, want UNAVAILABLE with detail", answer.Msg)
 	}
 }
 
@@ -177,21 +182,23 @@ func TestGetDownloadProgress_WindowWithoutAVault_Fails(t *testing.T) {
 	}
 }
 
-func TestFetchFile_ProviderNeedsAnUnmetRequirement_NamesItInTheHeader(t *testing.T) {
+func TestFetchFile_ProviderNeedsAnUnmetRequirement_ReturnsItInTheResponse(t *testing.T) {
 	unmet := &plugindomain.UnavailableError{
 		PluginID: "md.numen.tools.sync", Reason: plugindomain.RequirementUnmet, Requirement: "identity",
 		Err: errors.New("it requires identity"),
 	}
 	handler := newDownloadsHandler(window{vault: domain.Vault{ID: "v-1"}}, &provider{err: fmt.Errorf("fetch file: %w", unmet)})
 
-	_, err := handler.FetchFile(t.Context(), connect.NewRequest(&v1.FetchFileRequest{Path: "a.pdf"}))
+	answer, err := handler.FetchFile(t.Context(), connect.NewRequest(&v1.FetchFileRequest{Path: "a.pdf"}))
 
-	var failure *connect.Error
-	if !errors.As(err, &failure) || failure.Code() != connect.CodeFailedPrecondition {
-		t.Fatalf("the call failed with %v", err)
+	if err != nil {
+		t.Fatalf("unexpected status error: %v", err)
 	}
-	if got := failure.Meta().Get(filewindow.UnmetRequirementHeader); got != "identity" {
-		t.Errorf("the header names %q, want identity", got)
+	if answer.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNAVAILABLE {
+		t.Fatalf("error = %v, want UNAVAILABLE", answer.Msg.GetError())
+	}
+	if got := answer.Msg.GetUnmetRequirement(); got != "identity" {
+		t.Errorf("unmet_requirement = %q, want identity", got)
 	}
 }
 
@@ -199,10 +206,12 @@ func TestFetchFile_ProviderUnavailableForAnotherReason_NamesNoRequirement(t *tes
 	disabled := &plugindomain.UnavailableError{PluginID: "md.numen.tools.sync", Reason: plugindomain.Disabled}
 	handler := newDownloadsHandler(window{vault: domain.Vault{ID: "v-1"}}, &provider{err: disabled})
 
-	_, err := handler.FetchFile(t.Context(), connect.NewRequest(&v1.FetchFileRequest{Path: "a.pdf"}))
+	answer, err := handler.FetchFile(t.Context(), connect.NewRequest(&v1.FetchFileRequest{Path: "a.pdf"}))
 
-	var failure *connect.Error
-	if !errors.As(err, &failure) || failure.Meta().Get(filewindow.UnmetRequirementHeader) != "" {
-		t.Errorf("the call failed with %v", err)
+	if err != nil {
+		t.Fatalf("unexpected status error: %v", err)
+	}
+	if answer.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNAVAILABLE || answer.Msg.GetUnmetRequirement() != "" {
+		t.Errorf("answer = %v, want UNAVAILABLE with empty unmet_requirement", answer.Msg)
 	}
 }

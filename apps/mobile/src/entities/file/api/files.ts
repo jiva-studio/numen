@@ -1,19 +1,11 @@
-import type { Result } from '@numen/result'
+import { createDownloadClient } from '@numen/core-client'
+import { asFailure } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
-import { formatError } from '@/shared/api/errors'
 import type { FileApi } from '../lib/file'
-
-async function run(call: () => Promise<unknown>): Promise<Result<null>> {
-  try {
-    await call()
-    return { ok: true, value: null }
-  } catch (failure) {
-    return { ok: false, error: formatError(failure) }
-  }
-}
 
 /** The calls of the file service over `files`, in the window's own types. */
 export function createFileApi(files: MobileClients['files']): FileApi {
+  const downloads = createDownloadClient(files)
   return {
     async listFiles(folder) {
       const answer = await files.listFiles(folder === '' ? {} : { path: folder })
@@ -24,7 +16,13 @@ export function createFileApi(files: MobileClients['files']): FileApi {
         isAbsent: entry.isAbsent,
       }))
     },
-    fetchFile: (path) => run(() => files.fetchFile({ path })),
-    dropDownload: (path) => run(() => files.dropDownload({ path })),
+    fetchFile: async (path) => {
+      const answer = await downloads.fetchFile(path)
+      return answer.ok ? answer : asFailure(answer.error.message)
+    },
+    dropDownload: async (path) => {
+      const answer = await downloads.dropDownload(path)
+      return answer.ok ? answer : asFailure(answer.error.message)
+    },
   }
 }

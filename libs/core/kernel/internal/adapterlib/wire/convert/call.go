@@ -93,9 +93,8 @@ func ConvertOptionsToWire(options []modelcall.Option) []*v1.Option {
 	return wired
 }
 
-// NewRowListError returns the status of a listing of rows or of the values of a row field that failed: not
-// found for a connection that is not among the rows, canceled where its context ended, and unavailable
-// with the reason otherwise.
+// NewRowListError returns the status of a listing of rows that failed: not found for a connection that is
+// not among the rows, canceled where its context ended, and unavailable with the reason otherwise.
 func NewRowListError(ctx context.Context, err error) error {
 	switch {
 	case ctx.Err() != nil:
@@ -104,6 +103,19 @@ func NewRowListError(ctx context.Context, err error) error {
 		return connect.NewError(connect.CodeNotFound, err)
 	}
 	return connect.NewError(connect.CodeUnavailable, err)
+}
+
+// ConvertRowOptionsErrorToWire returns the error code and detail of a row-options listing that failed.
+func ConvertRowOptionsErrorToWire(err error) (v1.ErrorCode, string) {
+	switch {
+	case errors.Is(err, connection.ErrNotFound):
+		return v1.ErrorCode_ERROR_CODE_NOT_FOUND, err.Error()
+	case errors.Is(err, connection.ErrTypeUnavailable):
+		return v1.ErrorCode_ERROR_CODE_TYPE_UNAVAILABLE, err.Error()
+	case errors.Is(err, connection.ErrKeyStore):
+		return v1.ErrorCode_ERROR_CODE_KEY_STORE_FAILED, err.Error()
+	}
+	return v1.ErrorCode_ERROR_CODE_UNAVAILABLE, err.Error()
 }
 
 func convertFailureReasonToWire(reason connection.FailureReason) v1.FailureReason {

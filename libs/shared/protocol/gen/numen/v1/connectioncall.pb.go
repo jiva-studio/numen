@@ -799,8 +799,14 @@ func (x *ConnectionCallServiceListRowOptionsRequest) GetOptions() map[string]str
 }
 
 type ConnectionCallServiceListRowOptionsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Options       []*Option              `protobuf:"bytes,1,rep,name=options,proto3" json:"options,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Options []*Option              `protobuf:"bytes,1,rep,name=options,proto3" json:"options,omitempty"`
+	// NOT_FOUND when the connection is not among the rows, TYPE_UNAVAILABLE when its provider type is
+	// missing, KEY_STORE_FAILED when the key store fails, and UNAVAILABLE for another provider error.
+	// UNSPECIFIED when the values were listed.
+	Error ErrorCode `protobuf:"varint,2,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	// User-facing reason when error is set.
+	Detail        string `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -840,6 +846,20 @@ func (x *ConnectionCallServiceListRowOptionsResponse) GetOptions() []*Option {
 		return x.Options
 	}
 	return nil
+}
+
+func (x *ConnectionCallServiceListRowOptionsResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
+	}
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
+func (x *ConnectionCallServiceListRowOptionsResponse) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
 }
 
 var File_numen_v1_connectioncall_proto protoreflect.FileDescriptor
@@ -905,9 +925,11 @@ const file_numen_v1_connectioncall_proto_rawDesc = "" +
 	"\aoptions\x18\x05 \x03(\v2A.numen.v1.ConnectionCallServiceListRowOptionsRequest.OptionsEntryR\aoptions\x1a:\n" +
 	"\fOptionsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"Y\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x9c\x01\n" +
 	"+ConnectionCallServiceListRowOptionsResponse\x12*\n" +
-	"\aoptions\x18\x01 \x03(\v2\x10.numen.v1.OptionR\aoptions2\xaf\x03\n" +
+	"\aoptions\x18\x01 \x03(\v2\x10.numen.v1.OptionR\aoptions\x12)\n" +
+	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail2\xaf\x03\n" +
 	"\x15ConnectionCallService\x12a\n" +
 	"\x04Call\x12*.numen.v1.ConnectionCallServiceCallRequest\x1a+.numen.v1.ConnectionCallServiceCallResponse0\x01\x12G\n" +
 	"\n" +
@@ -963,19 +985,20 @@ var file_numen_v1_connectioncall_proto_depIdxs = []int32{
 	4,  // 9: numen.v1.ConnectionCallServiceListRowsResponse.rows:type_name -> numen.v1.CallRow
 	15, // 10: numen.v1.ConnectionCallServiceListRowOptionsRequest.options:type_name -> numen.v1.ConnectionCallServiceListRowOptionsRequest.OptionsEntry
 	19, // 11: numen.v1.ConnectionCallServiceListRowOptionsResponse.options:type_name -> numen.v1.Option
-	5,  // 12: numen.v1.ConnectionCallService.Call:input_type -> numen.v1.ConnectionCallServiceCallRequest
-	7,  // 13: numen.v1.ConnectionCallService.CancelCall:input_type -> numen.v1.CancelCallRequest
-	9,  // 14: numen.v1.ConnectionCallService.ListRows:input_type -> numen.v1.ConnectionCallServiceListRowsRequest
-	11, // 15: numen.v1.ConnectionCallService.ListRowOptions:input_type -> numen.v1.ConnectionCallServiceListRowOptionsRequest
-	6,  // 16: numen.v1.ConnectionCallService.Call:output_type -> numen.v1.ConnectionCallServiceCallResponse
-	8,  // 17: numen.v1.ConnectionCallService.CancelCall:output_type -> numen.v1.CancelCallResponse
-	10, // 18: numen.v1.ConnectionCallService.ListRows:output_type -> numen.v1.ConnectionCallServiceListRowsResponse
-	12, // 19: numen.v1.ConnectionCallService.ListRowOptions:output_type -> numen.v1.ConnectionCallServiceListRowOptionsResponse
-	16, // [16:20] is the sub-list for method output_type
-	12, // [12:16] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	17, // 12: numen.v1.ConnectionCallServiceListRowOptionsResponse.error:type_name -> numen.v1.ErrorCode
+	5,  // 13: numen.v1.ConnectionCallService.Call:input_type -> numen.v1.ConnectionCallServiceCallRequest
+	7,  // 14: numen.v1.ConnectionCallService.CancelCall:input_type -> numen.v1.CancelCallRequest
+	9,  // 15: numen.v1.ConnectionCallService.ListRows:input_type -> numen.v1.ConnectionCallServiceListRowsRequest
+	11, // 16: numen.v1.ConnectionCallService.ListRowOptions:input_type -> numen.v1.ConnectionCallServiceListRowOptionsRequest
+	6,  // 17: numen.v1.ConnectionCallService.Call:output_type -> numen.v1.ConnectionCallServiceCallResponse
+	8,  // 18: numen.v1.ConnectionCallService.CancelCall:output_type -> numen.v1.CancelCallResponse
+	10, // 19: numen.v1.ConnectionCallService.ListRows:output_type -> numen.v1.ConnectionCallServiceListRowsResponse
+	12, // 20: numen.v1.ConnectionCallService.ListRowOptions:output_type -> numen.v1.ConnectionCallServiceListRowOptionsResponse
+	17, // [17:21] is the sub-list for method output_type
+	13, // [13:17] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_connectioncall_proto_init() }

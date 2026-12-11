@@ -39,6 +39,13 @@ func (h *Downloads) FetchFile(
 		return nil, err
 	}
 	if err := h.fetch.Execute(ctx, showing, r.Msg.GetPath()); err != nil {
+		if failure, ok := getDownloadError(err); ok {
+			return connect.NewResponse(&v1.FetchFileResponse{
+				Error:            failure.code,
+				Detail:           failure.detail,
+				UnmetRequirement: failure.unmetRequirement,
+			}), nil
+		}
 		return nil, newDownloadError(err)
 	}
 	return connect.NewResponse(&v1.FetchFileResponse{}), nil
@@ -53,6 +60,13 @@ func (h *Downloads) DropDownload(
 		return nil, err
 	}
 	if err := h.drop.Execute(ctx, showing, r.Msg.GetPath()); err != nil {
+		if failure, ok := getDownloadError(err); ok {
+			return connect.NewResponse(&v1.DropDownloadResponse{
+				Error:            failure.code,
+				Detail:           failure.detail,
+				UnmetRequirement: failure.unmetRequirement,
+			}), nil
+		}
 		return nil, newDownloadError(err)
 	}
 	return connect.NewResponse(&v1.DropDownloadResponse{}), nil
@@ -86,9 +100,42 @@ func (interruptedError) Error() string { return "The download was interrupted. T
 
 var errDownloadInterrupted error = interruptedError{}
 
-// UnmetRequirementHeader is the header of a failed download that names the condition the file provider
-// requires and does not hold, such as identity.
-const UnmetRequirementHeader = "Numen-Unmet-Requirement"
+type downloadError struct {
+	code             v1.ErrorCode
+	detail           string
+	unmetRequirement string
+}
+
+func getDownloadError(err error) (downloadError, bool) {
+	if answered, ok := errors.AsType[*connect.Error](err); ok {
+		if isInterruption(answered.Code()) {
+			return downloadError{}, false
+		}
+		switch answered.Code() {
+		case connect.CodeNotFound:
+			return downloadError{code: v1.ErrorCode_ERROR_CODE_NOT_FOUND, detail: answered.Message()}, true
+		case connect.CodeInvalidArgument:
+			return downloadError{code: v1.ErrorCode_ERROR_CODE_INVALID, detail: answered.Message()}, true
+		case connect.CodeAlreadyExists:
+			return downloadError{code: v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS, detail: answered.Message()}, true
+		case connect.CodeFailedPrecondition, connect.CodeUnavailable:
+			return downloadError{code: v1.ErrorCode_ERROR_CODE_UNAVAILABLE, detail: answered.Message()}, true
+		default:
+			return downloadError{}, false
+		}
+	}
+	if unavailable, ok := errors.AsType[*plugindomain.UnavailableError](err); ok && unavailable.Reason == plugindomain.RequirementUnmet {
+		return downloadError{
+			code:             v1.ErrorCode_ERROR_CODE_UNAVAILABLE,
+			detail:           err.Error(),
+			unmetRequirement: unavailable.Requirement,
+		}, true
+	}
+	if errors.Is(err, domain.ErrUnavailable) {
+		return downloadError{code: v1.ErrorCode_ERROR_CODE_UNAVAILABLE, detail: err.Error()}, true
+	}
+	return downloadError{}, false
+}
 
 func newDownloadError(err error) error {
 	if answered, ok := errors.AsType[*connect.Error](err); ok {
@@ -96,11 +143,6 @@ func newDownloadError(err error) error {
 			return connect.NewError(connect.CodeUnavailable, errDownloadInterrupted)
 		}
 		return answered
-	}
-	if unavailable, ok := errors.AsType[*plugindomain.UnavailableError](err); ok && unavailable.Reason == plugindomain.RequirementUnmet {
-		failure := connect.NewError(connect.CodeFailedPrecondition, err)
-		failure.Meta().Set(UnmetRequirementHeader, unavailable.Requirement)
-		return failure
 	}
 	if errors.Is(err, domain.ErrUnavailable) {
 		return connect.NewError(connect.CodeFailedPrecondition, err)

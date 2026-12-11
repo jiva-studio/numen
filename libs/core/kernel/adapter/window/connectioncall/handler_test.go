@@ -219,12 +219,15 @@ func TestTheValuesOfARowFieldAreListed(t *testing.T) {
 func TestTheValuesOfARowFieldOfAConnectionOutsideTheRowsAreNotFound(t *testing.T) {
 	client := newClient(t, &scriptedCalls{})
 
-	_, err := client.ListRowOptions(t.Context(), connect.NewRequest(&v1.ConnectionCallServiceListRowOptionsRequest{
+	response, err := client.ListRowOptions(t.Context(), connect.NewRequest(&v1.ConnectionCallServiceListRowOptionsRequest{
 		PluginId: "md.numen.views.agent.chat", Operation: "acp.task", ConnectionId: "c-other", Field: "model",
 	}))
 
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Fatalf("err = %v, want not found", err)
+	if err != nil {
+		t.Fatalf("unexpected status error: %v", err)
+	}
+	if response.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
+		t.Fatalf("error = %v, want ERROR_CODE_NOT_FOUND", response.Msg.GetError())
 	}
 }
 

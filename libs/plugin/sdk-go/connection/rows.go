@@ -2,6 +2,7 @@ package connection
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 
@@ -9,6 +10,9 @@ import (
 
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
+
+// ErrNotFound means the connection is not among the rows of the plugin for the operation.
+var ErrNotFound = errors.New("connection: not found")
 
 // RowField is a row field a connection type declares. OptionsFrom is the operation that lists its values,
 // empty for none. IsRequired is a field a row must hold a value for.
@@ -68,14 +72,17 @@ func (c *Client) ListRows(ctx context.Context, operation string) ([]Row, error) 
 }
 
 // ListRowOptions returns the values a row field of a connection among the rows of the operation can take,
-// as its provider lists them for the options of the request. It fails for a connection that is not among
-// the rows and for a provider that cannot list them.
+// as its provider lists them for the options of the request. It fails with ErrNotFound for a connection that
+// is not among the rows and with an error for a provider that cannot list them.
 func (c *Client) ListRowOptions(ctx context.Context, request RowOptionsRequest) ([]Option, error) {
 	response, err := c.host.ListRowOptions(ctx, connect.NewRequest(&v1.ConnectionCallServiceListRowOptionsRequest{
 		Operation: request.Operation, ConnectionId: request.ConnectionID, Field: request.Field, Options: maps.Clone(request.Options),
 	}))
 	if err != nil {
 		return nil, readListError(ctx, "list the values of "+request.Field, err)
+	}
+	if code := response.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return nil, readRowOptionsError(request.Field, code, response.Msg.GetDetail())
 	}
 	options := make([]Option, len(response.Msg.GetOptions()))
 	for i, one := range response.Msg.GetOptions() {
@@ -99,6 +106,19 @@ func (p *preferringClient) Call(ctx context.Context, operation string, payload [
 		Operation: operation, Payload: payload, Priority: writePriority(priority),
 		PreferredRow: &v1.PreferredRow{ConnectionId: p.row.ConnectionID, Options: maps.Clone(p.row.Options), IsExclusive: p.row.IsExclusive},
 	})
+}
+
+func readRowOptionsError(field string, code v1.ErrorCode, detail string) error {
+	if code == v1.ErrorCode_ERROR_CODE_NOT_FOUND {
+		if detail != "" {
+			return fmt.Errorf("connection: list the values of %s: %w: %s", field, ErrNotFound, detail)
+		}
+		return fmt.Errorf("connection: list the values of %s: %w", field, ErrNotFound)
+	}
+	if detail != "" {
+		return fmt.Errorf("connection: list the values of %s: %s", field, detail)
+	}
+	return fmt.Errorf("connection: list the values of %s: %s", field, code.String())
 }
 
 func readListError(ctx context.Context, what string, err error) error {

@@ -1,15 +1,27 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { describe, expect, it } from 'vitest'
 import { create } from '@bufbuild/protobuf'
-import { GetDownloadProgressResponseSchema } from '@numen/protocol'
+import {
+  DropDownloadResponseSchema,
+  ErrorCode,
+  FetchFileResponseSchema,
+  GetDownloadProgressResponseSchema,
+} from '@numen/protocol'
 import { createFileRpc } from '../clients'
 import { createCoreTransport } from '../testing/router'
-import { createDownloadClient, getUnmetRequirement, UNMET_REQUIREMENT_HEADER } from './downloads'
+import { createDownloadClient, type DownloadRpc } from './downloads'
+
+const NO_DOWNLOADS: DownloadRpc = {
+  fetchFile: () => Promise.resolve(create(FetchFileResponseSchema)),
+  dropDownload: () => Promise.resolve(create(DropDownloadResponseSchema)),
+  getDownloadProgress: () => Promise.resolve(create(GetDownloadProgressResponseSchema)),
+}
 
 describe('getDownloadProgress', () => {
   it('returns the bytes done and the size of the file for the requested path', async () => {
     const asked: string[] = []
     const client = createDownloadClient({
+      ...NO_DOWNLOADS,
       getDownloadProgress: (request) => {
         asked.push(request.path ?? '')
         return Promise.resolve(
@@ -32,9 +44,7 @@ describe('getDownloadProgress', () => {
   })
 
   it('returns not known when the core says no download runs', async () => {
-    const client = createDownloadClient({
-      getDownloadProgress: () => Promise.resolve(create(GetDownloadProgressResponseSchema)),
-    })
+    const client = createDownloadClient(NO_DOWNLOADS)
 
     const result = await client.getDownloadProgress('a.pdf')
 
@@ -46,6 +56,7 @@ describe('getDownloadProgress', () => {
 
   it('returns the message of a failed call', async () => {
     const client = createDownloadClient({
+      ...NO_DOWNLOADS,
       getDownloadProgress: () =>
         Promise.reject(new ConnectError('No vault is open', Code.FailedPrecondition)),
     })
@@ -56,42 +67,74 @@ describe('getDownloadProgress', () => {
   })
 })
 
-describe('getUnmetRequirement', () => {
-  it('names the condition the core says the file provider requires', () => {
-    const failure = new ConnectError(
-      'plugin md.numen.tools.sync is not started: it requires identity',
-      Code.FailedPrecondition,
-      new Headers({ [UNMET_REQUIREMENT_HEADER]: 'identity' }),
-    )
-
-    expect(getUnmetRequirement(failure)).toBe('identity')
-  })
-
-  it('names nothing for a failure that carries no requirement', () => {
-    expect(getUnmetRequirement(new ConnectError('refused', Code.FailedPrecondition))).toBe('')
-    expect(getUnmetRequirement(new Error('offline'))).toBe('')
-    expect(getUnmetRequirement(undefined)).toBe('')
-  })
-})
-
-describe('the unmet requirement of a failed download', () => {
-  it('reaches the caller through the client of the file service', async () => {
+describe('fetchFile and dropDownload', () => {
+  it('reads the unmet requirement and detail from a FetchFile error response', async () => {
     const files = createFileRpc(
       createCoreTransport({
         files: {
-          fetchFile: () => {
-            throw new ConnectError(
-              'plugin md.numen.tools.sync is not started: it requires identity',
-              Code.FailedPrecondition,
-              new Headers({ [UNMET_REQUIREMENT_HEADER]: 'identity' }),
-            )
-          },
+          fetchFile: () =>
+            create(FetchFileResponseSchema, {
+              error: ErrorCode.UNAVAILABLE,
+              detail: 'plugin md.numen.tools.sync is not started: it requires identity',
+              unmetRequirement: 'identity',
+            }),
         },
       }),
     )
 
-    const failure = await files.fetchFile({ path: 'a.pdf' }).catch((error: unknown) => error)
+    const result = await createDownloadClient(files).fetchFile('a.pdf')
 
-    expect(getUnmetRequirement(failure)).toBe('identity')
+    expect(result).toStrictEqual({
+      ok: false,
+      error: {
+        message: 'plugin md.numen.tools.sync is not started: it requires identity',
+        unmetRequirement: 'identity',
+      },
+    })
+  })
+
+  it('reads the detail from a DropDownload error response', async () => {
+    const client = createDownloadClient({
+      ...NO_DOWNLOADS,
+      dropDownload: () =>
+        Promise.resolve(
+          create(DropDownloadResponseSchema, {
+            error: ErrorCode.UNAVAILABLE,
+            detail: 'The file has changes that are not sent',
+          }),
+        ),
+    })
+
+    const result = await client.dropDownload('a.pdf')
+
+    expect(result).toStrictEqual({
+      ok: false,
+      error: {
+        message: 'The file has changes that are not sent',
+        unmetRequirement: '',
+      },
+    })
+  })
+
+  it('returns ok when FetchFile succeeds', async () => {
+    const client = createDownloadClient(NO_DOWNLOADS)
+
+    expect(await client.fetchFile('a.pdf')).toStrictEqual({ ok: true, value: null })
+  })
+
+  it('formats transport failures without an unmet requirement', async () => {
+    const client = createDownloadClient({
+      ...NO_DOWNLOADS,
+      fetchFile: () =>
+        Promise.reject(new ConnectError('The download was interrupted. Try again.', Code.Unavailable)),
+    })
+
+    expect(await client.fetchFile('a.pdf')).toStrictEqual({
+      ok: false,
+      error: {
+        message: 'The download was interrupted. Try again.',
+        unmetRequirement: '',
+      },
+    })
   })
 })

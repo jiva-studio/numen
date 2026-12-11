@@ -2,8 +2,8 @@
  * The calls of the file service: what a folder holds, which file is which, and what moves or
  * leaves the vault.
  */
-import { findErrorCode } from '@numen/core-client'
-import { asFailure, asValue, type ErrorCode, type Result } from '@numen/result'
+import { createDownloadClient, findErrorCode } from '@numen/core-client'
+import { asFailure, asValue, ReportedError, type ErrorCode, type Result } from '@numen/result'
 import type { WindowClients } from '@/shared/api/clients'
 import { mapMoveResult, mapNoteType } from '@/shared/api/wire'
 import type { Entry, FileKind, Movement, RemoveResult } from '@/shared/model/fileTypes'
@@ -21,7 +21,10 @@ export const createFileApi = (files: WindowClients['files']) => ({
 
   /** Takes the bytes of a downloaded file off this device; the file is listed as absent again. */
   dropDownload: async (path: string): Promise<void> => {
-    await files.dropDownload({ path })
+    const answer = await createDownloadClient(files).dropDownload(path)
+    if (!answer.ok) {
+      throw new ReportedError(answer.error.message)
+    }
   },
 
   /** Deletes everything the vault's trash holds for good; how many paths could not be deleted. */

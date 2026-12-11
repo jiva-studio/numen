@@ -129,4 +129,10 @@ message ConnectionCallServiceListRowOptionsRequest {
 
 message ConnectionCallServiceListRowOptionsResponse {
   repeated Option options = 1;
+  // NOT_FOUND when the connection is not among the rows, TYPE_UNAVAILABLE when its provider type is
+  // missing, KEY_STORE_FAILED when the key store fails, and UNAVAILABLE for another provider error.
+  // UNSPECIFIED when the values were listed.
+  ErrorCode error = 2;
+  // User-facing reason when error is set.
+  string detail = 3;
 }
