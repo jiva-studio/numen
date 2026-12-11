@@ -89,8 +89,43 @@ type fakeStream struct{ isOpen bool }
 
 func (s *fakeStream) IsStreamOpen() bool { return s.isOpen }
 
+type fakeSignIns struct {
+	mu    sync.Mutex
+	count uint64
+	next  chan struct{}
+}
+
+func newFakeSignIns() *fakeSignIns {
+	return &fakeSignIns{next: make(chan struct{})}
+}
+
+func (s *fakeSignIns) CountSignIns() uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.count
+}
+
+func (s *fakeSignIns) WatchSignIn(count uint64) <-chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.count > count {
+		closed := make(chan struct{})
+		close(closed)
+		return closed
+	}
+	return s.next
+}
+
+func (s *fakeSignIns) addSignIn() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.count++
+	close(s.next)
+	s.next = make(chan struct{})
+}
+
 // runFixture is the loop over a real round, with fakes of the pass, the host, the links, the health items, the clock,
-// the jitter, the subscription warning, the wakes, the changes of the files and the stream. Its runFor moves the clock on by
+// the jitter, the subscription warning, the wakes, the changes of the files, the stream and the sign-ins. Its runFor moves the clock on by
 // at most a second at each wait, until a wait would pass the span, and runs each step once at the first wait at or after
 // its time.
 type runFixture struct {
@@ -105,6 +140,7 @@ type runFixture struct {
 	wakes    *fakeWakes
 	work     *fakeWork
 	stream   *fakeStream
+	signIns  *fakeSignIns
 	uc       *RunSync
 }
 
@@ -113,7 +149,7 @@ func newRunFixture() *runFixture {
 		pass: &syncvaulttest.LoopPass{}, host: &syncvaulttest.LoopHost{}, links: syncvaulttest.NewLinks(), health: syncvaulttest.NewLoopHealth(),
 		clock:  &syncvaulttest.LoopClock{Time: time.Date(2026, time.November, 30, 12, 0, 0, 0, time.UTC)},
 		jitter: &syncvaulttest.Jitter{}, warn: &syncvaulttest.Warner{}, interval: time.Minute,
-		wakes: newFakeWakes(), work: &fakeWork{vaults: map[domain.VaultID]bool{}}, stream: &fakeStream{}, uc: nil,
+		wakes: newFakeWakes(), work: &fakeWork{vaults: map[domain.VaultID]bool{}}, stream: &fakeStream{}, signIns: newFakeSignIns(), uc: nil,
 	}
 	f.uc = NewRunSync(RunDeps{
 		Round: round.NewRound(round.Deps{
@@ -122,7 +158,7 @@ func newRunFixture() *runFixture {
 			Report:   func(context.Context, domain.VaultID, error) {},
 		}),
 		Clock: f.clock, Jitter: f.jitter, Interval: func() time.Duration { return f.interval }, Wakes: f.wakes, Work: f.work, Links: f.links,
-		Stream: f.stream,
+		Stream: f.stream, SignIns: f.signIns,
 	})
 	return f
 }
@@ -533,5 +569,90 @@ func TestRunSyncSendsAtOnceWhenTheServerNamesAChangeOfTheAccountWhileWritesAreRe
 
 	if len(f.pass.Pulls) != 0 || len(f.pass.Calls) != 1 || plan.refusals != 0 {
 		t.Errorf("pulls %v, passes %v, refusals %d; want one pass that sends at once, as after a subscription bought again", f.pass.Pulls, f.pass.Calls, plan.refusals)
+	}
+}
+
+func TestRunSyncEndsBackoffAtOnceWhenASignInSucceeds(t *testing.T) {
+	f := newRunFixture()
+	f.addVault("Notes", 4)
+	f.stream.isOpen = true
+	start := f.clock.Now()
+	var passedAt []time.Duration
+	isOffline := true
+	f.pass.Run = func(context.Context, domain.VaultID) error {
+		passedAt = append(passedAt, f.clock.Now().Sub(start))
+		if isOffline {
+			return sessiondomain.ErrUnreachable
+		}
+		return nil
+	}
+
+	f.runFor(t, 5*time.Minute, map[time.Duration]func(){
+		10 * time.Second: func() {
+			isOffline = false
+			f.signIns.addSignIn()
+		},
+		15 * time.Second: func() {
+			f.wakes.WakeForSeq("Notes", 5)
+		},
+	})
+
+	want := []time.Duration{0, 10 * time.Second, 15 * time.Second}
+	if !slices.Equal(passedAt, want) {
+		t.Errorf("passes at %v, want %v: failed at start, recovered at once on sign-in, then passed on the hint", passedAt, want)
+	}
+}
+
+func TestRunSyncIgnoresSignInsWhileNotBackingOff(t *testing.T) {
+	f := newRunFixture()
+	f.addVault("Notes", 4)
+	f.stream.isOpen = true
+
+	f.runFor(t, 5*time.Minute, map[time.Duration]func(){
+		10 * time.Second: func() { f.signIns.addSignIn() },
+	})
+
+	if passes := f.countPasses(); passes != 1 {
+		t.Errorf("passes = %d, want only the pass at start when not backing off", passes)
+	}
+}
+
+func TestRunSyncHonorsRetryAfterEvenWhenASignInSucceeds(t *testing.T) {
+	f := newRunFixture()
+	ctx, cancel := context.WithCancel(t.Context())
+	f.addVault("v1", 0)
+	f.links.Links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
+	start := f.clock.Now()
+	var passedAt []time.Duration
+	f.pass.Run = func(context.Context, domain.VaultID) error {
+		passedAt = append(passedAt, f.clock.Now().Sub(start))
+		if len(passedAt) == 2 {
+			cancel()
+		}
+		return sessiondomain.RateLimitedError{RetryAfter: 4 * time.Minute, Cause: errors.New("too many requests")}
+	}
+	waits := 0
+	f.clock.WaitFn = func(wctx context.Context, d time.Duration) error {
+		waits++
+		if waits > 1 {
+			<-wctx.Done()
+			return wctx.Err()
+		}
+		f.signIns.addSignIn()
+		select {
+		case <-wctx.Done():
+			return wctx.Err()
+		case <-time.After(50 * time.Millisecond):
+		}
+		f.clock.Advance(d)
+		return nil
+	}
+
+	if err := f.uc.Execute(ctx); !errors.Is(err, context.Canceled) {
+		t.Errorf("Execute() = %v, want context.Canceled", err)
+	}
+
+	if len(passedAt) < 2 || passedAt[1] < 4*time.Minute {
+		t.Errorf("passes at %v, want the next pass at least 4 minutes after the rate-limited one", passedAt)
 	}
 }
