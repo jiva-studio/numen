@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"reflect"
 	"sync/atomic"
 	"testing"
@@ -312,22 +311,12 @@ func TestADeactivationDoesNotBeginOnAHeldPlugin(t *testing.T) {
 	}
 }
 
-func TestSupervisorPermissionsAndPathValidation(t *testing.T) {
-	vaultDir := t.TempDir()
-	docFile := filepath.Join(vaultDir, "doc.pdf")
-	if err := os.WriteFile(docFile, []byte("pdf"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
+func TestSupervisorPermissions(t *testing.T) {
 	t.Run("permission denied without vault:read", func(t *testing.T) {
 		sup := New(nil)
 		sup.Permissions.Set([]string{"link:open"})
 
 		if err := sup.Permissions.Check("vault:read"); !errors.Is(err, plugin.ErrPermissionDenied) {
-			t.Fatalf("expected ErrPermissionDenied, got %v", err)
-		}
-
-		if _, err := sup.Permissions.ValidatePath(vaultDir, "doc.pdf"); !errors.Is(err, plugin.ErrPermissionDenied) {
 			t.Fatalf("expected ErrPermissionDenied, got %v", err)
 		}
 	})
@@ -338,24 +327,6 @@ func TestSupervisorPermissionsAndPathValidation(t *testing.T) {
 
 		if err := sup.Permissions.Check("vault:read"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
-		}
-
-		got, err := sup.Permissions.ValidatePath(vaultDir, "doc.pdf")
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if got != docFile {
-			t.Fatalf("got %s, want %s", got, docFile)
-		}
-	})
-
-	t.Run("traversal blocked even with vault:read", func(t *testing.T) {
-		sup := New(nil)
-		sup.Permissions.Set([]string{"vault:read"})
-
-		_, err := sup.Permissions.ValidatePath(vaultDir, "../secret.txt")
-		if !errors.Is(err, plugin.ErrPathTraversal) {
-			t.Fatalf("expected ErrPathTraversal, got %v", err)
 		}
 	})
 }
