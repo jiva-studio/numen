@@ -116,16 +116,21 @@ describe('typing', () => {
   })
 
   it('writes nothing for a buffer that did not move', async () => {
-    const { core, files, wrote } = fake()
-    files.set('Heat.md', 'one')
-    const notes = openNotes(core, { limits: quick })
-    notes.open('Heat.md')
-    await settle()
+    vi.useFakeTimers()
+    try {
+      const { core, files, wrote } = fake()
+      files.set('Heat.md', 'one')
+      const notes = openNotes(core, { limits: quick })
+      notes.open('Heat.md')
+      await settle()
 
-    notes.setBody('Heat.md', 'one')
-    await new Promise((resolve) => setTimeout(resolve, 20))
+      notes.setBody('Heat.md', 'one')
+      await vi.advanceTimersByTimeAsync(20)
 
-    expect(wrote).toHaveLength(0)
+      expect(wrote).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
@@ -355,25 +360,37 @@ describe('a note whose file is about to be renamed or removed', () => {
   })
 
   it('fires nothing at the path it is leaving once it has flushed', async () => {
-    const { core, files, wrote } = fake()
-    files.set('Heat.md', 'one')
-    // A write slower than the interval armed by the keystroke before it.
-    const slow: Notes = {
-      ...core,
-      write: async (path, body, seen) => {
-        await new Promise((resolve) => setTimeout(resolve, 20))
-        return core.write(path, body, seen)
-      },
+    vi.useFakeTimers()
+    try {
+      const { core, files, wrote } = fake()
+      files.set('Heat.md', 'one')
+      let releaseWrite!: () => void
+      const writeGate = new Promise<void>((resolve) => {
+        releaseWrite = resolve
+      })
+      // A write slower than the interval armed by the keystroke before it.
+      const slow: Notes = {
+        ...core,
+        write: async (path, body, seen) => {
+          await writeGate
+          return core.write(path, body, seen)
+        },
+      }
+      const notes = openNotes(slow, { limits: quick })
+      notes.open('Heat.md')
+      await settle()
+
+      notes.setBody('Heat.md', 'one two')
+      const flushed = notes.flushPending('Heat.md')
+      await vi.advanceTimersByTimeAsync(20)
+      releaseWrite()
+      await flushed
+      await vi.advanceTimersByTimeAsync(20)
+
+      expect(wrote).toEqual([{ path: 'Heat.md', body: 'one two' }])
+    } finally {
+      vi.useRealTimers()
     }
-    const notes = openNotes(slow, { limits: quick })
-    notes.open('Heat.md')
-    await settle()
-
-    notes.setBody('Heat.md', 'one two')
-    await notes.flushPending('Heat.md')
-    await new Promise((resolve) => setTimeout(resolve, 20))
-
-    expect(wrote).toEqual([{ path: 'Heat.md', body: 'one two' }])
   })
 
   it('answers at once for a note with nothing unsaved, and for one it never retained', async () => {

@@ -86,7 +86,7 @@ describe('placing the same turns again', () => {
     place()
 
     for (let attempt = 0; attempt < 50 && !isCollected; attempt++) {
-      await new Promise((resolve) => setTimeout(resolve, 10))
+      await new Promise((resolve) => setTimeout(resolve, 0))
       collect()
     }
 

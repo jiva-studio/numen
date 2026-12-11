@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PluginContext } from '@numen/plugin-sdk'
 import type { LoaderHost, PluginParts } from './host'
+import { createSignal } from './loading'
 import { createTestPluginLoader } from './testing/pluginLoader'
 
 const HARBOR = 'org.example.harbor'
@@ -15,6 +16,7 @@ describe('a plugin whose module is read after the start limit', () => {
   it('counts as failed and never becomes active', async () => {
     vi.useFakeTimers()
     const activate = vi.fn()
+    const importGate = createSignal()
     const host = {
       createContext: (pluginId: string) =>
         ({ plugin: { identity: { id: pluginId } }, host: {} }) as unknown as PluginParts,
@@ -29,7 +31,7 @@ describe('a plugin whose module is read after the start limit', () => {
           String(url).endsWith('.css') ? '' : JSON.stringify(MANIFEST),
         )) as unknown as typeof fetch,
       importModule: async () => {
-        await new Promise((resolve) => setTimeout(resolve, 30_000 + 1_000))
+        await importGate.promise
         return { activate }
       },
     })
@@ -37,7 +39,8 @@ describe('a plugin whose module is read after the start limit', () => {
     await loader.trackPlugins([HARBOR])
     await loader.start()
     const started = loader.status.startPlugin(HARBOR)
-    await vi.advanceTimersByTimeAsync(30_000 + 2_000)
+    await vi.advanceTimersByTimeAsync(30_000 + 100)
+    importGate.settle()
     await vi.runAllTimersAsync()
     await started
 

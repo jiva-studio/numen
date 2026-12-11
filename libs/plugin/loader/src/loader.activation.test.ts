@@ -3,6 +3,7 @@ import { watch } from 'vue'
 import type { PluginContext } from '@numen/plugin-sdk'
 import { createMockManifest } from '@numen/core-client/testing'
 import type { CommandDeclaration, PluginHost } from './hosting'
+import { createSignal } from './loading'
 import { createTestPluginLoader } from './testing/pluginLoader'
 import { createTestPluginHost, type TestHostDeps } from './testing/hostDeps'
 
@@ -145,9 +146,10 @@ describe('a plugin whose start passes 30 s', () => {
   it('holds no registration and stays inactive when its start ends later', async () => {
     vi.useFakeTimers()
     try {
+      const finish = createSignal()
       const { host, loader, onError } = createWindow(async (context) => {
         context.register.addCommand({ id: 'graph.open', handler: () => undefined })
-        await new Promise((resolve) => setTimeout(resolve, 30_000 + 1_000))
+        await finish.promise
         context.register.addCommand({ id: 'graph.showNote', handler: () => undefined })
       })
 
@@ -157,7 +159,8 @@ describe('a plugin whose start passes 30 s', () => {
       expect(loader.status.getPluginFailure(PLUGIN)).toBe('the plugin did not start within 30 s')
       expect(onError).toHaveBeenCalledTimes(1)
       expect(host.registered.getRegisteredCommands()).toStrictEqual([])
-      await vi.advanceTimersByTimeAsync(1_000)
+      finish.settle()
+      await vi.advanceTimersByTimeAsync(0)
       await started
 
       expect(loader.status.isPluginActive(PLUGIN)).toBe(false)
@@ -174,11 +177,12 @@ describe('a start cancelled at 30 s that ends after a newer start', () => {
   it('leaves what the newer start registered', async () => {
     vi.useFakeTimers()
     try {
+      const finishFirst = createSignal()
       let starts = 0
       const { host, loader } = createWindow(async (context) => {
         starts += 1
         if (starts === 1) {
-          await new Promise((resolve) => setTimeout(resolve, 30_000 + 2_000))
+          await finishFirst.promise
           return
         }
         context.register.addCommand({ id: 'graph.open', handler: () => undefined })
@@ -190,7 +194,8 @@ describe('a start cancelled at 30 s that ends after a newer start', () => {
 
       loader.registerPluginManifest(PLUGIN, MANIFEST)
       expect(await loader.activation.activatePlugin(PLUGIN)).toBe(true)
-      await vi.advanceTimersByTimeAsync(2_000)
+      finishFirst.settle()
+      await vi.advanceTimersByTimeAsync(0)
 
       expect(loader.status.isPluginActive(PLUGIN)).toBe(true)
       expect(host.registered.getRegisteredCommands().map((one) => one.id)).toStrictEqual([

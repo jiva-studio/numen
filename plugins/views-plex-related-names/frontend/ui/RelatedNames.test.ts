@@ -105,7 +105,8 @@ describe('the names with the arrows on', () => {
 describe('the names with the arrows off', () => {
   it('draws no arrow', async () => {
     const wrapper = show({ names: NAMES, hasArrows: false })
-    await new Promise((resolve) => setTimeout(resolve, 200))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await wrapper.vm.$nextTick()
 
     expect(wrapper.findAll('svg')).toHaveLength(0)
     expect(getButtons(wrapper).map((one) => one.text())).toStrictEqual(

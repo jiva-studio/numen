@@ -36,6 +36,7 @@ function createRecordingParts(handed: Map<string, Disposable>): PluginParts {
 describe('a start cancelled at the limit', () => {
   it('takes back what it registered through the host services, before and after the limit', async () => {
     vi.useFakeTimers()
+    const finish = createSignal()
     const handed = new Map<string, Disposable>()
     const pushed = { dispose: vi.fn() }
     const host = {
@@ -49,7 +50,7 @@ describe('a start cancelled at the limit', () => {
       activate: async (plugin: PluginContext, services: HostServices) => {
         services.ui.commands?.watch(() => undefined)
         services.vault.buffers?.track({} as never)
-        await new Promise((resolve) => setTimeout(resolve, 30_000 + 1_000))
+        await finish.promise
         services.vault.vaults?.watch(() => undefined)
         services.ui.window?.watch(() => undefined)
         services.vault.buffers?.addFlushHandler(async () => undefined)
@@ -60,8 +61,10 @@ describe('a start cancelled at the limit', () => {
 
     await loader.start()
     const started = loader.status.startPlugin(HARBOR)
-    await vi.advanceTimersByTimeAsync(30_000 + 2_000)
+    await vi.advanceTimersByTimeAsync(30_000 + 100)
     await started
+    finish.settle()
+    await vi.advanceTimersByTimeAsync(0)
 
     expect(loader.status.getPluginFailure(HARBOR)).toBe('the plugin did not start within 30 s')
     expect(

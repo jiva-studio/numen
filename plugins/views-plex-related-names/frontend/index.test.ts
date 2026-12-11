@@ -510,7 +510,7 @@ describe('the setting Show the relation arrows', () => {
   it('draws no arrow while it is off, and still names each note', async () => {
     const { show } = setup(REFERENCES, { showRelationArrows: false })
     const wrapper = await show('related', PEAR)
-    await new Promise((resolve) => setTimeout(resolve, 200))
+    await flushPromises()
 
     expect(getArrowCount(wrapper)).toBe(0)
     expect(getNames(wrapper)).toStrictEqual(['Rootstock list', 'Grafting', 'Pollination'])

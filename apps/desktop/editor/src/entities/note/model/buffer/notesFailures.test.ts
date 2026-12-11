@@ -64,17 +64,22 @@ describe('a note that changed on disk under a save', () => {
   }
 
   it('is put to the person, and nothing more is written', async () => {
-    const { notes, wrote } = await createCaughtSave()
+    vi.useFakeTimers()
+    try {
+      const { notes, wrote } = await createCaughtSave()
 
-    expect(notes.getOpenNote('Heat.md').state).toBe('stale')
-    expect(notes.stale('Heat.md')?.says).toBe('saving paused: the note changed on disk')
-    expect(notes.getOpenNote('Heat.md').body).toBe('mine')
+      expect(notes.getOpenNote('Heat.md').state).toBe('stale')
+      expect(notes.stale('Heat.md')?.says).toBe('saving paused: the note changed on disk')
+      expect(notes.getOpenNote('Heat.md').body).toBe('mine')
 
-    notes.setBody('Heat.md', 'mine and more')
-    await new Promise((resolve) => setTimeout(resolve, 20))
+      notes.setBody('Heat.md', 'mine and more')
+      await vi.advanceTimersByTimeAsync(20)
 
-    expect(wrote).toHaveLength(1)
-    expect(notes.getOpenNote('Heat.md').state).toBe('stale')
+      expect(wrote).toHaveLength(1)
+      expect(notes.getOpenNote('Heat.md').state).toBe('stale')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('keeps what the person has, and the file takes it', async () => {

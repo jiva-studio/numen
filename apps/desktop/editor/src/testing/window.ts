@@ -5,7 +5,7 @@
  * received from the recorded log, and mounts the window with `mountWindow`, over the transport
  * of `createWindowTransport` unless it passes its own.
  */
-import { afterEach } from 'vitest'
+import { afterEach, vi } from 'vitest'
 import { createCoreTransport, type CoreAnswers } from '@numen/core-client/testing'
 import type { Transport } from '@numen/core-client'
 import { createTestTransports } from './coreAnswers'
@@ -38,7 +38,10 @@ import type { WindowParts } from '@/app/window/createWindow'
 
 const { createRoot } = await import('@/app/createRoot')
 
-const settle = () => new Promise((isDone) => setTimeout(isDone, 0))
+const settle = () =>
+  vi.isFakeTimers()
+    ? vi.advanceTimersByTimeAsync(0)
+    : new Promise((isDone) => setTimeout(isDone, 0))
 
 /** Longer than the palette's keystroke debounce before it queries the vault. */
 const DEBOUNCE = 200

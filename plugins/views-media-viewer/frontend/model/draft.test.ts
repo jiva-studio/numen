@@ -14,27 +14,30 @@ const CUES: readonly Cue[] = [
   { text: 'The second thing said.', from: 2_500, to: 5_000 },
 ]
 
-const waitForStill = () => new Promise((resolve) => setTimeout(resolve, 20))
-
 describe('a draft told nothing more is typed here', () => {
   it('writes nothing still waiting out its stillness', async () => {
-    const writes: (readonly Cue[])[] = []
-    const draft = useTranscriptDraft({
-      cues: ref(CUES),
-      isEditable: ref(true),
-      error: ref(''),
-      idleMs: 5,
-      isOpen: () => true,
-      write: async (next) => {
-        writes.push(next)
-      },
-    })
+    vi.useFakeTimers()
+    try {
+      const writes: (readonly Cue[])[] = []
+      const draft = useTranscriptDraft({
+        cues: ref(CUES),
+        isEditable: ref(true),
+        error: ref(''),
+        idleMs: 5,
+        isOpen: () => true,
+        write: async (next) => {
+          writes.push(next)
+        },
+      })
 
-    draft.setProse('The first thing meant.\nThe second thing said.')
-    draft.stop()
-    await waitForStill()
+      draft.setProse('The first thing meant.\nThe second thing said.')
+      draft.stop()
+      await vi.advanceTimersByTimeAsync(20)
 
-    expect(writes).toStrictEqual([])
+      expect(writes).toStrictEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

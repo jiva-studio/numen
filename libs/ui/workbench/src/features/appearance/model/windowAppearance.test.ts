@@ -88,8 +88,6 @@ const APPEARANCE: Appearance = {
 
 const settle = () => new Promise((isDone) => setTimeout(isDone, 0))
 
-const wait = () => new Promise((isDone) => setTimeout(isDone, 200))
-
 const folder = () => {
   let wake: ((names: readonly string[]) => void) | null = null
   return {
@@ -310,34 +308,59 @@ describe('the size the keyboard is standing on', () => {
   })
 
   it('is drawn once the keyboard has stood on it', async () => {
-    const one = await startWindow()
+    vi.useFakeTimers()
+    try {
+      const one = window()
+      await one.appearance.start()
 
-    one.appearance.preview.keyboard.showSizePreview('interfaceScale', 1.5)
-    await wait()
+      one.appearance.preview.keyboard.showSizePreview('interfaceScale', 1.5)
+      await vi.advanceTimersByTimeAsync(200)
 
-    expect(sizes(one.sheet)).toBe(':root { --numen-interface-scale: 1.5; --numen-text-scale: 1; }')
+      expect(sizes(one.sheet)).toBe(
+        ':root { --numen-interface-scale: 1.5; --numen-text-scale: 1; }',
+      )
+      one.appearance.close()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('is drawn once, at the row the keyboard came to rest on', async () => {
-    const one = await startWindow()
+    vi.useFakeTimers()
+    try {
+      const one = window()
+      await one.appearance.start()
 
-    one.appearance.preview.keyboard.showSizePreview('interfaceScale', 1.25)
-    one.appearance.preview.keyboard.showSizePreview('interfaceScale', 1.5)
-    one.appearance.preview.keyboard.showSizePreview('textScale', 1.25)
-    await wait()
+      one.appearance.preview.keyboard.showSizePreview('interfaceScale', 1.25)
+      one.appearance.preview.keyboard.showSizePreview('interfaceScale', 1.5)
+      one.appearance.preview.keyboard.showSizePreview('textScale', 1.25)
+      await vi.advanceTimersByTimeAsync(200)
 
-    expect(sizes(one.sheet)).toBe(':root { --numen-interface-scale: 1; --numen-text-scale: 1.25; }')
+      expect(sizes(one.sheet)).toBe(
+        ':root { --numen-interface-scale: 1; --numen-text-scale: 1.25; }',
+      )
+      one.appearance.close()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('gives way to the size the settings name once the keyboard remains nowhere', async () => {
-    const one = await startWindow()
-    one.appearance.preview.keyboard.showSizePreview('textScale', 1.5)
-    await wait()
+    vi.useFakeTimers()
+    try {
+      const one = window()
+      await one.appearance.start()
+      one.appearance.preview.keyboard.showSizePreview('textScale', 1.5)
+      await vi.advanceTimersByTimeAsync(200)
 
-    one.appearance.preview.restore()
-    await settle()
+      one.appearance.preview.restore()
+      await vi.advanceTimersByTimeAsync(0)
 
-    expect(sizes(one.sheet)).toBe(SIZED)
+      expect(sizes(one.sheet)).toBe(SIZED)
+      one.appearance.close()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('cancels a pending size timer when cleared before the hold elapses or when another size is previewed', async () => {
@@ -366,12 +389,19 @@ describe('the size the keyboard is standing on', () => {
   })
 
   it('keeps the theme and the mode unchanged', async () => {
-    const one = await startWindow()
+    vi.useFakeTimers()
+    try {
+      const one = window()
+      await one.appearance.start()
 
-    one.appearance.preview.keyboard.showSizePreview('interfaceScale', 2)
-    await wait()
+      one.appearance.preview.keyboard.showSizePreview('interfaceScale', 2)
+      await vi.advanceTimersByTimeAsync(200)
 
-    expect(getHeadStyles(one.sheet).slice(0, 2)).toStrictEqual([PAIR, SERVED])
+      expect(getHeadStyles(one.sheet).slice(0, 2)).toStrictEqual([PAIR, SERVED])
+      one.appearance.close()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
@@ -433,19 +463,26 @@ describe('the person editing their own theme file', () => {
 
 describe('the settings read again while a row is previewed', () => {
   it('shows what the settings now name, and forgets what the keyboard stood on', async () => {
-    const one = await startWindow()
-    one.appearance.preview.keyboard.showThemePreview('mine:sea')
-    one.appearance.preview.keyboard.showSizePreview('textScale', 1.5)
-    await wait()
-    one.setAppearance({ applied: 'preset:dracula' })
+    vi.useFakeTimers()
+    try {
+      const one = window()
+      await one.appearance.start()
+      one.appearance.preview.keyboard.showThemePreview('mine:sea')
+      one.appearance.preview.keyboard.showSizePreview('textScale', 1.5)
+      await vi.advanceTimersByTimeAsync(200)
+      one.setAppearance({ applied: 'preset:dracula' })
 
-    await one.appearance.reload()
+      await one.appearance.reload()
 
-    expect(getThemeCss(one.sheet)).toBe(':root { --numen-surface: preset:dracula }')
-    expect(one.appearance.preview.display.sized.value).toStrictEqual({
-      interfaceScale: 1,
-      textScale: 1,
-    })
+      expect(getThemeCss(one.sheet)).toBe(':root { --numen-surface: preset:dracula }')
+      expect(one.appearance.preview.display.sized.value).toStrictEqual({
+        interfaceScale: 1,
+        textScale: 1,
+      })
+      one.appearance.close()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
@@ -641,14 +678,20 @@ describe('a window that is closed', () => {
   })
 
   it('draws no size the keyboard was still standing on', async () => {
-    const one = await startWindow()
+    vi.useFakeTimers()
+    try {
+      const one = window()
+      await one.appearance.start()
 
-    one.appearance.preview.keyboard.showSizePreview('interfaceScale', 1.5)
-    one.appearance.close()
-    one.appearance.state.settings.value = { interfaceScale: 1.75, textScale: 1.5 }
-    await wait()
+      one.appearance.preview.keyboard.showSizePreview('interfaceScale', 1.5)
+      one.appearance.close()
+      one.appearance.state.settings.value = { interfaceScale: 1.75, textScale: 1.5 }
+      await vi.advanceTimersByTimeAsync(200)
 
-    expect(sizes(one.sheet)).toBe(SIZED)
+      expect(sizes(one.sheet)).toBe(SIZED)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

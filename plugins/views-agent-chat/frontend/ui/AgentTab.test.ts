@@ -3,7 +3,7 @@
  * transitions of the real component and connections whose frames arrive one task apart.
  */
 import { mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import AgentTab from './AgentTab.vue'
 import { useConversation } from '../thread'
 import { useAgentConversation } from '../model/useAgentConversation'
@@ -20,8 +20,6 @@ const ANSWER: readonly FrameInit[] = [
 ]
 
 const waitTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
-
-const waitTransitions = () => new Promise<void>((resolve) => setTimeout(resolve, 200))
 
 const readDisc = (root: Element): string => {
   const buttons = [...root.querySelectorAll('.disc button')]
@@ -100,9 +98,10 @@ describe('the disc across one answer', () => {
     expect(tab.state.conversation.isAnswerPending.value).toBe(true)
     expect(readDisc(tab.wrapper.element)).toBe('stop:pressable')
     while (tab.state.conversation.isAnswerPending.value) await waitTask()
-    await waitTransitions()
 
-    expect(tab.values).toEqual(['send:pressable', 'stop:pressable', 'send:barred'])
+    await vi.waitFor(() => {
+      expect(tab.values).toEqual(['send:pressable', 'stop:pressable', 'send:barred'])
+    })
   })
 
   it('shows send once stop is pressed in the middle of the answer', async () => {
@@ -122,9 +121,10 @@ describe('the disc across one answer', () => {
     await tab.wrapper.get('.disc button').trigger('click')
     tab.sample()
     while (tab.state.conversation.isAnswerPending.value) await waitTask()
-    await waitTransitions()
 
-    expect(tab.values).toEqual(['send:pressable', 'stop:pressable', 'send:barred'])
+    await vi.waitFor(() => {
+      expect(tab.values).toEqual(['send:pressable', 'stop:pressable', 'send:barred'])
+    })
     expect(tab.state.addresses.turns.value.map((turn) => turn.text)).toContain('The east orchard ')
   })
 })

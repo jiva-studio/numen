@@ -285,7 +285,7 @@ describe('the editor tokens of the window', () => {
 
     stop()
     await store.write.writeSetting(['app', 'editor', 'fontSize'], 28)
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(readPageTokens().get(SIZE)).not.toBe('28px')
   })

@@ -37,9 +37,11 @@ const createHost = () =>
     disposeAll: vi.fn(),
   }) satisfies LoaderHost
 
+type Gate = ReturnType<typeof createSignal>
+
 const createLoader = (
-  delays: Record<string, number> = {},
-  activations: Record<string, number> = {},
+  importGates: Record<string, Gate> = {},
+  activateGates: Record<string, Gate> = {},
 ) => {
   const log: string[] = []
   const host = createHost()
@@ -52,10 +54,10 @@ const createLoader = (
     importModule: async (url: string) => {
       const id = Object.keys(MANIFESTS).find((one) => url.includes(`/${one}/`))!
       log.push(`read ${id}`)
-      await new Promise((resolve) => setTimeout(resolve, delays[id] ?? 0))
+      if (importGates[id]) await importGates[id].promise
       return {
         activate: async () => {
-          await new Promise((resolve) => setTimeout(resolve, activations[id] ?? 0))
+          if (activateGates[id]) await activateGates[id].promise
           log.push(`activate ${id}`)
         },
       }
@@ -104,7 +106,8 @@ describe('the start of the plugins of the window slots', () => {
 
   it('settles the wait as soon as the plugins of the window slots started', async () => {
     vi.useFakeTimers()
-    const { loader, log } = createLoader({ [WORKER]: 10_000 })
+    const workerImport = createSignal()
+    const { loader, log } = createLoader({ [WORKER]: workerImport })
     let isSettled = false
     const interfaceWait = loader.status.waitForInterface().then(() => (isSettled = true))
 
@@ -114,13 +117,14 @@ describe('the start of the plugins of the window slots', () => {
     expect(isSettled).toBe(true)
     expect(log).toContain(`activate ${BAR}`)
     expect(log).not.toContain(`activate ${WORKER}`)
-    await vi.advanceTimersByTimeAsync(10_000)
+    workerImport.settle()
     await Promise.all([interfaceWait, started])
   })
 
   it('settles the wait at 3 s, and activates a late plugin once it is read', async () => {
     vi.useFakeTimers()
-    const { loader, log } = createLoader({ [BAR]: 3_000 + 5_000 })
+    const barImport = createSignal()
+    const { loader, log } = createLoader({ [BAR]: barImport })
     let isSettled = false
     const interfaceWait = loader.status.waitForInterface().then(() => (isSettled = true))
 
@@ -131,16 +135,17 @@ describe('the start of the plugins of the window slots', () => {
 
     expect(isSettled).toBe(true)
     expect(loader.status.isPluginActive(BAR)).toBe(false)
-    await vi.advanceTimersByTimeAsync(5_010)
+    barImport.settle()
+    await Promise.all([interfaceWait, started])
     expect(log).toContain(`activate ${BAR}`)
     expect(loader.status.isPluginActive(BAR)).toBe(true)
     expect(loader.status.getPluginFailure(BAR)).toBeUndefined()
-    await Promise.all([interfaceWait, started])
   })
 
   it('starts the plugins of the window slots after a late one at 3 s without waiting for it', async () => {
     vi.useFakeTimers()
-    const { loader } = createLoader({}, { [TABS]: 10_000 })
+    const tabsActivate = createSignal()
+    const { loader } = createLoader({}, { [TABS]: tabsActivate })
 
     const started = startAll(loader)
     await vi.advanceTimersByTimeAsync(3_000 + 10)
@@ -148,16 +153,17 @@ describe('the start of the plugins of the window slots', () => {
     expect(loader.status.isPluginActive(TABS)).toBe(false)
     expect(loader.status.isPluginActive(BAR)).toBe(true)
     expect(loader.status.isPluginActive(WORKER)).toBe(false)
-    await vi.advanceTimersByTimeAsync(10_000)
-    expect(loader.status.isPluginActive(TABS)).toBe(true)
+    tabsActivate.settle()
     await started
+    expect(loader.status.isPluginActive(TABS)).toBe(true)
   })
 })
 
 describe('a plugin that has not started within 30 s', () => {
   it('counts as failed, and what it registers after is taken back', async () => {
     vi.useFakeTimers()
-    const { loader, host } = createLoader({}, { [BAR]: 30_000 + 1_000 })
+    const barActivate = createSignal()
+    const { loader, host } = createLoader({}, { [BAR]: barActivate })
 
     const started = startAll(loader)
     await vi.advanceTimersByTimeAsync(30_000 - 100)
@@ -165,7 +171,8 @@ describe('a plugin that has not started within 30 s', () => {
     await vi.advanceTimersByTimeAsync(200)
 
     expect(loader.status.getPluginFailure(BAR)).toBe('the plugin did not start within 30 s')
-    await vi.advanceTimersByTimeAsync(1_000)
+    barActivate.settle()
+    await vi.advanceTimersByTimeAsync(0)
     expect(loader.status.isPluginActive(BAR)).toBe(false)
     expect(host.disposePlugin).toHaveBeenCalledWith(BAR)
     expect(loader.status.isPluginActive(TABS)).toBe(true)

@@ -58,8 +58,13 @@ describe('the palette', () => {
   const runSearch = async (window: Awaited<ReturnType<typeof mountWindowWithPalette>>) => {
     pressKey('k')
     await settle()
-    window.findComponent(Palette).vm.$emit('update:modelValue', 'ani')
-    await new Promise((isDone) => setTimeout(isDone, DEBOUNCE))
+    vi.useFakeTimers()
+    try {
+      window.findComponent(Palette).vm.$emit('update:modelValue', 'ani')
+      await vi.advanceTimersByTimeAsync(DEBOUNCE)
+    } finally {
+      vi.useRealTimers()
+    }
     await settle()
   }
 
