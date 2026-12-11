@@ -184,7 +184,15 @@ func TestRejectNonPublicAddress(t *testing.T) {
 		"169.254.169.254:80",
 		"[fe80::1]:443",
 		"100.64.0.1:80",
+		"100.100.100.200:80",
+		"[fd00:ec2::254]:80",
 		"0.0.0.0:80",
+		"0.1.2.3:80",
+		"192.0.0.1:80",
+		"198.18.0.1:80",
+		"240.0.0.1:80",
+		"[64:ff9b::127.0.0.1]:80",
+		"[64:ff9b::169.254.169.254]:80",
 		"[::]:443",
 		"224.0.0.1:80",
 		"[ff02::1]:443",
@@ -278,7 +286,19 @@ func TestFetchRefusesANonPublicAddressThroughTheEnvironmentProxy(t *testing.T) {
 	var proxyHits atomic.Int32
 	startProxy(t, &proxyHits, nil)
 
-	for _, target := range []string{"http://10.0.0.1/secret", "http://169.254.169.254/latest/meta-data", "https://[fc00::1]/secret"} {
+	targets := []string{
+		"http://10.0.0.1/secret",
+		"http://169.254.169.254/latest/meta-data",
+		"https://[fc00::1]/secret",
+		"http://[64:ff9b::127.0.0.1]/secret",
+		"http://0.1.2.3/secret",
+		"http://192.0.0.1/secret",
+		"http://198.18.0.1/secret",
+		"http://240.0.0.1/secret",
+		"http://100.100.100.200/latest/meta-data",
+		"http://[fd00:ec2::254]/latest/meta-data",
+	}
+	for _, target := range targets {
 		_, err := New().Fetch(t.Context(), target)
 		if !errors.Is(err, ErrAddressNotPublic) {
 			t.Errorf("Fetch(%s) through the proxy = %v, want %v", target, err, ErrAddressNotPublic)
@@ -459,14 +479,69 @@ func resolveTo(names map[string]string) lookupNetIPFunc {
 func TestFetchRefusesAProxiedNameThatResolvesToAPrivateAddress(t *testing.T) {
 	var proxyHits atomic.Int32
 	startProxy(t, &proxyHits, nil)
-	pages := newClient(resolveTo(map[string]string{"intranet.example": "10.0.0.5"}))
+	pages := newClient(resolveTo(map[string]string{
+		"intranet.example": "10.0.0.5",
+		"nat64.example":    "64:ff9b::127.0.0.1",
+		"reserved.example": "198.18.0.1",
+		"metadata.example": "100.100.100.200",
+	}))
 
-	_, err := pages.Fetch(t.Context(), "http://intranet.example/admin")
-	if !errors.Is(err, ErrAddressNotPublic) {
-		t.Fatalf("Fetch of a name that resolves to 10.0.0.5 = %v, want %v", err, ErrAddressNotPublic)
+	for _, target := range []string{
+		"http://intranet.example/admin",
+		"http://nat64.example/admin",
+		"http://reserved.example/admin",
+		"http://metadata.example/latest/meta-data",
+	} {
+		_, err := pages.Fetch(t.Context(), target)
+		if !errors.Is(err, ErrAddressNotPublic) {
+			t.Errorf("Fetch(%s) = %v, want %v", target, err, ErrAddressNotPublic)
+		}
 	}
 	if proxyHits.Load() != 0 {
 		t.Errorf("proxy was hit %d times, want 0", proxyHits.Load())
+	}
+}
+
+func TestFetchRefusesUnresolvedLoopbackAndMetadataHostsThroughTheEnvironmentProxy(t *testing.T) {
+	var proxyHits atomic.Int32
+	startProxy(t, &proxyHits, nil)
+	pages := newClient(resolveTo(nil))
+
+	targets := []string{
+		"http://metadata/computeMetadata/v1/",
+		"http://metadata.google.internal/computeMetadata/v1/",
+		"http://METADATA.GOOGLE.INTERNAL./computeMetadata/v1/",
+		"http://localhost/admin",
+		"http://sub.localhost/admin",
+		"http://10.0.0.1./secret",
+	}
+	for _, target := range targets {
+		_, err := pages.Fetch(t.Context(), target)
+		if !errors.Is(err, ErrAddressNotPublic) {
+			t.Errorf("Fetch(%s) through the proxy = %v, want %v", target, err, ErrAddressNotPublic)
+		}
+	}
+	if proxyHits.Load() != 0 {
+		t.Errorf("proxy was hit %d times, want 0", proxyHits.Load())
+	}
+}
+
+func TestFetchRefusesARedirectFromAProxiedPageToAnUnresolvedMetadataHost(t *testing.T) {
+	var proxied atomic.Int32
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		proxied.Add(1)
+		http.Redirect(w, r, "http://metadata.google.internal/computeMetadata/v1/", http.StatusFound)
+	}))
+	t.Cleanup(proxy.Close)
+	setProxyEnvironment(t, proxy.URL)
+	pages := newClient(resolveTo(map[string]string{"numen.example": "93.184.216.34"}))
+
+	_, err := pages.Fetch(t.Context(), "http://numen.example/talks/bhakti")
+	if !errors.Is(err, ErrAddressNotPublic) {
+		t.Fatalf("Fetch through a redirect to metadata host = %v, want %v", err, ErrAddressNotPublic)
+	}
+	if proxied.Load() != 1 {
+		t.Errorf("proxy was asked %d times, want 1", proxied.Load())
 	}
 }
 
