@@ -18,6 +18,9 @@ func (q *Queries) GetNotes(ctx context.Context, vaultID domain.VaultID, paths []
 	if len(paths) == 0 {
 		return map[string]domain.NoteRef{}, nil
 	}
+	if err := syncCacheDataVersion(ctx, q.cache); err != nil {
+		return nil, err
+	}
 	gen, out, missing := q.cache.splitNotes(vaultID, paths)
 	if len(missing) == 0 {
 		return out, nil
@@ -95,6 +98,9 @@ func queryEachPath[T any](
 func (q *Queries) GetTypes(ctx context.Context, vaultID domain.VaultID, paths []string) (_ map[string]domain.NoteType, err error) {
 	if len(paths) == 0 {
 		return map[string]domain.NoteType{}, nil
+	}
+	if err := syncCacheDataVersion(ctx, q.cache); err != nil {
+		return nil, err
 	}
 	gen, out, missing := q.cache.splitTypes(vaultID, paths)
 	if len(missing) == 0 {

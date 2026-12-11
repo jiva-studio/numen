@@ -92,6 +92,10 @@ func runResolution[T any](
 	statements := newStatementCache(db)
 	defer func() { err = sqlwrite.JoinClose(err, statements.close()) }()
 
+	if err := syncCacheDataVersion(ctx, cache); err != nil {
+		var zero T
+		return zero, err
+	}
 	gen := cache.getGeneration()
 	vault, ok := cache.getVaultRow(vaultID)
 	if !ok {

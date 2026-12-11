@@ -3,7 +3,6 @@ package note
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"maps"
 	"slices"
 	"sync"
@@ -17,6 +16,7 @@ type Cache struct {
 	mu         sync.RWMutex
 	generation uint64
 	vaults     map[domain.VaultID]*vaultCache
+	version    versionSyncer
 }
 
 type vaultCache struct {
@@ -47,17 +47,15 @@ type cachedHead struct {
 	exists bool
 }
 
-type headCacheRead struct {
-	cached    map[string]frontmatter.Head
-	missing   []string
-	toDecode  []string
-	raws      map[string]sql.NullString
-	noteTypes map[string]domain.NoteType
-}
-
 // NewCache creates an empty read cache.
-func NewCache() *Cache {
-	return &Cache{vaults: map[domain.VaultID]*vaultCache{}}
+func NewCache(opts ...CacheOption) *Cache {
+	c := &Cache{vaults: map[domain.VaultID]*vaultCache{}}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(c)
+		}
+	}
+	return c
 }
 
 // Invalidate drops all cached entries.
@@ -91,7 +89,13 @@ func (c *Cache) isVaultGraphLoaded(vaultID domain.VaultID) bool {
 }
 
 func (c *Cache) ensureGraphLoaded(ctx context.Context, db *sql.DB, vaultID domain.VaultID) error {
-	if c == nil || c.isVaultGraphLoaded(vaultID) {
+	if c == nil {
+		return nil
+	}
+	if err := syncCacheDataVersion(ctx, c); err != nil {
+		return err
+	}
+	if c.isVaultGraphLoaded(vaultID) {
 		return nil
 	}
 	gen := c.getGeneration()
@@ -413,69 +417,6 @@ func (c *Cache) splitHeads(vaultID domain.VaultID, paths []string) (headSplit, e
 	}
 	c.setHeads(gen, vaultID, read.toDecode, decoded)
 	return headSplit{generation: gen, cached: read.cached, missing: nil}, nil
-}
-
-func readCachedHeads(v *vaultCache, paths []string) headCacheRead {
-	read := headCacheRead{cached: make(map[string]frontmatter.Head, len(paths)), raws: map[string]sql.NullString{}, noteTypes: map[string]domain.NoteType{}}
-	seen := map[string]bool{}
-	for _, path := range paths {
-		if head, found, exists := getCachedHead(v, path); found {
-			if exists {
-				read.cached[path] = head
-			}
-			continue
-		}
-		if seen[path] {
-			continue
-		}
-		seen[path] = true
-		read.addHeadPath(v, path)
-	}
-	return read
-}
-
-func getCachedHead(v *vaultCache, path string) (frontmatter.Head, bool, bool) {
-	entry, found := v.heads[path]
-	if !found {
-		return frontmatter.Head{}, false, false
-	}
-	if !entry.exists {
-		return frontmatter.Head{}, true, false
-	}
-	return cloneHead(entry.head), true, true
-}
-
-func (r *headCacheRead) addHeadPath(v *vaultCache, path string) {
-	if !v.isGraphLoaded {
-		r.missing = append(r.missing, path)
-		return
-	}
-	noteType, exists := v.types[path]
-	if !exists {
-		return
-	}
-	r.toDecode = append(r.toDecode, path)
-	r.raws[path] = v.rawFrontmatter[path]
-	r.noteTypes[path] = noteType.noteType
-}
-
-func decodeHeads(read headCacheRead) (map[string]frontmatter.Head, error) {
-	decoded := make(map[string]frontmatter.Head, len(read.toDecode))
-	for _, path := range read.toDecode {
-		values, err := readHeadValues(read.raws[path])
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", path, err)
-		}
-		decoded[path] = frontmatter.Head{Type: read.noteTypes[path], Values: values}
-	}
-	return decoded, nil
-}
-
-func cloneHead(head frontmatter.Head) frontmatter.Head {
-	if head.Values != nil {
-		head.Values = maps.Clone(head.Values)
-	}
-	return head
 }
 
 func (c *Cache) setHeads(

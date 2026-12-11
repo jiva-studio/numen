@@ -41,6 +41,7 @@ import (
 type DB struct {
 	write       *sql.DB
 	read        *sql.DB
+	version     *sql.DB
 	minimum     chunk.Minimum
 	frontmatter *note.FrontmatterChanges
 	feed        *changefeed.Changes
@@ -129,15 +130,23 @@ func Open(ctx context.Context, path string, opts ...Option) (*DB, error) {
 	}
 	read.SetMaxOpenConns(max(4, runtime.NumCPU()))
 	read.SetMaxIdleConns(max(2, runtime.NumCPU()/2))
+	version, err := openSQLitePool(buildDSN(path, pos), "version", pos)
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("open the index at %s: %w", path, err), read.Close(), write.Close())
+	}
+	// One connection keeps PRAGMA data_version anchored to a single SQLite handle.
+	version.SetMaxOpenConns(1)
+	version.SetMaxIdleConns(1)
 	if err := changefeed.Trim(ctx, write, changefeed.RemovalLifetime); err != nil {
-		return nil, errors.Join(err, read.Close(), write.Close())
+		return nil, errors.Join(err, version.Close(), read.Close(), write.Close())
 	}
 	feed := &changefeed.Changes{}
-	noteCache := note.NewCache()
+	noteCache := note.NewCache(note.WithDataVersion(version))
 	feed.SetPublishHandler(noteCache.Invalidate)
 	return &DB{
 		write:       write,
 		read:        read,
+		version:     version,
 		frontmatter: &note.FrontmatterChanges{},
 		feed:        feed,
 		noteCache:   noteCache,
@@ -145,11 +154,25 @@ func Open(ctx context.Context, path string, opts ...Option) (*DB, error) {
 }
 
 func (d *DB) Close() error {
+	var cacheErr error
+	if d.noteCache != nil {
+		cacheErr = d.noteCache.Close()
+	}
+	var versionErr error
+	if d.version != nil {
+		versionErr = d.version.Close()
+	}
 	readErr := d.read.Close()
 	if err := d.write.Close(); err != nil {
 		return err
 	}
-	return readErr
+	if readErr != nil {
+		return readErr
+	}
+	if versionErr != nil {
+		return versionErr
+	}
+	return cacheErr
 }
 
 func (d *DB) Vaults() *vault.Repository {
