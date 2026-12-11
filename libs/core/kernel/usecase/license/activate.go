@@ -50,7 +50,10 @@ func (u *Activate) activateOnce(ctx context.Context, req ActivateRequest, cleane
 	if err != nil {
 		return license.Info{}, err
 	}
-	fingerprint, instanceName := getMachineTarget(u.machine)
+	fingerprint, instanceName, err := getMachineTarget(ctx, u.machine)
+	if err != nil {
+		return license.Info{}, err
+	}
 	now := u.clock.Now().UTC()
 	nowStr := license.FormatTime(now)
 
@@ -76,11 +79,8 @@ func (u *Activate) activateOnce(ctx context.Context, req ActivateRequest, cleane
 	if err != nil {
 		return license.Info{}, err
 	}
-	if act.Status != license.StatusActive {
-		if act.Status == license.StatusExpired {
-			return license.Info{}, license.ErrExpired
-		}
-		return license.Info{}, license.ErrDisabled
+	if err := checkActivationStatus(act.Status); err != nil {
+		return license.Info{}, err
 	}
 	env := buildActivatedEnvelope(cleanedKey, instanceName, fingerprint, nowStr, act)
 	info, writeErr := u.writeAndBuild(ctx, decl, env)
@@ -96,15 +96,30 @@ func (u *Activate) activateOnce(ctx context.Context, req ActivateRequest, cleane
 	return license.Info{}, writeErr
 }
 
-func getMachineTarget(machine MachineIdentity) (string, string) {
+func checkActivationStatus(status license.Status) error {
+	switch status {
+	case license.StatusActive:
+		return nil
+	case license.StatusExpired:
+		return license.ErrExpired
+	default:
+		return license.ErrDisabled
+	}
+}
+
+func getMachineTarget(ctx context.Context, machine MachineIdentity) (string, string, error) {
 	if machine == nil {
-		return "", "numen"
+		return "", "numen", nil
 	}
 	instanceName := machine.GetInstanceName()
 	if instanceName == "" {
 		instanceName = "numen"
 	}
-	return machine.GetMachineFingerprint(), instanceName
+	fingerprint, err := machine.GetMachineFingerprint(ctx)
+	if err != nil {
+		return "", "", err
+	}
+	return fingerprint, instanceName, nil
 }
 
 func (u *Activate) tryRevalidateSameKey(

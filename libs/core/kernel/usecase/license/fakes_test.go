@@ -60,8 +60,10 @@ type fakeMachine struct {
 	instanceName string
 }
 
-func (m fakeMachine) GetMachineFingerprint() string { return m.fingerprint }
-func (m fakeMachine) GetInstanceName() string       { return m.instanceName }
+func (m fakeMachine) GetMachineFingerprint(ctx context.Context) (string, error) {
+	return m.fingerprint, nil
+}
+func (m fakeMachine) GetInstanceName() string { return m.instanceName }
 
 type fakeClock struct {
 	mu  sync.Mutex

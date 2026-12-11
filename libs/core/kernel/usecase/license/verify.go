@@ -73,7 +73,10 @@ func (u *Verify) prepareVerification(ctx context.Context, decl license.Declarati
 	}
 	fingerprint := ""
 	if u.machine != nil {
-		fingerprint = u.machine.GetMachineFingerprint()
+		fingerprint, err = u.machine.GetMachineFingerprint(ctx)
+		if err != nil {
+			return verification{}, err
+		}
 	}
 	eval := license.EvaluateEnvelope(env, decl, fingerprint, u.clock.Now().UTC())
 	if !canVerifyOnline(decl, env, eval) || u.validator == nil {

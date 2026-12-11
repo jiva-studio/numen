@@ -26,7 +26,7 @@ type Declarations interface {
 // MachineIdentity provides the current machine's fingerprint and human-readable instance name.
 type MachineIdentity interface {
 	// GetMachineFingerprint returns the deterministic SHA-256 fingerprint of this machine.
-	GetMachineFingerprint() string
+	GetMachineFingerprint(ctx context.Context) (string, error)
 	// GetInstanceName returns the human-readable name of this machine sent to licensing providers.
 	GetInstanceName() string
 }

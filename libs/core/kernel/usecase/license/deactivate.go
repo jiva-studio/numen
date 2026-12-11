@@ -51,7 +51,11 @@ func (u *Deactivate) deactivateRemoteIfNeeded(
 ) error {
 	fingerprint := ""
 	if u.machine != nil {
-		fingerprint = u.machine.GetMachineFingerprint()
+		var err error
+		fingerprint, err = u.machine.GetMachineFingerprint(ctx)
+		if err != nil {
+			return err
+		}
 	}
 	if !hasRemoteInstance(decl, env, fingerprint) {
 		return nil
