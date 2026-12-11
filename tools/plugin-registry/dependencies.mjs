@@ -82,6 +82,9 @@ export const listNpmDependencies = (pkg, lock) =>
       }
     })
 
+/** Whether the lockfile installs the top-level package `name`. */
+export const isLockedNpmPackage = (lock, name) => Boolean(lock?.packages?.[getLockKey(name)])
+
 /**
  * Every package the lockfile installs for `names`: the packages themselves and, transitively, the
  * `dependencies` and `optionalDependencies` of each, resolved as Node resolves them.

@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import {
   createGoLicenseReader,
   getModuleKey,
+  isLockedNpmPackage,
   listNpmDependencies,
   listNpmPackages,
   parseGoMod,
@@ -77,6 +78,9 @@ export const inspectSource = async ({ dir, lockRoot, json, readers }) => {
         goMod: hasGoMod && requires.length > 0 ? goModFile : null,
         lockfile: lock ? lockfile : null,
         npmPackages,
+        unlockedNpm: npm
+          .map((one) => one.name)
+          .filter((name) => !isLockedNpmPackage(lock, name)),
       })
   return {
     dependencies,

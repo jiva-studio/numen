@@ -21,6 +21,7 @@ import { collectRegistry } from './collect.mjs'
 import { listNpmDependencies, listNpmPackages, parseGoMod } from './dependencies.mjs'
 import { getManualUrl, listManualPages } from './manual.mjs'
 import { readNetworkUse } from './network.mjs'
+import { inspectSource } from './source.mjs'
 import { listUnstoriedComponents } from './tests.mjs'
 import {
   createLockfileScanner,
@@ -229,6 +230,46 @@ test('a scan is skipped where osv-scanner is not installed, and fails when it do
     vulnerabilities: null,
     reason: 'osv-scanner did not finish.',
   })
+})
+
+test('npm dependencies no lockfile installs leave the vulnerabilities of a plugin unscanned', async () => {
+  const pkg = { dependencies: { 'reka-ui': '^2.0.0', 'left-pad': '^1.0.0' } }
+  const inspect = async (files) => {
+    const dir = mkdtempSync(join(tmpdir(), 'plugin-source-'))
+    try {
+      for (const [path, text] of Object.entries(files)) writeFileSync(join(dir, path), text)
+      const scanned = []
+      const source = await inspectSource({
+        dir,
+        lockRoot: dir,
+        json: { id: 'org.example.pad', permissions: [] },
+        readers: createReaders({ isOffline: false, scanned }),
+      })
+      return { scan: source.scan, scanned }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  assert.deepEqual(await inspect({ 'package.json': JSON.stringify(pkg) }), {
+    scan: {
+      vulnerabilities: null,
+      reason: 'No package-lock.json installs the npm dependencies left-pad, reka-ui.',
+    },
+    scanned: [],
+  })
+  const clean = await inspect({
+    'package.json': JSON.stringify(pkg),
+    'package-lock.json': JSON.stringify({
+      lockfileVersion: 3,
+      packages: { 'node_modules/reka-ui': { version: '2.9.0' } },
+    }),
+  })
+  assert.deepEqual(clean.scan, {
+    vulnerabilities: null,
+    reason: 'No package-lock.json installs the npm dependencies left-pad.',
+  })
+  assert.equal(clean.scanned.length, 1)
 })
 
 test('the vulnerability check fails with the ids, passes with none and is skipped without a scan', () => {
