@@ -46,6 +46,39 @@ func TestTheCoarsePassStaysInItsPathPrefixAndVault(t *testing.T) {
 	}
 }
 
+func TestFindNearestStaysInsideItsVaultWhenAnotherVaultIsCloser(t *testing.T) {
+	db := openIndex(t)
+	source{vault: vaultA, path: "lib/first.epub", kind: "file", large: "first", smalls: []string{"first a", "first b"}}.save(t, db)
+	embed(t, db, vaultA, "lib/first.epub", 0xFE)
+	source{vault: vaultB, path: "lib/second.epub", kind: "file", large: "second", smalls: []string{"second a", "second b"}}.save(t, db)
+	embed(t, db, vaultB, "lib/second.epub", 0xFF)
+	queries := queriesOf(db)
+
+	for _, tc := range []struct {
+		vault domain.VaultID
+		seed  byte
+		want  string
+	}{
+		{vaultA, 0xFF, "lib/first.epub"},
+		{vaultB, 0xFE, "lib/second.epub"},
+	} {
+		matches, err := queries.FindNearest(t.Context(), tc.vault, sourcedomain.NearestQuery{
+			Recipe: recipe, Vector: seedVector(tc.seed), Limit: 10, Floor: 0.5,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(matches) == 0 {
+			t.Fatalf("vault %s returned no matches", tc.vault)
+		}
+		for _, m := range matches {
+			if m.Path != tc.want {
+				t.Errorf("vault %s returned %s, want %s", tc.vault, m.Path, tc.want)
+			}
+		}
+	}
+}
+
 func TestTheCoarsePassHasNothingToSayWithoutAQueryOrAVault(t *testing.T) {
 	queries := queriesOf(meaningFixture(t))
 

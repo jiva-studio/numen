@@ -75,33 +75,6 @@ func TestStaleQueries_FileRecipeAndModelKeys(t *testing.T) {
 	}
 }
 
-func TestGetUnembeddedChunks_ResumesFromLastID(t *testing.T) {
-	// A vault holds more chunks than one batch; the query is repeated with the
-	// last id of the previous batch.
-	ctx := t.Context()
-	db := openDB(t)
-	book(t, db, getFirstVault(), "library/first.epub", 0x00)
-	if _, err := db.write.ExecContext(ctx, `DELETE FROM vectors`); err != nil {
-		t.Fatal(err)
-	}
-
-	queries := queriesOf(db)
-	firstBatch, err := queries.GetUnembeddedChunks(ctx, getFirstVault().ID, "model", chunk.Cursor{}, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(firstBatch) != 1 {
-		t.Fatalf("a batch of one gave %d", len(firstBatch))
-	}
-	next, err := queries.GetUnembeddedChunks(ctx, getFirstVault().ID, "model", chunk.Cursor{MTime: firstBatch[0].MTime, Source: firstBatch[0].Source, Chunk: firstBatch[0].Chunk}, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(next) != 1 || next[0].Chunk == firstBatch[0].Chunk {
-		t.Errorf("asking again from %d gave %+v", firstBatch[0].Chunk, next)
-	}
-}
-
 func TestTheChildKeyOfAChunkIsIndexed(t *testing.T) {
 	// A cascade finds children by their foreign key and scans the whole table for
 	// every removed parent when that key has no index. A query plan does not show

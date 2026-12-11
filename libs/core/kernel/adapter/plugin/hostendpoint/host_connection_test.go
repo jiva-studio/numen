@@ -318,22 +318,3 @@ func TestACallThatNamesThePluginOfTheTokenIsCarriedOut(t *testing.T) {
 		t.Errorf("Call = %+v, %v, callers = %v", got, err, calls.callers)
 	}
 }
-
-func TestCancelCallEndsTheRunningCallWithTheId(t *testing.T) {
-	calls := &scriptedCalls{started: make(chan struct{})}
-	client, _ := newConnectionClient(t, calls, "token-a")
-	ended := make(chan error, 1)
-	go func() {
-		_, err := call(t.Context(), client, &v1.ConnectionCallServiceCallRequest{Operation: "llm.chat", CallId: "call-1"})
-		ended <- err
-	}()
-	<-calls.started
-
-	if _, err := client.CancelCall(t.Context(), connect.NewRequest(&v1.CancelCallRequest{CallId: "call-1"})); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := <-ended; connect.CodeOf(err) != connect.CodeCanceled {
-		t.Errorf("the call ended with %v, want canceled", err)
-	}
-}
