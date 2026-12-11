@@ -84,11 +84,16 @@ func New(opts ...Option) *Server {
 // plugin into its own binary and for servertest.NewHandler: a server with the services mount registers on it,
 // which authenticates with the token vars holds under NUMEN_PLUGIN_TOKEN and reads no flag.
 func NewLinkedHandler(vars map[string]string, mount func(*Server) error) (http.Handler, error) {
+	return NewLinkedHandlerWithOptions(vars, mount)
+}
+
+// NewLinkedHandlerWithOptions is NewLinkedHandler with additional server options such as WithEventHandler.
+func NewLinkedHandlerWithOptions(vars map[string]string, mount func(*Server) error, opts ...Option) (http.Handler, error) {
 	token := vars[tokenVar]
 	if token == "" {
 		return nil, errors.New("empty auth token")
 	}
-	s := newServer(0, token, nil, true)
+	s := newServer(0, token, opts, true)
 	endpoint, endpointErr := hostcall.ReadVars(vars)
 	s.getHostEndpoint = func() (hostcall.Endpoint, error) { return endpoint, endpointErr }
 	if err := mount(s); err != nil {

@@ -21,9 +21,12 @@ require (
 	github.com/go-pdf/fpdf v0.9.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/jiva-studio/numen/libs/plugin/catalog v0.0.0 // indirect
+	github.com/jiva-studio/numen/libs/plugin/sdk-go/host v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/licensing v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/note v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/pathscope v0.0.0 // indirect
+	github.com/jiva-studio/numen/libs/shared/syncprotocol v0.0.0 // indirect
+	github.com/klauspost/compress v1.20.5 // indirect
 	github.com/kr/text v0.2.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/ncruces/go-strftime v1.1.0 // indirect
@@ -34,6 +37,7 @@ require (
 	golang.org/x/crypto v0.59.0 // indirect
 	golang.org/x/exp v0.0.0-20240823005443-9b4947da3948 // indirect
 	golang.org/x/mod v0.42.0 // indirect
+	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
@@ -54,6 +58,7 @@ replace github.com/jiva-studio/numen/libs/core/kernel => ../../libs/core/kernel
 replace github.com/jiva-studio/numen/libs/shared/protocol => ../../libs/shared/protocol
 
 replace github.com/jiva-studio/numen/libs/shared/note => ../../libs/shared/note
+
 replace github.com/jiva-studio/numen/libs/shared/pathscope => ../../libs/shared/pathscope
 
 replace github.com/jiva-studio/numen/libs/plugin/catalog => ../../libs/plugin/catalog
@@ -65,10 +70,15 @@ replace github.com/jiva-studio/numen/libs/shared/netaddr => ../../libs/shared/ne
 require (
 	connectrpc.com/connect v1.21.1
 	github.com/jiva-studio/numen/libs/plugin/sdk-go v0.0.0
+	github.com/jiva-studio/numen/plugins/tools-sync v0.0.0
 	github.com/jiva-studio/numen/plugins/tools-updater v0.0.0
 )
 
 replace github.com/jiva-studio/numen/libs/plugin/sdk-go => ../../libs/plugin/sdk-go
+
+replace github.com/jiva-studio/numen/libs/plugin/sdk-go/host => ../../libs/plugin/sdk-go/host
+
+replace github.com/jiva-studio/numen/plugins/tools-sync => ../../plugins/tools-sync
 
 replace github.com/jiva-studio/numen/plugins/tools-updater => ../../plugins/tools-updater
 
@@ -77,3 +87,5 @@ replace github.com/jiva-studio/numen/libs/shared/identity => ../../libs/shared/i
 replace github.com/jiva-studio/numen/libs/shared/rerank => ../../libs/shared/rerank
 
 replace github.com/jiva-studio/numen/libs/shared/licensing => ../../libs/shared/licensing
+
+replace github.com/jiva-studio/numen/libs/shared/syncprotocol => ../../libs/shared/syncprotocol

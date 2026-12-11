@@ -23,9 +23,14 @@ import (
 	"time"
 	"unsafe"
 
+	"connectrpc.com/connect"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
+	syncapi "github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 )
 
 func startIn(t *testing.T, core *Core, dir string) int {
@@ -865,5 +870,212 @@ func TestStartRestartsAServerThatStopped(t *testing.T) {
 	}
 	if res.StatusCode != http.StatusOK {
 		t.Errorf("restarted server answered %s, want 200 OK", res.Status)
+	}
+}
+
+func TestStop_DrainsInFlightRequestBeforeClosing(t *testing.T) {
+	core := NewCore()
+	startIn(t, core, t.TempDir())
+
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var listenConfig net.ListenConfig
+	listener, err := listenConfig.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	draining := &http.Server{
+		ReadHeaderTimeout: readHeaderTimeout,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			close(started)
+			<-release
+			w.WriteHeader(http.StatusOK)
+			if _, writeErr := w.Write([]byte("drained")); writeErr != nil {
+				t.Errorf("write response: %v", writeErr)
+			}
+		}),
+	}
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- draining.Serve(listener) }()
+
+	core.mu.Lock()
+	live := core.running.server
+	core.running.server = draining
+	core.mu.Unlock()
+	t.Cleanup(func() {
+		if closeErr := live.Close(); closeErr != nil && !errors.Is(closeErr, http.ErrServerClosed) {
+			t.Error(closeErr)
+		}
+	})
+
+	type responseResult struct {
+		status int
+		body   string
+		err    error
+	}
+	reqDone := make(chan responseResult, 1)
+	go func() {
+		req, reqErr := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+listener.Addr().String(), nil)
+		if reqErr != nil {
+			reqDone <- responseResult{err: reqErr}
+			return
+		}
+		res, doErr := http.DefaultClient.Do(req)
+		if doErr != nil {
+			reqDone <- responseResult{err: doErr}
+			return
+		}
+		body, readErr := io.ReadAll(res.Body)
+		closeErr := res.Body.Close()
+		reqDone <- responseResult{status: res.StatusCode, body: string(body), err: errors.Join(readErr, closeErr)}
+	}()
+
+	<-started
+
+	stopDone := make(chan error, 1)
+	go func() { stopDone <- core.Stop() }()
+
+	// Shutdown closes the listener before waiting for active requests to finish.
+	dialCtx, cancelDial := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancelDial()
+	dialer := &net.Dialer{Timeout: 50 * time.Millisecond}
+	for dialCtx.Err() == nil {
+		conn, dialErr := dialer.DialContext(dialCtx, "tcp", listener.Addr().String())
+		if dialErr != nil {
+			break
+		}
+		if closeErr := conn.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	}
+
+	close(release)
+
+	if err := <-stopDone; err != nil {
+		t.Fatalf("Stop() = %v, want nil", err)
+	}
+	result := <-reqDone
+	if result.err != nil {
+		t.Fatalf("in-flight request failed: %v", result.err)
+	}
+	if result.status != http.StatusOK || result.body != "drained" {
+		t.Errorf("in-flight response = (%d, %q), want (200, \"drained\")", result.status, result.body)
+	}
+	if err := <-serveErr; err != nil && !errors.Is(err, http.ErrServerClosed) {
+		t.Errorf("Serve() = %v, want http.ErrServerClosed", err)
+	}
+}
+
+func TestShutdownServer_FallsBackToCloseWhenContextExpires(t *testing.T) {
+	started := make(chan struct{})
+	block := make(chan struct{})
+	t.Cleanup(func() { close(block) })
+
+	var listenConfig net.ListenConfig
+	listener, err := listenConfig.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stuck := &http.Server{
+		ReadHeaderTimeout: readHeaderTimeout,
+		Handler: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			close(started)
+			<-block
+		}),
+	}
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- stuck.Serve(listener) }()
+
+	reqErr := make(chan error, 1)
+	go func() {
+		req, buildErr := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+listener.Addr().String(), nil)
+		if buildErr != nil {
+			reqErr <- buildErr
+			return
+		}
+		res, doErr := http.DefaultClient.Do(req)
+		if doErr != nil {
+			reqErr <- doErr
+			return
+		}
+		reqErr <- res.Body.Close()
+	}()
+
+	<-started
+
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	if err := shutdownServer(ctx, stuck); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("shutdownServer() = %v, want context.DeadlineExceeded", err)
+	}
+	if err := <-reqErr; err == nil {
+		t.Error("in-flight request succeeded after shutdown timeout, want forced close error")
+	}
+	if err := <-serveErr; err != nil && !errors.Is(err, http.ErrServerClosed) {
+		t.Errorf("Serve() = %v, want http.ErrServerClosed", err)
+	}
+}
+
+func TestStop_CancelsWatchStreamWithoutTimingOut(t *testing.T) {
+	core := NewCore()
+	port := startIn(t, core, t.TempDir())
+
+	client := numenv1connect.NewVaultServiceClient(
+		http.DefaultClient,
+		fmt.Sprintf("http://127.0.0.1:%d", port),
+	)
+	req := connect.NewRequest(&v1.WatchVaultChangesRequest{})
+	req.Header().Set("Authorization", "Bearer "+core.Token())
+	stream, err := client.WatchVaultChanges(t.Context(), req)
+	if err != nil {
+		t.Fatalf("WatchVaultChanges: %v", err)
+	}
+	t.Cleanup(func() {
+		if closeErr := stream.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	if !stream.Receive() {
+		t.Fatalf("WatchVaultChanges closed before initial message: %v", stream.Err())
+	}
+
+	if err := core.Stop(); err != nil {
+		t.Fatalf("Stop() with open WatchVaultChanges stream = %v, want nil", err)
+	}
+	if stream.Receive() {
+		t.Error("WatchVaultChanges remained open after Stop()")
+	}
+}
+
+func TestStart_WiresPluginLifecyclesForSuspendAndResume(t *testing.T) {
+	core := NewCore()
+	startIn(t, core, t.TempDir())
+
+	core.mu.Lock()
+	lifecycles := core.running.lifecycles
+	core.mu.Unlock()
+	if len(lifecycles) != 1 || lifecycles[0].service != syncapi.Service {
+		t.Fatalf("running.lifecycles = %+v, want one call for %s", lifecycles, syncapi.Service)
+	}
+
+	// Without a signed-in identity, the sync plugin refuses activation with requirement_unmet.
+	for name, call := range map[string]func() error{"Suspend": core.Suspend, "Resume": core.Resume} {
+		err := call()
+		if err == nil || !strings.Contains(err.Error(), syncapi.Service) || !strings.Contains(err.Error(), "requirement_unmet") {
+			t.Errorf("%s() = %v, want requirement_unmet from %s", name, err, syncapi.Service)
+		}
+	}
+}
+
+func TestStart_WithIdentityDeliversSuspendAndResumeToSyncPlugin(t *testing.T) {
+	core := NewCore()
+	core.SetKeyVault(memoryKeys{keys: map[string]string{"identity": "record"}})
+	startIn(t, core, t.TempDir())
+
+	if err := core.Suspend(); err != nil {
+		t.Fatalf("Suspend() with stored identity = %v, want nil", err)
+	}
+	if err := core.Resume(); err != nil {
+		t.Fatalf("Resume() with stored identity = %v, want nil", err)
 	}
 }

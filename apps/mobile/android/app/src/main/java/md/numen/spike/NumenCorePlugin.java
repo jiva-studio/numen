@@ -3,6 +3,9 @@ package md.numen.spike;
 import android.content.Context;
 import android.util.Log;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -16,6 +19,8 @@ public class NumenCorePlugin extends Plugin {
     private static final String TAG = "NumenCore";
 
     private static final CoreHolder<bind.Core> CORE_HOLDER = new CoreHolder<>(bind.Bind::newCore);
+
+    private static final ExecutorService LIFECYCLE_EXECUTOR = Executors.newSingleThreadExecutor();
 
     @Override
     public void load() {
@@ -82,7 +87,7 @@ public class NumenCorePlugin extends Plugin {
     // Suspend waits for the last pass of the sync, so neither call runs on the thread that draws.
     private void follow(boolean isOnScreen, PluginCall call) {
         bind.Core core = getCore();
-        new Thread(() -> {
+        LIFECYCLE_EXECUTOR.execute(() -> {
             try {
                 if (isOnScreen) {
                     core.resume();
@@ -98,6 +103,6 @@ public class NumenCorePlugin extends Plugin {
                     call.reject(why.getMessage(), why);
                 }
             }
-        }).start();
+        });
     }
 }
