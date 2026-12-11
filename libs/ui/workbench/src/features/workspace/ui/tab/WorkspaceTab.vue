@@ -2,6 +2,7 @@
 import { useTemplateRef, type VNode } from 'vue'
 import { Tooltip, getContextMenuAnchor, useTooltip } from '@numen/ui'
 import type { TabId } from '../../lib/node'
+import { WORKSPACE_WORDS } from '../../lib/words'
 /* --------------------------------- Props ---------------------------------- */
 withDefaults(
   defineProps<{
@@ -80,7 +81,7 @@ function onContextMenu(event: MouseEvent): void {
       class="tab__close rounded-pill shrink-0"
       type="button"
       :tabindex="isShowing ? 0 : -1"
-      :aria-label="`Close ${title}`"
+      :aria-label="WORKSPACE_WORDS.closeTab(title)"
       @pointerdown.stop
       @click.stop="emit('close')"
     >

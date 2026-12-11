@@ -111,6 +111,8 @@ export const CONTENT_MD5_REASON = "nolint:gosec // Content-MD5 is the integrity 
 export const CONTENT_MD5_CAP = 6;
 
 const SUPPRESSION_COMMENT = /(?<![\w-])(nolint(?::\S+)?|eslint-disable(?:-next-line|-line)?|eslint-enable|@ts-expect-error|@ts-ignore|@ts-nocheck)(?![\w-])/;
+const ESLINT_COMMENT_FILE = /\.(ts|tsx|mts|cts|js|mjs|cjs|vue)$/;
+const ESLINT_RULE_CONFIG_COMMENT = /^(?:\/\*|<!--)\s*(eslint)\s+["']?[@\w/-]+["']?\s*:/;
 const GOLANGCI_CONFIG = /(^|\/)\.golangci[^/]*\.ya?ml$/;
 const GOLANGCI_EXCLUSION_KEYS = new Set([
   "exclusions",
@@ -369,8 +371,9 @@ export function findSuppressions(sources) {
   for (const { file, text } of sources) {
     if (isGenerated(text)) continue;
     const comments = getComments(file, text);
+    const isEslintCommentFile = ESLINT_COMMENT_FILE.test(file);
     for (const { line, value } of comments) {
-      const match = SUPPRESSION_COMMENT.exec(value);
+      const match = SUPPRESSION_COMMENT.exec(value) ?? (isEslintCommentFile ? ESLINT_RULE_CONFIG_COMMENT.exec(value) : null);
       if (match && file.endsWith(".go") && value.replace(/^\/\/\s*/, "").trim() === CONTENT_MD5_REASON) contentMD5.push({ file, line, symbol: match[1] });
       else if (match) found.push({ file, line, symbol: match[1] });
     }

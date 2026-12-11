@@ -159,7 +159,26 @@ export default [
           message: 'the clock is a port — take the now a Clock carries',
         },
         {
+          selector:
+            'MemberExpression[object.type="MemberExpression"][object.object.name="globalThis"][object.property.name="Date"][property.name="now"]',
+          message: 'the clock is a port — take the now a Clock carries',
+        },
+        {
           selector: 'NewExpression[callee.name="Date"][arguments.length=0]',
+          message: 'the clock is a port — take the now a Clock carries',
+        },
+        {
+          selector:
+            'NewExpression[callee.type="MemberExpression"][callee.object.name="globalThis"][callee.property.name="Date"][arguments.length=0]',
+          message: 'the clock is a port — take the now a Clock carries',
+        },
+        {
+          selector: 'CallExpression[callee.name="Date"]',
+          message: 'the clock is a port — take the now a Clock carries',
+        },
+        {
+          selector:
+            'CallExpression[callee.type="MemberExpression"][callee.object.name="globalThis"][callee.property.name="Date"]',
           message: 'the clock is a port — take the now a Clock carries',
         },
         {

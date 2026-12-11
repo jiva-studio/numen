@@ -22,7 +22,7 @@ const props = withDefaults(defineProps<SearchableListProps & SearchableListPopup
   isFiltered: true,
   isPending: false,
   hasAction: false,
-  needsQuery: false,
+  isQueryRequired: false,
   asking: 0,
   viewport: null,
   from: null,

@@ -41,6 +41,26 @@ describe("the literal text rule", () => {
   it("passes a slot", () => {
     assert.deepEqual(findLiteralTextLines('<Card><slot name="silence" /></Card>'), []);
   });
+
+  it("fails a string literal in a mustache or a bound text attribute", () => {
+    const template = [
+      "<p>{{ 'Nothing here' }}</p>",
+      "<p>{{ isOpen ? 'Close' : 'Open' }}</p>",
+      "<p>{{ `Hello ${name}` }}</p>",
+      '<button :aria-label="\'Close\'" />',
+      '<div :title="isOpen ? \'Close\' : \'Open\'" />',
+      '<input :placeholder="`Search ${query}`" />',
+    ].join("\n");
+    assert.deepEqual(findLiteralTextLines(template), [6, 7, 7, 8, 9, 10, 10, 11]);
+  });
+
+  it("passes a comparison literal in a mustache and a binding on a non-text attribute", () => {
+    const template = [
+      "<p>{{ status === 'ready' ? words.save : words.save }}</p>",
+      '<div :class="isOpen ? \'open\' : \'closed\'" :title="status === \'ready\' ? words.save : words.save" />',
+    ].join("\n");
+    assert.deepEqual(findLiteralTextLines(template), []);
+  });
 });
 
 describe("the literal text rule in a fixture", () => {

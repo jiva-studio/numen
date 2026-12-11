@@ -91,6 +91,11 @@ describe("the suppressions", () => {
   it("finds TypeScript suppression comments", () => {
     assert.deepEqual(found("a.ts", "// eslint-disable-next-line no-console\nconsole.log(1)"), ["eslint-disable-next-line"]);
     assert.deepEqual(found("a.ts", "/* eslint-disable */\nconst a = 1"), ["eslint-disable"]);
+    assert.deepEqual(found("a.ts", "/* eslint no-console: off */\nconsole.log(1)"), ["eslint"]);
+    assert.deepEqual(found("a.ts", '/* eslint no-console: "off", eqeqeq: 0 */\nconsole.log(1)'), ["eslint"]);
+    assert.deepEqual(found("a.ts", "/* eslint @typescript-eslint/no-explicit-any: [0] */\nconst a: any = 1"), ["eslint"]);
+    assert.deepEqual(found("a.ts", "/* eslint checks this rule */\nconst a = 1"), []);
+    assert.deepEqual(found("a.go", "package a\n/* eslint no-console: off */\n"), []);
     assert.deepEqual(found("a.ts", "// @ts-expect-error\nconst a: number = ''"), ["@ts-expect-error"]);
     assert.deepEqual(found("a.ts", "const a = 1 // @ts-ignore"), ["@ts-ignore"]);
   });

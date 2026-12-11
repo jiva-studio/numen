@@ -56,7 +56,7 @@ watch(query, (text) => setQuery(text))
       :is-filtered="false"
       :is-pending="isLoading"
       has-action
-      needs-query
+      is-query-required
       @select="(path) => emit('select-note', path)"
       @act="(title) => emit('create-note', title)"
       @close="emit('dismiss')"

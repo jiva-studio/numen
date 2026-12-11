@@ -1,22 +1,31 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, describe, it } from "node:test";
 import { Linter } from "eslint";
 import tseslint from "typescript-eslint";
 import vueParser from "vue-eslint-parser";
 import { numenPlugin as numen } from "./base-eslint.mjs";
 
-/** The message ids and lines a rule reports in a component. */
-function findComponentReports(rule, script, template = "<div />") {
-  const source = `<script setup lang="ts">\n${script}\n</script>\n\n<template>\n${template}\n</template>\n`;
+/** The message ids and lines a rule reports in a component source. */
+function findRawComponentReports(rule, source, options = []) {
+  const ruleEntry = options.length > 0 ? ["error", ...options] : "error";
   const config = [
     {
       files: ["**/*.vue"],
       plugins: { numen },
       languageOptions: { parser: vueParser, parserOptions: { parser: tseslint.parser, sourceType: "module" } },
-      rules: { [`numen/${rule}`]: "error" },
+      rules: { [`numen/${rule}`]: ruleEntry },
     },
   ];
   return new Linter().verify(source, config, { filename: "src/Part.vue" }).map((message) => `${message.line} ${message.messageId ?? message.message}`);
+}
+
+/** The message ids and lines a rule reports in a component. */
+function findComponentReports(rule, script, template = "<div />") {
+  const source = `<script setup lang="ts">\n${script}\n</script>\n\n<template>\n${template}\n</template>\n`;
+  return findRawComponentReports(rule, source);
 }
 
 describe("the script order rule", () => {
@@ -127,5 +136,97 @@ describe("the style assertion rule", () => {
   it("fails toHaveStyle, getAttribute('style') and expect of a style property", () => {
     const source = ["expect(el).toHaveStyle('a: b')", "const s = el.getAttribute('style')", "expect(props?.style).toBe(x)", "expect(el.getAttribute('class')).toBe('a')"].join("\n");
     assert.deepEqual(findStyleReports(source), [1, 2, 3]);
+  });
+});
+
+describe("the max script lines rule", () => {
+  it("counts executable code lines across all script blocks of a component", () => {
+    const secondBlockOver = [
+      '<script lang="ts">',
+      "export interface Props { a: string }",
+      "</script>",
+      '<script setup lang="ts">',
+      "const a = 1",
+      "const b = 2",
+      "const c = 3",
+      "const d = 4",
+      "</script>",
+      "<template><div /></template>",
+    ].join("\n");
+    assert.equal(findRawComponentReports("max-script-lines", secondBlockOver, [{ max: 3 }]).length, 1);
+
+    const combinedOver = [
+      '<script lang="ts">',
+      "const a = 1",
+      "const b = 2",
+      "</script>",
+      '<script setup lang="ts">',
+      "const c = 3",
+      "const d = 4",
+      "</script>",
+      "<template><div /></template>",
+    ].join("\n");
+    assert.equal(findRawComponentReports("max-script-lines", combinedOver, [{ max: 3 }]).length, 1);
+
+    const withinLimit = [
+      '<script lang="ts">',
+      "const a = 1",
+      "</script>",
+      '<script setup lang="ts">',
+      "const b = 2",
+      "const c = 3",
+      "</script>",
+      "<template><div /></template>",
+    ].join("\n");
+    assert.deepEqual(findRawComponentReports("max-script-lines", withinLimit, [{ max: 3 }]), []);
+  });
+});
+
+describe("the boolean prop naming rule", () => {
+  it("fails a boolean prop declared in an interface or type alias passed to defineProps", () => {
+    const withInterface = [
+      "interface Props { open: boolean; isReady: boolean }",
+      "defineProps<Props>()",
+    ].join("\n");
+    assert.deepEqual(findComponentReports("boolean-prop-naming", withInterface), ["3 invalidBooleanPrefix"]);
+
+    const withAlias = [
+      "type Props = { active?: boolean; hasError: boolean }",
+      "defineProps<Props>()",
+    ].join("\n");
+    assert.deepEqual(findComponentReports("boolean-prop-naming", withAlias), ["3 invalidBooleanPrefix"]);
+  });
+
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), "lint-layers-boolean-props-"));
+  fs.writeFileSync(
+    path.join(project, "tsconfig.json"),
+    JSON.stringify({ compilerOptions: { lib: ["ES2022", "DOM"], strict: true, target: "ES2022", module: "ESNext", skipLibCheck: true }, include: ["*.ts", "*.vue"] }),
+  );
+  after(() => fs.rmSync(project, { recursive: true, force: true }));
+
+  it("fails a boolean prop in an imported Props type and ignores props from declaration files", () => {
+    fs.writeFileSync(path.join(project, "external.d.ts"), "export interface PrimitiveProps { asChild?: boolean }\n");
+    fs.writeFileSync(path.join(project, "part.types.ts"), "export interface Props { open?: boolean; isReady: boolean; modelValue?: boolean }\n");
+    const vueFile = path.join(project, "Part.vue");
+    const source = `<script setup lang="ts">\nimport type { PrimitiveProps } from './external'\nimport type { Props } from './part.types'\ndefineProps<PrimitiveProps & Props>()\n</script>\n<template><div /></template>\n`;
+    fs.writeFileSync(vueFile, source);
+    const config = [
+      {
+        files: ["**/*.vue"],
+        plugins: { numen },
+        languageOptions: {
+          parser: vueParser,
+          parserOptions: {
+            parser: tseslint.parser,
+            projectService: true,
+            tsconfigRootDir: project,
+            extraFileExtensions: [".vue"],
+          },
+        },
+        rules: { "numen/boolean-prop-naming": "error" },
+      },
+    ];
+    const reports = new Linter({ cwd: project }).verify(source, config, { filename: vueFile }).map((message) => `${message.line} ${message.messageId ?? message.message}`);
+    assert.deepEqual(reports, ["4 invalidBooleanPrefix"]);
   });
 });

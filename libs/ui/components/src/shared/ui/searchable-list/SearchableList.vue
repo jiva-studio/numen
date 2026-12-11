@@ -23,7 +23,7 @@ const props = withDefaults(defineProps<SearchableListProps>(), {
   isFiltered: true,
   isPending: false,
   hasAction: false,
-  needsQuery: false,
+  isQueryRequired: false,
   from: null,
 })
 
@@ -66,7 +66,7 @@ const { rows, queryText, isListOpen, activeKey, activeIndex, moveBy, moveToEnd, 
     getCurrent: () => currentIds.value[0] ?? null,
     isFiltered: () => props.isFiltered,
     hasAction: () => props.hasAction,
-    shouldWaitForQuery: () => props.needsQuery,
+    shouldWaitForQuery: () => props.isQueryRequired,
   })
 
 /** The items in force: the chosen ones where the caller gave them, else the model. */

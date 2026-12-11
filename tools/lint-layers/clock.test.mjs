@@ -38,6 +38,19 @@ describe("the wall clock selectors", () => {
     assert.deepEqual(findClockLines("const getNow = () => Date.now()", "getNow"), [1]);
     assert.deepEqual(findClockLines("const o = { getNow() { return Date.now() } }", "getNow"), [1]);
   });
+
+  it("fail globalThis.Date.now(), globalThis.Date(), new globalThis.Date() and Date() called without new", () => {
+    const source = [
+      "const a = globalThis.Date.now()",
+      "const b = Date()",
+      "const c = Date(123)",
+      "const d = globalThis.Date()",
+      "const e = new globalThis.Date()",
+    ].join("\n");
+    assert.deepEqual(findClockLines(source, "getNow"), [1, 2, 3, 4, 5]);
+    assert.deepEqual(findClockLines("function getNow() { return globalThis.Date.now() }", "getNow"), []);
+    assert.deepEqual(findClockLines("const a = (n) => new globalThis.Date(n)", "getNow"), []);
+  });
 });
 
 describe("the monotonic clock selectors", () => {
