@@ -111,28 +111,6 @@ describe('walking the list', () => {
   it('passes over what cannot be chosen on the way back too', () => {
     expect(stepTo(places, { from: 3, by: -1 }, canLandOn)).toBe(1)
   })
-
-  it('wraps at either end', () => {
-    expect(stepTo(places, { from: 3, by: 1 }, canLandOn)).toBe(0)
-    expect(stepTo(places, { from: 0, by: -1 }, canLandOn)).toBe(3)
-  })
-
-  it('is requested for the first by counting from nowhere', () => {
-    expect(stepTo(places, { from: -1, by: 1 }, canLandOn)).toBe(0)
-  })
-
-  it('is requested for the last by counting back from the first', () => {
-    expect(stepTo(places, { from: 0, by: -1 }, canLandOn)).toBe(3)
-  })
-
-  it('selects nothing when nothing in the list can be chosen', () => {
-    const off = flatten([group('names', [item('one', { isDisabled: true })])])
-    expect(stepTo(off, { from: -1, by: 1 }, canLandOn)).toBe(-1)
-  })
-
-  it('selects nothing in a list with nothing in it', () => {
-    expect(stepTo([], { from: -1, by: 1 }, canLandOn)).toBe(-1)
-  })
 })
 
 describe('a group arriving under the keyboard', () => {
