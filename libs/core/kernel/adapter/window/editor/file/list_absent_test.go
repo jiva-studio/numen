@@ -9,7 +9,6 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
-	indexnote "github.com/jiva-studio/numen/libs/core/kernel/adapter/index/note"
 	filewindow "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor/file"
 	pluginentries "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
@@ -39,12 +38,12 @@ func listWithAbsentFile(t *testing.T, isServed func(provider string) bool) map[s
 		t.Fatal(err)
 	}
 	readers := vaultabsent.NewReaders(vaultreader.Readers{}, db.AbsentFiles()).WithServing(isServed)
-	choose := pluginentries.NewTabKindChoice(tabKinds{}.ListTabKinds, notesOnly{}.GetContentType, nil)
+	choose := pluginentries.NewTabKindChoice()
 	handler := filewindow.NewHandler(
 		filewindow.NewFolders(
 			window{vault: v},
-			file.NewListFolder(file.NewGetFolderEntries(readers, nil), indexnote.NewTabKinds(nil, choose)),
-			file.NewListFileKinds(file.NewGetFileKinds(readers, nil), choose), nil,
+			file.NewListFolder(file.NewGetFolderEntries(readers, nil), file.NewListTabKinds(nil, choose, tabKinds{}, notesOnly{}, nil)),
+			file.NewListFileKinds(file.NewGetFileKinds(readers, nil), choose, tabKinds{}, notesOnly{}, nil), nil,
 		),
 		filewindow.NewChanges(window{vault: v}, window{vault: v}, nil, nil, nil, nil),
 		nil, nil,

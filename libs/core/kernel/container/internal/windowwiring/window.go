@@ -12,7 +12,6 @@ import (
 	windowvault "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/windowstate"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/contenttypeport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/windowport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
@@ -28,9 +27,8 @@ import (
 
 // TabKinds are the use cases that name the kind of a file for the tabs of a window.
 type TabKinds struct {
-	Files  *file.GetFileKinds
-	Choice *plugin.TabKindChoice
-	List   windowport.TabKinds
+	FileKinds *file.ListFileKinds
+	List      windowport.TabKinds
 }
 
 type Routes struct {

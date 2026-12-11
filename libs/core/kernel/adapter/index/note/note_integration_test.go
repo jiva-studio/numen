@@ -1,9 +1,7 @@
 package note_test
 
 import (
-	"context"
 	"database/sql"
-	"errors"
 	"math"
 	"path/filepath"
 	"slices"
@@ -16,10 +14,8 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/changefeed"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/frontmatter"
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -572,37 +568,4 @@ func TestProblemsAndTabKinds(t *testing.T) {
 	if err != nil || len(ambig) != 1 || ambig[0].Target.Value != "dup" || len(ambig[0].Candidates) != 2 {
 		t.Fatalf("GetAmbiguousLinks = %+v, %v", ambig, err)
 	}
-
-	// TabKinds
-	choice := plugin.NewTabKindChoice(
-		func() []plugin.TabKindEntry {
-			return []plugin.TabKindEntry{
-				{PluginID: "p", TabKind: manifest.TabKind{Kind: "article-view", When: "target.noteType == 'article'", Rank: domain.RankDefault}},
-			}
-		},
-		func(string) domain.ContentType { return "" },
-		nil,
-	)
-	if kinds, err := note.NewTabKinds(nil, choice).ListTabKinds(t.Context(), domain.Vault{ID: vaultOne}, []string{"alpha.md"}); err != nil || len(kinds) != 0 {
-		t.Fatalf("TabKinds(nil heads) = %v, %v", kinds, err)
-	}
-	tk := note.NewTabKinds(note.NewQueries(db), choice)
-	if kinds, err := tk.ListTabKinds(t.Context(), domain.Vault{ID: vaultOne}, nil); err != nil || len(kinds) != 0 {
-		t.Fatalf("TabKinds(nil paths) = %v, %v", kinds, err)
-	}
-	kinds, err := tk.ListTabKinds(t.Context(), domain.Vault{ID: vaultOne}, []string{"alpha.md", "a/dup.md"})
-	if err != nil || kinds["alpha.md"] != "article-view" {
-		t.Fatalf("TabKinds = %+v, %v", kinds, err)
-	}
-
-	boom := errors.New("boom")
-	if _, err := note.NewTabKinds(failingHeads{err: boom}, choice).ListTabKinds(t.Context(), domain.Vault{ID: vaultOne}, []string{"alpha.md"}); !errors.Is(err, boom) {
-		t.Fatalf("TabKinds error = %v, want boom", err)
-	}
-}
-
-type failingHeads struct{ err error }
-
-func (f failingHeads) GetHeads(context.Context, domain.VaultID, []string) (map[string]frontmatter.Head, error) {
-	return nil, f.err
 }

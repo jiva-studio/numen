@@ -6,82 +6,89 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/frontmatter"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
 
-// declared is the tab kinds of the enabled plugins, in the order of their ids.
-type declared []plugin.TabKindEntry
-
-func (d declared) ListTabKinds() []plugin.TabKindEntry { return d }
-
-// notes is a content type table that knows notes only.
-type notes struct{}
-
-func (notes) GetContentType(string) domain.ContentType   { return "text/markdown" }
-func (notes) ListExtensions(domain.ContentType) []string { return []string{"md"} }
-
-func entry(pluginID, kind, when string, rank domain.HandlerRank) plugin.TabKindEntry {
+func createEntry(pluginID, kind, when string, rank domain.HandlerRank) plugin.TabKindEntry {
 	return plugin.TabKindEntry{
 		PluginID: pluginID,
 		TabKind:  manifest.TabKind{Kind: kind, Title: kind, Icon: "", When: when, Rank: rank, IsNoteEditor: false},
 	}
 }
 
-func newChoose(t *testing.T, kinds declared, config func() map[string]any) *plugin.TabKindChoice {
-	t.Helper()
-	return plugin.NewTabKindChoice(kinds.ListTabKinds, notes{}.GetContentType, config)
-}
-
-func getKinds() declared {
-	return declared{
-		entry("org.example.cards", "deck", "target.noteType == 'deck'", domain.RankDefault),
-		entry("org.example.editor", "note", "target.isNote", domain.RankAlternate),
-		entry("org.example.viewer", "media", "has(target.properties.media) || target.noteType == 'link'", domain.RankDefault),
-		entry("org.example.zines", "zine", "target.noteType == 'deck'", domain.RankDefault),
-		entry("org.example.files", "files", "", domain.RankDefault),
+func getKinds() []plugin.TabKindEntry {
+	return []plugin.TabKindEntry{
+		createEntry("org.example.cards", "deck", "target.noteType == 'deck'", domain.RankDefault),
+		createEntry("org.example.editor", "note", "target.isNote", domain.RankAlternate),
+		createEntry("org.example.viewer", "media", "has(target.properties.media) || target.noteType == 'link'", domain.RankDefault),
+		createEntry("org.example.zines", "zine", "target.noteType == 'deck'", domain.RankDefault),
+		createEntry("org.example.files", "files", "", domain.RankDefault),
 	}
 }
 
-func TestChoose_OpensANoteInTheKindWhoseConditionMatches(t *testing.T) {
-	choose := newChoose(t, getKinds(), nil)
-
-	cases := []struct {
-		name       string
-		path       string
-		noteType   domain.NoteType
-		properties map[string]any
-		want       string
-	}{
-		{"an ordinary note", "plain.md", domain.TypeNote, map[string]any{}, "note"},
-		{"a link note without media", "links/tide.md", "link", map[string]any{"url": "https://tides.example/mill"}, "media"},
-		{"an ordinary note with media", "talk.md", domain.TypeNote, map[string]any{"media": "plugin://org.example.links/talk.mp4"}, "media"},
-		{"a deck that two kinds take, chosen by the lower plugin id", "decks/verbs.md", "deck", map[string]any{}, "deck"},
+func TestChooseMany_OpensNotesInTheKindWhoseConditionMatches(t *testing.T) {
+	choice := plugin.NewTabKindChoice()
+	heads := map[string]frontmatter.Head{
+		"plain.md":       {Type: domain.TypeNote, Values: map[string]any{}},
+		"links/tide.md":  {Type: "link", Values: map[string]any{"url": "https://tides.example/mill"}},
+		"talk.md":        {Type: domain.TypeNote, Values: map[string]any{"media": "plugin://org.example.links/talk.mp4"}},
+		"decks/verbs.md": {Type: "deck", Values: map[string]any{}},
 	}
-	for _, one := range cases {
-		if got := choose.Choose(one.path, one.noteType, one.properties); got != one.want {
-			t.Errorf("%s: kind = %q, want %q", one.name, got, one.want)
+	contentTypes := map[string]domain.ContentType{
+		"plain.md":       "text/markdown",
+		"links/tide.md":  "text/markdown",
+		"talk.md":        "text/markdown",
+		"decks/verbs.md": "text/markdown",
+	}
+
+	got := choice.ChooseMany(getKinds(), contentTypes, nil, heads)
+
+	want := map[string]string{
+		"plain.md":       "note",
+		"links/tide.md":  "media",
+		"talk.md":        "media",
+		"decks/verbs.md": "deck",
+	}
+	for path, wantKind := range want {
+		if got[path] != wantKind {
+			t.Errorf("%s: kind = %q, want %q", path, got[path], wantKind)
 		}
 	}
 }
 
-func TestChoose_ReturnsNoKindWhenNoConditionMatches(t *testing.T) {
-	choose := newChoose(t, declared{entry("org.example.cards", "deck", "target.noteType == 'deck'", domain.RankDefault)}, nil)
+func TestChooseMany_OmitsPathWhenNoConditionMatches(t *testing.T) {
+	choice := plugin.NewTabKindChoice()
+	kinds := []plugin.TabKindEntry{createEntry("org.example.cards", "deck", "target.noteType == 'deck'", domain.RankDefault)}
+	heads := map[string]frontmatter.Head{"plain.md": {Type: domain.TypeNote}}
+	contentTypes := map[string]domain.ContentType{"plain.md": "text/markdown"}
 
-	if got := choose.Choose("plain.md", domain.TypeNote, nil); got != "" {
-		t.Errorf("kind = %q, want none", got)
+	got := choice.ChooseMany(kinds, contentTypes, nil, heads)
+
+	if len(got) != 0 {
+		t.Errorf("kinds = %v, want empty", got)
 	}
 }
 
-// settingsOf is the config of when conditions it holds.
-type settingsOf map[string]any
+func TestChooseMany_ReadsConfigWhenGiven(t *testing.T) {
+	choice := plugin.NewTabKindChoice()
+	kinds := []plugin.TabKindEntry{
+		createEntry("org.example.viewer", "media", "target.isNote && config.org.example.viewer.isOn == true", domain.RankDefault),
+	}
+	heads := map[string]frontmatter.Head{"talk.md": {Type: domain.TypeNote}}
+	contentTypes := map[string]domain.ContentType{"talk.md": "text/markdown"}
+	on := map[string]any{"org": map[string]any{"example": map[string]any{"viewer": map[string]any{"isOn": true}}}}
 
-func (s settingsOf) GetWhenConfig() map[string]any { return s }
-
-func TestChoose_ReadsTheSettingsAsConfig(t *testing.T) {
-	kinds := declared{entry("org.example.viewer", "media", "target.isNote && config.org.example.viewer.isOn == true", domain.RankDefault)}
-	on := settingsOf{"org": map[string]any{"example": map[string]any{"viewer": map[string]any{"isOn": true}}}}
-
-	if got := newChoose(t, kinds, on.GetWhenConfig).Choose("talk.md", domain.TypeNote, nil); got != "media" {
-		t.Errorf("kind = %q, want media while its setting holds", got)
+	if !choice.HasConfigCondition(kinds) {
+		t.Fatal("HasConfigCondition = false, want true")
+	}
+	if choice.HasConfigCondition(getKinds()) {
+		t.Fatal("HasConfigCondition(getKinds) = true, want false")
+	}
+	if got := choice.ChooseMany(kinds, contentTypes, nil, heads); len(got) != 0 {
+		t.Errorf("with nil config: kinds = %v, want empty", got)
+	}
+	if got := choice.ChooseMany(kinds, contentTypes, on, heads); got["talk.md"] != "media" {
+		t.Errorf("with config on: kind = %q, want media", got["talk.md"])
 	}
 }
