@@ -291,15 +291,17 @@ func TestWindowTracker(t *testing.T) {
 		t.Errorf("expected 2 windows, got %d", tracker.getCount())
 	}
 
-	if tracker.claimClose() {
-		t.Error("claimClose should report false when another window remains")
+	if tracker.beginClose() {
+		t.Error("beginClose should report false when another window remains")
 	}
+	tracker.finishClose(true)
 	if tracker.getCount() != 1 {
 		t.Errorf("expected 1 window, got %d", tracker.getCount())
 	}
-	if !tracker.claimClose() {
-		t.Error("claimClose should report true for the last window")
+	if !tracker.beginClose() {
+		t.Error("beginClose should report true for the last window")
 	}
+	tracker.finishClose(true)
 	if tracker.getCount() != 0 {
 		t.Errorf("expected 0 windows, got %d", tracker.getCount())
 	}
@@ -470,12 +472,10 @@ func TestHandleWindowClosingConcurrentlyClosesLastWindowOnce(t *testing.T) {
 	for range 10 {
 		tracker := openWindows(2)
 		final, keepOpen := newSettler(true, true), newSettler(true, true)
-		flushSignals := make(chan struct{}, 2)
-		release := make(chan struct{})
-		final.onSettle = func() { flushSignals <- struct{}{} }
-		keepOpen.onSettle = func() { flushSignals <- struct{}{} }
-		final.until = release
-		keepOpen.until = release
+		keepOpenSignal := make(chan struct{}, 2)
+		releaseKeepOpen := make(chan struct{})
+		keepOpen.onSettle = func() { keepOpenSignal <- struct{}{} }
+		keepOpen.until = releaseKeepOpen
 		g := newWindowVault(final, keepOpen)
 
 		start := make(chan struct{})
@@ -491,15 +491,13 @@ func TestHandleWindowClosingConcurrentlyClosesLastWindowOnce(t *testing.T) {
 		}
 
 		close(start)
-		for range 2 {
-			select {
-			case <-flushSignals:
-			case <-time.After(5 * time.Second):
-				close(release)
-				t.Fatal("timed out waiting for both window closes to begin flushing")
-			}
+		select {
+		case <-keepOpenSignal:
+		case <-time.After(5 * time.Second):
+			close(releaseKeepOpen)
+			t.Fatal("timed out waiting for secondary window close to begin flushing")
 		}
-		close(release)
+		close(releaseKeepOpen)
 		wg.Wait()
 
 		if !results[0] || !results[1] {
@@ -511,6 +509,66 @@ func TestHandleWindowClosingConcurrentlyClosesLastWindowOnce(t *testing.T) {
 		if final.getSettledCount() != 1 || keepOpen.getSettledCount() != 1 {
 			t.Fatalf("got %d full closes and %d keep-open closes, want 1 and 1", final.getSettledCount(), keepOpen.getSettledCount())
 		}
+	}
+}
+
+func TestHandleWindowClosingConcurrentlySkipsFinalCloseWhenSecondaryFails(t *testing.T) {
+	tracker := openWindows(2)
+	final := newSettler(true)
+	keepOpen := newSettler(false, true)
+	keepOpenSignal := make(chan struct{}, 2)
+	releaseFirst := make(chan struct{})
+	keepOpen.onSettle = func() { keepOpenSignal <- struct{}{} }
+	keepOpen.until = releaseFirst
+	g := newWindowVault(final, keepOpen)
+
+	var firstResult, secondResult bool
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		firstResult = handleWindowClosing(t.Context(), tracker, g, makeScreen().sight(), func(context.Context) bool { return false }, noRetry(t))
+	}()
+
+	select {
+	case <-keepOpenSignal:
+	case <-time.After(5 * time.Second):
+		close(releaseFirst)
+		t.Fatal("timed out waiting for first window close to begin flushing")
+	}
+
+	go func() {
+		defer wg.Done()
+		secondResult = handleWindowClosing(t.Context(), tracker, g, makeScreen().sight(), noPrompt(t), noRetry(t))
+	}()
+
+	select {
+	case <-final.begun:
+		close(releaseFirst)
+		t.Fatal("final close started while a secondary window close was still in flight")
+	case <-time.After(50 * time.Millisecond):
+	}
+
+	close(releaseFirst)
+	wg.Wait()
+
+	if firstResult {
+		t.Error("first window closed despite a failed keep-open flush")
+	}
+	if !secondResult {
+		t.Error("second window stayed open after keep-open flush succeeded")
+	}
+	if tracker.getCount() != 1 {
+		t.Errorf("got %d open windows, want 1", tracker.getCount())
+	}
+	if final.getSettledCount() != 0 {
+		t.Errorf("got %d final closes while a window remained open, want 0", final.getSettledCount())
+	}
+	if keepOpen.getSettledCount() != 2 {
+		t.Errorf("got %d keep-open closes, want 2", keepOpen.getSettledCount())
+	}
+	if g.CanQuit() {
+		t.Error("vault was finalized while a window remained open")
 	}
 }
 

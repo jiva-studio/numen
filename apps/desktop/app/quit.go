@@ -51,29 +51,47 @@ func closeAfterFlush(
 	return false
 }
 
-// windowTracker tracks active open windows and claims each close atomically.
+// windowTracker tracks active open windows and waits for in-flight closes
+// before selecting a final close.
 type windowTracker struct {
-	mu    sync.Mutex
-	count int
+	mu           sync.Mutex
+	cond         *sync.Cond
+	count        int
+	closingCount int
 }
 
 func newWindowTracker() *windowTracker {
-	return &windowTracker{}
+	tracker := &windowTracker{}
+	tracker.cond = sync.NewCond(&tracker.mu)
+	return tracker
 }
 
 func (t *windowTracker) addWindow() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.count++
+	t.cond.Broadcast()
 }
 
-func (t *windowTracker) claimClose() bool {
+func (t *windowTracker) beginClose() bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.count > 0 {
+	for t.count-t.closingCount <= 1 && t.closingCount > 0 {
+		t.cond.Wait()
+	}
+	isLast := t.count <= 1
+	t.closingCount++
+	return isLast
+}
+
+func (t *windowTracker) finishClose(isClosed bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if isClosed && t.count > 0 {
 		t.count--
 	}
-	return t.count == 0
+	t.closingCount--
+	t.cond.Broadcast()
 }
 
 func handleWindowClosing(
@@ -84,17 +102,17 @@ func handleWindowClosing(
 	confirm func(context.Context) bool,
 	retry func(),
 ) bool {
-	var isClosed bool
-	if tracker.claimClose() {
+	isLast := tracker.beginClose()
+	isClosed := false
+	defer func() {
+		tracker.finishClose(isClosed)
+	}()
+	if isLast {
 		isClosed = closeWindow(ctx, g, s, confirm, retry)
 	} else {
 		isClosed = closeAfterFlush(ctx, g.FlushPendingKeepOpen, s, confirm, retry)
 	}
-	if !isClosed {
-		tracker.addWindow()
-		return false
-	}
-	return true
+	return isClosed
 }
 
 func requestQuit(g vaultFlush, s visibility, quit func()) bool {
