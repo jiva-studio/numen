@@ -3,7 +3,7 @@
  * the files made and moved, the whole text files read and written, and the icons the window draws
  * commands and entries with.
  */
-import type { Component } from 'vue'
+import { watch, type Component, type Ref } from 'vue'
 import type { VaultFiles, WorkspaceIcons } from '@numen/plugin-loader'
 import type { DownloadBytes, DownloadRegistry, Entry, FileApi, TextFileApi } from '@/entities/file'
 import { COMMAND, findIcon, type CommandTarget } from '@/shared/model/command'
@@ -19,6 +19,7 @@ export interface VaultFilesDeps {
   readonly making: NoteCreator
   readonly getTarget: () => CommandTarget
   readonly runCommand: (id: string, target: CommandTarget, name: string) => Promise<void>
+  readonly plugins?: Readonly<Ref<readonly object[]>> | undefined
 }
 
 const markEntry = (
@@ -45,11 +46,15 @@ export function createVaultFiles(deps: VaultFilesDeps): CachedVaultFiles {
   /** The plugin that fills the absent files of the vault, once a listing has shown one. */
   let provider = ''
   let generation = 0
+  const clearProvider = (): void => {
+    provider = ''
+    generation += 1
+  }
+  if (deps.plugins) {
+    watch(deps.plugins, clearProvider, { flush: 'sync' })
+  }
   return {
-    clearProvider: () => {
-      provider = ''
-      generation += 1
-    },
+    clearProvider,
     list: async (folder) => {
       const startedAt = generation
       const listed = await deps.listFiles(folder)

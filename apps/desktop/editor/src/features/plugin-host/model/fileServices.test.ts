@@ -2,6 +2,7 @@
  * The files of the vault as a plugin's tabs are given them, and the icons the window draws
  * commands and entries with.
  */
+import { ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAnsweredApi } from '@/testing/coreAnswers'
 import { Folder, FolderOpen } from '@lucide/vue'
@@ -276,6 +277,32 @@ describe('the files kept on demand', () => {
 
     const stale = await pending
     expect(stale[1]?.provider).toBeUndefined()
+    expect((await files.list(''))[0]?.provider).toBeUndefined()
+  })
+
+  it('drop the cached provider when the plugin list changes', async () => {
+    let entries: object[] = [absent, here]
+    const plugins = ref<readonly object[]>([{ id: 'p' }])
+    const downloads = createDownloads({
+      fetchFile: async () => undefined,
+      getDownloadProgress: readUnknownProgress,
+    })
+    const files = createVaultFiles({
+      listFiles: async () => entries as never,
+      readTextFile: () => Promise.reject(new Error('a listing reads no text')),
+      writeTextFile: () => Promise.reject(new Error('a listing writes no text')),
+      downloads,
+      making: {} as never,
+      getTarget: () => target as never,
+      runCommand: vi.fn(),
+      plugins,
+    })
+
+    expect((await files.list(''))[1]?.provider).toBe('p')
+
+    entries = [here]
+    plugins.value = []
+
     expect((await files.list(''))[0]?.provider).toBeUndefined()
   })
 

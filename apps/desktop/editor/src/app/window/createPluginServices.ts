@@ -52,6 +52,7 @@ export interface PluginAccessDeps {
   readonly pluginNotes: PluginNotes
   readonly getTarget: () => CommandTarget
   readonly hostPort: Pick<HostPort, 'runInvocation'>
+  readonly plugins?: Readonly<Ref<readonly object[]>> | undefined
 }
 
 /** The notes, the links and the files a plugin is given. */
@@ -64,6 +65,7 @@ export function createPluginAccess(deps: PluginAccessDeps) {
     search: deps.api.search,
     making: deps.making,
     pluginNotes: deps.pluginNotes,
+    plugins: deps.plugins,
     invoking: { getTarget: deps.getTarget, runCommand: deps.hostPort.runInvocation },
   })
 }
