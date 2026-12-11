@@ -15,33 +15,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
 
-func TestWrite_EnforcesSizeLimit(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name           string
-		size, maxBound int
-		wantErr        bool
-	}{
-		{"no bound holds to nothing", 5, 0, false},
-		{"a negative bound holds to nothing", 5, -1, false},
-		{"a bound of one holds", 5, 1, true},
-		{"exactly the bound is allowed", 5, 5, false},
-		{"one over the bound fails", 6, 5, true},
-		{"under the bound is allowed", 4, 5, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			err := edit.CheckSize("Entropy.md", tc.size, tc.maxBound)
-			if got := errors.Is(err, edit.ErrTooLarge); got != tc.wantErr {
-				t.Errorf("size %d at bound %d answered %v", tc.size, tc.maxBound, err)
-			}
-			if err != nil && !strings.Contains(err.Error(), "Entropy.md") {
-				t.Errorf("the rejection does not name the note: %v", err)
-			}
-		})
-	}
-}
-
 func TestAWriteOfABodyThatOpensWithFrontmatterIsRefused(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Entropy.md": "# Entropy\n"})

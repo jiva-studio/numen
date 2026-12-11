@@ -121,8 +121,10 @@ func TestCheckDeclaredScalarAndListTypes(t *testing.T) {
 	if err := settings.CheckDeclared(manifest.Setting{Type: "boolean"}, nil, true); err != nil {
 		t.Fatalf("bool gave %v", err)
 	}
-	if err := settings.CheckDeclared(manifest.Setting{Type: "boolean"}, nil, "true"); !errors.Is(err, settings.ErrWrongType) {
-		t.Fatalf("non-bool gave %v, want ErrWrongType", err)
+	for _, v := range []any{"true", 1.0} {
+		if err := settings.CheckDeclared(manifest.Setting{Type: "boolean"}, nil, v); !errors.Is(err, settings.ErrWrongType) {
+			t.Fatalf("non-bool %T(%v) gave %v, want ErrWrongType", v, v, err)
+		}
 	}
 
 	// string and file
@@ -130,14 +132,22 @@ func TestCheckDeclaredScalarAndListTypes(t *testing.T) {
 		if err := settings.CheckDeclared(manifest.Setting{Type: typ}, nil, "abc"); err != nil {
 			t.Fatalf("%s valid gave %v", typ, err)
 		}
-		if err := settings.CheckDeclared(manifest.Setting{Type: typ}, nil, 123); !errors.Is(err, settings.ErrWrongType) {
-			t.Fatalf("%s non-string gave %v, want ErrWrongType", typ, err)
+		for _, v := range []any{123, true} {
+			if err := settings.CheckDeclared(manifest.Setting{Type: typ}, nil, v); !errors.Is(err, settings.ErrWrongType) {
+				t.Fatalf("%s non-string %T(%v) gave %v, want ErrWrongType", typ, v, v, err)
+			}
 		}
 	}
 
 	// number and range
+	if err := settings.CheckDeclared(manifest.Setting{Type: "number"}, nil, 256.0); err != nil {
+		t.Fatalf("unbounded number gave %v", err)
+	}
+	if err := settings.CheckDeclared(manifest.Setting{Type: "number"}, nil, "many"); !errors.Is(err, settings.ErrWrongType) {
+		t.Fatalf("string for number gave %v, want ErrWrongType", err)
+	}
 	numSetting := manifest.Setting{Type: "range", Min: new(float64(0)), Max: new(float64(10))}
-	for _, v := range []any{float64(5), float32(2.5), int(3), int64(10)} {
+	for _, v := range []any{float64(0), float64(5), float32(2.5), int(3), float64(10), int64(10)} {
 		if err := settings.CheckDeclared(numSetting, nil, v); err != nil {
 			t.Fatalf("number %T(%v) gave %v", v, v, err)
 		}
@@ -145,6 +155,11 @@ func TestCheckDeclaredScalarAndListTypes(t *testing.T) {
 	for _, v := range []any{"5", math.NaN(), math.Inf(1), math.Inf(-1)} {
 		if err := settings.CheckDeclared(numSetting, nil, v); !errors.Is(err, settings.ErrWrongType) {
 			t.Fatalf("invalid number %v gave %v, want ErrWrongType", v, err)
+		}
+	}
+	for _, v := range []float64{-0.1, 10.1} {
+		if err := settings.CheckDeclared(numSetting, nil, v); !errors.Is(err, settings.ErrOutOfRange) {
+			t.Fatalf("range out-of-bounds %v gave %v, want ErrOutOfRange", v, err)
 		}
 	}
 	if err := settings.CheckDeclared(manifest.Setting{Type: "number", Min: new(float64(5))}, nil, 4); !errors.Is(err, settings.ErrOutOfRange) || !strings.Contains(err.Error(), "+inf") {

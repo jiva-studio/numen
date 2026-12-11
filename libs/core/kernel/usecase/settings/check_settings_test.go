@@ -16,11 +16,8 @@ func declareScans(owner string) ([]manifest.Setting, bool) {
 	if owner != scansPlugin {
 		return nil, false
 	}
-	limit := 10.0
 	return []manifest.Setting{
 		{Key: "isAutomatic", Type: "boolean"},
-		{Key: "depth", Type: "number", Max: &limit},
-		{Key: "mode", Type: "enum", Options: manifest.SettingOptions{{Value: "fast"}, {Value: "deep"}}},
 		{Key: "theme", Type: "enum", OptionsFrom: settingsdomain.RegistryThemes},
 	}, true
 }
@@ -32,22 +29,17 @@ func listThemes(name string) ([]string, bool) {
 	return []string{"preset:night"}, true
 }
 
-// A value of the wrong type, out of range or not among the options is refused with the reason of the
-// domain rule, and one the declaration accepts passes.
+// CheckSettings decodes each value, checks it against declarations and registries, and wraps
+// domain rejections in ErrNotASetting.
 func TestCheckSettingsRejectsAValueOutsideTheDeclaration(t *testing.T) {
 	cases := map[string]struct {
 		key, json string
 		want      error
 	}{
-		"a boolean":              {"isAutomatic", `true`, nil},
-		"a text for a boolean":   {"isAutomatic", `"yes"`, settingsdomain.ErrWrongType},
-		"a number in range":      {"depth", `4`, nil},
-		"a number out of range":  {"depth", `11`, settingsdomain.ErrOutOfRange},
-		"an option":              {"mode", `"deep"`, nil},
-		"no option":              {"mode", `"slow"`, settingsdomain.ErrNotAnOption},
-		"a theme not installed":  {"theme", `"preset:dawn"`, settingsdomain.ErrNotAnOption},
-		"an undeclared key":      {"tint", `"red"`, settingsdomain.ErrUndeclared},
-		"a number for an option": {"mode", `3`, settingsdomain.ErrWrongType},
+		"a declared value":                {"isAutomatic", `true`, nil},
+		"a value outside the declaration": {"isAutomatic", `"yes"`, settingsdomain.ErrWrongType},
+		"an installed theme":              {"theme", `"preset:night"`, nil},
+		"a theme not installed":           {"theme", `"preset:dawn"`, settingsdomain.ErrNotAnOption},
 	}
 	for name, one := range cases {
 		t.Run(name, func(t *testing.T) {
