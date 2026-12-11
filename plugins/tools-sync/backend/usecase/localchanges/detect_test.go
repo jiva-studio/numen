@@ -29,10 +29,11 @@ func getBases(records []transfer.FileRecord) map[string]string {
 func detect(t *testing.T, c *synctest.Computer, records []transfer.FileRecord) transfer.Scan {
 	t.Helper()
 	in := transfer.ScanInput{VaultID: vault, Bases: getBases(records), Records: records}
-	if _, err := localchanges.NewScanLocalChanges(c.LocalChangesDeps()).Execute(t.Context(), in); err != nil {
+	_, seen, err := localchanges.NewScanLocalChanges(c.LocalChangesDeps()).Execute(t.Context(), in)
+	if err != nil {
 		t.Fatal(err)
 	}
-	found, err := localchanges.NewDetectMoves(c.DetectDeps()).Execute(t.Context(), in)
+	found, err := localchanges.NewDetectMoves(c.DetectDeps()).Execute(t.Context(), in, seen)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,12 +182,12 @@ func TestDetectMoves_DoesNotListAFileThatIsInTheVaultAsRemoved(t *testing.T) {
 	c.WriteNote(vault, "Papers/Report.pdf", "pdf bytes")
 	in := transfer.ScanInput{VaultID: vault, Bases: getBases(records), Records: records}
 	detectOnly := localchanges.NewDetectMoves(c.DetectDeps())
-	if _, err := detectOnly.Execute(t.Context(), in); err != nil {
+	if _, err := detectOnly.Execute(t.Context(), in, nil); err != nil {
 		t.Fatal(err)
 	}
 	c.Clock.Advance(synctest.RemovalDelay)
 
-	found, err := detectOnly.Execute(t.Context(), in)
+	found, err := detectOnly.Execute(t.Context(), in, nil)
 
 	if err != nil {
 		t.Fatal(err)

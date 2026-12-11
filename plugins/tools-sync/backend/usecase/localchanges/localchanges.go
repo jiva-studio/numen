@@ -38,26 +38,30 @@ type ScanLocalChanges struct{ deps Deps }
 // NewScanLocalChanges returns the use case over the dependencies.
 func NewScanLocalChanges(deps Deps) *ScanLocalChanges { return &ScanLocalChanges{deps: deps} }
 
-// Execute returns the changed notes in the order of their paths. A note listed once is listed again until its base
-// is its hash; a note written less than ten seconds ago is listed once it is older, or at once when the input asks for it.
-func (u *ScanLocalChanges) Execute(ctx context.Context, in transfer.ScanInput) ([]transfer.Change, error) {
+// Execute returns the changed notes in the order of their paths and the sightings it read and wrote. A note listed
+// once is listed again until its base is its hash; a note written less than ten seconds ago is listed once it is
+// older, or at once when the input asks for it.
+func (u *ScanLocalChanges) Execute(ctx context.Context, in transfer.ScanInput) ([]transfer.Change, map[string]note.FileSnapshot, error) {
 	seen, err := u.deps.State.ReadSightings(ctx, in.VaultID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	before := maps.Clone(seen)
 	files := u.deps.Host.GetFiles(in.VaultID)
 	if seen, err = u.follow(ctx, in.VaultID, files, seen); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	found, err := u.list(ctx, files, seen, in)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if maps.Equal(before, seen) {
-		return found, nil
+		return found, seen, nil
 	}
-	return found, u.deps.State.WriteSightings(ctx, in.VaultID, seen)
+	if err := u.deps.State.WriteSightings(ctx, in.VaultID, seen); err != nil {
+		return nil, nil, err
+	}
+	return found, seen, nil
 }
 
 func (u *ScanLocalChanges) follow(ctx context.Context, id domain.VaultID, files ports.Files, seen map[string]note.FileSnapshot) (map[string]note.FileSnapshot, error) {

@@ -16,7 +16,7 @@ func scanPhone(t *testing.T, w *synctest.PhoneWorld, content string) []transfer.
 	t.Helper()
 	w.Clock.Advance(time.Minute)
 	in := transfer.ScanInput{VaultID: synctest.PhoneVault, Bases: map[string]string{guidePath: note.Hash([]byte(content))}}
-	found, err := localchanges.NewScanLocalChanges(w.Phone.LocalChangesDeps()).Execute(t.Context(), in)
+	found, _, err := localchanges.NewScanLocalChanges(w.Phone.LocalChangesDeps()).Execute(t.Context(), in)
 	if err != nil {
 		t.Fatal(err)
 	}

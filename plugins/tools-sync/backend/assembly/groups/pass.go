@@ -112,7 +112,7 @@ type Changes struct {
 	State        State
 	Sightings    ports.Sightings
 	Clock        ports.Clock
-	Absences     localchanges.DetectState
+	Absences     ports.Absences
 	RemovalDelay func() time.Duration
 	Settle       ports.SettleWaker
 }

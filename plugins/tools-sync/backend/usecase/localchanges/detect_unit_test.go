@@ -88,7 +88,6 @@ func (f *detectFakeHost) Store(_ domain.VaultID) ports.Store                  { 
 type detectFakeState struct {
 	sightings         map[string]note.FileSnapshot
 	absences          map[string]int64
-	readSightingsErr  error
 	readAbsencesErr   error
 	writeAbsencesErr  error
 	writeAbsencesHits int
@@ -99,18 +98,6 @@ func newDetectFakeState() *detectFakeState {
 		sightings: map[string]note.FileSnapshot{},
 		absences:  map[string]int64{},
 	}
-}
-
-func (f *detectFakeState) ReadSightings(_ context.Context, _ domain.VaultID) (map[string]note.FileSnapshot, error) {
-	if f.readSightingsErr != nil {
-		return nil, f.readSightingsErr
-	}
-	return maps.Clone(f.sightings), nil
-}
-
-func (f *detectFakeState) WriteSightings(_ context.Context, _ domain.VaultID, seen map[string]note.FileSnapshot) error {
-	f.sightings = maps.Clone(seen)
-	return nil
 }
 
 func (f *detectFakeState) ReadAbsences(_ context.Context, _ domain.VaultID) (map[string]int64, error) {
@@ -182,23 +169,12 @@ func makeSettledSnapshot(now time.Time, content string) note.FileSnapshot {
 }
 
 func TestDetectMovesExecuteErrors(t *testing.T) {
-	t.Run("returns ReadSightings error", func(t *testing.T) {
-		df := newDetectFixture()
-		wantErr := errors.New("read sightings failed")
-		df.state.readSightingsErr = wantErr
-
-		_, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
-		if !errors.Is(err, wantErr) {
-			t.Fatalf("Execute() err = %v, want %v", err, wantErr)
-		}
-	})
-
 	t.Run("returns ReadAbsences error", func(t *testing.T) {
 		df := newDetectFixture()
 		wantErr := errors.New("read absences failed")
 		df.state.readAbsencesErr = wantErr
 
-		_, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
+		_, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"}, df.state.sightings)
 		if !errors.Is(err, wantErr) {
 			t.Fatalf("Execute() err = %v, want %v", err, wantErr)
 		}
@@ -210,7 +186,7 @@ func TestDetectMovesExecuteErrors(t *testing.T) {
 		df.absent.listErr = wantErr
 		rec := makeDetectRecord(1, "docs/a.md", "alpha")
 
-		_, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{rec}})
+		_, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{rec}}, df.state.sightings)
 		if !errors.Is(err, wantErr) {
 			t.Fatalf("Execute() err = %v, want %v", err, wantErr)
 		}
@@ -223,7 +199,7 @@ func TestDetectMovesExecuteErrors(t *testing.T) {
 		wantErr := errors.New("stat failed")
 		df.files.statErr["docs/old.md"] = wantErr
 
-		_, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{rec}})
+		_, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{rec}}, df.state.sightings)
 		if !errors.Is(err, wantErr) {
 			t.Fatalf("Execute() err = %v, want %v", err, wantErr)
 		}
@@ -236,7 +212,7 @@ func TestDetectMovesExecuteErrors(t *testing.T) {
 		wantErr := errors.New("stat io error")
 		df.files.statErr["docs/gone.md"] = wantErr
 
-		_, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{rec}})
+		_, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{rec}}, df.state.sightings)
 		if !errors.Is(err, wantErr) {
 			t.Fatalf("Execute() err = %v, want %v", err, wantErr)
 		}
@@ -248,7 +224,7 @@ func TestDetectMovesExecuteErrors(t *testing.T) {
 		wantErr := errors.New("write absences failed")
 		df.state.writeAbsencesErr = wantErr
 
-		_, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{rec}})
+		_, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{rec}}, df.state.sightings)
 		if !errors.Is(err, wantErr) {
 			t.Fatalf("Execute() err = %v, want %v", err, wantErr)
 		}
@@ -260,7 +236,7 @@ func TestDetectMovesNoMissingSkipsAbsentListingAndAbsenceWrite(t *testing.T) {
 	rec := makeDetectRecord(1, "notes/a.md", "alpha")
 	df.state.sightings["notes/a.md"] = makeSettledSnapshot(df.clock.now, "alpha")
 
-	scan, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{rec}})
+	scan, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{rec}}, df.state.sightings)
 	if err != nil {
 		t.Fatalf("Execute() err = %v, want nil", err)
 	}
@@ -337,7 +313,7 @@ func TestDetectMovesFreshAndListedMatching(t *testing.T) {
 		scan, err := df.uc.Execute(t.Context(), transfer.ScanInput{
 			VaultID: "v1",
 			Records: []transfer.FileRecord{rec1, rec2},
-		})
+		}, df.state.sightings)
 		if err != nil {
 			t.Fatalf("Execute() err = %v", err)
 		}
@@ -369,7 +345,7 @@ func TestDetectMovesFreshAndListedMatching(t *testing.T) {
 		scan, err := df.uc.Execute(t.Context(), transfer.ScanInput{
 			VaultID: "v1",
 			Records: []transfer.FileRecord{rec},
-		})
+		}, df.state.sightings)
 		if err != nil {
 			t.Fatalf("Execute() err = %v", err)
 		}
@@ -390,7 +366,7 @@ func TestDetectMovesFreshAndListedMatching(t *testing.T) {
 		scan, err := df.uc.Execute(t.Context(), transfer.ScanInput{
 			VaultID: "v1",
 			Records: []transfer.FileRecord{rec},
-		})
+		}, df.state.sightings)
 		if err != nil {
 			t.Fatalf("Execute() err = %v", err)
 		}
@@ -414,7 +390,7 @@ func TestDetectMovesFreshAndListedMatching(t *testing.T) {
 		scan, err := df.uc.Execute(t.Context(), transfer.ScanInput{
 			VaultID: "v1",
 			Records: []transfer.FileRecord{recB, recA, recKept},
-		})
+		}, df.state.sightings)
 		if err != nil {
 			t.Fatalf("Execute() err = %v", err)
 		}
@@ -440,7 +416,7 @@ func TestDetectMovesFreshAndListedMatching(t *testing.T) {
 		scan, err := df.uc.Execute(t.Context(), transfer.ScanInput{
 			VaultID: "v1",
 			Records: []transfer.FileRecord{rec},
-		})
+		}, df.state.sightings)
 		if err != nil {
 			t.Fatalf("Execute() err = %v", err)
 		}
@@ -461,7 +437,7 @@ func TestDetectMovesFreshAndListedMatching(t *testing.T) {
 		scan, err := df.uc.Execute(t.Context(), transfer.ScanInput{
 			VaultID: "v1",
 			Records: []transfer.FileRecord{recExists, recAbsent},
-		})
+		}, df.state.sightings)
 		if err != nil {
 			t.Fatalf("Execute() err = %v", err)
 		}
@@ -478,7 +454,7 @@ func TestDetectMovesRemovalDelayAndAbsenceLifecycle(t *testing.T) {
 		df.state.absences["docs/restored.md"] = df.clock.now.Add(-time.Minute).UnixNano()
 
 		// First scan records docs/a.md absence and drops docs/restored.md.
-		scan1, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{rec}})
+		scan1, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{rec}}, df.state.sightings)
 		if err != nil {
 			t.Fatalf("first Execute() err = %v", err)
 		}
@@ -499,7 +475,7 @@ func TestDetectMovesRemovalDelayAndAbsenceLifecycle(t *testing.T) {
 		// Just before delay: still no removal and absences map unchanged (no WriteAbsences).
 		writesBefore := df.state.writeAbsencesHits
 		df.clock.now = df.clock.now.Add(df.delay - time.Nanosecond)
-		scan2, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{rec}})
+		scan2, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{rec}}, df.state.sightings)
 		if err != nil {
 			t.Fatalf("before-delay Execute() err = %v", err)
 		}
@@ -512,7 +488,7 @@ func TestDetectMovesRemovalDelayAndAbsenceLifecycle(t *testing.T) {
 
 		// At exact delay boundary: StatFile returns ErrNotExist -> reported as removal.
 		df.clock.now = df.clock.now.Add(time.Nanosecond)
-		scan3, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{rec}})
+		scan3, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{rec}}, df.state.sightings)
 		if err != nil {
 			t.Fatalf("at-delay Execute() err = %v", err)
 		}
@@ -534,7 +510,7 @@ func TestDetectMovesRemovalDelayAndAbsenceLifecycle(t *testing.T) {
 		scan, err := df.uc.Execute(t.Context(), transfer.ScanInput{
 			VaultID: "v1",
 			Records: []transfer.FileRecord{recPresent, recAbsent},
-		})
+		}, df.state.sightings)
 		if err != nil {
 			t.Fatalf("Execute() err = %v", err)
 		}
@@ -563,7 +539,7 @@ func TestDetectMovesRemovalDelayAndAbsenceLifecycle(t *testing.T) {
 			VaultID:          "v1",
 			Records:          []transfer.FileRecord{recGone, recPresent, recAbsent},
 			IsSettlingListed: true,
-		})
+		}, df.state.sightings)
 		if err != nil {
 			t.Fatalf("Execute() err = %v", err)
 		}

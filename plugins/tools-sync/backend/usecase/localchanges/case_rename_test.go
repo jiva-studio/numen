@@ -17,12 +17,12 @@ func TestDetectMovesFindsACaseOnlyRename(t *testing.T) {
 	df.files.stats["Notes/plan.md"] = domain.FileStat{Path: "Notes/plan.md", Size: record.Size}
 	in := transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{record}}
 
-	found, err := df.uc.Execute(t.Context(), in)
+	found, err := df.uc.Execute(t.Context(), in, df.state.sightings)
 	if err != nil {
 		t.Fatal(err)
 	}
 	df.clock.now = df.clock.now.Add(df.delay)
-	waited, err := df.uc.Execute(t.Context(), in)
+	waited, err := df.uc.Execute(t.Context(), in, df.state.sightings)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestDetectMovesFindsNoMoveBetweenTwoFilesWhoseNamesDifferOnlyInCase(t *test
 	df.files.stats["Notes/Plan.md"] = domain.FileStat{Path: "Notes/Plan.md", Size: record.Size}
 	df.files.stats["Notes/plan.md"] = domain.FileStat{Path: "Notes/plan.md", Size: record.Size}
 
-	found, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{record}})
+	found, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{record}}, df.state.sightings)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,11 +62,11 @@ func TestDetectMovesFindsNoRemovalForAnAbsentFileWhenAFileWithItsNameInAnotherCa
 	df.files.stats["Notes/plan.md"] = domain.FileStat{Path: "Notes/plan.md", Size: int64(len("call the bank"))}
 	in := transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{record}}
 
-	if _, err := df.uc.Execute(t.Context(), in); err != nil {
+	if _, err := df.uc.Execute(t.Context(), in, df.state.sightings); err != nil {
 		t.Fatal(err)
 	}
 	df.clock.now = df.clock.now.Add(df.delay)
-	waited, err := df.uc.Execute(t.Context(), in)
+	waited, err := df.uc.Execute(t.Context(), in, df.state.sightings)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,11 +84,11 @@ func TestDetectMovesFindsNoRemovalForAnIgnoredFileWhenAFileWithItsNameInAnotherC
 	df.files.stats["Notes/plan.md"] = domain.FileStat{Path: "Notes/plan.md", Size: int64(len("call the bank"))}
 	in := transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{record}}
 
-	if _, err := df.uc.Execute(t.Context(), in); err != nil {
+	if _, err := df.uc.Execute(t.Context(), in, df.state.sightings); err != nil {
 		t.Fatal(err)
 	}
 	df.clock.now = df.clock.now.Add(df.delay)
-	waited, err := df.uc.Execute(t.Context(), in)
+	waited, err := df.uc.Execute(t.Context(), in, df.state.sightings)
 	if err != nil {
 		t.Fatal(err)
 	}
