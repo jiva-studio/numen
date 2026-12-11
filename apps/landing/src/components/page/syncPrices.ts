@@ -1,4 +1,4 @@
-/** The Paddle prices of the Numen Sync plans in each Paddle environment. Production needs the ids of the live account here. */
+/** The Paddle prices of the Numen Sync plans in each Paddle environment. */
 import type { PaddleEnvironment } from '../../scripts/paddle'
 
 export type PlanId = 'gb10' | 'gb100' | 'gb250'
@@ -21,9 +21,15 @@ const PRICE_IDS: Readonly<Record<PaddleEnvironment, Readonly<Record<PlanId, Plan
     },
   },
   production: {
-    gb10: { monthly: '', yearly: '' },
-    gb100: { monthly: '', yearly: '' },
-    gb250: { monthly: '', yearly: '' },
+    gb10: { monthly: 'pri_01m9kcx882wy43genw4hdbds6k', yearly: 'pri_01m9kcx8ch63fx8zffde4bx9k4' },
+    gb100: {
+      monthly: 'pri_01m9kcx8qw37zfxwx3se3qvadv',
+      yearly: 'pri_01m9kcx8w7wpw9eq1y735mmw5x',
+    },
+    gb250: {
+      monthly: 'pri_01m9kcx974vs2v7fb91a6rc6d9',
+      yearly: 'pri_01m9kcx9brx0zvnsvnqewe481t',
+    },
   },
 }
 
