@@ -89,7 +89,7 @@ type RemoveInput struct {
 }
 
 // ScanInput is the vault, the hash each synced file had when both computers last agreed, by path, the records, and
-// whether the scan lists the notes written less than ten seconds ago too.
+// whether the scan lists notes written less than ten seconds ago and removals waiting out their delay too.
 type ScanInput struct {
 	VaultID          domain.VaultID
 	Bases            map[string]string

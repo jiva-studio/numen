@@ -44,9 +44,9 @@ type key struct {
 
 // Execute returns the moves and the removals of the records. A move is a record whose file is gone and a settled file
 // without a record that has its hash and size, when both are the only ones with them. A removal is a record whose
-// file stayed gone for the removal delay. A file the vault lists as absent has no sighting and is no gone record;
-// when it is renamed, the listed file no record names takes the place of the file without a record, and listed files
-// of one content are paired in the order of their paths, since they are interchangeable.
+// file stayed gone for the removal delay, or at once when the input asks for it. A file the vault lists as absent has
+// no sighting and is no gone record; when it is renamed, the listed file no record names takes the place of the file
+// without a record, and listed files of one content are paired in the order of their paths, since they are interchangeable.
 func (u *DetectMoves) Execute(ctx context.Context, in transfer.ScanInput) (transfer.Scan, error) {
 	seen, err := u.deps.State.ReadSightings(ctx, in.VaultID)
 	if err != nil {
@@ -102,7 +102,7 @@ func (u *DetectMoves) findRemovals(
 			first = now
 		}
 		kept[record.Path] = first
-		if time.Duration(now-first) < u.deps.Delay() {
+		if !in.IsSettlingListed && time.Duration(now-first) < u.deps.Delay() {
 			wakeAt(u.deps.Settle, in.VaultID, time.Unix(0, first).Add(u.deps.Delay()))
 			continue
 		}
