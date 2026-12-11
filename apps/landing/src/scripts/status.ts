@@ -25,7 +25,7 @@ export interface StatusIncident {
 interface StatusFeed {
   updated: string
   services: readonly StatusService[]
-  incidents?: readonly StatusIncident[]
+  incidents?: unknown
 }
 
 type BarState = 'up' | 'bad' | 'none'
@@ -102,9 +102,16 @@ export function isStatusFeed(value: unknown): value is StatusFeed {
     typeof feed['updated'] === 'string' &&
     !Number.isNaN(Date.parse(feed['updated'])) &&
     Array.isArray(feed['services']) &&
-    feed['services'].every(isStatusService) &&
-    (feed['incidents'] === undefined || (Array.isArray(feed['incidents']) && feed['incidents'].every(isStatusIncident)))
+    feed['services'].every(isStatusService)
   )
+}
+
+/** The incidents of a feed, or null when absent or of another shape. */
+export function getIncidents(feed: StatusFeed | null): readonly StatusIncident[] | null {
+  const incidents: unknown = feed?.incidents
+  if (!Array.isArray(incidents)) return null
+  const items: readonly unknown[] = incidents
+  return items.every(isStatusIncident) ? items : null
 }
 
 export interface Headline {
@@ -190,9 +197,10 @@ function createNoteRow(text: string): HTMLLIElement {
 function fillIncidents(feed: StatusFeed | null): void {
   const list = document.getElementById('status-incidents')
   if (!list) return
-  if (!feed?.incidents) list.replaceChildren(createNoteRow('Not available.'))
-  else if (feed.incidents.length === 0) list.replaceChildren(createNoteRow('No incidents in the last 90 days.'))
-  else list.replaceChildren(...feed.incidents.map(createIncidentRow))
+  const incidents = getIncidents(feed)
+  if (!incidents) list.replaceChildren(createNoteRow('Not available.'))
+  else if (incidents.length === 0) list.replaceChildren(createNoteRow('No incidents in the last 90 days.'))
+  else list.replaceChildren(...incidents.map(createIncidentRow))
   document.getElementById('status-incidents-section')?.removeAttribute('hidden')
 }
 
