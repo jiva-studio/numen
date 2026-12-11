@@ -2,19 +2,14 @@
  * Host implementation of PluginContext and HostServices conforming to @numen/plugin-sdk.
  */
 import type {
-  BackgroundTaskHost,
   BufferHost,
-  ConnectionHost,
-  DialogHost,
   Disposable,
-  EditorExtensionHost,
   EditorSettings,
   FileBuffers,
   FileSelectEvent,
   HostServices,
   JsonValue,
   LegalDocument,
-  LogHost,
   PluginContext,
   PluginEvents,
   PluginLicenses,
@@ -23,8 +18,6 @@ import type {
   PluginUi,
   PluginVault,
   PluginWork,
-  ProcessHost,
-  TaskHost,
   VaultChangeEvent,
 } from '@numen/plugin-sdk'
 import { isUnsavedBuffersError, UnsavedBuffersError } from '@numen/plugin-sdk'
@@ -38,6 +31,20 @@ import { guardService } from './guards/guardService'
 import { SERVICE_RULES } from './guards/servicePermissions'
 import { createSubscriptionList, type SubscriptionList } from './guards/subscriptions'
 import { createSlotViewRegistration } from './guards/slotContext'
+import {
+  trackBackgroundTasks,
+  trackCommands,
+  trackConnections,
+  trackDialogs,
+  trackEditorExtensions,
+  trackFiles,
+  trackLogs,
+  trackProcesses,
+  trackSlots,
+  trackTasks,
+  trackVaults,
+  trackWindow,
+} from './guards/trackServices'
 import type { PluginParts } from '../host'
 import type { PluginContextHost } from './contextHostTypes'
 
@@ -144,15 +151,11 @@ function createVault(pluginId: string, host: PluginContextHost, add: Track): Plu
   return pickDefinedParts<PluginVault>({
     notes: vault.getNotes(),
     relations: vault.getRelations(),
-    files: vault.getFiles(),
+    files: trackFiles(vault.getFiles(), add),
     texts: vault.getTexts(pluginId),
     buffers: buffers && createBuffers(pluginId, buffers, add),
-    vaults: vault.getVaults(),
+    vaults: trackVaults(vault.getVaults(), add),
   })
-}
-
-function trackEditorExtensions(extensions: EditorExtensionHost, add: Track): EditorExtensionHost {
-  return { ...extensions, onChange: (handler) => add(extensions.onChange(handler)) }
 }
 
 function createUi(
@@ -165,18 +168,21 @@ function createUi(
   const commands = ui.getCommands()
   return pickDefinedParts<Omit<PluginUi, 'mountView'>>({
     workspace: ui.getWorkspace(),
-    window: ui.getWindow(),
+    window: trackWindow(ui.getWindow(), add),
     vaultFlags: ui.forPlugin.getVaultFlags(pluginId),
     commands:
       commands &&
-      limitCommands(commands, {
-        pluginId,
-        isListed: (one) => ui.commandAccess.isListed(one),
-        getPermission: (one) => ui.commandAccess.getPermission?.(one),
-        checkPermission: check,
-      }),
+      trackCommands(
+        limitCommands(commands, {
+          pluginId,
+          isListed: (one) => ui.commandAccess.isListed(one),
+          getPermission: (one) => ui.commandAccess.getPermission?.(one),
+          checkPermission: check,
+        }),
+        add,
+      ),
     drops: views.drops,
-    slots: ui.getSlots(),
+    slots: trackSlots(ui.getSlots(), add),
     notices: ui.forPlugin.getNotices(pluginId),
     picker: ui.prompts.getPicker(),
     dialogs: trackDialogs(ui.prompts.getDialogs(), add),
@@ -205,54 +211,6 @@ function createUiService(
 
 function addMountView(ui: Omit<PluginUi, 'mountView'>, mountView: PluginUi['mountView']): PluginUi {
   return { ...ui, mountView }
-}
-
-function trackConnections(
-  connections: ConnectionHost | undefined,
-  add: Track,
-): ConnectionHost | undefined {
-  const onChange = connections?.onChange?.bind(connections)
-  if (!connections || !onChange) return connections
-  return { ...connections, onChange: (handler) => add(onChange(handler)) }
-}
-
-function trackDialogs(dialogs: DialogHost | undefined, add: Track): DialogHost | undefined {
-  if (!dialogs) return undefined
-  return {
-    ...dialogs,
-    open: (options) => {
-      const handle = dialogs.open(options)
-      const tracked = add({ dispose: () => handle.close() })
-      return { close: () => tracked.dispose() }
-    },
-  }
-}
-
-function trackLogs(logs: LogHost | undefined, add: Track): LogHost | undefined {
-  if (!logs) return undefined
-  return { ...logs, watch: (handler) => add(logs.watch(handler)) }
-}
-
-function trackTasks(tasks: TaskHost | undefined, add: Track): TaskHost | undefined {
-  if (!tasks) return undefined
-  return {
-    ...tasks,
-    watch: (handler) => add(tasks.watch(handler)),
-    watchAll: (handler) => add(tasks.watchAll(handler)),
-  }
-}
-
-function trackBackgroundTasks(
-  tasks: BackgroundTaskHost | undefined,
-  add: Track,
-): BackgroundTaskHost | undefined {
-  if (!tasks) return undefined
-  return { ...tasks, watch: (handler) => add(tasks.watch(handler)) }
-}
-
-function trackProcesses(processes: ProcessHost | undefined, add: Track): ProcessHost | undefined {
-  if (!processes) return undefined
-  return { ...processes, watch: (handler) => add(processes.watch(handler)) }
 }
 
 function createWork(pluginId: string, host: PluginContextHost, add: Track): PluginWork {
