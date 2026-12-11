@@ -31,34 +31,68 @@ func NewBlobHTTPClient(serverAddress string, timeout time.Duration) *http.Client
 
 // NewBlobHTTPClientWithTimers is NewBlobHTTPClient with the timers that watch a transfer for standing still taken from timers.
 func NewBlobHTTPClientWithTimers(serverAddress string, timeout time.Duration, timers Timers) *http.Client {
-	isLocal := isLoopbackAddress(serverAddress)
-	dialer := &net.Dialer{Timeout: timeout, Control: func(_, address string, _ syscall.RawConn) error {
-		return checkDialAddress(address, isLocal)
-	}}
-	transport := &http.Transport{
-		Proxy:                 http.ProxyFromEnvironment,
-		DialContext:           dialer.DialContext,
-		ForceAttemptHTTP2:     true,
-		TLSHandshakeTimeout:   timeout,
-		ResponseHeaderTimeout: timeout,
-		MaxIdleConns:          blobIdleConnections,
-		MaxIdleConnsPerHost:   blobIdleConnections,
-		IdleConnTimeout:       90 * time.Second,
-	}
-	guarded := guardTransport{next: transport, isLocal: isLocal}
+	return newBlobHTTPClient(serverAddress, timeout, timers, http.ProxyFromEnvironment)
+}
+
+func newBlobHTTPClient(
+	serverAddress string,
+	timeout time.Duration,
+	timers Timers,
+	getProxy func(*http.Request) (*url.URL, error),
+) *http.Client {
+	guarded := newGuardTransport(isLoopbackAddress(serverAddress), timeout, getProxy)
 	return &http.Client{Transport: progressTransport{next: guarded, idle: timeout, timers: timers}, CheckRedirect: refuseRedirect}
 }
 
+func newGuardTransport(
+	isLocal bool,
+	timeout time.Duration,
+	getProxy func(*http.Request) (*url.URL, error),
+) guardTransport {
+	createTransport := func(dialer *net.Dialer, proxy func(*http.Request) (*url.URL, error)) *http.Transport {
+		return &http.Transport{
+			Proxy:                 proxy,
+			DialContext:           dialer.DialContext,
+			ForceAttemptHTTP2:     true,
+			TLSHandshakeTimeout:   timeout,
+			ResponseHeaderTimeout: timeout,
+			MaxIdleConns:          blobIdleConnections,
+			MaxIdleConnsPerHost:   blobIdleConnections,
+			IdleConnTimeout:       90 * time.Second,
+		}
+	}
+	directDialer := &net.Dialer{Timeout: timeout, Control: func(_, address string, _ syscall.RawConn) error {
+		return checkDialAddress(address, isLocal)
+	}}
+	return guardTransport{
+		getProxy: getProxy,
+		direct:   createTransport(directDialer, nil),
+		proxied:  createTransport(&net.Dialer{Timeout: timeout}, getProxy),
+		isLocal:  isLocal,
+	}
+}
+
 type guardTransport struct {
-	next    http.RoundTripper
-	isLocal bool
+	getProxy func(*http.Request) (*url.URL, error)
+	direct   http.RoundTripper
+	proxied  http.RoundTripper
+	isLocal  bool
 }
 
 func (g guardTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 	if err := checkBlobAddress(request.URL, g.isLocal); err != nil {
 		return nil, err
 	}
-	return g.next.RoundTrip(request)
+	if g.getProxy != nil {
+		proxyURL, err := g.getProxy(request)
+		if err != nil {
+			return nil, err
+		}
+		if proxyURL != nil {
+			return g.proxied.RoundTrip(request)
+		}
+	}
+	return g.direct.RoundTrip(request)
 }
 
 func isLoopbackAddress(address string) bool {
@@ -92,10 +126,13 @@ func checkDialAddress(address string, isLocal bool) error {
 }
 
 func isPublicAddress(host string, isLocal bool) bool {
-	if netaddr.IsPrivateIP(host) {
-		return isLocal && netaddr.IsLoopbackHost(host)
+	if netaddr.IsMetadataHost(host) {
+		return false
 	}
-	return true
+	if netaddr.IsLoopbackHost(host) {
+		return isLocal
+	}
+	return !netaddr.IsPrivateIP(host)
 }
 
 func refuseRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
