@@ -157,3 +157,18 @@ func waitForPassOrWake(ctx context.Context, wakes, signedIn <-chan struct{}, don
 		return waitEventResult{outcome: waitSignedIn, result: nil}, nil
 	}
 }
+
+func pruneRemovedFailed(passes *activePasses, vaults []domain.Vault) {
+	if len(passes.failed) == 0 {
+		return
+	}
+	present := make(map[domain.VaultID]struct{}, len(vaults))
+	for _, vault := range vaults {
+		present[vault.ID] = struct{}{}
+	}
+	for id := range passes.failed {
+		if _, isPresent := present[id]; !isPresent {
+			delete(passes.failed, id)
+		}
+	}
+}

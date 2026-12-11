@@ -363,29 +363,20 @@ func dispatchAllVaults(ctx context.Context, u *RunSync, plan schedule, passes *a
 	return plan, nil
 }
 
-func pruneRemovedFailed(passes *activePasses, vaults []domain.Vault) {
-	if len(passes.failed) == 0 {
-		return
-	}
-	present := make(map[domain.VaultID]struct{}, len(vaults))
-	for _, vault := range vaults {
-		present[vault.ID] = struct{}{}
-	}
-	for id := range passes.failed {
-		if _, isPresent := present[id]; !isPresent {
-			delete(passes.failed, id)
-		}
-	}
-}
-
 func markAllStarted(u *RunSync, plan schedule) schedule {
 	now := u.deps.Clock.Now()
 	plan.lastAll = now
 	if plan.safety == 0 {
 		plan.safety = SafetyInterval*3/4 + u.deps.Jitter.Pick(SafetyInterval/2)
 	}
-	if plan.failures > 0 && !now.Before(plan.next) {
-		plan.next = now.Add(u.deps.Interval())
+	if plan.failures > 0 {
+		plan.signIns = countSignIns(u.deps.SignIns)
+		if !now.Before(plan.next) {
+			plan.next = now.Add(u.deps.Interval())
+		}
+	}
+	if plan.refusals > 0 && !now.Before(plan.sendAt) {
+		plan.sendAt = now.Add(u.deps.Interval())
 	}
 	return plan
 }
@@ -438,10 +429,20 @@ func applyPassOutcome(ctx context.Context, u *RunSync, plan schedule, passes *ac
 			return plan, err
 		}
 	}
-	if d.outcome.IsRefused && d.isSending && (plan.refusals == 0 || !u.deps.Clock.Now().Before(plan.sendAt)) {
+	if shouldCountRefusal(u, plan, passes, d) {
 		plan = u.countRefusals(plan, true, true, false)
 	}
 	return plan, nil
+}
+
+func shouldCountRefusal(u *RunSync, plan schedule, passes *activePasses, d passResult) bool {
+	if !d.outcome.IsRefused || !d.isSending {
+		return false
+	}
+	if d.isAll && passes.all != nil {
+		return !passes.all.isRefused
+	}
+	return plan.refusals == 0 || !u.deps.Clock.Now().Before(plan.sendAt)
 }
 
 func applyFailureOutcome(u *RunSync, plan schedule, passes *activePasses, d passResult) schedule {

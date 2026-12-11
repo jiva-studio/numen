@@ -131,7 +131,7 @@ func (r *Round) ListVaults(ctx context.Context) ([]domain.Vault, bool, error) {
 		pruneRemovedFailures(r, vaults)
 		return vaults, false, nil
 	}
-	outcome, finishErr := finishVault(ctx, r, &failure{vault: domain.Vault{ID: "", Name: "", Path: "", ManagedBy: ""}, err: err}, false, false)
+	outcome, finishErr := finishVault(ctx, r, "", &failure{vault: domain.Vault{ID: "", Name: "", Path: "", ManagedBy: ""}, err: err}, false, false)
 	return nil, outcome.IsFailed, finishErr
 }
 
@@ -139,16 +139,14 @@ func (r *Round) ListVaults(ctx context.Context) ([]domain.Vault, bool, error) {
 func (r *Round) PassVault(ctx context.Context, vault domain.Vault, isSending bool) (ports.PassOutcome, error) {
 	isConnected, isRefused, err := r.passVault(ctx, vault.ID, isSending)
 	if err == nil {
-		clearFailure(r, vault.ID)
-		return finishVault(ctx, r, nil, isConnected, isRefused)
+		return finishVault(ctx, r, vault.ID, nil, isConnected, isRefused)
 	}
 	if vault.Name == "" {
 		vault = resolveVault(ctx, r, vault.ID)
 	}
 	r.report(ctx, vault.ID, err)
 	failed := failure{vault: vault, err: err}
-	recordFailure(r, vault.ID, failed)
-	return finishVault(ctx, r, &failed, isConnected, isRefused)
+	return finishVault(ctx, r, vault.ID, &failed, isConnected, isRefused)
 }
 
 // PassAll starts a round whose passes send or only pull, passes over every vault until the server limits one, and reports whether the round failed.
@@ -286,18 +284,6 @@ func resolveVault(ctx context.Context, r *Round, id domain.VaultID) domain.Vault
 	return named
 }
 
-func recordFailure(r *Round, id domain.VaultID, failed failure) {
-	r.mu.Lock()
-	r.failed[id] = failed
-	r.mu.Unlock()
-}
-
-func clearFailure(r *Round, id domain.VaultID) {
-	r.mu.Lock()
-	delete(r.failed, id)
-	r.mu.Unlock()
-}
-
 func pruneRemovedFailures(r *Round, vaults []domain.Vault) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -313,12 +299,6 @@ func pruneRemovedFailures(r *Round, vaults []domain.Vault) {
 			delete(r.failed, id)
 		}
 	}
-}
-
-func hasFailures(r *Round) bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return len(r.failed) > 0
 }
 
 func runPass(ctx context.Context, pass Pass, id domain.VaultID, isSending bool) error {
@@ -337,7 +317,7 @@ func isUnreachable(err error) bool {
 	return errors.Is(err, sessiondomain.ErrUnreachable)
 }
 
-func finishVault(ctx context.Context, r *Round, failed *failure, isConnected, isRefused bool) (ports.PassOutcome, error) {
+func finishVault(ctx context.Context, r *Round, id domain.VaultID, failed *failure, isConnected, isRefused bool) (ports.PassOutcome, error) {
 	if err := ctx.Err(); err != nil {
 		return ports.PassOutcome{IsFailed: false, IsRefused: false, RetryAfter: 0, Limited: nil}, err
 	}
@@ -348,23 +328,33 @@ func finishVault(ctx context.Context, r *Round, failed *failure, isConnected, is
 		}
 	}
 	if failed == nil {
-		return finishVaultSuccess(ctx, r, isConnected, isRefused)
+		return finishVaultSuccess(ctx, r, id, isConnected, isRefused)
 	}
-	return finishVaultFailure(ctx, r, failed, isRefused)
+	return finishVaultFailure(ctx, r, id, failed, isRefused)
 }
 
-func finishVaultSuccess(ctx context.Context, r *Round, isConnected, isRefused bool) (ports.PassOutcome, error) {
+func finishVaultSuccess(ctx context.Context, r *Round, id domain.VaultID, isConnected, isRefused bool) (ports.PassOutcome, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if id != "" {
+		delete(r.failed, id)
+	}
 	if isConnected {
 		r.warnings.record(nil)
 	}
 	outcome := ports.PassOutcome{IsFailed: false, IsRefused: isRefused, RetryAfter: 0, Limited: nil}
-	if hasFailures(r) {
+	if len(r.failed) > 0 {
 		return outcome, nil
 	}
 	return outcome, r.warnings.clear(ctx)
 }
 
-func finishVaultFailure(ctx context.Context, r *Round, failed *failure, isRefused bool) (ports.PassOutcome, error) {
+func finishVaultFailure(ctx context.Context, r *Round, id domain.VaultID, failed *failure, isRefused bool) (ports.PassOutcome, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if id != "" {
+		r.failed[id] = *failed
+	}
 	retryAfter := getRetryAfter(failed.err)
 	if isUnreachable(failed.err) {
 		r.warnings.record(failed.err)
