@@ -203,6 +203,10 @@ mobile:
   - *go_base
   - apps/mobile/bind/**
   - apps/mobile/cmd/**
+  - plugins/tools-sync/*.go
+  - plugins/tools-sync/manifest.json
+  - plugins/tools-sync/go.mod
+  - plugins/tools-sync/backend/**
   - plugins/tools-updater/*.go
   - plugins/tools-updater/manifest.json
   - plugins/tools-updater/go.mod
