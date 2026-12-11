@@ -67,7 +67,7 @@ export const WORDS = {
   subscribe: 'Subscribe',
   licenseKey: 'License key',
   keyIntro:
-    'Bought Numen Sync on the website? After the payment Creem shows a license key and emails it to you with the receipt. Enter it here to link the subscription to your identity.',
+    'Bought Numen Sync on the website? Enter the license key shown after the payment to link the subscription to your identity.',
   aboutKeys: 'About license keys',
   keyDocsUrl: 'https://docs.numen.md/subscribe-sync/',
   keyPlaceholder: 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX',
@@ -91,7 +91,7 @@ export const WORDS = {
   alreadySubscribed: 'This identity already has a subscription.',
   paymentReversed: 'The payment for this key was refunded. The key cannot be linked.',
   tooManyAttempts: (seconds: number): string =>
-    `The key cannot be linked now.${getWaitText(seconds)} To ask us to clear the limit, write to ${SUPPORT_EMAIL} with the Creem order number or the email address used at checkout.`,
+    `The key cannot be linked now.${getWaitText(seconds)} To ask us to clear the limit, write to ${SUPPORT_EMAIL} with the Paddle transaction ID or the email address used at checkout.`,
   billingUnavailable: 'This sync server does not sell subscriptions.',
   renews: 'Renews',
   trialUntil: 'Trial until',

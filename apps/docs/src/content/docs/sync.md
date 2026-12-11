@@ -3,27 +3,29 @@ title: Numen Sync subscription
 description: How to cancel, change your card or get an invoice for Numen Sync, with the app or without it, and what happens to your notes when the paid time ends.
 ---
 
-Numen Sync keeps your vaults the same on all your computers. It is a subscription. Payments are handled by Creem, which sells it to you and sends you the receipt. Cancelling, changing your card and getting invoices are done on Creem's page for customers, called the customer portal.
+Numen Sync keeps your vaults the same on all your computers. It is a subscription. Payments are handled by Paddle, which sells it to you as merchant of record and sends you the receipt. Cancelling, changing your card and getting invoices are done on Paddle's page for customers, called the customer portal.
 
 To buy it, or to enter a license key you bought on the website, see [Subscribe to Numen Sync](/subscribe-sync/).
 
 ## With the app
 
-Open the settings, go to **Identity and licenses**, and on the card **Numen Sync** choose **Manage subscription** in the card header. The customer portal opens in your browser. Select your subscription there to cancel it, change your card or get an invoice. If the subscription was linked with a license key, sign in to Creem with the email address you used when you paid.
+Open the settings, go to **Identity and licenses**, and on the card **Numen Sync** choose **Manage subscription** in the card header. The customer portal opens in your browser. Select your subscription there to cancel it, change your card or get an invoice. If the subscription was linked with a license key, sign in to Paddle with the email address you used when you paid.
 
 ## Without the app
 
 You do not need Numen to cancel. If you lost your device or cannot open the app, use the email you bought with.
 
-1. Find the receipt Creem emailed you after a payment. Use the link in it to open the customer portal.
-2. If you cannot find the receipt, open the [Creem Customer Portal](https://www.creem.io/portal/login) in any browser and ask for a login link. Enter the email you bought with. The link comes to that inbox.
-3. In the portal, select your subscription, press **Manage Subscription**, then **Cancel Subscription**.
+1. Find the receipt Paddle emailed you after a payment. Use the link in it to open the customer portal.
+2. In the portal, sign in with the email you bought with. Paddle sends a login link to that inbox.
+3. In the portal, select your subscription and cancel it.
+
+If you cannot find the receipt, ask Paddle to cancel the subscription at [paddle.net](https://www.paddle.net).
 
 The portal needs no password. The login link may not arrive if you enter a different email than the one you paid with. If it does not, check your spam folder and try the other emails you use.
 
 ## Refunds
 
-You can ask for your money back within 14 days of paying. Write to [support@numen.md](mailto:support@numen.md) with the email you paid with or the Creem order number. The [Refund Policy](https://numen.md/sync/refunds) has the details.
+You can ask for your money back within 14 days of paying. Write to [support@numen.md](mailto:support@numen.md) with the email you paid with or the Paddle transaction ID. The [Refund Policy](https://numen.md/sync/refunds) has the details.
 
 ## When the paid time ends
 
