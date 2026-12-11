@@ -161,15 +161,15 @@ test('the checkout returns to the page of the sync server that shows the key of 
   )
 })
 
-test('the sandbox sells every plan monthly and yearly, and a production build without live price ids fails', () => {
+test('the sandbox and the live account each sell every plan monthly and yearly', () => {
   assert.deepEqual(getPlanPrices('sandbox', 'gb100'), {
     monthly: PRICE_100_GB_MONTHLY,
     yearly: 'pri_01m9jscymhtxwa430ct4bgzsbc',
   })
-  assert.throws(
-    () => getPlanPrices('production', 'gb10'),
-    /production environment has no price ids for the plan gb10/,
-  )
+  assert.deepEqual(getPlanPrices('production', 'gb10'), {
+    monthly: 'pri_01m9kcx882wy43genw4hdbds6k',
+    yearly: 'pri_01m9kcx8ch63fx8zffde4bx9k4',
+  })
 })
 
 test('a client token of the other Paddle environment fails the build', () => {
