@@ -113,7 +113,7 @@ func (d *diskVaults) access(t *testing.T) *vaultapi.Access {
 			Write:  file.NewWriteFile(writers, index),
 			Create: file.NewCreateFile(writers, index),
 			Index:  file.NewScanFiles(index),
-			Locks:  hold.NewLocks(writers, testsupport.NewClock(), hold.LockHold),
+			Locks:  hold.NewLocks(writers, testsupport.NewClock(), testsupport.NewEntropy(), hold.LockHold),
 		},
 		hostvault.Lookups{},
 		hostvault.Arranger{},
