@@ -8,33 +8,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/licensing"
 )
 
-func TestNormalizeKeyStripsSpacesAndInvisibleCharacters(t *testing.T) {
-	t.Parallel()
-	got := licensing.NormalizeKey(" \t\n\u200bCREEM-1234-ABCD\u200b \r\n")
-	if got != "CREEM-1234-ABCD" {
-		t.Fatalf("NormalizeKey() = %q, want %q", got, "CREEM-1234-ABCD")
-	}
-}
-
-func TestGetKeyHintMasksAllButLastFourRunes(t *testing.T) {
-	t.Parallel()
-	if got := licensing.GetKeyHint(""); got != "" {
-		t.Fatalf("GetKeyHint(\"\") = %q, want empty", got)
-	}
-	if got := licensing.GetKeyHint("ABC"); got != "••••" {
-		t.Fatalf("GetKeyHint(\"ABC\") = %q, want \"••••\"", got)
-	}
-	if got := licensing.GetKeyHint("ABCD"); got != "••••" {
-		t.Fatalf("GetKeyHint(\"ABCD\") = %q, want \"••••\"", got)
-	}
-	if got := licensing.GetKeyHint("ABCDE"); got != "••••-BCDE" {
-		t.Fatalf("GetKeyHint(\"ABCDE\") = %q, want \"••••-BCDE\"", got)
-	}
-	if got := licensing.GetKeyHint("  CREEM-1234-814A\n"); got != "••••-814A" {
-		t.Fatalf("GetKeyHint() = %q, want \"••••-814A\"", got)
-	}
-}
-
 func TestSelectErrorPicksMostSpecificFailure(t *testing.T) {
 	t.Parallel()
 	unknown := errors.New("unexpected failure")

@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"strings"
 	"time"
-	"unicode"
 )
 
 // Status is the state of a license key or machine activation reported by a provider.
@@ -108,28 +107,6 @@ func GetProviderInfo(id string) (ProviderInfo, bool) {
 	default:
 		return ProviderInfo{}, false
 	}
-}
-
-// NormalizeKey trims surrounding whitespace and invisible format characters from a user-entered license key.
-func NormalizeKey(key string) string {
-	return strings.TrimFunc(key, func(r rune) bool {
-		return unicode.IsSpace(r) || unicode.Is(unicode.Cf, r)
-	})
-}
-
-const hintVisibleRunes = 4
-
-// GetKeyHint returns a masked representation of a license key showing at most the last four characters.
-func GetKeyHint(key string) string {
-	cleaned := NormalizeKey(key)
-	if cleaned == "" {
-		return ""
-	}
-	runes := []rune(cleaned)
-	if len(runes) <= hintVisibleRunes {
-		return "••••"
-	}
-	return "••••-" + string(runes[len(runes)-hintVisibleRunes:])
 }
 
 // SelectError chooses the most specific error from a list of provider activation or validation failures.

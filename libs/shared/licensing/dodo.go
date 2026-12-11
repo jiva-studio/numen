@@ -79,7 +79,7 @@ type dodoValidateResponse struct {
 
 // Activate registers a machine instance for a license key in Dodo Payments.
 func (p *DodoProvider) Activate(ctx context.Context, req ActivationRequest) (ActivationResult, error) {
-	key := NormalizeKey(req.Key)
+	key := strings.TrimSpace(req.Key)
 	instanceName := strings.TrimSpace(req.InstanceName)
 	if key == "" || instanceName == "" {
 		return ActivationResult{}, fmt.Errorf("%w: key and instance name are required", ErrInvalidArgument)
@@ -141,7 +141,7 @@ func (p *DodoProvider) deactivateAfterMismatch(ctx context.Context, key, instanc
 
 // Validate checks whether a license key and machine instance remain valid in Dodo Payments.
 func (p *DodoProvider) Validate(ctx context.Context, key, instanceID string) (ValidationResult, error) {
-	cleanKey := NormalizeKey(key)
+	cleanKey := strings.TrimSpace(key)
 	cleanInstance := strings.TrimSpace(instanceID)
 	if cleanKey == "" || cleanInstance == "" {
 		return ValidationResult{}, fmt.Errorf("%w: key and instance id are required", ErrInvalidArgument)
@@ -179,7 +179,7 @@ func (p *DodoProvider) Validate(ctx context.Context, key, instanceID string) (Va
 
 // Deactivate releases a machine instance slot for a license key in Dodo Payments.
 func (p *DodoProvider) Deactivate(ctx context.Context, key, instanceID string) error {
-	cleanKey := NormalizeKey(key)
+	cleanKey := strings.TrimSpace(key)
 	cleanInstance := strings.TrimSpace(instanceID)
 	if cleanKey == "" || cleanInstance == "" {
 		return fmt.Errorf("%w: key and instance id are required", ErrInvalidArgument)
