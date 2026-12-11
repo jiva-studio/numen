@@ -56,6 +56,11 @@ type batchRun interface {
 	run(ctx context.Context, one job) (resultcache.Record, error)
 }
 
+type stopSignal struct {
+	ch   chan struct{}
+	once sync.Once
+}
+
 // Batch marks the saved searches of a vault stale and runs the ones that are due one after another, in
 // the background and as one task of the plugin.
 type Batch struct {
@@ -70,8 +75,7 @@ type Batch struct {
 	watches     batchWatch
 	timers      wakeTimer
 	runs        batchRun
-	closing     chan struct{}
-	closeOnce   sync.Once
+	stop        stopSignal
 }
 
 // MarkStale marks every saved search of the vault stale from now, where it is not stale already. A search
@@ -317,7 +321,7 @@ func deleteOtherFiles(ctx context.Context, v Vault, searches []search) error {
 
 // Cancel stops every background run started by StartRunDue.
 func (b *Batch) Cancel() {
-	b.closeOnce.Do(func() { close(b.closing) })
+	b.stop.once.Do(func() { close(b.stop.ch) })
 }
 
 // StartRunDue runs RunDue in the background until ctx ends or Cancel is called, as an index change, the
@@ -329,7 +333,7 @@ func (b *Batch) StartRunDue(ctx context.Context, vault domain.VaultID) {
 		go func() {
 			defer close(watcherExited)
 			select {
-			case <-b.closing:
+			case <-b.stop.ch:
 				cancel()
 			case <-runCtx.Done():
 			}
