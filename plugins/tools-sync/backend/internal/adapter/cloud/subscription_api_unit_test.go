@@ -44,7 +44,7 @@ func (s *endedSessionServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		err = wiretest.DecodeMessage(raw, &req)
 		id = req.GetRequestId()
 		encode = func() ([]byte, error) {
-			return wiretest.EncodeMessage(&syncv1.CreateCheckoutResponse{CheckoutUrl: "https://pay.creem.io/checkout/1"})
+			return wiretest.EncodeMessage(&syncv1.CreateCheckoutResponse{CheckoutUrl: "https://numen.md/pay?_ptxn=txn_1"})
 		}
 	case syncv1connect.SubscriptionServiceChangePlanProcedure:
 		var req syncv1.ChangePlanRequest

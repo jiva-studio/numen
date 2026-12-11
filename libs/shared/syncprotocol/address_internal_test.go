@@ -26,7 +26,7 @@ func TestCheckPaymentAddress_WrapsPaymentAddressError(t *testing.T) {
 	t.Parallel()
 	for name, addr := range map[string]string{
 		"not an address": "://bad",
-		"not https":      "http://checkout.creem.io/pay/1",
+		"not https":      "http://customer-portal.paddle.com/cpl_1",
 		"disallowed":     "https://evil.example/pay/1",
 	} {
 		err := CheckPaymentAddress("https://sync.numen.md", addr)
