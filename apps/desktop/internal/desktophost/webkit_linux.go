@@ -1,6 +1,6 @@
 //go:build linux
 
-package app
+package desktophost
 
 import (
 	"fmt"
@@ -12,20 +12,21 @@ import (
 
 const dmabufEnv = "WEBKIT_DISABLE_DMABUF_RENDERER"
 
-func applyWebviewEnvironment(cfg container.Config) {
+// ApplyWebviewEnvironment applies Linux WebKit environment settings from cfg.
+func ApplyWebviewEnvironment(cfg container.Config, appName string) {
 	path, err := settings.LocateFile(cfg.SettingsPath, cfg.RegistryPath)
 	if err != nil {
-		applyDmabufEnvironment(settings.DefaultPerformance().DisableDmabufRenderer)
+		applyDmabufEnvironment(settings.DefaultPerformance().DisableDmabufRenderer, appName)
 		return
 	}
-	applyDmabufEnvironment(settings.ReadDisableDmabufRenderer(path))
+	applyDmabufEnvironment(settings.ReadDisableDmabufRenderer(path), appName)
 }
 
-func applyDmabufEnvironment(isDisabled bool) {
+func applyDmabufEnvironment(isDisabled bool, appName string) {
 	if os.Getenv(dmabufEnv) != "" || !isDisabled {
 		return
 	}
 	if err := os.Setenv(dmabufEnv, "1"); err != nil {
-		fmt.Fprintln(os.Stderr, "numen:", err)
+		fmt.Fprintln(os.Stderr, appName+":", err)
 	}
 }

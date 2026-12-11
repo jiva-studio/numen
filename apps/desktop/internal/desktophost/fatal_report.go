@@ -1,4 +1,4 @@
-package app
+package desktophost
 
 import (
 	"encoding/json"
@@ -21,7 +21,7 @@ import (
 
 // ShowStartFailure shows why a window could not start in a window of its own, and returns when the person
 // closes it.
-func ShowStartFailure(cfg container.Config, why error) error {
+func ShowStartFailure(appName string, cfg container.Config, why error) error {
 	page, err := fatalReport{}.buildPage(cfg, why)
 	if err != nil {
 		return err
@@ -48,7 +48,7 @@ func ShowStartFailure(cfg container.Config, why error) error {
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 	})
-	app.Window.NewWithOptions(getFatalWindowOptions())
+	app.Window.NewWithOptions(getFatalWindowOptions(appName))
 	runErr := app.Run()
 	select {
 	case writeErr := <-writeErrs:
@@ -58,7 +58,7 @@ func ShowStartFailure(cfg container.Config, why error) error {
 	}
 }
 
-func getFatalWindowOptions() application.WebviewWindowOptions {
+func getFatalWindowOptions(appName string) application.WebviewWindowOptions {
 	return frame.ApplyPlatformFrame(application.WebviewWindowOptions{
 		Title:  appName,
 		Width:  720,

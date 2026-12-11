@@ -1,4 +1,4 @@
-package app
+package desktophost
 
 import (
 	"errors"
@@ -6,6 +6,7 @@ import (
 	"html"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -356,5 +357,48 @@ func TestFatalReport_NewerIndex(t *testing.T) {
 		if !slices.Contains(facts, want) {
 			t.Errorf("facts %v do not hold %q", facts, want)
 		}
+	}
+}
+
+func TestFatalReportPage_DrawsTitleBar(t *testing.T) {
+	page, err := fatalReport{}.buildPage(container.Config{}, errors.New("sample"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, want := range []string{"--wails-draggable: drag", "data-close"} {
+		if !strings.Contains(string(page), want) {
+			t.Errorf("the report page lacks %q", want)
+		}
+	}
+}
+
+func TestFatalWindowOptions_DropsSystemFrame(t *testing.T) {
+	got := getFatalWindowOptions("numen-flashcards")
+
+	if got.Frameless == (runtime.GOOS == "darwin") {
+		t.Errorf("frameless = %v on %s", got.Frameless, runtime.GOOS)
+	}
+	if got.Title != "numen-flashcards" {
+		t.Errorf("title = %q, want %q", got.Title, "numen-flashcards")
+	}
+	if got.Width != 720 || got.Height != 520 {
+		t.Errorf("size = %dx%d, want 720x520", got.Width, got.Height)
+	}
+}
+
+func TestFatalReportPage_DrawsNoPluginAction(t *testing.T) {
+	page, err := fatalReport{}.buildPage(container.Config{}, errors.New("sample"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, unwanted := range []string{"data-title-bar-command", "data-title-bar-more", "/plugin/"} {
+		if strings.Contains(string(page), unwanted) {
+			t.Errorf("the report page contains %q", unwanted)
+		}
+	}
+	if !strings.Contains(string(page), "data-close") {
+		t.Error("the report page lacks the close button of the bar")
 	}
 }

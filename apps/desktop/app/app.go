@@ -12,13 +12,13 @@ import (
 	"runtime"
 	"runtime/debug"
 
+	"github.com/jiva-studio/numen/apps/desktop/internal/desktophost"
 	"github.com/jiva-studio/numen/apps/desktop/internal/filedialog"
 	"github.com/jiva-studio/numen/apps/desktop/internal/frame"
 	"github.com/jiva-studio/numen/apps/desktop/internal/platform"
 	"github.com/jiva-studio/numen/apps/desktop/internal/shutdown"
 	"github.com/jiva-studio/numen/apps/desktop/internal/version"
 	"github.com/jiva-studio/numen/apps/desktop/internal/windowframe"
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/crashfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
@@ -60,10 +60,10 @@ func Run(opt *Options) error {
 	if opt.RegistryPath != "" {
 		cfg.RegistryPath = opt.RegistryPath
 	}
-	recordCrashes(cfg.IndexPath, os.Stderr)
+	desktophost.RecordCrashes(cfg.IndexPath, appName, os.Stderr)
 	cfg.ShouldRebuildIndex = opt.RebuildIndex
 	cfg.SafeMode = opt.SafeMode
-	applyWebviewEnvironment(cfg)
+	desktophost.ApplyWebviewEnvironment(cfg, appName)
 	services := makeServices(os.Stderr)
 	services.ReadPluginRegistry()
 	services.Execution, services.Preferences, services.Endpoints = container.PreparePluginHost(
@@ -83,19 +83,10 @@ func Run(opt *Options) error {
 	if opt.Debug.isServingHTTP() {
 		return err
 	}
-	if dialogErr := ShowStartFailure(cfg, err); dialogErr != nil {
+	if dialogErr := desktophost.ShowStartFailure(appName, cfg, err); dialogErr != nil {
 		return errors.Join(err, dialogErr)
 	}
 	return err
-}
-
-func recordCrashes(indexPath string, out io.Writer) {
-	if err := crashfile.NewBesideIndex(indexPath).SetAsCrashOutput(); err != nil {
-		// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="the branch returns where the function ends, so skipping it or inverting its condition ends the function at the same point"
-		if _, writeErr := fmt.Fprintln(out, "numen:", err); writeErr != nil {
-			return
-		}
-	}
 }
 
 func makeServices(out io.Writer) platform.Installation {
@@ -159,7 +150,7 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 	}
 	cfg = cfg.WithAppliedSettings(services.Execution, services.Preferences, services.Resources, applied)
 	cfg.RecordStart(services.Resources, version.GetBuild())
-	applyMemoryLimit(cfg.GetMachine().ResolvedCompute.MemoryLimitMB, debug.SetMemoryLimit, os.LookupEnv)
+	desktophost.ApplyMemoryLimit(cfg.GetMachine().ResolvedCompute.MemoryLimitMB, debug.SetMemoryLimit, os.LookupEnv)
 
 	frame := &windowframe.Frame{}
 	cfg.Scales = container.Scales{InterfaceScale: scaleFlags.interfaceScale, TextScale: scaleFlags.textScale}
@@ -194,7 +185,7 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 
 	app := makeApplication(installation, pages, shutdownSeq, observed)
 	enableMediaCapture(app)
-	app.Menu.SetApplicationMenu(makeApplicationMenu(runtime.GOOS))
+	app.Menu.SetApplicationMenu(desktophost.NewApplicationMenu(appName, runtime.GOOS))
 	window = makeWindow(app, installation)
 	tracker.addWindow()
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {

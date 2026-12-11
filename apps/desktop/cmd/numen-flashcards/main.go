@@ -12,10 +12,12 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"runtime"
+	"runtime/debug"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
-	"github.com/jiva-studio/numen/apps/desktop/app"
+	"github.com/jiva-studio/numen/apps/desktop/internal/desktophost"
 	"github.com/jiva-studio/numen/apps/desktop/internal/frame"
 	"github.com/jiva-studio/numen/apps/desktop/internal/platform"
 	"github.com/jiva-studio/numen/apps/desktop/internal/shutdown"
@@ -29,14 +31,12 @@ const appName = "numen-flashcards"
 
 func main() {
 	cfg := platform.GetConfig()
-	services := makeServices(os.Stderr)
-	services.ReadPluginRegistry()
 	var showVersion bool
-	var debug debugOptions
+	var debugOpts debugOptions
 	flag.StringVar(&cfg.IndexPath, "index", cfg.IndexPath, "path to the index database")
 	flag.StringVar(&cfg.RegistryPath, "registry", "", "path to the vault list")
 	flag.BoolVar(&showVersion, "version", false, "print the version and exit")
-	registerDebugFlags(flag.CommandLine, &debug)
+	registerDebugFlags(flag.CommandLine, &debugOpts)
 	flag.Parse()
 
 	if showVersion {
@@ -47,19 +47,27 @@ func main() {
 		return
 	}
 
-	if err := run(cfg, services, debug); err != nil {
+	desktophost.RecordCrashes(cfg.IndexPath, appName, os.Stderr)
+	desktophost.ApplyWebviewEnvironment(cfg, appName)
+	services := makeServices(os.Stderr)
+	services.ReadPluginRegistry()
+	services.Execution, services.Preferences, services.Endpoints = container.PreparePluginHost(
+		services.Execution, services.Preferences, services.Endpoints, cfg.SafeMode,
+	)
+
+	if err := run(cfg, services, debugOpts); err != nil {
 		fmt.Fprintln(os.Stderr, appName+":", err)
-		reportStartFailure(cfg, services, debug, err)
+		reportStartFailure(cfg, services, debugOpts, err)
 		os.Exit(1)
 	}
 }
 
-func reportStartFailure(cfg container.Config, services platform.Installation, debug debugOptions, why error) {
+func reportStartFailure(cfg container.Config, services platform.Installation, debugOpts debugOptions, why error) {
 	container.NewErrorLog(cfg, services.Resources, "Numen flashcards could not start")(why)
-	if debug.isServingHTTP() {
+	if debugOpts.isServingHTTP() {
 		return
 	}
-	if err := app.ShowStartFailure(cfg, why); err != nil {
+	if err := desktophost.ShowStartFailure(appName, cfg, why); err != nil {
 		fmt.Fprintln(os.Stderr, appName+":", err)
 	}
 }
@@ -72,11 +80,10 @@ func makeServices(out io.Writer) platform.Installation {
 			return
 		}
 	}
-	services.Execution.Runtime.SetSafeMode(false)
 	return services
 }
 
-func run(cfg container.Config, services platform.Installation, debug debugOptions) error {
+func run(cfg container.Config, services platform.Installation, debugOpts debugOptions) error {
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 
@@ -85,8 +92,13 @@ func run(cfg container.Config, services platform.Installation, debug debugOption
 		return err
 	}
 	cfg = cfg.WithAppliedSettings(services.Execution, services.Preferences, services.Resources, applied)
-	if err := debug.registerVault(cfg, services.Resources); err != nil {
+	desktophost.ApplyMemoryLimit(cfg.GetMachine().ResolvedCompute.MemoryLimitMB, debug.SetMemoryLimit, os.LookupEnv)
+	if err := debugOpts.registerVault(cfg, services.Resources); err != nil {
 		return err
+	}
+	crash := cfg.OpenCrashReport(services.Resources)
+	if err := crash.Report.Execute(); err != nil {
+		crash.HandleError(err)
 	}
 
 	opening := container.ShellRequest{
@@ -114,13 +126,13 @@ func run(cfg container.Config, services platform.Installation, debug debugOption
 		return err
 	}
 	handler := started.API.NewHandler(pages)
-	if debug.isServingHTTP() {
-		return debug.serveHTTP(ctx, services.Resources, handler)
+	if debugOpts.isServingHTTP() {
+		return debugOpts.serveHTTP(ctx, services.Resources, handler)
 	}
 	return runApplication(handler, target)
 }
 
-func runApplication(handler http.Handler, target *shutdown.Sequence) error {
+func makeApplication(handler http.Handler, target *shutdown.Sequence) *application.App {
 	shown := application.New(application.Options{
 		Name: appName,
 		Assets: application.AssetOptions{
@@ -132,6 +144,12 @@ func runApplication(handler http.Handler, target *shutdown.Sequence) error {
 		// Runs on the thread the window is drawn on, once the application has stopped dispatching.
 		PostShutdown: target.Run,
 	})
+	shown.Menu.SetApplicationMenu(desktophost.NewApplicationMenu(appName, runtime.GOOS))
+	return shown
+}
+
+func runApplication(handler http.Handler, target *shutdown.Sequence) error {
+	shown := makeApplication(handler, target)
 	shown.Window.NewWithOptions(frame.ApplyPlatformFrame(application.WebviewWindowOptions{
 		Title:  "numen — flashcards",
 		Width:  760,

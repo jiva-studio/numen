@@ -4,12 +4,17 @@ import (
 	"errors"
 	"flag"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/wailsapp/wails/v3/pkg/application"
+
 	"github.com/jiva-studio/numen/apps/desktop/internal/platform"
+	"github.com/jiva-studio/numen/apps/desktop/internal/shutdown"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 )
 
@@ -130,5 +135,21 @@ func TestRun_OpenShellFailure(t *testing.T) {
 	}
 	if err := run(cfg, services, debugOptions{}); err == nil {
 		t.Fatal("run() with directory as index path = nil, want error")
+	}
+}
+
+func TestMakeApplication(t *testing.T) {
+	shown := makeApplication(http.NotFoundHandler(), shutdown.NewSequence())
+	if shown == nil {
+		t.Fatal("makeApplication() returned nil")
+	}
+	menu := shown.Menu.GetApplicationMenu()
+	if menu == nil {
+		t.Fatal("application menu was not installed")
+	}
+	if runtime.GOOS == "darwin" {
+		if menu.FindByRole(application.Quit) == nil || menu.FindByRole(application.Copy) == nil {
+			t.Error("macOS application menu lacks Quit or Copy")
+		}
 	}
 }
