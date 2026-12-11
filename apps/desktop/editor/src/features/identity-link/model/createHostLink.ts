@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import type { MessageWriter } from '@/shared/model/notices/messages'
 import type { LinkCalls } from '../lib/types'
 import { WORDS as words } from '../words'
 import { createLinkSession } from './createLinkSession'
@@ -8,6 +9,7 @@ import { useLinkActions } from './useLinkActions'
 
 export interface HostLinkOptions {
   getCalls: () => LinkCalls
+  writeMessage: MessageWriter
   stallMs?: number
 }
 
@@ -20,7 +22,10 @@ export function createHostLink(options: HostLinkOptions) {
   const session = createLinkSession(options.getCalls, 'host', options.stallMs)
   const actions = useLinkActions(session, 'host', { text: ref('') })
   const { view } = actions
-  const { isCopied, copy } = useCopyText(() => session.link.value?.qrText ?? '')
+  const { isCopied, copy } = useCopyText(
+    () => session.link.value?.qrText ?? '',
+    options.writeMessage,
+  )
 
   const state = computed<HostState>(() => ({
     view: view.value,

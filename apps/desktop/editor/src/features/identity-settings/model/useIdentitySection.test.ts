@@ -26,6 +26,7 @@ describe('the identity section', () => {
     let finish = undefined as ((answer: Result<readonly string[], string>) => void) | undefined
     const installation: IdentityCalls = {
       identity: ref<IdentityInfo | undefined>(undefined),
+      writeMessage: vi.fn(),
       load: vi.fn(() => Promise.resolve()),
       create: vi.fn(),
       delete: vi.fn(),
@@ -62,6 +63,7 @@ describe('the identity section restoring from words', () => {
     let signal: AbortSignal | undefined
     const installation: IdentityCalls = {
       identity: ref<IdentityInfo | undefined>(undefined),
+      writeMessage: vi.fn(),
       load: vi.fn(() => Promise.resolve()),
       create: vi.fn(),
       delete: vi.fn(),
@@ -98,6 +100,7 @@ describe('the identity section restoring from words', () => {
   it('shows no problem when the person cancels the restore that was waiting', async () => {
     const installation: IdentityCalls = {
       identity: ref<IdentityInfo | undefined>(undefined),
+      writeMessage: vi.fn(),
       load: vi.fn(() => Promise.resolve()),
       create: vi.fn(),
       delete: vi.fn(),

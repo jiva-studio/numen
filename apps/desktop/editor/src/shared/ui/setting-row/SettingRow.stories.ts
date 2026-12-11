@@ -28,14 +28,14 @@ const rows = (width: string) => () => ({
       <SettingRow v-slot="{ labelledBy, describedBy }" at="switch" name="Nest headings under notes" detail="Show the headings of a note under its node.">
         <Switch :aria-labelledby="labelledBy" :aria-describedby="describedBy" />
       </SettingRow>
-      <SettingRow v-slot="{ labelledBy, describedBy }" at="select" :name="longName" :detail="longDetail">
-        <Select :choices="choices" :aria-labelledby="labelledBy" :aria-describedby="describedBy" model-value="quick" class="settings__choice" />
+      <SettingRow v-slot="{ labelledBy, describedBy }" at="select" :name="longName" :detail="longDetail" value-layout="fill">
+        <Select :choices="choices" :aria-labelledby="labelledBy" :aria-describedby="describedBy" model-value="quick" />
       </SettingRow>
-      <SettingRow v-slot="{ labelledBy, describedBy }" at="text" name="Day starts at" detail="Time a review day starts. Answers before it count toward the day before.">
-        <input type="text" value="04:00" :aria-labelledby="labelledBy" :aria-describedby="describedBy" class="settings__text-input" />
+      <SettingRow v-slot="{ labelledBy, describedBy }" at="text" name="Day starts at" detail="Time a review day starts. Answers before it count toward the day before." value-layout="fill">
+        <input type="text" value="04:00" :aria-labelledby="labelledBy" :aria-describedby="describedBy" />
       </SettingRow>
-      <SettingRow v-slot="{ labelledBy, describedBy }" at="path" name="Path to the yt-dlp program on this machine" :detail="longDetail">
-        <input type="text" value="/usr/local/bin/a-very-long-folder-name/yt-dlp" :aria-labelledby="labelledBy" :aria-describedby="describedBy" class="settings__text-input" />
+      <SettingRow v-slot="{ labelledBy, describedBy }" at="path" name="Path to the yt-dlp program on this machine" :detail="longDetail" value-layout="fill">
+        <input type="text" value="/usr/local/bin/a-very-long-folder-name/yt-dlp" :aria-labelledby="labelledBy" :aria-describedby="describedBy" />
       </SettingRow>
       <SettingRow v-slot="{ labelledBy, describedBy }" at="number" :name="longName" detail="Text chunks processed in one forward pass.">
         <NumberField :model-value="8" :min="1" :max="64" :aria-labelledby="labelledBy" :aria-describedby="describedBy" style="inline-size:6rem" />

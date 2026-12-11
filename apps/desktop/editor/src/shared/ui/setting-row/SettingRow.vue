@@ -121,7 +121,13 @@ function scrollIntoView(): void {
         @close="onCloseInfo"
       />
     </div>
-    <div class="settings__value">
+    <div
+      class="settings__value"
+      :class="{
+        'settings__value--fill': props.valueLayout === 'fill',
+        'settings__value--contents': props.valueLayout === 'contents',
+      }"
+    >
       <slot v-bind="{ labelledBy: nameId, describedBy: detailId }" />
     </div>
   </div>
@@ -206,22 +212,15 @@ function scrollIntoView(): void {
   min-inline-size: 0;
 }
 
-.settings__value:has(.settings__path--multi) {
+.settings__value--contents {
   display: contents;
 }
 
-.settings__value :deep(.settings__choice),
-.settings__value :deep(.settings__text-input),
-.settings__value :deep(.settings__number),
-.settings__value :deep(.settings__enum) {
+.settings__value--fill > :deep(*) {
   inline-size: 100%;
 }
 
-.settings__value :deep(.settings__enum) {
-  align-items: stretch;
-}
-
-@container settings (max-width: 34rem) {
+@container (max-width: 34rem) {
   .settings__row {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -1,5 +1,6 @@
 import { defineComponent, h, onBeforeUnmount, type PropType } from 'vue'
 import type { ScannerCamera } from '@numen/ui'
+import type { MessageWriter } from '@/shared/model/notices/messages'
 import { createHostLink } from '../model/createHostLink'
 import { createJoinLink } from '../model/createJoinLink'
 import type { LinkCalls } from '../lib/types'
@@ -41,12 +42,14 @@ export const HostHarness = defineComponent({
   name: 'HostHarness',
   props: {
     calls: { type: Object as PropType<LinkCalls>, required: true },
+    writeMessage: { type: Function as PropType<MessageWriter>, default: undefined },
     stallMs: { type: Number, default: undefined },
   },
   emits: ['close'],
   setup(props, { emit }) {
     const host = createHostLink({
       getCalls: () => props.calls,
+      writeMessage: props.writeMessage ?? (() => undefined),
       ...(props.stallMs === undefined ? {} : { stallMs: props.stallMs }),
     })
     onBeforeUnmount(host.dispose)

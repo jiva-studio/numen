@@ -43,5 +43,5 @@ export function createDeviceStore(api: DevicesCalls, notify: MessageWriter) {
     return answer
   }
 
-  return { list, load, revoke, link }
+  return { list, load, revoke, link, writeMessage: notify }
 }

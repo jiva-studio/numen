@@ -145,6 +145,7 @@ const createPage = async (
     },
     identity: {
       identity,
+      writeMessage: vi.fn(),
       load: calls.load,
       create: calls.create,
       delete: calls.delete,

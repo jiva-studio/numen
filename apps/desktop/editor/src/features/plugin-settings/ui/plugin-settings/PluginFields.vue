@@ -7,9 +7,10 @@
  */
 import { NumberField, Select, Slider, Switch } from '@numen/ui'
 import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
+import type { SettingRowValueLayout } from '@/shared/ui/setting-row/SettingRow.types'
 import { PathField } from '../path-field'
 import type { InstallationSettings, MarkedSetting, PluginFieldsHost } from '../../types'
-import { SETTING_TYPE, type PluginInfo } from '@/entities/settings'
+import { SETTING_TYPE, type PluginInfo, type PluginSettingInfo } from '@/entities/settings'
 import {
   useEnumFields,
   usePluginFields,
@@ -53,9 +54,16 @@ const {
 } = usePluginPaths(fieldDeps, fields)
 const { isChanged, resetSetting: onReset } = useSettingDefaults(fieldDeps)
 
+/* -------------------------------- Helpers --------------------------------- */
 function getDrawnSettings() {
   const sections = getSettingSections(getShownSettings(), props.plugin.settingGroups)
   return getSectionSettings(sections, props.group).filter(isRowSetting)
+}
+
+function getValueLayout(setting: PluginSettingInfo): SettingRowValueLayout {
+  if (setting.type === SETTING_TYPE.file) return hasManyPaths(setting) ? 'contents' : 'auto'
+  if (setting.type === SETTING_TYPE.boolean || setting.type === SETTING_TYPE.range) return 'auto'
+  return 'fill'
 }
 </script>
 
@@ -70,6 +78,7 @@ function getDrawnSettings() {
       :is-marked="props.marked?.includes(setting.key) ?? false"
       :focus="props.focused?.setting === setting.key ? props.focused : null"
       :is-changed="isChanged(setting)"
+      :value-layout="getValueLayout(setting)"
       @reset="onReset(setting)"
     >
       <Switch
@@ -179,7 +188,7 @@ function getDrawnSettings() {
 
 <style scoped>
 .settings__number {
-  inline-size: var(--settings-value);
+  inline-size: 100%;
   text-align: end;
 }
 
@@ -206,13 +215,14 @@ function getDrawnSettings() {
 }
 
 .settings__choice {
-  inline-size: var(--settings-choice);
+  inline-size: 100%;
 }
 
 .settings__enum {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: stretch;
+  inline-size: 100%;
 }
 
 .settings__fixed {
@@ -223,7 +233,7 @@ function getDrawnSettings() {
 .settings__text-input {
   --pad: 0.25rem 0.625rem;
   box-sizing: border-box;
-  inline-size: var(--settings-choice);
+  inline-size: 100%;
   block-size: var(--numen-action-size);
   padding: var(--pad);
   background-color: var(--numen-field-bg);

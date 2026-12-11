@@ -33,7 +33,7 @@ export function useIdentitySection(
   const step = ref<Step>('idle')
   const call = useIdentityCall()
   const { problem, isBusy, run } = call
-  const setup = useSetupStage(problem)
+  const setup = useSetupStage(problem, (...args) => getIdentity().writeMessage(...args))
   const confirmation = useWordsConfirmation(setup.recoveryWords)
   const deletion = useIdentityDelete(getIdentity, run, () => isBusy.value)
   const restore = useRestoreSources({

@@ -99,4 +99,20 @@ describe('SettingRow', () => {
 
     expect(getPopover()).toBeNull()
   })
+
+  it('applies the value layout modifier from the valueLayout prop', () => {
+    const autoRow = mount(SettingRow, {
+      props: { at: 'auto', name: 'Auto', detail: '' },
+    })
+    const fillRow = mount(SettingRow, {
+      props: { at: 'fill', name: 'Fill', detail: '', valueLayout: 'fill' },
+    })
+    const contentsRow = mount(SettingRow, {
+      props: { at: 'contents', name: 'Contents', detail: '', valueLayout: 'contents' },
+    })
+
+    expect(autoRow.get('.settings__value').classes()).toStrictEqual(['settings__value'])
+    expect(fillRow.get('.settings__value').classes()).toContain('settings__value--fill')
+    expect(contentsRow.get('.settings__value').classes()).toContain('settings__value--contents')
+  })
 })

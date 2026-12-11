@@ -1,10 +1,12 @@
 import { ref } from 'vue'
 import { runInBackground, win } from '@numen/ui'
+import { formatError } from '@/shared/api/errors'
+import type { MessageWriter } from './notices/messages'
 
 const SHOWN_MS = 1500
 
 /** Puts a text on the clipboard and says for a moment that it did. */
-export function useCopyText(getText: () => string) {
+export function useCopyText(getText: () => string, writeMessage: MessageWriter) {
   const isCopied = ref(false)
 
   function copy(): void {
@@ -17,7 +19,7 @@ export function useCopyText(getText: () => string) {
           isCopied.value = false
         }, SHOWN_MS)
       }),
-      () => undefined,
+      (error) => writeMessage(formatError(error), 'error'),
     )
   }
 
