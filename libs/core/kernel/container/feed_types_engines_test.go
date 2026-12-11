@@ -9,11 +9,15 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-// The recordings the transcription plugin decodes, and recordings in formats it does not.
-var (
-	decodedRecordings   = []string{"talks/lecture.mp3", "talks/lecture.wav", "talks/lecture.flac"}
-	undecodedRecordings = []string{"talks/lecture.m4a", "talks/lecture.ogg", "talks/lecture.webm", "talks/lecture.mp4", "talks/lecture.mkv", "talks/lecture.mov"}
-)
+// listDecodedRecordings lists recordings in the formats the transcription plugin decodes.
+func listDecodedRecordings() []string {
+	return []string{"talks/lecture.mp3", "talks/lecture.wav", "talks/lecture.flac"}
+}
+
+// listUndecodedRecordings lists recordings in formats the transcription plugin does not decode.
+func listUndecodedRecordings() []string {
+	return []string{"talks/lecture.m4a", "talks/lecture.ogg", "talks/lecture.webm", "talks/lecture.mp4", "talks/lecture.mkv", "talks/lecture.mov"}
+}
 
 func TestOcrFeedTypes(t *testing.T) {
 	checkFeedTypes(t, "md.numen.engines.ocr", []domain.ContentType{pdfType, pngType}, []domain.ContentType{noteType, epubType, mp3Type, mp4Type})
@@ -21,21 +25,21 @@ func TestOcrFeedTypes(t *testing.T) {
 
 func TestTranscriptionFeedTypes(t *testing.T) {
 	table := contenttype.Open()
-	takes := getContentTypes(table, decodedRecordings)
-	ignores := append(getContentTypes(table, undecodedRecordings), noteType, pdfType, epubType, pngType)
+	takes := getContentTypes(table, listDecodedRecordings())
+	ignores := append(getContentTypes(table, listUndecodedRecordings()), noteType, pdfType, epubType, pngType)
 	checkFeedTypes(t, "md.numen.engines.transcription", takes, ignores)
 }
 
 func TestTranscriptionOffersTranscribeOnlyForTheFormatsItDecodes(t *testing.T) {
 	table := contenttype.Open()
 	condition := getTranscribeCondition(t)
-	for _, path := range decodedRecordings {
+	for _, path := range listDecodedRecordings() {
 		values := plugin.NewTargetValues(path, false, table.GetContentType(path)).Get()
 		if got := condition.Evaluate(values); got != when.True {
 			t.Errorf("Transcribe over %s is %v, want offered", path, got)
 		}
 	}
-	for _, path := range undecodedRecordings {
+	for _, path := range listUndecodedRecordings() {
 		values := plugin.NewTargetValues(path, false, table.GetContentType(path)).Get()
 		if got := condition.Evaluate(values); got != when.False {
 			t.Errorf("Transcribe over %s is %v, want not offered", path, got)
