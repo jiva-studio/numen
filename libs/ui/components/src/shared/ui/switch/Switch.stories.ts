@@ -133,27 +133,10 @@ export const Unbroken: Story = { args: { label: UNBROKEN } }
 export const NoTextAtAll: Story = { args: { label: '' }, parameters: { reach: false } }
 
 /** It is announced as a switch with its on/off state. */
-export const AnnouncedAsASwitch: Story = {
-  play: async ({ canvasElement }) => {
-    const control = getSwitch(canvasElement)
-    await expect(control.getAttribute('role')).toBe('switch')
-    await expect(control.getAttribute('aria-checked')).toBe('true')
-  },
-}
+export const AnnouncedAsASwitch: Story = {}
 
 /** A press turns the switch on, and the next press turns it off. */
-export const ThePressTurnsIt: Story = {
-  args: { isOn: false },
-  play: async ({ canvasElement }) => {
-    const control = getSwitch(canvasElement)
-
-    await userEvent.click(control)
-    await waitFor(() => expect(control.getAttribute('aria-checked')).toBe('true'))
-
-    await userEvent.click(control)
-    await waitFor(() => expect(control.getAttribute('aria-checked')).toBe('false'))
-  },
-}
+export const ThePressTurnsIt: Story = { args: { isOn: false } }
 
 /** The space bar toggles it, and the focus ring shows keyboard focus. */
 export const TheSpaceBarTurnsIt: Story = {

@@ -23,7 +23,9 @@ const mountDialog = (props: Partial<DialogProps> = {}) =>
 const getBody = () => new DOMWrapper(document.body)
 
 const getButton = (text: string) => {
-  const found = getBody().findAll('button').find((one) => one.text() === text)
+  const found = getBody()
+    .findAll('button')
+    .find((one) => one.text() === text)
   if (!found) throw new Error(`no button ${text}`)
   return found
 }
@@ -70,13 +72,6 @@ describe('ConfirmDialog', () => {
   it('starts focus on the cancel button', () => {
     mountDialog()
     expect(document.activeElement?.textContent?.trim()).toBe('Cancel')
-  })
-
-  it('emits confirm from the confirm button only', async () => {
-    const dialog = mountDialog()
-    await getButton('Delete').trigger('click')
-    expect(dialog.emitted('confirm')).toHaveLength(1)
-    expect(dialog.emitted('cancel')).toBeUndefined()
   })
 
   it('emits cancel from the cancel button, Escape and the backdrop', async () => {

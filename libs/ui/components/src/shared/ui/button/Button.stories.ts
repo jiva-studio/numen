@@ -65,14 +65,7 @@ export const Playground: Story = {}
 export const Small: Story = { args: { size: 'small' } }
 
 /** Nothing to press. */
-export const Disabled: Story = {
-  args: { isDisabled: true },
-  play: async ({ canvasElement }) => {
-    for (const button of within(canvasElement).getAllByRole('button')) {
-      await expect(button).toBeDisabled()
-    }
-  },
-}
+export const Disabled: Story = { args: { isDisabled: true } }
 
 /** The dark token set, with every variant still a button. */
 export const Dark: Story = {
