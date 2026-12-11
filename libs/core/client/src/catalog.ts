@@ -13,7 +13,14 @@ import {
   type CatalogRevocation as CatalogRevocationMessage,
   type CatalogAudit as CatalogAuditMessage,
 } from '@numen/protocol'
-import { asFailure, asValue, formatErrorMessage, type Failure, type Result } from '@numen/result'
+import {
+  asFailure,
+  asValue,
+  formatErrorCodeMessage,
+  formatErrorMessage,
+  type Failure,
+  type Result,
+} from '@numen/result'
 
 /** One plugin as the catalog knows it. */
 export type CatalogEntry = CatalogEntryMessage
@@ -79,7 +86,20 @@ interface EntryAnswer {
 }
 
 const readMatch = (answer: EntryAnswer): Result<CatalogMatch, CatalogFailure> => {
-  if (answer.error === ErrorCode.NOT_FOUND || answer.entry === undefined) {
+  if (answer.error === ErrorCode.NOT_FOUND) {
+    return asFailure({
+      error: 'notFound',
+      message: 'not found',
+      sourceErrors: answer.sourceErrors,
+    })
+  }
+  if (answer.error !== ErrorCode.UNSPECIFIED) {
+    return asFailure({
+      error: 'unavailable',
+      message: formatErrorCodeMessage(answer.error),
+    })
+  }
+  if (answer.entry === undefined) {
     return asFailure({
       error: 'notFound',
       message: 'not found',

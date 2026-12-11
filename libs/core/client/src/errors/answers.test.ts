@@ -69,6 +69,10 @@ describe('what an error is called', () => {
   it('has no error for an answer that carries none', () => {
     expect(findErrorCode({ error: NOTE_ERROR_CODE.UNSPECIFIED })).toBeNull()
   })
+
+  it('words an unmapped non-zero error code as unreadable', () => {
+    expect(findErrorCode({ error: 999 })).toBe('unreadable')
+  })
 })
 
 describe('what the codes of a file on a phone are called', () => {

@@ -110,9 +110,11 @@ const ERROR_CODE: Record<number, ErrorCode | null> = {
 } satisfies Record<ProtoErrorCode, ErrorCode | null>
 
 /** What one answer encountered as an error, and nothing where it succeeded. */
-export const findErrorCode = (from: { error?: number | undefined }): ErrorCode | null =>
-  // Stryker disable next-line ConditionalExpression: indexing ERROR_CODE by undefined yields undefined
-  (from.error !== undefined ? ERROR_CODE[from.error] : undefined) ?? null
+export const findErrorCode = (from: { error?: number | undefined }): ErrorCode | null => {
+  if (from.error === undefined || from.error === ProtoErrorCode.UNSPECIFIED) return null
+  const known = ERROR_CODE[from.error]
+  return known === undefined ? 'unreadable' : known
+}
 
 /** Whether the file an answer is about had moved past what the caller read. */
 export const isStaleAnswer = (from: { error?: number | undefined }): boolean =>

@@ -167,4 +167,25 @@ describe('createRemoteVaultClient', () => {
       error: { error: 'failed', message: 'boom' },
     })
   })
+
+  it('returns an unmapped error code as failed', async () => {
+    const unknownCode = 999 as ProtoErrorCode
+    const client = createRemoteVaultClient(
+      createCalls({
+        openRemoteVault: () =>
+          Promise.resolve(
+            create(OpenRemoteVaultResponseSchema, {
+              error: unknownCode,
+              detail: 'unexpected',
+              vaultId: 'v-9',
+            }),
+          ),
+      }),
+    )
+
+    expect(await client.openRemoteVault('r-1', '/docs/Notes')).toEqual({
+      ok: false,
+      error: { error: 'failed', message: 'unexpected' },
+    })
+  })
 })

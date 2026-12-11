@@ -12,7 +12,13 @@ import {
   type ProviderConnection,
   type ProviderConnectionType,
 } from '@numen/protocol'
-import { asFailure, asValue, type Failure, type Result } from '@numen/result'
+import {
+  asFailure,
+  asValue,
+  formatErrorCodeMessage,
+  type Failure,
+  type Result,
+} from '@numen/result'
 import { CONNECTION_FIELD_TYPE, type ConnectionFieldType } from '../vocabulary'
 
 /** A value a field of a connection holds. */
@@ -117,6 +123,7 @@ export type ConnectionErrorCode =
   | 'keyStoreFailed'
   | 'staleRevision'
   | 'providerUnavailable'
+  | 'failed'
 
 /** A served refusal with the reason the core gives. */
 export type ConnectionFailure = Failure<ConnectionErrorCode>
@@ -267,13 +274,15 @@ const readErrorCode = (code: ProtoErrorCode): ConnectionErrorCode | undefined =>
     case ProtoErrorCode.UNAVAILABLE:
       return 'providerUnavailable'
     default:
-      return undefined
+      return 'failed'
   }
 }
 
 const readFailure = (code: ProtoErrorCode, detail: string): ConnectionFailure | undefined => {
   const error = readErrorCode(code)
-  return error === undefined ? undefined : { error, message: detail }
+  return error === undefined
+    ? undefined
+    : { error, message: detail || formatErrorCodeMessage(code) }
 }
 
 const readAnswer = (answer: {

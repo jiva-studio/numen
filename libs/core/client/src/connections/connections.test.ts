@@ -480,4 +480,44 @@ describe('createConnectionClient', () => {
       error: { error: 'providerUnavailable', message: 'key rejected' },
     })
   })
+
+  it('reads an unmapped error code as a failure', async () => {
+    const unknownCode = 999 as ProtoErrorCode
+    const client = createConnectionClient(
+      createRpc({
+        createProviderConnection: () =>
+          Promise.resolve(
+            create(CreateProviderConnectionResponseSchema, {
+              error: unknownCode,
+              detail: 'unexpected',
+            }),
+          ),
+        deleteProviderConnection: () =>
+          Promise.resolve(
+            create(DeleteProviderConnectionResponseSchema, {
+              error: unknownCode,
+              detail: 'unexpected',
+            }),
+          ),
+        listRowOptions: () =>
+          Promise.resolve(
+            create(ListRowOptionsResponseSchema, { error: unknownCode, detail: 'unexpected' }),
+          ),
+      }),
+    )
+    const expected = { ok: false, error: { error: 'failed', message: 'unexpected' } }
+
+    expect(
+      await client.create({ typeId: 'a.b/x', name: '', fields: {}, secrets: {} }),
+    ).toStrictEqual(expected)
+    expect(await client.delete('c00000001')).toStrictEqual(expected)
+    expect(
+      await client.listRowOptions({
+        connectionId: 'c00000001',
+        field: 'model',
+        options: {},
+        operations: [],
+      }),
+    ).toStrictEqual(expected)
+  })
 })

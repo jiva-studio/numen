@@ -1,7 +1,7 @@
 /** What the key file store reports when the core refuses a call or a read fails. */
 import type { KeyFileFailure } from './lib/types'
 
-const FAILURE_TEXTS: Readonly<Record<KeyFileFailure['error'], string>> = {
+const FAILURE_TEXTS: Readonly<Partial<Record<KeyFileFailure['error'], string>>> = {
   wrongPassphrase: 'This passphrase does not open your keys. Try again.',
   emptyPassphrase: 'Enter a passphrase.',
   saveFailed: 'The choice could not be saved. Try again.',
@@ -10,5 +10,6 @@ const FAILURE_TEXTS: Readonly<Record<KeyFileFailure['error'], string>> = {
 
 export const KEY_FILE_WORDS = {
   loadFailed: 'Where your keys are kept could not be read.',
-  describeFailure: (failure: KeyFileFailure): string => FAILURE_TEXTS[failure.error],
+  describeFailure: (failure: KeyFileFailure): string =>
+    FAILURE_TEXTS[failure.error] ?? failure.message,
 }

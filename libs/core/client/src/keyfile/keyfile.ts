@@ -8,7 +8,13 @@ import {
   KeyFileMode as ProtoKeyFileMode,
   type KeyFileService,
 } from '@numen/protocol'
-import { asFailure, asValue, type Failure, type Result } from '@numen/result'
+import {
+  asFailure,
+  asValue,
+  formatErrorCodeMessage,
+  type Failure,
+  type Result,
+} from '@numen/result'
 
 /** How the file keeps the keys. */
 export type KeyFileMode = 'unset' | 'plaintext' | 'passphrase'
@@ -23,7 +29,8 @@ export interface KeyFileState {
 }
 
 /** Why a call of the key file was refused. */
-type KeyFileErrorCode = 'wrongPassphrase' | 'emptyPassphrase' | 'saveFailed' | 'invalidMode'
+type KeyFileErrorCode =
+  'wrongPassphrase' | 'emptyPassphrase' | 'saveFailed' | 'invalidMode' | 'failed'
 
 /** A served refusal with the reason the core gives. */
 export type KeyFileFailure = Failure<KeyFileErrorCode>
@@ -37,7 +44,10 @@ export type KeyFileRpc = Pick<
 /** The key file of this computer. */
 export interface KeyFileClient {
   getState(): Promise<KeyFileState>
-  choose(mode: 'plaintext' | 'passphrase', passphrase: string): Promise<Result<undefined, KeyFileFailure>>
+  choose(
+    mode: 'plaintext' | 'passphrase',
+    passphrase: string,
+  ): Promise<Result<undefined, KeyFileFailure>>
   unlock(passphrase: string): Promise<Result<undefined, KeyFileFailure>>
 }
 
@@ -63,11 +73,16 @@ const errorCodes: Partial<Record<ProtoErrorCode, KeyFileErrorCode>> = {
   [ProtoErrorCode.INVALID]: 'invalidMode',
 }
 
-const readErrorCode = (code: ProtoErrorCode): KeyFileErrorCode | undefined => errorCodes[code]
+const readErrorCode = (code: ProtoErrorCode): KeyFileErrorCode | undefined => {
+  if (code === ProtoErrorCode.UNSPECIFIED) return undefined
+  return errorCodes[code] ?? 'failed'
+}
 
 const readAnswer = (answer: { error: ProtoErrorCode }): Result<undefined, KeyFileFailure> => {
   const error = readErrorCode(answer.error)
-  return error === undefined ? asValue(undefined) : asFailure({ error, message: error })
+  return error === undefined
+    ? asValue(undefined)
+    : asFailure({ error, message: formatErrorCodeMessage(answer.error) })
 }
 
 /** The key file managed through a KeyFileService client. */
