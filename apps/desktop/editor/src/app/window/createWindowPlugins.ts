@@ -3,6 +3,7 @@
  * services a plugin is given, made without the host: the services reach the commands through the
  * port, which the palettes connect once they are made.
  */
+import { watch } from 'vue'
 import { createCommandTitleReader } from '@/entities/command'
 import { useDeclaredCommands } from '@/features/plugin-commands'
 import {
@@ -161,6 +162,12 @@ export function createWindowPlugins(deps: WindowPluginsDeps) {
       dialogs: dialogs.host,
     }),
   })
+  pluginHost.contextHost.events.onVaultChange('window', (event) => {
+    if (!event.paths?.length && !event.renamed?.length) {
+      services.files.clearProvider()
+    }
+  })
+  watch(rest.state.plugins, () => services.files.clearProvider(), { flush: 'sync' })
   vault.vaultChanges.subscribe((event) => {
     services.notes.clearRelatedNotes()
     pluginHost.notifyVaultChange(event)

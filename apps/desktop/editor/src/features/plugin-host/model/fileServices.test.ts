@@ -218,6 +218,67 @@ describe('the files kept on demand', () => {
     expect((await files.list(''))[0]?.provider).toBeUndefined()
   })
 
+  it('drop the cached provider once cleared, so a later listing with no absent file attaches none', async () => {
+    let entries: object[] = [absent, here]
+    const downloads = createDownloads({
+      fetchFile: async () => undefined,
+      getDownloadProgress: readUnknownProgress,
+    })
+    const files = createVaultFiles({
+      listFiles: async () => entries as never,
+      readTextFile: () => Promise.reject(new Error('a listing reads no text')),
+      writeTextFile: () => Promise.reject(new Error('a listing writes no text')),
+      downloads,
+      making: {} as never,
+      getTarget: () => target as never,
+      runCommand: vi.fn(),
+    })
+
+    expect((await files.list(''))[1]?.provider).toBe('p')
+
+    entries = [here]
+    files.clearProvider()
+
+    expect((await files.list(''))[0]?.provider).toBeUndefined()
+
+    entries = [absent, here]
+    expect((await files.list(''))[1]?.provider).toBe('p')
+  })
+
+  it('ignore an in-flight listing that finishes after the cached provider was cleared', async () => {
+    let finishFirst: (entries: object[]) => void = () => undefined
+    let callCount = 0
+    const downloads = createDownloads({
+      fetchFile: async () => undefined,
+      getDownloadProgress: readUnknownProgress,
+    })
+    const files = createVaultFiles({
+      listFiles: () => {
+        callCount += 1
+        if (callCount === 1) {
+          return new Promise((resolve) => {
+            finishFirst = resolve
+          }) as never
+        }
+        return Promise.resolve([here]) as never
+      },
+      readTextFile: () => Promise.reject(new Error('a listing reads no text')),
+      writeTextFile: () => Promise.reject(new Error('a listing writes no text')),
+      downloads,
+      making: {} as never,
+      getTarget: () => target as never,
+      runCommand: vi.fn(),
+    })
+
+    const pending = files.list('')
+    files.clearProvider()
+    finishFirst([absent, here])
+
+    const stale = await pending
+    expect(stale[1]?.provider).toBeUndefined()
+    expect((await files.list(''))[0]?.provider).toBeUndefined()
+  })
+
   it('list a download that is running as downloading, and tell the plugin when one starts or ends', async () => {
     let finish: () => void = () => undefined
     const downloads = createDownloads({
