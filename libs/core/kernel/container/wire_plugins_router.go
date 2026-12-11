@@ -79,7 +79,7 @@ func InitializePluginRoles(indexPath string, res *Resources, management *PluginM
 	processes.Failures.SetOnFailure(supervision.ReportPluginFailure(record))
 	processes.Failures.SetErrorHandler(windowlogs.ReportError(record, report, "Plugin host failure"))
 	management.ContentTypes.SetContentTypeTable(contenttype.Open())
-	processes.Dependencies.Replace(newDependencyRegistry(processes.Clock, processes.Services.Observe, processes.Services.GetRunMode(), ""))
+	processes.Dependencies.Replace(newDependencyRegistry(processes.clock, processes.Services.Observe, processes.Services.GetRunMode(), ""))
 	err := management.Discovery.Discover()
 	windowlogs.RecordError(record, "Plugin discovery failed", err)
 	return err
@@ -107,7 +107,7 @@ func newPluginCommands(config pluginport.WhenConfig, vaultDeps vaultwiring.Parts
 
 func openPluginWork(install pluginInstall, exec *PluginExecution, tasks *run.Tasks) *run.PluginWork {
 	work := run.NewPluginWork(&install.Endpoints.workLock, tasks, getPluginNames(exec.Runtime.Resolver))
-	install.Endpoints.Lender.Update(func(l *hostendpoint.Lent) { l.Work = work })
+	install.Endpoints.lender.Update(func(l *hostendpoint.Lent) { l.Work = work })
 	return work
 }
 

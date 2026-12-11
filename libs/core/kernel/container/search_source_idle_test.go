@@ -81,7 +81,7 @@ func openMeaningCore(t *testing.T, pluginDir, cacheRoot string, port int) meanin
 	if err := roles.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}
-	roles.Supervision.Storage.SetStorageRoots(cacheRoot, "")
+	container.SetStorageRoots(roles.Supervision, cacheRoot, "")
 	t.Cleanup(func() {
 		if err := roles.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), time.Millisecond); err != nil {
 			t.Error(err)

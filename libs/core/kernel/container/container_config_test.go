@@ -40,7 +40,7 @@ func isolateWithNoHome(t *testing.T) {
 func TestTheClockIsTheOneTheInstallationNamed(t *testing.T) {
 	named := time.Date(2020, 2, 3, 4, 5, 6, 0, time.UTC)
 	resources := NewResources()
-	resources.Now = testsupport.NewClockAt(named)
+	resources.now = testsupport.NewClockAt(named)
 	if got := GetClock(resources).Now(); !got.Equal(named) {
 		t.Errorf("the clock reads %v, and the installation named %v", got, named)
 	}
@@ -254,7 +254,7 @@ func TestEveryFolderOfTheMachineIsGivenAnIdentityAndATrash(t *testing.T) {
 func TestTheVaultWaitsOnTheClockTheInstallationNamed(t *testing.T) {
 	named := testsupport.NewClock()
 	resources := NewResources()
-	resources.Now = named
+	resources.now = named
 	quiet := vaultwiring.OpenAccess(vaultwiring.Locations{}, GetClock(resources), resources.vault.locks, resources.vault.watches, nil).Clock.StartTimer(indexing.QuietPeriod)
 	named.Advance(indexing.QuietPeriod)
 	select {

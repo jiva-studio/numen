@@ -2,6 +2,7 @@ package container
 
 import (
 	"context"
+	"errors"
 	"io"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
@@ -60,11 +61,11 @@ func connectWindow(
 	exec.Runtime.pluginBinding.SetVaultPath(state.GetCurrentVault().Path)
 	hooks := pluginVaultHooks{WriteWake: access.WriteWake, ReportListed: state.ReportFilesListed, Notes: &access.Notes}
 	if err := installPluginVault(install, vaultDeps, startup.Ports, startup.DB, state.GetShownVault, hooks); err != nil {
-		return nil, err
+		return nil, errors.Join(err, opened.Installation.Close())
 	}
-	install.Endpoints.Lender.Update(func(l *hostendpoint.Lent) { l.VaultList = access.Vaults })
-	vaultwiring.SetPluginTexts(install.Endpoints.Lender, vaultDeps.TextVersions)
-	windowwiring.ShareEditorWindow(startup.DB, opened, access.ShowTab, install.Endpoints.Lender, vaultDeps)
+	install.Endpoints.lender.Update(func(l *hostendpoint.Lent) { l.VaultList = access.Vaults })
+	vaultwiring.SetPluginTexts(install.Endpoints.lender, vaultDeps.TextVersions)
+	windowwiring.ShareEditorWindow(startup.DB, opened, access.ShowTab, install.Endpoints.lender, vaultDeps)
 	exec.Watch.KeepAll(ctx)
 	return opened.Installation, nil
 }

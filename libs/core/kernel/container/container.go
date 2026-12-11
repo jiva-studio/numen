@@ -77,8 +77,8 @@ type Resources struct {
 	KeyFile       keyfileusecase.File
 	Stores        identity.Stores
 	ErrorHandler  window.ErrorHandler
-	Now           vaultwiring.Clock
-	Chunks        *sourcebridge.ChunkTokens
+	now           vaultwiring.Clock
+	chunks        *sourcebridge.ChunkTokens
 	TextReaders   textport.Readers
 
 	vault         sharedVault
@@ -109,7 +109,7 @@ func GetIdentityProgress(res *Resources) *identity.Progress { return res.Stores.
 func NewResources() *Resources {
 	gate := identity.NewCreateGate()
 	return &Resources{
-		Chunks:        &sourcebridge.ChunkTokens{},
+		chunks:        &sourcebridge.ChunkTokens{},
 		vault:         sharedVault{locks: vaultwriter.NewLocks(), watches: vaultwatch.NewHub()},
 		settingFiles:  settingsadapter.NewFiles(),
 		settingEvents: settingevents.New(),
@@ -167,8 +167,8 @@ func getRunningExecution(exec *PluginExecution, safeMode bool) *PluginExecution 
 
 // GetClock returns the clock every use case assembled here is handed.
 func GetClock(res *Resources) vaultwiring.Clock {
-	if res.Now != nil {
-		return res.Now
+	if res.now != nil {
+		return res.now
 	}
 	return clock.System{}
 }
@@ -195,11 +195,11 @@ func createSettingsWiring(c Config, exec *PluginExecution, prefs *PluginPreferen
 		SettingEvents:   res.settingEvents,
 		PluginChanges:   &res.subscriptions.Changes,
 		Infos:           runtime.Listing,
-		Declarations:    prefs.Configuration.pluginSettingDeclarer,
-		ConnectionTypes: prefs.Views.Types,
-		PluginInfos:     prefs.Views.Infos,
-		Checks:          prefs.Views.Checks,
-		Detection:       prefs.Detection,
+		Declarations:    prefs.configuration.pluginSettingDeclarer,
+		ConnectionTypes: prefs.views.Types,
+		PluginInfos:     prefs.views.Infos,
+		Checks:          prefs.views.Checks,
+		Detection:       prefs.detection,
 		HandleError:     getErrorHandler(c.IndexPath, res),
 	}
 }
@@ -211,7 +211,7 @@ func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences,
 	base := vaultwiring.OpenAccess(getVaultLocations(c.Paths), GetClock(res), res.vault.locks, res.vault.watches, texts)
 	base.Readers, base.AbsentFiles = vaultabsent.Wrap(base.Readers, res.absentFiles, exec.Runtime.Resolver.CanServe), res.absentFiles
 	plan := vaultwiring.IndexPlan{
-		ChunkPolicy:        vaultwiring.ChunkPolicy{Chunks: res.Chunks, Profiles: exec.Runtime.Resolver},
+		ChunkPolicy:        vaultwiring.ChunkPolicy{Chunks: res.chunks, Profiles: exec.Runtime.Resolver},
 		ShouldRebuildIndex: c.ShouldRebuildIndex,
 		VaultReaders:       base.Readers, Writers: base.Writers, TextReaders: vaultwiring.GetTextReaders(res.TextReaders, texts), HandleError: settings.HandleError,
 	}
@@ -242,8 +242,8 @@ func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEnd
 	binding := sourcebridge.Binding{
 		Activator:    runtime.Starter,
 		Plugins:      sourcebridge.PluginAccess{CapabilityResolver: runtime.Resolver, ConfigWatcher: runtime.ConfigWatcher},
-		Descriptions: getPluginEndpoints(endpoints).SourceDescriptions,
-		Chunks:       res.Chunks,
+		Descriptions: getPluginEndpoints(endpoints).sourceDescriptions,
+		Chunks:       res.chunks,
 	}
 	follow := pluginhealth.NewFollowSearchSource(pluginhealth.NewReportSearchSource(exec.Health))
 	return sourcehealth.NewOpener(binding.OpenSource, follow).OpenSource
@@ -252,7 +252,7 @@ func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEnd
 func newPluginInstall(c Config, prefs *PluginPreferences, endpoints *PluginEndpoints, res *Resources) pluginInstall {
 	prefs = getPluginPreferences(prefs)
 	return pluginInstall{
-		Licenses: prefs.Views.Declarations, Configuration: prefs.Configuration, OperationTitles: prefs.Views.Operations,
+		Licenses: prefs.views.Declarations, Configuration: prefs.configuration, OperationTitles: prefs.views.Operations,
 		PluginCachePath: c.PluginCachePath,
 		ServiceDir:      c.ServiceDir,
 		SafeMode:        c.SafeMode,

@@ -32,12 +32,12 @@ func newAbsentExecution(reason plugindomain.UnavailableReason, cause error) *Plu
 func newAbsentPreferences() *PluginPreferences {
 	settings := absent.Settings{}
 	return &PluginPreferences{
-		Configuration: pluginConfiguration{
+		configuration: pluginConfiguration{
 			pluginSettingDeclarer: settings, configRefresher: settings, PluginConfig: settings,
 			PluginSettings: settings,
 		},
 		ApplySetting: func(context.Context, string, string, any) error { return nil },
-		Views:        pluginViews{Follow: func(settingsusecase.ChangeSubscriber) settingsusecase.ChangeSubscriber { return nil }},
+		views:        pluginViews{Follow: func(settingsusecase.ChangeSubscriber) settingsusecase.ChangeSubscriber { return nil }},
 		SetStorage:   func(string, string) {},
 		SetRunMode:   func(string) {},
 	}
@@ -45,5 +45,5 @@ func newAbsentPreferences() *PluginPreferences {
 
 func newAbsentEndpoints() *PluginEndpoints {
 	lender := hostendpoint.NewLender()
-	return &PluginEndpoints{Endpoint: hostendpoint.NewServices(lender.Get), Lender: lender}
+	return &PluginEndpoints{Endpoint: hostendpoint.NewServices(lender.Get), lender: lender}
 }
