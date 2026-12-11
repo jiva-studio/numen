@@ -14,7 +14,6 @@ import (
 	pluginentries "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
-	pluginadapter "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
@@ -56,7 +55,7 @@ func (c countingReader) StatFile(ctx context.Context, path string) (domain.FileS
 
 // countingHeads counts the questions put to the index.
 type countingHeads struct {
-	heads pluginadapter.TabKindHeads
+	heads file.TabKindHeads
 	calls atomic.Int64
 }
 
@@ -178,8 +177,8 @@ func (w tabKindWorld) fromFiles(t *testing.T, paths []string) map[string]string 
 	return w.choose.ChooseMany(w.kinds.ListTabKinds(), contentTypes, nil, heads)
 }
 
-func (w tabKindWorld) newTabKinds() *pluginadapter.TabKinds {
-	return pluginadapter.NewTabKinds(w.heads, w.choose, w.kinds, markdownTypes{}, nil)
+func (w tabKindWorld) newTabKinds() *file.ListTabKinds {
+	return file.NewListTabKinds(w.heads, w.choose, w.kinds, markdownTypes{}, nil)
 }
 
 func (w tabKindWorld) listTabKinds(t *testing.T, paths []string) map[string]string {
@@ -305,14 +304,14 @@ func TestPropertyConditionsUseTheIndexedProperties(t *testing.T) {
 func TestListTabKinds_HandlesEmptyInputsAndPropagatesHeadErrors(t *testing.T) {
 	w := newTabKindWorld(t, getTabKindNotes())
 
-	if kinds, err := pluginadapter.NewTabKinds(nil, w.choose, w.kinds, markdownTypes{}, nil).ListTabKinds(t.Context(), w.vault, []string{"deck.md"}); err != nil || len(kinds) != 0 {
+	if kinds, err := file.NewListTabKinds(nil, w.choose, w.kinds, markdownTypes{}, nil).ListTabKinds(t.Context(), w.vault, []string{"deck.md"}); err != nil || len(kinds) != 0 {
 		t.Fatalf("nil heads = %v, %v", kinds, err)
 	}
 	if kinds, err := w.newTabKinds().ListTabKinds(t.Context(), w.vault, nil); err != nil || len(kinds) != 0 {
 		t.Fatalf("nil paths = %v, %v", kinds, err)
 	}
 	boom := errors.New("boom")
-	if _, err := pluginadapter.NewTabKinds(failingHeads{err: boom}, w.choose, w.kinds, markdownTypes{}, nil).ListTabKinds(t.Context(), w.vault, []string{"deck.md"}); !errors.Is(err, boom) {
+	if _, err := file.NewListTabKinds(failingHeads{err: boom}, w.choose, w.kinds, markdownTypes{}, nil).ListTabKinds(t.Context(), w.vault, []string{"deck.md"}); !errors.Is(err, boom) {
 		t.Fatalf("error = %v, want boom", err)
 	}
 }
@@ -323,7 +322,7 @@ func TestListTabKinds_ReadsWhenConfigOnlyWhenAConditionUsesConfig(t *testing.T) 
 		config: map[string]any{"org": map[string]any{"example": map[string]any{"viewer": map[string]any{"isOn": true}}}},
 	}
 
-	if _, err := pluginadapter.NewTabKinds(w.heads, w.choose, w.kinds, markdownTypes{}, cfg).ListTabKinds(t.Context(), w.vault, []string{"talk.md"}); err != nil {
+	if _, err := file.NewListTabKinds(w.heads, w.choose, w.kinds, markdownTypes{}, cfg).ListTabKinds(t.Context(), w.vault, []string{"talk.md"}); err != nil {
 		t.Fatal(err)
 	}
 	if cfg.calls.Load() != 0 {
@@ -333,7 +332,7 @@ func TestListTabKinds_ReadsWhenConfigOnlyWhenAConditionUsesConfig(t *testing.T) 
 	withConfig := shipped{
 		{PluginID: "org.example.viewer", TabKind: manifest.TabKind{Kind: "media", Title: "Media", When: "target.isNote && config.org.example.viewer.isOn == true", Rank: domain.RankDefault}},
 	}
-	got, err := pluginadapter.NewTabKinds(w.heads, w.choose, withConfig, markdownTypes{}, cfg).ListTabKinds(t.Context(), w.vault, []string{"talk.md"})
+	got, err := file.NewListTabKinds(w.heads, w.choose, withConfig, markdownTypes{}, cfg).ListTabKinds(t.Context(), w.vault, []string{"talk.md"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,7 +8,6 @@ import (
 	pluginentries "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
-	pluginadapter "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
@@ -32,7 +31,7 @@ func BenchmarkTabKinds(b *testing.B) {
 	}
 	choose := pluginentries.NewTabKindChoice()
 	kinds := getShippedKinds()
-	fromIndex := pluginadapter.NewTabKinds(db.NoteQueries(), choose, kinds, markdownTypes{}, nil)
+	fromIndex := file.NewListTabKinds(db.NoteQueries(), choose, kinds, markdownTypes{}, nil)
 	fromFiles := file.NewListFileKinds(file.NewGetFileKinds(vaultreader.Readers{}, db.NoteQueries()), choose, kinds, markdownTypes{}, nil)
 
 	for _, size := range []int{13, 50} {

@@ -92,3 +92,30 @@ func TestChooseMany_ReadsConfigWhenGiven(t *testing.T) {
 		t.Errorf("with config on: kind = %q, want media", got["talk.md"])
 	}
 }
+
+func TestListTabKinds_ExcludesConflictingPlugins(t *testing.T) {
+	first := manifest.DiscoveredPlugin{
+		Manifest: manifest.Manifest{
+			ID: "org.example.first",
+			Contributes: manifest.Contributes{
+				TabKinds: []manifest.TabKind{{Kind: "deck", When: "target.isNote", Rank: domain.RankDefault}},
+			},
+		},
+	}
+	conflicting := manifest.DiscoveredPlugin{
+		Manifest: manifest.Manifest{
+			ID: "org.example.conflict",
+			Contributes: manifest.Contributes{
+				TabKinds: []manifest.TabKind{
+					{Kind: "deck", When: "target.isNote", Rank: domain.RankDefault},
+					{Kind: "extra", When: "target.isNote", Rank: domain.RankDefault},
+				},
+			},
+		},
+	}
+
+	got := plugin.ListTabKinds([]manifest.DiscoveredPlugin{first, conflicting})
+	if len(got) != 1 || got[0].PluginID != "org.example.first" || got[0].TabKind.Kind != "deck" {
+		t.Fatalf("ListTabKinds() = %+v, want only org.example.first deck", got)
+	}
+}

@@ -70,22 +70,21 @@ func (m Manifests) ListCommands() []plugindomain.CommandEntry {
 // tab kind, a reader or a type of dropped data an earlier plugin already declares is left out whole.
 // No plugin is started.
 func (m Manifests) ListTabKinds() []plugindomain.TabKindEntry {
-	var found []plugindomain.TabKindEntry
-	for _, plugin := range m.listUncontestedPlugins() {
-		for _, kind := range plugin.Manifest.Contributes.TabKinds {
-			found = append(found, plugindomain.TabKindEntry{PluginID: plugin.Manifest.ID, TabKind: kind})
-		}
-	}
-	return found
+	return plugindomain.ListTabKinds(m.listEnabledPlugins())
 }
 
-func (m Manifests) listUncontestedPlugins() []manifest.DiscoveredPlugin {
+func (m Manifests) listEnabledPlugins() []manifest.DiscoveredPlugin {
 	var enabled []manifest.DiscoveredPlugin
 	for _, info := range m.host.GetPluginInfos() {
 		if plugin, isEnabled := m.host.GetPlugin(info.ID); isEnabled {
 			enabled = append(enabled, plugin)
 		}
 	}
+	return enabled
+}
+
+func (m Manifests) listUncontestedPlugins() []manifest.DiscoveredPlugin {
+	enabled := m.listEnabledPlugins()
 	conflicting := map[string]bool{}
 	for _, conflict := range manifest.ListContributionConflicts(enabled, manifest.CoreClaims{}) {
 		conflicting[conflict.PluginID] = true

@@ -17,6 +17,37 @@ type PluginTabKinds interface {
 	ListTabKinds() []plugin.TabKindEntry
 }
 
+// TabKindHeads reads the indexed type and frontmatter of notes without touching files on disk.
+type TabKindHeads interface {
+	GetHeads(ctx context.Context, vaultID domain.VaultID, paths []string) (map[string]frontmatter.Head, error)
+}
+
+type tabKindResolver struct {
+	choice  *plugin.TabKindChoice
+	entries PluginTabKinds
+	types   contenttypeport.ContentTypeTable
+	config  pluginport.WhenConfig
+}
+
+func (r tabKindResolver) choose(heads map[string]frontmatter.Head) map[string]string {
+	if len(heads) == 0 {
+		return map[string]string{}
+	}
+	kinds := r.entries.ListTabKinds()
+	if len(kinds) == 0 {
+		return map[string]string{}
+	}
+	contentTypes := make(map[string]domain.ContentType, len(heads))
+	for path := range heads {
+		contentTypes[path] = r.types.GetContentType(path)
+	}
+	var config map[string]any
+	if r.config != nil && r.choice.HasConfigCondition(kinds) {
+		config = r.config.GetWhenConfig()
+	}
+	return r.choice.ChooseMany(kinds, contentTypes, config, heads)
+}
+
 // FolderContents is what a folder holds and the kind of tab each of its notes opens in.
 type FolderContents struct {
 	Folder
@@ -51,13 +82,42 @@ func (u *ListFolder) Execute(ctx context.Context, v domain.Vault, path string) (
 	return FolderContents{Folder: folder, TabKinds: kinds}, nil
 }
 
+// ListTabKinds finds the kind of tab each note at the given paths opens in, from indexed heads.
+type ListTabKinds struct {
+	heads    TabKindHeads
+	resolver tabKindResolver
+}
+
+// NewListTabKinds creates a use case that chooses tab kinds from indexed note heads.
+func NewListTabKinds(
+	heads TabKindHeads,
+	choice *plugin.TabKindChoice,
+	entries PluginTabKinds,
+	types contenttypeport.ContentTypeTable,
+	config pluginport.WhenConfig,
+) *ListTabKinds {
+	return &ListTabKinds{
+		heads:    heads,
+		resolver: tabKindResolver{choice: choice, entries: entries, types: types, config: config},
+	}
+}
+
+// ListTabKinds answers by path, leaving out any path with no tab kind or no indexed note.
+func (u *ListTabKinds) ListTabKinds(ctx context.Context, v domain.Vault, paths []string) (map[string]string, error) {
+	if len(paths) == 0 || u.heads == nil {
+		return map[string]string{}, nil
+	}
+	heads, err := u.heads.GetHeads(ctx, v.ID, paths)
+	if err != nil {
+		return nil, err
+	}
+	return u.resolver.choose(heads), nil
+}
+
 // ListFileKinds lists what the vault holds at some paths with the kind of tab each note opens in.
 type ListFileKinds struct {
-	kinds   *GetFileKinds
-	choice  *plugin.TabKindChoice
-	entries PluginTabKinds
-	types   contenttypeport.ContentTypeTable
-	config  pluginport.WhenConfig
+	kinds    *GetFileKinds
+	resolver tabKindResolver
 }
 
 // NewListFileKinds creates a use case that lists file kinds and chooses their tab kinds.
@@ -69,11 +129,8 @@ func NewListFileKinds(
 	config pluginport.WhenConfig,
 ) *ListFileKinds {
 	return &ListFileKinds{
-		kinds:   kinds,
-		choice:  choice,
-		entries: entries,
-		types:   types,
-		config:  config,
+		kinds:    kinds,
+		resolver: tabKindResolver{choice: choice, entries: entries, types: types, config: config},
 	}
 }
 
@@ -87,24 +144,5 @@ func (u *ListFileKinds) Execute(ctx context.Context, v domain.Vault, paths []str
 	for path, properties := range folder.Properties {
 		heads[path] = frontmatter.Head{Type: folder.Types[path], Values: properties}
 	}
-	return FolderContents{Folder: folder, TabKinds: u.choose(heads)}, nil
-}
-
-func (u *ListFileKinds) choose(heads map[string]frontmatter.Head) map[string]string {
-	if len(heads) == 0 {
-		return map[string]string{}
-	}
-	kinds := u.entries.ListTabKinds()
-	if len(kinds) == 0 {
-		return map[string]string{}
-	}
-	contentTypes := make(map[string]domain.ContentType, len(heads))
-	for path := range heads {
-		contentTypes[path] = u.types.GetContentType(path)
-	}
-	var config map[string]any
-	if u.config != nil && u.choice.HasConfigCondition(kinds) {
-		config = u.config.GetWhenConfig()
-	}
-	return u.choice.ChooseMany(kinds, contentTypes, config, heads)
+	return FolderContents{Folder: folder, TabKinds: u.resolver.choose(heads)}, nil
 }
