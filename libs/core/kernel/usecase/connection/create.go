@@ -33,21 +33,21 @@ func (u *Create) Execute(ctx context.Context, request CreateRequest) (Entry, err
 	if err != nil {
 		return Entry{}, err
 	}
-	fields, err := normalizeFields(declared.Declaration, request.Fields)
+	fields, err := connection.NormalizeFields(declared.Declaration, request.Fields)
 	if err != nil {
 		return Entry{}, err
 	}
-	if err := checkSecretKeys(declared.Declaration, request.Secrets); err != nil {
+	if err := connection.CheckSecretKeys(declared.Declaration, request.Secrets); err != nil {
 		return Entry{}, err
 	}
-	if err := checkRequiredFields(declared.Declaration, fields, request.Secrets); err != nil {
+	if err := connection.CheckRequiredFields(declared.Declaration, fields, request.Secrets); err != nil {
 		return Entry{}, err
 	}
-	name, err := normalizeName(request.Name)
+	name, err := connection.NormalizeName(request.Name)
 	if err != nil {
 		return Entry{}, err
 	}
-	hasKey := slices.ContainsFunc(getSecretKeys(declared.Declaration), func(key string) bool { return request.Secrets[key] != "" })
+	hasKey := slices.ContainsFunc(connection.GetSecretKeys(declared.Declaration), func(key string) bool { return request.Secrets[key] != "" })
 	if err := checkAddress(declared.Declaration, fields, hasKey); err != nil {
 		return Entry{}, err
 	}
@@ -72,7 +72,7 @@ func (u *Create) Execute(ctx context.Context, request CreateRequest) (Entry, err
 }
 
 func (u *Create) store(ctx context.Context, declared connection.Type, created connection.Connection, secrets map[string]string) error {
-	fingerprint := keyentry.GetFingerprint(created.TypeID, getAddress(declared.Declaration, created.Fields))
+	fingerprint := keyentry.GetFingerprint(created.TypeID, connection.GetAddress(declared.Declaration, created.Fields))
 	var written []string
 	rollback := func(cause error) error {
 		var failures []error
@@ -81,7 +81,7 @@ func (u *Create) store(ctx context.Context, declared connection.Type, created co
 		}
 		return errors.Join(append([]error{cause}, failures...)...)
 	}
-	for _, key := range getSecretKeys(declared.Declaration) {
+	for _, key := range connection.GetSecretKeys(declared.Declaration) {
 		if secrets[key] == "" {
 			continue
 		}

@@ -38,7 +38,7 @@ func (u *Resolve) Execute(connectionID string) (connection.Resolution, error) {
 		Declaration:      found.Declaration,
 		Fields:           formatFields(found.Declaration, one.Fields),
 		ParallelRequests: getParallelRequests(found.Declaration, one.Fields),
-		Fingerprint:      keyentry.GetFingerprint(one.TypeID, getAddress(found.Declaration, one.Fields)),
+		Fingerprint:      keyentry.GetFingerprint(one.TypeID, connection.GetAddress(found.Declaration, one.Fields)),
 	}, nil
 }
 
@@ -60,7 +60,7 @@ func formatFields(declared manifest.ConnectionType, stored map[string]any) map[s
 }
 
 func formatValue(value any) string {
-	if number, isNumber := readFloat(value); isNumber {
+	if number, isNumber := connection.ReadFloat(value); isNumber {
 		return strconv.FormatFloat(number, 'f', -1, 64)
 	}
 	if text, isText := value.(string); isText {
@@ -117,7 +117,7 @@ func getParallelRequests(declared manifest.ConnectionType, stored map[string]any
 }
 
 func readLimit(value any) (int, bool) {
-	number, isNumber := readFloat(value)
+	number, isNumber := connection.ReadFloat(value)
 	if !isNumber || number < 1 || number != math.Trunc(number) {
 		return 0, false
 	}

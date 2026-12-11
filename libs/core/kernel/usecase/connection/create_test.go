@@ -93,7 +93,7 @@ func TestCreateRefusesANameOfTheWrongShape(t *testing.T) {
 	_, err := f.connection.Create.Execute(t.Context(), connection.CreateRequest{
 		TypeID: openRouterID, Name: strings.Repeat("n", 65), Secrets: map[string]string{"apiKey": "k"},
 	})
-	if !errors.Is(err, connection.ErrInvalidField) {
+	if !errors.Is(err, connectiondomain.ErrInvalidField) {
 		t.Errorf("err = %v, want ErrInvalidField", err)
 	}
 }
@@ -121,7 +121,7 @@ func TestCreateRejectsInvalidFieldValues(t *testing.T) {
 	for name, request := range cases {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
-			if _, err := f.connection.Create.Execute(t.Context(), request); !errors.Is(err, connection.ErrInvalidField) {
+			if _, err := f.connection.Create.Execute(t.Context(), request); !errors.Is(err, connectiondomain.ErrInvalidField) {
 				t.Errorf("err = %v, want ErrInvalidField", err)
 			}
 			if len(f.keys.listNames()) != 0 {
@@ -139,7 +139,7 @@ func TestCreateRequiresEveryRequiredField(t *testing.T) {
 		"no address":    {TypeID: compatibleID},
 		"a blank value": {TypeID: compatibleID, Fields: map[string]any{"baseUrl": ""}},
 	} {
-		if _, err := f.connection.Create.Execute(t.Context(), request); !errors.Is(err, connection.ErrInvalidField) {
+		if _, err := f.connection.Create.Execute(t.Context(), request); !errors.Is(err, connectiondomain.ErrInvalidField) {
 			t.Errorf("%s: err = %v, want ErrInvalidField", name, err)
 		}
 	}

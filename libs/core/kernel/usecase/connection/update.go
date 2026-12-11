@@ -127,14 +127,14 @@ func (p secretPlan) touched() []string {
 func (u *Update) plan(
 	ctx context.Context, declared connection.Type, current connection.Connection, request UpdateRequest,
 ) (connection.Connection, secretPlan, error) {
-	edited, err := normalizeFields(declared.Declaration, request.Fields)
+	edited, err := connection.NormalizeFields(declared.Declaration, request.Fields)
 	if err != nil {
 		return connection.Connection{}, secretPlan{}, err
 	}
-	if err := checkSecretKeys(declared.Declaration, request.Secrets); err != nil {
+	if err := connection.CheckSecretKeys(declared.Declaration, request.Secrets); err != nil {
 		return connection.Connection{}, secretPlan{}, err
 	}
-	name, err := normalizeName(request.Name)
+	name, err := connection.NormalizeName(request.Name)
 	if err != nil {
 		return connection.Connection{}, secretPlan{}, err
 	}
@@ -159,12 +159,12 @@ func (u *Update) plan(
 func (u *Update) planSecrets(
 	ctx context.Context, declared connection.Type, current, updated connection.Connection, requested map[string]string,
 ) (secretPlan, bool, error) {
-	oldAddress := getAddress(declared.Declaration, current.Fields)
-	newAddress := getAddress(declared.Declaration, updated.Fields)
+	oldAddress := connection.GetAddress(declared.Declaration, current.Fields)
+	newAddress := connection.GetAddress(declared.Declaration, updated.Fields)
 	plan := secretPlan{fingerprint: keyentry.GetFingerprint(current.TypeID, newAddress), store: map[string]string{}}
 	oldFingerprint := keyentry.GetFingerprint(current.TypeID, oldAddress)
 	hasKey := false
-	for _, key := range getSecretKeys(declared.Declaration) {
+	for _, key := range connection.GetSecretKeys(declared.Declaration) {
 		value, isNamed := requested[key]
 		isKept := false
 		if !isNamed && oldAddress == newAddress {

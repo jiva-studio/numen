@@ -186,7 +186,7 @@ func (h *Handler) ListRowOptions(
 
 func getDetail(err error) string {
 	return rpcerror.GetErrorDetail(err,
-		connection.ErrNotFound, connections.ErrNameTaken, connections.ErrInvalidField,
+		connection.ErrNotFound, connections.ErrNameTaken, connection.ErrInvalidField,
 		connection.ErrTypeUnavailable, connection.ErrKeyStore, connection.ErrStaleRevision,
 		connections.ErrProviderUnavailable, connections.ErrNoOptions,
 	)
@@ -198,7 +198,7 @@ func getErrorCode(err error) (v1.ErrorCode, bool) {
 		return v1.ErrorCode_ERROR_CODE_NOT_FOUND, true
 	case errors.Is(err, connections.ErrNameTaken):
 		return v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS, true
-	case errors.Is(err, connections.ErrInvalidField):
+	case errors.Is(err, connection.ErrInvalidField):
 		return v1.ErrorCode_ERROR_CODE_INVALID, true
 	case errors.Is(err, connection.ErrTypeUnavailable):
 		return v1.ErrorCode_ERROR_CODE_TYPE_UNAVAILABLE, true

@@ -49,15 +49,6 @@ type Snapshot struct {
 	Version uint64
 }
 
-// StoredSettings is the content of the settings file.
-type StoredSettings interface {
-	// GetValue returns the value in force at a path: the stored value, else the default its owner
-	// declares. The first element of the path is the owner.
-	GetValue(path ...string) (any, bool)
-	// GetConnectionsJSON is the connections section as JSON, and empty where the file holds no connection.
-	GetConnectionsJSON() (string, error)
-}
-
 // IsAppOwner reports whether owner is the shell and not a plugin.
 func IsAppOwner(owner string) bool { return owner == AppOwner }
 

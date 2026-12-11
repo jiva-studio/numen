@@ -9,6 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
@@ -35,11 +36,11 @@ type memoryFile struct {
 	readFailure error
 }
 
-func (f *memoryFile) ReadChecked() (settingsdomain.StoredSettings, error) {
+func (f *memoryFile) ReadChecked() (settings.StoredSettings, error) {
 	return f.current, f.failure
 }
 
-func (f *memoryFile) ReadUnchecked() (settingsdomain.StoredSettings, error) {
+func (f *memoryFile) ReadUnchecked() (settings.StoredSettings, error) {
 	return f.current, f.failure
 }
 
@@ -59,7 +60,7 @@ func (f *memoryFile) WriteJSON(entries []settingsdomain.Setting) (string, uint64
 	return "{}", 0, nil
 }
 
-func (f *memoryFile) GetDefaults() settingsdomain.StoredSettings {
+func (f *memoryFile) GetDefaults() settings.StoredSettings {
 	return stored{values: map[string]any{}}
 }
 

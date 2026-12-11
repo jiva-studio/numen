@@ -1,6 +1,8 @@
 package license
 
 import (
+	"time"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/license"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
@@ -43,8 +45,8 @@ func writeLicense(info license.Info) *v1.LicenseInfo {
 		KeyHint:        info.KeyHint,
 		ActiveProvider: info.ActiveProvider,
 		InstanceName:   info.InstanceName,
-		ExpiresUnixMs:  parseUnixMs(info.ExpiresAt),
-		VerifiedUnixMs: parseUnixMs(info.VerifiedAt),
+		ExpiresUnixMs:  formatUnixMs(info.ExpiresAt),
+		VerifiedUnixMs: formatUnixMs(info.VerifiedAt),
 	}
 }
 
@@ -62,10 +64,9 @@ func writeStatus(status license.Status) v1.LicenseStatus {
 	return v1.LicenseStatus_LICENSE_STATUS_INACTIVE
 }
 
-func parseUnixMs(raw string) int64 {
-	parsed, ok := license.ParseTime(raw)
-	if !ok {
+func formatUnixMs(t time.Time) int64 {
+	if t.IsZero() {
 		return 0
 	}
-	return parsed.UnixMilli()
+	return t.UTC().UnixMilli()
 }

@@ -2,6 +2,7 @@ package licensing_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/license"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/licensing"
@@ -17,9 +18,9 @@ func TestEnvelopeRoundTrip(t *testing.T) {
 		InstanceName:       "workstation",
 		MachineFingerprint: "fp-1",
 		Status:             license.StatusActive,
-		ExpiresAt:          "2027-01-02T03:04:05Z",
-		VerifiedAt:         "2026-12-01T00:00:00Z",
-		LastSeenAt:         "2026-12-02T00:00:00Z",
+		ExpiresAt:          time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC),
+		VerifiedAt:         time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+		LastSeenAt:         time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC),
 	}
 	var codec licensing.EnvelopeCodec
 	encoded, err := codec.EncodeEnvelope(env)

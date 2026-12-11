@@ -71,9 +71,9 @@ func TestEvaluateEnvelopeEnforcesMachineFingerprintClockAndGrace(t *testing.T) {
 		InstanceName:       "akd-laptop",
 		MachineFingerprint: "fp-current",
 		Status:             license.StatusActive,
-		VerifiedAt:         license.FormatTime(baseTime),
-		LastSeenAt:         license.FormatTime(baseTime),
-		ExpiresAt:          license.FormatTime(baseTime.Add(15 * 24 * time.Hour)),
+		VerifiedAt:         baseTime,
+		LastSeenAt:         baseTime,
+		ExpiresAt:          baseTime.Add(15 * 24 * time.Hour),
 	}
 
 	// 1. Fresh evaluation on the same machine.
@@ -81,7 +81,7 @@ func TestEvaluateEnvelopeEnforcesMachineFingerprintClockAndGrace(t *testing.T) {
 	if !eval.IsActive || !eval.HasKey || eval.Status != license.StatusActive || eval.NeedsValidation {
 		t.Fatalf("fresh evaluation = %+v", eval)
 	}
-	if !eval.EnvelopeChanged || eval.UpdatedEnvelope.LastSeenAt != license.FormatTime(baseTime.Add(30*time.Minute)) {
+	if !eval.EnvelopeChanged || !eval.UpdatedEnvelope.LastSeenAt.Equal(baseTime.Add(30*time.Minute)) {
 		t.Fatalf("expected LastSeenAt to advance: %+v", eval)
 	}
 
@@ -99,7 +99,7 @@ func TestEvaluateEnvelopeEnforcesMachineFingerprintClockAndGrace(t *testing.T) {
 
 	// 4. Offline grace exceeded (30 days without online verification).
 	noExpiryEnv := validEnv
-	noExpiryEnv.ExpiresAt = ""
+	noExpiryEnv.ExpiresAt = time.Time{}
 	pastGrace := license.EvaluateEnvelope(noExpiryEnv, decl, "fp-current", baseTime.Add(31*24*time.Hour))
 	if pastGrace.IsActive || pastGrace.Status != license.StatusUnverified || !pastGrace.NeedsValidation {
 		t.Fatalf("past offline grace evaluation = %+v, want unverified", pastGrace)
@@ -124,7 +124,7 @@ func TestEvaluateEnvelopeRequiresProviderValidationAfterCustomDeclarationChanges
 	decl := license.Declaration{ID: "sync", Providers: []manifest.LicenseProvider{{Provider: "creem"}}}
 	env := license.Envelope{
 		Key: "CUSTOM-KEY", Provider: license.ProviderCustom, MachineFingerprint: "fp-current",
-		Status: license.StatusActive, VerifiedAt: license.FormatTime(now), LastSeenAt: license.FormatTime(now),
+		Status: license.StatusActive, VerifiedAt: now, LastSeenAt: now,
 	}
 	eval := license.EvaluateEnvelope(env, decl, "fp-current", now)
 	if eval.IsActive || !eval.NeedsValidation || eval.Status != license.StatusUnverified {

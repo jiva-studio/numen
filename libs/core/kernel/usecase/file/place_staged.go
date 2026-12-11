@@ -38,7 +38,7 @@ type PlaceInput struct {
 // Execute returns plugin.ErrHashMismatch for a content that does not have the expected hash, edit.ErrStale for a
 // file that changed since the baseline, and vault.ErrAlreadyExists for a path that is not free.
 func (u *PlaceStagedFile) Execute(ctx context.Context, v domain.Vault, in PlaceInput) (domain.FileStat, error) {
-	if err := vaultport.CheckWrite(ctx, v); err != nil {
+	if err := vaultdomain.CheckWrite(ctx, v); err != nil {
 		return domain.FileStat{}, err
 	}
 	if err := verifyStagedHash(in.Staged, in.ExpectedHash); err != nil {

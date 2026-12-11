@@ -10,8 +10,8 @@ func WithCaller(ctx context.Context, pluginID string) context.Context {
 	return context.WithValue(ctx, callerKey{}, pluginID)
 }
 
-// GetCaller returns the id of the plugin that makes the write, and an empty string for the window.
-func GetCaller(ctx context.Context) string {
+// getCaller returns the id of the plugin that makes the write, and an empty string for the window.
+func getCaller(ctx context.Context) string {
 	pluginID, ok := ctx.Value(callerKey{}).(string)
 	if !ok {
 		return ""

@@ -19,12 +19,8 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 )
 
-var (
-	// ErrInvalidField is a request whose name, field, secret or address the type does not accept.
-	ErrInvalidField = errors.New("invalid connection field")
-	// ErrNameTaken is a name that another connection has, ignoring case.
-	ErrNameTaken = errors.New("the connection name is taken")
-)
+// ErrNameTaken is a name that another connection has, ignoring case.
+var ErrNameTaken = errors.New("the connection name is taken")
 
 // operation is what every use case of this package is built from.
 type operation struct {
@@ -169,7 +165,7 @@ func NewListRows(deps Deps, settings RowSettings) *ListRows {
 func NewReadSecrets(deps Deps) *ReadSecrets { return &ReadSecrets{operation: deps.base} }
 
 func newInvalidError(format string, args ...any) error {
-	return fmt.Errorf("%w: %s", ErrInvalidField, fmt.Sprintf(format, args...))
+	return fmt.Errorf("%w: %s", connection.ErrInvalidField, fmt.Sprintf(format, args...))
 }
 
 func newNotFoundError(id string) error { return fmt.Errorf("%w: %s", connection.ErrNotFound, id) }
@@ -375,7 +371,7 @@ func (o operation) buildEntry(ctx context.Context, one connection.Connection) (E
 	}
 	entry.IsTypeAvailable = found.IsAvailable
 	entry.IsComplete = true
-	fingerprint := keyentry.GetFingerprint(one.TypeID, getAddress(found.Declaration, one.Fields))
+	fingerprint := keyentry.GetFingerprint(one.TypeID, connection.GetAddress(found.Declaration, one.Fields))
 	for _, field := range found.Declaration.Fields {
 		isSet, err := o.addField(ctx, &entry, one, field, fingerprint)
 		if err != nil {

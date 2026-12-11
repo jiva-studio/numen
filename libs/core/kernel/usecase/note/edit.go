@@ -7,6 +7,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 	"github.com/jiva-studio/numen/libs/shared/note/markdown"
 
+	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
@@ -41,7 +42,7 @@ func NewEdit(
 
 // Apply makes one change to the note at path and puts it back.
 func (e Edit) Apply(ctx context.Context, v domain.Vault, path string, change func(*markdown.Document) error) (domain.FileStat, error) {
-	if err := vaultport.CheckWrite(ctx, v); err != nil {
+	if err := vaultdomain.CheckWrite(ctx, v); err != nil {
 		return domain.FileStat{}, err
 	}
 	return e.shared().Apply(ctx, v, path, change)

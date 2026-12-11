@@ -114,15 +114,14 @@ func (u *Verify) applyVerifiedStatus(
 	markVerified bool,
 ) (license.Info, error) {
 	now := u.clock.Now().UTC()
-	nowStr := license.FormatTime(now)
 	prevStatus := env.Status
 	env.Status = status
 	if markVerified {
-		env.VerifiedAt = nowStr
-		env.LastSeenAt = nowStr
+		env.VerifiedAt = now
+		env.LastSeenAt = now
 	}
 	if expiresAt != nil {
-		env.ExpiresAt = license.FormatTime(*expiresAt)
+		env.ExpiresAt = expiresAt.UTC()
 	}
 	u.gate.Lock()
 	current, isFound, readErr := u.readEnvelope(ctx, decl.ID)

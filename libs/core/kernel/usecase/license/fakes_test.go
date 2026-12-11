@@ -174,16 +174,16 @@ func (v *fakeValidator) Deactivate(_ context.Context, _, _, _ string) error {
 type fakeCodec struct{}
 
 type fakeRecord struct {
-	Key                string `json:"key"`
-	KeyHint            string `json:"keyHint"`
-	Provider           string `json:"provider"`
-	InstanceID         string `json:"instanceId"`
-	InstanceName       string `json:"instanceName"`
-	MachineFingerprint string `json:"machineFingerprint"`
-	Status             string `json:"status"`
-	ExpiresAt          string `json:"expiresAt"`
-	VerifiedAt         string `json:"verifiedAt"`
-	LastSeenAt         string `json:"lastSeenAt"`
+	Key                string    `json:"key"`
+	KeyHint            string    `json:"keyHint"`
+	Provider           string    `json:"provider"`
+	InstanceID         string    `json:"instanceId"`
+	InstanceName       string    `json:"instanceName"`
+	MachineFingerprint string    `json:"machineFingerprint"`
+	Status             string    `json:"status"`
+	ExpiresAt          time.Time `json:"expiresAt"`
+	VerifiedAt         time.Time `json:"verifiedAt"`
+	LastSeenAt         time.Time `json:"lastSeenAt"`
 }
 
 func (fakeCodec) EncodeEnvelope(env license.Envelope) (string, error) {

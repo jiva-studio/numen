@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/netaddr"
 )
 
@@ -68,4 +69,21 @@ func classifyHost(host string) hostClass {
 		return hostForbidden
 	}
 	return hostPublic
+}
+
+func checkAddress(declared manifest.ConnectionType, fields map[string]any, hasKey bool) error {
+	for _, field := range declared.Fields {
+		if !field.IsAddress || field.FixedValue != nil {
+			continue
+		}
+		address, isText := fields[field.Key].(string)
+		if !isText || address == "" {
+			return nil
+		}
+		if hasKey {
+			return CheckAddressWithKey(address)
+		}
+		return CheckAddress(address)
+	}
+	return nil
 }

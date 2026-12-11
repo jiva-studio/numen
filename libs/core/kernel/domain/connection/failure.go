@@ -96,6 +96,8 @@ var (
 	ErrStaleRevision = errors.New("the connection changed since it was read")
 	// ErrSecretMissing is a required secret field with no value stored for the address the connection has.
 	ErrSecretMissing = errors.New("a required secret has no value")
+	// ErrInvalidField is a request whose name, field, secret or address the type does not accept.
+	ErrInvalidField = errors.New("invalid connection field")
 )
 
 // SetAside is a connection a call set aside for a reason, and NextName, the name of the connection of a later

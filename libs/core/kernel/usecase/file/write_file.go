@@ -6,6 +6,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
+	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
@@ -44,7 +45,7 @@ type WriteResult struct {
 func (u WriteFile) Execute(
 	ctx context.Context, v domain.Vault, path string, content []byte, baseline domain.FileStat,
 ) (WriteResult, error) {
-	if err := vaultport.CheckWrite(ctx, v); err != nil {
+	if err := vaultdomain.CheckWrite(ctx, v); err != nil {
 		return WriteResult{}, err
 	}
 	release, err := u.admission.Begin()
@@ -86,7 +87,7 @@ func NewCreateFile(writers FileCreator, index edit.IndexUpdater) CreateFile {
 // Execute writes the file, or returns vault.ErrAlreadyExists when the path holds one. A file that was
 // written and not indexed returns edit.ErrIndexOutdated.
 func (u CreateFile) Execute(ctx context.Context, v domain.Vault, path string, content []byte) error {
-	if err := vaultport.CheckWrite(ctx, v); err != nil {
+	if err := vaultdomain.CheckWrite(ctx, v); err != nil {
 		return err
 	}
 	if err := u.writers.CreateFile(ctx, v, path, content); err != nil {

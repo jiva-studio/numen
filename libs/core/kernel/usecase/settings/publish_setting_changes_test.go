@@ -27,7 +27,7 @@ func (f *themeFile) setTheme(theme string) {
 	f.theme = theme
 }
 
-func (f *themeFile) ReadChecked() (settingsdomain.StoredSettings, error) {
+func (f *themeFile) ReadChecked() (settings.StoredSettings, error) {
 	f.fileMu.Lock()
 	read := stored{values: map[string]any{themeKey: f.theme}}
 	onRead := f.onRead

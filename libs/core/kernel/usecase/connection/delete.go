@@ -56,7 +56,7 @@ func (u *Delete) removeSecrets(ctx context.Context, removed connection.Connectio
 		return nil
 	}
 	var failures []error
-	for _, key := range getSecretKeys(declared.Declaration) {
+	for _, key := range connection.GetSecretKeys(declared.Declaration) {
 		failures = append(failures, u.secrets().remove(ctx, removed.ID, key))
 	}
 	return errors.Join(failures...)
