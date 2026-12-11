@@ -3,7 +3,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
-import { findDependencyViolations, getAllowedPackages, listCruiseRuns, listPackages } from "./check.mjs";
+import {
+  findDependencyViolations,
+  findSliceRootSegmentViolations,
+  getAllowedPackages,
+  listCruiseRuns,
+  listPackages,
+} from "./check.mjs";
 
 const json = (value) => JSON.stringify(value);
 
@@ -47,6 +53,12 @@ const FILES = {
   "apps/window/src/plugin.ts": "import { sdk } from '@numen/plugin-sdk'\nexport const plugin = sdk\n",
   "apps/window/src/note/lib/count.ts": "import { view } from '../ui/view'\nexport const count = view\n",
   "apps/window/src/note/ui/view.ts": "export const view = 1\n",
+  "apps/window/src/settings/index.ts": "import { createPage } from './model/createPage'\nimport { tab } from './ui/tab'\nexport const page = [createPage, tab]\n",
+  "apps/window/src/settings/useTabKind.ts": "import { tab } from './ui/tab'\nexport const tabKind = tab\n",
+  "apps/window/src/settings/words.ts": "export const WORDS = { title: 'Settings' }\n",
+  "apps/window/src/settings/model/createPage.ts": "import { tabKind } from '../useTabKind'\nexport const createPage = tabKind\n",
+  "apps/window/src/settings/model/clean.ts": "import { WORDS } from '../words'\nexport const clean = WORDS\n",
+  "apps/window/src/settings/ui/tab.ts": "export const tab = 1\n",
 };
 
 describe("the dependency graph over a repository with a violation of each rule", () => {
@@ -96,6 +108,12 @@ describe("the dependency graph over a repository with a violation of each rule",
     assert.deepEqual(rulesOf("apps/window/src/note/lib/count.ts"), ["segment-lib-imports-no-higher-segment"]);
   });
 
+  it("reports a model segment that reaches the ui segment through a file at the slice root", () => {
+    assert.deepEqual(rulesOf("apps/window/src/settings/model/createPage.ts"), ["segment-model-imports-no-higher-segment"]);
+    assert.deepEqual(rulesOf("apps/window/src/settings/model/clean.ts"), []);
+    assert.deepEqual(rulesOf("apps/window/src/settings/index.ts"), []);
+  });
+
   it("reports a file that imports a folder of its flat library by a deeper file than the index", () => {
     assert.deepEqual(rulesOf("libs/plugin/sdk-ts/src/index.ts"), ["area-imported-through-its-index"]);
     assert.deepEqual(rulesOf("libs/plugin/sdk-ts/src/commands/run.ts"), ["area-imported-through-its-index"]);
@@ -122,5 +140,77 @@ describe("the packages a package may depend on", () => {
   it("reads the packages of this repository", () => {
     const kinds = new Set(listPackages(path.resolve(import.meta.dirname, "../../../../..")).map((one) => one.kind));
     assert.deepEqual([...kinds].sort(), ["application", "library", "plugin"]);
+  });
+});
+
+describe("segment direction through files at the root of a slice", () => {
+  const mod = (source, ...resolved) => ({
+    source,
+    dependencies: resolved.map((file) => ({ module: file, resolved: file, couldNotResolve: false })),
+  });
+
+  it("follows multiple slice-root hops and stops at cycles", () => {
+    const modules = [
+      mod("apps/w/src/pages/s/lib/calc.ts", "apps/w/src/pages/s/a.ts"),
+      mod("apps/w/src/pages/s/a.ts", "apps/w/src/pages/s/b.ts"),
+      mod("apps/w/src/pages/s/b.ts", "apps/w/src/pages/s/a.ts", "apps/w/src/pages/s/model/store.ts"),
+      mod("apps/w/src/pages/s/model/store.ts"),
+    ];
+    assert.deepEqual(findSliceRootSegmentViolations(modules), [
+      {
+        file: "apps/w/src/pages/s/lib/calc.ts",
+        line: 1,
+        symbol: "segment-lib-imports-no-higher-segment: apps/w/src/pages/s/a.ts -> apps/w/src/pages/s/b.ts -> apps/w/src/pages/s/model/store.ts",
+      },
+    ]);
+  });
+
+  it("allows lower segments and another slice's ui reached through a slice-root file", () => {
+    const modules = [
+      mod("apps/w/src/pages/s/model/page.ts", "apps/w/src/pages/s/types.ts"),
+      mod("apps/w/src/pages/s/types.ts", "apps/w/src/pages/s/lib/helper.ts", "apps/w/src/entities/tab/index.ts"),
+      mod("apps/w/src/pages/s/lib/helper.ts"),
+      mod("apps/w/src/entities/tab/index.ts", "apps/w/src/entities/tab/ui/Pane.vue"),
+      mod("apps/w/src/entities/tab/ui/Pane.vue"),
+    ];
+    assert.deepEqual(findSliceRootSegmentViolations(modules), []);
+  });
+
+  it("catches nested segment folders, unranked subdirectories, and test-named helpers in shipped paths", () => {
+    const modules = [
+      mod("apps/w/src/pages/s/model/lib/nested.ts", "apps/w/src/pages/s/root.ts"),
+      mod("apps/w/src/pages/s/root.ts", "apps/w/src/pages/s/ui/pane.ts"),
+      mod("apps/w/src/pages/s/model/viaConfig.ts", "apps/w/src/pages/s/bridge.ts"),
+      mod("apps/w/src/pages/s/bridge.ts", "apps/w/src/pages/s/config/delegate.ts"),
+      mod("apps/w/src/pages/s/config/delegate.ts", "apps/w/src/pages/s/ui/pane.ts"),
+      mod("apps/w/src/pages/s/model/viaTest.ts", "apps/w/src/pages/s/helper.test.ts"),
+      mod("apps/w/src/pages/s/helper.test.ts", "apps/w/src/pages/s/ui/pane.ts"),
+      mod("apps/w/src/pages/s/model/viaSegmentTest.ts", "apps/w/src/pages/s/bridgeTest.ts"),
+      mod("apps/w/src/pages/s/bridgeTest.ts", "apps/w/src/pages/s/model/pane.test.ts"),
+      mod("apps/w/src/pages/s/model/pane.test.ts", "apps/w/src/pages/s/ui/pane.ts"),
+      mod("apps/w/src/pages/s/ui/pane.ts"),
+    ];
+    assert.deepEqual(findSliceRootSegmentViolations(modules), [
+      {
+        file: "apps/w/src/pages/s/model/lib/nested.ts",
+        line: 1,
+        symbol: "segment-model-imports-no-higher-segment: apps/w/src/pages/s/root.ts -> apps/w/src/pages/s/ui/pane.ts",
+      },
+      {
+        file: "apps/w/src/pages/s/model/viaConfig.ts",
+        line: 1,
+        symbol: "segment-model-imports-no-higher-segment: apps/w/src/pages/s/bridge.ts -> apps/w/src/pages/s/config/delegate.ts -> apps/w/src/pages/s/ui/pane.ts",
+      },
+      {
+        file: "apps/w/src/pages/s/model/viaTest.ts",
+        line: 1,
+        symbol: "segment-model-imports-no-higher-segment: apps/w/src/pages/s/helper.test.ts -> apps/w/src/pages/s/ui/pane.ts",
+      },
+      {
+        file: "apps/w/src/pages/s/model/viaSegmentTest.ts",
+        line: 1,
+        symbol: "segment-model-imports-no-higher-segment: apps/w/src/pages/s/bridgeTest.ts -> apps/w/src/pages/s/model/pane.test.ts -> apps/w/src/pages/s/ui/pane.ts",
+      },
+    ]);
   });
 });

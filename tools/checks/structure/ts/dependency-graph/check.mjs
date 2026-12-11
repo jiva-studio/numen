@@ -116,6 +116,7 @@ const SEGMENTS = ['lib', 'api', 'model', 'ui']
 
 /** Tests and stories, which exercise a segment from outside and are not shipped. */
 const NOT_SHIPPED = '\\.(test|spec|stories)\\.ts$'
+const NOT_SHIPPED_RE = new RegExp(NOT_SHIPPED)
 
 function createSegmentRules() {
   return SEGMENTS.slice(0, -1).map((segment, index) => ({
@@ -125,6 +126,90 @@ function createSegmentRules() {
     from: { path: `^(.+)/${segment}/`, pathNot: NOT_SHIPPED },
     to: { path: `^$1/(${SEGMENTS.slice(index + 1).join('|')})/` },
   }))
+}
+
+/** Every `{ sliceRoot, segment, rank }` pair matching a segment folder in the directory path of `file`. */
+function listSegmentLocations(file) {
+  const parts = path.posix.dirname(file).split('/')
+  const locations = []
+  for (let index = 1; index < parts.length; index += 1) {
+    const rank = SEGMENTS.indexOf(parts[index])
+    if (rank >= 0) {
+      locations.push({ sliceRoot: parts.slice(0, index).join('/'), segment: parts[index], rank })
+    }
+  }
+  return locations
+}
+
+/** The segment rank of `target` directly below `slicePrefix`, or -1 when `target` lies at the slice root or in an unranked folder. */
+function getTargetSegmentRank(target, slicePrefix) {
+  const relative = target.slice(slicePrefix.length)
+  const slash = relative.indexOf('/')
+  return slash > 0 ? SEGMENTS.indexOf(relative.slice(0, slash)) : -1
+}
+
+/**
+ * Shipped segment files that reach a higher segment of the same slice through files outside any
+ * ranked segment of that slice (files at the slice root or in unranked subdirectories).
+ */
+export function findSliceRootSegmentViolations(modules) {
+  const dependenciesOf = new Map()
+  for (const one of modules) {
+    const targets = (one.dependencies ?? [])
+      .filter((dep) => !dep.couldNotResolve && dep.resolved && !dep.resolved.split('/').includes('node_modules'))
+      .map((dep) => dep.resolved)
+    dependenciesOf.set(one.source, targets)
+  }
+
+  const findings = []
+  for (const one of modules) {
+    if (NOT_SHIPPED_RE.test(one.source)) continue
+    for (const { sliceRoot, segment, rank } of listSegmentLocations(one.source)) {
+      if (rank >= SEGMENTS.length - 1) continue
+
+      const slicePrefix = `${sliceRoot}/`
+      const visited = new Set()
+      const reported = new Set()
+      const queue = []
+
+      for (const target of dependenciesOf.get(one.source) ?? []) {
+        if (!target.startsWith(slicePrefix)) continue
+        if (getTargetSegmentRank(target, slicePrefix) < 0 && !visited.has(target)) {
+          visited.add(target)
+          queue.push({ file: target, via: [target] })
+        }
+      }
+
+      while (queue.length > 0) {
+        const { file: current, via } = queue.shift()
+        for (const target of dependenciesOf.get(current) ?? []) {
+          if (!target.startsWith(slicePrefix)) continue
+          const targetRank = getTargetSegmentRank(target, slicePrefix)
+          if (targetRank >= 0) {
+            if (targetRank > rank) {
+              if (!reported.has(target)) {
+                reported.add(target)
+                findings.push({
+                  file: one.source,
+                  line: 1,
+                  symbol: `segment-${segment}-imports-no-higher-segment: ${[...via, target].join(' -> ')}`,
+                })
+              }
+            } else if (NOT_SHIPPED_RE.test(target) && !visited.has(target)) {
+              visited.add(target)
+              queue.push({ file: target, via: [...via, target] })
+            }
+            continue
+          }
+          if (!visited.has(target)) {
+            visited.add(target)
+            queue.push({ file: target, via: [...via, target] })
+          }
+        }
+      }
+    }
+  }
+  return findings
 }
 
 /** The layer folders of a library that is cut into layers; a library without any of them is flat. */
@@ -268,13 +353,16 @@ function runCruise(root, { roots, tsConfig }, config) {
 /** The violations of one run as `{ file, line, symbol }`, and the number of modules it read. */
 function readCruiseRun(root, run, config) {
   const result = runCruise(root, run, config)
-  const findings = result.summary.violations.map((violation) => ({
-    file: violation.from,
-    line: 1,
-    symbol: violation.cycle
-      ? `${violation.rule.name}: ${[violation.from, ...violation.cycle.map((one) => one.name ?? one)].join(' -> ')}`
-      : `${violation.rule.name}: ${violation.to}`,
-  }))
+  const findings = [
+    ...result.summary.violations.map((violation) => ({
+      file: violation.from,
+      line: 1,
+      symbol: violation.cycle
+        ? `${violation.rule.name}: ${[violation.from, ...violation.cycle.map((one) => one.name ?? one)].join(' -> ')}`
+        : `${violation.rule.name}: ${violation.to}`,
+    })),
+    ...findSliceRootSegmentViolations(result.modules),
+  ]
   return { findings, cruised: result.summary.totalCruised }
 }
 

@@ -39,6 +39,12 @@ export interface SearchResult {
  */
 export type SearchMode = 'hybrid' | 'words' | 'meaning' | 'names'
 
+/** The text a palette group shows when it is empty. */
+export interface EmptyWords {
+  readonly noneFound: string
+  readonly noQuery: string
+}
+
 /** The two queries the palette makes of the vault. An aborted signal stops waiting for the answer. */
 export interface SearchDeps {
   searchNames(query: string, limit: number, signal?: AbortSignal): Promise<readonly NameMatch[]>

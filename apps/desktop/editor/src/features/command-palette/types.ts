@@ -8,7 +8,7 @@
  */
 import type { Ref } from 'vue'
 import type { CloudVault, VaultList } from '@/entities/vault'
-import type { NameMatch } from './model/search/search'
+import type { NameMatch } from './lib/search/types'
 import type { StepGroup } from '@/shared/model/command'
 
 export type { StepRow } from '@/shared/model/command'

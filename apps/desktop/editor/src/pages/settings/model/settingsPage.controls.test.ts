@@ -200,30 +200,36 @@ const create = (timing: Timing, shown: 'system' | 'appearance') => {
   const settings = {
     rest,
     ...windowSettings,
-    ...createSettingsPage({
-      api: {
-        settings: configuration.settings,
-        license: configuration.license,
-        identity: configuration.identity,
-        keyFile: configuration.keyFile,
-        listFiles: api.vault.file.listFiles,
-        listCatalog: api.plugins.listCatalog,
-        processes: api.plugins.processes,
-        readReadme: api.plugins.readReadme,
-        readAudits: api.plugins.readAudits,
-        listRowOptions: configuration.connection.listRowOptions,
+    ...createSettingsPage(
+      {
+        api: {
+          settings: configuration.settings,
+          license: configuration.license,
+          identity: configuration.identity,
+          keyFile: configuration.keyFile,
+          listFiles: api.vault.file.listFiles,
+          listCatalog: api.plugins.listCatalog,
+          processes: api.plugins.processes,
+          readReadme: api.plugins.readReadme,
+          readAudits: api.plugins.readAudits,
+          listRowOptions: configuration.connection.listRowOptions,
+        },
+        rest,
+        connections,
+        appearance: windowSettings.appearance,
+        log,
+        windowTabs: createTestTabs(),
+        getPlatform: () => 'linux',
+        plugins: {
+          getSettingsViews: () => new Map(),
+          health: {
+            items: ref([]),
+            commands: { getIds: () => [], run: () => Promise.resolve('') },
+          },
+        },
       },
-      rest,
-      connections,
-      appearance: windowSettings.appearance,
-      log,
-      windowTabs: createTestTabs(),
-      getPlatform: () => 'linux',
-      plugins: {
-        getSettingsViews: () => new Map(),
-        health: { items: ref([]), commands: { getIds: () => [], run: () => Promise.resolve('') } },
-      },
-    }),
+      SettingsTab,
+    ),
   }
   const page = mount(SettingsTab, {
     props: {

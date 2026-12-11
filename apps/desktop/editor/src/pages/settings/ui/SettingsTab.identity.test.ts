@@ -8,7 +8,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import type { LicenseInfo } from '@/entities/license'
 import type { WindowHandle } from '@/entities/tab'
 import { createInstallation, createSettingsState } from '@/testing/settings/installation'
-import { useSettingsTabKind } from '../useSettingsTabKind'
+import { useSettingsTabKind } from '../model/useSettingsTabKind'
 import { WORDS as words } from '../words'
 import SettingsTab from './SettingsTab.vue'
 
@@ -36,7 +36,7 @@ describe('the settings opened at the page identity', () => {
         return kind
       },
     } as unknown as WindowHandle
-    const settings = useSettingsTabKind(handle, createInstallation(), vi.fn())
+    const settings = useSettingsTabKind(SettingsTab, handle, createInstallation(), vi.fn())
 
     settings.openSettings({ pluginId: 'identity' })
     const tab = mount(SettingsTab, { props: { state: settings.state }, attachTo: document.body })
