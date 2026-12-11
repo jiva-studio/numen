@@ -3,7 +3,6 @@ package corereexport
 
 import (
 	"go/ast"
-	"go/token"
 	"go/types"
 	"slices"
 	"strings"
@@ -34,9 +33,6 @@ func getReexports(pkgs []*packages.Package, isRepo func(path string) bool) ([]lo
 }
 
 func getAliasFinding(pkg *packages.Package, object *types.TypeName, isRepo func(path string) bool) (load.Finding, bool) {
-	if !object.IsAlias() {
-		return load.Finding{}, false
-	}
 	switch target := types.Unalias(object.Type()).(type) {
 	case *types.Named:
 		if target.Obj().Pkg() == nil {
@@ -89,9 +85,6 @@ func getForwarders(pkg *packages.Package, isRepo func(string) bool) []load.Findi
 }
 
 func getValueForwarders(pkg *packages.Package, decl *ast.GenDecl, isRepo func(string) bool) []load.Finding {
-	if decl.Tok != token.VAR && decl.Tok != token.CONST {
-		return nil
-	}
 	var found []load.Finding
 	for _, spec := range decl.Specs {
 		value, ok := spec.(*ast.ValueSpec)
@@ -99,7 +92,7 @@ func getValueForwarders(pkg *packages.Package, decl *ast.GenDecl, isRepo func(st
 			continue
 		}
 		for i, expr := range value.Values {
-			if target, ok := getForwardedPackage(pkg, expr, isRepo); ok && i < len(value.Names) && value.Names[i].IsExported() {
+			if target, ok := getForwardedPackage(pkg, expr, isRepo); ok && value.Names[i].IsExported() {
 				found = append(found, load.NewFinding(pkg.Fset, value.Names[i].Pos(),
 					pkg.Types.Name()+"."+value.Names[i].Name+" = "+target))
 			}

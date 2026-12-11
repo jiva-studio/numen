@@ -3,7 +3,6 @@ package containerclosures
 
 import (
 	"go/ast"
-	"go/token"
 	"go/types"
 	"testing"
 
@@ -31,15 +30,6 @@ func listCapturedAssignments(pkg *packages.Package) []load.Finding {
 
 func appendLiteralCaptures(found []load.Finding, pkg *packages.Package, literal *ast.FuncLit) []load.Finding {
 	ast.Inspect(literal.Body, func(inner ast.Node) bool {
-		if assign, isAssign := inner.(*ast.AssignStmt); isAssign && assign.Tok == token.DEFINE {
-			for _, target := range assign.Lhs {
-				if ident, isIdent := target.(*ast.Ident); isIdent && pkg.TypesInfo.Defs[ident] != nil {
-					continue
-				}
-				found = appendCaptured(found, pkg, literal, target)
-			}
-			return true
-		}
 		for _, target := range load.GetAssignedTargets(inner) {
 			found = appendCaptured(found, pkg, literal, target)
 		}
@@ -50,9 +40,6 @@ func appendLiteralCaptures(found []load.Finding, pkg *packages.Package, literal 
 
 func appendCaptured(found []load.Finding, pkg *packages.Package, literal *ast.FuncLit, target ast.Expr) []load.Finding {
 	root := load.GetRootIdent(target)
-	if root == nil {
-		return found
-	}
 	object, ok := pkg.TypesInfo.Uses[root].(*types.Var)
 	if !ok || object.IsField() || object.Parent() == pkg.Types.Scope() {
 		return found
@@ -74,7 +61,7 @@ func listGenericFunctions(pkg *packages.Package) (found []load.Finding, function
 				continue
 			}
 			functions++
-			if function.Type.TypeParams != nil && len(function.Type.TypeParams.List) > 0 {
+			if function.Type.TypeParams != nil {
 				found = append(found, load.NewFinding(pkg.Fset, function.Pos(), function.Name.Name+" has a type parameter"))
 			}
 		}

@@ -75,11 +75,7 @@ func getUseCaseReceiver(pkg *packages.Package, function *ast.FuncDecl) (named *t
 	if !ok {
 		return nil, false, false
 	}
-	signature, ok := object.Type().(*types.Signature)
-	if !ok {
-		return nil, false, false
-	}
-	receiverType := signature.Recv().Type()
+	receiverType := object.Signature().Recv().Type()
 	pointer, isPointer := receiverType.(*types.Pointer)
 	if isPointer {
 		receiverType = pointer.Elem()
