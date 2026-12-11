@@ -4,21 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { PERMISSION } from '@numen/core-client'
-import type {
-  BackgroundTaskHost,
-  BufferHost,
-  CommandsHost,
-  ConnectionHost,
-  Disposable,
-  HostServices,
-  LogHost,
-  ProcessHost,
-  SlotHost,
-  TaskHost,
-  VaultFiles,
-  VaultsHost,
-  WindowHost,
-} from '@numen/plugin-sdk'
+import type { Disposable, HostServices, ProcessHost, SlotHost, TaskHost } from '@numen/plugin-sdk'
 import {
   createMockCommandsHost,
   createMockSlotHost,
@@ -73,46 +59,46 @@ function createTrackingHost() {
     return { dispose }
   }
 
-  const files = {
+  const files: any = {
     watchDownloads: vi.fn(() => createDisposable()),
-  } as unknown as VaultFiles
-  const buffers = {
+  }
+  const buffers: any = {
     track: vi.fn(() => createDisposable()),
     addFlushHandler: vi.fn(() => createDisposable()),
-  } as unknown as BufferHost
-  const vaults = {
+  }
+  const vaults: any = {
     watch: vi.fn(() => createDisposable()),
-  } as unknown as VaultsHost
-  const windowHost = {
+  }
+  const windowHost: any = {
     watch: vi.fn(() => createDisposable()),
-  } as unknown as WindowHost
-  const commands = {
+  }
+  const commands: any = {
     getIds: vi.fn(() => []),
     watch: vi.fn(() => createDisposable()),
     listItems: vi.fn(() => Promise.resolve([])),
     run: vi.fn(() => Promise.resolve('')),
-  } as unknown as CommandsHost
-  const slots = {
+  }
+  const slots: any = {
     getEntries: vi.fn(() => []),
     watchEntries: vi.fn(() => createDisposable()),
-  } as unknown as SlotHost
+  }
   const tasks: TaskHost = {
     watch: vi.fn(() => createDisposable()),
     watchAll: vi.fn(() => createDisposable()),
   }
-  const backgroundTasks = {
+  const backgroundTasks: any = {
     watch: vi.fn(() => createDisposable()),
-  } as unknown as BackgroundTaskHost
+  }
   const processes: ProcessHost = {
     watch: vi.fn(() => createDisposable()),
   }
-  const logs = {
+  const logs: any = {
     watch: vi.fn(() => createDisposable()),
-  } as unknown as LogHost
-  const connections = {
+  }
+  const connections: any = {
     call: vi.fn(),
     onChange: vi.fn(() => createDisposable()),
-  } as unknown as ConnectionHost
+  }
 
   const host = createTestContextHost({
     vault: {
@@ -195,12 +181,12 @@ describe('host service subscriptions', () => {
 
   it('stops delivering callbacks from the five watch subscriptions after deactivation', () => {
     const downloadWatchers = new Set<(paths: readonly string[]) => void>()
-    const files = {
+    const files: any = {
       watchDownloads: (handler: (paths: readonly string[]) => void): Disposable => {
         downloadWatchers.add(handler)
         return { dispose: () => downloadWatchers.delete(handler) }
       },
-    } as unknown as VaultFiles
+    }
     const vaults = createMockVaultsHost()
     const windowHost = createMockWindowHost()
     const commands = createMockCommandsHost()
@@ -252,7 +238,7 @@ describe('host service subscriptions', () => {
   })
 
   it('keeps vault.files.watchDownloads undefined when the host does not provide it', () => {
-    const files = { list: vi.fn(() => Promise.resolve([])) } as unknown as VaultFiles
+    const files: any = { list: vi.fn(() => Promise.resolve([])) }
     const parts = createParts(createTestContextHost({ vault: { getFiles: () => files } }))
 
     expect(parts.host.vault.files?.watchDownloads).toBeUndefined()
