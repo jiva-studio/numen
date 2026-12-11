@@ -157,9 +157,14 @@ func TestAProxyOnLoopbackIsReachedButALiteralPrivateTargetIsRefused(t *testing.T
 		seen++
 		w.WriteHeader(http.StatusBadGateway)
 	})
-	client := newClientWithProxy(proxyForNames(proxy, "models.example.test", "10.0.0.5", "localhost"))
+	client := newClientWithProxy(proxyForNames(proxy, "models.example.test", "10.0.0.5", "localhost", "metadata", "metadata.google.internal"))
 
-	for _, target := range []string{"https://10.0.0.5/m.bin", "https://localhost/m.bin"} {
+	for _, target := range []string{
+		"https://10.0.0.5/m.bin",
+		"https://localhost/m.bin",
+		"https://metadata/m.bin",
+		"https://metadata.google.internal/m.bin",
+	} {
 		if err := doGet(t, client, target); !errors.Is(err, ErrPrivateAddress) {
 			t.Errorf("%s: error = %v, want %v", target, err, ErrPrivateAddress)
 		}
@@ -191,7 +196,19 @@ func TestRefuseLiteralHost(t *testing.T) {
 		{"https://[fe80::1%25eth0]/", true},
 		{"https://[::ffff:10.0.0.5]/", true},
 		{"https://10.0.0.5/", true},
+		{"https://metadata/", true},
+		{"https://metadata./", true},
+		{"https://metadata.google.internal/", true},
+		{"https://metadata.google.internal./", true},
+		{"https://100.100.100.200/", true},
+		{"https://[fd00:ec2::254]/", true},
+		{"https://[64:ff9b::127.0.0.1]/", true},
+		{"https://0.1.2.3/", true},
+		{"https://192.0.0.1/", true},
+		{"https://198.18.0.1/", true},
+		{"https://240.0.0.1/", true},
 		{"https://example.test/", false},
+		{"https://metadata.example.test/", false},
 		{"https://notlocalhost/", false},
 		{"https://localhost.example.test/", false},
 		{"https://[2001:4860:4860::8888]/", false},

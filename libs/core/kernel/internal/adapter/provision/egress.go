@@ -42,7 +42,7 @@ func refusePrivateAddress(_, address string, _ syscall.RawConn) error {
 }
 
 func refuseLiteralHost(host string) error {
-	if netaddr.IsLoopbackHost(host) || netaddr.IsPrivateIP(host) {
+	if netaddr.IsLoopbackHost(host) || netaddr.IsPrivateIP(host) || netaddr.IsMetadataHost(host) {
 		return fmt.Errorf("%w: %s", ErrPrivateAddress, host)
 	}
 	return nil
@@ -56,8 +56,8 @@ func refuseLiteralHost(host string) error {
 // included: a loopback, private, link-local, unspecified or multicast address is refused
 // with ErrPrivateAddress. A request that goes through a proxy is not, since the proxy the
 // person configured resolves the target and may itself be on loopback; but a host that is
-// localhost or a literal forbidden IP address is refused before anything is sent, for
-// every request and redirect.
+// localhost, a cloud metadata host or a literal forbidden IP address is refused before
+// anything is sent, for every request and redirect.
 type downloadTransport struct {
 	getProxy func(*http.Request) (*url.URL, error)
 	direct   *http.Transport

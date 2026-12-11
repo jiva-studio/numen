@@ -6,7 +6,16 @@ import (
 	"strings"
 )
 
-func getCarrierGradeNAT() netip.Prefix { return netip.MustParsePrefix("100.64.0.0/10") }
+func getReservedPrefixes() []netip.Prefix {
+	return []netip.Prefix{
+		netip.MustParsePrefix("0.0.0.0/8"),
+		netip.MustParsePrefix("100.64.0.0/10"),
+		netip.MustParsePrefix("192.0.0.0/24"),
+		netip.MustParsePrefix("198.18.0.0/15"),
+		netip.MustParsePrefix("240.0.0.0/4"),
+		netip.MustParsePrefix("64:ff9b::/96"),
+	}
+}
 
 func getMetadataAddresses() []netip.Addr {
 	return []netip.Addr{netip.MustParseAddr("100.100.100.200"), netip.MustParseAddr("fd00:ec2::254")}
@@ -31,10 +40,17 @@ func IsLoopbackHost(host string) bool {
 }
 
 // IsPrivateIP reports whether host is an address that is not on the public internet: loopback, private,
-// link-local, carrier-grade NAT, unspecified, multicast or broadcast. A name is not an address and is false.
+// link-local, carrier-grade NAT, NAT64, reserved, unspecified, multicast or broadcast. A name is not an
+// address and is false.
 func IsPrivateIP(host string) bool {
 	_, ip, ok := readHost(host)
-	return ok && (!ip.IsGlobalUnicast() || ip.IsPrivate() || getCarrierGradeNAT().Contains(ip))
+	return ok && (!ip.IsGlobalUnicast() || ip.IsPrivate() || isReservedPrefix(ip))
+}
+
+func isReservedPrefix(ip netip.Addr) bool {
+	return slices.ContainsFunc(getReservedPrefixes(), func(prefix netip.Prefix) bool {
+		return prefix.Contains(ip)
+	})
 }
 
 // IsMetadataHost reports whether host is one that no request on behalf of a person may reach: a cloud metadata

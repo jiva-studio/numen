@@ -27,10 +27,10 @@ func IsDotElement(name string) bool {
 	return name == "." || name == ".."
 }
 
-// IsBaseName reports whether name is its own last element in the paths of the operating system: it holds no
-// separator and no volume name.
+// IsBaseName reports whether name is a single path element of the operating system: non-empty, not "." or "..",
+// and holding no separator or volume name.
 func IsBaseName(name string) bool {
-	return name == filepath.Base(name)
+	return name != "" && !IsDotElement(name) && !strings.ContainsRune(name, filepath.Separator) && name == filepath.Base(name)
 }
 
 // IsAbsolute reports whether path is an absolute path of the operating system.
