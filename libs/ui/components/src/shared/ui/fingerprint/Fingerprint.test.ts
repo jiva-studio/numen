@@ -28,7 +28,7 @@ describe('a fingerprint', () => {
       attachTo: document.body,
     })
     expect(wrapper.find('.fingerprint__keep').text()).toBe('F9D2')
-    expect(wrapper.find('.fingerprint__gap').text()).toBe('…')
+    expect(wrapper.find('.fingerprint__gap').exists()).toBe(true)
     expect(wrapper.find('.sr-only').text()).toBe('40ED 59AF 4B0D 55BB 09D1 D750')
     expect(wrapper.findAll('.sr-only')).toHaveLength(1)
     expect(wrapper.attributes('aria-label')).toBe(VALUE)

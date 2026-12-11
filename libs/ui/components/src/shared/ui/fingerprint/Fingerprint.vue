@@ -33,7 +33,7 @@ const tip = useTooltip()
     <span aria-hidden="true">
       <span class="fingerprint__keep">{{ short.first }}{{ short.last ? ' ' : '' }}</span>
       <template v-if="short.last">
-        <span class="fingerprint__gap">…</span>
+        <span class="fingerprint__gap" />
         <span class="sr-only">{{ short.middle }}</span>
         <span class="fingerprint__keep">{{ ' ' + short.last }}</span>
       </template>
@@ -88,6 +88,10 @@ const tip = useTooltip()
 
 .fingerprint__gap {
   user-select: none;
+}
+
+.fingerprint__gap::before {
+  content: '…';
 }
 
 .fingerprint__tip {
