@@ -130,11 +130,19 @@ func (u *SyncVault) Pull(ctx context.Context, id domain.VaultID) error {
 }
 
 func (u *SyncVault) execute(ctx context.Context, id domain.VaultID, isSending bool) error {
-	unlock, err := u.deps.Locker.LockVault(ctx, id)
+	passCtx, unlock, err := u.deps.Locker.LockPass(ctx, id)
 	if err != nil {
 		return err
 	}
 	defer unlock()
+	err = u.executeLocked(passCtx, id, isSending)
+	if err != nil && ctx.Err() == nil && errors.Is(context.Cause(passCtx), ports.ErrPassCanceled) {
+		return ports.ErrPassCanceled
+	}
+	return err
+}
+
+func (u *SyncVault) executeLocked(ctx context.Context, id domain.VaultID, isSending bool) error {
 	link, err := u.deps.Links.ReadLink(ctx, id)
 	if err != nil {
 		return err

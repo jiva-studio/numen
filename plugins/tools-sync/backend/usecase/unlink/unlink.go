@@ -41,7 +41,7 @@ func NewStopSync(deps Deps) *StopSync { return &StopSync{deps: deps} }
 // so does the synced vault on the server, unless isDeleting is set: then the cloud copy is deleted first, and the vault
 // stays linked when that fails.
 func (u *StopSync) Execute(ctx context.Context, id domain.VaultID, isDeleting bool) error {
-	unlock, err := u.deps.Locker.LockVault(ctx, id)
+	unlock, err := u.deps.Locker.CancelAndLock(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -84,7 +84,7 @@ func NewLeave(deps Deps) *Leave { return &Leave{deps: deps} }
 // an ordinary folder. The files stay. The owner is not told: the share log has no entry a reader may sign, so the owner
 // goes on listing this account as a reader until it removes it.
 func (u *Leave) Execute(ctx context.Context, id domain.VaultID) error {
-	unlock, err := u.deps.Locker.LockVault(ctx, id)
+	unlock, err := u.deps.Locker.CancelAndLock(ctx, id)
 	if err != nil {
 		return err
 	}

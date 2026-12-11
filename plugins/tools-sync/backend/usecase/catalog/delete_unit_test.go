@@ -67,6 +67,15 @@ func (f *fakeDeleteLocker) LockVault(_ context.Context, id domain.VaultID) (func
 	return func() { f.unlockOrder = append(f.unlockOrder, id) }, nil
 }
 
+func (f *fakeDeleteLocker) LockPass(ctx context.Context, id domain.VaultID) (context.Context, func(), error) {
+	unlock, err := f.LockVault(ctx, id)
+	return ctx, unlock, err
+}
+
+func (f *fakeDeleteLocker) CancelAndLock(ctx context.Context, id domain.VaultID) (func(), error) {
+	return f.LockVault(ctx, id)
+}
+
 func (f *fakeDeleteLocker) IsLocked(domain.VaultID) bool { return false }
 
 type deleteFixture struct {

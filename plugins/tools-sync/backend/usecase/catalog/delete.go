@@ -124,7 +124,7 @@ func (u *DeleteCloudVault) lockLinked(ctx context.Context, linked []domain.Vault
 		if vault == held {
 			continue
 		}
-		unlock, err := u.locker.LockVault(ctx, vault)
+		unlock, err := u.locker.CancelAndLock(ctx, vault)
 		if err != nil {
 			unlockAll()
 			return nil, err

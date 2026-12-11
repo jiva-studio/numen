@@ -51,9 +51,12 @@ type stores struct {
 }
 
 type vaultFiles struct {
-	mu      sync.Mutex
-	pass    chan struct{}
-	digests map[string][sha256.Size]byte
+	mu         sync.Mutex
+	pass       chan struct{}
+	passMu     sync.Mutex
+	cancelPass context.CancelCauseFunc
+	preemptors int
+	digests    map[string][sha256.Size]byte
 }
 
 // New returns the state kept through the host, for no sync server.
@@ -82,7 +85,10 @@ func (s *stores) getVault(id domain.VaultID) *vaultFiles {
 	defer s.mu.Unlock()
 	files, isKnown := s.vaults[id]
 	if !isKnown {
-		files = &vaultFiles{mu: sync.Mutex{}, pass: make(chan struct{}, 1), digests: map[string][sha256.Size]byte{}}
+		files = &vaultFiles{
+			mu: sync.Mutex{}, pass: make(chan struct{}, 1), passMu: sync.Mutex{}, cancelPass: nil, preemptors: 0,
+			digests: map[string][sha256.Size]byte{},
+		}
 		s.vaults[id] = files
 	}
 	return files
@@ -100,11 +106,65 @@ func NewLinks(state *State) *Links { return &Links{state: state} }
 // counted from the lock to its release.
 func (s *Links) LockVault(ctx context.Context, id domain.VaultID) (func(), error) {
 	files := s.state.getVault(id)
+	return s.state.acquirePass(ctx, id, files)
+}
+
+// LockPass waits until no other holder has the vault and returns a context derived from ctx that CancelAndLock cancels,
+// along with the function that releases the vault. It returns ports.ErrPassCanceled if a CancelAndLock is already
+// waiting for the vault.
+func (s *Links) LockPass(ctx context.Context, id domain.VaultID) (context.Context, func(), error) {
+	files := s.state.getVault(id)
+	unlock, err := s.state.acquirePass(ctx, id, files)
+	if err != nil {
+		return nil, nil, err
+	}
+	passCtx, cancel := context.WithCancelCause(ctx)
+	files.passMu.Lock()
+	if files.preemptors > 0 {
+		files.passMu.Unlock()
+		cancel(ports.ErrPassCanceled)
+		unlock()
+		return nil, nil, ports.ErrPassCanceled
+	}
+	files.cancelPass = cancel
+	files.passMu.Unlock()
+	return passCtx, func() {
+		files.passMu.Lock()
+		files.cancelPass = nil
+		files.passMu.Unlock()
+		cancel(nil)
+		unlock()
+	}, nil
+}
+
+// CancelAndLock cancels any active pass holding the vault and waits until the vault is free, returning the function
+// that releases it or the error of ctx.
+func (s *Links) CancelAndLock(ctx context.Context, id domain.VaultID) (func(), error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	files := s.state.getVault(id)
+	files.passMu.Lock()
+	files.preemptors++
+	cancel := files.cancelPass
+	files.passMu.Unlock()
+	if cancel != nil {
+		cancel(ports.ErrPassCanceled)
+	}
+	defer func() {
+		files.passMu.Lock()
+		files.preemptors--
+		files.passMu.Unlock()
+	}()
+	return s.state.acquirePass(ctx, id, files)
+}
+
+func (s *State) acquirePass(ctx context.Context, id domain.VaultID, files *vaultFiles) (func(), error) {
 	select {
 	case files.pass <- struct{}{}:
-		s.state.clearMovedBytes(id)
+		s.clearMovedBytes(id)
 		return func() {
-			s.state.clearMovedBytes(id)
+			s.clearMovedBytes(id)
 			<-files.pass
 		}, nil
 	case <-ctx.Done():
@@ -171,7 +231,7 @@ func (s *Links) ReadLink(ctx context.Context, id domain.VaultID) (vaultlink.Link
 		return vaultlink.Link{}, err
 	}
 	link := fromLinkRecord(record)
-	if err := s.checkLink(found, link); err != nil {
+	if err := s.state.checkLink(found, link); err != nil {
 		return vaultlink.Link{}, err
 	}
 	return link, nil
@@ -196,7 +256,7 @@ func (s *Links) UpdateLink(ctx context.Context, id domain.VaultID, change func(*
 		return err
 	}
 	link := fromLinkRecord(record)
-	if err := s.checkLink(found, link); err != nil {
+	if err := s.state.checkLink(found, link); err != nil {
 		return err
 	}
 	if err := change(&link); err != nil {
@@ -205,11 +265,11 @@ func (s *Links) UpdateLink(ctx context.Context, id domain.VaultID, change func(*
 	return s.state.writeUnderLock(ctx, id, files, linkFile, toLinkRecord(link))
 }
 
-func (s *Links) checkLink(found bool, link vaultlink.Link) error {
+func (s *State) checkLink(found bool, link vaultlink.Link) error {
 	if !found {
 		return vaultlink.ErrNotConnected
 	}
-	if !link.IsOnServer(s.state.server) {
+	if !link.IsOnServer(s.server) {
 		return vaultlink.ErrOtherServer
 	}
 	return nil
@@ -233,7 +293,7 @@ func (s *Links) WriteRecords(ctx context.Context, id domain.VaultID, records []t
 // its store folder that belong to the vault itself, its link last, so a failure in between leaves a vault that is still
 // linked. The pinned keys and the journals of the account stay.
 func (s *Links) ForgetVault(ctx context.Context, id domain.VaultID) error {
-	if err := s.removeAbsentFiles(ctx, id); err != nil {
+	if err := s.state.removeAbsentFiles(ctx, id); err != nil {
 		return err
 	}
 	for _, name := range []string{
@@ -246,13 +306,13 @@ func (s *Links) ForgetVault(ctx context.Context, id domain.VaultID) error {
 	return nil
 }
 
-func (s *Links) removeAbsentFiles(ctx context.Context, id domain.VaultID) error {
-	listed, err := s.state.host.GetAbsent(id).ListAbsentFiles(ctx)
+func (s *State) removeAbsentFiles(ctx context.Context, id domain.VaultID) error {
+	listed, err := s.host.GetAbsent(id).ListAbsentFiles(ctx)
 	if err != nil {
 		return fmt.Errorf("list the absent files: %w", err)
 	}
 	for _, file := range listed {
-		if _, err := s.state.host.GetTransfers(id).RemoveFile(ctx, file.Path, nil); err != nil && !errors.Is(err, host.ErrNotExist) {
+		if _, err := s.host.GetTransfers(id).RemoveFile(ctx, file.Path, nil); err != nil && !errors.Is(err, host.ErrNotExist) {
 			return fmt.Errorf("remove the absent file %s: %w", file.Path, err)
 		}
 	}

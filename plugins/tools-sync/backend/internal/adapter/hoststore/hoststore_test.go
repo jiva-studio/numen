@@ -7,6 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
@@ -153,6 +154,66 @@ func TestLockVault_AWaitingPassStopsWithItsContext(t *testing.T) {
 
 	if _, err := hoststore.NewLinks(state).LockVault(ctx, id); err == nil {
 		t.Error("a canceled wait got the vault")
+	}
+}
+
+func TestCancelAndLock_CancelsActivePassAndWaitsForRelease(t *testing.T) {
+	state, _, id := newStateWithCounter(t)
+	links := hoststore.NewLinks(state)
+	passCtx, unlockPass, err := links.LockPass(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	acquired := make(chan func(), 1)
+	go func() {
+		unlock, err := links.CancelAndLock(t.Context(), id)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		acquired <- unlock
+	}()
+
+	select {
+	case <-passCtx.Done():
+	case <-time.After(time.Second):
+		t.Fatal("CancelAndLock did not cancel the active pass")
+	}
+	if !errors.Is(context.Cause(passCtx), ports.ErrPassCanceled) {
+		t.Errorf("cancel cause = %v, want ErrPassCanceled", context.Cause(passCtx))
+	}
+	select {
+	case <-acquired:
+		t.Fatal("CancelAndLock acquired the vault before the pass released it")
+	case <-time.After(30 * time.Millisecond):
+	}
+
+	unlockPass()
+	select {
+	case unlock := <-acquired:
+		unlock()
+	case <-time.After(time.Second):
+		t.Fatal("CancelAndLock did not acquire the vault after the pass released it")
+	}
+}
+
+func TestCancelAndLock_KeepsActivePassWhenContextCanceled(t *testing.T) {
+	state, _, id := newStateWithCounter(t)
+	links := hoststore.NewLinks(state)
+	passCtx, unlockPass, err := links.LockPass(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlockPass()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := links.CancelAndLock(ctx, id); !errors.Is(err, context.Canceled) {
+		t.Fatalf("CancelAndLock(canceled) err = %v, want context.Canceled", err)
+	}
+	if passCtx.Err() != nil {
+		t.Errorf("active pass was canceled by a dead CancelAndLock context: %v", passCtx.Err())
 	}
 }
 

@@ -178,13 +178,13 @@ func (r *Round) passVault(ctx context.Context, id domain.VaultID, isSending bool
 		switch err := r.pass.Execute(ctx, id); {
 		case err == nil:
 			r.warnings.record(nil)
-		case !errors.Is(err, share.ErrEnded):
+		case !errors.Is(err, share.ErrEnded) && !errors.Is(err, vaultlink.ErrNotConnected) && !errors.Is(err, ports.ErrPassCanceled):
 			return false, err
 		}
 		return false, nil
 	}
 	err = r.runPass(ctx, id, isSending)
-	if errors.Is(err, vaultlink.ErrNotConnected) {
+	if errors.Is(err, vaultlink.ErrNotConnected) || errors.Is(err, ports.ErrPassCanceled) {
 		return false, nil
 	}
 	if errors.Is(err, subscriptiondomain.ErrWritesRefused) {

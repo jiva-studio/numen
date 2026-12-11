@@ -234,6 +234,15 @@ func (f *fakeConnectLocker) LockVault(_ context.Context, id domain.VaultID) (fun
 	return func() { f.unlocked++ }, nil
 }
 
+func (f *fakeConnectLocker) LockPass(ctx context.Context, id domain.VaultID) (context.Context, func(), error) {
+	unlock, err := f.LockVault(ctx, id)
+	return ctx, unlock, err
+}
+
+func (f *fakeConnectLocker) CancelAndLock(ctx context.Context, id domain.VaultID) (func(), error) {
+	return f.LockVault(ctx, id)
+}
+
 func (f *fakeConnectLocker) IsLocked(domain.VaultID) bool { return false }
 
 type seqByteReader struct {

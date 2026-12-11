@@ -48,6 +48,69 @@ func TestStopSyncing_WaitsForTheHolderOfTheVaultBeforeForgettingIt(t *testing.T)
 	}
 }
 
+func TestStopSyncing_CancelsTheRunningPassBeforeForgettingTheVault(t *testing.T) {
+	vault := hosttest.CreateOnDisk(t, "first", nil)
+	state := hoststore.NewLinks(hoststore.New(synctest.Host{Root: vault}))
+	id := vault.Vault().ID
+	if err := state.WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
+		t.Fatal(err)
+	}
+	passCtx, unlockPass, err := state.LockPass(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	passExited := make(chan error, 1)
+	go func() {
+		<-passCtx.Done()
+		cause := context.Cause(passCtx)
+		unlockPass()
+		passExited <- cause
+	}()
+
+	stop := unlink.NewStopSync(unlink.Deps{Links: state, Forget: state, Vaults: nil, Cloud: nil, Locker: state, Errors: nil})
+	if err := stop.Execute(t.Context(), id, false); err != nil {
+		t.Fatalf("StopSync.Execute() err = %v", err)
+	}
+	if cause := <-passExited; !errors.Is(cause, ports.ErrPassCanceled) {
+		t.Errorf("pass cancel cause = %v, want ErrPassCanceled", cause)
+	}
+	if _, err := state.ReadLink(t.Context(), id); !errors.Is(err, vaultlink.ErrNotConnected) {
+		t.Errorf("ReadLink after stop = %v, want ErrNotConnected", err)
+	}
+}
+
+func TestLeave_CancelsActivePassBeforeRemovingShare(t *testing.T) {
+	vault := hosttest.CreateOnDisk(t, "first", nil)
+	state := hoststore.NewLinks(hoststore.New(synctest.Host{Root: vault}))
+	id := vault.Vault().ID
+	if err := state.WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00", Kind: vaultlink.KindReceived}); err != nil {
+		t.Fatal(err)
+	}
+	passCtx, unlockPass, err := state.LockPass(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	passExited := make(chan error, 1)
+	go func() {
+		<-passCtx.Done()
+		cause := context.Cause(passCtx)
+		unlockPass()
+		passExited <- cause
+	}()
+
+	vaults := &recordingVaults{}
+	leave := unlink.NewLeave(unlink.Deps{Links: state, Forget: state, Vaults: vaults, Cloud: nil, Locker: state, Errors: nil})
+	if err := leave.Execute(t.Context(), id); err != nil {
+		t.Fatalf("Leave.Execute() err = %v", err)
+	}
+	if cause := <-passExited; !errors.Is(cause, ports.ErrPassCanceled) {
+		t.Errorf("pass cancel cause = %v, want ErrPassCanceled", cause)
+	}
+	if !vaults.called || vaults.removed != id {
+		t.Errorf("RemoveVault = (%v, %q), want (true, %q)", vaults.called, vaults.removed, id)
+	}
+}
+
 type refusingVaults struct{ ports.VaultList }
 
 func (refusingVaults) RemoveVault(context.Context, domain.VaultID) (string, error) {
@@ -86,6 +149,10 @@ func (l stubLocker) LockVault(context.Context, domain.VaultID) (func(), error) {
 		return nil, l.err
 	}
 	return func() {}, nil
+}
+
+func (l stubLocker) CancelAndLock(ctx context.Context, id domain.VaultID) (func(), error) {
+	return l.LockVault(ctx, id)
 }
 
 type stubLinks struct {

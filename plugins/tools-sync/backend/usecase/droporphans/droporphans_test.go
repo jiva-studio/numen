@@ -138,6 +138,15 @@ func (s stubLocker) LockVault(_ context.Context, id domain.VaultID) (func(), err
 	return func() {}, nil
 }
 
+func (s stubLocker) LockPass(ctx context.Context, id domain.VaultID) (context.Context, func(), error) {
+	unlock, err := s.LockVault(ctx, id)
+	return ctx, unlock, err
+}
+
+func (s stubLocker) CancelAndLock(ctx context.Context, id domain.VaultID) (func(), error) {
+	return s.LockVault(ctx, id)
+}
+
 func (s stubLocker) IsLocked(domain.VaultID) bool { return false }
 
 func TestDropOrphans_HandlesErrorsAndEdgeCases(t *testing.T) {

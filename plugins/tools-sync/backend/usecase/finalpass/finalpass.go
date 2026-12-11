@@ -94,8 +94,8 @@ func (u *FinalPass) getConnectedIDs(ctx context.Context) ([]domain.VaultID, erro
 }
 
 func (u *FinalPass) isIgnored(err error) bool {
-	return err == nil || errors.Is(err, context.Canceled) || u.deps.IsUnreachable(err) ||
-		errors.Is(err, sessiondomain.ErrUnreachable) || errors.Is(err, subscriptiondomain.ErrWritesRefused)
+	return err == nil || errors.Is(err, context.Canceled) || errors.Is(err, ports.ErrPassCanceled) ||
+		u.deps.IsUnreachable(err) || errors.Is(err, sessiondomain.ErrUnreachable) || errors.Is(err, subscriptiondomain.ErrWritesRefused)
 }
 
 func (u *FinalPass) joinFailures(failures <-chan error) error {

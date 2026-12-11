@@ -12,6 +12,7 @@ import (
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/contact"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/syncvaulttest"
 )
@@ -94,6 +95,26 @@ func TestRoundPassVault(t *testing.T) {
 		}
 	})
 
+	t.Run("received share ErrPassCanceled is suppressed", func(t *testing.T) {
+		f := newRoundFixture()
+		f.links.Links["v1"] = vaultlink.Link{Kind: vaultlink.KindReceived}
+		f.pass.Run = func(context.Context, domain.VaultID) error { return ports.ErrPassCanceled }
+		isConn, err := f.uc.passVault(t.Context(), "v1", true)
+		if isConn || err != nil {
+			t.Fatalf("passVault() = (%v, %v), want (false, nil)", isConn, err)
+		}
+	})
+
+	t.Run("received share ErrNotConnected is suppressed", func(t *testing.T) {
+		f := newRoundFixture()
+		f.links.Links["v1"] = vaultlink.Link{Kind: vaultlink.KindReceived}
+		f.pass.Run = func(context.Context, domain.VaultID) error { return vaultlink.ErrNotConnected }
+		isConn, err := f.uc.passVault(t.Context(), "v1", true)
+		if isConn || err != nil {
+			t.Fatalf("passVault() = (%v, %v), want (false, nil)", isConn, err)
+		}
+	})
+
 	t.Run("received share other error is returned with isConnected false", func(t *testing.T) {
 		f := newRoundFixture()
 		f.links.Links["v1"] = vaultlink.Link{Kind: vaultlink.KindReceived}
@@ -112,6 +133,23 @@ func TestRoundPassVault(t *testing.T) {
 		isConn, err := f.uc.passVault(t.Context(), "v1", true)
 		if isConn || err != nil {
 			t.Fatalf("passVault() = (%v, %v), want (false, nil)", isConn, err)
+		}
+	})
+
+	t.Run("synced vault ErrPassCanceled from Pass returns false nil without failure or warning", func(t *testing.T) {
+		f := newRoundFixture()
+		f.host.Vaults = []domain.Vault{{ID: "v1", Name: "Notes"}}
+		f.links.Links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
+		f.pass.Run = func(context.Context, domain.VaultID) error { return ports.ErrPassCanceled }
+		isFailed, err := f.uc.PassAll(t.Context(), true)
+		if isFailed || err != nil {
+			t.Fatalf("PassAll() = (%v, %v), want (false, nil)", isFailed, err)
+		}
+		if len(f.reports) != 0 {
+			t.Errorf("reports = %v, want none", f.reports)
+		}
+		if len(f.health.Reported) != 0 {
+			t.Errorf("health warnings = %v, want none", f.health.Reported)
 		}
 	})
 

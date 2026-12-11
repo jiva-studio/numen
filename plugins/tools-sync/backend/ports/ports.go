@@ -101,10 +101,16 @@ type Links interface {
 	UpdateLink(ctx context.Context, id domain.VaultID, change func(*vaultlink.Link) error) error
 }
 
+// ErrPassCanceled means a pass over a vault was canceled so another operation could take the vault.
+var ErrPassCanceled = errors.New("sync pass canceled")
+
 // VaultLocker lets one pass at a time work on a vault. LockVault waits for the vault and returns the function that
-// releases it. IsLocked reports whether a holder has the vault now.
+// releases it. LockPass also derives a context canceled when CancelAndLock asks for the vault. CancelAndLock cancels
+// any active pass on the vault before waiting for it. IsLocked reports whether a holder has the vault now.
 type VaultLocker interface {
 	LockVault(ctx context.Context, id domain.VaultID) (func(), error)
+	LockPass(ctx context.Context, id domain.VaultID) (context.Context, func(), error)
+	CancelAndLock(ctx context.Context, id domain.VaultID) (func(), error)
 	IsLocked(id domain.VaultID) bool
 }
 
