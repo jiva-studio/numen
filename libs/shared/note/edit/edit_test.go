@@ -398,17 +398,27 @@ func TestReadBoundariesAndErrors(t *testing.T) {
 }
 
 func TestCheckSizeAndVocabulary(t *testing.T) {
-	if err := edit.CheckSize("A.md", 10, 0); err != nil {
-		t.Errorf("maxSize 0: %v", err)
-	}
-	if err := edit.CheckSize("A.md", 5, 10); err != nil {
-		t.Errorf("size < maxSize: %v", err)
-	}
-	if err := edit.CheckSize("A.md", 10, 10); err != nil {
-		t.Errorf("size == maxSize: %v", err)
-	}
-	if err := edit.CheckSize("A.md", 2, 1); !errors.Is(err, edit.ErrTooLarge) {
-		t.Errorf("size 2 > maxSize 1: got %v", err)
+	for _, tc := range []struct {
+		name           string
+		size, maxBound int
+		wantErr        bool
+	}{
+		{"no bound holds to nothing", 5, 0, false},
+		{"a negative bound holds to nothing", 5, -1, false},
+		{"a bound of one holds", 5, 1, true},
+		{"exactly the bound is allowed", 5, 5, false},
+		{"one over the bound fails", 6, 5, true},
+		{"under the bound is allowed", 4, 5, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := edit.CheckSize("Entropy.md", tc.size, tc.maxBound)
+			if got := errors.Is(err, edit.ErrTooLarge); got != tc.wantErr {
+				t.Errorf("size %d at bound %d answered %v", tc.size, tc.maxBound, err)
+			}
+			if err != nil && !strings.Contains(err.Error(), "Entropy.md") {
+				t.Errorf("the rejection does not name the note: %v", err)
+			}
+		})
 	}
 	if !edit.IsNoNote(fs.ErrNotExist) || !edit.IsNoNote(edit.ErrNotANote) || edit.IsNoNote(errors.New("other")) {
 		t.Error("IsNoNote mismatch")

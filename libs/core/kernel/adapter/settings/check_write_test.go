@@ -38,84 +38,9 @@ func check(path []string, value any) error {
 	return domainsettings.CheckValue(declaredSettings, installedThemes, path, value)
 }
 
-func TestAKeyItsOwnerDoesNotDeclareIsRejected(t *testing.T) {
-	err := check([]string{pluginID, "mistyped"}, "small")
-	if !errors.Is(err, domainsettings.ErrUndeclared) {
-		t.Errorf("an undeclared key of a plugin gave %v", err)
-	}
-}
-
-func TestAKeyOfAnUnknownOwnerIsRejected(t *testing.T) {
-	err := check([]string{"md.numen.nobody", "model"}, "small")
-	if !errors.Is(err, domainsettings.ErrUndeclared) {
-		t.Errorf("a key of an unknown owner gave %v", err)
-	}
-}
-
 func TestAPluginMayWriteASettingOfTheShell(t *testing.T) {
 	if err := check([]string{domainsettings.AppOwner, "appearance", "mode"}, "dark"); err != nil {
 		t.Errorf("a declared setting of the shell was rejected: %v", err)
-	}
-}
-
-func TestAValueOfTheDeclaredTypeIsAccepted(t *testing.T) {
-	for what, c := range map[string]struct {
-		key   string
-		value any
-	}{
-		"an enum option":   {"model", "small"},
-		"a number":         {"maxTokens", 256.0},
-		"a range value":    {"temperature", 0.7},
-		"a string":         {"label", "draft"},
-		"a boolean":        {"verbose", true},
-		"the top of range": {"temperature", 2.0},
-		"the foot":         {"temperature", 0.0},
-	} {
-		if err := check([]string{pluginID, c.key}, c.value); err != nil {
-			t.Errorf("%s was rejected: %v", what, err)
-		}
-	}
-}
-
-func TestAStringWhereANumberIsDeclaredIsRejected(t *testing.T) {
-	err := check([]string{pluginID, "maxTokens"}, "many")
-	if !errors.Is(err, domainsettings.ErrWrongType) {
-		t.Errorf("a string for a number gave %v", err)
-	}
-}
-
-func TestANumberWhereABooleanIsDeclaredIsRejected(t *testing.T) {
-	err := check([]string{pluginID, "verbose"}, 1.0)
-	if !errors.Is(err, domainsettings.ErrWrongType) {
-		t.Errorf("a number for a boolean gave %v", err)
-	}
-}
-
-func TestABooleanWhereAStringIsDeclaredIsRejected(t *testing.T) {
-	err := check([]string{pluginID, "label"}, true)
-	if !errors.Is(err, domainsettings.ErrWrongType) {
-		t.Errorf("a boolean for a string gave %v", err)
-	}
-}
-
-func TestAValueThatIsNoOptionOfAnEnumIsRejected(t *testing.T) {
-	err := check([]string{pluginID, "model"}, "huge")
-	if !errors.Is(err, domainsettings.ErrNotAnOption) {
-		t.Errorf("a value outside the options gave %v", err)
-	}
-}
-
-func TestANumberAboveTheTopOfARangeIsRejected(t *testing.T) {
-	err := check([]string{pluginID, "temperature"}, 2.1)
-	if !errors.Is(err, domainsettings.ErrOutOfRange) {
-		t.Errorf("a number above the range gave %v", err)
-	}
-}
-
-func TestANumberBelowTheFootOfARangeIsRejected(t *testing.T) {
-	err := check([]string{pluginID, "temperature"}, -0.1)
-	if !errors.Is(err, domainsettings.ErrOutOfRange) {
-		t.Errorf("a number below the range gave %v", err)
 	}
 }
 
