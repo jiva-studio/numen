@@ -4,7 +4,7 @@ package desktophost
 
 import "testing"
 
-func TestPageIsDrawnWithoutCompositingWhenTheDmabufRendererIsDisabled(t *testing.T) {
+func TestIsRenderingWithoutCompositing(t *testing.T) {
 	cases := []struct {
 		name  string
 		value string
