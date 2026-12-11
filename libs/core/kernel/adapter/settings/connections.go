@@ -75,7 +75,6 @@ func newConnectionEntries(connections []connection.Connection) []connectionEntry
 	return entries
 }
 
-// dropInvalidConnections leaves out of force each connection that connection.FilterValid rejects, with a notice each.
 func (f *File) dropInvalidConnections() {
 	kept, rejections := connection.FilterValid(f.Connections)
 	for _, one := range rejections {
@@ -119,7 +118,6 @@ func (f *Files) ChangeConnections(path string, change func([]connection.Connecti
 	return err
 }
 
-// writeConnectionsJSON is the connections section as the file lays it out.
 func writeConnectionsJSON(connections []connection.Connection) (string, error) {
 	content, err := json.Marshal(newConnectionEntries(connections))
 	if err != nil {

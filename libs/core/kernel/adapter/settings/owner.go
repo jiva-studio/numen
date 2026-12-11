@@ -16,7 +16,6 @@ type Values struct {
 	file *File
 }
 
-// NewValues reads the values of the file.
 func NewValues(file *File) Values { return Values{file: file} }
 
 // GetOwner returns the values stored under an owner, the plugin id or OwnerApp.
