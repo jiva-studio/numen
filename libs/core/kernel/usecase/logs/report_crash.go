@@ -10,7 +10,7 @@ import (
 
 // MaxCrashTextBytes bounds the crash text copied into the log; the head holds the panic and the stack
 // of the goroutine that crashed.
-const MaxCrashTextBytes = 256 << 10
+const MaxCrashTextBytes = logs.MaxCrashTextBytes
 
 // CrashMessage is the message of the log entry that reports a crash of an earlier run.
 const CrashMessage = "Numen crashed in an earlier run"

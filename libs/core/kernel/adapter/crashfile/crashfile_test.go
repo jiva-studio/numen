@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/crashfile"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 )
 
 const (
@@ -91,5 +92,35 @@ func TestCrashFileWithEmptyIndexPathIsDisabled(t *testing.T) {
 	}
 	if _, found, err := crashes.ReadCrash(); err != nil || found {
 		t.Errorf("ReadCrash = %v, %v", found, err)
+	}
+}
+
+func TestCrashFileReadsBoundedPrefix(t *testing.T) {
+	index := filepath.Join(t.TempDir(), "index.db")
+	logsDir := filepath.Join(filepath.Dir(index), "logs")
+	if err := os.MkdirAll(logsDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	header := "panic: boom\n"
+	content := header + strings.Repeat("a", logs.MaxCrashTextBytes-len(header)) + "TAIL_MARKER"
+	if err := os.WriteFile(filepath.Join(logsDir, "crash.txt"), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	crash, found, err := crashfile.NewBesideIndex(index).ReadCrash()
+	if err != nil || !found {
+		t.Fatalf("ReadCrash = %v, %v", found, err)
+	}
+	if len(crash.Text) != logs.MaxCrashTextBytes {
+		t.Fatalf("len(crash.Text) = %d, want %d", len(crash.Text), logs.MaxCrashTextBytes)
+	}
+	if crash.Text != content[:logs.MaxCrashTextBytes] {
+		t.Errorf("crash.Text does not match the first %d bytes of crash.txt", logs.MaxCrashTextBytes)
+	}
+	if strings.Contains(crash.Text, "TAIL_MARKER") {
+		t.Error("crash.Text contains bytes beyond MaxCrashTextBytes")
+	}
+	if crash.WrittenAt.IsZero() {
+		t.Error("crash.WrittenAt is zero")
 	}
 }
