@@ -70,6 +70,8 @@ type Batch struct {
 	watches     batchWatch
 	timers      wakeTimer
 	runs        batchRun
+	closing     chan struct{}
+	closeOnce   sync.Once
 }
 
 // MarkStale marks every saved search of the vault stale from now, where it is not stale already. A search
@@ -313,11 +315,30 @@ func deleteOtherFiles(ctx context.Context, v Vault, searches []search) error {
 	return nil
 }
 
-// StartRunDue runs RunDue in the background until ctx ends, as an index change, the opening of a tab and a
-// change of the settings do.
+// Cancel stops every background run started by StartRunDue.
+func (b *Batch) Cancel() {
+	b.closeOnce.Do(func() { close(b.closing) })
+}
+
+// StartRunDue runs RunDue in the background until ctx ends or Cancel is called, as an index change, the
+// opening of a tab and a change of the settings do.
 func (b *Batch) StartRunDue(ctx context.Context, vault domain.VaultID) {
 	b.started.Go(func() {
-		if err := b.RunDue(ctx, vault); err != nil {
+		runCtx, cancel := context.WithCancel(ctx)
+		watcherExited := make(chan struct{})
+		go func() {
+			defer close(watcherExited)
+			select {
+			case <-b.closing:
+				cancel()
+			case <-runCtx.Done():
+			}
+		}()
+		defer func() {
+			cancel()
+			<-watcherExited
+		}()
+		if err := b.RunDue(runCtx, vault); err != nil {
 			b.log.Debug("saved search: run the due searches", "vault", vault, "error", err)
 		}
 	})

@@ -35,7 +35,6 @@ type App struct {
 	clock    ports.Clock
 	timer    ports.Timer
 	parts    *parts
-	closing  chan struct{}
 }
 
 // parts are what the hosts are worked through, built once.
@@ -47,21 +46,10 @@ type parts struct {
 	notes       *savedsearch.UseCase
 }
 
-func newApp(open func() (Hosts, error), current *settings.Store, clk ports.Clock, timer ports.Timer) *App {
-	return &App{
-		open:     open,
-		settings: current,
-		clock:    clk,
-		timer:    timer,
-		parts:    nil,
-		closing:  make(chan struct{}),
-	}
-}
-
 // NewApp returns the backend that connects to the host the process was launched for when it is mounted;
 // the server mounts it before it serves a call or an event.
 func NewApp() *App {
-	return newApp(openFromEnv, settings.NewStore(), clock.System{}, clock.System{})
+	return &App{open: openFromEnv, settings: settings.NewStore(), clock: clock.System{}, timer: clock.System{}, parts: nil}
 }
 
 // Mount registers the tools, the settings and the service of the tab on the server.
@@ -71,7 +59,8 @@ func (a *App) Mount(s *server.Server) error {
 		return err
 	}
 	s.AddCloser(func() error {
-		a.closeRuns(built)
+		built.batch.Cancel()
+		built.interactive.Wait()
 		return nil
 	})
 	registry, err := a.newRegistry(built)
@@ -118,36 +107,15 @@ func (a *App) HandleEvent(ctx context.Context, event string) error {
 	if err := built.batch.MarkStale(ctx, vault); err != nil {
 		return err
 	}
-	a.startRunDue(ctx, built, vault)
+	built.batch.StartRunDue(context.WithoutCancel(ctx), vault)
 	return nil
 }
 
 func (a *App) updateSettings(ctx context.Context, built *parts, values map[string]string) {
 	a.settings.Update(values)
 	for _, vault := range built.batch.ListVaults() {
-		a.startRunDue(ctx, built, vault)
+		built.batch.StartRunDue(context.WithoutCancel(ctx), vault)
 	}
-}
-
-func (a *App) startRunDue(ctx context.Context, built *parts, vault domain.VaultID) {
-	built.batch.StartRunDue(a.withClosing(context.WithoutCancel(ctx)), vault)
-}
-
-func (a *App) withClosing(ctx context.Context) context.Context {
-	runCtx, cancel := context.WithCancel(ctx)
-	go func() {
-		select {
-		case <-a.closing:
-			cancel()
-		case <-runCtx.Done():
-		}
-	}()
-	return runCtx
-}
-
-func (a *App) closeRuns(built *parts) {
-	close(a.closing)
-	built.interactive.Wait()
 }
 
 func (a *App) getParts() (*parts, error) {
