@@ -105,7 +105,8 @@ func SearchEmbed(c IndexPlan, db *Index, source searchsourceport.Source, v domai
 	if err != nil {
 		return embedchunks.Embed{}, err
 	}
-	return embedchunks.NewEmbed(c.VaultReaders, db.Chunks().Sources(), db.Chunks().Sources(), store.NewIndexClaim(coreFolder+"/indexing"), c.TextReaders, cmp.Or[searchsourceport.Source](source, none.SearchSource{})), nil
+	sources := db.Chunks().Sources()
+	return embedchunks.NewEmbed(c.VaultReaders, sources, sources, store.NewIndexClaim(coreFolder+"/indexing"), c.TextReaders, cmp.Or[searchsourceport.Source](source, none.SearchSource{})), nil
 }
 
 func IndexTexts(
