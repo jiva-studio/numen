@@ -176,12 +176,12 @@ func (f *runFixture) countPasses() int {
 func (f *runFixture) runRound(ctx context.Context, plan schedule, woken wake) (schedule, error) {
 	passes := newActivePasses()
 	var err error
-	if plan, err = f.uc.dispatch(ctx, plan, passes, woken); err != nil {
+	if plan, err = dispatchWake(ctx, f.uc, plan, passes, woken); err != nil {
 		return plan, err
 	}
 	for len(passes.running) > 0 {
 		d := <-passes.done
-		if plan, err = f.uc.finishPass(ctx, plan, passes, d); err != nil {
+		if plan, err = finishVaultPass(ctx, f.uc, plan, passes, d); err != nil {
 			return plan, err
 		}
 	}
@@ -322,6 +322,9 @@ func TestRunSyncPassesOnceOverAVaultTheServerNamesALaterSeqOf(t *testing.T) {
 	f.stream.isOpen = true
 	var seqMu sync.Mutex
 	serverSeq := map[domain.VaultID]uint64{"Notes": 4, "Journal": 9}
+	var initialDone sync.WaitGroup
+	initialDone.Add(2)
+	var initialCount atomic.Int32
 	f.pass.Run = func(ctx context.Context, id domain.VaultID) error {
 		link, err := f.links.ReadLink(ctx, id)
 		if err != nil {
@@ -330,11 +333,16 @@ func TestRunSyncPassesOnceOverAVaultTheServerNamesALaterSeqOf(t *testing.T) {
 		seqMu.Lock()
 		link.ServerSeq = serverSeq[id]
 		seqMu.Unlock()
-		return f.links.WriteLink(ctx, id, link)
+		err = f.links.WriteLink(ctx, id, link)
+		if initialCount.Add(1) <= 2 {
+			initialDone.Done()
+		}
+		return err
 	}
 
 	f.runFor(t, 5*time.Minute, map[time.Duration]func(){
 		time.Minute: func() {
+			initialDone.Wait()
 			seqMu.Lock()
 			serverSeq["Notes"] = 5
 			seqMu.Unlock()
