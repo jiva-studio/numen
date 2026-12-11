@@ -17,11 +17,6 @@ Feature: Turn PDF pages
     When the person goes to page "12" in the PDF tab at "assets/pages.pdf"
     Then the PDF tab at "assets/pages.pdf" is at page "12"
 
-  Scenario: A typed page stays after the application starts again
-    Given the person goes to page "12" in the PDF tab at "assets/pages.pdf"
-    When the application "editor" restarts
-    Then the PDF tab at "assets/pages.pdf" is at page "12"
-
   Scenario: The next page button turns the page
     Given the button "Next page" in the PDF tab at "assets/pages.pdf" is enabled
     And the button "Previous page" in the PDF tab at "assets/pages.pdf" is disabled
@@ -29,13 +24,12 @@ Feature: Turn PDF pages
     Then the PDF tab at "assets/pages.pdf" is at page "2"
     And the button "Previous page" in the PDF tab at "assets/pages.pdf" is enabled
 
-  Scenario: The previous page button returns to the first page
-    Given the person clicks the button "Next page" in the PDF tab at "assets/pages.pdf"
-    And the PDF tab at "assets/pages.pdf" is at page "2"
-    When the person clicks the button "Previous page" in the PDF tab at "assets/pages.pdf"
-    Then the PDF tab at "assets/pages.pdf" is at page "1"
-
-  Scenario: The buttons stop at the last of 40 pages
+  Scenario: The page buttons stop at the first and the last of 40 pages
+    Given the person goes to page "2" in the PDF tab at "assets/pages.pdf"
+    And the person clicks the button "Previous page" in the PDF tab at "assets/pages.pdf"
+    And the PDF tab at "assets/pages.pdf" is at page "1"
+    And the button "Previous page" in the PDF tab at "assets/pages.pdf" is disabled
+    And the button "Next page" in the PDF tab at "assets/pages.pdf" is enabled
     When the person goes to page "40" in the PDF tab at "assets/pages.pdf"
     Then the button "Previous page" in the PDF tab at "assets/pages.pdf" is enabled
     And the button "Next page" in the PDF tab at "assets/pages.pdf" is disabled

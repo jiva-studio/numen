@@ -12,10 +12,6 @@ Feature: Sync notes between computers
 
   Rule: A note written on one computer appears on the other
 
-    Scenario: A new note appears on the second computer
-      When the person writes the note "Shopping list" with the text "milk" in the vault "Test"
-      Then the second computer has the note "Shopping list" with the text "milk" in its vault "Copy"
-
     Scenario: A changed note changes on the second computer
       Given the person writes the note "Shopping list" with the text "milk" in the vault "Test"
       And the second computer has the note "Shopping list" with the text "milk" in its vault "Copy"
