@@ -56,7 +56,7 @@ import (
 
 type Memo struct{ Size int }
 
-type Cover struct{ Colour string }
+type Cover struct{ Color string }
 
 type Chapter struct{ Pages int }
 
@@ -102,7 +102,7 @@ func Register() {
 	pkgs := load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./...")
 	violations, _ := getJSONKeyViolations([]*packages.Package{findPackage(t, pkgs, "fixture/app")})
 	want := []string{
-		"app.go:13 Colour has no json tag",
+		"app.go:13 Color has no json tag",
 		"app.go:15 Pages has no json tag",
 		"app.go:17 Terms has no json tag",
 		"app.go:19 Isbn has no json tag",

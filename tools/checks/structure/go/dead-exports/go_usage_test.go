@@ -162,9 +162,14 @@ func listProduction(pkgs []*packages.Package) []*packages.Package {
 
 func getInterfaceMethod(t *testing.T, pkg *packages.Package, typeName string) *types.Func {
 	t.Helper()
-	iface, ok := pkg.Types.Scope().Lookup(typeName).Type().Underlying().(*types.Interface)
+	return getFirstMethod(t, pkg.Types.Scope().Lookup(typeName).Type())
+}
+
+func getFirstMethod(t *testing.T, typ types.Type) *types.Func {
+	t.Helper()
+	iface, ok := typ.Underlying().(*types.Interface)
 	if !ok {
-		t.Fatalf("%s is not an interface", typeName)
+		t.Fatalf("%s is not an interface", typ)
 	}
 	return iface.Method(0)
 }
@@ -304,11 +309,15 @@ func TestGetOwnInterfaceMethodKey_NamesOnlyAnInterfaceMethodOfTheConsumers(t *te
 	var closer *types.Func
 	for _, imported := range base.Types.Imports() {
 		if imported.Path() == "io" {
-			closer = imported.Scope().Lookup("Closer").Type().Underlying().(*types.Interface).Method(0)
+			closer = getFirstMethod(t, imported.Scope().Lookup("Closer").Type())
 		}
 	}
-	visitor := demo.Types.Scope().Lookup("Each").Type().(*types.Signature).Params().At(0).Type().(*types.Interface).Method(0)
-	failure := types.Universe.Lookup("error").Type().Underlying().(*types.Interface).Method(0)
+	each, ok := demo.Types.Scope().Lookup("Each").Type().(*types.Signature)
+	if !ok {
+		t.Fatal("Each is not a function")
+	}
+	visitor := getFirstMethod(t, each.Params().At(0).Type())
+	failure := getFirstMethod(t, types.Universe.Lookup("error").Type())
 	for _, one := range []struct {
 		name string
 		fn   types.Object
