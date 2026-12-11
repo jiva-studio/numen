@@ -118,7 +118,10 @@ func (o operation) buildInfo(ctx context.Context, decl license.Declaration) (lic
 	}
 	fingerprint := ""
 	if o.machine != nil {
-		fingerprint = o.machine.GetMachineFingerprint()
+		fingerprint, err = o.machine.GetMachineFingerprint(ctx)
+		if err != nil {
+			return info, false, err
+		}
 	}
 	now := o.clock.Now().UTC()
 	eval := license.EvaluateEnvelope(env, decl, fingerprint, now)

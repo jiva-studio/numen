@@ -50,7 +50,10 @@ func (u *Activate) activateOnce(ctx context.Context, req ActivateRequest, cleane
 	if err != nil {
 		return license.Info{}, err
 	}
-	fingerprint, instanceName := getMachineTarget(u.machine)
+	fingerprint, instanceName, err := getMachineTarget(ctx, u.machine)
+	if err != nil {
+		return license.Info{}, err
+	}
 	now := u.clock.Now().UTC()
 	nowStr := license.FormatTime(now)
 
@@ -96,15 +99,19 @@ func (u *Activate) activateOnce(ctx context.Context, req ActivateRequest, cleane
 	return license.Info{}, writeErr
 }
 
-func getMachineTarget(machine MachineIdentity) (string, string) {
+func getMachineTarget(ctx context.Context, machine MachineIdentity) (string, string, error) {
 	if machine == nil {
-		return "", "numen"
+		return "", "numen", nil
 	}
 	instanceName := machine.GetInstanceName()
 	if instanceName == "" {
 		instanceName = "numen"
 	}
-	return machine.GetMachineFingerprint(), instanceName
+	fingerprint, err := machine.GetMachineFingerprint(ctx)
+	if err != nil {
+		return "", "", err
+	}
+	return fingerprint, instanceName, nil
 }
 
 func (u *Activate) tryRevalidateSameKey(

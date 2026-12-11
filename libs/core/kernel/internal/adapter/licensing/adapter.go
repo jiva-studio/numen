@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"os/exec"
 	"runtime"
 	"strings"
 	"sync"
@@ -160,10 +159,13 @@ func (a *Adapter) Deactivate(ctx context.Context, provider, key, instanceID stri
 }
 
 // GetMachineFingerprint returns the deterministic SHA-256 fingerprint of this machine.
-func (a *Adapter) GetMachineFingerprint() string {
-	rawID := readMachineID()
+func (a *Adapter) GetMachineFingerprint(ctx context.Context) (string, error) {
+	rawID, err := readMachineID(ctx)
+	if err != nil {
+		return "", err
+	}
 	sum := sha256.Sum256([]byte(fingerprintSalt + rawID))
-	return hex.EncodeToString(sum[:])
+	return hex.EncodeToString(sum[:]), nil
 }
 
 // GetInstanceName returns the human-readable hostname of this machine.
@@ -230,53 +232,6 @@ func getCheckoutProductID(rawURL, marker string) string {
 		rest = rest[:slash]
 	}
 	return strings.TrimSpace(rest)
-}
-
-func readMachineID() string {
-	for _, path := range []string{"/etc/machine-id", "/var/lib/dbus/machine-id"} {
-		if data, err := os.ReadFile(path); err == nil {
-			if trimmed := strings.TrimSpace(string(data)); trimmed != "" {
-				return trimmed
-			}
-		}
-	}
-	if machineID := readPlatformMachineID(); machineID != "" {
-		return machineID
-	}
-	host, err := os.Hostname()
-	if err != nil {
-		host = ""
-	}
-	return strings.TrimSpace(host) + ":" + runtime.GOOS + ":" + runtime.GOARCH
-}
-
-func readPlatformMachineID() string {
-	var command *exec.Cmd
-	switch runtime.GOOS {
-	case "darwin":
-		command = exec.CommandContext(context.Background(), "ioreg", "-rd1", "-c", "IOPlatformExpertDevice")
-	case "windows":
-		command = exec.CommandContext(context.Background(), "wmic", "csproduct", "get", "uuid")
-	default:
-		return ""
-	}
-	output, err := command.Output()
-	if err != nil {
-		return ""
-	}
-	for line := range strings.SplitSeq(string(output), "\n") {
-		trimmed := strings.TrimSpace(line)
-		if runtime.GOOS == "darwin" && strings.Contains(trimmed, "IOPlatformUUID") {
-			parts := strings.Split(trimmed, "=")
-			if len(parts) == 2 {
-				return strings.Trim(strings.TrimSpace(parts[1]), `"`)
-			}
-		}
-		if runtime.GOOS == "windows" && trimmed != "" && !strings.EqualFold(trimmed, "UUID") {
-			return trimmed
-		}
-	}
-	return ""
 }
 
 func mapSharedStatus(s sharedlicensing.Status) license.Status {
