@@ -239,4 +239,25 @@ describe('MarkdownNoteEditor with the body from its tab', () => {
 
     expect(wrapper.vm.getContent()).toBe('')
   })
+
+  it('shows the text of the new note and nothing of the old one when the tab path changes', async () => {
+    const wrapper = mountEditor({
+      props: {
+        path: 'notes/First.md',
+        modelValue: 'Old note prose',
+      },
+    })
+    await nextTick()
+    expect(wrapper.get('.cm-content').text()).toBe('Old note prose')
+
+    await wrapper.setProps({ path: 'notes/Second.md', modelValue: 'New note prose' })
+    expect(wrapper.vm.getContent()).toBe('New note prose')
+    expect(wrapper.get('.cm-content').text()).toBe('New note prose')
+
+    await wrapper.setProps({ path: 'notes/Empty.md', modelValue: '' })
+    expect(wrapper.vm.getContent()).toBe('')
+    expect(wrapper.get('.cm-content').text()).toBe('')
+
+    wrapper.unmount()
+  })
 })
