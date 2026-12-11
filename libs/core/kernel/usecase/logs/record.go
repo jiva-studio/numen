@@ -7,9 +7,9 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 )
 
-// Store persists a structured log entry.
+// Store persists a structured log entry and reports whether it was written.
 type Store interface {
-	WriteEntry(entry logs.Entry) error
+	WriteEntry(entry logs.Entry) (bool, error)
 }
 
 // EntryAppender appends a normalized log entry to an in-memory buffer.
@@ -36,9 +36,9 @@ func NewRecord(entries EntryAppender, store Store, level func() logs.Level, cloc
 	}
 }
 
-// Execute normalizes entry, drops it when its severity is below the configured level, appends it to
-// the in-memory stream and writes it to the store.
-func (r *Record) Execute(entry logs.Entry) error {
+// Write normalizes entry, drops it when its severity is below the configured level, appends it to
+// the in-memory stream and writes it to the store. It reports whether the store persisted the entry.
+func (r *Record) Write(entry logs.Entry) (bool, error) {
 	activeLevel := logs.DefaultLevel
 	if r.getLevel != nil {
 		activeLevel = r.getLevel()
@@ -49,13 +49,20 @@ func (r *Record) Execute(entry logs.Entry) error {
 	}
 	normalized, shouldRecord, err := logs.Prepare(entry, activeLevel, now)
 	if err != nil || !shouldRecord {
-		return err
+		return false, err
 	}
 	if r.entries != nil {
 		r.entries.Append(normalized)
 	}
-	if r.store != nil {
-		return r.store.WriteEntry(normalized)
+	if r.store == nil {
+		return false, nil
 	}
-	return nil
+	return r.store.WriteEntry(normalized)
+}
+
+// Execute normalizes entry, drops it when its severity is below the configured level, appends it to
+// the in-memory stream and writes it to the store.
+func (r *Record) Execute(entry logs.Entry) error {
+	_, err := r.Write(entry)
+	return err
 }

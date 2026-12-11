@@ -24,8 +24,9 @@ func writeBlankLines(t *testing.T, path string, size int) {
 	}
 }
 
-func writeRecords(t *testing.T, store *logfiles.Files, count int) {
+func writeRecords(t *testing.T, store *logfiles.Files, count int) int {
 	t.Helper()
+	persisted := 0
 	for i := range count {
 		entry := logs.Entry{
 			Time:    getLimitDay().Add(time.Duration(i) * time.Second),
@@ -33,10 +34,15 @@ func writeRecords(t *testing.T, store *logfiles.Files, count int) {
 			Source:  logs.SourceCore,
 			Message: "note saved " + strconv.Itoa(i),
 		}
-		if err := store.WriteEntry(entry); err != nil {
+		written, err := store.WriteEntry(entry)
+		if err != nil {
 			t.Fatal(err)
 		}
+		if written {
+			persisted++
+		}
 	}
+	return persisted
 }
 
 func getLimitRecords(t *testing.T, store *logfiles.Files) []logs.Entry {
@@ -117,8 +123,8 @@ func TestWriteEntryStartsANewDayWithoutTheLimit(t *testing.T) {
 	writeRecords(t, store, 200)
 
 	next := getLimitDay().AddDate(0, 0, 1)
-	if err := store.WriteEntry(logs.Entry{Time: next, Level: logs.LevelInfo, Source: logs.SourceCore, Message: "vault opened"}); err != nil {
-		t.Fatal(err)
+	if written, err := store.WriteEntry(logs.Entry{Time: next, Level: logs.LevelInfo, Source: logs.SourceCore, Message: "vault opened"}); err != nil || !written {
+		t.Fatalf("WriteEntry(next day) = (%v, %v), want (true, nil)", written, err)
 	}
 
 	recent, err := store.ReadRecent(next, 10)
@@ -141,11 +147,13 @@ func TestWriteEntryDropsShortRecordsAfterALongOneReachedTheLimit(t *testing.T) {
 		Message:    "note indexed",
 		Properties: map[string]string{"text": strconv.Quote(strings.Repeat("a", 4000))},
 	}
-	if err := store.WriteEntry(long); err != nil {
-		t.Fatal(err)
+	if written, err := store.WriteEntry(long); err != nil || written {
+		t.Fatalf("WriteEntry(long) = (%v, %v), want (false, nil)", written, err)
 	}
 
-	writeRecords(t, store, 5)
+	if persisted := writeRecords(t, store, 5); persisted != 0 {
+		t.Errorf("persisted after limit = %d, want 0", persisted)
+	}
 
 	recent, err := store.ReadRecent(getLimitDay(), 1)
 	if err != nil {
@@ -167,15 +175,17 @@ func TestWriteEntryOfASecondStoreAfterALongRecordReachedTheLimitAppendsNothing(t
 		Message:    "note indexed",
 		Properties: map[string]string{"text": strconv.Quote(strings.Repeat("a", 4000))},
 	}
-	if err := logfiles.NewFiles(dir).WriteEntry(long); err != nil {
-		t.Fatal(err)
+	if written, err := logfiles.NewFiles(dir).WriteEntry(long); err != nil || written {
+		t.Fatalf("WriteEntry(long) = (%v, %v), want (false, nil)", written, err)
 	}
 	before, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	writeRecords(t, logfiles.NewFiles(dir), 5)
+	if persisted := writeRecords(t, logfiles.NewFiles(dir), 5); persisted != 0 {
+		t.Errorf("second store persisted = %d, want 0", persisted)
+	}
 
 	after, err := os.ReadFile(path)
 	if err != nil {
@@ -183,5 +193,30 @@ func TestWriteEntryOfASecondStoreAfterALongRecordReachedTheLimitAppendsNothing(t
 	}
 	if !bytes.Equal(before, after) {
 		t.Errorf("the second store appended %d bytes after the limit record", len(after)-len(before))
+	}
+}
+
+func TestWriteEntryReportsFalseWhenDailyLimitDropsEntry(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "numen-2026-11-20.jsonl")
+	writeBlankLines(t, path, logfiles.MaxDailyFileBytes-4096)
+	store := logfiles.NewFiles(dir)
+
+	persisted := writeRecords(t, store, 200)
+	if persisted == 0 || persisted == 200 {
+		t.Fatalf("persisted = %d, want between 1 and 199", persisted)
+	}
+
+	entry := logs.Entry{
+		Time:    getLimitDay().Add(time.Hour),
+		Level:   logs.LevelError,
+		Source:  logs.SourceCore,
+		Message: "crash entry on full day",
+	}
+	if written, err := store.WriteEntry(entry); err != nil || written {
+		t.Errorf("same store WriteEntry on full day = (%v, %v), want (false, nil)", written, err)
+	}
+	if written, err := logfiles.NewFiles(dir).WriteEntry(entry); err != nil || written {
+		t.Errorf("restarted store WriteEntry on full day = (%v, %v), want (false, nil)", written, err)
 	}
 }

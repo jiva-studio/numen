@@ -1,6 +1,7 @@
 package container
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +13,10 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/logfiles"
 	logsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/logs"
 )
+
+type fixedClock struct{ now time.Time }
+
+func (c fixedClock) Now() time.Time { return c.now }
 
 const earlierCrash = "panic: assignment to entry in nil map\n\ngoroutine 42 [running]:\nmain.indexVault()\n"
 
@@ -102,6 +107,53 @@ func TestLongCrashTextIsTruncated(t *testing.T) {
 	}
 	if got := len(entries[0].Message); got != len(logsusecase.CrashMessage)+2+logsusecase.MaxCrashTextBytes || !strings.Contains(entries[0].Message, "panic: assignment") {
 		t.Errorf("message length = %d", got)
+	}
+}
+
+func TestReportCrashKeepsCrashFileOnFullDailyLog(t *testing.T) {
+	index := filepath.Join(t.TempDir(), "index.db")
+	logsDir := filepath.Join(filepath.Dir(index), "logs")
+	if err := os.MkdirAll(logsDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	day := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
+	dailyPath := filepath.Join(logsDir, "numen-2026-11-20.jsonl")
+	if err := os.WriteFile(dailyPath, bytes.Repeat([]byte("\n"), logfiles.MaxDailyFileBytes-512), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(getCrashPath(index), []byte(earlierCrash), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var reported []error
+	recordToday := logsusecase.NewRecord(logfiles.NewEntries(), logfiles.NewBesideIndex(index), func() logs.Level { return logs.LevelInfo }, fixedClock{now: day})
+	reportCrash(index, recordToday, func(err error) { reported = append(reported, err) })
+	if len(reported) != 0 {
+		t.Fatalf("reported = %v, want empty", reported)
+	}
+
+	kept, err := os.ReadFile(getCrashPath(index))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(kept) != earlierCrash {
+		t.Fatalf("crash file on full day = %q, want %q", kept, earlierCrash)
+	}
+
+	nextDay := day.AddDate(0, 0, 1)
+	recordTomorrow := logsusecase.NewRecord(logfiles.NewEntries(), logfiles.NewBesideIndex(index), func() logs.Level { return logs.LevelInfo }, fixedClock{now: nextDay})
+	reportCrash(index, recordTomorrow, func(err error) { reported = append(reported, err) })
+	if len(reported) != 0 {
+		t.Fatalf("reported on next day = %v, want empty", reported)
+	}
+
+	entries, err := logfiles.NewBesideIndex(index).ReadRecent(nextDay, 10)
+	if err != nil || len(entries) != 1 || !strings.HasPrefix(entries[0].Message, logsusecase.CrashMessage) {
+		t.Fatalf("next day entries = %+v, err = %v", entries, err)
+	}
+	cleared, err := os.ReadFile(getCrashPath(index))
+	if err != nil || len(cleared) != 0 {
+		t.Errorf("crash file after next day report = %q, %v; want empty", cleared, err)
 	}
 }
 

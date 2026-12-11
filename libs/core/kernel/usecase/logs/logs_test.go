@@ -2,6 +2,7 @@ package logs_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync"
 	"testing"
@@ -52,10 +53,33 @@ func (m *memEntries) Watch(ctx context.Context, initial []domainlogs.Entry) <-ch
 
 type memStore struct {
 	written []domainlogs.Entry
+	decline bool
+	err     error
 }
 
-func (m *memStore) WriteEntry(entry domainlogs.Entry) error {
+func (m *memStore) WriteEntry(entry domainlogs.Entry) (bool, error) {
+	if m.err != nil {
+		return false, m.err
+	}
+	if m.decline {
+		return false, nil
+	}
 	m.written = append(m.written, entry)
+	return true, nil
+}
+
+type stubCrashes struct {
+	crash   domainlogs.Crash
+	found   bool
+	cleared bool
+}
+
+func (s *stubCrashes) ReadCrash() (domainlogs.Crash, bool, error) {
+	return s.crash, s.found, nil
+}
+
+func (s *stubCrashes) ClearCrash() error {
+	s.cleared = true
 	return nil
 }
 
@@ -113,5 +137,81 @@ func TestRecordFiltersByConfiguredLevelAndStreamsToWatchers(t *testing.T) {
 	next := <-stream
 	if len(next) != 1 || next[0].Message != "SQL query" || next[0].Properties["sql"] != `"SELECT 1"` {
 		t.Fatalf("live stream batch = %+v, want SQL query", next)
+	}
+}
+
+func TestReportCrashKeepsCrashFileWhenStoreDeclinesWrite(t *testing.T) {
+	instant := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
+	entries := &memEntries{}
+	store := &memStore{decline: true}
+	record := usecaselogs.NewRecord(entries, store, func() domainlogs.Level { return domainlogs.LevelInfo }, stubClock{now: instant})
+	crashes := &stubCrashes{
+		crash: domainlogs.Crash{Text: "panic: boom\n", WrittenAt: instant.Add(-time.Minute)},
+		found: true,
+	}
+
+	if err := usecaselogs.NewReportCrash(crashes, record).Execute(); err != nil {
+		t.Fatalf("Execute() = %v, want nil", err)
+	}
+	if crashes.cleared {
+		t.Error("ClearCrash was called when the store declined the write")
+	}
+	if len(store.written) != 0 {
+		t.Errorf("store.written = %+v, want empty", store.written)
+	}
+	if len(entries.items) != 1 {
+		t.Errorf("entries.items = %d, want 1 in-memory crash entry", len(entries.items))
+	}
+}
+
+func TestReportCrashClearsCrashFileOnceStorePersistsEntry(t *testing.T) {
+	instant := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
+	store := &memStore{}
+	record := usecaselogs.NewRecord(&memEntries{}, store, func() domainlogs.Level { return domainlogs.LevelInfo }, stubClock{now: instant})
+	crashes := &stubCrashes{
+		crash: domainlogs.Crash{Text: "panic: boom\n", WrittenAt: instant.Add(-time.Minute)},
+		found: true,
+	}
+
+	if err := usecaselogs.NewReportCrash(crashes, record).Execute(); err != nil {
+		t.Fatalf("Execute() = %v, want nil", err)
+	}
+	if !crashes.cleared {
+		t.Error("ClearCrash was not called after the store persisted the crash")
+	}
+	if len(store.written) != 1 {
+		t.Errorf("store.written = %d, want 1", len(store.written))
+	}
+}
+
+func TestReportCrashKeepsCrashFileOnStoreError(t *testing.T) {
+	instant := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
+	boom := errors.New("disk full")
+	store := &memStore{err: boom}
+	record := usecaselogs.NewRecord(&memEntries{}, store, func() domainlogs.Level { return domainlogs.LevelInfo }, stubClock{now: instant})
+	crashes := &stubCrashes{
+		crash: domainlogs.Crash{Text: "panic: boom\n", WrittenAt: instant.Add(-time.Minute)},
+		found: true,
+	}
+
+	if err := usecaselogs.NewReportCrash(crashes, record).Execute(); !errors.Is(err, boom) {
+		t.Fatalf("Execute() = %v, want %v", err, boom)
+	}
+	if crashes.cleared {
+		t.Error("ClearCrash was called on store error")
+	}
+}
+
+func TestRecordWriteWithNilStoreReturnsFalse(t *testing.T) {
+	instant := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
+	record := usecaselogs.NewRecord(&memEntries{}, nil, func() domainlogs.Level { return domainlogs.LevelInfo }, stubClock{now: instant})
+
+	written, err := record.Write(domainlogs.Entry{
+		Level:   domainlogs.LevelError,
+		Source:  domainlogs.SourceCore,
+		Message: "crash",
+	})
+	if err != nil || written {
+		t.Fatalf("Write() = (%v, %v), want (false, nil)", written, err)
 	}
 }
