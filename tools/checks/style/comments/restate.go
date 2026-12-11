@@ -88,12 +88,21 @@ func splitWords(text string) []string {
 	return words
 }
 
+func hasEsSuffix(word string) bool {
+	for _, suffix := range [...]string{"sses", "xes", "ches", "shes"} {
+		if strings.HasSuffix(word, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
 func (r restater) getStem(word string) string {
 	// The form a name and a sentence share: no plural or third-person ending, and one word for the verbs that mean the same operation.
 	switch {
 	case strings.HasSuffix(word, "ies") && len(word) > 4:
 		word = word[:len(word)-3] + "y"
-	case len(word) > 4 && (strings.HasSuffix(word, "sses") || strings.HasSuffix(word, "xes") || strings.HasSuffix(word, "ches") || strings.HasSuffix(word, "shes")):
+	case len(word) > 4 && hasEsSuffix(word):
 		word = word[:len(word)-2]
 	case len(word) > 3 && strings.HasSuffix(word, "s") && !strings.HasSuffix(word, "ss") && !strings.HasSuffix(word, "us"):
 		word = word[:len(word)-1]

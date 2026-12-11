@@ -228,13 +228,17 @@ func removeSpans(src []byte, cuts []span) []byte {
 	return out
 }
 
+func isHorizontalSpace(b byte) bool {
+	return b == ' ' || b == '\t'
+}
+
 func removeSpan(out []byte, s span) []byte {
 	start := s.from
-	for start > 0 && (out[start-1] == ' ' || out[start-1] == '\t') {
+	for start > 0 && isHorizontalSpace(out[start-1]) {
 		start--
 	}
 	end := s.to
-	for end < len(out) && (out[end] == ' ' || out[end] == '\t') {
+	for end < len(out) && isHorizontalSpace(out[end]) {
 		end++
 	}
 	atLineStart := start == 0 || out[start-1] == '\n'
