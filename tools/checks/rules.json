@@ -1128,7 +1128,7 @@
     {
       "name": "go/test-skip",
       "paths": [
-        "**/*_test.go",
+        "**/*.go",
         "**/go.mod",
         "go.work"
       ],
@@ -1138,11 +1138,12 @@
         "core",
         "library",
         "plugin",
-        "fast"
+        "slow"
       ],
       "selftest": "structure/go/test-skip/check_test.go",
       "runner": "go",
-      "target": "test-skip"
+      "target": "test-skip",
+      "workspace": true
     },
     {
       "name": "go/transports",

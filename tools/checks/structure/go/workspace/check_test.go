@@ -29,6 +29,7 @@ import (
 	sdkprotocolencapsulation "github.com/jiva-studio/numen/tools/checks/structure/go/sdk-protocol-encapsulation"
 	structsize "github.com/jiva-studio/numen/tools/checks/structure/go/struct-size"
 	structusecases "github.com/jiva-studio/numen/tools/checks/structure/go/struct-use-cases"
+	testskip "github.com/jiva-studio/numen/tools/checks/structure/go/test-skip"
 	testswitch "github.com/jiva-studio/numen/tools/checks/structure/go/test-switch"
 	usecaseports "github.com/jiva-studio/numen/tools/checks/structure/go/use-case-ports"
 	usecasetimer "github.com/jiva-studio/numen/tools/checks/structure/go/use-case-timer"
@@ -67,6 +68,7 @@ func listRules() []rule {
 		{"struct-size", newStart(structsize.Check)},
 		{"struct-use-cases", newStart(structusecases.Check)},
 		{"use-case-ports", newStart(usecaseports.Check)},
+		{"test-skip", newStart(testskip.Check)},
 		{"test-switch", newStart(testswitch.Check)},
 		{"use-case-timer", newStart(usecasetimer.Check)},
 		{"wiring-only", newStart(wiringonly.Check)},
