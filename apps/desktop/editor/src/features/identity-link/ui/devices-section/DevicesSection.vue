@@ -24,6 +24,7 @@ const { asked, problem, refresh, confirmRevoke } = useDevices(() => props.calls)
 const host = useHostLink(
   () => props.calls.link,
   () => props.isLinking,
+  () => props.calls.writeMessage,
 )
 const shown = computed(() => {
   const listed = props.calls.list.value

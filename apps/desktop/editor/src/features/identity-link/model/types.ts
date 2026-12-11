@@ -2,12 +2,14 @@
 import type { Ref } from 'vue'
 import type { Result } from '@numen/result'
 import type { DeviceInfo, LinkInfo } from '@/entities/identity'
+import type { MessageWriter } from '@/shared/model/notices/messages'
 import type { LinkView } from '../lib/phases'
 import type { LinkCalls } from '../lib/types'
 
 /** The devices of the identity, the revoke of one and the link of a new one. */
 export interface DeviceCalls {
   readonly list: Readonly<Ref<readonly DeviceInfo[]>>
+  readonly writeMessage: MessageWriter
   load(): Promise<void>
   revoke(fingerprint: string): Promise<Result<undefined, string>>
   readonly link: LinkCalls

@@ -285,6 +285,7 @@ function createInstallationIdentity(
     keyFile,
     identity: identity.identity,
     devices: identity.devices,
+    writeMessage: identity.devices.writeMessage,
     load: () => identity.load(),
     create: (words: readonly string[]) => identity.create(words),
     delete: () => identity.delete(),

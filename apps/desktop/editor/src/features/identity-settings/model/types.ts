@@ -1,6 +1,7 @@
 import type { Ref } from 'vue'
 import type { Result } from '@numen/result'
 import type { IdentityInfo, KitProof } from '@/entities/identity'
+import type { MessageWriter } from '@/shared/model/notices/messages'
 
 /**
  * The identity of this device. The recovery words and the sheets of a kit pass through the calls that
@@ -8,6 +9,7 @@ import type { IdentityInfo, KitProof } from '@/entities/identity'
  */
 export interface IdentityCalls {
   readonly identity: Readonly<Ref<IdentityInfo | undefined>>
+  readonly writeMessage: MessageWriter
   load(): Promise<void>
   create(words: readonly string[]): Promise<Result<IdentityInfo, string>>
   delete(): Promise<Result<void, string>>

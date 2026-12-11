@@ -43,6 +43,7 @@ const PHONE: DeviceInfo = {
 
 const createCalls = (devices: readonly DeviceInfo[]): DeviceCalls => ({
   list: ref(devices),
+  writeMessage: fn(),
   load: fn(() => Promise.resolve()),
   revoke: fn(() => ok(undefined)),
   link: {

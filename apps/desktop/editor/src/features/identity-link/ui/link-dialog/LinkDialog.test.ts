@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createIdentityStore, type LinkInfo } from '@/entities/identity'
+import { formatError } from '@/shared/api/errors'
 import { click, dispose, findButton, findButtons, getScreen } from '@/testing/dom'
 import {
   createIdentityClient,
@@ -19,14 +20,21 @@ afterEach(() => {
 
 const ok = <T>(value: T) => Promise.resolve({ ok: true as const, value })
 
-const mountDialog = async (link: LinkInfo, overrides: Partial<IdentityCalls> = {}) => {
+const mountDialog = async (
+  link: LinkInfo,
+  overrides: Partial<IdentityCalls> = {},
+  writeMessage = vi.fn(),
+) => {
   const client = createIdentityClient({
     startLink: () => ok(link),
     getLink: () => ok(link),
     ...overrides,
   })
-  const store = createIdentityStore(wrapIdentityClient(client), vi.fn())
-  wrapper = mount(HostHarness, { props: { calls: store.devices.link }, attachTo: document.body })
+  const store = createIdentityStore(wrapIdentityClient(client), writeMessage)
+  wrapper = mount(HostHarness, {
+    props: { calls: store.devices.link, writeMessage: store.devices.writeMessage },
+    attachTo: document.body,
+  })
   await flushPromises()
   return wrapper
 }
@@ -57,6 +65,21 @@ describe('the dialog that links a new device', () => {
     await click(findButton(/^Copy link$/))
     expect(writeText).toHaveBeenCalledWith(link.qrText)
     expect(getScreen().text()).toContain('Copied')
+    vi.unstubAllGlobals()
+  })
+
+  it('reports a failed copy through the message writer', async () => {
+    const link = createLinkInfo()
+    const writeMessage = vi.fn()
+    const failure = new Error('clipboard unavailable')
+    vi.stubGlobal('navigator', {
+      clipboard: { writeText: () => Promise.reject(failure) },
+    })
+    await mountDialog(link, {}, writeMessage)
+    await click(findButton(/^Copy link$/))
+    await flushPromises()
+    expect(getScreen().text()).not.toContain('Copied')
+    expect(writeMessage).toHaveBeenCalledWith(formatError(failure), 'error')
     vi.unstubAllGlobals()
   })
 

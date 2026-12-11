@@ -3,14 +3,15 @@
  * them. Moving between the steps clears the problem of the step left.
  */
 import { ref, type Ref } from 'vue'
+import type { MessageWriter } from '@/shared/model/notices/messages'
 import { useCopyText } from '@/shared/model/useCopyText'
 
 type SetupStage = 'words' | 'check'
 
-export function useSetupStage(problem: Ref<string>) {
+export function useSetupStage(problem: Ref<string>, writeMessage: MessageWriter) {
   const stage = ref<SetupStage>('words')
   const recoveryWords = ref<readonly string[]>([])
-  const { isCopied, copy } = useCopyText(() => recoveryWords.value.join(' '))
+  const { isCopied, copy } = useCopyText(() => recoveryWords.value.join(' '), writeMessage)
 
   const showCheck = (): void => {
     problem.value = ''

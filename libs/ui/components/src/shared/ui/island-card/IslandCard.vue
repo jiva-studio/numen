@@ -4,10 +4,18 @@ import { useTemplateRef } from 'vue'
 
 import { useHeaderFit } from '../../model/useHeaderFit'
 
+/* --------------------------------- Props ---------------------------------- */
 defineProps<{ title: string }>()
+defineExpose({ focusPrimary })
 
+/* --------------------------------- State ---------------------------------- */
 const header = useTemplateRef<HTMLElement>('header')
 const level = useHeaderFit(header)
+
+/* -------------------------------- Helpers --------------------------------- */
+function focusPrimary(): void {
+  header.value?.querySelector<HTMLElement>('.card-action--primary')?.focus()
+}
 </script>
 
 <template>

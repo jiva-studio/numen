@@ -135,6 +135,7 @@ export const createInstallation = (overrides: InstallationOverrides = {}): Insta
   identity: overrides.identity ?? {
     keyFile: createInertKeyFile(),
     identity: ref(undefined),
+    writeMessage: fn(),
     load: fn(() => Promise.resolve()),
     create: fn(() => Promise.resolve(asFailure('Not kept.'))),
     delete: fn(() => Promise.resolve(asFailure('Not deleted.'))),
@@ -190,6 +191,7 @@ export function createInertDevices() {
   const createRefusal = () => Promise.resolve(asFailure('Not done.'))
   return {
     list: ref([]),
+    writeMessage: fn(),
     load: fn(() => Promise.resolve()),
     revoke: fn(createRefusal),
     link: {

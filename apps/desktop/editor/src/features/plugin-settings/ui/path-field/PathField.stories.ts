@@ -23,7 +23,7 @@ const render = (args: Knobs) => ({
   setup: () => ({ args, words: WORDS, onChoose, onClear }),
   template: `
     <div class="numen" style="container:settings / inline-size;inline-size:48rem;padding:1rem;background:var(--numen-surface)">
-      <SettingRow v-slot="{ labelledBy }" at="path" name="Programs" detail="The programs this plugin runs.">
+      <SettingRow v-slot="{ labelledBy }" at="path" name="Programs" detail="The programs this plugin runs." :value-layout="args.isMulti ? 'contents' : 'auto'">
         <PathField
           :path="args.path"
           :problem="args.problem"
