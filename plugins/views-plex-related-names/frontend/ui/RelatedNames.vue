@@ -6,7 +6,7 @@ import type { NamesSide, RelatedName } from '../types'
 
 /* --------------------------------- Props ---------------------------------- */
 withDefaults(
-  defineProps<{ names: readonly RelatedName[]; showArrows?: boolean; side?: NamesSide }>(),
+  defineProps<{ names: readonly RelatedName[]; hasArrows?: boolean; side?: NamesSide }>(),
   {
     side: 'below',
   },
@@ -31,7 +31,7 @@ const emit = defineEmits<{
     >
       <component
         :is="createNamedIcon(getRelationIcon(name.relation, name.direction))"
-        v-if="showArrows"
+        v-if="hasArrows"
         class="related-names__arrow"
       />
       {{ name.title }}

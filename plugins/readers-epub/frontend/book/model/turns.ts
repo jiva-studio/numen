@@ -16,7 +16,7 @@ import {
   type Flow,
   type Mark,
 } from '../lib/spread'
-import type { PageNavigationAction } from '@numen/ui'
+import { browserClock, type Clock, type PageNavigationAction } from '@numen/ui'
 import { goToPage } from '../lib/pageStep'
 import type { SettledBookProps } from '../lib/props'
 import type { LeavingSpread } from './leaving'
@@ -36,16 +36,18 @@ function getTurnDuration(text: HTMLElement): number {
 interface RunningTurn {
   frame: number
   to: string
+  cancel: (handle: number) => void
 }
 
 /** The start of a turn, shared by the turns that are drawn as one. */
-interface TurnClock {
+interface TurnStart {
   began?: number
 }
 
 interface TurnMotion {
   readonly duration: number
-  readonly clock?: TurnClock
+  readonly clock: Clock
+  readonly start?: TurnStart
   readonly onEnd?: () => void
 }
 
@@ -59,14 +61,14 @@ export function getTurnTarget(text: HTMLElement): number {
 
 function stopTurn(text: HTMLElement): void {
   const running = runningTurns.get(text)
-  if (running) cancelAnimationFrame(running.frame)
+  if (running) running.cancel(running.frame)
   runningTurns.delete(text)
 }
 
 function translatePaper(
   text: HTMLElement,
   to: string,
-  { duration, clock = {}, onEnd }: TurnMotion,
+  { duration, clock, start = {}, onEnd }: TurnMotion,
 ): void {
   if (runningTurns.get(text)?.to === to) return
   stopTurn(text)
@@ -78,11 +80,11 @@ function translatePaper(
     onEnd?.()
     return
   }
-  const running: RunningTurn = { frame: 0, to }
+  const running: RunningTurn = { frame: 0, to, cancel: clock.cancel }
   runningTurns.set(text, running)
   const draw = (now: number): void => {
-    clock.began ??= Math.max(now, performance.now())
-    const time = Math.min(Math.max((now - clock.began) / duration, 0), 1)
+    start.began ??= Math.max(now, clock.now())
+    const time = Math.min(Math.max((now - start.began) / duration, 0), 1)
     if (time >= 1) {
       text.style.translate = to
       runningTurns.delete(text)
@@ -90,9 +92,9 @@ function translatePaper(
       return
     }
     text.style.translate = `${from + (target - from) * getEasedProgress(time)}px 0`
-    running.frame = requestAnimationFrame(draw)
+    running.frame = clock.schedule(draw)
   }
-  running.frame = requestAnimationFrame(draw)
+  running.frame = clock.schedule(draw)
 }
 
 const getStep = (flow: Flow, way: 'next' | 'back'): number =>
@@ -104,20 +106,22 @@ interface Entrance {
   readonly step: number
   readonly leaving: LeavingSpread | undefined
   readonly getDuration: (text: HTMLElement) => number
+  readonly clock: Clock
 }
 
-function startEntrance({ text, rest, step, leaving, getDuration }: Entrance): void {
+function startEntrance({ text, rest, step, leaving, getDuration, clock }: Entrance): void {
   const from = leaving ? Number.parseFloat(leaving.copy.style.translate) || 0 : 0
   const remaining = leaving ? from - leaving.target : 0
-  const clock: TurnClock = {}
+  const start: TurnStart = {}
   stopTurn(text)
   text.style.translate = `${rest + step + remaining}px 0`
-  translatePaper(text, `${rest}px 0`, { duration: getDuration(text), clock })
+  translatePaper(text, `${rest}px 0`, { duration: getDuration(text), clock, start })
   if (!leaving) return
   leaving.copy.style.translate = `${from}px 0`
   translatePaper(leaving.copy, `${leaving.target - step}px 0`, {
     duration: getDuration(leaving.copy),
     clock,
+    start,
     onEnd: leaving.remove,
   })
 }
@@ -130,12 +134,22 @@ export interface BookTurnsOptions {
   readonly marks: Readonly<ShallowRef<readonly Mark[]>>
   readonly onMove: (pos: number) => void
   readonly getDuration?: (text: HTMLElement) => number
+  readonly clock?: Clock
 }
+
+const clampSpread = (spread: number, count: number): number =>
+  Math.min(Math.max(spread, 0), Math.max(count - 1, 0))
+
+const isOffsetInSpread = (options: BookTurnsOptions, spread: number, pos: number): boolean =>
+  pos >= options.props.span.start &&
+  pos < options.props.span.end &&
+  findSpreadAt(options.marks.value, options.flow.value, pos) === spread
 
 /** `onMove` is called when the current offset changes. */
 export function useBookTurns(options: BookTurnsOptions) {
   const activeSpread = ref(0)
   const getDuration = options.getDuration ?? getTurnDuration
+  const clock = options.clock ?? browserClock
 
   const front = computed(() =>
     createPages({
@@ -152,12 +166,11 @@ export function useBookTurns(options: BookTurnsOptions) {
   )
 
   const stand = (spread: number, how: 'smooth' | 'auto') => {
-    activeSpread.value = Math.min(Math.max(spread, 0), Math.max(options.spreadCount.value - 1, 0))
+    activeSpread.value = clampSpread(spread, options.spreadCount.value)
     if (!options.paper.value) return
     const to = `${-getSpreadStart(options.flow.value, activeSpread.value)}px 0`
-    translatePaper(options.paper.value, to, {
-      duration: how === 'smooth' ? getDuration(options.paper.value) : 0,
-    })
+    const duration = how === 'smooth' ? getDuration(options.paper.value) : 0
+    translatePaper(options.paper.value, to, { duration, clock })
   }
 
   const enterSpread = (
@@ -166,13 +179,14 @@ export function useBookTurns(options: BookTurnsOptions) {
     leaving: LeavingSpread | undefined,
   ) => {
     const text = options.paper.value
-    activeSpread.value = Math.min(Math.max(spread, 0), Math.max(options.spreadCount.value - 1, 0))
+    activeSpread.value = clampSpread(spread, options.spreadCount.value)
     if (!text) {
       leaving?.remove()
       return
     }
     const rest = -getSpreadStart(options.flow.value, activeSpread.value)
-    startEntrance({ text, rest, step: getStep(options.flow.value, way), leaving, getDuration })
+    const step = getStep(options.flow.value, way)
+    startEntrance({ text, rest, step, leaving, getDuration, clock })
   }
 
   const announce = () => {
@@ -186,29 +200,26 @@ export function useBookTurns(options: BookTurnsOptions) {
   }
 
   let keptOffset: number | undefined
-  const isInFront = (pos: number) =>
-    pos >= options.props.span.start &&
-    pos < options.props.span.end &&
-    findSpreadAt(options.marks.value, options.flow.value, pos) === activeSpread.value
   const getKeptOffset = () => {
-    if (keptOffset !== undefined && isInFront(keptOffset)) return keptOffset
+    if (keptOffset !== undefined && isOffsetInSpread(options, activeSpread.value, keptOffset)) {
+      return keptOffset
+    }
     const now = findFirstMark(options.marks.value, options.flow.value, activeSpread.value)
-    if (now === undefined) return options.props.at
-    keptOffset = now
-    return now
+    if (now !== undefined) keptOffset = now
+    return now ?? options.props.at
   }
   const keepOffset = (pos: number) => {
     keptOffset = pos
   }
-
   const getSpreadOf = (pos: number) => findSpreadAt(options.marks.value, options.flow.value, pos)
 
   const navigatePage = (way: PageNavigationAction): number | undefined => {
+    const { span, book } = options.props
     const to = goToPage(way, {
       spread: activeSpread.value,
       count: options.spreadCount.value,
-      span: options.props.span,
-      book: options.props.book,
+      span,
+      book,
     })
     if (to.spread !== undefined) {
       goTo(to.spread)

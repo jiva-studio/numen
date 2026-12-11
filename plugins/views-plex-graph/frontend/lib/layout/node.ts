@@ -89,3 +89,35 @@ export const getHandle = (node: PlacedNode, hasPill = true, viewportWidth?: numb
   const isOutside = viewportWidth !== undefined && node.x + edge + reach > viewportWidth / 2
   return { x: isOutside ? -(edge + HANDLE_RADIUS) : edge + HANDLE_RADIUS, y: 0 }
 }
+
+/**
+ * The room a node's title is laid out in, in the units the title is drawn in.
+ */
+export function getTitleRoom(input: {
+  readonly node: PlacedNode
+  readonly boxWidth: number
+  readonly scale: number
+  readonly restHeight: number
+  readonly isGhost: boolean
+}): number {
+  const { node, boxWidth, scale, restHeight, isGhost } = input
+  if (!node.settled || boxWidth > node.width) return boxWidth / scale
+  const settledScale = isGhost ? 1 : getScale(node.settled.height, restHeight)
+  return node.settled.width / settledScale
+}
+
+/**
+ * Computes the next gesture-role map for every node, reusing `previous` when no role changed.
+ */
+export function getNextGestureRoles(
+  nodes: readonly PlacedNode[],
+  getRole: (node: PlacedNode) => GestureRole,
+  previous: Map<string, GestureRole> | undefined,
+): Map<string, GestureRole> {
+  const next = new Map(nodes.map((node) => [node.id, getRole(node)]))
+  const isSame =
+    previous !== undefined &&
+    previous.size === next.size &&
+    [...next].every(([id, role]) => previous.get(id) === role)
+  return isSame ? previous : next
+}

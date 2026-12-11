@@ -13,6 +13,7 @@ import { FormatIcon } from '../model/icons'
 import type { QueryFunction, QueryProblem } from '../lib/queryLanguage'
 import { useQueryEditor } from '../model/queryEditor'
 import type { SearchChange } from '../model/tab'
+import QueryProblemList from './QueryProblemList.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -86,20 +87,11 @@ function onPickProblem(problem: QueryProblem) {
       </Teleport>
     </div>
     <div ref="host" class="saved-search__query-field" />
-    <ul
+    <QueryProblemList
       v-if="placedProblems.length > 0"
-      class="saved-search__query-problems"
-      :aria-label="words.queryProblems"
-    >
-      <li v-for="(problem, index) in shownProblems" :key="index">
-        <button type="button" class="saved-search__query-problem" @click="onPickProblem(problem)">
-          <span class="saved-search__query-place">{{ problem.line }}:{{ problem.column }}</span>
-          <span class="saved-search__query-message">{{ problem.message }}</span>
-        </button>
-      </li>
-      <li v-if="hiddenProblemCount > 0" class="saved-search__query-more">
-        {{ words.moreProblems(hiddenProblemCount) }}
-      </li>
-    </ul>
+      :problems="shownProblems"
+      :hidden-count="hiddenProblemCount"
+      @pick="onPickProblem"
+    />
   </section>
 </template>

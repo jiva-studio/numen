@@ -4,12 +4,13 @@
  */
 import { computed, ref, watch } from 'vue'
 import { ListChecks } from '@lucide/vue'
-import { Popover, Tooltip, useTooltip } from '@numen/ui'
+import { Popover } from '@numen/ui'
 import { getChip, type ShownGroups } from '../model/chip'
-import { getNoteTitle, useTaskGroups } from '../model/useTaskGroups'
+import { useTaskGroups } from '../model/useTaskGroups'
 import { useTaskTicks } from '../model/useTaskTicks'
-import { taskDoneLabel, WORDS as words } from '../../words'
+import { WORDS as words } from '../../words'
 import type { Summary, Task, TaskReader, TaskWriter } from '../../types'
+import TodosPopover from './TodosPopover.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -32,7 +33,6 @@ const label = computed(() => `${words.chipLabel}: ${chip.value.count}`)
 const { groups, load } = useTaskGroups(props.api, props.getToday, () => props.shown)
 const ticks = useTaskTicks(props.api, props.getToday, load, (message) => emit('showError', message))
 const { isRecurring, isTickable } = ticks
-const tip = useTooltip()
 
 /* --------------------------------- Hooks ---------------------------------- */
 watch(
@@ -56,6 +56,10 @@ function onTick(task: Task) {
   if (!isTickable(task)) return
   ticks.tick(task).catch(() => emit('showError', words.tickFailed))
 }
+
+function onOpen(target: { path: string; line: number; raw: string }) {
+  emit('open', target)
+}
 </script>
 
 <template>
@@ -73,129 +77,13 @@ function onTick(task: Task) {
       <span>{{ chip.count }}</span>
     </template>
     <template #default>
-      <div class="todos-status__popover">
-        <section v-for="group in groups" :key="group.key" class="todos-status__group">
-          <h3 class="todos-status__heading">
-            {{ group.label }}
-            <span class="todos-status__total">{{ group.total }}</span>
-          </h3>
-          <ul class="todos-status__list">
-            <li
-              v-for="task in group.tasks"
-              :key="`${task.path}:${task.line}`"
-              class="todos-status__row"
-            >
-              <span
-                class="todos-status__tick"
-                @mouseenter="tip.open($event, isRecurring(task) ? words.recurringNotTickable : '')"
-                @mouseleave="tip.close"
-                @focusin="tip.open($event, isRecurring(task) ? words.recurringNotTickable : '')"
-                @focusout="tip.close"
-              >
-                <input
-                  type="checkbox"
-                  :aria-disabled="!isTickable(task)"
-                  :aria-label="taskDoneLabel(task.text)"
-                  @click.prevent="onTick(task)"
-                />
-              </span>
-              <button
-                type="button"
-                class="todos-status__text"
-                @click="emit('open', { path: task.path, line: task.line, raw: task.raw })"
-              >
-                {{ task.text }}
-              </button>
-              <span v-if="task.due" class="todos-status__due">{{ task.due }}</span>
-              <span class="todos-status__note">{{ getNoteTitle(task.path) }}</span>
-            </li>
-          </ul>
-        </section>
-        <Teleport to="body">
-          <Tooltip v-if="tip.at.value && tip.text.value" :id="tip.id" :at="tip.at.value">
-            {{ tip.text.value }}
-          </Tooltip>
-        </Teleport>
-      </div>
+      <TodosPopover
+        :groups="groups"
+        :is-recurring="isRecurring"
+        :is-tickable="isTickable"
+        @tick="onTick"
+        @open="onOpen"
+      />
     </template>
   </Popover>
 </template>
-
-<style scoped>
-.todos-status__popover {
-  --popover-width: 24rem;
-  --popover-max-height: 22rem;
-  --popover-pad: 0.5rem;
-  width: var(--popover-width);
-  max-width: calc(100vw - 1rem);
-  max-height: var(--popover-max-height);
-  padding: var(--popover-pad);
-  overflow-y: auto;
-}
-
-.todos-status__popover .todos-status__heading {
-  margin: 0;
-  padding: 0.25rem 0.5rem;
-  font-size: var(--numen-text-1);
-  font-weight: var(--numen-weight-semibold);
-  color: var(--numen-hushed);
-}
-
-.todos-status__popover .todos-status__list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.todos-status__popover .todos-status__row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.25rem 0.5rem;
-  font-size: var(--numen-text-2);
-  border-radius: var(--numen-radius);
-}
-
-.todos-status__popover .todos-status__row:hover {
-  background: var(--numen-selection-away);
-}
-
-.todos-status__popover .todos-status__tick {
-  display: inline-flex;
-  flex: none;
-}
-
-.todos-status__popover .todos-status__row input[type='checkbox'][aria-disabled='true'] {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.todos-status__popover .todos-status__row input[type='checkbox'] {
-  flex: none;
-  inline-size: 1em;
-  block-size: 1em;
-  margin: 0;
-  accent-color: var(--numen-accent);
-}
-
-.todos-status__popover .todos-status__text {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  overflow: hidden;
-  background: none;
-  border: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.todos-status__popover .todos-status__due,
-.todos-status__popover .todos-status__note {
-  flex: none;
-  color: var(--numen-hushed);
-}
-</style>

@@ -7,7 +7,7 @@ export function useNodeFace(
   props: {
     readonly node: PlacedNode
     readonly gestureRole: GestureRole
-    readonly showPills: boolean
+    readonly hasPills: boolean
     readonly restHeight: number
   },
   state: {
@@ -22,7 +22,7 @@ export function useNodeFace(
     box: state.box.value,
     isGhost: state.isGhost.value,
     isTarget: props.gestureRole === 'target',
-    showPills: props.showPills,
+    hasPills: props.hasPills,
     restHeight: props.restHeight,
     isHandleVisible: state.isHandleVisible.value,
     handle: state.handle.value,

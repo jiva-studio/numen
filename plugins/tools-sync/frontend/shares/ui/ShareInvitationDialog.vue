@@ -11,7 +11,7 @@ import { getShortFingerprint } from '../lib/fingerprint'
 import type { InvitationView } from '../model/invitation'
 import { SHARING_WORDS } from '../lib/sharingWords'
 import { WORDS } from '../../words'
-import SyncRow from './SyncRow.vue'
+import SharePeopleList from './SharePeopleList.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ state: InvitationView }>()
@@ -104,46 +104,32 @@ function onDecline(): void {
     </p>
     <section v-if="state.people.length > 0" class="share-people" :aria-label="words.peopleTitle">
       <h3 class="share-people__title">{{ words.peopleTitle }}</h3>
-      <ul class="sync-card__list">
-        <SyncRow
-          v-for="person in state.people"
-          :key="person.fingerprint"
-          :name="getDevice(person.deviceName, person.fingerprint)"
-        >
-          <template #actions>
-            <Button
-              variant="ghost"
-              size="small"
-              :disabled="state.isBusy"
-              @click="state.removeAccess(person).catch(state.fail)"
-            >
-              {{ words.removeAccess }}
-            </Button>
-          </template>
-        </SyncRow>
-      </ul>
+      <SharePeopleList
+        :people="state.people"
+        :is-busy="state.isBusy"
+        @remove="state.removeAccess($event).catch(state.fail)"
+      />
     </section>
     <template #actions>
-      <template v-if="isAsking">
-        <Button variant="ghost" :disabled="state.isBusy" @click="onDecline">
-          {{ words.decline }}
-        </Button>
-        <Button :disabled="state.isBusy || !isConfirmed" @click="onAllow">
-          {{ words.approve }}
-        </Button>
-      </template>
-      <template v-else>
-        <template v-if="state.isLinkAlive">
-          <Button variant="ghost" :disabled="state.isBusy" @click="onRevoke">
-            {{ words.revoke }}
-          </Button>
-          <Button variant="outline" @click="onCopy">
-            <Copy :size="14" aria-hidden="true" />
-            {{ words.copyLinkButton }}
-          </Button>
-        </template>
-        <Button @click="state.close">{{ words.done }}</Button>
-      </template>
+      <Button v-if="isAsking" variant="ghost" :disabled="state.isBusy" @click="onDecline">
+        {{ words.decline }}
+      </Button>
+      <Button v-if="isAsking" :disabled="state.isBusy || !isConfirmed" @click="onAllow">
+        {{ words.approve }}
+      </Button>
+      <Button
+        v-if="!isAsking && state.isLinkAlive"
+        variant="ghost"
+        :disabled="state.isBusy"
+        @click="onRevoke"
+      >
+        {{ words.revoke }}
+      </Button>
+      <Button v-if="!isAsking && state.isLinkAlive" variant="outline" @click="onCopy">
+        <Copy :size="14" aria-hidden="true" />
+        {{ words.copyLinkButton }}
+      </Button>
+      <Button v-if="!isAsking" @click="state.close">{{ words.done }}</Button>
     </template>
   </Dialog>
 </template>

@@ -6,20 +6,12 @@
  * not reorder a right-to-left run.
  */
 import { Comment, computed, Fragment, Text, useSlots, type VNode } from 'vue'
-import type { ExpandedBox } from '../../model/sizing/expansion'
-import { getScale, type PlacedNode } from '../../../lib/layout/node'
+import { getScale, getTitleRoom, type PlacedNode } from '../../../lib/layout/node'
+import type { PlexNodeBoxProps } from './props'
 
-const props = withDefaults(
-  defineProps<{
-    node: PlacedNode
-    box: ExpandedBox
-    isGhost: boolean
-    isTarget: boolean
-    showPills: boolean
-    restHeight?: number
-  }>(),
-  { restHeight: 0 },
-)
+const props = withDefaults(defineProps<PlexNodeBoxProps>(), {
+  restHeight: 0,
+})
 
 defineSlots<{
   /** What is drawn beside this node's title. */
@@ -51,15 +43,18 @@ const scale = computed(() => (props.isGhost ? 1 : getScale(props.node.height, pr
  * title out in the size it settles with, so the box changing size does not cut the title again.
  * A box opened wider than the node takes the whole of it.
  */
-const titleRoom = computed(() => {
-  const { node, box, restHeight, isGhost } = props
-  if (!node.settled || box.width > node.width) return box.width / scale.value
-  const settledScale = isGhost ? 1 : getScale(node.settled.height, restHeight)
-  return node.settled.width / settledScale
-})
+const titleRoom = computed(() =>
+  getTitleRoom({
+    node: props.node,
+    boxWidth: props.box.width,
+    scale: scale.value,
+    restHeight: props.restHeight,
+    isGhost: props.isGhost,
+  }),
+)
 
 /** A ghost keeps its dashed outline whether or not the other nodes have pills. */
-const hasPill = computed(() => props.showPills || props.isGhost)
+const hasPill = computed(() => props.hasPills || props.isGhost)
 
 function hasAnything(vnodes: readonly VNode[] | undefined): boolean {
   return (

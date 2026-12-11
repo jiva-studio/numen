@@ -96,6 +96,47 @@ const basePatterns = [
   },
 ]
 
+const lifetimes = [
+  { name: 'requestAnimationFrame', port: 'the schedule a Clock carries' },
+  { name: 'cancelAnimationFrame', port: 'the cancel a Clock carries' },
+  { name: 'matchMedia', port: 'a prop, or CSS where the browser already knows' },
+]
+
+const pageGlobals = ['window', 'document', 'navigator', 'location']
+
+const templateRefProperties = ['querySelector', 'querySelectorAll', 'getElementById'].map(
+  (property) => ({
+    object: 'document',
+    property,
+    message: 'a component finding its own children takes a template ref',
+  }),
+)
+
+function createGlobalRules(pagePort, properties = []) {
+  const lifetimeGlobals = lifetimes.map(({ name, port }) => ({
+    name,
+    message: `${name} has a lifetime a test must hold still — take ${port}`,
+  }))
+  if (!pagePort) return { 'no-restricted-globals': ['error', ...lifetimeGlobals] }
+  const formatPageMessage = (name) => `${name} belongs to the browser page — ${pagePort}`
+  return {
+    'no-restricted-globals': [
+      'error',
+      ...lifetimeGlobals,
+      ...pageGlobals.map((name) => ({ name, message: formatPageMessage(name) })),
+    ],
+    'no-restricted-properties': [
+      'error',
+      ...properties,
+      ...pageGlobals.map((property) => ({
+        object: 'globalThis',
+        property,
+        message: formatPageMessage(property),
+      })),
+    ],
+  }
+}
+
 export default [
   {
     ignores: ['dist/**', 'coverage/**', 'node_modules/**', 'stories/.storybook/**'],
@@ -152,6 +193,7 @@ export default [
     files: ['**/*.{ts,vue}'],
     ignores: ['**/*.test.ts', '**/*.stories.ts', 'stories/.storybook/**', '**/testing/**'],
     rules: {
+      ...createGlobalRules(),
       'no-restricted-syntax': [
         'error',
         {
@@ -179,6 +221,10 @@ export default [
         {
           selector:
             'CallExpression[callee.type="MemberExpression"][callee.object.name="globalThis"][callee.property.name="Date"]',
+          message: 'the clock is a port — take the now a Clock carries',
+        },
+        {
+          selector: 'MemberExpression[object.name="performance"][property.name="now"]',
           message: 'the clock is a port — take the now a Clock carries',
         },
         {
@@ -277,21 +323,9 @@ export default [
           ],
         },
       ],
-      'no-restricted-globals': [
-        'error',
-        {
-          name: 'window',
-          message: 'model/ must not access window directly — use a platform/DOM port',
-        },
-        {
-          name: 'document',
-          message: 'model/ must not access document directly — use a platform/DOM port',
-        },
-        {
-          name: 'navigator',
-          message: 'model/ must not access navigator directly — use a platform/DOM port',
-        },
-      ],
+      ...createGlobalRules(
+        'take it as a parameter, with `win` of @numen/ui as the browser default',
+      ),
     },
   },
   {
@@ -317,24 +351,10 @@ export default [
           ],
         },
       ],
-      'no-restricted-globals': [
-        'error',
-        {
-          name: 'window',
-          message:
-            '.vue components must not access window directly — delegate to a composable or port',
-        },
-        {
-          name: 'document',
-          message:
-            '.vue components must not access document directly — use template refs or a composable',
-        },
-        {
-          name: 'navigator',
-          message:
-            '.vue components must not access navigator directly — delegate to a composable or port',
-        },
-      ],
+      ...createGlobalRules(
+        'delegate to a composable, or take a template ref',
+        templateRefProperties,
+      ),
     },
   },
   {
@@ -343,6 +363,7 @@ export default [
     plugins: { numen },
     rules: {
       'numen/max-composable-return-properties': ['error', { max: 8 }],
+      'numen/no-double-type-assertion': 'error',
       'numen/no-comment-only-catch': 'error',
     },
   },
@@ -354,7 +375,17 @@ export default [
       'numen/vue-script-sections': 'error',
       'numen/handler-naming': 'error',
       'numen/max-script-lines': ['error', { max: 100 }],
+      'numen/thin-computed': ['error', { maxStatements: 3 }],
+      'numen/boolean-prop-naming': 'error',
       'numen/no-literal-text': 'error',
+      'vue/max-lines-per-block': [
+        'error',
+        {
+          template: 140,
+          skipBlankLines: true,
+        },
+      ],
+      'vue/max-template-depth': ['error', { maxDepth: 4 }],
     },
   },
   {

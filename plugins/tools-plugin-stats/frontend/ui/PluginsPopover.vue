@@ -6,10 +6,10 @@
  */
 import { computed, ref } from 'vue'
 import { Tooltip, useTooltip } from '@numen/ui'
-import { ChevronIcon, WarningIcon } from '../model/icons'
 import type { PluginProcess } from '../types'
 import { getRows } from '../lib/rows'
 import { WORDS as words } from '../words'
+import PluginProcessRow from './PluginProcessRow.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -39,17 +39,21 @@ function onToggleHolders(id: string) {
   expandedIds.value = next
 }
 
-function onEnterRow(event: Event, id: string) {
+function onEnterRow(payload: { event: Event; id: string }) {
   if (isEnteringCountdown) return
-  tip.open(event, () => getRowTitle(id))
+  tip.open(payload.event, () => getRowTitle(payload.id))
 }
 
-function onEnterCountdown(event: Event, id: string) {
+function onEnterCountdown(payload: { event: Event; id: string }) {
   isEnteringCountdown = true
   queueMicrotask(() => {
     isEnteringCountdown = false
   })
-  tip.open(event, () => getCountdownHint(id))
+  tip.open(payload.event, () => getCountdownHint(payload.id))
+}
+
+function onLeaveRow() {
+  tip.close()
 }
 
 /* -------------------------------- Helpers --------------------------------- */
@@ -82,74 +86,16 @@ function getCountdownHint(id: string): string {
 
     <p v-if="rows.length === 0" class="plugin-popover__empty">{{ words.none }}</p>
     <ul v-else class="plugin-popover__body">
-      <li
+      <PluginProcessRow
         v-for="row in rows"
         :key="row.id"
-        class="plugin-popover__plugin"
-        :aria-label="row.name"
-        :aria-expanded="expandedIds.has(row.id)"
-        tabindex="0"
-        @mouseenter="onEnterRow($event, row.id)"
-        @mouseleave="tip.close"
-        @focus="onEnterRow($event, row.id)"
-        @blur="tip.close"
-        @click="onToggleHolders(row.id)"
-        @keydown.enter.space.prevent="onToggleHolders(row.id)"
-      >
-        <span
-          class="plugin-popover__status"
-          :class="{ 'plugin-popover__status--in-use': row.isInUse }"
-          role="img"
-          :aria-label="row.status"
-        ></span>
-        <span class="plugin-popover__name-cell">
-          <span class="plugin-popover__name">{{ row.name }}</span>
-          <span v-if="row.isInCore" class="plugin-popover__tag">
-            {{ words.inCore }}
-          </span>
-          <span
-            v-if="row.healthText"
-            class="plugin-popover__health"
-            :class="`plugin-popover__health--${row.health}`"
-            role="img"
-            :aria-label="words.health[row.health]"
-          >
-            <WarningIcon class="plugin-popover__health-icon" />
-          </span>
-        </span>
-        <span
-          class="plugin-popover__countdown"
-          @mouseenter="onEnterCountdown($event, row.id)"
-          @mouseleave="tip.close"
-        >
-          {{ row.countdown }}
-        </span>
-        <ChevronIcon class="plugin-popover__chevron" aria-hidden="true" />
-        <dl v-if="expandedIds.has(row.id)" class="plugin-popover__holders">
-          <template v-if="row.healthText">
-            <dt class="plugin-popover__holders-term">{{ words.health[row.health] }}</dt>
-            <dd
-              class="plugin-popover__holders-value"
-              :class="`plugin-popover__health-text--${row.health}`"
-            >
-              {{ row.healthText }}
-            </dd>
-          </template>
-          <dt class="plugin-popover__holders-term">{{ words.startedBy }}</dt>
-          <dd class="plugin-popover__holders-value">{{ row.startedBy }}</dd>
-          <dt class="plugin-popover__holders-term">{{ words.heldBy }}</dt>
-          <dd v-if="row.holders.length === 0" class="plugin-popover__holders-value">
-            {{ words.notHeld }}
-          </dd>
-          <dd
-            v-for="(holder, index) in row.holders"
-            :key="index"
-            class="plugin-popover__holders-value"
-          >
-            {{ holder }}
-          </dd>
-        </dl>
-      </li>
+        :row="row"
+        :is-expanded="expandedIds.has(row.id)"
+        @toggle="onToggleHolders"
+        @enter-row="onEnterRow"
+        @enter-countdown="onEnterCountdown"
+        @leave="onLeaveRow"
+      />
     </ul>
     <Teleport to="body">
       <Tooltip v-if="tip.at.value && tip.text.value" :id="tip.id" :at="tip.at.value">

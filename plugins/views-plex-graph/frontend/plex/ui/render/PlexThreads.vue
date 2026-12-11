@@ -15,18 +15,18 @@ const props = withDefaults(
     frame: PlexFrame
     viewport: { width: number; height: number }
     curvature?: number | undefined
-    showPills?: boolean
+    hasPills?: boolean
     wording?: PlexWording
     reach?: Partial<PlexReach>
   }>(),
-  { showPills: true, wording: () => DEFAULT_WORDING, reach: () => ({}) },
+  { hasPills: true, wording: () => DEFAULT_WORDING, reach: () => ({}) },
 )
 
 const fieldSize = useFieldSize()
 
 const threadOptions = computed(() => ({
   curvature: props.curvature,
-  hasPill: props.showPills,
+  hasPill: props.hasPills,
   viewportWidth: props.viewport.width,
 }))
 

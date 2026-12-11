@@ -35,8 +35,8 @@ export interface EditorProps {
   change?: EditorChange | null | undefined
   resolve?: ((address: string) => string) | undefined
   extensions?: Extension | undefined
-  softWrap?: boolean | undefined
-  lineNumbers?: boolean | undefined
+  isSoftWrap?: boolean | undefined
+  hasLineNumbers?: boolean | undefined
   tabSize?: number | undefined
 }
 
@@ -59,9 +59,11 @@ export interface EditorStateOptions {
 function createSettingReaders(options: EditorStateOptions) {
   return {
     readSoftWrap: (): boolean | undefined =>
-      options.shouldSoftWrap ? options.shouldSoftWrap() : options.props.softWrap,
+      options.shouldSoftWrap ? options.shouldSoftWrap() : options.props.isSoftWrap,
     readLineNumbers: (): boolean | undefined =>
-      options.shouldShowLineNumbers ? options.shouldShowLineNumbers() : options.props.lineNumbers,
+      options.shouldShowLineNumbers
+        ? options.shouldShowLineNumbers()
+        : options.props.hasLineNumbers,
     readTabSize: (): number | undefined =>
       options.getTabSize ? options.getTabSize() : options.props.tabSize,
   }

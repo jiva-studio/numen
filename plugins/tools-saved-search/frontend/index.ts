@@ -3,6 +3,7 @@
  * query of the note and the results its last run cached, and opens a result at its place.
  */
 import { definePlugin, type HostServices, type PluginContext } from '@numen/plugin-sdk'
+import { getNow } from '@numen/ui'
 import { createSavedSearchKind, createSavedSearchService, SavedSearchTab } from './results'
 import './styles.css'
 
@@ -15,7 +16,7 @@ export const activate = (context: PluginContext, host: HostServices): void => {
       openAt: (path, ranges) => workspace.files.openAt(path, ranges),
       notify: (text) => host.ui.notices.show(text, 'error'),
       locale: navigator.language,
-      getNow: () => performance.timeOrigin + performance.now(),
+      getNow,
       component: SavedSearchTab,
     }),
   )

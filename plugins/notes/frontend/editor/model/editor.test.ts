@@ -49,8 +49,8 @@ describe('useEditor without a mounted host', () => {
       isReadonly: false,
       change: null,
       extensions: undefined,
-      softWrap: true,
-      lineNumbers: false,
+      isSoftWrap: true,
+      hasLineNumbers: false,
       tabSize: 2,
     })
     const { wrapper, handle } = mountUseEditor(props, { host: ref<HTMLElement | null>(null) })
@@ -62,8 +62,8 @@ describe('useEditor without a mounted host', () => {
     props.isReadonly = true
     props.change = { id: 'c1', from: 0, to: 1, text: 'x' }
     props.extensions = EditorView.editorAttributes.of({ 'data-x': '1' })
-    props.softWrap = false
-    props.lineNumbers = true
+    props.isSoftWrap = false
+    props.hasLineNumbers = true
     props.tabSize = 4
     await nextTick()
 
@@ -122,8 +122,8 @@ describe('useEditor reactive reconfiguration', () => {
     const props = shallowReactive<EditorProps>({
       isLive: true,
       extensions: EditorView.editorAttributes.of({ 'data-ext': 'yes' }),
-      softWrap: false,
-      lineNumbers: true,
+      isSoftWrap: false,
+      hasLineNumbers: true,
     })
     const { wrapper, view } = mountUseEditor(props)
     expect(view).not.toBeNull()
@@ -135,8 +135,8 @@ describe('useEditor reactive reconfiguration', () => {
 
     props.isLive = false
     props.extensions = undefined
-    props.softWrap = undefined
-    props.lineNumbers = undefined
+    props.isSoftWrap = undefined
+    props.hasLineNumbers = undefined
     await nextTick()
 
     expect(previewCompartment.get(view!.state)).toHaveLength(1)

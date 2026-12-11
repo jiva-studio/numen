@@ -60,15 +60,14 @@ const getTop = () =>
   >
     <div class="plex__widgets-box">
       <div ref="rows" class="plex__widgets-rows" :class="{ 'plex__widgets-group': isDrawing }">
-        <div
+        <PlexWidgetEntry
           v-for="entry in entries"
           :key="entry.key"
-          class="plex__widget"
-          :class="{ 'plex__widget--filled': filled.has(entry.key) }"
-          :data-plex-widget="entry.key"
-        >
-          <PlexWidgetEntry :entry="entry" :loading="loading" :path="path" />
-        </div>
+          :entry="entry"
+          :loading="loading"
+          :path="path"
+          :is-filled="filled.has(entry.key)"
+        />
       </div>
     </div>
   </foreignObject>
@@ -99,19 +98,5 @@ const getTop = () =>
 
 .plex__widgets-group {
   pointer-events: auto;
-}
-
-.plex__widget:empty {
-  display: none;
-}
-
-.plex__widget--filled ~ .plex__widget--filled {
-  margin-block-start: var(--widgets-gap);
-}
-
-.plex__widget {
-  display: flex;
-  justify-content: center;
-  max-inline-size: 100%;
 }
 </style>

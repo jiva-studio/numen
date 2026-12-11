@@ -463,8 +463,8 @@ describe('editor preferences reconfiguration', () => {
   it('reconfigures softWrap, lineNumbers, and tabSize when props change', async () => {
     const { wrapper, view } = editor({
       modelValue: 'one',
-      softWrap: true,
-      lineNumbers: false,
+      isSoftWrap: true,
+      hasLineNumbers: false,
       tabSize: 2,
     })
 
@@ -472,7 +472,7 @@ describe('editor preferences reconfiguration', () => {
     expect(view.dom.querySelector('.cm-lineNumbers')).toBeNull()
     expect(view.state.tabSize).toBe(2)
 
-    await wrapper.setProps({ softWrap: false, lineNumbers: true, tabSize: 4 })
+    await wrapper.setProps({ isSoftWrap: false, hasLineNumbers: true, tabSize: 4 })
 
     expect(view.contentDOM.classList.contains('cm-lineWrapping')).toBe(false)
     expect(view.dom.querySelector('.cm-lineNumbers')).not.toBeNull()

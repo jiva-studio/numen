@@ -7,7 +7,7 @@ import type { ShownGroups } from './chip'
 const GROUP_LIMIT = 20
 
 /** One list of the popover: the tasks of a due filter and how many there are in all. */
-interface TaskGroup {
+export interface TaskGroup {
   readonly key: DueFilter
   readonly label: string
   readonly tasks: readonly Task[]

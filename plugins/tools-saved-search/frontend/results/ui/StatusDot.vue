@@ -7,9 +7,8 @@
  */
 import { ref } from 'vue'
 import { Tooltip, useTooltip } from '@numen/ui'
-import { WORDS as words } from '../../words'
-import { formatRelativeTime } from '../lib/time'
-import type { StatusFact, StatusView } from '../lib/view'
+import type { StatusView } from '../lib/view'
+import StatusTooltipBody from './StatusTooltipBody.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -30,12 +29,6 @@ function onShow(event: Event) {
 function onHide() {
   tip.close()
 }
-
-/* --------------------------------- Helpers -------------------------------- */
-function getValue(fact: StatusFact): string {
-  if (fact.at === '') return fact.value
-  return formatRelativeTime(fact.at, openedAt.value, props.status.locale)
-}
 </script>
 
 <template>
@@ -54,39 +47,7 @@ function getValue(fact: StatusFact): string {
       @keydown.escape="onHide"
     />
     <Tooltip v-if="tip.at.value" :id="tip.id" :at="tip.at.value" class="saved-search__tooltip">
-      <p class="saved-search__tooltip-title">
-        {{ status.label }}
-      </p>
-      <dl v-if="status.facts.length > 0" class="saved-search__tooltip-facts">
-        <template v-for="fact in status.facts" :key="fact.label">
-          <dt class="saved-search__tooltip-label">{{ fact.label }}</dt>
-          <dd class="saved-search__tooltip-value">
-            {{ getValue(fact) }}
-          </dd>
-        </template>
-      </dl>
-      <section
-        v-if="status.errors.length > 0"
-        class="saved-search__tooltip-section saved-search__tooltip-section--error"
-      >
-        <h3 class="saved-search__tooltip-heading">{{ words.error }}</h3>
-        <ul v-if="status.errors.length > 1" class="saved-search__tooltip-list">
-          <li v-for="error in status.errors" :key="error">{{ error }}</li>
-        </ul>
-        <p v-else class="saved-search__tooltip-message">{{ status.errors[0] }}</p>
-      </section>
-      <section
-        v-if="status.warnings.length > 0"
-        class="saved-search__tooltip-section saved-search__tooltip-section--warning"
-      >
-        <h3 class="saved-search__tooltip-heading">
-          {{ status.warnings.length > 1 ? words.warnings : words.warning }}
-        </h3>
-        <ul v-if="status.warnings.length > 1" class="saved-search__tooltip-list">
-          <li v-for="warning in status.warnings" :key="warning">{{ warning }}</li>
-        </ul>
-        <p v-else class="saved-search__tooltip-message">{{ status.warnings[0] }}</p>
-      </section>
+      <StatusTooltipBody :status="status" :opened-at="openedAt" />
     </Tooltip>
   </div>
 </template>

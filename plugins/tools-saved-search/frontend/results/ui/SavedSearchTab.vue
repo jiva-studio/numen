@@ -5,16 +5,15 @@
  * and the results, or why there is none with the button that brings them back.
  */
 import { computed, useId } from 'vue'
-import { Button, ErrorState } from '@numen/ui'
+import { ErrorState } from '@numen/ui'
 import { WORDS as words } from '../../words'
-import { EditIcon } from '../model/icons'
 import { getFilterEmpty, type EmptyReason } from '../lib/view'
 import type { SavedSearchTabState, SearchChange } from '../model/tab'
 import EmptyResults from './EmptyResults.vue'
 import QueryEditor from './QueryEditor.vue'
 import ResultList from './ResultList.vue'
 import ResultsFilter from './ResultsFilter.vue'
-import StatusDot from './StatusDot.vue'
+import SavedSearchHeader from './SavedSearchHeader.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -67,21 +66,14 @@ function onToggleSource(path: string, isShown: boolean) {
 <template>
   <section class="saved-search">
     <template v-if="view">
-      <header class="saved-search__header">
-        <h2 class="saved-search__title">{{ view.title }}</h2>
-        <StatusDot :status="view.status" :get-now="state.getNow" />
-        <Button
-          variant="ghost"
-          size="icon-small"
-          class="saved-search__edit"
-          :aria-label="words.editQuery"
-          :aria-expanded="state.isEditing.value"
-          :aria-controls="state.isEditing.value ? editorId : undefined"
-          @click="onToggleEditor"
-        >
-          <EditIcon :size="16" aria-hidden="true" />
-        </Button>
-      </header>
+      <SavedSearchHeader
+        :title="view.title"
+        :status="view.status"
+        :get-now="state.getNow"
+        :is-editing="state.isEditing.value"
+        :editor-id="editorId"
+        @toggle-editor="onToggleEditor"
+      />
       <QueryEditor
         v-if="state.isEditing.value"
         :id="editorId"

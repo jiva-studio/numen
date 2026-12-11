@@ -7,15 +7,15 @@
  * first with "Click to start syncing": a click on it asks to sync the vault, and the vault then shows as the others.
  */
 import { computed, shallowRef } from 'vue'
-import { Button, Popover, Tooltip, useTooltip } from '@numen/ui'
+import { Popover } from '@numen/ui'
 import type { DeletionsChoice } from '../api/vaults'
 import type { SyncState } from '../model/sync'
 import type { VaultRow as Row } from '../model/vaultRow'
 import { WORDS as words } from '../../words'
 import RemoveFilesDialog from './RemoveFilesDialog.vue'
 import SyncBadge from './SyncBadge.vue'
-import VaultRow from './VaultRow.vue'
-import VaultSquare from './VaultSquare.vue'
+import SyncIndicatorPopover from './SyncIndicatorPopover.vue'
+import UnsyncedBadge from './UnsyncedBadge.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ state: SyncState }>()
@@ -27,7 +27,6 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const tip = useTooltip()
 const pendingRemoval = shallowRef<Row | null>(null)
 const unsynced = computed(() => props.state.currentVault.unsynced.value)
 const isShown = computed(() => unsynced.value !== null || props.state.phase.value !== 'hidden')
@@ -37,6 +36,14 @@ function onConfirmRemove(): void {
   const row = pendingRemoval.value
   pendingRemoval.value = null
   if (row !== null) emit('resolve', row.id, row.pauseId, 'remove')
+}
+
+function onAskRemove(row: Row): void {
+  pendingRemoval.value = row
+}
+
+function onKeep(row: Row): void {
+  emit('resolve', row.id, row.pauseId, 'keep')
 }
 </script>
 
@@ -49,82 +56,18 @@ function onConfirmRemove(): void {
       :title="words.vaultsTitle"
     >
       <template #trigger>
-        <span v-if="unsynced !== null" class="unsynced-vault">
-          <VaultSquare kind="off" status="" />
-          <span class="unsynced-vault__label">{{ words.notSyncing }}</span>
-        </span>
+        <UnsyncedBadge v-if="unsynced !== null" />
         <SyncBadge v-else :phase="props.state.phase.value" :reason="props.state.reason.value" />
       </template>
       <template #default="{ close }">
-        <div class="sync-indicator__popover">
-          <div class="sync-indicator__header">
-            <span class="sync-indicator__title">{{ words.vaultsTitle }}</span>
-            <button
-              type="button"
-              class="sync-indicator__close-btn"
-              :aria-label="words.close"
-              @mouseenter="tip.open($event, words.close)"
-              @mouseleave="tip.close"
-              @focus="tip.open($event, words.close)"
-              @blur="tip.close"
-              @click="close"
-            >
-              ✕
-            </button>
-          </div>
-          <div class="sync-indicator__body">
-            <p
-              v-if="props.state.rows.value.length === 0 && unsynced === null"
-              class="sync-indicator__empty"
-            >
-              {{ words.noVaultsTitle }}
-            </p>
-            <ul v-else class="sync-card__list">
-              <li v-if="unsynced !== null">
-                <button
-                  type="button"
-                  class="vault-row vault-row--off sync-indicator__start"
-                  @click="emit('sync')"
-                >
-                  <VaultSquare kind="off" status="" />
-                  <span class="vault-row__label">
-                    <span class="vault-row__name">{{ unsynced.name }}</span>
-                    <span class="vault-row__line">{{ words.startSyncingHint }}</span>
-                  </span>
-                </button>
-              </li>
-              <VaultRow
-                v-for="row in props.state.rows.value"
-                :key="row.id"
-                :name="row.name"
-                :kind="row.kind"
-                :status="row.status"
-                :qualifier="row.qualifier"
-                :facts="row.facts"
-                :is-transferring="row.isTransferring"
-                :progress="row.progress"
-              >
-                <template v-if="row.canResolve" #actions>
-                  <Button variant="outline" size="small" @click="pendingRemoval = row">
-                    {{ words.removeFiles }}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="small"
-                    @click="emit('resolve', row.id, row.pauseId, 'keep')"
-                  >
-                    {{ words.keepFiles }}
-                  </Button>
-                </template>
-              </VaultRow>
-            </ul>
-          </div>
-          <Teleport to="body">
-            <Tooltip v-if="tip.at.value && tip.text.value" :id="tip.id" :at="tip.at.value">
-              {{ tip.text.value }}
-            </Tooltip>
-          </Teleport>
-        </div>
+        <SyncIndicatorPopover
+          :rows="props.state.rows.value"
+          :unsynced-name="unsynced?.name ?? null"
+          @close="close"
+          @sync="emit('sync')"
+          @ask-remove="onAskRemove"
+          @keep="onKeep"
+        />
       </template>
     </Popover>
     <RemoveFilesDialog

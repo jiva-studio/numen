@@ -19,7 +19,7 @@ import { computed, ref, watch } from 'vue'
 import { RotateCw, X } from '@lucide/vue'
 import { Button, Tooltip, useTooltip } from '@numen/ui'
 import type { BackgroundTask } from '@numen/plugin-sdk'
-import { getProgress } from '../lib/summary'
+import { getProgress, getTaskSubtext } from '../lib/summary'
 import { WORDS as words } from '../lib/words'
 import CircularProgress from './CircularProgress.vue'
 
@@ -45,11 +45,9 @@ const isFailed = computed(() => props.task.state === 'failed')
 const isCancelling = computed(() => props.task.state === 'cancelling')
 const progress = computed(() => getProgress(props.task))
 const isErrorInLabel = computed(() => isFailed.value && props.task.error === props.task.label)
-const subtext = computed(() => {
-  if (isErrorInLabel.value) return props.task.about
-  if (isFailed.value) return props.task.error || props.task.about
-  return props.task.about || lastAbout.value
-})
+const subtext = computed(() =>
+  getTaskSubtext(props.task, isErrorInLabel.value, isFailed.value, lastAbout.value),
+)
 const isCancelShown = computed(
   () => (props.task.state === 'running' || isCancelling.value) && props.task.allowed.cancel,
 )

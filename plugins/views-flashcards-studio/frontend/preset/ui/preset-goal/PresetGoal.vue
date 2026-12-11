@@ -9,13 +9,13 @@ import { SegmentedControl } from '@numen/ui'
 import CurveSlider from '../curve-slider/CurveSlider.vue'
 import { GOALS, type Goal } from '../../../lib/presets'
 import { getIdleReason, getKnobValue } from '../../lib/curve'
-import { WORDS as words } from '../../lib/words'
+import { getEmptyGoalExplanation, WORDS as words } from '../../lib/words'
 import type { PresetTabState } from '../../model/types'
 
-// --- Props & Emits ---
+/* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ state: PresetTabState }>()
 
-// --- State ---
+/* --------------------------------- State ---------------------------------- */
 // The tab's state outlives this component, so its value is bound once here
 // and the template unwraps it.
 const { settings } = props.state
@@ -26,11 +26,9 @@ const { stopped: stoppedAt } = props.state.status
 const nothing = computed(() => getIdleReason(curve.value))
 
 /** The message shown in place of the control when the goal has nothing to work on. */
-const emptyGoalExplanation = computed(() => {
-  if (nothing.value === 'noCards') return words.noCards(curve.value.decks)
-  if (nothing.value === 'unpointed') return words.unpointed
-  return nothing.value === 'beginsNothing' ? words.beginsNothing : ''
-})
+const emptyGoalExplanation = computed(() =>
+  getEmptyGoalExplanation(nothing.value, curve.value.decks),
+)
 
 /** The three goals, as the switch above the curve offers them. */
 const goals = computed(() => GOALS.map((one) => ({ id: one, text: words.goalName(one) })))
@@ -44,6 +42,7 @@ const targetValueText = computed(() =>
 /** Why the preset schedules nothing, and empty while it schedules something. */
 const stoppedMessage = computed(() => words.stopped(stoppedAt.value))
 
+/* -------------------------------- Handlers -------------------------------- */
 function onSelectGoal(one: string) {
   props.state.actions.chooseGoal(one as Goal)
 }
@@ -55,8 +54,6 @@ function onMoveSlider(pos: number) {
 function onSliderCommit() {
   props.state.actions.flushPending()
 }
-
-// --- Helpers ---
 </script>
 
 <template>

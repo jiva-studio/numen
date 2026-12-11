@@ -12,6 +12,8 @@ import type { Attention } from '../../model/useAttention'
 import type { PlexBehavior } from '../../model/behavior'
 import type { PlexRelation, PlexDestination } from '../../../lib/plexGraph'
 import type { PlexWidget } from '../../model/plexWidget'
+import type { RefTarget } from '../../model/refRegistry'
+import type { NodeListeners } from '../../model/useNodeHandlers'
 import type { WidgetSide } from '../../model/useWidgetRooms'
 import { getRelationName } from '../../../lib/layout/relation'
 
@@ -125,7 +127,7 @@ export interface PlexNodeProps {
   gestureRole?: GestureRole
   expanded?: ExpandedBox | null
   behavior?: PlexBehavior
-  showPills?: boolean
+  hasPills?: boolean
   restHeight?: number
   viewportWidth?: number | undefined
   attention?: Attention
@@ -134,17 +136,59 @@ export interface PlexNodeProps {
   viewport?: { width: number; height: number } | undefined
 }
 
+/** What the box of one node receives. */
+export interface PlexNodeBoxProps {
+  node: PlacedNode
+  box: ExpandedBox
+  isGhost: boolean
+  isTarget: boolean
+  hasPills: boolean
+  restHeight?: number
+}
+
 /** What a node draws, in its place or in the layer over the others. */
 export interface PlexNodeFaceProps {
   node: PlacedNode
   box: ExpandedBox
   isGhost: boolean
   isTarget: boolean
-  showPills: boolean
+  hasPills: boolean
   restHeight: number
   isHandleVisible: boolean
   handle: Position
   isLifted?: boolean
+}
+
+/** What a lifted node draws over the rest of the plex. */
+export interface PlexNodeLiftedProps {
+  node: PlacedNode
+  hue: Record<string, string>
+  nodeClasses: readonly (string | Record<string, boolean>)[]
+  face: PlexNodeFaceProps
+  events: Record<string, (event: PointerEvent) => void>
+}
+
+/** The plugin widgets placed around and over one node. */
+interface PlexNodeStackWidgets {
+  readonly overlay: readonly PlexWidget[]
+  readonly above: readonly PlexWidget[]
+  readonly below: readonly PlexWidget[]
+  readonly path: string
+}
+
+/** What one stacked node and its widgets receive from PlexView. */
+export interface PlexNodeStackProps {
+  node: PlacedNode
+  isWaiting: boolean
+  gestureRole: GestureRole
+  behavior: PlexBehavior
+  hasPills: boolean
+  nodeSize: { readonly width: number; readonly height: number }
+  viewport: { readonly width: number; readonly height: number }
+  attention: Attention
+  widgets: PlexNodeStackWidgets
+  holdNode: (element: RefTarget) => void
+  nodeHandlers: NodeListeners
 }
 
 export interface PlexNodeEvents {
