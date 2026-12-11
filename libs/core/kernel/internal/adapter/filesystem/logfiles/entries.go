@@ -90,7 +90,8 @@ func recordEntry(entries *Entries, store *Files, getLevel func() logs.Level, clo
 		entries.Append(normalized)
 	}
 	if store != nil {
-		return store.WriteEntry(normalized)
+		_, err := store.WriteEntry(normalized)
+		return err
 	}
 	return nil
 }

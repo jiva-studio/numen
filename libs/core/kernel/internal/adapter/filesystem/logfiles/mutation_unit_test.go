@@ -14,8 +14,8 @@ func TestLogFilesEdgeCasesAndHelpers(t *testing.T) {
 
 	// Nil and empty dir discard safely.
 	var nilFiles *Files
-	if err := nilFiles.WriteEntry(logs.Entry{Message: "x"}); err != nil {
-		t.Errorf("nilFiles.WriteEntry = %v", err)
+	if written, err := nilFiles.WriteEntry(logs.Entry{Message: "x"}); err != nil || written {
+		t.Errorf("nilFiles.WriteEntry = (%v, %v), want (false, nil)", written, err)
 	}
 	if got, err := nilFiles.ReadRecent(day, 10); err != nil || got != nil {
 		t.Errorf("nilFiles.ReadRecent = (%v, %v)", got, err)
@@ -74,15 +74,15 @@ func TestLogFilesEdgeCasesAndHelpers(t *testing.T) {
 
 	// Write entries with JSON and plain string properties.
 	for i, msg := range []string{"first", "second", "third"} {
-		err := store.WriteEntry(logs.Entry{
+		written, err := store.WriteEntry(logs.Entry{
 			Time:       day.Add(time.Duration(i) * time.Second),
 			Level:      logs.LevelInfo,
 			Source:     logs.SourceCore,
 			Message:    msg,
 			Properties: map[string]string{"num": "42", "plain": "hello world"},
 		})
-		if err != nil {
-			t.Fatalf("WriteEntry(%s): %v", msg, err)
+		if err != nil || !written {
+			t.Fatalf("WriteEntry(%s) = (%v, %v), want (true, nil)", msg, written, err)
 		}
 	}
 

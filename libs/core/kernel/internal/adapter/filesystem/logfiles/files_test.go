@@ -30,11 +30,11 @@ func TestWriteEntryAppendsDailyJSONLAndReadRecentReturnsTail(t *testing.T) {
 		Properties: map[string]string{"sql": `"SELECT 1"`, "durationMs": "0.5"},
 	}
 
-	if err := store.WriteEntry(first); err != nil {
-		t.Fatal(err)
+	if written, err := store.WriteEntry(first); err != nil || !written {
+		t.Fatalf("WriteEntry(first) = (%v, %v), want (true, nil)", written, err)
 	}
-	if err := store.WriteEntry(second); err != nil {
-		t.Fatal(err)
+	if written, err := store.WriteEntry(second); err != nil || !written {
+		t.Fatalf("WriteEntry(second) = (%v, %v), want (true, nil)", written, err)
 	}
 
 	if _, err := os.Stat(filepath.Join(dir, "numen-2026-11-18.jsonl")); err != nil {
@@ -63,13 +63,13 @@ func TestWriteEntryPrunesDailyFilesOlderThanRetentionWindow(t *testing.T) {
 
 	store := logfiles.NewFiles(dir)
 	today := time.Date(2026, 11, 18, 9, 0, 0, 0, time.UTC)
-	if err := store.WriteEntry(logs.Entry{
+	if written, err := store.WriteEntry(logs.Entry{
 		Time:    today,
 		Level:   logs.LevelInfo,
 		Source:  logs.SourceCore,
 		Message: "started",
-	}); err != nil {
-		t.Fatal(err)
+	}); err != nil || !written {
+		t.Fatalf("WriteEntry = (%v, %v), want (true, nil)", written, err)
 	}
 
 	if _, err := os.Stat(expiredPath); !os.IsNotExist(err) {

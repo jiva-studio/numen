@@ -79,24 +79,24 @@ func NewBesideIndex(indexPath string) *Files {
 	return NewFiles(filepath.Join(filepath.Dir(indexPath), "logs"))
 }
 
-// WriteEntry appends one entry to the daily JSONL file for entry.Time.UTC() and prunes expired
-// daily files once per day.
-func (f *Files) WriteEntry(entry logs.Entry) error {
+// WriteEntry appends one entry to the daily JSONL file for entry.Time.UTC(), prunes expired
+// daily files once per day, and reports whether the entry was written.
+func (f *Files) WriteEntry(entry logs.Entry) (bool, error) {
 	if f == nil || f.dir == "" {
-		return nil
+		return false, nil
 	}
 	day := entry.Time.UTC()
 	dayKey := day.Format(dateLayout)
 	line, err := encodeLine(entry)
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
 	if err := os.MkdirAll(f.dir, privateDirMode); err != nil {
-		return fmt.Errorf("create log directory %s: %w", f.dir, err)
+		return false, fmt.Errorf("create log directory %s: %w", f.dir, err)
 	}
 	if f.pruned != dayKey {
 		f.pruneOlderThanLocked(day.AddDate(0, 0, -RetentionDays))
@@ -104,26 +104,32 @@ func (f *Files) WriteEntry(entry logs.Entry) error {
 	}
 
 	if f.full == dayKey {
-		return nil
+		return false, nil
 	}
 	return f.writeLineLocked(filepath.Join(f.dir, filePrefix+dayKey+fileSuffix), dayKey, line, entry.Time)
 }
 
-func (f *Files) writeLineLocked(target, dayKey string, line []byte, at time.Time) error {
+func (f *Files) writeLineLocked(target, dayKey string, line []byte, at time.Time) (bool, error) {
 	info, statErr := os.Stat(target)
 	if statErr != nil || info.Size()+int64(len(line)) <= MaxDailyFileBytes-limitRecordBytes-nearLimitBytes {
-		return appendLine(target, line)
+		if err := appendLine(target, line); err != nil {
+			return false, err
+		}
+		return true, nil
 	}
 	isMarked, err := isLimitRecordLast(target)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if isMarked {
 		f.full = dayKey
-		return nil
+		return false, nil
 	}
 	if info.Size()+int64(len(line)) <= MaxDailyFileBytes-limitRecordBytes {
-		return appendLine(target, line)
+		if err := appendLine(target, line); err != nil {
+			return false, err
+		}
+		return true, nil
 	}
 	f.full = dayKey
 	limit, err := encodeLine(logs.Entry{
@@ -134,9 +140,12 @@ func (f *Files) writeLineLocked(target, dayKey string, line []byte, at time.Time
 		Properties: map[string]string{"limitBytes": strconv.Itoa(MaxDailyFileBytes)},
 	})
 	if err != nil {
-		return err
+		return false, err
 	}
-	return appendLine(target, limit)
+	if err := appendLine(target, limit); err != nil {
+		return false, err
+	}
+	return false, nil
 }
 
 func isLimitRecordLast(target string) (bool, error) {
