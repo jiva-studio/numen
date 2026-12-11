@@ -19,6 +19,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
@@ -297,6 +298,39 @@ func TestTheBridgeSendsTheTextsAndTheQueriesToTheSource(t *testing.T) {
 	}
 	if q := mockServer.queries[0]; q.GetQuery() != "entropy" || q.GetLimit() != 5 || q.GetFloor() != 0.4 || q.GetPathPrefix() != "books/" {
 		t.Errorf("the plugin was asked %v", q)
+	}
+}
+
+// Waiting for the opening question's idle eviction forces a second start before IndexTexts, EmbedQueries and SearchChunks.
+func TestTheBridgeRestartsTheSourceAfterTheOpeningQuestionEvictsIt(t *testing.T) {
+	mockServer := &mockSourceServer{}
+	ctx := t.Context()
+	host := startSource(t, mockServer)
+	roles := pluginhost.Join(host)
+	bridge, err := sourcebridge.Open(ctx, roles, roles, nil)
+	if err != nil {
+		t.Fatalf("Open failed: %v", err)
+	}
+	defer testsupport.Close(t, bridge)
+
+	wiretest.WaitUntil(t, "the source plugin to stop after its opening question", func() bool {
+		sup, ok := host.Management.Activation.GetSupervisor("md.numen.embeddings")
+		return ok && sup.GetState() == lifecycle.StateDormant
+	})
+
+	place := searchsource.Place{VaultID: "01PHYSICS", Recipe: bridge.Describe().Recipe()}
+	if _, err := bridge.IndexTexts(ctx, place, []searchsource.Text{{ChunkID: "1", Text: "first text"}}); err != nil {
+		t.Fatalf("IndexTexts failed: %v", err)
+	}
+	if _, err := bridge.EmbedQueries(ctx, []string{"a question"}); err != nil {
+		t.Fatalf("EmbedQueries failed: %v", err)
+	}
+	matches, err := bridge.SearchChunks(ctx, place, searchsource.Query{Text: "entropy", Limit: 5})
+	if err != nil {
+		t.Fatalf("SearchChunks failed: %v", err)
+	}
+	if want := []searchsource.Match{{ChunkID: "41", Score: 0.9}, {ChunkID: "7", Score: 0.6}}; !slices.Equal(matches, want) {
+		t.Errorf("matches %v, want %v", matches, want)
 	}
 }
 

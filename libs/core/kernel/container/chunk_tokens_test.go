@@ -2,10 +2,12 @@ package container_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -88,9 +90,15 @@ func openChunkingConfig(t *testing.T, tokens int32) (container.TestInstallation,
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}
-	cmd := wiretest.StartSleepProcess(t)
+	// Each start takes the next of the processes started here.
+	processes := []*exec.Cmd{wiretest.StartSleepProcess(t), wiretest.StartSleepProcess(t), wiretest.StartSleepProcess(t), wiretest.StartSleepProcess(t)}
+	launches := &atomic.Int32{}
 	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
-		return cmd.Process, wiretest.GetReadyOutput(port), nil
+		next := int(launches.Add(1)) - 1
+		if next >= len(processes) {
+			return nil, nil, errors.New("no process is left to start")
+		}
+		return processes[next].Process, wiretest.GetReadyOutput(port), nil
 	})
 	return container.NewTestInstallation(container.Config{
 		Paths: container.Paths{ServiceDir: ".numen"},

@@ -2,10 +2,12 @@ package sourcebridge_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -18,6 +20,7 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
@@ -92,9 +95,15 @@ func startConfigurableSource(t *testing.T, mock *mockSourceServer) *pluginhost.H
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}
-	cmd := wiretest.StartSleepProcess(t)
+	// Each start takes the next of the processes started here.
+	processes := []*exec.Cmd{wiretest.StartSleepProcess(t), wiretest.StartSleepProcess(t), wiretest.StartSleepProcess(t), wiretest.StartSleepProcess(t)}
+	launches := &atomic.Int32{}
 	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
-		return cmd.Process, wiretest.GetReadyOutput(port), nil
+		next := int(launches.Add(1)) - 1
+		if next >= len(processes) {
+			return nil, nil, errors.New("no process is left to start")
+		}
+		return processes[next].Process, wiretest.GetReadyOutput(port), nil
 	})
 	return host
 }
@@ -242,5 +251,30 @@ func TestAnUnchangedChunkTokensAnnouncesNothing(t *testing.T) {
 
 	if got := announced.Load(); got != 0 {
 		t.Errorf("an unchanged chunk size was announced %d times", got)
+	}
+}
+
+// A setting change that arrives after the opening question's idle eviction restarts the plugin and announces the new model.
+func TestAModelChangeAfterIdleEvictionIsAnnounced(t *testing.T) {
+	opened := openConfigurableEmbedder(t)
+	host, bridge, mock, announced := opened.host, opened.bridge, opened.mock, opened.announced
+	reads := mock.describeCalls.Load()
+
+	wiretest.WaitUntil(t, "the source plugin to stop after its opening question", func() bool {
+		sup, ok := host.Management.Activation.GetSupervisor(embeddingPluginID)
+		return ok && sup.GetState() == lifecycle.StateDormant
+	})
+
+	mock.modelName.Store("restarted-model")
+	if err := updateSetting(t.Context(), host, embeddingPluginID, "model", "restarted-model"); err != nil {
+		t.Fatal(err)
+	}
+	settle(t, bridge, mock, reads)
+
+	if got := announced.Load(); got != 1 {
+		t.Errorf("the model change after idle eviction was announced %d times, want once", got)
+	}
+	if got := bridge.Describe().Name; got != "restarted-model" {
+		t.Errorf("model name = %q, want %q", got, "restarted-model")
 	}
 }
