@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sync"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -104,13 +103,14 @@ func startBackgroundIndex(ctx context.Context, stop context.CancelFunc, s *serve
 		defer cancelFlush()
 		return keeper.Flush(flushCtx)
 	})
-	var wg sync.WaitGroup
-	wg.Go(func() {
+	exitCh := make(chan struct{})
+	go func() {
+		defer close(exitCh)
 		startIndex(ctx, keeper, scanner, log)
-	})
+	}()
 	s.AddCloser(func() error {
 		stop()
-		wg.Wait()
+		<-exitCh
 		return nil
 	})
 }

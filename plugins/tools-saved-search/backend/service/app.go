@@ -5,7 +5,6 @@ package service
 
 import (
 	"context"
-	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
@@ -36,9 +35,7 @@ type App struct {
 	clock    ports.Clock
 	timer    ports.Timer
 	parts    *parts
-	mu       sync.Mutex
-	isClosed bool
-	cancels  []context.CancelFunc
+	closing  chan struct{}
 }
 
 // parts are what the hosts are worked through, built once.
@@ -57,9 +54,7 @@ func newApp(open func() (Hosts, error), current *settings.Store, clk ports.Clock
 		clock:    clk,
 		timer:    timer,
 		parts:    nil,
-		mu:       sync.Mutex{},
-		isClosed: false,
-		cancels:  nil,
+		closing:  make(chan struct{}),
 	}
 }
 
@@ -135,25 +130,23 @@ func (a *App) updateSettings(ctx context.Context, built *parts, values map[strin
 }
 
 func (a *App) startRunDue(ctx context.Context, built *parts, vault domain.VaultID) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.isClosed {
-		return
-	}
-	runCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	a.cancels = append(a.cancels, cancel)
-	built.batch.StartRunDue(runCtx, vault)
+	built.batch.StartRunDue(a.withClosing(context.WithoutCancel(ctx)), vault)
+}
+
+func (a *App) withClosing(ctx context.Context) context.Context {
+	runCtx, cancel := context.WithCancel(ctx)
+	go func() {
+		select {
+		case <-a.closing:
+			cancel()
+		case <-runCtx.Done():
+		}
+	}()
+	return runCtx
 }
 
 func (a *App) closeRuns(built *parts) {
-	a.mu.Lock()
-	a.isClosed = true
-	cancels := a.cancels
-	a.cancels = nil
-	a.mu.Unlock()
-	for _, cancel := range cancels {
-		cancel()
-	}
+	close(a.closing)
 	built.interactive.Wait()
 }
 
