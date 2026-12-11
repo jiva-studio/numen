@@ -1047,6 +1047,164 @@ func TestStop_CancelsWatchStreamWithoutTimingOut(t *testing.T) {
 	}
 }
 
+type blockingConnectionCallHandler struct {
+	numenv1connect.UnimplementedConnectionCallServiceHandler
+}
+
+func (blockingConnectionCallHandler) Call(
+	ctx context.Context,
+	_ *connect.Request[v1.ConnectionCallServiceCallRequest],
+	stream *connect.ServerStream[v1.ConnectionCallServiceCallResponse],
+) error {
+	if err := stream.Send(&v1.ConnectionCallServiceCallResponse{}); err != nil {
+		return err
+	}
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func TestStop_CancelsConnectionCallStreamWithoutTimingOut(t *testing.T) {
+	core := NewCore()
+	startIn(t, core, t.TempDir())
+
+	var listenConfig net.ListenConfig
+	listener, err := listenConfig.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	mux.Handle(numenv1connect.NewConnectionCallServiceHandler(blockingConnectionCallHandler{}))
+	streams := &streamCanceler{}
+	streamServer := &http.Server{
+		ReadHeaderTimeout: readHeaderTimeout,
+		Handler:           withStreamCancel(streams, mux),
+	}
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- streamServer.Serve(listener) }()
+
+	core.mu.Lock()
+	live := core.running.server
+	core.running.server = streamServer
+	core.running.streams = streams
+	core.mu.Unlock()
+	t.Cleanup(func() {
+		if closeErr := live.Close(); closeErr != nil && !errors.Is(closeErr, http.ErrServerClosed) {
+			t.Error(closeErr)
+		}
+	})
+
+	client := numenv1connect.NewConnectionCallServiceClient(
+		http.DefaultClient,
+		"http://"+listener.Addr().String(),
+	)
+	stream, err := client.Call(t.Context(), connect.NewRequest(&v1.ConnectionCallServiceCallRequest{}))
+	if err != nil {
+		t.Fatalf("ConnectionCallService.Call: %v", err)
+	}
+	t.Cleanup(func() {
+		if closeErr := stream.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	if !stream.Receive() {
+		t.Fatalf("ConnectionCallService.Call closed before initial message: %v", stream.Err())
+	}
+
+	stopDone := make(chan error, 1)
+	go func() {
+		stopDone <- core.Stop()
+	}()
+	timer := time.NewTimer(shutdownTimeout / 2)
+	defer timer.Stop()
+	select {
+	case err := <-stopDone:
+		if err != nil {
+			t.Fatalf("Stop() with open ConnectionCallService.Call stream = %v, want nil", err)
+		}
+	case <-timer.C:
+		t.Fatalf("Stop() did not finish within %v", shutdownTimeout/2)
+	}
+	if stream.Receive() {
+		t.Error("ConnectionCallService.Call remained open after Stop()")
+	}
+	if err := <-serveErr; err != nil && !errors.Is(err, http.ErrServerClosed) {
+		t.Errorf("Serve() = %v, want http.ErrServerClosed", err)
+	}
+}
+
+func TestIsStreamingRequest_ClassifiesByConnectMethodKind(t *testing.T) {
+	cases := []struct {
+		name        string
+		path        string
+		contentType string
+		want        bool
+	}{
+		{
+			name:        "watch server stream",
+			path:        numenv1connect.VaultServiceWatchVaultChangesProcedure,
+			contentType: "application/grpc",
+			want:        true,
+		},
+		{
+			name:        "connection call server stream",
+			path:        numenv1connect.ConnectionCallServiceCallProcedure,
+			contentType: "application/grpc",
+			want:        true,
+		},
+		{
+			name:        "provider call server stream",
+			path:        numenv1connect.ProviderServiceCallProcedure,
+			contentType: "application/grpc",
+			want:        true,
+		},
+		{
+			name:        "host queue enqueue work stream",
+			path:        numenv1connect.HostQueueServiceEnqueueWorkProcedure,
+			contentType: "application/grpc",
+			want:        true,
+		},
+		{
+			name:        "known unary rpc stays unary",
+			path:        numenv1connect.NoteServiceCreateNoteProcedure,
+			contentType: "application/connect+proto",
+			want:        false,
+		},
+		{
+			name:        "connection call unary rpc stays unary",
+			path:        numenv1connect.ConnectionCallServiceListRowsProcedure,
+			contentType: "application/json",
+			want:        false,
+		},
+		{
+			name:        "unregistered connect streaming request",
+			path:        "/custom.v1.PluginService/StreamEvents",
+			contentType: "application/connect+proto",
+			want:        true,
+		},
+		{
+			name:        "unregistered unary request",
+			path:        "/custom.v1.PluginService/GetItem",
+			contentType: "application/json",
+			want:        false,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://127.0.0.1"+tc.path, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.contentType != "" {
+				req.Header.Set("Content-Type", tc.contentType)
+			}
+			if got := isStreamingRequest(req); got != tc.want {
+				t.Errorf("isStreamingRequest(%q, %q) = %v, want %v", tc.path, tc.contentType, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestStart_WiresPluginLifecyclesForSuspendAndResume(t *testing.T) {
 	core := NewCore()
 	startIn(t, core, t.TempDir())
