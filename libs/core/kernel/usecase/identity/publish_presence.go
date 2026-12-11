@@ -25,9 +25,9 @@ type Presence interface {
 	OnChange(listener func())
 }
 
-// PendingRestore reports whether a restore of the identity waits for a plugin to complete it.
-type PendingRestore interface {
-	IsRestoring(ctx context.Context) bool
+// PendingWork reports whether an identity operation waits for a plugin to complete it.
+type PendingWork interface {
+	HasPendingWork(ctx context.Context) bool
 }
 
 // PublishPresence tells the plugin runtime whether this device has an identity, now and at each change of it, so
@@ -136,8 +136,8 @@ func (u *PublishPresence) publish(ctx context.Context) {
 	u.queue.publishing.Lock()
 	defer u.queue.publishing.Unlock()
 	u.sink.SetMet(manifest.RequirementIdentity, slices.ContainsFunc(u.sources, func(source Presence) bool { return source.IsPresent(ctx) }))
-	u.sink.SetMet(plugindomain.ConditionRestoring, slices.ContainsFunc(u.sources, func(source Presence) bool {
-		restoring, isRestoring := source.(PendingRestore)
-		return isRestoring && restoring.IsRestoring(ctx)
+	u.sink.SetMet(plugindomain.ConditionIdentityWork, slices.ContainsFunc(u.sources, func(source Presence) bool {
+		work, hasWork := source.(PendingWork)
+		return hasWork && work.HasPendingWork(ctx)
 	}))
 }

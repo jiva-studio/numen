@@ -31,3 +31,41 @@ func TestIsPresent_IsTrueWhileALinkIsInProgressAndTellsEachChange(t *testing.T) 
 		t.Errorf("after the cancel present = %v and %d changes told, want absent and more than %d", device.links.IsPresent(t.Context()), changes.Load(), afterStart)
 	}
 }
+
+func TestHasPendingWork_IsTrueWhileALinkOrRevocationWaits(t *testing.T) {
+	t.Parallel()
+	device := newLinkDevice("Phone", newClock())
+	if device.links.HasPendingWork(t.Context()) {
+		t.Fatal("a device with no link or revocation has pending work")
+	}
+
+	if _, err := device.start().Execute(t.Context(), identitydomain.LinkRoleJoiner, identitydomain.LinkModeShow, ""); err != nil {
+		t.Fatal(err)
+	}
+	if !device.links.HasPendingWork(t.Context()) {
+		t.Error("during the link HasPendingWork() = false, want true")
+	}
+	if err := device.cancel().Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if device.links.HasPendingWork(t.Context()) {
+		t.Error("after the cancel HasPendingWork() = true, want false")
+	}
+
+	pair := newLinkPair(t)
+	if pair.host.links.HasPendingWork(t.Context()) {
+		t.Fatal("a linked host with no revocation has pending work")
+	}
+	if err := pair.host.revoke().Execute(t.Context(), pair.fingerprintOf(t, pair.joiner)); err != nil {
+		t.Fatal(err)
+	}
+	if !pair.host.links.HasPendingWork(t.Context()) {
+		t.Error("during the revocation HasPendingWork() = false, want true")
+	}
+	if err := pair.host.answered().Execute(t.Context(), true, nil); err != nil {
+		t.Fatal(err)
+	}
+	if pair.host.links.HasPendingWork(t.Context()) {
+		t.Error("after the revocation is accepted HasPendingWork() = true, want false")
+	}
+}

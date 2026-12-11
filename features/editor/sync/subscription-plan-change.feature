@@ -31,7 +31,7 @@ Feature: Numen Sync plan change
 
     @stand
     Scenario: An ended subscription offers to buy, not to change
-      Given the subscription ended 3 days ago
+      Given the subscription ended 10 days ago
       When the person opens the page "Identity and licenses"
       Then the page offers to buy the plan "Plus" with 100 GB
       And plan changes are unavailable for the subscription

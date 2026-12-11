@@ -83,6 +83,13 @@ func (l *Links) IsPresent(_ context.Context) bool {
 	return store.current != nil && !store.current.isEnded()
 }
 
+// HasPendingWork reports whether a link or a revocation waits for a plugin to carry it to the server.
+func (l *Links) HasPendingWork(_ context.Context) bool {
+	store, release := l.store.hold()
+	defer release()
+	return (store.current != nil && !store.current.isEnded()) || store.revoke != nil
+}
+
 // OnChange sets a function that is called when the link or the revoke in progress changes. It is called while the
 // lock of the links is held, so it returns at once and calls no link use case.
 func (l *Links) OnChange(listener func()) { l.signal.subscribe(listener) }
