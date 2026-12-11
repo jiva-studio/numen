@@ -65,18 +65,13 @@ func (c *Computer) subscribeEnding(t *testing.T, stack *Stack, plan string, peri
 	deadline := GetNow().Add(subscribeTimeout)
 	ticker := time.NewTicker(subscribePoll)
 	defer ticker.Stop()
-	for {
+	for ; ; <-ticker.C {
 		got, err := client.GetSubscription(t.Context())
 		if err == nil && got.Phase == want && got.PlanID == plan {
 			return
 		}
-		if GetNow().After(deadline) {
+		if GetNow().After(deadline) || t.Context().Err() != nil {
 			t.Fatalf("the subscription to %s is not in the phase %v after %s: phase %v, error %v", plan, want, subscribeTimeout, got.Phase, err)
-		}
-		select {
-		case <-t.Context().Done():
-			t.Fatalf("the subscription to %s canceled: %v", plan, t.Context().Err())
-		case <-ticker.C:
 		}
 	}
 }
@@ -119,15 +114,10 @@ func createCheckout(t *testing.T, client *syncclient.SubscriptionClient, plan st
 	t.Helper()
 	ticker := time.NewTicker(subscribePoll)
 	defer ticker.Stop()
-	for deadline, action := GetNow().Add(subscribeTimeout), rand.Text(); ; {
+	for deadline, action := GetNow().Add(subscribeTimeout), rand.Text(); ; <-ticker.C {
 		address, err := client.CreateCheckout(t.Context(), plan, action)
-		if !wiretest.IsResourceExhausted(err) || GetNow().After(deadline) {
+		if !wiretest.IsResourceExhausted(err) || GetNow().After(deadline) || t.Context().Err() != nil {
 			return address, err
-		}
-		select {
-		case <-t.Context().Done():
-			return "", t.Context().Err()
-		case <-ticker.C:
 		}
 	}
 }
