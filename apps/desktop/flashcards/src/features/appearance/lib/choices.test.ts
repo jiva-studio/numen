@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Theme } from './appearance'
+import type { Theme } from '@numen/workbench'
 import { getAppearanceGroups, readAppearancePick, type AppearanceChoiceState } from './choices'
 
 const WORDS = {

@@ -2,11 +2,11 @@
  * The appearance choices as a palette of the window, opened and closed with Ctrl+P (Cmd+P) and read
  * again each time it opens. A choice is written by the window, then shown.
  */
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, type Ref } from 'vue'
 import { runInBackground } from '@numen/ui'
-import { getFailureText, type AppearanceWriter, type Mode, type Theme } from '../lib/appearance'
+import type { Mode, Theme } from '@numen/workbench'
+import { formatError } from '@/shared/api/errors'
 import { getAppearanceGroups, readAppearancePick, type AppearanceChoiceWords } from '../lib/choices'
-import type { Ref } from 'vue'
 
 /**
  * What the appearance palette works with. writeChoice resolves to why a choice was not written, empty where
@@ -25,7 +25,7 @@ interface AppearancePaletteDeps {
   readonly getPluginName: (pluginId: string) => string
   readonly writeChoice: (theme: string, mode: Mode) => Promise<string>
   readonly onOpen: () => Promise<void>
-  readonly write: AppearanceWriter
+  readonly write: (text: string, severity: 'error') => void
 }
 
 const isToggleChord = (event: KeyboardEvent): boolean =>
@@ -76,7 +76,7 @@ export function useAppearancePalette(deps: AppearancePaletteDeps) {
     }
     query.value = ''
     isOpen.value = true
-    runInBackground(deps.onOpen(), (error) => write(getFailureText(error), 'error'))
+    runInBackground(deps.onOpen(), (error) => write(formatError(error), 'error'))
   }
 
   /** Applies the choice the palette reports; an identity of neither kind changes nothing. */
