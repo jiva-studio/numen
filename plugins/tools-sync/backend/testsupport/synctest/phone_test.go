@@ -65,6 +65,29 @@ func TestAPhoneListsALargeFileAndDoesNotDownloadIt(t *testing.T) {
 	}
 }
 
+func TestAPhoneListsAMovedFileInItsNewPlace(t *testing.T) {
+	w := synctest.NewPhoneWorld(t)
+	w.WriteGuide(t, guidePath)
+	const movedPath = "Archive/Guide.pdf"
+	if _, err := w.Computer.Vaults.With(synctest.ComputerVault).MoveFile(t.Context(), guidePath, movedPath, nil); err != nil {
+		t.Fatal(err)
+	}
+	w.Clock.Advance(time.Minute)
+	w.SyncComputer(t)
+
+	w.SyncPhone(t)
+
+	if !w.Phone.IsAbsent(t, synctest.PhoneVault, movedPath) {
+		t.Errorf("absent files = %+v, want %s", w.Phone.ListAbsent(t, synctest.PhoneVault), movedPath)
+	}
+	if w.Phone.IsAbsent(t, synctest.PhoneVault, guidePath) {
+		t.Error("the phone still lists the file at its old place")
+	}
+	if _, ok := w.Phone.ReadNote(synctest.PhoneVault, movedPath); ok {
+		t.Error("the phone holds the bytes of a moved file on tap")
+	}
+}
+
 func TestAPhoneDropsAFileDeletedOnTheComputerFromItsList(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	w.WriteGuide(t, guidePath)
