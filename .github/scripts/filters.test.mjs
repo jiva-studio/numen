@@ -2,13 +2,17 @@
 // file, a nested list is flattened, picomatch compiles each glob with `dot: true`, and
 // `some-with-excludes` makes a filter true for a file that matches one glob and no `!` glob.
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { load } from 'js-yaml'
 import picomatch from 'picomatch'
+import { getPathPattern } from '../../tools/checks/lib/changed.mjs'
 
+const rawFilters = load(readFileSync(new URL('../filters.yml', import.meta.url), 'utf8'))
 const filters = Object.fromEntries(
-  Object.entries(load(readFileSync(new URL('../filters.yml', import.meta.url), 'utf8'))).map(
+  Object.entries(rawFilters).map(
     ([name, globs]) => {
       const matchers = [globs].flat(Infinity).map((glob) => picomatch(glob, { dot: true }, true))
       const includes = matchers.filter((matcher) => !matcher.state.negated)
@@ -97,6 +101,7 @@ describe('the filters of the changed areas', () => {
       'go',
     ])
     assert.deepEqual(getAreas('tsconfig.base.json'), [
+      'structure',
       'ui',
       'desktop_fe',
       'mobile_fe',
@@ -206,7 +211,7 @@ describe('the filters of the changed areas', () => {
   })
 
   it('splits the mobile module into its Go binding and its screens', () => {
-    assert.deepEqual(getAreas('apps/mobile/bind/bind.go'), ['mobile', 'code', 'narrative', 'go'])
+    assert.deepEqual(getAreas('apps/mobile/bind/bind.go'), ['structure', 'mobile', 'code', 'narrative', 'go'])
     assert.ok(getAreas('apps/mobile/src/App.vue').includes('mobile_fe'))
     assert.ok(!getAreas('apps/mobile/src/App.vue').includes('mobile'))
   })
@@ -220,6 +225,41 @@ describe('the filters of the changed areas', () => {
         assert.ok(filters.mobile(`plugins/${plugin}/${file}`), `${plugin}/${file}`)
       }
     }
+  })
+
+  it('runs the structure checks for every non-markdown path of a go-tagged check in rules.json', () => {
+    const repoRoot = fileURLToPath(new URL('../..', import.meta.url))
+    const tracked = execFileSync('git', ['ls-files'], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1 << 28 })
+      .split('\n')
+      .filter(Boolean)
+    const { checks } = JSON.parse(readFileSync(new URL('../../tools/checks/rules.json', import.meta.url), 'utf8'))
+    const goChecks = checks.filter((entry) => entry.tags.includes('go'))
+    assert.ok(goChecks.length > 0)
+    const missed = []
+    for (const entry of goChecks) {
+      for (const pattern of entry.paths) {
+        const regex = getPathPattern(pattern)
+        const files = tracked.filter((file) => !file.endsWith('.md') && regex.test(file))
+        assert.ok(files.length > 0, `${entry.name} (${pattern}) matches no non-markdown tracked file`)
+        for (const file of files) {
+          if (!filters.structure(file)) missed.push(`${entry.name} (${pattern}): ${file}`)
+        }
+      }
+    }
+    assert.deepEqual(missed, [])
+    for (const runnerFile of [
+      'tools/checks/run.mjs',
+      'tools/checks/rules.json',
+      'tools/checks/lib/changed.mjs',
+      'tools/checks/structure/go/layers/check_test.go',
+    ]) {
+      assert.ok(filters.structure(runnerFile), runnerFile)
+    }
+    for (const glob of [rawFilters.structure].flat(Infinity)) {
+      assert.doesNotMatch(glob, /[{}]/, `structure glob uses braces: ${glob}`)
+    }
+    assert.ok(filters.workflows('tools/checks/rules.json'))
+    assert.ok(filters.workflows('tools/checks/lib/changed.mjs'))
   })
 
   it('runs the workflow checks alone for a workflow that is not CI', () => {

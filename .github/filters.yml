@@ -127,10 +127,33 @@ core: &core
   - tools/**/go.mod
   - tools/**/go.sum
   - '!**/*.md'
-# The Go structure checks read the core and the Go code of every plugin backend.
+# The checks tagged `go` in tools/checks/rules.json read Go code across the tree, the TypeScript
+# and Vue packages checked by go/api-types and go/dead-exports, and the check runner.
 structure:
   - *core
-  - plugins/*/backend/**
+  - '**/*.go'
+  - '**/go.mod'
+  - '**/Makefile'
+  - '**/buf.gen.yaml'
+  - .gitattributes
+  - .golangci*.yml
+  - apps/desktop/**
+  - libs/plugin/sdk-go/**
+  - plugins/**
+  - apps/**/*.ts
+  - apps/**/*.mts
+  - apps/**/*.vue
+  - libs/**/*.ts
+  - libs/**/*.mts
+  - libs/**/*.vue
+  - apps/**/package.json
+  - libs/**/package.json
+  - apps/**/tsconfig.json
+  - libs/**/tsconfig.json
+  - tsconfig.base.json
+  - tools/checks/run.mjs
+  - tools/checks/rules.json
+  - tools/checks/lib/**
 atomicfile:
   - *atomicfile_lib
   - .github/workflows/go.yml
@@ -347,6 +370,8 @@ workflows:
   - *node_lock
   - .github/**
   - tests/server/**
+  - tools/checks/rules.json
+  - tools/checks/lib/changed.mjs
 staging:
   - *ci_router
   - .github/workflows/checks.yml
