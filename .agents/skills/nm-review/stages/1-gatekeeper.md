@@ -61,7 +61,7 @@ Never run blanket checks over untouched parts of the monorepo.
 
 ## Level 2: Architectural inspection
 
-Read `AGENTS.md` at the root and in the touched module, and the rules summarized in [`../../../rules/architecture.md`](../../../rules/architecture.md), [`../../../rules/coding-style-backend.md`](../../../rules/coding-style-backend.md) and [`../../../rules/coding-style-frontend.md`](../../../rules/coding-style-frontend.md). Quote the rule when a change contradicts it. What follows is the short form.
+Read `AGENTS.md` at the root and in the touched module, and the rules summarized in [`../../../rules/architecture.md`](../../../rules/architecture.md), [`../../../rules/coding-style-backend.md`](../../../rules/coding-style-backend.md), [`../../../rules/coding-style-frontend.md`](../../../rules/coding-style-frontend.md) and [`../../../rules/process.md`](../../../rules/process.md). Quote the rule when a change contradicts it. What follows is the short form.
 
 ### Placement
 
@@ -113,6 +113,7 @@ The same holds for an operation of connections: its name, rows, priority, queue,
 - **One name for one thing.** A concept is named with the standard term of its field. A concept under two names in two packages, or a field renamed across a boundary, is a finding.
 - **A comment states the rule that holds, and stops.** Flag a comment that restates the code or argues — `rather than X`, `instead of X`, `so that we do not…`, `otherwise somebody would…` — and any comparison with a previous implementation. Benchmark numbers are stored in `docs/performance.md`.
 - **Anything that makes the same fact true in two places**, and any new dependency inside the core.
+- **One owner per assertion** ([`process.md`](../../../rules/process.md) §5). The package that holds a rule tests it; a consumer of shared code tests only its own part, a layer above does not repeat the cases of the layer below, and a story `play` function does not repeat assertions jsdom already proves beyond what `emitting-component-has-play-story` requires.
 
 ### Read the checks themselves
 

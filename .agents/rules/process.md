@@ -76,6 +76,13 @@ Scenarios in `features/` cover business rules. Technical end-to-end tests (`test
 
 A mutation survivor is killed by a new or stronger test. For `budget.go:42 CONDITIONALS_BOUNDARY: a > b → a >= b`, a test calls the function with `a == b` and asserts the result, and the pull request `test(flashcards-studio): kill the budget survivors` changes `budget_test.go` only. A survivor that no test can kill is an equivalent mutant or dead code: the equivalent mutant gets an inline directive with its reason, and the dead code is removed in a separate `refactor` pull request that leaves the test pull request as it is. Production code does not change in a `test` pull request; CI fails one that does (`tools/git-hooks/check-test-files.mjs`, the directive forms in `tools/ci-mutation/README.md`).
 
+### One owner per assertion
+
+- The package that holds a rule tests the rule.
+- A consumer of shared code tests only its own part: token, permission, wire format.
+- A layer above does not repeat the cases of the layer below.
+- A story keeps what only a browser proves (keyboard, focus, geometry) and what `emitting-component-has-play-story` requires; a `play` assertion that jsdom already proves (role, `aria-checked`, a plain press) is not repeated.
+
 ---
 
 ## 6. Decisions reserved for the human
