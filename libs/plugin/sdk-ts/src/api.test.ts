@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createApi, NOT_STARTED } from './api'
+import { createApi, NOT_STARTED, UNAVAILABLE } from './api'
 
 const createFetch =
   (respond: (url: string, init: RequestInit) => Response): typeof fetch =>
@@ -222,5 +222,167 @@ describe('createApi', () => {
     const last = await iterator.next()
 
     expect(last).toEqual({ done: true, value: { code: 'unavailable', message: 'stopped' } })
+  })
+
+  it('returns unavailable without retrying when call aborts while reading the body', async () => {
+    const abort = new AbortController()
+    let asked = 0
+    const api = createApi('s', {
+      origin: 'http://host',
+      fetch: (async () => {
+        asked++
+        return {
+          ok: true,
+          status: 200,
+          json: async () => {
+            abort.abort()
+            throw new DOMException('The operation was aborted.', 'AbortError')
+          },
+        } as unknown as Response
+      }) as typeof globalThis.fetch,
+      wait: async () => undefined,
+    })
+
+    const result = await api.call('Echo', {}, { signal: abort.signal })
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: UNAVAILABLE, message: 'The operation was aborted.' },
+    })
+    expect(asked).toBe(1)
+  })
+
+  it('returns unavailable without retrying when call receives malformed JSON', async () => {
+    let asked = 0
+    const api = createApi('s', {
+      origin: 'http://host',
+      fetch: (async () => {
+        asked++
+        return new Response('{bad json', {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }) as typeof globalThis.fetch,
+      wait: async () => undefined,
+    })
+
+    const result = await api.call('Echo', {})
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error.code).toBe(UNAVAILABLE)
+      expect(result.error.message.length).toBeGreaterThan(0)
+    }
+    expect(asked).toBe(1)
+  })
+
+  it('ends a stream cleanly when aborted while reading', async () => {
+    const abort = new AbortController()
+    let reads = 0
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (reads++ === 0) {
+          controller.enqueue(new TextEncoder().encode('data: {"n":1}\n\n'))
+          return
+        }
+        abort.abort()
+        controller.error(new DOMException('The operation was aborted.', 'AbortError'))
+      },
+    })
+    const api = createApi('s', {
+      origin: 'http://host',
+      fetch: createFetch(
+        () => new Response(body, { headers: { 'Content-Type': 'text/event-stream' } }),
+      ),
+    })
+
+    const iterator = api.stream('Count', {}, { signal: abort.signal })
+    expect(await iterator.next()).toEqual({ done: false, value: { n: 1 } })
+    expect(await iterator.next()).toEqual({ done: true, value: null })
+  })
+
+  it('ends a stream cleanly when aborted before receiving a response', async () => {
+    const abort = new AbortController()
+    const api = createApi('s', {
+      origin: 'http://host',
+      fetch: async () => {
+        abort.abort()
+        throw new DOMException('The operation was aborted.', 'AbortError')
+      },
+    })
+
+    const iterator = api.stream('Count', {}, { signal: abort.signal })
+    expect(await iterator.next()).toEqual({ done: true, value: null })
+  })
+
+  it('returns unavailable when a stream breaks with a network error', async () => {
+    let reads = 0
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (reads++ === 0) {
+          controller.enqueue(new TextEncoder().encode('data: {"n":1}\n\n'))
+          return
+        }
+        controller.error(new Error('connection reset'))
+      },
+    })
+    const api = createApi('s', {
+      origin: 'http://host',
+      fetch: createFetch(
+        () => new Response(body, { headers: { 'Content-Type': 'text/event-stream' } }),
+      ),
+    })
+
+    const iterator = api.stream('Count', {})
+    expect(await iterator.next()).toEqual({ done: false, value: { n: 1 } })
+    expect(await iterator.next()).toEqual({
+      done: true,
+      value: { code: UNAVAILABLE, message: 'connection reset' },
+    })
+  })
+
+  it('returns unavailable when a stream data event contains malformed JSON', async () => {
+    const api = createApi('s', {
+      origin: 'http://host',
+      fetch: createFetch(() => stream('data: {"n":1}\n\ndata: {bad json\n\n')),
+    })
+
+    const iterator = api.stream('Count', {})
+    expect(await iterator.next()).toEqual({ done: false, value: { n: 1 } })
+    const last = await iterator.next()
+    expect(last.done).toBe(true)
+    if (last.done) {
+      expect(last.value?.code).toBe(UNAVAILABLE)
+      expect(last.value?.message.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('returns unavailable when a stream error event contains malformed JSON', async () => {
+    const api = createApi('s', {
+      origin: 'http://host',
+      fetch: createFetch(() => stream('event: error\ndata: {bad json\n\n')),
+    })
+
+    const iterator = api.stream('Count', {})
+    const last = await iterator.next()
+    expect(last.done).toBe(true)
+    if (last.done) {
+      expect(last.value?.code).toBe(UNAVAILABLE)
+      expect(last.value?.message.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('returns unavailable when a stream error event omits code or message', async () => {
+    const api = createApi('s', {
+      origin: 'http://host',
+      fetch: createFetch(() => stream('event: error\ndata: {}\n\n')),
+    })
+
+    const iterator = api.stream('Count', {})
+    const last = await iterator.next()
+    expect(last).toEqual({
+      done: true,
+      value: { code: UNAVAILABLE, message: 'Invalid error event' },
+    })
   })
 })

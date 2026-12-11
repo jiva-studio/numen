@@ -69,10 +69,26 @@ export interface Api {
   ): AsyncGenerator<Res, ApiError | null>
 }
 
+const createUnavailableError = (error: unknown): ApiError => ({
+  code: UNAVAILABLE,
+  message: error instanceof Error ? error.message : String(error),
+})
+
+const getStreamFailure = (error: unknown, signal?: AbortSignal): ApiError | null =>
+  signal?.aborted ? null : createUnavailableError(error)
+
+const parseErrorEvent = (data: string): ApiError => {
+  const failure = JSON.parse(data) as Partial<ApiError> | null
+  if (failure && typeof failure.code === 'string' && typeof failure.message === 'string') {
+    return { code: failure.code, message: failure.message }
+  }
+  return { code: UNAVAILABLE, message: 'Invalid error event' }
+}
+
 const readFailure = async (response: Response): Promise<ApiError> => {
   try {
-    const body = (await response.json()) as Partial<ApiError>
-    if (typeof body.code === 'string' && typeof body.message === 'string') {
+    const body = (await response.json()) as Partial<ApiError> | null
+    if (body && typeof body.code === 'string' && typeof body.message === 'string') {
       return { code: body.code, message: body.message }
     }
   } catch {
@@ -129,14 +145,38 @@ export const createApi = (service: string, options: ApiOptions = {}): Api => {
     try {
       response = await send(getUrl(method), createRequest(request, callOptions, 'application/json'))
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      return { result: asFailure({ code: UNAVAILABLE, message }), isBusy: false }
+      return { result: asFailure(createUnavailableError(error)), isBusy: false }
     }
     if (!response.ok) {
       const failure = await readFailure(response)
       return { result: asFailure(failure), isBusy: failure.code === UNAVAILABLE }
     }
-    return { result: asValue((await response.json()) as Res), isBusy: false }
+    try {
+      return { result: asValue((await response.json()) as Res), isBusy: false }
+    } catch (error) {
+      return { result: asFailure(createUnavailableError(error)), isBusy: false }
+    }
+  }
+
+  const openStream = async <Req>(
+    method: string,
+    request: Req,
+    callOptions: ApiCallOptions,
+  ): Promise<Result<NonNullable<Response['body']>, ApiError | null>> => {
+    let response: Response
+    try {
+      response = await send(
+        getUrl(method),
+        createRequest(request, callOptions, 'text/event-stream'),
+      )
+    } catch (error) {
+      return asFailure(getStreamFailure(error, callOptions.signal))
+    }
+    if (!response.ok || !response.body) {
+      const failure = await readFailure(response)
+      return asFailure(callOptions.signal?.aborted ? null : failure)
+    }
+    return asValue(response.body)
   }
 
   return {
@@ -150,24 +190,17 @@ export const createApi = (service: string, options: ApiOptions = {}): Api => {
     },
 
     async *stream<Req, Res>(method: string, request: Req, callOptions: ApiCallOptions = {}) {
-      let response: Response
-      try {
-        response = await send(
-          getUrl(method),
-          createRequest(request, callOptions, 'text/event-stream'),
-        )
-      } catch (error) {
-        return {
-          code: UNAVAILABLE,
-          message: error instanceof Error ? error.message : String(error),
-        }
-      }
-      if (!response.ok || !response.body) return await readFailure(response)
+      const opened = await openStream(method, request, callOptions)
+      if (!opened.ok) return opened.error
 
-      for await (const event of readEvents(response.body)) {
-        if (event.name === 'end') return null
-        if (event.name === 'error') return JSON.parse(event.data) as ApiError
-        yield JSON.parse(event.data) as Res
+      try {
+        for await (const event of readEvents(opened.value)) {
+          if (event.name === 'end') return null
+          if (event.name === 'error') return parseErrorEvent(event.data)
+          yield JSON.parse(event.data) as Res
+        }
+      } catch (error) {
+        return getStreamFailure(error, callOptions.signal)
       }
       return null
     },
