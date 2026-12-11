@@ -302,18 +302,28 @@ func (u update) sweepRecord(ctx context.Context, name string) error {
 	if err != nil {
 		return fmt.Errorf("read %s: %w", name, err)
 	}
-	rec, err := u.vault.Records.ParseRecord(raw)
-	if err != nil || rec.Path == "" || progress.GetRecordName(rec.Path) != name {
+	path, ok := readRecordPath(u.vault.Records, name, raw)
+	if !ok || !isMissing(ctx, u.vault.Feed, path) {
 		return nil
 	}
-	if _, err := u.vault.Feed.StatFile(ctx, rec.Path); !errors.Is(err, host.ErrNotExist) {
-		return nil
-	}
-	u.runs.Cancel(u.id, rec.Path)
+	u.runs.Cancel(u.id, path)
 	if err := u.vault.Store.Delete(ctx, name); err != nil {
 		return fmt.Errorf("delete %s: %w", name, err)
 	}
 	return nil
+}
+
+func readRecordPath(format RecordFormat, name string, raw []byte) (string, bool) {
+	rec, err := format.ParseRecord(raw)
+	if err != nil || rec.Path == "" || progress.GetRecordName(rec.Path) != name {
+		return "", false
+	}
+	return rec.Path, true
+}
+
+func isMissing(ctx context.Context, files Files, path string) bool {
+	_, err := files.StatFile(ctx, path)
+	return errors.Is(err, host.ErrNotExist)
 }
 
 func (u update) startPendingRuns(ctx context.Context) error {
