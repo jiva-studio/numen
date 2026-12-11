@@ -64,7 +64,7 @@ type Requester interface{ ExecuteRequest() }
 
 // A method value handed to its own use case package, a method expression, a method value of a type outside the use
 // cases, of the error interface or in a list, and a method value in a generated file are not seams; a method value in
-// an unkeyed literal is.
+// an unkeyed literal and in a call of a constructor of another use case package are.
 func TestFunctionRule_RejectsOnlyAMethodValueHandedToAnotherUseCasePackage(t *testing.T) {
 	dir := load.WriteTreeFixture(t, map[string]string{
 		"usecase/vault/open.go": `package vault
@@ -77,6 +77,8 @@ func Run(execute func() error) {}
 `,
 		"usecase/window/start.go": `package window
 
+import "fixture/usecase/vault"
+
 type Start struct {
 	Open  func() error
 	Other func() error
@@ -85,6 +87,8 @@ type Start struct {
 var Default func() error
 
 func NewStart(open func() error) Start { return Start{Open: open} }
+
+func Restart() Start { return NewStart(vault.Open{}.Execute) }
 `,
 		"adapter/api/api.go": `package api
 
@@ -131,11 +135,14 @@ func wireGenerated() window.Start { return window.NewStart(vault.Open{}.Execute)
 `,
 	})
 	found, values := listFunctionSeams(load.LoadFixture(t, dir))
-	want := []string{"wire.go:24 vault.Execute is passed as a function to the field Open of the use case package window"}
+	want := []string{
+		"start.go:14 vault.Execute is passed as a function to the function NewStart of the use case package window",
+		"wire.go:24 vault.Execute is passed as a function to the field Open of the use case package window",
+	}
 	if got := load.FormatFindings(found); !slices.Equal(got, want) {
 		t.Errorf("the rule rejects %v, want %v", got, want)
 	}
-	if values != 3 {
-		t.Errorf("%d method values read, want 3", values)
+	if values != 4 {
+		t.Errorf("%d method values read, want 4", values)
 	}
 }
