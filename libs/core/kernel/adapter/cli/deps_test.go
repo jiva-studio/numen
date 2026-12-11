@@ -139,27 +139,27 @@ func (s *session) openIndexedSession(
 	readers := vaultreader.Readers{Options: vaultOptions}
 	find := parts.ports.Lookup
 
-	notes := indexing.NewScan(readers, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
+	notes := indexing.NewScan(readers, db.Vaults().Repository(), db.Notes().Repository(), db.Notes().Queries(), db.Maintenance(), db.Chunks().Sources())
 	notes = notes.SetRebuild(options.Rebuild)
 	books := indexing.NewIndex(indexing.IndexDeps{
-		Readers: readers, Sources: db.Sources(), Records: db.Sources(), Backlog: db.Sources(), Lookup: db.Sources(),
+		Readers: readers, Sources: db.Chunks().Sources(), Records: db.Chunks().Sources(), Backlog: db.Chunks().Sources(), Lookup: db.Chunks().Sources(),
 		Texts: testsupport.Texts{Readers: readers}, ShouldRebuildIndex: options.Rebuild,
 	})
 	// No vectors: a test uses no model, and a vault is searched by words alone.
-	embed := embedchunks.NewEmbed(readers, db.Sources(), db.Sources(), testsupport.FreeIndexClaim{}, testsupport.Texts{Readers: readers}, none.SearchSource{})
+	embed := embedchunks.NewEmbed(readers, db.Chunks().Sources(), db.Chunks().Sources(), testsupport.FreeIndexClaim{}, testsupport.Texts{Readers: readers}, none.SearchSource{})
 
 	indexed := parts.indexedOver(rows)
 	indexed.Scan = cli.Scan{
-		Scan: indexing.NewScanVault(indexing.NewReadWholeVaultByName(find, preparingRead(indexing.NewReadWholeVault(notes, books, embed.EmbedWithProgress))), db.NoteQueries()),
+		Scan: indexing.NewScanVault(indexing.NewReadWholeVaultByName(find, preparingRead(indexing.NewReadWholeVault(notes, books, embed.EmbedWithProgress))), db.Notes().Queries()),
 		Now:  clockOf(parts.now),
 	}
 	// No embedder: a test uses no model, so a query is answered by words alone.
 	indexed.Search = cli.Search{
-		Search: search.NewByName(find, preparing(search.New(db.ChunkSearch(), vaultreader.Readers{Options: vaultOptions},
+		Search: search.NewByName(find, preparing(search.New(db.Chunks().Search(), vaultreader.Readers{Options: vaultOptions},
 			testsupport.Texts{Readers: vaultreader.Readers{Options: vaultOptions}}, nil, search.SourceStatus{ReportFailure: options.ErrorHandler}))),
 	}
-	indexed.Links = query.NewShowLinksByName(find, query.NewShowLinks(db.NoteQueries()))
-	indexed.Problems = vaults.NewGetProblemsByName(find, vaults.NewGetProblems(check.CreateStandard(db.NoteProblems())))
+	indexed.Links = query.NewShowLinksByName(find, query.NewShowLinks(db.Notes().Queries()))
+	indexed.Problems = vaults.NewGetProblemsByName(find, vaults.NewGetProblems(check.CreateStandard(db.Notes().Problems())))
 	return indexed, nil
 }
 
