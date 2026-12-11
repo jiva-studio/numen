@@ -25,30 +25,8 @@ func openFileSettings(t *testing.T) fileSettings {
 	check := settings.NewCheckSettings(jsonCodec{}, declare([]string{"app", "appearance", "mode"}), nil, none.PluginSettings{})
 	return fileSettings{
 		get:   settings.NewGet(store.ReadJSON, store.GetPath, nil, nil, nil),
-		write: settings.NewWriteSettings(check, versionSettingsStore{store}, noRefresh{}),
+		write: settings.NewWriteSettings(check, store, noRefresh{}),
 	}
-}
-
-type versionSettingsStore struct{ store *settingsadapter.Store }
-
-func (s versionSettingsStore) ReadChecked() (settings.StoredSettings, error) {
-	file, err := s.store.ReadChecked()
-	if err != nil {
-		return nil, err
-	}
-	return file, nil
-}
-
-func (s versionSettingsStore) ReadUnchecked() (settings.StoredSettings, error) {
-	file, err := s.store.ReadUnchecked()
-	if err != nil {
-		return nil, err
-	}
-	return file, nil
-}
-
-func (s versionSettingsStore) WriteJSON(entries []settingsdomain.Setting) (string, uint64, error) {
-	return s.store.WriteJSON(entries)
 }
 
 func setMode(mode string) []settingsdomain.Setting {

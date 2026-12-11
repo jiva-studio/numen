@@ -13,7 +13,7 @@ func newInvalidFieldError(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalidField, fmt.Sprintf(format, args...))
 }
 
-// GetAddress returns the address field value for a connection of declared type.
+// GetAddress prefers the fixed value when declared, falling back to the string value in fields.
 func GetAddress(declared manifest.ConnectionType, fields map[string]any) string {
 	for _, field := range declared.Fields {
 		if !field.IsAddress {
@@ -31,7 +31,6 @@ func GetAddress(declared manifest.ConnectionType, fields map[string]any) string 
 	return ""
 }
 
-// GetSecretKeys returns the keys of all secret fields declared by the connection type.
 func GetSecretKeys(declared manifest.ConnectionType) []string {
 	var keys []string
 	for _, field := range declared.Fields {
@@ -146,7 +145,6 @@ func normalizeNumber(field manifest.ConnectionField, value any) (float64, error)
 	return number, nil
 }
 
-// CheckSecretKeys verifies that every requested secret key is declared as a secret by the type.
 func CheckSecretKeys(declared manifest.ConnectionType, requested map[string]string) error {
 	keys := GetSecretKeys(declared)
 	for key := range requested {

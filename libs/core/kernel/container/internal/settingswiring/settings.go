@@ -83,7 +83,7 @@ func getThemeRegistry(c Parts) settingsadapter.RegistryOptions {
 }
 
 func newListAppSettings(c Parts) *settingsusecase.ListAppSettings {
-	return settingsusecase.NewListAppSettings(settingsadapter.JSONCodec{}, settingsStore{CreateSettingsStore(c)}, settingsDefaults{}, settingsadapter.AppDeclaration{}, getThemeRegistry(c))
+	return settingsusecase.NewListAppSettings(settingsadapter.JSONCodec{}, CreateSettingsStore(c), settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, getThemeRegistry(c))
 }
 
 func FollowSetting(c Parts) naming.FollowSetting {
@@ -122,35 +122,7 @@ func CreateSettingsStore(c Parts) *settingsadapter.Store {
 
 func OpenWriteSettings(c Parts) *settingsusecase.WriteSettings {
 	check := settingsusecase.NewCheckSettings(settingsadapter.JSONCodec{}, GetDeclarations(c), getRegistries(c), cmp.Or[settingsusecase.PluginSettings](c.Checks, none.PluginSettings{}))
-	return settingsusecase.NewWriteSettings(check, settingsStore{CreateSettingsStore(c)}, GetFeed(c))
-}
-
-type settingsStore struct{ store *settingsadapter.Store }
-
-func (s settingsStore) ReadChecked() (settingsusecase.StoredSettings, error) {
-	file, err := s.store.ReadChecked()
-	if err != nil {
-		return nil, err
-	}
-	return file, nil
-}
-
-func (s settingsStore) ReadUnchecked() (settingsusecase.StoredSettings, error) {
-	file, err := s.store.ReadUnchecked()
-	if err != nil {
-		return nil, err
-	}
-	return file, nil
-}
-
-func (s settingsStore) WriteJSON(entries []settingsdomain.Setting) (string, uint64, error) {
-	return s.store.WriteJSON(entries)
-}
-
-type settingsDefaults struct{}
-
-func (settingsDefaults) GetDefaults() settingsusecase.StoredSettings {
-	return settingsadapter.Defaults{}.GetDefaults()
+	return settingsusecase.NewWriteSettings(check, CreateSettingsStore(c), GetFeed(c))
 }
 
 type appearanceReader func() (themedomain.Appearance, error)
@@ -172,7 +144,7 @@ func (w themeWarnings) WarnTheme(text string) {
 func CreateThemeService(c Parts, interfaceScale, textScale float64, say func(string)) (*theme.Service, error) {
 	files, err := openThemeFiles(c)
 	sources := getThemeSources(c, files)
-	read := appearanceReader(settingsusecase.NewReadAppearance(settingsStore{CreateSettingsStore(c)}).Execute)
+	read := appearanceReader(settingsusecase.NewReadAppearance(CreateSettingsStore(c)).Execute)
 	write := appearanceWriter(settingsusecase.NewWriteAppearance(settingsadapter.JSONCodec{}, OpenWriteSettings(c)).Execute)
 	warnings := themeWarnings(say)
 	sizes := themeusecase.NewScales(interfaceScale, textScale)
@@ -202,7 +174,7 @@ func getPluginChangeSubscriber(c Parts) themeusecase.PluginChangeSubscriber {
 
 func GetFeed(c Parts) *settingsusecase.PublishSettingChanges {
 	infos := cmp.Or[settingsusecase.PluginInfos](c.PluginInfos, none.PluginInfos{})
-	list := settingsusecase.NewListSettingValues(settingsadapter.JSONCodec{}, settingsStore{CreateSettingsStore(c)}, settingsDefaults{}, settingsadapter.AppDeclaration{}, infos)
+	list := settingsusecase.NewListSettingValues(settingsadapter.JSONCodec{}, CreateSettingsStore(c), settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, infos)
 	return settingsusecase.NewPublishSettingChanges(list, settingsusecase.PublishDeps{
 		Broker: c.SettingEvents, Watcher: settingevents.FileWatcher{Hub: c.Watches.GetShared()}, Detected: c.Detection, Report: c.HandleError,
 		GetPath:     func() (string, error) { return GetSettingsFile(c) },

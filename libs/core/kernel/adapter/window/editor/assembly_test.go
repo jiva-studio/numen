@@ -257,9 +257,9 @@ func openThemes(registryPath string, interfaceScale, textScale float64, say func
 		}
 		return names, true
 	}
-	store := assemblySettingsStore{settingsadapter.NewStore(settingsadapter.NewFiles(), getPath, declarations, registries)}
+	store := settingsadapter.NewStore(settingsadapter.NewFiles(), getPath, declarations, registries)
 	list := settingsusecase.NewListSettingValues(
-		settingsadapter.JSONCodec{}, store, assemblySettingsDefaults{}, settingsadapter.AppDeclaration{}, none.PluginInfos{},
+		settingsadapter.JSONCodec{}, store, settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, none.PluginInfos{},
 	)
 	feed := settingsusecase.NewPublishSettingChanges(list, settingsusecase.PublishDeps{
 		Broker: settingevents.New(), Watcher: settingevents.FileWatcher{Hub: hub.GetShared()}, GetPath: getPath,
@@ -301,32 +301,4 @@ func (w themeWarningsFunc) WarnTheme(text string) {
 	if w != nil {
 		w(text)
 	}
-}
-
-type assemblySettingsStore struct{ store *settingsadapter.Store }
-
-func (s assemblySettingsStore) ReadChecked() (settingsusecase.StoredSettings, error) {
-	file, err := s.store.ReadChecked()
-	if err != nil {
-		return nil, err
-	}
-	return file, nil
-}
-
-func (s assemblySettingsStore) ReadUnchecked() (settingsusecase.StoredSettings, error) {
-	file, err := s.store.ReadUnchecked()
-	if err != nil {
-		return nil, err
-	}
-	return file, nil
-}
-
-func (s assemblySettingsStore) WriteJSON(entries []settingsdomain.Setting) (string, uint64, error) {
-	return s.store.WriteJSON(entries)
-}
-
-type assemblySettingsDefaults struct{}
-
-func (assemblySettingsDefaults) GetDefaults() settingsusecase.StoredSettings {
-	return settingsadapter.Defaults{}.GetDefaults()
 }
