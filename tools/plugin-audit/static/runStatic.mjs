@@ -45,7 +45,7 @@ export const SCANNER_VERSION = (() => {
   return `s1-${hash.digest('hex').slice(0, 12)}`
 })()
 
-const FRONTEND_EXTENSIONS =/\.(?:[cm]?[jt]sx?|vue)$/i
+const FRONTEND_EXTENSIONS = /\.(?:[cm]?[jt]sx?|vue)$/i
 
 const collectDependencyNames = (dir) => {
   const names = new Set()
