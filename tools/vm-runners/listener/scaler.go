@@ -12,7 +12,10 @@ import (
 	"github.com/actions/scaleset/listener"
 )
 
-const removeRunnerTimeout = 15 * time.Second
+const (
+	removeRunnerTimeout = 15 * time.Second
+	logErrorKey         = "error"
+)
 
 type RunnerClient interface {
 	GenerateJitRunnerConfig(ctx context.Context, jitRunnerSetting *scaleset.RunnerScaleSetJitRunnerSetting, scaleSetID int) (*scaleset.RunnerScaleSetJitRunnerConfig, error)
@@ -32,7 +35,7 @@ type Scaler struct {
 	RunnerTimeout time.Duration
 	Logger        *slog.Logger
 	NamePrefix    string
-	Jobs          context.Context
+	JobContext    func() context.Context
 	StopJobs      context.CancelFunc
 
 	mutex  sync.Mutex
@@ -59,7 +62,7 @@ func (s *Scaler) HandleDesiredRunnerCount(_ context.Context, count int) (int, er
 		s.mutex.Lock()
 		s.active[name] = Instance{Name: name}
 		s.mutex.Unlock()
-		s.group.Go(func() { s.runJob(s.Jobs, name) })
+		s.group.Go(func() { s.runJob(s.JobContext(), name) })
 	}
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
@@ -77,7 +80,7 @@ func (s *Scaler) runJob(ctx context.Context, name string) {
 	if image == "" {
 		found, err := s.Backend.FindImage(ctx, s.ImagePrefix)
 		if err != nil {
-			logger.Error("find the image", "error", err)
+			logger.Error("find the image", logErrorKey, err)
 			return
 		}
 		image = found
@@ -85,26 +88,26 @@ func (s *Scaler) runJob(ctx context.Context, name string) {
 	instance, err := s.Backend.CreateInstance(ctx, image, name)
 	defer func() {
 		if err := s.Backend.DestroyInstance(context.WithoutCancel(ctx), instance); err != nil {
-			logger.Warn("destroy the instance", "error", err)
+			logger.Warn("destroy the instance", logErrorKey, err)
 		}
 	}()
 	if err != nil {
-		logger.Error("create the instance", "error", err)
+		logger.Error("create the instance", logErrorKey, err)
 		return
 	}
 	logger.Info("instance ready", "image", image, "host", instance.Host)
 	jit, err := s.Client.GenerateJitRunnerConfig(ctx, &scaleset.RunnerScaleSetJitRunnerSetting{Name: name}, s.ScaleSetID)
 	if err != nil {
-		logger.Error("generate the runner configuration", "error", err)
+		logger.Error("generate the runner configuration", logErrorKey, err)
 		return
 	}
 	if err := s.Guest.StartRunner(ctx, s.Backend, instance, jit.EncodedJITConfig); err != nil {
-		logger.Error("start the runner", "error", err)
+		logger.Error("start the runner", logErrorKey, err)
 		s.group.Go(func() { s.removeRunner(ctx, int64(jit.Runner.ID), logger) })
 		return
 	}
 	if err := waitForRunnerEnd(ctx, s.Guest, s.Backend, instance, s.RunnerTimeout); err != nil {
-		logger.Error("wait for the runner", "error", err)
+		logger.Error("wait for the runner", logErrorKey, err)
 		s.group.Go(func() { s.removeRunner(ctx, int64(jit.Runner.ID), logger) })
 		return
 	}
@@ -115,7 +118,7 @@ func (s *Scaler) removeRunner(ctx context.Context, runnerID int64, logger *slog.
 	removeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), removeRunnerTimeout)
 	defer cancel()
 	if err := s.Client.RemoveRunner(removeCtx, runnerID); err != nil {
-		logger.Error("remove the runner", "error", err)
+		logger.Error("remove the runner", logErrorKey, err)
 	}
 }
 

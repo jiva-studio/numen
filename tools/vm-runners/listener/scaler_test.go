@@ -128,7 +128,7 @@ func TestScalerHandleDesiredRunnerCountCleansUpOnErrors(t *testing.T) {
 			Backend:     backend,
 			Logger:      logger,
 			NamePrefix:  "job-",
-			Jobs:        jobs,
+			JobContext:  func() context.Context { return jobs },
 			StopJobs:    stopJobs,
 			active:      map[string]Instance{},
 		}
@@ -168,7 +168,7 @@ func TestScalerHandleDesiredRunnerCountCleansUpOnErrors(t *testing.T) {
 			Backend:     backend,
 			Logger:      logger,
 			NamePrefix:  "job-",
-			Jobs:        jobs,
+			JobContext:  func() context.Context { return jobs },
 			StopJobs:    stopJobs,
 			active:      map[string]Instance{},
 		}
@@ -220,7 +220,7 @@ func TestScalerHandleDesiredRunnerCountCleansUpOnErrors(t *testing.T) {
 			Backend:     backend,
 			Logger:      logger,
 			NamePrefix:  "job-",
-			Jobs:        jobs,
+			JobContext:  func() context.Context { return jobs },
 			StopJobs:    stopJobs,
 			active:      map[string]Instance{},
 		}
@@ -328,7 +328,7 @@ func TestScalerShutdownRemovesRunnerWithActiveContext(t *testing.T) {
 				RunnerTimeout: time.Minute,
 				Logger:        logger,
 				NamePrefix:    "job-",
-				Jobs:          jobs,
+				JobContext:    func() context.Context { return jobs },
 				StopJobs:      stopJobs,
 				active:        map[string]Instance{},
 			}
@@ -397,7 +397,7 @@ func TestScalerShutdownDestroysInstanceWithoutWaitingForRemoveRunner(t *testing.
 			RunnerTimeout: time.Minute,
 			Logger:        logger,
 			NamePrefix:    "job-",
-			Jobs:          jobs,
+			JobContext:    func() context.Context { return jobs },
 			StopJobs:      stopJobs,
 			active:        map[string]Instance{},
 		}

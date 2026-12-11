@@ -90,34 +90,18 @@ func isInitFSCall(in imports, expr ast.Expr) (string, bool) {
 
 func parseEmbedPatterns(comment string) []string {
 	rest, ok := strings.CutPrefix(comment, "//go:embed")
-	if !ok {
-		return nil
-	}
-	if len(rest) == 0 || (rest[0] != ' ' && rest[0] != '\t') {
+	if !ok || len(rest) == 0 || (rest[0] != ' ' && rest[0] != '\t') {
 		return nil
 	}
 	rest = strings.TrimSpace(rest)
 	var patterns []string
 	for len(rest) > 0 {
 		if rest[0] == '"' || rest[0] == '`' {
-			quote := rest[0]
-			end := 1
-			for end < len(rest) {
-				if rest[end] == '\\' && quote == '"' && end+1 < len(rest) {
-					end += 2
-					continue
-				}
-				if rest[end] == quote {
-					end++
-					break
-				}
-				end++
+			var pattern string
+			pattern, rest, ok = readQuotedEmbedPattern(rest)
+			if ok {
+				patterns = append(patterns, pattern)
 			}
-			raw := rest[:end]
-			if unquoted, err := strconv.Unquote(raw); err == nil {
-				patterns = append(patterns, unquoted)
-			}
-			rest = strings.TrimSpace(rest[end:])
 			continue
 		}
 		end := strings.IndexAny(rest, " \t")
@@ -129,6 +113,28 @@ func parseEmbedPatterns(comment string) []string {
 		rest = strings.TrimSpace(rest[end:])
 	}
 	return patterns
+}
+
+func readQuotedEmbedPattern(rest string) (pattern, next string, ok bool) {
+	quote := rest[0]
+	end := 1
+	for end < len(rest) {
+		if rest[end] == '\\' && quote == '"' && end+1 < len(rest) {
+			end += 2
+			continue
+		}
+		if rest[end] == quote {
+			end++
+			break
+		}
+		end++
+	}
+	next = strings.TrimSpace(rest[end:])
+	unquoted, err := strconv.Unquote(rest[:end])
+	if err != nil {
+		return "", next, false
+	}
+	return unquoted, next, true
 }
 
 func isAllowedEmbedFile(name string) bool {
@@ -170,6 +176,8 @@ func listDisallowedEmbeds(dir, pattern string) []string {
 	return found
 }
 
+const initSideEffectKind = "init_side_effect"
+
 func readAudit(name string, src []byte) fileAudit {
 	result := fileAudit{Signals: []auditSignal{}}
 	if strings.HasSuffix(name, "_test.go") {
@@ -181,33 +189,56 @@ func readAudit(name string, src []byte) fileAudit {
 		return result
 	}
 	in := readImports(file)
+	result.Signals = append(result.Signals, collectUnsafeSignals(fset, file)...)
+	result.Signals = append(result.Signals, collectEmbedSignals(fset, file, filepath.Dir(name))...)
+	result.Signals = append(result.Signals, collectCallSignals(fset, file, in)...)
+	collectInitSignals(fset, file, in, &result)
+	return result
+}
 
+func collectUnsafeSignals(fset *token.FileSet, file *ast.File) []auditSignal {
+	var signals []auditSignal
 	for _, spec := range file.Imports {
 		importPath, err := strconv.Unquote(spec.Path.Value)
 		if err == nil && importPath == "unsafe" {
-			result.Signals = append(result.Signals, auditSignal{
+			signals = append(signals, auditSignal{
 				Kind: "unsafe",
 				Name: "unsafe",
 				Line: fset.Position(spec.Pos()).Line,
 			})
 		}
 	}
+	return signals
+}
 
+func collectEmbedSignals(fset *token.FileSet, file *ast.File, dir string) []auditSignal {
+	var signals []auditSignal
 	for _, group := range file.Comments {
 		for _, c := range group.List {
-			for _, pattern := range parseEmbedPatterns(c.Text) {
-				for _, detail := range listDisallowedEmbeds(filepath.Dir(name), pattern) {
-					result.Signals = append(result.Signals, auditSignal{
-						Kind:   "binary_embed",
-						Name:   "go:embed",
-						Line:   fset.Position(c.Pos()).Line,
-						Detail: detail,
-					})
-				}
-			}
+			signals = append(signals, collectCommentEmbedSignals(fset, c, dir)...)
 		}
 	}
+	return signals
+}
 
+func collectCommentEmbedSignals(fset *token.FileSet, c *ast.Comment, dir string) []auditSignal {
+	var signals []auditSignal
+	line := fset.Position(c.Pos()).Line
+	for _, pattern := range parseEmbedPatterns(c.Text) {
+		for _, detail := range listDisallowedEmbeds(dir, pattern) {
+			signals = append(signals, auditSignal{
+				Kind:   "binary_embed",
+				Name:   "go:embed",
+				Line:   line,
+				Detail: detail,
+			})
+		}
+	}
+	return signals
+}
+
+func collectCallSignals(fset *token.FileSet, file *ast.File, in imports) []auditSignal {
+	var signals []auditSignal
 	ast.Inspect(file, func(node ast.Node) bool {
 		callExpr, ok := node.(*ast.CallExpr)
 		if !ok {
@@ -215,31 +246,24 @@ func readAudit(name string, src []byte) fileAudit {
 		}
 		line := fset.Position(callExpr.Pos()).Line
 		if execName, ok := isExecCall(in, callExpr.Fun); ok {
-			result.Signals = append(result.Signals, auditSignal{
-				Kind: "exec",
-				Name: execName,
-				Line: line,
-			})
+			signals = append(signals, auditSignal{Kind: "exec", Name: execName, Line: line})
 		}
 		if isRemoveAllCall(in, callExpr.Fun) {
-			result.Signals = append(result.Signals, auditSignal{
-				Kind: "fs_delete",
-				Name: "os.RemoveAll",
-				Line: line,
-			})
+			signals = append(signals, auditSignal{Kind: "fs_delete", Name: "os.RemoveAll", Line: line})
 		}
 		return true
 	})
+	return signals
+}
 
+func collectInitSignals(fset *token.FileSet, file *ast.File, in imports, result *fileAudit) {
 	for _, decl := range file.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
 		if !ok || fn.Recv != nil || fn.Name.Name != "init" || fn.Body == nil {
 			continue
 		}
-		inspectInitBody(fset, in, fn.Body, &result)
+		inspectInitBody(fset, in, fn.Body, result)
 	}
-
-	return result
 }
 
 func findInitNetworkCall(in imports, call *ast.CallExpr) (string, bool) {
@@ -257,6 +281,19 @@ func findInitNetworkCall(in imports, call *ast.CallExpr) (string, bool) {
 	return "", false
 }
 
+func classifyInitCall(in imports, call *ast.CallExpr) (name, detail string, ok bool) {
+	if execName, found := isExecCall(in, call.Fun); found {
+		return execName, "exec in init()", true
+	}
+	if netName, found := findInitNetworkCall(in, call); found {
+		return netName, "network in init()", true
+	}
+	if fsName, found := isInitFSCall(in, call.Fun); found {
+		return fsName, "filesystem in init()", true
+	}
+	return "", "", false
+}
+
 func inspectInitBody(fset *token.FileSet, in imports, body *ast.BlockStmt, result *fileAudit) {
 	invoked := map[*ast.FuncLit]bool{}
 	ast.Inspect(body, func(node ast.Node) bool {
@@ -267,27 +304,12 @@ func inspectInitBody(fset *token.FileSet, in imports, body *ast.BlockStmt, resul
 			if lit, ok := ast.Unparen(n.Fun).(*ast.FuncLit); ok {
 				invoked[lit] = true
 			}
-			line := fset.Position(n.Pos()).Line
-			if execName, ok := isExecCall(in, n.Fun); ok {
+			if name, detail, ok := classifyInitCall(in, n); ok {
 				result.Signals = append(result.Signals, auditSignal{
-					Kind:   "init_side_effect",
-					Name:   execName,
-					Line:   line,
-					Detail: "exec in init()",
-				})
-			} else if name, ok := findInitNetworkCall(in, n); ok {
-				result.Signals = append(result.Signals, auditSignal{
-					Kind:   "init_side_effect",
+					Kind:   initSideEffectKind,
 					Name:   name,
-					Line:   line,
-					Detail: "network in init()",
-				})
-			} else if fsName, ok := isInitFSCall(in, n.Fun); ok {
-				result.Signals = append(result.Signals, auditSignal{
-					Kind:   "init_side_effect",
-					Name:   fsName,
-					Line:   line,
-					Detail: "filesystem in init()",
+					Line:   fset.Position(n.Pos()).Line,
+					Detail: detail,
 				})
 			}
 		}
