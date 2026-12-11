@@ -121,10 +121,11 @@ type allRound struct {
 	isRefused bool
 }
 
-// activePasses tracks vaults currently running a pass and vaults woken while their pass was running.
+// activePasses tracks vaults currently running a pass, vaults woken mid-pass, and vaults whose last pass failed.
 type activePasses struct {
 	running     map[domain.VaultID]struct{}
 	requeue     map[domain.VaultID]domain.Vault
+	failed      map[domain.VaultID]struct{}
 	done        chan passResult
 	knownVaults int
 	all         *allRound
@@ -134,6 +135,7 @@ func newActivePasses() *activePasses {
 	return &activePasses{
 		running:     map[domain.VaultID]struct{}{},
 		requeue:     map[domain.VaultID]domain.Vault{},
+		failed:      map[domain.VaultID]struct{}{},
 		done:        make(chan passResult, doneBufferSize),
 		knownVaults: 0,
 		all:         nil,
@@ -260,6 +262,9 @@ func drainReadyPasses(ctx context.Context, u *RunSync, plan schedule, passes *ac
 
 func waitRetryAfter(ctx context.Context, u *RunSync, plan schedule, passes *activePasses, wait time.Duration) (schedule, error) {
 	d, err := waitRetry(ctx, u.deps.Clock, wait, passes.done)
+	if d != nil {
+		delete(passes.running, d.vault.ID)
+	}
 	if err != nil {
 		return plan, err
 	}
@@ -291,6 +296,9 @@ func waitAndDispatch(ctx context.Context, u *RunSync, plan schedule, passes *act
 		return dispatchWake(ctx, u, plan, passes, newTimerWake())
 	}
 	ev, err := waitEvent(ctx, &u.deps, step, passes.hasIdleVault(), signedIn, passes.done)
+	if ev.result != nil {
+		delete(passes.running, ev.result.vault.ID)
+	}
 	if err != nil {
 		return plan, err
 	}
@@ -329,12 +337,16 @@ func dispatchAllVaults(ctx context.Context, u *RunSync, plan schedule, passes *a
 	if isFailed {
 		return u.reschedule(plan, true, 0), nil
 	}
+	pruneRemovedFailed(passes, vaults)
 	passes.knownVaults = len(vaults)
 	plan = markAllStarted(u, plan)
 	if len(vaults) == 0 {
 		return finishAllSuccess(ctx, u, plan, false)
 	}
-	round := &allRound{remaining: map[domain.VaultID]struct{}{}, isFailed: false, isRefused: false}
+	round := passes.all
+	if round == nil {
+		round = &allRound{remaining: map[domain.VaultID]struct{}{}, isFailed: false, isRefused: false}
+	}
 	for _, vault := range vaults {
 		if _, isRunning := passes.running[vault.ID]; isRunning {
 			if isExplicitAll {
@@ -349,6 +361,21 @@ func dispatchAllVaults(ctx context.Context, u *RunSync, plan schedule, passes *a
 		passes.all = round
 	}
 	return plan, nil
+}
+
+func pruneRemovedFailed(passes *activePasses, vaults []domain.Vault) {
+	if len(passes.failed) == 0 {
+		return
+	}
+	present := make(map[domain.VaultID]struct{}, len(vaults))
+	for _, vault := range vaults {
+		present[vault.ID] = struct{}{}
+	}
+	for id := range passes.failed {
+		if _, isPresent := present[id]; !isPresent {
+			delete(passes.failed, id)
+		}
+	}
 }
 
 func markAllStarted(u *RunSync, plan schedule) schedule {
@@ -389,7 +416,7 @@ func finishVaultPass(ctx context.Context, u *RunSync, plan schedule, passes *act
 		return plan, d.err
 	}
 	var err error
-	if plan, err = applyPassOutcome(ctx, u, plan, d); err != nil {
+	if plan, err = applyPassOutcome(ctx, u, plan, passes, d); err != nil {
 		return plan, err
 	}
 	if plan, err = updateAllRound(ctx, u, plan, passes, d); err != nil {
@@ -399,8 +426,8 @@ func finishVaultPass(ctx context.Context, u *RunSync, plan schedule, passes *act
 	return plan, nil
 }
 
-func applyPassOutcome(ctx context.Context, u *RunSync, plan schedule, d passResult) (schedule, error) {
-	plan = applyFailureOutcome(u, plan, d)
+func applyPassOutcome(ctx context.Context, u *RunSync, plan schedule, passes *activePasses, d passResult) (schedule, error) {
+	plan = applyFailureOutcome(u, plan, passes, d)
 	if d.outcome.IsFailed && d.outcome.Limited != nil {
 		wait := u.getDueTime(plan).Sub(u.deps.Clock.Now())
 		if err := u.deps.Round.RaiseVaultLimited(ctx, *d.outcome.Limited, wait); err != nil {
@@ -413,11 +440,13 @@ func applyPassOutcome(ctx context.Context, u *RunSync, plan schedule, d passResu
 	return plan, nil
 }
 
-func applyFailureOutcome(u *RunSync, plan schedule, d passResult) schedule {
+func applyFailureOutcome(u *RunSync, plan schedule, passes *activePasses, d passResult) schedule {
 	if d.outcome.IsFailed {
+		passes.failed[d.vault.ID] = struct{}{}
 		return u.reschedule(plan, true, d.outcome.RetryAfter)
 	}
-	if plan.failures > 0 {
+	delete(passes.failed, d.vault.ID)
+	if plan.failures > 0 && len(passes.failed) == 0 {
 		return u.reschedule(plan, false, 0)
 	}
 	return plan

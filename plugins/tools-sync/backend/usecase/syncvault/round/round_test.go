@@ -483,3 +483,32 @@ func TestPassVault_ReturnsIndependentOutcomesForConcurrentVaultPasses(t *testing
 		t.Errorf("v2 outcome = (%+v, %v), want rate-limited with 4m retry-after", out2, err2)
 	}
 }
+
+func TestListVaults_PrunesFailuresOfRemovedVaults(t *testing.T) {
+	f := newRoundFixture()
+	v1 := domain.Vault{ID: "v1", Name: "Journal"}
+	v2 := domain.Vault{ID: "v2", Name: "Lectures"}
+	f.host.Vaults = []domain.Vault{v1, v2}
+	f.links.Links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
+	f.links.Links["v2"] = vaultlink.Link{RemoteVaultID: "r2"}
+	f.pass.Run = func(_ context.Context, id domain.VaultID) error {
+		if id == "v1" {
+			return errors.New("disk full")
+		}
+		return nil
+	}
+
+	if _, err := f.uc.PassVault(t.Context(), v1, true); err != nil {
+		t.Fatal(err)
+	}
+	f.host.Vaults = []domain.Vault{v2}
+	if _, isFailed, err := f.uc.ListVaults(t.Context()); err != nil || isFailed {
+		t.Fatalf("ListVaults() = (%v, %v), want (false, nil)", isFailed, err)
+	}
+	if _, err := f.uc.PassVault(t.Context(), v2, true); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.health.Cleared) != 2 || f.health.Cleared[0] != keyUnreachable || f.health.Cleared[1] != keyFailed {
+		t.Fatalf("cleared = %v, want [%s %s] after removed failing vault is pruned", f.health.Cleared, keyUnreachable, keyFailed)
+	}
+}

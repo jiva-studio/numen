@@ -128,6 +128,7 @@ func (r *Round) ClearRefused(ctx context.Context) error {
 func (r *Round) ListVaults(ctx context.Context) ([]domain.Vault, bool, error) {
 	vaults, err := r.host.GetVaults(ctx)
 	if err == nil {
+		pruneRemovedFailures(r, vaults)
 		return vaults, false, nil
 	}
 	outcome, finishErr := finishVault(ctx, r, &failure{vault: domain.Vault{ID: "", Name: "", Path: "", ManagedBy: ""}, err: err}, false, false)
@@ -295,6 +296,23 @@ func clearFailure(r *Round, id domain.VaultID) {
 	r.mu.Lock()
 	delete(r.failed, id)
 	r.mu.Unlock()
+}
+
+func pruneRemovedFailures(r *Round, vaults []domain.Vault) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.failed) == 0 {
+		return
+	}
+	present := make(map[domain.VaultID]struct{}, len(vaults))
+	for _, vault := range vaults {
+		present[vault.ID] = struct{}{}
+	}
+	for id := range r.failed {
+		if _, isPresent := present[id]; !isPresent {
+			delete(r.failed, id)
+		}
+	}
 }
 
 func hasFailures(r *Round) bool {

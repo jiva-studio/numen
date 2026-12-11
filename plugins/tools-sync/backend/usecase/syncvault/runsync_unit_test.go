@@ -966,3 +966,87 @@ func TestRunSyncHonorsRateLimitOnVaultBWhileVaultAIsBlockedInALongPass(t *testin
 		t.Fatalf("Execute() = %v, want context.Canceled", err)
 	}
 }
+
+func TestRunSyncReturnsCleanlyWhenContextCancelsAsPassCompletes(t *testing.T) {
+	for range 20 {
+		f := newRunFixture()
+		f.addVault("VaultA", 1)
+		f.addVault("VaultB", 1)
+		f.stream.isOpen = true
+
+		vaultBPassed := make(chan struct{}, 1)
+		releaseVaultA := make(chan struct{})
+		f.pass.Run = func(ctx context.Context, id domain.VaultID) error {
+			if id == "VaultA" {
+				select {
+				case <-releaseVaultA:
+					return nil
+				case <-ctx.Done():
+					return ctx.Err()
+				}
+			}
+			select {
+			case vaultBPassed <- struct{}{}:
+			default:
+			}
+			return nil
+		}
+
+		waitEntered := make(chan struct{}, 1)
+		f.clock.WaitFn = func(wctx context.Context, _ time.Duration) error {
+			select {
+			case waitEntered <- struct{}{}:
+			default:
+			}
+			<-wctx.Done()
+			return wctx.Err()
+		}
+
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan error, 1)
+		go func() { done <- f.uc.Execute(ctx) }()
+
+		awaitSignal(t, vaultBPassed, "VaultB initial pass")
+		awaitSignal(t, waitEntered, "waitEvent to enter Clock.Wait")
+		close(releaseVaultA)
+		cancel()
+
+		select {
+		case err := <-done:
+			if !errors.Is(err, context.Canceled) {
+				t.Fatalf("Execute() = %v, want context.Canceled", err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("Execute() hung on shutdown after pass completed concurrently with cancel")
+		}
+	}
+}
+
+func TestRunSyncPreservesBackoffWhenSiblingVaultSucceeds(t *testing.T) {
+	f := newRunFixture()
+	f.jitter.PickFn = func(_ time.Duration) time.Duration { return 0 }
+	f.addVault("VaultA", 1)
+	f.addVault("VaultB", 1)
+	vaultAFailed := make(chan struct{})
+	f.pass.Run = func(_ context.Context, id domain.VaultID) error {
+		if id == "VaultA" {
+			defer close(vaultAFailed)
+			return errors.New("disk full")
+		}
+		<-vaultAFailed
+		return nil
+	}
+
+	plan := schedule{lastAll: f.clock.Now()}
+	plan, err := f.runRound(t.Context(), plan, newTimerWake())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if plan.failures != 1 {
+		t.Fatalf("failures = %d, want 1 while VaultA failed", plan.failures)
+	}
+	if due := f.uc.getDueTime(plan); !due.Equal(plan.next) {
+		t.Errorf("due = %v, want failure backoff %v", due, plan.next)
+	}
+}
