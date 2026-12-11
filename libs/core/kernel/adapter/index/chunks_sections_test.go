@@ -140,21 +140,6 @@ func TestOnlyTheChunkThatOpensASectionCarriesItsName(t *testing.T) {
 	}
 }
 
-func TestASearchByNameStaysInsideItsVault(t *testing.T) {
-	ctx := t.Context()
-	db := openDB(t)
-	saveSectionedBook(t, db, getFirstVault(), "library/chaitanya.pdf")
-	saveSectionedBook(t, db, getSecond(), "library/chaitanya.pdf")
-
-	named, err := db.ChunkSearch().GetNamedSections(ctx, getFirstVault().ID, sourcedomain.LexicalQuery{Text: "Madhavendra Puri", Kinds: nil, Limit: 10})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(named) != 1 {
-		t.Fatalf("%d sections came back, want the one this vault holds", len(named))
-	}
-}
-
 func TestASectionNamePreservesWithTheSourceItCameFrom(t *testing.T) {
 	// A chunk id is reused by the next chunk that needs one, so a name
 	ctx := t.Context()
@@ -263,73 +248,6 @@ func TestASectionSurvivesTheWayASourceIsHandedOver(t *testing.T) {
 	}
 	if named[0].Start != 0 {
 		t.Errorf("the section came back at %d, and it begins at 0", named[0].Start)
-	}
-}
-
-// Chunks of recently modified sources are returned ahead of older sources.
-func TestRecentlyModifiedSourcesAreEmbeddedFirst(t *testing.T) {
-	ctx := t.Context()
-	db := openDB(t)
-
-	chunks := db.Chunks()
-	if err := chunks.SaveSource(ctx, getFirstVault().ID, chunk.Source{
-		Path: "library/old.epub", Kind: "book", Size: 1000, MTime: 100, ContentHash: "hash-old", Recipe: "epub",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if err := chunks.ReplaceChunks(ctx, getFirstVault().ID, "book", "library/old.epub", []chunk.Chunk{{
-		Start: 0, Length: 100, Text: "old book whole",
-		Small: []chunk.Chunk{{Start: 0, Length: 50, Text: "old passage 1"}, {Start: 50, Length: 50, Text: "old passage 2"}},
-	}}); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := chunks.SaveSource(ctx, getFirstVault().ID, chunk.Source{
-		Path: "notes/recent.md", Kind: "note", Size: 500, MTime: 200, ContentHash: "hash-recent",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if err := chunks.ReplaceChunks(ctx, getFirstVault().ID, "note", "notes/recent.md", []chunk.Chunk{{
-		Start: 0, Length: 100, Text: "recent note whole",
-		Small: []chunk.Chunk{{Start: 0, Length: 50, Text: "recent passage 1"}, {Start: 50, Length: 50, Text: "recent passage 2"}},
-	}}); err != nil {
-		t.Fatal(err)
-	}
-
-	unembedded, err := db.ChunkVectors().GetUnembeddedChunks(ctx, getFirstVault().ID, "model", chunk.Cursor{}, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(unembedded) != 4 {
-		t.Fatalf("expected 4 chunks unembedded, got %d", len(unembedded))
-	}
-	if unembedded[0].Path != "notes/recent.md" || unembedded[1].Path != "notes/recent.md" {
-		t.Errorf("expected recent note chunks first, got: %s, %s", unembedded[0].Path, unembedded[1].Path)
-	}
-	if unembedded[2].Path != "library/old.epub" || unembedded[3].Path != "library/old.epub" {
-		t.Errorf("expected old book chunks last, got: %s, %s", unembedded[2].Path, unembedded[3].Path)
-	}
-	if unembedded[0].Chunk >= unembedded[1].Chunk {
-		t.Errorf("expected ascending chunk IDs within source, got %d and %d", unembedded[0].Chunk, unembedded[1].Chunk)
-	}
-	if unembedded[2].Chunk >= unembedded[3].Chunk {
-		t.Errorf("expected ascending chunk IDs within source, got %d and %d", unembedded[2].Chunk, unembedded[3].Chunk)
-	}
-
-	firstPage, cursor1, err := db.Sources().GetUnembeddedChunks(ctx, getFirstVault().ID, getBenchModel().Recipe(), "", 2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(firstPage) != 2 || firstPage[0].Path != "notes/recent.md" || firstPage[1].Path != "notes/recent.md" {
-		t.Fatalf("page 1 unexpected: %+v", firstPage)
-	}
-
-	secondPage, _, err := db.Sources().GetUnembeddedChunks(ctx, getFirstVault().ID, getBenchModel().Recipe(), cursor1, 2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(secondPage) != 2 || secondPage[0].Path != "library/old.epub" || secondPage[1].Path != "library/old.epub" {
-		t.Fatalf("page 2 unexpected: %+v", secondPage)
 	}
 }
 

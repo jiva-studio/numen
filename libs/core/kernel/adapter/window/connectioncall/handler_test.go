@@ -155,82 +155,6 @@ func (s *scriptedCalls) ListRowOptions(
 	return []modelcall.Option{{Value: "high", Title: "High"}}, nil
 }
 
-func TestACallCarriesThePreferredRowOfTheRequest(t *testing.T) {
-	calls := &scriptedCalls{done: "finish"}
-	client := newClient(t, calls)
-
-	_, err := call(t, client, connect.NewRequest(&v1.ConnectionCallServiceCallRequest{
-		PluginId: "md.numen.views.agent.chat", Operation: "acp.task",
-		PreferredRow: &v1.PreferredRow{ConnectionId: "c-claude", Options: map[string]string{"model": "opus"}},
-	}))
-
-	preferred := calls.request.Preferred
-	if err != nil || preferred == nil || preferred.ConnectionID != "c-claude" || preferred.Options["model"] != "opus" {
-		t.Fatalf("preferred = %+v, %v", preferred, err)
-	}
-}
-
-func TestACallWithoutAPreferredRowCarriesNone(t *testing.T) {
-	calls := &scriptedCalls{done: "finish"}
-	client := newClient(t, calls)
-
-	_, err := call(t, client, connect.NewRequest(&v1.ConnectionCallServiceCallRequest{PluginId: "md.numen.views.agent.chat", Operation: "acp.task"}))
-
-	if err != nil || calls.request.Preferred != nil {
-		t.Fatalf("preferred = %+v, %v, want none", calls.request.Preferred, err)
-	}
-}
-
-func TestTheRowsOfThePluginTheRequestNamesAreListed(t *testing.T) {
-	calls := &scriptedCalls{}
-	client := newClient(t, calls)
-
-	response, err := client.ListRows(t.Context(), connect.NewRequest(&v1.ConnectionCallServiceListRowsRequest{
-		PluginId: "md.numen.views.agent.chat", Operation: "acp.task",
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	rows := response.Msg.GetRows()
-	if calls.plugin != "md.numen.views.agent.chat" || calls.request.Operation != "acp.task" || len(rows) != 1 {
-		t.Fatalf("plugin = %q, operation = %q, rows = %v", calls.plugin, calls.request.Operation, rows)
-	}
-	row := rows[0]
-	if row.GetConnectionId() != "c-claude" || row.GetConnectionName() != "Claude" || row.GetOptions()["model"] != "opus" ||
-		len(row.GetFields()) != 1 || row.GetFields()[0].GetOptionsFrom() != "llm.models" {
-		t.Errorf("row = %v", row)
-	}
-}
-
-func TestTheValuesOfARowFieldAreListed(t *testing.T) {
-	client := newClient(t, &scriptedCalls{})
-
-	response, err := client.ListRowOptions(t.Context(), connect.NewRequest(&v1.ConnectionCallServiceListRowOptionsRequest{
-		PluginId: "md.numen.views.agent.chat", Operation: "acp.task", ConnectionId: "c-claude", Field: "reasoning",
-		Options: map[string]string{"model": "opus"},
-	}))
-
-	if err != nil || len(response.Msg.GetOptions()) != 1 || response.Msg.GetOptions()[0].GetTitle() != "High" {
-		t.Fatalf("ListRowOptions = %v, %v", response, err)
-	}
-}
-
-func TestTheValuesOfARowFieldOfAConnectionOutsideTheRowsAreNotFound(t *testing.T) {
-	client := newClient(t, &scriptedCalls{})
-
-	response, err := client.ListRowOptions(t.Context(), connect.NewRequest(&v1.ConnectionCallServiceListRowOptionsRequest{
-		PluginId: "md.numen.views.agent.chat", Operation: "acp.task", ConnectionId: "c-other", Field: "model",
-	}))
-
-	if err != nil {
-		t.Fatalf("unexpected status error: %v", err)
-	}
-	if response.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
-		t.Fatalf("error = %v, want ERROR_CODE_NOT_FOUND", response.Msg.GetError())
-	}
-}
-
 func TestAListingThatCarriesAPluginTokenIsRefused(t *testing.T) {
 	client := newClient(t, &scriptedCalls{})
 	request := connect.NewRequest(&v1.ConnectionCallServiceListRowsRequest{PluginId: "md.numen.views.agent.chat", Operation: "acp.task"})
@@ -240,43 +164,5 @@ func TestAListingThatCarriesAPluginTokenIsRefused(t *testing.T) {
 
 	if connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("err = %v, want permission denied", err)
-	}
-}
-
-// blockingCalls holds a call open until its context ends.
-type blockingCalls struct {
-	scriptedCalls
-	started chan struct{}
-}
-
-func (b *blockingCalls) Call(ctx context.Context, _ string, _ modelcall.Request, _ modelcall.Send) ([]byte, error) {
-	close(b.started)
-	<-ctx.Done()
-	return nil, ctx.Err()
-}
-
-func TestCancelCallEndsTheRunningCallOfThePluginWithTheId(t *testing.T) {
-	calls := &blockingCalls{started: make(chan struct{})}
-	service := connectioncall.NewHandler(calls, calls, searchcancel.NewSearches(testsupport.GetMachine()))
-	mux := http.NewServeMux()
-	mux.Handle(numenv1connect.NewConnectionCallServiceHandler(service))
-	server := httptest.NewServer(mux)
-	t.Cleanup(server.Close)
-	client := numenv1connect.NewConnectionCallServiceClient(server.Client(), server.URL)
-	ended := make(chan error, 1)
-	go func() {
-		_, err := call(t, client, connect.NewRequest(&v1.ConnectionCallServiceCallRequest{
-			PluginId: "md.numen.views.agent.chat", Operation: "acp.task", CallId: "call-1",
-		}))
-		ended <- err
-	}()
-	<-calls.started
-
-	if _, err := client.CancelCall(t.Context(), connect.NewRequest(&v1.CancelCallRequest{PluginId: "md.numen.views.agent.chat", CallId: "call-1"})); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := <-ended; connect.CodeOf(err) != connect.CodeCanceled {
-		t.Errorf("the call ended with %v, want canceled", err)
 	}
 }

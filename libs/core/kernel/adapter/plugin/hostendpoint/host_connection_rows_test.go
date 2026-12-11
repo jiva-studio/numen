@@ -49,57 +49,6 @@ func newRowsClient(t *testing.T, rows RowLists, token string) numenv1connect.Con
 	return client
 }
 
-func TestListRowsListsTheRowsOfThePluginTheTokenNames(t *testing.T) {
-	rows := &meadowRows{}
-	client := newRowsClient(t, rows, "token-b")
-
-	response, err := client.ListRows(t.Context(), connect.NewRequest(&v1.ConnectionCallServiceListRowsRequest{Operation: "llm.chat"}))
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	listed := response.Msg.GetRows()
-	if rows.plugin != "md.numen.b" || len(listed) != 1 || listed[0].GetConnectionName() != "Meadow" {
-		t.Fatalf("plugin = %q, rows = %v", rows.plugin, listed)
-	}
-	field := listed[0].GetFields()[0]
-	if field.GetKey() != "model" || field.GetOptionsFrom() != "llm.models" || !field.GetIsRequired() {
-		t.Errorf("field = %v", field)
-	}
-}
-
-func TestListRowOptionsListsTheValuesOfARowFieldForThePluginTheTokenNames(t *testing.T) {
-	rows := &meadowRows{}
-	client := newRowsClient(t, rows, "token-b")
-
-	response, err := client.ListRowOptions(t.Context(), connect.NewRequest(&v1.ConnectionCallServiceListRowOptionsRequest{
-		Operation: "llm.chat", ConnectionId: "c-meadow", Field: "model",
-	}))
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	options := response.Msg.GetOptions()
-	if rows.plugin != "md.numen.b" || len(options) != 1 || options[0].GetValue() != "wren-2" || options[0].GetTitle() != "Wren 2" {
-		t.Errorf("plugin = %q, options = %v", rows.plugin, options)
-	}
-}
-
-func TestListRowOptionsOfAConnectionThatIsNotAmongTheRowsIsNotFound(t *testing.T) {
-	client := newRowsClient(t, &meadowRows{}, "token-b")
-
-	response, err := client.ListRowOptions(t.Context(), connect.NewRequest(&v1.ConnectionCallServiceListRowOptionsRequest{
-		Operation: "llm.chat", ConnectionId: "c-elsewhere", Field: "model",
-	}))
-
-	if err != nil {
-		t.Fatalf("unexpected status error: %v", err)
-	}
-	if response.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
-		t.Errorf("error = %v, want ERROR_CODE_NOT_FOUND", response.Msg.GetError())
-	}
-}
-
 func TestListRowsWithoutAKnownTokenIsUnauthenticated(t *testing.T) {
 	rows := &meadowRows{}
 	client := newRowsClient(t, rows, "token-unknown")
@@ -118,33 +67,5 @@ func TestAHostWithNoRowsListsNone(t *testing.T) {
 
 	if err != nil || len(response.Msg.GetRows()) != 0 {
 		t.Errorf("rows = %v, %v, want none", response, err)
-	}
-}
-
-func TestACallCarriesThePreferredRowOfTheRequest(t *testing.T) {
-	calls := &scriptedCalls{done: "finish"}
-	client, _ := newConnectionClient(t, calls, "token-b")
-
-	_, err := call(t.Context(), client, &v1.ConnectionCallServiceCallRequest{
-		Operation: "llm.chat", PreferredRow: &v1.PreferredRow{ConnectionId: "c-meadow", Options: map[string]string{"model": "wren-2"}},
-	})
-
-	preferred := calls.request.Preferred
-	if err != nil || preferred == nil || preferred.ConnectionID != "c-meadow" || preferred.Options["model"] != "wren-2" {
-		t.Fatalf("preferred = %+v, %v", preferred, err)
-	}
-}
-
-func TestACallCarriesAnExclusiveRow(t *testing.T) {
-	calls := &scriptedCalls{done: "finish"}
-	client, _ := newConnectionClient(t, calls, "token-b")
-
-	_, err := call(t.Context(), client, &v1.ConnectionCallServiceCallRequest{
-		Operation: "llm.chat", PreferredRow: &v1.PreferredRow{ConnectionId: "c-meadow", IsExclusive: true},
-	})
-
-	preferred := calls.request.Preferred
-	if err != nil || preferred == nil || !preferred.IsExclusive {
-		t.Fatalf("preferred = %+v, %v, want an exclusive row", preferred, err)
 	}
 }

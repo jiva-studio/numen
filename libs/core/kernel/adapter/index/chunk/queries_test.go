@@ -424,6 +424,11 @@ func TestASearchByWordsStaysInItsVaultAndItsKinds(t *testing.T) {
 	if err != nil || len(both) != 3 {
 		t.Errorf("a search of two kinds answered %d, %v", len(both), err)
 	}
+
+	otherVaultWord, err := queries.FindLexical(t.Context(), vaultA, sourcedomain.LexicalQuery{Text: "elsewhere", Kinds: nil, Limit: 10})
+	if err != nil || len(otherVaultWord) != 0 {
+		t.Errorf("word from another vault answered %v, %v", getSources(otherVaultWord), err)
+	}
 }
 
 func TestFindLexical_HonorsLimit(t *testing.T) {
@@ -527,8 +532,8 @@ func TestASectionIsFoundByItsNameAndAnswersWithTheChunkItOpens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 {
-		t.Fatalf("got %d sections, want 2: %v", len(got), getSources(got))
+	if len(got) != 2 || slices.Contains(getSources(got), "lib/other.epub") {
+		t.Fatalf("got %d sections, want 2 from vaultA only: %v", len(got), getSources(got))
 	}
 	var book domain.SearchResult
 	for _, p := range got {
