@@ -114,9 +114,9 @@ jobs:
         env:
           PUBLIC_NUMEN_DOWNLOADS_BASE: ${{ vars.PUBLIC_NUMEN_DOWNLOADS_BASE }}
           PUBLIC_NUMEN_STATUS_FEED: ${{ vars.PUBLIC_NUMEN_STATUS_FEED }}
-          PUBLIC_PADDLE_ENVIRONMENT: ${{ vars.PUBLIC_PADDLE_ENVIRONMENT }}
-          PUBLIC_PADDLE_CLIENT_TOKEN: ${{ vars.PUBLIC_PADDLE_CLIENT_TOKEN }}
-          PUBLIC_SYNC_SERVER_URL: ${{ vars.PUBLIC_SYNC_SERVER_URL }}
+          PUBLIC_PADDLE_ENVIRONMENT: ${{ vars.NUMEN_PADDLE_ENVIRONMENT }}
+          PUBLIC_PADDLE_CLIENT_TOKEN: ${{ vars.NUMEN_PADDLE_CLIENT_TOKEN }}
+          PUBLIC_SYNC_SERVER_URL: ${{ vars.NUMEN_SYNC_SERVER_URL }}
         run: npm run build --prefix apps/landing
 
       - name: Save the image cache
