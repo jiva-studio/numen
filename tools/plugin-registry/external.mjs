@@ -4,8 +4,9 @@
  * The repository follows `docs/plugins/registry.md`: `manifest.json`, `README.md` and
  * `screenshots/` at the tag of its latest GitHub release, platform artifacts on that release, and
  * an optional `quality.json`. The latest release is asked for with the ETag of the previous
- * registry. An unchanged release keeps the previous entry and downloads nothing: the answer is 304,
- * or it names the same tag and publication time (the ETag also changes with download counts).
+ * registry. An unchanged release keeps the previous entry and downloads nothing but its source,
+ * whose dependencies are scanned again: the answer is 304, or it names the same tag and
+ * publication time (the ETag also changes with download counts).
  */
 import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -52,7 +53,7 @@ import {
 } from './github.mjs'
 import { getQuality } from './quality.mjs'
 import { fetchSource, getGitHubRemote } from './revision.mjs'
-import { inspectSource } from './source.mjs'
+import { inspectSource, scanSource } from './source.mjs'
 
 export {
   REGISTRY_PATH,
@@ -74,18 +75,10 @@ const COMMIT_SHA = /^[0-9a-f]{40}$/i
 
 /**
  * Reads the source at the release commit or tag, fetched as `revision.mjs` fetches a repository of
- * another author, as an internal plugin's folder is read: its dependencies, their known
- * vulnerabilities, its network use and its stories. Null where git is not installed or the
- * revision cannot be fetched or breaks a limit.
+ * another author, with `read`. Null where git is not installed or the revision cannot be fetched
+ * or breaks a limit.
  */
-export const inspectRelease = async ({
-  repo,
-  tag,
-  commitSha = null,
-  json,
-  readers,
-  remote = getGitHubRemote(repo),
-}) => {
+const readReleaseSource = async ({ repo, tag, commitSha, remote }, read) => {
   if (!findTool('git')) return null
   const work = mkdtempSync(join(tmpdir(), 'plugin-source-'))
   try {
@@ -97,17 +90,74 @@ export const inspectRelease = async ({
       console.warn(`::warning::${repo}@${commitSha ?? tag}: ${error.message}`)
       return null
     }
-    return await inspectSource({ dir, lockRoot: dir, json, readers })
+    return await read(dir)
   } finally {
     rmSync(work, { recursive: true, force: true })
   }
 }
+
+/**
+ * Reads the source of a release as an internal plugin's folder is read: its dependencies, their
+ * known vulnerabilities, its network use and its stories. Null where the source cannot be read.
+ */
+export const inspectRelease = ({
+  repo,
+  tag,
+  commitSha = null,
+  json,
+  readers,
+  remote = getGitHubRemote(repo),
+}) =>
+  readReleaseSource({ repo, tag, commitSha, remote }, (dir) =>
+    inspectSource({ dir, lockRoot: dir, json, readers }),
+  )
+
+/**
+ * Scans the dependencies of the source of a release for known vulnerabilities. Null where the
+ * source cannot be read.
+ */
+export const scanRelease = ({
+  repo,
+  tag,
+  commitSha = null,
+  readers,
+  remote = getGitHubRemote(repo),
+}) =>
+  readReleaseSource({ repo, tag, commitSha, remote }, (dir) =>
+    scanSource({ dir, lockRoot: dir, readers }),
+  )
 
 /** The default checks that need outside tools; a test passes its own. */
 export const DEFAULT_VERIFIERS = {
   canVerifyAttestation: () => findTool('gh') !== null,
   verifyAttestation,
   inspectRelease,
+  scanRelease,
+}
+
+const UNREAD_SOURCE_SCAN = { vulnerabilities: null, reason: 'The source could not be cloned.' }
+
+/**
+ * The entry `previous` of an unchanged release with its vulnerabilities scanned again: a
+ * vulnerability disclosed after the release was first read shows without a new release.
+ */
+const rescanPrevious = async (previous, source, context, etag) => {
+  const { verifiers = DEFAULT_VERIFIERS } = context
+  const scan =
+    (await verifiers.scanRelease({
+      repo: source.repo,
+      tag: previous.source.tag,
+      commitSha: previous.source.commit ?? null,
+      readers: context.readers,
+    })) ?? UNREAD_SOURCE_SCAN
+  return {
+    ...previous,
+    source: { ...previous.source, etag },
+    vulnerabilities: scan.vulnerabilities ?? [],
+    checks: (previous.checks ?? []).map((one) =>
+      one.id === 'vulnerabilities' ? checkVulnerabilities(scan) : one,
+    ),
+  }
 }
 
 const normalizeAttestationResult = (result) =>
@@ -315,9 +365,13 @@ export const collectExternal = async (source, context) => {
     canReusePrevious ? previous.source.etag : undefined,
   )
   if (latest.status === 304 && canReusePrevious) {
-    if (!previous.source.commit) return previous
+    if (!previous.source.commit) {
+      return rescanPrevious(previous, source, context, previous.source.etag)
+    }
     const currentCommit = await resolveTagCommit(source.repo, previous.source.tag, github)
-    if (currentCommit === previous.source.commit) return previous
+    if (currentCommit === previous.source.commit) {
+      return rescanPrevious(previous, source, context, previous.source.etag)
+    }
     const refreshed = await github.getJson(`/repos/${source.repo}/releases/latest`)
     if (refreshed.status !== 200) throw new Error(`${source.repo} has no published release`)
     latest.status = refreshed.status
@@ -329,7 +383,7 @@ export const collectExternal = async (source, context) => {
   const tag = release.tag_name
   const commitSha = await resolveTagCommit(source.repo, tag, github)
   if (isReleaseUnchanged(previous, release, commitSha, policy, source)) {
-    return { ...previous, source: { ...previous.source, etag: latest.etag } }
+    return rescanPrevious(previous, source, context, latest.etag)
   }
 
   const ref = commitSha ?? tag
@@ -390,10 +444,7 @@ export const collectExternal = async (source, context) => {
     json,
     readers: context.readers,
   })
-  const scan = inspected?.scan ?? {
-    vulnerabilities: null,
-    reason: 'The source could not be cloned.',
-  }
+  const scan = inspected?.scan ?? UNREAD_SOURCE_SCAN
 
   const entry = {
     ...fields,

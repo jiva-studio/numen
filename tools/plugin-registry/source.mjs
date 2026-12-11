@@ -36,6 +36,45 @@ export const createSourceReaders = ({ root, isOffline }) => ({
 
 const OFFLINE_SCAN = { vulnerabilities: null, reason: 'Not run offline.' }
 
+/** The dependencies of the plugin folder `dir` by its go.mod and the lockfile of `lockRoot`. */
+const readDependencyScope = (dir, lockRoot) => {
+  const goModFile = join(dir, 'go.mod')
+  const requires = existsSync(goModFile) ? parseGoMod(readFileSync(goModFile, 'utf8')) : []
+  const lockfile = join(lockRoot, LOCKFILE)
+  const lock = readJson(lockfile)
+  const npm = listNpmDependencies(readJson(join(dir, 'package.json')), lock)
+  return {
+    goModFile,
+    requires,
+    lockfile,
+    lock,
+    npm,
+    npmPackages: listNpmPackages(lock, npm.map((one) => one.name)),
+  }
+}
+
+const scanDependencyScope = (readers, scope) =>
+  readers.isOffline
+    ? OFFLINE_SCAN
+    : scanPluginVulnerabilities(readers.scanLockfile, {
+        goMod: scope.requires.length > 0 ? scope.goModFile : null,
+        lockfile: scope.lock ? scope.lockfile : null,
+        npmPackages: scope.npmPackages,
+        unlockedNpm: scope.npm
+          .map((one) => one.name)
+          .filter((name) => !isLockedNpmPackage(scope.lock, name)),
+      })
+
+/**
+ * The known vulnerabilities of the dependencies of the plugin folder `dir`, whose npm packages
+ * the lockfile of `lockRoot` resolves.
+ *
+ * @param {{ dir: string, lockRoot: string, readers: ReturnType<typeof createSourceReaders> }} options
+ * @returns {Promise<{ vulnerabilities: object[] | null, reason: string }>}
+ */
+export const scanSource = ({ dir, lockRoot, readers }) =>
+  scanDependencyScope(readers, readDependencyScope(dir, lockRoot))
+
 /**
  * The source facts of the plugin folder `dir`, whose npm packages the lockfile of `lockRoot`
  * resolves.
@@ -47,16 +86,11 @@ const OFFLINE_SCAN = { vulnerabilities: null, reason: 'Not run offline.' }
  * @param {ReturnType<typeof createSourceReaders>} options.readers
  */
 export const inspectSource = async ({ dir, lockRoot, json, readers }) => {
-  const goModFile = join(dir, 'go.mod')
-  const hasGoMod = existsSync(goModFile)
-  const requires = hasGoMod ? parseGoMod(readFileSync(goModFile, 'utf8')) : []
+  const scope = readDependencyScope(dir, lockRoot)
+  const { requires, npm, npmPackages } = scope
   const direct = requires.filter((one) => !one.isIndirect)
   const licenses = await readers.readGoLicenses(direct)
-  const lockfile = join(lockRoot, LOCKFILE)
-  const lock = readJson(lockfile)
-  const npm = listNpmDependencies(readJson(join(dir, 'package.json')), lock)
   const directNames = new Set(npm.map((one) => one.name))
-  const npmPackages = listNpmPackages(lock, [...directNames])
   const dependencies = {
     packages: [
       ...direct.map((one) => ({
@@ -72,19 +106,9 @@ export const inspectSource = async ({ dir, lockRoot, json, readers }) => {
       npm: npmPackages.filter((one) => !directNames.has(one.name)).length,
     },
   }
-  const scan = readers.isOffline
-    ? OFFLINE_SCAN
-    : await scanPluginVulnerabilities(readers.scanLockfile, {
-        goMod: hasGoMod && requires.length > 0 ? goModFile : null,
-        lockfile: lock ? lockfile : null,
-        npmPackages,
-        unlockedNpm: npm
-          .map((one) => one.name)
-          .filter((name) => !isLockedNpmPackage(lock, name)),
-      })
   return {
     dependencies,
-    scan,
+    scan: await scanDependencyScope(readers, scope),
     network: readNetworkUse(dir, json),
     stories: listUnstoriedComponents(dir),
   }

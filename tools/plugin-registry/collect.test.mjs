@@ -824,6 +824,7 @@ const VERIFIERS = {
   canVerifyAttestation: () => true,
   verifyAttestation: async () => createCheck('attestation', 'pass', 'verified'),
   inspectRelease: async () => null,
+  scanRelease: async () => null,
 }
 
 const withOutput = async (check) => {
@@ -965,7 +966,7 @@ test('an internal plugin whose manifest says isPublic false is left out, and its
   }
 })
 
-test('an external plugin whose release has not changed is copied without downloads', async () => {
+test('an external plugin whose release has not changed is copied and scanned again', async () => {
   await withOutput(async (outDir) => {
     const routes = createRelease()
     const context = {
@@ -978,14 +979,41 @@ test('an external plugin whose release has not changed is copied without downloa
     }
     const previous = await collectExternal(SOURCE, context)
     const requests = []
+    const scans = []
+    const disclosed = {
+      id: 'GHSA-1111-2222-3333',
+      url: 'https://osv.dev/vulnerability/GHSA-1111-2222-3333',
+      summary: 'Prototype pollution',
+      ecosystem: 'npm',
+      name: 'aria-hidden',
+      version: '1.2.4',
+    }
     const entry = await collectExternal(SOURCE, {
       ...context,
       github: createGitHub({ fetcher: createFetcher(routes, requests) }),
       previousById: new Map([[SOURCE.id, previous]]),
+      verifiers: {
+        ...VERIFIERS,
+        scanRelease: async (release) => {
+          scans.push([release.repo, release.tag])
+          return { vulnerabilities: [disclosed], reason: '' }
+        },
+      },
     })
 
-    assert.equal(entry, previous)
     assert.deepEqual(requests, [`https://api.github.com/repos/${REPO}/releases/latest`])
+    assert.deepEqual(scans, [[REPO, 'v2.0.0']])
+    assert.deepEqual(entry.vulnerabilities, [disclosed])
+    assert.deepEqual(
+      entry.checks.find((one) => one.id === 'vulnerabilities'),
+      createCheck('vulnerabilities', 'fail', '1 known: GHSA-1111-2222-3333.'),
+    )
+    const unchanged = (one) => ({
+      ...one,
+      vulnerabilities: undefined,
+      checks: one.checks.filter((check) => check.id !== 'vulnerabilities'),
+    })
+    assert.deepEqual(unchanged(entry), unchanged(previous))
   })
 })
 
