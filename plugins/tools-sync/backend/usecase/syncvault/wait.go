@@ -102,20 +102,20 @@ func takeWaitOutcome(deps *RunDeps, outcome waitOutcome, isBackingOff bool) (wak
 	return wake{isTimer: false, pending: ports.PendingWakes{Changed: nil, Hinted: nil, IsAll: false}}, false
 }
 
-func waitRetry(ctx context.Context, clock ports.Clock, d time.Duration, done <-chan passResult) (passResult, bool, error) {
+func waitRetry(ctx context.Context, clock ports.Clock, d time.Duration, done <-chan passResult) (*passResult, error) {
 	waitCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	ended := make(chan error, 1)
 	go func() { ended <- clock.Wait(waitCtx, d) }()
 	select {
 	case err := <-ended:
-		return passResult{vault: domain.Vault{ID: "", Name: "", Path: "", ManagedBy: ""}, outcome: ports.PassOutcome{IsFailed: false, IsRefused: false, RetryAfter: 0, Limited: nil}, isSending: false, isAll: false, err: nil}, false, err
+		return nil, err
 	case finished := <-done:
 		cancel()
 		if err := <-ended; err != nil && !errors.Is(err, context.Canceled) {
-			return finished, true, err
+			return &finished, err
 		}
-		return finished, true, ctx.Err()
+		return &finished, ctx.Err()
 	}
 }
 

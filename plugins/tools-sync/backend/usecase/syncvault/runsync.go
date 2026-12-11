@@ -259,12 +259,12 @@ func drainReadyPasses(ctx context.Context, u *RunSync, plan schedule, passes *ac
 }
 
 func waitRetryAfter(ctx context.Context, u *RunSync, plan schedule, passes *activePasses, wait time.Duration) (schedule, error) {
-	d, isDone, err := waitRetry(ctx, u.deps.Clock, wait, passes.done)
+	d, err := waitRetry(ctx, u.deps.Clock, wait, passes.done)
 	if err != nil {
 		return plan, err
 	}
-	if isDone {
-		return finishVaultPass(ctx, u, plan, passes, d)
+	if d != nil {
+		return finishVaultPass(ctx, u, plan, passes, *d)
 	}
 	return plan, nil
 }
