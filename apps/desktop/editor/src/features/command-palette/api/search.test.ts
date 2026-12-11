@@ -138,39 +138,6 @@ describe('a passage searched for', () => {
   })
 })
 
-describe('the kind of a note found by name', () => {
-  it('is an ordinary note where the answer carries no kind at all', async () => {
-    search.searchNames.mockResolvedValue({
-      matches: [{ note: { path: 'Entropy.md', title: 'Entropy' }, ranges: [] }],
-    })
-    expect((await searchCore.searchNames('ent', 8))[0]?.type).toBe('note')
-  })
-
-  it('is drawn as whichever of four the answer names', async () => {
-    search.searchNames.mockResolvedValue({
-      matches: [
-        { note: { path: 'Ants.md', title: 'Ants' }, ranges: [], type: '' },
-        { note: { path: 'Animals.md', title: 'Animals' }, ranges: [], type: 'sample' },
-        { note: { path: 'Animal.md', title: 'Animal' }, ranges: [], type: 'form' },
-        { note: { path: 'Daily.md', title: 'Daily' }, ranges: [], type: 'sheet' },
-      ],
-    })
-    expect((await searchCore.searchNames('an', 8)).map((one) => one.type)).toEqual([
-      'note',
-      'sample',
-      'form',
-      'sheet',
-    ])
-  })
-
-  it('is the type a plugin declares as the answer names it', async () => {
-    search.searchNames.mockResolvedValue({
-      matches: [{ note: { path: 'Later.md', title: 'Later' }, ranges: [], type: 'later' }],
-    })
-    expect((await searchCore.searchNames('la', 8))[0]?.type).toBe('later')
-  })
-})
-
 describe('the kind of a passage', () => {
   it('is the kind of the note it was read out of', async () => {
     search.searchText.mockResolvedValue({

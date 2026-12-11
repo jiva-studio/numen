@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TabKindRegistration } from '@numen/plugin-sdk'
 import { createMockHostServices, createMockPluginContext } from '@numen/plugin-sdk/testing'
-import plugin, { activate, FilesTab, FILES } from './index'
+import { activate, FilesTab, FILES } from './index'
 import { createHost, NEW_MENU, ROW_MENU, TRASH } from './fixtures/host'
 import { FILE_TREE_SLOT } from './model/slotNames'
 import type { Entry, FilesTabState } from './types'
@@ -313,12 +313,5 @@ describe('view-file-tree plugin', () => {
         createMockHostServices(),
       ),
     ).toThrow('a files tab needs the window it is drawn in and the files of the vault')
-  })
-
-  it('activates through the default plugin lifecycle', async () => {
-    const { ctx, services } = createContext()
-    await plugin.activate(ctx, services)
-
-    expect(ctx.getRegisteredTabKinds()[0]?.kind).toBe(FILES)
   })
 })

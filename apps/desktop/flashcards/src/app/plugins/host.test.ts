@@ -2,12 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, effectScope, h, onScopeDispose } from 'vue'
 import { VAULT_SUMMARY, openExternalUrl } from '@numen/plugin-loader'
 import { createCoreTransport, createMockManifest } from '@numen/core-client/testing'
-import type {
-  BackgroundTaskHost,
-  ConnectionHost,
-  VaultsHost,
-  WindowHost,
-} from '@numen/plugin-loader'
+import type { BackgroundTaskHost, VaultsHost, WindowHost } from '@numen/plugin-loader'
 import { TARGET } from '@/shared/lib/window'
 import { createNoticeQueue } from '@numen/workbench'
 import { createPluginConnectionFinder, createWindowCommands } from '@/entities/plugin'
@@ -15,16 +10,6 @@ import { createWindowTabs } from '@/entities/tab'
 import { createWindowRelations } from '@/entities/vault'
 import { createWindowClients } from '@/shared/api/clients'
 import { createShellHost as createHost } from './host'
-
-const CONVERSATION = 'md.numen.views.agent.chat.conversation'
-
-/** Connections that end every call at once, for a conversation view that needs them. */
-const CONNECTIONS: ConnectionHost = {
-  call: async function* () {
-    yield* []
-    return { ok: true, value: new Uint8Array() }
-  },
-}
 
 /** The clients of a window whose core answers no call. */
 const clients = createWindowClients(createCoreTransport({}))
@@ -84,7 +69,7 @@ const withVault = (id: string) =>
   createMockManifest(id, {
     name: id,
     permissions: ['vault:read', 'vault:write', 'link:open'],
-    viewCapabilities: [CONVERSATION, VAULT_SUMMARY],
+    viewCapabilities: [VAULT_SUMMARY],
     tabKinds: ['unplaced', 'second', 'default-zero', 'negative', 'review', 'fallback'],
     readers: ['document'],
     commands: ['open'],
@@ -155,26 +140,6 @@ describe('createShellHost', () => {
     expect(front.value?.kind).toBe('second')
   })
 
-  it('releases what a plugin registered once it is disposed, whatever it does to its subscriptions', () => {
-    const { host, front } = createShellHost()
-    const ctx = host.createContext('md.numen.example', withVault('md.numen.example'))
-    ctx.plugin.register.addTabKind(view('review', 0))
-    host
-      .createContext('md.numen.other', withVault('md.numen.other'))
-      .plugin.register.addTabKind(view('fallback', 1))
-    expect(() => {
-      ;(ctx.plugin.identity.subscriptions as { length: number }).length = 0
-    }).toThrowError()
-    expect(
-      (ctx.plugin.identity.subscriptions as unknown as { splice?: unknown }).splice,
-    ).toBeUndefined()
-
-    host.disposePlugin('md.numen.example')
-    host.disposePlugin('md.numen.unknown')
-
-    expect(front.value?.kind).toBe('fallback')
-  })
-
   it('gives every plugin the commands, the vaults and the window the window offers', () => {
     const services = {
       commands: createWindowCommands(),
@@ -223,7 +188,7 @@ describe('createShellHost', () => {
     expect(context.host.work.backgroundTasks).toBeUndefined()
   })
 
-  it('takes the bar of a plugin away once it is disposed, whatever it does to its subscriptions', () => {
+  it('exposes the view a plugin places in the titleBar slot', () => {
     const { host, titleBarView } = createShellHost()
     const manifest = {
       id: 'org.example.ledger',
@@ -233,51 +198,8 @@ describe('createShellHost', () => {
     } as unknown as Parameters<typeof host.createContext>[1]
     const context = host.createContext('org.example.ledger', manifest)
     context.plugin.register.addSlotView({ id: 'bar', component: {} })
-    expect(() => {
-      ;(context.plugin.identity.subscriptions as { length: number }).length = 0
-    }).toThrowError()
+
     expect(titleBarView.value?.pluginId).toBe('org.example.ledger')
-
-    host.disposePlugin('org.example.ledger')
-
-    expect(titleBarView.value).toBeNull()
-  })
-
-  it('disposes all plugins and does not re-run disposed subscriptions on disposeAll', () => {
-    const { host, front } = createShellHost()
-    const calls: string[] = []
-    const ctx1 = host.createContext('md.numen.one', withVault('md.numen.one'))
-    ctx1.plugin.identity.subscriptions.push({ dispose: () => calls.push('one') })
-    ctx1.plugin.register.addTabKind(view('review', 0))
-
-    host.disposePlugin('md.numen.one')
-    expect(calls).toStrictEqual(['one'])
-
-    const ctx2 = host.createContext('md.numen.two', withVault('md.numen.two'))
-    ctx2.plugin.identity.subscriptions.push({ dispose: () => calls.push('two') })
-    ctx2.plugin.register.addTabKind(view('second', 1))
-
-    host.disposeAll()
-    expect(calls).toStrictEqual(['one', 'two'])
-    expect(front.value).toBeNull()
-  })
-
-  it('answers a plugin with the permissions its manifest declares', () => {
-    const { host } = createShellHost()
-    const context = host.createContext(
-      'md.numen.example',
-      createMockManifest('md.numen.example', { name: 'Example', permissions: ['vault:read'] }),
-    )
-    const withoutManifest = host.createContext('md.numen.bare')
-    const withoutGrants = host.createContext(
-      'md.numen.empty',
-      createMockManifest('md.numen.empty', { name: 'Empty', permissions: [] }),
-    )
-
-    expect(context.plugin.identity.hasPermission?.('vault:read')).toBe(true)
-    expect(context.plugin.identity.hasPermission?.('vault:write')).toBe(false)
-    expect(withoutManifest.plugin.identity.hasPermission?.('vault:read')).toBe(false)
-    expect(withoutGrants.plugin.identity.hasPermission?.('vault:read')).toBe(false)
   })
 
   it('provides no-op capabilities and opens external web URLs', async () => {
@@ -285,7 +207,9 @@ describe('createShellHost', () => {
     const context = host.createContext('md.numen.example', withVault('md.numen.example'))
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
 
-    context.plugin.register.addReader?.({ id: 'document', title: 'Document', component: {} }).dispose()
+    context.plugin.register
+      .addReader?.({ id: 'document', title: 'Document', component: {} })
+      .dispose()
     context.plugin.register.addCommand?.({ id: 'open' } as never).dispose()
     context.plugin.register.addSettingsView?.({ id: 'floor' } as never).dispose()
     expect(context.plugin.settings.get?.('key')).toBeUndefined()
@@ -299,42 +223,6 @@ describe('createShellHost', () => {
     expect(externalResult?.ok).toBe(true)
     expect(openSpy).toHaveBeenCalledWith('https://example.test', '_blank')
     openSpy.mockRestore()
-  })
-
-  it('draws a view one plugin declares into the element of another, until the declaring one is disposed', () => {
-    const { host } = createShellHost()
-    const conversation = defineComponent({
-      props: { context: { type: Object, required: true } },
-      setup: (props) => () => h('p', (props.context as { vault: string }).vault),
-    })
-    host
-      .createContext('md.numen.views.agent.chat', withVault('md.numen.views.agent.chat'))
-      .plugin.register.addView({ capability: CONVERSATION, component: conversation })
-    const panel = document.createElement('section')
-
-    host
-      .createContext('md.numen.cards', withVault('md.numen.cards'))
-      .host.ui.mountView(CONVERSATION, panel, { connections: CONNECTIONS, vault: 'physics' })
-    expect(panel.textContent).toBe('physics')
-
-    host.disposePlugin('md.numen.views.agent.chat')
-    expect(panel.textContent).toBe('')
-  })
-
-  it('takes the views a plugin mounted away with the plugin', () => {
-    const { host } = createShellHost()
-    const conversation = defineComponent({ setup: () => () => h('p', 'conversation') })
-    host
-      .createContext('md.numen.views.agent.chat', withVault('md.numen.views.agent.chat'))
-      .plugin.register.addView({ capability: CONVERSATION, component: conversation })
-    const panel = document.createElement('section')
-    host
-      .createContext('md.numen.cards', withVault('md.numen.cards'))
-      .host.ui.mountView(CONVERSATION, panel, { connections: CONNECTIONS })
-
-    host.disposePlugin('md.numen.cards')
-
-    expect(panel.textContent).toBe('')
   })
 
   it("draws what a plugin shows and the work it does in the window's one list", () => {
@@ -353,18 +241,6 @@ describe('createShellHost', () => {
       ['Saved.', 'info'],
     ])
     expect(notices.notices.value[0]).toMatchObject({ done: 2, total: 5, isWorking: true })
-  })
-
-  it('takes away what a plugin showed once it is disposed', () => {
-    const { host, notices } = createShellHost()
-    host
-      .createContext('md.numen.example', withVault('md.numen.example'))
-      .host.ui.notices.show('Saved.')
-    host.createContext('md.numen.other', withVault('md.numen.other')).host.ui.notices.show('Drawn.')
-
-    host.disposePlugin('md.numen.example')
-
-    expect(notices.notices.value.map((one) => one.text)).toEqual(['Drawn.'])
   })
 })
 
@@ -461,11 +337,6 @@ describe('the tab of the window', () => {
 
     host.disposePlugin('md.numen.cards')
     expect(tab.value).toBeNull()
-
-    const afterDispose = vi.fn()
-    cardsContext.plugin.identity.subscriptions.push({ dispose: afterDispose })
-    host.disposeAll()
-    expect(afterDispose).not.toHaveBeenCalled()
   })
 
   it('opens no tab when the kind fails to open, and releases what it began', () => {

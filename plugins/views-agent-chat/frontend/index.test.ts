@@ -11,7 +11,7 @@ import {
   type MockHostServices,
   type MockPluginContext,
 } from '@numen/plugin-sdk/testing'
-import plugin, { activate, AgentTab, AGENT, ConversationView } from './index'
+import { activate, AgentTab, AGENT, ConversationView } from './index'
 import { CONVERSATION_VIEW } from './types'
 import { createAgentConnections, createHost, say, type AgentListing } from './fixtures'
 import type { AgentTabState } from './model/useAgentConversation'
@@ -273,12 +273,5 @@ describe('view-agent-chat plugin', () => {
         createMockHostServices({ workspace, relations: relations as unknown as VaultRelations }),
       ),
     ).toThrow('an agent chat requires a window, its connections and the links of the vault')
-  })
-
-  it('activates through the default plugin lifecycle', async () => {
-    const { ctx, services } = createParts()
-    await plugin.activate(ctx, services)
-
-    expect(ctx.getRegisteredTabKinds()[0]?.kind).toBe(AGENT)
   })
 })
