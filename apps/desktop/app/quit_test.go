@@ -14,6 +14,12 @@ type screen struct {
 	events []string
 }
 
+func (t *windowTracker) getCount() int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.count
+}
+
 func makeScreen() *screen { return &screen{} }
 
 func (s *screen) sight() visibility {

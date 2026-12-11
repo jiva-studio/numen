@@ -76,12 +76,6 @@ func (t *windowTracker) claimClose() bool {
 	return t.count == 0
 }
 
-func (t *windowTracker) getCount() int {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.count
-}
-
 func handleWindowClosing(
 	ctx context.Context,
 	tracker *windowTracker,
