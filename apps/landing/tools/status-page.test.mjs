@@ -9,9 +9,11 @@ import {
   getBarState,
   getDayLabel,
   getHeadline,
+  getIncidents,
   getIncidentText,
   getSummary,
   getUpdatedLine,
+  initStatusCards,
   isStatusFeed,
 } from '../src/scripts/status.ts'
 
@@ -102,12 +104,134 @@ test('an incident says how long the service was down and why, or that it is down
   assert.equal(getIncidentText({ ...incident, ongoing: true, durationSec: 600 }), 'Down now, for 10 min · 503 Service Unavailable')
 })
 
-test('a feed with incidents of another shape is rejected, a feed without incidents is read', () => {
+test('incidents are checked apart from services so a bad incident shape does not hide the feed', () => {
   const service = { group: 'Site', name: 'Sync', status: 'up', uptime90: 100, responseMs: 80, days: [] }
   const feed = { updated: '2026-12-05T16:00:00.000Z', services: [service] }
   const incident = { name: 'Sync', started: '2026-12-02T09:51:19.000Z', durationSec: 304, reason: null, ongoing: false }
+  const badEntryFeed = { ...feed, incidents: [incident, { ...incident, ongoing: 'no' }] }
+  const badShapeFeed = { ...feed, incidents: 'none' }
+
   assert.equal(isStatusFeed(feed), true)
   assert.equal(isStatusFeed({ ...feed, incidents: [incident] }), true)
-  assert.equal(isStatusFeed({ ...feed, incidents: [{ ...incident, ongoing: 'no' }] }), false)
-  assert.equal(isStatusFeed({ ...feed, incidents: 'none' }), false)
+  assert.equal(isStatusFeed(badEntryFeed), true)
+  assert.equal(isStatusFeed(badShapeFeed), true)
+
+  assert.equal(getIncidents(null), null)
+  assert.equal(getIncidents(feed), null)
+  assert.deepEqual(getIncidents({ ...feed, incidents: [] }), [])
+  assert.deepEqual(getIncidents({ ...feed, incidents: [incident] }), [incident])
+  assert.equal(getIncidents(badEntryFeed), null)
+  assert.equal(getIncidents(badShapeFeed), null)
+})
+
+function createStubElement(tag) {
+  return {
+    tag,
+    className: '',
+    textContent: '',
+    dataset: {},
+    attributes: new Map(),
+    children: [],
+    setAttribute(name, value) {
+      this.attributes.set(name, value)
+    },
+    removeAttribute(name) {
+      this.attributes.delete(name)
+    },
+    append(...nodes) {
+      this.children.push(...nodes)
+    },
+    replaceChildren(...nodes) {
+      this.children = nodes
+    },
+  }
+}
+
+function createStatusDom() {
+  const headline = createStubElement('h1')
+  const updated = createStubElement('p')
+  const head = {
+    ...createStubElement('div'),
+    querySelector(selector) {
+      if (selector === '.st-headline') return headline
+      if (selector === '.st-updated') return updated
+      return null
+    },
+  }
+  const chip = createStubElement('span')
+  const summary = createStubElement('span')
+  const bars = [createStubElement('i'), createStubElement('i')]
+  const card = {
+    ...createStubElement('article'),
+    dataset: { card: 'Sync' },
+    querySelector(selector) {
+      if (selector === '.chip') return chip
+      if (selector === '.st-card__summary') return summary
+      return null
+    },
+    querySelectorAll(selector) {
+      return selector === '.bars i' ? bars : []
+    },
+  }
+  const grid = {
+    ...createStubElement('div'),
+    dataset: { feed: 'https://status.example/feed.json' },
+    querySelectorAll(selector) {
+      return selector === '[data-card]' ? [card] : []
+    },
+  }
+  const incidentsList = createStubElement('ul')
+  const incidentsSection = createStubElement('section')
+  incidentsSection.setAttribute('hidden', '')
+
+  const elementsById = new Map([
+    ['status-cards', grid],
+    ['status-head', head],
+    ['status-incidents', incidentsList],
+    ['status-incidents-section', incidentsSection],
+  ])
+
+  const document = {
+    getElementById(id) {
+      return elementsById.get(id) ?? null
+    },
+    createElement(tag) {
+      return createStubElement(tag)
+    },
+  }
+
+  return { document, grid, head, headline, chip, summary, incidentsList, incidentsSection }
+}
+
+test('initStatusCards fills the heading and cards and shows Not available. when an incident is malformed', async () => {
+  const dom = createStatusDom()
+  const payload = {
+    updated: '2026-12-05T16:00:00.000Z',
+    services: [{ group: 'Site', name: 'Sync', status: 'up', uptime90: 100, responseMs: 80, days: [100, 100] }],
+    incidents: [{ name: 'Sync', started: '2026-12-02T09:51:19.000Z', durationSec: 304, reason: null, ongoing: 'no' }],
+  }
+
+  const previousDocument = globalThis.document
+  const previousFetch = globalThis.fetch
+  globalThis.document = dom.document
+  globalThis.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve(payload) })
+
+  try {
+    await initStatusCards()
+  } finally {
+    globalThis.document = previousDocument
+    globalThis.fetch = previousFetch
+  }
+
+  assert.equal(dom.head.dataset.tone, 'up')
+  assert.equal(dom.headline.children[0], 'All systems ')
+  assert.equal(dom.headline.children[1].textContent, 'operational.')
+  assert.equal(dom.chip.className, 'chip chip--up')
+  assert.equal(dom.chip.textContent, 'Healthy')
+  assert.equal(dom.summary.children[0].textContent, '100%')
+  assert.equal(dom.summary.children[1], ' · 80 ms')
+  assert.equal(dom.incidentsList.children.length, 1)
+  assert.equal(dom.incidentsList.children[0].textContent, 'Not available.')
+  assert.equal(dom.incidentsSection.attributes.has('hidden'), false)
+  assert.equal(dom.grid.dataset.loaded, '')
 })
