@@ -5,6 +5,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
+	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
@@ -30,7 +31,7 @@ func NewEmptyTrash(writers TrashEmptiers, versions TrashedVersions, admission va
 // not delete. The trash is not indexed, so the index is left as it is. The
 // versions of the paths it could not delete stay with them.
 func (u EmptyTrash) Execute(ctx context.Context, v domain.Vault) ([]string, error) {
-	if err := vaultport.CheckWrite(ctx, v); err != nil {
+	if err := vaultdomain.CheckWrite(ctx, v); err != nil {
 		return nil, err
 	}
 	release, err := u.admission.Begin()

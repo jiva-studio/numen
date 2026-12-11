@@ -187,7 +187,7 @@ func TestUpdateRefusesAnAddressThatAKeyMustNotBeSentTo(t *testing.T) {
 		Secrets: map[string]string{"apiKey": "k"},
 	})
 
-	if !errors.Is(err, connection.ErrInvalidField) {
+	if !errors.Is(err, connectiondomain.ErrInvalidField) {
 		t.Errorf("err = %v, want ErrInvalidField", err)
 	}
 }

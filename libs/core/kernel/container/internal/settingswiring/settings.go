@@ -83,7 +83,31 @@ func getThemeRegistry(c Parts) settingsadapter.RegistryOptions {
 }
 
 func newListAppSettings(c Parts) *settingsusecase.ListAppSettings {
-	return settingsusecase.NewListAppSettings(settingsadapter.JSONCodec{}, CreateSettingsStore(c), settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, getThemeRegistry(c))
+	return settingsusecase.NewListAppSettings(settingsadapter.JSONCodec{}, newCheckedReader(CreateSettingsStore(c)), getDefaultSettings, settingsadapter.AppDeclaration{}, getThemeRegistry(c))
+}
+
+func newCheckedReader(store *settingsadapter.Store) settingsusecase.CheckedReader {
+	return func() (settingsusecase.StoredSettings, error) {
+		file, err := store.ReadChecked()
+		if err != nil {
+			return nil, err
+		}
+		return file, nil
+	}
+}
+
+func newUncheckedReader(store *settingsadapter.Store) settingsusecase.UncheckedReader {
+	return func() (settingsusecase.StoredSettings, error) {
+		file, err := store.ReadUnchecked()
+		if err != nil {
+			return nil, err
+		}
+		return file, nil
+	}
+}
+
+func getDefaultSettings() settingsusecase.StoredSettings {
+	return settingsadapter.Defaults{}.GetDefaults()
 }
 
 func FollowSetting(c Parts) naming.FollowSetting {
@@ -144,7 +168,7 @@ func (w themeWarnings) WarnTheme(text string) {
 func CreateThemeService(c Parts, interfaceScale, textScale float64, say func(string)) (*theme.Service, error) {
 	files, err := openThemeFiles(c)
 	sources := getThemeSources(c, files)
-	read := appearanceReader(settingsusecase.NewReadAppearance(CreateSettingsStore(c)).Execute)
+	read := appearanceReader(settingsusecase.NewReadAppearance(newUncheckedReader(CreateSettingsStore(c))).Execute)
 	write := appearanceWriter(settingsusecase.NewWriteAppearance(settingsadapter.JSONCodec{}, OpenWriteSettings(c)).Execute)
 	warnings := themeWarnings(say)
 	sizes := themeusecase.NewScales(interfaceScale, textScale)
@@ -174,7 +198,7 @@ func getPluginChangeSubscriber(c Parts) themeusecase.PluginChangeSubscriber {
 
 func GetFeed(c Parts) *settingsusecase.PublishSettingChanges {
 	infos := cmp.Or[settingsusecase.PluginInfos](c.PluginInfos, none.PluginInfos{})
-	list := settingsusecase.NewListSettingValues(settingsadapter.JSONCodec{}, CreateSettingsStore(c), settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, infos)
+	list := settingsusecase.NewListSettingValues(settingsadapter.JSONCodec{}, newCheckedReader(CreateSettingsStore(c)), getDefaultSettings, settingsadapter.AppDeclaration{}, infos)
 	return settingsusecase.NewPublishSettingChanges(list, settingsusecase.PublishDeps{
 		Broker: c.SettingEvents, Watcher: settingevents.FileWatcher{Hub: c.Watches.GetShared()}, Detected: c.Detection, Report: c.HandleError,
 		GetPath:     func() (string, error) { return GetSettingsFile(c) },

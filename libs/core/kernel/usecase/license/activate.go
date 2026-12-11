@@ -55,7 +55,6 @@ func (u *Activate) activateOnce(ctx context.Context, req ActivateRequest, cleane
 		return license.Info{}, err
 	}
 	now := u.clock.Now().UTC()
-	nowStr := license.FormatTime(now)
 
 	if decl.IsCustom() {
 		return u.writeAndBuild(ctx, decl, license.Envelope{
@@ -65,8 +64,8 @@ func (u *Activate) activateOnce(ctx context.Context, req ActivateRequest, cleane
 			InstanceName:       instanceName,
 			MachineFingerprint: fingerprint,
 			Status:             license.StatusActive,
-			VerifiedAt:         nowStr,
-			LastSeenAt:         nowStr,
+			VerifiedAt:         now,
+			LastSeenAt:         now,
 		})
 	}
 	if u.validator == nil {
@@ -82,7 +81,7 @@ func (u *Activate) activateOnce(ctx context.Context, req ActivateRequest, cleane
 	if err := checkActivationStatus(act.Status); err != nil {
 		return license.Info{}, err
 	}
-	env := buildActivatedEnvelope(cleanedKey, instanceName, fingerprint, nowStr, act)
+	env := buildActivatedEnvelope(cleanedKey, instanceName, fingerprint, now, act)
 	info, writeErr := u.writeAndBuild(ctx, decl, env)
 	if writeErr == nil {
 		return info, nil
@@ -168,12 +167,11 @@ func (u *Activate) revalidateExisting(
 		}
 		return license.Info{}, false, license.ErrDisabled
 	}
-	nowStr := license.FormatTime(now)
 	existing.Status = license.StatusActive
-	existing.VerifiedAt = nowStr
-	existing.LastSeenAt = nowStr
+	existing.VerifiedAt = now
+	existing.LastSeenAt = now
 	if val.ExpiresAt != nil {
-		existing.ExpiresAt = license.FormatTime(*val.ExpiresAt)
+		existing.ExpiresAt = val.ExpiresAt.UTC()
 	}
 	u.gate.Lock()
 	current, found, readErr := u.readEnvelope(ctx, decl.ID)
@@ -200,12 +198,13 @@ func (u *Activate) revalidateExisting(
 }
 
 func buildActivatedEnvelope(
-	cleanedKey, instanceName, fingerprint, nowStr string,
+	cleanedKey, instanceName, fingerprint string,
+	now time.Time,
 	act license.ActivationResult,
 ) license.Envelope {
-	expiresStr := ""
+	var expiresAt time.Time
 	if act.ExpiresAt != nil {
-		expiresStr = license.FormatTime(*act.ExpiresAt)
+		expiresAt = act.ExpiresAt.UTC()
 	}
 	return license.Envelope{
 		Key:                cleanedKey,
@@ -215,9 +214,9 @@ func buildActivatedEnvelope(
 		InstanceName:       instanceName,
 		MachineFingerprint: fingerprint,
 		Status:             act.Status,
-		ExpiresAt:          expiresStr,
-		VerifiedAt:         nowStr,
-		LastSeenAt:         nowStr,
+		ExpiresAt:          expiresAt,
+		VerifiedAt:         now,
+		LastSeenAt:         now,
 	}
 }
 

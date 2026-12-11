@@ -1,10 +1,12 @@
 package vault_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 const (
@@ -14,20 +16,31 @@ const (
 
 func TestCheckWrite_AllowsAnyCallerToUnmanagedVault(t *testing.T) {
 	t.Parallel()
-	for _, caller := range []string{"", syncPlugin, otherPlugin} {
-		if err := vaultdomain.CheckWrite("", caller); err != nil {
-			t.Errorf("caller %q: error = %v, want none", caller, err)
+	unmanaged := domain.Vault{}
+	for name, ctx := range map[string]context.Context{
+		"the window":     t.Context(),
+		"sync plugin":    vaultdomain.WithCaller(t.Context(), syncPlugin),
+		"another plugin": vaultdomain.WithCaller(t.Context(), otherPlugin),
+	} {
+		if err := vaultdomain.CheckWrite(ctx, unmanaged); err != nil {
+			t.Errorf("%s: error = %v, want none", name, err)
 		}
 	}
 }
 
 func TestCheckWrite_AllowsOnlyTheManagingPluginToAManagedVault(t *testing.T) {
 	t.Parallel()
-	if err := vaultdomain.CheckWrite(syncPlugin, syncPlugin); err != nil {
+	managed := domain.Vault{ManagedBy: syncPlugin}
+	if err := vaultdomain.CheckWrite(vaultdomain.WithCaller(t.Context(), syncPlugin), managed); err != nil {
 		t.Errorf("the managing plugin: error = %v, want none", err)
 	}
-	for name, caller := range map[string]string{"the window": "", "another plugin": otherPlugin, "a longer id": syncPlugin + ".x", "another case": "MD.NUMEN.TOOLS.SYNC"} {
-		if err := vaultdomain.CheckWrite(syncPlugin, caller); !errors.Is(err, vaultdomain.ErrReadOnly) {
+	for name, ctx := range map[string]context.Context{
+		"the window":     t.Context(),
+		"another plugin": vaultdomain.WithCaller(t.Context(), otherPlugin),
+		"a longer id":    vaultdomain.WithCaller(t.Context(), syncPlugin+".x"),
+		"another case":   vaultdomain.WithCaller(t.Context(), "MD.NUMEN.TOOLS.SYNC"),
+	} {
+		if err := vaultdomain.CheckWrite(ctx, managed); !errors.Is(err, vaultdomain.ErrReadOnly) {
 			t.Errorf("%s: error = %v, want ErrReadOnly", name, err)
 		}
 	}

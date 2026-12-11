@@ -8,6 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
+	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
@@ -38,7 +39,7 @@ func NewMoveFile(notes Move, queries SourcesUnder, admission vaultport.WriteAdmi
 // A link repair that fails afterwards leaves that link broken and visible as a
 // problem.
 func (u MoveFile) Execute(ctx context.Context, v domain.Vault, from, to string) (domain.MoveResult, bool, error) {
-	if err := vaultport.CheckWrite(ctx, v); err != nil {
+	if err := vaultdomain.CheckWrite(ctx, v); err != nil {
 		return domain.MoveResult{From: from, To: to}, false, err
 	}
 	release, err := u.admission.Begin()
@@ -54,7 +55,7 @@ func (u MoveFile) Execute(ctx context.Context, v domain.Vault, from, to string) 
 }
 
 func (u MoveFile) moveAlias(ctx context.Context, v domain.Vault, from, to, hash string) (int, error) {
-	if err := vaultport.CheckWrite(ctx, v); err != nil {
+	if err := vaultdomain.CheckWrite(ctx, v); err != nil {
 		return 0, err
 	}
 	release, err := u.admission.Begin()

@@ -29,7 +29,7 @@ func TestListSettingValuesListsTheValueInForceOfEverySetting(t *testing.T) {
 	}
 	app := appDeclarations{{Key: "appearance.theme"}, {Key: "appearance.mode"}}
 
-	got, err := settings.NewListSettingValues(jsonCodec{}, file, file, app, plugins).Execute()
+	got, err := settings.NewListSettingValues(jsonCodec{}, file.ReadChecked, file.GetDefaults, app, plugins).Execute()
 
 	want := settingsdomain.Values{
 		key("app", "appearance", "theme"):   `"preset:night"`,
@@ -53,7 +53,7 @@ func TestListSettingValuesListsTheValueInForceOfEverySetting(t *testing.T) {
 // The values of an unconfigured installation come from the defaults, not from the file.
 func TestListSettingValuesListsTheDefaultsOfAnUnconfiguredInstallation(t *testing.T) {
 	file := &memoryFile{current: stored{values: map[string]any{"app.appearance.theme": "preset:night"}}}
-	list := settings.NewListSettingValues(jsonCodec{}, file, file, appDeclarations{{Key: "appearance.theme"}}, none.PluginInfos{})
+	list := settings.NewListSettingValues(jsonCodec{}, file.ReadChecked, file.GetDefaults, appDeclarations{{Key: "appearance.theme"}}, none.PluginInfos{})
 
 	got, err := list.ListDefaults()
 

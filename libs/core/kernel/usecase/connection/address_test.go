@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	connectiondomain "github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
 )
 
@@ -65,7 +66,7 @@ func TestCheckAddressRefusesWhatAConnectionMustNotReach(t *testing.T) {
 			} else {
 				err = connection.CheckAddress(c.address)
 			}
-			if !errors.Is(err, connection.ErrInvalidField) {
+			if !errors.Is(err, connectiondomain.ErrInvalidField) {
 				t.Errorf("err = %v, want ErrInvalidField", err)
 			}
 		})

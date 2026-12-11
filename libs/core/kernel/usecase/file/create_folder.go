@@ -5,6 +5,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
+	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
@@ -20,7 +21,7 @@ func NewCreateFolder(writers vaultport.FolderWriters, admission vaultport.WriteA
 }
 
 func (u *CreateFolder) Execute(ctx context.Context, v domain.Vault, path string) error {
-	if err := vaultport.CheckWrite(ctx, v); err != nil {
+	if err := vaultdomain.CheckWrite(ctx, v); err != nil {
 		return err
 	}
 	release, err := u.admission.Begin()

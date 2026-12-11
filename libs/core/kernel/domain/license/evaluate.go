@@ -145,9 +145,7 @@ func hasMatchingMachineKey(env Envelope, currentFingerprint string) bool {
 }
 
 func evaluateActiveProviderEnvelope(env Envelope, decl Declaration, nowUTC time.Time) Evaluation {
-	verifiedAt, hasVerified := ParseTime(env.VerifiedAt)
-	lastSeenAt, hasLastSeen := ParseTime(env.LastSeenAt)
-	if !hasVerified {
+	if env.VerifiedAt.IsZero() {
 		return Evaluation{
 			Status:          StatusUnverified,
 			IsActive:        false,
@@ -156,7 +154,8 @@ func evaluateActiveProviderEnvelope(env Envelope, decl Declaration, nowUTC time.
 			UpdatedEnvelope: env,
 		}
 	}
-	if isClockRolledBack(nowUTC, verifiedAt, lastSeenAt, hasLastSeen) {
+	verifiedAt := env.VerifiedAt.UTC()
+	if isClockRolledBack(nowUTC, verifiedAt, env.LastSeenAt.UTC()) {
 		return Evaluation{
 			Status:          StatusUnverified,
 			IsActive:        false,
@@ -167,7 +166,7 @@ func evaluateActiveProviderEnvelope(env Envelope, decl Declaration, nowUTC time.
 		}
 	}
 	updated, changed := advanceLastSeen(env, nowUTC)
-	isHardExpired, needsExpiryCheck := evaluateExpiration(env.ExpiresAt, nowUTC)
+	isHardExpired, needsExpiryCheck := evaluateExpiration(env.ExpiresAt.UTC(), nowUTC)
 	if isHardExpired {
 		return Evaluation{
 			Status:          StatusExpired,
@@ -213,33 +212,29 @@ func getLicenseOfflineGraceDays(lic manifest.License) int {
 	return *lic.OfflineGraceDays
 }
 
-func evaluateExpiration(expiresAtStr string, nowUTC time.Time) (bool, bool) {
-	expiresAt, hasExpires := ParseTime(expiresAtStr)
-	if !hasExpires || nowUTC.Before(expiresAt) {
+func evaluateExpiration(expiresAt, nowUTC time.Time) (bool, bool) {
+	if expiresAt.IsZero() || nowUTC.Before(expiresAt) {
 		return false, false
 	}
 	return !nowUTC.Before(expiresAt.Add(BillingDunningGrace)), true
 }
 
-func isClockRolledBack(nowUTC, verifiedAt, lastSeenAt time.Time, hasLastSeen bool) bool {
+func isClockRolledBack(nowUTC, verifiedAt, lastSeenAt time.Time) bool {
 	toleratedNow := nowUTC.Add(ClockRollbackTolerance)
 	if toleratedNow.Before(verifiedAt) {
 		return true
 	}
-	if hasLastSeen && toleratedNow.Before(lastSeenAt) {
+	if !lastSeenAt.IsZero() && toleratedNow.Before(lastSeenAt) {
 		return true
 	}
 	return false
 }
 
 func advanceLastSeen(env Envelope, nowUTC time.Time) (Envelope, bool) {
-	formattedNow := FormatTime(nowUTC)
-	lastSeenAt, hasLastSeen := ParseTime(env.LastSeenAt)
-	if !hasLastSeen || nowUTC.After(lastSeenAt) {
-		if env.LastSeenAt != formattedNow {
-			env.LastSeenAt = formattedNow
-			return env, true
-		}
+	nowSec := nowUTC.Truncate(time.Second)
+	if env.LastSeenAt.IsZero() || nowSec.After(env.LastSeenAt.Truncate(time.Second)) {
+		env.LastSeenAt = nowSec
+		return env, true
 	}
 	return env, false
 }

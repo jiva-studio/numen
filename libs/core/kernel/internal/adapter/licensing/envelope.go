@@ -2,6 +2,8 @@ package licensing
 
 import (
 	"encoding/json"
+	"strings"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/license"
 )
@@ -33,9 +35,9 @@ func (EnvelopeCodec) EncodeEnvelope(env license.Envelope) (string, error) {
 		InstanceName:       env.InstanceName,
 		MachineFingerprint: env.MachineFingerprint,
 		Status:             string(env.Status),
-		ExpiresAt:          env.ExpiresAt,
-		VerifiedAt:         env.VerifiedAt,
-		LastSeenAt:         env.LastSeenAt,
+		ExpiresAt:          formatTime(env.ExpiresAt),
+		VerifiedAt:         formatTime(env.VerifiedAt),
+		LastSeenAt:         formatTime(env.LastSeenAt),
 	})
 	if err != nil {
 		return "", err
@@ -57,8 +59,30 @@ func (EnvelopeCodec) DecodeEnvelope(raw string) (license.Envelope, error) {
 		InstanceName:       record.InstanceName,
 		MachineFingerprint: record.MachineFingerprint,
 		Status:             license.Status(record.Status),
-		ExpiresAt:          record.ExpiresAt,
-		VerifiedAt:         record.VerifiedAt,
-		LastSeenAt:         record.LastSeenAt,
+		ExpiresAt:          parseTime(record.ExpiresAt),
+		VerifiedAt:         parseTime(record.VerifiedAt),
+		LastSeenAt:         parseTime(record.LastSeenAt),
 	}, nil
+}
+
+func formatTime(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339)
+}
+
+func parseTime(raw string) time.Time {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return time.Time{}
+	}
+	t, err := time.Parse(time.RFC3339, trimmed)
+	if err != nil {
+		t, err = time.Parse(time.RFC3339Nano, trimmed)
+		if err != nil {
+			return time.Time{}
+		}
+	}
+	return t.UTC()
 }

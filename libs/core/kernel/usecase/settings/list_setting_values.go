@@ -11,7 +11,7 @@ import (
 // default its owner declares.
 type ListSettingValues struct {
 	codec    ValueCodec
-	file     SettingsFile
+	read     CheckedReader
 	defaults Defaults
 	app      AppDeclarations
 	plugins  PluginInfos
@@ -19,15 +19,15 @@ type ListSettingValues struct {
 
 // NewListSettingValues makes the use case. plugins is nil where there is no plugin host.
 func NewListSettingValues(
-	codec ValueCodec, file SettingsFile, defaults Defaults, app AppDeclarations,
+	codec ValueCodec, read CheckedReader, defaults Defaults, app AppDeclarations,
 	plugins PluginInfos,
 ) *ListSettingValues {
-	return &ListSettingValues{codec: codec, file: file, defaults: defaults, app: app, plugins: plugins}
+	return &ListSettingValues{codec: codec, read: read, defaults: defaults, app: app, plugins: plugins}
 }
 
 // Execute lists the values the file holds, with the defaults for the rest.
 func (u *ListSettingValues) Execute() (settingsdomain.Values, error) {
-	stored, err := u.file.ReadChecked()
+	stored, err := u.read()
 	if err != nil {
 		return nil, err
 	}
@@ -36,10 +36,10 @@ func (u *ListSettingValues) Execute() (settingsdomain.Values, error) {
 
 // ListDefaults lists the values of an unconfigured installation.
 func (u *ListSettingValues) ListDefaults() (settingsdomain.Values, error) {
-	return u.list(u.defaults.GetDefaults())
+	return u.list(u.defaults())
 }
 
-func (u *ListSettingValues) list(stored settingsdomain.StoredSettings) (settingsdomain.Values, error) {
+func (u *ListSettingValues) list(stored StoredSettings) (settingsdomain.Values, error) {
 	values := settingsdomain.Values{}
 	var failures []error
 	add := func(path []string, value any) {
@@ -68,7 +68,7 @@ func (u *ListSettingValues) list(stored settingsdomain.StoredSettings) (settings
 	return values, errors.Join(failures...)
 }
 
-func listPluginValues(stored settingsdomain.StoredSettings, one plugin.Info, add func([]string, any), values settingsdomain.Values) {
+func listPluginValues(stored StoredSettings, one plugin.Info, add func([]string, any), values settingsdomain.Values) {
 	for _, declared := range one.Settings {
 		path := []string{one.ID, declared.Key}
 		if value, found := stored.GetValue(path...); found {

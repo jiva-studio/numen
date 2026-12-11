@@ -10,14 +10,14 @@ import (
 // again is refused, and the file is left as it was.
 type WriteSettings struct {
 	check   *CheckSettings
-	file    SettingsFile
+	file    SettingsWriter
 	refresh SettingRefresher
 }
 
 // NewWriteSettings makes the use case. After a write, refresh tells the readers of the setting
 // changes.
 func NewWriteSettings(
-	check *CheckSettings, file SettingsFile, refresh SettingRefresher,
+	check *CheckSettings, file SettingsWriter, refresh SettingRefresher,
 ) *WriteSettings {
 	return &WriteSettings{check: check, file: file, refresh: refresh}
 }

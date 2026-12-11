@@ -14,17 +14,17 @@ func getAppearancePath(key string) []string {
 
 // ReadAppearance reads the theme, the mode and the scales the settings file holds.
 type ReadAppearance struct {
-	file SettingsFile
+	read UncheckedReader
 }
 
 // NewReadAppearance makes the use case over the settings file.
-func NewReadAppearance(file SettingsFile) *ReadAppearance {
-	return &ReadAppearance{file: file}
+func NewReadAppearance(read UncheckedReader) *ReadAppearance {
+	return &ReadAppearance{read: read}
 }
 
 // Execute returns the appearance as the file holds it.
 func (u *ReadAppearance) Execute() (themedomain.Appearance, error) {
-	stored, err := u.file.ReadUnchecked()
+	stored, err := u.read()
 	if err != nil {
 		return themedomain.Appearance{}, err
 	}
@@ -40,7 +40,7 @@ func (u *ReadAppearance) Execute() (themedomain.Appearance, error) {
 	}, nil
 }
 
-func getAppearanceValue[T any](stored settingsdomain.StoredSettings, key string) T {
+func getAppearanceValue[T any](stored StoredSettings, key string) T {
 	value, _ := stored.GetValue(getAppearancePath(key)...)
 	typed, isTyped := value.(T)
 	if !isTyped {

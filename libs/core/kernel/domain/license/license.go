@@ -113,8 +113,8 @@ type Info struct {
 	KeyHint        string
 	ActiveProvider string
 	InstanceName   string
-	ExpiresAt      string
-	VerifiedAt     string
+	ExpiresAt      time.Time
+	VerifiedAt     time.Time
 }
 
 // Envelope is the record stored in the key store under license/<id>.
@@ -126,9 +126,9 @@ type Envelope struct {
 	InstanceName       string
 	MachineFingerprint string
 	Status             Status
-	ExpiresAt          string
-	VerifiedAt         string
-	LastSeenAt         string
+	ExpiresAt          time.Time
+	VerifiedAt         time.Time
+	LastSeenAt         time.Time
 }
 
 // Evaluation is the result of evaluating a stored Envelope on this machine at an instant in time.
@@ -161,28 +161,4 @@ func GetKeyHint(key string) string {
 		return "••••"
 	}
 	return "••••-" + string(runes[len(runes)-hintVisibleRunes:])
-}
-
-// FormatTime formats an instant in UTC RFC 3339 format.
-func FormatTime(t time.Time) string {
-	if t.IsZero() {
-		return ""
-	}
-	return t.UTC().Format(time.RFC3339)
-}
-
-// ParseTime parses an RFC 3339 timestamp in UTC, returning the zero Time on empty or invalid text.
-func ParseTime(raw string) (time.Time, bool) {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return time.Time{}, false
-	}
-	t, err := time.Parse(time.RFC3339, trimmed)
-	if err != nil {
-		t, err = time.Parse(time.RFC3339Nano, trimmed)
-		if err != nil {
-			return time.Time{}, false
-		}
-	}
-	return t.UTC(), true
 }
