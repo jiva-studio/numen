@@ -23,3 +23,8 @@ func (a *Account) OnChange(listener func()) { a.progress.OnChange(listener) }
 func (a *Account) IsRestoring(ctx context.Context) bool {
 	return a.progress.pending.read(ctx) != nil
 }
+
+// HasPendingWork reports whether a restore of the identity waits for a plugin to complete it.
+func (a *Account) HasPendingWork(ctx context.Context) bool {
+	return a.IsRestoring(ctx)
+}

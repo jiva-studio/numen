@@ -84,7 +84,7 @@ func TestPublishPresence_FollowsARestoreThatBeginsWithNoKeyRecord(t *testing.T) 
 	}
 
 	testsupport.WaitFor(t, func() bool {
-		return sink.isMet(manifest.RequirementIdentity) && sink.isMet(plugindomain.ConditionRestoring) && refresh.count.Load() > 0
+		return sink.isMet(manifest.RequirementIdentity) && sink.isMet(plugindomain.ConditionIdentityWork) && refresh.count.Load() > 0
 	})
 }
 
@@ -138,6 +138,12 @@ func (p *switchedPresence) IsPresent(context.Context) bool {
 	return p.isOn
 }
 
+func (p *switchedPresence) HasPendingWork(context.Context) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.isOn
+}
+
 func (p *switchedPresence) OnChange(listener func()) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -164,10 +170,14 @@ func TestPublishPresence_IsMetWhileAnotherSourceIsPresentWithNoIdentity(t *testi
 	presence.Follow(t.Context())
 
 	linking.set(true)
-	testsupport.WaitFor(t, func() bool { return sink.isMet(manifest.RequirementIdentity) && refresh.count.Load() > 0 })
+	testsupport.WaitFor(t, func() bool {
+		return sink.isMet(manifest.RequirementIdentity) && sink.isMet(plugindomain.ConditionIdentityWork) && refresh.count.Load() > 0
+	})
 	linking.set(false)
 
-	testsupport.WaitFor(t, func() bool { return !sink.isMet(manifest.RequirementIdentity) })
+	testsupport.WaitFor(t, func() bool {
+		return !sink.isMet(manifest.RequirementIdentity) && !sink.isMet(plugindomain.ConditionIdentityWork)
+	})
 }
 
 func TestProgress_NotifyChangeTellsTheListenersOfTheAccount(t *testing.T) {

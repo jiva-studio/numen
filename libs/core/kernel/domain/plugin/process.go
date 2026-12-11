@@ -70,7 +70,6 @@ func IsSameStatus(a, b ProcessStatus) bool {
 		a.PluginName == b.PluginName && a.Health == b.Health && a.HealthText == b.HealthText
 }
 
-// ConditionRestoring holds while a restore of the identity waits for the chain of the server. A plugin that requires
-// the identity completes the restore, so the host keeps its persistent backend while the condition holds, also where
-// the plugin asked not to be kept.
-const ConditionRestoring = "restoring"
+// ConditionIdentityWork holds while an identity restore, device link, or device revocation waits for a plugin.
+// The host keeps a persistent backend that requires the identity while this condition holds.
+const ConditionIdentityWork = "identity-work"
