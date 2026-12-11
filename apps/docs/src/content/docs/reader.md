@@ -5,7 +5,7 @@ description: How a scan of paper becomes text you can search, and the settings t
 
 A PDF that is scans of paper has no text. The Document OCR plugin reads its pages here, on your machine: three small models, one that divides a page into its parts, one that finds the lines in a part, one that reads the text of a line. Nothing is uploaded and no sign-up is involved.
 
-It reads a scan automatically: a `.pdf`, `.png`, `.jpg`, `.jpeg`, `.gif` or `.webp` whose pages contain no text and that has no text yet. You can also start it yourself with **Recognise the text with Document OCR** in the [commands](/commands/), under **File**, or ask the [agent](/agent/) to read it.
+It reads a scan when you ask: **Recognise the text with Document OCR** in the [commands](/commands/), under **File**, or the [agent](/agent/) asked to read it. With **Recognize automatically** on, off by default, it also reads by itself every `.pdf`, `.png`, `.jpg`, `.jpeg`, `.gif` or `.webp` whose pages contain no text and that has no text yet.
 
 The result is stored in the OCR plugin's folder inside the vault's own `.numen/` folder, `.numen/md.numen.engines.ocr/`, one file per document.
 
@@ -15,12 +15,13 @@ The three models are the plugin's own dependencies, which numen fetches for it.
 
 The settings are the Document OCR plugin's, on its page in the [settings](/settings/), and in the settings file in the object `md.numen.engines.ocr`.
 
-|                   |                                                                                                                                             |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dpi`             | the resolution a page is rendered at before it is read. The default is 300, from 150 to 600. Raising it reads finer print but takes longer. |
-| `language`        | which recognition model reads the lines: `auto`, `cyrillic`, `latin` or `ch`. `auto` is the default.                                        |
-| `customModelPath` | a recognition model of your own, as an ONNX file, read in place of the one the plugin ships with.                                           |
-| `customDictPath`  | the character dictionary that model uses.                                                                                                   |
+|                          |                                                                                                                                                       |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `model`                  | which recognition model reads the lines: `pp-ocrv6-tiny`, the default, `pp-ocrv6-small`, one of the `pp-ocrv5-*` models for a script, or `custom`.    |
+| `dpi`                    | the resolution a page is rendered at before it is read: 150, 200, 300, 400 or 600. The default is 300. Raising it reads finer print but takes longer. |
+| `customModelPath`        | a recognition model of your own, as an ONNX file, read when `model` is `custom`.                                                                      |
+| `customDictPath`         | the character dictionary that model uses.                                                                                                             |
+| `recognizeAutomatically` | whether every PDF and image in the vault that has no text is read without asking. Off by default.                                                     |
 
 Changing one of them takes effect the next time the plugin reads a page.
 

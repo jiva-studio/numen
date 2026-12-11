@@ -35,7 +35,7 @@ The words appear while the run is in progress, so a long talk becomes searchable
 
 ## Sharing the processor
 
-A recording is transcribed only when you ask. Recognising a scanned book and transcribing a recording use the same models and the same processor, so they run in turn, and a long recording lets other waiting work run between its batches.
+A recording is transcribed when you ask, unless **Transcribe automatically** is on in the transcription settings: then every recording in the vault with no transcript is transcribed, after the work you asked for. Recognising a scanned book and transcribing a recording use the same models and the same processor, so they run in turn, and a long recording lets other waiting work run between its batches.
 
 ## When there is no result
 
@@ -59,9 +59,7 @@ It is offered where an enabled plugin proofreads timed text. The proofread trans
 
 ## Where it is kept
 
-The transcript is a [WebVTT](https://developer.mozilla.org/en-US/docs/Web/API/WebVTT_API) file in the transcription plugin's folder, `.numen/md.numen.engines.transcription/`, named after the bytes of the recording. Move or rename the recording and its transcript follows it; keep two copies of one recording and they share it.
-
-WebVTT is an existing standard format, which is its main advantage: it opens in a player, it renders as subtitles in a browser, and it is still useful outside numen.
+The transcript is a [JSON Lines](https://jsonlines.org/) file in the transcription plugin's folder, `.numen/md.numen.engines.transcription/`, named after the bytes of the recording: one line per spoken passage, its words and the seconds of the recording it covers. Move or rename the recording and its transcript follows it; keep two copies of one recording and they share it.
 
 ## From a terminal
 
@@ -75,4 +73,4 @@ numen-cli app:file.createText Research "Lectures/Lecture 4.mp3"
 
 A recording appears in search results like anything else, and a result opens it at the second the words were spoken rather than at the start. Ask the [agent](/agent/) about a lecture and it reads the transcript, quotes it into a note, and can show you the moment.
 
-The transcription's settings are the Audio/Video Transcription plugin's own, on its page in the [settings](/settings/): the model it transcribes with. Parakeet v3, the default, detects which of 25 European languages is spoken; Parakeet v2 transcribes English.
+The transcription's settings are the Audio/Video Transcription plugin's own, on its page in the [settings](/settings/): the model it transcribes with, and **Transcribe automatically**, off by default. Parakeet v3, the default model, detects which of 25 European languages is spoken; Parakeet v2 transcribes English.
