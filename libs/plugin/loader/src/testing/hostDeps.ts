@@ -126,9 +126,10 @@ const MEMBERS: GroupMembers = {
 
 /** The groups of the deps of a plugin host, each holding the members the flat deps give. */
 export function createTestHostDeps(deps: Partial<TestHostDeps> = {}): PluginHostDeps {
-  const pick = <G extends object>(members: Record<keyof G, true>): Partial<G> => {
-    const picked: Partial<G> = {}
-    for (const key of Object.keys(members) as (keyof G & keyof TestHostDeps)[]) {
+  const pick = <K extends keyof PluginHostDeps>(group: K): Partial<PluginHostDeps[K]> => {
+    const picked: Partial<PluginHostDeps[K]> = {}
+    for (const key of Object.keys(MEMBERS[group]) as (keyof PluginHostDeps[K] &
+      keyof TestHostDeps)[]) {
       const value = deps[key]
       if (value !== undefined) {
         Object.assign(picked, { [key]: value })
@@ -137,14 +138,14 @@ export function createTestHostDeps(deps: Partial<TestHostDeps> = {}): PluginHost
     return picked
   }
   return {
-    window: { ...NO_WINDOW, target: 'desktop.editor', ...pick(MEMBERS.window) },
-    plugins: { ...NO_PLUGINS, ...pick(MEMBERS.plugins) },
-    commands: { ...NO_COMMANDS, ...pick(MEMBERS.commands) },
-    slots: { ...NO_SLOTS, ...pick(MEMBERS.slots) },
-    kinds: { ...NO_KINDS, registerKind: () => () => undefined, ...pick(MEMBERS.kinds) },
-    tabs: { ...NO_TABS, ...pick(MEMBERS.tabs) },
-    vault: { ...NO_VAULT, ...pick(MEMBERS.vault) },
-    work: { ...NO_WORK, ...pick(MEMBERS.work) },
+    window: { ...NO_WINDOW, target: 'desktop.editor', ...pick('window') },
+    plugins: { ...NO_PLUGINS, ...pick('plugins') },
+    commands: { ...NO_COMMANDS, ...pick('commands') },
+    slots: { ...NO_SLOTS, ...pick('slots') },
+    kinds: { ...NO_KINDS, registerKind: () => () => undefined, ...pick('kinds') },
+    tabs: { ...NO_TABS, ...pick('tabs') },
+    vault: { ...NO_VAULT, ...pick('vault') },
+    work: { ...NO_WORK, ...pick('work') },
   }
 }
 
