@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { test } from 'node:test'
 import { getGoReferences } from '../../../lib/graph.mjs'
 import {
   MAX_SERVICE_LINES,
+  compareDirectories,
   findOversizedServices,
   findPluginBackendLayerInversions,
   findPurePackages,
@@ -430,10 +434,16 @@ test('wire imports the api, domain, use cases, ports and its sibling wire packag
 })
 
 const VENDOR_LISTING = new Map([
-  ['golang.org/x/text/unicode/norm', ['encoding/binary', 'fmt', 'golang.org/x/text/transform', 'io', 'sync']],
+  [
+    'golang.org/x/text/unicode/norm',
+    ['encoding/binary', 'fmt', 'golang.org/x/text/transform', 'io', 'sync'],
+  ],
   ['golang.org/x/text/transform', ['bytes', 'errors', 'io', 'unicode/utf8']],
   ['golang.org/x/text/cases', ['golang.org/x/text/transform', 'strings', 'unicode']],
-  ['golang.org/x/net/html', ['bufio', 'bytes', 'fmt', 'golang.org/x/net/html/atom', 'io', 'strings']],
+  [
+    'golang.org/x/net/html',
+    ['bufio', 'bytes', 'fmt', 'golang.org/x/net/html/atom', 'io', 'strings'],
+  ],
   ['golang.org/x/net/html/atom', []],
   ['github.com/open-spaced-repetition/go-fsrs/v3', ['fmt', 'math', 'strconv', 'time']],
   ['github.com/go-shiori/go-readability', ['net/http', 'golang.org/x/net/html']],
@@ -446,25 +456,23 @@ const VENDOR_LISTING = new Map([
 const PURE = findPurePackages(VENDOR_LISTING)
 
 test('a third-party package is pure when every import of it, and of what it imports, computes on its arguments', () => {
-  assert.deepEqual(
-    [...PURE].sort(),
-    [
-      'github.com/jiva-studio/numen/libs/shared/netaddr/checkedint',
-      'github.com/open-spaced-repetition/go-fsrs/v3',
-      'golang.org/x/net/html',
-      'golang.org/x/net/html/atom',
-      'golang.org/x/text/cases',
-      'golang.org/x/text/transform',
-      'golang.org/x/text/unicode/norm',
-    ],
-  )
+  assert.deepEqual([...PURE].sort(), [
+    'github.com/jiva-studio/numen/libs/shared/netaddr/checkedint',
+    'github.com/open-spaced-repetition/go-fsrs/v3',
+    'golang.org/x/net/html',
+    'golang.org/x/net/html/atom',
+    'golang.org/x/text/cases',
+    'golang.org/x/text/transform',
+    'golang.org/x/text/unicode/norm',
+  ])
 })
 
 const refusedImports = (file, imports) => {
   const source = `package x\n\nimport (\n${imports.map((one) => `\t"${one}"\n`).join('')})\n`
-  return findPluginBackendLayerInversions([{ file, imports: getGoReferences(source).imports }], PURE).map(
-    (one) => one.symbol.split(' in plugins/')[0],
-  )
+  return findPluginBackendLayerInversions(
+    [{ file, imports: getGoReferences(source).imports }],
+    PURE,
+  ).map((one) => one.symbol.split(' in plugins/')[0])
 }
 
 test('a use case importing another use case, the api, os, the SDK server or an adapter is refused', () => {
@@ -682,13 +690,55 @@ test('a top-level package that imports a vendor module is an engine and no domai
   const parse = (imports) =>
     getGoReferences(`package x\n\nimport (\n${imports.map((one) => `\t"${one}"\n`).join('')})\n`)
       .imports
-  const found = findPluginBackendLayerInversions([
-    { file: 'plugins/a/backend/readability/x.go', imports: parse(['github.com/go-shiori/go-readability']) },
-    { file: 'plugins/a/backend/epub/x.go', imports: parse(['golang.org/x/net/html']) },
-    { file: 'plugins/a/backend/usecase/pages/x.go', imports: parse([`${own}/readability`, `${own}/epub`]) },
-  ], PURE)
+  const found = findPluginBackendLayerInversions(
+    [
+      {
+        file: 'plugins/a/backend/readability/x.go',
+        imports: parse(['github.com/go-shiori/go-readability']),
+      },
+      { file: 'plugins/a/backend/epub/x.go', imports: parse(['golang.org/x/net/html']) },
+      {
+        file: 'plugins/a/backend/usecase/pages/x.go',
+        imports: parse([`${own}/readability`, `${own}/epub`]),
+      },
+    ],
+    PURE,
+  )
   assert.deepEqual(
     found.map((one) => one.symbol.split(' in plugins/')[0]),
     [`use case usecase/pages imports ${own}/readability`],
   )
+})
+
+test('compareDirectories reports missing, extra, and drifted files and passes identical directories', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'numen-compare-dirs-'))
+  try {
+    const expected = path.join(root, 'expected')
+    const actual = path.join(root, 'actual')
+    fs.mkdirSync(expected)
+    fs.writeFileSync(path.join(expected, 'a.mjs'), 'export const a = 1\n')
+    fs.writeFileSync(path.join(expected, 'b.mjs'), 'export const b = 2\n')
+
+    assert.equal(compareDirectories(expected, actual, 'expected', 'actual').length, 1)
+
+    fs.mkdirSync(actual)
+    fs.writeFileSync(path.join(actual, 'a.mjs'), 'export const a = 1\n')
+    fs.writeFileSync(path.join(actual, 'b.mjs'), 'export const b = 2\n')
+    assert.deepEqual(compareDirectories(expected, actual, 'expected', 'actual'), [])
+
+    fs.writeFileSync(path.join(actual, 'a.mjs'), 'export const a = 9\n')
+    fs.unlinkSync(path.join(actual, 'b.mjs'))
+    fs.writeFileSync(path.join(actual, 'c.mjs'), 'export const c = 3\n')
+    const findings = compareDirectories(expected, actual, 'expected', 'actual')
+    assert.deepEqual(
+      findings.map((one) => `${one.file}: ${one.symbol}`),
+      [
+        'actual/a.mjs: drifted from expected/a.mjs',
+        'actual/b.mjs: missing file (must match expected/b.mjs)',
+        'actual/c.mjs: extra file not in expected',
+      ],
+    )
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
 })

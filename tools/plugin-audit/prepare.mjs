@@ -17,7 +17,7 @@
  * plugin's previous records. Writes <work>/prepared/<id>.json for every plugin and, for each one
  * the agent must review, <work>/requests/<id>.json.
  */
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -28,11 +28,9 @@ import {
   ManifestError,
   listPluginNames,
   parseManifest,
-  readManifestFile,
 } from '../shared/manifests.mjs'
 import { runTool } from '../shared/tools.mjs'
 import { createGitHub, getLatestReleaseRevision } from '../plugin-registry/external.mjs'
-import { readNetworkUse } from '../plugin-registry/network.mjs'
 import { readSources } from '../plugin-registry/registry.mjs'
 import {
   RevisionError,
@@ -45,17 +43,16 @@ import {
   readBlobs,
   writeRevisionFiles,
 } from '../plugin-registry/revision.mjs'
-import { readTextFile } from './files.mjs'
 import { readPluginHistory } from './history.mjs'
-import { buildAgentPrompt, getPromptConfig } from './llm/prompt.mjs'
+import { getPromptConfig } from './llm/prompt.mjs'
 import { getAgentModel } from './llm/provider.mjs'
-import { stripComments } from './llm/strip.mjs'
+import { describePlugin, listTrackedFiles, preparePlugin, readInternalPlugin } from './plan.mjs'
 import { decideAuditMode, findBaseline } from './policy.mjs'
 import { FAILED_FILE } from './publish.mjs'
-import { runStatic } from './static/runStatic.mjs'
+
+export { listTrackedFiles, preparePlugin, readInternalPlugin }
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
-const REGULAR_MODES = new Set(['100644', '100755'])
 
 const readOption = (args, name, fallback = null) =>
   args.includes(name) ? args[args.indexOf(name) + 1] : fallback
@@ -82,167 +79,11 @@ const listChangedFilesBetween = (root, fromCommit, toCommit, relPath) => {
     .map((file) => (file.startsWith(`${relPath}/`) ? file.slice(relPath.length + 1) : file))
 }
 
-/** The share of the bytes of the files `files` of `dir` that the files `changedFiles` hold. */
-const getChangedShare = (dir, files, changedFiles) => {
-  const changed = new Set(changedFiles)
-  let total = 0
-  let part = 0
-  for (const path of files) {
-    const size = statSync(join(dir, path)).size
-    total += size
-    if (changed.has(path)) part += size
-  }
-  return total === 0 ? 0 : part / total
-}
-
-const readSourceFiles = (dir, files) =>
-  files
-    .map((path) => ({ path, content: readTextFile(dir, path) }))
-    .filter((file) => file.content !== null)
-
-/**
- * The files git tracks under the folder `path` of the checkout `root`, by path from `path`. A
- * link or a submodule there is an error: its target is not part of the audited source.
- *
- * @param {string} root - the repository root
- * @param {string} path - a folder of the repository, from the root
- * @returns {string[]}
- */
-export function listTrackedFiles(root, path) {
-  const result = runTool('git', ['-C', root, 'ls-files', '--stage', '-z', '--', path], {
-    encoding: 'utf8',
-  })
-  if (result.error) throw result.error
-  if (result.status !== 0) throw new Error(`git ls-files failed: ${result.stderr}`)
-  const prefix = `${path}/`
-  const files = new Set()
-  for (const entry of result.stdout.split('\0')) {
-    if (entry === '') continue
-    const tab = entry.indexOf('\t')
-    const [mode] = entry.slice(0, tab).split(' ')
-    const file = entry.slice(tab + 1)
-    if (!file.startsWith(prefix)) continue
-    if (!REGULAR_MODES.has(mode)) throw new Error(`${file} is not a regular file`)
-    files.add(file.slice(prefix.length))
-  }
-  return [...files].sort()
-}
-
-/**
- * Reads the plugin of folder `folder` under `<root>/plugins` from the checkout: its id, version
- * and permissions from manifest.json, the files git tracks in the folder, and its network use read
- * the way the registry reads it.
- *
- * @param {string} root - the repository root
- * @param {string} folder - the folder name under `plugins/`
- * @returns {{ id: string, version: string, path: string, dir: string, files: string[], permissions: string[], network: { isNetworked: boolean, hosts: string[] } }}
- */
-export function readInternalPlugin(root, folder) {
-  const path = `plugins/${folder}`
-  const dir = join(root, path)
-  const { manifest } = readManifestFile(join(dir, MANIFEST_FILE))
-  return describePlugin(dir, path, toJson(ManifestSchema, manifest), listTrackedFiles(root, path))
-}
-
-const describePlugin = (dir, path, json, files) => {
-  const use = readNetworkUse(dir, json)
-  return {
-    id: json.id,
-    version: json.version,
-    path,
-    dir,
-    files,
-    permissions: json.permissions ?? [],
-    network: { isNetworked: use.isNetworked, hosts: use.hosts },
-  }
-}
-
 const PLUGIN_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 
 const writeJson = (file, value) => {
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`)
-}
-
-/**
- * Plans the audit of one plugin: runs Layer 1, decides the mode and, unless the audit is
- * skipped, builds the request the review job sends to the agent.
- *
- * @returns {{ decision: { mode: string, reason: string }, prepared: object, request: object | null }}
- */
-export function preparePlugin({
-  plugin,
-  commit,
-  changedFiles = [],
-  history,
-  promptVersion,
-  model,
-  now = new Date().toISOString(),
-}) {
-  const baseline = findBaseline(history.records)
-  const staticResult = runStatic({
-    dir: plugin.dir,
-    files: plugin.files,
-    network: plugin.network,
-    previousSignals: baseline?.signals ?? null,
-  })
-  const texts = readSourceFiles(plugin.dir, plugin.files)
-  const textPaths = new Set(texts.map((file) => file.path))
-  const binaryFiles = plugin.files.filter((path) => !textPaths.has(path))
-  const decision = decideAuditMode({
-    commit,
-    promptVersion,
-    model,
-    records: history.records,
-    changedFiles,
-    changedShare: getChangedShare(plugin.dir, plugin.files, changedFiles ?? []),
-    binaryFiles,
-    permissions: plugin.permissions,
-    network: plugin.network,
-    signals: staticResult.signals,
-  })
-  const knownChangedFiles = changedFiles ?? []
-  if (decision.mode === 'skip') {
-    return { decision, prepared: { pluginId: plugin.id, history, record: null }, request: null }
-  }
-
-  // The agent judges each static finding by this id, and the record keeps it for the merge.
-  const staticFindings = staticResult.findings.map((finding, index) => ({
-    id: `S${index + 1}`,
-    ...finding,
-  }))
-  const files = texts.map((file) => ({
-    path: file.path,
-    content: stripComments(file.path, file.content),
-  }))
-  const request = {
-    pluginId: plugin.id,
-    mode: decision.mode,
-    promptVersion,
-    model,
-    changedFiles: knownChangedFiles,
-    staticFindings,
-    user: buildAgentPrompt({
-      pluginId: plugin.id,
-      version: plugin.version,
-      mode: decision.mode,
-      riskyFiles: staticResult.riskyFiles,
-      changedFiles: knownChangedFiles,
-      filePaths: files.map((file) => file.path),
-      binaryFiles,
-    }),
-    files,
-  }
-  const record = {
-    version: plugin.version,
-    commit,
-    auditedAt: now,
-    mode: decision.mode,
-    staticFindings,
-    signals: staticResult.signals,
-    permissions: plugin.permissions,
-  }
-  return { decision, prepared: { pluginId: plugin.id, history, record }, request }
 }
 
 const RELEASE_PREFIX = /^v/

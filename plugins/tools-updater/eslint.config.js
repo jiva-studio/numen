@@ -3,7 +3,7 @@ import tseslint from 'typescript-eslint'
 import pluginVue from 'eslint-plugin-vue'
 import prettier from 'eslint-config-prettier'
 import boundaries from 'eslint-plugin-boundaries'
-import numen from './numen-rules.mjs'
+import numen from './numen-rules/index.mjs'
 
 const contract = ['plugin-sdk', 'ui']
 

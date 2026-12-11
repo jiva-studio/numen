@@ -2123,7 +2123,7 @@
       "name": "eslint/script-rules",
       "paths": [
         "tools/lint-layers/base-eslint.mjs",
-        "tools/lint-layers/numen-rules.mjs"
+        "tools/lint-layers/numen-rules/**"
       ],
       "tags": [
         "style",
@@ -2137,7 +2137,7 @@
       "name": "eslint/pure-segment",
       "paths": [
         "tools/lint-layers/base-eslint.mjs",
-        "tools/lint-layers/numen-rules.mjs"
+        "tools/lint-layers/numen-rules/**"
       ],
       "tags": [
         "style",
@@ -2151,7 +2151,7 @@
       "name": "eslint/composable",
       "paths": [
         "tools/lint-layers/base-eslint.mjs",
-        "tools/lint-layers/numen-rules.mjs"
+        "tools/lint-layers/numen-rules/**"
       ],
       "tags": [
         "style",
@@ -2165,7 +2165,7 @@
       "name": "eslint/clock",
       "paths": [
         "tools/lint-layers/base-eslint.mjs",
-        "tools/lint-layers/numen-rules.mjs"
+        "tools/lint-layers/numen-rules/**"
       ],
       "tags": [
         "style",
@@ -2193,7 +2193,7 @@
       "name": "eslint/literal-text",
       "paths": [
         "tools/lint-layers/base-eslint.mjs",
-        "tools/lint-layers/numen-rules.mjs"
+        "tools/lint-layers/numen-rules/**"
       ],
       "tags": [
         "style",
@@ -2207,7 +2207,7 @@
       "name": "eslint/page-globals",
       "paths": [
         "tools/lint-layers/base-eslint.mjs",
-        "tools/lint-layers/numen-rules.mjs"
+        "tools/lint-layers/numen-rules/**"
       ],
       "tags": [
         "style",
@@ -2221,7 +2221,7 @@
       "name": "eslint/plain-library",
       "paths": [
         "tools/lint-layers/base-eslint.mjs",
-        "tools/lint-layers/numen-rules.mjs"
+        "tools/lint-layers/numen-rules/**"
       ],
       "tags": [
         "style",
@@ -2235,7 +2235,7 @@
       "name": "eslint/style-declaration",
       "paths": [
         "tools/lint-layers/base-eslint.mjs",
-        "tools/lint-layers/numen-rules.mjs"
+        "tools/lint-layers/numen-rules/**"
       ],
       "tags": [
         "style",
