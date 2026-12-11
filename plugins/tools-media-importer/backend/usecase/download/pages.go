@@ -22,7 +22,7 @@ func NewPages(web Web) *PageProvider {
 }
 
 // CanHandle reports whether the target is a page other than a video site.
-func (p *PageProvider) CanHandle(target string) bool { return !IsVideoSite(target) }
+func (p *PageProvider) CanHandle(target string) bool { return !isVideoSite(target) }
 
 // GetDownloadModel returns the reader that produces the article.
 func (p *PageProvider) GetDownloadModel(context.Context, string) fetch.Model {

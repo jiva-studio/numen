@@ -177,7 +177,7 @@ func TestPagesProviderGetsTheArticleText(t *testing.T) {
 	if !pages.CanHandle("https://example.com/article") || pages.CanHandle("https://www.youtube.com/watch?v=tidalmill01") {
 		t.Fatal("PageProvider.CanHandle misclassified site")
 	}
-	if IsVideoSite("http://\x00") {
+	if isVideoSite("http://\x00") {
 		t.Fatal("invalid URL treated as video site")
 	}
 	y, _ := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"sh", "-c", "echo 2025.01.01"}}}, process.Runner{}, nil, nil, ytdlpjson.Output{})

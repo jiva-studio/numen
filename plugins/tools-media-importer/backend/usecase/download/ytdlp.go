@@ -62,7 +62,7 @@ func newYtDLP(c fetch.Config, runner Runner, files Files, paths Paths, output Ou
 	return v, copies
 }
 
-func (v *ytDLP) CanHandle(target string) bool { return IsVideoSite(target) && v.command.isPresent() }
+func (v *ytDLP) CanHandle(target string) bool { return isVideoSite(target) && v.command.isPresent() }
 
 func (v *ytDLP) GetDownloadModel(ctx context.Context, _ string) fetch.Model {
 	return fetch.Model{Tool: "yt-dlp", Version: v.getVersion(ctx), Producer: producerCaptions}
@@ -332,8 +332,7 @@ func matchLanguage(language string) func(string) bool {
 
 func isOriginalTrack(track string) bool { return strings.HasSuffix(track, "-orig") }
 
-// IsVideoSite reports whether pos names a supported video hosting site.
-func IsVideoSite(pos string) bool {
+func isVideoSite(pos string) bool {
 	address, err := url.Parse(pos)
 	if err != nil {
 		return false

@@ -28,7 +28,7 @@ type videoCopy struct {
 }
 
 func (c *videoCopy) CanHandle(target string) bool {
-	return IsVideoSite(target) && c.command.isPresent()
+	return isVideoSite(target) && c.command.isPresent()
 }
 
 func (c *videoCopy) Download(ctx context.Context, target string, media fetch.Media, into io.Writer) (fetch.Copy, error) {
