@@ -183,7 +183,6 @@ type failingAcceptListener struct {
 }
 
 func (l failingAcceptListener) Accept() (net.Conn, error) {
-	time.Sleep(20 * time.Millisecond)
 	return nil, l.err
 }
 

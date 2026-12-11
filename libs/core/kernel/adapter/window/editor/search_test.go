@@ -122,7 +122,10 @@ func TestAResultReturnsWhatTheVaultContainsAtItsPath(t *testing.T) {
 	// The text of a book is extracted in the background, and the search returns
 	// it once extraction has finished.
 	kinds := map[string]bool{}
-	for range 500 {
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(5 * time.Second)
+	for {
 		answer, err := client.SearchText(t.Context(), connect.NewRequest(&v1.SearchTextRequest{
 			Query: "book", Mode: v1.SearchMode_SEARCH_MODE_WORDS,
 		}))
@@ -136,7 +139,11 @@ func TestAResultReturnsWhatTheVaultContainsAtItsPath(t *testing.T) {
 		if _, target := kinds["library/A Book.epub"]; target {
 			break
 		}
-		time.Sleep(10 * time.Millisecond)
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatalf("the book text was not indexed in time, got %v", kinds)
+		}
 	}
 
 	want := map[string]bool{

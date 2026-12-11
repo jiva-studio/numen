@@ -130,8 +130,11 @@ func TestOnePartThatCouldNotBeReadPreservesTheRest(t *testing.T) {
 
 func TestMultiRegionPreservesReadingOrder(t *testing.T) {
 	page := image.NewRGBA(image.Rect(0, 0, 600, 800))
+	thirdDone := make(chan struct{})
+	secondDone := make(chan struct{})
 
 	r := &Recognizer{
+		jobs: 3,
 		layout: partsOf(
 			image.Rect(10, 10, 590, 100),
 			image.Rect(10, 110, 590, 250),
@@ -143,12 +146,14 @@ func TestMultiRegionPreservesReadingOrder(t *testing.T) {
 			h := img.Bounds().Dy()
 			switch {
 			case h < 120:
-				time.Sleep(20 * time.Millisecond)
+				<-secondDone
 				return []read.RecResult{{Text: "first section", Score: 0.9, Box: [4]int{0, 0, 100, 20}}}, nil
 			case h < 180:
-				time.Sleep(10 * time.Millisecond)
+				<-thirdDone
+				defer close(secondDone)
 				return []read.RecResult{{Text: "second section", Score: 0.9, Box: [4]int{0, 0, 100, 20}}}, nil
 			default:
+				defer close(thirdDone)
 				return []read.RecResult{{Text: "third section", Score: 0.9, Box: [4]int{0, 0, 100, 20}}}, nil
 			}
 		}),

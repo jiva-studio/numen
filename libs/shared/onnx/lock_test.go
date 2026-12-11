@@ -3,6 +3,7 @@ package onnx
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,10 +18,9 @@ import (
 const (
 	envHolderDir = "NUMEN_ONNX_LOCK_TEST_DIR"
 	envHolderLog = "NUMEN_ONNX_LOCK_TEST_LOG"
-	holdFor      = 120 * time.Millisecond
 )
 
-func hold(dir, log, name string) error {
+func hold(dir, log, name string, wait func()) error {
 	release, err := lockDir(dir)
 	if err != nil {
 		return err
@@ -28,7 +28,7 @@ func hold(dir, log, name string) error {
 	if err := appendLine(log, "enter "+name); err != nil {
 		return err
 	}
-	time.Sleep(holdFor)
+	wait()
 	if err := appendLine(log, "leave "+name); err != nil {
 		return err
 	}
@@ -70,10 +70,20 @@ func TestTheHolderOfALockIsAloneInTheDirectory(t *testing.T) {
 	dir, log := filepath.Join(t.TempDir(), "digest"), filepath.Join(t.TempDir(), "log")
 	var group sync.WaitGroup
 	errs := make(chan error, 4)
+	entered := make(chan chan struct{}, 4)
 	for i := range 4 {
 		group.Go(func() {
-			errs <- hold(dir, log, fmt.Sprint("goroutine-", i))
+			errs <- hold(dir, log, fmt.Sprint("goroutine-", i), func() {
+				release := make(chan struct{})
+				entered <- release
+				<-release
+			})
 		})
+	}
+	for range 4 {
+		release := <-entered
+		runtime.Gosched()
+		close(release)
 	}
 	group.Wait()
 	close(errs)
@@ -92,13 +102,45 @@ func TestTwoProcessesCompilingOneDigestTakeTurns(t *testing.T) {
 	}
 	dir, log := filepath.Join(t.TempDir(), "digest"), filepath.Join(t.TempDir(), "log")
 	var commands []*exec.Cmd
+	pipes := make(map[string]io.WriteCloser, 3)
 	for i := range 3 {
+		name := fmt.Sprint("process-", i)
 		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestHolderProcess$")
-		cmd.Env = append(os.Environ(), envHolderDir+"="+dir, envHolderLog+"="+log, "NUMEN_ONNX_LOCK_TEST_NAME="+fmt.Sprint("process-", i))
+		cmd.Env = append(os.Environ(), envHolderDir+"="+dir, envHolderLog+"="+log, "NUMEN_ONNX_LOCK_TEST_NAME="+name)
+		stdin, err := cmd.StdinPipe()
+		if err != nil {
+			t.Fatal(err)
+		}
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)
 		}
 		commands = append(commands, cmd)
+		pipes[name] = stdin
+	}
+	ticker := time.NewTicker(time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(10 * time.Second)
+	for len(pipes) > 0 {
+		if raw, err := os.ReadFile(log); err == nil {
+			for line := range strings.SplitSeq(string(raw), "\n") {
+				if name, ok := strings.CutPrefix(line, "enter "); ok {
+					if stdin, waiting := pipes[name]; waiting {
+						if err := stdin.Close(); err != nil {
+							t.Fatal(err)
+						}
+						delete(pipes, name)
+					}
+				}
+			}
+		}
+		if len(pipes) == 0 {
+			break
+		}
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatalf("timed out waiting for child holders to enter; remaining %d", len(pipes))
+		}
 	}
 	for _, cmd := range commands {
 		if err := cmd.Wait(); err != nil {
@@ -115,7 +157,11 @@ func TestHolderProcess(t *testing.T) {
 	if dir == "" {
 		t.Skip("runs only as a child of the test that starts it")
 	}
-	if err := hold(dir, os.Getenv(envHolderLog), os.Getenv("NUMEN_ONNX_LOCK_TEST_NAME")); err != nil {
+	if err := hold(dir, os.Getenv(envHolderLog), os.Getenv("NUMEN_ONNX_LOCK_TEST_NAME"), func() {
+		if _, err := io.ReadAll(os.Stdin); err != nil {
+			t.Error(err)
+		}
+	}); err != nil {
 		t.Fatal(err)
 	}
 }

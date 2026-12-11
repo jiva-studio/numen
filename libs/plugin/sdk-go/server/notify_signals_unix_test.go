@@ -44,7 +44,6 @@ func TestNotifySignalsDeliversUntilStopped(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("expected SIGUSR1 on guardSig")
 	}
-	time.Sleep(10 * time.Millisecond)
 	select {
 	case <-sigCh2:
 		t.Fatal("expected no SIGUSR1 on sigCh2 after stop2()")

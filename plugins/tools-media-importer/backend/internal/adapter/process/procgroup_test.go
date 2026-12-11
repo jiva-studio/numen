@@ -32,14 +32,19 @@ func runTestProgram(ctx context.Context, command []string, arguments ...string) 
 
 func waitFor(t *testing.T, what string, holds func() bool) {
 	t.Helper()
-	const attempts = 3000
-	for range attempts {
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(30 * time.Second)
+	for {
 		if holds() {
 			return
 		}
-		time.Sleep(10 * time.Millisecond)
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatalf("%s did not happen", what)
+		}
 	}
-	t.Fatalf("%s did not happen", what)
 }
 
 func isAlive(pid int) bool {

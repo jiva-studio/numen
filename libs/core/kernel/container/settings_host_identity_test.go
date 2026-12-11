@@ -23,12 +23,7 @@ func TestAPluginHostIsSubscribedOncePerHost(t *testing.T) {
 	}
 	reader.await(t)
 	reader.expectNothing(t)
-	for range 500 {
-		if len(host.listUpdates()) > 0 {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	waitFor(t, func() bool { return len(host.listUpdates()) > 0 })
 	time.Sleep(quiet)
 
 	if got := host.listUpdates(); len(got) != 1 || got[0] != eventPlugin+".mode" {

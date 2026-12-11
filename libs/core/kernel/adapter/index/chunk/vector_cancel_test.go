@@ -30,15 +30,11 @@ func TestSavingVectorsCanceledAtAnyMomentDoesNotCrash(t *testing.T) {
 				vectors = append(vectors, s.vectorFor(row, "m", 1))
 			}
 
-			ctx, cancel := context.WithCancel(t.Context())
+			ctx, cancel := context.WithTimeout(t.Context(), time.Duration(i)*40*time.Microsecond)
 			defer cancel()
-			go func() {
-				time.Sleep(time.Duration(i) * 40 * time.Microsecond)
-				cancel()
-			}()
 
 			// Finishing, being canceled, or finding the transaction rolled back by the cancellation are all fine; the process surviving is the point.
-			if err := s.db.Chunks().SaveVectorsInBatches(ctx, vectors, 7); err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, sql.ErrTxDone) {
+			if err := s.db.Chunks().SaveVectorsInBatches(ctx, vectors, 7); err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, sql.ErrTxDone) {
 				t.Error(err)
 			}
 		})

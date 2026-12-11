@@ -12,7 +12,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
@@ -209,6 +208,9 @@ func TestRead_StopsOnContextCancelWithoutLeakedGoroutines(t *testing.T) {
 		_, err := u.read(ctx, domain.Vault{ID: "v"}, found)
 		isDone <- err
 	}()
+	ticker := time.NewTicker(time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(10 * time.Second)
 	for {
 		vault.mu.Lock()
 		running := vault.active
@@ -216,7 +218,11 @@ func TestRead_StopsOnContextCancelWithoutLeakedGoroutines(t *testing.T) {
 		if running == defaultExtractors {
 			break
 		}
-		time.Sleep(time.Millisecond)
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatalf("expected %d active extractors", defaultExtractors)
+		}
 	}
 	cancel()
 
@@ -236,12 +242,15 @@ func TestRead_StopsOnContextCancelWithoutLeakedGoroutines(t *testing.T) {
 
 func waitForGoroutines(t *testing.T, before int) {
 	t.Helper()
-	deadline := testsupport.GetMachine().Now().Add(5 * time.Second)
+	ticker := time.NewTicker(time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(5 * time.Second)
 	for runtime.NumGoroutine() > before {
-		if testsupport.GetMachine().Now().After(deadline) {
+		select {
+		case <-ticker.C:
+		case <-deadline:
 			t.Fatalf("%d goroutines are running, there were %d before the read", runtime.NumGoroutine(), before)
 		}
-		time.Sleep(time.Millisecond)
 	}
 }
 

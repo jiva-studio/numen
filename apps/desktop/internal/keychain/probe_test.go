@@ -11,16 +11,26 @@ import (
 // blockingBackend answers nothing until it is released.
 type blockingBackend struct {
 	release chan struct{}
+	probed  chan struct{}
 	probes  int
 	mu      sync.Mutex
 }
 
-func newBlockingBackend() *blockingBackend { return &blockingBackend{release: make(chan struct{})} }
+func newBlockingBackend() *blockingBackend {
+	return &blockingBackend{
+		release: make(chan struct{}),
+		probed:  make(chan struct{}, 1),
+	}
+}
 
 func (b *blockingBackend) Get(string) (string, error) {
 	b.mu.Lock()
 	b.probes++
 	b.mu.Unlock()
+	select {
+	case b.probed <- struct{}{}:
+	default:
+	}
 	<-b.release
 	return "", nil
 }
@@ -67,7 +77,7 @@ func TestACallWaitingForASharedProbeReturnsWithItsOwnContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	first := make(chan error, 1)
 	go func() { _, err := store.GetKey(ctx, entryName); first <- err }()
-	time.Sleep(50 * time.Millisecond)
+	<-backend.probed
 
 	second, stop := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer stop()

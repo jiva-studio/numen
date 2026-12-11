@@ -266,13 +266,19 @@ func next[T any](t *testing.T, from <-chan T) T {
 
 func waitFor(t *testing.T, what string, is func() bool) {
 	t.Helper()
-	for range 500 {
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(5 * time.Second)
+	for {
 		if is() {
 			return
 		}
-		time.Sleep(10 * time.Millisecond)
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatal(what)
+		}
 	}
-	t.Fatal(what)
 }
 
 func titleOf(t *testing.T, db *testIndex, v domain.Vault, path string) string {

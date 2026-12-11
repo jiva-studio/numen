@@ -344,7 +344,7 @@ func TestAChatCanceledWhileTheServiceIsSilentEndsTheRequest(t *testing.T) {
 		_, err := newTestService(t).Chat(ctx, newCall("openrouter", address, testKey, "m"), chatUser("hi"), ignoreFrame)
 		finish <- err
 	}()
-	time.Sleep(100 * time.Millisecond)
+	waitForRequest(t, fake)
 
 	cancel()
 

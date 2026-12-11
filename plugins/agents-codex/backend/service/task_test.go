@@ -280,13 +280,26 @@ func TestACanceledTaskEndsTheProgram(t *testing.T) {
 }
 
 func TestClosingThePluginEndsATaskThatRuns(t *testing.T) {
-	svc := newCodex(t, nil, writeScript(t, "codex", "sleep 30\n"))
+	started := filepath.Join(t.TempDir(), "started")
+	svc := newCodex(t, nil, writeScript(t, "codex", "printf x > '"+started+"'\nsleep 30\n"))
 	ended := make(chan error, 1)
 	go func() {
 		_, _, err := runTask(t.Context(), svc, taskCall(nil), &acp.TaskRequest{Prompt: "hi"})
 		ended <- err
 	}()
-	time.Sleep(200 * time.Millisecond)
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(10 * time.Second)
+	for {
+		if _, err := os.Stat(started); err == nil {
+			break
+		}
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatal("the task process never started")
+		}
+	}
 
 	if err := svc.tasks.Close(); err != nil {
 		t.Fatal(err)

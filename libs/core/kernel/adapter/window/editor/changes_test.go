@@ -97,21 +97,17 @@ func openVaultWithWindow(t *testing.T, notes map[string]string) openedWindow {
 
 	// The window opens on what the first scan stored; the watcher reports only
 	// what happens after it.
-	for range 200 {
+	testsupport.WaitFor(t, func() bool {
 		state, err := client.GetVaultState(t.Context(), connect.NewRequest(&v1.GetVaultStateRequest{}))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if state.Msg.GetScan().GetIsReady() {
-			return openedWindow{client: client, window: watching, root: root, installation: installation}
-		}
 		if reason := state.Msg.GetScan().GetError(); reason != "" {
 			t.Fatalf("the first scan failed: %s", reason)
 		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatal("the first scan did not finish")
-	return openedWindow{}
+		return state.Msg.GetScan().GetIsReady()
+	})
+	return openedWindow{client: client, window: watching, root: root, installation: installation}
 }
 
 // TestAnEditReachesAListener covers the whole path: a file on disk, the
@@ -378,16 +374,12 @@ func opening(t *testing.T, hold *held, notes map[string]string, sync naming.Foll
 func (f *going) read(t *testing.T) {
 	t.Helper()
 
-	for range 500 {
-		if editor.SessionOf(t, f.installation).Runtime.IsReady() {
-			return
-		}
+	testsupport.WaitFor(t, func() bool {
 		if why := editor.SessionOf(t, f.installation).Runtime.GetError(); why != "" {
 			t.Fatalf("the vault could not be read: %v", why)
 		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatal("the vault in the window was never read")
+		return editor.SessionOf(t, f.installation).Runtime.IsReady()
+	})
 }
 
 // held is a writer that blocks until a test releases it, which simulates a

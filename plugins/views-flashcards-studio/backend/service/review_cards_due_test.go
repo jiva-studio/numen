@@ -214,9 +214,15 @@ func BenchmarkWatchCardsDue(b *testing.B) {
 
 	// A vault is read when the window opens it, and that is done before the
 	// clock starts: what is measured here is what counting one costs.
+	ticker := time.NewTicker(time.Millisecond)
+	defer ticker.Stop()
 	for _, v := range all {
 		for handler.countVault(ctx, v).Counted.IsIndexing {
-			time.Sleep(time.Millisecond)
+			select {
+			case <-ctx.Done():
+				b.Fatal(ctx.Err())
+			case <-ticker.C:
+			}
 		}
 	}
 

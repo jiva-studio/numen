@@ -73,12 +73,17 @@ func front(t *testing.T, handler *API) *api.WatchCardsDueResponse {
 	var out *api.WatchCardsDueResponse
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
+	ticker := time.NewTicker(20 * time.Millisecond)
+	defer ticker.Stop()
 	for ctx.Err() == nil {
 		out = readCardsDue(t, client)
 		if !slices.ContainsFunc(out.Vaults, func(one *api.VaultCardsDue) bool { return one.IsIndexing }) {
 			return out
 		}
-		time.Sleep(20 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+		case <-ticker.C:
+		}
 	}
 	t.Fatal("a vault was still being read")
 	return out

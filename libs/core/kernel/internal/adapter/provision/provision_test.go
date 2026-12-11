@@ -15,6 +15,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -93,41 +94,40 @@ func TestRegistry_RoutesRequirementByKind(t *testing.T) {
 }
 
 func TestRegistry_ConcurrentRequestsShareOneRun(t *testing.T) {
-	provisioner := &fakeProvisioner{kind: manifest.DependencyKindModel, gate: make(chan struct{})}
-	registry := NewObservedRegistry(nil, provisioner)
-	req := manifest.DependencyRequirement{ID: "m", Kind: manifest.DependencyKindModel, Version: "1"}
+	synctest.Test(t, func(t *testing.T) {
+		provisioner := &fakeProvisioner{kind: manifest.DependencyKindModel, gate: make(chan struct{})}
+		registry := NewObservedRegistry(nil, provisioner)
+		req := manifest.DependencyRequirement{ID: "m", Kind: manifest.DependencyKindModel, Version: "1"}
 
-	const callers = 5
-	var heard [callers]atomic.Int32
-	var started, finished sync.WaitGroup
-	started.Add(callers)
-	finished.Add(callers)
-	for i := range callers {
-		go func() {
-			defer finished.Done()
-			started.Done()
-			_, err := registry.Provision(t.Context(), req, func(plugin.DependencyStatus) { heard[i].Add(1) })
-			if err != nil {
-				t.Error(err)
-			}
-		}()
-	}
-	started.Wait()
-	for !registry.flights.isRunning(req.GetIdentity()) {
-		time.Sleep(time.Millisecond)
-	}
-	time.Sleep(50 * time.Millisecond)
-	close(provisioner.gate)
-	finished.Wait()
-
-	if got := provisioner.calls.Load(); got != 1 {
-		t.Errorf("the provisioner ran %d times, want 1", got)
-	}
-	for i := range heard {
-		if heard[i].Load() == 0 {
-			t.Errorf("caller %d heard no progress", i)
+		const callers = 5
+		var heard [callers]atomic.Int32
+		var finished sync.WaitGroup
+		finished.Add(callers)
+		for i := range callers {
+			go func() {
+				defer finished.Done()
+				_, err := registry.Provision(t.Context(), req, func(plugin.DependencyStatus) { heard[i].Add(1) })
+				if err != nil {
+					t.Error(err)
+				}
+			}()
 		}
-	}
+		synctest.Wait()
+		if !registry.flights.isRunning(req.GetIdentity()) {
+			t.Fatal("the flight did not start")
+		}
+		close(provisioner.gate)
+		finished.Wait()
+
+		if got := provisioner.calls.Load(); got != 1 {
+			t.Errorf("the provisioner ran %d times, want 1", got)
+		}
+		for i := range heard {
+			if heard[i].Load() == 0 {
+				t.Errorf("caller %d heard no progress", i)
+			}
+		}
+	})
 }
 
 func TestDownloadVerifiesChecksumAndWritesToCachePath(t *testing.T) {
@@ -338,38 +338,42 @@ func TestTheCacheFolderNamesKindIdVersionAndPlatform(t *testing.T) {
 }
 
 func TestARunContinuesWhenEveryCallerStopsWaiting(t *testing.T) {
-	provisioner := &fakeProvisioner{kind: manifest.DependencyKindModel, gate: make(chan struct{})}
-	registry := NewObservedRegistry(nil, provisioner)
-	req := manifest.DependencyRequirement{ID: "m", Kind: manifest.DependencyKindModel}
-	ctx, cancel := context.WithCancel(t.Context())
-	errs := make(chan error, 1)
-	go func() {
-		_, err := registry.Provision(ctx, req, nil)
-		errs <- err
-	}()
-	for !registry.flights.isRunning(req.GetIdentity()) {
-		time.Sleep(time.Millisecond)
-	}
-	cancel()
-	if err := <-errs; !errors.Is(err, context.Canceled) {
-		t.Fatalf("err = %v, want canceled", err)
-	}
-	if !registry.flights.isRunning(req.GetIdentity()) {
-		t.Fatal("the run ended when its only caller left")
-	}
+	synctest.Test(t, func(t *testing.T) {
+		provisioner := &fakeProvisioner{kind: manifest.DependencyKindModel, gate: make(chan struct{})}
+		registry := NewObservedRegistry(nil, provisioner)
+		req := manifest.DependencyRequirement{ID: "m", Kind: manifest.DependencyKindModel}
+		ctx, cancel := context.WithCancel(t.Context())
+		errs := make(chan error, 1)
+		go func() {
+			_, err := registry.Provision(ctx, req, nil)
+			errs <- err
+		}()
+		synctest.Wait()
+		if !registry.flights.isRunning(req.GetIdentity()) {
+			t.Fatal("the flight did not start")
+		}
+		cancel()
+		if err := <-errs; !errors.Is(err, context.Canceled) {
+			t.Fatalf("err = %v, want canceled", err)
+		}
+		if !registry.flights.isRunning(req.GetIdentity()) {
+			t.Fatal("the run ended when its only caller left")
+		}
 
-	close(provisioner.gate)
-	for registry.flights.isRunning(req.GetIdentity()) {
-		time.Sleep(time.Millisecond)
-	}
-	if got := provisioner.calls.Load(); got != 1 {
-		t.Errorf("the provisioner ran %d times before the run ended, want 1", got)
-	}
+		close(provisioner.gate)
+		synctest.Wait()
+		if registry.flights.isRunning(req.GetIdentity()) {
+			t.Fatal("the flight did not finish after gate closed")
+		}
+		if got := provisioner.calls.Load(); got != 1 {
+			t.Errorf("the provisioner ran %d times before the run ended, want 1", got)
+		}
 
-	resolved, err := registry.Provision(t.Context(), req, nil)
-	if err != nil || resolved.ID != "m" {
-		t.Errorf("a caller after the run got %+v, %v, want the dependency", resolved, err)
-	}
+		resolved, err := registry.Provision(t.Context(), req, nil)
+		if err != nil || resolved.ID != "m" {
+			t.Errorf("a caller after the run got %+v, %v, want the dependency", resolved, err)
+		}
+	})
 }
 
 func (g *flightGroup) isRunning(key string) bool {

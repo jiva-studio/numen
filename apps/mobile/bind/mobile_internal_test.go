@@ -774,9 +774,17 @@ func closeListenersOf(t *testing.T, server *http.Server) {
 	var found []net.Listener
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
 	for len(found) == 0 && ctx.Err() == nil {
 		found = getListenersOf(t, server)
-		time.Sleep(10 * time.Millisecond)
+		if len(found) > 0 {
+			break
+		}
+		select {
+		case <-ctx.Done():
+		case <-ticker.C:
+		}
 	}
 	if len(found) == 0 {
 		t.Fatal("the server is accepting on no listener")
@@ -799,8 +807,13 @@ func TestPort_ZeroAndErrorLoggedAfterServerStopsAccepting(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
 	for core.Port() != 0 && ctx.Err() == nil {
-		time.Sleep(10 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+		case <-ticker.C:
+		}
 	}
 	if got := core.Port(); got != 0 {
 		t.Errorf("Port() = %d for a server that stopped accepting", got)
@@ -832,8 +845,13 @@ func TestStartRestartsAServerThatStopped(t *testing.T) {
 
 	ctx, cancelWait := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancelWait()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
 	for core.Port() != 0 && ctx.Err() == nil {
-		time.Sleep(10 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+		case <-ticker.C:
+		}
 	}
 	if got := core.Port(); got != 0 {
 		t.Fatalf("Port() = %d for a server that stopped accepting", got)

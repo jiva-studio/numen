@@ -46,8 +46,10 @@ func TestShowingTheActiveTabAsksForItAndAnswersAtOnce(t *testing.T) {
 func TestShowingATabWaitsForTheWindowToReportItActive(t *testing.T) {
 	w := newTestWindow(t, nil)
 	w.tabs.ReportOpenTabs(reportTabs("note:one"))
+	published := make(chan struct{})
+	w.front.onPublish = func(string) { close(published) }
 	go func() {
-		time.Sleep(20 * time.Millisecond)
+		<-published
 		w.tabs.ReportOpenTabs(reportTabs("plex:two"))
 	}()
 

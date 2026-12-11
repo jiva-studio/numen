@@ -54,12 +54,17 @@ func (s *scene) readLiveText(t *testing.T, path string) (string, error) {
 func (s *scene) waitForTitle(ctx context.Context, id, title string, grace time.Duration) {
 	ctx, cancel := context.WithTimeout(ctx, grace)
 	defer cancel()
+	ticker := time.NewTicker(time.Millisecond)
+	defer ticker.Stop()
 	for ctx.Err() == nil {
 		i := slices.IndexFunc(s.queue.ListTasks(), func(task host.Task) bool { return task.ID == id && task.Title == title })
 		if i >= 0 {
 			return
 		}
-		time.Sleep(time.Millisecond)
+		select {
+		case <-ctx.Done():
+		case <-ticker.C:
+		}
 	}
 }
 

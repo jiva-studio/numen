@@ -568,11 +568,15 @@ func TestProgressNamesTheSourceBeingEmbedded(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("the run never reached the second source")
 	}
-	for range 2000 {
-		if log.getLastResult().Embedded >= aChunks {
-			break
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(10 * time.Second)
+	for log.getLastResult().Embedded < aChunks {
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatalf("%d chunks of the first source are stored, want %d", log.getLastResult().Embedded, aChunks)
 		}
-		time.Sleep(5 * time.Millisecond)
 	}
 	if got := log.getLastResult().Embedded; got != aChunks {
 		t.Fatalf("%d chunks of the first source are stored, want %d", got, aChunks)

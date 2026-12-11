@@ -226,11 +226,15 @@ func TestAListOlderThanItsLifetimeIsAnsweredAndListedAgainAfterARestart(t *testi
 	case <-time.After(5 * time.Second):
 		t.Fatal("a list past its lifetime was not listed again")
 	}
-	for tries := 0; !slices.Equal(list, fresh); tries++ {
-		if tries == 500 {
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(5 * time.Second)
+	for !slices.Equal(list, fresh) {
+		select {
+		case <-ticker.C:
+		case <-deadline:
 			t.Fatalf("list = %v, want the list listed again kept", list)
 		}
-		time.Sleep(10 * time.Millisecond)
 		if list, err = optionsOf(restarted.ListModels(t.Context(), newOpenRouterCall(openRouterKey), connection.OptionsQuery{Operations: []string{llm.OperationChat}})); err != nil {
 			t.Fatal(err)
 		}

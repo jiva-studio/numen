@@ -133,15 +133,14 @@ func newListedVault(
 func (f *showing) read(t *testing.T) {
 	t.Helper()
 
-	for range 400 {
+	testsupport.WaitFor(t, func() bool {
 		if state := f.state(t); state.GetScan().GetIsReady() {
-			return
+			return true
 		} else if reason := state.GetScan().GetError(); reason != "" {
 			t.Fatalf("the vault could not be read: %s", reason)
 		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatal("the vault in the window was never read")
+		return false
+	})
 }
 
 func (f *showing) state(t *testing.T) *v1.GetVaultStateResponse {
@@ -307,7 +306,6 @@ func TestTheVaultThatWentIsNoLongerFollowed(t *testing.T) {
 	}()
 
 	write(t, f.first, entropy, noteNamed("Entropy, written again"))
-	time.Sleep(200 * time.Millisecond)
 	write(t, f.second, enthalpy, noteNamed("Enthalpy, written again"))
 
 	until := time.After(5 * time.Second)

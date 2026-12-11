@@ -110,8 +110,14 @@ func TestACanceledLibraryQueryRemovesItsQuery(t *testing.T) {
 	searches.HoldSearch(tideQuery)
 	ctx, cancel := context.WithCancel(t.Context())
 	go func() {
+		ticker := time.NewTicker(time.Millisecond)
+		defer ticker.Stop()
 		for len(searches.ListStarted()) == 0 {
-			time.Sleep(time.Millisecond)
+			select {
+			case <-ticker.C:
+			case <-ctx.Done():
+				return
+			}
 		}
 		cancel()
 	}()

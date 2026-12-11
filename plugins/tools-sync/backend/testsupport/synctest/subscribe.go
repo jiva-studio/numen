@@ -63,6 +63,8 @@ func (c *Computer) subscribeEnding(t *testing.T, stack *Stack, plan string, peri
 	CompleteCheckout(t, stack, address, periodEnd)
 
 	deadline := GetNow().Add(subscribeTimeout)
+	ticker := time.NewTicker(subscribePoll)
+	defer ticker.Stop()
 	for {
 		got, err := client.GetSubscription(t.Context())
 		if err == nil && got.Phase == want && got.PlanID == plan {
@@ -71,7 +73,11 @@ func (c *Computer) subscribeEnding(t *testing.T, stack *Stack, plan string, peri
 		if GetNow().After(deadline) {
 			t.Fatalf("the subscription to %s is not in the phase %v after %s: phase %v, error %v", plan, want, subscribeTimeout, got.Phase, err)
 		}
-		time.Sleep(subscribePoll)
+		select {
+		case <-t.Context().Done():
+			t.Fatalf("the subscription to %s canceled: %v", plan, t.Context().Err())
+		case <-ticker.C:
+		}
 	}
 }
 
@@ -111,11 +117,17 @@ func completeCheckout(t *testing.T, control, checkout string, periodEnd time.Tim
 
 func createCheckout(t *testing.T, client *syncclient.SubscriptionClient, plan string) (string, error) {
 	t.Helper()
+	ticker := time.NewTicker(subscribePoll)
+	defer ticker.Stop()
 	for deadline, action := GetNow().Add(subscribeTimeout), rand.Text(); ; {
 		address, err := client.CreateCheckout(t.Context(), plan, action)
 		if !wiretest.IsResourceExhausted(err) || GetNow().After(deadline) {
 			return address, err
 		}
-		time.Sleep(subscribePoll)
+		select {
+		case <-t.Context().Done():
+			return "", t.Context().Err()
+		case <-ticker.C:
+		}
 	}
 }

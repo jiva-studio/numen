@@ -290,14 +290,19 @@ type door struct{ log *eventLog }
 func (d door) Close() { d.log.add("door closed") }
 
 type tabFront struct {
-	mu  sync.Mutex
-	ids []string
+	mu        sync.Mutex
+	ids       []string
+	onPublish func(string)
 }
 
 func (f *tabFront) Publish(id string) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	f.ids = append(f.ids, id)
+	cb := f.onPublish
+	f.mu.Unlock()
+	if cb != nil {
+		cb(id)
+	}
 }
 
 // Deps is what the scenarios of a test window reach the world through.

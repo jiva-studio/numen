@@ -148,13 +148,15 @@ func expectNoRequest(t *testing.T, server *countingServer, when string) {
 
 func expectSignIn(t *testing.T, server *countingServer, after int, when string) {
 	t.Helper()
-	wall := clock.System{}
-	deadline := wall.Now().Add(signInLimit)
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(signInLimit)
 	for server.countPath(syncv1connect.SignInServiceGetChallengeProcedure) <= after {
-		if wall.Now().After(deadline) {
+		select {
+		case <-ticker.C:
+		case <-deadline:
 			t.Fatalf("%s the plugin did not sign in to the sync server within %v; requests: %v", when, signInLimit, server.getPaths())
 		}
-		time.Sleep(10 * time.Millisecond)
 	}
 }
 
@@ -392,13 +394,15 @@ func logError(t *testing.T, err error) {
 
 func expectKeeps(t *testing.T, d *computer, want []bool, when string) {
 	t.Helper()
-	wall := clock.System{}
-	deadline := wall.Now().Add(signInLimit)
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(signInLimit)
 	for !slices.Equal(d.process.ListKeeps(), want) {
-		if wall.Now().After(deadline) {
+		select {
+		case <-ticker.C:
+		case <-deadline:
 			t.Fatalf("%s the plugin asked the host %v whether to keep it running, want %v", when, d.process.ListKeeps(), want)
 		}
-		time.Sleep(10 * time.Millisecond)
 	}
 }
 

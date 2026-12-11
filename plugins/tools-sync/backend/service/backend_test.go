@@ -309,15 +309,18 @@ func TestPreviewConnect_RefusesAnIdThatIsNotAnId(t *testing.T) {
 type meetingHost struct {
 	ports.Host
 	arrived atomic.Int32
+	ready   chan struct{}
 }
 
 func (h *meetingHost) GetVaults(ctx context.Context) ([]domain.Vault, error) {
-	h.arrived.Add(1)
-	for range 300 {
-		if h.arrived.Load() >= 2 {
-			break
-		}
-		time.Sleep(time.Millisecond)
+	if h.arrived.Add(1) == 2 {
+		close(h.ready)
+	}
+	select {
+	case <-h.ready:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-time.After(300 * time.Millisecond):
 	}
 	return h.Host.GetVaults(ctx)
 }
@@ -328,7 +331,7 @@ func TestConnectVault_ConnectsOnlyOneFolderToAVaultWhenTwoRequestsRace(t *testin
 	second := synctest.NewSecondComputer(t, w.server, w.clock, "Copy", w.words)
 	second.AddVault(t, "Copy two")
 	deps := second.SyncDeps()
-	meeting := &meetingHost{Host: deps.Catalogs.Host}
+	meeting := &meetingHost{Host: deps.Catalogs.Host, ready: make(chan struct{})}
 	deps.Catalogs.Host, deps.VaultList.Host = meeting, meeting
 	backend := service.NewBackend(deps)
 	remote, err := backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
