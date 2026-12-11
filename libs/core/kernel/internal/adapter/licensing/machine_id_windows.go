@@ -42,10 +42,11 @@ func (r windowsMachineIDReader) read(ctx context.Context) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", fmt.Errorf("read Windows machine id: %w", err)
 	}
-	if guid, err := r.readGUID(); err == nil {
-		return guid, nil
+	guid, err := r.readGUID()
+	if err != nil {
+		return "", fmt.Errorf("read Windows machine id: %w", err)
 	}
-	return "", nil
+	return guid, nil
 }
 
 func (r windowsMachineIDReader) readGUID() (string, error) {
@@ -58,5 +59,8 @@ func (r windowsMachineIDReader) readGUID() (string, error) {
 	if readErr != nil {
 		return "", errors.Join(readErr, closeErr)
 	}
-	return strings.TrimSpace(value), closeErr
+	if closeErr != nil {
+		return "", closeErr
+	}
+	return strings.TrimSpace(value), nil
 }

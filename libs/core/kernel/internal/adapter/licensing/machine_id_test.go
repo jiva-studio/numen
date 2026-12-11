@@ -65,7 +65,30 @@ func TestMachineIDSource(t *testing.T) {
 		}
 	})
 
-	t.Run("propagates platform error instead of substituting hostname", func(t *testing.T) {
+	t.Run("propagates platform error without falling back to hostname", func(t *testing.T) {
+		platformErr := errors.New("registry read failed")
+		hasCalledHostname := false
+		source := machineIDSource{
+			readPlatform: func(ctx context.Context) (string, error) { return "", platformErr },
+			readHostname: func() (string, error) {
+				hasCalledHostname = true
+				return "workstation-a", nil
+			},
+		}
+
+		got, err := source.read(t.Context())
+		if !errors.Is(err, platformErr) {
+			t.Fatalf("got err %v, want %v", err, platformErr)
+		}
+		if got != "" {
+			t.Fatalf("got machine id %q, want empty string", got)
+		}
+		if hasCalledHostname {
+			t.Fatalf("expected hostname fallback not to run on platform error")
+		}
+	})
+
+	t.Run("propagates platform deadline error without hostname fallback", func(t *testing.T) {
 		source := machineIDSource{
 			readPlatform: func(ctx context.Context) (string, error) { return "", context.DeadlineExceeded },
 			readHostname: func() (string, error) { return "workstation-a", nil },
