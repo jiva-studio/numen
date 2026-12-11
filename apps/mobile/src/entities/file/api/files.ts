@@ -5,7 +5,7 @@ import type { FileApi } from '../lib/file'
 
 /** The calls of the file service over `files`, in the window's own types. */
 export function createFileApi(files: MobileClients['files']): FileApi {
-  const downloads = createDownloadClient(files)
+  const downloadClient = createDownloadClient(files)
   return {
     async listFiles(folder) {
       const answer = await files.listFiles(folder === '' ? {} : { path: folder })
@@ -17,11 +17,11 @@ export function createFileApi(files: MobileClients['files']): FileApi {
       }))
     },
     fetchFile: async (path) => {
-      const answer = await downloads.fetchFile(path)
+      const answer = await downloadClient.fetchFile(path)
       return answer.ok ? answer : asFailure(answer.error.message)
     },
     dropDownload: async (path) => {
-      const answer = await downloads.dropDownload(path)
+      const answer = await downloadClient.dropDownload(path)
       return answer.ok ? answer : asFailure(answer.error.message)
     },
   }

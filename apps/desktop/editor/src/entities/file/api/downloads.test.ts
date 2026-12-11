@@ -2,15 +2,16 @@
  * The download calls of the file service, as a failed download is worded for the person.
  */
 import { describe, expect, it } from 'vitest'
-import { ErrorCode } from '@numen/protocol'
 import { formatError } from '@/shared/api/errors'
 import { createDownloadApi } from './downloads'
+
+const ERROR_CODE_UNAVAILABLE = 17
 
 const failDownload = async (detail: string, unmetRequirement = ''): Promise<unknown> => {
   const api = createDownloadApi({
     fetchFile: () =>
       Promise.resolve({
-        error: ErrorCode.UNAVAILABLE,
+        error: ERROR_CODE_UNAVAILABLE,
         detail,
         unmetRequirement,
       }),

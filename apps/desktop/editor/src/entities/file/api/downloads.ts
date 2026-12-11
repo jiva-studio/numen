@@ -11,11 +11,11 @@ import { WORDS } from '../words'
 const IDENTITY_REQUIREMENT = 'identity'
 
 export const createDownloadApi = (files: WindowClients['files']) => {
-  const downloads = createDownloadClient(files)
+  const downloadClient = createDownloadClient(files)
   return {
     /** Brings the bytes of an absent file onto this device; a failure is the call's own, to be shown with `formatError`. */
     fetchFile: async (path: string): Promise<void> => {
-      const answer = await downloads.fetchFile(path)
+      const answer = await downloadClient.fetchFile(path)
       if (!answer.ok) {
         if (answer.error.unmetRequirement === IDENTITY_REQUIREMENT) {
           throw new ReportedError(WORDS.downloadNeedsIdentity)
@@ -24,7 +24,7 @@ export const createDownloadApi = (files: WindowClients['files']) => {
       }
     },
 
-    getDownloadProgress: (path: string) => downloads.getDownloadProgress(path),
+    getDownloadProgress: (path: string) => downloadClient.getDownloadProgress(path),
 
     isFileAbsent: async (path: string): Promise<boolean> => {
       const slash = path.lastIndexOf('/')
