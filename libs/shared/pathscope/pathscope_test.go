@@ -121,10 +121,32 @@ func TestIsDotElement(t *testing.T) {
 }
 
 func TestIsBaseName(t *testing.T) {
-	for name, want := range map[string]bool{"a.md": true, "dark": true, "a" + string(filepath.Separator) + "b": false, "": false} {
-		if got := pathscope.IsBaseName(name); got != want {
-			t.Errorf("IsBaseName(%q) = %v, want %v", name, got, want)
-		}
+	sep := string(filepath.Separator)
+	tests := []struct {
+		label string
+		name  string
+		want  bool
+	}{
+		{"a file name", "a.md", true},
+		{"a plain name", "dark", true},
+		{"a dotfile", ".hidden", true},
+		{"a name starting with two dots", "..x", true},
+		{"three dots", "...", true},
+		{"empty", "", false},
+		{"current directory", ".", false},
+		{"parent directory", "..", false},
+		{"slash", "/", false},
+		{"separator", sep, false},
+		{"nested path", "a" + sep + "b", false},
+		{"leading separator", sep + "a", false},
+		{"trailing separator", "a" + sep, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.label, func(t *testing.T) {
+			if got := pathscope.IsBaseName(tt.name); got != tt.want {
+				t.Errorf("IsBaseName(%q) = %v, want %v", tt.name, got, tt.want)
+			}
+		})
 	}
 }
 
