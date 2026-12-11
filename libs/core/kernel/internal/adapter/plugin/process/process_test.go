@@ -15,7 +15,7 @@ import (
 
 func TestEnvironmentSanitization(t *testing.T) {
 	allowed := []string{
-		"PATH", "path",
+		"PATH", "path", "Path",
 		"TMPDIR", "tmpdir",
 		"TMP", "tmp",
 		"TEMP", "temp",
@@ -47,6 +47,7 @@ func TestEnvironmentSanitization(t *testing.T) {
 		"AUTH_TOKEN",
 		"API_KEY",
 		"PRIVATE_KEY",
+		"SECRET",
 		"SECRET_KEY",
 		"DB_PASSWORD",
 		"USER_PASSWORD",

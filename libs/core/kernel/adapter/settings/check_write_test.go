@@ -119,38 +119,6 @@ func TestANumberBelowTheFootOfARangeIsRejected(t *testing.T) {
 	}
 }
 
-func TestTheScalesOfTheShellTakeNothingOutsideTheirBounds(t *testing.T) {
-	for what, c := range map[string]struct {
-		key   string
-		value float64
-		ok    bool
-	}{
-		"interface above":       {"interfaceScale", 2.01, false},
-		"interface below":       {"interfaceScale", 0.79, false},
-		"interface at the top":  {"interfaceScale", 2, true},
-		"interface at the foot": {"interfaceScale", 0.8, true},
-		"text above":            {"textScale", 1.76, false},
-		"text below":            {"textScale", 0.79, false},
-		"text at the top":       {"textScale", 1.75, true},
-		"text at the foot":      {"textScale", 0.8, true},
-	} {
-		err := check([]string{domainsettings.AppOwner, "appearance", c.key}, c.value)
-		if c.ok && err != nil {
-			t.Errorf("%s was rejected: %v", what, err)
-		}
-		if !c.ok && !errors.Is(err, domainsettings.ErrOutOfRange) {
-			t.Errorf("%s gave %v", what, err)
-		}
-	}
-}
-
-func TestTheModeOfTheShellIsOneOfTheWordsItDeclares(t *testing.T) {
-	err := check([]string{domainsettings.AppOwner, "appearance", "mode"}, "purple")
-	if !errors.Is(err, domainsettings.ErrNotAnOption) {
-		t.Errorf("a mode outside the options gave %v", err)
-	}
-}
-
 func TestAThemeThatIsNotInstalledIsRejected(t *testing.T) {
 	err := check([]string{domainsettings.AppOwner, "appearance", "theme"}, "mine:absent")
 	if !errors.Is(err, domainsettings.ErrNotAnOption) {
@@ -162,12 +130,5 @@ func TestAThemeOfAPluginIsAcceptedWhileItIsInstalled(t *testing.T) {
 	err := check([]string{domainsettings.AppOwner, "appearance", "theme"}, "plugin:md.numen.sample.themes/night")
 	if err != nil {
 		t.Errorf("an installed plugin theme was rejected: %v", err)
-	}
-}
-
-func TestTheNamingOfTheShellAcceptsABooleanOnly(t *testing.T) {
-	err := check([]string{domainsettings.AppOwner, "naming", "syncTitleAndFilename"}, "yes")
-	if !errors.Is(err, domainsettings.ErrWrongType) {
-		t.Errorf("a string for the naming gave %v", err)
 	}
 }

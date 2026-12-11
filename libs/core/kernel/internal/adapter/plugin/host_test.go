@@ -26,7 +26,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/contenttype"
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/process"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
@@ -193,42 +192,6 @@ func TestHostEvictLoopTeardown(t *testing.T) {
 
 	if err := management.Teardown.TeardownAll(ctx, 50*time.Millisecond); err != nil {
 		t.Fatalf("second TeardownAll failed: %v", err)
-	}
-}
-
-func TestIsWhitelistedEnv(t *testing.T) {
-	allowed := []string{
-		"PATH", "path", "Path",
-		"HOME", "home",
-		"USER", "user",
-		"TMP", "tmp",
-		"TEMP", "temp",
-		"SYSTEMROOT", "SystemRoot",
-		"SYSTEMDRIVE", "SystemDrive",
-		"APPDATA", "AppData",
-		"LOCALAPPDATA", "LocalAppData",
-		"LANG", "lang",
-		"LC_ALL", "lc_ctype", "LC_MESSAGES",
-	}
-	for _, k := range allowed {
-		if !process.IsWhitelistedEnv(k) {
-			t.Errorf("expected %s to be allowed in environment whitelist", k)
-		}
-	}
-
-	disallowed := []string{
-		"AWS_SECRET_ACCESS_KEY",
-		"GITHUB_TOKEN",
-		"PRIVATE_KEY",
-		"DATABASE_URL",
-		"SECRET",
-		"MY_VAR",
-		"FOO",
-	}
-	for _, k := range disallowed {
-		if process.IsWhitelistedEnv(k) {
-			t.Errorf("expected %s to be blocked from environment whitelist", k)
-		}
 	}
 }
 

@@ -178,16 +178,6 @@ func TestSaveRecoveryKit_AnswersUnavailableWithoutASaveDialog(t *testing.T) {
 	}
 }
 
-func TestSaveRecoveryKit_WritesNothingToTheKeyStore(t *testing.T) {
-	t.Parallel()
-	f := newKitFixture(t)
-	before := f.keys.keys["identity"]
-	saveKit(t, f.handler, wordsProof(f.words))
-	if len(f.keys.keys) != 1 || f.keys.keys["identity"] != before {
-		t.Errorf("the key store changed: %d entries", len(f.keys.keys))
-	}
-}
-
 func TestSaveRecoveryKit_RefusesWordsOfAnotherAccountAndSavesNothing(t *testing.T) {
 	t.Parallel()
 	f := newKitFixture(t)

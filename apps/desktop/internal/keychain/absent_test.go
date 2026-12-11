@@ -78,6 +78,7 @@ func TestAKeychainThatFailsIsNotReplacedByTheFile(t *testing.T) {
 		"connection reset": &net.OpError{Op: "read", Net: "unix", Err: errors.New("connection reset by peer")},
 		"bus address text": errors.New("dbus: couldn't determine address of session bus"),
 		"locked":           dbus.Error{Name: "org.freedesktop.Secret.Error.IsLocked"},
+		"refused":          errors.New("the collection is locked"),
 	} {
 		keyring.MockInitWithError(failure)
 		dir := t.TempDir()
@@ -87,6 +88,9 @@ func TestAKeychainThatFailsIsNotReplacedByTheFile(t *testing.T) {
 		}
 		if _, err := store.GetKey(t.Context(), entryName); !errors.Is(err, plugin.ErrNoKeyStore) {
 			t.Errorf("%s: GetKey returned %v, want ErrNoKeyStore", name, err)
+		}
+		if err := store.DeleteKey(t.Context(), entryName); !errors.Is(err, plugin.ErrNoKeyStore) {
+			t.Errorf("%s: DeleteKey returned %v, want ErrNoKeyStore", name, err)
 		}
 		if _, err := os.Stat(credentialsPath(dir)); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("%s: a key was written to the file: %v", name, err)
