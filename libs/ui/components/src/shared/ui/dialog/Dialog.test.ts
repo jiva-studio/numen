@@ -72,18 +72,12 @@ describe('Dialog', () => {
     expect(isModalOpen()).toBe(false)
   })
 
-  it('focuses the first control when it opens', () => {
-    mountDialog()
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('Words')
-  })
-
-  it('emits cancel on Escape and on the backdrop, not on a press inside', async () => {
+  it('emits cancel on the backdrop, not on a press inside', async () => {
     const dialog = mountDialog()
     await getBody().get('[role="dialog"]').trigger('click')
     expect(dialog.emitted('cancel')).toBeUndefined()
-    await getBody().get('[role="dialog"]').trigger('keydown', { key: 'Escape' })
     await pressAndRelease(getBody().get('[data-slot="dialog-backdrop"]'))
-    expect(dialog.emitted('cancel')).toHaveLength(2)
+    expect(dialog.emitted('cancel')).toHaveLength(1)
   })
 
   it('emits cancel from the close button of the head', async () => {

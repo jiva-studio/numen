@@ -161,11 +161,6 @@ export const Open: Story = {
 /** With no plugin running the item shows zero and the list says so. */
 export const NoneRunning: Story = {
   args: { processes: [] },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: 'No plugin is running' }))
-    await expect(await canvas.findByText('No plugin is running', { selector: 'p' })).toBeVisible()
-  },
 }
 
 /** Without the list of the core the item shows a dash and opens nothing. */

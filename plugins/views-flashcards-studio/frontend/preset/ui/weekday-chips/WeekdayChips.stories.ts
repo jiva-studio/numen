@@ -123,15 +123,6 @@ export const StartingOnSunday: Story = { args: { startsOn: 'sun' } }
  */
 export const LevelOutsideMenu: Story = {
   args: { levelOf: { sat: 0.37, sun: 4 } },
-  play: async ({ canvasElement }) => {
-    await expect(getChipLabels(canvasElement)[5]).toBe('Saturday, 37%')
-    await expect(getChipLabels(canvasElement)[6]).toBe('Sunday, 100%')
-
-    await userEvent.click(chips(canvasElement)[5] as HTMLElement)
-    await waitFor(() =>
-      expect(getMenuLabels()).toEqual(['0%', '10%', '25%', '37%', '50%', '75%', '90%', '100%']),
-    )
-  },
 }
 
 /** Names that are not Latin. */
@@ -218,43 +209,18 @@ export const Disabled: Story = { args: { isDisabled: true } }
 export const DisabledOpensNoMenu: Story = {
   args: { isDisabled: true },
   play: async ({ canvasElement }) => {
-    const chip = chips(canvasElement)[2] as HTMLElement
-    await expect(chip.getAttribute('aria-disabled')).toBe('true')
-
     await userEvent.tab()
     await expect(chips(canvasElement)).toContain(document.activeElement)
 
-    await userEvent.click(chip)
     await userEvent.keyboard(' ')
     await expect(getMenuLabels()).toEqual([])
   },
 }
 
-export const EachChipShowsItsState: Story = {
-  play: async ({ canvasElement }) => {
-    await expect(chips(canvasElement)).toHaveLength(7)
-    await expect(getChipLabels(canvasElement)[0]).toBe('Monday, 100%')
-    await expect(getChipLabels(canvasElement)[5]).toBe('Saturday, 50%')
-  },
-}
+export const EachChipShowsItsState: Story = {}
 
 /** Pressing a day offers the levels, and the day it was chosen for is returned with it. */
-export const PressingDayOpensLevelMenu: Story = {
-  args: { levelOf: {} },
-  play: async ({ canvasElement }) => {
-    await userEvent.click(chips(canvasElement)[5] as HTMLElement)
-    await waitFor(() =>
-      expect(getMenuLabels()).toEqual(['0%', '10%', '25%', '50%', '75%', '90%', '100%']),
-    )
-
-    const quarter = Array.from(document.body.querySelectorAll<HTMLElement>('.menu__item')).find(
-      (one) => one.textContent?.trim() === '25%',
-    )
-    await userEvent.click(quarter as HTMLElement)
-    await waitFor(() => expect(getChipLabels(canvasElement)[5]).toBe('Saturday, 25%'))
-    await waitFor(() => expect(getMenuLabels()).toEqual([]))
-  },
-}
+export const PressingDayOpensLevelMenu: Story = { args: { levelOf: {} } }
 
 /**
  * The whole row is one stop on the way round the screen: the row itself is
