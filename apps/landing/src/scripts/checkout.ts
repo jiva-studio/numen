@@ -1,0 +1,129 @@
+/**
+ * The Numen Sync checkout page: which transaction it opens, the inline Paddle checkout of it, and the order summary
+ * read from the events of that checkout.
+ */
+import { getInlineSettings, type Paddle, type PaddleEvent, type Theme } from './paddle.ts'
+import { getSuccessUrl } from './syncBilling.ts'
+
+const CHECKOUT_PAGE = '/sync/checkout'
+const TRANSACTION_PARAM = 'transaction'
+const PAYMENT_LINK_PARAM = '_ptxn'
+const SUMMARY_EVENTS: ReadonlySet<string> = new Set([
+  'checkout.loaded',
+  'checkout.updated',
+  'checkout.items.updated',
+])
+
+/**
+ * Where the transaction of the page comes from: a website purchase names it in `transaction`, a purchase from the
+ * app in `_ptxn`, which Paddle.js opens by itself.
+ */
+export type CheckoutSource =
+  | { kind: 'transaction'; transactionId: string }
+  | { kind: 'payment_link' }
+  | { kind: 'none' }
+
+interface SummaryLine {
+  label: string
+  amount: string
+}
+
+/** The order of a checkout as Paddle reports it, with each amount written in the currency of the checkout. */
+export interface CheckoutSummary {
+  plan: string
+  period: string
+  lines: SummaryLine[]
+  total: string
+}
+
+/** Returns the address of the checkout page of a website purchase. */
+export function getCheckoutPagePath(transactionId: string): string {
+  return `${CHECKOUT_PAGE}?${new URLSearchParams({ [TRANSACTION_PARAM]: transactionId }).toString()}`
+}
+
+/** Returns the checkout page with the query of a payment link, or undefined when the query has no `_ptxn`. */
+export function getPaymentLinkPath(search: string): string | undefined {
+  const params = new URLSearchParams(search)
+  return params.get(PAYMENT_LINK_PARAM)?.startsWith('txn_') ? `${CHECKOUT_PAGE}?${params.toString()}` : undefined
+}
+
+/** Returns where the transaction of a checkout page address comes from. */
+export function getCheckoutSource(search: string): CheckoutSource {
+  const params = new URLSearchParams(search)
+  if (params.get(PAYMENT_LINK_PARAM)?.startsWith('txn_')) return { kind: 'payment_link' }
+  const transactionId = params.get(TRANSACTION_PARAM)
+  return transactionId?.startsWith('txn_') ? { kind: 'transaction', transactionId } : { kind: 'none' }
+}
+
+/**
+ * Opens the inline checkout of a website purchase, which returns to the page of the sync server that shows the key.
+ * A payment link is already open: Paddle.Initialize opened it.
+ */
+export function openCheckout(paddle: Paddle, source: CheckoutSource, serverUrl: string, theme: Theme): void {
+  if (source.kind !== 'transaction') return
+  paddle.Checkout.open({
+    transactionId: source.transactionId,
+    settings: getInlineSettings(theme, getSuccessUrl(serverUrl, source.transactionId)),
+  })
+}
+
+function readObject(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : undefined
+}
+
+function readNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+}
+
+function getPeriodText(cycle: Record<string, unknown> | undefined): string {
+  const interval = cycle?.['interval']
+  const frequency = readNumber(cycle?.['frequency']) ?? 1
+  if (typeof interval !== 'string') return 'One payment'
+  if (frequency === 1) return interval === 'day' ? 'Billed daily' : `Billed ${interval}ly`
+  return `Billed every ${frequency} ${interval}s`
+}
+
+interface OrderTotals {
+  subtotal: number
+  discount: number
+  tax: number
+  total: number
+}
+
+function readTotals(value: unknown): OrderTotals | undefined {
+  const totals = readObject(value)
+  const subtotal = readNumber(totals?.['subtotal'])
+  const tax = readNumber(totals?.['tax'])
+  const total = readNumber(totals?.['total'])
+  if (subtotal === undefined || tax === undefined || total === undefined) return undefined
+  return { subtotal, discount: readNumber(totals?.['discount']) ?? 0, tax, total }
+}
+
+function getLines(totals: OrderTotals, format: (amount: number) => string): SummaryLine[] {
+  const lines: SummaryLine[] = [{ label: 'Subtotal', amount: format(totals.subtotal) }]
+  if (totals.discount > 0) lines.push({ label: 'Discount', amount: format(-totals.discount) })
+  lines.push({ label: 'Tax', amount: format(totals.tax) })
+  return lines
+}
+
+function readItem(data: Record<string, unknown> | undefined): { plan: string; period: string } | undefined {
+  const items = data?.['items']
+  const item = readObject(Array.isArray(items) ? items[0] : undefined)
+  const plan = readObject(item?.['product'])?.['name']
+  if (typeof plan !== 'string') return undefined
+  return { plan, period: getPeriodText(readObject(item?.['billing_cycle'])) }
+}
+
+/** Returns the order summary of a checkout event, or undefined for an event that carries no order. */
+export function getCheckoutSummary(event: PaddleEvent): CheckoutSummary | undefined {
+  if (!event.name || !SUMMARY_EVENTS.has(event.name)) return undefined
+  const data = readObject(event.data)
+  const item = readItem(data)
+  const currency = data?.['currency_code']
+  const totals = readTotals(data?.['totals'])
+  if (!item || typeof currency !== 'string' || !totals) return undefined
+
+  const formatter = new Intl.NumberFormat('en-US', { style: 'currency', currency })
+  const format = (amount: number): string => formatter.format(amount)
+  return { ...item, lines: getLines(totals, format), total: format(totals.total) }
+}

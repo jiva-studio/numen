@@ -1,18 +1,13 @@
-import type { Paddle } from './paddle'
-import { getCheckoutErrorText, getSuccessUrl, startCheckout } from './syncBilling'
+import { getCheckoutPagePath } from './checkout'
+import { getCheckoutErrorText, startCheckout } from './syncBilling'
 
 type Period = 'monthly' | 'yearly'
 
-const PADDLE_MISSING_TEXT = 'The checkout could not load. Reload the page and try again.'
-
 /**
- * Shows the monthly price of the chosen billing period, with the yearly total for a yearly plan, and opens the Paddle
- * checkout of the chosen plan and period on Subscribe.
+ * Shows the monthly price of the chosen billing period, with the yearly total for a yearly plan, and opens the checkout
+ * page of the chosen plan and period on Subscribe.
  */
-export function initPricing(options: {
-  paddle: Promise<Paddle | undefined>
-  serverUrl: string
-}): void {
+export function initPricing(serverUrl: string): void {
   const button = document.querySelector<HTMLButtonElement>('.pricing__subscribe')
   const error = document.querySelector<HTMLElement>('[data-pricing-error]')
   const periods = document.querySelectorAll<HTMLInputElement>('.pricing__period-choice')
@@ -47,14 +42,9 @@ export function initPricing(options: {
     error.hidden = true
     button.disabled = true
     try {
-      const paddle = await options.paddle
-      if (!paddle) return showError(PADDLE_MISSING_TEXT)
-      const result = await startCheckout(options.serverUrl, priceId)
+      const result = await startCheckout(serverUrl, priceId)
       if (!result.ok) return showError(getCheckoutErrorText(result))
-      paddle.Checkout.open({
-        transactionId: result.value,
-        settings: { successUrl: getSuccessUrl(options.serverUrl, result.value) },
-      })
+      location.assign(getCheckoutPagePath(result.value))
     } finally {
       button.disabled = false
     }
