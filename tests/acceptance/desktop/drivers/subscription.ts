@@ -27,7 +27,7 @@ const CANCEL = 'Cancel'
 const RENEWS = 'Renews'
 const RENEW = 'Renew'
 const RECOMMENDED = 'Recommended'
-const PAYMENT_ROUTE = /\/pay\//
+const PAYMENT_ROUTE = /\/pay\?_ptxn=/
 /** The plugin reads the subscription when the card opens and every 3 seconds while a payment is awaited. */
 const SUBSCRIPTION_LIMIT_MS = 20_000
 

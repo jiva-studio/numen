@@ -78,11 +78,21 @@ func (c *Computer) subscribeEnding(t *testing.T, stack *Stack, plan string, peri
 
 func CompleteCheckout(t *testing.T, stack *Stack, address string, periodEnd time.Time) {
 	t.Helper()
-	parsed, err := url.Parse(address)
-	if err != nil || !strings.HasPrefix(parsed.Path, "/pay/") {
-		t.Fatalf("the checkout address %q has no /pay/<id> path", address)
+	checkout, isCheckout := ReadCheckoutID(address)
+	if !isCheckout {
+		t.Fatalf("the checkout address %q is no /pay?_ptxn=<id> page", address)
 	}
-	completeCheckout(t, stack.PaymentURL, strings.TrimPrefix(parsed.Path, "/pay/"), periodEnd)
+	completeCheckout(t, stack.PaymentURL, checkout, periodEnd)
+}
+
+// ReadCheckoutID returns the transaction of a payment page of the payment stand-in, /pay?_ptxn=<id>.
+func ReadCheckoutID(address string) (string, bool) {
+	parsed, err := url.Parse(address)
+	if err != nil || parsed.Path != "/pay" {
+		return "", false
+	}
+	checkout := parsed.Query().Get("_ptxn")
+	return checkout, checkout != ""
 }
 
 func completeCheckout(t *testing.T, control, checkout string, periodEnd time.Time) {

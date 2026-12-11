@@ -174,12 +174,12 @@ func subscribe(ctx context.Context, client *http.Client, subscription *syncclien
 	if err != nil {
 		return fmt.Errorf("create a checkout for %s: %w", plan, err)
 	}
-	parsed, err := url.Parse(address)
-	if err != nil || !strings.HasPrefix(parsed.Path, "/pay/") {
-		return fmt.Errorf("the checkout address %q has no /pay/<id> path", address)
+	checkout, isCheckout := readCheckoutID(address)
+	if !isCheckout {
+		return fmt.Errorf("the checkout address %q is no /pay?_ptxn=<id> page", address)
 	}
 	periodEnd := newClock().Now().Add(subscribePeriod).Unix()
-	target := fmt.Sprintf("%s/pay?checkout=%s&period_end=%d", strings.TrimSuffix(control, "/"), url.QueryEscape(strings.TrimPrefix(parsed.Path, "/pay/")), periodEnd)
+	target := fmt.Sprintf("%s/pay?checkout=%s&period_end=%d", strings.TrimSuffix(control, "/"), url.QueryEscape(checkout), periodEnd)
 	if err := sendPaymentRequest(ctx, client, target); err != nil {
 		return err
 	}
@@ -198,6 +198,16 @@ func subscribe(ctx context.Context, client *http.Client, subscription *syncclien
 		case <-time.After(subscribePoll):
 		}
 	}
+}
+
+// readCheckoutID returns the transaction of a payment page of the payment stand-in, /pay?_ptxn=<id>.
+func readCheckoutID(address string) (string, bool) {
+	parsed, err := url.Parse(address)
+	if err != nil || parsed.Path != "/pay" {
+		return "", false
+	}
+	checkout := parsed.Query().Get("_ptxn")
+	return checkout, checkout != ""
 }
 
 func sendPaymentRequest(ctx context.Context, client *http.Client, target string) error {
