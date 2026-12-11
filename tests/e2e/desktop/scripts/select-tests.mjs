@@ -46,6 +46,7 @@ const SPECS = 'specs'
 
 /** Tests of a plugin beyond its own folder and the spec files that name its id, as scope tokens. */
 export const PLUGIN_TESTS = {
+  'agents-claude': [ACCEPTANCE],
   'agents-numen': ['agents.chat', ACCEPTANCE],
   'connections-llm': [ACCEPTANCE],
   'editors-text': [ACCEPTANCE],
@@ -57,13 +58,16 @@ export const PLUGIN_TESTS = {
   notes: [ACCEPTANCE],
   'readers-epub': [ACCEPTANCE],
   'readers-pdf': [ACCEPTANCE],
+  'themes-presets': [ACCEPTANCE],
   'tools-media-importer': [ACCEPTANCE],
   'tools-proofreading': [ACCEPTANCE],
   'tools-saved-search': [ACCEPTANCE],
   'tools-sync': [ACCEPTANCE],
+  'tools-taxonomy': [ACCEPTANCE],
   'tools-templates': [ACCEPTANCE],
   'tools-updater': [ACCEPTANCE],
   'views-agent-chat': ['agents.chat', ACCEPTANCE],
+  'views-file-tree': [ACCEPTANCE],
   'views-flashcards-studio': [FLASHCARDS, ACCEPTANCE],
   'views-media-viewer': [ACCEPTANCE],
   'views-plex-graph': [ACCEPTANCE],
@@ -72,6 +76,8 @@ export const PLUGIN_TESTS = {
   'views-plex-navigation': [ACCEPTANCE],
   'views-plex-related-names': [ACCEPTANCE],
   'views-status-bar': [ACCEPTANCE],
+  'views-tasks': [ACCEPTANCE],
+  'views-title-bar': [ACCEPTANCE],
 }
 
 /** The scenarios and the code that runs them. */
