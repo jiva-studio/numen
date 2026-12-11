@@ -124,45 +124,44 @@ test('incidents are checked apart from services so a bad incident shape does not
   assert.equal(getIncidents(badShapeFeed), null)
 })
 
-function createStubElement(tag) {
-  return {
-    tag,
-    className: '',
-    textContent: '',
-    dataset: {},
-    attributes: new Map(),
-    children: [],
-    setAttribute(name, value) {
-      this.attributes.set(name, value)
-    },
-    removeAttribute(name) {
-      this.attributes.delete(name)
-    },
-    append(...nodes) {
-      this.children.push(...nodes)
-    },
-    replaceChildren(...nodes) {
-      this.children = nodes
-    },
+class StubElement {
+  className = ''
+  textContent = ''
+  dataset = {}
+  attributes = new Map()
+  children = []
+
+  setAttribute(name, value) {
+    this.attributes.set(name, value)
+  }
+
+  removeAttribute(name) {
+    this.attributes.delete(name)
+  }
+
+  append(...nodes) {
+    this.children.push(...nodes)
+  }
+
+  replaceChildren(...nodes) {
+    this.children = nodes
   }
 }
 
 function createStatusDom() {
-  const headline = createStubElement('h1')
-  const updated = createStubElement('p')
-  const head = {
-    ...createStubElement('div'),
+  const headline = new StubElement()
+  const updated = new StubElement()
+  const head = Object.assign(new StubElement(), {
     querySelector(selector) {
       if (selector === '.st-headline') return headline
       if (selector === '.st-updated') return updated
       return null
     },
-  }
-  const chip = createStubElement('span')
-  const summary = createStubElement('span')
-  const bars = [createStubElement('i'), createStubElement('i')]
-  const card = {
-    ...createStubElement('article'),
+  })
+  const chip = new StubElement()
+  const summary = new StubElement()
+  const bars = [new StubElement(), new StubElement()]
+  const card = Object.assign(new StubElement(), {
     dataset: { card: 'Sync' },
     querySelector(selector) {
       if (selector === '.chip') return chip
@@ -172,16 +171,15 @@ function createStatusDom() {
     querySelectorAll(selector) {
       return selector === '.bars i' ? bars : []
     },
-  }
-  const grid = {
-    ...createStubElement('div'),
+  })
+  const grid = Object.assign(new StubElement(), {
     dataset: { feed: 'https://status.example/feed.json' },
     querySelectorAll(selector) {
       return selector === '[data-card]' ? [card] : []
     },
-  }
-  const incidentsList = createStubElement('ul')
-  const incidentsSection = createStubElement('section')
+  })
+  const incidentsList = new StubElement()
+  const incidentsSection = new StubElement()
   incidentsSection.setAttribute('hidden', '')
 
   const elementsById = new Map([
@@ -195,8 +193,8 @@ function createStatusDom() {
     getElementById(id) {
       return elementsById.get(id) ?? null
     },
-    createElement(tag) {
-      return createStubElement(tag)
+    createElement() {
+      return new StubElement()
     },
   }
 
