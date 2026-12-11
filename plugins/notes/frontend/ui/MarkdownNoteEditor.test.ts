@@ -256,7 +256,8 @@ describe('MarkdownNoteEditor with the body from its tab', () => {
 
     await wrapper.setProps({ path: 'notes/Empty.md', modelValue: '' })
     expect(wrapper.vm.getContent()).toBe('')
-    expect(wrapper.get('.cm-content').text()).toBe('')
+    expect(wrapper.find('.cm-placeholder').exists()).toBe(true)
+    expect(wrapper.get('.cm-content').text()).not.toContain('New note prose')
 
     wrapper.unmount()
   })
