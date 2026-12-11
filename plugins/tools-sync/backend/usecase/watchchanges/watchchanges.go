@@ -39,9 +39,9 @@ type Deps struct {
 
 // WatchChanges reads the stream of hints until its context ends. It keeps the heads of the catalog and of the chain the
 // server named. A longer catalog or chain, or a changed subscription, wakes every vault: a vault may be new, renamed or
-// given a new key, a device may be revoked, or writes may be allowed again. The heads of a stream that opens again after
-// one closed wake every vault once, even while the loop backs off after failed passes, since the server may have been
-// away while a pass failed or a change went unnamed.
+// given a new key, a device may be revoked, or writes may be allowed again. The heads of a stream that opens after a
+// closed stream or a failed open wake every vault once, even while the loop backs off after failed passes, since the
+// server may have been away while a pass failed or a change went unnamed.
 // The snapshot counts the stream as open only once it sent the heads of the account: a server that sends no hint of the
 // account names no change of it, so the passes keep the interval against it.
 type WatchChanges struct {
@@ -80,6 +80,9 @@ func (u *WatchChanges) Execute(ctx context.Context) error {
 		openErr, closeErr := u.runOnce(ctx)
 		if err := ctx.Err(); err != nil {
 			return errors.Join(err, closeErr)
+		}
+		if u.heads == firstHeadsUnread {
+			u.heads = laterHeadsUnread
 		}
 		if isTerminal(openErr) {
 			if err := waitForSignIn(ctx, u.deps.SignIns.WatchSignIn(u.countOwnSignIn(openErr, seen))); err != nil {

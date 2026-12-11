@@ -48,6 +48,7 @@ type RunDeps struct {
 	Work     LocalWork
 	Links    ports.Links
 	Stream   Stream
+	SignIns  ports.SignIns
 }
 
 // MaxBackoff is the longest wait after failed passes.
@@ -61,7 +62,7 @@ const SafetyInterval = time.Hour
 // files changed once a change is old enough to send, and over every vault when the server names a change of the account.
 // While the stream of hints is open it passes over every vault about once an hour besides, and looks at each interval
 // whether the stream closed; while it is closed, it passes at the interval. After a failed pass the wait doubles from the interval up to MaxBackoff, picked at random from its upper half;
-// a pass that succeeds, a change of files to send or a stream that opens again ends that, and the other hints of the server
+// a pass that succeeds, a change of files to send, a sign-in that succeeds or a stream that opens again ends that, and the other hints of the server
 // wait for it. A server that limits the
 // calls is not called before the wait it named, up to five minutes, a change of files included. While the server refuses
 // the writes of the account, the passes only pull, and send again after the same backoff or at once when the server
@@ -86,13 +87,15 @@ func (u *RunSync) Execute(ctx context.Context) error {
 }
 
 // schedule is when the loop last passed over every vault and how long it waits for the next such pass with the stream
-// open, how many passes in a row failed and when it passes after them, how many rounds in a row had their writes
-// refused and when the passes send again, and until when a server that limits the calls asked for no pass.
+// open, how many passes in a row failed, how many sign-ins had succeeded at the last failure and when it passes after
+// them, how many rounds in a row had their writes refused and when the passes send again, and until when a server that
+// limits the calls asked for no pass.
 type schedule struct {
 	lastAll  time.Time
 	safety   time.Duration
 	next     time.Time
 	failures int
+	signIns  uint64
 	refusals int
 	sendAt   time.Time
 	retryAt  time.Time
@@ -105,7 +108,7 @@ type wake struct {
 }
 
 func (u *RunSync) runLoop(ctx context.Context) error {
-	plan := schedule{lastAll: time.Time{}, safety: 0, next: time.Time{}, failures: 0, refusals: 0, sendAt: time.Time{}, retryAt: time.Time{}}
+	plan := schedule{lastAll: time.Time{}, safety: 0, next: time.Time{}, failures: 0, signIns: 0, refusals: 0, sendAt: time.Time{}, retryAt: time.Time{}}
 	woken := wake{isTimer: true, pending: ports.PendingWakes{Changed: nil, Hinted: nil, IsAll: false}}
 	for {
 		var err error
@@ -207,6 +210,7 @@ func (u *RunSync) reschedule(plan schedule, isFailed bool) schedule {
 		return plan
 	}
 	plan.failures++
+	plan.signIns = countSignIns(u.deps.SignIns)
 	wait := u.getBackoff(plan.failures)
 	if retryAfter := u.deps.Round.GetRetryAfter(); retryAfter > 0 {
 		wait, plan.retryAt = max(wait, retryAfter), now.Add(retryAfter)
@@ -260,45 +264,108 @@ func (u *RunSync) getBackoff(failures int) time.Duration {
 	return limit - limit/2 + u.deps.Jitter.Pick(limit/2)
 }
 
+func countSignIns(signIns ports.SignIns) uint64 {
+	if signIns == nil {
+		return 0
+	}
+	return signIns.CountSignIns()
+}
+
+func watchSignIn(signIns ports.SignIns, isBackingOff bool, seen uint64) <-chan struct{} {
+	if !isBackingOff || signIns == nil {
+		return nil
+	}
+	return signIns.WatchSignIn(seen)
+}
+
+func isChannelClosed(ch <-chan struct{}) bool {
+	select {
+	case <-ch:
+		return true
+	default:
+		return false
+	}
+}
+
+func hasPendingWakes(pending ports.PendingWakes) bool {
+	return len(pending.Changed) > 0 || len(pending.Hinted) > 0 || pending.IsAll
+}
+
+func newTimerWake() wake {
+	return wake{isTimer: true, pending: ports.PendingWakes{Changed: nil, Hinted: nil, IsAll: false}}
+}
+
+func getWaitStep(deps *RunDeps, plan schedule, due time.Time, signedIn <-chan struct{}) (time.Duration, bool) {
+	now := deps.Clock.Now()
+	if !now.Before(due) || isChannelClosed(signedIn) {
+		return 0, true
+	}
+	step := due.Sub(now)
+	if plan.failures == 0 && deps.Stream.IsStreamOpen() {
+		step = min(step, deps.Interval())
+	}
+	return step, false
+}
+
+func takeWaitOutcome(deps *RunDeps, outcome waitOutcome, isBackingOff bool) (wake, bool) {
+	switch outcome {
+	case waitSignedIn:
+		return newTimerWake(), true
+	case waitWoken:
+		pending := deps.Wakes.TakeWakes(!isBackingOff)
+		return wake{isTimer: false, pending: pending}, hasPendingWakes(pending)
+	case waitElapsed:
+		return wake{}, false
+	}
+	return wake{}, false
+}
+
+type waitOutcome int
+
+const (
+	waitElapsed waitOutcome = iota
+	waitWoken
+	waitSignedIn
+)
+
 func (u *RunSync) wait(ctx context.Context, plan schedule) (wake, error) {
 	isBackingOff := plan.failures > 0
+	signedIn := watchSignIn(u.deps.SignIns, isBackingOff, plan.signIns)
 	for {
-		now := u.deps.Clock.Now()
-		due := u.getDueTime(plan)
-		if !now.Before(due) {
-			return wake{isTimer: true, pending: ports.PendingWakes{Changed: nil, Hinted: nil, IsAll: false}}, nil
+		if err := ctx.Err(); err != nil {
+			return wake{}, err
 		}
-		step := due.Sub(now)
-		if !isBackingOff && u.deps.Stream.IsStreamOpen() {
-			step = min(step, u.deps.Interval())
+		step, isDue := getWaitStep(&u.deps, plan, u.getDueTime(plan), signedIn)
+		if isDue {
+			return newTimerWake(), nil
 		}
-		isWoken, err := u.waitFor(ctx, step)
+		outcome, err := waitFor(ctx, &u.deps, step, signedIn)
 		if err != nil {
 			return wake{}, err
 		}
-		if !isWoken {
-			continue
-		}
-		pending := u.deps.Wakes.TakeWakes(!isBackingOff)
-		if len(pending.Changed) > 0 || len(pending.Hinted) > 0 || pending.IsAll {
-			return wake{isTimer: false, pending: pending}, nil
+		if woken, isReady := takeWaitOutcome(&u.deps, outcome, isBackingOff); isReady {
+			return woken, nil
 		}
 	}
 }
 
-func (u *RunSync) waitFor(ctx context.Context, d time.Duration) (bool, error) {
+func waitFor(ctx context.Context, deps *RunDeps, d time.Duration, signedIn <-chan struct{}) (waitOutcome, error) {
 	waitCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	ended := make(chan error, 1)
-	go func() { ended <- u.deps.Clock.Wait(waitCtx, d) }()
+	go func() { ended <- deps.Clock.Wait(waitCtx, d) }()
+	var outcome waitOutcome
 	select {
 	case err := <-ended:
-		return false, err
-	case <-u.deps.Wakes.WatchWakes():
+		return waitElapsed, err
+	case <-deps.Wakes.WatchWakes():
+		outcome = waitWoken
+	case <-signedIn:
+		outcome = waitSignedIn
 	}
 	cancel()
 	if err := <-ended; err != nil && !errors.Is(err, context.Canceled) {
-		return true, err
+		return outcome, err
 	}
-	return true, ctx.Err()
+	return outcome, ctx.Err()
 }

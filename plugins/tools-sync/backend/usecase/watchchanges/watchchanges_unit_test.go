@@ -864,3 +864,62 @@ func TestRunOnce_CountsTheHeadsOfTheNextStreamAsTheFirstOnesAfterTheAccountIsDro
 		t.Errorf("wakes of every vault = %d, at once %d, of the chain = %d; want 2, 0 and 2: the heads of the next account grew from none", waker.all, waker.allNow, chain.wakes)
 	}
 }
+
+func TestExecute_WakesEveryVaultAtOnceWhenFirstStreamOpensAfterAFailedOpen(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	waker := &stubWaker{}
+	clock := createBlockingClock()
+	headsSent := make(chan struct{})
+	attempts := 0
+	hints := stubHints{watch: func(context.Context) (ports.Watch, error) {
+		attempts++
+		if attempts == 1 {
+			return nil, errors.New("offline at start")
+		}
+		sent := false
+		return &stubWatch{
+			heartbeat: time.Minute,
+			receive: func(rctx context.Context) (ports.HintEvent, error) {
+				if !sent {
+					sent = true
+					return ports.HintEvent{Account: &ports.AccountHint{CatalogVersion: 4, ChainLength: 2}}, nil
+				}
+				close(headsSent)
+				<-rctx.Done()
+				return ports.HintEvent{}, rctx.Err()
+			},
+		}, nil
+	}}
+	u := NewWatchChanges(Deps{
+		Hints: hints, SignIns: stubSignIns{}, Waker: waker, Snapshot: &stubSnapshot{}, Chain: &stubChain{},
+		Clock: clock, Jitter: stubJitter{},
+	})
+	finished := make(chan error, 1)
+	go func() { finished <- u.Execute(ctx) }()
+
+	select {
+	case req := <-clock.requests:
+		req.release <- nil
+	case <-time.After(5 * time.Second):
+		t.Fatal("expected retry wait after the failed open")
+	}
+
+	select {
+	case <-headsSent:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first stream after the failed open did not deliver the account heads")
+	}
+
+	cancel()
+	if err := <-finished; !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute() error = %v, want context.Canceled", err)
+	}
+	waker.mu.Lock()
+	all, allNow := waker.all, waker.allNow
+	waker.mu.Unlock()
+	if allNow != 1 || all != 0 {
+		t.Errorf("wakes of every vault = %d, at once %d; want 0 and 1 when the first stream opens after a failed open", all, allNow)
+	}
+}
