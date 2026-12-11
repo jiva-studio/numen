@@ -43,6 +43,7 @@ const AREAS = [
   'docs',
   'references',
   'code',
+  'legal',
   'narrative',
   'go',
   'js',
@@ -277,5 +278,36 @@ describe('the filters of the changed areas', () => {
 
   it('leaves the landing page to its own workflow', () => {
     assert.deepEqual(getAreas('apps/landing/src/pages/index.astro'), [])
+  })
+
+  it('runs the legal-pages check for a change under legal/', () => {
+    assert.deepEqual(getAreas('legal/privacy.md'), ['legal', 'narrative'])
+    assert.ok(getAreas('plugins/tools-sync/manifest.json').includes('legal'))
+  })
+
+  it('marks every area wired in ci.yml', () => {
+    const ci = load(readFileSync(new URL('../workflows/ci.yml', import.meta.url), 'utf8'))
+    const wired = []
+    for (const job of Object.values(ci.jobs)) {
+      if (!job.uses?.startsWith('./')) continue
+      for (const value of Object.values(job.with ?? {})) {
+        const match = String(value).match(/outputs\.areas\)\.([a-z0-9_]+)|outputs\.(plugin_dirs|e2e)\b/)
+        if (match) wired.push(match[1] ?? match[2])
+      }
+    }
+    const markSteps = ci.jobs.mark.steps
+    const keysStep = markSteps.find((step) => step.id === 'keys')
+    const markedEnv = keysStep.env.AREAS.trim().split(/\s+/)
+    const savedSteps = markSteps
+      .filter((step) => step.uses?.startsWith('actions/cache/save@'))
+      .map((step) => {
+        const keyMatch = String(step.with?.key ?? '').match(/steps\.keys\.outputs\.([a-z0-9_]+)/)
+        assert.ok(keyMatch, `cache save step has no area key: ${JSON.stringify(step)}`)
+        const area = keyMatch[1]
+        assert.equal(step.if, `steps.keys.outputs.${area} != ''`)
+        return area
+      })
+    assert.deepEqual([...markedEnv].sort(), [...wired].sort())
+    assert.deepEqual([...savedSteps].sort(), [...wired].sort())
   })
 })

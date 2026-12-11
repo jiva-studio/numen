@@ -342,6 +342,13 @@ code:
   - knip.json
   - '!apps/landing/**'
   - '!**/*.md'
+legal:
+  - *ci_router
+  - *node_lock
+  - .github/workflows/checks.yml
+  - legal/**
+  - plugins/*/manifest.json
+  - tools/checks/docs/legal-pages/**
 # The narrative scan reads code and Markdown.
 narrative:
   - *ci_router
