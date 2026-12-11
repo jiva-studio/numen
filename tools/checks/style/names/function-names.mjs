@@ -140,7 +140,7 @@ const RE_TS_CONST_FUNCTION = /\b(?:const|let|var)\s+([A-Za-z0-9_$]+)\s*(?::[^=]+
 const RE_TS_CONST_FACTORY = /\b(?:const|let|var)\s+([A-Za-z0-9_$]+)\s*(?::[^=]+)?=\s*(?:debounce|throttle|memoize|compose|curry|once|bind)\s*(?:<[^>]*>)?\(/
 const RE_TS_METHOD = /^\s+(?:(?:public|private|protected|static|async|override|readonly)\s+)*([A-Za-z0-9_$]+)\s*(?:<[^>]*>)?\([^)]*\)\s*(?::[^{=;]+)?\{\s*$/
 const RE_TS_MEMBER_SIGNATURE = /^\s+(?:readonly\s+)?([a-z][A-Za-z0-9_$]*)\??\s*(?:<[^>]*>)?\([^)]*\)\s*:\s*[^;{=]+;?\s*$/
-const RE_TS_MEMBER_ARROW = /^\s+(?:readonly\s+)?([a-z][A-Za-z0-9_$]*)\??\s*:\s*(?:async\s+)?(?:\([^)]*\)|[A-Za-z0-9_$]+)\s*=>\s*[A-Za-z0-9_$<>\[\]|. '"&?:]*[^,{(\s]\s*;?\s*$/
+const RE_TS_MEMBER_ARROW = /^\s+(?:readonly\s+)?([a-z][A-Za-z0-9_$]*)\??\s*:\s*(?:async\s+)?(?:\([^)]*\)|[A-Za-z0-9_$]+)\s*=>\s*[A-Za-z0-9_$<>[\]|. '"&?:]*[^,{(\s]\s*;?\s*$/
 
 /**
  * The names a line declares that are functions: functions, methods, function-valued fields and members.

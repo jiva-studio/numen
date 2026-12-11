@@ -36,7 +36,7 @@ function listLines(args, cwd) {
       .filter(Boolean);
   } catch (err) {
     const detail = String(err.stderr ?? err.message).trim();
-    throw new Error(`git ${args.join(" ")} failed in ${cwd}: ${detail}`);
+    throw new Error(`git ${args.join(" ")} failed in ${cwd}: ${detail}`, { cause: err });
   }
 }
 

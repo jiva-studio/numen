@@ -212,6 +212,7 @@ describe('the filters of the changed areas', () => {
 
   it('splits the mobile module into its Go binding and its screens', () => {
     assert.deepEqual(getAreas('apps/mobile/bind/bind.go'), ['structure', 'mobile', 'code', 'narrative', 'go'])
+    assert.ok(getAreas('apps/desktop/internal/keychain/keychain.go').includes('structure'))
     assert.ok(getAreas('apps/mobile/src/App.vue').includes('mobile_fe'))
     assert.ok(!getAreas('apps/mobile/src/App.vue').includes('mobile'))
   })

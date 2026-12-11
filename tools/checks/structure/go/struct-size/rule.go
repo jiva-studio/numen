@@ -1,5 +1,5 @@
 // Package structsize is the check `go/struct-size`: it limits the methods and fields of the named types of the
-// kernel, the plugins and the libraries under libs/plugin and libs/shared.
+// kernel, the applications under apps/, the plugins and the libraries under libs/plugin and libs/shared.
 //
 // The kernel and the plugins limit every type by its layer. A library type is either data or an object
 // (Robert C. Martin, Clean Code, chapter 6 "Objects and Data Structures"): data exposes fields and has no
@@ -14,8 +14,8 @@
 //
 // A plugin backend takes the limits of the same layers of the kernel: a package of backend/usecase is a use case,
 // backend/service is the driving adapter, backend/internal/adapter holds the driven adapters, and backend/wire and
-// backend/assembly are the composition root. A library package whose name ends in "test" is test support and is
-// not read.
+// backend/assembly are the composition root. Every non-test package of an application under apps/ takes the
+// adapter limits. A library or application package whose name ends in "test" is test support and is not read.
 package structsize
 
 import (
@@ -201,6 +201,13 @@ func getPluginStructLimit(rel string) (structLimit, bool) {
 	return structLimit{}, false
 }
 
+func getAppStructLimit(rel string) (structLimit, bool) {
+	if strings.HasSuffix(rel[strings.LastIndex(rel, "/")+1:], "test") {
+		return structLimit{}, false
+	}
+	return structLimit{methods: maxAdapterMethods, fields: maxAdapterFields}, true
+}
+
 func getLibraryStructLimit(rel string) (structLimit, bool) {
 	if strings.HasSuffix(rel[strings.LastIndex(rel, "/")+1:], "test") {
 		return structLimit{}, false
@@ -231,6 +238,8 @@ func listSizedModules(t *testing.T, workspace load.WorkspacePackages) []sizedMod
 		switch {
 		case rel == "libs/core/kernel":
 			modules = append(modules, sizedModule{rel: rel, getLimit: getStructLimit})
+		case strings.HasPrefix(rel, "apps/"):
+			modules = append(modules, sizedModule{rel: rel, getLimit: getAppStructLimit})
 		case strings.HasPrefix(rel, "plugins/"):
 			modules = append(modules, sizedModule{rel: rel, getLimit: getPluginStructLimit})
 		case strings.HasPrefix(rel, "libs/plugin/"), strings.HasPrefix(rel, "libs/shared/"):
@@ -248,22 +257,14 @@ func hasModule(modules []sizedModule, prefix string) bool {
 func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	modules := listSizedModules(t, workspace)
-	if !hasModule(modules, "libs/core/kernel") || !hasModule(modules, "plugins") || !hasModule(modules, "libs/plugin") || !hasModule(modules, "libs/shared") {
-		t.Fatalf("%d modules read: the kernel, the plugins, libs/plugin or libs/shared is missing", len(modules))
+	if !hasModule(modules, "libs/core/kernel") || !hasModule(modules, "apps") || !hasModule(modules, "plugins") || !hasModule(modules, "libs/plugin") || !hasModule(modules, "libs/shared") {
+		t.Fatalf("%d modules read: the kernel, the applications, the plugins, libs/plugin or libs/shared is missing", len(modules))
 	}
 	read := 0
+	var desktopWorkspace load.WorkspacePackages
 	for _, module := range modules {
-		prefix := load.NumenRoot + module.rel
-		found, count := getOversizedTypes(load.GetModulePackages(t, workspace, module.rel), func(path string) (structLimit, bool) {
-			if !load.IsWithin(path, prefix) {
-				return structLimit{}, false
-			}
-			return module.getLimit(strings.TrimPrefix(strings.TrimPrefix(path, prefix), "/"))
-		})
-		for _, one := range found {
-			t.Errorf("%s: %s", one.Position, one.Name)
-		}
-		read += count
+		src := getModuleWorkspace(t, module.rel, workspace, &desktopWorkspace)
+		read += checkSizedModule(t, src, module)
 	}
 	pkgs := load.GetModulePackages(t, workspace, "libs/core/kernel")
 	count, ok := getExportedMethodCount(pkgs, load.CoreImportPath+"/container", "Config")
@@ -277,6 +278,37 @@ func Check(t *testing.T, workspace load.WorkspacePackages) {
 	if read == 0 {
 		t.Fatalf("%d types of the adapters, the container and the use cases read: the rule is checked against nothing", read)
 	}
+}
+
+func getModuleWorkspace(
+	t *testing.T,
+	rel string,
+	workspace load.WorkspacePackages,
+	desktop *load.WorkspacePackages,
+) load.WorkspacePackages {
+	t.Helper()
+	if rel != "apps/desktop" {
+		return workspace
+	}
+	if *desktop == nil {
+		*desktop = load.LoadWorkspaceWithTag(t, "purego", "apps/desktop")
+	}
+	return *desktop
+}
+
+func checkSizedModule(t *testing.T, src load.WorkspacePackages, module sizedModule) int {
+	t.Helper()
+	prefix := load.NumenRoot + module.rel
+	found, count := getOversizedTypes(load.GetModulePackages(t, src, module.rel), func(path string) (structLimit, bool) {
+		if !load.IsWithin(path, prefix) {
+			return structLimit{}, false
+		}
+		return module.getLimit(strings.TrimPrefix(strings.TrimPrefix(path, prefix), "/"))
+	})
+	for _, one := range found {
+		t.Errorf("%s: %s", one.Position, one.Name)
+	}
+	return count
 }
 
 func countStructFields(shape *types.Struct, home *types.Package, visiting map[*types.Struct]bool) int {

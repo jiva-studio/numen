@@ -59,7 +59,7 @@ func (k *KeyFile) UsePlaintext(ctx context.Context) error {
 		k.store.UsePlaintextFile()
 		k.passphrase.Set("")
 	}
-	if k.store.getFileMode() == domainkeyfile.Unset {
+	if k.store.file == nil || k.store.file.GetMode() == domainkeyfile.Unset {
 		use()
 		return nil
 	}
@@ -73,7 +73,7 @@ func (k *KeyFile) UsePassphrase(ctx context.Context, passphrase string) error {
 		k.passphrase.Set(passphrase)
 		k.store.UsePassphraseFile(k.passphrase)
 	}
-	if k.store.getFileMode() != domainkeyfile.Unset || k.store.isFilePlaintext() {
+	if k.store.file != nil && (k.store.file.GetMode() != domainkeyfile.Unset || k.store.file.IsPlaintext()) {
 		return k.store.ChangeFileMode(ctx, use)
 	}
 	use()

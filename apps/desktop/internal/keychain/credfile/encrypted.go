@@ -1,4 +1,4 @@
-package keychain
+package credfile
 
 import (
 	"bytes"
@@ -20,7 +20,8 @@ var ErrWrongPassphrase = errors.New("the passphrase does not open the credential
 // entries, which anyone who can write the file could have planted.
 var ErrPlaintextCredentials = errors.New("the credentials file is not encrypted although a passphrase is chosen")
 
-var errBadEncryptedFile = errors.New("the credentials file is not a valid encrypted file")
+// ErrBadEncryptedFile is returned when an encrypted credentials file has an invalid header or payload.
+var ErrBadEncryptedFile = errors.New("the credentials file is not a valid encrypted file")
 
 const (
 	encryptedMagic   = "NMCRED"
@@ -45,7 +46,8 @@ func getDefaultKDFParams() kdfParams {
 	return kdfParams{memoryKiB: 64 * 1024, time: 3, threads: 1}
 }
 
-func isEncryptedFile(raw []byte) bool {
+// IsEncryptedFile reports whether raw begins with the encrypted credentials file magic header.
+func IsEncryptedFile(raw []byte) bool {
 	return bytes.HasPrefix(raw, []byte(encryptedMagic))
 }
 
@@ -72,7 +74,7 @@ func encryptEntries(entries map[string]string, passphrase string, params kdfPara
 
 func decryptEntries(raw []byte, passphrase string) (map[string]string, error) {
 	if len(raw) < headerSize+chacha20poly1305.NonceSizeX+chacha20poly1305.Overhead {
-		return nil, errBadEncryptedFile
+		return nil, ErrBadEncryptedFile
 	}
 	header := raw[:headerSize]
 	params, salt, err := readHeader(header)
@@ -90,7 +92,7 @@ func decryptEntries(raw []byte, passphrase string) (map[string]string, error) {
 	}
 	entries := map[string]string{}
 	if err := json.Unmarshal(plain, &entries); err != nil {
-		return nil, fmt.Errorf("%w: %s", errBadEncryptedFile, describeJSONSyntax(err))
+		return nil, fmt.Errorf("%w: %s", ErrBadEncryptedFile, describeJSONSyntax(err))
 	}
 	return entries, nil
 }
@@ -110,8 +112,8 @@ func writeHeader(params kdfParams, salt []byte) []byte {
 }
 
 func readHeader(header []byte) (kdfParams, []byte, error) {
-	if !isEncryptedFile(header) || header[len(encryptedMagic)] != encryptedVersion {
-		return kdfParams{}, nil, fmt.Errorf("%w: unknown format", errBadEncryptedFile)
+	if !IsEncryptedFile(header) || header[len(encryptedMagic)] != encryptedVersion {
+		return kdfParams{}, nil, fmt.Errorf("%w: unknown format", ErrBadEncryptedFile)
 	}
 	rest := header[len(encryptedMagic)+1:]
 	params := kdfParams{
@@ -122,7 +124,7 @@ func readHeader(header []byte) (kdfParams, []byte, error) {
 	if params.memoryKiB < minKDFMemoryKiB || params.memoryKiB > maxKDFMemoryKiB ||
 		params.time < 1 || params.time > maxKDFTime ||
 		params.threads < 1 || params.threads > maxKDFThreads {
-		return kdfParams{}, nil, fmt.Errorf("%w: the key derivation parameters are out of range", errBadEncryptedFile)
+		return kdfParams{}, nil, fmt.Errorf("%w: the key derivation parameters are out of range", ErrBadEncryptedFile)
 	}
 	return params, rest[9 : 9+saltSize], nil
 }

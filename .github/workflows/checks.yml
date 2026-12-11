@@ -214,6 +214,9 @@ jobs:
 
       - uses: ./.github/actions/install-node-modules
 
+      - name: Lint the tools scripts
+        run: make tools_lint
+
       - name: Test the checks and the lint rules
         run: |
           if [ -z "$CHANGED" ]; then npm test --prefix tools/checks; fi

@@ -60,11 +60,11 @@ const createAuthorRepository = (dir) => {
   git(['config', 'uploadpack.allowAnySHA1InWant', 'true'])
   return {
     remote: pathToFileURL(dir).href,
-    commit: (files, edit = () => {}) => {
+    commit: (files, edit) => {
       for (const path of git(['ls-files']).split('\n').filter(Boolean)) rmSync(join(dir, path))
       writeFiles(dir, files)
       git(['add', '-A'])
-      edit(git)
+      if (edit) edit(git)
       git(['commit', '--quiet', '-m', 'release'])
       return git(['rev-parse', 'HEAD'])
     },

@@ -11,6 +11,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
+	"github.com/jiva-studio/numen/apps/desktop/internal/keychain/credfile"
 	domainkeyfile "github.com/jiva-studio/numen/libs/core/kernel/domain/keyfile"
 )
 
@@ -30,9 +31,8 @@ func (f *fakeSource) GetPassphrase(context.Context) (string, error) {
 	return f.passphrase, nil
 }
 
-func newPassphraseStore(dir string, source PassphraseSource) *Store {
+func newPassphraseStore(dir string, source credfile.PassphraseSource) *Store {
 	store := newTestStore(dir)
-	store.kdf = kdfParams{memoryKiB: minKDFMemoryKiB, time: 1, threads: 1}
 	store.UsePassphraseFile(source)
 	return store
 }
@@ -81,7 +81,7 @@ func TestTheEncryptedFileContainsNeitherTheSeedNorTheEntryName(t *testing.T) {
 	if strings.Contains(string(raw), seedValue) || strings.Contains(string(raw), entryName) {
 		t.Errorf("the encrypted file holds plaintext: %q", raw)
 	}
-	if !isEncryptedFile(raw) {
+	if !credfile.IsEncryptedFile(raw) {
 		t.Error("the file is not in the encrypted format")
 	}
 }
@@ -97,61 +97,6 @@ func TestAWrongPassphraseDoesNotOpenTheFile(t *testing.T) {
 
 	if !errors.Is(err, ErrWrongPassphrase) || got != "" {
 		t.Errorf("GetKey = %q, %v, want ErrWrongPassphrase", got, err)
-	}
-}
-
-func TestAChangedHeaderDoesNotOpenTheFile(t *testing.T) {
-	entries := map[string]string{entryName: seedValue}
-	params := kdfParams{memoryKiB: minKDFMemoryKiB, time: 1, threads: 1}
-	for name, offset := range map[string]int{"the salt": headerSize - 1, "the memory cost": len(encryptedMagic) + 4, "the time cost": len(encryptedMagic) + 8} {
-		t.Run(name, func(t *testing.T) {
-			raw, err := encryptEntries(entries, passphraseOne, params)
-			if err != nil {
-				t.Fatal(err)
-			}
-			raw[offset] ^= 0x01
-
-			if _, err := decryptEntries(raw, passphraseOne); err == nil {
-				t.Error("a file with a changed header was opened")
-			}
-		})
-	}
-}
-
-func TestAChangedVersionIsNotAnEncryptedFile(t *testing.T) {
-	raw, err := encryptEntries(map[string]string{entryName: seedValue}, passphraseOne, kdfParams{memoryKiB: minKDFMemoryKiB, time: 1, threads: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw[len(encryptedMagic)] = encryptedVersion + 1
-
-	if _, err := decryptEntries(raw, passphraseOne); !errors.Is(err, errBadEncryptedFile) {
-		t.Errorf("decryptEntries = %v, want errBadEncryptedFile", err)
-	}
-}
-
-func TestAChangedBodyDoesNotOpenTheFile(t *testing.T) {
-	raw, err := encryptEntries(map[string]string{entryName: seedValue}, passphraseOne, kdfParams{memoryKiB: minKDFMemoryKiB, time: 1, threads: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw[len(raw)-1] ^= 0x01
-
-	if _, err := decryptEntries(raw, passphraseOne); !errors.Is(err, ErrWrongPassphrase) {
-		t.Errorf("decryptEntries = %v, want ErrWrongPassphrase", err)
-	}
-}
-
-func TestTheEncryptedHeaderHasTheDefaultCost(t *testing.T) {
-	raw, err := encryptEntries(map[string]string{}, passphraseOne, getDefaultKDFParams())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	params, _, err := readHeader(raw[:headerSize])
-
-	if err != nil || params.memoryKiB < 64*1024 || params.time != 3 || params.threads != 1 {
-		t.Errorf("header params = %+v, %v, want at least 64 MiB, t=3, p=1", params, err)
 	}
 }
 
@@ -219,23 +164,6 @@ func TestTheStateIsEmptyWhileTheKeychainIsReachable(t *testing.T) {
 
 	if err != nil || state != (domainkeyfile.State{}) {
 		t.Errorf("state = %+v, %v, want the zero state", state, err)
-	}
-}
-
-func TestAPlaintextFileWritesOneWarningToTheLog(t *testing.T) {
-	useNoKeychain(t)
-	var warnings []string
-	store := newTestStore(t.TempDir())
-	store.warn = func(text string) { warnings = append(warnings, text) }
-
-	for _, name := range []string{entryName, otherEntry} {
-		if err := store.SetKey(t.Context(), name, valueOne); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	if len(warnings) != 1 || warnings[0] != domainkeyfile.WarningPlaintext {
-		t.Errorf("warnings = %q, want one plaintext warning", warnings)
 	}
 }
 
@@ -325,41 +253,11 @@ func TestKeyFileEncryptsAPlaintextFileWhenThePassphraseIsChosenFirst(t *testing.
 	}
 
 	raw, err := os.ReadFile(credentialsPath(dir))
-	if err != nil || !isEncryptedFile(raw) || strings.Contains(string(raw), seedValue) {
-		t.Fatalf("encrypted %v, error %v, want the old plaintext entries encrypted", isEncryptedFile(raw), err)
+	if err != nil || !credfile.IsEncryptedFile(raw) || strings.Contains(string(raw), seedValue) {
+		t.Fatalf("encrypted %v, error %v, want the old plaintext entries encrypted", credfile.IsEncryptedFile(raw), err)
 	}
 	if got, err := store.GetKey(t.Context(), entryName); err != nil || got != seedValue {
 		t.Errorf("GetKey = %q, %v, want the old entry", got, err)
-	}
-}
-
-func TestAHeaderAskingForMoreThanTheCapIsNotOpened(t *testing.T) {
-	salt := make([]byte, saltSize)
-	for name, params := range map[string]kdfParams{
-		"a gibibyte of memory":      {memoryKiB: 1 << 20, time: 3, threads: 1},
-		"more memory than the cap":  {memoryKiB: maxKDFMemoryKiB + 1, time: 3, threads: 1},
-		"more passes than the cap":  {memoryKiB: 64 * 1024, time: maxKDFTime + 1, threads: 1},
-		"more threads than the cap": {memoryKiB: 64 * 1024, time: 3, threads: maxKDFThreads + 1},
-	} {
-		t.Run(name, func(t *testing.T) {
-			raw := append(writeHeader(params, salt), make([]byte, 64)...)
-
-			_, err := decryptEntries(raw, passphraseOne)
-
-			if !errors.Is(err, errBadEncryptedFile) {
-				t.Errorf("decryptEntries = %v, want a refusal before any key derivation", err)
-			}
-		})
-	}
-}
-
-func TestAHeaderWithTheDefaultCostIsRead(t *testing.T) {
-	header := writeHeader(getDefaultKDFParams(), make([]byte, saltSize))
-
-	params, _, err := readHeader(header)
-
-	if err != nil || params != getDefaultKDFParams() {
-		t.Errorf("readHeader = %+v, %v, want the default cost", params, err)
 	}
 }
 

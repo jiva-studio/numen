@@ -7,6 +7,9 @@ import (
 	"testing"
 
 	"github.com/zalando/go-keyring"
+
+	"github.com/jiva-studio/numen/apps/desktop/internal/keychain/credfile"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
 
 func writeEncryptedFileWithoutKeychain(t *testing.T, dir string) {
@@ -82,18 +85,12 @@ func TestKeyFileIsLockedWithKeysInTheEncryptedFileAndAReachableKeychain(t *testi
 	if err != nil || got != seedValue {
 		t.Fatalf("GetKey = %q, %v after the passphrase is given, want the key from the encrypted file", got, err)
 	}
-	raw, err := os.ReadFile(credentialsPath(dir))
-	if errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Stat(credentialsPath(dir)); errors.Is(err, fs.ErrNotExist) {
 		return
 	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	entries, err := decryptEntries(raw, passphraseOne)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := entries[entryName]; ok {
-		t.Errorf("the encrypted file still holds %s after the key moved into the keychain", entryName)
+	check := credfile.New(dir, waitOnTimer)
+	check.UsePassphrase(&fakeSource{passphrase: passphraseOne})
+	if _, err := check.Read(t.Context(), entryName); !errors.Is(err, plugin.ErrNoKey) {
+		t.Errorf("the encrypted file still holds %s after the key moved into the keychain (err=%v)", entryName, err)
 	}
 }

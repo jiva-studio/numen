@@ -248,6 +248,18 @@ func TestStructSizeRule_LimitsPluginLayersAndLibrariesLikeTheKernel(t *testing.T
 	if got := load.FormatFindings(found); !slices.Equal(got, want) {
 		t.Errorf("the rule rejects %v, want %v", got, want)
 	}
+
+	app := load.WriteTreeFixture(t, map[string]string{
+		"app/app.go":         "package app\n\ntype Options " + getStructOfFields(16) + "\n",
+		"apptest/apptest.go": "package apptest\n\ntype World " + getStructOfFields(40) + "\n",
+	})
+	found, _ = getOversizedTypes(load.LoadFixture(t, app), func(path string) (structLimit, bool) {
+		return getAppStructLimit(strings.TrimPrefix(path, "fixture/"))
+	})
+	want = []string{"app.go:3 app.Options has 16 fields, more than 15"}
+	if got := load.FormatFindings(found); !slices.Equal(got, want) {
+		t.Errorf("the rule rejects %v, want %v", got, want)
+	}
 }
 
 // A library type without methods and without package functions that take it first is data and has no field

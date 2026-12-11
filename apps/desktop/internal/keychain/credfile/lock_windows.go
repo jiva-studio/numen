@@ -1,6 +1,6 @@
 //go:build windows
 
-package keychain
+package credfile
 
 import (
 	"errors"
