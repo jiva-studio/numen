@@ -5,7 +5,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { createMockManifest } from '@numen/core-client/testing'
-import type { PluginHost } from './hostApi'
 import { disposePluginEntry } from './registry'
 import { STUB_COMPONENT } from '../testing/stubComponent'
 import { createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
@@ -285,10 +284,9 @@ describe('the settings views of a plugin', () => {
 })
 
 describe('the views the plugins place in a slot of a bar', () => {
-  const manifest = (view: string) =>
-    ({
-      contributes: { slots: [{ slot: 'statusBar.right', placed: { case: 'view', value: view } }] },
-    }) as unknown as Parameters<PluginHost['lifecycle']['createContext']>[1]
+  const manifest = (view: string): any => ({
+    contributes: { slots: [{ slot: 'statusBar.right', placed: { case: 'view', value: view } }] },
+  })
   const entries = [
     { pluginId: 'second.plugin', slot: 'statusBar.right', view: 'update' },
     { pluginId: 'first.plugin', slot: 'statusBar.right', view: 'update' },
@@ -536,9 +534,9 @@ describe('a registration that fails after its tab kind was registered', () => {
     )
     const context = host.lifecycle.createContext('sample.plugin', declaring('sample.plugin'))
 
-    expect(() => context.plugin.register.addTabKind({ kind: 'sample', component: {} })).toThrowError(
-      'editor refused',
-    )
+    expect(() =>
+      context.plugin.register.addTabKind({ kind: 'sample', component: {} }),
+    ).toThrowError('editor refused')
     expect(unregisterKind).toHaveBeenCalledTimes(1)
     expect(host.registered.getRegisteredTabKinds()).toHaveLength(0)
   })

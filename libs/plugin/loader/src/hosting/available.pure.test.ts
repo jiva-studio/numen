@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createPaletteCommand, getIssueKey, listAvailableCommands } from './available'
-import type { HostRegistry, RegisteredCommand } from './registry'
+import { createHostRegistry, type HostRegistry, type RegisteredCommand } from './registry'
 import type { CommandDeclaration } from './types'
 import {
   createTestHostDeps,
@@ -16,25 +16,20 @@ function createRegistry(
   handlers: [string, RegisteredCommand][],
   starting: string[] = [],
 ): HostRegistry {
-  return {
-    commands: { value: new Map(handlers) },
-    handlers: { value: new Map() },
-    plugins: {
-      activated: { value: new Set(activated) },
-      starting: { value: new Set(starting) },
-      disposed: new Set<string>(),
-    },
-    reportedIssues: new Set<string>(),
-  } as unknown as HostRegistry
+  const registry = createHostRegistry()
+  registry.commands.value = new Map(handlers)
+  registry.plugins.activated.value = new Set(activated)
+  registry.plugins.starting.value = new Set(starting)
+  return registry
 }
 
 describe('listing the listed commands', () => {
   it('returns the commands and the issues, and writes and reports nothing', () => {
     const reportCommandIssue = vi.fn()
-    const deps: TestHostDeps = {
+    const deps: Partial<TestHostDeps> = {
       getCommandDeclarations: () => [declaration],
       reportCommandIssue,
-    } as unknown as TestHostDeps
+    }
     const registry = createRegistry(['md.tree'], [])
 
     const first = listAvailableCommands(createTestHostDeps(deps), registry)
@@ -48,10 +43,10 @@ describe('listing the listed commands', () => {
   })
 
   it('returns no issue for a command with no handler of a plugin that has a backend', () => {
-    const deps = {
+    const deps: Partial<TestHostDeps> = {
       getCommandDeclarations: () => [declaration],
       hasPluginBackend: () => true,
-    } as unknown as TestHostDeps
+    }
 
     const { commands, issues } = listAvailableCommands(
       createTestHostDeps(deps),
@@ -63,10 +58,10 @@ describe('listing the listed commands', () => {
   })
 
   it('returns the unbound issue for a command with no handler of a plugin that has no backend', () => {
-    const deps = {
+    const deps: Partial<TestHostDeps> = {
       getCommandDeclarations: () => [declaration],
       hasPluginBackend: () => false,
-    } as unknown as TestHostDeps
+    }
 
     const { commands, issues } = listAvailableCommands(
       createTestHostDeps(deps),
@@ -78,9 +73,9 @@ describe('listing the listed commands', () => {
   })
 
   it('returns no issue for a plugin whose frontend has not activated yet', () => {
-    const deps: TestHostDeps = {
+    const deps: Partial<TestHostDeps> = {
       getCommandDeclarations: () => [declaration],
-    } as unknown as TestHostDeps
+    }
 
     const { commands, issues } = listAvailableCommands(
       createTestHostDeps(deps),

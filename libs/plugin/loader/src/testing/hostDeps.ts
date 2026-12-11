@@ -127,20 +127,20 @@ const MEMBERS: GroupMembers = {
 type TestHostMember = TestHostDeps[keyof TestHostDeps]
 
 /** The groups of the deps of a plugin host, each holding the members the flat deps give. */
-export function createTestHostDeps(deps: TestHostDeps): PluginHostDeps {
-  const pick = (members: object): TestHostDeps => {
+export function createTestHostDeps(deps: Partial<TestHostDeps> = {}): PluginHostDeps {
+  const pick = (members: object): Partial<TestHostDeps> => {
     const picked: Partial<Record<keyof TestHostDeps, TestHostMember>> = {}
     for (const key of Object.keys(members) as (keyof TestHostDeps)[]) {
       if (key in deps) picked[key] = deps[key]
     }
-    return picked as TestHostDeps
+    return picked
   }
   return {
-    window: { ...NO_WINDOW, ...pick(MEMBERS.window) },
+    window: { ...NO_WINDOW, target: 'desktop.editor', ...pick(MEMBERS.window) },
     plugins: { ...NO_PLUGINS, ...pick(MEMBERS.plugins) },
     commands: { ...NO_COMMANDS, ...pick(MEMBERS.commands) },
     slots: { ...NO_SLOTS, ...pick(MEMBERS.slots) },
-    kinds: { ...NO_KINDS, ...pick(MEMBERS.kinds) },
+    kinds: { ...NO_KINDS, registerKind: () => () => undefined, ...pick(MEMBERS.kinds) },
     tabs: { ...NO_TABS, ...pick(MEMBERS.tabs) },
     vault: { ...NO_VAULT, ...pick(MEMBERS.vault) },
     work: { ...NO_WORK, ...pick(MEMBERS.work) },
@@ -148,7 +148,7 @@ export function createTestHostDeps(deps: TestHostDeps): PluginHostDeps {
 }
 
 /** A plugin host made from flat deps. */
-export const createTestPluginHost = (deps: TestHostDeps): PluginHost =>
+export const createTestPluginHost = (deps: Partial<TestHostDeps> = {}): PluginHost =>
   createPluginHost(createTestHostDeps(deps))
 
 type GroupsOf<D> = { readonly [G in keyof D]?: Partial<D[G]> }

@@ -18,18 +18,19 @@ describe('a plugin whose module is read after the start limit', () => {
     const activate = vi.fn()
     const importGate = createSignal()
     const host = {
-      createContext: (pluginId: string) =>
-        ({ plugin: { identity: { id: pluginId } }, host: {} }) as unknown as PluginParts,
+      createContext: (pluginId: string): PluginParts => {
+        const parts: any = { plugin: { identity: { id: pluginId } }, host: {} }
+        return parts
+      },
       disposePlugin: vi.fn<(pluginId: string) => void>(),
       disposeAll: vi.fn(),
       getSetting: <T>() => undefined as T,
     } satisfies LoaderHost
+    const mockFetch: any = async (url: string) =>
+      new Response(String(url).endsWith('.css') ? '' : JSON.stringify(MANIFEST))
     const loader = createTestPluginLoader({
       host,
-      fetch: (async (url: string) =>
-        new Response(
-          String(url).endsWith('.css') ? '' : JSON.stringify(MANIFEST),
-        )) as unknown as typeof fetch,
+      fetch: mockFetch,
       importModule: async () => {
         await importGate.promise
         return { activate }
@@ -55,21 +56,22 @@ describe('a plugin that started within the limit', () => {
     const registerCommand = vi.fn(() => ({ dispose: vi.fn() }))
     let context: PluginContext | undefined
     const host = {
-      createContext: (pluginId: string) =>
-        ({
+      createContext: (pluginId: string): PluginParts => {
+        const parts: any = {
           plugin: { identity: { id: pluginId }, register: { addCommand: registerCommand } },
           host: {},
-        }) as unknown as PluginParts,
+        }
+        return parts
+      },
       disposePlugin: vi.fn<(pluginId: string) => void>(),
       disposeAll: vi.fn(),
       getSetting: <T>() => undefined as T,
     } satisfies LoaderHost
+    const mockFetch: any = async (url: string) =>
+      new Response(String(url).endsWith('.css') ? '' : JSON.stringify(MANIFEST))
     const loader = createTestPluginLoader({
       host,
-      fetch: (async (url: string) =>
-        new Response(
-          String(url).endsWith('.css') ? '' : JSON.stringify(MANIFEST),
-        )) as unknown as typeof fetch,
+      fetch: mockFetch,
       importModule: async () => ({
         activate: (one: PluginContext) => {
           context = one

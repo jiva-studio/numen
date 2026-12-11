@@ -116,85 +116,85 @@ describe('pluginView helpers and stylesheet adoption', () => {
     const bodyStyle = document.createElement('style')
     document.body.appendChild(bodyStyle)
 
-    const normalSheet = {
+    const normalSheet: any = {
       disabled: false,
       ownerNode: headStyle,
       cssRules: [{ cssText: '.host { color: blue; }' }, { cssText: '.b { margin: 0; }' }],
       media: { length: 0, mediaText: '' },
       href: null,
-    } as unknown as CSSStyleSheet
-    const mediaSheet = {
+    }
+    const mediaSheet: any = {
       disabled: false,
       ownerNode: null,
       cssRules: [{ cssText: '.media { display: block; }' }],
       media: { length: 1, mediaText: 'screen' },
       href: 'https://example.org/app.css',
-    } as unknown as CSSStyleSheet
-    const disabledSheet = {
+    }
+    const disabledSheet: any = {
       disabled: true,
       ownerNode: headStyle,
       cssRules: [],
       media: { length: 0, mediaText: '' },
-    } as unknown as CSSStyleSheet
-    const pluginOwnedSheet = {
+    }
+    const pluginOwnedSheet: any = {
       disabled: false,
       ownerNode: pluginStyle,
       cssRules: [],
       media: { length: 0, mediaText: '' },
-    } as unknown as CSSStyleSheet
-    const bodyOwnedSheet = {
+    }
+    const bodyOwnedSheet: any = {
       disabled: false,
       ownerNode: bodyStyle,
       cssRules: [],
       media: { length: 0, mediaText: '' },
-    } as unknown as CSSStyleSheet
+    }
 
-    const sheetsSpy = vi
-      .spyOn(document, 'styleSheets', 'get')
-      .mockReturnValue([
-        normalSheet,
-        mediaSheet,
-        disabledSheet,
-        pluginOwnedSheet,
-        bodyOwnedSheet,
-      ] as unknown as StyleSheetList)
+    const sheetList: any = [
+      normalSheet,
+      mediaSheet,
+      disabledSheet,
+      pluginOwnedSheet,
+      bodyOwnedSheet,
+    ]
+    const sheetsSpy = vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(sheetList)
 
     try {
-      const fakeShadow = {
+      const fakeShadow: any = {
         adoptedStyleSheets: [] as CSSStyleSheet[],
         appendChild: vi.fn(),
-      } as unknown as ShadowRoot
+      }
 
       adoptHostStyles(fakeShadow)
       expect(fakeShadow.adoptedStyleSheets.length).toBe(2)
-      const firstCopy = fakeShadow.adoptedStyleSheets[0] as unknown as MockSheet
-      const secondCopy = fakeShadow.adoptedStyleSheets[1] as unknown as MockSheet
+      const firstCopy: MockSheet = fakeShadow.adoptedStyleSheets[0]
+      const secondCopy: MockSheet = fakeShadow.adoptedStyleSheets[1]
       expect(firstCopy.text).toBe('.host { color: blue; }\n.b { margin: 0; }')
       expect(secondCopy.text).toBe('@media screen {\n.media { display: block; }\n}')
       expect(secondCopy.baseURL).toBe('https://example.org/app.css')
 
       // Second adoption reuses cached copy
-      const secondShadow = {
+      const secondShadow: any = {
         adoptedStyleSheets: [] as CSSStyleSheet[],
         appendChild: vi.fn(),
-      } as unknown as ShadowRoot
+      }
       adoptHostStyles(secondShadow)
       expect(secondShadow.adoptedStyleSheets[0]).toBe(fakeShadow.adoptedStyleSheets[0])
 
       // When a sheet throws on cssRules, falls back to cloning head styles
-      const throwingSheet = {
+      const throwingSheet: any = {
         disabled: false,
         ownerNode: null,
         get cssRules(): never {
           throw new Error('cors')
         },
-      } as unknown as CSSStyleSheet
-      sheetsSpy.mockReturnValue([throwingSheet] as unknown as StyleSheetList)
+      }
+      const throwingList: any = [throwingSheet]
+      sheetsSpy.mockReturnValue(throwingList)
 
-      const fallbackShadow = {
+      const fallbackShadow: any = {
         adoptedStyleSheets: [] as CSSStyleSheet[],
         appendChild: vi.fn(),
-      } as unknown as ShadowRoot
+      }
       adoptHostStyles(fallbackShadow)
       expect(fallbackShadow.appendChild).toHaveBeenCalled()
       expect(
@@ -207,33 +207,32 @@ describe('pluginView helpers and stylesheet adoption', () => {
 
       // attachPluginRoot edge cases
       expect(attachPluginRoot(null)).toBeNull()
-      const existingShadow = {} as ShadowRoot
-      expect(attachPluginRoot({ shadowRoot: existingShadow } as HTMLElement)).toBe(existingShadow)
+      const existingShadow: any = {}
+      const withExistingShadow: any = { shadowRoot: existingShadow }
+      expect(attachPluginRoot(withExistingShadow)).toBe(existingShadow)
       let noAttachReads = 0
-      expect(
-        attachPluginRoot({
-          get shadowRoot() {
-            return noAttachReads++ > 0 ? existingShadow : null
-          },
-        } as unknown as HTMLElement),
-      ).toBeNull()
+      const noAttachEl: any = {
+        get shadowRoot() {
+          return noAttachReads++ > 0 ? existingShadow : null
+        },
+      }
+      expect(attachPluginRoot(noAttachEl)).toBeNull()
       let lateShadowReads = 0
-      expect(
-        attachPluginRoot({
-          get shadowRoot() {
-            return lateShadowReads++ > 0 ? existingShadow : null
-          },
-          attachShadow: () => {
-            throw new Error('already attached')
-          },
-        } as unknown as HTMLElement),
-      ).toBe(existingShadow)
-      const nonShadowEl = {
+      const lateShadowEl: any = {
+        get shadowRoot() {
+          return lateShadowReads++ > 0 ? existingShadow : null
+        },
+        attachShadow: () => {
+          throw new Error('already attached')
+        },
+      }
+      expect(attachPluginRoot(lateShadowEl)).toBe(existingShadow)
+      const nonShadowEl: any = {
         shadowRoot: null,
         attachShadow: () => {
           throw new Error('fail')
         },
-      } as unknown as HTMLElement
+      }
       expect(attachPluginRoot(nonShadowEl)).toBeNull()
     } finally {
       sheetsSpy.mockRestore()
@@ -356,11 +355,7 @@ describe('pluginView helpers and stylesheet adoption', () => {
       configurable: true,
     })
     try {
-      await styles.load(
-        'styled.pane',
-        '/styled.css',
-        async () => ({ ok: true, text: async () => '.a {}' }) as unknown as Response,
-      )
+      await styles.load('styled.pane', '/styled.css', async () => new Response('.a {}'))
       const StyledWrapper = createPluginPaneWrapper('styled.pane', Comp)
       const mountedStyled = mount(StyledWrapper, {
         props: { state: {} },

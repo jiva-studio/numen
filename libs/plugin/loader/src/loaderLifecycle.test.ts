@@ -62,9 +62,10 @@ describe('parseLifecycleHooks and resolveModule', () => {
   })
 
   it('resolves candidate modules and loader functions in resolveModule', async () => {
+    const fetchFn: any = vi.fn()
     const ctx = {
       baseUrl: '/plugin',
-      fetchFn: vi.fn() as unknown as typeof fetch,
+      fetchFn,
       importFn: vi.fn(),
       styles: createPluginStyles(),
       manifests: new Map(),
@@ -85,14 +86,14 @@ describe('parseLifecycleHooks and resolveModule', () => {
 
 describe('createPluginLoader failure state', () => {
   it('keeps the failure of a plugin that never activated when it is deactivated', async () => {
-    const host = {
-      createContext: vi.fn(
-        (pluginId: string) =>
-          ({ plugin: { identity: { id: pluginId } }, host: {} }) as unknown as PluginParts,
-      ),
+    const host: LoaderHost = {
+      createContext: vi.fn((pluginId: string): PluginParts => {
+        const parts: any = { plugin: { identity: { id: pluginId } }, host: {} }
+        return parts
+      }),
       disposePlugin: vi.fn(),
       disposeAll: vi.fn(),
-    } as unknown as LoaderHost
+    }
     const loader = registerModules(
       createTestPluginLoader({
         host,
@@ -117,10 +118,10 @@ describe('createPluginLoader failure state', () => {
 describe('createPluginLoader lifecycle edge cases', () => {
   function createSimpleHost(overrides: Partial<LoaderHost> = {}): LoaderHost {
     return {
-      createContext: vi.fn(
-        (pluginId: string) =>
-          ({ plugin: { identity: { id: pluginId } }, host: {} }) as unknown as PluginParts,
-      ),
+      createContext: vi.fn((pluginId: string): PluginParts => {
+        const parts: any = { plugin: { identity: { id: pluginId } }, host: {} }
+        return parts
+      }),
       disposePlugin: vi.fn(),
       disposeAll: vi.fn(),
       ...overrides,
@@ -214,12 +215,13 @@ describe('createPluginLoader lifecycle edge cases', () => {
   it('does not activate or fail a tracked plugin when isInterface rejects', async () => {
     const host = createSimpleHost()
     const onError = vi.fn()
+    const failingFetch: any = vi.fn(async () => {
+      throw new Error('network down')
+    })
     const loader = createTestPluginLoader({
       host,
       onError,
-      fetch: vi.fn(async () => {
-        throw new Error('network down')
-      }) as unknown as typeof fetch,
+      fetch: failingFetch,
     })
 
     await loader.start()
@@ -232,20 +234,19 @@ describe('createPluginLoader lifecycle edge cases', () => {
 
   it('skips already-tracked interface plugins on subsequent trackPlugins calls', async () => {
     const host = createSimpleHost()
+    const trackedFetch: any = async () =>
+      new Response(
+        JSON.stringify({
+          id: 'tracked.ui',
+          name: 'Tracked UI',
+          version: '1.0.0',
+          frontend: {},
+          contributes: { slots: [{ slot: 'titleBar', view: 'bar' }] },
+        }),
+      )
     const loader = createTestPluginLoader({
       host,
-      fetch: (async () =>
-        ({
-          ok: true,
-          text: async () =>
-            JSON.stringify({
-              id: 'tracked.ui',
-              name: 'Tracked UI',
-              version: '1.0.0',
-              frontend: {},
-              contributes: { slots: [{ slot: 'titleBar', view: 'bar' }] },
-            }),
-        }) as Response) as unknown as typeof fetch,
+      fetch: trackedFetch,
       importModule: async () => ({ activate: () => undefined }),
     })
 
@@ -326,10 +327,11 @@ describe('createPluginLoader lifecycle edge cases', () => {
   it('creates default status from host.getSetting when status is omitted in createPluginLoader', async () => {
     const onActivate = vi.fn()
     const offActivate = vi.fn()
+    const getSettingImpl: any = vi.fn((id: string, key: string) =>
+      id === 'off' && key === 'enabled' ? false : undefined,
+    )
     const hostWithSettings = createSimpleHost({
-      getSetting: vi.fn((id: string, key: string) =>
-        id === 'off' && key === 'enabled' ? false : undefined,
-      ) as unknown as NonNullable<LoaderHost['getSetting']>,
+      getSetting: getSettingImpl,
     })
     const loaderWithSettings = createPluginLoader({
       host: hostWithSettings,

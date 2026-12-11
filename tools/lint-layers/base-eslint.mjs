@@ -575,9 +575,6 @@ export function createPlainLibraryConfig(dirname) {
       files: ['**/*.test.ts', '**/*.spec.ts'],
       rules: {
         'numen/no-mock-of-subject-slice': 'error',
-        'numen/no-double-type-assertion': 'off',
-        'numen/no-comment-only-catch': 'off',
-        '@typescript-eslint/consistent-type-assertions': 'off',
         '@typescript-eslint/no-explicit-any': 'off',
         '@typescript-eslint/no-non-null-assertion': 'off',
         '@typescript-eslint/no-unnecessary-condition': 'off',

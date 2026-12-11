@@ -136,8 +136,8 @@ describe('createBufferedNoteState', () => {
         openTab: async () => '',
         getNoteBuffer: () => buffer,
         isNoteEditor: true,
-        getNotes: () => ({ findNotes, getHeadings }) as never,
-        getWorkspace: () => ({ files: { open: openFile } }) as never,
+        getNotes: (): any => ({ findNotes, getHeadings }),
+        getWorkspace: (): any => ({ files: { open: openFile } }),
         resolveLink,
       },
     )
@@ -338,11 +338,10 @@ describe('createBufferedNoteState', () => {
           registerKind: () => vi.fn(),
           registerExtensionReader: () => vi.fn(),
           openTab: async () => '',
-          getNotes: () =>
-            ({
-              findNotes: async () => undefined,
-              getHeadings: async () => new Map(),
-            }) as never,
+          getNotes: (): any => ({
+            findNotes: async () => undefined,
+            getHeadings: async () => new Map(),
+          }),
         }),
       },
     )
@@ -358,12 +357,11 @@ describe('createBufferedNoteState', () => {
           registerKind: () => vi.fn(),
           registerExtensionReader: () => vi.fn(),
           openTab: async () => '',
-          getNotes: () =>
-            ({
-              findNotes: async () => [],
-              getHeadings: async () => new Map(),
-            }) as never,
-          getWorkspace: () => ({ files: { open: openFile } }) as never,
+          getNotes: (): any => ({
+            findNotes: async () => [],
+            getHeadings: async () => new Map(),
+          }),
+          getWorkspace: (): any => ({ files: { open: openFile } }),
           resolveLink: () => Promise.reject(new Error('resolve fail')),
         }),
       },

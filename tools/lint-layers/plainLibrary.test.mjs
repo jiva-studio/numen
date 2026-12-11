@@ -43,19 +43,21 @@ describe("the factory size rule in a plain library", () => {
 });
 
 describe("the discipline rules in a plain library", () => {
-  it("fails a double type assertion, a comment-only catch and an object-literal type assertion in sources", () => {
-    assert.deepEqual(
-      findRuleReports("src/cast.ts", "export const read = (value: string) => value as unknown as number\n", "numen/no-double-type-assertion"),
-      ["1 forbiddenDoubleAssertion"],
-    );
-    assert.deepEqual(
-      findRuleReports("src/swallow.ts", "export function run(fn: () => void) { try { fn() } catch { /* ignore */ } }\n", "numen/no-comment-only-catch"),
-      ["1 emptyCatch"],
-    );
-    assert.deepEqual(
-      findRuleReports("src/literal.ts", "interface Box { n: number }\nexport const box = { n: 1 } as Box\n", "@typescript-eslint/consistent-type-assertions"),
-      ["2 unexpectedObjectTypeAssertion"],
-    );
+  it("fails a double type assertion, a comment-only catch and an object-literal type assertion in sources and tests", () => {
+    for (const suffix of [".ts", ".test.ts"]) {
+      assert.deepEqual(
+        findRuleReports(`src/cast${suffix}`, "export const read = (value: string) => value as unknown as number\n", "numen/no-double-type-assertion"),
+        ["1 forbiddenDoubleAssertion"],
+      );
+      assert.deepEqual(
+        findRuleReports(`src/swallow${suffix}`, "export function run(fn: () => void) { try { fn() } catch { /* ignore */ } }\n", "numen/no-comment-only-catch"),
+        ["1 emptyCatch"],
+      );
+      assert.deepEqual(
+        findRuleReports(`src/literal${suffix}`, "interface Box { n: number }\nexport const box = { n: 1 } as Box\n", "@typescript-eslint/consistent-type-assertions"),
+        ["2 unexpectedObjectTypeAssertion"],
+      );
+    }
   });
 
   it("fails a style declaration read in testing/ and fixtures/ as well as tests", () => {

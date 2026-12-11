@@ -8,10 +8,10 @@ import { createPluginParts } from './context'
 import { createTestContextHost } from '../testing/contextHost'
 
 const createContext = (permissions: readonly string[]) => {
-  const texts = {
+  const texts: VaultTexts = {
     readLiveText: vi.fn(() => Promise.resolve(null)),
-    createEdit: vi.fn(() => Promise.resolve({ ok: false, error: 'missing' })),
-  } as unknown as VaultTexts
+    createEdit: vi.fn(() => Promise.resolve({ ok: false as const, error: 'missing' })),
+  }
   const getTexts = vi.fn(() => texts)
   const host = createTestContextHost({ vault: { getTexts } })
   const context = createPluginParts('md.numen.player', host, {

@@ -7,7 +7,6 @@ import { createTestPluginHost } from '../testing/hostDeps'
 
 type CreateFinder = NonNullable<HostSlots['createSlotCommandFinder']>
 type SlotCommandFinder = ReturnType<CreateFinder>
-type HostCommandReads = Parameters<CreateFinder>[0]
 
 const LEDGER: CommandDeclaration = {
   pluginId: 'org.example.ledger',
@@ -16,7 +15,7 @@ const LEDGER: CommandDeclaration = {
 }
 
 const create = (finder: SlotCommandFinder = () => undefined) => {
-  const createSlotCommandFinder = vi.fn(() => finder)
+  const createSlotCommandFinder = vi.fn<CreateFinder>(() => finder)
   const host = createTestPluginHost({
     target: 'desktop.editor',
     registerKind: vi.fn(() => vi.fn()),
@@ -39,10 +38,14 @@ describe('the finder of the commands a slot draws', () => {
         LEDGER.pluginId,
         createMockManifest(LEDGER.pluginId, { commands: ['ledger.open'] }),
       )
-      .plugin.register.addCommand({ id: 'ledger.open', handler: vi.fn(), listItems: async () => [] })
+      .plugin.register.addCommand({
+        id: 'ledger.open',
+        handler: vi.fn(),
+        listItems: async () => [],
+      })
 
     expect(createSlotCommandFinder).toHaveBeenCalledOnce()
-    const [own] = createSlotCommandFinder.mock.calls[0] as unknown as [HostCommandReads]
+    const [own] = createSlotCommandFinder.mock.calls[0]!
     expect(own.getPluginCommands().map((one) => one.id)).toStrictEqual([
       'org.example.ledger:ledger.open',
     ])

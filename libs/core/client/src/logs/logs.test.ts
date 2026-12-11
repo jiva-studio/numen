@@ -105,16 +105,14 @@ describe('structured application logs', () => {
     })
 
     expect(writeLog).toHaveBeenCalledOnce()
-    const request = (
-      writeLog.mock.calls[0] as unknown as [
-        {
-          level: LogLevel
-          source: string
-          message: string
-          propertiesJson: Record<string, string>
-        },
-      ]
-    )[0]
+    const [request] = writeLog.mock.calls[0] as [
+      {
+        level: LogLevel
+        source: string
+        message: string
+        propertiesJson: Record<string, string>
+      },
+    ]
     expect(request.level).toBe(LogLevel.WARNING)
     expect(request.source).toBe('window')
     expect(request.message).toBe('slow frame')

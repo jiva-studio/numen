@@ -242,7 +242,8 @@ describe('a tab kind component', () => {
     })
     ctx.plugin.register.addTabKind({ kind: 'tree-kind', component: View, title: 'Tree' })
 
-    mount(kind!.pane as never, { props: { state: {} }, attachTo: document.body } as never)
+    const options: any = { props: { state: {} }, attachTo: document.body }
+    mount(kind!.pane as never, options)
     await Promise.resolve()
     await Promise.resolve()
 
@@ -322,7 +323,8 @@ describe('a tab kind component', () => {
       },
     })
     ctx.plugin.register.addReader({ id: 'pdf', component: ReaderView })
-    mount(readerKind!.pane as never, { props: { state: {} }, attachTo: document.body } as never)
+    const readerOptions: any = { props: { state: {} }, attachTo: document.body }
+    mount(readerKind!.pane as never, readerOptions)
     await Promise.resolve()
     await Promise.resolve()
     expect(received[0]).toBe(ctx.plugin)

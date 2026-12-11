@@ -34,11 +34,11 @@ describe('createPluginLoader failures, order and toggles', () => {
 
   function createHost(settings: Record<string, unknown> = {}) {
     const listeners = new Map<string, (value: unknown) => void | Promise<void>>()
-    const host = {
-      createContext: vi.fn(
-        (pluginId: string) =>
-          ({ plugin: { identity: { id: pluginId } }, host: {} }) as unknown as PluginParts,
-      ),
+    const host: any = {
+      createContext: vi.fn((pluginId: string): PluginParts => {
+        const parts: any = { plugin: { identity: { id: pluginId } }, host: {} }
+        return parts
+      }),
       disposePlugin: vi.fn(),
       disposeAll: vi.fn(),
       getSetting: vi.fn((id: string, key: string) => settings[`${id}.${key}`]),
@@ -52,8 +52,8 @@ describe('createPluginLoader failures, order and toggles', () => {
           }
         },
       ),
-    } as unknown as LoaderHost
-    return { host, listeners }
+    }
+    return { host: host as LoaderHost, listeners }
   }
 
   it('shows a plugin whose activate throws as failed with its message and reports it', async () => {
@@ -343,13 +343,10 @@ describe('createPluginLoader failures, order and toggles', () => {
   const createDynamicLoader = () => {
     const { host } = createHost()
     const imports: string[] = []
+    const mockFetch: any = async () => new Response(JSON.stringify({ id: 'dyn', frontend: {} }))
     const loader = createTestPluginLoader({
       host,
-      fetch: (async () =>
-        ({
-          ok: true,
-          text: async () => JSON.stringify({ id: 'dyn', frontend: {} }),
-        }) as Response) as unknown as typeof fetch,
+      fetch: mockFetch,
       importModule: async (url) => {
         imports.push(url)
         return { activate: () => undefined }
@@ -382,13 +379,10 @@ describe('createPluginLoader failures, order and toggles', () => {
   it('neither imports nor fails a plugin whose manifest has no frontend', async () => {
     const { host } = createHost()
     const importModule = vi.fn()
+    const mockFetch: any = async () => new Response(JSON.stringify({ id: 'ocr' }))
     const loader = createTestPluginLoader({
       host,
-      fetch: (async () =>
-        ({
-          ok: true,
-          text: async () => JSON.stringify({ id: 'ocr' }),
-        }) as Response) as unknown as typeof fetch,
+      fetch: mockFetch,
       importModule,
     })
     await expect(loader.activation.activatePlugin('ocr')).resolves.toBe(false)
@@ -398,10 +392,11 @@ describe('createPluginLoader failures, order and toggles', () => {
 
   it('fails a dynamic plugin whose manifest.json cannot be fetched', async () => {
     const { host } = createHost()
+    const mockFetch: any = async () => new Response('', { status: 404 })
     const loader = createTestPluginLoader({
       host,
       onError: vi.fn(),
-      fetch: (async () => ({ ok: false, status: 404 }) as Response) as unknown as typeof fetch,
+      fetch: mockFetch,
     })
     await loader.activation.activatePlugin('lost')
     expect(loader.status.getPluginFailure('lost')).toBe(
@@ -411,14 +406,11 @@ describe('createPluginLoader failures, order and toggles', () => {
 
   it('fails a dynamic plugin whose manifest.json is invalid JSON', async () => {
     const { host } = createHost()
+    const mockFetch: any = async () => new Response('{invalid')
     const loader = createTestPluginLoader({
       host,
       onError: vi.fn(),
-      fetch: (async () =>
-        ({
-          ok: true,
-          text: async () => '{invalid',
-        }) as Response) as unknown as typeof fetch,
+      fetch: mockFetch,
     })
     await loader.activation.activatePlugin('corrupt')
     expect(loader.status.getPluginFailure('corrupt')).toContain(
@@ -429,15 +421,13 @@ describe('createPluginLoader failures, order and toggles', () => {
   it('cleans up styles on activation failure, non-Error throws, and unactivated deactivations', async () => {
     const { host } = createHost()
     const onError = vi.fn()
+    const mockFetch: any = async () =>
+      new Response(JSON.stringify({ id: 'styled.bad', frontend: {} }))
     const loader = createTestPluginLoader({
       host,
       styles,
       onError,
-      fetch: (async () =>
-        ({
-          ok: true,
-          text: async () => JSON.stringify({ id: 'styled.bad', frontend: {} }),
-        }) as Response) as unknown as typeof fetch,
+      fetch: mockFetch,
       importModule: async () => ({
         activate: () => {
           throw 'string fault'
@@ -465,16 +455,14 @@ describe('createPluginLoader failures, order and toggles', () => {
     const onError = vi.fn()
     const deactivateFault = new Error('deactivate boom')
     let manifestFetches = 0
+    const mockFetch: any = async (url: string | URL | Request) => {
+      if (String(url).endsWith('/manifest.json')) manifestFetches++
+      return new Response(JSON.stringify({ id: 'dyn.throw', frontend: {} }))
+    }
     const loader = createTestPluginLoader({
       host,
       onError,
-      fetch: (async (url: string | URL | Request) => {
-        if (String(url).endsWith('/manifest.json')) manifestFetches++
-        return {
-          ok: true,
-          text: async () => JSON.stringify({ id: 'dyn.throw', frontend: {} }),
-        } as Response
-      }) as unknown as typeof fetch,
+      fetch: mockFetch,
       importModule: async () => ({
         deactivate: () => {
           throw deactivateFault
@@ -510,19 +498,18 @@ describe('createPluginLoader failures, order and toggles', () => {
       'disabled.tracked.enabled': false,
     })
     let manifestCount = 0
+    const mockFetch: any = async (url: string | URL | Request) => {
+      if (String(url).endsWith('/manifest.json')) manifestCount++
+      const isBackendOnly = String(url).includes('backend.only')
+      return new Response(
+        JSON.stringify(
+          isBackendOnly ? { id: 'backend.only' } : { id: 'tracked.one', frontend: {} },
+        ),
+      )
+    }
     const loader = createTestPluginLoader({
       host,
-      fetch: (async (url: string | URL | Request) => {
-        if (String(url).endsWith('/manifest.json')) manifestCount++
-        const isBackendOnly = String(url).includes('backend.only')
-        return {
-          ok: true,
-          text: async () =>
-            JSON.stringify(
-              isBackendOnly ? { id: 'backend.only' } : { id: 'tracked.one', frontend: {} },
-            ),
-        } as Response
-      }) as unknown as typeof fetch,
+      fetch: mockFetch,
       importModule: async () => ({ activate: () => undefined }),
     })
 

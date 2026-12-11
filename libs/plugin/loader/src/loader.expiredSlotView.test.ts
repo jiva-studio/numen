@@ -1,18 +1,17 @@
 /** Review 1687: what a start cancelled at 30_000 registers after the cancel. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PluginContext } from '@numen/plugin-sdk'
-import type { Manifest } from '@numen/core-client'
 import { createSignal } from './loading'
 import { createTestPluginLoader } from './testing/pluginLoader'
 import { createTestPluginHost, type TestHostDeps } from './testing/hostDeps'
 
 const PLUGIN = 'org.example.ledger'
-const MANIFEST = {
+const MANIFEST: any = {
   id: PLUGIN,
   name: 'Ledger bar',
   version: '1.0.0',
   contributes: { slots: [{ slot: 'titleBar', placed: { case: 'view', value: 'bar' } }] },
-} as unknown as Manifest
+}
 
 function createWindow(activate: (context: PluginContext) => Promise<void>) {
   const deps: TestHostDeps = {

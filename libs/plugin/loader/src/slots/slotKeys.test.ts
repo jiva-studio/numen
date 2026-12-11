@@ -22,7 +22,8 @@ describe('getValuesKey', () => {
     expect(getValuesKey(undefined)).toBe('')
     expect(getValuesKey({})).toBe('')
     expect(getValuesKey({ z: '1', a: '2' })).toBe('?a=2&z=1')
-    expect(getValuesKey({ a: undefined as unknown as string })).toBe('?a=')
+    const missing: any = undefined
+    expect(getValuesKey({ a: missing })).toBe('?a=')
   })
 })
 

@@ -17,7 +17,7 @@ function createRecordingParts(handed: Map<string, Disposable>): PluginParts {
     handed.set(name, one)
     return one
   }
-  return {
+  const parts: any = {
     plugin: { identity: { id: HARBOR, subscriptions: [] } },
     host: {
       vault: {
@@ -30,7 +30,8 @@ function createRecordingParts(handed: Map<string, Disposable>): PluginParts {
         mountView: () => ({ focus: vi.fn(), ...hand('mountView')() }),
       },
     },
-  } as unknown as PluginParts
+  }
+  return parts as PluginParts
 }
 
 describe('a start cancelled at the limit', () => {
@@ -48,13 +49,15 @@ describe('a start cancelled at the limit', () => {
     const loader = createTestPluginLoader({ host })
     loader.registerPluginModule(HARBOR, async () => ({
       activate: async (plugin: PluginContext, services: HostServices) => {
+        const bufferStub: any = {}
+        const hostElement: any = {}
         services.ui.commands?.watch(() => undefined)
-        services.vault.buffers?.track({} as never)
+        services.vault.buffers?.track(bufferStub)
         await finish.promise
         services.vault.vaults?.watch(() => undefined)
         services.ui.window?.watch(() => undefined)
         services.vault.buffers?.addFlushHandler(async () => undefined)
-        services.ui.mountView('note-editor', {} as HTMLElement, { path: 'a.md' })
+        services.ui.mountView('note-editor', hostElement, { path: 'a.md' })
         plugin.identity.subscriptions.push(pushed)
       },
     }))
@@ -93,8 +96,10 @@ describe('closing a loader during activation', () => {
     const registration = { dispose: vi.fn() }
     const subscriptions: Disposable[] = []
     const host = {
-      createContext: () =>
-        ({ plugin: { identity: { subscriptions } }, host: {} }) as unknown as PluginParts,
+      createContext: (): PluginParts => {
+        const parts: any = { plugin: { identity: { subscriptions } }, host: {} }
+        return parts
+      },
       disposePlugin: vi.fn(() => subscriptions.splice(0).forEach((one) => one.dispose())),
       disposeAll: vi.fn(),
     }

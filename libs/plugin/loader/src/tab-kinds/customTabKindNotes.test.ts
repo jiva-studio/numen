@@ -71,7 +71,7 @@ describe('createCustomTabKind (notes)', () => {
         writeNote: async (path: string, body: string) => {
           writeCalls.push({ path, body })
         },
-        getWorkspace: () => ({ files: { syncPath } }) as never,
+        getWorkspace: (): any => ({ files: { syncPath } }),
       },
     )
 
@@ -160,7 +160,7 @@ describe('createCustomTabKind (notes)', () => {
         registerKind: () => vi.fn(),
         registerExtensionReader: () => vi.fn(),
         openTab: async () => '',
-        getWorkspace: () => ({ files: { syncPath } }) as never,
+        getWorkspace: (): any => ({ files: { syncPath } }),
         readNote: (path: string) =>
           path === 'notes/slow.md'
             ? new Promise<string>((r) => {

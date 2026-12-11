@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, type PropType } from 'vue'
 import { mount } from '@vue/test-utils'
-import type { PluginUi, PluginVault, TabKindRegistration } from '@numen/plugin-sdk'
+import type { TabKindRegistration } from '@numen/plugin-sdk'
 import { createMockManifest } from '@numen/core-client/testing'
 import { createPluginStyles } from '../styles'
 import {
@@ -29,14 +29,18 @@ const Pane = defineComponent({
   setup: (props) => () => h('p', { class: 'member' }, props.state.at),
 })
 
-const declare = (overrides: Partial<TabKindRegistration<Held>> = {}): DeclaredTabKindRegistration =>
-  ({
+const declare = (
+  overrides: Partial<TabKindRegistration<Held>> = {},
+): DeclaredTabKindRegistration => {
+  const registration: any = {
     kind: 'member',
     component: Pane,
     title: 'Held',
     open: (folderPath: string, id: string): Held => ({ at: folderPath, id, title: '' }),
     ...overrides,
-  }) as DeclaredTabKindRegistration
+  }
+  return registration
+}
 
 const graphGone = new Error('the graph is gone')
 
@@ -158,7 +162,7 @@ describe('the pane of a declared kind', () => {
       await styles.load(
         'md.numen.sample',
         '/plugin/md.numen.sample/dist/styles.css',
-        async () => ({ ok: true, text: async () => '.member {}' }) as unknown as Response,
+        async () => new Response('.member {}'),
       )
       const view = mount(createDeclaredPane('md.numen.sample', Pane), {
         props: { state: { at: 'Graph.md', id: 'target: 1', title: '' } },
@@ -264,11 +268,9 @@ describe('the services a plugin context is given', () => {
 
   it('are the window and the notes the host has made by the time the plugin activates', async () => {
     const focus = { path: 'Orchard/Pruning.md', title: 'Pruning' }
-    const workspace = { getNoteInFocus: () => focus } as unknown as NonNullable<
-      PluginUi['workspace']
-    >
+    const workspace: any = { getNoteInFocus: () => focus }
     const read = vi.fn(async () => ({ body: 'Pruning notes.' }))
-    const notes = { read } as unknown as NonNullable<PluginVault['notes']>
+    const notes: any = { read }
     const host = createTestPluginHost(
       createDeps({ getWorkspace: () => workspace, getNotes: () => notes }),
     )

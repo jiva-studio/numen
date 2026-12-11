@@ -40,7 +40,8 @@ describe('startNoteRead', () => {
   it('shows the error of the read and preserves body when read returns no body', async () => {
     const state = createReadState()
     state.note.value = { path: 'a.md', body: 'initial' }
-    startNoteRead('a.md', () => Promise.resolve({ error: 'unreadable' } as never), state)
+    const errorResult: any = { error: 'unreadable' }
+    startNoteRead('a.md', () => Promise.resolve(errorResult), state)
     await settle()
     expect(state.errorMessage.value).toBe('unreadable')
     expect(state.note.value.body).toBe('initial')
