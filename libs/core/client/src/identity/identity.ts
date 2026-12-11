@@ -134,7 +134,7 @@ type IdentityRpc = AccountRpc & LinkRpc & DevicesRpc
 /** The identity of this device. */
 export interface AccountClient {
   /** The identity of this device, or undefined when it has none. */
-  get(): Promise<IdentityInfo | undefined>
+  get(): Promise<Result<IdentityInfo | undefined, IdentityFailure>>
   generateWords(): Promise<readonly string[]>
   create(words: readonly string[]): Promise<Result<IdentityInfo, IdentityFailure>>
   /**
@@ -187,14 +187,6 @@ export interface IdentityClient {
   readonly account: AccountClient
   readonly link: LinkClient
   readonly devices: DevicesClient
-}
-
-/** The sync server holds an older chain than the recovery kit names, or none: the restore ended and kept nothing. */
-export class ChainOutdatedError extends Error {
-  constructor(detail: string) {
-    super(detail)
-    this.name = 'ChainOutdatedError'
-  }
 }
 
 const readInfo = (info: ProtoIdentityInfo): IdentityInfo => ({
@@ -337,12 +329,12 @@ const readLinkAnswer = (
 
 const createAccountClient = (rpc: AccountRpc): AccountClient => ({
   get: async () => {
-    const { identity, error, detail } = await rpc.getIdentity({})
-    if (error === ProtoErrorCode.CHAIN_OUTDATED) throw new ChainOutdatedError(detail)
-    if (error !== ProtoErrorCode.UNSPECIFIED) {
-      throw new Error(detail || formatErrorCodeMessage(error))
+    const answer = await rpc.getIdentity({})
+    const failure = readFailure(answer)
+    if (failure !== undefined) {
+      return asFailure(failure)
     }
-    return identity === undefined ? undefined : readInfo(identity)
+    return asValue(answer.identity === undefined ? undefined : readInfo(answer.identity))
   },
   generateWords: async () => [...(await rpc.generateRecoveryWords({})).words],
   create: async (words) => {

@@ -164,7 +164,31 @@ describe('createRemoteVaultClient', () => {
     })
     expect(await broken.openRemoteVault('r-1', '/p')).toEqual({
       ok: false,
-      error: { error: 'failed', message: 'boom' },
+      error: { error: 'failed', message: 'internal error' },
+    })
+  })
+
+  it('keeps carried transport messages and hides raw internal transport text', async () => {
+    const invalid = createRemoteVaultClient(
+      createCalls({
+        suggestVaultPath: () =>
+          Promise.reject(new ConnectError('folder name is empty', Code.InvalidArgument)),
+      }),
+    )
+    const internal = createRemoteVaultClient(
+      createCalls({
+        listRemoteVaults: () =>
+          Promise.reject(new ConnectError('sql: database is closed', Code.Internal)),
+      }),
+    )
+
+    expect(await invalid.suggestVaultPath('')).toEqual({
+      ok: false,
+      error: { error: 'invalidPath', message: 'folder name is empty' },
+    })
+    expect(await internal.listRemoteVaults()).toEqual({
+      ok: false,
+      error: { error: 'failed', message: 'internal error' },
     })
   })
 

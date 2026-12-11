@@ -131,7 +131,6 @@ export {
   type DevicesClient,
   type IdentityClient,
   createIdentityClient,
-  ChainOutdatedError,
 } from './identity'
 export {
   type KeyFileClient,

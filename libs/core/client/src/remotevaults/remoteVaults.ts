@@ -12,6 +12,7 @@ import {
   asFailure,
   asValue,
   formatErrorCodeMessage,
+  formatErrorMessage,
   type Failure,
   type Result,
 } from '@numen/result'
@@ -65,14 +66,15 @@ const readVault = (vault: ProtoRemoteVault): RemoteVault => ({
 
 const readFailure = (thrown: unknown): RemoteVaultFailure => {
   const failure = ConnectError.from(thrown)
+  const message = formatErrorMessage(thrown)
   switch (failure.code) {
     case Code.InvalidArgument:
-      return { error: 'invalidPath', message: failure.rawMessage }
+      return { error: 'invalidPath', message }
     case Code.FailedPrecondition:
     case Code.Unavailable:
-      return { error: 'unavailable', message: failure.rawMessage }
+      return { error: 'unavailable', message }
     default:
-      return { error: 'failed', message: failure.rawMessage }
+      return { error: 'failed', message }
   }
 }
 

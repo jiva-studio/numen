@@ -2,7 +2,7 @@
  * Downloads of files that are not on this device: bringing bytes onto the device, taking them off,
  * and asking how far a download has come.
  */
-import { ConnectError, type Client } from '@connectrpc/connect'
+import type { Client } from '@connectrpc/connect'
 import { ErrorCode as ProtoErrorCode, type FileService } from '@numen/protocol'
 import {
   asFailure,
@@ -85,7 +85,7 @@ export function createDownloadClient(rpc: DownloadRpc): DownloadClient {
           bytesTotal: Number(answer.bytesTotal),
         })
       } catch (failure) {
-        return asFailure(ConnectError.from(failure).rawMessage)
+        return asFailure(formatErrorMessage(failure))
       }
     },
   }

@@ -23,7 +23,7 @@ import {
 } from '@numen/protocol'
 import { createIdentityRpc } from '../clients'
 import { createCoreTransport, type CoreAnswers } from '../testing'
-import { ChainOutdatedError, createIdentityClient, type IdentityInfo } from './identity'
+import { createIdentityClient, type IdentityInfo } from './identity'
 
 const WORDS = [
   'legal',
@@ -57,19 +57,40 @@ describe('createIdentityClient', () => {
     const client = createClient({
       getIdentity: () => create(GetIdentityResponseSchema, { identity: INFO }),
     })
-    expect(await client.account.get()).toStrictEqual(EXPECTED)
+    expect(await client.account.get()).toStrictEqual({ ok: true, value: EXPECTED })
   })
 
-  it('throws when the core ended the restore as outdated', async () => {
+  it('returns a failure when the core ended the restore as outdated', async () => {
     const client = createClient({
-      getIdentity: () => create(GetIdentityResponseSchema, { error: ErrorCode.CHAIN_OUTDATED }),
+      getIdentity: () =>
+        create(GetIdentityResponseSchema, {
+          error: ErrorCode.CHAIN_OUTDATED,
+          detail: 'the server holds no chain',
+        }),
     })
-    await expect(client.account.get()).rejects.toBeInstanceOf(ChainOutdatedError)
+    expect(await client.account.get()).toStrictEqual({
+      ok: false,
+      error: { error: 'chainOutdated', message: 'the server holds no chain' },
+    })
+  })
+
+  it('returns a failure when the key store fails', async () => {
+    const client = createClient({
+      getIdentity: () =>
+        create(GetIdentityResponseSchema, {
+          error: ErrorCode.KEY_STORE_FAILED,
+          detail: 'keychain locked',
+        }),
+    })
+    expect(await client.account.get()).toStrictEqual({
+      ok: false,
+      error: { error: 'keyStoreFailed', message: 'keychain locked' },
+    })
   })
 
   it('reads no identity when the core answers none', async () => {
     const client = createClient({ getIdentity: () => create(GetIdentityResponseSchema, {}) })
-    expect(await client.account.get()).toBeUndefined()
+    expect(await client.account.get()).toStrictEqual({ ok: true, value: undefined })
   })
 
   it('reads the twelve new recovery words', async () => {
@@ -191,7 +212,7 @@ describe('createIdentityClient', () => {
     })
     const expected = { ok: false, error: { error: 'failed', message: 'unexpected' } }
 
-    await expect(client.account.get()).rejects.toThrow('unexpected')
+    expect(await client.account.get()).toStrictEqual(expected)
     expect(await client.account.create(WORDS)).toStrictEqual(expected)
     expect(await client.account.startRestore(WORDS, true)).toStrictEqual(expected)
     expect(await client.account.saveKit({ words: WORDS })).toStrictEqual(expected)
@@ -426,6 +447,9 @@ describe('createIdentityClient link', () => {
       getIdentity: () =>
         create(GetIdentityResponseSchema, { identity: { ...INFO, isRevoked: true, keyEpoch: 2 } }),
     })
-    expect(await client.account.get()).toMatchObject({ isRevoked: true, keyEpoch: 2 })
+    expect(await client.account.get()).toMatchObject({
+      ok: true,
+      value: { isRevoked: true, keyEpoch: 2 },
+    })
   })
 })

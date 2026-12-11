@@ -3,7 +3,6 @@ import type { Result } from '@numen/result'
 import type { IdentityFailure, IdentityInfo } from '../lib/types'
 import { IDENTITY_WORDS } from '../words'
 import { createIdentityStore } from './identity'
-import { RestoreChainOutdatedError } from '../api/identity'
 import { type IdentityCalls, wrapIdentityClient } from '@/testing/identityClient'
 
 const asValue = <T>(value: T): Result<T, IdentityFailure> => ({ ok: true, value })
@@ -38,7 +37,7 @@ const createSampleIdentity = (overrides: Partial<IdentityInfo> = {}): IdentityIn
 })
 
 const createClient = (overrides: Partial<IdentityCalls> = {}): IdentityCalls => ({
-  get: () => Promise.resolve(undefined),
+  get: () => Promise.resolve(asValue(undefined)),
   generateWords: () => Promise.resolve(WORDS),
   create: () => Promise.resolve(asValue(createSampleIdentity())),
   startRestore: () => Promise.resolve(asStarted()),
@@ -68,7 +67,7 @@ describe('the identity store', () => {
 
   it('loads the identity of this device', async () => {
     const { store } = createStore(
-      createClient({ get: () => Promise.resolve(createSampleIdentity()) }),
+      createClient({ get: () => Promise.resolve(asValue(createSampleIdentity())) }),
     )
     await store.load()
     expect(store.identity.value).toStrictEqual(createSampleIdentity())
@@ -87,7 +86,7 @@ describe('the identity store', () => {
         get: () =>
           fails
             ? Promise.reject(new Error('the core is gone'))
-            : Promise.resolve(createSampleIdentity()),
+            : Promise.resolve(asValue(createSampleIdentity())),
       }),
     )
     await store.load()
@@ -142,7 +141,7 @@ describe('the identity store', () => {
   it('keeps the identity that exists when a second one is refused', async () => {
     const { store } = createStore(
       createClient({
-        get: () => Promise.resolve(createSampleIdentity()),
+        get: () => Promise.resolve(asValue(createSampleIdentity())),
         create: () => Promise.resolve(asFailure({ error: 'identityExists', message: '' })),
       }),
     )
@@ -173,7 +172,7 @@ describe('the identity store', () => {
   it('holds no identity after it is deleted', async () => {
     const remove = vi.fn(() => Promise.resolve())
     const { store } = createStore(
-      createClient({ get: () => Promise.resolve(createSampleIdentity()), delete: remove }),
+      createClient({ get: () => Promise.resolve(asValue(createSampleIdentity())), delete: remove }),
     )
     await store.load()
     const answer = await store.delete()
@@ -185,7 +184,7 @@ describe('the identity store', () => {
   it('keeps the identity when the delete fails', async () => {
     const { store } = createStore(
       createClient({
-        get: () => Promise.resolve(createSampleIdentity()),
+        get: () => Promise.resolve(asValue(createSampleIdentity())),
         delete: () => Promise.reject(new Error('refused')),
       }),
     )
@@ -196,25 +195,29 @@ describe('the identity store', () => {
   })
 
   it('drops a read started before a creation and answered after it', async () => {
-    let answer = undefined as ((found: IdentityInfo | undefined) => void) | undefined
+    let answer = undefined as
+      | ((found: Result<IdentityInfo | undefined, IdentityFailure>) => void)
+      | undefined
     const { store } = createStore(
       createClient({ get: () => new Promise((resolve) => (answer = resolve)) }),
     )
     const reading = store.load()
     await store.create(WORDS)
-    answer?.(undefined)
+    answer?.(asValue(undefined))
     await reading
     expect(store.identity.value).toStrictEqual(createSampleIdentity())
   })
 
   it('drops a read started before a deletion and answered after it', async () => {
-    let answer = undefined as ((found: IdentityInfo | undefined) => void) | undefined
+    let answer = undefined as
+      | ((found: Result<IdentityInfo | undefined, IdentityFailure>) => void)
+      | undefined
     const { store } = createStore(
       createClient({ get: () => new Promise((resolve) => (answer = resolve)) }),
     )
     const reading = store.load()
     await store.delete()
-    answer?.(createSampleIdentity())
+    answer?.(asValue(createSampleIdentity()))
     await reading
     expect(store.identity.value).toBeUndefined()
   })
@@ -248,7 +251,7 @@ describe('the identity store restoring from words', () => {
         create,
         get: () => {
           reads += 1
-          return Promise.resolve(reads < 3 ? undefined : createSampleIdentity())
+          return Promise.resolve(asValue(reads < 3 ? undefined : createSampleIdentity()))
         },
       }),
     )
@@ -265,7 +268,7 @@ describe('the identity store restoring from words', () => {
   it('waits while the core has no identity yet', async () => {
     vi.useFakeTimers()
     let isDone = false
-    const { store } = createStore(createClient({ get: () => Promise.resolve(undefined) }))
+    const { store } = createStore(createClient({ get: () => Promise.resolve(asValue(undefined)) }))
 
     store.restore({ words: WORDS }).then(
       () => {
@@ -283,7 +286,11 @@ describe('the identity store restoring from words', () => {
 
   it('ends the wait with the words for an outdated chain at once', async () => {
     vi.useFakeTimers()
-    const get = vi.fn(() => Promise.reject(new RestoreChainOutdatedError(IDENTITY_WORDS.chainOutdated)))
+    const get = vi.fn(() =>
+      Promise.resolve(
+        asFailure({ error: 'chainOutdated', message: 'the server holds no chain' }),
+      ),
+    )
     const { store } = createStore(createClient({ get }))
 
     const answer = await settle(store.restore({ words: WORDS }))
@@ -295,7 +302,7 @@ describe('the identity store restoring from words', () => {
 
   it('stops waiting when the signal is aborted and reads no more', async () => {
     vi.useFakeTimers()
-    const get = vi.fn(() => Promise.resolve(undefined))
+    const get = vi.fn(() => Promise.resolve(asValue(undefined)))
     const { store } = createStore(createClient({ get }))
     const controller = new AbortController()
 
@@ -313,7 +320,7 @@ describe('the identity store restoring from words', () => {
 
   it('stops waiting after one minute and says the sync server has not answered', async () => {
     vi.useFakeTimers()
-    const { store } = createStore(createClient({ get: () => Promise.resolve(undefined) }))
+    const { store } = createStore(createClient({ get: () => Promise.resolve(asValue(undefined)) }))
 
     const pending = store.restore({ words: WORDS })
     await vi.advanceTimersByTimeAsync(61_000)
@@ -323,7 +330,7 @@ describe('the identity store restoring from words', () => {
   })
 
   it('reports that the words are not valid, stores no identity and does not wait', async () => {
-    const get = vi.fn(() => Promise.resolve(undefined))
+    const get = vi.fn(() => Promise.resolve(asValue(undefined)))
     const { store } = createStore(
       createClient({
         get,
@@ -342,7 +349,7 @@ describe('the identity store restoring from words', () => {
   it('reports that this device already has an identity and keeps the one it has', async () => {
     const { store } = createStore(
       createClient({
-        get: () => Promise.resolve(createSampleIdentity()),
+        get: () => Promise.resolve(asValue(createSampleIdentity())),
         startRestore: () => Promise.resolve(asFailure({ error: 'identityExists', message: '' })),
       }),
     )
@@ -385,7 +392,7 @@ describe('the identity store restoring from words', () => {
         get: () => {
           reads += 1
           if (reads === 1) return Promise.reject(new Error('busy'))
-          return Promise.resolve(reads < 4 ? undefined : createSampleIdentity())
+          return Promise.resolve(asValue(reads < 4 ? undefined : createSampleIdentity()))
         },
       }),
     )
@@ -397,25 +404,26 @@ describe('the identity store restoring from words', () => {
 
   it('keeps the restored identity when a load that started before it answers that there is none', async () => {
     vi.useFakeTimers()
-    let answerLoad: (found: IdentityInfo | undefined) => void = () => undefined
+    let answerLoad: (found: Result<IdentityInfo | undefined, IdentityFailure>) => void = () =>
+      undefined
     let reads = 0
     const { store } = createStore(
       createClient({
         get: () => {
           reads += 1
           if (reads === 1) {
-            return new Promise<IdentityInfo | undefined>((resolve) => {
+            return new Promise<Result<IdentityInfo | undefined, IdentityFailure>>((resolve) => {
               answerLoad = resolve
             })
           }
-          return Promise.resolve(createSampleIdentity())
+          return Promise.resolve(asValue(createSampleIdentity()))
         },
       }),
     )
     const loading = store.load()
 
     await settle(store.restore({ words: WORDS }))
-    answerLoad(undefined)
+    answerLoad(asValue(undefined))
     await loading
 
     expect(store.identity.value).toStrictEqual(createSampleIdentity())
@@ -527,7 +535,7 @@ describe('the identity store and the recovery kit', () => {
         startRestoreFromKit,
         get: () => {
           reads += 1
-          return Promise.resolve(reads < 2 ? undefined : createSampleIdentity())
+          return Promise.resolve(asValue(reads < 2 ? undefined : createSampleIdentity()))
         },
       }),
     )
@@ -540,7 +548,7 @@ describe('the identity store and the recovery kit', () => {
   })
 
   it('holds no identity when the sheets are refused and does not wait', async () => {
-    const get = vi.fn(() => Promise.resolve(undefined))
+    const get = vi.fn(() => Promise.resolve(asValue(undefined)))
     const { store } = createStore(
       createClient({
         get,

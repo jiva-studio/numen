@@ -65,6 +65,18 @@ describe('getDownloadProgress', () => {
 
     expect(result).toStrictEqual({ ok: false, error: 'No vault is open' })
   })
+
+  it('hides raw transport text on an internal failure', async () => {
+    const client = createDownloadClient({
+      ...NO_DOWNLOADS,
+      getDownloadProgress: () =>
+        Promise.reject(new ConnectError('sql: database is closed', Code.Internal)),
+    })
+
+    const result = await client.getDownloadProgress('a.pdf')
+
+    expect(result).toStrictEqual({ ok: false, error: 'internal error' })
+  })
 })
 
 describe('fetchFile and dropDownload', () => {

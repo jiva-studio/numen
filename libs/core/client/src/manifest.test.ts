@@ -23,13 +23,21 @@ describe('parseManifest', () => {
     expect(answer.value.contributes?.commands[0]?.permission).toBe('vault:manage')
   })
 
-  it('reports a value of the wrong type', () => {
+  it('reports a value of the wrong type with the decode error message', () => {
     const answer = parseManifest('{"id": 5}')
 
     expect(answer.ok).toBe(false)
+    if (answer.ok) return
+    expect(answer.error).toContain('id')
+    expect(answer.error).not.toContain('Numen is not responding')
   })
 
-  it('reports text that is not JSON', () => {
-    expect(parseManifest('{').ok).toBe(false)
+  it('reports text that is not JSON with the JSON parse error message', () => {
+    const answer = parseManifest('{')
+
+    expect(answer.ok).toBe(false)
+    if (answer.ok) return
+    expect(answer.error).toMatch(/JSON/i)
+    expect(answer.error).not.toContain('Numen is not responding')
   })
 })
