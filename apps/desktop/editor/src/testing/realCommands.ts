@@ -43,7 +43,7 @@ import type { WindowTabs } from '@/entities/tab'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import { useDeclaredCommands, watchCommandLists } from '@/features/plugin-commands'
 import { createSearchMenu, createWindowSlots } from '@/features/plugin-host'
-import { createPluginPalette } from '@/app/window/createPluginPalette'
+import { createPluginCommands, createPluginPalette } from '@/app/window/createPluginPalette'
 import { createAppKeyRunner, createKeyHandler, syncKeybindings } from '@/features/hotkeys'
 import { collectFeatureCommands } from '@/app/window/createFeatureCommands'
 import { WORDS } from '@/shared/ui/words'
@@ -192,9 +192,13 @@ function composeCommands(options: ComposeOptions, appCommands: readonly Command[
   const pluginPalette = createPluginPalette({
     pluginHost,
     commandDeclarations: declaredCommands,
-    itemLists: options.itemLists,
+    plugin: createPluginCommands({
+      pluginHost,
+      commandDeclarations: declaredCommands,
+      itemLists: options.itemLists,
+      registry,
+    }),
     commandDeps,
-    registry,
     appCommands,
     getTarget,
     windowSettings: { settingPalette: options.settingPalette, paletteLists: options.paletteLists },

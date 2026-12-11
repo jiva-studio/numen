@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { useDeclaredCommands } from '@/features/plugin-commands'
+import { createVaultFlags, createWindowFacts } from '@/features/plugin-host'
 import { createTestTransports } from '@/testing/coreAnswers'
 import { createWindowTransport } from '@/testing/window'
 import { createPluginDeclarations } from './createPluginDeclarations'
@@ -44,13 +45,18 @@ async function setup() {
     handlers: [],
     keybindings: [],
   })
+  const vaultFlags = createVaultFlags()
   const declarations = createPluginDeclarations({
     api: { ...api.plugins.declaredCommands, listDeclaredCommands },
     rest: base.foundation.rest,
     log: base.foundation.log,
-    isPaletteOpen: () => false,
-    getTarget: base.getTarget,
-    appCommands: base.appCommands,
+    vaultFlags,
+    facts: createWindowFacts({
+      appCommands: base.appCommands,
+      getTarget: base.getTarget,
+      isPaletteOpen: () => false,
+      getVaultFlags: vaultFlags.getFlags,
+    }),
     itemLists: base.vault.itemLists,
     tabOpeners: { openFile: async () => undefined },
   })

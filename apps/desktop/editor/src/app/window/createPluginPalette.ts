@@ -19,13 +19,29 @@ import {
 import type { CommandRegistry, CommandTarget } from '@/shared/model/command'
 import { createCommandSources } from './createCommandSources'
 
+/** What the commands of the plugins are made from. */
+interface PluginCommandsDeps {
+  readonly pluginHost: PluginHost
+  readonly commandDeclarations: DeclaredCommands
+  readonly itemLists: Parameters<typeof createCommandNoteReader>[0]
+  readonly registry: CommandRegistry
+}
+
+/** The commands the plugins declare, registered into the registry of the window. */
+export function createPluginCommands(deps: PluginCommandsDeps) {
+  const { commandDeclarations: declaredCommands } = deps
+  return usePluginCommands(deps.registry, createCommandNoteReader(deps.itemLists), deps.pluginHost, {
+    context: declaredCommands.whenContext,
+    getHandlers: () => declaredCommands.contributions.handlers.value,
+  })
+}
+
 /** What the commands of the plugins add to the palettes. */
 interface PluginPaletteDeps {
   readonly pluginHost: PluginHost
   readonly commandDeclarations: DeclaredCommands
-  readonly itemLists: Parameters<typeof createCommandNoteReader>[0]
+  readonly plugin: ReturnType<typeof createPluginCommands>
   readonly commandDeps: ReturnType<typeof createCommandDeps>
-  readonly registry: CommandRegistry
   readonly appCommands: readonly Command[]
   readonly getTarget: () => CommandTarget
   readonly windowSettings: {
@@ -38,19 +54,11 @@ export function createPluginPalette(deps: PluginPaletteDeps) {
   const {
     pluginHost,
     commandDeclarations: declaredCommands,
+    plugin,
     commandDeps,
     getTarget,
     windowSettings,
   } = deps
-  const plugin = usePluginCommands(
-    deps.registry,
-    createCommandNoteReader(deps.itemLists),
-    pluginHost,
-    {
-      context: declaredCommands.whenContext,
-      getHandlers: () => declaredCommands.contributions.handlers.value,
-    },
-  )
   const sources = createCommandSources({
     appCommands: deps.appCommands,
     settingPalette: windowSettings.settingPalette,

@@ -1,17 +1,15 @@
 /**
  * The services a plugin is given by the window: the workspace, the notes and files of the vault,
- * and what the window owns: the buffers, the tasks, the commands, the vaults and the
- * window itself.
+ * and what the window owns: the buffers, the tasks, the commands and the vaults.
  */
 import type { Ref } from 'vue'
-import type { BackgroundTaskHost, CommandsHost, WindowControls } from '@numen/plugin-loader'
+import type { BackgroundTaskHost, CommandsHost } from '@numen/plugin-loader'
 import type { NoticeQueue } from '@numen/workbench'
 import type { CloudVault } from '@/entities/vault'
 import { createWindowBackgroundTasks } from '@/features/background-tasks'
 import { createBufferHost } from '@/features/file-conflict'
 import {
   createVaultAccess,
-  createWindowService,
   createWindowVaults,
   createWorkspaceService,
   type HostPort,
@@ -75,6 +73,11 @@ export interface PluginBackgroundTasksDeps {
   readonly notices: NoticeQueue
   readonly window: Pick<VaultServices['window'], 'health' | 'vault' | 'tasks' | 'pluginHealth'>
   readonly appearance: { readonly state: { readonly lost: Readonly<Ref<string>> } }
+  readonly health: PluginHealthDeps
+}
+
+/** What the health items of the plugins read: the commands they offer, their titles and the names of the plugins. */
+export interface PluginHealthDeps {
   readonly commands: Pick<CommandsHost, 'getIds' | 'run'>
   readonly getCommandTitle: (command: string) => string
   readonly getPluginName: (pluginId: string) => string
@@ -94,12 +97,7 @@ export function createPluginBackgroundTasks(deps: PluginBackgroundTasksDeps): Ba
       tasks: window.tasks,
     },
     settings: { appearance: deps.appearance },
-    health: {
-      items: window.pluginHealth,
-      commands: deps.commands,
-      getCommandTitle: deps.getCommandTitle,
-      getPluginName: deps.getPluginName,
-    },
+    health: { items: window.pluginHealth, ...deps.health },
     writeMessage: deps.log.getWriter('command'),
   })
 }
@@ -112,11 +110,9 @@ export interface WindowOwnedServicesDeps {
   readonly cloud?: Readonly<Ref<readonly CloudVault[]>> | undefined
   readonly hostPort: Pick<HostPort, 'commands' | 'openVault'>
   readonly backgroundTasks: BackgroundTaskHost
-  readonly frame: WindowControls
-  readonly log: MessageLog
 }
 
-/** The buffers, the tasks, the commands, the vaults and the window a plugin is given. */
+/** The buffers, the tasks, the commands and the vaults a plugin is given. */
 export function createWindowOwnedServices(deps: WindowOwnedServicesDeps) {
   const { editing, window, vaults, hostPort, cloud } = deps
   return {
@@ -130,6 +126,5 @@ export function createWindowOwnedServices(deps: WindowOwnedServicesDeps) {
       cloud,
       openVault: hostPort.openVault,
     }),
-    window: createWindowService({ frame: deps.frame, writeMessage: deps.log.getWriter('command') }),
   }
 }

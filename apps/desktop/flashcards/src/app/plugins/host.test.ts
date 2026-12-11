@@ -22,12 +22,14 @@ const createShellHost = (
   const notices = createNoticeQueue()
   const host = createHost({
     relations: createWindowRelations(clients.notes),
-    openExternal: (href) => openExternalUrl(href, async () => undefined),
     getConnections: createPluginConnectionFinder(clients.connectionCalls),
     tabs,
     notices,
     services,
-    ...(getPlatform ? { getPlatform } : {}),
+    frame: {
+      openExternal: (href) => openExternalUrl(href, async () => undefined),
+      ...(getPlatform ? { getPlatform } : {}),
+    },
   })
   return {
     ...host,

@@ -11,7 +11,13 @@ import type { Task } from '@/entities/window'
 import { ReportedError } from '@numen/result'
 import { COMMAND } from '@/shared/model/command'
 import { createInvocation, PALETTE_WORDS } from '@/features/command-palette'
-import { createPluginNotes } from '@/features/plugin-host'
+import {
+  createNoticeParts,
+  createPluginNotes,
+  createVaultFlags,
+  createWindowFacts,
+  createWindowService,
+} from '@/features/plugin-host'
 import { createTestTransports } from '@/testing/coreAnswers'
 import {
   listCards,
@@ -39,7 +45,7 @@ import { createWindowApi } from './createWindowApi'
 import { createWindowBase } from './createWindowBase'
 import { createWindowPalettes } from './createWindowPalettes'
 import { createWindowPlugins } from './createWindowPlugins'
-import { createWindowStart } from './createWindowStart'
+import { createWindowStart, registerWindowControls } from './createWindowStart'
 import { createWindowTabMenu } from './createWindowTabMenu'
 import { registerSettingsPage } from './registerSettingsPage'
 
@@ -260,6 +266,7 @@ describe('the parts of the window wired together', () => {
     ]
 
     const openFileSpy = vi.fn(async () => undefined)
+    const vaultFlags = createVaultFlags()
     const decl = createPluginDeclarations({
       api: {
         ...api.plugins.declaredCommands,
@@ -270,9 +277,13 @@ describe('the parts of the window wired together', () => {
       },
       rest: base.foundation.rest,
       log: base.foundation.log,
-      isPaletteOpen: () => false,
-      getTarget: base.getTarget,
-      appCommands: base.appCommands,
+      vaultFlags,
+      facts: createWindowFacts({
+        appCommands: base.appCommands,
+        getTarget: base.getTarget,
+        isPaletteOpen: () => false,
+        getVaultFlags: vaultFlags.getFlags,
+      }),
       itemLists: {
         ...base.vault.itemLists,
         readFileKinds: vi.fn().mockRejectedValueOnce(new ReportedError('note-kind-failed')),
@@ -354,9 +365,11 @@ describe('the parts of the window wired together', () => {
         ]),
       },
       appearance: base.windowSettings.appearance,
-      commands: plugins.hostPort.commands,
-      getCommandTitle: (id) => id,
-      getPluginName: (id) => id,
+      health: {
+        commands: plugins.hostPort.commands,
+        getCommandTitle: (id) => id,
+        getPluginName: (id) => id,
+      },
     })
     expect(getWriterSpy).toHaveBeenCalledWith('command')
     await expect(bgTasks.cancel('task-1')).rejects.toThrow('cancel-failed')
@@ -371,21 +384,21 @@ describe('the parts of the window wired together', () => {
       ]),
     )
 
-    getWriterSpy.mockClear()
     const owned = createWindowOwnedServices({
       editing: base.vault.editing,
       window: base.vault.window,
       vaults: base.vault.vaults,
       hostPort: plugins.hostPort,
       backgroundTasks: bgTasks,
+    })
+    const windowService = createWindowService({
       frame: {
         ...base.foundation.frame,
         minimizeWindow: vi.fn().mockRejectedValueOnce(new ReportedError('minimize-failed')),
       },
-      log: base.foundation.log,
+      writeMessage: base.foundation.log.getWriter('command'),
     })
-    expect(getWriterSpy).toHaveBeenCalledWith('command')
-    owned.window.minimize()
+    windowService.minimize()
     await settle()
     expect(base.foundation.log.messages.value).toEqual(
       expect.arrayContaining([
@@ -410,8 +423,9 @@ describe('the parts of the window wired together', () => {
           hostPort: plugins.hostPort,
         }),
         ...owned,
+        window: windowService,
       },
-      notices,
+      noticeParts: createNoticeParts({ queue: notices }),
       pluginNotes,
       hostParts: decl.hostParts,
     })
@@ -476,6 +490,15 @@ describe('the parts of the window wired together', () => {
       ).toBeGreaterThan(1),
     )
 
+    registerWindowControls({
+      foundation: base.foundation,
+      windowTabs: base.tabs.windowTabs,
+      windowSettings: base.windowSettings,
+      pluginHealth: base.vault.window.pluginHealth,
+      getTarget: base.getTarget,
+      plugins,
+      palettes,
+    })
     getWriterSpy.mockClear()
     const started = createWindowStart({
       foundation: base.foundation,
@@ -483,7 +506,6 @@ describe('the parts of the window wired together', () => {
       tabParts: base.tabParts,
       vault: base.vault,
       windowSettings: base.windowSettings,
-      getTarget: base.getTarget,
       plugins,
       palettes,
     })

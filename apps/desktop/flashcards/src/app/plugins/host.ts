@@ -45,18 +45,25 @@ interface ShellServices {
 /**
  * What the host is made from: the relationships between notes and the connections of a plugin, the
  * tabs and notices it registers into, the services it offers (a plugin gets none that is missing),
- * and the platform the plugins read, Windows where none is given, as the frame reports without the
- * Wails runtime.
+ * and the frame of the window.
  */
 interface ShellHostDeps {
   readonly relations: VaultRelations
-  readonly openExternal: (href: string) => Promise<void>
   readonly getConnections: (pluginId: string) => ReturnType<typeof createPluginConnections>
   readonly tabs: Pick<WindowTabs, 'registerKind' | 'closeTab' | 'closePluginTab'>
   readonly notices: NoticeQueue
   readonly services?: Partial<ShellServices>
-  readonly getPlatform?: () => WindowPlatform
+  readonly frame: ShellFrame
   readonly getSlotLayout?: (pluginId: string) => SlotLayout | undefined
+}
+
+/**
+ * What the plugins read of the frame of the window: the way a link opens outside it, and the platform,
+ * Windows where none is given, as the frame reports without the Wails runtime.
+ */
+interface ShellFrame {
+  readonly openExternal: (href: string) => Promise<void>
+  readonly getPlatform?: () => WindowPlatform
 }
 
 type SlotManifest = Parameters<typeof readManifestSlotPoints>[1]
@@ -70,7 +77,8 @@ const readSlotPoints = (manifests: ReadonlyMap<string, SlotManifest>) =>
   [...manifests].flatMap(([pluginId, manifest]) => readManifestSlotPoints(pluginId, manifest))
 
 export function createShellHost(deps: ShellHostDeps) {
-  const { tabs, notices, services = {}, getPlatform = () => 'windows' } = deps
+  const { tabs, notices, services = {} } = deps
+  const { getPlatform = () => 'windows' } = deps.frame
   const pluginHost = createPluginHost({
     window: {
       ...NO_WINDOW,
@@ -80,7 +88,7 @@ export function createShellHost(deps: ShellHostDeps) {
         build: import.meta.env.VITE_NUMEN_BUILD,
         getPlatform,
       }),
-      openExternal: deps.openExternal,
+      openExternal: deps.frame.openExternal,
       getNotices: (pluginId) => createPluginNotices(notices, pluginId),
       clearNotices: (pluginId) => notices.clear(pluginId),
       getCommands: () => services.commands,

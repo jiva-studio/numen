@@ -9,7 +9,7 @@ import type { createWindowTabMover } from '@/features/tab-move'
 import { formatError } from '@/shared/api/errors'
 import { COMMAND } from '@/shared/model/command'
 import type { MessageWriter } from '@/shared/model/notices/messages'
-import type { createHostConnection } from './createHostConnection'
+import type { createHostCommands } from './createHostConnection'
 
 /** What the menu of a tab is made from. */
 export interface WindowTabMenuDeps {
@@ -17,7 +17,7 @@ export interface WindowTabMenuDeps {
   readonly tabLinks: { getGroupOf(this: void, tabId: string): TabLinkGroup | null }
   readonly moves: Pick<ReturnType<typeof createWindowTabMover>, 'highlightWindow'>
   readonly pluginHost: Pick<PluginHost, 'slots'>
-  readonly windowCommands: ReturnType<typeof createHostConnection>
+  readonly windowCommands: ReturnType<typeof createHostCommands>
   readonly itemLists: CommandItemLists
   readonly writeMessage: MessageWriter
 }

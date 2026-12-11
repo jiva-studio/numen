@@ -7,8 +7,12 @@ import { createCommandTitleReader } from '@/entities/command'
 import { useDeclaredCommands } from '@/features/plugin-commands'
 import {
   createHostPort,
+  createNoticeParts,
   createPluginNotes,
   createSlotGroups,
+  createVaultFlags,
+  createWindowFacts,
+  createWindowService,
   isCommandListed,
   syncFileProvider,
 } from '@/features/plugin-host'
@@ -64,9 +68,11 @@ function createBackgroundTasks(
     notices: host.notices,
     window: host.window,
     appearance: deps.windowSettings.appearance,
-    commands: host.hostPort.commands,
-    getCommandTitle: createCommandTitleReader(deps.appCommands),
-    getPluginName: host.catalog.getName,
+    health: {
+      commands: host.hostPort.commands,
+      getCommandTitle: createCommandTitleReader(deps.appCommands),
+      getPluginName: host.catalog.getName,
+    },
   })
 }
 
@@ -109,13 +115,18 @@ export function createWindowPlugins(deps: WindowPluginsDeps) {
   const hostPort = createHostPort()
   const { notices, picker, dialogs } = createPluginSurfaces(api.window.saveText, deps.picker)
   const pluginNotes = createPluginNotes({ read: note.readNote, write: note.writeNote })
+  const vaultFlags = createVaultFlags()
   const declarations = createPluginDeclarations({
     api: api.plugins.declaredCommands,
     rest,
     log,
-    isPaletteOpen: hostPort.isPaletteOpen,
-    getTarget,
-    appCommands,
+    vaultFlags,
+    facts: createWindowFacts({
+      appCommands,
+      getTarget,
+      isPaletteOpen: hostPort.isPaletteOpen,
+      getVaultFlags: vaultFlags.getFlags,
+    }),
     itemLists,
     tabOpeners: tabs.tabOpeners,
   })
@@ -134,8 +145,6 @@ export function createWindowPlugins(deps: WindowPluginsDeps) {
       vaults,
       cloud: vaults.cloud.fresh,
       hostPort,
-      frame,
-      log,
       backgroundTasks: createBackgroundTasks(deps, {
         window,
         hostPort,
@@ -143,6 +152,7 @@ export function createWindowPlugins(deps: WindowPluginsDeps) {
         catalog: declarations.catalog,
       }),
     }),
+    window: createWindowService({ frame, writeMessage: log.getWriter('command') }),
   }
   const { pluginHost, pluginLoader } = createPluginHostSupport({
     rest,
@@ -155,11 +165,9 @@ export function createWindowPlugins(deps: WindowPluginsDeps) {
       api,
       rest,
       services,
-      notices,
+      noticeParts: createNoticeParts({ queue: notices, picker, dialogs: dialogs.host }),
       pluginNotes,
       hostParts: declarations.hostParts,
-      picker,
-      dialogs: dialogs.host,
     }),
   })
   syncFileProvider(services.files, pluginHost.contextHost.events.onVaultChange, rest.state.plugins)
