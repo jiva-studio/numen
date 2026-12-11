@@ -372,9 +372,6 @@ const LITERAL_TEXT_ATTRIBUTES = new Set([
   'title', 'aria-label', 'aria-placeholder', 'aria-roledescription', 'aria-valuetext', 'label', 'placeholder', 'alt',
 ])
 
-/** The prop names in `withDefaults` that hold text a person reads. */
-const LITERAL_TEXT_PROP_NAME = /^(?:title|label|placeholder|alt|name|text)$|(?:Title|Label|Placeholder|Name|Text)$/
-
 const isFrameworkImport = (source) =>
   source === 'vue' || source === 'pinia' || source === 'vue-router' || source.startsWith('@vue/') || source.endsWith('.vue')
 
@@ -747,6 +744,9 @@ export default {
         const services = context.sourceCode.parserServices
         if (!services?.defineTemplateBodyVisitor) return {}
         const hasLetter = (text) => /\p{L}/u.test(text)
+        let propsVarName = null
+        const defaultProps = new Map()
+        const textUsedProps = new Set()
 
         function checkExpression(node, report) {
           if (!node) return
@@ -776,6 +776,42 @@ export default {
           }
         }
 
+        function collectPropRefs(node) {
+          if (!node) return
+          if (node.type === 'Identifier') {
+            textUsedProps.add(node.name)
+            return
+          }
+          if (
+            node.type === 'MemberExpression' &&
+            !node.computed &&
+            node.object.type === 'Identifier' &&
+            node.object.name === propsVarName &&
+            node.property.type === 'Identifier'
+          ) {
+            textUsedProps.add(node.property.name)
+            return
+          }
+          if (node.type === 'TemplateLiteral') {
+            for (const expr of node.expressions) collectPropRefs(expr)
+            return
+          }
+          if (node.type === 'ConditionalExpression') {
+            collectPropRefs(node.consequent)
+            collectPropRefs(node.alternate)
+            return
+          }
+          if (node.type === 'LogicalExpression') {
+            if (node.operator !== '&&') collectPropRefs(node.left)
+            collectPropRefs(node.right)
+            return
+          }
+          if (node.type === 'BinaryExpression' && node.operator === '+') {
+            collectPropRefs(node.left)
+            collectPropRefs(node.right)
+          }
+        }
+
         return services.defineTemplateBodyVisitor(
           {
             VText(node) {
@@ -785,6 +821,7 @@ export default {
               checkExpression(node.expression, (at, text) =>
                 context.report({ node: at, messageId: 'literalText', data: { text } }),
               )
+              collectPropRefs(node.expression)
             },
             'VAttribute[directive=false]'(node) {
               const name = node.key.name
@@ -795,14 +832,42 @@ export default {
             },
             'VAttribute[directive=true][key.name.name="bind"]'(node) {
               const name = node.key.argument?.type === 'VIdentifier' ? node.key.argument.name : null
-              if (!name || !LITERAL_TEXT_ATTRIBUTES.has(name)) return
-              checkExpression(node.value?.expression, (at, text) =>
-                context.report({ node: at, messageId: 'literalAttribute', data: { name, text } }),
-              )
+              const expr = node.value?.expression
+              if (name && LITERAL_TEXT_ATTRIBUTES.has(name)) {
+                checkExpression(expr, (at, text) =>
+                  context.report({ node: at, messageId: 'literalAttribute', data: { name, text } }),
+                )
+                collectPropRefs(expr)
+                return
+              }
+              if (expr?.type === 'ObjectExpression') {
+                for (const prop of expr.properties) {
+                  if (prop.type !== 'Property') continue
+                  const key =
+                    prop.key.type === 'Identifier'
+                      ? prop.key.name
+                      : prop.key.type === 'Literal'
+                        ? String(prop.key.value)
+                        : null
+                  if (key && LITERAL_TEXT_ATTRIBUTES.has(key)) collectPropRefs(prop.value)
+                }
+              }
+            },
+            "VElement[name='template']:exit"(node) {
+              if (node.parent.type !== 'VDocumentFragment') return
+              for (const [name, valueNode] of defaultProps) {
+                if (!textUsedProps.has(name)) continue
+                checkExpression(valueNode, (at, text) =>
+                  context.report({ node: at, messageId: 'literalDefault', data: { name, text } }),
+                )
+              }
             },
           },
           {
             'CallExpression[callee.name="withDefaults"]'(node) {
+              if (node.parent?.type === 'VariableDeclarator' && node.parent.id.type === 'Identifier') {
+                propsVarName = node.parent.id.name
+              }
               const defaults = node.arguments[1]
               if (defaults?.type !== 'ObjectExpression') return
               for (const prop of defaults.properties) {
@@ -813,10 +878,7 @@ export default {
                     : prop.key.type === 'Literal'
                       ? String(prop.key.value)
                       : null
-                if (!name || !LITERAL_TEXT_PROP_NAME.test(name)) continue
-                checkExpression(prop.value, (at, text) =>
-                  context.report({ node: at, messageId: 'literalDefault', data: { name, text } }),
-                )
+                if (name) defaultProps.set(name, prop.value)
               }
             },
           },

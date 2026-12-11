@@ -12,7 +12,7 @@
  */
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { Spinner } from '@numen/ui'
-import type { Rect } from '../../lib/strip'
+import { PAGE_UNDRAWN, READER_WORDS, type Rect } from '../../lib/strip'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(
@@ -28,8 +28,8 @@ const props = withDefaults(
     picture: '',
     highlights: () => [],
     otherHighlights: () => [],
-    page: 'Page',
-    undrawn: 'Failed to load page',
+    page: READER_WORDS.page,
+    undrawn: PAGE_UNDRAWN,
   },
 )
 

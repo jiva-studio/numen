@@ -3,6 +3,8 @@
 export const WORDS = {
   player: 'Recording',
   recording: 'The recording',
+  play: 'Play',
+  pause: 'Pause',
   /** The page that frames the player of a video. */
   page: 'Video player',
   transcript: 'Transcript',

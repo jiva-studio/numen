@@ -75,32 +75,44 @@ describe("the literal text rule in a fixture", () => {
 });
 
 describe("the literal text rule in withDefaults", () => {
-  it("fails a string literal default for a text prop", () => {
+  it("fails a string literal default for a prop rendered in template text or accessible attributes", () => {
     const source = [
       '<script setup lang="ts">',
-      "withDefaults(defineProps<{ name?: string; searchName?: string; label?: string }>(), {",
-      "  name: 'Choices',",
-      "  searchName: 'Search',",
-      "  label: 'Loading…',",
-      "})",
+      "const props = withDefaults(",
+      "  defineProps<{ keys?: string; play?: string; pause?: string; isPlaying?: boolean; searchName?: string; name?: string }>(),",
+      "  {",
+      "    keys: 'Press Escape to leave',",
+      "    play: 'Play',",
+      "    pause: 'Pause',",
+      "    isPlaying: false,",
+      "    searchName: 'Search',",
+      "    name: 'Choices',",
+      "  },",
+      ")",
       "</script>",
-      "<template><div /></template>",
+      "<template>",
+      "  <span>{{ keys }}</span>",
+      '  <button :aria-label="props.isPlaying ? props.pause : props.play" />',
+      '  <Popup :words="{ label: name, placeholder: searchName }" />',
+      "</template>",
     ].join("\n");
-    assert.deepEqual(findLiteralTextLinesInSource(source), [3, 4, 5]);
+    assert.deepEqual(findLiteralTextLinesInSource(source), [5, 6, 7, 9, 10]);
   });
 
   it("passes non-text defaults, empty strings and word references in withDefaults", () => {
     const source = [
       '<script setup lang="ts">',
       "const words = { menu: 'Menu' }",
-      "withDefaults(defineProps<{ tone?: string; to?: string; placeholder?: string; name?: string }>(), {",
-      "  tone: 'default',",
+      "withDefaults(defineProps<{ variant?: string; to?: string; placeholder?: string; name?: string }>(), {",
+      "  variant: 'primary',",
       "  to: 'body',",
       "  placeholder: '',",
       "  name: words.menu,",
       "})",
       "</script>",
-      "<template><div /></template>",
+      "<template>",
+      '  <div :class="variant" :data-to="to" :aria-label="name" :placeholder="placeholder" />',
+      "</template>",
     ].join("\n");
     assert.deepEqual(findLiteralTextLinesInSource(source), []);
   });

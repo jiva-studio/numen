@@ -18,7 +18,7 @@ const props = withDefaults(defineProps<EditorProps>(), {
   isReadonly: false,
   placeholder: words.editorPlaceholder,
   name: words.editorName,
-  keys: 'Tab indents. Press Escape, then Tab, to leave the editor.',
+  keys: words.editorKeys,
   change: null,
   extensions: () => [],
   isSoftWrap: true,

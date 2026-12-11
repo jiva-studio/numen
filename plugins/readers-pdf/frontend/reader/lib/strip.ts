@@ -35,6 +35,8 @@ export const READER_WORDS: ReaderWords = {
   zoomOut: 'Further',
 }
 
+export const PAGE_UNDRAWN = 'Failed to load page'
+
 /** One page's size, in the page's own units. */
 export interface Page {
   readonly width: number

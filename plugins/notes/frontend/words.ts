@@ -9,4 +9,5 @@ export const WORDS = {
   dismiss: 'Dismiss banner',
   editorPlaceholder: 'Write',
   editorName: 'Editor',
+  editorKeys: 'Tab indents. Press Escape, then Tab, to leave the editor.',
 }

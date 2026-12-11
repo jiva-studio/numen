@@ -16,7 +16,7 @@ import { usePanScroll } from '../model/scroll'
 import { useRowLayout } from '../model/useRowLayout'
 import { usePageImageUrl } from '../model/usePageImageUrl'
 import { useRowRestore } from '../model/useRowRestore'
-import { READER_WORDS, getFitZoom, getTurnTarget } from '../lib/strip'
+import { PAGE_UNDRAWN, READER_WORDS, getFitZoom, getTurnTarget } from '../lib/strip'
 import type { ReaderProps } from './Reader.types'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -27,7 +27,7 @@ const props = withDefaults(defineProps<ReaderProps>(), {
   getHighlights: () => [],
   getOtherHighlights: () => [],
   words: () => READER_WORDS,
-  undrawn: 'Failed to load page',
+  undrawn: PAGE_UNDRAWN,
   paint: onNextFrame,
   fit: 'page',
 })

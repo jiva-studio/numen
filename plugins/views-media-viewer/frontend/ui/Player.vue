@@ -20,7 +20,7 @@ const props = withDefaults(
     play?: string
     pause?: string
   }>(),
-  { label: words.recording, play: 'Play', pause: 'Pause' },
+  { label: words.recording, play: words.play, pause: words.pause },
 )
 
 /* --------------------------------- Events --------------------------------- */
