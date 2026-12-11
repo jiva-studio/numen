@@ -10,7 +10,7 @@ import { COMMAND, findIcon } from '@/shared/model/command'
 import { createDownloads } from '@/entities/file'
 import { asValue } from '@numen/result'
 import { NOTE_ERROR_CODE } from '@numen/core-client'
-import { createIconHost, createVaultFiles } from './fileServices'
+import { createIconHost, createVaultFiles, syncFileProvider } from './fileServices'
 
 const target = {
   tab: 't',
@@ -280,8 +280,12 @@ describe('the files kept on demand', () => {
     expect((await files.list(''))[0]?.provider).toBeUndefined()
   })
 
-  it('drop the cached provider when the plugin list changes', async () => {
+  it('drop the cached provider on vault-wide changes and plugin list updates, not path-scoped changes', async () => {
     let entries: object[] = [absent, here]
+    let notifyVaultChange: (event: {
+      paths?: readonly string[]
+      renamed?: readonly { from: string; to: string }[]
+    }) => void = () => undefined
     const plugins = ref<readonly object[]>([{ id: 'p' }])
     const downloads = createDownloads({
       fetchFile: async () => undefined,
@@ -295,14 +299,29 @@ describe('the files kept on demand', () => {
       making: {} as never,
       getTarget: () => target as never,
       runCommand: vi.fn(),
-      plugins,
     })
+    syncFileProvider(
+      files,
+      (_id, handler) => {
+        notifyVaultChange = handler
+      },
+      plugins,
+    )
 
     expect((await files.list(''))[1]?.provider).toBe('p')
 
     entries = [here]
-    plugins.value = []
+    notifyVaultChange({ paths: ['a.mp4'] })
+    expect((await files.list(''))[0]?.provider).toBe('p')
 
+    notifyVaultChange({})
+    expect((await files.list(''))[0]?.provider).toBeUndefined()
+
+    entries = [absent, here]
+    expect((await files.list(''))[1]?.provider).toBe('p')
+
+    entries = [here]
+    plugins.value = []
     expect((await files.list(''))[0]?.provider).toBeUndefined()
   })
 

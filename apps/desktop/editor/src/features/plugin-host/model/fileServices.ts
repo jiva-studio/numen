@@ -4,7 +4,7 @@
  * commands and entries with.
  */
 import { watch, type Component, type Ref } from 'vue'
-import type { VaultFiles, WorkspaceIcons } from '@numen/plugin-loader'
+import type { VaultChangeEvent, VaultFiles, WorkspaceIcons } from '@numen/plugin-loader'
 import type { DownloadBytes, DownloadRegistry, Entry, FileApi, TextFileApi } from '@/entities/file'
 import { COMMAND, findIcon, type CommandTarget } from '@/shared/model/command'
 import type { NoteCreator } from '@/entities/note'
@@ -19,7 +19,6 @@ export interface VaultFilesDeps {
   readonly making: NoteCreator
   readonly getTarget: () => CommandTarget
   readonly runCommand: (id: string, target: CommandTarget, name: string) => Promise<void>
-  readonly plugins?: Readonly<Ref<readonly object[]>> | undefined
 }
 
 const markEntry = (
@@ -46,15 +45,11 @@ export function createVaultFiles(deps: VaultFilesDeps): CachedVaultFiles {
   /** The plugin that fills the absent files of the vault, once a listing has shown one. */
   let provider = ''
   let generation = 0
-  const clearProvider = (): void => {
-    provider = ''
-    generation += 1
-  }
-  if (deps.plugins) {
-    watch(deps.plugins, clearProvider, { flush: 'sync' })
-  }
   return {
-    clearProvider,
+    clearProvider: () => {
+      provider = ''
+      generation += 1
+    },
     list: async (folder) => {
       const startedAt = generation
       const listed = await deps.listFiles(folder)
@@ -80,6 +75,20 @@ export function createVaultFiles(deps: VaultFilesDeps): CachedVaultFiles {
     readText: (path) => deps.readTextFile(path),
     writeText: (path, text, baseline) => deps.writeTextFile(path, text, baseline),
   }
+}
+
+/** Clears the cached file provider on vault-wide changes and plugin list updates. */
+export function syncFileProvider(
+  files: Pick<CachedVaultFiles, 'clearProvider'>,
+  onVaultChange: (pluginId: string, handler: (event: VaultChangeEvent) => void) => void,
+  plugins: Readonly<Ref<readonly object[]>>,
+): void {
+  onVaultChange('window', (event) => {
+    if (!event.paths?.length && !event.renamed?.length) {
+      files.clearProvider()
+    }
+  })
+  watch(plugins, files.clearProvider, { flush: 'sync' })
 }
 
 /** What the window finds the icons of commands and files with. */

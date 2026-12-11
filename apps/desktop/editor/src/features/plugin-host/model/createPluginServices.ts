@@ -81,7 +81,6 @@ export interface VaultAccessDeps {
   readonly making: VaultNotesDeps['making']
   readonly pluginNotes: VaultNotesDeps['pluginNotes']
   readonly invoking: Pick<VaultFilesDeps, 'getTarget' | 'runCommand'>
-  readonly plugins?: VaultFilesDeps['plugins']
 }
 
 /** The notes, the links and the files of the vault. */
@@ -106,7 +105,6 @@ export function createVaultAccess(
       writeTextFile: deps.files.writeTextFile,
       downloads: deps.downloads,
       making: deps.making,
-      plugins: deps.plugins,
       ...deps.invoking,
     }),
   }
