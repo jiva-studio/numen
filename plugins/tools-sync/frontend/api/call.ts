@@ -1,5 +1,8 @@
 import { NOT_STARTED, ReportedError, type Api, type ApiError } from '@numen/plugin-sdk'
 
+/** The backend service id of Numen Sync. */
+export const SERVICE = 'md.numen.tools.sync'
+
 export type Empty = Record<string, never>
 
 /** The code of a call the host refused: the device has no identity, so the backend does not run. */

@@ -7,10 +7,10 @@ import {
   createMockPluginContext,
 } from '@numen/plugin-sdk/testing'
 import { activate } from './index'
-import type { ReceivedSharesClient } from './api/shares'
-import type { Vault, VaultsClient } from './api/vaults'
-import EndSyncDialog from './ui/EndSyncDialog.vue'
-import { NO_TRANSFER } from './ui/testing/vaultFixture'
+import type { ReceivedSharesClient } from './shares/api/shares'
+import type { Vault, VaultsClient } from './vaults/api/vaults'
+import EndSyncDialog from './vaults/ui/EndSyncDialog.vue'
+import { NO_TRANSFER } from './testing/vaultFixture'
 import { registerUnsync } from './ui/unsyncCommand'
 
 const calls: string[] = []

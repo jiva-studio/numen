@@ -8,7 +8,7 @@ import {
 import { activate, SYNC_COMMAND } from './index'
 import { ConfirmDialog } from '@numen/ui'
 import { flushPromises } from '@vue/test-utils'
-import SyncChoiceDialog from './ui/SyncChoiceDialog.vue'
+import SyncChoiceDialog from './vaults/ui/SyncChoiceDialog.vue'
 import { WORDS } from './words'
 
 interface Server {

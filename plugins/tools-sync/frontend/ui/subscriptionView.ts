@@ -1,9 +1,15 @@
 import { defineComponent, h } from 'vue'
 import type { PluginIdentity, PluginSettings, PluginUi } from '@numen/plugin-sdk'
-import type { AccountClient } from '../api/account'
-import { createSaveFile } from '../api/saveFile'
-import type { StatusStore } from '../model/statusStore'
-import SubscriptionCard from './SubscriptionCard.vue'
+import {
+  createSaveFile,
+  DeleteCloudDataDialog,
+  useAccountData,
+  type AccountClient,
+} from '../account'
+import { SubscriptionCard } from '../subscription'
+import type { SubscriptionRole } from '../types'
+import type { StatusStore } from '../vaults'
+import './settings.css'
 
 const MOBILE_TARGET = 'mobile.app'
 
@@ -30,17 +36,29 @@ export function createSubscriptionView(
   return defineComponent({
     name: 'SubscriptionView',
     inheritAttrs: false,
-    setup: () => () =>
-      h(SubscriptionCard, {
-        openExternal: plugin.identity.openExternal,
-        isPurchaseBlocked: plugin.identity.target === MOBILE_TARGET,
-        legal: plugin.identity.legal,
-        settings: plugin.settings,
-        accountClient,
-        hasIdentity: () => syncStatus.change.value?.status.hasIdentity,
-        saveFile,
-        openSettings,
-        syncStatus,
-      }),
+    setup: () => {
+      const accountData = useAccountData({ client: accountClient, saveFile })
+      return () =>
+        h(
+          SubscriptionCard,
+          {
+            openExternal: plugin.identity.openExternal,
+            isPurchaseBlocked: plugin.identity.target === MOBILE_TARGET,
+            legal: plugin.identity.legal,
+            settings: plugin.settings,
+            accountData,
+            hasIdentity: () => syncStatus.change.value?.status.hasIdentity,
+            openSettings,
+            syncStatus,
+          },
+          {
+            'delete-dialog': (slotProps: {
+              role: SubscriptionRole | undefined
+              onConfirm: () => void
+              onCancel: () => void
+            }) => h(DeleteCloudDataDialog, slotProps),
+          },
+        )
+    },
   })
 }

@@ -1,0 +1,6 @@
+export { createSharingClients } from './api/wire'
+export type { ReceivedSharesClient } from './api/shares'
+export { createSharesView, type SharesViewOptions } from './model/shares'
+export { createAcceptDialog } from './ui/acceptDialog'
+export { createShareDialog } from './ui/shareDialog'
+export { default as SharesView } from './ui/SharesView.vue'
