@@ -1110,12 +1110,19 @@ func TestStop_CancelsConnectionCallStreamWithoutTimingOut(t *testing.T) {
 		t.Fatalf("ConnectionCallService.Call closed before initial message: %v", stream.Err())
 	}
 
-	started := time.Now()
-	if err := core.Stop(); err != nil {
-		t.Fatalf("Stop() with open ConnectionCallService.Call stream = %v, want nil", err)
-	}
-	if elapsed := time.Since(started); elapsed >= shutdownTimeout {
-		t.Errorf("Stop() took %v, want less than %v", elapsed, shutdownTimeout)
+	stopDone := make(chan error, 1)
+	go func() {
+		stopDone <- core.Stop()
+	}()
+	timer := time.NewTimer(shutdownTimeout / 2)
+	defer timer.Stop()
+	select {
+	case err := <-stopDone:
+		if err != nil {
+			t.Fatalf("Stop() with open ConnectionCallService.Call stream = %v, want nil", err)
+		}
+	case <-timer.C:
+		t.Fatalf("Stop() did not finish within %v", shutdownTimeout/2)
 	}
 	if stream.Receive() {
 		t.Error("ConnectionCallService.Call remained open after Stop()")
