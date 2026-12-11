@@ -1050,3 +1050,79 @@ func TestRunSyncPreservesBackoffWhenSiblingVaultSucceeds(t *testing.T) {
 		t.Errorf("due = %v, want failure backoff %v", due, plan.next)
 	}
 }
+
+func TestRunSyncDoesNotBusyLoopHealthyVaultWhileFailedVaultRetryIsRunning(t *testing.T) {
+	f := newRunFixture()
+	f.jitter.PickFn = func(_ time.Duration) time.Duration { return 0 }
+	f.addVault("VaultA", 1)
+	f.addVault("VaultB", 1)
+
+	var vaultACalls atomic.Int32
+	var vaultBCalls atomic.Int32
+	retryStarted := make(chan struct{}, 1)
+	releaseRetry := make(chan struct{})
+	vaultBRetryPassed := make(chan struct{}, 1)
+	f.pass.Run = func(ctx context.Context, id domain.VaultID) error {
+		if id == "VaultA" {
+			if vaultACalls.Add(1) == 1 {
+				return errors.New("disk full")
+			}
+			select {
+			case retryStarted <- struct{}{}:
+			default:
+			}
+			select {
+			case <-releaseRetry:
+				return nil
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+		if vaultBCalls.Add(1) == 2 {
+			select {
+			case vaultBRetryPassed <- struct{}{}:
+			default:
+			}
+		}
+		return nil
+	}
+
+	var waits atomic.Int32
+	secondWaitEntered := make(chan time.Duration, 1)
+	f.clock.WaitFn = func(wctx context.Context, d time.Duration) error {
+		if waits.Add(1) == 1 {
+			f.clock.Advance(d)
+			return nil
+		}
+		select {
+		case secondWaitEntered <- d:
+		default:
+		}
+		<-wctx.Done()
+		return wctx.Err()
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- f.uc.Execute(ctx) }()
+
+	awaitSignal(t, retryStarted, "VaultA retry pass to start")
+	awaitSignal(t, vaultBRetryPassed, "VaultB pass during retry round")
+	select {
+	case d := <-secondWaitEntered:
+		if d != f.interval {
+			t.Errorf("wait while VaultA retry is running = %v, want %v", d, f.interval)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for loop to enter Clock.Wait instead of busy-looping VaultB")
+	}
+	if got := vaultBCalls.Load(); got != 2 {
+		t.Errorf("VaultB passes = %d, want 2 (initial and one retry round)", got)
+	}
+
+	close(releaseRetry)
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute() = %v, want context.Canceled", err)
+	}
+}

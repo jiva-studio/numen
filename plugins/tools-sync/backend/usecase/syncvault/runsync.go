@@ -379,9 +379,13 @@ func pruneRemovedFailed(passes *activePasses, vaults []domain.Vault) {
 }
 
 func markAllStarted(u *RunSync, plan schedule) schedule {
-	plan.lastAll = u.deps.Clock.Now()
+	now := u.deps.Clock.Now()
+	plan.lastAll = now
 	if plan.safety == 0 {
 		plan.safety = SafetyInterval*3/4 + u.deps.Jitter.Pick(SafetyInterval/2)
+	}
+	if plan.failures > 0 && !now.Before(plan.next) {
+		plan.next = now.Add(u.deps.Interval())
 	}
 	return plan
 }
