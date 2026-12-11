@@ -243,39 +243,15 @@ func listKernelPackages(t *testing.T, workspace load.WorkspacePackages) []*packa
 	return load.GetModulePackages(t, workspace, "libs/core/kernel")
 }
 
-func getKnownInterfaceExceptions() map[string]string {
-	return map[string]string{}
-}
-
 func checkNoUseCaseIsBehindAnInterface(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	found, interfaces, useCases := listUseCasesBehindInterfaces(listKernelPackages(t, workspace))
-	for _, one := range filterKnownExceptions(t, found) {
+	for _, one := range found {
 		t.Errorf("%s: %s; what use cases share is a rule of the domain or a port an adapter implements", one.Position, one.Name)
 	}
 	if interfaces == 0 || useCases == 0 {
 		t.Fatal("no interface or no use case read: the rule is checked against nothing")
 	}
-}
-
-func filterKnownExceptions(t *testing.T, found []load.Finding) []load.Finding {
-	t.Helper()
-	exceptions := getKnownInterfaceExceptions()
-	seen := map[string]bool{}
-	var rest []load.Finding
-	for _, one := range found {
-		if _, isKnown := exceptions[one.Name]; isKnown {
-			seen[one.Name] = true
-			continue
-		}
-		rest = append(rest, one)
-	}
-	for name := range exceptions {
-		if !seen[name] {
-			t.Errorf("the exception %q is no longer a finding: remove it from getKnownInterfaceExceptions", name)
-		}
-	}
-	return rest
 }
 
 func checkNoUseCaseIsPassedAsAFunction(t *testing.T, workspace load.WorkspacePackages) {

@@ -249,7 +249,7 @@ func getClaimedPorts(file *ast.File) []string {
 				continue
 			}
 			if offset, is := named.Type.(*ast.SelectorExpr); is {
-				if from, is := offset.X.(*ast.Ident); is && from.Name == "port" {
+				if from, is := offset.X.(*ast.Ident); is && load.IsPortName(from.Name) {
 					target = append(target, offset.Sel.Name)
 				}
 			}
@@ -264,15 +264,15 @@ func getClaimedPorts(file *ast.File) []string {
 func TestPortClaimRule_RejectsPortClaims(t *testing.T) {
 	file, err := parser.ParseFile(token.NewFileSet(), "claim.go", `package p
 
-var _ port.Indexer = (*Indexer)(nil)
+var _ indexport.Indexer = (*Indexer)(nil)
 
-var _, _ port.Trash = (*Bin)(nil), (*Bin)(nil)
+var _, _ vaultport.Trash = (*Bin)(nil), (*Bin)(nil)
 
-var clockPort port.Clock
+var clockPort machineport.Clock
 
 func mount() {
-	var _ port.Recording = (*sound)(nil)
-	var indexPort port.Indexer
+	var _ noteport.Recording = (*sound)(nil)
+	var indexPort indexport.Indexer
 	_, _ = clockPort, indexPort
 }
 `, 0)

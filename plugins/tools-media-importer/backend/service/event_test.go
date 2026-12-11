@@ -10,7 +10,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/webpage"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/queuetest"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/testsupport/downloadtest"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/link"
 )
 
@@ -25,7 +25,7 @@ func TestAFilesChangedEventDownloadsTheMissingCaptionsOfALinkNote(t *testing.T) 
 	}
 	work := link.NewBackground(hosted)
 	links := newUseCases(hosted, work,
-		func() ports.Fetcher { return download.NewMock(webpage.New()) },
+		func() ports.Fetcher { return downloadtest.NewMock(webpage.New()) },
 		func() fetch.Settings { return fetch.Settings{IsTextDownloadAutomatic: true} })
 	t.Cleanup(work.Close)
 	note := "---\ntype: link\nurl: " + videoAddress + "\n---\n"

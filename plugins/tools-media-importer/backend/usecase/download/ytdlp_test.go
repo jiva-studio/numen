@@ -136,11 +136,6 @@ func TestDownloaderNewOpenCanHandleAndModel(t *testing.T) {
 		t.Errorf("page model = %+v, want go-readability/article", got)
 	}
 
-	mock := NewMock(web)
-	if got := mock.GetDownloadModel(t.Context(), "https://youtu.be/abc"); got.Tool != "mock" || got.Producer != "captions" {
-		t.Errorf("mock model = %+v, want mock/captions", got)
-	}
-
 	empty := &Downloader{}
 	if empty.CanHandle("https://example.com") {
 		t.Error("empty downloader should not handle any URL")

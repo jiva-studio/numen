@@ -1,27 +1,25 @@
-package download
+// Package mockvideo provides a synthetic video provider and player for tests and debug runs.
+package mockvideo
 
 import (
 	"context"
 	"encoding/binary"
 	"io"
+	"net/url"
+	"strings"
 
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 )
 
-// mockVideo replaces yt-dlp on the video sites: it publishes the captions of a short
-// clip and copies a clip of silent audio written here, and makes no network request.
-type mockVideo struct{}
+const (
+	producerCaptions = "captions"
+	clipSeconds      = 3
+)
 
-// NewMock is a downloader that answers a video site with the mock and reads every other page as
-// itself.
-func NewMock(web Web) *Downloader {
-	return &Downloader{providers: []Provider{mockVideo{}, NewPages(web)}, players: []Player{mockVideo{}}}
-}
+// Video replaces yt-dlp on video sites by publishing synthetic captions and silent audio without network access.
+type Video struct{}
 
-// mockSeconds is how long the clip runs.
-const mockSeconds = 3
-
-func getMockCues() []fetch.Cue {
+func getCues() []fetch.Cue {
 	return []fetch.Cue{
 		{Text: "The tide comes in twice a day.", From: 0, To: 1000},
 		{Text: "The mill pond fills behind the gate.", From: 1000, To: 2000},
@@ -29,27 +27,39 @@ func getMockCues() []fetch.Cue {
 	}
 }
 
-func (mockVideo) CanHandle(address string) bool { return isVideoSite(address) }
+func isVideoSite(pos string) bool {
+	address, err := url.Parse(pos)
+	if err != nil {
+		return false
+	}
+	switch strings.TrimPrefix(address.Hostname(), "www.") {
+	case "youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com", "youtu.be":
+		return true
+	}
+	return false
+}
 
-func (mockVideo) GetDownloadModel(context.Context, string) fetch.Model {
+func (Video) CanHandle(address string) bool { return isVideoSite(address) }
+
+func (Video) GetDownloadModel(context.Context, string) fetch.Model {
 	return fetch.Model{Tool: "mock", Version: "", Producer: producerCaptions}
 }
 
-func (mockVideo) GetMetadata(context.Context, string) (fetch.Metadata, error) {
+func (Video) GetMetadata(context.Context, string) (fetch.Metadata, error) {
 	return fetch.Metadata{
-		Title: "Tidal mill at work", Bytes: int64(len(writeQuietWAV())), Length: mockSeconds * 1000,
+		Title: "Tidal mill at work", Bytes: int64(len(writeQuietWAV())), Length: clipSeconds * 1000,
 		Language: "en", Captions: []string{"en"}, IsAutomatic: nil,
 	}, nil
 }
 
-func (mockVideo) GetText(context.Context, string, fetch.PreferredCaptions) (fetch.Text, error) {
+func (Video) GetText(context.Context, string, fetch.PreferredCaptions) (fetch.Text, error) {
 	return fetch.Text{
-		Producer: producerCaptions, Title: "Tidal mill at work", Length: mockSeconds * 1000,
-		Cues: getMockCues(), Prose: "",
+		Producer: producerCaptions, Title: "Tidal mill at work", Length: clipSeconds * 1000,
+		Cues: getCues(), Prose: "",
 	}, nil
 }
 
-func (mockVideo) Download(_ context.Context, _ string, _ fetch.Media, into io.Writer) (fetch.Copy, error) {
+func (Video) Download(_ context.Context, _ string, _ fetch.Media, into io.Writer) (fetch.Copy, error) {
 	if _, err := into.Write(writeQuietWAV()); err != nil {
 		return fetch.Copy{}, err
 	}
@@ -58,7 +68,7 @@ func (mockVideo) Download(_ context.Context, _ string, _ fetch.Media, into io.Wr
 
 func writeQuietWAV() []byte {
 	const rate = 8000
-	samples := rate * mockSeconds
+	samples := rate * clipSeconds
 	out := make([]byte, 44+samples)
 	copy(out[0:], "RIFF")
 	binary.LittleEndian.PutUint32(out[4:], uint32(36+samples))

@@ -1,3 +1,5 @@
+//go:build numen_debug
+
 package engine
 
 import "context"

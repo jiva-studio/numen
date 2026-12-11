@@ -19,14 +19,14 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
 )
 
-// mockTermDimensions is how many dimensions of the word part one term takes,
+// termDimensions is how many dimensions of the word part one term takes,
 // each with a sign of its own.
-const mockTermDimensions = 4
+const termDimensions = 4
 
-// mockShare is the length of the shared part against the length of the word
+// sharedWeight is the length of the shared part against the length of the word
 // part. The cosine of two mock vectors is (s² + c) / (s² + 1), where c is the
 // cosine of their word counts.
-const mockShare = 0.9
+const sharedWeight = 0.9
 
 // Embedder answers with vectors computed from the words of a text, with no
 // model. A word listed in getConcept counts as its concept, so a text is near a
@@ -138,7 +138,7 @@ func embedMock(text string) []float32 {
 		addTerm(v[SharedDimensions:], term, float64(n))
 		squares += float64(n * n)
 	}
-	shared := float32(mockShare * math.Sqrt(squares) / math.Sqrt(SharedDimensions))
+	shared := float32(sharedWeight * math.Sqrt(squares) / math.Sqrt(SharedDimensions))
 	for i := range SharedDimensions {
 		v[i] = shared
 	}
@@ -149,8 +149,8 @@ func addTerm(v []float32, term string, weight float64) {
 	h := fnv.New64a()
 	_, _ = h.Write([]byte(term)) // a hash.Hash never returns an error
 	rng := rand.New(rand.NewPCG(h.Sum64(), 0))
-	step := float32(weight / math.Sqrt(mockTermDimensions))
-	for range mockTermDimensions {
+	step := float32(weight / math.Sqrt(termDimensions))
+	for range termDimensions {
 		dim := rng.IntN(len(v))
 		if rng.Uint64()&1 == 1 {
 			v[dim] += step

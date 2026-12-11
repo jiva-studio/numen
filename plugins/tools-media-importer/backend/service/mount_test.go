@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/address"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/testsupport/downloadtest"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/link"
 )
@@ -175,7 +176,7 @@ func TestMountRegistersAllRoutesConfigAndLifecycle(t *testing.T) {
 }
 
 func openMockDownloader(tools download.Tools, _ fetch.Config) ports.Fetcher {
-	return download.NewMock(tools.Web)
+	return downloadtest.NewMock(tools.Web)
 }
 
 func mustJSON(t *testing.T, v any) string {

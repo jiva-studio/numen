@@ -1,13 +1,18 @@
-package download
+package downloadtest
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"errors"
+	"io"
+	"net/url"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download"
 )
 
 type failingWriter struct{}
@@ -16,9 +21,22 @@ func (failingWriter) Write([]byte) (int, error) {
 	return 0, errors.New("write error")
 }
 
+type stubWeb struct{}
+
+func (stubWeb) Fetch(context.Context, string) (io.ReadCloser, error) {
+	return io.NopCloser(strings.NewReader("")), nil
+}
+
+func (stubWeb) ReadArticle(io.Reader, *url.URL) (download.Article, error) {
+	return download.Article{}, nil
+}
+
 func TestTheMockCopiesAClipOfAVideoSiteAndPublishesItsCaptions(t *testing.T) {
-	mock := NewMock(fakeWeb{page: ""})
+	mock := NewMock(stubWeb{})
 	const clip = "https://www.youtube.com/watch?v=tidalmill01"
+	if got := mock.GetDownloadModel(t.Context(), "https://youtu.be/abc"); got.Tool != "mock" || got.Producer != "captions" {
+		t.Errorf("mock model = %+v, want mock/captions", got)
+	}
 	if !mock.CanCopy(clip) || mock.CanCopy("http://tidal-mills.numen.test/history/rance") {
 		t.Fatal("the mock copies what is not a video, or does not copy a video")
 	}

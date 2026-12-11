@@ -21,7 +21,7 @@ func isSerializationImport(path string) bool {
 }
 
 func listSerializationTags() []string {
-	return []string{"json:", "yaml:", "sql:", "db:", "xml:", "protobuf:"}
+	return []string{"json:", "yaml:", "sql:", "db:", "xml:", "protobuf:", "toml:"}
 }
 
 func listLayerRoots(repo string) ([]string, error) {
@@ -63,14 +63,21 @@ func getImportFindings(path string, file *ast.File) []string {
 
 func getTagFindings(path string, file *ast.File) []string {
 	var wrong []string
+	structNames := map[*ast.StructType]string{}
 	ast.Inspect(file, func(n ast.Node) bool {
-		spec, ok := n.(*ast.TypeSpec)
-		if !ok {
+		if spec, ok := n.(*ast.TypeSpec); ok {
+			if st, ok := spec.Type.(*ast.StructType); ok {
+				structNames[st] = spec.Name.Name
+			}
 			return true
 		}
-		st, ok := spec.Type.(*ast.StructType)
+		st, ok := n.(*ast.StructType)
 		if !ok || st.Fields == nil {
 			return true
+		}
+		typeName := structNames[st]
+		if typeName == "" {
+			typeName = "<struct>"
 		}
 		for _, field := range st.Fields.List {
 			if field.Tag == nil {
@@ -82,7 +89,7 @@ func getTagFindings(path string, file *ast.File) []string {
 					if len(field.Names) > 0 {
 						fieldName = field.Names[0].Name
 					}
-					wrong = append(wrong, path+" "+spec.Name.Name+"."+fieldName+" has serialization tag "+field.Tag.Value+": format tags belong on adapter DTOs")
+					wrong = append(wrong, path+" "+typeName+"."+fieldName+" has serialization tag "+field.Tag.Value+": format tags belong on adapter DTOs")
 				}
 			}
 		}

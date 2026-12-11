@@ -15,9 +15,9 @@ import (
 	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
 )
 
-// No non-test Go file outside the helper compares a path with "..", or hands it to strings.HasPrefix or
-// strings.HasSuffix: a rule written many times is corrected in some copies only, and one wrong copy of it
-// is a vulnerability.
+// No non-test Go file outside the helper compares a path with "..", or hands it to strings.HasPrefix,
+// strings.HasSuffix or strings.Contains: a rule written many times is corrected in some copies only, and one wrong copy
+// of it is a vulnerability.
 func TestNoGoFileTestsForAPathEscapeByHand(t *testing.T) {
 	found, err := findPathEscapeTests(load.RepoRootDir, []string{"libs", "apps", "plugins", "tools"})
 	if err != nil {
@@ -65,7 +65,7 @@ func TestPathEscapeWalk_FailsOnAnEmptyTree(t *testing.T) {
 	}
 }
 
-// The rule refuses a comparison with "..", and a prefix or suffix test that takes "..", "../" or
+// The rule refuses a comparison with "..", and a prefix, suffix or substring test that takes "..", "../" or
 // ".."+string(filepath.Separator), and lets through the calls and names that only hold the text.
 func TestPathEscapeRule_RejectsManualPathChecks(t *testing.T) {
 	const source = `package p
@@ -82,10 +82,12 @@ func f(rel, name string) {
 	_ = s.HasPrefix(rel, "../")
 	_ = s.HasPrefix(rel, ".."+string(filepath.Separator))
 	_ = s.HasSuffix(rel, "..")
+	_ = s.Contains(rel, "..")
+	_ = s.Contains(rel, "../")
 	_ = (rel == (".."))
 	_ = filepath.Join(rel, "..")
 	_ = s.HasPrefix(rel, "x")
-	_ = s.Contains(rel, "..")
+	_ = s.Contains(rel, "x")
 	_ = rel == "..x"
 	_ = rel == name
 	_ = name + ".."
@@ -97,7 +99,7 @@ func f(rel, name string) {
 		t.Fatal(err)
 	}
 	got := getPathEscapeTests(fset, file)
-	want := []int{9, 10, 11, 12, 13, 14, 15}
+	want := []int{9, 10, 11, 12, 13, 14, 15, 16, 17}
 	if !slices.Equal(got, want) {
 		t.Errorf("the rule refuses the lines %v, want %v", got, want)
 	}

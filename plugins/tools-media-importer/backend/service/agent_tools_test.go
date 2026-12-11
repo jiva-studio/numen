@@ -19,7 +19,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/webpage"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/queuetest"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/testsupport/downloadtest"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/link"
 )
 
@@ -139,7 +139,7 @@ func newImportFixture(t *testing.T, release chan struct{}) *importFixture {
 	chemTexts := texts.With("Chemistry")
 	chemTexts.SetStore(PluginID, chemistry.Store())
 
-	sites := fakeSites{video: download.NewMock(webpage.New()), release: release}
+	sites := fakeSites{video: downloadtest.NewMock(webpage.New()), release: release}
 	tasks := queuetest.NewLog()
 	hosted := link.Host{
 		GetVault: textVault{
