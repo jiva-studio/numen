@@ -11,10 +11,16 @@ interface PricePreviewLine {
   formattedTotals: { total: string }
 }
 
+/** How the overlay checkout looks: one page, in the theme of the site. */
+interface CheckoutLook {
+  variant: 'one-page'
+  theme: 'light' | 'dark'
+}
+
 /** The part of Paddle.js the site calls. */
 export interface Paddle {
   Environment: { set(environment: 'sandbox'): void }
-  Initialize(options: { token: string }): void
+  Initialize(options: { token: string; checkout?: { settings: CheckoutLook } }): void
   PricePreview(request: {
     items: { priceId: string; quantity: number }[]
   }): Promise<{ data: { details: { lineItems: PricePreviewLine[] } } }>
@@ -40,7 +46,7 @@ export function loadPaddle(
       const paddle = window.Paddle
       if (!paddle) return resolve(undefined)
       if (environment === 'sandbox') paddle.Environment.set('sandbox')
-      paddle.Initialize({ token })
+      paddle.Initialize({ token, checkout: { settings: getCheckoutLook() } })
       resolve(paddle)
     })
     document.head.append(script)
@@ -58,4 +64,9 @@ export async function getFormattedTotals(
   return new Map(
     preview.data.details.lineItems.map((line) => [line.price.id, line.formattedTotals.total]),
   )
+}
+
+function getCheckoutLook(): CheckoutLook {
+  const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'
+  return { variant: 'one-page', theme }
 }
