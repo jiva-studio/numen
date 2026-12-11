@@ -198,7 +198,7 @@ func (retainedVersions) DeleteUnder(context.Context, domain.Vault, string, []str
 func (w readingParts) ReadWholeVault(
 	ctx context.Context, db *testIndex, embedder searchsourceport.Source, v domain.Vault, rebuild bool,
 ) (indexing.ReadWholeVault, error) {
-	fit := indexing.NewFitIndex(db.Chunks().VectorIndex(), nil, rebuild)
+	fit := indexing.NewFitIndex(db.VectorIndex(), nil, rebuild)
 	if err := fit.Execute(ctx, embedder); err != nil {
 		return indexing.ReadWholeVault{}, err
 	}

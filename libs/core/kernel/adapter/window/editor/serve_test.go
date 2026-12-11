@@ -205,7 +205,7 @@ func openingWith(
 	api.UseNotes()
 	api.state.Runtime.SetVault(v)
 	if embedder != nil {
-		if err := db.Chunks().VectorIndex().FitVectors(t.Context(), embedder.Describe().Width, embedder.Describe().Recipe()); err != nil {
+		if err := db.VectorIndex().FitVectors(t.Context(), embedder.Describe().Width, embedder.Describe().Recipe()); err != nil {
 			t.Fatal(err)
 		}
 		api.state.Runtime.RecordModel(embedder.Describe().String(), "")

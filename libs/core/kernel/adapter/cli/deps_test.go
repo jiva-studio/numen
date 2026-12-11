@@ -45,7 +45,7 @@ func (s *session) parts(where cli.Locations) vaultParts {
 			if err != nil {
 				return nil, nil, err
 			}
-			return db.Vaults(), db.Close, nil
+			return db.Vaults().Repository(), db.Close, nil
 		},
 	}
 }
