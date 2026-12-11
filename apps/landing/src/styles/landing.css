@@ -1691,6 +1691,7 @@ h2 {
 
 .pricing__buy .button {
   justify-content: flex-start;
+  text-align: start;
   padding: 0.7rem 1.3rem;
   transition: background-color 0.15s;
 }
