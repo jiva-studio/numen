@@ -1,6 +1,6 @@
 # Audio/Video Transcription
 
-Turns your audio and video recordings into interactive, time-stamped transcripts right on your computer.
+Turns your WAV, MP3 and FLAC recordings into interactive, time-stamped transcripts right on your computer.
 
 <!-- more -->
 
@@ -11,7 +11,7 @@ Turns your audio and video recordings into interactive, time-stamped transcripts
 
 ## What You Can Do
 
-- **Transcribe lectures, interviews, and voice notes**: Click **Transcribe** inside the Media Viewer or right-click any audio or video file in the sidebar to generate a full transcript offline.
+- **Transcribe lectures, interviews, and voice notes**: Click **Transcribe** inside the Media Viewer or right-click a WAV, MP3 or FLAC file in the sidebar to generate a full transcript offline.
 - **Read along as you listen**: Each line of the transcript is linked to its timestamp—click any line to jump the recording to that moment, and search your recordings just like text notes.
 - **Ask the agent to transcribe a recording**: The agent in the chat panel can start the transcription of a recording with the tool `transcript_create` and read the transcript as it is written.
 

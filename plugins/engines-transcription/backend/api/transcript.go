@@ -2,7 +2,7 @@
 package api
 
 type TranscriptCreateInput struct {
-	Path string `json:"path" jsonschema:"the audio or video recording, relative to the vault root"`
+	Path string `json:"path" jsonschema:"the WAV, MP3 or FLAC recording, relative to the vault root"`
 }
 
 type TranscriptCreateOutput struct {
