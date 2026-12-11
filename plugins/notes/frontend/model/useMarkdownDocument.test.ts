@@ -187,4 +187,77 @@ describe('useMarkdownDocument', () => {
     withContent.wrapper.unmount()
     withoutPath.wrapper.unmount()
   })
+
+  it('resets content and dirty state when path changes to another note or an empty note', async () => {
+    const props = shallowReactive<MutableDocumentOptions>({
+      path: 'a.md',
+      modelValue: 'Old note text',
+    })
+    const { wrapper, doc } = mountDocument(props)
+
+    doc.onUpdateModelValue('Old note unsaved edit')
+    expect(doc.docContent.value).toBe('Old note unsaved edit')
+    expect(doc.isDirty.value).toBe(true)
+
+    props.path = 'b.md'
+    props.modelValue = 'New note text'
+    await nextTick()
+    expect(doc.docContent.value).toBe('New note text')
+    expect(doc.isDirty.value).toBe(false)
+
+    doc.onUpdateModelValue('New note unsaved edit')
+    expect(doc.isDirty.value).toBe(true)
+
+    props.path = 'empty.md'
+    props.modelValue = ''
+    await nextTick()
+    expect(doc.docContent.value).toBe('')
+    expect(doc.isDirty.value).toBe(false)
+
+    wrapper.unmount()
+  })
+
+  it('clears dirty state when path changes to a note whose text matches the unsaved edits', async () => {
+    const props = shallowReactive<MutableDocumentOptions>({
+      path: 'a.md',
+      modelValue: 'Original',
+    })
+    const { wrapper, doc } = mountDocument(props)
+
+    doc.onUpdateModelValue('Shared text')
+    expect(doc.isDirty.value).toBe(true)
+
+    props.path = 'b.md'
+    props.modelValue = 'Shared text'
+    await nextTick()
+    expect(doc.docContent.value).toBe('Shared text')
+    expect(doc.isDirty.value).toBe(false)
+
+    wrapper.unmount()
+  })
+
+  it('resets content and dirty state when host state switches to a different note path', async () => {
+    const props = shallowReactive<MutableDocumentOptions>({
+      state: createNoteState({ path: 'a.md', body: ref('First host note') }),
+    })
+    const { wrapper, doc } = mountDocument(props)
+
+    doc.onUpdateModelValue('First host note edited')
+    expect(doc.isDirty.value).toBe(true)
+
+    props.state = createNoteState({ path: 'b.md', body: ref('Second host note') })
+    await nextTick()
+    expect(doc.docContent.value).toBe('Second host note')
+    expect(doc.isDirty.value).toBe(false)
+
+    doc.onUpdateModelValue('Second host note edited')
+    expect(doc.isDirty.value).toBe(true)
+
+    props.state = createNoteState({ path: 'empty.md', body: ref('') })
+    await nextTick()
+    expect(doc.docContent.value).toBe('')
+    expect(doc.isDirty.value).toBe(false)
+
+    wrapper.unmount()
+  })
 })
