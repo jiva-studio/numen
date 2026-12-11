@@ -16,6 +16,8 @@ import (
 	"github.com/actions/scaleset/listener"
 )
 
+const guestOSWindows = "windows"
+
 type options struct {
 	url, name, labels, runnerGroup      string
 	maxRunners                          int
@@ -67,10 +69,10 @@ func (o options) validate() error {
 	if (o.image == "") == (o.imagePrefix == "") {
 		return fmt.Errorf("give exactly one of -image and -image-prefix")
 	}
-	if o.guestOS != "windows" && o.guestOS != "posix" && o.guestOS != "macos" {
+	if o.guestOS != guestOSWindows && o.guestOS != "posix" && o.guestOS != "macos" {
 		return fmt.Errorf("-guest-os is windows, macos or posix")
 	}
-	if o.guestOS == "windows" && o.guestHome == "" {
+	if o.guestOS == guestOSWindows && o.guestHome == "" {
 		return fmt.Errorf("-guest-home is required for a Windows guest")
 	}
 	return nil
@@ -83,7 +85,7 @@ func main() {
 		os.Exit(2)
 	}
 	if err := serve(o); err != nil {
-		slog.Error("listener ended", "error", err)
+		slog.Error("listener ended", logErrorKey, err)
 		os.Exit(1)
 	}
 }
@@ -104,32 +106,9 @@ func serve(o options) error {
 	if err != nil {
 		return fmt.Errorf("create the client: %w", err)
 	}
-	group, err := client.GetRunnerGroupByName(ctx, o.runnerGroup)
+	set, labels, err := ensureScaleSet(ctx, client, o)
 	if err != nil {
-		return fmt.Errorf("find the runner group: %w", err)
-	}
-	labels := o.labels
-	if labels == "" {
-		labels = o.name
-	}
-	var scaleSetLabels []scaleset.Label
-	for label := range strings.SplitSeq(labels, ",") {
-		scaleSetLabels = append(scaleSetLabels, scaleset.Label{Type: "System", Name: strings.TrimSpace(label)})
-	}
-	set, err := client.GetRunnerScaleSet(ctx, group.ID, o.name)
-	if err != nil {
-		return fmt.Errorf("look up the scale set: %w", err)
-	}
-	if set == nil {
-		set, err = client.CreateRunnerScaleSet(ctx, &scaleset.RunnerScaleSet{
-			Name:          o.name,
-			RunnerGroupID: group.ID,
-			Labels:        scaleSetLabels,
-			RunnerSetting: scaleset.RunnerSetting{DisableUpdate: true},
-		})
-		if err != nil {
-			return fmt.Errorf("create the scale set: %w", err)
-		}
+		return err
 	}
 
 	hostname, err := os.Hostname()
@@ -142,25 +121,18 @@ func serve(o options) error {
 	}
 	defer func() {
 		if err := session.Close(context.WithoutCancel(ctx)); err != nil {
-			logger.Error("close the session", "error", err)
+			logger.Error("close the session", logErrorKey, err)
 		}
 	}()
 
-	var guest Guest = PosixGuest{RunnerDir: o.runnerDir, InSession: o.guestOS == "macos"}
-	if o.guestOS == "windows" {
-		guest = WindowsGuest{RunnerDir: o.runnerDir, Home: o.guestHome, User: o.sshUser}
-	}
-	jobs, stopJobs := context.WithCancel(context.Background())
 	scaler := &Scaler{
 		Client: client, ScaleSetID: set.ID, MaxRunners: o.maxRunners,
 		Image: o.image, ImagePrefix: o.imagePrefix,
 		Backend:       Parallels{SSHKey: o.sshKey, SSHUser: o.sshUser, BootWait: o.bootWait, NetworkPrefix: o.networkPrefix, CopyOnWrite: o.copyOnWrite, Clones: &sync.Mutex{}},
-		Guest:         guest,
+		Guest:         buildGuest(o),
 		RunnerTimeout: o.runnerTimeout,
 		Logger:        logger,
 		NamePrefix:    "numen-job-" + o.name + "--",
-		Jobs:          jobs,
-		StopJobs:      stopJobs,
 		active:        map[string]Instance{},
 	}
 	if err := scaler.Backend.DestroyLeftovers(ctx, scaler.NamePrefix); err != nil {
@@ -179,6 +151,44 @@ func serve(o options) error {
 	return nil
 }
 
+func ensureScaleSet(ctx context.Context, client *scaleset.Client, o options) (*scaleset.RunnerScaleSet, string, error) {
+	group, err := client.GetRunnerGroupByName(ctx, o.runnerGroup)
+	if err != nil {
+		return nil, "", fmt.Errorf("find the runner group: %w", err)
+	}
+	labels := o.labels
+	if labels == "" {
+		labels = o.name
+	}
+	var scaleSetLabels []scaleset.Label
+	for label := range strings.SplitSeq(labels, ",") {
+		scaleSetLabels = append(scaleSetLabels, scaleset.Label{Type: "System", Name: strings.TrimSpace(label)})
+	}
+	set, err := client.GetRunnerScaleSet(ctx, group.ID, o.name)
+	if err != nil {
+		return nil, "", fmt.Errorf("look up the scale set: %w", err)
+	}
+	if set == nil {
+		set, err = client.CreateRunnerScaleSet(ctx, &scaleset.RunnerScaleSet{
+			Name:          o.name,
+			RunnerGroupID: group.ID,
+			Labels:        scaleSetLabels,
+			RunnerSetting: scaleset.RunnerSetting{DisableUpdate: true},
+		})
+		if err != nil {
+			return nil, "", fmt.Errorf("create the scale set: %w", err)
+		}
+	}
+	return set, labels, nil
+}
+
+func buildGuest(o options) Guest {
+	if o.guestOS == guestOSWindows {
+		return WindowsGuest{RunnerDir: o.runnerDir, Home: o.guestHome, User: o.sshUser}
+	}
+	return PosixGuest{RunnerDir: o.runnerDir, InSession: o.guestOS == "macos"}
+}
+
 func openSession(ctx context.Context, client *scaleset.Client, scaleSetID int, owner string, logger *slog.Logger) (*scaleset.MessageSessionClient, error) {
 	waiting, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
@@ -190,7 +200,7 @@ func openSession(ctx context.Context, client *scaleset.Client, scaleSetID int, o
 		if waiting.Err() != nil {
 			return nil, err
 		}
-		logger.Warn("the session is not free, trying again", "error", err)
+		logger.Warn("the session is not free, trying again", logErrorKey, err)
 		select {
 		case <-waiting.Done():
 		case <-time.After(15 * time.Second):

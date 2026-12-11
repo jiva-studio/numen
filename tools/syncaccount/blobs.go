@@ -80,18 +80,10 @@ func (b bucket) findText(ctx context.Context, text []byte, since time.Time) (int
 		if err != nil {
 			return read, err
 		}
-		for _, one := range page.Contents {
-			if one.LastModified.Before(since) {
-				continue
-			}
-			body, err := b.get(ctx, one.Key)
-			if err != nil {
-				return read, err
-			}
-			read++
-			if bytes.Contains(body, text) {
-				return read, fmt.Errorf("the text is in the object %s", one.Key)
-			}
+		pageRead, err := b.findTextInPage(ctx, page.Contents, text, since)
+		read += pageRead
+		if err != nil {
+			return read, err
 		}
 		if !page.Truncated {
 			break
@@ -100,6 +92,24 @@ func (b bucket) findText(ctx context.Context, text []byte, since time.Time) (int
 	}
 	if read == 0 {
 		return 0, errors.New("the bucket holds no object written since then")
+	}
+	return read, nil
+}
+
+func (b bucket) findTextInPage(ctx context.Context, contents []object, text []byte, since time.Time) (int, error) {
+	read := 0
+	for _, one := range contents {
+		if one.LastModified.Before(since) {
+			continue
+		}
+		body, err := b.get(ctx, one.Key)
+		if err != nil {
+			return read, err
+		}
+		read++
+		if bytes.Contains(body, text) {
+			return read, fmt.Errorf("the text is in the object %s", one.Key)
+		}
 	}
 	return read, nil
 }

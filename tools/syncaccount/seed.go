@@ -31,6 +31,7 @@ const (
 
 	keyName       = "identity"
 	highWaterName = "chain-length-"
+	firstComputer = "first"
 
 	// entrySpacing keeps every entry of the chain a minute apart and the last one a minute old, inside the clock skew the server allows.
 	entrySpacing = time.Minute
@@ -42,10 +43,10 @@ const (
 	paymentBodyLimit = 1 << 10
 )
 
-func getComputerNames() []string { return []string{"first", "second", "third"} }
+func getComputerNames() []string { return []string{firstComputer, "second", "third"} }
 
 func getDeviceTitle(name string) string {
-	return map[string]string{"first": "First computer", "second": "Second computer", "third": "Third computer"}[name]
+	return map[string]string{firstComputer: "First computer", "second": "Second computer", "third": "Third computer"}[name]
 }
 
 type computerFile struct {
@@ -103,7 +104,7 @@ func seedAccount(ctx context.Context, options seedOptions) (seedFile, error) {
 		return seedFile{}, err
 	}
 	client := &http.Client{Timeout: requestTimeout}
-	token, err := signIn(ctx, client, options.server, made.devices["first"], made.first)
+	token, err := signIn(ctx, client, options.server, made.devices[firstComputer], made.first)
 	if err != nil {
 		return seedFile{}, fmt.Errorf("sign in the first computer: %w", err)
 	}

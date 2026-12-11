@@ -9,10 +9,16 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+)
+
+const (
+	prlctlCommand = "prlctl"
+	prlctlList    = "list"
 )
 
 type Parallels struct {
@@ -24,14 +30,27 @@ type Parallels struct {
 	Clones        *sync.Mutex
 }
 
-func (p Parallels) FindImage(ctx context.Context, prefix string) (string, error) {
-	out, err := exec.CommandContext(ctx, "prlctl", "list", "-a", "-o", "name", "--no-header").Output()
+func listVirtualMachines(ctx context.Context) ([]string, error) {
+	out, err := exec.CommandContext(ctx, prlctlCommand, prlctlList, "-a", "-o", "name", "--no-header").Output()
 	if err != nil {
-		return "", fmt.Errorf("list the virtual machines: %w", err)
+		return nil, fmt.Errorf("list the virtual machines: %w", err)
 	}
 	var names []string
 	for line := range strings.SplitSeq(string(out), "\n") {
-		name := strings.TrimSpace(line)
+		if name := strings.TrimSpace(line); name != "" {
+			names = append(names, name)
+		}
+	}
+	return names, nil
+}
+
+func (p Parallels) FindImage(ctx context.Context, prefix string) (string, error) {
+	all, err := listVirtualMachines(ctx)
+	if err != nil {
+		return "", err
+	}
+	var names []string
+	for _, name := range all {
 		if strings.HasPrefix(name, prefix) {
 			names = append(names, name)
 		}
@@ -48,7 +67,7 @@ func (p Parallels) CreateInstance(ctx context.Context, image, name string) (Inst
 	if err := p.cloneImage(ctx, image, name); err != nil {
 		return instance, fmt.Errorf("clone %s: %w", image, err)
 	}
-	if err := run(ctx, "prlctl", "start", name); err != nil {
+	if err := run(ctx, prlctlCommand, "start", name); err != nil {
 		return instance, fmt.Errorf("start %s: %w", name, err)
 	}
 	bootCtx, cancel := context.WithTimeout(ctx, p.BootWait)
@@ -73,7 +92,7 @@ func (p Parallels) CreateInstance(ctx context.Context, image, name string) (Inst
 }
 
 func (p Parallels) readAddress(ctx context.Context, name string) string {
-	out, err := exec.CommandContext(ctx, "prlctl", "list", "-f", name).Output()
+	out, err := exec.CommandContext(ctx, prlctlCommand, prlctlList, "-f", name).Output()
 	if err != nil {
 		return ""
 	}
@@ -102,8 +121,8 @@ func (p Parallels) RunCommand(ctx context.Context, instance Instance, script, st
 }
 
 func (p Parallels) DestroyInstance(ctx context.Context, instance Instance) error {
-	stopErr := run(ctx, "prlctl", "stop", instance.Name, "--kill")
-	if err := run(ctx, "prlctl", "delete", instance.Name); err != nil {
+	stopErr := run(ctx, prlctlCommand, "stop", instance.Name, "--kill")
+	if err := run(ctx, prlctlCommand, "delete", instance.Name); err != nil {
 		return errors.Join(err, stopErr)
 	}
 	return nil
@@ -118,12 +137,11 @@ func run(ctx context.Context, name string, args ...string) error {
 }
 
 func (p Parallels) DestroyLeftovers(ctx context.Context, prefix string) error {
-	out, err := exec.CommandContext(ctx, "prlctl", "list", "-a", "-o", "name", "--no-header").Output()
+	names, err := listVirtualMachines(ctx)
 	if err != nil {
-		return fmt.Errorf("list the virtual machines: %w", err)
+		return err
 	}
-	for line := range strings.SplitSeq(string(out), "\n") {
-		name := strings.TrimSpace(line)
+	for _, name := range names {
 		if strings.HasPrefix(name, prefix) {
 			if err := p.DestroyInstance(ctx, Instance{Name: name}); err != nil {
 				return err
@@ -157,7 +175,7 @@ func findAddressInTable(table, mac string) string {
 }
 
 func (p Parallels) findAddressByMAC(ctx context.Context, name string) string {
-	out, err := exec.CommandContext(ctx, "prlctl", "list", "-i", name).Output()
+	out, err := exec.CommandContext(ctx, prlctlCommand, prlctlList, "-i", name).Output()
 	if err != nil {
 		return ""
 	}
@@ -175,7 +193,7 @@ func (p Parallels) findAddressByMAC(ctx context.Context, name string) string {
 
 func (p Parallels) cloneImage(ctx context.Context, image, name string) (err error) {
 	if !p.CopyOnWrite {
-		return run(ctx, "prlctl", "clone", image, "--name", name, "--linked")
+		return run(ctx, prlctlCommand, "clone", image, "--name", name, "--linked")
 	}
 	p.Clones.Lock()
 	defer p.Clones.Unlock()
@@ -195,7 +213,7 @@ func (p Parallels) cloneImage(ctx context.Context, image, name string) (err erro
 	if err := renameInConfig(filepath.Join(target, "config.pvs"), image, name); err != nil {
 		return err
 	}
-	if err := run(ctx, "prlctl", "register", target, "--regenerate-src-uuid"); err != nil {
+	if err := run(ctx, prlctlCommand, "register", target, "--regenerate-src-uuid"); err != nil {
 		return err
 	}
 	return confirmRegistered(ctx, name)
@@ -214,20 +232,18 @@ func renameInConfig(path, oldName, newName string) error {
 }
 
 func confirmRegistered(ctx context.Context, name string) error {
-	out, err := exec.CommandContext(ctx, "prlctl", "list", "-a", "-o", "name", "--no-header").Output()
+	names, err := listVirtualMachines(ctx)
 	if err != nil {
-		return fmt.Errorf("list the virtual machines: %w", err)
+		return err
 	}
-	for line := range strings.SplitSeq(string(out), "\n") {
-		if strings.TrimSpace(line) == name {
-			return nil
-		}
+	if slices.Contains(names, name) {
+		return nil
 	}
 	return fmt.Errorf("the copy %s was not registered", name)
 }
 
 func readHome(ctx context.Context, machine string) (string, error) {
-	out, err := exec.CommandContext(ctx, "prlctl", "list", "-i", machine).Output()
+	out, err := exec.CommandContext(ctx, prlctlCommand, prlctlList, "-i", machine).Output()
 	if err != nil {
 		return "", fmt.Errorf("read %s: %w", machine, err)
 	}

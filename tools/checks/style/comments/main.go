@@ -46,36 +46,73 @@ func main() {
 		if !strings.HasSuffix(path, ".go") {
 			continue
 		}
-		src, err := os.ReadFile(path)
+		found, err := processFile(path, *fix)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "%s: %v\n", path, err)
 			os.Exit(2)
-		}
-		found, fixed, err := Check(path, src)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "%s: %v\n", path, err)
-			os.Exit(2)
-		}
-		if *fix {
-			if !bytes.Equal(fixed, src) {
-				if err := os.WriteFile(path, fixed, 0o644); err != nil {
-					fmt.Fprintf(os.Stderr, "%s: %v\n", path, err)
-					os.Exit(2)
-				}
-			}
-			continue
 		}
 		findings = append(findings, found...)
 	}
-	var report strings.Builder
-	for _, f := range findings {
-		fmt.Fprintf(&report, "%s:%d: %s\n", f.Path, f.Line, f.Message)
-	}
-	if _, err := os.Stdout.WriteString(report.String()); err != nil {
+	if err := writeReport(findings); err != nil {
 		os.Exit(2)
 	}
 	if len(findings) > 0 {
 		os.Exit(1)
+	}
+}
+
+func processFile(path string, fix bool) ([]Finding, error) {
+	src, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	found, fixed, err := Check(path, src)
+	if err != nil {
+		return nil, err
+	}
+	if !fix {
+		return found, nil
+	}
+	if !bytes.Equal(fixed, src) {
+		if err := os.WriteFile(path, fixed, 0o644); err != nil {
+			return nil, err
+		}
+	}
+	return nil, nil
+}
+
+func writeReport(findings []Finding) error {
+	var report strings.Builder
+	for _, f := range findings {
+		fmt.Fprintf(&report, "%s:%d: %s\n", f.Path, f.Line, f.Message)
+	}
+	_, err := os.Stdout.WriteString(report.String())
+	return err
+}
+
+type commentCollector struct {
+	fset     *token.FileSet
+	path     string
+	findings []Finding
+	cuts     []span
+	reported map[*ast.CommentGroup]bool
+}
+
+func (c *commentCollector) report(group *ast.CommentGroup, message string) {
+	if group == nil || c.reported[group] {
+		return
+	}
+	c.reported[group] = true
+	added := false
+	for _, comment := range group.List {
+		if directive.MatchString(comment.Text) {
+			continue
+		}
+		c.cuts = append(c.cuts, span{c.fset.Position(comment.Pos()).Offset, c.fset.Position(comment.End()).Offset})
+		if !added {
+			c.findings = append(c.findings, Finding{Path: c.path, Line: c.fset.Position(comment.Pos()).Line, Message: message})
+			added = true
+		}
 	}
 }
 
@@ -91,40 +128,28 @@ func Check(path string, src []byte) ([]Finding, []byte, error) {
 		return nil, src, nil
 	}
 	documented := getDocumentedStructs(file)
-	var findings []Finding
-	var cuts []span
-	reported := map[*ast.CommentGroup]bool{}
-	report := func(group *ast.CommentGroup, message string) {
-		if group == nil || reported[group] {
-			return
-		}
-		reported[group] = true
-		reported := false
-		for _, c := range group.List {
-			if directive.MatchString(c.Text) {
-				continue
-			}
-			cuts = append(cuts, span{fset.Position(c.Pos()).Offset, fset.Position(c.End()).Offset})
-			if !reported {
-				findings = append(findings, Finding{Path: path, Line: fset.Position(c.Pos()).Line, Message: message})
-				reported = true
-			}
-		}
+	collector := &commentCollector{fset: fset, path: path, reported: map[*ast.CommentGroup]bool{}}
+	inspectFileComments(file, documented, collector.report)
+	rules, err := readRestater()
+	if err != nil {
+		return nil, src, err
 	}
+	reportRestating(rules, file, collector.report)
+	if len(collector.cuts) == 0 {
+		return collector.findings, src, nil
+	}
+	fixed, err := format.Source(removeSpans(src, collector.cuts))
+	if err != nil {
+		return nil, src, fmt.Errorf("format after removing comments: %w", err)
+	}
+	return collector.findings, fixed, nil
+}
+
+func inspectFileComments(file *ast.File, documented map[*ast.StructType]bool, report func(*ast.CommentGroup, string)) {
 	ast.Inspect(file, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.StructType:
-			for _, field := range x.Fields.List {
-				if documented[x] && len(field.Names) > 0 && field.Names[0].IsExported() {
-					continue
-				}
-				message := "comment on a struct field; the name and type state what the field holds"
-				if len(field.Names) > 0 {
-					message = fmt.Sprintf("comment on struct field %s; the name and type state what the field holds", field.Names[0].Name)
-				}
-				report(field.Doc, message)
-				report(field.Comment, message)
-			}
+			inspectStructFields(x, documented[x], report)
 		case *ast.FuncDecl:
 			if !x.Name.IsExported() {
 				report(x.Doc, fmt.Sprintf("doc comment on unexported function %s; the name and signature state what it does", x.Name.Name))
@@ -132,19 +157,20 @@ func Check(path string, src []byte) ([]Finding, []byte, error) {
 		}
 		return true
 	})
-	rules, err := readRestater()
-	if err != nil {
-		return nil, src, err
+}
+
+func inspectStructFields(st *ast.StructType, isDocumented bool, report func(*ast.CommentGroup, string)) {
+	for _, field := range st.Fields.List {
+		if isDocumented && len(field.Names) > 0 && field.Names[0].IsExported() {
+			continue
+		}
+		message := "comment on a struct field; the name and type state what the field holds"
+		if len(field.Names) > 0 {
+			message = fmt.Sprintf("comment on struct field %s; the name and type state what the field holds", field.Names[0].Name)
+		}
+		report(field.Doc, message)
+		report(field.Comment, message)
 	}
-	reportRestating(rules, file, report)
-	if len(cuts) == 0 {
-		return findings, src, nil
-	}
-	fixed, err := format.Source(removeSpans(src, cuts))
-	if err != nil {
-		return nil, src, fmt.Errorf("format after removing comments: %w", err)
-	}
-	return findings, fixed, nil
 }
 
 func getDocumentedStructs(file *ast.File) map[*ast.StructType]bool {
@@ -154,25 +180,29 @@ func getDocumentedStructs(file *ast.File) map[*ast.StructType]bool {
 		if !ok || gen.Tok != token.TYPE {
 			continue
 		}
-		for _, spec := range gen.Specs {
-			typeSpec, ok := spec.(*ast.TypeSpec)
-			if !ok {
-				continue
-			}
-			structType, ok := typeSpec.Type.(*ast.StructType)
-			if !ok {
-				continue
-			}
-			doc := typeSpec.Doc
-			if doc == nil && len(gen.Specs) == 1 {
-				doc = gen.Doc
-			}
-			if hasMarker(doc) {
-				documented[structType] = true
-			}
-		}
+		collectDocumentedStructs(gen, documented)
 	}
 	return documented
+}
+
+func collectDocumentedStructs(gen *ast.GenDecl, documented map[*ast.StructType]bool) {
+	for _, spec := range gen.Specs {
+		typeSpec, ok := spec.(*ast.TypeSpec)
+		if !ok {
+			continue
+		}
+		structType, ok := typeSpec.Type.(*ast.StructType)
+		if !ok {
+			continue
+		}
+		doc := typeSpec.Doc
+		if doc == nil && len(gen.Specs) == 1 {
+			doc = gen.Doc
+		}
+		if hasMarker(doc) {
+			documented[structType] = true
+		}
+	}
 }
 
 func hasMarker(doc *ast.CommentGroup) bool {
@@ -193,29 +223,37 @@ func removeSpans(src []byte, cuts []span) []byte {
 	sort.Slice(cuts, func(i, j int) bool { return cuts[i].from > cuts[j].from })
 	out := append([]byte(nil), src...)
 	for _, s := range cuts {
-		start := s.from
-		for start > 0 && (out[start-1] == ' ' || out[start-1] == '\t') {
-			start--
-		}
-		end := s.to
-		for end < len(out) && (out[end] == ' ' || out[end] == '\t') {
-			end++
-		}
-		atLineStart := start == 0 || out[start-1] == '\n'
-		atLineEnd := end >= len(out) || out[end] == '\n'
-		switch {
-		case atLineStart && atLineEnd:
-			if end < len(out) {
-				end++
-			}
-			out = append(out[:start:start], out[end:]...)
-		case atLineEnd:
-			out = append(out[:start:start], out[s.to:]...)
-		default:
-			out = append(out[:s.from:s.from], out[end:]...)
-		}
+		out = removeSpan(out, s)
 	}
 	return out
+}
+
+func isHorizontalSpace(b byte) bool {
+	return b == ' ' || b == '\t'
+}
+
+func removeSpan(out []byte, s span) []byte {
+	start := s.from
+	for start > 0 && isHorizontalSpace(out[start-1]) {
+		start--
+	}
+	end := s.to
+	for end < len(out) && isHorizontalSpace(out[end]) {
+		end++
+	}
+	atLineStart := start == 0 || out[start-1] == '\n'
+	atLineEnd := end >= len(out) || out[end] == '\n'
+	switch {
+	case atLineStart && atLineEnd:
+		if end < len(out) {
+			end++
+		}
+		return append(out[:start:start], out[end:]...)
+	case atLineEnd:
+		return append(out[:start:start], out[s.to:]...)
+	default:
+		return append(out[:s.from:s.from], out[end:]...)
+	}
 }
 
 func reportRestating(rules restater, file *ast.File, report func(*ast.CommentGroup, string)) {
@@ -235,46 +273,62 @@ func reportRestating(rules restater, file *ast.File, report func(*ast.CommentGro
 	}
 	previous := token.NoPos
 	for _, decl := range file.Decls {
-		start := decl.Pos()
-		var doc *ast.CommentGroup
-		switch d := decl.(type) {
-		case *ast.FuncDecl:
-			doc = d.Doc
-		case *ast.GenDecl:
-			doc = d.Doc
-		}
-		if doc != nil {
-			start = doc.Pos()
-		}
+		start := getDeclStart(decl)
 		detached := findDetachedDoc(file, previous, start)
-		switch d := decl.(type) {
-		case *ast.FuncDecl:
-			check(findDoc(d.Doc, detached, d.Name.Name), "function", d.Name.Name, listSignatureNames(pkg, d))
-		case *ast.GenDecl:
-			for _, spec := range d.Specs {
-				switch s := spec.(type) {
-				case *ast.TypeSpec:
-					group := s.Doc
-					if group == nil && len(d.Specs) == 1 {
-						group = findDoc(d.Doc, detached, s.Name.Name)
-					}
-					check(group, "type", s.Name.Name, []string{pkg, s.Name.Name})
-				case *ast.ValueSpec:
-					group := s.Doc
-					if group == nil && len(d.Specs) == 1 {
-						group = findDoc(d.Doc, detached, s.Names[0].Name)
-					}
-					names := []string{pkg}
-					for _, n := range s.Names {
-						names = append(names, n.Name)
-					}
-					names = append(names, listTypeNames(s.Type)...)
-					check(group, "value", s.Names[0].Name, names)
-				}
-			}
-		}
+		reportDeclRestating(decl, detached, pkg, check)
 		previous = decl.End()
 	}
+}
+
+func getDeclStart(decl ast.Decl) token.Pos {
+	switch d := decl.(type) {
+	case *ast.FuncDecl:
+		if d.Doc != nil {
+			return d.Doc.Pos()
+		}
+	case *ast.GenDecl:
+		if d.Doc != nil {
+			return d.Doc.Pos()
+		}
+	}
+	return decl.Pos()
+}
+
+func reportDeclRestating(decl ast.Decl, detached *ast.CommentGroup, pkg string, check func(*ast.CommentGroup, string, string, []string)) {
+	switch d := decl.(type) {
+	case *ast.FuncDecl:
+		check(findDoc(d.Doc, detached, d.Name.Name), "function", d.Name.Name, listSignatureNames(pkg, d))
+	case *ast.GenDecl:
+		reportGenDeclRestating(d, detached, pkg, check)
+	}
+}
+
+func reportGenDeclRestating(d *ast.GenDecl, detached *ast.CommentGroup, pkg string, check func(*ast.CommentGroup, string, string, []string)) {
+	for _, spec := range d.Specs {
+		switch s := spec.(type) {
+		case *ast.TypeSpec:
+			group := resolveSpecDoc(s.Doc, d.Doc, detached, len(d.Specs) == 1, s.Name.Name)
+			check(group, "type", s.Name.Name, []string{pkg, s.Name.Name})
+		case *ast.ValueSpec:
+			group := resolveSpecDoc(s.Doc, d.Doc, detached, len(d.Specs) == 1, s.Names[0].Name)
+			check(group, "value", s.Names[0].Name, listValueSpecNames(pkg, s))
+		}
+	}
+}
+
+func resolveSpecDoc(specDoc, declDoc, detached *ast.CommentGroup, singleSpec bool, name string) *ast.CommentGroup {
+	if specDoc != nil || !singleSpec {
+		return specDoc
+	}
+	return findDoc(declDoc, detached, name)
+}
+
+func listValueSpecNames(pkg string, s *ast.ValueSpec) []string {
+	names := []string{pkg}
+	for _, n := range s.Names {
+		names = append(names, n.Name)
+	}
+	return append(names, listTypeNames(s.Type)...)
 }
 
 func findDoc(doc, detached *ast.CommentGroup, name string) *ast.CommentGroup {
