@@ -1,9 +1,12 @@
+// Package testskip is the check `go/test-skip`.
 package testskip
 
 import (
 	"go/ast"
+	"go/constant"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"io/fs"
 	"os"
 	"path"
@@ -12,8 +15,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"testing"
 
+	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
 	"golang.org/x/mod/modfile"
+	"golang.org/x/tools/go/packages"
 )
 
 var issueReference = regexp.MustCompile(`#\d+`)
@@ -71,7 +77,7 @@ func getTestingAlias(file *ast.File) string {
 	return ""
 }
 
-func listBareSkips(file *ast.File, fset *token.FileSet) []int {
+func listBareSkips(file *ast.File, fset *token.FileSet, info *types.Info) []int {
 	alias := getTestingAlias(file)
 	var lines []int
 	var stack []ast.Node
@@ -93,7 +99,7 @@ func listBareSkips(file *ast.File, fset *token.FileSet) []int {
 		if !ok {
 			return true
 		}
-		if isTestingValue(stack, receiver.Name, alias) && (!isGuarded(stack) || namesIssue(call)) {
+		if isTestingValue(stack, receiver.Name, alias) && (!isGuarded(stack) || hasIssueReference(call, info)) {
 			lines = append(lines, fset.Position(call.Pos()).Line)
 		}
 		return true
@@ -101,13 +107,28 @@ func listBareSkips(file *ast.File, fset *token.FileSet) []int {
 	return lines
 }
 
-func namesIssue(call *ast.CallExpr) bool {
+func hasIssueReference(call *ast.CallExpr, info *types.Info) bool {
 	for _, arg := range call.Args {
-		if lit, ok := arg.(*ast.BasicLit); ok && lit.Kind == token.STRING && issueReference.MatchString(lit.Value) {
+		if text, ok := resolveStringConstant(arg, info); ok && issueReference.MatchString(text) {
 			return true
 		}
 	}
 	return false
+}
+
+func resolveStringConstant(expr ast.Expr, info *types.Info) (string, bool) {
+	if info != nil {
+		if tv, ok := info.Types[expr]; ok && tv.Value != nil && tv.Value.Kind() == constant.String {
+			return constant.StringVal(tv.Value), true
+		}
+	}
+	if lit, ok := expr.(*ast.BasicLit); ok && lit.Kind == token.STRING {
+		if text, err := strconv.Unquote(lit.Value); err == nil {
+			return text, true
+		}
+		return lit.Value, true
+	}
+	return "", false
 }
 
 func isTestingValue(stack []ast.Node, name, alias string) bool {
@@ -151,14 +172,52 @@ func isSkippedDir(name string) bool {
 	return name == "node_modules" || name == "testdata" || strings.HasPrefix(name, ".")
 }
 
-// scan is what a walk over the test files of the trees found: the skips no condition guards and how many files it read.
-type scan struct {
-	found []string
-	files int
+func getCanonicalPath(p string) string {
+	if abs, err := filepath.Abs(p); err == nil {
+		p = abs
+	}
+	if resolved, err := filepath.EvalSymlinks(p); err == nil {
+		p = resolved
+	}
+	return filepath.Clean(p)
 }
 
-func listBareTestSkips(root string, trees []string) (scan, error) {
+type typedFile struct {
+	file *ast.File
+	fset *token.FileSet
+	info *types.Info
+}
+
+func indexTypedTestFiles(pkgs []*packages.Package) map[string]typedFile {
+	index := make(map[string]typedFile)
+	for _, pkg := range pkgs {
+		if pkg == nil || pkg.TypesInfo == nil || pkg.Fset == nil {
+			continue
+		}
+		for _, file := range pkg.Syntax {
+			filename := pkg.Fset.Position(file.Pos()).Filename
+			if !strings.HasSuffix(filename, "_test.go") {
+				continue
+			}
+			key := getCanonicalPath(filename)
+			if _, exists := index[key]; !exists {
+				index[key] = typedFile{file: file, fset: pkg.Fset, info: pkg.TypesInfo}
+			}
+		}
+	}
+	return index
+}
+
+// scan is what a walk over the test files of the trees found: the rejected skips, total files read, and type-checked files read.
+type scan struct {
+	found      []string
+	files      int
+	typedFiles int
+}
+
+func listBareTestSkips(root string, trees []string, pkgs []*packages.Package) (scan, error) {
 	var out scan
+	typed := indexTypedTestFiles(pkgs)
 	fsys := os.DirFS(root)
 	for _, tree := range trees {
 		walkErr := fs.WalkDir(fsys, tree, func(rel string, entry fs.DirEntry, err error) error {
@@ -177,13 +236,21 @@ func listBareTestSkips(root string, trees []string) (scan, error) {
 			if !strings.HasSuffix(rel, "_test.go") {
 				return nil
 			}
-			fset := token.NewFileSet()
-			file, parseErr := parser.ParseFile(fset, filepath.Join(root, filepath.FromSlash(rel)), nil, parser.SkipObjectResolution)
-			if parseErr != nil {
-				return parseErr
+			abs := filepath.Join(root, filepath.FromSlash(rel))
+			var lines []int
+			if tf, ok := typed[getCanonicalPath(abs)]; ok {
+				out.typedFiles++
+				lines = listBareSkips(tf.file, tf.fset, tf.info)
+			} else {
+				fset := token.NewFileSet()
+				file, parseErr := parser.ParseFile(fset, abs, nil, parser.SkipObjectResolution)
+				if parseErr != nil {
+					return parseErr
+				}
+				lines = listBareSkips(file, fset, nil)
 			}
 			out.files++
-			for _, line := range listBareSkips(file, fset) {
+			for _, line := range lines {
 				out.found = append(out.found, rel+":"+strconv.Itoa(line)+" skips a test outside an if or a switch, or names an issue: a skip waits on the machine, or the test is deleted")
 			}
 			return nil
@@ -193,4 +260,31 @@ func listBareTestSkips(root string, trees []string) (scan, error) {
 		}
 	}
 	return out, nil
+}
+
+// Check fails on a Skip, Skipf or SkipNow of a Go test that no if or switch guards, or whose constant message names an issue.
+func Check(t *testing.T, workspace load.WorkspacePackages) {
+	t.Helper()
+	root, err := filepath.Abs(load.RepoRootDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trees, err := listModuleTrees(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pkgs []*packages.Package
+	for _, dir := range load.ListWorkspaceModules(t) {
+		pkgs = append(pkgs, workspace.ListModule(t, dir)...)
+	}
+	got, err := listBareTestSkips(root, trees, pkgs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, one := range got.found {
+		t.Error(one)
+	}
+	if len(trees) == 0 || got.files == 0 || got.typedFiles == 0 {
+		t.Fatalf("%d test files (%d type-checked) of %d modules read: the rule is checked against nothing", got.files, got.typedFiles, len(trees))
+	}
 }

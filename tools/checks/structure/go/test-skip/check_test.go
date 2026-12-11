@@ -1,4 +1,3 @@
-// Package testskip is the check `go/test-skip`, run on the tree with the planted violations that prove it.
 package testskip
 
 import (
@@ -8,30 +7,8 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
+	"golang.org/x/tools/go/packages"
 )
-
-// TestNoTestIsSkippedWithoutACondition checks that a Skip, Skipf or SkipNow of a Go test is inside an if or a
-// switch: a skip with no condition hides a test that no longer runs while the suite stays green.
-func TestNoTestIsSkippedWithoutACondition(t *testing.T) {
-	root, err := filepath.Abs(load.RepoRootDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	trees, err := listModuleTrees(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := listBareTestSkips(root, trees)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, one := range got.found {
-		t.Error(one)
-	}
-	if len(trees) == 0 || got.files == 0 {
-		t.Fatalf("%d test files of %d modules read: the rule is checked against nothing", got.files, len(trees))
-	}
-}
 
 func writeTree(t *testing.T, files map[string]string) string {
 	t.Helper()
@@ -48,12 +25,21 @@ func writeTree(t *testing.T, files map[string]string) string {
 	return dir
 }
 
+func loadTreePackages(t *testing.T, dir string, trees []string) []*packages.Package {
+	t.Helper()
+	var pkgs []*packages.Package
+	for _, tree := range trees {
+		pkgs = append(pkgs, load.LoadPackages(t, filepath.Join(dir, filepath.FromSlash(tree)), []string{"GOWORK=off"}, "./...")...)
+	}
+	return pkgs
+}
+
 // The rule rejects a skip with no condition around it, whatever the method, the receiver name or the scope, and
 // accepts a skip under an if or a switch, a call of another type and a file that is not a test.
 func TestSkipRule_RejectsOnlyTheSkipsNoConditionGuards(t *testing.T) {
 	dir := writeTree(t, map[string]string{
 		"go.work":  "go 1.26\n\nuse (\n\t./m\n)\n",
-		"m/go.mod": "module m\n",
+		"m/go.mod": "module m\n\ngo 1.26\n",
 		"m/bare_test.go": `package m
 
 import "testing"
@@ -95,9 +81,17 @@ import (
 	"testing"
 )
 
+const okReason = "no symbolic links"
+
 func TestIf(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("no symbolic links")
+	}
+}
+
+func TestIfConst(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip(okReason)
 	}
 }
 
@@ -128,9 +122,86 @@ import (
 	"testing"
 )
 
+const (
+	issueReason = "waits for #123"
+	issuePrefix = "waits for "
+	issueNumber = "#456"
+)
+
+type skipReason string
+
+const typedIssueReason skipReason = "waits for #789"
+
 func TestIssue(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("waits for #123")
+	}
+}
+
+func TestIssueConst(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip(issueReason)
+	}
+}
+
+func TestIssueFormatConst(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skipf(issueReason)
+	}
+}
+
+func TestIssueFormatArgConst(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skipf("blocked on %s", issueNumber)
+	}
+}
+
+func TestIssueConcatLiteral(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("waits for " + "#123")
+	}
+}
+
+func TestIssueConcatConst(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip(issuePrefix + issueNumber)
+	}
+}
+
+func TestIssueProdConst(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip(prodIssueReason)
+	}
+}
+
+func TestIssueTypedConst(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip(typedIssueReason)
+	}
+}
+`,
+		"m/other_os_test.go": `//go:build plan9
+
+package m
+
+import (
+	"runtime"
+	"testing"
+)
+
+func TestPlan9Bare(t *testing.T) {
+	t.Skip("later")
+}
+
+func TestPlan9Issue(t *testing.T) {
+	if runtime.GOOS == "plan9" {
+		t.Skip("waits for #999")
+	}
+}
+
+func TestPlan9Guarded(t *testing.T) {
+	if runtime.GOOS == "plan9" {
+		t.Skip("no symbolic links")
 	}
 }
 `,
@@ -155,7 +226,7 @@ func TestOtherType(t *testing.T) {
 	r.Skip("not a test")
 }
 `,
-		"m/prod.go":               "package m\n\nfunc Skip(t interface{ Skip(...any) }) { t.Skip(\"x\") }\n",
+		"m/prod.go":               "package m\n\nconst prodIssueReason = \"waits for #321\"\n\nfunc Skip(t interface{ Skip(...any) }) { t.Skip(\"x\") }\n",
 		"m/testdata/data_test.go": "package m\n\nimport \"testing\"\n\nfunc TestData(t *testing.T) { t.Skip(\"x\") }\n",
 	})
 	trees, err := listModuleTrees(dir)
@@ -163,13 +234,30 @@ func TestOtherType(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := listBareTestSkips(dir, trees)
+	got, err := listBareTestSkips(dir, trees, loadTreePackages(t, dir, trees))
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	want := []string{
-		"m/aliased_test.go:6", "m/bare_test.go:6", "m/bare_test.go:10", "m/bare_test.go:14", "m/bare_test.go:18", "m/bare_test.go:22", "m/bare_test.go:27", "m/bare_test.go:32", "m/issue_test.go:10",
+		"m/aliased_test.go:6",
+		"m/bare_test.go:6",
+		"m/bare_test.go:10",
+		"m/bare_test.go:14",
+		"m/bare_test.go:18",
+		"m/bare_test.go:22",
+		"m/bare_test.go:27",
+		"m/bare_test.go:32",
+		"m/issue_test.go:20",
+		"m/issue_test.go:26",
+		"m/issue_test.go:32",
+		"m/issue_test.go:38",
+		"m/issue_test.go:44",
+		"m/issue_test.go:50",
+		"m/issue_test.go:56",
+		"m/issue_test.go:62",
+		"m/other_os_test.go:11",
+		"m/other_os_test.go:16",
 	}
 	if len(got.found) != len(want) {
 		t.Fatalf("the rule rejects\n%v\nwant the lines %v", got.found, want)
@@ -179,8 +267,11 @@ func TestOtherType(t *testing.T) {
 			t.Errorf("rejection %d is %q, want it to start with %q", i, got.found[i], line)
 		}
 	}
-	if got.files != 5 {
-		t.Errorf("%d test files read, want 5: testdata is not read", got.files)
+	if got.files != 6 {
+		t.Errorf("%d test files read, want 6: testdata is not read", got.files)
+	}
+	if got.typedFiles != 5 {
+		t.Errorf("%d test files type-checked, want 5: plan9 file falls back to AST", got.typedFiles)
 	}
 }
 
