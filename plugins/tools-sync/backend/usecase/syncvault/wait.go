@@ -40,12 +40,12 @@ type allRound struct {
 	isRefused bool
 }
 
-// pendingVault records a vault woken while its pass was running, whether the wake forces sending, and any hinted seq.
+// pendingVault records a vault woken while its pass was running, whether an account wake forces sending, and any hinted seq.
 type pendingVault struct {
-	vault     domain.Vault
-	isSending bool
-	isChange  bool
-	hintSeq   uint64
+	vault       domain.Vault
+	isForceSend bool
+	isChange    bool
+	hintSeq     uint64
 }
 
 // activePasses tracks vaults currently running a pass, vaults woken mid-pass, and vaults whose last pass failed.
@@ -230,12 +230,12 @@ func pruneRemovedFailed(passes *activePasses, vaults []domain.Vault) {
 	}
 }
 
-func requeueNamedVault(passes *activePasses, vault domain.Vault, pending ports.PendingWakes, isSending bool) {
+func addPendingVault(passes *activePasses, vault domain.Vault, pending ports.PendingWakes) {
 	prev := passes.requeue[vault.ID]
 	passes.requeue[vault.ID] = pendingVault{
-		vault:     vault,
-		isSending: prev.isSending || isSending,
-		isChange:  prev.isChange || slices.Contains(pending.Changed, vault.ID),
-		hintSeq:   max(prev.hintSeq, pending.Hinted[vault.ID]),
+		vault:       vault,
+		isForceSend: prev.isForceSend,
+		isChange:    prev.isChange || slices.Contains(pending.Changed, vault.ID),
+		hintSeq:     max(prev.hintSeq, pending.Hinted[vault.ID]),
 	}
 }

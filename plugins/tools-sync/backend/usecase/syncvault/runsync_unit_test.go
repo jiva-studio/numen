@@ -1195,3 +1195,23 @@ func TestRunSyncConsumesSignInOnceWhileLongRetryPassIsRunning(t *testing.T) {
 		t.Errorf("GetVaults calls = %d, want at most 2 (initial and one sign-in retry)", f.host.Calls)
 	}
 }
+
+func TestRunSyncCountsOneFailurePerFailedAllVaultRound(t *testing.T) {
+	f := newRunFixture()
+	f.jitter.PickFn = func(_ time.Duration) time.Duration { return 0 }
+	f.addVault("VaultA", 1)
+	f.addVault("VaultB", 1)
+	f.addVault("VaultC", 1)
+	f.pass.Run = func(context.Context, domain.VaultID) error {
+		return sessiondomain.ErrUnreachable
+	}
+
+	plan, err := f.runRound(t.Context(), schedule{lastAll: f.clock.Now()}, newTimerWake())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if plan.failures != 1 {
+		t.Errorf("failures after 3 vaults failed in one round = %d, want 1", plan.failures)
+	}
+}
