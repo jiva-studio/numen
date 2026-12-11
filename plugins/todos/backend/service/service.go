@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/todos/backend/api"
 	"github.com/jiva-studio/numen/plugins/todos/backend/internal/adapter/clock"
 	hostadapter "github.com/jiva-studio/numen/plugins/todos/backend/internal/adapter/host"
+	"github.com/jiva-studio/numen/plugins/todos/backend/internal/adapter/lock"
 	logadapter "github.com/jiva-studio/numen/plugins/todos/backend/internal/adapter/log"
 	"github.com/jiva-studio/numen/plugins/todos/backend/internal/adapter/snapshot"
 	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
@@ -199,9 +200,9 @@ func Mount(s *server.Server) error {
 	scanner := scan.New(scan.Sources{Files: vault, Notes: vault, Front: vault, Parse: todos.ParseNote}, store, revision)
 	tasks := taskIndex{scanner: scanner, query: query.New(store, revision)}
 	keeper := persist.NewKeeper(saver, revision, scanner, persist.Feed{Changes: vault, Cursors: snapshot.NewCursorStore})
-	lock := ports.NewWriteLock()
-	done := complete.New(vault, vault, scanner, lock)
-	editor := edit.New(vault, vault, scanner, lock)
+	writeLock := lock.New()
+	done := complete.New(vault, vault, scanner, writeLock)
+	editor := edit.New(vault, vault, scanner, writeLock)
 	getToday := getday.New(clock.System{})
 	listed := complete.NewSetListedTaskDone(editor, done, getToday)
 	vaults := NewVaults(vault.GetVaultID, tasks.query, tasktools.Scope{Tasks: tasks.query, Editor: editor, Completer: listed})

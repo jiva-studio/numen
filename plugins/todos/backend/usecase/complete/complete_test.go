@@ -10,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
-	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 )
 
@@ -55,7 +54,7 @@ func setup(t *testing.T, path, content string) (*hosttest.Vault, *writer, *SetTa
 	vault := hosttest.New("notes")
 	vault.WriteFile(path, content)
 	w := &writer{vault: vault}
-	return vault, w, New(vault, w, discardStore{}, ports.NewWriteLock())
+	return vault, w, New(vault, w, discardStore{}, &sync.Mutex{})
 }
 
 func execute(t *testing.T, u *SetTaskDone, req Request) Result {

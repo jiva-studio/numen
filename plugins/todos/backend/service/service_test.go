@@ -58,7 +58,7 @@ func startWithWriter(t *testing.T, notes map[string]string, getWriter func(*host
 	}
 	handler, err := server.NewLinkedHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": "plugin-token"}, func(s *server.Server) error {
 		indexed := taskIndex{scanner: tasks.Scanner, query: tasks.Query}
-		return mount(t.Context(), s, indexed, complete.New(vault, writer, tasks.Scanner, ports.NewWriteLock()), fakeLog{})
+		return mount(t.Context(), s, indexed, complete.New(vault, writer, tasks.Scanner, &sync.Mutex{}), fakeLog{})
 	})
 	if err != nil {
 		t.Fatal(err)

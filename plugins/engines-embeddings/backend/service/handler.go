@@ -27,7 +27,7 @@ type handler struct {
 
 func newHandler(model *serving.Server, places ports.OpenPlace, health *sourcehealth.Reporter) handler {
 	h := handler{model: model, search: search.Chunks{}, health: health}
-	h.search = search.NewChunks(h.embed, places)
+	h.search = search.NewChunks(h.embedModel, places)
 	return h
 }
 
@@ -65,19 +65,31 @@ func (h handler) EmbedQueries(ctx context.Context, queries []string) ([][]float3
 
 // SearchChunks embeds the query and asks the core for the chunks of the place nearest it.
 func (h handler) SearchChunks(ctx context.Context, place searchsource.Place, q searchsource.Query) ([]searchsource.Match, error) {
-	return h.search.Execute(ctx, place, q)
+	matches, err := h.search.Execute(ctx, place, q)
+	if err != nil {
+		return nil, getRPCError(err)
+	}
+	return matches, nil
 }
 
 func (h handler) embed(ctx context.Context, role model.Role, texts []string) ([][]float32, error) {
-	vectors, err := h.model.EmbedTexts(ctx, role, texts)
-	observeSource(ctx, h.health, err)
+	vectors, err := h.embedModel(ctx, role, texts)
 	if err != nil {
 		return nil, getRPCError(err)
 	}
 	return vectors, nil
 }
 
+func (h handler) embedModel(ctx context.Context, role model.Role, texts []string) ([][]float32, error) {
+	vectors, err := h.model.EmbedTexts(ctx, role, texts)
+	observeSource(ctx, h.health, err)
+	return vectors, err
+}
+
 func getRPCError(err error) error {
+	if errors.Is(err, search.ErrPlaceUnavailable) {
+		return rpcerror.New(rpcerror.Unavailable, err)
+	}
 	if failure, isFailure := errors.AsType[serving.PreconditionError](err); isFailure && failure.Err != nil {
 		return rpcerror.New(rpcerror.FailedPrecondition, err)
 	}

@@ -3,9 +3,9 @@ package complete
 import (
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 
-	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/edit"
 )
 
@@ -16,7 +16,7 @@ func (d fixedDay) Execute() string { return string(d) }
 func newTicker(t *testing.T, note string) (*SetListedTaskDone, func() string) {
 	t.Helper()
 	vault, w, set := setup(t, "Home.md", note)
-	lock := ports.NewWriteLock()
+	lock := &sync.Mutex{}
 	finder := edit.New(vault, w, discardStore{}, lock)
 	return NewSetListedTaskDone(finder, set, fixedDay(today)), func() string { return content(t, vault, "Home.md") }
 }

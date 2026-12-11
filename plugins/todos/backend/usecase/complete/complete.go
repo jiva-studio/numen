@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -64,12 +65,12 @@ type SetTaskDone struct {
 	files  ports.FileReader
 	writer ports.FileWriter
 	store  ports.NoteStore
-	lock   *ports.WriteLock
+	lock   sync.Locker
 }
 
 // New returns the use case over the notes the reader and the writer reach; the store gets each
 // note written and the lock orders its writes with the other use cases that write notes.
-func New(files ports.FileReader, writer ports.FileWriter, store ports.NoteStore, lock *ports.WriteLock) *SetTaskDone {
+func New(files ports.FileReader, writer ports.FileWriter, store ports.NoteStore, lock sync.Locker) *SetTaskDone {
 	return &SetTaskDone{files: files, writer: writer, store: store, lock: lock}
 }
 

@@ -3,11 +3,11 @@ package edit_test
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
-	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/edit"
 )
@@ -42,7 +42,7 @@ func setup(t *testing.T, note string) (*hosttest.Vault, *edit.Editor, *recording
 	vault := hosttest.New("notes")
 	vault.WriteFile("Home.md", note)
 	store := &recordingStore{}
-	return vault, edit.New(vault, vault, store, ports.NewWriteLock()), store
+	return vault, edit.New(vault, vault, store, &sync.Mutex{}), store
 }
 
 func content(t *testing.T, vault *hosttest.Vault) string {
@@ -240,7 +240,7 @@ func TestAWriteOverANoteChangedMeanwhileIsRetriedOnceThenRefused(t *testing.T) {
 			vault := hosttest.New("notes")
 			vault.WriteFile("Home.md", "- [ ] one\n")
 			writer := &racingWriter{vault: vault, stale: c.stale}
-			editor := edit.New(vault, writer, &recordingStore{}, ports.NewWriteLock())
+			editor := edit.New(vault, writer, &recordingStore{}, &sync.Mutex{})
 
 			_, err := editor.Edit(t.Context(), "Home.md", 1, "one", "two")
 
