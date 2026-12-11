@@ -116,6 +116,9 @@ func (c closerOf) Close() error { return c() }
 func TestChunkLimitIsTheCharacterBoundOfTheChunkSizeInTheCell(t *testing.T) {
 	cfg := container.NewTestInstallation(container.Config{}, nil)
 
+	if got := cfg.CutNotes().Sizes.Limit; got != chunking.DefaultLimit {
+		t.Errorf("cut at %d characters with no size set, want the default %d", got, chunking.DefaultLimit)
+	}
 	cfg.Resources.Chunks.Set(512)
 	if got := cfg.CutNotes().Sizes.Limit; got != chunking.GetCharacterBound(512) {
 		t.Errorf("cut at %d characters with 512 tokens, want %d", got, chunking.GetCharacterBound(512))

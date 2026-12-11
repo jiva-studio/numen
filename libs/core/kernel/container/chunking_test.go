@@ -43,20 +43,6 @@ func TestTheSplitAssembledCarriesTheSizes(t *testing.T) {
 	}
 }
 
-func TestNoBoundSplitsAtTheDefaultBound(t *testing.T) {
-	if got := (container.NewTestInstallation(container.Config{}, nil)).CutNotes().Sizes.Limit; got != chunking.DefaultLimit {
-		t.Errorf("got %+v", got)
-	}
-}
-
-func TestSplitNotes_LimitFollowsTheChunkTokens(t *testing.T) {
-	target := container.NewTestInstallation(container.Config{}, nil)
-	target.Resources.Chunks.Set(512)
-	if got := target.CutNotes().Sizes.Limit; got != chunking.GetCharacterBound(512) {
-		t.Errorf("cut at %d, under %d", got, chunking.GetCharacterBound(512))
-	}
-}
-
 // A note is split at the sizes the settings define. The chunks a vault needs
 // vectors for are its small ones, and each is under the input limit of the
 // model that will embed it.

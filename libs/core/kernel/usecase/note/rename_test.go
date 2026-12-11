@@ -309,6 +309,9 @@ func TestRename_RejectsExistingTarget(t *testing.T) {
 	if !errors.Is(err, vault.ErrAlreadyExists) {
 		t.Fatalf("want ErrAlreadyExists, got %v", err)
 	}
+	if want := "Entropy.md already exists; Old.md is unchanged"; err.Error() != want {
+		t.Errorf("the rename returned %q, want %q", err.Error(), want)
+	}
 	if renamed.Path != "Old.md" {
 		t.Errorf("want the note where it still is, got %s", renamed.Path)
 	}
