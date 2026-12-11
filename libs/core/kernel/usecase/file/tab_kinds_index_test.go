@@ -144,13 +144,13 @@ func newTabKindWorld(t *testing.T, notes map[string]string) tabKindWorld {
 	}
 	testsupport.CloseAfter(t, db)
 	v := vaulttest.NewVault(t, notes)
-	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults().Repository(), db.Notes().Repository(), db.Notes().Queries(), db.Maintenance(), db.Chunks().Sources())
 	if _, err := scan.Execute(t.Context(), v); err != nil {
 		t.Fatal(err)
 	}
 	return tabKindWorld{
 		db: db, vault: v, reads: new(atomic.Int64), stats: new(atomic.Int64),
-		heads: &countingHeads{heads: db.NoteQueries()}, choose: pluginentries.NewTabKindChoice(), kinds: getShippedKinds(),
+		heads: &countingHeads{heads: db.Notes().Queries()}, choose: pluginentries.NewTabKindChoice(), kinds: getShippedKinds(),
 	}
 }
 
@@ -223,7 +223,7 @@ func TestTheTabKindsOfIndexedNotesAreTheOnesTheirFilesGive(t *testing.T) {
 func TestTheTabKindsOfAFolderAreChosenWithoutReadingAFile(t *testing.T) {
 	w := newTabKindWorld(t, getTabKindNotes())
 	readers := countingReaders{VaultReaders: vaultreader.Readers{}, reads: w.reads, stats: w.stats}
-	folder := file.NewListFolder(file.NewGetFolderEntries(readers, w.db.NoteQueries()), w.newTabKinds())
+	folder := file.NewListFolder(file.NewGetFolderEntries(readers, w.db.Notes().Queries()), w.newTabKinds())
 
 	listing, err := folder.Execute(t.Context(), w.vault, "")
 	if err != nil {
@@ -244,7 +244,7 @@ func TestANoteTheIndexDoesNotHoldYetHasNoTabKindAndIsNotRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	readers := countingReaders{VaultReaders: vaultreader.Readers{}, reads: w.reads, stats: w.stats}
-	folder := file.NewListFolder(file.NewGetFolderEntries(readers, w.db.NoteQueries()), w.newTabKinds())
+	folder := file.NewListFolder(file.NewGetFolderEntries(readers, w.db.Notes().Queries()), w.newTabKinds())
 
 	listing, err := folder.Execute(t.Context(), w.vault, "")
 	if err != nil {

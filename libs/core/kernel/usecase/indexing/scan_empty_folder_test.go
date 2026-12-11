@@ -36,7 +36,7 @@ func (s *versionScene) mount(t *testing.T, drive string) {
 
 func (s *versionScene) requireNoteCount(t *testing.T, want int) {
 	t.Helper()
-	summary, err := s.db.NoteQueries().GetSummary(t.Context(), s.v.ID)
+	summary, err := s.db.Notes().Queries().GetSummary(t.Context(), s.v.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

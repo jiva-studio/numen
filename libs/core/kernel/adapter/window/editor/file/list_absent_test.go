@@ -34,10 +34,10 @@ func listWithAbsentFile(t *testing.T, isServed func(provider string) bool) map[s
 		Path: "Numen Sync identity data.json", Size: 2048, Mtime: time.Date(2026, time.December, 1, 9, 0, 0, 0, time.UTC),
 		Hash: "ab12", Provider: syncPlugin,
 	}
-	if err := db.AbsentFiles().PutAbsentFiles(t.Context(), v, []vaultdomain.AbsentFile{kept}); err != nil {
+	if err := db.Vaults().AbsentFiles().PutAbsentFiles(t.Context(), v, []vaultdomain.AbsentFile{kept}); err != nil {
 		t.Fatal(err)
 	}
-	readers := vaultabsent.NewReaders(vaultreader.Readers{}, db.AbsentFiles()).WithServing(isServed)
+	readers := vaultabsent.NewReaders(vaultreader.Readers{}, db.Vaults().AbsentFiles()).WithServing(isServed)
 	choose := pluginentries.NewTabKindChoice()
 	handler := filewindow.NewHandler(
 		filewindow.NewFolders(

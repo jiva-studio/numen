@@ -16,7 +16,7 @@ func saveNoteRecords(ctx context.Context, db *index.DB, vaultID domain.VaultID, 
 	for i, n := range notes {
 		batch[i] = domain.NoteChunks{Note: n}
 	}
-	return db.Notes().Save(ctx, vaultID, batch)
+	return db.Notes().Repository().Save(ctx, vaultID, batch)
 }
 
 func TestNoteCacheInvalidatesAfterExternalConnectionWrites(t *testing.T) {
@@ -37,7 +37,7 @@ func TestNoteCacheInvalidatesAfterExternalConnectionWrites(t *testing.T) {
 	}
 	testsupport.CloseAfter(t, writerDB)
 
-	if err := writerDB.Vaults().Register(ctx, vaultID); err != nil {
+	if err := writerDB.Vaults().Repository().Register(ctx, vaultID); err != nil {
 		t.Fatal(err)
 	}
 	if err := saveNoteRecords(ctx, writerDB, vaultID, []domain.Note{
@@ -51,7 +51,7 @@ func TestNoteCacheInvalidatesAfterExternalConnectionWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	queries := readerDB.NoteQueries()
+	queries := readerDB.Notes().Queries()
 	notes, err := queries.GetNotes(ctx, vaultID, []string{"alpha.md"})
 	if err != nil || notes["alpha.md"].Title != "Before" {
 		t.Fatalf("warm GetNotes = %+v, %v", notes, err)

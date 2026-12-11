@@ -14,7 +14,7 @@ func cutPieces(t *testing.T, db *DB) {
 	t.Helper()
 	ctx := t.Context()
 
-	if err := db.Chunks().SaveSource(ctx, getFirstVault().ID, chunk.Source{
+	if err := db.Chunks().Repository().SaveSource(ctx, getFirstVault().ID, chunk.Source{
 		Path: "library/pages.epub", Kind: "book", Size: 1000, MTime: 1,
 		ContentHash: "hash-pages", Recipe: "epub",
 	}); err != nil {
@@ -26,7 +26,7 @@ func cutPieces(t *testing.T, db *DB) {
 		small = append(small, chunk.Chunk{Start: start, Length: length, Text: strings.Repeat(string(rune('a'+i)), length)})
 		start += length
 	}
-	if err := db.Chunks().ReplaceChunks(ctx, getFirstVault().ID, "book", "library/pages.epub", []chunk.Chunk{{
+	if err := db.Chunks().Repository().ReplaceChunks(ctx, getFirstVault().ID, "book", "library/pages.epub", []chunk.Chunk{{
 		Start: 0, Length: start, Text: strings.Repeat("x", start), Small: small,
 	}}); err != nil {
 		t.Fatal(err)
@@ -37,7 +37,7 @@ func embedPieces(t *testing.T, db *DB, recipe string) {
 	t.Helper()
 	cutPieces(t, db)
 	ctx := t.Context()
-	pending, err := db.ChunkVectors().GetUnembeddedChunks(ctx, getFirstVault().ID, recipe, chunk.Cursor{}, 100)
+	pending, err := db.Chunks().Vectors().GetUnembeddedChunks(ctx, getFirstVault().ID, recipe, chunk.Cursor{}, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,14 +51,14 @@ func embedPieces(t *testing.T, db *DB, recipe string) {
 			Value: getPreciseBytes(getVectorForSeed(9)), Coarse: bits(9),
 		})
 	}
-	if err := db.Chunks().SaveVectors(ctx, vectors); err != nil {
+	if err := db.Chunks().Repository().SaveVectors(ctx, vectors); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func pendingLengths(t *testing.T, db *DB, recipe string) []int {
 	t.Helper()
-	pending, err := db.ChunkVectors().GetUnembeddedChunks(t.Context(), getFirstVault().ID, recipe, chunk.Cursor{}, 100)
+	pending, err := db.Chunks().Vectors().GetUnembeddedChunks(t.Context(), getFirstVault().ID, recipe, chunk.Cursor{}, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func keptLengths(t *testing.T, db *DB, recipe string) []int {
 	var out []int
 	for i, length := range getShortPieceLengths() {
 		hash := hashOf(t, db, firstChunkOfLength(t, db, length))
-		kept, err := db.ChunkVectors().GetKeptVectors(t.Context(), recipe, [][]byte{hash})
+		kept, err := db.Chunks().Vectors().GetKeptVectors(t.Context(), recipe, [][]byte{hash})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -120,7 +120,7 @@ func TestApplyMinChunkLength(t *testing.T) {
 			recipe := getQuantizingModel().Recipe()
 			embedPieces(t, db, recipe)
 
-			removed, err := db.VectorIndex().ApplyMinChunkLength(t.Context(), tc.minimum)
+			removed, err := db.Chunks().VectorIndex().ApplyMinChunkLength(t.Context(), tc.minimum)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -128,7 +128,7 @@ func TestApplyMinChunkLength(t *testing.T) {
 				t.Errorf("removed %d coarse rows, want %d", removed, tc.wantRemoved)
 			}
 
-			target, embedded, err := db.ChunkVectors().GetProgress(t.Context(), getFirstVault().ID, recipe)
+			target, embedded, err := db.Chunks().Vectors().GetProgress(t.Context(), getFirstVault().ID, recipe)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -167,7 +167,7 @@ func TestMinChunkLengthDecidesWhichChunksAreChosenToEmbed(t *testing.T) {
 		db := openDB(t)
 		recipe := getQuantizingModel().Recipe()
 		cutPieces(t, db)
-		if _, err := db.VectorIndex().ApplyMinChunkLength(t.Context(), tc.minimum); err != nil {
+		if _, err := db.Chunks().VectorIndex().ApplyMinChunkLength(t.Context(), tc.minimum); err != nil {
 			t.Fatal(err)
 		}
 		if got := pendingLengths(t, db, recipe); !slices.Equal(got, tc.want) {
@@ -183,19 +183,19 @@ func TestLoweringTheMinimumChoosesTheChunksThatLostTheirVectors(t *testing.T) {
 	recipe := getQuantizingModel().Recipe()
 	embedPieces(t, db, recipe)
 
-	if _, err := db.VectorIndex().ApplyMinChunkLength(t.Context(), 40); err != nil {
+	if _, err := db.Chunks().VectorIndex().ApplyMinChunkLength(t.Context(), 40); err != nil {
 		t.Fatal(err)
 	}
-	if removed, err := db.VectorIndex().ApplyMinChunkLength(t.Context(), 40); err != nil || removed != 0 {
+	if removed, err := db.Chunks().VectorIndex().ApplyMinChunkLength(t.Context(), 40); err != nil || removed != 0 {
 		t.Fatalf("the same minimum removed %d, %v; want nothing", removed, err)
 	}
-	if _, err := db.VectorIndex().ApplyMinChunkLength(t.Context(), 0); err != nil {
+	if _, err := db.Chunks().VectorIndex().ApplyMinChunkLength(t.Context(), 0); err != nil {
 		t.Fatal(err)
 	}
 	if got := pendingLengths(t, db, recipe); !slices.Equal(got, []int{5, 39}) {
 		t.Errorf("chosen lengths %v, want [5 39]", got)
 	}
-	target, embedded, err := db.ChunkVectors().GetProgress(t.Context(), getFirstVault().ID, recipe)
+	target, embedded, err := db.Chunks().Vectors().GetProgress(t.Context(), getFirstVault().ID, recipe)
 	if err != nil {
 		t.Fatal(err)
 	}

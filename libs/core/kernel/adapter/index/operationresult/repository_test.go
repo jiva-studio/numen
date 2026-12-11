@@ -30,7 +30,7 @@ func openIndex(t *testing.T) *index.DB {
 }
 
 func TestASaveAboveTheLimitRemovesTheLeastRecentlyUsedAndAFindKeepsARow(t *testing.T) {
-	results := openIndex(t).GetOperationResults(3)
+	results := openIndex(t).Vaults().GetOperationResults(3)
 	for i, hash := range []string{"a", "b", "c"} {
 		if err := results.SaveResults(t.Context(), operation, recipe, map[string][]byte{hash: {byte(i)}}, getStart().Add(time.Duration(i)*time.Minute)); err != nil {
 			t.Fatal(err)
@@ -55,7 +55,7 @@ func TestASaveAboveTheLimitRemovesTheLeastRecentlyUsedAndAFindKeepsARow(t *testi
 }
 
 func TestAResultIsFoundForItsOwnRecipeAndOperationOnly(t *testing.T) {
-	results := openIndex(t).GetOperationResults(100)
+	results := openIndex(t).Vaults().GetOperationResults(100)
 	if err := results.SaveResults(t.Context(), operation, recipe, map[string][]byte{"a": {7}}, getStart()); err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestAResultIsFoundForItsOwnRecipeAndOperationOnly(t *testing.T) {
 }
 
 func TestFindResultsReadsMoreHashesThanOneBatch(t *testing.T) {
-	results := openIndex(t).GetOperationResults(5000)
+	results := openIndex(t).Vaults().GetOperationResults(5000)
 	outputs := map[string][]byte{}
 	var hashes []string
 	for i := range 1200 {
@@ -92,7 +92,7 @@ func TestFindResultsReadsMoreHashesThanOneBatch(t *testing.T) {
 }
 
 func TestClearResultsRemovesEveryRowAndCountsThem(t *testing.T) {
-	results := openIndex(t).GetOperationResults(100)
+	results := openIndex(t).Vaults().GetOperationResults(100)
 	if err := results.SaveResults(t.Context(), operation, recipe, map[string][]byte{"a": {1}, "b": {2}}, getStart()); err != nil {
 		t.Fatal(err)
 	}

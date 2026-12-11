@@ -132,7 +132,7 @@ func TestWordsOrMeaningFusesAndTheChunkMatchedByBothRanksFirst(t *testing.T) {
 func TestAKindAloneReturnsOneWholeFilePerDocumentByPath(t *testing.T) {
 	w := newWorld(t, map[string]string{"notes/x.md": "A note."})
 	for _, p := range []string{"books/b.pdf", "books/a.pdf"} {
-		if err := w.db.Chunks().SaveSource(t.Context(), w.v.ID, chunk.Source{Path: p, Kind: "file", Size: 4, MTime: 1, ContentHash: "h-" + p}); err != nil {
+		if err := w.db.Chunks().Repository().SaveSource(t.Context(), w.v.ID, chunk.Source{Path: p, Kind: "file", Size: 4, MTime: 1, ContentHash: "h-" + p}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -152,7 +152,7 @@ func TestAKindAloneReturnsOneWholeFilePerDocumentByPath(t *testing.T) {
 
 func TestAFileOfAnApplicationTypeNoReaderDeclaresIsOfKindFile(t *testing.T) {
 	w := newWorld(t, nil)
-	if err := w.db.Chunks().SaveSource(t.Context(), w.v.ID, chunk.Source{Path: "books/a.pdf", Kind: "file", Size: 4, MTime: 1, ContentHash: "h"}); err != nil {
+	if err := w.db.Chunks().Repository().SaveSource(t.Context(), w.v.ID, chunk.Source{Path: "books/a.pdf", Kind: "file", Size: 4, MTime: 1, ContentHash: "h"}); err != nil {
 		t.Fatal(err)
 	}
 	deps := w.newDeps(nil)

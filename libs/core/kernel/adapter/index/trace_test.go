@@ -39,7 +39,7 @@ func TestWithQueryLogRecordsExecutedQueriesAndArguments(t *testing.T) {
 		}
 	})
 
-	if err := db.Vaults().Register(t.Context(), domain.VaultID("v1")); err != nil {
+	if err := db.Vaults().Repository().Register(t.Context(), domain.VaultID("v1")); err != nil {
 		t.Fatal(err)
 	}
 

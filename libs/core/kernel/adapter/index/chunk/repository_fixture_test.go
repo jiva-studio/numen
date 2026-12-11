@@ -54,7 +54,7 @@ func newStore(t *testing.T) *store {
 	}
 	testsupport.CloseAfter(t, db)
 	for _, id := range []domain.VaultID{repoVaultA, repoVaultB} {
-		if err := db.Vaults().Register(t.Context(), id); err != nil {
+		if err := db.Vaults().Repository().Register(t.Context(), id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -146,7 +146,7 @@ func (s *store) paths(vault domain.VaultID) []string {
 
 func (s *store) cut(vault domain.VaultID, kind, path string, chunks []chunk.Chunk) {
 	s.t.Helper()
-	repo := s.db.Chunks()
+	repo := s.db.Chunks().Repository()
 	if err := repo.SaveSource(s.t.Context(), vault, chunk.Source{Path: path, Kind: kind, Size: 10, MTime: 1}); err != nil {
 		s.t.Fatal(err)
 	}

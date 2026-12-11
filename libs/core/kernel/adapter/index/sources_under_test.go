@@ -10,7 +10,7 @@ import (
 func getPathsUnder(t *testing.T, db *DB, vault domain.Vault, path string) []string {
 	t.Helper()
 
-	found, err := db.Sources().GetSourcesUnder(t.Context(), vault.ID, path)
+	found, err := db.Chunks().Sources().GetSourcesUnder(t.Context(), vault.ID, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestWhatIsBelowAPathReturnsWhichKindEachSourceIs(t *testing.T) {
 	book(t, db, getFirstVault(), "physics/A Book.epub", 1)
 
 	target := map[string]domain.SourceKind{}
-	found, err := db.Sources().GetSourcesUnder(t.Context(), getFirstVault().ID, "physics")
+	found, err := db.Chunks().Sources().GetSourcesUnder(t.Context(), getFirstVault().ID, "physics")
 	if err != nil {
 		t.Fatal(err)
 	}

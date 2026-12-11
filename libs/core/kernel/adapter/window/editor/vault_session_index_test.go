@@ -147,7 +147,7 @@ func findUpdateIndexTask(t *testing.T, f *going) *v1.Task {
 func TestCreateNote_IndexFailureStillSucceeds(t *testing.T) {
 	f := openWindow(t, nil, nil)
 	waitForScan(t, f)
-	create := noteusecase.NewCreate(newVaultWriters(), f.index.NoteQueries(), refuseToUpdate, testsupport.NewClock(), testsupport.NewEntropy(), nil)
+	create := noteusecase.NewCreate(newVaultWriters(), f.index.Notes().Queries(), refuseToUpdate, testsupport.NewClock(), testsupport.NewEntropy(), nil)
 	mountNoteEdit(t, f.mux, f.installation, numenv1connect.NoteServiceCreateNoteProcedure, nil, &create, nil)
 
 	answer, err := f.client.CreateNote(t.Context(), connect.NewRequest(&v1.CreateNoteRequest{
@@ -174,7 +174,7 @@ func TestRemoveFile_IndexFailureStillSucceeds(t *testing.T) {
 			"# Entropy\n",
 	})
 	waitForScan(t, f)
-	remove := noteusecase.NewRemove(newVaultWriters(), f.index.NoteQueries(), f.index.Sources(), f.index.Sources(), refuseToUpdate, nil)
+	remove := noteusecase.NewRemove(newVaultWriters(), f.index.Notes().Queries(), f.index.Chunks().Sources(), f.index.Chunks().Sources(), refuseToUpdate, nil)
 	removeFile := noteusecase.NewRemoveFile(&remove)
 	mountFileEdit(t, f.mux, f.installation, numenv1connect.FileServiceRemoveFileProcedure, nil, &removeFile)
 
@@ -243,7 +243,7 @@ func TestANoteSavedThroughTheWindowIsFindableAtOnce(t *testing.T) {
 		t.Fatalf("the save failed: %v", rejected)
 	}
 
-	found, err := db.ChunkSearch().FindLexical(
+	found, err := db.Chunks().Search().FindLexical(
 		t.Context(), installation.GetCurrentVault().ID, source.LexicalQuery{Text: "tetragrammaton", Kinds: []domain.SourceKind{domain.KindNote}, Limit: 10})
 	if err != nil {
 		t.Fatal(err)

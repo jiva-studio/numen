@@ -16,7 +16,7 @@ func saveSeededVectorsUnder(t *testing.T, db *DB, vault domain.Vault, recipe str
 	t.Helper()
 	ctx := t.Context()
 
-	unembedded, err := db.ChunkVectors().GetUnembeddedChunks(ctx, vault.ID, recipe, chunk.Cursor{}, 1000)
+	unembedded, err := db.Chunks().Vectors().GetUnembeddedChunks(ctx, vault.ID, recipe, chunk.Cursor{}, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,7 +27,7 @@ func saveSeededVectorsUnder(t *testing.T, db *DB, vault domain.Vault, recipe str
 			Value: getPreciseBytes(getVectorForSeed(seed)), Coarse: bits(seed),
 		})
 	}
-	if err := db.Chunks().SaveVectors(ctx, vectors); err != nil {
+	if err := db.Chunks().Repository().SaveVectors(ctx, vectors); err != nil {
 		t.Fatal(err)
 	}
 	return len(vectors)
@@ -61,7 +61,7 @@ func storedBits(t *testing.T, db *DB) map[int64][]byte {
 
 func fit(t *testing.T, db *DB, recipe string) {
 	t.Helper()
-	if err := db.VectorIndex().FitVectors(t.Context(), 1024, recipe); err != nil {
+	if err := db.Chunks().VectorIndex().FitVectors(t.Context(), 1024, recipe); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -160,7 +160,7 @@ func TestAChunkTheNewRecipeContainsNoVectorForGetsNoCoarseRow(t *testing.T) {
 	if rows := len(storedBits(t, db)); rows != 0 {
 		t.Errorf("%d coarse rows hold another recipe's bits", rows)
 	}
-	unembedded, err := db.ChunkVectors().GetUnembeddedChunks(t.Context(), getFirstVault().ID, otherRecipe, chunk.Cursor{}, 1000)
+	unembedded, err := db.Chunks().Vectors().GetUnembeddedChunks(t.Context(), getFirstVault().ID, otherRecipe, chunk.Cursor{}, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestAFreshIndexContainsTheRecipeTableAndNoRecipe(t *testing.T) {
 func TestACoarseQueryTheVectorsOfAnotherRecipeCannotAnswerIsReportedAsThat(t *testing.T) {
 	db := openDB(t)
 	book(t, db, getFirstVault(), "library/tale.epub", 0x0f)
-	if err := db.VectorIndex().FitVectors(t.Context(), 384, narrowRecipe(384)); err != nil {
+	if err := db.Chunks().VectorIndex().FitVectors(t.Context(), 384, narrowRecipe(384)); err != nil {
 		t.Fatal(err)
 	}
 

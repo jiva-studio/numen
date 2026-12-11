@@ -49,7 +49,7 @@ func TestTheStatementsAreTheOnesTheRepositoryRuns(t *testing.T) {
 
 func TestASavedSourceContainsWhatItWasGiven(t *testing.T) {
 	s := newStore(t)
-	err := s.db.Chunks().SaveSource(t.Context(), repoVaultA, chunk.Source{
+	err := s.db.Chunks().Repository().SaveSource(t.Context(), repoVaultA, chunk.Source{
 		Path: "books/a.epub", Kind: "book", Size: 77, MTime: 1234, ContentHash: "h1", Recipe: "r1", Producer: "ocr",
 	})
 	if err != nil {
@@ -74,7 +74,7 @@ func TestASavedSourceContainsWhatItWasGiven(t *testing.T) {
 
 func TestASourceSavedAgainKeepsItsRowAndConsumesTheNewValues(t *testing.T) {
 	s := newStore(t)
-	repo := s.db.Chunks()
+	repo := s.db.Chunks().Repository()
 	first := chunk.Source{Path: "a.epub", Kind: "book", Size: 1, MTime: 10, ContentHash: "h1", Recipe: "r1", Producer: "p1"}
 	if err := repo.SaveSource(t.Context(), repoVaultA, first); err != nil {
 		t.Fatal(err)
@@ -98,7 +98,7 @@ func TestASourceSavedAgainKeepsItsRowAndConsumesTheNewValues(t *testing.T) {
 
 func TestUnknownVault_RejectsWritesAndReturnsEmpty(t *testing.T) {
 	s := newStore(t)
-	repo := s.db.Chunks()
+	repo := s.db.Chunks().Repository()
 	const stranger domain.VaultID = "01STRANGER"
 	src := chunk.Source{Path: "a.epub", Kind: "book", Size: 1, MTime: 1}
 
@@ -127,7 +127,7 @@ func TestUnknownVault_RejectsWritesAndReturnsEmpty(t *testing.T) {
 
 func TestAnIndexThatCannotNameTheVaultReturnsWhyOnEveryWrite(t *testing.T) {
 	s := newStore(t)
-	repo := s.db.Chunks()
+	repo := s.db.Chunks().Repository()
 	s.exec(`DROP TABLE vaults`)
 	src := chunk.Source{Path: "a.epub", Kind: "book", Size: 1, MTime: 1}
 
@@ -150,7 +150,7 @@ func TestAnIndexThatCannotNameTheVaultReturnsWhyOnEveryWrite(t *testing.T) {
 
 func TestAWriteWhoseContextIsMissingReturnsItCouldNotBegin(t *testing.T) {
 	s := newStore(t)
-	repo := s.db.Chunks()
+	repo := s.db.Chunks().Repository()
 	src := chunk.Source{Path: "a.epub", Kind: "book", Size: 1, MTime: 1}
 	s.cut(repoVaultA, "book", "a.epub", []chunk.Chunk{{Start: 0, Length: 5, Text: "x"}})
 	row := s.rowsOf(repoVaultA, "a.epub")[0]
@@ -189,7 +189,7 @@ func TestAnExtractionIsASourceAndItsChunksTogether(t *testing.T) {
 	}}}
 	src := chunk.Source{Path: "a.epub", Kind: "book", Size: 5, MTime: 9, ContentHash: "h", Recipe: "r", Producer: "p"}
 
-	if err := s.db.Chunks().SaveExtraction(t.Context(), repoVaultA, src, chunks); err != nil {
+	if err := s.db.Chunks().Repository().SaveExtraction(t.Context(), repoVaultA, src, chunks); err != nil {
 		t.Fatal(err)
 	}
 
@@ -206,7 +206,7 @@ func TestSaveExtraction_RollsBackSourceOnChunkFailure(t *testing.T) {
 	s := newStore(t)
 	s.exec(`CREATE TRIGGER refuse BEFORE INSERT ON chunks BEGIN SELECT RAISE(ABORT, 'boom'); END`)
 
-	err := s.db.Chunks().SaveExtraction(t.Context(), repoVaultA,
+	err := s.db.Chunks().Repository().SaveExtraction(t.Context(), repoVaultA,
 		chunk.Source{Path: "a.epub", Kind: "book", Size: 5, MTime: 9}, []chunk.Chunk{{Start: 0, Length: 1, Text: "x"}})
 
 	wantSQLiteError(t, err, "boom")
@@ -219,15 +219,15 @@ func TestChunksReplacedForASourceTheIndexDoesNotHoldSayWhich(t *testing.T) {
 	s := newStore(t)
 	s.cut(repoVaultA, "book", "a.epub", nil)
 
-	err := s.db.Chunks().ReplaceChunks(t.Context(), repoVaultA, "note", "a.epub", nil)
+	err := s.db.Chunks().Repository().ReplaceChunks(t.Context(), repoVaultA, "note", "a.epub", nil)
 	if err == nil || err.Error() != "a.epub is not a note the index holds" {
 		t.Errorf("a source of another kind: %v", err)
 	}
-	err = s.db.Chunks().ReplaceChunks(t.Context(), repoVaultB, "book", "a.epub", nil)
+	err = s.db.Chunks().Repository().ReplaceChunks(t.Context(), repoVaultB, "book", "a.epub", nil)
 	if err == nil || err.Error() != "a.epub is not a book the index holds" {
 		t.Errorf("a source of another vault: %v", err)
 	}
-	err = s.db.Chunks().ReplaceChunks(t.Context(), repoVaultA, "book", "b.epub", nil)
+	err = s.db.Chunks().Repository().ReplaceChunks(t.Context(), repoVaultA, "book", "b.epub", nil)
 	if err == nil || err.Error() != "b.epub is not a book the index holds" {
 		t.Errorf("a source that is not there: %v", err)
 	}
@@ -277,7 +277,7 @@ func TestReplaceChunks_StoresLargeAndNestedSmallRows(t *testing.T) {
 
 func TestReplaceChunks_RetainsRowsOfSurvivingText(t *testing.T) {
 	s := newStore(t)
-	repo := s.db.Chunks()
+	repo := s.db.Chunks().Repository()
 	s.cut(repoVaultA, "book", "a.epub", []chunk.Chunk{{
 		Start: 0, Length: 20, Text: "whole one", Small: []chunk.Chunk{
 			{Start: 0, Length: 10, Text: "alpha"}, {Start: 10, Length: 10, Text: "beta"},
@@ -342,7 +342,7 @@ func TestReplaceChunks_RetainsRowsOfSurvivingText(t *testing.T) {
 
 func TestReplaceChunks_RetainsVectorUsedByOtherSource(t *testing.T) {
 	s := newStore(t)
-	repo := s.db.Chunks()
+	repo := s.db.Chunks().Repository()
 	s.cut(repoVaultA, "book", "a.epub", []chunk.Chunk{{Start: 0, Length: 5, Text: "shared words"}})
 	s.cut(repoVaultA, "book", "b.epub", []chunk.Chunk{{Start: 0, Length: 5, Text: "shared words"}})
 	row := s.rowsOf(repoVaultA, "a.epub")[0]
@@ -364,7 +364,7 @@ func TestAChunkIsCachedOnlyBySameTextAtTheSameSize(t *testing.T) {
 	s.cut(repoVaultA, "book", "a.epub", []chunk.Chunk{{Start: 0, Length: 5, Text: "same"}})
 	was := s.rowsOf(repoVaultA, "a.epub")[0]
 
-	if err := s.db.Chunks().ReplaceChunks(t.Context(), repoVaultA, "book", "a.epub", []chunk.Chunk{{
+	if err := s.db.Chunks().Repository().ReplaceChunks(t.Context(), repoVaultA, "book", "a.epub", []chunk.Chunk{{
 		Start: 0, Length: 5, Text: "outer", Small: []chunk.Chunk{{Start: 0, Length: 5, Text: "same"}},
 	}}); err != nil {
 		t.Fatal(err)
@@ -377,7 +377,7 @@ func TestAChunkIsCachedOnlyBySameTextAtTheSameSize(t *testing.T) {
 
 func TestATextThatOccursTwiceIsTwoRowsAndEachIsCachedOnce(t *testing.T) {
 	s := newStore(t)
-	repo := s.db.Chunks()
+	repo := s.db.Chunks().Repository()
 	s.cut(repoVaultA, "book", "a.epub", []chunk.Chunk{{Start: 0, Length: 5, Text: "echo"}, {Start: 5, Length: 5, Text: "echo"}})
 	was := s.rowsOf(repoVaultA, "a.epub")
 	if len(was) != 2 {
@@ -407,7 +407,7 @@ func TestATextThatOccursTwiceIsTwoRowsAndEachIsCachedOnce(t *testing.T) {
 
 func TestTheSectionsAChunkOpensAreIndexedByName(t *testing.T) {
 	s := newStore(t)
-	repo := s.db.Chunks()
+	repo := s.db.Chunks().Repository()
 	s.cut(repoVaultA, "book", "a.epub", []chunk.Chunk{
 		{Start: 0, Length: 5, Text: "first", Opens: []string{"Beginnings", "Prologue"}},
 		{Start: 5, Length: 5, Text: "second"},
@@ -457,7 +457,7 @@ func TestTheSectionsAChunkOpensAreIndexedByName(t *testing.T) {
 
 func TestASplitKeepsAnotherSourceOfTheSameTextApart(t *testing.T) {
 	s := newStore(t)
-	repo := s.db.Chunks()
+	repo := s.db.Chunks().Repository()
 	s.cut(repoVaultA, "book", "a.epub", []chunk.Chunk{{Start: 0, Length: 5, Text: "same"}})
 	s.cut(repoVaultA, "book", "b.epub", []chunk.Chunk{{Start: 0, Length: 5, Text: "same"}})
 	other := s.rowsOf(repoVaultA, "b.epub")
@@ -476,7 +476,7 @@ func TestASplitKeepsAnotherSourceOfTheSameTextApart(t *testing.T) {
 
 func TestSaveVectors_InsertsPerChunkAndReplacesOnResave(t *testing.T) {
 	s := newStore(t)
-	repo := s.db.Chunks()
+	repo := s.db.Chunks().Repository()
 	s.cut(repoVaultA, "book", "a.epub", []chunk.Chunk{{Start: 0, Length: 5, Text: "one"}, {Start: 5, Length: 5, Text: "two"}})
 	rows := s.rowsOf(repoVaultA, "a.epub")
 
@@ -531,7 +531,7 @@ func TestVectorsGoInBatchesEachCommittedOnItsOwn(t *testing.T) {
 				vectors = append(vectors, s.vectorFor(row, "m", 1))
 			}
 
-			if err := s.db.Chunks().SaveVectorsInBatches(t.Context(), vectors, size); err != nil {
+			if err := s.db.Chunks().Repository().SaveVectorsInBatches(t.Context(), vectors, size); err != nil {
 				t.Fatal(err)
 			}
 
@@ -559,7 +559,7 @@ func TestAVectorThatFailsPreservesTheBatchesBeforeItSaved(t *testing.T) {
 		s.vectorFor(rows[2], "m", 1), s.vectorFor(rows[3], "poison", 1), s.vectorFor(rows[4], "m", 1),
 	}
 
-	err := s.db.Chunks().SaveVectorsInBatches(t.Context(), vectors, 2)
+	err := s.db.Chunks().Repository().SaveVectorsInBatches(t.Context(), vectors, 2)
 
 	wantSQLiteError(t, err, "keep_vector: ")
 	if n := s.count(`SELECT count(*) FROM vectors`); n != 2 {
@@ -588,7 +588,7 @@ func TestSaveVectors_BatchesAtOneThousand(t *testing.T) {
 		vectors = append(vectors, s.vectorFor(row, recipe, 1))
 	}
 
-	err := s.db.Chunks().SaveVectors(t.Context(), vectors)
+	err := s.db.Chunks().Repository().SaveVectors(t.Context(), vectors)
 
 	wantSQLiteError(t, err, "boom")
 	if n := s.count(`SELECT count(*) FROM vectors`); n != 1000 {
@@ -598,7 +598,7 @@ func TestSaveVectors_BatchesAtOneThousand(t *testing.T) {
 
 func TestRemovedSourcesTakeEverythingMadeFromThem(t *testing.T) {
 	s := newStore(t)
-	repo := s.db.Chunks()
+	repo := s.db.Chunks().Repository()
 	for _, path := range []string{"a.epub", "b.epub", "c.epub"} {
 		s.cut(repoVaultA, "book", path, []chunk.Chunk{{Start: 0, Length: 9, Text: "whole " + path, Opens: []string{"Name " + path}, Small: []chunk.Chunk{
 			{Start: 0, Length: 4, Text: "left " + path},
@@ -651,7 +651,7 @@ func TestRemovingNoSourcesChangesNothing(t *testing.T) {
 	s := newStore(t)
 	s.cut(repoVaultA, "book", "a.epub", []chunk.Chunk{{Start: 0, Length: 4, Text: "x"}})
 
-	if err := s.db.Chunks().RemoveSources(t.Context(), repoVaultA, "book", nil); err != nil {
+	if err := s.db.Chunks().Repository().RemoveSources(t.Context(), repoVaultA, "book", nil); err != nil {
 		t.Fatal(err)
 	}
 

@@ -77,17 +77,17 @@ func (w readingParts) OpenIndex(ctx context.Context) (*testIndex, error) {
 	if err != nil {
 		return nil, err
 	}
-	queries := db.NoteQueries()
-	target := &testIndex{closer: db, vectors: db.VectorIndex(), ledger: indexing.NewLedger()}
-	target.Stores.Vaults, target.Stores.Notes, target.Stores.Maintenance = db.Vaults(), db.Notes(), db.Maintenance()
+	queries := db.Notes().Queries()
+	target := &testIndex{closer: db, vectors: db.Chunks().VectorIndex(), ledger: indexing.NewLedger()}
+	target.Stores.Vaults, target.Stores.Notes, target.Stores.Maintenance = db.Vaults().Repository(), db.Notes().Repository(), db.Maintenance()
 	target.NoteQueries.FileStats, target.NoteQueries.Headings, target.NoteQueries.Links = queries, queries, queries
-	target.NoteQueries.LinkBatches = db.NoteQueryReads()
+	target.NoteQueries.LinkBatches = db.Notes().QueryReads()
 	target.NoteQueries.NamedPaths, target.NoteQueries.NoteRefs, target.NoteQueries.NoteTypes = queries, queries, queries
 	target.NoteQueries.OpeningNote = queries
-	target.Chunks.Lexical, target.Chunks.Nearest, target.Chunks.Progress = db.ChunkSearch(), db.ChunkSearch(), db.ChunkVectors()
-	target.Chunks.Vectors, target.Chunks.VectorQueries = db.Sources(), db.Sources()
-	target.Source.Sources, target.Source.SourceRecords, target.Source.SourceBacklog = db.Sources(), db.Sources(), db.Sources()
-	target.Source.RemovalLookup = db.Sources()
+	target.Chunks.Lexical, target.Chunks.Nearest, target.Chunks.Progress = db.Chunks().Search(), db.Chunks().Search(), db.Chunks().Vectors()
+	target.Chunks.Vectors, target.Chunks.VectorQueries = db.Chunks().Sources(), db.Chunks().Sources()
+	target.Source.Sources, target.Source.SourceRecords, target.Source.SourceBacklog = db.Chunks().Sources(), db.Chunks().Sources(), db.Chunks().Sources()
+	target.Source.RemovalLookup = db.Chunks().Sources()
 	return target, nil
 }
 

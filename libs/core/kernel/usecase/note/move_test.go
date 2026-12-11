@@ -132,10 +132,10 @@ type moveParts struct {
 
 func (c changeFixture) moveOf(p moveParts) note.Move {
 	if p.links == nil {
-		p.links = c.db.NoteQueries()
+		p.links = c.db.Notes().Queries()
 	}
 	if p.names == nil {
-		p.names = c.db.NoteQueries()
+		p.names = c.db.Notes().Queries()
 	}
 	if p.readers == nil {
 		p.readers = vaultreader.Readers{}
@@ -148,7 +148,7 @@ func (c changeFixture) moveOf(p moveParts) note.Move {
 	}
 	return note.NewMove(note.MoveDeps{
 		Readers: p.readers, Writers: p.writers, Links: p.links, Names: p.names,
-		Sources: c.db.Sources(), Index: p.index, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
+		Sources: c.db.Chunks().Sources(), Index: p.index, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
 	})
 }
 
@@ -191,7 +191,7 @@ func TestAMoveThatStopsBeforeTheFileMovedReturnsSo(t *testing.T) {
 		"the links pointing at it cannot be read": {
 			from: "physics/Entropy.md",
 			parts: func(c changeFixture) moveParts {
-				return moveParts{links: staleLinks{LinkQueries: c.db.NoteQueries(), backlinksErr: boom}}
+				return moveParts{links: staleLinks{LinkQueries: c.db.Notes().Queries(), backlinksErr: boom}}
 			},
 			want: boom,
 		},
@@ -290,7 +290,7 @@ func TestAMoveThatFailsAfterTheFileLandedReturnsWhatFailed(t *testing.T) {
 		},
 		"the links of the note holding the link cannot be read": {
 			parts: func(c changeFixture) moveParts {
-				return moveParts{links: staleLinks{LinkQueries: c.db.NoteQueries(), linksErr: boom}}
+				return moveParts{links: staleLinks{LinkQueries: c.db.Notes().Queries(), linksErr: boom}}
 			},
 			want: boom,
 		},
@@ -357,7 +357,7 @@ func TestAMoveThatFailsAfterTheFileLandedReturnsWhatFailed(t *testing.T) {
 // A link the note does not contain is neither repaired nor reported.
 func TestALinkTheNoteNoLongerContainsIsLeftOut(t *testing.T) {
 	c := openLinkedVault(t)
-	parts := moveParts{links: staleLinks{LinkQueries: c.db.NoteQueries(), isLinksEmpty: true}}
+	parts := moveParts{links: staleLinks{LinkQueries: c.db.Notes().Queries(), isLinksEmpty: true}}
 
 	res, err := c.moveOf(parts).Execute(t.Context(), c.vault, "physics/Entropy.md", "archive/Thermodynamics.md")
 	if err != nil {
@@ -466,7 +466,7 @@ func TestALinkTheNoteNoLongerContainsDoesNotStopTheNextRepair(t *testing.T) {
 		"physics/Cold.md":    "---\nlinks:\n  - to: physics/Entropy.md\n    role: parent\n---\n# Cold\n",
 		"physics/Heat.md":    heatLinkedToEntropy,
 	})
-	parts := moveParts{links: staleLinks{LinkQueries: c.db.NoteQueries(), emptyFor: "physics/Cold.md"}}
+	parts := moveParts{links: staleLinks{LinkQueries: c.db.Notes().Queries(), emptyFor: "physics/Cold.md"}}
 
 	res, err := c.moveOf(parts).Execute(t.Context(), c.vault, "physics/Entropy.md", "archive/Thermodynamics.md")
 	if err != nil {
@@ -506,7 +506,7 @@ func TestMoveRepairsTheOtherNotesWhenOneHasFlowFrontmatter(t *testing.T) {
 	if got := c.read(t, "physics/Heat.md"); got != flow {
 		t.Errorf("the note with flow frontmatter was written:\n%s", got)
 	}
-	backlinks, err := c.db.NoteQueries().ListBacklinks(t.Context(), c.vault.ID, "archive/Thermodynamics.md")
+	backlinks, err := c.db.Notes().Queries().ListBacklinks(t.Context(), c.vault.ID, "archive/Thermodynamics.md")
 	if err != nil {
 		t.Fatal(err)
 	}

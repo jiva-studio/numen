@@ -38,7 +38,7 @@ func TestCacheWithDataVersionReturnsErrorWhenVersionQueryFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, v := range []domain.VaultID{vaultOne, vaultTwo} {
-		if err := idx.Vaults().Register(ctx, v); err != nil {
+		if err := idx.Vaults().Repository().Register(ctx, v); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -95,7 +95,7 @@ func openVersionedCachePair(t *testing.T) (*note.Queries, *note.QueryReads, *not
 		t.Fatal(err)
 	}
 	for _, v := range []domain.VaultID{vaultOne, vaultTwo} {
-		if err := idx.Vaults().Register(ctx, v); err != nil {
+		if err := idx.Vaults().Repository().Register(ctx, v); err != nil {
 			t.Fatal(err)
 		}
 	}

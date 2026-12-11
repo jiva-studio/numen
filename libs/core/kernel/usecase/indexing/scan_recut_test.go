@@ -32,11 +32,11 @@ func newOrchardVault(t *testing.T) domain.Vault {
 }
 
 func scanAt(db *scanIndex, tokens int) indexing.Scan {
-	return scanAtBacklog(db, tokens, db.Sources())
+	return scanAtBacklog(db, tokens, db.Chunks().Sources())
 }
 
 func scanAtBacklog(db *scanIndex, tokens int, backlog indexing.ScanSources) indexing.Scan {
-	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), backlog)
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults().Repository(), db.Notes().Repository(), db.Notes().Queries(), db.Maintenance(), backlog)
 	scan.Walks = &db.walks
 	scan.Cut = chunking.NewCutNotes(tokens)
 	scan.ShouldRecut = tokens > 0
@@ -65,7 +65,7 @@ func (emptyBacklog) GetSourcesWithOtherRecipe(context.Context, domain.VaultID, d
 
 func getNotesWithOtherChunking(t *testing.T, db *scanIndex, v domain.Vault, tokens int) []string {
 	t.Helper()
-	paths, err := db.Sources().GetSourcesWithOtherRecipe(t.Context(), v.ID, domain.KindNote, []string{chunking.NewCutNotes(tokens).Recipe()}, 100)
+	paths, err := db.Chunks().Sources().GetSourcesWithOtherRecipe(t.Context(), v.ID, domain.KindNote, []string{chunking.NewCutNotes(tokens).Recipe()}, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestAScanWithNoCheckGivenReadsNoUnchangedNoteWhateverItsSize(t *testing.T) 
 	v, db := newOrchardVault(t), openIndex(t)
 	runScan(t, scanAt(db, 256), v)
 
-	scan := scanAtBacklog(db, 512, emptyBacklog{ScanSources: db.Sources()})
+	scan := scanAtBacklog(db, 512, emptyBacklog{ScanSources: db.Chunks().Sources()})
 	if res := runScan(t, scan, v); res.Indexed != 0 || res.Unchanged != 3 {
 		t.Errorf("indexed %d, unchanged %d; want 0 and 3", res.Indexed, res.Unchanged)
 	}
@@ -127,7 +127,7 @@ func TestAScanWithoutAChunkSizeNeitherAsksForRecutPathsNorReadsAnyNote(t *testin
 	v, db := newOrchardVault(t), openIndex(t)
 	runScan(t, scanAt(db, 512), v)
 
-	scan := scanAtBacklog(db, 0, forbiddenBacklog{ScanSources: db.Sources(), t: t})
+	scan := scanAtBacklog(db, 0, forbiddenBacklog{ScanSources: db.Chunks().Sources(), t: t})
 	if res := runScan(t, scan, v); res.Indexed != 0 || res.Unchanged != 3 {
 		t.Errorf("indexed %d, unchanged %d; want 0 and 3", res.Indexed, res.Unchanged)
 	}
@@ -175,7 +175,7 @@ func (r recipeless) Save(ctx context.Context, v domain.VaultID, notes []domain.N
 func TestNotesWithoutARecordedChunkingAreChunkedOnceWhenTheSizeIsKnown(t *testing.T) {
 	t.Parallel()
 	v, db := newOrchardVault(t), openIndex(t)
-	old := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), recipeless{db.Notes()}, db.NoteQueries(), db.Maintenance(), db.Sources())
+	old := indexing.NewScan(vaultreader.Readers{}, db.Vaults().Repository(), recipeless{db.Notes().Repository()}, db.Notes().Queries(), db.Maintenance(), db.Chunks().Sources())
 	old.Walks = &db.walks
 	old.Cut = chunking.NewCutNotes(512)
 	runScan(t, old, v)
@@ -201,7 +201,7 @@ func TestRechunkedNotesAreCountedAndSavedInGroupsLikeChangedFiles(t *testing.T) 
 	runScan(t, scanAt(db, 256), v)
 
 	content := &groupedWrites{}
-	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), content, db.NoteQueries(), db.Maintenance(), db.Sources())
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults().Repository(), content, db.Notes().Queries(), db.Maintenance(), db.Chunks().Sources())
 	scan.Walks = &db.walks
 	scan.Cut = chunking.NewCutNotes(512)
 	scan.ShouldRecut = true

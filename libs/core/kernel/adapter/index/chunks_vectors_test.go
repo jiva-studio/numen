@@ -21,7 +21,7 @@ func TestAChunkThatWentIsSavedNoVectorAndStopsNothing(t *testing.T) {
 	cutInto(t, db, getFirstVault(), "library/recut.epub", "the passage as it was")
 
 	// What a pass is given, before anything moves under it.
-	unembedded, err := db.ChunkVectors().GetUnembeddedChunks(ctx, getFirstVault().ID, "model", chunk.Cursor{}, 1000)
+	unembedded, err := db.Chunks().Vectors().GetUnembeddedChunks(ctx, getFirstVault().ID, "model", chunk.Cursor{}, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestAChunkThatWentIsSavedNoVectorAndStopsNothing(t *testing.T) {
 			Value: bits(1), Coarse: bits(1),
 		})
 	}
-	if err := db.Chunks().SaveVectors(ctx, vectors); err != nil {
+	if err := db.Chunks().Repository().SaveVectors(ctx, vectors); err != nil {
 		t.Fatalf("a chunk that went stopped the pass: %v", err)
 	}
 
@@ -117,7 +117,7 @@ func TestTheFullPrecisionVectorsDecideTheOrder(t *testing.T) {
 				Coarse: bits(0xfe), Value: getPreciseBytes(getVectorForSeed(0xff)),
 			}
 		}
-		if err := db.Chunks().SaveVectors(ctx, []chunk.Vector{vec}); err != nil {
+		if err := db.Chunks().Repository().SaveVectors(ctx, []chunk.Vector{vec}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -144,7 +144,7 @@ func TestAVectorIsCachedByTheTextItWasMadeFrom(t *testing.T) {
 	db := openDB(t)
 	cutInto(t, db, getFirstVault(), "library/kept.epub", "the passage that was paid for")
 
-	unembedded, err := db.ChunkVectors().GetUnembeddedChunks(ctx, getFirstVault().ID, "model", chunk.Cursor{}, 10)
+	unembedded, err := db.Chunks().Vectors().GetUnembeddedChunks(ctx, getFirstVault().ID, "model", chunk.Cursor{}, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestAVectorIsCachedByTheTextItWasMadeFrom(t *testing.T) {
 	text := "the passage that was paid for"
 	sum := sha256.Sum256([]byte(text))
 	value := getPreciseBytes(getVectorForSeed(0x11))
-	if err := db.Chunks().SaveVectors(ctx, []chunk.Vector{{
+	if err := db.Chunks().Repository().SaveVectors(ctx, []chunk.Vector{{
 		Chunk: unembedded[0].Chunk, Hash: sum[:], Recipe: "a recipe",
 		Coarse: bits(0x11), Value: value,
 	}}); err != nil {
@@ -172,7 +172,7 @@ func TestAVectorIsCachedByTheTextItWasMadeFrom(t *testing.T) {
 		t.Fatalf("%d vectors survived a rebuild of the chunks, want none", got)
 	}
 
-	retained, err := db.ChunkVectors().GetKeptVectors(ctx, "a recipe", [][]byte{sum[:]})
+	retained, err := db.Chunks().Vectors().GetKeptVectors(ctx, "a recipe", [][]byte{sum[:]})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ func TestAVectorIsCachedByTheTextItWasMadeFrom(t *testing.T) {
 	}
 
 	// Another recipe is another vector, and this one was never made.
-	other, err := db.ChunkVectors().GetKeptVectors(ctx, "another recipe", [][]byte{sum[:]})
+	other, err := db.Chunks().Vectors().GetKeptVectors(ctx, "another recipe", [][]byte{sum[:]})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +218,7 @@ func TestAVectorOfAnotherModelIsNoAnswer(t *testing.T) {
 			Coarse: bits(0x00), Value: getPreciseBytes(getVectorForSeed(0x00)),
 		})
 	}
-	if err := db.Chunks().SaveVectors(ctx, made); err != nil {
+	if err := db.Chunks().Repository().SaveVectors(ctx, made); err != nil {
 		t.Fatal(err)
 	}
 
@@ -259,7 +259,7 @@ func TestTextThatWentConsumesItsVectorAndASourceThatWentDoesNot(t *testing.T) {
 	}
 
 	// The book that went from the vault.
-	if err := db.Chunks().RemoveSources(ctx, getFirstVault().ID, "book", []string{"library/gone.epub"}); err != nil {
+	if err := db.Chunks().Repository().RemoveSources(ctx, getFirstVault().ID, "book", []string{"library/gone.epub"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := countRows(t, db, `SELECT COUNT(*) FROM vectors`); got != 2 {
@@ -294,7 +294,7 @@ func TestAVectorStaysWhileAnyChunkStillContainsItsText(t *testing.T) {
 	cutInto(t, db, getFirstVault(), "library/one.epub", "something else entirely")
 
 	sum := sha256.Sum256([]byte(shared))
-	retained, err := db.ChunkVectors().GetKeptVectors(ctx, "model", [][]byte{sum[:]})
+	retained, err := db.Chunks().Vectors().GetKeptVectors(ctx, "model", [][]byte{sum[:]})
 	if err != nil {
 		t.Fatal(err)
 	}

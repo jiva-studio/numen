@@ -138,7 +138,7 @@ func TestAnIndexOfTheCurrentBuildIsOpenedAndUsedAsItIs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Vaults().Register(ctx, "01KEPT"); err != nil {
+	if err := db.Vaults().Repository().Register(ctx, "01KEPT"); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Close(); err != nil {

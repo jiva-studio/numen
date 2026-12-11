@@ -67,7 +67,7 @@ func TestATypeWithoutChunksContributesNoChunkAndNoVector(t *testing.T) {
 	if got := chunksOfNote(t, db, getFirstVault(), "samples/mammals.md"); got != 0 {
 		t.Errorf("a sample holds %d chunks, want none", got)
 	}
-	unembedded, err := db.ChunkVectors().GetUnembeddedChunks(t.Context(), getFirstVault().ID, "model", chunk.Cursor{}, 1000)
+	unembedded, err := db.Chunks().Vectors().GetUnembeddedChunks(t.Context(), getFirstVault().ID, "model", chunk.Cursor{}, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestATypeKeepingNoHeadingsContributesNoChunkAndNoVector(t *testing.T) {
 	if got := chunksOfNote(t, db, getFirstVault(), "forms/term.md"); got != 0 {
 		t.Errorf("a form holds %d chunks, want none", got)
 	}
-	unembedded, err := db.ChunkVectors().GetUnembeddedChunks(t.Context(), getFirstVault().ID, "model", chunk.Cursor{}, 1000)
+	unembedded, err := db.Chunks().Vectors().GetUnembeddedChunks(t.Context(), getFirstVault().ID, "model", chunk.Cursor{}, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +283,7 @@ func TestATypedNoteIsANoteInEveryOtherWay(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	target, err := db.NoteQueries().GetTypes(t.Context(), getFirstVault().ID, []string{"samples/mammals.md"})
+	target, err := db.Notes().Queries().GetTypes(t.Context(), getFirstVault().ID, []string{"samples/mammals.md"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,7 +295,7 @@ func TestATypedNoteIsANoteInEveryOtherWay(t *testing.T) {
 	                            AND n.identifier = '01HQXMAMMALS'`, getFirstVault().ID); got != 1 {
 		t.Error("the sample's row does not carry its title and its identifier")
 	}
-	links, err := db.NoteQueries().ListLinks(t.Context(), getFirstVault().ID, "samples/mammals.md")
+	links, err := db.Notes().Queries().ListLinks(t.Context(), getFirstVault().ID, "samples/mammals.md")
 	if err != nil {
 		t.Fatal(err)
 	}

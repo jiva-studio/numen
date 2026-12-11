@@ -40,8 +40,8 @@ func openFiling(t *testing.T, notes map[string]string) filing {
 	}
 	readers := &countingReaders{VaultReaders: vaultreader.Readers{}}
 	refresh := indexing.NewRefreshFrom(indexing.RefreshDeps{
-		Readers: readers, Vaults: db.Vaults(), Notes: db.Notes(),
-		Queries: db.Sources(), Sources: db.Sources(), Now: testsupport.NewClock(),
+		Readers: readers, Vaults: db.Vaults().Repository(), Notes: db.Notes().Repository(),
+		Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: testsupport.NewClock(),
 		Ledger: indexing.NewLedger(),
 	})
 	return filing{
@@ -63,19 +63,19 @@ func (f filing) moveApart() tree { return f.newMove(false) }
 func (f filing) newMove(preserved naming.FollowTitle) tree {
 	notes := note.NewMove(note.MoveDeps{
 		Readers: f.readers, Writers: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()},
-		Links: f.db.NoteQueries(), Names: f.db.NoteQueries(), Sources: f.db.Sources(), Index: f.index, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
+		Links: f.db.Notes().Queries(), Names: f.db.Notes().Queries(), Sources: f.db.Chunks().Sources(), Index: f.index, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
 		Sync: func() naming.FollowTitle { return preserved },
 		Drawing: func(_ context.Context, _ domain.Vault, went domain.Move) error {
 			*f.went = append(*f.went, went)
 			return nil
 		},
 	})
-	return tree{note.NewMoveFile(notes, f.db.Sources(), nil)}
+	return tree{note.NewMoveFile(notes, f.db.Chunks().Sources(), nil)}
 }
 
 func (f filing) resolves(t *testing.T, in string) string {
 	t.Helper()
-	found, err := f.db.NoteQueries().ListLinks(t.Context(), f.vault.ID, in)
+	found, err := f.db.Notes().Queries().ListLinks(t.Context(), f.vault.ID, in)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestAFolderMovesWithTheNotesBelowIt(t *testing.T) {
 
 func (f filing) sources(t *testing.T, path string) []string {
 	t.Helper()
-	found, err := f.db.Sources().GetSourcesUnder(t.Context(), f.vault.ID, path)
+	found, err := f.db.Chunks().Sources().GetSourcesUnder(t.Context(), f.vault.ID, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +228,7 @@ func TestAFolderThatMovedIsFiledWhereItIsWithoutBeingRead(t *testing.T) {
 
 	// The chunks are still the source's, so a search answers with the note at
 	// the path it is filed under now.
-	searching := search.New(f.db.ChunkSearch(), vaultreader.Readers{}, nil, nil, search.SourceStatus{})
+	searching := search.New(f.db.Chunks().Search(), vaultreader.Readers{}, nil, nil, search.SourceStatus{})
 	found, err := searching.Execute(t.Context(), f.vault, "disorder", search.Parameters{})
 	if err != nil {
 		t.Fatal(err)

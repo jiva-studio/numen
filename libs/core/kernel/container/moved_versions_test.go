@@ -58,11 +58,11 @@ func newMovedVersionsScene(t *testing.T) *movedVersionsScene {
 	if _, err := files.WriteTextFile(t.Context(), s.version.PluginID, s.version.File, []domain.TextSegment{{Text: "Heat flows downhill."}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.TextVersions().SaveVersion(t.Context(), v.ID, s.version); err != nil {
+	if err := db.Vaults().TextVersions().SaveVersion(t.Context(), v.ID, s.version); err != nil {
 		t.Fatal(err)
 	}
 	s.refresh = indexing.NewRefreshFrom(indexing.RefreshDeps{
-		Readers: wiring.Readers, Vaults: db.Vaults(), Notes: db.Notes(), Queries: db.Sources(), Sources: db.Sources(), Now: wiring.Clock,
+		Readers: wiring.Readers, Vaults: db.Vaults().Repository(), Notes: db.Notes().Repository(), Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: wiring.Clock,
 		Ledger: db.Ledger, Versions: textversion.NewTrashVersions(
 			db.Versions, derivedfile.TextStores{Options: wiring.Options}, wiring.Readers, heldMoves{VaultWriters: wiring.Writers, held: s.held},
 		),
@@ -90,7 +90,7 @@ func (s *movedVersionsScene) refreshDuringMove(ctx context.Context, t *testing.T
 func (s *movedVersionsScene) requireVersionAt(t *testing.T, path string) {
 	t.Helper()
 	<-s.done
-	found, err := s.db.TextVersions().GetVersions(t.Context(), s.v.ID, path)
+	found, err := s.db.Vaults().TextVersions().GetVersions(t.Context(), s.v.ID, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,8 +142,8 @@ func (m sourcesMovedDuringRefresh) MoveSources(ctx context.Context, vaultID doma
 // runs between the move of the file and the move of its text versions.
 func TestTrashingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
 	s := newMovedVersionsScene(t)
-	filer := versionsMovedDuringRefresh{VersionMover: s.db.Sources(), scene: s, t: t}
-	remove := note.NewRemove(s.wiring.Writers, s.db.NoteQueries(), s.db.Sources(), filer, nil, nil)
+	filer := versionsMovedDuringRefresh{VersionMover: s.db.Chunks().Sources(), scene: s, t: t}
+	remove := note.NewRemove(s.wiring.Writers, s.db.Notes().Queries(), s.db.Chunks().Sources(), filer, nil, nil)
 
 	res, err := remove.Execute(t.Context(), s.v, entropyTalk)
 	if err != nil {
@@ -159,11 +159,11 @@ func TestMovingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
 	s := newMovedVersionsScene(t)
 	const to = "Lectures/Heat.md"
 	move := note.NewMove(note.MoveDeps{
-		Readers: s.wiring.Readers, Writers: s.wiring.Writers, Links: s.db.NoteQueries(), Names: s.db.NoteQueries(),
-		Sources: sourcesMovedDuringRefresh{SourceRepository: s.db.Sources(), scene: s, t: t}, Now: s.wiring.Clock, Entropy: testsupport.NewEntropy(),
+		Readers: s.wiring.Readers, Writers: s.wiring.Writers, Links: s.db.Notes().Queries(), Names: s.db.Notes().Queries(),
+		Sources: sourcesMovedDuringRefresh{SourceRepository: s.db.Chunks().Sources(), scene: s, t: t}, Now: s.wiring.Clock, Entropy: testsupport.NewEntropy(),
 	})
 
-	if _, _, err := note.NewMoveFile(move, s.db.Sources(), nil).Execute(t.Context(), s.v, entropyTalk, to); err != nil {
+	if _, _, err := note.NewMoveFile(move, s.db.Chunks().Sources(), nil).Execute(t.Context(), s.v, entropyTalk, to); err != nil {
 		t.Fatal(err)
 	}
 
@@ -176,8 +176,8 @@ func TestRenamingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
 	s := newMovedVersionsScene(t)
 	const to = "Talks/Heat.md"
 	move := note.NewMove(note.MoveDeps{
-		Readers: s.wiring.Readers, Writers: s.wiring.Writers, Links: s.db.NoteQueries(), Names: s.db.NoteQueries(),
-		Sources: sourcesMovedDuringRefresh{SourceRepository: s.db.Sources(), scene: s, t: t}, Now: s.wiring.Clock, Entropy: testsupport.NewEntropy(),
+		Readers: s.wiring.Readers, Writers: s.wiring.Writers, Links: s.db.Notes().Queries(), Names: s.db.Notes().Queries(),
+		Sources: sourcesMovedDuringRefresh{SourceRepository: s.db.Chunks().Sources(), scene: s, t: t}, Now: s.wiring.Clock, Entropy: testsupport.NewEntropy(),
 	})
 
 	if _, err := move.Execute(t.Context(), s.v, entropyTalk, to); err != nil {

@@ -37,7 +37,7 @@ func openIndexFor(b *testing.B) *scanIndex {
 }
 
 func scanFor(db *scanIndex) indexing.Scan {
-	return indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
+	return indexing.NewScan(vaultreader.Readers{}, db.Vaults().Repository(), db.Notes().Repository(), db.Notes().Queries(), db.Maintenance(), db.Chunks().Sources())
 }
 
 // BenchmarkColdScan is the full rebuild: an empty index and every note read,
@@ -132,7 +132,7 @@ func BenchmarkSearch(b *testing.B) {
 			if _, err := scanFor(db).Execute(b.Context(), v); err != nil {
 				b.Fatal(err)
 			}
-			queries := db.ChunkSearch()
+			queries := db.Chunks().Search()
 
 			b.ResetTimer()
 			for range b.N {
@@ -196,7 +196,7 @@ func BenchmarkSearchDuringScan(b *testing.B) {
 		}
 	}()
 
-	queries := db.ChunkSearch()
+	queries := db.Chunks().Search()
 	b.ResetTimer()
 	for range b.N {
 		if _, err := queries.FindLexical(ctx, v.ID, source.LexicalQuery{Text: "entropy observer", Kinds: getNotesOnly(), Limit: 20}); err != nil {
@@ -234,7 +234,7 @@ func BenchmarkLinks(b *testing.B) {
 			if _, err := scanFor(db).Execute(b.Context(), v); err != nil {
 				b.Fatal(err)
 			}
-			links := db.NoteQueries()
+			links := db.Notes().Queries()
 			const of = "00/note-000000.md"
 
 			b.ResetTimer()
@@ -261,7 +261,7 @@ func BenchmarkBacklinks(b *testing.B) {
 			if _, err := scanFor(db).Execute(b.Context(), v); err != nil {
 				b.Fatal(err)
 			}
-			links := db.NoteQueries()
+			links := db.Notes().Queries()
 			const to = "00/note-000000.md"
 
 			b.ResetTimer()

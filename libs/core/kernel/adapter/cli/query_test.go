@@ -60,23 +60,23 @@ func newQuerySession(t *testing.T, change func(db *index.DB, deps *searchqueryte
 	}
 	v := vaulttest.NewVault(t, notes)
 	v.Name = "shelf"
-	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults().Repository(), db.Notes().Repository(), db.Notes().Queries(), db.Maintenance(), db.Chunks().Sources())
 	if _, err := scan.Execute(t.Context(), v); err != nil {
 		t.Fatal(err)
 	}
 	for p, text := range notes {
 		whole := chunk.Chunk{Start: 0, Length: len(text), Text: text, Small: []chunk.Chunk{{Start: 0, Length: len(text), Text: text}}}
-		if err := db.Chunks().ReplaceChunks(t.Context(), v.ID, "note", p, []chunk.Chunk{whole}); err != nil {
+		if err := db.Chunks().Repository().ReplaceChunks(t.Context(), v.ID, "note", p, []chunk.Chunk{whole}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	search := db.ChunkSearch()
+	search := db.Chunks().Search()
 	deps := searchquerytest.Deps{
 		Parser: celquery.NewParser(searchquerydomain.DefaultLimits()), Clock: testsupport.NewClock(),
 		Evaluate: searchquery.EvaluateQueryDeps{
 			Documents: search, Chunks: search, Matcher: wordmatch.NewMatcher(), Readers: vaultreader.Readers{},
 			Floors: fixedQueryFloor{},
-			Kinds:  searchquery.DocumentKinds{ContentTypes: markdownTypes{}}, Contents: db.NoteQueryReads(), Links: db.NoteQueryReads(),
+			Kinds:  searchquery.DocumentKinds{ContentTypes: markdownTypes{}}, Contents: db.Notes().QueryReads(), Links: db.Notes().QueryReads(),
 		},
 	}
 	change(db, &deps)
@@ -87,7 +87,7 @@ func newQuerySession(t *testing.T, change func(db *index.DB, deps *searchqueryte
 			return cli.IndexRun{Query: searchquery.NewFindSearchResultsByName(
 				singleVaultList{v},
 				func(context.Context, domain.Vault) (*searchquery.FindSearchResults, error) { return find, nil },
-			), OperationResults: operationresult.NewClearOperationResults(db.GetOperationResults(100))}, nil
+			), OperationResults: operationresult.NewClearOperationResults(db.Vaults().GetOperationResults(100))}, nil
 		},
 	}
 }

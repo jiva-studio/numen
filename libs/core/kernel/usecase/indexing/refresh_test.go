@@ -31,8 +31,8 @@ func newRefresh(t *testing.T, notes map[string]string) (indexing.Refresh, *scanI
 		t.Fatal(err)
 	}
 	refresh := indexing.NewRefreshFrom(indexing.RefreshDeps{
-		Readers: vaultreader.Readers{}, Vaults: db.Vaults(), Notes: db.Notes(),
-		Queries: db.Sources(), Sources: db.Sources(), Now: testsupport.GetMachine(),
+		Readers: vaultreader.Readers{}, Vaults: db.Vaults().Repository(), Notes: db.Notes().Repository(),
+		Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: testsupport.GetMachine(),
 		Ledger: indexing.NewLedger(),
 	})
 	return refresh, db, v
@@ -40,7 +40,7 @@ func newRefresh(t *testing.T, notes map[string]string) (indexing.Refresh, *scanI
 
 func findResults(t *testing.T, db *scanIndex, v domain.Vault, query string) []domain.SearchResult {
 	t.Helper()
-	found, err := db.ChunkSearch().FindLexical(
+	found, err := db.Chunks().Search().FindLexical(
 		t.Context(), v.ID, source.LexicalQuery{Text: query, Kinds: []domain.SourceKind{domain.KindFile}, Limit: 10})
 	if err != nil {
 		t.Fatal(err)
@@ -51,7 +51,7 @@ func findResults(t *testing.T, db *scanIndex, v domain.Vault, query string) []do
 func titles(t *testing.T, db *scanIndex, v domain.Vault, query string) []string {
 	t.Helper()
 	paths := searchNotes(t, db, v, query)
-	named, err := db.NoteQueries().GetNotes(t.Context(), v.ID, paths)
+	named, err := db.Notes().Queries().GetNotes(t.Context(), v.ID, paths)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,8 +74,8 @@ func TestANoteIsIndexedInAVaultNothingHasWalked(t *testing.T) {
 	})
 	db := openIndex(t)
 	refresh := indexing.NewRefreshFrom(indexing.RefreshDeps{
-		Readers: vaultreader.Readers{}, Vaults: db.Vaults(), Notes: db.Notes(),
-		Queries: db.Sources(), Sources: db.Sources(), Now: testsupport.GetMachine(),
+		Readers: vaultreader.Readers{}, Vaults: db.Vaults().Repository(), Notes: db.Notes().Repository(),
+		Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: testsupport.GetMachine(),
 		Ledger: indexing.NewLedger(),
 	})
 
@@ -174,7 +174,7 @@ func TestABookThatWentPreservesTheIndex(t *testing.T) {
 	})
 	const book = "library/A Book.epub"
 	vaulttest.WriteBook(t, v.Path, book)
-	if err := db.Sources().SaveExtraction(t.Context(), v.ID, domain.SourceChunks{
+	if err := db.Chunks().Sources().SaveExtraction(t.Context(), v.ID, domain.SourceChunks{
 		Source: domain.Source{
 			FileStat:    domain.FileStat{Path: book, Kind: domain.KindFile, Size: 1, ModTime: time.Unix(0, 1)},
 			ContentHash: "a-hash",
@@ -198,7 +198,7 @@ func TestABookThatWentPreservesTheIndex(t *testing.T) {
 	if found := findResults(t, db, v, "reversible"); len(found) != 0 {
 		t.Errorf("the index answers with %d passages of a book the vault does not hold", len(found))
 	}
-	target, err := db.Sources().GetSourcesUnder(t.Context(), v.ID, "library")
+	target, err := db.Chunks().Sources().GetSourcesUnder(t.Context(), v.ID, "library")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,8 +271,8 @@ func TestOneUnreadableFileDoesNotCostTheRest(t *testing.T) {
 	}
 
 	refresh := indexing.NewRefreshFrom(indexing.RefreshDeps{
-		Readers: unreadableReaders{VaultReaders: vaultreader.Readers{}, unreadablePath: "Locked.md"}, Vaults: db.Vaults(), Notes: db.Notes(),
-		Queries: db.Sources(), Sources: db.Sources(), Now: testsupport.GetMachine(),
+		Readers: unreadableReaders{VaultReaders: vaultreader.Readers{}, unreadablePath: "Locked.md"}, Vaults: db.Vaults().Repository(), Notes: db.Notes().Repository(),
+		Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: testsupport.GetMachine(),
 		Ledger: indexing.NewLedger(),
 	})
 
@@ -309,7 +309,7 @@ func TestARefreshWritesInGroups(t *testing.T) {
 	content := &countingNotes{}
 	refresh := indexing.NewRefreshFrom(indexing.RefreshDeps{
 		Readers: vaultreader.Readers{}, Vaults: &vaultRows{}, Notes: content,
-		Queries: db.Sources(), Sources: db.Sources(), Now: testsupport.GetMachine(),
+		Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: testsupport.GetMachine(),
 		Ledger: indexing.NewLedger(),
 	})
 
@@ -356,8 +356,8 @@ func TestANoteThatVanishesMidReadKeepsItsRow(t *testing.T) {
 	})
 
 	refresh := indexing.NewRefreshFrom(indexing.RefreshDeps{
-		Readers: vanishingReaders{VaultReaders: vaultreader.Readers{}, vanishedVal: "Note.md"}, Vaults: db.Vaults(), Notes: db.Notes(),
-		Queries: db.Sources(), Sources: db.Sources(), Now: testsupport.GetMachine(),
+		Readers: vanishingReaders{VaultReaders: vaultreader.Readers{}, vanishedVal: "Note.md"}, Vaults: db.Vaults().Repository(), Notes: db.Notes().Repository(),
+		Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: testsupport.GetMachine(),
 		Ledger: indexing.NewLedger(),
 	})
 
@@ -405,12 +405,12 @@ func newCountingRefresh(t *testing.T, notes map[string]string) countingRefresh {
 	if _, err := scanner(vaultreader.Readers{}, db).Execute(t.Context(), v); err != nil {
 		t.Fatal(err)
 	}
-	saves := &savesCounted{NoteRepository: db.Notes()}
+	saves := &savesCounted{NoteRepository: db.Notes().Repository()}
 	// The clock stops once the files are settled, so a file a test writes afterwards stays recent
 	// however long the test takes.
 	refresh := indexing.NewRefreshFrom(indexing.RefreshDeps{
-		Readers: vaultreader.Readers{}, Vaults: db.Vaults(), Notes: saves,
-		Queries: db.Sources(), Sources: db.Sources(), Now: testsupport.NewClockAt(testsupport.GetMachine().Now()),
+		Readers: vaultreader.Readers{}, Vaults: db.Vaults().Repository(), Notes: saves,
+		Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: testsupport.NewClockAt(testsupport.GetMachine().Now()),
 		Ledger: indexing.NewLedger(),
 	})
 
@@ -520,11 +520,11 @@ func TestARecentNoteTheLedgerDoesNotHoldIsSaved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	saves := &savesCounted{NoteRepository: db.Notes()}
+	saves := &savesCounted{NoteRepository: db.Notes().Repository()}
 	// The clock is set to the modification time, so the note is recent however long the scan took.
 	refresh := indexing.NewRefreshFrom(indexing.RefreshDeps{
-		Readers: vaultreader.Readers{}, Vaults: db.Vaults(), Notes: saves,
-		Queries: db.Sources(), Sources: db.Sources(), Now: testsupport.NewClockAt(stat.ModTime()),
+		Readers: vaultreader.Readers{}, Vaults: db.Vaults().Repository(), Notes: saves,
+		Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: testsupport.NewClockAt(stat.ModTime()),
 		Ledger: indexing.NewLedger(),
 	})
 
@@ -622,8 +622,8 @@ func TestRefresh_LongSaveRunKeepsOnlyRecentLedgerWindow(t *testing.T) {
 	start := testsupport.GetEpoch()
 	ticking := tickingClock{start: start, tick: &tick}
 	refresh := indexing.NewRefreshFrom(indexing.RefreshDeps{
-		Readers: vaultreader.Readers{}, Vaults: db.Vaults(), Notes: db.Notes(),
-		Queries: db.Sources(), Sources: db.Sources(), Now: ticking,
+		Readers: vaultreader.Readers{}, Vaults: db.Vaults().Repository(), Notes: db.Notes().Repository(),
+		Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: ticking,
 		Ledger: indexing.NewLedger(),
 	})
 
@@ -643,8 +643,8 @@ func TestRefresh_LongSaveRunKeepsOnlyRecentLedgerWindow(t *testing.T) {
 	}
 	tick.Add(int64(2 * indexing.TimestampGranularity))
 	other := indexing.NewRefreshFrom(indexing.RefreshDeps{
-		Readers: vaultreader.Readers{}, Vaults: db.Vaults(), Notes: db.Notes(),
-		Queries: db.Sources(), Sources: db.Sources(), Now: ticking,
+		Readers: vaultreader.Readers{}, Vaults: db.Vaults().Repository(), Notes: db.Notes().Repository(),
+		Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: ticking,
 		Ledger: indexing.NewLedger(),
 	})
 

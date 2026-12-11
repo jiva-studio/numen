@@ -25,7 +25,7 @@ func TestANoteWhoseFileReturnsNothingIsANote(t *testing.T) {
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "notes/entropy.md", "Entropy")
 
-	target, err := db.NoteQueries().GetTypes(t.Context(), getFirstVault().ID, []string{"notes/entropy.md"})
+	target, err := db.Notes().Queries().GetTypes(t.Context(), getFirstVault().ID, []string{"notes/entropy.md"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestTheNotesOfATypeInOneVaultAreNotAnotherVaultsNotes(t *testing.T) {
 		{getFirstVault(), "sheets/animal.md"},
 		{getSecond(), "patterns/quasar.md"},
 	} {
-		found, err := db.NoteQueries().ListPathsOfType(t.Context(), target.vault.ID, formType)
+		found, err := db.Notes().Queries().ListPathsOfType(t.Context(), target.vault.ID, formType)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -71,7 +71,7 @@ func TestTheTypeOfEveryEntryOfAFolderIsOneQuestion(t *testing.T) {
 	saveTypedNote(t, db, getFirstVault(), "mixed/reading.md", "Reading", domain.TypeNote)
 	saveTypedNote(t, db, getSecond(), "mixed/quasars.md", "Quasars", sampleType)
 
-	target, err := db.NoteQueries().GetTypes(t.Context(), getFirstVault().ID, []string{
+	target, err := db.Notes().Queries().GetTypes(t.Context(), getFirstVault().ID, []string{
 		"mixed/mammals.md", "mixed/animal.md", "mixed/reading.md",
 		"mixed/quasars.md", "mixed/llama.jpg",
 	})
@@ -104,7 +104,7 @@ func TestSavingANoteAgainWritesTheTypeItNowCarries(t *testing.T) {
 	saveTypedNote(t, db, getFirstVault(), "mixed/mammals.md", "Mammals", domain.TypeNote)
 	saveTypedNote(t, db, getFirstVault(), "mixed/mammals.md", "Mammals", sampleType)
 
-	target, err := db.NoteQueries().GetTypes(t.Context(), getFirstVault().ID, []string{"mixed/mammals.md"})
+	target, err := db.Notes().Queries().GetTypes(t.Context(), getFirstVault().ID, []string{"mixed/mammals.md"})
 	if err != nil {
 		t.Fatal(err)
 	}

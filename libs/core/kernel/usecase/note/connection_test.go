@@ -24,13 +24,13 @@ const (
 )
 
 func (c changeFixture) addresses() edit.NameQueries {
-	return c.db.NoteQueries()
+	return c.db.Notes().Queries()
 }
 
 func (c changeFixture) connectionDeps(writers note.NoteWriter) note.ConnectionDeps {
 	return note.ConnectionDeps{
 		Readers: vaultreader.Readers{}, Writers: writers, Index: c.index, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
-		Links: c.db.NoteQueries(), Names: c.addresses(),
+		Links: c.db.Notes().Queries(), Names: c.addresses(),
 	}
 }
 
@@ -56,7 +56,7 @@ func (c changeFixture) join() note.Join {
 
 func (c changeFixture) connection(t *testing.T, a, b string) domain.Connection {
 	t.Helper()
-	got, err := query.NewGetConnection(c.db.NoteQueries()).Execute(t.Context(), c.vault, a, b, "")
+	got, err := query.NewGetConnection(c.db.Notes().Queries()).Execute(t.Context(), c.vault, a, b, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestSavingAConnectionKeepsTheTypeAndTheReasonItIsGiven(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := query.NewGetConnection(c.db.NoteQueries()).Execute(t.Context(), c.vault, "Heat.md", "Entropy.md", "requires")
+	got, err := query.NewGetConnection(c.db.Notes().Queries()).Execute(t.Context(), c.vault, "Heat.md", "Entropy.md", "requires")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -502,7 +502,7 @@ func TestBacklinksCarryTheirRoleAndTheRoleFromTheNoteAskedAbout(t *testing.T) {
 		"Idea.md": "---\ntitle: Idea\nlinks:\n  - to: \"[[Area]]\"\n    role: parent\n    marker: arrow\n---\n# Idea\n",
 	})
 
-	got, err := query.NewListBacklinks(c.db.NoteQueries()).Execute(t.Context(), c.vault, "Area.md")
+	got, err := query.NewListBacklinks(c.db.Notes().Queries()).Execute(t.Context(), c.vault, "Area.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -523,7 +523,7 @@ func TestRelatedNotesCarryTheMarkerOfEachRecord(t *testing.T) {
 		"Entropy.md": "---\ntitle: Entropy\nlinks:\n  - to: Heat\n    role: jump\n---\n# Entropy\n",
 	})
 
-	graphs, err := query.NewListRelatedNotes(db.NoteQueryReads(), db.NoteQueries()).Execute(t.Context(), v, []string{"Heat.md"}, 1)
+	graphs, err := query.NewListRelatedNotes(db.Notes().QueryReads(), db.Notes().Queries()).Execute(t.Context(), v, []string{"Heat.md"}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

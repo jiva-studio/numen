@@ -137,7 +137,7 @@ func TestAVaultWhoseFolderIsMissingIsNotMadeSearchable(t *testing.T) {
 
 func unembeddedTo(t *testing.T, db *container.Index, v domain.Vault, model sourcefake.Embedder) int {
 	t.Helper()
-	unembedded, _, err := db.Sources().GetUnembeddedChunks(t.Context(), v.ID, model.Describe().Recipe(), "", 1000)
+	unembedded, _, err := db.Chunks().Sources().GetUnembeddedChunks(t.Context(), v.ID, model.Describe().Recipe(), "", 1000)
 	if err != nil {
 		t.Fatal(err)
 	}

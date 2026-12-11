@@ -10,7 +10,7 @@ import (
 
 func (c changeFixture) saveVersion(t *testing.T, path, key string) {
 	t.Helper()
-	err := c.db.TextVersions().SaveVersion(t.Context(), c.vault.ID, domain.TextVersion{
+	err := c.db.Vaults().TextVersions().SaveVersion(t.Context(), c.vault.ID, domain.TextVersion{
 		Path: path, PluginID: "org.example.transcriber", Key: key, Kind: "transcript", File: key + ".jsonl",
 		InputHash: "in", TextHash: "out", CreateTime: time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC),
 	})
@@ -21,7 +21,7 @@ func (c changeFixture) saveVersion(t *testing.T, path, key string) {
 
 func (c changeFixture) getVersionKeys(t *testing.T, path string) []string {
 	t.Helper()
-	found, err := c.db.TextVersions().GetVersions(t.Context(), c.vault.ID, path)
+	found, err := c.db.Vaults().TextVersions().GetVersions(t.Context(), c.vault.ID, path)
 	if err != nil {
 		t.Fatal(err)
 	}

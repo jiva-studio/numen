@@ -13,9 +13,9 @@ import (
 func NewSearch(c vaultwiring.TextSearch, db *vaultwiring.Index, asking searchsourceport.Source, status searchusecase.SourceStatus) searchusecase.Search {
 	var participants []searchusecase.Participant
 	if asking != nil {
-		participants = []searchusecase.Participant{searchusecase.NewSource(asking, db.ChunkSearch())}
+		participants = []searchusecase.Participant{searchusecase.NewSource(asking, db.Chunks().Search())}
 	}
-	return NewSearchOver(c, db.ChunkSearch(), participants, status)
+	return NewSearchOver(c, db.Chunks().Search(), participants, status)
 }
 
 func NewSearchOver(c vaultwiring.TextSearch, queries searchusecase.LexicalQueries, sources []searchusecase.Participant, status searchusecase.SourceStatus) searchusecase.Search {
@@ -27,7 +27,7 @@ func NewSearchOver(c vaultwiring.TextSearch, queries searchusecase.LexicalQuerie
 }
 
 func NewFloorPolicy(db *vaultwiring.Index, hint searchusecase.FloorHint, errorHandler func(error)) searchusecase.FloorPolicy {
-	return searchusecase.NewFloorPolicy(db.SearchFloors(), hint, errorHandler)
+	return searchusecase.NewFloorPolicy(db.Vaults().SearchFloors(), hint, errorHandler)
 }
 
 // GetSourceStatus reports on the task list of a window a search source that fails as a search by words only, until
@@ -40,8 +40,8 @@ func BuildPluginSearch(c vaultwiring.TextSearch, db *vaultwiring.Index, source v
 	policy := NewFloorPolicy(db, source.FloorHint, tasks.ReportFloorError)
 	return hostsearch.Search{
 		PluginSearch: searchusecase.NewPluginSearch(searchusecase.PluginSearchDeps{
-			Samples: db.SearchFloors(), Nearest: searchusecase.NewGetBestSimilarity(db.ChunkSearch()),
-			Places: searchusecase.NewFindNearest(db.ChunkSearch()), Progress: db.ChunkVectors(),
+			Samples: db.Vaults().SearchFloors(), Nearest: searchusecase.NewGetBestSimilarity(db.Chunks().Search()),
+			Places: searchusecase.NewFindNearest(db.Chunks().Search()), Progress: db.Chunks().Vectors(),
 			Stats: stats, Policy: policy, Source: source.SearchSource, EmbedQueries: newEmbedQueries(source.Queries),
 		}),
 		TextSearch: searchusecase.NewSearchText(NewSearch(c, db, source.SearchSource, GetSourceStatus(tasks))),

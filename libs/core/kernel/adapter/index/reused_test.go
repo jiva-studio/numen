@@ -29,7 +29,7 @@ func embedFromKeptVectors(t *testing.T, db *DB, vault domain.Vault) int {
 	t.Helper()
 	ctx := t.Context()
 
-	unembedded, err := db.ChunkVectors().GetUnembeddedChunks(ctx, vault.ID, testRecipe, chunk.Cursor{}, 1000)
+	unembedded, err := db.Chunks().Vectors().GetUnembeddedChunks(ctx, vault.ID, testRecipe, chunk.Cursor{}, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func embedFromKeptVectors(t *testing.T, db *DB, vault domain.Vault) int {
 	for _, p := range unembedded {
 		hashes = append(hashes, hashOf(t, db, p.Chunk))
 	}
-	retained, err := db.ChunkVectors().GetKeptVectors(ctx, testRecipe, hashes)
+	retained, err := db.Chunks().Vectors().GetKeptVectors(ctx, testRecipe, hashes)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func embedFromKeptVectors(t *testing.T, db *DB, vault domain.Vault) int {
 			Value: value, Coarse: vector.QuantizeCoarse(vector.ReadDimensions(value)),
 		})
 	}
-	if err := db.Chunks().SaveVectors(ctx, vectors); err != nil {
+	if err := db.Chunks().Repository().SaveVectors(ctx, vectors); err != nil {
 		t.Fatal(err)
 	}
 	return len(vectors)
@@ -91,7 +91,7 @@ func TestCoarsePass_ReachesChunkWithReusedVectorText(t *testing.T) {
 				t.Helper()
 				book(t, db, getFirstVault(), "library/tale.epub", 0x0f)
 				cutBook(t, db, getFirstVault(), "copies/tale.epub")
-				if err := db.Chunks().RemoveSources(t.Context(), getFirstVault().ID, "book", []string{"library/tale.epub"}); err != nil {
+				if err := db.Chunks().Repository().RemoveSources(t.Context(), getFirstVault().ID, "book", []string{"library/tale.epub"}); err != nil {
 					t.Fatal(err)
 				}
 				return getFirstVault(), "copies/tale.epub"
@@ -102,7 +102,7 @@ func TestCoarsePass_ReachesChunkWithReusedVectorText(t *testing.T) {
 			placed: func(t *testing.T, db *DB) (domain.Vault, string) {
 				t.Helper()
 				book(t, db, getFirstVault(), "library/tale.epub", 0x0f)
-				if err := db.Chunks().RemoveSources(t.Context(), getFirstVault().ID, "book", []string{"library/tale.epub"}); err != nil {
+				if err := db.Chunks().Repository().RemoveSources(t.Context(), getFirstVault().ID, "book", []string{"library/tale.epub"}); err != nil {
 					t.Fatal(err)
 				}
 				cutBook(t, db, getFirstVault(), "library/tale.epub")
@@ -115,7 +115,7 @@ func TestCoarsePass_ReachesChunkWithReusedVectorText(t *testing.T) {
 			vault, path := tc.placed(t, db)
 
 			_, small := coarseRows(t, db, vault, path)
-			target, isDone, err := db.ChunkVectors().GetProgress(t.Context(), vault.ID, testRecipe)
+			target, isDone, err := db.Chunks().Vectors().GetProgress(t.Context(), vault.ID, testRecipe)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -166,7 +166,7 @@ func TestAVectorSavedBackAsItIsCachedPreservesItsRowUntouched(t *testing.T) {
 		`SELECT id FROM chunks WHERE parent_id IS NOT NULL ORDER BY id LIMIT 1`).Scan(&one); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Chunks().SaveVectors(ctx, []chunk.Vector{{
+	if err := db.Chunks().Repository().SaveVectors(ctx, []chunk.Vector{{
 		Chunk: one, Hash: hashOf(t, db, one), Recipe: testRecipe,
 		Value: getPreciseBytes(getVectorForSeed(0xf0)), Coarse: bits(0xf0),
 	}}); err != nil {

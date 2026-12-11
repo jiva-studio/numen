@@ -106,7 +106,7 @@ func openFileVault(t *testing.T) *fileVault {
 	db := openDB(t)
 	v := domain.Vault{ID: getFirstVault().ID, Name: "first", Path: t.TempDir()}
 	texts := &suppliedTexts{readers: vaultreader.Readers{}, texts: map[string]domain.VersionText{}}
-	sources := db.Sources()
+	sources := db.Chunks().Sources()
 	index := indexing.NewIndex(indexing.IndexDeps{
 		Readers: vaultreader.Readers{}, Sources: sources, Records: sources, Backlog: sources, Lookup: sources, Texts: texts,
 	})
@@ -241,7 +241,7 @@ func TestAChangeAMoveAndARemovalOfAFileWithNoTextAreInTheFeed(t *testing.T) {
 	if err := os.Rename(filepath.Join(f.v.Path, "pictures/back.png"), filepath.Join(f.v.Path, "covers/back.png")); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.db.Sources().MoveSources(t.Context(), f.v.ID, "pictures/back.png", "covers/back.png"); err != nil {
+	if err := f.db.Chunks().Sources().MoveSources(t.Context(), f.v.ID, "pictures/back.png", "covers/back.png"); err != nil {
 		t.Fatal(err)
 	}
 	f.run(t)

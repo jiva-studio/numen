@@ -23,7 +23,7 @@ func openRepository(t *testing.T) *opentabs.Repository {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, db)
-	return index.NewOpenTabs(db)
+	return db.Vaults().OpenTabs()
 }
 
 func TestReadOpenTabsReturnsNoneForANewVault(t *testing.T) {

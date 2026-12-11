@@ -55,7 +55,7 @@ func getNotesOnly() []domain.SourceKind { return []domain.SourceKind{domain.Kind
 
 func searchNotes(t *testing.T, db *scanIndex, v domain.Vault, query string) []string {
 	t.Helper()
-	found, err := db.ChunkSearch().FindLexical(t.Context(), v.ID, source.LexicalQuery{Text: query, Kinds: getNotesOnly(), Limit: 20})
+	found, err := db.Chunks().Search().FindLexical(t.Context(), v.ID, source.LexicalQuery{Text: query, Kinds: getNotesOnly(), Limit: 20})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func searchNotes(t *testing.T, db *scanIndex, v domain.Vault, query string) []st
 }
 
 func scanner(readers vaultport.VaultReaders, db *scanIndex) indexing.Scan {
-	scan := indexing.NewScan(vaultreader.IdentifiedReaders{Readers: readers}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
+	scan := indexing.NewScan(vaultreader.IdentifiedReaders{Readers: readers}, db.Vaults().Repository(), db.Notes().Repository(), db.Notes().Queries(), db.Maintenance(), db.Chunks().Sources())
 	scan.Walks = &db.walks
 	return scan
 }
@@ -91,7 +91,7 @@ func TestScanIndexesEveryNoteOnce(t *testing.T) {
 		t.Errorf("first scan: %+v", res)
 	}
 
-	summary, err := db.NoteQueries().GetSummary(ctx, v.ID)
+	summary, err := db.Notes().Queries().GetSummary(ctx, v.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestAScanSeesBooksAdjacentNotes(t *testing.T) {
 		t.Errorf("scan of a vault with a book in it: %+v", res)
 	}
 
-	summary, err := db.NoteQueries().GetSummary(ctx, v.ID)
+	summary, err := db.Notes().Queries().GetSummary(ctx, v.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -417,7 +417,7 @@ func TestFingerprintsAndSummaryNeverCrossVaults(t *testing.T) {
 		t.Errorf("the second vault indexed %d notes, want 2 — a shared path was taken for already known", result.Indexed)
 	}
 
-	stats, summaries := db.NoteQueries(), db.NoteQueries()
+	stats, summaries := db.Notes().Queries(), db.Notes().Queries()
 
 	recognized, err := stats.GetFileStats(ctx, first.ID)
 	if err != nil {
@@ -591,7 +591,7 @@ func TestAVanishedFileKeepsWhatTheIndexAlreadyHad(t *testing.T) {
 		t.Errorf("removed %d notes, want 0", res.Removed)
 	}
 
-	recognized, err := db.NoteQueries().GetFileStats(ctx, v.ID)
+	recognized, err := db.Notes().Queries().GetFileStats(ctx, v.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -639,7 +639,7 @@ func TestNewestNotesAreIndexedFirst(t *testing.T) {
 	// Checks the order in which notes reach the index: the index contents
 	// part-way through are whole groups, which does not show the order.
 	content := &groupedWrites{}
-	scan := indexing.NewScan(vaultreader.IdentifiedReaders{Readers: readers}, db.Vaults(), content, db.NoteQueries(), db.Maintenance(), db.Sources())
+	scan := indexing.NewScan(vaultreader.IdentifiedReaders{Readers: readers}, db.Vaults().Repository(), content, db.Notes().Queries(), db.Maintenance(), db.Chunks().Sources())
 	scan.Walks = &db.walks
 	if _, err := scan.Execute(ctx, v); err != nil {
 		t.Fatal(err)
@@ -672,7 +672,7 @@ func TestScanStopsWhenCanceled(t *testing.T) {
 		t.Errorf("a canceled scan walked %d files, want the 500 it had reached", res.Notes)
 	}
 
-	recognized, err := db.NoteQueries().GetFileStats(t.Context(), v.ID)
+	recognized, err := db.Notes().Queries().GetFileStats(t.Context(), v.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

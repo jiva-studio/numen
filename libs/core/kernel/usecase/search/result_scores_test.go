@@ -30,7 +30,7 @@ func findResult(t *testing.T, found []domain.SearchResult, path string) domain.S
 func (c corpus) addVault(t *testing.T, notes map[string]string) domain.Vault {
 	t.Helper()
 	v := vaulttest.NewVault(t, notes)
-	scan := indexing.NewScan(vaultreader.Readers{}, c.db.Vaults(), c.db.Notes(), c.db.NoteQueries(), c.db.Maintenance(), nil)
+	scan := indexing.NewScan(vaultreader.Readers{}, c.db.Vaults().Repository(), c.db.Notes().Repository(), c.db.Notes().Queries(), c.db.Maintenance(), nil)
 	if _, err := scan.Execute(t.Context(), v); err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func (c corpus) addVault(t *testing.T, notes map[string]string) domain.Vault {
 
 func (c corpus) vectorizePath(t *testing.T, v domain.Vault, path string, direction func(record chunk.Record) []float32) {
 	t.Helper()
-	unembedded, err := c.db.ChunkVectors().GetUnembeddedChunks(t.Context(), v.ID, getModel().Recipe(), chunk.Cursor{}, 1000)
+	unembedded, err := c.db.Chunks().Vectors().GetUnembeddedChunks(t.Context(), v.ID, getModel().Recipe(), chunk.Cursor{}, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func (c corpus) vectorizePath(t *testing.T, v domain.Vault, path string, directi
 	if len(vectors) == 0 {
 		t.Fatalf("no small chunk of %s to embed", path)
 	}
-	if err := c.db.Chunks().SaveVectors(t.Context(), vectors); err != nil {
+	if err := c.db.Chunks().Repository().SaveVectors(t.Context(), vectors); err != nil {
 		t.Fatal(err)
 	}
 }

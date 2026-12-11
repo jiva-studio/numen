@@ -42,7 +42,7 @@ func newVersionScene(t *testing.T, notes map[string]string) *versionScene {
 	return &versionScene{
 		db: db, v: vaulttest.NewVault(t, notes), folders: folders,
 		orphans: textversion.NewTrashVersions(
-			version.NewIndexVersions(db.TextVersions()), folders, vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()},
+			version.NewIndexVersions(db.Vaults().TextVersions()), folders, vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()},
 		),
 	}
 }
@@ -57,7 +57,7 @@ func (s *versionScene) putVersion(t *testing.T, path, pluginID, key string) doma
 		Path: path, PluginID: pluginID, Key: key, Kind: domain.TextKind(key), File: file,
 		InputHash: "input", TextHash: "text", CreateTime: time.Date(2026, 4, 2, 10, 0, 0, 0, time.UTC),
 	}
-	if err := s.db.TextVersions().SaveVersion(t.Context(), s.v.ID, textVersion); err != nil {
+	if err := s.db.Vaults().TextVersions().SaveVersion(t.Context(), s.v.ID, textVersion); err != nil {
 		t.Fatal(err)
 	}
 	return textVersion
@@ -65,7 +65,7 @@ func (s *versionScene) putVersion(t *testing.T, path, pluginID, key string) doma
 
 func (s *versionScene) getVersions(t *testing.T, path string) []domain.TextVersion {
 	t.Helper()
-	found, err := s.db.TextVersions().GetVersions(t.Context(), s.v.ID, path)
+	found, err := s.db.Vaults().TextVersions().GetVersions(t.Context(), s.v.ID, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,8 +92,8 @@ func (s *versionScene) scan(t *testing.T) {
 func (s *versionScene) refresh(t *testing.T, paths ...string) {
 	t.Helper()
 	refresh := indexing.NewRefreshFrom(indexing.RefreshDeps{
-		Readers: vaultreader.Readers{}, Vaults: s.db.Vaults(), Notes: s.db.Notes(),
-		Queries: s.db.Sources(), Sources: s.db.Sources(), Now: testsupport.GetMachine(),
+		Readers: vaultreader.Readers{}, Vaults: s.db.Vaults().Repository(), Notes: s.db.Notes().Repository(),
+		Queries: s.db.Chunks().Sources(), Sources: s.db.Chunks().Sources(), Now: testsupport.GetMachine(),
 		Ledger: indexing.NewLedger(), Versions: s.orphans,
 	})
 	if _, err := refresh.Execute(t.Context(), s.v, paths); err != nil {
@@ -105,7 +105,7 @@ func (s *versionScene) indexTexts(t *testing.T) {
 	t.Helper()
 	readers := vaultreader.Readers{}
 	texts := indexing.NewIndex(indexing.IndexDeps{
-		Readers: readers, Sources: s.db.Sources(), Records: s.db.Sources(), Backlog: s.db.Sources(), Lookup: s.db.Sources(),
+		Readers: readers, Sources: s.db.Chunks().Sources(), Records: s.db.Chunks().Sources(), Backlog: s.db.Chunks().Sources(), Lookup: s.db.Chunks().Sources(),
 		Texts: testsupport.Texts{Readers: readers}, Versions: s.orphans,
 	})
 	if _, err := texts.Execute(t.Context(), s.v); err != nil {
@@ -245,7 +245,7 @@ func TestTheSweepRemovesTheTextVersionsOfPathsMissingFromTheIndex(t *testing.T) 
 	unrecorded := s.putVersion(t, "Scans/new.pdf", readerPlugin, "recognition")
 	trashed := s.putVersion(t, ".trash/Links/Old.md", importerPlugin, "old")
 
-	sweep := indexing.NewSweepVersions(vaultreader.Readers{}, s.db.Sources(), s.orphans, ".trash")
+	sweep := indexing.NewSweepVersions(vaultreader.Readers{}, s.db.Chunks().Sources(), s.orphans, ".trash")
 	if err := sweep.Execute(t.Context(), s.v); err != nil {
 		t.Fatal(err)
 	}

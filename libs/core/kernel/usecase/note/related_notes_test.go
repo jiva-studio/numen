@@ -22,7 +22,7 @@ func relationsOf(n domain.NoteGraph) []string {
 func relatedNotesOf(t *testing.T, files map[string]string, path string) domain.NoteGraph {
 	t.Helper()
 	db, v := newIndexedVault(t, files)
-	graphs, err := query.NewListRelatedNotes(db.NoteQueryReads(), db.NoteQueries()).
+	graphs, err := query.NewListRelatedNotes(db.Notes().QueryReads(), db.Notes().Queries()).
 		Execute(t.Context(), v, []string{path}, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -312,7 +312,7 @@ func TestRelatedNotesStayInsideTheirVault(t *testing.T) {
 		shared: "---\ntitle: Entropy elsewhere\nid: 01M02ACGM0FYMSXNDP29C90JN2\n---\n\n# Entropy elsewhere\n",
 	}))
 
-	graphs, err := query.NewListRelatedNotes(db.NoteQueryReads(), db.NoteQueries()).
+	graphs, err := query.NewListRelatedNotes(db.Notes().QueryReads(), db.Notes().Queries()).
 		Execute(t.Context(), here, []string{"Area.md"}, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -385,7 +385,7 @@ func TestAVaultOpensOnItsFirstNote(t *testing.T) {
 		"Idea.md": "---\ntitle: Idea\n---\n\n# Idea\n",
 	})
 
-	opening, found, err := db.NoteQueries().GetOpeningNote(t.Context(), v.ID)
+	opening, found, err := db.Notes().Queries().GetOpeningNote(t.Context(), v.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -396,7 +396,7 @@ func TestAVaultOpensOnItsFirstNote(t *testing.T) {
 		t.Errorf("opening = %+v", opening)
 	}
 
-	again, _, err := db.NoteQueries().GetOpeningNote(t.Context(), v.ID)
+	again, _, err := db.Notes().Queries().GetOpeningNote(t.Context(), v.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -409,7 +409,7 @@ func TestAnEmptyVaultOpensOnNothing(t *testing.T) {
 	t.Parallel()
 	db, v := newIndexedVault(t, map[string]string{})
 
-	_, found, err := db.NoteQueries().GetOpeningNote(t.Context(), v.ID)
+	_, found, err := db.Notes().Queries().GetOpeningNote(t.Context(), v.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

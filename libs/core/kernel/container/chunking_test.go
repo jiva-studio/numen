@@ -64,7 +64,7 @@ func TestANoteIsSplitAtTheSettingsSizes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Vaults().Register(t.Context(), v.ID); err != nil {
+	if err := db.Vaults().Repository().Register(t.Context(), v.ID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -74,11 +74,11 @@ func TestANoteIsSplitAtTheSettingsSizes(t *testing.T) {
 		Title:    "Cut",
 		Body:     body,
 	}
-	if err := db.Notes().Save(t.Context(), v.ID, target.CutNotes().Execute([]domain.Note{n})); err != nil {
+	if err := db.Notes().Repository().Save(t.Context(), v.ID, target.CutNotes().Execute([]domain.Note{n})); err != nil {
 		t.Fatal(err)
 	}
 
-	unembedded, _, err := db.Sources().GetUnembeddedChunks(t.Context(), v.ID, wide{384}.Describe().Recipe(), "", 1000)
+	unembedded, _, err := db.Chunks().Sources().GetUnembeddedChunks(t.Context(), v.ID, wide{384}.Describe().Recipe(), "", 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestMakingAVaultSearchableFitsTheVectorIndex(t *testing.T) {
 	if _, err := container.ReadWholeVault(target, t.Context(), db, sourcefake.Wrap(wide{0}), v); err != nil {
 		t.Fatalf("a source that has not described itself gave %v", err)
 	}
-	if err := db.VectorIndex().FitVectors(t.Context(), 0, wide{0}.Describe().Recipe()); err == nil || !strings.Contains(err.Error(), "not a vector") {
+	if err := db.Chunks().VectorIndex().FitVectors(t.Context(), 0, wide{0}.Describe().Recipe()); err == nil || !strings.Contains(err.Error(), "not a vector") {
 		t.Fatalf("the index fitted to no width gave %v", err)
 	}
 }

@@ -11,7 +11,7 @@ import (
 func TestGetNamedPathsAnswersEveryNoteFiledBelowAName(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"a/Heat.md": "# Heat\n", "b/Heat.md": "# Heat\n", "Cold.md": "# Cold\n"})
-	u := query.NewListNamedPaths(c.db.NoteQueries())
+	u := query.NewListNamedPaths(c.db.Notes().Queries())
 
 	got, err := u.Execute(t.Context(), c.vault, "Heat")
 	if err != nil {

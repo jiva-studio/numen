@@ -38,14 +38,14 @@ func TestWorker(t *testing.T) {
 		read := func(
 			ctx context.Context, source searchsourceport.Source, v domain.Vault, rebuild bool,
 		) (indexing.ReadWholeVault, error) {
-			if err := indexing.NewFitIndex(db.VectorIndex(), nil, rebuild).Execute(ctx, source); err != nil {
+			if err := indexing.NewFitIndex(db.Chunks().VectorIndex(), nil, rebuild).Execute(ctx, source); err != nil {
 				return indexing.ReadWholeVault{}, err
 			}
 			return createReadWholeVault(db, &walks, ledger, source, v, rebuild)
 		}
 		index := &indexing.WorkerIndex{
-			Vaults: db.Vaults(), Notes: db.Notes(), FileStats: db.NoteQueries(), Sources: db.Sources(),
-			Maintenance: db.Maintenance(), Progress: db.ChunkVectors(), Vectors: db.VectorIndex(), Closer: db,
+			Vaults: db.Vaults().Repository(), Notes: db.Notes().Repository(), FileStats: db.Notes().Queries(), Sources: db.Chunks().Sources(),
+			Maintenance: db.Maintenance(), Progress: db.Chunks().Vectors(), Vectors: db.Chunks().VectorIndex(), Closer: db,
 		}
 		return read, vaultreader.Readers{}, index
 	}, vaulttest.NewVault)
@@ -55,16 +55,16 @@ func createReadWholeVault(
 	db *index.DB, walks *indexing.Walks, ledger *indexing.Ledger, source searchsourceport.Source, v domain.Vault, rebuild bool,
 ) (indexing.ReadWholeVault, error) {
 	readers := vaultreader.Readers{}
-	scan := indexing.NewScan(readers, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
+	scan := indexing.NewScan(readers, db.Vaults().Repository(), db.Notes().Repository(), db.Notes().Queries(), db.Maintenance(), db.Chunks().Sources())
 	scan.Walks = walks
 	refresh := indexing.NewRefreshFrom(indexing.RefreshDeps{
-		Readers: readers, Vaults: db.Vaults(), Notes: db.Notes(), Queries: db.Sources(), Sources: db.Sources(),
+		Readers: readers, Vaults: db.Vaults().Repository(), Notes: db.Notes().Repository(), Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(),
 		Now: testsupport.GetMachine(), Ledger: ledger,
 	})
 	refresh.Force = true
 	cutter := chunking.NewCutNotes(0)
 	texts := indexing.NewHandlingIndex(indexing.NewIndex(indexing.IndexDeps{
-		Readers: readers, Sources: db.Sources(), Records: db.Sources(), Backlog: db.Sources(), Lookup: db.Sources(),
+		Readers: readers, Sources: db.Chunks().Sources(), Records: db.Chunks().Sources(), Backlog: db.Chunks().Sources(), Lookup: db.Chunks().Sources(),
 		Sizes: cutter.Sizes, Legibility: cutter.Legibility, ShouldRebuildIndex: rebuild,
 	}), nil, indexing.NewReadNoteAgain(refresh).Execute)
 	store, err := derivedfile.OpenDerived(v.Path, vaultconfig.Options{}, "core")
@@ -74,6 +74,6 @@ func createReadWholeVault(
 	if source == nil {
 		source = none.SearchSource{}
 	}
-	embed := embedchunks.NewEmbed(readers, db.Sources(), db.Sources(), store.NewIndexClaim("core/indexing"), nil, source)
+	embed := embedchunks.NewEmbed(readers, db.Chunks().Sources(), db.Chunks().Sources(), store.NewIndexClaim("core/indexing"), nil, source)
 	return indexing.NewReadWholeVault(scan.SetRebuild(rebuild), texts, embed.EmbedWithProgress), nil
 }

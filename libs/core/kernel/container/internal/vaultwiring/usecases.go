@@ -44,7 +44,7 @@ func OpenIndexAt(ctx context.Context, indexPath string, queryLog index.Option) (
 	if err != nil {
 		return nil, err
 	}
-	return &Index{DB: db, File: path, Ledger: indexing.NewLedger(), Versions: version.NewIndexVersions(db.TextVersions())}, nil
+	return &Index{DB: db, File: path, Ledger: indexing.NewLedger(), Versions: version.NewIndexVersions(db.Vaults().TextVersions())}, nil
 }
 
 func WatchMoves(ctx context.Context, indexPath string, watcher vaultwatch.Watcher) (<-chan struct{}, error) {
@@ -62,14 +62,14 @@ type NoteViews struct {
 }
 
 func CreateNoteUseCases(c Parts, db *Index, index edit.IndexUpdater, views NoteViews) NoteUseCases {
-	names, links := db.NoteQueries(), db.NoteQueries()
-	indexed := db.Sources()
+	names, links := db.Notes().Queries(), db.Notes().Queries()
+	indexed := db.Chunks().Sources()
 
 	// One note.Move settles every note that traveled, whether a rename sent it
 	// or a move did.
 	moveDeps := note.MoveDeps{
 		Readers: c.Readers, Writers: c.Writers, Links: links, Names: names,
-		Sources: db.Sources(), Index: index, Now: c.Clock, Entropy: GetEntropy(),
+		Sources: db.Chunks().Sources(), Index: index, Now: c.Clock, Entropy: GetEntropy(),
 		Drawing: views.Moves, Sync: c.FollowSetting,
 	}
 	mover := note.NewMove(moveDeps)
@@ -108,7 +108,7 @@ func CreateNoteUseCases(c Parts, db *Index, index edit.IndexUpdater, views NoteV
 }
 
 func CreateQueryUseCases(db *Index) query.UseCases {
-	links := db.NoteQueries()
+	links := db.Notes().Queries()
 	return query.UseCases{
 		Refer: query.LinkQueries{
 			Links:        query.NewShowLinks(links),
@@ -129,15 +129,15 @@ func CreateVaultOpenerWith(c Parts,
 	db *Index, walking vaultport.VaultReaders, watcher indexing.VaultWatcher,
 ) *indexing.VaultOpener {
 	orphans := newOrphanVersions(c.Readers, c.Writers, db)
-	buffered := &indexnote.BufferedNoteRepository{NoteRepository: db.Notes()}
+	buffered := &indexnote.BufferedNoteRepository{NoteRepository: db.Notes().Repository()}
 	scan := createScan(vaultreader.IdentifiedReaders{Readers: walking, Options: c.Options}, db, c.ChunkPolicy, orphans)
 	return indexing.ConfigureVaultOpener(watcher, scan, buffered, CreateRefresh(c, db, buffered),
-		indexing.NewSweepVersions(c.Readers, db.Sources(), orphans, note.TrashDir), c.Writers)
+		indexing.NewSweepVersions(c.Readers, db.Chunks().Sources(), orphans, note.TrashDir), c.Writers)
 }
 
 func CreateRefresh(c Parts, db *Index, notes noteport.NoteRepository) indexing.Refresh {
 	return indexing.NewRefreshFrom(indexing.RefreshDeps{
-		Readers: c.Readers, Vaults: db.Vaults(), Notes: notes, Queries: db.Sources(), Sources: db.Sources(),
+		Readers: c.Readers, Vaults: db.Vaults().Repository(), Notes: notes, Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(),
 		Versions: newOrphanVersions(c.Readers, c.Writers, db), Now: c.Clock, Cut: CutNotes(c.ChunkPolicy), Ledger: db.Ledger,
 	})
 }

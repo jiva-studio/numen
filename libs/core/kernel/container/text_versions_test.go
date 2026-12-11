@@ -122,10 +122,10 @@ func TestRebuildingTheIndexKeepsTheTextVersions(t *testing.T) {
 	versions := cfg.openTextVersions(db)
 	_, s, _ := buildVaultSearch(cfg.Config, cfg.Execution, cfg.Preferences, cfg.Resources, versions)
 	readIntoIndex(t, s, db, v)
-	if _, err := db.VectorIndex().DeleteVectorsOfOtherRecipes(t.Context(), "recipe"); err != nil {
+	if _, err := db.Chunks().VectorIndex().DeleteVectorsOfOtherRecipes(t.Context(), "recipe"); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.VectorIndex().Shrink(t.Context()); err != nil {
+	if err := db.Chunks().VectorIndex().Shrink(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -156,7 +156,7 @@ func TestRenamingAFileKeepsItsTextVersions(t *testing.T) {
 	readIntoIndex(t, s, db, v)
 
 	const renamed = "talks/Heron talk.mp3"
-	move := note.NewMoveFile(note.NewMove(note.MoveDeps{Writers: vaultDeps.Writers, Links: db.NoteQueries(), Sources: db.Sources()}), db.Sources(), nil)
+	move := note.NewMoveFile(note.NewMove(note.MoveDeps{Writers: vaultDeps.Writers, Links: db.Notes().Queries(), Sources: db.Chunks().Sources()}), db.Chunks().Sources(), nil)
 	if _, _, err := move.Execute(t.Context(), v, talkPath, renamed); err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +205,7 @@ func newTalkIndex(t *testing.T) talkIndex {
 
 func refreshPaths(t *testing.T, vaultDeps vaultwiring.Parts, db *Index, v domain.Vault, paths ...string) {
 	t.Helper()
-	if _, err := vaultwiring.CreateRefresh(vaultDeps, db, db.Notes()).Execute(t.Context(), v, paths); err != nil {
+	if _, err := vaultwiring.CreateRefresh(vaultDeps, db, db.Notes().Repository()).Execute(t.Context(), v, paths); err != nil {
 		t.Fatal(err)
 	}
 }

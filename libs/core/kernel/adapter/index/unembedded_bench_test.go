@@ -40,11 +40,11 @@ func openUnembeddedDB(tb testing.TB, sources, per int) *DB {
 		tb.Fatal(err)
 	}
 	testsupport.CloseAfter(tb, db)
-	if err := db.Vaults().Register(ctx, getBenchVault().ID); err != nil {
+	if err := db.Vaults().Repository().Register(ctx, getBenchVault().ID); err != nil {
 		tb.Fatal(err)
 	}
 
-	chunks := db.Chunks()
+	chunks := db.Chunks().Repository()
 	for s := range sources {
 		path := fmt.Sprintf("library/book-%04d.epub", s)
 		if err := chunks.SaveSource(ctx, getBenchVault().ID, chunk.Source{
@@ -80,7 +80,7 @@ func BenchmarkUnembedded(b *testing.B) {
 	ctx := b.Context()
 	recipe := getBenchModel().Recipe()
 	rows := queriesOf(db)
-	store := db.Sources()
+	store := db.Chunks().Sources()
 
 	b.Run("Rows", func(b *testing.B) {
 		for b.Loop() {
@@ -105,7 +105,7 @@ func BenchmarkSaveVectors(b *testing.B) {
 	db := openUnembeddedDB(b, 2, 100)
 	ctx := b.Context()
 
-	found, err := db.ChunkVectors().GetUnembeddedChunks(ctx, getBenchVault().ID, getBenchModel().Recipe(), chunk.Cursor{}, chunksPerPage)
+	found, err := db.Chunks().Vectors().GetUnembeddedChunks(ctx, getBenchVault().ID, getBenchModel().Recipe(), chunk.Cursor{}, chunksPerPage)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func BenchmarkSaveVectors(b *testing.B) {
 	}
 
 	b.Run("Rows", func(b *testing.B) {
-		write := db.Chunks()
+		write := db.Chunks().Repository()
 		for b.Loop() {
 			if err := write.SaveVectors(ctx, numbered); err != nil {
 				b.Fatal(err)
@@ -137,7 +137,7 @@ func BenchmarkSaveVectors(b *testing.B) {
 		}
 	})
 	b.Run("Named", func(b *testing.B) {
-		write := db.Sources()
+		write := db.Chunks().Sources()
 		for b.Loop() {
 			if err := write.SaveVectors(ctx, named); err != nil {
 				b.Fatal(err)

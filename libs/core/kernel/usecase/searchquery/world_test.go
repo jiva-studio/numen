@@ -59,7 +59,7 @@ func newWorldAt(t *testing.T, files map[string]string, modified map[string]time.
 			t.Fatal(err)
 		}
 	}
-	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults().Repository(), db.Notes().Repository(), db.Notes().Queries(), db.Maintenance(), db.Chunks().Sources())
 	if _, err := scan.Execute(t.Context(), v); err != nil {
 		t.Fatal(err)
 	}
@@ -108,14 +108,14 @@ func (w world) cutRanges(t *testing.T, filePath string, ranges ...[2]int) {
 
 func (w world) replace(t *testing.T, filePath string, chunks []chunk.Chunk) {
 	t.Helper()
-	if err := w.db.Chunks().ReplaceChunks(t.Context(), w.v.ID, "note", filePath, chunks); err != nil {
+	if err := w.db.Chunks().Repository().ReplaceChunks(t.Context(), w.v.ID, "note", filePath, chunks); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func (w world) vectorize(t *testing.T, filePath string, direction func(record chunk.Record) []float32) {
 	t.Helper()
-	unembedded, err := w.db.ChunkVectors().GetUnembeddedChunks(t.Context(), w.v.ID, getModel().Recipe(), chunk.Cursor{}, 5000)
+	unembedded, err := w.db.Chunks().Vectors().GetUnembeddedChunks(t.Context(), w.v.ID, getModel().Recipe(), chunk.Cursor{}, 5000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func (w world) vectorize(t *testing.T, filePath string, direction func(record ch
 	if len(vectors) == 0 {
 		t.Fatalf("no small chunk of %s to embed", filePath)
 	}
-	if err := w.db.Chunks().SaveVectors(t.Context(), vectors); err != nil {
+	if err := w.db.Chunks().Repository().SaveVectors(t.Context(), vectors); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -224,11 +224,11 @@ func (w world) newCountedFind(model texts) (*searchquery.FindSearchResults, *cou
 }
 
 func (w world) newDeps(model texts) searchquerytest.Deps {
-	search := w.db.ChunkSearch()
+	search := w.db.Chunks().Search()
 	deps := searchquerytest.Deps{
 		Parser: celquery.NewParser(searchquerydomain.DefaultLimits()), Clock: newClock(), GetCatalog: getReaderCatalog,
 		Evaluate: searchquery.EvaluateQueryDeps{
-			Documents: search, Chunks: search, Contents: w.db.NoteQueryReads(), Links: w.db.NoteQueryReads(),
+			Documents: search, Chunks: search, Contents: w.db.Notes().QueryReads(), Links: w.db.Notes().QueryReads(),
 			Matcher: wordmatch.NewMatcher(),
 			Readers: vaultreader.Readers{}, Floors: fixedFloor(testFloor), Kinds: searchquery.DocumentKinds{ContentTypes: extensionTypes{}, ReaderTypes: pdfReader{}},
 		},

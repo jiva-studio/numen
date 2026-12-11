@@ -53,7 +53,7 @@ func TestLoad(t *testing.T) {
 	}
 	defer testsupport.Close(t, db)
 
-	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults().Repository(), db.Notes().Repository(), db.Notes().Queries(), db.Maintenance(), db.Chunks().Sources())
 
 	coldStart := testsupport.GetMachine().Now()
 	res, err := scan.Execute(ctx, v)
@@ -114,7 +114,7 @@ func measureUnderLoad(t *testing.T, db *index.DB, v domain.Vault, scan indexing.
 	latencies := make([][]time.Duration, readers)
 	for i := range readers {
 		readWg.Go(func() {
-			queries := db.ChunkSearch()
+			queries := db.Chunks().Search()
 			deadline := testsupport.GetMachine().Now().Add(duration)
 			for testsupport.GetMachine().Now().Before(deadline) && ctx.Err() == nil {
 				started := testsupport.GetMachine().Now()

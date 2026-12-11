@@ -114,7 +114,7 @@ func openWindowPlugins(
 	return windowwiring.Plugins{
 		OpenSource: openSource,
 		Tasks:      tasks, Events: exec.Runtime.pluginEventEmitter, Vault: exec.Runtime.pluginBinding,
-		Triggers:  getTriggerSource(install, exec, settingsDeps, vaultDeps, db.FrontmatterChanges()),
+		Triggers:  getTriggerSource(install, exec, settingsDeps, vaultDeps, db.Notes().FrontmatterChanges()),
 		StartFeed: getFeedStart(exec, settingsDeps, vaultDeps, db), Kinds: newTabKinds(exec, settingsDeps, vaultDeps, db),
 		Files:           filebridge.NewProvider(exec.Runtime.Starter, exec.Runtime.Resolver),
 		RemoteVaults:    vaultbridge.NewProvider(exec.Runtime.Starter, exec.Runtime.Resolver),
@@ -124,12 +124,12 @@ func openWindowPlugins(
 }
 
 func newTabKinds(exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts, db *vaultwiring.Index) windowwiring.TabKinds {
-	files := file.NewGetFileKinds(vaultDeps.Readers, db.NoteQueries())
+	files := file.NewGetFileKinds(vaultDeps.Readers, db.Notes().Queries())
 	choice := plugin.NewTabKindChoice()
 	config := settingswiring.GetWhenConfig(settingsDeps, exec.Runtime.Listing)
 	return windowwiring.TabKinds{
 		FileKinds: file.NewListFileKinds(files, choice, exec.Runtime.Manifests, exec.Watch.ContentTypeTable, config),
-		List:      file.NewListTabKinds(db.NoteQueries(), choice, exec.Runtime.Manifests, exec.Watch.ContentTypeTable, config),
+		List:      file.NewListTabKinds(db.Notes().Queries(), choice, exec.Runtime.Manifests, exec.Watch.ContentTypeTable, config),
 	}
 }
 

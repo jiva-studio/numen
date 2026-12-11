@@ -35,8 +35,8 @@ func openChangeFixture(t *testing.T, notes map[string]string) changeFixture {
 	t.Helper()
 	db, v := newIndexedVault(t, notes)
 	refresh := indexing.NewRefreshFrom(indexing.RefreshDeps{
-		Readers: vaultreader.Readers{}, Vaults: db.Vaults(), Notes: db.Notes(),
-		Queries: db.Sources(), Sources: db.Sources(), Now: testsupport.NewClock(),
+		Readers: vaultreader.Readers{}, Vaults: db.Vaults().Repository(), Notes: db.Notes().Repository(),
+		Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: testsupport.NewClock(),
 		Ledger: indexing.NewLedger(),
 	})
 
@@ -51,17 +51,17 @@ func openChangeFixture(t *testing.T, notes map[string]string) changeFixture {
 }
 
 func (c changeFixture) search() search.Search {
-	return search.New(c.db.ChunkSearch(), vaultreader.Readers{}, nil, nil, search.SourceStatus{})
+	return search.New(c.db.Chunks().Search(), vaultreader.Readers{}, nil, nil, search.SourceStatus{})
 }
 
 func (c changeFixture) create() note.Create {
-	return note.NewCreate(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.NoteQueries(), c.index, testsupport.NewClock(), testsupport.NewEntropy(), nil)
+	return note.NewCreate(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.Notes().Queries(), c.index, testsupport.NewClock(), testsupport.NewEntropy(), nil)
 }
 
 func (c changeFixture) moveDeps() note.MoveDeps {
 	return note.MoveDeps{
 		Readers: vaultreader.Readers{}, Writers: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()},
-		Links: c.db.NoteQueries(), Names: c.db.NoteQueries(), Sources: c.db.Sources(), Index: c.index, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
+		Links: c.db.Notes().Queries(), Names: c.db.Notes().Queries(), Sources: c.db.Chunks().Sources(), Index: c.index, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
 	}
 }
 
@@ -69,7 +69,7 @@ func (c changeFixture) move() note.Move { return note.NewMove(c.moveDeps()) }
 
 func (c changeFixture) remove() note.Remove {
 	return note.NewRemove(
-		vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.NoteQueries(), c.db.Sources(), c.db.Sources(), c.index,
+		vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.Notes().Queries(), c.db.Chunks().Sources(), c.db.Chunks().Sources(), c.index,
 		nil,
 	)
 }
@@ -134,7 +134,7 @@ func TestATitleThatCannotBeAFilenameGoesIntoTheKey(t *testing.T) {
 		t.Errorf("the exact title is not in the note:\n%s", body)
 	}
 
-	displayed, err := c.db.NoteQueries().GetNotes(t.Context(), c.vault.ID, []string{created.Path})
+	displayed, err := c.db.Notes().Queries().GetNotes(t.Context(), c.vault.ID, []string{created.Path})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ func TestRenamingTheFileOfATitledNotePreservesTheTitleAlone(t *testing.T) {
 	if got := c.title(t, "physics/Old.md"); got != "Entropy" {
 		t.Errorf("the vault shows the note as %q, and the file says Entropy", got)
 	}
-	named, err := c.db.NoteQueries().ListNamedPaths(t.Context(), c.vault.ID, "Entropy")
+	named, err := c.db.Notes().Queries().ListNamedPaths(t.Context(), c.vault.ID, "Entropy")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,7 +250,7 @@ func TestRenamingTheFileOfAnUntitledNoteNamesItByItsNewFilename(t *testing.T) {
 
 	// The note answers to the name it is filed under now, wherever a link
 	// naming it is written.
-	named, err := c.db.NoteQueries().ListNamedPaths(t.Context(), c.vault.ID, "Entropy")
+	named, err := c.db.Notes().Queries().ListNamedPaths(t.Context(), c.vault.ID, "Entropy")
 	if err != nil {
 		t.Fatal(err)
 	}

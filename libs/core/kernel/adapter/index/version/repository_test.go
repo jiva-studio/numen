@@ -21,7 +21,7 @@ func openRepository(t *testing.T) *version.Repository {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, db)
-	return db.TextVersions()
+	return db.Vaults().TextVersions()
 }
 
 func newVersion(path, pluginID, key string) domain.TextVersion {

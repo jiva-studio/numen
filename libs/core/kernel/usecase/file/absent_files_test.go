@@ -47,8 +47,8 @@ func newPhone(t *testing.T, held map[string]string) phone {
 	}
 	testsupport.CloseAfter(t, db)
 	return phone{
-		vault: v, absent: db.AbsentFiles(),
-		readers: vaultabsent.NewReaders(vaultreader.Readers{Options: vaultconfig.Options{}}, db.AbsentFiles()),
+		vault: v, absent: db.Vaults().AbsentFiles(),
+		readers: vaultabsent.NewReaders(vaultreader.Readers{Options: vaultconfig.Options{}}, db.Vaults().AbsentFiles()),
 	}
 }
 

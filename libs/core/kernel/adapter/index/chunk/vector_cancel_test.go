@@ -34,7 +34,8 @@ func TestSavingVectorsCanceledAtAnyMomentDoesNotCrash(t *testing.T) {
 			defer cancel()
 
 			// Finishing, being canceled, or finding the transaction rolled back by the cancellation are all fine; the process surviving is the point.
-			if err := s.db.Chunks().SaveVectorsInBatches(ctx, vectors, 7); err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, sql.ErrTxDone) {
+			chunks := s.db.Chunks().Repository()
+			if err := chunks.SaveVectorsInBatches(ctx, vectors, 7); err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, sql.ErrTxDone) {
 				t.Error(err)
 			}
 		})

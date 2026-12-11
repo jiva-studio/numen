@@ -30,7 +30,7 @@ func openHashIndex(t *testing.T) *DB {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, db)
-	if err := db.Vaults().Register(t.Context(), hashVault); err != nil {
+	if err := db.Vaults().Repository().Register(t.Context(), hashVault); err != nil {
 		t.Fatal(err)
 	}
 	return db
@@ -38,7 +38,7 @@ func openHashIndex(t *testing.T) *DB {
 
 func scan(t *testing.T, db *DB, path string, size int64, modTime time.Time) {
 	t.Helper()
-	if err := db.Sources().SaveSource(t.Context(), hashVault, domain.Source{
+	if err := db.Chunks().Sources().SaveSource(t.Context(), hashVault, domain.Source{
 		FileStat: domain.FileStat{Path: path, Kind: domain.KindFile, Size: size, ModTime: modTime},
 	}); err != nil {
 		t.Fatal(err)
@@ -54,14 +54,14 @@ func getRiversRecord() text.ContentHash {
 
 func saveContentHash(t *testing.T, db *DB, record text.ContentHash) {
 	t.Helper()
-	if err := db.TextVersions().SaveContentHash(t.Context(), hashVault, record); err != nil {
+	if err := db.Vaults().TextVersions().SaveContentHash(t.Context(), hashVault, record); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func findContentHash(t *testing.T, db *DB, path string) (text.ContentHash, bool) {
 	t.Helper()
-	got, ok, err := db.TextVersions().FindContentHash(t.Context(), hashVault, path)
+	got, ok, err := db.Vaults().TextVersions().FindContentHash(t.Context(), hashVault, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,11 +146,11 @@ func TestFindContentHashOfAnotherVaultFindsNothing(t *testing.T) {
 	db := openHashIndex(t)
 	scan(t, db, riversPath, 2048, getRiversTime())
 	saveContentHash(t, db, getRiversRecord())
-	if err := db.Vaults().Register(t.Context(), "01OTHERVAULT"); err != nil {
+	if err := db.Vaults().Repository().Register(t.Context(), "01OTHERVAULT"); err != nil {
 		t.Fatal(err)
 	}
 
-	if got, ok, err := db.TextVersions().FindContentHash(t.Context(), "01OTHERVAULT", riversPath); err != nil || ok {
+	if got, ok, err := db.Vaults().TextVersions().FindContentHash(t.Context(), "01OTHERVAULT", riversPath); err != nil || ok {
 		t.Fatalf("another vault has %+v (%v, %v)", got, ok, err)
 	}
 }
@@ -190,7 +190,7 @@ func TestASaveOfTheNoteClearsItsFileIDAndHashTime(t *testing.T) {
 	note := noteAt(path, "Rivers", "deltas and estuaries")
 	saveNote := func() {
 		t.Helper()
-		if err := db.Notes().Save(t.Context(), hashVault, []domain.NoteChunks{{Note: note, Recipe: "cut"}}); err != nil {
+		if err := db.Notes().Repository().Save(t.Context(), hashVault, []domain.NoteChunks{{Note: note, Recipe: "cut"}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -213,11 +213,11 @@ func TestASaveOfTheNoteClearsItsFileIDAndHashTime(t *testing.T) {
 func TestSaveContentHashWritesOnlyTheRowOfItsVault(t *testing.T) {
 	db := openHashIndex(t)
 	const otherVault domain.VaultID = "01OTHERVAULT"
-	if err := db.Vaults().Register(t.Context(), otherVault); err != nil {
+	if err := db.Vaults().Repository().Register(t.Context(), otherVault); err != nil {
 		t.Fatal(err)
 	}
 	scan(t, db, riversPath, 2048, getRiversTime())
-	if err := db.Sources().SaveSource(t.Context(), otherVault, domain.Source{
+	if err := db.Chunks().Sources().SaveSource(t.Context(), otherVault, domain.Source{
 		FileStat: domain.FileStat{Path: riversPath, Kind: domain.KindFile, Size: 2048, ModTime: getRiversTime()},
 	}); err != nil {
 		t.Fatal(err)
@@ -225,7 +225,7 @@ func TestSaveContentHashWritesOnlyTheRowOfItsVault(t *testing.T) {
 
 	saveContentHash(t, db, getRiversRecord())
 
-	got, ok, err := db.TextVersions().FindContentHash(t.Context(), otherVault, riversPath)
+	got, ok, err := db.Vaults().TextVersions().FindContentHash(t.Context(), otherVault, riversPath)
 	want := text.ContentHash{Path: riversPath, Size: 2048, ModTime: getRiversTime()}
 	if err != nil || !ok || !isSameContentHash(got, want) {
 		t.Fatalf("the other vault's row is %+v (%v, %v), want it kept as %+v", got, ok, err, want)
@@ -234,7 +234,7 @@ func TestSaveContentHashWritesOnlyTheRowOfItsVault(t *testing.T) {
 
 func writeSource(t *testing.T, db *DB, size int64, modTime time.Time, contentHash string) {
 	t.Helper()
-	if err := db.Sources().SaveSource(t.Context(), hashVault, domain.Source{
+	if err := db.Chunks().Sources().SaveSource(t.Context(), hashVault, domain.Source{
 		FileStat:    domain.FileStat{Path: riversPath, Kind: domain.KindFile, Size: size, ModTime: modTime},
 		ContentHash: contentHash,
 	}); err != nil {

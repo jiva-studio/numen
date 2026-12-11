@@ -9,11 +9,11 @@ func TestFeedWatcherReadsTheCommittedChanges(t *testing.T) {
 	db := openDB(t)
 	v := getFirstVault()
 	var seen [][]string
-	t.Cleanup(db.FeedChanges().Watch(v.ID, func() {
+	t.Cleanup(db.Feed().Changes().Watch(v.ID, func() {
 		seen = append(seen, getEvents(listChanges(t, db, v, 0)))
 	}))
 	unwatched := 0
-	t.Cleanup(db.FeedChanges().Watch(getSecond().ID, func() { unwatched++ }))
+	t.Cleanup(db.Feed().Changes().Watch(getSecond().ID, func() { unwatched++ }))
 
 	saveNoteWithFrontmatter(t, db, v, "notes/river.md", nil, "River")
 
@@ -29,7 +29,7 @@ func TestStoppedFeedWatcherIsNotCalled(t *testing.T) {
 	db := openDB(t)
 	v := getFirstVault()
 	told := 0
-	db.FeedChanges().Watch(v.ID, func() { told++ })()
+	db.Feed().Changes().Watch(v.ID, func() { told++ })()
 
 	saveNoteWithFrontmatter(t, db, v, "notes/river.md", nil, "River")
 

@@ -20,7 +20,7 @@ func TestTheHeadOfANoteIsItsTypeAndItsFrontmatterWithWholeNumbersWhole(t *testin
 		t.Fatal(err)
 	}
 
-	heads, err := db.NoteQueries().GetHeads(t.Context(), getFirstVault().ID, []string{"a.md", "plain.md", "missing.md"})
+	heads, err := db.Notes().Queries().GetHeads(t.Context(), getFirstVault().ID, []string{"a.md", "plain.md", "missing.md"})
 	if err != nil {
 		t.Fatal(err)
 	}

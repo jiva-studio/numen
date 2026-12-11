@@ -18,7 +18,7 @@ const entropyNote = "---\nid: 01JF8ZQ3WG4E7NTRPY5B2KD6CA\n---\n\n# Entropy\n\nTh
 
 func getFeedSeq(t *testing.T, db *scanIndex, v domain.Vault) int64 {
 	t.Helper()
-	head, err := db.FileChanges().GetHead(t.Context(), v.ID)
+	head, err := db.Feed().Files().GetHead(t.Context(), v.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,7 +27,7 @@ func getFeedSeq(t *testing.T, db *scanIndex, v domain.Vault) int64 {
 
 func listChangesAfter(t *testing.T, db *scanIndex, v domain.Vault, after int64) []filechange.Change {
 	t.Helper()
-	changes, err := db.FileChanges().ListFileChanges(t.Context(), v.ID, filechange.GetEvents(), after, getFeedSeq(t, db, v), 1000)
+	changes, err := db.Feed().Files().ListFileChanges(t.Context(), v.ID, filechange.GetEvents(), after, getFeedSeq(t, db, v), 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,21 +152,21 @@ func TestAScanKeepsTheTextVersionsOfALinkNoteMovedWhileTheAppWasOff(t *testing.T
 		Path: "Links/Talk.md", PluginID: "md.example.importer", Key: "transcript", Kind: "transcript", File: "transcript.jsonl",
 		InputHash: "input", TextHash: "text", CreateTime: time.Date(2026, 4, 2, 10, 0, 0, 0, time.UTC),
 	}
-	if err := db.TextVersions().SaveVersion(t.Context(), v.ID, transcript); err != nil {
+	if err := db.Vaults().TextVersions().SaveVersion(t.Context(), v.ID, transcript); err != nil {
 		t.Fatal(err)
 	}
 
 	moveFile(t, v, "Links/Talk.md", "Archive/Talk.md")
 	runScan(t, scanner(vaultreader.Readers{}, db), v)
 
-	moved, err := db.TextVersions().GetVersions(t.Context(), v.ID, "Archive/Talk.md")
+	moved, err := db.Vaults().TextVersions().GetVersions(t.Context(), v.ID, "Archive/Talk.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(moved) != 1 || moved[0].GetID() != transcript.GetID() {
 		t.Errorf("the moved note has the text versions %+v, want its transcript", moved)
 	}
-	left, err := db.TextVersions().GetVersions(t.Context(), v.ID, "Links/Talk.md")
+	left, err := db.Vaults().TextVersions().GetVersions(t.Context(), v.ID, "Links/Talk.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +197,7 @@ func TestARefreshMovesNoFileWhoseContentTwoVanishedFilesShare(t *testing.T) {
 			FileStat:    domain.FileStat{Path: path, Kind: domain.KindFile, Size: int64(len(scan)), ModTime: time.Date(2026, 4, 2, 10, 0, 0, 0, time.UTC)},
 			ContentHash: domain.HashContent([]byte(scan)),
 		}
-		if err := db.Sources().SaveSource(t.Context(), v.ID, source); err != nil {
+		if err := db.Chunks().Sources().SaveSource(t.Context(), v.ID, source); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -281,7 +281,7 @@ func TestARefreshReindexesANoteMovedAndEditedToTheSameSizeAndTime(t *testing.T) 
 
 func listIndexedPaths(t *testing.T, db *scanIndex, v domain.Vault) []string {
 	t.Helper()
-	stats, err := db.NoteQueries().GetFileStats(t.Context(), v.ID)
+	stats, err := db.Notes().Queries().GetFileStats(t.Context(), v.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -312,7 +312,7 @@ func TestRefreshFollowsACaseOnlyRename(t *testing.T) {
 	if got, want := listIndexedPaths(t, db, v), []string{"Index.md", "entropy.md"}; !slices.Equal(got, want) {
 		t.Errorf("one note on disk, the index holds %v, want %v", got, want)
 	}
-	backlinks, err := db.NoteQueries().ListBacklinks(t.Context(), v.ID, "entropy.md")
+	backlinks, err := db.Notes().Queries().ListBacklinks(t.Context(), v.ID, "entropy.md")
 	if err != nil {
 		t.Fatal(err)
 	}

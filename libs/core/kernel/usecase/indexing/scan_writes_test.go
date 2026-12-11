@@ -50,7 +50,7 @@ func TestNotesAreSavedInGroups(t *testing.T) {
 	content := &groupedWrites{}
 	db := openIndex(t)
 
-	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), content, db.NoteQueries(), &countedMeasurements{}, db.Sources())
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults().Repository(), content, db.Notes().Queries(), &countedMeasurements{}, db.Chunks().Sources())
 	res, err := scan.Execute(t.Context(), v)
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +96,7 @@ func TestScanWrites_LongNoteClosesBatchEarly(t *testing.T) {
 
 	content := &groupedWrites{}
 	db := openIndex(t)
-	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), content, db.NoteQueries(), &countedMeasurements{}, db.Sources())
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults().Repository(), content, db.Notes().Queries(), &countedMeasurements{}, db.Chunks().Sources())
 	if _, err := scan.Execute(t.Context(), v); err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestAFailedWriteCountsNothing(t *testing.T) {
 	writeErr := errors.New("disk full")
 	db := openIndex(t)
 
-	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), &groupedWrites{fail: writeErr}, db.NoteQueries(), &countedMeasurements{}, db.Sources())
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults().Repository(), &groupedWrites{fail: writeErr}, db.Notes().Queries(), &countedMeasurements{}, db.Chunks().Sources())
 	res, err := scan.Execute(t.Context(), v)
 	if !errors.Is(err, writeErr) {
 		t.Fatalf("error = %v, want the one the index gave", err)
@@ -136,7 +136,7 @@ func TestTheIndexIsMeasuredWhenItChanges(t *testing.T) {
 	db := openIndex(t)
 	measured := &countedMeasurements{}
 
-	scan := indexing.NewScan(readers, db.Vaults(), db.Notes(), db.NoteQueries(), measured, db.Sources())
+	scan := indexing.NewScan(readers, db.Vaults().Repository(), db.Notes().Repository(), db.Notes().Queries(), measured, db.Chunks().Sources())
 	if _, err := scan.Execute(t.Context(), v); err != nil {
 		t.Fatal(err)
 	}

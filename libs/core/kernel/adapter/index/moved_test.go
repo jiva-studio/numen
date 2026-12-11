@@ -29,7 +29,7 @@ func TestAMovedFolderConsumesEverythingBelowIt(t *testing.T) {
 		t.Fatal("the note was indexed with no chunks, and this test asks what happens to them")
 	}
 
-	if err := db.Sources().MoveSources(t.Context(), getFirstVault().ID, "physics", "science/physics"); err != nil {
+	if err := db.Chunks().Sources().MoveSources(t.Context(), getFirstVault().ID, "physics", "science/physics"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -59,7 +59,7 @@ func TestAMovedFolderMovesInOneVaultAlone(t *testing.T) {
 	saveNamedNote(t, db, getFirstVault(), "physics/Entropy.md", "Entropy")
 	saveNamedNote(t, db, getSecond(), "physics/Quasar.md", "Quasar")
 
-	if err := db.Sources().MoveSources(t.Context(), getFirstVault().ID, "physics", "science"); err != nil {
+	if err := db.Chunks().Sources().MoveSources(t.Context(), getFirstVault().ID, "physics", "science"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -77,7 +77,7 @@ func TestAMovedFolderCarriesANameThatIsNotLatin(t *testing.T) {
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "физика/Энтропия.md", "Энтропия")
 
-	if err := db.Sources().MoveSources(t.Context(), getFirstVault().ID, "физика", "physics"); err != nil {
+	if err := db.Chunks().Sources().MoveSources(t.Context(), getFirstVault().ID, "физика", "physics"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -94,7 +94,7 @@ func TestAMoveKeepsTheRowsAScanFiledWhenNothingIsLeftToMove(t *testing.T) {
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "science/physics/Entropy.md", "Entropy")
 
-	if err := db.Sources().MoveSources(t.Context(), getFirstVault().ID, "physics", "science/physics"); err != nil {
+	if err := db.Chunks().Sources().MoveSources(t.Context(), getFirstVault().ID, "physics", "science/physics"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -116,7 +116,7 @@ func TestAMoveLandsWhereAScanHasAlreadyFiledTheFile(t *testing.T) {
 		t.Fatal("the note was indexed with no chunks, and this test asks what happens to them")
 	}
 
-	if err := db.Sources().MoveSources(t.Context(), getFirstVault().ID, "Old.md", "Entropy.md"); err != nil {
+	if err := db.Chunks().Sources().MoveSources(t.Context(), getFirstVault().ID, "Old.md", "Entropy.md"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -138,7 +138,7 @@ func TestAMoveOntoItsOwnPathKeepsTheNote(t *testing.T) {
 	saveNamedNote(t, db, getFirstVault(), "Entropy.md", "Entropy", "Entropy is")
 	target := chunksOf(t, db, getFirstVault(), "Entropy.md")
 
-	if err := db.Sources().MoveSources(t.Context(), getFirstVault().ID, "Entropy.md", "Entropy.md"); err != nil {
+	if err := db.Chunks().Sources().MoveSources(t.Context(), getFirstVault().ID, "Entropy.md", "Entropy.md"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -155,7 +155,7 @@ func TestARenamedNoteIsFoundByTheNameItLandsBelow(t *testing.T) {
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "Torpor.md", "Torpor")
 
-	if err := db.Sources().MoveSources(t.Context(), getFirstVault().ID, "Torpor.md", "Hibernation.md"); err != nil {
+	if err := db.Chunks().Sources().MoveSources(t.Context(), getFirstVault().ID, "Torpor.md", "Hibernation.md"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -180,7 +180,7 @@ func TestMoveSourcesRollsBackWhenVersionMoveFails(t *testing.T) {
 	db := openDB(t)
 	v := getFirstVault()
 	saveNamedNote(t, db, v, "physics/Entropy.md", "Entropy")
-	err := db.TextVersions().SaveVersion(t.Context(), v.ID, domain.TextVersion{
+	err := db.Vaults().TextVersions().SaveVersion(t.Context(), v.ID, domain.TextVersion{
 		Path:       "physics/Entropy.md",
 		PluginID:   "p.one",
 		Key:        "k",
@@ -195,7 +195,7 @@ func TestMoveSourcesRollsBackWhenVersionMoveFails(t *testing.T) {
 	}
 
 	notifications := 0
-	t.Cleanup(db.FeedChanges().Watch(v.ID, func() { notifications++ }))
+	t.Cleanup(db.Feed().Changes().Watch(v.ID, func() { notifications++ }))
 
 	_, err = db.write.ExecContext(
 		t.Context(),
@@ -206,7 +206,7 @@ func TestMoveSourcesRollsBackWhenVersionMoveFails(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err = db.Sources().MoveSources(t.Context(), v.ID, "physics", "science/physics")
+	err = db.Chunks().Sources().MoveSources(t.Context(), v.ID, "physics", "science/physics")
 	if err == nil {
 		t.Fatal("MoveSources succeeded despite failing text_versions trigger")
 	}
@@ -217,14 +217,14 @@ func TestMoveSourcesRollsBackWhenVersionMoveFails(t *testing.T) {
 	if got := getPathsUnder(t, db, v, "science/physics"); len(got) != 0 {
 		t.Errorf("new path holds %v, want empty", got)
 	}
-	oldVersions, err := db.TextVersions().GetVersions(t.Context(), v.ID, "physics/Entropy.md")
+	oldVersions, err := db.Vaults().TextVersions().GetVersions(t.Context(), v.ID, "physics/Entropy.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(oldVersions) != 1 {
 		t.Errorf("old path has %d versions, want 1", len(oldVersions))
 	}
-	newVersions, err := db.TextVersions().GetVersions(t.Context(), v.ID, "science/physics/Entropy.md")
+	newVersions, err := db.Vaults().TextVersions().GetVersions(t.Context(), v.ID, "science/physics/Entropy.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,13 +238,13 @@ func TestMoveSourcesRollsBackWhenVersionMoveFails(t *testing.T) {
 	if _, err := db.write.ExecContext(t.Context(), `DROP TRIGGER fail_version_move`); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Sources().MoveSources(t.Context(), v.ID, "physics", "science/physics"); err != nil {
+	if err := db.Chunks().Sources().MoveSources(t.Context(), v.ID, "physics", "science/physics"); err != nil {
 		t.Fatalf("MoveSources after dropping trigger: %v", err)
 	}
 	if got := getPathsUnder(t, db, v, "science/physics"); !slices.Equal(got, []string{"science/physics/Entropy.md"}) {
 		t.Errorf("new path holds %v, want [science/physics/Entropy.md]", got)
 	}
-	movedVersions, err := db.TextVersions().GetVersions(t.Context(), v.ID, "science/physics/Entropy.md")
+	movedVersions, err := db.Vaults().TextVersions().GetVersions(t.Context(), v.ID, "science/physics/Entropy.md")
 	if err != nil {
 		t.Fatal(err)
 	}

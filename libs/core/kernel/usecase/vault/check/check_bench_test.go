@@ -68,9 +68,9 @@ func scanBenchVault(b *testing.B, notes map[string]string) (check.Checks, domain
 	}
 	testsupport.CloseAfter(b, db)
 
-	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults().Repository(), db.Notes().Repository(), db.Notes().Queries(), db.Maintenance(), db.Chunks().Sources())
 	if _, err := scan.Execute(b.Context(), v); err != nil {
 		b.Fatal(err)
 	}
-	return check.CreateStandard(db.NoteProblems()), v
+	return check.CreateStandard(db.Notes().Problems()), v
 }

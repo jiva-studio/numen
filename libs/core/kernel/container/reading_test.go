@@ -33,10 +33,10 @@ func makeScannedVault(t *testing.T) (container.TestInstallation, domain.Vault) {
 	}
 	defer testsupport.Close(t, db)
 
-	if err := db.Vaults().Register(t.Context(), vault.ID); err != nil {
+	if err := db.Vaults().Repository().Register(t.Context(), vault.ID); err != nil {
 		t.Fatal(err)
 	}
-	err = db.Sources().SaveExtraction(t.Context(), vault.ID, domain.SourceChunks{
+	err = db.Chunks().Sources().SaveExtraction(t.Context(), vault.ID, domain.SourceChunks{
 		Source: domain.Source{
 			FileStat:    domain.FileStat{Path: "Entropy.md", Kind: domain.KindNote, Size: int64(len(entropy)), ModTime: time.Unix(0, 1)},
 			ContentHash: "hash-entropy",
@@ -67,7 +67,7 @@ func read(t *testing.T, cfg container.TestInstallation) *container.Index {
 func TestSearchOver_WithoutModelUsesWords(t *testing.T) {
 	cfg, vault := makeScannedVault(t)
 
-	found, err := cfg.NewSearchOver(read(t, cfg).ChunkSearch(), nil, nil).
+	found, err := cfg.NewSearchOver(read(t, cfg).Chunks().Search(), nil, nil).
 		Execute(t.Context(), vault, "disorder", search.Parameters{})
 	if err != nil {
 		t.Fatal(err)
@@ -87,7 +87,7 @@ func TestSearchOver_WithoutModelUsesWords(t *testing.T) {
 func TestReopenedIndex_KeepsSources(t *testing.T) {
 	cfg, vault := makeScannedVault(t)
 
-	target, err := read(t, cfg).Sources().GetSourcesUnder(t.Context(), vault.ID, "Entropy.md")
+	target, err := read(t, cfg).Chunks().Sources().GetSourcesUnder(t.Context(), vault.ID, "Entropy.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestAnIndexThatWasNeverBuiltAnswersEmpty(t *testing.T) {
 	vault := domain.Vault{ID: "01ENTROPY", Name: "physics", Path: t.TempDir()}
 
 	db := read(t, cfg)
-	found, err := cfg.NewSearchOver(db.ChunkSearch(), nil, nil).
+	found, err := cfg.NewSearchOver(db.Chunks().Search(), nil, nil).
 		Execute(t.Context(), vault, "disorder", search.Parameters{})
 	if err != nil {
 		t.Fatal(err)
@@ -114,7 +114,7 @@ func TestAnIndexThatWasNeverBuiltAnswersEmpty(t *testing.T) {
 	if len(found) != 0 {
 		t.Errorf("the search answered with %d passages", len(found))
 	}
-	if target, err := db.Sources().GetSourcesUnder(t.Context(), vault.ID, ""); err != nil || len(target) != 0 {
+	if target, err := db.Chunks().Sources().GetSourcesUnder(t.Context(), vault.ID, ""); err != nil || len(target) != 0 {
 		t.Errorf("the vault holds %d sources: %v", len(target), err)
 	}
 }
