@@ -55,7 +55,7 @@ We took one passage and one cross-language query that paraphrased a single sente
 <text x="48" y="164" fill="var(--muted)" font-family="var(--font-mono)" font-size="10" text-anchor="end">0.20</text>
 <text x="48" y="204" fill="var(--muted)" font-family="var(--font-mono)" font-size="10" text-anchor="end">0</text>
 <rect x="92" y="50" width="76" height="150" rx="3" fill="var(--rust)" />
-<rect x="240" y="70" width="76" height="130" rx="3" fill="var(--lime)" />
+<rect x="240" y="70" width="76" height="130" rx="3" fill="var(--accent)" />
 <rect x="388" y="92" width="76" height="108" rx="3" fill="var(--chip)" stroke="var(--border-strong)" stroke-width="1.25" />
 <rect x="536" y="96" width="76" height="104" rx="3" fill="var(--chip)" stroke="var(--border-strong)" stroke-width="1.25" />
 <line x1="56" y1="72" x2="648" y2="72" stroke="var(--rust)" stroke-width="1.5" stroke-dasharray="5 4" />
@@ -154,7 +154,7 @@ To shrink the index, you can either keep all dimensions and reduce precision per
 <circle cx="200" cy="130.4" r="4.5" fill="var(--muted)" />
 <text x="211" y="139" fill="var(--ink)" font-size="10.5" font-weight="600">First 256</text>
 <text x="211" y="152" fill="var(--muted)" font-family="var(--font-mono)" font-size="9.5">149 MB · 48%</text>
-<circle cx="76" cy="121.9" r="4.5" fill="var(--lime)" stroke="var(--paper)" stroke-width="1" />
+<circle cx="76" cy="121.9" r="4.5" fill="var(--accent)" stroke="var(--paper)" stroke-width="1" />
 <text x="86" y="128" fill="var(--ink)" font-size="10.5" font-weight="600">1-bit coarse</text>
 <text x="86" y="140" fill="var(--muted)" font-family="var(--font-mono)" font-size="9.5">19 MB · 53%</text>
 <circle cx="93.2" cy="149.6" r="4.5" fill="var(--muted)" />
