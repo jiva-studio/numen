@@ -40,3 +40,19 @@ Paying again at any point before the deletion brings sync back.
 ## Stopping the sync of a vault
 
 To stop syncing a vault on one computer, right-click the vault folder in the file tree and choose **Stop syncing this vault**, or open the card **Synced vaults**, press **...** on its row and choose **Stop syncing**. Stopping asks **Stop syncing <name>? The files stay on this device.** with **Keep the cloud copy** and **Delete the cloud copy**. The files stay on this computer either way. Keeping leaves the vault in the cloud, where the card lists it with a crossed-out cloud. Deleting removes the vault from the cloud for good, and every other computer that synced it stops syncing it at its next pass. The card **Synced vaults** lists every vault of your identity in the cloud with its size, such as **3.5 MB in the cloud**, also the ones this computer does not sync. On such a row, **...** and **Delete cloud copy** delete it after a question; get it back on a computer with **Get a vault from the cloud**.
+
+## A removed note that comes back
+
+The sync server keeps the removal of a note for 90 days, counted from the moment the removal reaches the server. A computer that syncs the vault within that time removes the note too. A computer that was away longer has no removal to apply, so it sends its copy of the note again, and the note comes back on every computer. Numen does this on purpose: a note is removed only where a device signed its removal, so an edit made on a computer while it was away is never lost.
+
+To make a removal stick, open Numen with Sync running on each computer within that time. On the card **Synced vaults**, check that the row of the vault shows a recent **Last sync** and no problem, and check that the note is gone from the vault. A computer where Sync is paused or a pass fails has not received the removal yet.
+
+If a removed note has already come back:
+
+1. On the computer that was away, let Sync finish a pass, so the card shows a recent **Last sync**.
+2. Remove the note again, on any computer.
+3. On each computer, check that the note is gone.
+
+After that pass every computer has the current version of the vault, so this removal sticks when they all sync within that time.
+
+A removal that arrives by sync moves the note into the trash of the vault on each computer, the `.trash/` folder. If the note held text that must be gone, run the command **Empty trash** on each computer as well.
