@@ -42,7 +42,7 @@ func readAppWhenSettings(store *Store) []plugin.Setting {
 				setting.DefaultJSON = encoded
 			}
 		}
-		if value, found := current.GetValue(settingsdomain.GetAppPath(one.Key)...); found {
+		if value, found := NewValues(&current).GetValue(settingsdomain.GetAppPath(one.Key)...); found {
 			if encoded, err := codec.Encode(value); err == nil {
 				setting.ValueJSON = encoded
 			}

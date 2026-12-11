@@ -4,6 +4,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 )
 
 func hasNotice(notices []string, words ...string) bool {
@@ -24,10 +26,10 @@ func TestAScaleOutsideItsBoundsIsReadAndIgnoredWithANotice(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the file was refused: %v", err)
 	}
-	if got, _ := cfg.GetValue("app", "appearance", "textScale"); got != 1.0 {
+	if got, _ := settings.NewValues(&cfg).GetValue("app", "appearance", "textScale"); got != 1.0 {
 		t.Errorf("the text scale in force is %v, want the default", got)
 	}
-	if got, _ := cfg.GetValue("app", "appearance", "mode"); got != "dark" {
+	if got, _ := settings.NewValues(&cfg).GetValue("app", "appearance", "mode"); got != "dark" {
 		t.Errorf("the mode in force is %v, want the valid value beside it", got)
 	}
 	if !hasNotice(cfg.Header.Notices, "appearance.textScale") {
@@ -40,10 +42,10 @@ func TestAValueOfTheWrongTypeInTheShellIsReadAndIgnoredWithANotice(t *testing.T)
 	if err != nil {
 		t.Fatalf("the file was refused: %v", err)
 	}
-	if got, _ := cfg.GetValue("app", "appearance", "textScale"); got != 1.0 {
+	if got, _ := settings.NewValues(&cfg).GetValue("app", "appearance", "textScale"); got != 1.0 {
 		t.Errorf("the text scale in force is %v, want the default", got)
 	}
-	if got, _ := cfg.GetValue("app", "naming", "syncTitleAndFilename"); got != true {
+	if got, _ := settings.NewValues(&cfg).GetValue("app", "naming", "syncTitleAndFilename"); got != true {
 		t.Errorf("the naming in force is %v, want the default", got)
 	}
 	if !hasNotice(cfg.Header.Notices, "appearance.textScale") || !hasNotice(cfg.Header.Notices, "naming.syncTitleAndFilename") {
@@ -56,7 +58,7 @@ func TestAnUndeclaredKeyOfTheAppearanceIsReadAndIgnoredWithANotice(t *testing.T)
 	if err != nil {
 		t.Fatalf("the file was refused: %v", err)
 	}
-	if got, found := cfg.GetValue("app", "appearance", "tint"); found {
+	if got, found := settings.NewValues(&cfg).GetValue("app", "appearance", "tint"); found {
 		t.Errorf("the undeclared key is in force as %v", got)
 	}
 	if !hasNotice(cfg.Header.Notices, "appearance.tint") {
@@ -71,7 +73,7 @@ func TestAFileWithInvalidValuesIsNotRewrittenBecauseOfThem(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the file was refused: %v", err)
 	}
-	cfg.DropInvalid(declaredSettings, installedThemes)
+	settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +88,7 @@ func TestAValidFileProducesNoNotice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.DropInvalid(declaredSettings, installedThemes)
+	settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
 	if len(cfg.Header.Notices) != 0 {
 		t.Errorf("the notices are %q", cfg.Header.Notices)
 	}
@@ -97,8 +99,8 @@ func TestAThemeThatIsNotInstalledIsIgnoredWithANotice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.DropInvalid(declaredSettings, installedThemes)
-	if got, _ := cfg.GetValue("app", "appearance", "theme"); got != "preset:numen" {
+	settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
+	if got, _ := settings.NewValues(&cfg).GetValue("app", "appearance", "theme"); got != "preset:numen" {
 		t.Errorf("the theme in force is %v, want the default", got)
 	}
 	if !hasNotice(cfg.Header.Notices, "appearance.theme") {
@@ -111,8 +113,8 @@ func TestAnUndeclaredKeyOfAPluginIsIgnoredWithANotice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.DropInvalid(declaredSettings, installedThemes)
-	owner := cfg.GetOwner("md.numen.sample.speech")
+	settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
+	owner := settings.NewValues(&cfg).GetOwner("md.numen.sample.speech")
 	if _, found := owner["mistyped"]; found || owner["model"] != "small" {
 		t.Errorf("the object of the plugin is %v", owner)
 	}
@@ -126,8 +128,8 @@ func TestAPluginValueOfTheWrongTypeIsIgnoredWithANotice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.DropInvalid(declaredSettings, installedThemes)
-	owner := cfg.GetOwner("md.numen.sample.speech")
+	settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
+	owner := settings.NewValues(&cfg).GetOwner("md.numen.sample.speech")
 	if _, found := owner["maxTokens"]; found || owner["model"] != "small" {
 		t.Errorf("the object of the plugin is %v", owner)
 	}
@@ -141,8 +143,8 @@ func TestAPluginValueThatIsNoOptionIsIgnoredWithANotice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.DropInvalid(declaredSettings, installedThemes)
-	if _, found := cfg.GetOwner("md.numen.sample.speech")["model"]; found {
+	settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
+	if _, found := settings.NewValues(&cfg).GetOwner("md.numen.sample.speech")["model"]; found {
 		t.Error("the model that is no option is in force")
 	}
 	if !hasNotice(cfg.Header.Notices, "model") {
@@ -155,8 +157,8 @@ func TestAPluginNumberOutsideItsRangeIsIgnoredWithANotice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.DropInvalid(declaredSettings, installedThemes)
-	if _, found := cfg.GetOwner("md.numen.sample.speech")["temperature"]; found {
+	settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
+	if _, found := settings.NewValues(&cfg).GetOwner("md.numen.sample.speech")["temperature"]; found {
 		t.Error("the temperature outside its range is in force")
 	}
 	if !hasNotice(cfg.Header.Notices, "temperature") {
@@ -169,8 +171,8 @@ func TestAnObjectOfAnUnknownOwnerIsIgnoredWithANotice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.DropInvalid(declaredSettings, installedThemes)
-	if owner := cfg.GetOwner("md.numen.ghost"); len(owner) != 0 {
+	settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
+	if owner := settings.NewValues(&cfg).GetOwner("md.numen.ghost"); len(owner) != 0 {
 		t.Errorf("the object of the unknown owner is in force: %v", owner)
 	}
 	if !hasNotice(cfg.Header.Notices, "md.numen.ghost") {
@@ -200,7 +202,7 @@ func TestTheDefaultOfAnEditorSettingStaysInForceWhenItsValueIsIgnored(t *testing
 	if err != nil {
 		t.Fatalf("the file was refused: %v", err)
 	}
-	cfg.DropInvalid(declaredSettings, installedThemes)
+	settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
 	for key, want := range map[string]any{
 		"fontSize":    14.0,
 		"lineHeight":  1.6,
@@ -208,7 +210,7 @@ func TestTheDefaultOfAnEditorSettingStaysInForceWhenItsValueIsIgnored(t *testing
 		"lineNumbers": false,
 		"fontFamily":  "",
 	} {
-		if got, _ := cfg.GetValue("app", "editor", key); got != want {
+		if got, _ := settings.NewValues(&cfg).GetValue("app", "editor", key); got != want {
 			t.Errorf("editor.%s in force is %#v, want the default %#v", key, got, want)
 		}
 	}
@@ -224,7 +226,7 @@ func TestAValidFileOfTheEditorGroupProducesNoNotice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.DropInvalid(declaredSettings, installedThemes)
+	settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
 	if len(cfg.Header.Notices) != 0 {
 		t.Errorf("the notices are %q", cfg.Header.Notices)
 	}

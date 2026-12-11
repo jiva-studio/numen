@@ -76,7 +76,7 @@ func TestAFileInTheLayoutByOwnerIsRead(t *testing.T) {
 		} else {
 			path = strings.Split(name, ".")
 		}
-		got, ok := cfg.GetValue(path...)
+		got, ok := settings.NewValues(&cfg).GetValue(path...)
 		if !ok || got != want {
 			t.Errorf("%v is %v (found %v), want %v", path, got, ok, want)
 		}
@@ -148,7 +148,7 @@ func TestAPluginObjectHasEnabledAmongItsSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner := cfg.GetOwner("md.numen.sample.speech")
+	owner := settings.NewValues(&cfg).GetOwner("md.numen.sample.speech")
 	if owner["enabled"] != true || owner["model"] != "small" {
 		t.Errorf("the object of the plugin is %v", owner)
 	}
@@ -197,10 +197,10 @@ func TestADefaultSettingOfTheShellIsInForceWhereTheFileNamesNone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, ok := cfg.GetValue("app", "appearance", "theme"); !ok || got != settings.DefaultTheme {
+	if got, ok := settings.NewValues(&cfg).GetValue("app", "appearance", "theme"); !ok || got != settings.DefaultTheme {
 		t.Errorf("the theme in force is %v (found %v)", got, ok)
 	}
-	if got, ok := cfg.GetValue("app", "naming", "syncTitleAndFilename"); !ok || got != true {
+	if got, ok := settings.NewValues(&cfg).GetValue("app", "naming", "syncTitleAndFilename"); !ok || got != true {
 		t.Errorf("the naming in force is %v (found %v)", got, ok)
 	}
 }
