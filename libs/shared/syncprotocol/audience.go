@@ -7,6 +7,11 @@ import (
 	"strings"
 )
 
+const (
+	schemeHTTP  = "http"
+	schemeHTTPS = "https"
+)
+
 var errBadAddress = errors.New("not an address of a server")
 
 // NormalizeAddress returns the scheme, host and port of an http or https address in lower case, without
@@ -19,18 +24,25 @@ func NormalizeAddress(address string) (string, error) {
 	}
 	scheme := strings.ToLower(parsed.Scheme)
 	host := strings.ToLower(parsed.Hostname())
-	hasExtra := parsed.User != nil || (parsed.Path != "" && parsed.Path != "/") || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.Opaque != ""
-	if (scheme != "http" && scheme != "https") || host == "" || hasExtra {
+	if (scheme != schemeHTTP && scheme != schemeHTTPS) || host == "" || hasExtraAddressParts(parsed) {
 		return "", fmt.Errorf("%w: %q", errBadAddress, address)
 	}
 	if strings.Contains(host, ":") {
 		host = "[" + host + "]"
 	}
 	port := parsed.Port()
-	if port == "" || (scheme == "http" && port == "80") || (scheme == "https" && port == "443") {
+	if isDefaultPort(scheme, port) {
 		return scheme + "://" + host, nil
 	}
 	return scheme + "://" + host + ":" + port, nil
+}
+
+func hasExtraAddressParts(parsed *url.URL) bool {
+	return parsed.User != nil || (parsed.Path != "" && parsed.Path != "/") || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.Opaque != ""
+}
+
+func isDefaultPort(scheme, port string) bool {
+	return port == "" || (scheme == schemeHTTP && port == "80") || (scheme == schemeHTTPS && port == "443")
 }
 
 // IsSameAddress reports whether both are addresses of a server and name the same scheme, host and port.

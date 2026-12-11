@@ -13,6 +13,10 @@ const (
 	hashSize      = 32
 	signKeySize   = 32
 	signatureSize = 64
+
+	fieldVaultID             = "vault_id"
+	fieldAuthorDeviceSignKey = "author_device_sign_key"
+	fieldSignature           = "signature"
 )
 
 var (
@@ -54,13 +58,13 @@ func checkRevisionShape(revision *syncv1.Revision) error {
 		return fmt.Errorf("%w: it is missing", ErrInvalidRevision)
 	}
 	err := checkSizes(ErrInvalidRevision, []sizedField{
-		{"vault_id", revision.GetVaultId(), []int{idSize}},
+		{fieldVaultID, revision.GetVaultId(), []int{idSize}},
 		{"file_id", revision.GetFileId(), []int{idSize}},
 		{"parent_rev", revision.GetParentRev(), []int{0, hashSize}},
 		{"path_hash", revision.GetPathHash(), []int{hashSize}},
 		{"share_root_id", revision.GetShareRootId(), []int{0, idSize}},
-		{"author_device_sign_key", revision.GetAuthorDeviceSignKey(), []int{signKeySize}},
-		{"signature", revision.GetSignature(), []int{signatureSize}},
+		{fieldAuthorDeviceSignKey, revision.GetAuthorDeviceSignKey(), []int{signKeySize}},
+		{fieldSignature, revision.GetSignature(), []int{signatureSize}},
 	})
 	if err != nil {
 		return err
@@ -112,8 +116,8 @@ func CheckCatalogEntry(entry *syncv1.CatalogEntry) error {
 	}
 	return checkSizes(ErrInvalidCatalogEntry, []sizedField{
 		{"prev_hash", entry.GetPrevHash(), previous},
-		{"vault_id", entry.GetVaultId(), []int{idSize}},
-		{"author_device_sign_key", entry.GetAuthorDeviceSignKey(), []int{signKeySize}},
-		{"signature", entry.GetSignature(), []int{signatureSize}},
+		{fieldVaultID, entry.GetVaultId(), []int{idSize}},
+		{fieldAuthorDeviceSignKey, entry.GetAuthorDeviceSignKey(), []int{signKeySize}},
+		{fieldSignature, entry.GetSignature(), []int{signatureSize}},
 	})
 }

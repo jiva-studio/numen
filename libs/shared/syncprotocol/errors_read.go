@@ -116,8 +116,9 @@ func ReadCallError(err error) error {
 		return refusalError{sentinel: ErrNoVault, cause: failure}
 	case connect.CodeAlreadyExists:
 		return refusalError{sentinel: ErrVaultExists, cause: failure}
+	default:
+		return err
 	}
-	return err
 }
 
 func readDetail(failure *connect.Error) error {
@@ -157,6 +158,8 @@ func ReadSubscriptionError(err error) error {
 			return refusalError{sentinel: ErrBillingUnavailable, cause: failure}
 		case connect.CodeInvalidArgument:
 			return refusalError{sentinel: ErrUnknownPlan, cause: failure}
+		default:
+			return ReadError(err)
 		}
 	}
 	return ReadError(err)
@@ -178,6 +181,8 @@ func ReadChangePlanError(err error) error {
 			return refusalError{sentinel: ErrUnknownPlan, cause: failure}
 		case connect.CodeUnimplemented:
 			return refusalError{sentinel: ErrBillingUnavailable, cause: failure}
+		default:
+			return ReadError(err)
 		}
 	}
 	return ReadError(err)
@@ -249,8 +254,9 @@ func ReadShareError(err error) error {
 		return refusalError{sentinel: ErrNoShare, cause: failure}
 	case connect.CodeAlreadyExists:
 		return refusalError{sentinel: ErrShareExists, cause: failure}
+	default:
+		return ReadCallError(err)
 	}
-	return ReadCallError(err)
 }
 
 func readShareDetail(failure *connect.Error) error {
@@ -293,10 +299,12 @@ func ReadLinkError(err error) error {
 		if sentinel := readLinkRefusal(failure); sentinel != nil {
 			return refusalError{sentinel: sentinel, cause: failure}
 		}
+		return err
 	case connect.CodeUnimplemented:
 		return refusalError{sentinel: ErrBillingUnavailable, cause: failure}
+	default:
+		return err
 	}
-	return err
 }
 
 func readLinkRefusal(failure *connect.Error) error {

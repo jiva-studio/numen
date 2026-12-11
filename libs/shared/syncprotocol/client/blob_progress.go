@@ -74,16 +74,21 @@ func (t *progressTimer) startDeadline(timers Timers, d time.Duration) {
 
 func (t *progressTimer) stop() {
 	t.mu.Lock()
-	defer t.mu.Unlock()
 	t.isDone = true
-	t.timer.Stop()
-	if t.deadline != nil {
-		t.deadline.Stop()
+	timer, deadline := t.timer, t.deadline
+	t.mu.Unlock()
+	timer.Stop()
+	if deadline != nil {
+		deadline.Stop()
 	}
 }
 
 func readStall(ctx context.Context, err error) error {
-	if err != nil && errors.Is(context.Cause(ctx), ErrTransferStalled) {
+	return classifyStall(context.Cause(ctx), err)
+}
+
+func classifyStall(cause, err error) error {
+	if err != nil && errors.Is(cause, ErrTransferStalled) {
 		return ErrTransferStalled
 	}
 	return err
@@ -105,10 +110,10 @@ func (b *progressRequestBody) Read(p []byte) (int, error) {
 func (b *progressRequestBody) Close() error { return b.source.Close() }
 
 type progressResponseBody struct {
-	source io.ReadCloser
-	timer  *progressTimer
-	ctx    context.Context
-	cancel context.CancelCauseFunc
+	source   io.ReadCloser
+	timer    *progressTimer
+	getCause func() error
+	cancel   context.CancelCauseFunc
 }
 
 func (b *progressResponseBody) Read(p []byte) (int, error) {
@@ -117,7 +122,7 @@ func (b *progressResponseBody) Read(p []byte) (int, error) {
 		b.timer.touch()
 	}
 	if err != nil && !errors.Is(err, io.EOF) {
-		err = readStall(b.ctx, err)
+		err = classifyStall(b.getCause(), err)
 	}
 	return n, err
 }
@@ -152,6 +157,11 @@ func (p progressTransport) RoundTrip(request *http.Request) (*http.Response, err
 		cancel(nil)
 		return nil, stalled
 	}
-	response.Body = &progressResponseBody{source: response.Body, timer: timer, ctx: ctx, cancel: cancel}
+	response.Body = &progressResponseBody{
+		source:   response.Body,
+		timer:    timer,
+		getCause: func() error { return context.Cause(ctx) },
+		cancel:   cancel,
+	}
 	return response, nil
 }

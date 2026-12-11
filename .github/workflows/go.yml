@@ -157,12 +157,13 @@ jobs:
           if [ -n "$unformatted" ]; then echo "not gofmt-ed:"; echo "$unformatted"; exit 1; fi
           make lib_shared_go_lint
           GOOS=windows make lib_shared_go_lint
+          GOOS=darwin make lib_shared_go_lint
 
       # The window links against the system's own browser, so vet and the linters need its headers.
       - if: ${{ !cancelled() && inputs.desktop }}
         uses: ./.github/actions/setup-webkit
 
-      # The tool that strips machine paths from the build profile is a module of its own.
+      # The tool that strips machine paths from the build profile and the release build tools are modules of their own.
       - name: Lint the desktop app
         if: ${{ !cancelled() && inputs.desktop }}
         working-directory: apps/desktop
@@ -171,12 +172,20 @@ jobs:
           GOLANGCI_LINT_CACHE: ${{ env.GOLANGCI_LINT_CACHE }}/desktop
         run: |
           set -euo pipefail
-          unformatted=$(gofmt -l ./cmd ./internal ./build/pgonorm)
+          unformatted=$(gofmt -l ./cmd ./internal ./build/pgonorm ./build/tools)
           if [ -n "$unformatted" ]; then echo "not gofmt-ed:"; echo "$unformatted"; exit 1; fi
-          for module in . build/pgonorm; do
+          for module in . build/pgonorm build/tools; do
             echo "::group::apps/desktop/$module"
             (
               cd "$module"
+              if [ -z "$(find . -name '*.go' -print -quit)" ]; then
+                tools=$(GOWORK=off go list tool)
+                test -n "$tools"
+                for tool in $tools; do
+                  GOWORK=off CGO_ENABLED=0 go build -o /dev/null "$tool"
+                done
+                exit 0
+              fi
               for goos in linux windows; do
                 GOOS=$goos go vet ./...
                 GOOS=$goos golangci-lint run --timeout 15m ./...
