@@ -2,7 +2,7 @@
 /**
  * The lifted group of an open node, teleported over its neighbors.
  */
-import { useTemplateRef, watch, type VNode } from 'vue'
+import { onBeforeUnmount, useTemplateRef, watch, type VNode } from 'vue'
 import type { PlacedNode } from '../../../lib/layout/node'
 import PlexNodeFace from './PlexNodeFace.vue'
 import type { PlexNodeLiftedProps } from './props'
@@ -33,6 +33,10 @@ watch(
   },
   { immediate: true },
 )
+
+onBeforeUnmount(() => {
+  emit('lifted-change', null)
+})
 
 /* -------------------------------- Handlers -------------------------------- */
 function onLiftKeyDown(event: KeyboardEvent): void {
