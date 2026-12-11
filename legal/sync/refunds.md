@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Refund Policy
-updated: 7 December 2026
+updated: 11 December 2026
 ---
 
 This Refund Policy forms part of the [Terms of Service](/sync/terms). Capitalised terms have the meaning given in the Terms.
@@ -19,15 +19,15 @@ This Refund Policy forms part of the [Terms of Service](/sync/terms). Capitalise
 
 ## 3. How to request a refund
 
-**3.1** Write to [{{seller.email}}](mailto:{{seller.email}}) and state the email address used at checkout or the Creem order number, so that we can locate the payment. A refund is identified by the Creem order number.
+**3.1** Write to [{{seller.email}}](mailto:{{seller.email}}) and state the email address used at checkout or the Paddle transaction ID, so that we can locate the payment. A refund is identified by the Paddle transaction ID.
 
 **3.2** Never include your Recovery Words in a message. We will never ask for them.
 
-**3.3** We respond within 3 business days (Monday to Friday, excluding public holidays in Serbia). If the matter remains unresolved, you can contact Creem through its [Customer Portal](https://www.creem.io/portal/login).
+**3.3** We respond within 3 business days (Monday to Friday, excluding public holidays in Serbia). If the matter remains unresolved, you can contact Paddle at [paddle.net](https://www.paddle.net).
 
 ## 4. Payment of the refund
 
-**4.1** We submit an approved refund to Creem without delay. It is paid to the payment method used for the original payment. The time it takes to appear depends on Creem and your payment provider.
+**4.1** We submit an approved refund to Paddle without delay. It is paid to the payment method used for the original payment. The time it takes to appear depends on Paddle and your payment provider.
 
 ## 5. Effect on the Subscription
 
@@ -35,4 +35,4 @@ This Refund Policy forms part of the [Terms of Service](/sync/terms). Capitalise
 
 ## 6. Statutory rights
 
-**6.1** This Policy preserves any right to a refund or withdrawal under applicable law. Section 8 of the [Creem Buyer Terms](https://www.creem.io/buyer-terms) explains how to exercise a statutory right of withdrawal with Creem.
+**6.1** This Policy preserves any right to a refund or withdrawal under applicable law. Section 6 and section 15 of the [Paddle Buyer Terms](https://www.paddle.com/legal/checkout-buyer-terms) explain how to exercise a statutory right of withdrawal with Paddle.
