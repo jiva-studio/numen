@@ -125,7 +125,6 @@ func serve(o options) error {
 		}
 	}()
 
-	jobs, stopJobs := context.WithCancel(context.Background())
 	scaler := &Scaler{
 		Client: client, ScaleSetID: set.ID, MaxRunners: o.maxRunners,
 		Image: o.image, ImagePrefix: o.imagePrefix,
@@ -134,8 +133,6 @@ func serve(o options) error {
 		RunnerTimeout: o.runnerTimeout,
 		Logger:        logger,
 		NamePrefix:    "numen-job-" + o.name + "--",
-		JobContext:    func() context.Context { return jobs },
-		StopJobs:      stopJobs,
 		active:        map[string]Instance{},
 	}
 	if err := scaler.Backend.DestroyLeftovers(ctx, scaler.NamePrefix); err != nil {

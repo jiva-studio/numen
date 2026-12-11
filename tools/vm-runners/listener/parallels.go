@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -235,10 +236,8 @@ func confirmRegistered(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	for _, candidate := range names {
-		if candidate == name {
-			return nil
-		}
+	if slices.Contains(names, name) {
+		return nil
 	}
 	return fmt.Errorf("the copy %s was not registered", name)
 }

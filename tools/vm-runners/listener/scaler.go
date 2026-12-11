@@ -35,12 +35,12 @@ type Scaler struct {
 	RunnerTimeout time.Duration
 	Logger        *slog.Logger
 	NamePrefix    string
-	JobContext    func() context.Context
-	StopJobs      context.CancelFunc
 
-	mutex  sync.Mutex
-	active map[string]Instance
-	group  sync.WaitGroup
+	mutex   sync.Mutex
+	stopped bool
+	active  map[string]Instance
+	cancels map[string]context.CancelFunc
+	group   sync.WaitGroup
 }
 
 var _ listener.Scaler = (*Scaler)(nil)
@@ -53,27 +53,44 @@ func (s *Scaler) HandleJobStarted(context.Context, *scaleset.JobStarted) error {
 
 func (s *Scaler) HandleJobCompleted(context.Context, *scaleset.JobCompleted) error { return nil }
 
-func (s *Scaler) HandleDesiredRunnerCount(_ context.Context, count int) (int, error) {
+func (s *Scaler) HandleDesiredRunnerCount(ctx context.Context, count int) (int, error) {
 	s.mutex.Lock()
 	running := len(s.active)
 	s.mutex.Unlock()
 	for range getTargetCount(count, running, s.MaxRunners) {
 		name := newRunnerName(s.NamePrefix)
-		s.mutex.Lock()
-		s.active[name] = Instance{Name: name}
-		s.mutex.Unlock()
-		s.group.Go(func() { s.runJob(s.JobContext(), name) })
+		jobCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+		s.registerJob(name, cancel)
+		s.group.Go(func() { s.runJob(jobCtx, cancel, name) })
 	}
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	return len(s.active), nil
 }
 
-func (s *Scaler) runJob(ctx context.Context, name string) {
+func (s *Scaler) registerJob(name string, cancel context.CancelFunc) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if s.active == nil {
+		s.active = map[string]Instance{}
+	}
+	if s.cancels == nil {
+		s.cancels = map[string]context.CancelFunc{}
+	}
+	s.active[name] = Instance{Name: name}
+	s.cancels[name] = cancel
+	if s.stopped {
+		cancel()
+	}
+}
+
+func (s *Scaler) runJob(ctx context.Context, cancel context.CancelFunc, name string) {
 	logger := s.Logger.With("runner", name)
 	defer func() {
+		cancel()
 		s.mutex.Lock()
 		delete(s.active, name)
+		delete(s.cancels, name)
 		s.mutex.Unlock()
 	}()
 	image := s.Image
@@ -123,7 +140,12 @@ func (s *Scaler) removeRunner(ctx context.Context, runnerID int64, logger *slog.
 }
 
 func (s *Scaler) Shutdown() {
-	s.StopJobs()
+	s.mutex.Lock()
+	s.stopped = true
+	for _, cancel := range s.cancels {
+		cancel()
+	}
+	s.mutex.Unlock()
 	s.group.Wait()
 }
 

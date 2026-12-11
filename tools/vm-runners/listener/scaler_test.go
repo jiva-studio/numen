@@ -121,24 +121,18 @@ func TestScalerHandleDesiredRunnerCountCleansUpOnErrors(t *testing.T) {
 		var logBuf bytes.Buffer
 		logger := slog.New(slog.NewTextHandler(&logBuf, nil))
 		backend := &fakeScalerBackend{findErr: errors.New("no image")}
-		jobs, stopJobs := context.WithCancel(t.Context())
 		s := &Scaler{
 			MaxRunners:  2,
 			ImagePrefix: "golden-",
 			Backend:     backend,
 			Logger:      logger,
 			NamePrefix:  "job-",
-			JobContext:  func() context.Context { return jobs },
-			StopJobs:    stopJobs,
 			active:      map[string]Instance{},
 		}
 		if _, err := s.HandleDesiredRunnerCount(t.Context(), 1); err != nil {
 			t.Fatal(err)
 		}
 		s.Shutdown()
-		if jobs.Err() == nil {
-			t.Error("Shutdown did not cancel Jobs context")
-		}
 		if backend.foundPrefix != "golden-" || backend.createdImage != "" || len(s.active) != 0 {
 			t.Errorf("unexpected state: prefix=%q created=%q active=%d", backend.foundPrefix, backend.createdImage, len(s.active))
 		}
@@ -161,15 +155,12 @@ func TestScalerHandleDesiredRunnerCountCleansUpOnErrors(t *testing.T) {
 				<-release
 			},
 		}
-		jobs, stopJobs := context.WithCancel(t.Context())
 		s := &Scaler{
 			MaxRunners:  1,
 			ImagePrefix: "golden-",
 			Backend:     backend,
 			Logger:      logger,
 			NamePrefix:  "job-",
-			JobContext:  func() context.Context { return jobs },
-			StopJobs:    stopJobs,
 			active:      map[string]Instance{},
 		}
 		got, err := s.HandleDesiredRunnerCount(t.Context(), 3)
@@ -213,15 +204,12 @@ func TestScalerHandleDesiredRunnerCountCleansUpOnErrors(t *testing.T) {
 			findImage: "golden-2026",
 			createErr: errors.New("boot timeout"),
 		}
-		jobs, stopJobs := context.WithCancel(t.Context())
 		s := &Scaler{
 			MaxRunners:  1,
 			ImagePrefix: "golden-",
 			Backend:     backend,
 			Logger:      logger,
 			NamePrefix:  "job-",
-			JobContext:  func() context.Context { return jobs },
-			StopJobs:    stopJobs,
 			active:      map[string]Instance{},
 		}
 		if _, err := s.HandleDesiredRunnerCount(t.Context(), 1); err != nil {
@@ -317,7 +305,6 @@ func TestScalerShutdownRemovesRunnerWithActiveContext(t *testing.T) {
 			started := make(chan struct{})
 			client := &fakeRunnerClient{runnerID: 42}
 			backend := &fakeScalerBackend{findImage: "golden-2026"}
-			jobs, stopJobs := context.WithCancel(t.Context())
 			s := &Scaler{
 				Client:        client,
 				ScaleSetID:    7,
@@ -328,8 +315,6 @@ func TestScalerShutdownRemovesRunnerWithActiveContext(t *testing.T) {
 				RunnerTimeout: time.Minute,
 				Logger:        logger,
 				NamePrefix:    "job-",
-				JobContext:    func() context.Context { return jobs },
-				StopJobs:      stopJobs,
 				active:        map[string]Instance{},
 			}
 
@@ -339,9 +324,6 @@ func TestScalerShutdownRemovesRunnerWithActiveContext(t *testing.T) {
 			<-started
 			s.Shutdown()
 
-			if jobs.Err() == nil {
-				t.Error("Shutdown did not cancel Jobs context")
-			}
 			if len(client.removedIDs) != 1 || client.removedIDs[0] != 42 {
 				t.Fatalf("removedIDs = %v, want [42]", client.removedIDs)
 			}
@@ -381,7 +363,6 @@ func TestScalerShutdownDestroysInstanceWithoutWaitingForRemoveRunner(t *testing.
 				close(destroyed)
 			},
 		}
-		jobs, stopJobs := context.WithCancel(t.Context())
 		s := &Scaler{
 			Client:     client,
 			ScaleSetID: 7,
@@ -397,8 +378,6 @@ func TestScalerShutdownDestroysInstanceWithoutWaitingForRemoveRunner(t *testing.
 			RunnerTimeout: time.Minute,
 			Logger:        logger,
 			NamePrefix:    "job-",
-			JobContext:    func() context.Context { return jobs },
-			StopJobs:      stopJobs,
 			active:        map[string]Instance{},
 		}
 
