@@ -53,7 +53,7 @@
     "light": {
       "buttons": {
         "payment_method": {
-          "border_color": "#C47920"
+          "border_color": "#B5522F"
         },
         "primary": {
           "background_color": "#EBA042",
@@ -104,7 +104,7 @@
     "dark": {
       "buttons": {
         "payment_method": {
-          "border_color": "#B86F1B"
+          "border_color": "#E8836B"
         },
         "primary": {
           "background_color": "#EBA042",
