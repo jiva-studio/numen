@@ -3,6 +3,7 @@ package syncvault
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -21,6 +22,62 @@ const (
 type waitEventResult struct {
 	outcome waitOutcome
 	result  *passResult
+}
+
+// passResult carries the completion of one vault pass goroutine back to the coordinator loop.
+type passResult struct {
+	vault     domain.Vault
+	outcome   ports.PassOutcome
+	isSending bool
+	isAll     bool
+	err       error
+}
+
+// allRound tracks the vaults launched for one pass-all round so the loop clears refusal state when all succeed.
+type allRound struct {
+	remaining map[domain.VaultID]struct{}
+	isFailed  bool
+	isRefused bool
+}
+
+// pendingVault records a vault woken while its pass was running, whether the wake forces sending, and any hinted seq.
+type pendingVault struct {
+	vault     domain.Vault
+	isSending bool
+	isChange  bool
+	hintSeq   uint64
+}
+
+// activePasses tracks vaults currently running a pass, vaults woken mid-pass, and vaults whose last pass failed.
+type activePasses struct {
+	running     map[domain.VaultID]struct{}
+	requeue     map[domain.VaultID]pendingVault
+	failed      map[domain.VaultID]struct{}
+	done        chan passResult
+	knownVaults int
+	all         *allRound
+}
+
+func newActivePasses() *activePasses {
+	return &activePasses{
+		running:     map[domain.VaultID]struct{}{},
+		requeue:     map[domain.VaultID]pendingVault{},
+		failed:      map[domain.VaultID]struct{}{},
+		done:        make(chan passResult, doneBufferSize),
+		knownVaults: 0,
+		all:         nil,
+	}
+}
+
+func (p *activePasses) drain() {
+	for len(p.running) > 0 {
+		d := <-p.done
+		delete(p.running, d.vault.ID)
+	}
+}
+
+func (p *activePasses) hasIdleVault() bool {
+	return len(p.running) == 0 || len(p.running) < p.knownVaults
 }
 
 func pickVaults(ctx context.Context, deps *RunDeps, pending ports.PendingWakes) ([]domain.VaultID, bool) {
@@ -170,5 +227,15 @@ func pruneRemovedFailed(passes *activePasses, vaults []domain.Vault) {
 		if _, isPresent := present[id]; !isPresent {
 			delete(passes.failed, id)
 		}
+	}
+}
+
+func requeueNamedVault(passes *activePasses, vault domain.Vault, pending ports.PendingWakes, isSending bool) {
+	prev := passes.requeue[vault.ID]
+	passes.requeue[vault.ID] = pendingVault{
+		vault:     vault,
+		isSending: prev.isSending || isSending,
+		isChange:  prev.isChange || slices.Contains(pending.Changed, vault.ID),
+		hintSeq:   max(prev.hintSeq, pending.Hinted[vault.ID]),
 	}
 }

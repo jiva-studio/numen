@@ -1060,6 +1060,7 @@ func TestRunSyncDoesNotBusyLoopHealthyVaultWhileFailedVaultRetryIsRunning(t *tes
 	var vaultACalls atomic.Int32
 	var vaultBCalls atomic.Int32
 	vaultAFailed := make(chan struct{})
+	vaultBFirstDone := make(chan struct{})
 	retryStarted := make(chan struct{}, 1)
 	releaseRetry := make(chan struct{})
 	vaultBRetryPassed := make(chan struct{}, 1)
@@ -1082,6 +1083,7 @@ func TestRunSyncDoesNotBusyLoopHealthyVaultWhileFailedVaultRetryIsRunning(t *tes
 		}
 		if vaultBCalls.Add(1) == 1 {
 			<-vaultAFailed
+			defer close(vaultBFirstDone)
 			return nil
 		}
 		select {
@@ -1091,10 +1093,20 @@ func TestRunSyncDoesNotBusyLoopHealthyVaultWhileFailedVaultRetryIsRunning(t *tes
 		return nil
 	}
 
-	var waits atomic.Int32
+	var advancedFirst atomic.Bool
 	secondWaitEntered := make(chan time.Duration, 1)
 	f.clock.WaitFn = func(wctx context.Context, d time.Duration) error {
-		if waits.Add(1) == 1 {
+		select {
+		case <-vaultBFirstDone:
+		case <-wctx.Done():
+			return wctx.Err()
+		}
+		select {
+		case <-wctx.Done():
+			return wctx.Err()
+		case <-time.After(10 * time.Millisecond):
+		}
+		if advancedFirst.CompareAndSwap(false, true) {
 			f.clock.Advance(d)
 			return nil
 		}

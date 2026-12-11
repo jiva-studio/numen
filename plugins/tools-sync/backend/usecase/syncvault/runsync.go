@@ -105,54 +105,6 @@ type wake struct {
 	pending ports.PendingWakes
 }
 
-// passResult carries the completion of one vault pass goroutine back to the coordinator loop.
-type passResult struct {
-	vault     domain.Vault
-	outcome   ports.PassOutcome
-	isSending bool
-	isAll     bool
-	err       error
-}
-
-// allRound tracks the vaults launched for one pass-all round so the loop clears refusal state when all succeed.
-type allRound struct {
-	remaining map[domain.VaultID]struct{}
-	isFailed  bool
-	isRefused bool
-}
-
-// activePasses tracks vaults currently running a pass, vaults woken mid-pass, and vaults whose last pass failed.
-type activePasses struct {
-	running     map[domain.VaultID]struct{}
-	requeue     map[domain.VaultID]domain.Vault
-	failed      map[domain.VaultID]struct{}
-	done        chan passResult
-	knownVaults int
-	all         *allRound
-}
-
-func newActivePasses() *activePasses {
-	return &activePasses{
-		running:     map[domain.VaultID]struct{}{},
-		requeue:     map[domain.VaultID]domain.Vault{},
-		failed:      map[domain.VaultID]struct{}{},
-		done:        make(chan passResult, doneBufferSize),
-		knownVaults: 0,
-		all:         nil,
-	}
-}
-
-func (p *activePasses) drain() {
-	for len(p.running) > 0 {
-		d := <-p.done
-		delete(p.running, d.vault.ID)
-	}
-}
-
-func (p *activePasses) hasIdleVault() bool {
-	return len(p.running) == 0 || len(p.running) < p.knownVaults
-}
-
 func (u *RunSync) runLoop(ctx context.Context) error {
 	loopCtx, cancel := context.WithCancel(ctx)
 	passes := newActivePasses()
@@ -278,13 +230,11 @@ func dispatchRequeuedVaults(ctx context.Context, u *RunSync, plan schedule, pass
 	if len(passes.requeue) == 0 {
 		return
 	}
-	isSending := isSendingAllowed(u, plan, false)
-	for id, vault := range passes.requeue {
+	for id := range passes.requeue {
 		if _, isRunning := passes.running[id]; isRunning {
 			continue
 		}
-		delete(passes.requeue, id)
-		startVaultPass(ctx, u, passes, vault, isSending, false)
+		startRequeuedVault(ctx, u, plan, passes, id)
 	}
 }
 
@@ -350,7 +300,13 @@ func dispatchAllVaults(ctx context.Context, u *RunSync, plan schedule, passes *a
 	for _, vault := range vaults {
 		if _, isRunning := passes.running[vault.ID]; isRunning {
 			if isExplicitAll {
-				passes.requeue[vault.ID] = vault
+				prev := passes.requeue[vault.ID]
+				passes.requeue[vault.ID] = pendingVault{
+					vault:     vault,
+					isSending: prev.isSending || isSending,
+					isChange:  true,
+					hintSeq:   prev.hintSeq,
+				}
 			}
 			continue
 		}
@@ -389,7 +345,7 @@ func dispatchNamedVaults(ctx context.Context, u *RunSync, plan schedule, passes 
 	for _, id := range picked {
 		vault := domain.Vault{ID: id, Name: "", Path: "", ManagedBy: ""}
 		if _, isRunning := passes.running[id]; isRunning {
-			passes.requeue[id] = vault
+			requeueNamedVault(passes, vault, pending, isSending)
 			continue
 		}
 		startVaultPass(ctx, u, passes, vault, isSending, false)
@@ -489,10 +445,16 @@ func finishAllSuccess(ctx context.Context, u *RunSync, plan schedule, isRefused 
 }
 
 func startRequeuedVault(ctx context.Context, u *RunSync, plan schedule, passes *activePasses, id domain.VaultID) {
-	vault, isRequeued := passes.requeue[id]
+	entry, isRequeued := passes.requeue[id]
 	if !isRequeued || u.deps.Clock.Now().Before(plan.retryAt) {
 		return
 	}
 	delete(passes.requeue, id)
-	startVaultPass(ctx, u, passes, vault, isSendingAllowed(u, plan, false), false)
+	if !entry.isChange && entry.hintSeq > 0 {
+		if link, err := u.deps.Links.ReadLink(ctx, id); err == nil && link.ServerSeq >= entry.hintSeq {
+			return
+		}
+	}
+	isSending := entry.isSending || isSendingAllowed(u, plan, false)
+	startVaultPass(ctx, u, passes, entry.vault, isSending, false)
 }
