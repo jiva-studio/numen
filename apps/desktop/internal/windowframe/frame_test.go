@@ -4,9 +4,11 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jiva-studio/numen/apps/desktop/internal/filedialog"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 func TestFrame_UnconnectedAndDetach(t *testing.T) {
@@ -37,6 +39,31 @@ func TestFrame_UnconnectedAndDetach(t *testing.T) {
 	}
 	if detached.ID != want.ID {
 		t.Errorf("detached tab ID = %q, want %q", detached.ID, want.ID)
+	}
+}
+
+func TestFrame_RemoveLastWindowClearsWindowAndDialog(t *testing.T) {
+	first := &application.WebviewWindow{}
+	second := &application.WebviewWindow{}
+	f := &Frame{
+		windows: []*application.WebviewWindow{first, second},
+		window:  first,
+		dialog:  filedialog.New(first),
+	}
+
+	f.removeWindow(first)
+	gotWindow, gotDialog := f.GetWindow()
+	if gotWindow != second {
+		t.Fatalf("GetWindow() window = %v, want second window", gotWindow)
+	}
+	if gotDialog == nil {
+		t.Fatal("GetWindow() dialog = nil, want dialog for remaining window")
+	}
+
+	f.removeWindow(second)
+	gotWindow, gotDialog = f.GetWindow()
+	if gotWindow != nil || gotDialog != nil {
+		t.Fatalf("GetWindow() after last window closed = (%v, %v), want (nil, nil)", gotWindow, gotDialog)
 	}
 }
 

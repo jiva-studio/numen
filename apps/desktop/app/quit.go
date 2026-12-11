@@ -51,7 +51,7 @@ func closeAfterFlush(
 	return false
 }
 
-// windowTracker tracks active open windows and returns whether a closing window is the last.
+// windowTracker tracks active open windows and claims each close atomically.
 type windowTracker struct {
 	mu    sync.Mutex
 	count int
@@ -67,20 +67,19 @@ func (t *windowTracker) addWindow() {
 	t.count++
 }
 
-func (t *windowTracker) isLastWindow() bool {
+func (t *windowTracker) claimClose() bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return t.count <= 1
+	if t.count > 0 {
+		t.count--
+	}
+	return t.count == 0
 }
 
-func (t *windowTracker) closeSecondaryWindow() bool {
+func (t *windowTracker) getCount() int {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.count > 1 {
-		t.count--
-		return true
-	}
-	return false
+	return t.count
 }
 
 func handleWindowClosing(
@@ -91,13 +90,16 @@ func handleWindowClosing(
 	confirm func(context.Context) bool,
 	retry func(),
 ) bool {
-	if tracker.isLastWindow() {
-		return closeWindow(ctx, g, s, confirm, retry)
+	var isClosed bool
+	if tracker.claimClose() {
+		isClosed = closeWindow(ctx, g, s, confirm, retry)
+	} else {
+		isClosed = closeAfterFlush(ctx, g.FlushPendingKeepOpen, s, confirm, retry)
 	}
-	if !closeAfterFlush(ctx, g.FlushPendingKeepOpen, s, confirm, retry) {
+	if !isClosed {
+		tracker.addWindow()
 		return false
 	}
-	tracker.closeSecondaryWindow()
 	return true
 }
 

@@ -68,7 +68,11 @@ func (f *Frame) removeWindow(closing *application.WebviewWindow) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.windows = slices.DeleteFunc(f.windows, func(one *application.WebviewWindow) bool { return one == closing })
-	if f.window != closing || len(f.windows) == 0 {
+	if len(f.windows) == 0 {
+		f.window, f.dialog = nil, nil
+		return
+	}
+	if f.window != closing {
 		return
 	}
 	open := f.windows[len(f.windows)-1]
@@ -76,8 +80,11 @@ func (f *Frame) removeWindow(closing *application.WebviewWindow) {
 }
 
 func (f *Frame) ShowOpenTabs(open windowdomain.OpenTabs) {
-	if window, _ := f.GetWindow(); window != nil {
-		window.SetTitle(GetTitle(f.opened.GetCurrentVault(), open))
+	f.mu.Lock()
+	window, opened := f.window, f.opened
+	f.mu.Unlock()
+	if window != nil && opened != nil {
+		window.SetTitle(GetTitle(opened.GetCurrentVault(), open))
 	}
 }
 
@@ -106,10 +113,13 @@ func (f *Frame) ChooseSaveFile(ctx context.Context, title, name string, accept [
 }
 
 func (f *Frame) DetachTab(_ context.Context, tab windowdomain.DetachedTab) error {
-	if f.detach == nil {
+	f.mu.Lock()
+	detach := f.detach
+	f.mu.Unlock()
+	if detach == nil {
 		return ErrNoWindow
 	}
-	return f.detach(tab)
+	return detach(tab)
 }
 
 // GetTitle is the title of a window: the file of the tab in front, else the vault.
