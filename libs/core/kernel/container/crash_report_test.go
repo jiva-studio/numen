@@ -110,7 +110,7 @@ func TestLongCrashTextIsTruncated(t *testing.T) {
 	}
 }
 
-func TestCrashFileIsKeptWhenDailyLogIsFullAndClearedOnNextDay(t *testing.T) {
+func TestReportCrashKeepsCrashFileOnFullDailyLog(t *testing.T) {
 	index := filepath.Join(t.TempDir(), "index.db")
 	logsDir := filepath.Join(filepath.Dir(index), "logs")
 	if err := os.MkdirAll(logsDir, 0o700); err != nil {
@@ -126,7 +126,7 @@ func TestCrashFileIsKeptWhenDailyLogIsFullAndClearedOnNextDay(t *testing.T) {
 	}
 
 	var reported []error
-	recordToday := openRecordLog(index, logfiles.NewEntries(), func() logs.Level { return logs.LevelInfo }, fixedClock{now: day})
+	recordToday := logsusecase.NewRecord(logfiles.NewEntries(), logfiles.NewBesideIndex(index), func() logs.Level { return logs.LevelInfo }, fixedClock{now: day})
 	reportCrash(index, recordToday, func(err error) { reported = append(reported, err) })
 	if len(reported) != 0 {
 		t.Fatalf("reported = %v, want empty", reported)
@@ -141,7 +141,7 @@ func TestCrashFileIsKeptWhenDailyLogIsFullAndClearedOnNextDay(t *testing.T) {
 	}
 
 	nextDay := day.AddDate(0, 0, 1)
-	recordTomorrow := openRecordLog(index, logfiles.NewEntries(), func() logs.Level { return logs.LevelInfo }, fixedClock{now: nextDay})
+	recordTomorrow := logsusecase.NewRecord(logfiles.NewEntries(), logfiles.NewBesideIndex(index), func() logs.Level { return logs.LevelInfo }, fixedClock{now: nextDay})
 	reportCrash(index, recordTomorrow, func(err error) { reported = append(reported, err) })
 	if len(reported) != 0 {
 		t.Fatalf("reported on next day = %v, want empty", reported)
