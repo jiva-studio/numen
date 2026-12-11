@@ -155,28 +155,38 @@ func listDisallowedEmbeds(dir, pattern string) []string {
 	}
 	var found []string
 	for _, match := range matches {
-		err := filepath.WalkDir(match, func(p string, d fs.DirEntry, walkErr error) error {
-			if walkErr != nil {
-				return walkErr
-			}
-			if d.IsDir() || isAllowedEmbedFile(d.Name()) {
-				return nil
-			}
-			rel, relErr := filepath.Rel(dir, p)
-			if relErr != nil {
-				rel = p
-			}
-			found = append(found, filepath.ToSlash(rel))
-			return nil
-		})
+		disallowed, err := walkDisallowedEmbeds(dir, match)
 		if err != nil {
 			return []string{pattern}
 		}
+		found = append(found, disallowed...)
 	}
 	return found
 }
 
-const initSideEffectKind = "init_side_effect"
+func walkDisallowedEmbeds(dir, match string) ([]string, error) {
+	var found []string
+	err := filepath.WalkDir(match, func(p string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if d.IsDir() || isAllowedEmbedFile(d.Name()) {
+			return nil
+		}
+		rel, relErr := filepath.Rel(dir, p)
+		if relErr != nil {
+			rel = p
+		}
+		found = append(found, filepath.ToSlash(rel))
+		return nil
+	})
+	return found, err
+}
+
+const (
+	initSideEffectKind = "init_side_effect"
+	unsafeKind         = "unsafe"
+)
 
 func readAudit(name string, src []byte) fileAudit {
 	result := fileAudit{Signals: []auditSignal{}}
@@ -200,10 +210,10 @@ func collectUnsafeSignals(fset *token.FileSet, file *ast.File) []auditSignal {
 	var signals []auditSignal
 	for _, spec := range file.Imports {
 		importPath, err := strconv.Unquote(spec.Path.Value)
-		if err == nil && importPath == "unsafe" {
+		if err == nil && importPath == unsafeKind {
 			signals = append(signals, auditSignal{
-				Kind: "unsafe",
-				Name: "unsafe",
+				Kind: unsafeKind,
+				Name: unsafeKind,
 				Line: fset.Position(spec.Pos()).Line,
 			})
 		}
