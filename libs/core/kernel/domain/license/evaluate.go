@@ -231,8 +231,9 @@ func isClockRolledBack(nowUTC, verifiedAt, lastSeenAt time.Time) bool {
 }
 
 func advanceLastSeen(env Envelope, nowUTC time.Time) (Envelope, bool) {
-	if env.LastSeenAt.IsZero() || nowUTC.After(env.LastSeenAt) {
-		env.LastSeenAt = nowUTC
+	nowSec := nowUTC.Truncate(time.Second)
+	if env.LastSeenAt.IsZero() || nowSec.After(env.LastSeenAt.Truncate(time.Second)) {
+		env.LastSeenAt = nowSec
 		return env, true
 	}
 	return env, false
