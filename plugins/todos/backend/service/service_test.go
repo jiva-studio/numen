@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -19,9 +20,13 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/todos/backend/api"
+	"github.com/jiva-studio/numen/plugins/todos/backend/internal/adapter/snapshot"
 	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
 	"github.com/jiva-studio/numen/plugins/todos/backend/testsupport"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/complete"
+	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/persist"
+	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/scan"
+	"github.com/jiva-studio/numen/plugins/todos/backend/wire/todos"
 )
 
 const today = "2026-11-14"
@@ -431,3 +436,56 @@ func TestListFieldsReturnsTheProjectsContextsAndTagsMostUsedFirst(t *testing.T) 
 type fakeLog struct{}
 
 func (fakeLog) Error(string, error) {}
+
+type blockingSnapshots struct {
+	mu      sync.Mutex
+	entered chan struct{}
+	events  []string
+}
+
+func (b *blockingSnapshots) Load(ctx context.Context) (ports.Snapshot, bool) {
+	close(b.entered)
+	<-ctx.Done()
+	b.mu.Lock()
+	b.events = append(b.events, "start-stopped")
+	b.mu.Unlock()
+	return ports.Snapshot{}, false
+}
+
+func (b *blockingSnapshots) Save(_ ports.Snapshot) error {
+	b.mu.Lock()
+	b.events = append(b.events, "flush-saved")
+	b.mu.Unlock()
+	return nil
+}
+
+func (b *blockingSnapshots) listEvents() []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return append([]string(nil), b.events...)
+}
+
+func TestCloseStopsStartIndexBeforeFlushing(t *testing.T) {
+	vault := hosttest.New("notes")
+	store := todos.NewIndex()
+	snaps := &blockingSnapshots{entered: make(chan struct{})}
+	saver := persist.NewSaver(store, snaps, func(_ time.Duration, _ func()) func() { return func() {} }, fakeLog{})
+	revision := todos.NewRevision(saver.Schedule)
+	revision.MarkReady()
+	scanner := scan.New(scan.Sources{Files: vault, Notes: vault, Front: vault, Parse: todos.ParseNote}, store, revision)
+	keeper := persist.NewKeeper(saver, revision, scanner, persist.Feed{Changes: vault, Cursors: snapshot.NewCursorStore})
+
+	s := server.New()
+	ctx, stop := context.WithCancel(t.Context())
+	startBackgroundIndex(ctx, stop, s, keeper, scanner, fakeLog{})
+
+	<-snaps.entered
+	if err := s.Close(); err != nil {
+		t.Fatalf("Close = %v", err)
+	}
+
+	want := []string{"start-stopped", "flush-saved"}
+	if got := snaps.listEvents(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("events = %v, want %v", got, want)
+	}
+}

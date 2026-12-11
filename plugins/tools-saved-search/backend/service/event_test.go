@@ -2,6 +2,8 @@ package service_test
 
 import (
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -116,5 +118,64 @@ func TestHandleEventReturnsBeforeTheBatchEnds(t *testing.T) {
 	f.app.Wait()
 	if record := f.readRecord(t, stormsID); len(record.Results) != 2 {
 		t.Errorf("record = %+v, want the batch to run the search after the event returned", record)
+	}
+}
+
+func TestCloseCancelsAndWaitsForBackgroundDueRuns(t *testing.T) {
+	f := newFixture(t, 0)
+	f.addStormsNote()
+	release := f.searches.HoldSearch(stormsQuery)
+	defer release()
+
+	searchEntered := make(chan struct{})
+	removeEntered := make(chan struct{})
+	allowRemove := make(chan struct{})
+	var isRemoved atomic.Bool
+	f.search.setHooks(
+		sync.OnceFunc(func() { close(searchEntered) }),
+		sync.OnceFunc(func() {
+			close(removeEntered)
+			<-allowRemove
+			isRemoved.Store(true)
+		}),
+	)
+
+	if err := f.app.HandleEvent(t.Context(), hosttest.GetIndexChangedEvent(testVault)); err != nil {
+		t.Fatalf("HandleEvent = %v", err)
+	}
+	select {
+	case <-searchEntered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("background search did not start")
+	}
+
+	var wasRemovedAtClose atomic.Bool
+	shutdownErr := make(chan error, 1)
+	ctx := t.Context()
+	go func() {
+		err := f.shutdown(ctx)
+		wasRemovedAtClose.Store(isRemoved.Load())
+		shutdownErr <- err
+	}()
+
+	select {
+	case <-removeEntered:
+	case <-time.After(5 * time.Second):
+		close(allowRemove)
+		t.Fatal("Shutdown did not cancel the running background search")
+	}
+	close(allowRemove)
+	if err := <-shutdownErr; err != nil {
+		t.Fatalf("Shutdown = %v", err)
+	}
+
+	if !wasRemovedAtClose.Load() {
+		t.Fatal("Shutdown returned before the background search stopped")
+	}
+	if tasks := f.queue.ListTasks(); len(tasks) != 0 {
+		t.Errorf("tasks = %+v after Shutdown, want none", tasks)
+	}
+	if files, err := f.vault.Store().List(t.Context()); err != nil || len(files) != 0 {
+		t.Errorf("store = %v, %v after Shutdown, want nothing written", files, err)
 	}
 }

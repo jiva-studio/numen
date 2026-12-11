@@ -58,6 +58,11 @@ func (a *App) Mount(s *server.Server) error {
 	if err != nil {
 		return err
 	}
+	s.AddCloser(func() error {
+		built.batch.Cancel()
+		built.interactive.Wait()
+		return nil
+	})
 	registry, err := a.newRegistry(built)
 	if err != nil {
 		return err

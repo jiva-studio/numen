@@ -56,6 +56,25 @@ type batchRun interface {
 	run(ctx context.Context, one job) (resultcache.Record, error)
 }
 
+// batchStop cancels every background run of the batch when closed.
+type batchStop interface {
+	cancel()
+	done() <-chan struct{}
+}
+
+type stopSignal struct {
+	ch   chan struct{}
+	once sync.Once
+}
+
+func (s *stopSignal) cancel() {
+	s.once.Do(func() { close(s.ch) })
+}
+
+func (s *stopSignal) done() <-chan struct{} {
+	return s.ch
+}
+
 // Batch marks the saved searches of a vault stale and runs the ones that are due one after another, in
 // the background and as one task of the plugin.
 type Batch struct {
@@ -70,6 +89,7 @@ type Batch struct {
 	watches     batchWatch
 	timers      wakeTimer
 	runs        batchRun
+	stop        batchStop
 }
 
 // MarkStale marks every saved search of the vault stale from now, where it is not stale already. A search
@@ -313,11 +333,30 @@ func deleteOtherFiles(ctx context.Context, v Vault, searches []search) error {
 	return nil
 }
 
-// StartRunDue runs RunDue in the background until ctx ends, as an index change, the opening of a tab and a
-// change of the settings do.
+// Cancel stops every background run started by StartRunDue.
+func (b *Batch) Cancel() {
+	b.stop.cancel()
+}
+
+// StartRunDue runs RunDue in the background until ctx ends or Cancel is called, as an index change, the
+// opening of a tab and a change of the settings do.
 func (b *Batch) StartRunDue(ctx context.Context, vault domain.VaultID) {
 	b.started.Go(func() {
-		if err := b.RunDue(ctx, vault); err != nil {
+		runCtx, cancel := context.WithCancel(ctx)
+		watcherExited := make(chan struct{})
+		go func() {
+			defer close(watcherExited)
+			select {
+			case <-b.stop.done():
+				cancel()
+			case <-runCtx.Done():
+			}
+		}()
+		defer func() {
+			cancel()
+			<-watcherExited
+		}()
+		if err := b.RunDue(runCtx, vault); err != nil {
 			b.log.Debug("saved search: run the due searches", "vault", vault, "error", err)
 		}
 	})

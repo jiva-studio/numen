@@ -55,6 +55,7 @@ func New(dependencies Dependencies, settings func() Settings, clock ports.Clock)
 	batch := &Batch{
 		open: dependencies.Open, tasks: dependencies.Tasks, log: dependencies.Log, getSettings: settings, clock: clock,
 		records: records, started: started, locks: locks, watches: watches, timers: newTimers(dependencies.Timer), runs: runs,
+		stop: &stopSignal{ch: make(chan struct{}), once: sync.Once{}},
 	}
 	interactive := &Interactive{
 		open: dependencies.Open, log: dependencies.Log, getSettings: settings, clock: clock, started: started,

@@ -115,6 +115,8 @@ func run(errOut io.Writer, mount func(*Server) error, opts ...Option) int {
 	err := mount(s)
 	if err == nil {
 		err = s.Serve()
+	} else {
+		err = errors.Join(err, s.Close())
 	}
 	if err == nil {
 		return 0
