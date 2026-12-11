@@ -19,7 +19,7 @@ function createRegistry(
   const registry = createHostRegistry()
   registry.commands.value = new Map(handlers)
   registry.plugins.activated.value = new Set(activated)
-  registry.plugins.starting.value = new Set(starting)
+  if (registry.plugins.starting) registry.plugins.starting.value = new Set(starting)
   return registry
 }
 

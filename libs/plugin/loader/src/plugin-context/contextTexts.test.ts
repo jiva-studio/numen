@@ -10,7 +10,9 @@ import { createTestContextHost } from '../testing/contextHost'
 const createContext = (permissions: readonly string[]) => {
   const texts: VaultTexts = {
     readLiveText: vi.fn(() => Promise.resolve(null)),
-    createEdit: vi.fn(() => Promise.resolve({ ok: false as const, error: 'missing' })),
+    createEdit: vi.fn<VaultTexts['createEdit']>(() =>
+      Promise.resolve({ ok: false, error: { error: 'notFound', message: 'missing' } }),
+    ),
   }
   const getTexts = vi.fn(() => texts)
   const host = createTestContextHost({ vault: { getTexts } })

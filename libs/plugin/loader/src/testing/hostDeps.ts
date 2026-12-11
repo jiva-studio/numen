@@ -124,14 +124,15 @@ const MEMBERS: GroupMembers = {
   },
 }
 
-type TestHostMember = TestHostDeps[keyof TestHostDeps]
-
 /** The groups of the deps of a plugin host, each holding the members the flat deps give. */
 export function createTestHostDeps(deps: Partial<TestHostDeps> = {}): PluginHostDeps {
-  const pick = (members: object): Partial<TestHostDeps> => {
-    const picked: Partial<Record<keyof TestHostDeps, TestHostMember>> = {}
-    for (const key of Object.keys(members) as (keyof TestHostDeps)[]) {
-      if (key in deps) picked[key] = deps[key]
+  const pick = <G extends object>(members: Record<keyof G, true>): Partial<G> => {
+    const picked: Partial<G> = {}
+    for (const key of Object.keys(members) as (keyof G & keyof TestHostDeps)[]) {
+      const value = deps[key]
+      if (value !== undefined) {
+        Object.assign(picked, { [key]: value })
+      }
     }
     return picked
   }
