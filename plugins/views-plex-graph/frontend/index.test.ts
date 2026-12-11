@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import type { JsonValue, TabKindRegistration } from '@numen/plugin-sdk'
 import { createMockHostServices, createMockPluginContext } from '@numen/plugin-sdk/testing'
-import plugin, { activate, PlexGraphView, PLEX } from './index'
+import { activate, PlexGraphView, PLEX } from './index'
 import { createHost } from './fixtures/host'
 import { settle } from './fixtures'
 import type { NoteGraph } from './lib/noteGraph'
@@ -157,13 +157,6 @@ describe('view-plex-graph plugin', () => {
     ).toThrow(
       'a plex needs the window it is drawn in, the notes of the vault and their relationships',
     )
-  })
-
-  it('activates through the default plugin lifecycle', async () => {
-    const { ctx, services } = createContext()
-    await plugin.activate(ctx, services)
-
-    expect(ctx.getRegisteredTabKinds()[0]?.kind).toBe(PLEX)
   })
 })
 

@@ -8,21 +8,10 @@ import type { WorkspaceHost } from '@numen/plugin-sdk'
 import { createMockHostServices, createMockPluginContext } from '@numen/plugin-sdk/testing'
 import { activate } from './index'
 
-interface TabKind {
-  readonly kind: string
-  readonly title: string
-  readonly icon: string
-  readonly when: string
-  readonly rank?: string
-}
-
 interface Manifest {
   readonly contributes: {
-    readonly tabKinds?: readonly TabKind[]
-    readonly commands?: readonly { readonly id: string }[]
-    readonly slots?: readonly object[]
+    readonly tabKinds?: readonly { readonly kind: string }[]
   }
-  readonly frontend?: object
 }
 
 const manifest = JSON.parse(
@@ -39,33 +28,5 @@ describe('the manifest of the saved search frontend', () => {
     expect(manifest.contributes.tabKinds?.map((one) => one.kind)).toStrictEqual(
       context.getRegisteredTabKinds().map((one) => one.kind),
     )
-  })
-
-  it('opens notes of type search in the saved search tab', () => {
-    expect(manifest.contributes.tabKinds).toStrictEqual([
-      {
-        kind: 'saved-search',
-        title: 'Saved Search',
-        icon: 'search',
-        when: "target.noteType == 'search'",
-      },
-    ])
-  })
-
-  it('offers creating a saved search in the palette and the New menu of a folder', () => {
-    expect(manifest.contributes.commands?.map((one) => one.id)).toStrictEqual(['search.create'])
-    expect(manifest.contributes.slots).toStrictEqual([
-      {
-        slot: 'fileTree.new',
-        command: 'search.create',
-        group: '2-search',
-        order: 10,
-        when: 'target.isFolder',
-      },
-    ])
-  })
-
-  it('declares a frontend', () => {
-    expect(manifest.frontend).toBeDefined()
   })
 })

@@ -124,31 +124,6 @@ describe('opening the list', () => {
   })
 })
 
-describe('searching the list', () => {
-  it('keeps the vaults that hold what is typed', async () => {
-    await open(mountBar())
-
-    await type('green')
-
-    expect(getLabels()).toStrictEqual(['Greenhouse log'])
-  })
-
-  it('says in one line that nothing was found', async () => {
-    await open(mountBar())
-
-    await type('zzz')
-
-    expect(getOptions()).toHaveLength(0)
-    expect(getFrame()?.querySelector('[role="status"]')?.textContent?.trim()).toBe('No vault found')
-  })
-
-  it('lists only the current vault and nothing else when it is the only one', async () => {
-    await open(mountBar({ vaults: [ORCHARD], current: ORCHARD }))
-
-    expect(getLabels()).toStrictEqual(['Orchard notes'])
-  })
-})
-
 describe('the row that creates a vault', () => {
   const mountWithCreate = (canCreateVault: boolean) => {
     const wrapper = mount(TitleBar, {

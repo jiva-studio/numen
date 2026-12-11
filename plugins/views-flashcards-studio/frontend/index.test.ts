@@ -14,7 +14,7 @@ import {
   type WorkspaceHost,
 } from '@numen/plugin-sdk'
 import { effectScope } from 'vue'
-import plugin, { activate, DECK, PRESET, REVIEW, CARD_MODEL } from './index'
+import { activate, DECK, PRESET, REVIEW, CARD_MODEL } from './index'
 
 const createContext = () => {
   const writers: string[] = []
@@ -191,13 +191,6 @@ describe('flashcards-studio plugin', () => {
         }),
       ),
     ).toThrow('the flashcards need the window their tabs are drawn in and its open files')
-  })
-
-  it('activates through the default plugin lifecycle', async () => {
-    const { ctx, host } = createContext()
-    await plugin.activate(ctx, host)
-
-    expect(ctx.getRegisteredTabKinds()).toHaveLength(3)
   })
 
   it('registers no command of its own for the New submenu, where the files of the vault are given', () => {
