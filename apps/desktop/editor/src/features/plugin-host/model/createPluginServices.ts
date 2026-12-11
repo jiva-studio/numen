@@ -15,7 +15,12 @@ import { getNoteInFocus, type WindowTabs } from '@/entities/tab'
 import { formatError } from '@/shared/api/errors'
 import type { MessageLog, MessageWriter } from '@/shared/model/notices/messages'
 import { formatLocalDate } from '../lib/localDate'
-import { createIconHost, createVaultFiles, type VaultFilesDeps } from './fileServices'
+import {
+  createIconHost,
+  createVaultFiles,
+  type CachedVaultFiles,
+  type VaultFilesDeps,
+} from './fileServices'
 import {
   createVaultNotes,
   createWorkspaceFiles,
@@ -81,7 +86,10 @@ export interface VaultAccessDeps {
 /** The notes, the links and the files of the vault. */
 export function createVaultAccess(
   deps: VaultAccessDeps,
-): Pick<PluginServices, 'relations' | 'files'> & { readonly notes: CachedVaultNotes } {
+): Pick<PluginServices, 'relations'> & {
+  readonly notes: CachedVaultNotes
+  readonly files: CachedVaultFiles
+} {
   return {
     notes: createVaultNotes({
       notes: deps.notes,

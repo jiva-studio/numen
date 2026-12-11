@@ -10,6 +10,7 @@ import {
   createPluginNotes,
   createSlotGroups,
   isCommandListed,
+  syncFileProvider,
 } from '@/features/plugin-host'
 import { syncKeybindings } from '@/features/hotkeys'
 import type { createWindowBase } from './createWindowBase'
@@ -161,6 +162,7 @@ export function createWindowPlugins(deps: WindowPluginsDeps) {
       dialogs: dialogs.host,
     }),
   })
+  syncFileProvider(services.files, pluginHost.contextHost.events.onVaultChange, rest.state.plugins)
   vault.vaultChanges.subscribe((event) => {
     services.notes.clearRelatedNotes()
     pluginHost.notifyVaultChange(event)

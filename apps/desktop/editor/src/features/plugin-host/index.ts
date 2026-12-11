@@ -18,6 +18,7 @@ export {
   createWindowService,
   createWorkspaceService,
 } from './model/createPluginServices'
+export { syncFileProvider } from './model/fileServices'
 export { createPluginCatalog } from './model/createPluginCatalog'
 export { createPluginReports } from './model/createPluginReports'
 export { getAppCommandIds } from './model/window/getAppCommandIds'

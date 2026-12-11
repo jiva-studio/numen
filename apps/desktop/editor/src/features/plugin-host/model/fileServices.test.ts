@@ -2,6 +2,7 @@
  * The files of the vault as a plugin's tabs are given them, and the icons the window draws
  * commands and entries with.
  */
+import { ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAnsweredApi } from '@/testing/coreAnswers'
 import { Folder, FolderOpen } from '@lucide/vue'
@@ -9,7 +10,7 @@ import { COMMAND, findIcon } from '@/shared/model/command'
 import { createDownloads } from '@/entities/file'
 import { asValue } from '@numen/result'
 import { NOTE_ERROR_CODE } from '@numen/core-client'
-import { createIconHost, createVaultFiles } from './fileServices'
+import { createIconHost, createVaultFiles, syncFileProvider } from './fileServices'
 
 const target = {
   tab: 't',
@@ -215,6 +216,112 @@ describe('the files kept on demand', () => {
   it('give no provider before a listing showed an absent file', async () => {
     const { files } = createFiles([here])
 
+    expect((await files.list(''))[0]?.provider).toBeUndefined()
+  })
+
+  it('drop the cached provider once cleared, so a later listing with no absent file attaches none', async () => {
+    let entries: object[] = [absent, here]
+    const downloads = createDownloads({
+      fetchFile: async () => undefined,
+      getDownloadProgress: readUnknownProgress,
+    })
+    const files = createVaultFiles({
+      listFiles: async () => entries as never,
+      readTextFile: () => Promise.reject(new Error('a listing reads no text')),
+      writeTextFile: () => Promise.reject(new Error('a listing writes no text')),
+      downloads,
+      making: {} as never,
+      getTarget: () => target as never,
+      runCommand: vi.fn(),
+    })
+
+    expect((await files.list(''))[1]?.provider).toBe('p')
+
+    entries = [here]
+    files.clearProvider()
+
+    expect((await files.list(''))[0]?.provider).toBeUndefined()
+
+    entries = [absent, here]
+    expect((await files.list(''))[1]?.provider).toBe('p')
+  })
+
+  it('ignore an in-flight listing that finishes after the cached provider was cleared', async () => {
+    let finishFirst: (entries: object[]) => void = () => undefined
+    let callCount = 0
+    const downloads = createDownloads({
+      fetchFile: async () => undefined,
+      getDownloadProgress: readUnknownProgress,
+    })
+    const files = createVaultFiles({
+      listFiles: () => {
+        callCount += 1
+        if (callCount === 1) {
+          return new Promise((resolve) => {
+            finishFirst = resolve
+          }) as never
+        }
+        return Promise.resolve([here]) as never
+      },
+      readTextFile: () => Promise.reject(new Error('a listing reads no text')),
+      writeTextFile: () => Promise.reject(new Error('a listing writes no text')),
+      downloads,
+      making: {} as never,
+      getTarget: () => target as never,
+      runCommand: vi.fn(),
+    })
+
+    const pending = files.list('')
+    files.clearProvider()
+    finishFirst([absent, here])
+
+    const stale = await pending
+    expect(stale[1]?.provider).toBeUndefined()
+    expect((await files.list(''))[0]?.provider).toBeUndefined()
+  })
+
+  it('drop the cached provider on vault-wide changes and plugin list updates, not path-scoped changes', async () => {
+    let entries: object[] = [absent, here]
+    let notifyVaultChange: (event: {
+      paths?: readonly string[]
+      renamed?: readonly { from: string; to: string }[]
+    }) => void = () => undefined
+    const plugins = ref<readonly object[]>([{ id: 'p' }])
+    const downloads = createDownloads({
+      fetchFile: async () => undefined,
+      getDownloadProgress: readUnknownProgress,
+    })
+    const files = createVaultFiles({
+      listFiles: async () => entries as never,
+      readTextFile: () => Promise.reject(new Error('a listing reads no text')),
+      writeTextFile: () => Promise.reject(new Error('a listing writes no text')),
+      downloads,
+      making: {} as never,
+      getTarget: () => target as never,
+      runCommand: vi.fn(),
+    })
+    syncFileProvider(
+      files,
+      (_id, handler) => {
+        notifyVaultChange = handler
+      },
+      plugins,
+    )
+
+    expect((await files.list(''))[1]?.provider).toBe('p')
+
+    entries = [here]
+    notifyVaultChange({ paths: ['a.mp4'] })
+    expect((await files.list(''))[0]?.provider).toBe('p')
+
+    notifyVaultChange({})
+    expect((await files.list(''))[0]?.provider).toBeUndefined()
+
+    entries = [absent, here]
+    expect((await files.list(''))[1]?.provider).toBe('p')
+
+    entries = [here]
+    plugins.value = []
     expect((await files.list(''))[0]?.provider).toBeUndefined()
   })
 
