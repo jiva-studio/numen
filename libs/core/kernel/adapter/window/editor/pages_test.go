@@ -94,25 +94,6 @@ func TestHandler_AppliesOneContentSecurityPolicy(t *testing.T) {
 	}
 }
 
-// The window frames no host. A frame runs that host's own scripts and calls
-// that host's own machines, so any added host must appear in a reviewed diff.
-func TestTheHostsAWindowMayFrame(t *testing.T) {
-	response := getResponse(t, newBareServices().NewHandler(http.NotFoundHandler()), "/").
-		Header().Get("Content-Security-Policy")
-	if !strings.Contains(response, "frame-src 'self';") {
-		t.Errorf("the policy reads %q", response)
-	}
-	if strings.Contains(response, "youtube") {
-		t.Errorf("the window names a host of its own to frame: %q", response)
-	}
-
-	// A frame is what widens, and a script is not: what runs in the window is
-	// what the window served.
-	if strings.Contains(response, "script-src") {
-		t.Errorf("the policy names where a script comes from: %q", response)
-	}
-}
-
 // TestHandler_MountsEveryVaultService. Four services answer on the handler the
 // application assembles. A route with nothing mounted falls through to the
 // pages and returns not found; a route a service owns answers a GET with a

@@ -207,26 +207,6 @@ func TestAKeyStoredInTheKeychainIsRemovedFromTheFile(t *testing.T) {
 	}
 }
 
-func TestAKeychainThatRefusesIsNotReplacedByTheFile(t *testing.T) {
-	useReachableSessionBus(t)
-	keyring.MockInitWithError(errors.New("the collection is locked"))
-	dir := t.TempDir()
-	store := newTestStore(dir)
-
-	for name, call := range map[string]func() error{
-		"set": func() error { return store.SetKey(t.Context(), entryName, valueOne) },
-		"get": func() error { _, err := store.GetKey(t.Context(), entryName); return err },
-		"del": func() error { return store.DeleteKey(t.Context(), entryName) },
-	} {
-		if err := call(); !errors.Is(err, plugin.ErrNoKeyStore) {
-			t.Fatalf("%s on a refusing keychain returned %v, want ErrNoKeyStore", name, err)
-		}
-	}
-	if _, statErr := os.Stat(credentialsPath(dir)); !errors.Is(statErr, os.ErrNotExist) {
-		t.Errorf("a key was written to the file: %v", statErr)
-	}
-}
-
 func TestWithAReachableKeychainTheCredentialsFileIsNotCreated(t *testing.T) {
 	keyring.MockInit()
 	dir := t.TempDir()

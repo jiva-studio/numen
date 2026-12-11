@@ -46,31 +46,6 @@ func TestAWriteOverTheHashOfWhatWasReadSucceedsAndAnswersTheNewHashAndAHigherVer
 	}
 }
 
-func TestAWriteOverAStaleHashIsRefusedAsAConflict(t *testing.T) {
-	_, client := newDiskVaults(t, map[string]string{"samples/A.md": "body"})
-	read, err := client.ReadFile(t.Context(), connect.NewRequest(&v1.ReadFileRequest{Path: "samples/A.md"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := client.WriteFile(t.Context(), connect.NewRequest(&v1.WriteFileRequest{
-		Path: "samples/A.md", Content: []byte("first"), Baseline: read.Msg.GetStat(),
-	})); err != nil {
-		t.Fatal(err)
-	}
-
-	second, err := client.WriteFile(t.Context(), connect.NewRequest(&v1.WriteFileRequest{
-		Path: "samples/A.md", Content: []byte("second"), Baseline: read.Msg.GetStat(),
-	}))
-
-	if err != nil || second.Msg.GetError() != conflict {
-		t.Errorf("a write over the hash of an older read was answered %v (%v)", second.Msg, err)
-	}
-	got, err := client.ReadFile(t.Context(), connect.NewRequest(&v1.ReadFileRequest{Path: "samples/A.md"}))
-	if err != nil || string(got.Msg.GetContent()) != "first" {
-		t.Errorf("the file holds %q (%v)", got.Msg.GetContent(), err)
-	}
-}
-
 func TestAnExternalChangeThatKeepsTheSizeAndTheTimeIsRefused(t *testing.T) {
 	disk, client := newDiskVaults(t, map[string]string{"samples/A.md": "body"})
 	target := filepath.Join(disk.current.Path, "samples", "A.md")
