@@ -264,7 +264,9 @@ const (
 type LoopDeps struct {
 	Deps
 
-	Health ports.Health
+	Health  ports.Health
+	Jitter  ports.Jitter
+	SignIns ports.SignIns
 }
 
 // rotation gives each vault the key of the newest epoch.
@@ -276,6 +278,8 @@ type rotation interface {
 type Loop struct {
 	rotate   rotation
 	clock    ports.Clock
+	jitter   ports.Jitter
+	signIns  ports.SignIns
 	health   ports.Health
 	isFailed bool
 	isClean  bool
@@ -283,27 +287,75 @@ type Loop struct {
 
 // NewLoop returns the loop over the dependencies and the clock it waits on.
 func NewLoop(deps LoopDeps, clock ports.Clock) *Loop {
-	return &Loop{rotate: NewRotateVaultKeys(deps.Deps), clock: clock, health: deps.Health, isFailed: false, isClean: false}
+	return &Loop{
+		rotate:   NewRotateVaultKeys(deps.Deps),
+		clock:    clock,
+		jitter:   deps.Jitter,
+		signIns:  deps.SignIns,
+		health:   deps.Health,
+		isFailed: false,
+		isClean:  false,
+	}
 }
 
-// Execute runs until ctx ends and returns its error. A failed round is shown to the person and tried again after twice
-// the wait of the round before, up to five minutes. A device with no identity is tried again the same way and shows nothing:
-// the sign-in says so.
+// Execute runs until ctx ends and returns its error. A failed round is shown to the person and waits from the upper half
+// of its doubling backoff up to five minutes, or at least the Retry-After of a rate-limited answer. A round that fails with
+// a terminal session error waits for the next sign-in that succeeds and resets the backoff.
 func (u *Loop) Execute(ctx context.Context) error {
 	wait := roundInterval
 	for {
+		seen := u.signIns.CountSignIns()
 		_, failure := u.rotate.Execute(ctx)
 		u.report(ctx, failure)
-		if failure == nil {
+		if err := ctx.Err(); err != nil {
+			return errors.Join(err, failure)
+		}
+		if isTerminal(failure) {
+			if err := waitForSignIn(ctx, u.signIns.WatchSignIn(u.countOwnSignIn(failure, seen))); err != nil {
+				return errors.Join(err, failure)
+			}
+			wait = roundInterval
+			continue
+		}
+		delay := roundInterval
+		if failure != nil {
+			limited, _ := errors.AsType[session.RateLimitedError](failure)
+			delay = max(u.pickWait(wait), limited.RetryAfter)
+		} else {
 			wait = roundInterval
 		}
-		if err := u.clock.Wait(ctx, wait); err != nil {
+		if err := u.clock.Wait(ctx, delay); err != nil {
 			return errors.Join(err, failure)
 		}
 		if failure != nil {
 			wait = min(2*wait, longestWait)
 		}
 	}
+}
+
+func (u *Loop) countOwnSignIn(failure error, seen uint64) uint64 {
+	if errors.Is(failure, session.ErrUnauthenticated) && u.signIns.CountSignIns() > seen {
+		return seen + 1
+	}
+	return seen
+}
+
+func isTerminal(err error) bool {
+	return errors.As(err, new(session.DeviceRevokedError)) || errors.Is(err, session.ErrUpdateRequired) || errors.Is(err, session.ErrNoIdentity) ||
+		errors.Is(err, session.ErrSyncNotChosen) || errors.Is(err, session.ErrUnauthenticated)
+}
+
+func waitForSignIn(ctx context.Context, signedIn <-chan struct{}) error {
+	select {
+	case <-signedIn:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (u *Loop) pickWait(d time.Duration) time.Duration {
+	return d/2 + u.jitter.Pick(d-d/2)
 }
 
 func (u *Loop) report(ctx context.Context, failure error) {

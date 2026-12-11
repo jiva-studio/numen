@@ -213,14 +213,15 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	backend := NewBackend(deps).WithDeletions(s.removals, wired.Deletions.NewResolveDeletions()).WithTransfers(s.links, s.links).WithAccountData(accountDeps)
 	backend.Downloads = downloadwire.New(downloadUses.Fetch, downloadUses.Drop, downloadUses.List, downloadUses.Progress)
 	chain, chooseAndAdopt := assembly.NewChain(chaincourier.Deps{Identity: p.identity, Core: p.client, Chain: c.account, Health: p.reports, Clock: p.clock, Sightings: s.account,
-		Endorse: endorse.NewEndorse(deps.Keys.NewEndorseDeps(deps.Shares.NewReadShares())), Boundaries: deps.Keys.NewReadBoundaries(), Choose: choose}, chainWake.WatchChain())
+		Endorse: endorse.NewEndorse(deps.Keys.NewEndorseDeps(deps.Shares.NewReadShares())), Boundaries: deps.Keys.NewReadBoundaries(), Choose: choose},
+		jitter.NewSystem(), signIn.GetSignIns(), chainWake.WatchChain())
 	backend.Vaults.SetChooser(chooseAndAdopt)
 	backend.Vaults.SetWaker(r.wakes)
 	flows := map[string]func(context.Context) error{"link": p.newLinkCourier(address, choose).Execute}
 	syncLoops := map[string]lifecycle.Loop{
 		"sign-in": keep, "restore": watch, "chain": chain,
 		"orphans": assembly.NewOrphanLoop(p.vaults, s.links, s.links, logging.Warn),
-		"rotate":  rotatevaultkeys.NewLoop(rotatevaultkeys.LoopDeps{Deps: deps.Keys.NewRotateDeps(), Health: p.reports}, p.clock),
+		"rotate":  rotatevaultkeys.NewLoop(rotatevaultkeys.LoopDeps{Deps: deps.Keys.NewRotateDeps(), Health: p.reports, Jitter: jitter.NewSystem(), SignIns: signIn.GetSignIns()}, p.clock),
 		"sync":    loop, "watch": push,
 		"account-deletion": accountdata.NewFinishLoop(accountdata.NewFinishCloudDeletion(accountDeps), p.clock),
 	}

@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/hex"
 	"errors"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,6 +16,71 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 )
+
+type stubJitter struct {
+	pick func(limit time.Duration) time.Duration
+}
+
+func (j stubJitter) Pick(limit time.Duration) time.Duration {
+	if j.pick == nil {
+		return limit
+	}
+	return j.pick(limit)
+}
+
+type stubSignIns struct{}
+
+func (stubSignIns) CountSignIns() uint64 { return 0 }
+
+func (stubSignIns) WatchSignIn(uint64) <-chan struct{} { return make(chan struct{}) }
+
+type countedSignIns struct {
+	mu    sync.Mutex
+	next  chan struct{}
+	count uint64
+}
+
+func newCountedSignIns() *countedSignIns {
+	return &countedSignIns{mu: sync.Mutex{}, next: make(chan struct{}), count: 0}
+}
+
+func (s *countedSignIns) CountSignIns() uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.count
+}
+
+func (s *countedSignIns) WatchSignIn(count uint64) <-chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.count > count {
+		passed := make(chan struct{})
+		close(passed)
+		return passed
+	}
+	return s.next
+}
+
+func (s *countedSignIns) signIn() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.count++
+	close(s.next)
+	s.next = make(chan struct{})
+}
+
+type stubRotation struct {
+	calls  int
+	failOn func(call int) error
+}
+
+func (r *stubRotation) Execute(context.Context) (int, error) {
+	r.calls++
+	if r.failOn != nil {
+		return 0, r.failOn(r.calls)
+	}
+	return 0, nil
+}
 
 func TestNewEntry_HandlesEmptyCatalogHistory(t *testing.T) {
 	t.Parallel()
@@ -50,7 +117,7 @@ func TestLoop_BackoffCapsAtLongestWaitAndResetsOnSuccess(t *testing.T) {
 		},
 	}
 
-	loop := NewLoop(LoopDeps{Deps: f.deps(), Health: h}, clock)
+	loop := NewLoop(LoopDeps{Deps: f.deps(), Health: h, Jitter: stubJitter{}, SignIns: stubSignIns{}}, clock)
 	err := loop.Execute(t.Context())
 
 	if !errors.Is(err, stopErr) {
@@ -175,5 +242,221 @@ func TestExecute_SkipsAReceivedShareWithoutServerCalls(t *testing.T) {
 	}
 	if f.catalog.getCalls != 0 || f.chain.calls != 0 {
 		t.Errorf("catalog reads = %d, chain reads = %d, want none for a share only its owner can rotate", f.catalog.getCalls, f.chain.calls)
+	}
+}
+
+func TestPickWait_BoundsAndOddDuration(t *testing.T) {
+	t.Parallel()
+	uZero := &Loop{jitter: stubJitter{pick: func(time.Duration) time.Duration { return 0 }}}
+	if got := uZero.pickWait(10 * time.Second); got != 5*time.Second {
+		t.Errorf("pickWait(10s, jitter=0) = %v, want 5s", got)
+	}
+
+	uFull := &Loop{jitter: stubJitter{pick: func(limit time.Duration) time.Duration { return limit }}}
+	if got := uFull.pickWait(5); got != 5 {
+		t.Errorf("pickWait(5ns, jitter=limit) = %v, want 5ns", got)
+	}
+
+	var receivedLimit time.Duration
+	uMid := &Loop{jitter: stubJitter{pick: func(limit time.Duration) time.Duration {
+		receivedLimit = limit
+		return limit / 2
+	}}}
+	if got := uMid.pickWait(10 * time.Second); got != 7500*time.Millisecond || receivedLimit != 5*time.Second {
+		t.Errorf("pickWait(10s, half) = %v (limit=%v), want 7.5s (limit=5s)", got, receivedLimit)
+	}
+}
+
+func TestLoop_PicksFailedWaitFromUpperHalfWithJitter(t *testing.T) {
+	t.Parallel()
+	stopErr := errors.New("stop loop")
+	clock := &fakeClock{
+		onNth: func(call int, _ time.Duration) error {
+			if call == 4 {
+				return stopErr
+			}
+			return nil
+		},
+	}
+	rot := &stubRotation{failOn: func(call int) error {
+		if call <= 3 {
+			return errors.New("temporary failure")
+		}
+		return nil
+	}}
+	loop := &Loop{
+		rotate:  rot,
+		clock:   clock,
+		jitter:  stubJitter{pick: func(limit time.Duration) time.Duration { return limit / 2 }},
+		signIns: stubSignIns{},
+		health:  &fakeHealth{},
+	}
+
+	err := loop.Execute(t.Context())
+
+	if !errors.Is(err, stopErr) {
+		t.Fatalf("err = %v, want %v", err, stopErr)
+	}
+	want := []time.Duration{45 * time.Second, 90 * time.Second, 3 * time.Minute, roundInterval}
+	if !slices.Equal(clock.waits, want) {
+		t.Errorf("waits = %v, want %v", clock.waits, want)
+	}
+}
+
+func TestLoop_WaitsAtLeastRetryAfterOnRateLimitedFailure(t *testing.T) {
+	t.Parallel()
+	stopErr := errors.New("stop loop")
+	clock := &fakeClock{
+		onNth: func(call int, _ time.Duration) error {
+			if call == 2 {
+				return stopErr
+			}
+			return nil
+		},
+	}
+	rot := &stubRotation{failOn: func(call int) error {
+		if call == 1 {
+			return session.RateLimitedError{RetryAfter: 7 * time.Minute, Cause: errors.New("too many requests")}
+		}
+		return session.RateLimitedError{RetryAfter: 10 * time.Second, Cause: errors.New("too many requests")}
+	}}
+	loop := &Loop{
+		rotate:  rot,
+		clock:   clock,
+		jitter:  stubJitter{},
+		signIns: stubSignIns{},
+		health:  &fakeHealth{},
+	}
+
+	err := loop.Execute(t.Context())
+
+	if !errors.Is(err, stopErr) {
+		t.Fatalf("err = %v, want %v", err, stopErr)
+	}
+	want := []time.Duration{7 * time.Minute, 2 * time.Minute}
+	if !slices.Equal(clock.waits, want) {
+		t.Errorf("waits = %v, want %v", clock.waits, want)
+	}
+}
+
+func TestIsTerminal_CoversEveryTerminalError(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"device revoked", session.DeviceRevokedError{}, true},
+		{"update required", session.ErrUpdateRequired, true},
+		{"no identity", session.ErrNoIdentity, true},
+		{"sync not chosen", session.ErrSyncNotChosen, true},
+		{"unauthenticated", session.ErrUnauthenticated, true},
+		{"transient", errors.New("temporary"), false},
+		{"nil", nil, false},
+	} {
+		if got := isTerminal(tc.err); got != tc.want {
+			t.Errorf("isTerminal(%s) = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestLoop_StopsOnTerminalErrorUntilSignInAndResetsBackoff(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	stopErr := errors.New("stop loop")
+	signIns := newCountedSignIns()
+	rounds := make(chan int, 8)
+	rot := &stubRotation{failOn: func(call int) error {
+		rounds <- call
+		switch call {
+		case 1:
+			return errors.New("temporary failure")
+		case 2:
+			return session.DeviceRevokedError{Chain: []byte("chain")}
+		case 3:
+			return errors.New("temporary failure")
+		default:
+			return nil
+		}
+	}}
+	clock := &fakeClock{
+		onNth: func(call int, _ time.Duration) error {
+			if call == 2 {
+				return stopErr
+			}
+			return nil
+		},
+	}
+	loop := &Loop{
+		rotate:  rot,
+		clock:   clock,
+		jitter:  stubJitter{},
+		signIns: signIns,
+		health:  &fakeHealth{},
+	}
+	done := make(chan error, 1)
+	go func() { done <- loop.Execute(ctx) }()
+
+	if got := <-rounds; got != 1 {
+		t.Fatalf("first round = %d, want 1", got)
+	}
+	if got := <-rounds; got != 2 {
+		t.Fatalf("second round = %d, want 2", got)
+	}
+	select {
+	case got := <-rounds:
+		t.Fatalf("round %d ran while waiting for sign-in after terminal error", got)
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	signIns.signIn()
+	if err := <-done; !errors.Is(err, stopErr) {
+		t.Fatalf("Execute() = %v, want %v", err, stopErr)
+	}
+	want := []time.Duration{roundInterval, roundInterval}
+	if !slices.Equal(clock.waits, want) {
+		t.Errorf("waits = %v, want %v", clock.waits, want)
+	}
+}
+
+func TestLoop_UnauthenticatedAfterOwnSignInWaitsForNextSignIn(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	signIns := newCountedSignIns()
+	rounds := make(chan int, 8)
+	rot := &stubRotation{failOn: func(call int) error {
+		signIns.signIn()
+		rounds <- call
+		return session.ErrUnauthenticated
+	}}
+	loop := &Loop{
+		rotate:  rot,
+		clock:   &fakeClock{},
+		jitter:  stubJitter{},
+		signIns: signIns,
+		health:  &fakeHealth{},
+	}
+	done := make(chan error, 1)
+	go func() { done <- loop.Execute(ctx) }()
+
+	<-rounds
+	select {
+	case got := <-rounds:
+		t.Fatalf("round %d ran before a later sign-in", got)
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	signIns.signIn()
+	select {
+	case <-rounds:
+	case <-time.After(5 * time.Second):
+		t.Fatal("did not resume after the next sign-in")
+	}
+
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) || !errors.Is(err, session.ErrUnauthenticated) {
+		t.Fatalf("Execute() = %v, want joined context.Canceled and ErrUnauthenticated", err)
 	}
 }
