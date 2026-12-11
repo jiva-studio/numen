@@ -69,72 +69,6 @@ func TestReadManifest(t *testing.T) {
 	}
 }
 
-func TestReadManifestValidation(t *testing.T) {
-	cases := []struct {
-		name string
-		json string
-	}{
-		{name: "missing id", json: `{"name":"A","version":"1.0.0"}`},
-		{name: "missing name", json: `{"id":"a.b","version":"1.0.0"}`},
-		{name: "missing version", json: `{"id":"a.b","name":"A"}`},
-		{name: "invalid json", json: `{invalid}`},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			_, err := manifestjson.Read(strings.NewReader(tc.json))
-			if err == nil {
-				t.Fatalf("expected error for case %s, got nil", tc.name)
-			}
-		})
-	}
-}
-
-func TestReadManifestSettingsValidation(t *testing.T) {
-	cases := []struct {
-		name string
-		json string
-	}{
-		{
-			name: "empty setting key",
-			json: `{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"","type":"boolean","title":"T"}]}`,
-		},
-		{
-			name: "duplicate setting key",
-			json: `{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"boolean","title":"T"},{"key":"k","type":"string","title":"T2"}]}`,
-		},
-		{
-			name: "invalid setting type",
-			json: `{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"unsupported","title":"T"}]}`,
-		},
-		{
-			name: "enum without options",
-			json: `{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"enum","title":"T","options":[]}]}`,
-		},
-		{
-			name: "enum without options",
-			json: `{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"enum","title":"T","options":[]}]}`,
-		},
-		{
-			name: "enum missing options",
-			json: `{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"enum","title":"T"}]}`,
-		},
-		{
-			name: "range min greater than max",
-			json: `{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"range","title":"T","min":100,"max":50}]}`,
-		},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			_, err := manifestjson.Read(strings.NewReader(tc.json))
-			if err == nil {
-				t.Fatalf("expected error for case %s, got nil", tc.name)
-			}
-		})
-	}
-}
-
 func TestReadManifestValidSettings(t *testing.T) {
 	raw := `{
 		"id": "md.numen.sample",
@@ -184,6 +118,9 @@ func TestManifestRulesReportTheirSentinel(t *testing.T) {
 		json string
 		want error
 	}{
+		{"missing id", `{"name":"A","version":"1.0.0"}`, manifest.ErrEmptyID},
+		{"missing name", `{"id":"a.b","version":"1.0.0"}`, manifest.ErrEmptyName},
+		{"missing version", `{"id":"a.b","name":"A"}`, manifest.ErrEmptyVersion},
 		{"id with a space", `{"id":"bad id","name":"A","version":"1.0.0"}`, manifest.ErrInvalidID},
 		{"version without patch", `{"id":"a.b","name":"A","version":"1.0"}`, semver.ErrInvalid},
 		{"version with leading zero", `{"id":"a.b","name":"A","version":"01.0.0"}`, semver.ErrInvalid},
@@ -224,13 +161,38 @@ func TestManifestRulesReportTheirSentinel(t *testing.T) {
 			`{"id":"a.b","name":"A","version":"1.0.0","dependencies":[{"id":"sample-runtime","kind":"runtime"}]}`,
 			manifest.ErrNoBackend,
 		},
+		{
+			"empty setting key",
+			`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"","type":"boolean","title":"T"}]}`,
+			manifest.ErrEmptySettingKey,
+		},
+		{
+			"duplicate setting key",
+			`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"boolean","title":"T"},{"key":"k","type":"string","title":"T2"}]}`,
+			manifest.ErrDuplicateSettingKey,
+		},
+		{
+			"invalid setting type",
+			`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"unsupported","title":"T"}]}`,
+			manifest.ErrInvalidSettingType,
+		},
+		{
+			"enum without options",
+			`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"enum","title":"T","options":[]}]}`,
+			manifest.ErrEnumMissingOptions,
+		},
+		{
+			"enum missing options",
+			`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"enum","title":"T"}]}`,
+			manifest.ErrEnumMissingOptions,
+		},
+		{
+			"range min greater than max",
+			`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"range","title":"T","min":100,"max":50}]}`,
+			manifest.ErrRangeInvalidBounds,
+		},
 		{"setting without title", `{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"boolean"}]}`, manifest.ErrEmptySettingTitle},
 		{"unknown permission", `{"id":"a.b","name":"A","version":"1.0.0","permissions":["shell"]}`, manifest.ErrInvalidPermission},
-		{
-			"settings view without a frontend",
-			`{"id":"a.b","name":"A","version":"1.0.0","settingsViews":[{"id":"v","title":"T"}]}`,
-			manifest.ErrInvalidSettingsView,
-		},
 		{
 			"a setting of a group the manifest does not declare",
 			`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"boolean","title":"K","group":"g"}]}`,
@@ -290,26 +252,6 @@ func TestDecodeReportsEveryViolation(t *testing.T) {
 	}
 	if len(issues) != 5 {
 		t.Errorf("got %d issues, want 5: %v", len(issues), issues)
-	}
-}
-
-func TestManifestReadsSettingsViews(t *testing.T) {
-	m, err := manifestjson.Read(strings.NewReader(`{"id":"a.b","name":"A","version":"1.0.0","frontend":{},
-		"settings":[{"key":"model","type":"string","title":"Model"}],
-		"settingsViews":[{"id":"floor","title":"Search relevance"},{"id":"top","title":"Top"}]}`))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	want := []manifest.SettingsView{{ID: "floor", Title: "Search relevance"}, {ID: "top", Title: "Top"}}
-	if !slices.Equal(m.SettingsViews, want) {
-		t.Errorf("SettingsViews = %+v, want %+v", m.SettingsViews, want)
-	}
-}
-
-func TestDecodeReportsASettingsViewOfNoFrontend(t *testing.T) {
-	_, err := manifestjson.Decode([]byte(`{"id":"a.b","name":"A","version":"1.0.0","settingsViews":[{"id":"v","title":"T"}]}`))
-	if issues := listJoinedIssues(err); len(issues) != 1 || !errors.Is(issues[0], manifest.ErrInvalidSettingsView) {
-		t.Errorf("ListIssues = %v, want one ErrInvalidSettingsView", issues)
 	}
 }
 

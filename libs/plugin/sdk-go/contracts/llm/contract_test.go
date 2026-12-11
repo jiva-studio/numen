@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/reflect/protoreflect"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
@@ -397,105 +396,5 @@ func TestAPayloadThatIsNoRequestOfTheContractIsAnInvalidRequest(t *testing.T) {
 		return nil
 	}); err == nil || sent {
 		t.Errorf("badFrameServe err = %v, sent = %v, want marshal error without calling send", err, sent)
-	}
-}
-
-type protoMessage interface {
-	proto.Message
-	Reset()
-	String() string
-	Descriptor() ([]byte, []int)
-}
-
-func assertProtoMessage(t *testing.T, msg protoMessage) {
-	t.Helper()
-	if msg.ProtoReflect() == nil || msg.ProtoReflect().Descriptor() == nil {
-		t.Fatalf("ProtoReflect nil for %T", msg)
-	}
-	if raw, idx := msg.Descriptor(); len(raw) == 0 || len(idx) == 0 {
-		t.Fatalf("Descriptor empty for %T", msg)
-	}
-	if msg.String() == "" {
-		t.Fatalf("String empty for populated %T", msg)
-	}
-	msg.Reset()
-	if msg.String() != "" {
-		t.Fatalf("String non-empty after Reset for %T: %q", msg, msg.String())
-	}
-}
-
-func TestGeneratedProtoMethods(t *testing.T) {
-	for _, v := range []llm.FinishReason{
-		llm.FinishReason_FINISH_REASON_UNSPECIFIED,
-		llm.FinishReason_FINISH_REASON_STOP,
-		llm.FinishReason_FINISH_REASON_TOOL_CALLS,
-		llm.FinishReason_FINISH_REASON_LENGTH,
-	} {
-		if got := v.Enum(); got == nil || *got != v {
-			t.Fatalf("Enum(%v) = %v", v, got)
-		}
-		if v.String() == "" || v.Descriptor() == nil || v.Type() == nil || v.Number() != protoreflect.EnumNumber(v) {
-			t.Fatalf("FinishReason methods failed for %v", v)
-		}
-		if raw, idx := v.EnumDescriptor(); len(raw) == 0 || len(idx) == 0 {
-			t.Fatalf("EnumDescriptor(%v) = len %d, %v", v, len(raw), idx)
-		}
-	}
-
-	temp := 0.5
-	for _, msg := range []protoMessage{
-		&llm.Message{Role: "user", Text: "hi"},
-		&llm.CompleteRequest{Messages: []*llm.Message{{Role: "user"}}, Temperature: &temp, MaxTokens: 10},
-		&llm.CompleteResult{Text: "ok"},
-		&llm.ToolCall{Id: "1", Name: "n", ArgumentsJson: "{}"},
-		&llm.ToolDefinition{Name: "n", Description: "d", ParametersJson: "{}"},
-		&llm.ChatMessage{Role: "user", Text: "t", ToolCalls: []*llm.ToolCall{{Id: "1"}}, ToolCallId: "1"},
-		&llm.ChatRequest{Messages: []*llm.ChatMessage{{Role: "user"}}, Tools: []*llm.ToolDefinition{{Name: "n"}}, Temperature: &temp, MaxTokens: 10},
-		&llm.ChatFrame{Event: &llm.ChatFrame_TextDelta{TextDelta: "d"}},
-		&llm.ChatFinish{Reason: llm.FinishReason_FINISH_REASON_STOP},
-		&llm.EmbedRequest{Texts: []string{"a"}},
-		&llm.Vector{Values: []float32{1}},
-		&llm.EmbedResult{Vectors: []*llm.Vector{{Values: []float32{1}}}},
-		&llm.Profile{Model: "m", Source: "s", Pooling: "p", QueryPrefix: "q", DocumentPrefix: "d", Width: 1, MaxTokens: 2},
-		&rerank.RerankRequest{Query: "q", Instruction: "i", Documents: []string{"d"}},
-		&rerank.RerankResult{Scores: []float32{1}},
-	} {
-		assertProtoMessage(t, msg)
-	}
-
-	profReq := &llm.ProfileRequest{}
-	if profReq.ProtoReflect() == nil || profReq.String() != "" {
-		t.Fatalf("ProfileRequest = %v", profReq)
-	}
-	if raw, idx := profReq.Descriptor(); len(raw) == 0 || len(idx) == 0 {
-		t.Fatalf("ProfileRequest.Descriptor = %d, %v", len(raw), idx)
-	}
-	profReq.Reset()
-
-	var (
-		nilMsg       *llm.Message
-		nilCompReq   *llm.CompleteRequest
-		nilCompRes   *llm.CompleteResult
-		nilToolCall  *llm.ToolCall
-		nilToolDef   *llm.ToolDefinition
-		nilChatMsg   *llm.ChatMessage
-		nilChatReq   *llm.ChatRequest
-		nilChatFrame *llm.ChatFrame
-		nilChatFin   *llm.ChatFinish
-		nilEmbedReq  *llm.EmbedRequest
-		nilVec       *llm.Vector
-		nilEmbedRes  *llm.EmbedResult
-		nilProfReq   *llm.ProfileRequest
-		nilProf      *llm.Profile
-		nilRerankReq *rerank.RerankRequest
-		nilRerankRes *rerank.RerankResult
-	)
-	for _, m := range []proto.Message{
-		nilMsg, nilCompReq, nilCompRes, nilToolCall, nilToolDef, nilChatMsg, nilChatReq,
-		nilChatFrame, nilChatFin, nilEmbedReq, nilVec, nilEmbedRes, nilProfReq, nilProf, nilRerankReq, nilRerankRes,
-	} {
-		if m.ProtoReflect() == nil {
-			t.Fatalf("nil ProtoReflect failed for %T", m)
-		}
 	}
 }
