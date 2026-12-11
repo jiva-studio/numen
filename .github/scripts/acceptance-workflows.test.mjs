@@ -14,6 +14,10 @@ function readWorkflow(name) {
 test('acceptance groups and E2E use the same nightly build artifact', () => {
   const { jobs } = readWorkflow('reports')
   assert.equal(jobs.build.uses, './.github/workflows/desktop-e2e-build.yml')
+  assert.equal(jobs.acceptance.uses, './.github/workflows/desktop-acceptance.yml')
+  assert.equal(jobs['live-sync'].uses, './.github/workflows/desktop-live.yml')
+  assert.equal(jobs.stand.uses, './.github/workflows/stand.yml')
+  assert.equal(jobs.e2e.uses, './.github/workflows/desktop-e2e-run.yml')
   for (const name of ['acceptance', 'live-sync', 'stand', 'e2e']) {
     assert.deepEqual(jobs[name].needs, ['build'])
     assert.equal(jobs[name].with['artifact-name'], '${{ needs.build.outputs.artifact-name }}')
@@ -22,6 +26,9 @@ test('acceptance groups and E2E use the same nightly build artifact', () => {
     assert.ok(jobs.report.needs.includes(name))
     assert.ok(jobs.summary.needs.includes(name))
   }
+  assert.equal(jobs['build-macos'], undefined)
+  assert.equal(jobs['build-windows'], undefined)
+  assert.equal(jobs['acceptance-live'], undefined)
 })
 
 test('nightly release requires success from offline acceptance, E2E, live and stand', () => {
@@ -34,15 +41,61 @@ test('nightly release requires success from offline acceptance, E2E, live and st
   }
 })
 
-test('the run result includes the optional manual macOS jobs', () => {
-  const { jobs } = readWorkflow('reports')
-  assert.ok(jobs.summary.needs.includes('build-macos'))
-  assert.ok(jobs.summary.needs.includes('acceptance-live'))
+test('live tests split reusable prebuilt runs from standalone dispatch', () => {
+  const reusable = readWorkflow('desktop-live')
+  assert.equal(reusable.on.workflow_dispatch, undefined)
+  assert.equal(reusable.on.workflow_call.inputs['artifact-name'].required, true)
+  assert.equal(reusable.jobs.build, undefined)
+  assert.equal(reusable.jobs.live.needs, undefined)
+
+  const standalone = readWorkflow('live')
+  assert.equal(standalone.on.workflow_call, undefined)
+  assert.ok(standalone.on.workflow_dispatch)
+  assert.equal(standalone.jobs.build.uses, './.github/workflows/desktop-e2e-build.yml')
+  assert.deepEqual(standalone.jobs.live.needs, ['build'])
+  assert.equal(standalone.jobs.live.uses, './.github/workflows/desktop-live.yml')
+  assert.equal(standalone.jobs.live.with['artifact-name'], '${{ needs.build.outputs.artifact-name }}')
+})
+
+test('E2E planning separates prebuilt runs from the standalone and PR entry point', () => {
+  const runner = readWorkflow('desktop-e2e-run')
+  assert.equal(runner.on.workflow_dispatch, undefined)
+  assert.equal(runner.on.workflow_call.inputs['artifact-name'].required, true)
+  assert.equal(runner.jobs.build, undefined)
+  assert.equal(runner.jobs.plan.name, 'Plan E2E')
+  assert.deepEqual(runner.jobs.desktop.needs, ['plan'])
+  assert.deepEqual(runner.jobs.flashcards.needs, ['plan'])
+
+  const entry = readWorkflow('desktop-e2e')
+  assert.ok(entry.on.workflow_call)
+  assert.ok(entry.on.workflow_dispatch)
+  assert.equal(entry.jobs.build.uses, './.github/workflows/desktop-e2e-build.yml')
+  assert.deepEqual(entry.jobs.specs.needs, ['build'])
+  assert.equal(entry.jobs.specs.uses, './.github/workflows/desktop-e2e-run.yml')
+  assert.deepEqual(entry.jobs.acceptance.needs, ['build'])
+  assert.equal(entry.jobs.acceptance.uses, './.github/workflows/desktop-acceptance.yml')
+  assert.deepEqual(entry.jobs.e2e.needs, ['build', 'specs', 'acceptance'])
+})
+
+test('guest live runs live in a dedicated workflow invoked by nightly and manual dispatch', () => {
+  const guests = readWorkflow('live-guests')
+  assert.ok(guests.on.workflow_dispatch)
+  assert.ok(guests.on.workflow_call)
+  assert.ok(guests.jobs['build-macos'])
+  assert.ok(guests.jobs['build-windows'])
+  assert.deepEqual(guests.jobs['acceptance-live'].needs, ['build-macos', 'build-windows'])
+
+  const nightly = readWorkflow('nightly')
+  assert.equal(nightly.jobs['live-guests'].uses, './.github/workflows/live-guests.yml')
+  assert.equal(nightly.jobs.report.uses, './.github/workflows/acceptance-report.yml')
+  assert.ok(nightly.jobs.report.needs.includes('tests'))
+  assert.ok(nightly.jobs.report.needs.includes('live-guests'))
+  assert.equal(nightly.jobs.tests.with['skip-report'], true)
 })
 
 test('real acceptance jobs download the build and publish separate reports on failure', () => {
   for (const [workflow, job, name] of [
-    ['live', 'live', 'acceptance-blobs-live-linux'],
+    ['desktop-live', 'live', 'acceptance-blobs-live-linux'],
     ['stand', 'acceptance', 'acceptance-blobs-stand-linux-${{ matrix.shard }}'],
   ]) {
     const { jobs } = readWorkflow(workflow)
@@ -54,7 +107,7 @@ test('real acceptance jobs download the build and publish separate reports on fa
 })
 
 test('live acceptance runs without a stand and stand keeps both Go suites in a job of their own', () => {
-  const { jobs: live } = readWorkflow('live')
+  const { jobs: live } = readWorkflow('desktop-live')
   const { jobs: stand } = readWorkflow('stand')
   const { on } = readWorkflow('reports')
 
