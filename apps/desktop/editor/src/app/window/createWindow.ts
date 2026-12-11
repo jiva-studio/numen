@@ -8,7 +8,7 @@ import { createWindowApi } from './createWindowApi'
 import { createWindowBase } from './createWindowBase'
 import { createWindowPalettes } from './createWindowPalettes'
 import { createWindowPlugins } from './createWindowPlugins'
-import { createWindowStart } from './createWindowStart'
+import { createWindowStart, registerWindowControls } from './createWindowStart'
 
 /** Everything the window is made of, made once and handed to what draws it. */
 export const createWindow = (transports: WindowTransports) => {
@@ -34,13 +34,22 @@ export const createWindow = (transports: WindowTransports) => {
     appCommands,
     plugins,
   })
+  const startFoundation = { api, log, rest, frame, connections, settingsRequests }
+  registerWindowControls({
+    foundation: startFoundation,
+    windowTabs: tabs.windowTabs,
+    windowSettings,
+    pluginHealth: vault.window.pluginHealth,
+    getTarget,
+    plugins,
+    palettes,
+  })
   const { views, tabMenu, bootstrap } = createWindowStart({
-    foundation: { api, log, rest, frame, connections, settingsRequests },
+    foundation: startFoundation,
     tabs,
     tabParts,
     vault,
     windowSettings,
-    getTarget,
     plugins,
     palettes,
   })

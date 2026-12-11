@@ -13,8 +13,8 @@ import { createCommandIconFinder, createSearchMenu } from '@/features/plugin-hos
 import type { CommandRegistry, Notes, SettingsRequest } from '@/shared/model/command'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import type { WindowTabs } from '@/entities/tab'
-import { createHostConnection } from './createHostConnection'
-import { createPluginPalette } from './createPluginPalette'
+import { connectHostPort, createHostCommands } from './createHostConnection'
+import { createPluginCommands, createPluginPalette } from './createPluginPalette'
 import type { createWindowBase } from './createWindowBase'
 import type { createWindowPlugins } from './createWindowPlugins'
 
@@ -81,9 +81,13 @@ export function createWindowPalettes(deps: WindowPalettesDeps) {
   const pluginPalette = createPluginPalette({
     pluginHost,
     commandDeclarations: declaredCommands,
-    itemLists: vault.itemLists,
+    plugin: createPluginCommands({
+      pluginHost,
+      commandDeclarations: declaredCommands,
+      itemLists: vault.itemLists,
+      registry: foundation.registry,
+    }),
     commandDeps,
-    registry: foundation.registry,
     appCommands,
     getTarget,
     windowSettings,
@@ -115,21 +119,27 @@ export function createWindowPalettes(deps: WindowPalettesDeps) {
     palette.commands.palette.open,
   )
   vault.renames.subscribe((renamed) => palette.commands.navigation.applyRenames(renamed))
+  const windowCommands = createHostCommands({
+    pluginHost,
+    appCommands,
+    getTarget,
+    items: pluginPalette.sources.items,
+    palette,
+  })
+  connectHostPort({
+    hostPort,
+    commands: windowCommands,
+    getTarget,
+    palette,
+    commandDeps,
+    getCommandIcon: createCommandIconFinder(pluginHost, declaredCommands),
+  })
   return {
     palette,
     picker: plugins.picker,
     dialogs: plugins.dialogs,
     commandDeps,
     pluginPalette,
-    windowCommands: createHostConnection({
-      hostPort,
-      pluginHost,
-      appCommands,
-      getTarget,
-      items: pluginPalette.sources.items,
-      palette,
-      commandDeps,
-      getCommandIcon: createCommandIconFinder(pluginHost, declaredCommands),
-    }),
+    windowCommands,
   }
 }

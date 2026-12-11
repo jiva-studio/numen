@@ -3,20 +3,12 @@
  * the window gives a plugin, and the host read through the views it draws.
  */
 import { computed } from 'vue'
-import {
-  SLOT,
-  openExternalUrl,
-  type DialogHost,
-  type PickerHost,
-  type PluginHost,
-  type PluginStatus,
-} from '@numen/plugin-loader'
-import { createNoticeQueue, type NoticeQueue, type WindowFrame } from '@numen/workbench'
+import { SLOT, openExternalUrl, type PluginHost, type PluginStatus } from '@numen/plugin-loader'
+import { createNoticeQueue, type WindowFrame } from '@numen/workbench'
 import type { SettingsStore } from '@/entities/settings'
 import type { PickerSession } from '@/features/command-palette'
 import {
   createDialogStack,
-  createNoticeParts,
   createPluginSupport,
   createTabActionParts,
   createTabKindParts,
@@ -46,11 +38,9 @@ export interface ServicePartsDeps {
   readonly api: WindowApi
   readonly rest: SettingsStore
   readonly services: PluginServices
-  readonly notices: NoticeQueue
+  readonly noticeParts: HostParts
   readonly pluginNotes: PluginNotes
   readonly hostParts: readonly HostParts[]
-  readonly picker?: PickerHost | undefined
-  readonly dialogs?: DialogHost | undefined
 }
 
 /**
@@ -70,7 +60,7 @@ export function createServiceParts(deps: ServicePartsDeps): readonly HostParts[]
       api: plugins.pluginHost,
       rest: deps.rest,
     }),
-    createNoticeParts({ queue: deps.notices, picker: deps.picker, dialogs: deps.dialogs }),
+    deps.noticeParts,
     {
       kinds: {
         readNote: pluginNotes.readNote,

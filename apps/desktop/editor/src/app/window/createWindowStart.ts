@@ -103,6 +103,39 @@ type StartFoundation = Pick<
   'api' | 'log' | 'rest' | 'frame' | 'connections' | 'settingsRequests'
 >
 
+/** What the controls of the window read of the base, the plugins and the palettes. */
+export interface WindowControlsDeps {
+  readonly foundation: StartFoundation
+  readonly windowTabs: WindowTabs
+  readonly windowSettings: WindowBase['windowSettings']
+  readonly pluginHealth: WindowBase['vault']['window']['pluginHealth']
+  readonly getTarget: WindowBase['getTarget']
+  readonly plugins: ReturnType<typeof createWindowPlugins>
+  readonly palettes: ReturnType<typeof createWindowPalettes>
+}
+
+/** Registers the settings page of the window and the keys the person presses in it. */
+export function registerWindowControls(deps: WindowControlsDeps): void {
+  const { windowTabs, plugins, palettes } = deps
+  registerSettingsPage({
+    foundation: deps.foundation,
+    windowSettings: deps.windowSettings,
+    windowTabs,
+    plugins: {
+      host: plugins.pluginHost,
+      health: deps.pluginHealth,
+      commands: plugins.hostPort.commands,
+      getSlotGroups: plugins.slotGroups,
+    },
+  })
+  createWindowKeys({
+    windowTabs,
+    getTarget: deps.getTarget,
+    palette: palettes.palette,
+    pluginCommands: palettes.pluginPalette.plugin.pluginCommands,
+  })
+}
+
 /** What the start of the window reads of the base, the plugins and the palettes. */
 export interface WindowStartDeps {
   readonly foundation: StartFoundation
@@ -110,35 +143,17 @@ export interface WindowStartDeps {
   readonly tabParts: WindowBase['tabParts']
   readonly vault: WindowBase['vault']
   readonly windowSettings: WindowBase['windowSettings']
-  readonly getTarget: WindowBase['getTarget']
   readonly plugins: ReturnType<typeof createWindowPlugins>
   readonly palettes: ReturnType<typeof createWindowPalettes>
 }
 
 export function createWindowStart(deps: WindowStartDeps) {
-  const { foundation, tabs, tabParts, vault, windowSettings, getTarget, plugins, palettes } = deps
+  const { foundation, tabs, tabParts, vault, windowSettings, plugins, palettes } = deps
   const { api, log, rest, frame } = foundation
   const writeMessage = log.getWriter('command')
   const { windowTabs } = tabs
   const { pluginHost, pluginLoader, declaredCommands } = plugins
   const { editing, window, vaults } = vault
-  registerSettingsPage({
-    foundation,
-    windowSettings,
-    windowTabs,
-    plugins: {
-      host: pluginHost,
-      health: window.pluginHealth,
-      commands: plugins.hostPort.commands,
-      getSlotGroups: plugins.slotGroups,
-    },
-  })
-  createWindowKeys({
-    windowTabs,
-    getTarget,
-    palette: palettes.palette,
-    pluginCommands: palettes.pluginPalette.plugin.pluginCommands,
-  })
   return {
     views: createWindowViews({ pluginHost, frame }),
     tabMenu: createWindowTabMenu({

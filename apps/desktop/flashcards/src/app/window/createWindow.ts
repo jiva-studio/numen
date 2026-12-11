@@ -52,12 +52,14 @@ export function createWindow(transport: Transport, deps: WindowDeps = {}) {
   const backgroundTasks = useWindowTasks(createTaskApi(clients.windowService), noticeQueue)
   const { getSlotLayout } = useSlotLayouts(createSlotLayoutSource(clients.settingsService))
   const { host, styles, mountView, titleBarView } = createShellHost({
-    openExternal: (href) => openExternalUrl(href, frameRuntime),
+    frame: {
+      openExternal: (href) => openExternalUrl(href, frameRuntime),
+      getPlatform: () => frame.platform.value,
+    },
     relations: createWindowRelations(clients.notes),
     getConnections: createPluginConnectionFinder(clients.connectionCalls),
     tabs,
     notices: noticeQueue,
-    getPlatform: () => frame.platform.value,
     getSlotLayout,
     services: {
       commands: createWindowCommands(),
