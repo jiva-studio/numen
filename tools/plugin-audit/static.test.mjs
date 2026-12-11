@@ -70,6 +70,30 @@ describe('Layer 1 static scanners', () => {
     )
   })
 
+  it('ends a PNG at its first IEND chunk, not at the last IEND in the file', () => {
+    const chunk = (type, data) => {
+      const length = Buffer.alloc(4)
+      length.writeUInt32BE(data.length)
+      return Buffer.concat([length, Buffer.from(type), data, Buffer.alloc(4)])
+    }
+    const png = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      chunk('IHDR', Buffer.alloc(13)),
+      chunk('IEND', Buffer.alloc(0)),
+    ])
+    assert.deepEqual(scanBinary('icon.png', png), [])
+    const payload = Buffer.concat([Buffer.from('#!/bin/sh\n'), Buffer.from('IEND'), Buffer.alloc(4)])
+    assert.deepEqual(
+      scanBinary('icon.png', Buffer.concat([png, payload])).map((one) => [one.rule, one.message]),
+      [
+        [
+          'binary-trailing-data',
+          `icon.png holds ${payload.length} bytes after the end of the PNG image.`,
+        ],
+      ],
+    )
+  })
+
   it('warns on text that addresses the auditing model, in any file', () => {
     const text = [
       'export const a = 1',
