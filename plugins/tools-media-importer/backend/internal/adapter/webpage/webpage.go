@@ -16,6 +16,7 @@ import (
 	readability "github.com/go-shiori/go-readability"
 	"golang.org/x/net/http/httpproxy"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download"
 )
 
@@ -80,8 +81,8 @@ func newClient(lookupNetIP lookupNetIPFunc) *Client {
 // proxyRoutes picks the environment proxy for each request and knows the addresses of the proxies the environment names.
 // The dial to a proxy address skips the public-address check, so a request that goes direct to a proxy address
 // is refused unless that address is a public IP.
-// A proxied host name is resolved here first and refused if it names a non-public address. A name that does not
-// resolve here goes to the proxy, which may be the only resolver on the network.
+// A proxied host name is refused if it is a loopback, metadata, or non-public literal host, or if local resolution
+// returns a non-public address. A name that does not resolve here goes to the proxy, which may be the only resolver on the network.
 type proxyRoutes struct {
 	getEnvironmentProxy func(*url.URL) (*url.URL, error)
 	lookupNetIP         lookupNetIPFunc
@@ -139,6 +140,9 @@ func (r *proxyRoutes) getProxy(req *http.Request) (*url.URL, error) {
 }
 
 func (r *proxyRoutes) rejectNonPublicName(ctx context.Context, host string) error {
+	if netaddr.IsLoopbackHost(host) || netaddr.IsPrivateIP(host) || netaddr.IsMetadataHost(host) {
+		return fmt.Errorf("%w: %s", ErrAddressNotPublic, host)
+	}
 	if addrs, err := r.lookupNetIP(ctx, "ip", host); err == nil {
 		for _, addr := range addrs {
 			if !isPublicAddr(addr) {
@@ -189,8 +193,7 @@ func rejectNonPublicAddress(_ string, address string, _ syscall.RawConn) error {
 }
 
 func isPublicAddr(addr netip.Addr) bool {
-	addr = addr.Unmap()
-	return addr.IsGlobalUnicast() && !addr.IsPrivate() && !netip.MustParsePrefix("100.64.0.0/10").Contains(addr)
+	return !netaddr.IsPrivateIP(addr.String())
 }
 
 type limitedBody struct {
