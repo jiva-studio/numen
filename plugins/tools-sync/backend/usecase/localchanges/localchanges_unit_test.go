@@ -785,7 +785,7 @@ func TestGetSettledAt_CountsFromTheFirstSightingOfAFileWhoseTimeIsAhead(t *testi
 	}
 }
 
-func TestScanLocalChangesReturnsReadAndWrittenSightings(t *testing.T) {
+func TestScanLocalChangesExecuteSightings(t *testing.T) {
 	t.Run("returns updated sightings when a file changes", func(t *testing.T) {
 		sf := newScanFixture()
 		modTime := sf.clock.now.Add(-time.Minute)
