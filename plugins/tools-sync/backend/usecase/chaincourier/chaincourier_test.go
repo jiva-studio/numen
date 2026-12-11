@@ -257,7 +257,7 @@ func newLoop(c *synctest.Computer) *chainloop.Loop {
 	deps := c.ChainDeps()
 	return chainloop.NewLoop(chainloop.Deps{
 		Publish: chaincourier.NewPublish(deps), Adopt: chaincourier.NewAdopt(deps),
-		Clock: c.Clock, Jitter: synctest.NewJitter(1), SignIns: c.SignIn.GetSignIns(), Health: deps.Health,
+		Clock: c.Clock, Jitter: synctest.NewJitter(1), SignIns: c.GetSignIns(), Health: deps.Health,
 	})
 }
 

@@ -218,7 +218,7 @@ func TestLoop_ShowsAFailedRoundAndDoublesTheWaitUntilARoundSucceeds(t *testing.T
 	defer stop()
 	go func() {
 		loop := rotatevaultkeys.NewLoop(rotatevaultkeys.LoopDeps{
-			Deps: deps, Health: c.NewHealth(), Jitter: synctest.NewJitter(1), SignIns: c.SignIn.GetSignIns(),
+			Deps: deps, Health: c.NewHealth(), Jitter: synctest.NewJitter(1), SignIns: c.GetSignIns(),
 		}, c.Clock)
 		if err := loop.Execute(ctx); err != nil && !errors.Is(err, context.Canceled) {
 			t.Error(err)
