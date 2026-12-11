@@ -30,9 +30,11 @@ import (
 type storage struct {
 	numenv1connect.UnimplementedFileProviderServiceHandler
 
-	mu    sync.Mutex
-	calls []string
-	err   error
+	mu         sync.Mutex
+	calls      []string
+	err        error
+	dropError  v1.ErrorCode
+	dropDetail string
 }
 
 func (s *storage) FetchFile(
@@ -46,7 +48,7 @@ func (s *storage) DropDownload(
 	_ context.Context, r *connect.Request[v1.FileProviderServiceDropDownloadRequest],
 ) (*connect.Response[v1.FileProviderServiceDropDownloadResponse], error) {
 	s.record("drop " + r.Msg.GetVaultId() + " " + r.Msg.GetPath())
-	return connect.NewResponse(&v1.FileProviderServiceDropDownloadResponse{}), s.err
+	return connect.NewResponse(&v1.FileProviderServiceDropDownloadResponse{Error: s.dropError, Detail: s.dropDetail}), s.err
 }
 
 func (s *storage) GetDownloadProgress(
@@ -127,7 +129,7 @@ func TestFetchingAFileCallsTheEnabledPluginThatProvidesFiles(t *testing.T) {
 }
 
 func TestDropDownload_PluginFailure_ReturnsTheError(t *testing.T) {
-	plugin := &storage{err: connect.NewError(connect.CodeFailedPrecondition, errors.New("The file has changes that are not sent"))}
+	plugin := &storage{dropError: v1.ErrorCode_ERROR_CODE_CHANGED, dropDetail: "The file has changes that are not sent"}
 	host := startHost(t, providerManifest, func(mux *http.ServeMux) {
 		mux.Handle(numenv1connect.NewFileProviderServiceHandler(plugin))
 	})

@@ -156,6 +156,14 @@ const (
 	// A folder is at the path, or a file is where a folder of the path should
 	// be. The path holds no note.
 	ErrorCode_ERROR_CODE_IS_FOLDER ErrorCode = 60
+	// Sealed data or a sealed box does not open for this plugin, context and account.
+	ErrorCode_ERROR_CODE_CANNOT_OPEN ErrorCode = 61
+	// This device has no restore waiting for an account chain.
+	ErrorCode_ERROR_CODE_NO_PENDING_RESTORE ErrorCode = 62
+	// The account chain does not parse, verify, or extend this account.
+	ErrorCode_ERROR_CODE_INVALID_CHAIN ErrorCode = 63
+	// No revoke of this device is waiting for the server.
+	ErrorCode_ERROR_CODE_NO_PENDING_REVOKE ErrorCode = 64
 )
 
 // Enum value maps for ErrorCode.
@@ -222,6 +230,10 @@ var (
 		58: "ERROR_CODE_EMPTY_PASSPHRASE",
 		59: "ERROR_CODE_LINK_TEXT_INVALID",
 		60: "ERROR_CODE_IS_FOLDER",
+		61: "ERROR_CODE_CANNOT_OPEN",
+		62: "ERROR_CODE_NO_PENDING_RESTORE",
+		63: "ERROR_CODE_INVALID_CHAIN",
+		64: "ERROR_CODE_NO_PENDING_REVOKE",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":              0,
@@ -285,6 +297,10 @@ var (
 		"ERROR_CODE_EMPTY_PASSPHRASE":         58,
 		"ERROR_CODE_LINK_TEXT_INVALID":        59,
 		"ERROR_CODE_IS_FOLDER":                60,
+		"ERROR_CODE_CANNOT_OPEN":              61,
+		"ERROR_CODE_NO_PENDING_RESTORE":       62,
+		"ERROR_CODE_INVALID_CHAIN":            63,
+		"ERROR_CODE_NO_PENDING_REVOKE":        64,
 	}
 )
 
@@ -616,7 +632,7 @@ const file_numen_v1_shared_proto_rawDesc = "" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
 	"\x05group\x18\x03 \x01(\tR\x05group\x12\x16\n" +
 	"\x06detail\x18\x04 \x01(\tR\x06detail\x12\x12\n" +
-	"\x04when\x18\x05 \x01(\tR\x04when*\xe0\r\n" +
+	"\x04when\x18\x05 \x01(\tR\x04when*\xdf\x0e\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14ERROR_CODE_NOT_FOUND\x10\x01\x12\x19\n" +
@@ -679,7 +695,11 @@ const file_numen_v1_shared_proto_rawDesc = "" +
 	"\x1bERROR_CODE_WRONG_PASSPHRASE\x109\x12\x1f\n" +
 	"\x1bERROR_CODE_EMPTY_PASSPHRASE\x10:\x12 \n" +
 	"\x1cERROR_CODE_LINK_TEXT_INVALID\x10;\x12\x18\n" +
-	"\x14ERROR_CODE_IS_FOLDER\x10<BHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
+	"\x14ERROR_CODE_IS_FOLDER\x10<\x12\x1a\n" +
+	"\x16ERROR_CODE_CANNOT_OPEN\x10=\x12!\n" +
+	"\x1dERROR_CODE_NO_PENDING_RESTORE\x10>\x12\x1c\n" +
+	"\x18ERROR_CODE_INVALID_CHAIN\x10?\x12 \n" +
+	"\x1cERROR_CODE_NO_PENDING_REVOKE\x10@BHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
 var (
 	file_numen_v1_shared_proto_rawDescOnce sync.Once

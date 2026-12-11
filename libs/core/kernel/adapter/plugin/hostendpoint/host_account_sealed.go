@@ -59,7 +59,10 @@ func (e *accountEndpoint) SealData(
 	}
 	sealed, err := account.SealData(ctx, pluginID, req.Msg.GetContext(), req.Msg.GetPlain())
 	if err != nil {
-		return nil, getAccountError(err)
+		if code, ok := getAccountErrorCode(err); ok {
+			return connect.NewResponse(&v1.SealDataResponse{Error: code}), nil
+		}
+		return nil, connect.NewError(connect.CodeInternal, errAccountFailure)
 	}
 	return connect.NewResponse(&v1.SealDataResponse{Sealed: sealed}), nil
 }
@@ -76,7 +79,10 @@ func (e *accountEndpoint) OpenData(
 	}
 	plain, err := account.OpenData(ctx, pluginID, req.Msg.GetContext(), req.Msg.GetSealed())
 	if err != nil {
-		return nil, getAccountError(err)
+		if code, ok := getAccountErrorCode(err); ok {
+			return connect.NewResponse(&v1.OpenDataResponse{Error: code}), nil
+		}
+		return nil, connect.NewError(connect.CodeInternal, errAccountFailure)
 	}
 	return connect.NewResponse(&v1.OpenDataResponse{Plain: plain}), nil
 }
@@ -90,7 +96,10 @@ func (e *accountEndpoint) GetPendingRestore(
 	}
 	pending, err := restore.GetPendingRestore(ctx)
 	if err != nil {
-		return nil, getAccountError(err)
+		if code, ok := getAccountErrorCode(err); ok {
+			return connect.NewResponse(&v1.GetPendingRestoreResponse{Error: code}), nil
+		}
+		return nil, connect.NewError(connect.CodeInternal, errAccountFailure)
 	}
 	return connect.NewResponse(&v1.GetPendingRestoreResponse{
 		IsPending:     pending.IsPending,
@@ -112,7 +121,10 @@ func (e *accountEndpoint) SignAsRecovery(
 	}
 	signature, err := restore.SignAsRecovery(ctx, pluginID, message)
 	if err != nil {
-		return nil, getAccountError(err)
+		if code, ok := getAccountErrorCode(err); ok {
+			return connect.NewResponse(&v1.SignAsRecoveryResponse{Error: code}), nil
+		}
+		return nil, connect.NewError(connect.CodeInternal, errAccountFailure)
 	}
 	return connect.NewResponse(&v1.SignAsRecoveryResponse{Signature: signature}), nil
 }
@@ -125,7 +137,10 @@ func (e *accountEndpoint) CompleteRestore(
 		return nil, err
 	}
 	if err := restore.CompleteRestore(ctx, pluginID, req.Msg.GetChain()); err != nil {
-		return nil, getAccountError(err)
+		if code, ok := getAccountErrorCode(err); ok {
+			return connect.NewResponse(&v1.CompleteRestoreResponse{Error: code}), nil
+		}
+		return nil, connect.NewError(connect.CodeInternal, errAccountFailure)
 	}
 	return connect.NewResponse(&v1.CompleteRestoreResponse{}), nil
 }
@@ -142,7 +157,10 @@ func (e *accountEndpoint) OpenSealedBox(
 	}
 	plain, err := account.OpenSealedBox(ctx, pluginID, req.Msg.GetContext(), req.Msg.GetSealed())
 	if err != nil {
-		return nil, getAccountError(err)
+		if code, ok := getAccountErrorCode(err); ok {
+			return connect.NewResponse(&v1.OpenSealedBoxResponse{Error: code}), nil
+		}
+		return nil, connect.NewError(connect.CodeInternal, errAccountFailure)
 	}
 	return connect.NewResponse(&v1.OpenSealedBoxResponse{Plain: plain}), nil
 }

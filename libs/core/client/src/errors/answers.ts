@@ -103,6 +103,10 @@ const ERROR_CODE: Record<number, ErrorCode | null> = {
   [ProtoErrorCode.EMPTY_PASSPHRASE]: 'unreadable',
   [ProtoErrorCode.LINK_TEXT_INVALID]: 'unreadable',
   [ProtoErrorCode.IS_FOLDER]: 'notANote',
+  [ProtoErrorCode.CANNOT_OPEN]: 'unreadable',
+  [ProtoErrorCode.NO_PENDING_RESTORE]: 'unreadable',
+  [ProtoErrorCode.INVALID_CHAIN]: 'unreadable',
+  [ProtoErrorCode.NO_PENDING_REVOKE]: 'unreadable',
 } satisfies Record<ProtoErrorCode, ErrorCode | null>
 
 /** What one answer encountered as an error, and nothing where it succeeded. */

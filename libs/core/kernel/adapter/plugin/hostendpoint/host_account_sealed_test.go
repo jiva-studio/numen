@@ -103,14 +103,17 @@ func TestSealDataAndOpenDataRefuseMoreThan32KiBAndAcceptExactly32KiB(t *testing.
 	}
 }
 
-func TestADataThatCannotBeOpenedAnswersAFailedPreconditionWithTheReasonCannotOpen(t *testing.T) {
+func TestADataThatCannotBeOpenedAnswersErrorCodeCannotOpen(t *testing.T) {
 	h := newAccountHost(t)
 	h.operations.err = identitydomain.ErrCannotOpen
 
-	_, err := h.client("token-a").OpenData(t.Context(), connect.NewRequest(&v1.OpenDataRequest{Context: []byte("c"), Sealed: []byte("sealed")}))
+	response, err := h.client("token-a").OpenData(t.Context(), connect.NewRequest(&v1.OpenDataRequest{Context: []byte("c"), Sealed: []byte("sealed")}))
 
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition || readReason(err) != "CANNOT_OPEN" {
-		t.Errorf("error = %v, reason %q, want failed precondition with CANNOT_OPEN", err, readReason(err))
+	if err != nil {
+		t.Fatalf("OpenData() = %v", err)
+	}
+	if response.Msg.GetError() != v1.ErrorCode_ERROR_CODE_CANNOT_OPEN || len(response.Msg.GetPlain()) != 0 {
+		t.Errorf("response = %v, want ERROR_CODE_CANNOT_OPEN with empty plain", response.Msg)
 	}
 }
 
@@ -119,17 +122,21 @@ func TestADeviceWithoutAnIdentityAnswersNoIdentityToSealAndOpen(t *testing.T) {
 	h.operations.err = identitydomain.ErrNoIdentity
 	client := h.client("token-a")
 
-	_, sealErr := client.SealData(t.Context(), connect.NewRequest(&v1.SealDataRequest{Plain: []byte("m")}))
-	_, openErr := client.OpenData(t.Context(), connect.NewRequest(&v1.OpenDataRequest{Sealed: []byte("m")}))
+	sealResp, sealErr := client.SealData(t.Context(), connect.NewRequest(&v1.SealDataRequest{Plain: []byte("m")}))
+	openResp, openErr := client.OpenData(t.Context(), connect.NewRequest(&v1.OpenDataRequest{Sealed: []byte("m")}))
 
-	for name, err := range map[string]error{"seal": sealErr, "open": openErr} {
-		if connect.CodeOf(err) != connect.CodeFailedPrecondition || readReason(err) != "NO_IDENTITY" {
-			t.Errorf("%s: error = %v, reason %q, want failed precondition with NO_IDENTITY", name, err, readReason(err))
-		}
+	if sealErr != nil || openErr != nil {
+		t.Fatalf("seal = %v, open = %v", sealErr, openErr)
+	}
+	if sealResp.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_IDENTITY || len(sealResp.Msg.GetSealed()) != 0 {
+		t.Errorf("seal = %v, want ERROR_CODE_NO_IDENTITY with empty sealed", sealResp.Msg)
+	}
+	if openResp.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_IDENTITY || len(openResp.Msg.GetPlain()) != 0 {
+		t.Errorf("open = %v, want ERROR_CODE_NO_IDENTITY with empty plain", openResp.Msg)
 	}
 }
 
-func TestAKeyStoreFailureOfSealedDataIsInternalAndNamesNoReason(t *testing.T) {
+func TestAKeyStoreFailureOfSealedDataIsInternal(t *testing.T) {
 	h := newAccountHost(t)
 	h.operations.err = errors.New("the keychain refuses")
 	client := h.client("token-a")
@@ -138,13 +145,13 @@ func TestAKeyStoreFailureOfSealedDataIsInternalAndNamesNoReason(t *testing.T) {
 	_, openErr := client.OpenData(t.Context(), connect.NewRequest(&v1.OpenDataRequest{Sealed: []byte("m")}))
 
 	for name, err := range map[string]error{"seal": sealErr, "open": openErr} {
-		if connect.CodeOf(err) != connect.CodeInternal || readReason(err) != "" {
-			t.Errorf("%s: error = %v, reason %q, want internal with no reason", name, err, readReason(err))
+		if connect.CodeOf(err) != connect.CodeInternal {
+			t.Errorf("%s: error = %v, want internal", name, err)
 		}
 	}
 }
 
-func TestSealedDataResponsesHoldOnlyTheDataAndNothingSecret(t *testing.T) {
+func TestSealedDataResponsesHoldOnlyTheDataErrorAndNothingSecret(t *testing.T) {
 	h := newAccountHost(t)
 	client := h.client("token-a")
 
@@ -154,11 +161,11 @@ func TestSealedDataResponsesHoldOnlyTheDataAndNothingSecret(t *testing.T) {
 	if sealErr != nil || openErr != nil {
 		t.Fatalf("seal = %v, open = %v", sealErr, openErr)
 	}
-	if got := sealed.Msg.ProtoReflect().Descriptor().Fields().Len(); got != 1 {
-		t.Errorf("the seal response has %d fields, want 1", got)
+	if got := sealed.Msg.ProtoReflect().Descriptor().Fields().Len(); got != 2 {
+		t.Errorf("the seal response has %d fields, want 2", got)
 	}
-	if got := opened.Msg.ProtoReflect().Descriptor().Fields().Len(); got != 1 {
-		t.Errorf("the open response has %d fields, want 1", got)
+	if got := opened.Msg.ProtoReflect().Descriptor().Fields().Len(); got != 2 {
+		t.Errorf("the open response has %d fields, want 2", got)
 	}
 }
 
@@ -175,8 +182,8 @@ func TestAPluginReadsThePendingRestoreWithPublicKeysOnly(t *testing.T) {
 	if !got.GetIsPending() || !bytes.Equal(got.GetRootSignKey(), h.operations.pending.RootSignKey) || !bytes.Equal(got.GetDeviceSignKey(), h.operations.pending.DeviceSignKey) {
 		t.Errorf("response = %v, want the pending restore", got)
 	}
-	if fields := got.ProtoReflect().Descriptor().Fields().Len(); fields != 3 {
-		t.Errorf("the response has %d fields, want the 3 public ones", fields)
+	if fields := got.ProtoReflect().Descriptor().Fields().Len(); fields != 4 {
+		t.Errorf("the response has %d fields, want the 3 public ones and error", fields)
 	}
 }
 
@@ -225,18 +232,22 @@ func TestASignAsRecoveryMessageOfNoBytesOrOverTheLimitIsAnInvalidArgument(t *tes
 	}
 }
 
-func TestSigningAsRecoveryWithNothingPendingAnswersFailedPreconditionWithTheReasonNoPendingRestore(t *testing.T) {
+func TestSigningAsRecoveryWithNothingPendingAnswersErrorCodeNoPendingRestore(t *testing.T) {
 	h := newAccountHost(t)
 	h.operations.err = identitydomain.ErrNoPendingRestore
 	client := h.client("token-a")
 
-	_, signErr := client.SignAsRecovery(t.Context(), connect.NewRequest(&v1.SignAsRecoveryRequest{Message: []byte("m")}))
-	_, completeErr := client.CompleteRestore(t.Context(), connect.NewRequest(&v1.CompleteRestoreRequest{Chain: []byte("chain")}))
+	signResp, signErr := client.SignAsRecovery(t.Context(), connect.NewRequest(&v1.SignAsRecoveryRequest{Message: []byte("m")}))
+	completeResp, completeErr := client.CompleteRestore(t.Context(), connect.NewRequest(&v1.CompleteRestoreRequest{Chain: []byte("chain")}))
 
-	for name, err := range map[string]error{"sign": signErr, "complete": completeErr} {
-		if connect.CodeOf(err) != connect.CodeFailedPrecondition || readReason(err) != "NO_PENDING_RESTORE" {
-			t.Errorf("%s: error = %v, reason %q, want failed precondition with NO_PENDING_RESTORE", name, err, readReason(err))
-		}
+	if signErr != nil || completeErr != nil {
+		t.Fatalf("sign = %v, complete = %v", signErr, completeErr)
+	}
+	if signResp.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_PENDING_RESTORE || len(signResp.Msg.GetSignature()) != 0 {
+		t.Errorf("sign = %v, want ERROR_CODE_NO_PENDING_RESTORE with empty signature", signResp.Msg)
+	}
+	if completeResp.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_PENDING_RESTORE {
+		t.Errorf("complete = %v, want ERROR_CODE_NO_PENDING_RESTORE", completeResp.Msg)
 	}
 }
 
@@ -269,29 +280,35 @@ func TestACompleteRestoreWithNoChainReportsToTheCoreThatTheServerHasNoSuchAccoun
 	}
 }
 
-func TestAChainThatDoesNotVerifyIsAnInvalidArgumentWithTheReasonInvalidChain(t *testing.T) {
+func TestAChainThatDoesNotVerifyAnswersErrorCodeInvalidChain(t *testing.T) {
 	h := newAccountHost(t)
 	h.operations.err = identitydomain.ErrInvalidChain
 
-	_, err := h.client("token-a").CompleteRestore(t.Context(), connect.NewRequest(&v1.CompleteRestoreRequest{Chain: []byte("broken")}))
+	response, err := h.client("token-a").CompleteRestore(t.Context(), connect.NewRequest(&v1.CompleteRestoreRequest{Chain: []byte("broken")}))
 
-	if connect.CodeOf(err) != connect.CodeInvalidArgument || readReason(err) != "INVALID_CHAIN" {
-		t.Errorf("error = %v, reason %q, want invalid argument with INVALID_CHAIN", err, readReason(err))
+	if err != nil {
+		t.Fatalf("CompleteRestore() = %v", err)
+	}
+	if response.Msg.GetError() != v1.ErrorCode_ERROR_CODE_INVALID_CHAIN {
+		t.Errorf("error = %v, want ERROR_CODE_INVALID_CHAIN", response.Msg.GetError())
 	}
 }
 
-func TestAnIdentityThatExistsRefusesTheRestoreAsAFailedPrecondition(t *testing.T) {
+func TestAnIdentityThatExistsAnswersErrorCodeAlreadyExists(t *testing.T) {
 	h := newAccountHost(t)
 	h.operations.err = identitydomain.ErrIdentityExists
 
-	_, err := h.client("token-a").CompleteRestore(t.Context(), connect.NewRequest(&v1.CompleteRestoreRequest{}))
+	response, err := h.client("token-a").CompleteRestore(t.Context(), connect.NewRequest(&v1.CompleteRestoreRequest{}))
 
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Errorf("error = %v, want failed precondition", err)
+	if err != nil {
+		t.Fatalf("CompleteRestore() = %v", err)
+	}
+	if response.Msg.GetError() != v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS {
+		t.Errorf("error = %v, want ERROR_CODE_ALREADY_EXISTS", response.Msg.GetError())
 	}
 }
 
-func TestAKeyStoreFailureOfARestoreCallIsInternalAndNamesNoReason(t *testing.T) {
+func TestAKeyStoreFailureOfARestoreCallIsInternal(t *testing.T) {
 	h := newAccountHost(t)
 	h.operations.err = errors.New("the keychain refuses")
 	client := h.client("token-a")
@@ -301,8 +318,8 @@ func TestAKeyStoreFailureOfARestoreCallIsInternalAndNamesNoReason(t *testing.T) 
 	_, completeErr := client.CompleteRestore(t.Context(), connect.NewRequest(&v1.CompleteRestoreRequest{}))
 
 	for name, err := range map[string]error{"pending": pendingErr, "sign": signErr, "complete": completeErr} {
-		if connect.CodeOf(err) != connect.CodeInternal || readReason(err) != "" {
-			t.Errorf("%s: error = %v, reason %q, want internal with no reason", name, err, readReason(err))
+		if connect.CodeOf(err) != connect.CodeInternal {
+			t.Errorf("%s: error = %v, want internal", name, err)
 		}
 	}
 }

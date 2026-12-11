@@ -49,7 +49,10 @@ func (c *Client) GetLinkWork(ctx context.Context, sinceVersion uint64, wait time
 		SinceVersion: sinceVersion, WaitSeconds: checkedint.ClampUint32(int(max(wait, 0) / time.Second)),
 	}))
 	if err != nil {
-		return LinkWork{}, readError(err)
+		return LinkWork{}, err
+	}
+	if err := readErrorCode(response.Msg.GetError()); err != nil {
+		return LinkWork{}, err
 	}
 	return LinkWork{
 		Version:      response.Msg.GetVersion(),
@@ -65,25 +68,30 @@ func (c *Client) GetLinkWork(ctx context.Context, sinceVersion uint64, wait time
 
 // SetLinkChannel gives the link the channel of 16 bytes the relay made. It returns ErrNoLink where no link waits for one.
 func (c *Client) SetLinkChannel(ctx context.Context, id []byte) error {
-	if _, err := c.rpc.SetLinkChannel(ctx, connect.NewRequest(&v1.SetLinkChannelRequest{ChannelId: id})); err != nil {
-		return readError(err)
+	response, err := c.rpc.SetLinkChannel(ctx, connect.NewRequest(&v1.SetLinkChannelRequest{ChannelId: id}))
+	if err != nil {
+		return err
 	}
-	return nil
+	return readErrorCode(response.Msg.GetError())
 }
 
 // PutLinkInbound hands the core a blob the other side posted. It returns ErrNoLink where no link is in progress.
 func (c *Client) PutLinkInbound(ctx context.Context, blob []byte) error {
-	if _, err := c.rpc.PutLinkInbound(ctx, connect.NewRequest(&v1.PutLinkInboundRequest{Blob: blob})); err != nil {
-		return readError(err)
+	response, err := c.rpc.PutLinkInbound(ctx, connect.NewRequest(&v1.PutLinkInboundRequest{Blob: blob}))
+	if err != nil {
+		return err
 	}
-	return nil
+	return readErrorCode(response.Msg.GetError())
 }
 
 // GetChainPublish returns the chain the core waits to have accepted by the server.
 func (c *Client) GetChainPublish(ctx context.Context) (ChainPublish, error) {
 	response, err := c.rpc.GetChainPublish(ctx, connect.NewRequest(&v1.GetChainPublishRequest{}))
 	if err != nil {
-		return ChainPublish{}, readError(err)
+		return ChainPublish{}, err
+	}
+	if err := readErrorCode(response.Msg.GetError()); err != nil {
+		return ChainPublish{}, err
 	}
 	return ChainPublish{IsPending: response.Msg.GetIsPending(), Chain: response.Msg.GetChain()}, nil
 }
@@ -91,19 +99,21 @@ func (c *Client) GetChainPublish(ctx context.Context) (ChainPublish, error) {
 // PutChainPublished tells the core the answer of the server to the chain it published. Where another device appended
 // first, accepted is false and latest is the chain the server holds. It returns ErrNoLink where nothing waited for the server.
 func (c *Client) PutChainPublished(ctx context.Context, accepted bool, latest []byte) error {
-	if _, err := c.rpc.PutChainPublished(ctx, connect.NewRequest(&v1.PutChainPublishedRequest{Accepted: accepted, Latest: latest})); err != nil {
-		return readError(err)
+	response, err := c.rpc.PutChainPublished(ctx, connect.NewRequest(&v1.PutChainPublishedRequest{Accepted: accepted, Latest: latest}))
+	if err != nil {
+		return err
 	}
-	return nil
+	return readErrorCode(response.Msg.GetError())
 }
 
 // AdoptChain gives the core a chain the server holds. It returns ErrInvalidChain for bytes that are not a chain or that
 // do not extend the chain of this device.
 func (c *Client) AdoptChain(ctx context.Context, chain []byte) error {
-	if _, err := c.rpc.AdoptChain(ctx, connect.NewRequest(&v1.AdoptChainRequest{Chain: chain})); err != nil {
-		return readError(err)
+	response, err := c.rpc.AdoptChain(ctx, connect.NewRequest(&v1.AdoptChainRequest{Chain: chain}))
+	if err != nil {
+		return err
 	}
-	return nil
+	return readErrorCode(response.Msg.GetError())
 }
 
 // LogPosition is an entry of a log a plugin keeps outside the chain.
@@ -127,7 +137,10 @@ func (c *Client) PutRevokeBoundaries(ctx context.Context, device []byte, boundar
 	}
 	response, err := c.rpc.PutRevokeBoundaries(ctx, connect.NewRequest(&v1.PutRevokeBoundariesRequest{DeviceSignKey: device, Boundaries: positions}))
 	if err != nil {
-		return nil, readError(err)
+		return nil, err
+	}
+	if err := readErrorCode(response.Msg.GetError()); err != nil {
+		return nil, err
 	}
 	return response.Msg.GetChain(), nil
 }

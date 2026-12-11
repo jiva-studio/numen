@@ -5,7 +5,6 @@ import (
 	"errors"
 
 	"connectrpc.com/connect"
-	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
@@ -13,18 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
-const (
-	maxSignedMessage = 4096
-	noIdentityReason = "NO_IDENTITY"
-	noIdentityDomain = "numen.v1.HostAccountService"
-
-	cannotOpenReason       = "CANNOT_OPEN"
-	noPendingRestoreReason = "NO_PENDING_RESTORE"
-	invalidChainReason     = "INVALID_CHAIN"
-	identityExistsReason   = "IDENTITY_EXISTS"
-	noLinkReason           = "NO_LINK"
-	noPendingRevokeReason  = "NO_PENDING_REVOKE"
-)
+const maxSignedMessage = 4096
 
 var (
 	errNoAccount      = errors.New("the host keeps no identity for plugins")
@@ -63,7 +51,10 @@ func (e *accountEndpoint) SignAsDevice(
 	}
 	signature, err := account.SignAsDevice(ctx, pluginID, message)
 	if err != nil {
-		return nil, getAccountError(err)
+		if code, ok := getAccountErrorCode(err); ok {
+			return connect.NewResponse(&v1.SignAsDeviceResponse{Error: code}), nil
+		}
+		return nil, connect.NewError(connect.CodeInternal, errAccountFailure)
 	}
 	return connect.NewResponse(&v1.SignAsDeviceResponse{Signature: signature}), nil
 }
@@ -80,7 +71,10 @@ func (e *accountEndpoint) GetPublicIdentity(
 	}
 	public, err := account.GetPublicIdentity(ctx)
 	if err != nil {
-		return nil, getAccountError(err)
+		if code, ok := getAccountErrorCode(err); ok {
+			return connect.NewResponse(&v1.GetPublicIdentityResponse{Error: code}), nil
+		}
+		return nil, connect.NewError(connect.CodeInternal, errAccountFailure)
 	}
 	return connect.NewResponse(&v1.GetPublicIdentityResponse{
 		AccountFingerprint: public.AccountFingerprint,
@@ -95,32 +89,27 @@ func (e *accountEndpoint) GetPublicIdentity(
 
 type accountRefusal struct {
 	target error
-	code   connect.Code
-	reason string
+	code   v1.ErrorCode
 }
 
 func getAccountRefusals() []accountRefusal {
 	return []accountRefusal{
-		{identitydomain.ErrNoIdentity, connect.CodeFailedPrecondition, noIdentityReason},
-		{identitydomain.ErrNoChain, connect.CodeFailedPrecondition, noIdentityReason},
-		{identitydomain.ErrCannotOpen, connect.CodeFailedPrecondition, cannotOpenReason},
-		{identitydomain.ErrNoPendingRestore, connect.CodeFailedPrecondition, noPendingRestoreReason},
-		{identitydomain.ErrInvalidChain, connect.CodeInvalidArgument, invalidChainReason},
-		{identitydomain.ErrIdentityExists, connect.CodeFailedPrecondition, identityExistsReason},
-		{identitydomain.ErrNoLink, connect.CodeFailedPrecondition, noLinkReason},
-		{identitydomain.ErrNoPendingRevoke, connect.CodeFailedPrecondition, noPendingRevokeReason},
+		{identitydomain.ErrNoIdentity, v1.ErrorCode_ERROR_CODE_NO_IDENTITY},
+		{identitydomain.ErrNoChain, v1.ErrorCode_ERROR_CODE_NO_IDENTITY},
+		{identitydomain.ErrCannotOpen, v1.ErrorCode_ERROR_CODE_CANNOT_OPEN},
+		{identitydomain.ErrNoPendingRestore, v1.ErrorCode_ERROR_CODE_NO_PENDING_RESTORE},
+		{identitydomain.ErrInvalidChain, v1.ErrorCode_ERROR_CODE_INVALID_CHAIN},
+		{identitydomain.ErrIdentityExists, v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS},
+		{identitydomain.ErrNoLink, v1.ErrorCode_ERROR_CODE_NO_LINK},
+		{identitydomain.ErrNoPendingRevoke, v1.ErrorCode_ERROR_CODE_NO_PENDING_REVOKE},
 	}
 }
 
-func getAccountError(err error) error {
+func getAccountErrorCode(err error) (v1.ErrorCode, bool) {
 	for _, refusal := range getAccountRefusals() {
 		if errors.Is(err, refusal.target) {
-			failure := connect.NewError(refusal.code, refusal.target)
-			if detail, detailErr := connect.NewErrorDetail(&errdetails.ErrorInfo{Reason: refusal.reason, Domain: noIdentityDomain}); detailErr == nil {
-				failure.AddDetail(detail)
-			}
-			return failure
+			return refusal.code, true
 		}
 	}
-	return connect.NewError(connect.CodeInternal, errAccountFailure)
+	return v1.ErrorCode_ERROR_CODE_UNSPECIFIED, false
 }

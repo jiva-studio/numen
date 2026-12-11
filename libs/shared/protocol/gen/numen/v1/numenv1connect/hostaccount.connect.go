@@ -91,21 +91,21 @@ type HostAccountServiceClient interface {
 	// of this device. The context is bound into the sealed bytes. Plain is at most 32 KiB.
 	SealData(context.Context, *connect.Request[v1.SealDataRequest]) (*connect.Response[v1.SealDataResponse], error)
 	// OpenData decrypts bytes that SealData sealed for the plugin of the token and the same context, on any
-	// device of the account. Bytes that do not open answer FAILED_PRECONDITION with the reason CANNOT_OPEN.
+	// device of the account. Bytes that do not open set ERROR_CODE_CANNOT_OPEN on the response.
 	OpenData(context.Context, *connect.Request[v1.OpenDataRequest]) (*connect.Response[v1.OpenDataResponse], error)
 	// OpenSealedBox opens a box that identity.SealToAccountBox sealed to the account box key of this device, for the
-	// plugin of the token and the same context. The secret key stays in the host. Bytes that do not open answer
-	// FAILED_PRECONDITION with the reason CANNOT_OPEN.
+	// plugin of the token and the same context. The secret key stays in the host. Bytes that do not open set
+	// ERROR_CODE_CANNOT_OPEN on the response.
 	OpenSealedBox(context.Context, *connect.Request[v1.OpenSealedBoxRequest]) (*connect.Response[v1.OpenSealedBoxResponse], error)
 	// GetPendingRestore returns the public keys of a restore that waits for the account chain of the server.
 	GetPendingRestore(context.Context, *connect.Request[v1.GetPendingRestoreRequest]) (*connect.Response[v1.GetPendingRestoreResponse], error)
 	// SignAsRecovery signs the message with the recovery key of the pending restore. The signed bytes are
 	// "numen/v1/recovery-sign/", the id of the plugin of the token, a zero byte and the message. Nothing
-	// pending answers FAILED_PRECONDITION with the reason NO_PENDING_RESTORE.
+	// pending sets ERROR_CODE_NO_PENDING_RESTORE on the response.
 	SignAsRecovery(context.Context, *connect.Request[v1.SignAsRecoveryRequest]) (*connect.Response[v1.SignAsRecoveryResponse], error)
 	// CompleteRestore finishes the pending restore with the chain the server stores for the account, or
 	// with no chain when the server has no such account. A chain that does not verify or does not belong to
-	// the words answers INVALID_ARGUMENT with the reason INVALID_CHAIN.
+	// the words sets ERROR_CODE_INVALID_CHAIN on the response.
 	CompleteRestore(context.Context, *connect.Request[v1.CompleteRestoreRequest]) (*connect.Response[v1.CompleteRestoreResponse], error)
 	// GetLinkWork returns what the courier of a link carries: the channel to make or use, the blobs to post to
 	// the other side and whether the link ended. It returns at once when the version differs from since_version,
@@ -113,18 +113,17 @@ type HostAccountServiceClient interface {
 	GetLinkWork(context.Context, *connect.Request[v1.GetLinkWorkRequest]) (*connect.Response[v1.GetLinkWorkResponse], error)
 	// SetLinkChannel gives the link the channel the courier made on the relay, 16 bytes.
 	SetLinkChannel(context.Context, *connect.Request[v1.SetLinkChannelRequest]) (*connect.Response[v1.SetLinkChannelResponse], error)
-	// PutLinkInbound hands the core a blob the other side posted. No link answers FAILED_PRECONDITION with the
-	// reason NO_LINK.
+	// PutLinkInbound hands the core a blob the other side posted. No link sets ERROR_CODE_NO_LINK on the response.
 	PutLinkInbound(context.Context, *connect.Request[v1.PutLinkInboundRequest]) (*connect.Response[v1.PutLinkInboundResponse], error)
 	// GetChainPublish returns the chain the core waits to have accepted by the server.
 	GetChainPublish(context.Context, *connect.Request[v1.GetChainPublishRequest]) (*connect.Response[v1.GetChainPublishResponse], error)
 	// PutChainPublished tells the core the answer of the server to the chain it published.
 	PutChainPublished(context.Context, *connect.Request[v1.PutChainPublishedRequest]) (*connect.Response[v1.PutChainPublishedResponse], error)
 	// AdoptChain gives the core a chain the server holds. A chain that does not parse or does not extend the chain
-	// of this device answers INVALID_ARGUMENT with the reason INVALID_CHAIN.
+	// of this device sets ERROR_CODE_INVALID_CHAIN on the response.
 	AdoptChain(context.Context, *connect.Request[v1.AdoptChainRequest]) (*connect.Response[v1.AdoptChainResponse], error)
 	// PutRevokeBoundaries signs the pending revoke of the device again with the boundaries and returns the chain to publish, which
-	// the core then waits to have accepted. No pending revoke of the device answers FAILED_PRECONDITION; a boundary that is not a
+	// the core then waits to have accepted. No pending revoke of the device sets ERROR_CODE_NO_PENDING_REVOKE on the response; a boundary that is not a
 	// position of a log answers INVALID_ARGUMENT.
 	PutRevokeBoundaries(context.Context, *connect.Request[v1.PutRevokeBoundariesRequest]) (*connect.Response[v1.PutRevokeBoundariesResponse], error)
 }
@@ -338,21 +337,21 @@ type HostAccountServiceHandler interface {
 	// of this device. The context is bound into the sealed bytes. Plain is at most 32 KiB.
 	SealData(context.Context, *connect.Request[v1.SealDataRequest]) (*connect.Response[v1.SealDataResponse], error)
 	// OpenData decrypts bytes that SealData sealed for the plugin of the token and the same context, on any
-	// device of the account. Bytes that do not open answer FAILED_PRECONDITION with the reason CANNOT_OPEN.
+	// device of the account. Bytes that do not open set ERROR_CODE_CANNOT_OPEN on the response.
 	OpenData(context.Context, *connect.Request[v1.OpenDataRequest]) (*connect.Response[v1.OpenDataResponse], error)
 	// OpenSealedBox opens a box that identity.SealToAccountBox sealed to the account box key of this device, for the
-	// plugin of the token and the same context. The secret key stays in the host. Bytes that do not open answer
-	// FAILED_PRECONDITION with the reason CANNOT_OPEN.
+	// plugin of the token and the same context. The secret key stays in the host. Bytes that do not open set
+	// ERROR_CODE_CANNOT_OPEN on the response.
 	OpenSealedBox(context.Context, *connect.Request[v1.OpenSealedBoxRequest]) (*connect.Response[v1.OpenSealedBoxResponse], error)
 	// GetPendingRestore returns the public keys of a restore that waits for the account chain of the server.
 	GetPendingRestore(context.Context, *connect.Request[v1.GetPendingRestoreRequest]) (*connect.Response[v1.GetPendingRestoreResponse], error)
 	// SignAsRecovery signs the message with the recovery key of the pending restore. The signed bytes are
 	// "numen/v1/recovery-sign/", the id of the plugin of the token, a zero byte and the message. Nothing
-	// pending answers FAILED_PRECONDITION with the reason NO_PENDING_RESTORE.
+	// pending sets ERROR_CODE_NO_PENDING_RESTORE on the response.
 	SignAsRecovery(context.Context, *connect.Request[v1.SignAsRecoveryRequest]) (*connect.Response[v1.SignAsRecoveryResponse], error)
 	// CompleteRestore finishes the pending restore with the chain the server stores for the account, or
 	// with no chain when the server has no such account. A chain that does not verify or does not belong to
-	// the words answers INVALID_ARGUMENT with the reason INVALID_CHAIN.
+	// the words sets ERROR_CODE_INVALID_CHAIN on the response.
 	CompleteRestore(context.Context, *connect.Request[v1.CompleteRestoreRequest]) (*connect.Response[v1.CompleteRestoreResponse], error)
 	// GetLinkWork returns what the courier of a link carries: the channel to make or use, the blobs to post to
 	// the other side and whether the link ended. It returns at once when the version differs from since_version,
@@ -360,18 +359,17 @@ type HostAccountServiceHandler interface {
 	GetLinkWork(context.Context, *connect.Request[v1.GetLinkWorkRequest]) (*connect.Response[v1.GetLinkWorkResponse], error)
 	// SetLinkChannel gives the link the channel the courier made on the relay, 16 bytes.
 	SetLinkChannel(context.Context, *connect.Request[v1.SetLinkChannelRequest]) (*connect.Response[v1.SetLinkChannelResponse], error)
-	// PutLinkInbound hands the core a blob the other side posted. No link answers FAILED_PRECONDITION with the
-	// reason NO_LINK.
+	// PutLinkInbound hands the core a blob the other side posted. No link sets ERROR_CODE_NO_LINK on the response.
 	PutLinkInbound(context.Context, *connect.Request[v1.PutLinkInboundRequest]) (*connect.Response[v1.PutLinkInboundResponse], error)
 	// GetChainPublish returns the chain the core waits to have accepted by the server.
 	GetChainPublish(context.Context, *connect.Request[v1.GetChainPublishRequest]) (*connect.Response[v1.GetChainPublishResponse], error)
 	// PutChainPublished tells the core the answer of the server to the chain it published.
 	PutChainPublished(context.Context, *connect.Request[v1.PutChainPublishedRequest]) (*connect.Response[v1.PutChainPublishedResponse], error)
 	// AdoptChain gives the core a chain the server holds. A chain that does not parse or does not extend the chain
-	// of this device answers INVALID_ARGUMENT with the reason INVALID_CHAIN.
+	// of this device sets ERROR_CODE_INVALID_CHAIN on the response.
 	AdoptChain(context.Context, *connect.Request[v1.AdoptChainRequest]) (*connect.Response[v1.AdoptChainResponse], error)
 	// PutRevokeBoundaries signs the pending revoke of the device again with the boundaries and returns the chain to publish, which
-	// the core then waits to have accepted. No pending revoke of the device answers FAILED_PRECONDITION; a boundary that is not a
+	// the core then waits to have accepted. No pending revoke of the device sets ERROR_CODE_NO_PENDING_REVOKE on the response; a boundary that is not a
 	// position of a log answers INVALID_ARGUMENT.
 	PutRevokeBoundaries(context.Context, *connect.Request[v1.PutRevokeBoundariesRequest]) (*connect.Response[v1.PutRevokeBoundariesResponse], error)
 }

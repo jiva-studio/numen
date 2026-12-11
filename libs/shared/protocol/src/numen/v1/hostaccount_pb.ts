@@ -4,13 +4,15 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { ErrorCode } from "./shared_pb.js";
+import { file_numen_v1_shared } from "./shared_pb.js";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file numen/v1/hostaccount.proto.
  */
 export const file_numen_v1_hostaccount: GenFile = /*@__PURE__*/
-  fileDesc("ChpudW1lbi92MS9ob3N0YWNjb3VudC5wcm90bxIIbnVtZW4udjEiJgoTU2lnbkFzRGV2aWNlUmVxdWVzdBIPCgdtZXNzYWdlGAEgASgMIikKFFNpZ25Bc0RldmljZVJlc3BvbnNlEhEKCXNpZ25hdHVyZRgBIAEoDCIaChhHZXRQdWJsaWNJZGVudGl0eVJlcXVlc3QiuQEKGUdldFB1YmxpY0lkZW50aXR5UmVzcG9uc2USGwoTYWNjb3VudF9maW5nZXJwcmludBgBIAEoCRIaChJkZXZpY2VfZmluZ2VycHJpbnQYAiABKAkSFwoPZGV2aWNlX3NpZ25fa2V5GAMgASgMEg0KBWNoYWluGAQgASgMEhEKCWtleV9lcG9jaBgFIAEoDRIUCgxjaGFpbl9sZW5ndGgYBiABKA0SEgoKaXNfcmV2b2tlZBgHIAEoCCIxCg9TZWFsRGF0YVJlcXVlc3QSDwoHY29udGV4dBgBIAEoDBINCgVwbGFpbhgCIAEoDCIiChBTZWFsRGF0YVJlc3BvbnNlEg4KBnNlYWxlZBgBIAEoDCIyCg9PcGVuRGF0YVJlcXVlc3QSDwoHY29udGV4dBgBIAEoDBIOCgZzZWFsZWQYAiABKAwiIQoQT3BlbkRhdGFSZXNwb25zZRINCgVwbGFpbhgBIAEoDCI3ChRPcGVuU2VhbGVkQm94UmVxdWVzdBIPCgdjb250ZXh0GAEgASgMEg4KBnNlYWxlZBgCIAEoDCImChVPcGVuU2VhbGVkQm94UmVzcG9uc2USDQoFcGxhaW4YASABKAwiGgoYR2V0UGVuZGluZ1Jlc3RvcmVSZXF1ZXN0Il8KGUdldFBlbmRpbmdSZXN0b3JlUmVzcG9uc2USEgoKaXNfcGVuZGluZxgBIAEoCBIVCg1yb290X3NpZ25fa2V5GAIgASgMEhcKD2RldmljZV9zaWduX2tleRgDIAEoDCIoChVTaWduQXNSZWNvdmVyeVJlcXVlc3QSDwoHbWVzc2FnZRgBIAEoDCIrChZTaWduQXNSZWNvdmVyeVJlc3BvbnNlEhEKCXNpZ25hdHVyZRgBIAEoDCInChZDb21wbGV0ZVJlc3RvcmVSZXF1ZXN0Eg0KBWNoYWluGAEgASgMIhkKF0NvbXBsZXRlUmVzdG9yZVJlc3BvbnNlIkEKEkdldExpbmtXb3JrUmVxdWVzdBIVCg1zaW5jZV92ZXJzaW9uGAEgASgEEhQKDHdhaXRfc2Vjb25kcxgCIAEoDSKsAQoTR2V0TGlua1dvcmtSZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgEEhEKCWlzX2FjdGl2ZRgCIAEoCBIVCg13YW50c19jaGFubmVsGAMgASgIEhIKCmNoYW5uZWxfaWQYBCABKAwSDgoGc2VydmVyGAUgASgJEhAKCG91dGJvdW5kGAYgAygMEhEKCWlzX2Nsb3NlZBgHIAEoCBIRCglpc19qb2luZWQYCCABKAgiKwoVU2V0TGlua0NoYW5uZWxSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAwiGAoWU2V0TGlua0NoYW5uZWxSZXNwb25zZSIlChVQdXRMaW5rSW5ib3VuZFJlcXVlc3QSDAoEYmxvYhgBIAEoDCIYChZQdXRMaW5rSW5ib3VuZFJlc3BvbnNlIhgKFkdldENoYWluUHVibGlzaFJlcXVlc3QiPAoXR2V0Q2hhaW5QdWJsaXNoUmVzcG9uc2USEgoKaXNfcGVuZGluZxgBIAEoCBINCgVjaGFpbhgCIAEoDCI8ChhQdXRDaGFpblB1Ymxpc2hlZFJlcXVlc3QSEAoIYWNjZXB0ZWQYASABKAgSDgoGbGF0ZXN0GAIgASgMIhsKGVB1dENoYWluUHVibGlzaGVkUmVzcG9uc2UiIgoRQWRvcHRDaGFpblJlcXVlc3QSDQoFY2hhaW4YASABKAwiFAoSQWRvcHRDaGFpblJlc3BvbnNlIjkKC0xvZ1Bvc2l0aW9uEgsKA2xvZxgBIAEoDBIPCgd2ZXJzaW9uGAIgASgEEgwKBGhhc2gYAyABKAwiYAoaUHV0UmV2b2tlQm91bmRhcmllc1JlcXVlc3QSFwoPZGV2aWNlX3NpZ25fa2V5GAEgASgMEikKCmJvdW5kYXJpZXMYAiADKAsyFS5udW1lbi52MS5Mb2dQb3NpdGlvbiIsChtQdXRSZXZva2VCb3VuZGFyaWVzUmVzcG9uc2USDQoFY2hhaW4YASABKAwy/QkKEkhvc3RBY2NvdW50U2VydmljZRJNCgxTaWduQXNEZXZpY2USHS5udW1lbi52MS5TaWduQXNEZXZpY2VSZXF1ZXN0Gh4ubnVtZW4udjEuU2lnbkFzRGV2aWNlUmVzcG9uc2USXAoRR2V0UHVibGljSWRlbnRpdHkSIi5udW1lbi52MS5HZXRQdWJsaWNJZGVudGl0eVJlcXVlc3QaIy5udW1lbi52MS5HZXRQdWJsaWNJZGVudGl0eVJlc3BvbnNlEkEKCFNlYWxEYXRhEhkubnVtZW4udjEuU2VhbERhdGFSZXF1ZXN0GhoubnVtZW4udjEuU2VhbERhdGFSZXNwb25zZRJBCghPcGVuRGF0YRIZLm51bWVuLnYxLk9wZW5EYXRhUmVxdWVzdBoaLm51bWVuLnYxLk9wZW5EYXRhUmVzcG9uc2USUAoNT3BlblNlYWxlZEJveBIeLm51bWVuLnYxLk9wZW5TZWFsZWRCb3hSZXF1ZXN0Gh8ubnVtZW4udjEuT3BlblNlYWxlZEJveFJlc3BvbnNlElwKEUdldFBlbmRpbmdSZXN0b3JlEiIubnVtZW4udjEuR2V0UGVuZGluZ1Jlc3RvcmVSZXF1ZXN0GiMubnVtZW4udjEuR2V0UGVuZGluZ1Jlc3RvcmVSZXNwb25zZRJTCg5TaWduQXNSZWNvdmVyeRIfLm51bWVuLnYxLlNpZ25Bc1JlY292ZXJ5UmVxdWVzdBogLm51bWVuLnYxLlNpZ25Bc1JlY292ZXJ5UmVzcG9uc2USVgoPQ29tcGxldGVSZXN0b3JlEiAubnVtZW4udjEuQ29tcGxldGVSZXN0b3JlUmVxdWVzdBohLm51bWVuLnYxLkNvbXBsZXRlUmVzdG9yZVJlc3BvbnNlEkoKC0dldExpbmtXb3JrEhwubnVtZW4udjEuR2V0TGlua1dvcmtSZXF1ZXN0Gh0ubnVtZW4udjEuR2V0TGlua1dvcmtSZXNwb25zZRJTCg5TZXRMaW5rQ2hhbm5lbBIfLm51bWVuLnYxLlNldExpbmtDaGFubmVsUmVxdWVzdBogLm51bWVuLnYxLlNldExpbmtDaGFubmVsUmVzcG9uc2USUwoOUHV0TGlua0luYm91bmQSHy5udW1lbi52MS5QdXRMaW5rSW5ib3VuZFJlcXVlc3QaIC5udW1lbi52MS5QdXRMaW5rSW5ib3VuZFJlc3BvbnNlElYKD0dldENoYWluUHVibGlzaBIgLm51bWVuLnYxLkdldENoYWluUHVibGlzaFJlcXVlc3QaIS5udW1lbi52MS5HZXRDaGFpblB1Ymxpc2hSZXNwb25zZRJcChFQdXRDaGFpblB1Ymxpc2hlZBIiLm51bWVuLnYxLlB1dENoYWluUHVibGlzaGVkUmVxdWVzdBojLm51bWVuLnYxLlB1dENoYWluUHVibGlzaGVkUmVzcG9uc2USRwoKQWRvcHRDaGFpbhIbLm51bWVuLnYxLkFkb3B0Q2hhaW5SZXF1ZXN0GhwubnVtZW4udjEuQWRvcHRDaGFpblJlc3BvbnNlEmIKE1B1dFJldm9rZUJvdW5kYXJpZXMSJC5udW1lbi52MS5QdXRSZXZva2VCb3VuZGFyaWVzUmVxdWVzdBolLm51bWVuLnYxLlB1dFJldm9rZUJvdW5kYXJpZXNSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM");
+  fileDesc("ChpudW1lbi92MS9ob3N0YWNjb3VudC5wcm90bxIIbnVtZW4udjEiJgoTU2lnbkFzRGV2aWNlUmVxdWVzdBIPCgdtZXNzYWdlGAEgASgMIk0KFFNpZ25Bc0RldmljZVJlc3BvbnNlEhEKCXNpZ25hdHVyZRgBIAEoDBIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIaChhHZXRQdWJsaWNJZGVudGl0eVJlcXVlc3Qi3QEKGUdldFB1YmxpY0lkZW50aXR5UmVzcG9uc2USGwoTYWNjb3VudF9maW5nZXJwcmludBgBIAEoCRIaChJkZXZpY2VfZmluZ2VycHJpbnQYAiABKAkSFwoPZGV2aWNlX3NpZ25fa2V5GAMgASgMEg0KBWNoYWluGAQgASgMEhEKCWtleV9lcG9jaBgFIAEoDRIUCgxjaGFpbl9sZW5ndGgYBiABKA0SEgoKaXNfcmV2b2tlZBgHIAEoCBIiCgVlcnJvchgIIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIxCg9TZWFsRGF0YVJlcXVlc3QSDwoHY29udGV4dBgBIAEoDBINCgVwbGFpbhgCIAEoDCJGChBTZWFsRGF0YVJlc3BvbnNlEg4KBnNlYWxlZBgBIAEoDBIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIyCg9PcGVuRGF0YVJlcXVlc3QSDwoHY29udGV4dBgBIAEoDBIOCgZzZWFsZWQYAiABKAwiRQoQT3BlbkRhdGFSZXNwb25zZRINCgVwbGFpbhgBIAEoDBIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSI3ChRPcGVuU2VhbGVkQm94UmVxdWVzdBIPCgdjb250ZXh0GAEgASgMEg4KBnNlYWxlZBgCIAEoDCJKChVPcGVuU2VhbGVkQm94UmVzcG9uc2USDQoFcGxhaW4YASABKAwSIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiGgoYR2V0UGVuZGluZ1Jlc3RvcmVSZXF1ZXN0IoMBChlHZXRQZW5kaW5nUmVzdG9yZVJlc3BvbnNlEhIKCmlzX3BlbmRpbmcYASABKAgSFQoNcm9vdF9zaWduX2tleRgCIAEoDBIXCg9kZXZpY2Vfc2lnbl9rZXkYAyABKAwSIgoFZXJyb3IYBCABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiKAoVU2lnbkFzUmVjb3ZlcnlSZXF1ZXN0Eg8KB21lc3NhZ2UYASABKAwiTwoWU2lnbkFzUmVjb3ZlcnlSZXNwb25zZRIRCglzaWduYXR1cmUYASABKAwSIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiJwoWQ29tcGxldGVSZXN0b3JlUmVxdWVzdBINCgVjaGFpbhgBIAEoDCI9ChdDb21wbGV0ZVJlc3RvcmVSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSJBChJHZXRMaW5rV29ya1JlcXVlc3QSFQoNc2luY2VfdmVyc2lvbhgBIAEoBBIUCgx3YWl0X3NlY29uZHMYAiABKA0i0AEKE0dldExpbmtXb3JrUmVzcG9uc2USDwoHdmVyc2lvbhgBIAEoBBIRCglpc19hY3RpdmUYAiABKAgSFQoNd2FudHNfY2hhbm5lbBgDIAEoCBISCgpjaGFubmVsX2lkGAQgASgMEg4KBnNlcnZlchgFIAEoCRIQCghvdXRib3VuZBgGIAMoDBIRCglpc19jbG9zZWQYByABKAgSEQoJaXNfam9pbmVkGAggASgIEiIKBWVycm9yGAkgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlIisKFVNldExpbmtDaGFubmVsUmVxdWVzdBISCgpjaGFubmVsX2lkGAEgASgMIjwKFlNldExpbmtDaGFubmVsUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiJQoVUHV0TGlua0luYm91bmRSZXF1ZXN0EgwKBGJsb2IYASABKAwiPAoWUHV0TGlua0luYm91bmRSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIYChZHZXRDaGFpblB1Ymxpc2hSZXF1ZXN0ImAKF0dldENoYWluUHVibGlzaFJlc3BvbnNlEhIKCmlzX3BlbmRpbmcYASABKAgSDQoFY2hhaW4YAiABKAwSIgoFZXJyb3IYAyABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiPAoYUHV0Q2hhaW5QdWJsaXNoZWRSZXF1ZXN0EhAKCGFjY2VwdGVkGAEgASgIEg4KBmxhdGVzdBgCIAEoDCI/ChlQdXRDaGFpblB1Ymxpc2hlZFJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlIiIKEUFkb3B0Q2hhaW5SZXF1ZXN0Eg0KBWNoYWluGAEgASgMIjgKEkFkb3B0Q2hhaW5SZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSI5CgtMb2dQb3NpdGlvbhILCgNsb2cYASABKAwSDwoHdmVyc2lvbhgCIAEoBBIMCgRoYXNoGAMgASgMImAKGlB1dFJldm9rZUJvdW5kYXJpZXNSZXF1ZXN0EhcKD2RldmljZV9zaWduX2tleRgBIAEoDBIpCgpib3VuZGFyaWVzGAIgAygLMhUubnVtZW4udjEuTG9nUG9zaXRpb24iUAobUHV0UmV2b2tlQm91bmRhcmllc1Jlc3BvbnNlEg0KBWNoYWluGAEgASgMEiIKBWVycm9yGAIgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlMv0JChJIb3N0QWNjb3VudFNlcnZpY2USTQoMU2lnbkFzRGV2aWNlEh0ubnVtZW4udjEuU2lnbkFzRGV2aWNlUmVxdWVzdBoeLm51bWVuLnYxLlNpZ25Bc0RldmljZVJlc3BvbnNlElwKEUdldFB1YmxpY0lkZW50aXR5EiIubnVtZW4udjEuR2V0UHVibGljSWRlbnRpdHlSZXF1ZXN0GiMubnVtZW4udjEuR2V0UHVibGljSWRlbnRpdHlSZXNwb25zZRJBCghTZWFsRGF0YRIZLm51bWVuLnYxLlNlYWxEYXRhUmVxdWVzdBoaLm51bWVuLnYxLlNlYWxEYXRhUmVzcG9uc2USQQoIT3BlbkRhdGESGS5udW1lbi52MS5PcGVuRGF0YVJlcXVlc3QaGi5udW1lbi52MS5PcGVuRGF0YVJlc3BvbnNlElAKDU9wZW5TZWFsZWRCb3gSHi5udW1lbi52MS5PcGVuU2VhbGVkQm94UmVxdWVzdBofLm51bWVuLnYxLk9wZW5TZWFsZWRCb3hSZXNwb25zZRJcChFHZXRQZW5kaW5nUmVzdG9yZRIiLm51bWVuLnYxLkdldFBlbmRpbmdSZXN0b3JlUmVxdWVzdBojLm51bWVuLnYxLkdldFBlbmRpbmdSZXN0b3JlUmVzcG9uc2USUwoOU2lnbkFzUmVjb3ZlcnkSHy5udW1lbi52MS5TaWduQXNSZWNvdmVyeVJlcXVlc3QaIC5udW1lbi52MS5TaWduQXNSZWNvdmVyeVJlc3BvbnNlElYKD0NvbXBsZXRlUmVzdG9yZRIgLm51bWVuLnYxLkNvbXBsZXRlUmVzdG9yZVJlcXVlc3QaIS5udW1lbi52MS5Db21wbGV0ZVJlc3RvcmVSZXNwb25zZRJKCgtHZXRMaW5rV29yaxIcLm51bWVuLnYxLkdldExpbmtXb3JrUmVxdWVzdBodLm51bWVuLnYxLkdldExpbmtXb3JrUmVzcG9uc2USUwoOU2V0TGlua0NoYW5uZWwSHy5udW1lbi52MS5TZXRMaW5rQ2hhbm5lbFJlcXVlc3QaIC5udW1lbi52MS5TZXRMaW5rQ2hhbm5lbFJlc3BvbnNlElMKDlB1dExpbmtJbmJvdW5kEh8ubnVtZW4udjEuUHV0TGlua0luYm91bmRSZXF1ZXN0GiAubnVtZW4udjEuUHV0TGlua0luYm91bmRSZXNwb25zZRJWCg9HZXRDaGFpblB1Ymxpc2gSIC5udW1lbi52MS5HZXRDaGFpblB1Ymxpc2hSZXF1ZXN0GiEubnVtZW4udjEuR2V0Q2hhaW5QdWJsaXNoUmVzcG9uc2USXAoRUHV0Q2hhaW5QdWJsaXNoZWQSIi5udW1lbi52MS5QdXRDaGFpblB1Ymxpc2hlZFJlcXVlc3QaIy5udW1lbi52MS5QdXRDaGFpblB1Ymxpc2hlZFJlc3BvbnNlEkcKCkFkb3B0Q2hhaW4SGy5udW1lbi52MS5BZG9wdENoYWluUmVxdWVzdBocLm51bWVuLnYxLkFkb3B0Q2hhaW5SZXNwb25zZRJiChNQdXRSZXZva2VCb3VuZGFyaWVzEiQubnVtZW4udjEuUHV0UmV2b2tlQm91bmRhcmllc1JlcXVlc3QaJS5udW1lbi52MS5QdXRSZXZva2VCb3VuZGFyaWVzUmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_numen_v1_shared]);
 
 /**
  * @generated from message numen.v1.SignAsDeviceRequest
@@ -41,6 +43,11 @@ export type SignAsDeviceResponse = Message<"numen.v1.SignAsDeviceResponse"> & {
    * @generated from field: bytes signature = 1;
    */
   signature: Uint8Array;
+
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 2;
+   */
+  error: ErrorCode;
 };
 
 /**
@@ -113,6 +120,11 @@ export type GetPublicIdentityResponse = Message<"numen.v1.GetPublicIdentityRespo
    * @generated from field: bool is_revoked = 7;
    */
   isRevoked: boolean;
+
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 8;
+   */
+  error: ErrorCode;
 };
 
 /**
@@ -156,6 +168,11 @@ export type SealDataResponse = Message<"numen.v1.SealDataResponse"> & {
    * @generated from field: bytes sealed = 1;
    */
   sealed: Uint8Array;
+
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 2;
+   */
+  error: ErrorCode;
 };
 
 /**
@@ -195,6 +212,11 @@ export type OpenDataResponse = Message<"numen.v1.OpenDataResponse"> & {
    * @generated from field: bytes plain = 1;
    */
   plain: Uint8Array;
+
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 2;
+   */
+  error: ErrorCode;
 };
 
 /**
@@ -236,6 +258,11 @@ export type OpenSealedBoxResponse = Message<"numen.v1.OpenSealedBoxResponse"> & 
    * @generated from field: bytes plain = 1;
    */
   plain: Uint8Array;
+
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 2;
+   */
+  error: ErrorCode;
 };
 
 /**
@@ -280,6 +307,11 @@ export type GetPendingRestoreResponse = Message<"numen.v1.GetPendingRestoreRespo
    * @generated from field: bytes device_sign_key = 3;
    */
   deviceSignKey: Uint8Array;
+
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 4;
+   */
+  error: ErrorCode;
 };
 
 /**
@@ -318,6 +350,11 @@ export type SignAsRecoveryResponse = Message<"numen.v1.SignAsRecoveryResponse"> 
    * @generated from field: bytes signature = 1;
    */
   signature: Uint8Array;
+
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 2;
+   */
+  error: ErrorCode;
 };
 
 /**
@@ -350,6 +387,10 @@ export const CompleteRestoreRequestSchema: GenMessage<CompleteRestoreRequest> = 
  * @generated from message numen.v1.CompleteRestoreResponse
  */
 export type CompleteRestoreResponse = Message<"numen.v1.CompleteRestoreResponse"> & {
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 1;
+   */
+  error: ErrorCode;
 };
 
 /**
@@ -438,6 +479,11 @@ export type GetLinkWorkResponse = Message<"numen.v1.GetLinkWorkResponse"> & {
    * @generated from field: bool is_joined = 8;
    */
   isJoined: boolean;
+
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 9;
+   */
+  error: ErrorCode;
 };
 
 /**
@@ -468,6 +514,10 @@ export const SetLinkChannelRequestSchema: GenMessage<SetLinkChannelRequest> = /*
  * @generated from message numen.v1.SetLinkChannelResponse
  */
 export type SetLinkChannelResponse = Message<"numen.v1.SetLinkChannelResponse"> & {
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 1;
+   */
+  error: ErrorCode;
 };
 
 /**
@@ -498,6 +548,10 @@ export const PutLinkInboundRequestSchema: GenMessage<PutLinkInboundRequest> = /*
  * @generated from message numen.v1.PutLinkInboundResponse
  */
 export type PutLinkInboundResponse = Message<"numen.v1.PutLinkInboundResponse"> & {
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 1;
+   */
+  error: ErrorCode;
 };
 
 /**
@@ -533,6 +587,11 @@ export type GetChainPublishResponse = Message<"numen.v1.GetChainPublishResponse"
    * @generated from field: bytes chain = 2;
    */
   chain: Uint8Array;
+
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 3;
+   */
+  error: ErrorCode;
 };
 
 /**
@@ -570,6 +629,10 @@ export const PutChainPublishedRequestSchema: GenMessage<PutChainPublishedRequest
  * @generated from message numen.v1.PutChainPublishedResponse
  */
 export type PutChainPublishedResponse = Message<"numen.v1.PutChainPublishedResponse"> & {
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 1;
+   */
+  error: ErrorCode;
 };
 
 /**
@@ -600,6 +663,10 @@ export const AdoptChainRequestSchema: GenMessage<AdoptChainRequest> = /*@__PURE_
  * @generated from message numen.v1.AdoptChainResponse
  */
 export type AdoptChainResponse = Message<"numen.v1.AdoptChainResponse"> & {
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 1;
+   */
+  error: ErrorCode;
 };
 
 /**
@@ -671,6 +738,11 @@ export type PutRevokeBoundariesResponse = Message<"numen.v1.PutRevokeBoundariesR
    * @generated from field: bytes chain = 1;
    */
   chain: Uint8Array;
+
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 2;
+   */
+  error: ErrorCode;
 };
 
 /**
@@ -684,8 +756,7 @@ export const PutRevokeBoundariesResponseSchema: GenMessage<PutRevokeBoundariesRe
  * HostAccountService serves the identity of this device to the plugins. The host identifies the plugin
  * by its token, and every call needs the permission identity, except the link, chain and restore calls, which need identity:link. No call returns or accepts a secret key.
  *
- * A device with no identity answers FAILED_PRECONDITION with an ErrorInfo detail whose reason is
- * NO_IDENTITY.
+ * A device with no identity sets ERROR_CODE_NO_IDENTITY on the response.
  *
  * @generated from service numen.v1.HostAccountService
  */
@@ -724,7 +795,7 @@ export const HostAccountService: GenService<{
   },
   /**
    * OpenData decrypts bytes that SealData sealed for the plugin of the token and the same context, on any
-   * device of the account. Bytes that do not open answer FAILED_PRECONDITION with the reason CANNOT_OPEN.
+   * device of the account. Bytes that do not open set ERROR_CODE_CANNOT_OPEN on the response.
    *
    * @generated from rpc numen.v1.HostAccountService.OpenData
    */
@@ -735,8 +806,8 @@ export const HostAccountService: GenService<{
   },
   /**
    * OpenSealedBox opens a box that identity.SealToAccountBox sealed to the account box key of this device, for the
-   * plugin of the token and the same context. The secret key stays in the host. Bytes that do not open answer
-   * FAILED_PRECONDITION with the reason CANNOT_OPEN.
+   * plugin of the token and the same context. The secret key stays in the host. Bytes that do not open set
+   * ERROR_CODE_CANNOT_OPEN on the response.
    *
    * @generated from rpc numen.v1.HostAccountService.OpenSealedBox
    */
@@ -758,7 +829,7 @@ export const HostAccountService: GenService<{
   /**
    * SignAsRecovery signs the message with the recovery key of the pending restore. The signed bytes are
    * "numen/v1/recovery-sign/", the id of the plugin of the token, a zero byte and the message. Nothing
-   * pending answers FAILED_PRECONDITION with the reason NO_PENDING_RESTORE.
+   * pending sets ERROR_CODE_NO_PENDING_RESTORE on the response.
    *
    * @generated from rpc numen.v1.HostAccountService.SignAsRecovery
    */
@@ -770,7 +841,7 @@ export const HostAccountService: GenService<{
   /**
    * CompleteRestore finishes the pending restore with the chain the server stores for the account, or
    * with no chain when the server has no such account. A chain that does not verify or does not belong to
-   * the words answers INVALID_ARGUMENT with the reason INVALID_CHAIN.
+   * the words sets ERROR_CODE_INVALID_CHAIN on the response.
    *
    * @generated from rpc numen.v1.HostAccountService.CompleteRestore
    */
@@ -802,8 +873,7 @@ export const HostAccountService: GenService<{
     output: typeof SetLinkChannelResponseSchema;
   },
   /**
-   * PutLinkInbound hands the core a blob the other side posted. No link answers FAILED_PRECONDITION with the
-   * reason NO_LINK.
+   * PutLinkInbound hands the core a blob the other side posted. No link sets ERROR_CODE_NO_LINK on the response.
    *
    * @generated from rpc numen.v1.HostAccountService.PutLinkInbound
    */
@@ -834,7 +904,7 @@ export const HostAccountService: GenService<{
   },
   /**
    * AdoptChain gives the core a chain the server holds. A chain that does not parse or does not extend the chain
-   * of this device answers INVALID_ARGUMENT with the reason INVALID_CHAIN.
+   * of this device sets ERROR_CODE_INVALID_CHAIN on the response.
    *
    * @generated from rpc numen.v1.HostAccountService.AdoptChain
    */
@@ -845,7 +915,7 @@ export const HostAccountService: GenService<{
   },
   /**
    * PutRevokeBoundaries signs the pending revoke of the device again with the boundaries and returns the chain to publish, which
-   * the core then waits to have accepted. No pending revoke of the device answers FAILED_PRECONDITION; a boundary that is not a
+   * the core then waits to have accepted. No pending revoke of the device sets ERROR_CODE_NO_PENDING_REVOKE on the response; a boundary that is not a
    * position of a log answers INVALID_ARGUMENT.
    *
    * @generated from rpc numen.v1.HostAccountService.PutRevokeBoundaries

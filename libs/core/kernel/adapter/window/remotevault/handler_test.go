@@ -74,14 +74,6 @@ func newFixture(t *testing.T) *fixture {
 	}
 }
 
-func getCode(err error) connect.Code {
-	var failure *connect.Error
-	if !errors.As(err, &failure) {
-		return connect.CodeUnknown
-	}
-	return failure.Code()
-}
-
 func TestTheRemoteVaultsOfTheProviderAreListed(t *testing.T) {
 	f := newFixture(t)
 	f.provider.listed = []vaultdomain.RemoteVault{{RemoteID: "r-1", Name: "Notes", SizeBytes: 9, VaultID: "v-1"}, {RemoteID: "r-2", Name: "Books"}}
@@ -159,10 +151,13 @@ func TestARemoteVaultIsOpenedAndTheVaultIdIsAnswered(t *testing.T) {
 func TestAPathThatCannotBeAVaultIsAnInvalidArgumentAndMakesNothing(t *testing.T) {
 	f := newFixture(t)
 
-	_, err := f.client.OpenRemoteVault(t.Context(), connect.NewRequest(&v1.OpenRemoteVaultRequest{RemoteId: "r-1", Path: "Notes"}))
+	got, err := f.client.OpenRemoteVault(t.Context(), connect.NewRequest(&v1.OpenRemoteVaultRequest{RemoteId: "r-1", Path: "Notes"}))
 
-	if getCode(err) != connect.CodeInvalidArgument {
-		t.Errorf("the call failed with %v, want an invalid argument", err)
+	if err != nil {
+		t.Fatalf("the call failed: %v", err)
+	}
+	if got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_INVALID || got.Msg.GetVaultId() != "" {
+		t.Errorf("the answer is %v, want ERROR_CODE_INVALID with empty vault id", got.Msg)
 	}
 	if _, statErr := os.Stat("Notes"); !os.IsNotExist(statErr) {
 		t.Errorf("a folder was made: %v", statErr)
@@ -172,10 +167,13 @@ func TestAPathThatCannotBeAVaultIsAnInvalidArgumentAndMakesNothing(t *testing.T)
 func TestAMissingRemoteVaultIsAnInvalidArgument(t *testing.T) {
 	f := newFixture(t)
 
-	_, err := f.client.OpenRemoteVault(t.Context(), connect.NewRequest(&v1.OpenRemoteVaultRequest{Path: filepath.Join(f.parent, "Notes")}))
+	got, err := f.client.OpenRemoteVault(t.Context(), connect.NewRequest(&v1.OpenRemoteVaultRequest{Path: filepath.Join(f.parent, "Notes")}))
 
-	if getCode(err) != connect.CodeInvalidArgument {
-		t.Errorf("the call failed with %v, want an invalid argument", err)
+	if err != nil {
+		t.Fatalf("the call failed: %v", err)
+	}
+	if got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_INVALID || got.Msg.GetVaultId() != "" {
+		t.Errorf("the answer is %v, want ERROR_CODE_INVALID with empty vault id", got.Msg)
 	}
 }
 
@@ -184,11 +182,13 @@ func TestOpenRemoteVault_ProviderFailure_ReturnsItsCodeAndMessage(t *testing.T) 
 	f.provider.connectError = connect.NewError(connect.CodeFailedPrecondition, errors.New("Sign in to open the vault"))
 	path := filepath.Join(f.parent, "Notes")
 
-	_, err := f.client.OpenRemoteVault(t.Context(), connect.NewRequest(&v1.OpenRemoteVaultRequest{RemoteId: "r-1", Path: path}))
+	got, err := f.client.OpenRemoteVault(t.Context(), connect.NewRequest(&v1.OpenRemoteVaultRequest{RemoteId: "r-1", Path: path}))
 
-	var failure *connect.Error
-	if !errors.As(err, &failure) || failure.Code() != connect.CodeFailedPrecondition || failure.Message() != "Sign in to open the vault" {
-		t.Errorf("the call failed with %v", err)
+	if err != nil {
+		t.Fatalf("the call failed: %v", err)
+	}
+	if got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNAVAILABLE || got.Msg.GetDetail() != "Sign in to open the vault" || got.Msg.GetVaultId() != "" {
+		t.Errorf("the answer is %v, want ERROR_CODE_UNAVAILABLE with the provider message", got.Msg)
 	}
 	if _, statErr := os.Stat(path); !os.IsNotExist(statErr) {
 		t.Errorf("the folder of the failed call is still there: %v", statErr)
@@ -199,10 +199,24 @@ func TestAProviderThatIsNotAvailableIsAFailedPreconditionOnOpening(t *testing.T)
 	f := newFixture(t)
 	f.provider.connectError = &plugindomain.UnavailableError{Capability: "vault.provider", Reason: plugindomain.NotInstalled}
 
+	got, err := f.client.OpenRemoteVault(t.Context(), connect.NewRequest(&v1.OpenRemoteVaultRequest{RemoteId: "r-1", Path: filepath.Join(f.parent, "Notes")}))
+
+	if err != nil {
+		t.Fatalf("the call failed: %v", err)
+	}
+	if got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNAVAILABLE || got.Msg.GetVaultId() != "" {
+		t.Errorf("the answer is %v, want ERROR_CODE_UNAVAILABLE with empty vault id", got.Msg)
+	}
+}
+
+func TestOpenRemoteVault_ProviderCanceled_PreservesTransportStatus(t *testing.T) {
+	f := newFixture(t)
+	f.provider.connectError = connect.NewError(connect.CodeCanceled, context.Canceled)
+
 	_, err := f.client.OpenRemoteVault(t.Context(), connect.NewRequest(&v1.OpenRemoteVaultRequest{RemoteId: "r-1", Path: filepath.Join(f.parent, "Notes")}))
 
-	if getCode(err) != connect.CodeFailedPrecondition {
-		t.Errorf("the call failed with %v, want a failed precondition", err)
+	if connect.CodeOf(err) != connect.CodeCanceled {
+		t.Errorf("error = %v, want CodeCanceled", err)
 	}
 }
 

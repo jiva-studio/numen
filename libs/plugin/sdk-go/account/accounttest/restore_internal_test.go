@@ -52,10 +52,13 @@ func TestCompleteRestore_RefusesWhenItsRestoreWasReplacedAndKeepsTheNewOne(t *te
 	fake.completeHook = func() { fake.StartRestore(second) }
 	s := &service{fake: fake}
 
-	_, err := s.CompleteRestore(t.Context(), connect.NewRequest(&v1.CompleteRestoreRequest{}))
+	response, err := s.CompleteRestore(t.Context(), connect.NewRequest(&v1.CompleteRestoreRequest{}))
 
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Errorf("error = %v, want FAILED_PRECONDITION", err)
+	if err != nil {
+		t.Fatalf("CompleteRestore() = %v", err)
+	}
+	if response.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_PENDING_RESTORE {
+		t.Errorf("error = %v, want ERROR_CODE_NO_PENDING_RESTORE", response.Msg.GetError())
 	}
 	if fake.Public().AccountFingerprint != "" || fake.pending == nil {
 		t.Errorf("public = %+v, pending = %v, want no identity and the second restore pending", fake.Public(), fake.pending)

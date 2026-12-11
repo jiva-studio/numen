@@ -11,8 +11,6 @@ import (
 // fileProvider serves the download methods of the backend to the core as the file provider.
 type fileProvider struct{ runtime *runtime }
 
-func newFileProvider(r *runtime) fileProvider { return fileProvider{runtime: r} }
-
 func (p fileProvider) FetchFile(ctx context.Context, vaultID, path string) error {
 	_, err := handle(ctx, p.runtime, api.MethodFetchFile, func(b *Backend) (api.FetchFileResponse, error) {
 		return b.Downloads.FetchFile(ctx, api.FetchFileRequest{VaultID: vaultID, Path: path})
@@ -21,10 +19,11 @@ func (p fileProvider) FetchFile(ctx context.Context, vaultID, path string) error
 }
 
 func (p fileProvider) DropDownload(ctx context.Context, vaultID, path string) error {
-	_, err := handle(ctx, p.runtime, api.MethodDropDownload, func(b *Backend) (api.DropDownloadResponse, error) {
-		return b.Downloads.DropDownload(ctx, api.DropDownloadRequest{VaultID: vaultID, Path: path})
-	})
-	return providerwire.NewError(err)
+	b, err := p.runtime.getBackend()
+	if err == nil {
+		_, err = b.Downloads.DropDownload(ctx, api.DropDownloadRequest{VaultID: vaultID, Path: path})
+	}
+	return providerwire.NewDropError(ctx, err, p.runtime.failures.Describe)
 }
 
 func (p fileProvider) GetDownloadProgress(ctx context.Context, vaultID, path string) (fileprovider.Progress, error) {

@@ -50,7 +50,10 @@ func (e *accountEndpoint) GetLinkWork(
 	wait := min(req.Msg.GetWaitSeconds(), maxLinkWaitSeconds)
 	work, err := link.GetLinkWork(ctx, req.Msg.GetSinceVersion(), time.Duration(wait)*time.Second)
 	if err != nil {
-		return nil, getAccountError(err)
+		if code, ok := getAccountErrorCode(err); ok {
+			return connect.NewResponse(&v1.GetLinkWorkResponse{Error: code}), nil
+		}
+		return nil, connect.NewError(connect.CodeInternal, errAccountFailure)
 	}
 	return connect.NewResponse(&v1.GetLinkWorkResponse{
 		Version:      work.Version,
@@ -75,7 +78,10 @@ func (e *accountEndpoint) SetLinkChannel(
 		return nil, connect.NewError(connect.CodeInvalidArgument, errLinkSize)
 	}
 	if err := link.SetLinkChannel(ctx, req.Msg.GetChannelId()); err != nil {
-		return nil, getAccountError(err)
+		if code, ok := getAccountErrorCode(err); ok {
+			return connect.NewResponse(&v1.SetLinkChannelResponse{Error: code}), nil
+		}
+		return nil, connect.NewError(connect.CodeInternal, errAccountFailure)
 	}
 	return connect.NewResponse(&v1.SetLinkChannelResponse{}), nil
 }
@@ -91,7 +97,10 @@ func (e *accountEndpoint) PutLinkInbound(
 		return nil, connect.NewError(connect.CodeInvalidArgument, errLinkSize)
 	}
 	if err := link.PutLinkInbound(ctx, req.Msg.GetBlob()); err != nil {
-		return nil, getAccountError(err)
+		if code, ok := getAccountErrorCode(err); ok {
+			return connect.NewResponse(&v1.PutLinkInboundResponse{Error: code}), nil
+		}
+		return nil, connect.NewError(connect.CodeInternal, errAccountFailure)
 	}
 	return connect.NewResponse(&v1.PutLinkInboundResponse{}), nil
 }
@@ -105,7 +114,10 @@ func (e *accountEndpoint) GetChainPublish(
 	}
 	pending, err := chain.GetChainPublish(ctx)
 	if err != nil {
-		return nil, getAccountError(err)
+		if code, ok := getAccountErrorCode(err); ok {
+			return connect.NewResponse(&v1.GetChainPublishResponse{Error: code}), nil
+		}
+		return nil, connect.NewError(connect.CodeInternal, errAccountFailure)
 	}
 	return connect.NewResponse(&v1.GetChainPublishResponse{IsPending: pending.IsPending, Chain: pending.Chain}), nil
 }
@@ -120,7 +132,10 @@ func (e *accountEndpoint) PutChainPublished(
 	// A revoke the core ended because the device to revoke added a device meanwhile is the answer to the courier, not a failure of it.
 	err = chain.PutChainPublished(ctx, req.Msg.GetAccepted(), req.Msg.GetLatest())
 	if err != nil && !errors.Is(err, identitydomain.ErrRevokeRaced) {
-		return nil, getAccountError(err)
+		if code, ok := getAccountErrorCode(err); ok {
+			return connect.NewResponse(&v1.PutChainPublishedResponse{Error: code}), nil
+		}
+		return nil, connect.NewError(connect.CodeInternal, errAccountFailure)
 	}
 	return connect.NewResponse(&v1.PutChainPublishedResponse{}), nil
 }
@@ -133,7 +148,10 @@ func (e *accountEndpoint) AdoptChain(
 		return nil, err
 	}
 	if err := chain.AdoptChain(ctx, req.Msg.GetChain()); err != nil {
-		return nil, getAccountError(err)
+		if code, ok := getAccountErrorCode(err); ok {
+			return connect.NewResponse(&v1.AdoptChainResponse{Error: code}), nil
+		}
+		return nil, connect.NewError(connect.CodeInternal, errAccountFailure)
 	}
 	return connect.NewResponse(&v1.AdoptChainResponse{}), nil
 }

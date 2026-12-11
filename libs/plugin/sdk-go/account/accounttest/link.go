@@ -302,7 +302,7 @@ func (s *service) SetLinkChannel(_ context.Context, req *connect.Request[v1.SetL
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.link == nil || !f.link.wantsChannel || len(req.Msg.GetChannelId()) != channelSize {
-		return nil, refuse(connect.CodeFailedPrecondition, "NO_LINK")
+		return connect.NewResponse(&v1.SetLinkChannelResponse{Error: v1.ErrorCode_ERROR_CODE_NO_LINK}), nil
 	}
 	f.link.channel = append([]byte(nil), req.Msg.GetChannelId()...)
 	f.link.wantsChannel = false
@@ -316,7 +316,7 @@ func (s *service) PutLinkInbound(_ context.Context, req *connect.Request[v1.PutL
 	link := f.link
 	f.mu.Unlock()
 	if link == nil || link.isClosed {
-		return nil, refuse(connect.CodeFailedPrecondition, "NO_LINK")
+		return connect.NewResponse(&v1.PutLinkInboundResponse{Error: v1.ErrorCode_ERROR_CODE_NO_LINK}), nil
 	}
 	select {
 	case link.inbound <- append([]byte(nil), req.Msg.GetBlob()...):
@@ -340,7 +340,7 @@ func (s *service) PutChainPublished(_ context.Context, req *connect.Request[v1.P
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.link == nil || f.link.pending == nil {
-		return nil, refuse(connect.CodeFailedPrecondition, "NO_LINK")
+		return connect.NewResponse(&v1.PutChainPublishedResponse{Error: v1.ErrorCode_ERROR_CODE_NO_LINK}), nil
 	}
 	if pending := f.link.revoke; pending != nil && !pending.isApplied && req.Msg.GetAccepted() {
 		*f.record = pending.after
@@ -356,11 +356,11 @@ func (s *service) AdoptChain(_ context.Context, req *connect.Request[v1.AdoptCha
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.record == nil {
-		return nil, refuse(connect.CodeFailedPrecondition, "NO_IDENTITY")
+		return connect.NewResponse(&v1.AdoptChainResponse{Error: v1.ErrorCode_ERROR_CODE_NO_IDENTITY}), nil
 	}
 	chain, err := identity.ParseChain(req.Msg.GetChain())
 	if err != nil || (!chain.IsExtensionOf(f.record.Chain) && !chain.IsPreferredOver(f.record.Chain)) {
-		return nil, refuse(connect.CodeInvalidArgument, "INVALID_CHAIN")
+		return connect.NewResponse(&v1.AdoptChainResponse{Error: v1.ErrorCode_ERROR_CODE_INVALID_CHAIN}), nil
 	}
 	if wrapped, ok := chain.GetKeyHistory().GetWrappedFor(f.record.Device.SignerKey()); ok && chain.GetKeyHistory().Epoch() > f.record.Chain.GetKeyHistory().Epoch() {
 		f.record.Wrapped = wrapped
@@ -399,17 +399,17 @@ func (s *service) PutRevokeBoundaries(
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.link == nil || f.link.revoke == nil || !bytes.Equal(f.link.revoke.device, req.Msg.GetDeviceSignKey()) {
-		return nil, refuse(connect.CodeFailedPrecondition, "NO_PENDING_REVOKE")
+		return connect.NewResponse(&v1.PutRevokeBoundariesResponse{Error: v1.ErrorCode_ERROR_CODE_NO_PENDING_REVOKE}), nil
 	}
 	boundaries := make([]identity.LogPosition, 0, len(req.Msg.GetBoundaries()))
 	for _, position := range req.Msg.GetBoundaries() {
 		if len(position.GetHash()) != len(identity.LogPosition{}.Hash) {
-			return nil, refuse(connect.CodeInvalidArgument, "INVALID_BOUNDARY")
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid boundary"))
 		}
 		boundaries = append(boundaries, identity.LogPosition{Log: position.GetLog(), Version: position.GetVersion(), Hash: [32]byte(position.GetHash())})
 	}
 	if err := f.link.revoke.sign(boundaries); err != nil {
-		return nil, refuse(connect.CodeInvalidArgument, "INVALID_BOUNDARY")
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	f.putRevokeLocked()
 	return connect.NewResponse(&v1.PutRevokeBoundariesResponse{Chain: f.link.pending.Bytes()}), nil

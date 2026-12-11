@@ -17,11 +17,11 @@ func TestFileProvider_AnswersAFailureOfTheMethodWithItsCodeAndPlainText(t *testi
 	t.Parallel()
 	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
 	mux := http.NewServeMux()
-	mux.Handle(fileprovider.NewHandler(newFileProvider(r)))
+	mux.Handle(fileprovider.NewHandler(fileProvider{runtime: r}))
 	web := httptest.NewServer(mux)
 	t.Cleanup(web.Close)
 
-	for _, method := range []string{"FetchFile", "DropDownload", "GetDownloadProgress"} {
+	for _, method := range []string{"FetchFile", "GetDownloadProgress"} {
 		request, err := http.NewRequestWithContext(
 			t.Context(), http.MethodPost, web.URL+"/numen.v1.FileProviderService/"+method, strings.NewReader(`{"vaultId":"v-1","path":"a.pdf"}`),
 		)
@@ -51,5 +51,34 @@ func TestFileProvider_AnswersAFailureOfTheMethodWithItsCodeAndPlainText(t *testi
 		if want := errorwire.GetText(errNotConfigured); failure.Message != want {
 			t.Errorf("%s failed with %q, want %q", method, failure.Message, want)
 		}
+	}
+
+	dropRequest, err := http.NewRequestWithContext(
+		t.Context(), http.MethodPost, web.URL+"/numen.v1.FileProviderService/DropDownload", strings.NewReader(`{"vaultId":"v-1","path":"a.pdf"}`),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dropRequest.Header.Set("Content-Type", "application/json")
+	dropAnswer, err := web.Client().Do(dropRequest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dropResponse struct {
+		Error  string `json:"error"`
+		Detail string `json:"detail"`
+	}
+	err = json.NewDecoder(dropAnswer.Body).Decode(&dropResponse)
+	if closeErr := dropAnswer.Body.Close(); closeErr != nil {
+		t.Fatal(closeErr)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dropAnswer.StatusCode != http.StatusOK || dropResponse.Error != "ERROR_CODE_UNAVAILABLE" {
+		t.Errorf("DropDownload status = %d, error = %q, want 200 and ERROR_CODE_UNAVAILABLE", dropAnswer.StatusCode, dropResponse.Error)
+	}
+	if want := errorwire.GetText(errNotConfigured); dropResponse.Detail != want {
+		t.Errorf("DropDownload detail = %q, want %q", dropResponse.Detail, want)
 	}
 }

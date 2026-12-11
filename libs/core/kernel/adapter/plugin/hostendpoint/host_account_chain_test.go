@@ -257,16 +257,19 @@ func TestARevokeIsEndedWithoutAnErrorWhenTheRevokedDeviceAddedADeviceMeanwhile(t
 	}
 }
 
-func TestAnAnswerWithNoRevokeWaitingIsAFailedPrecondition(t *testing.T) {
+func TestAnAnswerWithNoRevokeWaitingAnswersErrorCodeNoLink(t *testing.T) {
 	s := newRevokeSetup(t)
 	if err := s.putPublished(t, true, nil); err != nil {
 		t.Fatal(err)
 	}
 
-	err := s.putPublished(t, true, nil)
+	answer, err := s.client.PutChainPublished(t.Context(), connect.NewRequest(&v1.PutChainPublishedRequest{Accepted: true}))
 
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Errorf("error = %v, want failed precondition", err)
+	if err != nil {
+		t.Fatalf("PutChainPublished() = %v", err)
+	}
+	if answer.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_LINK {
+		t.Errorf("error = %v, want ERROR_CODE_NO_LINK", answer.Msg.GetError())
 	}
 }
 
@@ -297,14 +300,17 @@ func TestAPluginSendsTheBoundariesOfARevokeAndTheCorePublishesTheRevokeSignedWit
 	}
 }
 
-func TestBoundariesForADeviceWithNoPendingRevokeAreAFailedPrecondition(t *testing.T) {
+func TestBoundariesForADeviceWithNoPendingRevokeAnswerErrorCodeNoPendingRevoke(t *testing.T) {
 	s := newRevokeSetup(t)
 	catalog := &v1.LogPosition{Log: []byte{0x01}, Version: 3, Hash: bytes.Repeat([]byte{3}, 32)}
 
-	_, err := s.putBoundaries(t, s.root.SignerKey(), catalog)
+	answer, err := s.putBoundaries(t, s.root.SignerKey(), catalog)
 
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Errorf("error = %v, want failed precondition", err)
+	if err != nil {
+		t.Fatalf("PutRevokeBoundaries() = %v", err)
+	}
+	if answer.GetError() != v1.ErrorCode_ERROR_CODE_NO_PENDING_REVOKE || len(answer.GetChain()) != 0 {
+		t.Errorf("answer = %v, want ERROR_CODE_NO_PENDING_REVOKE with empty chain", answer)
 	}
 }
 

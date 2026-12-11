@@ -196,6 +196,18 @@ enum ErrorCode {
   // A folder is at the path, or a file is where a folder of the path should
   // be. The path holds no note.
   ERROR_CODE_IS_FOLDER = 60;
+
+  // Sealed data or a sealed box does not open for this plugin, context and account.
+  ERROR_CODE_CANNOT_OPEN = 61;
+
+  // This device has no restore waiting for an account chain.
+  ERROR_CODE_NO_PENDING_RESTORE = 62;
+
+  // The account chain does not parse, verify, or extend this account.
+  ERROR_CODE_INVALID_CHAIN = 63;
+
+  // No revoke of this device is waiting for the server.
+  ERROR_CODE_NO_PENDING_REVOKE = 64;
 }
 
 // FileStat is which file this is: where it is filed, how big it is, and when

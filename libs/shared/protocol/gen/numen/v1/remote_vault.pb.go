@@ -276,7 +276,9 @@ func (x *OpenRemoteVaultRequest) GetPath() string {
 type OpenRemoteVaultResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The vault of this device the remote vault is connected to.
-	VaultId       string `protobuf:"bytes,1,opt,name=vault_id,json=vaultId,proto3" json:"vault_id,omitempty"`
+	VaultId       string    `protobuf:"bytes,1,opt,name=vault_id,json=vaultId,proto3" json:"vault_id,omitempty"`
+	Error         ErrorCode `protobuf:"varint,2,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	Detail        string    `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -318,11 +320,25 @@ func (x *OpenRemoteVaultResponse) GetVaultId() string {
 	return ""
 }
 
+func (x *OpenRemoteVaultResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
+	}
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
+func (x *OpenRemoteVaultResponse) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
 var File_numen_v1_remote_vault_proto protoreflect.FileDescriptor
 
 const file_numen_v1_remote_vault_proto_rawDesc = "" +
 	"\n" +
-	"\x1bnumen/v1/remote_vault.proto\x12\bnumen.v1\x1a\x1dnumen/v1/vault_provider.proto\"+\n" +
+	"\x1bnumen/v1/remote_vault.proto\x12\bnumen.v1\x1a\x15numen/v1/shared.proto\x1a\x1dnumen/v1/vault_provider.proto\"+\n" +
 	")RemoteVaultServiceListRemoteVaultsRequest\"[\n" +
 	"*RemoteVaultServiceListRemoteVaultsResponse\x12-\n" +
 	"\x06vaults\x18\x01 \x03(\v2\x15.numen.v1.RemoteVaultR\x06vaults\"E\n" +
@@ -335,9 +351,11 @@ const file_numen_v1_remote_vault_proto_rawDesc = "" +
 	"\bis_taken\x18\x03 \x01(\bR\aisTaken\"I\n" +
 	"\x16OpenRemoteVaultRequest\x12\x1b\n" +
 	"\tremote_id\x18\x01 \x01(\tR\bremoteId\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"4\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"w\n" +
 	"\x17OpenRemoteVaultResponse\x12\x19\n" +
-	"\bvault_id\x18\x01 \x01(\tR\avaultId2\xc6\x02\n" +
+	"\bvault_id\x18\x01 \x01(\tR\avaultId\x12)\n" +
+	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail2\xc6\x02\n" +
 	"\x12RemoteVaultService\x12}\n" +
 	"\x10ListRemoteVaults\x123.numen.v1.RemoteVaultServiceListRemoteVaultsRequest\x1a4.numen.v1.RemoteVaultServiceListRemoteVaultsResponse\x12Y\n" +
 	"\x10SuggestVaultPath\x12!.numen.v1.SuggestVaultPathRequest\x1a\".numen.v1.SuggestVaultPathResponse\x12V\n" +
@@ -364,20 +382,22 @@ var file_numen_v1_remote_vault_proto_goTypes = []any{
 	(*OpenRemoteVaultRequest)(nil),                     // 4: numen.v1.OpenRemoteVaultRequest
 	(*OpenRemoteVaultResponse)(nil),                    // 5: numen.v1.OpenRemoteVaultResponse
 	(*RemoteVault)(nil),                                // 6: numen.v1.RemoteVault
+	(ErrorCode)(0),                                     // 7: numen.v1.ErrorCode
 }
 var file_numen_v1_remote_vault_proto_depIdxs = []int32{
 	6, // 0: numen.v1.RemoteVaultServiceListRemoteVaultsResponse.vaults:type_name -> numen.v1.RemoteVault
-	0, // 1: numen.v1.RemoteVaultService.ListRemoteVaults:input_type -> numen.v1.RemoteVaultServiceListRemoteVaultsRequest
-	2, // 2: numen.v1.RemoteVaultService.SuggestVaultPath:input_type -> numen.v1.SuggestVaultPathRequest
-	4, // 3: numen.v1.RemoteVaultService.OpenRemoteVault:input_type -> numen.v1.OpenRemoteVaultRequest
-	1, // 4: numen.v1.RemoteVaultService.ListRemoteVaults:output_type -> numen.v1.RemoteVaultServiceListRemoteVaultsResponse
-	3, // 5: numen.v1.RemoteVaultService.SuggestVaultPath:output_type -> numen.v1.SuggestVaultPathResponse
-	5, // 6: numen.v1.RemoteVaultService.OpenRemoteVault:output_type -> numen.v1.OpenRemoteVaultResponse
-	4, // [4:7] is the sub-list for method output_type
-	1, // [1:4] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	7, // 1: numen.v1.OpenRemoteVaultResponse.error:type_name -> numen.v1.ErrorCode
+	0, // 2: numen.v1.RemoteVaultService.ListRemoteVaults:input_type -> numen.v1.RemoteVaultServiceListRemoteVaultsRequest
+	2, // 3: numen.v1.RemoteVaultService.SuggestVaultPath:input_type -> numen.v1.SuggestVaultPathRequest
+	4, // 4: numen.v1.RemoteVaultService.OpenRemoteVault:input_type -> numen.v1.OpenRemoteVaultRequest
+	1, // 5: numen.v1.RemoteVaultService.ListRemoteVaults:output_type -> numen.v1.RemoteVaultServiceListRemoteVaultsResponse
+	3, // 6: numen.v1.RemoteVaultService.SuggestVaultPath:output_type -> numen.v1.SuggestVaultPathResponse
+	5, // 7: numen.v1.RemoteVaultService.OpenRemoteVault:output_type -> numen.v1.OpenRemoteVaultResponse
+	5, // [5:8] is the sub-list for method output_type
+	2, // [2:5] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_remote_vault_proto_init() }
@@ -385,6 +405,7 @@ func file_numen_v1_remote_vault_proto_init() {
 	if File_numen_v1_remote_vault_proto != nil {
 		return
 	}
+	file_numen_v1_shared_proto_init()
 	file_numen_v1_vault_provider_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{

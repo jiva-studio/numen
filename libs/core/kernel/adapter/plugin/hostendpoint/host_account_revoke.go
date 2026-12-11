@@ -27,7 +27,10 @@ func (e *accountEndpoint) PutRevokeBoundaries(
 	}
 	signed, err := chain.PutRevokeBoundaries(ctx, req.Msg.GetDeviceSignKey(), boundaries)
 	if err != nil {
-		return nil, getAccountError(err)
+		if code, ok := getAccountErrorCode(err); ok {
+			return connect.NewResponse(&v1.PutRevokeBoundariesResponse{Error: code}), nil
+		}
+		return nil, connect.NewError(connect.CodeInternal, errAccountFailure)
 	}
 	return connect.NewResponse(&v1.PutRevokeBoundariesResponse{Chain: signed}), nil
 }

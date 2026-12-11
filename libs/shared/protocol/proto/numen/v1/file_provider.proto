@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package numen.v1;
 
+import "numen/v1/shared.proto";
+
 option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
 
 // FileProviderService is what a plugin that declares the files.provider capability serves: it fills the
@@ -13,7 +15,7 @@ service FileProviderService {
   rpc FetchFile(FileProviderServiceFetchFileRequest) returns (FileProviderServiceFetchFileResponse);
 
   // DropDownload removes the download of the file at the path of the vault. A file with changes the
-  // provider has not kept is a failed precondition, and its bytes stay.
+  // provider has not kept sets ERROR_CODE_CHANGED on the response, and its bytes stay.
   rpc DropDownload(FileProviderServiceDropDownloadRequest) returns (FileProviderServiceDropDownloadResponse);
 
   // GetDownloadProgress says how many bytes of the download at the path of the vault have come and how many the file has.
@@ -33,7 +35,10 @@ message FileProviderServiceDropDownloadRequest {
   string path = 2;
 }
 
-message FileProviderServiceDropDownloadResponse {}
+message FileProviderServiceDropDownloadResponse {
+  ErrorCode error = 1;
+  string detail = 2;
+}
 
 message FileProviderServiceGetDownloadProgressRequest {
   string path = 1;

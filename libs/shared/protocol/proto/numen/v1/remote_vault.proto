@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package numen.v1;
 
+import "numen/v1/shared.proto";
 import "numen/v1/vault_provider.proto";
 
 option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
@@ -56,4 +57,6 @@ message OpenRemoteVaultRequest {
 message OpenRemoteVaultResponse {
   // The vault of this device the remote vault is connected to.
   string vault_id = 1;
+  ErrorCode error = 2;
+  string detail = 3;
 }
