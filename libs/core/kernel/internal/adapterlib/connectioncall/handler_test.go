@@ -158,7 +158,7 @@ func TestCallStreamsFramesAndDonePayload(t *testing.T) {
 	}
 }
 
-func TestCallCarriesPreferredRow(t *testing.T) {
+func TestCallForwardsPreferredRow(t *testing.T) {
 	t.Run("preferred with options", func(t *testing.T) {
 		calls := &fakeCalls{done: "finish"}
 		client := createClient(t, calls, nil, nil)
