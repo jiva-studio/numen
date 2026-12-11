@@ -2,6 +2,7 @@
 /** The strings of a recording tab: the player, the text, and the actions available on it. */
 export const WORDS = {
   player: 'Recording',
+  recording: 'The recording',
   /** The page that frames the player of a video. */
   page: 'Video player',
   transcript: 'Transcript',

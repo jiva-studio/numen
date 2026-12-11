@@ -11,10 +11,10 @@ import type { WelcomeAction } from '../../model/welcome'
 
 withDefaults(
   defineProps<{
-    name?: string
+    name: string
     ways?: readonly WelcomeAction[]
   }>(),
-  { name: 'numen', ways: () => [] },
+  { ways: () => [] },
 )
 
 defineEmits<{

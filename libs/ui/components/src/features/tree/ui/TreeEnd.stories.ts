@@ -22,7 +22,7 @@ const many = (count: number): readonly Row[] =>
 const draw = (rows: readonly Row[], open: readonly string[]) => ({
   components: { Tree },
   setup: () => ({ rows, open }),
-  template: `<div style="block-size: 100vh"><Tree :rows="rows" :open="open"><template #end="{ id }"><b :data-end="id">dots of {{ id }}</b></template></Tree></div>`,
+  template: `<div style="block-size: 100vh"><Tree :rows="rows" :open="open" name="Files"><template #end="{ id }"><b :data-end="id">dots of {{ id }}</b></template></Tree></div>`,
 })
 
 /** Every row shown draws the end its slot gave, with the id of the row. */

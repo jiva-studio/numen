@@ -65,6 +65,7 @@ const { status, problem, cameras, cameraId, choose } = useQrScanner(video, props
       :choices="cameras"
       :model-value="cameraId"
       :name="words.cameraName"
+      :search-name="words.cameraName"
       :empty-text="words.camera.missing"
       @update:model-value="choose"
     />

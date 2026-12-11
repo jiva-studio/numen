@@ -20,11 +20,9 @@ defineOptions({ inheritAttrs: false })
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<SelectProps>(), {
   placeholder: '',
-  name: 'Choices',
   isDisabled: false,
   isSearchable: false,
   canEnterCustom: false,
-  searchName: 'Search',
   problem: '',
 })
 

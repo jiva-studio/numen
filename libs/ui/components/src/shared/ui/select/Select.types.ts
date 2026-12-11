@@ -5,11 +5,11 @@ import type { SelectChoice } from '.'
 export interface SelectProps {
   choices: readonly SelectChoice[]
   placeholder?: string
-  name?: string
+  name: string
   isDisabled?: boolean
   isSearchable?: boolean
   canEnterCustom?: boolean
-  searchName?: string
+  searchName: string
   emptyText: string
   customNote?: string
   problem?: string

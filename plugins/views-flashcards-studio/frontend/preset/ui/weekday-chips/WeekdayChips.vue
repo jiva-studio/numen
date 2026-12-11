@@ -39,9 +39,13 @@ const emit = defineEmits<{
  */
 const MOST_TINT = 45
 
-const popoverAnchor = ref<{ day: string; level: number; at: Position; from: HTMLElement } | null>(
-  null,
-)
+const popoverAnchor = ref<{
+  day: string
+  name: string
+  level: number
+  at: Position
+  from: HTMLElement
+} | null>(null)
 
 const availableLevels = computed(() =>
   getMenuLevels(props.levels, popoverAnchor.value?.level ?? null).map((level) => ({
@@ -63,6 +67,7 @@ const onOpenLevels = (day: Day, event: Event) => {
   const box = measureRect(chip)
   popoverAnchor.value = {
     day: day.id,
+    name: day.long,
     level: getFill(day.level),
     at: { x: box.left, y: box.bottom },
     from: chip,
@@ -126,6 +131,7 @@ const getFillStyle = (level: number) => {
     :at="popoverAnchor.at"
     :from="popoverAnchor.from"
     :current="current"
+    :name="popoverAnchor.name"
     is-open
     trigger="keyboard"
     @choose="onChoose"

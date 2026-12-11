@@ -126,6 +126,7 @@ describe('the menu of a tab', () => {
   const MENU = {
     tab: 'chat',
     at: { x: 5, y: 6 },
+    name: 'Tab actions',
     items: [
       { id: 'detach', text: 'Detach tab' },
       { id: 'org.example.atlas/command/graph.showNote', text: 'Show note in plex', group: '1' },

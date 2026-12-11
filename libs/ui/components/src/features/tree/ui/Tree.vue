@@ -12,7 +12,6 @@ const props = withDefaults(defineProps<TreeProps>(), {
   open: () => [],
   selected: () => [],
   threshold: 4,
-  name: 'Tree',
   getCountText: (rows: number) => `${rows} rows`,
   marking: undefined,
   clock: () => browserClock,

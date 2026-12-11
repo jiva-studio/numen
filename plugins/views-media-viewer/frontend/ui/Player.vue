@@ -8,6 +8,7 @@
 import { computed, ref } from 'vue'
 import { Pause, Play } from '@lucide/vue'
 import { formatClock } from '../lib/duration'
+import { WORDS as words } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(
@@ -19,7 +20,7 @@ const props = withDefaults(
     play?: string
     pause?: string
   }>(),
-  { label: 'The recording', play: 'Play', pause: 'Pause' },
+  { label: words.recording, play: 'Play', pause: 'Pause' },
 )
 
 /* --------------------------------- Events --------------------------------- */

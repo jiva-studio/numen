@@ -24,7 +24,6 @@ const props = withDefaults(defineProps<MenuProps>(), {
   hasGroups: false,
   asking: 0,
   to: 'body',
-  name: 'Menu',
   getTime: () => getNow(),
 })
 
@@ -169,6 +168,7 @@ function measure(): void {
       :from="submenu.active.value.from"
       :bounds="bounds"
       :to="to"
+      :name="name"
       :get-time="getTime"
       :has-groups="hasGroups"
       :trigger="submenu.trigger.value"

@@ -8,6 +8,7 @@
  * markup characters are shown.
  */
 import { useId, useTemplateRef } from 'vue'
+import { WORDS as words } from '../../words'
 import { useEditor } from '../model/editor'
 import type { EditorProps } from './Editor.types'
 
@@ -15,8 +16,8 @@ import type { EditorProps } from './Editor.types'
 const props = withDefaults(defineProps<EditorProps>(), {
   isLive: true,
   isReadonly: false,
-  placeholder: 'Write',
-  name: 'Editor',
+  placeholder: words.editorPlaceholder,
+  name: words.editorName,
   keys: 'Tab indents. Press Escape, then Tab, to leave the editor.',
   change: null,
   extensions: () => [],

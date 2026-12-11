@@ -13,14 +13,14 @@ import type { FooterEntry, VaultRow, WelcomeAction } from '../model/welcome'
 
 withDefaults(
   defineProps<{
-    name?: string
+    name: string
     ways?: readonly WelcomeAction[]
     vaults: readonly VaultRow[]
     heading: string
     footer?: FooterEntry | null
     version?: string
   }>(),
-  { name: 'numen', ways: () => [], footer: null, version: '' },
+  { ways: () => [], footer: null, version: '' },
 )
 
 defineEmits<{

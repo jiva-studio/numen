@@ -90,6 +90,7 @@ const meta: Meta<Knobs> = {
         }"
       >
         <WelcomePage
+          name="numen"
           :ways="args.ways"
           :vaults="args.vaults"
           heading="Vaults"

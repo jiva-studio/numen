@@ -27,11 +27,13 @@ type Story = StoryObj<typeof meta>
 
 /** In the space of a pane. */
 export const Playground: Story = {
-  render: () => ({
+  args: { label: 'Loading…', delay: 0 },
+  render: (args) => ({
     components: { LoadingIndicator },
+    setup: () => ({ args }),
     template: `
       <div class="numen" style="block-size:320px;background:var(--numen-surface)">
-        <LoadingIndicator :delay="0" />
+        <LoadingIndicator :label="args.label" :delay="args.delay" />
       </div>
     `,
   }),
@@ -42,11 +44,13 @@ export const Playground: Story = {
  * the delay has passed.
  */
 export const EmptyWithinItsDelay: Story = {
-  render: () => ({
+  args: { label: 'Loading…', delay: 300 },
+  render: (args) => ({
     components: { LoadingIndicator },
+    setup: () => ({ args }),
     template: `
       <div class="numen" style="block-size:120px;background:var(--numen-surface)">
-        <LoadingIndicator :delay="300" />
+        <LoadingIndicator :label="args.label" :delay="args.delay" />
       </div>
     `,
   }),

@@ -15,6 +15,8 @@ export interface ComposerWords {
   readonly failed: string
 }
 
+export const NO_AGENT_INSTALLED = 'No agent installed'
+
 export const COMPOSER_WORDS: ComposerWords = {
   placeholder: 'Write a message',
   send: 'Send',

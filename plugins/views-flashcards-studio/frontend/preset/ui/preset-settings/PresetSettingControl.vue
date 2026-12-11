@@ -96,6 +96,7 @@ function onDateChange(event: Event) {
       :model-value="settings.learned"
       :choices="rules"
       :name="words.fieldName('learned')"
+      :search-name="words.fieldName('learned')"
       :empty-text="words.selectEmpty"
       :aria-labelledby="`preset-${field}`"
       class="preset-settings__choice"

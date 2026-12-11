@@ -26,7 +26,14 @@ describe('the height a row shares', () => {
 
   it('is what a line of choices remains at', () => {
     expect(
-      mount(Select, { props: { choices: CHOICES, emptyText: 'Nothing to choose' } })
+      mount(Select, {
+        props: {
+          choices: CHOICES,
+          name: 'Choices',
+          searchName: 'Search',
+          emptyText: 'Nothing to choose',
+        },
+      })
         .get('button')
         .classes(),
     ).toContain(ROW)

@@ -15,7 +15,7 @@ export interface MenuProps {
   asking?: number
   to?: string | HTMLElement
   getTime?: () => number
-  name?: string
+  name: string
 }
 
 export interface MenuEvents {

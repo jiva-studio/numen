@@ -5,6 +5,7 @@ import { Menu, type MenuItem, measureRect } from '@numen/ui'
 import type { Position } from '@numen/ui'
 
 import type { ReasoningLevelOption } from '../../model/options'
+import { COMPOSER_WORDS } from '../../model/words'
 
 const props = withDefaults(
   defineProps<{
@@ -16,7 +17,7 @@ const props = withDefaults(
   {
     levels: () => [],
     selectedId: '',
-    name: 'Reasoning',
+    name: COMPOSER_WORDS.reasoning,
     isDisabled: false,
   },
 )

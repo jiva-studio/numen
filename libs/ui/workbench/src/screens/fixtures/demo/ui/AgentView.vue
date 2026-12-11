@@ -72,6 +72,7 @@ function onChooseModel(id: string) {
       v-if="menuAt"
       :items="items"
       :at="menuAt"
+      :name="words.models"
       is-open
       @choose="onChooseModel"
       @dismiss="menuAt = null"

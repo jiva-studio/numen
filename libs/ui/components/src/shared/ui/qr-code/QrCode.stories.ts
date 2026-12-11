@@ -17,8 +17,9 @@ type Story = StoryObj<typeof meta>
 export const Playground: Story = {
   args: {
     text: 'numen://link?v=1&c=AAAAAAAAAAAAAAAAAAAAAA&k=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB&s=CCCCCCCCCCCCCCCCCCCCCC',
+    label: 'QR code',
   },
 }
 
 /** A short text. */
-export const Short: Story = { args: { text: 'numen', size: 140 } }
+export const Short: Story = { args: { text: 'numen', size: 140, label: 'QR code' } }

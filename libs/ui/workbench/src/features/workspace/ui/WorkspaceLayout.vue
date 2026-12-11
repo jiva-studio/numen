@@ -164,6 +164,7 @@ function onResizeBranch(branch: NodeId, sizes: readonly number[]): void {
       v-if="tabMenu"
       :items="tabMenu.items"
       :at="tabMenu.at"
+      :name="tabMenu.name"
       is-open
       @choose="emit('tab-menu-choose', tabMenu.tab, $event)"
       @dismiss="emit('tab-menu-dismiss')"

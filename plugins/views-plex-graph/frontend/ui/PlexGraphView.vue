@@ -210,6 +210,7 @@ function onDismissLinkInspector() {
       :items="items"
       :at="menu!.at"
       :trigger="menu!.opening"
+      :name="words.menu"
       is-open
       @choose="onChooseMenuItem"
       @dismiss="onDismissMenu"

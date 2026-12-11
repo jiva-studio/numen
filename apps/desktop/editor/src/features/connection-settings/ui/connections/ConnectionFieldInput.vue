@@ -57,6 +57,7 @@ function onInput(event: Event): void {
       :model-value="text"
       :choices="choices"
       :name="field.title"
+      :search-name="field.title"
       :placeholder="words.connectionFieldSelect"
       :empty-text="words.selectEmpty"
       @update:model-value="(next) => emit('update', next)"

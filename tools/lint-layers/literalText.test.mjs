@@ -5,13 +5,18 @@ import { createBaseConfig } from "./base-eslint.mjs";
 
 const config = createBaseConfig(import.meta.dirname, { useProjectService: false });
 
-/** The lines the literal text rule reports in a component with the given template. */
-function findLiteralTextLines(template, filename = "src/Part.vue") {
-  const source = `<script setup lang="ts">\nconst words = { save: 'Save' }\n</script>\n\n<template>\n${template}\n</template>\n`;
+/** The lines the literal text rule reports in a component with the given script and template. */
+function findLiteralTextLinesInSource(source, filename = "src/Part.vue") {
   return new Linter()
     .verify(source, config, { filename })
     .filter((message) => message.ruleId === "numen/no-literal-text")
     .map((message) => message.line);
+}
+
+/** The lines the literal text rule reports in a component with the given template. */
+function findLiteralTextLines(template, filename = "src/Part.vue") {
+  const source = `<script setup lang="ts">\nconst words = { save: 'Save' }\n</script>\n\n<template>\n${template}\n</template>\n`;
+  return findLiteralTextLinesInSource(source, filename);
 }
 
 describe("the literal text rule", () => {
@@ -66,5 +71,37 @@ describe("the literal text rule", () => {
 describe("the literal text rule in a fixture", () => {
   it("fails, as a fixture component reads its text from words too", () => {
     assert.deepEqual(findLiteralTextLines("<p>Title bar</p>", "src/dialog/fixtures/DialogFrame.vue"), [6]);
+  });
+});
+
+describe("the literal text rule in withDefaults", () => {
+  it("fails a string literal default for a text prop", () => {
+    const source = [
+      '<script setup lang="ts">',
+      "withDefaults(defineProps<{ name?: string; searchName?: string; label?: string }>(), {",
+      "  name: 'Choices',",
+      "  searchName: 'Search',",
+      "  label: 'Loading…',",
+      "})",
+      "</script>",
+      "<template><div /></template>",
+    ].join("\n");
+    assert.deepEqual(findLiteralTextLinesInSource(source), [3, 4, 5]);
+  });
+
+  it("passes non-text defaults, empty strings and word references in withDefaults", () => {
+    const source = [
+      '<script setup lang="ts">',
+      "const words = { menu: 'Menu' }",
+      "withDefaults(defineProps<{ tone?: string; to?: string; placeholder?: string; name?: string }>(), {",
+      "  tone: 'default',",
+      "  to: 'body',",
+      "  placeholder: '',",
+      "  name: words.menu,",
+      "})",
+      "</script>",
+      "<template><div /></template>",
+    ].join("\n");
+    assert.deepEqual(findLiteralTextLinesInSource(source), []);
   });
 });

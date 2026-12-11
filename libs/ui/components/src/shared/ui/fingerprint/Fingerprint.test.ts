@@ -36,4 +36,20 @@ describe('a fingerprint', () => {
     expect(document.body.querySelector('[role="tooltip"]')?.textContent?.trim()).toBe(VALUE)
     wrapper.unmount()
   })
+
+  it('opens the tooltip on keyboard focus and closes it on blur when short', async () => {
+    const wrapper = mount(Fingerprint, {
+      props: { value: VALUE, isShort: true },
+      attachTo: document.body,
+    })
+    expect(wrapper.attributes('tabindex')).toBe('0')
+    await wrapper.trigger('focus')
+    const tooltip = document.body.querySelector('[role="tooltip"]')
+    expect(tooltip?.textContent?.trim()).toBe(VALUE)
+    expect(wrapper.attributes('aria-describedby')).toBe(tooltip?.id)
+    await wrapper.trigger('blur')
+    expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
+    expect(wrapper.attributes('aria-describedby')).toBeUndefined()
+    wrapper.unmount()
+  })
 })

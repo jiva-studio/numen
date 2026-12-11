@@ -12,6 +12,8 @@ import { ERRORS } from '../api/errors'
 export { ERRORS }
 
 export const WORDS = {
+  /** The product name shown on the welcome screen. */
+  appName: 'numen',
   /** The row of a submenu or a pick list of items while they are read. */
   loadingItems: 'Loading…',
   /** The line between two panes of the workspace, which a person drags. */

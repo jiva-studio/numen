@@ -8,6 +8,7 @@ export interface TabMenu {
   readonly tab: TabId
   readonly at: Position
   readonly items: readonly MenuItem[]
+  readonly name: string
 }
 
 export interface WorkspaceLayoutProps {

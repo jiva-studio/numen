@@ -6,6 +6,7 @@ import type { Position } from '@numen/ui'
 import { buildModelMenuItems } from '../../lib/menuItems'
 import type { AgentModelOption } from '../../model/options'
 import { browserTimer, useDelayedOpen } from '../../model/opening'
+import { COMPOSER_WORDS, NO_AGENT_INSTALLED } from '../../model/words'
 import type { AgentModelSelectorProps } from './AgentModelSelector.types'
 
 const props = withDefaults(defineProps<AgentModelSelectorProps>(), {
@@ -13,11 +14,11 @@ const props = withDefaults(defineProps<AgentModelSelectorProps>(), {
   selectedAgentId: '',
   selectedModelId: '',
   isDisabled: false,
-  emptyLabel: 'No agent installed',
+  emptyLabel: NO_AGENT_INSTALLED,
   pendingAgentIds: () => [],
-  loadingLabel: 'Loading…',
+  loadingLabel: COMPOSER_WORDS.loading,
   failedAgentIds: () => [],
-  failedLabel: 'Could not list models',
+  failedLabel: COMPOSER_WORDS.failed,
   timer: () => browserTimer,
 })
 

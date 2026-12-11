@@ -372,6 +372,9 @@ const LITERAL_TEXT_ATTRIBUTES = new Set([
   'title', 'aria-label', 'aria-placeholder', 'aria-roledescription', 'aria-valuetext', 'label', 'placeholder', 'alt',
 ])
 
+/** The prop names in `withDefaults` that hold text a person reads. */
+const LITERAL_TEXT_PROP_NAME = /^(?:title|label|placeholder|alt|name|text)$|(?:Title|Label|Placeholder|Name|Text)$/
+
 const isFrameworkImport = (source) =>
   source === 'vue' || source === 'pinia' || source === 'vue-router' || source.startsWith('@vue/') || source.endsWith('.vue')
 
@@ -730,11 +733,13 @@ export default {
         type: 'problem',
         docs: {
           description:
-            'Forbid text a person reads in a component: a text node of the template and a static aria-label, title, label, placeholder or alt come from the words of the slice',
+            'Forbid text a person reads in a component: a text node of the template, a static aria-label, title, label, placeholder or alt, and a literal text default in withDefaults come from the words of the slice',
         },
         messages: {
           literalText: 'The text "{{text}}" is written in the template. Read it from the words of the slice.',
           literalAttribute: 'The {{name}} "{{text}}" is written in the template. Read it from the words of the slice.',
+          literalDefault:
+            'The default for "{{name}}" ("{{text}}") is written in withDefaults. Take it as a required prop or read it from the words of the slice.',
         },
         schema: [],
       },
@@ -771,30 +776,51 @@ export default {
           }
         }
 
-        return services.defineTemplateBodyVisitor({
-          VText(node) {
-            if (hasLetter(node.value)) context.report({ node, messageId: 'literalText', data: { text: node.value.trim() } })
+        return services.defineTemplateBodyVisitor(
+          {
+            VText(node) {
+              if (hasLetter(node.value)) context.report({ node, messageId: 'literalText', data: { text: node.value.trim() } })
+            },
+            'VElement > VExpressionContainer'(node) {
+              checkExpression(node.expression, (at, text) =>
+                context.report({ node: at, messageId: 'literalText', data: { text } }),
+              )
+            },
+            'VAttribute[directive=false]'(node) {
+              const name = node.key.name
+              const text = node.value?.value
+              if (LITERAL_TEXT_ATTRIBUTES.has(name) && typeof text === 'string' && hasLetter(text)) {
+                context.report({ node, messageId: 'literalAttribute', data: { name, text } })
+              }
+            },
+            'VAttribute[directive=true][key.name.name="bind"]'(node) {
+              const name = node.key.argument?.type === 'VIdentifier' ? node.key.argument.name : null
+              if (!name || !LITERAL_TEXT_ATTRIBUTES.has(name)) return
+              checkExpression(node.value?.expression, (at, text) =>
+                context.report({ node: at, messageId: 'literalAttribute', data: { name, text } }),
+              )
+            },
           },
-          'VElement > VExpressionContainer'(node) {
-            checkExpression(node.expression, (at, text) =>
-              context.report({ node: at, messageId: 'literalText', data: { text } }),
-            )
+          {
+            'CallExpression[callee.name="withDefaults"]'(node) {
+              const defaults = node.arguments[1]
+              if (defaults?.type !== 'ObjectExpression') return
+              for (const prop of defaults.properties) {
+                if (prop.type !== 'Property') continue
+                const name =
+                  prop.key.type === 'Identifier'
+                    ? prop.key.name
+                    : prop.key.type === 'Literal'
+                      ? String(prop.key.value)
+                      : null
+                if (!name || !LITERAL_TEXT_PROP_NAME.test(name)) continue
+                checkExpression(prop.value, (at, text) =>
+                  context.report({ node: at, messageId: 'literalDefault', data: { name, text } }),
+                )
+              }
+            },
           },
-          'VAttribute[directive=false]'(node) {
-            const name = node.key.name
-            const text = node.value?.value
-            if (LITERAL_TEXT_ATTRIBUTES.has(name) && typeof text === 'string' && hasLetter(text)) {
-              context.report({ node, messageId: 'literalAttribute', data: { name, text } })
-            }
-          },
-          'VAttribute[directive=true][key.name.name="bind"]'(node) {
-            const name = node.key.argument?.type === 'VIdentifier' ? node.key.argument.name : null
-            if (!name || !LITERAL_TEXT_ATTRIBUTES.has(name)) return
-            checkExpression(node.value?.expression, (at, text) =>
-              context.report({ node: at, messageId: 'literalAttribute', data: { name, text } }),
-            )
-          },
-        })
+        )
       },
     },
 

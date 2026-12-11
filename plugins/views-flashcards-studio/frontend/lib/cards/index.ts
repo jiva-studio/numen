@@ -1,5 +1,6 @@
 /** The pure part of the flashcards editors: card models, decks, field order, the grid and the rules of safe markup. */
 export {
+  CARD_MODEL_NAME,
   CARD_MODEL_WORDS,
   type CardModelProblems,
   type CardModelTemplate,
@@ -16,6 +17,7 @@ export { type CardModel } from './card'
 export {
   type CardWords,
   getRunEndPoint,
+  DECK_NAME,
   DECK_WORDS,
   type DeckCard,
   type DeckProblems,
