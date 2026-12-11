@@ -1,3 +1,4 @@
+import type * as childProcess from 'node:child_process'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BucketTransfer } from './bucketTransfer.js'
 import type { IdentityDriver } from './identity.js'
@@ -6,6 +7,12 @@ import type { Scenario } from './scenario.js'
 import { ENV_ROOT_KEY, ENV_URL, NO_STACK_MESSAGE } from './sync-stack.js'
 import { getIntervalSeconds, parsePlans } from '../support/syncArguments.js'
 import { findBackendPids, findChildBackendPids, SYNC_PLUGIN, SyncDriver } from './sync.js'
+
+const execFileMock = vi.hoisted(() => vi.fn())
+vi.mock('node:child_process', async (importOriginal) => {
+  const actual = await importOriginal<typeof childProcess>()
+  return { ...actual, execFile: execFileMock }
+})
 
 const LISTING = [
   '    1 /sbin/init',
@@ -154,5 +161,92 @@ describe('stand isolation', () => {
     await sync.resetStand()
 
     expect(reset).toHaveBeenCalledOnce()
+  })
+})
+
+type ExecFileCallback = (error: Error | null, result: { readonly stdout: string; readonly stderr: string }) => void
+
+describe('endProcess', () => {
+  const createScenario = (serverPid: number | undefined, backendPid: number, running: Set<number>): Scenario =>
+    ({
+      getServer: () => ({
+        getPid: () => serverPid,
+        readStreamHead: () =>
+          Promise.resolve({
+            processes: running.has(backendPid) ? [{ pluginId: SYNC_PLUGIN, startTimeUnixMs: String(backendPid) }] : [],
+          }),
+      }),
+    }) as unknown as Scenario
+
+  const stubProcessList = (): void => {
+    execFileMock.mockImplementation((_file: string, args: readonly string[], callback: ExecFileCallback) => {
+      const stdout = args.includes('pid=,ppid=,args=')
+        ? [
+            ' 101 1 /tmp/first/numen-debug',
+            ' 102 101 /tmp/first/numen-debug',
+            ' 105 102 /tmp/first/plugins/tools-sync/bin/tools-sync --flag',
+            ' 107 1 /tmp/second/numen-debug',
+            ' 110 107 /tmp/second/plugins/tools-sync/bin/tools-sync',
+          ].join('\n')
+        : [
+            ' 105 /tmp/first/plugins/tools-sync/bin/tools-sync --flag',
+            ' 110 /tmp/second/plugins/tools-sync/bin/tools-sync',
+          ].join('\n')
+      callback(null, { stdout, stderr: '' })
+    })
+  }
+
+  afterEach(() => {
+    execFileMock.mockReset()
+    vi.restoreAllMocks()
+  })
+
+  it('ends only the backend of the selected server when two servers run', async () => {
+    stubProcessList()
+    const running = new Set([105, 110])
+    const kill = vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
+      if (signal === 'SIGKILL') running.delete(pid)
+      return true
+    })
+    const first = createScenario(101, 105, running)
+    const sync = new SyncDriver(first, {} as IdentityDriver)
+
+    await sync.endProcess('Numen Sync')
+
+    expect(kill).toHaveBeenCalledTimes(1)
+    expect(kill).toHaveBeenCalledWith(105, 'SIGKILL')
+    expect(running.has(105)).toBe(false)
+    expect(running.has(110)).toBe(true)
+  })
+
+  it('ends only the backend of a named second server when passed explicitly', async () => {
+    stubProcessList()
+    const running = new Set([105, 110])
+    const kill = vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
+      if (signal === 'SIGKILL') running.delete(pid)
+      return true
+    })
+    const first = createScenario(101, 105, running)
+    const second = createScenario(107, 110, running)
+    const sync = new SyncDriver(first, {} as IdentityDriver)
+
+    await sync.endProcess('Numen Sync', second)
+
+    expect(kill).toHaveBeenCalledTimes(1)
+    expect(kill).toHaveBeenCalledWith(110, 'SIGKILL')
+    expect(running.has(105)).toBe(true)
+    expect(running.has(110)).toBe(false)
+  })
+
+  it('refuses to kill any process when the server has no pid', async () => {
+    stubProcessList()
+    const running = new Set([105, 110])
+    const kill = vi.spyOn(process, 'kill').mockImplementation(() => true)
+    const stopped = createScenario(undefined, 105, running)
+    const sync = new SyncDriver(stopped, {} as IdentityDriver)
+
+    await expect(sync.endProcess('Numen Sync')).rejects.toThrow('no process of the backend of the plugin "Numen Sync" runs')
+    expect(kill).not.toHaveBeenCalled()
+    expect(running).toEqual(new Set([105, 110]))
   })
 })
