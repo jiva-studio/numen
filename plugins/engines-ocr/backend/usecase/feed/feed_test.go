@@ -11,18 +11,21 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/progress"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/pendingjson"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/feed"
 )
 
 // recordedRuns is the recognitions of a process: the files it started, those running, and those
 // whose text the vault holds. A start of a file in failing fails.
 type recordedRuns struct {
-	mu      sync.Mutex
-	started []string
-	running map[string]bool
-	done    map[string]bool
-	failing map[string]bool
+	mu       sync.Mutex
+	started  []string
+	canceled []string
+	running  map[string]bool
+	done     map[string]bool
+	failing  map[string]bool
 }
 
 func newRuns(done ...string) *recordedRuns {
@@ -53,6 +56,19 @@ func (r *recordedRuns) IsRunning(_ context.Context, _ domain.VaultID, path strin
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.running[path], nil
+}
+
+func (r *recordedRuns) Cancel(_ domain.VaultID, path string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.canceled = append(r.canceled, path)
+	delete(r.running, path)
+}
+
+func (r *recordedRuns) getCanceledPaths() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.canceled)
 }
 
 func (r *recordedRuns) finish(path string, isRecognized bool) {
@@ -117,7 +133,7 @@ func newScene(t *testing.T, files ...string) *scene {
 func (s *scene) restart(runs *recordedRuns) {
 	s.runs = runs
 	s.follower = feed.New(func(domain.VaultID) feed.Vault {
-		return feed.Vault{Feed: s.feed, Store: s.store, Pending: pendingjson.Codec{}}
+		return feed.Vault{Feed: s.feed, Store: s.store, Pending: pendingjson.Codec{}, Records: progressjson.Codec{}}
 	}, runs,
 		func(_ string, err error) { s.reported = append(s.reported, err) })
 }
@@ -283,4 +299,141 @@ func TestARecognitionThatEndedWithoutTextIsNotStartedAgain(t *testing.T) {
 	s.update(t)
 
 	s.checkStartedPaths(t, "books/ohm.pdf", "photos/board.png")
+}
+
+func (s *scene) writeProgressRecord(t *testing.T, rec *progress.Record) string {
+	t.Helper()
+	raw, err := (progressjson.Codec{}).EncodeRecord(rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := progress.GetRecordName(rec.Path)
+	s.store.WriteFile(name, raw)
+	return name
+}
+
+func (s *scene) hasStoreFile(t *testing.T, name string) bool {
+	t.Helper()
+	_, err := s.store.Read(t.Context(), name)
+	if errors.Is(err, host.ErrNotExist) {
+		return false
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return true
+}
+
+func TestARemovedScanDeletesItsProgressRecordAndCancelsARunningRecognition(t *testing.T) {
+	s := newScene(t, "books/failed.pdf", "books/partway.pdf", "books/kept.pdf")
+	s.update(t)
+	s.runs.finish("books/failed.pdf", false)
+
+	failedRecord := s.writeProgressRecord(t, &progress.Record{
+		Path: "books/failed.pdf", InputHash: "h1", Failure: "corrupt pdf",
+	})
+	partwayRecord := s.writeProgressRecord(t, &progress.Record{
+		Path: "books/partway.pdf", InputHash: "h2", PageCount: 16,
+		Pages: [][]progress.Part{{{Text: "page 1\n\n"}}},
+	})
+	keptRecord := s.writeProgressRecord(t, &progress.Record{
+		Path: "books/kept.pdf", InputHash: "h3", PageCount: 16,
+		Pages: [][]progress.Part{{{Text: "page 1\n\n"}}},
+	})
+
+	s.vault.Remove("books/failed.pdf")
+	s.vault.Remove("books/partway.pdf")
+	s.update(t)
+
+	if s.hasStoreFile(t, failedRecord) {
+		t.Error("progress record of failed deleted scan remained in store")
+	}
+	if s.hasStoreFile(t, partwayRecord) {
+		t.Error("progress record of partway deleted scan remained in store")
+	}
+	if !s.hasStoreFile(t, keptRecord) {
+		t.Error("progress record of scan still in vault was deleted")
+	}
+	if got := s.runs.getCanceledPaths(); !slices.Equal(got, []string{"books/failed.pdf", "books/partway.pdf"}) {
+		t.Errorf("canceled = %v, want [books/failed.pdf books/partway.pdf]", got)
+	}
+}
+
+func TestOrphanedProgressRecordsAreSweptOnStartAndOnReset(t *testing.T) {
+	s := newScene(t, "books/kept.pdf")
+	orphanFailed := s.writeProgressRecord(t, &progress.Record{
+		Path: "books/gone-failed.pdf", InputHash: "h1", Failure: "corrupt pdf",
+	})
+	orphanPartway := s.writeProgressRecord(t, &progress.Record{
+		Path: "books/gone-partway.pdf", InputHash: "h2", PageCount: 12,
+		Pages: [][]progress.Part{{{Text: "page 1\n\n"}}},
+	})
+	keptRecord := s.writeProgressRecord(t, &progress.Record{
+		Path: "books/kept.pdf", InputHash: "h3", PageCount: 12,
+		Pages: [][]progress.Part{{{Text: "page 1\n\n"}}},
+	})
+	malformedRecord := "deadbeef.progress.json"
+	s.store.WriteFile(malformedRecord, []byte("not json"))
+
+	// First Execute sweeps orphaned progress records.
+	s.update(t)
+
+	if s.hasStoreFile(t, orphanFailed) {
+		t.Error("orphaned failed progress record remained after first Execute")
+	}
+	if s.hasStoreFile(t, orphanPartway) {
+		t.Error("orphaned partway progress record remained after first Execute")
+	}
+	if !s.hasStoreFile(t, keptRecord) {
+		t.Error("progress record of file still in vault was deleted on first Execute")
+	}
+	if !s.hasStoreFile(t, malformedRecord) {
+		t.Error("malformed progress record was deleted")
+	}
+
+	// A new orphan left behind before a restart (with an existing cursor) is swept on the first Execute.
+	orphanBeforeRestart := s.writeProgressRecord(t, &progress.Record{
+		Path: "books/gone-while-stopped.pdf", InputHash: "h5", Failure: "read error",
+	})
+	s.restart(newRuns())
+	s.update(t)
+
+	if s.hasStoreFile(t, orphanBeforeRestart) {
+		t.Error("orphaned progress record remained after restart with existing cursor")
+	}
+	if !s.hasStoreFile(t, keptRecord) {
+		t.Error("progress record of file still in vault was deleted after restart")
+	}
+
+	// A new orphan left behind before a feed reset is swept on reset.
+	orphanAfterReset := s.writeProgressRecord(t, &progress.Record{
+		Path: "books/gone-later.pdf", InputHash: "h4", Failure: "read error",
+	})
+	s.vault.ResetFeed()
+	s.update(t)
+
+	if s.hasStoreFile(t, orphanAfterReset) {
+		t.Error("orphaned progress record remained after feed reset")
+	}
+	if !s.hasStoreFile(t, keptRecord) {
+		t.Error("progress record of file still in vault was deleted on feed reset")
+	}
+}
+
+func TestAMovedScanDeletesTheProgressRecordOfItsOldPath(t *testing.T) {
+	s := newScene(t, "books/ohm.pdf")
+	s.update(t)
+	oldRecord := s.writeProgressRecord(t, &progress.Record{
+		Path: "books/ohm.pdf", InputHash: "h1", PageCount: 16,
+		Pages: [][]progress.Part{{{Text: "page 1\n\n"}}},
+	})
+
+	if _, err := s.vault.MoveNotes(t.Context(), []string{"books/ohm.pdf"}, "physics"); err != nil {
+		t.Fatal(err)
+	}
+	s.update(t)
+
+	if s.hasStoreFile(t, oldRecord) {
+		t.Error("progress record of moved scan's old path remained in store")
+	}
 }

@@ -656,3 +656,87 @@ func TestStartReportsTaskBeforeReturning(t *testing.T) {
 	close(release)
 	<-done
 }
+
+func TestRecognizeFileDeletedPartWayDeletesItsProgressRecord(t *testing.T) {
+	s := newScene(t)
+	raw := readFixture(t, "scan.pdf")
+	recName := progress.GetRecordName("books/scan.pdf")
+	keptName := progress.GetRecordName("books/layer.pdf")
+	partway, err := (progressjson.Codec{}).EncodeRecord(&progress.Record{
+		Path: "books/scan.pdf", InputHash: domain.HashContent([]byte(raw)),
+		Recipe: "a test|layout|lines|72", PageCount: 2, Pages: [][]progress.Part{{{Text: "page 1\n\n"}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept, err := (progressjson.Codec{}).EncodeRecord(&progress.Record{
+		Path: "books/layer.pdf", InputHash: "other", Failure: "failed earlier",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.store.WriteFile(recName, partway)
+	s.store.WriteFile(keptName, kept)
+
+	s.recognizer.onRecognize = func() { s.vault.Remove("books/scan.pdf") }
+	err = s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true})
+	if !errors.Is(err, host.ErrNotExist) {
+		t.Fatalf("a file deleted during its recognition answered %v", err)
+	}
+	if _, err := s.store.Read(t.Context(), recName); !errors.Is(err, host.ErrNotExist) {
+		t.Errorf("progress record of deleted file remained: %v", err)
+	}
+	if _, err := s.store.Read(t.Context(), keptName); err != nil {
+		t.Errorf("progress record of file still in vault was affected: %v", err)
+	}
+}
+
+func TestRecognizeFileDeletedAndCanceledDeletesItsProgressRecord(t *testing.T) {
+	s := newScene(t)
+	raw := readFixture(t, "scan.pdf")
+	recName := progress.GetRecordName("books/scan.pdf")
+	partway, err := (progressjson.Codec{}).EncodeRecord(&progress.Record{
+		Path: "books/scan.pdf", InputHash: domain.HashContent([]byte(raw)),
+		Recipe: "a test|layout|lines|72", PageCount: 2, Pages: [][]progress.Part{{{Text: "page 1\n\n"}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.store.WriteFile(recName, partway)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	s.recognizer.onRecognize = func() {
+		s.vault.Remove("books/scan.pdf")
+		cancel()
+		s.recognizer.err = context.Canceled
+	}
+	done, started, err := s.run.Start(ctx, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true})
+	if err != nil || !started {
+		t.Fatalf("Start returned (%v, %v)", started, err)
+	}
+	<-done
+
+	if _, err := s.store.Read(t.Context(), recName); !errors.Is(err, host.ErrNotExist) {
+		t.Errorf("progress record of deleted canceled file remained: %v", err)
+	}
+	if tasks := s.queue.ListTasks(); len(tasks) != 0 {
+		t.Errorf("tasks %+v after canceled deleted file", tasks)
+	}
+}
+
+func TestRecognizeFileDeletedWithEmptyTextDeletesItsProgressRecord(t *testing.T) {
+	s := newScene(t)
+	s.recognizer.says = ""
+	s.recognizer.onRecognize = func() { s.vault.Remove("books/scan.pdf") }
+
+	if err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true}); err != nil {
+		t.Fatalf("empty recognition of deleted file answered %v", err)
+	}
+	if _, err := s.store.Read(t.Context(), progress.GetRecordName("books/scan.pdf")); !errors.Is(err, host.ErrNotExist) {
+		t.Errorf("progress record of deleted empty file remained: %v", err)
+	}
+	if tasks := s.queue.ListTasks(); len(tasks) != 0 {
+		t.Errorf("tasks %+v after empty recognition of deleted file", tasks)
+	}
+}

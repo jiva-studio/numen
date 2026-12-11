@@ -57,7 +57,7 @@ func (a *App) Mount(s *server.Server) error {
 	env := process.Process{}
 	holder := engines.NewHolder(env.GetConfig(), chooseOpener(newOpener(engine.NewLibrary(), fetch, modelprocess.NewModelSessions(s, env.ReportError))), env)
 	feeds := func(id domain.VaultID) feed.Vault {
-		return feed.Vault{Feed: vault.Files.With(id), Store: store.With(id), Pending: pendingjson.Codec{}}
+		return feed.Vault{Feed: vault.Files.With(id), Store: store.With(id), Pending: pendingjson.Codec{}, Records: progressjson.Codec{}}
 	}
 	auto, err := mount(s, recognition.Host{
 		Records: progressjson.Codec{},
@@ -150,6 +150,10 @@ func (r launchRuns) Start(ctx context.Context, vault domain.VaultID, path string
 
 func (r launchRuns) IsRunning(ctx context.Context, vault domain.VaultID, path string) (bool, error) {
 	return r.launcher.IsRunning(ctx, vault, path)
+}
+
+func (r launchRuns) Cancel(vault domain.VaultID, path string) {
+	r.launcher.Cancel(vault, path)
 }
 
 // vaultFiles reads the files of a vault through the reader of its file client, and its name through the selector of its vault client.

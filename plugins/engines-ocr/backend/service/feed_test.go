@@ -7,6 +7,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/pendingjson"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/recognition"
 )
@@ -14,7 +15,7 @@ import (
 func (s *toolFixture) newAutomatic(t *testing.T) *feed.Automatic {
 	t.Helper()
 	follower := newFollower(s.launcher, func(id domain.VaultID) feed.Vault {
-		return feed.Vault{Feed: s.vault.With(id), Store: s.vault.Store().With(id), Pending: pendingjson.Codec{}}
+		return feed.Vault{Feed: s.vault.With(id), Store: s.vault.Store().With(id), Pending: pendingjson.Codec{}, Records: progressjson.Codec{}}
 	}, nil)
 	auto := feed.NewAutomatic(follower, s.launcher.GetShownVaultID, func(what string, err error) { t.Errorf("%s: %v", what, err) })
 	t.Cleanup(auto.Close)

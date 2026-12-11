@@ -37,6 +37,12 @@ func TestRecordAndVersionNamesHashThePath(t *testing.T) {
 	if GetVersionName("books/other.pdf") == verName {
 		t.Fatal("different paths produced the same version name")
 	}
+	if !IsRecordName(recName) {
+		t.Fatalf("IsRecordName(%q) = false, want true", recName)
+	}
+	if IsRecordName(verName) || IsRecordName("feed.pending.json") {
+		t.Fatal("IsRecordName matched a non-progress file")
+	}
 }
 
 func TestRecordHasFailedForTheSameContentOnly(t *testing.T) {

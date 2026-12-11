@@ -240,18 +240,27 @@ func (r *Recognition) runRecognition(ctx context.Context, req Request, release f
 	task := newTask(req)
 	res, err := r.recognize(ctx, on, req, &task)
 	release()
-	if err != nil && ctx.Err() == nil && !isMissing(ctx, on.vault, req.Path) {
+	bg := context.WithoutCancel(ctx)
+	if (err != nil || res.IsEmpty) && isMissing(bg, on.vault, req.Path) {
+		r.reportError("delete the progress of "+req.Path, on.store.Delete(bg, progress.GetRecordName(req.Path)))
+		return r.finishTask(bg, task.ID, res, err)
+	}
+	if err != nil && ctx.Err() == nil {
 		task.FailureReason = err.Error()
-		if reportErr := r.host.Queue.ReportTask(context.WithoutCancel(ctx), task); reportErr != nil {
+		if reportErr := r.host.Queue.ReportTask(bg, task); reportErr != nil {
 			return res, errors.Join(err, reportErr)
 		}
 		return res, err
 	}
 	if err == nil && res.IsEmpty {
 		task.FailureReason = getEmptyReason(req.Path)
-		return res, r.host.Queue.ReportTask(context.WithoutCancel(ctx), task)
+		return res, r.host.Queue.ReportTask(bg, task)
 	}
-	if finishErr := r.host.Queue.FinishTask(context.WithoutCancel(ctx), task.ID); err == nil {
+	return r.finishTask(bg, task.ID, res, err)
+}
+
+func (r *Recognition) finishTask(ctx context.Context, taskID string, res Result, err error) (Result, error) {
+	if finishErr := r.host.Queue.FinishTask(ctx, taskID); err == nil {
 		return res, finishErr
 	}
 	return res, err
