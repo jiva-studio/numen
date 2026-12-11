@@ -198,7 +198,7 @@ func TestCancelAndLock_CancelsActivePassAndWaitsForRelease(t *testing.T) {
 	}
 }
 
-func TestCancelAndLock_CanceledContextLeavesActivePassRunning(t *testing.T) {
+func TestCancelAndLock_KeepsActivePassWhenContextCanceled(t *testing.T) {
 	state, _, id := newStateWithCounter(t)
 	links := hoststore.NewLinks(state)
 	passCtx, unlockPass, err := links.LockPass(t.Context(), id)

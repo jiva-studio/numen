@@ -79,7 +79,7 @@ func TestStopSyncing_CancelsTheRunningPassBeforeForgettingTheVault(t *testing.T)
 	}
 }
 
-func TestLeave_CancelsTheRunningPassBeforeLeavingTheShare(t *testing.T) {
+func TestLeave_CancelsActivePassBeforeRemovingShare(t *testing.T) {
 	vault := hosttest.CreateOnDisk(t, "first", nil)
 	state := hoststore.NewLinks(hoststore.New(synctest.Host{Root: vault}))
 	id := vault.Vault().ID
