@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { getCertificateFile, getKeyFile, test } from './test.js'
+import { expect, getCertificateFile, getKeyFile, test } from './test.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const e2eRoot = path.resolve(here, '../..')
@@ -133,13 +133,25 @@ export const startOwnServer = async (
     // The plugin processes of the server may still write to its folders for a moment after it exits.
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
   }
-  const startedAt = Date.now()
-  while (!fs.existsSync(certificate)) {
-    if (child.exitCode !== null || Date.now() - startedAt > 60_000) {
-      await stop()
-      throw new Error(`the debug server did not start on port ${port}: ${stderr.trim()}`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100))
+  try {
+    await expect
+      .poll(
+        () => {
+          if (child.exitCode !== null) {
+            throw new Error(`the debug server did not start on port ${port}: ${stderr.trim()}`)
+          }
+          return fs.existsSync(certificate)
+        },
+        {
+          intervals: [100],
+          timeout: 60_000,
+          message: `the debug server did not start on port ${port}: ${stderr.trim()}`,
+        },
+      )
+      .toBe(true)
+  } catch (error) {
+    await stop()
+    throw error
   }
   return { url: `https://${host}:${port}`, stop }
 }

@@ -84,12 +84,12 @@ describe('createCustomTabKind (notes)', () => {
       body: { value: string }
       updateBody: (body: string) => void
     }
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(state.body.value).toBe('# First')
     expect(kind.getTitle!(state)).toBe('first')
 
     await kind.address?.navigate!(state, 'notes/second.md', 'Second Note')
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(state.path).toBe('notes/second.md')
     expect(state.at).toBe('notes/second.md')
@@ -221,7 +221,7 @@ describe('createCustomTabKind (notes)', () => {
     })
 
     resolveFirstRead?.('# Stale Slow Body')
-    await new Promise((r) => setTimeout(r, 10))
+    await new Promise((r) => setTimeout(r, 0))
     expect((st.body as { value: string }).value).toBe('# Fast')
 
     // navigate hook ignores non-note paths

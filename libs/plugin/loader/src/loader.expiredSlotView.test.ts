@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PluginContext } from '@numen/plugin-sdk'
 import type { Manifest } from '@numen/core-client'
+import { createSignal } from './loading'
 import { createTestPluginLoader } from './testing/pluginLoader'
 import { createTestPluginHost, type TestHostDeps } from './testing/hostDeps'
 
@@ -35,15 +36,18 @@ afterEach(() => vi.useRealTimers())
 describe('a start cancelled at 30 s', () => {
   it('draws no title bar view it registers after the cancel', async () => {
     vi.useFakeTimers()
+    const finish = createSignal()
     const { host, loader } = createWindow(async (context) => {
-      await new Promise((resolve) => setTimeout(resolve, 30_000 + 1_000))
+      await finish.promise
       context.register.addSlotView({ id: 'bar', component: {} })
     })
     const bar = host.slotViews.getSlotView('titleBar')
 
     const started = loader.start()
-    await vi.advanceTimersByTimeAsync(30_000 + 2_000)
+    await vi.advanceTimersByTimeAsync(30_000 + 100)
     await started
+    finish.settle()
+    await vi.advanceTimersByTimeAsync(0)
 
     expect(loader.status.getPluginFailure(PLUGIN)).toBe('the plugin did not start within 30 s')
     expect(loader.status.isPluginActive(PLUGIN)).toBe(false)
@@ -52,11 +56,12 @@ describe('a start cancelled at 30 s', () => {
 
   it('draws no title bar view once the plugin is turned off after a newer start', async () => {
     vi.useFakeTimers()
+    const finishFirst = createSignal()
     let starts = 0
     const { host, loader } = createWindow(async (context) => {
       starts += 1
       if (starts === 1) {
-        await new Promise((resolve) => setTimeout(resolve, 30_000 + 2_000))
+        await finishFirst.promise
       }
       context.register.addSlotView({ id: 'bar', component: {} })
     })
@@ -65,7 +70,8 @@ describe('a start cancelled at 30 s', () => {
     await vi.advanceTimersByTimeAsync(30_000 + 100)
     await started
     expect(await loader.activation.activatePlugin(PLUGIN)).toBe(true)
-    await vi.advanceTimersByTimeAsync(2_000)
+    finishFirst.settle()
+    await vi.advanceTimersByTimeAsync(0)
 
     await loader.activation.deactivatePlugin(PLUGIN)
 
@@ -77,6 +83,8 @@ describe('a start cancelled at 30 s', () => {
 describe('a start cancelled at 30 s that ends while a newer start runs', () => {
   it('reports no command of the newer start as missing', async () => {
     vi.useFakeTimers()
+    const finishFirst = createSignal()
+    const finishSecond = createSignal()
     const reportCommandIssue = vi.fn()
     const host = createTestPluginHost({
       target: 'desktop.editor',
@@ -97,11 +105,11 @@ describe('a start cancelled at 30 s that ends while a newer start runs', () => {
       activate: async (context: PluginContext) => {
         starts += 1
         if (starts === 1) {
-          await new Promise((resolve) => setTimeout(resolve, 30_000 + 1_000))
+          await finishFirst.promise
           return
         }
         context.register.addCommand({ id: 'ledger.open', handler: () => undefined })
-        await new Promise((resolve) => setTimeout(resolve, 5_000))
+        await finishSecond.promise
         context.register.addCommand({ id: 'ledger.close', handler: () => undefined })
       },
     }))
@@ -111,9 +119,11 @@ describe('a start cancelled at 30 s that ends while a newer start runs', () => {
     await started
     const retry = loader.activation.activatePlugin(PLUGIN)
 
-    await vi.advanceTimersByTimeAsync(2_000)
+    await vi.advanceTimersByTimeAsync(0)
+    finishFirst.settle()
+    await vi.advanceTimersByTimeAsync(0)
     host.commands.getPaletteCommands()
-    await vi.advanceTimersByTimeAsync(5_000)
+    finishSecond.settle()
     await retry
 
     expect(reportCommandIssue).not.toHaveBeenCalled()

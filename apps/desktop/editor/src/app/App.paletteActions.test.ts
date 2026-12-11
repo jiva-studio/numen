@@ -4,7 +4,7 @@
  * The actions that create a note are offered on every row, and each of them is the id of a command
  * that makes the note under the words typed.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Palette, type PaletteGroup } from '@numen/workbench'
 import {
   DEBOUNCE,
@@ -21,8 +21,13 @@ type Window = Awaited<ReturnType<typeof mountWindowWithPalette>>
 const search = async (window: Window, text: string) => {
   globalThis.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
   await settle()
-  window.findComponent(Palette).vm.$emit('update:modelValue', text)
-  await new Promise((isDone) => setTimeout(isDone, DEBOUNCE))
+  vi.useFakeTimers()
+  try {
+    window.findComponent(Palette).vm.$emit('update:modelValue', text)
+    await vi.advanceTimersByTimeAsync(DEBOUNCE)
+  } finally {
+    vi.useRealTimers()
+  }
   await settle()
 }
 

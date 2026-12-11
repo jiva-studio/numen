@@ -148,13 +148,18 @@ describe('a transcript still growing', () => {
 
 describe('the words as a person edits them', () => {
   it('are written as cues once the typing has been still', async () => {
-    const { tab, state } = open()
-    await tab.content.firstRead
-    tab.draft.setProse('The first thing said.\nThe second thing, put right.')
-    await new Promise((resolve) => setTimeout(resolve, 10))
-    expect(state.writes).toStrictEqual([
-      [CUES[0], { text: 'The second thing, put right.', from: 83_000, to: 85_000 }],
-    ])
+    vi.useFakeTimers()
+    try {
+      const { tab, state } = open()
+      await tab.content.firstRead
+      tab.draft.setProse('The first thing said.\nThe second thing, put right.')
+      await vi.advanceTimersByTimeAsync(10)
+      expect(state.writes).toStrictEqual([
+        [CUES[0], { text: 'The second thing, put right.', from: 83_000, to: 85_000 }],
+      ])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
@@ -217,30 +222,35 @@ describe('a recording tab that closes', () => {
   })
 
   it('writes the edit typed during a write once that write answers', async () => {
-    const setup = createRecordings()
-    const answers: (() => void)[] = []
-    setup.recordings.writeTranscript = (_, next) => {
-      setup.state.writes.push(next)
-      return answers.length === 0
-        ? new Promise<void>((resolve) => {
-            answers.push(resolve)
-          })
-        : Promise.resolve()
+    vi.useFakeTimers()
+    try {
+      const setup = createRecordings()
+      const answers: (() => void)[] = []
+      setup.recordings.writeTranscript = (_, next) => {
+        setup.state.writes.push(next)
+        return answers.length === 0
+          ? new Promise<void>((resolve) => {
+              answers.push(resolve)
+            })
+          : Promise.resolve()
+      }
+      const { tab, state } = open(setup)
+      await tab.content.firstRead
+
+      tab.draft.setProse('The first thing said.\nThe second thing, put right.')
+      await vi.advanceTimersByTimeAsync(10)
+      tab.draft.setProse('The first thing, put right.\nThe second thing, put right.')
+      tab.lifecycle.close()
+      answers[0]!()
+      await vi.advanceTimersByTimeAsync(20)
+
+      expect(state.writes.map((next) => next.map((cue) => cue.text))).toStrictEqual([
+        ['The first thing said.', 'The second thing, put right.'],
+        ['The first thing, put right.', 'The second thing, put right.'],
+      ])
+    } finally {
+      vi.useRealTimers()
     }
-    const { tab, state } = open(setup)
-    await tab.content.firstRead
-
-    tab.draft.setProse('The first thing said.\nThe second thing, put right.')
-    await new Promise((resolve) => setTimeout(resolve, 10))
-    tab.draft.setProse('The first thing, put right.\nThe second thing, put right.')
-    tab.lifecycle.close()
-    answers[0]!()
-    await new Promise((resolve) => setTimeout(resolve, 20))
-
-    expect(state.writes.map((next) => next.map((cue) => cue.text))).toStrictEqual([
-      ['The first thing said.', 'The second thing, put right.'],
-      ['The first thing, put right.', 'The second thing, put right.'],
-    ])
   })
 })
 
@@ -390,17 +400,22 @@ describe('createText, seekToSpans, reload, following, and close lifecycle', () =
     await closed.tab.options.start()
     expect(closed.state.textRuns).toBe(0)
 
-    const setup = createRecordings(CUES, true)
-    const { tab, state } = open(setup, 50)
-    await tab.content.firstRead
-    tab.draft.setProse('Unsaved edit.\nSecond line.')
-    state.cues = [{ text: 'Fresh cue.', from: 0, to: 1_000 }]
+    vi.useFakeTimers()
+    try {
+      const setup = createRecordings(CUES, true)
+      const { tab, state } = open(setup, 50)
+      await tab.content.firstRead
+      tab.draft.setProse('Unsaved edit.\nSecond line.')
+      state.cues = [{ text: 'Fresh cue.', from: 0, to: 1_000 }]
 
-    await tab.options.start()
-    await new Promise((resolve) => setTimeout(resolve, 60))
+      await tab.options.start()
+      await vi.advanceTimersByTimeAsync(60)
 
-    expect(state.writes).toStrictEqual([])
-    expect(tab.draft.prose.value).toBe('Fresh cue.')
+      expect(state.writes).toStrictEqual([])
+      expect(tab.draft.prose.value).toBe('Fresh cue.')
+    } finally {
+      vi.useRealTimers()
+    }
 
     const failing = createRecordings([], true)
     let rejectCreate!: (err: Error) => void
@@ -459,14 +474,18 @@ describe('createText, seekToSpans, reload, following, and close lifecycle', () =
     tab.content.setFollowing(true)
     expect(tab.content.following.value).toBe(true)
 
-    tab.draft.setProse('Pending edit.\nLine two.')
-    state.cues = [{ text: 'Reloaded.', from: 0, to: 1_000 }]
-    tab.content.reload()
-    await flush()
-    await new Promise((resolve) => setTimeout(resolve, 60))
+    vi.useFakeTimers()
+    try {
+      tab.draft.setProse('Pending edit.\nLine two.')
+      state.cues = [{ text: 'Reloaded.', from: 0, to: 1_000 }]
+      tab.content.reload()
+      await vi.advanceTimersByTimeAsync(60)
 
-    expect(state.writes).toStrictEqual([])
-    expect(tab.content.cues.value).toStrictEqual([{ text: 'Reloaded.', from: 0, to: 1_000 }])
+      expect(state.writes).toStrictEqual([])
+      expect(tab.content.cues.value).toStrictEqual([{ text: 'Reloaded.', from: 0, to: 1_000 }])
+    } finally {
+      vi.useRealTimers()
+    }
 
     tab.lifecycle.reportFailure(new Error('open error'))
     expect(tab.content.error.value).toBe('Numen is not responding; retrying')

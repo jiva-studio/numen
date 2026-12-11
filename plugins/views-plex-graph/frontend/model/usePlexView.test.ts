@@ -38,10 +38,10 @@ describe('a plex still being read', () => {
   })
 
   it('goes on saying so while an older answer is release', async () => {
-    const delays: Record<string, number> = { Slow: 30, Fast: 0 }
+    let releaseSlow: () => void = () => undefined
     const plex = usePlexView(
       fake(async (path) => {
-        await new Promise((resolve) => setTimeout(resolve, delays[path] ?? 0))
+        if (path === 'Slow') await new Promise<void>((resolve) => (releaseSlow = resolve))
         return answer(path)
       }),
     )
@@ -51,6 +51,7 @@ describe('a plex still being read', () => {
 
     expect(plex.isLoading.value).toBe(false)
 
+    releaseSlow()
     await slow
   })
 })
@@ -80,17 +81,19 @@ describe('a plex whose first answer is stale', () => {
 
 describe('two questions in flight', () => {
   it('keeps the answer to the last one requested, however they are returned', async () => {
-    const delays: Record<string, number> = { Slow: 30, Fast: 0 }
+    let releaseSlow: () => void = () => undefined
     const plex = usePlexView(
       fake(async (path) => {
-        await new Promise((resolve) => setTimeout(resolve, delays[path] ?? 0))
+        if (path === 'Slow') await new Promise<void>((resolve) => (releaseSlow = resolve))
         return answer(path)
       }),
     )
 
     const slow = plex.go('Slow')
     const fast = plex.go('Fast')
-    await Promise.all([slow, fast])
+    await fast
+    releaseSlow()
+    await slow
 
     expect(plex.here.value).toBe('Fast')
     expect(plex.noteGraph.value?.focus.path).toBe('Fast')

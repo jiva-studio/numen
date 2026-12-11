@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import { useOpenNotes, flattenOpenNotes } from '@/entities/note'
 import {
@@ -42,7 +42,10 @@ function createFiles() {
   return { core, files }
 }
 
-const wait = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms))
+beforeEach(() => vi.useFakeTimers())
+afterEach(() => vi.useRealTimers())
+
+const wait = (ms = 20) => vi.advanceTimersByTimeAsync(ms)
 
 interface BufferedState {
   readonly path: string

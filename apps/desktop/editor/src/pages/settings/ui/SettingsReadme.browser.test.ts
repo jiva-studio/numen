@@ -4,7 +4,7 @@
  * heading of a group of settings, and a word set in bold, slanted or linked the room of the plain
  * word. The README is invented.
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, ref } from 'vue'
 import { userEvent } from 'vitest/browser'
 import '@numen/ui/styles.css'
@@ -69,12 +69,14 @@ async function draw(): Promise<HTMLElement> {
 }
 
 async function waitFor<T>(find: () => T | null | undefined): Promise<T> {
-  for (let attempt = 0; attempt < 100; attempt++) {
-    const found = find()
-    if (found) return found
-    await new Promise((resolve) => setTimeout(resolve, 20))
-  }
-  throw new Error('never drawn')
+  return vi.waitFor(
+    () => {
+      const found = find()
+      if (!found) throw new Error('never drawn')
+      return found
+    },
+    { timeout: 2_000 },
+  )
 }
 
 function getTextBox(element: Element): TextBox {

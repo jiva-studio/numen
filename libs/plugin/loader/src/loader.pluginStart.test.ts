@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { LoaderHost, PluginParts } from './host'
+import { createSignal } from './loading'
 import { createTestPluginLoader } from './testing/pluginLoader'
 
 const ORCHARD = 'org.example.orchard'
@@ -34,7 +35,9 @@ interface LoaderOptions {
   readonly counts?: Record<string, number>
 }
 
-const createLoader = (activations: Record<string, number> = {}, options: LoaderOptions = {}) => {
+type Gate = ReturnType<typeof createSignal>
+
+const createLoader = (activations: Record<string, Gate> = {}, options: LoaderOptions = {}) => {
   const host = {
     createContext: (pluginId: string) =>
       ({ plugin: { identity: { id: pluginId } }, host: {} }) as unknown as PluginParts,
@@ -54,7 +57,7 @@ const createLoader = (activations: Record<string, number> = {}, options: LoaderO
       return {
         activate: async () => {
           if (options.counts) options.counts[id] = (options.counts[id] ?? 0) + 1
-          await new Promise((resolve) => setTimeout(resolve, activations[id] ?? 0))
+          if (activations[id]) await activations[id].promise
           if (options.broken?.includes(id)) throw new Error('the orchard is closed')
         },
       }
@@ -82,16 +85,16 @@ describe('a plugin that fills no slot of the window', () => {
   })
 
   it('starts on use, and the use waits until it has started', async () => {
-    vi.useFakeTimers()
-    const loader = createLoader({ [ORCHARD]: 1_000 })
+    const orchard = createSignal()
+    const loader = createLoader({ [ORCHARD]: orchard })
     await listAll(loader)
     let isStarted = false
 
     const use = loader.status.startPlugin(ORCHARD).then(() => (isStarted = true))
-    await vi.advanceTimersByTimeAsync(100)
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(loader.status.isPluginStarting(ORCHARD)).toBe(true)
     expect(isStarted).toBe(false)
-    await vi.advanceTimersByTimeAsync(1_000)
+    orchard.settle()
     await use
 
     expect(isStarted).toBe(true)
@@ -125,7 +128,8 @@ describe('a plugin that fills no slot of the window', () => {
 
   it('lets the use go on once the plugin did not start within the limit', async () => {
     vi.useFakeTimers()
-    const loader = createLoader({ [LEDGER]: 30_000 * 2 })
+    const ledger = createSignal()
+    const loader = createLoader({ [LEDGER]: ledger })
     await listAll(loader)
     let isOver = false
 
@@ -134,6 +138,7 @@ describe('a plugin that fills no slot of the window', () => {
 
     expect(isOver).toBe(true)
     expect(loader.status.isPluginStarting(LEDGER)).toBe(false)
+    ledger.settle()
     await vi.runAllTimersAsync()
     await use
   })
@@ -156,15 +161,16 @@ describe('a plugin that fills no slot of the window', () => {
 
 describe('the start of the plugins of tab kinds', () => {
   it('starts only the plugins of the given kinds and settles once they have started', async () => {
-    vi.useFakeTimers()
-    const loader = createLoader({ [ORCHARD]: 200, [LEDGER]: 400 })
+    const orchard = createSignal()
+    const ledger = createSignal()
+    const loader = createLoader({ [ORCHARD]: orchard, [LEDGER]: ledger })
     await listAll(loader)
     let isSettled = false
 
     const wait = loader.status.startTabPlugins(['orchard']).then(() => (isSettled = true))
-    await vi.advanceTimersByTimeAsync(100)
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(isSettled).toBe(false)
-    await vi.advanceTimersByTimeAsync(200)
+    orchard.settle()
     await wait
 
     expect(isSettled).toBe(true)

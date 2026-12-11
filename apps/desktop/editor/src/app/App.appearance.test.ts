@@ -6,8 +6,14 @@
  * A theme, a half and a size are applied as the keyboard moves over the list, so the tests check
  * what the window shows while the list is navigated and what it shows after the list is left.
  */
-import { beforeEach, describe, expect, it } from 'vitest'
-import { requests, listCards, mountWindowWithPalette, mockVaultState, settle } from '@/testing/window'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  requests,
+  listCards,
+  mountWindowWithPalette,
+  mockVaultState,
+  settle,
+} from '@/testing/window'
 import { SETTINGS_WORDS, type PluginSettingInfo } from '@/entities/settings'
 
 const MARKER = 'data-appearance'
@@ -143,11 +149,16 @@ describe('the commands of the settings over how the window is drawn and works', 
       createStyle(IS_THEME, SERVED),
       createStyle(IS_SIZES, SIZED),
     )
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   /** The keyboard still moving, and the keyboard settled on a row. */
-  const waitUnderHold = () => new Promise((isDone) => setTimeout(isDone, 60))
-  const wait = () => new Promise((isDone) => setTimeout(isDone, 200))
+  const waitUnderHold = () => vi.advanceTimersByTimeAsync(60)
+  const wait = () => vi.advanceTimersByTimeAsync(200)
 
   /** Every tenth of the interface scale. */
   const TENTHS = [

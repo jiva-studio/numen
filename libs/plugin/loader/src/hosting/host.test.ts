@@ -3,11 +3,7 @@ import { defineComponent, h, nextTick, type PropType } from 'vue'
 import { mount } from '@vue/test-utils'
 import { createCustomTabKind, pickCustomTabParts } from '../tab-kinds'
 import { createPluginStyles } from '../styles'
-import {
-  NOTE_EDITOR,
-  type NoteEditorContext,
-  type NoteTabState,
-} from '@numen/plugin-sdk'
+import { NOTE_EDITOR, type NoteEditorContext, type NoteTabState } from '@numen/plugin-sdk'
 import { createMockBackgroundTaskHost } from '@numen/plugin-sdk/testing'
 import { createMockManifest } from '@numen/core-client/testing'
 import { STUB_COMPONENT, STUB_CONNECTIONS } from '../testing/stubComponent'
@@ -632,7 +628,7 @@ describe('a view mounted by a plugin', () => {
     return { opened: store?.opened ?? [], createCaller, registerViews }
   }
   const settle = async () => {
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    await new Promise((resolve) => setTimeout(resolve, 0))
     await nextTick()
   }
 

@@ -211,7 +211,7 @@ const passFrames = async (count: number, step = FRAME) => {
     const waiting = scheduled
     scheduled = []
     for (const run of waiting) run(now)
-    await new Promise((resolve) => setTimeout(resolve, FRAME))
+    await new Promise((resolve) => setTimeout(resolve, 0))
   }
   await flushPromises()
 }

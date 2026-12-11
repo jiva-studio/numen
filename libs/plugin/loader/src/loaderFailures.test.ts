@@ -133,7 +133,7 @@ describe('createPluginLoader failures, order and toggles', () => {
     const make = (id: string) => async () => ({
       activate: async () => {
         log.push(`${id}:start`)
-        await new Promise((resolve) => setTimeout(resolve, 10))
+        await new Promise((resolve) => setTimeout(resolve, 0))
         log.push(`${id}:end`)
       },
     })

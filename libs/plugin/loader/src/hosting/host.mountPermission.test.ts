@@ -11,7 +11,7 @@ const VIEW = asCapability('md.numen.owner.note-viewer')
 const NAMES = ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf']
 
 const settle = async () => {
-  await new Promise((resolve) => setTimeout(resolve, 20))
+  await new Promise((resolve) => setTimeout(resolve, 0))
   await nextTick()
 }
 

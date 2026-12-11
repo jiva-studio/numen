@@ -66,9 +66,7 @@ describe('createPluginPaneWrapper', () => {
       },
       setup(props) {
         return () =>
-          h('div', { class: 'inner-component' }, [
-            h('span', { class: 'prop-path' }, props.path),
-          ])
+          h('div', { class: 'inner-component' }, [h('span', { class: 'prop-path' }, props.path)])
       },
     })
 
@@ -117,7 +115,7 @@ describe('createPluginPaneWrapper', () => {
       },
     })
 
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await new Promise((resolve) => setTimeout(resolve, 0))
     await wrapper.vm.$nextTick()
 
     const root = wrapper.element.shadowRoot ?? wrapper.element
@@ -245,7 +243,7 @@ describe('createCustomTabKind', () => {
       save: () => void
     }
 
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(openState.note.value.body).toBe('# Test Content')
     expect(openState.body.value).toBe('# Test Content')

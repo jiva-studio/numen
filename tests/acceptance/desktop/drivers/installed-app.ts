@@ -6,9 +6,13 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
+import { expect } from '@playwright/test'
 
 const RELEASES = 'https://api.github.com/repos/jiva-studio/numen/releases?per_page=50'
-const PACKAGES: Readonly<Partial<Record<string, string>>> = { darwin: 'numen-macos.dmg', win32: 'numen-windows-setup.exe' }
+const PACKAGES: Readonly<Partial<Record<string, string>>> = {
+  darwin: 'numen-macos.dmg',
+  win32: 'numen-windows-setup.exe',
+}
 const WINDOWS_PROGRAM = 'C:\\Program Files\\Numen\\numen.exe'
 const WINDOW_OWNER_SOURCE = fileURLToPath(new URL('../support/window-owner.swift', import.meta.url))
 const WINDOW_LIMIT_MS = 60_000
@@ -29,7 +33,10 @@ export const pickNightly = (releases: readonly Release[]): Release | undefined =
 const fetchOk = async (address: string): Promise<Response> => {
   const token = process.env.GITHUB_TOKEN
   const response = await fetch(address, {
-    headers: { 'User-Agent': 'numen-acceptance', ...(token && { Authorization: `Bearer ${token}` }) },
+    headers: {
+      'User-Agent': 'numen-acceptance',
+      ...(token && { Authorization: `Bearer ${token}` }),
+    },
   })
   if (!response.ok) throw new Error(`${address} answered ${response.status}`)
   return response
@@ -79,11 +86,13 @@ export class InstalledApp {
   }
 
   async expectWindow(): Promise<void> {
-    for (let waited = 0; waited <= WINDOW_LIMIT_MS; waited += POLL_MS) {
-      if (this.isWindowShown()) return
-      await new Promise((resolve) => setTimeout(resolve, POLL_MS))
-    }
-    throw new Error(`the application showed no window in ${WINDOW_LIMIT_MS / 1000} seconds`)
+    await expect
+      .poll(() => this.isWindowShown(), {
+        intervals: [POLL_MS],
+        timeout: WINDOW_LIMIT_MS,
+        message: `the application showed no window in ${WINDOW_LIMIT_MS / 1000} seconds`,
+      })
+      .toBe(true)
   }
 
   private isWindowShown(): boolean {
@@ -95,7 +104,11 @@ export class InstalledApp {
       }
       const title = execFileSync(
         'powershell',
-        ['-NoProfile', '-Command', '(Get-Process numen -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }).MainWindowTitle'],
+        [
+          '-NoProfile',
+          '-Command',
+          '(Get-Process numen -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }).MainWindowTitle',
+        ],
         { encoding: 'utf8' },
       )
       return title.trim() !== ''
@@ -111,7 +124,8 @@ export class InstalledApp {
   }
 
   private kill(): void {
-    if (process.platform === 'win32') spawnSync('taskkill', ['/IM', 'numen.exe', '/F'], { stdio: 'ignore' })
+    if (process.platform === 'win32')
+      spawnSync('taskkill', ['/IM', 'numen.exe', '/F'], { stdio: 'ignore' })
     else if (process.platform === 'darwin') spawnSync('pkill', ['-x', 'numen'], { stdio: 'ignore' })
   }
 

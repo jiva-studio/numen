@@ -856,13 +856,16 @@ describe('the title bar of the flashcards window', () => {
 
   it('draws a bar that starts after 3 s once it has started', async () => {
     vi.useFakeTimers()
+    let releaseImport!: () => void
+    const importGate = new Promise<void>((resolve) => {
+      releaseImport = resolve
+    })
     const deps = createBarDeps([createBarPlugin('org.example.ledger')])
     const window = mount(
       createRoot(core, {
         ...deps,
         importModule: async (url: string) => {
-          if (url.includes('/org.example.ledger/'))
-            await new Promise((resolve) => setTimeout(resolve, 3_000 + 2_000))
+          if (url.includes('/org.example.ledger/')) await importGate
           return deps.importModule(url)
         },
       }),
@@ -875,7 +878,8 @@ describe('the title bar of the flashcards window', () => {
     await vi.advanceTimersByTimeAsync(3_000)
     expect(window.find('main').exists()).toBe(true)
     expect(window.find('[data-title-bar]').exists()).toBe(false)
-    await vi.advanceTimersByTimeAsync(2_010)
+    releaseImport()
+    await vi.advanceTimersByTimeAsync(0)
 
     expect(window.find('[data-title-bar="org.example.ledger"]').exists()).toBe(true)
   })

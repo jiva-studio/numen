@@ -1,8 +1,11 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Book from './Book.vue'
 import { createChapter } from '../fixtures/book'
 import { countBytes } from '../lib/bytes'
+
+beforeEach(() => vi.useFakeTimers())
+afterEach(() => vi.useRealTimers())
 
 /**
  * A chapter standing in the middle of a book, with a document before it and a
@@ -231,10 +234,8 @@ const mountBook = async () => {
   setLayout(wrapper.find('.book__paper').element as HTMLElement, 3300, [10, 1150, 580])
 
   ;(wrapper.vm as unknown as { measure(): void }).measure()
-  // The columns are measured after the browser has laid them out, which is the
-  // frame after the requesting one, on a frame clock that jsdom drives itself.
-  await new Promise((resolve) => setTimeout(resolve, 50))
-  await new Promise((resolve) => setTimeout(resolve, 50))
+  await vi.advanceTimersByTimeAsync(50)
+  await vi.advanceTimersByTimeAsync(50)
   await wrapper.vm.$nextTick()
   return wrapper
 }
@@ -306,7 +307,7 @@ describe('a document replaced while a later spread of the one before is in front
     // positioned for the old spread is hidden in the meantime.
     expect(target.find('.book__paper').classes()).toContain('book__paper--unset')
 
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await vi.advanceTimersByTimeAsync(50)
     await target.vm.$nextTick()
 
     expect(target.find('.book__paper').classes()).not.toContain('book__paper--unset')

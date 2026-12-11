@@ -142,7 +142,7 @@ describe('the tab link session of a window', () => {
     await vi.waitFor(() => expect(cancelled.length).toBeGreaterThan(0))
 
     globalThis.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false }))
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(watched).not.toHaveBeenCalled()
   })

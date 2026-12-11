@@ -188,7 +188,7 @@ describe('a window starting', () => {
     await vi.waitFor(() => expect(layout.isReady.value).toBe(true))
     const [first] = windowTabs.tabs.tabs.value
     if (first) windowTabs.panes.closeTab(first.id)
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(writeMessage).toHaveBeenCalledWith(expect.stringContaining('saved tabs'), 'error')
     expect(layout.isWritingTabs.value).toBe(false)
@@ -207,7 +207,7 @@ describe('a window starting', () => {
   it('opens no tab and keeps the layout unready where no vault is open', async () => {
     const { windowTabs, layout, openDetachedTab } = setup({ vaultId: '' })
 
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(windowTabs.tabs.tabs.value).toStrictEqual([])
     expect(layout.isReady.value).toBe(false)

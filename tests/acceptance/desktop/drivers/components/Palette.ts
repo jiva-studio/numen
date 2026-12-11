@@ -68,10 +68,9 @@ export class Palette {
   /** Closes the palette or the search when it is open, as it covers the window and takes the clicks. */
   async close(): Promise<void> {
     const getField = this.getField()
-    for (let attempt = 0; attempt < 3 && (await getField.isVisible()); attempt += 1) {
-      await this.host.page.keyboard.press('Escape')
-      await this.host.page.waitForTimeout(100)
-    }
-    await expect(getField).toBeHidden()
+    await expect(async () => {
+      if (await getField.isVisible()) await this.host.page.keyboard.press('Escape')
+      await expect(getField).toBeHidden({ timeout: 200 })
+    }).toPass({ timeout: 2_000 })
   }
 }
