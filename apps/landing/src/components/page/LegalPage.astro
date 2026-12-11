@@ -1,7 +1,7 @@
 ---
 /**
  * The frame of a legal page: the site header, one column of text with its title and the date of
- * the last change, and the footer. The pages are written in English only.
+ * the last change when it has one, and the footer. The pages are written in English only.
  */
 import Page from '../../layouts/Page.astro'
 import SiteHeader from './SiteHeader.astro'
@@ -12,7 +12,7 @@ import { DOWNLOAD } from './site'
 interface Props {
   title: string
   description: string
-  updated: string
+  updated?: string | undefined
   product?: ProductId | undefined
 }
 
@@ -26,7 +26,7 @@ const { title, description, updated, product } = Astro.props
     <div class="container">
       <article class="legal__text">
         <h1>{title}</h1>
-        <p class="legal__updated">Last updated {updated}</p>
+        {updated && <p class="legal__updated">Last updated {updated}</p>}
         <slot />
       </article>
     </div>

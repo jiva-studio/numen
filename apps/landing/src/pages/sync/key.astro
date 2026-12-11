@@ -1,0 +1,59 @@
+---
+/**
+ * The lost key page of Numen Sync: a new license key for a website purchase, from its Paddle transaction ID.
+ */
+import LegalPage from '../../components/page/LegalPage.astro'
+---
+
+<LegalPage
+  title="Lost your license key?"
+  description="Get a new Numen Sync license key with the Paddle transaction ID of your purchase."
+  product="sync"
+>
+  <p>
+    Enter the Paddle transaction ID of your purchase. It starts with <code>txn_</code> and is in the receipt that
+    Paddle sent by email. You get a new key, and every earlier key of the subscription stops working.
+  </p>
+
+  <form class="key-recovery" data-key-form>
+    <label class="key-recovery__label" for="transaction">Paddle transaction ID</label>
+    <div class="key-recovery__row">
+      <input
+        class="key-recovery__input"
+        id="transaction"
+        name="transaction"
+        type="text"
+        placeholder="txn_..."
+        autocomplete="off"
+        spellcheck="false"
+        required
+      />
+      <button class="button button-small" type="submit">Get a new key</button>
+    </div>
+  </form>
+
+  <p class="key-recovery__error" role="alert" data-key-error hidden></p>
+
+  <div class="key-recovery__result" data-key-result hidden>
+    <p>Your new license key:</p>
+    <div class="key-recovery__row">
+      <code class="key-recovery__key" data-key></code>
+      <button class="button button-small" type="button" data-key-copy>Copy</button>
+    </div>
+    <p>
+      This page shows the key once: save it now. Earlier keys of this subscription no longer work. Enter the key in
+      the Numen desktop app: open Settings, go to Identity and licenses and select I have a key on the Numen Sync card.
+    </p>
+  </div>
+
+  <p>
+    If this does not work, see <a href="/sync/support">Numen Sync Support</a>.
+  </p>
+
+  <script>
+    import { PUBLIC_SYNC_SERVER_URL } from 'astro:env/client'
+    import { initKeyRecovery } from '../../scripts/keyRecovery'
+
+    initKeyRecovery(PUBLIC_SYNC_SERVER_URL)
+  </script>
+</LegalPage>

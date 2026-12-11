@@ -218,7 +218,7 @@ function onOpenPage(url: string): void {
         :problems="problems"
         @buy="onBuy"
         @link-key="onLinkKey"
-        @open-docs="onOpenPage(words.keyDocsUrl)"
+        @open-page="onOpenPage"
         @open-plans="onOpenPlans"
       />
       <p v-else-if="hasNote" class="subscription__note">{{ view.text }}</p>
@@ -268,7 +268,7 @@ function onOpenPage(url: string): void {
       :problem="keyProblem"
       :is-linking="isLinking"
       @link="onLinkKey"
-      @open-docs="onOpenPage(words.keyDocsUrl)"
+      @open-page="onOpenPage"
       @cancel="isLinkingKey = false"
     />
     <SubscriptionWaiting :is-paying="isPaying" :is-changing="isChanging" @cancel="cancel" />

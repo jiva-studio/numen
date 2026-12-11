@@ -24,7 +24,7 @@ const pick = defineModel<PlanPick>('pick', { default: () => RECOMMENDED_PICK })
 const emit = defineEmits<{
   (event: 'buy', offer: PlanOffer): void
   (event: 'link-key'): void
-  (event: 'open-docs'): void
+  (event: 'open-page', url: string): void
   (event: 'open-plans'): void
 }>()
 
@@ -83,7 +83,7 @@ function onBuy(offer: PlanOffer): void {
       :problem="keyProblem"
       :is-linking="isLinking"
       @link="emit('link-key')"
-      @open-docs="emit('open-docs')"
+      @open-page="emit('open-page', $event)"
       @cancel="isLinkingKey = false"
     />
   </EmptyBlock>
