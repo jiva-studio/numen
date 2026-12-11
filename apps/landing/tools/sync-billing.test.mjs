@@ -11,8 +11,8 @@ import {
   getSuccessUrl,
   recoverKey,
   startCheckout,
-} from '../src/scripts/sync-billing.ts'
-import { checkClientToken, getPlanPrices } from '../src/components/page/sync-prices.ts'
+} from '../src/scripts/syncBilling.ts'
+import { checkClientToken, getPlanPrices } from '../src/components/page/syncPrices.ts'
 
 const PRICE_100_GB_MONTHLY = 'pri_01m9jscyfq67wjz8s1h2hqgsfy'
 

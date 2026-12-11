@@ -52,7 +52,7 @@ import LegalPage from '../../components/page/LegalPage.astro'
 
   <script>
     import { PUBLIC_SYNC_SERVER_URL } from 'astro:env/client'
-    import { initKeyRecovery } from '../../scripts/key-recovery'
+    import { initKeyRecovery } from '../../scripts/keyRecovery'
 
     initKeyRecovery(PUBLIC_SYNC_SERVER_URL)
   </script>

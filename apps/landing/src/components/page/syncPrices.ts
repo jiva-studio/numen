@@ -37,7 +37,7 @@ export function getPlanPrices(environment: PaddleEnvironment, plan: PlanId): Pla
   const prices = PRICE_IDS[environment][plan]
   if (!prices.monthly.startsWith('pri_') || !prices.yearly.startsWith('pri_')) {
     throw new Error(
-      `The Paddle ${environment} environment has no price ids for the plan ${plan} in src/components/page/sync-prices.ts`,
+      `The Paddle ${environment} environment has no price ids for the plan ${plan} in src/components/page/syncPrices.ts`,
     )
   }
   return prices

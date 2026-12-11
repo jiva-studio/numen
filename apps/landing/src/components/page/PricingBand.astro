@@ -2,7 +2,7 @@
 /** The Numen Sync plans, which differ only in storage, and what every plan includes. */
 import { PUBLIC_PADDLE_CLIENT_TOKEN, PUBLIC_PADDLE_ENVIRONMENT } from 'astro:env/client'
 import { DOCS } from './site'
-import { checkClientToken, getPlanPrices, type PlanId } from './sync-prices'
+import { checkClientToken, getPlanPrices, type PlanId } from './syncPrices'
 
 checkClientToken(PUBLIC_PADDLE_ENVIRONMENT, PUBLIC_PADDLE_CLIENT_TOKEN)
 

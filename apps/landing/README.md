@@ -45,7 +45,7 @@ PUBLIC_SYNC_SERVER_URL=https://sync.numen.md
 ```
 
 The price ids of each plan and period are in
-`src/components/page/sync-prices.ts`, one set per environment. In CI the
+`src/components/page/syncPrices.ts`, one set per environment. In CI the
 variables come from the repository variables `NUMEN_PADDLE_ENVIRONMENT`, `NUMEN_PADDLE_CLIENT_TOKEN` and `NUMEN_SYNC_SERVER_URL`.
 
 ## The plugin catalog

@@ -1,5 +1,5 @@
 import { getFormattedTotals, type Paddle } from './paddle'
-import { getCheckoutErrorText, getSuccessUrl, startCheckout } from './sync-billing'
+import { getCheckoutErrorText, getSuccessUrl, startCheckout } from './syncBilling'
 
 type Period = 'monthly' | 'yearly'
 

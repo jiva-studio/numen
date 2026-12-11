@@ -1,4 +1,4 @@
-import { getRecoverErrorText, recoverKey } from './sync-billing'
+import { getRecoverErrorText, recoverKey } from './syncBilling'
 
 interface KeyRecoveryPage {
   form: HTMLFormElement
