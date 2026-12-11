@@ -69,4 +69,26 @@ describe('createKeyFileClient', () => {
     expect(result.ok).toBe(false)
     expect(!result.ok && result.error.error).toBe('wrongPassphrase')
   })
+
+  it('returns an unmapped error code as a failure', async () => {
+    const unknownCode = 999 as ErrorCode
+    const client = createKeyFileClient(
+      createRpc({
+        chooseKeyFile: () =>
+          Promise.resolve(create(ChooseKeyFileResponseSchema, { error: unknownCode })),
+        unlockKeyFile: () =>
+          Promise.resolve(create(UnlockKeyFileResponseSchema, { error: unknownCode })),
+      }),
+    )
+
+    const chosen = await client.choose('plaintext', '')
+    const unlocked = await client.unlock('passphrase')
+
+    expect(chosen.ok).toBe(false)
+    expect(!chosen.ok && chosen.error.error).toBe('failed')
+    expect(!chosen.ok && chosen.error.message).toMatch(/\S/)
+    expect(unlocked.ok).toBe(false)
+    expect(!unlocked.ok && unlocked.error.error).toBe('failed')
+    expect(!unlocked.ok && unlocked.error.message).toMatch(/\S/)
+  })
 })

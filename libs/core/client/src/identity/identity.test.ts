@@ -149,6 +149,8 @@ describe('createIdentityClient', () => {
       [ErrorCode.INVALID_WORDS, 'invalidWords'],
       [ErrorCode.ALREADY_EXISTS, 'identityExists'],
       [ErrorCode.KEY_STORE_FAILED, 'keyStoreFailed'],
+      [ErrorCode.INVALID, 'invalidChainMark'],
+      [ErrorCode.CHAIN_OUTDATED, 'chainOutdated'],
     ]
     for (const [code, expected] of codes) {
       const client = createClient({
@@ -159,6 +161,45 @@ describe('createIdentityClient', () => {
         error: { error: expected, message: 'refused' },
       })
     }
+  })
+
+  it('reads an unmapped error code as a failure on every identity call', async () => {
+    const unknownCode = 999 as ErrorCode
+    const client = createClient({
+      getIdentity: () =>
+        create(GetIdentityResponseSchema, { error: unknownCode, detail: 'unexpected' }),
+      createIdentity: () =>
+        create(CreateIdentityResponseSchema, {
+          error: unknownCode,
+          detail: 'unexpected',
+          identity: INFO,
+        }),
+      startRestore: () =>
+        create(StartRestoreResponseSchema, { error: unknownCode, detail: 'unexpected' }),
+      saveRecoveryKit: () =>
+        create(SaveRecoveryKitResponseSchema, {
+          error: unknownCode,
+          detail: 'unexpected',
+          isSaved: true,
+        }),
+      startRestoreFromKit: () =>
+        create(StartRestoreFromKitResponseSchema, { error: unknownCode, detail: 'unexpected' }),
+      getLink: () =>
+        create(GetLinkResponseSchema, { error: unknownCode, detail: 'unexpected', link: LINK }),
+      listDevices: () =>
+        create(ListDevicesResponseSchema, { error: unknownCode, detail: 'unexpected' }),
+    })
+    const expected = { ok: false, error: { error: 'failed', message: 'unexpected' } }
+
+    await expect(client.account.get()).rejects.toThrow('unexpected')
+    expect(await client.account.create(WORDS)).toStrictEqual(expected)
+    expect(await client.account.startRestore(WORDS, true)).toStrictEqual(expected)
+    expect(await client.account.saveKit({ words: WORDS })).toStrictEqual(expected)
+    expect(await client.account.startRestoreFromKit([SHEET_ONE, SHEET_TWO], true)).toStrictEqual(
+      expected,
+    )
+    expect(await client.link.getLink()).toStrictEqual(expected)
+    expect(await client.devices.listDevices()).toStrictEqual(expected)
   })
 })
 
@@ -204,6 +245,8 @@ describe('createIdentityClient recovery kit', () => {
       [ErrorCode.NOT_ENOUGH_SHEETS, 'notEnoughSheets'],
       [ErrorCode.OTHER_ACCOUNT, 'otherAccount'],
       [ErrorCode.NO_IDENTITY, 'noIdentity'],
+      [ErrorCode.INVALID, 'invalidChainMark'],
+      [ErrorCode.CHAIN_OUTDATED, 'chainOutdated'],
     ]
     for (const [code, expected] of codes) {
       const client = createClient({

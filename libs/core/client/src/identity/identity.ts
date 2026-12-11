@@ -16,7 +16,13 @@ import {
   type IdentityService,
   type LinkInfo as ProtoLinkInfo,
 } from '@numen/protocol'
-import { asFailure, asValue, type Failure, type Result } from '@numen/result'
+import {
+  asFailure,
+  asValue,
+  formatErrorCodeMessage,
+  type Failure,
+  type Result,
+} from '@numen/result'
 
 /** What a person can see of the identity of this device. */
 export interface IdentityInfo {
@@ -45,6 +51,9 @@ type IdentityErrorCode =
   | 'noIdentity'
   | 'deviceRevoked'
   | 'unknownDevice'
+  | 'invalidChainMark'
+  | 'chainOutdated'
+  | 'failed'
 
 /** A served refusal with the reason the core gives. */
 export type IdentityFailure = Failure<IdentityErrorCode>
@@ -213,9 +222,14 @@ const ERROR_CODES: Partial<Record<ProtoErrorCode, IdentityErrorCode>> = {
   [ProtoErrorCode.NO_IDENTITY]: 'noIdentity',
   [ProtoErrorCode.DEVICE_REVOKED]: 'deviceRevoked',
   [ProtoErrorCode.NOT_FOUND]: 'unknownDevice',
+  [ProtoErrorCode.INVALID]: 'invalidChainMark',
+  [ProtoErrorCode.CHAIN_OUTDATED]: 'chainOutdated',
 }
 
-const readErrorCode = (code: ProtoErrorCode): IdentityErrorCode | undefined => ERROR_CODES[code]
+const readErrorCode = (code: ProtoErrorCode): IdentityErrorCode | undefined => {
+  if (code === ProtoErrorCode.UNSPECIFIED) return undefined
+  return ERROR_CODES[code] ?? 'failed'
+}
 
 const PHASES: Partial<Record<ProtoLinkPhase, LinkPhase>> = {
   [ProtoLinkPhase.WAITING_FOR_CHANNEL]: 'waitingForChannel',
@@ -274,13 +288,20 @@ interface Refusal {
   detail: string
 }
 
+const readFailure = (answer: Refusal): IdentityFailure | undefined => {
+  const error = readErrorCode(answer.error)
+  return error === undefined
+    ? undefined
+    : { error, message: answer.detail || formatErrorCodeMessage(answer.error) }
+}
+
 const readAnswer = <T, U>(
   answer: Refusal,
   { value, read, missing }: { value: U | undefined; read: (value: U) => T; missing: string },
 ): Result<T, IdentityFailure> => {
-  const error = readErrorCode(answer.error)
-  if (error !== undefined) {
-    return asFailure<IdentityFailure>({ error, message: answer.detail })
+  const failure = readFailure(answer)
+  if (failure !== undefined) {
+    return asFailure<IdentityFailure>(failure)
   }
   if (value === undefined) {
     return asFailure<IdentityFailure>({ error: 'keyStoreFailed', message: missing })
@@ -289,8 +310,8 @@ const readAnswer = <T, U>(
 }
 
 const readStartAnswer = (answer: Refusal): Result<undefined, IdentityFailure> => {
-  const error = readErrorCode(answer.error)
-  return error === undefined ? asValue(undefined) : asFailure({ error, message: answer.detail })
+  const failure = readFailure(answer)
+  return failure === undefined ? asValue(undefined) : asFailure(failure)
 }
 
 const writeSheets = (sheets: readonly (readonly string[])[]) =>
@@ -304,9 +325,9 @@ const writeProof = (proof: KitProof) =>
 const readLinkAnswer = (
   answer: Refusal & { link?: ProtoLinkInfo | undefined },
 ): Result<LinkInfo, IdentityFailure> => {
-  const error = readErrorCode(answer.error)
-  if (error !== undefined) {
-    return asFailure({ error, message: answer.detail })
+  const failure = readFailure(answer)
+  if (failure !== undefined) {
+    return asFailure(failure)
   }
   if (answer.link === undefined) {
     return asFailure({ error: 'noLink', message: 'The core returned no link.' })
@@ -317,8 +338,10 @@ const readLinkAnswer = (
 const createAccountClient = (rpc: AccountRpc): AccountClient => ({
   get: async () => {
     const { identity, error, detail } = await rpc.getIdentity({})
-    if (error === ProtoErrorCode.KEY_STORE_FAILED) throw new Error(detail)
     if (error === ProtoErrorCode.CHAIN_OUTDATED) throw new ChainOutdatedError(detail)
+    if (error !== ProtoErrorCode.UNSPECIFIED) {
+      throw new Error(detail || formatErrorCodeMessage(error))
+    }
     return identity === undefined ? undefined : readInfo(identity)
   },
   generateWords: async () => [...(await rpc.generateRecoveryWords({})).words],
@@ -339,10 +362,8 @@ const createAccountClient = (rpc: AccountRpc): AccountClient => ({
   },
   saveKit: async (proof) => {
     const answer = await rpc.saveRecoveryKit({ proof: writeProof(proof) })
-    const error = readErrorCode(answer.error)
-    return error === undefined
-      ? asValue(answer.isSaved)
-      : asFailure({ error, message: answer.detail })
+    const failure = readFailure(answer)
+    return failure === undefined ? asValue(answer.isSaved) : asFailure(failure)
   },
   startRestoreFromKit: async (sheets, isUnmarkedConfirmed) =>
     readStartAnswer(
@@ -371,10 +392,8 @@ const createLinkClient = (rpc: LinkRpc): LinkClient => ({
 const createDevicesClient = (rpc: DevicesRpc): DevicesClient => ({
   listDevices: async () => {
     const answer = await rpc.listDevices({})
-    const error = readErrorCode(answer.error)
-    return error === undefined
-      ? asValue(answer.devices.map(readDevice))
-      : asFailure({ error, message: answer.detail })
+    const failure = readFailure(answer)
+    return failure === undefined ? asValue(answer.devices.map(readDevice)) : asFailure(failure)
   },
   revokeDevice: async (fingerprint) => readStartAnswer(await rpc.revokeDevice({ fingerprint })),
 })

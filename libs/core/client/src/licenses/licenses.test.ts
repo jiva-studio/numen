@@ -175,4 +175,25 @@ describe('createLicenseClient', () => {
     expect(updates).toHaveLength(1)
     expect(updates[0]?.[0]?.status).toBe('expired')
   })
+
+  it('reads an unmapped error code as a failure even when a license is present', async () => {
+    const unknownCode = 999 as ErrorCode
+    const client = createLicenseClient(
+      createRpc({
+        activateLicense: () =>
+          Promise.resolve(
+            create(ActivateLicenseResponseSchema, {
+              error: unknownCode,
+              detail: 'unexpected',
+              license: { id: 'numen.sync', title: 'Numen Sync', status: LicenseStatus.ACTIVE },
+            }),
+          ),
+      }),
+    )
+
+    expect(await client.activate('numen.sync', 'KEY')).toStrictEqual({
+      ok: false,
+      error: { error: 'failed', message: 'unexpected' },
+    })
+  })
 })

@@ -149,6 +149,22 @@ describe('createPluginCatalog', () => {
     expect(answer.ok).toBe(false)
   })
 
+  it('reports unavailable for an unmapped error code even when an entry is present', async () => {
+    const unknownCode = 999 as ErrorCode
+    const client = createClient({
+      getCatalogEntry: () =>
+        Promise.resolve(
+          create(GetCatalogEntryResponseSchema, { error: unknownCode, entry: notes }),
+        ),
+    })
+
+    const answer = await createPluginCatalog(client).get('notes')
+
+    expect(answer.ok).toBe(false)
+    expect(!answer.ok && answer.error.error).toBe('unavailable')
+    expect(!answer.ok && answer.error.message).toMatch(/\S/)
+  })
+
   it('reports unavailable when a call fails', async () => {
     const client = createClient({
       listCatalog: () => Promise.reject(new Error('connection lost')),

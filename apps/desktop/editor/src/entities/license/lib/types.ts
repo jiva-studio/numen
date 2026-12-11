@@ -48,6 +48,7 @@ export type LicenseErrorCode =
   | 'productMismatch'
   | 'providerUnavailable'
   | 'keyStoreFailed'
+  | 'failed'
 
 /** A served refusal with the reason the core gives. */
 export interface LicenseFailure {

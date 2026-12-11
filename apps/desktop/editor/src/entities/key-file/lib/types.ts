@@ -14,7 +14,7 @@ export interface KeyFileState {
 
 /** A refusal of the core with the reason it gives. */
 export type KeyFileFailure = Failure<
-  'wrongPassphrase' | 'emptyPassphrase' | 'saveFailed' | 'invalidMode'
+  'wrongPassphrase' | 'emptyPassphrase' | 'saveFailed' | 'invalidMode' | 'failed'
 >
 
 /** What the person is asked: how to keep the keys, or the passphrase that opens them. */

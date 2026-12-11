@@ -109,6 +109,7 @@ type ConnectionErrorCode =
   | 'keyStoreFailed'
   | 'staleRevision'
   | 'providerUnavailable'
+  | 'failed'
 
 /** A served refusal with the reason the core gives. */
 export interface ConnectionFailure {

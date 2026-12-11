@@ -31,6 +31,9 @@ export type IdentityErrorCode =
   | 'noIdentity'
   | 'deviceRevoked'
   | 'unknownDevice'
+  | 'invalidChainMark'
+  | 'chainOutdated'
+  | 'failed'
 
 /** What proves the account when a kit is saved or the identity is restored: the 12 words or two sheets of an earlier kit. */
 export type KitProof =
@@ -61,12 +64,7 @@ export type LinkPhase =
 
 /** Why a link failed. */
 type LinkReason =
-  | 'declined'
-  | 'deviceHasIdentity'
-  | 'staleChain'
-  | 'cancelled'
-  | 'expired'
-  | 'invalid'
+  'declined' | 'deviceHasIdentity' | 'staleChain' | 'cancelled' | 'expired' | 'invalid'
 
 /** What the window shows of the link in progress. It holds no key. */
 export interface LinkInfo {

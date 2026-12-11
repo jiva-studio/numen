@@ -9,7 +9,13 @@ import {
   type LicenseInfo as ProtoLicenseInfo,
   type LicenseService,
 } from '@numen/protocol'
-import { asFailure, asValue, type Failure, type Result } from '@numen/result'
+import {
+  asFailure,
+  asValue,
+  formatErrorCodeMessage,
+  type Failure,
+  type Result,
+} from '@numen/result'
 
 /** The state of a license on this machine. */
 type LicenseStatus = 'inactive' | 'active' | 'expired' | 'unverified'
@@ -56,6 +62,7 @@ export type LicenseErrorCode =
   | 'productMismatch'
   | 'providerUnavailable'
   | 'keyStoreFailed'
+  | 'failed'
 
 /** A served refusal with the reason the core gives. */
 export type LicenseFailure = Failure<LicenseErrorCode>
@@ -134,7 +141,7 @@ const readErrorCode = (code: ProtoErrorCode): LicenseErrorCode | undefined => {
     case ProtoErrorCode.KEY_STORE_FAILED:
       return 'keyStoreFailed'
     default:
-      return undefined
+      return 'failed'
   }
 }
 
@@ -145,7 +152,7 @@ const readAnswer = (answer: {
 }): Result<LicenseInfo, LicenseFailure> => {
   const error = readErrorCode(answer.error)
   if (error !== undefined) {
-    return asFailure({ error, message: answer.detail })
+    return asFailure({ error, message: answer.detail || formatErrorCodeMessage(answer.error) })
   }
   if (answer.license === undefined) {
     return asFailure({ error: 'notFound', message: 'The core returned no license.' })
