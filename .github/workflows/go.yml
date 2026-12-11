@@ -69,7 +69,7 @@ jobs:
           GOLANGCI_LINT_CACHE: ${{ env.GOLANGCI_LINT_CACHE }}/core
         run: |
           set -euo pipefail
-          for module in libs/core/kernel libs/shared/atomicfile libs/shared/identity libs/shared/note libs/plugin/catalog libs/shared/protocol tools/checks/structure/go; do
+          for module in libs/core/kernel libs/shared/atomicfile libs/shared/identity libs/shared/note libs/plugin/catalog libs/shared/protocol; do
             echo "::group::$module"
             (
               cd "$module"
@@ -100,9 +100,12 @@ jobs:
             echo "::group::$module"
             (
               cd "$module"
+              unformatted=$(gofmt -l .)
+              if [ -n "$unformatted" ]; then echo "not gofmt-ed:"; echo "$unformatted"; exit 1; fi
               for goos in linux windows; do
                 GOOS=$goos go vet ./...
                 GOOS=$goos golangci-lint run --timeout 15m ./...
+                GOOS=$goos golangci-lint run --timeout 15m -c "$GITHUB_WORKSPACE/.golangci-structure.yml" ./...
               done
             )
             echo "::endgroup::"
