@@ -21,18 +21,24 @@ const SLICED_LAYERS = ['entities', 'features', 'pages', 'screens']
 
 const isSourceFile = (file) => /\.(ts|vue)$/.test(file) && !/\.d\.ts$/.test(file)
 
+/** The flat root a file belongs to, or undefined. */
+function getFlatRoot(file) {
+  return /^(plugins\/[^/.][^/]*\/frontend)\//.exec(file)?.[1] ?? FLAT_ROOTS.map((one) => one.root).find((root) => file.startsWith(`${root}/`))
+}
+
 /** The slice a file belongs to, as the folder of the slice, or undefined for a file outside any slice. */
-export function getSlice(file) {
+export function getSlice(file, slicedFlatRoots = new Set()) {
   for (const { root } of LAYERED_ROOTS) {
     if (!file.startsWith(`${root}/`)) continue
     const [layer, slice, ...rest] = file.slice(root.length + 1).split('/')
     if (SLICED_LAYERS.includes(layer) && rest.length > 0 && !SUPPORT.includes(slice)) return `${root}/${layer}/${slice}`
     return undefined
   }
-  const flat = /^(plugins\/[^/.][^/]*\/frontend)\//.exec(file)?.[1] ?? FLAT_ROOTS.map((one) => one.root).find((root) => file.startsWith(`${root}/`))
+  const flat = getFlatRoot(file)
   if (!flat) return undefined
   const [slice, ...rest] = file.slice(flat.length + 1).split('/')
-  if (rest.length === 0 || SEGMENTS.includes(slice) || SUPPORT.includes(slice)) return undefined
+  if (rest.length === 0 || SUPPORT.includes(slice)) return undefined
+  if (SEGMENTS.includes(slice)) return slicedFlatRoots.has(flat) ? undefined : flat
   return `${flat}/${slice}`
 }
 
@@ -101,9 +107,16 @@ export function countCodeLines(file, text) {
  * @returns {{ findings: Array<{ file: string, line: number, symbol: string }>, read: number }}
  */
 export function findLargeSlices(files, limit = MAX_SLICE_LINES) {
+  const slicedFlatRoots = new Set()
+  for (const { file } of files) {
+    const flat = getFlatRoot(file)
+    if (!flat) continue
+    const [slice, ...rest] = file.slice(flat.length + 1).split('/')
+    if (rest.length > 0 && !SEGMENTS.includes(slice) && !SUPPORT.includes(slice)) slicedFlatRoots.add(flat)
+  }
   const bySlice = new Map()
   for (const { file, text } of files) {
-    const slice = getSlice(file)
+    const slice = getSlice(file, slicedFlatRoots)
     if (slice) bySlice.set(slice, (bySlice.get(slice) ?? 0) + countCodeLines(file, text))
   }
   const findings = [...bySlice]
