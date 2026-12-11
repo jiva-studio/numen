@@ -79,11 +79,8 @@ func (u *Activate) activateOnce(ctx context.Context, req ActivateRequest, cleane
 	if err != nil {
 		return license.Info{}, err
 	}
-	if act.Status != license.StatusActive {
-		if act.Status == license.StatusExpired {
-			return license.Info{}, license.ErrExpired
-		}
-		return license.Info{}, license.ErrDisabled
+	if err := checkActivationStatus(act.Status); err != nil {
+		return license.Info{}, err
 	}
 	env := buildActivatedEnvelope(cleanedKey, instanceName, fingerprint, nowStr, act)
 	info, writeErr := u.writeAndBuild(ctx, decl, env)
@@ -97,6 +94,17 @@ func (u *Activate) activateOnce(ctx context.Context, req ActivateRequest, cleane
 		return license.Info{}, errors.Join(writeErr, deactivateErr)
 	}
 	return license.Info{}, writeErr
+}
+
+func checkActivationStatus(status license.Status) error {
+	switch status {
+	case license.StatusActive:
+		return nil
+	case license.StatusExpired:
+		return license.ErrExpired
+	default:
+		return license.ErrDisabled
+	}
 }
 
 func getMachineTarget(ctx context.Context, machine MachineIdentity) (string, string, error) {
