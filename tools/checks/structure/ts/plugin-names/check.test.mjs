@@ -14,12 +14,24 @@ const manifests = [
     },
   },
   { document: { id: 'md.numen.notes', contributes: { tabKinds: [{ kind: 'note' }] } } },
-  { document: { id: 'md.numen.views.flashcards.studio', contributes: { noteTypes: [{ type: 'card-model' }, { type: 'deck' }] } } },
+  {
+    document: {
+      id: 'md.numen.views.flashcards.studio',
+      contributes: {
+        noteTypes: [{ type: 'card-model' }, { type: 'deck' }],
+        commands: [{ id: 'deck.create' }],
+        connectionTypes: [{ id: 'claude-code' }],
+        themes: [{ id: 'tokyo-night' }],
+        slotPoints: [{ slot: 'plexGraph.node' }, { slot: 'titleBar.status' }],
+        viewCapabilities: ['md.numen.views.flashcards.studio.deck', 'note-editor'],
+      },
+    },
+  },
 ]
 
 describe('the names a plugin coins', () => {
-  it('reads the id, tab kinds, readers, content types, text kinds and note types of every manifest', () => {
-    assert.deepEqual([...listCoinedNames(manifests).keys()], [
+  it('reads the id and contributed names of every manifest, skipping application-owned slots and view capabilities', () => {
+    assert.deepEqual([...listCoinedNames(manifests, new Set(['titleBar.status'])).keys()], [
       'md.numen.readers.pdf',
       'reader:reader-pdf',
       'reader-pdf',
@@ -28,6 +40,11 @@ describe('the names a plugin coins', () => {
       'md.numen.notes',
       'md.numen.views.flashcards.studio',
       'card-model',
+      'deck.create',
+      'claude-code',
+      'tokyo-night',
+      'plexGraph.node',
+      'md.numen.views.flashcards.studio.deck',
     ])
   })
 

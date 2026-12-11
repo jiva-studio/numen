@@ -242,19 +242,24 @@ function listLiteralKeys(node) {
   return keys.includes(null) ? null : keys
 }
 
-/** The `defineProps` call of a script, inside `withDefaults` or alone, or null. */
-function findDefineProps(source) {
-  let found = null
+/** The `defineProps` and `defineModel` calls of a script. */
+function findPropMacros(source) {
+  let propsCall = null
+  const modelCalls = []
   const visit = (node) => {
-    if (found) return
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'defineProps') {
-      found = node
-      return
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+      if (node.expression.text === 'defineProps' && !propsCall) propsCall = node
+      else if (node.expression.text === 'defineModel') modelCalls.push(node)
     }
     ts.forEachChild(node, visit)
   }
   visit(source)
-  return found
+  return { propsCall, modelCalls }
+}
+
+function getModelPropName(call) {
+  const first = call.arguments[0]
+  return first && ts.isStringLiteral(first) ? first.text : 'modelValue'
 }
 
 /**
@@ -274,17 +279,25 @@ export function findWideComponents(components, readFile, limit = MAX_COMPONENT_P
     const block = descriptor.scriptSetup
     if (!block) continue
     const scriptFile = file.replace(/\.vue$/, '.vue.ts')
-    index.sources.set(scriptFile, ts.createSourceFile(scriptFile, block.content, ts.ScriptTarget.Latest, true))
-    const call = findDefineProps(index.sources.get(scriptFile))
-    if (!call) continue
+    const source = ts.createSourceFile(scriptFile, block.content, ts.ScriptTarget.Latest, true)
+    index.sources.set(scriptFile, source)
+    const { propsCall, modelCalls } = findPropMacros(source)
+    if (!propsCall && modelCalls.length === 0) continue
     read += 1
-    const line = index.sources.get(scriptFile).getLineAndCharacterOfPosition(call.getStart()).line + block.loc.start.line
-    let members = null
-    if (call.typeArguments?.length === 1) members = index.listMembers(scriptFile, call.typeArguments[0])
-    else if (call.arguments[0] && ts.isObjectLiteralExpression(call.arguments[0])) members = call.arguments[0].properties.map((one) => one.name?.getText() ?? '')
-    else if (call.arguments[0] && ts.isArrayLiteralExpression(call.arguments[0])) members = call.arguments[0].elements.map((one) => one.getText())
+    const anchor = propsCall ?? modelCalls[0]
+    const line = source.getLineAndCharacterOfPosition(anchor.getStart()).line + block.loc.start.line
+    let members = []
+    if (propsCall) {
+      if (propsCall.typeArguments?.length === 1) members = index.listMembers(scriptFile, propsCall.typeArguments[0])
+      else if (propsCall.arguments[0] && ts.isObjectLiteralExpression(propsCall.arguments[0])) members = propsCall.arguments[0].properties.map((one) => one.name?.getText() ?? '')
+      else if (propsCall.arguments[0] && ts.isArrayLiteralExpression(propsCall.arguments[0])) members = propsCall.arguments[0].elements.map((one) => one.getText())
+      else members = null
+    }
     if (members === null) findings.push({ file, line, symbol: 'the props of the component cannot be read from its source' })
-    else if (members.length > limit) findings.push({ file, line, symbol: `the component takes ${members.length} props, more than ${limit}` })
+    else {
+      const total = new Set([...members, ...modelCalls.map(getModelPropName)]).size
+      if (total > limit) findings.push({ file, line, symbol: `the component takes ${total} props, more than ${limit}` })
+    }
   }
   return { findings, read }
 }

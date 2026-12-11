@@ -237,3 +237,50 @@ describe("the boolean prop naming rule", () => {
     assert.deepEqual(reports, ["4 invalidBooleanPrefix"]);
   });
 });
+
+describe("the max inline props rule", () => {
+  const sevenFields = "a: string; b: string; c: string; d: string; e: string; f: string; g: string";
+
+  it("fails an inline type, a local interface and a local type alias with more than six fields", () => {
+    assert.deepEqual(findComponentReports("max-inline-props", `defineProps<{ ${sevenFields} }>()`), ["2 tooManyProps"]);
+    assert.deepEqual(findComponentReports("max-inline-props", `interface Props { ${sevenFields} }\ndefineProps<Props>()`), ["3 tooManyProps"]);
+    assert.deepEqual(findComponentReports("max-inline-props", `type Props = { ${sevenFields} }\ndefineProps<Props>()`), ["3 tooManyProps"]);
+  });
+
+  it("passes an imported Props type and a local interface within the limit", () => {
+    assert.deepEqual(findComponentReports("max-inline-props", "import type { Props } from './part.types'\ndefineProps<Props>()"), []);
+    assert.deepEqual(findComponentReports("max-inline-props", "interface Props { a: string; b: string }\ndefineProps<Props>()"), []);
+  });
+});
+
+describe("the thin computed rule", () => {
+  it("fails a writable computed getter or setter that exceeds the statement limit, loops or sorts", () => {
+    const script = [
+      "import { computed } from 'vue'",
+      "const items = computed({",
+      "  get() {",
+      "    const a = 1",
+      "    const b = 2",
+      "    const c = 3",
+      "    return a + b + c",
+      "  },",
+      "  set: (list: number[]) => {",
+      "    list.sort()",
+      "  },",
+      "})",
+    ].join("\n");
+    assert.deepEqual(findComponentReports("thin-computed", script), ["4 tooManyStatements", "11 forbiddenTransform"]);
+  });
+
+  it("passes a thin writable computed", () => {
+    const script = [
+      "import { computed, ref } from 'vue'",
+      "const raw = ref('')",
+      "const value = computed({",
+      "  get: () => raw.value,",
+      "  set(next: string) { raw.value = next },",
+      "})",
+    ].join("\n");
+    assert.deepEqual(findComponentReports("thin-computed", script), []);
+  });
+});

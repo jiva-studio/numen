@@ -82,17 +82,21 @@ describe('the props of a component', () => {
     'plugins/p/frontend/plex/ui/Runtime.vue': '<script setup>\ndefineProps({ a: String, b: Number, c: Boolean, d: Array })\n</script>\n',
     'plugins/p/frontend/plex/ui/Foreign.vue': "<script setup lang=\"ts\">\nimport type { PrimitiveProps } from 'reka-ui'\nimport type { Missing } from './missing'\ndefineProps<PrimitiveProps & Missing>()\n</script>\n",
     'plugins/p/frontend/plex/ui/Passing.vue': "<script setup lang=\"ts\">\nimport type { PrimitiveProps } from 'reka-ui'\ndefineProps<PrimitiveProps & { a: 1; b: 2 }>()\n</script>\n",
+    'plugins/p/frontend/plex/ui/WithModels.vue': "<script setup lang=\"ts\">\ndefineProps<{ a: 1; b: 2 }>()\nconst value = defineModel<string>()\nconst title = defineModel<string>('title')\n</script>\n",
+    'plugins/p/frontend/plex/ui/ModelsOnly.vue': "<script setup lang=\"ts\">\nconst a = defineModel<string>()\nconst b = defineModel<string>('b')\nconst c = defineModel<string>('c')\nconst d = defineModel<string>('d')\n</script>\n",
     'plugins/p/frontend/plex/ui/Plain.vue': '<template><div /></template>\n',
   }
   const readFile = (file) => tree[file] ?? null
 
-  it('counts the members of a type, followed through imports, re-exports, extends, Omit and intersections, and of a runtime object; a type of a package adds none, and a local type it cannot find fails', () => {
+  it('counts the members of a type, followed through imports, re-exports, extends, Omit and intersections, runtime objects and defineModel calls; a type of a package adds none, and a local type it cannot find fails', () => {
     const found = findWideComponents(Object.keys(tree).filter((one) => one.endsWith('.vue')), readFile, 3)
     assert.deepEqual(symbols(found), [
       'plugins/p/frontend/plex/ui/Wide.vue:3 the component takes 4 props, more than 3',
       'plugins/p/frontend/plex/ui/Runtime.vue:2 the component takes 4 props, more than 3',
       'plugins/p/frontend/plex/ui/Foreign.vue:4 the props of the component cannot be read from its source',
+      'plugins/p/frontend/plex/ui/WithModels.vue:2 the component takes 4 props, more than 3',
+      'plugins/p/frontend/plex/ui/ModelsOnly.vue:2 the component takes 4 props, more than 3',
     ])
-    assert.equal(found.read, 5)
+    assert.equal(found.read, 7)
   })
 })
