@@ -5,19 +5,17 @@ import (
 	"sync"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
 // Permissions is the security permissions the manifest of a plugin declares.
 type Permissions struct {
-	mu        sync.Mutex
-	granted   []string
-	validator VaultPathValidator
+	mu      sync.Mutex
+	granted []string
 }
 
 // NewPermissions returns the permissions of a plugin that holds none.
 func NewPermissions() Permissions {
-	return Permissions{validator: NewVaultPathValidator()}
+	return Permissions{}
 }
 
 // Set stores the security permissions declared by the plugin.
@@ -40,12 +38,4 @@ func (p *Permissions) Check(permission string) error {
 		return plugin.ErrPermissionDenied
 	}
 	return nil
-}
-
-// ValidatePath checks that targetPath is within vaultRoot and the plugin has vault:read permission.
-func (p *Permissions) ValidatePath(vaultRoot, targetPath string) (string, error) {
-	if err := p.Check(manifest.PermissionVaultRead); err != nil {
-		return "", err
-	}
-	return p.validator.ValidatePath(vaultRoot, targetPath)
 }

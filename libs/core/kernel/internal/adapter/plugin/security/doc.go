@@ -1,2 +1,2 @@
-// Package security decides which paths a plugin may touch: its entrypoint, its working directory and the files of the vault.
+// Package security decides a plugin's permissions and which paths its entrypoint may touch.
 package security
