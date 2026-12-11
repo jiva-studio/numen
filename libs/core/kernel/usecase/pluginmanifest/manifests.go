@@ -3,8 +3,6 @@
 package pluginmanifest
 
 import (
-	"slices"
-
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
@@ -84,12 +82,7 @@ func listEnabledPlugins(host Host) []manifest.DiscoveredPlugin {
 }
 
 func (m Manifests) listUncontestedPlugins() []manifest.DiscoveredPlugin {
-	enabled := listEnabledPlugins(m.host)
-	conflicting := map[string]bool{}
-	for _, conflict := range manifest.ListContributionConflicts(enabled, manifest.CoreClaims{}) {
-		conflicting[conflict.PluginID] = true
-	}
-	return slices.DeleteFunc(enabled, func(plugin manifest.DiscoveredPlugin) bool { return conflicting[plugin.Manifest.ID] })
+	return plugindomain.FilterUncontestedPlugins(listEnabledPlugins(m.host))
 }
 
 // ListSlots lists the slot entries the manifests of the enabled plugins declare. No plugin is started.

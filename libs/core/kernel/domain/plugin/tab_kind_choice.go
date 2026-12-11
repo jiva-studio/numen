@@ -10,18 +10,23 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/frontmatter"
 )
 
-// ListTabKinds returns the tab kinds declared by enabled plugins, excluding any plugin whose
-// contributions conflict with an earlier plugin.
-func ListTabKinds(enabled []manifest.DiscoveredPlugin) []TabKindEntry {
+// FilterUncontestedPlugins returns the enabled plugins whose contributions do not conflict with an earlier
+// plugin.
+func FilterUncontestedPlugins(enabled []manifest.DiscoveredPlugin) []manifest.DiscoveredPlugin {
 	conflicting := map[string]bool{}
 	for _, conflict := range manifest.ListContributionConflicts(enabled, manifest.CoreClaims{}) {
 		conflicting[conflict.PluginID] = true
 	}
+	return slices.DeleteFunc(slices.Clone(enabled), func(one manifest.DiscoveredPlugin) bool {
+		return conflicting[one.Manifest.ID]
+	})
+}
+
+// ListTabKinds returns the tab kinds declared by enabled plugins, excluding any plugin whose
+// contributions conflict with an earlier plugin.
+func ListTabKinds(enabled []manifest.DiscoveredPlugin) []TabKindEntry {
 	var found []TabKindEntry
-	for _, one := range enabled {
-		if conflicting[one.Manifest.ID] {
-			continue
-		}
+	for _, one := range FilterUncontestedPlugins(enabled) {
 		for _, kind := range one.Manifest.Contributes.TabKinds {
 			found = append(found, TabKindEntry{PluginID: one.Manifest.ID, TabKind: kind})
 		}
