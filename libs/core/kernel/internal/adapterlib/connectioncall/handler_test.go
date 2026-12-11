@@ -140,7 +140,7 @@ func invokeCall(
 	return got, stream.Err()
 }
 
-func TestCallStreamsFramesAndDonePayload(t *testing.T) {
+func TestCallStreamsFramesAndFinalPayload(t *testing.T) {
 	calls := &fakeCalls{frames: []string{"Front: ", "the capital"}, done: "finish"}
 	client := createClient(t, calls, nil, nil)
 
