@@ -8,10 +8,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 )
 
-// MaxCrashTextBytes bounds the crash text copied into the log; the head holds the panic and the stack
-// of the goroutine that crashed.
-const MaxCrashTextBytes = 256 << 10
-
 // CrashMessage is the message of the log entry that reports a crash of an earlier run.
 const CrashMessage = "Numen crashed in an earlier run"
 
@@ -49,8 +45,8 @@ func (r *ReportCrash) Execute() error {
 		return nil
 	}
 	text := crash.Text
-	if len(text) > MaxCrashTextBytes {
-		text = text[:MaxCrashTextBytes]
+	if len(text) > logs.MaxCrashTextBytes {
+		text = text[:logs.MaxCrashTextBytes]
 	}
 	written, err := r.record.Write(logs.Entry{
 		Level:      logs.LevelError,

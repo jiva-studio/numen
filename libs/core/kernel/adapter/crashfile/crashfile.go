@@ -5,6 +5,7 @@ package crashfile
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -52,25 +53,37 @@ func (c *File) SetAsCrashOutput() error {
 	return errors.Join(setErr, file.Close())
 }
 
-// ReadCrash returns what earlier runs wrote to the crash file, and false when the file is absent or
-// empty.
+// ReadCrash returns up to logs.MaxCrashTextBytes from the start of the crash file, and false when
+// the file is absent or empty.
 func (c *File) ReadCrash() (logs.Crash, bool, error) {
 	if c.path == "" {
 		return logs.Crash{}, false, nil
 	}
-	text, err := os.ReadFile(c.path)
+	file, err := os.Open(c.path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return logs.Crash{}, false, nil
 	}
 	if err != nil {
 		return logs.Crash{}, false, fmt.Errorf("read crash file %s: %w", c.path, err)
 	}
+	crash, found, readErr := readCrashPrefix(file, logs.MaxCrashTextBytes)
+	if err := errors.Join(readErr, file.Close()); err != nil {
+		return logs.Crash{}, false, fmt.Errorf("read crash file %s: %w", c.path, err)
+	}
+	return crash, found, nil
+}
+
+func readCrashPrefix(file *os.File, maxBytes int64) (logs.Crash, bool, error) {
+	text, err := io.ReadAll(io.LimitReader(file, maxBytes))
+	if err != nil {
+		return logs.Crash{}, false, err
+	}
 	if len(text) == 0 {
 		return logs.Crash{}, false, nil
 	}
-	info, err := os.Stat(c.path)
+	info, err := file.Stat()
 	if err != nil {
-		return logs.Crash{}, false, fmt.Errorf("read crash file %s: %w", c.path, err)
+		return logs.Crash{}, false, err
 	}
 	return logs.Crash{Text: string(text), WrittenAt: info.ModTime()}, true, nil
 }

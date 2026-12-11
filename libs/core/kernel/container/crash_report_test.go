@@ -96,7 +96,7 @@ func TestUnreadableCrashFileIsReported(t *testing.T) {
 }
 
 func TestLongCrashTextIsTruncated(t *testing.T) {
-	long := earlierCrash + strings.Repeat("created by main.watch in goroutine 1\n", logsusecase.MaxCrashTextBytes/16)
+	long := earlierCrash + strings.Repeat("created by main.watch in goroutine 1\n", logs.MaxCrashTextBytes/16)
 	index, now, reported := startWithCrashFile(t, long)
 	if len(reported) != 0 {
 		t.Fatalf("reported = %v", reported)
@@ -105,7 +105,7 @@ func TestLongCrashTextIsTruncated(t *testing.T) {
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("read logs: %v, entries: %d", err, len(entries))
 	}
-	if got := len(entries[0].Message); got != len(logsusecase.CrashMessage)+2+logsusecase.MaxCrashTextBytes || !strings.Contains(entries[0].Message, "panic: assignment") {
+	if got := len(entries[0].Message); got != len(logsusecase.CrashMessage)+2+logs.MaxCrashTextBytes || !strings.Contains(entries[0].Message, "panic: assignment") {
 		t.Errorf("message length = %d", got)
 	}
 }

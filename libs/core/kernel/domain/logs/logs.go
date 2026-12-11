@@ -28,6 +28,10 @@ const DefaultLevel = LevelInfo
 // MaxPropertyBytes is the longest JSON value kept for a single property key.
 const MaxPropertyBytes = 4096
 
+// MaxCrashTextBytes bounds the crash text kept from an earlier run; the head holds the panic and
+// the stack of the goroutine that crashed.
+const MaxCrashTextBytes = 256 << 10
+
 // RedactedValue is the JSON string stored in place of a secret property value.
 const RedactedValue = `"[REDACTED]"`
 
