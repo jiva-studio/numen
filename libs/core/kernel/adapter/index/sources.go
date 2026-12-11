@@ -2,12 +2,15 @@ package index
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"math"
 	"strconv"
 	"strings"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/changefeed"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/chunk"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/version"
 	sourcedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
@@ -22,6 +25,8 @@ import (
 
 type sources struct {
 	queries
+	db       *sql.DB
+	feed     *changefeed.Changes
 	write    *chunk.Repository
 	versions *version.Repository
 }
@@ -54,12 +59,18 @@ func (s sources) RemoveSources(ctx context.Context, vaultID domain.VaultID, kind
 
 // MoveSources files what was at one path, and everything under it, where it now
 // is. A note its filename names is called by the one it lands under. The text
-// versions of what moved move with it.
+// versions of what moved move with it in the same transaction.
 func (s sources) MoveSources(ctx context.Context, vaultID domain.VaultID, from, to string) error {
-	if err := s.write.MoveSources(ctx, vaultID, from, to); err != nil {
+	if err := sqlwrite.RunInTransaction(ctx, s.db, func(tx *sqlwrite.Transaction) error {
+		if err := chunk.MoveSourcesInTx(ctx, tx, vaultID, from, to); err != nil {
+			return err
+		}
+		return version.MoveVersionsInTx(ctx, tx, vaultID, from, to)
+	}); err != nil {
 		return err
 	}
-	return s.versions.MoveVersions(ctx, vaultID, from, to)
+	s.feed.Publish(vaultID)
+	return nil
 }
 
 // MoveVersions files the text versions of what was at one path, and of everything

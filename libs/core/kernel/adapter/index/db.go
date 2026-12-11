@@ -218,7 +218,13 @@ func (d *DB) ChunkVectors() *chunk.Vectors { return chunk.NewVectors(d.read, &d.
 // Sources is the source and vector ports over the chunk tables. It writes and
 // reads both, through the pool each half belongs to.
 func (d *DB) Sources() sources {
-	return sources{queries: queries{files: d.ChunkFiles(), vectors: d.ChunkVectors()}, write: d.Chunks(), versions: d.TextVersions()}
+	return sources{
+		queries:  queries{files: d.ChunkFiles(), vectors: d.ChunkVectors()},
+		db:       d.write,
+		feed:     d.feed,
+		write:    d.Chunks(),
+		versions: d.TextVersions(),
+	}
 }
 
 // TextVersions is the text versions of every vault. A rebuild of the index

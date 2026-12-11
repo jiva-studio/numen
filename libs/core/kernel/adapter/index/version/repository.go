@@ -99,20 +99,29 @@ func (r *Repository) MoveVersions(ctx context.Context, vaultID domain.VaultID, f
 		return nil
 	}
 	return sqlwrite.RunInTransaction(ctx, r.write, func(tx *sqlwrite.Transaction) error {
-		toFirst, toPast := getRangeUnder(to)
-		fromFirst, fromPast := getRangeUnder(from)
-		if _, err := tx.ExecContext(ctx, getStatement("clear_target"),
-			string(vaultID), to, toFirst, toPast, from, fromFirst, fromPast); err != nil {
-			return fmt.Errorf("clear the versions at %s: %w", to, err)
-		}
-		// substr counts characters from one.
-		fromLen := utf8.RuneCountInString(from) + 1
-		if _, err := tx.ExecContext(ctx, getStatement("move"),
-			to, fromLen, string(vaultID), from, fromFirst, fromPast); err != nil {
-			return fmt.Errorf("move the versions of %s to %s: %w", from, to, err)
-		}
-		return nil
+		return MoveVersionsInTx(ctx, tx, vaultID, from, to)
 	})
+}
+
+// MoveVersionsInTx re-files the versions of what was at one path, and of
+// everything under it, at the path it now has inside an open write transaction.
+func MoveVersionsInTx(ctx context.Context, tx *sqlwrite.Transaction, vaultID domain.VaultID, from, to string) error {
+	if from == to {
+		return nil
+	}
+	toFirst, toPast := getRangeUnder(to)
+	fromFirst, fromPast := getRangeUnder(from)
+	if _, err := tx.ExecContext(ctx, getStatement("clear_target"),
+		string(vaultID), to, toFirst, toPast, from, fromFirst, fromPast); err != nil {
+		return fmt.Errorf("clear the versions at %s: %w", to, err)
+	}
+	// substr counts characters from one.
+	fromLen := utf8.RuneCountInString(from) + 1
+	if _, err := tx.ExecContext(ctx, getStatement("move"),
+		to, fromLen, string(vaultID), from, fromFirst, fromPast); err != nil {
+		return fmt.Errorf("move the versions of %s to %s: %w", from, to, err)
+	}
+	return nil
 }
 
 func getRangeUnder(folder string) (first, past string) {

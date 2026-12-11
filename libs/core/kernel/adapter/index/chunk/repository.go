@@ -228,30 +228,36 @@ func removeSource(ctx context.Context, tx *sqlwrite.Transaction, vault int64, ki
 // folder keeps its name.
 func (r *Repository) MoveSources(ctx context.Context, vaultID domain.VaultID, from, to string) error {
 	return r.writeFeed(ctx, vaultID, func(tx *sqlwrite.Transaction) error {
-		vault, err := getVaultRow(ctx, tx, vaultID)
-		if errors.Is(err, errNoVault) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		isMoving, err := hasSourcesUnder(ctx, tx, vault, from)
-		if err != nil {
-			return err
-		}
-		if !isMoving {
-			// A pass that ran between the move on disk and this call already replaced
-			// the rows at from with the rows at to. Those rows are the current ones.
-			return nil
-		}
-		if err := deleteMoveTarget(ctx, tx, vault, from, to); err != nil {
-			return err
-		}
-		if err := updateNoteName(ctx, tx, vault, from, to); err != nil {
-			return err
-		}
-		return moveRows(ctx, tx, vault, from, to)
+		return MoveSourcesInTx(ctx, tx, vaultID, from, to)
 	})
+}
+
+// MoveSourcesInTx renames the source at one path, and everything under it, to a
+// new path inside an open write transaction.
+func MoveSourcesInTx(ctx context.Context, tx *sqlwrite.Transaction, vaultID domain.VaultID, from, to string) error {
+	vault, err := getVaultRow(ctx, tx, vaultID)
+	if errors.Is(err, errNoVault) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	isMoving, err := hasSourcesUnder(ctx, tx, vault, from)
+	if err != nil {
+		return err
+	}
+	if !isMoving {
+		// A pass that ran between the move on disk and this call already replaced
+		// the rows at from with the rows at to. Those rows are the current ones.
+		return nil
+	}
+	if err := deleteMoveTarget(ctx, tx, vault, from, to); err != nil {
+		return err
+	}
+	if err := updateNoteName(ctx, tx, vault, from, to); err != nil {
+		return err
+	}
+	return moveRows(ctx, tx, vault, from, to)
 }
 
 func moveRows(ctx context.Context, tx *sqlwrite.Transaction, vault int64, from, to string) error {
