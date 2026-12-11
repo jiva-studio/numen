@@ -9,16 +9,12 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-// Round runs one round of the loop: a pass over every connected vault, or over the one vault that changed, whose passes
-// send or only pull, and reports whether the round failed. IsRefused and GetRetryAfter tell what the last round found:
-// whether the server refused the writes of one of its passes, and the longest wait a server that limits the calls named.
-// RaiseLimited warns of its pass the server refused to keep its limits, with wait as the time before the next pass.
+// Round lists the vaults and runs one pass over a vault at a time, reporting health warnings and rate-limit waits.
 type Round interface {
-	PassAll(ctx context.Context, isSending bool) (bool, error)
-	PassOne(ctx context.Context, id domain.VaultID, isSending bool) (bool, error)
-	IsRefused() bool
-	GetRetryAfter() time.Duration
-	RaiseLimited(ctx context.Context, wait time.Duration) error
+	ListVaults(ctx context.Context) ([]domain.Vault, bool, error)
+	PassVault(ctx context.Context, vault domain.Vault, isSending bool) (ports.PassOutcome, error)
+	RaiseVaultLimited(ctx context.Context, limited ports.LimitedPass, wait time.Duration) error
+	ClearRefused(ctx context.Context) error
 }
 
 // Wakes is what the loop is asked to pass over between its rounds.
@@ -58,15 +54,18 @@ const MaxBackoff = 30 * time.Minute
 // picked within a quarter of it either way.
 const SafetyInterval = time.Hour
 
-// RunSync passes over every connected vault at start, then over a vault the server names a change of, over a vault whose
-// files changed once a change is old enough to send, and over every vault when the server names a change of the account.
+const doneBufferSize = 16
+
+// RunSync passes over every connected vault concurrently at start, then over a vault the server names a change of, over
+// a vault whose files changed once a change is old enough to send, and over every vault when the server names a change
+// of the account. Each vault runs on its own pass goroutine so a long pass over one vault does not block another.
 // While the stream of hints is open it passes over every vault about once an hour besides, and looks at each interval
-// whether the stream closed; while it is closed, it passes at the interval. After a failed pass the wait doubles from the interval up to MaxBackoff, picked at random from its upper half;
-// a pass that succeeds, a change of files to send, a sign-in that succeeds or a stream that opens again ends that, and the other hints of the server
-// wait for it. A server that limits the
-// calls is not called before the wait it named, up to five minutes, a change of files included. While the server refuses
-// the writes of the account, the passes only pull, and send again after the same backoff or at once when the server
-// names a change of the account, as a subscription bought again.
+// whether the stream closed; while it is closed, it passes at the interval. After a failed pass the wait doubles from
+// the interval up to MaxBackoff, picked at random from its upper half; a pass that succeeds, a change of files to send,
+// a sign-in that succeeds or a stream that opens again ends that, and the other hints of the server wait for it. A
+// server that limits the calls is not called before the wait it named, up to five minutes, a change of files included.
+// While the server refuses the writes of the account, the passes only pull, and send again after the same backoff or at
+// once when the server names a change of the account, as a subscription bought again.
 type RunSync struct {
 	deps RunDeps
 }
@@ -107,77 +106,297 @@ type wake struct {
 	pending ports.PendingWakes
 }
 
-func (u *RunSync) runLoop(ctx context.Context) error {
-	plan := schedule{lastAll: time.Time{}, safety: 0, next: time.Time{}, failures: 0, signIns: 0, refusals: 0, sendAt: time.Time{}, retryAt: time.Time{}}
-	woken := wake{isTimer: true, pending: ports.PendingWakes{Changed: nil, Hinted: nil, IsAll: false}}
-	for {
-		var err error
-		if plan, err = u.runRound(ctx, plan, woken); err != nil {
-			return err
-		}
-		if err := u.waitRetryAfter(ctx, plan.retryAt); err != nil {
-			return err
-		}
-		if woken, err = u.wait(ctx, plan); err != nil {
-			return err
-		}
-	}
+// passDone carries the completion of one vault pass goroutine back to the coordinator loop.
+type passDone struct {
+	vault     domain.Vault
+	outcome   ports.PassOutcome
+	isSending bool
+	isAll     bool
+	err       error
 }
 
-// roundResult is what a round found: whether it failed and whether the server refused the writes of one of its passes.
-type roundResult struct {
+// allRound tracks the vaults launched for one pass-all round so the loop clears refusal state when all succeed.
+type allRound struct {
+	remaining map[domain.VaultID]struct{}
 	isFailed  bool
 	isRefused bool
 }
 
-func (u *RunSync) runRound(ctx context.Context, plan schedule, woken wake) (schedule, error) {
-	isSending := plan.refusals == 0 || !u.deps.Clock.Now().Before(plan.sendAt) || woken.pending.IsAll
-	isAll := woken.isTimer || woken.pending.IsAll
-	plan, result, err := u.passWoken(ctx, plan, woken, isAll, isSending)
+// activePasses tracks vaults currently running a pass and vaults woken while their pass was running.
+type activePasses struct {
+	running     map[domain.VaultID]struct{}
+	requeue     map[domain.VaultID]domain.Vault
+	done        chan passDone
+	knownVaults int
+	all         *allRound
+}
+
+func newActivePasses() *activePasses {
+	return &activePasses{
+		running:     map[domain.VaultID]struct{}{},
+		requeue:     map[domain.VaultID]domain.Vault{},
+		done:        make(chan passDone, doneBufferSize),
+		knownVaults: 0,
+		all:         nil,
+	}
+}
+
+func (p *activePasses) drain() {
+	for len(p.running) > 0 {
+		d := <-p.done
+		delete(p.running, d.vault.ID)
+	}
+}
+
+func (p *activePasses) hasIdleVault() bool {
+	return len(p.running) == 0 || len(p.running) < p.knownVaults
+}
+
+func (u *RunSync) runLoop(ctx context.Context) error {
+	loopCtx, cancel := context.WithCancel(ctx)
+	passes := newActivePasses()
+	defer func() {
+		cancel()
+		passes.drain()
+	}()
+	plan := schedule{lastAll: time.Time{}, safety: 0, next: time.Time{}, failures: 0, signIns: 0, refusals: 0, sendAt: time.Time{}, retryAt: time.Time{}}
+	var err error
+	if plan, err = u.dispatch(loopCtx, plan, passes, newTimerWake()); err != nil {
+		return err
+	}
+	for {
+		if plan, err = u.stepLoop(loopCtx, plan, passes); err != nil {
+			return err
+		}
+	}
+}
+
+func (u *RunSync) stepLoop(ctx context.Context, plan schedule, passes *activePasses) (schedule, error) {
+	if err := ctx.Err(); err != nil {
+		return plan, err
+	}
+	var err error
+	if plan, err = u.drainReady(ctx, plan, passes); err != nil {
+		return plan, err
+	}
+	if wait := plan.retryAt.Sub(u.deps.Clock.Now()); wait > 0 {
+		return u.waitRetryAfter(ctx, plan, passes, wait)
+	}
+	u.dispatchRequeued(ctx, plan, passes)
+	return u.waitAndDispatch(ctx, plan, passes)
+}
+
+func (u *RunSync) drainReady(ctx context.Context, plan schedule, passes *activePasses) (schedule, error) {
+	for {
+		select {
+		case d := <-passes.done:
+			var err error
+			if plan, err = u.finishPass(ctx, plan, passes, d); err != nil {
+				return plan, err
+			}
+		default:
+			return plan, nil
+		}
+	}
+}
+
+func (u *RunSync) waitRetryAfter(ctx context.Context, plan schedule, passes *activePasses, wait time.Duration) (schedule, error) {
+	d, isDone, err := waitRetry(ctx, u.deps.Clock, wait, passes.done)
 	if err != nil {
 		return plan, err
 	}
-	if err := u.deps.Round.RaiseLimited(ctx, u.getDueTime(plan).Sub(u.deps.Clock.Now())); err != nil {
-		return plan, err
+	if isDone {
+		return u.finishPass(ctx, plan, passes, d)
 	}
-	return u.countRefusals(plan, result.isRefused, isSending, isAll && !result.isFailed), nil
+	return plan, nil
 }
 
-func (u *RunSync) passWoken(ctx context.Context, plan schedule, woken wake, isAll, isSending bool) (schedule, roundResult, error) {
-	if !isAll {
-		picked, isChangePicked := pickVaults(ctx, &u.deps, woken.pending)
-		if isChangePicked && plan.failures > 0 {
-			plan = u.reschedule(plan, false)
-		}
-		result, err := u.passNamed(ctx, picked, isSending)
-		if err == nil && result.isFailed {
-			plan = u.reschedule(plan, true)
-		}
-		return plan, result, err
+func (u *RunSync) dispatchRequeued(ctx context.Context, plan schedule, passes *activePasses) {
+	if len(passes.requeue) == 0 {
+		return
 	}
+	isSending := u.isSending(plan, false)
+	for id, vault := range passes.requeue {
+		if _, isRunning := passes.running[id]; isRunning {
+			continue
+		}
+		delete(passes.requeue, id)
+		u.startVault(ctx, passes, vault, isSending, false)
+	}
+}
+
+func (u *RunSync) waitAndDispatch(ctx context.Context, plan schedule, passes *activePasses) (schedule, error) {
+	isBackingOff := plan.failures > 0
+	signedIn := watchSignIn(u.deps.SignIns, isBackingOff, plan.signIns)
+	step, isDue := getWaitStep(&u.deps, plan, u.getDueTime(plan), signedIn)
+	if isDue && passes.hasIdleVault() {
+		return u.dispatch(ctx, plan, passes, newTimerWake())
+	}
+	ev, err := waitEvent(ctx, &u.deps, step, passes.hasIdleVault(), signedIn, passes.done)
+	if err != nil {
+		return plan, err
+	}
+	return u.applyEvent(ctx, plan, passes, ev, isBackingOff)
+}
+
+func (u *RunSync) applyEvent(ctx context.Context, plan schedule, passes *activePasses, ev waitEventResult, isBackingOff bool) (schedule, error) {
+	if ev.outcome == waitPassDone {
+		return u.finishPass(ctx, plan, passes, ev.done)
+	}
+	woken, isReady := takeWaitOutcome(&u.deps, ev.outcome, isBackingOff)
+	if !isReady {
+		return plan, nil
+	}
+	return u.dispatch(ctx, plan, passes, woken)
+}
+
+func (u *RunSync) isSending(plan schedule, isAllWake bool) bool {
+	return plan.refusals == 0 || !u.deps.Clock.Now().Before(plan.sendAt) || isAllWake
+}
+
+func (u *RunSync) dispatch(ctx context.Context, plan schedule, passes *activePasses, woken wake) (schedule, error) {
+	isSending := u.isSending(plan, woken.pending.IsAll)
+	if woken.isTimer || woken.pending.IsAll {
+		return u.dispatchAll(ctx, plan, passes, isSending, woken.pending.IsAll)
+	}
+	return u.dispatchNamed(ctx, plan, passes, woken.pending, isSending), nil
+}
+
+func (u *RunSync) dispatchAll(ctx context.Context, plan schedule, passes *activePasses, isSending, isExplicitAll bool) (schedule, error) {
 	u.deps.Wakes.TakeWakes(true)
-	isFailed, err := u.deps.Round.PassAll(ctx, isSending)
-	result := roundResult{isFailed: isFailed, isRefused: u.deps.Round.IsRefused()}
+	vaults, isFailed, err := u.deps.Round.ListVaults(ctx)
 	if err != nil {
-		return plan, result, err
+		return plan, err
 	}
-	plan = u.reschedule(plan, isFailed)
-	if !isFailed {
-		plan.lastAll = u.deps.Clock.Now()
+	if isFailed {
+		return u.reschedule(plan, true, 0), nil
 	}
-	return plan, result, nil
+	passes.knownVaults = len(vaults)
+	plan = u.markAllStarted(plan)
+	if len(vaults) == 0 {
+		return u.finishAllSuccess(ctx, plan, false)
+	}
+	round := &allRound{remaining: map[domain.VaultID]struct{}{}, isFailed: false, isRefused: false}
+	for _, vault := range vaults {
+		if _, isRunning := passes.running[vault.ID]; isRunning {
+			if isExplicitAll {
+				passes.requeue[vault.ID] = vault
+			}
+			continue
+		}
+		round.remaining[vault.ID] = struct{}{}
+		u.startVault(ctx, passes, vault, isSending, true)
+	}
+	if len(round.remaining) > 0 {
+		passes.all = round
+	}
+	return plan, nil
 }
 
-func (u *RunSync) passNamed(ctx context.Context, picked []domain.VaultID, isSending bool) (roundResult, error) {
-	result := roundResult{isFailed: false, isRefused: false}
-	for _, id := range picked {
-		isFailed, err := u.deps.Round.PassOne(ctx, id, isSending)
-		result.isFailed, result.isRefused = isFailed, result.isRefused || u.deps.Round.IsRefused()
-		if err != nil || isFailed {
-			return result, err
-		}
+func (u *RunSync) markAllStarted(plan schedule) schedule {
+	plan.lastAll = u.deps.Clock.Now()
+	if plan.safety == 0 {
+		plan.safety = SafetyInterval*3/4 + u.deps.Jitter.Pick(SafetyInterval/2)
 	}
-	return result, nil
+	return plan
+}
+
+func (u *RunSync) dispatchNamed(ctx context.Context, plan schedule, passes *activePasses, pending ports.PendingWakes, isSending bool) schedule {
+	picked, isChangePicked := pickVaults(ctx, &u.deps, pending)
+	if isChangePicked && plan.failures > 0 {
+		plan = u.reschedule(plan, false, 0)
+	}
+	for _, id := range picked {
+		vault := domain.Vault{ID: id, Name: "", Path: "", ManagedBy: ""}
+		if _, isRunning := passes.running[id]; isRunning {
+			passes.requeue[id] = vault
+			continue
+		}
+		u.startVault(ctx, passes, vault, isSending, false)
+	}
+	return plan
+}
+
+func (u *RunSync) startVault(ctx context.Context, passes *activePasses, vault domain.Vault, isSending, isAll bool) {
+	passes.running[vault.ID] = struct{}{}
+	go func() {
+		outcome, err := u.deps.Round.PassVault(ctx, vault, isSending)
+		passes.done <- passDone{vault: vault, outcome: outcome, isSending: isSending, isAll: isAll, err: err}
+	}()
+}
+
+func (u *RunSync) finishPass(ctx context.Context, plan schedule, passes *activePasses, d passDone) (schedule, error) {
+	delete(passes.running, d.vault.ID)
+	if d.err != nil {
+		return plan, d.err
+	}
+	var err error
+	if plan, err = u.applyPassOutcome(ctx, plan, d); err != nil {
+		return plan, err
+	}
+	if plan, err = u.updateAllRound(ctx, plan, passes, d); err != nil {
+		return plan, err
+	}
+	u.relaunchIfRequeued(ctx, plan, passes, d.vault.ID)
+	return plan, nil
+}
+
+func (u *RunSync) applyPassOutcome(ctx context.Context, plan schedule, d passDone) (schedule, error) {
+	if d.outcome.IsFailed {
+		plan = u.reschedule(plan, true, d.outcome.RetryAfter)
+		if d.outcome.Limited != nil {
+			wait := u.getDueTime(plan).Sub(u.deps.Clock.Now())
+			if err := u.deps.Round.RaiseVaultLimited(ctx, *d.outcome.Limited, wait); err != nil {
+				return plan, err
+			}
+		}
+	} else if plan.failures > 0 {
+		plan = u.reschedule(plan, false, 0)
+	}
+	if d.outcome.IsRefused && d.isSending && (plan.refusals == 0 || !u.deps.Clock.Now().Before(plan.sendAt)) {
+		plan = u.countRefusals(plan, true, true, false)
+	}
+	return plan, nil
+}
+
+func (u *RunSync) updateAllRound(ctx context.Context, plan schedule, passes *activePasses, d passDone) (schedule, error) {
+	if !d.isAll || passes.all == nil {
+		return plan, nil
+	}
+	if _, isMember := passes.all.remaining[d.vault.ID]; !isMember {
+		return plan, nil
+	}
+	delete(passes.all.remaining, d.vault.ID)
+	passes.all.isFailed = passes.all.isFailed || d.outcome.IsFailed
+	passes.all.isRefused = passes.all.isRefused || d.outcome.IsRefused
+	if len(passes.all.remaining) > 0 {
+		return plan, nil
+	}
+	completed := passes.all
+	passes.all = nil
+	if completed.isFailed {
+		return plan, nil
+	}
+	return u.finishAllSuccess(ctx, plan, completed.isRefused)
+}
+
+func (u *RunSync) finishAllSuccess(ctx context.Context, plan schedule, isRefused bool) (schedule, error) {
+	plan = u.reschedule(plan, false, 0)
+	plan.lastAll = u.deps.Clock.Now()
+	if isRefused {
+		return plan, nil
+	}
+	plan = u.countRefusals(plan, false, false, true)
+	return plan, u.deps.Round.ClearRefused(ctx)
+}
+
+func (u *RunSync) relaunchIfRequeued(ctx context.Context, plan schedule, passes *activePasses, id domain.VaultID) {
+	vault, isRequeued := passes.requeue[id]
+	if !isRequeued || u.deps.Clock.Now().Before(plan.retryAt) {
+		return
+	}
+	delete(passes.requeue, id)
+	u.startVault(ctx, passes, vault, u.isSending(plan, false), false)
 }
 
 func pickVaults(ctx context.Context, deps *RunDeps, pending ports.PendingWakes) ([]domain.VaultID, bool) {
@@ -203,7 +422,7 @@ func pickVaults(ctx context.Context, deps *RunDeps, pending ports.PendingWakes) 
 	return picked, isChangePicked
 }
 
-func (u *RunSync) reschedule(plan schedule, isFailed bool) schedule {
+func (u *RunSync) reschedule(plan schedule, isFailed bool, retryAfter time.Duration) schedule {
 	now := u.deps.Clock.Now()
 	if !isFailed {
 		plan.failures, plan.safety = 0, SafetyInterval*3/4+u.deps.Jitter.Pick(SafetyInterval/2)
@@ -212,10 +431,15 @@ func (u *RunSync) reschedule(plan schedule, isFailed bool) schedule {
 	plan.failures++
 	plan.signIns = countSignIns(u.deps.SignIns)
 	wait := u.getBackoff(plan.failures)
-	if retryAfter := u.deps.Round.GetRetryAfter(); retryAfter > 0 {
-		wait, plan.retryAt = max(wait, retryAfter), now.Add(retryAfter)
+	if retryAfter > 0 {
+		wait = max(wait, retryAfter)
+		if retryAt := now.Add(retryAfter); retryAt.After(plan.retryAt) {
+			plan.retryAt = retryAt
+		}
 	}
-	plan.next = now.Add(wait)
+	if next := now.Add(wait); next.After(plan.next) {
+		plan.next = next
+	}
 	return plan
 }
 
@@ -231,13 +455,6 @@ func (u *RunSync) getDueTime(plan schedule) time.Time {
 		return plan.sendAt
 	}
 	return due
-}
-
-func (u *RunSync) waitRetryAfter(ctx context.Context, retryAt time.Time) error {
-	if wait := retryAt.Sub(u.deps.Clock.Now()); wait > 0 {
-		return u.deps.Clock.Wait(ctx, wait)
-	}
-	return nil
 }
 
 func (u *RunSync) countRefusals(plan schedule, isRefused, isSending, isWhole bool) schedule {
@@ -314,10 +531,10 @@ func takeWaitOutcome(deps *RunDeps, outcome waitOutcome, isBackingOff bool) (wak
 	case waitWoken:
 		pending := deps.Wakes.TakeWakes(!isBackingOff)
 		return wake{isTimer: false, pending: pending}, hasPendingWakes(pending)
-	case waitElapsed:
-		return wake{}, false
+	case waitElapsed, waitPassDone:
+		return wake{isTimer: false, pending: ports.PendingWakes{Changed: nil, Hinted: nil, IsAll: false}}, false
 	}
-	return wake{}, false
+	return wake{isTimer: false, pending: ports.PendingWakes{Changed: nil, Hinted: nil, IsAll: false}}, false
 }
 
 type waitOutcome int
@@ -326,46 +543,66 @@ const (
 	waitElapsed waitOutcome = iota
 	waitWoken
 	waitSignedIn
+	waitPassDone
 )
 
-func (u *RunSync) wait(ctx context.Context, plan schedule) (wake, error) {
-	isBackingOff := plan.failures > 0
-	signedIn := watchSignIn(u.deps.SignIns, isBackingOff, plan.signIns)
-	for {
-		if err := ctx.Err(); err != nil {
-			return wake{}, err
+type waitEventResult struct {
+	outcome waitOutcome
+	done    passDone
+}
+
+func waitRetry(ctx context.Context, clock ports.Clock, d time.Duration, done <-chan passDone) (passDone, bool, error) {
+	waitCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	ended := make(chan error, 1)
+	go func() { ended <- clock.Wait(waitCtx, d) }()
+	select {
+	case err := <-ended:
+		return passDone{}, false, err
+	case finished := <-done:
+		cancel()
+		if err := <-ended; err != nil && !errors.Is(err, context.Canceled) {
+			return finished, true, err
 		}
-		step, isDue := getWaitStep(&u.deps, plan, u.getDueTime(plan), signedIn)
-		if isDue {
-			return newTimerWake(), nil
-		}
-		outcome, err := waitFor(ctx, &u.deps, step, signedIn)
-		if err != nil {
-			return wake{}, err
-		}
-		if woken, isReady := takeWaitOutcome(&u.deps, outcome, isBackingOff); isReady {
-			return woken, nil
-		}
+		return finished, true, ctx.Err()
 	}
 }
 
-func waitFor(ctx context.Context, deps *RunDeps, d time.Duration, signedIn <-chan struct{}) (waitOutcome, error) {
+func waitEvent(ctx context.Context, deps *RunDeps, d time.Duration, isTimed bool, signedIn <-chan struct{}, done <-chan passDone) (waitEventResult, error) {
+	if !isTimed {
+		return waitUntimed(ctx, deps.Wakes.WatchWakes(), signedIn, done)
+	}
 	waitCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	ended := make(chan error, 1)
 	go func() { ended <- deps.Clock.Wait(waitCtx, d) }()
-	var outcome waitOutcome
+	var result waitEventResult
 	select {
 	case err := <-ended:
-		return waitElapsed, err
+		return waitEventResult{outcome: waitElapsed, done: passDone{}}, err
+	case finished := <-done:
+		result = waitEventResult{outcome: waitPassDone, done: finished}
 	case <-deps.Wakes.WatchWakes():
-		outcome = waitWoken
+		result = waitEventResult{outcome: waitWoken, done: passDone{}}
 	case <-signedIn:
-		outcome = waitSignedIn
+		result = waitEventResult{outcome: waitSignedIn, done: passDone{}}
 	}
 	cancel()
 	if err := <-ended; err != nil && !errors.Is(err, context.Canceled) {
-		return outcome, err
+		return result, err
 	}
-	return outcome, ctx.Err()
+	return result, ctx.Err()
+}
+
+func waitUntimed(ctx context.Context, wakes, signedIn <-chan struct{}, done <-chan passDone) (waitEventResult, error) {
+	select {
+	case <-ctx.Done():
+		return waitEventResult{outcome: waitElapsed, done: passDone{}}, ctx.Err()
+	case finished := <-done:
+		return waitEventResult{outcome: waitPassDone, done: finished}, nil
+	case <-wakes:
+		return waitEventResult{outcome: waitWoken, done: passDone{}}, nil
+	case <-signedIn:
+		return waitEventResult{outcome: waitSignedIn, done: passDone{}}, nil
+	}
 }

@@ -38,14 +38,24 @@ func (f *LoopPass) Pull(ctx context.Context, id domain.VaultID) error {
 	return f.Execute(ctx, id)
 }
 
+// GetCalls returns a snapshot of the recorded pass vault IDs.
+func (f *LoopPass) GetCalls() []domain.VaultID {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]domain.VaultID(nil), f.Calls...)
+}
+
 // LoopHost lists Vaults and counts the listings.
 type LoopHost struct {
+	mu     sync.Mutex
 	Vaults []domain.Vault
 	Err    error
 	Calls  int
 }
 
 func (f *LoopHost) GetVaults(_ context.Context) ([]domain.Vault, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.Calls++
 	if f.Err != nil {
 		return nil, f.Err
@@ -60,6 +70,7 @@ func (f *LoopHost) Store(domain.VaultID) ports.Store            { return nil }
 
 // Links keeps the links of the vaults in memory.
 type Links struct {
+	mu    sync.Mutex
 	Links map[domain.VaultID]vaultlink.Link
 	Errs  map[domain.VaultID]error
 }
@@ -67,12 +78,15 @@ type Links struct {
 // NewLinks returns Links with no vault.
 func NewLinks() *Links {
 	return &Links{
+		mu:    sync.Mutex{},
 		Links: map[domain.VaultID]vaultlink.Link{},
 		Errs:  map[domain.VaultID]error{},
 	}
 }
 
 func (f *Links) ReadLink(_ context.Context, id domain.VaultID) (vaultlink.Link, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if err, isSet := f.Errs[id]; isSet {
 		return vaultlink.Link{}, err
 	}
@@ -84,6 +98,8 @@ func (f *Links) ReadLink(_ context.Context, id domain.VaultID) (vaultlink.Link, 
 }
 
 func (f *Links) WriteLink(_ context.Context, id domain.VaultID, link vaultlink.Link) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.Links[id] = link
 	return nil
 }
@@ -94,6 +110,7 @@ func (f *Links) UpdateLink(_ context.Context, _ domain.VaultID, _ func(*vaultlin
 
 // LoopHealth records every reported and cleared warning.
 type LoopHealth struct {
+	mu        sync.Mutex
 	Reported  []health.Item
 	Cleared   []string
 	ReportErr error
@@ -102,15 +119,19 @@ type LoopHealth struct {
 
 // NewLoopHealth returns a LoopHealth whose clears succeed.
 func NewLoopHealth() *LoopHealth {
-	return &LoopHealth{Reported: nil, Cleared: nil, ReportErr: nil, ClearErrs: map[string]error{}}
+	return &LoopHealth{mu: sync.Mutex{}, Reported: nil, Cleared: nil, ReportErr: nil, ClearErrs: map[string]error{}}
 }
 
 func (f *LoopHealth) Report(_ context.Context, item health.Item) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.Reported = append(f.Reported, item)
 	return f.ReportErr
 }
 
 func (f *LoopHealth) Clear(_ context.Context, key string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.Cleared = append(f.Cleared, key)
 	return f.ClearErrs[key]
 }
@@ -150,11 +171,14 @@ func (f *LoopClock) Wait(ctx context.Context, d time.Duration) error {
 
 // Jitter records its limits and picks with PickFn, or zero.
 type Jitter struct {
+	mu     sync.Mutex
 	Limits []time.Duration
 	PickFn func(limit time.Duration) time.Duration
 }
 
 func (f *Jitter) Pick(limit time.Duration) time.Duration {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.Limits = append(f.Limits, limit)
 	if f.PickFn != nil {
 		return f.PickFn(limit)
@@ -164,11 +188,14 @@ func (f *Jitter) Pick(limit time.Duration) time.Duration {
 
 // Warner counts its calls and returns Err.
 type Warner struct {
+	mu    sync.Mutex
 	Calls int
 	Err   error
 }
 
 func (f *Warner) Execute(_ context.Context) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.Calls++
 	return f.Err
 }

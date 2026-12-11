@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -169,7 +170,22 @@ func (f *runFixture) addVault(id domain.VaultID, seq uint64) {
 }
 
 func (f *runFixture) countPasses() int {
-	return len(f.pass.Calls)
+	return len(f.pass.GetCalls())
+}
+
+func (f *runFixture) runRound(ctx context.Context, plan schedule, woken wake) (schedule, error) {
+	passes := newActivePasses()
+	var err error
+	if plan, err = f.uc.dispatch(ctx, plan, passes, woken); err != nil {
+		return plan, err
+	}
+	for len(passes.running) > 0 {
+		d := <-passes.done
+		if plan, err = f.uc.finishPass(ctx, plan, passes, d); err != nil {
+			return plan, err
+		}
+	}
+	return plan, nil
 }
 
 func TestRunSyncGetBackoffAndReschedule(t *testing.T) {
@@ -194,12 +210,12 @@ func TestRunSyncGetBackoffAndReschedule(t *testing.T) {
 
 	f.interval = 5 * time.Minute
 	f.jitter.PickFn = func(limit time.Duration) time.Duration { return limit }
-	okPlan := f.uc.reschedule(schedule{failures: 3}, false)
+	okPlan := f.uc.reschedule(schedule{failures: 3}, false, 0)
 	if okPlan.failures != 0 || okPlan.safety != 75*time.Minute {
 		t.Fatalf("reschedule(false) = %+v, want no failures and the safety wait of an hour and a quarter", okPlan)
 	}
 	f.jitter.PickFn = func(_ time.Duration) time.Duration { return 0 }
-	failPlan := f.uc.reschedule(okPlan, true)
+	failPlan := f.uc.reschedule(okPlan, true, 0)
 	if failPlan.failures != 1 || !failPlan.next.Equal(f.clock.Now().Add(5*time.Minute)) {
 		t.Fatalf("reschedule(true) = %+v", failPlan)
 	}
@@ -208,7 +224,7 @@ func TestRunSyncGetBackoffAndReschedule(t *testing.T) {
 func TestRunSyncPassesOverEveryVaultAtTheIntervalWhileTheStreamIsClosedAndAboutHourlyWhileItIsOpen(t *testing.T) {
 	f := newRunFixture()
 	f.jitter.PickFn = func(_ time.Duration) time.Duration { return 0 }
-	plan := f.uc.reschedule(schedule{lastAll: f.clock.Now()}, false)
+	plan := f.uc.reschedule(schedule{lastAll: f.clock.Now()}, false, 0)
 	plan.lastAll = f.clock.Now()
 
 	if due := f.uc.getDueTime(plan); !due.Equal(f.clock.Now().Add(time.Minute)) {
@@ -304,17 +320,24 @@ func TestRunSyncPassesOnceOverAVaultTheServerNamesALaterSeqOf(t *testing.T) {
 	f.addVault("Notes", 4)
 	f.addVault("Journal", 9)
 	f.stream.isOpen = true
+	var seqMu sync.Mutex
 	serverSeq := map[domain.VaultID]uint64{"Notes": 4, "Journal": 9}
-	f.pass.Run = func(_ context.Context, id domain.VaultID) error {
-		link := f.links.Links[id]
+	f.pass.Run = func(ctx context.Context, id domain.VaultID) error {
+		link, err := f.links.ReadLink(ctx, id)
+		if err != nil {
+			return err
+		}
+		seqMu.Lock()
 		link.ServerSeq = serverSeq[id]
-		f.links.Links[id] = link
-		return nil
+		seqMu.Unlock()
+		return f.links.WriteLink(ctx, id, link)
 	}
 
 	f.runFor(t, 5*time.Minute, map[time.Duration]func(){
 		time.Minute: func() {
+			seqMu.Lock()
 			serverSeq["Notes"] = 5
+			seqMu.Unlock()
 			f.wakes.WakeForSeq("Notes", 5)
 			f.wakes.WakeForSeq("Notes", 5)
 			f.wakes.WakeForSeq("Journal", 9)
@@ -322,8 +345,14 @@ func TestRunSyncPassesOnceOverAVaultTheServerNamesALaterSeqOf(t *testing.T) {
 		2 * time.Minute: func() { f.wakes.WakeForSeq("Notes", 5) },
 	})
 
-	if got := f.pass.Calls; !slices.Equal(got, []domain.VaultID{"Notes", "Journal", "Notes"}) {
-		t.Errorf("passes = %v, want both vaults at start and Notes once for its hint", got)
+	got := f.pass.GetCalls()
+	if len(got) != 3 || got[2] != "Notes" {
+		t.Fatalf("passes = %v, want both vaults at start and Notes once for its hint", got)
+	}
+	firstTwo := append([]domain.VaultID(nil), got[:2]...)
+	slices.Sort(firstTwo)
+	if !slices.Equal(firstTwo, []domain.VaultID{"Journal", "Notes"}) {
+		t.Errorf("initial passes = %v, want Notes and Journal", got[:2])
 	}
 }
 
@@ -407,7 +436,9 @@ func TestRunSyncPassesOnAChangeOfFilesOnlyAfterTheRetryAfterOfTheServer(t *testi
 			<-wctx.Done()
 			return wctx.Err()
 		}
+		f.work.mu.Lock()
 		f.work.vaults["v1"] = true
+		f.work.mu.Unlock()
 		f.wakes.Wake("v1")
 		select {
 		case <-wctx.Done():
@@ -446,10 +477,15 @@ func TestRunSyncWaitsTheRetryAfterOfALimitedVaultAfterAVaultThatFailedOtherwise(
 				return sessiondomain.RateLimitedError{RetryAfter: 4 * time.Minute, Cause: errors.New("too many requests")}
 			}
 			ctx, cancel := context.WithCancel(t.Context())
-			var firstWait time.Duration
+			var waitMu sync.Mutex
+			var gotWait time.Duration
 			f.clock.WaitFn = func(wctx context.Context, d time.Duration) error {
-				firstWait = d
-				cancel()
+				waitMu.Lock()
+				gotWait = d
+				waitMu.Unlock()
+				if d == 4*time.Minute {
+					cancel()
+				}
 				<-wctx.Done()
 				return wctx.Err()
 			}
@@ -458,8 +494,8 @@ func TestRunSyncWaitsTheRetryAfterOfALimitedVaultAfterAVaultThatFailedOtherwise(
 				t.Fatalf("Execute() = %v, want context.Canceled", err)
 			}
 
-			if firstWait != 4*time.Minute {
-				t.Errorf("wait = %v, want the 4 minutes the server named for the second vault", firstWait)
+			if gotWait != 4*time.Minute {
+				t.Errorf("wait = %v, want the 4 minutes the server named for the second vault", gotWait)
 			}
 		})
 	}
@@ -492,7 +528,7 @@ func TestRunSyncPassesAgainWhenTheBackoffOfRefusedWritesEndsWhileTheStreamIsOpen
 	f := newRunFixture()
 	f.jitter.PickFn = func(_ time.Duration) time.Duration { return 0 }
 	f.stream.isOpen = true
-	plan := f.uc.reschedule(schedule{lastAll: f.clock.Now()}, false)
+	plan := f.uc.reschedule(schedule{lastAll: f.clock.Now()}, false, 0)
 	plan.lastAll = f.clock.Now()
 	plan.refusals, plan.sendAt = 1, f.clock.Now().Add(2*time.Minute)
 
@@ -514,11 +550,11 @@ func TestRunSyncSendsAgainAfterTheBackoffWhenAnEarlierVaultOfANamedRoundHadItsWr
 		}
 		return nil
 	}
-	plan := f.uc.reschedule(schedule{lastAll: f.clock.Now()}, false)
+	plan := f.uc.reschedule(schedule{lastAll: f.clock.Now()}, false, 0)
 	plan.lastAll = f.clock.Now()
 	woken := wake{isTimer: false, pending: ports.PendingWakes{Changed: []domain.VaultID{"Notes", "Journal"}, Hinted: nil, IsAll: false}}
 
-	plan, err := f.uc.runRound(t.Context(), plan, woken)
+	plan, err := f.runRound(t.Context(), plan, woken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -533,13 +569,13 @@ func TestRunSyncKeepsTheBackoffOfAFailedPassWhenAChangeOfFilesHasNothingToSend(t
 	f.jitter.PickFn = func(_ time.Duration) time.Duration { return 0 }
 	f.stream.isOpen = true
 	f.addVault("Notes", 4)
-	plan := f.uc.reschedule(schedule{lastAll: f.clock.Now()}, false)
+	plan := f.uc.reschedule(schedule{lastAll: f.clock.Now()}, false, 0)
 	plan.lastAll = f.clock.Now()
-	plan = f.uc.reschedule(plan, true)
+	plan = f.uc.reschedule(plan, true, 0)
 	retry := plan.next
 	woken := wake{isTimer: false, pending: ports.PendingWakes{Changed: []domain.VaultID{"Notes"}, Hinted: nil, IsAll: false}}
 
-	plan, err := f.uc.runRound(t.Context(), plan, woken)
+	plan, err := f.runRound(t.Context(), plan, woken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -557,12 +593,12 @@ func TestRunSyncSendsAtOnceWhenTheServerNamesAChangeOfTheAccountWhileWritesAreRe
 	f.jitter.PickFn = func(_ time.Duration) time.Duration { return 0 }
 	f.stream.isOpen = true
 	f.addVault("Notes", 4)
-	plan := f.uc.reschedule(schedule{lastAll: f.clock.Now()}, false)
+	plan := f.uc.reschedule(schedule{lastAll: f.clock.Now()}, false, 0)
 	plan.lastAll = f.clock.Now()
 	plan.refusals, plan.sendAt = 3, f.clock.Now().Add(8*time.Minute)
 	woken := wake{isTimer: false, pending: ports.PendingWakes{Changed: nil, Hinted: nil, IsAll: true}}
 
-	plan, err := f.uc.runRound(t.Context(), plan, woken)
+	plan, err := f.runRound(t.Context(), plan, woken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -654,5 +690,271 @@ func TestRunSyncHonorsRetryAfterEvenWhenASignInSucceeds(t *testing.T) {
 
 	if len(passedAt) < 2 || passedAt[1] < 4*time.Minute {
 		t.Errorf("passes at %v, want the next pass at least 4 minutes after the rate-limited one", passedAt)
+	}
+}
+
+func awaitSignal(t *testing.T, ch <-chan struct{}, label string) {
+	t.Helper()
+	select {
+	case <-ch:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("timed out waiting for %s", label)
+	}
+}
+
+func TestRunSyncPushesAndPullsVaultBWhileVaultAIsBlockedInALongPass(t *testing.T) {
+	f := newRunFixture()
+	f.addVault("VaultA", 1)
+	f.addVault("VaultB", 1)
+	f.stream.isOpen = true
+
+	vaultAStarted := make(chan struct{}, 1)
+	releaseVaultA := make(chan struct{})
+	vaultBPassed := make(chan struct{}, 8)
+	f.pass.Run = func(ctx context.Context, id domain.VaultID) error {
+		if id == "VaultA" {
+			select {
+			case vaultAStarted <- struct{}{}:
+			default:
+			}
+			select {
+			case <-releaseVaultA:
+				return nil
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+		vaultBPassed <- struct{}{}
+		return nil
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- f.uc.Execute(ctx) }()
+
+	awaitSignal(t, vaultAStarted, "VaultA initial pass to start")
+	awaitSignal(t, vaultBPassed, "VaultB initial pass while VaultA is blocked")
+
+	f.work.mu.Lock()
+	f.work.vaults["VaultB"] = true
+	f.work.mu.Unlock()
+	f.wakes.Wake("VaultB")
+	awaitSignal(t, vaultBPassed, "VaultB local change pass while VaultA is blocked")
+
+	f.wakes.WakeForSeq("VaultB", 10)
+	awaitSignal(t, vaultBPassed, "VaultB server hint pass while VaultA is blocked")
+
+	close(releaseVaultA)
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute() = %v, want context.Canceled", err)
+	}
+}
+
+func TestRunSyncRerunsVaultAAfterItsCurrentPassEndsWhenWokenMidPass(t *testing.T) {
+	f := newRunFixture()
+	f.addVault("VaultA", 1)
+	f.stream.isOpen = true
+
+	firstStarted := make(chan struct{}, 1)
+	releaseFirst := make(chan struct{})
+	secondPassed := make(chan struct{}, 1)
+	var inFlight atomic.Int32
+	var maxInFlight atomic.Int32
+	var calls atomic.Int32
+
+	f.pass.Run = func(ctx context.Context, _ domain.VaultID) error {
+		cur := inFlight.Add(1)
+		defer inFlight.Add(-1)
+		for {
+			prev := maxInFlight.Load()
+			if cur <= prev || maxInFlight.CompareAndSwap(prev, cur) {
+				break
+			}
+		}
+		if calls.Add(1) == 1 {
+			firstStarted <- struct{}{}
+			select {
+			case <-releaseFirst:
+				return nil
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+		select {
+		case secondPassed <- struct{}{}:
+		default:
+		}
+		return nil
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- f.uc.Execute(ctx) }()
+
+	awaitSignal(t, firstStarted, "VaultA first pass to start")
+	f.wakes.WakeForSeq("VaultA", 10)
+	time.Sleep(20 * time.Millisecond)
+	close(releaseFirst)
+	awaitSignal(t, secondPassed, "VaultA requeued pass after first ends")
+
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute() = %v, want context.Canceled", err)
+	}
+	if got := maxInFlight.Load(); got != 1 {
+		t.Errorf("max concurrent passes on VaultA = %d, want 1", got)
+	}
+}
+
+func TestRunSyncRunsPeriodicPassForVaultBWhileVaultAIsBlockedInALongPass(t *testing.T) {
+	f := newRunFixture()
+	f.addVault("VaultA", 1)
+	f.addVault("VaultB", 1)
+
+	vaultAStarted := make(chan struct{}, 1)
+	releaseVaultA := make(chan struct{})
+	vaultBPassed := make(chan struct{}, 8)
+	f.pass.Run = func(ctx context.Context, id domain.VaultID) error {
+		if id == "VaultA" {
+			select {
+			case vaultAStarted <- struct{}{}:
+			default:
+			}
+			select {
+			case <-releaseVaultA:
+				return nil
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+		vaultBPassed <- struct{}{}
+		return nil
+	}
+
+	waitReady := make(chan time.Duration, 4)
+	advance := make(chan struct{}, 4)
+	f.clock.WaitFn = func(wctx context.Context, d time.Duration) error {
+		select {
+		case waitReady <- d:
+		default:
+		}
+		select {
+		case <-advance:
+			f.clock.Advance(d)
+			return nil
+		case <-wctx.Done():
+			return wctx.Err()
+		}
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- f.uc.Execute(ctx) }()
+
+	awaitSignal(t, vaultAStarted, "VaultA initial pass to start")
+	awaitSignal(t, vaultBPassed, "VaultB initial pass")
+
+	select {
+	case d := <-waitReady:
+		if d != f.interval {
+			t.Fatalf("periodic wait = %v, want %v", d, f.interval)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for periodic timer")
+	}
+	advance <- struct{}{}
+	awaitSignal(t, vaultBPassed, "VaultB periodic pass while VaultA is blocked")
+
+	close(releaseVaultA)
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute() = %v, want context.Canceled", err)
+	}
+}
+
+func TestRunSyncHonorsRateLimitOnVaultBWhileVaultAIsBlockedInALongPass(t *testing.T) {
+	f := newRunFixture()
+	f.addVault("VaultA", 1)
+	f.addVault("VaultB", 1)
+	f.stream.isOpen = true
+
+	vaultAStarted := make(chan struct{}, 1)
+	releaseVaultA := make(chan struct{})
+	var vaultBCalls atomic.Int32
+	vaultBSecond := make(chan struct{}, 1)
+	f.pass.Run = func(ctx context.Context, id domain.VaultID) error {
+		if id == "VaultA" {
+			select {
+			case vaultAStarted <- struct{}{}:
+			default:
+			}
+			select {
+			case <-releaseVaultA:
+				return nil
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+		if vaultBCalls.Add(1) == 1 {
+			return sessiondomain.RateLimitedError{RetryAfter: 4 * time.Minute, Cause: errors.New("too many requests")}
+		}
+		select {
+		case vaultBSecond <- struct{}{}:
+		default:
+		}
+		return nil
+	}
+
+	retryWait := make(chan time.Duration, 1)
+	releaseRetry := make(chan struct{})
+	f.clock.WaitFn = func(wctx context.Context, d time.Duration) error {
+		if d == 4*time.Minute {
+			select {
+			case retryWait <- d:
+			default:
+			}
+			select {
+			case <-releaseRetry:
+				f.clock.Advance(d)
+				return nil
+			case <-wctx.Done():
+				return wctx.Err()
+			}
+		}
+		<-wctx.Done()
+		return wctx.Err()
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- f.uc.Execute(ctx) }()
+
+	awaitSignal(t, vaultAStarted, "VaultA initial pass to start")
+	select {
+	case d := <-retryWait:
+		if d != 4*time.Minute {
+			t.Fatalf("retry wait = %v, want 4m", d)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for rate-limit wait")
+	}
+
+	f.work.mu.Lock()
+	f.work.vaults["VaultB"] = true
+	f.work.mu.Unlock()
+	f.wakes.Wake("VaultB")
+	time.Sleep(20 * time.Millisecond)
+	if got := vaultBCalls.Load(); got != 1 {
+		t.Fatalf("VaultB passes during rate-limit window = %d, want 1", got)
+	}
+
+	close(releaseRetry)
+	awaitSignal(t, vaultBSecond, "VaultB pass after rate-limit wait")
+
+	close(releaseVaultA)
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute() = %v, want context.Canceled", err)
 	}
 }
