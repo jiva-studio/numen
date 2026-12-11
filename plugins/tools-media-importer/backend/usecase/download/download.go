@@ -24,7 +24,7 @@ func New(c fetch.Config, runner Runner, files Files, paths Paths, web Web, outpu
 	return NewFromProviders([]Provider{reader, NewPages(web)}, []Player{copies})
 }
 
-// NewFromProviders constructs a downloader from the given providers and players.
+// NewFromProviders tries providers in slice order and dispatches media copies to players.
 func NewFromProviders(providers []Provider, players []Player) *Downloader {
 	return &Downloader{providers: providers, players: players}
 }

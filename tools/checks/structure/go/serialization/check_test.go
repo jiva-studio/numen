@@ -34,6 +34,9 @@ func TestNoInnerLayerImportsSerializationOrUsesFormatTags(t *testing.T) {
 // a protobuf subpackage and a yaml version included, and a format tag in a core domain, a plugin domain, a plugin port
 // and a plugin use case; it passes a tag of another kind, a test file and a plugin adapter.
 func TestSerializationRule_RejectsFormatImportsAndTagsInCoreAndPluginLayers(t *testing.T) {
+	nestedSource := "package add\n\n" +
+		"type Config struct {\n\tTitle string `toml:\"title\"`\n\tMeta struct {\n\t\tAuthor string `json:\"author\"`\n\t}\n}\n\n" +
+		"func parse() {\n\tvar inline struct {\n\t\tKey string `toml:\"key\"`\n\t}\n\t_ = inline\n}\n"
 	root := load.WriteTreeFixture(t, map[string]string{
 		"libs/core/kernel/domain/note/note.go":                   plantedFile("note", "encoding/json", "Note", "Title", `json:"title"`),
 		"libs/core/kernel/port/store/store.go":                   plantedFile("store", "google.golang.org/protobuf/proto", "Row", "ID", `db:"id"`),
@@ -41,7 +44,7 @@ func TestSerializationRule_RejectsFormatImportsAndTagsInCoreAndPluginLayers(t *t
 		"plugins/todos/backend/ports/store/store.go":             plantedFile("store", "gopkg.in/yaml.v3", "Row", "ID", `validate:"required"`),
 		"plugins/todos/backend/ports/store/sqlstore/sqlstore.go": plantedFile("sqlstore", "", "Row", "ID", `sql:"id"`),
 		"plugins/todos/backend/usecase/add/add.go":               plantedFile("add", "github.com/pelletier/go-toml", "Input", "Text", `xml:"text"`),
-		"plugins/todos/backend/usecase/add/nested.go":            "package add\n\ntype Config struct {\n\tTitle string `toml:\"title\"`\n\tMeta struct {\n\t\tAuthor string `json:\"author\"`\n\t}\n}\n\nfunc parse() {\n\tvar inline struct {\n\t\tKey string `toml:\"key\"`\n\t}\n\t_ = inline\n}\n",
+		"plugins/todos/backend/usecase/add/nested.go":            nestedSource,
 		"plugins/todos/backend/usecase/add/add_test.go":          plantedFile("add", "encoding/json", "fixture", "Name", `json:"name"`),
 		"plugins/todos/backend/wire/todoswire/wire.go":           plantedFile("todoswire", "encoding/json", "Request", "Text", `json:"text"`),
 	})

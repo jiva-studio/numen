@@ -14,7 +14,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/webpage"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/queuetest"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download/downloadtest"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/testsupport/downloadtest"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/link"
 )
 

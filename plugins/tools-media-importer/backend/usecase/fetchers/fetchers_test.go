@@ -10,8 +10,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/webpage"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/ytdlpjson"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/testsupport/downloadtest"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download/downloadtest"
 )
 
 const videoAddress = "https://www.youtube.com/watch?v=tidalmill01"
