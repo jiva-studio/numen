@@ -19,10 +19,11 @@ func newDiskComputer(t *testing.T, files map[string]string) *synctest.Computer {
 func detectWithError(t *testing.T, c *synctest.Computer, records []transfer.FileRecord) (transfer.Scan, error) {
 	t.Helper()
 	in := transfer.ScanInput{VaultID: vault, Bases: getBases(records), Records: records}
-	if _, err := localchanges.NewScanLocalChanges(c.LocalChangesDeps()).Execute(t.Context(), in); err != nil {
+	_, seen, err := localchanges.NewScanLocalChanges(c.LocalChangesDeps()).Execute(t.Context(), in)
+	if err != nil {
 		t.Fatal(err)
 	}
-	return localchanges.NewDetectMoves(c.DetectDeps()).Execute(t.Context(), in)
+	return localchanges.NewDetectMoves(c.DetectDeps()).Execute(t.Context(), in, seen)
 }
 
 func TestDetectMoves_ListsAFileReplacedByAFolderOfItsNameAsRemovedOnceTheDelayPassed(t *testing.T) {

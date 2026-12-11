@@ -183,7 +183,7 @@ func TestScanLocalChangesExecuteErrors(t *testing.T) {
 		wantErr := errors.New("read failed")
 		sf.sightings.readErr = wantErr
 
-		_, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
+		_, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
 		if !errors.Is(err, wantErr) {
 			t.Fatalf("Execute() err = %v, want %v", err, wantErr)
 		}
@@ -196,7 +196,7 @@ func TestScanLocalChangesExecuteErrors(t *testing.T) {
 			return host.FileChangePage{}, wantErr
 		}
 
-		_, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
+		_, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
 		if !errors.Is(err, wantErr) {
 			t.Fatalf("Execute() err = %v, want %v", err, wantErr)
 		}
@@ -209,7 +209,7 @@ func TestScanLocalChangesExecuteErrors(t *testing.T) {
 		wantErr := errors.New("write failed")
 		sf.sightings.writeErr = wantErr
 
-		_, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
+		_, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
 		if !errors.Is(err, wantErr) {
 			t.Fatalf("Execute() err = %v, want %v", err, wantErr)
 		}
@@ -224,7 +224,7 @@ func TestScanLocalChangesExecuteErrors(t *testing.T) {
 			return domain.FileStat{}, errors.New("io interrupted")
 		}
 
-		_, err := sf.uc.Execute(ctx, transfer.ScanInput{VaultID: "v1"})
+		_, _, err := sf.uc.Execute(ctx, transfer.ScanInput{VaultID: "v1"})
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("Execute() err = %v, want context.Canceled", err)
 		}
@@ -245,7 +245,7 @@ func TestScanLocalChangesExecuteSortingAndSettleBoundary(t *testing.T) {
 	sf.files.stats["a.md"] = domain.FileStat{Hash: "ha", Size: 10, ModTime: settledTime.Add(-time.Second)}
 	sf.files.stats["fresh.md"] = domain.FileStat{Hash: "hf", Size: 15, ModTime: unsettledTime}
 
-	changes, err := sf.uc.Execute(t.Context(), transfer.ScanInput{
+	changes, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{
 		VaultID: "v1",
 		Bases:   map[string]string{"same.md": "hsame"},
 	})
@@ -273,7 +273,7 @@ func TestScanLocalChangesExecuteSkipsWriteWhenUnchanged(t *testing.T) {
 	sf := newScanFixture()
 	sf.sightings.snapshots["a.md"] = note.FileSnapshot{Hash: "h1", Size: 10, SourceID: 1}
 
-	changes, err := sf.uc.Execute(t.Context(), transfer.ScanInput{
+	changes, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{
 		VaultID: "v1",
 		Bases:   map[string]string{"a.md": "h1"},
 	})
@@ -294,7 +294,7 @@ func TestScanLocalChangesScanFileEdgeCases(t *testing.T) {
 		sf.sightings.snapshots["empty.md"] = note.FileSnapshot{Hash: "", SourceID: 1}
 		sf.files.stats["empty.md"] = domain.FileStat{Hash: "h1", Size: 8, ModTime: sf.clock.now.Add(-time.Minute)}
 
-		changes, err := sf.uc.Execute(t.Context(), transfer.ScanInput{
+		changes, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{
 			VaultID: "v1",
 			Bases:   map[string]string{},
 		})
@@ -311,7 +311,7 @@ func TestScanLocalChangesScanFileEdgeCases(t *testing.T) {
 		sf.sightings.snapshots["reverted.md"] = note.FileSnapshot{Hash: "stale-hash", SourceID: 1}
 		sf.files.stats["reverted.md"] = domain.FileStat{Hash: "base-hash", Size: 8, ModTime: sf.clock.now.Add(-time.Minute)}
 
-		changes, err := sf.uc.Execute(t.Context(), transfer.ScanInput{
+		changes, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{
 			VaultID: "v1",
 			Bases:   map[string]string{"reverted.md": "base-hash"},
 		})
@@ -331,7 +331,7 @@ func TestScanLocalChangesScanFileEdgeCases(t *testing.T) {
 		sf.sightings.snapshots["absent.md"] = note.FileSnapshot{Hash: "h1", SourceID: 1}
 		sf.files.statErr["absent.md"] = host.ErrFileAbsent
 
-		changes, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
+		changes, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
 		if err != nil {
 			t.Fatalf("Execute() err = %v", err)
 		}
@@ -350,7 +350,7 @@ func TestScanLocalChangesScanFileEdgeCases(t *testing.T) {
 		sf.files.statErr["missing.md"] = host.ErrNotExist
 		sf.files.statErr["notnote.md"] = host.ErrNotANote
 
-		changes, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
+		changes, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
 		if err != nil {
 			t.Fatalf("Execute() err = %v", err)
 		}
@@ -369,7 +369,7 @@ func TestScanLocalChangesScanFileEdgeCases(t *testing.T) {
 		sf.files.statErr["a.md"] = errors.New("permission denied")
 		sf.files.stats["b.md"] = domain.FileStat{Hash: "hb", Size: 9, ModTime: sf.clock.now.Add(-time.Minute)}
 
-		changes, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
+		changes, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
 		if err != nil {
 			t.Fatalf("Execute() err = %v", err)
 		}
@@ -606,7 +606,7 @@ func TestScanLocalChangesFollowAndReview(t *testing.T) {
 			return host.FileChangePage{Next: q.Since}, nil
 		}
 
-		changes, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
+		changes, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
 		if err != nil {
 			t.Fatalf("Execute() err = %v", err)
 		}
@@ -659,7 +659,7 @@ func TestScanLocalChangesFollowAndReview(t *testing.T) {
 			}
 		}
 
-		changes, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
+		changes, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
 		if err != nil {
 			t.Fatalf("Execute() err = %v", err)
 		}
@@ -686,7 +686,7 @@ func TestScanLocalChangesFollowAndReview(t *testing.T) {
 			}
 		}
 
-		_, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
+		_, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
 		if !errors.Is(err, errFeedReset) {
 			t.Fatalf("Execute() err = %v, want errFeedReset", err)
 		}
@@ -704,7 +704,7 @@ func TestScanLocalChangesFollowAndReview(t *testing.T) {
 				}
 				return host.FileChangePage{}, wantErr
 			}
-			_, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
+			_, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
 			if !errors.Is(err, wantErr) {
 				t.Fatalf("Execute() err = %v, want %v", err, wantErr)
 			}
@@ -724,7 +724,7 @@ func TestScanLocalChangesFollowAndReview(t *testing.T) {
 					return host.FileChangePage{}, wantErr
 				}
 			}
-			_, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
+			_, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
 			if !errors.Is(err, wantErr) {
 				t.Fatalf("Execute() err = %v, want %v", err, wantErr)
 			}
@@ -749,7 +749,7 @@ func TestScanLocalChangesAsksForAWakeWhenAChangeItLeftForLaterSettles(t *testing
 	sf.sightings.snapshots["Shopping list.md"] = note.FileSnapshot{Hash: "h2", Size: 5, SourceID: 1}
 	sf.files.stats["Shopping list.md"] = domain.FileStat{Hash: "h2", Size: 5, ModTime: written}
 
-	changes, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Bases: map[string]string{"Shopping list.md": "h1"}})
+	changes, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Bases: map[string]string{"Shopping list.md": "h1"}})
 
 	if err != nil || len(changes) != 0 {
 		t.Fatalf("Execute() = %+v, %v, want no change yet", changes, err)
@@ -766,7 +766,7 @@ func TestScanLocalChangesAsksForAWakeToReadAChangedFileItCouldNotRead(t *testing
 	sf.sightings.snapshots["Shopping list.md"] = note.FileSnapshot{Hash: "h2", Size: 5, SourceID: 1}
 	sf.files.statErr["Shopping list.md"] = errors.New("the file is locked")
 
-	changes, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Bases: map[string]string{"Shopping list.md": "h1"}})
+	changes, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Bases: map[string]string{"Shopping list.md": "h1"}})
 
 	if err != nil || len(changes) != 0 {
 		t.Fatalf("Execute() = %+v, %v, want no change while the file cannot be read", changes, err)
@@ -783,4 +783,51 @@ func TestGetSettledAt_CountsFromTheFirstSightingOfAFileWhoseTimeIsAhead(t *testi
 	if got := getSettledAt(ahead, now); !got.Equal(now.Add(8 * time.Second)) {
 		t.Errorf("settled at %v, want 8 seconds from now", got.Sub(now))
 	}
+}
+
+func TestScanLocalChangesReturnsReadAndWrittenSightings(t *testing.T) {
+	t.Run("returns updated sightings when a file changes", func(t *testing.T) {
+		sf := newScanFixture()
+		modTime := sf.clock.now.Add(-time.Minute)
+		sf.sightings.snapshots["a.md"] = note.FileSnapshot{Hash: "old", Size: 3, SourceID: 1}
+		sf.files.stats["a.md"] = domain.FileStat{Hash: "new", Size: 5, ModTime: modTime}
+
+		_, seen, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
+		if err != nil {
+			t.Fatalf("Execute() err = %v", err)
+		}
+		got, isPresent := seen["a.md"]
+		if !isPresent || got.Hash != "new" || got.Size != 5 || got.ModifiedAt != modTime.UnixNano() {
+			t.Errorf("seen[a.md] = %+v (present=%v), want updated snapshot", got, isPresent)
+		}
+	})
+
+	t.Run("returns existing sightings when nothing changes", func(t *testing.T) {
+		sf := newScanFixture()
+		want := note.FileSnapshot{Hash: "same", Size: 4, ModifiedAt: sf.clock.now.Add(-time.Minute).UnixNano(), SourceID: 2}
+		sf.sightings.snapshots["b.md"] = want
+
+		_, seen, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Bases: map[string]string{"b.md": "same"}})
+		if err != nil {
+			t.Fatalf("Execute() err = %v", err)
+		}
+		if seen["b.md"] != want {
+			t.Errorf("seen[b.md] = %+v, want %+v", seen["b.md"], want)
+		}
+	})
+
+	t.Run("returns nil sightings on WriteSightings error", func(t *testing.T) {
+		sf := newScanFixture()
+		sf.sightings.snapshots["a.md"] = note.FileSnapshot{Hash: "old", Size: 3, SourceID: 1}
+		sf.files.stats["a.md"] = domain.FileStat{Hash: "new", Size: 5, ModTime: sf.clock.now.Add(-time.Minute)}
+		sf.sightings.writeErr = errors.New("write failed")
+
+		_, seen, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
+		if err == nil {
+			t.Fatal("Execute() err = nil, want write error")
+		}
+		if seen != nil {
+			t.Errorf("seen = %+v, want nil on write error", seen)
+		}
+	})
 }

@@ -27,7 +27,7 @@ func newComputer(t *testing.T) *synctest.Computer {
 
 func scan(t *testing.T, c *synctest.Computer, bases map[string]string) []transfer.Change {
 	t.Helper()
-	changes, err := localchanges.NewScanLocalChanges(c.LocalChangesDeps()).Execute(t.Context(), transfer.ScanInput{VaultID: vault, Bases: bases})
+	changes, _, err := localchanges.NewScanLocalChanges(c.LocalChangesDeps()).Execute(t.Context(), transfer.ScanInput{VaultID: vault, Bases: bases})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestScanLocalChanges_ListsANoteYoungerThanTenSecondsWhenTheInputAsksForIt(t
 	c.Clock.Set(stat.ModTime.Add(3 * time.Second))
 
 	in := transfer.ScanInput{VaultID: vault, Bases: nil, Records: nil, IsSettlingListed: true}
-	changes, err := localchanges.NewScanLocalChanges(c.LocalChangesDeps()).Execute(t.Context(), in)
+	changes, _, err := localchanges.NewScanLocalChanges(c.LocalChangesDeps()).Execute(t.Context(), in)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +306,7 @@ func TestScanLocalChanges_ListsTheOtherNotesWhenOneNoteCannotBeRead(t *testing.T
 	deps := c.LocalChangesDeps()
 	deps.Host = brokenStatHost{Host: c.Host, path: "Locked.md"}
 
-	changes, err := localchanges.NewScanLocalChanges(deps).Execute(t.Context(), transfer.ScanInput{VaultID: vault})
+	changes, _, err := localchanges.NewScanLocalChanges(deps).Execute(t.Context(), transfer.ScanInput{VaultID: vault})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -325,7 +325,7 @@ func TestScanLocalChanges_ListsANoteAgainWhenTheSightingsCouldNotBeStored(t *tes
 	c.WriteNote(vault, "Shopping list.md", "milk")
 	deps := c.LocalChangesDeps()
 	deps.State = failingSightings{Sightings: c.State}
-	if _, err := localchanges.NewScanLocalChanges(deps).Execute(t.Context(), transfer.ScanInput{VaultID: vault}); err == nil {
+	if _, _, err := localchanges.NewScanLocalChanges(deps).Execute(t.Context(), transfer.ScanInput{VaultID: vault}); err == nil {
 		t.Fatal("scan succeeded although the sightings could not be stored")
 	}
 
@@ -345,7 +345,7 @@ func TestScanLocalChanges_ReturnsTheErrorOfTheContextWhenItEndsWhileTheNotesAreR
 	deps := c.LocalChangesDeps()
 	deps.Host = brokenStatHost{Host: c.Host, path: "Locked.md", err: context.Canceled, onStat: cancel}
 
-	_, err := localchanges.NewScanLocalChanges(deps).Execute(ctx, transfer.ScanInput{VaultID: vault})
+	_, _, err := localchanges.NewScanLocalChanges(deps).Execute(ctx, transfer.ScanInput{VaultID: vault})
 
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("error = %v, want context.Canceled", err)

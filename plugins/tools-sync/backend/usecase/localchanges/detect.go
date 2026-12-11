@@ -14,24 +14,18 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-// DetectState is the sightings and the absences of each vault.
-type DetectState interface {
-	ports.Sightings
-	ports.Absences
-}
-
 // DetectDeps are what the use case needs. Delay is how long a removed file is watched before its removal is sent. Settle is
 // told when a removal it leaves for later is due; it may be nil.
 type DetectDeps struct {
 	Host   ports.Host
-	State  DetectState
+	State  ports.Absences
 	Clock  ports.Clock
 	Delay  func() time.Duration
 	Settle ports.SettleWaker
 }
 
 // DetectMoves finds the synced files that have another path and the ones that are gone, from the sightings the scan
-// of changes keeps.
+// of changes returns.
 type DetectMoves struct{ deps DetectDeps }
 
 // NewDetectMoves returns the use case over the dependencies.
@@ -42,16 +36,13 @@ type key struct {
 	size int64
 }
 
-// Execute returns the moves and the removals of the records. A move is a record whose file is gone and a settled file
-// without a record that has its hash and size, when both are the only ones with them. A removal is a record whose
-// file stayed gone for the removal delay, or at once when the input asks for it. A file the vault lists as absent has
-// no sighting and is no gone record; when it is renamed, the listed file no record names takes the place of the file
-// without a record, and listed files of one content are paired in the order of their paths, since they are interchangeable.
-func (u *DetectMoves) Execute(ctx context.Context, in transfer.ScanInput) (transfer.Scan, error) {
-	seen, err := u.deps.State.ReadSightings(ctx, in.VaultID)
-	if err != nil {
-		return transfer.Scan{}, err
-	}
+// Execute returns the moves and the removals of the records from seen. A move is a record whose file is gone and a
+// settled file without a record that has its hash and size, when both are the only ones with them. A removal is a
+// record whose file stayed gone for the removal delay, or at once when the input asks for it. A file the vault lists
+// as absent has no sighting and is no gone record; when it is renamed, the listed file no record names takes the place
+// of the file without a record, and listed files of one content are paired in the order of their paths, since they
+// are interchangeable.
+func (u *DetectMoves) Execute(ctx context.Context, in transfer.ScanInput, seen map[string]note.FileSnapshot) (transfer.Scan, error) {
 	since, err := u.deps.State.ReadAbsences(ctx, in.VaultID)
 	if err != nil {
 		return transfer.Scan{}, err

@@ -5,6 +5,7 @@ import (
 	"context"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
@@ -15,14 +16,14 @@ type State interface {
 	ports.Records
 }
 
-// Scanner lists the notes that changed on this device.
+// Scanner lists the notes that changed on this device and the sightings it read and wrote.
 type Scanner interface {
-	Execute(ctx context.Context, in transfer.ScanInput) ([]transfer.Change, error)
+	Execute(ctx context.Context, in transfer.ScanInput) ([]transfer.Change, map[string]note.FileSnapshot, error)
 }
 
-// Detector finds the files that moved and the ones that are gone.
+// Detector finds the files that moved and the ones that are gone from the sightings of the scan.
 type Detector interface {
-	Execute(ctx context.Context, in transfer.ScanInput) (transfer.Scan, error)
+	Execute(ctx context.Context, in transfer.ScanInput, seen map[string]note.FileSnapshot) (transfer.Scan, error)
 }
 
 // Deps are where the changes are read from.
@@ -59,11 +60,11 @@ func (u *ReadChanges) Execute(ctx context.Context, id domain.VaultID, isSettling
 		return found, err
 	}
 	input := transfer.ScanInput{VaultID: id, Bases: getBases(records), Records: records, IsSettlingListed: isSettlingListed}
-	changes, err := u.deps.Scan.Execute(ctx, input)
+	changes, seen, err := u.deps.Scan.Execute(ctx, input)
 	if err != nil {
 		return found, err
 	}
-	scan, err := u.deps.Detect.Execute(ctx, input)
+	scan, err := u.deps.Detect.Execute(ctx, input, seen)
 	if err != nil {
 		return found, err
 	}

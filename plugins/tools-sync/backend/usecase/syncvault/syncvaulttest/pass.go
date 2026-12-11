@@ -59,29 +59,32 @@ func (f *Pull) Execute(ctx context.Context, in ports.PullInput) (restore.PullRes
 	return f.Result, f.Err
 }
 
-// Scan records the scans and lists Changes.
+// Scan records the scans and lists Changes and Sightings.
 type Scan struct {
-	Inputs  []transfer.ScanInput
-	Changes []transfer.Change
-	Err     error
+	Inputs    []transfer.ScanInput
+	Changes   []transfer.Change
+	Sightings map[string]note.FileSnapshot
+	Err       error
 }
 
-func (f *Scan) Execute(ctx context.Context, in transfer.ScanInput) ([]transfer.Change, error) {
+func (f *Scan) Execute(ctx context.Context, in transfer.ScanInput) ([]transfer.Change, map[string]note.FileSnapshot, error) {
 	_ = ctx
 	f.Inputs = append(f.Inputs, in)
-	return f.Changes, f.Err
+	return f.Changes, f.Sightings, f.Err
 }
 
 // Detect records the detections and finds Scan.
 type Detect struct {
-	Inputs []transfer.ScanInput
-	Scan   transfer.Scan
-	Err    error
+	Inputs    []transfer.ScanInput
+	Sightings []map[string]note.FileSnapshot
+	Scan      transfer.Scan
+	Err       error
 }
 
-func (f *Detect) Execute(ctx context.Context, in transfer.ScanInput) (transfer.Scan, error) {
+func (f *Detect) Execute(ctx context.Context, in transfer.ScanInput, seen map[string]note.FileSnapshot) (transfer.Scan, error) {
 	_ = ctx
 	f.Inputs = append(f.Inputs, in)
+	f.Sightings = append(f.Sightings, seen)
 	return f.Scan, f.Err
 }
 
