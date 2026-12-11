@@ -23,7 +23,7 @@ defineSlots<PlexDrawnSlots>()
     :box="box"
     :is-ghost="isGhost"
     :is-target="isTarget"
-    :show-pills="showPills"
+    :has-pills="hasPills"
     :rest-height="restHeight"
   >
     <template v-if="$slots.icon" #icon="{ node: iconNode }">

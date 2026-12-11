@@ -10,11 +10,10 @@
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { ServerOff, Settings, TriangleAlert, UserRound } from '@lucide/vue'
-import { Button, CardAction, EmptyBlock, IslandCard, Spinner } from '@numen/ui'
+import { CardAction, EmptyBlock, IslandCard } from '@numen/ui'
 import {
   getEndedPlanLine,
   getOfferLine,
-  getOfferName,
   RECOMMENDED_PICK,
   type PlanOffer,
   type PlanPick,
@@ -25,6 +24,9 @@ import AccountActions from './AccountActions.vue'
 import BuyPlanDialog from './BuyPlanDialog.vue'
 import LinkKeyDialog from './LinkKeyDialog.vue'
 import SubscribeStart from './SubscribeStart.vue'
+import SubscriptionActions from './SubscriptionActions.vue'
+import SubscriptionRows from './SubscriptionRows.vue'
+import SubscriptionWaiting from './SubscriptionWaiting.vue'
 import type { SubscriptionCardProps } from './SubscriptionCard.types'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -155,40 +157,38 @@ function onOpenPage(url: string): void {
       >
         {{ view.badge }}
       </span>
-      <template v-if="!isDeleted">
-        <CardAction
-          v-if="hasSettingsAction"
-          is-primary
-          :label="words.openSettings"
-          @click="props.openSettings?.()"
-        >
-          <Settings :size="14" aria-hidden="true" />
-        </CardAction>
-        <AccountActions
-          :key="session.server.value"
-          :legal="legal"
-          :has-account-actions="canChangeAccount"
-          :can-manage="canManage"
-          :can-change="canChange"
-          :can-unlink="canUnlink"
-          :is-exporting="accountData?.state.isExporting.value === true"
-          :role="billing.role"
-          :offers="changeOffers"
-          :saving="saving"
-          :current-id="currentOffer?.id ?? ''"
-          :current-line="currentLine"
-          @change="run(() => change($event))"
-          @manage="run(manage)"
-          @unlink="run(unlink)"
-          @open-page="onOpenPage"
-          @export="run(() => accountData?.actions.exportData())"
-          @delete="run(() => accountData?.actions.remove())"
-        >
-          <template #delete-dialog="slotProps">
-            <slot name="delete-dialog" v-bind="slotProps" />
-          </template>
-        </AccountActions>
-      </template>
+      <CardAction
+        v-if="!isDeleted && hasSettingsAction"
+        is-primary
+        :label="words.openSettings"
+        @click="props.openSettings?.()"
+      >
+        <Settings :size="14" aria-hidden="true" />
+      </CardAction>
+      <AccountActions
+        v-if="!isDeleted"
+        :key="session.server.value"
+        v-slot="slotProps"
+        :legal="legal"
+        :has-account-actions="canChangeAccount"
+        :can-manage="canManage"
+        :can-change="canChange"
+        :can-unlink="canUnlink"
+        :is-exporting="accountData?.state.isExporting.value === true"
+        :role="billing.role"
+        :offers="changeOffers"
+        :saving="saving"
+        :current-id="currentOffer?.id ?? ''"
+        :current-line="currentLine"
+        @change="run(() => change($event))"
+        @manage="run(manage)"
+        @unlink="run(unlink)"
+        @open-page="onOpenPage"
+        @export="run(() => accountData?.actions.exportData())"
+        @delete="run(() => accountData?.actions.remove())"
+      >
+        <slot name="delete-dialog" v-bind="slotProps" />
+      </AccountActions>
     </template>
     <div v-if="isDeleted" class="subscription__content">
       <p class="subscription__text">{{ words.cloudDataDeletedText }}</p>
@@ -223,75 +223,27 @@ function onOpenPage(url: string): void {
       />
       <p v-else-if="hasNote" class="subscription__note">{{ view.text }}</p>
       <p v-else-if="view.text !== ''" class="subscription__text">{{ view.text }}</p>
-      <div v-if="status === 'ready' && billing.role === 'member'" class="subscription__row">
-        <div class="subscription__label">
-          <span class="subscription__name">{{ words.billingRow }}</span>
-          <span class="subscription__detail">{{ words.paidByKeyOwner }}</span>
-        </div>
-      </div>
-      <div v-if="shownPlanLine !== '' && !isStart" class="subscription__row">
-        <div class="subscription__label">
-          <span class="subscription__name">{{ words.planRow }}</span>
-          <span class="subscription__detail">{{ shownPlanLine }}</span>
-        </div>
-      </div>
-      <div v-if="validity !== undefined" class="subscription__row">
-        <div class="subscription__label">
-          <span class="subscription__name">{{ validity.label }}</span>
-          <span class="subscription__detail">{{ validity.date }}</span>
-        </div>
-      </div>
-      <div v-if="usage !== ''" class="subscription__row">
-        <div class="subscription__label">
-          <span class="subscription__name">{{ words.storageRow }}</span>
-          <span v-if="!isFull" class="subscription__detail">{{ words.storageDetail }}</span>
-        </div>
-        <div class="subscription__value">
-          <div class="subscription__meter" :class="{ 'subscription__meter--full': isFull }">
-            <div
-              role="progressbar"
-              class="subscription__meter-bar"
-              :aria-label="words.usagePercentName"
-              aria-valuemin="0"
-              aria-valuemax="100"
-              :aria-valuenow="usedPercent"
-            >
-              <div class="subscription__meter-fill" :style="{ inlineSize: `${usedPercent}%` }" />
-            </div>
-            <span class="subscription__usage">{{ usage }}</span>
-          </div>
-        </div>
-      </div>
-      <div
-        v-if="status === 'ready' && phase === 'grace' && canManage"
-        class="subscription__actions"
-      >
-        <Button type="button" @click="run(manage)">{{ words.updatePaymentMethod }}</Button>
-      </div>
-      <div v-if="canRenew" class="subscription__actions">
-        <Button type="button" @click="run(subscribeAgain)">{{ words.renew }}</Button>
-      </div>
-      <div v-if="status === 'ready' && isEnded && !isStart" class="subscription__actions">
-        <Button v-if="renewOffer !== undefined" type="button" @click="onBuy(renewOffer)">
-          {{ words.renewPlan(getOfferName(renewOffer)) }}
-        </Button>
-        <button
-          v-if="buyOffers.length > 0"
-          type="button"
-          class="subscription__link"
-          @click="onChooseAnother"
-        >
-          {{ words.chooseAnotherPlan }}
-        </button>
-        <button
-          v-if="canLinkKey"
-          type="button"
-          class="subscription__link"
-          @click="isLinkingKey = true"
-        >
-          {{ words.haveKey }}
-        </button>
-      </div>
+      <SubscriptionRows
+        :is-member="status === 'ready' && billing.role === 'member'"
+        :plan-line="isStart ? '' : shownPlanLine"
+        :validity="validity"
+        :usage="usage"
+        :used-percent="usedPercent"
+        :is-full="isFull"
+      />
+      <SubscriptionActions
+        :can-update-payment="status === 'ready' && phase === 'grace' && canManage"
+        :can-renew="canRenew"
+        :is-ended="status === 'ready' && isEnded && !isStart"
+        :renew-offer="renewOffer"
+        :has-buy-offers="buyOffers.length > 0"
+        :can-link-key="canLinkKey"
+        @manage="run(manage)"
+        @subscribe-again="run(subscribeAgain)"
+        @buy="onBuy"
+        @choose-another="onChooseAnother"
+        @link-key="isLinkingKey = true"
+      />
     </div>
     <BuyPlanDialog
       v-if="isChoosingAway"
@@ -319,21 +271,7 @@ function onOpenPage(url: string): void {
       @open-docs="onOpenPage(words.keyDocsUrl)"
       @cancel="isLinkingKey = false"
     />
-    <div v-if="isPaying" class="subscription__waiting">
-      <p role="status" class="subscription__waiting-text">
-        <Spinner class="subscription__spinner" />
-        <span>{{ words.waitingForPayment }}</span>
-      </p>
-      <Button type="button" variant="ghost" size="small" @click="cancel">
-        {{ words.stopWaiting }}
-      </Button>
-    </div>
-    <div v-else-if="isChanging" class="subscription__waiting">
-      <p role="status" class="subscription__waiting-text">
-        <Spinner class="subscription__spinner" />
-        <span>{{ words.changingPlan }}</span>
-      </p>
-    </div>
+    <SubscriptionWaiting :is-paying="isPaying" :is-changing="isChanging" @cancel="cancel" />
     <template v-if="!isStart">
       <p v-for="(line, index) in problems" :key="index" role="alert" class="subscription__problem">
         {{ line }}

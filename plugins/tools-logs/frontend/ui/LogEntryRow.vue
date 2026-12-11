@@ -7,6 +7,7 @@ import { computed } from 'vue'
 import { formatEntryProperties } from '../lib/format'
 import type { LogRow } from '../types'
 import { WORDS as words } from '../words'
+import LogEntryDetails from './LogEntryDetails.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -51,27 +52,7 @@ function onToggle() {
       <p v-if="formattedProperties.length === 0" class="log-row__empty-props">
         {{ words.noProperties }}
       </p>
-      <dl v-else class="log-row__props">
-        <div
-          v-for="prop in formattedProperties"
-          :key="prop.key"
-          class="log-row__prop"
-          :class="`log-row__prop--${prop.kind}`"
-        >
-          <dt class="log-row__prop-key">{{ prop.key }}</dt>
-          <dd class="log-row__prop-value">
-            <pre
-              v-if="prop.kind === 'sql' || prop.kind === 'json'"
-              class="log-row__code"
-            ><code><span
-                v-for="(tok, idx) in prop.tokens"
-                :key="idx"
-                :class="`log-row__token--${tok.kind}`"
-              >{{ tok.text }}</span></code></pre>
-            <span v-else class="log-row__scalar">{{ prop.display }}</span>
-          </dd>
-        </div>
-      </dl>
+      <LogEntryDetails v-else :properties="formattedProperties" />
     </div>
   </li>
 </template>

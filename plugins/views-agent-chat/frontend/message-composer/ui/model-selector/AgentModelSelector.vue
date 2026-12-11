@@ -3,6 +3,7 @@
 import { computed, ref, useTemplateRef } from 'vue'
 import { SearchableListPopup, Spinner, type ListItem, measureRect } from '@numen/ui'
 import type { Position } from '@numen/ui'
+import { buildModelMenuItems } from '../../lib/menuItems'
 import type { AgentModelOption } from '../../model/options'
 import { browserTimer, useDelayedOpen } from '../../model/opening'
 import type { AgentModelSelectorProps } from './AgentModelSelector.types'
@@ -61,27 +62,15 @@ const label = computed(() => {
  * An agent still being asked, or one that could not list its models, stands as one disabled row under its
  * name, in its place.
  */
-const menuItems = computed<ListItem[]>(() => {
-  const placed = new Set<string>()
-  return props.options.flatMap((one) => {
-    const isFailed = props.failedAgentIds.includes(one.agentId)
-    if (!isFailed && !props.pendingAgentIds.includes(one.agentId)) {
-      return [
-        {
-          id: `${one.agentId}:${one.modelId}`,
-          text: one.modelTitle,
-          group: one.agentTitle,
-          isDisabled: !one.isAvailable,
-        },
-      ]
-    }
-    if (placed.has(one.agentId)) return []
-    placed.add(one.agentId)
-    const id = `${one.agentId}:${isFailed ? 'failed' : 'loading'}`
-    const text = isFailed ? props.failedLabel : props.loadingLabel
-    return [{ id, text, group: one.agentTitle, isDisabled: true }]
-  })
-})
+const menuItems = computed<ListItem[]>(() =>
+  buildModelMenuItems({
+    options: props.options,
+    pendingAgentIds: props.pendingAgentIds,
+    failedAgentIds: props.failedAgentIds,
+    loadingLabel: props.loadingLabel,
+    failedLabel: props.failedLabel,
+  }),
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onToggle() {

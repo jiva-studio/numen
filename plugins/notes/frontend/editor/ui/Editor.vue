@@ -20,8 +20,8 @@ const props = withDefaults(defineProps<EditorProps>(), {
   keys: 'Tab indents. Press Escape, then Tab, to leave the editor.',
   change: null,
   extensions: () => [],
-  softWrap: true,
-  lineNumbers: false,
+  isSoftWrap: true,
+  hasLineNumbers: false,
   tabSize: 2,
 })
 
@@ -63,8 +63,8 @@ const editor = useEditor({
   text,
   keysId,
   emit,
-  shouldSoftWrap: () => props.softWrap,
-  shouldShowLineNumbers: () => props.lineNumbers,
+  shouldSoftWrap: () => props.isSoftWrap,
+  shouldShowLineNumbers: () => props.hasLineNumbers,
   getTabSize: () => props.tabSize,
 })
 </script>

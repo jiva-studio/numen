@@ -438,4 +438,53 @@ describe('the place a turn goes to', () => {
     expect(getTurnTarget(paper)).toBe(-2000)
     vi.restoreAllMocks()
   })
+
+  it('reads monotonic time and schedules frames through an injected clock', () => {
+    let time = 100
+    const pending = new Map<number, FrameRequestCallback>()
+    let nextId = 1
+    const cancel = vi.fn((handle: number) => {
+      pending.delete(handle)
+    })
+    const clock = {
+      now: () => time,
+      schedule: (callback: FrameRequestCallback) => {
+        const id = nextId++
+        pending.set(id, callback)
+        return id
+      },
+      cancel,
+    }
+    const { paper, writes } = paperWithStyle()
+    const props = {
+      book: { start: 0, end: 400 },
+      span: { start: 0, end: 400 },
+      at: 0,
+    } as SettledBookProps
+    const turns = useBookTurns({
+      paper: shallowRef<HTMLElement | null>(paper),
+      props,
+      flow: computed(() => FLOW),
+      spreadCount: computed(() => 4),
+      marks: shallowRef(MARKS),
+      onMove: vi.fn(),
+      getDuration: () => 200,
+      clock,
+    })
+
+    turns.moves.stand(0, 'auto')
+    writes.length = 0
+    turns.moves.stand(1, 'smooth')
+    expect(pending.size).toBe(1)
+
+    const [firstHandle, firstFrame] = [...pending.entries()][0]!
+    pending.delete(firstHandle)
+    time = 150
+    firstFrame(time)
+    expect(writes).toHaveLength(1)
+
+    turns.moves.stand(2, 'auto')
+    expect(cancel).toHaveBeenCalledOnce()
+    expect(writes.at(-1)).toBe('translate -2000px 0')
+  })
 })

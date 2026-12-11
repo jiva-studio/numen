@@ -5,6 +5,7 @@ import { Prose } from '@numen/ui'
 import { ToolCall } from '../tool-call'
 import { NO_LINKS, NO_UNRESOLVED, type PlacedTurn } from '../../lib/turn'
 import type { Turn } from '../../../types'
+import ThreadPlan from './ThreadPlan.vue'
 
 const props = defineProps<{
   entry: PlacedTurn
@@ -65,20 +66,7 @@ const call = computed(() => ({
         <ToolCall v-bind="call" />
       </button>
       <ToolCall v-else-if="isDoing" v-bind="call" />
-      <ol
-        v-else-if="entry.turn.voice === 'plan'"
-        class="thread__plan text-hushed flex flex-col gap-1"
-      >
-        <li
-          v-for="(item, index) in plan"
-          :key="index"
-          class="thread__plan-item flex items-baseline gap-2"
-          :data-status="item.status"
-        >
-          <span class="thread__plan-mark" aria-hidden="true" />
-          <span class="min-w-0">{{ item.text }}</span>
-        </li>
-      </ol>
+      <ThreadPlan v-else-if="entry.turn.voice === 'plan'" :plan="plan" />
       <span v-else-if="entry.voice.isBubble" class="thread__text">{{ entry.turn.text }}</span>
       <Prose
         v-else
@@ -97,33 +85,6 @@ const call = computed(() => ({
 </template>
 
 <style scoped>
-.thread__plan {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.thread__plan-mark {
-  --mark-size: 0.45em;
-  flex: none;
-  inline-size: var(--mark-size);
-  block-size: var(--mark-size);
-  border: 1px solid currentColor;
-  border-radius: var(--numen-radius-pill);
-}
-
-.thread__plan-item[data-status='active'] {
-  color: var(--numen-ink);
-}
-
-.thread__plan-item[data-status='done'] .thread__plan-mark {
-  background: currentColor;
-}
-
-.thread__plan-item[data-status='done'] {
-  text-decoration: line-through;
-}
-
 /* A line break that was typed is a line break that is read, and a word with
    nothing to break at is broken where it reaches the edge. The window's body
    takes no selection; a question is selected with the answers around it. */

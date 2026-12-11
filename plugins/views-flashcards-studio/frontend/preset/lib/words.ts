@@ -5,6 +5,7 @@ import { formatStopReasonMessage } from '../../lib/wire/stop'
 /** Interface copy of the preset tab: the control, its settings, and error messages. */
 import { formatCount, formatPercent } from '@numen/ui'
 import type { BudgetUnit, Goal, Rule } from '../../lib/presets'
+import type { GoalIdleReason } from './curve'
 import type { Field } from './field'
 import {
   getBuyFacts,
@@ -168,4 +169,11 @@ export const WORDS = {
   unwritten: 'Settings not saved: no response from the vault. Your settings are kept.',
   /** The vault could not compute the curve. */
   noCurve: 'Chart unavailable: no response from the vault.',
+}
+
+/** Formats the explanation shown in place of the curve when the goal has nothing to work on. */
+export function getEmptyGoalExplanation(reason: GoalIdleReason, decks: number): string {
+  if (reason === 'noCards') return WORDS.noCards(decks)
+  if (reason === 'unpointed') return WORDS.unpointed
+  return reason === 'beginsNothing' ? WORDS.beginsNothing : ''
 }

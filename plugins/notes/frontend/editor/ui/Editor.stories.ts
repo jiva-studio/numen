@@ -847,7 +847,7 @@ const renderWithTokens = (size: string, height: string): Render => {
     setup: () => ({ text: SHORT_LINES, size, height }),
     template:
       `<div :style="{ '--numen-editor-font-size': size, '--numen-editor-line-height': height }">` +
-      `<Editor :model-value="text" :line-numbers="true" class="h-screen bg-surface" /></div>`,
+      `<Editor :model-value="text" :has-line-numbers="true" class="h-screen bg-surface" /></div>`,
   })
 }
 

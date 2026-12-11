@@ -1,4 +1,5 @@
 import { getCurrentScope, onScopeDispose, reactive, ref, shallowRef } from 'vue'
+import { nav } from '@numen/ui'
 import type { FolderSharesClient } from '../api/shares'
 import type { FolderTarget, ShareInvitationClient, ShareRequest } from '../api/invitations'
 import { getErrorMessage } from '../../api/failure'
@@ -18,6 +19,7 @@ export interface InvitationViewOptions {
   readonly now: () => Date
   readonly refreshMs?: number
   readonly timer?: Timer
+  readonly writeClipboard?: (text: string) => Promise<void>
 }
 
 /** What the dialog "Share..." holds: the link to send, the device that asks to read, and the devices that read. */
@@ -98,7 +100,8 @@ export function createInvitationView(options: InvitationViewOptions) {
     fail,
     ...shareAnswers,
     getTimeLeft: (): string => getTimeLeftText(expiresAt.value, now().getTime()),
-    copyLink: (): Promise<void> => globalThis.navigator.clipboard.writeText(link.value),
+    copyLink: (): Promise<void> =>
+      (options.writeClipboard ?? ((text) => nav.clipboard.writeText(text)))(link.value),
     stop: poller.stop,
     close,
   })

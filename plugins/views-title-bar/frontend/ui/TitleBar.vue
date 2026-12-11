@@ -5,7 +5,7 @@
  * list of vaults. When the room is short, the commands go into the menu button and the views are
  * hidden from the end of the bar.
  */
-import { computed, useTemplateRef } from 'vue'
+import { computed, shallowRef, useTemplateRef } from 'vue'
 import { Cloud, Ellipsis, Folder } from '@lucide/vue'
 import { SearchableListPopup } from '@numen/ui'
 import { SLOT, type SlotItem } from '@numen/plugin-sdk'
@@ -18,6 +18,7 @@ import WindowControls from './frame/WindowControls.vue'
 import WindowDragArea from './frame/WindowDragArea.vue'
 import TitleBarMenuButton from './TitleBarMenuButton.vue'
 import TitleBarSlot from './TitleBarSlot.vue'
+import TitleBarTitle from './TitleBarTitle.vue'
 import { getFitKey, useBarFit, type BarRow } from './useBarFit'
 import { useToolbarFocus } from './useToolbarFocus'
 import './frame/frame.css'
@@ -81,7 +82,7 @@ const overflow = computed<readonly SlotItem[]>(() => {
   ])
 })
 
-const trigger = useTemplateRef<HTMLElement>('trigger')
+const trigger = shallowRef<HTMLElement | null>(null)
 const localIds = computed(() => new Set(props.vaults.vaults.map(({ id }) => id)))
 const sizes = computed(
   () => new Map((props.vaults.cloud ?? []).map(({ id, detail }) => [id, detail])),
@@ -175,31 +176,13 @@ function onRunCommand(
       </div>
 
       <div class="title-bar__middle" data-title-bar-middle>
-        <button
-          v-if="hasVaults"
-          ref="trigger"
-          type="button"
-          class="title-bar__title title-bar__title--trigger"
-          data-title
-          data-title-bar-focusable
-          aria-haspopup="dialog"
-          :aria-expanded="isListOpen"
-          style="--wails-draggable: no-drag"
-          @click="toggle"
-        >
-          <span>{{ title.app }}</span>
-          <span v-if="title.emoji" class="title-bar__emoji" aria-hidden="true">
-            {{ title.emoji }}
-          </span>
-          <span>{{ title.vault }}</span>
-        </button>
-        <span v-else class="title-bar__title" data-title>
-          <span>{{ title.app }}</span>
-          <span v-if="title.emoji" class="title-bar__emoji" aria-hidden="true">
-            {{ title.emoji }}
-          </span>
-          <span>{{ title.vault }}</span>
-        </span>
+        <TitleBarTitle
+          :title="title"
+          :has-vaults="hasVaults"
+          :is-list-open="isListOpen"
+          @toggle="toggle"
+          @trigger-change="(el) => (trigger = el)"
+        />
       </div>
 
       <div class="title-bar__trail" data-title-bar-trail>

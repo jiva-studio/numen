@@ -766,9 +766,7 @@ function findPluginConfigDrift() {
     const literals = new Set(
       readSource('plugins/.example/eslint.config.js')?.literals.map((one) => one.value) ?? [],
     )
-    const requiredSelectors = createDeterminismSelectors()
-      .map((one) => one.selector)
-      .filter((selector) => !selector.includes('performance'))
+    const requiredSelectors = createDeterminismSelectors().map((one) => one.selector)
     for (const selector of [
       ...requiredSelectors,
       '**/lib/**/*.ts',

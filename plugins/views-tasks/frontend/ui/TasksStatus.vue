@@ -7,7 +7,7 @@
 import { computed, ref, watch } from 'vue'
 import { Popover } from '@numen/ui'
 import type { BackgroundTask } from '@numen/plugin-sdk'
-import { summarizeBatch, summarizeTasks } from '../lib/summary'
+import { getStatusLabel, summarizeBatch, summarizeTasks } from '../lib/summary'
 import { type ChipState } from '../model/chipDisplay'
 import { useChipDisplay } from './useChipDisplay'
 import { WORDS as words } from '../lib/words'
@@ -42,12 +42,7 @@ const summaryText = computed(() => {
   if (!chip.value.isActive) return words.idle
   return `${chip.value.done} ${words.of} ${chip.value.total}`
 })
-const label = computed(() => {
-  const failed = hasFailed.value ? `${summary.value.failedCount} ${words.failed}` : ''
-  if (!chip.value.isActive) return failed || words.noneRunning
-  const progressText = `${chip.value.done} ${words.of} ${chip.value.total} ${words.tasksDone}`
-  return failed ? `${progressText}, ${failed}` : progressText
-})
+const label = computed(() => getStatusLabel(chip.value, summary.value.failedCount))
 
 // The ring is a circle of RING_SIZE pixels; its arc is the share of the batch that is done.
 const RING_SIZE = 12

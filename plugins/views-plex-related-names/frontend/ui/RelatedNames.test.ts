@@ -41,7 +41,7 @@ const ICONS = [
 
 const wrappers: VueWrapper[] = []
 
-const show = (props: { names: readonly RelatedName[]; showArrows?: boolean }) => {
+const show = (props: { names: readonly RelatedName[]; hasArrows?: boolean }) => {
   const wrapper = mount(RelatedNames, { props, attachTo: document.body })
   wrappers.push(wrapper)
   return wrapper
@@ -61,7 +61,7 @@ afterEach(() => {
 
 describe('the names with the arrows on', () => {
   it('draws one arrow in each name, of the icon of its relation', async () => {
-    const wrapper = show({ names: NAMES, showArrows: true })
+    const wrapper = show({ names: NAMES, hasArrows: true })
 
     await vi.waitFor(
       () => expect(getButtons(wrapper).map((one) => getIconName(one.element))).toStrictEqual(ICONS),
@@ -71,7 +71,7 @@ describe('the names with the arrows on', () => {
   })
 
   it('draws the arrow before the text of the name', async () => {
-    const wrapper = show({ names: [createName('Grafting', 'jump')], showArrows: true })
+    const wrapper = show({ names: [createName('Grafting', 'jump')], hasArrows: true })
 
     await vi.waitFor(() => expect(wrapper.find('button svg').exists()).toBe(true), {
       timeout: ICON_TIMEOUT_MS,
@@ -83,7 +83,7 @@ describe('the names with the arrows on', () => {
   })
 
   it('hides the arrow from assistive technology and keeps the label of the name', async () => {
-    const wrapper = show({ names: [createName('Grafting', 'jump')], showArrows: true })
+    const wrapper = show({ names: [createName('Grafting', 'jump')], hasArrows: true })
 
     await vi.waitFor(() => expect(wrapper.find('button svg').exists()).toBe(true), {
       timeout: ICON_TIMEOUT_MS,
@@ -94,7 +94,7 @@ describe('the names with the arrows on', () => {
   })
 
   it('chooses the path of a name that is clicked', async () => {
-    const wrapper = show({ names: NAMES, showArrows: true })
+    const wrapper = show({ names: NAMES, hasArrows: true })
 
     await getButtons(wrapper)[2]?.trigger('click')
 
@@ -104,7 +104,7 @@ describe('the names with the arrows on', () => {
 
 describe('the names with the arrows off', () => {
   it('draws no arrow', async () => {
-    const wrapper = show({ names: NAMES, showArrows: false })
+    const wrapper = show({ names: NAMES, hasArrows: false })
     await new Promise((resolve) => setTimeout(resolve, 200))
 
     expect(wrapper.findAll('svg')).toHaveLength(0)
@@ -114,7 +114,7 @@ describe('the names with the arrows off', () => {
   })
 
   it('keeps the label of each name', () => {
-    const wrapper = show({ names: NAMES, showArrows: false })
+    const wrapper = show({ names: NAMES, hasArrows: false })
 
     expect(getButtons(wrapper).map((one) => one.attributes('aria-label'))).toStrictEqual(
       NAMES.map((one) => one.label),
@@ -122,7 +122,7 @@ describe('the names with the arrows off', () => {
   })
 
   it('chooses the path of a name that is clicked', async () => {
-    const wrapper = show({ names: NAMES, showArrows: false })
+    const wrapper = show({ names: NAMES, hasArrows: false })
 
     await getButtons(wrapper)[0]?.trigger('click')
 

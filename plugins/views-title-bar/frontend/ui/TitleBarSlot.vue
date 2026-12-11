@@ -4,7 +4,7 @@
  * that open them, its views in their places and its separators as gaps, each out of the area that
  * drags the window.
  */
-import type { Component } from 'vue'
+import { computed, type Component } from 'vue'
 import type { SlotCommand } from '@numen/plugin-sdk'
 import { Tooltip, useTooltip } from '@numen/ui'
 import { formatShortcut } from '../lib/shortcut'
@@ -32,6 +32,7 @@ const isDrawn = useIsDrawn(
   () => props.getKey,
   () => props.hidden,
 )
+const drawnEntries = computed(() => props.entries.filter((entry) => isDrawn(entry)))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onRunCommand(
@@ -52,69 +53,67 @@ function getTooltip(entry: SlotCommand): string {
 
 <template>
   <div class="title-bar__slot" :data-title-bar-slot="name">
-    <template v-for="entry in entries" :key="getKey(entry)">
-      <template v-if="isDrawn(entry)">
-        <span
-          v-if="entry.kind === 'separator'"
-          class="title-bar__gap"
-          data-title-bar-gap
-          :data-title-bar-entry="getKey(entry)"
-          aria-hidden="true"
-          style="--wails-draggable: no-drag"
-        />
-        <TitleBarMenuButton
-          v-else-if="entry.kind === 'command' && entry.hasItems"
-          :entries="[entry]"
-          :label="entry.title"
-          :icon="entry.icon"
-          :tooltip="getTooltip(entry)"
-          is-item-list
-          :list-items="listItems"
-          :report-error="reportError"
-          :data-title-bar-entry="getKey(entry)"
-          :data-title-bar-command="entry.command"
-          @run-command="onRunCommand"
-        />
-        <button
-          v-else-if="entry.kind === 'command'"
-          type="button"
-          class="title-bar__button"
-          :class="{ 'title-bar__button--text': entry.icon === undefined }"
-          :data-title-bar-entry="getKey(entry)"
-          :data-title-bar-command="entry.command"
-          data-title-bar-focusable
-          :aria-label="entry.title"
-          style="--wails-draggable: no-drag"
-          @mouseenter="tip.open($event, getTooltip(entry))"
-          @mouseleave="tip.close"
-          @focus="tip.open($event, getTooltip(entry))"
-          @blur="tip.close"
-          @click="onRunCommand(entry.command, undefined, entry.values)"
-        >
-          <component :is="entry.icon as Component" v-if="entry.icon !== undefined" :size="16" />
-          <template v-else>{{ entry.title }}</template>
-        </button>
-        <TitleBarMenuButton
-          v-else-if="entry.kind === 'submenu'"
-          :entries="entry.entries"
-          :label="entry.title"
-          :icon="entry.icon"
-          :data-title-bar-entry="getKey(entry)"
-          :data-title-bar-submenu="entry.submenu"
-          :list-items="listItems"
-          :report-error="reportError"
-          @run-command="onRunCommand"
-        />
-        <div
-          v-else
-          class="title-bar__view"
-          :data-title-bar-entry="getKey(entry)"
-          :data-title-bar-view="entry.key"
-          style="--wails-draggable: no-drag"
-        >
-          <component :is="entry.component as Component" />
-        </div>
-      </template>
+    <template v-for="entry in drawnEntries" :key="getKey(entry)">
+      <span
+        v-if="entry.kind === 'separator'"
+        class="title-bar__gap"
+        data-title-bar-gap
+        :data-title-bar-entry="getKey(entry)"
+        aria-hidden="true"
+        style="--wails-draggable: no-drag"
+      />
+      <TitleBarMenuButton
+        v-else-if="entry.kind === 'command' && entry.hasItems"
+        :entries="[entry]"
+        :label="entry.title"
+        :icon="entry.icon"
+        :tooltip="getTooltip(entry)"
+        is-item-list
+        :list-items="listItems"
+        :report-error="reportError"
+        :data-title-bar-entry="getKey(entry)"
+        :data-title-bar-command="entry.command"
+        @run-command="onRunCommand"
+      />
+      <button
+        v-else-if="entry.kind === 'command'"
+        type="button"
+        class="title-bar__button"
+        :class="{ 'title-bar__button--text': entry.icon === undefined }"
+        :data-title-bar-entry="getKey(entry)"
+        :data-title-bar-command="entry.command"
+        data-title-bar-focusable
+        :aria-label="entry.title"
+        style="--wails-draggable: no-drag"
+        @mouseenter="tip.open($event, getTooltip(entry))"
+        @mouseleave="tip.close"
+        @focus="tip.open($event, getTooltip(entry))"
+        @blur="tip.close"
+        @click="onRunCommand(entry.command, undefined, entry.values)"
+      >
+        <component :is="entry.icon as Component" v-if="entry.icon !== undefined" :size="16" />
+        <template v-else>{{ entry.title }}</template>
+      </button>
+      <TitleBarMenuButton
+        v-else-if="entry.kind === 'submenu'"
+        :entries="entry.entries"
+        :label="entry.title"
+        :icon="entry.icon"
+        :data-title-bar-entry="getKey(entry)"
+        :data-title-bar-submenu="entry.submenu"
+        :list-items="listItems"
+        :report-error="reportError"
+        @run-command="onRunCommand"
+      />
+      <div
+        v-else
+        class="title-bar__view"
+        :data-title-bar-entry="getKey(entry)"
+        :data-title-bar-view="entry.key"
+        style="--wails-draggable: no-drag"
+      >
+        <component :is="entry.component as Component" />
+      </div>
     </template>
     <Teleport to="body">
       <Tooltip v-if="tip.at.value && tip.text.value" :id="tip.id" :at="tip.at.value">

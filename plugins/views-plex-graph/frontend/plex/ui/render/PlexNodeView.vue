@@ -9,8 +9,9 @@ import { measureRect } from '@numen/ui'
  * where it is in the document. The views of the slot across the node are drawn in the layer above
  * that; a pointer on them is a pointer on the node.
  */
-import { computed, inject, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import PlexNodeFace from './PlexNodeFace.vue'
+import PlexNodeLifted from './PlexNodeLifted.vue'
 import PlexNodeOverlay from './PlexNodeOverlay.vue'
 import { LIFT_LAYER, NODE_SIZES, OVER_LAYER } from './layer'
 import type { PlexDrawnSlots, PlexNodeEvents, PlexNodeProps } from './props'
@@ -30,7 +31,7 @@ const props = withDefaults(defineProps<PlexNodeProps>(), {
   gestureRole: 'open',
   expanded: null,
   behavior: () => DEFAULT_BEHAVIOR,
-  showPills: true,
+  hasPills: true,
   restHeight: 0,
   viewportWidth: undefined,
   overlay: () => [],
@@ -48,7 +49,7 @@ defineExpose({ focus: () => group.value?.focus() })
 
 /* --------------------------------- State ---------------------------------- */
 const group = useTemplateRef<SVGGElement>('group')
-const lifted = useTemplateRef<SVGGElement>('lifted')
+const lifted = shallowRef<SVGGElement | null>(null)
 const over = useTemplateRef<SVGGElement>('over')
 const layer = inject(LIFT_LAYER, null)
 const overLayer = inject(OVER_LAYER, null)
@@ -82,7 +83,7 @@ const { open, box, handle } = useOpenBox({
   getExpanded: () => expanded.value,
   on: () => openPosition.value,
   delay: () => props.behavior.expansionDelay,
-  hasPill: () => props.showPills,
+  hasPill: () => props.hasPills,
   viewportWidth: () => props.viewportWidth,
   clock: props.behavior.clock,
 })
@@ -166,29 +167,20 @@ function getMiddle(): Position | null {
 
     <!-- Open, the parts are drawn over the other notes from the layer the whole drawing keeps for them. -->
     <Teleport v-if="isLifted" :to="liftTarget">
-      <g
-        ref="lifted"
-        class="plex__lifted"
-        :data-node="node.id"
-        :style="hue"
-        :transform="`translate(${node.x} ${node.y})`"
-        :opacity="node.opacity"
-        aria-hidden="true"
-        :class="nodeClasses"
-        @keydown="onLiftKeyDown"
-        v-on="events"
+      <PlexNodeLifted
+        v-slot="{ node: drawn }"
+        :node="node"
+        :hue="hue"
+        :node-classes="nodeClasses"
+        :face="face"
+        :events="events"
+        @reach="(pointer) => emit('reach', pointer)"
+        @ask="emit('ask')"
+        @lift-keydown="onLiftKeyDown"
+        @lifted-change="(el) => (lifted = el)"
       >
-        <PlexNodeFace
-          v-bind="face"
-          is-lifted
-          @reach="(pointer) => emit('reach', pointer)"
-          @ask="emit('ask')"
-        >
-          <template v-if="$slots.icon" #icon="{ node: drawn }">
-            <slot name="icon" :node="drawn" />
-          </template>
-        </PlexNodeFace>
-      </g>
+        <slot name="icon" :node="drawn" />
+      </PlexNodeLifted>
     </Teleport>
 
     <!-- Across the whole of the node, over the neighbors; what a pointer does there is done to this node. -->

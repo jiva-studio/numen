@@ -9,9 +9,8 @@ import { Button, ConfirmDialog, EmptyBlock, IslandCard, type MenuItem } from '@n
 import type { DeviceRow, GivenRow, SharesView } from '../model/shares'
 import { SHARING_WORDS } from '../lib/sharingWords'
 import { WORDS } from '../../words'
-import ShareRowMenu from './ShareRowMenu.vue'
-import SyncRow from './SyncRow.vue'
-import SyncStatus from './SyncStatus.vue'
+import GivenSharesList from './GivenSharesList.vue'
+import ReceivedSharesList from './ReceivedSharesList.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ view: SharesView; openIdentity?: (() => void) | undefined }>()
@@ -71,51 +70,12 @@ function onOpenIdentity(): void {
     <template v-if="view.loadFailure === null && view.gives.length > 0">
       <h3 class="sync-card__group">{{ words.sharedByYou }}</h3>
       <p class="sync-card__lead">{{ words.sharedByYouText }}</p>
-      <ul class="sync-card__list" :aria-label="words.sharedByYou">
-        <li v-for="row in view.gives" :key="`${row.vaultId}/${row.folder}`">
-          <ul class="sync-card__list">
-            <SyncRow :name="row.folder">
-              <span class="sync-row__detail">
-                {{ row.isCreating ? words.preparingShare : words.readOnly }}
-              </span>
-              <template #actions>
-                <ShareRowMenu
-                  :label="words.rowActions(row.folder)"
-                  :items="ITEMS"
-                  @choose="onStop(row)"
-                />
-              </template>
-            </SyncRow>
-            <SyncRow v-for="device in row.devices" :key="device.fingerprint" :name="device.name">
-              <template #actions>
-                <Button variant="ghost" size="small" @click="onRemove(row, device)">
-                  {{ words.removeAccess }}
-                </Button>
-              </template>
-            </SyncRow>
-          </ul>
-          <p v-if="row.devices.length === 0" class="sync-row__detail">{{ words.noDevices }}</p>
-        </li>
-      </ul>
+      <GivenSharesList :rows="view.gives" :items="ITEMS" @stop="onStop" @remove="onRemove" />
     </template>
     <template v-if="view.loadFailure === null && view.receives.length > 0">
       <h3 class="sync-card__group">{{ words.sharedWithYou }}</h3>
       <p class="sync-card__lead">{{ words.sharedWithYouText }}</p>
-      <ul class="sync-card__list" :aria-label="words.sharedWithYou">
-        <SyncRow v-for="row in view.receives" :key="row.vaultId" :name="row.name">
-          <SyncStatus :text="row.stateLabel" :tone="row.tone" />
-          <span class="sync-row__detail">
-            {{ words.readOnly }} · {{ words.fromOwner(row.ownerShort) }}
-          </span>
-          <template #actions>
-            <ShareRowMenu
-              :label="words.rowActions(row.name)"
-              :items="LEAVE_ITEMS"
-              @choose="view.askLeave(row)"
-            />
-          </template>
-        </SyncRow>
-      </ul>
+      <ReceivedSharesList :rows="view.receives" :items="LEAVE_ITEMS" @leave="view.askLeave" />
     </template>
     <ConfirmDialog
       v-if="view.pendingLeave !== null"

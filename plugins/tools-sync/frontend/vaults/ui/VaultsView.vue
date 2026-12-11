@@ -16,9 +16,8 @@ import { WORDS as words } from '../../words'
 import DeleteCloudCopyDialog from './DeleteCloudCopyDialog.vue'
 import EndSyncDialog from './EndSyncDialog.vue'
 import RemoveFilesDialog from './RemoveFilesDialog.vue'
-import RowMenu from './RowMenu.vue'
-import VaultRow from './VaultRow.vue'
 import VaultRowSkeleton from './VaultRowSkeleton.vue'
+import VaultsList from './VaultsList.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -139,46 +138,16 @@ function report(failure: unknown): void {
         :title="words.noVaultsTitle"
         :text="words.noVaultsText"
       />
-      <ul v-else class="sync-card__list">
-        <VaultRow
-          v-for="row in rows"
-          :key="row.id"
-          :name="row.name"
-          :kind="row.kind"
-          :status="row.status"
-          :qualifier="row.qualifier"
-          :facts="row.facts"
-          :is-transferring="row.isTransferring"
-          :progress="row.progress"
-        >
-          <template #actions>
-            <template v-if="row.canResolve">
-              <Button
-                variant="outline"
-                size="small"
-                @click="onAskRemove(row.id, row.pauseId, row.name)"
-              >
-                {{ words.removeFiles }}
-              </Button>
-              <Button variant="ghost" size="small" @click="onResolve(row.id, row.pauseId, 'keep')">
-                {{ words.keepFiles }}
-              </Button>
-            </template>
-            <RowMenu
-              v-if="row.isSynced"
-              :label="words.rowActions(row.name)"
-              :items="STOP_ITEMS"
-              @choose="askStop(row)"
-            />
-            <RowMenu
-              v-else
-              :label="words.rowActions(row.name)"
-              :items="CLOUD_ITEMS"
-              @choose="onChooseCloud(row, $event)"
-            />
-          </template>
-        </VaultRow>
-      </ul>
+      <VaultsList
+        v-else
+        :rows="rows"
+        :stop-items="STOP_ITEMS"
+        :cloud-items="CLOUD_ITEMS"
+        @ask-remove="onAskRemove"
+        @keep="(vaultId, pauseId) => onResolve(vaultId, pauseId, 'keep')"
+        @ask-stop="askStop"
+        @choose-cloud="onChooseCloud"
+      />
     </template>
     <EndSyncDialog
       v-if="pendingStop !== null"

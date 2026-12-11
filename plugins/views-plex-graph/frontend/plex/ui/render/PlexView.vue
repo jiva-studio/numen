@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, provide, useId, useTemplateRef } from 'vue'
 import PlexEdgeLayer from './PlexEdgeLayer.vue'
-import PlexNodeView from './PlexNodeView.vue'
-import PlexNodeWidgets from './PlexNodeWidgets.vue'
+import PlexNodeStack from './PlexNodeStack.vue'
 import PlexThreads from './PlexThreads.vue'
 import { LIFT_LAYER, NODE_SIZES, OVER_LAYER } from './layer'
 import { useEdgeLines } from './lines'
@@ -14,7 +13,7 @@ import {
   type PlexViewEvents,
   type PlexViewProps,
 } from './props'
-import type { GestureRole, PlacedNode } from '../../../lib/layout/node'
+import { getNextGestureRoles, type GestureRole, type PlacedNode } from '../../../lib/layout/node'
 import type { PlexWidget } from '../../model/plexWidget'
 import { DEFAULT_BEHAVIOR } from '../../model/behavior'
 import { WORDS as words } from '../../../words'
@@ -95,14 +94,9 @@ const sizes = useNodeSizes(() => ({
 provide(NODE_SIZES, sizes)
 
 /** Stays the same map while no role changes, so a pointer moving through a gesture does not redraw the notes. */
-const roles = computed<Map<string, GestureRole>>((previous) => {
-  const next = new Map(props.frame.nodes.map((node) => [node.id, getRole(node)]))
-  const isSame =
-    previous !== undefined &&
-    previous.size === next.size &&
-    [...next].every(([id, role]) => previous.get(id) === role)
-  return isSame ? previous : next
-})
+const roles = computed<Map<string, GestureRole>>((previous) =>
+  getNextGestureRoles(props.frame.nodes, getRole, previous),
+)
 
 /* -------------------------------- Helpers --------------------------------- */
 const getRole = (node: PlacedNode): GestureRole => {
@@ -133,7 +127,7 @@ const getRole = (node: PlacedNode): GestureRole => {
       layer="resting"
       :lines="lines"
       :is-raised="isRaised"
-      :show-edge-labels="look.showEdgeLabels"
+      :has-edge-labels="look.showEdgeLabels"
     />
 
     <g>
@@ -158,7 +152,7 @@ const getRole = (node: PlacedNode): GestureRole => {
       layer="titles"
       :lines="lines"
       :is-raised="isRaised"
-      :show-edge-labels="look.showEdgeLabels"
+      :has-edge-labels="look.showEdgeLabels"
     />
 
     <!-- Over the other lines, and under every node. -->
@@ -166,45 +160,35 @@ const getRole = (node: PlacedNode): GestureRole => {
       layer="raised"
       :lines="lines"
       :is-raised="isRaised"
-      :show-edge-labels="look.showEdgeLabels"
+      :has-edge-labels="look.showEdgeLabels"
     />
 
-    <g
+    <PlexNodeStack
       v-for="node in stacked"
       :key="node.id"
-      class="plex__stack"
-      :class="{ 'plex__stack--waiting': waitingIds.has(node.id) }"
+      :node="node"
+      :is-waiting="waitingIds.has(node.id)"
+      :gesture-role="roles.get(node.id) ?? 'closed'"
+      :behavior="behavior"
+      :has-pills="look.showPills"
+      :node-size="nodeSize"
+      :viewport="viewport"
+      :attention="attention"
+      :widgets="{
+        overlay: overlayEntries,
+        above: widgets?.above ?? NO_WIDGETS,
+        below: widgets?.below ?? NO_WIDGETS,
+        path: widgets?.getPath?.(node.id) ?? '',
+      }"
+      :hold-node="holdNode(node.id)"
+      :node-handlers="getNodeHandlers(node.id)"
+      @widgets="(side, element) => widgetReports?.setWidgets(node.id, side, element)"
+      @ready="(side, isReady) => widgetReports?.setReady(node.id, side, isReady)"
     >
-      <PlexNodeView
-        v-if="!waitingIds.has(node.id)"
-        :ref="holdNode(node.id)"
-        :node="node"
-        :gesture-role="roles.get(node.id) ?? 'closed'"
-        :behavior="behavior"
-        :show-pills="look.showPills"
-        :rest-height="nodeSize.height"
-        :viewport-width="viewport.width"
-        :attention="attention"
-        :overlay="overlayEntries"
-        :path="widgets?.getPath?.(node.id) ?? ''"
-        :viewport="viewport"
-        v-on="getNodeHandlers(node.id)"
-      >
-        <template v-if="$slots.icon" #icon><slot name="icon" :node="node" /></template>
-      </PlexNodeView>
-      <PlexNodeWidgets
-        v-for="side in ['above', 'below'] as const"
-        :key="side"
-        :node="node"
-        :side="side"
-        :entries="(side === 'above' ? widgets?.above : widgets?.below) ?? []"
-        :path="widgets?.getPath?.(node.id) ?? ''"
-        :width="nodeSize.width"
-        :clock="behavior.clock"
-        @widgets="widgetReports?.setWidgets(node.id, side, $event)"
-        @ready="widgetReports?.setReady(node.id, side, $event)"
-      />
-    </g>
+      <template v-if="$slots.icon" #icon>
+        <slot name="icon" :node="node" />
+      </template>
+    </PlexNodeStack>
 
     <!-- Over every note, so a note that is open covers its neighbors without moving in the document. -->
     <g ref="lift" class="plex__lift" />
@@ -216,7 +200,7 @@ const getRole = (node: PlacedNode): GestureRole => {
       :frame="frame"
       :viewport="viewport"
       :curvature="curvature"
-      :show-pills="look.showPills"
+      :has-pills="look.showPills"
       :wording="wording"
       :reach="reach"
     />

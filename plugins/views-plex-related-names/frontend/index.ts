@@ -40,7 +40,7 @@ function createNamesView(source: NamesSource, side: NamesSide) {
         h(RelatedNames, {
           names: names.value,
           side,
-          showArrows: source.settings.showRelationArrows.value,
+          hasArrows: source.settings.showRelationArrows.value,
           onChoose: choose,
         })
     },

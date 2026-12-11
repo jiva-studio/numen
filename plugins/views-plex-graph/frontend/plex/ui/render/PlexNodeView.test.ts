@@ -272,7 +272,7 @@ describe('the handle against the box it is drawn at', () => {
     'starts at the right edge of a box %i wide with no pill',
     async (width) => {
       const node = await hover(
-        mount(PlexNodeView, { props: { node: createNode({ width }), showPills: false } }),
+        mount(PlexNodeView, { props: { node: createNode({ width }), hasPills: false } }),
       )
 
       expect(getCentre(node) - HANDLE_RADIUS).toBe(getRightEdge(node, '.plex__area'))
@@ -353,7 +353,7 @@ describe('a box with more of its title to show', () => {
     expanded: ExpandedBox | null = EXPANDED_BOX,
     overrides: Partial<PlacedNode> = {},
     gestureRole: GestureRole = 'open',
-    showPills = true,
+    hasPills = true,
   ) => {
     vi.useFakeTimers()
     const world = stubClock()
@@ -363,7 +363,7 @@ describe('a box with more of its title to show', () => {
         expanded,
         behavior: { ...DEFAULT_BEHAVIOR, expansionDelay: WAIT, clock: world.clock },
         gestureRole,
-        showPills,
+        hasPills,
       },
     })
     return { node, world }
@@ -527,7 +527,7 @@ describe('a node with Pill background off', () => {
   ]
 
   const mountBare = (overrides: Partial<PlacedNode> = {}, props: Record<string, unknown> = {}) =>
-    mount(PlexNodeView, { props: { node: createNode(overrides), showPills: false, ...props } })
+    mount(PlexNodeView, { props: { node: createNode(overrides), hasPills: false, ...props } })
 
   it('draws no pill, the focus included', () => {
     for (const relation of RELATIONS) {
@@ -584,7 +584,7 @@ describe('a node with Pill background off', () => {
 
 describe('a node with Pill background on', () => {
   it('draws its pill and no dot, as it does when nothing is set', () => {
-    for (const props of [{ showPills: true }, {}]) {
+    for (const props of [{ hasPills: true }, {}]) {
       const node = mount(PlexNodeView, { props: { node: createNode(), ...props } })
       expect(node.find('.plex__box').exists()).toBe(true)
       expect(node.find('.plex__dot').exists()).toBe(false)

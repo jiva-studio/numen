@@ -96,7 +96,6 @@ function onCancelDelete(): void {
   />
   <slot
     v-if="isConfirmingDelete"
-    name="delete-dialog"
     :role="role"
     :on-confirm="onConfirmDelete"
     :on-cancel="onCancelDelete"

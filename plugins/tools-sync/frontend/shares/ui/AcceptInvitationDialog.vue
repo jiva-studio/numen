@@ -5,6 +5,7 @@
  */
 import { computed } from 'vue'
 import { Button, Dialog, Spinner } from '@numen/ui'
+import { getAcceptanceEndText } from '../lib/acceptanceEnd'
 import { getCodeText } from '../lib/code'
 import { getShortFingerprint } from '../lib/fingerprint'
 import type { AcceptanceView } from '../model/acceptance'
@@ -21,22 +22,7 @@ const isWaiting = computed(
   () => props.view.phase === 'connecting' || props.view.phase === 'waiting',
 )
 const canAccept = computed(() => isLink.value && props.view.preview !== undefined)
-const endText = computed(() => {
-  switch (props.view.phase) {
-    case 'received':
-      return words.receivedDone
-    case 'declined':
-      return words.declinedText
-    case 'used':
-      return words.usedText
-    case 'expired':
-      return words.expiredText
-    case 'failed':
-      return props.view.reason === '' ? words.failedText : props.view.reason
-    default:
-      return ''
-  }
-})
+const endText = computed(() => getAcceptanceEndText(props.view.phase, props.view.reason))
 const problem = computed(() => props.view.error || props.view.previewError)
 
 /* -------------------------------- Handlers -------------------------------- */

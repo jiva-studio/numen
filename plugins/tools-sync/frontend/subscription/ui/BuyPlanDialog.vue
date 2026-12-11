@@ -8,20 +8,19 @@
  * dialog changes the plan: the tile of the current plan is marked and cannot be picked, and Change plan emits the pick.
  */
 import { computed } from 'vue'
-import { Check } from '@lucide/vue'
 import { Button, Dialog } from '@numen/ui'
 import {
-  getBilledText,
   getOfferLine,
   getShownOffers,
   hasBothPeriods,
   RECOMMENDED_PICK,
-  RECOMMENDED_SIZE,
   type BillingPeriod,
   type PlanOffer,
   type PlanPick,
 } from '../lib/subscriptionView'
 import { WORDS as words } from '../../words'
+import PlanIncludedList from './PlanIncludedList.vue'
+import PlanTile from './PlanTile.vue'
 
 const props = defineProps<{
   offers: readonly PlanOffer[]
@@ -89,47 +88,18 @@ function onBuy(): void {
     <p v-if="offers.length === 0 && hasProblem" role="alert" class="plan-note">{{ problem }}</p>
     <p v-else-if="offers.length === 0" role="status" class="plan-note">{{ words.plansLoading }}</p>
     <div class="plan-tiles" role="radiogroup" :aria-label="words.storageRow">
-      <button
+      <PlanTile
         v-for="offer in shown"
         :key="offer.id"
-        type="button"
-        role="radio"
-        class="plan-tile"
-        :aria-checked="offer.size === pickedSize && !isCurrent(offer)"
-        :aria-label="offer.size"
-        :disabled="isCurrent(offer)"
-        @click="pickedSize = offer.size"
-      >
-        <span v-if="isCurrent(offer)" class="plan-tile__mark">{{ words.currentPlan }}</span>
-        <span
-          v-else-if="currentId === undefined && offer.size === RECOMMENDED_SIZE"
-          class="plan-tile__mark"
-        >
-          {{ words.recommended }}
-        </span>
-        <span class="plan-tile__size">{{ offer.size }}</span>
-        <ul class="plan-tile__fits">
-          <li v-for="line in words.planFits[offer.size] ?? []" :key="line">{{ line }}</li>
-        </ul>
-        <span class="plan-tile__cost">
-          <span class="plan-tile__price">
-            {{ offer.price }}&nbsp;
-            <small>{{ words.perMonth }}</small>
-          </span>
-          <span class="plan-tile__billed">{{ getBilledText(offer) || words.billedMonthly }}</span>
-        </span>
-      </button>
+        :offer="offer"
+        :is-picked="offer.size === pickedSize && !isCurrent(offer)"
+        :is-current="isCurrent(offer)"
+        :is-recommended-allowed="currentId === undefined"
+        @select="pickedSize = offer.size"
+      />
     </div>
     <div class="plan-included">
-      <ul class="plan-included__list">
-        <li v-for="item in words.planIncludes" :key="item.title" class="plan-included__item">
-          <Check :size="14" class="plan-included__check" aria-hidden="true" />
-          <span class="plan-included__body">
-            <span class="plan-included__name">{{ item.title }}</span>
-            <span class="plan-included__text">{{ item.text }}</span>
-          </span>
-        </li>
-      </ul>
+      <PlanIncludedList />
     </div>
     <template #actions>
       <span class="plan-summary">{{ picked === undefined ? '' : getOfferLine(picked) }}</span>

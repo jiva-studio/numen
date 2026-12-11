@@ -2,6 +2,7 @@
  * What the summary of the background tasks shows, and the order of the list.
  */
 import type { BackgroundTask } from '@numen/plugin-sdk'
+import { WORDS as words } from './words'
 
 /** The counts the summary shows. */
 export interface TaskSummary {
@@ -65,4 +66,27 @@ export function summarizeBatch(
   ).length
   const partial = active.reduce((sum, task) => sum + (getProgress(task) ?? 0) / 100, 0)
   return { total, done: finishedCount, fraction: Math.min(1, (finishedCount + partial) / total) }
+}
+
+/** Formats the secondary detail line of a background task row. */
+export function getTaskSubtext(
+  task: BackgroundTask,
+  isInLabel: boolean,
+  isTaskFailed: boolean,
+  previousAbout: string | undefined,
+): string | undefined {
+  if (isInLabel) return task.about
+  if (isTaskFailed) return task.error || task.about
+  return task.about || previousAbout
+}
+
+/** Formats the accessible status label of the background tasks chip. */
+export function getStatusLabel(
+  state: { readonly isActive: boolean; readonly done: number; readonly total: number },
+  failedCount: number,
+): string {
+  const failed = failedCount > 0 ? `${failedCount} ${words.failed}` : ''
+  if (!state.isActive) return failed || words.noneRunning
+  const progressText = `${state.done} ${words.of} ${state.total} ${words.tasksDone}`
+  return failed ? `${progressText}, ${failed}` : progressText
 }

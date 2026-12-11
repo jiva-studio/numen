@@ -124,8 +124,8 @@ function onOpen(url: string) {
       :model-value="docContent"
       is-live
       :is-readonly="isReadOnly || state?.isReadOnly?.value === true || isLoading"
-      :soft-wrap="editorPreferences.softWrap"
-      :line-numbers="editorPreferences.lineNumbers"
+      :is-soft-wrap="editorPreferences.softWrap"
+      :has-line-numbers="editorPreferences.lineNumbers"
       :tab-size="tabSize"
       v-bind="editorExtensions ? { extensions: editorExtensions } : {}"
       class="markdown-note-editor__pane note__text"

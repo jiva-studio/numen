@@ -123,6 +123,13 @@ describe("the mock of the subject slice rule", () => {
       "vi.spyOn(windowTabs.groups, 'closeTabsOfPlugin')",
     ].join("\n");
     assert.deepEqual(findMockReports(passing, file), []);
+
+    const recursive = [
+      "function build(depth) { if (depth > 0) return build(depth - 1); return { run() {} } }",
+      "const stub = build(1)",
+      "vi.spyOn(stub, 'run')",
+    ].join("\n");
+    assert.deepEqual(findMockReports(recursive, file), []);
   });
 });
 

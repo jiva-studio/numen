@@ -13,7 +13,7 @@ const props = defineProps<{
   lines: readonly EdgeLine[]
   isRaised: (line: EdgeLine) => boolean
   layer: 'resting' | 'titles' | 'raised'
-  showEdgeLabels: boolean
+  hasEdgeLabels: boolean
 }>()
 
 const { raised, resting } = useLayerLines(() => props)
@@ -31,7 +31,7 @@ const { raised, resting } = useLayerLines(() => props)
   <g v-else-if="raised.length" class="plex__raised" aria-hidden="true">
     <template v-for="line in raised" :key="line.key">
       <PlexEdgeLine :line="line" is-raised />
-      <PlexEdgeTitle v-if="showEdgeLabels" :line="line" is-raised />
+      <PlexEdgeTitle v-if="hasEdgeLabels" :line="line" is-raised />
     </template>
   </g>
 </template>

@@ -67,7 +67,7 @@ const createWorld = (): {
   }
 }
 
-const create = (refreshMs = 10_000) => {
+const create = (refreshMs = 10_000, writeClipboard?: (text: string) => Promise<void>) => {
   const { world, invitations, shares } = createWorld()
   const close = vi.fn()
   const view = createInvitationView({
@@ -77,6 +77,7 @@ const create = (refreshMs = 10_000) => {
     close,
     refreshMs,
     now: () => new Date('2026-11-25T11:50:00Z'),
+    ...(writeClipboard ? { writeClipboard } : {}),
   })
   return { world, invitations, shares, view, close }
 }
@@ -339,9 +340,8 @@ describe('the dialog of a folder shared by a link', () => {
   })
 
   it('formats time left and copies the link to the clipboard', async () => {
-    const { view } = create()
     const writeText = vi.fn(() => Promise.resolve())
-    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const { view } = create(10_000, writeText)
     try {
       await view.start()
 
@@ -349,7 +349,6 @@ describe('the dialog of a folder shared by a link', () => {
       await view.copyLink()
       expect(writeText).toHaveBeenCalledWith('numen-share:abc')
     } finally {
-      vi.unstubAllGlobals()
       view.stop()
     }
   })
