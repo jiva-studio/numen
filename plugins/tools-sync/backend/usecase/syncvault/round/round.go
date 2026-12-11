@@ -179,8 +179,6 @@ func pruneRemovedFailures(ctx context.Context, r *Round, vaults []domain.Vault) 
 	return raiseRemainingFailures(ctx, r)
 }
 
-// raiseRemainingFailures raises the warnings of the vaults whose last pass failed and clears the warnings no failure
-// names. The caller holds r.mu.
 func raiseRemainingFailures(ctx context.Context, r *Round) error {
 	if len(r.failed) == 0 {
 		return r.warnings.clear(ctx)
