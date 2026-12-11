@@ -51,7 +51,7 @@ type Installation struct {
 }
 
 // NewPluginServices builds the plugin host and shared resources of a desktop window or command.
-func NewPluginServices(target string) Installation {
+func NewPluginServices(target, indexPath string) Installation {
 	dirs := plugindirs.GetDirs()
 	res := container.NewResources()
 	store := getKeyStore()
@@ -64,10 +64,10 @@ func NewPluginServices(target string) Installation {
 	management, supervision := container.NewPluginRoles(container.GetClock(res), target, dirs...)
 	registry := openPluginRegistry(management, container.GetClock(res))
 	container.OpenPluginAccount(res, management, supervision).Follow(context.Background())
-	discoverErr := container.InitializePluginRoles(GetConfig().IndexPath, res, management, supervision, reportPluginHost)
+	discoverErr := container.InitializePluginRoles(indexPath, res, management, supervision, reportPluginHost)
 	execution, preferences, endpoints := container.CreatePluginHost(management, supervision)
 	reportPluginFailure("discover plugins", discoverErr)
-	container.NewErrorLog(GetConfig(), res, "Numen could not discover its plugins")(discoverErr)
+	container.NewErrorLog(container.Config{Paths: container.Paths{IndexPath: indexPath}}, res, "Numen could not discover its plugins")(discoverErr)
 	cacheRoot, dataRoot := getStorageRoots(runtime.GOOS, os.Getenv, os.UserCacheDir, os.UserHomeDir)
 	preferences.SetStorage(cacheRoot, dataRoot)
 	res.PluginCatalog = getCatalogConfig(target, dirs, execution.Runtime.Listing.IsPluginEnabled, registry)

@@ -18,7 +18,7 @@ import (
 func TestNewPluginServices(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	services := NewPluginServices(TargetEditor)
+	services := NewPluginServices(TargetEditor, filepath.Join(t.TempDir(), "index.db"))
 	if services.Execution == nil || services.Preferences == nil || services.Endpoints == nil {
 		t.Fatal("expected configured plugin host")
 	}
@@ -29,14 +29,14 @@ func TestNewPluginServices(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("XDG_CACHE_HOME", "")
 	t.Setenv("HOME", "")
-	noHome := NewPluginServices(TargetEditor)
+	noHome := NewPluginServices(TargetEditor, "")
 	if noHome.Resources.PluginCatalog.InstallDir != "" || noHome.Resources.PluginCatalog.CacheDir != "" {
 		t.Errorf("expected empty InstallDir and CacheDir without HOME, got %+v", noHome.Resources.PluginCatalog)
 	}
 }
 
 func TestPluginServicesUseTheSystemKeychain(t *testing.T) {
-	services := NewPluginServices(TargetFlashcards)
+	services := NewPluginServices(TargetFlashcards, "")
 	if services.Resources.Stores.Keys == nil {
 		t.Error("the desktop configuration names no key store")
 	}
@@ -98,7 +98,7 @@ func TestGetConfigListsThePluginsOfTheIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	services := NewPluginServices(TargetEditor)
+	services := NewPluginServices(TargetEditor, "")
 	sources := services.Resources.PluginCatalog.Sources
 
 	if len(sources) != 2 {
@@ -231,11 +231,54 @@ func TestGetRegistryURLPrefersTheEnvironmentVariable(t *testing.T) {
 func TestTheCatalogReadsTheSecurityOfThePublicRegistry(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	services := NewPluginServices(TargetEditor)
+	services := NewPluginServices(TargetEditor, "")
 	if services.Resources.PluginCatalog.Security == nil || services.Registry == nil {
 		t.Fatal("the catalog reads no security feed")
 	}
 	if services.Resources.PluginCatalog.Security != services.Registry {
 		t.Errorf("the security feed is %T, want the public registry reader", services.Resources.PluginCatalog.Security)
+	}
+}
+
+func TestNewPluginServicesWritesLogsBesideTheGivenIndexPath(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, "cache"))
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "data"))
+	t.Setenv("AppData", filepath.Join(home, "appdata"))
+	t.Setenv("LocalAppData", filepath.Join(home, "localappdata"))
+	t.Setenv("NUMEN_DEV", "")
+
+	pluginsDir := t.TempDir()
+	brokenPlugin := filepath.Join(pluginsDir, "broken")
+	if err := os.MkdirAll(brokenPlugin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(brokenPlugin, "manifest.json"), []byte("{invalid"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("NUMEN_PLUGINS_PATH", pluginsDir)
+
+	customDir := t.TempDir()
+	customIndex := filepath.Join(customDir, "index.db")
+
+	_ = NewPluginServices(TargetEditor, customIndex)
+
+	customLogs, err := filepath.Glob(filepath.Join(customDir, "logs", "numen-*.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(customLogs) != 1 {
+		t.Fatalf("custom log files = %v, want 1 in %s", customLogs, filepath.Join(customDir, "logs"))
+	}
+
+	defaultIndex := GetConfig().IndexPath
+	defaultLogs, err := filepath.Glob(filepath.Join(filepath.Dir(defaultIndex), "logs", "numen-*.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(defaultLogs) != 0 {
+		t.Errorf("default log files = %v, want none", defaultLogs)
 	}
 }
