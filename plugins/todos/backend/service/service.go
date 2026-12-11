@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -97,13 +98,21 @@ func convertError(action string, err error) error {
 	return fmt.Errorf("%s: %w", action, err)
 }
 
-func getClosedContext(s *server.Server) context.Context {
-	ctx, stop := context.WithCancel(context.Background())
+func startBackgroundIndex(ctx context.Context, stop context.CancelFunc, s *server.Server, keeper *persist.Keeper, scanner *scan.Scanner, log ports.Log) {
+	s.AddCloser(func() error {
+		flushCtx, cancelFlush := context.WithTimeout(context.WithoutCancel(ctx), flushTimeout)
+		defer cancelFlush()
+		return keeper.Flush(flushCtx)
+	})
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		startIndex(ctx, keeper, scanner, log)
+	})
 	s.AddCloser(func() error {
 		stop()
+		wg.Wait()
 		return nil
 	})
-	return ctx
 }
 
 func setTaskDone(done *complete.SetTaskDone) func(context.Context, api.SetTaskDoneRequest) (api.SetTaskDoneResponse, error) {
@@ -196,18 +205,15 @@ func Mount(s *server.Server) error {
 	getToday := getday.New(clock.System{})
 	listed := complete.NewSetListedTaskDone(editor, done, getToday)
 	vaults := NewVaults(vault.GetVaultID, tasks.query, tasktools.Scope{Tasks: tasks.query, Editor: editor, Completer: listed})
-	ctx := getClosedContext(s)
+	ctx, stop := context.WithCancel(context.Background())
 	if err := mount(ctx, s, tasks, done, log); err != nil {
+		stop()
 		return err
 	}
 	if err := mountAgentSurface(s, vaults, getToday); err != nil {
+		stop()
 		return err
 	}
-	s.AddCloser(func() error {
-		flushCtx, stop := context.WithTimeout(context.Background(), flushTimeout)
-		defer stop()
-		return keeper.Flush(flushCtx)
-	})
-	go startIndex(ctx, keeper, scanner, log)
+	startBackgroundIndex(ctx, stop, s, keeper, scanner, log)
 	return nil
 }

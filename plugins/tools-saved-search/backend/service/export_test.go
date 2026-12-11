@@ -12,7 +12,7 @@ func NewAppOver(hosts Hosts, current *settings.Store, clk interface {
 	ports.Clock
 	ports.Timer
 }) *App {
-	app := &App{open: func() (Hosts, error) { return hosts, nil }, settings: current, clock: clk, timer: clk, parts: nil}
+	app := newApp(func() (Hosts, error) { return hosts, nil }, current, clk, clk)
 	app.parts = app.newParts(hosts)
 	return app
 }

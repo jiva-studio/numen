@@ -5,6 +5,7 @@ package service
 
 import (
 	"context"
+	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
@@ -35,6 +36,9 @@ type App struct {
 	clock    ports.Clock
 	timer    ports.Timer
 	parts    *parts
+	mu       sync.Mutex
+	isClosed bool
+	cancels  []context.CancelFunc
 }
 
 // parts are what the hosts are worked through, built once.
@@ -46,10 +50,23 @@ type parts struct {
 	notes       *savedsearch.UseCase
 }
 
+func newApp(open func() (Hosts, error), current *settings.Store, clk ports.Clock, timer ports.Timer) *App {
+	return &App{
+		open:     open,
+		settings: current,
+		clock:    clk,
+		timer:    timer,
+		parts:    nil,
+		mu:       sync.Mutex{},
+		isClosed: false,
+		cancels:  nil,
+	}
+}
+
 // NewApp returns the backend that connects to the host the process was launched for when it is mounted;
 // the server mounts it before it serves a call or an event.
 func NewApp() *App {
-	return &App{open: openFromEnv, settings: settings.NewStore(), clock: clock.System{}, timer: clock.System{}, parts: nil}
+	return newApp(openFromEnv, settings.NewStore(), clock.System{}, clock.System{})
 }
 
 // Mount registers the tools, the settings and the service of the tab on the server.
@@ -58,6 +75,10 @@ func (a *App) Mount(s *server.Server) error {
 	if err != nil {
 		return err
 	}
+	s.AddCloser(func() error {
+		a.closeRuns(built)
+		return nil
+	})
 	registry, err := a.newRegistry(built)
 	if err != nil {
 		return err
@@ -102,15 +123,38 @@ func (a *App) HandleEvent(ctx context.Context, event string) error {
 	if err := built.batch.MarkStale(ctx, vault); err != nil {
 		return err
 	}
-	built.batch.StartRunDue(context.WithoutCancel(ctx), vault)
+	a.startRunDue(ctx, built, vault)
 	return nil
 }
 
 func (a *App) updateSettings(ctx context.Context, built *parts, values map[string]string) {
 	a.settings.Update(values)
 	for _, vault := range built.batch.ListVaults() {
-		built.batch.StartRunDue(context.WithoutCancel(ctx), vault)
+		a.startRunDue(ctx, built, vault)
 	}
+}
+
+func (a *App) startRunDue(ctx context.Context, built *parts, vault domain.VaultID) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.isClosed {
+		return
+	}
+	runCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	a.cancels = append(a.cancels, cancel)
+	built.batch.StartRunDue(runCtx, vault)
+}
+
+func (a *App) closeRuns(built *parts) {
+	a.mu.Lock()
+	a.isClosed = true
+	cancels := a.cancels
+	a.cancels = nil
+	a.mu.Unlock()
+	for _, cancel := range cancels {
+		cancel()
+	}
+	built.interactive.Wait()
 }
 
 func (a *App) getParts() (*parts, error) {

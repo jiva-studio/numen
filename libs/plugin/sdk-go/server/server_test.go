@@ -12,6 +12,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -832,5 +833,41 @@ func TestServerListenServeAndHelpers(t *testing.T) {
 	<-sStepEOF.process.WatchStdin()
 	if stepReader.step != 2 {
 		t.Fatalf("watchStdin step = %d, want 2", stepReader.step)
+	}
+}
+
+func TestRunClosesAndJoinsCloserErrorOnFailedMount(t *testing.T) {
+	mountErr := errors.New("mount failed")
+	closeErr := errors.New("close failed")
+	var errOut bytes.Buffer
+	var isStopped atomic.Bool
+
+	code := run(&errOut, func(s *Server) error {
+		ctx, cancel := context.WithCancel(t.Context())
+		started := make(chan struct{})
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			close(started)
+			<-ctx.Done()
+			isStopped.Store(true)
+		})
+		s.AddCloser(func() error {
+			cancel()
+			wg.Wait()
+			return closeErr
+		})
+		<-started
+		return mountErr
+	}, withPort(0), withToken("tok"))
+
+	if code != 1 {
+		t.Fatalf("run exit code = %d, want 1", code)
+	}
+	if !isStopped.Load() {
+		t.Fatal("background work was still running when run returned")
+	}
+	output := errOut.String()
+	if !strings.Contains(output, mountErr.Error()) || !strings.Contains(output, closeErr.Error()) {
+		t.Fatalf("errOut = %q, want both %q and %q", output, mountErr, closeErr)
 	}
 }

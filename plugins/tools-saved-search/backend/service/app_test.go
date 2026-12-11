@@ -79,24 +79,47 @@ func getBrokenAnswer() host.SearchState {
 // failingSearch is the search of the core, failing every read while failure is set.
 type failingSearch struct {
 	*searchtest.Searches
-	mu      sync.Mutex
-	failure error
+	mu             sync.Mutex
+	failure        error
+	onGetSearch    func()
+	onRemoveSearch func()
 }
 
 func (f *failingSearch) GetSearch(ctx context.Context, id string, read host.SearchRead) (host.SearchState, error) {
 	f.mu.Lock()
 	failure := f.failure
+	onGet := f.onGetSearch
 	f.mu.Unlock()
+	if onGet != nil {
+		onGet()
+	}
 	if failure != nil {
 		return host.SearchState{}, failure
 	}
 	return f.Searches.GetSearch(ctx, id, read)
 }
 
+func (f *failingSearch) DeleteSearch(ctx context.Context, id string) error {
+	f.mu.Lock()
+	onRemove := f.onRemoveSearch
+	f.mu.Unlock()
+	if onRemove != nil {
+		onRemove()
+	}
+	return f.Searches.DeleteSearch(ctx, id)
+}
+
 func (f *failingSearch) setFailure(failure error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.failure = failure
+}
+
+func (f *failingSearch) setHooks(onGet, onRemove func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.onGetSearch = onGet
+	f.onRemoveSearch = onRemove
 }
 
 // fixture is the plugin over a host that shows a vault of tides and storms and a core that answers the
@@ -331,4 +354,24 @@ func (f *fixture) configure(t *testing.T, values map[string]string) {
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("Configure = %d", response.StatusCode)
 	}
+}
+
+func (f *fixture) shutdown(ctx context.Context) error {
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, f.web.URL+"/numen.v1.PluginLifecycleService/Shutdown", strings.NewReader("{}"))
+	if err != nil {
+		return err
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Authorization", "Bearer "+token)
+	response, err := f.web.Client().Do(request)
+	if err != nil {
+		return err
+	}
+	if err := response.Body.Close(); err != nil {
+		return err
+	}
+	if response.StatusCode != http.StatusOK {
+		return fmt.Errorf("Shutdown = %d", response.StatusCode)
+	}
+	return nil
 }
