@@ -199,7 +199,7 @@ describe('useSubscription license key', () => {
       asFailure({
         error: 'tooManyAttempts',
         message:
-          'The key cannot be linked now. Try again in 10 minutes. To ask us to clear the limit, write to support@numen.md with the Creem order number or the email address used at checkout.',
+          'The key cannot be linked now. Try again in 10 minutes. To ask us to clear the limit, write to support@numen.md with the Paddle transaction ID or the email address used at checkout.',
       }),
     )
   })
@@ -261,7 +261,7 @@ describe('useSubscription license key text', () => {
     expect(
       await submit({ subscription: none, refusal: 'tooManyAttempts', retryAfterSeconds: 600 }),
     ).toBe(
-      'The key cannot be linked now. Try again in 10 minutes. To ask us to clear the limit, write to support@numen.md with the Creem order number or the email address used at checkout.',
+      'The key cannot be linked now. Try again in 10 minutes. To ask us to clear the limit, write to support@numen.md with the Paddle transaction ID or the email address used at checkout.',
     )
     expect(await submit({ subscription: none, refusal: 'noSuchKey' })).toContain(
       'a minute to arrive',

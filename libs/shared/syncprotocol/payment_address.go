@@ -12,9 +12,10 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/netaddr"
 )
 
-// PaymentProviderDomain is the domain of the payment provider; a payment page is served from it or from a
-// subdomain of it.
-const PaymentProviderDomain = "creem.io"
+// PaymentProviderDomain is the domain of the payment provider; its customer portal is served from a subdomain of it,
+// customer-portal.paddle.com or sandbox-customer-portal.paddle.com. The checkout opens on the default payment link,
+// which is on the family of the sync server.
+const PaymentProviderDomain = "paddle.com"
 
 var errPaymentAddress = errors.New("the sync server sent a payment address that Numen does not open")
 
