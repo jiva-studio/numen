@@ -12,10 +12,6 @@ on:
       smoke:
         type: boolean
         default: false
-      artifact-name:
-        description: existing desktop build artifact in the same run
-        type: string
-        default: ''
     outputs:
       desktop:
         value: ${{ jobs.build.outputs.desktop }}
@@ -52,7 +48,7 @@ jobs:
       acceptance: ${{ steps.plan.outputs.acceptance }}
       paths: ${{ steps.plan.outputs.paths }}
       matrix: ${{ steps.plan.outputs.matrix }}
-      artifact-name: ${{ inputs.artifact-name || steps.key.outputs.artifact-name }}
+      artifact-name: ${{ steps.key.outputs.artifact-name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -89,7 +85,7 @@ jobs:
           fi
 
       - id: key
-        if: steps.plan.outputs.build == 'true' && !inputs.artifact-name
+        if: steps.plan.outputs.build == 'true'
         env:
           FLASHCARDS: ${{ steps.plan.outputs.flashcards }}
           ACCEPTANCE: ${{ steps.plan.outputs.acceptance }}
@@ -111,7 +107,7 @@ jobs:
           } | tee -a "$GITHUB_OUTPUT"
 
       - name: Restore the build archive
-        if: steps.plan.outputs.build == 'true' && !inputs.artifact-name
+        if: steps.plan.outputs.build == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/e2e-build.tar
@@ -119,7 +115,7 @@ jobs:
           restore-keys: ${{ steps.key.outputs.restore-keys }}
 
       - id: need
-        if: steps.plan.outputs.build == 'true' && !inputs.artifact-name
+        if: steps.plan.outputs.build == 'true'
         run: |
           if [ ! -s "$RUNNER_TEMP/e2e-build.tar" ]; then echo "build=true" >> "$GITHUB_OUTPUT"; fi
 
@@ -203,7 +199,7 @@ jobs:
           key: ${{ steps.key.outputs.key }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.plan.outputs.build == 'true' && !inputs.artifact-name
+        if: steps.plan.outputs.build == 'true'
         with:
           name: ${{ steps.key.outputs.artifact-name }}
           path: ${{ runner.temp }}/e2e-build.tar

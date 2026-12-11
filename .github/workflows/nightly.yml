@@ -74,19 +74,44 @@ jobs:
   tests:
     name: Tests
     needs: [changes]
-    if: ${{ needs.changes.outputs.changed == 'true' }}
+    if: ${{ needs.changes.outputs.changed == 'true' && contains(inputs.environments || (github.event_name == 'schedule' && 'linux live' || 'linux'), 'linux') }}
     uses: ./.github/workflows/reports.yml
     with:
-      environments: ${{ inputs.environments || (github.event_name == 'schedule' && 'linux live' || 'linux') }}
       engines: ${{ inputs.engines || 'chromium webkit' }}
       specs: ${{ inputs.specs || github.event_name == 'schedule' }}
       features: ${{ inputs.features }}
-      publish: true
+      skip-report: true
+      publish: false
     secrets: inherit
     permissions:
       contents: read
       actions: write
       packages: read
+      pages: write
+      id-token: write
+
+  live-guests:
+    name: Live Guests
+    needs: [changes]
+    if: ${{ needs.changes.outputs.changed == 'true' && contains(inputs.environments || (github.event_name == 'schedule' && 'linux live' || 'linux'), 'live') }}
+    uses: ./.github/workflows/live-guests.yml
+    with:
+      engines: ${{ inputs.engines || 'chromium webkit' }}
+      features: ${{ inputs.features }}
+    secrets: inherit
+    permissions:
+      contents: read
+
+  report:
+    name: Report
+    needs: [changes, tests, live-guests]
+    if: ${{ !cancelled() && needs.changes.outputs.changed == 'true' && (needs.tests.result != 'skipped' || needs.live-guests.result != 'skipped') }}
+    uses: ./.github/workflows/acceptance-report.yml
+    with:
+      publish: true
+    permissions:
+      contents: read
+      actions: write
       pages: write
       id-token: write
 
@@ -148,7 +173,7 @@ jobs:
 
   notify:
     name: Notify
-    needs: [changes, tests, release, prune]
+    needs: [changes, tests, live-guests, report, release, prune]
     if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

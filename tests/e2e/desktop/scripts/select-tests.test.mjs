@@ -222,6 +222,7 @@ await test('a change to the window, the support code or the lock file selects ev
     'go.work',
     '.github/workflows/desktop-e2e.yml',
     '.github/workflows/desktop-e2e-build.yml',
+    '.github/workflows/desktop-e2e-run.yml',
     '.github/actions/setup-playwright/action.yml',
     '.github/actions/cache-apt/archives.sh',
     '.github/actions/fetch-e2e-build/action.yml',
@@ -338,6 +339,7 @@ await test('the inputs of the e2e tests leave out documentation, unit tests and 
     'tests/vault/notes/Entropy.md',
     'features/notes.feature',
     '.github/workflows/desktop-e2e-build.yml',
+    '.github/workflows/desktop-e2e-run.yml',
     '.github/workflows/desktop-acceptance.yml',
   ]) {
     assert.equal(isE2eInput(file), true, file)

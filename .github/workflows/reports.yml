@@ -17,14 +17,6 @@ on:
         description: 'chromium, webkit, or both separated by a space'
         type: string
         default: chromium webkit
-      environments:
-        description: 'linux for GitHub runners, live for the guests of mridanga, or both separated by a space'
-        type: string
-        default: linux
-      live-guests:
-        description: 'JSON list of the guests the live scenarios run in: the name of the system, the label of its runners, the artifact of its build, and optionally the engines to run and the way to record its screen'
-        type: string
-        default: '[{"os":"macOS","runner":"numen-macos-26","build":"e2e-build-darwin-arm64","capture":"screen"},{"os":"Windows","runner":"numen-windows-11","build":"e2e-build-windows-arm64","engines":"chromium","capture":"gdigrab"}]'
       publish:
         description: 'publish the report to Pages'
         type: boolean
@@ -40,12 +32,9 @@ on:
       engines:
         type: string
         default: chromium webkit
-      environments:
-        type: string
-        default: linux
-      live-guests:
-        type: string
-        default: '[{"os":"macOS","runner":"numen-macos-26","build":"e2e-build-darwin-arm64","capture":"screen"},{"os":"Windows","runner":"numen-windows-11","build":"e2e-build-windows-arm64","engines":"chromium","capture":"gdigrab"}]'
+      skip-report:
+        type: boolean
+        default: false
       publish:
         type: boolean
         default: false
@@ -66,17 +55,12 @@ on:
         description: result of acceptance on the isolated stand
         value: ${{ jobs.summary.outputs.stand }}
 
-env:
-  ENGINES: ${{ inputs.engines || 'chromium webkit' }}
-  FEATURES: ${{ inputs.features }}
-
 permissions:
   contents: read
 
 jobs:
   build:
     name: Build
-    if: ${{ github.event_name == 'push' || inputs.environments != 'live' }}
     uses: ./.github/workflows/desktop-e2e-build.yml
     with:
       scope: all
@@ -96,7 +80,7 @@ jobs:
     name: Live
     needs: [build]
     if: ${{ github.event_name != 'push' && github.repository == 'jiva-studio/numen' && github.actor != 'dependabot[bot]' }}
-    uses: ./.github/workflows/live.yml
+    uses: ./.github/workflows/desktop-live.yml
     permissions:
       contents: read
     with:
@@ -121,353 +105,28 @@ jobs:
     name: End-to-End
     needs: [build]
     if: inputs.specs
-    uses: ./.github/workflows/desktop-e2e.yml
+    uses: ./.github/workflows/desktop-e2e-run.yml
     with:
       scope: specs
       artifact-name: ${{ needs.build.outputs.artifact-name }}
       engines: ${{ inputs.engines || 'chromium webkit' }}
 
-  build-macos:
-    name: Build / macOS
-    if: ${{ contains(inputs.environments, 'live') && github.event_name != 'push' && github.event_name != 'pull_request' }}
-    runs-on: macos-15
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: package-lock.json
-
-      - id: go
-        uses: ./.github/actions/setup-go
-        with:
-          go-version-file: apps/desktop/go.mod
-          cache-key: e2e-macos
-
-      - name: Install dependencies
-        uses: ./.github/actions/install-node-modules
-
-      - name: Build UI library
-        uses: ./.github/actions/build-ui
-        with:
-          shell: 'true'
-
-      - name: Build the plugins, the windows and the debug binaries
-        run: |
-          make plugins_build_debug SKIP_UI_BUILD=1 > "$RUNNER_TEMP/plugins.log" 2>&1 &
-          plugins=$!
-          npm run build --prefix apps/desktop/editor
-          npm run build --prefix apps/desktop/flashcards
-          (
-            cd apps/desktop
-            go build -tags numen_debug -o numen-debug ./cmd/numen
-            go build -tags numen_debug -o numen-flashcards-debug ./cmd/numen-flashcards
-          )
-          status=0
-          wait "$plugins" || status=$?
-          cat "$RUNNER_TEMP/plugins.log"
-          if [ "$status" -eq 0 ]; then
-            make fakeopenai || status=$?
-          fi
-          exit "$status"
-
-      - name: Pack what the tests run
-        run: |
-          tar -cf "$RUNNER_TEMP/e2e-build.tar" \
-            apps/desktop/numen-debug apps/desktop/numen-flashcards-debug \
-            plugins/plugins-index.json plugins/*/manifest.json plugins/*/bin plugins/*/dist
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: e2e-build-darwin-arm64
-          path: ${{ runner.temp }}/e2e-build.tar
-          compression-level: 1
-          retention-days: 1
-
-      - if: ${{ !cancelled() }}
-        uses: ./.github/actions/save-go-cache
-        with:
-          cache-key: ${{ steps.go.outputs.cache-key }}
-          trim: ${{ job.status == 'success' }}
-
-  build-windows:
-    name: Build / Windows
-    if: ${{ contains(inputs.environments, 'live') && github.event_name != 'push' && github.event_name != 'pull_request' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: package-lock.json
-
-      - id: go
-        uses: ./.github/actions/setup-go
-        with:
-          go-version-file: apps/desktop/go.mod
-          cache-key: e2e-windows
-
-      - name: Install dependencies
-        uses: ./.github/actions/install-node-modules
-
-      - name: Build UI library
-        uses: ./.github/actions/build-ui
-        with:
-          shell: 'true'
-
-      - name: Build the plugins, the windows and the debug binaries
-        env:
-          GOOS: windows
-          GOARCH: arm64
-          CGO_ENABLED: '0'
-        run: |
-          make plugins_build_debug SKIP_UI_BUILD=1 EXE=.exe > "$RUNNER_TEMP/plugins.log" 2>&1 &
-          plugins=$!
-          GOOS=linux GOARCH=amd64 npm run build --prefix apps/desktop/editor
-          GOOS=linux GOARCH=amd64 npm run build --prefix apps/desktop/flashcards
-          (
-            cd apps/desktop
-            go build -tags numen_debug -o numen-debug.exe ./cmd/numen
-            go build -tags numen_debug -o numen-flashcards-debug.exe ./cmd/numen-flashcards
-          )
-          status=0
-          wait "$plugins" || status=$?
-          cat "$RUNNER_TEMP/plugins.log"
-          if [ "$status" -eq 0 ]; then
-            make fakeopenai EXE=.exe || status=$?
-          fi
-          exit "$status"
-
-      - name: Pack what the tests run
-        run: |
-          tar -cf "$RUNNER_TEMP/e2e-build.tar" \
-            apps/desktop/numen-debug.exe apps/desktop/numen-flashcards-debug.exe \
-            plugins/plugins-index.json plugins/*/manifest.json plugins/*/bin plugins/*/dist
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: e2e-build-windows-arm64
-          path: ${{ runner.temp }}/e2e-build.tar
-          compression-level: 1
-          retention-days: 1
-
-      - if: ${{ !cancelled() }}
-        uses: ./.github/actions/save-go-cache
-        with:
-          cache-key: ${{ steps.go.outputs.cache-key }}
-
-  acceptance-live:
-    name: Acceptance / Live / ${{ matrix.os }}
-    needs: [build-macos, build-windows]
-    if: ${{ !cancelled() && contains(inputs.environments, 'live') && github.event_name != 'push' && github.event_name != 'pull_request' }}
-    runs-on: ${{ matrix.runner }}
-    defaults:
-      run:
-        shell: bash
-    env:
-      NPM_CONFIG_SCRIPT_SHELL: ${{ matrix.os == 'Windows' && 'C:\Program Files\Git\bin\bash.exe' || '' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(inputs.live-guests || '[{"os":"macOS","runner":"numen-macos-26","build":"e2e-build-darwin-arm64","capture":"screen"},{"os":"Windows","runner":"numen-windows-11","build":"e2e-build-windows-arm64","engines":"chromium","capture":"gdigrab"}]') }}
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install dependencies
-        uses: ./.github/actions/install-node-modules
-
-      - name: Install the browsers
-        run: npx playwright install ${{ matrix.engines || 'chromium webkit' }}
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ${{ matrix.build }}
-          path: ${{ runner.temp }}
-
-      - name: Unpack the build
-        run: |
-          archive="$RUNNER_TEMP/e2e-build.tar"
-          if command -v cygpath > /dev/null; then archive=$(cygpath -u "$archive"); fi
-          tar -xf "$archive"
-
-      - name: Record the screen of the system
-        if: ${{ matrix.capture == 'gdigrab' }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/os-video"
-          nohup ffmpeg -y -f gdigrab -framerate 10 -i desktop \
-            -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -preset veryfast -pix_fmt yuv420p \
-            -movflags +frag_keyframe+empty_moov "$RUNNER_TEMP/os-video/screen.mp4" \
-            > "$RUNNER_TEMP/os-video/ffmpeg.log" 2>&1 &
-          sleep 3
-          test -s "$RUNNER_TEMP/os-video/screen.mp4"
-
-      - name: Record the screen of the system with the recorder of the guest
-        if: ${{ matrix.capture == 'screen' }}
-        run: |
-          open -a /Applications/NumenRecorder.app
-          for _ in $(seq 1 20); do test -s /tmp/os-video/screen.mp4 && break; sleep 1; done
-          test -s /tmp/os-video/screen.mp4
-
-      - name: Run the live scenarios
-        working-directory: tests/acceptance/desktop
-        env:
-          GUEST_ENGINES: ${{ matrix.engines }}
-          GUEST_CAPTURE: ${{ matrix.capture }}
-          PLAYWRIGHT_VIDEO: '1'
-          PWTEST_BLOB_DO_NOT_REMOVE: '1'
-          NUMEN_ACCEPTANCE_TESTS_OPENROUTER_KEY: ${{ secrets.NUMEN_ACCEPTANCE_TESTS_OPENROUTER_KEY }}
-        run: |
-          read -ra engines <<< "${GUEST_ENGINES:-$ENGINES}"
-          read -ra features <<< "$FEATURES"
-          projects=()
-          for engine in "${engines[@]}"; do projects+=("--project=$engine"); done
-          if [ -n "${GUEST_CAPTURE:-}" ]; then projects+=(--headed); fi
-          if [ "${#features[@]}" -gt 0 ]; then projects+=(--pass-with-no-tests); fi
-          npm run acceptance:live -- --workers=1 "${projects[@]}" "${features[@]}"
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() }}
-        with:
-          name: acceptance-blobs-live-${{ matrix.os }}
-          path: tests/acceptance/desktop/acceptance-blobs/
-          if-no-files-found: ignore
-          retention-days: 7
-
-      - name: Stop the screen recording
-        if: ${{ always() && matrix.capture == 'gdigrab' }}
-        run: taskkill //IM ffmpeg.exe //F || true
-
-      - name: Stop the screen recording of the guest
-        if: ${{ always() && matrix.capture == 'screen' }}
-        run: |
-          /usr/local/bin/numen-record stop
-          mkdir -p "$RUNNER_TEMP/os-video"
-          cp /tmp/os-video/screen.mp4 "$RUNNER_TEMP/os-video/screen.mp4"
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ always() && matrix.capture != '' }}
-        with:
-          name: os-video-${{ matrix.os }}
-          path: ${{ runner.temp }}/os-video/
-          if-no-files-found: ignore
-          retention-days: 7
-
   report:
     name: Report
-    needs: [acceptance, acceptance-live, live-sync, stand]
-    if: ${{ !cancelled() && (needs.acceptance.result != 'skipped' || needs.acceptance-live.result != 'skipped' || needs.live-sync.result != 'skipped' || needs.stand.result != 'skipped') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    outputs:
-      available: ${{ steps.merge.outputs.available }}
+    needs: [acceptance, live-sync, stand]
+    if: ${{ !cancelled() && !inputs.skip-report && (needs.acceptance.result != 'skipped' || needs.live-sync.result != 'skipped' || needs.stand.result != 'skipped') }}
+    uses: ./.github/workflows/acceptance-report.yml
+    with:
+      publish: ${{ inputs.publish }}
     permissions:
       contents: read
-      actions: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: package-lock.json
-
-      - name: Install dependencies
-        uses: ./.github/actions/install-node-modules
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: acceptance-blobs-*
-          merge-multiple: true
-          path: tests/acceptance/desktop/acceptance-blobs
-
-      - id: merge
-        name: Merge the runs into the report
-        working-directory: tests/acceptance/desktop
-        run: |
-          shopt -s nullglob
-          blobs=(acceptance-blobs/*.zip)
-          if [ "${#blobs[@]}" -eq 0 ]; then
-            echo "No acceptance reports were uploaded." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          npm run acceptance:gen
-          npm run acceptance:merge
-          echo "available=true" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.merge.outputs.available == 'true'
-        with:
-          name: acceptance-report
-          path: tests/acceptance/desktop/acceptance-report/
-          retention-days: 7
-
-  pages:
-    name: Publish to Pages
-    needs: [report]
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    if: ${{ !cancelled() && needs.report.result == 'success' && needs.report.outputs.available == 'true' && inputs.publish && github.event_name != 'pull_request' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
       actions: write
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: acceptance-report
-          path: site/acceptance
-
-      - name: Write the start page
-        run: |
-          cat > site/index.html <<'HTML'
-          <!doctype html>
-          <meta charset="utf-8">
-          <meta http-equiv="refresh" content="0; url=acceptance/">
-          <title>Numen reports</title>
-          <a href="acceptance/">Acceptance scenarios</a>
-          HTML
-
-      - name: Delete the pages artifact of an earlier attempt
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name=="github-pages") | .id' |
-            while read -r id; do
-              gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
-            done
-
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
-        with:
-          path: site
-
-      - id: deploy
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   summary:
     name: Result
-    needs: [acceptance, e2e, live-sync, stand, build-macos, acceptance-live]
+    needs: [acceptance, e2e, live-sync, stand]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
