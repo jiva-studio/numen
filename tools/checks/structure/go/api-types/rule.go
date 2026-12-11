@@ -215,10 +215,10 @@ func (x goIndex) getMethods(site goSite, expr ast.Expr, bindings map[*types.Type
 	if value := site.pkg.TypesInfo.Types[expr].Value; value != nil && value.Kind() == constant.String {
 		return []goMethod{{name: constant.StringVal(value), position: getPosition(site.pkg, expr, root), bindings: bindings, reason: ""}}
 	}
-	ident, _ := ast.Unparen(expr).(*ast.Ident)
-	variable, _ := site.pkg.TypesInfo.Uses[ident].(*types.Var)
+	ident, ok := ast.Unparen(expr).(*ast.Ident)
+	variable, isVar := site.pkg.TypesInfo.Uses[ident].(*types.Var)
 	parameter, isParameter := x.parameters[variable]
-	if !isParameter {
+	if !ok || !isVar || !isParameter {
 		return []goMethod{{name: "", position: getPosition(site.pkg, expr, root), bindings: nil, reason: "the method is not a constant string"}}
 	}
 	if depth >= maxDepth {
