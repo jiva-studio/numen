@@ -222,7 +222,18 @@ describe('plugin audit run', () => {
         audited.records,
       )
 
-      publish([{ ...latest, scannerVersion: 's1-old', findings: [] }, ...older])
+      const gone = {
+        severity: 'warning',
+        layer: 'static',
+        rule: 'binary-trailing-data',
+        file: 'icon.png',
+        line: null,
+        message: 'icon.png holds 8 bytes after the end of the PNG image.',
+      }
+      publish([
+        { ...latest, scannerVersion: 's1-old', findings: [...latest.findings, gone] },
+        ...older,
+      ])
       const audit = await plan('full')
       assert.deepEqual(audit.prepared.requestedPlugins, ['org.example.demo'])
       assert.equal(
