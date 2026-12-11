@@ -1,4 +1,4 @@
-package tabkinds_test
+package plugin_test
 
 import (
 	"testing"
@@ -6,18 +6,18 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/tabkinds"
+	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	pluginadapter "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 )
 
-type stubPlugins struct {
-	infos   []plugin.Info
+type stubTabKindPlugins struct {
+	infos   []plugindomain.Info
 	enabled map[string]manifest.DiscoveredPlugin
 }
 
-func (s stubPlugins) GetPluginInfos() []plugin.Info { return s.infos }
+func (s stubTabKindPlugins) GetPluginInfos() []plugindomain.Info { return s.infos }
 
-func (s stubPlugins) GetPlugin(id string) (manifest.DiscoveredPlugin, bool) {
+func (s stubTabKindPlugins) GetPlugin(id string) (manifest.DiscoveredPlugin, bool) {
 	found, ok := s.enabled[id]
 	return found, ok
 }
@@ -42,8 +42,8 @@ func TestEnabledTabKinds_ExcludesDisabledAndConflictingPlugins(t *testing.T) {
 			},
 		},
 	}
-	host := stubPlugins{
-		infos: []plugin.Info{
+	host := stubTabKindPlugins{
+		infos: []plugindomain.Info{
 			{ID: "org.example.first"},
 			{ID: "org.example.disabled"},
 			{ID: "org.example.conflict"},
@@ -54,7 +54,7 @@ func TestEnabledTabKinds_ExcludesDisabledAndConflictingPlugins(t *testing.T) {
 		},
 	}
 
-	got := tabkinds.NewEnabledTabKinds(host, host).ListTabKinds()
+	got := (pluginadapter.EnabledTabKinds{Listing: host, Resolver: host}).ListTabKinds()
 	if len(got) != 1 || got[0].PluginID != "org.example.first" || got[0].TabKind.Kind != "deck" {
 		t.Fatalf("ListTabKinds() = %+v, want only org.example.first deck", got)
 	}

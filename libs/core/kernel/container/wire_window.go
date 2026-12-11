@@ -20,10 +20,10 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
+	pluginadapter "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/filebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/vaultbridge"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/tabkinds"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
@@ -128,10 +128,10 @@ func newTabKinds(exec *PluginExecution, settingsDeps settingswiring.Parts, vault
 	files := file.NewGetFileKinds(vaultDeps.Readers, db.NoteQueries())
 	choice := plugin.NewTabKindChoice()
 	config := settingswiring.GetWhenConfig(settingsDeps, exec.Runtime.Listing)
-	entries := tabkinds.NewEnabledTabKinds(exec.Runtime.Listing, exec.Runtime.Resolver)
+	entries := pluginadapter.EnabledTabKinds{Listing: exec.Runtime.Listing, Resolver: exec.Runtime.Resolver}
 	return windowwiring.TabKinds{
 		FileKinds: file.NewListFileKinds(files, choice, entries, exec.Watch.ContentTypeTable, config),
-		List:      tabkinds.New(db.NoteQueries(), choice, entries, exec.Watch.ContentTypeTable, config),
+		List:      pluginadapter.NewTabKinds(db.NoteQueries(), choice, entries, exec.Watch.ContentTypeTable, config),
 	}
 }
 
