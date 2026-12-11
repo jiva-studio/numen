@@ -14,6 +14,7 @@ import (
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/tabkinds"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
@@ -42,7 +43,7 @@ func listWithAbsentFile(t *testing.T, isServed func(provider string) bool) map[s
 	handler := filewindow.NewHandler(
 		filewindow.NewFolders(
 			window{vault: v},
-			file.NewListFolder(file.NewGetFolderEntries(readers, nil), file.NewListTabKinds(nil, choose, tabKinds{}, notesOnly{}, nil)),
+			file.NewListFolder(file.NewGetFolderEntries(readers, nil), tabkinds.New(nil, choose, tabKinds{}, notesOnly{}, nil)),
 			file.NewListFileKinds(file.NewGetFileKinds(readers, nil), choose, tabKinds{}, notesOnly{}, nil), nil,
 		),
 		filewindow.NewChanges(window{vault: v}, window{vault: v}, nil, nil, nil, nil),

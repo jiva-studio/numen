@@ -25,7 +25,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-// TabKinds are the use cases that name the kind of a file for the tabs of a window.
+// TabKinds resolves the tab kind each file opens in for a window.
 type TabKinds struct {
 	FileKinds *file.ListFileKinds
 	List      windowport.TabKinds

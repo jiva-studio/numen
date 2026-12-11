@@ -3,11 +3,31 @@ package plugin
 import (
 	"slices"
 
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/when"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/frontmatter"
 )
+
+// ListTabKinds returns the tab kinds declared by enabled plugins, excluding any plugin whose
+// contributions conflict with an earlier plugin.
+func ListTabKinds(enabled []manifest.DiscoveredPlugin) []TabKindEntry {
+	conflicting := map[string]bool{}
+	for _, conflict := range manifest.ListContributionConflicts(enabled, manifest.CoreClaims{}) {
+		conflicting[conflict.PluginID] = true
+	}
+	var found []TabKindEntry
+	for _, one := range enabled {
+		if conflicting[one.Manifest.ID] {
+			continue
+		}
+		for _, kind := range one.Manifest.Contributes.TabKinds {
+			found = append(found, TabKindEntry{PluginID: one.Manifest.ID, TabKind: kind})
+		}
+	}
+	return found
+}
 
 // TabKindChoice gives notes the kind of tab they open in, from the tab kinds of the enabled plugins.
 type TabKindChoice struct {

@@ -18,6 +18,7 @@ import (
 	pluginentries "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/tabkinds"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 )
 
@@ -53,7 +54,7 @@ func newHandler(t *testing.T, notes map[string]string, kinds tabKinds) *filewind
 	return filewindow.NewHandler(
 		filewindow.NewFolders(
 			open,
-			file.NewListFolder(file.NewGetFolderEntries(readers, nil), file.NewListTabKinds(parsedHeads(notes), choose, kinds, notesOnly{}, nil)),
+			file.NewListFolder(file.NewGetFolderEntries(readers, nil), tabkinds.New(parsedHeads(notes), choose, kinds, notesOnly{}, nil)),
 			file.NewListFileKinds(fileKinds, choose, kinds, notesOnly{}, nil), nil,
 		),
 		filewindow.NewChanges(open, open, nil, nil, nil, nil),
