@@ -91,7 +91,14 @@ describe('structured application logs', () => {
   })
 
   it('writes a log entry with JSON-serialized properties and defaults source to window', async () => {
-    const writeLog = vi.fn(async () => ({}))
+    const writeLog = vi.fn(
+      async (_request: {
+        level: LogLevel
+        source: string
+        message: string
+        propertiesJson: Record<string, string>
+      }) => ({}),
+    )
     const logs = createLogs({
       logService: {
         writeLog: writeLog as never,
@@ -105,18 +112,11 @@ describe('structured application logs', () => {
     })
 
     expect(writeLog).toHaveBeenCalledOnce()
-    const [request] = writeLog.mock.calls[0] as [
-      {
-        level: LogLevel
-        source: string
-        message: string
-        propertiesJson: Record<string, string>
-      },
-    ]
-    expect(request.level).toBe(LogLevel.WARNING)
-    expect(request.source).toBe('window')
-    expect(request.message).toBe('slow frame')
-    expect(request.propertiesJson).toStrictEqual({
+    const request = writeLog.mock.calls[0]?.[0]
+    expect(request?.level).toBe(LogLevel.WARNING)
+    expect(request?.source).toBe('window')
+    expect(request?.message).toBe('slow frame')
+    expect(request?.propertiesJson).toStrictEqual({
       durationMs: '48',
       frame: '{"tab":"notes"}',
     })
