@@ -39,7 +39,7 @@ func openSearch(t *testing.T, search string) (settings.File, *settings.Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.DropInvalid(declaredSettings, installedThemes)
+	settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
 	store := settings.NewStore(settings.NewFiles(), func() (string, error) { return path, nil }, declaredSettings, installedThemes)
 	return cfg, store
 }

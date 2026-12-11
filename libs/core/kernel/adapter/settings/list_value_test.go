@@ -39,7 +39,7 @@ func openList(t *testing.T, body string) settings.File {
 	if err != nil {
 		t.Fatalf("the file was refused: %v", err)
 	}
-	cfg.DropInvalid(declaredWithList, nil)
+	settings.NewCheck(declaredWithList, nil).DropInvalid(&cfg)
 	return cfg
 }
 
@@ -57,9 +57,9 @@ func TestAListOfStringsSavedToAListSettingIsReadBackAsTheSameList(t *testing.T) 
 	if err != nil {
 		t.Fatalf("the file was refused: %v", err)
 	}
-	cfg.DropInvalid(declaredWithList, nil)
+	settings.NewCheck(declaredWithList, nil).DropInvalid(&cfg)
 
-	got, found := cfg.GetValue(listPluginID, "ignoredFolders")
+	got, found := settings.NewValues(&cfg).GetValue(listPluginID, "ignoredFolders")
 	if !found || !reflect.DeepEqual(got, written) {
 		t.Errorf("the list read back is %#v, %v, want %#v", got, found, written)
 	}
@@ -75,7 +75,7 @@ func TestAnEmptyListIsSavedToAListSetting(t *testing.T) {
 
 	cfg := openList(t, `{"`+listPluginID+`":{"ignoredFolders":[]}}`)
 
-	got, found := cfg.GetValue(listPluginID, "ignoredFolders")
+	got, found := settings.NewValues(&cfg).GetValue(listPluginID, "ignoredFolders")
 	if !found || !reflect.DeepEqual(got, []any{}) {
 		t.Errorf("the list read back is %#v, %v, want an empty list", got, found)
 	}
@@ -118,17 +118,17 @@ func TestAListWithOneValueTwiceForAListSettingIsRefused(t *testing.T) {
 func TestAListSettingStoredAsAStringInTheFileIsReadAndIgnoredWithANotice(t *testing.T) {
 	cfg := openList(t, `{"`+listPluginID+`":{"ignoredFolders":"templates","label":"tasks"}}`)
 
-	if got, found := cfg.GetValue(listPluginID, "ignoredFolders"); found {
+	if got, found := settings.NewValues(&cfg).GetValue(listPluginID, "ignoredFolders"); found {
 		t.Errorf("the string is in force as %#v", got)
 	}
-	if got, _ := cfg.GetValue(listPluginID, "label"); got != "tasks" {
+	if got, _ := settings.NewValues(&cfg).GetValue(listPluginID, "label"); got != "tasks" {
 		t.Errorf("the label in force is %v, want the valid value of the same plugin", got)
 	}
 	if !hasNotice(cfg.Header.Notices, "ignoredFolders") {
 		t.Errorf("the notices are %q", cfg.Header.Notices)
 	}
 	declared := manifest.Manifest{ID: listPluginID, Settings: getListSettings()}
-	inForce := declared.Settings.Resolve(cfg.GetOwner(listPluginID))
+	inForce := declared.Settings.Resolve(settings.NewValues(&cfg).GetOwner(listPluginID))
 	if !reflect.DeepEqual(inForce["ignoredFolders"], []any{"templates"}) {
 		t.Errorf("the value in force is %#v, want the default", inForce["ignoredFolders"])
 	}

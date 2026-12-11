@@ -75,9 +75,8 @@ func newConnectionEntries(connections []connection.Connection) []connectionEntry
 	return entries
 }
 
-// DropInvalidConnections leaves out of force each connection that connection.FilterValid rejects, with a
-// notice each. The file on disk is not touched.
-func (f *File) DropInvalidConnections() {
+// dropInvalidConnections leaves out of force each connection that connection.FilterValid rejects, with a notice each.
+func (f *File) dropInvalidConnections() {
 	kept, rejections := connection.FilterValid(f.Connections)
 	for _, one := range rejections {
 		f.AddNotice(fmt.Sprintf("numen.json: connection %q: %s; the connection is ignored", one.ID, one.Reason))
@@ -120,9 +119,9 @@ func (f *Files) ChangeConnections(path string, change func([]connection.Connecti
 	return err
 }
 
-// WriteConnectionsJSON is the connections section as the file lays it out.
-func (f *File) WriteConnectionsJSON() (string, error) {
-	content, err := json.Marshal(newConnectionEntries(f.Connections))
+// writeConnectionsJSON is the connections section as the file lays it out.
+func writeConnectionsJSON(connections []connection.Connection) (string, error) {
+	content, err := json.Marshal(newConnectionEntries(connections))
 	if err != nil {
 		return "", err
 	}

@@ -87,7 +87,7 @@ func TestASizeOutsideWhatItGoesToIsReadAndNotApplied(t *testing.T) {
 			t.Errorf("%s was refused: %v", body, err)
 			continue
 		}
-		if got, _ := cfg.GetValue("app", "appearance", key); got != 1.0 {
+		if got, _ := settings.NewValues(&cfg).GetValue("app", "appearance", key); got != 1.0 {
 			t.Errorf("%s: %s in force is %v, want the default", body, key, got)
 		}
 		if !hasSettingsNotice(cfg.Header.Notices, "appearance."+key) {

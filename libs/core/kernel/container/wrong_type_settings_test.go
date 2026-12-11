@@ -12,6 +12,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
+	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 )
@@ -75,7 +76,7 @@ func TestAValueOfTheWrongTypeInTheShellIsDroppedAndTheFileReads(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the read stops: %v", err)
 	}
-	if value, _ := got.GetValue("app", "appearance", "textScale"); value != 1.0 {
+	if value, _ := settingsadapter.NewValues(&got).GetValue("app", "appearance", "textScale"); value != 1.0 {
 		t.Errorf("the text scale in force is %v, want the default", value)
 	}
 	if len(got.Header.Notices) != 1 || countNotices(got.Header.Notices, "appearance.textScale") != 1 {
@@ -89,7 +90,7 @@ func TestAnObjectWhereAPluginDeclaresTextIsDroppedAndTheFileReads(t *testing.T) 
 	if err != nil {
 		t.Fatalf("the read stops: %v", err)
 	}
-	owner := got.GetOwner(importerID)
+	owner := settingsadapter.NewValues(&got).GetOwner(importerID)
 	if _, found := owner["ytDlp"]; found || owner["retries"] != 5.0 {
 		t.Errorf("the object of the plugin is %v", owner)
 	}
@@ -104,7 +105,7 @@ func TestATextWhereAPluginDeclaresANumberIsDroppedAndTheFileReads(t *testing.T) 
 	if err != nil {
 		t.Fatalf("the read stops: %v", err)
 	}
-	owner := got.GetOwner(importerID)
+	owner := settingsadapter.NewValues(&got).GetOwner(importerID)
 	if _, found := owner["retries"]; found || owner["verbose"] != true {
 		t.Errorf("the object of the plugin is %v", owner)
 	}
@@ -119,7 +120,7 @@ func TestATextWhereThePluginIsSwitchedOnOrOffIsDroppedAndTheFileReads(t *testing
 	if err != nil {
 		t.Fatalf("the read stops: %v", err)
 	}
-	owner := got.GetOwner(importerID)
+	owner := settingsadapter.NewValues(&got).GetOwner(importerID)
 	if _, found := owner["enabled"]; found || owner["retries"] != 2.0 {
 		t.Errorf("the object of the plugin is %v", owner)
 	}
@@ -162,7 +163,7 @@ func TestOldKeysOfTheFileAreIgnoredWithNoticesThatNameThemAndNothingIsCarriedInt
 	if err != nil {
 		t.Fatalf("the read stops: %v", err)
 	}
-	if owner := got.GetOwner(importerID); len(owner) != 0 {
+	if owner := settingsadapter.NewValues(&got).GetOwner(importerID); len(owner) != 0 {
 		t.Errorf("the object of the plugin holds %v", owner)
 	}
 	for _, key := range []string{"importing", "review"} {
@@ -185,7 +186,7 @@ func TestAnObjectInsideTheKeyPluginsIsIgnoredWithANotice(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the read stops: %v", err)
 	}
-	if value, found := got.GetValue(importerID, "ytDlp"); found {
+	if value, found := settingsadapter.NewValues(&got).GetValue(importerID, "ytDlp"); found {
 		t.Errorf("the object is in force as the yt-dlp program: %v", value)
 	}
 	if countNotices(got.Header.Notices, "plugins", "ignored") != 1 {

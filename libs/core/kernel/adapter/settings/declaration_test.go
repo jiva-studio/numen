@@ -152,7 +152,7 @@ func TestEveryDefaultOfTheShellIsReadFromTheDeclaration(t *testing.T) {
 			continue
 		}
 		path := append([]string{domainsettings.AppOwner}, strings.Split(declared.Key, ".")...)
-		got, ok := file.GetValue(path...)
+		got, ok := settings.NewValues(&file).GetValue(path...)
 		if !ok || got != declared.Default {
 			t.Errorf("%v is %v (found %v) in the default file, and %v in the declaration", path, got, ok, declared.Default)
 		}

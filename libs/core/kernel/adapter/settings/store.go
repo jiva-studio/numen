@@ -16,10 +16,9 @@ import (
 // Store reads and writes the settings file at the path GetPath gives. What it reads as checked
 // leaves out the values that the declarations of the app and the plugins refuse.
 type Store struct {
-	files      *Files
-	getPath    func() (string, error)
-	declared   settingsdomain.Declarations
-	registries settingsdomain.Registries
+	files   *Files
+	getPath func() (string, error)
+	check   Check
 }
 
 // NewStore makes a store over the files. declared is nil where no plugin host runs: every plugin value
@@ -27,16 +26,16 @@ type Store struct {
 func NewStore(
 	files *Files, getPath func() (string, error), declared settingsdomain.Declarations, registries settingsdomain.Registries,
 ) *Store {
-	return &Store{files: files, getPath: getPath, declared: declared, registries: registries}
+	return &Store{files: files, getPath: getPath, check: NewCheck(declared, registries)}
 }
 
 // ReadChecked returns the settings in force, or the defaults where the file is not there.
-func (s *Store) ReadChecked() (*File, error) {
+func (s *Store) ReadChecked() (Values, error) {
 	file, err := s.ReadCheckedFile()
 	if err != nil {
-		return nil, err
+		return Values{}, err
 	}
-	return &file, nil
+	return NewValues(&file), nil
 }
 
 func (s *Store) ReadCheckedFile() (File, error) {
@@ -83,16 +82,16 @@ func (s *Store) ReadUncheckedValues() (map[string]map[string]any, error) {
 }
 
 // ReadUnchecked returns the settings as the file holds them.
-func (s *Store) ReadUnchecked() (*File, error) {
+func (s *Store) ReadUnchecked() (Values, error) {
 	path, err := s.getPath()
 	if err != nil {
-		return nil, err
+		return Values{}, err
 	}
 	file, err := s.ReadUncheckedAt(path)
 	if err != nil {
-		return nil, err
+		return Values{}, err
 	}
-	return &file, nil
+	return NewValues(&file), nil
 }
 
 // ReadUncheckedAt reads the file at path without leaving out any value.
@@ -125,10 +124,7 @@ func (s *Store) ReadCheckedAt(path string) (File, error) {
 	if err != nil {
 		return File{}, err
 	}
-	target.DropInvalidConnections()
-	if s.declared != nil {
-		target.DropInvalid(s.declared, s.registries)
-	}
+	s.check.DropInvalid(&target)
 	s.files.setLogLevel(target.LogLevel())
 	return target, nil
 }
@@ -165,10 +161,7 @@ func (s *Store) WriteJSON(entries []settingsdomain.Setting) (content string, ver
 		return "", 0, err
 	}
 	raiseVersion(&into)
-	into.DropInvalidConnections()
-	if s.declared != nil {
-		into.DropInvalid(s.declared, s.registries)
-	}
+	s.check.DropInvalid(&into)
 	s.files.setLogLevel(into.LogLevel())
 	content, err = into.WriteJSON()
 	if err != nil {
@@ -203,17 +196,9 @@ func (s *Store) Write(entries []settingsdomain.Setting) error {
 type Defaults struct{}
 
 // GetDefaults returns the settings of an unconfigured installation.
-func (Defaults) GetDefaults() *File {
+func (Defaults) GetDefaults() Values {
 	file := DefaultFile()
-	return &file
-}
-
-// GetConnectionsJSON is the connections section as JSON, and empty where the file holds no connection.
-func (f *File) GetConnectionsJSON() (string, error) {
-	if len(f.Connections) == 0 {
-		return "", nil
-	}
-	return f.WriteConnectionsJSON()
+	return NewValues(&file)
 }
 
 type AppDeclaration struct{}
@@ -248,7 +233,7 @@ func (s *Store) ListConnectionIDs() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	stored.DropInvalidConnections()
+	stored.dropInvalidConnections()
 	ids := make([]string, 0, len(stored.Connections))
 	for _, one := range stored.Connections {
 		ids = append(ids, one.ID)

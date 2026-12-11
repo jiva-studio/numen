@@ -11,12 +11,20 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
+// Values reads the values of a settings file by owner and path.
+type Values struct {
+	file *File
+}
+
+// NewValues reads the values of the file.
+func NewValues(file *File) Values { return Values{file: file} }
+
 // GetOwner returns the values stored under an owner, the plugin id or OwnerApp.
-func (f *File) GetOwner(owner string) map[string]any {
+func (v Values) GetOwner(owner string) map[string]any {
 	if owner != settingsdomain.AppOwner {
-		return maps.Clone(f.Plugins[owner])
+		return maps.Clone(v.file.Plugins[owner])
 	}
-	content, err := f.MarshalJSON()
+	content, err := v.file.MarshalJSON()
 	if err != nil {
 		return nil
 	}
@@ -32,11 +40,11 @@ func (f *File) GetOwner(owner string) map[string]any {
 
 // GetValue returns the value in force at a path: the stored value, else the default its owner
 // declares. The first element of the path is the owner.
-func (f *File) GetValue(path ...string) (any, bool) {
+func (v Values) GetValue(path ...string) (any, bool) {
 	if len(path) < 2 {
 		return nil, false
 	}
-	if value, found := lookupPath(f.GetOwner(path[0]), path[1:]); found && value != nil {
+	if value, found := lookupPath(v.GetOwner(path[0]), path[1:]); found && value != nil {
 		return value, true
 	}
 	if path[0] == settingsdomain.AppOwner {
@@ -47,13 +55,39 @@ func (f *File) GetValue(path ...string) (any, bool) {
 	return nil, false
 }
 
-// DropInvalid leaves out of force every stored value that settingsdomain.CheckValue refuses for the declarations
-// given: an undeclared key, a value of the wrong type or outside its bounds, a value that is no
-// option, and an object of an owner that has no declaration. In a setting of type connections only
-// the rows that fail are left out, and the rows beyond max, each with a notice. Each one adds a notice to the file
-// and is applied nowhere. The bytes of the file on disk are not touched.
-func (f *File) DropInvalid(declared settingsdomain.Declarations, registries settingsdomain.Registries) {
-	registries = withConnectionIDs(f.Connections, registries)
+// GetConnectionsJSON is the connections section as JSON, and empty where the file holds no connection.
+func (v Values) GetConnectionsJSON() (string, error) {
+	if len(v.file.Connections) == 0 {
+		return "", nil
+	}
+	return writeConnectionsJSON(v.file.Connections)
+}
+
+// Check leaves out of force what the declarations of the app and the plugins refuse. The bytes of the file on disk
+// are not touched.
+type Check struct {
+	declared   settingsdomain.Declarations
+	registries settingsdomain.Registries
+}
+
+// NewCheck checks against the declarations given. declared is nil where no plugin host runs: every value but an
+// invalid connection then stands.
+func NewCheck(declared settingsdomain.Declarations, registries settingsdomain.Registries) Check {
+	return Check{declared: declared, registries: registries}
+}
+
+// DropInvalid leaves out of force each connection that connection.FilterValid rejects, and every stored value that
+// settingsdomain.CheckValue refuses for the declarations: an undeclared key, a value of the wrong type or outside its
+// bounds, a value that is no option, and an object of an owner that has no declaration. In a setting of type
+// connections only the rows that fail are left out, and the rows beyond max, each with a notice. Each one adds a
+// notice to the file and is applied nowhere.
+func (c Check) DropInvalid(f *File) {
+	f.dropInvalidConnections()
+	if c.declared == nil {
+		return
+	}
+	declared := c.declared
+	registries := withConnectionIDs(f.Connections, c.registries)
 	dropInvalidAppRows(f, registries)
 	f.dropInvalidApp(declared, registries)
 	for _, id := range slices.Sorted(maps.Keys(f.Plugins)) {
@@ -76,7 +110,7 @@ func (f *File) DropInvalid(declared settingsdomain.Declarations, registries sett
 func (f *File) dropInvalidApp(declared settingsdomain.Declarations, registries settingsdomain.Registries) {
 	for _, one := range readAppDeclaration() {
 		path := settingsdomain.GetAppPath(one.Key)
-		value, found := f.GetValue(path...)
+		value, found := NewValues(f).GetValue(path...)
 		if !found || value == one.Default {
 			continue
 		}

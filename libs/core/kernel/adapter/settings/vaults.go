@@ -26,7 +26,7 @@ func DefaultTexts() Texts {
 }
 
 func GetNewVaultsFolder(file File) string {
-	value, _ := file.GetValue(settingsdomain.AppOwner, "vaults", "folder")
+	value, _ := NewValues(&file).GetValue(settingsdomain.AppOwner, "vaults", "folder")
 	text, isText := value.(string)
 	if !isText {
 		return ""

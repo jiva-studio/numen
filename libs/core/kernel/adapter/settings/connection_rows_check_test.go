@@ -146,13 +146,13 @@ func openRows(t *testing.T, rows string) settings.File {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.DropInvalid(declaredWithRows, nil)
+	settings.NewCheck(declaredWithRows, nil).DropInvalid(&cfg)
 	return cfg
 }
 
 func listRowsInForce(t *testing.T, cfg settings.File) []map[string]any {
 	t.Helper()
-	got, _ := cfg.GetValue(rowsPluginID, "connections")
+	got, _ := settings.NewValues(&cfg).GetValue(rowsPluginID, "connections")
 	list, isList := got.([]any)
 	if !isList {
 		t.Fatalf("the rows in force are %v, want a list", got)
@@ -207,7 +207,7 @@ func TestRowsBeyondMaxAreLeftOutOnRead(t *testing.T) {
 func TestAValueThatIsNoListIsLeftOutWholeOnRead(t *testing.T) {
 	cfg := openRows(t, `"c1f0a9e20"`)
 
-	if got, found := cfg.GetValue(rowsPluginID, "connections"); found {
+	if got, found := settings.NewValues(&cfg).GetValue(rowsPluginID, "connections"); found {
 		t.Errorf("a text is in force as %v", got)
 	}
 	if !hasNotice(cfg.Header.Notices, rowsPluginID, "connections") {

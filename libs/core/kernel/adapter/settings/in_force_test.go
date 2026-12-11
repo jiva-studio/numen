@@ -64,7 +64,7 @@ func TestEverySettingOfTheShellInTheFileIsInForce(t *testing.T) {
 	}
 	for _, declared := range settings.GetAppDeclaration() {
 		path := append([]string{domainsettings.AppOwner}, strings.Split(declared.Key, ".")...)
-		if got, _ := file.GetValue(path...); got != want[declared.Key] {
+		if got, _ := settings.NewValues(&file).GetValue(path...); got != want[declared.Key] {
 			t.Errorf("%s in force is %v, the file has %v", declared.Key, got, want[declared.Key])
 		}
 	}

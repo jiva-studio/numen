@@ -88,7 +88,7 @@ func TestInvalidConnectionsAreLeftOutOfForceAndTheFileIsNotTouched(t *testing.T)
 		t.Fatal(err)
 	}
 
-	cfg.DropInvalidConnections()
+	settings.NewCheck(nil, nil).DropInvalid(&cfg)
 
 	if len(cfg.Connections) != 1 || cfg.Connections[0].Name != "Good" {
 		t.Errorf("connections = %+v", cfg.Connections)
@@ -107,7 +107,7 @@ func TestAConnectionWhoseTypeIsNotInstalledOrWhoseFieldIsNotDeclaredStaysInForce
 		t.Fatal(err)
 	}
 
-	cfg.DropInvalidConnections()
+	settings.NewCheck(nil, nil).DropInvalid(&cfg)
 
 	if len(cfg.Connections) != 1 || cfg.Connections[0].Fields["removedField"] != "v" || len(cfg.Header.Notices) != 0 {
 		t.Errorf("connections = %+v, notices = %q", cfg.Connections, cfg.Header.Notices)
