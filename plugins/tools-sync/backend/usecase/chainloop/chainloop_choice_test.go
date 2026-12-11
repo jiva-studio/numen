@@ -16,7 +16,7 @@ func TestLoop_RaisesNoItemAndKeepsTheIntervalWhileNumenSyncIsNotChosen(t *testin
 	publish, adopt := &fakeCourier{failOn: notChosen}, &fakeCourier{failOn: notChosen}
 	clock, health := &fakeClock{stopAt: 4}, &fakeHealth{}
 
-	if err := NewLoop(Deps{Publish: publish, Adopt: adopt, Clock: clock, Health: health}).Execute(t.Context()); !errors.Is(err, errFakeWaitStop) {
+	if err := NewLoop(Deps{Publish: publish, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: health}).Execute(t.Context()); !errors.Is(err, errFakeWaitStop) {
 		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
 	}
 
@@ -40,7 +40,7 @@ func TestLoop_AdoptsAtTheRoundAfterARoundWithoutTheChoice(t *testing.T) {
 	publish, adopt := &fakeCourier{}, &fakeCourier{failOn: chosenAfterFirst}
 	clock := &fakeClock{stopAt: 4}
 
-	if err := NewLoop(Deps{Publish: publish, Adopt: adopt, Clock: clock, Health: &fakeHealth{}}).Execute(t.Context()); !errors.Is(err, errFakeWaitStop) {
+	if err := NewLoop(Deps{Publish: publish, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}}).Execute(t.Context()); !errors.Is(err, errFakeWaitStop) {
 		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
 	}
 

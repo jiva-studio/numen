@@ -34,6 +34,8 @@ type Deps struct {
 	Publish Courier
 	Adopt   Courier
 	Clock   ports.Clock
+	Jitter  ports.Jitter
+	SignIns ports.SignIns
 	Health  ports.Health
 	Hinted  <-chan struct{}
 }
@@ -52,25 +54,75 @@ func NewLoop(deps Deps) *Loop {
 	return &Loop{deps: deps, isFailed: false, isClean: false, isAdoptDue: true, adoptedAt: time.Time{}}
 }
 
-// Execute runs until ctx ends and returns its error with the failures of the last round. A failed round is tried again at the next one;
-// a failed publish is logged and shown to the person until a round publishes again. A round on a device that did not choose Numen Sync
-// did not reach the server and is no failure. An adopt that did not finish, for want of the choice or for a failure, runs again at the next
-// round; one that finished runs again after adoptInterval or at the next hint.
+// Execute runs until ctx ends and returns its error with the failures of the last round. A failed round waits from the upper half
+// of its doubling backoff up to one minute, or at least the Retry-After of a rate-limited answer; a failed publish is logged and
+// shown to the person until a round publishes again. A round that fails with a terminal session error waits for the next sign-in
+// that succeeds and resets the backoff. A round on a device that did not choose Numen Sync did not reach the server and is no
+// failure. An adopt that did not finish, for want of the choice or for a failure, runs again at the next round; one that finished
+// runs again after adoptInterval or at the next hint.
 func (u *Loop) Execute(ctx context.Context) error {
 	wait := publishInterval
 	for {
+		seen := u.deps.SignIns.CountSignIns()
 		published, adopted := u.runRound(ctx)
+		if err := ctx.Err(); err != nil {
+			return errors.Join(err, published, adopted)
+		}
+		if isTerminal(published) || isTerminal(adopted) {
+			if err := waitForSignIn(ctx, u.deps.SignIns.WatchSignIn(u.countOwnSignIn(published, adopted, seen))); err != nil {
+				return errors.Join(err, published, adopted)
+			}
+			wait = publishInterval
+			continue
+		}
 		isFailed := published != nil || adopted != nil
-		if !isFailed {
+		delay := publishInterval
+		if isFailed {
+			delay = max(u.pickWait(wait), getRetryAfter(published), getRetryAfter(adopted))
+		} else {
 			wait = publishInterval
 		}
-		if err := u.wait(ctx, wait); err != nil {
+		if err := u.wait(ctx, delay); err != nil {
 			return errors.Join(err, published, adopted)
 		}
 		if isFailed {
 			wait = min(2*wait, longestRetryWait)
 		}
 	}
+}
+
+func (u *Loop) countOwnSignIn(published, adopted error, seen uint64) uint64 {
+	var own uint64
+	if errors.Is(published, session.ErrUnauthenticated) {
+		own++
+	}
+	if errors.Is(adopted, session.ErrUnauthenticated) {
+		own++
+	}
+	return min(seen+own, u.deps.SignIns.CountSignIns())
+}
+
+func isTerminal(err error) bool {
+	return errors.As(err, new(session.DeviceRevokedError)) || errors.Is(err, session.ErrUpdateRequired) || errors.Is(err, session.ErrNoIdentity) ||
+		errors.Is(err, session.ErrSyncNotChosen) || errors.Is(err, session.ErrUnauthenticated)
+}
+
+func waitForSignIn(ctx context.Context, signedIn <-chan struct{}) error {
+	select {
+	case <-signedIn:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (u *Loop) pickWait(d time.Duration) time.Duration {
+	return d/2 + u.deps.Jitter.Pick(d-d/2)
+}
+
+func getRetryAfter(err error) time.Duration {
+	limited, _ := errors.AsType[session.RateLimitedError](err)
+	return limited.RetryAfter
 }
 
 func (u *Loop) runRound(ctx context.Context) (published, adopted error) {

@@ -188,7 +188,7 @@ func TestLoop_ShowsAFailedPublishAndClearsItWhenTheServerIsBack(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
 	go func() {
-		if err := newLoop(current.ChainDeps(), current.Clock).Execute(ctx); err != nil && !errors.Is(err, context.Canceled) {
+		if err := newLoop(current).Execute(ctx); err != nil && !errors.Is(err, context.Canceled) {
 			t.Error(err)
 		}
 	}()
@@ -214,7 +214,7 @@ func TestLoop_ClearsTheFailureAnEarlierRunLeftWhenNothingIsPending(t *testing.T)
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
 	go func() {
-		if err := newLoop(current.ChainDeps(), current.Clock).Execute(ctx); err != nil && !errors.Is(err, context.Canceled) {
+		if err := newLoop(current).Execute(ctx); err != nil && !errors.Is(err, context.Canceled) {
 			t.Error(err)
 		}
 	}()
@@ -253,16 +253,20 @@ func TestAdopt_RaisesANoticeWhenAnotherDeviceAddedADevice(t *testing.T) {
 	}
 }
 
-func newLoop(deps chaincourier.Deps, clock ports.Clock) *chainloop.Loop {
-	return chainloop.NewLoop(chainloop.Deps{Publish: chaincourier.NewPublish(deps), Adopt: chaincourier.NewAdopt(deps), Clock: clock, Health: deps.Health})
+func newLoop(c *synctest.Computer) *chainloop.Loop {
+	deps := c.ChainDeps()
+	return chainloop.NewLoop(chainloop.Deps{
+		Publish: chaincourier.NewPublish(deps), Adopt: chaincourier.NewAdopt(deps),
+		Clock: c.Clock, Jitter: synctest.NewJitter(1), SignIns: c.SignIn.GetSignIns(), Health: deps.Health,
+	})
 }
 
-func startLoop(t *testing.T, deps chaincourier.Deps, clock ports.Clock) {
+func startLoop(t *testing.T, c *synctest.Computer) {
 	t.Helper()
 	ctx, stop := context.WithCancel(t.Context())
 	t.Cleanup(stop)
 	go func() {
-		if err := newLoop(deps, clock).Execute(ctx); err != nil && !errors.Is(err, context.Canceled) {
+		if err := newLoop(c).Execute(ctx); err != nil && !errors.Is(err, context.Canceled) {
 			t.Error(err)
 		}
 	}()
@@ -275,7 +279,7 @@ func TestLoop_DoublesTheWaitAfterEachFailedRoundUpToAMinute(t *testing.T) {
 		t.Fatal(err)
 	}
 	current.GoOffline()
-	startLoop(t, current.ChainDeps(), current.Clock)
+	startLoop(t, current)
 
 	want := time.Second
 	for range 9 {
