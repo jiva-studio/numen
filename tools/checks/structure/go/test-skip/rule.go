@@ -220,46 +220,59 @@ func listBareTestSkips(root string, trees []string, pkgs []*packages.Package) (s
 	typed := indexTypedTestFiles(pkgs)
 	fsys := os.DirFS(root)
 	for _, tree := range trees {
-		walkErr := fs.WalkDir(fsys, tree, func(rel string, entry fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if entry.IsDir() {
-				if rel == tree {
-					return nil
-				}
-				if _, statErr := fs.Stat(fsys, path.Join(rel, "go.mod")); isSkippedDir(entry.Name()) || statErr == nil {
-					return fs.SkipDir
-				}
-				return nil
-			}
-			if !strings.HasSuffix(rel, "_test.go") {
-				return nil
-			}
-			abs := filepath.Join(root, filepath.FromSlash(rel))
-			var lines []int
-			if tf, ok := typed[getCanonicalPath(abs)]; ok {
-				out.typedFiles++
-				lines = listBareSkips(tf.file, tf.fset, tf.info)
-			} else {
-				fset := token.NewFileSet()
-				file, parseErr := parser.ParseFile(fset, abs, nil, parser.SkipObjectResolution)
-				if parseErr != nil {
-					return parseErr
-				}
-				lines = listBareSkips(file, fset, nil)
-			}
-			out.files++
-			for _, line := range lines {
-				out.found = append(out.found, rel+":"+strconv.Itoa(line)+" skips a test outside an if or a switch, or names an issue: a skip waits on the machine, or the test is deleted")
-			}
-			return nil
-		})
-		if walkErr != nil {
-			return scan{}, walkErr
+		if err := walkTreeTestSkips(fsys, root, tree, typed, &out); err != nil {
+			return scan{}, err
 		}
 	}
 	return out, nil
+}
+
+func walkTreeTestSkips(fsys fs.FS, root, tree string, typed map[string]typedFile, out *scan) error {
+	return fs.WalkDir(fsys, tree, func(rel string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			return decideDirStep(fsys, tree, rel, entry.Name())
+		}
+		if !strings.HasSuffix(rel, "_test.go") {
+			return nil
+		}
+		lines, isTyped, scanErr := scanTestFile(filepath.Join(root, filepath.FromSlash(rel)), typed)
+		if scanErr != nil {
+			return scanErr
+		}
+		if isTyped {
+			out.typedFiles++
+		}
+		out.files++
+		for _, line := range lines {
+			out.found = append(out.found, rel+":"+strconv.Itoa(line)+" skips a test outside an if or a switch, or names an issue: a skip waits on the machine, or the test is deleted")
+		}
+		return nil
+	})
+}
+
+func decideDirStep(fsys fs.FS, tree, rel, name string) error {
+	if rel == tree {
+		return nil
+	}
+	if _, statErr := fs.Stat(fsys, path.Join(rel, "go.mod")); isSkippedDir(name) || statErr == nil {
+		return fs.SkipDir
+	}
+	return nil
+}
+
+func scanTestFile(abs string, typed map[string]typedFile) ([]int, bool, error) {
+	if tf, ok := typed[getCanonicalPath(abs)]; ok {
+		return listBareSkips(tf.file, tf.fset, tf.info), true, nil
+	}
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, abs, nil, parser.SkipObjectResolution)
+	if err != nil {
+		return nil, false, err
+	}
+	return listBareSkips(file, fset, nil), false, nil
 }
 
 // Check fails on a Skip, Skipf or SkipNow of a Go test that no if or switch guards, or whose constant message names an issue.
