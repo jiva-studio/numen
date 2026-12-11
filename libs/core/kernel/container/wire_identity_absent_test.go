@@ -42,7 +42,7 @@ func TestDeletingTheIdentityRemovesTheAbsentFilesOfTheProvidersThatRequireItInEv
 	}
 	for _, v := range []domain.Vault{firstVault, secondVault} {
 		rows := []vault.AbsentFile{entry("Books/Guide.pdf", syncPluginID), entry("Videos/Talk.mp4", otherProviderID)}
-		if err := db.AbsentFiles().PutAbsentFiles(t.Context(), v, rows); err != nil {
+		if err := db.Vaults().AbsentFiles().PutAbsentFiles(t.Context(), v, rows); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -51,7 +51,7 @@ func TestDeletingTheIdentityRemovesTheAbsentFilesOfTheProvidersThatRequireItInEv
 	exec := &PluginExecution{Runtime: pluginRuntime{Listing: listedPlugins{plugins: []manifest.DiscoveredPlugin{
 		newDiscoveredPlugin(syncPluginID, manifest.RequirementIdentity), newDiscoveredPlugin(otherProviderID),
 	}}}}
-	wiring := vaultwiring.Parts{Clock: testsupport.NewClockAt(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)), AbsentFiles: db.AbsentFiles()}
+	wiring := vaultwiring.Parts{Clock: testsupport.NewClockAt(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)), AbsentFiles: db.Vaults().AbsentFiles()}
 	use := openWindowIdentityUseCases(pluginInstall{Keys: identity.SharedKeys{Store: keys}}, exec, wiring, res, nil)
 	words, err := use.Identity.GenerateWords.Execute(t.Context())
 	if err != nil {
@@ -66,7 +66,7 @@ func TestDeletingTheIdentityRemovesTheAbsentFilesOfTheProvidersThatRequireItInEv
 	}
 
 	for _, v := range []domain.Vault{firstVault, secondVault} {
-		rows, err := db.AbsentFiles().ListAbsentFiles(t.Context(), v)
+		rows, err := db.Vaults().AbsentFiles().ListAbsentFiles(t.Context(), v)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -26,11 +26,11 @@ func scanVault(t *testing.T, notes map[string]string) (check.Checks, domain.Vaul
 	}
 	testsupport.CloseAfter(t, db)
 
-	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults().Repository(), db.Notes().Repository(), db.Notes().Queries(), db.Maintenance(), db.Chunks().Sources())
 	if _, err := scan.Execute(t.Context(), v); err != nil {
 		t.Fatal(err)
 	}
-	return check.CreateStandard(db.NoteProblems()), v
+	return check.CreateStandard(db.Notes().Problems()), v
 }
 
 func run(t *testing.T, l check.Checks, v domain.Vault, named ...domain.Check) []domain.VaultProblem {

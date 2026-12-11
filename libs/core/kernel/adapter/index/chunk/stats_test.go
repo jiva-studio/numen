@@ -87,7 +87,7 @@ func TestGetIndexCounts(t *testing.T) {
 				source{path: "lib/b.epub", large: "l", smalls: []string{"b1"}}.save(t, db)
 				embed(t, db, vaultA, "lib/a.epub", 0xF0)
 				embed(t, db, vaultA, "lib/b.epub", 0xF0)
-				if err := db.Chunks().RemoveSources(t.Context(), vaultA, "book", []string{"lib/a.epub"}); err != nil {
+				if err := db.Chunks().Repository().RemoveSources(t.Context(), vaultA, "book", []string{"lib/a.epub"}); err != nil {
 					t.Fatal(err)
 				}
 			},
@@ -133,7 +133,7 @@ func TestGetIndexCounts(t *testing.T) {
 			db := openIndex(t)
 			one.setup(t, db)
 
-			got, err := db.ChunkVectors().GetIndexCounts(t.Context(), one.vault, recipe)
+			got, err := db.Chunks().Vectors().GetIndexCounts(t.Context(), one.vault, recipe)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -156,7 +156,7 @@ func TestGetIndexCountsFailsOnABrokenIndex(t *testing.T) {
 
 func TestGetIndexSizes(t *testing.T) {
 	db := openIndex(t)
-	empty, err := db.ChunkVectors().GetIndexSizes(t.Context())
+	empty, err := db.Chunks().Vectors().GetIndexSizes(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestGetIndexSizes(t *testing.T) {
 
 	source{path: "lib/a.epub", large: "l", smalls: []string{"a1", "a2", "a3"}}.save(t, db)
 	embed(t, db, vaultA, "lib/a.epub", 0xF0)
-	full, err := db.ChunkVectors().GetIndexSizes(t.Context())
+	full, err := db.Chunks().Vectors().GetIndexSizes(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ func TestGetIndexSizesFailsOnAClosedIndex(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := openIndex(t).ChunkVectors().GetIndexSizes(ctx); err == nil {
+	if _, err := openIndex(t).Chunks().Vectors().GetIndexSizes(ctx); err == nil {
 		t.Error("a canceled call answered")
 	}
 }
@@ -217,11 +217,11 @@ func TestGetIndexCountsBelowTheMinimum(t *testing.T) {
 			db := openIndex(t)
 			source{path: "lib/a.epub", large: "l", smalls: []string{"a1", "a2", "a3"}}.save(t, db)
 			embed(t, db, vaultA, "lib/a.epub", 0xF0)
-			if _, err := db.VectorIndex().ApplyMinChunkLength(t.Context(), one.minimum); err != nil {
+			if _, err := db.Chunks().VectorIndex().ApplyMinChunkLength(t.Context(), one.minimum); err != nil {
 				t.Fatal(err)
 			}
 
-			got, err := db.ChunkVectors().GetIndexCounts(t.Context(), vaultA, recipe)
+			got, err := db.Chunks().Vectors().GetIndexCounts(t.Context(), vaultA, recipe)
 			if err != nil {
 				t.Fatal(err)
 			}

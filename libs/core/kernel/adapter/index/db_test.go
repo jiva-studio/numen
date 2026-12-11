@@ -123,10 +123,10 @@ func TestTheVectorIndexIsFittedToTheModel(t *testing.T) {
 	ctx := t.Context()
 	db := openDB(t)
 
-	if err := db.VectorIndex().FitVectors(ctx, 384, narrowRecipe(384)); err != nil {
+	if err := db.Chunks().VectorIndex().FitVectors(ctx, 384, narrowRecipe(384)); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.VectorIndex().FitVectors(ctx, 384, narrowRecipe(384)); err != nil {
+	if err := db.Chunks().VectorIndex().FitVectors(ctx, 384, narrowRecipe(384)); err != nil {
 		t.Fatalf("fitting to the width it already holds: %v", err)
 	}
 
@@ -142,7 +142,7 @@ func TestFittingToAnotherWidthKeepsWhatWasMade(t *testing.T) {
 	ctx := t.Context()
 	db := openDB(t)
 
-	if err := db.VectorIndex().FitVectors(ctx, 384, narrowRecipe(384)); err != nil {
+	if err := db.Chunks().VectorIndex().FitVectors(ctx, 384, narrowRecipe(384)); err != nil {
 		t.Fatal(err)
 	}
 	embedAtWidth(t, db, getFirstVault(), 384)
@@ -154,14 +154,14 @@ func TestFittingToAnotherWidthKeepsWhatWasMade(t *testing.T) {
 		t.Fatalf("%d of %d vectors reached the coarse index", coarse, made)
 	}
 
-	if err := db.VectorIndex().FitVectors(ctx, 1024, narrowRecipe(1024)); err != nil {
+	if err := db.Chunks().VectorIndex().FitVectors(ctx, 1024, narrowRecipe(1024)); err != nil {
 		t.Fatal(err)
 	}
 	if remaining := countRows(t, db, `SELECT count(*) FROM vectors`); remaining != made {
 		t.Errorf("%d of %d vectors survived a change of width", remaining, made)
 	}
 
-	if err := db.VectorIndex().FitVectors(ctx, 384, narrowRecipe(384)); err != nil {
+	if err := db.Chunks().VectorIndex().FitVectors(ctx, 384, narrowRecipe(384)); err != nil {
 		t.Fatal(err)
 	}
 	if back := countRows(t, db, `SELECT count(*) FROM chunks_vec`); back != made {
@@ -176,19 +176,19 @@ func embedAtWidth(t *testing.T, db *DB, vault domain.Vault, dims int) {
 	ctx := t.Context()
 
 	path := "library/" + strconv.Itoa(dims) + ".epub"
-	if err := db.Chunks().SaveSource(ctx, vault.ID, chunk.Source{
+	if err := db.Chunks().Repository().SaveSource(ctx, vault.ID, chunk.Source{
 		Path: path, Kind: "book", Size: 100, MTime: 1, ContentHash: "h" + path, Recipe: "epub",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Chunks().ReplaceChunks(ctx, vault.ID, "book", path, []chunk.Chunk{{
+	if err := db.Chunks().Repository().ReplaceChunks(ctx, vault.ID, "book", path, []chunk.Chunk{{
 		Start: 0, Length: 50, Text: "whole",
 		Small: []chunk.Chunk{{Start: 0, Length: 50, Text: "a chunk of text"}},
 	}}); err != nil {
 		t.Fatal(err)
 	}
 
-	unembedded, err := db.ChunkVectors().GetUnembeddedChunks(ctx, vault.ID, narrowRecipe(dims), chunk.Cursor{}, 10)
+	unembedded, err := db.Chunks().Vectors().GetUnembeddedChunks(ctx, vault.ID, narrowRecipe(dims), chunk.Cursor{}, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +208,7 @@ func embedAtWidth(t *testing.T, db *DB, vault domain.Vault, dims int) {
 			Value: make([]byte, dims), Coarse: make([]byte, dims/8),
 		})
 	}
-	if err := db.Chunks().SaveVectors(ctx, vectors); err != nil {
+	if err := db.Chunks().Repository().SaveVectors(ctx, vectors); err != nil {
 		t.Fatalf("a %d-dimension vector could not be written: %v", dims, err)
 	}
 }

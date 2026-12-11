@@ -21,15 +21,9 @@ import (
 	_ "modernc.org/sqlite"
 	_ "modernc.org/sqlite/vec"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/absent"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/changefeed"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/chunk"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/note"
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/opentabs"
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/operationresult"
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/searchpolicy"
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/vault"
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/version"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 )
 
@@ -175,75 +169,24 @@ func (d *DB) Close() error {
 	return cacheErr
 }
 
-func (d *DB) Vaults() *vault.Repository {
-	return vault.NewRepository(d.write).SetChangeHandler(d.noteCache.Invalidate)
+// Notes is the note aggregate: its writes, its queries and what the index found wrong in the notes.
+func (d *DB) Notes() NoteStore {
+	return NoteStore{write: d.write, read: d.read, frontmatter: d.frontmatter, feed: d.feed, cache: d.noteCache}
 }
-func (d *DB) Notes() *note.Repository {
-	return note.NewRepository(d.write).SetFrontmatterChanges(d.frontmatter).SetChangeFeed(d.feed)
+
+// Chunks is the chunk aggregate: the sources, their chunks and their vectors.
+func (d *DB) Chunks() ChunkStore {
+	return ChunkStore{write: d.write, read: d.read, feed: d.feed, minimum: &d.minimum}
 }
-func (d *DB) Chunks() *chunk.Repository { return chunk.NewRepository(d.write).SetChangeFeed(d.feed) }
 
-// FrontmatterChanges reports the notes whose frontmatter a write through Notes changed.
-func (d *DB) FrontmatterChanges() *note.FrontmatterChanges { return d.frontmatter }
+// Feed is the file change feed of each vault and the writes that change it.
+func (d *DB) Feed() FeedStore { return FeedStore{read: d.read, changes: d.feed} }
 
-// FeedChanges reports each committed write through Notes or Chunks that can change the file change feed.
-func (d *DB) FeedChanges() *changefeed.Changes { return d.feed }
-
-// FileChanges reads the file change feed of each vault.
-func (d *DB) FileChanges() *changefeed.Feed { return changefeed.NewFeed(d.read) }
+// Vaults is the registry of the vaults and the records the index keeps for each of them.
+func (d *DB) Vaults() VaultStore { return VaultStore{write: d.write, read: d.read, cache: d.noteCache} }
 
 // Maintenance writes, so it takes the pool that is allowed to.
 func (d *DB) Maintenance() DatabaseMaintenance { return DatabaseMaintenance{d.write} }
-
-// NoteQueries reads, so it takes the pool that does not wait for the writer.
-func (d *DB) NoteQueries() *note.Queries { return note.NewQueries(d.read).WithCache(d.noteCache) }
-
-// NoteQueryReads reads, so it takes the pool that does not wait for the writer.
-func (d *DB) NoteQueryReads() *note.QueryReads {
-	return note.NewQueryReads(d.read).WithCache(d.noteCache)
-}
-
-// NoteProblems reads what the index found wrong in the notes.
-func (d *DB) NoteProblems() *note.Problems { return note.NewProblems(d.read) }
-
-// ChunkFiles reads, so a scan decides what to read again while a search answers.
-func (d *DB) ChunkFiles() *chunk.Files { return chunk.NewFiles(d.read) }
-
-// ChunkSearch reads, so a search answers while a scan is still writing.
-func (d *DB) ChunkSearch() *chunk.Search { return chunk.NewSearch(d.read) }
-
-// ChunkVectors reads the vectors and the chunks that lack one.
-func (d *DB) ChunkVectors() *chunk.Vectors { return chunk.NewVectors(d.read, &d.minimum) }
-
-// Sources is the source and vector ports over the chunk tables. It writes and
-// reads both, through the pool each half belongs to.
-func (d *DB) Sources() sources {
-	return sources{
-		queries:  queries{files: d.ChunkFiles(), vectors: d.ChunkVectors()},
-		db:       d.write,
-		feed:     d.feed,
-		write:    d.Chunks(),
-		versions: d.TextVersions(),
-	}
-}
-
-// TextVersions is the text versions of every vault. A rebuild of the index
-// reads the vaults again and leaves them as they are.
-func (d *DB) TextVersions() *version.Repository { return version.NewRepository(d.read, d.write) }
-
-// NewOpenTabs is the tabs the window has open on every vault, kept in the database of the index. A rebuild of the
-// index leaves them as they are.
-func NewOpenTabs(d *DB) *opentabs.Repository { return opentabs.NewRepository(d.read, d.write) }
-
-// AbsentFiles is the registry of the files each vault lists and does not hold. A rebuild of the
-// index empties it, and the plugin that filled it sends it again.
-func (d *DB) AbsentFiles() *absent.Repository { return absent.NewRepository(d.read, d.write) }
-
-// SearchFloors is the effective similarity floor of every vault under every recipe. A rebuild of
-// the index leaves it as it is.
-func (d *DB) SearchFloors() *searchpolicy.Repository {
-	return searchpolicy.NewRepository(d.read, d.write)
-}
 
 func buildDSN(path string, pos settings) string {
 	return buildDSNWithPragmas(path, append(slices.Clone(getPragmas()), pos.synchronous))
@@ -261,10 +204,4 @@ func buildDSNWithPragmas(path string, pragmas []string) string {
 		separator = "&"
 	}
 	return path + separator + q.Encode()
-}
-
-// GetOperationResults is the stored results of connection operations, at most maxRows of them. A rebuild of the
-// index empties it.
-func (d *DB) GetOperationResults(maxRows int) *operationresult.Repository {
-	return operationresult.NewRepository(d.write, maxRows)
 }

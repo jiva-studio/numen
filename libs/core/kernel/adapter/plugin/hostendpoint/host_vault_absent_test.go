@@ -81,7 +81,7 @@ func newPhoneVault(t *testing.T, held map[string]string) phoneVault {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, db)
-	registry := db.AbsentFiles()
+	registry := db.Vaults().AbsentFiles()
 	readers := vaultabsent.NewReaders(vaultreader.Readers{}, registry)
 	writers := vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}
 	store := memoryStore{files: map[string][]byte{}, asked: new(string)}

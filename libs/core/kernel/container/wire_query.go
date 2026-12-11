@@ -25,12 +25,12 @@ func newFindSearchResults(
 	ports queryPorts, settingsDeps settingswiring.Parts, searchDeps vaultwiring.TextSearch, db *vaultwiring.Index, source vaultwiring.SourceAccess, reports queryReports,
 ) *searchqueryusecase.FindSearchResults {
 	limits, stageLimits := readSearchLimits(settingsDeps, reports.reportSettingsError)
-	search := db.ChunkSearch()
+	search := db.Chunks().Search()
 	evaluate := searchqueryusecase.NewEvaluateQuery(searchqueryusecase.EvaluateQueryDeps{
 		Documents: search,
 		Chunks:    search,
-		Contents:  db.NoteQueryReads(),
-		Links:     db.NoteQueryReads(),
+		Contents:  db.Notes().QueryReads(),
+		Links:     db.Notes().QueryReads(),
 		Functions: ports.functions,
 		Matcher:   wordmatch.NewMatcher(),
 		Readers:   searchDeps.VaultReaders,
@@ -43,7 +43,7 @@ func newFindSearchResults(
 		Calls:   ports.calls,
 		Rows:    ports.rows,
 		Resolve: ports.resolve,
-		Results: db.GetOperationResults(operationResultRows),
+		Results: db.Vaults().GetOperationResults(operationResultRows),
 		Clock:   ports.clock,
 		Readers: searchDeps.VaultReaders,
 		Texts:   searchDeps.TextReaders,

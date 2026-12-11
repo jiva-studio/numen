@@ -77,8 +77,8 @@ func newFollowedVault(t *testing.T, notes map[string]string, watcher *manualWatc
 	follow := indexing.NewFollow(
 		watcher,
 		indexing.NewRefreshFrom(indexing.RefreshDeps{
-			Readers: vaultreader.Readers{}, Vaults: db.Vaults(), Notes: db.Notes(),
-			Queries: db.Sources(), Sources: db.Sources(), Now: testsupport.GetMachine(),
+			Readers: vaultreader.Readers{}, Vaults: db.Vaults().Repository(), Notes: db.Notes().Repository(),
+			Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: testsupport.GetMachine(),
 			Ledger: indexing.NewLedger(),
 		}),
 		scanner(vaultreader.Readers{}, db), func(m indexing.VaultChanges) { moved <- m }, nil,
@@ -210,8 +210,8 @@ func TestATroubleThatIsOverStopsBeingReported(t *testing.T) {
 	follow := indexing.NewFollow(
 		watcher,
 		indexing.NewRefreshFrom(indexing.RefreshDeps{
-			Readers: readers, Vaults: db.Vaults(), Notes: db.Notes(),
-			Queries: db.Sources(), Sources: db.Sources(), Now: testsupport.GetMachine(),
+			Readers: readers, Vaults: db.Vaults().Repository(), Notes: db.Notes().Repository(),
+			Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: testsupport.GetMachine(),
 			Ledger: indexing.NewLedger(),
 		}),
 		scanner(vaultreader.Readers{}, db), nil, func(err error) { reported <- err },
@@ -275,8 +275,8 @@ func TestAWatchEndsWhenTheWatcherStops(t *testing.T) {
 	follow := indexing.NewFollow(
 		watcher,
 		indexing.NewRefreshFrom(indexing.RefreshDeps{
-			Readers: vaultreader.Readers{}, Vaults: db.Vaults(), Notes: db.Notes(),
-			Queries: db.Sources(), Sources: db.Sources(), Now: testsupport.GetMachine(),
+			Readers: vaultreader.Readers{}, Vaults: db.Vaults().Repository(), Notes: db.Notes().Repository(),
+			Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: testsupport.GetMachine(),
 			Ledger: indexing.NewLedger(),
 		}),
 		scanner(vaultreader.Readers{}, db), nil, nil,
@@ -317,8 +317,8 @@ func TestAWalkThatFailsIsReportedAndClearedByTheNextOne(t *testing.T) {
 	follow := indexing.NewFollow(
 		watcher,
 		indexing.NewRefreshFrom(indexing.RefreshDeps{
-			Readers: vaultreader.Readers{}, Vaults: db.Vaults(), Notes: db.Notes(),
-			Queries: db.Sources(), Sources: db.Sources(), Now: testsupport.GetMachine(),
+			Readers: vaultreader.Readers{}, Vaults: db.Vaults().Repository(), Notes: db.Notes().Repository(),
+			Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: testsupport.GetMachine(),
 			Ledger: indexing.NewLedger(),
 		}),
 		scanner(readers, db), func(m indexing.VaultChanges) { moved <- m }, func(err error) { reported <- err },
@@ -368,8 +368,8 @@ func TestWatchRetriesAFailedRefresh(t *testing.T) {
 	follow := indexing.NewFollow(
 		watcher,
 		indexing.NewRefreshFrom(indexing.RefreshDeps{
-			Readers: readers, Vaults: db.Vaults(), Notes: db.Notes(),
-			Queries: db.Sources(), Sources: db.Sources(), Now: testsupport.GetMachine(),
+			Readers: readers, Vaults: db.Vaults().Repository(), Notes: db.Notes().Repository(),
+			Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: testsupport.GetMachine(),
 			Ledger: indexing.NewLedger(),
 		}),
 		scanner(vaultreader.Readers{}, db), func(m indexing.VaultChanges) { moved <- m }, func(err error) { reported <- err },

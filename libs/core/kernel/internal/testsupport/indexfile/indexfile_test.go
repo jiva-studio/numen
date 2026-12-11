@@ -57,7 +57,7 @@ func TestCopiesAreIndependent(t *testing.T) {
 	}
 	defer testsupport.Close(t, two)
 
-	if err := one.Vaults().Register(t.Context(), "abcdefghijklmnop"); err != nil {
+	if err := one.Vaults().Repository().Register(t.Context(), "abcdefghijklmnop"); err != nil {
 		t.Fatal(err)
 	}
 

@@ -11,7 +11,7 @@ import (
 func saveRecognizedSource(t *testing.T, db *DB, vault domain.Vault, path, hash string) {
 	t.Helper()
 
-	if err := db.Chunks().SaveSource(t.Context(), vault.ID, chunk.Source{
+	if err := db.Chunks().Repository().SaveSource(t.Context(), vault.ID, chunk.Source{
 		Path: path, Kind: "book", Size: 1000, MTime: 1, ContentHash: hash, Producer: "ocr",
 	}); err != nil {
 		t.Fatal(err)
@@ -34,7 +34,7 @@ func TestRecognizedStaysInsideItsVault(t *testing.T) {
 		{getFirstVault(), chunk.SourceText{Path: "library/first.pdf", Producer: "ocr", ContentHash: "hash-first"}},
 		{getSecond(), chunk.SourceText{Path: "library/second.pdf", Producer: "ocr", ContentHash: "hash-second"}},
 	} {
-		found, err := db.ChunkFiles().GetRecognizedSources(t.Context(), c.vault.ID, "book")
+		found, err := db.Chunks().Files().GetRecognizedSources(t.Context(), c.vault.ID, "book")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -47,7 +47,7 @@ func TestRecognizedStaysInsideItsVault(t *testing.T) {
 func saveSectionedBook(t *testing.T, db *DB, vault domain.Vault, path string) {
 	t.Helper()
 	ctx := t.Context()
-	chunks := db.Chunks()
+	chunks := db.Chunks().Repository()
 
 	if err := chunks.SaveSource(ctx, vault.ID, chunk.Source{
 		Path: path, Kind: "book", Size: 1000, MTime: 1, ContentHash: "hash-" + path, Recipe: "pdf",
@@ -131,7 +131,7 @@ func TestOnlyTheChunkThatOpensASectionCarriesItsName(t *testing.T) {
 	db := openDB(t)
 	saveSectionedBook(t, db, getFirstVault(), "library/chaitanya.pdf")
 
-	named, err := db.ChunkSearch().GetNamedSections(ctx, getFirstVault().ID, sourcedomain.LexicalQuery{Text: "Madhavendra Puri", Kinds: nil, Limit: 10})
+	named, err := db.Chunks().Search().GetNamedSections(ctx, getFirstVault().ID, sourcedomain.LexicalQuery{Text: "Madhavendra Puri", Kinds: nil, Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func TestASectionNamePreservesWithTheSourceItCameFrom(t *testing.T) {
 	// A chunk id is reused by the next chunk that needs one, so a name
 	ctx := t.Context()
 	db := openDB(t)
-	chunks := db.Chunks()
+	chunks := db.Chunks().Repository()
 
 	if err := chunks.SaveSource(ctx, getFirstVault().ID, chunk.Source{
 		Path: "library/gone.pdf", Kind: "book", Size: 1000, MTime: 1, ContentHash: "hash-gone", Recipe: "pdf",
@@ -178,7 +178,7 @@ func TestASectionNamePreservesWithTheSourceItCameFrom(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	named, err := db.ChunkSearch().GetNamedSections(ctx, getFirstVault().ID, sourcedomain.LexicalQuery{Text: "Thermodynamics", Kinds: nil, Limit: 10})
+	named, err := db.Chunks().Search().GetNamedSections(ctx, getFirstVault().ID, sourcedomain.LexicalQuery{Text: "Thermodynamics", Kinds: nil, Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func TestASectionSplitAwayIsNotFoundByItsName(t *testing.T) {
 	saveSectionedBook(t, db, getFirstVault(), "library/chaitanya.pdf")
 
 	// Cut again, and this time nothing opens a section.
-	if err := db.Chunks().ReplaceChunks(ctx, getFirstVault().ID, "book", "library/chaitanya.pdf",
+	if err := db.Chunks().Repository().ReplaceChunks(ctx, getFirstVault().ID, "book", "library/chaitanya.pdf",
 		[]chunk.Chunk{{
 			Start: 0, Length: 100, Location: "Madhavendra Puri",
 			Text:  "Madhavendra Puri appeared in the fourteenth century.",
@@ -205,7 +205,7 @@ func TestASectionSplitAwayIsNotFoundByItsName(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	named, err := db.ChunkSearch().GetNamedSections(ctx, getFirstVault().ID, sourcedomain.LexicalQuery{Text: "Madhavendra Puri", Kinds: nil, Limit: 10})
+	named, err := db.Chunks().Search().GetNamedSections(ctx, getFirstVault().ID, sourcedomain.LexicalQuery{Text: "Madhavendra Puri", Kinds: nil, Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +221,7 @@ func TestASectionSurvivesTheWayASourceIsHandedOver(t *testing.T) {
 	ctx := t.Context()
 	db := openDB(t)
 
-	if err := db.Sources().SaveExtraction(ctx, getFirstVault().ID, domain.SourceChunks{
+	if err := db.Chunks().Sources().SaveExtraction(ctx, getFirstVault().ID, domain.SourceChunks{
 		Source: domain.Source{
 			FileStat: domain.FileStat{
 				Path: "library/chaitanya.pdf", Kind: domain.KindFile, Size: 1000, ModTime: getWalkedTime(),
@@ -239,7 +239,7 @@ func TestASectionSurvivesTheWayASourceIsHandedOver(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	named, err := db.ChunkSearch().GetNamedSections(ctx, getFirstVault().ID, sourcedomain.LexicalQuery{Text: "Madhavendra Puri", Kinds: nil, Limit: 10})
+	named, err := db.Chunks().Search().GetNamedSections(ctx, getFirstVault().ID, sourcedomain.LexicalQuery{Text: "Madhavendra Puri", Kinds: nil, Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +253,7 @@ func TestASectionSurvivesTheWayASourceIsHandedOver(t *testing.T) {
 
 func getTwoUnembedded(t *testing.T, db *DB) []chunk.Record {
 	t.Helper()
-	unembedded, err := db.ChunkVectors().GetUnembeddedChunks(t.Context(), getFirstVault().ID, "model", chunk.Cursor{}, 10)
+	unembedded, err := db.Chunks().Vectors().GetUnembeddedChunks(t.Context(), getFirstVault().ID, "model", chunk.Cursor{}, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,7 +273,7 @@ func saveVectorPerChunk(t *testing.T, db *DB) {
 			Coarse: bits(0x00), Value: getPreciseBytes(getVectorForSeed(0x00)),
 		})
 	}
-	if err := db.Chunks().SaveVectors(t.Context(), made); err != nil {
+	if err := db.Chunks().Repository().SaveVectors(t.Context(), made); err != nil {
 		t.Fatal(err)
 	}
 }

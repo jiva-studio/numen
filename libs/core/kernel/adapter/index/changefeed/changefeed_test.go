@@ -25,7 +25,7 @@ func openTestDB(t *testing.T) (*sql.DB, int64) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := idx.Vaults().Register(t.Context(), testVaultID); err != nil {
+	if err := idx.Vaults().Repository().Register(t.Context(), testVaultID); err != nil {
 		t.Fatal(err)
 	}
 	if err := idx.Close(); err != nil {

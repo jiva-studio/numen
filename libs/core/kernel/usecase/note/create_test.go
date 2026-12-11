@@ -99,7 +99,7 @@ func TestATitleTheFilenameCarriesWritesNoTitleKey(t *testing.T) {
 func TestCreatingNeedsNoIndexToLeaveTheNoteSaved(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, nil)
-	create := note.NewCreate(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.NoteQueries(), nil, testsupport.NewClock(), testsupport.NewEntropy(), nil)
+	create := note.NewCreate(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.Notes().Queries(), nil, testsupport.NewClock(), testsupport.NewEntropy(), nil)
 
 	created, err := create.Execute(t.Context(), c.vault, note.NewNote{Title: "Heat"})
 	if err != nil {
@@ -115,7 +115,7 @@ func TestCreatingInAVaultThatWillNotOpenForWritingMakesNothing(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, nil)
 	writers := brokenWriters{VaultWriters: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, open: errDiskGone}
-	create := note.NewCreate(writers, c.db.NoteQueries(), c.index, testsupport.NewClock(), testsupport.NewEntropy(), nil)
+	create := note.NewCreate(writers, c.db.Notes().Queries(), c.index, testsupport.NewClock(), testsupport.NewEntropy(), nil)
 
 	created, err := create.Execute(t.Context(), c.vault, note.NewNote{Title: "Heat"})
 
@@ -132,7 +132,7 @@ func TestCreateReportsAnIndexThatDidNotFollowAndTheNoteMade(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, nil)
 	create := note.NewCreate(
-		vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.NoteQueries(),
+		vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.Notes().Queries(),
 		func(context.Context, domain.Vault, []string) error { return errDiskGone }, testsupport.NewClock(), testsupport.NewEntropy(),
 		nil,
 	)
@@ -170,7 +170,7 @@ func TestANewNoteIsIdentifiedFromTheEntropyItIsGiven(t *testing.T) {
 	ids := make([]string, 2)
 	for i := range ids {
 		c := openChangeFixture(t, nil)
-		create := note.NewCreate(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.NoteQueries(), c.index, testsupport.NewClock(), testsupport.NewEntropy(), nil)
+		create := note.NewCreate(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.Notes().Queries(), c.index, testsupport.NewClock(), testsupport.NewEntropy(), nil)
 
 		created, err := create.Execute(t.Context(), c.vault, note.NewNote{Title: "Heat"})
 		if err != nil {

@@ -26,7 +26,7 @@ func TestRepository_BindsValuesAsParameters(t *testing.T) {
 
 	vault := domain.Vault{ID: "x'; DROP TABLE search_floors; --"}
 	recipe := "r' OR '1'='1"
-	floors := db.SearchFloors()
+	floors := db.Vaults().SearchFloors()
 	if err := floors.WriteFloor(t.Context(), vault, recipe, 0.25); err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestRepository_BindsValuesAsParameters(t *testing.T) {
 	if _, found, err := floors.ReadFloor(t.Context(), vault, recipe); err != nil || found {
 		t.Fatal("the floor is still there after DeleteFloor, or the read failed")
 	}
-	if got, err := db.SearchFloors().ListSmallChunkVectors(t.Context(), vault, recipe, 5); err != nil || len(got) != 0 {
+	if got, err := db.Vaults().SearchFloors().ListSmallChunkVectors(t.Context(), vault, recipe, 5); err != nil || len(got) != 0 {
 		t.Fatalf("ListSmallChunkVectors = %v, %v; want none", got, err)
 	}
 }

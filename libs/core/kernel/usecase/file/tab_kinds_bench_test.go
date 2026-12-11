@@ -25,14 +25,14 @@ func BenchmarkTabKinds(b *testing.B) {
 	}
 	testsupport.CloseAfter(b, db)
 	v := vaulttest.GenerateVault(b, 3431)
-	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults().Repository(), db.Notes().Repository(), db.Notes().Queries(), db.Maintenance(), db.Chunks().Sources())
 	if _, err := scan.Execute(b.Context(), v); err != nil {
 		b.Fatal(err)
 	}
 	choose := pluginentries.NewTabKindChoice()
 	kinds := getShippedKinds()
-	fromIndex := file.NewListTabKinds(db.NoteQueries(), choose, kinds, markdownTypes{}, nil)
-	fromFiles := file.NewListFileKinds(file.NewGetFileKinds(vaultreader.Readers{}, db.NoteQueries()), choose, kinds, markdownTypes{}, nil)
+	fromIndex := file.NewListTabKinds(db.Notes().Queries(), choose, kinds, markdownTypes{}, nil)
+	fromFiles := file.NewListFileKinds(file.NewGetFileKinds(vaultreader.Readers{}, db.Notes().Queries()), choose, kinds, markdownTypes{}, nil)
 
 	for _, size := range []int{13, 50} {
 		paths := make([]string, size)

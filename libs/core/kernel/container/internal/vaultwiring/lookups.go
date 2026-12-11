@@ -7,7 +7,7 @@ import (
 )
 
 func GetPluginLookups(db *Index) hostvault.Lookups {
-	queries, frontmatter, feed := db.NoteQueries(), db.NoteQueryReads(), db.FileChanges()
+	queries, frontmatter, feed := db.Notes().Queries(), db.Notes().QueryReads(), db.Feed().Files()
 	return hostvault.Lookups{
 		Notes: hostvault.Notes{
 			Notes:      query.NewGetNotes(queries),

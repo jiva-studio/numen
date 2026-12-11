@@ -86,13 +86,13 @@ func CreateTrash(clock machineport.Clock) vault.Trash { return trash.New(clock) 
 
 func CreateVaultUseCases(c Parts, registry vaultregistry.Ports, db *Index) VaultUseCases {
 	// Erase is Unregister and a folder that goes, so the two hold one Unregister.
-	unregister := vault.NewUnregister(registry.Vaults, registry.Remover, db.Vaults())
+	unregister := vault.NewUnregister(registry.Vaults, registry.Remover, db.Vaults().Repository())
 	identity := CreateIdentity(c.Options)
 	erase := vault.NewErase(identity, CreateTrash(c.Clock), unregister)
 	return VaultUseCases{
 		Change: VaultListUseCases{
 			Add:        NewAddVault(identity, c.Clock, registry),
-			Rename:     vault.NewRename(registry.Vaults, registry.Saver, db.Vaults()),
+			Rename:     vault.NewRename(registry.Vaults, registry.Saver, db.Vaults().Repository()),
 			Remove:     vault.NewRemove(registry.Lookup, unregister, erase),
 			Unregister: unregister,
 			Erase:      erase,

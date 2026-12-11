@@ -13,7 +13,7 @@ import (
 
 func (w world) addFile(t *testing.T, filePath string, size int64) {
 	t.Helper()
-	if err := w.db.Chunks().SaveSource(t.Context(), w.v.ID, chunk.Source{Path: filePath, Kind: "file", Size: size, MTime: 1, ContentHash: "h-" + filePath}); err != nil {
+	if err := w.db.Chunks().Repository().SaveSource(t.Context(), w.v.ID, chunk.Source{Path: filePath, Kind: "file", Size: size, MTime: 1, ContentHash: "h-" + filePath}); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -41,10 +41,10 @@ func openPhoneServing(t *testing.T, isServed func(provider string) bool, notes m
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, db)
-	if err := db.AbsentFiles().PutAbsentFiles(t.Context(), v, absent); err != nil {
+	if err := db.Vaults().AbsentFiles().PutAbsentFiles(t.Context(), v, absent); err != nil {
 		t.Fatal(err)
 	}
-	reader, err := vaultabsent.NewReaders(vaultreader.Readers{Options: vaultconfig.Options{}}, db.AbsentFiles()).WithServing(isServed).Open(v)
+	reader, err := vaultabsent.NewReaders(vaultreader.Readers{Options: vaultconfig.Options{}}, db.Vaults().AbsentFiles()).WithServing(isServed).Open(v)
 	if err != nil {
 		t.Fatal(err)
 	}

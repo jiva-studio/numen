@@ -10,7 +10,7 @@ import (
 
 func TestSearchFloorsKeepOneFloorPerVaultAndRecipeAndReplaceIt(t *testing.T) {
 	ctx := t.Context()
-	repo := openDB(t).SearchFloors()
+	repo := openDB(t).Vaults().SearchFloors()
 
 	if _, found, err := repo.ReadFloor(ctx, getFirstVault(), testRecipe); err != nil || found {
 		t.Fatalf("a floor was found before any was written: %v, %v", found, err)
@@ -40,7 +40,7 @@ func TestSearchFloorsKeepOneFloorPerVaultAndRecipeAndReplaceIt(t *testing.T) {
 
 func TestSearchFloorsAreStoredPerVaultAndPerRecipe(t *testing.T) {
 	ctx := t.Context()
-	repo := openDB(t).SearchFloors()
+	repo := openDB(t).Vaults().SearchFloors()
 	if err := repo.WriteFloor(ctx, getFirstVault(), testRecipe, 0.5); err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestSearchFloorsSurviveReopeningTheIndex(t *testing.T) {
 	ctx := t.Context()
 	path := t.TempDir() + "/index.db"
 	one := openDBAt(t, path)
-	if err := one.SearchFloors().WriteFloor(ctx, getFirstVault(), testRecipe, 0.5); err != nil {
+	if err := one.Vaults().SearchFloors().WriteFloor(ctx, getFirstVault(), testRecipe, 0.5); err != nil {
 		t.Fatal(err)
 	}
 	if err := one.Close(); err != nil {
@@ -73,7 +73,7 @@ func TestSearchFloorsSurviveReopeningTheIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, two)
-	got, found, err := two.SearchFloors().ReadFloor(ctx, getFirstVault(), testRecipe)
+	got, found, err := two.Vaults().SearchFloors().ReadFloor(ctx, getFirstVault(), testRecipe)
 	if err != nil || !found || got != 0.5 {
 		t.Errorf("after reopening: %v, %v, %v", got, found, err)
 	}
@@ -87,7 +87,7 @@ func TestSearchSampleChunksAreSmallChunksWithAVectorOfTheRecipe(t *testing.T) {
 	book(t, db, getSecond(), "library/three.epub", 0xaa)
 	cutBook(t, db, getFirstVault(), "library/bare.epub")
 
-	samples := db.SearchFloors()
+	samples := db.Vaults().SearchFloors()
 	got, err := samples.ListSmallChunkVectors(ctx, getFirstVault(), testRecipe, 100)
 	if err != nil {
 		t.Fatal(err)

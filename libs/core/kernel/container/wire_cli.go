@@ -156,16 +156,16 @@ func newCLIIndexed(ports registry.Ports, db *vaultwiring.Index, vaultDeps vaultw
 			Erase:      vault.NewEraseByName(find, change.Erase),
 		},
 		Scan: cli.Scan{
-			Scan: indexing.NewScanVault(indexing.NewReadWholeVaultByName(find, prepare.scan), db.NoteQueries()),
+			Scan: indexing.NewScanVault(indexing.NewReadWholeVaultByName(find, prepare.scan), db.Notes().Queries()),
 			Now:  vaultDeps.Clock.Now,
 		},
 		Search:   cli.Search{Search: searchusecase.NewByName(find, prepare.search)},
 		Links:    query.NewShowLinksByName(find, vaultwiring.CreateQueryUseCases(db).Refer.Links),
-		Problems: vault.NewGetProblemsByName(find, vaultwiring.GetProblems(db.NoteProblems())),
+		Problems: vault.NewGetProblemsByName(find, vaultwiring.GetProblems(db.Notes().Problems())),
 		Query: searchqueryusecase.NewFindSearchResultsByName(find, func(ctx context.Context, v domain.Vault) (*searchqueryusecase.FindSearchResults, error) {
 			return prepare.query(ctx, v, notices)
 		}),
-		OperationResults: operationresult.NewClearOperationResults(db.GetOperationResults(operationResultRows)),
+		OperationResults: operationresult.NewClearOperationResults(db.Vaults().GetOperationResults(operationResultRows)),
 	}
 }
 
@@ -174,7 +174,7 @@ func prepareCLIScan(i cliIndex, ctx context.Context, v domain.Vault, plan vaultw
 		return indexing.ReadWholeVault{}, err
 	}
 	embedder, why := openCLIEmbedder(i.closers, i.openSource, ctx)
-	read, err := vaultwiring.ReadWholeVault(plan, i.db, embedder.SearchSource, v, vaultwiring.CreateRefresh(vaultDeps, i.db, i.db.Notes()))
+	read, err := vaultwiring.ReadWholeVault(plan, i.db, embedder.SearchSource, v, vaultwiring.CreateRefresh(vaultDeps, i.db, i.db.Notes().Repository()))
 	if err != nil {
 		return indexing.ReadWholeVault{}, err
 	}

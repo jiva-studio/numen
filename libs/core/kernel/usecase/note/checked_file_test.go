@@ -38,11 +38,11 @@ func TestRemoveCheckedFile_KeepsAnEditSavedWhileItLooksUpTheFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	baseline := domain.FileStat{Path: path, Hash: domain.HashContent([]byte("original"))}
-	sources := savingSources{SourcesUnder: c.db.Sources(), save: func(ctx context.Context) error {
+	sources := savingSources{SourcesUnder: c.db.Chunks().Sources(), save: func(ctx context.Context) error {
 		_, err := writer.Write(ctx, path, []byte("edited"), baseline)
 		return err
 	}}
-	remove := note.NewRemove(writers, c.db.NoteQueries(), sources, c.db.Sources(), c.index, nil)
+	remove := note.NewRemove(writers, c.db.Notes().Queries(), sources, c.db.Chunks().Sources(), c.index, nil)
 	checked := note.NewRemoveChecked(note.NewRemoveFile(&remove), vaultreader.Readers{})
 
 	if _, err := checked.Execute(t.Context(), c.vault, path, &baseline); !errors.Is(err, edit.ErrStale) {
@@ -75,7 +75,7 @@ func TestMoveCheckedFile_KeepsTheBytesWhenBothSpellingsReachTheSameFile(t *testi
 	if !os.SameFile(source, target) {
 		t.Skip("the two spellings resolve to separate files")
 	}
-	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Sources(), nil), vaultreader.Readers{})
+	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Chunks().Sources(), nil), vaultreader.Readers{})
 	baseline := domain.FileStat{Path: to, Hash: domain.HashContent([]byte(content))}
 
 	if count, err := move.Execute(t.Context(), c.vault, from, to, &baseline); err != nil || count != 1 {
@@ -108,7 +108,7 @@ func TestMoveCheckedFile_RequiresExistingAlias(t *testing.T) {
 	if !errors.Is(err, fs.ErrNotExist) {
 		t.Fatal(err)
 	}
-	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Sources(), nil), vaultreader.Readers{})
+	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Chunks().Sources(), nil), vaultreader.Readers{})
 	baseline := domain.FileStat{Path: to, Hash: domain.HashContent([]byte(content))}
 
 	if count, err := move.Execute(t.Context(), c.vault, from, to, &baseline); !errors.Is(err, fs.ErrNotExist) || count != 0 {
@@ -133,7 +133,7 @@ func checkFolderMove(t *testing.T, from string) {
 		"Food/Drinks/Tea.md":    "green",
 		"Foods/Other.md":        "fruit",
 	})
-	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Sources(), nil), vaultreader.Readers{})
+	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Chunks().Sources(), nil), vaultreader.Readers{})
 
 	count, err := move.Execute(t.Context(), c.vault, from, "Meals", nil)
 
@@ -149,7 +149,7 @@ func checkFolderMove(t *testing.T, from string) {
 	if _, err := os.Stat(filepath.Join(c.vault.Path, "Food")); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("stat of the old folder = %v, want no folder", err)
 	}
-	found, err := c.db.Sources().GetSourcesUnder(t.Context(), c.vault.ID, "Meals")
+	found, err := c.db.Chunks().Sources().GetSourcesUnder(t.Context(), c.vault.ID, "Meals")
 	if err != nil || len(found) != 2 {
 		t.Errorf("indexed files at the destination = %v, %v, want two files", found, err)
 	}
@@ -162,7 +162,7 @@ func TestMoveCheckedFile_RefusesAnInvalidPath(t *testing.T) {
 	t.Parallel()
 	const original = "Food/Shopping list.md"
 	c := openChangeFixture(t, map[string]string{original: "milk"})
-	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Sources(), nil), vaultreader.Readers{})
+	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Chunks().Sources(), nil), vaultreader.Readers{})
 
 	count, err := move.Execute(t.Context(), c.vault, "\x00/../Food", "Meals", nil)
 
@@ -215,7 +215,7 @@ func checkFolderAlias(t *testing.T, original, alias string) {
 	} else if err != nil {
 		t.Fatal(err)
 	}
-	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Sources(), nil), readers)
+	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Chunks().Sources(), nil), readers)
 
 	count, err := move.Execute(t.Context(), c.vault, alias, "Meals", nil)
 
@@ -228,7 +228,7 @@ func checkFolderAlias(t *testing.T, original, alias string) {
 	if _, err := os.Stat(filepath.Join(c.vault.Path, "Meals")); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("stat of the destination folder = %v, want no folder", err)
 	}
-	found, err := c.db.Sources().GetSourcesUnder(t.Context(), c.vault.ID, folder)
+	found, err := c.db.Chunks().Sources().GetSourcesUnder(t.Context(), c.vault.ID, folder)
 	if err != nil || len(found) != 1 || found[0].Path != path {
 		t.Errorf("indexed files at the source = %v, %v, want the original path", found, err)
 	}
@@ -248,7 +248,7 @@ func checkEmptyFolderMove(t *testing.T, source string) {
 	if err := os.MkdirAll(from, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Sources(), nil), vaultreader.Readers{})
+	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Chunks().Sources(), nil), vaultreader.Readers{})
 
 	count, err := move.Execute(t.Context(), c.vault, source, "Meals", nil)
 
@@ -268,7 +268,7 @@ func TestMoveCheckedFile_RefusesAnIgnoredFile(t *testing.T) {
 	const path = ".shopping.md"
 	const content = "milk"
 	c := openChangeFixture(t, map[string]string{path: content})
-	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Sources(), nil), vaultreader.Readers{})
+	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Chunks().Sources(), nil), vaultreader.Readers{})
 
 	count, err := move.Execute(t.Context(), c.vault, path, "Shopping.md", nil)
 
@@ -286,7 +286,7 @@ func TestMoveCheckedFile_RefusesAFolderForAFileBaseline(t *testing.T) {
 		"Food/Shopping list.md": "milk",
 		"Food/Drinks/Tea.md":    "green",
 	})
-	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Sources(), nil), vaultreader.Readers{})
+	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Chunks().Sources(), nil), vaultreader.Readers{})
 	baseline := domain.FileStat{Path: "Food", Hash: domain.HashContent([]byte("original file"))}
 
 	count, err := move.Execute(t.Context(), c.vault, "Food", "Meals", &baseline)

@@ -33,7 +33,7 @@ func TestWordMatchingMatchesTheTextsTheIndexMatchesForTheSameQuery(t *testing.T)
 	}
 
 	for _, query := range []string{"cafe", "CAFÉ", "naive", "чайтанья", "ВРИНДАВАНЕ", `"au lait"`, "heron NOT naive", "чайт*"} {
-		indexed, err := c.db.ChunkSearch().FindLexical(t.Context(), v.ID, sourcedomain.LexicalQuery{Text: query, Limit: 50, IsRaw: true})
+		indexed, err := c.db.Chunks().Search().FindLexical(t.Context(), v.ID, sourcedomain.LexicalQuery{Text: query, Limit: 50, IsRaw: true})
 		if err != nil {
 			t.Fatalf("the index rejected %q: %v", query, err)
 		}

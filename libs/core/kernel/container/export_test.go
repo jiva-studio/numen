@@ -182,7 +182,7 @@ func VaultReaders(c TestInstallation) vaultport.VaultReaders {
 }
 
 func UpdateIndex(c TestInstallation, db *Index) edit.IndexUpdater {
-	refresh := vaultwiring.CreateRefresh(c.buildVaultWiring(), db, db.Notes())
+	refresh := vaultwiring.CreateRefresh(c.buildVaultWiring(), db, db.Notes().Repository())
 	return func(ctx context.Context, v domain.Vault, paths []string) error {
 		_, err := refresh.Execute(ctx, v, paths)
 		return err
@@ -265,7 +265,7 @@ func AdaptTestPlugins(management *PluginManagement, supervision *PluginSupervisi
 }
 
 func GetRefresh(c TestInstallation, db *Index) indexing.Refresh {
-	return vaultwiring.CreateRefresh(c.buildVaultWiring(), db, db.Notes())
+	return vaultwiring.CreateRefresh(c.buildVaultWiring(), db, db.Notes().Repository())
 }
 
 func (c TestInstallation) openTextVersions(db *Index) *vaultwiring.TextVersions {

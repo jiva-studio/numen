@@ -75,7 +75,7 @@ func (r *recordingNotes) GetNotes(ctx context.Context, v domain.VaultID, paths [
 func listManyRelated(t *testing.T, paths []string, depth domain.RelationDepth) []domain.NoteGraph {
 	t.Helper()
 	db, v := newIndexedVault(t, manyRelatedVault())
-	got, err := query.NewListRelatedNotes(db.NoteQueryReads(), db.NoteQueries()).Execute(t.Context(), v, paths, depth)
+	got, err := query.NewListRelatedNotes(db.Notes().QueryReads(), db.Notes().Queries()).Execute(t.Context(), v, paths, depth)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func listManyRelated(t *testing.T, paths []string, depth domain.RelationDepth) [
 func TestOneGraphIsReturnedForEachPathInTheOrderOfTheRequest(t *testing.T) {
 	t.Parallel()
 	db, v := newIndexedVault(t, manyRelatedVault())
-	related := query.NewListRelatedNotes(db.NoteQueryReads(), db.NoteQueries())
+	related := query.NewListRelatedNotes(db.Notes().QueryReads(), db.Notes().Queries())
 	paths := []string{"Heat.md", "Entropy.md", "Order.md"}
 
 	got, err := related.Execute(t.Context(), v, paths, domain.DepthNear)
@@ -132,7 +132,7 @@ func TestAnUnknownPathHasAnEmptyGraphAndTheOtherGraphsAreWhole(t *testing.T) {
 func TestDepthTwoGathersTheNotesRelatedToTheRelatedNotesOfEachPath(t *testing.T) {
 	t.Parallel()
 	db, v := newIndexedVault(t, manyRelatedVault())
-	related := query.NewListRelatedNotes(db.NoteQueryReads(), db.NoteQueries())
+	related := query.NewListRelatedNotes(db.Notes().QueryReads(), db.Notes().Queries())
 	paths := []string{"Entropy.md", "Physics.md"}
 
 	got, err := related.Execute(t.Context(), v, paths, domain.DepthFar)
@@ -185,8 +185,8 @@ func TestTheLinksOfEveryPathAreReadTogetherInOneCallForEachStep(t *testing.T) {
 	db, v := newIndexedVault(t, manyRelatedVault())
 	paths := []string{"Entropy.md", "Heat.md", "Work.md", "Order.md"}
 	count := func(asked []string) (*recordingLinks, *recordingNotes) {
-		links := &recordingLinks{LinkBatches: db.NoteQueryReads()}
-		notes := &recordingNotes{RefQueries: db.NoteQueries()}
+		links := &recordingLinks{LinkBatches: db.Notes().QueryReads()}
+		notes := &recordingNotes{RefQueries: db.Notes().Queries()}
 		if _, err := query.NewListRelatedNotes(links, notes).Execute(t.Context(), v, asked, domain.DepthFar); err != nil {
 			t.Fatal(err)
 		}
@@ -228,9 +228,9 @@ func TestTheLinksOfEveryPathAreReadTogetherInOneCallForEachStep(t *testing.T) {
 func TestAFailingIndexFailsTheWholeCall(t *testing.T) {
 	t.Parallel()
 	db, v := newIndexedVault(t, manyRelatedVault())
-	links := &recordingLinks{LinkBatches: db.NoteQueryReads(), err: errors.New("index closed")}
+	links := &recordingLinks{LinkBatches: db.Notes().QueryReads(), err: errors.New("index closed")}
 
-	_, err := query.NewListRelatedNotes(links, db.NoteQueries()).Execute(t.Context(), v, []string{"Entropy.md", "Heat.md"}, domain.DepthNear)
+	_, err := query.NewListRelatedNotes(links, db.Notes().Queries()).Execute(t.Context(), v, []string{"Entropy.md", "Heat.md"}, domain.DepthNear)
 
 	if err == nil {
 		t.Error("a closed index answered")

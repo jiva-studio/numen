@@ -3,7 +3,6 @@ package windowwiring
 import (
 	"context"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	pluginvault "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
@@ -79,11 +78,11 @@ func mountVaults(w *Routes, ports registry.Ports, readers vaultport.VaultReaders
 func MountSearch(w *Routes, session Search, searchDeps vaultwiring.TextSearch, lender *hostendpoint.Lender, clock vaultwiring.Clock, runs *searchquery.SearchRuns) {
 	status := editor.SearchTasks{Tasks: w.Page.Window}
 	finds := searchwiring.NewSearch(searchDeps, session.Index, session.Source.SearchSource, searchwiring.GetSourceStatus(status))
-	stats := search.NewStats(session.Index.ChunkVectors(), clock)
+	stats := search.NewStats(session.Index.Chunks().Vectors(), clock)
 	handler := windowsearch.NewHandler(
 		&w.Session.Runtime,
-		search.NewFindNames(session.Index.NoteQueries(), session.Kinds),
-		search.NewFindText(finds, session.Index.NoteQueries(), session.Index.NoteQueries(), session.Kinds),
+		search.NewFindNames(session.Index.Notes().Queries(), session.Kinds),
+		search.NewFindText(finds, session.Index.Notes().Queries(), session.Index.Notes().Queries(), session.Kinds),
 		searchcancel.NewSearches(clock),
 		windowsearch.IndexStats{Stats: stats, Source: session.Source.SearchSource},
 	)
@@ -102,11 +101,11 @@ func mountFile(w *Routes, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, pl
 	readers, kinds, files := vaultDeps.Readers, plugins.Kinds, plugins.Files
 	folders := filewindow.NewFolders(
 		&w.Session.Runtime,
-		file.NewListFolder(file.NewGetFolderEntries(readers, db.NoteQueries()), kinds.List),
+		file.NewListFolder(file.NewGetFolderEntries(readers, db.Notes().Queries()), kinds.List),
 		kinds.FileKinds,
 		file.NewCreateFolder(vaultDeps.Writers, w.Page.Writes.AdmitWrite),
 	)
-	moveFile := note.NewMoveFile(placing.Move, db.Sources(), w.Page.Writes.AdmitWrite).WithAbsent(vaultDeps.AbsentFiles)
+	moveFile := note.NewMoveFile(placing.Move, db.Chunks().Sources(), w.Page.Writes.AdmitWrite).WithAbsent(vaultDeps.AbsentFiles)
 	removeFile := note.NewRemoveFile(&placing.Remove)
 	changes := filewindow.NewChanges(&w.Session.Runtime, w.Session.Notices, &moveFile, &removeFile, &placing.EmptyTrash, w.Page.Writes.ReportIndex)
 	downloads := filewindow.NewDownloads(&w.Session.Runtime, file.NewFetchFile(files), file.NewDropDownload(files), file.NewGetDownloadProgress(files))
@@ -118,7 +117,7 @@ func mountFile(w *Routes, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, pl
 }
 
 func mountWorkspace(w *Routes, db *vaultwiring.Index) {
-	store := index.NewOpenTabs(db.DB)
+	store := db.Vaults().OpenTabs()
 	links := tablinks.New(workspace.LinkGrace, workspace.ScheduleAfter, workspace.NewLinkEvents())
 	handler := workspace.NewHandler(w.Session, w.Session.Notices, w.Session, vault.NewWriteOpenTabs(store), vault.NewReadOpenTabs(store), links)
 	w.Installation.Mount(editor.NewRoute(workspace.NewRoute(handler, w.Page.Gate.CountQuestions())))
@@ -132,11 +131,11 @@ func mountNote(w *Routes, notes *vaultwiring.NoteUseCases, db *vaultwiring.Index
 	)
 	outlining := notewindow.NewOutline(
 		&w.Session.Runtime,
-		query.NewGetOpeningNote(db.NoteQueries()),
-		query.NewGetRelatedNotesView(db.NoteQueryReads(), db.NoteQueries(), db.NoteQueries(), kinds),
-		query.NewListHeadings(db.NoteQueries()),
+		query.NewGetOpeningNote(db.Notes().Queries()),
+		query.NewGetRelatedNotesView(db.Notes().QueryReads(), db.Notes().Queries(), db.Notes().Queries(), kinds),
+		query.NewListHeadings(db.Notes().Queries()),
 	)
-	links := notewindow.NewLinks(&w.Session.Runtime, query.NewResolveLinks(db.NoteQueries()), &notes.Connect.CreateInRelation, &queries.Refer.Backlinks, writes.ReportIndex)
+	links := notewindow.NewLinks(&w.Session.Runtime, query.NewResolveLinks(db.Notes().Queries()), &notes.Connect.CreateInRelation, &queries.Refer.Backlinks, writes.ReportIndex)
 	connections := notewindow.NewConnections(
 		&w.Session.Runtime, &queries.Browse.Connection, &notes.Connect.SaveConnection, &notes.Connect.DeleteConnectionSide, &notes.Connect.DeleteConnection, &notes.Connect.Join,
 	).ReportIndexTo(writes.ReportIndex)
@@ -165,7 +164,7 @@ func MountPluginData(w *Routes, vaultDeps vaultwiring.Parts) {
 func ShareEditorWindow(db *vaultwiring.Index, opened *Routes, showTab windowsession.ShowTab, lender *hostendpoint.Lender, vaultDeps vaultwiring.Parts) {
 	view := CreateView(opened.Session.Notices)
 	focusFile := file.NewFocusFile(vaultDeps.Readers, view)
-	window := hostendpoint.NewWindowAccess(&opened.Session.Runtime, &opened.Session.Tabs, query.NewFocusNote(db.NoteQueries(), view), focusFile, showTab)
+	window := hostendpoint.NewWindowAccess(&opened.Session.Runtime, &opened.Session.Tabs, query.NewFocusNote(db.Notes().Queries(), view), focusFile, showTab)
 	lender.Update(func(l *hostendpoint.Lent) { l.Window = window })
 }
 
@@ -184,7 +183,7 @@ func getReadVault(searchDeps vaultwiring.IndexPlan, vaultDeps vaultwiring.Parts,
 	) (indexing.ReadWholeVault, error) {
 		search := searchDeps
 		search.ShouldRebuildIndex = rebuild
-		return vaultwiring.ReadWholeVault(search, db, source, v, vaultwiring.CreateRefresh(vaultDeps, db, db.Notes()))
+		return vaultwiring.ReadWholeVault(search, db, source, v, vaultwiring.CreateRefresh(vaultDeps, db, db.Notes().Repository()))
 	}
 }
 

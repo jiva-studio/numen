@@ -31,7 +31,7 @@ func openWindowIndex(t *testing.T, cfg testInstallation) *index.DB {
 
 func newNoteMoverFailingToIndex(db *index.DB) note.Move {
 	return note.NewMove(note.MoveDeps{Readers: vaultreader.Readers{}, Writers: newVaultWriters(),
-		Links: db.NoteQueries(), Names: db.NoteQueries(), Sources: db.Sources(), Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
+		Links: db.Notes().Queries(), Names: db.Notes().Queries(), Sources: db.Chunks().Sources(), Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
 		Index: func(context.Context, domain.Vault, []string) error { return errors.New("a step after the move failed") }})
 }
 

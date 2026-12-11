@@ -14,7 +14,7 @@ func TestSaveVectorsBatchedCommit(t *testing.T) {
 	vault := getFirstVault().ID
 	path := "doc.md"
 
-	if err := db.Chunks().SaveSource(ctx, vault, chunk.Source{
+	if err := db.Chunks().Repository().SaveSource(ctx, vault, chunk.Source{
 		Path: path, Kind: "note", Size: 100, MTime: 1, ContentHash: "h" + path, Recipe: "text",
 	}); err != nil {
 		t.Fatal(err)
@@ -28,11 +28,11 @@ func TestSaveVectorsBatchedCommit(t *testing.T) {
 		chunks[0].Small[i] = chunk.Chunk{Start: i * 10, Length: 10, Text: "chunk" + hex.EncodeToString([]byte{byte(i % 256), byte(i / 256)})}
 	}
 
-	if err := db.Chunks().ReplaceChunks(ctx, vault, "note", path, chunks); err != nil {
+	if err := db.Chunks().Repository().ReplaceChunks(ctx, vault, "note", path, chunks); err != nil {
 		t.Fatal(err)
 	}
 
-	unembedded, err := db.ChunkVectors().GetUnembeddedChunks(ctx, vault, "model", chunk.Cursor{}, numChunks)
+	unembedded, err := db.Chunks().Vectors().GetUnembeddedChunks(ctx, vault, "model", chunk.Cursor{}, numChunks)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,12 +55,12 @@ func TestSaveVectorsBatchedCommit(t *testing.T) {
 		}
 	}
 
-	if err := db.Chunks().SaveVectors(ctx, vectors); err != nil {
+	if err := db.Chunks().Repository().SaveVectors(ctx, vectors); err != nil {
 		t.Fatalf("batched insertion failed: %v", err)
 	}
 
 	// Verify all were written
-	unembeddedAfter, err := db.ChunkVectors().GetUnembeddedChunks(ctx, vault, "model", chunk.Cursor{}, numChunks)
+	unembeddedAfter, err := db.Chunks().Vectors().GetUnembeddedChunks(ctx, vault, "model", chunk.Cursor{}, numChunks)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -66,7 +66,7 @@ func TestARemovalHasNoHashSizeOrModificationTime(t *testing.T) {
 	db := openDB(t)
 	v := getFirstVault()
 	saveNoteWithContent(t, db, v, "notes/river.md", domain.HashContent([]byte("River")), 5, time.Unix(1_700_000_000, 0))
-	if err := db.Notes().Remove(t.Context(), v.ID, []string{"notes/river.md"}); err != nil {
+	if err := db.Notes().Repository().Remove(t.Context(), v.ID, []string{"notes/river.md"}); err != nil {
 		t.Fatal(err)
 	}
 

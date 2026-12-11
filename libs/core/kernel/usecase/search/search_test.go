@@ -62,7 +62,7 @@ func newCorpus(t *testing.T) corpus {
 	testsupport.CloseAfter(t, db)
 
 	readers := vaultreader.Readers{}
-	scan := indexing.NewScan(readers, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
+	scan := indexing.NewScan(readers, db.Vaults().Repository(), db.Notes().Repository(), db.Notes().Queries(), db.Maintenance(), db.Chunks().Sources())
 
 	c := corpus{db: db}
 	for i, notes := range []map[string]string{getFirstNotes(), getSecondNotes()} {
@@ -93,14 +93,14 @@ func (c corpus) cut(t *testing.T, v domain.Vault, path string, small ...string) 
 	for _, text := range small {
 		chunks.Small = append(chunks.Small, chunk.Chunk{Start: 0, Length: len(raw), Text: text})
 	}
-	if err := c.db.Chunks().ReplaceChunks(t.Context(), v.ID, "note", path, []chunk.Chunk{chunks}); err != nil {
+	if err := c.db.Chunks().Repository().ReplaceChunks(t.Context(), v.ID, "note", path, []chunk.Chunk{chunks}); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func (c corpus) vectorize(t *testing.T, v domain.Vault, direction []float32) {
 	t.Helper()
-	unembedded, err := c.db.ChunkVectors().GetUnembeddedChunks(t.Context(), v.ID, getModel().Recipe(), chunk.Cursor{}, 1000)
+	unembedded, err := c.db.Chunks().Vectors().GetUnembeddedChunks(t.Context(), v.ID, getModel().Recipe(), chunk.Cursor{}, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func (c corpus) vectorize(t *testing.T, v domain.Vault, direction []float32) {
 			Value: precise(direction), Coarse: vector.QuantizeBits(direction),
 		})
 	}
-	if err := c.db.Chunks().SaveVectors(t.Context(), vectors); err != nil {
+	if err := c.db.Chunks().Repository().SaveVectors(t.Context(), vectors); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -131,12 +131,12 @@ func (c corpus) participants(model sourcefake.Embedder) []search.Participant {
 	if model == nil {
 		return nil
 	}
-	source := sourcefake.Wrap(model).UseNearest(search.NewFindNearest(c.db.ChunkSearch()).Execute)
-	return []search.Participant{search.NewSource(source, c.db.ChunkSearch())}
+	source := sourcefake.Wrap(model).UseNearest(search.NewFindNearest(c.db.Chunks().Search()).Execute)
+	return []search.Participant{search.NewSource(source, c.db.Chunks().Search())}
 }
 
 func (c corpus) search(model sourcefake.Embedder) search.Search {
-	return search.New(c.db.ChunkSearch(), vaultreader.Readers{}, nil, c.participants(model), search.SourceStatus{})
+	return search.New(c.db.Chunks().Search(), vaultreader.Readers{}, nil, c.participants(model), search.SourceStatus{})
 }
 
 func getModel() searchsource.Description {
@@ -298,7 +298,7 @@ func TestAModelOutOfReachPreservesTheWordsToAnswer(t *testing.T) {
 
 	var errs []error
 	unreachable := outOfReach{why: errors.New("dial tcp: network is unreachable")}
-	finds := search.New(c.db.ChunkSearch(), vaultreader.Readers{}, nil, c.participants(unreachable),
+	finds := search.New(c.db.Chunks().Search(), vaultreader.Readers{}, nil, c.participants(unreachable),
 		search.SourceStatus{ReportFailure: func(err error) { errs = append(errs, err) }})
 
 	found, err := finds.Execute(ctx, c.first, "disorder", search.Parameters{})
@@ -317,7 +317,7 @@ func TestACanceledSourcePreservesTheWordsToAnswer(t *testing.T) {
 	c := newCorpus(t)
 	var reported error
 	source := outOfReach{why: context.Canceled}
-	finds := search.New(c.db.ChunkSearch(), vaultreader.Readers{}, nil, c.participants(source),
+	finds := search.New(c.db.Chunks().Search(), vaultreader.Readers{}, nil, c.participants(source),
 		search.SourceStatus{ReportFailure: func(err error) { reported = err }})
 
 	found, err := finds.Execute(t.Context(), c.first, "disorder", search.Parameters{})
@@ -337,7 +337,7 @@ func TestFiveMatchingChunksOfOneNoteAreOneResult(t *testing.T) {
 		"disorder once more", "disorder at last")
 
 	// Every small chunk of the note matches.
-	hits, err := c.db.ChunkSearch().FindLexical(ctx, c.first.ID, source.LexicalQuery{Text: "disorder", Kinds: nil, Limit: 20})
+	hits, err := c.db.Chunks().Search().FindLexical(ctx, c.first.ID, source.LexicalQuery{Text: "disorder", Kinds: nil, Limit: 20})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +385,7 @@ func (c corpus) writeSections(t *testing.T, v domain.Vault, path string) {
 				"Madhavendra Puri is said. Madhavendra Puri again.",
 		},
 	}
-	if err := c.db.Chunks().ReplaceChunks(t.Context(), v.ID, "note", path, chunks); err != nil {
+	if err := c.db.Chunks().Repository().ReplaceChunks(t.Context(), v.ID, "note", path, chunks); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -397,7 +397,7 @@ func TestSearch_ReturnsRequestedSection(t *testing.T) {
 	c := newCorpus(t)
 	c.writeSections(t, c.first, "notes/Entropy.md")
 
-	words, err := c.db.ChunkSearch().FindLexical(ctx, c.first.ID, source.LexicalQuery{Text: "Madhavendra Puri", Kinds: nil, Limit: 20})
+	words, err := c.db.Chunks().Search().FindLexical(ctx, c.first.ID, source.LexicalQuery{Text: "Madhavendra Puri", Kinds: nil, Limit: 20})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -429,7 +429,7 @@ func TestAResultCarriesTheLineItExistsOnInTheProse(t *testing.T) {
 	const path = "notes/Isotherm.md"
 	const target = "The curve holds throughout."
 	v := vaulttest.NewVault(t, map[string]string{path: getIsotherm()})
-	scan := indexing.NewScan(vaultreader.Readers{}, c.db.Vaults(), c.db.Notes(), c.db.NoteQueries(), c.db.Maintenance(), c.db.Sources())
+	scan := indexing.NewScan(vaultreader.Readers{}, c.db.Vaults().Repository(), c.db.Notes().Repository(), c.db.Notes().Queries(), c.db.Maintenance(), c.db.Chunks().Sources())
 	if _, err := scan.Execute(ctx, v); err != nil {
 		t.Fatal(err)
 	}
@@ -439,7 +439,7 @@ func TestAResultCarriesTheLineItExistsOnInTheProse(t *testing.T) {
 		Start: 0, Length: len(getIsotherm()), Text: getIsotherm(),
 		Small: []chunk.Chunk{{Start: pos, Length: len(target), Text: target}},
 	}
-	if err := c.db.Chunks().ReplaceChunks(ctx, v.ID, "note", path, []chunk.Chunk{whole}); err != nil {
+	if err := c.db.Chunks().Repository().ReplaceChunks(ctx, v.ID, "note", path, []chunk.Chunk{whole}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -486,7 +486,7 @@ func TestASearchByMeaningAnswersWhereWordsCannot(t *testing.T) {
 
 	// A word that appears in no note in the vault, so no lexical match is possible.
 	const unsaid = "zzqqxx"
-	words, err := c.db.ChunkSearch().FindLexical(ctx, c.first.ID, source.LexicalQuery{Text: unsaid, Kinds: nil, Limit: 20})
+	words, err := c.db.Chunks().Search().FindLexical(ctx, c.first.ID, source.LexicalQuery{Text: unsaid, Kinds: nil, Limit: 20})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -634,7 +634,7 @@ func TestASearchByWordsAnswersWhileTheSearchByMeaningWaitsForItsSource(t *testin
 	c := newCorpus(t)
 	var errs []error
 	model := opening{asked: make(chan struct{}, 1)}
-	finds := search.New(c.db.ChunkSearch(), vaultreader.Readers{}, nil, c.participants(model), search.SourceStatus{ReportFailure: func(err error) { errs = append(errs, err) }})
+	finds := search.New(c.db.Chunks().Search(), vaultreader.Readers{}, nil, c.participants(model), search.SourceStatus{ReportFailure: func(err error) { errs = append(errs, err) }})
 
 	meaningCtx, cancelMeaning := context.WithCancel(t.Context())
 	meaning := make(chan error, 1)
@@ -678,7 +678,7 @@ func TestASourceThatAnswersAgainIsReportedAsAnswered(t *testing.T) {
 	c := newCorpus(t)
 
 	var report []string
-	finds := search.New(c.db.ChunkSearch(), vaultreader.Readers{}, nil, c.participants(reconnecting{asked: new(int)}),
+	finds := search.New(c.db.Chunks().Search(), vaultreader.Readers{}, nil, c.participants(reconnecting{asked: new(int)}),
 		search.SourceStatus{ReportFailure: func(error) { report = append(report, "failed") }, ReportAnswered: func() { report = append(report, "answered") }})
 
 	for range 2 {

@@ -19,7 +19,7 @@ import (
 func listChanges(t *testing.T, db *DB, v domain.Vault, after int64) []filechange.Change {
 	t.Helper()
 	head := getFeedHead(t, db, v)
-	changes, err := db.FileChanges().ListFileChanges(t.Context(), v.ID, filechange.GetEvents(), after, head.Cursor.Seq, 1000)
+	changes, err := db.Feed().Files().ListFileChanges(t.Context(), v.ID, filechange.GetEvents(), after, head.Cursor.Seq, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +28,7 @@ func listChanges(t *testing.T, db *DB, v domain.Vault, after int64) []filechange
 
 func getFeedHead(t *testing.T, db *DB, v domain.Vault) filechange.Head {
 	t.Helper()
-	head, err := db.FileChanges().GetHead(t.Context(), v.ID)
+	head, err := db.Feed().Files().GetHead(t.Context(), v.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestARemovalReplacesTheOtherEventsOfItsFile(t *testing.T) {
 	saveNoteWithFrontmatter(t, db, v, "notes/river.md", map[string]any{"tags": "water"}, "River")
 	id := getSourceID(t, db, v, "notes/river.md")
 
-	if err := db.Notes().Remove(t.Context(), v.ID, []string{"notes/river.md"}); err != nil {
+	if err := db.Notes().Repository().Remove(t.Context(), v.ID, []string{"notes/river.md"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -114,7 +114,7 @@ func TestAMovedFileKeepsItsSourceAndHasOneMoveChange(t *testing.T) {
 	id := getSourceID(t, db, v, "physics/Entropy.md")
 	before := getFeedHead(t, db, v).Cursor.Seq
 
-	if err := db.Sources().MoveSources(t.Context(), v.ID, "physics/Entropy.md", "science/Entropy.md"); err != nil {
+	if err := db.Chunks().Sources().MoveSources(t.Context(), v.ID, "physics/Entropy.md", "science/Entropy.md"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -133,7 +133,7 @@ func TestTrimmedRemovalsMakeAnOlderCursorReset(t *testing.T) {
 	v := getFirstVault()
 	saveNoteWithFrontmatter(t, db, v, "a.md", nil, "A")
 	start := getFeedHead(t, db, v).Cursor
-	if err := db.Notes().Remove(t.Context(), v.ID, []string{"a.md"}); err != nil {
+	if err := db.Notes().Repository().Remove(t.Context(), v.ID, []string{"a.md"}); err != nil {
 		t.Fatal(err)
 	}
 	removal := getFeedHead(t, db, v).Cursor
@@ -170,7 +170,7 @@ func TestANewIndexStartsAFeedOfAnotherID(t *testing.T) {
 	if !b.IsReset(a.Cursor) {
 		t.Error("a cursor of another feed does not reset")
 	}
-	if err := first.Vaults().Register(t.Context(), getFirstVault().ID); err != nil {
+	if err := first.Vaults().Repository().Register(t.Context(), getFirstVault().ID); err != nil {
 		t.Fatal(err)
 	}
 	if again := getFeedHead(t, first, getFirstVault()); again.Cursor.FeedID != a.Cursor.FeedID {
@@ -211,7 +211,7 @@ func TestAChangeDuringAFullReadIsAfterTheCursorTakenBeforeIt(t *testing.T) {
 	cursor := getFeedHead(t, db, v).Cursor
 
 	saveNoteWithFrontmatter(t, db, v, "b.md", map[string]any{"tags": "two"}, "B")
-	if _, err := db.NoteQueryReads().ListFrontmatter(t.Context(), v.ID, frontmatter.Query{Limit: 1}); err != nil {
+	if _, err := db.Notes().QueryReads().ListFrontmatter(t.Context(), v.ID, frontmatter.Query{Limit: 1}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -225,7 +225,7 @@ func TestTheStartOfTheFeedReadsAfterTrimmedRemovals(t *testing.T) {
 	db := openDB(t)
 	v := getFirstVault()
 	saveNoteWithFrontmatter(t, db, v, "a.md", nil, "A")
-	if err := db.Notes().Remove(t.Context(), v.ID, []string{"a.md"}); err != nil {
+	if err := db.Notes().Repository().Remove(t.Context(), v.ID, []string{"a.md"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := changefeed.Trim(t.Context(), db.write, -time.Hour); err != nil {
@@ -253,7 +253,7 @@ func TestFeedKeepsChangedNoteTypesSinceTheCursor(t *testing.T) {
 	}
 	check := func(after int64, kinds ...domain.NoteType) {
 		t.Helper()
-		files, err := db.FileChanges().ListChangedFiles(t.Context(), v.ID, after, getFeedHead(t, db, v).Cursor.Seq)
+		files, err := db.Feed().Files().ListChangedFiles(t.Context(), v.ID, after, getFeedHead(t, db, v).Cursor.Seq)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -276,7 +276,7 @@ func TestFeedKeepsChangedNoteTypesSinceTheCursor(t *testing.T) {
 	write(domain.TypeNote, "another title")
 	check(cursor, "link", domain.TypeNote)
 	check(changed, domain.TypeNote)
-	if err := db.Notes().Remove(t.Context(), v.ID, []string{path}); err != nil {
+	if err := db.Notes().Repository().Remove(t.Context(), v.ID, []string{path}); err != nil {
 		t.Fatal(err)
 	}
 	check(cursor, "link", domain.TypeNote)
@@ -292,7 +292,7 @@ func TestARemovalHasNoMetadataOfASourceThatTookItsNumber(t *testing.T) {
 	v := getFirstVault()
 	saveNoteWithFrontmatter(t, db, v, "notes/river.md", map[string]any{"tags": "water"}, "River")
 	id := getSourceID(t, db, v, "notes/river.md")
-	if err := db.Notes().Remove(t.Context(), v.ID, []string{"notes/river.md"}); err != nil {
+	if err := db.Notes().Repository().Remove(t.Context(), v.ID, []string{"notes/river.md"}); err != nil {
 		t.Fatal(err)
 	}
 	saveNoteWithFrontmatter(t, db, v, "notes/lake.md", map[string]any{"tags": "water"}, "Lake")

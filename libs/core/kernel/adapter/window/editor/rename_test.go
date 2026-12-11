@@ -543,11 +543,11 @@ func TestAMoveThatCameApartAfterTheFileLandedReturnsWhereItWent(t *testing.T) {
 		"Entropy.md": "---\ntitle: Entropy\n---\n\n# Entropy\n",
 	})
 	moved := note.NewMove(note.MoveDeps{
-		Readers: vaultreader.Readers{}, Writers: newVaultWriters(), Links: f.index.NoteQueries(), Names: f.index.NoteQueries(),
-		Sources: stuck{f.index.Sources()}, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
+		Readers: vaultreader.Readers{}, Writers: newVaultWriters(), Links: f.index.Notes().Queries(), Names: f.index.Notes().Queries(),
+		Sources: stuck{f.index.Chunks().Sources()}, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
 	})
 
-	moveFile := note.NewMoveFile(moved, f.index.Sources(), editor.PagesOf(f.installation).Writes.AdmitWrite)
+	moveFile := note.NewMoveFile(moved, f.index.Chunks().Sources(), editor.PagesOf(f.installation).Writes.AdmitWrite)
 	mountFileEdit(t, f.mux, f.installation, numenv1connect.FileServiceMoveFileProcedure, &moveFile, nil)
 
 	answer, err := f.client.MoveFile(t.Context(), connect.NewRequest(&v1.MoveFileRequest{

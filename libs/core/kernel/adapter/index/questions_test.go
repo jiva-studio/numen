@@ -92,7 +92,7 @@ func openCountedDB(t *testing.T) (*DB, *note.Queries, *atomic.Int64) {
 	}
 	testsupport.CloseAfter(t, db)
 	for _, v := range []domain.Vault{getFirstVault(), getSecond()} {
-		if err := db.Vaults().Register(t.Context(), v.ID); err != nil {
+		if err := db.Vaults().Repository().Register(t.Context(), v.ID); err != nil {
 			t.Fatal(err)
 		}
 	}

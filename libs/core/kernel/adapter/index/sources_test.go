@@ -27,7 +27,7 @@ func saveThroughPort(t *testing.T, db *DB, vault domain.Vault, path string, pos 
 	for i, text := range texts {
 		small = append(small, domain.Chunk{Start: i * 50, Length: 50, Text: text})
 	}
-	if err := db.Sources().SaveExtraction(t.Context(), vault.ID, domain.SourceChunks{
+	if err := db.Chunks().Sources().SaveExtraction(t.Context(), vault.ID, domain.SourceChunks{
 		Source: domain.Source{
 			FileStat:    domain.FileStat{Path: path, Kind: domain.KindFile, Size: 1000, ModTime: pos},
 			ContentHash: "hash-" + path,
@@ -56,7 +56,7 @@ func numberRowsPast2To62(t *testing.T, db *DB) {
 
 func getUnembeddedChunks(t *testing.T, db *DB, vault domain.Vault) []domain.SearchResult {
 	t.Helper()
-	unembedded, _, err := db.Sources().GetUnembeddedChunks(t.Context(), vault.ID, getBenchModel().Recipe(), "", 1000)
+	unembedded, _, err := db.Chunks().Sources().GetUnembeddedChunks(t.Context(), vault.ID, getBenchModel().Recipe(), "", 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func getUnembeddedChunksPaged(t *testing.T, db *DB, vault domain.Vault, limit in
 	var visited []domain.SearchResult
 	cursor := vector.ChunkCursor("")
 	for range 100 {
-		page, next, err := db.Sources().GetUnembeddedChunks(t.Context(), vault.ID, getBenchModel().Recipe(), cursor, limit)
+		page, next, err := db.Chunks().Sources().GetUnembeddedChunks(t.Context(), vault.ID, getBenchModel().Recipe(), cursor, limit)
 		if err != nil {
 			t.Fatalf("after cursor %q: %v", cursor, err)
 		}
@@ -156,7 +156,7 @@ func TestACursorOfAnEarlierShapeCarriesOnNoLaterThanItPoints(t *testing.T) {
 		}},
 		{vector.ChunkCursor(strconv.FormatInt(getFarFuture().UnixNano(), 10) + ":" + row), []string{"library/far.epub", "library/far.epub"}},
 	} {
-		page, _, err := db.Sources().GetUnembeddedChunks(t.Context(), getFirstVault().ID, getBenchModel().Recipe(), item.cursor, 10)
+		page, _, err := db.Chunks().Sources().GetUnembeddedChunks(t.Context(), getFirstVault().ID, getBenchModel().Recipe(), item.cursor, 10)
 		if err != nil {
 			t.Errorf("cursor %q: %v", item.cursor, err)
 			continue
@@ -173,7 +173,7 @@ func TestGetUnembeddedChunks_RejectsForeignCursor(t *testing.T) {
 	saveThroughPort(t, db, getFirstVault(), "library/a.epub", getThisYear(), "bread rises", "yeast ferments")
 
 	for _, cursor := range []vector.ChunkCursor{"x", "x:1", "1:x", "x:1:2", "1:x:2", "1:2:x", "1:2:3:4"} {
-		page, _, err := db.Sources().GetUnembeddedChunks(t.Context(), getFirstVault().ID, getBenchModel().Recipe(), cursor, 10)
+		page, _, err := db.Chunks().Sources().GetUnembeddedChunks(t.Context(), getFirstVault().ID, getBenchModel().Recipe(), cursor, 10)
 		if err == nil {
 			t.Errorf("cursor %q was visited from, and gave %d chunks", cursor, len(page))
 		}
@@ -188,7 +188,7 @@ func TestAWalkOverAClosedIndexFails(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, _, err := db.Sources().GetUnembeddedChunks(t.Context(), getFirstVault().ID, getBenchModel().Recipe(), "", 10); err == nil {
+	if _, _, err := db.Chunks().Sources().GetUnembeddedChunks(t.Context(), getFirstVault().ID, getBenchModel().Recipe(), "", 10); err == nil {
 		t.Error("a walk over a closed index reported nothing unembedded")
 	}
 }
@@ -196,7 +196,7 @@ func TestAWalkOverAClosedIndexFails(t *testing.T) {
 func TestASourceSavedThroughThePortReadsBackAsGiven(t *testing.T) {
 	ctx := t.Context()
 	db := openDB(t)
-	sources := db.Sources()
+	sources := db.Chunks().Sources()
 
 	if err := sources.SaveSource(ctx, getFirstVault().ID, domain.Source{
 		FileStat:    domain.FileStat{Path: "library/scan.pdf", Kind: domain.KindFile, Size: 4321, ModTime: getThisYear()},
@@ -230,7 +230,7 @@ func TestGetSourceText_UnknownPathReturnsNotFound(t *testing.T) {
 	db := openDB(t)
 	saveThroughPort(t, db, getSecond(), "library/a.epub", getThisYear(), "violins tune")
 
-	read, target, err := db.Sources().GetSourceText(t.Context(), getFirstVault().ID, "library/a.epub")
+	read, target, err := db.Chunks().Sources().GetSourceText(t.Context(), getFirstVault().ID, "library/a.epub")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +261,7 @@ func TestVectorsSavedThroughThePortSettleWhatWasUnembedded(t *testing.T) {
 			Value: getPreciseBytes(getVectorForSeed(0x0f)), Coarse: bits(0x0f),
 		})
 	}
-	if err := db.Sources().SaveVectors(ctx, vectors); err != nil {
+	if err := db.Chunks().Sources().SaveVectors(ctx, vectors); err != nil {
 		t.Fatal(err)
 	}
 	if remaining := getUnembeddedChunks(t, db, getFirstVault()); len(remaining) != 0 {
@@ -269,7 +269,7 @@ func TestVectorsSavedThroughThePortSettleWhatWasUnembedded(t *testing.T) {
 	}
 
 	stranger := vector.StoredVector{ChunkID: "x", Hash: []byte{1}, Recipe: getBenchModel().Recipe(), Value: getPreciseBytes(getVectorForSeed(0x0f)), Coarse: bits(0x0f)}
-	if err := db.Sources().SaveVectors(ctx, []vector.StoredVector{stranger}); err == nil {
+	if err := db.Chunks().Sources().SaveVectors(ctx, []vector.StoredVector{stranger}); err == nil {
 		t.Error("a vector for chunk \"x\" was saved")
 	}
 }
@@ -279,7 +279,7 @@ func TestVectorsSavedThroughThePortSettleWhatWasUnembedded(t *testing.T) {
 func TestRecognizedSourcesAreListedWithTheirProducer(t *testing.T) {
 	ctx := t.Context()
 	db := openDB(t)
-	if err := db.Sources().SaveSource(ctx, getFirstVault().ID, domain.Source{
+	if err := db.Chunks().Sources().SaveSource(ctx, getFirstVault().ID, domain.Source{
 		FileStat:    domain.FileStat{Path: "library/scan.pdf", Kind: domain.KindFile, Size: 4321, ModTime: getThisYear()},
 		ContentHash: "hash-scan",
 		Producer:    "ocr",
@@ -287,7 +287,7 @@ func TestRecognizedSourcesAreListedWithTheirProducer(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	found, err := db.Sources().GetRecognizedSources(ctx, getFirstVault().ID, domain.KindFile)
+	found, err := db.Chunks().Sources().GetRecognizedSources(ctx, getFirstVault().ID, domain.KindFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,7 +298,7 @@ func TestRecognizedSourcesAreListedWithTheirProducer(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Sources().GetRecognizedSources(ctx, getFirstVault().ID, domain.KindFile); err == nil {
+	if _, err := db.Chunks().Sources().GetRecognizedSources(ctx, getFirstVault().ID, domain.KindFile); err == nil {
 		t.Error("listing over a closed index reported nothing recognized")
 	}
 }
@@ -311,7 +311,7 @@ func TestReadingASourceOfAClosedIndexFails(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, _, err := db.Sources().GetSourceText(t.Context(), getFirstVault().ID, "library/a.epub"); err == nil {
+	if _, _, err := db.Chunks().Sources().GetSourceText(t.Context(), getFirstVault().ID, "library/a.epub"); err == nil {
 		t.Error("reading a closed index reported the source as not held")
 	}
 }
@@ -324,7 +324,7 @@ func TestRemovingSourcesFromAClosedIndexFails(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := db.Sources().RemoveSources(t.Context(), getFirstVault().ID, domain.KindFile, []string{"library/a.epub"}); err == nil {
+	if err := db.Chunks().Sources().RemoveSources(t.Context(), getFirstVault().ID, domain.KindFile, []string{"library/a.epub"}); err == nil {
 		t.Error("removing from a closed index reported success")
 	}
 }

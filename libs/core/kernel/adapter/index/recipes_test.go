@@ -18,13 +18,13 @@ func TestForgettingTheVectorsOfEveryOtherRecipe(t *testing.T) {
 	before := atScale(t, getQuantizingModel(), 0.3)
 	now := getQuantizingModel().Recipe()
 
-	if err := db.Chunks().SaveSource(ctx, getFirstVault().ID, chunk.Source{
+	if err := db.Chunks().Repository().SaveSource(ctx, getFirstVault().ID, chunk.Source{
 		Path: "library/tale.epub", Kind: "book", Size: 1000, MTime: 1,
 		ContentHash: "hash-tale", Recipe: "epub",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Chunks().ReplaceChunks(ctx, getFirstVault().ID, "book", "library/tale.epub", []chunk.Chunk{{
+	if err := db.Chunks().Repository().ReplaceChunks(ctx, getFirstVault().ID, "book", "library/tale.epub", []chunk.Chunk{{
 		Start: 0, Length: 100, Text: "the tale opens and the tale goes on",
 		Small: []chunk.Chunk{
 			{Start: 0, Length: 50, Text: "the tale opens"},
@@ -34,7 +34,7 @@ func TestForgettingTheVectorsOfEveryOtherRecipe(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	unembedded, err := db.ChunkVectors().GetUnembeddedChunks(ctx, getFirstVault().ID, before, chunk.Cursor{}, 100)
+	unembedded, err := db.Chunks().Vectors().GetUnembeddedChunks(ctx, getFirstVault().ID, before, chunk.Cursor{}, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,12 +51,12 @@ func TestForgettingTheVectorsOfEveryOtherRecipe(t *testing.T) {
 				Value: getPreciseBytes(getVectorForSeed(9)), Coarse: bits(9),
 			})
 		}
-		if err := db.Chunks().SaveVectors(ctx, vectors); err != nil {
+		if err := db.Chunks().Repository().SaveVectors(ctx, vectors); err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	removed, err := db.VectorIndex().DeleteVectorsOfOtherRecipes(ctx, now)
+	removed, err := db.Chunks().VectorIndex().DeleteVectorsOfOtherRecipes(ctx, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestForgettingTheVectorsOfEveryOtherRecipe(t *testing.T) {
 		t.Errorf("%d vectors went, want %d", removed, len(hashes))
 	}
 
-	retained, err := db.ChunkVectors().GetKeptVectors(ctx, now, hashes)
+	retained, err := db.Chunks().Vectors().GetKeptVectors(ctx, now, hashes)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestForgettingTheVectorsOfEveryOtherRecipe(t *testing.T) {
 			t.Errorf("the vector under the recipe in use went with the rest: %x", hash)
 		}
 	}
-	limit, err := db.ChunkVectors().GetKeptVectors(ctx, before, hashes)
+	limit, err := db.Chunks().Vectors().GetKeptVectors(ctx, before, hashes)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,13 +82,13 @@ func TestForgettingTheVectorsOfEveryOtherRecipe(t *testing.T) {
 	}
 
 	// run that has no model to say what it is holding vectors for.
-	if removedVal, err := db.VectorIndex().DeleteVectorsOfOtherRecipes(ctx, ""); err != nil || removedVal != 0 {
+	if removedVal, err := db.Chunks().VectorIndex().DeleteVectorsOfOtherRecipes(ctx, ""); err != nil || removedVal != 0 {
 		t.Errorf("forgetting under no recipe took %d vectors out: %v", removedVal, err)
 	}
-	if err := db.VectorIndex().Shrink(ctx); err != nil {
+	if err := db.Chunks().VectorIndex().Shrink(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if targetVal, err := db.ChunkVectors().GetKeptVectors(ctx, now, hashes); err != nil || len(targetVal) != len(hashes) {
+	if targetVal, err := db.Chunks().Vectors().GetKeptVectors(ctx, now, hashes); err != nil || len(targetVal) != len(hashes) {
 		t.Errorf("%d vectors survived the vacuum, want %d: %v", len(targetVal), len(hashes), err)
 	}
 }
@@ -101,13 +101,13 @@ func TestForgettingAndCompactingReportTheirFailure(t *testing.T) {
 		run    func(db *DB) error
 	}{
 		{"forgetting", "DELETE FROM vectors", func(db *DB) error {
-			n, err := db.VectorIndex().DeleteVectorsOfOtherRecipes(t.Context(), "current")
+			n, err := db.Chunks().VectorIndex().DeleteVectorsOfOtherRecipes(t.Context(), "current")
 			if n != 0 {
 				t.Errorf("a deletion that failed counted %d", n)
 			}
 			return err
 		}},
-		{"compacting", "VACUUM", func(db *DB) error { return db.VectorIndex().Shrink(t.Context()) }},
+		{"compacting", "VACUUM", func(db *DB) error { return db.Chunks().VectorIndex().Shrink(t.Context()) }},
 	} {
 		t.Run(step.name, func(t *testing.T) {
 			db, faults := openBreakingDB(t)

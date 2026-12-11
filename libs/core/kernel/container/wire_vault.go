@@ -24,7 +24,7 @@ func (c Config) openIndex(res *Resources, ctx context.Context) (*vaultwiring.Ind
 	timer := GetClock(res)
 	db, err := vaultwiring.OpenIndexAt(ctx, c.IndexPath, index.WithQueryLog(timer, openOptionalRecordLog(c.IndexPath, res)))
 	if err == nil && c.Absent {
-		res.absentFiles = db.AbsentFiles()
+		res.absentFiles = db.Vaults().AbsentFiles()
 	}
 	return db, err
 }

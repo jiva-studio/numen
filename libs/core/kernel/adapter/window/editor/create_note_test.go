@@ -117,7 +117,7 @@ func TestANoteMadeIsInTheIndexBeforeTheAnswerReachesBack(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	found, err := f.index.NoteQueries().GetNotes(t.Context(), f.installation.GetCurrentVault().ID, []string{"Entropy.md"})
+	found, err := f.index.Notes().Queries().GetNotes(t.Context(), f.installation.GetCurrentVault().ID, []string{"Entropy.md"})
 	if err != nil {
 		t.Fatal(err)
 	}

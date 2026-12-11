@@ -275,7 +275,7 @@ func TestTheNotesUpdateIndexAndReadWholeVaultSaveAreRecordedAtTheSizeThePluginRe
 	if recipe == "" {
 		t.Fatal("a cut has no recipe")
 	}
-	if err := db.Vaults().Register(t.Context(), v.ID); err != nil {
+	if err := db.Vaults().Repository().Register(t.Context(), v.ID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -290,7 +290,7 @@ func TestTheNotesUpdateIndexAndReadWholeVaultSaveAreRecordedAtTheSizeThePluginRe
 		t.Fatal(err)
 	}
 
-	other, err := db.Sources().GetSourcesWithOtherRecipe(t.Context(), v.ID, domain.KindNote, []string{recipe}, 10)
+	other, err := db.Chunks().Sources().GetSourcesWithOtherRecipe(t.Context(), v.ID, domain.KindNote, []string{recipe}, 10)
 	if err != nil {
 		t.Fatal(err)
 	}

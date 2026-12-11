@@ -35,7 +35,7 @@ func openNoteDB(t *testing.T) *sql.DB {
 		t.Fatal(err)
 	}
 	for _, v := range []domain.VaultID{vaultOne, vaultTwo} {
-		if err := idx.Vaults().Register(t.Context(), v); err != nil {
+		if err := idx.Vaults().Repository().Register(t.Context(), v); err != nil {
 			t.Fatal(err)
 		}
 	}

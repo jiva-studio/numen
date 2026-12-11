@@ -31,7 +31,7 @@ func openRepository(t *testing.T) *absent.Repository {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, db)
-	return db.AbsentFiles()
+	return db.Vaults().AbsentFiles()
 }
 
 func TestListAbsentFilesReturnsNothingForANewVault(t *testing.T) {

@@ -56,7 +56,7 @@ func newLinkWorld(t *testing.T) world {
 		"lonely/nothing.md": "Alone.\n",
 	})
 	for _, p := range []string{"scans/1897-letter.pdf", "reading/book.pdf", "books/a.pdf", "books/b.pdf"} {
-		if err := w.db.Chunks().SaveSource(t.Context(), w.v.ID, chunk.Source{Path: p, Kind: "file", Size: 4, MTime: 1, ContentHash: "h-" + p}); err != nil {
+		if err := w.db.Chunks().Repository().SaveSource(t.Context(), w.v.ID, chunk.Source{Path: p, Kind: "file", Size: 4, MTime: 1, ContentHash: "h-" + p}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -153,7 +153,7 @@ func TestABareFileNameResolvesAsTheWikilinkDoes(t *testing.T) {
 		"journal/photos.md": "See [[photo.png]].\n",
 	})
 	for _, p := range []string{"archive/scans/1897-letter.pdf", "a/photo.png", "b/photo.png"} {
-		if err := w.db.Chunks().SaveSource(t.Context(), w.v.ID, chunk.Source{Path: p, Kind: "file", Size: 4, MTime: 1, ContentHash: "h-" + p}); err != nil {
+		if err := w.db.Chunks().Repository().SaveSource(t.Context(), w.v.ID, chunk.Source{Path: p, Kind: "file", Size: 4, MTime: 1, ContentHash: "h-" + p}); err != nil {
 			t.Fatal(err)
 		}
 	}

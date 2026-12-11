@@ -72,7 +72,7 @@ func openDBAt(t *testing.T, path string) *DB {
 	testsupport.CloseAfter(t, db)
 
 	for _, v := range []domain.Vault{getFirstVault(), getSecond()} {
-		if err := db.Vaults().Register(t.Context(), v.ID); err != nil {
+		if err := db.Vaults().Repository().Register(t.Context(), v.ID); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -88,7 +88,7 @@ func book(t *testing.T, db *DB, vault domain.Vault, path string, seed byte) {
 func cutBook(t *testing.T, db *DB, vault domain.Vault, path string) {
 	t.Helper()
 	ctx := t.Context()
-	chunks := db.Chunks()
+	chunks := db.Chunks().Repository()
 
 	stem := strings.TrimSuffix(filepath.Base(path), ".epub")
 	if err := chunks.SaveSource(ctx, vault.ID, chunk.Source{
@@ -116,7 +116,7 @@ func saveSeededVectors(t *testing.T, db *DB, vault domain.Vault, seed byte) {
 	t.Helper()
 	ctx := t.Context()
 
-	unembedded, err := db.ChunkVectors().GetUnembeddedChunks(ctx, vault.ID, "model", chunk.Cursor{}, 1000)
+	unembedded, err := db.Chunks().Vectors().GetUnembeddedChunks(ctx, vault.ID, "model", chunk.Cursor{}, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func saveSeededVectors(t *testing.T, db *DB, vault domain.Vault, seed byte) {
 			Value: getPreciseBytes(getVectorForSeed(seed)), Coarse: bits(seed),
 		})
 	}
-	if err := db.Chunks().SaveVectors(ctx, vectors); err != nil {
+	if err := db.Chunks().Repository().SaveVectors(ctx, vectors); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -245,7 +245,7 @@ func TestAResultReturnsWhatItWasReadOutOf(t *testing.T) {
 func source(t *testing.T, db *DB, vault domain.Vault, path string, kind domain.SourceKind, text string) {
 	t.Helper()
 	ctx := t.Context()
-	chunks := db.Chunks()
+	chunks := db.Chunks().Repository()
 	if err := chunks.SaveSource(ctx, vault.ID, chunk.Source{
 		Path: path, Kind: string(kind), Size: 1000, MTime: 1, ContentHash: "hash-" + path, Recipe: "any",
 	}); err != nil {
@@ -343,14 +343,14 @@ func TestResavingANoteConsumesItsChunksWithIt(t *testing.T) {
 		t.Errorf("%d rows in the vector index describe a note that has been rewritten", got)
 	}
 	// The words of the note currently now are what the full-text index holds.
-	found, err := db.ChunkSearch().FindLexical(ctx, getFirstVault().ID, sourcedomain.LexicalQuery{Text: "longer", Kinds: nil, Limit: 10})
+	found, err := db.Chunks().Search().FindLexical(ctx, getFirstVault().ID, sourcedomain.LexicalQuery{Text: "longer", Kinds: nil, Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(found) == 0 || found[0].Path != note.FileStat.Path {
 		t.Errorf("the rewritten note is not findable by its new words: %+v", found)
 	}
-	if stale, err := db.ChunkSearch().FindLexical(ctx, getFirstVault().ID, sourcedomain.LexicalQuery{Text: "first", Kinds: nil, Limit: 10}); err != nil {
+	if stale, err := db.Chunks().Search().FindLexical(ctx, getFirstVault().ID, sourcedomain.LexicalQuery{Text: "first", Kinds: nil, Limit: 10}); err != nil {
 		t.Fatal(err)
 	} else if len(stale) != 0 {
 		t.Errorf("the words of the note before it was rewritten still answer: %+v", stale)
@@ -377,7 +377,7 @@ func TestANoteIsSplitIntoChunksThatCanCarryAVector(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	unembedded, err := db.ChunkVectors().GetUnembeddedChunks(ctx, getFirstVault().ID, "model", chunk.Cursor{}, 100)
+	unembedded, err := db.Chunks().Vectors().GetUnembeddedChunks(ctx, getFirstVault().ID, "model", chunk.Cursor{}, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -400,7 +400,7 @@ func TestRemovingASourcePreservesNothingSearchable(t *testing.T) {
 	book(t, db, getFirstVault(), "library/first.epub", 0x00)
 	book(t, db, getSecond(), "library/second.epub", 0xff)
 
-	if err := db.Chunks().RemoveSources(ctx, getFirstVault().ID, "book", []string{"library/first.epub"}); err != nil {
+	if err := db.Chunks().Repository().RemoveSources(ctx, getFirstVault().ID, "book", []string{"library/first.epub"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -411,7 +411,7 @@ func TestRemovingASourcePreservesNothingSearchable(t *testing.T) {
 	if len(matches) != 0 {
 		t.Errorf("a removed book still answers a search: %+v", matches)
 	}
-	words, err := db.ChunkSearch().FindLexical(ctx, getFirstVault().ID, sourcedomain.LexicalQuery{Text: "first", Kinds: nil, Limit: 10})
+	words, err := db.Chunks().Search().FindLexical(ctx, getFirstVault().ID, sourcedomain.LexicalQuery{Text: "first", Kinds: nil, Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -442,7 +442,7 @@ func TestRemovingANoteConsumesItsIndexedRows(t *testing.T) {
 	if err := saveCut(ctx, db, getFirstVault().ID, []domain.Note{note}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Chunks().ReplaceChunks(ctx, getFirstVault().ID, "note", note.FileStat.Path, []chunk.Chunk{{
+	if err := db.Chunks().Repository().ReplaceChunks(ctx, getFirstVault().ID, "note", note.FileStat.Path, []chunk.Chunk{{
 		Start: 0, Length: 6, Text: note.Body,
 		Small: []chunk.Chunk{{Start: 0, Length: 6, Text: note.Body}},
 	}}); err != nil {
@@ -450,7 +450,7 @@ func TestRemovingANoteConsumesItsIndexedRows(t *testing.T) {
 	}
 	saveSeededVectors(t, db, getFirstVault(), 0x00)
 
-	if err := db.Notes().Remove(ctx, getFirstVault().ID, []string{note.FileStat.Path}); err != nil {
+	if err := db.Notes().Repository().Remove(ctx, getFirstVault().ID, []string{note.FileStat.Path}); err != nil {
 		t.Fatal(err)
 	}
 	if got := countRows(t, db, `SELECT COUNT(*) FROM chunks_vec`); got != 0 {
@@ -481,14 +481,14 @@ func TestANoteScanDoesNotSeeABook(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	recognized, err := db.NoteQueries().GetFileStats(ctx, getFirstVault().ID)
+	recognized, err := db.Notes().Queries().GetFileStats(ctx, getFirstVault().ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(recognized) != 1 {
 		t.Errorf("a note scan sees %v, want only the note", recognized)
 	}
-	books, err := db.ChunkFiles().GetFileStats(ctx, getFirstVault().ID, "book")
+	books, err := db.Chunks().Files().GetFileStats(ctx, getFirstVault().ID, "book")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -497,7 +497,7 @@ func TestANoteScanDoesNotSeeABook(t *testing.T) {
 	}
 
 	// A name resolves to a note, and a book is not one.
-	if paths, err := db.NoteQueries().ListNamedPaths(ctx, getFirstVault().ID, "first"); err != nil {
+	if paths, err := db.Notes().Queries().ListNamedPaths(ctx, getFirstVault().ID, "first"); err != nil {
 		t.Fatal(err)
 	} else if len(paths) != 0 {
 		t.Errorf("the name of a book resolves to %v", paths)

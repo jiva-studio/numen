@@ -53,7 +53,7 @@ func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 	if err != nil {
 		return nil, err
 	}
-	index := hostvault.NewIndexRefresh(vaultwiring.CreateRefresh(vaultDeps, db, db.Notes())).UpdateIndex
+	index := hostvault.NewIndexRefresh(vaultwiring.CreateRefresh(vaultDeps, db, db.Notes().Repository())).UpdateIndex
 	useCases := vaultwiring.CreateNoteUseCases(vaultDeps, db, index, vaultwiring.NoteViews{})
 	stores := derivedfile.PluginStores{Options: vaultconfig.Options{ServiceDir: install.ServiceDir}}
 	storeReaders := func(v domain.Vault, pluginID string) (pluginvault.StoreReader, error) {
@@ -84,7 +84,7 @@ func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 			Create:       file.NewCreateFile(vaultDeps.Writers, index),
 			Index:        scan,
 			Locks:        hold.NewLocks(vaultDeps.Writers, vaultDeps.Clock, vaultwiring.GetEntropy(), hold.LockHold),
-			Move:         note.NewMoveChecked(note.NewMoveFile(useCases.Place.Move, db.Sources(), nil).WithAbsent(vaultDeps.AbsentFiles), vaultDeps.Readers),
+			Move:         note.NewMoveChecked(note.NewMoveFile(useCases.Place.Move, db.Chunks().Sources(), nil).WithAbsent(vaultDeps.AbsentFiles), vaultDeps.Readers),
 			Remove:       note.NewRemoveChecked(note.NewRemoveFile(&useCases.Place.Remove), vaultDeps.Readers),
 			Place:        file.NewPlaceStaged(stat, scan, vaultDeps.Writers),
 			StoreReaders: storeReaders, StoreWriters: storeWriters,
@@ -106,8 +106,8 @@ func newArranger(
 	arranger := hostvault.Arranger{
 		Notes:       vaultwiring.GetNoteChanges(useCases, wake.ReportWrites),
 		Frontmatter: useCases.Properties.Frontmatter,
-		Checks:      vaultwiring.GetProblems(db.NoteProblems()),
-		Problems:    vault.NewListParseProblems(db.NoteProblems()),
+		Checks:      vaultwiring.GetProblems(db.Notes().Problems()),
+		Problems:    vault.NewListParseProblems(db.Notes().Problems()),
 	}
 	if window != nil {
 		arranger.Window, arranger.GetWindowVault = *window, current
@@ -117,7 +117,7 @@ func newArranger(
 
 func completeHooks(v vaultwiring.Parts, db *vaultwiring.Index, hooks pluginVaultHooks) pluginVaultHooks {
 	if hooks.IndexState == nil {
-		hooks.IndexState = query.NewGetIndexState(db.NoteQueries()).Execute
+		hooks.IndexState = query.NewGetIndexState(db.Notes().Queries()).Execute
 	}
 	if hooks.WatchMoves == nil {
 		hooks.WatchMoves = func(ctx context.Context) (<-chan struct{}, error) {

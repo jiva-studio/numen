@@ -13,6 +13,3 @@ type VectorIndex struct {
 	write   *sql.DB
 	minimum *chunk.Minimum
 }
-
-// VectorIndex returns the maintenance operations of the vector store of this index.
-func (d *DB) VectorIndex() *VectorIndex { return &VectorIndex{write: d.write, minimum: &d.minimum} }

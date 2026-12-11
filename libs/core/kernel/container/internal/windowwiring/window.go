@@ -101,7 +101,7 @@ func Build(
 	// indexing once a configuration of its plugin lets it describe itself.
 	embedder, closeEmbedder, why := plugins.OpenSource(ctx, true)
 	source := vaultwiring.GetSourceAccess(embedder)
-	embedding := indexing.NewEmbedding(source.SearchSource, source.Watcher, db.ChunkVectors())
+	embedding := indexing.NewEmbedding(source.SearchSource, source.Watcher, db.Chunks().Vectors())
 	state := editor.NewSession(s.Frame)
 	page := editor.NewPageAccess(tasks, state)
 	events := &editor.Events{Emit: plugins.Events.EmitEvent}
@@ -114,7 +114,7 @@ func Build(
 	// A note saved by the user is refreshed in the index before the save returns,
 	// so the vault reflects its content without waiting for the watcher.
 	current := &indexing.CurrentRefresh{CreateFallback: func() indexing.Refresher {
-		return vaultwiring.CreateRefresh(vaultDeps, db, db.Notes())
+		return vaultwiring.CreateRefresh(vaultDeps, db, db.Notes().Repository())
 	}}
 	notes, pluginNotes := newWindowNotes(vaultDeps, db, state, vaultwiring.NoteViews{Admission: page.Writes.AdmitWrite}, current, writeWake)
 	moves := vaultwiring.CreateVaultUseCases(vaultDeps, ports, db)

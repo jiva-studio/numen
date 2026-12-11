@@ -18,7 +18,7 @@ func TestStaleQueries_FileRecipeAndModelKeys(t *testing.T) {
 	queries := queriesOf(db)
 
 	// The file: a source the index holds and has not cut.
-	if err := db.Chunks().SaveSource(ctx, getFirstVault().ID, chunk.Source{
+	if err := db.Chunks().Repository().SaveSource(ctx, getFirstVault().ID, chunk.Source{
 		Path: "library/uncut.epub", Kind: "book", Size: 10, MTime: 1,
 	}); err != nil {
 		t.Fatal(err)
@@ -119,7 +119,7 @@ func TestHowFarAndWhatIsLeftAgreeOnWhatIsCounted(t *testing.T) {
 	db := openDB(t)
 	vault := getFirstVault()
 
-	if err := db.Chunks().SaveSource(ctx, vault.ID, chunk.Source{
+	if err := db.Chunks().Repository().SaveSource(ctx, vault.ID, chunk.Source{
 		Path: "library/one.epub", Kind: "book", Size: 1000, MTime: 1,
 		ContentHash: "hash-one", Recipe: "epub",
 	}); err != nil {
@@ -138,15 +138,15 @@ func TestHowFarAndWhatIsLeftAgreeOnWhatIsCounted(t *testing.T) {
 			},
 		})
 	}
-	if err := db.Chunks().ReplaceChunks(ctx, vault.ID, "book", "library/one.epub", large); err != nil {
+	if err := db.Chunks().Repository().ReplaceChunks(ctx, vault.ID, "book", "library/one.epub", large); err != nil {
 		t.Fatal(err)
 	}
 
-	target, embedded, err := db.ChunkVectors().GetProgress(ctx, vault.ID, "model")
+	target, embedded, err := db.Chunks().Vectors().GetProgress(ctx, vault.ID, "model")
 	if err != nil {
 		t.Fatal(err)
 	}
-	unembedded, err := db.ChunkVectors().GetUnembeddedChunks(ctx, vault.ID, "model", chunk.Cursor{}, 1000)
+	unembedded, err := db.Chunks().Vectors().GetUnembeddedChunks(ctx, vault.ID, "model", chunk.Cursor{}, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,11 +161,11 @@ func TestHowFarAndWhatIsLeftAgreeOnWhatIsCounted(t *testing.T) {
 
 	saveSeededVectors(t, db, vault, 1)
 
-	target, embedded, err = db.ChunkVectors().GetProgress(ctx, vault.ID, "model")
+	target, embedded, err = db.Chunks().Vectors().GetProgress(ctx, vault.ID, "model")
 	if err != nil {
 		t.Fatal(err)
 	}
-	unembedded, err = db.ChunkVectors().GetUnembeddedChunks(ctx, vault.ID, "model", chunk.Cursor{}, 1000)
+	unembedded, err = db.Chunks().Vectors().GetUnembeddedChunks(ctx, vault.ID, "model", chunk.Cursor{}, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func cutInto(t *testing.T, db *DB, vault domain.Vault, path string, texts ...str
 	t.Helper()
 	ctx := t.Context()
 
-	if err := db.Chunks().SaveSource(ctx, vault.ID, chunk.Source{
+	if err := db.Chunks().Repository().SaveSource(ctx, vault.ID, chunk.Source{
 		Path: path, Kind: "book", Size: 1000, MTime: 1, ContentHash: "hash-" + path, Recipe: "epub",
 	}); err != nil {
 		t.Fatal(err)
@@ -198,7 +198,7 @@ func cutInto(t *testing.T, db *DB, vault domain.Vault, path string, texts ...str
 			Small: []chunk.Chunk{{Start: i * 100, Length: 50, Text: text}},
 		})
 	}
-	if err := db.Chunks().ReplaceChunks(ctx, vault.ID, "book", path, cutChunks); err != nil {
+	if err := db.Chunks().Repository().ReplaceChunks(ctx, vault.ID, "book", path, cutChunks); err != nil {
 		t.Fatal(err)
 	}
 }

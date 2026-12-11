@@ -39,7 +39,7 @@ func (c changeFixture) renameApart() note.Rename {
 
 func (c changeFixture) title(t *testing.T, path string) string {
 	t.Helper()
-	displayed, err := c.db.NoteQueries().GetNotes(t.Context(), c.vault.ID, []string{path})
+	displayed, err := c.db.Notes().Queries().GetNotes(t.Context(), c.vault.ID, []string{path})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -345,8 +345,8 @@ func TestRename_ReturnsMoveWhenFollowUpFails(t *testing.T) {
 	sulk := errors.New("the index would not have it")
 	deps := note.MoveDeps{
 		Readers: vaultreader.Readers{}, Writers: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()},
-		Links: c.db.NoteQueries(), Names: c.db.NoteQueries(),
-		Sources: sulking{SourceRepository: c.db.Sources(), moveError: sulk}, Index: c.index, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
+		Links: c.db.Notes().Queries(), Names: c.db.Notes().Queries(),
+		Sources: sulking{SourceRepository: c.db.Chunks().Sources(), moveError: sulk}, Index: c.index, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
 	}
 	rename := note.NewRename(deps, note.NewMove(deps), nil)
 
@@ -491,7 +491,7 @@ func TestOnlyAMissingNoteIsNamedAsOne(t *testing.T) {
 func TestRemovingReturnsWhenThereIsNoSuchNote(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Old.md": "# Old\n"})
-	remove := note.NewRemove(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.NoteQueries(), c.db.Sources(), c.db.Sources(), c.index, nil)
+	remove := note.NewRemove(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.Notes().Queries(), c.db.Chunks().Sources(), c.db.Chunks().Sources(), c.index, nil)
 
 	if _, err := remove.Execute(t.Context(), c.vault, "Missing.md"); !errors.Is(err, edit.ErrNoNote) {
 		t.Errorf("want ErrNoNote, got %v", err)
@@ -521,7 +521,7 @@ func TestARenamedNoteIsFoundByItsNewName(t *testing.T) {
 				t.Errorf("the vault shows the note as %q", got)
 			}
 
-			found, err := c.db.NoteQueries().ListNamedPaths(t.Context(), c.vault.ID, "Entropy")
+			found, err := c.db.Notes().Queries().ListNamedPaths(t.Context(), c.vault.ID, "Entropy")
 			if err != nil {
 				t.Fatal(err)
 			}

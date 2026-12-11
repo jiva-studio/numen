@@ -51,7 +51,7 @@ func TestAResultOfATextVersionCarriesTheSelectorOfItsSegment(t *testing.T) {
 	version := domain.TextVersion{Path: path, PluginID: "test.transcriber", Key: "k", Kind: "transcript"}
 	text := domain.NewVersionText(version, segments)
 	whole := segments[0].Text + segments[1].Text
-	if err := c.db.Sources().SaveExtraction(ctx, c.first.ID, domain.SourceChunks{
+	if err := c.db.Chunks().Sources().SaveExtraction(ctx, c.first.ID, domain.SourceChunks{
 		Source: domain.Source{
 			FileStat:    domain.FileStat{Path: path, Kind: domain.KindFile, Size: 1},
 			ContentHash: "h", Recipe: "r", Producer: string(version.GetID()),
@@ -62,7 +62,7 @@ func TestAResultOfATextVersionCarriesTheSelectorOfItsSegment(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	searches := search.New(c.db.ChunkSearch(), vaultreader.Readers{}, versionTexts{text: text}, nil, search.SourceStatus{})
+	searches := search.New(c.db.Chunks().Search(), vaultreader.Readers{}, versionTexts{text: text}, nil, search.SourceStatus{})
 
 	for _, tc := range []struct {
 		query string

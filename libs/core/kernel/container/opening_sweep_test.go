@@ -40,7 +40,7 @@ func TestOpeningAVaultRemovesTheTextVersionsOfMissingPaths(t *testing.T) {
 		if _, err := files.WriteTextFile(t.Context(), textVersion.PluginID, textVersion.File, []domain.TextSegment{{Text: "Warm air rises."}}); err != nil {
 			t.Fatal(err)
 		}
-		if err := db.TextVersions().SaveVersion(t.Context(), v.ID, textVersion); err != nil {
+		if err := db.Vaults().TextVersions().SaveVersion(t.Context(), v.ID, textVersion); err != nil {
 			t.Fatal(err)
 		}
 		return textVersion
@@ -57,7 +57,7 @@ func TestOpeningAVaultRemovesTheTextVersionsOfMissingPaths(t *testing.T) {
 		textVersion domain.TextVersion
 		isPresent   bool
 	}{{orphan, false}, {lecture, true}} {
-		found, err := db.TextVersions().GetVersions(t.Context(), v.ID, one.textVersion.Path)
+		found, err := db.Vaults().TextVersions().GetVersions(t.Context(), v.ID, one.textVersion.Path)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -82,7 +82,7 @@ func openIndexAt(t *testing.T) (*index.DB, string) {
 	}
 	testsupport.CloseAfter(t, db)
 	for _, v := range []domain.VaultID{vaultA, vaultB} {
-		if err := db.Vaults().Register(t.Context(), v); err != nil {
+		if err := db.Vaults().Repository().Register(t.Context(), v); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -133,7 +133,7 @@ func (s source) save(t *testing.T, db *index.DB) {
 			Start: 100, Length: 100, Location: s.location, Text: s.large, Opens: s.opens, Small: small,
 		}}
 	}
-	err := db.Chunks().SaveExtraction(t.Context(), s.vault, chunk.Source{
+	err := db.Chunks().Repository().SaveExtraction(t.Context(), s.vault, chunk.Source{
 		Path: s.path, Kind: s.kind, Size: s.size, MTime: s.mtime,
 		ContentHash: s.hash, Recipe: s.recipe, Producer: s.producer,
 	}, chunks)
@@ -144,7 +144,7 @@ func (s source) save(t *testing.T, db *index.DB) {
 
 func getUnembeddedChunks(t *testing.T, db *index.DB, vault domain.VaultID) []chunk.Record {
 	t.Helper()
-	unembedded, err := db.ChunkVectors().GetUnembeddedChunks(t.Context(), vault, recipe, chunk.Cursor{}, 1000)
+	unembedded, err := db.Chunks().Vectors().GetUnembeddedChunks(t.Context(), vault, recipe, chunk.Cursor{}, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func embed(t *testing.T, db *index.DB, vault domain.VaultID, path string, seed b
 			Chunk: p.Chunk, Hash: hash, Recipe: recipe, Value: seedBytes(seed), Coarse: seedBits(seed),
 		})
 	}
-	if err := db.Chunks().SaveVectors(t.Context(), vectors); err != nil {
+	if err := db.Chunks().Repository().SaveVectors(t.Context(), vectors); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -254,7 +254,7 @@ func TestFingerprintsAreTheFilesOfOneKindInOneVault(t *testing.T) {
 	source{path: "b/x.epub", kind: "book", size: 5, mtime: 9}.save(t, db)
 	source{vault: vaultB, path: "n/other.md", kind: "note", size: 3, mtime: 9}.save(t, db)
 
-	got, err := db.ChunkFiles().GetFileStats(t.Context(), vaultA, "note")
+	got, err := db.Chunks().Files().GetFileStats(t.Context(), vaultA, "note")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +275,7 @@ func TestFingerprintsAreTheFilesOfOneKindInOneVault(t *testing.T) {
 }
 
 func TestFingerprintsOfAVaultTheIndexHasNeverReceivedAreAnEmptyMap(t *testing.T) {
-	got, err := openIndex(t).ChunkFiles().GetFileStats(t.Context(), nobody, "note")
+	got, err := openIndex(t).Chunks().Files().GetFileStats(t.Context(), nobody, "note")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -377,7 +377,7 @@ func searchFixture(t *testing.T) *index.DB {
 func TestASearchByWordsAnswersWithWhereEachHitExists(t *testing.T) {
 	db := searchFixture(t)
 
-	got, err := db.ChunkSearch().FindLexical(t.Context(), vaultA, sourcedomain.LexicalQuery{Text: "stripes", Kinds: []domain.SourceKind{domain.KindFile}, Limit: 10})
+	got, err := db.Chunks().Search().FindLexical(t.Context(), vaultA, sourcedomain.LexicalQuery{Text: "stripes", Kinds: []domain.SourceKind{domain.KindFile}, Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -444,7 +444,7 @@ func TestFindLexical_HonorsLimit(t *testing.T) {
 
 func TestASearchByWordsAnswersBestFirst(t *testing.T) {
 	db := searchFixture(t)
-	got, err := db.ChunkSearch().FindLexical(t.Context(), vaultA, sourcedomain.LexicalQuery{Text: "zebra", Kinds: nil, Limit: 10})
+	got, err := db.Chunks().Search().FindLexical(t.Context(), vaultA, sourcedomain.LexicalQuery{Text: "zebra", Kinds: nil, Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -486,12 +486,12 @@ func TestASearchByWordsHasNothingToSayWithoutWordsOrVault(t *testing.T) {
 func TestASearchByWordsNeedsAPositiveLimit(t *testing.T) {
 	db := searchFixture(t)
 	for _, limit := range []int{0, -1} {
-		got, err := db.ChunkSearch().FindLexical(t.Context(), vaultA, sourcedomain.LexicalQuery{Text: "zebra", Kinds: nil, Limit: limit})
+		got, err := db.Chunks().Search().FindLexical(t.Context(), vaultA, sourcedomain.LexicalQuery{Text: "zebra", Kinds: nil, Limit: limit})
 		if err == nil || got != nil || !strings.Contains(err.Error(), strconv.Itoa(limit)) {
 			t.Errorf("limit %d answered %v, %v", limit, got, err)
 		}
 	}
-	got, err := db.ChunkSearch().FindLexical(t.Context(), vaultA, sourcedomain.LexicalQuery{Text: "zebra", Kinds: nil, Limit: 1})
+	got, err := db.Chunks().Search().FindLexical(t.Context(), vaultA, sourcedomain.LexicalQuery{Text: "zebra", Kinds: nil, Limit: 1})
 	if err != nil || len(got) != 1 {
 		t.Errorf("a limit of 1 answered %d, %v", len(got), err)
 	}

@@ -18,7 +18,7 @@ type chunkQueries struct {
 }
 
 func queriesOf(db *index.DB) chunkQueries {
-	return chunkQueries{db.ChunkFiles(), db.ChunkSearch(), db.ChunkVectors()}
+	return chunkQueries{db.Chunks().Files(), db.Chunks().Search(), db.Chunks().Vectors()}
 }
 
 // FindNearest runs the search by meaning over the index and returns the search results enclosing the chunks it finds.

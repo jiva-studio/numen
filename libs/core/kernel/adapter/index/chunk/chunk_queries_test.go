@@ -19,7 +19,7 @@ type chunkQueries struct {
 }
 
 func queriesOf(db *index.DB) chunkQueries {
-	return chunkQueries{db.ChunkFiles(), db.ChunkSearch(), db.ChunkVectors()}
+	return chunkQueries{db.Chunks().Files(), db.Chunks().Search(), db.Chunks().Vectors()}
 }
 
 func queriesOfRaw(raw *sql.DB) chunkQueries {

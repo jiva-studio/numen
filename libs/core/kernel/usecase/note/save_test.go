@@ -423,9 +423,9 @@ func TestALinkMendedWhileASaveIsReadingSurvivesIt(t *testing.T) {
 			<-mendMayWrite
 		}},
 		Writers: vaultwriter.VaultWriters{Locks: locks},
-		Links:   c.db.NoteQueries(),
-		Names:   c.db.NoteQueries(),
-		Sources: c.db.Sources(),
+		Links:   c.db.Notes().Queries(),
+		Names:   c.db.Notes().Queries(),
+		Sources: c.db.Chunks().Sources(),
 		Index:   c.index,
 		Now:     testsupport.NewClock(),
 	})
@@ -619,8 +619,8 @@ func TestRefresh_SeparatesIgnoredFilesFromRemovedNotes(t *testing.T) {
 	}
 
 	refresh := indexing.NewRefreshFrom(indexing.RefreshDeps{
-		Readers: vaultreader.Readers{}, Vaults: c.db.Vaults(), Notes: c.db.Notes(),
-		Queries: c.db.Sources(), Sources: c.db.Sources(), Now: testsupport.NewClock(),
+		Readers: vaultreader.Readers{}, Vaults: c.db.Vaults().Repository(), Notes: c.db.Notes().Repository(),
+		Queries: c.db.Chunks().Sources(), Sources: c.db.Chunks().Sources(), Now: testsupport.NewClock(),
 		Ledger: indexing.NewLedger(),
 	})
 

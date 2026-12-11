@@ -34,7 +34,7 @@ func saveCut(ctx context.Context, db *DB, vaultID domain.VaultID, notes []domain
 		profile, declared := getProfiles()[t]
 		return profile, declared
 	}}
-	return db.Notes().Save(ctx, vaultID, cutNotes.Execute(notes))
+	return db.Notes().Repository().Save(ctx, vaultID, cutNotes.Execute(notes))
 }
 
 func saveNote(t *testing.T, db *DB, v domain.Vault, path, title string) error {
@@ -62,7 +62,7 @@ func TestASecondOpeningReadsWhatTheFirstWrote(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	found, err := two.NoteQueries().GetNotes(t.Context(), getFirstVault().ID, []string{"notes/entropy.md"})
+	found, err := two.Notes().Queries().GetNotes(t.Context(), getFirstVault().ID, []string{"notes/entropy.md"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestTwoWritersOverOneIndexLoseNothing(t *testing.T) {
 			want = append(want, fmt.Sprintf("notes/%s-%d.md", who, i))
 		}
 	}
-	found, err := one.NoteQueries().GetNotes(t.Context(), getFirstVault().ID, want)
+	found, err := one.Notes().Queries().GetNotes(t.Context(), getFirstVault().ID, want)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -27,7 +27,7 @@ func saveNamedNote(t *testing.T, db *DB, vault domain.Vault, path, title string,
 func getNames(t *testing.T, db *DB, vault domain.Vault, query string) []domain.NameMatch {
 	t.Helper()
 
-	found, err := db.NoteQueries().GetNameMatches(t.Context(), vault.ID, query, 20)
+	found, err := db.Notes().Queries().GetNameMatches(t.Context(), vault.ID, query, 20)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestANameGoesWhenTheNoteDoes(t *testing.T) {
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "notes/entropy.md", "Entropy", "Entropy and heat")
 
-	if err := db.Notes().Remove(t.Context(), getFirstVault().ID, []string{"notes/entropy.md"}); err != nil {
+	if err := db.Notes().Repository().Remove(t.Context(), getFirstVault().ID, []string{"notes/entropy.md"}); err != nil {
 		t.Fatal(err)
 	}
 

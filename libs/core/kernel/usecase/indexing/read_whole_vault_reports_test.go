@@ -73,14 +73,14 @@ func TestEachPassReportsItsProgressToTheCaller(t *testing.T) {
 	isolateHome(t)
 	v, readers := vaultAt(t, vaulttest.CreateVaultDir(t))
 	db := openIndex(t)
-	if err := db.VectorIndex().FitVectors(t.Context(), width, pointing{}.Describe().Recipe()); err != nil {
+	if err := db.Chunks().VectorIndex().FitVectors(t.Context(), width, pointing{}.Describe().Recipe()); err != nil {
 		t.Fatal(err)
 	}
-	embed := embedchunks.NewEmbed(readers, db.Sources(), db.Sources(), testsupport.FreeIndexClaim{}, nil, sourcefake.Wrap(pointing{}))
+	embed := embedchunks.NewEmbed(readers, db.Chunks().Sources(), db.Chunks().Sources(), testsupport.FreeIndexClaim{}, nil, sourcefake.Wrap(pointing{}))
 	making := indexing.NewReadWholeVault(
 		scanner(readers, db),
 		indexing.NewIndex(indexing.IndexDeps{
-			Readers: readers, Sources: db.Sources(), Records: db.Sources(), Backlog: db.Sources(), Lookup: db.Sources(),
+			Readers: readers, Sources: db.Chunks().Sources(), Records: db.Chunks().Sources(), Backlog: db.Chunks().Sources(), Lookup: db.Chunks().Sources(),
 			Texts: testsupport.Texts{Readers: readers},
 		}),
 		embed.EmbedWithProgress,
@@ -117,15 +117,15 @@ func TestNotesThatStoppedPartwayAreReportedWithWhatWasCompleted(t *testing.T) {
 	v, readers := vaultAt(t, vaulttest.CreateVaultDir(t))
 	db := openIndex(t)
 	stopErr := errors.New("the notes cannot be taken out")
-	notes := indexing.NewScan(readers, db.Vaults(), notRemoving{NoteRepository: db.Notes(), err: stopErr}, db.NoteQueries(), db.Maintenance(), db.Sources())
+	notes := indexing.NewScan(readers, db.Vaults().Repository(), notRemoving{NoteRepository: db.Notes().Repository(), err: stopErr}, db.Notes().Queries(), db.Maintenance(), db.Chunks().Sources())
 	notes.Walks = &db.walks
 	making := indexing.NewReadWholeVault(
 		notes,
 		indexing.NewIndex(indexing.IndexDeps{
-			Readers: readers, Sources: db.Sources(), Records: db.Sources(), Backlog: db.Sources(), Lookup: db.Sources(),
+			Readers: readers, Sources: db.Chunks().Sources(), Records: db.Chunks().Sources(), Backlog: db.Chunks().Sources(), Lookup: db.Chunks().Sources(),
 			Texts: testsupport.Texts{Readers: readers},
 		}),
-		embedchunks.NewEmbed(readers, db.Sources(), db.Sources(), testsupport.FreeIndexClaim{}, nil, none.SearchSource{}).EmbedWithProgress,
+		embedchunks.NewEmbed(readers, db.Chunks().Sources(), db.Chunks().Sources(), testsupport.FreeIndexClaim{}, nil, none.SearchSource{}).EmbedWithProgress,
 	)
 
 	result, err := making.Execute(t.Context(), v, indexing.ReadCallbacks{})
@@ -147,10 +147,10 @@ func TestBooksThatStoppedPartwayAreReportedWithWhatWasCompleted(t *testing.T) {
 	making := indexing.NewReadWholeVault(
 		scanner(readers, db),
 		indexing.NewIndex(indexing.IndexDeps{
-			Readers: readers, Sources: db.Sources(), Records: db.Sources(), Backlog: uncuttable{SourceBacklog: db.Sources(), err: stopErr}, Lookup: db.Sources(),
+			Readers: readers, Sources: db.Chunks().Sources(), Records: db.Chunks().Sources(), Backlog: uncuttable{SourceBacklog: db.Chunks().Sources(), err: stopErr}, Lookup: db.Chunks().Sources(),
 			Texts: testsupport.Texts{Readers: readers},
 		}),
-		embedchunks.NewEmbed(readers, db.Sources(), db.Sources(), testsupport.FreeIndexClaim{}, nil, none.SearchSource{}).EmbedWithProgress,
+		embedchunks.NewEmbed(readers, db.Chunks().Sources(), db.Chunks().Sources(), testsupport.FreeIndexClaim{}, nil, none.SearchSource{}).EmbedWithProgress,
 	)
 
 	if _, err := scanner(readers, db).Execute(t.Context(), v); err != nil {
@@ -171,15 +171,15 @@ func TestVectorsThatStoppedAreReportedWithWhatWasCompleted(t *testing.T) {
 	isolateHome(t)
 	v, readers := vaultAt(t, vaulttest.CreateVaultDir(t))
 	db := openIndex(t)
-	if err := db.VectorIndex().FitVectors(t.Context(), width, pointing{}.Describe().Recipe()); err != nil {
+	if err := db.Chunks().VectorIndex().FitVectors(t.Context(), width, pointing{}.Describe().Recipe()); err != nil {
 		t.Fatal(err)
 	}
 	stopErr := errors.New("the model has stopped")
-	embed := embedchunks.NewEmbed(readers, db.Sources(), db.Sources(), testsupport.FreeIndexClaim{}, nil, sourcefake.Wrap(failing{err: stopErr}))
+	embed := embedchunks.NewEmbed(readers, db.Chunks().Sources(), db.Chunks().Sources(), testsupport.FreeIndexClaim{}, nil, sourcefake.Wrap(failing{err: stopErr}))
 	making := indexing.NewReadWholeVault(
 		scanner(readers, db),
 		indexing.NewIndex(indexing.IndexDeps{
-			Readers: readers, Sources: db.Sources(), Records: db.Sources(), Backlog: db.Sources(), Lookup: db.Sources(),
+			Readers: readers, Sources: db.Chunks().Sources(), Records: db.Chunks().Sources(), Backlog: db.Chunks().Sources(), Lookup: db.Chunks().Sources(),
 			Texts: testsupport.Texts{Readers: readers},
 		}),
 		embed.EmbedWithProgress,
@@ -202,13 +202,13 @@ func TestReadWholeVault_ReportsCompletedTextsOnBookError(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	stopErr := errors.New("the books cannot be cut")
-	uncutter := uncuttable{SourceBacklog: db.Sources(), err: stopErr, onUnchunked: cancel}
+	uncutter := uncuttable{SourceBacklog: db.Chunks().Sources(), err: stopErr, onUnchunked: cancel}
 	counted := &counting{VaultReaders: readers}
-	embed := embedchunks.NewEmbed(counted, db.Sources(), db.Sources(), testsupport.FreeIndexClaim{}, nil, sourcefake.Wrap(pointing{}))
+	embed := embedchunks.NewEmbed(counted, db.Chunks().Sources(), db.Chunks().Sources(), testsupport.FreeIndexClaim{}, nil, sourcefake.Wrap(pointing{}))
 	making := indexing.NewReadWholeVault(
 		scanner(readers, db),
 		indexing.NewIndex(indexing.IndexDeps{
-			Readers: readers, Sources: db.Sources(), Records: db.Sources(), Backlog: uncutter, Lookup: db.Sources(),
+			Readers: readers, Sources: db.Chunks().Sources(), Records: db.Chunks().Sources(), Backlog: uncutter, Lookup: db.Chunks().Sources(),
 			Texts: testsupport.Texts{Readers: readers},
 		}),
 		embed.EmbedWithProgress,
@@ -234,13 +234,13 @@ func TestBooksReadWholeAreFollowedByTheVectors(t *testing.T) {
 	db := openIndex(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	uncutter := uncuttable{SourceBacklog: db.Sources(), onRecipe: cancel}
+	uncutter := uncuttable{SourceBacklog: db.Chunks().Sources(), onRecipe: cancel}
 	books := indexing.NewIndex(indexing.IndexDeps{
-		Readers: readers, Sources: db.Sources(), Records: db.Sources(), Backlog: uncutter, Lookup: db.Sources(),
+		Readers: readers, Sources: db.Chunks().Sources(), Records: db.Chunks().Sources(), Backlog: uncutter, Lookup: db.Chunks().Sources(),
 		Texts: testsupport.Texts{Readers: readers},
 	})
 	counted := &counting{VaultReaders: readers}
-	embed := embedchunks.NewEmbed(counted, db.Sources(), db.Sources(), testsupport.FreeIndexClaim{}, nil, sourcefake.Wrap(pointing{}))
+	embed := embedchunks.NewEmbed(counted, db.Chunks().Sources(), db.Chunks().Sources(), testsupport.FreeIndexClaim{}, nil, sourcefake.Wrap(pointing{}))
 	making := indexing.NewReadWholeVault(scanner(readers, db), books, embed.EmbedWithProgress)
 
 	_, executeErr := making.Execute(ctx, v, indexing.ReadCallbacks{})
@@ -275,10 +275,10 @@ func TestOneSourceIsSplitAgain(t *testing.T) {
 	cutting := indexing.NewReadWholeVault(
 		scanner(readers, db),
 		indexing.NewIndex(indexing.IndexDeps{
-			Readers: unreadable{err: stopErr}, Sources: db.Sources(), Records: db.Sources(), Backlog: db.Sources(), Lookup: db.Sources(),
+			Readers: unreadable{err: stopErr}, Sources: db.Chunks().Sources(), Records: db.Chunks().Sources(), Backlog: db.Chunks().Sources(), Lookup: db.Chunks().Sources(),
 			Texts: testsupport.Texts{Readers: unreadable{err: stopErr}},
 		}),
-		embedchunks.NewEmbed(readers, db.Sources(), db.Sources(), testsupport.FreeIndexClaim{}, nil, none.SearchSource{}).EmbedWithProgress,
+		embedchunks.NewEmbed(readers, db.Chunks().Sources(), db.Chunks().Sources(), testsupport.FreeIndexClaim{}, nil, none.SearchSource{}).EmbedWithProgress,
 	)
 	_, err := cutting.CutOne(t.Context(), v, "library/A Book.epub")
 	if !errors.Is(err, stopErr) {

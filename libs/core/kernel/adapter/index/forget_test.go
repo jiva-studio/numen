@@ -35,12 +35,12 @@ func fillVault(t *testing.T, db *DB, vault domain.Vault, stem string, seed byte)
 	book(t, db, vault, "library/"+stem+".epub", seed)
 
 	path := "library/" + stem + "-sections.pdf"
-	if err := db.Chunks().SaveSource(ctx, vault.ID, chunk.Source{
+	if err := db.Chunks().Repository().SaveSource(ctx, vault.ID, chunk.Source{
 		Path: path, Kind: "book", Size: 1000, MTime: 1, ContentHash: "hash-" + path, Recipe: "pdf",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Chunks().ReplaceChunks(ctx, vault.ID, "book", path, []chunk.Chunk{
+	if err := db.Chunks().Repository().ReplaceChunks(ctx, vault.ID, "book", path, []chunk.Chunk{
 		{
 			Start: 0, Length: 100, Location: stem + " section",
 			Opens: []string{stem + " section"},
@@ -182,7 +182,7 @@ func TestForgettingAVaultEmptiesTheVirtualTablesOfIt(t *testing.T) {
 		}
 	}
 
-	if err := db.Vaults().Unregister(ctx, getFirstVault().ID); err != nil {
+	if err := db.Vaults().Repository().Unregister(ctx, getFirstVault().ID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -235,7 +235,7 @@ func TestTheVaultThatIsCachedStillAnswers(t *testing.T) {
 	fillVault(t, db, getFirstVault(), "first", 0x0f)
 	fillVault(t, db, getSecond(), "second", 0xf0)
 
-	if err := db.Vaults().Unregister(ctx, getFirstVault().ID); err != nil {
+	if err := db.Vaults().Repository().Unregister(ctx, getFirstVault().ID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -261,7 +261,7 @@ func TestTheVaultThatIsCachedStillAnswers(t *testing.T) {
 		t.Error("the vault that was kept answers with none of its sections")
 	}
 
-	names, err := db.NoteQueries().GetNameMatches(ctx, getSecond().ID, "second", 20)
+	names, err := db.Notes().Queries().GetNameMatches(ctx, getSecond().ID, "second", 20)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,7 +273,7 @@ func TestTheVaultThatIsCachedStillAnswers(t *testing.T) {
 func TestForgettingAVaultTheIndexDoesNotHold(t *testing.T) {
 	db := openDB(t)
 
-	if err := db.Vaults().Unregister(t.Context(), "01NOTHING"); err != nil {
+	if err := db.Vaults().Repository().Unregister(t.Context(), "01NOTHING"); err != nil {
 		t.Errorf("forgetting a vault the index never held: %v", err)
 	}
 }

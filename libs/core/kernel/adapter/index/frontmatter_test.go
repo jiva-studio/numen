@@ -32,7 +32,7 @@ func (r *frontmatterReports) take() [][]string {
 func watchFrontmatter(t *testing.T, db *DB, v domain.Vault) *frontmatterReports {
 	t.Helper()
 	reports := &frontmatterReports{}
-	t.Cleanup(db.FrontmatterChanges().Watch(v.ID, reports.report))
+	t.Cleanup(db.Notes().FrontmatterChanges().Watch(v.ID, reports.report))
 	return reports
 }
 
@@ -82,7 +82,7 @@ func TestRemovingANoteReportsItOnlyWhenItHadFrontmatter(t *testing.T) {
 	saveNoteWithFrontmatter(t, db, getFirstVault(), "notes/plain.md", nil, "Plain")
 	reports := watchFrontmatter(t, db, getFirstVault())
 
-	if err := db.Notes().Remove(t.Context(), getFirstVault().ID, []string{"notes/river.md", "notes/plain.md", "notes/never.md"}); err != nil {
+	if err := db.Notes().Repository().Remove(t.Context(), getFirstVault().ID, []string{"notes/river.md", "notes/plain.md", "notes/never.md"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -110,7 +110,7 @@ func TestTheFrontmatterOfEveryNoteIsReadInPagesInPathOrder(t *testing.T) {
 	saveNoteWithFrontmatter(t, db, getFirstVault(), "b.md", nil, "B")
 	saveNoteWithFrontmatter(t, db, getSecond(), "a0.md", map[string]any{"tags": "other"}, "Other")
 
-	first, err := db.NoteQueryReads().ListFrontmatter(t.Context(), getFirstVault().ID, frontmatter.Query{Keys: []string{"tags"}, Limit: 2})
+	first, err := db.Notes().QueryReads().ListFrontmatter(t.Context(), getFirstVault().ID, frontmatter.Query{Keys: []string{"tags"}, Limit: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestTheFrontmatterOfEveryNoteIsReadInPagesInPathOrder(t *testing.T) {
 		first[1].Path != "b.md" || len(first[1].Values) != 0 {
 		t.Fatalf("the first page is %+v", first)
 	}
-	second, err := db.NoteQueryReads().ListFrontmatter(t.Context(), getFirstVault().ID, frontmatter.Query{After: "b.md", Limit: 2})
+	second, err := db.Notes().QueryReads().ListFrontmatter(t.Context(), getFirstVault().ID, frontmatter.Query{After: "b.md", Limit: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestTheFrontmatterOfNamedNotesOmitsAPathWithNoNote(t *testing.T) {
 	saveNoteWithFrontmatter(t, db, getFirstVault(), "a.md", map[string]any{"tags": "a"}, "A")
 	saveNoteWithFrontmatter(t, db, getFirstVault(), "b.md", map[string]any{"tags": "b"}, "B")
 
-	got, err := db.NoteQueryReads().ListFrontmatter(t.Context(), getFirstVault().ID, frontmatter.Query{
+	got, err := db.Notes().QueryReads().ListFrontmatter(t.Context(), getFirstVault().ID, frontmatter.Query{
 		Paths: []string{"b.md", "gone.md", "a.md", "b.md"}, Limit: 10,
 	})
 	if err != nil {

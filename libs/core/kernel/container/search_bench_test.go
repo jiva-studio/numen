@@ -109,10 +109,10 @@ func newBenchCorpus(b *testing.B, notes int) *benchCorpus {
 	}
 	testsupport.CloseAfter(b, db)
 
-	if err := db.Vaults().Register(ctx, v.ID); err != nil {
+	if err := db.Vaults().Repository().Register(ctx, v.ID); err != nil {
 		b.Fatal(err)
 	}
-	if err := db.VectorIndex().FitVectors(ctx, model.Width, model.Recipe()); err != nil {
+	if err := db.Chunks().VectorIndex().FitVectors(ctx, model.Width, model.Recipe()); err != nil {
 		b.Fatal(err)
 	}
 
@@ -122,7 +122,7 @@ func newBenchCorpus(b *testing.B, notes int) *benchCorpus {
 	}
 
 	mock := newBenchEmbedder(model)
-	asking := sourcefake.Wrap(mock).UseNearest(search.NewFindNearest(db.ChunkSearch()).Execute)
+	asking := sourcefake.Wrap(mock).UseNearest(search.NewFindNearest(db.Chunks().Search()).Execute)
 	embedderUseCase, err := container.Embed(cfg, db, asking, v)
 	if err != nil {
 		b.Fatal(err)
@@ -133,7 +133,7 @@ func newBenchCorpus(b *testing.B, notes int) *benchCorpus {
 
 	searchMock := container.NewSearch(cfg, db, asking, nil)
 
-	queries := db.ChunkSearch()
+	queries := db.Chunks().Search()
 	candidates, err := queries.FindLexical(ctx, v.ID, source.LexicalQuery{Text: "entropy thermodynamics", Kinds: nil, Limit: 20})
 	if err != nil {
 		b.Fatal(err)
@@ -297,7 +297,7 @@ func BenchmarkComponents(b *testing.B) {
 				b.ReportAllocs()
 				b.ResetTimer()
 				for b.Loop() {
-					res, err := search.NewFindNearest(c.db.ChunkSearch()).Execute(ctx, c.vault.ID, source.NearestQuery{Recipe: c.recipe, Vector: c.queryVec, Limit: 20, Floor: 0.1})
+					res, err := search.NewFindNearest(c.db.Chunks().Search()).Execute(ctx, c.vault.ID, source.NearestQuery{Recipe: c.recipe, Vector: c.queryVec, Limit: 20, Floor: 0.1})
 					if err != nil {
 						b.Fatal(err)
 					}

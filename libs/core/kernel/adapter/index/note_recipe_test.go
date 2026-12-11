@@ -11,7 +11,7 @@ import (
 func saveChunkedAt(t *testing.T, db *DB, vault domain.Vault, tokens int, notes ...domain.Note) string {
 	t.Helper()
 	splitter := chunking.NewCutNotes(tokens)
-	if err := db.Notes().Save(t.Context(), vault.ID, splitter.Execute(notes)); err != nil {
+	if err := db.Notes().Repository().Save(t.Context(), vault.ID, splitter.Execute(notes)); err != nil {
 		t.Fatal(err)
 	}
 	return splitter.Recipe()
@@ -19,7 +19,7 @@ func saveChunkedAt(t *testing.T, db *DB, vault domain.Vault, tokens int, notes .
 
 func getNotesWithOtherRecipe(t *testing.T, db *DB, vault domain.Vault, recipe string) []string {
 	t.Helper()
-	paths, err := db.ChunkFiles().GetSourcesWithOtherRecipe(t.Context(), vault.ID, string(domain.KindNote), []string{recipe}, 100)
+	paths, err := db.Chunks().Files().GetSourcesWithOtherRecipe(t.Context(), vault.ID, string(domain.KindNote), []string{recipe}, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestOnlyNotesWithAnotherChunkingRecipeAreReportedAndAFileTextKeepsItsOwn(t 
 	if got := getNotesWithOtherRecipe(t, db, getFirstVault(), current); !slices.Equal(got, []string{"notes/Old.md"}) {
 		t.Errorf("notes cut by another recipe = %v, want only notes/Old.md", got)
 	}
-	books, err := db.ChunkFiles().GetSourcesWithOtherRecipe(t.Context(), getFirstVault().ID, "book", []string{"epub"}, 100)
+	books, err := db.Chunks().Files().GetSourcesWithOtherRecipe(t.Context(), getFirstVault().ID, "book", []string{"epub"}, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestAnotherChunkSizeKeepsTheRowAndVectorOfAChunkWhoseTextIsUnchanged(t *tes
 	note := noteAt(path, "Hedge", "gate and shed compost marrow hedge")
 	save := func(recipe string, small ...domain.Chunk) {
 		t.Helper()
-		if err := db.Notes().Save(t.Context(), getFirstVault().ID, []domain.NoteChunks{{
+		if err := db.Notes().Repository().Save(t.Context(), getFirstVault().ID, []domain.NoteChunks{{
 			Note: note, Chunks: []domain.Chunk{whole(small...)}, Recipe: recipe,
 		}}); err != nil {
 			t.Fatal(err)

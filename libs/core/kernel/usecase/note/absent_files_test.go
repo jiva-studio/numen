@@ -20,7 +20,7 @@ func getGuide(path string) vault.AbsentFile {
 
 func listPaths(t *testing.T, db *scanIndex, v domain.Vault) []string {
 	t.Helper()
-	entries, err := db.AbsentFiles().ListAbsentFiles(t.Context(), v)
+	entries, err := db.Vaults().AbsentFiles().ListAbsentFiles(t.Context(), v)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,13 +35,13 @@ func TestRemovingAnAbsentFileDeletesItsEntryAndUpdatesTheIndex(t *testing.T) {
 	t.Parallel()
 	db := openIndex(t)
 	v := domain.Vault{ID: "01VAULT0000000000000000000"}
-	if err := db.AbsentFiles().PutAbsentFiles(t.Context(), v, []vault.AbsentFile{getGuide("Books/Guide.pdf")}); err != nil {
+	if err := db.Vaults().AbsentFiles().PutAbsentFiles(t.Context(), v, []vault.AbsentFile{getGuide("Books/Guide.pdf")}); err != nil {
 		t.Fatal(err)
 	}
 	tr := newTrashScene()
 	tr.writers.writer.move = func(string, string) error { return fs.ErrNotExist }
 
-	got, err := tr.remove().WithAbsent(db.AbsentFiles()).Execute(t.Context(), v, "Books/Guide.pdf")
+	got, err := tr.remove().WithAbsent(db.Vaults().AbsentFiles()).Execute(t.Context(), v, "Books/Guide.pdf")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,12 +61,12 @@ func TestRemovingAFolderDeletesTheEntriesBelowIt(t *testing.T) {
 	db := openIndex(t)
 	v := domain.Vault{ID: "01VAULT0000000000000000000"}
 	entries := []vault.AbsentFile{getGuide("Books/Guide.pdf"), getGuide("Books2/Other.pdf"), getGuide("Books/Deep/Atlas.pdf")}
-	if err := db.AbsentFiles().PutAbsentFiles(t.Context(), v, entries); err != nil {
+	if err := db.Vaults().AbsentFiles().PutAbsentFiles(t.Context(), v, entries); err != nil {
 		t.Fatal(err)
 	}
 	tr := newTrashScene()
 
-	if _, err := tr.remove().WithAbsent(db.AbsentFiles()).Execute(t.Context(), v, "Books"); err != nil {
+	if _, err := tr.remove().WithAbsent(db.Vaults().AbsentFiles()).Execute(t.Context(), v, "Books"); err != nil {
 		t.Fatal(err)
 	}
 	if paths := listPaths(t, db, v); len(paths) != 1 || paths[0] != "Books2/Other.pdf" {
@@ -80,7 +80,7 @@ func TestRemovingAnUnknownPathStillFails(t *testing.T) {
 	tr := newTrashScene()
 	tr.writers.writer.move = func(string, string) error { return fs.ErrNotExist }
 
-	_, err := tr.remove().WithAbsent(db.AbsentFiles()).Execute(t.Context(), domain.Vault{ID: "01VAULT0000000000000000000"}, "Books/None.pdf")
+	_, err := tr.remove().WithAbsent(db.Vaults().AbsentFiles()).Execute(t.Context(), domain.Vault{ID: "01VAULT0000000000000000000"}, "Books/None.pdf")
 	if !errors.Is(err, edit.ErrNoNote) {
 		t.Fatalf("got %v, want ErrNoNote", err)
 	}
@@ -89,15 +89,15 @@ func TestRemovingAnUnknownPathStillFails(t *testing.T) {
 func TestMovingAnAbsentFileMovesItsEntry(t *testing.T) {
 	t.Parallel()
 	f := openFiling(t, map[string]string{"Shopping list.md": "milk"})
-	if err := f.db.AbsentFiles().PutAbsentFiles(t.Context(), f.vault, []vault.AbsentFile{getGuide("Books/Guide.pdf")}); err != nil {
+	if err := f.db.Vaults().AbsentFiles().PutAbsentFiles(t.Context(), f.vault, []vault.AbsentFile{getGuide("Books/Guide.pdf")}); err != nil {
 		t.Fatal(err)
 	}
-	moving := tree{f.move().MoveFile.WithAbsent(f.db.AbsentFiles())}
+	moving := tree{f.move().MoveFile.WithAbsent(f.db.Vaults().AbsentFiles())}
 
 	if _, err := moving.Execute(t.Context(), f.vault, "Books/Guide.pdf", "Reading/Guide.pdf"); err != nil {
 		t.Fatal(err)
 	}
-	entry, isListed, err := f.db.AbsentFiles().GetAbsentFile(t.Context(), f.vault, "Reading/Guide.pdf")
+	entry, isListed, err := f.db.Vaults().AbsentFiles().GetAbsentFile(t.Context(), f.vault, "Reading/Guide.pdf")
 	if err != nil || !isListed || entry.Hash != "ab12" || entry.Provider != "tools-sync" {
 		t.Fatalf("got %+v, %v, %v, want the entry at its new path with its hash", entry, isListed, err)
 	}
@@ -109,10 +109,10 @@ func TestMovingAnAbsentFileMovesItsEntry(t *testing.T) {
 func TestMovingAFolderMovesTheEntriesBelowIt(t *testing.T) {
 	t.Parallel()
 	f := openFiling(t, map[string]string{"Books/Atlas.md": "maps"})
-	if err := f.db.AbsentFiles().PutAbsentFiles(t.Context(), f.vault, []vault.AbsentFile{getGuide("Books/Guide.pdf")}); err != nil {
+	if err := f.db.Vaults().AbsentFiles().PutAbsentFiles(t.Context(), f.vault, []vault.AbsentFile{getGuide("Books/Guide.pdf")}); err != nil {
 		t.Fatal(err)
 	}
-	moving := tree{f.move().MoveFile.WithAbsent(f.db.AbsentFiles())}
+	moving := tree{f.move().MoveFile.WithAbsent(f.db.Vaults().AbsentFiles())}
 
 	if _, err := moving.Execute(t.Context(), f.vault, "Books", "Reading"); err != nil {
 		t.Fatal(err)
@@ -125,7 +125,7 @@ func TestMovingAFolderMovesTheEntriesBelowIt(t *testing.T) {
 func TestMovingAnUnknownPathStillFails(t *testing.T) {
 	t.Parallel()
 	f := openFiling(t, map[string]string{"Shopping list.md": "milk"})
-	moving := tree{f.move().MoveFile.WithAbsent(f.db.AbsentFiles())}
+	moving := tree{f.move().MoveFile.WithAbsent(f.db.Vaults().AbsentFiles())}
 
 	if _, err := moving.Execute(t.Context(), f.vault, "Books/None.pdf", "Reading/None.pdf"); !errors.Is(err, edit.ErrNoNote) {
 		t.Fatalf("got %v, want ErrNoNote", err)

@@ -76,9 +76,9 @@ type wiring struct {
 
 func (f filing) wiring() wiring {
 	return wiring{
-		links:   f.db.NoteQueries(),
-		queries: f.db.Sources(),
-		sources: f.db.Sources(),
+		links:   f.db.Notes().Queries(),
+		queries: f.db.Chunks().Sources(),
+		sources: f.db.Chunks().Sources(),
 		writers: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()},
 		index:   f.index,
 	}
@@ -87,7 +87,7 @@ func (f filing) wiring() wiring {
 func (f filing) moveOver(w wiring) tree {
 	notes := note.NewMove(note.MoveDeps{
 		Readers: f.readers, Writers: w.writers,
-		Links: w.links, Names: f.db.NoteQueries(), Sources: w.sources, Index: w.index, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
+		Links: w.links, Names: f.db.Notes().Queries(), Sources: w.sources, Index: w.index, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
 		Sync: func() naming.FollowTitle { return true },
 		Drawing: func(_ context.Context, _ domain.Vault, went domain.Move) error {
 			*f.went = append(*f.went, went)
@@ -100,7 +100,7 @@ func (f filing) moveOver(w wiring) tree {
 func (f filing) recordBooks(t *testing.T) {
 	t.Helper()
 	extract := indexing.NewIndex(indexing.IndexDeps{
-		Readers: vaultreader.Readers{}, Sources: f.db.Sources(), Records: f.db.Sources(), Backlog: f.db.Sources(), Lookup: f.db.Sources(),
+		Readers: vaultreader.Readers{}, Sources: f.db.Chunks().Sources(), Records: f.db.Chunks().Sources(), Backlog: f.db.Chunks().Sources(), Lookup: f.db.Chunks().Sources(),
 		Texts: testsupport.Texts{Readers: vaultreader.Readers{}},
 	})
 	if _, err := extract.Execute(t.Context(), f.vault); err != nil {
@@ -162,7 +162,7 @@ func TestMove_QueriesBacklinksForNotesInFolderOnly(t *testing.T) {
 	})
 	vaulttest.WriteBook(t, f.vault.Path, "physics/A Book.epub")
 	f.recordBooks(t)
-	watched := &watchedLinks{LinkQueries: f.db.NoteQueries()}
+	watched := &watchedLinks{LinkQueries: f.db.Notes().Queries()}
 	w := f.wiring()
 	w.links = watched
 
@@ -217,7 +217,7 @@ func TestAMoveThatCannotAskWhatPointsAtANoteMovesNothing(t *testing.T) {
 	f := openFiling(t, map[string]string{"physics/Entropy.md": "# Entropy\n"})
 	cannot := errors.New("the links cannot be read")
 	w := f.wiring()
-	w.links = &watchedLinks{LinkQueries: f.db.NoteQueries(), backlinksErr: cannot}
+	w.links = &watchedLinks{LinkQueries: f.db.Notes().Queries(), backlinksErr: cannot}
 
 	moved, err := f.moveOver(w).Execute(t.Context(), f.vault, "physics/Entropy.md", "archive/Entropy.md")
 	if !errors.Is(err, cannot) {
@@ -373,7 +373,7 @@ func TestANoteThatCannotBeSettledIsAnErrorAfterTheFileLanded(t *testing.T) {
 	})
 	cannot := errors.New("the links cannot be read")
 	w := f.wiring()
-	w.links = &watchedLinks{LinkQueries: f.db.NoteQueries(), linksErr: cannot}
+	w.links = &watchedLinks{LinkQueries: f.db.Notes().Queries(), linksErr: cannot}
 
 	moved, err := f.moveOver(w).Execute(t.Context(), f.vault, "physics/Entropy.md", "archive/Thermodynamics.md")
 	if !errors.Is(err, cannot) {
@@ -388,7 +388,7 @@ func TestAMoveOverAnotherIndexFilesThroughIt(t *testing.T) {
 	isolateHome(t)
 	f := openFiling(t, map[string]string{"physics/Entropy.md": "# Entropy\n"})
 	cannot := errors.New("the other index cannot be written")
-	other := unfiling{SourceRepository: f.db.Sources(), err: cannot}
+	other := unfiling{SourceRepository: f.db.Chunks().Sources(), err: cannot}
 
 	w := f.wiring()
 	w.sources = other

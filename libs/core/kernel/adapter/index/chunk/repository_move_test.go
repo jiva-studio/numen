@@ -20,7 +20,7 @@ func (s *store) saveNote(vault domain.VaultID, path, title string, named bool) {
 	if named {
 		n.Frontmatter = map[string]any{"title": title}
 	}
-	if err := s.db.Notes().Save(s.t.Context(), vault, chunking.CutNotes{}.Execute([]domain.Note{n})); err != nil {
+	if err := s.db.Notes().Repository().Save(s.t.Context(), vault, chunking.CutNotes{}.Execute([]domain.Note{n})); err != nil {
 		s.t.Fatal(err)
 	}
 }
@@ -54,7 +54,7 @@ func TestAMovedFolderConsumesEverythingBelowItAndNothingAdjacents(t *testing.T) 
 	s.cut(repoVaultA, "book", "physics/A Book.epub", []chunk.Chunk{{Start: 0, Length: 4, Text: "book words"}})
 	target := s.rowsOf(repoVaultA, "physics/A Book.epub")
 
-	if err := s.db.Chunks().MoveSources(t.Context(), repoVaultA, "physics", "science/physics"); err != nil {
+	if err := s.db.Chunks().Repository().MoveSources(t.Context(), repoVaultA, "physics", "science/physics"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -78,7 +78,7 @@ func TestAFileMovedToAnotherNameKeepsItsOwnFolderUnrenamed(t *testing.T) {
 	s.saveNote(repoVaultA, "Old.md", "Old", false)
 	s.saveNote(repoVaultA, "Old.md.bak", "Backup", false)
 
-	if err := s.db.Chunks().MoveSources(t.Context(), repoVaultA, "Old.md", "New.md"); err != nil {
+	if err := s.db.Chunks().Repository().MoveSources(t.Context(), repoVaultA, "Old.md", "New.md"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -91,7 +91,7 @@ func TestAFolderWithANameThatIsNotLatinMovesByCharacters(t *testing.T) {
 	s := newStore(t)
 	s.saveNote(repoVaultA, "физика/Энтропия.md", "Энтропия", false)
 
-	if err := s.db.Chunks().MoveSources(t.Context(), repoVaultA, "физика", "physics"); err != nil {
+	if err := s.db.Chunks().Repository().MoveSources(t.Context(), repoVaultA, "физика", "physics"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -107,11 +107,11 @@ func TestMoveSources_RetainsMovedRowOverExistingTarget(t *testing.T) {
 	s.cut(repoVaultA, "book", "New.epub.d/inner.epub", []chunk.Chunk{{Start: 0, Length: 4, Text: "inner words"}})
 	target := s.rowsOf(repoVaultA, "Old.epub")
 	activeRows := s.rowsOf(repoVaultA, "New.epub")
-	if err := s.db.Chunks().SaveVectors(t.Context(), []chunk.Vector{s.vectorFor(activeRows[0], "m", 1)}); err != nil {
+	if err := s.db.Chunks().Repository().SaveVectors(t.Context(), []chunk.Vector{s.vectorFor(activeRows[0], "m", 1)}); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := s.db.Chunks().MoveSources(t.Context(), repoVaultA, "Old.epub", "New.epub"); err != nil {
+	if err := s.db.Chunks().Repository().MoveSources(t.Context(), repoVaultA, "Old.epub", "New.epub"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -137,7 +137,7 @@ func TestAMoveOntoAFolderDisplacesEverythingActiveBelowIt(t *testing.T) {
 	s.saveNote(repoVaultA, "final-old/Keep.md", "Keep", false)
 	s.saveNote(repoVaultB, "final/Keep.md", "Keep", false)
 
-	if err := s.db.Chunks().MoveSources(t.Context(), repoVaultA, "draft", "final"); err != nil {
+	if err := s.db.Chunks().Repository().MoveSources(t.Context(), repoVaultA, "draft", "final"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -156,7 +156,7 @@ func TestAFolderMovedInsideItselfKeepsWhatIsMoving(t *testing.T) {
 	s.saveNote(repoVaultA, "a/b/c/Three.md", "Three", false)
 	s.saveNote(repoVaultA, "a/z.md", "Zed", false)
 
-	if err := s.db.Chunks().MoveSources(t.Context(), repoVaultA, "a/b", "a"); err != nil {
+	if err := s.db.Chunks().Repository().MoveSources(t.Context(), repoVaultA, "a/b", "a"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -171,7 +171,7 @@ func TestAMoveOntoItsOwnPathChangesNothing(t *testing.T) {
 	s.cut(repoVaultA, "book", "Same.epub", []chunk.Chunk{{Start: 0, Length: 4, Text: "words"}})
 	target := s.rowsOf(repoVaultA, "Same.epub")
 
-	if err := s.db.Chunks().MoveSources(t.Context(), repoVaultA, "Same.epub", "Same.epub"); err != nil {
+	if err := s.db.Chunks().Repository().MoveSources(t.Context(), repoVaultA, "Same.epub", "Same.epub"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -185,7 +185,7 @@ func TestMoveSources_RenamesFilenameTitledNote(t *testing.T) {
 	s.saveNote(repoVaultA, "Torpor.md", "Torpor", false)
 	row := s.sourceRow(repoVaultA, "Torpor.md")
 
-	if err := s.db.Chunks().MoveSources(t.Context(), repoVaultA, "Torpor.md", "sleep/Hibernation.md"); err != nil {
+	if err := s.db.Chunks().Repository().MoveSources(t.Context(), repoVaultA, "Torpor.md", "sleep/Hibernation.md"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -200,7 +200,7 @@ func TestMoveSources_ExplicitTitleMatchesSanitizedFilename(t *testing.T) {
 	s.saveNote(repoVaultA, "Draft.md", "Heat: a study", true)
 	row := s.sourceRow(repoVaultA, "Draft.md")
 
-	if err := s.db.Chunks().MoveSources(t.Context(), repoVaultA, "Draft.md", "Heat- a study.md"); err != nil {
+	if err := s.db.Chunks().Repository().MoveSources(t.Context(), repoVaultA, "Draft.md", "Heat- a study.md"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -219,7 +219,7 @@ func TestMoveSources_ExplicitTitleSurvivesUnrelatedFilename(t *testing.T) {
 	row := s.sourceRow(repoVaultA, "Draft.md")
 	_, foldedBefore, indexedBefore := s.noteName(row)
 
-	if err := s.db.Chunks().MoveSources(t.Context(), repoVaultA, "Draft.md", "Unrelated.md"); err != nil {
+	if err := s.db.Chunks().Repository().MoveSources(t.Context(), repoVaultA, "Draft.md", "Unrelated.md"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -235,7 +235,7 @@ func TestAFileMovedWithoutChangingNameKeepsTheNameOfTheNote(t *testing.T) {
 	row := s.sourceRow(repoVaultA, "a/Torpor.md")
 	s.exec(`UPDATE notes SET title = 'Marked'`)
 
-	if err := s.db.Chunks().MoveSources(t.Context(), repoVaultA, "a/Torpor.md", "b/Torpor.md"); err != nil {
+	if err := s.db.Chunks().Repository().MoveSources(t.Context(), repoVaultA, "a/Torpor.md", "b/Torpor.md"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -248,7 +248,7 @@ func TestASourceThatIsNoNoteMovesWithoutBeingNamed(t *testing.T) {
 	s := newStore(t)
 	s.cut(repoVaultA, "book", "Old.epub", []chunk.Chunk{{Start: 0, Length: 4, Text: "words"}})
 
-	if err := s.db.Chunks().MoveSources(t.Context(), repoVaultA, "Old.epub", "New.epub"); err != nil {
+	if err := s.db.Chunks().Repository().MoveSources(t.Context(), repoVaultA, "Old.epub", "New.epub"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -267,7 +267,7 @@ func TestAMoveOverANoteDeletesTheDisplacedTitleAndHeadings(t *testing.T) {
 		Body:        "## Carnot cycle\n\nwords of Kelvin",
 		Headings:    []domain.Heading{{Level: 2, Text: "Carnot cycle"}},
 	}
-	if err := s.db.Notes().Save(t.Context(), repoVaultA, chunking.CutNotes{}.Execute([]domain.Note{displacedNote})); err != nil {
+	if err := s.db.Notes().Repository().Save(t.Context(), repoVaultA, chunking.CutNotes{}.Execute([]domain.Note{displacedNote})); err != nil {
 		t.Fatal(err)
 	}
 	displaced := s.sourceRow(repoVaultA, "Final.md")
@@ -275,7 +275,7 @@ func TestAMoveOverANoteDeletesTheDisplacedTitleAndHeadings(t *testing.T) {
 		t.Fatalf("the heading of the note is indexed %d times before the move", n)
 	}
 
-	if err := s.db.Chunks().MoveSources(t.Context(), repoVaultA, "Draft.md", "Final.md"); err != nil {
+	if err := s.db.Chunks().Repository().MoveSources(t.Context(), repoVaultA, "Draft.md", "Final.md"); err != nil {
 		t.Fatal(err)
 	}
 

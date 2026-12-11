@@ -110,10 +110,10 @@ func (c Config) OpenShell(exec *PluginExecution, prefs *PluginPreferences, endpo
 	closers := Shell{API: api, CloseVaults: vaults.CloseAndWait, CloseIndex: db.Close}
 	api.Runs = ensureindexed.NewRuns(ctx, vaults.IndexVault)
 	reads.Report = ensureindexed.NewReportRead(api.Runs, &api.Changes)
-	api.Ensure = ensureindexed.New(api.Runs, db.NoteQueries(), api.Window, &api.Changes)
+	api.Ensure = ensureindexed.New(api.Runs, db.Notes().Queries(), api.Window, &api.Changes)
 	vaultList := vaultregistry.NewList(ports.Vaults)
 	api.Vaults = &vaultList
-	api.ResolveLinks = query.NewResolveVaultLinks(ports.Vaults, query.NewResolveLinks(db.NoteQueries()))
+	api.ResolveLinks = query.NewResolveVaultLinks(ports.Vaults, query.NewResolveLinks(db.Notes().Queries()))
 	hooks := pluginVaultHooks{IndexState: api.EnsureIndexed, WatchMoves: api.WatchIndexChanges}
 	if err := installPluginVault(install, vaultDeps, ports, db, func() (domain.Vault, bool) { return domain.Vault{}, false }, hooks); err != nil {
 		return closers, err

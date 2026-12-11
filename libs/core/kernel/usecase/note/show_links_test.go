@@ -27,7 +27,7 @@ func newIndexedVault(t *testing.T, notes map[string]string) (*index.DB, domain.V
 	}
 	testsupport.CloseAfter(t, db)
 
-	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults().Repository(), db.Notes().Repository(), db.Notes().Queries(), db.Maintenance(), db.Chunks().Sources())
 	if _, err := scan.Execute(t.Context(), v); err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func newIndexedVault(t *testing.T, notes map[string]string) (*index.DB, domain.V
 
 func links(t *testing.T, db *index.DB, v domain.Vault, path string) query.NoteLinks {
 	t.Helper()
-	c, err := query.NewShowLinks(db.NoteQueries()).Execute(t.Context(), v, path)
+	c, err := query.NewShowLinks(db.Notes().Queries()).Execute(t.Context(), v, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +256,7 @@ func TestShowLinks_UnconnectedVaultLinkIsNotResolvedOrBroken(t *testing.T) {
 
 func addVault(t *testing.T, db *index.DB, v domain.Vault) domain.Vault {
 	t.Helper()
-	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults().Repository(), db.Notes().Repository(), db.Notes().Queries(), db.Maintenance(), db.Chunks().Sources())
 	if _, err := scan.Execute(t.Context(), v); err != nil {
 		t.Fatal(err)
 	}
@@ -404,8 +404,8 @@ func TestShowLinks_LinkQueryFailureIsError(t *testing.T) {
 		with failingLinks
 		want error
 	}{
-		{"outgoing", failingLinks{LinkQueries: db.NoteQueries(), links: errOutgoing}, errOutgoing},
-		{"incoming", failingLinks{LinkQueries: db.NoteQueries(), backlinks: errIncoming}, errIncoming},
+		{"outgoing", failingLinks{LinkQueries: db.Notes().Queries(), links: errOutgoing}, errOutgoing},
+		{"incoming", failingLinks{LinkQueries: db.Notes().Queries(), backlinks: errIncoming}, errIncoming},
 	} {
 		got, err := query.NewShowLinks(tc.with).Execute(t.Context(), v, "source.md")
 		if !errors.Is(err, tc.want) {

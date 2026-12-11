@@ -134,10 +134,10 @@ func getConnectionResolve(install pluginInstall, exec *PluginExecution, settings
 
 func getFeedStart(exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts, db *vaultwiring.Index) func(ctx context.Context, v domain.Vault) func() {
 	events := windowsession.FeedEvents{
-		WatchWrites:    db.FeedChanges().Watch,
+		WatchWrites:    db.Feed().Changes().Watch,
 		WatchPlugins:   settingsDeps.PluginChanges.Subscribe,
-		ReadHead:       db.FileChanges().GetHead,
-		ListFiles:      db.FileChanges().ListChangedFiles,
+		ReadHead:       db.Feed().Files().GetHead,
+		ListFiles:      db.Feed().Files().ListChangedFiles,
 		GetContentType: exec.Watch.GetContentType,
 		Emit: func(v domain.Vault, types []domain.FileType) {
 			exec.Runtime.EmitFilesChanged(string(v.ID), types)

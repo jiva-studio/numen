@@ -127,8 +127,8 @@ func TestARefreshAfterTheWalkReportsItsFailure(t *testing.T) {
 		opening := vaultwiring.CreateVaultOpener(cfg.buildVaultWiring(), db)
 		broken := errors.New("index unavailable")
 		opening.Refresh = indexing.NewRefreshFrom(indexing.RefreshDeps{
-			Readers: cfg.buildVaultWiring().Readers, Vaults: db.Vaults(), Notes: repositoryAnswering{err: broken},
-			Queries: db.Sources(), Sources: db.Sources(), Now: GetClock(cfg.Resources),
+			Readers: cfg.buildVaultWiring().Readers, Vaults: db.Vaults().Repository(), Notes: repositoryAnswering{err: broken},
+			Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: GetClock(cfg.Resources),
 			Ledger: indexing.NewLedger(),
 		})
 

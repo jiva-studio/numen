@@ -48,11 +48,11 @@ func TestGetUnembeddedChunks_OtherRecipeReturnsAllChunks(t *testing.T) {
 	source{path: "lib/a.epub", large: "l", smalls: []string{"s1", "s2"}}.save(t, db)
 	embed(t, db, vaultA, "lib/a.epub", 0xF0)
 
-	same, err := db.ChunkVectors().GetUnembeddedChunks(t.Context(), vaultA, recipe, chunk.Cursor{}, 10)
+	same, err := db.Chunks().Vectors().GetUnembeddedChunks(t.Context(), vaultA, recipe, chunk.Cursor{}, 10)
 	if err != nil || len(same) != 0 {
 		t.Errorf("the recipe the vectors were made under still needs %d, %v", len(same), err)
 	}
-	other, err := db.ChunkVectors().GetUnembeddedChunks(t.Context(), vaultA, "another model", chunk.Cursor{}, 10)
+	other, err := db.Chunks().Vectors().GetUnembeddedChunks(t.Context(), vaultA, "another model", chunk.Cursor{}, 10)
 	if err != nil || len(other) != 2 {
 		t.Errorf("another recipe needs %d, %v", len(other), err)
 	}
@@ -189,7 +189,7 @@ func TestCachedVectorsAreFoundByTheHashOfTheirTextBelowTheRecipe(t *testing.T) {
 		hashes = append(hashes, raw)
 	}
 
-	got, err := db.ChunkVectors().GetKeptVectors(t.Context(), recipe, append([][]byte{nil, {}}, hashes...))
+	got, err := db.Chunks().Vectors().GetKeptVectors(t.Context(), recipe, append([][]byte{nil, {}}, hashes...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,11 +201,11 @@ func TestCachedVectorsAreFoundByTheHashOfTheirTextBelowTheRecipe(t *testing.T) {
 			t.Errorf("the vector kept under %s is not the one saved", p.ChunkHash)
 		}
 	}
-	elsewhere, err := db.ChunkVectors().GetKeptVectors(t.Context(), "another model", hashes)
+	elsewhere, err := db.Chunks().Vectors().GetKeptVectors(t.Context(), "another model", hashes)
 	if err != nil || len(elsewhere) != 0 {
 		t.Errorf("another recipe found %d, %v", len(elsewhere), err)
 	}
-	one, err := db.ChunkVectors().GetKeptVectors(t.Context(), recipe, hashes[:1])
+	one, err := db.Chunks().Vectors().GetKeptVectors(t.Context(), recipe, hashes[:1])
 	if err != nil || len(one) != 1 {
 		t.Errorf("one hash found %d, %v", len(one), err)
 	}
@@ -377,7 +377,7 @@ func TestACursorOfOneIsAPositionAndNotTheStart(t *testing.T) {
 	db := openIndex(t)
 	source{path: "lib/a.epub", mtime: century, large: "l", smalls: []string{"a1"}}.save(t, db)
 	for _, cursor := range [][3]int64{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}} {
-		got, err := db.ChunkVectors().GetUnembeddedChunks(t.Context(), vaultA, recipe, chunk.Cursor{MTime: cursor[0], Source: cursor[1], Chunk: cursor[2]}, 10)
+		got, err := db.Chunks().Vectors().GetUnembeddedChunks(t.Context(), vaultA, recipe, chunk.Cursor{MTime: cursor[0], Source: cursor[1], Chunk: cursor[2]}, 10)
 		if err != nil || len(got) != 0 {
 			t.Errorf("cursor %v needs %d, %v", cursor, len(got), err)
 		}
@@ -387,7 +387,7 @@ func TestACursorOfOneIsAPositionAndNotTheStart(t *testing.T) {
 func TestASourceModifiedAtTheLatestInstantIsStillWalked(t *testing.T) {
 	db := openIndex(t)
 	source{path: "lib/last.epub", mtime: math.MaxInt64, large: "l", smalls: []string{"x"}}.save(t, db)
-	got, err := db.ChunkVectors().GetUnembeddedChunks(t.Context(), vaultA, recipe, chunk.Cursor{}, 10)
+	got, err := db.Chunks().Vectors().GetUnembeddedChunks(t.Context(), vaultA, recipe, chunk.Cursor{}, 10)
 	if err != nil || len(got) != 1 {
 		t.Errorf("a walk from the start needs %d, %v", len(got), err)
 	}

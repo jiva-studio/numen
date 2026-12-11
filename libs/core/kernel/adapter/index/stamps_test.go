@@ -35,7 +35,7 @@ func TestTheSourceRowContainsNanosecondsSinceTheEpoch(t *testing.T) {
 		t.Errorf("the row holds modified_at %d, want %d", target, nanos)
 	}
 
-	found, err := db.NoteQueries().GetFileStats(t.Context(), getFirstVault().ID)
+	found, err := db.Notes().Queries().GetFileStats(t.Context(), getFirstVault().ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestAFileStampedByAClockIsUnchangedThroughTheIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	found, err := db.NoteQueries().GetFileStats(t.Context(), getFirstVault().ID)
+	found, err := db.Notes().Queries().GetFileStats(t.Context(), getFirstVault().ID)
 	if err != nil {
 		t.Fatal(err)
 	}

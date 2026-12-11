@@ -49,7 +49,7 @@ func TestListDocumentVectorsPagesByChunkIDWithinThePaths(t *testing.T) {
 	source{path: "b.md", kind: "note", large: "b", smalls: []string{"b one"}}.save(t, db)
 	embed(t, db, vaultA, "a.md", 0xF0)
 	embed(t, db, vaultA, "b.md", 0x0F)
-	search := db.ChunkSearch()
+	search := db.Chunks().Search()
 
 	first, err := search.ListDocumentVectors(t.Context(), vaultA, searchquery.DocumentVectorQuery{Paths: []string{"a.md"}, Recipe: recipe, Limit: 2})
 	if err != nil || len(first) != 2 {
@@ -69,7 +69,7 @@ func TestFindWordsKeepsToThePathsBestFirst(t *testing.T) {
 	db := openIndex(t)
 	source{path: "a.md", kind: "note", large: "a", smalls: []string{"tide", "tide tide tide and the tide"}}.save(t, db)
 	source{path: "b.md", kind: "note", large: "b", smalls: []string{"tide tide"}}.save(t, db)
-	search := db.ChunkSearch()
+	search := db.Chunks().Search()
 
 	got, err := search.FindWords(t.Context(), vaultA, searchquery.WordQuery{Expression: "tide", Paths: []string{"a.md"}, Limit: 10})
 	if err != nil || len(got) != 2 {
@@ -91,7 +91,7 @@ func TestFindWordsKeepsToThePathsBestFirst(t *testing.T) {
 func TestGetWordScoresOmitsTheChunksThatDoNotMatch(t *testing.T) {
 	db := openIndex(t)
 	source{path: "a.md", kind: "note", large: "a", smalls: []string{"tide", "stone"}}.save(t, db)
-	search := db.ChunkSearch()
+	search := db.Chunks().Search()
 	all, err := search.FindWords(t.Context(), vaultA, searchquery.WordQuery{Expression: "tide OR stone", Limit: 10})
 	if err != nil || len(all) != 2 {
 		t.Fatalf("found %+v, %v", all, err)
@@ -107,7 +107,7 @@ func TestListDocumentsWithinPathsReturnsOnlyTheSourcesAtThem(t *testing.T) {
 	source{path: "a.md", kind: "note", large: "a", smalls: []string{"a one"}}.save(t, db)
 	source{path: "a.md.md", kind: "note", large: "b", smalls: []string{"b one"}}.save(t, db)
 	source{path: "c.md", kind: "note", large: "c", smalls: []string{"c one"}}.save(t, db)
-	search := db.ChunkSearch()
+	search := db.Chunks().Search()
 
 	got, err := search.ListDocuments(t.Context(), vaultA, searchquery.DocumentQuery{
 		Paths: []string{"a.md", "c.md", "gone.md"}, IsWithinPaths: true, Recipe: recipe,
