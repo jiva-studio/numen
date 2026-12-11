@@ -185,6 +185,7 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 
 	app := makeApplication(installation, pages, shutdownSeq, observed)
 	enableMediaCapture(app)
+	desktophost.DisableOverlayScrollbars(app)
 	app.Menu.SetApplicationMenu(desktophost.NewApplicationMenu(appName, runtime.GOOS))
 	window = makeWindow(app, installation)
 	tracker.addWindow()
