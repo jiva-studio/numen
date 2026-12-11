@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted, ref, type Ref, type ShallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, type Ref, type ShallowRef } from 'vue'
 import {
   FRAMES_PER_SECOND,
   getCameraFailure,
@@ -160,7 +160,10 @@ export function useQrScanner(
   const status = ref<'waiting' | 'scanning' | 'failed'>('waiting')
   const problem = ref('')
   const { cameras, refresh: refreshCameras, refreshLater } = useCameraList(source.words.cameraName)
-  const cameraId = ref('')
+  const activeCameraId = ref('')
+  const cameraId = computed(() =>
+    cameras.value.some((camera) => camera.id === activeCameraId.value) ? activeCameraId.value : '',
+  )
   let stream: MediaStream | undefined
   let timer: ReturnType<typeof setInterval> | undefined
   let isDisposed = false
@@ -192,15 +195,18 @@ export function useQrScanner(
       })
     } catch (cause) {
       if (isStale()) return
+      const failure = getCameraFailure(cause)
+      activeCameraId.value = deviceId
       status.value = 'failed'
-      problem.value = source.words.camera[getCameraFailure(cause)]
+      problem.value = source.words.camera[failure]
       emit('unavailable', problem.value)
+      if (failure !== 'denied') refreshCameras()
       return
     }
     if (isStale() || video.value === null) return stopStream(opened)
     stream = opened
     video.value.srcObject = opened
-    cameraId.value = readStreamCamera(opened)
+    activeCameraId.value = readStreamCamera(opened)
     timer = setInterval(readFrame, 1000 / FRAMES_PER_SECOND)
     refreshCameras()
     await Promise.resolve(video.value.play()).catch(() => undefined)
@@ -212,7 +218,7 @@ export function useQrScanner(
 
   function choose(deviceId: string): void {
     rememberCamera(deviceId)
-    cameraId.value = deviceId
+    activeCameraId.value = deviceId
     stop()
     runInBackground(start(deviceId), () => undefined)
   }

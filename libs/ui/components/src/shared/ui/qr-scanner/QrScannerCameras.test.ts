@@ -203,6 +203,64 @@ describe('the choice of the camera in a QR scanner', () => {
     )
     expect(getSelect()).not.toBeNull()
   })
+
+  it('shows the select when the remembered camera cannot be opened and switches to another', async () => {
+    const machine = installMachine(TWO)
+    rememberCamera('brio')
+    machine.getUserMedia.mockImplementationOnce(() =>
+      Promise.reject(new DOMException('busy', 'NotReadableError')),
+    )
+    await openScanner()
+    expect(document.body.querySelector('[role="alert"]')?.textContent).toBe(
+      'The camera is used by another program.',
+    )
+    expect(getSelect()?.textContent).toContain('MX Brio')
+    await choose('Integrated RGB Camera')
+    expect(machine.getUserMedia.mock.calls[1]?.[0]).toStrictEqual({
+      video: { deviceId: { exact: 'rgb' } },
+    })
+    expect(document.body.querySelector('[role="alert"]')).toBeNull()
+    expect(getSelect()?.textContent).toContain('Integrated RGB Camera')
+  })
+
+  it('shows the select when the default camera cannot be opened', async () => {
+    const machine = installMachine(TWO)
+    machine.getUserMedia.mockImplementationOnce(() =>
+      Promise.reject(new DOMException('busy', 'NotReadableError')),
+    )
+    await openScanner()
+    expect(getSelect()?.textContent).toContain('Camera')
+    await choose('MX Brio')
+    expect(machine.getUserMedia.mock.calls[1]?.[0]).toStrictEqual({
+      video: { deviceId: { exact: 'brio' } },
+    })
+    expect(document.body.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('does not show the raw identifier of a missing remembered camera when the fallback also fails', async () => {
+    const machine = installMachine(TWO)
+    rememberCamera('gone')
+    machine.getUserMedia
+      .mockImplementationOnce(() =>
+        Promise.reject(new DOMException('none', 'OverconstrainedError')),
+      )
+      .mockImplementationOnce(() => Promise.reject(new DOMException('busy', 'NotReadableError')))
+    await openScanner()
+    expect(getSelect()?.textContent).not.toContain('gone')
+    expect(getSelect()?.textContent).toContain('Camera')
+  })
+
+  it('shows no select when the camera is not allowed', async () => {
+    const machine = installMachine(TWO)
+    machine.getUserMedia.mockImplementationOnce(() =>
+      Promise.reject(new DOMException('no', 'NotAllowedError')),
+    )
+    await openScanner()
+    expect(document.body.querySelector('[role="alert"]')?.textContent).toBe(
+      'The camera is not allowed.',
+    )
+    expect(getSelect()).toBeNull()
+  })
 })
 
 describe('the list of cameras of a machine that lists them late or twice', () => {

@@ -64,6 +64,7 @@ const { status, problem, cameras, cameraId, choose } = useQrScanner(video, props
       v-if="cameras.length > 1"
       :choices="cameras"
       :model-value="cameraId"
+      :placeholder="words.cameraName"
       :name="words.cameraName"
       :search-name="words.cameraName"
       :empty-text="words.camera.missing"
