@@ -23,6 +23,7 @@ type windowParts struct {
 	embedderError error
 	closeEmbedder func() error
 	closeIndex    func() error
+	closers       []windowsession.CloseFunc
 	shouldRebuild bool
 }
 
@@ -67,6 +68,13 @@ func newWindowSession(
 	show := windowsession.NewShowVault(guard, session, identity, flush, &state.Notices.ChangeEvents)
 	follow := windowsession.NewModelFollow(parts.embedding, parts.indexer, &state.Runtime, rebuild)
 	switching := windowsession.NewSwitchVault(show, pluginVault, &state.Tabs, state.ShowOpenTabs)
+	closers := make([]windowsession.CloseFunc, 0, len(parts.closers)+3)
+	closers = append(closers, parts.closers...)
+	closers = append(closers,
+		page.Media.ClosePlaying,
+		func(context.Context) error { return parts.closeEmbedder() },
+		func(context.Context) error { return parts.closeIndex() },
+	)
 	return windowSession{
 		cases: windowCases{
 			start:      windowsession.NewStartWindow(parts.diagnostics, parts.embedderError, follow, session, parts.shouldRebuild),
@@ -75,12 +83,7 @@ func newWindowSession(
 			shutdown: windowShutdown{
 				flush:         windowsession.NewFlushPending(guard, flush, closes),
 				flushKeepOpen: windowsession.NewFlushKeepOpen(guard, flush, closes),
-				close: windowsession.NewCloseWindow(
-					page.Gate, session,
-					page.Media.ClosePlaying,
-					func(context.Context) error { return parts.closeEmbedder() },
-					func(context.Context) error { return parts.closeIndex() },
-				),
+				close:         windowsession.NewCloseWindow(page.Gate, session, closers...),
 			},
 		},
 		tools: windowTools{

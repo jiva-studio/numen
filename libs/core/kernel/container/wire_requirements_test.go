@@ -1,8 +1,11 @@
 package container
 
 import (
+	"context"
 	"testing"
+	"time"
 
+	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
@@ -17,7 +20,9 @@ func TestOpenPluginAccount_PublishesThePresenceToThePluginRequirements(t *testin
 	management, supervision := NewPluginRoles(GetClock(res), "md.numen.test")
 	requiring := manifest.Backend{Requires: []string{manifest.RequirementIdentity}}
 
-	OpenPluginAccount(res, management, supervision).Follow(t.Context())
+	presence := OpenPluginAccount(res, management, supervision)
+	t.Cleanup(presence.Close)
+	presence.Follow(t.Context())
 
 	if unmet := management.Requirements.GetUnmet(requiring); unmet != "" {
 		t.Fatalf("after the first publication %q is unmet, want the identity present", unmet)
@@ -28,4 +33,73 @@ func TestOpenPluginAccount_PublishesThePresenceToThePluginRequirements(t *testin
 	SetKeys(res, memoryKeys{})
 	GetIdentityProgress(res).NotifyChange()
 	testsupport.WaitFor(t, func() bool { return management.Requirements.GetUnmet(requiring) == manifest.RequirementIdentity })
+}
+
+type blockingKeyStore struct {
+	started  chan struct{}
+	canceled chan struct{}
+	release  chan struct{}
+}
+
+func (b *blockingKeyStore) GetKey(ctx context.Context, _ string) (string, error) {
+	close(b.started)
+	<-ctx.Done()
+	close(b.canceled)
+	<-b.release
+	return "", plugindomain.ErrNoKey
+}
+
+func (b *blockingKeyStore) SetKey(context.Context, string, string) error { return nil }
+func (b *blockingKeyStore) DeleteKey(context.Context, string) error      { return plugindomain.ErrNoKey }
+
+func TestStopPlugins_StopsPresencePublications(t *testing.T) {
+	t.Parallel()
+	res := NewResources()
+	SetKeys(res, memoryKeys{"identity": "record"})
+	res.Stores.Chains = &memoryChain{}
+	management, supervision := NewPluginRoles(GetClock(res), "md.numen.test")
+
+	OpenPluginAccount(res, management, supervision).Follow(t.Context())
+	exec, _, _ := CreatePluginHost(management, supervision)
+
+	blocking := &blockingKeyStore{
+		started:  make(chan struct{}),
+		canceled: make(chan struct{}),
+		release:  make(chan struct{}),
+	}
+	SetKeys(res, blocking)
+	GetIdentityProgress(res).NotifyChange()
+
+	select {
+	case <-blocking.started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("async presence publication did not start")
+	}
+
+	stopDone := make(chan error, 1)
+	go func() {
+		stopDone <- StopPlugins(exec.Watch, t.Context())
+	}()
+
+	select {
+	case <-blocking.canceled:
+	case <-time.After(5 * time.Second):
+		t.Fatal("StopPlugins() did not cancel in-flight presence publication")
+	}
+
+	select {
+	case err := <-stopDone:
+		t.Fatalf("StopPlugins() returned (%v) before presence publication exited", err)
+	default:
+	}
+
+	close(blocking.release)
+	select {
+	case err := <-stopDone:
+		if err != nil {
+			t.Fatalf("StopPlugins() error = %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("StopPlugins() did not return after presence publication exited")
+	}
 }

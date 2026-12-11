@@ -10,9 +10,9 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/license"
 )
 
-func openLicenseUseCases(install pluginInstall, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts) *windowlicense.UseCases {
+func openLicenseUseCases(install pluginInstall, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts) (*windowlicense.UseCases, func(context.Context) error) {
 	if install.Licenses == nil {
-		return nil
+		return nil, nil
 	}
 	adapter := licensingadapter.NewAdapter(func(ctx context.Context) {
 		if err := install.Configuration.Refresh(ctx); err != nil {
@@ -21,5 +21,12 @@ func openLicenseUseCases(install pluginInstall, settingsDeps settingswiring.Part
 	})
 	envelopes := license.NewEnvelopes(install.Keys.Store, licensingadapter.EnvelopeCodec{})
 	deps := license.NewDeps(install.Licenses, envelopes, adapter, adapter, vaultDeps.Clock, adapter).WithErrorReporter(settingsDeps.HandleError)
-	return &windowlicense.UseCases{List: license.NewList(deps), Activate: license.NewActivate(deps), Deactivate: license.NewDeactivate(deps), Watch: license.NewWatch(deps)}
+	verify := license.NewVerify(deps)
+	list := license.NewList(deps, verify)
+	return &windowlicense.UseCases{
+		List:       list,
+		Activate:   license.NewActivate(deps),
+		Deactivate: license.NewDeactivate(deps),
+		Watch:      license.NewWatch(deps, list),
+	}, list.Close
 }

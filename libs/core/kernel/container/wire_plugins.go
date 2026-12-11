@@ -139,6 +139,10 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 	types := plugin.NewConnectionTypes(management.Registry)
 	detection := providerbridge.NewDetection(types, providerbridge.NewQuestionSource(management.Activation), roles.Clock)
 	management.Activation.SetOnStart(detection.DetectInBackground)
+	var stopPresence func()
+	if roles.Presence != nil {
+		stopPresence = roles.Presence.Close
+	}
 	exec := &PluginExecution{
 		Runtime: pluginRuntime{
 			Starter:            management.Activation,
@@ -153,7 +157,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 			ConfigWatcher:      management.Config,
 		},
 		Watch: PluginWatch{
-			pluginLifecycle:    plugin.NewLifecycle(management.Teardown, management.Keeper),
+			pluginLifecycle:    plugin.NewLifecycle(management.Teardown, management.Keeper, stopPresence),
 			dependencyReporter: roles.Services,
 			ContentTypeTable:   management.ContentTypes,
 		},

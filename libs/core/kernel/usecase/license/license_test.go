@@ -3,6 +3,7 @@ package license_test
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -29,6 +30,15 @@ func syncPlugins() []manifest.DiscoveredPlugin {
 			},
 		},
 	}}
+}
+
+func closeList(t *testing.T, listUC *licenseusecase.List) {
+	t.Helper()
+	t.Cleanup(func() {
+		if err := listUC.Close(context.WithoutCancel(t.Context())); err != nil {
+			t.Errorf("List.Close() error = %v", err)
+		}
+	})
 }
 
 func TestActivateIdempotencyAndDeactivateConfirmation(t *testing.T) {
@@ -59,7 +69,8 @@ func TestActivateIdempotencyAndDeactivateConfirmation(t *testing.T) {
 		changes,
 	)
 
-	listUC := licenseusecase.NewList(deps)
+	listUC := licenseusecase.NewList(deps, licenseusecase.NewVerify(deps))
+	closeList(t, listUC)
 	activateUC := licenseusecase.NewActivate(deps)
 	deactivateUC := licenseusecase.NewDeactivate(deps)
 
@@ -189,7 +200,8 @@ func TestVerifyDoesNotRestoreDeactivatedLicense(t *testing.T) {
 	activateUC := licenseusecase.NewActivate(deps)
 	verifyUC := licenseusecase.NewVerify(deps)
 	deactivateUC := licenseusecase.NewDeactivate(deps)
-	listUC := licenseusecase.NewList(deps)
+	listUC := licenseusecase.NewList(deps, verifyUC)
+	closeList(t, listUC)
 
 	if _, err := activateUC.Execute(t.Context(), licenseusecase.ActivateRequest{
 		LicenseID: "sync",
@@ -262,7 +274,9 @@ func TestListRevalidatesAStaleLicenseAfterTheRequestEnds(t *testing.T) {
 	request, answered := context.WithCancel(t.Context())
 	answered()
 
-	if _, err := licenseusecase.NewList(deps).Execute(request); err != nil {
+	listUC := licenseusecase.NewList(deps, licenseusecase.NewVerify(deps))
+	closeList(t, listUC)
+	if _, err := listUC.Execute(request); err != nil {
 		t.Fatalf("List() error = %v", err)
 	}
 
@@ -270,5 +284,136 @@ func TestListRevalidatesAStaleLicenseAfterTheRequestEnds(t *testing.T) {
 	case <-validator.validateStarted:
 	case <-time.After(5 * time.Second):
 		t.Fatal("the stale license was not revalidated: the check ended with the request that listed it")
+	}
+}
+
+func TestListUsesInjectedVerifier(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
+	keys := newFakeKeyStore()
+	clock := &fakeClock{now: now}
+	decls := &fakeDeclarations{plugins: syncPlugins()}
+	machine := fakeMachine{fingerprint: "fp-local", instanceName: "akd-laptop"}
+
+	listValidator := &fakeValidator{
+		activateResult: license.ActivationResult{Provider: "creem", InstanceID: "li_7", Status: license.StatusActive},
+		validateResult: license.ValidationResult{Status: license.StatusActive},
+	}
+	verifyValidator := &fakeValidator{
+		validateResult:  license.ValidationResult{Status: license.StatusActive},
+		validateStarted: make(chan struct{}),
+	}
+
+	listDeps := licenseusecase.NewDeps(decls, licenseusecase.NewEnvelopes(keys, fakeCodec{}), listValidator, machine, clock, newFakeChangeHub())
+	verifyDeps := licenseusecase.NewDeps(decls, licenseusecase.NewEnvelopes(keys, fakeCodec{}), verifyValidator, machine, clock, newFakeChangeHub())
+
+	if _, err := licenseusecase.NewActivate(listDeps).Execute(t.Context(), licenseusecase.ActivateRequest{LicenseID: "sync", Key: "CREEM-ABCD-814A"}); err != nil {
+		t.Fatalf("Activate() error = %v", err)
+	}
+	clock.set(now.Add(2 * time.Hour))
+
+	listUC := licenseusecase.NewList(listDeps, licenseusecase.NewVerify(verifyDeps))
+	if _, err := listUC.Execute(t.Context()); err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+	select {
+	case <-verifyValidator.validateStarted:
+	case <-time.After(5 * time.Second):
+		t.Fatal("injected verifier was not called")
+	}
+	if err := listUC.Close(t.Context()); err != nil {
+		t.Fatalf("List.Close() error = %v", err)
+	}
+
+	verifyValidator.mu.Lock()
+	verifyCalls := verifyValidator.validateCalls
+	verifyValidator.mu.Unlock()
+	listValidator.mu.Lock()
+	listCalls := listValidator.validateCalls
+	listValidator.mu.Unlock()
+	if verifyCalls != 1 || listCalls != 0 {
+		t.Fatalf("verifyCalls = %d, listCalls = %d, want 1 and 0", verifyCalls, listCalls)
+	}
+}
+
+func TestListCloseCancelsAndWaitsForBackgroundRevalidation(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
+	validator := &fakeValidator{
+		activateResult:   license.ActivationResult{Provider: "creem", InstanceID: "li_7", Status: license.StatusActive},
+		validateStarted:  make(chan struct{}),
+		validateCanceled: make(chan struct{}),
+		validateRelease:  make(chan struct{}),
+		validateExited:   make(chan struct{}),
+	}
+	clock := &fakeClock{now: now}
+	var reported atomic.Int32
+	deps := licenseusecase.NewDeps(
+		&fakeDeclarations{plugins: syncPlugins()}, licenseusecase.NewEnvelopes(newFakeKeyStore(), fakeCodec{}), validator,
+		fakeMachine{fingerprint: "fp-local", instanceName: "akd-laptop"}, clock, newFakeChangeHub(),
+	).WithErrorReporter(func(error) { reported.Add(1) })
+
+	if _, err := licenseusecase.NewActivate(deps).Execute(t.Context(), licenseusecase.ActivateRequest{LicenseID: "sync", Key: "CREEM-ABCD-814A"}); err != nil {
+		t.Fatalf("Activate() error = %v", err)
+	}
+	clock.set(now.Add(2 * time.Hour))
+
+	listUC := licenseusecase.NewList(deps, licenseusecase.NewVerify(deps))
+	if _, err := listUC.Execute(t.Context()); err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+
+	select {
+	case <-validator.validateStarted:
+	case <-time.After(5 * time.Second):
+		t.Fatal("background revalidation did not start")
+	}
+
+	closeDone := make(chan error, 1)
+	go func() {
+		closeDone <- listUC.Close(t.Context())
+	}()
+
+	select {
+	case <-validator.validateCanceled:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Close() did not cancel background revalidation context")
+	}
+
+	select {
+	case err := <-closeDone:
+		t.Fatalf("Close() returned (%v) before background revalidation exited", err)
+	default:
+	}
+
+	close(validator.validateRelease)
+	select {
+	case err := <-closeDone:
+		if err != nil {
+			t.Fatalf("Close() error = %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Close() did not return after background revalidation exited")
+	}
+
+	select {
+	case <-validator.validateExited:
+	default:
+		t.Fatal("background revalidation goroutine outlived Close()")
+	}
+
+	if reported.Load() != 0 {
+		t.Fatalf("reported errors = %d, want 0 on shutdown cancellation", reported.Load())
+	}
+
+	// Executing after Close must not spawn new background work.
+	if _, err := listUC.Execute(t.Context()); err != nil {
+		t.Fatalf("List() after Close() error = %v", err)
+	}
+	validator.mu.Lock()
+	calls := validator.validateCalls
+	validator.mu.Unlock()
+	if calls != 1 {
+		t.Fatalf("validateCalls after Close() = %d, want 1", calls)
 	}
 }

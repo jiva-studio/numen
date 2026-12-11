@@ -44,9 +44,12 @@ type PublishPresence struct {
 type presenceQueue struct {
 	publishing sync.Mutex
 
-	mu      sync.Mutex
-	running bool
-	dirty   bool
+	mu       sync.Mutex
+	running  bool
+	dirty    bool
+	isClosed bool
+	cancel   context.CancelFunc
+	wg       sync.WaitGroup
 }
 
 // NewPublishPresence returns the use case over the sources: this device counts as having an identity when one of them
@@ -60,29 +63,61 @@ func NewPublishPresence(sink RequirementSink, refresher PluginRefresher, sources
 // each publication reads the presence and hands it to the sink under one lock, so the publications, the first
 // one included, run one at a time and the last read is the value the sink keeps.
 func (u *PublishPresence) Follow(ctx context.Context) {
-	scheduled := context.WithoutCancel(ctx)
+	scheduled, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	u.queue.mu.Lock()
+	if u.queue.isClosed {
+		u.queue.mu.Unlock()
+		cancel()
+		return
+	}
+	if u.queue.cancel != nil {
+		u.queue.cancel()
+	}
+	u.queue.cancel = cancel
+	u.queue.mu.Unlock()
+
 	for _, source := range u.sources {
 		source.OnChange(func() { u.schedule(scheduled) })
 	}
 	u.publish(ctx)
 }
 
+// Close cancels scheduled presence publications and waits for any running publication to finish.
+func (u *PublishPresence) Close() {
+	u.queue.mu.Lock()
+	u.queue.isClosed = true
+	u.queue.dirty = false
+	cancel := u.queue.cancel
+	u.queue.cancel = nil
+	u.queue.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	u.queue.wg.Wait()
+}
+
 func (u *PublishPresence) schedule(ctx context.Context) {
 	u.queue.mu.Lock()
+	if u.queue.isClosed || ctx.Err() != nil {
+		u.queue.mu.Unlock()
+		return
+	}
 	u.queue.dirty = true
 	if u.queue.running {
 		u.queue.mu.Unlock()
 		return
 	}
 	u.queue.running = true
+	u.queue.wg.Add(1)
 	u.queue.mu.Unlock()
 	go u.drain(ctx)
 }
 
 func (u *PublishPresence) drain(ctx context.Context) {
+	defer u.queue.wg.Done()
 	for {
 		u.queue.mu.Lock()
-		if !u.queue.dirty {
+		if u.queue.isClosed || !u.queue.dirty || ctx.Err() != nil {
 			u.queue.running = false
 			u.queue.mu.Unlock()
 			return
@@ -90,6 +125,9 @@ func (u *PublishPresence) drain(ctx context.Context) {
 		u.queue.dirty = false
 		u.queue.mu.Unlock()
 		u.publish(ctx)
+		if ctx.Err() != nil {
+			continue
+		}
 		u.refresher.Refresh(ctx)
 	}
 }
