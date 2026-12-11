@@ -75,19 +75,20 @@ func (u *Loop) Execute(ctx context.Context) error {
 			wait = publishInterval
 			continue
 		}
-		delay, nextWait := u.planNextWait(wait, published, adopted)
-		if err := u.wait(ctx, delay); err != nil {
+		delay, nextWait, isRateLimited := u.planNextWait(wait, published, adopted)
+		if err := u.wait(ctx, delay, isRateLimited); err != nil {
 			return errors.Join(err, published, adopted)
 		}
 		wait = nextWait
 	}
 }
 
-func (u *Loop) planNextWait(wait time.Duration, published, adopted error) (delay, nextWait time.Duration) {
+func (u *Loop) planNextWait(wait time.Duration, published, adopted error) (delay, nextWait time.Duration, isRateLimited bool) {
 	if published == nil && adopted == nil {
-		return publishInterval, publishInterval
+		return publishInterval, publishInterval, false
 	}
-	return max(u.pickWait(wait), getRetryAfter(published), getRetryAfter(adopted)), min(2*wait, longestRetryWait)
+	retryAfter := max(getRetryAfter(published), getRetryAfter(adopted))
+	return max(u.pickWait(wait), retryAfter), min(2*wait, longestRetryWait), retryAfter > 0
 }
 
 func (u *Loop) countOwnSignIn(published, adopted error, seen uint64) uint64 {
@@ -166,7 +167,10 @@ func truncate(text string, limit int) string {
 	return text
 }
 
-func (u *Loop) wait(ctx context.Context, d time.Duration) error {
+func (u *Loop) wait(ctx context.Context, d time.Duration, isRateLimited bool) error {
+	if isRateLimited {
+		return u.waitRateLimited(ctx, d)
+	}
 	waitCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	ended := make(chan error, 1)
@@ -182,4 +186,19 @@ func (u *Loop) wait(ctx context.Context, d time.Duration) error {
 		return err
 	}
 	return ctx.Err()
+}
+
+func (u *Loop) waitRateLimited(ctx context.Context, d time.Duration) error {
+	ended := make(chan error, 1)
+	go func() { ended <- u.deps.Clock.Wait(ctx, d) }()
+	hinted := u.deps.Hinted
+	for {
+		select {
+		case err := <-ended:
+			return err
+		case <-hinted:
+			u.isAdoptDue = true
+			hinted = nil
+		}
+	}
 }

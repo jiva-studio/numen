@@ -523,3 +523,72 @@ func TestLoop_UnauthenticatedAfterOwnSignInWaitsForNextSignIn(t *testing.T) {
 		t.Fatalf("Execute() = %v, want joined context.Canceled and ErrUnauthenticated", err)
 	}
 }
+
+type releasableClock struct {
+	waits   chan time.Duration
+	release chan error
+}
+
+func (c *releasableClock) Now() time.Time {
+	return time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
+}
+
+func (c *releasableClock) Wait(ctx context.Context, d time.Duration) error {
+	c.waits <- d
+	select {
+	case err := <-c.release:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func TestLoop_HintDoesNotBypassRetryAfterAndStillTriggersAdoptAfterDeadline(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	rounds := make(chan int, 8)
+	publish := &fakeCourier{failOn: func(call int) error {
+		rounds <- call
+		if call == 1 {
+			return session.RateLimitedError{RetryAfter: 30 * time.Second, Cause: errFakePublish}
+		}
+		return nil
+	}}
+	adopt := &fakeCourier{}
+	clock := &releasableClock{waits: make(chan time.Duration, 4), release: make(chan error, 4)}
+	hinted := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		done <- NewLoop(Deps{
+			Publish: publish, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Hinted: hinted,
+		}).Execute(ctx)
+	}()
+
+	if got := <-rounds; got != 1 {
+		t.Fatalf("first round = %d, want 1", got)
+	}
+	if got := <-clock.waits; got != 30*time.Second {
+		t.Fatalf("first wait = %v, want 30s", got)
+	}
+
+	hinted <- struct{}{}
+	select {
+	case got := <-rounds:
+		t.Fatalf("round %d ran before Retry-After expired", got)
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	clock.release <- nil
+	if got := <-rounds; got != 2 {
+		t.Fatalf("second round = %d, want 2", got)
+	}
+	<-clock.waits
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute() = %v, want context.Canceled", err)
+	}
+	if adopt.calls != 2 {
+		t.Errorf("adopt ran %d times, want 2: initial round and after retained hint", adopt.calls)
+	}
+}
