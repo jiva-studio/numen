@@ -41,11 +41,9 @@ func Execute(ctx context.Context, out, errOut io.Writer, args []string,
 	return 0
 }
 
-// Run is Main with its output injected and errors returned, so the output is
-// testable. errOut carries what a command reports besides its result.
-func Run(ctx context.Context, out, errOut io.Writer, args []string,
-	open func(Locations) Session,
-) error {
+// ParseLocations reads the leading installation flags from args and returns
+// the remaining command arguments.
+func ParseLocations(args []string) (Locations, []string, error) {
 	var where Locations
 	fs := flag.NewFlagSet("numen-cli", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -60,10 +58,22 @@ func Run(ctx context.Context, out, errOut io.Writer, args []string,
 	// is the command. Anything after that belongs to the command and is parsed
 	// by it, `--name` in `vault add <path> --name x` included.
 	if err := fs.Parse(args); err != nil {
+		return where, nil, err
+	}
+	return where, fs.Args(), nil
+}
+
+// Run is Main with its output injected and errors returned, so the output is
+// testable. errOut carries what a command reports besides its result.
+func Run(ctx context.Context, out, errOut io.Writer, args []string,
+	open func(Locations) Session,
+) error {
+	where, rest, err := ParseLocations(args)
+	if err != nil {
 		return err
 	}
 	session := open(where)
-	err := runCommand(ctx, terminal{out: out, errOut: errOut}, fs.Args(), session)
+	err = runCommand(ctx, terminal{out: out, errOut: errOut}, rest, session)
 	failures, closeErr := session.Close()
 	for _, failure := range failures {
 		if _, writeErr := fmt.Fprintln(errOut, "numen-cli: warning:", failure); writeErr != nil {

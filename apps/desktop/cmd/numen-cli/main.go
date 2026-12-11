@@ -23,11 +23,20 @@ func main() {
 	os.Exit(run())
 }
 
+func resolveIndexPath(args []string, fallback string) string {
+	where, _, err := cli.ParseLocations(args)
+	if err != nil || where.Index == "" {
+		return fallback
+	}
+	return where.Index
+}
+
 func run() (code int) {
 	// The settings are read here only: nothing further down can access the
 	// machine's own settings file.
 	cfg := platform.GetConfig()
-	services := platform.NewPluginServices(platform.TargetEditor)
+	cfg.IndexPath = resolveIndexPath(os.Args[1:], cfg.IndexPath)
+	services := platform.NewPluginServices(platform.TargetEditor, cfg.IndexPath)
 	applyDebugRunMode(services.Preferences.SetRunMode)
 	services.Execution.Runtime.SetSafeMode(cfg.SafeMode)
 	// A run whose plugins did not stop reports it, and fails if nothing else did.

@@ -82,8 +82,37 @@ func TestRun_ShowVersion(t *testing.T) {
 }
 
 func TestMakeServices_IgnoresWriteFailure(t *testing.T) {
-	services := makeServices(failingWriter{})
+	services := makeServices("", failingWriter{})
 	services.Resources.ErrorHandler(errors.New("ignored"))
+}
+
+func TestMakeServicesWritesPluginHostLogNextToIndexPath(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, "cache"))
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "data"))
+	t.Setenv("AppData", filepath.Join(home, "appdata"))
+	t.Setenv("LocalAppData", filepath.Join(home, "localappdata"))
+	t.Setenv("NUMEN_DEV", "")
+
+	pluginsDir := t.TempDir()
+	brokenPlugin := filepath.Join(pluginsDir, "broken")
+	if err := os.MkdirAll(brokenPlugin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(brokenPlugin, "manifest.json"), []byte("{invalid"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("NUMEN_PLUGINS_PATH", pluginsDir)
+
+	customDir := t.TempDir()
+	_ = makeServices(filepath.Join(customDir, "index.db"), io.Discard)
+
+	records := readLogRecords(t, filepath.Join(customDir, "logs"))
+	if len(records) == 0 {
+		t.Fatal("expected plugin host failure record beside custom index")
+	}
 }
 
 func TestScaleSettingsValidate(t *testing.T) {

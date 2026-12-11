@@ -11,7 +11,7 @@ import (
 // unreported.
 func TestCoreErrorHandler_ReportError(t *testing.T) {
 	var response strings.Builder
-	services := makeServices(&response)
+	services := makeServices("", &response)
 	if services.Resources.ErrorHandler == nil {
 		t.Fatal("the core has nowhere to say what it carried on past")
 	}

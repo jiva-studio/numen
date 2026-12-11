@@ -49,7 +49,7 @@ func main() {
 
 	desktophost.RecordCrashes(cfg.IndexPath, appName, os.Stderr)
 	desktophost.ApplyWebviewEnvironment(cfg, appName)
-	services := makeServices(os.Stderr)
+	services := makeServices(cfg.IndexPath, os.Stderr)
 	services.ReadPluginRegistry()
 	services.Execution, services.Preferences, services.Endpoints = container.PreparePluginHost(
 		services.Execution, services.Preferences, services.Endpoints, cfg.SafeMode,
@@ -72,8 +72,8 @@ func reportStartFailure(cfg container.Config, services platform.Installation, de
 	}
 }
 
-func makeServices(out io.Writer) platform.Installation {
-	services := platform.NewPluginServices(platform.TargetFlashcards)
+func makeServices(indexPath string, out io.Writer) platform.Installation {
+	services := platform.NewPluginServices(platform.TargetFlashcards, indexPath)
 	services.Resources.ErrorHandler = func(err error) {
 		// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="the branch returns where the function ends, so skipping it or inverting its condition ends the function at the same point"
 		if _, writeErr := fmt.Fprintln(out, appName+":", err); writeErr != nil {

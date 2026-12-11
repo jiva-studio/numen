@@ -27,7 +27,7 @@ func TestConfigureLocations(t *testing.T) {
 	isolateConfigEnv(t)
 
 	dir := t.TempDir()
-	services := platform.NewPluginServices(platform.TargetEditor)
+	services := platform.NewPluginServices(platform.TargetEditor, filepath.Join(dir, "default.db"))
 	base := container.Config{
 		Paths: container.Paths{
 			IndexPath:    filepath.Join(dir, "default.db"),
@@ -61,7 +61,7 @@ func TestMakeDeps(t *testing.T) {
 	isolateConfigEnv(t)
 
 	dir := t.TempDir()
-	services := platform.NewPluginServices(platform.TargetEditor)
+	services := platform.NewPluginServices(platform.TargetEditor, filepath.Join(dir, "default.db"))
 	cfg := container.Config{
 		Paths: container.Paths{
 			IndexPath:    filepath.Join(dir, "index.db"),
@@ -184,5 +184,118 @@ func TestRunInvalidSettings(t *testing.T) {
 
 	if code != 1 {
 		t.Errorf("run() with invalid settings = %d, want 1", code)
+	}
+}
+
+func TestResolveIndexPath(t *testing.T) {
+	const fallback = "/default/index.db"
+	cases := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "no flags", args: []string{"help"}, want: fallback},
+		{name: "double dash index", args: []string{"--index", "/tmp/x/index.db", "help"}, want: "/tmp/x/index.db"},
+		{name: "single dash index", args: []string{"-index", "/tmp/x/index.db", "help"}, want: "/tmp/x/index.db"},
+		{name: "equals syntax", args: []string{"--index=/tmp/x/index.db", "help"}, want: "/tmp/x/index.db"},
+		{name: "after other flags", args: []string{"--registry", "/tmp/x/vaults.json", "--index", "/tmp/x/index.db", "help"}, want: "/tmp/x/index.db"},
+		{name: "invalid flag", args: []string{"--no-such-flag"}, want: fallback},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := resolveIndexPath(tc.args, fallback); got != tc.want {
+				t.Errorf("resolveIndexPath(%v) = %q, want %q", tc.args, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestRunWritesPluginHostLogNextToIndexFlag(t *testing.T) {
+	isolateConfigEnv(t)
+	t.Setenv("NUMEN_DEV", "")
+
+	pluginsDir := t.TempDir()
+	brokenPlugin := filepath.Join(pluginsDir, "broken")
+	if err := os.MkdirAll(brokenPlugin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(brokenPlugin, "manifest.json"), []byte("{invalid"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("NUMEN_PLUGINS_PATH", pluginsDir)
+
+	customDir := t.TempDir()
+	customIndex := filepath.Join(customDir, "index.db")
+
+	origArgs := os.Args
+	origStdout := os.Stdout
+	origStderr := os.Stderr
+	t.Cleanup(func() {
+		os.Args = origArgs
+		os.Stdout = origStdout
+		os.Stderr = origStderr
+	})
+
+	outR, outW, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	errR, errW, err := os.Pipe()
+	if err != nil {
+		if closeErr := outR.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+		if closeErr := outW.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+		t.Fatal(err)
+	}
+	defer func() {
+		if closeErr := outR.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+		if closeErr := errR.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	}()
+
+	os.Stdout = outW
+	os.Stderr = errW
+	os.Args = []string{"numen-cli", "--index", customIndex, "help"}
+
+	code := run()
+
+	if err := outW.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := errW.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.ReadAll(outR); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.ReadAll(errR); err != nil {
+		t.Fatal(err)
+	}
+
+	if code != 0 {
+		t.Fatalf("run(--index %s help) = %d, want 0", customIndex, code)
+	}
+
+	customLogs, err := filepath.Glob(filepath.Join(customDir, "logs", "numen-*.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(customLogs) != 1 {
+		t.Fatalf("custom log files = %v, want 1 in %s", customLogs, filepath.Join(customDir, "logs"))
+	}
+
+	defaultIndex := platform.GetConfig().IndexPath
+	defaultLogs, err := filepath.Glob(filepath.Join(filepath.Dir(defaultIndex), "logs", "numen-*.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(defaultLogs) != 0 {
+		t.Errorf("default log files = %v, want none", defaultLogs)
 	}
 }
