@@ -123,7 +123,7 @@ function onDismiss() {
     <SearchableListPopup
       v-if="isOpen"
       :items="menuItems"
-      :at="menuPosition"
+      :placement="{ at: menuPosition }"
       :model-value="currentKey"
       :from="trigger"
       :words="{ label: 'Model', placeholder: 'Search models', empty: 'No models found' }"

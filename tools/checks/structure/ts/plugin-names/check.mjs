@@ -12,7 +12,12 @@ import { CHECKS_DIR, REPO_ROOT, failOnFindings, listShippedFiles, readSource, re
 function getReadPathspecs() {
   const { checks } = JSON.parse(fs.readFileSync(path.join(CHECKS_DIR, 'rules.json'), 'utf8'))
   const rule = checks.find((one) => one.name === 'ts/plugin-names')
-  return rule.paths.filter((one) => path.posix.basename(one) !== 'manifest.json').map((one) => `:(glob)${one}`)
+  return rule.paths
+    .filter((one) => {
+      const base = path.posix.basename(one)
+      return base !== 'manifest.json' && base !== 'slots.json'
+    })
+    .map((one) => `:(glob)${one}`)
 }
 
 /**

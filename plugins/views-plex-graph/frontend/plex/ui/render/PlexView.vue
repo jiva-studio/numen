@@ -19,7 +19,7 @@ import { DEFAULT_BEHAVIOR } from '../../model/behavior'
 import { WORDS as words } from '../../../words'
 import { useAttention } from '../../model/useAttention'
 import { useNodeHandlers } from '../../model/useNodeHandlers'
-import { useNodeViews } from '../../model/useNodeViews'
+import { collectNodeViews } from '../../model/collectNodeViews'
 import { useNodeSizes } from '../../model/useNodeSizes'
 import { useFilled } from '../../model/useFilled'
 
@@ -46,7 +46,7 @@ const reach = useFilled(DEFAULT_REACH, () => props.reach)
 
 const svg = useTemplateRef<SVGSVGElement>('svg')
 
-const { holdNode, focusNode } = useNodeViews()
+const { holdNode, focusNode } = collectNodeViews()
 
 const lift = useTemplateRef<SVGGElement>('lift')
 provide(LIFT_LAYER, lift)

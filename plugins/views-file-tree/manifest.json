@@ -55,6 +55,26 @@
       { "slot": "titleBar.commands", "command": "tree.open", "group": "navigate", "order": 10 },
       {
         "slot": "fileTree.context",
+        "command": "app:file.open",
+        "group": "0-open",
+        "order": 10
+      },
+      {
+        "slot": "fileTree.context",
+        "command": "app:file.download",
+        "group": "1-download",
+        "order": 10,
+        "when": "!target.isRoot && !target.isMultiple"
+      },
+      {
+        "slot": "fileTree.context",
+        "command": "app:file.dropDownload",
+        "group": "1-download",
+        "order": 20,
+        "when": "!target.isRoot && !target.isMultiple"
+      },
+      {
+        "slot": "fileTree.context",
         "submenu": "fileTree.new",
         "title": "New",
         "icon": "plus",
@@ -83,6 +103,24 @@
         "group": "2-edit",
         "order": 10,
         "when": "!target.isRoot && !target.isMultiple"
+      },
+      {
+        "slot": "fileTree.context",
+        "command": "app:file.copyPath",
+        "group": "2-edit",
+        "order": 20,
+        "when": "!target.isRoot && !target.isMultiple"
+      },
+      {
+        "slot": "fileTree.context",
+        "command": "app:version.delete",
+        "group": "3-text",
+        "order": 90
+      },
+      {
+        "slot": "fileTree.context",
+        "command": "app:file.remove",
+        "group": "9-remove"
       },
       {
         "slot": "plexGraph.context",

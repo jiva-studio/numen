@@ -22,8 +22,10 @@ export interface VaultListSources {
 interface VaultListPopup {
   readonly items: readonly ListItem[]
   readonly modelValue: string | null
-  readonly at: { readonly x: number; readonly y: number }
-  readonly asking: number
+  readonly placement: {
+    readonly at: { readonly x: number; readonly y: number }
+    readonly asking: number
+  }
 }
 
 export interface VaultList {
@@ -65,8 +67,10 @@ export function useVaultList(sources: VaultListSources): VaultList {
         : []),
     ],
     modelValue: getVaults().current?.id ?? null,
-    at: anchor.value,
-    asking: triggerWidth.value,
+    placement: {
+      at: anchor.value,
+      asking: triggerWidth.value,
+    },
   }))
 
   function toggle(): void {

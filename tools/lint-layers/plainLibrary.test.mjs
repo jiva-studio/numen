@@ -46,11 +46,11 @@ describe("the discipline rules in a plain library", () => {
   it("fails a double type assertion, a comment-only catch and an object-literal type assertion in sources", () => {
     assert.deepEqual(
       findRuleReports("src/cast.ts", "export const read = (value: string) => value as unknown as number\n", "numen/no-double-type-assertion"),
-      ["1 doubleAssertion"],
+      ["1 forbiddenDoubleAssertion"],
     );
     assert.deepEqual(
       findRuleReports("src/swallow.ts", "export function run(fn: () => void) { try { fn() } catch { /* ignore */ } }\n", "numen/no-comment-only-catch"),
-      ["1 commentOnlyCatch"],
+      ["1 emptyCatch"],
     );
     assert.deepEqual(
       findRuleReports("src/literal.ts", "interface Box { n: number }\nexport const box = { n: 1 } as Box\n", "@typescript-eslint/consistent-type-assertions"),
@@ -60,7 +60,7 @@ describe("the discipline rules in a plain library", () => {
 
   it("fails a style declaration read in testing/ and fixtures/ as well as tests", () => {
     const readStyle = "export const read = (el: HTMLElement) => el.style.left\n";
-    assert.deepEqual(findRuleReports("src/testing/style.ts", readStyle, "numen/no-style-declaration-read"), ["1 styleDeclarationRead"]);
-    assert.deepEqual(findRuleReports("src/fixtures/style.ts", readStyle, "numen/no-style-declaration-read"), ["1 styleDeclarationRead"]);
+    assert.deepEqual(findRuleReports("src/testing/style.ts", readStyle, "numen/no-style-declaration-read"), ["1 forbiddenRead"]);
+    assert.deepEqual(findRuleReports("src/fixtures/style.ts", readStyle, "numen/no-style-declaration-read"), ["1 forbiddenRead"]);
   });
 });

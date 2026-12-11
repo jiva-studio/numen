@@ -9,7 +9,7 @@ import type { SlotCommand } from '@numen/plugin-sdk'
 import { Tooltip, useTooltip } from '@numen/ui'
 import { formatShortcut } from '../lib/shortcut'
 import { formatTooltip } from '../lib/title'
-import { useIsDrawn } from '../model/useIsDrawn'
+import { checkIsDrawn } from '../model/checkIsDrawn'
 import TitleBarMenuButton from './TitleBarMenuButton.vue'
 import type { TitleBarSlotProps } from './TitleBarSlot.types'
 
@@ -28,7 +28,7 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const tip = useTooltip()
-const isDrawn = useIsDrawn(
+const isDrawn = checkIsDrawn(
   () => props.getKey,
   () => props.hidden,
 )

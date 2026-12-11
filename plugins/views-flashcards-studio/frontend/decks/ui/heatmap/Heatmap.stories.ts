@@ -266,13 +266,10 @@ export const AtEveryEdge: Story = {
     await expect(viewElement.length).toBeGreaterThan(ROWS)
 
     for (const corner of CORNERS) {
-      Object.assign(pinned.style, {
-        insetBlockStart: '',
-        insetBlockEnd: '',
-        insetInlineStart: '',
-        insetInlineEnd: '',
-        ...corner.pin,
-      })
+      pinned.style.insetBlockStart = corner.pin.insetBlockStart ?? ''
+      pinned.style.insetBlockEnd = corner.pin.insetBlockEnd ?? ''
+      pinned.style.insetInlineStart = corner.pin.insetInlineStart ?? ''
+      pinned.style.insetInlineEnd = corner.pin.insetInlineEnd ?? ''
 
       const cell = viewElement[corner.cell(viewElement.length)] as Element
       await userEvent.hover(cell)

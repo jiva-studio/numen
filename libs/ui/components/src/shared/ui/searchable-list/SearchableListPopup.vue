@@ -23,8 +23,6 @@ const props = withDefaults(defineProps<SearchableListProps & SearchableListPopup
   isPending: false,
   hasAction: false,
   isQueryRequired: false,
-  asking: 0,
-  viewport: null,
   from: null,
 })
 
@@ -46,15 +44,15 @@ const frame = shallowRef<HTMLElement | null>(null)
 
 /** What the list itself takes: everything but where it is placed. */
 const listProps = computed(() => {
-  const { at: _at, asking: _asking, viewport: _viewport, ...own } = props
+  const { placement: _placement, ...own } = props
   return own
 })
 
 const { setSize, menuStyle } = useMenuPlacement({
-  getPosition: () => props.at,
-  getViewport: () => props.viewport,
+  getPosition: () => props.placement.at,
+  getViewport: () => props.placement.viewport ?? null,
   getMargin: () => 8,
-  getAskedWidth: () => props.asking,
+  getAskedWidth: () => props.placement.asking ?? 0,
 })
 
 /* --------------------------------- Hooks ---------------------------------- */
@@ -70,7 +68,7 @@ useListMeasure({
     frame.value = list.value?.$el ?? null
     dismissal.listen()
   },
-  watched: [() => props.items, () => props.at, query],
+  watched: [() => props.items, () => props.placement.at, query],
   measure,
 })
 

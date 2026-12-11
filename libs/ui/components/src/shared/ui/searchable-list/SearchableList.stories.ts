@@ -249,8 +249,7 @@ export const Popup: Story = {
       <SearchableListPopup
         :items="args.items"
         :words="{ label: args.label, placeholder: args.placeholder }"
-        :at="{ x: 24, y: 24 }"
-        :asking="240"
+        :placement="{ at: { x: 24, y: 24 }, asking: 240 }"
         @select="args.onSelect"
         @close="args.onClose"
       />
@@ -286,7 +285,7 @@ export const ClosesFromItsTrigger: Story = {
         v-if="isOpen"
         :items="args.items"
         :words="{ label: args.label }"
-        :at="{ x: 24, y: 64 }"
+        :placement="{ at: { x: 24, y: 64 } }"
         :from="trigger"
         @select="onClose"
         @close="onClose"

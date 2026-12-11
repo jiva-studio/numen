@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
-import { usePageImageUrl } from './usePageImageUrl'
+import { resolvePageImageUrl } from './resolvePageImageUrl'
 
 const createUrl = (width: number, sharp: readonly number[]) =>
-  usePageImageUrl({
+  resolvePageImageUrl({
     getPicture: () => (page) => `/page/${page}.png`,
     drawnWidth: ref(width),
     sharpPages: ref(new Set(sharp)),

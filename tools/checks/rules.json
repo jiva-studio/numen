@@ -1636,6 +1636,7 @@
       "name": "ts/plugin-names",
       "paths": [
         "plugins/*/manifest.json",
+        "libs/shared/protocol/slots.json",
         "libs/core/kernel/**/*.go",
         "apps/desktop/**/*.go",
         "apps/desktop/editor/src/**",
