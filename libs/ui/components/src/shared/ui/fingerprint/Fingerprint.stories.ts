@@ -35,18 +35,12 @@ export const Narrow: Story = { render: () => inWidth('11rem') }
 /** Hardly any room: the tail alone remains. */
 export const Tight: Story = { render: () => inWidth('6rem') }
 
-/** A short fingerprint shows the first and the last group, opens its full value on focus, and copies the whole value. */
+/** A short fingerprint shows the first and the last group, and a copy of it carries the whole value. */
 export const Short: Story = {
   args: { isShort: true },
   play: async ({ canvasElement }) => {
     const fingerprint = within(canvasElement).getByLabelText(VALUE)
     await expect(fingerprint).toBeVisible()
-    await userEvent.tab()
-    await expect(fingerprint).toHaveFocus()
-    const tooltip = within(document.body).getByRole('tooltip')
-    await expect(tooltip).toHaveTextContent(VALUE)
-    await userEvent.tab()
-    await expect(within(document.body).queryByRole('tooltip')).toBeNull()
     const selection = window.getSelection()!
     selection.selectAllChildren(fingerprint)
     let copied = ''
@@ -56,5 +50,20 @@ export const Short: Story = {
     document.removeEventListener('copy', onCopy)
     await expect(copied).toBe(VALUE)
     selection.removeAllRanges()
+  },
+}
+
+/** Keyboard focus on a short fingerprint opens its full value in a tooltip and blur closes it. */
+export const OpensTooltipOnFocus: Story = {
+  args: { isShort: true },
+  tags: ['!dev'],
+  play: async ({ canvasElement }) => {
+    const fingerprint = within(canvasElement).getByLabelText(VALUE)
+    await userEvent.tab()
+    await expect(fingerprint).toHaveFocus()
+    const tooltip = within(document.body).getByRole('tooltip')
+    await expect(tooltip).toHaveTextContent(VALUE)
+    await userEvent.tab()
+    await expect(within(document.body).queryByRole('tooltip')).toBeNull()
   },
 }
