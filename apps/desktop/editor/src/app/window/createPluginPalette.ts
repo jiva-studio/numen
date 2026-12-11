@@ -30,10 +30,15 @@ interface PluginCommandsDeps {
 /** The commands the plugins declare, registered into the registry of the window. */
 export function createPluginCommands(deps: PluginCommandsDeps) {
   const { commandDeclarations: declaredCommands } = deps
-  return usePluginCommands(deps.registry, createCommandNoteReader(deps.itemLists), deps.pluginHost, {
-    context: declaredCommands.whenContext,
-    getHandlers: () => declaredCommands.contributions.handlers.value,
-  })
+  return usePluginCommands(
+    deps.registry,
+    createCommandNoteReader(deps.itemLists),
+    deps.pluginHost,
+    {
+      context: declaredCommands.whenContext,
+      getHandlers: () => declaredCommands.contributions.handlers.value,
+    },
+  )
 }
 
 /** What the commands of the plugins add to the palettes. */

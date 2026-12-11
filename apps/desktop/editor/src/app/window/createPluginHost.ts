@@ -3,12 +3,7 @@
  * the window gives a plugin, and the host read through the views it draws.
  */
 import { computed } from 'vue'
-import {
-  SLOT,
-  openExternalUrl,
-  type PluginHost,
-  type PluginStatus,
-} from '@numen/plugin-loader'
+import { SLOT, openExternalUrl, type PluginHost, type PluginStatus } from '@numen/plugin-loader'
 import { createNoticeQueue, type WindowFrame } from '@numen/workbench'
 import type { SettingsStore } from '@/entities/settings'
 import type { PickerSession } from '@/features/command-palette'
