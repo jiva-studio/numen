@@ -81,8 +81,13 @@ func TestTheWorkersAreReleasedAfterTheIdlePeriod(t *testing.T) {
 	closeAndCheck(t, doc)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
 	for hasPool(workers) && ctx.Err() == nil {
-		time.Sleep(10 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+		case <-ticker.C:
+		}
 	}
 	if hasPool(workers) {
 		t.Fatal("the pool was not released after the idle period")

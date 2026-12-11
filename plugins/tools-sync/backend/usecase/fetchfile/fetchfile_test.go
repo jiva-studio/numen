@@ -335,8 +335,15 @@ func TestFetchFile_SecondTapStillGetsTheFileWhenTheFirstTapIsCanceled(t *testing
 			t.Errorf("the first tap failed with %v, want it canceled or done", err)
 		}
 	})
+	ticker := time.NewTicker(time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(5 * time.Second)
 	for w.Server.CountBlobGets() == before {
-		time.Sleep(time.Millisecond)
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatal("the first tap never requested the blob")
+		}
 	}
 	second := make(chan error, 1)
 	wg.Go(func() { second <- w.Fetch(t.Context(), guidePath) })

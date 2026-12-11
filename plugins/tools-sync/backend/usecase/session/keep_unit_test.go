@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
@@ -780,35 +781,37 @@ func TestKeepRefreshSignsInAgainOnceWhenTheServerStaysStale(t *testing.T) {
 }
 
 func TestKeepRefreshSignsInOnceForCallsAtTheSameTimeWithTheSameEndedSession(t *testing.T) {
-	h := newKeepHarness()
-	if err := h.keep.Refresh(t.Context(), ""); err != nil {
-		t.Fatal(err)
-	}
-	ended := h.signIn.GetToken()
-	release := make(chan struct{})
-	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
-		<-release
-		return domain.Session{Token: "tok-2", ExpiresAt: getFixedNow().Add(time.Hour)}, nil
-	}
-
-	var callers sync.WaitGroup
-	failures := make(chan error, 20)
-	for range 20 {
-		callers.Go(func() { failures <- h.keep.Refresh(t.Context(), ended) })
-	}
-	time.Sleep(20 * time.Millisecond)
-	close(release)
-	callers.Wait()
-	close(failures)
-
-	for err := range failures {
-		if err != nil {
-			t.Errorf("Refresh = %v, want the shared sign-in", err)
+	synctest.Test(t, func(t *testing.T) {
+		h := newKeepHarness()
+		if err := h.keep.Refresh(t.Context(), ""); err != nil {
+			t.Fatal(err)
 		}
-	}
-	if len(h.server.challengeKeys) != 2 || len(h.server.proofs) != 2 || h.signIn.GetToken() != "tok-2" {
-		t.Errorf("challenges = %d, sign-ins = %d, token = %q, want one more of each and the new session", len(h.server.challengeKeys), len(h.server.proofs), h.signIn.GetToken())
-	}
+		ended := h.signIn.GetToken()
+		release := make(chan struct{})
+		h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
+			<-release
+			return domain.Session{Token: "tok-2", ExpiresAt: getFixedNow().Add(time.Hour)}, nil
+		}
+
+		var callers sync.WaitGroup
+		failures := make(chan error, 20)
+		for range 20 {
+			callers.Go(func() { failures <- h.keep.Refresh(t.Context(), ended) })
+		}
+		synctest.Wait()
+		close(release)
+		callers.Wait()
+		close(failures)
+
+		for err := range failures {
+			if err != nil {
+				t.Errorf("Refresh = %v, want the shared sign-in", err)
+			}
+		}
+		if len(h.server.challengeKeys) != 2 || len(h.server.proofs) != 2 || h.signIn.GetToken() != "tok-2" {
+			t.Errorf("challenges = %d, sign-ins = %d, token = %q, want one more of each and the new session", len(h.server.challengeKeys), len(h.server.proofs), h.signIn.GetToken())
+		}
+	})
 }
 
 func TestKeepRefreshSignsInNotAgainWhenTheSessionChangedSinceTheCallFailed(t *testing.T) {
@@ -827,34 +830,36 @@ func TestKeepRefreshSignsInNotAgainWhenTheSessionChangedSinceTheCallFailed(t *te
 }
 
 func TestKeepRefreshEndsTheSharedSignInNotWithTheCallerThatStartedIt(t *testing.T) {
-	h := newKeepHarness()
-	entered, release := make(chan struct{}), make(chan struct{})
-	var enter sync.Once
-	h.server.signInFn = func(ctx context.Context, _ domain.Proof) (domain.Session, error) {
-		enter.Do(func() { close(entered) })
-		<-release
-		if err := ctx.Err(); err != nil {
-			return domain.Session{}, err
+	synctest.Test(t, func(t *testing.T) {
+		h := newKeepHarness()
+		entered, release := make(chan struct{}), make(chan struct{})
+		var enter sync.Once
+		h.server.signInFn = func(ctx context.Context, _ domain.Proof) (domain.Session, error) {
+			enter.Do(func() { close(entered) })
+			<-release
+			if err := ctx.Err(); err != nil {
+				return domain.Session{}, err
+			}
+			return domain.Session{Token: "tok-1", ExpiresAt: getFixedNow().Add(time.Hour)}, nil
 		}
-		return domain.Session{Token: "tok-1", ExpiresAt: getFixedNow().Add(time.Hour)}, nil
-	}
-	first, cancel := context.WithCancel(t.Context())
-	started := make(chan error, 1)
-	go func() { started <- h.keep.Refresh(first, "") }()
-	<-entered
-	joined := make(chan error, 1)
-	go func() { joined <- h.keep.Refresh(t.Context(), "") }()
-	time.Sleep(20 * time.Millisecond)
+		first, cancel := context.WithCancel(t.Context())
+		started := make(chan error, 1)
+		go func() { started <- h.keep.Refresh(first, "") }()
+		<-entered
+		joined := make(chan error, 1)
+		go func() { joined <- h.keep.Refresh(t.Context(), "") }()
+		synctest.Wait()
 
-	cancel()
-	if err := <-started; !errors.Is(err, context.Canceled) {
-		t.Errorf("Refresh of the canceled caller = %v, want context.Canceled", err)
-	}
-	close(release)
+		cancel()
+		if err := <-started; !errors.Is(err, context.Canceled) {
+			t.Errorf("Refresh of the canceled caller = %v, want context.Canceled", err)
+		}
+		close(release)
 
-	if err := <-joined; err != nil || h.signIn.GetToken() != "tok-1" {
-		t.Errorf("Refresh of the other caller = %v with token %q, want the session", err, h.signIn.GetToken())
-	}
+		if err := <-joined; err != nil || h.signIn.GetToken() != "tok-1" {
+			t.Errorf("Refresh of the other caller = %v with token %q, want the session", err, h.signIn.GetToken())
+		}
+	})
 }
 
 func TestKeepKeepsTheDeletionThatCameDuringASignIn(t *testing.T) {

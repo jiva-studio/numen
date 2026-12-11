@@ -351,7 +351,10 @@ func TestAVaultAddedToAWindowActiveOnNothingIsShown(t *testing.T) {
 	}
 
 	// The vault is read, and answers about the note it holds.
-	for range 400 {
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(4 * time.Second)
+	for {
 		state, err := f.vault.GetVaultState(t.Context(), connect.NewRequest(&v1.GetVaultStateRequest{}))
 		if err != nil {
 			t.Fatal(err)
@@ -365,7 +368,11 @@ func TestAVaultAddedToAWindowActiveOnNothingIsShown(t *testing.T) {
 			}
 			break
 		}
-		time.Sleep(10 * time.Millisecond)
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatal("the vault was not read in time")
+		}
 	}
 
 	named, err := f.vault.SearchNames(t.Context(), connect.NewRequest(&v1.SearchNamesRequest{Query: "Entropy"}))

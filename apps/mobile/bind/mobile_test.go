@@ -117,6 +117,8 @@ func TestStartAnswers(t *testing.T) {
 	relations := map[string]int{}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
 	for ctx.Err() == nil {
 		relations = map[string]int{}
 		var around []any
@@ -131,7 +133,10 @@ func TestStartAnswers(t *testing.T) {
 		if len(relations) == len(wanted) {
 			break
 		}
-		time.Sleep(100 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+		case <-ticker.C:
+		}
 	}
 	for _, relation := range wanted {
 		if relations[relation] == 0 {

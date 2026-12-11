@@ -290,9 +290,9 @@ func TestEditLoad(t *testing.T) {
 		idle: time.Hour, out: io.Discard,
 	})
 	t.Cleanup(end)
-	for !api.state.Runtime.IsReady() && api.state.Runtime.GetError() == "" {
-		time.Sleep(50 * time.Millisecond)
-	}
+	testsupport.WaitFor(t, func() bool {
+		return api.state.Runtime.IsReady() || api.state.Runtime.GetError() != ""
+	})
 	if why := api.state.Runtime.GetError(); why != "" {
 		t.Fatalf("the vault could not be read: %s", why)
 	}

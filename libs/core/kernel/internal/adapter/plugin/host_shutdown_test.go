@@ -286,9 +286,7 @@ func TestAFailedEvictionIsReportedAndNotCountedAsEvicted(t *testing.T) {
 			return nil
 		})
 	}()
-	for sup.GetState() != lifecycle.StateDeactivating {
-		time.Sleep(time.Millisecond)
-	}
+	testsupport.WaitFor(t, func() bool { return sup.GetState() == lifecycle.StateDeactivating })
 	canceled, cancel := context.WithCancel(t.Context())
 	cancel()
 

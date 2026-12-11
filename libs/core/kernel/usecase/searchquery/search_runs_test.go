@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
@@ -156,29 +157,31 @@ func TestAnEqualRunningSearchOfThePluginIsShared(t *testing.T) {
 }
 
 func TestAnInteractiveSearchRunsBeforeWaitingBackgroundOnes(t *testing.T) {
-	policy := searchrundomain.DefaultPolicy()
-	policy.MaxRunning = 1
-	w := newRunWorld(t, policy)
-	first := w.hold("words(\"first\")")
-	w.start(t, owner, "words(\"first\")")
-	<-w.index.started
-	for _, text := range []string{"words(\"b1\")", "words(\"b2\")"} {
-		if _, err := w.runs.Start.Execute(t.Context(), searchrundomain.Start{
-			Owner: owner, Vault: getTideVault(), Query: text, Priority: modelcall.PriorityBackground, IsBackground: true,
-		}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	interactive := w.start(t, owner, "words(\"person\")")
-	time.Sleep(10 * time.Millisecond)
-	close(first.release)
-	w.readFinalPage(t, owner, interactive)
-	for range 3 {
+	synctest.Test(t, func(t *testing.T) {
+		policy := searchrundomain.DefaultPolicy()
+		policy.MaxRunning = 1
+		w := newRunWorld(t, policy)
+		first := w.hold("words(\"first\")")
+		w.start(t, owner, "words(\"first\")")
 		<-w.index.started
-	}
-	if ran := w.index.getRan(); !slices.Equal(ran[:2], []string{"words(\"first\")", "words(\"person\")"}) {
-		t.Fatalf("order %v, want the interactive search second", ran)
-	}
+		for _, text := range []string{"words(\"b1\")", "words(\"b2\")"} {
+			if _, err := w.runs.Start.Execute(t.Context(), searchrundomain.Start{
+				Owner: owner, Vault: getTideVault(), Query: text, Priority: modelcall.PriorityBackground, IsBackground: true,
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		interactive := w.start(t, owner, "words(\"person\")")
+		synctest.Wait()
+		close(first.release)
+		w.readFinalPage(t, owner, interactive)
+		for range 3 {
+			<-w.index.started
+		}
+		if ran := w.index.getRan(); !slices.Equal(ran[:2], []string{"words(\"first\")", "words(\"person\")"}) {
+			t.Fatalf("order %v, want the interactive search second", ran)
+		}
+	})
 }
 
 func TestASearchForAPersonShowsATaskThatCancelsIt(t *testing.T) {

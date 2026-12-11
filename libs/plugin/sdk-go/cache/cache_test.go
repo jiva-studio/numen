@@ -238,14 +238,19 @@ func TestValuesSnapshot(t *testing.T) {
 
 func waitForCondition(t *testing.T, check func() bool) {
 	t.Helper()
-	const attempts = 600
-	for range attempts {
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(3 * time.Second)
+	for {
 		if check() {
 			return
 		}
-		time.Sleep(5 * time.Millisecond)
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatal("condition was not met before deadline")
+		}
 	}
-	t.Fatal("condition was not met before deadline")
 }
 
 func TestErrorHandlerReceivesDiskWriteError(t *testing.T) {
@@ -438,7 +443,11 @@ func TestCacheZeroValueTimeoutDiskCorruptAndAsyncInFlightEdgeCases(t *testing.T)
 
 	now := newFakeClock(time.Unix(5000, 0))
 	var nilLoadErrs atomic.Int32
-	memAsync := cache.New[string]("", cache.WithBackground(cache.Spawn), cache.WithTTL(time.Second), cache.WithClock(now), cache.WithErrorHandler(func(error) {
+	var spawned atomic.Int32
+	memAsync := cache.New[string]("", cache.WithBackground(func(fn func()) {
+		spawned.Add(1)
+		fn()
+	}), cache.WithTTL(time.Second), cache.WithClock(now), cache.WithErrorHandler(func(error) {
 		nilLoadErrs.Add(1)
 	}))
 	memAsync.Put("a", "stale-val")
@@ -446,9 +455,8 @@ func TestCacheZeroValueTimeoutDiskCorruptAndAsyncInFlightEdgeCases(t *testing.T)
 	if v, found, err := memAsync.Get(t.Context(), "a", nil); err != nil || !found || v != "stale-val" || memAsync.HasFailed("a") {
 		t.Fatalf("expected stale in-memory entry without disk or loader, got %q, found=%v, err=%v, failed=%v", v, found, err, memAsync.HasFailed("a"))
 	}
-	time.Sleep(10 * time.Millisecond)
-	if nilLoadErrs.Load() != 0 || memAsync.HasFailed("a") {
-		t.Fatalf("expected nil async loader not to run or fail, got errs=%d failed=%v", nilLoadErrs.Load(), memAsync.HasFailed("a"))
+	if spawned.Load() != 0 || nilLoadErrs.Load() != 0 || memAsync.HasFailed("a") {
+		t.Fatalf("expected nil async loader not to run or fail, got spawned=%d errs=%d failed=%v", spawned.Load(), nilLoadErrs.Load(), memAsync.HasFailed("a"))
 	}
 
 	corruptReadCache := cache.New[[]string]("models", cache.WithDir(dir))
@@ -620,16 +628,19 @@ func TestAnAsyncDiskEntryWithinItsTTLIsServedWithoutALoad(t *testing.T) {
 	before.Put("k", []string{"kept"})
 	now.Advance(30 * time.Minute)
 
-	after := cache.New[[]string]("models", cache.WithDir(dir), cache.WithTTL(time.Hour), cache.WithBackground(cache.Spawn), cache.WithClock(now))
+	var spawned atomic.Int32
+	after := cache.New[[]string]("models", cache.WithDir(dir), cache.WithTTL(time.Hour), cache.WithBackground(func(fn func()) {
+		spawned.Add(1)
+		fn()
+	}), cache.WithClock(now))
 	var calls atomic.Int32
 	got, found, err := after.Get(t.Context(), "k", func(context.Context) ([]string, error) {
 		calls.Add(1)
 		return []string{"new"}, nil
 	})
-	time.Sleep(20 * time.Millisecond)
 
-	if err != nil || !found || !slices.Equal(got, []string{"kept"}) || calls.Load() != 0 {
-		t.Errorf("Get() = %v, %v, %v (calls=%d), want the list from disk and no load", got, found, err, calls.Load())
+	if err != nil || !found || !slices.Equal(got, []string{"kept"}) || calls.Load() != 0 || spawned.Load() != 0 {
+		t.Errorf("Get() = %v, %v, %v (calls=%d spawned=%d), want the list from disk and no load", got, found, err, calls.Load(), spawned.Load())
 	}
 }
 

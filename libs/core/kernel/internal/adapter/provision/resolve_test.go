@@ -312,8 +312,15 @@ func TestRegistryResolveDoesNotWaitForARunningDownload(t *testing.T) {
 		_, err := registry.Provision(context.WithoutCancel(t.Context()), req, nil)
 		downloading <- err
 	}()
+	ticker := time.NewTicker(time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(5 * time.Second)
 	for !registry.flights.isRunning(req.GetIdentity()) {
-		time.Sleep(time.Millisecond)
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatal("the download did not start in time")
+		}
 	}
 	resolved := make(chan error, 1)
 

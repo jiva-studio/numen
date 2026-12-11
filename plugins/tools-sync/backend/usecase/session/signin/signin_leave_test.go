@@ -5,7 +5,7 @@ import (
 	"errors"
 	"sync/atomic"
 	"testing"
-	"time"
+	"testing/synctest"
 
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/signin"
@@ -44,46 +44,50 @@ func (s *countingServer) SignIn(context.Context, domain.Proof) (domain.Session, 
 
 func TestSignIn_AsksTheServerNothingOnceEveryCallerLeft(t *testing.T) {
 	t.Parallel()
-	asked := &countingServer{}
-	host := slowIdentity{asked: make(chan struct{}, 1), release: make(chan struct{})}
-	use := signin.NewSignIn(signin.Deps{Identity: host, Server: asked, Clock: wallClock{}, Chains: nil, Choice: nil})
-	ctx, leave := context.WithCancel(t.Context())
-	ended := make(chan error, 1)
-	go func() { _, err := use.Execute(ctx); ended <- err }()
-	<-host.asked
+	synctest.Test(t, func(t *testing.T) {
+		asked := &countingServer{}
+		host := slowIdentity{asked: make(chan struct{}, 1), release: make(chan struct{})}
+		use := signin.NewSignIn(signin.Deps{Identity: host, Server: asked, Clock: wallClock{}, Chains: nil, Choice: nil})
+		ctx, leave := context.WithCancel(t.Context())
+		ended := make(chan error, 1)
+		go func() { _, err := use.Execute(ctx); ended <- err }()
+		<-host.asked
 
-	leave()
-	if err := <-ended; !errors.Is(err, context.Canceled) {
-		t.Fatalf("Execute = %v, want context.Canceled", err)
-	}
-	close(host.release)
-	time.Sleep(100 * time.Millisecond)
+		leave()
+		if err := <-ended; !errors.Is(err, context.Canceled) {
+			t.Fatalf("Execute = %v, want context.Canceled", err)
+		}
+		close(host.release)
+		synctest.Wait()
 
-	if got := asked.challenges.Load(); got != 0 {
-		t.Errorf("the server was asked for %d challenges after every caller left, want none", got)
-	}
+		if got := asked.challenges.Load(); got != 0 {
+			t.Errorf("the server was asked for %d challenges after every caller left, want none", got)
+		}
+	})
 }
 
 func TestSignIn_GoesOnForTheCallerThatStillWaits(t *testing.T) {
 	t.Parallel()
-	asked := &server{}
-	host := slowIdentity{asked: make(chan struct{}, 1), release: make(chan struct{})}
-	use := signin.NewSignIn(signin.Deps{Identity: host, Server: asked, Clock: wallClock{}, Chains: nil, Choice: nil})
-	ctx, leave := context.WithCancel(t.Context())
-	left := make(chan error, 1)
-	go func() { _, err := use.Execute(ctx); left <- err }()
-	<-host.asked
-	stays := make(chan error, 1)
-	go func() { _, err := use.Execute(t.Context()); stays <- err }()
-	time.Sleep(50 * time.Millisecond)
+	synctest.Test(t, func(t *testing.T) {
+		asked := &server{}
+		host := slowIdentity{asked: make(chan struct{}, 1), release: make(chan struct{})}
+		use := signin.NewSignIn(signin.Deps{Identity: host, Server: asked, Clock: wallClock{}, Chains: nil, Choice: nil})
+		ctx, leave := context.WithCancel(t.Context())
+		left := make(chan error, 1)
+		go func() { _, err := use.Execute(ctx); left <- err }()
+		<-host.asked
+		stays := make(chan error, 1)
+		go func() { _, err := use.Execute(t.Context()); stays <- err }()
+		synctest.Wait()
 
-	leave()
-	if err := <-left; !errors.Is(err, context.Canceled) {
-		t.Errorf("the caller that left got %v, want context.Canceled", err)
-	}
-	close(host.release)
+		leave()
+		if err := <-left; !errors.Is(err, context.Canceled) {
+			t.Errorf("the caller that left got %v, want context.Canceled", err)
+		}
+		close(host.release)
 
-	if err := <-stays; err != nil {
-		t.Errorf("the caller that stayed got %v, want the session", err)
-	}
+		if err := <-stays; err != nil {
+			t.Errorf("the caller that stayed got %v, want the session", err)
+		}
+	})
 }

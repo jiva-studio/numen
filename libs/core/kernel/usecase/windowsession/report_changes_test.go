@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -143,13 +144,19 @@ func (l *listing) Execute(_ context.Context, _ domain.Vault, _ []string) error {
 
 func waitFor(t *testing.T, is func() bool) {
 	t.Helper()
-	for range 500 {
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(5 * time.Second)
+	for {
 		if is() {
 			return
 		}
-		time.Sleep(10 * time.Millisecond)
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatal("the condition never held")
+		}
 	}
-	t.Fatal("the condition never held")
 }
 
 func runPasses(t *testing.T) (passes *triggerPasses, passesRun func() int, changes chan<- struct{}) {
@@ -162,16 +169,20 @@ func runPasses(t *testing.T) (passes *triggerPasses, passesRun func() int, chang
 }
 
 func TestTheFirstPassRunsOverTheWholeVaultAndAnotherWaitsForARequest(t *testing.T) {
-	passes, passesRun, _ := runPasses(t)
+	synctest.Test(t, func(t *testing.T) {
+		passes, passesRun, _ := runPasses(t)
 
-	waitFor(t, func() bool { return passesRun() == 1 })
-	time.Sleep(20 * time.Millisecond)
-	if got := passesRun(); got != 1 {
-		t.Fatalf("%d passes ran with nothing asked for, want 1", got)
-	}
+		synctest.Wait()
+		if got := passesRun(); got != 1 {
+			t.Fatalf("%d passes ran with nothing asked for, want 1", got)
+		}
 
-	passes.requestPaths([]string{"links/a.md"})
-	waitFor(t, func() bool { return passesRun() == 2 })
+		passes.requestPaths([]string{"links/a.md"})
+		synctest.Wait()
+		if got := passesRun(); got != 2 {
+			t.Fatalf("%d passes ran after requesting paths, want 2", got)
+		}
+	})
 }
 
 func TestAChangeOfThePluginsAsksForAPassOverTheWholeVault(t *testing.T) {

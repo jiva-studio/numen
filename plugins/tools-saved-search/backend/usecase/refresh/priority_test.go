@@ -51,11 +51,14 @@ func waitForStart(t *testing.T, w *world, query string) {
 	t.Helper()
 	waiting, stopWaiting := context.WithTimeout(t.Context(), 5*time.Second)
 	defer stopWaiting()
+	ticker := time.NewTicker(time.Millisecond)
+	defer ticker.Stop()
 	for !slices.ContainsFunc(w.searches.ListStarted(), func(start host.SearchStart) bool { return start.Query == query }) {
-		if waiting.Err() != nil {
+		select {
+		case <-waiting.Done():
 			t.Fatalf("no search of %s started within 5 seconds", query)
+		case <-ticker.C:
 		}
-		time.Sleep(time.Millisecond)
 	}
 }
 

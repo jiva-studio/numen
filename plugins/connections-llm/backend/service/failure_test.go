@@ -165,11 +165,15 @@ func TestAFailureShowsNeitherTheKeyNorTheTextOfTheService(t *testing.T) {
 
 func waitForRequest(t *testing.T, fake *fakeopenai.Server) {
 	t.Helper()
-	for attempt := 0; len(fake.Requests()) == 0; attempt++ {
-		if attempt == 1000 {
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(5 * time.Second)
+	for len(fake.Requests()) == 0 {
+		select {
+		case <-ticker.C:
+		case <-deadline:
 			t.Fatal("the service received no request")
 		}
-		time.Sleep(5 * time.Millisecond)
 	}
 }
 

@@ -120,7 +120,6 @@ func TestQuit_WaitsForPageFlush(t *testing.T) {
 			}
 			// Page behavior: it writes the content only it holds, then reports
 			// the write.
-			time.Sleep(200 * time.Millisecond)
 			if _, err := f.client.WriteNote(t.Context(), connect.NewRequest(&v1.WriteNoteRequest{
 				Path: "Note.md",
 				Body: "typed and never saved\n",

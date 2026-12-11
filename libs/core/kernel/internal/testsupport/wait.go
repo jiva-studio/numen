@@ -18,11 +18,16 @@ func WaitFor(t *testing.T, condition func() bool) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), Patience)
 	defer cancel()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
 	for ctx.Err() == nil {
 		if condition() {
 			return
 		}
-		time.Sleep(10 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+		case <-ticker.C:
+		}
 	}
 	t.Fatal("it never came to be so")
 }

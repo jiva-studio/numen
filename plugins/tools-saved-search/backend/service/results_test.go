@@ -436,11 +436,14 @@ func TestUpdateSearchReplacedByANewerOneBeforeItsCheckEndsWritesNothingAndAnswer
 	}()
 	waiting, stopWaiting := context.WithTimeout(t.Context(), 5*time.Second)
 	defer stopWaiting()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
 	for f.getStartCount() == before {
-		if waiting.Err() != nil {
+		select {
+		case <-waiting.Done():
 			t.Fatal("the check of the first change did not start")
+		case <-ticker.C:
 		}
-		time.Sleep(10 * time.Millisecond)
 	}
 	if failure := f.call(t, api.MethodUpdateSearch, api.UpdateSearchRequest{Path: stormsPath, Query: brokenQuery}, &api.UpdateSearchResponse{}); failure.Code != "" {
 		t.Fatal(failure)

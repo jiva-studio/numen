@@ -31,14 +31,15 @@ func TestStopATemplateThatSpinsWithoutWriting(t *testing.T) {
 			if !errors.Is(err, engine.ErrTooSlow) {
 				t.Fatalf("error = %v", err)
 			}
-			for range 100 {
-				if runtime.NumGoroutine() <= before {
-					break
+			ticker := time.NewTicker(10 * time.Millisecond)
+			defer ticker.Stop()
+			deadline := time.After(time.Second)
+			for runtime.NumGoroutine() > before {
+				select {
+				case <-ticker.C:
+				case <-deadline:
+					t.Fatalf("goroutines = %d, before = %d", runtime.NumGoroutine(), before)
 				}
-				time.Sleep(10 * time.Millisecond)
-			}
-			if after := runtime.NumGoroutine(); after > before {
-				t.Errorf("goroutines = %d, before = %d", after, before)
 			}
 		})
 	}

@@ -16,7 +16,8 @@ import (
 func getRealClock() Clock { return testsupport.GetMachine() }
 
 func TestEventBusDebounceTyping(t *testing.T) {
-	bus := New(nil, getRealClock(), 50*time.Millisecond, 200*time.Millisecond, nil)
+	clk := testsupport.NewClock()
+	bus := New(nil, clk, 50*time.Millisecond, 200*time.Millisecond, nil)
 	defer func() {
 		if err := bus.Close(t.Context()); err != nil {
 			t.Error(err)
@@ -32,10 +33,10 @@ func TestEventBusDebounceTyping(t *testing.T) {
 
 	for range 10 {
 		bus.Publish("onTyping")
-		time.Sleep(5 * time.Millisecond)
+		clk.Advance(5 * time.Millisecond)
 	}
 
-	time.Sleep(100 * time.Millisecond)
+	clk.Advance(100 * time.Millisecond)
 
 	if got := count.Load(); got != 1 {
 		t.Fatalf("expected 1 debounced call, got %d", got)
@@ -43,7 +44,8 @@ func TestEventBusDebounceTyping(t *testing.T) {
 }
 
 func TestEventBusThrottle(t *testing.T) {
-	bus := New(nil, getRealClock(), 40*time.Millisecond, 100*time.Millisecond, nil)
+	clk := testsupport.NewClock()
+	bus := New(nil, clk, 40*time.Millisecond, 100*time.Millisecond, nil)
 	defer func() {
 		if err := bus.Close(t.Context()); err != nil {
 			t.Error(err)
@@ -51,23 +53,27 @@ func TestEventBusThrottle(t *testing.T) {
 	}()
 
 	var count atomic.Int32
+	delivered := make(chan struct{}, 10)
 	unsub := bus.Subscribe("onVaultModify", func(_ context.Context, _ string) error {
 		count.Add(1)
+		delivered <- struct{}{}
 		return nil
 	})
 	defer unsub()
 
-	start := getRealClock().Now()
-	for getRealClock().Now().Sub(start) < 250*time.Millisecond {
+	for range 25 {
 		bus.Publish("onVaultModify")
-		time.Sleep(10 * time.Millisecond)
+		clk.Advance(10 * time.Millisecond)
 	}
 
-	time.Sleep(80 * time.Millisecond)
+	clk.Advance(80 * time.Millisecond)
 
-	// In 250ms with 100ms throttle, we should receive at least 2 events
-	if got := count.Load(); got < 2 {
-		t.Fatalf("expected at least 2 throttled calls, got %d", got)
+	for range 2 {
+		select {
+		case <-delivered:
+		case <-time.After(2 * time.Second):
+			t.Fatalf("expected at least 2 throttled calls, got %d", count.Load())
+		}
 	}
 }
 

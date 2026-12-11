@@ -37,7 +37,7 @@ func TestLifetimeHelper(t *testing.T) {
 			t.Fatal(err)
 		}
 	case roleIdlePlugin:
-		time.Sleep(time.Minute)
+		<-t.Context().Done()
 	}
 }
 
@@ -54,7 +54,7 @@ func runLifetimeHost(t *testing.T, pluginRole string) {
 	if _, err := io.WriteString(os.Stdout, startedLine+"\n"); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(time.Minute)
+	<-t.Context().Done()
 	runtime.KeepAlive(input)
 }
 

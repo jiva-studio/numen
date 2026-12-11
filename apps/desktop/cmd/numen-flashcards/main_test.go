@@ -133,6 +133,9 @@ func TestTheVaultIndexerIsBoundToTheWindow(t *testing.T) {
 	install, target := makeConfigWithVaults(t)
 	api := openShell(t, install)
 
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(10 * time.Second)
 	for {
 		state, err := api.EnsureIndexed(t.Context(), target[0])
 		if err != nil {
@@ -144,7 +147,11 @@ func TestTheVaultIndexerIsBoundToTheWindow(t *testing.T) {
 		if state.Status == plugin.Indexed {
 			break
 		}
-		time.Sleep(5 * time.Millisecond)
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatalf("vault %q did not finish indexing, last state %+v", target[0], state)
+		}
 	}
 
 	moved, err := api.WatchIndexChanges(t.Context())

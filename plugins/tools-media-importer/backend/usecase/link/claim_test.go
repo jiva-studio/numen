@@ -554,12 +554,15 @@ func TestLinksCloseReadAndStoreScoping(t *testing.T) {
 
 	// Close cancels in-flight background work and waits for it.
 	started := make(chan struct{})
+	canceled := make(chan struct{})
+	release := make(chan struct{})
 	var waited atomic.Bool
 	sf.onText = func(runCtx context.Context) (fetch.Text, error) {
 		close(started)
 		select {
 		case <-runCtx.Done():
-			time.Sleep(15 * time.Millisecond)
+			close(canceled)
+			<-release
 			waited.Store(true)
 			return fetch.Text{}, runCtx.Err()
 		case <-time.After(500 * time.Millisecond):
@@ -568,7 +571,19 @@ func TestLinksCloseReadAndStoreScoping(t *testing.T) {
 	}
 	l.StartFetch(ctx, Link{Path: "notes/good.md", Address: "https://example.com/", Key: "k1"})
 	<-started
-	l.Close()
+	closed := make(chan struct{})
+	go func() {
+		l.Close()
+		close(closed)
+	}()
+	<-canceled
+	select {
+	case <-closed:
+		t.Fatal("Close returned before background fetch finished")
+	default:
+	}
+	close(release)
+	<-closed
 	if !waited.Load() {
 		t.Error("Close returned before background fetch finished")
 	}

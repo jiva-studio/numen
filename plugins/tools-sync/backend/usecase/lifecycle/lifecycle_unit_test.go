@@ -239,8 +239,15 @@ func TestLifecycle_ReportsALoopThatEndsWhileItIsToRun(t *testing.T) {
 	if err := life.Resume(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+	ticker := time.NewTicker(time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(5 * time.Second)
 	for len(got.getNames()) == 0 {
-		time.Sleep(time.Millisecond)
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatal("the failed loop was not reported in time")
+		}
 	}
 
 	if err := life.Close(); err == nil {
@@ -259,8 +266,15 @@ func TestLifecycle_ExecuteRunsTheLoopsUntilItsContextEnds(t *testing.T) {
 	ended := make(chan error, 1)
 
 	go func() { ended <- life.Execute(ctx) }()
+	ticker := time.NewTicker(time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(5 * time.Second)
 	for loop.countStarts() == 0 {
-		time.Sleep(time.Millisecond)
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatal("the loop never started")
+		}
 	}
 	stop()
 

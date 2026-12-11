@@ -7,7 +7,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -234,6 +233,8 @@ type failingQueue struct {
 	enqueueErr error
 	reportErr  error
 	started    chan struct{}
+	canceled   chan struct{}
+	release    chan struct{}
 	waitDone   *atomic.Bool
 }
 
@@ -241,7 +242,12 @@ func (f *failingQueue) EnqueueWork(ctx context.Context, w host.Work) (host.Turn,
 	if f.started != nil {
 		close(f.started)
 		<-ctx.Done()
-		time.Sleep(5 * time.Millisecond)
+		if f.canceled != nil {
+			close(f.canceled)
+		}
+		if f.release != nil {
+			<-f.release
+		}
 		f.waitDone.Store(true)
 		return nil, ctx.Err()
 	}
@@ -285,7 +291,9 @@ func TestWriterLifecycleAndFailures(t *testing.T) {
 	texts.SetStore(pluginID, files.Store())
 	var waitDone atomic.Bool
 	started := make(chan struct{})
-	queue := &failingQueue{Queue: hosttest.NewQueue(), started: started, waitDone: &waitDone}
+	canceled := make(chan struct{})
+	release := make(chan struct{})
+	queue := &failingQueue{Queue: hosttest.NewQueue(), started: started, canceled: canceled, release: release, waitDone: &waitDone}
 	srv := NewWriter(filesOf(files), textsOf(texts), storeOf(files), queue, noReport)
 
 	if err := srv.CreateText(t.Context(), Request{Path: "book.epub"}); err != nil {
@@ -296,7 +304,19 @@ func TestWriterLifecycleAndFailures(t *testing.T) {
 	if err := srv.CreateText(t.Context(), Request{Path: "book.epub"}); err != nil {
 		t.Fatal(err)
 	}
-	srv.Close()
+	closed := make(chan struct{})
+	go func() {
+		srv.Close()
+		close(closed)
+	}()
+	<-canceled
+	select {
+	case <-closed:
+		t.Fatal("Close returned before running task finished")
+	default:
+	}
+	close(release)
+	<-closed
 	if !waitDone.Load() {
 		t.Error("Close returned before running task finished")
 	}

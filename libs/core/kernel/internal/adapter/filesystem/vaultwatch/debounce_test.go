@@ -11,7 +11,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/rjeczalik/notify"
 )
 
@@ -56,7 +55,9 @@ func feed(t *testing.T, raw chan notify.EventInfo, root string, from, notes int)
 
 func waitForQueue(t *testing.T, q *queue, is func() bool) {
 	t.Helper()
-	deadline := testsupport.GetMachine().Now().Add(5 * time.Second)
+	ticker := time.NewTicker(time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(5 * time.Second)
 	for {
 		q.mu.Lock()
 		isDone := is()
@@ -64,10 +65,11 @@ func waitForQueue(t *testing.T, q *queue, is func() bool) {
 		if isDone {
 			return
 		}
-		if testsupport.GetMachine().Now().After(deadline) {
+		select {
+		case <-ticker.C:
+		case <-deadline:
 			t.Fatal("the burst never reached the queue")
 		}
-		time.Sleep(time.Millisecond)
 	}
 }
 

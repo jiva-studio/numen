@@ -63,15 +63,16 @@ func (c *Computer) subscribeEnding(t *testing.T, stack *Stack, plan string, peri
 	CompleteCheckout(t, stack, address, periodEnd)
 
 	deadline := GetNow().Add(subscribeTimeout)
-	for {
+	ticker := time.NewTicker(subscribePoll)
+	defer ticker.Stop()
+	for ; ; <-ticker.C {
 		got, err := client.GetSubscription(t.Context())
 		if err == nil && got.Phase == want && got.PlanID == plan {
 			return
 		}
-		if GetNow().After(deadline) {
+		if GetNow().After(deadline) || t.Context().Err() != nil {
 			t.Fatalf("the subscription to %s is not in the phase %v after %s: phase %v, error %v", plan, want, subscribeTimeout, got.Phase, err)
 		}
-		time.Sleep(subscribePoll)
 	}
 }
 
@@ -111,11 +112,12 @@ func completeCheckout(t *testing.T, control, checkout string, periodEnd time.Tim
 
 func createCheckout(t *testing.T, client *syncclient.SubscriptionClient, plan string) (string, error) {
 	t.Helper()
-	for deadline, action := GetNow().Add(subscribeTimeout), rand.Text(); ; {
+	ticker := time.NewTicker(subscribePoll)
+	defer ticker.Stop()
+	for deadline, action := GetNow().Add(subscribeTimeout), rand.Text(); ; <-ticker.C {
 		address, err := client.CreateCheckout(t.Context(), plan, action)
-		if !wiretest.IsResourceExhausted(err) || GetNow().After(deadline) {
+		if !wiretest.IsResourceExhausted(err) || GetNow().After(deadline) || t.Context().Err() != nil {
 			return address, err
 		}
-		time.Sleep(subscribePoll)
 	}
 }

@@ -138,11 +138,13 @@ func TestAKeyNeedsANameAndALiveContext(t *testing.T) {
 // the keychain has not answered.
 func TestACanceledContextEndsAStalledCall(t *testing.T) {
 	release := make(chan struct{})
+	exited := make(chan struct{})
 	ctx, cancel := context.WithCancel(t.Context())
 	baseline := runtime.NumGoroutine()
 	returned := make(chan error, 1)
 	go func() {
 		_, err := await(ctx, func() (string, error) {
+			defer close(exited)
 			<-release
 			return "", nil
 		})
@@ -153,13 +155,15 @@ func TestACanceledContextEndsAStalledCall(t *testing.T) {
 		t.Errorf("error = %v, want context.Canceled", err)
 	}
 	close(release)
-	for range 400 {
-		if runtime.NumGoroutine() <= baseline {
-			break
+	<-exited
+	ticker := time.NewTicker(time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(2 * time.Second)
+	for runtime.NumGoroutine() > baseline {
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatalf("%d goroutines after the stalled call answered, %d before it", runtime.NumGoroutine(), baseline)
 		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	if got := runtime.NumGoroutine(); got > baseline {
-		t.Errorf("%d goroutines after the stalled call answered, %d before it", got, baseline)
 	}
 }
