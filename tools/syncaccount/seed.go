@@ -200,7 +200,6 @@ func subscribe(ctx context.Context, client *http.Client, subscription *syncclien
 	}
 }
 
-// readCheckoutID returns the transaction of a payment page of the payment stand-in, /pay?_ptxn=<id>.
 func readCheckoutID(address string) (string, bool) {
 	parsed, err := url.Parse(address)
 	if err != nil || parsed.Path != "/pay" {
