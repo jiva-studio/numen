@@ -210,7 +210,7 @@ func TestResolveIndexPath(t *testing.T) {
 	}
 }
 
-func TestRunWritesPluginHostLogBesideIndexFlag(t *testing.T) {
+func TestRunWritesPluginHostLogNextToIndexFlag(t *testing.T) {
 	isolateConfigEnv(t)
 	t.Setenv("NUMEN_DEV", "")
 

@@ -86,7 +86,7 @@ func TestMakeServices_IgnoresWriteFailure(t *testing.T) {
 	services.Resources.ErrorHandler(errors.New("ignored"))
 }
 
-func TestMakeServicesWritesPluginHostLogBesideIndexPath(t *testing.T) {
+func TestMakeServicesWritesPluginHostLogNextToIndexPath(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
