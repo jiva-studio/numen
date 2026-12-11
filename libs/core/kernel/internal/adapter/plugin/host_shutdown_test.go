@@ -65,7 +65,8 @@ func TestAShutDownHostDoesNotStartPluginsAgain(t *testing.T) {
 }
 
 func TestClosingTheEventBusWaitsForDispatchesInFlight(t *testing.T) {
-	bus := eventbus.New(nil, testsupport.NewClock(), time.Millisecond, 10*time.Millisecond, nil)
+	clk := testsupport.NewClock()
+	bus := eventbus.New(nil, clk, time.Millisecond, 10*time.Millisecond, nil)
 	entered := make(chan struct{})
 	release := make(chan struct{})
 	bus.Subscribe("onSlow", func(_ context.Context, _ string) error {
@@ -75,6 +76,11 @@ func TestClosingTheEventBusWaitsForDispatchesInFlight(t *testing.T) {
 	})
 
 	bus.Publish("onSlow")
+	advanced := make(chan struct{})
+	go func() {
+		defer close(advanced)
+		clk.Advance(time.Millisecond)
+	}()
 	<-entered
 
 	closed := make(chan error, 1)
@@ -89,6 +95,7 @@ func TestClosingTheEventBusWaitsForDispatchesInFlight(t *testing.T) {
 	if err := <-closed; err != nil {
 		t.Fatalf("Close failed: %v", err)
 	}
+	<-advanced
 }
 
 func TestADisabledPluginIsStopped(t *testing.T) {

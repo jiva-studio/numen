@@ -17,11 +17,25 @@ type Handler func(ctx context.Context, event string) error
 // ErrorHandler receives asynchronous dispatch errors.
 type ErrorHandler func(err error)
 
+var errBusClosed = errors.New("event bus closed")
+
 type eventState struct {
-	cancel    func() bool
-	firstSeen time.Time
-	lastSeen  time.Time
-	event     string
+	cancel        func() bool
+	firstSeen     time.Time
+	lastSeen      time.Time
+	event         string
+	isDispatching bool
+}
+
+type pendingDelivery struct {
+	event    string
+	handlers []Handler
+	host     Trigger
+}
+
+type activeDispatch struct {
+	delivery pendingDelivery
+	finish   func()
 }
 
 type subscriber struct {
@@ -29,9 +43,10 @@ type subscriber struct {
 	handler Handler
 }
 
-// Clock gives the time the debounce and throttle windows are measured from.
+// Clock gives the time the debounce and throttle windows are measured from and schedules delayed dispatches.
 type Clock interface {
 	Now() time.Time
+	Schedule(d time.Duration, fn func()) func() bool
 }
 
 // Trigger delivers an event to the plugins that take it.
@@ -50,6 +65,8 @@ type Bus struct {
 	nextSubID        uint64
 	isClosed         bool
 	inFlight         sync.WaitGroup
+	nextDispatchID   uint64
+	cancels          map[uint64]context.CancelCauseFunc
 	clock            Clock
 	errorHandler     ErrorHandler
 }
@@ -73,6 +90,8 @@ func New(host Trigger, clock Clock, debounceDelay, throttleInterval time.Duratio
 		nextSubID:        0,
 		isClosed:         false,
 		inFlight:         sync.WaitGroup{},
+		nextDispatchID:   0,
+		cancels:          make(map[uint64]context.CancelCauseFunc),
 		clock:            clock,
 		errorHandler:     report,
 	}
@@ -83,8 +102,7 @@ func (b *Bus) getNow() time.Time {
 }
 
 func (b *Bus) scheduleDelay(d time.Duration, f func()) func() bool {
-	t := time.AfterFunc(d, f)
-	return t.Stop
+	return b.clock.Schedule(d, f)
 }
 
 func getDebounceKey(event string) string {
@@ -109,10 +127,11 @@ func (b *Bus) Publish(event string) {
 	state, exists := b.pending[key]
 	if !exists {
 		state = &eventState{
-			cancel:    nil,
-			firstSeen: now,
-			lastSeen:  now,
-			event:     event,
+			cancel:        nil,
+			firstSeen:     now,
+			lastSeen:      now,
+			event:         event,
+			isDispatching: false,
 		}
 		state.cancel = b.scheduleDelay(b.debounceDelay, func() {
 			b.dispatchAsyncKey(key)
@@ -123,6 +142,9 @@ func (b *Bus) Publish(event string) {
 
 	state.event = event
 	state.lastSeen = now
+	if state.isDispatching {
+		return
+	}
 
 	elapsed := now.Sub(state.firstSeen)
 	if elapsed >= b.throttleInterval {
@@ -130,6 +152,7 @@ func (b *Bus) Publish(event string) {
 			state.cancel()
 			state.cancel = nil
 		}
+		state.isDispatching = true
 		go b.dispatchAsyncKey(key)
 		return
 	}
@@ -192,7 +215,7 @@ func (b *Bus) Flush(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// Close stops all pending timers and flushes queued events.
+// Close stops all pending timers, cancels in-flight async dispatches, and flushes queued events.
 func (b *Bus) Close(ctx context.Context) error {
 	b.mu.Lock()
 	if b.isClosed {
@@ -200,7 +223,15 @@ func (b *Bus) Close(ctx context.Context) error {
 		return nil
 	}
 	b.isClosed = true
+	cancels := make([]context.CancelCauseFunc, 0, len(b.cancels))
+	for _, cancel := range b.cancels {
+		cancels = append(cancels, cancel)
+	}
 	b.mu.Unlock()
+
+	for _, cancel := range cancels {
+		cancel(errBusClosed)
+	}
 
 	flushErr := b.Flush(ctx)
 
@@ -217,22 +248,40 @@ func (b *Bus) Close(ctx context.Context) error {
 	}
 }
 
-func (b *Bus) beginDispatch() bool {
+func (b *Bus) beginDispatch(key string) (context.Context, activeDispatch, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.isClosed {
-		return false
+		return nil, activeDispatch{}, false
 	}
+	delivery, ok := b.takePendingLocked(key)
+	if !ok {
+		return nil, activeDispatch{}, false
+	}
+	ctx, cancel := context.WithCancelCause(context.Background())
+	b.nextDispatchID++
+	id := b.nextDispatchID
+	b.cancels[id] = cancel
 	b.inFlight.Add(1)
-	return true
+	finish := func() {
+		b.mu.Lock()
+		delete(b.cancels, id)
+		b.mu.Unlock()
+		cancel(nil)
+		b.inFlight.Done()
+	}
+	return ctx, activeDispatch{delivery: delivery, finish: finish}, true
 }
 
 func (b *Bus) dispatchAsyncKey(key string) {
-	if !b.beginDispatch() {
+	ctx, dispatch, ok := b.beginDispatch(key)
+	if !ok {
 		return
 	}
-	defer b.inFlight.Done()
-	if err := b.flushKey(context.Background(), key); err != nil {
+	defer dispatch.finish()
+	if err := deliver(ctx, dispatch.delivery, func(err error) error {
+		return filterShutdownError(ctx, err)
+	}); err != nil {
 		b.reportError(err)
 	}
 }
@@ -245,10 +294,18 @@ func (b *Bus) reportError(err error) {
 
 func (b *Bus) flushKey(ctx context.Context, key string) error {
 	b.mu.Lock()
+	delivery, ok := b.takePendingLocked(key)
+	b.mu.Unlock()
+	if !ok {
+		return nil
+	}
+	return deliver(ctx, delivery, nil)
+}
+
+func (b *Bus) takePendingLocked(key string) (pendingDelivery, bool) {
 	state, exists := b.pending[key]
 	if !exists {
-		b.mu.Unlock()
-		return nil
+		return pendingDelivery{}, false
 	}
 	if state.cancel != nil {
 		state.cancel()
@@ -256,24 +313,71 @@ func (b *Bus) flushKey(ctx context.Context, key string) error {
 	}
 	event := state.event
 	delete(b.pending, key)
+	return pendingDelivery{
+		event:    event,
+		handlers: b.findMatchingHandlers(event),
+		host:     b.host,
+	}, true
+}
 
-	handlers := b.findMatchingHandlers(event)
-	host := b.host
-	b.mu.Unlock()
-
+func deliver(ctx context.Context, delivery pendingDelivery, mapErr func(error) error) error {
 	var errs []error
-	for _, h := range handlers {
-		if err := h(ctx, event); err != nil {
+	for _, h := range delivery.handlers {
+		if ctx.Err() != nil {
+			return errors.Join(errs...)
+		}
+		err := h(ctx, delivery.event)
+		if mapErr != nil {
+			err = mapErr(err)
+		}
+		if err != nil {
 			errs = append(errs, err)
 		}
 	}
 
-	if host != nil {
-		if _, err := host.TriggerEvent(plugindomain.WithBackground(ctx, plugindomain.WhoEvents), event); err != nil {
+	if delivery.host != nil && ctx.Err() == nil {
+		_, err := delivery.host.TriggerEvent(plugindomain.WithBackground(ctx, plugindomain.WhoEvents), delivery.event)
+		if mapErr != nil {
+			err = mapErr(err)
+		}
+		if err != nil {
 			errs = append(errs, err)
 		}
 	}
 	return errors.Join(errs...)
+}
+
+type joinedError interface {
+	Unwrap() []error
+}
+
+func isShutdownCancel(err error) bool {
+	return errors.Is(err, context.Canceled) || errors.Is(err, errBusClosed)
+}
+
+func filterShutdownError(ctx context.Context, err error) error {
+	if err == nil || !errors.Is(context.Cause(ctx), errBusClosed) {
+		return err
+	}
+	if joined, ok := err.(joinedError); ok {
+		var remaining []error
+		for _, one := range joined.Unwrap() {
+			if filtered := filterShutdownError(ctx, one); filtered != nil {
+				remaining = append(remaining, filtered)
+			}
+		}
+		return errors.Join(remaining...)
+	}
+	if wrapped := errors.Unwrap(err); wrapped != nil {
+		if !isShutdownCancel(wrapped) {
+			return err
+		}
+		return filterShutdownError(ctx, wrapped)
+	}
+	if isShutdownCancel(err) {
+		return nil
+	}
+	return err
 }
 
 func (b *Bus) findMatchingHandlers(event string) []Handler {

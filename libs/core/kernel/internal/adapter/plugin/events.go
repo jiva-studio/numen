@@ -17,7 +17,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/eventbus"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 )
 
 // pluginViews reads the set of plugins.
@@ -48,7 +47,7 @@ type EventsDeps struct {
 	Mode         safeModeReader
 	Supervisors  *supervision.Supervisors
 	Activation   pluginActivator
-	Clock        machineport.Clock
+	Clock        eventbus.Clock
 	Report       func(error)
 	Requirements *Requirements
 	Log          *supervision.OutputLog
