@@ -99,15 +99,20 @@ func TestAVaultInsideAnotherIsRefused(t *testing.T) {
 	t.Parallel()
 	add, _ := newAdd(t)
 	outer := folder(t, "outer")
-	if _, err := add.Execute(outer, ""); err != nil {
+	if _, err := add.Execute(outer, "Rivers"); err != nil {
 		t.Fatal(err)
 	}
 	inner := filepath.Join(outer, "projects", "inner")
 	if err := os.MkdirAll(inner, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := add.Execute(inner, ""); !errors.Is(err, domain.ErrOverlaps) {
-		t.Errorf("a folder inside a vault was answered %v", err)
+	_, err := add.Execute(inner, "")
+	if !errors.Is(err, domain.ErrOverlaps) {
+		t.Fatalf("a folder inside a vault was answered %v", err)
+	}
+	named := vaultreader.Identity{}.GetName(inner)
+	if want := named + " is inside the vault Rivers; a vault cannot be inside another vault"; err.Error() != want {
+		t.Errorf("a folder inside a vault returned %q, want %q", err.Error(), want)
 	}
 	if _, carriesOne, err := (vaultreader.Identity{}).GetVaultID(inner); err != nil || carriesOne {
 		t.Errorf("the rejected folder was given an identity: %v %v", carriesOne, err)
@@ -122,11 +127,16 @@ func TestAVaultContainingAnotherIsRefused(t *testing.T) {
 	if err := os.MkdirAll(inner, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := add.Execute(inner, ""); err != nil {
+	if _, err := add.Execute(inner, "Deltas"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := add.Execute(outer, ""); !errors.Is(err, domain.ErrOverlaps) {
-		t.Errorf("a folder holding a vault was answered %v", err)
+	_, err := add.Execute(outer, "")
+	if !errors.Is(err, domain.ErrOverlaps) {
+		t.Fatalf("a folder holding a vault was answered %v", err)
+	}
+	named := vaultreader.Identity{}.GetName(outer)
+	if want := named + " contains the vault Deltas; a vault cannot contain another vault"; err.Error() != want {
+		t.Errorf("a folder containing a vault returned %q, want %q", err.Error(), want)
 	}
 }
 
@@ -356,52 +366,6 @@ func TestAnOldLocationThatIsNotThisVaultAnyMoreIsAMove(t *testing.T) {
 				t.Errorf("got %+v, want the vault at %s", v, moved)
 			}
 		})
-	}
-}
-
-func TestAddOfFolderInsideVaultReturnsOnlyOverlapText(t *testing.T) {
-	t.Parallel()
-	add, _ := newAdd(t)
-	outer := folder(t, "outer")
-	if _, err := add.Execute(outer, "Rivers"); err != nil {
-		t.Fatal(err)
-	}
-	inner := filepath.Join(outer, "deltas")
-	if err := os.MkdirAll(inner, 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	_, err := add.Execute(inner, "")
-
-	if !errors.Is(err, domain.ErrOverlaps) {
-		t.Fatalf("a folder inside a vault returned %v, want ErrOverlaps", err)
-	}
-	named := vaultreader.Identity{}.GetName(inner)
-	if want := named + " is inside the vault Rivers; a vault cannot be inside another vault"; err.Error() != want {
-		t.Errorf("a folder inside a vault returned %q, want %q", err.Error(), want)
-	}
-}
-
-func TestAddOfFolderContainingVaultReturnsOnlyOverlapText(t *testing.T) {
-	t.Parallel()
-	add, _ := newAdd(t)
-	outer := folder(t, "outer")
-	inner := filepath.Join(outer, "deltas")
-	if err := os.MkdirAll(inner, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := add.Execute(inner, "Deltas"); err != nil {
-		t.Fatal(err)
-	}
-
-	_, err := add.Execute(outer, "")
-
-	if !errors.Is(err, domain.ErrOverlaps) {
-		t.Fatalf("a folder containing a vault returned %v, want ErrOverlaps", err)
-	}
-	named := vaultreader.Identity{}.GetName(outer)
-	if want := named + " contains the vault Deltas; a vault cannot contain another vault"; err.Error() != want {
-		t.Errorf("a folder containing a vault returned %q, want %q", err.Error(), want)
 	}
 }
 

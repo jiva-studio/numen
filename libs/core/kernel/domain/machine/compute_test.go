@@ -120,11 +120,13 @@ func TestResolveCompute_TreatsAnUnreportedMachineAsOneCPU(t *testing.T) {
 }
 
 func TestResolveCompute_UnknownProfileFallsBackToBalanced(t *testing.T) {
+	hw := getMachines()[0].hw
+	want := machine.ResolveCompute(machine.ProfileBalanced, hw)
 	for _, profile := range []string{"turbo", "custom"} {
-		res := machine.ResolveCompute(profile, getMachines()[0].hw)
+		res := machine.ResolveCompute(profile, hw)
 
-		if res.Profile != machine.ProfileBalanced {
-			t.Errorf("%q resolved to %q, want balanced", profile, res.Profile)
+		if res != want {
+			t.Errorf("%q resolved to %+v, want %+v", profile, res, want)
 		}
 	}
 }

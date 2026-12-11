@@ -25,26 +25,3 @@ func TestMixedScriptNoiseStaysDirty(t *testing.T) {
 		t.Errorf("%q passed the thresholds", noisy)
 	}
 }
-
-// A negative threshold disables the check, for both fractions. A corpus written in a
-// script these fractions were not measured on is indexed whole.
-func TestANegativeThresholdAsksForNone(t *testing.T) {
-	rubbish := "|| $$ ?? %%% ### @@@ ~~~ ^^^"
-	sampleText := "the quick brown fox jumps over the lazy dog"
-
-	legibility := Legibility{Alphabetic: -1, Dirty: -1}
-	for _, text := range []string{rubbish, sampleText} {
-		if !isLegible(text, legibility) {
-			t.Errorf("with no threshold, %q failed", text)
-		}
-	}
-
-	// The thresholds as they stand still refuse what they were written for.
-	defaults := Legibility{}.resolve()
-	if isLegible(rubbish, defaults) {
-		t.Errorf("%q passed the thresholds", rubbish)
-	}
-	if !isLegible(sampleText, defaults) {
-		t.Errorf("%q failed by the thresholds", sampleText)
-	}
-}

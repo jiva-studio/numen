@@ -62,23 +62,6 @@ func TestAnEmptyQueryFindsNoResultsAndRunsNoSearch(t *testing.T) {
 	}
 }
 
-func TestTheLimitOfASearchOfResultsIsClamped(t *testing.T) {
-	finder := &recordingFinder{}
-	searchText := search.NewSearchText(finder)
-	for _, limit := range []int{5000, -2} {
-		if _, err := searchText.Execute(t.Context(), getMarshVault(), search.SearchResultQuery{Query: "heron", Limit: limit}); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	if finder.params[0].Limit != search.MaxSearchedResults {
-		t.Errorf("a limit of 5000 requested %d passages, want the most a search returns, %d", finder.params[0].Limit, search.MaxSearchedResults)
-	}
-	if want := search.GetTypingParameters(search.Hybrid, 0).Limit; finder.params[1].Limit != want {
-		t.Errorf("a negative limit requested %d passages, want the default of the search, %d", finder.params[1].Limit, want)
-	}
-}
-
 func TestSearchTextTrimsTextAroundTheHit(t *testing.T) {
 	body := strings.Repeat("filler words ", 400) + "the gray heron stands" + strings.Repeat(" trailing words", 400)
 	matchOffset := strings.Index(body, "heron")

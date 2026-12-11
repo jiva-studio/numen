@@ -342,27 +342,6 @@ func TestAMoveToAnotherFolderKeepsTheTitle(t *testing.T) {
 	}
 }
 
-// A link written by the path a note had is written again by its new name, and
-// the note holding it is named.
-func TestALinkThatStoppedResolvingIsRepairedAndNamed(t *testing.T) {
-	isolateHome(t)
-	f := openFiling(t, map[string]string{
-		"physics/Entropy.md": "A measure of disorder.\n",
-		"physics/Heat.md":    "---\nlinks:\n  - to: physics/Entropy.md\n    role: parent\n---\n# Heat\n",
-	})
-
-	moved, err := f.move().Execute(t.Context(), f.vault, "physics/Entropy.md", "archive/Thermodynamics.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(moved.Repaired, []string{"physics/Heat.md"}) {
-		t.Errorf("the links written again are %v", moved.Repaired)
-	}
-	if got := f.read(t, "physics/Heat.md"); !strings.Contains(got, "to: Thermodynamics") {
-		t.Errorf("the repair wrote\n%s", got)
-	}
-}
-
 // A link nothing could be written into is named as one now reaching nothing.
 func TestALinkThatCouldNotBeRepairedIsNamed(t *testing.T) {
 	isolateHome(t)

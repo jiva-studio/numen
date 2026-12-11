@@ -19,10 +19,3 @@ func TestTheProfileIsResolvedOnTheMachineRead(t *testing.T) {
 		t.Errorf("resolved %+v", got)
 	}
 }
-
-func TestAProfileThatIsNoPresetResolvesAsBalanced(t *testing.T) {
-	got := settingsusecase.NewResolveCompute(machineOf{LogicalCPUs: 4, PhysicalCPUs: 4, PerformanceCPUs: 4}).Execute("turbo")
-	if got.Profile != machine.ProfileBalanced || got.CoreBudget != 2 {
-		t.Errorf("resolved %+v", got)
-	}
-}
