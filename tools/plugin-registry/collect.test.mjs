@@ -1135,3 +1135,16 @@ test('an absolute link, an anchor, code and a link above the repository stay as 
   assert.equal(resolveReadmeLinks(readme, TODOS), readme)
   assert.equal(resolveReadmeLinks(null, TODOS), null)
 })
+
+test('an image of a reference definition loads the raw file while a link of the same definition opens it', () => {
+  const readme = '![preview][shot] ![shot][] ![Shot] [see the preview][shot]\n\n[shot]: screenshots/preview.png "Preview"'
+  assert.equal(
+    resolveReadmeLinks(readme, TODOS),
+    '![preview](https://github.com/jiva-studio/numen/raw/main/plugins/todos/screenshots/preview.png "Preview") ![shot](https://github.com/jiva-studio/numen/raw/main/plugins/todos/screenshots/preview.png "Preview") ![Shot](https://github.com/jiva-studio/numen/raw/main/plugins/todos/screenshots/preview.png "Preview") [see the preview][shot]\n\n[shot]: https://github.com/jiva-studio/numen/blob/main/plugins/todos/screenshots/preview.png "Preview"',
+  )
+})
+
+test('an image of an absolute or missing reference definition stays as written', () => {
+  const readme = '![logo][logo] ![lost][nowhere]\n\n[logo]: https://numen.md/logo.png'
+  assert.equal(resolveReadmeLinks(readme, TODOS), readme)
+})
