@@ -213,7 +213,8 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	backend := NewBackend(deps).WithDeletions(s.removals, wired.Deletions.NewResolveDeletions()).WithTransfers(s.links, s.links).WithAccountData(accountDeps)
 	backend.Downloads = downloadwire.New(downloadUses.Fetch, downloadUses.Drop, downloadUses.List, downloadUses.Progress)
 	chain, chooseAndAdopt := assembly.NewChain(chaincourier.Deps{Identity: p.identity, Core: p.client, Chain: c.account, Health: p.reports, Clock: p.clock, Sightings: s.account,
-		Endorse: endorse.NewEndorse(deps.Keys.NewEndorseDeps(deps.Shares.NewReadShares())), Boundaries: deps.Keys.NewReadBoundaries(), Choose: choose}, jitter.NewSystem(), signIn.GetSignIns(), chainWake.WatchChain())
+		Endorse: endorse.NewEndorse(deps.Keys.NewEndorseDeps(deps.Shares.NewReadShares())), Boundaries: deps.Keys.NewReadBoundaries(), Choose: choose},
+		jitter.NewSystem(), signIn.GetSignIns(), chainWake.WatchChain())
 	backend.Vaults.SetChooser(chooseAndAdopt)
 	backend.Vaults.SetWaker(r.wakes)
 	flows := map[string]func(context.Context) error{"link": p.newLinkCourier(address, choose).Execute}

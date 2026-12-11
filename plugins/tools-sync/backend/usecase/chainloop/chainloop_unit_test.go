@@ -328,7 +328,10 @@ func TestLoop_AdoptsAgainAtTheNextRoundAfterAFailedAdopt(t *testing.T) {
 	}}
 	clock := &fakeClock{stopAt: 5}
 
-	if err := NewLoop(Deps{Publish: &fakeCourier{}, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}}).Execute(t.Context()); !errors.Is(err, errFakeWaitStop) {
+	err := NewLoop(Deps{
+		Publish: &fakeCourier{}, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{},
+	}).Execute(t.Context())
+	if !errors.Is(err, errFakeWaitStop) {
 		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
 	}
 
@@ -390,15 +393,15 @@ func TestLoop_WaitsAtLeastRetryAfterFromPublishOrAdopt(t *testing.T) {
 	publish := &fakeCourier{failOn: func(call int) error {
 		switch call {
 		case 1:
-			return session.RateLimitedError{RetryAfter: 45 * time.Second, Cause: errFakePublish}
-		case 2:
 			return nil
+		case 2:
+			return session.RateLimitedError{RetryAfter: 45 * time.Second, Cause: errFakePublish}
 		default:
 			return session.RateLimitedError{RetryAfter: 100 * time.Millisecond, Cause: errFakePublish}
 		}
 	}}
 	adopt := &fakeCourier{failOn: func(call int) error {
-		if call == 2 {
+		if call == 1 {
 			return session.RateLimitedError{RetryAfter: 2 * time.Minute, Cause: errFakeAdopt}
 		}
 		return nil
@@ -410,7 +413,7 @@ func TestLoop_WaitsAtLeastRetryAfterFromPublishOrAdopt(t *testing.T) {
 	if !errors.Is(err, errFakeWaitStop) {
 		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
 	}
-	want := []time.Duration{45 * time.Second, 2 * time.Minute, 4 * time.Second}
+	want := []time.Duration{2 * time.Minute, 45 * time.Second, 4 * time.Second}
 	if !slices.Equal(clock.waits, want) {
 		t.Errorf("waits = %v, want %v", clock.waits, want)
 	}

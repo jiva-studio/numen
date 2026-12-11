@@ -39,5 +39,5 @@ func (c *Computer) StartPush(t *testing.T, interval time.Duration) {
 // NewWakes returns the wakes of a sync loop of the computer, as the plugin keeps them.
 func (c *Computer) NewWakes() *loops.Wakes { return loops.NewWakes(c.Clock) }
 
-// GetSignIns returns the sign-in counter of the computer.
+// GetSignIns returns the counter that increments each time this computer signs in to the server.
 func (c *Computer) GetSignIns() ports.SignIns { return c.signIns }

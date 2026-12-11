@@ -75,20 +75,19 @@ func (u *Loop) Execute(ctx context.Context) error {
 			wait = publishInterval
 			continue
 		}
-		isFailed := published != nil || adopted != nil
-		delay := publishInterval
-		if isFailed {
-			delay = max(u.pickWait(wait), getRetryAfter(published), getRetryAfter(adopted))
-		} else {
-			wait = publishInterval
-		}
+		delay, nextWait := u.planNextWait(wait, published, adopted)
 		if err := u.wait(ctx, delay); err != nil {
 			return errors.Join(err, published, adopted)
 		}
-		if isFailed {
-			wait = min(2*wait, longestRetryWait)
-		}
+		wait = nextWait
 	}
+}
+
+func (u *Loop) planNextWait(wait time.Duration, published, adopted error) (delay, nextWait time.Duration) {
+	if published == nil && adopted == nil {
+		return publishInterval, publishInterval
+	}
+	return max(u.pickWait(wait), getRetryAfter(published), getRetryAfter(adopted)), min(2*wait, longestRetryWait)
 }
 
 func (u *Loop) countOwnSignIn(published, adopted error, seen uint64) uint64 {
