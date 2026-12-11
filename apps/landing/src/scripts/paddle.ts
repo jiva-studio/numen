@@ -6,11 +6,6 @@ const PADDLE_JS = 'https://cdn.paddle.com/paddle/v2/paddle.js'
 
 export type PaddleEnvironment = 'sandbox' | 'production'
 
-interface PricePreviewLine {
-  price: { id: string }
-  formattedTotals: { total: string }
-}
-
 /** How the overlay checkout looks: one page, in the theme of the site. */
 interface CheckoutLook {
   variant: 'one-page'
@@ -21,9 +16,6 @@ interface CheckoutLook {
 export interface Paddle {
   Environment: { set(environment: 'sandbox'): void }
   Initialize(options: { token: string; checkout?: { settings: CheckoutLook } }): void
-  PricePreview(request: {
-    items: { priceId: string; quantity: number }[]
-  }): Promise<{ data: { details: { lineItems: PricePreviewLine[] } } }>
   Checkout: { open(options: { transactionId: string; settings: { successUrl: string } }): void }
 }
 
@@ -51,19 +43,6 @@ export function loadPaddle(
     })
     document.head.append(script)
   })
-}
-
-/** Returns Paddle's formatted total of each price, by price id. */
-export async function getFormattedTotals(
-  paddle: Paddle,
-  priceIds: string[],
-): Promise<Map<string, string>> {
-  const preview = await paddle.PricePreview({
-    items: priceIds.map((priceId) => ({ priceId, quantity: 1 })),
-  })
-  return new Map(
-    preview.data.details.lineItems.map((line) => [line.price.id, line.formattedTotals.total]),
-  )
 }
 
 function getCheckoutLook(): CheckoutLook {
