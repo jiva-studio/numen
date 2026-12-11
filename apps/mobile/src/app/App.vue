@@ -1,16 +1,31 @@
 <script setup lang="ts">
-/** The application: one page, showing the vault the core opened and the files of its whole tree. */
+/** The application: starts the core once and hands its clients to the vault and file tree pages. */
 import { IonApp } from '@ionic/vue'
+import { useAppStart } from '@/features/app-start'
 import { FileTreePage } from '@/pages/file-tree'
 import { NoteSheet } from '@/pages/note-sheet'
 import { VaultPage } from '@/pages/vault'
+import { startMobileApp } from './startMobileApp'
+
+/* --------------------------------- State ---------------------------------- */
+const {
+  value: services,
+  errorMessage: startError,
+  isStarting,
+  clearError: clearStartError,
+} = useAppStart(startMobileApp)
 </script>
 
 <template>
   <IonApp>
-    <VaultPage>
+    <VaultPage
+      :notes="services?.notes ?? null"
+      :is-starting="isStarting"
+      :start-error="startError"
+      @clear-start-error="clearStartError"
+    >
       <template #tree="{ open }">
-        <FileTreePage @open="open" />
+        <FileTreePage v-if="services" :files="services.files" @open="open" />
       </template>
       <template #note="{ path, editor, close }">
         <NoteSheet

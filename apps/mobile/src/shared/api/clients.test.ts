@@ -1,9 +1,9 @@
 /**
- * Where the phone connects to the core: the plugin that starts it, and the
- * address each client uses.
+ * Where the phone connects to the core: the plugin that starts it, and the address each client
+ * uses.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { startCore } from './start'
+import { createMobileClients, startCore } from './clients'
 
 const PORT = 41234
 
@@ -22,26 +22,29 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('reaching the core', () => {
-  it('starts the core via the NumenCore plugin and requests each service on loopback at its port', async () => {
+describe('startCore and createMobileClients', () => {
+  it('starts NumenCore and binds vault, note, and file clients to its loopback port with bearer auth', async () => {
     const request: string[] = []
     const authorized: (string | null)[] = []
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       request.push(input instanceof Request ? input.url : String(input))
       authorized.push(new Headers(init?.headers).get('Authorization'))
-      throw new Error('speech recognition failed: no speech detected')
+      throw new Error('stubbed transport error')
     })
 
-    const core = await startCore()
-    expect(core.port).toBe(PORT)
-    expect(core.dir).toBe('/data/vault')
+    const { port, dir, transport } = await startCore()
+    const clients = createMobileClients(transport)
+    expect(port).toBe(PORT)
+    expect(dir).toBe('/data/vault')
 
-    await expect(core.getVaultState()).rejects.toThrow()
-    await expect(core.getOpeningPath()).rejects.toThrow()
+    await expect(clients.vault.getVaultState({})).rejects.toThrow()
+    await expect(clients.notes.getOpeningNote({})).rejects.toThrow()
+    await expect(clients.files.listFiles({})).rejects.toThrow()
     expect(request).toEqual([
       `http://127.0.0.1:${PORT}/numen.v1.VaultService/GetVaultState`,
       `http://127.0.0.1:${PORT}/numen.v1.NoteService/GetOpeningNote`,
+      `http://127.0.0.1:${PORT}/numen.v1.FileService/ListFiles`,
     ])
-    expect(authorized).toEqual(['Bearer t0ken', 'Bearer t0ken'])
+    expect(authorized).toEqual(['Bearer t0ken', 'Bearer t0ken', 'Bearer t0ken'])
   })
 })

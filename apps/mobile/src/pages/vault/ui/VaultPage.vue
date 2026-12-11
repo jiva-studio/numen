@@ -2,35 +2,69 @@
 /**
  * The vault the core opened, and the note it opens on.
  *
- * The page starts the core and opens the vault's opening note. Closing the note
- * leaves a row naming it, and tapping the row opens it again. A vault the core
- * has no opening note for shows no row. The `note` slot draws the note and receives
- * the path, the editor that reads and writes it, and the way back from it: `close`. The `tree`
- * slot draws the files of the vault and receives `open`, which opens the note at a path.
+ * Opens the vault's opening note once the note client is ready. Closing the note leaves a row
+ * naming it, and tapping the row opens it again. A vault with no opening note shows no row.
+ * The `note` slot draws the note with its path, editor and `close` handler. The `tree` slot
+ * draws the files of the vault with `open`, which opens the note at a path.
  */
+import { computed } from 'vue'
 import { IonContent, IonItem, IonList, IonPage, IonProgressBar, IonToast } from '@ionic/vue'
+import type { NoteApi } from '@/entities/note'
 import { useVault } from '../model/useVault'
 
-const { core, errorMessage, openingPath, editingPath, editor } = useVault()
+/* --------------------------------- Props ---------------------------------- */
+const props = withDefaults(
+  defineProps<{
+    notes: NoteApi | null
+    isStarting?: boolean
+    startError?: string
+  }>(),
+  {
+    isStarting: false,
+    startError: '',
+  },
+)
+
+/* --------------------------------- Events --------------------------------- */
+const emit = defineEmits<{ 'clear-start-error': [] }>()
+
+/* --------------------------------- State ---------------------------------- */
+const ERROR_TOAST_DURATION_MS = 6000
+const { errorMessage, openingPath, editingPath, editor } = useVault(() => props.notes)
+const displayedError = computed(() => props.startError || errorMessage.value)
+
+/* -------------------------------- Handlers -------------------------------- */
+function onOpenNote(path: string): void {
+  editingPath.value = path
+}
+
+function onCloseNote(): void {
+  editingPath.value = null
+}
+
+function onDismissError(): void {
+  errorMessage.value = ''
+  emit('clear-start-error')
+}
 </script>
 
 <template>
   <IonPage>
     <IonContent fullscreen>
-      <IonProgressBar v-if="!core && !errorMessage" type="indeterminate" />
-      <IonList v-if="core && openingPath">
-        <IonItem button data-testid="note" @click="editingPath = openingPath">
+      <IonProgressBar v-if="isStarting" type="indeterminate" />
+      <IonList v-if="notes && openingPath">
+        <IonItem button data-testid="note" @click="onOpenNote(openingPath)">
           {{ openingPath }}
         </IonItem>
       </IonList>
-      <slot v-if="core" name="tree" :open="(path: string) => (editingPath = path)" />
+      <slot v-if="notes" name="tree" :open="onOpenNote" />
       <IonToast
-        :is-open="!!errorMessage"
-        :message="errorMessage"
+        :is-open="!!displayedError"
+        :message="displayedError"
         color="danger"
-        :duration="6000"
+        :duration="ERROR_TOAST_DURATION_MS"
         data-testid="error"
-        @did-dismiss="errorMessage = ''"
+        @did-dismiss="onDismissError"
       />
     </IonContent>
   </IonPage>
@@ -42,7 +76,7 @@ const { core, errorMessage, openingPath, editingPath, editor } = useVault()
       name="note"
       :path="editingPath"
       :editor="editor"
-      :close="() => (editingPath = null)"
+      :close="onCloseNote"
     />
   </Teleport>
 </template>

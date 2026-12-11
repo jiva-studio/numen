@@ -1,20 +1,19 @@
 import { reportFailure, runInBackground } from '@numen/ui'
-import type { Core } from '../lib/core'
-import { createNote } from './createNote'
+import { createNote, type NoteApi } from '@/entities/note'
 
 export interface NoteEditorOptions {
-  readonly core: Core
+  readonly notes: Pick<NoteApi, 'readNote' | 'writeNote'>
   readonly path: string
   readonly onError: (message: string) => void
   readonly onClose: () => void
 }
 
 /**
- * The note of the sheet: reading it when the sheet opens, which reports the error and closes when the core
- * refuses it, and writing it, which closes the sheet or reports the error.
+ * The note of the sheet: reading it when the sheet opens, which reports the error and closes when
+ * the core refuses it, and writing it, which closes the sheet or reports the error.
  */
 export function createNoteEditor(options: NoteEditorOptions) {
-  const { prose, isReading, read, keep } = createNote(options.core, options.path)
+  const { prose, isReading, read, keep } = createNote(options.notes, options.path)
 
   async function readNote(): Promise<void> {
     const answer = await read()

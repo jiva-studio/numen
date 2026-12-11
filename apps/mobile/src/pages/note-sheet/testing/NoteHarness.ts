@@ -1,18 +1,19 @@
 import { defineComponent, h, type PropType } from 'vue'
-import { createNoteEditor, type Core } from '@/entities/core'
+import type { NoteApi } from '@/entities/note'
+import { createNoteEditor } from '@/features/note-editor'
 import NoteSheet from '../ui/NoteSheet/NoteSheet.vue'
 
 /** The sheet of a note with the editor behind it, as the vault page makes them. */
 export const NoteHarness = defineComponent({
   name: 'NoteHarness',
   props: {
-    core: { type: Object as PropType<Core>, required: true },
+    notes: { type: Object as PropType<Pick<NoteApi, 'readNote' | 'writeNote'>>, required: true },
     path: { type: String, required: true },
   },
   emits: ['close', 'error'],
   setup(props, { emit }) {
     const editor = createNoteEditor({
-      core: props.core,
+      notes: props.notes,
       path: props.path,
       onError: (message) => emit('error', message),
       onClose: () => emit('close'),

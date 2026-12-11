@@ -4,20 +4,29 @@
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { IonButton } from '@ionic/vue'
-import type { Core } from '@/entities/core'
+import type { NoteApi } from '@/entities/note'
 import { NoteHarness } from '../../testing/NoteHarness'
 
-const createCore = (calls: Partial<Pick<Core, 'readNote' | 'writeNote'>>) => calls as Core
+type NoteStore = Pick<NoteApi, 'readNote' | 'writeNote'>
+
+const createNotes = (calls: Partial<NoteStore>): NoteStore => ({
+  readNote: vi.fn().mockResolvedValue({ ok: true, value: { prose: '', stamp: null } }),
+  writeNote: vi.fn().mockResolvedValue({ ok: true, value: null }),
+  ...calls,
+})
 
 const READ_FAILED = 'not found'
 const WRITE_FAILED = 'changed elsewhere'
 
-describe('a note the core rejected', () => {
-  it('says why it could not be read, and closes', async () => {
-    const core = createCore({
+describe('NoteSheet error handling', () => {
+  it('emits error and closes when readNote fails', async () => {
+    const notes = createNotes({
       readNote: vi.fn().mockResolvedValue({ ok: false, error: READ_FAILED }),
     })
-    const sheet = mount(NoteHarness, { props: { core, path: 'Gone.md' }, attachTo: document.body })
+    const sheet = mount(NoteHarness, {
+      props: { notes, path: 'Gone.md' },
+      attachTo: document.body,
+    })
     await flushPromises()
 
     expect(sheet.emitted('error')).toStrictEqual([[READ_FAILED]])
@@ -26,14 +35,17 @@ describe('a note the core rejected', () => {
     sheet.unmount()
   })
 
-  it('says why it could not be written, and stays open', async () => {
-    const core = createCore({
+  it('emits error and stays open when writeNote fails', async () => {
+    const notes = createNotes({
       readNote: vi
         .fn()
         .mockResolvedValue({ ok: true, value: { prose: 'One line.\n', stamp: null } }),
       writeNote: vi.fn().mockResolvedValue({ ok: false, error: WRITE_FAILED }),
     })
-    const sheet = mount(NoteHarness, { props: { core, path: 'Kept.md' }, attachTo: document.body })
+    const sheet = mount(NoteHarness, {
+      props: { notes, path: 'Kept.md' },
+      attachTo: document.body,
+    })
     await flushPromises()
 
     await sheet.get('[data-testid="keep"]').trigger('click')
@@ -46,15 +58,18 @@ describe('a note the core rejected', () => {
   })
 })
 
-describe('a note typed in on the phone', () => {
-  it('writes the typed text against the version it read', async () => {
+describe('NoteSheet editing', () => {
+  it('writes the typed text against the baseline from readNote', async () => {
     const stamp = { path: 'Kept.md', size: 10n, mtime: 1n }
     const writeNote = vi.fn().mockResolvedValue({ ok: true, value: null })
-    const core = createCore({
+    const notes = createNotes({
       readNote: vi.fn().mockResolvedValue({ ok: true, value: { prose: 'One line.\n', stamp } }),
       writeNote,
     })
-    const sheet = mount(NoteHarness, { props: { core, path: 'Kept.md' }, attachTo: document.body })
+    const sheet = mount(NoteHarness, {
+      props: { notes, path: 'Kept.md' },
+      attachTo: document.body,
+    })
 
     expect(sheet.get('textarea').element.value).toBe('')
     expect(sheet.get('textarea').element.readOnly).toBe(true)
@@ -78,18 +93,21 @@ describe('a note typed in on the phone', () => {
   })
 
   it('disables Keep while the note is reading and enables it once read', async () => {
-    let finishRead: (answer: Awaited<ReturnType<Core['readNote']>>) => void = () => undefined
+    let finishRead: (answer: Awaited<ReturnType<NoteApi['readNote']>>) => void = () => undefined
     const writeNote = vi.fn().mockResolvedValue({ ok: true, value: null })
-    const core = createCore({
+    const notes = createNotes({
       readNote: vi.fn(
         () =>
-          new Promise<Awaited<ReturnType<Core['readNote']>>>((resolve) => {
+          new Promise<Awaited<ReturnType<NoteApi['readNote']>>>((resolve) => {
             finishRead = resolve
           }),
       ),
       writeNote,
     })
-    const sheet = mount(NoteHarness, { props: { core, path: 'Kept.md' }, attachTo: document.body })
+    const sheet = mount(NoteHarness, {
+      props: { notes, path: 'Kept.md' },
+      attachTo: document.body,
+    })
     const keepButton = () =>
       sheet
         .findAllComponents(IonButton)

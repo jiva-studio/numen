@@ -1,62 +1,67 @@
 /**
- * What the page shows when the core cannot be reached.
+ * What the vault page shows when startup fails or the opening note cannot be fetched.
  */
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { Code, ConnectError } from '@connectrpc/connect'
-import type * as Capacitor from '@capacitor/core'
-import { CapacitorException } from '@capacitor/core'
 import { IonToast } from '@ionic/vue'
 import { formatErrorMessage } from '@numen/result'
+import type { NoteApi } from '@/entities/note'
 import VaultPage from './VaultPage.vue'
 
-const plugin = vi.hoisted(() => ({ start: vi.fn() }))
-
-vi.mock('@capacitor/core', async (importOriginal) => ({
-  ...(await importOriginal<typeof Capacitor>()),
-  registerPlugin: () => plugin,
-}))
-
-async function toastAfter(why: unknown) {
-  plugin.start.mockRejectedValueOnce(why)
-  const page = mount(VaultPage)
-  const toast = page.getComponent(IonToast)
-  expect(toast.props('isOpen')).toBe(false)
-  expect(toast.props('message')).toBe('')
-  await flushPromises()
-  return { page, open: toast.props('isOpen'), message: toast.props('message') }
+function createNotesStub(overrides: Partial<NoteApi> = {}): NoteApi {
+  return {
+    getOpeningPath: vi.fn().mockResolvedValue(null),
+    readNote: vi.fn().mockResolvedValue({ ok: true, value: { prose: '', stamp: null } }),
+    writeNote: vi.fn().mockResolvedValue({ ok: true, value: null }),
+    ...overrides,
+  }
 }
 
-describe('a core that cannot be reached', () => {
-  it('says what the call returned, where the code carries a sentence', async () => {
+describe('VaultPage error display', () => {
+  it('shows the carried sentence when getOpeningPath rejects with a ConnectError', async () => {
     const caughtError = new ConnectError('numen is still starting', Code.Unavailable)
-    const { page, open, message } = await toastAfter(caughtError)
+    const notes = createNotesStub({
+      getOpeningPath: vi.fn().mockRejectedValue(caughtError),
+    })
+    const page = mount(VaultPage, { props: { notes } })
+    await flushPromises()
 
-    expect(open).toBe(true)
-    expect(message).toBe('numen is still starting')
+    const toast = page.getComponent(IonToast)
+    expect(toast.props('isOpen')).toBe(true)
+    expect(toast.props('message')).toBe('numen is still starting')
 
     page.unmount()
   })
 
-  it('says what went wrong in words, whatever was thrown', async () => {
+  it('formats unexpected errors from getOpeningPath without leaking raw internals', async () => {
     const caughtError = new Error('ECONNREFUSED 127.0.0.1:45123')
-    const { page, open, message } = await toastAfter(caughtError)
+    const notes = createNotesStub({
+      getOpeningPath: vi.fn().mockRejectedValue(caughtError),
+    })
+    const page = mount(VaultPage, { props: { notes } })
+    await flushPromises()
 
-    expect(open).toBe(true)
-    expect(message).toBe(formatErrorMessage(caughtError))
-    expect(message).not.toContain('ECONNREFUSED')
+    const toast = page.getComponent(IonToast)
+    expect(toast.props('isOpen')).toBe(true)
+    expect(toast.props('message')).toBe(formatErrorMessage(caughtError))
+    expect(toast.props('message')).not.toContain('ECONNREFUSED')
 
     page.unmount()
   })
 
-  it('shows the generic text for a rejected native start', async () => {
-    const caughtError = new CapacitorException(
-      'mkdir /data/user/0/md.numen.sample/files/vault: permission denied',
-    )
-    const { page, open, message } = await toastAfter(caughtError)
+  it('shows startError in the toast and emits clear-start-error on dismiss', async () => {
+    const page = mount(VaultPage, {
+      props: { notes: null, startError: 'Numen is not responding; retrying' },
+    })
+    await flushPromises()
 
-    expect(open).toBe(true)
-    expect(message).toBe('Numen is not responding; retrying')
+    const toast = page.getComponent(IonToast)
+    expect(toast.props('isOpen')).toBe(true)
+    expect(toast.props('message')).toBe('Numen is not responding; retrying')
+
+    toast.vm.$emit('did-dismiss')
+    expect(page.emitted('clear-start-error')).toHaveLength(1)
 
     page.unmount()
   })

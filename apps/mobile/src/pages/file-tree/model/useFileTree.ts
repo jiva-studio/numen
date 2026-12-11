@@ -1,5 +1,5 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { startCore, type Core, type FileRow } from '@/entities/core'
+import type { FileApi, FileRow } from '@/entities/file'
 import { formatError } from '@/shared/api/errors'
 
 /** What the page draws of a file: the row, and whether its download is running. */
@@ -9,11 +9,10 @@ export interface TreeRow extends FileRow {
 
 /**
  * The files of the folder the person is in, and what tapping one does: a folder is entered, a
- * downloaded file is opened, and a file that is not downloaded is downloaded first. `open` receives the path
- * of each file to open. A failure is reported as `errorMessage`.
+ * downloaded file is opened, and a file that is not downloaded is downloaded first. `open` receives
+ * the path of each file to open. A failure is reported as `errorMessage`.
  */
-export function useFileTree(open: (path: string) => void) {
-  const core = ref<Core | null>(null)
+export function useFileTree(files: FileApi, open: (path: string) => void) {
   const folder = ref('')
   const rows = ref<TreeRow[]>([])
   const errorMessage = ref('')
@@ -22,12 +21,11 @@ export function useFileTree(open: (path: string) => void) {
   let isDisposed = false
 
   async function show(next: string): Promise<void> {
-    if (!core.value) return
     latestShow += 1
     const mine = latestShow
     errorMessage.value = ''
     try {
-      const listed = await core.value.listFiles(next)
+      const listed = await files.listFiles(next)
       if (isDisposed || mine !== latestShow) return
       rows.value = listed.map((row) => ({ ...row, isDownloading: false }))
       folder.value = next
@@ -41,9 +39,8 @@ export function useFileTree(open: (path: string) => void) {
   }
 
   async function fetchRow(path: string): Promise<boolean> {
-    if (!core.value) return false
     try {
-      const answer = await core.value.fetchFile(path)
+      const answer = await files.fetchFile(path)
       if (!answer.ok) errorMessage.value = answer.error
       return answer.ok
     } catch (why) {
@@ -70,10 +67,9 @@ export function useFileTree(open: (path: string) => void) {
   }
 
   async function dropDownload(row: TreeRow): Promise<void> {
-    if (!core.value) return
     errorMessage.value = ''
     try {
-      const answer = await core.value.dropDownload(row.path)
+      const answer = await files.dropDownload(row.path)
       if (!answer.ok) errorMessage.value = answer.error
       else change(row.path, { isAbsent: true })
     } catch (why) {
@@ -82,12 +78,7 @@ export function useFileTree(open: (path: string) => void) {
   }
 
   onMounted(async () => {
-    try {
-      core.value = await startCore()
-      await show('')
-    } catch (why) {
-      errorMessage.value = formatError(why)
-    }
+    await show('')
   })
 
   onBeforeUnmount(() => {

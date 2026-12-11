@@ -3,7 +3,10 @@
  * wire is a stand-in for `fetch`, which answers in the protocol's JSON encoding.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Code, ConnectError } from '@connectrpc/connect'
 import { createBearerTransport } from '@numen/core-client'
+import { formatErrorMessage } from '@numen/result'
+import { createMobileClients } from '@/shared/api/clients'
 import { createFileApi } from './files'
 
 function answerWith(answer: object) {
@@ -14,15 +17,16 @@ function answerWith(answer: object) {
       headers: { 'content-type': 'application/json' },
     })
   })
-  return { api: createFileApi(createBearerTransport('http://127.0.0.1:1', 't0ken')), requests }
+  const clients = createMobileClients(createBearerTransport('http://127.0.0.1:1', 't0ken'))
+  return { api: createFileApi(clients.files), requests }
 }
 
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('listing the files of a folder', () => {
-  it('asks for the folder and returns each entry with whether its bytes are on the phone', async () => {
+describe('createFileApi.listFiles', () => {
+  it('returns each entry with whether its bytes are on the phone', async () => {
     const { api, requests } = answerWith({
       entries: [
         { path: 'Books', name: 'Books', isFolder: true },
@@ -41,7 +45,7 @@ describe('listing the files of a folder', () => {
     ])
   })
 
-  it('lists a folder by its path', async () => {
+  it('sends the folder path when non-empty', async () => {
     const { api, requests } = answerWith({ entries: [] })
 
     await api.listFiles('Books')
@@ -70,11 +74,12 @@ function answerFileService(status: number, answer: object) {
       headers: { 'content-type': 'application/json' },
     })
   })
-  return { api: createFileApi(createBearerTransport('http://127.0.0.1:1', 't0ken')), calls }
+  const clients = createMobileClients(createBearerTransport('http://127.0.0.1:1', 't0ken'))
+  return { api: createFileApi(clients.files), calls }
 }
 
-describe('downloading a file and removing its download', () => {
-  it('asks the core to download the file', async () => {
+describe('createFileApi.fetchFile and dropDownload', () => {
+  it('calls FetchFile with bearer auth', async () => {
     const { api, calls } = answerFileService(200, {})
 
     const answer = await api.fetchFile('Books/Guide.pdf')
@@ -89,7 +94,7 @@ describe('downloading a file and removing its download', () => {
     ])
   })
 
-  it('asks the core to remove the download of the file', async () => {
+  it('calls DropDownload with the file path', async () => {
     const { api, calls } = answerFileService(200, {})
 
     const answer = await api.dropDownload('Books/Guide.pdf')
@@ -101,7 +106,7 @@ describe('downloading a file and removing its download', () => {
     expect(calls[0]?.body).toStrictEqual({ path: 'Books/Guide.pdf' })
   })
 
-  it('returns the message of the core when it refuses', async () => {
+  it('returns the carried message for a failed_precondition refusal', async () => {
     const { api } = answerFileService(400, {
       code: 'failed_precondition',
       message: 'The file has changes that are not sent',
@@ -112,7 +117,7 @@ describe('downloading a file and removing its download', () => {
     expect(answer).toStrictEqual({ ok: false, error: 'The file has changes that are not sent' })
   })
 
-  it('returns the message of the core when no plugin can fill the file', async () => {
+  it('returns the carried message when no provider plugin is installed', async () => {
     const { api } = answerFileService(400, {
       code: 'failed_precondition',
       message: 'the plugin for files.provider is not installed',
@@ -124,5 +129,20 @@ describe('downloading a file and removing its download', () => {
       ok: false,
       error: 'the plugin for files.provider is not installed',
     })
+  })
+
+  it('formats non-carried internal errors through formatErrorMessage without leaking raw details', async () => {
+    const { api } = answerFileService(500, {
+      code: 'internal',
+      message: 'open /data/user/0/vault/Books/Guide.pdf: permission denied',
+    })
+
+    const answer = await api.fetchFile('Books/Guide.pdf')
+
+    expect(answer).toStrictEqual({
+      ok: false,
+      error: formatErrorMessage(new ConnectError('internal', Code.Internal)),
+    })
+    expect(answer.ok ? '' : answer.error).not.toContain('permission denied')
   })
 })

@@ -1,18 +1,14 @@
-import type { Transport } from '@connectrpc/connect'
-import { createNoteRpc } from '@numen/core-client'
+import type { MobileClients } from '@/shared/api/clients'
 import { formatErrorCode } from '@/shared/api/errors'
-import type { Core, NoteStamp } from '../lib/core'
+import type { NoteApi, NoteStamp } from '../lib/note'
 
 type Stat = { path: string; size: bigint; mtime: bigint }
 
 const mapStamp = (stat: Stat | undefined): NoteStamp | null =>
   stat ? { path: stat.path, size: stat.size, mtime: stat.mtime } : null
 
-/** The calls of the note service over `transport`, with every answer in the window's own types. */
-export function createNoteApi(
-  transport: Transport,
-): Pick<Core, 'getOpeningPath' | 'readNote' | 'writeNote'> {
-  const notes = createNoteRpc(transport)
+/** The calls of the note service over `notes`, in the window's own types. */
+export function createNoteApi(notes: MobileClients['notes']): NoteApi {
   return {
     async getOpeningPath() {
       return (await notes.getOpeningNote({})).note?.path ?? null
