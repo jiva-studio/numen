@@ -51,9 +51,12 @@ type stores struct {
 }
 
 type vaultFiles struct {
-	mu      sync.Mutex
-	pass    chan struct{}
-	digests map[string][sha256.Size]byte
+	mu         sync.Mutex
+	pass       chan struct{}
+	passMu     sync.Mutex
+	cancelPass context.CancelCauseFunc
+	preemptors int
+	digests    map[string][sha256.Size]byte
 }
 
 // New returns the state kept through the host, for no sync server.
@@ -82,7 +85,10 @@ func (s *stores) getVault(id domain.VaultID) *vaultFiles {
 	defer s.mu.Unlock()
 	files, isKnown := s.vaults[id]
 	if !isKnown {
-		files = &vaultFiles{mu: sync.Mutex{}, pass: make(chan struct{}, 1), digests: map[string][sha256.Size]byte{}}
+		files = &vaultFiles{
+			mu: sync.Mutex{}, pass: make(chan struct{}, 1), passMu: sync.Mutex{}, cancelPass: nil, preemptors: 0,
+			digests: map[string][sha256.Size]byte{},
+		}
 		s.vaults[id] = files
 	}
 	return files
@@ -100,6 +106,60 @@ func NewLinks(state *State) *Links { return &Links{state: state} }
 // counted from the lock to its release.
 func (s *Links) LockVault(ctx context.Context, id domain.VaultID) (func(), error) {
 	files := s.state.getVault(id)
+	return s.acquirePass(ctx, id, files)
+}
+
+// LockPass waits until no other holder has the vault and returns a context derived from ctx that CancelAndLock cancels,
+// along with the function that releases the vault. It returns ports.ErrPassCanceled if a CancelAndLock is already
+// waiting for the vault.
+func (s *Links) LockPass(ctx context.Context, id domain.VaultID) (context.Context, func(), error) {
+	files := s.state.getVault(id)
+	unlock, err := s.acquirePass(ctx, id, files)
+	if err != nil {
+		return nil, nil, err
+	}
+	passCtx, cancel := context.WithCancelCause(ctx)
+	files.passMu.Lock()
+	if files.preemptors > 0 {
+		files.passMu.Unlock()
+		cancel(ports.ErrPassCanceled)
+		unlock()
+		return nil, nil, ports.ErrPassCanceled
+	}
+	files.cancelPass = cancel
+	files.passMu.Unlock()
+	return passCtx, func() {
+		files.passMu.Lock()
+		files.cancelPass = nil
+		files.passMu.Unlock()
+		cancel(nil)
+		unlock()
+	}, nil
+}
+
+// CancelAndLock cancels any active pass holding the vault and waits until the vault is free, returning the function
+// that releases it or the error of ctx.
+func (s *Links) CancelAndLock(ctx context.Context, id domain.VaultID) (func(), error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	files := s.state.getVault(id)
+	files.passMu.Lock()
+	files.preemptors++
+	cancel := files.cancelPass
+	files.passMu.Unlock()
+	if cancel != nil {
+		cancel(ports.ErrPassCanceled)
+	}
+	defer func() {
+		files.passMu.Lock()
+		files.preemptors--
+		files.passMu.Unlock()
+	}()
+	return s.acquirePass(ctx, id, files)
+}
+
+func (s *Links) acquirePass(ctx context.Context, id domain.VaultID, files *vaultFiles) (func(), error) {
 	select {
 	case files.pass <- struct{}{}:
 		s.state.clearMovedBytes(id)

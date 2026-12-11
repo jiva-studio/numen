@@ -194,6 +194,15 @@ func (l *fakeLocker) LockVault(context.Context, domain.VaultID) (func(), error) 
 	return func() {}, nil
 }
 
+func (l *fakeLocker) LockPass(ctx context.Context, id domain.VaultID) (context.Context, func(), error) {
+	unlock, err := l.LockVault(ctx, id)
+	return ctx, unlock, err
+}
+
+func (l *fakeLocker) CancelAndLock(ctx context.Context, id domain.VaultID) (func(), error) {
+	return l.LockVault(ctx, id)
+}
+
 func (l *fakeLocker) IsLocked(id domain.VaultID) bool { return l.locked[id] }
 
 type fakeCrypto struct {

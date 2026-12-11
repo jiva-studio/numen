@@ -293,6 +293,15 @@ func (refusingLocker) LockVault(context.Context, domain.VaultID) (func(), error)
 	return nil, errors.New("the lock is refused")
 }
 
+func (l refusingLocker) LockPass(ctx context.Context, id domain.VaultID) (context.Context, func(), error) {
+	unlock, err := l.LockVault(ctx, id)
+	return ctx, unlock, err
+}
+
+func (l refusingLocker) CancelAndLock(ctx context.Context, id domain.VaultID) (func(), error) {
+	return l.LockVault(ctx, id)
+}
+
 func (refusingLocker) IsLocked(domain.VaultID) bool { return false }
 
 func TestAcceptInvitation_RemovesTheVaultItAddedWhenItCannotLockIt(t *testing.T) {

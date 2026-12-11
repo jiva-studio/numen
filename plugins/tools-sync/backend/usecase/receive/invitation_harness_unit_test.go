@@ -219,6 +219,15 @@ func (f *invLocker) LockVault(_ context.Context, id domain.VaultID) (func(), err
 	}, nil
 }
 
+func (f *invLocker) LockPass(ctx context.Context, id domain.VaultID) (context.Context, func(), error) {
+	unlock, err := f.LockVault(ctx, id)
+	return ctx, unlock, err
+}
+
+func (f *invLocker) CancelAndLock(ctx context.Context, id domain.VaultID) (func(), error) {
+	return f.LockVault(ctx, id)
+}
+
 func (f *invLocker) IsLocked(_ domain.VaultID) bool { return false }
 
 type invStatuses struct {
