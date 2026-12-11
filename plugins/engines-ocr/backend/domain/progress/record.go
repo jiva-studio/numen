@@ -4,12 +4,16 @@ package progress
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"strings"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 )
 
 // TextKind labels the text versions the plugin creates.
 const TextKind domain.TextKind = "recognition"
+
+// RecordSuffix ends the file name of every progress record.
+const RecordSuffix = ".progress.json"
 
 // Record is the progress of a recognition that has not ended, kept in the plugin's folder of the
 // vault's store between batches: the content it reads, what reads it, the text of each page read
@@ -35,7 +39,12 @@ type Part struct {
 // GetRecordName is the name of the file that keeps the record of the file at path.
 func GetRecordName(path string) string {
 	sum := sha256.Sum256([]byte(path))
-	return hex.EncodeToString(sum[:]) + ".progress.json"
+	return hex.EncodeToString(sum[:]) + RecordSuffix
+}
+
+// IsRecordName reports whether name is the file name of a progress record.
+func IsRecordName(name string) bool {
+	return strings.HasSuffix(name, RecordSuffix)
 }
 
 // GetVersionName is the name of the file that keeps the text version of the file at path.

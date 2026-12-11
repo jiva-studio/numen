@@ -129,6 +129,17 @@ func (l *Launcher) IsRunning(ctx context.Context, vault domain.VaultID, path str
 	return l.recognitions.IsRunning(ctx, vault, path)
 }
 
+// Cancel stops the recognition of the file of the vault if one runs.
+func (l *Launcher) Cancel(vault domain.VaultID, path string) {
+	key := getRunKey(vault, path)
+	l.mu.Lock()
+	cancel := l.running[key]
+	l.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
 // GetShownVaultID asks the host which vault its window has open.
 func (l *Launcher) GetShownVaultID(ctx context.Context) (domain.VaultID, error) {
 	return l.recognitions.GetVaultID(ctx, "")

@@ -55,6 +55,10 @@ func (f *scriptFeed) ListFileChanges(_ context.Context, _ host.FileChangeQuery) 
 	return host.FileChangePage{}, nil
 }
 
+func (f *scriptFeed) StatFile(_ context.Context, path string) (domain.FileStat, error) {
+	return domain.FileStat{Path: path}, nil
+}
+
 type failingIsRunning struct {
 	*recordedRuns
 	isRunningErr error

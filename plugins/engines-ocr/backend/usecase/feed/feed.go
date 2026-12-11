@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/progress"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
 )
 
@@ -39,11 +40,13 @@ const (
 	StateDone
 )
 
-// Runs starts the recognitions of the files of a vault.
+// Runs starts and stops the recognitions of the files of a vault.
 type Runs interface {
 	// Start starts the recognition of the file unless one runs or its text is made.
 	Start(ctx context.Context, vault domain.VaultID, path string) (State, error)
 	IsRunning(ctx context.Context, vault domain.VaultID, path string) (bool, error)
+	// Cancel stops the recognition of the file if one runs.
+	Cancel(vault domain.VaultID, path string)
 }
 
 // PendingFormat is the content of PendingFile.
@@ -53,11 +56,31 @@ type PendingFormat interface {
 	EncodeFiles(files map[int64]string) ([]byte, error)
 }
 
-// Vault is the feed of one vault, the plugin's folder of its store and the format of the pending file in it.
+// Files is the file change feed and file lookup of one vault.
+type Files interface {
+	host.FileChangeLister
+	StatFile(ctx context.Context, path string) (domain.FileStat, error)
+}
+
+// Store is the plugin's folder of the store of one vault.
+type Store interface {
+	changes.Store
+	List(ctx context.Context) ([]host.StoreFile, error)
+	Delete(ctx context.Context, name string) error
+}
+
+// RecordFormat parses a progress record kept in the plugin's folder.
+type RecordFormat interface {
+	ParseRecord(raw []byte) (*progress.Record, error)
+}
+
+// Vault is the feed of one vault, the plugin's folder of its store, the format of the pending file in it,
+// and the format of its progress records.
 type Vault struct {
-	Feed    host.FileChangeLister
-	Store   changes.Store
+	Feed    Files
+	Store   Store
 	Pending PendingFormat
+	Records RecordFormat
 }
 
 func getEvents() []string {
@@ -75,10 +98,12 @@ type Follower struct {
 
 // vaultScans is what the follower knows of one vault. pending is the scans whose recognition has not
 // ended, by the number the index keeps each under; started is the paths this process started or found
-// running. isLoaded is false until PendingFile was read, and again after an update failed.
+// running. isLoaded is false until PendingFile was read, and again after an update failed. isSwept is
+// true once orphaned progress records have been swept for this vault.
 type vaultScans struct {
 	mu       sync.Mutex
 	isLoaded bool
+	isSwept  bool
 	pending  map[int64]string
 	started  map[string]bool
 }
@@ -94,15 +119,15 @@ func (f *Follower) getVault(id domain.VaultID) *vaultScans {
 	defer f.mu.Unlock()
 	one, ok := f.vaults[id]
 	if !ok {
-		one = &vaultScans{mu: sync.Mutex{}, isLoaded: false, pending: map[int64]string{}, started: map[string]bool{}}
+		one = &vaultScans{mu: sync.Mutex{}, isLoaded: false, isSwept: false, pending: map[int64]string{}, started: map[string]bool{}}
 		f.vaults[id] = one
 	}
 	return one
 }
 
-// Execute reads the feed of the vault from the cursor, keeps the scans added or changed since, and
-// starts the recognition of each kept scan that has none running and no text for its bytes now. A
-// reset of the feed walks every scan of the vault.
+// Execute reads the feed of the vault from the cursor, keeps the scans added or changed since, drops the
+// progress records of scans that left the vault, and starts the recognition of each kept scan that has none
+// running and no text for its bytes now. The first run and a reset of the feed sweep orphaned progress records.
 func (f *Follower) Execute(ctx context.Context, id domain.VaultID) error {
 	one := f.getVault(id)
 	one.mu.Lock()
@@ -114,7 +139,14 @@ func (f *Follower) Execute(ctx context.Context, id domain.VaultID) error {
 	}
 	if err := changes.Follow(ctx, from, getEvents(), u.apply, u.review); err != nil {
 		one.isLoaded = false
+		one.isSwept = false
 		return fmt.Errorf("follow the file changes: %w", err)
+	}
+	if !one.isSwept {
+		if err := u.sweepProgressRecords(ctx); err != nil {
+			return err
+		}
+		one.isSwept = true
 	}
 	return u.startPendingRuns(ctx)
 }
@@ -147,22 +179,57 @@ type update struct {
 }
 
 func (u update) apply(ctx context.Context, batch []host.FileChange) error {
-	u.keep(batch)
-	return writePendingFiles(ctx, u.vault, u.scans.pending)
+	removed := u.keep(batch)
+	if err := writePendingFiles(ctx, u.vault, u.scans.pending); err != nil {
+		return err
+	}
+	return u.dropProgressRecords(ctx, removed)
 }
 
-func (u update) keep(batch []host.FileChange) {
+func (u update) keep(batch []host.FileChange) []string {
+	removed := map[string]bool{}
 	for _, change := range batch {
-		switch change.Event {
-		case host.EventFileAdded, host.EventFileChanged:
-			delete(u.scans.started, change.Path)
-			u.keepScan(change)
-		case host.EventFileMoved:
-			u.keepScan(change)
-		case host.EventFileRemoved:
-			delete(u.scans.pending, change.SourceID)
+		u.applyChange(change, removed)
+	}
+	return slices.Sorted(maps.Keys(removed))
+}
+
+func (u update) applyChange(change host.FileChange, removed map[string]bool) {
+	switch change.Event {
+	case host.EventFileAdded, host.EventFileChanged:
+		delete(u.scans.started, change.Path)
+		delete(removed, change.Path)
+		u.keepScan(change)
+	case host.EventFileMoved:
+		u.markMovedOldPath(change, removed)
+		delete(removed, change.Path)
+		u.keepScan(change)
+	case host.EventFileRemoved:
+		delete(u.scans.pending, change.SourceID)
+		delete(u.scans.started, change.Path)
+		if scan.IsScan(change.Path) {
+			removed[change.Path] = true
 		}
 	}
+}
+
+func (u update) markMovedOldPath(change host.FileChange, removed map[string]bool) {
+	prev, ok := u.scans.pending[change.SourceID]
+	if !ok || prev == change.Path || !scan.IsScan(prev) {
+		return
+	}
+	delete(u.scans.started, prev)
+	removed[prev] = true
+}
+
+func (u update) dropProgressRecords(ctx context.Context, paths []string) error {
+	for _, path := range paths {
+		u.runs.Cancel(u.id, path)
+		if err := u.vault.Store.Delete(ctx, progress.GetRecordName(path)); err != nil {
+			return fmt.Errorf("delete the progress of %s: %w", path, err)
+		}
+	}
+	return nil
 }
 
 func (u update) keepScan(change host.FileChange) {
@@ -197,7 +264,56 @@ func (u update) review(ctx context.Context) error {
 			break
 		}
 	}
-	return writePendingFiles(ctx, u.vault, u.scans.pending)
+	if err := writePendingFiles(ctx, u.vault, u.scans.pending); err != nil {
+		return err
+	}
+	if err := u.sweepProgressRecords(ctx); err != nil {
+		return err
+	}
+	u.scans.isSwept = true
+	return nil
+}
+
+func (u update) sweepProgressRecords(ctx context.Context) error {
+	if u.vault.Records == nil {
+		return nil
+	}
+	files, err := u.vault.Store.List(ctx)
+	if err != nil {
+		return fmt.Errorf("list the progress records: %w", err)
+	}
+	var failed []error
+	for _, file := range files {
+		if !progress.IsRecordName(file.Name) {
+			continue
+		}
+		if err := u.sweepRecord(ctx, file.Name); err != nil {
+			failed = append(failed, err)
+		}
+	}
+	return errors.Join(failed...)
+}
+
+func (u update) sweepRecord(ctx context.Context, name string) error {
+	raw, err := u.vault.Store.Read(ctx, name)
+	if errors.Is(err, host.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read %s: %w", name, err)
+	}
+	rec, err := u.vault.Records.ParseRecord(raw)
+	if err != nil || rec.Path == "" || progress.GetRecordName(rec.Path) != name {
+		return nil
+	}
+	if _, err := u.vault.Feed.StatFile(ctx, rec.Path); !errors.Is(err, host.ErrNotExist) {
+		return nil
+	}
+	u.runs.Cancel(u.id, rec.Path)
+	if err := u.vault.Store.Delete(ctx, name); err != nil {
+		return fmt.Errorf("delete %s: %w", name, err)
+	}
+	return nil
 }
 
 func (u update) startPendingRuns(ctx context.Context) error {

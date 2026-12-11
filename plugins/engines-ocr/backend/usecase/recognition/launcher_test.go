@@ -402,4 +402,28 @@ func TestLauncherErrorPathsAndStartFile(t *testing.T) {
 			t.Fatal("StartFile after Close succeeded")
 		}
 	})
+
+	t.Run("Cancel stops a single in-flight run", func(t *testing.T) {
+		blocker := newBlockingRecognizer()
+		rec, err := recognition.New(recognition.Host{Records: progressjson.Codec{},
+			GetVault:  func(id domain.VaultID) recognition.Files { return vault.With(id) },
+			Store:     func(id domain.VaultID) recognition.Folder { return vault.Store().With(id) },
+			GetTexts:  func(id domain.VaultID) host.TextVersions { return hosttest.NewTexts("Physics", pluginID).With(id) },
+			Queue:     hosttest.NewQueue(),
+			Documents: stubDocs{},
+		}, func(context.Context) (ports.Recognizer, error) { return blocker, nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		launcher := recognition.NewLauncher(rec, pluginID)
+		defer launcher.Close()
+
+		if err := launcher.StartFile(t.Context(), "books/scan.pdf"); err != nil {
+			t.Fatalf("StartFile = %v, want nil", err)
+		}
+		<-blocker.started
+		launcher.Cancel("Physics", "books/other.pdf")
+		launcher.Cancel("Physics", "books/scan.pdf")
+		launcher.Close()
+	})
 }

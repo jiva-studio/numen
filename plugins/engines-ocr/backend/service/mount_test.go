@@ -81,7 +81,7 @@ func TestMountErrorAndLifecycle(t *testing.T) {
 	vault.WriteFile("books/scan.pdf", "fake pdf")
 	texts := hosttest.NewTexts("Physics", PluginID)
 	feeds := func(id domain.VaultID) feed.Vault {
-		return feed.Vault{Feed: vault.With(id), Store: vault.Store().With(id), Pending: pendingjson.Codec{}}
+		return feed.Vault{Feed: vault.With(id), Store: vault.Store().With(id), Pending: pendingjson.Codec{}, Records: progressjson.Codec{}}
 	}
 	h := recognition.Host{Records: progressjson.Codec{},
 		GetVault:  func(id domain.VaultID) recognition.Files { return vault.With(id) },
