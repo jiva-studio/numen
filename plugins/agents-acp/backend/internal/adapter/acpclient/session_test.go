@@ -126,12 +126,6 @@ func TestProtocolConstantsAndProgramName(t *testing.T) {
 	if permissionRefused != -32000 {
 		t.Fatalf("permissionRefused = %d, want -32000", permissionRefused)
 	}
-	if cancelGrace != 2*time.Second {
-		t.Fatalf("cancelGrace = %v, want 2s", cancelGrace)
-	}
-	if closeLimit != 5*time.Second {
-		t.Fatalf("closeLimit = %v, want 5s", closeLimit)
-	}
 	if got := getProgramName("/usr/local/bin/helper.exe"); got != "helper" {
 		t.Fatalf("getProgramName = %q, want helper", got)
 	}

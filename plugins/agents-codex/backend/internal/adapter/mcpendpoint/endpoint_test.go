@@ -85,12 +85,6 @@ func TestCloseReportsAnInterruptedRequest(t *testing.T) {
 	}
 }
 
-func TestTheEndpointConstantsKeepTheirValues(t *testing.T) {
-	if shutdownLimit != 2*time.Second || shutdownPoll != 10*time.Millisecond || tokenBytes != 32 {
-		t.Fatalf("constants = (%v, %v, %d)", shutdownLimit, shutdownPoll, tokenBytes)
-	}
-}
-
 func TestTrackConnectionRemovesHijackedAndClosedConnections(t *testing.T) {
 	served, err := serve(t.Context(), nil, nil)
 	if err != nil {

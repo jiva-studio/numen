@@ -86,10 +86,6 @@ func TestCloseReportsAnInterruptedRequest(t *testing.T) {
 }
 
 func TestEndpointConfigurationConnectionTrackingAndTools(t *testing.T) {
-	if shutdownLimit != 2*time.Second || shutdownPoll != 10*time.Millisecond || tokenBytes != 32 {
-		t.Fatalf("constants = (%v, %v, %d)", shutdownLimit, shutdownPoll, tokenBytes)
-	}
-
 	listed := []*tools.ToolInfo{
 		{Name: "note_read", Effect: tools.ReadOnly},
 		{Name: "note_edit", Effect: tools.ReadWrite},

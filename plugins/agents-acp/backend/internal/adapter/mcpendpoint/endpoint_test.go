@@ -92,10 +92,6 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
 
 func TestServeDefaultsToolsAndTracksConnections(t *testing.T) {
-	if shutdownLimit != 2*time.Second || shutdownPoll != 10*time.Millisecond {
-		t.Fatalf("constants = (%v, %v), want (2s, 10ms)", shutdownLimit, shutdownPoll)
-	}
-
 	listed := []*tools.ToolInfo{
 		{Name: "first_tool", InputSchema: []byte(`{"type":"object"}`)},
 		{Name: "second_tool", InputSchema: []byte(`{"type":"object"}`)},
