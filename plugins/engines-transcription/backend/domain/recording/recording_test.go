@@ -4,18 +4,32 @@ import "testing"
 
 func TestIsRecordingReadsTheExtensionInAnyCase(t *testing.T) {
 	for file, want := range map[string]bool{
-		"assets/lecture.wav": true,
-		"assets/Lecture.MP3": true,
-		"clips/tides.mkv":    true,
-		"notes/plan.md":      false,
-		"assets/lecture":     false,
-		"wav":                false,
-		"assets/cover.png":   false,
-		"archive.wav.zip":    false,
-		"folder.mp4/readme":  false,
+		"assets/lecture.wav":  true,
+		"assets/Lecture.MP3":  true,
+		"assets/lecture.mpga": true,
+		"assets/lecture.flac": true,
+		"notes/plan.md":       false,
+		"assets/lecture":      false,
+		"wav":                 false,
+		"assets/cover.png":    false,
+		"archive.wav.zip":     false,
+		"folder.mp3/readme":   false,
 	} {
 		if got := IsRecording(file); got != want {
 			t.Errorf("IsRecording(%q) = %v, want %v", file, got, want)
+		}
+	}
+}
+
+// A recording in a format the decoder does not read is not taken, so it is neither transcribed
+// automatically nor accepted by the Transcribe command.
+func TestIsRecordingRefusesFormatsTheDecoderDoesNotRead(t *testing.T) {
+	for _, file := range []string{
+		"assets/memo.m4a", "assets/memo.aac", "assets/memo.ogg", "assets/memo.opus", "assets/memo.webm",
+		"assets/memo.aiff", "clips/tides.mkv", "clips/tides.mp4", "clips/tides.mov",
+	} {
+		if IsRecording(file) {
+			t.Errorf("IsRecording(%q) = true, want false", file)
 		}
 	}
 }
