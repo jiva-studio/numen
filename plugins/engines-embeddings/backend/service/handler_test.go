@@ -1,19 +1,21 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
-
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health/healthtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchsource"
+	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/console"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/engine"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/sourcehealth"
+	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/usecase/search"
 )
 
 func noPlaces(string) (host.PlaceSearch, error) { return nil, errors.New("no host") }
@@ -44,6 +46,24 @@ func TestAModelThatHasNoProfileIsAFailedPrecondition(t *testing.T) {
 
 func hasCode(err error, code string) bool {
 	return err != nil && strings.HasPrefix(err.Error(), code+": ")
+}
+
+func TestSearchChunksMapsUnavailablePlaceToUnavailable(t *testing.T) {
+	noHostErr := errors.New("no host")
+	h := handler{
+		search: search.NewChunks(
+			func(_ context.Context, _ model.Role, _ []string) ([][]float32, error) {
+				return [][]float32{{1, 2, 3}}, nil
+			},
+			func(string) (host.PlaceSearch, error) { return nil, noHostErr },
+		),
+	}
+
+	_, err := h.SearchChunks(t.Context(), searchsource.Place{VaultID: "V", Recipe: "r"}, searchsource.Query{Text: "q"})
+
+	if !hasCode(err, "unavailable") || !errors.Is(err, noHostErr) {
+		t.Fatalf("SearchChunks error = %v, want Unavailable wrapping %v", err, noHostErr)
+	}
 }
 
 func TestGetHealthTextUppercasesAndTruncatesAt120Runes(t *testing.T) {

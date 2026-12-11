@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -117,12 +116,13 @@ func TestAPlaceThatFailsFailsTheSearchAndTheQueryStaysCached(t *testing.T) {
 }
 
 func TestAPlaceThatCannotBeOpenedIsUnavailable(t *testing.T) {
-	u := search.NewChunks((&embedder{}).EmbedTexts, func(string) (host.PlaceSearch, error) { return nil, errors.New("no host") })
+	noHostErr := errors.New("no host")
+	u := search.NewChunks((&embedder{}).EmbedTexts, func(string) (host.PlaceSearch, error) { return nil, noHostErr })
 
 	_, err := u.Execute(t.Context(), searchsource.Place{VaultID: "V", Recipe: "r"}, searchsource.Query{Text: "q"})
 
-	if err == nil || !strings.HasPrefix(err.Error(), "unavailable: ") {
-		t.Fatalf("error = %v, want unavailable", err)
+	if !errors.Is(err, search.ErrPlaceUnavailable) || !errors.Is(err, noHostErr) {
+		t.Fatalf("error = %v, want %v wrapping %v", err, search.ErrPlaceUnavailable, noHostErr)
 	}
 }
 

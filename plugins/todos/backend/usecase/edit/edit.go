@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
@@ -37,12 +38,12 @@ type Editor struct {
 	files  ports.FileReader
 	writer ports.FileWriter
 	store  ports.NoteStore
-	lock   *ports.WriteLock
+	lock   sync.Locker
 }
 
 // New returns the editor over the notes the reader and the writer reach; the store gets each note
 // written and the lock orders its writes with the other use cases that write notes.
-func New(files ports.FileReader, writer ports.FileWriter, store ports.NoteStore, lock *ports.WriteLock) *Editor {
+func New(files ports.FileReader, writer ports.FileWriter, store ports.NoteStore, lock sync.Locker) *Editor {
 	return &Editor{files: files, writer: writer, store: store, lock: lock}
 }
 

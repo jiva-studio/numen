@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -15,7 +16,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
-	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
 	"github.com/jiva-studio/numen/plugins/todos/backend/testsupport"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/complete"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/edit"
@@ -50,7 +50,7 @@ func newTwoVaults(t *testing.T) *twoVaults {
 	if err := tasks.Scan(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	lock := ports.NewWriteLock()
+	lock := &sync.Mutex{}
 	editor := edit.New(w.a, w.a, tasks.Scanner, lock)
 	scope := tasktools.Scope{
 		Tasks: tasks.Query, Editor: editor,

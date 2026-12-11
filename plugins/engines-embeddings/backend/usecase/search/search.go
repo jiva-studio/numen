@@ -4,15 +4,18 @@ package search
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	hostdomain "github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/rpcerror"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchsource"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/ports"
 )
+
+// ErrPlaceUnavailable is returned when the host place index cannot be opened.
+var ErrPlaceUnavailable = errors.New("place unavailable")
 
 // Chunks finds the chunks of a place nearest a query.
 type Chunks struct {
@@ -34,7 +37,7 @@ func (u Chunks) Execute(ctx context.Context, place searchsource.Place, q searchs
 	}
 	index, err := u.places(place.VaultID)
 	if err != nil {
-		return nil, rpcerror.New(rpcerror.Unavailable, err)
+		return nil, fmt.Errorf("%w: %w", ErrPlaceUnavailable, err)
 	}
 	kinds := make([]hostdomain.SourceKind, len(q.Kinds))
 	for i, kind := range q.Kinds {
