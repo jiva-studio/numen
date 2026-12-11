@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Terms of Service
-updated: 8 December 2026
+updated: 11 December 2026
 ---
 
 ## 1. Parties and definitions
@@ -16,13 +16,13 @@ updated: 8 December 2026
 - “Cloud Data” means the data that you choose to synchronise, as stored by the Service in encrypted form;
 - “Plan” means a package of storage and price described in clause 3;
 - “Subscription” means your paid subscription to a Plan;
-- “Buyer” means the person who paid for a Subscription through Creem. The Buyer chooses the Identity that receives the Subscription: the Buyer’s own Identity, or another person’s Identity by giving that person the license key. The Buyer makes the payment and any request to cancel or refund the Subscription;
+- “Buyer” means the person who paid for a Subscription through Paddle. The Buyer chooses the Identity that receives the Subscription: the Buyer’s own Identity, or another person’s Identity by giving that person the license key. The Buyer makes the payment and any request to cancel or refund the Subscription;
 - “Paid Period” means the period for which a payment has been made;
-- “Creem” means Creem, the merchant of record that sells Subscriptions and processes payments.
+- “Paddle” means Paddle.com Market Limited, or the other Paddle entity that the Paddle Buyer Terms name for the country of the Buyer, the merchant of record and authorised reseller that sells Subscriptions and processes payments.
 
 **1.4** The Service is an optional paid addition to the Numen application. The Numen application is free software licensed under the AGPL-3.0 and is not governed by these Terms.
 
-**1.5** You agree to these Terms when you buy a Subscription, enter a license key in the Numen application, or turn on Numen Sync. By purchasing a Subscription you also agree to the [buyer terms of Creem](https://www.creem.io/buyer-terms).
+**1.5** You agree to these Terms when you buy a Subscription, enter a license key in the Numen application, or turn on Numen Sync. By purchasing a Subscription you also agree to the [Paddle Buyer Terms](https://www.paddle.com/legal/checkout-buyer-terms).
 
 ## 2. Identity and Recovery Words
 
@@ -44,11 +44,11 @@ updated: 8 December 2026
 
 **3.2** A Subscription covers one Identity. The storage limit of the Plan applies to all Cloud Data of the Identity together. The Identity may be used on any number of devices, subject to clause 9.
 
-**3.3** A Plan is purchased in the Numen application or on the website numen.md. A purchase made on the website is linked to an Identity with the license key that Creem issues with it.
+**3.3** A Plan is purchased in the Numen application or on the website numen.md. A purchase made on the website is linked to an Identity with the license key that we issue with it.
 
 **3.3.1** Enter the key in the Numen desktop application. The Subscription is available on supported devices linked to the same Identity.
 
-**3.3.2** The first Identity that enters a key receives the Subscription. A key is a bearer secret: keep it private. We can release a key on proof of purchase, which is the Creem order number or the email address used at checkout.
+**3.3.2** The first Identity that enters a key receives the Subscription. A key is a bearer secret: keep it private. We can release a key on proof of purchase, which is the Paddle transaction ID or the email address used at checkout.
 
 **3.3.3** A key does not recover Cloud Data or an Identity. Only the Recovery Words, the two sheets of the Recovery Kit or another device linked to the Identity do, and we do not hold them.
 
@@ -56,11 +56,11 @@ updated: 8 December 2026
 
 **3.3.5** When an Identity releases a key, it loses the Subscription at once and is read-only from the day of the release, as clause 5.1 states. Clause 5.1.1 does not apply to a release: there is no period of write access after it.
 
-**3.3.6** If the limit in clause 3.3.4 is reached, the Numen application tells you that the key cannot be linked now, and the key is not linked. To ask us to clear the limit, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used at checkout. We may ask you to show that you control the Identity, as the Privacy Policy describes.
+**3.3.6** If the limit in clause 3.3.4 is reached, the Numen application tells you that the key cannot be linked now, and the key is not linked. To ask us to clear the limit, write to [{{seller.email}}](mailto:{{seller.email}}) with the Paddle transaction ID or the email address used at checkout. We may ask you to show that you control the Identity, as the Privacy Policy describes.
 
 **3.4** Prices include value-added tax and similar sales taxes where they apply to your purchase.
 
-**3.5** Subscriptions are sold by Creem as merchant of record and reseller. We provide the Service. Creem collects the payment, remits the applicable taxes and issues the receipt. The buyer terms of Creem apply to the purchase.
+**3.5** Subscriptions are sold by Paddle as merchant of record and reseller. We provide the Service. Paddle collects the payment, remits the applicable taxes and issues the receipt. The Paddle Buyer Terms apply to the purchase.
 
 **3.6** A Subscription renews every month, or every year if you chose yearly billing, on the day of the first purchase, at the price of the Subscription, and is charged to the payment method you provided, until you cancel it.
 
@@ -68,7 +68,7 @@ updated: 8 December 2026
 
 ## 4. Cancellation
 
-**4.1** You may cancel a Subscription at any time, in the Numen application, in the customer portal of Creem, or by writing to [{{seller.email}}](mailto:{{seller.email}}) and stating the email address used at checkout or the Creem order number.
+**4.1** You may cancel a Subscription at any time, in the Numen application, in the customer portal of Paddle, or by writing to [{{seller.email}}](mailto:{{seller.email}}) and stating the email address used at checkout or the Paddle transaction ID.
 
 **4.2** A cancellation takes effect at the end of the Paid Period. Until then you continue to have access to the Service under your Plan.
 
@@ -139,7 +139,7 @@ updated: 8 December 2026
 
 ## 12. General
 
-**12.1** These Terms, the Refund Policy and the Privacy Policy are the whole agreement between you and us about the Service. The purchase of a Subscription is also governed by the [Creem Buyer Terms](https://www.creem.io/buyer-terms), which prevail on purchase, payment, taxes, refunds and withdrawal.
+**12.1** These Terms, the Refund Policy and the Privacy Policy are the whole agreement between you and us about the Service. The purchase of a Subscription is also governed by the [Paddle Buyer Terms](https://www.paddle.com/legal/checkout-buyer-terms), which prevail on purchase, payment, taxes, refunds and withdrawal.
 
 **12.2** If a provision of these Terms is invalid, the other provisions remain in force.
 

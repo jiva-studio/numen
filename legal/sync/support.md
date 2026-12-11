@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Support
-updated: 8 December 2026
+updated: 11 December 2026
 ---
 
 ## 1. Contact
@@ -23,9 +23,9 @@ updated: 8 December 2026
 
 **3.1** In the Numen application, open Settings, go to Identity and licenses and choose Manage subscription on the Numen Sync card. For a website purchase linked by key, sign in with the email address used for the payment.
 
-**3.2** In the customer portal of Creem at [creem.io/portal/login](https://www.creem.io/portal/login), signing in with the email address used for the payment. The receipt contains a link to the portal.
+**3.2** In the customer portal of Paddle, signing in with the email address used for the payment. The receipt contains a link to the portal. You can also ask Paddle to cancel at [paddle.net](https://www.paddle.net).
 
-**3.3** By writing to [{{seller.email}}](mailto:{{seller.email}}) from the email address used for the payment, or with the Creem order number.
+**3.3** By writing to [{{seller.email}}](mailto:{{seller.email}}) from the email address used for the payment, or with the Paddle transaction ID.
 
 **3.4** After a cancellation, the Identity is read-only from the end of the Paid Period, as clause 5.1 of the [Terms of Service](/sync/terms) states. You can read and export the Cloud Data and cannot write to it. We delete the Cloud Data on day 60. After a failed payment there are 7 days of read and write access first. After a refund or the release of a key the days count from that date, as clause 5.1 of the Terms states.
 
@@ -43,7 +43,7 @@ updated: 8 December 2026
 
 ## 6. License key
 
-**6.1** A license key is issued by Creem after a payment on the website. It is in the receipt that Creem sends by email and in the customer portal at [creem.io/portal/login](https://www.creem.io/portal/login), signing in with the email address used for the payment.
+**6.1** We issue a license key after a payment on the website. The page shows the key after the payment.
 
 **6.2** Enter the key in the Numen desktop application. Open Settings, go to Identity and licenses and select I have a key on the Numen Sync card.
 
@@ -57,13 +57,13 @@ updated: 8 December 2026
 
 ## 7. Lost key
 
-**7.1** Resend the receipt from the customer portal of Creem, described in clause 6.1.
+**7.1** Write to [{{seller.email}}](mailto:{{seller.email}}) with the Paddle transaction ID or the email address used for the payment.
 
 ## 8. This key is already used by another identity
 
 **8.1** The key is held by another Identity. You cannot enter it in your Identity until the holder releases it with Unlink key or Delete cloud data in the Numen application. You can then enter it when the limit in clause 6.3.1 allows, also if your Identity held the key before. The holder loses the Subscription and is read-only from the day of the release, with no period of write access.
 
-**8.2** If the limit is reached, the Numen application says that the key cannot be linked now. To ask us to clear the limit, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used for the payment. We may ask you to show that you control the Identity.
+**8.2** If the limit is reached, the Numen application says that the key cannot be linked now. To ask us to clear the limit, write to [{{seller.email}}](mailto:{{seller.email}}) with the Paddle transaction ID or the email address used for the payment. We may ask you to show that you control the Identity.
 
 **8.3** If the key was entered by someone else and not by you, write to the same address with the same details, and we can release the key.
 
@@ -71,7 +71,7 @@ updated: 8 December 2026
 
 **9.1** Check that you linked the key in the Numen desktop application and that the device uses the same Identity.
 
-**9.2** If the Subscription still does not show, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used for the payment.
+**9.2** If the Subscription still does not show, write to [{{seller.email}}](mailto:{{seller.email}}) with the Paddle transaction ID or the email address used for the payment.
 
 ## 10. Limit or restriction on an Identity
 

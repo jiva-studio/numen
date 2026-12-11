@@ -3,29 +3,29 @@ title: Cancel Numen Sync
 description: How to cancel the Numen Sync subscription, in the app or without it, and what happens to your vaults in the cloud afterwards.
 ---
 
-Numen Sync is paid through Creem, which takes the payment and keeps the subscription. You cancel it in the app, or without the app on the Creem website with the email you paid with. The sync server does not store that email. You can also write to [support@numen.md](mailto:support@numen.md) with the email you paid with or the Creem order number, and we cancel the subscription for you.
+Numen Sync is paid through Paddle, which takes the payment and keeps the subscription. You cancel it in the app, or without the app on the Paddle website with the email you paid with. The sync server does not store that email. You can also write to [support@numen.md](mailto:support@numen.md) with the email you paid with or the Paddle transaction ID, and we cancel the subscription for you.
 
 ## In the app
 
 1. Open the settings and go to **Identity and licenses**.
-2. On the card **Numen Sync**, choose **Manage subscription** in the card header. The Creem customer portal opens in your browser.
+2. On the card **Numen Sync**, choose **Manage subscription** in the card header. The Paddle customer portal opens in your browser.
 3. Cancel the subscription in the portal.
 
 The card shows the new state the next time it asks the sync server.
 
-If you linked a license key from a website purchase, **Manage subscription** opens the Creem sign-in page. Sign in with the email address you used when you paid.
+If you linked a license key from a website purchase, **Manage subscription** opens the Paddle sign-in page. Sign in with the email address you used when you paid.
 
 ## Without the app
 
 You can cancel without numen, for example when you lost this device and your 12 words:
 
-1. Open [Creem Customer Portal](https://www.creem.io/portal/login).
+1. Open the link in the receipt Paddle sends after each payment. It opens the customer portal.
 2. Sign in with the email you used when you paid.
 3. Find the Numen Sync subscription and cancel it.
 
-The receipt Creem sends after each payment has a link to the same portal.
+If you cannot find the receipt, ask Paddle to cancel the subscription at [paddle.net](https://www.paddle.net).
 
-If you no longer have that email either, write to Creem support at [creem.io/contact](https://creem.io/contact). Numen stores no email and cannot find your subscription by one.
+If you no longer have that email either, write to Paddle support at [paddle.net](https://www.paddle.net). Numen stores no email and cannot find your subscription by one.
 
 ## After you cancel
 
