@@ -90,8 +90,7 @@ func (a *Adapter) Activate(
 	declared []manifest.LicenseProvider,
 	key, instanceName string,
 ) (license.ActivationResult, error) {
-	cleanedKey := sharedlicensing.NormalizeKey(key)
-	_ = sharedlicensing.GetKeyHint(cleanedKey)
+	cleanedKey := license.NormalizeKey(key)
 	var errs []error
 	for _, one := range declared {
 		prov, ok := a.providers[one.Provider]
@@ -136,7 +135,7 @@ func (a *Adapter) Validate(
 	if !ok {
 		return license.ValidationResult{}, fmt.Errorf("%w: unknown provider %s", license.ErrProviderUnavailable, provider)
 	}
-	res, err := prov.Validate(ctx, key, instanceID)
+	res, err := prov.Validate(ctx, license.NormalizeKey(key), instanceID)
 	if err != nil {
 		return license.ValidationResult{}, mapSharedError(err)
 	}
@@ -152,7 +151,7 @@ func (a *Adapter) Deactivate(ctx context.Context, provider, key, instanceID stri
 	if !ok {
 		return fmt.Errorf("%w: unknown provider %s", license.ErrProviderUnavailable, provider)
 	}
-	if err := prov.Deactivate(ctx, key, instanceID); err != nil {
+	if err := prov.Deactivate(ctx, license.NormalizeKey(key), instanceID); err != nil {
 		return mapSharedError(err)
 	}
 	return nil

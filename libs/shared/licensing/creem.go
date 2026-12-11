@@ -84,7 +84,7 @@ type creemInstanceSection struct {
 
 // Activate registers a machine instance for a license key in Creem.
 func (p *CreemProvider) Activate(ctx context.Context, req ActivationRequest) (ActivationResult, error) {
-	key := NormalizeKey(req.Key)
+	key := strings.TrimSpace(req.Key)
 	instanceName := strings.TrimSpace(req.InstanceName)
 	if key == "" || instanceName == "" {
 		return ActivationResult{}, fmt.Errorf("%w: key and instance name are required", ErrInvalidArgument)
@@ -152,7 +152,7 @@ func (p *CreemProvider) deactivateAfterMismatch(ctx context.Context, key, instan
 
 // Validate checks whether a license key and machine instance remain active in Creem.
 func (p *CreemProvider) Validate(ctx context.Context, key, instanceID string) (ValidationResult, error) {
-	cleanKey := NormalizeKey(key)
+	cleanKey := strings.TrimSpace(key)
 	cleanInstance := strings.TrimSpace(instanceID)
 	if cleanKey == "" || cleanInstance == "" {
 		return ValidationResult{}, fmt.Errorf("%w: key and instance id are required", ErrInvalidArgument)
@@ -186,7 +186,7 @@ func (p *CreemProvider) Validate(ctx context.Context, key, instanceID string) (V
 
 // Deactivate releases a machine instance slot for a license key in Creem.
 func (p *CreemProvider) Deactivate(ctx context.Context, key, instanceID string) error {
-	cleanKey := NormalizeKey(key)
+	cleanKey := strings.TrimSpace(key)
 	cleanInstance := strings.TrimSpace(instanceID)
 	if cleanKey == "" || cleanInstance == "" {
 		return fmt.Errorf("%w: key and instance id are required", ErrInvalidArgument)

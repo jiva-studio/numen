@@ -131,3 +131,35 @@ func TestEvaluateEnvelopeRequiresProviderValidationAfterCustomDeclarationChanges
 		t.Fatalf("EvaluateEnvelope() = %+v, want unverified provider activation", eval)
 	}
 }
+
+func TestNormalizeKeyStripsSpacesAndInvisibleCharacters(t *testing.T) {
+	t.Parallel()
+	if got := license.NormalizeKey(" \t\n\u200bCREEM-1234-ABCD\u200b \r\n"); got != "CREEM-1234-ABCD" {
+		t.Fatalf("NormalizeKey() = %q, want %q", got, "CREEM-1234-ABCD")
+	}
+	if got := license.NormalizeKey(" \u200b\u200c "); got != "" {
+		t.Fatalf("NormalizeKey(whitespace+cf) = %q, want empty", got)
+	}
+}
+
+func TestGetKeyHintMasksAllButLastFourRunes(t *testing.T) {
+	t.Parallel()
+	if got := license.GetKeyHint(""); got != "" {
+		t.Fatalf("GetKeyHint(\"\") = %q, want empty", got)
+	}
+	if got := license.GetKeyHint(" \u200b "); got != "" {
+		t.Fatalf("GetKeyHint(blank) = %q, want empty", got)
+	}
+	if got := license.GetKeyHint("ABC"); got != "••••" {
+		t.Fatalf("GetKeyHint(\"ABC\") = %q, want \"••••\"", got)
+	}
+	if got := license.GetKeyHint("ABCD"); got != "••••" {
+		t.Fatalf("GetKeyHint(\"ABCD\") = %q, want \"••••\"", got)
+	}
+	if got := license.GetKeyHint("ABCDE"); got != "••••-BCDE" {
+		t.Fatalf("GetKeyHint(\"ABCDE\") = %q, want \"••••-BCDE\"", got)
+	}
+	if got := license.GetKeyHint("  CREEM-1234-814A\n"); got != "••••-814A" {
+		t.Fatalf("GetKeyHint() = %q, want \"••••-814A\"", got)
+	}
+}
