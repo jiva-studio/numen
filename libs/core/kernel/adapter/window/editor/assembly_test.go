@@ -258,8 +258,25 @@ func openThemes(registryPath string, interfaceScale, textScale float64, say func
 		return names, true
 	}
 	store := settingsadapter.NewStore(settingsadapter.NewFiles(), getPath, declarations, registries)
+	readChecked := func() (settingsusecase.StoredSettings, error) {
+		file, err := store.ReadChecked()
+		if err != nil {
+			return nil, err
+		}
+		return file, nil
+	}
+	readUnchecked := func() (settingsusecase.StoredSettings, error) {
+		file, err := store.ReadUnchecked()
+		if err != nil {
+			return nil, err
+		}
+		return file, nil
+	}
+	getDefaults := func() settingsusecase.StoredSettings {
+		return settingsadapter.Defaults{}.GetDefaults()
+	}
 	list := settingsusecase.NewListSettingValues(
-		settingsadapter.JSONCodec{}, store, settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, none.PluginInfos{},
+		settingsadapter.JSONCodec{}, readChecked, getDefaults, settingsadapter.AppDeclaration{}, none.PluginInfos{},
 	)
 	feed := settingsusecase.NewPublishSettingChanges(list, settingsusecase.PublishDeps{
 		Broker: settingevents.New(), Watcher: settingevents.FileWatcher{Hub: hub.GetShared()}, GetPath: getPath,
@@ -270,7 +287,7 @@ func openThemes(registryPath string, interfaceScale, textScale float64, say func
 	)
 	write := settingsusecase.NewWriteSettings(check, store, feed)
 
-	readAppearance := appearanceReaderFunc(settingsusecase.NewReadAppearance(store).Execute)
+	readAppearance := appearanceReaderFunc(settingsusecase.NewReadAppearance(readUnchecked).Execute)
 	writeAppearance := appearanceWriterFunc(settingsusecase.NewWriteAppearance(settingsadapter.JSONCodec{}, write).Execute)
 	warnings := themeWarningsFunc(say)
 	scales := themeusecase.NewScales(interfaceScale, textScale)

@@ -128,7 +128,7 @@ func (w *countingWatcher) save() {
 }
 
 func newThemeFeed(file *themeFile, broker *changeBroker, watcher *countingWatcher) *settings.PublishSettingChanges {
-	list := settings.NewListSettingValues(jsonCodec{}, file, file, appDeclarations{{Key: "appearance.theme"}}, pluginInfos{})
+	list := settings.NewListSettingValues(jsonCodec{}, file.ReadChecked, file.GetDefaults, appDeclarations{{Key: "appearance.theme"}}, pluginInfos{})
 	return settings.NewPublishSettingChanges(list, settings.PublishDeps{
 		Broker: broker, Watcher: watcher, GetPath: func() (string, error) { return "settings.json", nil },
 		AddDetected: func(settingsdomain.Values) {}, Report: func(error) {},

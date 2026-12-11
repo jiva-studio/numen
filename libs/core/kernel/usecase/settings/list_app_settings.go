@@ -10,7 +10,7 @@ import (
 // options it offers.
 type ListAppSettings struct {
 	codec      ValueCodec
-	file       SettingsFile
+	read       CheckedReader
 	defaults   Defaults
 	app        AppDeclarations
 	registries RegistryOptions
@@ -18,17 +18,17 @@ type ListAppSettings struct {
 
 // NewListAppSettings makes the use case. Where the file cannot be read, the values are the defaults.
 func NewListAppSettings(
-	codec ValueCodec, file SettingsFile, defaults Defaults, app AppDeclarations,
+	codec ValueCodec, read CheckedReader, defaults Defaults, app AppDeclarations,
 	registries RegistryOptions,
 ) *ListAppSettings {
-	return &ListAppSettings{codec: codec, file: file, defaults: defaults, app: app, registries: registries}
+	return &ListAppSettings{codec: codec, read: read, defaults: defaults, app: app, registries: registries}
 }
 
 // Execute lists the settings in the order the shell declares them.
 func (u *ListAppSettings) Execute() []plugin.Setting {
-	current, err := u.file.ReadChecked()
+	current, err := u.read()
 	if err != nil {
-		current = u.defaults.GetDefaults()
+		current = u.defaults()
 	}
 	declared := u.app.GetAppDeclaration()
 	shell := manifest.Settings(declared)

@@ -18,7 +18,7 @@ func TestReadAppearanceReadsTheAppearanceOfTheFile(t *testing.T) {
 		"app.appearance.textScale":      1.0,
 	}}}
 
-	got, err := settings.NewReadAppearance(file).Execute()
+	got, err := settings.NewReadAppearance(file.ReadUnchecked).Execute()
 
 	want := themedomain.Appearance{ThemeName: "preset:night", Mode: themedomain.Dark, InterfaceScale: 1.25, TextScale: 1}
 	if err != nil || got != want {

@@ -10,7 +10,6 @@ import (
 	"slices"
 
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
-	settingsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
@@ -32,7 +31,7 @@ func NewStore(
 }
 
 // ReadChecked returns the settings in force, or the defaults where the file is not there.
-func (s *Store) ReadChecked() (settingsusecase.StoredSettings, error) {
+func (s *Store) ReadChecked() (*File, error) {
 	file, err := s.ReadCheckedFile()
 	if err != nil {
 		return nil, err
@@ -84,7 +83,7 @@ func (s *Store) ReadUncheckedValues() (map[string]map[string]any, error) {
 }
 
 // ReadUnchecked returns the settings as the file holds them.
-func (s *Store) ReadUnchecked() (settingsusecase.StoredSettings, error) {
+func (s *Store) ReadUnchecked() (*File, error) {
 	path, err := s.getPath()
 	if err != nil {
 		return nil, err
@@ -204,7 +203,7 @@ func (s *Store) Write(entries []settingsdomain.Setting) error {
 type Defaults struct{}
 
 // GetDefaults returns the settings of an unconfigured installation.
-func (Defaults) GetDefaults() settingsusecase.StoredSettings {
+func (Defaults) GetDefaults() *File {
 	file := DefaultFile()
 	return &file
 }
