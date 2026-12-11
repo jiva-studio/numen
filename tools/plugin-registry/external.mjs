@@ -34,110 +34,29 @@ import {
   createCheck,
 } from './checks.mjs'
 import { describeDownloads } from './downloads.mjs'
+import { describeManifest, listAddedPermissions, splitReadme, toManifestJson } from './entry.mjs'
 import {
-  describeManifest,
-  listAddedPermissions,
-  pairScreenshots,
-  splitReadme,
-  toManifestJson,
-} from './entry.mjs'
+  REGISTRY_PATH,
+  createGitHub,
+  getLatestReleaseRevision,
+  readArtifactPlatform,
+  readChangelog,
+  readScreenshots,
+  resolveTagCommit,
+} from './github.mjs'
 import { getQuality } from './quality.mjs'
 import { fetchSource, getGitHubRemote } from './revision.mjs'
 import { inspectSource } from './source.mjs'
 
-/** The storage folder the registry and the screenshots of external plugins are published to. */
-export const REGISTRY_PATH = 'plugins/registry'
-
-const API = 'https://api.github.com'
-const RAW = 'https://raw.githubusercontent.com'
-const RELEASES_KEPT = 30
-
-const PLATFORMS = [
-  { platform: 'macos', pattern: /(^|[-_.])(darwin|macos)([-_.]|$)/i },
-  { platform: 'windows', pattern: /(^|[-_.])windows([-_.]|$)/i },
-  { platform: 'linux', pattern: /(^|[-_.])linux([-_.]|$)/i },
-]
-
-const ARCHES = [
-  { arch: 'arm64', pattern: /(^|[-_.])(arm64|aarch64)([-_.]|$)/i },
-  { arch: 'amd64', pattern: /(^|[-_.])(amd64|x86_64|x64)([-_.]|$)/i },
-  { arch: 'universal', pattern: /(^|[-_.])universal([-_.]|$)/i },
-]
-
-/**
- * A client of the GitHub REST API and of raw repository files.
- *
- * @param {{ token?: string, fetcher?: typeof fetch }} options
- */
-export const createGitHub = ({ token, fetcher = fetch } = {}) => {
-  const headers = {
-    Accept: 'application/vnd.github+json',
-    'X-GitHub-Api-Version': '2022-11-28',
-    'User-Agent': 'numen-plugin-registry',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  }
-  return {
-    /** The JSON at an API path: `{ status: 304 }` when `etag` still matches, `{ status: 404 }` when absent. */
-    getJson: async (path, etag) => {
-      const response = await fetcher(`${API}${path}`, {
-        headers: etag ? { ...headers, 'If-None-Match': etag } : headers,
-      })
-      if (response.status === 304 || response.status === 404) return { status: response.status }
-      if (!response.ok) throw new Error(`GitHub answered ${path} with ${response.status}`)
-      return { status: 200, etag: response.headers.get('etag'), body: await response.json() }
-    },
-    /** A file of a repository at a ref, or null when it is absent. */
-    getFile: async (repo, ref, path) => {
-      const response = await fetcher(`${RAW}/${repo}/${ref}/${path}`, {
-        headers: { 'User-Agent': headers['User-Agent'] },
-      })
-      if (response.status === 404) return null
-      if (!response.ok)
-        throw new Error(`${repo}@${ref}:${path} was answered with ${response.status}`)
-      return Buffer.from(await response.arrayBuffer())
-    },
-    /** The bytes at a download URL. */
-    getBytes: async (url) => {
-      const response = await fetcher(url, { headers: { 'User-Agent': headers['User-Agent'] } })
-      if (!response.ok) throw new Error(`${url} was answered with ${response.status}`)
-      return Buffer.from(await response.arrayBuffer())
-    },
-  }
-}
-
-const ARCHIVE_EXTENSION = /\.(tar\.gz|tgz|zip)$/i
-
-/** The platform and architecture an artifact archive name states, or null when it is not a platform archive. */
-export const readArtifactPlatform = (name) => {
-  if (!ARCHIVE_EXTENSION.test(name)) return null
-  const platform = PLATFORMS.find((one) => one.pattern.test(name))?.platform
-  if (!platform) return null
-  return { platform, arch: ARCHES.find((one) => one.pattern.test(name))?.arch ?? null }
+export {
+  REGISTRY_PATH,
+  createGitHub,
+  getLatestReleaseRevision,
+  readArtifactPlatform,
+  resolveTagCommit,
 }
 
 const getSha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
-
-const MAX_TAG_DEPTH = 5
-
-/**
- * Resolves a git tag on GitHub to its immutable commit SHA, dereferencing nested annotated tags.
- * Returns null when the ref cannot be resolved to a commit.
- */
-export const resolveTagCommit = async (repo, tag, github) => {
-  const ref = await github.getJson(`/repos/${repo}/git/ref/tags/${encodeURIComponent(tag)}`)
-  if (ref.status !== 200 || !ref.body?.object) return null
-  let current = ref.body.object
-  for (let depth = 0; depth < MAX_TAG_DEPTH; depth += 1) {
-    if (current?.type === 'commit' && typeof current.sha === 'string') return current.sha
-    if (current?.type !== 'tag' || typeof current.sha !== 'string') return null
-    const tagObject = await github.getJson(
-      `/repos/${repo}/git/tags/${encodeURIComponent(current.sha)}`,
-    )
-    if (tagObject.status !== 200 || !tagObject.body?.object) return null
-    current = tagObject.body.object
-  }
-  return null
-}
 
 /**
  * Verifies the build provenance of an artifact file with `gh attestation verify`; skipped where gh
@@ -146,19 +65,6 @@ export const resolveTagCommit = async (repo, tag, github) => {
 export const verifyAttestation = verifyFileAttestation
 
 const COMMIT_SHA = /^[0-9a-f]{40}$/i
-
-/**
- * The tag of the latest release of `repo` and the commit SHA it resolves to, null when the tag
- * does not resolve to a commit.
- *
- * @returns {Promise<{ tag: string, commit: string | null }>}
- */
-export const getLatestReleaseRevision = async (repo, github) => {
-  const latest = await github.getJson(`/repos/${repo}/releases/latest`)
-  if (latest.status !== 200) throw new Error(`${repo} has no published release`)
-  const tag = latest.body.tag_name
-  return { tag, commit: await resolveTagCommit(repo, tag, github) }
-}
 
 /**
  * Reads the source at the release commit or tag, fetched as `revision.mjs` fetches a repository of
@@ -298,36 +204,6 @@ const describeArtifacts = async ({
   return { artifacts, attestation, provenance }
 }
 
-const readScreenshots = async (source, tag, github, outDir) => {
-  const listing = await github.getJson(
-    `/repos/${source.repo}/contents/screenshots?ref=${encodeURIComponent(tag)}`,
-  )
-  if (listing.status !== 200 || !Array.isArray(listing.body)) return []
-  const names = listing.body.filter((one) => one.type === 'file').map((one) => one.name)
-  const getPath = (name) => `${REGISTRY_PATH}/${source.id}/screenshots/${name}`
-  const screenshots = pairScreenshots(names, getPath)
-  const kept = new Set(screenshots.flatMap((one) => [one.light, one.dark]).filter(Boolean))
-  const folder = join(outDir, source.id, 'screenshots')
-  for (const file of listing.body) {
-    if (!kept.has(getPath(file.name))) continue
-    mkdirSync(folder, { recursive: true })
-    writeFileSync(join(folder, file.name), await github.getBytes(file.download_url))
-  }
-  return screenshots
-}
-
-const readChangelog = async (repo, github) => {
-  const releases = await github.getJson(`/repos/${repo}/releases?per_page=${RELEASES_KEPT}`)
-  if (releases.status !== 200) return []
-  return releases.body
-    .filter((one) => !one.draft)
-    .map((one) => ({
-      version: one.tag_name.replace(/^v/, ''),
-      date: one.published_at,
-      notes: one.body ?? '',
-    }))
-}
-
 const writeQualityFile = (dir, file) => {
   const path = join(dir, getPluginQualityFile(file.pluginId))
   mkdirSync(dirname(path), { recursive: true })
@@ -343,25 +219,6 @@ const readJsonFile = (bytes) => {
   }
 }
 
-/**
- * The entry of an external plugin, or the previous entry when its latest release is unchanged.
- * Screenshots are written under `outDir/<id>/screenshots/`, which is published at
- * `plugins/registry/`, and the `quality.json` of the release, as `readQualityFile` reads it, under
- * `qualityOutDir/catalog/<id>/quality.json`, which is published at `plugins/`.
- *
- * @param {{ id: string, repo: string, author: string }} source - a row of `tools/plugin-registry/registry.json`
- * @param {object} context
- * @param {ReturnType<typeof createGitHub>} context.github
- * @param {Map<string, object>} context.previousById - the entries of the previous registry
- * @param {Map<string, number>} context.knownSizes - download sizes by SHA-256
- * @param {(url: string) => Promise<number | null>} context.getSize
- * @param {string} context.outDir - the folder the registry is written to
- * @param {string | null} [context.qualityOutDir] - the folder the quality file is written to
- * @param {typeof DEFAULT_VERIFIERS} [context.verifiers]
- * @param {ReturnType<typeof import('./source.mjs').createSourceReaders>} context.readers - the
- *   license and vulnerability readers
- * @returns {Promise<object>} the registry entry
- */
 /** Whether a previously stored entry still satisfies the current attestation policy and source IDs. */
 export const isStoredAttestationValid = (previous, policy, source) => {
   const check = (previous?.checks ?? []).find((one) => one.id === 'attestation')
@@ -431,7 +288,10 @@ const isReleaseUnchanged = (previous, release, commitSha, policy, source) => {
   })
 }
 
-/** The registry entry of an external plugin, or null when its manifest says isPublic false. */
+/**
+ * The entry of an external plugin, or the previous entry when its latest release is unchanged,
+ * or null when its manifest says isPublic false.
+ */
 export const collectExternal = async (source, context) => {
   const {
     github,

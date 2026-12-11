@@ -24,7 +24,7 @@ plugins/<name>/
 ├── go.mod, go.sum           # present when there is a backend
 ├── package.json             # present when there is a frontend
 ├── Makefile, .golangci.yml, .golangci-structure.yml,
-│   eslint.config.js, numen-rules.mjs, tsconfig.json   # copies of the files in plugins/.example/
+│   eslint.config.js, numen-rules/, tsconfig.json      # copies of the files in plugins/.example/
 ├── README.md
 ├── testdata/api/            # JSON fixtures of the messages between frontend and backend; the tests of both sides read them
 ├── backend/                 # Go; package main in backend/main.go

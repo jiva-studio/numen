@@ -23,7 +23,7 @@ Each entry names a check or a lint rule by what it forbids. `make checks LIST=1`
 
 ## Tooling configuration
 
-- `plugin-config-golden-parity`: `Makefile`, `.golangci.yml`, `eslint.config.js` and `tsconfig.json` of a plugin (and `numen-rules.mjs`) are the files of `plugins/.example/` byte for byte, and the golden Go linters equal those of the root `.golangci.yml`.
+- `plugin-config-golden-parity`: `Makefile`, `.golangci.yml`, `eslint.config.js` and `tsconfig.json` of a plugin (and `numen-rules/`) are the files of `plugins/.example/` byte for byte, and the golden Go linters equal those of the root `.golangci.yml`.
 
 ## Inside a Go backend
 
@@ -41,7 +41,7 @@ Each entry names a check or a lint rule by what it forbids. `make checks LIST=1`
 - `lib/` segments: no import of Vue, Pinia or `@vue/*`; no import of a `ui`, `model` or `api` segment at any depth and no `.vue` file; no `window`, `document`, `navigator`, `localStorage`, `sessionStorage`; no `setTimeout` or `setInterval`.
 - `model/` segments: no import from `ui`; no `window`, `document`, `navigator`.
 - `.vue` files: no import of a wire file, `@connectrpc/*` or `@bufbuild/*`; no `window`, `document`, `navigator`.
-- Components (`numen-rules.mjs`): at most six inline props (`numen/max-inline-props`), the statement order props and events, state, hooks, handlers, helpers (`numen/vue-script-sections`), `on<Action>` names for template event handlers (`numen/handler-naming`), at most 100 script lines (`numen/max-script-lines`); the template, depth and composable-return limits of §8.
+- Components (`numen-rules/`): at most six inline props (`numen/max-inline-props`), the statement order props and events, state, hooks, handlers, helpers (`numen/vue-script-sections`), `on<Action>` names for template event handlers (`numen/handler-naming`), at most 100 script lines (`numen/max-script-lines`); the template, depth and composable-return limits of §8.
 - `no-component-below-ui`: no `.vue` file in a `lib`, `api` or `model` segment.
 - `styles-use-tokens`: no colour literal, no `--numen-` declaration outside the token files, no `var()` fallback and no undeclared token in a style sheet.
 - `styles-use-tokens` also holds the rule `numen/no-bare-typography`: a font weight, a line height and a letter spacing take a token or a keyword, never a number.

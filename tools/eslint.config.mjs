@@ -18,6 +18,15 @@ export default [
   {
     files: ['**/*.mjs', '**/*.js'],
     languageOptions: { globals: globals.node },
-    rules: { 'no-unused-vars': unused, ...createStrictScriptRules() },
+    rules: {
+      'no-unused-vars': unused,
+      'max-lines': ['error', { max: 500 }],
+      ...createStrictScriptRules(),
+    },
+  },
+
+  {
+    files: ['**/*.test.mjs', '**/*.test.js', '**/*.spec.mjs', '**/*.spec.js'],
+    rules: { 'max-lines': 'off' },
   },
 ]
