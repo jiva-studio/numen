@@ -520,6 +520,15 @@ export function createPlainLibraryConfig(dirname) {
       rules: {
         'no-console': 'error',
         ...createStrictRules(),
+        'numen/no-double-type-assertion': 'error',
+        'numen/no-comment-only-catch': 'error',
+        '@typescript-eslint/consistent-type-assertions': [
+          'error',
+          {
+            assertionStyle: 'as',
+            objectLiteralTypeAssertions: 'never',
+          },
+        ],
         '@typescript-eslint/no-unused-vars': [
           'error',
           { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
@@ -565,7 +574,6 @@ export function createPlainLibraryConfig(dirname) {
     {
       files: ['**/*.test.ts', '**/*.spec.ts'],
       rules: {
-        'numen/no-style-declaration-read': 'error',
         'numen/no-mock-of-subject-slice': 'error',
         '@typescript-eslint/no-explicit-any': 'off',
         '@typescript-eslint/no-non-null-assertion': 'off',
@@ -575,6 +583,10 @@ export function createPlainLibraryConfig(dirname) {
         '@typescript-eslint/unbound-method': 'off',
         'no-console': 'off',
       },
+    },
+    {
+      files: ['**/*.test.ts', '**/*.spec.ts', '**/*.stories.ts', '**/testing/**/*.ts', '**/fixtures/**/*.ts'],
+      rules: { 'numen/no-style-declaration-read': 'error' },
     },
     prettier,
   ]

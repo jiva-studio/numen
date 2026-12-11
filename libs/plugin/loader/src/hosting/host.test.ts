@@ -206,7 +206,7 @@ describe('createPluginHost', () => {
       registerKind: vi.fn(() => vi.fn()),
       registerExtensionReader,
       openTab: vi.fn(async () => 't1'),
-      registerEditor: vi.fn(() => undefined as unknown as () => void),
+      registerEditor: vi.fn((): any => undefined),
     })
     const ctxNoExt = hostNoExt.lifecycle.createContext(
       'noext.plugin',
@@ -590,7 +590,7 @@ describe('a view mounted by a plugin', () => {
       registerExtensionReader: () => vi.fn(),
       openTab: () => Promise.resolve('tab'),
       getNoteBuffer: () => store ?? undefined,
-    } as unknown as TestHostDeps)
+    })
     const notesPlugin = host.lifecycle.createContext(
       'md.numen.notes',
       createMockManifest('md.numen.notes', {
@@ -680,7 +680,8 @@ describe('a view mounted by a plugin', () => {
   it('refuses to mount the note editor with a context that hides its path from in', async () => {
     const { opened, createCaller } = createHost()
     const element = document.createElement('div')
-    const context = new Proxy({} as NoteEditorContext, {
+    const target: any = {}
+    const context = new Proxy<NoteEditorContext>(target, {
       has: () => false,
       get: (_target, key) => (key === 'path' ? 'Notes/Example.md' : undefined),
     })

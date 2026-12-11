@@ -21,7 +21,7 @@ const mountPopup = (props: Partial<PopupProps> = {}) => {
         { id: 'large', text: 'Large' },
       ],
       words: { label: 'Sizes' },
-      at: { x: 40, y: 60 },
+      placement: { at: { x: 40, y: 60 } },
       ...props,
     },
     attachTo: document.body,

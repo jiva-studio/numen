@@ -14,7 +14,7 @@ import { useViewport } from '@numen/ui'
 import { onNextFrame } from '@numen/ui'
 import { usePanScroll } from '../model/scroll'
 import { useRowLayout } from '../model/useRowLayout'
-import { usePageImageUrl } from '../model/usePageImageUrl'
+import { resolvePageImageUrl } from '../model/resolvePageImageUrl'
 import { useRowRestore } from '../model/useRowRestore'
 import { PAGE_UNDRAWN, READER_WORDS, getFitZoom, getTurnTarget } from '../lib/strip'
 import type { ReaderProps } from './Reader.types'
@@ -94,7 +94,11 @@ const { measure, isPutting } = useRowRestore({
   scroll: scroll.moves,
 })
 
-const getImageUrl = usePageImageUrl({ getPicture: () => props.getPicture, drawnWidth, sharpPages })
+const getImageUrl = resolvePageImageUrl({
+  getPicture: () => props.getPicture,
+  drawnWidth,
+  sharpPages,
+})
 
 /* -------------------------------- Handlers -------------------------------- */
 const isShown = (): boolean => (area.value?.clientWidth ?? 0) > 0

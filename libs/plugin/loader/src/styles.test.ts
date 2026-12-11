@@ -15,7 +15,7 @@ class TextSheet {
 }
 
 const answer = (text: string, ok = true) =>
-  vi.fn(async () => ({ ok, text: async () => text }) as unknown as Response)
+  vi.fn(async () => new Response(text, { status: ok ? 200 : 500 }))
 
 const nativeAdoptedDescriptor = Object.getOwnPropertyDescriptor(
   Document.prototype,
@@ -66,11 +66,11 @@ describe('the plugin styles', () => {
   })
 
   it('constructs a sheet with optional baseURL and returns undefined on parse error', () => {
-    const withoutBase = createSheet('.a {}') as unknown as TextSheet
+    const withoutBase: any = createSheet('.a {}')
     expect(withoutBase.text).toBe('.a {}')
     expect(withoutBase.baseURL).toBeUndefined()
 
-    const withBase = createSheet('.b {}', 'https://example.org/s.css') as unknown as TextSheet
+    const withBase: any = createSheet('.b {}', 'https://example.org/s.css')
     expect(withBase.text).toBe('.b {}')
     expect(withBase.baseURL).toBe('https://example.org/s.css')
 
@@ -84,7 +84,7 @@ describe('the plugin styles', () => {
 
     expect(fetchFn).toHaveBeenCalledWith('/plugin/md.numen.sketch/dist/styles.css')
     expect(styles.getUrl('md.numen.sketch')).toBe('/plugin/md.numen.sketch/dist/styles.css')
-    const sheet = styles.getSheet('md.numen.sketch') as unknown as TextSheet
+    const sheet: any = styles.getSheet('md.numen.sketch')
     expect(sheet.text).toBe('.sketch { color: red }')
     expect(sheet.baseURL).toContain('/plugin/md.numen.sketch/dist/styles.css')
 
@@ -115,13 +115,13 @@ describe('the plugin styles', () => {
 
     await styles.load('md.numen.sketch', '/stale.css', async () => {
       styles.register('md.numen.sketch', '/newer.css')
-      return { ok: true, text: async () => '.stale {}' } as unknown as Response
+      return new Response('.stale {}')
     })
     expect(styles.getSheet('md.numen.sketch')).toBeUndefined()
   })
 
   it('adopts a sheet into a root once and removes it on the last release', async () => {
-    const existing = new TextSheet() as unknown as CSSStyleSheet
+    const existing: any = new TextSheet()
     document.adoptedStyleSheets = [existing]
     await styles.load('md.numen.sketch', '/s.css', answer('.a {}'))
     const sheet = styles.getSheet('md.numen.sketch')!

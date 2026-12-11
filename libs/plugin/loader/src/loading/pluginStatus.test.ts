@@ -6,28 +6,32 @@ import { createPluginStatus } from './pluginStatus'
 const ORCHARD = 'org.example.orchard'
 
 const createHost = (): LoaderHost => ({
-  createContext: (pluginId: string) =>
-    ({ plugin: { identity: { id: pluginId } }, host: {} }) as unknown as PluginParts,
+  createContext: (pluginId: string): PluginParts => {
+    const parts: any = { plugin: { identity: { id: pluginId } }, host: {} }
+    return parts
+  },
   disposePlugin: vi.fn(),
   disposeAll: vi.fn(),
 })
 
-const createLoader = (status: ReturnType<typeof createPluginStatus>, isBroken = false) =>
-  createTestPluginLoader({
+const createLoader = (status: ReturnType<typeof createPluginStatus>, isBroken = false) => {
+  const mockFetch: any = async (url: string) =>
+    new Response(
+      String(url).endsWith('.css')
+        ? ''
+        : JSON.stringify({ id: ORCHARD, name: 'Orchard', version: '1.0.0', frontend: {} }),
+    )
+  return createTestPluginLoader({
     host: createHost(),
     status,
-    fetch: (async (url: string) =>
-      new Response(
-        String(url).endsWith('.css')
-          ? ''
-          : JSON.stringify({ id: ORCHARD, name: 'Orchard', version: '1.0.0', frontend: {} }),
-      )) as unknown as typeof fetch,
+    fetch: mockFetch,
     importModule: async () => ({
       activate: async () => {
         if (isBroken) throw new Error('the orchard is closed')
       },
     }),
   })
+}
 
 describe('the status made before the loader', () => {
   it('counts every plugin as starting until the loader runs', () => {

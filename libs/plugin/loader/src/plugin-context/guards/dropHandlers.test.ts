@@ -3,7 +3,7 @@ import { createMockManifest } from '@numen/core-client/testing'
 import { createPluginParts } from '../context'
 import { createTestContextHost } from '../../testing/contextHost'
 import type { DropRegistration } from '@numen/plugin-sdk'
-import { createTestPluginHost, type TestHostDeps } from '../../testing/hostDeps'
+import { createTestPluginHost } from '../../testing/hostDeps'
 
 const URI_LIST = 'text/uri-list'
 
@@ -107,7 +107,7 @@ describe('a drop in a host with several plugins', () => {
       registerKind: () => vi.fn(),
       registerExtensionReader: () => vi.fn(),
       openTab: () => Promise.resolve('tab'),
-    } as unknown as TestHostDeps)
+    })
   const sampleManifest = (id: string, dropTypes: readonly string[]) =>
     createMockManifest(id, { permissions: ['vault:read'], dropTypes })
 

@@ -14,17 +14,16 @@ const version = {
 }
 
 const createClient = (requests: unknown[]): TextClient => ({
-  readLiveText: async () =>
-    ({
-      version,
-      segments: [{ text: 'Good morning.\n', heading: '', selector: '{"t":[0,1.5]}' }],
-    }) as unknown as Awaited<ReturnType<TextClient['readLiveText']>>,
-  createTextEdit: async (request) => {
+  readLiveText: async (): Promise<any> => ({
+    version,
+    segments: [{ text: 'Good morning.\n', heading: '', selector: '{"t":[0,1.5]}' }],
+  }),
+  createTextEdit: async (request): Promise<any> => {
     requests.push(request)
     return {
       version: { ...version, pluginId: request.pluginId, sourceVersionId: request.sourceVersionId },
       error: WIRE_ERROR_CODE.UNSPECIFIED,
-    } as unknown as Awaited<ReturnType<TextClient['createTextEdit']>>
+    }
   },
 })
 
@@ -32,7 +31,7 @@ describe('the text versions a plugin view reads', () => {
   it('reads the live text with its selectors parsed and omits invalid selectors or empty headings', async () => {
     const readPaths: string[] = []
     const client: TextClient = {
-      readLiveText: async (req) => {
+      readLiveText: async (req): Promise<any> => {
         readPaths.push(req.path ?? '')
         return {
           version,
@@ -43,9 +42,9 @@ describe('the text versions a plugin view reads', () => {
             { text: 'Null selector.\n', heading: '', selector: 'null' },
             { text: 'Primitive selector.\n', heading: '', selector: '42' },
           ],
-        } as unknown as Awaited<ReturnType<TextClient['readLiveText']>>
+        }
       },
-      createTextEdit: async () => ({}) as never,
+      createTextEdit: async (): Promise<any> => ({}),
     }
     const live = await createPluginTexts(client, 'md.numen.views.media.viewer').readLiveText(
       'talks/morning.mp3',
@@ -72,12 +71,11 @@ describe('the text versions a plugin view reads', () => {
       sourceProperty: { key: 'url', value: 'https://example.org/talk' },
     }
     const client: TextClient = {
-      readLiveText: async (req) =>
-        ({
-          version: req.path === 'talks/link.md' ? linked : version,
-          segments: [],
-        }) as unknown as Awaited<ReturnType<TextClient['readLiveText']>>,
-      createTextEdit: async () => ({}) as never,
+      readLiveText: async (req): Promise<any> => ({
+        version: req.path === 'talks/link.md' ? linked : version,
+        segments: [],
+      }),
+      createTextEdit: async (): Promise<any> => ({}),
     }
     const texts = createPluginTexts(client, 'md.numen.views.media-player')
 
@@ -93,11 +91,8 @@ describe('the text versions a plugin view reads', () => {
 
   it('returns null when readLiveText answers without a version', async () => {
     const client: TextClient = {
-      readLiveText: async () =>
-        ({ version: undefined, segments: [] }) as unknown as Awaited<
-          ReturnType<TextClient['readLiveText']>
-        >,
-      createTextEdit: async () => ({}) as never,
+      readLiveText: async (): Promise<any> => ({ version: undefined, segments: [] }),
+      createTextEdit: async (): Promise<any> => ({}),
     }
     const live = await createPluginTexts(client, 'md.numen.views.media.viewer').readLiveText(
       'talks/missing.mp3',
@@ -130,12 +125,11 @@ describe('the text versions a plugin view reads', () => {
 
   it('reports notFound and invalid errors from createTextEdit', async () => {
     const makeErrorClient = (error: number, hasVersion = false): TextClient => ({
-      readLiveText: async () => ({}) as never,
-      createTextEdit: async () =>
-        ({
-          version: hasVersion ? version : undefined,
-          error,
-        }) as unknown as Awaited<ReturnType<TextClient['createTextEdit']>>,
+      readLiveText: async (): Promise<any> => ({}),
+      createTextEdit: async (): Promise<any> => ({
+        version: hasVersion ? version : undefined,
+        error,
+      }),
     })
 
     const missing = await createPluginTexts(

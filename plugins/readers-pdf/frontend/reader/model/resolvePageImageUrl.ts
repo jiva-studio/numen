@@ -7,7 +7,7 @@ export interface PageImageSources {
 }
 
 /** The address of the picture of a page, empty while the page is not due to be sharp or no width is known to ask it at. */
-export function usePageImageUrl({ getPicture, drawnWidth, sharpPages }: PageImageSources) {
+export function resolvePageImageUrl({ getPicture, drawnWidth, sharpPages }: PageImageSources) {
   return (page: number): string =>
     drawnWidth.value > 0 && sharpPages.value.has(page) ? getPicture()(page) : ''
 }

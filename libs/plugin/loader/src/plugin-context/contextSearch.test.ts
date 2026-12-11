@@ -8,22 +8,20 @@ import { createPluginSearch } from '../pluginSearch'
 import { createTestContextHost } from '../testing/contextHost'
 
 const createContext = (permissions: readonly string[]) => {
+  const stats: any = {
+    error: WIRE_ERROR_CODE.UNSPECIFIED,
+    recipe: 'local|bge-m3|1024',
+    model: 'bge-m3',
+    dimensions: 1024n,
+    chunkCount: 40n,
+    vectorCount: 32n,
+    sourceCount: 6n,
+    extensions: [],
+    databaseBytes: 8192n,
+    vectorBytes: 4096n,
+  }
   const client: IndexStatsClient = {
-    getIndexStats: vi.fn(
-      async () =>
-        ({
-          error: WIRE_ERROR_CODE.UNSPECIFIED,
-          recipe: 'local|bge-m3|1024',
-          model: 'bge-m3',
-          dimensions: 1024n,
-          chunkCount: 40n,
-          vectorCount: 32n,
-          sourceCount: 6n,
-          extensions: [],
-          databaseBytes: 8192n,
-          vectorBytes: 4096n,
-        }) as unknown as Awaited<ReturnType<IndexStatsClient['getIndexStats']>>,
-    ),
+    getIndexStats: vi.fn(async () => stats),
   }
   const host = createTestContextHost({ vault: { getSearch: () => createPluginSearch(client) } })
   const context = createPluginParts('md.numen.tools.index.stats', host, {

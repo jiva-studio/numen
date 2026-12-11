@@ -1,6 +1,6 @@
 /** The slot entries the registry reads from a manifest. Every manifest here is invented. */
 import { describe, expect, it } from 'vitest'
-import { parseManifest, type Manifest } from '@numen/core-client'
+import { parseManifest } from '@numen/core-client'
 import { readManifestSlotEntries } from './slotRegistry'
 
 const getIcon = (name: string) => ({ iconName: name })
@@ -64,7 +64,8 @@ describe('readManifestSlotEntries', () => {
     expect(readManifestSlotEntries('org.example.ledger', read(undefined), getIcon)).toStrictEqual(
       [],
     )
-    expect(readManifestSlotEntries('org.example.ledger', {} as Manifest, getIcon)).toStrictEqual([])
+    const emptyManifest: any = {}
+    expect(readManifestSlotEntries('org.example.ledger', emptyManifest, getIcon)).toStrictEqual([])
   })
 
   it('keeps non-empty values on a slot entry', () => {

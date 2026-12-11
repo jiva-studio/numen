@@ -31,8 +31,10 @@ const MANIFESTS: Record<string, unknown> = {
 
 const createHost = () =>
   ({
-    createContext: (pluginId: string) =>
-      ({ plugin: { identity: { id: pluginId } }, host: {} }) as unknown as PluginParts,
+    createContext: (pluginId: string): PluginParts => {
+      const parts: any = { plugin: { identity: { id: pluginId } }, host: {} }
+      return parts
+    },
     disposePlugin: vi.fn<(pluginId: string) => void>(),
     disposeAll: vi.fn(),
   }) satisfies LoaderHost
@@ -45,12 +47,13 @@ const createLoader = (
 ) => {
   const log: string[] = []
   const host = createHost()
+  const mockFetch: any = async (url: string) => {
+    const id = Object.keys(MANIFESTS).find((one) => String(url).includes(`/${one}/`))!
+    return new Response(String(url).endsWith('.css') ? '' : JSON.stringify(MANIFESTS[id]))
+  }
   const loader = createTestPluginLoader({
     host,
-    fetch: (async (url: string) => {
-      const id = Object.keys(MANIFESTS).find((one) => String(url).includes(`/${one}/`))!
-      return new Response(String(url).endsWith('.css') ? '' : JSON.stringify(MANIFESTS[id]))
-    }) as unknown as typeof fetch,
+    fetch: mockFetch,
     importModule: async (url: string) => {
       const id = Object.keys(MANIFESTS).find((one) => url.includes(`/${one}/`))!
       log.push(`read ${id}`)

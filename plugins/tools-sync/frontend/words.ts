@@ -15,6 +15,12 @@ function getWaitText(seconds: number): string {
   return ` Try again in ${Math.ceil(seconds / 86_400)} days.`
 }
 
+const PLAN_FITS: Readonly<Record<string, readonly string[]>> = {
+  '10 GB': ['≈ 1,000 PDF books', '170 hours of lectures', '7 hours of video'],
+  '100 GB': ['≈ 10,000 PDF books', '1,700 hours of lectures', '70 hours of video'],
+  '250 GB': ['≈ 25,000 PDF books', '4,300 hours of lectures', '170 hours of video'],
+}
+
 export const WORDS = {
   selectEmpty: 'No choices',
   syncingLabel: 'Syncing…',
@@ -39,11 +45,7 @@ export const WORDS = {
   choosePlanTitle: 'Choose a plan',
   plansLoading: 'Loading the plans…',
   recommended: 'Recommended',
-  planFits: {
-    '10 GB': ['≈ 1,000 PDF books', '170 hours of lectures', '7 hours of video'],
-    '100 GB': ['≈ 10,000 PDF books', '1,700 hours of lectures', '70 hours of video'],
-    '250 GB': ['≈ 25,000 PDF books', '4,300 hours of lectures', '170 hours of video'],
-  } as Readonly<Record<string, readonly string[]>>,
+  planFits: PLAN_FITS,
   planIncludes: [
     {
       title: 'End-to-end encrypted',

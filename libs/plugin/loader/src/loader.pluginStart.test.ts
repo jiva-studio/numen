@@ -39,19 +39,22 @@ type Gate = ReturnType<typeof createSignal>
 
 const createLoader = (activations: Record<string, Gate> = {}, options: LoaderOptions = {}) => {
   const host = {
-    createContext: (pluginId: string) =>
-      ({ plugin: { identity: { id: pluginId } }, host: {} }) as unknown as PluginParts,
+    createContext: (pluginId: string): PluginParts => {
+      const parts: any = { plugin: { identity: { id: pluginId } }, host: {} }
+      return parts
+    },
     disposePlugin: vi.fn<(pluginId: string) => void>(),
     disposeAll: vi.fn(),
     getSetting: <T>(pluginId: string, key: string) =>
       (key === 'enabled' && options.disabled?.includes(pluginId) ? false : undefined) as T,
   } satisfies LoaderHost
+  const mockFetch: any = async (url: string) => {
+    const id = Object.keys(MANIFESTS).find((one) => String(url).includes(`/${one}/`))!
+    return new Response(String(url).endsWith('.css') ? '' : JSON.stringify(MANIFESTS[id]))
+  }
   return createTestPluginLoader({
     host,
-    fetch: (async (url: string) => {
-      const id = Object.keys(MANIFESTS).find((one) => String(url).includes(`/${one}/`))!
-      return new Response(String(url).endsWith('.css') ? '' : JSON.stringify(MANIFESTS[id]))
-    }) as unknown as typeof fetch,
+    fetch: mockFetch,
     importModule: async (url: string) => {
       const id = Object.keys(MANIFESTS).find((one) => url.includes(`/${one}/`))!
       return {

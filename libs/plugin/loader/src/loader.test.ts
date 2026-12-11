@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { PluginSettings, PluginLifecycle } from '@numen/plugin-sdk'
+import type { PluginLifecycle } from '@numen/plugin-sdk'
 import { parseManifest } from '@numen/core-client'
 import { createMockManifest } from '@numen/core-client/testing'
 import { createMockNoticeHost, createMockSlotHost } from '@numen/plugin-sdk/testing'
@@ -40,9 +40,10 @@ describe('createPluginLoader', () => {
     const settings = new Map<string, unknown>()
     const settingListeners = new Map<string, Set<(val: unknown) => void | Promise<void>>>()
 
-    const getSetting: NonNullable<LoaderHost['getSetting']> = vi.fn(
-      (pluginId: string, key: string) => settings.get(`${pluginId}.${key}`),
-    ) as unknown as NonNullable<LoaderHost['getSetting']>
+    const getSettingImpl: any = vi.fn((pluginId: string, key: string) =>
+      settings.get(`${pluginId}.${key}`),
+    )
+    const getSetting: NonNullable<LoaderHost['getSetting']> = getSettingImpl
     const watchSetting = vi.fn(
       (pluginId: string, key: string, handler: (val: unknown) => void | Promise<void>) => {
         const compositeKey = `${pluginId}.${key}`
@@ -91,9 +92,7 @@ describe('createPluginLoader', () => {
               addSettingsView: vi.fn(noop),
             },
             settings: {
-              get: vi.fn((key: string) =>
-                getSetting(pluginId, key),
-              ) as unknown as PluginSettings['get'],
+              get: vi.fn((key: string): any => getSetting(pluginId, key)),
               onChange: vi.fn((key: string, handler: (val: unknown) => void) =>
                 watchSetting(pluginId, key, handler),
               ),
@@ -135,11 +134,8 @@ describe('createPluginLoader', () => {
     }
   }
 
-  const frontendManifestFetch = (async () =>
-    ({
-      ok: true,
-      text: async () => JSON.stringify({ id: 'x', frontend: {} }),
-    }) as Response) as unknown as typeof fetch
+  const frontendManifestFetch: any = async () =>
+    new Response(JSON.stringify({ id: 'x', frontend: {} }))
 
   const styles = createPluginStyles()
 
@@ -277,17 +273,15 @@ describe('createPluginLoader', () => {
     let activated = false
     let deactivated = false
 
-    const mockFetch = vi.fn(async (url: string | URL | Request) => {
+    const mockFetch: any = vi.fn(async (url: string | URL | Request) => {
       if (String(url).endsWith('manifest.json')) manifestFetchedUrl = String(url)
-      return {
-        ok: true,
-        text: async () =>
-          JSON.stringify({
-            id: 'dynamic.sample',
-            name: 'Dynamic Sample',
-            frontend: {},
-          }),
-      } as Response
+      return new Response(
+        JSON.stringify({
+          id: 'dynamic.sample',
+          name: 'Dynamic Sample',
+          frontend: {},
+        }),
+      )
     })
 
     const mockDynamicImport = vi.fn(async (url: string) => {
@@ -303,7 +297,7 @@ describe('createPluginLoader', () => {
     })
 
     const loader = createTestLoader(host, {
-      fetch: mockFetch as unknown as typeof fetch,
+      fetch: mockFetch,
       importModule: mockDynamicImport,
     })
 
@@ -368,15 +362,15 @@ describe('createPluginLoader', () => {
 
 describe('createPluginLoader catalog manifests', () => {
   it('passes the registered manifest to the context of a plugin', async () => {
-    const createContext = vi.fn(
-      (pluginId: string) =>
-        ({ plugin: { identity: { id: pluginId } }, host: {} }) as unknown as PluginParts,
-    )
-    const host = {
+    const createContext = vi.fn((pluginId: string): PluginParts => {
+      const parts: any = { plugin: { identity: { id: pluginId } }, host: {} }
+      return parts
+    })
+    const host: LoaderHost = {
       createContext,
       disposePlugin: vi.fn(),
       disposeAll: vi.fn(),
-    } as unknown as LoaderHost
+    }
     const manifest = createMockManifest('cat.plugin', {
       name: 'Cat',
       version: '1',

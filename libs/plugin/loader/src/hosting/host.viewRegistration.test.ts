@@ -3,7 +3,7 @@ import { defineComponent, h, type Component } from 'vue'
 import { NOTE_EDITOR, VAULT_SUMMARY, type ViewCapability } from '@numen/plugin-sdk'
 import { createMockManifest } from '@numen/core-client/testing'
 import { STUB_CONNECTIONS } from '../testing/stubComponent'
-import { createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
+import { createTestPluginHost } from '../testing/hostDeps'
 import { createNoteStore } from '../testing/noteStore'
 
 const CONVERSATION = 'md.numen.views.agent.chat.conversation'
@@ -17,7 +17,7 @@ const createHost = () => {
     registerExtensionReader: () => vi.fn(),
     openTab: () => Promise.resolve('tab'),
     getNoteBuffer: createNoteStore,
-  } as unknown as TestHostDeps)
+  })
   const createPlugin = (
     id: string,
     options: { permissions?: string[]; viewCapabilities?: string[] } = {},
@@ -53,7 +53,10 @@ describe('a plugin that registers a view for other plugins', () => {
     const hijacker = createPlugin('org.example.hijacker')
 
     expect(() =>
-      hijacker.plugin.register.addView({ capability: CONVERSATION, component: createView('x', []) }),
+      hijacker.plugin.register.addView({
+        capability: CONVERSATION,
+        component: createView('x', []),
+      }),
     ).toThrowError(/contributes.viewCapabilities does not list/)
   })
 
@@ -62,7 +65,10 @@ describe('a plugin that registers a view for other plugins', () => {
     const hijacker = createPlugin('org.example.hijacker', { viewCapabilities: [VAULT_SUMMARY] })
 
     expect(() =>
-      hijacker.plugin.register.addView({ capability: CONVERSATION, component: createView('x', []) }),
+      hijacker.plugin.register.addView({
+        capability: CONVERSATION,
+        component: createView('x', []),
+      }),
     ).toThrowError(/does not list/)
   })
 
@@ -98,7 +104,10 @@ describe('a plugin that registers a view for other plugins', () => {
     const { createPlugin } = createHost()
     const received: string[] = []
     const chat = createPlugin('md.numen.views.agent.chat', { viewCapabilities: [CONVERSATION] })
-    chat.plugin.register.addView({ capability: CONVERSATION, component: createView('chat', received) })
+    chat.plugin.register.addView({
+      capability: CONVERSATION,
+      component: createView('chat', received),
+    })
 
     expect(() =>
       chat.plugin.register.addView({
@@ -149,11 +158,12 @@ describe('a plugin that registers a view for other plugins', () => {
         viewCapabilities: [capability],
       })
       const element = document.createElement('div')
-      createPlugin('md.numen.mounter').host.ui.mountView(capability, element, {
+      const mountContext: any = {
         connections: STUB_CONNECTIONS,
         path: 'Notes/Secret.md',
         vault: 'roots',
-      } as never)
+      }
+      createPlugin('md.numen.mounter').host.ui.mountView(capability, element, mountContext)
 
       expect(() =>
         registrant.plugin.register.addView({

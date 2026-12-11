@@ -24,8 +24,8 @@ describe('useVaultList', () => {
       onSwitch,
     })
 
-    expect(list.popup.value.at).toStrictEqual({ x: 0, y: 0 })
-    expect(list.popup.value.asking).toBe(0)
+    expect(list.popup.value.placement.at).toStrictEqual({ x: 0, y: 0 })
+    expect(list.popup.value.placement.asking).toBe(0)
     expect(list.popup.value.modelValue).toBeNull()
 
     list.select('v1')
@@ -45,8 +45,8 @@ describe('useVaultList', () => {
     list.toggle()
 
     expect(list.isListOpen.value).toBe(true)
-    expect(list.popup.value.at).toStrictEqual({ x: 0, y: 0 })
-    expect(list.popup.value.asking).toBe(0)
+    expect(list.popup.value.placement.at).toStrictEqual({ x: 0, y: 0 })
+    expect(list.popup.value.placement.asking).toBe(0)
   })
 
   it('positions the popup below the trigger element and matches its width', () => {
@@ -63,8 +63,8 @@ describe('useVaultList', () => {
 
     list.toggle()
 
-    expect(list.popup.value.at).toStrictEqual({ x: 18, y: 50 })
-    expect(list.popup.value.asking).toBe(140)
+    expect(list.popup.value.placement.at).toStrictEqual({ x: 18, y: 50 })
+    expect(list.popup.value.placement.asking).toBe(140)
 
     list.toggle()
     expect(list.isListOpen.value).toBe(false)
@@ -85,7 +85,7 @@ describe('useVaultList', () => {
 
     try {
       list.toggle()
-      expect(list.popup.value.at).toStrictEqual({ x: 18, y: 36 })
+      expect(list.popup.value.placement.at).toStrictEqual({ x: 18, y: 36 })
     } finally {
       document.documentElement.style.removeProperty('--numen-title-bar-gap')
       el.remove()

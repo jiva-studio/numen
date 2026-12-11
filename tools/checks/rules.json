@@ -1636,6 +1636,7 @@
       "name": "ts/plugin-names",
       "paths": [
         "plugins/*/manifest.json",
+        "libs/shared/protocol/slots.json",
         "libs/core/kernel/**/*.go",
         "apps/desktop/**/*.go",
         "apps/desktop/editor/src/**",
@@ -1644,6 +1645,8 @@
         "libs/core/client/src/**",
         "libs/plugin/loader/src/**",
         "libs/plugin/manager/src/**",
+        "libs/plugin/sdk-go/**/*.go",
+        "libs/plugin/sdk-ts/src/**",
         "libs/ui/components/src/**",
         "libs/ui/workbench/src/**"
       ],
@@ -2187,6 +2190,62 @@
       "runner": "eslint"
     },
     {
+      "name": "eslint/literal-text",
+      "paths": [
+        "tools/lint-layers/base-eslint.mjs",
+        "tools/lint-layers/numen-rules.mjs"
+      ],
+      "tags": [
+        "style",
+        "ts",
+        "fast"
+      ],
+      "selftest": "../lint-layers/literalText.test.mjs",
+      "runner": "eslint"
+    },
+    {
+      "name": "eslint/page-globals",
+      "paths": [
+        "tools/lint-layers/base-eslint.mjs",
+        "tools/lint-layers/numen-rules.mjs"
+      ],
+      "tags": [
+        "style",
+        "ts",
+        "fast"
+      ],
+      "selftest": "../lint-layers/pageGlobals.test.mjs",
+      "runner": "eslint"
+    },
+    {
+      "name": "eslint/plain-library",
+      "paths": [
+        "tools/lint-layers/base-eslint.mjs",
+        "tools/lint-layers/numen-rules.mjs"
+      ],
+      "tags": [
+        "style",
+        "ts",
+        "fast"
+      ],
+      "selftest": "../lint-layers/plainLibrary.test.mjs",
+      "runner": "eslint"
+    },
+    {
+      "name": "eslint/style-declaration",
+      "paths": [
+        "tools/lint-layers/base-eslint.mjs",
+        "tools/lint-layers/numen-rules.mjs"
+      ],
+      "tags": [
+        "style",
+        "ts",
+        "fast"
+      ],
+      "selftest": "../lint-layers/styleDeclaration.test.mjs",
+      "runner": "eslint"
+    },
+    {
       "name": "stylelint/style-declaration",
       "paths": [
         "tools/lint-layers/chromeMounts.mjs",
@@ -2200,7 +2259,7 @@
         "library",
         "fast"
       ],
-      "selftest": "../lint-layers/styleDeclaration.test.mjs",
+      "selftest": "structure/ts/styles/check.test.mjs",
       "runner": "stylelint"
     },
     {

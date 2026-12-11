@@ -75,13 +75,13 @@ function createFixtureParts() {
   const configurableWatchFn = vi.fn(() => createDisposable())
   const writableWatchFn = vi.fn(() => createDisposable())
 
-  const commands = {
+  const commands: any = {
     label: 'cmd',
     watch: watchFn,
     getNull: () => null,
     getPrimitive: () => 'ok',
     getPlain: () => ({ dispose: 'not-a-fn' }),
-  } as unknown as TestParts['host']['ui']['commands']
+  }
   Object.defineProperty(commands, 'fixedFn', {
     value: fixedFn,
     configurable: false,
@@ -93,7 +93,7 @@ function createFixtureParts() {
     watch: inheritedWatchFn,
   }) as TestParts['host']['ui']['inherited']
 
-  const configurableNonWritable = {} as TestParts['host']['ui']['configurableNonWritable']
+  const configurableNonWritable: any = {}
   Object.defineProperty(configurableNonWritable, 'watch', {
     value: configurableWatchFn,
     configurable: true,
@@ -101,7 +101,7 @@ function createFixtureParts() {
     enumerable: true,
   })
 
-  const nonConfigurableWritable = {} as TestParts['host']['ui']['nonConfigurableWritable']
+  const nonConfigurableWritable: any = {}
   Object.defineProperty(nonConfigurableWritable, 'watch', {
     value: writableWatchFn,
     configurable: false,
@@ -111,7 +111,7 @@ function createFixtureParts() {
 
   const frozenGroup = { run: vi.fn(() => createDisposable()) }
 
-  const plugin = {
+  const plugin: any = {
     version: '1.0',
     extra: null,
     identity: {
@@ -132,7 +132,7 @@ function createFixtureParts() {
     '': {
       run: emptyGroupRunFn,
     },
-  } as unknown as TestParts['plugin']
+  }
   Object.defineProperty(plugin, 'frozenGroup', {
     value: frozenGroup,
     configurable: false,
@@ -150,8 +150,9 @@ function createFixtureParts() {
     },
   }
 
+  const rawParts: any = { plugin, host }
   return {
-    parts: { plugin, host } as unknown as PluginParts,
+    parts: rawParts as PluginParts,
     subscriptions,
     rawTags,
     rawItems,
@@ -176,7 +177,7 @@ describe('createStartScope', () => {
   it('blocks register and /^on[A-Z]/ calls after cancel while still running non-registration calls', () => {
     const fixture = createFixtureParts()
     const scope = createStartScope()
-    const wrapped = scope.wrapParts(fixture.parts) as unknown as TestParts
+    const wrapped: TestParts = scope.wrapParts(fixture.parts) as any
 
     scope.cancel()
     expect(scope.isCancelled()).toBe(true)
@@ -209,7 +210,7 @@ describe('createStartScope', () => {
   it('ignores non-disposable return values from wrapped calls before and after cancel', () => {
     const fixture = createFixtureParts()
     const scope = createStartScope()
-    const wrapped = scope.wrapParts(fixture.parts) as unknown as TestParts
+    const wrapped: TestParts = scope.wrapParts(fixture.parts) as any
 
     expect(wrapped.host.ui.commands.getNull()).toBeNull()
     expect(wrapped.host.ui.commands.getPrimitive()).toBe('ok')
@@ -224,7 +225,7 @@ describe('createStartScope', () => {
   it('respects property descriptors across inherited, configurable, writable, and non-replaceable members', () => {
     const fixture = createFixtureParts()
     const scope = createStartScope()
-    const wrapped = scope.wrapParts(fixture.parts) as unknown as TestParts
+    const wrapped: TestParts = scope.wrapParts(fixture.parts) as any
 
     const dInherited = wrapped.host.ui.inherited.watch()
     const dConfigurable = wrapped.host.ui.configurableNonWritable.watch()
@@ -246,7 +247,7 @@ describe('createStartScope', () => {
   it('caches wrapped groups and services and leaves non-subscription arrays and non-array subscriptions raw', () => {
     const fixture = createFixtureParts()
     const scope = createStartScope()
-    const wrapped = scope.wrapParts(fixture.parts) as unknown as TestParts
+    const wrapped: TestParts = scope.wrapParts(fixture.parts) as any
 
     expect(wrapped.host.ui).toBe(wrapped.host.ui)
     expect(wrapped.host.ui.commands).toBe(wrapped.host.ui.commands)
@@ -261,7 +262,7 @@ describe('createStartScope', () => {
     fixture.subscriptions.push(preExisting)
 
     const scope = createStartScope()
-    const wrapped = scope.wrapParts(fixture.parts) as unknown as TestParts
+    const wrapped: TestParts = scope.wrapParts(fixture.parts) as any
 
     const pushed = createDisposable()
     wrapped.plugin.identity.subscriptions.push(pushed)
@@ -280,7 +281,7 @@ describe('createStartScope', () => {
   it('passes everything through and releases tracked state once end has run', () => {
     const fixture = createFixtureParts()
     const scope = createStartScope()
-    const wrapped = scope.wrapParts(fixture.parts) as unknown as TestParts
+    const wrapped: TestParts = scope.wrapParts(fixture.parts) as any
 
     const beforeEndService = wrapped.host.ui.commands.watch()
     const beforeEndSub = createDisposable()
@@ -307,7 +308,7 @@ describe('createStartScope', () => {
   it('stops treating the scope as cancelled if end is called after cancel', () => {
     const fixture = createFixtureParts()
     const scope = createStartScope()
-    const wrapped = scope.wrapParts(fixture.parts) as unknown as TestParts
+    const wrapped: TestParts = scope.wrapParts(fixture.parts) as any
 
     scope.cancel()
     expect(scope.isCancelled()).toBe(true)

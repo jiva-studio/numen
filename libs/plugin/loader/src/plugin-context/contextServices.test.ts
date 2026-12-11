@@ -6,12 +6,8 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   isUnsavedBuffersError,
   UnsavedBuffersError,
-  type BufferHost,
   type HostServices,
-  type VaultFiles,
   type VaultNotes,
-  type VaultRelations,
-  type WorkspaceHost,
 } from '@numen/plugin-sdk'
 import { asValue } from '@numen/result'
 import { createMockCommandsHost } from '@numen/plugin-sdk/testing'
@@ -33,11 +29,11 @@ const COMMAND_PERMISSIONS: Readonly<Record<string, string>> = {
 }
 
 const createServices = () => {
-  const workspace = {
+  const workspace: any = {
     files: { open: vi.fn() },
     messages: { showError: vi.fn() },
-  } as unknown as WorkspaceHost
-  const notes = {
+  }
+  const notes: any = {
     listRelatedNotes: vi.fn(() => Promise.resolve([])),
     getHeadings: vi.fn(() => Promise.resolve(new Map())),
     findNotes: vi.fn(() => Promise.resolve([])),
@@ -45,8 +41,8 @@ const createServices = () => {
     readProperties: vi.fn(() => Promise.resolve({ title: 'Example' })),
     createUntitledNote: vi.fn(() => Promise.resolve('Untitled.md')),
     writeBody: vi.fn(() => Promise.resolve('next')),
-  } as unknown as VaultNotes
-  const relations = {
+  }
+  const relations: any = {
     roles: ['parent', 'child', 'jump'],
     getNoteConnection: vi.fn(() => Promise.resolve(asValue({}))),
     saveNoteConnection: vi.fn(() => Promise.resolve(asValue(undefined))),
@@ -56,19 +52,19 @@ const createServices = () => {
     createRelated: vi.fn(() => Promise.resolve(asValue('a.md'))),
     listBacklinks: vi.fn(() => Promise.resolve([])),
     resolveLinks: vi.fn(() => Promise.resolve([])),
-  } as unknown as VaultRelations
-  const files = {
+  }
+  const files: any = {
     list: vi.fn(() => Promise.resolve([])),
     move: vi.fn(() => Promise.resolve()),
     createFolder: vi.fn(() => Promise.resolve()),
     createNote: vi.fn(() => Promise.resolve('a.md')),
     readText: vi.fn(() => Promise.resolve(asValue({ text: 'Milk\n', at: 'first' }))),
     writeText: vi.fn(() => Promise.resolve(asValue('next'))),
-  } as unknown as VaultFiles
-  const buffers = {
+  }
+  const buffers: any = {
     track: vi.fn(() => ({ dispose: vi.fn() })),
     addFlushHandler: vi.fn(() => ({ dispose: vi.fn() })),
-  } as unknown as BufferHost
+  }
   const commands = createMockCommandsHost()
   const host = createTestContextHost({
     vault: {
@@ -314,8 +310,10 @@ describe('a text file a plugin reads and writes whole', () => {
   })
 })
 
+const EMPTY_BUFFER: any = {}
+
 const BUFFER_WRITES: Record<string, Call> = {
-  track: (c) => c.vault.buffers!.track({} as never),
+  track: (c) => c.vault.buffers!.track(EMPTY_BUFFER),
   addFlushHandler: (c) => c.vault.buffers!.addFlushHandler(vi.fn(() => Promise.resolve())),
 }
 
@@ -342,7 +340,7 @@ describe('the open files a plugin passes the window', () => {
 
   it('are passed to the window the plugin runs in, and to none where the window made none', () => {
     const { context, buffers } = createContext(['vault:write'])
-    context.host.vault.buffers!.track({} as never)
+    context.host.vault.buffers!.track(EMPTY_BUFFER)
 
     expect(buffers.track).toHaveBeenCalledOnce()
     expect(
@@ -391,7 +389,7 @@ describe('the registrations of a plugin in the open files', () => {
     vi.mocked(buffers.track).mockReturnValue({ dispose: released })
     vi.mocked(buffers.addFlushHandler).mockReturnValue({ dispose: released })
 
-    context.host.vault.buffers!.track({} as never)
+    context.host.vault.buffers!.track(EMPTY_BUFFER)
     context.host.vault.buffers!.addFlushHandler(vi.fn(() => Promise.resolve()))
     expect(context.plugin.identity.subscriptions).toHaveLength(2)
     context.subscriptions.disposeAll()

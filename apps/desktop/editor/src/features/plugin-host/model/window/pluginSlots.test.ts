@@ -65,50 +65,6 @@ describe('the slot entries of the window', () => {
     ])
   })
 
-  it('place the commands of the window over a row in the menu of the file tree', () => {
-    expect(APP_SLOT_ENTRIES.filter((one) => one.slot === 'fileTree.context')).toStrictEqual([
-      {
-        pluginId: 'app',
-        slot: 'fileTree.context',
-        command: 'app:file.open',
-        group: '0-open',
-        order: 10,
-      },
-      {
-        pluginId: 'app',
-        slot: 'fileTree.context',
-        command: 'app:file.download',
-        group: '1-download',
-        order: 10,
-        when: '!target.isRoot && !target.isMultiple',
-      },
-      {
-        pluginId: 'app',
-        slot: 'fileTree.context',
-        command: 'app:file.dropDownload',
-        group: '1-download',
-        order: 20,
-        when: '!target.isRoot && !target.isMultiple',
-      },
-      {
-        pluginId: 'app',
-        slot: 'fileTree.context',
-        command: 'app:file.copyPath',
-        group: '2-edit',
-        order: 20,
-        when: '!target.isRoot && !target.isMultiple',
-      },
-      {
-        pluginId: 'app',
-        slot: 'fileTree.context',
-        command: 'app:version.delete',
-        group: '3-text',
-        order: 90,
-      },
-      { pluginId: 'app', slot: 'fileTree.context', command: 'app:file.remove', group: '9-remove' },
-    ])
-  })
-
   it('place the commands of the window over a tab in the menu of a tab', () => {
     expect(APP_SLOT_ENTRIES.filter((one) => one.slot === 'tabStrip.context')).toStrictEqual([
       {

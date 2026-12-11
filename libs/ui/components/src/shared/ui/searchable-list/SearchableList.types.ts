@@ -22,10 +22,14 @@ export interface SearchableListProps {
   from?: HTMLElement | null
 }
 
-export interface SearchableListPopupProps {
+interface SearchableListPlacement {
   at: Position
   asking?: number
   viewport?: Size | null
+}
+
+export interface SearchableListPopupProps {
+  placement: SearchableListPlacement
 }
 
 export interface SearchableListSlots {

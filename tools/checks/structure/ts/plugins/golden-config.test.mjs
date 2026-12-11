@@ -125,4 +125,15 @@ describe("the golden plugin configuration", () => {
     });
     assert.deepEqual(findLines(results, "frontend/deck/lib/long.ts", "max-lines-per-function"), [1]);
   });
+
+  it("fails a composable without Vue reactivity, an object-literal type assertion and a style declaration read in testing/", async () => {
+    const results = await lintPlanted({
+      "frontend/model/usePlain.ts": "export function usePlain() {\n  return { value: 1 }\n}\n",
+      "frontend/lib/cast.ts": "interface Box { n: number }\nexport const box = { n: 1 } as Box\n",
+      "frontend/testing/style.ts": "export const read = (el: HTMLElement) => el.style.left\n",
+    });
+    assert.deepEqual(findLines(results, "frontend/model/usePlain.ts", "numen/enforce-vue-reactivity-in-composable"), [1]);
+    assert.deepEqual(findLines(results, "frontend/lib/cast.ts", "@typescript-eslint/consistent-type-assertions"), [2]);
+    assert.deepEqual(findLines(results, "frontend/testing/style.ts", "numen/no-style-declaration-read"), [1]);
+  });
 });

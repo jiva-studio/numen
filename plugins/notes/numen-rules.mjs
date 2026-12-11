@@ -405,14 +405,38 @@ export default {
       },
       create(context) {
         const max = context.options[0]?.max ?? 6
+
+        function countLocalMembers(typeNode, seen = new Set()) {
+          if (!typeNode) return 0
+          if (typeNode.type === 'TSTypeLiteral') return typeNode.members?.length || 0
+          if (typeNode.type === 'TSIntersectionType') {
+            return typeNode.types.reduce((total, part) => total + countLocalMembers(part, seen), 0)
+          }
+          if (typeNode.type === 'TSTypeReference' && typeNode.typeName.type === 'Identifier') {
+            const name = typeNode.typeName.name
+            if (seen.has(name)) return 0
+            const declaration = findVariable(context, typeNode, name)?.defs[0]?.node
+            if (!declaration) return 0
+            const next = new Set(seen)
+            next.add(name)
+            if (declaration.type === 'TSInterfaceDeclaration') {
+              return declaration.body.body.length
+            }
+            if (declaration.type === 'TSTypeAliasDeclaration') {
+              return countLocalMembers(declaration.typeAnnotation, next)
+            }
+          }
+          return 0
+        }
+
         return {
-          'CallExpression[callee.name="defineProps"] > TSTypeParameterInstantiation > TSTypeLiteral'(
-            node,
-          ) {
-            const count = node.members?.length || 0
+          'CallExpression[callee.name="defineProps"] > TSTypeParameterInstantiation'(node) {
+            const typeParam = node.params[0]
+            if (!typeParam) return
+            const count = countLocalMembers(typeParam)
             if (count > max) {
               context.report({
-                node,
+                node: typeParam,
                 messageId: 'tooManyProps',
                 data: { count, max },
               })
@@ -1515,26 +1539,40 @@ export default {
           }
         }
 
+        function inspectFunction(reportNode, fn) {
+          if (fn.body?.type === 'BlockStatement') {
+            const count = fn.body.body.length
+            if (count > maxStatements) {
+              context.report({
+                node: reportNode,
+                messageId: 'tooManyStatements',
+                data: { count, max: maxStatements },
+              })
+            }
+          }
+          inspectBody(fn.body, { ifCount: 0 })
+        }
+
         return {
           'CallExpression[callee.name="computed"]'(node) {
             const arg = node.arguments?.[0]
             if (!arg) return
-            const fn =
-              arg.type === 'ArrowFunctionExpression' || arg.type === 'FunctionExpression'
-                ? arg
-                : null
-            if (!fn) return
-            if (fn.body?.type === 'BlockStatement') {
-              const count = fn.body.body.length
-              if (count > maxStatements) {
-                context.report({
-                  node,
-                  messageId: 'tooManyStatements',
-                  data: { count, max: maxStatements },
-                })
+            if (arg.type === 'ArrowFunctionExpression' || arg.type === 'FunctionExpression') {
+              inspectFunction(node, arg)
+              return
+            }
+            if (arg.type !== 'ObjectExpression') return
+            for (const prop of arg.properties) {
+              if (prop.type !== 'Property' || prop.computed) continue
+              const key = prop.key?.name ?? prop.key?.value
+              if (key !== 'get' && key !== 'set') continue
+              if (
+                prop.value?.type === 'ArrowFunctionExpression' ||
+                prop.value?.type === 'FunctionExpression'
+              ) {
+                inspectFunction(prop, prop.value)
               }
             }
-            inspectBody(fn.body, { ifCount: 0 })
           },
         }
       },

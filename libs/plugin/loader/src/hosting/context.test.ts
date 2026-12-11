@@ -306,12 +306,13 @@ describe('PluginContext', () => {
 
   it('registers a view in the slot its manifest places the id in', () => {
     const { host } = createMockHost()
-    const ctx = createPluginParts('org.example.orchard', host, {
+    const slotManifest: any = {
       id: 'org.example.orchard',
       name: 'Orchard',
       version: '1.0.0',
       contributes: { slots: [{ slot: 'titleBar', placed: { case: 'view', value: 'bar' } }] },
-    } as unknown as Parameters<typeof createPluginParts>[2])
+    }
+    const ctx = createPluginParts('org.example.orchard', host, slotManifest)
 
     const sub = ctx.plugin.register.addSlotView({ id: 'bar', component: STUB_COMPONENT })
 
@@ -388,13 +389,13 @@ describe('PluginContext', () => {
     sub1.dispose()
     expect(disposeLicense).toHaveBeenCalledOnce()
 
-    const manifestWithLicenses = {
+    const manifestWithLicenses: any = {
       ...createMockManifest('test.plugin'),
       contributes: {
         ...createMockManifest('test.plugin').contributes,
         licenses: [{ id: 'sync' }],
       },
-    } as unknown as Manifest
+    }
     const ctxWithDeclaration = createPluginParts('test.plugin', host, manifestWithLicenses)
     expect(ctxWithDeclaration.plugin.licenses.has('sync')).toBe(true)
     expect(ctxWithDeclaration.plugin.licenses.getKey('sync')).toBe('KEY-SUP')
@@ -441,8 +442,8 @@ describe('host service bridges', () => {
     expect(emptyWork.getProcesses()).toBeUndefined()
     expect(emptyWork.getConnections('p')).toBeUndefined()
 
-    const processes = {} as never
-    const connections = {} as never
+    const processes: any = {}
+    const connections: any = {}
     const fullWork = createWorkServiceBridge(
       fillHostDeps({
         work: {
@@ -463,7 +464,7 @@ describe('host service bridges', () => {
       ['md.bare', bareManifest],
       ['md.tree', manifestWithCmd],
     ])
-    const slots = {} as never
+    const slots: any = {}
     const slotState: {
       entries?: readonly {
         pluginId: string

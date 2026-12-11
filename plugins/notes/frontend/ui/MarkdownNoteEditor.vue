@@ -4,26 +4,14 @@
  */
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { Editor } from '../editor'
-import type { Extension } from '@codemirror/state'
-import type { EditorHandle, NoteTabState } from '@numen/plugin-sdk'
-import type { NoteEditorEnvironment } from '../model/createNoteEditorEnvironment'
+import type { EditorHandle } from '@numen/plugin-sdk'
 import { getEditorExtensions, useMarkdownDocument } from '../model/useMarkdownDocument'
 import { Button } from '@numen/ui'
 import { WORDS } from '../words'
+import type { MarkdownNoteEditorProps } from './MarkdownNoteEditor.types'
 
 /* --------------------------------- Props ---------------------------------- */
-interface Props {
-  readonly modelValue?: string
-  readonly path?: string
-  readonly errorMessage?: string
-  readonly isReadOnly?: boolean
-  readonly extensions?: Extension | readonly Extension[] | undefined
-  readonly state?: NoteTabState | undefined
-  readonly tabSize?: number | undefined
-  readonly environment?: NoteEditorEnvironment | undefined
-}
-
-const props = withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<MarkdownNoteEditorProps>(), {
   modelValue: '',
   path: '',
   errorMessage: '',

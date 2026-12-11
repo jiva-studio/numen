@@ -117,13 +117,13 @@ function createHost(
 const SERVICE_PARTS = ['vault', 'ui', 'work'] as const
 
 function createFakes() {
-  const rules = SERVICE_RULES as unknown as Record<string, Tree>
+  const rules: Record<string, unknown> = SERVICE_RULES
   return Object.fromEntries(
     SERVICE_PARTS.map((part) => [part, createFakeServices(asTree(rules[part]))]),
   )
 }
 
-function pick(services: HostServices, path: readonly string[]): { target: unknown; key: string } {
+function pick(services: unknown, path: readonly string[]): { target: unknown; key: string } {
   let target: unknown = services
   for (const step of path.slice(0, -1)) target = (target as Record<string, unknown>)[step]
   return { target, key: path[path.length - 1] ?? '' }
@@ -141,8 +141,10 @@ function call(services: HostServices, path: readonly string[]): unknown {
   )
 }
 
+const SERVICE_RULE_MAP: Record<string, unknown> = SERVICE_RULES
+
 const MEMBERS = SERVICE_PARTS.flatMap((part) =>
-  listLeaves(asTree((SERVICE_RULES as unknown as Record<string, unknown>)[part])).map((leaf) => ({
+  listLeaves(asTree(SERVICE_RULE_MAP[part])).map((leaf) => ({
     ...leaf,
     path: [part, ...leaf.path],
   })),
@@ -183,7 +185,7 @@ describe('every member of a service that lists a permission', () => {
       const allowed = createPluginParts('md.numen.sample', host, MANIFEST(member.rule.permissions))
       const reached = call(allowed.host, member.path)
       await Promise.resolve(reached)
-      const service = pick(fakes as unknown as HostServices, member.path)
+      const service = pick(fakes, member.path)
       expect((service.target as Record<string, unknown>)[service.key]).toHaveBeenCalled()
     },
   )
@@ -219,9 +221,9 @@ describe('the services of a plugin context', () => {
   })
 
   it('leave out a member of a service the table does not list', () => {
-    const notes = { read: vi.fn(), purge: vi.fn() }
+    const notes: any = { read: vi.fn(), purge: vi.fn() }
     const host = createHost(createFakes(), {
-      vault: { getNotes: () => notes as unknown as VaultNotes },
+      vault: { getNotes: () => notes },
     })
     const context = createPluginParts(
       'md.numen.sample',
@@ -244,19 +246,21 @@ describe('the services of a plugin context', () => {
     expect(Object.keys(context.host.vault.notes ?? {})).toStrictEqual(
       Object.keys(SERVICE_RULES.vault.notes),
     )
-    expect((context.host.vault.notes as unknown as Record<string, unknown>).purge).toBeUndefined()
+    const guardedNotes: any = context.host.vault.notes
+    expect(guardedNotes.purge).toBeUndefined()
   })
 
   it('check a member a host service defines as a getter', async () => {
     const track = vi.fn()
-    const buffers = { addFlushHandler: vi.fn() }
+    const buffers: any = { addFlushHandler: vi.fn() }
     Object.defineProperty(buffers, 'track', { get: () => track })
     const host = createHost(createFakes(), {
-      vault: { getBuffers: () => buffers as unknown as BufferHost },
+      vault: { getBuffers: () => buffers },
     })
     const context = createPluginParts('md.numen.sample', host, MANIFEST(['vault:read']))
+    const emptyBuffer: any = {}
 
-    expect(() => context.host.vault.buffers?.track({} as never)).toThrowError(
+    expect(() => context.host.vault.buffers?.track(emptyBuffer)).toThrowError(
       'lacks required permission "vault:write" for buffers.track',
     )
     expect(track).not.toHaveBeenCalled()
@@ -268,11 +272,12 @@ describe('the services of a plugin context', () => {
     const context = createPluginParts('md.numen.sample', host, MANIFEST([]))
     expect(context.host.vault.vaults).toBeUndefined()
 
-    services.vaults = {
+    const vaultsStub: any = {
       getState: vi.fn(),
       watch: vi.fn(),
       switchTo: vi.fn(),
-    } as unknown as VaultsHost
+    }
+    services.vaults = vaultsStub
     const later = createPluginParts('md.numen.sample', host, MANIFEST([]))
 
     expect(() => later.host.vault.vaults?.getState()).toThrowError('vault:read')
@@ -338,9 +343,9 @@ describe('the services of a plugin context', () => {
   })
 
   it('states why a member needs no permission', () => {
-    const free = SERVICE_PARTS.flatMap((part) =>
-      listLeaves(asTree((SERVICE_RULES as unknown as Record<string, unknown>)[part])),
-    ).filter((leaf) => leaf.rule.permissions.length === 0)
+    const free = SERVICE_PARTS.flatMap((part) => listLeaves(asTree(SERVICE_RULE_MAP[part]))).filter(
+      (leaf) => leaf.rule.permissions.length === 0,
+    )
 
     expect(free.length).toBeGreaterThan(0)
     expect(free.filter((leaf) => leaf.rule.reason.trim() === '').map((l) => l.path)).toStrictEqual(
@@ -372,7 +377,7 @@ describe('the subscriptions of a plugin', () => {
   const createSubscriptions = () => createContext().plugin.identity.subscriptions
 
   it('cannot be spliced, popped, shifted or reassigned', () => {
-    const subscriptions = createSubscriptions() as unknown as Record<string, unknown>
+    const subscriptions: any = createSubscriptions()
     const dispose = vi.fn()
     ;(subscriptions.push as (...a: unknown[]) => void)({ dispose })
 

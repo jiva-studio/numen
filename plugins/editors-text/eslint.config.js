@@ -363,8 +363,16 @@ export default [
     plugins: { numen },
     rules: {
       'numen/max-composable-return-properties': ['error', { max: 8 }],
+      'numen/enforce-vue-reactivity-in-composable': 'error',
       'numen/no-double-type-assertion': 'error',
       'numen/no-comment-only-catch': 'error',
+      '@typescript-eslint/consistent-type-assertions': [
+        'error',
+        {
+          assertionStyle: 'as',
+          objectLiteralTypeAssertions: 'never',
+        },
+      ],
     },
   },
   {
@@ -389,10 +397,22 @@ export default [
     },
   },
   {
-    files: ['**/*.test.ts'],
+    files: [
+      '**/*.test.ts',
+      '**/*.spec.ts',
+      '**/*.stories.ts',
+      '**/testing/**/*.ts',
+      '**/fixtures/**/*.ts',
+    ],
     plugins: { numen },
     rules: {
       'numen/no-style-declaration-read': 'error',
+    },
+  },
+  {
+    files: ['**/*.test.ts'],
+    plugins: { numen },
+    rules: {
       'numen/no-mock-of-subject-slice': 'error',
     },
   },

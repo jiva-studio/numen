@@ -12,7 +12,12 @@ import { CHECKS_DIR, REPO_ROOT, failOnFindings, listShippedFiles, readSource, re
 function getReadPathspecs() {
   const { checks } = JSON.parse(fs.readFileSync(path.join(CHECKS_DIR, 'rules.json'), 'utf8'))
   const rule = checks.find((one) => one.name === 'ts/plugin-names')
-  return rule.paths.filter((one) => path.posix.basename(one) !== 'manifest.json').map((one) => `:(glob)${one}`)
+  return rule.paths
+    .filter((one) => {
+      const base = path.posix.basename(one)
+      return base !== 'manifest.json' && base !== 'slots.json'
+    })
+    .map((one) => `:(glob)${one}`)
 }
 
 /**
@@ -22,15 +27,22 @@ function getReadPathspecs() {
  */
 export const isCoinedName = (name) => typeof name === 'string' && /[^A-Za-z]/.test(name)
 
+/** The slots owned by the application itself, declared in `libs/shared/protocol/slots.json`. */
+function readApplicationSlots() {
+  const { slots } = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'libs/shared/protocol/slots.json'), 'utf8'))
+  return new Set(slots.map((one) => one.name))
+}
+
 /**
- * The names each plugin's manifest gives what it contributes: its id, the kinds of its tabs, the ids and content
- * types of its readers, the kinds of the texts it makes and the types of its notes, each with the plugin and what
- * the name is.
+ * The names each plugin's manifest gives what it contributes: its id, tab kinds, readers and their content types,
+ * text kinds, note types, commands, connection types, themes, plugin-owned slot points, listeners, editor extensions,
+ * search functions and plugin-scoped view capabilities.
  *
  * @param {Array<{ document: object }>} manifests The manifest documents of the plugins, as JSON
+ * @param {Set<string>} applicationSlots The slot names owned by the application itself
  * @returns {Map<string, string>} The coined name and who gave it, such as `md.numen.readers.pdf reader content type`
  */
-export function listCoinedNames(manifests) {
+export function listCoinedNames(manifests, applicationSlots = readApplicationSlots()) {
   const names = new Map()
   for (const { document: manifest } of manifests) {
     const c = manifest.contributes ?? {}
@@ -45,6 +57,20 @@ export function listCoinedNames(manifests) {
     }
     for (const one of c.textKinds ?? []) add(one.kind, 'text kind')
     for (const one of c.noteTypes ?? []) add(one.type, 'note type')
+    for (const one of c.commands ?? []) add(one.id, 'command id')
+    for (const one of c.connectionTypes ?? []) add(one.id, 'connection type')
+    for (const one of c.themes ?? []) add(one.id, 'theme id')
+    for (const one of c.slotPoints ?? []) {
+      if (!applicationSlots.has(one.slot)) add(one.slot, 'slot point')
+    }
+    for (const one of c.listeners ?? []) add(one.name, 'listener')
+    for (const one of c.editor?.extensions ?? []) add(one.id, 'editor extension')
+    for (const one of c.searchFunctions?.functions ?? []) add(one.name, 'search function')
+    for (const capability of c.viewCapabilities ?? []) {
+      if (typeof capability === 'string' && capability.startsWith(`${manifest.id}.`)) {
+        add(capability, 'view capability')
+      }
+    }
   }
   return names
 }

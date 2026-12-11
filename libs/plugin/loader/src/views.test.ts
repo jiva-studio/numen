@@ -189,7 +189,7 @@ describe('createViewRegistry', () => {
       await styles.load(
         'chat.plugin',
         '/plugin/chat.plugin/dist/styles.css',
-        async () => ({ ok: true, text: async () => '.chat {}' }) as unknown as Response,
+        async () => new Response('.chat {}'),
       )
       const views = createViewRegistry({ styles })
       views.registerView('chat.plugin', {

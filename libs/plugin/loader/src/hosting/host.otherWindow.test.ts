@@ -64,7 +64,8 @@ describe('a window that opens no tab for a plugin', () => {
       createMockManifest('org.example.ledger', { name: 'Ledger', readers: ['document'] }),
     )
 
-    context.plugin.register.addReader?.({ id: 'document', title: 'Document', component: {} } as never)
+    const reader: any = { id: 'document', title: 'Document', component: {} }
+    context.plugin.register.addReader?.(reader)
 
     expect(registerKind).toHaveBeenCalledOnce()
   })
