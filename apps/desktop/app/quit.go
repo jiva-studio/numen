@@ -51,36 +51,47 @@ func closeAfterFlush(
 	return false
 }
 
-// windowTracker tracks active open windows and returns whether a closing window is the last.
+// windowTracker tracks active open windows and waits for in-flight closes
+// before selecting a final close.
 type windowTracker struct {
-	mu    sync.Mutex
-	count int
+	mu           sync.Mutex
+	cond         *sync.Cond
+	count        int
+	closingCount int
 }
 
 func newWindowTracker() *windowTracker {
-	return &windowTracker{}
+	tracker := &windowTracker{}
+	tracker.cond = sync.NewCond(&tracker.mu)
+	return tracker
 }
 
 func (t *windowTracker) addWindow() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.count++
+	t.cond.Broadcast()
 }
 
-func (t *windowTracker) isLastWindow() bool {
+func (t *windowTracker) beginClose() bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return t.count <= 1
-}
-
-func (t *windowTracker) closeSecondaryWindow() bool {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.count > 1 {
-		t.count--
-		return true
+	for t.count-t.closingCount <= 1 && t.closingCount > 0 {
+		t.cond.Wait()
 	}
-	return false
+	isLast := t.count <= 1
+	t.closingCount++
+	return isLast
+}
+
+func (t *windowTracker) finishClose(isClosed bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if isClosed && t.count > 0 {
+		t.count--
+	}
+	t.closingCount--
+	t.cond.Broadcast()
 }
 
 func handleWindowClosing(
@@ -91,14 +102,17 @@ func handleWindowClosing(
 	confirm func(context.Context) bool,
 	retry func(),
 ) bool {
-	if tracker.isLastWindow() {
-		return closeWindow(ctx, g, s, confirm, retry)
+	isLast := tracker.beginClose()
+	isClosed := false
+	defer func() {
+		tracker.finishClose(isClosed)
+	}()
+	if isLast {
+		isClosed = closeWindow(ctx, g, s, confirm, retry)
+	} else {
+		isClosed = closeAfterFlush(ctx, g.FlushPendingKeepOpen, s, confirm, retry)
 	}
-	if !closeAfterFlush(ctx, g.FlushPendingKeepOpen, s, confirm, retry) {
-		return false
-	}
-	tracker.closeSecondaryWindow()
-	return true
+	return isClosed
 }
 
 func requestQuit(g vaultFlush, s visibility, quit func()) bool {

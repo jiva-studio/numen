@@ -224,8 +224,8 @@ func TestApplicationAndWindows(t *testing.T) {
 			w.HandleWindowEvent(uint(events.Common.WindowClosing))
 		}
 	}
-	if tracker.closeSecondaryWindow() {
-		t.Error("expected secondary window closing event to decrement tracker")
+	if tracker.getCount() != 1 {
+		t.Errorf("got %d open windows after secondary close, want 1", tracker.getCount())
 	}
 }
 
