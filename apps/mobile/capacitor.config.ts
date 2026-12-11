@@ -4,7 +4,6 @@ const config: CapacitorConfig = {
   appId: 'md.numen.spike',
   appName: 'numen',
   webDir: 'dist',
-  android: { allowMixedContent: true },
   server: { androidScheme: 'http', cleartext: true },
 }
 

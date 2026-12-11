@@ -23,7 +23,7 @@ afterEach(() => {
 })
 
 describe('startCore and createMobileClients', () => {
-  it('starts NumenCore and binds vault, note, and file clients to its loopback port with bearer auth', async () => {
+  it('starts NumenCore and binds note and file clients to its loopback port with bearer auth', async () => {
     const request: string[] = []
     const authorized: (string | null)[] = []
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -37,14 +37,12 @@ describe('startCore and createMobileClients', () => {
     expect(port).toBe(PORT)
     expect(dir).toBe('/data/vault')
 
-    await expect(clients.vault.getVaultState({})).rejects.toThrow()
     await expect(clients.notes.getOpeningNote({})).rejects.toThrow()
     await expect(clients.files.listFiles({})).rejects.toThrow()
     expect(request).toEqual([
-      `http://127.0.0.1:${PORT}/numen.v1.VaultService/GetVaultState`,
       `http://127.0.0.1:${PORT}/numen.v1.NoteService/GetOpeningNote`,
       `http://127.0.0.1:${PORT}/numen.v1.FileService/ListFiles`,
     ])
-    expect(authorized).toEqual(['Bearer t0ken', 'Bearer t0ken', 'Bearer t0ken'])
+    expect(authorized).toEqual(['Bearer t0ken', 'Bearer t0ken'])
   })
 })

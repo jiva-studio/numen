@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"os"
@@ -27,6 +28,8 @@ import (
 	toolssync "github.com/jiva-studio/numen/plugins/tools-sync"
 	syncapi "github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	syncservice "github.com/jiva-studio/numen/plugins/tools-sync/backend/service"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
 )
 
 // mobileTarget is the target name plugins declare to run in the mobile application.
@@ -49,7 +52,7 @@ type runningCore struct {
 	port        int
 	token       string
 	isDown      atomic.Bool
-	watches     *watchCanceler
+	streams     *streamCanceler
 	stop        context.CancelFunc
 	opened      *editor.Installation
 	server      *http.Server
@@ -164,18 +167,18 @@ func (c *Core) startLocalServer(
 		stop()
 		return 0, errors.Join(err, listener.Close(), opened.Close(), plugins.stop(context.Background()))
 	}
-	watches := &watchCanceler{}
+	streams := &streamCanceler{}
 	// The preflight of the browser carries no credentials, so the origin policy stands outside the
 	// token check.
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,
-		Handler:           allowOrigin(withWatchCancel(watches, handler)),
+		Handler:           allowOrigin(withStreamCancel(streams, handler)),
 	}
 	c.running = &runningCore{
 		lifecycles:  collectLifecycles(plugins.lifecycleServices, handler, token),
 		port:        listener.port,
 		token:       token,
-		watches:     watches,
+		streams:     streams,
 		stop:        stop,
 		opened:      opened,
 		server:      httpServer,
@@ -264,8 +267,8 @@ func (c *Core) closeServer() error {
 	}
 	current := c.running
 	c.running = nil
-	if current.watches != nil {
-		current.watches.cancelAll()
+	if current.streams != nil {
+		current.streams.cancelAll()
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
@@ -286,53 +289,53 @@ func shutdownServer(ctx context.Context, httpServer *http.Server) error {
 	return nil
 }
 
-type watchCanceler struct {
+type streamCanceler struct {
 	mu      sync.Mutex
 	closed  bool
 	cancels map[uint64]context.CancelFunc
 	nextID  uint64
 }
 
-func (w *watchCanceler) add(cancel context.CancelFunc) func() {
-	w.mu.Lock()
-	if w.closed {
-		w.mu.Unlock()
+func (s *streamCanceler) add(cancel context.CancelFunc) func() {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
 		cancel()
 		return func() {}
 	}
-	w.nextID++
-	id := w.nextID
-	if w.cancels == nil {
-		w.cancels = make(map[uint64]context.CancelFunc)
+	s.nextID++
+	id := s.nextID
+	if s.cancels == nil {
+		s.cancels = make(map[uint64]context.CancelFunc)
 	}
-	w.cancels[id] = cancel
-	w.mu.Unlock()
+	s.cancels[id] = cancel
+	s.mu.Unlock()
 	return func() {
-		w.mu.Lock()
-		delete(w.cancels, id)
-		w.mu.Unlock()
+		s.mu.Lock()
+		delete(s.cancels, id)
+		s.mu.Unlock()
 	}
 }
 
-func (w *watchCanceler) cancelAll() {
-	w.mu.Lock()
-	w.closed = true
-	active := w.cancels
-	w.cancels = nil
-	w.mu.Unlock()
+func (s *streamCanceler) cancelAll() {
+	s.mu.Lock()
+	s.closed = true
+	active := s.cancels
+	s.cancels = nil
+	s.mu.Unlock()
 	for _, cancel := range active {
 		cancel()
 	}
 }
 
-func withWatchCancel(watches *watchCanceler, next http.Handler) http.Handler {
+func withStreamCancel(streams *streamCanceler, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !isWatchStream(r.URL.Path) {
+		if !isStreamingRequest(r) {
 			next.ServeHTTP(w, r)
 			return
 		}
 		reqCtx, cancelReq := context.WithCancel(r.Context())
-		remove := watches.add(cancelReq)
+		remove := streams.add(cancelReq)
 		defer func() {
 			remove()
 			cancelReq()
@@ -341,9 +344,28 @@ func withWatchCancel(watches *watchCanceler, next http.Handler) http.Handler {
 	})
 }
 
-func isWatchStream(urlPath string) bool {
-	_, method, hasMethod := strings.Cut(strings.TrimPrefix(urlPath, "/"), "/")
-	return hasMethod && strings.HasPrefix(method, "Watch")
+func isStreamingRequest(r *http.Request) bool {
+	if isStream, found := isStreamingMethod(r.URL.Path); found {
+		return isStream
+	}
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	return err == nil && strings.HasPrefix(mediaType, "application/connect+")
+}
+
+func isStreamingMethod(urlPath string) (isStream, found bool) {
+	service, method, hasMethod := strings.Cut(strings.TrimPrefix(urlPath, "/"), "/")
+	if !hasMethod || service == "" || method == "" || strings.Contains(method, "/") {
+		return false, false
+	}
+	desc, err := protoregistry.GlobalFiles.FindDescriptorByName(protoreflect.FullName(service + "." + method))
+	if err != nil {
+		return false, false
+	}
+	m, ok := desc.(protoreflect.MethodDescriptor)
+	if !ok {
+		return false, false
+	}
+	return m.IsStreamingServer() || m.IsStreamingClient(), true
 }
 
 func collectLifecycles(services []string, handler http.Handler, token string) []lifecycleCall {

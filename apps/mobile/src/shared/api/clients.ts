@@ -7,7 +7,6 @@ import {
   createBearerTransport,
   createFileRpc,
   createNoteRpc,
-  createVaultRpc,
   type Transport,
 } from '@numen/core-client'
 
@@ -20,7 +19,6 @@ const NumenCore = registerPlugin<CorePlugin>('NumenCore')
 /** The generated RPC clients bound once to the core transport. */
 export function createMobileClients(transport: Transport) {
   return {
-    vault: createVaultRpc(transport),
     notes: createNoteRpc(transport),
     files: createFileRpc(transport),
   }
