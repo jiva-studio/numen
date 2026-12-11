@@ -16,6 +16,7 @@ import { publishAudits } from './publish.mjs'
 import { PROMPT_VERSION, SYSTEM_PROMPT } from './llm/prompt.mjs'
 import { createLlmProvider, getAgentModel } from './llm/provider.mjs'
 import { reviewRequests } from './review.mjs'
+import { SCANNER_VERSION } from './static/runStatic.mjs'
 
 const REPO = 'someone/word-count'
 const ID = 'org.someone.word-count'
@@ -245,6 +246,7 @@ describe('external plugin audit', () => {
       },
       permissions: ['vault:read'],
       coverage: { filesRead: 6, filesTotal: 6, charsRead: 100, charsTotal: 100 },
+      scannerVersion: SCANNER_VERSION,
     }
     writeFileSync(
       join(catalogDir, ID, 'audit.json'),

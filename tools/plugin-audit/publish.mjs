@@ -27,8 +27,8 @@ const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'))
 
 /**
  * Turns each prepared plugin and its review into a record, writes the updated histories to
- * `outDir`. A prepared `failure` is recorded as it is. A plugin without a review
- * result gets no record, so the next run audits it again.
+ * `outDir`. A prepared `failure` is recorded as it is, and a history the plan changed is written
+ * as it is. A plugin without a review result gets no record, so the next run audits it again.
  *
  * @returns {{ updatedPlugins: string[], failedPlugins: string[] }}
  */
@@ -42,12 +42,20 @@ export function publishAudits({ preparedDir, reviewsDir, outDir }) {
     .filter((name) => name.endsWith('.json') && name !== FAILED_FILE)
     .sort()
   for (const name of names) {
-    const { pluginId, history, record, failure } = readJson(join(preparedDir, name))
+    const { pluginId, history, record, failure, isHistoryChanged } = readJson(
+      join(preparedDir, name),
+    )
     if (failure) {
       const updatedHistory = prependAuditRecord(history, failure)
       writePluginHistory(outDir, updatedHistory)
       updatedPlugins.push(pluginId)
       console.log(`${pluginId}: fail (${failure.summary})`)
+      continue
+    }
+    if (isHistoryChanged) {
+      writePluginHistory(outDir, history)
+      updatedPlugins.push(pluginId)
+      console.log(`${pluginId}: rescanned (${history.records[0].status})`)
       continue
     }
     if (!record) continue
@@ -81,6 +89,7 @@ export function publishAudits({ preparedDir, reviewsDir, outDir }) {
       modelName: review.modelName ?? null,
       summary: merged.summary,
       findings: merged.findings,
+      scannerVersion: record.scannerVersion,
       signals: record.signals,
       permissions: record.permissions,
       coverage: review.coverage,

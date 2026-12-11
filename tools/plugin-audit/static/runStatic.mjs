@@ -1,8 +1,10 @@
 /**
  * Orchestrates Layer 1 static analysis across a plugin directory.
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { readTextFile } from '../files.mjs'
 import { scanBinary } from './binary.mjs'
 import { detectBehavioralShift } from './behavioral.mjs'
@@ -13,7 +15,37 @@ import { scanGoSignals } from './go-signals.mjs'
 import { scanInjection } from './injection.mjs'
 import { scanUnicode } from './unicode.mjs'
 
-const FRONTEND_EXTENSIONS = /\.(?:[cm]?[jt]sx?|vue)$/i
+/** The folders of the code that decides what Layer 1 finds, with the files of each that count. */
+const SCANNER_SOURCES = [
+  {
+    dir: fileURLToPath(new URL('./', import.meta.url)),
+    matches: (name) => name.endsWith('.mjs'),
+  },
+  {
+    dir: fileURLToPath(new URL('../', import.meta.url)),
+    matches: (name) => name === 'files.mjs',
+  },
+  {
+    dir: fileURLToPath(new URL('../../plugin-registry/gosource/', import.meta.url)),
+    matches: (name) => name === 'go.mod' || (name.endsWith('.go') && !name.endsWith('_test.go')),
+  },
+]
+
+/**
+ * The version of the Layer 1 scanners, a hash of their code. An audit record keeps it, so a
+ * changed scanner reaches a plugin whose code did not change.
+ */
+export const SCANNER_VERSION = (() => {
+  const hash = createHash('sha256')
+  for (const { dir, matches } of SCANNER_SOURCES) {
+    for (const name of readdirSync(dir).filter(matches).sort()) {
+      hash.update(`${name}\0`).update(readFileSync(join(dir, name))).update('\0')
+    }
+  }
+  return `s1-${hash.digest('hex').slice(0, 12)}`
+})()
+
+const FRONTEND_EXTENSIONS =/\.(?:[cm]?[jt]sx?|vue)$/i
 
 const collectDependencyNames = (dir) => {
   const names = new Set()

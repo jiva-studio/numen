@@ -9,6 +9,7 @@ import { publishAudits } from './publish.mjs'
 import { PROMPT_VERSION, SYSTEM_PROMPT } from './llm/prompt.mjs'
 import { createLlmProvider, getAgentModel } from './llm/provider.mjs'
 import { reviewRequests } from './review.mjs'
+import { SCANNER_VERSION } from './static/runStatic.mjs'
 
 const runGit = (root, args) =>
   execTool('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.org', ...args], {
@@ -169,6 +170,65 @@ describe('plugin audit run', () => {
         'manifest.json',
         'vendor/runner/run.go',
       ])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('rescans an audited commit after the scanners changed without asking the agent', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'plugin-audit-run-'))
+    try {
+      writeRepository(root)
+      const first = await runAudit({
+        root,
+        runner: createRunner({ status: 'pass', summary: 'Fine.', findings: [] }),
+      })
+      const audited = readJson(join(first.outDir, 'catalog', 'org.example.demo', 'audit.json'))
+      assert.equal(audited.records[0].scannerVersion, SCANNER_VERSION)
+
+      const catalogDir = join(root, 'published')
+      const publish = (records) => {
+        mkdirSync(join(catalogDir, 'org.example.demo'), { recursive: true })
+        writeFileSync(
+          join(catalogDir, 'org.example.demo', 'audit.json'),
+          JSON.stringify({ pluginId: 'org.example.demo', records }),
+        )
+      }
+      const [latest, ...older] = audited.records
+      const plan = async (name) => {
+        const workDir = join(root, name)
+        const prepared = await preparePlugins({
+          root,
+          workDir,
+          catalogDir,
+          promptVersion: PROMPT_VERSION,
+          model: getAgentModel({}),
+        })
+        return { workDir, prepared }
+      }
+
+      publish([{ ...latest, scannerVersion: 's1-old' }, ...older])
+      const rescan = await plan('rescan')
+      assert.deepEqual(rescan.prepared.requestedPlugins, [])
+      const outDir = join(root, 'rescan-out')
+      const published = publishAudits({
+        preparedDir: join(rescan.workDir, 'prepared'),
+        reviewsDir: join(rescan.workDir, 'reviews'),
+        outDir,
+      })
+      assert.deepEqual(published.updatedPlugins, ['org.example.demo'])
+      assert.deepEqual(
+        readJson(join(outDir, 'catalog', 'org.example.demo', 'audit.json')).records,
+        audited.records,
+      )
+
+      publish([{ ...latest, scannerVersion: 's1-old', findings: [] }, ...older])
+      const audit = await plan('full')
+      assert.deepEqual(audit.prepared.requestedPlugins, ['org.example.demo'])
+      assert.equal(
+        readJson(join(audit.workDir, 'requests', 'org.example.demo.json')).mode,
+        'full',
+      )
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
