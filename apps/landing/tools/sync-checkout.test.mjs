@@ -9,8 +9,11 @@ import {
   getCheckoutSource,
   getCheckoutSummary,
   getPaymentLinkPath,
+  forgetStartedCheckout,
   openCheckout,
+  readStartedCheckout,
   reopenCheckout,
+  writeStartedCheckout,
 } from '../src/scripts/checkout.ts'
 import { CHECKOUT_FRAME, initializePaddle } from '../src/scripts/paddle.ts'
 
@@ -208,4 +211,43 @@ test('an event without an order changes no summary', () => {
   assert.equal(getCheckoutSummary({ name: 'checkout.loaded', data: { items: [] } }), undefined)
   assert.equal(getCheckoutSummary({ name: 'checkout.loaded' }), undefined)
   assert.equal(getCheckoutSummary({}), undefined)
+})
+
+/** A sessionStorage stand-in. */
+function createStorage() {
+  const values = new Map()
+  return { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)) }
+}
+
+test('a tab opens the checkout it started for a price again, until the checkout is paid', () => {
+  const storage = createStorage()
+
+  assert.equal(readStartedCheckout(() => storage, 'pri_monthly'), undefined)
+  writeStartedCheckout(() => storage, 'pri_monthly', 'txn_01abc')
+  writeStartedCheckout(() => storage, 'pri_yearly', 'txn_01def')
+
+  assert.equal(readStartedCheckout(() => storage, 'pri_monthly'), 'txn_01abc')
+  assert.equal(readStartedCheckout(() => storage, 'pri_yearly'), 'txn_01def')
+
+  forgetStartedCheckout(() => storage, 'txn_01abc')
+
+  assert.equal(readStartedCheckout(() => storage, 'pri_monthly'), undefined)
+  assert.equal(readStartedCheckout(() => storage, 'pri_yearly'), 'txn_01def')
+})
+
+test('a closed, broken or denied storage starts a new checkout', () => {
+  const fail = () => {
+    throw new Error('closed')
+  }
+  const closed = { getItem: fail, setItem: fail }
+  writeStartedCheckout(() => closed, 'pri_monthly', 'txn_01abc')
+  assert.equal(readStartedCheckout(() => closed, 'pri_monthly'), undefined)
+
+  const broken = createStorage()
+  broken.setItem('numen-sync-checkouts', '{not json')
+  assert.equal(readStartedCheckout(() => broken, 'pri_monthly'), undefined)
+
+  writeStartedCheckout(fail, 'pri_monthly', 'txn_01abc')
+  forgetStartedCheckout(fail, 'txn_01abc')
+  assert.equal(readStartedCheckout(fail, 'pri_monthly'), undefined)
 })
