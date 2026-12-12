@@ -4,7 +4,9 @@
  */
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { posix } from 'node:path'
 import { toJson } from '@bufbuild/protobuf'
+import { GFM, parser } from '@lezer/markdown'
 import { ManifestSchema } from '../../libs/shared/protocol/src/numen/v1/manifest_pb.ts'
 import { describePermission } from '../../libs/plugin/manager/src/words.ts'
 
@@ -63,6 +65,124 @@ const readKnownIcon = (json) => {
   const icon = getIcon(json)
   if (!isLucideIcon(icon)) throw new Error(`${json.id}: "${icon}" is not a lucide icon`)
   return icon
+}
+
+const markdown = parser.configure([GFM])
+
+const ABSOLUTE_TARGET = /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i
+
+const HTML_TARGET = /\b(src|href)\s*=\s*(["'])([^"']*)\2/gi
+
+/**
+ * The URL in the repository of `target`, a link of a README in `origin.folder`, or null when
+ * `target` is absolute, an anchor or points above the root of the repository.
+ */
+const getRepositoryUrl = (target, kind, origin) => {
+  if (target === '' || ABSOLUTE_TARGET.test(target)) return null
+  const at = target.search(/[?#]/)
+  const file = at === -1 ? target : target.slice(0, at)
+  const resolved = posix.normalize(
+    target.startsWith('/') ? file : posix.join(origin.folder || '.', file),
+  )
+  if (resolved === '..' || resolved.startsWith('../')) return null
+  const path = resolved.replace(/^\/+/, '').replace(/^\.$/, '')
+  const suffix = at === -1 ? '' : target.slice(at)
+  return `https://github.com/${origin.repo}/${kind}/${origin.ref}/${path}${suffix}`
+}
+
+const resolveUrlNode = (text, kind, origin) => {
+  const isBracketed = text.startsWith('<') && text.endsWith('>')
+  const target = isBracketed ? text.slice(1, -1) : text
+  const url = getRepositoryUrl(target, kind, origin)
+  if (url === null) return text
+  return isBracketed ? `<${url}>` : url
+}
+
+const resolveHtml = (text, origin) =>
+  text.replace(HTML_TARGET, (whole, name, quote, target) => {
+    const url = getRepositoryUrl(target, name.toLowerCase() === 'src' ? 'raw' : 'blob', origin)
+    return url === null ? whole : `${name}=${quote}${url}${quote}`
+  })
+
+const normalizeLabel = (text) => text.trim().replace(/\s+/g, ' ').toLowerCase()
+
+/** Records the URL and title of a `[label]: url "title"` definition; the first of a label wins. */
+const addDefinition = (definitions, reference, source) => {
+  const label = reference.getChild('LinkLabel')
+  const url = reference.getChild('URL')
+  if (label === null || url === null) return
+  const name = normalizeLabel(source.slice(label.from + 1, label.to - 1))
+  if (definitions.has(name)) return
+  const title = reference.getChild('LinkTitle')
+  definitions.set(name, {
+    url: source.slice(url.from, url.to),
+    title: title === null ? null : source.slice(title.from, title.to),
+  })
+}
+
+/**
+ * The edit that writes a reference image, `![alt][label]`, `![alt][]` or `![alt]`, inline with the
+ * raw URL of its definition, or null when the definition is missing or needs no change. The
+ * definition is left to the links that share it.
+ */
+const resolveReferenceImage = (image, source, definitions, origin) => {
+  const [open, close] = image.getChildren('LinkMark')
+  if (close === undefined) return null
+  const label = image.getChild('LinkLabel')
+  const name =
+    label !== null && label.to - label.from > 2
+      ? source.slice(label.from + 1, label.to - 1)
+      : source.slice(open.to, close.from)
+  const definition = definitions.get(normalizeLabel(name))
+  if (definition === undefined) return null
+  const url = resolveUrlNode(definition.url, 'raw', origin)
+  if (url === definition.url) return null
+  const title = definition.title === null ? '' : ` ${definition.title}`
+  return { from: close.from, to: image.to, text: `](${url}${title})` }
+}
+
+/**
+ * The README with every relative link and image pointed at the repository it was read from, so
+ * the links work wherever the README is shown: a link opens the file on GitHub and an image loads
+ * its raw bytes. Code is left as written.
+ *
+ * @param {string | null} source - the README, or null when the plugin has none
+ * @param {{ repo: string, ref: string, folder: string }} origin - the repository as `owner/name`,
+ *   the branch, tag or commit read, and the folder of the README in it, '' at the root
+ * @returns {string | null}
+ */
+export const resolveReadmeLinks = (source, origin) => {
+  if (source === null) return null
+  const edits = []
+  const definitions = new Map()
+  const referenceImages = []
+  markdown.parse(source).iterate({
+    enter: (node) => {
+      if (node.name === 'URL') {
+        const parent = node.node.parent?.name
+        if (parent !== 'Link' && parent !== 'Image' && parent !== 'LinkReference') return
+        const kind = parent === 'Image' ? 'raw' : 'blob'
+        const text = resolveUrlNode(source.slice(node.from, node.to), kind, origin)
+        edits.push({ from: node.from, to: node.to, text })
+      } else if (node.name === 'LinkReference') {
+        addDefinition(definitions, node.node, source)
+      } else if (node.name === 'Image' && !node.node.getChild('URL')) {
+        referenceImages.push(node.node)
+      } else if (node.name === 'HTMLTag' || node.name === 'HTMLBlock') {
+        const text = resolveHtml(source.slice(node.from, node.to), origin)
+        edits.push({ from: node.from, to: node.to, text })
+      }
+    },
+  })
+  for (const image of referenceImages) {
+    const edit = resolveReferenceImage(image, source, definitions, origin)
+    if (edit !== null) edits.push(edit)
+  }
+  let text = source
+  for (const edit of edits.sort((a, b) => b.from - a.from)) {
+    text = text.slice(0, edit.from) + edit.text + text.slice(edit.to)
+  }
+  return text
 }
 
 /**

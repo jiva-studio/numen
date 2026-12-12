@@ -27,6 +27,7 @@ import {
   describeManifest,
   listAddedPermissions,
   pairScreenshots,
+  resolveReadmeLinks,
   splitReadme,
   toManifestJson,
 } from './entry.mjs'
@@ -210,7 +211,13 @@ export const collectInternal = async (folder, context) => {
   const { manifest, warnings } = readManifestFile(join(dir, MANIFEST_FILE))
   const json = toManifestJson(manifest)
   const fields = describeManifest(json)
-  const readme = splitReadme(readOptional(join(dir, 'README.md')))
+  const readme = splitReadme(
+    resolveReadmeLinks(readOptional(join(dir, 'README.md')), {
+      repo: INTERNAL_REPO,
+      ref: 'main',
+      folder: `plugins/${folder}`,
+    }),
+  )
   const screenshots = pairScreenshots(
     listScreenshotFiles(join(dir, 'screenshots')),
     (name) => `plugins/${folder}/screenshots/${name}`,

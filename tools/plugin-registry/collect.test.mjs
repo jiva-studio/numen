@@ -18,6 +18,7 @@ import {
   getIcon,
   listAddedPermissions,
   pairScreenshots,
+  resolveReadmeLinks,
   splitReadme,
 } from './entry.mjs'
 import { listCommitAccounts } from './internal.mjs'
@@ -1102,4 +1103,48 @@ test('the quality of an internal plugin is not read from the aggregated quality 
 
     assert.equal(plugin.quality, null)
   })
+})
+
+const TODOS = { repo: 'jiva-studio/numen', ref: 'main', folder: 'plugins/todos' }
+
+test('a relative link of a README opens the file in the repository of the plugin', () => {
+  assert.equal(
+    resolveReadmeLinks('For contributors: see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).', TODOS),
+    'For contributors: see [docs/DEVELOPMENT.md](https://github.com/jiva-studio/numen/blob/main/plugins/todos/docs/DEVELOPMENT.md).',
+  )
+})
+
+test('a link above the folder of the plugin, from the root and to a heading of a file resolve in the repository', () => {
+  const readme = '[guide](../../docs/templates.md) [root](/LICENSE) [part](docs/A.md#setup) [spaced](<docs/a b.md>)'
+  assert.equal(
+    resolveReadmeLinks(readme, TODOS),
+    '[guide](https://github.com/jiva-studio/numen/blob/main/docs/templates.md) [root](https://github.com/jiva-studio/numen/blob/main/LICENSE) [part](https://github.com/jiva-studio/numen/blob/main/plugins/todos/docs/A.md#setup) [spaced](<https://github.com/jiva-studio/numen/blob/main/plugins/todos/docs/a b.md>)',
+  )
+})
+
+test('an image of a README, in Markdown or in HTML, loads from the raw file of the repository', () => {
+  const readme = '![tree](shots/tree.webp)\n\n<p><img alt="tree" src="shots/tree.webp"> <a href="docs/A.md">A</a></p>\n\n[ref]: docs/B.md'
+  assert.equal(
+    resolveReadmeLinks(readme, { repo: 'someone/plugin', ref: 'v1.2.0', folder: '' }),
+    '![tree](https://github.com/someone/plugin/raw/v1.2.0/shots/tree.webp)\n\n<p><img alt="tree" src="https://github.com/someone/plugin/raw/v1.2.0/shots/tree.webp"> <a href="https://github.com/someone/plugin/blob/v1.2.0/docs/A.md">A</a></p>\n\n[ref]: https://github.com/someone/plugin/blob/v1.2.0/docs/B.md',
+  )
+})
+
+test('an absolute link, an anchor, code and a link above the repository stay as written', () => {
+  const readme = '[site](https://numen.md) [mail](mailto:a@b.c) [top](#use) [up](../../../x.md) `[c](c.md)`\n\n```md\n[d](d.md)\n```'
+  assert.equal(resolveReadmeLinks(readme, TODOS), readme)
+  assert.equal(resolveReadmeLinks(null, TODOS), null)
+})
+
+test('an image of a reference definition loads the raw file while a link of the same definition opens it', () => {
+  const readme = '![preview][shot] ![shot][] ![Shot] [see the preview][shot]\n\n[shot]: screenshots/preview.png "Preview"'
+  assert.equal(
+    resolveReadmeLinks(readme, TODOS),
+    '![preview](https://github.com/jiva-studio/numen/raw/main/plugins/todos/screenshots/preview.png "Preview") ![shot](https://github.com/jiva-studio/numen/raw/main/plugins/todos/screenshots/preview.png "Preview") ![Shot](https://github.com/jiva-studio/numen/raw/main/plugins/todos/screenshots/preview.png "Preview") [see the preview][shot]\n\n[shot]: https://github.com/jiva-studio/numen/blob/main/plugins/todos/screenshots/preview.png "Preview"',
+  )
+})
+
+test('an image of an absolute or missing reference definition stays as written', () => {
+  const readme = '![logo][logo] ![lost][nowhere]\n\n[logo]: https://numen.md/logo.png'
+  assert.equal(resolveReadmeLinks(readme, TODOS), readme)
 })
