@@ -1,9 +1,9 @@
 {
   "id": "md.numen.agents.tools.window",
   "name": "Window Interaction Tools",
-  "version": "2026.11.13",
+  "version": "2026.12.1",
   "protocol": 1,
-  "description": "Workspace context and interactive edit previews for AI assistants",
+  "description": "Workspace context and diffs of proposed note edits for AI assistants",
   "capabilities": ["tools"],
   "targets": ["desktop.editor"],
   "contributes": { "category": "agents", "icon": "app-window" },

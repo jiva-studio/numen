@@ -68,7 +68,7 @@ Seven plugins register the tools an agent can call, each for its own subject. Th
 | `window_tab_activate` | make the tab with a `tabId` from `window_tab_list` the active tab, and return it as the window reports it; an unknown id is an error                                  | writes |
 | `note_focus`          | make a note the current one of the window, centring the neighbourhood view on it                                                                                      | writes |
 | `source_focus`        | open a file in the window at the passages `library_search` returned, scrolling to the first and highlighting all of them; a note opens whole with nothing highlighted | writes |
-| `note_edit_preview`   | propose a change to a note as a diff in the editor, leaving the file as it is                                                                                         | reads  |
+| `note_edit_preview`   | a unified diff of a proposed change to a note with the numbers of added and removed lines, leaving the file as it is; nothing is shown in the editor                  | reads  |
 
 `views-flashcards-studio`, the decks and card models of the vault:
 

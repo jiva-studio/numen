@@ -63,8 +63,9 @@ func addNoteEditPreview(registry *tools.Registry, creator editpreview.Creator) e
 	return tools.Add(registry, tools.Spec{
 		Name:  "note_edit_preview",
 		Title: "Preview note edit",
-		Description: "Propose changes to a note with an interactive diff preview in the editor " +
-			"without directly modifying the vault file.",
+		Description: "Build a unified diff of a proposed change to a note, with the numbers of added and " +
+			"removed lines, without writing the note. Nothing is shown in the editor: include the diff " +
+			"in the answer to show the change.",
 		Effect: tools.ReadOnly,
 	}, func(ctx context.Context, in api.NoteEditPreviewInput) (api.NoteEditPreviewOutput, error) {
 		created, err := creator.Create(ctx, editpreview.Request{
