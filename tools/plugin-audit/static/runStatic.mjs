@@ -23,7 +23,7 @@ const SCANNER_SOURCES = [
   },
   {
     dir: fileURLToPath(new URL('../', import.meta.url)),
-    matches: (name) => name === 'files.mjs',
+    matches: (name) => name === 'files.mjs' || name === 'vue.mjs',
   },
   {
     dir: fileURLToPath(new URL('../../plugin-registry/gosource/', import.meta.url)),

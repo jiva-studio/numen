@@ -62,7 +62,7 @@ describe('Audit scheduling policy and history', () => {
       reason: 'the scanners changed since the audit of this commit',
     })
     const binary = finding('binary-trailing-data', 'icon.png', 'icon.png holds 8 bytes.')
-    for (const staticFindings of [[exec, binary], []]) {
+    for (const staticFindings of [[exec, binary], [], [{ ...exec, severity: 'critical' }]]) {
       assert.deepEqual(decide('s1-new', staticFindings), {
         mode: 'full',
         reason: 'the changed scanners find other things than the audit recorded',

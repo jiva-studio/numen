@@ -33,14 +33,23 @@ const ESCALATING_FILES =
   /(?:^|\/)(?:go\.mod|go\.sum|package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Makefile|[^/]+\.config\.[cm]?[jt]s|[^/]+\.sh)$/
 
 /**
- * Layer 1 findings by what they say. A `behavioral-shift` finding compares the signals with the
+ * Layer 1 findings by what they say, at the severity Layer 1 gave them before the agent judged
+ * them. A `behavioral-shift` finding compares the signals with the
  * full audit before the record, which a later run of the same commit compares with the record
  * itself, so it is left out.
  */
 const listStaticKeys = (findings) =>
   findings
     .filter((finding) => finding.layer === 'static' && finding.rule !== 'behavioral-shift')
-    .map((finding) => JSON.stringify([finding.rule, finding.file, finding.line, finding.message]))
+    .map((finding) =>
+      JSON.stringify([
+        finding.rule,
+        finding.file,
+        finding.line,
+        finding.message,
+        finding.staticSeverity ?? finding.severity,
+      ]),
+    )
 
 /** Whether the audit `record` read all the code it audited; a record without coverage did not. */
 const hasReadAll = (record) =>
