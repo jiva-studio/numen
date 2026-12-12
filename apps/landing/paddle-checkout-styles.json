@@ -19,7 +19,7 @@
     "globals": {
       "font_family": "Lato, Helvetica Neue, HelveticaNeue, Helvetica, Arial, sans-serif",
       "max_width": "643px",
-      "use_container_padding": true
+      "use_container_padding": false
     },
     "inputs": {
       "border_radius": "6px",

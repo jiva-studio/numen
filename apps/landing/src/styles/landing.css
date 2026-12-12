@@ -2297,9 +2297,14 @@ body > footer a:hover {
   padding: 3.5rem clamp(1.5rem, 5vw, 5rem) 6rem;
 }
 
+/* max_width of the inline checkout styles, and the space Paddle keeps above and below the checkout inside its frame. */
 .checkout__layout {
+  --checkout-gap: 2rem;
+  --checkout-frame-width: 643px;
+  --checkout-frame-inset: 12px;
+
   display: grid;
-  grid-template-columns: minmax(0, 20rem) minmax(0, 42rem);
+  grid-template-columns: minmax(0, 20rem) minmax(0, calc(var(--checkout-frame-width) + 2 * var(--checkout-gap) + 2px));
   justify-content: center;
   align-items: start;
   gap: 2.5rem clamp(2.5rem, 5vw, 4.5rem);
@@ -2417,7 +2422,7 @@ body > footer a:hover {
 
 .checkout__panel {
   min-height: 30rem;
-  padding: 0.75rem 0.5rem;
+  padding: calc(var(--checkout-gap) - var(--checkout-frame-inset)) var(--checkout-gap);
   border: 1px solid var(--border-strong);
   border-radius: 0.9rem;
   background: var(--card-bg);
@@ -2453,6 +2458,8 @@ body > footer a:hover {
   }
 
   .checkout__layout {
+    --checkout-gap: 1rem;
+
     grid-template-columns: minmax(0, 36rem);
     gap: 2rem;
   }
@@ -2463,7 +2470,6 @@ body > footer a:hover {
   }
 
   .checkout__panel {
-    padding: 0.5rem 0.25rem;
     box-shadow: none;
   }
 }

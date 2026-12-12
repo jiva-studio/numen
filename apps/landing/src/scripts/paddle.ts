@@ -53,7 +53,7 @@ export function getInlineSettings(theme: Theme, successUrl?: string): InlineSett
     theme,
     frameTarget: CHECKOUT_FRAME,
     frameInitialHeight: 450,
-    frameStyle: 'width: 100%; min-width: 312px; background-color: transparent; border: none;',
+    frameStyle: 'width: 100%; min-width: 286px; background-color: transparent; border: none;',
   }
   return successUrl ? { ...settings, successUrl } : settings
 }
