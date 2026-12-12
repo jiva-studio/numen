@@ -198,12 +198,12 @@ func TestSubscribe_CompletesCheckoutPollsAndHandlesErrors(t *testing.T) {
 	stub.checkoutErr = nil
 	stub.checkoutURL = "https://pay.test/other/123"
 	stub.mu.Unlock()
-	if err := subscribe(t.Context(), payServer.Client(), client, payServer.URL, "prod_basic"); err == nil || !strings.Contains(err.Error(), "/pay/<id>") {
-		t.Errorf("subscribe non-/pay/ URL = %v, want /pay/<id> error", err)
+	if err := subscribe(t.Context(), payServer.Client(), client, payServer.URL, "prod_basic"); err == nil || !strings.Contains(err.Error(), "/pay?_ptxn=<id>") {
+		t.Errorf("subscribe URL without a /pay?_ptxn= page = %v, want /pay?_ptxn=<id> error", err)
 	}
 
 	stub.mu.Lock()
-	stub.checkoutURL = "https://pay.test/pay/chk-42"
+	stub.checkoutURL = "https://pay.test/pay?_ptxn=chk-42"
 	stub.mu.Unlock()
 	payMu.Lock()
 	payStatus = http.StatusInternalServerError
@@ -342,7 +342,7 @@ func TestRunSeed_SeedsAccountValidatesFlagsAndHandlesErrors(t *testing.T) {
 	}
 
 	stub.mu.Lock()
-	stub.checkoutURL = "https://pay.test/pay/chk-99"
+	stub.checkoutURL = "https://pay.test/pay?_ptxn=chk-99"
 	stub.subCalls = 0
 	stub.subResponses = []subStep{
 		{resp: &syncv1.GetSubscriptionResponse{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, Plan: "prod_basic"}},

@@ -79,10 +79,10 @@ func (c *Computer) subscribeEnding(t *testing.T, stack *Stack, plan string, peri
 func CompleteCheckout(t *testing.T, stack *Stack, address string, periodEnd time.Time) {
 	t.Helper()
 	parsed, err := url.Parse(address)
-	if err != nil || !strings.HasPrefix(parsed.Path, "/pay/") {
-		t.Fatalf("the checkout address %q has no /pay/<id> path", address)
+	if err != nil || parsed.Path != "/pay" || parsed.Query().Get("_ptxn") == "" {
+		t.Fatalf("the checkout address %q is no /pay?_ptxn=<id> page", address)
 	}
-	completeCheckout(t, stack.PaymentURL, strings.TrimPrefix(parsed.Path, "/pay/"), periodEnd)
+	completeCheckout(t, stack.PaymentURL, parsed.Query().Get("_ptxn"), periodEnd)
 }
 
 func completeCheckout(t *testing.T, control, checkout string, periodEnd time.Time) {

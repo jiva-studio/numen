@@ -35,12 +35,14 @@ describe('isStackRequired', () => {
 
 describe('getCheckoutId', () => {
   it('reads the id from the address of the payment page', () => {
-    expect(getCheckoutId('http://127.0.0.1:8788/pay/chk_12')).toBe('chk_12')
-    expect(getCheckoutId('http://127.0.0.1:8788/pay/chk_12?x=1')).toBe('chk_12')
+    expect(getCheckoutId('http://127.0.0.1:8788/pay?_ptxn=txn_12')).toBe('txn_12')
+    expect(getCheckoutId('http://127.0.0.1:8788/pay?x=1&_ptxn=txn_12')).toBe('txn_12')
   })
 
   it('refuses an address that is no payment page', () => {
     expect(() => getCheckoutId('http://127.0.0.1:8788/')).toThrow('not the address of a payment page')
+    expect(() => getCheckoutId('http://127.0.0.1:8788/pay?_ptxn=')).toThrow('not the address of a payment page')
+    expect(() => getCheckoutId('http://127.0.0.1:8788/checkout?_ptxn=txn_12')).toThrow('not the address of a payment page')
   })
 })
 

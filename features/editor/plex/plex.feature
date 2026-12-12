@@ -15,9 +15,10 @@ Feature: Plex
       Given the vault has the following:
         | path            | text                |
         | notes/Lagoon.md | The lagoon is calm. |
-      When the person runs the command "Create child note" on the file at "notes/Lagoon.md" with:
+      And the person runs the command "Create child note" on the file at "notes/Lagoon.md" with:
         | Name | Reef flat |
-      And the person opens the file at "notes/Lagoon.md"
+      And the note tab titled "Reef flat" is active
+      When the person opens the file at "notes/Lagoon.md"
       And the person runs the command "Show in plex"
       Then the vault "Test" contains the note titled "Reef flat"
       And the note titled "Lagoon" links to the note titled "Reef flat"

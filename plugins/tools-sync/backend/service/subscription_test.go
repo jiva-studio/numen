@@ -134,7 +134,7 @@ func TestCreateCheckout_ReturnsThePaymentPageAndTheSubscriptionIsActiveAfterPaym
 		t.Fatal(err)
 	}
 
-	if !strings.Contains(got.CheckoutURL, "/pay/") {
+	if !strings.Contains(got.CheckoutURL, "/pay?_ptxn=") {
 		t.Fatalf("checkout url = %q, want a page of the payment provider", got.CheckoutURL)
 	}
 	pay(t, w, got.CheckoutURL)

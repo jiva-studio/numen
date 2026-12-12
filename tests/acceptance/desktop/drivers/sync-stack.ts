@@ -86,11 +86,12 @@ export const expectTextNotStored = async (stack: SyncStack, text: string, since:
   await runTool(['find-text', '-bucket', stack.bucketUrl, '-text', text, '-since', String(Math.floor(since.getTime() / 1000))])
 }
 
-/** The id of the checkout in the address of its payment page. */
+/** The id of the checkout in the address of its payment page, /pay?_ptxn=<id>. */
 export const getCheckoutId = (address: string): string => {
-  const found = /\/pay\/([^/?#]+)/.exec(address)
-  if (found?.[1] === undefined) throw new Error(`"${address}" is not the address of a payment page`)
-  return found[1]
+  const parsed = URL.parse(address)
+  const checkout = parsed?.pathname === '/pay' ? parsed.searchParams.get('_ptxn') : null
+  if (checkout === null || checkout === '') throw new Error(`"${address}" is not the address of a payment page`)
+  return checkout
 }
 
 /** Pays the checkout and returns the subscription ID from the payment stand-in. */

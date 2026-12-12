@@ -30,6 +30,7 @@ func TestReadChanges_ReadsSightingsOncePerExecution(t *testing.T) {
 	clock := synctest.NewClock(synctest.GetStart())
 	server := synctest.NewServer(t, clock)
 	c := synctest.NewFirstComputer(t, server, clock, string(vaultID), synctest.NewWords(t))
+	c.Connect(t, vaultID)
 
 	movedContent := "pdf bytes"
 	editedContent := "updated note"
