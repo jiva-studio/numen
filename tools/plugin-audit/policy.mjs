@@ -6,8 +6,11 @@
  * permissions are compared with that full audit for the same reason.
  *
  * Rules:
- * - Skip when the latest record already audited `commit` with the current `promptVersion` and model
- *   and read all the code.
+ * - Skip when the latest record already audited `commit` with the current `promptVersion`, model
+ *   and scanners and read all the code.
+ * - When only the scanners changed since that record, `rescan` when the current scanners find what
+ *   the record holds, so the record takes the current `scannerVersion`; run `full` when they find
+ *   anything else, for the agent to judge it.
  * - Run `full` when there is no full audit, a commit is unknown, the prompt or model changed, the
  *   latest record is not `pass`, the full audit lacks signals or permissions, or the files changed
  *   since its commit are unknown.
@@ -28,6 +31,25 @@ export const findBaseline = (records) => records.find((record) => record.mode ==
 /** Files that change what is built, installed or run: manifests, lock files, build scripts. */
 const ESCALATING_FILES =
   /(?:^|\/)(?:go\.mod|go\.sum|package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Makefile|[^/]+\.config\.[cm]?[jt]s|[^/]+\.sh)$/
+
+/**
+ * Layer 1 findings by what they say, at the severity Layer 1 gave them before the agent judged
+ * them. A `behavioral-shift` finding compares the signals with the
+ * full audit before the record, which a later run of the same commit compares with the record
+ * itself, so it is left out.
+ */
+const listStaticKeys = (findings) =>
+  findings
+    .filter((finding) => finding.layer === 'static' && finding.rule !== 'behavioral-shift')
+    .map((finding) =>
+      JSON.stringify([
+        finding.rule,
+        finding.file,
+        finding.line,
+        finding.message,
+        finding.staticSeverity ?? finding.severity,
+      ]),
+    )
 
 /** Whether the audit `record` read all the code it audited; a record without coverage did not. */
 const hasReadAll = (record) =>
@@ -50,6 +72,9 @@ const setsDiffer = (a = [], b = []) => {
  * @param {string} input.commit - current revision commit SHA
  * @param {string} input.promptVersion - current prompt version
  * @param {string | null} [input.model] - current LLM model, null without a provider
+ * @param {string} [input.scannerVersion] - current version of the Layer 1 scanners
+ * @param {object[] | null} [input.staticFindings] - the Layer 1 findings of the revision, null
+ *   before Layer 1 ran
  * @param {object[]} [input.records] - previous audit records, newest first
  * @param {string[] | null} [input.changedFiles] - files changed since the commit of the last full
  *   audit, null when they cannot be listed
@@ -58,12 +83,14 @@ const setsDiffer = (a = [], b = []) => {
  * @param {string[]} [input.permissions] - current manifest permissions
  * @param {{ isNetworked?: boolean, hosts?: string[] }} [input.network] - current network signals
  * @param {{ hasExec?: boolean, dependencies?: string[] }} [input.signals] - current static signals
- * @returns {{ mode: 'skip' | 'diff' | 'full', reason: string }}
+ * @returns {{ mode: 'skip' | 'rescan' | 'diff' | 'full', reason: string }}
  */
 export function decideAuditMode({
   commit,
   promptVersion,
   model = null,
+  scannerVersion,
+  staticFindings = null,
   records = [],
   changedFiles = [],
   changedShare = 0,
@@ -83,7 +110,19 @@ export function decideAuditMode({
     (latest.model ?? null) === model &&
     hasReadAll(latest)
   ) {
-    return { mode: 'skip', reason: 'commit already audited with current prompt version and model' }
+    if (latest.scannerVersion === scannerVersion) {
+      return {
+        mode: 'skip',
+        reason: 'commit already audited with current prompt version, model and scanners',
+      }
+    }
+    if (staticFindings === null) {
+      return { mode: 'full', reason: 'the scanners changed since the audit of this commit' }
+    }
+    if (!setsDiffer(listStaticKeys(staticFindings), listStaticKeys(latest.findings ?? []))) {
+      return { mode: 'rescan', reason: 'the changed scanners find what the audit recorded' }
+    }
+    return { mode: 'full', reason: 'the changed scanners find other things than the audit recorded' }
   }
   const baseline = findBaseline(records)
   if (!baseline) {

@@ -49,6 +49,7 @@ import { getAgentModel } from './llm/provider.mjs'
 import { describePlugin, listTrackedFiles, preparePlugin, readInternalPlugin } from './plan.mjs'
 import { decideAuditMode, findBaseline } from './policy.mjs'
 import { FAILED_FILE } from './publish.mjs'
+import { SCANNER_VERSION } from './static/runStatic.mjs'
 
 export { listTrackedFiles, preparePlugin, readInternalPlugin }
 
@@ -156,12 +157,19 @@ export async function prepareExternalPlugin({
   history,
   promptVersion,
   model,
+  scannerVersion = SCANNER_VERSION,
   limits = SOURCE_LIMITS,
   now = new Date().toISOString(),
 }) {
   const { tag, commit } = await getLatestReleaseRevision(source.repo, github)
   if (!commit) throw new Error(`${source.repo}: the release tag ${tag} names no commit`)
-  const skip = decideAuditMode({ commit, promptVersion, model, records: history.records })
+  const skip = decideAuditMode({
+    commit,
+    promptVersion,
+    model,
+    scannerVersion,
+    records: history.records,
+  })
   if (skip.mode === 'skip') {
     return {
       decision: skip,
@@ -205,6 +213,7 @@ export async function prepareExternalPlugin({
         history,
         promptVersion,
         model,
+        scannerVersion,
         now,
       })
     } catch (error) {

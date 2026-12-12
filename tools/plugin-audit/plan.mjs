@@ -9,7 +9,7 @@ import { readTextFile } from './files.mjs'
 import { buildAgentPrompt } from './llm/prompt.mjs'
 import { stripComments } from './llm/strip.mjs'
 import { decideAuditMode, findBaseline } from './policy.mjs'
-import { runStatic } from './static/runStatic.mjs'
+import { SCANNER_VERSION, runStatic } from './static/runStatic.mjs'
 
 const REGULAR_MODES = new Set(['100644', '100755'])
 
@@ -90,7 +90,8 @@ export function readInternalPlugin(root, folder) {
 
 /**
  * Plans the audit of one plugin: runs Layer 1, decides the mode and, unless the audit is
- * skipped, builds the request the review job sends to the agent.
+ * skipped, builds the request the review job sends to the agent. A `rescan` gives the latest
+ * record of `prepared.history` the current `scannerVersion` and sends nothing to the agent.
  *
  * @returns {{ decision: { mode: string, reason: string }, prepared: object, request: object | null }}
  */
@@ -101,6 +102,7 @@ export function preparePlugin({
   history,
   promptVersion,
   model,
+  scannerVersion = SCANNER_VERSION,
   now = new Date().toISOString(),
 }) {
   const baseline = findBaseline(history.records)
@@ -117,6 +119,8 @@ export function preparePlugin({
     commit,
     promptVersion,
     model,
+    scannerVersion,
+    staticFindings: staticResult.findings,
     records: history.records,
     changedFiles,
     changedShare: getChangedShare(plugin.dir, plugin.files, changedFiles ?? []),
@@ -128,6 +132,19 @@ export function preparePlugin({
   const knownChangedFiles = changedFiles ?? []
   if (decision.mode === 'skip') {
     return { decision, prepared: { pluginId: plugin.id, history, record: null }, request: null }
+  }
+  if (decision.mode === 'rescan') {
+    const [latest, ...older] = history.records
+    return {
+      decision,
+      prepared: {
+        pluginId: plugin.id,
+        history: { ...history, records: [{ ...latest, scannerVersion }, ...older] },
+        record: null,
+        isHistoryChanged: true,
+      },
+      request: null,
+    }
   }
 
   // The agent judges each static finding by this id, and the record keeps it for the merge.
@@ -163,6 +180,7 @@ export function preparePlugin({
     auditedAt: now,
     mode: decision.mode,
     staticFindings,
+    scannerVersion,
     signals: staticResult.signals,
     permissions: plugin.permissions,
   }

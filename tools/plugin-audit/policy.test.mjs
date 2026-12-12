@@ -19,6 +19,57 @@ describe('Audit scheduling policy and history', () => {
     assert.equal(decision.mode, 'skip')
   })
 
+  it('rescans a commit audited with other scanners and audits it when they find other things', () => {
+    const finding = (rule, file, message) => ({
+      severity: 'warning',
+      layer: 'static',
+      rule,
+      file,
+      line: 3,
+      message,
+    })
+    const exec = finding('go-exec', 'main.go', 'Executes external process via exec.Command.')
+    const shift = finding('behavioral-shift', '', 'The plugin now executes external processes.')
+    const record = {
+      commit: 'abc123',
+      promptVersion: PROMPT_VERSION,
+      model: null,
+      mode: 'full',
+      status: 'pass',
+      coverage: READ_ALL,
+      scannerVersion: 's1-old',
+      findings: [
+        { ...exec, severity: 'info', staticSeverity: 'warning', explanation: 'Runs git.' },
+        shift,
+        { ...finding('exfiltration', 'main.go', 'Sends notes.'), layer: 'llm' },
+      ],
+    }
+    const decide = (scannerVersion, staticFindings) =>
+      decideAuditMode({
+        commit: 'abc123',
+        promptVersion: PROMPT_VERSION,
+        scannerVersion,
+        staticFindings,
+        records: [record],
+      })
+    assert.equal(decide('s1-old', [exec]).mode, 'skip')
+    assert.deepEqual(decide('s1-new', [exec]), {
+      mode: 'rescan',
+      reason: 'the changed scanners find what the audit recorded',
+    })
+    assert.deepEqual(decide('s1-new', null), {
+      mode: 'full',
+      reason: 'the scanners changed since the audit of this commit',
+    })
+    const binary = finding('binary-trailing-data', 'icon.png', 'icon.png holds 8 bytes.')
+    for (const staticFindings of [[exec, binary], [], [{ ...exec, severity: 'critical' }]]) {
+      assert.deepEqual(decide('s1-new', staticFindings), {
+        mode: 'full',
+        reason: 'the changed scanners find other things than the audit recorded',
+      })
+    }
+  })
+
   it('audits a commit again when its audit did not read all the code', () => {
     const decision = decideAuditMode({
       commit: 'abc123',
