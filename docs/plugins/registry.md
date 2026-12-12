@@ -45,7 +45,7 @@ A repository of a plugin holds, at the tag of its latest GitHub release:
 - optionally `quality.json`, a [quality file](#quality-file), whose numbers the site shows as reported by the author;
 - a LICENSE that GitHub recognizes.
 
-The release carries one artifact per platform, named with the system (`darwin` or `macos`, `linux`, `windows`) and the architecture (`amd64`, `arm64`), for example `word-count-linux-amd64.tar.gz`. The notes of the releases are the plugin's changelog. A release is asked for with the ETag of the previous registry, and a release with the same tag and publication time keeps its previous entry and is not downloaded again.
+The release carries one artifact per platform, named with the system (`darwin` or `macos`, `linux`, `windows`) and the architecture (`amd64`, `arm64`), for example `word-count-linux-amd64.tar.gz`. The notes of the releases are the plugin's changelog. A release is asked for with the ETag of the previous registry, and a release with the same tag and publication time keeps its previous entry and is not downloaded again; only its source is fetched again, so the vulnerabilities of its dependencies are scanned on every collection.
 
 ## Quality file
 

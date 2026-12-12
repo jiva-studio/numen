@@ -215,6 +215,7 @@ test('collectExternal invalidates cache when an asset is swapped or a signer is 
         }
       },
       inspectRelease: async () => null,
+      scanRelease: async () => null,
     }
 
     const source = {

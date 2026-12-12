@@ -6,8 +6,9 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import test from 'node:test'
+import { pathToFileURL } from 'node:url'
 import { execTool } from '../shared/tools.mjs'
 import {
   checkHasTests,
@@ -18,6 +19,7 @@ import {
   checkVulnerabilities,
 } from './checks.mjs'
 import { collectRegistry } from './collect.mjs'
+import { scanRelease } from './external.mjs'
 import { listNpmDependencies, listNpmPackages, parseGoMod } from './dependencies.mjs'
 import { getManualUrl, listManualPages } from './manual.mjs'
 import { readNetworkUse } from './network.mjs'
@@ -681,6 +683,51 @@ test('an internal plugin lists its dependencies, vulnerabilities and source chec
       ],
     )
     assert.deepEqual(scanned, [join(root, 'plugins/pdf/go.mod'), join(root, 'package-lock.json')])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('the release of an external plugin is scanned in the go.mod and lockfile of its source', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'plugin-registry-release-'))
+  try {
+    const write = (path, text) => writeFileSync(join(root, path), text)
+    write('go.mod', GO_MOD)
+    write('package.json', JSON.stringify({ dependencies: { 'aria-hidden': '^1.2.0' } }))
+    write(
+      'package-lock.json',
+      JSON.stringify({
+        lockfileVersion: 3,
+        packages: { 'node_modules/aria-hidden': { version: '1.2.4', license: 'MIT' } },
+      }),
+    )
+    const git = (args) =>
+      execTool('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.org', ...args], {
+        cwd: root,
+        encoding: 'utf8',
+      }).trim()
+    git(['init', '--quiet'])
+    git(['config', 'uploadpack.allowAnySHA1InWant', 'true'])
+    git(['add', '-A'])
+    git(['commit', '--quiet', '-m', 'release'])
+    const scanned = []
+
+    const scan = await scanRelease({
+      repo: 'someone/word-count',
+      tag: 'v1.0.0',
+      commitSha: git(['rev-parse', 'HEAD']),
+      readers: createReaders({ isOffline: false, scanned }),
+      remote: pathToFileURL(root).href,
+    })
+
+    assert.deepEqual(
+      scan.vulnerabilities.map((one) => one.id),
+      ['GHSA-1111-2222-3333', 'GO-2026-0001'],
+    )
+    assert.deepEqual(
+      scanned.map((file) => basename(file)),
+      ['go.mod', 'package-lock.json'],
+    )
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
