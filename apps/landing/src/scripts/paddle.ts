@@ -7,7 +7,6 @@ const PADDLE_JS = 'https://cdn.paddle.com/paddle/v2/paddle.js'
 
 export const CHECKOUT_FRAME = 'checkout-frame'
 
-/** The height of the one-page card checkout once Paddle has drawn it, so the frame does not grow under the buyer. */
 const FRAME_INITIAL_HEIGHT = 820
 
 export type PaddleEnvironment = 'sandbox' | 'production'

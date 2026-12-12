@@ -64,10 +64,7 @@ export function openCheckout(paddle: Paddle, source: CheckoutSource, serverUrl: 
   })
 }
 
-/**
- * Opens the checkout of the page again in the theme: Paddle.js takes the theme only when a checkout opens. What the
- * buyer typed is lost; a payment link returns where Paddle.Initialize sends it.
- */
+/** Opens the checkout of the page again in the theme. */
 export function reopenCheckout(paddle: Paddle, source: CheckoutSource, serverUrl: string, theme: Theme): void {
   if (source.kind === 'none') return
   paddle.Checkout.close()

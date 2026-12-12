@@ -2293,7 +2293,6 @@ body > footer a:hover {
 
 
 /* -------------------------------- Checkout -------------------------------- */
-/* The order on one half of the window and the Paddle checkout on the other, nothing above or below either. */
 .checkout {
   /* max_width of the inline checkout styles, and the space Paddle keeps above and below the checkout inside its frame. */
   --checkout-frame-width: 643px;
@@ -2443,15 +2442,6 @@ body > footer a:hover {
   justify-self: start;
   width: min(100%, var(--checkout-frame-width) + 2 * var(--checkout-pad));
   padding: calc(var(--checkout-pad) - var(--checkout-frame-inset)) var(--checkout-pad);
-}
-
-/* A frame whose color scheme differs from its page is painted opaque: the frame takes the scheme Paddle draws in. */
-.checkout__panel iframe {
-  color-scheme: light;
-}
-
-[data-theme='dark'] .checkout__panel iframe {
-  color-scheme: dark;
 }
 
 .checkout__message {
