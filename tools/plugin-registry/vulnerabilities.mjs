@@ -91,13 +91,17 @@ export const createLockfileScanner = ({
 
 /**
  * The vulnerabilities of a plugin: those of its `go.mod`, and those of the lockfile in the npm
- * packages it installs. Null when a scan was not done, with the reason.
+ * packages it installs. Null when a scan was not done, with the reason, and when none was found
+ * but an npm dependency the lockfile does not install was not scanned.
  *
  * @param {(file: string) => Promise<object>} scanLockfile
- * @param {{ goMod: string | null, lockfile: string | null, npmPackages: { name: string, version: string }[] }} scope
+ * @param {{ goMod: string | null, lockfile: string | null, npmPackages: { name: string, version: string }[], unlockedNpm?: string[] }} scope
  * @returns {Promise<{ vulnerabilities: object[] | null, reason: string }>}
  */
-export const scanPluginVulnerabilities = async (scanLockfile, { goMod, lockfile, npmPackages }) => {
+export const scanPluginVulnerabilities = async (
+  scanLockfile,
+  { goMod, lockfile, npmPackages, unlockedNpm = [] },
+) => {
   const found = []
   if (goMod) {
     const scan = await scanLockfile(goMod)
@@ -113,6 +117,12 @@ export const scanPluginVulnerabilities = async (scanLockfile, { goMod, lockfile,
         (one) => one.ecosystem === 'npm' && installed.has(`${one.name}@${one.version}`),
       ),
     )
+  }
+  if (found.length === 0 && unlockedNpm.length > 0) {
+    return {
+      vulnerabilities: null,
+      reason: `No package-lock.json installs the npm dependencies ${unlockedNpm.join(', ')}.`,
+    }
   }
   return {
     vulnerabilities: found.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
