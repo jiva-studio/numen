@@ -31,6 +31,25 @@ const PROGRAMS = [
 const readUint32LE = (bytes, at) =>
   bytes[at] + bytes[at + 1] * 0x100 + bytes[at + 2] * 0x10000 + bytes[at + 3] * 0x1000000
 
+const readUint32BE = (bytes, at) =>
+  bytes[at] * 0x1000000 + bytes[at + 1] * 0x10000 + bytes[at + 2] * 0x100 + bytes[at + 3]
+
+/** A PNG chunk is a 4-byte length, a 4-byte type, the data and a 4-byte CRC. */
+const getPngLength = (bytes) => {
+  let at = 8
+  while (at + 8 <= bytes.length) {
+    const end = at + 12 + readUint32BE(bytes, at)
+    if (end > bytes.length) {
+      return null
+    }
+    if (startsWith(bytes, ascii('IEND'), at + 4)) {
+      return end
+    }
+    at = end
+  }
+  return null
+}
+
 /** The bytes a known format declares it ends at, or null when the format does not say. */
 const MEDIA = [
   {
@@ -43,10 +62,7 @@ const MEDIA = [
     name: 'PNG image',
     extensions: ['png'],
     matches: (bytes) => startsWith(bytes, [0x89, ...ascii('PNG'), 0x0d, 0x0a, 0x1a, 0x0a]),
-    getLength: (bytes) => {
-      const end = bytes.lastIndexOf(Buffer.from('IEND'))
-      return end < 0 ? null : end + 8
-    },
+    getLength: getPngLength,
   },
   {
     name: 'JPEG image',
