@@ -56,7 +56,7 @@ export function getInlineSettings(theme: Theme, successUrl?: string): InlineSett
     frameTarget: CHECKOUT_FRAME,
     frameInitialHeight: FRAME_INITIAL_HEIGHT,
     frameStyle:
-      'width: 100%; min-width: 286px; background-color: transparent; border: none; transition: height 0.25s ease;',
+      'width: 100%; min-width: 286px; background-color: transparent; border: none;',
   }
   return successUrl ? { ...settings, successUrl } : settings
 }
