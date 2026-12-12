@@ -107,28 +107,28 @@ type PluginExecution struct {
 
 // PluginPreferences applies settings and storage locations to the installation's plugins.
 type PluginPreferences struct {
-	Configuration pluginConfiguration
-	Views         pluginViews
+	configuration pluginConfiguration
+	views         pluginViews
 	ApplySetting  settingsusecase.PluginSettingApplier
 	SetStorage    func(cacheRoot, dataRoot string)
 	SetRunMode    func(mode string)
-	Detection     connectionport.DetectedConnections
-	SettingsHost  settingsusecase.HostKey
+	detection     connectionport.DetectedConnections
+	settingsHost  settingsusecase.HostKey
 }
 
 // pluginProviders connects plugin providers to search and model clients.
 type pluginProviders struct {
-	Detection          *providerbridge.Detection
-	RowOptions         *connection.Lists
-	RunningProviders   *providerbridge.RunningSource
-	SourceDescriptions *sourcebridge.Descriptions
+	detection          *providerbridge.Detection
+	rowOptions         *connection.Lists
+	runningProviders   *providerbridge.RunningSource
+	sourceDescriptions *sourcebridge.Descriptions
 }
 
 // PluginEndpoints connects the host RPC services and the providers served by plugins.
 type PluginEndpoints struct {
 	workLock run.Lock
 	Endpoint *hostendpoint.Services
-	Lender   *hostendpoint.Lender
+	lender   *hostendpoint.Lender
 	pluginProviders
 }
 
@@ -137,11 +137,11 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 	lender := hostendpoint.NewLender()
 	lent := lendHostEndpoint(management, roles, lender)
 	types := plugin.NewConnectionTypes(management.Registry)
-	detection := providerbridge.NewDetection(types, providerbridge.NewQuestionSource(management.Activation), roles.Clock)
+	detection := providerbridge.NewDetection(types, providerbridge.NewQuestionSource(management.Activation), roles.clock)
 	management.Activation.SetOnStart(detection.DetectInBackground)
 	var stopPresence func()
-	if roles.Presence != nil {
-		stopPresence = roles.Presence.Close
+	if roles.presence != nil {
+		stopPresence = roles.presence.Close
 	}
 	exec := &PluginExecution{
 		Runtime: pluginRuntime{
@@ -165,7 +165,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 		Processes: roles.RunningProcesses,
 	}
 	prefs := &PluginPreferences{
-		Configuration: pluginConfiguration{
+		configuration: pluginConfiguration{
 			pluginSettingDeclarer: management.Registry,
 			configRefresher:       management.Config,
 			PluginConfig:          management.Settings,
@@ -176,7 +176,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 			Health: roles.Health,
 			Keeper: management.Keeper,
 		}).Execute,
-		Views: pluginViews{
+		views: pluginViews{
 			Types: types, Operations: types,
 			Declarations: management.Registry, Infos: management.Registry, Checks: management.Settings,
 			Follow: func(subscribe settingsusecase.ChangeSubscriber) settingsusecase.ChangeSubscriber { return subscribe },
@@ -187,18 +187,18 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 		},
 		SetRunMode: func(mode string) {
 			roles.Services.SetRunMode(mode)
-			roles.Dependencies.Replace(newDependencyRegistry(roles.Clock, roles.Services.Observe, mode, ""))
+			roles.Dependencies.Replace(newDependencyRegistry(roles.clock, roles.Services.Observe, mode, ""))
 		},
-		Detection: detection,
+		detection: detection,
 	}
 	endpoints := &PluginEndpoints{
 		Endpoint: lent,
-		Lender:   lender,
+		lender:   lender,
 		pluginProviders: pluginProviders{
-			Detection:          detection,
-			RowOptions:         connection.NewLists(roles.Storage, management.Config),
-			RunningProviders:   providerbridge.NewRunningSource(management.Activation, management.Activation.ClientLookup()),
-			SourceDescriptions: sourcebridge.NewDescriptions(roles.Storage, management.Config),
+			detection:          detection,
+			rowOptions:         connection.NewLists(roles.Storage, management.Config),
+			runningProviders:   providerbridge.NewRunningSource(management.Activation, management.Activation.ClientLookup()),
+			sourceDescriptions: sourcebridge.NewDescriptions(roles.Storage, management.Config),
 		},
 	}
 	return exec, prefs, endpoints
@@ -209,20 +209,20 @@ func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision
 	toolHost := plugin.NewToolHost(management.Activation, management.Registry)
 	manifests := pluginmanifest.Open(management.Registry, management.Registry, processes.Failures)
 	revision := func() string { return searchquerydomain.GetCatalogRevision(searchwiring.GetSearchCatalog(manifests)()) }
-	tools := toolbridge.NewCatalog(toolHost, toolHost, processes.Storage, revision, processes.Clock, toolbridge.GetErrorOutput())
+	tools := toolbridge.NewCatalog(toolHost, toolHost, processes.Storage, revision, processes.clock, toolbridge.GetErrorOutput())
 	callers := hostendpoint.Callers{
 		Dependencies: hostendpoint.DependencyUseCases{
 			Model: plugindependency.NewFetch(getDependencyProvisioner(processes.Services)), Declared: plugindependency.NewFetchDeclaredModel(management.Registry, getDependencyProvisioner(processes.Services))},
 		Activation: management.Activation,
 		Processes:  hostendpoint.ProcessUseCases{Release: management.Teardown, Keep: management.Settings, Details: processes.RunningProcesses},
 		Files:      management.ContentTypes,
-		Lent:       services, CallCancels: searchcancel.NewSearches(processes.Clock),
+		Lent:       services, CallCancels: searchcancel.NewSearches(processes.clock),
 		GetTools: func() hostendpoint.PluginTools { return tools },
 		Health:   hostendpoint.HealthUseCases{Report: pluginhealth.NewReport(processes.Health, management.Registry), Clear: pluginhealth.NewClear(processes.Health)},
 	}
 	var accounts hostendpoint.AccountCalls
-	if processes.Account != nil {
-		accounts = hostendpoint.AccountCalls{Account: processes.Account, Restore: processes.Account, Link: processes.AccountLink, Chain: processes.AccountLink}
+	if processes.account != nil {
+		accounts = hostendpoint.AccountCalls{Account: processes.account, Restore: processes.account, Link: processes.accountLink, Chain: processes.accountLink}
 	}
 	processes.Endpoint.Replace(hostendpoint.NewServer(hostendpoint.Address, callers, accounts))
 	return services

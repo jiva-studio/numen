@@ -104,7 +104,7 @@ func TestTheCatalogListsThePluginsOnDiskWithTheirEnabledFlagAndTheAvailableOnes(
 	availableDir := t.TempDir()
 	writeCatalogPlugin(t, availableDir, "org.example.offered", `"desktop.editor"`)
 	host := newPluginHost(t, "desktop.editor", dir)
-	host.Preferences.Configuration.SetSettings(map[string]map[string]any{"org.example.off": {"enabled": false}})
+	host.Preferences.configuration.SetSettings(map[string]map[string]any{"org.example.off": {"enabled": false}})
 	cfg := NewTestInstallation(Config{}, host)
 	cfg.Resources.PluginCatalog = catalog.Config{
 		Target: "desktop.editor", InstallDir: "", CacheDir: "",

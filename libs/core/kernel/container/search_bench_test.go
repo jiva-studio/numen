@@ -102,7 +102,7 @@ func newBenchCorpus(b *testing.B, notes int) *benchCorpus {
 
 	dbPath := filepath.Join(b.TempDir(), "search_bench.db")
 	cfg := container.NewTestInstallation(container.Config{Paths: container.Paths{IndexPath: dbPath}}, nil)
-	cfg.Resources.Chunks.Set(maxTokens)
+	container.GetChunkTokens(cfg.Resources).Set(maxTokens)
 	db, err := container.OpenIndex(cfg.Config, cfg.Resources, ctx)
 	if err != nil {
 		b.Fatal(err)

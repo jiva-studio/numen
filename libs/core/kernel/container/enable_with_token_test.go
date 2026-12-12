@@ -50,8 +50,9 @@ func openDisabledCourier(t *testing.T) disabledCourier {
 	}
 	pluginHost := pluginhost.Open(t, "desktop.editor", root)
 	lent := container.AdaptTestPlugins(pluginHost.Management, pluginHost.Supervision)
-	host := &recordingHost{apply: lent.Preferences.ApplySetting, PluginConfig: lent.Preferences.Configuration.PluginConfig}
-	lent.Preferences.ApplySetting, lent.Preferences.Configuration.PluginConfig = host.applySetting, host
+	host := &recordingHost{apply: lent.Preferences.ApplySetting, PluginConfig: container.GetPluginConfig(lent)}
+	lent.Preferences.ApplySetting = host.applySetting
+	container.SetPluginConfig(lent, host)
 	cfg := container.NewTestInstallation(container.Config{Paths: container.Paths{SettingsPath: path}}, lent)
 	selected, err := cfg.Settings()
 	if err != nil {

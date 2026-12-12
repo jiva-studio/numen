@@ -37,14 +37,14 @@ func openApplyToPlugins(c settingswiring.Parts, prefs *PluginPreferences, hosts 
 		subscribe = settingswiring.GetFeed(c).Subscribe
 	}
 	return settingsusecase.NewApplyToPlugins(settingsusecase.ApplyToPluginsDeps{
-		Codec: settingsadapter.JSONCodec{}, Config: prefs.Configuration, Write: settingswiring.OpenWriteSettings(c), Notify: notifyPlugins(c, prefs),
-		Subscribe: prefs.Views.Follow(subscribe), Hosts: hosts, Key: &prefs.SettingsHost,
+		Codec: settingsadapter.JSONCodec{}, Config: prefs.configuration, Write: settingswiring.OpenWriteSettings(c), Notify: notifyPlugins(c, prefs),
+		Subscribe: prefs.views.Follow(subscribe), Hosts: hosts, Key: &prefs.settingsHost,
 	})
 }
 
 func notifyPlugins(c settingswiring.Parts, prefs *PluginPreferences) *settingsusecase.NotifyPlugins {
 	return settingsusecase.NewNotifyPlugins(settingsusecase.NotifyPluginsDeps{
-		Codec: settingsadapter.JSONCodec{}, Apply: prefs.ApplySetting, Config: prefs.Configuration,
+		Codec: settingsadapter.JSONCodec{}, Apply: prefs.ApplySetting, Config: prefs.configuration,
 		Settings: settingswiring.CreateSettingsStore(c), Resolve: settingsusecase.NewResolveCompute(machineadapter.SpecsReader{}),
 		Signal: c.PluginChanges.Signal, Report: c.HandleError,
 	})

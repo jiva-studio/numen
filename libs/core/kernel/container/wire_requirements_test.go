@@ -27,7 +27,7 @@ func TestOpenPluginAccount_PublishesThePresenceToThePluginRequirements(t *testin
 	if unmet := management.Requirements.GetUnmet(requiring); unmet != "" {
 		t.Fatalf("after the first publication %q is unmet, want the identity present", unmet)
 	}
-	if supervision.Account == nil {
+	if supervision.account == nil {
 		t.Fatal("the plugin processes were given no account")
 	}
 	SetKeys(res, memoryKeys{})

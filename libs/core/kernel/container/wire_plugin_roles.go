@@ -41,10 +41,10 @@ type PluginSupervision struct {
 	Dependencies     *supervision.Slot[supervision.Dependencies]
 	Storage          *storage.Storage
 	Health           *plugin.HealthList
-	Clock            machineport.Clock
-	Account          *identity.Account
-	AccountLink      *devicelink.AccountLink
-	Presence         *identity.PublishPresence
+	clock            machineport.Clock
+	account          *identity.Account
+	accountLink      *devicelink.AccountLink
+	presence         *identity.PublishPresence
 }
 
 // PluginClock is the clock and timer the plugin runtime uses.
@@ -89,7 +89,7 @@ func NewPluginRoles(clock PluginClock, target string, dirs ...string) (*PluginMa
 	})
 	processHost := &PluginSupervision{
 		RunningProcesses: supervision.NewRunningProcesses(sups), Processes: processes, Failures: failures, Services: services,
-		Endpoint: endpoint, Dependencies: dependencies, Storage: files, Health: health, Clock: clock,
+		Endpoint: endpoint, Dependencies: dependencies, Storage: files, Health: health, clock: clock,
 	}
 	return &PluginManagement{
 		Registry: registry,
@@ -123,6 +123,6 @@ func setPluginStorage(roles *PluginSupervision, cacheRoot, dataRoot string) {
 	// gomutants:disable-next-line reason="a window started without a models directory gets no dependency registry, which only an installation with downloaded models exercises"
 	if models := roles.Storage.GetModelsDir(); models != "" {
 		// gomutants:disable-next-line reason="the registry is built from the models directory of an installation, which a test does not have"
-		roles.Dependencies.Replace(newDependencyRegistry(roles.Clock, roles.Services.Observe, roles.Services.GetRunMode(), models))
+		roles.Dependencies.Replace(newDependencyRegistry(roles.clock, roles.Services.Observe, roles.Services.GetRunMode(), models))
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostsearch"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
@@ -17,6 +18,7 @@ import (
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/embedchunks"
@@ -174,7 +176,7 @@ func GetSettingsWriter(c TestInstallation) func(entries []settingsdomain.Setting
 
 // UnsubscribeHost stops the settings subscription of the plugin host before a test ends.
 func UnsubscribeHost(c TestInstallation) {
-	c.Resources.subscriptions.Hosts.Unsubscribe(&c.Preferences.SettingsHost)
+	c.Resources.subscriptions.Hosts.Unsubscribe(&c.Preferences.settingsHost)
 }
 
 func VaultReaders(c TestInstallation) vaultport.VaultReaders {
@@ -263,6 +265,24 @@ func AdaptTestPlugins(management *PluginManagement, supervision *PluginSupervisi
 	execution, preferences, endpoints := CreatePluginHost(management, supervision)
 	return &TestPlugins{Execution: execution, Preferences: preferences, Endpoints: endpoints}
 }
+
+func SetStorageRoots(supervision *PluginSupervision, cacheRoot, dataRoot string) {
+	supervision.Storage.SetStorageRoots(cacheRoot, dataRoot)
+}
+
+func UpdateLent(plugins *TestPlugins, update func(*hostendpoint.Lent)) {
+	plugins.Endpoints.lender.Update(update)
+}
+
+func GetPluginConfig(plugins *TestPlugins) settings.PluginConfig {
+	return plugins.Preferences.configuration.PluginConfig
+}
+
+func SetPluginConfig(plugins *TestPlugins, config settings.PluginConfig) {
+	plugins.Preferences.configuration.PluginConfig = config
+}
+
+func GetChunkTokens(res *Resources) *sourcebridge.ChunkTokens { return res.chunks }
 
 func GetRefresh(c TestInstallation, db *Index) indexing.Refresh {
 	return vaultwiring.CreateRefresh(c.buildVaultWiring(), db, db.Notes().Repository())

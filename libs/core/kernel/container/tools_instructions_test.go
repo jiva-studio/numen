@@ -85,7 +85,7 @@ func openToolsOfHost(t *testing.T, host *pluginhost.Host) numenv1connect.PluginT
 	access := &vaultapi.Access{Switch: shownVault{
 		vault: domain.Vault{ID: "v-orchard", Name: "Orchard"}, other: domain.Vault{ID: "v-garden", Name: "Garden"},
 	}}
-	container.AdaptTestPlugins(host.Management, host.Supervision).Endpoints.Lender.Update(func(l *hostendpoint.Lent) { l.Vault = access })
+	container.UpdateLent(container.AdaptTestPlugins(host.Management, host.Supervision), func(l *hostendpoint.Lent) { l.Vault = access })
 	port, err := host.Supervision.Services.OpenHostEndpoint(t.Context())
 	if err != nil {
 		t.Fatal(err)

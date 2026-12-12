@@ -42,7 +42,7 @@ func installPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 	if err != nil {
 		return err
 	}
-	install.Endpoints.Lender.Update(func(l *hostendpoint.Lent) { l.Vault = opened })
+	install.Endpoints.lender.Update(func(l *hostendpoint.Lent) { l.Vault = opened })
 	return nil
 }
 

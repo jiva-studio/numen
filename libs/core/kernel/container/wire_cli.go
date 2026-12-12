@@ -93,7 +93,7 @@ func newCLIPluginWork(install pluginInstall, exec *PluginExecution, r *cliRun) c
 			return nil, err
 		}
 		work := openPluginWork(install, exec, r.tasks)
-		vaultwiring.SetPluginTexts(install.Endpoints.Lender, vaultDeps.TextVersions)
+		vaultwiring.SetPluginTexts(install.Endpoints.lender, vaultDeps.TextVersions)
 		return work, nil
 
 	}

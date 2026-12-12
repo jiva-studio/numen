@@ -32,7 +32,7 @@ func TestTheSplitAssembledCarriesTheSizes(t *testing.T) {
 	testsupport.CloseAfter(t, db)
 
 	target := container.NewTestInstallation(container.Config{Paths: container.Paths{ServiceDir: ".numen"}}, nil)
-	target.Resources.Chunks.Set(512)
+	container.GetChunkTokens(target.Resources).Set(512)
 
 	trimmed, err := container.IndexTexts(target, db, domain.Vault{ID: "v", Path: t.TempDir()})
 	if err != nil {
@@ -57,7 +57,7 @@ func TestANoteIsSplitAtTheSettingsSizes(t *testing.T) {
 
 	const maxTokens = 8
 	target := container.NewTestInstallation(container.Config{Paths: container.Paths{ServiceDir: ".numen"}}, nil)
-	target.Resources.Chunks.Set(maxTokens)
+	container.GetChunkTokens(target.Resources).Set(maxTokens)
 	v := domain.Vault{ID: "v", Path: t.TempDir()}
 
 	_, err = container.ReadWholeVault(target, t.Context(), db, sourcefake.Wrap(wide{384}), v)
