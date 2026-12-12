@@ -144,6 +144,7 @@ func makeApplication(handler http.Handler, target *shutdown.Sequence) *applicati
 		// Runs on the thread the window is drawn on, once the application has stopped dispatching.
 		PostShutdown: target.Run,
 	})
+	desktophost.DisableOverlayScrollbars(shown)
 	shown.Menu.SetApplicationMenu(desktophost.NewApplicationMenu(appName, runtime.GOOS))
 	return shown
 }
