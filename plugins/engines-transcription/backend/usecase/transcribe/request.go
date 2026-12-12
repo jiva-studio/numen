@@ -20,7 +20,7 @@ const (
 var (
 	errNoVault     = errors.New("the call names no vault")
 	errNotFound    = errors.New("the file is not found")
-	errNoRecording = errors.New("the file is not a WAV, MP3 or FLAC recording")
+	errNoRecording = errors.New("the file is not a WAV, MP3, FLAC or M4A recording")
 )
 
 // Outcome is what a request to transcribe a recording reports. Version is set with the state done.

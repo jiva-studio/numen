@@ -10,11 +10,11 @@ import (
 )
 
 func listDecodedRecordings() []string {
-	return []string{"talks/lecture.mp3", "talks/lecture.wav", "talks/lecture.flac"}
+	return []string{"talks/lecture.mp3", "talks/lecture.wav", "talks/lecture.flac", "Recording 2026-12-12 10-00-00.000.m4a"}
 }
 
 func listUndecodedRecordings() []string {
-	return []string{"talks/lecture.m4a", "talks/lecture.ogg", "talks/lecture.webm", "talks/lecture.mp4", "talks/lecture.mkv", "talks/lecture.mov"}
+	return []string{"talks/lecture.m4b", "talks/lecture.ogg", "talks/lecture.webm", "talks/lecture.mp4", "talks/lecture.mkv", "talks/lecture.mov"}
 }
 
 func TestOcrFeedTypes(t *testing.T) {

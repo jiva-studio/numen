@@ -4,16 +4,18 @@ import "testing"
 
 func TestIsRecordingReadsTheExtensionInAnyCase(t *testing.T) {
 	for file, want := range map[string]bool{
-		"assets/lecture.wav":  true,
-		"assets/Lecture.MP3":  true,
-		"assets/lecture.mpga": true,
-		"assets/lecture.flac": true,
-		"notes/plan.md":       false,
-		"assets/lecture":      false,
-		"wav":                 false,
-		"assets/cover.png":    false,
-		"archive.wav.zip":     false,
-		"folder.mp3/readme":   false,
+		"assets/lecture.wav":                    true,
+		"assets/Lecture.MP3":                    true,
+		"assets/lecture.mpga":                   true,
+		"assets/lecture.flac":                   true,
+		"Recording 2026-12-12 10-00-00.000.m4a": true,
+		"assets/lecture.f4a":                    true,
+		"notes/plan.md":                         false,
+		"assets/lecture":                        false,
+		"wav":                                   false,
+		"assets/cover.png":                      false,
+		"archive.wav.zip":                       false,
+		"folder.mp3/readme":                     false,
 	} {
 		if got := IsRecording(file); got != want {
 			t.Errorf("IsRecording(%q) = %v, want %v", file, got, want)
@@ -25,7 +27,7 @@ func TestIsRecordingReadsTheExtensionInAnyCase(t *testing.T) {
 // automatically nor accepted by the Transcribe command.
 func TestIsRecordingRefusesFormatsTheDecoderDoesNotRead(t *testing.T) {
 	for _, file := range []string{
-		"assets/memo.m4a", "assets/memo.aac", "assets/memo.ogg", "assets/memo.opus", "assets/memo.webm",
+		"assets/memo.m4b", "assets/memo.aac", "assets/memo.ogg", "assets/memo.opus", "assets/memo.webm",
 		"assets/memo.aiff", "clips/tides.mkv", "clips/tides.mp4", "clips/tides.mov",
 	} {
 		if IsRecording(file) {

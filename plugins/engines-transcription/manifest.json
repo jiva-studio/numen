@@ -3,7 +3,7 @@
   "name": "Audio/Video Transcription",
   "version": "2026.12.3",
   "protocol": 1,
-  "description": "Offline speech-to-text transcription for WAV, MP3 and FLAC recordings",
+  "description": "Offline speech-to-text transcription for WAV, MP3, FLAC and M4A recordings",
   "capabilities": ["tools"],
   "targets": ["desktop.editor"],
   "activationEvents": [
@@ -17,6 +17,10 @@
     },
     {
       "event": "onFilesChanged:audio/flac",
+      "when": "config.md.numen.engines.transcription.transcribeAutomatically == true"
+    },
+    {
+      "event": "onFilesChanged:audio/mp4",
       "when": "config.md.numen.engines.transcription.transcribeAutomatically == true"
     }
   ],
@@ -35,7 +39,7 @@
       {
         "command": "app:file.createText",
         "title": "Transcribe",
-        "when": "target.contentType in ['audio/mpeg', 'audio/vnd.wave', 'audio/flac']"
+        "when": "target.contentType in ['audio/mpeg', 'audio/vnd.wave', 'audio/flac', 'audio/mp4']"
       }
     ]
   },

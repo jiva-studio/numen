@@ -6,10 +6,10 @@ import (
 	"strings"
 )
 
-// IsRecording reports whether the extension of file names a format the decoder reads: WAV, MP3 or FLAC.
+// IsRecording reports whether the extension of file names a format the decoder reads: WAV, MP3, FLAC or M4A.
 func IsRecording(file string) bool {
 	switch strings.ToLower(path.Ext(file)) {
-	case ".flac", ".mp3", ".mpga", ".wav":
+	case ".f4a", ".flac", ".m4a", ".mp3", ".mpga", ".wav":
 		return true
 	}
 	return false

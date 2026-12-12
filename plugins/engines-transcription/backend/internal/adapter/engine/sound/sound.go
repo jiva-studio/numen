@@ -1,4 +1,4 @@
-// Package sound decodes WAV and MP3 recordings into samples.
+// Package sound decodes WAV, FLAC, MP3 and M4A recordings into samples.
 package sound
 
 import (
@@ -12,6 +12,8 @@ import (
 
 	"github.com/hajimehoshi/go-mp3"
 	"github.com/mewkiz/flac"
+	"github.com/tphakala/go-m4a"
+	"github.com/tphakala/go-m4a/aacm4a"
 
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine/signal"
@@ -23,6 +25,7 @@ const (
 	wave = "WAVE"
 	fLaC = "fLaC"
 	id3  = "ID3"
+	ftyp = "ftyp"
 )
 
 // GetDuration is how long a recording is, in milliseconds, out of its header
@@ -52,9 +55,14 @@ func GetDuration(raw []byte) (ms int, err error) {
 		// Every mp3 comes out as two channels of sixteen bits, whatever it was
 		// recorded as.
 		return signal.GetMillis(int(decoder.Length()/4), decoder.SampleRate()), nil
+
+	case isM4A(raw):
+		return getM4ADuration(raw)
 	}
-	return 0, fmt.Errorf("the recording is in no container this reads: wav, mp3 and flac are")
+	return 0, errNoContainer
 }
+
+var errNoContainer = errors.New("the recording is in no container this reads: wav, mp3, flac and m4a are")
 
 // Read is a whole recording as one channel of floating point, at whatever
 // rate it was recorded at.
@@ -76,8 +84,11 @@ func Read(raw []byte) ([]float32, int, error) {
 
 	case isMP3(raw):
 		return decodeMP3(raw)
+
+	case isM4A(raw):
+		return decodeM4A(raw)
 	}
-	return nil, 0, fmt.Errorf("the recording is in no container this reads: wav, mp3 and flac are")
+	return nil, 0, errNoContainer
 }
 
 func isWav(raw []byte) bool {
@@ -89,6 +100,10 @@ func isMP3(raw []byte) bool {
 		return true
 	}
 	return len(raw) >= 2 && raw[0] == 0xFF && raw[1]&0xE0 == 0xE0
+}
+
+func isM4A(raw []byte) bool {
+	return len(raw) >= 8 && string(raw[4:8]) == ftyp
 }
 
 // riffWave is the header fields of a wav file and the bytes of its samples.
@@ -312,4 +327,62 @@ func mixToMono(interleaved []float32, channels int) []float32 {
 		out[i] = sum / float32(channels)
 	}
 	return out
+}
+
+// An AAC frame holds 1024 moments of each channel.
+const aacFrameMoments = 1024
+
+func getM4ADuration(raw []byte) (int, error) {
+	reader, err := m4a.NewReader(bytes.NewReader(raw))
+	if err != nil {
+		return 0, fmt.Errorf("the m4a recording: %w", err)
+	}
+	info := reader.Info()
+	if info.Codec != m4a.CodecAACLC {
+		return 0, fmt.Errorf("the m4a recording is %v, and only AAC is read", info.Codec)
+	}
+	return int(info.Duration.Milliseconds()), nil
+}
+
+// decodeM4A reads the AAC track of an m4a. The decoder writes every moment it
+// decodes, so the encoder's priming before the start of the edit list and the
+// padding after its duration are cut off here.
+func decodeM4A(raw []byte) ([]float32, int, error) {
+	decoder, info, err := aacm4a.NewDecoder(bytes.NewReader(raw))
+	if err != nil {
+		return nil, 0, fmt.Errorf("the m4a recording: %w", err)
+	}
+	format := decoder.Info()
+	channels := max(format.Channels, 1)
+	skip := info.EncoderDelay
+	keep := math.MaxInt
+	if info.Duration > 0 {
+		keep = int(math.Round(info.Duration.Seconds() * float64(format.SampleRate)))
+	}
+	momentBytes := 2 * channels
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT,ARITHMETIC_BASE reason="initial slice capacity hint does not affect decoded samples"
+	out := make([]float32, 0, min(info.FrameCount*aacFrameMoments, len(raw)))
+	// gomutants:disable-next-line ARITHMETIC_BASE reason="any whole number of moments to a block decodes identical samples"
+	block := make([]byte, mp3BlockMoments*momentBytes)
+	for len(out) < keep {
+		read, err := io.ReadFull(decoder, block)
+		for i := 0; i+momentBytes <= read && len(out) < keep; i += momentBytes {
+			if skip > 0 {
+				skip--
+				continue
+			}
+			var sum float32
+			for c := range channels {
+				sum += float32(signExtend16(binary.LittleEndian.Uint16(block[i+2*c:]))) / 32768
+			}
+			out = append(out, sum/float32(channels))
+		}
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			break
+		}
+		if err != nil {
+			return nil, 0, fmt.Errorf("the m4a recording: %w", err)
+		}
+	}
+	return out, format.SampleRate, nil
 }
