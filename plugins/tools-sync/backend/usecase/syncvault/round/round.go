@@ -1,11 +1,13 @@
-// Package round runs one round of the sync loop: a pass over every connected vault, or over the one vault that
-// changed, and the warnings of how the passes ended.
+// Package round runs the passes of the sync loop over single vaults and keeps the health warnings of how they
+// ended.
 package round
 
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
@@ -58,27 +60,25 @@ type Deps struct {
 	Contact  Contact
 }
 
-// Round runs the passes of one round and keeps what they found: whether
-// the server refused the writes of one of them, the failed pass the server refused to keep its limits, warned of once
-// the wait before the next pass is known, and the longest wait that a server that limits the calls named for any
-// failed pass.
+// Round runs vault passes and tracks their health warnings and refusal state.
 type Round struct {
-	pass       Pass
-	host       ports.Host
-	links      ports.Links
-	warn       Warner
-	report     func(ctx context.Context, vault domain.VaultID, err error)
-	warnings   warnings
-	isRefused  bool
-	limited    *failure
-	retryAfter time.Duration
+	pass     Pass
+	host     ports.Host
+	links    ports.Links
+	warn     Warner
+	report   func(ctx context.Context, vault domain.VaultID, err error)
+	warnings warnings
+	mu       sync.Mutex
+	failed   map[domain.VaultID]failure
 }
 
 // NewRound returns a round over the dependencies whose passes send.
 func NewRound(deps Deps) *Round {
 	return &Round{
 		pass: deps.Pass, host: deps.Host, links: deps.Links, warn: deps.Warn, report: deps.Report,
-		warnings: warnings{health: deps.Health, describe: deps.Describe, contact: deps.Contact}, isRefused: false, limited: nil, retryAfter: 0,
+		warnings: warnings{health: deps.Health, describe: deps.Describe, contact: deps.Contact},
+		mu:       sync.Mutex{},
+		failed:   map[domain.VaultID]failure{},
 	}
 }
 
@@ -88,76 +88,120 @@ type failure struct {
 	err   error
 }
 
-func (r *Round) begin() {
-	r.isRefused, r.limited, r.retryAfter = false, nil, 0
+// RaiseVaultLimited warns of a pass the server refused to keep its limits, with wait as the time before the next pass.
+func (r *Round) RaiseVaultLimited(ctx context.Context, limited ports.LimitedPass, wait time.Duration) error {
+	return r.warnings.raiseFailed(ctx, limited.Vault, sessiondomain.RateLimitedError{RetryAfter: wait, Cause: limited.Err})
 }
 
-// IsRefused reports whether the server refused the writes of a pass of the round.
-func (r *Round) IsRefused() bool { return r.isRefused }
-
-// GetRetryAfter returns the longest wait a server that limits the calls named for a failed pass of the round.
-func (r *Round) GetRetryAfter() time.Duration { return r.retryAfter }
-
-// RaiseLimited warns of the failed pass the server refused to keep its limits, with wait as the time before the next pass.
-func (r *Round) RaiseLimited(ctx context.Context, wait time.Duration) error {
-	if r.limited == nil {
-		return nil
-	}
-	return r.warnings.raiseFailed(ctx, r.limited.vault, sessiondomain.RateLimitedError{RetryAfter: wait, Cause: r.limited.err})
+// ClearRefused clears the refused-writes health warning.
+func (r *Round) ClearRefused(ctx context.Context) error {
+	return r.warnings.health.Clear(ctx, subscriptiondomain.RefusedKey)
 }
 
-// PassAll starts a round whose passes send or only pull, passes over every vault until the server limits one, and reports whether the round failed.
-func (r *Round) PassAll(ctx context.Context, isSending bool) (bool, error) {
-	r.begin()
+// ListVaults returns the vaults known to the host. When listing fails, it reports the failure warning and returns isFailed.
+func (r *Round) ListVaults(ctx context.Context) ([]domain.Vault, bool, error) {
 	vaults, err := r.host.GetVaults(ctx)
-	if err != nil {
-		return r.finish(ctx, &failure{vault: domain.Vault{}, err: err}, false)
-	}
-	var failed []failure
-	isConnected := false
-	for _, vault := range vaults {
-		isPassed, err := r.passVault(ctx, vault.ID, isSending)
-		isConnected = isConnected || isPassed
-		if err != nil {
-			failed = append(failed, failure{vault: vault, err: err})
+	if err == nil {
+		if err := pruneRemovedFailures(ctx, r, vaults); err != nil {
+			return nil, false, err
 		}
-		if getRetryAfter(err) > 0 {
-			break
-		}
+		return vaults, false, nil
 	}
-	isFailed, err := r.finish(ctx, r.pick(ctx, failed), isConnected)
-	if err != nil || isFailed || r.isRefused {
-		return isFailed, err
-	}
-	return false, r.warnings.health.Clear(ctx, subscriptiondomain.RefusedKey)
+	outcome, finishErr := finishVault(ctx, r, "", &failure{vault: domain.Vault{ID: "", Name: "", Path: "", ManagedBy: ""}, err: err}, false, false)
+	return nil, outcome.IsFailed, finishErr
 }
 
-// PassOne starts a round whose passes send or only pull, passes over the vault and reports whether the round failed.
-func (r *Round) PassOne(ctx context.Context, id domain.VaultID, isSending bool) (bool, error) {
-	r.begin()
-	isConnected, err := r.passVault(ctx, id, isSending)
+// PassVault runs one pass over one vault and returns its outcome.
+func (r *Round) PassVault(ctx context.Context, vault domain.Vault, isSending bool) (ports.PassOutcome, error) {
+	isConnected, isRefused, err := r.passVault(ctx, vault.ID, isSending)
 	if err == nil {
-		return r.finish(ctx, nil, isConnected)
+		return finishVault(ctx, r, vault.ID, nil, isConnected, isRefused)
 	}
+	if vault.Name == "" {
+		vault = resolveVault(ctx, r, vault.ID)
+	}
+	r.report(ctx, vault.ID, err)
+	failed := failure{vault: vault, err: err}
+	return finishVault(ctx, r, vault.ID, &failed, isConnected, isRefused)
+}
+
+func (r *Round) passVault(ctx context.Context, id domain.VaultID, isSending bool) (bool, bool, error) {
+	link, err := r.links.ReadLink(ctx, id)
+	if errors.Is(err, vaultlink.ErrNotConnected) {
+		return false, false, nil
+	}
+	if err == nil && link.Kind == vaultlink.KindReceived {
+		switch err := r.pass.Execute(ctx, id); {
+		case err == nil:
+			r.warnings.record(nil)
+		case !errors.Is(err, share.ErrEnded) && !errors.Is(err, vaultlink.ErrNotConnected) && !errors.Is(err, ports.ErrPassCanceled):
+			return false, false, err
+		}
+		return false, false, nil
+	}
+	err = runPass(ctx, r.pass, id, isSending)
+	if errors.Is(err, vaultlink.ErrNotConnected) || errors.Is(err, ports.ErrPassCanceled) {
+		return false, false, nil
+	}
+	if errors.Is(err, subscriptiondomain.ErrWritesRefused) {
+		return true, true, nil
+	}
+	return true, false, err
+}
+
+func resolveVault(ctx context.Context, r *Round, id domain.VaultID) domain.Vault {
 	named := domain.Vault{ID: id, Name: "", Path: "", ManagedBy: ""}
 	if vaults, listErr := r.host.GetVaults(ctx); listErr == nil {
 		if at := slices.IndexFunc(vaults, func(vault domain.Vault) bool { return vault.ID == id }); at >= 0 {
 			named = vaults[at]
 		}
 	}
-	return r.finish(ctx, r.pick(ctx, []failure{{vault: named, err: err}}), isConnected)
+	return named
 }
 
-func (r *Round) pick(ctx context.Context, failed []failure) *failure {
-	var picked *failure
-	for i := range failed {
-		r.report(ctx, failed[i].vault.ID, failed[i].err)
-		r.retryAfter = max(r.retryAfter, getRetryAfter(failed[i].err))
-		if picked == nil || (isUnreachable(failed[i].err) && !isUnreachable(picked.err)) {
-			picked = &failed[i]
+func pruneRemovedFailures(ctx context.Context, r *Round, vaults []domain.Vault) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	present := make(map[domain.VaultID]struct{}, len(vaults))
+	for _, vault := range vaults {
+		present[vault.ID] = struct{}{}
+	}
+	isPruned := false
+	for id := range r.failed {
+		if _, isPresent := present[id]; !isPresent {
+			delete(r.failed, id)
+			isPruned = true
 		}
 	}
-	return picked
+	if !isPruned && len(vaults) > 0 {
+		return nil
+	}
+	return raiseRemainingFailures(ctx, r)
+}
+
+func raiseRemainingFailures(ctx context.Context, r *Round) error {
+	if len(r.failed) == 0 {
+		return r.warnings.clear(ctx)
+	}
+	ids := slices.Sorted(maps.Keys(r.failed))
+	if !slices.ContainsFunc(ids, func(id domain.VaultID) bool { return isUnreachable(r.failed[id].err) }) {
+		if err := r.warnings.health.Clear(ctx, keyUnreachable); err != nil {
+			return err
+		}
+	}
+	at := slices.IndexFunc(ids, func(id domain.VaultID) bool { return !isUnreachable(r.failed[id].err) })
+	if at < 0 {
+		return r.warnings.health.Clear(ctx, keyFailed)
+	}
+	failed := r.failed[ids[at]]
+	return r.warnings.raiseFailed(ctx, failed.vault, failed.err)
+}
+
+func runPass(ctx context.Context, pass Pass, id domain.VaultID, isSending bool) error {
+	if isSending {
+		return pass.Execute(ctx, id)
+	}
+	return pass.Pull(ctx, id)
 }
 
 func getRetryAfter(err error) time.Duration {
@@ -169,64 +213,53 @@ func isUnreachable(err error) bool {
 	return errors.Is(err, sessiondomain.ErrUnreachable)
 }
 
-func (r *Round) passVault(ctx context.Context, id domain.VaultID, isSending bool) (bool, error) {
-	link, err := r.links.ReadLink(ctx, id)
-	if errors.Is(err, vaultlink.ErrNotConnected) {
-		return false, nil
-	}
-	if err == nil && link.Kind == vaultlink.KindReceived {
-		switch err := r.pass.Execute(ctx, id); {
-		case err == nil:
-			r.warnings.record(nil)
-		case !errors.Is(err, share.ErrEnded) && !errors.Is(err, vaultlink.ErrNotConnected) && !errors.Is(err, ports.ErrPassCanceled):
-			return false, err
-		}
-		return false, nil
-	}
-	err = r.runPass(ctx, id, isSending)
-	if errors.Is(err, vaultlink.ErrNotConnected) || errors.Is(err, ports.ErrPassCanceled) {
-		return false, nil
-	}
-	if errors.Is(err, subscriptiondomain.ErrWritesRefused) {
-		r.isRefused = true
-		return true, nil
-	}
-	return true, err
-}
-
-func (r *Round) runPass(ctx context.Context, id domain.VaultID, isSending bool) error {
-	if isSending {
-		return r.pass.Execute(ctx, id)
-	}
-	return r.pass.Pull(ctx, id)
-}
-
-func (r *Round) finish(ctx context.Context, failed *failure, isConnected bool) (bool, error) {
+func finishVault(ctx context.Context, r *Round, id domain.VaultID, failed *failure, isConnected, isRefused bool) (ports.PassOutcome, error) {
 	if err := ctx.Err(); err != nil {
-		return false, err
+		return ports.PassOutcome{IsFailed: false, IsRefused: false, RetryAfter: 0, Limited: nil}, err
 	}
 	if failed == nil && isConnected {
 		if err := r.warn.Execute(ctx); err != nil {
 			r.report(ctx, "", err)
-			failed = &failure{vault: domain.Vault{}, err: err}
+			failed = &failure{vault: domain.Vault{ID: "", Name: "", Path: "", ManagedBy: ""}, err: err}
 		}
 	}
 	if failed == nil {
-		if isConnected {
-			r.warnings.record(nil)
-		}
-		return false, r.warnings.clear(ctx)
+		return finishVaultSuccess(ctx, r, id, isConnected, isRefused)
 	}
+	return finishVaultFailure(ctx, r, id, failed, isRefused)
+}
+
+func finishVaultSuccess(ctx context.Context, r *Round, id domain.VaultID, isConnected, isRefused bool) (ports.PassOutcome, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if id != "" {
+		delete(r.failed, id)
+	}
+	if isConnected {
+		r.warnings.record(nil)
+	}
+	outcome := ports.PassOutcome{IsFailed: false, IsRefused: isRefused, RetryAfter: 0, Limited: nil}
+	return outcome, raiseRemainingFailures(ctx, r)
+}
+
+func finishVaultFailure(ctx context.Context, r *Round, id domain.VaultID, failed *failure, isRefused bool) (ports.PassOutcome, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if id != "" {
+		r.failed[id] = *failed
+	}
+	retryAfter := getRetryAfter(failed.err)
 	if isUnreachable(failed.err) {
 		r.warnings.record(failed.err)
-		return true, r.warnings.health.Report(ctx, health.Item{Key: keyUnreachable, Text: "Could not reach the sync server", Detail: "", Action: nil, Severity: health.Warning})
+		err := r.warnings.health.Report(ctx, health.Item{Key: keyUnreachable, Text: "Could not reach the sync server", Detail: "", Action: nil, Severity: health.Warning})
+		return ports.PassOutcome{IsFailed: true, IsRefused: isRefused, RetryAfter: retryAfter, Limited: nil}, err
 	}
 	if errors.As(failed.err, new(sessiondomain.RateLimitedError)) {
-		r.limited = failed
-		r.retryAfter = max(r.retryAfter, getRetryAfter(failed.err))
-		return true, nil
+		limited := &ports.LimitedPass{Vault: failed.vault, Err: failed.err}
+		return ports.PassOutcome{IsFailed: true, IsRefused: isRefused, RetryAfter: retryAfter, Limited: limited}, nil
 	}
-	return true, r.warnings.raiseFailed(ctx, failed.vault, failed.err)
+	err := r.warnings.raiseFailed(ctx, failed.vault, failed.err)
+	return ports.PassOutcome{IsFailed: true, IsRefused: isRefused, RetryAfter: retryAfter, Limited: nil}, err
 }
 
 func (w warnings) record(err error) {

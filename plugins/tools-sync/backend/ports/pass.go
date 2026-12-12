@@ -1,6 +1,8 @@
 package ports
 
 import (
+	"time"
+
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
@@ -61,4 +63,19 @@ type RecoveryTarget struct {
 	Vault   transfer.Vault
 	Shares  []share.Root
 	Records *transfer.Table
+}
+
+// LimitedPass is the vault and error of a pass the server refused to keep its limits.
+type LimitedPass struct {
+	Vault domain.Vault
+	Err   error
+}
+
+// PassOutcome is what one pass over one vault found: whether it failed, whether the server refused its writes,
+// the wait the server named when it limited calls, and the pass the server limited.
+type PassOutcome struct {
+	IsFailed   bool
+	IsRefused  bool
+	RetryAfter time.Duration
+	Limited    *LimitedPass
 }
