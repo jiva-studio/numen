@@ -1,18 +1,26 @@
 {
   "id": "md.numen.engines.transcription",
   "name": "Audio/Video Transcription",
-  "version": "2026.12.2",
+  "version": "2026.12.3",
   "protocol": 1,
-  "description": "Offline speech-to-text transcription for audio and video recordings",
+  "description": "Offline speech-to-text transcription for WAV, MP3, FLAC and M4A recordings",
   "capabilities": ["tools"],
   "targets": ["desktop.editor"],
   "activationEvents": [
     {
-      "event": "onFilesChanged:audio/*",
+      "event": "onFilesChanged:audio/mpeg",
       "when": "config.md.numen.engines.transcription.transcribeAutomatically == true"
     },
     {
-      "event": "onFilesChanged:video/*",
+      "event": "onFilesChanged:audio/vnd.wave",
+      "when": "config.md.numen.engines.transcription.transcribeAutomatically == true"
+    },
+    {
+      "event": "onFilesChanged:audio/flac",
+      "when": "config.md.numen.engines.transcription.transcribeAutomatically == true"
+    },
+    {
+      "event": "onFilesChanged:audio/mp4",
       "when": "config.md.numen.engines.transcription.transcribeAutomatically == true"
     }
   ],
@@ -31,7 +39,7 @@
       {
         "command": "app:file.createText",
         "title": "Transcribe",
-        "when": "target.contentType.startsWith('audio/') || target.contentType.startsWith('video/')"
+        "when": "target.contentType in ['audio/mpeg', 'audio/vnd.wave', 'audio/flac', 'audio/mp4']"
       }
     ]
   },

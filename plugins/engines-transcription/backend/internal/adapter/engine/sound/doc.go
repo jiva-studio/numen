@@ -1,2 +1,2 @@
-// Package sound decodes WAV, FLAC and MP3 recordings into samples and reads their duration.
+// Package sound decodes WAV, FLAC, MP3 and M4A (AAC) recordings into samples and reads their duration.
 package sound
