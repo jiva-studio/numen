@@ -19,9 +19,6 @@ func (l layout) getGoTargetKey(obj types.Object) string {
 	}
 	pkgPath := obj.Pkg().Path()
 	fn, isFunc := obj.(*types.Func)
-	if isFunc {
-		fn = fn.Origin()
-	}
 	if pkgPath == l.connectPath {
 		if !isFunc {
 			return ""
@@ -193,7 +190,7 @@ func (l layout) listRPCItems(pkg *packages.Package) []item {
 	var found []item
 	for _, name := range scope.Names() {
 		object, ok := scope.Lookup(name).(*types.TypeName)
-		if !ok || !object.Exported() || !strings.HasSuffix(name, "ServiceClient") {
+		if !ok {
 			continue
 		}
 		iface, ok := object.Type().Underlying().(*types.Interface)
@@ -236,9 +233,6 @@ func (l layout) listGoUses(pkg *packages.Package, file *ast.File, rel string) []
 		case *ast.FuncDecl:
 			found = append(found, l.listNodeUses(pkg, current, rel, getGoDeclKey(pkg, current.Name))...)
 		case *ast.GenDecl:
-			if current.Tok == token.IMPORT {
-				continue
-			}
 			for _, spec := range current.Specs {
 				switch one := spec.(type) {
 				case *ast.TypeSpec:
@@ -325,13 +319,10 @@ func (l layout) listDispatchEdges(pkg *packages.Package, seenPairs map[string]bo
 	var edges [][2]string
 	for _, ifaceType := range named {
 		iface, ok := ifaceType.Underlying().(*types.Interface)
-		if !ok || iface.NumMethods() == 0 {
+		if !ok {
 			continue
 		}
 		for _, concrete := range named {
-			if types.IsInterface(concrete) {
-				continue
-			}
 			pair := concrete.Obj().Pkg().Path() + "." + concrete.Obj().Name() + "|" + ifaceType.Obj().Pkg().Path() + "." + ifaceType.Obj().Name()
 			if seenPairs[pair] {
 				continue
@@ -401,9 +392,6 @@ func (l layout) listOwnInterfaceEdges(pkg *packages.Package, sdkTypes []*types.N
 		if iface, ok := typ.Underlying().(*types.Interface); ok && iface.NumMethods() > 0 {
 			interfaces = append(interfaces, iface)
 		}
-	}
-	if len(interfaces) == 0 {
-		return nil
 	}
 	var edges [][2]string
 	for _, iface := range interfaces {

@@ -231,9 +231,7 @@ func (x goIndex) getMethods(site goSite, expr ast.Expr, bindings map[*types.Type
 		maps.Copy(next, bindings)
 		instance := outer.pkg.TypesInfo.Instances[outer.ident]
 		for i := range typeParams.Len() {
-			if instance.TypeArgs != nil && i < instance.TypeArgs.Len() {
-				next[typeParams.At(i)] = instance.TypeArgs.At(i)
-			}
+			next[typeParams.At(i)] = instance.TypeArgs.At(i)
 		}
 		if parameter.index >= len(outer.call.Args) {
 			continue

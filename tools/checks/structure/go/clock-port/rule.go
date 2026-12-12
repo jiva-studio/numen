@@ -82,16 +82,9 @@ func isClockMethod(decl *ast.FuncDecl, info *types.Info, ports []*types.Interfac
 	if !ok {
 		return false
 	}
-	sig, ok := function.Type().(*types.Signature)
-	if !ok || !isClockSignature(sig) {
-		return false
-	}
-	receiver := sig.Recv().Type()
-	if pointer, isPointer := receiver.(*types.Pointer); isPointer {
-		receiver = pointer.Elem()
-	}
+	receiver := function.Signature().Recv().Type()
 	for _, port := range ports {
-		if types.Implements(receiver, port) || types.Implements(types.NewPointer(receiver), port) {
+		if types.Implements(receiver, port) {
 			return true
 		}
 	}

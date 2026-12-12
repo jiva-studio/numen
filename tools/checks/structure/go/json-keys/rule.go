@@ -245,7 +245,7 @@ func (w *jsonKeyWalk) inspectBoundaryCalls(pkg *packages.Package, file *ast.File
 				}
 			}
 		case *ast.CallExpr:
-			if isMarshalIndentCall(current, pkg.TypesInfo) && len(current.Args) > 0 {
+			if isMarshalIndentCall(current, pkg.TypesInfo) {
 				w.walkType(pkg.TypesInfo.TypeOf(current.Args[0]), true)
 			}
 		}
