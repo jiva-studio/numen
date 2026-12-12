@@ -13,9 +13,11 @@ import (
 
 // GetConflictCopyPath returns the path of the copy that keeps the other version of a file changed on two computers, in the
 // folder of the file, with its extension, in normal form C. Number 1 has no number in its name. The name stays within
-// maxSegmentBytes: the stem is cut first, and the extension too when it leaves no room for the day, both on a rune boundary.
-func GetConflictCopyPath(filePath string, day time.Time, number int) string {
+// maxSegmentBytes and the path within maxPathBytes: the stem is cut first, and the extension too when it leaves no room
+// for the day, both on a rune boundary. It reports false when the folder leaves no room for the day.
+func GetConflictCopyPath(filePath string, day time.Time, number int) (string, bool) {
 	composed := norm.NFC.String(filePath)
+	folder := path.Dir(composed)
 	ext := path.Ext(composed)
 	stem := strings.TrimSuffix(path.Base(composed), ext)
 	mark := fmt.Sprintf(" (conflict %s", day.Format(time.DateOnly))
@@ -23,9 +25,16 @@ func GetConflictCopyPath(filePath string, day time.Time, number int) string {
 		mark = fmt.Sprintf("%s %d", mark, number)
 	}
 	mark += ")"
-	ext = strings.TrimRight(cutOnRune(ext, maxSegmentBytes-len(mark)), ". ")
+	limit := maxSegmentBytes
+	if folder != "." {
+		limit = min(limit, maxPathBytes-len(folder+"/"))
+	}
+	if limit < len(mark) {
+		return "", false
+	}
+	ext = strings.TrimRight(cutOnRune(ext, limit-len(mark)), ". ")
 	suffix := mark + ext
-	return path.Join(path.Dir(composed), cutOnRune(stem, maxSegmentBytes-len(suffix))+suffix)
+	return path.Join(folder, cutOnRune(stem, limit-len(suffix))+suffix), true
 }
 
 func cutOnRune(text string, limit int) string {

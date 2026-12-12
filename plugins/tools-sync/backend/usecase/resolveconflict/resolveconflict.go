@@ -19,6 +19,14 @@ import (
 // errFileChanged means the local file changed while it was copied; the conflict is settled on a later pass.
 var errFileChanged = errors.New("the local file changed while it was copied")
 
+// maxCopyNumber is the last number a copy name is tried with, so a host that refuses every name ends the search.
+const maxCopyNumber = 100
+
+var (
+	errNoRoom     = errors.New("the folder of the file leaves no room for the name of a copy")
+	errNoFreeName = fmt.Errorf("no free name for a copy up to number %d", maxCopyNumber)
+)
+
 // Deps are what the use case needs.
 type Deps struct {
 	Host ports.Host
@@ -99,16 +107,19 @@ func isChanged(now, then domain.FileStat) bool {
 }
 
 func findCopy(ctx context.Context, files ports.Files, filePath string, day time.Time, hash string) (string, bool, error) {
-	for number := 1; ; number++ {
-		name := note.GetConflictCopyPath(filePath, day, number)
-		if name == norm.NFC.String(filePath) {
+	for number := 1; number <= maxCopyNumber; number++ {
+		name, ok := note.GetConflictCopyPath(filePath, day, number)
+		if !ok {
+			return "", false, errNoRoom
+		}
+		if name == norm.NFC.String(filePath) || !note.IsSyncable(name) {
 			continue
 		}
 		stat, err := files.StatFile(ctx, name)
 		if errors.Is(err, host.ErrNotExist) {
 			return name, false, nil
 		}
-		if errors.Is(err, host.ErrFileAbsent) {
+		if isTaken(err) {
 			continue
 		}
 		if err != nil {
@@ -118,4 +129,9 @@ func findCopy(ctx context.Context, files ports.Files, filePath string, day time.
 			return name, true, nil
 		}
 	}
+	return "", false, errNoFreeName
+}
+
+func isTaken(err error) bool {
+	return errors.Is(err, host.ErrFileAbsent) || errors.Is(err, host.ErrNotANote) || errors.Is(err, host.ErrIsFolder)
 }
