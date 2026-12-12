@@ -1,4 +1,4 @@
-import { getCheckoutPagePath } from './checkout'
+import { getCheckoutPagePath, readStartedCheckout, writeStartedCheckout } from './checkout'
 import { getCheckoutErrorText, startCheckout } from './syncBilling'
 
 type Period = 'monthly' | 'yearly'
@@ -40,10 +40,13 @@ export function initPricing(serverUrl: string): void {
     const priceId = plan?.dataset[`${getPeriod()}PriceId`]
     if (!priceId) return
     error.hidden = true
+    const started = readStartedCheckout(sessionStorage, priceId)
+    if (started) return location.assign(getCheckoutPagePath(started))
     button.disabled = true
     try {
       const result = await startCheckout(serverUrl, priceId)
       if (!result.ok) return showError(getCheckoutErrorText(result))
+      writeStartedCheckout(sessionStorage, priceId, result.value)
       location.assign(getCheckoutPagePath(result.value))
     } finally {
       button.disabled = false

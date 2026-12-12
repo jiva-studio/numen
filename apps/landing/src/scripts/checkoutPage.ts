@@ -1,4 +1,4 @@
-import { getCheckoutSource, getCheckoutSummary, openCheckout, type CheckoutSummary } from './checkout'
+import { forgetStartedCheckout, getCheckoutSource, getCheckoutSummary, openCheckout, type CheckoutSummary } from './checkout'
 import { loadPaddle, type PaddleEnvironment, type PaddleEvent, type Theme } from './paddle'
 
 const PADDLE_MISSING_TEXT = 'The checkout could not load. Reload the page and try again.'
@@ -74,6 +74,9 @@ export async function initCheckoutPage(options: {
     token: options.token,
     theme,
     onEvent: (event: PaddleEvent) => {
+      if (source.kind === 'transaction' && (event.name === 'checkout.completed' || event.name === 'checkout.error')) {
+        forgetStartedCheckout(sessionStorage, source.transactionId)
+      }
       const summary = getCheckoutSummary(event)
       if (summary) showSummary(page, summary)
     },

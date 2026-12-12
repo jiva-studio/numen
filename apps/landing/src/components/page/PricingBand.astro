@@ -2,7 +2,7 @@
 /** The Numen Sync plans, which differ only in storage, and what every plan includes. */
 import { PUBLIC_PADDLE_CLIENT_TOKEN, PUBLIC_PADDLE_ENVIRONMENT } from 'astro:env/client'
 import { DOCS } from './site'
-import { checkClientToken, getPlanPrices, type PlanId } from './syncPrices'
+import { checkClientToken, getCustomerPortalUrl, getPlanPrices, type PlanId } from './syncPrices'
 
 checkClientToken(PUBLIC_PADDLE_ENVIRONMENT, PUBLIC_PADDLE_CLIENT_TOKEN)
 
@@ -132,7 +132,7 @@ const INCLUDED = [
           <div class="pricing__note">
             <p><a href={`${DOCS}/subscribe-sync/#buy-in-the-app`}>Choose a plan in the app</a>, or subscribe here and <a href={`${DOCS}/subscribe-sync/#buy-on-the-website-and-enter-the-key`}>enter the key in the desktop app</a>.</p>
             <p>
-              Prices are in USD and include applicable taxes. Paddle sells the subscription as merchant of record. <a href="/sync/terms">Terms</a> · <a href="/sync/privacy">Privacy</a> · <a href="/sync/refunds">Refunds</a> · <a href="/sync/support">Support</a> · <a href="https://www.paddle.com/legal/checkout-buyer-terms">Paddle Buyer Terms</a>
+              Prices are in USD and include applicable taxes. Paddle sells the subscription as merchant of record. <a href="/sync/terms">Terms</a> · <a href="/sync/privacy">Privacy</a> · <a href="/sync/refunds">Refunds</a> · <a href="/sync/support">Support</a> · <a href="https://www.paddle.com/legal/checkout-buyer-terms">Paddle Buyer Terms</a> · <a href="/sync/key">Lost your key?</a> · <a href={getCustomerPortalUrl(PUBLIC_PADDLE_ENVIRONMENT)}>Manage subscription</a>
             </p>
           </div>
           <div class="pricing__actions">

@@ -1,4 +1,4 @@
-/** The Paddle prices of the Numen Sync plans in each Paddle environment. */
+/** The Paddle prices of the Numen Sync plans and the Paddle customer portal in each Paddle environment. */
 import type { PaddleEnvironment } from '../../scripts/paddle'
 
 export type PlanId = 'gb10' | 'gb100' | 'gb250'
@@ -31,6 +31,16 @@ const PRICE_IDS: Readonly<Record<PaddleEnvironment, Readonly<Record<PlanId, Plan
       yearly: 'pri_01m9kcx9brx0zvnsvnqewe481t',
     },
   },
+}
+
+const CUSTOMER_PORTAL: Readonly<Record<PaddleEnvironment, string>> = {
+  sandbox: 'https://sandbox-customer-portal.paddle.com/cpl_01m9jryyn6wcyge0gxecq90489',
+  production: 'https://customer-portal.paddle.com/cpl_01m9fvew7xvxmbp2wa5rqj0abe',
+}
+
+/** Returns the Paddle customer portal of the environment, where a buyer manages a subscription. */
+export function getCustomerPortalUrl(environment: PaddleEnvironment): string {
+  return CUSTOMER_PORTAL[environment]
 }
 
 const CLIENT_TOKEN_PREFIX: Readonly<Record<PaddleEnvironment, string>> = {

@@ -126,3 +126,44 @@ export function getCheckoutSummary(event: PaddleEvent): CheckoutSummary | undefi
   const format = (amount: number): string => formatter.format(amount)
   return { ...item, lines: getLines(totals, format), total: format(totals.total) }
 }
+
+const STARTED_CHECKOUTS = 'numen-sync-checkouts'
+
+type CheckoutStorage = Pick<Storage, 'getItem' | 'setItem'>
+
+function readStartedCheckouts(storage: CheckoutStorage): Record<string, string> {
+  try {
+    const value: unknown = JSON.parse(storage.getItem(STARTED_CHECKOUTS) ?? '{}')
+    return typeof value === 'object' && value !== null ? (value as Record<string, string>) : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeStartedCheckouts(storage: CheckoutStorage, checkouts: Record<string, string>): void {
+  try {
+    storage.setItem(STARTED_CHECKOUTS, JSON.stringify(checkouts))
+  } catch {
+    return
+  }
+}
+
+/** Returns the transaction the tab started for the price and has not paid or lost, if any. */
+export function readStartedCheckout(storage: CheckoutStorage, priceId: string): string | undefined {
+  const transactionId = readStartedCheckouts(storage)[priceId]
+  return transactionId?.startsWith('txn_') ? transactionId : undefined
+}
+
+/** Keeps the transaction the tab started for the price. */
+export function writeStartedCheckout(storage: CheckoutStorage, priceId: string, transactionId: string): void {
+  writeStartedCheckouts(storage, { ...readStartedCheckouts(storage), [priceId]: transactionId })
+}
+
+/** Forgets a transaction the tab started, once it is paid or Paddle cannot open it. */
+export function forgetStartedCheckout(storage: CheckoutStorage, transactionId: string): void {
+  const checkouts = readStartedCheckouts(storage)
+  writeStartedCheckouts(
+    storage,
+    Object.fromEntries(Object.entries(checkouts).filter(([, started]) => started !== transactionId)),
+  )
+}
