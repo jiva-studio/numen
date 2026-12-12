@@ -2,6 +2,7 @@
 package sound
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/binary"
 	"errors"
@@ -329,9 +330,6 @@ func mixToMono(interleaved []float32, channels int) []float32 {
 	return out
 }
 
-// An AAC frame holds 1024 moments of each channel.
-const aacFrameMoments = 1024
-
 func getM4ADuration(raw []byte) (int, error) {
 	reader, err := m4a.NewReader(bytes.NewReader(raw))
 	if err != nil {
@@ -358,30 +356,30 @@ func decodeM4A(raw []byte) ([]float32, int, error) {
 	if info.Duration > 0 {
 		keep = int(math.Round(info.Duration.Seconds() * float64(format.SampleRate)))
 	}
-	momentBytes := 2 * channels
-	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT,ARITHMETIC_BASE reason="initial slice capacity hint does not affect decoded samples"
-	out := make([]float32, 0, min(info.FrameCount*aacFrameMoments, len(raw)))
-	// gomutants:disable-next-line ARITHMETIC_BASE reason="any whole number of moments to a block decodes identical samples"
-	block := make([]byte, mp3BlockMoments*momentBytes)
+	stream := bufio.NewReader(decoder)
+	moment := make([]byte, 2*channels)
+	var out []float32
 	for len(out) < keep {
-		read, err := io.ReadFull(decoder, block)
-		for i := 0; i+momentBytes <= read && len(out) < keep; i += momentBytes {
-			if skip > 0 {
-				skip--
-				continue
-			}
-			var sum float32
-			for c := range channels {
-				sum += float32(signExtend16(binary.LittleEndian.Uint16(block[i+2*c:]))) / 32768
-			}
-			out = append(out, sum/float32(channels))
-		}
+		_, err := io.ReadFull(stream, moment)
 		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 			break
 		}
 		if err != nil {
 			return nil, 0, fmt.Errorf("the m4a recording: %w", err)
 		}
+		if skip > 0 {
+			skip--
+			continue
+		}
+		out = append(out, mixPCM16Moment(moment, channels))
 	}
 	return out, format.SampleRate, nil
+}
+
+func mixPCM16Moment(moment []byte, channels int) float32 {
+	var sum float32
+	for c := range channels {
+		sum += float32(signExtend16(binary.LittleEndian.Uint16(moment[2*c:]))) / 32768
+	}
+	return sum / float32(channels)
 }
