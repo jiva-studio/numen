@@ -99,7 +99,7 @@ jobs:
 
       - name: Test the status page, the blog and the Numen Sync checkout
         if: github.event_name != 'workflow_dispatch'
-        run: node --test apps/landing/tools/status-page.test.mjs apps/landing/tools/blog-feed.test.mjs apps/landing/tools/rehype-svg-refs.test.mjs apps/landing/tools/sync-billing.test.mjs
+        run: node --test apps/landing/tools/status-page.test.mjs apps/landing/tools/blog-feed.test.mjs apps/landing/tools/rehype-svg-refs.test.mjs apps/landing/tools/sync-billing.test.mjs apps/landing/tools/sync-checkout.test.mjs
 
       # Astro keeps the images it has resized here, keyed by their content.
       - name: Restore the image cache

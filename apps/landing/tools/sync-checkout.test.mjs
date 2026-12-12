@@ -1,0 +1,188 @@
+/**
+ * How the Numen Sync checkout page finds its transaction, opens the inline Paddle checkout of it, and reads the order
+ * summary from the checkout events. Paddle.js is replaced by a stand-in that keeps what the page asked of it.
+ */
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  getCheckoutPagePath,
+  getCheckoutSource,
+  getCheckoutSummary,
+  getPaymentLinkPath,
+  openCheckout,
+} from '../src/scripts/checkout.ts'
+import { CHECKOUT_FRAME, initializePaddle } from '../src/scripts/paddle.ts'
+
+/** A Paddle.js stand-in, in the shape of Paddle.js, that keeps the environment, the initialization and the checkouts opened. */
+class PaddleStandIn {
+  calls = { environment: [], initialize: [], open: [] }
+  Environment = { set: (environment) => this.calls.environment.push(environment) }
+  Initialize = (options) => this.calls.initialize.push(options)
+  Checkout = { open: (options) => this.calls.open.push(options) }
+}
+
+/** Keeps the events a checkout reports. */
+function createEventLog() {
+  const events = []
+  const onEvent = (event) => events.push(event)
+  return { events, onEvent }
+}
+
+/** Returns a checkout event of the shape Paddle.js documents, for one item of a Numen Sync price. */
+function createEvent(name, { product, interval, totals, currency = 'USD' }) {
+  return {
+    name,
+    data: {
+      id: 'che_01abc',
+      transaction_id: 'txn_01abc',
+      status: 'draft',
+      currency_code: currency,
+      items: [
+        {
+          price_id: 'pri_01m9jscyfq67wjz8s1h2hqgsfy',
+          price_name: interval === 'year' ? 'Yearly' : 'Monthly',
+          product: { id: 'pro_01abc', name: product },
+          billing_cycle: { interval, frequency: 1 },
+          quantity: 1,
+          totals,
+        },
+      ],
+      totals: { ...totals, credit: 0, balance: totals.total },
+    },
+  }
+}
+
+test('Subscribe leads to the checkout page of the transaction', () => {
+  assert.equal(getCheckoutPagePath('txn_01abc'), '/sync/checkout?transaction=txn_01abc')
+  assert.deepEqual(getCheckoutSource('?transaction=txn_01abc'), {
+    kind: 'transaction',
+    transactionId: 'txn_01abc',
+  })
+})
+
+test('a payment link from the app is forwarded to the checkout page with its query', () => {
+  assert.equal(getPaymentLinkPath('?_ptxn=txn_01abc'), '/sync/checkout?_ptxn=txn_01abc')
+  assert.deepEqual(getCheckoutSource('?_ptxn=txn_01abc'), { kind: 'payment_link' })
+  assert.equal(getPaymentLinkPath(''), undefined)
+  assert.equal(getPaymentLinkPath('?_ptxn=https://example.com'), undefined)
+})
+
+test('a page address without a transaction opens no checkout', () => {
+  const paddle = new PaddleStandIn()
+
+  for (const search of ['', '?transaction=', '?transaction=pri_01abc']) {
+    const source = getCheckoutSource(search)
+    assert.deepEqual(source, { kind: 'none' })
+    openCheckout(paddle, source, 'https://sync.numen.md', 'light')
+  }
+
+  assert.deepEqual(paddle.calls.open, [])
+})
+
+test('Paddle.js opens every checkout of the page inline, in the theme of the site', () => {
+  const paddle = new PaddleStandIn()
+  const { onEvent } = createEventLog()
+
+  initializePaddle(paddle, { environment: 'sandbox', token: 'test_0123', theme: 'dark', onEvent })
+
+  assert.deepEqual(paddle.calls.environment, ['sandbox'])
+  assert.equal(paddle.calls.initialize.length, 1)
+  const [options] = paddle.calls.initialize
+  assert.equal(options.token, 'test_0123')
+  assert.equal(options.eventCallback, onEvent)
+  assert.equal(options.checkout.settings.displayMode, 'inline')
+  assert.equal(options.checkout.settings.variant, 'one-page')
+  assert.equal(options.checkout.settings.theme, 'dark')
+  assert.equal(options.checkout.settings.frameTarget, CHECKOUT_FRAME)
+  assert.equal(options.checkout.settings.successUrl, undefined)
+})
+
+test('a live page leaves the environment of Paddle.js as it is', () => {
+  const paddle = new PaddleStandIn()
+
+  initializePaddle(paddle, { environment: 'production', token: 'live_0123', theme: 'light', onEvent: createEventLog().onEvent })
+
+  assert.deepEqual(paddle.calls.environment, [])
+})
+
+test('a website purchase opens inline and returns to the page of the sync server that shows the key', () => {
+  const paddle = new PaddleStandIn()
+
+  openCheckout(paddle, getCheckoutSource('?transaction=txn_01abc'), 'https://sync.numen.md', 'light')
+
+  assert.equal(paddle.calls.open.length, 1)
+  const [options] = paddle.calls.open
+  assert.equal(options.transactionId, 'txn_01abc')
+  assert.equal(options.settings.displayMode, 'inline')
+  assert.equal(options.settings.theme, 'light')
+  assert.equal(options.settings.frameTarget, CHECKOUT_FRAME)
+  assert.equal(options.settings.successUrl, 'https://sync.numen.md/billing/done?transaction_id=txn_01abc')
+})
+
+test('a payment link is left to Paddle.js, which opens it on initialization', () => {
+  const paddle = new PaddleStandIn()
+
+  openCheckout(paddle, getCheckoutSource('?_ptxn=txn_01abc'), 'https://sync.numen.md', 'light')
+
+  assert.deepEqual(paddle.calls.open, [])
+})
+
+test('the order summary shows the plan, its period and the totals Paddle reports', () => {
+  const event = createEvent('checkout.loaded', {
+    product: 'Numen Sync 100 GB',
+    interval: 'month',
+    totals: { subtotal: 10, discount: 0, tax: 0, total: 10 },
+  })
+
+  assert.deepEqual(getCheckoutSummary(event), {
+    plan: 'Numen Sync 100 GB',
+    period: 'Billed monthly',
+    lines: [
+      { label: 'Subtotal', amount: '$10.00' },
+      { label: 'Tax', amount: '$0.00' },
+    ],
+    total: '$10.00',
+  })
+})
+
+test('the summary follows the tax and discount of an updated checkout in its currency', () => {
+  const event = createEvent('checkout.updated', {
+    product: 'Numen Sync 250 GB',
+    interval: 'year',
+    currency: 'EUR',
+    totals: { subtotal: 144, discount: 14.4, tax: 24.62, total: 154.22 },
+  })
+
+  assert.deepEqual(getCheckoutSummary(event), {
+    plan: 'Numen Sync 250 GB',
+    period: 'Billed yearly',
+    lines: [
+      { label: 'Subtotal', amount: '€144.00' },
+      { label: 'Discount', amount: '-€14.40' },
+      { label: 'Tax', amount: '€24.62' },
+    ],
+    total: '€154.22',
+  })
+})
+
+test('a new address or discount in the checkout refreshes the summary', () => {
+  const totals = { subtotal: 10, discount: 1, tax: 1.71, total: 10.71 }
+
+  for (const name of ['checkout.customer.updated', 'checkout.discount.applied', 'checkout.discount.removed']) {
+    const summary = getCheckoutSummary(createEvent(name, { product: 'Numen Sync 100 GB', interval: 'month', totals }))
+    assert.equal(summary?.total, '$10.71', name)
+  }
+})
+
+test('an event without an order changes no summary', () => {
+  const loaded = createEvent('checkout.loaded', {
+    product: 'Numen Sync 10 GB',
+    interval: 'month',
+    totals: { subtotal: 5, discount: 0, tax: 0, total: 5 },
+  })
+
+  assert.equal(getCheckoutSummary({ ...loaded, name: 'items.updated' }), undefined)
+  assert.equal(getCheckoutSummary({ name: 'checkout.loaded', data: { items: [] } }), undefined)
+  assert.equal(getCheckoutSummary({ name: 'checkout.loaded' }), undefined)
+  assert.equal(getCheckoutSummary({}), undefined)
+})

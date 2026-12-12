@@ -1,0 +1,56 @@
+---
+/**
+ * The checkout of Numen Sync: the order as Paddle reports it, beside the inline Paddle checkout of the transaction
+ * the address names.
+ */
+import Page from '../../layouts/Page.astro'
+import SiteHeader from '../../components/page/SiteHeader.astro'
+import SiteFooter from '../../components/page/SiteFooter.astro'
+import { DOWNLOAD } from '../../components/page/site'
+---
+
+<Page title="Checkout — Numen Sync" description="Pay for a Numen Sync subscription.">
+  <meta slot="head" name="robots" content="noindex" />
+  <SiteHeader product="sync" downloadHref={DOWNLOAD} />
+
+  <main class="checkout">
+    <div class="checkout__layout">
+      <section class="checkout__summary" aria-labelledby="checkout-title" aria-busy="true" data-checkout-summary>
+        <h1 class="checkout__title" id="checkout-title">Checkout</h1>
+        <div class="checkout__order" aria-live="polite">
+          <h2 class="checkout__plan" data-checkout-plan></h2>
+          <p class="checkout__period" data-checkout-period></p>
+          <dl class="checkout__lines" data-checkout-lines></dl>
+          <dl class="checkout__total">
+            <dt>Total</dt>
+            <dd data-checkout-total></dd>
+          </dl>
+        </div>
+      </section>
+
+      <div class="checkout__panel" data-checkout-panel>
+        <div class="checkout-frame"></div>
+      </div>
+
+      <p class="checkout__message checkout__message--error" role="alert" data-checkout-error hidden></p>
+      <p class="checkout__message" data-checkout-empty hidden>
+        No checkout is open. <a href="/sync#pricing">Choose a plan</a>.
+      </p>
+    </div>
+  </main>
+
+  <SiteFooter />
+
+  <script>
+    import { PUBLIC_PADDLE_CLIENT_TOKEN, PUBLIC_PADDLE_ENVIRONMENT, PUBLIC_SYNC_SERVER_URL } from 'astro:env/client'
+    import { initSiteControls } from '../../scripts/site-controls'
+    import { initCheckoutPage } from '../../scripts/checkoutPage'
+
+    initSiteControls()
+    await initCheckoutPage({
+      environment: PUBLIC_PADDLE_ENVIRONMENT,
+      token: PUBLIC_PADDLE_CLIENT_TOKEN,
+      serverUrl: PUBLIC_SYNC_SERVER_URL,
+    })
+  </script>
+</Page>

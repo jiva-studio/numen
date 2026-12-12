@@ -30,11 +30,20 @@ Change what is in the picture by changing the story, not by editing the file.
 
 ## The Numen Sync checkout
 
-`/sync` loads Paddle.js on every visit: the default payment link of the Paddle
-account is `https://numen.md/sync`, and Paddle.js opens the checkout of the
-`_ptxn` transaction a purchase in the app sends there. Subscribe asks the sync
-server for a transaction (`POST /billing/checkout`) and opens its checkout;
-`/sync/key` asks it for a new license key (`POST /billing/key/recover`).
+The checkout is `/sync/checkout`: the order summary of the site beside the
+inline Paddle checkout, in the theme the site has when the page opens.
+Subscribe on `/sync` asks the sync server for a transaction
+(`POST /billing/checkout`) and opens `/sync/checkout?transaction=txn_...`,
+which returns to the key page of the sync server once paid. The default
+payment link of the Paddle account is `https://numen.md/sync`: `/sync`
+forwards the `_ptxn` query of a purchase in the app to `/sync/checkout`, where
+Paddle.js opens that transaction. `/sync/key` asks the sync server for a new
+license key (`POST /billing/key/recover`).
+
+Paddle draws the inside of the inline checkout from the inline checkout styles
+of the account. `paddle-checkout-styles.json` is the body of
+`PATCH /checkout-styles` that matches the site, for light and dark; it is
+applied to the sandbox and the live account by hand.
 
 The build needs three variables and has no default for any of them:
 
