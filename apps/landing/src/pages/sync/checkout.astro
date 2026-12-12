@@ -4,18 +4,30 @@
  * the address names.
  */
 import Page from '../../layouts/Page.astro'
-import SiteHeader from '../../components/page/SiteHeader.astro'
-import SiteFooter from '../../components/page/SiteFooter.astro'
-import { DOWNLOAD } from '../../components/page/site'
+import { getProduct } from '../../components/page/products'
+
+const product = getProduct('sync')
 ---
 
 <Page title="Checkout — Numen Sync" description="Pay for a Numen Sync subscription.">
   <meta slot="head" name="robots" content="noindex" />
-  <SiteHeader product="sync" downloadHref={DOWNLOAD} />
+  <script is:inline>
+    const scheme = matchMedia('(prefers-color-scheme: dark)')
+    const applyScheme = () => document.documentElement.setAttribute('data-theme', scheme.matches ? 'dark' : 'light')
+    applyScheme()
+    scheme.addEventListener('change', applyScheme)
+  </script>
 
   <main class="checkout">
     <div class="checkout__layout">
       <section class="checkout__summary" aria-labelledby="checkout-title" aria-busy="true" data-checkout-summary>
+        <a class="brand checkout__back" href={product.href}>
+          <img class="brand-logo" src={product.icon} width="32" height="32" alt="" />
+          <span class="brand-copy">
+            <span class="brand-name">numen</span>
+            <span class="brand-sub">{product.sub}</span>
+          </span>
+        </a>
         <h1 class="checkout__title" id="checkout-title">Checkout</h1>
         <div class="checkout__order" aria-live="polite">
           <h2 class="checkout__plan" data-checkout-plan></h2>
@@ -39,14 +51,10 @@ import { DOWNLOAD } from '../../components/page/site'
     </div>
   </main>
 
-  <SiteFooter />
-
   <script>
     import { PUBLIC_PADDLE_CLIENT_TOKEN, PUBLIC_PADDLE_ENVIRONMENT, PUBLIC_SYNC_SERVER_URL } from 'astro:env/client'
-    import { initSiteControls } from '../../scripts/site-controls'
     import { initCheckoutPage } from '../../scripts/checkoutPage'
 
-    initSiteControls()
     await initCheckoutPage({
       environment: PUBLIC_PADDLE_ENVIRONMENT,
       token: PUBLIC_PADDLE_CLIENT_TOKEN,

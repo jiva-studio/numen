@@ -1,4 +1,4 @@
-import { getCheckoutSource, getCheckoutSummary, openCheckout, type CheckoutSummary } from './checkout'
+import { getCheckoutSource, getCheckoutSummary, openCheckout, reopenCheckout, type CheckoutSummary } from './checkout'
 import { loadPaddle, type PaddleEnvironment, type PaddleEvent, type Theme } from './paddle'
 
 const PADDLE_MISSING_TEXT = 'The checkout could not load. Reload the page and try again.'
@@ -51,7 +51,7 @@ function getTheme(): Theme {
 
 /**
  * Opens the inline Paddle checkout of the transaction the address names, in the theme the site has when the page
- * opens, and keeps the order summary in step with the checkout.
+ * opens and again whenever the theme changes, and keeps the order summary in step with the checkout.
  */
 export async function initCheckoutPage(options: {
   environment: PaddleEnvironment
@@ -86,4 +86,8 @@ export async function initCheckoutPage(options: {
     return
   }
   openCheckout(paddle, source, options.serverUrl, theme)
+  new MutationObserver(() => reopenCheckout(paddle, source, options.serverUrl, getTheme())).observe(
+    document.documentElement,
+    { attributes: true, attributeFilter: ['data-theme'] },
+  )
 }

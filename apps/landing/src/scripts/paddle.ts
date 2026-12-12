@@ -7,6 +7,9 @@ const PADDLE_JS = 'https://cdn.paddle.com/paddle/v2/paddle.js'
 
 export const CHECKOUT_FRAME = 'checkout-frame'
 
+/** The height of the one-page card checkout once Paddle has drawn it, so the frame does not grow under the buyer. */
+const FRAME_INITIAL_HEIGHT = 820
+
 export type PaddleEnvironment = 'sandbox' | 'production'
 
 export type Theme = 'light' | 'dark'
@@ -36,7 +39,7 @@ export interface Paddle {
     eventCallback: (event: PaddleEvent) => void
     checkout: { settings: InlineSettings }
   }): void
-  Checkout: { open(options: { transactionId: string; settings: InlineSettings }): void }
+  Checkout: { open(options: { transactionId: string; settings: InlineSettings }): void; close(): void }
 }
 
 declare global {
@@ -52,8 +55,9 @@ export function getInlineSettings(theme: Theme, successUrl?: string): InlineSett
     variant: 'one-page',
     theme,
     frameTarget: CHECKOUT_FRAME,
-    frameInitialHeight: 450,
-    frameStyle: 'width: 100%; min-width: 286px; background-color: transparent; border: none;',
+    frameInitialHeight: FRAME_INITIAL_HEIGHT,
+    frameStyle:
+      'width: 100%; min-width: 286px; background-color: transparent; border: none; transition: height 0.25s ease;',
   }
   return successUrl ? { ...settings, successUrl } : settings
 }
