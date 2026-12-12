@@ -2333,6 +2333,14 @@ body > footer a:hover {
 
 
 /* -------------------------------- Checkout -------------------------------- */
+:root:has(.checkout) {
+  scrollbar-width: none;
+}
+
+:root:has(.checkout)::-webkit-scrollbar {
+  display: none;
+}
+
 .checkout {
   /* max_width of the inline checkout styles, and the space Paddle keeps above and below the checkout inside its frame. */
   --checkout-frame-width: 643px;
