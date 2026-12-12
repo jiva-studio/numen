@@ -1675,12 +1675,19 @@ h2 {
   gap: 0.75rem;
 }
 
-.pricing__error {
+.pricing__buy .pricing__error {
+  contain: inline-size;
   flex-basis: 100%;
+  grid-column: 1 / -1;
   margin: 0;
   font-size: 0.875rem;
   line-height: var(--numen-line-height);
+  text-align: right;
   color: var(--rust);
+}
+
+.pricing__error[hidden] {
+  display: none;
 }
 
 .pricing__buy .button,
@@ -1799,6 +1806,10 @@ h2 {
   .pricing__actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
+  }
+
+  .pricing__buy .pricing__error {
+    text-align: center;
   }
 
   .pricing__buy .button {
