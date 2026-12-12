@@ -165,6 +165,15 @@ test('the summary follows the tax and discount of an updated checkout in its cur
   })
 })
 
+test('a new address or discount in the checkout refreshes the summary', () => {
+  const totals = { subtotal: 10, discount: 1, tax: 1.71, total: 10.71 }
+
+  for (const name of ['checkout.customer.updated', 'checkout.discount.applied', 'checkout.discount.removed']) {
+    const summary = getCheckoutSummary(createEvent(name, { product: 'Numen Sync 100 GB', interval: 'month', totals }))
+    assert.equal(summary?.total, '$10.71', name)
+  }
+})
+
 test('an event without an order changes no summary', () => {
   const loaded = createEvent('checkout.loaded', {
     product: 'Numen Sync 10 GB',
@@ -172,7 +181,7 @@ test('an event without an order changes no summary', () => {
     totals: { subtotal: 5, discount: 0, tax: 0, total: 5 },
   })
 
-  assert.equal(getCheckoutSummary({ ...loaded, name: 'checkout.completed' }), undefined)
+  assert.equal(getCheckoutSummary({ ...loaded, name: 'items.updated' }), undefined)
   assert.equal(getCheckoutSummary({ name: 'checkout.loaded', data: { items: [] } }), undefined)
   assert.equal(getCheckoutSummary({ name: 'checkout.loaded' }), undefined)
   assert.equal(getCheckoutSummary({}), undefined)

@@ -8,11 +8,7 @@ import { getSuccessUrl } from './syncBilling.ts'
 const CHECKOUT_PAGE = '/sync/checkout'
 const TRANSACTION_PARAM = 'transaction'
 const PAYMENT_LINK_PARAM = '_ptxn'
-const SUMMARY_EVENTS: ReadonlySet<string> = new Set([
-  'checkout.loaded',
-  'checkout.updated',
-  'checkout.items.updated',
-])
+const CHECKOUT_EVENT_PREFIX = 'checkout.'
 
 /**
  * Where the transaction of the page comes from: a website purchase names it in `transaction`, a purchase from the
@@ -114,9 +110,12 @@ function readItem(data: Record<string, unknown> | undefined): { plan: string; pe
   return { plan, period: getPeriodText(readObject(item?.['billing_cycle'])) }
 }
 
-/** Returns the order summary of a checkout event, or undefined for an event that carries no order. */
+/**
+ * Returns the order summary of a checkout event, or undefined for an event that carries no order. Every checkout event
+ * of Paddle.js carries the totals of that moment: a new address, a discount or new items each change them.
+ */
 export function getCheckoutSummary(event: PaddleEvent): CheckoutSummary | undefined {
-  if (!event.name || !SUMMARY_EVENTS.has(event.name)) return undefined
+  if (!event.name?.startsWith(CHECKOUT_EVENT_PREFIX)) return undefined
   const data = readObject(event.data)
   const item = readItem(data)
   const currency = data?.['currency_code']
