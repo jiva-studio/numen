@@ -75,7 +75,7 @@ export async function initCheckoutPage(options: {
     theme,
     onEvent: (event: PaddleEvent) => {
       if (source.kind === 'transaction' && (event.name === 'checkout.completed' || event.name === 'checkout.error')) {
-        forgetStartedCheckout(sessionStorage, source.transactionId)
+        forgetStartedCheckout(() => sessionStorage, source.transactionId)
       }
       const summary = getCheckoutSummary(event)
       if (summary) showSummary(page, summary)

@@ -44,13 +44,13 @@ export function initPricing(serverUrl: string): void {
     const plan = plans.find((one) => one.checked)
     const priceId = plan?.dataset[`${getPeriod()}PriceId`]
     if (!priceId) return
-    const started = readStartedCheckout(sessionStorage, priceId)
+    const started = readStartedCheckout(() => sessionStorage, priceId)
     if (started) return location.assign(getCheckoutPagePath(started))
     button.disabled = true
     try {
       const result = await startCheckout(serverUrl, priceId)
       if (!result.ok) return showError(getCheckoutErrorText(result))
-      writeStartedCheckout(sessionStorage, priceId, result.value)
+      writeStartedCheckout(() => sessionStorage, priceId, result.value)
       location.assign(getCheckoutPagePath(result.value))
     } finally {
       button.disabled = false
