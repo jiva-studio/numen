@@ -2294,34 +2294,54 @@ body > footer a:hover {
 
 /* -------------------------------- Checkout -------------------------------- */
 .checkout {
-  padding: 3.5rem clamp(1.5rem, 5vw, 5rem) 6rem;
-}
-
-/* max_width of the inline checkout styles, and the space Paddle keeps above and below the checkout inside its frame. */
-.checkout__layout {
-  --checkout-gap: 2rem;
+  /* max_width of the inline checkout styles, and the space Paddle keeps above and below the checkout inside its frame. */
   --checkout-frame-width: 643px;
   --checkout-frame-inset: 12px;
+  --checkout-pad: clamp(1.5rem, 5vw, 4.5rem);
 
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: linear-gradient(to right, var(--paper) 50%, var(--card-bg) 50%);
+}
+
+.checkout:has([data-checkout-empty]:not([hidden])) {
+  background: var(--paper);
+}
+
+.checkout__layout {
   display: grid;
-  grid-template-columns: minmax(0, 20rem) minmax(0, calc(var(--checkout-frame-width) + 2 * var(--checkout-gap) + 2px));
-  justify-content: center;
-  align-items: start;
-  gap: 2.5rem clamp(2.5rem, 5vw, 4.5rem);
-  max-width: 76rem;
-  margin: 0 auto;
+  grid-template-columns: 1fr 1fr;
+  min-height: inherit;
 }
 
 .checkout__summary {
-  position: sticky;
-  top: 2rem;
   display: grid;
-  gap: 1.75rem;
+  align-content: start;
+  justify-self: end;
+  gap: 2.25rem;
+  width: min(100%, 26rem + 2 * var(--checkout-pad));
+  padding: var(--checkout-pad);
+  border-right: 1px solid var(--border-strong);
+}
+
+.checkout__summary,
+.checkout__panel {
+  min-height: inherit;
 }
 
 .checkout__summary[hidden],
 .checkout__panel[hidden] {
   display: none;
+}
+
+.checkout__back {
+  justify-self: start;
+  gap: 0.6rem;
+}
+
+.checkout__back .brand-logo {
+  width: 32px;
+  height: 32px;
 }
 
 .checkout__title {
@@ -2334,8 +2354,6 @@ body > footer a:hover {
 
 .checkout__order {
   display: grid;
-  padding-top: 1.25rem;
-  border-top: 2px solid var(--ink);
 }
 
 .checkout__plan {
@@ -2421,16 +2439,14 @@ body > footer a:hover {
 }
 
 .checkout__panel {
-  min-height: 30rem;
-  padding: calc(var(--checkout-gap) - var(--checkout-frame-inset)) var(--checkout-gap);
-  border: 1px solid var(--border-strong);
-  border-radius: 0.9rem;
-  background: var(--card-bg);
-  box-shadow: var(--offset-shadow);
+  justify-self: start;
+  width: min(100%, var(--checkout-frame-width) + 2 * var(--checkout-pad));
+  padding: calc(var(--checkout-pad) - var(--checkout-frame-inset)) var(--checkout-pad);
 }
 
 .checkout__message {
   grid-column: 1 / -1;
+  align-self: center;
   margin: 0;
   font-size: 1.05rem;
   line-height: var(--numen-line-height);
@@ -2454,23 +2470,34 @@ body > footer a:hover {
 
 @media (max-width: 899px) {
   .checkout {
-    padding-top: 2rem;
+    --checkout-pad: 1.25rem;
+
+    background: var(--card-bg);
   }
 
   .checkout__layout {
-    --checkout-gap: 1rem;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
 
-    grid-template-columns: minmax(0, 36rem);
-    gap: 2rem;
+  .checkout__summary,
+  .checkout__panel {
+    justify-self: stretch;
+    width: auto;
+    min-height: 0;
   }
 
   .checkout__summary {
-    position: static;
-    gap: 1.25rem;
+    gap: 1.5rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-strong);
+    background: var(--paper);
   }
 
   .checkout__panel {
-    box-shadow: none;
+    max-width: calc(var(--checkout-frame-width) + 2 * var(--checkout-pad));
+    margin: 0 auto;
+    width: 100%;
   }
 }
 

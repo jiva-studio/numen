@@ -16,7 +16,7 @@ const CHECKOUT_EVENT_PREFIX = 'checkout.'
  */
 export type CheckoutSource =
   | { kind: 'transaction'; transactionId: string }
-  | { kind: 'payment_link' }
+  | { kind: 'payment_link'; transactionId: string }
   | { kind: 'none' }
 
 interface SummaryLine {
@@ -46,7 +46,8 @@ export function getPaymentLinkPath(search: string): string | undefined {
 /** Returns where the transaction of a checkout page address comes from. */
 export function getCheckoutSource(search: string): CheckoutSource {
   const params = new URLSearchParams(search)
-  if (params.get(PAYMENT_LINK_PARAM)?.startsWith('txn_')) return { kind: 'payment_link' }
+  const paymentLink = params.get(PAYMENT_LINK_PARAM)
+  if (paymentLink?.startsWith('txn_')) return { kind: 'payment_link', transactionId: paymentLink }
   const transactionId = params.get(TRANSACTION_PARAM)
   return transactionId?.startsWith('txn_') ? { kind: 'transaction', transactionId } : { kind: 'none' }
 }
@@ -61,6 +62,14 @@ export function openCheckout(paddle: Paddle, source: CheckoutSource, serverUrl: 
     transactionId: source.transactionId,
     settings: getInlineSettings(theme, getSuccessUrl(serverUrl, source.transactionId)),
   })
+}
+
+/** Opens the checkout of the page again in the theme. */
+export function reopenCheckout(paddle: Paddle, source: CheckoutSource, serverUrl: string, theme: Theme): void {
+  if (source.kind === 'none') return
+  paddle.Checkout.close()
+  const successUrl = source.kind === 'transaction' ? getSuccessUrl(serverUrl, source.transactionId) : undefined
+  paddle.Checkout.open({ transactionId: source.transactionId, settings: getInlineSettings(theme, successUrl) })
 }
 
 function readObject(value: unknown): Record<string, unknown> | undefined {

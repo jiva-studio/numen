@@ -10,6 +10,7 @@ import {
   getCheckoutSummary,
   getPaymentLinkPath,
   openCheckout,
+  reopenCheckout,
 } from '../src/scripts/checkout.ts'
 import { CHECKOUT_FRAME, initializePaddle } from '../src/scripts/paddle.ts'
 
@@ -18,7 +19,10 @@ class PaddleStandIn {
   calls = { environment: [], initialize: [], open: [] }
   Environment = { set: (environment) => this.calls.environment.push(environment) }
   Initialize = (options) => this.calls.initialize.push(options)
-  Checkout = { open: (options) => this.calls.open.push(options) }
+  Checkout = {
+    open: (options) => this.calls.open.push(options),
+    close: () => this.calls.open.push('close'),
+  }
 }
 
 /** Keeps the events a checkout reports. */
@@ -62,7 +66,7 @@ test('Subscribe leads to the checkout page of the transaction', () => {
 
 test('a payment link from the app is forwarded to the checkout page with its query', () => {
   assert.equal(getPaymentLinkPath('?_ptxn=txn_01abc'), '/sync/checkout?_ptxn=txn_01abc')
-  assert.deepEqual(getCheckoutSource('?_ptxn=txn_01abc'), { kind: 'payment_link' })
+  assert.deepEqual(getCheckoutSource('?_ptxn=txn_01abc'), { kind: 'payment_link', transactionId: 'txn_01abc' })
   assert.equal(getPaymentLinkPath(''), undefined)
   assert.equal(getPaymentLinkPath('?_ptxn=https://example.com'), undefined)
 })
@@ -125,6 +129,25 @@ test('a payment link is left to Paddle.js, which opens it on initialization', ()
   openCheckout(paddle, getCheckoutSource('?_ptxn=txn_01abc'), 'https://sync.numen.md', 'light')
 
   assert.deepEqual(paddle.calls.open, [])
+})
+
+test('a checkout opens again in the theme the site switches to, a website purchase still returning to its key', () => {
+  const paddle = new PaddleStandIn()
+
+  reopenCheckout(paddle, getCheckoutSource('?transaction=txn_01abc'), 'https://sync.numen.md', 'dark')
+  reopenCheckout(paddle, getCheckoutSource('?_ptxn=txn_01def'), 'https://sync.numen.md', 'dark')
+  reopenCheckout(paddle, getCheckoutSource(''), 'https://sync.numen.md', 'dark')
+
+  const [closeFirst, website, closeSecond, paymentLink] = paddle.calls.open
+  assert.equal(paddle.calls.open.length, 4)
+  assert.equal(closeFirst, 'close')
+  assert.equal(closeSecond, 'close')
+  assert.equal(website.transactionId, 'txn_01abc')
+  assert.equal(website.settings.theme, 'dark')
+  assert.equal(website.settings.successUrl, 'https://sync.numen.md/billing/done?transaction_id=txn_01abc')
+  assert.equal(paymentLink.transactionId, 'txn_01def')
+  assert.equal(paymentLink.settings.theme, 'dark')
+  assert.equal(paymentLink.settings.successUrl, undefined)
 })
 
 test('the order summary shows the plan, its period and the totals Paddle reports', () => {
