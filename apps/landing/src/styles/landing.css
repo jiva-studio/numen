@@ -1675,19 +1675,52 @@ h2 {
   gap: 0.75rem;
 }
 
-.pricing__buy .pricing__error {
-  contain: inline-size;
-  flex-basis: 100%;
-  grid-column: 1 / -1;
-  margin: 0;
-  font-size: 0.875rem;
-  line-height: var(--numen-line-height);
-  text-align: right;
-  color: var(--rust);
+:root:has(.pricing-dialog[open]) {
+  overflow: hidden;
 }
 
-.pricing__error[hidden] {
-  display: none;
+.pricing-dialog {
+  width: min(26rem, calc(100vw - 2rem));
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+}
+
+.pricing-dialog::backdrop {
+  background: color-mix(in srgb, var(--deep) 70%, transparent);
+  backdrop-filter: blur(6px);
+}
+
+.pricing-dialog__card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.9rem;
+  background: var(--card-bg);
+  box-shadow: var(--offset-shadow);
+}
+
+.pricing-dialog__title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: var(--numen-weight-heavy);
+  line-height: var(--numen-line-height-tight);
+}
+
+.pricing-dialog__text {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+  line-height: var(--numen-line-height);
+}
+
+.pricing-dialog__card .pricing-dialog__ok.button {
+  justify-self: end;
+  min-width: 6rem;
+  justify-content: center;
+  text-align: center;
 }
 
 .pricing__buy .button,
@@ -1806,10 +1839,6 @@ h2 {
   .pricing__actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
-  }
-
-  .pricing__buy .pricing__error {
-    text-align: center;
   }
 
   .pricing__buy .button {

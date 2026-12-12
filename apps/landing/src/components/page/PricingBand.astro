@@ -148,8 +148,14 @@ const INCLUDED = [
                 <span>Enter the key in the app</span>
               </span>
             </button>
-            <p class="pricing__error" role="alert" data-pricing-error hidden></p>
           </div>
+          <dialog class="pricing-dialog" data-pricing-error aria-labelledby="pricing-error-title">
+            <form class="pricing-dialog__card" method="dialog">
+              <h2 class="pricing-dialog__title" id="pricing-error-title">Checkout did not open</h2>
+              <p class="pricing-dialog__text" data-pricing-error-text></p>
+              <button class="button pricing-dialog__ok">OK</button>
+            </form>
+          </dialog>
         </div>
       </div>
     </div>
