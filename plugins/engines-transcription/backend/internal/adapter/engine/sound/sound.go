@@ -344,9 +344,6 @@ func getM4ADuration(raw []byte) (int, error) {
 	return int(info.Duration.Milliseconds()), nil
 }
 
-// decodeM4A reads the AAC track of an m4a. The decoder writes every moment it
-// decodes, so the encoder's priming before the start of the edit list and the
-// padding after its duration are cut off here.
 func decodeM4A(raw []byte) ([]float32, int, error) {
 	decoder, info, err := aacm4a.NewDecoder(bytes.NewReader(raw))
 	if err != nil {
@@ -354,6 +351,8 @@ func decodeM4A(raw []byte) ([]float32, int, error) {
 	}
 	format := decoder.Info()
 	channels := max(format.Channels, 1)
+	// The decoder writes every moment it decodes, the encoder priming before the
+	// edit list starts and the padding after its duration included.
 	skip := info.EncoderDelay
 	keep := math.MaxInt
 	if info.Duration > 0 {

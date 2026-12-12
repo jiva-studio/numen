@@ -14,8 +14,6 @@ import (
 	"github.com/tphakala/go-m4a/opusm4a"
 )
 
-// encodeM4A writes a tone of the given seconds as an AAC m4a, the format the
-// recorder of the media viewer saves where the window records audio/mp4.
 func encodeM4A(t *testing.T, rate, channels int, seconds, hertz float64) []byte {
 	t.Helper()
 	moments := int(seconds * float64(rate))
@@ -56,7 +54,7 @@ func measureLoudness(samples []float32) float64 {
 	return math.Sqrt(sum / float64(len(samples)))
 }
 
-func TestM4AIsReadAsTheToneItHolds(t *testing.T) {
+func TestReadM4AOfMonoAndStereo(t *testing.T) {
 	for _, channels := range []int{1, 2} {
 		raw := encodeM4A(t, 48000, channels, 1, 440)
 
