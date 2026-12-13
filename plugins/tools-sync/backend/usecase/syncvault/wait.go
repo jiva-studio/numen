@@ -29,11 +29,11 @@ type passResult struct {
 	vault     domain.Vault
 	outcome   ports.PassOutcome
 	isSending bool
-	isAll     bool
+	round     *allRound
 	err       error
 }
 
-// allRound tracks the vaults launched for one pass-all round so the loop clears refusal state when all succeed and
+// allRound tracks the vaults launched by one dispatch over every vault so the loop clears refusal state when all succeed and
 // reads the subscription once when a pass reached a connected vault.
 type allRound struct {
 	remaining   map[domain.VaultID]struct{}
@@ -50,15 +50,16 @@ type pendingVault struct {
 	hintSeq     uint64
 }
 
-// activePasses tracks vaults currently running a pass, vaults woken mid-pass, vaults whose last pass failed, and whether
-// the last read of the subscription after a round over every vault failed.
+// activePasses tracks vaults currently running a pass, vaults woken mid-pass, vaults whose last pass failed, vaults whose
+// writes were refused and that no later pass has sent or pulled within a pass over every vault, and whether the last
+// read of the subscription after a round over every vault failed.
 type activePasses struct {
 	running      map[domain.VaultID]struct{}
 	requeue      map[domain.VaultID]pendingVault
 	failed       map[domain.VaultID]struct{}
+	refused      map[domain.VaultID]struct{}
 	done         chan passResult
 	knownVaults  int
-	all          *allRound
 	isReadFailed bool
 }
 
@@ -67,9 +68,9 @@ func newActivePasses() *activePasses {
 		running:      map[domain.VaultID]struct{}{},
 		requeue:      map[domain.VaultID]pendingVault{},
 		failed:       map[domain.VaultID]struct{}{},
+		refused:      map[domain.VaultID]struct{}{},
 		done:         make(chan passResult, doneBufferSize),
 		knownVaults:  0,
-		all:          nil,
 		isReadFailed: false,
 	}
 }
@@ -220,8 +221,8 @@ func waitForPassOrWake(ctx context.Context, wakes, signedIn <-chan struct{}, don
 	}
 }
 
-func pruneRemovedFailed(passes *activePasses, vaults []domain.Vault) {
-	if len(passes.failed) == 0 {
+func pruneRemovedVaults(passes *activePasses, vaults []domain.Vault) {
+	if len(passes.failed) == 0 && len(passes.refused) == 0 {
 		return
 	}
 	present := make(map[domain.VaultID]struct{}, len(vaults))
@@ -231,6 +232,11 @@ func pruneRemovedFailed(passes *activePasses, vaults []domain.Vault) {
 	for id := range passes.failed {
 		if _, isPresent := present[id]; !isPresent {
 			delete(passes.failed, id)
+		}
+	}
+	for id := range passes.refused {
+		if _, isPresent := present[id]; !isPresent {
+			delete(passes.refused, id)
 		}
 	}
 }

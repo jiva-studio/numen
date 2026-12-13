@@ -1,7 +1,7 @@
 /**
  * The person at the card of the subscription on the page "Identity and licenses": buys a plan, changes it and reads what the card
  * says. The card opens the plans in the dialog "Choose a plan": from "Choose a plan" with no subscription yet, from "Choose another plan" after a
- * subscription ended, and from "Change plan" of its "..." menu to change an active one.
+ * subscription ended, and from its "Change plan" to change an active one.
  */
 import { expect, type Locator, type Page } from 'playwright/test'
 import type { Scenario } from './scenario.js'
@@ -13,7 +13,6 @@ const SUBSCRIPTION_TITLE = 'Numen Sync'
 const CHOOSE = /^Choose /
 const OPEN_PLANS = /^Choose (a|another) plan$/
 const CHOOSE_A_PLAN = 'Choose a plan'
-const MORE_ACTIONS = 'More actions'
 const UPDATE_PAYMENT = 'Update payment method'
 const PLAN_TILE = /^\d+ GB$/
 /** What "Choose a plan" says in place of the plans: the server sells none, or the plans could not be loaded. */
@@ -219,8 +218,8 @@ export class SubscriptionDriver {
     await expect(card.getByRole('button', { name: CHOOSE })).toHaveCount(0)
   }
 
-  private async openMenu(card: Locator): Promise<void> {
-    await card.getByRole('button', { name: MORE_ACTIONS, exact: true }).click({ timeout: SUBSCRIPTION_LIMIT_MS })
+  private async openChange(card: Locator): Promise<void> {
+    await card.getByRole('button', { name: CHANGE_PLAN, exact: true }).click({ timeout: SUBSCRIPTION_LIMIT_MS })
   }
 
   private getChangeDialog(): Locator {
@@ -229,8 +228,7 @@ export class SubscriptionDriver {
 
   private async openChangeItem(card: Locator, name: string): Promise<Locator> {
     const gigabytes = await getGigabytes(name)
-    await this.openMenu(card)
-    await this.scenario.page.getByRole('menuitem', { name: CHANGE_PLAN, exact: true }).click()
+    await this.openChange(card)
     return this.getChangeDialog().getByRole('radio', { name: `${gigabytes} GB`, exact: true })
   }
 
@@ -246,11 +244,7 @@ export class SubscriptionDriver {
   async expectNoChangeAction(): Promise<void> {
     const card = this.getCard(await this.showPage())
     await expect(card.getByText(SUBSCRIPTION_TITLE).first()).toBeVisible({ timeout: SUBSCRIPTION_LIMIT_MS })
-    const menu = card.getByRole('button', { name: MORE_ACTIONS, exact: true })
-    if ((await menu.count()) === 0) return
-    await menu.click()
-    await expect(this.scenario.page.getByRole('menuitem', { name: CHANGE_PLAN, exact: true })).toHaveCount(0)
-    await this.scenario.page.keyboard.press('Escape')
+    await expect(card.getByRole('button', { name: CHANGE_PLAN, exact: true })).toHaveCount(0)
   }
 
   /** Expects "Change plan" of the card to mark the plan of a name as the current plan. */
@@ -265,8 +259,7 @@ export class SubscriptionDriver {
   /** Expects "Change plan" of the card to mark no plan as recommended. */
   async expectNoRecommendedChange(): Promise<void> {
     const card = this.getCard(await this.showPage())
-    await this.openMenu(card)
-    await this.scenario.page.getByRole('menuitem', { name: CHANGE_PLAN, exact: true }).click()
+    await this.openChange(card)
     const dialog = this.getChangeDialog()
     await expect(dialog.getByRole('radio', { name: PLAN_TILE }).first()).toBeVisible({ timeout: SUBSCRIPTION_LIMIT_MS })
     await expect(dialog.getByText(RECOMMENDED, { exact: true })).toHaveCount(0)
@@ -301,7 +294,7 @@ export class SubscriptionDriver {
     await expect(question).toHaveCount(0)
   }
 
-  /** Changes the plan from the "..." menu of the card, confirms the switch and waits until the card shows the plan of the name. */
+  /** Changes the plan from "Change plan" of the card, confirms the switch and waits until the card shows the plan of the name. */
   async changePlan(name: string): Promise<void> {
     await this.chooseChange(name)
     await this.confirmChange(name)
