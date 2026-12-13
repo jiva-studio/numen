@@ -7,5 +7,4 @@ export interface WelcomeColumnProps {
   heading: string
   footer?: FooterEntry | null
   cloud?: readonly CloudVaultRow[]
-  cloudHeading?: string
 }

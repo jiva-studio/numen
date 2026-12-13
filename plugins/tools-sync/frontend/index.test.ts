@@ -51,7 +51,7 @@ const stubServer = (server: Server) => {
             isSyncChosen: server.isSyncChosen ?? server.hasIdentity,
             isReachable: true,
             items: [],
-            accountChanges: 0,
+            subscriptionChanges: 0,
             catalogChanges: 0,
           }),
         )
@@ -64,7 +64,7 @@ const stubServer = (server: Server) => {
                 isSyncChosen: server.isSyncChosen ?? server.hasIdentity,
                 isReachable: true,
                 items: [],
-                accountChanges: 0,
+                subscriptionChanges: 0,
                 catalogChanges: 0,
               },
               vaults: getVaults(server),

@@ -18,7 +18,7 @@ const answer = (isReachable: boolean): StatusChange => ({
     isSyncChosen: true,
     isReachable,
     items: [],
-    accountChanges: 0,
+    subscriptionChanges: 0,
     catalogChanges: 0,
   },
   vaults: [],

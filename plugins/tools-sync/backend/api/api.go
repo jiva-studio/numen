@@ -146,15 +146,15 @@ type StatusItem struct {
 
 // GetStatusResponse holds whether this device has an identity, whether the person chose Numen Sync on it, whether the server
 // answers and what warns. IsReachable is false while IsSyncChosen is false: the server is not asked then.
-// AccountChanges counts the changes of the subscription or of the stored bytes the server hinted since the backend
+// SubscriptionChanges counts the changes of the subscription or of the stored bytes the server hinted since the backend
 // started, and CatalogChanges the changes of the catalog of the synced vaults.
 type GetStatusResponse struct {
-	HasIdentity    bool         `json:"hasIdentity"`
-	IsSyncChosen   bool         `json:"isSyncChosen"`
-	IsReachable    bool         `json:"isReachable"`
-	Items          []StatusItem `json:"items"`
-	AccountChanges uint64       `json:"accountChanges"`
-	CatalogChanges uint64       `json:"catalogChanges"`
+	HasIdentity         bool         `json:"hasIdentity"`
+	IsSyncChosen        bool         `json:"isSyncChosen"`
+	IsReachable         bool         `json:"isReachable"`
+	Items               []StatusItem `json:"items"`
+	SubscriptionChanges uint64       `json:"subscriptionChanges"`
+	CatalogChanges      uint64       `json:"catalogChanges"`
 }
 
 // WatchStatusRequest asks for the status and the vaults of this device each time they change.

@@ -46,7 +46,7 @@ const createClient = (vaults: Vault[] = [createVault()]) => {
         isSyncChosen: true,
         isReachable: true,
         items: [],
-        accountChanges: 0,
+        subscriptionChanges: 0,
         catalogChanges: 0,
       }),
     ),
@@ -266,7 +266,7 @@ describe('useVaults', () => {
       isSyncChosen: true,
       isReachable: false,
       items: [],
-      accountChanges: 0,
+      subscriptionChanges: 0,
       catalogChanges: 0,
     })
     const model = createModel(client)
@@ -284,7 +284,7 @@ describe('useVaults', () => {
       isSyncChosen: false,
       isReachable: true,
       items: [],
-      accountChanges: 0,
+      subscriptionChanges: 0,
       catalogChanges: 0,
     })
     const model = createModel(client)
@@ -350,7 +350,7 @@ describe('useVaults', () => {
       isSyncChosen: false,
       isReachable: false,
       items: [],
-      accountChanges: 0,
+      subscriptionChanges: 0,
       catalogChanges: 0,
     })
     const model = useVaults({ client, now: () => NOW, isAskedFor: true })
@@ -368,7 +368,7 @@ describe('useVaults', () => {
       isSyncChosen: false,
       isReachable: false,
       items: [],
-      accountChanges: 0,
+      subscriptionChanges: 0,
       catalogChanges: 0,
     })
     const model = createModel(client)
@@ -768,7 +768,7 @@ describe('the vaults of the dialog that gets a vault from the cloud while the ba
         isSyncChosen: false,
         isReachable: false,
         items: [],
-        accountChanges: 0,
+        subscriptionChanges: 0,
         catalogChanges: 0,
       },
       ListVaults: { vaults: [createVault({ id: 'v1', name: 'Recipes', state: 'notConnected' })] },
@@ -820,7 +820,7 @@ describe('useVaults with the status store of the window', () => {
         isSyncChosen: true,
         isReachable: true,
         items: [],
-        accountChanges: 0,
+        subscriptionChanges: 0,
         catalogChanges: 0,
       },
       vaults: [
@@ -872,7 +872,7 @@ describe('useVaults with the status store of the window', () => {
         isSyncChosen: true,
         isReachable: true,
         items: [],
-        accountChanges: 0,
+        subscriptionChanges: 0,
         catalogChanges: 0,
       },
       vaults: [createVault({ id: 'a', state: 'connected' })],
@@ -1001,7 +1001,7 @@ describe('useVaults with a change of the store during a read', () => {
         isSyncChosen: true,
         isReachable: true,
         items: [],
-        accountChanges: 0,
+        subscriptionChanges: 0,
         catalogChanges: 0,
       },
       vaults: [createVault({ state: 'connected' })],
@@ -1024,7 +1024,7 @@ describe('useVaults with the status store while the server stays reachable', () 
       isSyncChosen: true,
       isReachable: true,
       items: [],
-      accountChanges: 0,
+      subscriptionChanges: 0,
       catalogChanges: 0,
     },
     vaults: [createVault({ state: 'connected' })],

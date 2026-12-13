@@ -362,14 +362,13 @@ describe('a vault of the cloud that is not on this device', () => {
         vaults: [vault('physics')],
         heading: 'Vaults',
         cloud: rows,
-        cloudHeading: 'Cloud',
       },
     })
 
-  it('stands under the heading of the cloud, with its size, and carries no letter', () => {
+  it('stands in the list of the vaults with no heading of its own, with its size, and carries no letter', () => {
     const screen = drawWithCloud(cloud)
 
-    expect(screen.findAll('h2').map((one) => one.text())).toStrictEqual(['Vaults', 'Cloud'])
+    expect(screen.findAll('h2').map((one) => one.text())).toStrictEqual(['Vaults'])
     expect(screen.find('.welcome-page__row--cloud').text()).toContain('Herbarium')
     expect(screen.find('.welcome-page__row--cloud').text()).toContain('1.9 GB')
     expect(caps(screen)).toStrictEqual(['A'])
@@ -383,11 +382,7 @@ describe('a vault of the cloud that is not on this device', () => {
     expect(screen.emitted('open')).toStrictEqual([['cloud:a1']])
   })
 
-  it('leaves no heading of the cloud while the cloud holds none', () => {
-    expect(
-      drawWithCloud([])
-        .findAll('h2')
-        .map((one) => one.text()),
-    ).toStrictEqual(['Vaults'])
+  it('draws no row of the cloud while the cloud holds none', () => {
+    expect(drawWithCloud([]).find('.welcome-page__row--cloud').exists()).toBe(false)
   })
 })

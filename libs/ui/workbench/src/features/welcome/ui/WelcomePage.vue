@@ -16,7 +16,6 @@ withDefaults(defineProps<WelcomePageProps>(), {
   ways: () => [],
   footer: null,
   cloud: () => [],
-  cloudHeading: '',
   version: '',
 })
 
@@ -46,7 +45,6 @@ defineSlots<{
       :heading="heading"
       :footer="footer"
       :cloud="cloud"
-      :cloud-heading="cloudHeading"
       @run="$emit('run', $event)"
       @open="$emit('open', $event)"
       @take-footer="$emit('take-footer')"

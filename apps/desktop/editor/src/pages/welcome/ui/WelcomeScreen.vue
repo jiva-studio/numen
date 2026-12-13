@@ -25,7 +25,6 @@ const { adding, ways, vaults, cloud, onRun, onOpen, onTakeFooter } = useWelcomeS
     :heading="words.vaults"
     :footer="adding"
     :cloud="cloud"
-    :cloud-heading="WELCOME_WORDS.cloud"
     :version="VERSION"
     @run="onRun"
     @open="onOpen"

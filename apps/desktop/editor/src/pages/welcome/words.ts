@@ -8,6 +8,4 @@ export const WELCOME_WORDS = {
   commandsKeys: getKeyChord('p', navigator.userAgent),
   /** The row that creates a vault. */
   newVaultDetail: 'Choose a folder',
-  /** The heading of the vaults of the cloud that are not on this device. */
-  cloud: 'Cloud',
 }

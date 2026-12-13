@@ -24,7 +24,7 @@ export interface SyncStatusHint {
       | {
           readonly status: {
             readonly hasIdentity: boolean
-            readonly accountChanges: number
+            readonly subscriptionChanges: number
           }
         }
       | undefined

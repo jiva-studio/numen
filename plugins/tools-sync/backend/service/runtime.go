@@ -118,7 +118,7 @@ type clouds struct {
 	restore      *cloud.RestoreAPI
 	shares       *cloud.ShareAPI
 	watch        *cloud.WatchAPI
-	hints        *cloud.AccountHints
+	hints        *cloud.SubscriptionHints
 }
 
 func newClouds(cfg cloud.Config) clouds {
@@ -146,7 +146,7 @@ func (r *runtime) newSyncDeps(p parts, serverSide *serveradapter.Server, c cloud
 		Catalogs: groups.Catalogs{Log: cataloglog.Deps{Catalog: catalogSide, Format: catalogFormat, Bodies: bodies, Chain: c.account, Crypto: id, Identity: s.checked, Journals: s.account, Core: p.client},
 			Host: p.vaults, Links: s.links, Cloud: catalogSide, Challenges: serverSide, Forget: s.links, Health: health, Random: random, Locker: s.links, Vaults: p.vaults, Errors: p.reports},
 		VaultList: groups.VaultList{Host: p.vaults, State: s.links, Statuses: s.progress, Crypto: id, Identity: s.checked,
-			Choice: signIns.NewGetChoice(), Contact: s.contact, Errors: p.reports, Account: c.hints, Transfers: s.links},
+			Choice: signIns.NewGetChoice(), Contact: s.contact, Errors: p.reports, Subscription: c.hints, Transfers: s.links},
 		Keys: groups.Keys{Catalog: catalogSide, CatalogFormat: catalogFormat, Bodies: bodies, Chain: c.account, Crypto: id, Identity: s.checked, Host: p.vaults, Links: s.links,
 			Random: random, Revisions: revisions, RevisionFormat: format, Metas: sealed, Shares: shares, ShareFormat: cloud.ShareFormat{}},
 		Shares: groups.Shares{ReaderChains: cloud.NewReaderChains(c.shares), Revisions: revisions, RevisionFormat: format,
@@ -194,7 +194,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	c, snapshot := newClouds(cloud.Config{Address: address, HTTP: newHTTPClient(), Token: signIn.GetToken, Refresh: keep.Refresh, Stream: newStreamHTTPClient(), Storage: nil,
 		StorageTimeout: requestTimeout, Clock: p.clock, Jitter: jitter.NewSystem(), Roots: roots, Now: p.clock.Now, Serials: cloud.NewSerials(s.account, address)}), cloud.NewSnapshot(p.clock.Now)
 	snapshot.Serve(c.account, c.catalog, c.subscription, c.shares, c.revisions)
-	c.hints = cloud.NewAccountHints(snapshot)
+	c.hints = cloud.NewSubscriptionHints(snapshot)
 	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: c.watch, SignIns: signIn.GetSignIns(), Host: p.vaults, Links: s.links, Waker: r.wakes, Snapshot: c.hints,
 		Chain: chainWake, Clock: p.clock, Jitter: jitter.NewSystem()})
 	s.checked = signIns.NewIdentityCheck(signIn, push, snapshot)

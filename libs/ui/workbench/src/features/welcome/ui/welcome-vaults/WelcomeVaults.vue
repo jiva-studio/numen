@@ -18,9 +18,8 @@ withDefaults(
     heading: string
     footer?: FooterEntry | null
     cloud?: readonly CloudVaultRow[]
-    cloudHeading?: string
   }>(),
-  { footer: null, cloud: () => [], cloudHeading: '' },
+  { footer: null, cloud: () => [] },
 )
 
 defineEmits<{
@@ -51,10 +50,7 @@ defineSlots<{
         <slot name="vault" :vault="vault" />
       </template>
     </VaultList>
-    <template v-if="cloud.length > 0">
-      <h2 class="welcome-page__heading welcome-page__heading--cloud">{{ cloudHeading }}</h2>
-      <CloudList :vaults="cloud" @open="$emit('open', $event)" />
-    </template>
+    <CloudList v-if="cloud.length > 0" :vaults="cloud" @open="$emit('open', $event)" />
     <WelcomeRow
       v-if="footer"
       :icon="footer.icon"
@@ -78,13 +74,6 @@ defineSlots<{
   font-weight: inherit;
   letter-spacing: var(--numen-caps-tracking);
   text-transform: uppercase;
-}
-
-/* The heading of the vaults of the cloud stands apart from the rows above it. */
-.welcome-page__heading--cloud {
-  --above: 0.75rem;
-
-  margin-block-start: var(--above);
 }
 
 /* Reserves the space the rows will occupy, so the loading text is centred in

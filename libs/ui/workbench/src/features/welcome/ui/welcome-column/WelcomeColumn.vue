@@ -16,7 +16,6 @@ withDefaults(defineProps<WelcomeColumnProps>(), {
   ways: () => [],
   footer: null,
   cloud: () => [],
-  cloudHeading: '',
 })
 
 defineEmits<{
@@ -45,7 +44,6 @@ defineSlots<{
       :heading="heading"
       :footer="footer"
       :cloud="cloud"
-      :cloud-heading="cloudHeading"
       @open="$emit('open', $event)"
       @take-footer="$emit('take-footer')"
     >

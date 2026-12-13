@@ -7,7 +7,7 @@ import { useSubscriptionOffers } from './subscriptionOffers'
 import { useSubscriptionRenewal } from './subscriptionRenewal'
 import { createRequestIds } from './requestIds'
 import {
-  getAccountChanges,
+  getSubscriptionChanges,
   useSubscriptionPayment,
   type SubscriptionPaymentOptions,
 } from './subscriptionPayment'
@@ -86,7 +86,7 @@ export function useSubscription(options: UseSubscriptionOptions) {
   }
 
   watch(
-    computed(() => getAccountChanges(options.syncStatus)),
+    computed(() => getSubscriptionChanges(options.syncStatus)),
     (_changes, before) => {
       if (session.isChanging.value || (before !== undefined && isFollowing())) {
         run(session.actions.readIfReachable)

@@ -12,14 +12,14 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-func TestAccountHints_CountsTheHintsThatTheSubscriptionOrTheStoredBytesChanged(t *testing.T) {
+func TestSubscriptionHints_CountsTheHintsThatTheSubscriptionOrTheStoredBytesChanged(t *testing.T) {
 	t.Parallel()
 	snapshot := NewSnapshot((&snapshotClock{now: time.Date(2026, time.December, 10, 12, 0, 0, 0, time.UTC)}).Now)
-	hints := NewAccountHints(snapshot)
+	hints := NewSubscriptionHints(snapshot)
 	hints.OpenStream()
 
 	hints.ApplyAccount(ports.AccountHint{ChainLength: 2, CatalogVersion: 3})
-	if got := hints.CountAccountChanges(); got != 0 {
+	if got := hints.CountSubscriptionChanges(); got != 0 {
 		t.Fatalf("changes after a hint of the chain and the catalog = %d, want 0", got)
 	}
 	hints.ApplyAccount(ports.AccountHint{IsEntitlementChanged: true})
@@ -27,15 +27,15 @@ func TestAccountHints_CountsTheHintsThatTheSubscriptionOrTheStoredBytesChanged(t
 	hints.CloseStream()
 	hints.ApplyAccount(ports.AccountHint{IsEntitlementChanged: true})
 
-	if got := hints.CountAccountChanges(); got != 3 {
+	if got := hints.CountSubscriptionChanges(); got != 3 {
 		t.Errorf("changes after two hints of the subscription and one of the stored bytes = %d, want 3", got)
 	}
 }
 
-func TestAccountHints_CountsAHintOfALaterCatalogOnce(t *testing.T) {
+func TestSubscriptionHints_CountsAHintOfALaterCatalogOnce(t *testing.T) {
 	t.Parallel()
 	snapshot := NewSnapshot((&snapshotClock{now: time.Date(2026, time.December, 10, 12, 0, 0, 0, time.UTC)}).Now)
-	hints := NewAccountHints(snapshot)
+	hints := NewSubscriptionHints(snapshot)
 	hints.OpenStream()
 
 	hints.ApplyAccount(ports.AccountHint{CatalogVersion: 4})
@@ -55,7 +55,7 @@ func TestAccountHints_CountsAHintOfALaterCatalogOnce(t *testing.T) {
 	}
 }
 
-func TestAccountHints_CountsAWriteOfThisDeviceToTheCatalog(t *testing.T) {
+func TestSubscriptionHints_CountsAWriteOfThisDeviceToTheCatalog(t *testing.T) {
 	t.Parallel()
 	mux := http.NewServeMux()
 	mux.HandleFunc(syncv1connect.CatalogServiceAppendCatalogEntryProcedure, func(w http.ResponseWriter, _ *http.Request) {
@@ -67,7 +67,7 @@ func TestAccountHints_CountsAWriteOfThisDeviceToTheCatalog(t *testing.T) {
 	catalog := NewCatalogAPI(Config{Address: served.URL, HTTP: served.Client(), Token: func() string { return "token" }})
 	snapshot := NewSnapshot((&snapshotClock{now: time.Date(2026, time.December, 10, 12, 0, 0, 0, time.UTC)}).Now)
 	snapshot.Serve(catalog)
-	hints := NewAccountHints(snapshot)
+	hints := NewSubscriptionHints(snapshot)
 
 	if _, err := catalog.AppendCatalogEntry(t.Context(), &syncv1.CatalogEntry{Version: 1}); err != nil {
 		t.Fatalf("AppendCatalogEntry: %v", err)
@@ -78,10 +78,10 @@ func TestAccountHints_CountsAWriteOfThisDeviceToTheCatalog(t *testing.T) {
 	}
 }
 
-func TestAccountHints_CountsTheDropOfTheAccountAndTheFirstCatalogOfTheNextOne(t *testing.T) {
+func TestSubscriptionHints_CountsTheDropOfTheAccountAndTheFirstCatalogOfTheNextOne(t *testing.T) {
 	t.Parallel()
 	snapshot := NewSnapshot((&snapshotClock{now: time.Date(2026, time.December, 10, 12, 0, 0, 0, time.UTC)}).Now)
-	hints := NewAccountHints(snapshot)
+	hints := NewSubscriptionHints(snapshot)
 	hints.OpenStream()
 	hints.ApplyAccount(ports.AccountHint{CatalogVersion: 7})
 

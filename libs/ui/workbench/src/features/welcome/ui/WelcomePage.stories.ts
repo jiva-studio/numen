@@ -103,7 +103,6 @@ const meta: Meta<Knobs> = {
           heading="Vaults"
           :footer="FOOTER"
           :cloud="args.cloud"
-          cloud-heading="Cloud"
           version="0.4.1"
           @run="args.onRun?.($event)"
           @open="args.onOpen?.($event)"

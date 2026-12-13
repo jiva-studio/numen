@@ -119,7 +119,7 @@ describe('SyncIndicator while the window shows a vault that does not sync', () =
           isSyncChosen,
           isReachable: true,
           items: [],
-          accountChanges: 0,
+          subscriptionChanges: 0,
           catalogChanges: 0,
         },
         vaults,

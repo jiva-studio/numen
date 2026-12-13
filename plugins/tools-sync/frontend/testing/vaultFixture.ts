@@ -21,7 +21,7 @@ export const createStatusSource = (
       isSyncChosen: true,
       isReachable: true,
       items: [],
-      accountChanges: 0,
+      subscriptionChanges: 0,
       catalogChanges: 0,
     },
     vaults,

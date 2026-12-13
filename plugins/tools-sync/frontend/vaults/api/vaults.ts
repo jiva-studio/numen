@@ -92,7 +92,7 @@ interface DeleteCloudVaultRequest {
 
 /**
  * isReachable is false while isSyncChosen is false: the server is not asked before the person chooses Numen Sync.
- * accountChanges counts the changes of the subscription or of the stored bytes the server hinted since the backend
+ * subscriptionChanges counts the changes of the subscription or of the stored bytes the server hinted since the backend
  * started, and catalogChanges the changes of the catalog of the synced vaults.
  */
 interface GetStatusResponse {
@@ -100,7 +100,7 @@ interface GetStatusResponse {
   readonly isSyncChosen: boolean
   readonly isReachable: boolean
   readonly items: readonly StatusItem[]
-  readonly accountChanges: number
+  readonly subscriptionChanges: number
   readonly catalogChanges: number
 }
 
@@ -137,7 +137,7 @@ const NO_IDENTITY: GetStatusResponse = {
   isSyncChosen: false,
   isReachable: false,
   items: [],
-  accountChanges: 0,
+  subscriptionChanges: 0,
   catalogChanges: 0,
 }
 

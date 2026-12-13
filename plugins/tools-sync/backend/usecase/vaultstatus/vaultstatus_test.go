@@ -158,24 +158,24 @@ func TestGetStatus_TellsTheErrorThatStopsTheSyncOnlyOnceItIsChosen(t *testing.T)
 	}
 }
 
-type fakeAccountChanges struct{ account, catalog uint64 }
+type fakeSubscriptionChanges struct{ account, catalog uint64 }
 
-func (c *fakeAccountChanges) CountAccountChanges() uint64 { return c.account }
+func (c *fakeSubscriptionChanges) CountSubscriptionChanges() uint64 { return c.account }
 
-func (c *fakeAccountChanges) CountCatalogChanges() uint64 { return c.catalog }
+func (c *fakeSubscriptionChanges) CountCatalogChanges() uint64 { return c.catalog }
 
 func TestGetStatus_TellsHowManyTimesTheAccountAndTheCatalogChanged(t *testing.T) {
 	t.Parallel()
-	identity, changes := &fakeIdentity{}, &fakeAccountChanges{account: 3, catalog: 2}
+	identity, changes := &fakeIdentity{}, &fakeSubscriptionChanges{account: 3, catalog: 2}
 	statuses := &fakeStatuses{statuses: map[domain.VaultID]ports.Status{}, errs: map[domain.VaultID]error{}}
 	use := NewGetStatus(Deps{Identity: identity, Account: changes, Host: &fakeHost{}, Statuses: statuses})
 
-	if got, err := use.Execute(t.Context()); err != nil || got.AccountChanges != 3 || got.CatalogChanges != 2 {
+	if got, err := use.Execute(t.Context()); err != nil || got.SubscriptionChanges != 3 || got.CatalogChanges != 2 {
 		t.Errorf("Execute = (%+v, %v), want 3 changes of the account and 2 of the catalog", got, err)
 	}
 
 	identity.err = session.ErrNoIdentity
-	if got, err := use.Execute(t.Context()); err != nil || got.AccountChanges != 0 || got.CatalogChanges != 0 {
+	if got, err := use.Execute(t.Context()); err != nil || got.SubscriptionChanges != 0 || got.CatalogChanges != 0 {
 		t.Errorf("Execute without identity = (%+v, %v), want no changes", got, err)
 	}
 }

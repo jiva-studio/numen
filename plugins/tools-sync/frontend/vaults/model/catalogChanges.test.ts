@@ -10,7 +10,7 @@ const answer = (catalogChanges: number): StatusChange => ({
     isSyncChosen: true,
     isReachable: true,
     items: [],
-    accountChanges: 0,
+    subscriptionChanges: 0,
     catalogChanges,
   },
   vaults: [],

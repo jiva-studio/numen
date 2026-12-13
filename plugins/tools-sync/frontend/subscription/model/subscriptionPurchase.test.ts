@@ -608,13 +608,13 @@ describe('useSubscription change of the plan', () => {
   })
 })
 
-const createStatusChange = (accountChanges: number): StatusChange => ({
+const createStatusChange = (subscriptionChanges: number): StatusChange => ({
   status: {
     hasIdentity: true,
     isSyncChosen: true,
     isReachable: true,
     items: [],
-    accountChanges,
+    subscriptionChanges,
     catalogChanges: 0,
   },
   vaults: [],

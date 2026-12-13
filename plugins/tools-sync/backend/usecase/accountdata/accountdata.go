@@ -241,5 +241,5 @@ func (u *ExportAccount) Execute(ctx context.Context) ([]byte, error) {
 	if _, err := u.deps.Identity.GetPublicIdentity(ctx); err != nil {
 		return nil, err
 	}
-	return u.deps.Account.ExportAccount(ctx)
+	return u.deps.Subscription.ExportAccount(ctx)
 }
