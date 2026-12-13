@@ -823,3 +823,32 @@ func TestTruncate_KeepsTheBytesOfAnInvalidTextOfTheLimit(t *testing.T) {
 		t.Errorf("truncate() = %q, want the text unchanged", got)
 	}
 }
+
+func TestLoop_WaitsPastTheSignInsOfBothCouriersWhenBothFailedUnauthenticated(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	signIns := newWatchedSignIns()
+	unauthenticated := func(int) error {
+		signIns.signIn()
+		return session.ErrUnauthenticated
+	}
+	publish, adopt := &fakeCourier{failOn: unauthenticated}, &fakeCourier{failOn: unauthenticated}
+	ended := make(chan error, 1)
+	go func() {
+		ended <- NewLoop(Deps{Publish: publish, Adopt: adopt, Clock: &fakeClock{stopAt: 1}, Jitter: stubJitter{}, SignIns: signIns, Health: &fakeHealth{}}).Execute(ctx)
+	}()
+
+	select {
+	case count := <-signIns.watched:
+		if count != 2 {
+			t.Errorf("the loop waits past sign-in %d, want 2: each courier signed in once before it failed", count)
+		}
+	case err := <-ended:
+		t.Fatalf("Execute() = %v before waiting for a sign-in", err)
+	}
+	cancel()
+	if err := <-ended; !errors.Is(err, context.Canceled) {
+		t.Errorf("Execute() = %v, want the error of its context", err)
+	}
+}
