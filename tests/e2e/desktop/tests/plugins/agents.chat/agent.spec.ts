@@ -40,32 +40,14 @@ test.describe('Agent Plugin and Interface', () => {
     try {
       const input = await openAgentPanel(page)
       await input.fill(TOOL_PROMPT)
-      // The step is taken down when the model is asked again, so every text it takes is recorded.
-      await page.evaluate(() => {
-        const texts = new Set<string>()
-        window.toolCallTexts = texts
-        const read = () =>
-          document.querySelectorAll('.tool-call').forEach((one) => texts.add(one.textContent ?? ''))
-        new MutationObserver(read).observe(document.body, {
-          subtree: true,
-          childList: true,
-          characterData: true,
-        })
-      })
       await page.getByRole('button', { name: 'Send' }).first().click()
 
-      await expect
-        .poll(() => page.evaluate(() => [...(window.toolCallTexts ?? [])]), { timeout: 20_000 })
-        .toContain(`Write Note${TOOL_NOTE_PATH}`)
-      await expect(page.locator('.tool-call')).toHaveCount(0)
+      const call = page.locator('.thread__turn[data-state="settled"] .tool-call', {
+        hasText: `Write Note${TOOL_NOTE_PATH}`,
+      })
+      await expect(call).toBeVisible({ timeout: 20_000 })
     } finally {
       await destroyNote(request, TOOL_NOTE_PATH)
     }
   })
 })
-
-declare global {
-  interface Window {
-    toolCallTexts?: Set<string>
-  }
-}
