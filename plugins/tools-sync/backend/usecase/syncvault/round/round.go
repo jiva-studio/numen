@@ -107,7 +107,7 @@ func (r *Round) ListVaults(ctx context.Context) ([]domain.Vault, bool, error) {
 		}
 		return vaults, false, nil
 	}
-	outcome, finishErr := finishVault(ctx, r, "", &failure{vault: domain.Vault{ID: "", Name: "", Path: "", ManagedBy: ""}, err: err}, false, false, false)
+	outcome, finishErr := finishVault(ctx, r, "", &failure{vault: domain.Vault{ID: "", Name: "", Path: "", ManagedBy: ""}, err: err}, false, false)
 	return nil, outcome.IsFailed, finishErr
 }
 
@@ -116,20 +116,24 @@ func (r *Round) ListVaults(ctx context.Context) ([]domain.Vault, bool, error) {
 func (r *Round) PassVault(ctx context.Context, vault domain.Vault, isSending, isReading bool) (ports.PassOutcome, error) {
 	isConnected, isRefused, err := r.passVault(ctx, vault.ID, isSending)
 	if err == nil {
-		return finishVault(ctx, r, vault.ID, nil, isConnected, isConnected && isReading, isRefused)
+		var failed *failure
+		if isConnected && isReading {
+			failed = readSubscription(ctx, r)
+		}
+		return finishVault(ctx, r, vault.ID, failed, isConnected, isRefused)
 	}
 	if vault.Name == "" {
 		vault = resolveVault(ctx, r, vault.ID)
 	}
 	r.report(ctx, vault.ID, err)
 	failed := failure{vault: vault, err: err}
-	return finishVault(ctx, r, vault.ID, &failed, isConnected, false, isRefused)
+	return finishVault(ctx, r, vault.ID, &failed, isConnected, isRefused)
 }
 
 // ReadSubscription reads what the subscription means for the changes, once per round of passes over every vault that
 // reached a connected vault, and returns how the read ended as the outcome of a pass over no vault.
 func (r *Round) ReadSubscription(ctx context.Context) (ports.PassOutcome, error) {
-	return finishVault(ctx, r, "", nil, true, true, false)
+	return finishVault(ctx, r, "", readSubscription(ctx, r), true, false)
 }
 
 func (r *Round) passVault(ctx context.Context, id domain.VaultID, isSending bool) (bool, bool, error) {
@@ -220,20 +224,25 @@ func isUnreachable(err error) bool {
 	return errors.Is(err, sessiondomain.ErrUnreachable)
 }
 
-func finishVault(ctx context.Context, r *Round, id domain.VaultID, failed *failure, isConnected, isReading, isRefused bool) (ports.PassOutcome, error) {
+func finishVault(ctx context.Context, r *Round, id domain.VaultID, failed *failure, isConnected, isRefused bool) (ports.PassOutcome, error) {
 	if err := ctx.Err(); err != nil {
 		return ports.PassOutcome{IsFailed: false, IsRefused: false, IsConnected: false, RetryAfter: 0, Limited: nil}, err
-	}
-	if failed == nil && isReading {
-		if err := r.warn.Execute(ctx); err != nil {
-			r.report(ctx, "", err)
-			failed = &failure{vault: domain.Vault{ID: "", Name: "", Path: "", ManagedBy: ""}, err: err}
-		}
 	}
 	if failed == nil {
 		return finishVaultSuccess(ctx, r, id, isConnected, isRefused)
 	}
 	return finishVaultFailure(ctx, r, id, failed, isRefused)
+}
+
+func readSubscription(ctx context.Context, r *Round) *failure {
+	if ctx.Err() != nil {
+		return nil
+	}
+	if err := r.warn.Execute(ctx); err != nil {
+		r.report(ctx, "", err)
+		return &failure{vault: domain.Vault{ID: "", Name: "", Path: "", ManagedBy: ""}, err: err}
+	}
+	return nil
 }
 
 func finishVaultSuccess(ctx context.Context, r *Round, id domain.VaultID, isConnected, isRefused bool) (ports.PassOutcome, error) {

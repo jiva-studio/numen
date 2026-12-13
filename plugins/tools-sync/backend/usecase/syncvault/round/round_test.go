@@ -185,7 +185,7 @@ func TestRoundFinishVault(t *testing.T) {
 		f := newRoundFixture()
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		outcome, err := finishVault(ctx, f.uc, "v1", nil, true, true, false)
+		outcome, err := finishVault(ctx, f.uc, "v1", nil, true, false)
 		if outcome.IsFailed || !errors.Is(err, context.Canceled) {
 			t.Fatalf("finishVault() = (%+v, %v), want context.Canceled", outcome, err)
 		}
@@ -196,7 +196,7 @@ func TestRoundFinishVault(t *testing.T) {
 
 	t.Run("clears health when no connected vault without calling Warn", func(t *testing.T) {
 		f := newRoundFixture()
-		outcome, err := finishVault(t.Context(), f.uc, "v1", nil, false, false, false)
+		outcome, err := finishVault(t.Context(), f.uc, "v1", nil, false, false)
 		if outcome.IsFailed || err != nil {
 			t.Fatalf("finishVault() = (%+v, %v), want no failure", outcome, err)
 		}
@@ -208,13 +208,13 @@ func TestRoundFinishVault(t *testing.T) {
 		}
 	})
 
-	t.Run("runs Warn when connected and reports Warn failure", func(t *testing.T) {
+	t.Run("ReadSubscription runs Warn and reports Warn failure", func(t *testing.T) {
 		f := newRoundFixture()
 		wantErr := errors.New("sub check failed")
 		f.warn.Err = wantErr
-		outcome, err := finishVault(t.Context(), f.uc, "v1", nil, true, true, false)
+		outcome, err := f.uc.ReadSubscription(t.Context())
 		if !outcome.IsFailed || err != nil {
-			t.Fatalf("finishVault() = (%+v, %v), want failed", outcome, err)
+			t.Fatalf("ReadSubscription() = (%+v, %v), want failed", outcome, err)
 		}
 		if f.warn.Calls != 1 {
 			t.Fatalf("warn.calls = %d, want 1", f.warn.Calls)
@@ -229,7 +229,7 @@ func TestRoundFinishVault(t *testing.T) {
 
 	t.Run("raises unreachable warning", func(t *testing.T) {
 		f := newRoundFixture()
-		outcome, err := finishVault(t.Context(), f.uc, "v1", &failure{vault: domain.Vault{ID: "v1", Name: "Notes"}, err: sessiondomain.ErrUnreachable}, true, true, false)
+		outcome, err := finishVault(t.Context(), f.uc, "v1", &failure{vault: domain.Vault{ID: "v1", Name: "Notes"}, err: sessiondomain.ErrUnreachable}, true, false)
 		if !outcome.IsFailed || err != nil {
 			t.Fatalf("finishVault() = (%+v, %v), want failed", outcome, err)
 		}
@@ -246,7 +246,7 @@ func TestRoundFinishVault(t *testing.T) {
 		f := newRoundFixture()
 		longName := strings.Repeat("a", maxName+15)
 		longErr := errors.New(strings.Repeat("e", maxDetail+25))
-		outcome, err := finishVault(t.Context(), f.uc, "v1", &failure{vault: domain.Vault{ID: "v1", Name: longName}, err: longErr}, true, true, false)
+		outcome, err := finishVault(t.Context(), f.uc, "v1", &failure{vault: domain.Vault{ID: "v1", Name: longName}, err: longErr}, true, false)
 		if !outcome.IsFailed || err != nil {
 			t.Fatalf("finishVault() = (%+v, %v), want failed", outcome, err)
 		}
