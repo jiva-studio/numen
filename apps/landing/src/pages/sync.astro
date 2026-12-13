@@ -11,6 +11,7 @@ import PricingBand from '../components/page/PricingBand.astro'
 import FaqBand from '../components/page/FaqBand.astro'
 import DownloadBand from '../components/page/DownloadBand.astro'
 import SiteFooter from '../components/page/SiteFooter.astro'
+import { forwardPaymentLink } from '../scripts/checkout'
 
 const title = 'Numen Sync — numen'
 const description =
@@ -44,6 +45,7 @@ const FAQ = [
 ---
 
 <Page title={title} description={description}>
+  <script slot="head" is:inline set:html={`(${forwardPaymentLink.toString()})(location, document.documentElement)`} />
   <SiteHeader product="sync" />
 
   <main>
@@ -76,21 +78,14 @@ const FAQ = [
 
   <script>
     import { PUBLIC_SYNC_SERVER_URL } from 'astro:env/client'
-    import { getPaymentLinkPath } from '../scripts/checkout'
     import { initSiteControls } from '../scripts/site-controls'
     import { initReleaseLinks } from '../scripts/release-links'
     import { initPricing } from '../scripts/pricing'
     import { initPromoLightbox } from '../scripts/promo-lightbox'
 
-    // The default payment link of the Paddle account is this page: a purchase from the app arrives here with _ptxn.
-    const paymentLink = getPaymentLinkPath(location.search)
-    if (paymentLink) {
-      location.replace(paymentLink)
-    } else {
-      initSiteControls()
-      initPricing(PUBLIC_SYNC_SERVER_URL)
-      initPromoLightbox()
-      await initReleaseLinks()
-    }
+    initSiteControls()
+    initPricing(PUBLIC_SYNC_SERVER_URL)
+    initPromoLightbox()
+    await initReleaseLinks()
   </script>
 </Page>
