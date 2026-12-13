@@ -93,10 +93,7 @@ func TestLoopback_ReportsListenerFailure(t *testing.T) {
 
 	response := make(chan error, 1)
 	why := errors.New("the machine took the socket away")
-	back, err := newLoopback(takenAway{why: why}, api.server, func(err error) { response <- err })
-	if err != nil {
-		t.Fatal(err)
-	}
+	back := newLoopback(takenAway{why: why}, api.server, func(err error) { response <- err })
 	defer testsupport.Close(t, loopbackCloser{back})
 
 	select {

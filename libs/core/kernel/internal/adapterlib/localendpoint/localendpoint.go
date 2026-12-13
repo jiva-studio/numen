@@ -8,7 +8,6 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
-	"fmt"
 	"net/http"
 	"strings"
 )
@@ -18,13 +17,12 @@ const (
 	bearerPrefix = "Bearer "
 )
 
-// NewToken returns a random token of 256 bits, hex encoded.
-func NewToken() (string, error) {
+// NewToken returns a random token of 256 bits, hex encoded. The runtime aborts the program when the
+// system has no randomness, so making a token never fails.
+func NewToken() string {
 	raw := make([]byte, tokenBytes)
-	if _, err := rand.Read(raw); err != nil {
-		return "", fmt.Errorf("create a token for a local endpoint: %w", err)
-	}
-	return hex.EncodeToString(raw), nil
+	rand.Read(raw)
+	return hex.EncodeToString(raw)
 }
 
 // IsTokenEqual reports whether the presented token is the expected one, in time that does not
