@@ -61,7 +61,6 @@ export function useSubscriptionSummary(
   const validity = computed<Validity | undefined>(() =>
     status.value === 'ready' && phase.value === 'active'
       ? getValidity(account.dates.value, {
-          isTrial: account.billing.value.isTrial,
           isCanceled: account.billing.value.isCanceled,
           isKeyMember: account.billing.value.role === 'member',
         })

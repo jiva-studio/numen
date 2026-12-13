@@ -224,7 +224,6 @@ type GetSubscriptionResponse struct {
 	Plan         string   `json:"plan"`
 	QuotaBytes   uint64   `json:"quotaBytes"`
 	UsedBytes    uint64   `json:"usedBytes"`
-	IsTrial      bool     `json:"isTrial,omitempty"`
 	IsCanceled   bool     `json:"isCanceled,omitempty"`
 	Role         Role     `json:"role,omitempty"`
 	Actions      []Action `json:"actions,omitempty"`

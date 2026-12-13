@@ -947,16 +947,7 @@ describe('SubscriptionCard license key', () => {
   })
 })
 
-describe('SubscriptionCard trial and portal', () => {
-  it('says the day the trial ends', async () => {
-    const { wrapper } = await render(
-      createResponse({ ...ACTIVE_ON_PLUS, isTrial: true, periodEndAt: '2026-12-07T12:00:00Z' }),
-    )
-
-    expect(getRow(wrapper, 'Trial until')).toContain('December 7, 2026')
-    expect(wrapper.text()).not.toContain('Renews')
-  })
-
+describe('SubscriptionCard cancellation and portal', () => {
   it('says that a canceled subscription will not renew and when it ends', async () => {
     const { wrapper } = await render(
       createResponse({ ...ACTIVE_ON_PLUS, isCanceled: true, periodEndAt: '2027-12-10T09:46:37Z' }),

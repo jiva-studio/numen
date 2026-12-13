@@ -48,7 +48,6 @@ func readSubscription(message *syncv1.GetSubscriptionResponse) (syncprotocol.Sub
 		PlanID:     message.GetPlan(),
 		QuotaBytes: message.GetQuotaBytes(),
 		UsedBytes:  message.GetUsedBytes(),
-		IsTrial:    message.GetIsTrial(),
 		IsCanceled: message.GetIsCanceled(),
 	}, nil
 }

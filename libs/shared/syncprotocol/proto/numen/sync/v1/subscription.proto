@@ -98,10 +98,8 @@ message GetSubscriptionResponse {
   // used_bytes is the space the account uses against the quota, 0 while the phase is NONE or DELETED. It may be
   // above quota_bytes after a change to a smaller plan.
   uint64 used_bytes = 7;
-  // is_trial is true while the subscription runs a trial that no payment has followed; period_end_at is then the end of the trial.
-  bool is_trial = 8;
-  reserved 9;
-  reserved "linked_by_key";
+  reserved 8, 9;
+  reserved "is_trial", "linked_by_key";
   // role identifies the account as the purchaser or a member of this subscription.
   SubscriptionRole role = 10;
   // actions lists the operations the server currently allows this account to perform.
@@ -177,13 +175,14 @@ message ListProductsResponse {
 message Entitlement {
   // product is the slug of the product.
   string product = 1;
-  // valid_until is unix seconds: the end of the paid period or of the trial, and 100 years after the purchase for a one-time product.
+  // valid_until is unix seconds: the end of the paid period, and 100 years after the purchase for a one-time product.
   int64 valid_until = 2;
   // phase is ACTIVE or GRACE.
   SubscriptionPhase phase = 3;
   // quota_bytes is 0 for a product without a quota.
   uint64 quota_bytes = 4;
-  bool is_trial = 5;
+  reserved 5;
+  reserved "is_trial";
 }
 
 message GetEntitlementsRequest {}
