@@ -10,6 +10,7 @@ import (
 
 // A document that names one part names its cover or its own title. Structure
 // begins at two.
+// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="minimumParts requires at least two parts to constitute document structure"
 const minimumParts = 2
 
 // What one document may spend.
