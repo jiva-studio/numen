@@ -61,3 +61,46 @@ func TestEmbedderReportsFailedOpenAfterSettingChange(t *testing.T) {
 		t.Errorf("a listener ran %d times for a plugin that was not opened", ran)
 	}
 }
+
+// A setting given after a failed read leaves no error reported while the next read runs: the error of the
+// earlier configuration is dropped before the read, and the outcome of the read follows.
+func TestASettingDropsTheErrorOfTheEarlierReadBeforeTheNextRead(t *testing.T) {
+	b := &Source{
+		service: bridge.Service[numenv1connect.SearchSourceServiceClient]{
+			Host: failingActivator{}, PluginID: embeddingPluginID, NewClient: numenv1connect.NewSearchSourceServiceClient,
+		},
+	}
+	b.reportReadError(errors.New("choose a connection"))
+	var reports []error
+	b.SetDescriptionReadErrorHandler(func(err error) { reports = append(reports, err) })
+
+	b.announceDescriptionChange()
+
+	if len(reports) != 2 {
+		t.Fatalf("%d reports, want the dropped error and the outcome of the read", len(reports))
+	}
+	if reports[0] != nil {
+		t.Errorf("the first report is %q, want nil before the read", reports[0])
+	}
+	if reports[1] == nil || !strings.Contains(reports[1].Error(), embeddingPluginID) {
+		t.Errorf("the second report is %v, want the failed open of %s", reports[1], embeddingPluginID)
+	}
+}
+
+// A setting given after a read that succeeded reports only the outcome of the next read.
+func TestASettingAfterAGoodReadReportsOnlyTheNextRead(t *testing.T) {
+	b := &Source{
+		service: bridge.Service[numenv1connect.SearchSourceServiceClient]{
+			Host: failingActivator{}, PluginID: embeddingPluginID, NewClient: numenv1connect.NewSearchSourceServiceClient,
+		},
+	}
+	b.reportReadError(nil)
+	var reports []error
+	b.SetDescriptionReadErrorHandler(func(err error) { reports = append(reports, err) })
+
+	b.announceDescriptionChange()
+
+	if len(reports) != 1 || reports[0] == nil {
+		t.Fatalf("reports = %v, want only the failed open", reports)
+	}
+}

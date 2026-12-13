@@ -267,7 +267,8 @@ func (b *Source) WatchDescription(fn func()) {
 }
 
 // SetDescriptionReadErrorHandler registers fn to receive the outcome of a read of the description that follows a
-// configuration of the plugin: the error of a read that fails, and nil for a read that succeeds. After a
+// configuration of the plugin: the error of a read that fails, and nil for a read that succeeds. A configuration
+// given after a failed read passes nil at once, as the error may no longer hold. After a
 // failed read the description and the listeners stay as they were, and the next read that succeeds
 // announces the change.
 func (b *Source) SetDescriptionReadErrorHandler(fn func(error)) {
@@ -286,6 +287,18 @@ func (b *Source) reportReadError(err error) {
 	b.reads.last = readOutcome{err: err, isRead: true}
 	if b.reads.handle != nil {
 		b.reads.handle(err)
+	}
+}
+
+func (b *Source) forgetReadError() {
+	b.readsMu.Lock()
+	defer b.readsMu.Unlock()
+	if b.reads.last.err == nil {
+		return
+	}
+	b.reads.last = readOutcome{}
+	if b.reads.handle != nil {
+		b.reads.handle(nil)
 	}
 }
 
@@ -317,6 +330,7 @@ type readOutcome struct {
 func (b *Source) announceDescriptionChange() {
 	b.announceMu.Lock()
 	defer b.announceMu.Unlock()
+	b.forgetReadError()
 	for _, fn := range b.readDescriptionChange() {
 		fn()
 	}
