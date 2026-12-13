@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Refund Policy
-updated: 11 December 2026
+updated: 13 December 2026
 ---
 
 This Refund Policy forms part of the [Terms of Service](/sync/terms). Capitalised terms have the meaning given in the Terms.
@@ -35,4 +35,4 @@ This Refund Policy forms part of the [Terms of Service](/sync/terms). Capitalise
 
 ## 6. Statutory rights
 
-**6.1** This Policy preserves any right to a refund or withdrawal under applicable law. Section 6 and section 15 of the [Paddle Buyer Terms](https://www.paddle.com/legal/checkout-buyer-terms) explain how to exercise a statutory right of withdrawal with Paddle.
+**6.1** This Policy preserves any right to a refund or withdrawal under applicable law. Section 6 and section 15 of the [Paddle Buyer Terms](https://www.paddle.com/legal/buyer-terms) explain how to exercise a statutory right of withdrawal with Paddle.

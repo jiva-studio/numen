@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Privacy Policy
-updated: 11 December 2026
+updated: 13 December 2026
 ---
 
 Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
@@ -59,7 +59,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 **7.1** Cloud Data is kept while the Subscription is active and after it ends for the periods stated in clause 5 of the Terms.
 
-**7.2** The Identity data and the Subscription data are deleted 180 days after the Subscription ended, or after 180 days in which the Identity was not used. The record of a restriction is kept as clause 7.3.2 states.
+**7.2** The Identity data and the Subscription data are deleted 180 days after the Subscription ended, or after 180 days in which the Identity was not used. The Subscription data of a Subscription that a license key opens is kept as clause 7.4 states. The record of a restriction is kept as clause 7.3.2 states.
 
 **7.3** If you delete the Identity and its Cloud Data with Delete cloud data, the Cloud Data and the Identity data are deleted without delay, and backup copies within 16 days. Every link between the Identity and the Subscription and the payer is removed. The record of a restriction is kept as clause 7.3.2 states. Server logs, which contain only a pseudonym of the Identity, are deleted after 30 days.
 
@@ -67,7 +67,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 **7.3.2** The record of a restriction is kept after the Identity is deleted, until 24 months after the restriction ends, to protect the Service from abuse.
 
-**7.4** The hash of a license key is deleted 400 days after the last Paid Period ends.
+**7.4** The hash of a license key and the Subscription data of the Subscription it opens are deleted 400 days after the last Paid Period ends.
 
 ## 8. Your rights
 

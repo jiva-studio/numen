@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-updated: 7 December 2026
+updated: 13 December 2026
 ---
 
 ## Summary
@@ -23,6 +23,8 @@ updated: 7 December 2026
 **3.1** This website uses no analytics, no advertising and no cookies.
 
 **3.2** Bunny.net (BunnyWay d.o.o., Slovenia) acts as our processor for this website, the Numen manual and the release feeds. To serve a request, Bunny.net processes your IP address and request details such as the requested address, time and browser. Our legitimate interest is delivering these services and protecting them from abuse. Bunny.net keeps standard CDN request logs for [three days](https://bunny.net/blog/introducing-permanent-log-storage-and-cdn-log-forwarding/). IP anonymization is enabled in the logs. See the [Bunny.net privacy policy](https://bunny.net/privacy/) for details.
+
+**3.3** The checkout page of Numen Sync loads Paddle.js and the checkout of Paddle. Paddle collects the data you enter there, such as your email address, country and payment details, and data about your browser, as an independent controller under its own [privacy notice](https://www.paddle.com/legal/privacy). See the [Privacy Policy of Numen Sync](/sync/privacy).
 
 ## 4. Your rights
 
