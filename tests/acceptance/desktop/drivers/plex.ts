@@ -34,6 +34,8 @@ export class PlexDriver {
     if (!(await graph.isVisible())) await this.scenario.page.locator('[role="tab"][data-workspace-tab^="plex"]').first().click()
     await expect(graph).toBeVisible()
     await expect(graph.locator('.plex__node.plex__node--focus'), 'the plex draws no focus note').toHaveCount(1)
+    // The notes move to their places when the focus changes: a place read meanwhile is where another note arrives.
+    await expect(this.scenario.page.locator('.plex-frame').filter({ has: graph }), 'the notes of the plex are still moving').not.toHaveAttribute('data-moving')
     return graph
   }
 
