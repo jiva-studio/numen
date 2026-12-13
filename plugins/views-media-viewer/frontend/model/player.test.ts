@@ -149,18 +149,56 @@ describe('a recording loaded', () => {
 })
 
 describe('a moment gone to', () => {
-  it('loads the recording first where nothing is loaded', () => {
-    const { plays, element } = player()
+  it('loads the recording first, and goes there once its metadata is read', () => {
+    const { plays, element, emit } = player()
 
     plays.seek(TALK, 2_500)
 
     expect(element.loaded).toStrictEqual([TALK])
-    expect(element.currentTime).toBe(2.5)
     expect(plays.state.position.value).toBe(2_500)
+    expect(element.currentTime).toBe(0)
+    element.readyState = 1
+    emit('loadedmetadata')
+    expect(element.currentTime).toBe(2.5)
+  })
+
+  it('goes at once in a recording whose metadata is read', () => {
+    const { plays, element } = player()
+    plays.load(TALK)
+    element.readyState = 1
+
+    plays.seek(TALK, 2_500)
+
+    expect(element.currentTime).toBe(2.5)
+  })
+
+  it('goes to the last moment asked for before the metadata is read', () => {
+    const { plays, element, emit } = player()
+
+    plays.seek(TALK, 2_500)
+    plays.seek(TALK, 4_000)
+    element.readyState = 1
+    emit('loadedmetadata')
+
+    expect(element.currentTime).toBe(4)
+  })
+
+  it('does not move a recording loaded after the one it was asked for', () => {
+    const { plays, element, emit } = player()
+
+    plays.seek(TALK, 2_500)
+    plays.load(OTHER)
+    element.readyState = 1
+    emit('loadedmetadata')
+
+    expect(element.currentTime).toBe(0)
   })
 
   it('is the beginning when it is before that', () => {
     const { plays, element } = player()
+    plays.load(TALK)
+    element.readyState = 1
+    element.currentTime = 3
 
     plays.seek(TALK, -400)
 
