@@ -40,6 +40,7 @@ type keptLauncher struct {
 }
 
 func newKeptLauncher(t *testing.T, port int) *keptLauncher {
+	t.Helper()
 	return &keptLauncher{t: t, port: port, launched: make(chan struct{}, 8)}
 }
 
@@ -129,8 +130,6 @@ func (h keptHost) waitForRunning(t *testing.T, id string) {
 	wiretest.WaitUntil(t, id+" to run", func() bool { return h.isRunning(id) })
 }
 
-// checkNoLaunchPast fails on a launch past want that comes within quietPeriod: every start the keeper makes reaches
-// the launcher.
 func (h keptHost) checkNoLaunchPast(t *testing.T, want int32) {
 	t.Helper()
 	window := time.After(quietPeriod)
