@@ -45,7 +45,7 @@ func TestJoinFormatNamesNamesEveryFormatInOnePhrase(t *testing.T) {
 	}
 }
 
-func TestListContentTypesGivesTheTypeOfEachFormat(t *testing.T) {
+func TestListContentTypesReturnsTheTypeOfEachFormat(t *testing.T) {
 	want := []string{"audio/vnd.wave", "audio/mpeg", "audio/flac", "audio/mp4"}
 	if got := ListContentTypes(); !slices.Equal(got, want) {
 		t.Errorf("ListContentTypes() = %v, want %v", got, want)
