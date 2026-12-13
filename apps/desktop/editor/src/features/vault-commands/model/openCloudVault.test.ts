@@ -42,9 +42,13 @@ describe('getting a cloud vault', () => {
     await openCloudVault(HARE, deps)
 
     expect(asked).toHaveLength(1)
-    expect(asked[0]!.title).toContain('/docs/Hare Krishna 2')
+    expect(asked[0]!.title).toBe('Get “Hare Krishna”')
+    expect(asked[0]!.options.map((one) => one.icon)).toStrictEqual([
+      'folder-check',
+      'folder-search',
+    ])
     expect(asked[0]!.options.map((one) => one.title)).toStrictEqual([
-      'Use this folder',
+      'Use /docs/Hare Krishna 2',
       'Choose another folder...',
     ])
     expect(deps.remote.open).toHaveBeenCalledWith('r1', '/docs/Hare Krishna 2')
@@ -63,7 +67,7 @@ describe('getting a cloud vault', () => {
     await openCloudVault(HARE, deps)
 
     expect(deps.remote.suggestPath).toHaveBeenLastCalledWith('Hare Krishna', '/music')
-    expect(asked[1]!.title).toContain('/music/Hare Krishna')
+    expect(asked[1]!.options[0]!.title).toContain('/music/Hare Krishna')
     expect(deps.remote.open).toHaveBeenCalledWith('r1', '/music/Hare Krishna')
   })
 
@@ -78,7 +82,7 @@ describe('getting a cloud vault', () => {
 
     await openCloudVault(HARE, deps)
 
-    expect(asked[1]!.title).toContain('/music/Hare Krishna 2')
+    expect(asked[1]!.options[0]!.title).toContain('/music/Hare Krishna 2')
     expect(deps.remote.open).toHaveBeenCalledWith('r1', '/music/Hare Krishna 2')
   })
 
@@ -99,7 +103,7 @@ describe('getting a cloud vault', () => {
 
     await openCloudVault(HARE, deps)
 
-    expect(asked[1]!.title).toBe(asked[0]!.title)
+    expect(asked[1]!.options[0]!.title).toBe(asked[0]!.options[0]!.title)
   })
 
   it('gets nothing when the question is dismissed', async () => {

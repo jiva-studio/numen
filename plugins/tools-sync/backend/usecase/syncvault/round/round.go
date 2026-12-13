@@ -111,11 +111,16 @@ func (r *Round) ListVaults(ctx context.Context) ([]domain.Vault, bool, error) {
 	return nil, outcome.IsFailed, finishErr
 }
 
-// PassVault runs one pass over one vault and returns its outcome.
-func (r *Round) PassVault(ctx context.Context, vault domain.Vault, isSending bool) (ports.PassOutcome, error) {
+// PassVault runs one pass over one vault and returns its outcome. When isReading is set, a pass that succeeded over a
+// connected vault then reads what the subscription means for the changes.
+func (r *Round) PassVault(ctx context.Context, vault domain.Vault, isSending, isReading bool) (ports.PassOutcome, error) {
 	isConnected, isRefused, err := r.passVault(ctx, vault.ID, isSending)
 	if err == nil {
-		return finishVault(ctx, r, vault.ID, nil, isConnected, isRefused)
+		var failed *failure
+		if isConnected && isReading {
+			failed = readSubscription(ctx, r)
+		}
+		return finishVault(ctx, r, vault.ID, failed, isConnected, isRefused)
 	}
 	if vault.Name == "" {
 		vault = resolveVault(ctx, r, vault.ID)
@@ -123,6 +128,12 @@ func (r *Round) PassVault(ctx context.Context, vault domain.Vault, isSending boo
 	r.report(ctx, vault.ID, err)
 	failed := failure{vault: vault, err: err}
 	return finishVault(ctx, r, vault.ID, &failed, isConnected, isRefused)
+}
+
+// ReadSubscription reads what the subscription means for the changes, once per round of passes over every vault that
+// reached a connected vault, and returns how the read ended as the outcome of a pass over no vault.
+func (r *Round) ReadSubscription(ctx context.Context) (ports.PassOutcome, error) {
+	return finishVault(ctx, r, "", readSubscription(ctx, r), true, false)
 }
 
 func (r *Round) passVault(ctx context.Context, id domain.VaultID, isSending bool) (bool, bool, error) {
@@ -215,18 +226,23 @@ func isUnreachable(err error) bool {
 
 func finishVault(ctx context.Context, r *Round, id domain.VaultID, failed *failure, isConnected, isRefused bool) (ports.PassOutcome, error) {
 	if err := ctx.Err(); err != nil {
-		return ports.PassOutcome{IsFailed: false, IsRefused: false, RetryAfter: 0, Limited: nil}, err
-	}
-	if failed == nil && isConnected {
-		if err := r.warn.Execute(ctx); err != nil {
-			r.report(ctx, "", err)
-			failed = &failure{vault: domain.Vault{ID: "", Name: "", Path: "", ManagedBy: ""}, err: err}
-		}
+		return ports.PassOutcome{IsFailed: false, IsRefused: false, IsConnected: false, RetryAfter: 0, Limited: nil}, err
 	}
 	if failed == nil {
 		return finishVaultSuccess(ctx, r, id, isConnected, isRefused)
 	}
 	return finishVaultFailure(ctx, r, id, failed, isRefused)
+}
+
+func readSubscription(ctx context.Context, r *Round) *failure {
+	if ctx.Err() != nil {
+		return nil
+	}
+	if err := r.warn.Execute(ctx); err != nil {
+		r.report(ctx, "", err)
+		return &failure{vault: domain.Vault{ID: "", Name: "", Path: "", ManagedBy: ""}, err: err}
+	}
+	return nil
 }
 
 func finishVaultSuccess(ctx context.Context, r *Round, id domain.VaultID, isConnected, isRefused bool) (ports.PassOutcome, error) {
@@ -238,7 +254,7 @@ func finishVaultSuccess(ctx context.Context, r *Round, id domain.VaultID, isConn
 	if isConnected {
 		r.warnings.record(nil)
 	}
-	outcome := ports.PassOutcome{IsFailed: false, IsRefused: isRefused, RetryAfter: 0, Limited: nil}
+	outcome := ports.PassOutcome{IsFailed: false, IsRefused: isRefused, IsConnected: isConnected, RetryAfter: 0, Limited: nil}
 	return outcome, raiseRemainingFailures(ctx, r)
 }
 
@@ -252,14 +268,14 @@ func finishVaultFailure(ctx context.Context, r *Round, id domain.VaultID, failed
 	if isUnreachable(failed.err) {
 		r.warnings.record(failed.err)
 		err := r.warnings.health.Report(ctx, health.Item{Key: keyUnreachable, Text: "Could not reach the sync server", Detail: "", Action: nil, Severity: health.Warning})
-		return ports.PassOutcome{IsFailed: true, IsRefused: isRefused, RetryAfter: retryAfter, Limited: nil}, err
+		return ports.PassOutcome{IsFailed: true, IsRefused: isRefused, IsConnected: false, RetryAfter: retryAfter, Limited: nil}, err
 	}
 	if errors.As(failed.err, new(sessiondomain.RateLimitedError)) {
 		limited := &ports.LimitedPass{Vault: failed.vault, Err: failed.err}
-		return ports.PassOutcome{IsFailed: true, IsRefused: isRefused, RetryAfter: retryAfter, Limited: limited}, nil
+		return ports.PassOutcome{IsFailed: true, IsRefused: isRefused, IsConnected: false, RetryAfter: retryAfter, Limited: limited}, nil
 	}
 	err := r.warnings.raiseFailed(ctx, failed.vault, failed.err)
-	return ports.PassOutcome{IsFailed: true, IsRefused: isRefused, RetryAfter: retryAfter, Limited: nil}, err
+	return ports.PassOutcome{IsFailed: true, IsRefused: isRefused, IsConnected: false, RetryAfter: retryAfter, Limited: nil}, err
 }
 
 func (w warnings) record(err error) {

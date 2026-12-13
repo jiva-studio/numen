@@ -19,14 +19,14 @@ describe('a question session', () => {
     expect(createPromptSession().view.value).toBeUndefined()
   })
 
-  it('starts the line with its value, names the question in the placeholder and heading and lists no row', async () => {
+  it('starts the line with its value, names the question in the placeholder and the step and lists no row', async () => {
     const session = createPromptSession()
     const asking = session.promptText({ title: 'Owner', value: 'Ann' })
 
     expect(session.view.value).toMatchObject({
       typed: 'Ann',
       placeholder: 'Owner',
-      heading: 'Owner',
+      crumb: 'Owner',
       groups: [],
     })
     session.dismiss()
@@ -72,13 +72,29 @@ describe('a question session', () => {
     await choosing
   })
 
-  it('shows the question only as the heading and leaves the options group untitled', async () => {
+  it('shows the question only as the step and leaves the options group untitled', async () => {
     const session = createPromptSession()
     const choosing = session.selectOption({ title: 'Level', options: OPTIONS })
 
-    expect(session.view.value?.heading).toBe('Level')
+    expect(session.view.value?.crumb).toBe('Level')
     expect(session.view.value?.groups).toHaveLength(1)
     expect(session.view.value?.groups[0]?.title).toBe('')
+    session.dismiss()
+    await choosing
+  })
+
+  it('gives the icon an option names and none to an option without one', async () => {
+    const session = createPromptSession()
+    const choosing = session.selectOption({
+      title: 'Level',
+      options: [
+        { value: 'high', title: 'High', icon: 'arrow-up' },
+        { value: 'low', title: 'Low' },
+      ],
+    })
+
+    expect(session.view.value?.icons.get('high')).toBe('arrow-up')
+    expect(session.view.value?.icons.has('low')).toBe(false)
     session.dismiss()
     await choosing
   })
@@ -87,7 +103,7 @@ describe('a question session', () => {
     const session = createPromptSession()
     const choosing = session.selectOption({ title: 'Level', options: OPTIONS })
 
-    expect(session.view.value?.heading).toBe('Level')
+    expect(session.view.value?.crumb).toBe('Level')
     expect(session.view.value?.placeholder).not.toBe('Level')
     session.dismiss()
     await choosing

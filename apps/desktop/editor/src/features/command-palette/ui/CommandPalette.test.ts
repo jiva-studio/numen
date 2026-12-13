@@ -422,7 +422,8 @@ describe('a question of a plugin', () => {
     await flushPromises()
 
     const palette = field.findComponent(Palette)
-    expect(palette.props('words')).toMatchObject({ placeholder: 'Search', heading: 'Level' })
+    expect(palette.props('words')).toMatchObject({ placeholder: 'Search', crumb: 'Level' })
+    expect(palette.props('words')?.heading).toBeUndefined()
     expect(palette.props('groups')?.[0]?.items.map((one) => one.id)).toEqual(['high'])
 
     await choose('high', 'high')
@@ -443,7 +444,7 @@ describe('a question of a plugin', () => {
 })
 
 describe('a text question of a plugin', () => {
-  it('starts with the default typed, the question as placeholder and heading, and no row', async () => {
+  it('starts with the default typed, the question as placeholder and step, and no row', async () => {
     const { field, picker } = await mountField({}, '')
     const asking = picker.promptText({ title: 'Kickoff · Name', value: 'Meeting 2' })
     await flushPromises()
@@ -451,7 +452,7 @@ describe('a text question of a plugin', () => {
     const palette = field.findComponent(Palette)
     expect(palette.props()).toMatchObject({
       modelValue: 'Meeting 2',
-      words: { placeholder: 'Kickoff · Name', heading: 'Kickoff · Name' },
+      words: { placeholder: 'Kickoff · Name', crumb: 'Kickoff · Name' },
       groups: [],
     })
 

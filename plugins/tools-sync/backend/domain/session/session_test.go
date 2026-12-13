@@ -1,6 +1,7 @@
 package session_test
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -21,5 +22,13 @@ func TestASessionNeverPrintsItsToken(t *testing.T) {
 		if text != "[session]" {
 			t.Errorf("%s = %q, want [session]", name, text)
 		}
+	}
+}
+
+func TestDeviceRevokedError_NamesTheRevokedDeviceAndNotTheServerAnswer(t *testing.T) {
+	err := fmt.Errorf("sign in: %w", session.DeviceRevokedError{Chain: []byte("chain"), Cause: errors.New("permission denied")})
+
+	if got := err.Error(); got != "sign in: this device was revoked" {
+		t.Errorf("Error() = %q, want %q", got, "sign in: this device was revoked")
 	}
 }

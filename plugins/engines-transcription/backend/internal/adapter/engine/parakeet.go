@@ -123,19 +123,20 @@ func Open(ctx context.Context, runtime Runtime, cfg settings.Config, fetch Fetch
 		workers:   cfg.Workers,
 		mu:        sync.Mutex{},
 	}
-	threads := getSessionThreads(cfg)
+	threads, providers := getSessionThreads(cfg), getSessionProviders(cfg)
 	for _, one := range []struct {
-		dst     **ort.Session
-		path    string
-		kind    string
-		threads int
+		dst      **ort.Session
+		path     string
+		kind     string
+		threads  int
+		provider onnx.Provider
 	}{
-		{&out.encoder, found.encoder, "encoder", threads.encoder},
-		{&out.decoder, found.decoder, "decoder", threads.decoder},
-		{&out.joiner, found.joiner, "joiner", threads.joiner},
-		{&out.segmenter, found.segmenter, "segmenter", threads.segmenter},
+		{&out.encoder, found.encoder, "encoder", threads.encoder, providers.encoder},
+		{&out.decoder, found.decoder, "decoder", threads.decoder, providers.decoder},
+		{&out.joiner, found.joiner, "joiner", threads.joiner, providers.joiner},
+		{&out.segmenter, found.segmenter, "segmenter", threads.segmenter, providers.segmenter},
 	} {
-		session, actual, err := openSession(runtime.library, engine, one.path, one.threads, cfg.Provider)
+		session, actual, err := openSession(runtime.library, engine, one.path, one.threads, one.provider)
 		if err != nil {
 			return nil, errors.Join(fmt.Errorf("the %s %s: %w", one.kind, one.path, err), out.Close())
 		}
@@ -146,10 +147,10 @@ func Open(ctx context.Context, runtime Runtime, cfg settings.Config, fetch Fetch
 	return out, nil
 }
 
-func openSession(library *onnx.Library, engine *ort.Engine, path string, threads int, provider string) (*ort.Session, onnx.Provider, error) {
+func openSession(library *onnx.Library, engine *ort.Engine, path string, threads int, provider onnx.Provider) (*ort.Session, onnx.Provider, error) {
 	cacheRoot := getCacheRoot()
 	options, actual, err := library.NewSessionOptions(engine, onnx.SessionSettings{
-		Provider:     onnx.GetSessionProvider(provider),
+		Provider:     provider,
 		Threads:      threads,
 		ComputeUnits: onnx.ComputeUnitsDefault,
 		CacheRoot:    cacheRoot,

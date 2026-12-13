@@ -460,3 +460,172 @@ func TestLoop_UnauthenticatedAfterOwnSignInWaitsForNextSignIn(t *testing.T) {
 		t.Fatalf("Execute() = %v, want joined context.Canceled and ErrUnauthenticated", err)
 	}
 }
+
+// watchedSignIns counts the sign-ins the rounds make and names each count the loop waits past; no later sign-in comes.
+type watchedSignIns struct {
+	mu      sync.Mutex
+	count   uint64
+	watched chan uint64
+}
+
+func newWatchedSignIns(count uint64) *watchedSignIns {
+	return &watchedSignIns{mu: sync.Mutex{}, count: count, watched: make(chan uint64, 4)}
+}
+
+func (s *watchedSignIns) CountSignIns() uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.count
+}
+
+func (s *watchedSignIns) WatchSignIn(count uint64) <-chan struct{} {
+	s.watched <- count
+	return make(chan struct{})
+}
+
+func (s *watchedSignIns) signIn() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.count++
+}
+
+func TestLoop_RunsNoOtherRoundWhenItsContextEndsDuringARound(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	stopErr := errors.New("stop loop")
+	rot := &stubRotation{failOn: func(int) error {
+		cancel()
+		return nil
+	}}
+	clock := &fakeClock{onNth: func(call int, _ time.Duration) error {
+		if call == 2 {
+			return stopErr
+		}
+		return nil
+	}}
+	loop := &Loop{rotate: rot, clock: clock, jitter: stubJitter{}, signIns: stubSignIns{}, health: &fakeHealth{}}
+
+	err := loop.Execute(ctx)
+
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute() = %v, want the error of its context", err)
+	}
+	if rot.calls != 1 || len(clock.waits) != 0 {
+		t.Errorf("the rotation ran %d times and the loop waited %v, want one round and no wait", rot.calls, clock.waits)
+	}
+}
+
+func TestLoop_EndsWhileWaitingForASignInWhenItsContextEnds(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	rot := &stubRotation{failOn: func(int) error { return session.DeviceRevokedError{Chain: []byte("chain")} }}
+	signIns := newWatchedSignIns(0)
+	loop := &Loop{rotate: rot, clock: &fakeClock{}, jitter: stubJitter{}, signIns: signIns, health: &fakeHealth{}}
+	ended := make(chan error, 1)
+	go func() { ended <- loop.Execute(ctx) }()
+
+	select {
+	case <-signIns.watched:
+	case err := <-ended:
+		t.Fatalf("Execute() = %v before waiting for a sign-in", err)
+	}
+	cancel()
+	err := <-ended
+
+	if !errors.Is(err, context.Canceled) || !errors.As(err, new(session.DeviceRevokedError)) {
+		t.Errorf("Execute() = %v, want the error of its context joined with the error of the round", err)
+	}
+	if rot.calls != 1 {
+		t.Errorf("the rotation ran %d times, want 1: no round runs after the context ended", rot.calls)
+	}
+}
+
+func TestLoop_WaitsPastTheSignInsOnlyTheFailedRoundMade(t *testing.T) {
+	t.Parallel()
+	revoked := session.DeviceRevokedError{Chain: []byte("chain")}
+	for _, tc := range []struct {
+		name     string
+		before   uint64
+		isSignIn bool
+		failure  error
+		want     uint64
+	}{
+		{"a revoked device that signed in during the round", 0, true, revoked, 0},
+		{"a revoked device signed in before the round", 1, false, revoked, 1},
+		{"an unauthenticated round without a sign-in of its own", 0, false, session.ErrUnauthenticated, 0},
+		{"an unauthenticated round after a sign-in of its own", 0, true, session.ErrUnauthenticated, 1},
+		{"an unauthenticated round after sign-ins before it and of its own", 2, true, session.ErrUnauthenticated, 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			signIns := newWatchedSignIns(tc.before)
+			rot := &stubRotation{failOn: func(int) error {
+				if tc.isSignIn {
+					signIns.signIn()
+				}
+				return tc.failure
+			}}
+			loop := &Loop{rotate: rot, clock: &fakeClock{}, jitter: stubJitter{}, signIns: signIns, health: &fakeHealth{}}
+			ended := make(chan error, 1)
+			go func() { ended <- loop.Execute(ctx) }()
+
+			select {
+			case count := <-signIns.watched:
+				if count != tc.want {
+					t.Errorf("the loop waits past sign-in %d, want %d", count, tc.want)
+				}
+			case err := <-ended:
+				t.Fatalf("Execute() = %v before waiting for a sign-in", err)
+			}
+			cancel()
+			if err := <-ended; !errors.Is(err, context.Canceled) {
+				t.Errorf("Execute() = %v, want the error of its context", err)
+			}
+		})
+	}
+}
+
+func TestLoop_BacksOffFromTheFirstIntervalWhenAFailureFollowsAGoodRound(t *testing.T) {
+	t.Parallel()
+	stopErr := errors.New("stop loop")
+	rot := &stubRotation{failOn: func(call int) error {
+		if call == 2 {
+			return nil
+		}
+		return errors.New("temporary failure")
+	}}
+	clock := &fakeClock{onNth: func(call int, _ time.Duration) error {
+		if call == 3 {
+			return stopErr
+		}
+		return nil
+	}}
+	loop := &Loop{rotate: rot, clock: clock, jitter: stubJitter{}, signIns: stubSignIns{}, health: &fakeHealth{}}
+
+	if err := loop.Execute(t.Context()); !errors.Is(err, stopErr) {
+		t.Fatalf("Execute() = %v, want %v", err, stopErr)
+	}
+
+	want := []time.Duration{roundInterval, roundInterval, roundInterval}
+	if !slices.Equal(clock.waits, want) {
+		t.Errorf("waits = %v, want %v: the good round resets the backoff", clock.waits, want)
+	}
+}
+
+func TestLoop_ReportKeepsTheBytesOfAnInvalidDetailOfTheLimit(t *testing.T) {
+	t.Parallel()
+	f := newRotateFixture(t, 1)
+	h := &fakeHealth{}
+	loop := NewLoop(LoopDeps{Deps: f.deps(), Health: h}, &fakeClock{})
+	detail := strings.Repeat("\xff", maxDetail)
+
+	loop.report(t.Context(), errors.New(detail))
+
+	if len(h.reported) != 1 || h.reported[0].Detail != detail {
+		t.Errorf("reported = %+v, want one item with the detail unchanged", h.reported)
+	}
+}

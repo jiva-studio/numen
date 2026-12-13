@@ -400,3 +400,17 @@ func TestShareLogEntries_KeepOneSizeWhateverTheNumberOfReadersAndEpochs(t *testi
 		t.Errorf("%d readers, %d removed, error %v: want 200 readers listed, 100 of them removed", len(overview.Readers), removed, err)
 	}
 }
+
+func TestReadShares_ReturnsTheErrorOfTheCacheOfOwnedShares(t *testing.T) {
+	env := newShareEnv(t)
+	l := newOwnerLog(t, env)
+	l.add(t, "Anna")
+	errCache := errors.New("owned-shares.json cannot be read")
+	env.owned.readErr = errCache
+
+	_, err := newReadShares(env.deps).Execute(t.Context(), unitShareVault)
+
+	if !errors.Is(err, errCache) {
+		t.Errorf("error = %v, want the error of the cache", err)
+	}
+}

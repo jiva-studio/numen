@@ -37,9 +37,7 @@ const shownName = computed(() => splitLeadingEmoji(props.name))
         class="vault-row__line vault-row__line--facts"
         role="status"
       >
-        <span v-for="(one, index) in shownFacts" :key="one" class="vault-row__piece">
-          {{ index < shownFacts.length - 1 ? `${one} ·` : one }}
-        </span>
+        <span v-for="one in shownFacts" :key="one" class="vault-row__piece">{{ one }}</span>
       </span>
     </div>
     <div v-if="$slots['actions']" class="vault-row__actions"><slot name="actions" /></div>

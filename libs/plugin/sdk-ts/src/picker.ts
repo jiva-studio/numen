@@ -29,10 +29,12 @@ export interface PromptTextOptions {
   readonly value?: string
 }
 
-// ChoiceOption is one answer of a choice: the value the plugin gets back and the title the person reads.
+// ChoiceOption is one answer of a choice: the value the plugin gets back, the title the person reads and the name of
+// the Lucide icon of its row, such as "folder".
 export interface ChoiceOption {
   readonly value: string
   readonly title: string
+  readonly icon?: string
 }
 
 // SelectOptionOptions is the one answer a plugin asks the person to pick among options, listed in the order given.

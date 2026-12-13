@@ -1,11 +1,14 @@
 <script setup lang="ts">
 /**
- * The "..." menu of the subscription card header and the questions its items ask: the plans to change to, the
+ * Change plan and Manage subscription of the subscription card header, its "..." menu, and the questions they ask: the plans to change to, the
  * confirmation of the chosen plan, of the unlinking of the key and of the deletion of the cloud data. It holds which
  * question is open and the plan waiting for the confirmation, and emits what the person confirmed. A subscription paid
  * by the owner of a license key offers no plan action but Unlink key.
  */
 import { computed, ref } from 'vue'
+import { ArrowLeftRight, WalletCards } from '@lucide/vue'
+import { CardAction } from '@numen/ui'
+import { WORDS as words } from '../../words'
 import { getStartPeriod, type PlanOffer, type PlanPick } from '../lib/subscriptionView'
 import type { AccountActionsProps } from './AccountActions.types'
 import AccountMenu from './AccountMenu.vue'
@@ -37,14 +40,7 @@ const pendingOffer = ref<PlanOffer | undefined>(undefined)
 const isKeyMember = computed(() => props.role === 'member')
 const canChange = computed(() => props.canChange && !isKeyMember.value)
 const canManage = computed(() => props.canManage && !isKeyMember.value)
-const hasMenu = computed(
-  () =>
-    props.hasAccountActions ||
-    props.canUnlink ||
-    canChange.value ||
-    canManage.value ||
-    props.legal.length > 0,
-)
+const hasMenu = computed(() => props.hasAccountActions || props.canUnlink || props.legal.length > 0)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onOpenChange(): void {
@@ -79,16 +75,18 @@ function onCancelDelete(): void {
 </script>
 
 <template>
+  <CardAction v-if="canChange" is-primary :label="words.changePlan" @click="onOpenChange">
+    <ArrowLeftRight :size="14" aria-hidden="true" />
+  </CardAction>
+  <CardAction v-if="canManage" is-primary :label="words.manageSubscription" @click="emit('manage')">
+    <WalletCards :size="14" aria-hidden="true" />
+  </CardAction>
   <AccountMenu
     v-if="hasMenu"
     :has-account-actions="hasAccountActions"
-    :can-change="canChange"
-    :can-manage="canManage"
     :can-unlink="canUnlink"
     :legal="legal"
     :is-exporting="isExporting"
-    @change="onOpenChange"
-    @manage="emit('manage')"
     @unlink="isConfirmingUnlink = true"
     @open-legal="emit('open-page', $event.url)"
     @export="emit('export')"

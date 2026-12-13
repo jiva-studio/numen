@@ -54,7 +54,7 @@ jobs:
 
       - uses: ./.github/actions/install-lock-packages
         with:
-          packages: "@bufbuild/protobuf @lucide/vue typescript"
+          packages: "@bufbuild/protobuf @lezer/common @lezer/highlight @lezer/markdown @lucide/vue typescript"
 
       - name: Read the published registry
         env:

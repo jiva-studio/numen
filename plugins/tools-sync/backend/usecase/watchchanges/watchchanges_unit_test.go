@@ -923,3 +923,23 @@ func TestExecute_WakesEveryVaultAtOnceWhenFirstStreamOpensAfterAFailedOpen(t *te
 		t.Errorf("wakes of every vault = %d, at once %d; want 0 and 1 when the first stream opens after a failed open", all, allNow)
 	}
 }
+
+func TestRunOnce_WakesEveryVaultAtOnceAtTheHeadsOfAStreamAfterOneThatSentThem(t *testing.T) {
+	t.Parallel()
+	waker, snapshot, ended := &stubWaker{}, &stubSnapshot{}, errors.New("stream ended")
+	hints := stubHints{watch: func(context.Context) (ports.Watch, error) {
+		return &stubWatch{heartbeat: time.Minute, receive: func(context.Context) (ports.HintEvent, error) { return ports.HintEvent{}, ended }}, nil
+	}}
+	u := NewWatchChanges(Deps{Hints: hints, Waker: waker, Snapshot: snapshot, Chain: &stubChain{}, Clock: createBlockingClock()})
+	heads := ports.HintEvent{Account: &ports.AccountHint{CatalogVersion: 4, ChainLength: 2}}
+	u.wakeFor(t.Context(), heads)
+
+	if openErr, closeErr := u.runOnce(t.Context()); openErr != nil || closeErr != nil {
+		t.Fatalf("runOnce() = (%v, %v), want an open and a close without an error", openErr, closeErr)
+	}
+	u.wakeFor(t.Context(), heads)
+
+	if waker.allNow != 1 || snapshot.opens != 2 {
+		t.Errorf("wakes of every vault at once = %d, opens of the snapshot = %d; want 1 and 2: the heads of the next stream count as read again", waker.allNow, snapshot.opens)
+	}
+}

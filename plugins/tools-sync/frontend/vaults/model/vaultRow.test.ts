@@ -38,6 +38,11 @@ describe('the row of a synced vault', () => {
     expect(row.facts).toStrictEqual(['3.5 MB in the cloud'])
   })
 
+  it('gives a vault the catalog has not listed yet the size its own files take in the cloud', () => {
+    const row = getRow(createVault({ totalBytes: 16_384 }), NOW, true, [])
+    expect(row.facts).toStrictEqual(['16 KB in the cloud'])
+  })
+
   it('asks the person to resolve paused deletions', () => {
     const row = getRow(
       createVault({ pausedDeletions: { id: 'p1', direction: 'apply', count: 3, tracked: 10 } }),

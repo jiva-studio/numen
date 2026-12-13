@@ -139,6 +139,14 @@ const hasMenuItem = async (wrapper: VueWrapper, text: string) => {
   return isThere
 }
 
+const findHeaderAction = (wrapper: VueWrapper, label: string) =>
+  wrapper.find(`.island-card__aside button[aria-label="${label}"]`)
+
+const pressHeaderAction = async (wrapper: VueWrapper, label: string) => {
+  await findHeaderAction(wrapper, label).trigger('click')
+  await flushPromises()
+}
+
 const chooseMenuItem = async (wrapper: VueWrapper, text: string) => {
   await toggleMenu(wrapper)
   findMenuItem(text)?.click()
@@ -158,7 +166,7 @@ const getPlanName = (item: Element): string => item.getAttribute('aria-label') ?
 const getPlanChoices = (): string[] => getPlanItems().map(getPlanName)
 
 const openPlans = async (wrapper: VueWrapper) => {
-  await chooseMenuItem(wrapper, 'Change plan')
+  await pressHeaderAction(wrapper, 'Change plan')
 }
 
 const choosePlan = async (wrapper: VueWrapper, size: string, period = 'Monthly') => {
@@ -260,16 +268,15 @@ describe('SubscriptionCard', () => {
     expect(getRow(wrapper, 'Renews')).toContain('December 23, 2026')
     expect(getButtonNames(wrapper)).toStrictEqual([])
   })
-  it('holds Change plan and Manage subscription in the "..." menu of the header', async () => {
+  it('shows Change plan and Manage subscription in the header, not in the "..." menu', async () => {
     const { wrapper } = await render(ACTIVE_ON_PLUS)
 
-    expect(await hasMenuItem(wrapper, 'Change plan')).toBe(true)
-    expect(await hasMenuItem(wrapper, 'Manage subscription')).toBe(true)
-    expect(wrapper.find('.island-card__aside button[aria-label="Change plan"]').exists()).toBe(
-      false,
-    )
+    expect(findHeaderAction(wrapper, 'Change plan').exists()).toBe(true)
+    expect(findHeaderAction(wrapper, 'Manage subscription').exists()).toBe(true)
+    expect(await hasMenuItem(wrapper, 'Change plan')).toBe(false)
+    expect(await hasMenuItem(wrapper, 'Manage subscription')).toBe(false)
   })
-  it('opens the dialog of the plans from Change plan of the menu', async () => {
+  it('opens the dialog of the plans from Change plan of the header', async () => {
     const { wrapper } = await render(ACTIVE_ON_PLUS)
 
     await openPlans(wrapper)
@@ -557,7 +564,7 @@ describe('SubscriptionCard', () => {
         one.getAttribute('aria-label'),
       ),
     ).toStrictEqual(['10 GB', '100 GB', '250 GB'])
-    expect(await hasMenuItem(wrapper, 'Change plan')).toBe(false)
+    expect(findHeaderAction(wrapper, 'Change plan').exists()).toBe(false)
   })
 
   it('lists every plan in Change plan, the current one marked and not to choose, and none picked', async () => {
@@ -729,9 +736,9 @@ describe('SubscriptionCard', () => {
       role: 'member',
       actions: ['changePlan', 'openBillingPortal', 'unlink'],
     })
+    expect(findHeaderAction(wrapper, 'Change plan').exists()).toBe(false)
+    expect(findHeaderAction(wrapper, 'Manage subscription').exists()).toBe(false)
     await toggleMenu(wrapper)
-    expect(findMenuItem('Change plan')).toBeUndefined()
-    expect(findMenuItem('Manage subscription')).toBeUndefined()
     expect(findMenuItem('Unlink key')).toBeDefined()
   })
   it('changes the plan once the switch is confirmed, without opening a browser', async () => {
@@ -743,7 +750,7 @@ describe('SubscriptionCard', () => {
     expect(openExternal).not.toHaveBeenCalled()
     expect(getRow(wrapper, 'Plan')).toContain('250 GB, $15 / month, billed monthly')
     expect(findSwitchDialog()).toBeNull()
-    expect(await hasMenuItem(wrapper, 'Change plan')).toBe(true)
+    expect(findHeaderAction(wrapper, 'Change plan').exists()).toBe(true)
   })
 
   it('covers the card with a spinner while the server changes the plan', async () => {
@@ -1008,16 +1015,16 @@ describe('SubscriptionCard trial and portal', () => {
     expect(getButtonNames(wrapper)).toStrictEqual([])
   })
 
-  it('opens the portal in the browser with Manage subscription of the menu', async () => {
+  it('opens the portal in the browser with Manage subscription of the header', async () => {
     const { wrapper, openExternal } = await render(ACTIVE_ON_PLUS)
 
-    await chooseMenuItem(wrapper, 'Manage subscription')
+    await pressHeaderAction(wrapper, 'Manage subscription')
 
     expect(openExternal).toHaveBeenCalledExactlyOnceWith(PORTAL_URL)
   })
   it('offers no portal to an identity without a subscription', async () => {
     const { wrapper } = await render(createResponse())
 
-    expect(await hasMenuItem(wrapper, 'Manage subscription')).toBe(false)
+    expect(findHeaderAction(wrapper, 'Manage subscription').exists()).toBe(false)
   })
 })
