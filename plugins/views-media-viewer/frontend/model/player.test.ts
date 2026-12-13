@@ -172,7 +172,7 @@ describe('a moment gone to', () => {
     expect(element.currentTime).toBe(2.5)
   })
 
-  it('goes to the last moment asked for before the metadata is read', () => {
+  it('goes to the last of several moments chosen before the metadata is read', () => {
     const { plays, element, emit } = player()
 
     plays.seek(TALK, 2_500)
@@ -183,7 +183,7 @@ describe('a moment gone to', () => {
     expect(element.currentTime).toBe(4)
   })
 
-  it('does not move a recording loaded after the one it was asked for', () => {
+  it('leaves a recording loaded after the seek at its start', () => {
     const { plays, element, emit } = player()
 
     plays.seek(TALK, 2_500)

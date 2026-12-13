@@ -106,16 +106,15 @@ function watchDuration(audio: HTMLMediaElement, onDuration: (ms: number) => void
   return readDuration
 }
 
-/** The time each element is to go to once it has read the metadata, with the address it is for. */
+/**
+ * The time each element is to go to once it has read the metadata, with the address it is for:
+ * WebKit drops a time set before the metadata of the recording is read.
+ */
 const pendingTimes = new WeakMap<
   HTMLMediaElement,
   { readonly src: string; readonly seconds: number }
 >()
 
-/**
- * Sets the time of the element, or holds it until the element has read the metadata of the
- * recording: WebKit drops a time set before that.
- */
 function setTime(audio: HTMLMediaElement, seconds: number): void {
   if (audio.readyState >= HAVE_METADATA) {
     pendingTimes.delete(audio)
