@@ -25,6 +25,7 @@ const createStatus = (patch: Partial<GetStatusResponse> = {}): GetStatusResponse
   isReachable: true,
   items: [],
   subscriptionChanges: 0,
+  catalogChanges: 0,
   ...patch,
 })
 

@@ -12,6 +12,7 @@ describe('the settings views of the sync plugin', () => {
           isReachable: true,
           items: [],
           subscriptionChanges: 0,
+          catalogChanges: 0,
         }),
       ),
     )

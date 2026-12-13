@@ -7,21 +7,58 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-func TestSubscriptionHints_CountsTheHintsThatTheSubscriptionChanged(t *testing.T) {
+func TestSubscriptionHints_CountsTheHintsThatTheSubscriptionOrTheStoredBytesChanged(t *testing.T) {
 	t.Parallel()
 	snapshot := NewSnapshot((&snapshotClock{now: time.Date(2026, time.December, 10, 12, 0, 0, 0, time.UTC)}).Now)
 	hints := NewSubscriptionHints(snapshot)
 	hints.OpenStream()
 
-	hints.ApplyAccount(ports.AccountHint{ChainLength: 2, IsUsageChanged: true})
+	hints.ApplyAccount(ports.AccountHint{ChainLength: 2, CatalogVersion: 3})
 	if got := hints.CountSubscriptionChanges(); got != 0 {
-		t.Fatalf("changes after a hint of the chain and the usage = %d, want 0", got)
+		t.Fatalf("changes after a hint of the chain and the catalog = %d, want 0", got)
 	}
 	hints.ApplyAccount(ports.AccountHint{IsEntitlementChanged: true})
+	hints.ApplyAccount(ports.AccountHint{IsUsageChanged: true})
 	hints.CloseStream()
 	hints.ApplyAccount(ports.AccountHint{IsEntitlementChanged: true})
 
-	if got := hints.CountSubscriptionChanges(); got != 2 {
-		t.Errorf("changes after two hints of the subscription = %d, want 2", got)
+	if got := hints.CountSubscriptionChanges(); got != 3 {
+		t.Errorf("changes after two hints of the subscription and one of the stored bytes = %d, want 3", got)
+	}
+}
+
+func TestSubscriptionHints_CountsAHintOfALaterCatalogOnceInAStream(t *testing.T) {
+	t.Parallel()
+	snapshot := NewSnapshot((&snapshotClock{now: time.Date(2026, time.December, 10, 12, 0, 0, 0, time.UTC)}).Now)
+	hints := NewSubscriptionHints(snapshot)
+	hints.OpenStream()
+
+	hints.ApplyAccount(ports.AccountHint{CatalogVersion: 4})
+	hints.ApplyAccount(ports.AccountHint{CatalogVersion: 4, ChainLength: 1})
+	hints.ApplyAccount(ports.AccountHint{IsUsageChanged: true})
+	if got := hints.CountCatalogChanges(); got != 1 {
+		t.Fatalf("catalog changes after the same version hinted again = %d, want 1", got)
+	}
+
+	hints.ApplyAccount(ports.AccountHint{CatalogVersion: 5})
+
+	if got := hints.CountCatalogChanges(); got != 2 {
+		t.Errorf("catalog changes after a later version = %d, want 2", got)
+	}
+}
+
+func TestSubscriptionHints_CountsTheFirstCatalogOfAStreamThatOpensAgain(t *testing.T) {
+	t.Parallel()
+	snapshot := NewSnapshot((&snapshotClock{now: time.Date(2026, time.December, 10, 12, 0, 0, 0, time.UTC)}).Now)
+	hints := NewSubscriptionHints(snapshot)
+	hints.OpenStream()
+	hints.ApplyAccount(ports.AccountHint{CatalogVersion: 7})
+
+	hints.CloseStream()
+	hints.OpenStream()
+	hints.ApplyAccount(ports.AccountHint{CatalogVersion: 2})
+
+	if got := hints.CountCatalogChanges(); got != 2 {
+		t.Errorf("catalog changes over a stream that opens again = %d, want 2", got)
 	}
 }

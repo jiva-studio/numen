@@ -34,8 +34,7 @@ export interface UseSubscriptionOptions {
 /**
  * The subscription card: the account as the server tells it, the plans it offers, the purchase, the renewal and what the card says.
  * With account data it also holds the deletion of the cloud data; once this device deleted it the server stops
- * answering the subscription, so the card stops asking. While a change of the plan is awaited, it reads the subscription
- * at once when the status of the window tells that the subscription changed. hasIdentity is whether this device has an identity as the status
+ * answering the subscription, so the card stops asking. It reads again on subscriptionChanges. hasIdentity is whether this device has an identity as the status
  * of the sync last said, undefined before its first answer: the identity is deleted and made outside the card, so the
  * card follows it, drops the account of a deleted identity at once and reads the account again.
  */
@@ -86,10 +85,16 @@ export function useSubscription(options: UseSubscriptionOptions) {
 
   watch(
     computed(() => getSubscriptionChanges(options.syncStatus)),
-    () => {
-      if (session.isChanging.value) run(session.actions.readIfReachable)
+    (_changes, before) => {
+      if (session.isChanging.value || (before !== undefined && isFollowing())) {
+        run(session.actions.readIfReachable)
+      }
     },
   )
+
+  function isFollowing(): boolean {
+    return !session.waiting.value && accountData?.state.isDeleted.value !== true
+  }
 
   return { session, payment, offers, renewal, summary, accountData, start, run }
 }

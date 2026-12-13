@@ -39,6 +39,7 @@ const createClient = (vaults: Vault[], differCount = 0): VaultsClient => ({
       isReachable: true,
       items: [],
       subscriptionChanges: 0,
+      catalogChanges: 0,
     }),
 })
 

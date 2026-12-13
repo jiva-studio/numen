@@ -3,5 +3,6 @@
   "isSyncChosen": true,
   "isReachable": true,
   "items": [{ "key": "conflicts", "text": "1 file changed on two computers" }],
-  "subscriptionChanges": 2
+  "subscriptionChanges": 2,
+  "catalogChanges": 1
 }

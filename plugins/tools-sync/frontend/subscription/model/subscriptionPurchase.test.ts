@@ -615,6 +615,7 @@ const createStatusChange = (subscriptionChanges: number): StatusChange => ({
     isReachable: true,
     items: [],
     subscriptionChanges,
+    catalogChanges: 0,
   },
   vaults: [],
 })
@@ -675,13 +676,26 @@ describe('useSubscription on a subscription change from the status stream', () =
     expect(subscription.offers.currentOffer.value?.id).toBe('pro')
   })
 
-  it('reads nothing when nothing is awaited', async () => {
-    const client = createClient([ACTIVE_ON_PLUS])
+  it('reads the subscription again when the account changed while nothing is awaited', async () => {
+    const client = createClient([ACTIVE_ON_PLUS, { ...ACTIVE_ON_PLUS, usedBytes: GIB }])
     const status = createStatus()
     const { subscription } = mountSubscription(client, createOpen(), { syncStatus: status })
     await subscription.session.actions.load()
 
     status.change.value = createStatusChange(1)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(client.getSubscription).toHaveBeenCalledTimes(2)
+    expect(subscription.session.account.usedBytes.value).toBe(GIB)
+  })
+
+  it('reads nothing when the first status arrives', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    const status = { ...createStatus(), change: shallowRef<StatusChange | undefined>(undefined) }
+    const { subscription } = mountSubscription(client, createOpen(), { syncStatus: status })
+    await subscription.session.actions.load()
+
+    status.change.value = createStatusChange(3)
     await vi.advanceTimersByTimeAsync(0)
 
     expect(client.getSubscription).toHaveBeenCalledOnce()

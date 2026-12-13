@@ -22,6 +22,7 @@ export const createStatusSource = (
       isReachable: true,
       items: [],
       subscriptionChanges: 0,
+      catalogChanges: 0,
     },
     vaults,
   }),

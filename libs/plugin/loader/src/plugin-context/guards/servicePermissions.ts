@@ -259,6 +259,7 @@ export const SERVICE_RULES: RulesOf<GuardedParts> = {
       getState: requirePermissions(READ),
       watch: requirePermissions(READ),
       switchTo: requirePermissionsAsync(MANAGE),
+      refreshCloud: requirePermissionsAsync(READ),
     },
   },
   ui: {

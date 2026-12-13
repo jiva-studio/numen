@@ -120,6 +120,7 @@ describe('SyncIndicator while the window shows a vault that does not sync', () =
           isReachable: true,
           items: [],
           subscriptionChanges: 0,
+          catalogChanges: 0,
         },
         vaults,
       }),
