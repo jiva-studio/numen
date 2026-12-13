@@ -19,6 +19,11 @@ export class TaskList {
     return list
   }
 
+  /** Whether the person can open the list: an open dialog makes the title bar inert. */
+  async canOpen(): Promise<boolean> {
+    return this.page.locator(TASK_TRIGGER).evaluate((trigger) => trigger.closest('[inert]') === null)
+  }
+
   /** The rows with the text. The list closes when the focus leaves it, so every look opens it again. */
   async find(text: string, isFailed: boolean): Promise<Locator> {
     const rows = (await this.open()).locator(isFailed ? FAILED_TASK : TASK)

@@ -66,7 +66,7 @@ export class NoticeDriver {
     const words = new RegExp(escapePattern(text), 'i')
     const tasks = new TaskList(scenario.page)
     await expect
-      .poll(async () => (await scenario.page.getByText(words).first().isVisible()) || (await tasks.count(text, true)) > 0, {
+      .poll(async () => (await scenario.page.getByText(words).first().isVisible()) || ((await tasks.canOpen()) && (await tasks.count(text, true)) > 0), {
         message: `${teller} is told "${text}"`,
         timeout: TOLD_LIMIT_MS,
       })
