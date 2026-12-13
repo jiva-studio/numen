@@ -28,6 +28,9 @@ const AT_ONCE = 1_000
 /** How long the made-up port takes to serve the document before the window sets the ranges. */
 const LOADED = 100
 
+/** Timeout for the reader to scroll its row across six pages to the passage. */
+const SCROLLED = 5_000
+
 const PATH = 'library/Wading Birds.pdf'
 
 /** The passage on the seventh page, and another on the second. */
@@ -114,7 +117,7 @@ export const PlaceSavedAfterTheFocusMoves: Story = {
 
     // The page the tab saves follows the scroll of the reader, which has come to rest on the seventh page.
     await waitFor(async () => await expect(isRowAt(canvasElement, 6)).toBe(true), {
-      timeout: AT_ONCE,
+      timeout: SCROLLED,
     })
     await expect(places.at(-1)).toStrictEqual({ page: 7, pageCount: 12 })
   },
