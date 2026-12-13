@@ -8,10 +8,12 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-// Round lists the vaults and runs one pass over a vault at a time, reporting health warnings and rate-limit waits.
+// Round lists the vaults, runs one pass over a vault at a time and reads the subscription once per round over every
+// vault, reporting health warnings and rate-limit waits.
 type Round interface {
 	ListVaults(ctx context.Context) ([]domain.Vault, bool, error)
-	PassVault(ctx context.Context, vault domain.Vault, isSending bool) (ports.PassOutcome, error)
+	PassVault(ctx context.Context, vault domain.Vault, isSending, isReading bool) (ports.PassOutcome, error)
+	ReadSubscription(ctx context.Context) (ports.PassOutcome, error)
 	RaiseVaultLimited(ctx context.Context, limited ports.LimitedPass, wait time.Duration) error
 	ClearRefused(ctx context.Context) error
 }
@@ -295,7 +297,7 @@ func dispatchAllVaults(ctx context.Context, u *RunSync, plan schedule, passes *a
 	}
 	round := passes.all
 	if round == nil {
-		round = &allRound{remaining: map[domain.VaultID]struct{}{}, isFailed: false, isRefused: false}
+		round = &allRound{remaining: map[domain.VaultID]struct{}{}, isFailed: false, isRefused: false, isConnected: false}
 	}
 	for _, vault := range vaults {
 		if _, isRunning := passes.running[vault.ID]; isRunning {
@@ -356,7 +358,7 @@ func dispatchNamedVaults(ctx context.Context, u *RunSync, plan schedule, passes 
 func startVaultPass(ctx context.Context, u *RunSync, passes *activePasses, vault domain.Vault, isSending, isAll bool) {
 	passes.running[vault.ID] = struct{}{}
 	go func() {
-		outcome, err := u.deps.Round.PassVault(ctx, vault, isSending)
+		outcome, err := u.deps.Round.PassVault(ctx, vault, isSending, !isAll)
 		passes.done <- passResult{vault: vault, outcome: outcome, isSending: isSending, isAll: isAll, err: err}
 	}()
 }
@@ -439,6 +441,7 @@ func updateAllRound(ctx context.Context, u *RunSync, plan schedule, passes *acti
 	delete(passes.all.remaining, d.vault.ID)
 	passes.all.isFailed = passes.all.isFailed || d.outcome.IsFailed
 	passes.all.isRefused = passes.all.isRefused || d.outcome.IsRefused
+	passes.all.isConnected = passes.all.isConnected || d.outcome.IsConnected
 	if len(passes.all.remaining) > 0 {
 		return plan, nil
 	}
@@ -447,7 +450,27 @@ func updateAllRound(ctx context.Context, u *RunSync, plan schedule, passes *acti
 	if completed.isFailed {
 		return plan, nil
 	}
+	if completed.isConnected {
+		read, isFailed, err := readSubscription(ctx, u, plan)
+		if err != nil || isFailed {
+			return read, err
+		}
+		plan = read
+	}
 	return finishAllSuccess(ctx, u, plan, passes, completed.isRefused)
+}
+
+func readSubscription(ctx context.Context, u *RunSync, plan schedule) (schedule, bool, error) {
+	outcome, err := u.deps.Round.ReadSubscription(ctx)
+	if err != nil || !outcome.IsFailed {
+		return plan, false, err
+	}
+	plan = u.reschedule(plan, true, outcome.RetryAfter)
+	if outcome.Limited != nil {
+		wait := u.getDueTime(plan).Sub(u.deps.Clock.Now())
+		return plan, true, u.deps.Round.RaiseVaultLimited(ctx, *outcome.Limited, wait)
+	}
+	return plan, true, nil
 }
 
 func finishAllSuccess(ctx context.Context, u *RunSync, plan schedule, passes *activePasses, isRefused bool) (schedule, error) {

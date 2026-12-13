@@ -1215,3 +1215,35 @@ func TestRunSyncCountsOneFailurePerFailedAllVaultRound(t *testing.T) {
 		t.Errorf("failures after 3 vaults failed in one round = %d, want 1", plan.failures)
 	}
 }
+
+func TestRunSync_ReadsTheSubscriptionOnceForARoundOverEveryVault(t *testing.T) {
+	f := newRunFixture()
+	f.addVault("Notes", 0)
+	f.addVault("Journal", 0)
+
+	if _, err := f.runRound(t.Context(), schedule{}, newTimerWake()); err != nil {
+		t.Fatal(err)
+	}
+
+	if f.warn.Calls != 1 {
+		t.Errorf("subscription reads = %d, want 1 for the round over both vaults", f.warn.Calls)
+	}
+}
+
+func TestRunSync_BacksOffWhenTheSubscriptionReadAfterARoundFails(t *testing.T) {
+	f := newRunFixture()
+	f.addVault("Notes", 0)
+	f.warn.Err = errors.New("read the subscription: the server failed")
+
+	plan, err := f.runRound(t.Context(), schedule{}, newTimerWake())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if plan.failures != 1 {
+		t.Errorf("failures = %d, want 1 after the failed read", plan.failures)
+	}
+	if f.warn.Calls != 1 {
+		t.Errorf("subscription reads = %d, want 1", f.warn.Calls)
+	}
+}

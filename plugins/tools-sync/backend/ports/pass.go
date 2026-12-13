@@ -72,10 +72,12 @@ type LimitedPass struct {
 }
 
 // PassOutcome is what one pass over one vault found: whether it failed, whether the server refused its writes,
-// the wait the server named when it limited calls, and the pass the server limited.
+// whether it succeeded over a connected vault, the wait the server named when it limited calls, and the pass the server
+// limited.
 type PassOutcome struct {
-	IsFailed   bool
-	IsRefused  bool
-	RetryAfter time.Duration
-	Limited    *LimitedPass
+	IsFailed    bool
+	IsRefused   bool
+	IsConnected bool
+	RetryAfter  time.Duration
+	Limited     *LimitedPass
 }

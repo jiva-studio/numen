@@ -33,11 +33,13 @@ type passResult struct {
 	err       error
 }
 
-// allRound tracks the vaults launched for one pass-all round so the loop clears refusal state when all succeed.
+// allRound tracks the vaults launched for one pass-all round so the loop clears refusal state when all succeed and
+// reads the subscription once when a pass reached a connected vault.
 type allRound struct {
-	remaining map[domain.VaultID]struct{}
-	isFailed  bool
-	isRefused bool
+	remaining   map[domain.VaultID]struct{}
+	isFailed    bool
+	isRefused   bool
+	isConnected bool
 }
 
 // pendingVault records a vault woken while its pass was running, whether an account wake forces sending, and any hinted seq.
