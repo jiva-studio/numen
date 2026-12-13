@@ -85,23 +85,23 @@ func assertLockHeld(t *testing.T, disk *diskVaults, client hostendpoint.HostVaul
 	if vaultID != "" {
 		req.Header().Set("Numen-Vault", vaultID)
 	}
-	answered := make(chan string, 1)
+	response := make(chan string, 1)
 	go func() {
 		res, err := client.LockVault(ctx, req)
 		if err != nil {
-			answered <- ""
+			response <- ""
 			return
 		}
-		answered <- res.Msg.GetLock()
+		response <- res.Msg.GetLock()
 	}()
 	testsupport.WaitFor(t, func() bool { return disk.getWaitingCount() == 1 })
 	select {
-	case lock := <-answered:
-		t.Fatalf("the request for vault %q was answered with lock %q while another plugin holds it", vaultID, lock)
+	case lock := <-response:
+		t.Fatalf("the request for vault %q got lock %q while another plugin holds it", vaultID, lock)
 	case <-time.After(50 * time.Millisecond):
 	}
 	cancel()
-	if lock := <-answered; lock != "" {
+	if lock := <-response; lock != "" {
 		t.Fatalf("acquired lock %q on vault %q while another plugin holds it", lock, vaultID)
 	}
 	// A probe the host still waits on would take the hold the other plugin releases next.
