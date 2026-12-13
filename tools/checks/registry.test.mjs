@@ -61,7 +61,7 @@ describe("the registry", () => {
     const folders = [];
     const goDir = path.join(CHECKS_DIR, "structure/go");
     for (const one of fs.readdirSync(goDir, { withFileTypes: true })) if (one.isDirectory() && one.name !== "load" && one.name !== "workspace") folders.push(`structure/go/${one.name}`);
-    for (const area of ["structure/ts", "docs", "style"]) {
+    for (const area of ["structure/ts", "docs", "style", "test"]) {
       for (const one of fs.readdirSync(path.join(CHECKS_DIR, area), { withFileTypes: true })) {
         if (one.isDirectory() && fs.existsSync(path.join(CHECKS_DIR, area, one.name, "check.mjs"))) folders.push(`${area}/${one.name}`);
       }
