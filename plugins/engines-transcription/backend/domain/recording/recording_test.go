@@ -1,6 +1,9 @@
 package recording
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestIsRecordingReadsTheExtensionInAnyCase(t *testing.T) {
 	for file, want := range map[string]bool{
@@ -33,5 +36,18 @@ func TestIsRecordingRefusesFormatsTheDecoderDoesNotRead(t *testing.T) {
 		if IsRecording(file) {
 			t.Errorf("IsRecording(%q) = true, want false", file)
 		}
+	}
+}
+
+func TestJoinFormatNamesNamesEveryFormatInOnePhrase(t *testing.T) {
+	if got, want := JoinFormatNames(), "WAV, MP3, FLAC or M4A"; got != want {
+		t.Errorf("JoinFormatNames() = %q, want %q", got, want)
+	}
+}
+
+func TestListContentTypesGivesTheTypeOfEachFormat(t *testing.T) {
+	want := []string{"audio/vnd.wave", "audio/mpeg", "audio/flac", "audio/mp4"}
+	if got := ListContentTypes(); !slices.Equal(got, want) {
+		t.Errorf("ListContentTypes() = %v, want %v", got, want)
 	}
 }

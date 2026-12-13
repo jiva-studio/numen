@@ -7,7 +7,7 @@
   "plugins": [
     {
       "id": "md.numen.engines.transcription",
-      "name": "Audio/Video Transcription",
+      "name": "Audio Transcription",
       "version": "2026.11.23",
       "description": "Transcribes audio and video files on this computer",
       "category": "engines",

@@ -402,7 +402,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 - Is: The written words of a recording, with times. The current line follows the audio.
 - States: "No transcript yet."; "Transcribing…".
 - Actions: `transcript.create` "Transcribe recording" (button "Transcribe"); "Proofread"; `transcript.delete` "Delete transcript"; "Follow".
-- Texts: "Transcript" (plugins/views-media-viewer/frontend/words.ts); plugin "Audio/Video Transcription" (plugins/engines-transcription/manifest.json).
+- Texts: "Transcript" (plugins/views-media-viewer/frontend/words.ts); plugin "Audio Transcription" (plugins/engines-transcription/manifest.json).
 - Not: not "subtitles"; the agent chat key `noTranscript` means "No messages yet".
 
 ### text version
