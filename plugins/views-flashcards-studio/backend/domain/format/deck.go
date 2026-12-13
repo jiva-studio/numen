@@ -232,7 +232,6 @@ func isParagraphEnd(body []byte, pos, to int) bool {
 		return true
 	}
 	end := to
-	// gomutants:disable-next-line INTEGER_DECREMENT reason="bytes.IndexByte returns -1 when not found and >= 0 when found."
 	if i := bytes.IndexByte(body[pos:to], '\n'); i >= 0 {
 		end = pos + i
 	}

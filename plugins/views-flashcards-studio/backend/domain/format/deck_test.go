@@ -290,6 +290,15 @@ func TestACardNamesNoCardModel(t *testing.T) {
 	}
 }
 
+func TestALinkWithProseUnderItAtTheEndOfTheFileNamesNoCardModel(t *testing.T) {
+	deck := format.ReadDeck(note(t, "---\ntype: deck\n---\n\n## Llama\n\n[[Animal]]\nand a second line"))
+
+	if got := deck.Cards[0].CardModelLink; got != "" {
+		t.Errorf("card model = %q, want none", got)
+	}
+	getProblem(t, deck.Problems, format.FaultNoCardModel)
+}
+
 func TestALoneWikilinkIsTheCardModelAndTheRestIsLead(t *testing.T) {
 	deck := format.ReadDeck(note(t, `---
 type: deck

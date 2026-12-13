@@ -133,7 +133,7 @@ func encodeScalarLike(value string, style yaml.Style) (string, error) {
 	content := strings.TrimRight(out.String(), "\n")
 
 	var parsed string
-	// gomutants:disable-next-line INVERT_LOGICAL reason="yaml.Encoder output for a scalar node is always valid YAML so err is always nil"
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="a failed Unmarshal leaves parsed empty, and an empty value always encodes to YAML that reads back, so err != nil implies parsed != value"
 	if err := yaml.Unmarshal([]byte(content), &parsed); err != nil || parsed != value {
 		return encodeScalar(value)
 	}

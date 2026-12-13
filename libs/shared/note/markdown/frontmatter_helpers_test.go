@@ -297,6 +297,12 @@ func TestLinkblockHelpersAndBoundaries(t *testing.T) {
 	if got := keepLinkNotation("a]]", "B"); got != "B" {
 		t.Fatalf("keepLinkNotation(a]]) = %q, want B", got)
 	}
+	if got := keepLinkNotation("Old]]", "B"); got != "B" {
+		t.Fatalf("keepLinkNotation(Old]]) = %q, want B", got)
+	}
+	if got := keepLinkNotation("[[Old", "B"); got != "B" {
+		t.Fatalf("keepLinkNotation([[Old) = %q, want B", got)
+	}
 	if got := keepLinkNotation("[[]]", "B"); got != "[[B]]" {
 		t.Fatalf("keepLinkNotation([[]]) = %q, want [[B]]", got)
 	}
@@ -399,6 +405,9 @@ func TestScalarHelpersAndBoundaries(t *testing.T) {
 	}
 	if got, err := encodeScalarLike("true", yaml.TaggedStyle); err != nil || got != "true" {
 		t.Fatalf("scalarLike(true, TaggedStyle) = (%q, %v), want true", got, err)
+	}
+	if got, err := encodeScalarLike("null", yaml.TaggedStyle); err != nil || got != `"null"` {
+		t.Fatalf("scalarLike(null, TaggedStyle) = (%q, %v), want \"null\"", got, err)
 	}
 	if got, err := encodeScalarLike("a\r\nb", yaml.SingleQuotedStyle); err != nil || got != `"a\r\nb"` {
 		t.Fatalf("scalarLike(CRLF, SingleQuotedStyle) = (%q, %v), want \"a\\r\\nb\"", got, err)
