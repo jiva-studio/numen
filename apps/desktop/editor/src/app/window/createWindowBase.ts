@@ -20,7 +20,7 @@ import type { WindowApi } from './createWindowApi'
 import { createWindowTabParts } from './createWindowTabParts'
 
 /** What the base of the window is made over. */
-export interface WindowBaseDeps {
+interface WindowBaseDeps {
   readonly api: WindowApi
   readonly foundation: ReturnType<typeof createWindowFoundation>
   readonly picker: PickerSession
