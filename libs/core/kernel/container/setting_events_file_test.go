@@ -33,7 +33,6 @@ func TestSeveralWritesOfTheFileInQuickSuccessionArriveAsOneBatch(t *testing.T) {
 		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(10 * time.Millisecond)
 	}
 
 	expectChange(t, reader.await(t), []string{"app", "appearance", "textScale"}, `1.3`)
