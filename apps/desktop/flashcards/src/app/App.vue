@@ -21,8 +21,8 @@ const props = defineProps<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const { tabs, vaults, plugins, mountView, appearance } = props.parts
-const { titleBar: titleBarView, styles } = props.parts.views
+const { tabs, vaults, plugins, appearance } = props.parts
+const { titleBar: titleBarView, styles, mountView } = props.parts.views
 const { front, tab, openTab } = tabs
 
 /** Dialogs cover the area below the title bar, not the bar. */

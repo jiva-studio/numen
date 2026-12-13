@@ -24,7 +24,6 @@ export type { Transport }
 export const createWindowClients = (transport: Transport) => ({
   notes: createNoteRpc(transport),
   connectionCalls: createConnectionCallClient(createConnectionCallRpc(transport)),
-  logs: createLogClient(createLogRpc(transport)),
   pluginService: createPluginRpc(createCallerTransport('plugins', transport)),
   settingsService: createSettingsRpc(createCallerTransport('settings', transport)),
   themes: createThemeClient(createThemeRpc(transport)),
@@ -33,3 +32,6 @@ export const createWindowClients = (transport: Transport) => ({
 })
 
 export type WindowClients = ReturnType<typeof createWindowClients>
+
+/** The log of the application, which the window records the errors nothing handles in. */
+export const createLogs = (transport: Transport) => createLogClient(createLogRpc(transport))

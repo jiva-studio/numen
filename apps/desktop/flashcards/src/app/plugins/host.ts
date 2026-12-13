@@ -124,16 +124,18 @@ export function createShellHost(deps: ShellHostDeps) {
       getSetting: settings.getSetting,
       watchSetting: settings.watchSetting,
     },
-    styles: pluginHost.slotViews.styles,
-    /** The view a plugin draws in the title bar, or null while none does. */
-    titleBarView: pluginHost.slotViews.getSlotView(SLOT.titleBar),
-    /** A view a plugin declares, drawn into an element of the window itself. */
-    mountView: (capability: string, element: HTMLElement, viewContext: object) =>
-      views.mountView(
-        capability,
-        element,
-        viewContext,
-        requireMountAccess(capability, { pluginId: TARGET }),
-      ),
+    views: {
+      styles: pluginHost.slotViews.styles,
+      /** The view a plugin draws in the title bar, or null while none does. */
+      titleBar: pluginHost.slotViews.getSlotView(SLOT.titleBar),
+      /** A view a plugin declares, drawn into an element of the window itself. */
+      mountView: (capability: string, element: HTMLElement, viewContext: object) =>
+        views.mountView(
+          capability,
+          element,
+          viewContext,
+          requireMountAccess(capability, { pluginId: TARGET }),
+        ),
+    },
   }
 }

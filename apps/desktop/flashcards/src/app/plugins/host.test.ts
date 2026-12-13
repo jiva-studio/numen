@@ -191,7 +191,7 @@ describe('createShellHost', () => {
   })
 
   it('exposes the view a plugin places in the titleBar slot', () => {
-    const { host, titleBarView } = createShellHost()
+    const { host, views } = createShellHost()
     const manifest = {
       id: 'org.example.ledger',
       name: 'Ledger bar',
@@ -201,7 +201,7 @@ describe('createShellHost', () => {
     const context = host.createContext('org.example.ledger', manifest)
     context.plugin.register.addSlotView({ id: 'bar', component: {} })
 
-    expect(titleBarView.value?.pluginId).toBe('org.example.ledger')
+    expect(views.titleBar.value?.pluginId).toBe('org.example.ledger')
   })
 
   it('provides no-op capabilities and opens external web URLs', async () => {
@@ -360,7 +360,7 @@ describe('the tab of the window', () => {
   })
 
   it("draws a view a plugin declares into the window's own element", () => {
-    const { host, mountView } = createShellHost()
+    const { host, views } = createShellHost()
     host
       .createContext(
         'md.numen.views.flashcards.studio',
@@ -375,12 +375,12 @@ describe('the tab of the window', () => {
       })
     const row = document.createElement('span')
 
-    const view = mountView(VAULT_SUMMARY, row, { vault: 'roots' })
+    const view = views.mountView(VAULT_SUMMARY, row, { vault: 'roots' })
     expect(row.textContent).toBe('roots')
 
     view.dispose()
     expect(row.textContent).toBe('')
-    expect(() => mountView('note-editor', row, {})).toThrowError(TARGET)
+    expect(() => views.mountView('note-editor', row, {})).toThrowError(TARGET)
   })
 })
 
