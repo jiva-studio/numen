@@ -3,13 +3,12 @@
  * settings of the window and the commands of the features, over the foundation.
  */
 import { createTabNavigation, measureTabs } from '@/entities/tab'
-import { createCommandNotes, type PickerSession } from '@/features/command-palette'
+import type { PickerSession } from '@/features/command-palette'
 import { createTargetResolver } from '@/features/command-target'
 import { createNoteNavigator } from '@/features/note-commands'
 import type { CommandItemLists } from '@/features/plugin-commands'
 import { createWindowSettings } from '@/features/settings-commands'
 import { createTabCommandsDeps } from '@/features/tab-commands'
-import type { Notes } from '@/shared/model/command'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import { WORDS as words } from '@/shared/ui/words'
 import { collectFeatureCommands } from './createFeatureCommands'
@@ -33,7 +32,6 @@ interface BaseCommandsParts {
   readonly tabs: ReturnType<typeof createTabsPart>
   readonly vault: ReturnType<typeof createVaultServices>
   readonly tabParts: ReturnType<typeof createWindowTabParts>
-  readonly notes: Notes
   readonly navigator: ReturnType<typeof createNoteNavigator>
   readonly picker: PickerSession
   readonly itemLists: CommandItemLists
@@ -41,8 +39,8 @@ interface BaseCommandsParts {
 }
 
 function collectBaseCommands(parts: BaseCommandsParts) {
-  const { api, tabs, vault, tabParts, notes, picker, writeMessage } = parts
-  const { editing, vaults } = vault
+  const { api, tabs, vault, tabParts, picker, writeMessage } = parts
+  const { editing, notes, vaults } = vault
   return collectFeatureCommands(
     {
       notes: {
@@ -94,8 +92,7 @@ export function createWindowBase(deps: WindowBaseDeps) {
   const { windowTabs, tabOpeners } = tabs
   const navigation = createTabNavigation({ tabOpeners, windowTabs, tabSync: tabs.tabSync })
   const vault = createVaultServices({ api, log, windowTabs, tabOpeners, navigation })
-  const { editing, window, vaults } = vault
-  const notes = createCommandNotes(editing.reached, windowTabs)
+  const { editing, notes, window, vaults } = vault
   const navigator = createNoteNavigator({
     navigation,
     opening: window.opening,
@@ -115,7 +112,6 @@ export function createWindowBase(deps: WindowBaseDeps) {
     tabs,
     vault,
     tabParts,
-    notes,
     navigator,
     picker: deps.picker,
     itemLists: deps.itemLists,

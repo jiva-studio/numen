@@ -1,12 +1,12 @@
 /**
- * The parts that read the vault: the note editors, the window streams, the vaults, and the renames
- * and changes of the vault the streams report.
+ * The parts that read the vault: the note editors, the notes the commands reach, the window
+ * streams, the vaults, and the renames and changes of the vault the streams report.
  */
 import type { VaultChangeEvent } from '@numen/plugin-loader'
 import type { createTabNavigation, FileOpeners, WindowTabs } from '@/entities/tab'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { useCloudVaults, useVaults, watchCloudVaults } from '@/entities/vault'
-import { createNotes } from '@/features/command-palette'
+import { createCommandNotes, createNotes } from '@/features/command-palette'
 import { createNoteEditors } from '@/features/file-conflict'
 import { createFocusHandlers } from '@/features/focus-requests'
 import { createVaultChangeHandlers } from '@/features/vault-changes'
@@ -69,5 +69,12 @@ export function createVaultServices(deps: VaultServicesDeps) {
       ...createFocusHandlers({ navigation, tabOpeners, windowTabs, writeMessage }),
     },
   )
-  return { editing, window, vaults, renames: renameEmitter, vaultChanges }
+  return {
+    editing,
+    notes: createCommandNotes(editing.reached, windowTabs),
+    window,
+    vaults,
+    renames: renameEmitter,
+    vaultChanges,
+  }
 }
