@@ -254,7 +254,6 @@ type going struct {
 	order        *order
 	cfg          testInstallation
 	index        *index.DB
-	// closesServed receives once the window has served a stream of WatchWindowClose to its end.
 	closesServed <-chan struct{}
 }
 
@@ -442,9 +441,8 @@ func (w records) Write(
 	return contentVal, err
 }
 
-// tellWindowClosesServed passes the requests on to next and tells served once a stream of WatchWindowClose has been
-// served to its end, when the window has done what it does with a page that went.
 func tellWindowClosesServed(next http.Handler, served chan<- struct{}) http.Handler {
+	// A stream of WatchWindowClose served to its end is the window done with a page that went.
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		next.ServeHTTP(w, r)
 		if r.URL.Path == numenv1connect.WindowServiceWatchWindowCloseProcedure {

@@ -9,7 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/themefiles"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/watchhub"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/watchhub/watchhubtest"
 )
 
 // waited is how long a test gives the operating system to report a change. It
@@ -46,7 +46,7 @@ func startWatch(t *testing.T, catalog themefiles.Files, hub *watchhub.Hub, hold 
 	if err != nil {
 		t.Fatal(err)
 	}
-	testsupport.WaitForWatch(t, hub, catalog.Dir(), false)
+	watchhubtest.WaitForWatch(t, hub, catalog.Dir(), false)
 	return changed
 }
 

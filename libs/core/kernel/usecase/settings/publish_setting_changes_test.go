@@ -149,10 +149,9 @@ func waitForTheme(t *testing.T, changes <-chan []settingsdomain.Setting, want st
 	}
 }
 
-// waitForWaitingRefresh returns once a goroutine waits in Refresh for the lock a subscription holds. A wait on a lock
-// marks nothing a test can receive, so the stacks of the goroutines are read.
 func waitForWaitingRefresh(t *testing.T) {
 	t.Helper()
+	// A wait on a lock marks nothing a test can receive, so the stacks of the goroutines are read.
 	deadline := time.After(5 * time.Second)
 	ticker := time.NewTicker(time.Millisecond)
 	defer ticker.Stop()
@@ -168,7 +167,7 @@ func waitForWaitingRefresh(t *testing.T) {
 func isRefreshWaiting() bool {
 	stacks := make([]byte, 1<<20)
 	stacks = stacks[:runtime.Stack(stacks, true)]
-	for _, one := range strings.Split(string(stacks), "\n\n") {
+	for one := range strings.SplitSeq(string(stacks), "\n\n") {
 		if strings.Contains(one, "(*PublishSettingChanges).Refresh") && strings.Contains(one, "Mutex).lockSlow") {
 			return true
 		}

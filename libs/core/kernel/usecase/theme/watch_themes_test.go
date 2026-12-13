@@ -9,6 +9,7 @@ import (
 
 	themedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/themefiles"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/watchhub/watchhubtest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	themeusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/theme"
 )
@@ -35,7 +36,7 @@ func startWatch(t *testing.T, desk *themesDesk) *reported {
 	// The watch lists the plugin themes once it has placed the watch of the folder and subscribed to the plugin host.
 	testsupport.WaitFor(t, func() bool { return desk.plugins.countLists() > listed })
 	if desk.files.Dir() != "" {
-		testsupport.WaitForWatch(t, desk.hub, desk.files.Dir(), false)
+		watchhubtest.WaitForWatch(t, desk.hub, desk.files.Dir(), false)
 	}
 	return watching
 }

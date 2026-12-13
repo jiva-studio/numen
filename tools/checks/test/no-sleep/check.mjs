@@ -4,7 +4,7 @@
 // Go (`_test.go`): `time.Sleep` and a bare `<-time.After(...)` statement, except inside the function given
 // to `synctest.Test` or `synctest.Run` of `testing/synctest`, where time is the bubble's fake clock.
 // `time.After` as the failure timeout of a `select` passes.
-// TypeScript and JavaScript tests, stories and end-to-end specs: `waitForTimeout` with a delay other than 0,
+// TypeScript and JavaScript tests, stories and end-to-end tests: `waitForTimeout` with a delay other than 0,
 // and a `setTimeout` with a delay other than 0 that settles the `new Promise` it is in. A file whose top-level
 // `beforeEach` calls `vi.useFakeTimers()` runs on a fake clock, and its `setTimeout` passes.
 //
@@ -18,7 +18,7 @@ import ts from 'typescript'
 
 const GO_TEST = /_test\.go$/
 const SCRIPT_TEST = /\.(test|spec|stories)\.(ts|tsx|mts|js|mjs)$/
-const E2E_SCRIPT = /^tests\/e2e\/.*\.(ts|mts|js|mjs)$/
+const E2E_SCRIPT = /^tests\/e2e\/[^/]+\/tests\/.*\.(ts|mts|js|mjs)$/
 
 const GO_TOKENS = /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|`[^`]*(?:`|$)|"(?:\\.|[^"\\\n])*(?:"|$)|'(?:\\.|[^'\\\n])*(?:'|$)/g
 

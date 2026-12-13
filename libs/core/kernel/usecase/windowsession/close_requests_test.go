@@ -5,6 +5,7 @@ import (
 	"errors"
 	"runtime"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -26,70 +27,74 @@ func receiveFlush(t *testing.T, result <-chan bool) bool {
 	}
 }
 
-func waitForJoin() { <-time.After(50 * time.Millisecond) }
-
 func TestCloseRequestsDuringACloseFlushShareItsResult(t *testing.T) {
-	w := newTestWindow(t, nil)
-	w.open(t, garden())
-	w.pages.isAsking = true
-	w.pages.holdNextFlush()
+	synctest.Test(t, func(t *testing.T) {
+		w := newTestWindow(t, nil)
+		w.open(t, garden())
+		w.pages.isAsking = true
+		w.pages.holdNextFlush()
 
-	first := startFlush(t, w.useCases.Closing.Flush.Execute)
-	w.pages.waitUntilHeld(t)
-	second := startFlush(t, w.useCases.Closing.Flush.Execute)
-	waitForJoin()
-	w.pages.release()
+		first := startFlush(t, w.useCases.Closing.Flush.Execute)
+		w.pages.waitUntilHeld(t)
+		second := startFlush(t, w.useCases.Closing.Flush.Execute)
+		synctest.Wait()
+		w.pages.release()
 
-	if receiveFlush(t, first) || receiveFlush(t, second) {
-		t.Error("a close request let the window go with a page awaiting an answer")
-	}
-	if count := w.pages.getFlushCount(); count != 1 {
-		t.Errorf("two close requests flushed the pages %d times, want 1", count)
-	}
+		if receiveFlush(t, first) || receiveFlush(t, second) {
+			t.Error("a close request let the window go with a page awaiting an answer")
+		}
+		if count := w.pages.getFlushCount(); count != 1 {
+			t.Errorf("two close requests flushed the pages %d times, want 1", count)
+		}
+	})
 }
 
 func TestAWindowCloseDuringAQuitSharesItsResult(t *testing.T) {
-	w := newTestWindow(t, nil)
-	w.open(t, garden())
-	w.pages.holdNextFlush()
+	synctest.Test(t, func(t *testing.T) {
+		w := newTestWindow(t, nil)
+		w.open(t, garden())
+		w.pages.holdNextFlush()
 
-	quit := startFlush(t, w.useCases.Closing.Flush.Execute)
-	w.pages.waitUntilHeld(t)
-	windowClose := startFlush(t, w.useCases.Closing.FlushKeepOpen.Execute)
-	waitForJoin()
-	w.pages.release()
+		quit := startFlush(t, w.useCases.Closing.Flush.Execute)
+		w.pages.waitUntilHeld(t)
+		windowClose := startFlush(t, w.useCases.Closing.FlushKeepOpen.Execute)
+		synctest.Wait()
+		w.pages.release()
 
-	if !receiveFlush(t, quit) || !receiveFlush(t, windowClose) {
-		t.Fatal("a close request with every page written kept the window")
-	}
-	if count := w.pages.getFlushCount(); count != 1 {
-		t.Errorf("the quit and the window close flushed the pages %d times, want 1", count)
-	}
-	if !w.useCases.Closing.Flush.IsClosed() {
-		t.Error("the window is not closed after the quit flushed it")
-	}
+		if !receiveFlush(t, quit) || !receiveFlush(t, windowClose) {
+			t.Fatal("a close request with every page written kept the window")
+		}
+		if count := w.pages.getFlushCount(); count != 1 {
+			t.Errorf("the quit and the window close flushed the pages %d times, want 1", count)
+		}
+		if !w.useCases.Closing.Flush.IsClosed() {
+			t.Error("the window is not closed after the quit flushed it")
+		}
+	})
 }
 
 func TestAQuitDuringAWindowCloseFlushesAgainAfterIt(t *testing.T) {
-	w := newTestWindow(t, nil)
-	w.open(t, garden())
-	w.pages.holdNextFlush()
+	synctest.Test(t, func(t *testing.T) {
+		w := newTestWindow(t, nil)
+		w.open(t, garden())
+		w.pages.holdNextFlush()
 
-	windowClose := startFlush(t, w.useCases.Closing.FlushKeepOpen.Execute)
-	w.pages.waitUntilHeld(t)
-	quit := startFlush(t, w.useCases.Closing.Flush.Execute)
-	waitForJoin()
-	w.pages.release()
+		windowClose := startFlush(t, w.useCases.Closing.FlushKeepOpen.Execute)
+		w.pages.waitUntilHeld(t)
+		quit := startFlush(t, w.useCases.Closing.Flush.Execute)
+		synctest.Wait()
+		w.pages.release()
 
-	if !receiveFlush(t, windowClose) || !receiveFlush(t, quit) {
-		t.Fatal("a close request with every page written kept the window")
-	}
-	if count := w.pages.getFlushCount(); count != 2 {
-		t.Errorf("the window close and the quit flushed the pages %d times, want 2", count)
-	}
-	if !w.useCases.Closing.Flush.IsClosed() {
-		t.Error("the window is not closed after the quit flushed it")
-	}
+		if !receiveFlush(t, windowClose) || !receiveFlush(t, quit) {
+			t.Fatal("a close request with every page written kept the window")
+		}
+		if count := w.pages.getFlushCount(); count != 2 {
+			t.Errorf("the window close and the quit flushed the pages %d times, want 2", count)
+		}
+		if !w.useCases.Closing.Flush.IsClosed() {
+			t.Error("the window is not closed after the quit flushed it")
+		}
+	})
 }
 
 func TestOnlyAQuitThatWritesEveryPageClosesTheWindow(t *testing.T) {

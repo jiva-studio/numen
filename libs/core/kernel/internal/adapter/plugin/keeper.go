@@ -42,8 +42,7 @@ type Keeper struct {
 	refreshing   bool
 	refreshAgain bool
 	isKeepingAll bool
-	working      int
-	idle         *sync.Cond
+	work         keeperWork
 }
 
 // KeeperDeps are what a Keeper reads the plugins from and starts them with.
@@ -63,7 +62,7 @@ func NewKeeper(d KeeperDeps) *Keeper {
 		set: d.Set, mode: d.Mode, sups: d.Supervisors, starter: d.Activation, requires: d.Requirements, stopper: d.Stopper, report: d.Report,
 		kept: make(map[string]struct{}), starting: make(map[string]bool),
 	}
-	k.idle = sync.NewCond(&k.mu)
+	k.work.idle = sync.NewCond(&k.mu)
 	d.Supervisors.Exits.Set(k.restartAfterExit)
 	return k
 }
@@ -258,9 +257,16 @@ func (k *Keeper) stop(ctx context.Context, pluginID string) {
 	}
 }
 
+// keeperWork counts the starts, restarts and refreshes that run, under the mutex of the keeper; idle is signalled
+// when none is left.
+type keeperWork struct {
+	count int
+	idle  *sync.Cond
+}
+
 func (k *Keeper) spawn(work func()) {
 	k.mu.Lock()
-	k.working++
+	k.work.count++
 	k.mu.Unlock()
 	go func() {
 		defer k.finishWork()
@@ -271,8 +277,8 @@ func (k *Keeper) spawn(work func()) {
 func (k *Keeper) finishWork() {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	k.working--
-	if k.working == 0 {
-		k.idle.Broadcast()
+	k.work.count--
+	if k.work.count == 0 {
+		k.work.idle.Broadcast()
 	}
 }

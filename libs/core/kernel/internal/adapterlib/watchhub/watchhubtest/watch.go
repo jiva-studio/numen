@@ -1,4 +1,5 @@
-package testsupport
+// Package watchhubtest waits, in tests, for the watches of a hub to be placed.
+package watchhubtest
 
 import (
 	"os"
@@ -18,21 +19,21 @@ const WatchProbe = ".numen-watch-probe"
 // watch after the call that asked for it has returned, and report the files made just before it. The watch WaitForWatch
 // places shares the one of the hub that covers dir, and stays until the test ends, so a watch placed on dir later
 // shares it too and receives nothing that came before.
-func WaitForWatch(t testing.TB, hub *watchhub.Hub, dir string, isRecursive bool) {
-	t.Helper()
+func WaitForWatch(tb testing.TB, hub *watchhub.Hub, dir string, isRecursive bool) {
+	tb.Helper()
 	events := make(chan notify.EventInfo, 64)
 	stop, err := hub.Watch(dir, isRecursive, events)
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
-	t.Cleanup(stop)
+	tb.Cleanup(stop)
 	probe := filepath.Join(dir, WatchProbe)
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
 	deadline := time.After(10 * time.Second)
 	for {
 		if err := os.WriteFile(probe, nil, 0o600); err != nil {
-			t.Fatal(err)
+			tb.Fatal(err)
 		}
 		select {
 		case event := <-events:
@@ -41,7 +42,7 @@ func WaitForWatch(t testing.TB, hub *watchhub.Hub, dir string, isRecursive bool)
 			}
 		case <-ticker.C:
 		case <-deadline:
-			t.Fatalf("the watch of %s reported no change", dir)
+			tb.Fatalf("the watch of %s reported no change", dir)
 		}
 	}
 }

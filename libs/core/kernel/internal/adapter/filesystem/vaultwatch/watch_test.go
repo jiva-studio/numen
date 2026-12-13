@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwatch"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/watchhub"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/watchhub/watchhubtest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/rjeczalik/notify"
@@ -37,7 +38,6 @@ func watchVault(t *testing.T, hub *watchhub.Hub, root string) func() []string {
 	}
 }
 
-// watchDeliveries returns a wait for the operating system to deliver a change of a file of root to the watches of the hub.
 func watchDeliveries(t *testing.T, hub *watchhub.Hub, root string) func(name string) {
 	t.Helper()
 	delivered := make(chan notify.EventInfo, 64)
@@ -142,7 +142,7 @@ func TestAFolderAlreadyThereIsNotItsWholeContents(t *testing.T) {
 	// already in it, and these cannot be distinguished from newly arrived
 	// files. The watch WaitForWatch places takes them before the one of the vault shares it.
 	hub := watchhub.NewHub()
-	testsupport.WaitForWatch(t, hub, root, true)
+	watchhubtest.WaitForWatch(t, hub, root, true)
 	next := watchVault(t, hub, root)
 
 	now := testsupport.GetMachine().Now()

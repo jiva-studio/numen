@@ -122,7 +122,6 @@ func (one *idleTimer) Stop() bool {
 	return len(one.timers.pending) < before
 }
 
-// fireAll ends the period of every timer that is not stopped and returns the periods.
 func (s *idleTimers) fireAll() []time.Duration {
 	s.mu.Lock()
 	due := s.pending

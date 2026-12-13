@@ -305,16 +305,16 @@ func TestFirstWalkWithoutSourceOverShortNoteEmits(t *testing.T) {
 }
 
 func TestUnchangedSessionEmitsNothing(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		for _, tc := range []struct {
-			name       string
-			withSource bool
-			plans      int
-		}{
-			{name: "without a search source"},
-			{name: "with a search source whose vectors are all made", withSource: true, plans: 1},
-		} {
-			t.Run(tc.name, func(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		withSource bool
+		plans      int
+	}{
+		{name: "without a search source"},
+		{name: "with a search source whose vectors are all made", withSource: true, plans: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
 				s := newSession(tc.withSource)
 				s.steps.read = vaultreading.ScanResult{Notes: 3, Unchanged: 3}
 				s.steps.texts = []vaultreading.IndexResult{{Seen: 2, Unchanged: 2}}
@@ -326,8 +326,8 @@ func TestUnchangedSessionEmitsNothing(t *testing.T) {
 
 				s.checkHeard(t, emitted{vault: s.v.ID, texts: 2, plans: 2 * tc.plans})
 			})
-		}
-	})
+		})
+	}
 }
 
 func TestWritingVectorsEmitsOnce(t *testing.T) {

@@ -428,11 +428,10 @@ func TestAWriteOfThePerformanceProfileReachesThePluginHostOnce(t *testing.T) {
 	}
 }
 
-// settle edits the mode of the plugin by hand to value and waits until the plugin host has it. The host takes the
-// changes in the order they come, and the watch of the file reads what an earlier write left in it no later than the
-// edit, so whatever an earlier change was to bring the host has come by then.
 func settle(t *testing.T, path string, host *recordingHost, value string) {
 	t.Helper()
+	// The host takes the changes in the order they come, and the watch of the file reads what an earlier write left in
+	// it no later than this edit, so an earlier change for the host has reached it once this edit has.
 	before := len(host.listUpdates())
 	body, err := os.ReadFile(path)
 	if err != nil {
@@ -442,8 +441,8 @@ func settle(t *testing.T, path string, host *recordingHost, value string) {
 	if err := json.Unmarshal(body, &file); err != nil {
 		t.Fatal(err)
 	}
-	plugin, _ := file[eventPlugin].(map[string]any)
-	if plugin == nil {
+	plugin, isObject := file[eventPlugin].(map[string]any)
+	if !isObject {
 		plugin = map[string]any{}
 	}
 	plugin["mode"] = value

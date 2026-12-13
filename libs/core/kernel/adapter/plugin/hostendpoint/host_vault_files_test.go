@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/hold"
 )
@@ -37,7 +39,20 @@ type diskVaults struct {
 	state   plugin.IndexState
 	scanned [][]string
 
-	moves chan struct{}
+	moves   chan struct{}
+	waiting atomic.Int32
+}
+
+// countedLocks counts the calls of Lock that wait for the lock of a vault.
+type countedLocks struct {
+	vaultport.VaultLocks
+	waiting *atomic.Int32
+}
+
+func (l countedLocks) Lock(ctx context.Context, v domain.Vault) (func(), error) {
+	l.waiting.Add(1)
+	defer l.waiting.Add(-1)
+	return l.VaultLocks.Lock(ctx, v)
 }
 
 func (d *diskVaults) setCurrent(v *domain.Vault) {
@@ -113,7 +128,7 @@ func (d *diskVaults) access(t *testing.T) *vaultapi.Access {
 			Write:  file.NewWriteFile(writers, index),
 			Create: file.NewCreateFile(writers, index),
 			Index:  file.NewScanFiles(index),
-			Locks:  hold.NewLocks(writers, testsupport.NewClock(), testsupport.NewEntropy(), hold.LockHold),
+			Locks:  hold.NewLocks(countedLocks{VaultLocks: writers, waiting: &d.waiting}, testsupport.NewClock(), testsupport.NewEntropy(), hold.LockHold),
 		},
 		hostvault.Lookups{},
 		hostvault.Arranger{},

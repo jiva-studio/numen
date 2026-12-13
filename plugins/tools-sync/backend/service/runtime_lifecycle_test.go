@@ -3,12 +3,12 @@ package service
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account/accounttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
-	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
@@ -36,7 +36,7 @@ func TestRuntime_AsksTheServerNothingWhileThePhoneIsSuspended(t *testing.T) {
 	}
 
 	// The loops wait on the clock before they ask the server again; Suspend returns once they stopped.
-	if waits := d.clock.countActive(); waits != 0 {
+	if waits := d.clock.countRunningWaits(); waits != 0 {
 		t.Errorf("%d waits of the sync run after the suspend, want none: the suspended plugin would ask the server again", waits)
 	}
 }
@@ -62,7 +62,7 @@ type countingHost struct{ lists atomic.Int64 }
 func (h *countingHost) serve(t *testing.T) hostcall.Endpoint {
 	t.Helper()
 	served := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == numenv1connect.VaultsServiceListVaultsProcedure {
+		if strings.HasSuffix(r.URL.Path, "/ListVaults") {
 			h.lists.Add(1)
 		}
 		w.Header().Set("Content-Type", "application/proto")

@@ -2105,7 +2105,7 @@
       "paths": [
         "**/*_test.go",
         "**/*.{test,spec,stories}.{ts,tsx,mts,js,mjs}",
-        "tests/e2e/**/*.ts"
+        "tests/e2e/*/tests/**/*.ts"
       ],
       "tags": [
         "style",

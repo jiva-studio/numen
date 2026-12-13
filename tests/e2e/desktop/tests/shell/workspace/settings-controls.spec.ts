@@ -21,15 +21,17 @@ const getThemeStyle = (page: Page): Promise<string> =>
     () => document.head.querySelector('style[data-appearance="theme"]')?.textContent ?? '',
   )
 
-/**
- * A change the application makes reaches the window after every change before it, so once the
- * window shows a later change, the change under watch has come back to it too.
- */
 const settleWithMode = (page: Page, request: APIRequestContext) => async (): Promise<void> => {
+  // The window receives the changes of the application in order: once it shows this one, it has
+  // received the change under watch.
   await writeSetting(request, ['app', 'appearance', 'mode'], 'light')
   await expect
-    .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme))
-    .toBe('light')
+    .poll(() =>
+      page.evaluate(
+        () => document.head.querySelector('style[data-appearance="mode"]')?.textContent ?? '',
+      ),
+    )
+    .toContain('color-scheme: light;')
 }
 
 const settleWithTheme = (page: Page, request: APIRequestContext) => async (): Promise<void> => {

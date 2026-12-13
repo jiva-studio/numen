@@ -33,7 +33,7 @@ func (multiPluginIdentity) AcquireOwn(string, string, plugin.Holder) bool { retu
 
 func (multiPluginIdentity) ReleaseOwn(string, string, plugin.Holder) {}
 
-func openTwoPluginVaultServer(t *testing.T) (*hostendpoint.Server, hostendpoint.HostVaultClient, hostendpoint.HostVaultClient) {
+func openTwoPluginVaultServer(t *testing.T) (*diskVaults, *hostendpoint.Server, hostendpoint.HostVaultClient, hostendpoint.HostVaultClient) {
 	t.Helper()
 	physics := vaulttest.NewVault(t, nil)
 	physics.ID, physics.Name = "v1", "Physics"
@@ -67,10 +67,10 @@ func openTwoPluginVaultServer(t *testing.T) (*hostendpoint.Server, hostendpoint.
 	url := fmt.Sprintf("http://127.0.0.1:%d", port)
 	clientA := hostendpoint.NewHostVaultClient(http.DefaultClient, url, connect.WithInterceptors(transport.CreateAuthInterceptor("token-a")))
 	clientB := hostendpoint.NewHostVaultClient(http.DefaultClient, url, connect.WithInterceptors(transport.CreateAuthInterceptor("token-b")))
-	return server, clientA, clientB
+	return disk, server, clientA, clientB
 }
 
-func assertLockHeld(t *testing.T, client hostendpoint.HostVaultClient, vaultID string) {
+func assertLockHeld(t *testing.T, disk *diskVaults, client hostendpoint.HostVaultClient, vaultID string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
@@ -82,10 +82,22 @@ func assertLockHeld(t *testing.T, client hostendpoint.HostVaultClient, vaultID s
 	if err == nil {
 		t.Fatalf("acquired lock %q on vault %q while another plugin holds it", res.Msg.GetLock(), vaultID)
 	}
+	// The host may still wait for the lock after the call gave up; a wait still running when the holder lets go would
+	// take the lock for the caller.
+	poll := time.NewTicker(time.Millisecond)
+	defer poll.Stop()
+	deadline := time.After(5 * time.Second)
+	for disk.waiting.Load() > 0 {
+		select {
+		case <-poll.C:
+		case <-deadline:
+			t.Fatal("the host still waits for the lock the call gave up")
+		}
+	}
 }
 
 func TestUnlockVaultIgnoresAnotherPluginsLock(t *testing.T) {
-	_, clientA, clientB := openTwoPluginVaultServer(t)
+	disk, _, clientA, clientB := openTwoPluginVaultServer(t)
 
 	locked, err := clientA.LockVault(t.Context(), connect.NewRequest(&v1.LockVaultRequest{}))
 	if err != nil || locked.Msg.GetLock() == "" {
@@ -95,7 +107,7 @@ func TestUnlockVaultIgnoresAnotherPluginsLock(t *testing.T) {
 	if _, err := clientB.UnlockVault(t.Context(), connect.NewRequest(&v1.UnlockVaultRequest{Lock: locked.Msg.GetLock()})); err != nil {
 		t.Fatalf("plugin b unlock returned error: %v", err)
 	}
-	assertLockHeld(t, clientB, "")
+	assertLockHeld(t, disk, clientB, "")
 
 	if _, err := clientA.UnlockVault(t.Context(), connect.NewRequest(&v1.UnlockVaultRequest{Lock: locked.Msg.GetLock()})); err != nil {
 		t.Fatalf("plugin a unlock failed: %v", err)
@@ -112,7 +124,7 @@ func TestUnlockVaultIgnoresAnotherPluginsLock(t *testing.T) {
 }
 
 func TestClearPluginReleasesVaultLocksOfStoppedPlugin(t *testing.T) {
-	server, clientA, clientB := openTwoPluginVaultServer(t)
+	disk, server, clientA, clientB := openTwoPluginVaultServer(t)
 
 	lockA, err := clientA.LockVault(t.Context(), connect.NewRequest(&v1.LockVaultRequest{}))
 	if err != nil || lockA.Msg.GetLock() == "" {
@@ -125,7 +137,7 @@ func TestClearPluginReleasesVaultLocksOfStoppedPlugin(t *testing.T) {
 	if err != nil || lockB.Msg.GetLock() == "" {
 		t.Fatalf("plugin b lock on v2 failed: %v (%v)", lockB, err)
 	}
-	assertLockHeld(t, clientB, "")
+	assertLockHeld(t, disk, clientB, "")
 
 	server.ClearPlugin("md.numen.a")
 
@@ -139,7 +151,7 @@ func TestClearPluginReleasesVaultLocksOfStoppedPlugin(t *testing.T) {
 		t.Fatalf("plugin b unlock on v1 failed: %v", err)
 	}
 
-	assertLockHeld(t, clientA, "v2")
+	assertLockHeld(t, disk, clientA, "v2")
 
 	unlockV2 := connect.NewRequest(&v1.UnlockVaultRequest{Lock: lockB.Msg.GetLock()})
 	unlockV2.Header().Set("Numen-Vault", "v2")

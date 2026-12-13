@@ -89,8 +89,8 @@ func FormatSettingValues(values map[string]any) map[string]string {
 func WaitKeeperIdle(k *Keeper) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	for k.working > 0 {
-		k.idle.Wait()
+	for k.work.count > 0 {
+		k.work.idle.Wait()
 	}
 }
 

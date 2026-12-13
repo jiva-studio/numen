@@ -193,7 +193,7 @@ func (c *countingClock) countWaits(d time.Duration) int {
 	return c.started[d]
 }
 
-func (c *countingClock) countActive() int {
+func (c *countingClock) countRunningWaits() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.active
@@ -213,9 +213,9 @@ func waitUntil(t *testing.T, what string, isDone func() bool) {
 	}
 }
 
-// awaitChoiceRead waits until the sign-in, after the reads counted in after, read that Numen Sync is not chosen.
 func (d *computer) awaitChoiceRead(t *testing.T, after int) {
 	t.Helper()
+	// The sign-in waits choiceReadInterval only after it read that Numen Sync is not chosen.
 	waitUntil(t, "the read of the choice by the sign-in", func() bool { return d.clock.countWaits(choiceReadInterval) > after })
 }
 

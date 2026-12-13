@@ -14,7 +14,6 @@ import { createWindowAppearance as create } from './windowAppearance'
 type Themes = ThemeSource
 type Appearance = ThemeState
 
-// A reader given no wait does not read the stream again: no test without one looks past a lost stream.
 const waitForever: (ms: number) => Promise<void> = () => new Promise<void>(() => undefined)
 
 const createStreamReader: CreateStreamReader = (deps) => async (stream, each) => {
@@ -29,6 +28,8 @@ const createStreamReader: CreateStreamReader = (deps) => async (stream, each) =>
       if (deps.isOpen()) deps.setLost('lost touch')
     }
     if (!deps.isOpen()) return
+    // A reader given no wait does not read the stream again: no test without one looks past a
+    // lost stream.
     await (deps.wait ?? waitForever)(1000)
   }
 }
