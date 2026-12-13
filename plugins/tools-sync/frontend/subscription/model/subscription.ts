@@ -34,9 +34,7 @@ export interface UseSubscriptionOptions {
 /**
  * The subscription card: the account as the server tells it, the plans it offers, the purchase, the renewal and what the card says.
  * With account data it also holds the deletion of the cloud data; once this device deleted it the server stops
- * answering the subscription, so the card stops asking. It reads the subscription again when the status of the window
- * tells that the subscription or the stored bytes changed; the first status it gets reads nothing unless a change of the
- * plan is awaited, and a payment that is awaited reads the subscription itself. hasIdentity is whether this device has an identity as the status
+ * answering the subscription, so the card stops asking. It reads again on subscriptionChanges. hasIdentity is whether this device has an identity as the status
  * of the sync last said, undefined before its first answer: the identity is deleted and made outside the card, so the
  * card follows it, drops the account of a deleted identity at once and reads the account again.
  */

@@ -13,12 +13,7 @@ const getCatalogKey = (change: StatusChange | undefined): string | undefined => 
   return [change.status.catalogChanges, ...synced].join(' ')
 }
 
-/**
- * Asks the window to read its cloud vaults again each time the status counts another change of the catalog of the
- * synced vaults, which the server hints for the writes of other devices, or the vaults this device syncs change, which
- * covers the writes of this device. The first status the store gets asks nothing, for the window reads its cloud vaults
- * when it opens. Returns the stop of the following.
- */
+/** Refreshes the cloud vaults of the window when the catalog or the synced vaults change, not on the first status. */
 export function followCatalogChanges(deps: {
   readonly store: Pick<StatusStore, 'change'>
   readonly vaults: Pick<VaultsHost, 'refreshCloud'> | undefined

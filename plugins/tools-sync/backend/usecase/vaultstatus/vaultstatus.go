@@ -25,8 +25,7 @@ type Errors interface {
 	GetError() string
 }
 
-// SubscriptionChanges counts the changes of the subscription or of the stored bytes the server hinted, and the changes of
-// the catalog of the synced vaults.
+// SubscriptionChanges counts the hinted subscription, usage and catalog changes.
 type SubscriptionChanges interface {
 	CountSubscriptionChanges() uint64
 	CountCatalogChanges() uint64
@@ -47,9 +46,8 @@ type Deps struct {
 
 // Status is the state of the sync of this device. ConflictCount is zero when HasIdentity is false. IsChosen is whether the
 // person chose Numen Sync on this device; the server is not asked while it is false. Error is the text of what stops the
-// sync of a device that chose it, empty while nothing does. SubscriptionChanges counts the changes of the
-// subscription or of the stored bytes the server hinted, and CatalogChanges the changes of the catalog; both are zero
-// when HasIdentity is false.
+// sync of a device that chose it, empty while nothing does. SubscriptionChanges and
+// CatalogChanges are zero when HasIdentity is false.
 type Status struct {
 	HasIdentity         bool
 	IsChosen            bool

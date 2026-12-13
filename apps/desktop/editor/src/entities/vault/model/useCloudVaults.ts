@@ -1,8 +1,4 @@
-/**
- * The cloud vaults the window knows of: the last list is kept and shown at once, and a refresh
- * replaces it when the answer comes. A refresh asked while one runs is not run beside it: the
- * running one lists once more when its answer comes.
- */
+/** The cloud vaults of the window; a refresh during a running one runs once after it. */
 import { computed, shallowRef } from 'vue'
 import type { RemoteVaults } from '../api/remoteVaults'
 import { selectNewCloudVaults, type CloudVault } from '../lib/cloudVault'

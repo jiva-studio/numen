@@ -1,10 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-/**
- * The vaults of the cloud that are not on this device: one per row, under its
- * name, with its size and its letter at the end of the row. The letters go on
- * from the one after the last vault of this device.
- */
+/** Cloud vaults not on this device; their letters start at `start`. */
 import { Cloud } from '@lucide/vue'
 import { splitLeadingEmoji, type Keystroke } from '@numen/ui'
 import { getVaultLetter } from '../../../lib/letters'
