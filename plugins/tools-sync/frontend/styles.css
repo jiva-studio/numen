@@ -82,6 +82,16 @@
   --vault-row-label-gap: 0;
   --vault-row-piece-gap: calc(var(--numen-inset) / 2);
   --vault-row-radius: var(--numen-radius);
+
+  --vault-row-icon: calc(2em * var(--numen-line-height));
+
+  padding-inline: var(--popover-header-pad-inline);
+  border-block-end: none;
+}
+
+.sync-indicator__popover .vault-row__line {
+  flex-wrap: nowrap;
+  overflow: hidden;
 }
 
 .sync-indicator__popover .sync-indicator__header {
@@ -122,7 +132,7 @@
   display: flex;
   flex-direction: column;
   margin: 0;
-  padding: 0 var(--numen-inset-wide);
+  padding: 0;
   overflow-y: auto;
 }
 

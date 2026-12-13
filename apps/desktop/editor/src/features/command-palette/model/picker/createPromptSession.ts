@@ -11,11 +11,12 @@ interface PromptView {
   readonly step: string
   readonly typed: string
   readonly placeholder: string
-  readonly heading: string
+  readonly crumb: string
   readonly groups: readonly PaletteGroup[]
   readonly enterText: (text: string) => void
   readonly answer: (id: string) => void
   readonly submit: () => void
+  readonly icons: ReadonlyMap<string, string>
 }
 
 export interface PromptSession {
@@ -28,6 +29,13 @@ export interface PromptSession {
 type Question =
   | { readonly kind: 'promptText'; readonly options: PromptTextOptions }
   | { readonly kind: 'selectOption'; readonly options: SelectOptionOptions }
+
+const getOptionIcons = (current: Question): ReadonlyMap<string, string> =>
+  new Map(
+    current.kind === 'selectOption'
+      ? current.options.options.flatMap((one) => (one.icon ? [[one.value, one.icon] as const] : []))
+      : [],
+  )
 
 export function createPromptSession(): PromptSession {
   const question = shallowRef<Question | undefined>(undefined)
@@ -98,7 +106,7 @@ export function createPromptSession(): PromptSession {
       typed: typed.value,
       placeholder:
         current.kind === 'selectOption' ? PALETTE_WORDS.typeItems : current.options.title,
-      heading: current.options.title,
+      crumb: current.options.title,
       groups: current.kind === 'promptText' ? [] : [getOptionGroup(current.options)],
       enterText,
       answer: (id) => {
@@ -107,6 +115,7 @@ export function createPromptSession(): PromptSession {
       submit: () => {
         if (current.kind === 'promptText') reply(typed.value.trim())
       },
+      icons: getOptionIcons(current),
     }
   })
 

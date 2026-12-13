@@ -122,7 +122,7 @@ describe('useVaults', () => {
       kind: 'ok',
       qualifier: 'Last sync 5 minutes ago',
       canResolve: false,
-      facts: [],
+      facts: ['0 MB in the cloud'],
     })
   })
 

@@ -169,8 +169,8 @@ describe('VaultsView', () => {
         .map((one) => one.text())
     expect(label.findAll('.vault-row__line')).toHaveLength(1)
     expect(getPieces('[role="status"]')).toStrictEqual([
-      'Last sync 5 minutes ago ·',
-      '151 files on demand ·',
+      'Last sync 5 minutes ago',
+      '151 files on demand',
       '1 MB in the cloud',
     ])
   })
