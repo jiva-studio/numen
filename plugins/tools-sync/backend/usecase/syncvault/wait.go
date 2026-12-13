@@ -33,11 +33,13 @@ type passResult struct {
 	err       error
 }
 
-// allRound tracks the vaults launched for one pass-all round so the loop clears refusal state when all succeed.
+// allRound tracks the vaults launched for one pass-all round so the loop clears refusal state when all succeed and
+// reads the subscription once when a pass reached a connected vault.
 type allRound struct {
-	remaining map[domain.VaultID]struct{}
-	isFailed  bool
-	isRefused bool
+	remaining   map[domain.VaultID]struct{}
+	isFailed    bool
+	isRefused   bool
+	isConnected bool
 }
 
 // pendingVault records a vault woken while its pass was running, whether an account wake forces sending, and any hinted seq.
@@ -48,24 +50,27 @@ type pendingVault struct {
 	hintSeq     uint64
 }
 
-// activePasses tracks vaults currently running a pass, vaults woken mid-pass, and vaults whose last pass failed.
+// activePasses tracks vaults currently running a pass, vaults woken mid-pass, vaults whose last pass failed, and whether
+// the last read of the subscription after a round over every vault failed.
 type activePasses struct {
-	running     map[domain.VaultID]struct{}
-	requeue     map[domain.VaultID]pendingVault
-	failed      map[domain.VaultID]struct{}
-	done        chan passResult
-	knownVaults int
-	all         *allRound
+	running      map[domain.VaultID]struct{}
+	requeue      map[domain.VaultID]pendingVault
+	failed       map[domain.VaultID]struct{}
+	done         chan passResult
+	knownVaults  int
+	all          *allRound
+	isReadFailed bool
 }
 
 func newActivePasses() *activePasses {
 	return &activePasses{
-		running:     map[domain.VaultID]struct{}{},
-		requeue:     map[domain.VaultID]pendingVault{},
-		failed:      map[domain.VaultID]struct{}{},
-		done:        make(chan passResult, doneBufferSize),
-		knownVaults: 0,
-		all:         nil,
+		running:      map[domain.VaultID]struct{}{},
+		requeue:      map[domain.VaultID]pendingVault{},
+		failed:       map[domain.VaultID]struct{}{},
+		done:         make(chan passResult, doneBufferSize),
+		knownVaults:  0,
+		all:          nil,
+		isReadFailed: false,
 	}
 }
 
@@ -238,4 +243,21 @@ func addPendingVault(passes *activePasses, vault domain.Vault, pending ports.Pen
 		isChange:    prev.isChange || slices.Contains(pending.Changed, vault.ID),
 		hintSeq:     max(prev.hintSeq, pending.Hinted[vault.ID]),
 	}
+}
+
+func readSubscription(ctx context.Context, u *RunSync, plan schedule, passes *activePasses) (schedule, bool, error) {
+	outcome, err := u.deps.Round.ReadSubscription(ctx)
+	if err != nil {
+		return plan, false, err
+	}
+	passes.isReadFailed = outcome.IsFailed
+	if !outcome.IsFailed {
+		return plan, false, nil
+	}
+	plan = u.reschedule(plan, true, outcome.RetryAfter)
+	if outcome.Limited != nil {
+		wait := u.getDueTime(plan).Sub(u.deps.Clock.Now())
+		return plan, true, u.deps.Round.RaiseVaultLimited(ctx, *outcome.Limited, wait)
+	}
+	return plan, true, nil
 }

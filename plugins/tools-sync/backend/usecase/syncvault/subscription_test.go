@@ -51,6 +51,7 @@ func TestRunSync_ReadsTheSubscriptionOncePerRoundWhateverTheNumberOfVaults(t *te
 	before := countSubscriptionReads(p)
 
 	startRun(t, p.a, p.a.NewWakes())
+	synctest.WaitUntil(t, "the subscription read", func() bool { return countSubscriptionReads(p)-before >= 1 })
 	p.a.Clock.AwaitWait(t)
 
 	if got := countSubscriptionReads(p) - before; got != 1 {
