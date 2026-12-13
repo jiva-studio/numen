@@ -231,12 +231,11 @@ export const OneLineRows: Story = {
   },
 }
 
-/** The vaults of the cloud stand under their own heading below the vaults of this device, and a row of one emits its id. */
+/** The vaults of the cloud follow the vaults of this device in the same list, and a row of one emits its id. */
 export const WithVaultsOfTheCloud: Story = {
   args: { cloud: CLOUD, onOpen: fn() },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement)
-    await expect(canvas.getByText('Cloud')).toBeVisible()
     await expect(canvas.getByText('1.9 GB')).toBeVisible()
 
     await userEvent.click(canvas.getByRole('button', { name: /Herbarium/ }))
