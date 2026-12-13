@@ -59,23 +59,14 @@ func Listen(ctx context.Context, files *FileServer, stopped func(error)) (*Loopb
 	if err != nil {
 		return nil, err
 	}
-	back, err := newLoopback(target, files, stopped)
-	if err != nil {
-		return nil, errors.Join(err, target.Close())
-	}
-	return back, nil
+	return newLoopback(target, files, stopped), nil
 }
 
-func newLoopback(target net.Listener, files *FileServer, stopped func(error)) (*Loopback, error) {
-	token, err := localendpoint.NewToken()
-	if err != nil {
-		return nil, err
-	}
-
+func newLoopback(target net.Listener, files *FileServer, stopped func(error)) *Loopback {
 	back := &Loopback{
 		files:   files,
 		address: (&url.URL{Scheme: "http", Host: target.Addr().String()}).String(),
-		token:   token,
+		token:   localendpoint.NewToken(),
 	}
 	back.server = &http.Server{
 		Handler:           back.getHandler(),
@@ -91,7 +82,7 @@ func newLoopback(target net.Listener, files *FileServer, stopped func(error)) (*
 			stopped(err)
 		}
 	}()
-	return back, nil
+	return back
 }
 
 func (l *Loopback) getHandler() http.Handler {
