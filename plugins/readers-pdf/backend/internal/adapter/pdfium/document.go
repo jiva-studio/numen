@@ -73,7 +73,6 @@ func NewWorkers(options Options) *Workers {
 
 func newWorkerPool(options Options) *workerPool {
 	return &workerPool{
-		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="NewWorkers initializes pool counters to zero"
 		mu: sync.Mutex{}, pool: nil, size: options.Workers, idle: max(options.IdleWorkers, 0), open: 0, isWarmed: false,
 		release: nil, startTimer: options.StartTimer, idleRelease: defaultIdleRelease,
 		compilation: options.CompilationCache, report: options.Report, isStale: false,
@@ -112,7 +111,7 @@ func (w *workerPool) getPoolSize() int {
 // waitForWorker is how long a reader waits for a free worker. Reading a
 // document takes a second or two. The wait is bounded: a worker stuck inside the
 // library produces an error.
-// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT,ARITHMETIC_BASE reason="waitForWorker is the bounded wait timeout for an available worker"
+// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="waitForWorker is the bounded wait timeout for an available worker"
 const waitForWorker = 2 * time.Minute
 
 func (w *workerPool) acquirePool() (pdfium.Pool, error) {
@@ -214,7 +213,6 @@ func (w *workerPool) markDocumentClosed() {
 	if w.release != nil {
 		w.release.Stop()
 	}
-	// gomutants:disable-next-line STATEMENT_REMOVE reason="markDocumentClosed schedules pool release after idle timeout"
 	if w.startTimer != nil {
 		w.release = w.startTimer(w.idleRelease, w.releasePool)
 	}
@@ -230,7 +228,7 @@ func (w *workerPool) releasePool() {
 }
 
 func (w *workerPool) closePoolLocked() {
-	// gomutants:disable-next-line STATEMENT_REMOVE,CONDITIONALS_NEGATION,BRANCH_IF reason="closePoolLocked closes idle workers pool and logs any failure"
+	// gomutants:disable-next-line CONDITIONALS_NEGATION,BRANCH_IF reason="closePoolLocked closes idle workers pool and logs any failure"
 	if err := w.pool.Close(); err != nil {
 		w.reportError("close the worker pool", err)
 	}
@@ -373,7 +371,6 @@ func (d *document) Close() error {
 	if d.file != nil {
 		return errors.Join(err, d.file.Close())
 	}
-	// gomutants:disable-next-line RETURN_ERROR_NIL reason="worker close error is propagated when no source file is attached"
 	return err
 }
 

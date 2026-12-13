@@ -52,6 +52,37 @@ func TestRenderPageDefaultDPIRendersAt300DPI(t *testing.T) {
 	}
 }
 
+func TestRenderPageAtOneDPIAndOverTheMostPixels(t *testing.T) {
+	raw, err := os.ReadFile("testdata/tiny.pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scan, err := newWorkers(t).OpenReader(&trackingCloser{Reader: bytes.NewReader(raw)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeAndCheck(t, scan)
+	width, height, err := scan.GetPageSize(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	drawn, err := scan.RenderPage(0, 1)
+	if err != nil {
+		t.Fatalf("RenderPage(0, 1) failed: %v", err)
+	}
+	if dx, dy := int(math.Ceil(width/pointsPerInch)), int(math.Ceil(height/pointsPerInch)); drawn.Bounds().Dx() != dx || drawn.Bounds().Dy() != dy {
+		t.Errorf("RenderPage(0, 1) bounds = %v, want (%d, %d)", drawn.Bounds(), dx, dy)
+	}
+
+	dpi := int(math.Sqrt(float64(64<<20)*pointsPerInch*pointsPerInch/(width*height))) + 1
+	pixels := width * height * float64(dpi) * float64(dpi) / (pointsPerInch * pointsPerInch)
+	want := fmt.Sprintf("pdf: page 0 cannot be drawn at %d DPI: it is %.0f pixels, and 67108864 is the most", dpi, pixels)
+	if _, err := scan.RenderPage(0, dpi); err == nil || err.Error() != want {
+		t.Errorf("RenderPage(0, %d) error = %v, want %q", dpi, err, want)
+	}
+}
+
 func TestRenderPageScanDefaultDPI(t *testing.T) {
 	raw, err := os.ReadFile("testdata/scan.pdf")
 	if err != nil {

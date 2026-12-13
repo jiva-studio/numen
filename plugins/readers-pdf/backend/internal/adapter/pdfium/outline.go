@@ -89,9 +89,8 @@ func (d *document) readPart(bookmark references.FPDF_BOOKMARK, level int, starts
 		return pdf.Part{Title: "", Offset: 0, Level: 0}, false
 	}
 	page, ok := d.getDestinationPage(bookmark)
-	// gomutants:disable-next-line INVERT_LOGICAL,EXPRESSION_REMOVE,CONDITIONALS_BOUNDARY,INTEGER_DECREMENT,INTEGER_INCREMENT reason="missing or out-of-range destinations drop the entry"
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="missing or out-of-range destinations drop the entry"
 	if !ok || page < 0 || page >= len(starts) {
-		// gomutants:disable-next-line RETURN_ZERO,INTEGER_DECREMENT,INTEGER_INCREMENT reason="zero Part fields are ignored when readPart returns false"
 		return pdf.Part{Title: "", Offset: 0, Level: 0}, false
 	}
 	return pdf.Part{Title: title, Offset: starts[page], Level: level}, true
@@ -101,7 +100,6 @@ func (d *document) getDestinationPage(bookmark references.FPDF_BOOKMARK) (int, b
 	dest, err := d.worker.FPDFBookmark_GetDest(&requests.FPDFBookmark_GetDest{
 		Document: d.ref, Bookmark: bookmark,
 	})
-	// gomutants:disable-next-line EXPRESSION_REMOVE,CONDITIONALS_NEGATION,INVERT_LOGICAL,BRANCH_IF reason="destination lookup requires both successful call and present destination"
 	if err == nil && dest.Dest != nil {
 		return d.findPage(*dest.Dest)
 	}
@@ -132,7 +130,6 @@ func (d *document) findPage(dest references.FPDF_DEST) (int, bool) {
 	pos, err := d.worker.FPDFDest_GetDestPageIndex(&requests.FPDFDest_GetDestPageIndex{
 		Document: d.ref, Dest: dest,
 	})
-	// gomutants:disable-next-line BRANCH_IF reason="invalid destination drops destination page lookup"
 	if err != nil {
 		return 0, false
 	}
