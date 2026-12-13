@@ -135,19 +135,6 @@ function onRunAction(key: string): void {
       {{ words.pluginRevoked(props.plugin.version, props.plugin.revocationReason ?? '') }}
     </p>
 
-    <PluginNotice
-      v-if="startItem"
-      :item="startItem"
-      :action-label="words.pluginRetry"
-      @run-action="onRetry"
-    />
-    <PluginNotice
-      v-else-if="worstItem"
-      :item="worstItem"
-      :action-label="worstItem.actionLabel"
-      @run-action="onRunAction(worstItem.key)"
-    />
-
     <PluginTabs v-model="activeTab" :tabs="tabs" :label="words.pluginSections" :id-base="idBase" />
 
     <div
@@ -193,6 +180,23 @@ function onRunAction(key: string): void {
         @delete-data="onDeleteData"
       />
     </div>
+
+    <!-- Last on the page and held at its foot: a notice that comes or goes moves no row above it,
+         where the pointer may be pressed. -->
+    <PluginNotice
+      v-if="startItem"
+      class="plugin-detail__notice"
+      :item="startItem"
+      :action-label="words.pluginRetry"
+      @run-action="onRetry"
+    />
+    <PluginNotice
+      v-else-if="worstItem"
+      class="plugin-detail__notice"
+      :item="worstItem"
+      :action-label="worstItem.actionLabel"
+      @run-action="onRunAction(worstItem.key)"
+    />
   </SettingsPage>
 </template>
 
@@ -212,6 +216,12 @@ function onRunAction(key: string): void {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+}
+
+.plugin-detail__notice {
+  position: sticky;
+  inset-block-end: var(--numen-gutter);
+  z-index: 1;
 }
 
 .plugin-detail__nothing {
