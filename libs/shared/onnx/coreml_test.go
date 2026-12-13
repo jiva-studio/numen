@@ -120,7 +120,7 @@ func TestGetCoreMLOptionsPlacesADefaultModelOnAllUnits(t *testing.T) {
 	want := [][2]string{
 		{"ModelCacheDirectory", "/cache"},
 		{"EnableOnSubgraphs", "1"},
-		{"CreateMLProgram", "1"},
+		{"ModelFormat", "MLProgram"},
 		{"MLComputeUnits", "ALL"},
 	}
 	if len(got) != len(want) {

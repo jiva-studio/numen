@@ -85,7 +85,7 @@ func GetCoreMLOptions(cacheDir string, units ComputeUnits) [][2]string {
 	return [][2]string{
 		{"ModelCacheDirectory", cacheDir},
 		{"EnableOnSubgraphs", "1"},
-		{"CreateMLProgram", "1"},
+		{"ModelFormat", "MLProgram"},
 		{"MLComputeUnits", string(units)},
 	}
 }
