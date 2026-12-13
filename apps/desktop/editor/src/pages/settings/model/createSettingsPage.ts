@@ -31,6 +31,7 @@ import {
 import { runInBackground } from '@numen/ui'
 import { formatError } from '@/shared/api/errors'
 import { getIdentityViews, type InstallationSettings } from '@/features/plugin-settings'
+import type { IdentityCalls } from '@/features/identity-settings'
 import { useSettingsTabKind } from './useSettingsTabKind'
 import type { Installation, InstallationPlugin } from '../types'
 import type { MessageLog } from '@/shared/model/notices/messages'
@@ -206,18 +207,24 @@ function createInstallationPluginViews(
 }
 
 function createInstallationDeclared(deps: Pick<InstallationPluginDeps, 'rest'>) {
-  const { app, appGroups } = deps.rest.state
-  return { app, appGroups }
+  const { app, appGroups, plugins } = deps.rest.state
+  return { app, appGroups, plugins }
+}
+
+function createInstallationCatalog(deps: Pick<InstallationPluginDeps, 'api' | 'catalogEntries'>) {
+  return {
+    catalog: deps.catalogEntries,
+    processes: deps.api.processes,
+    getAudits: deps.api.readAudits,
+  }
 }
 
 function createInstallationPlugin(
-  deps: Omit<InstallationPluginDeps, 'getSettingsViews' | 'getSlotGroups'>,
+  deps: Omit<InstallationPluginDeps, 'getSettingsViews' | 'getSlotGroups' | 'catalogEntries'>,
 ) {
-  const { api, rest, retry, catalogEntries, reportError } = deps
-  const { settings, readReadme, readAudits, processes } = api
+  const { api, rest, retry, reportError } = deps
+  const { settings, readReadme } = api
   return {
-    catalog: catalogEntries,
-    processes,
     health: createInstallationHealth(deps.health, reportError),
     retryPlugin: (pluginId: string) => retry.retryPlugin(pluginId),
     choosePath: async (pluginId: string, key: string): Promise<string> => {
@@ -232,8 +239,6 @@ function createInstallationPlugin(
       }
     },
     files: createInstallationPluginFiles(settings, readReadme),
-    getAudits: readAudits,
-    plugins: rest.state.plugins,
   }
 }
 
@@ -279,12 +284,9 @@ function createInstallationIdentity(
     IdentityStore,
     'identity' | 'devices' | 'load' | 'generateWords' | 'create' | 'restore' | 'delete' | 'saveKit'
   >,
-  keyFile: KeyFileStore,
-) {
+): IdentityCalls {
   return {
-    keyFile,
     identity: identity.identity,
-    devices: identity.devices,
     writeMessage: identity.devices.writeMessage,
     load: () => identity.load(),
     create: (words: readonly string[]) => identity.create(words),
@@ -302,13 +304,18 @@ function createSettingsTabConfig(deps: SettingsTabConfigDeps): Installation {
     settings: createInstallationSettings(deps.settings),
     plugin: {
       ...createInstallationPlugin(deps.plugin),
+      ...createInstallationCatalog(deps.plugin),
       ...createInstallationDeclared(deps.plugin),
       ...createInstallationPluginViews(deps.plugin),
       ...createInstallationSlots(deps.plugin),
     },
     connections: createInstallationConnections(deps.connections, deps.api),
     licenses: createInstallationLicenses(deps.licenses),
-    identity: createInstallationIdentity(deps.identity, deps.keyFile),
+    identity: {
+      ...createInstallationIdentity(deps.identity),
+      keyFile: deps.keyFile,
+      devices: deps.identity.devices,
+    },
   }
 }
 
