@@ -817,7 +817,6 @@ export const OneOpenNote: Story = {
   },
 }
 
-/** The browser's clock, which also tells how many frames it has yet to run. */
 const createFrameCountingClock = (): Clock & { countPending: () => number } => {
   const pending = new Set<number>()
   return {

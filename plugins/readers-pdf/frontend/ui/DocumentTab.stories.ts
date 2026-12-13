@@ -90,14 +90,11 @@ const openAt =
     template: `<DocumentTab :state="state" :documents="documents" />`,
   })
 
-/**
- * Whether the reader's row has come to rest on the page with this index: against the left edge where the middle of
- * the viewport then falls on the page, and centered on it otherwise. The gap before a page is the gap above it.
- */
 const isRowAt = (canvasElement: HTMLElement, index: number): boolean => {
   const viewport = canvasElement.querySelector<HTMLElement>('.reader__viewport')
   const sheet = canvasElement.querySelector<HTMLElement>(`.reader__page[data-page="${index}"]`)
   if (!viewport || !sheet) return false
+  // The gap before a page is the gap above it.
   const leftEdge = sheet.offsetLeft - sheet.offsetTop
   const isLeftEdge = leftEdge + viewport.clientWidth / 2 < sheet.offsetLeft + sheet.offsetWidth
   const target = isLeftEdge
