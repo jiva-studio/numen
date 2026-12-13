@@ -13,7 +13,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/besthealth"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/blobseal"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/choicefile"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/device"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/digest"
@@ -63,7 +62,7 @@ type parts struct {
 	client   *account.Client
 	health   *health.Client
 	reports  *besthealth.Health
-	clock    clock.System
+	clock    ports.Clock
 	vaults   *hostvault.Vaults
 	state    *hoststore.State
 	process  ports.ProcessKeeper

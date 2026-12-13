@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -461,6 +462,18 @@ func (p *pausedBlobs) GetBlobPart(ctx context.Context, vault, blob []byte, from,
 	return p.BlobParts.GetBlobPart(ctx, vault, blob, from, size)
 }
 
+// watchedContext tells when something first waits for its end: a download that waits for its turn does.
+type watchedContext struct {
+	context.Context
+	once    sync.Once
+	watched chan struct{}
+}
+
+func (c *watchedContext) Done() <-chan struct{} {
+	c.once.Do(func() { close(c.watched) })
+	return c.Context.Done()
+}
+
 func TestDownloadFile_TwoDownloadsOfOneFile_TakeTurnsAndStageTheFile(t *testing.T) {
 	w := newWorld(t)
 	wired := w.p.B.WireDeps()
@@ -480,16 +493,16 @@ func TestDownloadFile_TwoDownloadsOfOneFile_TakeTurnsAndStageTheFile(t *testing.
 		t.Fatalf("the first download ended before it read the blob: %v", err)
 	}
 	second := make(chan error, 1)
+	waiting := &watchedContext{Context: t.Context(), once: sync.Once{}, watched: make(chan struct{})}
 	go func() {
-		_, err := w.use.Execute(t.Context(), input)
+		_, err := w.use.Execute(waiting, input)
 		second <- err
 	}()
 
-	for range 200 {
-		if paused.starts.Load() > 1 {
-			break
-		}
-		time.Sleep(time.Millisecond)
+	select {
+	case <-waiting.watched:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the second download never waited")
 	}
 	isOverlapped := paused.starts.Load() > 1
 	close(paused.release)

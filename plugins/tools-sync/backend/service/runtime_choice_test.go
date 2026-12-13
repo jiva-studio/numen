@@ -31,8 +31,12 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/settingswire"
 )
 
-// quietPeriod is how long a runtime runs before a test reads what it sent: every loop runs its first round at once.
-const quietPeriod = 2 * time.Second
+// choiceReadInterval is how long the sign-in of a device that did not choose Numen Sync waits before it reads the choice
+// again. The wait starts once the sign-in read the choice and asked the server nothing.
+const choiceReadInterval = 5 * time.Second
+
+// waitLimit is how long a test waits for something the runtime does at once.
+const waitLimit = 10 * time.Second
 
 // signInLimit is how long a test waits for a sign-in that an action of the person starts.
 const signInLimit = 3 * time.Second
@@ -90,6 +94,7 @@ type computer struct {
 	identity *accounttest.Fake
 	health   *healthtest.Host
 	process  *processtest.Host
+	clock    *countingClock
 	parts    parts
 }
 
@@ -113,10 +118,11 @@ func newComputerOf(t *testing.T, fake *accounttest.Fake, hostEndpoint hostcall.E
 	}
 	client := account.NewClient(accountEndpoint)
 	vaults := hostvault.New(host.NewHost(hostEndpoint), host.NewStoreClient(hostEndpoint), vaultnames.New())
+	waits := &countingClock{System: clock.System{}, mu: sync.Mutex{}, started: map[time.Duration]int{}, active: 0}
 	return &computer{
-		identity: fake, health: healthHost, process: processHost,
+		identity: fake, health: healthHost, process: processHost, clock: waits,
 		parts: parts{
-			identity: accountadapter.New(client), client: client, health: health.NewClient(healthEndpoint), clock: clock.System{},
+			identity: accountadapter.New(client), client: client, health: health.NewClient(healthEndpoint), clock: waits,
 			vaults: vaults, state: hoststore.New(vaults), process: processHost.NewClient(t),
 		},
 	}
@@ -160,6 +166,59 @@ func expectSignIn(t *testing.T, server *countingServer, after int, when string) 
 	}
 }
 
+// countingClock is the clock of the machine that counts the waits started on it, by length, and the waits that run.
+type countingClock struct {
+	clock.System
+	mu      sync.Mutex
+	started map[time.Duration]int
+	active  int
+}
+
+func (c *countingClock) Wait(ctx context.Context, d time.Duration) error {
+	c.mu.Lock()
+	c.started[d]++
+	c.active++
+	c.mu.Unlock()
+	defer func() {
+		c.mu.Lock()
+		c.active--
+		c.mu.Unlock()
+	}()
+	return c.System.Wait(ctx, d)
+}
+
+func (c *countingClock) countWaits(d time.Duration) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.started[d]
+}
+
+func (c *countingClock) countActive() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.active
+}
+
+func waitUntil(t *testing.T, what string, isDone func() bool) {
+	t.Helper()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(waitLimit)
+	for !isDone() {
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatalf("%s did not happen within %v", what, waitLimit)
+		}
+	}
+}
+
+// awaitChoiceRead waits until the sign-in, after the reads counted in after, read that Numen Sync is not chosen.
+func (d *computer) awaitChoiceRead(t *testing.T, after int) {
+	t.Helper()
+	waitUntil(t, "the read of the choice by the sign-in", func() bool { return d.clock.countWaits(choiceReadInterval) > after })
+}
+
 func readJSONFields(t *testing.T, value any) map[string]any {
 	t.Helper()
 	encoded, err := json.Marshal(value)
@@ -186,14 +245,15 @@ func expectNotChosenAnswer(t *testing.T, method string, value any) {
 
 func TestRuntime_SendsNothingToTheSyncServerWhileNumenSyncIsNotChosen(t *testing.T) {
 	server := newCountingServer(t)
-	_, backend := newComputer(t).start(t, server)
+	d := newComputer(t)
+	_, backend := d.start(t, server)
 	ctx := t.Context()
 
 	logError(t, getError(backend.Vaults.GetStatus(ctx, api.GetStatusRequest{})))
 	logError(t, getError(backend.Subscription.GetSubscription(ctx, api.GetSubscriptionRequest{})))
 	logError(t, getError(backend.Account.GetAccountState(ctx, api.GetAccountStateRequest{})))
 	logError(t, getError(backend.Vaults.ListVaults(ctx, api.ListVaultsRequest{})))
-	time.Sleep(quietPeriod)
+	d.awaitChoiceRead(t, 0)
 
 	expectNoRequest(t, server, "with an identity and no choice")
 }
@@ -230,7 +290,7 @@ func TestRuntime_RaisesNoHealthItemWhileNumenSyncIsNotChosen(t *testing.T) {
 	d := newComputer(t)
 	d.start(t, server)
 
-	time.Sleep(quietPeriod)
+	d.awaitChoiceRead(t, 0)
 
 	if items := d.health.List(); len(items) != 0 {
 		t.Errorf("health items = %+v, want none on a device that did not choose Numen Sync", items)
@@ -257,8 +317,9 @@ func TestRuntime_SignsInAfterEachActionThatChoosesNumenSync(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			server := newCountingServer(t)
-			_, backend := newComputer(t).start(t, server)
-			time.Sleep(quietPeriod)
+			d := newComputer(t)
+			_, backend := d.start(t, server)
+			d.awaitChoiceRead(t, 0)
 			expectNoRequest(t, server, "before "+name)
 
 			logError(t, act(t.Context(), backend))
@@ -272,7 +333,7 @@ func TestRuntime_SignsInAfterARestartOnceNumenSyncIsChosen(t *testing.T) {
 	server := newCountingServer(t)
 	d := newComputer(t)
 	first, backend := d.start(t, server)
-	time.Sleep(quietPeriod)
+	d.awaitChoiceRead(t, 0)
 	expectNoRequest(t, server, "before the plans opened")
 	logError(t, getError(backend.Subscription.ListPlans(t.Context(), api.ListPlansRequest{})))
 	first.stop()
@@ -287,15 +348,16 @@ func TestRuntime_ANewIdentityStartsWithoutTheChoiceOfTheIdentityBefore(t *testin
 	server := newCountingServer(t)
 	d := newComputer(t)
 	first, backend := d.start(t, server)
-	time.Sleep(quietPeriod)
+	d.awaitChoiceRead(t, 0)
 	expectNoRequest(t, server, "before the plans opened")
 	logError(t, getError(backend.Subscription.ListPlans(t.Context(), api.ListPlansRequest{})))
 	first.stop()
 	d.identity.CreateIdentity()
 	before := len(server.getPaths())
+	reads := d.clock.countWaits(choiceReadInterval)
 
 	d.start(t, server)
-	time.Sleep(quietPeriod)
+	d.awaitChoiceRead(t, reads)
 
 	if paths := server.getPaths()[before:]; len(paths) != 0 {
 		t.Errorf("with a new identity the plugin sent %d requests to the sync server, want none: %v", len(paths), paths)
@@ -306,13 +368,14 @@ func TestRuntime_KeepsTheChoiceForTheServerAddressItWasMadeAt(t *testing.T) {
 	chosen, other := newCountingServer(t), newCountingServer(t)
 	d := newComputer(t)
 	first, backend := d.start(t, chosen)
-	time.Sleep(quietPeriod)
+	d.awaitChoiceRead(t, 0)
 	expectNoRequest(t, chosen, "before the plans opened")
 	logError(t, getError(backend.Subscription.ListPlans(t.Context(), api.ListPlansRequest{})))
 	first.stop()
+	reads := d.clock.countWaits(choiceReadInterval)
 
 	d.start(t, other)
-	time.Sleep(quietPeriod)
+	d.awaitChoiceRead(t, reads)
 
 	expectNoRequest(t, other, "at another server address")
 }
@@ -321,7 +384,7 @@ func TestRuntime_SignsInAfterThePersonApprovesANewDevice(t *testing.T) {
 	server := newCountingServer(t)
 	d := newComputer(t)
 	d.start(t, server)
-	time.Sleep(quietPeriod)
+	d.awaitChoiceRead(t, 0)
 	expectNoRequest(t, server, "before the approval")
 	phone, err := identity.NewDeviceKey(rand.Reader)
 	if err != nil {
@@ -342,7 +405,7 @@ func TestRuntime_SignsInAfterThisDeviceJoinsAnIdentityByAQRCode(t *testing.T) {
 	server := newCountingServer(t)
 	d := newComputer(t)
 	d.start(t, server)
-	time.Sleep(quietPeriod)
+	d.awaitChoiceRead(t, 0)
 	expectNoRequest(t, server, "before the QR code was scanned")
 	if err := d.identity.ScanLink([]byte(scannedChannel), ""); err != nil {
 		t.Fatal(err)
@@ -366,7 +429,7 @@ func TestRuntime_DoesNotSignInAfterALinkThatEndedWithoutAJoin(t *testing.T) {
 	if err := d.identity.CloseLink(); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(quietPeriod)
+	waitUntil(t, "the close of the relay channel", func() bool { return server.countPath(syncv1connect.LinkServiceCloseChannelProcedure) > 0 })
 
 	if count := server.countPath(syncv1connect.SignInServiceGetChallengeProcedure); count != 0 {
 		t.Errorf("the plugin signed in %d times after a link that ended without a join, want never", count)
@@ -375,10 +438,11 @@ func TestRuntime_DoesNotSignInAfterALinkThatEndedWithoutAJoin(t *testing.T) {
 
 func TestRuntime_ListsTheCloudVaultsForTheVaultListWithoutSigningIn(t *testing.T) {
 	server := newCountingServer(t)
-	r, _ := newComputer(t).start(t, server)
+	d := newComputer(t)
+	r, _ := d.start(t, server)
 
 	logError(t, getError(newVaultProvider(r).ListRemoteVaults(t.Context())))
-	time.Sleep(quietPeriod)
+	d.awaitChoiceRead(t, 0)
 
 	expectNoRequest(t, server, "after the vault list read the cloud vaults")
 }
@@ -411,7 +475,7 @@ func TestRuntime_DoesNotAskTheHostToKeepItRunningWhileNumenSyncIsNotChosen(t *te
 	d.start(t, newCountingServer(t))
 
 	expectKeeps(t, d, []bool{false}, "with an identity and no choice")
-	time.Sleep(quietPeriod)
+	d.awaitChoiceRead(t, 0)
 	expectKeeps(t, d, []bool{false}, "after the reads of the choice")
 }
 
