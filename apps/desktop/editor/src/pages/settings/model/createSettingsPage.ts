@@ -211,14 +211,6 @@ function createInstallationDeclared(deps: Pick<InstallationPluginDeps, 'rest'>) 
   return { app, appGroups, plugins }
 }
 
-function createInstallationCatalog(deps: Pick<InstallationPluginDeps, 'api' | 'catalogEntries'>) {
-  return {
-    catalog: deps.catalogEntries,
-    processes: deps.api.processes,
-    getAudits: deps.api.readAudits,
-  }
-}
-
 function createInstallationPlugin(
   deps: Omit<InstallationPluginDeps, 'getSettingsViews' | 'getSlotGroups' | 'catalogEntries'>,
 ) {
@@ -304,7 +296,9 @@ function createSettingsTabConfig(deps: SettingsTabConfigDeps): Installation {
     settings: createInstallationSettings(deps.settings),
     plugin: {
       ...createInstallationPlugin(deps.plugin),
-      ...createInstallationCatalog(deps.plugin),
+      catalog: deps.plugin.catalogEntries,
+      processes: deps.plugin.api.processes,
+      getAudits: deps.plugin.api.readAudits,
       ...createInstallationDeclared(deps.plugin),
       ...createInstallationPluginViews(deps.plugin),
       ...createInstallationSlots(deps.plugin),
