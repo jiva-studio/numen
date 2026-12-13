@@ -106,6 +106,37 @@ function watchDuration(audio: HTMLMediaElement, onDuration: (ms: number) => void
   return readDuration
 }
 
+/**
+ * The time in seconds each element is to go to once it has read the metadata of the recording it
+ * holds: WebKit drops a time set before that.
+ */
+const pendingTimes = new WeakMap<HTMLMediaElement, number>()
+
+function setSource(audio: HTMLMediaElement, src: string): void {
+  pendingTimes.delete(audio)
+  audio.src = src
+}
+
+function setTime(audio: HTMLMediaElement, seconds: number): void {
+  if (audio.readyState >= HAVE_METADATA) {
+    pendingTimes.delete(audio)
+    audio.currentTime = seconds
+    return
+  }
+  if (!pendingTimes.has(audio)) {
+    audio.addEventListener(
+      'loadedmetadata',
+      () => {
+        const pending = pendingTimes.get(audio)
+        pendingTimes.delete(audio)
+        if (pending !== undefined) audio.currentTime = pending
+      },
+      { once: true },
+    )
+  }
+  pendingTimes.set(audio, seconds)
+}
+
 function bindAudioListeners(
   audio: HTMLMediaElement,
   state: {
@@ -228,7 +259,7 @@ export function createMediaPlayer(create: MediaFactory = createVideoElement): Pl
     const audio = getElement()
     if (!audio || !next) return null
     if (url.value === next) return audio
-    audio.src = next
+    setSource(audio, next)
     url.value = next
     position.value = 0
     duration.value = 0
@@ -270,7 +301,7 @@ export function createMediaPlayer(create: MediaFactory = createVideoElement): Pl
       if (!audio) return
       const to = Math.max(0, Math.round(ms))
       position.value = to
-      audio.currentTime = to / 1000
+      setTime(audio, to / 1000)
     },
 
     getDuration: createLengthReader(create),
