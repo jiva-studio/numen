@@ -9,7 +9,7 @@ import type { VNode } from 'vue'
  */
 import { WelcomeLead } from '../welcome-lead'
 import { WelcomeVaults } from '../welcome-vaults'
-import type { FooterEntry, VaultRow, WelcomeAction } from '../../model/welcome'
+import type { CloudVaultRow, FooterEntry, VaultRow, WelcomeAction } from '../../model/welcome'
 
 withDefaults(
   defineProps<{
@@ -18,14 +18,16 @@ withDefaults(
     vaults: readonly VaultRow[]
     heading: string
     footer?: FooterEntry | null
+    cloud?: readonly CloudVaultRow[]
+    cloudHeading?: string
   }>(),
-  { ways: () => [], footer: null },
+  { ways: () => [], footer: null, cloud: () => [], cloudHeading: '' },
 )
 
 defineEmits<{
   /** A way chosen, by the identifier the caller gave it. */
   (event: 'run', id: string): void
-  /** A vault on the list chosen. */
+  /** A vault on the list, or of the cloud, chosen. */
   (event: 'open', id: string): void
   /** The row below the list pressed. */
   (event: 'take-footer'): void
@@ -47,6 +49,8 @@ defineSlots<{
       :vaults="vaults"
       :heading="heading"
       :footer="footer"
+      :cloud="cloud"
+      :cloud-heading="cloudHeading"
       @open="$emit('open', $event)"
       @take-footer="$emit('take-footer')"
     >

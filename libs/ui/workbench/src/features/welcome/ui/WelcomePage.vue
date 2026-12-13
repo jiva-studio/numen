@@ -2,14 +2,14 @@
 import type { VNode } from 'vue'
 /**
  * The screen a window opens on: the mark and the name, the ways in under the
- * keystrokes that reach them, the vaults this installation holds, and what
- * build this is in the corner.
+ * keystrokes that reach them, the vaults this installation holds, the vaults of
+ * the cloud that are not on this device, and what build this is in the corner.
  *
  * Both windows open on it. What each of them offers is its own; the screen
  * draws the rows it is given and decides nothing.
  */
 import { WelcomeColumn } from './welcome-column'
-import type { FooterEntry, VaultRow, WelcomeAction } from '../model/welcome'
+import type { CloudVaultRow, FooterEntry, VaultRow, WelcomeAction } from '../model/welcome'
 
 withDefaults(
   defineProps<{
@@ -18,15 +18,17 @@ withDefaults(
     vaults: readonly VaultRow[]
     heading: string
     footer?: FooterEntry | null
+    cloud?: readonly CloudVaultRow[]
+    cloudHeading?: string
     version?: string
   }>(),
-  { ways: () => [], footer: null, version: '' },
+  { ways: () => [], footer: null, cloud: () => [], cloudHeading: '', version: '' },
 )
 
 defineEmits<{
   /** A way chosen, by the identifier the caller gave it. */
   (event: 'run', id: string): void
-  /** A vault on the list chosen. */
+  /** A vault on the list, or of the cloud, chosen. */
   (event: 'open', id: string): void
   /** The row below the list pressed. */
   (event: 'take-footer'): void
@@ -48,6 +50,8 @@ defineSlots<{
       :vaults="vaults"
       :heading="heading"
       :footer="footer"
+      :cloud="cloud"
+      :cloud-heading="cloudHeading"
       @run="$emit('run', $event)"
       @open="$emit('open', $event)"
       @take-footer="$emit('take-footer')"

@@ -10,7 +10,7 @@ import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { KeyCap } from '@numen/ui'
 import WelcomePage from './WelcomePage.vue'
 import { VAULT_LETTERS } from '../lib/vaultLetters'
-import type { FooterEntry, VaultRow, WelcomeAction } from '../model/welcome'
+import type { CloudVaultRow, FooterEntry, VaultRow, WelcomeAction } from '../model/welcome'
 
 enableAutoUnmount(afterEach)
 
@@ -345,5 +345,41 @@ describe('the screen drawn short', () => {
 
     expect(screen.emitted('run')).toStrictEqual([['settings']])
     expect(screen.emitted('open')).toStrictEqual([['optics']])
+  })
+})
+
+describe('a vault of the cloud that is not on this device', () => {
+  const cloud: readonly CloudVaultRow[] = [{ id: 'cloud:a1', name: 'Herbarium', detail: '1.9 GB' }]
+
+  const drawWithCloud = (rows: readonly CloudVaultRow[]) =>
+    mount(WelcomePage, {
+      props: {
+        name: 'numen',
+        vaults: [vault('physics')],
+        heading: 'Vaults',
+        cloud: rows,
+        cloudHeading: 'Cloud',
+      },
+    })
+
+  it('stands under the heading of the cloud, with its size, and carries no letter', () => {
+    const screen = drawWithCloud(cloud)
+
+    expect(screen.findAll('h2').map((one) => one.text())).toStrictEqual(['Vaults', 'Cloud'])
+    expect(screen.find('.welcome-page__row--cloud').text()).toContain('Herbarium')
+    expect(screen.find('.welcome-page__row--cloud').text()).toContain('1.9 GB')
+    expect(caps(screen)).toStrictEqual(['A'])
+  })
+
+  it('is chosen by the hand, by the identity it was given', async () => {
+    const screen = drawWithCloud(cloud)
+
+    await screen.find('.welcome-page__row--cloud').trigger('click')
+
+    expect(screen.emitted('open')).toStrictEqual([['cloud:a1']])
+  })
+
+  it('leaves no heading of the cloud while the cloud holds none', () => {
+    expect(drawWithCloud([]).findAll('h2').map((one) => one.text())).toStrictEqual(['Vaults'])
   })
 })

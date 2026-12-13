@@ -19,14 +19,15 @@ import {
   type CommandTarget,
   type VaultRef,
 } from '@/shared/model/command'
-import type { VaultList } from '@/entities/vault'
+import { getCloudRowId, type CloudVault, type VaultList } from '@/entities/vault'
 import { formatError } from '@/shared/api/errors'
 import { WORDS as words } from '@/shared/ui/words'
-import { COMMANDS, createVaultRows, createWelcomeActions } from '../lib/screen'
+import { COMMANDS, createCloudRows, createVaultRows, createWelcomeActions } from '../lib/screen'
 import { WELCOME_WORDS } from '../words'
 
 export interface WelcomeScreenProps {
   vaultList: VaultList
+  cloudVaults?: readonly CloudVault[]
   tabs: readonly Tab[]
   commands: Commands
   search: SearchState
@@ -64,6 +65,8 @@ export function useWelcomeScreen(props: WelcomeScreenProps) {
 
   const vaults = computed(() => createVaultRows(props.vaultList, { ...words, ...WELCOME_WORDS }))
 
+  const cloud = computed(() => createCloudRows(props.cloudVaults ?? []))
+
   /** Whether the welcome screen is the one the user is viewing and typing into. */
   const isWelcoming = computed(
     () => props.tabs.length === 0 && !props.search.open.value && !props.commands.palette.open.value,
@@ -79,13 +82,12 @@ export function useWelcomeScreen(props: WelcomeScreenProps) {
   }
 
   function onOpen(id: string): void {
-    const one = props.vaultList.vaults.find((vault) => vault.id === id)
-    if (!one) return
+    const vault = findVault(id)
+    if (!vault) return
     if (id === props.vaultList.showing) {
       props.openCurrentVault?.()
       return
     }
-    const vault: VaultRef = { id: one.id, name: one.name }
     runInBackground(
       runInvocation(
         createInvocation(COMMAND.openVault, { ...props.getTarget(), vault }),
@@ -108,6 +110,13 @@ export function useWelcomeScreen(props: WelcomeScreenProps) {
     onOpen(one.id)
   }
 
+  function findVault(id: string): VaultRef | undefined {
+    const local = props.vaultList.vaults.find((one) => one.id === id)
+    if (local) return { id: local.id, name: local.name }
+    const remote = props.cloudVaults?.find((one) => getCloudRowId(one.remoteId) === id)
+    return remote ? { id, name: remote.name } : undefined
+  }
+
   onMounted(() => win.addEventListener('keydown', onKeyDown))
   onUnmounted(() => win.removeEventListener('keydown', onKeyDown))
 
@@ -115,6 +124,7 @@ export function useWelcomeScreen(props: WelcomeScreenProps) {
     adding,
     ways,
     vaults,
+    cloud,
     onRun,
     onOpen,
     onTakeFooter,

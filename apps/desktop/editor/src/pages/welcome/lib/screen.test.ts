@@ -9,7 +9,7 @@ import { defineComponent, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { getKeyChord } from '@numen/ui'
-import type { VaultList, Vault } from '@/entities/vault'
+import type { CloudVault, VaultList, Vault } from '@/entities/vault'
 import { ReportedError } from '@numen/result'
 import {
   COMMAND,
@@ -23,6 +23,7 @@ import { useWelcomeScreen, type WelcomeScreenProps } from '../model/useWelcomeSc
 import { WELCOME_WORDS } from '../words'
 import {
   COMMANDS,
+  createCloudRows,
   createVaultRows,
   createWelcomeActions,
   type CurrentVault,
@@ -228,6 +229,18 @@ describe('the vaults the screen lists', () => {
   })
 })
 
+describe('the vaults of the cloud the screen lists', () => {
+  it('holds each under its name, with its size, by the id of its row', () => {
+    const cloud: readonly CloudVault[] = [
+      { remoteId: 'aa11', name: 'Herbarium', sizeBytes: 2040109466, vaultId: '' },
+    ]
+
+    expect(createCloudRows(cloud)).toStrictEqual([
+      { id: 'cloud:aa11', name: 'Herbarium', detail: '1.9 GB' },
+    ])
+  })
+})
+
 describe('useWelcomeScreen', () => {
   const CustomIcon = defineComponent({ template: '<svg />' })
 
@@ -361,6 +374,33 @@ describe('useWelcomeScreen', () => {
     expect(failingDoing.writeMessage).toHaveBeenCalledWith('registry failure', 'error')
 
     failing.wrapper.unmount()
+    wrapper.unmount()
+  })
+
+  it('gets a vault of the cloud through the command that opens a vault, as the title bar does', async () => {
+    const opened: CommandTarget['vault'][] = []
+    const doing = createCommandDeps({
+      registry: {
+        get: (id) =>
+          id === COMMAND.openVault
+            ? (invocation) => {
+                opened.push(invocation.target.vault)
+                return Promise.resolve()
+              }
+            : undefined,
+      },
+    })
+    const cloudVaults: readonly CloudVault[] = [
+      { remoteId: 'aa11', name: 'Herbarium', sizeBytes: 2048, vaultId: '' },
+    ]
+    const { screen, wrapper } = mountWelcome({ doing, cloudVaults })
+
+    expect(screen.cloud.value.map((one) => one.name)).toStrictEqual(['Herbarium'])
+    screen.onOpen('cloud:aa11')
+    screen.onOpen('cloud:gone')
+    await flushPromises()
+
+    expect(opened).toStrictEqual([{ id: 'cloud:aa11', name: 'Herbarium' }])
     wrapper.unmount()
   })
 
