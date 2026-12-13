@@ -73,9 +73,8 @@ const createServices = () => {
       getRelations: () => relations,
       getFiles: () => files,
     },
+    window: { getWorkspace: () => workspace, getCommands: () => commands },
     ui: {
-      getWorkspace: () => workspace,
-      getCommands: () => commands,
       commandAccess: {
         isListed: (command) => LISTED_COMMANDS.includes(command) || command in COMMAND_PERMISSIONS,
         getPermission: (command) => COMMAND_PERMISSIONS[command],

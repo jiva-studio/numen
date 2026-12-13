@@ -94,14 +94,19 @@ function createHost(
       ...overrides.vault,
     },
     views: { drops: ui.drops as never, ...overrides.views },
-    ui: {
+    window: {
       getWorkspace: () => ui.workspace,
       getWindow: () => ui.window,
       getCommands: () => ui.commands,
+      getVaultFlags: () => undefined,
+      getNotices: () => ui.notices as never,
+      getPicker: () => ui.picker as never,
+      getDialogs: () => undefined,
+      ...overrides.window,
+    },
+    ui: {
       commandAccess: { isListed: () => true },
       getSlots: () => ui.slots as never,
-      forPlugin: { getVaultFlags: () => undefined, getNotices: () => ui.notices as never },
-      prompts: { getPicker: () => ui.picker as never, getDialogs: () => undefined },
       ...overrides.ui,
     },
     work: {

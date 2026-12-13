@@ -87,9 +87,9 @@ const createBar = (name: string, context: BarContext) =>
 const registerBar = async (pluginId: string, name = 'LedgerBar') => {
   const { contextHost } = hosts.current!
   const context = {
-    app: contextHost.ui.app,
+    app: contextHost.ui.window.app,
     vaults: contextHost.vault.getVaults(),
-    window: contextHost.ui.getWindow(),
+    window: contextHost.ui.window.getWindow(),
   }
   contextHost.views.registerSlotView(pluginId, 'titleBar', {
     id: 'bar',
@@ -226,7 +226,7 @@ describe('the platform the plugins of the window are given', () => {
       frame.platform = platform
       await mountWindow()
 
-      expect(hosts.current!.contextHost.ui.app.platform).toBe(platform)
+      expect(hosts.current!.contextHost.ui.window.app.platform).toBe(platform)
     },
   )
 })

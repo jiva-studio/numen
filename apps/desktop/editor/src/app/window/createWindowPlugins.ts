@@ -3,6 +3,7 @@
  * services a plugin is given, made without the host: the services reach the commands through the
  * port, which the palettes connect once they are made.
  */
+import { APP_COMMAND_OWNER } from '@numen/plugin-loader'
 import { createCommandTitleReader } from '@/entities/command'
 import { useDeclaredCommands } from '@/features/plugin-commands'
 import {
@@ -173,7 +174,7 @@ export function createWindowPlugins(deps: WindowPluginsDeps) {
   syncFileProvider(services.files, pluginHost.contextHost.events.onVaultChange, rest.state.plugins)
   vault.vaultChanges.subscribe((event) => {
     services.notes.clearRelatedNotes()
-    pluginHost.notifyVaultChange(event)
+    pluginHost.contextHost.events.emitVaultChange(APP_COMMAND_OWNER, event)
   })
   const { declaredCommands, slotGroups } = startDeclaredCommands({
     foundation,

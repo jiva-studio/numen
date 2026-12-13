@@ -139,26 +139,27 @@ interface ContextVaultHost {
 
 /**
  * The window a plugin draws in: its application, its target, how it opens web links, its workspace,
- * commands, frame, notices and slots. A service the window lacks answers undefined.
+ * commands, frame, notices and prompts. A service the window lacks answers undefined.
  */
-export interface ContextUiHost {
+export interface ContextWindowHost {
   readonly app: AppInfo
   readonly target: string
   readonly openExternal: (url: string) => Promise<void>
   readonly getWorkspace: () => WorkspaceHost | undefined
   readonly getCommands: () => CommandsHost | undefined
+  readonly getWindow: () => WindowHost | undefined
+  readonly getVaultFlags: (pluginId: string) => VaultFlagsHost | undefined
+  readonly getNotices: (pluginId: string) => NoticeHost
+  readonly getPicker: () => PickerHost | undefined
+  readonly getDialogs: () => DialogHost | undefined
+}
+
+/** The window a plugin draws in, which commands a plugin may run, and the slots of the window. */
+export interface ContextUiHost {
+  readonly window: ContextWindowHost
   readonly commandAccess: {
     readonly isListed: (command: string) => boolean
     readonly getPermission?: (command: string) => string | undefined
-  }
-  readonly getWindow: () => WindowHost | undefined
-  readonly forPlugin: {
-    readonly getVaultFlags: (pluginId: string) => VaultFlagsHost | undefined
-    readonly getNotices: (pluginId: string) => NoticeHost
-  }
-  readonly prompts: {
-    readonly getPicker: () => PickerHost | undefined
-    readonly getDialogs: () => DialogHost | undefined
   }
   readonly getSlots: () => SlotHost
 }

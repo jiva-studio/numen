@@ -116,10 +116,14 @@ export function createShellHost(deps: ShellHostDeps) {
       getConnections: (pluginId) => deps.getConnections(pluginId),
     },
   })
-  const { views } = pluginHost.contextHost
+  const { views, settings } = pluginHost.contextHost
 
   return {
-    host: pluginHost.lifecycle,
+    host: {
+      ...pluginHost.lifecycle,
+      getSetting: settings.getSetting,
+      watchSetting: settings.watchSetting,
+    },
     styles: pluginHost.slotViews.styles,
     /** The view a plugin draws in the title bar, or null while none does. */
     titleBarView: pluginHost.slotViews.getSlotView(SLOT.titleBar),

@@ -165,11 +165,12 @@ function createUi(
 ): Omit<PluginUi, 'mountView'> {
   const { check, add } = tracking
   const { ui, views } = host
-  const commands = ui.getCommands()
+  const windowHost = ui.window
+  const commands = windowHost.getCommands()
   return pickDefinedParts<Omit<PluginUi, 'mountView'>>({
-    workspace: ui.getWorkspace(),
-    window: trackWindow(ui.getWindow(), add),
-    vaultFlags: ui.forPlugin.getVaultFlags(pluginId),
+    workspace: windowHost.getWorkspace(),
+    window: trackWindow(windowHost.getWindow(), add),
+    vaultFlags: windowHost.getVaultFlags(pluginId),
     commands:
       commands &&
       trackCommands(
@@ -183,9 +184,9 @@ function createUi(
       ),
     drops: views.drops,
     slots: trackSlots(ui.getSlots(), add),
-    notices: ui.forPlugin.getNotices(pluginId),
-    picker: ui.prompts.getPicker(),
-    dialogs: trackDialogs(ui.prompts.getDialogs(), add),
+    notices: windowHost.getNotices(pluginId),
+    picker: windowHost.getPicker(),
+    dialogs: trackDialogs(windowHost.getDialogs(), add),
   })
 }
 
@@ -250,10 +251,10 @@ function createPluginContext(scope: PartsScope, host: PluginContextHost): Plugin
   return pickDefinedParts<PluginContext>({
     identity: {
       id: pluginId,
-      target: host.ui.target,
-      app: host.ui.app,
+      target: host.ui.window.target,
+      app: host.ui.window.app,
       openExternal: guardService(
-        { openExternal: createExternalOpener(host.ui.openExternal) },
+        { openExternal: createExternalOpener(host.ui.window.openExternal) },
         rules.identity,
         { check },
       ).openExternal,
