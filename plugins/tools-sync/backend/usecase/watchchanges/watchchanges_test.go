@@ -363,8 +363,8 @@ func (w *world) expectNoReopen(t *testing.T, run *running) {
 
 func (w *world) expectOpenings(t *testing.T, run *running, want int) {
 	t.Helper()
-	// After each refused open the watch waits for the next sign-in and for nothing else.
-	synctest.WaitUntil(t, "the waits for the next sign-in", func() bool { return int(run.parks.Load()) >= want })
+	// One attempt makes every refused open, the one after its own sign-in included, before the watch waits for the next sign-in.
+	synctest.WaitUntil(t, "the wait for the next sign-in", func() bool { return run.parks.Load() > 0 })
 	if got := w.countOpenings(); got != want {
 		t.Fatalf("opens = %d, want %d: the refused opens and no retry before the next sign-in", got, want)
 	}
