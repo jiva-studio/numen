@@ -113,7 +113,7 @@ describe('watching the cloud vaults', () => {
     expect(stopped).toStrictEqual({ wake: 1, timer: 1 })
   })
 
-  it('does not overlap two refreshes, and lists once more after those asked while one ran', async () => {
+  it('runs one refresh at a time and lists again after a refresh requested during it', async () => {
     const { state, ports } = setup()
     let release: (() => void) | undefined
     const list = vi

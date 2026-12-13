@@ -365,7 +365,7 @@ describe('a vault of the cloud that is not on this device', () => {
       },
     })
 
-  it('stands in the list of the vaults with no heading of its own, with its size, and carries the letter after the last vault of this device', () => {
+  it('shows a cloud vault in the vault list without a heading, with its size and the next letter', () => {
     const screen = drawWithCloud(cloud)
 
     expect(screen.findAll('h2').map((one) => one.text())).toStrictEqual(['Vaults'])

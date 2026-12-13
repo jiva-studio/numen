@@ -49,7 +49,7 @@ describe('the cloud vaults of the window on a change of the catalog', () => {
     expect(vaults.countCloudRefreshes()).toBe(2)
   })
 
-  it('are read again when the identity is gone and the count returns to zero', async () => {
+  it('refresh the cloud vaults when the identity is removed and the count resets to zero', async () => {
     const { change, vaults } = setup()
     change.value = answer(5)
     await nextTick()

@@ -77,7 +77,7 @@ describe('useCloudVaults', () => {
   })
 })
 
-describe('useCloudVaults on a refresh asked while one runs', () => {
+describe('useCloudVaults refresh during a running refresh', () => {
   it('lists once more after the running refresh, and shows the later list', async () => {
     let answerFirst: () => void = () => undefined
     const listRemoteVaults = vi
