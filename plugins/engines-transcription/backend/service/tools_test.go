@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/recording"
 )
 
 func TestRegistryListsTranscriptCreateAsAWritingTool(t *testing.T) {
@@ -56,6 +57,29 @@ func TestTheTranscriptionToolHasItsInstructions(t *testing.T) {
 	for _, sentence := range sentences {
 		if !isOneSentence(sentence) {
 			t.Errorf("an instruction of transcript_create is not one sentence: %q", sentence)
+		}
+	}
+}
+
+// The tool names the formats the decoder reads, so an agent does not call it on another file.
+func TestTranscriptCreateNamesTheFormatsTheDecoderReads(t *testing.T) {
+	w := newWire(t)
+
+	listing, err := w.registry.ListTools(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	formats := recording.JoinFormatNames()
+	for _, info := range listing.Tools {
+		if info.GetName() != "transcript_create" {
+			continue
+		}
+		if !strings.Contains(info.GetDescription(), formats) {
+			t.Errorf("the description of transcript_create does not name %s: %q", formats, info.GetDescription())
+		}
+		if !strings.Contains(strings.Join(info.Instructions, " "), formats) {
+			t.Errorf("no instruction of transcript_create names %s: %q", formats, info.Instructions)
 		}
 	}
 }

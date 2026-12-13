@@ -180,7 +180,7 @@ The settings of the plugin Document OCR.
 
 ### `md.numen.engines.transcription`
 
-The settings of the plugin Audio/Video Transcription.
+The settings of the plugin Audio Transcription.
 
 | | | |
 | --- | --- | --- |

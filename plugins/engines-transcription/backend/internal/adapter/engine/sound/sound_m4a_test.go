@@ -144,7 +144,7 @@ func TestM4AOfOpusIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ms, err := GetDuration(raw); err == nil || !strings.Contains(err.Error(), "only AAC") {
+	if ms, err := GetDuration(raw); err == nil || !strings.Contains(err.Error(), "the file is M4A but not AAC") {
 		t.Errorf("the duration of an Opus m4a is %d, %v, want it refused as not AAC", ms, err)
 	}
 }

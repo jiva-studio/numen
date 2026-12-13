@@ -337,7 +337,7 @@ func getM4ADuration(raw []byte) (int, error) {
 	}
 	info := reader.Info()
 	if info.Codec != m4a.CodecAACLC {
-		return 0, fmt.Errorf("the m4a recording is %v, and only AAC is read", info.Codec)
+		return 0, fmt.Errorf("the file is M4A but not AAC: its audio is %v", info.Codec)
 	}
 	return int(info.Duration.Milliseconds()), nil
 }

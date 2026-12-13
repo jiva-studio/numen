@@ -14,20 +14,20 @@ Feature: Plugin settings
     @smoke
     Scenario: The settings list the plugins
       When the person runs the command "Open settings"
-      Then the Settings tab titled "Settings" has "Audio/Video Transcription"
+      Then the Settings tab titled "Settings" has "Audio Transcription"
       And the Settings tab titled "Settings" has "Document OCR"
 
     Scenario: A model is shown with its languages
       Given the person runs the command "Open settings"
-      Then the setting "Model" of the plugin "Audio/Video Transcription" is "Parakeet TDT 0.6B v3"
-      And the setting "Model" of the plugin "Audio/Video Transcription" has the option "25 European languages"
+      Then the setting "Model" of the plugin "Audio Transcription" is "Parakeet TDT 0.6B v3"
+      And the setting "Model" of the plugin "Audio Transcription" has the option "25 European languages"
 
     Scenario: A model is kept when the Settings tab is closed
       Given the person runs the command "Open settings"
-      And the person sets the setting "Model" of the plugin "Audio/Video Transcription" to "Parakeet TDT 0.6B v2"
+      And the person sets the setting "Model" of the plugin "Audio Transcription" to "Parakeet TDT 0.6B v2"
       And the person closes the Settings tab titled "Settings"
       When the person runs the command "Open settings"
-      Then the setting "Model" of the plugin "Audio/Video Transcription" is "Parakeet TDT 0.6B v2"
+      Then the setting "Model" of the plugin "Audio Transcription" is "Parakeet TDT 0.6B v2"
 
   Rule: A setting shows the settings it needs
 

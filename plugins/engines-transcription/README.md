@@ -1,4 +1,4 @@
-# Audio/Video Transcription
+# Audio Transcription
 
 Turns your WAV, MP3, FLAC and M4A recordings into interactive, time-stamped transcripts right on your computer.
 
