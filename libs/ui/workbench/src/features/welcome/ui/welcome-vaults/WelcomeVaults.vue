@@ -54,7 +54,8 @@ defineSlots<{
       v-if="cloud.length > 0"
       :vaults="cloud"
       :start="vaults.length"
-      @open="$emit('open', $event)" />
+      @open="$emit('open', $event)"
+    />
     <WelcomeRow
       v-if="footer"
       :icon="footer.icon"
