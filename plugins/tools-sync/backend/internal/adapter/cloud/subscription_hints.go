@@ -43,12 +43,12 @@ func (h *SubscriptionHints) ApplyAccount(hint ports.AccountHint) {
 	h.Snapshot.ApplyAccount(hint)
 }
 
-// CountSubscriptionChanges returns the subscription and usage changes counted.
+// CountSubscriptionChanges returns how many hints named an entitlement or usage change.
 func (h *SubscriptionHints) CountSubscriptionChanges() uint64 {
 	return h.changes.Load()
 }
 
-// CountCatalogChanges returns the catalog changes counted.
+// CountCatalogChanges returns how many hints raised the catalog version of their stream.
 func (h *SubscriptionHints) CountCatalogChanges() uint64 {
 	h.mu.Lock()
 	defer h.mu.Unlock()
