@@ -119,7 +119,8 @@ describe('the reads of the vaults service before Numen Sync is chosen', () => {
       isSyncChosen: false,
       isReachable: false,
       items: [],
-      subscriptionChanges: 0,
+      accountChanges: 0,
+      catalogChanges: 0,
     })
     expect(starts).toStrictEqual(['never'])
   })
@@ -240,7 +241,8 @@ describe('the fixtures of the vaults service', () => {
       isSyncChosen: true,
       isReachable: true,
       items: [{ key: 'conflicts', text: '1 file changed on two computers' }],
-      subscriptionChanges: 2,
+      accountChanges: 2,
+      catalogChanges: 1,
     }
 
     expect(read('GetStatus.request')).toStrictEqual({})

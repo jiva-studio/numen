@@ -13,7 +13,7 @@ afterEach(() => {
 })
 
 const answer = (isReachable: boolean): StatusChange => ({
-  status: { hasIdentity: true, isSyncChosen: true, isReachable, items: [], subscriptionChanges: 0 },
+  status: { hasIdentity: true, isSyncChosen: true, isReachable, items: [], accountChanges: 0, catalogChanges: 0 },
   vaults: [],
 })
 

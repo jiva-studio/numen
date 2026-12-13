@@ -74,7 +74,8 @@ const createClient = (setup: Setup): VaultsClient => ({
       isSyncChosen: true,
       isReachable: setup.isReachable ?? true,
       items: [],
-      subscriptionChanges: 0,
+      accountChanges: 0,
+      catalogChanges: 0,
     })
   },
 })

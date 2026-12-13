@@ -412,7 +412,7 @@ type vaultWireRig struct {
 	cloud     *fakeCloudVaults
 	forgetter *fakeForgetter
 	heads     *fakeHeads
-	changes   *fakeSubscriptionChanges
+	changes   *fakeAccountChanges
 }
 
 func newVaultWireRig() vaultWireRig {
@@ -428,8 +428,8 @@ func newVaultWireRig() vaultWireRig {
 	hd := &fakeHeads{heads: map[string][]ports.Head{}}
 	catalogs := groups.Catalogs{Log: cataloglog.Deps{Crypto: cr, Identity: id, Chain: ch}, Host: h, Links: st, Locker: lock, Cloud: cl, Forget: fg}
 	met := contact.New()
-	changes := &fakeSubscriptionChanges{}
-	list := groups.VaultList{Host: h, State: st, Statuses: prog, Crypto: cr, Identity: id, Choice: fakeChosen{}, Contact: met, Subscription: changes}
+	changes := &fakeAccountChanges{}
+	list := groups.VaultList{Host: h, State: st, Statuses: prog, Crypto: cr, Identity: id, Choice: fakeChosen{}, Contact: met, Account: changes}
 	return vaultWireRig{vaults: newVaults(catalogs, list, hd), host: h, state: st, progress: prog, locker: lock, crypto: cr, identity: id, chain: ch, contact: met,
 		cloud: cl, forgetter: fg, heads: hd, changes: changes}
 }
@@ -726,19 +726,21 @@ func TestVaultList_ReadStatusChangeListsNoVaultsWithoutIdentity(t *testing.T) {
 	}
 }
 
-// fakeSubscriptionChanges is a count of the changes of the subscription the server hinted.
-type fakeSubscriptionChanges struct{ count uint64 }
+// fakeAccountChanges is a count of the changes of the account and of the catalog the server hinted.
+type fakeAccountChanges struct{ account, catalog uint64 }
 
-func (c *fakeSubscriptionChanges) CountSubscriptionChanges() uint64 { return c.count }
+func (c *fakeAccountChanges) CountAccountChanges() uint64 { return c.account }
 
-func TestVaultList_ReadStatusChangeCarriesTheCountOfSubscriptionChanges(t *testing.T) {
+func (c *fakeAccountChanges) CountCatalogChanges() uint64 { return c.catalog }
+
+func TestVaultList_ReadStatusChangeCarriesTheCountsOfAccountAndCatalogChanges(t *testing.T) {
 	t.Parallel()
 	rig := newVaultWireRig()
-	rig.changes.count = 4
+	rig.changes.account, rig.changes.catalog = 4, 2
 
 	change, err := rig.vaults.ReadStatusChange(t.Context())
 
-	if err != nil || change.Status.SubscriptionChanges != 4 {
-		t.Errorf("ReadStatusChange = (%+v, %v), want 4 changes of the subscription", change.Status, err)
+	if err != nil || change.Status.AccountChanges != 4 || change.Status.CatalogChanges != 2 {
+		t.Errorf("ReadStatusChange = (%+v, %v), want 4 changes of the account and 2 of the catalog", change.Status, err)
 	}
 }

@@ -22,7 +22,8 @@ const answer = (hasIdentity: boolean, vaults: readonly Vault[] = []): StatusChan
     isSyncChosen: hasIdentity,
     isReachable: hasIdentity,
     items: [],
-    subscriptionChanges: 0,
+    accountChanges: 0,
+    catalogChanges: 0,
   },
   vaults,
 })

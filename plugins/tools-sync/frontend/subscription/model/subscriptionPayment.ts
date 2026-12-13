@@ -22,10 +22,10 @@ export interface SubscriptionPaymentOptions {
   readonly syncStatus?: SyncStatusHint | undefined
 }
 
-/** The count of the changes of the subscription the server hinted, as the status of the window last told it. */
-export const getSubscriptionChanges = (
+/** The count of the changes of the subscription or of the stored bytes the server hinted, as the status of the window last told it. */
+export const getAccountChanges = (
   status: Pick<SyncStatusHint, 'change'> | undefined,
-): number | undefined => status?.change.value?.status.subscriptionChanges
+): number | undefined => status?.change.value?.status.accountChanges
 
 function createPaymentPoller(
   options: Pick<SubscriptionPaymentOptions, 'timer'> & { pollEveryMs: number; pollLimitMs: number },
@@ -131,7 +131,7 @@ export function useSubscriptionPayment(
 
   watch(session.server, cancel)
   watch(
-    computed(() => getSubscriptionChanges(options.syncStatus)),
+    computed(() => getAccountChanges(options.syncStatus)),
     () => {
       if (waiting.value) poll().catch(reportFailure)
     },

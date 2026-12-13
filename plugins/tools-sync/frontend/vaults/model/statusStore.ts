@@ -14,7 +14,8 @@ const NO_IDENTITY: StatusChange = {
     isSyncChosen: false,
     isReachable: false,
     items: [],
-    subscriptionChanges: 0,
+    accountChanges: 0,
+    catalogChanges: 0,
   },
   vaults: [],
 }

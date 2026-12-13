@@ -51,7 +51,8 @@ const stubServer = (server: Server) => {
             isSyncChosen: server.isSyncChosen ?? server.hasIdentity,
             isReachable: true,
             items: [],
-            subscriptionChanges: 0,
+            accountChanges: 0,
+            catalogChanges: 0,
           }),
         )
       case 'WatchStatus':
@@ -63,7 +64,8 @@ const stubServer = (server: Server) => {
                 isSyncChosen: server.isSyncChosen ?? server.hasIdentity,
                 isReachable: true,
                 items: [],
-                subscriptionChanges: 0,
+                accountChanges: 0,
+                catalogChanges: 0,
               },
               vaults: getVaults(server),
             })}\n\n`,

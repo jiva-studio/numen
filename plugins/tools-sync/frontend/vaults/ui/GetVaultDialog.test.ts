@@ -38,7 +38,8 @@ const createClient = () => ({
       isSyncChosen: true,
       isReachable: true,
       items: [],
-      subscriptionChanges: 0,
+      accountChanges: 0,
+      catalogChanges: 0,
     }),
   ),
 })
