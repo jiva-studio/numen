@@ -76,3 +76,31 @@ describe('useCloudVaults', () => {
     expect(cloud.fresh.value.map((vault) => vault.name)).toStrictEqual(['Recipes'])
   })
 })
+
+describe('useCloudVaults on a refresh asked while one runs', () => {
+  it('lists once more after the running refresh, and shows the later list', async () => {
+    let answerFirst: () => void = () => undefined
+    const listRemoteVaults = vi
+      .fn<RemoteVaultClient['listRemoteVaults']>()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerFirst = () => resolve({ ok: true, value: [] })
+          }),
+      )
+      .mockResolvedValue({
+        ok: true,
+        value: [{ remoteId: 'bb22', name: 'Garden', sizeBytes: 4096, vaultId: '' }],
+      })
+    const cloud = useCloudVaults(createRemoteVaults(createClient(listRemoteVaults)))
+
+    const running = cloud.refresh()
+    await cloud.refresh()
+    await cloud.refresh()
+    answerFirst()
+    await running
+
+    expect(listRemoteVaults).toHaveBeenCalledTimes(2)
+    expect(cloud.fresh.value.map((vault) => vault.name)).toStrictEqual(['Garden'])
+  })
+})

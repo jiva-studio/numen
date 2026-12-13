@@ -108,13 +108,14 @@ export interface WindowOwnedServicesDeps {
   readonly window: Pick<VaultServices['window'], 'tasks'>
   readonly vaults: Pick<VaultServices['vaults'], 'vaultList'>
   readonly cloud?: Readonly<Ref<readonly CloudVault[]>> | undefined
+  readonly refreshCloud?: (() => Promise<void>) | undefined
   readonly hostPort: Pick<HostPort, 'commands' | 'openVault'>
   readonly backgroundTasks: BackgroundTaskHost
 }
 
 /** The buffers, the tasks, the commands and the vaults a plugin is given. */
 export function createWindowOwnedServices(deps: WindowOwnedServicesDeps) {
-  const { editing, window, vaults, hostPort, cloud } = deps
+  const { editing, window, vaults, hostPort, cloud, refreshCloud } = deps
   return {
     buffers: createBufferHost({ fileFlush: editing.fileFlush }),
     noteBuffer: editing.notes,
@@ -124,6 +125,7 @@ export function createWindowOwnedServices(deps: WindowOwnedServicesDeps) {
     vaults: createWindowVaults({
       vaultList: vaults.vaultList,
       cloud,
+      refreshCloud,
       openVault: hostPort.openVault,
     }),
   }

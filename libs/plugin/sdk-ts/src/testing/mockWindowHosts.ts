@@ -95,10 +95,11 @@ export function createMockSlotHost(): MockSlotHost {
   }
 }
 
-// MockVaultsHost is a VaultsHost whose state a test sets, and whose switches it reads back.
+// MockVaultsHost is a VaultsHost whose state a test sets, and whose switches and reads of the cloud vaults it reads back.
 export interface MockVaultsHost extends VaultsHost {
   setState(state: VaultsState): void
   getSwitches(): string[]
+  countCloudRefreshes(): number
 }
 
 export function createMockVaultsHost(
@@ -107,6 +108,7 @@ export function createMockVaultsHost(
   let state = initial
   const watchers = new Set<(value: VaultsState) => void>()
   const switches: string[] = []
+  let cloudRefreshes = 0
   return {
     getState: () => state,
     watch: (handler) => watchWith(watchers, handler, state),
@@ -114,11 +116,16 @@ export function createMockVaultsHost(
       switches.push(id)
       return Promise.resolve()
     },
+    refreshCloud: () => {
+      cloudRefreshes += 1
+      return Promise.resolve()
+    },
     setState: (next) => {
       state = next
       notifyAll(watchers, state)
     },
     getSwitches: () => [...switches],
+    countCloudRefreshes: () => cloudRefreshes,
   }
 }
 

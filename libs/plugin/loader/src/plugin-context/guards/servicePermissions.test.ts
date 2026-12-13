@@ -199,6 +199,7 @@ describe('the services of a plugin context', () => {
     expect(needs('vault.relations.resolveLinks')).toStrictEqual(['vault:read'])
     expect(needs('vault.vaults.getState')).toStrictEqual(['vault:read'])
     expect(needs('vault.vaults.switchTo')).toStrictEqual(['vault:manage'])
+    expect(needs('vault.vaults.refreshCloud')).toStrictEqual(['vault:read'])
     expect(needs('ui.commands.run')).toStrictEqual(['vault:write'])
     expect(SERVICE_RULES.tabs.close.permissions).toStrictEqual(['vault:write'])
     expect(SERVICE_RULES.settings.getEditor.permissions).toStrictEqual([])

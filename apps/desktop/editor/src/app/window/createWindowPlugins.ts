@@ -144,6 +144,7 @@ export function createWindowPlugins(deps: WindowPluginsDeps) {
       window,
       vaults,
       cloud: vaults.cloud.fresh,
+      refreshCloud: vaults.cloud.refresh,
       hostPort,
       backgroundTasks: createBackgroundTasks(deps, {
         window,

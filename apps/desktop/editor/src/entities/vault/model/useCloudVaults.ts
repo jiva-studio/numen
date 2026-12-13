@@ -1,6 +1,7 @@
 /**
  * The cloud vaults the window knows of: the last list is kept and shown at once, and a refresh
- * replaces it when the answer comes.
+ * replaces it when the answer comes. A refresh asked while one runs is not run beside it: the
+ * running one lists once more when its answer comes.
  */
 import { computed, shallowRef } from 'vue'
 import type { RemoteVaults } from '../api/remoteVaults'
@@ -10,14 +11,21 @@ export function useCloudVaults(remote: Pick<RemoteVaults, 'list'>) {
   const known = shallowRef<readonly CloudVault[]>([])
   const problem = shallowRef('')
   let isRefreshing = false
+  let isAskedAgain = false
 
   const refresh = async (): Promise<void> => {
-    if (isRefreshing) return
+    if (isRefreshing) {
+      isAskedAgain = true
+      return
+    }
     isRefreshing = true
     try {
-      const listed = await remote.list()
-      known.value = listed.ok ? listed.value : []
-      problem.value = listed.ok ? '' : listed.error
+      do {
+        isAskedAgain = false
+        const listed = await remote.list()
+        known.value = listed.ok ? listed.value : []
+        problem.value = listed.ok ? '' : listed.error
+      } while (isAskedAgain)
     } finally {
       isRefreshing = false
     }
