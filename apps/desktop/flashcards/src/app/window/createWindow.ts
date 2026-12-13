@@ -51,7 +51,7 @@ export function createWindow(transport: Transport, deps: WindowDeps = {}) {
   )
   const backgroundTasks = useWindowTasks(createTaskApi(clients.windowService), noticeQueue)
   const { getSlotLayout } = useSlotLayouts(createSlotLayoutSource(clients.settingsService))
-  const { host, styles, mountView, titleBarView } = createShellHost({
+  const { host, views } = createShellHost({
     frame: {
       openExternal: (href) => openExternalUrl(href, frameRuntime),
       getPlatform: () => frame.platform.value,
@@ -76,23 +76,22 @@ export function createWindow(transport: Transport, deps: WindowDeps = {}) {
   })
   const loader = createPluginLoader({
     host,
-    styles,
+    styles: views.styles,
     ...deps,
   })
   const start = useAppStart(listPlugins, loader)
   useWindowKeys({ tabs, vaults })
   const appearance = useAppearance({ themes: clients.themes, listPlugins }, noticeQueue)
 
-  usePluginStyles(styles, () => tabs.frontPlugins.value)
+  usePluginStyles(views.styles, () => tabs.frontPlugins.value)
 
   return {
     tabs,
     vaults: { list: vaults, isListing },
     plugins: start,
-    views: { titleBar: titleBarView, styles },
+    views,
     notices: noticeQueue,
     backgroundTasks,
-    mountView,
     appearance,
   }
 }
