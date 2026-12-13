@@ -37,7 +37,6 @@ type diskVaults struct {
 	vaults  map[domain.VaultID]domain.Vault
 	state   plugin.IndexState
 	scanned [][]string
-	// waiting counts the holds of a vault asked for that have not been answered.
 	waiting int
 
 	moves chan struct{}
@@ -67,13 +66,12 @@ func (d *diskVaults) addWaiting(delta int) {
 	d.waiting += delta
 }
 
-func (d *diskVaults) countWaiting() int {
+func (d *diskVaults) getWaitingCount() int {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.waiting
 }
 
-// countedLocks are the locks of the vaults, counting the callers that wait for one.
 type countedLocks struct {
 	vaultport.VaultLocks
 	disk *diskVaults
