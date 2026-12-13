@@ -43,13 +43,13 @@ export class ConnectionRows {
   }
 
   async chooseConnection(row: Locator, name: string): Promise<void> {
-    await this.getField(row, CONNECTION).click()
+    await this.getField(row, CONNECTION).press('Enter')
     await this.page.getByRole('option', { name: new RegExp(`^${escapeRegExp(name)}`) }).click()
   }
 
   /** A field of text, such as the model, is chosen from the list the service gives once it holds the value, and typed when it does not. */
   async chooseValue(row: Locator, field: string, value: string): Promise<void> {
-    await this.getField(row, field).click()
+    await this.getField(row, field).press('Enter')
     const search = this.page.getByRole('combobox', { name: `Search ${field.toLowerCase()}` })
     const option = this.page.getByRole('menuitemradio', { name: value, exact: true })
     await expect(search.or(option).first()).toBeVisible()
