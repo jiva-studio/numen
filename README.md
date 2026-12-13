@@ -46,7 +46,7 @@ Deep reading and study usually fragment across separate apps — a note editor, 
 - **Spaced repetition (FSRS)** — flashcards, card models, and review presets authored in Markdown, with daily time budgets, exam-date pacing, and a lightweight `numen-flashcards` companion window.
 - **Sandboxed AI agents & MCP server** — built-in assistant (OpenAI, OpenRouter, Ollama/LM Studio) plus ACP support for Claude Code, Codex, and Antigravity. No shell access, inline edit diffs, and an embedded MCP server for external tools.
 - **Optional E2E encrypted sync & sharing** — sync vaults across devices or share read-only folders with end-to-end encryption, using a passwordless 12-word key and a printable 2-of-3 PDF Recovery Kit.
-- **Extensible & scriptable** — 40+ modular plugins, a headless CLI (`numen-cli`), and an Android companion app.
+- **Extensible & scriptable** — 40+ modular plugins and a headless CLI (`numen-cli`).
 
 See [numen.md](https://numen.md) for a full visual tour and [docs.numen.md](https://docs.numen.md) for the user manual.
 

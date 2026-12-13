@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Terms of Service
-updated: 11 December 2026
+updated: 13 December 2026
 ---
 
 ## 1. Parties and definitions
@@ -22,7 +22,7 @@ updated: 11 December 2026
 
 **1.4** The Service is an optional paid addition to the Numen application. The Numen application is free software licensed under the AGPL-3.0 and is not governed by these Terms.
 
-**1.5** You agree to these Terms when you buy a Subscription, enter a license key in the Numen application, or turn on Numen Sync. By purchasing a Subscription you also agree to the [Paddle Buyer Terms](https://www.paddle.com/legal/checkout-buyer-terms).
+**1.5** You agree to these Terms when you buy a Subscription, enter a license key in the Numen application, or turn on Numen Sync. By purchasing a Subscription you also agree to the [Paddle Buyer Terms](https://www.paddle.com/legal/buyer-terms).
 
 ## 2. Identity and Recovery Words
 
@@ -139,7 +139,7 @@ updated: 11 December 2026
 
 ## 12. General
 
-**12.1** These Terms, the Refund Policy and the Privacy Policy are the whole agreement between you and us about the Service. The purchase of a Subscription is also governed by the [Paddle Buyer Terms](https://www.paddle.com/legal/checkout-buyer-terms), which prevail on purchase, payment, taxes, refunds and withdrawal.
+**12.1** These Terms, the Refund Policy and the Privacy Policy are the whole agreement between you and us about the Service. The purchase of a Subscription is also governed by the [Paddle Buyer Terms](https://www.paddle.com/legal/buyer-terms), which prevail on purchase, payment, taxes, refunds and withdrawal.
 
 **12.2** If a provision of these Terms is invalid, the other provisions remain in force.
 

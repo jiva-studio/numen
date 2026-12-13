@@ -57,7 +57,7 @@ export const WORDS = {
     },
     {
       title: 'Privacy first',
-      text: 'No email and no name. The subscription belongs to your identity.',
+      text: 'The sync server stores no email and no name. The subscription belongs to your identity.',
     },
     {
       title: 'Your notes stay yours',
