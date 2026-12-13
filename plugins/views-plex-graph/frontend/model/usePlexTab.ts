@@ -30,7 +30,7 @@ export function createPlexTab(view: PlexView, deps: PlexTabDeps): PlexTabState {
   const quickLink = useQuickLink(view, deps, map)
   const inspector = useLinkInspector(
     view,
-    { editor: deps.editor, showMessage: deps.window.showMessage },
+    { editor: deps.relations, showMessage: deps.window.showMessage },
     map,
     getName,
   )

@@ -91,20 +91,20 @@ describe('what else a plex tab asks of the window', () => {
     const { host, recorded } = createHost()
     const deps = createPlexTabDeps(host, 'plex:1')
 
-    await deps.editor.createRelated({ from: 'One.md', role: 'child' })
+    await deps.relations.createRelated({ from: 'One.md', role: 'child' })
     expect(
-      await deps.editor.createRelated({ from: 'One.md', role: 'parent', title: 'Two' }),
+      await deps.relations.createRelated({ from: 'One.md', role: 'parent', title: 'Two' }),
     ).toStrictEqual({ ok: true, value: 'Two.md' })
-    expect(await deps.editor.join('One.md', 'Two.md', { role: 'jump' })).toStrictEqual({
+    expect(await deps.relations.join('One.md', 'Two.md', { role: 'jump' })).toStrictEqual({
       ok: true,
       value: undefined,
     })
-    expect(await deps.editor.getNoteConnection('One.md', 'Two.md')).toMatchObject({ ok: true })
-    expect(await deps.editor.saveNoteConnection(emptyConnection)).toStrictEqual({
+    expect(await deps.relations.getNoteConnection('One.md', 'Two.md')).toMatchObject({ ok: true })
+    expect(await deps.relations.saveNoteConnection(emptyConnection)).toStrictEqual({
       ok: true,
       value: undefined,
     })
-    expect(await deps.editor.deleteNoteConnection('One.md', 'Two.md')).toStrictEqual({
+    expect(await deps.relations.deleteNoteConnection('One.md', 'Two.md')).toStrictEqual({
       ok: true,
       value: undefined,
     })
@@ -114,7 +114,7 @@ describe('what else a plex tab asks of the window', () => {
       ['One.md', 'parent'],
     ])
     expect(recorded.joined).toStrictEqual([['One.md', 'Two.md', 'jump']])
-    expect(deps.creatable).toStrictEqual(['parent', 'child', 'jump'])
+    expect(deps.relations.roles).toStrictEqual(['parent', 'child', 'jump'])
   })
 
   it('reads what the window shows, and asks the vault where it opens', async () => {

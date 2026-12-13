@@ -35,17 +35,17 @@ export function useQuickLink(view: PlexView, deps: PlexTabDeps, map: NodeIdMap) 
     const fromPath = map.getNodePath(active.from)
     if (!fromPath) return
 
-    const role = findRole(deps.creatable, active.relation)
+    const role = findRole(deps.relations.roles, active.relation)
     if (!role) return
 
     if (isExisting) {
-      const joined = await deps.editor.join(fromPath, titleOrPath, { role })
+      const joined = await deps.relations.join(fromPath, titleOrPath, { role })
       if (!joined.ok) return deps.window.showMessage(getRelationErrorWords(joined.error))
       await view.go(deps.look.activateLinked.value ? titleOrPath : fromPath)
     } else {
       const title = titleOrPath.trim()
       if (!title) return
-      const created = await deps.editor.createRelated({ from: fromPath, role, title })
+      const created = await deps.relations.createRelated({ from: fromPath, role, title })
       if (!created.ok) return deps.window.showMessage(getRelationErrorWords(created.error))
       await view.go(deps.look.activateCreated.value ? created.value : fromPath)
     }
