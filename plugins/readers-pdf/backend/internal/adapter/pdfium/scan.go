@@ -38,7 +38,6 @@ func (w *Workers) OpenBytes(raw []byte) (*Scan, error) {
 }
 
 // Close releases the document and its worker.
-// gomutants:disable-next-line RETURN_ERROR_NIL reason="Close propagates any worker or underlying file close error"
 func (s *Scan) Close() error { return s.doc.Close() }
 
 // GetPageCount is how many pages the document has.
@@ -48,7 +47,7 @@ func (s *Scan) GetPageCount() int { return s.doc.pages }
 // The page is rendered rotated by its own rotation, so a page whose text is a quarter turn from the rendered orientation is as wide as its text is high.
 // The page is not loaded to measure it: a window laying out a book requests the size of every page before rendering any, and loading hundreds of pages takes seconds.
 func (s *Scan) GetPageSize(index int) (width, height float64, err error) {
-	// gomutants:disable-next-line EXPRESSION_REMOVE,INTEGER_DECREMENT,INVERT_LOGICAL,CONDITIONALS_BOUNDARY,BRANCH_IF reason="out-of-range page index is rejected before calling pdfium"
+	// gomutants:disable-next-line EXPRESSION_REMOVE,CONDITIONALS_BOUNDARY reason="out-of-range page index is rejected before calling pdfium"
 	if index < 0 || index >= s.doc.pages {
 		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="zero dimensions are returned alongside the out-of-range error"
 		return 0, 0, fmt.Errorf("pdf: page %d of %d", index, s.doc.pages)
@@ -74,7 +73,6 @@ func (s *Scan) RenderPage(index, dpi int) (drawing image.Image, err error) {
 	if index < 0 || index >= s.doc.pages {
 		return nil, fmt.Errorf("pdf: page %d of %d", index, s.doc.pages)
 	}
-	// gomutants:disable-next-line INTEGER_INCREMENT reason="non-positive DPI defaults to 300"
 	if dpi <= 0 {
 		dpi = 300
 	}
@@ -83,7 +81,7 @@ func (s *Scan) RenderPage(index, dpi int) (drawing image.Image, err error) {
 	if err != nil {
 		return nil, err
 	}
-	// gomutants:disable-next-line ARITHMETIC_BASE,CONDITIONALS_BOUNDARY,BRANCH_IF reason="raster pixel count computes area scaled by DPI over point resolution and caps at mostPixels"
+	// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="pixels equals mostPixels only when width times height times dpi squared is exactly 64 Mi times 5184, and drawing that one page instead of refusing it keeps the raster within the cap"
 	if pixels := width * height * float64(dpi) * float64(dpi) / (pointsPerInch * pointsPerInch); pixels > mostPixels {
 		return nil, fmt.Errorf("pdf: page %d cannot be drawn at %d DPI: it is %.0f pixels, and %d is the most",
 			index, dpi, pixels, mostPixels)
@@ -151,7 +149,7 @@ func (s *Scan) GetFittingWidth(index, want, maxPixels int) (int, error) {
 	}
 	fitting := int(math.Floor(math.Sqrt(float64(maxPixels) * pageWidth / pageHeight)))
 	// The height is rounded, so the area of the estimate can be a row over.
-	// gomutants:disable-next-line EXPRESSION_REMOVE,LOOP_CONDITION,CONDITIONALS_BOUNDARY,CONDITIONALS_NEGATION,INTEGER_DECREMENT,INTEGER_INCREMENT,ARITHMETIC_BASE reason="decrements rounded height estimate when total pixel area exceeds maxPixels"
+	// gomutants:disable-next-line EXPRESSION_REMOVE,CONDITIONALS_BOUNDARY,INTEGER_DECREMENT,INTEGER_INCREMENT reason="decrements rounded height estimate when total pixel area exceeds maxPixels"
 	for fitting > 1 && fitting*getHeightAt(fitting, pageWidth, pageHeight) > maxPixels {
 		fitting--
 	}

@@ -33,7 +33,6 @@ const (
 
 // pointsPerInch is the page's own unit against the inch a resolution is given
 // in.
-// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="pointsPerInch defines PDF standard 72 points per inch"
 const pointsPerInch = 72
 
 // Read extracts one document from the bytes of a PDF file, read on a worker of the pool.
