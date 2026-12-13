@@ -308,8 +308,7 @@ func TestStopEndsTheServerAndFreesTheCoreToStartAgain(t *testing.T) {
 	if err := core.Stop(); err != nil {
 		t.Fatalf("Stop() = %v", err)
 	}
-	// A server closed by Stop did not fail, so no failure is reported.
-	time.Sleep(300 * time.Millisecond)
+	// Stop returns once the server has ended, and a server closed by Stop did not fail, so no failure is reported.
 	if failure := getFailureLines(read()); len(failure) > 0 {
 		t.Errorf("stopping was reported as a failure: %q", failure)
 	}

@@ -56,6 +56,7 @@ type runningCore struct {
 	stop        context.CancelFunc
 	opened      *editor.Installation
 	server      *http.Server
+	served      chan struct{}
 	stopPlugins func(context.Context) error
 }
 
@@ -182,6 +183,7 @@ func (c *Core) startLocalServer(
 		stop:        stop,
 		opened:      opened,
 		server:      httpServer,
+		served:      make(chan struct{}),
 		stopPlugins: plugins.stop,
 	}
 	current := c.running
@@ -189,6 +191,7 @@ func (c *Core) startLocalServer(
 	// leaves the caller with a port that has no listener. The error is written to
 	// the stream the platform collects, and the port is reported as 0.
 	go func() {
+		defer close(current.served)
 		err := httpServer.Serve(listener)
 		if errors.Is(err, http.ErrServerClosed) {
 			return
@@ -273,6 +276,7 @@ func (c *Core) closeServer() error {
 	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	err := shutdownServer(ctx, current.server)
+	<-current.served
 	current.inFlight.Wait()
 	current.stop()
 	err = errors.Join(err, current.opened.Close())
