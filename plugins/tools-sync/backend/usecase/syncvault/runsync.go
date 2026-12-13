@@ -412,7 +412,7 @@ func applyFailureOutcome(u *RunSync, plan schedule, passes *activePasses, d pass
 		return u.reschedule(plan, true, d.outcome.RetryAfter)
 	}
 	delete(passes.failed, d.vault.ID)
-	if plan.failures > 0 && len(passes.failed) == 0 {
+	if plan.failures > 0 && len(passes.failed) == 0 && !passes.isReadFailed {
 		return u.reschedule(plan, false, 0)
 	}
 	return plan
@@ -451,7 +451,7 @@ func updateAllRound(ctx context.Context, u *RunSync, plan schedule, passes *acti
 		return plan, nil
 	}
 	if completed.isConnected {
-		read, isFailed, err := readSubscription(ctx, u, plan)
+		read, isFailed, err := readSubscription(ctx, u, plan, passes)
 		if err != nil || isFailed {
 			return read, err
 		}
@@ -461,6 +461,7 @@ func updateAllRound(ctx context.Context, u *RunSync, plan schedule, passes *acti
 }
 
 func finishAllSuccess(ctx context.Context, u *RunSync, plan schedule, passes *activePasses, isRefused bool) (schedule, error) {
+	passes.isReadFailed = false
 	if len(passes.failed) == 0 {
 		plan = u.reschedule(plan, false, 0)
 	}

@@ -174,7 +174,10 @@ func (f *runFixture) countPasses() int {
 }
 
 func (f *runFixture) runRound(ctx context.Context, plan schedule, woken wake) (schedule, error) {
-	passes := newActivePasses()
+	return f.runRoundOver(ctx, plan, newActivePasses(), woken)
+}
+
+func (f *runFixture) runRoundOver(ctx context.Context, plan schedule, passes *activePasses, woken wake) (schedule, error) {
 	var err error
 	if plan, err = dispatchWake(ctx, f.uc, plan, passes, woken); err != nil {
 		return plan, err
@@ -1230,20 +1233,24 @@ func TestRunSync_ReadsTheSubscriptionOnceForARoundOverEveryVault(t *testing.T) {
 	}
 }
 
-func TestRunSync_BacksOffWhenTheSubscriptionReadAfterARoundFails(t *testing.T) {
+func TestRunSync_BacksOffFurtherWhileTheSubscriptionReadKeepsFailing(t *testing.T) {
 	f := newRunFixture()
 	f.addVault("Notes", 0)
 	f.warn.Err = errors.New("read the subscription: the server failed")
+	passes := newActivePasses()
 
-	plan, err := f.runRound(t.Context(), schedule{}, newTimerWake())
-	if err != nil {
-		t.Fatal(err)
+	plan := schedule{}
+	for at := range 2 {
+		var err error
+		if plan, err = f.runRoundOver(t.Context(), plan, passes, newTimerWake()); err != nil {
+			t.Fatalf("round %d: %v", at+1, err)
+		}
 	}
 
-	if plan.failures != 1 {
-		t.Errorf("failures = %d, want 1 after the failed read", plan.failures)
+	if plan.failures != 2 {
+		t.Errorf("failures = %d, want 2 after two failed reads", plan.failures)
 	}
-	if f.warn.Calls != 1 {
-		t.Errorf("subscription reads = %d, want 1", f.warn.Calls)
+	if f.warn.Calls != 2 {
+		t.Errorf("subscription reads = %d, want 2", f.warn.Calls)
 	}
 }

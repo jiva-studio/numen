@@ -50,24 +50,27 @@ type pendingVault struct {
 	hintSeq     uint64
 }
 
-// activePasses tracks vaults currently running a pass, vaults woken mid-pass, and vaults whose last pass failed.
+// activePasses tracks vaults currently running a pass, vaults woken mid-pass, vaults whose last pass failed, and whether
+// the last read of the subscription after a round over every vault failed.
 type activePasses struct {
-	running     map[domain.VaultID]struct{}
-	requeue     map[domain.VaultID]pendingVault
-	failed      map[domain.VaultID]struct{}
-	done        chan passResult
-	knownVaults int
-	all         *allRound
+	running      map[domain.VaultID]struct{}
+	requeue      map[domain.VaultID]pendingVault
+	failed       map[domain.VaultID]struct{}
+	done         chan passResult
+	knownVaults  int
+	all          *allRound
+	isReadFailed bool
 }
 
 func newActivePasses() *activePasses {
 	return &activePasses{
-		running:     map[domain.VaultID]struct{}{},
-		requeue:     map[domain.VaultID]pendingVault{},
-		failed:      map[domain.VaultID]struct{}{},
-		done:        make(chan passResult, doneBufferSize),
-		knownVaults: 0,
-		all:         nil,
+		running:      map[domain.VaultID]struct{}{},
+		requeue:      map[domain.VaultID]pendingVault{},
+		failed:       map[domain.VaultID]struct{}{},
+		done:         make(chan passResult, doneBufferSize),
+		knownVaults:  0,
+		all:          nil,
+		isReadFailed: false,
 	}
 }
 
@@ -242,10 +245,14 @@ func addPendingVault(passes *activePasses, vault domain.Vault, pending ports.Pen
 	}
 }
 
-func readSubscription(ctx context.Context, u *RunSync, plan schedule) (schedule, bool, error) {
+func readSubscription(ctx context.Context, u *RunSync, plan schedule, passes *activePasses) (schedule, bool, error) {
 	outcome, err := u.deps.Round.ReadSubscription(ctx)
-	if err != nil || !outcome.IsFailed {
+	if err != nil {
 		return plan, false, err
+	}
+	passes.isReadFailed = outcome.IsFailed
+	if !outcome.IsFailed {
+		return plan, false, nil
 	}
 	plan = u.reschedule(plan, true, outcome.RetryAfter)
 	if outcome.Limited != nil {
