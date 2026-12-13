@@ -289,16 +289,13 @@ func dispatchAllVaults(ctx context.Context, u *RunSync, plan schedule, passes *a
 	if isFailed {
 		return u.reschedule(plan, true, 0), nil
 	}
-	pruneRemovedFailed(passes, vaults)
+	pruneRemovedVaults(passes, vaults)
 	passes.knownVaults = len(vaults)
 	plan = markAllStarted(u, plan)
 	if len(vaults) == 0 {
 		return finishAllSuccess(ctx, u, plan, passes, false)
 	}
-	round := passes.all
-	if round == nil {
-		round = &allRound{remaining: map[domain.VaultID]struct{}{}, isFailed: false, isRefused: false, isConnected: false}
-	}
+	round := &allRound{remaining: map[domain.VaultID]struct{}{}, isFailed: false, isRefused: false, isConnected: false}
 	for _, vault := range vaults {
 		if _, isRunning := passes.running[vault.ID]; isRunning {
 			if isExplicitAll {
@@ -313,10 +310,7 @@ func dispatchAllVaults(ctx context.Context, u *RunSync, plan schedule, passes *a
 			continue
 		}
 		round.remaining[vault.ID] = struct{}{}
-		startVaultPass(ctx, u, passes, vault, isSending, true)
-	}
-	if len(round.remaining) > 0 {
-		passes.all = round
+		startVaultPass(ctx, u, passes, vault, isSending, round)
 	}
 	return plan, nil
 }
@@ -350,16 +344,16 @@ func dispatchNamedVaults(ctx context.Context, u *RunSync, plan schedule, passes 
 			addPendingVault(passes, vault, pending)
 			continue
 		}
-		startVaultPass(ctx, u, passes, vault, isSending, false)
+		startVaultPass(ctx, u, passes, vault, isSending, nil)
 	}
 	return plan
 }
 
-func startVaultPass(ctx context.Context, u *RunSync, passes *activePasses, vault domain.Vault, isSending, isAll bool) {
+func startVaultPass(ctx context.Context, u *RunSync, passes *activePasses, vault domain.Vault, isSending bool, round *allRound) {
 	passes.running[vault.ID] = struct{}{}
 	go func() {
-		outcome, err := u.deps.Round.PassVault(ctx, vault, isSending, !isAll)
-		passes.done <- passResult{vault: vault, outcome: outcome, isSending: isSending, isAll: isAll, err: err}
+		outcome, err := u.deps.Round.PassVault(ctx, vault, isSending, round == nil)
+		passes.done <- passResult{vault: vault, outcome: outcome, isSending: isSending, round: round, err: err}
 	}()
 }
 
@@ -387,18 +381,28 @@ func applyPassOutcome(ctx context.Context, u *RunSync, plan schedule, passes *ac
 			return plan, err
 		}
 	}
-	if shouldCountRefusal(u, plan, passes, d) {
+	if shouldCountRefusal(u, plan, d) {
 		plan = u.countRefusals(plan, true, true, false)
 	}
+	trackRefusedVault(passes, d)
 	return plan, nil
 }
 
-func shouldCountRefusal(u *RunSync, plan schedule, passes *activePasses, d passResult) bool {
+func trackRefusedVault(passes *activePasses, d passResult) {
+	switch {
+	case d.outcome.IsRefused && d.isSending:
+		passes.refused[d.vault.ID] = struct{}{}
+	case !d.outcome.IsRefused && !d.outcome.IsFailed && (d.isSending || d.round != nil):
+		delete(passes.refused, d.vault.ID)
+	}
+}
+
+func shouldCountRefusal(u *RunSync, plan schedule, d passResult) bool {
 	if !d.outcome.IsRefused || !d.isSending {
 		return false
 	}
-	if d.isAll && passes.all != nil {
-		return !passes.all.isRefused
+	if d.round != nil {
+		return !d.round.isRefused
 	}
 	return plan.refusals == 0 || !u.deps.Clock.Now().Before(plan.sendAt)
 }
@@ -406,7 +410,7 @@ func shouldCountRefusal(u *RunSync, plan schedule, passes *activePasses, d passR
 func applyFailureOutcome(u *RunSync, plan schedule, passes *activePasses, d passResult) schedule {
 	if d.outcome.IsFailed {
 		passes.failed[d.vault.ID] = struct{}{}
-		if d.isAll && passes.all != nil && passes.all.isFailed {
+		if d.round != nil && d.round.isFailed {
 			return extendRetryAfter(u.deps.Clock.Now(), plan, d.outcome.RetryAfter)
 		}
 		return u.reschedule(plan, true, d.outcome.RetryAfter)
@@ -432,22 +436,18 @@ func extendRetryAfter(now time.Time, plan schedule, retryAfter time.Duration) sc
 }
 
 func updateAllRound(ctx context.Context, u *RunSync, plan schedule, passes *activePasses, d passResult) (schedule, error) {
-	if !d.isAll || passes.all == nil {
+	completed := d.round
+	if completed == nil {
 		return plan, nil
 	}
-	if _, isMember := passes.all.remaining[d.vault.ID]; !isMember {
+	if _, isMember := completed.remaining[d.vault.ID]; !isMember {
 		return plan, nil
 	}
-	delete(passes.all.remaining, d.vault.ID)
-	passes.all.isFailed = passes.all.isFailed || d.outcome.IsFailed
-	passes.all.isRefused = passes.all.isRefused || d.outcome.IsRefused
-	passes.all.isConnected = passes.all.isConnected || d.outcome.IsConnected
-	if len(passes.all.remaining) > 0 {
-		return plan, nil
-	}
-	completed := passes.all
-	passes.all = nil
-	if completed.isFailed {
+	delete(completed.remaining, d.vault.ID)
+	completed.isFailed = completed.isFailed || d.outcome.IsFailed
+	completed.isRefused = completed.isRefused || d.outcome.IsRefused
+	completed.isConnected = completed.isConnected || d.outcome.IsConnected
+	if len(completed.remaining) > 0 || completed.isFailed {
 		return plan, nil
 	}
 	if completed.isConnected {
@@ -466,7 +466,7 @@ func finishAllSuccess(ctx context.Context, u *RunSync, plan schedule, passes *ac
 		plan = u.reschedule(plan, false, 0)
 	}
 	plan.lastAll = u.deps.Clock.Now()
-	if isRefused {
+	if isRefused || len(passes.refused) > 0 {
 		return plan, nil
 	}
 	plan = u.countRefusals(plan, false, false, true)
@@ -475,7 +475,11 @@ func finishAllSuccess(ctx context.Context, u *RunSync, plan schedule, passes *ac
 
 func startRequeuedVault(ctx context.Context, u *RunSync, plan schedule, passes *activePasses, id domain.VaultID) {
 	entry, isRequeued := passes.requeue[id]
-	if !isRequeued || u.deps.Clock.Now().Before(plan.retryAt) {
+	now := u.deps.Clock.Now()
+	if !isRequeued || now.Before(plan.retryAt) {
+		return
+	}
+	if !entry.isChange && !entry.isForceSend && plan.failures > 0 && now.Before(plan.next) {
 		return
 	}
 	delete(passes.requeue, id)
@@ -485,5 +489,5 @@ func startRequeuedVault(ctx context.Context, u *RunSync, plan schedule, passes *
 		}
 	}
 	isSending := entry.isForceSend || isSendingAllowed(u, plan, false)
-	startVaultPass(ctx, u, passes, entry.vault, isSending, false)
+	startVaultPass(ctx, u, passes, entry.vault, isSending, nil)
 }
