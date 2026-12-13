@@ -103,8 +103,9 @@ export function useWelcomeScreen(props: WelcomeScreenProps) {
 
   function onKeyDown(event: KeyboardEvent): void {
     if (event.defaultPrevented || !isWelcoming.value) return
-    const pos = getVaultForKey(event, vaults.value.length)
-    const one = pos === null ? undefined : vaults.value[pos]
+    const rows = [...vaults.value, ...cloud.value]
+    const pos = getVaultForKey(event, rows.length)
+    const one = pos === null ? undefined : rows[pos]
     if (!one) return
     event.preventDefault()
     onOpen(one.id)

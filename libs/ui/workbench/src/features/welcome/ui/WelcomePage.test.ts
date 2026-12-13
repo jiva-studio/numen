@@ -365,13 +365,13 @@ describe('a vault of the cloud that is not on this device', () => {
       },
     })
 
-  it('stands in the list of the vaults with no heading of its own, with its size, and carries no letter', () => {
+  it('stands in the list of the vaults with no heading of its own, with its size, and carries the letter after the last vault of this device', () => {
     const screen = drawWithCloud(cloud)
 
     expect(screen.findAll('h2').map((one) => one.text())).toStrictEqual(['Vaults'])
     expect(screen.find('.welcome-page__row--cloud').text()).toContain('Herbarium')
     expect(screen.find('.welcome-page__row--cloud').text()).toContain('1.9 GB')
-    expect(caps(screen)).toStrictEqual(['A'])
+    expect(caps(screen)).toStrictEqual(['A', 'B'])
   })
 
   it('is chosen by the hand, by the identity it was given', async () => {

@@ -50,7 +50,11 @@ defineSlots<{
         <slot name="vault" :vault="vault" />
       </template>
     </VaultList>
-    <CloudList v-if="cloud.length > 0" :vaults="cloud" @open="$emit('open', $event)" />
+    <CloudList
+      v-if="cloud.length > 0"
+      :vaults="cloud"
+      :start="vaults.length"
+      @open="$emit('open', $event)" />
     <WelcomeRow
       v-if="footer"
       :icon="footer.icon"

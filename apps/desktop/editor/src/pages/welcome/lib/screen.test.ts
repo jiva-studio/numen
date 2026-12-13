@@ -404,6 +404,32 @@ describe('useWelcomeScreen', () => {
     wrapper.unmount()
   })
 
+  it('gets a vault of the cloud by the letter after the last vault of this device', async () => {
+    const opened: CommandTarget['vault'][] = []
+    const doing = createCommandDeps({
+      registry: {
+        get: (id) =>
+          id === COMMAND.openVault
+            ? (invocation) => {
+                opened.push(invocation.target.vault)
+                return Promise.resolve()
+              }
+            : undefined,
+      },
+    })
+    const cloudVaults: readonly CloudVault[] = [
+      { remoteId: 'aa11', name: 'Herbarium', sizeBytes: 2048, vaultId: '' },
+    ]
+    const { screen, wrapper } = mountWelcome({ doing, cloudVaults })
+    const key = String.fromCharCode('a'.charCodeAt(0) + screen.vaults.value.length)
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }))
+    await flushPromises()
+
+    expect(opened).toStrictEqual([{ id: 'cloud:aa11', name: 'Herbarium' }])
+    wrapper.unmount()
+  })
+
   it('handles window keydown shortcuts only while welcoming', async () => {
     const openCurrentVault = vi.fn()
     const { paletteOpen, wrapper } = mountWelcome({ openCurrentVault })

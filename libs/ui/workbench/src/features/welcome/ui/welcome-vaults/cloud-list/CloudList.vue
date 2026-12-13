@@ -2,15 +2,18 @@
 import { computed } from 'vue'
 /**
  * The vaults of the cloud that are not on this device: one per row, under its
- * name, with its size at the end of the row. A row is chosen by the hand only.
+ * name, with its size and its letter at the end of the row. The letters go on
+ * from the one after the last vault of this device.
  */
 import { Cloud } from '@lucide/vue'
-import { splitLeadingEmoji } from '@numen/ui'
+import { splitLeadingEmoji, type Keystroke } from '@numen/ui'
+import { getVaultLetter } from '../../../lib/letters'
 import { WelcomeRow } from '../../welcome-row'
 import type { CloudVaultRow } from '../../../model/welcome'
 
 const props = defineProps<{
   vaults: readonly CloudVaultRow[]
+  start: number
 }>()
 
 defineEmits<{
@@ -19,6 +22,11 @@ defineEmits<{
 }>()
 
 const names = computed(() => props.vaults.map((one) => splitLeadingEmoji(one.name)))
+
+const getKeys = (at: number): Keystroke | undefined => {
+  const letter = getVaultLetter(props.start + at)
+  return letter ? { icons: [], letter } : undefined
+}
 </script>
 
 <template>
@@ -29,6 +37,7 @@ const names = computed(() => props.vaults.map((one) => splitLeadingEmoji(one.nam
         :icon="Cloud"
         :emoji="names[at]?.emoji"
         :text="names[at]?.label ?? one.name"
+        :keys="getKeys(at)"
         @click="$emit('open', one.id)"
       >
         <span class="welcome-page__size">{{ one.detail }}</span>
