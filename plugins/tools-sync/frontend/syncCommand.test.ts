@@ -137,7 +137,10 @@ describe('the cloud copy chosen in "Sync this vault"', () => {
 
     const question = dialogs.getOpened().at(-1)
     expect(question?.component).toBe(ConfirmDialog)
-    expect(question?.props).toMatchObject({ text: WORDS.notesDiffer(2) })
+    expect(question?.props).toMatchObject({
+      text: WORDS.notesDiffer(2),
+      confirmText: 'Use the cloud copy',
+    })
     expect(isConnected()).toBe(false)
 
     ;(question?.props as { onConfirm: () => void }).onConfirm()

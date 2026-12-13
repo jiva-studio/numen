@@ -57,7 +57,7 @@ export const getSyncChoice = (name: string, sizeBytes: number): SelectOptionOpti
   options: [
     {
       value: USE_CLOUD_COPY,
-      title: words.useCloudCopy(formatCloudSize(sizeBytes)),
+      title: words.useCloudCopyOf(formatCloudSize(sizeBytes)),
       icon: 'cloud-download',
     },
     { value: SEND_AS_NEW, title: words.sendAsNew, icon: 'cloud-upload' },
