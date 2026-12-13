@@ -13,7 +13,7 @@ import (
 
 const lockedVault = domain.VaultID("locked")
 
-func TestLockPass_RefusesAPassThatGetsTheVaultWhileACancelAndLockWaitsForIt(t *testing.T) {
+func TestLockPass_ReturnsErrPassCanceledToAPassThatGetsTheVaultWhileACancelAndLockWaitsForIt(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		links := hoststore.NewLinks(hoststore.New(nil))

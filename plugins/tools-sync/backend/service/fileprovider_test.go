@@ -89,7 +89,7 @@ func TestFileProvider_AnswersAFailureOfTheMethodWithItsCodeAndPlainText(t *testi
 	}
 }
 
-func TestFileProvider_DropDownloadRefusesAFileTheVaultDoesNotSync(t *testing.T) {
+func TestFileProvider_DropDownloadAnswersNotFoundForAFileTheVaultDoesNotSync(t *testing.T) {
 	t.Parallel()
 	vault := hosttest.CreateOnDisk(t, "notes", nil)
 	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(synctest.Host{Root: vault})})
@@ -104,6 +104,6 @@ func TestFileProvider_DropDownloadRefusesAFileTheVaultDoesNotSync(t *testing.T) 
 
 	drop, ok := errors.AsType[*fileprovider.DropError](err)
 	if !ok || drop.Code != fileprovider.CodeNotFound {
-		t.Errorf("DropDownload() = %v, want the drop refused as not found", err)
+		t.Errorf("DropDownload() = %v, want the error code not found", err)
 	}
 }

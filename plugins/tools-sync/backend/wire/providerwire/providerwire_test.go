@@ -87,7 +87,7 @@ func TestNewDropError_ReturnsNoneForADropThatSucceeded(t *testing.T) {
 	}
 }
 
-func TestNewDropError_RefusesTheDropAsFailedOnlyForAFailedPrecondition(t *testing.T) {
+func TestNewDropError_ReturnsTheCodeFailedOnlyForAFailedPrecondition(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		code     server.ErrorCode
@@ -102,7 +102,7 @@ func TestNewDropError_RefusesTheDropAsFailedOnlyForAFailedPrecondition(t *testin
 
 		drop, isDrop := errors.AsType[*fileprovider.DropError](err)
 		if isFailed := isDrop && drop.Code == fileprovider.CodeFailed; isFailed != tc.isFailed {
-			t.Errorf("NewDropError(%s) = %v, refused as failed = %v, want %v", tc.code, err, isFailed, tc.isFailed)
+			t.Errorf("NewDropError(%s) = %v, code failed = %v, want %v", tc.code, err, isFailed, tc.isFailed)
 		}
 	}
 }
