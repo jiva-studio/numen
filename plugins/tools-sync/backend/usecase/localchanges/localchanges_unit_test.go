@@ -697,12 +697,15 @@ func TestScanLocalChangesFollowAndReview(t *testing.T) {
 		t.Run("head query error", func(t *testing.T) {
 			sf := newScanFixture()
 			step := 0
-			sf.files.listFn = func(_ context.Context, _ host.FileChangeQuery) (host.FileChangePage, error) {
+			sf.files.listFn = func(_ context.Context, q host.FileChangeQuery) (host.FileChangePage, error) {
 				step++
 				if step == 1 {
 					return host.FileChangePage{IsReset: true, Next: host.FileChangeCursor{FeedID: "f2", Seq: 1}}, nil
 				}
-				return host.FileChangePage{}, wantErr
+				if step == 2 {
+					return host.FileChangePage{}, wantErr
+				}
+				return host.FileChangePage{Next: q.Since}, nil
 			}
 			_, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
 			if !errors.Is(err, wantErr) {
@@ -713,15 +716,17 @@ func TestScanLocalChangesFollowAndReview(t *testing.T) {
 		t.Run("page query error", func(t *testing.T) {
 			sf := newScanFixture()
 			step := 0
-			sf.files.listFn = func(_ context.Context, _ host.FileChangeQuery) (host.FileChangePage, error) {
+			sf.files.listFn = func(_ context.Context, q host.FileChangeQuery) (host.FileChangePage, error) {
 				step++
 				switch step {
 				case 1:
 					return host.FileChangePage{IsReset: true, Next: host.FileChangeCursor{FeedID: "f2", Seq: 1}}, nil
 				case 2:
 					return host.FileChangePage{Next: host.FileChangeCursor{FeedID: "f2", Seq: 1}}, nil
-				default:
+				case 3:
 					return host.FileChangePage{}, wantErr
+				default:
+					return host.FileChangePage{Next: q.Since}, nil
 				}
 			}
 			_, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})

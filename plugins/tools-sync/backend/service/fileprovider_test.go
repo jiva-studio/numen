@@ -1,16 +1,22 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/fileprovider"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/loops"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/errorwire"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/settingswire"
 )
 
 func TestFileProvider_AnswersAFailureOfTheMethodWithItsCodeAndPlainText(t *testing.T) {
@@ -80,5 +86,24 @@ func TestFileProvider_AnswersAFailureOfTheMethodWithItsCodeAndPlainText(t *testi
 	}
 	if want := errorwire.GetText(errNotConfigured); dropResponse.Detail != want {
 		t.Errorf("DropDownload detail = %q, want %q", dropResponse.Detail, want)
+	}
+}
+
+func TestFileProvider_DropDownloadRefusesAFileTheVaultDoesNotSync(t *testing.T) {
+	t.Parallel()
+	vault := hosttest.CreateOnDisk(t, "notes", nil)
+	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(synctest.Host{Root: vault})})
+	r.session = loops.NewSupervisor(func(ctx context.Context, address string) (*Backend, map[string]func(context.Context) error) {
+		backend, _ := r.start(ctx, address)
+		return backend, nil
+	})
+	t.Cleanup(r.stop)
+	r.configure(map[string]string{settingswire.SettingServer: "https://sync.example.test"})
+
+	err := fileProvider{runtime: r}.DropDownload(t.Context(), string(vault.Vault().ID), "Books/Guide.pdf")
+
+	drop, ok := errors.AsType[*fileprovider.DropError](err)
+	if !ok || drop.Code != fileprovider.CodeNotFound {
+		t.Errorf("DropDownload() = %v, want the drop refused as not found", err)
 	}
 }
