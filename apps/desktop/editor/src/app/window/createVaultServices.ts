@@ -1,15 +1,13 @@
 /**
- * The parts that read the vault: the note editors, the notes the commands reach, the window
- * streams, the vaults and the lists of the items the commands offer.
+ * The parts that read the vault: the note editors, the window streams, the vaults, and the renames
+ * and changes of the vault the streams report.
  */
 import type { VaultChangeEvent } from '@numen/plugin-loader'
 import type { createTabNavigation, FileOpeners, WindowTabs } from '@/entities/tab'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { useCloudVaults, useVaults, watchCloudVaults } from '@/entities/vault'
-import { createCommandNotes, createNotes } from '@/features/command-palette'
+import { createNotes } from '@/features/command-palette'
 import { createNoteEditors } from '@/features/file-conflict'
-import { createNoteNavigator } from '@/features/note-commands'
-import { createCommandItemLists } from '@/features/plugin-commands'
 import { createFocusHandlers } from '@/features/focus-requests'
 import { createVaultChangeHandlers } from '@/features/vault-changes'
 import { useWindowStreams } from '@/features/window-streams'
@@ -71,22 +69,5 @@ export function createVaultServices(deps: VaultServicesDeps) {
       ...createFocusHandlers({ navigation, tabOpeners, windowTabs, writeMessage }),
     },
   )
-  return {
-    editing,
-    notes: createCommandNotes(editing.reached, windowTabs),
-    window,
-    vaults,
-    renames: renameEmitter,
-    vaultChanges,
-    itemLists: createCommandItemLists({
-      listLists: api.plugins.declaredCommands.listDeclaredItemLists,
-      readFileKinds: vault.file.getFileKinds,
-    }),
-    navigator: createNoteNavigator({
-      navigation,
-      opening: window.opening,
-      windowTabs,
-      writeMessage,
-    }),
-  }
+  return { editing, window, vaults, renames: renameEmitter, vaultChanges }
 }

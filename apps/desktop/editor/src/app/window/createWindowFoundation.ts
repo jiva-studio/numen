@@ -1,9 +1,9 @@
 /**
- * What every part of the window reads: the calls to the core, the log of messages, the store of the
- * settings, the frame and the registry of the commands, made before the parts that read the vault.
+ * What every part of the window reads: the log of messages, the store of the settings and of the
+ * connections, the status of the plugins and the registry of the commands, made before the parts
+ * that read the vault.
  */
-import { createWindowFrameControls } from '@numen/plugin-loader'
-import { useWindowFrame } from '@numen/workbench'
+import type { WindowFrame } from '@numen/workbench'
 import { createConnectionStore } from '@/entities/connection'
 import { createSettingsStore, SETTINGS_WORDS } from '@/entities/settings'
 import { createWindowPluginStatus } from '@/features/plugin-host'
@@ -21,14 +21,18 @@ export function createWindowFoundation(api: WindowApi) {
     log.getWriter('configured'),
   )
   return {
-    api,
     log,
     rest,
     connections: createConnectionStore(configuration.connection, log.getWriter('connections')),
-    frame: useWindowFrame(createWindowFrameControls(api.window.frameRuntime)),
     status: createWindowPluginStatus(rest),
     registry: createCommandRegistry(),
     /** The settings a part asks for: the page of a plugin and a setting of it, or the settings tab. */
     settingsRequests: createEmitter<SettingsRequest>(),
   }
+}
+
+/** The foundation with the calls to the core and the frame of the window. */
+export type WindowFoundation = ReturnType<typeof createWindowFoundation> & {
+  readonly api: WindowApi
+  readonly frame: WindowFrame
 }

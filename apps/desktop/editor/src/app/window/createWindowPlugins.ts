@@ -5,7 +5,8 @@
  */
 import { APP_COMMAND_OWNER } from '@numen/plugin-loader'
 import { createCommandTitleReader } from '@/entities/command'
-import { useDeclaredCommands } from '@/features/plugin-commands'
+import type { PickerSession } from '@/features/command-palette'
+import { useDeclaredCommands, type CommandItemLists } from '@/features/plugin-commands'
 import {
   createHostPort,
   createNoticeParts,
@@ -19,6 +20,7 @@ import {
 } from '@/features/plugin-host'
 import { syncKeybindings } from '@/features/hotkeys'
 import type { createWindowBase } from './createWindowBase'
+import type { WindowFoundation } from './createWindowFoundation'
 import { createPluginDeclarations } from './createPluginDeclarations'
 import {
   createPluginHostSupport,
@@ -33,7 +35,6 @@ import {
 } from './createPluginServices'
 
 type WindowBase = ReturnType<typeof createWindowBase>
-type WindowFoundation = WindowBase['foundation']
 
 /** What the plugins of the window read of the foundation. */
 type PluginsFoundation = Pick<
@@ -46,10 +47,11 @@ export interface WindowPluginsDeps {
   readonly foundation: PluginsFoundation
   readonly tabs: WindowBase['tabs']
   readonly vault: WindowBase['vault']
+  readonly itemLists: CommandItemLists
   readonly windowSettings: WindowBase['windowSettings']
   readonly getTarget: WindowBase['getTarget']
   readonly appCommands: WindowBase['appCommands']
-  readonly picker: WindowBase['picker']
+  readonly picker: PickerSession
 }
 
 interface BackgroundTaskHost {
@@ -79,7 +81,7 @@ function createBackgroundTasks(
 
 interface DeclaredCommandsHost {
   readonly foundation: PluginsFoundation
-  readonly itemLists: WindowBase['vault']['itemLists']
+  readonly itemLists: CommandItemLists
   readonly pluginHost: ReturnType<typeof createPluginHostSupport>['pluginHost']
   readonly declarations: ReturnType<typeof createPluginDeclarations>
 }
@@ -109,10 +111,10 @@ function startDeclaredCommands({
 }
 
 export function createWindowPlugins(deps: WindowPluginsDeps) {
-  const { foundation, tabs, vault, getTarget, appCommands } = deps
+  const { foundation, tabs, vault, itemLists, getTarget, appCommands } = deps
   const { api, log, rest, frame, status } = foundation
   const { note } = api.vault
-  const { editing, window, vaults, itemLists } = vault
+  const { editing, window, vaults } = vault
   const hostPort = createHostPort()
   const { notices, picker, dialogs } = createPluginSurfaces(api.window.saveText, deps.picker)
   const pluginNotes = createPluginNotes({ read: note.readNote, write: note.writeNote })

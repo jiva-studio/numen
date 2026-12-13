@@ -1,12 +1,11 @@
 /**
  * The tabs of the window: the tabs, the links between them, the files they open, the sync of their
- * paths and the session that keeps their links with the core.
+ * paths, the start of a tab moved in and the session that keeps their links with the core.
  */
 import { runInBackground } from '@numen/ui'
 import type { PluginStatus } from '@numen/plugin-loader'
 import type { SettingsStore } from '@/entities/settings'
 import {
-  createTabNavigation,
   createTabPluginStarts,
   createTabSync,
   createWindowTabs,
@@ -35,10 +34,11 @@ export interface TabsPartDeps {
     'isPluginStarting' | 'startPlugin' | 'startTabPlugins' | 'findPluginsOf' | 'getPluginFailure'
   >
   readonly openPluginSettings: (pluginId?: string) => void
+  readonly windowId: string
 }
 
 export function createTabsPart(deps: TabsPartDeps) {
-  const { api, writeMessage, status } = deps
+  const { api, writeMessage, status, windowId } = deps
   const { tabLinks: tabLinksApi, tabMove } = api.tabs
   const pluginStarts = createTabPluginStarts({
     status,
@@ -57,7 +57,6 @@ export function createTabsPart(deps: TabsPartDeps) {
       openPlugin: deps.openPluginSettings,
     },
   )
-  const windowId = crypto.randomUUID()
   const isMain = !isSecondaryWindow()
   const { tabLinks, reports } = createTabLinking({
     writeTabLinks: tabLinksApi.writeTabLinks,
@@ -91,16 +90,7 @@ export function createTabsPart(deps: TabsPartDeps) {
     openMovedTab,
     writeMessage,
   })
-  return {
-    windowTabs,
-    windowId,
-    tabLinks,
-    tabOpeners,
-    tabSync,
-    navigation: createTabNavigation({ tabOpeners, windowTabs, tabSync }),
-    openMovedTab,
-    linkSession,
-  }
+  return { windowTabs, tabLinks, tabOpeners, tabSync, openMovedTab, linkSession }
 }
 
 function createFileTabs(

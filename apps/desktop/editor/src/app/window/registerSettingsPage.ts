@@ -8,11 +8,11 @@ import { createSettingsPage } from '@/pages/settings'
 import type { createWindowSettings } from '@/features/settings-commands'
 import type { PluginHealthItem } from '@/entities/plugin'
 import type { createSlotGroups } from '@/features/plugin-host'
-import type { createWindowFoundation } from './createWindowFoundation'
+import type { WindowFoundation } from './createWindowFoundation'
 
 /** What the settings page reads of the foundation. */
 type SettingsPageFoundation = Pick<
-  ReturnType<typeof createWindowFoundation>,
+  WindowFoundation,
   'api' | 'rest' | 'connections' | 'log' | 'frame' | 'settingsRequests'
 >
 
