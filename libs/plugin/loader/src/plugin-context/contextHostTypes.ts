@@ -141,7 +141,7 @@ interface ContextVaultHost {
  * The window a plugin draws in: its application, its target, how it opens web links, its workspace,
  * commands, frame, notices and prompts. A service the window lacks answers undefined.
  */
-export interface ContextWindowHost {
+interface ContextWindowHost {
   readonly app: AppInfo
   readonly target: string
   readonly openExternal: (url: string) => Promise<void>
