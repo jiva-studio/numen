@@ -2101,6 +2101,31 @@
       ]
     },
     {
+      "name": "test/no-sleep",
+      "paths": [
+        "**/*_test.go",
+        "**/*.{test,spec,stories}.{ts,tsx,mts,js,mjs}",
+        "tests/e2e/*/tests/**/*.ts",
+        "tools/checks/test/no-sleep/*.go"
+      ],
+      "tags": [
+        "style",
+        "ts",
+        "fast"
+      ],
+      "selftest": "test/no-sleep/check.test.mjs",
+      "runner": "command",
+      "cmd": [
+        "node",
+        "tools/checks/test/no-sleep/check.mjs"
+      ],
+      "selftestCmd": [
+        "sh",
+        "-c",
+        "node --test tools/checks/test/no-sleep/check.test.mjs && cd tools/checks/test/no-sleep && GOWORK=off go test ./..."
+      ]
+    },
+    {
       "name": "style/names",
       "paths": [
         "**/*.{ts,vue,go,md,json}"

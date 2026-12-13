@@ -9,6 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/themefiles"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/watchhub"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/watchhub/watchhubtest"
 )
 
 // waited is how long a test gives the operating system to report a change. It
@@ -29,21 +30,29 @@ func readNames(t *testing.T, changed <-chan []string) []string {
 	}
 }
 
-func startWatch(t *testing.T, catalog themefiles.Files, hold time.Duration) <-chan []string {
+func createWatchedFolder(t *testing.T) (themefiles.Files, *watchhub.Hub) {
+	t.Helper()
+	hub := watchhub.NewHub()
+	files, err := themefiles.OpenAt(filepath.Join(t.TempDir(), "numen", "themes"), hub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files, hub
+}
+
+func startWatch(t *testing.T, catalog themefiles.Files, hub *watchhub.Hub, hold time.Duration) <-chan []string {
 	t.Helper()
 	changed, err := catalog.WatchOwnThemes(t.Context(), hold)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The watch is established after the call returns on some systems, so the
-	// first write is made once it is standing.
-	time.Sleep(50 * time.Millisecond)
+	watchhubtest.WaitForWatch(t, hub, catalog.Dir(), false)
 	return changed
 }
 
 func TestAThemeSavedIntoTheFolderIsReported(t *testing.T) {
-	catalog := createThemeFolder(t)
-	changed := startWatch(t, catalog, 20*time.Millisecond)
+	catalog, hub := createWatchedFolder(t)
+	changed := startWatch(t, catalog, hub, 20*time.Millisecond)
 
 	writeTheme(t, catalog, "dracula.css", ":root { --numen-surface: #282a36 }")
 	if names := readNames(t, changed); len(names) != 1 || names[0] != "dracula" {
@@ -63,11 +72,12 @@ func TestAThemeFolderReachedThroughALinkIsWatched(t *testing.T) {
 		t.Skipf("this machine does not make links: %v", err)
 	}
 
-	catalog, err := themefiles.OpenAt(link, watchhub.NewHub())
+	hub := watchhub.NewHub()
+	catalog, err := themefiles.OpenAt(link, hub)
 	if err != nil {
 		t.Fatal(err)
 	}
-	changed := startWatch(t, catalog, 20*time.Millisecond)
+	changed := startWatch(t, catalog, hub, 20*time.Millisecond)
 
 	body := ":root { --numen-surface: #1c1c28 }"
 	if err := os.WriteFile(filepath.Join(resolved, "midnight.css"), []byte(body), 0o644); err != nil {
@@ -81,9 +91,9 @@ func TestAThemeFolderReachedThroughALinkIsWatched(t *testing.T) {
 // An editor saves through a temporary file and a rename, so the watch is on the
 // folder and the theme is named however the bytes arrive.
 func TestAThemeSavedOverItselfIsReported(t *testing.T) {
-	catalog := createThemeFolder(t)
+	catalog, hub := createWatchedFolder(t)
 	writeTheme(t, catalog, "dracula.css", ":root { --numen-surface: #282a36 }")
-	changed := startWatch(t, catalog, 20*time.Millisecond)
+	changed := startWatch(t, catalog, hub, 20*time.Millisecond)
 
 	tmp := filepath.Join(catalog.Dir(), ".dracula.css.swp")
 	if err := os.WriteFile(tmp, []byte(":root { --numen-surface: #000000 }"), 0o644); err != nil {
@@ -100,9 +110,9 @@ func TestAThemeSavedOverItselfIsReported(t *testing.T) {
 // What changed about a theme that is gone is that it is gone, and it is named
 // here too.
 func TestAThemeDeletedIsReportedByName(t *testing.T) {
-	catalog := createThemeFolder(t)
+	catalog, hub := createWatchedFolder(t)
 	writeTheme(t, catalog, "dracula.css", ":root {}")
-	changed := startWatch(t, catalog, 20*time.Millisecond)
+	changed := startWatch(t, catalog, hub, 20*time.Millisecond)
 
 	if err := os.Remove(filepath.Join(catalog.Dir(), "dracula.css")); err != nil {
 		t.Fatal(err)
@@ -115,8 +125,8 @@ func TestAThemeDeletedIsReportedByName(t *testing.T) {
 // One file that is not a theme, and one that is: what is reported is the theme
 // alone.
 func TestWhatIsNotAThemeIsNotReported(t *testing.T) {
-	catalog := createThemeFolder(t)
-	changed := startWatch(t, catalog, 20*time.Millisecond)
+	catalog, hub := createWatchedFolder(t)
+	changed := startWatch(t, catalog, hub, 20*time.Millisecond)
 
 	writeTheme(t, catalog, "dracula.css.bak", ":root {}")
 	writeTheme(t, catalog, "notes.md", "the themes I mean to write")
@@ -132,8 +142,8 @@ func TestWhatIsNotAThemeIsNotReported(t *testing.T) {
 
 // Several files landing at once are one report: a folder copied in is one user action.
 func TestAHandfulOfFilesLandingAtOnceIsOneReport(t *testing.T) {
-	catalog := createThemeFolder(t)
-	changed := startWatch(t, catalog, 300*time.Millisecond)
+	catalog, hub := createWatchedFolder(t)
+	changed := startWatch(t, catalog, hub, 300*time.Millisecond)
 
 	for _, name := range []string{"nord.css", "dracula.css", "gruvbox.css"} {
 		writeTheme(t, catalog, name, ":root {}")

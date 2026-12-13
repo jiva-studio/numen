@@ -41,10 +41,16 @@ func (realClock) Wait(ctx context.Context, d time.Duration) error {
 
 func createChannel(t *testing.T, relay *syncclient.LinkClient) syncclient.LinkChannel {
 	t.Helper()
+	retry := time.NewTicker(2 * time.Second)
+	defer retry.Stop()
 	for {
 		channel, err := relay.CreateChannel(t.Context())
 		if errors.Is(err, syncprotocol.ErrRateLimited) {
-			<-time.After(2 * time.Second)
+			select {
+			case <-retry.C:
+			case <-t.Context().Done():
+				t.Fatal(err)
+			}
 			continue
 		}
 		if err != nil {
@@ -160,13 +166,10 @@ func TestExecute_ClosesTheChannelWhenTheCoreEndsTheLink(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for range 100 {
-		if _, err := r.relay.SendMessage(t.Context(), id, syncclient.LinkSideScanner, []byte("x")); err != nil {
-			return
-		}
-		<-time.After(50 * time.Millisecond)
-	}
-	t.Error("the channel of an ended link is still open on the relay")
+	synctest.WaitUntil(t, "the relay to close the channel of the ended link", func() bool {
+		_, err := r.relay.SendMessage(t.Context(), id, syncclient.LinkSideScanner, []byte("x"))
+		return err != nil
+	})
 }
 
 func TestExecute_ReportsLinkNeedsSyncServerWhenRelayIsMissing(t *testing.T) {
@@ -176,13 +179,7 @@ func TestExecute_ReportsLinkNeedsSyncServerWhenRelayIsMissing(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for range 100 {
-		if r.computer.HasItem("Linking needs the sync server") {
-			return
-		}
-		<-time.After(50 * time.Millisecond)
-	}
-	t.Errorf("health = %+v, want the item \"Linking needs the sync server\"", r.computer.Health.List())
+	synctest.WaitUntil(t, "the item \"Linking needs the sync server\"", func() bool { return r.computer.HasItem("Linking needs the sync server") })
 }
 
 func TestExecute_StopsWhenTheContextEnds(t *testing.T) {
@@ -196,13 +193,17 @@ func TestExecute_StopsWhenTheContextEnds(t *testing.T) {
 
 func waitHealthKey(t *testing.T, r *run, key string) bool {
 	t.Helper()
-	for range 100 {
-		if r.computer.HasItemKey(key) {
-			return true
+	poll := time.NewTicker(50 * time.Millisecond)
+	defer poll.Stop()
+	deadline := time.After(5 * time.Second)
+	for !r.computer.HasItemKey(key) {
+		select {
+		case <-poll.C:
+		case <-deadline:
+			return false
 		}
-		<-time.After(50 * time.Millisecond)
 	}
-	return false
+	return true
 }
 
 func TestExecute_SendsNothingOfALinkWhoseQRCodeNamesAnotherServer(t *testing.T) {

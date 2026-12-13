@@ -83,3 +83,14 @@ func ListSettings(declared manifest.Manifest, values map[string]any) []plugindom
 func FormatSettingValues(values map[string]any) map[string]string {
 	return formatSettingValues(values)
 }
+
+// CountStartWaiters returns how many callers wait for the starts of plugin processes that run.
+func CountStartWaiters(a *Activation) int {
+	a.starts.mu.Lock()
+	defer a.starts.mu.Unlock()
+	waiters := 0
+	for _, start := range a.starts.starts {
+		waiters += start.waiters
+	}
+	return waiters
+}

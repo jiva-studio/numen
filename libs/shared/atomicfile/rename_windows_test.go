@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"syscall"
 	"testing"
-	"time"
 )
 
 // A file is renamed over while another program has it open. Windows rejects a
@@ -37,17 +36,25 @@ func TestRenameRetriesWhileAHandleIsHeld(t *testing.T) {
 	})
 
 	handle := openHandle(t, target)
-	closed := make(chan error, 1)
-	go func() {
-		time.Sleep(50 * time.Millisecond)
-		closed <- syscall.CloseHandle(handle)
-	}()
-
-	if err := Rename(t.Context(), root, ".state.json.new", "state.json"); err != nil {
-		t.Fatalf("the rename failed while the file was held: %v", errors.Join(err, <-closed))
+	// The other program lets the file go once the first rename has been refused.
+	var refused, closeErr error
+	isClosed := false
+	rename := func() error {
+		err := root.Rename(".state.json.new", "state.json")
+		if !isClosed {
+			refused, closeErr, isClosed = err, syscall.CloseHandle(handle), true
+		}
+		return err
 	}
-	if err := <-closed; err != nil {
-		t.Fatal(err)
+
+	if err := retryRename(t.Context(), rename, isFileInUse, getWaits()); err != nil {
+		t.Fatalf("the rename failed while the file was held: %v", errors.Join(err, closeErr))
+	}
+	if closeErr != nil {
+		t.Fatal(closeErr)
+	}
+	if !isFileInUse(refused) {
+		t.Errorf("the first rename ended with %v, want it refused while the file was held", refused)
 	}
 
 	got, err := os.ReadFile(target)

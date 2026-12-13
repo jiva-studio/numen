@@ -53,6 +53,7 @@ type modelSource struct {
 	gate        chan struct{}
 	downloading chan struct{}
 	duringFetch func()
+	isBounded   bool
 }
 
 func newModelSource(t *testing.T) *modelSource {
@@ -70,6 +71,12 @@ func (s *modelSource) count() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.downloads
+}
+
+func (s *modelSource) hasDeadline() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.isBounded
 }
 
 func (s *modelSource) setFailure(err error) {
@@ -118,6 +125,9 @@ func (s *modelSource) Provision(
 ) (plugindomain.ResolvedDependency, error) {
 	s.mu.Lock()
 	s.downloads++
+	if _, ok := ctx.Deadline(); ok {
+		s.isBounded = true
+	}
 	failure, gate, duringFetch := s.failure, s.gate, s.duringFetch
 	s.mu.Unlock()
 	select {
@@ -454,16 +464,53 @@ func TestAFailedDownloadIsTriedAgainAtTheNextUse(t *testing.T) {
 	}
 }
 
+// joinWatch tells when a caller has joined a download: a caller that joins a download in progress receives its last
+// status at once, one that starts it receives its first.
+type joinWatch struct {
+	supervision.Dependencies
+	joined chan struct{}
+}
+
+func watchJoins(host *pluginhost.Host) <-chan struct{} {
+	watch := &joinWatch{Dependencies: host.Supervision.Dependencies.Get(), joined: make(chan struct{}, 8)}
+	host.Supervision.Dependencies.Replace(watch)
+	return watch.joined
+}
+
+func (w *joinWatch) Provision(
+	ctx context.Context, req catalogmanifest.DependencyRequirement, onProgress func(plugindomain.DependencyStatus),
+) (plugindomain.ResolvedDependency, error) {
+	var once sync.Once
+	return w.Dependencies.Provision(ctx, req, func(status plugindomain.DependencyStatus) {
+		once.Do(func() { w.joined <- struct{}{} })
+		if onProgress != nil {
+			onProgress(status)
+		}
+	})
+}
+
+func awaitJoin(t *testing.T, joined <-chan struct{}) {
+	t.Helper()
+	select {
+	case <-joined:
+	case <-time.After(lazyDownloadMax):
+		t.Fatal("a use did not join the download")
+	}
+}
+
 func TestTwoFirstUsesAtOnceShareOneDownload(t *testing.T) {
 	source := newModelSource(t)
 	release := source.holdDownloads(t)
 	p := newLazyPlugin(t, source)
+	joined := watchJoins(p.host)
 	results := make(chan error, 2)
 	for range 2 {
 		go func() { results <- p.use(t) }()
 	}
 	source.waitForDownload(t)
-	time.Sleep(100 * time.Millisecond)
+	for range 2 {
+		awaitJoin(t, joined)
+	}
 
 	release()
 
@@ -789,7 +836,9 @@ func TestADownloadLongerThanTheActivationTimeoutStillFinishes(t *testing.T) {
 		done <- err
 	}()
 	source.waitForDownload(t)
-	time.Sleep(4 * policy.Timeout)
+	if source.hasDeadline() {
+		t.Error("the download runs under a deadline, want it unbounded by the activation timeout")
+	}
 	release()
 
 	if err := <-done; err != nil {

@@ -58,6 +58,8 @@ func TestStartAnswers(t *testing.T) {
 		t.Fatalf("starting: %v", err)
 	}
 	t.Cleanup(func() {
+		// A connection the client dialed and never sent a request on holds Shutdown for five seconds.
+		http.DefaultClient.CloseIdleConnections()
 		if err := core.Stop(); err != nil {
 			t.Error(err)
 		}
@@ -194,6 +196,8 @@ func TestTheSocketAnswersThePagesOwnOriginAndNoOther(t *testing.T) {
 		t.Fatalf("starting: %v", err)
 	}
 	t.Cleanup(func() {
+		// A connection the client dialed and never sent a request on holds Shutdown for five seconds.
+		http.DefaultClient.CloseIdleConnections()
 		if err := core.Stop(); err != nil {
 			t.Error(err)
 		}
@@ -236,6 +240,8 @@ func TestTheFilesOfTheVaultAreNotServedToThePhone(t *testing.T) {
 		t.Fatalf("starting: %v", err)
 	}
 	t.Cleanup(func() {
+		// A connection the client dialed and never sent a request on holds Shutdown for five seconds.
+		http.DefaultClient.CloseIdleConnections()
 		if err := core.Stop(); err != nil {
 			t.Error(err)
 		}
@@ -321,6 +327,8 @@ func TestTheSettingsFileIsNotServedToThePhone(t *testing.T) {
 		t.Fatalf("starting: %v", err)
 	}
 	t.Cleanup(func() {
+		// A connection the client dialed and never sent a request on holds Shutdown for five seconds.
+		http.DefaultClient.CloseIdleConnections()
 		if err := core.Stop(); err != nil {
 			t.Error(err)
 		}
@@ -402,6 +410,8 @@ func TestTheServerAnswersOnlyARequestWithTheToken(t *testing.T) {
 		t.Fatalf("starting: %v", err)
 	}
 	t.Cleanup(func() {
+		// A connection the client dialed and never sent a request on holds Shutdown for five seconds.
+		http.DefaultClient.CloseIdleConnections()
 		if err := core.Stop(); err != nil {
 			t.Error(err)
 		}

@@ -50,6 +50,18 @@ type running struct {
 	cancel context.CancelFunc
 	done   chan struct{}
 	err    error
+	parks  *atomic.Int32
+}
+
+// parkingSignIns counts the waits of the watch for the next sign-in.
+type parkingSignIns struct {
+	ports.SignIns
+	parks *atomic.Int32
+}
+
+func (s parkingSignIns) WatchSignIn(count uint64) <-chan struct{} {
+	s.parks.Add(1)
+	return s.SignIns.WatchSignIn(count)
 }
 
 func start(t *testing.T, c *synctest.Computer, hints ports.Hints, waker ports.Waker) *running {
@@ -62,7 +74,8 @@ func start(t *testing.T, c *synctest.Computer, hints ports.Hints, waker ports.Wa
 func startWith(t *testing.T, deps watchchanges.Deps) *running {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
-	run := &running{cancel: cancel, done: make(chan struct{}), err: nil}
+	run := &running{cancel: cancel, done: make(chan struct{}), err: nil, parks: &atomic.Int32{}}
+	deps.SignIns = parkingSignIns{SignIns: deps.SignIns, parks: run.parks}
 	go func() {
 		run.err = watchchanges.NewWatchChanges(deps).Execute(ctx)
 		close(run.done)
@@ -273,10 +286,10 @@ func TestWatchChanges_OpensNoMoreWhenTheSecondOpenIsRefusedTooAndOpensAgainAfter
 		return nil
 	})
 	w.server.EndSessions()
-	start(t, w.b, hints, w.wakes)
+	run := start(t, w.b, hints, w.wakes)
 	synctest.WaitUntil(t, "the second refused open", func() bool { return w.countOpenings() == 2 })
 
-	w.expectOpenings(t, 2)
+	w.expectOpenings(t, run, 2)
 
 	if err := w.b.SignIn(t.Context()); err != nil {
 		t.Fatal(err)
@@ -343,20 +356,15 @@ func TestWatchChanges_SpreadsTheWaitOfManyDevicesOverTheRetryWait(t *testing.T) 
 	}
 }
 
-func (w *world) expectNoReopen(t *testing.T) {
+func (w *world) expectNoReopen(t *testing.T, run *running) {
 	t.Helper()
-	w.expectOpenings(t, 1)
+	w.expectOpenings(t, run, 1)
 }
 
-func (w *world) expectOpenings(t *testing.T, want int) {
+func (w *world) expectOpenings(t *testing.T, run *running, want int) {
 	t.Helper()
-	started := w.b.Clock.Now()
-	// The real server signs challenges by the clock of the machine; a sign-in 40 minutes ahead of it is refused.
-	defer w.b.Clock.Set(started)
-	for range 20 {
-		w.b.Clock.Advance(longestRetryWait)
-		time.Sleep(5 * time.Millisecond)
-	}
+	// After each refused open the watch waits for the next sign-in and for nothing else.
+	synctest.WaitUntil(t, "the waits for the next sign-in", func() bool { return int(run.parks.Load()) >= want })
 	if got := w.countOpenings(); got != want {
 		t.Fatalf("opens = %d, want %d: the refused opens and no retry before the next sign-in", got, want)
 	}
@@ -365,10 +373,10 @@ func (w *world) expectOpenings(t *testing.T, want int) {
 func TestWatchChanges_OpensNoMoreWhileTheServerNeedsAnotherVersionAndOpensAgainAfterTheNextSignIn(t *testing.T) {
 	w := newWorld(t)
 	w.server.SetProtocol(syncprotocol.Version + 1)
-	start(t, w.b, w.b.Cloud, w.wakes)
+	run := start(t, w.b, w.b.Cloud, w.wakes)
 	synctest.WaitUntil(t, "the refused open", func() bool { return w.countOpenings() == 1 })
 
-	w.expectNoReopen(t)
+	w.expectNoReopen(t, run)
 
 	w.server.SetProtocol(syncprotocol.Version)
 	if err := w.b.SignIn(t.Context()); err != nil {
@@ -386,10 +394,10 @@ func TestWatchChanges_OpensNoMoreWhenTheSignInFindsTheDeviceRevokedOrNoIdentity(
 			w := newWorld(t)
 			hints := w.b.NewCloud(w.server.URL, func(context.Context) error { return refusal })
 			w.server.EndSessions()
-			start(t, w.b, hints, w.wakes)
+			run := start(t, w.b, hints, w.wakes)
 			synctest.WaitUntil(t, "the refused open", func() bool { return w.countOpenings() == 1 })
 
-			w.expectNoReopen(t)
+			w.expectNoReopen(t, run)
 
 			if err := w.b.SignIn(t.Context()); err != nil {
 				t.Fatal(err)

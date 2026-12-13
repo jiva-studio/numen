@@ -183,11 +183,16 @@ func receiveActivation(t *testing.T, result <-chan activationResult, caller stri
 	}
 }
 
+func waitForStartWaiters(t *testing.T, host *pluginhost.Host, want int) {
+	t.Helper()
+	wiretest.WaitUntil(t, "the callers to wait for the start", func() bool { return plugin.CountStartWaiters(host.Management.Activation) == want })
+}
+
 func joinTheStart(t *testing.T, start slowStart, host *pluginhost.Host) <-chan activationResult {
 	t.Helper()
 	wiretest.WaitUntil(t, "the plugin to be launched", func() bool { return start.launches.Load() == 1 })
 	result := ensureActiveInBackground(t.Context(), host)
-	time.Sleep(100 * time.Millisecond)
+	waitForStartWaiters(t, host, 2)
 	return result
 }
 
@@ -237,7 +242,7 @@ func TestEnsureActiveStopsAStartThatEveryCallerLeft(t *testing.T) {
 	wiretest.WaitUntil(t, "the plugin to be launched", func() bool { return start.launches.Load() == 1 })
 	secondCtx, cancelSecond := context.WithCancel(t.Context())
 	second := ensureActiveInBackground(secondCtx, host)
-	time.Sleep(100 * time.Millisecond)
+	waitForStartWaiters(t, host, 2)
 
 	cancelFirst()
 	cancelSecond()

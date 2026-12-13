@@ -254,6 +254,7 @@ type going struct {
 	order        *order
 	cfg          testInstallation
 	index        *index.DB
+	closesServed <-chan struct{}
 }
 
 // order is a record of the moments a test is asking about the sequence of.
@@ -350,7 +351,8 @@ func opening(t *testing.T, hold *held, notes map[string]string, sync naming.Foll
 	mux.Handle("/"+numenv1connect.SettingsServiceName+"/", installation.NewHandler(http.NotFoundHandler(), numenv1connect.SettingsServiceName))
 	mountQuestionsServices(mux, installation)
 	mountNoteEdit(t, mux, installation, numenv1connect.NoteServiceWriteNoteProcedure, &writing, nil, nil)
-	mux.Handle(rendered, itself)
+	closesServed := make(chan struct{}, 64)
+	mux.Handle(rendered, tellWindowClosesServed(itself, closesServed))
 	server := httptest.NewUnstartedServer(mux)
 	server.EnableHTTP2 = true
 	server.StartTLS()
@@ -367,6 +369,7 @@ func opening(t *testing.T, hold *held, notes map[string]string, sync naming.Foll
 		order:        recorded,
 		cfg:          cfg,
 		index:        index,
+		closesServed: closesServed,
 		write:        &writing, mux: mux,
 	}
 }
@@ -436,4 +439,17 @@ func (w records) Write(
 	contentVal, err := w.NoteWriter.Write(ctx, path, content, ref)
 	w.order.record("wrote " + path)
 	return contentVal, err
+}
+
+func tellWindowClosesServed(next http.Handler, served chan<- struct{}) http.Handler {
+	// A stream of WatchWindowClose served to its end is the window done with a page that went.
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r)
+		if r.URL.Path == numenv1connect.WindowServiceWatchWindowCloseProcedure {
+			select {
+			case served <- struct{}{}:
+			default:
+			}
+		}
+	})
 }

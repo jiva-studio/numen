@@ -17,6 +17,7 @@ tools/checks/
   structure/ts/<name>/  check.mjs (the verifiers), check.test.mjs (planted violations)
   style/comments/       comments the name and type already state (Go command and TypeScript reader)
   style/names/          narrative identifiers, function names that start with no verb, test names, comments, documents and strings
+  test/no-sleep/        a timed wait used as synchronisation in a Go test, a script test, a story or an end-to-end spec
   docs/paths-exist/     backticked paths in the architecture documents name files that exist
   docs/legal-pages/     a numen.md address in the legal list of a plugin manifest has a page built from legal/
 ```

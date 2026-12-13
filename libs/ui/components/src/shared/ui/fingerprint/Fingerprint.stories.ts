@@ -1,6 +1,6 @@
 /** A fingerprint at the widths it is shown in. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import Fingerprint from './Fingerprint.vue'
 
 const VALUE = 'F9D2 40ED 59AF 4B0D 55BB 09D1 D750 C8AD'
@@ -61,9 +61,9 @@ export const OpensTooltipOnFocus: Story = {
     const fingerprint = within(canvasElement).getByLabelText(VALUE)
     await userEvent.tab()
     await expect(fingerprint).toHaveFocus()
-    const tooltip = within(document.body).getByRole('tooltip')
+    const tooltip = await within(document.body).findByRole('tooltip')
     await expect(tooltip).toHaveTextContent(VALUE)
     await userEvent.tab()
-    await expect(within(document.body).queryByRole('tooltip')).toBeNull()
+    await waitFor(async () => await expect(within(document.body).queryByRole('tooltip')).toBeNull())
   },
 }

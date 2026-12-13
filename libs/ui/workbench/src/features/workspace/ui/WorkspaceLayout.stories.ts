@@ -166,7 +166,7 @@ const sweep = async (from: Position, to: Position): Promise<void> => {
   await (
     context.commands as unknown as { sweep(from: Position, to: Position): Promise<void> }
   ).sweep(getBrowserPointerPosition(from), getBrowserPointerPosition(to))
-  await new Promise((isDone) => setTimeout(isDone, 16))
+  await new Promise((isDone) => requestAnimationFrame(isDone))
 }
 
 /**

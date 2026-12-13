@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
@@ -136,40 +137,43 @@ func TestABurstInsideTheBacklogIsNotALoss(t *testing.T) {
 // reindex takes, and the operating system does not wait. Events that arrive while a
 // batch is undelivered are read, debounced and reported after it.
 func TestAListenerThatDoesNotAcceptDoesNotStopTheReading(t *testing.T) {
-	root, reader := makeVaultOfNotes(t, 9)
-	ctx, stop := context.WithCancel(t.Context())
-	defer stop()
+	// The clock of the bubble moves only once every goroutine of it waits, so the held batch is out before more arrive.
+	synctest.Test(t, func(t *testing.T) {
+		root, reader := makeVaultOfNotes(t, 9)
+		ctx, stop := context.WithCancel(t.Context())
+		defer stop()
 
-	raw := make(chan notify.EventInfo, 4)
-	queue := newQueue(64)
-	go forwardEvents(ctx, raw, queue)
+		raw := make(chan notify.EventInfo, 4)
+		queue := newQueue(64)
+		go forwardEvents(ctx, raw, queue)
 
-	changes := make(chan []string)
-	missing := make(chan struct{}, 1)
-	go debounce(ctx, shapeOf(t, reader), vaultconfig.Options{DebounceDelay: 10 * time.Millisecond}, queue, changes, missing)
+		changes := make(chan []string)
+		missing := make(chan struct{}, 1)
+		go debounce(ctx, shapeOf(t, reader), vaultconfig.Options{DebounceDelay: 10 * time.Millisecond}, queue, changes, missing)
 
-	// One note, debounced and held, leaves the goroutine with a batch that no listener
-	// takes.
-	feed(t, raw, root, 0, 1)
-	time.Sleep(200 * time.Millisecond)
+		// One note, debounced and held, leaves the goroutine with a batch that no listener
+		// takes.
+		feed(t, raw, root, 0, 1)
+		time.Sleep(200 * time.Millisecond)
 
-	// Eight more, through a channel with capacity four, while that batch is still
-	// undelivered.
-	feed(t, raw, root, 1, 8)
+		// Eight more, through a channel with capacity four, while that batch is still
+		// undelivered.
+		feed(t, raw, root, 1, 8)
 
-	deadline := time.After(5 * time.Second)
-	for {
-		select {
-		case <-missing:
-			t.Fatal("nothing was dropped and the whole vault was read again")
-		case paths := <-changes:
-			if slices.Contains(paths, "Note8.md") {
-				return
+		deadline := time.After(5 * time.Second)
+		for {
+			select {
+			case <-missing:
+				t.Fatal("nothing was dropped and the whole vault was read again")
+			case paths := <-changes:
+				if slices.Contains(paths, "Note8.md") {
+					return
+				}
+			case <-deadline:
+				t.Fatal("what arrived behind an undelivered batch was never reported")
 			}
-		case <-deadline:
-			t.Fatal("what arrived behind an undelivered batch was never reported")
 		}
-	}
+	})
 }
 
 // TestAFileAddedWhileAFolderIsPlacedIsReported. A file written before the watch on a new

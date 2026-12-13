@@ -28,6 +28,9 @@ const AT_ONCE = 1_000
 /** How long the made-up port takes to serve the document before the window sets the ranges. */
 const LOADED = 100
 
+/** Timeout for the reader to scroll its row across six pages to the passage. */
+const SCROLLED = 5_000
+
 const PATH = 'library/Wading Birds.pdf'
 
 /** The passage on the seventh page, and another on the second. */
@@ -87,17 +90,32 @@ const openAt =
     template: `<DocumentTab :state="state" :documents="documents" />`,
   })
 
+const isRowAt = (canvasElement: HTMLElement, index: number): boolean => {
+  const viewport = canvasElement.querySelector<HTMLElement>('.reader__viewport')
+  const sheet = canvasElement.querySelector<HTMLElement>(`.reader__page[data-page="${index}"]`)
+  if (!viewport || !sheet) return false
+  // The gap before a page is the gap above it.
+  const leftEdge = sheet.offsetLeft - sheet.offsetTop
+  const isLeftEdge = leftEdge + viewport.clientWidth / 2 < sheet.offsetLeft + sheet.offsetWidth
+  const target = isLeftEdge
+    ? leftEdge
+    : Math.round(sheet.offsetLeft + sheet.offsetWidth / 2 - viewport.clientWidth / 2)
+  return Math.abs(viewport.scrollLeft - target) <= 1
+}
+
 /** The page the window moves the tab to is the place it saves on arrival. */
 export const PlaceSavedAfterTheFocusMoves: Story = {
   render: openAt(RANGES),
-  play: async () => {
+  play: async ({ canvasElement }) => {
     await waitFor(
       async () => await expect(places.at(-1)).toStrictEqual({ page: 7, pageCount: 12 }),
       { timeout: AT_ONCE },
     )
 
-    // Page navigation has finished by now, and nothing has moved the tab since.
-    await new Promise((resolve) => setTimeout(resolve, 2 * AT_ONCE))
+    // The page the tab saves follows the scroll of the reader, which has come to rest on the seventh page.
+    await waitFor(async () => await expect(isRowAt(canvasElement, 6)).toBe(true), {
+      timeout: SCROLLED,
+    })
     await expect(places.at(-1)).toStrictEqual({ page: 7, pageCount: 12 })
   },
 }

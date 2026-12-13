@@ -42,7 +42,6 @@ func BenchmarkRecognizePage(b *testing.B) {
 			head:   map[string]int{},
 			margin: 10,
 			lines: readLinesFunc(func(image.Image) ([]read.RecResult, error) {
-				time.Sleep(1 * time.Millisecond)
 				return []read.RecResult{
 					{Text: "what the page says", Score: 0.9, Box: [4]int{0, 0, 100, 20}},
 				}, nil

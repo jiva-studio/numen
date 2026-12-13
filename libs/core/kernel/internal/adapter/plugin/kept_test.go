@@ -39,7 +39,7 @@ func newUnchosenHost(t *testing.T, recorder *eventRecorder) keptHost {
 			ActivationEvents: []catalogmanifest.ActivationEvent{{Event: catalogmanifest.ActivationEventFilesChanged}},
 		},
 	}, map[string]int{unchosenPlugin: servePlugin(t, nil)})
-	launcher := &keptLauncher{t: t, port: servePlugin(t, recorder)}
+	launcher := newKeptLauncher(t, servePlugin(t, recorder))
 	host.Supervision.Processes.SetLauncher(func(ctx context.Context, p catalogmanifest.DiscoveredPlugin, port int, token string) (*os.Process, io.ReadCloser, error) {
 		return launcher.launch(ctx, p, port, token)
 	})
@@ -88,7 +88,7 @@ func withoutStart() http.Header {
 func TestAPersistentBackendItsPluginDidNotAskToKeepIsNotStartedWithTheApplication(t *testing.T) {
 	host := newUnchosenHost(t, nil)
 
-	time.Sleep(quietPeriod)
+	host.checkNoLaunchPast(t, 0)
 
 	if host.isRunning(unchosenPlugin) || host.launcher.launches.Load() != 0 {
 		t.Errorf("running = %v, launches = %d, want the backend not started", host.isRunning(unchosenPlugin), host.launcher.launches.Load())

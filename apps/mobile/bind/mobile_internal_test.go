@@ -308,8 +308,8 @@ func TestStopEndsTheServerAndFreesTheCoreToStartAgain(t *testing.T) {
 	if err := core.Stop(); err != nil {
 		t.Fatalf("Stop() = %v", err)
 	}
-	// A server closed by Stop did not fail, so no failure is reported.
-	time.Sleep(300 * time.Millisecond)
+	// Stop returns once the serve has ended, and a server Stop shut down ends with http.ErrServerClosed, which
+	// reports no failure.
 	if failure := getFailureLines(read()); len(failure) > 0 {
 		t.Errorf("stopping was reported as a failure: %q", failure)
 	}
@@ -661,11 +661,10 @@ func TestStopAnswersTheErrorOfAServerThatWillNotClose(t *testing.T) {
 	live := core.running.server
 	core.running.server = stubborn
 	core.mu.Unlock()
-	t.Cleanup(func() {
-		if err := live.Close(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			t.Error(err)
-		}
-	})
+	// Stop waits for the serve of the core to end, and only the server it was swapped for is shut down by Stop.
+	if err := live.Close(); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := core.Stop(); !errors.Is(err, closeErr) {
 		t.Errorf("Stop() = %v, want the error of closing the server", err)
@@ -920,11 +919,10 @@ func TestStop_DrainsInFlightRequestBeforeClosing(t *testing.T) {
 	live := core.running.server
 	core.running.server = draining
 	core.mu.Unlock()
-	t.Cleanup(func() {
-		if closeErr := live.Close(); closeErr != nil && !errors.Is(closeErr, http.ErrServerClosed) {
-			t.Error(closeErr)
-		}
-	})
+	// Stop waits for the serve of the core to end, and only the server it was swapped for is shut down by Stop.
+	if err := live.Close(); err != nil {
+		t.Fatal(err)
+	}
 
 	type responseResult struct {
 		status int
@@ -1105,11 +1103,10 @@ func TestStop_CancelsConnectionCallStreamWithoutTimingOut(t *testing.T) {
 	core.running.server = streamServer
 	core.running.streams = streams
 	core.mu.Unlock()
-	t.Cleanup(func() {
-		if closeErr := live.Close(); closeErr != nil && !errors.Is(closeErr, http.ErrServerClosed) {
-			t.Error(closeErr)
-		}
-	})
+	// Stop waits for the serve of the core to end, and only the server it was swapped for is shut down by Stop.
+	if err := live.Close(); err != nil {
+		t.Fatal(err)
+	}
 
 	client := numenv1connect.NewConnectionCallServiceClient(
 		http.DefaultClient,

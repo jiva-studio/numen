@@ -1,9 +1,9 @@
 package pdfium
 
 import (
-	"context"
 	"fmt"
 	"os"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -70,24 +70,19 @@ func hasPool(workers *Workers) bool {
 
 func TestTheWorkersAreReleasedAfterTheIdlePeriod(t *testing.T) {
 	workers := startIdlePool(t, 2, 50*time.Millisecond)
+	timers := &idleTimers{}
+	workers.pool.startTimer = timers.start
 	doc, err := openPath(workers, "testdata/tiny.pdf")
 	if err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(150 * time.Millisecond)
+	timers.fireAll()
 	if !hasPool(workers) {
 		t.Fatal("the pool was released while a document was open")
 	}
 	closeAndCheck(t, doc)
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	ticker := time.NewTicker(10 * time.Millisecond)
-	defer ticker.Stop()
-	for hasPool(workers) && ctx.Err() == nil {
-		select {
-		case <-ctx.Done():
-		case <-ticker.C:
-		}
+	if got := timers.fireAll(); len(got) != 1 || got[0] != 50*time.Millisecond {
+		t.Fatalf("the closed document started the timers %v, want one of the idle period", got)
 	}
 	if hasPool(workers) {
 		t.Fatal("the pool was not released after the idle period")
@@ -97,6 +92,47 @@ func TestTheWorkersAreReleasedAfterTheIdlePeriod(t *testing.T) {
 		t.Fatal(err)
 	}
 	closeAndCheck(t, again)
+}
+
+// idleTimers holds the timers the pool starts until a test fires them.
+type idleTimers struct {
+	mu      sync.Mutex
+	pending []*idleTimer
+}
+
+type idleTimer struct {
+	timers *idleTimers
+	period time.Duration
+	fire   func()
+}
+
+func (s *idleTimers) start(period time.Duration, fire func()) Timer {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	one := &idleTimer{timers: s, period: period, fire: fire}
+	s.pending = append(s.pending, one)
+	return one
+}
+
+func (one *idleTimer) Stop() bool {
+	one.timers.mu.Lock()
+	defer one.timers.mu.Unlock()
+	before := len(one.timers.pending)
+	one.timers.pending = slices.DeleteFunc(one.timers.pending, func(other *idleTimer) bool { return other == one })
+	return len(one.timers.pending) < before
+}
+
+func (s *idleTimers) fireAll() []time.Duration {
+	s.mu.Lock()
+	due := s.pending
+	s.pending = nil
+	s.mu.Unlock()
+	periods := make([]time.Duration, 0, len(due))
+	for _, one := range due {
+		periods = append(periods, one.period)
+		one.fire()
+	}
+	return periods
 }
 
 func TestReleasingThePoolClosesEveryWorker(t *testing.T) {

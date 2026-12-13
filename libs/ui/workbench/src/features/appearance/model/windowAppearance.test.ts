@@ -14,23 +14,28 @@ import { createWindowAppearance as create } from './windowAppearance'
 type Themes = ThemeSource
 type Appearance = ThemeState
 
-const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+const waitForever = () => new Promise<void>(() => undefined)
 
-const createStreamReader: CreateStreamReader = (deps) => async (stream, each) => {
-  while (deps.isOpen()) {
-    try {
-      for await (const item of stream()) {
-        if (!deps.isOpen()) return
-        await each(item)
-        deps.setLost('')
+const createStreamReaderWith =
+  (pause: (ms: number) => Promise<void>): CreateStreamReader =>
+  (deps) =>
+  async (stream, each) => {
+    while (deps.isOpen()) {
+      try {
+        for await (const item of stream()) {
+          if (!deps.isOpen()) return
+          await each(item)
+          deps.setLost('')
+        }
+      } catch {
+        if (deps.isOpen()) deps.setLost('lost touch')
       }
-    } catch {
-      if (deps.isOpen()) deps.setLost('lost touch')
+      if (!deps.isOpen()) return
+      await (deps.wait ?? pause)(1000)
     }
-    if (!deps.isOpen()) return
-    await (deps.wait ?? pause)(1000)
   }
-}
+
+const createStreamReader = createStreamReaderWith(waitForever)
 
 const createWindowAppearance = (deps: Omit<Parameters<typeof create>[0], 'createStreamReader'>) =>
   create({ ...deps, createStreamReader })
@@ -730,8 +735,10 @@ describe('a folder stream that ended', () => {
 
   it('is followed again after the wait the window keeps by default', async () => {
     vi.useFakeTimers()
+    const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
     let watches = 0
-    const windowAppearance = createWindowAppearance({
+    const windowAppearance = create({
+      createStreamReader: createStreamReaderWith(pause),
       core: {
         getAppearance: async () => APPEARANCE,
         readTheme: async () => '',

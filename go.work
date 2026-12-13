@@ -49,6 +49,7 @@ use (
 	./plugins/views-media-viewer
 	./tools/checks/structure/go
 	./tools/checks/style/comments
+	./tools/checks/test/no-sleep
 	./tools/epochkey
 	./tools/plugin-registry/gosource
 	./tools/plugin-registry/licenses

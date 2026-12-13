@@ -2,6 +2,7 @@ package container_test
 
 import (
 	"context"
+	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -326,14 +327,14 @@ func TestAHandEditOfThePerformanceProfileReachesThePluginHostOnce(t *testing.T) 
 	reader.await(t)
 
 	waitFor(t, func() bool { return len(host.listProfiles()) > before })
-	time.Sleep(quiet)
+	settle(t, path, host, "z")
 	if got := host.listProfiles()[before:]; !slices.Equal(got, []string{"eco"}) {
 		t.Errorf("the plugin host was given the profiles %v", got)
 	}
 }
 
 func TestAWriteByAPluginReachesThePluginHostOnce(t *testing.T) {
-	cfg, _, host := openInstallation(t, `{}`)
+	cfg, path, host := openInstallation(t, `{}`)
 	reader := listen(t, cfg)
 
 	if err := container.GetSettingsWriter(cfg)([]settings.Setting{
@@ -344,9 +345,9 @@ func TestAWriteByAPluginReachesThePluginHostOnce(t *testing.T) {
 	reader.await(t)
 
 	waitFor(t, func() bool { return len(host.listUpdates()) > 0 })
-	time.Sleep(quiet)
-	if got := host.listUpdates(); !slices.Equal(got, []string{eventPlugin + ".mode"}) {
-		t.Errorf("the plugin host received %v", got)
+	settle(t, path, host, "z")
+	if got := host.listUpdates(); !slices.Equal(got, []string{eventPlugin + ".mode", eventPlugin + ".mode"}) {
+		t.Errorf("the plugin host received %v, want the write and the edit after it", got)
 	}
 }
 
@@ -409,7 +410,7 @@ func TestNoSettingHasAPathOfItsOwnInTheContainer(t *testing.T) {
 }
 
 func TestAWriteOfThePerformanceProfileReachesThePluginHostOnce(t *testing.T) {
-	cfg, _, host := openInstallation(t, `{}`)
+	cfg, path, host := openInstallation(t, `{}`)
 	reader := listen(t, cfg)
 	before := len(host.listProfiles())
 
@@ -421,8 +422,37 @@ func TestAWriteOfThePerformanceProfileReachesThePluginHostOnce(t *testing.T) {
 	reader.await(t)
 
 	waitFor(t, func() bool { return len(host.listProfiles()) > before })
-	time.Sleep(quiet)
+	settle(t, path, host, "z")
 	if got := host.listProfiles()[before:]; !slices.Equal(got, []string{"eco"}) {
 		t.Errorf("the plugin host was given the profiles %v", got)
 	}
+}
+
+func settle(t *testing.T, path string, host *recordingHost, value string) {
+	t.Helper()
+	// The host takes the changes in the order they come, and the watch of the file reads what an earlier write left in
+	// it no later than this edit, so an earlier change for the host has reached it once this edit has.
+	before := len(host.listUpdates())
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := map[string]any{}
+	if err := json.Unmarshal(body, &file); err != nil {
+		t.Fatal(err)
+	}
+	plugin, isObject := file[eventPlugin].(map[string]any)
+	if !isObject {
+		plugin = map[string]any{}
+	}
+	plugin["mode"] = value
+	file[eventPlugin] = plugin
+	edited, err := json.Marshal(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, edited, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { return slices.Contains(host.listUpdates()[before:], eventPlugin+".mode") })
 }

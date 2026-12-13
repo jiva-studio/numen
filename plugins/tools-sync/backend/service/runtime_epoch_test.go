@@ -7,7 +7,6 @@ import (
 	"os"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
@@ -69,9 +68,12 @@ func TestRuntime_GetAVaultFromTheCloudListsTheVaultsAfterAnotherComputerMovedThe
 	_, backend := newComputerOf(t, first.Fake, newHostOfOneVault(t)).startWith(t, map[string]string{
 		settingswire.SettingServer: server.URL, settingswire.SettingEpochRoot: os.Getenv(synctest.EnvRootKey),
 	})
-	time.Sleep(quietPeriod)
-
-	listed, err := backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
+	var listed api.ListRemoteVaultsResponse
+	var err error
+	waitUntil(t, "a list of the cloud vaults", func() bool {
+		listed, err = backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
+		return err == nil
+	})
 
 	if err != nil {
 		t.Fatalf("Get a vault from the cloud listed no vault: %v", err)

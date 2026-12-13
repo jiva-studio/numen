@@ -290,7 +290,11 @@ func (p *speaking) endStream(t *testing.T) {
 	}
 	// The stream ends at both ends, and what the application makes of it
 	// happens on the thread that was serving it.
-	time.Sleep(200 * time.Millisecond)
+	select {
+	case <-p.f.closesServed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the window never finished the stream")
+	}
 }
 
 // TestAPageWithAQuestionStandingDoesNotLetTheWindowGo covers a page that

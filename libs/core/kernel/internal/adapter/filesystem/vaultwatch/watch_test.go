@@ -14,8 +14,10 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwatch"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/watchhub"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/watchhub/watchhubtest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/rjeczalik/notify"
 )
 
 func watchVault(t *testing.T, hub *watchhub.Hub, root string) func() []string {
@@ -32,6 +34,30 @@ func watchVault(t *testing.T, hub *watchhub.Hub, root string) func() []string {
 		case <-time.After(5 * time.Second):
 			t.Fatal("nothing was reported")
 			return nil
+		}
+	}
+}
+
+func watchDeliveries(t *testing.T, hub *watchhub.Hub, root string) func(name string) {
+	t.Helper()
+	delivered := make(chan notify.EventInfo, 64)
+	stop, err := hub.Watch(root, true, delivered)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(stop)
+	return func(name string) {
+		t.Helper()
+		deadline := time.After(5 * time.Second)
+		for {
+			select {
+			case event := <-delivered:
+				if filepath.Base(event.Path()) == name {
+					return
+				}
+			case <-deadline:
+				t.Fatalf("the operating system delivered no change of %s", name)
+			}
 		}
 	}
 }
@@ -114,9 +140,10 @@ func TestAFolderAlreadyThereIsNotItsWholeContents(t *testing.T) {
 	}, nil)
 	// A watch opened on a folder created moments earlier reports the files
 	// already in it, and these cannot be distinguished from newly arrived
-	// files.
-	time.Sleep(500 * time.Millisecond)
-	next := watchVault(t, watchhub.NewHub(), root)
+	// files. The watch WaitForWatch places takes them before the one of the vault shares it.
+	hub := watchhub.NewHub()
+	watchhubtest.WaitForWatch(t, hub, root, true)
+	next := watchVault(t, hub, root)
 
 	now := testsupport.GetMachine().Now()
 	if err := os.Chtimes(root, now, now); err != nil {
@@ -171,16 +198,18 @@ func TestAFolderWithADotInItsNameIsStillAFolder(t *testing.T) {
 // lose later events.
 func TestDebouncingContinuesWhileNoListenerIsRegistered(t *testing.T) {
 	root := vaulttest.CreateVault(t, map[string]string{"Note.md": "# Note\n"}, nil)
-	changes, _, err := vaultwatch.Watcher{Hub: watchhub.NewHub(), Options: vaultconfig.Options{DebounceDelay: 50 * time.Millisecond}}.WatchVault(t.Context(), domain.Vault{Path: root})
+	hub := watchhub.NewHub()
+	changes, _, err := vaultwatch.Watcher{Hub: hub, Options: vaultconfig.Options{DebounceDelay: 50 * time.Millisecond}}.WatchVault(t.Context(), domain.Vault{Path: root})
 	if err != nil {
 		t.Fatal(err)
 	}
+	awaitDelivery := watchDeliveries(t, hub, root)
 
-	// Two changes, well apart, and nothing reading in between.
+	// Two changes, each delivered by the operating system before the next, and nothing reading in between.
 	write(t, root, "First.md", "# First\n")
-	time.Sleep(400 * time.Millisecond)
+	awaitDelivery("First.md")
 	write(t, root, "Second.md", "# Second\n")
-	time.Sleep(400 * time.Millisecond)
+	awaitDelivery("Second.md")
 
 	// A batch may report more than changed: a watch opened on a vault reports files that were
 	// already present, and these cannot be distinguished from newly arrived files. The operating
