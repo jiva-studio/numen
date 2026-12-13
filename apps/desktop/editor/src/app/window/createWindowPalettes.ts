@@ -8,7 +8,7 @@ import {
   createWindowPalette,
   runSupport,
 } from '@/features/command-palette'
-import { watchCommandLists } from '@/features/plugin-commands'
+import { watchCommandLists, type CommandItemLists } from '@/features/plugin-commands'
 import { createCommandIconFinder, createSearchMenu } from '@/features/plugin-host'
 import type { CommandRegistry, Notes, SettingsRequest } from '@/shared/model/command'
 import type { MessageWriter } from '@/shared/model/notices/messages'
@@ -16,6 +16,7 @@ import type { WindowTabs } from '@/entities/tab'
 import { connectHostPort, createHostCommands } from './createHostConnection'
 import { createPluginCommands, createPluginPalette } from './createPluginPalette'
 import type { createWindowBase } from './createWindowBase'
+import type { WindowFoundation } from './createWindowFoundation'
 import type { createWindowPlugins } from './createWindowPlugins'
 
 /** What the palettes and the runs of the commands share. */
@@ -48,9 +49,9 @@ type WindowBase = ReturnType<typeof createWindowBase>
 type WindowPlugins = ReturnType<typeof createWindowPlugins>
 
 /** What the palettes of the window read of the foundation. */
-interface PalettesFoundation extends Pick<WindowBase['foundation'], 'log' | 'rest' | 'registry'> {
-  readonly api: Pick<WindowBase['foundation']['api'], 'vault'>
-  readonly settingsRequests: Pick<WindowBase['foundation']['settingsRequests'], 'emit'>
+interface PalettesFoundation extends Pick<WindowFoundation, 'log' | 'rest' | 'registry'> {
+  readonly api: Pick<WindowFoundation['api'], 'vault'>
+  readonly settingsRequests: Pick<WindowFoundation['settingsRequests'], 'emit'>
 }
 
 /** What the palettes of the window read of the base and the plugins. */
@@ -58,6 +59,7 @@ export interface WindowPalettesDeps {
   readonly foundation: PalettesFoundation
   readonly tabs: WindowBase['tabs']
   readonly vault: WindowBase['vault']
+  readonly itemLists: CommandItemLists
   readonly windowSettings: WindowBase['windowSettings']
   readonly getTarget: WindowBase['getTarget']
   readonly appCommands: WindowBase['appCommands']
@@ -84,7 +86,7 @@ export function createWindowPalettes(deps: WindowPalettesDeps) {
     plugin: createPluginCommands({
       pluginHost,
       commandDeclarations: declaredCommands,
-      itemLists: vault.itemLists,
+      itemLists: deps.itemLists,
       registry: foundation.registry,
     }),
     commandDeps,

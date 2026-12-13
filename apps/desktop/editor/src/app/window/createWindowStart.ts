@@ -11,10 +11,15 @@ import { closeWindow } from '@/entities/window'
 import { createLayoutStart, createPluginStart, createWindowBootstrap } from '@/features/app-start'
 import type { createWindowPalette } from '@/features/command-palette'
 import { createAppKeyRunner, createKeyHandler, useAppHotkeys } from '@/features/hotkeys'
-import type { createPluginCommandPort, DeclaredCommands } from '@/features/plugin-commands'
+import type {
+  CommandItemLists,
+  createPluginCommandPort,
+  DeclaredCommands,
+} from '@/features/plugin-commands'
 import type { CommandTarget } from '@/shared/model/command'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import type { createWindowBase } from './createWindowBase'
+import type { WindowFoundation } from './createWindowFoundation'
 import { createWindowViews } from './createPluginHost'
 import type { createWindowPalettes } from './createWindowPalettes'
 import type { createWindowPlugins } from './createWindowPlugins'
@@ -89,7 +94,7 @@ function createLayoutStarter(deps: LayoutStarterDeps) {
     writeMessage: deps.writeMessage,
     layout: tabParts.layout,
     saved: {
-      readDetachedTab: (tabId) => deps.api.tabMove.readDetachedTab(tabs.windowId, tabId),
+      readDetachedTab: (tabId) => deps.api.tabMove.readDetachedTab(tabParts.moves.windowId, tabId),
       readOpenTabs: deps.api.savedTabs.readOpenTabs,
     },
     openDetachedTab: tabs.openMovedTab,
@@ -99,7 +104,7 @@ function createLayoutStarter(deps: LayoutStarterDeps) {
 
 /** What the start of the window reads of the foundation. */
 type StartFoundation = Pick<
-  WindowBase['foundation'],
+  WindowFoundation,
   'api' | 'log' | 'rest' | 'frame' | 'connections' | 'settingsRequests'
 >
 
@@ -142,6 +147,7 @@ export interface WindowStartDeps {
   readonly tabs: WindowBase['tabs']
   readonly tabParts: WindowBase['tabParts']
   readonly vault: WindowBase['vault']
+  readonly itemLists: CommandItemLists
   readonly windowSettings: WindowBase['windowSettings']
   readonly plugins: ReturnType<typeof createWindowPlugins>
   readonly palettes: ReturnType<typeof createWindowPalettes>
@@ -162,7 +168,7 @@ export function createWindowStart(deps: WindowStartDeps) {
       moves: tabParts.moves,
       pluginHost,
       windowCommands: palettes.windowCommands,
-      itemLists: vault.itemLists,
+      itemLists: deps.itemLists,
       writeMessage,
     }),
     bootstrap: createWindowBootstrap({

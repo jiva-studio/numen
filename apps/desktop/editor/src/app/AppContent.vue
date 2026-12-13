@@ -18,7 +18,8 @@ const props = defineProps<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const { tabs, tabParts, vault, getTarget, palettes, views, tabMenu, bootstrap } = props.parts
+const { tabs, tabParts, vault, getTarget, palettes } = props.parts
+const { views, tabMenu, bootstrap } = props.parts.start
 const { windowTabs, tabLinks } = tabs
 const { layout } = windowTabs.panes
 const { detachTab } = tabParts.moves

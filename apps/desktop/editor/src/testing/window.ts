@@ -140,7 +140,7 @@ const getWindowParts = (window: VueWrapper) => {
       runCommand: parts.palettes.palette.runs.runCommand,
       commandDeps: parts.palettes.commandDeps,
     },
-    pluginHost: parts.views.pluginHost,
+    pluginHost: parts.start.views.pluginHost,
   }
 }
 

@@ -8,10 +8,10 @@ import { describe, expect, it } from 'vitest'
 import { useDeclaredCommands } from '@/features/plugin-commands'
 import { createVaultFlags, createWindowFacts } from '@/features/plugin-host'
 import { createTestTransports } from '@/testing/coreAnswers'
+import { createTestWindowBase } from '@/testing/windowBase'
 import { createWindowTransport } from '@/testing/window'
 import { createPluginDeclarations } from './createPluginDeclarations'
 import { createWindowApi } from './createWindowApi'
-import { createWindowBase } from './createWindowBase'
 
 const PLUGIN = 'md.numen.tools.sync'
 
@@ -34,7 +34,7 @@ const manifest = JSON.parse(
 
 async function setup() {
   const api = createWindowApi(createTestTransports(createWindowTransport()))
-  const base = createWindowBase(api)
+  const base = createTestWindowBase(api)
   const listDeclaredCommands = async () => ({
     commands: manifest.contributes.commands.map((one) => ({
       pluginId: PLUGIN,
@@ -57,7 +57,7 @@ async function setup() {
       isPaletteOpen: () => false,
       getVaultFlags: vaultFlags.getFlags,
     }),
-    itemLists: base.vault.itemLists,
+    itemLists: base.itemLists,
     tabOpeners: { openFile: async () => undefined },
   })
   await declarations.declared.load()

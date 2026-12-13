@@ -34,7 +34,8 @@ const unsaved = {
   later: words.later,
 }
 
-const { tabs, vault, getTarget, palettes, views, bootstrap } = props.parts
+const { tabs, vault, getTarget, palettes } = props.parts
+const { views, bootstrap } = props.parts.start
 const { tabOpeners } = tabs
 const { isHighlighted } = tabs.linkSession
 const { commands, search } = palettes.palette

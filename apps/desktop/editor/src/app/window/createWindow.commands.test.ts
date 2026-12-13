@@ -19,6 +19,8 @@ import {
   createWindowService,
 } from '@/features/plugin-host'
 import { createTestTransports } from '@/testing/coreAnswers'
+import { createTestWindowBase } from '@/testing/windowBase'
+import { createTabNavigation } from '@/entities/tab'
 import {
   listCards,
   createWindowTransport,
@@ -42,7 +44,6 @@ import {
 } from './createPluginServices'
 import { createVaultServices } from './createVaultServices'
 import { createWindowApi } from './createWindowApi'
-import { createWindowBase } from './createWindowBase'
 import { createWindowPalettes } from './createWindowPalettes'
 import { createWindowPlugins } from './createWindowPlugins'
 import { createWindowStart, registerWindowControls } from './createWindowStart'
@@ -169,7 +170,7 @@ describe('the parts of the window wired together', () => {
         .listRows?.('llm.complete'),
     ).toStrictEqual([])
 
-    const base = createWindowBase(api)
+    const base = createTestWindowBase(api)
     await base.foundation.rest.write.writeSetting(['app', 'mode'], 'dark').catch(() => undefined)
     await base.foundation.connections.load()
     expect(base.foundation.log.messages.value).toEqual(
@@ -212,7 +213,10 @@ describe('the parts of the window wired together', () => {
 
     base.tabs.linkSession.start().catch(rethrow)
     await vi.waitFor(() =>
-      expect(watchTabLinks).toHaveBeenCalledWith(base.tabs.windowId, expect.any(AbortSignal)),
+      expect(watchTabLinks).toHaveBeenCalledWith(
+        base.tabParts.moves.windowId,
+        expect.any(AbortSignal),
+      ),
     )
 
     base.tabs.tabLinks.applySnapshot({
@@ -234,12 +238,12 @@ describe('the parts of the window wired together', () => {
       log: base.foundation.log,
       windowTabs: base.tabs.windowTabs,
       tabOpeners: base.tabs.tabOpeners,
-      navigation: base.tabs.navigation,
+      navigation: createTabNavigation(base.tabs),
     })
     expect(getWriterSpy).toHaveBeenCalledWith('command')
     vaultCheck.editing.notes.open('note-tab-1', 'notes/Entropy.md')
     expect(vaultCheck.editing.reached.getPath('note-tab-1')).toBe('notes/Entropy.md')
-    expect(await vaultCheck.itemLists.readFileKinds(['notes/Entropy.md'])).toBeInstanceOf(Map)
+    expect(await base.itemLists.readFileKinds(['notes/Entropy.md'])).toBeInstanceOf(Map)
 
     base.foundation.rest.state.app.value = [
       {
@@ -285,7 +289,7 @@ describe('the parts of the window wired together', () => {
         getVaultFlags: vaultFlags.getFlags,
       }),
       itemLists: {
-        ...base.vault.itemLists,
+        ...base.itemLists,
         readFileKinds: vi.fn().mockRejectedValueOnce(new ReportedError('note-kind-failed')),
       },
       tabOpeners: { openFile: openFileSpy },
@@ -327,6 +331,7 @@ describe('the parts of the window wired together', () => {
       getTarget: base.getTarget,
       appCommands: base.appCommands,
       picker: base.picker,
+      itemLists: base.itemLists,
     })
     const flushDisp = plugins.pluginHost.contextHost.vault
       .getBuffers()
@@ -445,6 +450,7 @@ describe('the parts of the window wired together', () => {
       getTarget: base.getTarget,
       appCommands: base.appCommands,
       plugins,
+      itemLists: base.itemLists,
     })
     expect(getWriterSpy).toHaveBeenCalledWith('command')
 
@@ -505,6 +511,7 @@ describe('the parts of the window wired together', () => {
       tabs: base.tabs,
       tabParts: base.tabParts,
       vault: base.vault,
+      itemLists: base.itemLists,
       windowSettings: base.windowSettings,
       plugins,
       palettes,
@@ -536,7 +543,7 @@ describe('the parts of the window wired together', () => {
         ...palettes.windowCommands,
         run: vi.fn().mockRejectedValueOnce(new ReportedError('tab-menu-failed')),
       },
-      itemLists: base.vault.itemLists,
+      itemLists: base.itemLists,
       writeMessage: tabMenuWriter,
     })
     customTabMenu.open('unavail-1', { x: 10, y: 20 })
@@ -547,7 +554,7 @@ describe('the parts of the window wired together', () => {
     }
     expect(tabMenuWriter).toHaveBeenCalledWith('tab-menu-failed', 'error')
 
-    const customTabs = createWindowBase(api).tabs.windowTabs
+    const customTabs = createTestWindowBase(api).tabs.windowTabs
     registerSettingsPage({
       foundation: {
         ...base.foundation,
