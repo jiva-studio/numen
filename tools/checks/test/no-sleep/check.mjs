@@ -4,8 +4,8 @@
 // Go (`_test.go`): `main.go` reads the syntax tree and the types of each file; its package comment says what it rejects.
 // TypeScript and JavaScript tests, stories and end-to-end tests: `waitForTimeout` with a delay other than 0,
 // and a `setTimeout` with a delay other than 0 that settles the `new Promise` it is in. A timer passes where
-// fake timers are on: after a `vi.useFakeTimers()` statement of a block that holds it, or after a `beforeEach`
-// or `beforeAll` hook of such a block that calls it, with no `vi.useRealTimers()` statement between.
+// fake timers are on: after a `vi.useFakeTimers()` statement of a block that holds it, with no
+// `vi.useRealTimers()` statement between, or in a block whose `beforeEach` or `beforeAll` hook calls it.
 //
 //   node tools/checks/test/no-sleep/check.mjs            every tracked test file
 //   node tools/checks/test/no-sleep/check.mjs a_test.go  the files named
@@ -43,6 +43,11 @@ const isMethodStatement = (statement, name) =>
 function getTimerSwitch(statement) {
   if (isMethodStatement(statement, 'useFakeTimers')) return true
   if (isMethodStatement(statement, 'useRealTimers')) return false
+  return undefined
+}
+
+/** Whether a beforeEach or beforeAll hook turns fake timers on (true) or off (false) for every test of its block. */
+function getHookSwitch(statement) {
   const call = ts.isExpressionStatement(statement) ? statement.expression : undefined
   if (!call || !ts.isCallExpression(call) || !ts.isIdentifier(call.expression)) return undefined
   if (call.expression.text !== 'beforeEach' && call.expression.text !== 'beforeAll') return undefined
@@ -53,7 +58,7 @@ function getTimerSwitch(statement) {
   return found
 }
 
-/** Whether fake timers are on at node: the nearest block holding it whose earlier statements switch them decides. */
+/** Whether fake timers are on at node: the nearest block holding it that switches them before it, or by a hook, decides. */
 function isOnFakeTimers(node) {
   for (let child = node, at = node.parent; at; child = at, at = at.parent) {
     if (!ts.isBlock(at) && !ts.isSourceFile(at)) continue
@@ -62,6 +67,7 @@ function isOnFakeTimers(node) {
       if (statement === child) break
       found = getTimerSwitch(statement) ?? found
     }
+    for (const statement of at.statements) found ??= getHookSwitch(statement)
     if (found !== undefined) return found
   }
   return false

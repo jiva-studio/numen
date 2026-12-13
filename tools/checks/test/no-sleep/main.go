@@ -14,6 +14,7 @@ import (
 	"go/token"
 	"go/types"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -74,8 +75,11 @@ func Check(path string, src []byte) ([]Finding, error) {
 		return nil, err
 	}
 	info := &types.Info{Uses: map[*ast.Ident]types.Object{}}
-	config := types.Config{Importer: emptyImports{}, Error: func(error) {}}
-	_, _ = config.Check(file.Name.Name, fset, []*ast.File{file}, info)
+	typeErrors := 0
+	config := types.Config{Importer: emptyImports{}, Error: func(error) { typeErrors++ }}
+	if _, err := config.Check(file.Name.Name, fset, []*ast.File{file}, info); err != nil && typeErrors == 0 {
+		return nil, err
+	}
 	walk := &sleepWalk{fset: fset, path: path, uses: info.Uses}
 	walk.visit(file, nil, false)
 	return walk.findings, nil
@@ -105,12 +109,7 @@ func (w *sleepWalk) isPackageCall(expr ast.Expr, path string, functions ...strin
 	if !isPackage || pkg.Imported().Path() != path {
 		return false
 	}
-	for _, one := range functions {
-		if selector.Sel.Name == one {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(functions, selector.Sel.Name)
 }
 
 func (w *sleepWalk) report(node ast.Node) {

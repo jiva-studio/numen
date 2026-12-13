@@ -33,6 +33,8 @@ describe('timed waits in a script test', () => {
     assert.deepEqual(findScriptSleeps(inTest), [])
     const inDescribe = "describe('basket', () => {\n  beforeAll(() => {\n    vi.useFakeTimers()\n  })\n  it('pays', async () => {\n    await new Promise((resolve) => setTimeout(resolve, 40))\n  })\n})\n"
     assert.deepEqual(findScriptSleeps(inDescribe), [])
+    const hookAfter = "const answer = () => new Promise((resolve) => setTimeout(resolve, 40))\nbeforeEach(() => {\n  vi.useFakeTimers()\n})\n"
+    assert.deepEqual(findScriptSleeps(hookAfter), [])
   })
 
   it('flags a timer where fake timers are off', () => {
