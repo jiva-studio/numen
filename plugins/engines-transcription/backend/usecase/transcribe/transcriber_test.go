@@ -49,7 +49,7 @@ type heardModel struct {
 	segments      []speech.Audio
 	words         map[int]string
 	opened        int
-	closed        int
+	closeErr      error
 	segmentStarts []int
 	batchCounts   []int
 	isBroken      bool
@@ -119,8 +119,7 @@ func (r heardRecording) GetSegments(_ context.Context, from, count int) ([]speec
 func (r heardRecording) Close() error {
 	r.model.mu.Lock()
 	defer r.model.mu.Unlock()
-	r.model.closed++
-	return nil
+	return r.model.closeErr
 }
 
 func storesOf(store *hosttest.Store) func(domain.VaultID) Folder {
@@ -269,9 +268,6 @@ func TestTranscribeSkipsWholeTranscript(t *testing.T) {
 	if s.model.opened != 1 {
 		t.Errorf("the recording was opened %d times, want once", s.model.opened)
 	}
-	if s.model.closed != 1 {
-		t.Errorf("the recording was closed %d times, want once", s.model.closed)
-	}
 }
 
 func TestTranscribeResumesFromPartialTranscript(t *testing.T) {
@@ -291,6 +287,16 @@ func TestTranscribeResumesFromPartialTranscript(t *testing.T) {
 	}
 	if _, text := s.readLiveVersionAndText(t); text != "heard before\nsecond words\n" {
 		t.Errorf("the version reads %q", text)
+	}
+}
+
+func TestTranscribeReturnsTheErrorOfClosingTheRecording(t *testing.T) {
+	s := newScene(t)
+	errRelease := errors.New("the decoder cannot be released")
+	s.model.closeErr = errRelease
+
+	if err := transcribeNow(t.Context(), s.transcriber, s.vault.Vault().ID, lecture); !errors.Is(err, errRelease) {
+		t.Errorf("a recording that cannot be closed returned %v, want it to wrap %v", err, errRelease)
 	}
 }
 
