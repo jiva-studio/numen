@@ -83,7 +83,7 @@ export class SettingsDriver {
       await input.press('Tab')
       return
     }
-    await choice.click()
+    await this.openChoices(choice)
     const option = this.settings.getOption(value)
     await expect(option, `the setting "${name}" has no option "${value}"`).toBeVisible()
     await option.click()
@@ -101,6 +101,12 @@ export class SettingsDriver {
     else await expect(this.settings.getValueInput(row)).toHaveValue(value)
   }
 
+  private async openChoices(choice: Locator): Promise<void> {
+    // A notice over the rows goes once the plugin has checked a change and moves the rows up,
+    // even between the press and the release of a pointer: a key reaches the line wherever it is.
+    await choice.press('Enter')
+  }
+
   private async countOptions(row: Locator, option: string): Promise<number> {
     const pattern = new RegExp(escapeRegExp(option))
     const choice = this.settings.getChoice(row)
@@ -109,7 +115,7 @@ export class SettingsDriver {
       await expect(fixed, 'the setting has neither a menu of options nor one fixed option').toHaveCount(1)
       return pattern.test(await fixed.innerText()) ? 1 : 0
     }
-    await choice.click()
+    await this.openChoices(choice)
     await expect(this.settings.getAnyOption()).toBeVisible()
     const count = await this.settings.getOptions(pattern).count()
     await this.scenario.page.keyboard.press('Escape')
