@@ -183,6 +183,18 @@ describe('a moment gone to', () => {
     expect(element.currentTime).toBe(4)
   })
 
+  it('leaves a recording at its start when it is loaded again after another', () => {
+    const { plays, element, emit } = player()
+
+    plays.seek(TALK, 2_500)
+    plays.load(OTHER)
+    plays.load(TALK)
+    element.readyState = 1
+    emit('loadedmetadata')
+
+    expect(element.currentTime).toBe(0)
+  })
+
   it('leaves a recording loaded after the seek at its start', () => {
     const { plays, element, emit } = player()
 
