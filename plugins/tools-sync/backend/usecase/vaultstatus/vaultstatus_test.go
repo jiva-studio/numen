@@ -168,7 +168,7 @@ func TestGetStatus_TellsHowManyTimesTheAccountAndTheCatalogChanged(t *testing.T)
 	t.Parallel()
 	identity, changes := &fakeIdentity{}, &fakeSubscriptionChanges{account: 3, catalog: 2}
 	statuses := &fakeStatuses{statuses: map[domain.VaultID]ports.Status{}, errs: map[domain.VaultID]error{}}
-	use := NewGetStatus(Deps{Identity: identity, Account: changes, Host: &fakeHost{}, Statuses: statuses})
+	use := NewGetStatus(Deps{Identity: identity, Subscription: changes, Host: &fakeHost{}, Statuses: statuses})
 
 	if got, err := use.Execute(t.Context()); err != nil || got.SubscriptionChanges != 3 || got.CatalogChanges != 2 {
 		t.Errorf("Execute = (%+v, %v), want 3 changes of the account and 2 of the catalog", got, err)

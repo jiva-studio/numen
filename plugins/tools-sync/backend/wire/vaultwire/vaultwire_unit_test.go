@@ -429,7 +429,7 @@ func newVaultWireRig() vaultWireRig {
 	catalogs := groups.Catalogs{Log: cataloglog.Deps{Crypto: cr, Identity: id, Chain: ch}, Host: h, Links: st, Locker: lock, Cloud: cl, Forget: fg}
 	met := contact.New()
 	changes := &fakeSubscriptionChanges{}
-	list := groups.VaultList{Host: h, State: st, Statuses: prog, Crypto: cr, Identity: id, Choice: fakeChosen{}, Contact: met, Account: changes}
+	list := groups.VaultList{Host: h, State: st, Statuses: prog, Crypto: cr, Identity: id, Choice: fakeChosen{}, Contact: met, Subscription: changes}
 	return vaultWireRig{vaults: newVaults(catalogs, list, hd), host: h, state: st, progress: prog, locker: lock, crypto: cr, identity: id, chain: ch, contact: met,
 		cloud: cl, forgetter: fg, heads: hd, changes: changes}
 }
