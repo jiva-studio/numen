@@ -94,14 +94,19 @@ function createHost(
       ...overrides.vault,
     },
     views: { drops: ui.drops as never, ...overrides.views },
-    ui: {
+    window: {
       getWorkspace: () => ui.workspace,
       getWindow: () => ui.window,
       getCommands: () => ui.commands,
+      getVaultFlags: () => undefined,
+      getNotices: () => ui.notices as never,
+      getPicker: () => ui.picker as never,
+      getDialogs: () => undefined,
+      ...overrides.window,
+    },
+    ui: {
       commandAccess: { isListed: () => true },
       getSlots: () => ui.slots as never,
-      forPlugin: { getVaultFlags: () => undefined, getNotices: () => ui.notices as never },
-      prompts: { getPicker: () => ui.picker as never, getDialogs: () => undefined },
       ...overrides.ui,
     },
     work: {
@@ -199,6 +204,7 @@ describe('the services of a plugin context', () => {
     expect(needs('vault.relations.resolveLinks')).toStrictEqual(['vault:read'])
     expect(needs('vault.vaults.getState')).toStrictEqual(['vault:read'])
     expect(needs('vault.vaults.switchTo')).toStrictEqual(['vault:manage'])
+    expect(needs('vault.vaults.refreshCloud')).toStrictEqual(['vault:read'])
     expect(needs('ui.commands.run')).toStrictEqual(['vault:write'])
     expect(SERVICE_RULES.tabs.close.permissions).toStrictEqual(['vault:write'])
     expect(SERVICE_RULES.settings.getEditor.permissions).toStrictEqual([])

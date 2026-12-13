@@ -155,7 +155,7 @@ func (c *Core) startLocalServer(
 	// health items of the plugins and the services of the plugins of the phone. The socket is reachable by every process
 	// on the phone, so only those are mounted. The settings and
 	// the files on disk next to the notes are not served.
-	handler, token, err := opened.NewLocalHandler(
+	handler, token := opened.NewLocalHandler(
 		http.NotFoundHandler(),
 		numenv1connect.VaultServiceName,
 		numenv1connect.NoteServiceName,
@@ -163,10 +163,6 @@ func (c *Core) startLocalServer(
 		numenv1connect.PluginHealthServiceName,
 		editor.AllPluginServices,
 	)
-	if err != nil {
-		stop()
-		return 0, errors.Join(err, listener.Close(), opened.Close(), plugins.stop(context.Background()))
-	}
 	streams := &streamCanceler{}
 	// The preflight of the browser carries no credentials, so the origin policy stands outside the
 	// token check.

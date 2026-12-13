@@ -11,7 +11,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { Bot, FolderPlus, Settings, SquarePen, Waypoints } from '@lucide/vue'
 import WelcomePage from './WelcomePage.vue'
-import type { FooterEntry, VaultRow, WelcomeAction } from '../model/welcome'
+import type { CloudVaultRow, FooterEntry, VaultRow, WelcomeAction } from '../model/welcome'
 
 /** The ways in the editor's window offers, in the order it offers them. */
 const WAYS: readonly WelcomeAction[] = [
@@ -57,11 +57,18 @@ const MANY: readonly VaultRow[] = [
   createVault('Marrowfield', '/home/rowan/vaults/marrowfield'),
 ]
 
+/** Vaults of the cloud that are not on this device. */
+const CLOUD: readonly CloudVaultRow[] = [
+  { id: 'cloud:a1', name: 'Herbarium', detail: '1.9 GB' },
+  { id: 'cloud:b2', name: 'Choir parts', detail: '240 MB' },
+]
+
 interface Knobs {
   wide: number
   high: number
   ways: readonly WelcomeAction[]
   vaults: readonly VaultRow[]
+  cloud: readonly CloudVaultRow[]
   onRun?: (id: string) => void
   onOpen?: (id: string) => void
   onTakeFooter?: () => void
@@ -74,7 +81,7 @@ const meta: Meta<Knobs> = {
     wide: { control: { type: 'range', min: 320, max: 1600, step: 20 } },
     high: { control: { type: 'range', min: 240, max: 1000, step: 20 } },
   },
-  args: { wide: 900, high: 640, ways: WAYS, vaults: VAULTS },
+  args: { wide: 900, high: 640, ways: WAYS, vaults: VAULTS, cloud: [] },
   render: (args) => ({
     components: { WelcomePage },
     setup: () => ({ args, FOOTER }),
@@ -95,6 +102,7 @@ const meta: Meta<Knobs> = {
           :vaults="args.vaults"
           heading="Vaults"
           :footer="FOOTER"
+          :cloud="args.cloud"
           version="0.4.1"
           @run="args.onRun?.($event)"
           @open="args.onOpen?.($event)"
@@ -220,5 +228,18 @@ export const OneLineRows: Story = {
         '/home/rowan/Vaults/Serbian',
       ),
     )
+  },
+}
+
+/** The vaults of the cloud follow the vaults of this device in the same list, and a row of one emits its id. */
+export const WithVaultsOfTheCloud: Story = {
+  args: { cloud: CLOUD, onOpen: fn() },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByText('1.9 GB')).toBeVisible()
+
+    await userEvent.click(canvas.getByRole('button', { name: /Herbarium/ }))
+
+    await expect(args.onOpen).toHaveBeenCalledWith('cloud:a1')
   },
 }

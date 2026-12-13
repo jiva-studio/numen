@@ -194,7 +194,7 @@ func newContactBackend(w *world) (*service.Backend, func(t *testing.T)) {
 			t.Fatal(err)
 		}
 		for _, vault := range vaults {
-			if _, err := r.PassVault(t.Context(), vault, true); err != nil {
+			if _, err := r.PassVault(t.Context(), vault, true, true); err != nil {
 				t.Fatal(err)
 			}
 		}

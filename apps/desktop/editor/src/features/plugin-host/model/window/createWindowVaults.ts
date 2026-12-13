@@ -6,6 +6,7 @@ import { formatVaultSize, getCloudRowId, type CloudVault, type VaultList } from 
 interface WindowVaultsDeps {
   readonly vaultList: Readonly<Ref<VaultList>>
   readonly cloud?: Readonly<Ref<readonly CloudVault[]>> | undefined
+  readonly refreshCloud?: (() => Promise<void>) | undefined
   readonly openVault: (vault: VaultRef) => Promise<void>
 }
 
@@ -25,7 +26,7 @@ export function createWindowVaults(deps: WindowVaultsDeps): VaultsHost {
     }
   })
 
-  return {
+  const host: VaultsHost = {
     getState: () => state.value,
     watch: (handler) => ({ dispose: watch(state, handler, { immediate: true }) }),
     switchTo: async (id) => {
@@ -35,4 +36,6 @@ export function createWindowVaults(deps: WindowVaultsDeps): VaultsHost {
       if (remote) await deps.openVault({ id: remote.id, name: remote.name })
     },
   }
+  if (deps.refreshCloud) host.refreshCloud = deps.refreshCloud
+  return host
 }

@@ -30,35 +30,44 @@ interface TabEntry {
   readonly title: string
 }
 
-export interface TabCommandsDeps {
-  readonly tabLinks: TabLinks
-  /** The tabs of this window. */
+/** The tabs of this window, as the commands read them. */
+interface WindowTabList {
   getTabs(): readonly TabEntry[]
   getKind(tab: TabId): string | undefined
   /** Whether a tab of this window can be linked. */
   isLinkable(tab: TabId): boolean
+}
+
+/** This window, and how a tab of it leaves for another window. */
+interface TabMoves {
   readonly windowId?: string
   /** Whether a tab is asking; an asking tab is not moved or detached. */
-  isAsking(tab: TabId): boolean
-  detach(tab: TabId): void
-  move(tab: TabId, windowId: string): void
+  isTabAsking(tab: TabId): boolean
+  detachTabInPlace(tab: TabId): void
+  moveTab(tab: TabId, windowId: string): void
+}
+
+export interface TabCommandsDeps {
+  readonly tabLinks: TabLinks
+  readonly tabs: WindowTabList
+  readonly moves: TabMoves
 }
 
 const createRows = (deps: TabCommandsDeps): readonly Command[] => {
-  const { tabLinks } = deps
+  const { tabLinks, tabs, moves } = deps
   const getKind = (tab: TabId): string | undefined =>
-    deps.getKind(tab) ?? tabLinks.tabs.find((one) => one.id === tab)?.kind
+    tabs.getKind(tab) ?? tabLinks.tabs.find((one) => one.id === tab)?.kind
   const isLinkable = (tab: TabId): boolean =>
-    deps.getTabs().some((one) => one.id === tab)
-      ? deps.isLinkable(tab)
+    tabs.getTabs().some((one) => one.id === tab)
+      ? tabs.isLinkable(tab)
       : tabLinks.tabs.some((one) => one.id === tab)
-  const getWindows = () => tabLinks.windows.filter((one) => one.id !== deps.windowId)
-  const isMovable = (target: CommandTarget) => target.tab !== '' && !deps.isAsking(target.tab)
+  const getWindows = () => tabLinks.windows.filter((one) => one.id !== moves.windowId)
+  const isMovable = (target: CommandTarget) => target.tab !== '' && !moves.isTabAsking(target.tab)
 
   const getLinkItems = (target: CommandTarget): readonly CommandItem[] =>
     getEligibleTabs({
       from: target.tab,
-      tabs: getAllTabs(deps.getTabs(), tabLinks.tabs),
+      tabs: getAllTabs(tabs.getTabs(), tabLinks.tabs),
       getKind,
       isLinkable,
       getGroupOf: tabLinks.getGroupOf,
@@ -111,9 +120,9 @@ const withItem = (run: (tab: TabId, itemId: string) => void) =>
 export const createTabCommands = (deps: TabCommandsDeps): FeatureCommands => ({
   commands: createRows(deps),
   handlers: {
-    [COMMAND.detachTab]: requireTab((invocation) => deps.detach(invocation.target.tab)),
+    [COMMAND.detachTab]: requireTab((invocation) => deps.moves.detachTabInPlace(invocation.target.tab)),
     [COMMAND.unlinkTab]: requireTab((invocation) => deps.tabLinks.unlinkTab(invocation.target.tab)),
-    [COMMAND.moveTabToWindow]: withItem((tab, itemId) => deps.move(tab, itemId)),
+    [COMMAND.moveTabToWindow]: withItem((tab, itemId) => deps.moves.moveTab(tab, itemId)),
     [COMMAND.linkTab]: withItem((tab, itemId) => deps.tabLinks.linkTabs(tab, itemId)),
   },
 })

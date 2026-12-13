@@ -31,6 +31,8 @@ export interface VaultsHost {
   watch(handler: (state: VaultsState) => void): Disposable
   // Shows the vault of the id in the window.
   switchTo(id: string): Promise<void>
+  // Reads the cloud vaults again, for a plugin that knows the cloud changed; absent where the window lists no cloud vault.
+  refreshCloud?(): Promise<void>
 }
 
 // WindowState is the state of the window a bar draws its buttons by.

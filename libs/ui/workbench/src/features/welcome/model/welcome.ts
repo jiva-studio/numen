@@ -25,6 +25,13 @@ export interface VaultRow {
   readonly isWorking?: boolean
 }
 
+/** One vault of the cloud that is not on this device: its name and what is said of it, its size. */
+export interface CloudVaultRow {
+  readonly id: string
+  readonly name: string
+  readonly detail: string
+}
+
 /** What the screen offers below the list, where a window offers anything. */
 export interface FooterEntry {
   readonly text: string

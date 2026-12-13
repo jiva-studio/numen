@@ -9,14 +9,8 @@ import (
 )
 
 func TestNewTokenDiffersEveryCall(t *testing.T) {
-	first, err := localendpoint.NewToken()
-	if err != nil {
-		t.Fatal(err)
-	}
-	second, err := localendpoint.NewToken()
-	if err != nil {
-		t.Fatal(err)
-	}
+	first := localendpoint.NewToken()
+	second := localendpoint.NewToken()
 	if first == second || len(first) != 64 {
 		t.Fatalf("tokens %q and %q", first, second)
 	}

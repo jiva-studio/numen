@@ -22,7 +22,7 @@ export interface SubscriptionPaymentOptions {
   readonly syncStatus?: SyncStatusHint | undefined
 }
 
-/** The count of the changes of the subscription the server hinted, as the status of the window last told it. */
+/** The count of the changes of the subscription or of the stored bytes the server hinted, as the status of the window last told it. */
 export const getSubscriptionChanges = (
   status: Pick<SyncStatusHint, 'change'> | undefined,
 ): number | undefined => status?.change.value?.status.subscriptionChanges

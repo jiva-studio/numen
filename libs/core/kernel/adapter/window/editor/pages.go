@@ -82,12 +82,9 @@ func (o *Installation) NewHandler(files http.Handler, named ...string) http.Hand
 // NewLocalHandler is NewHandler for a handler behind a socket that other processes on the machine can
 // reach. It answers only a request that carries the returned token as a bearer credential, and the
 // token is new on every call.
-func (o *Installation) NewLocalHandler(files http.Handler, named ...string) (handler http.Handler, token string, err error) {
-	token, err = localendpoint.NewToken()
-	if err != nil {
-		return nil, "", err
-	}
-	return localendpoint.RequireBearerToken(token, o.pages.newHandler(files, named...)), token, nil
+func (o *Installation) NewLocalHandler(files http.Handler, named ...string) (handler http.Handler, token string) {
+	token = localendpoint.NewToken()
+	return localendpoint.RequireBearerToken(token, o.pages.newHandler(files, named...)), token
 }
 
 func (s pageSet) newHandler(files http.Handler, named ...string) http.Handler {

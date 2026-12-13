@@ -524,7 +524,7 @@ describe('the plugins the window loads', () => {
         tabKinds: ['sample'],
       }),
     )
-    expect(pluginHost.contextHost.ui.openExternal('https://example.com')).toBeInstanceOf(Promise)
+    expect(pluginHost.contextHost.ui.window.openExternal('https://example.com')).toBeInstanceOf(Promise)
     const icon = { name: 'CustomIcon' }
     ctx.plugin.register.addTabKind({
       kind: 'sample' as never,

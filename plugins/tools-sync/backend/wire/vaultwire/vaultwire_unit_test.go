@@ -726,19 +726,21 @@ func TestVaultList_ReadStatusChangeListsNoVaultsWithoutIdentity(t *testing.T) {
 	}
 }
 
-// fakeSubscriptionChanges is a count of the changes of the subscription the server hinted.
-type fakeSubscriptionChanges struct{ count uint64 }
+// fakeSubscriptionChanges is a count of the changes of the account and of the catalog the server hinted.
+type fakeSubscriptionChanges struct{ account, catalog uint64 }
 
-func (c *fakeSubscriptionChanges) CountSubscriptionChanges() uint64 { return c.count }
+func (c *fakeSubscriptionChanges) CountSubscriptionChanges() uint64 { return c.account }
 
-func TestVaultList_ReadStatusChangeCarriesTheCountOfSubscriptionChanges(t *testing.T) {
+func (c *fakeSubscriptionChanges) CountCatalogChanges() uint64 { return c.catalog }
+
+func TestVaultList_ReadStatusChangeCarriesTheCountsOfAccountAndCatalogChanges(t *testing.T) {
 	t.Parallel()
 	rig := newVaultWireRig()
-	rig.changes.count = 4
+	rig.changes.account, rig.changes.catalog = 4, 2
 
 	change, err := rig.vaults.ReadStatusChange(t.Context())
 
-	if err != nil || change.Status.SubscriptionChanges != 4 {
-		t.Errorf("ReadStatusChange = (%+v, %v), want 4 changes of the subscription", change.Status, err)
+	if err != nil || change.Status.SubscriptionChanges != 4 || change.Status.CatalogChanges != 2 {
+		t.Errorf("ReadStatusChange = (%+v, %v), want 4 changes of the account and 2 of the catalog", change.Status, err)
 	}
 }

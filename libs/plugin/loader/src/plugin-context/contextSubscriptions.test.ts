@@ -106,11 +106,11 @@ function createTrackingHost() {
       getBuffers: () => buffers,
       getVaults: () => vaults,
     },
-    ui: {
+    window: {
       getWindow: () => windowHost,
       getCommands: () => commands,
-      getSlots: () => slots,
     },
+    ui: { getSlots: () => slots },
     work: {
       getTasks: () => tasks,
       getBackgroundTasks: () => backgroundTasks,
@@ -195,11 +195,8 @@ describe('host service subscriptions', () => {
     const parts = createParts(
       createTestContextHost({
         vault: { getFiles: () => files, getVaults: () => vaults },
-        ui: {
-          getWindow: () => windowHost,
-          getCommands: () => commands,
-          getSlots: () => slots,
-        },
+        window: { getWindow: () => windowHost, getCommands: () => commands },
+        ui: { getSlots: () => slots },
       }),
     )
 

@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { createMockManifest } from '@numen/core-client/testing'
+import { APP_COMMAND_OWNER } from '../commandId'
 import { disposePluginEntry } from './registry'
 import { STUB_COMPONENT } from '../testing/stubComponent'
 import { createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
@@ -131,7 +132,7 @@ describe('registrations of a plugin', () => {
         tab: '',
       }),
     ).toStrictEqual([{ id: 'second.plugin:item', title: 'second.plugin', group: 'second.plugin' }])
-    host.notifyVaultChange({ vaultPath: '/v' })
+    host.contextHost.events.emitVaultChange(APP_COMMAND_OWNER, { vaultPath: '/v' })
     host.contextHost.events.emitFileSelect('second.plugin', { path: 'a.md' })
     await new Promise((r) => setTimeout(r, 0))
     expect(vaultCalls).toStrictEqual(['second.plugin'])

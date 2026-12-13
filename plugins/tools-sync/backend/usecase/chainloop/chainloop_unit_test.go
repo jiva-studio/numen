@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 	"unicode/utf8"
 
@@ -590,5 +591,264 @@ func TestLoop_HintDoesNotBypassRetryAfterAndStillTriggersAdoptAfterDeadline(t *t
 	}
 	if adopt.calls != 2 {
 		t.Errorf("adopt ran %d times, want 2: initial round and after retained hint", adopt.calls)
+	}
+}
+
+// watchedSignIns counts the sign-ins the couriers make and names each count the loop waits past; no later sign-in comes.
+type watchedSignIns struct {
+	mu      sync.Mutex
+	count   uint64
+	watched chan uint64
+}
+
+func newWatchedSignIns() *watchedSignIns {
+	return &watchedSignIns{mu: sync.Mutex{}, count: 0, watched: make(chan uint64, 4)}
+}
+
+func (s *watchedSignIns) CountSignIns() uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.count
+}
+
+func (s *watchedSignIns) WatchSignIn(count uint64) <-chan struct{} {
+	s.watched <- count
+	return make(chan struct{})
+}
+
+func (s *watchedSignIns) signIn() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.count++
+}
+
+func TestLoop_RunsNoOtherRoundWhenItsContextEndsDuringARound(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	publish := &fakeCourier{failOn: func(int) error {
+		cancel()
+		return nil
+	}}
+	clock := &fakeClock{stopAt: 3}
+
+	err := NewLoop(Deps{Publish: publish, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}}).Execute(ctx)
+
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute() = %v, want the error of its context", err)
+	}
+	if publish.calls != 1 || len(clock.waits) != 0 {
+		t.Errorf("publish ran %d times and the loop waited %v, want one round and no wait", publish.calls, clock.waits)
+	}
+}
+
+func TestLoop_WaitsForASignInWhenTheAdoptOfARevokedDeviceFails(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	revoked := session.DeviceRevokedError{Chain: []byte("chain")}
+	publish, adopt := &fakeCourier{}, &fakeCourier{failOn: func(int) error { return revoked }}
+	signIns := newWatchedSignIns()
+	ended := make(chan error, 1)
+	go func() {
+		ended <- NewLoop(Deps{Publish: publish, Adopt: adopt, Clock: &fakeClock{stopAt: 1}, Jitter: stubJitter{}, SignIns: signIns, Health: &fakeHealth{}}).Execute(ctx)
+	}()
+
+	select {
+	case count := <-signIns.watched:
+		if count != 0 {
+			t.Errorf("the loop waits past sign-in %d, want 0", count)
+		}
+	case err := <-ended:
+		t.Fatalf("Execute() = %v before waiting for a sign-in", err)
+	}
+	cancel()
+	err := <-ended
+
+	if !errors.Is(err, context.Canceled) || !errors.As(err, new(session.DeviceRevokedError)) {
+		t.Errorf("Execute() = %v, want the error of its context joined with the error of the adopt", err)
+	}
+	if publish.calls != 1 || adopt.calls != 1 {
+		t.Errorf("publish ran %d times and adopt %d, want one round before the end of the context", publish.calls, adopt.calls)
+	}
+}
+
+func TestLoop_WaitsPastTheSignInTheAdoptMadeBeforeItFailedUnauthenticated(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	signIns := newWatchedSignIns()
+	adopt := &fakeCourier{failOn: func(int) error {
+		signIns.signIn()
+		return session.ErrUnauthenticated
+	}}
+	ended := make(chan error, 1)
+	go func() {
+		ended <- NewLoop(Deps{Publish: &fakeCourier{}, Adopt: adopt, Clock: &fakeClock{stopAt: 1}, Jitter: stubJitter{}, SignIns: signIns, Health: &fakeHealth{}}).Execute(ctx)
+	}()
+
+	select {
+	case count := <-signIns.watched:
+		if count != 1 {
+			t.Errorf("the loop waits past sign-in %d, want 1: the sign-in of the failed adopt brings no new session", count)
+		}
+	case err := <-ended:
+		t.Fatalf("Execute() = %v before waiting for a sign-in", err)
+	}
+	cancel()
+	if err := <-ended; !errors.Is(err, context.Canceled) {
+		t.Errorf("Execute() = %v, want the error of its context", err)
+	}
+}
+
+func TestLoop_BacksOffFromTheFirstIntervalWhenAFailureFollowsAGoodRound(t *testing.T) {
+	t.Parallel()
+	publish := &fakeCourier{failOn: func(call int) error {
+		if call == 1 {
+			return nil
+		}
+		return errFakePublish
+	}}
+	clock := &fakeClock{stopAt: 3}
+
+	err := NewLoop(Deps{Publish: publish, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}}).Execute(t.Context())
+
+	if !errors.Is(err, errFakeWaitStop) {
+		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
+	}
+	want := []time.Duration{publishInterval, publishInterval, 2 * publishInterval}
+	if !slices.Equal(clock.waits, want) {
+		t.Errorf("waits = %v, want %v", clock.waits, want)
+	}
+}
+
+func TestLoop_EndsTheWaitOfAFailedRoundAtAHint(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		publish, adopt := &fakeCourier{failOn: func(int) error { return errFakePublish }}, &fakeCourier{}
+		clock, hinted := &blockingClock{waits: make(chan time.Duration, 4)}, make(chan struct{})
+		ended := make(chan error, 1)
+		go func() {
+			ended <- NewLoop(Deps{Publish: publish, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Hinted: hinted}).Execute(ctx)
+		}()
+		<-clock.waits
+
+		hinted <- struct{}{}
+		synctest.Wait()
+
+		if publish.calls != 2 || adopt.calls != 2 {
+			t.Errorf("publish ran %d times and adopt %d, want a second round of both at the hint", publish.calls, adopt.calls)
+		}
+		cancel()
+		if err := <-ended; !errors.Is(err, context.Canceled) {
+			t.Errorf("Execute() = %v, want the error of its context", err)
+		}
+	})
+}
+
+func TestLoop_KeepsTheWaitOfTheShortestRetryAfterAtAHint(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		limited := session.RateLimitedError{RetryAfter: time.Nanosecond, Cause: errFakePublish}
+		publish := &fakeCourier{failOn: func(int) error { return limited }}
+		clock, hinted := &blockingClock{waits: make(chan time.Duration, 4)}, make(chan struct{})
+		ended := make(chan error, 1)
+		go func() {
+			ended <- NewLoop(Deps{Publish: publish, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Hinted: hinted}).Execute(ctx)
+		}()
+		<-clock.waits
+
+		hinted <- struct{}{}
+		synctest.Wait()
+
+		if publish.calls != 1 {
+			t.Errorf("publish ran %d times, want 1: a hint does not end the wait a rate-limited answer asked for", publish.calls)
+		}
+		cancel()
+		if err := <-ended; !errors.Is(err, context.Canceled) {
+			t.Errorf("Execute() = %v, want the error of its context", err)
+		}
+	})
+}
+
+// cancelingClock waits until its context ends, then ends the context of the loop before it returns.
+type cancelingClock struct {
+	waits  chan time.Duration
+	cancel context.CancelFunc
+}
+
+func (c *cancelingClock) Now() time.Time {
+	return time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
+}
+
+func (c *cancelingClock) Wait(ctx context.Context, d time.Duration) error {
+	c.waits <- d
+	<-ctx.Done()
+	c.cancel()
+	return ctx.Err()
+}
+
+func TestLoop_EndsWhenItsContextEndsWhileAHintEndsTheWait(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	publish := &fakeCourier{}
+	clock, hinted := &cancelingClock{waits: make(chan time.Duration, 4), cancel: cancel}, make(chan struct{})
+	ended := make(chan error, 1)
+	go func() {
+		ended <- NewLoop(Deps{Publish: publish, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Hinted: hinted}).Execute(ctx)
+	}()
+	<-clock.waits
+
+	hinted <- struct{}{}
+	err := <-ended
+
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute() = %v, want the error of its context", err)
+	}
+	if publish.calls != 1 {
+		t.Errorf("publish ran %d times, want 1: no round runs after the context ended", publish.calls)
+	}
+}
+
+func TestTruncate_KeepsTheBytesOfAnInvalidTextOfTheLimit(t *testing.T) {
+	t.Parallel()
+	text := strings.Repeat("\xff", maxDetail)
+
+	if got := truncate(text, maxDetail); got != text {
+		t.Errorf("truncate() = %q, want the text unchanged", got)
+	}
+}
+
+func TestLoop_WaitsPastTheSignInsOfBothCouriersWhenBothFailedUnauthenticated(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	signIns := newWatchedSignIns()
+	unauthenticated := func(int) error {
+		signIns.signIn()
+		return session.ErrUnauthenticated
+	}
+	publish, adopt := &fakeCourier{failOn: unauthenticated}, &fakeCourier{failOn: unauthenticated}
+	ended := make(chan error, 1)
+	go func() {
+		ended <- NewLoop(Deps{Publish: publish, Adopt: adopt, Clock: &fakeClock{stopAt: 1}, Jitter: stubJitter{}, SignIns: signIns, Health: &fakeHealth{}}).Execute(ctx)
+	}()
+
+	select {
+	case count := <-signIns.watched:
+		if count != 2 {
+			t.Errorf("the loop waits past sign-in %d, want 2: each courier signed in once before it failed", count)
+		}
+	case err := <-ended:
+		t.Fatalf("Execute() = %v before waiting for a sign-in", err)
+	}
+	cancel()
+	if err := <-ended; !errors.Is(err, context.Canceled) {
+		t.Errorf("Execute() = %v, want the error of its context", err)
 	}
 }

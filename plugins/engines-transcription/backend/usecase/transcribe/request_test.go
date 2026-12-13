@@ -697,7 +697,7 @@ func TestTranscriptCreateRejectsNonRecording(t *testing.T) {
 	_, err := s.requestWithin(t, "Lectures", "notes/plan.md")
 
 	if !errors.Is(err, errNoRecording) || !strings.Contains(err.Error(), "notes/plan.md") {
-		t.Errorf("a note returned %v, want an error that states that it is not an audio or video recording", err)
+		t.Errorf("a note returned %v, want an error that states that it is not a WAV, MP3, FLAC or M4A recording", err)
 	}
 	if tasks := s.queue.ListTasks(); len(tasks) != 0 {
 		t.Errorf("a rejected call shows the tasks %+v", tasks)

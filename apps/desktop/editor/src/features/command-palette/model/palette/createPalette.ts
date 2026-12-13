@@ -7,7 +7,7 @@
 import type { Command } from '@/entities/command'
 import type { CommandInvocation, CommandTarget } from '@/shared/model/command'
 import { findUnsuppliedPrompt } from './navigation'
-import type { PaletteSession } from './session'
+import type { CommandPaletteDeps, PaletteSession } from './session'
 import type { usePaletteView } from './usePaletteView'
 
 function isNameOmittable(command: Command, target: CommandTarget): boolean {
@@ -15,8 +15,11 @@ function isNameOmittable(command: Command, target: CommandTarget): boolean {
   return command.canOmitNameOverFolder === true && isNamedFolder
 }
 
-function createPaletteCommands(session: PaletteSession) {
-  const { deps, state, steps, rows, invocation } = session
+/** What the palette reads of its deps: the words it shows and the support of the runs. */
+type PaletteCommandsDeps = Pick<CommandPaletteDeps, 'words' | 'runs'>
+
+function createPaletteCommands(deps: PaletteCommandsDeps, session: PaletteSession) {
+  const { state, steps, rows, invocation } = session
 
   const openSteps = (): void => {
     if (state.open.value) return
@@ -83,10 +86,14 @@ function createPaletteCommands(session: PaletteSession) {
   return { startCommand, getObjection }
 }
 
-export function createPalette(session: PaletteSession, view: ReturnType<typeof usePaletteView>) {
+export function createPalette(
+  deps: PaletteCommandsDeps,
+  session: PaletteSession,
+  view: ReturnType<typeof usePaletteView>,
+) {
   const { state, steps, on, choose } = session
   const { previewItem, setOpen, searchNames } = session.handlers
-  const { startCommand, getObjection } = createPaletteCommands(session)
+  const { startCommand, getObjection } = createPaletteCommands(deps, session)
 
   const setTyped = async (text: string) => {
     state.typed.value = text

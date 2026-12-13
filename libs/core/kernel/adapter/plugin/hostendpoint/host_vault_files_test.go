@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -38,21 +37,9 @@ type diskVaults struct {
 	vaults  map[domain.VaultID]domain.Vault
 	state   plugin.IndexState
 	scanned [][]string
+	waiting int
 
-	moves   chan struct{}
-	waiting atomic.Int32
-}
-
-// countedLocks counts the calls of Lock that wait for the lock of a vault.
-type countedLocks struct {
-	vaultport.VaultLocks
-	waiting *atomic.Int32
-}
-
-func (l countedLocks) Lock(ctx context.Context, v domain.Vault) (func(), error) {
-	l.waiting.Add(1)
-	defer l.waiting.Add(-1)
-	return l.VaultLocks.Lock(ctx, v)
+	moves chan struct{}
 }
 
 func (d *diskVaults) setCurrent(v *domain.Vault) {
@@ -71,6 +58,29 @@ func (d *diskVaults) getScannedBatches() [][]string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return slices.Clone(d.scanned)
+}
+
+func (d *diskVaults) addWaiting(delta int) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.waiting += delta
+}
+
+func (d *diskVaults) getWaitingCount() int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.waiting
+}
+
+type countedLocks struct {
+	vaultport.VaultLocks
+	disk *diskVaults
+}
+
+func (c countedLocks) Lock(ctx context.Context, v domain.Vault) (func(), error) {
+	c.disk.addWaiting(1)
+	defer c.disk.addWaiting(-1)
+	return c.VaultLocks.Lock(ctx, v)
 }
 
 func (d *diskVaults) access(t *testing.T) *vaultapi.Access {
@@ -128,7 +138,7 @@ func (d *diskVaults) access(t *testing.T) *vaultapi.Access {
 			Write:  file.NewWriteFile(writers, index),
 			Create: file.NewCreateFile(writers, index),
 			Index:  file.NewScanFiles(index),
-			Locks:  hold.NewLocks(countedLocks{VaultLocks: writers, waiting: &d.waiting}, testsupport.NewClock(), testsupport.NewEntropy(), hold.LockHold),
+			Locks:  hold.NewLocks(countedLocks{VaultLocks: writers, disk: d}, testsupport.NewClock(), testsupport.NewEntropy(), hold.LockHold),
 		},
 		hostvault.Lookups{},
 		hostvault.Arranger{},

@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import type { VaultsState } from '@numen/plugin-loader'
 import { COMMAND, type VaultRef } from '@/shared/model/command'
-import type { VaultList } from '@/entities/vault'
+import { useCloudVaults, type VaultList } from '@/entities/vault'
 import { createWindowVaults } from './createWindowVaults'
 
 const vault = (id: string, name: string) => ({
@@ -122,5 +122,29 @@ describe('the cloud vaults of the window', () => {
     await vaults.switchTo('cloud:r1')
 
     expect(openVault).toHaveBeenCalledWith({ id: 'cloud:r1', name: 'Hare Krishna' })
+  })
+
+  it('read the cloud again when a plugin asks, and show the vaults the new list holds', async () => {
+    const listed = [HARE]
+    const cloud = useCloudVaults({ list: async () => ({ ok: true, value: [...listed] }) })
+    const vaults = createWindowVaults({
+      vaultList: ref(LIST),
+      cloud: cloud.fresh,
+      refreshCloud: cloud.refresh,
+      openVault: async () => undefined,
+    })
+    await vaults.refreshCloud?.()
+    listed.push({ remoteId: 'r2', name: 'Orchard archive', sizeBytes: 2048, vaultId: '' })
+
+    await vaults.refreshCloud?.()
+
+    expect(vaults.getState().cloud?.map((one) => one.name)).toStrictEqual([
+      'Hare Krishna',
+      'Orchard archive',
+    ])
+  })
+
+  it('offer no refresh where the window lists no cloud vault', () => {
+    expect(setup().vaults.refreshCloud).toBeUndefined()
   })
 })

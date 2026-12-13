@@ -120,14 +120,14 @@ export const CompletesTheNamesOfTheCatalog: Story = {
     await fillEditor(editor, 'words("gale") && t')
     await browser.userEvent.keyboard('a')
 
-    const list = await waitFor(() => page.getByRole('listbox'))
     await waitFor(() =>
       expect(
-        within(list)
+        within(page.getByRole('listbox'))
           .getAllByRole('option')
           .map((one) => one.textContent),
       ).toStrictEqual([expect.stringContaining('notes with this tag')]),
     )
+    const list = page.getByRole('listbox')
     await expect(canvasElement.querySelector('.saved-search')?.contains(list)).toBe(false)
     await expect(within(list).getByText(/Finds notes that carry the tag you give\./)).toBeVisible()
     await expect(within(list).getByText(/hasTag\("harbor"\)/)).toBeVisible()
@@ -137,10 +137,9 @@ export const CompletesTheNamesOfTheCatalog: Story = {
     await waitFor(() => expect(editor).toHaveTextContent('words("gale") && hasTag'))
 
     await browser.userEvent.keyboard('("harbor").r')
-    const stages = await waitFor(() => page.getByRole('listbox'))
     await waitFor(() =>
       expect(
-        within(stages)
+        within(page.getByRole('listbox'))
           .getAllByRole('option')
           .map((one) => one.textContent),
       ).toStrictEqual([expect.stringContaining('rerank')]),

@@ -1,27 +1,29 @@
 <script setup lang="ts">
 import type { VNode } from 'vue'
 /**
- * The vaults this installation holds, under their display names, and the row
- * offered below the list.
+ * The vaults this installation holds, under their display names, the vaults of
+ * the cloud that are not on this device, and the row offered below the list.
  *
  * Each vault is opened by the letter shown at the end of its row, as many rows
  * down the list as the alphabet has letters.
  */
 import { WelcomeRow } from '../welcome-row'
+import { CloudList } from './cloud-list'
 import { VaultList } from './vault-list'
-import type { FooterEntry, VaultRow } from '../../model/welcome'
+import type { CloudVaultRow, FooterEntry, VaultRow } from '../../model/welcome'
 
 withDefaults(
   defineProps<{
     vaults: readonly VaultRow[]
     heading: string
     footer?: FooterEntry | null
+    cloud?: readonly CloudVaultRow[]
   }>(),
-  { footer: null },
+  { footer: null, cloud: () => [] },
 )
 
 defineEmits<{
-  /** A vault on the list chosen. */
+  /** A vault on the list, or of the cloud, chosen. */
   (event: 'open', id: string): void
   /** The row below the list pressed. */
   (event: 'take-footer'): void
@@ -48,6 +50,12 @@ defineSlots<{
         <slot name="vault" :vault="vault" />
       </template>
     </VaultList>
+    <CloudList
+      v-if="cloud.length > 0"
+      :vaults="cloud"
+      :start="vaults.length"
+      @open="$emit('open', $event)"
+    />
     <WelcomeRow
       v-if="footer"
       :icon="footer.icon"

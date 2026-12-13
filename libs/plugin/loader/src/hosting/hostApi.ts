@@ -3,7 +3,6 @@ import type {
   ReaderRegistration,
   SettingsViewRegistration,
   TabKindRegistration,
-  VaultChangeEvent,
 } from '@numen/plugin-sdk'
 import type { Manifest } from '@numen/core-client'
 import type { PluginParts } from '../host'
@@ -11,9 +10,9 @@ import type { SlotHost } from '@numen/plugin-sdk'
 import type { SlotViewRegistry } from '../slot-views'
 import type { KeybindingRegistry, KeybindingSource } from '../keybindings'
 import type { CommandApi } from './commandApi'
-import type { ContextSettingHost, PluginContextHost } from '../plugin-context'
+import type { PluginContextHost } from '../plugin-context'
 
-/** How a plugin is created, marked and taken away, and the settings it reads. */
+/** How a plugin is created, marked and taken away. */
 export interface PluginLifecycle {
   readonly createContext: (pluginId: string, manifest?: Manifest) => PluginParts
   readonly markPluginStarting: (pluginId: string) => void
@@ -21,8 +20,6 @@ export interface PluginLifecycle {
   readonly registerManifest: (pluginId: string, manifest: Manifest) => void
   readonly disposePlugin: (pluginId: string) => void
   readonly disposeAll: () => void
-  readonly getSetting: ContextSettingHost['getSetting']
-  readonly watchSetting: ContextSettingHost['watchSetting']
 }
 
 /** The keybindings of the application and of the plugins, by owner. */
@@ -57,5 +54,4 @@ export interface PluginHost {
   readonly slots: SlotHost
   readonly slotViews: SlotViewRegistry
   readonly contextHost: PluginContextHost
-  readonly notifyVaultChange: (event: VaultChangeEvent) => void
 }

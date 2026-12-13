@@ -13,8 +13,8 @@ import { usePaletteView } from './usePaletteView'
 export function createCommandPalette(deps: CommandPaletteDeps) {
   const session = createPaletteSession(deps)
   const navigation = createPaletteNavigation(session)
-  const view = usePaletteView(session)
-  const palette = createPalette(session, view)
+  const view = usePaletteView(deps, session)
+  const palette = createPalette(deps, session, view)
 
   return { palette, view, navigation }
 }

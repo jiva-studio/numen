@@ -37,9 +37,9 @@ const getPausedQualifier = (paused: PausedDeletions | null | undefined): string 
     : words.deletionsPausedSend(paused.count, paused.tracked)
 }
 
-const getCloudFacts = (cloud: readonly RemoteVault[], remoteId: string): readonly string[] => {
-  const one = cloud.find((vault) => vault.remoteId === remoteId)
-  return one === undefined ? [] : [words.sizeInCloud(formatCloudSize(one.sizeBytes))]
+const getCloudFacts = (cloud: readonly RemoteVault[], vault: Vault): readonly string[] => {
+  const one = cloud.find((each) => each.remoteId === vault.remoteId)
+  return [words.sizeInCloud(formatCloudSize(one?.sizeBytes ?? vault.totalBytes))]
 }
 
 const getOnDemandFacts = (vault: Vault): readonly string[] => {
@@ -98,7 +98,7 @@ const getRow = (
     remoteId: vault.remoteId,
     isSynced: true,
     pauseId: vault.pausedDeletions?.id ?? '',
-    facts: getCloudFacts(cloud, vault.remoteId),
+    facts: getCloudFacts(cloud, vault),
     isTransferring: false,
     progress: null,
   }

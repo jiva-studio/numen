@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ref, type Component } from 'vue'
 import { createPlexTab, type PlexTabState, type PlexTabDeps } from './usePlexTab'
+import type { PlexEditor } from './plexDeps'
 import type { CommandTarget, JsonValue, SlotCommand, SlotItem } from '@numen/plugin-sdk'
 import { usePlexView as viewing } from './usePlexView'
 import { WORDS as words } from '../words'
@@ -48,11 +49,10 @@ interface DepsOverrides {
   readonly searchNames?: PlexTabDeps['searchNames']
 }
 
-const createDeps = (editor: PlexTabDeps['editor'], overrides: DepsOverrides = {}): PlexTabDeps => ({
-  editor,
+const createDeps = (editor: PlexEditor, overrides: DepsOverrides = {}): PlexTabDeps => ({
+  relations: { ...editor, roles: ['parent', 'child', 'jump'] },
   tabId: 'plex:1',
   look: getDefaultLook(),
-  creatable: ['parent', 'child', 'jump'],
   window: {
     isReady: ref(true),
     openNote: () => undefined,
@@ -91,12 +91,11 @@ const tab = (
   /** The path the window answers a run of the command that makes a note with, which a test empties. */
   const created = ref('Untitled note 1.md')
   const deps: PlexTabDeps = {
-    editor: vault.editor,
+    relations: { ...vault.editor, roles: ['parent', 'child', 'jump'] },
     tabId: 'plex:1',
     look: readLook(
       createMockPluginContext({ pluginId: 'md.numen.views.plex.graph', initialSettings: settings }),
     ),
-    creatable: ['parent', 'child', 'jump'],
     window: {
       isReady: ref(true),
       openNote: (path, options) => {

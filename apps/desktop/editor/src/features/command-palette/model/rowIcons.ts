@@ -1,5 +1,6 @@
 import type { Component } from 'vue'
 import { Cloud, File, Undo2 } from '@lucide/vue'
+import { createNamedIcon } from '@numen/ui'
 import { getNoteIcon } from '@/entities/note'
 import { findCloudRemoteId } from '@/entities/vault'
 import { findIcon } from '@/shared/model/command'
@@ -48,4 +49,13 @@ export function findRowIcon(
   if (tabKind !== null) return getNoteIcon(tabKind, findKindIcon)
   const file = search.reads.findHitFile(id)
   return file ? (lookups.findFileIcon?.(file) ?? File) : null
+}
+
+/** The icon a question of a plugin names for one of its options, or null when it names none. */
+export const findOptionIcon = (
+  icons: ReadonlyMap<string, string>,
+  id: string,
+): Component | null => {
+  const name = icons.get(id)
+  return name ? createNamedIcon(name) : null
 }

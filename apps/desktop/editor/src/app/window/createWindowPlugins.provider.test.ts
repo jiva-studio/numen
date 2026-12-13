@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { createWindowTransport, getWindowParts, mountWindow, settle } from '@/testing/window'
+import { APP_COMMAND_OWNER } from '@numen/plugin-loader'
 
 const SYNC_PROVIDER = 'md.numen.tools.sync'
 
@@ -69,7 +70,7 @@ describe('the cached file provider of the window', () => {
     await files?.list('')
     entries = [localEntry]
 
-    pluginHost.notifyVaultChange({ paths: [absentEntry.path] })
+    pluginHost.contextHost.events.emitVaultChange(APP_COMMAND_OWNER, { paths: [absentEntry.path] })
     await settle()
 
     const after = await files?.list('')

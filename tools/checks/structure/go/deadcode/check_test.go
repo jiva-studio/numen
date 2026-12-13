@@ -15,12 +15,15 @@ func TestEveryFunctionIsReachedFromAMain(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads and builds every package of the workspace for each platform")
 	}
-	dead, missing := findUnreachableFunctions(t, newRepositoryScope(t))
+	dead, missing, reachable := findUnreachableFunctions(t, newRepositoryScope(t))
 	for _, one := range dead {
 		t.Errorf("%s: %s is reached by no main package, bound package or test support that a test uses; delete it or call it where it is meant to be used", one.Position, one.Name)
 	}
 	for _, name := range missing {
 		t.Errorf("used-by-other-repositories.json lists %s, which no package here declares; delete the entry", name)
+	}
+	for _, name := range reachable {
+		t.Errorf("used-by-other-repositories.json lists %s, which a root here reaches; delete the entry", name)
 	}
 }
 
@@ -65,6 +68,8 @@ func Total() string { return "" }
 func Time() string { return "" }
 
 func Size() string { return "" }
+
+func Tooled() string { return "" }
 `,
 		"libs/notes/notes_test.go": `package notes
 
@@ -177,6 +182,14 @@ func TestFake(t *testing.T) {
 	_ = testsupport.Size()
 }
 `,
+		"tools/report/main.go": `package main
+
+import "fixture/libs/notes"
+
+func main() { _ = notes.Tooled() }
+
+func spare() {}
+`,
 		"apps/mobile/Makefile": "core:\n\t$(GOMOBILE) bind \\\n\t\t-o numen.aar ./bind\n",
 		"apps/mobile/bind/bind.go": `package bind
 
@@ -195,19 +208,24 @@ func stop() {}
 // test selects from test support (a *test package, a testsupport package or one under
 // internal/testsupport) with what they call, the methods of the types of test support that a test
 // imports or that such test support imports, such as a method a test calls on the value of a
-// constructor or of a field, what the body of a selected generic function calls, a generated function
-// and a marker method are not.
+// constructor or of a field, what the body of a selected generic function calls, what a main package under
+// tools calls, a generated function and a marker method are not, nor a function of tools. A listed
+// function that no package declares and one that a root reaches are returned apart.
 func TestDeadcodeRule_FindsThePlantedFunctions(t *testing.T) {
 	dir := load.WriteTreeFixture(t, listPlantedFiles())
 	external := []externalSymbol{
 		{Package: "fixture/libs/notes", Name: "Hidden"},
 		{Package: "fixture/libs/notes", Name: "Gone"},
+		{Package: "fixture/libs/notes", Name: "Read"},
 	}
-	s := scope{root: getRealDir(t, dir), patterns: []string{"./libs/...", "./plugins/...", "./apps/..."}, env: []string{"GOWORK=off"}, external: external}
+	s := scope{root: getRealDir(t, dir), patterns: []string{"./libs/...", "./plugins/...", "./apps/..."}, rootPatterns: []string{"./tools/..."}, env: []string{"GOWORK=off"}, external: external}
 	var got []string
-	dead, missing := findUnreachableFunctions(t, s)
+	dead, missing, reachable := findUnreachableFunctions(t, s)
 	if !slices.Equal(missing, []string{"fixture/libs/notes.Gone"}) {
 		t.Errorf("missing listed functions %v, want the one that is not declared", missing)
+	}
+	if !slices.Equal(reachable, []string{"fixture/libs/notes.Read"}) {
+		t.Errorf("reachable listed functions %v, want the one a main package calls", reachable)
 	}
 	for _, one := range dead {
 		got = append(got, one.Name)

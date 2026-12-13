@@ -53,6 +53,7 @@ const createClient = (setup: Setup = {}) => ({
       isReachable: true,
       items: [],
       subscriptionChanges: 0,
+      catalogChanges: 0,
     }),
   ),
 })
@@ -84,6 +85,7 @@ describe('VaultsView', () => {
         isReachable: true,
         items: [],
         subscriptionChanges: 0,
+        catalogChanges: 0,
       })
 
       await vi.advanceTimersByTimeAsync(15_000)
@@ -169,8 +171,8 @@ describe('VaultsView', () => {
         .map((one) => one.text())
     expect(label.findAll('.vault-row__line')).toHaveLength(1)
     expect(getPieces('[role="status"]')).toStrictEqual([
-      'Last sync 5 minutes ago ·',
-      '151 files on demand ·',
+      'Last sync 5 minutes ago',
+      '151 files on demand',
       '1 MB in the cloud',
     ])
   })

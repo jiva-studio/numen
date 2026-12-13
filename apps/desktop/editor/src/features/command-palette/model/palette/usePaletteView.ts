@@ -7,10 +7,13 @@ import { splitLeadingEmoji } from '@numen/ui'
 import type { Vault } from '@/entities/vault'
 import { findIcon } from '@/shared/model/command'
 import { getPaletteView } from '../view/view'
-import type { PaletteSession } from './session'
+import type { CommandPaletteDeps, PaletteSession } from './session'
 
-export function usePaletteView(session: PaletteSession) {
-  const { deps, state, steps, on, rows } = session
+export function usePaletteView(
+  deps: Pick<CommandPaletteDeps, 'words' | 'runs' | 'lists' | 'core'>,
+  session: PaletteSession,
+) {
+  const { state, steps, on, rows } = session
   const { getCommands, byId } = rows
 
   const draws = getPaletteView({

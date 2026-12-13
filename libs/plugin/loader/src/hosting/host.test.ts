@@ -359,13 +359,13 @@ describe('createPluginHost', () => {
 
   it('delegates getSetting and watchSetting through host', () => {
     const { deps } = createMockDeps()
-    const host = createTestPluginHost(deps)
+    const { settings } = createTestPluginHost(deps).contextHost
 
-    expect(host.lifecycle.getSetting('test.plugin', 'fontSize')).toBe(14)
+    expect(settings.getSetting('test.plugin', 'fontSize')).toBe(14)
     expect(deps.getSetting).toHaveBeenCalledWith('test.plugin', 'fontSize')
 
     const handler = vi.fn()
-    const sub = host.lifecycle.watchSetting('test.plugin', 'fontSize', handler)
+    const sub = settings.watchSetting('test.plugin', 'fontSize', handler)
     expect(deps.watchSetting).toHaveBeenCalledWith('test.plugin', 'fontSize', expect.any(Function))
     expect(sub).toHaveProperty('dispose')
   })

@@ -25,7 +25,8 @@ import (
 )
 
 // scope is what the check reads: the Go packages the patterns match, relative to root, and the test files
-// and Makefiles under root. env is added to the environment of every load. The analysis is the rapid
+// and Makefiles under root. The packages that rootPatterns match give their main packages as roots, and
+// their own functions are not reported. env is added to the environment of every load. The analysis is the rapid
 // type analysis that golang.org/x/tools/cmd/deadcode runs, from these roots: the init and main functions
 // of every main package, the exported functions and methods of a package that a gomobile bind command of
 // a Makefile names, the functions that a test file selects from a test-support package, and the methods
@@ -36,10 +37,11 @@ import (
 // and no results whose receiver implements an interface of its package: it marks the type and is never
 // called.
 type scope struct {
-	root     string
-	patterns []string
-	env      []string
-	external []externalSymbol
+	root         string
+	patterns     []string
+	rootPatterns []string
+	env          []string
+	external     []externalSymbol
 }
 
 // configuration is one platform the packages are read for. A file that a build constraint leaves out of
@@ -68,7 +70,7 @@ var gomobileBind = regexp.MustCompile(`(?i)gomobile\)?\s+bind\s`)
 func newRepositoryScope(t *testing.T) scope {
 	t.Helper()
 	root := getRealDir(t, load.RepoRootDir)
-	var patterns []string
+	var patterns, rootPatterns []string
 	for _, dir := range load.ListWorkspaceModules(t) {
 		resolved := getRealDir(t, dir)
 		rel, err := filepath.Rel(root, resolved)
@@ -77,14 +79,18 @@ func newRepositoryScope(t *testing.T) scope {
 		}
 		rel = filepath.ToSlash(rel)
 		first, _, _ := strings.Cut(rel, "/")
-		if slices.Contains([]string{"libs", "plugins", "apps"}, first) {
+		switch {
+		case slices.Contains([]string{"libs", "plugins", "apps"}, first):
 			patterns = append(patterns, "./"+rel+"/...")
+		case first == "tools":
+			rootPatterns = append(rootPatterns, "./"+rel+"/...")
 		}
 	}
 	if len(patterns) == 0 {
 		t.Fatal("go.work uses no module under libs, plugins or apps")
 	}
-	return scope{root: root, patterns: patterns, external: readExternalSymbols(t, filepath.Join(load.RepoRootDir, "tools/checks/structure/go/deadcode/used-by-other-repositories.json"))}
+	external := readExternalSymbols(t, filepath.Join(load.RepoRootDir, "tools/checks/structure/go/deadcode/used-by-other-repositories.json"))
+	return scope{root: root, patterns: patterns, rootPatterns: rootPatterns, external: external}
 }
 
 func getRealDir(t *testing.T, dir string) string {
@@ -112,21 +118,21 @@ type testFile struct {
 	selectors map[[2]string]bool
 }
 
-func findUnreachableFunctions(t *testing.T, s scope) (dead []load.Finding, missing []string) {
+func findUnreachableFunctions(t *testing.T, s scope) (dead []load.Finding, missing, reachable []string) {
 	t.Helper()
 	tests := readTestFiles(t, s.root)
 	bound := findBoundPackages(t, s.root)
 	declared := map[string]load.Finding{}
 	reached := map[string]bool{}
 	for _, one := range getConfigurations() {
-		patterns := s.patterns
+		patterns, rootPatterns := s.patterns, s.rootPatterns
 		if one.bound {
-			patterns = bound
+			patterns, rootPatterns = bound, nil
 		}
 		if len(patterns) == 0 {
 			continue
 		}
-		readConfiguration(t, s, one, patterns, tests, declared, reached)
+		readConfiguration(t, s, one, patterns, rootPatterns, tests, declared, reached)
 	}
 	var found []load.Finding
 	for key, finding := range declared {
@@ -134,7 +140,8 @@ func findUnreachableFunctions(t *testing.T, s scope) (dead []load.Finding, missi
 			found = append(found, finding)
 		}
 	}
-	return load.SortFindings(found), findMissingExternalSymbols(declared, s.external)
+	missing, reachable = checkExternalSymbols(declared, reached, s.external)
+	return load.SortFindings(found), missing, reachable
 }
 
 func listExceptions() []string {
@@ -156,7 +163,7 @@ func isException(name string) bool {
 	})
 }
 
-func readConfiguration(t *testing.T, s scope, one configuration, patterns []string, tests []testFile, declared map[string]load.Finding, reached map[string]bool) {
+func readConfiguration(t *testing.T, s scope, one configuration, patterns, rootPatterns []string, tests []testFile, declared map[string]load.Finding, reached map[string]bool) {
 	t.Helper()
 	env := append(os.Environ(), "GOOS="+one.goos, "CGO_ENABLED=0")
 	cfg := &packages.Config{
@@ -165,7 +172,7 @@ func readConfiguration(t *testing.T, s scope, one configuration, patterns []stri
 		BuildFlags: []string{"-tags=" + strings.Join(one.tags, ",")},
 		Mode:       packages.LoadAllSyntax | packages.NeedModule,
 	}
-	loaded, err := packages.Load(cfg, patterns...)
+	loaded, err := packages.Load(cfg, slices.Concat(patterns, rootPatterns)...)
 	if err != nil {
 		t.Fatalf("%s: %v", one.goos, err)
 	}
@@ -201,8 +208,18 @@ func readConfiguration(t *testing.T, s scope, one configuration, patterns []stri
 		}
 	}
 	for _, pkg := range initial {
-		collectDeclaredFunctions(s.root, pkg, declared)
+		if isUnderPatterns(s.root, patterns, pkg.Dir) {
+			collectDeclaredFunctions(s.root, pkg, declared)
+		}
 	}
+}
+
+func isUnderPatterns(root string, patterns []string, dir string) bool {
+	return slices.ContainsFunc(patterns, func(pattern string) bool {
+		base := filepath.Join(root, filepath.FromSlash(strings.TrimSuffix(pattern, "/...")))
+		rel, err := filepath.Rel(base, dir)
+		return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	})
 }
 
 func hasNoFiles(pkg *packages.Package) bool {
@@ -616,18 +633,21 @@ func readExternalSymbols(t *testing.T, file string) []externalSymbol {
 	return manifest.Symbols
 }
 
-func findMissingExternalSymbols(declared map[string]load.Finding, external []externalSymbol) []string {
-	names := map[string]bool{}
-	for _, finding := range declared {
-		names[finding.Name] = true
+func checkExternalSymbols(declared map[string]load.Finding, reached map[string]bool, external []externalSymbol) (missing, reachable []string) {
+	keys := map[string]string{}
+	for key, finding := range declared {
+		keys[finding.Name] = key
 	}
-	var missing []string
 	for _, one := range external {
-		if !names[one.getFullName()] {
+		key, ok := keys[one.getFullName()]
+		switch {
+		case !ok:
 			missing = append(missing, one.getFullName())
+		case reached[key]:
+			reachable = append(reachable, one.getFullName())
 		}
 	}
-	return missing
+	return missing, reachable
 }
 
 func isExternal(external []externalSymbol, name string) bool {

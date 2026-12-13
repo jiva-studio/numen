@@ -256,7 +256,6 @@ export function createPaletteSession(deps: CommandPaletteDeps) {
   })
 
   return {
-    deps,
     state,
     on,
     rows,

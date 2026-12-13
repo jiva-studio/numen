@@ -37,9 +37,11 @@ onMounted(() => {
   >
     <p :id="textId" class="sync-dialog__text">{{ words.stopSyncingText }}</p>
     <template #actions>
+      <Button class="sync-dialog__leading" variant="danger" @click="emit('confirm', true)">
+        {{ words.deleteCloudCopy }}
+      </Button>
       <Button ref="cancel" variant="ghost" @click="emit('cancel')">{{ words.cancel }}</Button>
       <Button variant="solid" @click="emit('confirm', false)">{{ words.keepCloudCopy }}</Button>
-      <Button variant="danger" @click="emit('confirm', true)">{{ words.deleteCloudCopy }}</Button>
     </template>
   </Dialog>
   <ConfirmDialog

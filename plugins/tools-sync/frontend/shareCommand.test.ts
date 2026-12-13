@@ -37,6 +37,7 @@ beforeEach(() => {
           isReachable: true,
           items: [],
           subscriptionChanges: 0,
+          catalogChanges: 0,
         },
       ),
     )

@@ -23,6 +23,7 @@ const answer = (hasIdentity: boolean, vaults: readonly Vault[] = []): StatusChan
     isReachable: hasIdentity,
     items: [],
     subscriptionChanges: 0,
+    catalogChanges: 0,
   },
   vaults,
 })

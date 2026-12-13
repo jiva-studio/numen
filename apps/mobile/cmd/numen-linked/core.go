@@ -97,10 +97,7 @@ func serveLinked(mount func(*server.Server) error) func(map[string]string) (http
 }
 
 func (c *linkedCore) serve(ctx context.Context, report func(error)) error {
-	handler, token, err := c.opened.NewLocalHandler(http.NotFoundHandler())
-	if err != nil {
-		return err
-	}
+	handler, token := c.opened.NewLocalHandler(http.NotFoundHandler())
 	var listenConfig net.ListenConfig
 	listener, err := listenConfig.Listen(ctx, "tcp", "127.0.0.1:0")
 	if err != nil {

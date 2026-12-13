@@ -7,7 +7,7 @@ import {
   type DialogHost,
   formatErrorMessage,
 } from '@numen/plugin-sdk'
-import { ConfirmDialog, getCurrentDate } from '@numen/ui'
+import { ConfirmDialog, getCurrentDate, reportFailure } from '@numen/ui'
 import { accountClient } from './account'
 import { GLOBAL_TIMER } from './api/polling'
 import { createAcceptDialog, createShareDialog, createSharingClients } from './shares'
@@ -21,6 +21,7 @@ import {
   createSyncedFlags,
   createSyncView,
   finishSync,
+  followCatalogChanges,
   GetVaultDialog,
   startSync,
   statusClient,
@@ -290,6 +291,12 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
     status.refresh,
   )
   registerCloudVault(plugin, host, status)
+  const stopCatalog = followCatalogChanges({
+    store: status,
+    vaults: host.vault.vaults,
+    onFailure: reportFailure,
+  })
+  plugin.identity.subscriptions.push({ dispose: stopCatalog })
   plugin.identity.subscriptions.push({ dispose: () => status.stop() })
   plugin.identity.subscriptions.push({ dispose: () => flagSync.stop() })
   status.start()

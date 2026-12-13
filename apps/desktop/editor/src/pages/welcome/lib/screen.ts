@@ -5,8 +5,8 @@
  * window on a vault, or on none, presents to the user.
  */
 import type { Keystroke } from '@numen/ui'
-import type { VaultRow, WelcomeAction } from '@numen/workbench'
-import type { VaultList } from '@/entities/vault'
+import type { CloudVaultRow, VaultRow, WelcomeAction } from '@numen/workbench'
+import { formatVaultSize, getCloudRowId, type CloudVault, type VaultList } from '@/entities/vault'
 import { createRowKeys, COMMAND, COMMANDS_ROW } from '@/shared/model/command'
 
 /** What the welcome screen is drawn over. */
@@ -84,3 +84,11 @@ export const createVaultRows = (list: VaultList, words: Words): readonly VaultRo
       ...(marks.length > 0 ? { detail: marks.join(', ') } : {}),
     }
   })
+
+/** The vaults of the cloud that are not on this device, each under its name with its size. */
+export const createCloudRows = (cloud: readonly CloudVault[]): readonly CloudVaultRow[] =>
+  cloud.map((one) => ({
+    id: getCloudRowId(one.remoteId),
+    name: one.name,
+    detail: formatVaultSize(one.sizeBytes),
+  }))

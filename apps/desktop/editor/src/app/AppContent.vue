@@ -32,6 +32,7 @@ const { commandDeps } = palettes
 const { pluginWays } = palettes.pluginPalette
 const { windowEdge } = views
 const { vaultList } = vault.vaults
+const cloudVaults = vault.vaults.cloud.fresh
 const { failure: bootstrapFailure, retry: retryBootstrap } = bootstrap
 </script>
 
@@ -81,6 +82,7 @@ const { failure: bootstrapFailure, retry: retryBootstrap } = bootstrap
       <WelcomeScreen
         v-else-if="isLayoutReady || !vaultList.showing"
         :vault-list="vaultList"
+        :cloud-vaults="cloudVaults"
         :tabs="windowTabs.tabs.tabs.value"
         :commands="commands"
         :search="search"
@@ -97,7 +99,6 @@ const { failure: bootstrapFailure, retry: retryBootstrap } = bootstrap
 </template>
 
 <style scoped>
-
 .fill {
   flex: 1;
   min-height: 0;

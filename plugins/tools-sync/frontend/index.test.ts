@@ -52,6 +52,7 @@ const stubServer = (server: Server) => {
             isReachable: true,
             items: [],
             subscriptionChanges: 0,
+            catalogChanges: 0,
           }),
         )
       case 'WatchStatus':
@@ -64,6 +65,7 @@ const stubServer = (server: Server) => {
                 isReachable: true,
                 items: [],
                 subscriptionChanges: 0,
+                catalogChanges: 0,
               },
               vaults: getVaults(server),
             })}\n\n`,

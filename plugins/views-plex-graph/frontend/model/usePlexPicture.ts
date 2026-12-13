@@ -39,5 +39,5 @@ export function usePlexPicture(
     go: (path) => moveFocus({ view, deps, getName }, path),
   })
 
-  return { view, picture, empty, dragged, creatable: deps.creatable, widgets }
+  return { view, picture, empty, dragged, creatable: deps.relations.roles, widgets }
 }

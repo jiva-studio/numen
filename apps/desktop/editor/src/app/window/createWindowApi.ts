@@ -46,6 +46,7 @@ import {
   createPluginHostClients,
   createSettingsClients,
   createVaultClients,
+  createVaultListClients,
   createWorkspaceClients,
   type WindowTransports,
 } from '@/shared/api/clients'
@@ -55,11 +56,12 @@ import { createMessageRecorder } from '@/shared/api/messageRecorder'
 export function createWindowApi(transports: WindowTransports) {
   const { transport } = transports
   const vaultClients = createVaultClients(transport)
+  const vaultListClients = createVaultListClients(transport)
   const workspaceClients = createWorkspaceClients(transports)
   const settingsClients = createSettingsClients(transport)
   const pluginClients = createPluginHostClients(transport)
   const linkApi = createLinkApi(vaultClients.notes)
-  const vaults = createVaults(vaultClients.vaultsService, vaultClients.fileDialog)
+  const vaults = createVaults(vaultListClients.vaultsService, vaultListClients.fileDialog)
   const windowVaultApi = createShownVaultApi(workspaceClients.windowService)
   const file = createFileApi(vaultClients.files)
   const download = createDownloadApi(vaultClients.files)
@@ -72,13 +74,13 @@ export function createWindowApi(transports: WindowTransports) {
       file: { ...file, ...download, ...texts },
       downloads: createDownloads(download),
       vaults,
-      remoteVaults: createRemoteVaults(vaultClients.remoteVaults),
+      remoteVaults: createRemoteVaults(vaultListClients.remoteVaults),
       vaultState: createVaultStateApi(vaultClients.vault),
       search: createSearchCore(vaultClients.search),
       listVaults: createVaultListReader({ vaults, getShownVault: windowVaultApi.getShownVault }),
     },
     window: {
-      saveText: createTextSaver(vaultClients.fileDialog),
+      saveText: createTextSaver(vaultListClients.fileDialog),
       recordMessage: createMessageRecorder(workspaceClients.logClient),
       focus: createFocusApi(workspaceClients.workspace),
       quit: createQuitApi(workspaceClients.windowService),
