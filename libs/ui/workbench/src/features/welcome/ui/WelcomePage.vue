@@ -9,21 +9,16 @@ import type { VNode } from 'vue'
  * draws the rows it is given and decides nothing.
  */
 import { WelcomeColumn } from './welcome-column'
-import type { CloudVaultRow, FooterEntry, VaultRow, WelcomeAction } from '../model/welcome'
+import type { VaultRow } from '../model/welcome'
+import type { WelcomePageProps } from './WelcomePage.types'
 
-withDefaults(
-  defineProps<{
-    name: string
-    ways?: readonly WelcomeAction[]
-    vaults: readonly VaultRow[]
-    heading: string
-    footer?: FooterEntry | null
-    cloud?: readonly CloudVaultRow[]
-    cloudHeading?: string
-    version?: string
-  }>(),
-  { ways: () => [], footer: null, cloud: () => [], cloudHeading: '', version: '' },
-)
+withDefaults(defineProps<WelcomePageProps>(), {
+  ways: () => [],
+  footer: null,
+  cloud: () => [],
+  cloudHeading: '',
+  version: '',
+})
 
 defineEmits<{
   /** A way chosen, by the identifier the caller gave it. */

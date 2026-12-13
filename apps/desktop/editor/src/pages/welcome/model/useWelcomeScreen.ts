@@ -27,7 +27,7 @@ import { WELCOME_WORDS } from '../words'
 
 export interface WelcomeScreenProps {
   vaultList: VaultList
-  cloudVaults?: readonly CloudVault[]
+  cloudVaults?: readonly CloudVault[] | undefined
   tabs: readonly Tab[]
   commands: Commands
   search: SearchState

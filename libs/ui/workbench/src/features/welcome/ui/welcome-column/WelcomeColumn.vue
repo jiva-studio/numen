@@ -9,20 +9,15 @@ import type { VNode } from 'vue'
  */
 import { WelcomeLead } from '../welcome-lead'
 import { WelcomeVaults } from '../welcome-vaults'
-import type { CloudVaultRow, FooterEntry, VaultRow, WelcomeAction } from '../../model/welcome'
+import type { VaultRow } from '../../model/welcome'
+import type { WelcomeColumnProps } from './WelcomeColumn.types'
 
-withDefaults(
-  defineProps<{
-    name: string
-    ways?: readonly WelcomeAction[]
-    vaults: readonly VaultRow[]
-    heading: string
-    footer?: FooterEntry | null
-    cloud?: readonly CloudVaultRow[]
-    cloudHeading?: string
-  }>(),
-  { ways: () => [], footer: null, cloud: () => [], cloudHeading: '' },
-)
+withDefaults(defineProps<WelcomeColumnProps>(), {
+  ways: () => [],
+  footer: null,
+  cloud: () => [],
+  cloudHeading: '',
+})
 
 defineEmits<{
   /** A way chosen, by the identifier the caller gave it. */

@@ -239,7 +239,11 @@ describe('a row of the list is one line', () => {
 describe('a vault named after an emoji', () => {
   const drawNamed = (name: string) =>
     mount(WelcomePage, {
-      props: { name: 'numen', vaults: [{ id: 'one', name, path: '/vaults/one' }], heading: 'Vaults' },
+      props: {
+        name: 'numen',
+        vaults: [{ id: 'one', name, path: '/vaults/one' }],
+        heading: 'Vaults',
+      },
     })
 
   it('draws the emoji as its icon and the rest of the name as its label', () => {
@@ -380,6 +384,10 @@ describe('a vault of the cloud that is not on this device', () => {
   })
 
   it('leaves no heading of the cloud while the cloud holds none', () => {
-    expect(drawWithCloud([]).findAll('h2').map((one) => one.text())).toStrictEqual(['Vaults'])
+    expect(
+      drawWithCloud([])
+        .findAll('h2')
+        .map((one) => one.text()),
+    ).toStrictEqual(['Vaults'])
   })
 })

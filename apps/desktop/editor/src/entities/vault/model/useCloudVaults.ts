@@ -13,6 +13,18 @@ export function useCloudVaults(remote: Pick<RemoteVaults, 'list'>) {
   let isRefreshing = false
   let isAskedAgain = false
 
+  const readList = async (): Promise<void> => {
+    const listed = await remote.list()
+    known.value = listed.ok ? listed.value : []
+    problem.value = listed.ok ? '' : listed.error
+  }
+
+  const takeAskedAgain = (): boolean => {
+    const wasAsked = isAskedAgain
+    isAskedAgain = false
+    return wasAsked
+  }
+
   const refresh = async (): Promise<void> => {
     if (isRefreshing) {
       isAskedAgain = true
@@ -20,12 +32,8 @@ export function useCloudVaults(remote: Pick<RemoteVaults, 'list'>) {
     }
     isRefreshing = true
     try {
-      do {
-        isAskedAgain = false
-        const listed = await remote.list()
-        known.value = listed.ok ? listed.value : []
-        problem.value = listed.ok ? '' : listed.error
-      } while (isAskedAgain)
+      await readList()
+      while (takeAskedAgain()) await readList()
     } finally {
       isRefreshing = false
     }

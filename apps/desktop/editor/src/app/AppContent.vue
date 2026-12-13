@@ -99,7 +99,6 @@ const { failure: bootstrapFailure, retry: retryBootstrap } = bootstrap
 </template>
 
 <style scoped>
-
 .fill {
   flex: 1;
   min-height: 0;

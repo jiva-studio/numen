@@ -26,7 +26,7 @@ export function createWindowVaults(deps: WindowVaultsDeps): VaultsHost {
     }
   })
 
-  return {
+  const host: VaultsHost = {
     getState: () => state.value,
     watch: (handler) => ({ dispose: watch(state, handler, { immediate: true }) }),
     switchTo: async (id) => {
@@ -35,6 +35,7 @@ export function createWindowVaults(deps: WindowVaultsDeps): VaultsHost {
       const remote = state.value.cloud?.find((vault) => vault.id === id)
       if (remote) await deps.openVault({ id: remote.id, name: remote.name })
     },
-    ...(deps.refreshCloud ? { refreshCloud: deps.refreshCloud } : {}),
   }
+  if (deps.refreshCloud) host.refreshCloud = deps.refreshCloud
+  return host
 }

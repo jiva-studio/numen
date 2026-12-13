@@ -344,7 +344,7 @@ func (c *Computer) SyncDeps() assembly.Deps {
 			Host: c.Host, Links: c.State, Cloud: catalogSide, Challenges: c.Sessions, Forget: c.State, Health: c.NewHealth(), Random: rand.Reader, Locker: c.State, Vaults: c.Vaults, Errors: nil,
 		},
 		VaultList: groups.VaultList{
-			Host: c.Host, State: c.State, Statuses: c.State, Crypto: c.Account, Identity: c.Account, Choice: nil, Contact: nil, Errors: nil, Subscription: nil,
+			Host: c.Host, State: c.State, Statuses: c.State, Crypto: c.Account, Identity: c.Account, Choice: nil, Contact: nil, Errors: nil, Account: nil,
 			Transfers: c.State,
 		},
 		Keys: groups.Keys{
