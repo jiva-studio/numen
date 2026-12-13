@@ -7,7 +7,6 @@
 import { WelcomePage } from '@numen/workbench'
 import { WORDS as words } from '@/shared/ui/words'
 import { VERSION } from '../lib/version'
-import { WELCOME_WORDS } from '../words'
 import { useWelcomeScreen, type WelcomeScreenProps } from '../model/useWelcomeScreen'
 
 /* --------------------------------- Props ---------------------------------- */
