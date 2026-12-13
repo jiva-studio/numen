@@ -83,3 +83,24 @@ func ListSettings(declared manifest.Manifest, values map[string]any) []plugindom
 func FormatSettingValues(values map[string]any) map[string]string {
 	return formatSettingValues(values)
 }
+
+// WaitKeeperIdle returns once no start, restart or refresh of the keeper runs. A restart counts from the exit it
+// follows, which the supervisor reports before it goes dormant.
+func WaitKeeperIdle(k *Keeper) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	for k.working > 0 {
+		k.idle.Wait()
+	}
+}
+
+// CountStartWaiters returns how many callers wait for the starts of plugin processes that run.
+func CountStartWaiters(a *Activation) int {
+	a.starts.mu.Lock()
+	defer a.starts.mu.Unlock()
+	waiters := 0
+	for _, start := range a.starts.starts {
+		waiters += start.waiters
+	}
+	return waiters
+}

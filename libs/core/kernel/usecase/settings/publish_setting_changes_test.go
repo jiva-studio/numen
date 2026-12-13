@@ -1,6 +1,8 @@
 package settings_test
 
 import (
+	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -147,6 +149,33 @@ func waitForTheme(t *testing.T, changes <-chan []settingsdomain.Setting, want st
 	}
 }
 
+// waitForWaitingRefresh returns once a goroutine waits in Refresh for the lock a subscription holds. A wait on a lock
+// marks nothing a test can receive, so the stacks of the goroutines are read.
+func waitForWaitingRefresh(t *testing.T) {
+	t.Helper()
+	deadline := time.After(5 * time.Second)
+	ticker := time.NewTicker(time.Millisecond)
+	defer ticker.Stop()
+	for !isRefreshWaiting() {
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatal("no refresh waited for the lock of the subscription")
+		}
+	}
+}
+
+func isRefreshWaiting() bool {
+	stacks := make([]byte, 1<<20)
+	stacks = stacks[:runtime.Stack(stacks, true)]
+	for _, one := range strings.Split(string(stacks), "\n\n") {
+		if strings.Contains(one, "(*PublishSettingChanges).Refresh") && strings.Contains(one, "Mutex).lockSlow") {
+			return true
+		}
+	}
+	return false
+}
+
 // Two refreshes that overlap read and publish one after the other, so a reader is never told an older value after
 // a newer one.
 func TestRefreshesDoNotOverlap(t *testing.T) {
@@ -209,7 +238,7 @@ func TestASaveBetweenTheFirstReadAndTheStartIsDelivered(t *testing.T) {
 	file.onRead = nil
 	saved := make(chan struct{})
 	go func() { watcher.save(); close(saved) }()
-	time.Sleep(50 * time.Millisecond)
+	waitForWaitingRefresh(t)
 	release <- struct{}{}
 	<-subscribed
 	<-saved

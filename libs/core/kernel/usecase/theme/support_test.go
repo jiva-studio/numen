@@ -99,6 +99,7 @@ func (d *fakeAppearances) WarnTheme(text string) { d.warnings = append(d.warning
 // fake settings.
 type themesDesk struct {
 	files      themefiles.Files
+	hub        *watchhub.Hub
 	plugins    *fakePlugins
 	appearance *fakeAppearances
 	sources    themeusecase.Sources
@@ -108,7 +109,8 @@ type themesDesk struct {
 
 func createThemesDesk(t *testing.T, stored themedomain.Appearance) *themesDesk {
 	t.Helper()
-	files, err := themefiles.OpenAt(filepath.Join(t.TempDir(), "numen", "themes"), watchhub.NewHub())
+	hub := watchhub.NewHub()
+	files, err := themefiles.OpenAt(filepath.Join(t.TempDir(), "numen", "themes"), hub)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,6 +119,7 @@ func createThemesDesk(t *testing.T, stored themedomain.Appearance) *themesDesk {
 	plugins.changed = changes.Signal
 	return &themesDesk{
 		files:      files,
+		hub:        hub,
 		plugins:    plugins,
 		appearance: &fakeAppearances{appearance: stored, saves: nil, warnings: nil, failure: nil},
 		sources:    themeusecase.Sources{Presets: files, Own: files, Plugins: plugins},

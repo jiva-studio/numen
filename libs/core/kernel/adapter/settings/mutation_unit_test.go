@@ -10,7 +10,6 @@ import (
 	"strings"
 	"syscall"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 )
@@ -229,8 +228,14 @@ func TestOpenAtKeepsTheFileAnotherProcessWroteFirst(t *testing.T) {
 	}
 	target := DefaultFile()
 	opened := make(chan error, 1)
-	go func() { opened <- NewFiles().OpenAt(path, &target) }()
-	time.Sleep(300 * time.Millisecond)
+	locking := make(chan struct{})
+	files := NewFiles()
+	files.lock = func(path string) (func() error, error) {
+		close(locking)
+		return lockFile(path)
+	}
+	go func() { opened <- files.OpenAt(path, &target) }()
+	<-locking
 
 	written := "{\"md.numen.sample\": {\"written\": \"first\"}}\n"
 	if err := os.WriteFile(path, []byte(written), 0o600); err != nil {

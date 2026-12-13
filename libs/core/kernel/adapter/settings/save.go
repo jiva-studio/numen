@@ -320,6 +320,7 @@ type Files struct {
 	mu       sync.Mutex
 	version  atomic.Uint64
 	logLevel atomic.Int32
+	lock     func(path string) (release func() error, err error)
 }
 
 // GetLogLevel returns the active log level most recently read or written by a Store over this Files.
@@ -345,7 +346,7 @@ func (f *Files) setLogLevel(level logs.Level) {
 var ErrNoFiles = errors.New("settings: no Files value was given")
 
 // NewFiles returns the access to settings files that one composition root holds.
-func NewFiles() *Files { return &Files{} }
+func NewFiles() *Files { return &Files{lock: lockFile} }
 
 func (f *Files) run(path string, work func(path string) error) (uint64, error) {
 	if f == nil {
@@ -358,7 +359,7 @@ func (f *Files) run(path string, work func(path string) error) (uint64, error) {
 		return 0, err
 	}
 	var version uint64
-	err := withLock(resolved, func() error {
+	err := withLock(f.lock, resolved, func() error {
 		if err := work(resolved); err != nil {
 			return err
 		}

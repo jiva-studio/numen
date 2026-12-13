@@ -9,6 +9,7 @@ import (
 
 	themedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/themefiles"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	themeusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/theme"
 )
 
@@ -21,6 +22,7 @@ type reported struct {
 func startWatch(t *testing.T, desk *themesDesk) *reported {
 	t.Helper()
 	watching := &reported{names: make(chan []string, 64), stopped: make(chan error, 1)}
+	listed := desk.plugins.countLists()
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	go func() {
@@ -30,9 +32,11 @@ func startWatch(t *testing.T, desk *themesDesk) *reported {
 				return nil
 			})
 	}()
-	// The watch is established after the call returns on some systems, so the first change is made
-	// once it is standing.
-	time.Sleep(100 * time.Millisecond)
+	// The watch lists the plugin themes once it has placed the watch of the folder and subscribed to the plugin host.
+	testsupport.WaitFor(t, func() bool { return desk.plugins.countLists() > listed })
+	if desk.files.Dir() != "" {
+		testsupport.WaitForWatch(t, desk.hub, desk.files.Dir(), false)
+	}
 	return watching
 }
 
@@ -113,7 +117,8 @@ func TestWatchThemesDoesNotListThePluginThemesWhileNothingChanges(t *testing.T) 
 	watching := startWatch(t, desk)
 	listed := desk.plugins.countLists()
 
-	time.Sleep(1500 * time.Millisecond)
+	desk.writeTheme(t, "dracula.css", ":root {}")
+	watching.await(t, "mine:dracula")
 
 	if got := desk.plugins.countLists(); got != listed {
 		t.Errorf("the plugin themes were listed %d more times with no change", got-listed)

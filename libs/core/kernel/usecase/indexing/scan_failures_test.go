@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
@@ -376,37 +377,39 @@ func TestAGroupThatFailsWhenFullStopsTheScanWithWhatWasCounted(t *testing.T) {
 
 func TestAWalkWaitingForItsTurnStopsWhenCanceled(t *testing.T) {
 	t.Parallel()
-	target := newBlockedWalk()
-	readers := blockedWalks{reader: target}
-	db := openIndex(t)
-	v := vaulttest.NewVault(t, nil)
+	synctest.Test(t, func(t *testing.T) {
+		target := newBlockedWalk()
+		readers := blockedWalks{reader: target}
+		db := openIndex(t)
+		v := vaulttest.NewVault(t, nil)
 
-	first := scanner(readers, db)
-	isDone := make(chan error, 1)
-	go func() { _, err := first.Execute(t.Context(), v); isDone <- err }()
-	if !target.hasWalkBegun() {
-		t.Fatal("the first walk never began")
-	}
-	t.Cleanup(func() {
-		close(target.let)
-		if err := <-isDone; err != nil && !errors.Is(err, context.Canceled) {
-			t.Error(err)
+		first := scanner(readers, db)
+		isDone := make(chan error, 1)
+		go func() { _, err := first.Execute(t.Context(), v); isDone <- err }()
+		if !target.hasWalkBegun() {
+			t.Fatal("the first walk never began")
+		}
+		t.Cleanup(func() {
+			close(target.let)
+			if err := <-isDone; err != nil && !errors.Is(err, context.Canceled) {
+				t.Error(err)
+			}
+		})
+
+		ctx, cancel := context.WithCancel(t.Context())
+		errCh := make(chan error, 1)
+		second := scanner(readers, db)
+		go func() { _, err := second.Execute(ctx, v); errCh <- err }()
+		synctest.Wait()
+		cancel()
+
+		select {
+		case err := <-errCh:
+			if !errors.Is(err, context.Canceled) {
+				t.Errorf("error = %v, want the cancellation", err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("a walk waiting for its turn kept waiting after it was canceled")
 		}
 	})
-
-	ctx, cancel := context.WithCancel(t.Context())
-	errCh := make(chan error, 1)
-	second := scanner(readers, db)
-	go func() { _, err := second.Execute(ctx, v); errCh <- err }()
-	time.Sleep(200 * time.Millisecond)
-	cancel()
-
-	select {
-	case err := <-errCh:
-		if !errors.Is(err, context.Canceled) {
-			t.Errorf("error = %v, want the cancellation", err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("a walk waiting for its turn kept waiting after it was canceled")
-	}
 }

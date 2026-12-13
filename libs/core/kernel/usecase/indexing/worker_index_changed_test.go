@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
@@ -218,8 +219,8 @@ func (s *session) waitForHeard(t *testing.T, n int) []emitted {
 
 func (s *session) settle(t *testing.T, texts, plans int) {
 	t.Helper()
-	// Nothing marks the end of a step that sends no event, so the wait ends with a sleep: a wake sent
-	// before the step ends would hold the event back for a reason other than the one a test checks.
+	// Nothing marks the end of a step that sends no event, so the wait ends once every goroutine of the bubble waits: a
+	// wake sent before the step ends would hold the event back for a reason other than the one a test checks.
 	deadline := time.After(10 * time.Second)
 	for {
 		at := s.steps.snapshot(s.v)
@@ -232,7 +233,7 @@ func (s *session) settle(t *testing.T, texts, plans int) {
 		case <-time.After(time.Millisecond):
 		}
 	}
-	time.Sleep(50 * time.Millisecond)
+	synctest.Wait()
 }
 
 func (s *session) cutOneSourceMore() {
@@ -273,20 +274,22 @@ func TestPassThatOnlyRemovesChunksEmitsIndexChanged(t *testing.T) {
 }
 
 func TestNotesWakeWithoutSourceEmitsAfterQuietTimer(t *testing.T) {
-	s := newSession(false)
-	s.start(t)
-	s.settle(t, 1, 0)
+	synctest.Test(t, func(t *testing.T) {
+		s := newSession(false)
+		s.start(t)
+		s.settle(t, 1, 0)
 
-	// The note was saved or removed by the refresh that sent the wake.
-	s.worker.WakeNotes()
-	timer := s.steps.waitForTimer(t, 1)
-	s.settle(t, 1, 0)
-	s.checkHeardNothing(t)
-	timer <- time.Time{}
-	s.waitForHeard(t, 1)
-	s.cutOneSourceMore()
+		// The note was saved or removed by the refresh that sent the wake.
+		s.worker.WakeNotes()
+		timer := s.steps.waitForTimer(t, 1)
+		s.settle(t, 1, 0)
+		s.checkHeardNothing(t)
+		timer <- time.Time{}
+		s.waitForHeard(t, 1)
+		s.cutOneSourceMore()
 
-	s.checkHeard(t, emitted{vault: s.v.ID, texts: 1, timers: 1}, emitted{vault: s.v.ID, texts: 2, timers: 1})
+		s.checkHeard(t, emitted{vault: s.v.ID, texts: 1, timers: 1}, emitted{vault: s.v.ID, texts: 2, timers: 1})
+	})
 }
 
 func TestFirstWalkWithoutSourceOverShortNoteEmits(t *testing.T) {
@@ -302,45 +305,49 @@ func TestFirstWalkWithoutSourceOverShortNoteEmits(t *testing.T) {
 }
 
 func TestUnchangedSessionEmitsNothing(t *testing.T) {
-	for _, tc := range []struct {
-		name       string
-		withSource bool
-		plans      int
-	}{
-		{name: "without a search source"},
-		{name: "with a search source whose vectors are all made", withSource: true, plans: 1},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			s := newSession(tc.withSource)
-			s.steps.read = vaultreading.ScanResult{Notes: 3, Unchanged: 3}
-			s.steps.texts = []vaultreading.IndexResult{{Seen: 2, Unchanged: 2}}
-			s.start(t)
+	synctest.Test(t, func(t *testing.T) {
+		for _, tc := range []struct {
+			name       string
+			withSource bool
+			plans      int
+		}{
+			{name: "without a search source"},
+			{name: "with a search source whose vectors are all made", withSource: true, plans: 1},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				s := newSession(tc.withSource)
+				s.steps.read = vaultreading.ScanResult{Notes: 3, Unchanged: 3}
+				s.steps.texts = []vaultreading.IndexResult{{Seen: 2, Unchanged: 2}}
+				s.start(t)
 
-			// The first pass of the window walked, cut and embedded nothing new.
-			s.settle(t, 1, tc.plans)
-			s.cutOneSourceMore()
+				// The first pass of the window walked, cut and embedded nothing new.
+				s.settle(t, 1, tc.plans)
+				s.cutOneSourceMore()
 
-			s.checkHeard(t, emitted{vault: s.v.ID, texts: 2, plans: 2 * tc.plans})
-		})
-	}
+				s.checkHeard(t, emitted{vault: s.v.ID, texts: 2, plans: 2 * tc.plans})
+			})
+		}
+	})
 }
 
 func TestWritingVectorsEmitsOnce(t *testing.T) {
-	s := newSession(true)
-	s.steps.isPending = true
-	s.steps.vectors = append(s.steps.vectors, func(context.Context, func(vaultreading.EmbedResult)) (vaultreading.EmbedResult, error) {
-		s.steps.setPending(false)
-		return vaultreading.EmbedResult{Embedded: 4}, nil
+	synctest.Test(t, func(t *testing.T) {
+		s := newSession(true)
+		s.steps.isPending = true
+		s.steps.vectors = append(s.steps.vectors, func(context.Context, func(vaultreading.EmbedResult)) (vaultreading.EmbedResult, error) {
+			s.steps.setPending(false)
+			return vaultreading.EmbedResult{Embedded: 4}, nil
+		})
+		s.start(t)
+		s.waitForHeard(t, 1)
+
+		// A following step finds nothing new to cut or embed.
+		s.worker.WakeSources()
+		s.settle(t, 2, 2)
+		s.cutOneSourceMore()
+
+		s.checkHeard(t, emitted{vault: s.v.ID, texts: 1, plans: 1}, emitted{vault: s.v.ID, texts: 3, plans: 3})
 	})
-	s.start(t)
-	s.waitForHeard(t, 1)
-
-	// A following step finds nothing new to cut or embed.
-	s.worker.WakeSources()
-	s.settle(t, 2, 2)
-	s.cutOneSourceMore()
-
-	s.checkHeard(t, emitted{vault: s.v.ID, texts: 1, plans: 1}, emitted{vault: s.v.ID, texts: 3, plans: 3})
 }
 
 func failVectors(context.Context, func(vaultreading.EmbedResult)) (vaultreading.EmbedResult, error) {
@@ -361,15 +368,17 @@ func TestFailedVectorStepWithChangedChunksEmits(t *testing.T) {
 }
 
 func TestFailedVectorStepWithNothingChangedEmitsNothing(t *testing.T) {
-	s := newSession(true)
-	s.steps.isPending = true
-	s.steps.vectors = append(s.steps.vectors, failVectors, failVectors)
-	s.start(t)
+	synctest.Test(t, func(t *testing.T) {
+		s := newSession(true)
+		s.steps.isPending = true
+		s.steps.vectors = append(s.steps.vectors, failVectors, failVectors)
+		s.start(t)
 
-	s.settle(t, 1, 1)
-	s.cutOneSourceMore()
+		s.settle(t, 1, 1)
+		s.cutOneSourceMore()
 
-	s.checkHeard(t, emitted{vault: s.v.ID, texts: 2, plans: 2})
+		s.checkHeard(t, emitted{vault: s.v.ID, texts: 2, plans: 2})
+	})
 }
 
 func TestVectorStepStoppedByWakeEmitsNothing(t *testing.T) {
@@ -439,32 +448,36 @@ func TestCanceledSessionEmitsNothing(t *testing.T) {
 }
 
 func TestStepThatEndsWhileTheQuietTimerRunsEmitsAtTheTimer(t *testing.T) {
-	s := newSession(true)
-	s.start(t)
-	s.settle(t, 1, 1)
+	synctest.Test(t, func(t *testing.T) {
+		s := newSession(true)
+		s.start(t)
+		s.settle(t, 1, 1)
 
-	s.worker.WakeNotes()
-	timer := s.steps.waitForTimer(t, 1)
-	// The book is cut while the run of writes has not been quiet long enough.
-	s.cutOneSourceMore()
-	s.settle(t, 2, 2)
-	s.checkHeardNothing(t)
-	timer <- time.Time{}
+		s.worker.WakeNotes()
+		timer := s.steps.waitForTimer(t, 1)
+		// The book is cut while the run of writes has not been quiet long enough.
+		s.cutOneSourceMore()
+		s.settle(t, 2, 2)
+		s.checkHeardNothing(t)
+		timer <- time.Time{}
 
-	s.checkHeard(t, emitted{vault: s.v.ID, texts: 2, plans: 3, timers: 1})
+		s.checkHeard(t, emitted{vault: s.v.ID, texts: 2, plans: 3, timers: 1})
+	})
 }
 
 func TestIndexingRecognizedPagesEmits(t *testing.T) {
-	s := newSession(false)
-	s.steps.cuts = []vaultreading.IndexResult{{Seen: 1, Extracted: 1}}
-	s.start(t)
-	s.settle(t, 1, 0)
+	synctest.Test(t, func(t *testing.T) {
+		s := newSession(false)
+		s.steps.cuts = []vaultreading.IndexResult{{Seen: 1, Extracted: 1}}
+		s.start(t)
+		s.settle(t, 1, 0)
 
-	s.run.RequestCut(s.v, "scans/page.png")
-	s.waitForHeard(t, 1)
-	s.cutOneSourceMore()
+		s.run.RequestCut(s.v, "scans/page.png")
+		s.waitForHeard(t, 1)
+		s.cutOneSourceMore()
 
-	s.checkHeard(t, emitted{vault: s.v.ID, texts: 1}, emitted{vault: s.v.ID, texts: 2})
+		s.checkHeard(t, emitted{vault: s.v.ID, texts: 1}, emitted{vault: s.v.ID, texts: 2})
+	})
 }
 
 func testAWorkerWithoutAListenerEmbedsAsBefore(t *testing.T, openReading openFunc) {

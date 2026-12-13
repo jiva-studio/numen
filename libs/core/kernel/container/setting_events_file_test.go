@@ -4,7 +4,6 @@ import (
 	"os"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
@@ -33,7 +32,6 @@ func TestSeveralWritesOfTheFileInQuickSuccessionArriveAsOneBatch(t *testing.T) {
 		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(10 * time.Millisecond)
 	}
 
 	expectChange(t, reader.await(t), []string{"app", "appearance", "textScale"}, `1.3`)
@@ -73,11 +71,12 @@ func TestAWriteThatDisablesAPluginReachesThePluginHost(t *testing.T) {
 func TestAPluginHostReceivesNoChangeAfterItIsUnsubscribed(t *testing.T) {
 	cfg, path, host := openInstallation(t, `{}`)
 	container.UnsubscribeHost(cfg)
+	reader := listen(t, cfg)
 
 	if err := os.WriteFile(path, []byte(`{"`+eventPlugin+`":{"enabled":false}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(quiet)
+	reader.await(t)
 
 	if got := host.listUpdates(); len(got) != 0 {
 		t.Errorf("the plugin host received %v after it was unsubscribed", got)

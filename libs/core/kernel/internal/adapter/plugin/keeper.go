@@ -42,6 +42,8 @@ type Keeper struct {
 	refreshing   bool
 	refreshAgain bool
 	isKeepingAll bool
+	working      int
+	idle         *sync.Cond
 }
 
 // KeeperDeps are what a Keeper reads the plugins from and starts them with.
@@ -61,6 +63,7 @@ func NewKeeper(d KeeperDeps) *Keeper {
 		set: d.Set, mode: d.Mode, sups: d.Supervisors, starter: d.Activation, requires: d.Requirements, stopper: d.Stopper, report: d.Report,
 		kept: make(map[string]struct{}), starting: make(map[string]bool),
 	}
+	k.idle = sync.NewCond(&k.mu)
 	d.Supervisors.Exits.Set(k.restartAfterExit)
 	return k
 }
@@ -91,7 +94,7 @@ func (k *Keeper) Keep(ctx context.Context, pluginID string) {
 	k.mu.Lock()
 	k.kept[pluginID] = struct{}{}
 	k.mu.Unlock()
-	go k.start(context.WithoutCancel(ctx), pluginID)
+	k.spawn(func() { k.start(context.WithoutCancel(ctx), pluginID) })
 }
 
 // Drop stops keeping the plugin. The caller stops its process.
@@ -129,10 +132,10 @@ func (k *Keeper) restartAfterExit(pluginID string, exited <-chan struct{}) {
 	if !k.isKept(pluginID) {
 		return
 	}
-	go func() {
+	k.spawn(func() {
 		<-exited
 		k.start(context.Background(), pluginID)
-	}()
+	})
 }
 
 func (k *Keeper) start(ctx context.Context, pluginID string) {
@@ -176,7 +179,7 @@ func (k *Keeper) endStart(ctx context.Context, pluginID string) {
 	delete(k.starting, pluginID)
 	k.mu.Unlock()
 	if isAskedAgain {
-		go k.start(ctx, pluginID)
+		k.spawn(func() { k.start(ctx, pluginID) })
 	}
 }
 
@@ -205,7 +208,7 @@ func (k *Keeper) Refresh(ctx context.Context) {
 	}
 	k.refreshing = true
 	k.mu.Unlock()
-	go k.runRefresh(context.WithoutCancel(ctx))
+	k.spawn(func() { k.runRefresh(context.WithoutCancel(ctx)) })
 }
 
 func (k *Keeper) runRefresh(ctx context.Context) {
@@ -252,5 +255,24 @@ func (k *Keeper) isKeepingAllPlugins() bool {
 func (k *Keeper) stop(ctx context.Context, pluginID string) {
 	if err := k.stopper.StopPlugin(ctx, pluginID); err != nil {
 		k.report(fmt.Errorf("stop plugin %s: %w", pluginID, err))
+	}
+}
+
+func (k *Keeper) spawn(work func()) {
+	k.mu.Lock()
+	k.working++
+	k.mu.Unlock()
+	go func() {
+		defer k.finishWork()
+		work()
+	}()
+}
+
+func (k *Keeper) finishWork() {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.working--
+	if k.working == 0 {
+		k.idle.Broadcast()
 	}
 }
