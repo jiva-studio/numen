@@ -89,7 +89,8 @@ func newRepositoryScope(t *testing.T) scope {
 	if len(patterns) == 0 {
 		t.Fatal("go.work uses no module under libs, plugins or apps")
 	}
-	return scope{root: root, patterns: patterns, rootPatterns: rootPatterns, external: readExternalSymbols(t, filepath.Join(load.RepoRootDir, "tools/checks/structure/go/deadcode/used-by-other-repositories.json"))}
+	external := readExternalSymbols(t, filepath.Join(load.RepoRootDir, "tools/checks/structure/go/deadcode/used-by-other-repositories.json"))
+	return scope{root: root, patterns: patterns, rootPatterns: rootPatterns, external: external}
 }
 
 func getRealDir(t *testing.T, dir string) string {
@@ -117,8 +118,6 @@ type testFile struct {
 	selectors map[[2]string]bool
 }
 
-// findUnreachableFunctions returns the dead functions, the listed external symbols that no package
-// declares, and the listed external symbols that a root reaches.
 func findUnreachableFunctions(t *testing.T, s scope) (dead []load.Finding, missing, reachable []string) {
 	t.Helper()
 	tests := readTestFiles(t, s.root)
@@ -215,7 +214,6 @@ func readConfiguration(t *testing.T, s scope, one configuration, patterns, rootP
 	}
 }
 
-// isUnderPatterns reports whether dir is the directory of a pattern, relative to root, or under it.
 func isUnderPatterns(root string, patterns []string, dir string) bool {
 	return slices.ContainsFunc(patterns, func(pattern string) bool {
 		base := filepath.Join(root, filepath.FromSlash(strings.TrimSuffix(pattern, "/...")))
