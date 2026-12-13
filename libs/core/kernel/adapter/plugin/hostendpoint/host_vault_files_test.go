@@ -23,6 +23,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/hold"
 )
@@ -36,6 +37,8 @@ type diskVaults struct {
 	vaults  map[domain.VaultID]domain.Vault
 	state   plugin.IndexState
 	scanned [][]string
+	// waiting counts the holds of a vault asked for that have not been answered.
+	waiting int
 
 	moves chan struct{}
 }
@@ -56,6 +59,30 @@ func (d *diskVaults) getScannedBatches() [][]string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return slices.Clone(d.scanned)
+}
+
+func (d *diskVaults) addWaiting(delta int) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.waiting += delta
+}
+
+func (d *diskVaults) countWaiting() int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.waiting
+}
+
+// countedLocks are the locks of the vaults, counting the callers that wait for one.
+type countedLocks struct {
+	vaultport.VaultLocks
+	disk *diskVaults
+}
+
+func (c countedLocks) Lock(ctx context.Context, v domain.Vault) (func(), error) {
+	c.disk.addWaiting(1)
+	defer c.disk.addWaiting(-1)
+	return c.VaultLocks.Lock(ctx, v)
 }
 
 func (d *diskVaults) access(t *testing.T) *vaultapi.Access {
@@ -113,7 +140,7 @@ func (d *diskVaults) access(t *testing.T) *vaultapi.Access {
 			Write:  file.NewWriteFile(writers, index),
 			Create: file.NewCreateFile(writers, index),
 			Index:  file.NewScanFiles(index),
-			Locks:  hold.NewLocks(writers, testsupport.NewClock(), testsupport.NewEntropy(), hold.LockHold),
+			Locks:  hold.NewLocks(countedLocks{VaultLocks: writers, disk: d}, testsupport.NewClock(), testsupport.NewEntropy(), hold.LockHold),
 		},
 		hostvault.Lookups{},
 		hostvault.Arranger{},
