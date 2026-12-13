@@ -241,3 +241,16 @@ func addPendingVault(passes *activePasses, vault domain.Vault, pending ports.Pen
 		hintSeq:     max(prev.hintSeq, pending.Hinted[vault.ID]),
 	}
 }
+
+func readSubscription(ctx context.Context, u *RunSync, plan schedule) (schedule, bool, error) {
+	outcome, err := u.deps.Round.ReadSubscription(ctx)
+	if err != nil || !outcome.IsFailed {
+		return plan, false, err
+	}
+	plan = u.reschedule(plan, true, outcome.RetryAfter)
+	if outcome.Limited != nil {
+		wait := u.getDueTime(plan).Sub(u.deps.Clock.Now())
+		return plan, true, u.deps.Round.RaiseVaultLimited(ctx, *outcome.Limited, wait)
+	}
+	return plan, true, nil
+}
