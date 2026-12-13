@@ -1,12 +1,23 @@
 import { computed, watch } from 'vue'
 import type { VaultsHost } from '@numen/plugin-sdk'
 import { runInBackground } from '@numen/ui'
+import type { StatusChange } from '../api/vaults'
 import type { StatusStore } from './statusStore'
 
+const getCatalogKey = (change: StatusChange | undefined): string | undefined => {
+  if (change === undefined) return undefined
+  const synced = change.vaults
+    .filter((one) => one.state === 'connected')
+    .map((one) => one.remoteId)
+    .sort()
+  return [change.status.catalogChanges, ...synced].join(' ')
+}
+
 /**
- * Asks the window to read its cloud vaults again each time the status tells that the catalog of the synced vaults
- * changed: a vault was added to or removed from the cloud, here or on another device. The first status the store gets
- * asks nothing, for the window reads its cloud vaults when it opens. Returns the stop of the following.
+ * Asks the window to read its cloud vaults again each time the status counts another change of the catalog of the
+ * synced vaults, which the server hints for the writes of other devices, or the vaults this device syncs change, which
+ * covers the writes of this device. The first status the store gets asks nothing, for the window reads its cloud vaults
+ * when it opens. Returns the stop of the following.
  */
 export function followCatalogChanges(deps: {
   readonly store: Pick<StatusStore, 'change'>
@@ -14,10 +25,10 @@ export function followCatalogChanges(deps: {
   readonly onFailure: (failure: unknown) => void
 }): () => void {
   return watch(
-    computed(() => deps.store.change.value?.status.catalogChanges),
-    (changes, before) => {
+    computed(() => getCatalogKey(deps.store.change.value)),
+    (key, before) => {
       const refresh = deps.vaults?.refreshCloud
-      if (changes === undefined || before === undefined || refresh === undefined) return
+      if (key === undefined || before === undefined || refresh === undefined) return
       runInBackground(refresh(), deps.onFailure)
     },
   )

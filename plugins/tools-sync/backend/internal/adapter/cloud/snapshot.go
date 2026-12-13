@@ -19,18 +19,14 @@ const snapshotLife = 30 * time.Second
 // the session that made it. A read keeps its answer only when no drop came while it ran. A changed catalog is read only
 // after the last kept version, since the log only grows; a hint that a vault was deleted drops the kept catalog. A read
 // under ports.WithFreshReads goes to the server, for the whole catalog, and keeps its answer for the passes.
-// It counts the changes of the catalog: a hint of a version past the highest one hinted, a write of this device to the
-// catalog and a drop of the account.
 type Snapshot struct {
-	mu             sync.Mutex
-	now            func() time.Time
-	isOpen         bool
-	catalogVersion uint64
-	catalogChanges uint64
-	chain          snapshotEntry[[]byte]
-	catalog        snapshotEntry[[]*syncv1.CatalogEntry]
-	subscription   snapshotEntry[syncprotocol.Subscription]
-	shares         snapshotEntry[[]*syncv1.ShareSummary]
+	mu           sync.Mutex
+	now          func() time.Time
+	isOpen       bool
+	chain        snapshotEntry[[]byte]
+	catalog      snapshotEntry[[]*syncv1.CatalogEntry]
+	subscription snapshotEntry[syncprotocol.Subscription]
+	shares       snapshotEntry[[]*syncv1.ShareSummary]
 }
 
 // snapshotEntry is one kept answer; a zero readAt means none is kept.
@@ -62,8 +58,8 @@ type shareReads interface {
 
 // NewSnapshot returns an empty snapshot over the clock now.
 func NewSnapshot(now func() time.Time) *Snapshot {
-	return &Snapshot{mu: sync.Mutex{}, now: now, isOpen: false, catalogVersion: 0, catalogChanges: 0, chain: newEntry[[]byte](),
-		catalog: newEntry[[]*syncv1.CatalogEntry](), subscription: newEntry[syncprotocol.Subscription](), shares: newEntry[[]*syncv1.ShareSummary]()}
+	return &Snapshot{mu: sync.Mutex{}, now: now, isOpen: false, chain: newEntry[[]byte](), catalog: newEntry[[]*syncv1.CatalogEntry](),
+		subscription: newEntry[syncprotocol.Subscription](), shares: newEntry[[]*syncv1.ShareSummary]()}
 }
 
 // Serve keeps the reads of each API in the snapshot; a write of an API drops what it changes.
@@ -110,16 +106,7 @@ func (s *Snapshot) DropAccount() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.isOpen = false
-	s.catalogVersion = 0
-	s.catalogChanges++
 	s.dropAll()
-}
-
-// CountCatalogChanges returns how many changes of the catalog the snapshot counted.
-func (s *Snapshot) CountCatalogChanges() uint64 {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.catalogChanges
 }
 
 // ApplyAccount drops the answers the hint names a change of. A stream that opens sends the heads of the account first;
@@ -129,10 +116,6 @@ func (s *Snapshot) ApplyAccount(hint ports.AccountHint) {
 	defer s.mu.Unlock()
 	if hint.CatalogVersion > getCatalogVersion(s.catalog.value) {
 		s.markCatalogStale()
-	}
-	if hint.CatalogVersion > s.catalogVersion {
-		s.catalogVersion = hint.CatalogVersion
-		s.catalogChanges++
 	}
 	if hint.ChainLength > 0 {
 		drop(&s.chain)
@@ -168,7 +151,6 @@ func (s *Snapshot) dropChain() {
 func (s *Snapshot) dropCatalog() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.catalogChanges++
 	s.markCatalogStale()
 }
 

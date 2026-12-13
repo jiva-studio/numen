@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, shallowRef } from 'vue'
 import { createMockVaultsHost } from '@numen/plugin-sdk/testing'
-import type { StatusChange } from '../api/vaults'
+import type { StatusChange, Vault } from '../api/vaults'
+import { NO_TRANSFER } from '../../testing/vaultFixture'
 import { followCatalogChanges } from './catalogChanges'
 
 const answer = (catalogChanges: number): StatusChange => ({
@@ -14,6 +15,19 @@ const answer = (catalogChanges: number): StatusChange => ({
     catalogChanges,
   },
   vaults: [],
+})
+
+const createVault = (patch: Partial<Vault>): Vault => ({
+  id: 'v1',
+  name: 'Herbarium',
+  path: '/vaults/Herbarium',
+  state: 'notConnected',
+  lastSyncedAt: '',
+  conflictCount: 0,
+  remoteId: '',
+  ...NO_TRANSFER,
+  problem: '',
+  ...patch,
 })
 
 const setup = () => {
@@ -58,6 +72,19 @@ describe('the cloud vaults of the window on a change of the catalog', () => {
     await nextTick()
 
     expect(vaults.countCloudRefreshes()).toBe(1)
+  })
+
+  it('refresh the cloud vaults when this device starts or stops syncing a vault', async () => {
+    const { change, vaults } = setup()
+    change.value = answer(1)
+    await nextTick()
+
+    change.value = { ...answer(1), vaults: [createVault({ state: 'connected', remoteId: 'aa11' })] }
+    await nextTick()
+    change.value = { ...answer(1), vaults: [createVault({ state: 'notConnected', remoteId: '' })] }
+    await nextTick()
+
+    expect(vaults.countCloudRefreshes()).toBe(2)
   })
 
   it('are no longer followed once stopped', async () => {
