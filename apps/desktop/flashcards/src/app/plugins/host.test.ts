@@ -360,7 +360,7 @@ describe('the tab of the window', () => {
   })
 
   it("draws a view a plugin declares into the window's own element", () => {
-    const { host, mountView } = createShellHost()
+    const { host, views } = createShellHost()
     host
       .createContext(
         'md.numen.views.flashcards.studio',
@@ -375,12 +375,12 @@ describe('the tab of the window', () => {
       })
     const row = document.createElement('span')
 
-    const view = mountView(VAULT_SUMMARY, row, { vault: 'roots' })
+    const view = views.mountView(VAULT_SUMMARY, row, { vault: 'roots' })
     expect(row.textContent).toBe('roots')
 
     view.dispose()
     expect(row.textContent).toBe('')
-    expect(() => mountView('note-editor', row, {})).toThrowError(TARGET)
+    expect(() => views.mountView('note-editor', row, {})).toThrowError(TARGET)
   })
 })
 

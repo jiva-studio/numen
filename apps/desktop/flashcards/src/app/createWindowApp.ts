@@ -6,7 +6,7 @@ import { createRoot } from './createRoot'
 /** The application of the window; it records the errors nothing handles in the application log. */
 export function createWindowApp(transport: Transport, target: Window) {
   const app = createApp(createRoot(transport))
-  const logs = createLogs(transport)
-  recordUncaughtErrors(app, target, (record) => logs.writeLog(record))
+  const logClient = createLogs(transport)
+  recordUncaughtErrors(app, target, (record) => logClient.writeLog(record))
   return app
 }
