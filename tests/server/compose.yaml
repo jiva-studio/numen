@@ -107,6 +107,7 @@ services:
       NUMEN_SYNC_PAYMENT_ENVIRONMENT: sandbox
       NUMEN_SYNC_PAYMENT_API_KEY: pdl_sdbx_apikey_standin
       NUMEN_SYNC_PAYMENT_PORTAL_URL: https://sandbox-customer-portal.paddle.com/cpl_standin
+      NUMEN_SYNC_PAYMENT_CHECKOUT_URL: http://127.0.0.1:${NUMEN_SYNC_PORT_PAYMENT:-8788}/pay
       NUMEN_SYNC_PAYMENT_WEBHOOK_SECRET: pdl_ntfset_numen_dev_standin_secret
       NUMEN_SYNC_PAYMENT_PLANS_INTERVAL: 5s
       NUMEN_SYNC_LIMIT_SIGN_IN_SOURCE_PER_MINUTE: "100000"
