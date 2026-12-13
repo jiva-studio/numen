@@ -666,14 +666,14 @@ func TestLoop_WaitsForASignInWhenTheAdoptOfARevokedDeviceFails(t *testing.T) {
 	err := <-ended
 
 	if !errors.Is(err, context.Canceled) || !errors.As(err, new(session.DeviceRevokedError)) {
-		t.Errorf("Execute() = %v, want the error of its context joined with the refused adopt", err)
+		t.Errorf("Execute() = %v, want the error of its context joined with the error of the adopt", err)
 	}
 	if publish.calls != 1 || adopt.calls != 1 {
 		t.Errorf("publish ran %d times and adopt %d, want one round before the end of the context", publish.calls, adopt.calls)
 	}
 }
 
-func TestLoop_WaitsPastTheSignInTheAdoptMadeBeforeItWasRefused(t *testing.T) {
+func TestLoop_WaitsPastTheSignInTheAdoptMadeBeforeItFailedUnauthenticated(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -690,7 +690,7 @@ func TestLoop_WaitsPastTheSignInTheAdoptMadeBeforeItWasRefused(t *testing.T) {
 	select {
 	case count := <-signIns.watched:
 		if count != 1 {
-			t.Errorf("the loop waits past sign-in %d, want 1: the sign-in of the refused adopt brings no new session", count)
+			t.Errorf("the loop waits past sign-in %d, want 1: the sign-in of the failed adopt brings no new session", count)
 		}
 	case err := <-ended:
 		t.Fatalf("Execute() = %v before waiting for a sign-in", err)

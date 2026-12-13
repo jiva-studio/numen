@@ -535,14 +535,14 @@ func TestLoop_EndsWhileWaitingForASignInWhenItsContextEnds(t *testing.T) {
 	err := <-ended
 
 	if !errors.Is(err, context.Canceled) || !errors.As(err, new(session.DeviceRevokedError)) {
-		t.Errorf("Execute() = %v, want the error of its context joined with the refused round", err)
+		t.Errorf("Execute() = %v, want the error of its context joined with the error of the round", err)
 	}
 	if rot.calls != 1 {
 		t.Errorf("the rotation ran %d times, want 1: no round runs after the context ended", rot.calls)
 	}
 }
 
-func TestLoop_WaitsPastTheSignInsOnlyTheRefusedRoundMade(t *testing.T) {
+func TestLoop_WaitsPastTheSignInsOnlyTheFailedRoundMade(t *testing.T) {
 	t.Parallel()
 	revoked := session.DeviceRevokedError{Chain: []byte("chain")}
 	for _, tc := range []struct {
@@ -554,9 +554,9 @@ func TestLoop_WaitsPastTheSignInsOnlyTheRefusedRoundMade(t *testing.T) {
 	}{
 		{"a revoked device that signed in during the round", 0, true, revoked, 0},
 		{"a revoked device signed in before the round", 1, false, revoked, 1},
-		{"a refused session without a sign-in of the round", 0, false, session.ErrUnauthenticated, 0},
-		{"a refused session after the sign-in of the round", 0, true, session.ErrUnauthenticated, 1},
-		{"a refused session after a sign-in before the round", 2, true, session.ErrUnauthenticated, 3},
+		{"an unauthenticated round without a sign-in of its own", 0, false, session.ErrUnauthenticated, 0},
+		{"an unauthenticated round after a sign-in of its own", 0, true, session.ErrUnauthenticated, 1},
+		{"an unauthenticated round after sign-ins before it and of its own", 2, true, session.ErrUnauthenticated, 3},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
