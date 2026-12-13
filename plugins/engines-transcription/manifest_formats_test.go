@@ -40,7 +40,7 @@ func TestManifestActivatesOnTheTypesTheDecoderReads(t *testing.T) {
 			types = append(types, contentType)
 		}
 	}
-	if want := recording.ListContentTypes(); !slices.Equal(types, want) {
+	if want := listContentTypes(); !slices.Equal(types, want) {
 		t.Errorf("the activation events name the types %v, want %v", types, want)
 	}
 }
@@ -48,8 +48,8 @@ func TestManifestActivatesOnTheTypesTheDecoderReads(t *testing.T) {
 // Transcribe is offered on a file of exactly the types the decoder reads.
 func TestManifestOffersTranscribeOnTheTypesTheDecoderReads(t *testing.T) {
 	manifest := readFormatsManifest(t)
-	quoted := make([]string, 0, len(recording.ListContentTypes()))
-	for _, contentType := range recording.ListContentTypes() {
+	quoted := make([]string, 0, len(listContentTypes()))
+	for _, contentType := range listContentTypes() {
 		quoted = append(quoted, "'"+contentType+"'")
 	}
 	want := "target.contentType in [" + strings.Join(quoted, ", ") + "]"
@@ -71,4 +71,12 @@ func TestManifestDescriptionNamesTheFormatsTheDecoderReads(t *testing.T) {
 			t.Errorf("the description %q does not name %s", manifest.Description, format.Name)
 		}
 	}
+}
+
+func listContentTypes() []string {
+	var types []string
+	for _, format := range recording.ListFormats() {
+		types = append(types, format.ContentType)
+	}
+	return types
 }

@@ -25,16 +25,6 @@ func ListFormats() []Format {
 	}
 }
 
-// ListContentTypes returns the MIME types of the formats the decoder reads.
-func ListContentTypes() []string {
-	formats := ListFormats()
-	types := make([]string, 0, len(formats))
-	for _, format := range formats {
-		types = append(types, format.ContentType)
-	}
-	return types
-}
-
 // JoinFormatNames names the formats the decoder reads in one phrase: "WAV, MP3, FLAC or M4A".
 func JoinFormatNames() string {
 	formats := ListFormats()
