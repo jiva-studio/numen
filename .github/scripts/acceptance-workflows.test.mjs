@@ -31,6 +31,11 @@ test('acceptance groups and E2E use the same nightly build artifact', () => {
   assert.equal(jobs['acceptance-live'], undefined)
 })
 
+test('a push run hands the report a boolean publish input, since a push has no inputs', () => {
+  const { jobs } = readWorkflow('reports')
+  assert.equal(jobs.report.with.publish, '${{ inputs.publish == true }}')
+})
+
 test('nightly release requires success from offline acceptance, E2E, live and stand', () => {
   const { jobs, on } = readWorkflow('reports')
   const condition = readWorkflow('nightly').jobs.release.if

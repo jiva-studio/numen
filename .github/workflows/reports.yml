@@ -117,7 +117,7 @@ jobs:
     if: ${{ !cancelled() && !inputs.skip-report && (needs.acceptance.result != 'skipped' || needs.live-sync.result != 'skipped' || needs.stand.result != 'skipped') }}
     uses: ./.github/workflows/acceptance-report.yml
     with:
-      publish: ${{ inputs.publish }}
+      publish: ${{ inputs.publish == true }}
     permissions:
       contents: read
       actions: write
