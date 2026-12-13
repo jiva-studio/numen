@@ -50,7 +50,7 @@ export interface WindowTransports {
   readonly keepalive: Transport
 }
 
-/** The clients of the vault the window shows and of the vaults it can open. */
+/** The clients of the vault the window shows. */
 export const createVaultClients = (transport: Transport) => {
   const editor = createCallerTransport('editor', transport)
   return {
@@ -59,11 +59,15 @@ export const createVaultClients = (transport: Transport) => {
     notes: createNoteRpc(editor),
     texts: createTextRpc(editor),
     search: createSearchRpc(createCallerTransport('search', transport)),
-    vaultsService: createVaultsRpc(transport),
-    fileDialog: createFileDialogRpc(transport),
-    remoteVaults: createRemoteVaultRpc(transport),
   }
 }
+
+/** The clients of the vaults the window can open, and of the dialog that picks a file or a folder. */
+export const createVaultListClients = (transport: Transport) => ({
+  vaultsService: createVaultsRpc(transport),
+  fileDialog: createFileDialogRpc(transport),
+  remoteVaults: createRemoteVaultRpc(transport),
+})
 
 /** The clients of the workspace and of the window itself. */
 export const createWorkspaceClients = ({ transport, keepalive }: WindowTransports) => ({
@@ -105,6 +109,7 @@ export const createPluginHostClients = (transport: Transport) => {
 
 /** Every client of the window. */
 export type WindowClients = ReturnType<typeof createVaultClients> &
+  ReturnType<typeof createVaultListClients> &
   ReturnType<typeof createWorkspaceClients> &
   ReturnType<typeof createSettingsClients> &
   ReturnType<typeof createPluginHostClients>

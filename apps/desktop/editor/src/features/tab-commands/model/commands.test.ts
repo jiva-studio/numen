@@ -45,18 +45,22 @@ const setup = (
   const move = vi.fn()
   const set = createTabCommands({
     tabLinks,
-    getTabs: () => [
-      { id: 'reef', title: 'Reef' },
-      { id: 'plex', title: 'Plex' },
-      { id: 'chat', title: 'Chat' },
-    ],
-    getKind: (tab) =>
-      tab === 'chat' ? 'agent' : ['dock', 'quay', 'lost'].includes(tab) ? undefined : 'note',
-    isLinkable: (tab) => tab === 'reef' || tab === 'plex',
-    windowId: 'here',
-    isAsking: () => options.isAsking ?? false,
-    detach,
-    move,
+    tabs: {
+      getTabs: () => [
+        { id: 'reef', title: 'Reef' },
+        { id: 'plex', title: 'Plex' },
+        { id: 'chat', title: 'Chat' },
+      ],
+      getKind: (tab) =>
+        tab === 'chat' ? 'agent' : ['dock', 'quay', 'lost'].includes(tab) ? undefined : 'note',
+      isLinkable: (tab) => tab === 'reef' || tab === 'plex',
+    },
+    moves: {
+      windowId: 'here',
+      isTabAsking: () => options.isAsking ?? false,
+      detachTabInPlace: detach,
+      moveTab: move,
+    },
   })
   return { set, tabLinks, detach, move }
 }
@@ -195,11 +199,11 @@ describe('the commands of a tab', () => {
       },
     })
 
-    expect(deps.getTabs().map((one) => one.id)).toStrictEqual([noteId, chatId])
-    expect(deps.getKind(noteId)).toBe('note')
-    expect(deps.getKind('missing')).toBeUndefined()
-    expect(deps.isLinkable(noteId)).toBe(true)
-    expect(deps.isLinkable(chatId)).toBe(false)
-    expect(deps.isLinkable('missing')).toBe(false)
+    expect(deps.tabs.getTabs().map((one) => one.id)).toStrictEqual([noteId, chatId])
+    expect(deps.tabs.getKind(noteId)).toBe('note')
+    expect(deps.tabs.getKind('missing')).toBeUndefined()
+    expect(deps.tabs.isLinkable(noteId)).toBe(true)
+    expect(deps.tabs.isLinkable(chatId)).toBe(false)
+    expect(deps.tabs.isLinkable('missing')).toBe(false)
   })
 })
