@@ -49,6 +49,7 @@ type heardModel struct {
 	segments      []speech.Audio
 	words         map[int]string
 	opened        int
+	closeErr      error
 	segmentStarts []int
 	batchCounts   []int
 	isBroken      bool
@@ -115,7 +116,11 @@ func (r heardRecording) GetSegments(_ context.Context, from, count int) ([]speec
 	return out, nil
 }
 
-func (heardRecording) Close() error { return nil }
+func (r heardRecording) Close() error {
+	r.model.mu.Lock()
+	defer r.model.mu.Unlock()
+	return r.model.closeErr
+}
 
 func storesOf(store *hosttest.Store) func(domain.VaultID) Folder {
 	return func(id domain.VaultID) Folder { return store.With(id) }
@@ -282,6 +287,51 @@ func TestTranscribeResumesFromPartialTranscript(t *testing.T) {
 	}
 	if _, text := s.readLiveVersionAndText(t); text != "heard before\nsecond words\n" {
 		t.Errorf("the version reads %q", text)
+	}
+}
+
+func TestTranscribeReturnsTheErrorOfClosingTheRecording(t *testing.T) {
+	s := newScene(t)
+	errRelease := errors.New("the decoder cannot be released")
+	s.model.closeErr = errRelease
+
+	if err := transcribeNow(t.Context(), s.transcriber, s.vault.Vault().ID, lecture); !errors.Is(err, errRelease) {
+		t.Errorf("a recording that cannot be closed returned %v, want it to wrap %v", err, errRelease)
+	}
+}
+
+func TestTranscribeReportsLoadingAndAFailedModelWithoutCounts(t *testing.T) {
+	s := newScene(t)
+	queue := &faultyQueue{Queue: s.queue}
+	errMissing := errors.New("the model files are missing")
+	tr := NewTranscriber(Host{Runs: newRunSet(),
+		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
+		GetFolder: storesOf(s.store),
+		GetTexts:  textsOf(s.texts),
+		Queue:     queue,
+		Format:    transcriptjson.Codec{},
+	},
+		func(context.Context) (ports.Recognizer, error) { return nil, errMissing },
+		noReport,
+	)
+	t.Cleanup(tr.Close)
+
+	if err := transcribeNow(t.Context(), tr, s.vault.Vault().ID, lecture); !errors.Is(err, errMissing) {
+		t.Fatalf("a model that cannot be opened returned %v, want it to wrap %v", err, errMissing)
+	}
+
+	var titles []string
+	for _, task := range queue.tasks {
+		titles = append(titles, task.Title)
+		if task.CompletedCount != 0 || task.TotalCount != 0 {
+			t.Errorf("task %q counts %d of %d, want 0 of 0", task.Title, task.CompletedCount, task.TotalCount)
+		}
+	}
+	if !slices.Contains(titles, taskLoading) {
+		t.Errorf("the reported tasks are %q, want one of them %q", titles, taskLoading)
+	}
+	if last := queue.tasks[len(queue.tasks)-1]; !strings.Contains(last.FailureReason, errMissing.Error()) {
+		t.Errorf("the last task is %+v, want it to fail with %q", last, errMissing)
 	}
 }
 

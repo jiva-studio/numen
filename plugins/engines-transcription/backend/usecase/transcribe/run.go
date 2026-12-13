@@ -32,7 +32,6 @@ func (t *transcription) transcribe(ctx context.Context, vault domain.VaultID, pa
 	default:
 		t.reportTask(ctx, host.Task{
 			ID: getTaskID(vault, path), Title: taskTranscribing, Detail: path, FailureReason: err.Error(), IsUserStarted: true,
-			// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="indeterminate task progress uses zero counts"
 			CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings,
 		})
 	}
@@ -81,13 +80,10 @@ func (t *transcription) run(ctx context.Context, vault domain.VaultID, path stri
 	if err := t.takeTurn(ctx, j); err != nil {
 		return err
 	}
-	// gomutants:disable-next-line STATEMENT_REMOVE reason="releasing the queue turn in defer prevents deadlocking subsequent work"
 	defer func() { err = errors.Join(err, j.turn.Release()) }()
 
-	// gomutants:disable-next-line STATEMENT_REMOVE reason="progress notification before opening model"
 	t.reportTask(ctx, host.Task{
 		ID: getTaskID(vault, path), Title: taskLoading, Detail: path, IsUserStarted: true,
-		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="indeterminate task progress uses zero counts"
 		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "",
 	})
 	model, err := t.engines(ctx)
@@ -126,7 +122,6 @@ func (t *transcription) recognizeJob(ctx context.Context, j *job, model ports.Re
 	if err != nil {
 		return fmt.Errorf("%s cannot be opened: %w", j.path, err)
 	}
-	// gomutants:disable-next-line STATEMENT_REMOVE reason="closing recording in defer releases audio resources"
 	defer func() { err = errors.Join(err, recording.Close()) }()
 	return t.recognizeSegments(ctx, j, model, recording)
 }
@@ -163,10 +158,8 @@ func (t *transcription) takeTurn(ctx context.Context, j *job) error {
 }
 
 func (t *transcription) reportWaiting(ctx context.Context, j *job) {
-	// gomutants:disable-next-line STATEMENT_REMOVE reason="best-effort waiting task status notification"
 	t.reportTask(ctx, host.Task{
 		ID: getTaskID(j.vault, j.path), Title: taskWaiting, Detail: j.path, IsUserStarted: true,
-		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="indeterminate task progress uses zero counts"
 		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "",
 	})
 }
@@ -240,14 +233,12 @@ func (t *transcription) reportProgress(ctx context.Context, vault domain.VaultID
 
 func (t *transcription) reportTask(ctx context.Context, task host.Task) {
 	task.IsUserStarted = !t.tasks.IsBackground(task.ID)
-	// gomutants:disable-next-line CONDITIONALS_NEGATION,BRANCH_IF reason="best-effort stderr diagnostic log does not affect transcription control flow"
 	if err := t.queue.ReportTask(context.WithoutCancel(ctx), task); err != nil {
 		t.report("show the task "+task.ID, err)
 	}
 }
 
 func (t *transcription) finishTask(ctx context.Context, vault domain.VaultID, path string) {
-	// gomutants:disable-next-line CONDITIONALS_NEGATION,BRANCH_IF reason="best-effort stderr diagnostic log does not affect transcription control flow"
 	if err := t.queue.FinishTask(context.WithoutCancel(ctx), getTaskID(vault, path)); err != nil {
 		t.report("finish the task of "+path, err)
 	}

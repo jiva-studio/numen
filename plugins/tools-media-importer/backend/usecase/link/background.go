@@ -69,7 +69,6 @@ func (b *Background) reportError(what string, err error) {
 }
 
 func (b *Background) reportTask(ctx context.Context, task host.Task) {
-	// gomutants:disable-next-line CONDITIONALS_NEGATION,BRANCH_IF reason="stderr diagnostic log on queue failure has no observable effect"
 	if err := b.queue.ReportTask(ctx, task); err != nil {
 		b.reportError("show the task "+task.ID, err)
 	}
@@ -78,7 +77,6 @@ func (b *Background) reportTask(ctx context.Context, task host.Task) {
 func (b *Background) endTask(ctx context.Context, task host.Task, err error) {
 	ctx = context.WithoutCancel(ctx)
 	if err == nil || errors.Is(err, context.Canceled) {
-		// gomutants:disable-next-line CONDITIONALS_NEGATION,BRANCH_IF reason="stderr diagnostic log on queue failure has no observable effect"
 		if finishErr := b.queue.FinishTask(ctx, task.ID); finishErr != nil {
 			b.reportError("finish the task "+task.ID, finishErr)
 		}

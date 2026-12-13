@@ -113,7 +113,6 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 	go func() {
 		defer clearMark()
 		// Run reports a failure as the task's error.
-		// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="best-effort stderr diagnostic log does not affect transcription control flow"
 		if err := t.runTranscription(context.WithoutCancel(ctx), key, claimed, path, func(ctx context.Context) ([]byte, error) {
 			return t.files.ReadFile(ctx, claimed, path)
 		}); err != nil && !errors.Is(err, context.Canceled) {
@@ -139,7 +138,6 @@ func (t *Transcriber) runTranscription(ctx context.Context, key string, vault do
 func (t *transcription) reportStart(ctx context.Context, vault domain.VaultID, path string) error {
 	return t.queue.ReportTask(ctx, host.Task{
 		ID: getTaskID(vault, path), Title: taskTranscribing, Detail: path, IsUserStarted: !t.tasks.IsBackground(getTaskID(vault, path)),
-		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="indeterminate task progress uses zero counts"
 		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "",
 	})
 }
