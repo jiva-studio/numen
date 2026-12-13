@@ -1176,3 +1176,31 @@ test('an image of an absolute or missing reference definition stays as written',
   const readme = '![logo][logo] ![lost][nowhere]\n\n[logo]: https://numen.md/logo.png'
   assert.equal(resolveReadmeLinks(readme, TODOS), readme)
 })
+
+test('an unchanged external release keeps its known vulnerabilities when the source cannot be read again', async () => {
+  await withOutput(async (outDir) => {
+    const disclosed = {
+      id: 'GHSA-1111-2222-3333',
+      url: 'https://osv.dev/vulnerability/GHSA-1111-2222-3333',
+      summary: 'Prototype pollution',
+      ecosystem: 'npm',
+      name: 'aria-hidden',
+      version: '1.2.4',
+    }
+    const collect = (previousById, scanRelease) =>
+      collectExternal(SOURCE, {
+        github: createGitHub({ fetcher: createFetcher(createRelease(), []) }),
+        previousById,
+        knownSizes: new Map(),
+        getSize: async () => null,
+        outDir,
+        verifiers: { ...VERIFIERS, scanRelease },
+      })
+    const previous = { ...(await collect(new Map(), async () => null)), vulnerabilities: [disclosed] }
+
+    const entry = await collect(new Map([[SOURCE.id, previous]]), async () => null)
+
+    assert.deepEqual(entry.vulnerabilities, [disclosed])
+    assert.equal(entry.checks.find((one) => one.id === 'vulnerabilities').status, 'skipped')
+  })
+})
