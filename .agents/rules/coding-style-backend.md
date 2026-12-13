@@ -59,7 +59,7 @@ apps/desktop/         # the window's host: cmd/ and internal/
 
 - Every goroutine has an owner that knows when it ends, and selects on `ctx.Done()`. A goroutine that is started and never stopped is a leak.
 - Shared state guarded, with the guard covering every access rather than most.
-- No `time.Sleep` as synchronisation, in code or in a test.
+- No `time.Sleep` as synchronisation, in code or in a test (`test/no-sleep` checks the tests).
 - No blocking channel send without a buffer or a `select` default.
 - Everything concurrent is testable under `-race`. The race detector runs in CI only (`GO_RACE=1`); a local run goes without it.
 

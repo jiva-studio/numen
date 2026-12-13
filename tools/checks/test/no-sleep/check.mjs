@@ -1,83 +1,26 @@
 // Rejects a timed wait used as synchronisation in a test. A test waits on a signal (a channel, an event,
 // a condition it polls) or moves a fake clock; a fixed wait passes on a fast machine and fails on a slow one.
 //
-// Go (`_test.go`): `time.Sleep` and a bare `<-time.After(...)` statement, except inside the function given
-// to `synctest.Test` or `synctest.Run` of `testing/synctest`, where time is the bubble's fake clock.
-// `time.After` as the failure timeout of a `select` passes.
+// Go (`_test.go`): `main.go` reads the syntax tree and the types of each file; its package comment says what it rejects.
 // TypeScript and JavaScript tests, stories and end-to-end tests: `waitForTimeout` with a delay other than 0,
-// and a `setTimeout` with a delay other than 0 that settles the `new Promise` it is in. A file that calls
-// `vi.useFakeTimers()` runs its timers on a fake clock, and its `setTimeout` passes.
+// and a `setTimeout` with a delay other than 0 that settles the `new Promise` it is in. A timer passes where
+// fake timers are on: after a `vi.useFakeTimers()` statement of a block that holds it, or after a `beforeEach`
+// or `beforeAll` hook of such a block that calls it, with no `vi.useRealTimers()` statement between.
 //
 //   node tools/checks/test/no-sleep/check.mjs            every tracked test file
 //   node tools/checks/test/no-sleep/check.mjs a_test.go  the files named
 
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
-import { pathToFileURL } from 'node:url'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import ts from 'typescript'
 
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const MESSAGE = 'a timed wait synchronizes the test: wait on a signal or move a fake clock'
 const GO_TEST = /_test\.go$/
 const SCRIPT_TEST = /\.(test|spec|stories)\.(ts|tsx|mts|js|mjs)$/
 const E2E_SCRIPT = /^tests\/e2e\/[^/]+\/tests\/.*\.(ts|mts|js|mjs)$/
-
-const GO_TOKENS = /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|`[^`]*(?:`|$)|"(?:\\.|[^"\\\n])*(?:"|$)|'(?:\\.|[^'\\\n])*(?:'|$)/g
-
-/** Go source with comments and runes, and strings unless kept, blanked to spaces; the line breaks stay. */
-function blankGo(text, isStringKept) {
-  return text.replace(GO_TOKENS, (token) => {
-    const isString = token[0] === '`' || token[0] === '"'
-    return isString && isStringKept ? token : token.replace(/[^\n]/g, ' ')
-  })
-}
-
-/** The name a Go file gives the package at path, or null when it does not import it. */
-function getImportName(code, path) {
-  const header = code.split(/\n(?=func |type |var |const )/)[0]
-  const pattern = new RegExp(`(?:^|[\\s(])(?:([A-Za-z_]\\w*|\\.)\\s+)?"${path}"`, 'm')
-  const found = pattern.exec(header)
-  if (!found) return null
-  return found[1] === undefined || found[1] === 'import' ? path.split('/').at(-1) : found[1]
-}
-
-const getLine = (text, index) => text.slice(0, index).split('\n').length
-
-/** The spans of the calls of synctest.Test and synctest.Run, as [open, close] offsets of their parentheses. */
-function findBubbles(bare, synctestName) {
-  if (!synctestName) return []
-  const spans = []
-  const opening = new RegExp(`\\b${synctestName}\\s*\\.\\s*(Test|Run)\\s*\\(`, 'g')
-  for (const found of bare.matchAll(opening)) {
-    const open = found.index + found[0].length - 1
-    let depth = 0
-    for (let at = open; at < bare.length; at++) {
-      if (bare[at] === '(') depth++
-      else if (bare[at] === ')' && --depth === 0) {
-        spans.push([open, at])
-        break
-      }
-    }
-  }
-  return spans
-}
-
-/** The 1-based lines of the timed waits of a Go test file. */
-export function findGoSleeps(text) {
-  const code = blankGo(text, true)
-  const bare = blankGo(text, false)
-  const timeName = getImportName(code, 'time')
-  if (!timeName || timeName === '.' || timeName === '_') return []
-  const bubbles = findBubbles(bare, getImportName(code, 'testing/synctest'))
-  const isInBubble = (index) => bubbles.some(([open, close]) => index > open && index < close)
-  const lines = []
-  const sleep = new RegExp(`\\b${timeName}\\s*\\.\\s*Sleep\\s*\\(`, 'g')
-  const after = new RegExp(`(^|[{;])[ \\t]*<-\\s*${timeName}\\s*\\.\\s*After\\s*\\(`, 'gm')
-  for (const found of bare.matchAll(sleep)) if (!isInBubble(found.index)) lines.push(getLine(bare, found.index))
-  for (const found of bare.matchAll(after)) {
-    const index = found.index + found[1].length
-    if (!isInBubble(index)) lines.push(getLine(bare, index))
-  }
-  return lines.sort((one, other) => one - other)
-}
 
 const isZero = (node) => node !== undefined && ts.isNumericLiteral(node) && Number(node.text) === 0
 
@@ -90,15 +33,38 @@ const getCalledName = (call) => {
 
 const isFunction = (node) => ts.isArrowFunction(node) || ts.isFunctionExpression(node)
 
-/** Whether the file calls vi.useFakeTimers: its timers run on a fake clock where the tests of it ask for one. */
-function isOnFakeTimers(file) {
-  let isFake = false
-  const visit = (node) => {
-    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'useFakeTimers') isFake = true
-    ts.forEachChild(node, visit)
+const isMethodStatement = (statement, name) =>
+  ts.isExpressionStatement(statement) &&
+  ts.isCallExpression(statement.expression) &&
+  ts.isPropertyAccessExpression(statement.expression.expression) &&
+  statement.expression.expression.name.text === name
+
+/** Whether a statement turns fake timers on (true) or off (false) for the statements after it, or undefined. */
+function getTimerSwitch(statement) {
+  if (isMethodStatement(statement, 'useFakeTimers')) return true
+  if (isMethodStatement(statement, 'useRealTimers')) return false
+  const call = ts.isExpressionStatement(statement) ? statement.expression : undefined
+  if (!call || !ts.isCallExpression(call) || !ts.isIdentifier(call.expression)) return undefined
+  if (call.expression.text !== 'beforeEach' && call.expression.text !== 'beforeAll') return undefined
+  const hook = call.arguments[0]
+  if (!hook || !isFunction(hook) || !ts.isBlock(hook.body)) return undefined
+  let found
+  for (const one of hook.body.statements) found = getTimerSwitch(one) ?? found
+  return found
+}
+
+/** Whether fake timers are on at node: the nearest block holding it whose earlier statements switch them decides. */
+function isOnFakeTimers(node) {
+  for (let child = node, at = node.parent; at; child = at, at = at.parent) {
+    if (!ts.isBlock(at) && !ts.isSourceFile(at)) continue
+    let found
+    for (const statement of at.statements) {
+      if (statement === child) break
+      found = getTimerSwitch(statement) ?? found
+    }
+    if (found !== undefined) return found
   }
-  visit(file)
-  return isFake
+  return false
 }
 
 /** The names the file gives setTimeout: setTimeout itself and each const that holds it. */
@@ -139,10 +105,8 @@ const isNaming = (node, names) => {
 
 /** The 1-based lines of the timed waits of a TypeScript or JavaScript test file. */
 export function findScriptSleeps(text, name = 'test.ts') {
-  if (!/setTimeout|waitForTimeout/.test(text)) return []
   const kind = name.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
   const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, kind)
-  const isFake = isOnFakeTimers(file)
   const timers = getTimerNames(file)
   const lines = []
   const flag = (node) => lines.push(file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1)
@@ -150,7 +114,7 @@ export function findScriptSleeps(text, name = 'test.ts') {
     if (ts.isCallExpression(node)) {
       const called = getCalledName(node)
       if (called === 'waitForTimeout' && !isZero(node.arguments[0])) flag(node)
-      else if (!isFake && timers.has(called) && node.arguments.length > 1 && !isZero(node.arguments[1])) {
+      else if (timers.has(called) && node.arguments.length > 1 && !isZero(node.arguments[1]) && !isOnFakeTimers(node)) {
         const settlers = getSettlers(node)
         if (settlers.size > 0 && isNaming(node.arguments[0], settlers)) flag(node)
       }
@@ -168,16 +132,31 @@ function listFiles(args) {
     .filter((file) => GO_TEST.test(file) || SCRIPT_TEST.test(file) || E2E_SCRIPT.test(file))
 }
 
+/** Runs main.go over the Go files; its exit status is 0, 1 for findings, or 2 when a file is not read. */
+function checkGo(files) {
+  if (files.length === 0) return 0
+  const run = spawnSync('go', ['run', '.'], {
+    cwd: HERE,
+    env: { ...process.env, GOWORK: 'off' },
+    input: files.map((file) => path.resolve(file)).join('\n'),
+    encoding: 'utf8',
+    maxBuffer: 1 << 28,
+  })
+  process.stdout.write(run.stdout.replaceAll(`${process.cwd()}/`, ''))
+  process.stderr.write(run.stderr.replace(/^exit status \d+\n/m, ''))
+  return run.status ?? 2
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  let failures = 0
-  for (const file of listFiles(process.argv.slice(2))) {
-    if (!fs.existsSync(file)) continue
-    const text = fs.readFileSync(file, 'utf8')
-    const lines = GO_TEST.test(file) ? findGoSleeps(text) : findScriptSleeps(text, file)
-    for (const line of lines) {
-      console.log(`${file}:${line}: a timed wait synchronises the test: wait on a signal or move a fake clock`)
-      failures++
+  const files = listFiles(process.argv.slice(2)).filter((file) => fs.existsSync(file))
+  let isFailed = false
+  for (const file of files.filter((one) => !GO_TEST.test(one))) {
+    for (const line of findScriptSleeps(fs.readFileSync(file, 'utf8'), file)) {
+      console.log(`${file}:${line}: ${MESSAGE}`)
+      isFailed = true
     }
   }
-  process.exit(failures > 0 ? 1 : 0)
+  const goStatus = checkGo(files.filter((one) => GO_TEST.test(one)))
+  if (goStatus > 1) process.exit(goStatus)
+  process.exit(isFailed || goStatus === 1 ? 1 : 0)
 }
