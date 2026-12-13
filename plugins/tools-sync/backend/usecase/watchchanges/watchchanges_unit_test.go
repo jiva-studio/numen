@@ -934,8 +934,8 @@ func TestRunOnce_WakesEveryVaultAtOnceAtTheHeadsOfAStreamAfterOneThatSentThem(t 
 	heads := ports.HintEvent{Account: &ports.AccountHint{CatalogVersion: 4, ChainLength: 2}}
 	u.wakeFor(t.Context(), heads)
 
-	if openErr, _ := u.runOnce(t.Context()); openErr != nil {
-		t.Fatalf("runOnce() open = %v", openErr)
+	if openErr, closeErr := u.runOnce(t.Context()); openErr != nil || closeErr != nil {
+		t.Fatalf("runOnce() = (%v, %v), want an open and a close without an error", openErr, closeErr)
 	}
 	u.wakeFor(t.Context(), heads)
 

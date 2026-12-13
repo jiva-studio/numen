@@ -25,7 +25,7 @@ func TestASessionNeverPrintsItsToken(t *testing.T) {
 	}
 }
 
-func TestDeviceRevokedError_SaysTheDeviceWasRevokedAndNotTheServerAnswer(t *testing.T) {
+func TestDeviceRevokedError_NamesTheRevokedDeviceAndNotTheServerAnswer(t *testing.T) {
 	err := fmt.Errorf("sign in: %w", session.DeviceRevokedError{Chain: []byte("chain"), Cause: errors.New("permission denied")})
 
 	if got := err.Error(); got != "sign in: this device was revoked" {

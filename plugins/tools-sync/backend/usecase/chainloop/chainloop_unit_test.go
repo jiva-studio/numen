@@ -696,7 +696,9 @@ func TestLoop_WaitsPastTheSignInTheAdoptMadeBeforeItWasRefused(t *testing.T) {
 		t.Fatalf("Execute() = %v before waiting for a sign-in", err)
 	}
 	cancel()
-	<-ended
+	if err := <-ended; !errors.Is(err, context.Canceled) {
+		t.Errorf("Execute() = %v, want the error of its context", err)
+	}
 }
 
 func TestLoop_BacksOffFromTheFirstIntervalWhenAFailureFollowsAGoodRound(t *testing.T) {
@@ -740,7 +742,9 @@ func TestLoop_EndsTheWaitOfAFailedRoundAtAHint(t *testing.T) {
 			t.Errorf("publish ran %d times and adopt %d, want a second round of both at the hint", publish.calls, adopt.calls)
 		}
 		cancel()
-		<-ended
+		if err := <-ended; !errors.Is(err, context.Canceled) {
+			t.Errorf("Execute() = %v, want the error of its context", err)
+		}
 	})
 }
 
@@ -765,7 +769,9 @@ func TestLoop_KeepsTheWaitOfTheShortestRetryAfterAtAHint(t *testing.T) {
 			t.Errorf("publish ran %d times, want 1: a hint does not end the wait a rate-limited answer asked for", publish.calls)
 		}
 		cancel()
-		<-ended
+		if err := <-ended; !errors.Is(err, context.Canceled) {
+			t.Errorf("Execute() = %v, want the error of its context", err)
+		}
 	})
 }
 

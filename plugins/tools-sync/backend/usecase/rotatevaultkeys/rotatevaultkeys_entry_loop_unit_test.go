@@ -582,7 +582,9 @@ func TestLoop_WaitsPastTheSignInsOnlyTheRefusedRoundMade(t *testing.T) {
 				t.Fatalf("Execute() = %v before waiting for a sign-in", err)
 			}
 			cancel()
-			<-ended
+			if err := <-ended; !errors.Is(err, context.Canceled) {
+				t.Errorf("Execute() = %v, want the error of its context", err)
+			}
 		})
 	}
 }
