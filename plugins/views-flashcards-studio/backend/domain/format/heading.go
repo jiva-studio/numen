@@ -67,7 +67,7 @@ func GetHeadingText(value string) string {
 		}
 		runes++
 	}
-	// gomutants:disable-next-line CONDITIONALS_BOUNDARY,BRANCH_IF reason="Fast-path return when no runes were truncated; span[1] <= len(line) and line is already TrimSpace'd."
+	// gomutants:disable-next-line BRANCH_IF reason="Fast-path return when no runes were truncated; span[1] <= len(line) and line is already TrimSpace'd."
 	if trimmed == len(line) {
 		return line
 	}
@@ -152,7 +152,6 @@ func findLinks(line string) [][]int {
 
 func collapseToLine(name string) string {
 	line := markdown.Normalize(name)
-	// gomutants:disable-next-line CONDITIONALS_BOUNDARY,INTEGER_INCREMENT reason="When pos == 0, line[:0] is empty and TrimSpace on the rest is only affected if newline is at index 0."
 	if pos := strings.IndexByte(line, '\n'); pos >= 0 {
 		line = line[:pos]
 	}

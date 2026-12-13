@@ -78,7 +78,6 @@ func parseHeading(line []byte, first, last int) (level int, name string, ok bool
 	cleaned := bytes.TrimSpace(rest)
 	// front of it, and a name ending in one keeps it.
 	if closed := bytes.TrimRight(cleaned, "#"); len(closed) != len(cleaned) {
-		// gomutants:disable-next-line INTEGER_DECREMENT reason="Slice length is never negative."
 		if t := bytes.TrimRight(closed, " \t"); len(closed) == 0 || len(t) != len(closed) {
 			cleaned = t
 		}

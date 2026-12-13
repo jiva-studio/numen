@@ -227,7 +227,7 @@ func readCardModelLink(body []byte, from, to int) (target string, leadFrom int) 
 }
 
 func isParagraphEnd(body []byte, pos, to int) bool {
-	// gomutants:disable-next-line CONDITIONALS_BOUNDARY,BRANCH_IF,RETURN_FALSE reason="When pos >= to, body[pos:to] is empty and trims to empty string, returning true below."
+	// gomutants:disable-next-line CONDITIONALS_BOUNDARY,BRANCH_IF reason="When pos >= to, body[pos:to] is empty and trims to empty string, returning true below."
 	if pos >= to {
 		return true
 	}
