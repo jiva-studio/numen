@@ -37,10 +37,17 @@ export function getCheckoutPagePath(transactionId: string): string {
   return `${CHECKOUT_PAGE}?${new URLSearchParams({ [TRANSACTION_PARAM]: transactionId }).toString()}`
 }
 
-/** Returns the checkout page with the query of a payment link, or undefined when the query has no `_ptxn`. */
-export function getPaymentLinkPath(search: string): string | undefined {
-  const params = new URLSearchParams(search)
-  return params.get(PAYMENT_LINK_PARAM)?.startsWith('txn_') ? `${CHECKOUT_PAGE}?${params.toString()}` : undefined
+/**
+ * Replaces an address that carries a payment link with the checkout page of the same query, and hides the page so that
+ * none of it paints. The Sync page runs the source of this function inline in its head, so it reads nothing outside it.
+ */
+export function forwardPaymentLink(
+  location: Pick<Location, 'search' | 'replace'>,
+  root: Pick<HTMLElement, 'hidden'>,
+): void {
+  if (!new URLSearchParams(location.search).get('_ptxn')?.startsWith('txn_')) return
+  root.hidden = true
+  location.replace(`/sync/checkout${location.search}`)
 }
 
 /** Returns where the transaction of a checkout page address comes from. */

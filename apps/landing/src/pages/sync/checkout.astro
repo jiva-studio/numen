@@ -5,12 +5,14 @@
  */
 import Page from '../../layouts/Page.astro'
 import { getProduct } from '../../components/page/products'
+import { PADDLE_JS } from '../../scripts/paddle'
 
 const product = getProduct('sync')
 ---
 
 <Page title="Checkout — Numen Sync" description="Pay for a Numen Sync subscription.">
   <meta slot="head" name="robots" content="noindex" />
+  <link slot="head" rel="preload" as="script" href={PADDLE_JS} />
   <script is:inline>
     const scheme = matchMedia('(prefers-color-scheme: dark)')
     const applyScheme = () => document.documentElement.setAttribute('data-theme', scheme.matches ? 'dark' : 'light')

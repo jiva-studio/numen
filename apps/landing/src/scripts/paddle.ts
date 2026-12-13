@@ -3,7 +3,7 @@
  * also opens the checkout of a `_ptxn` transaction in the address with the same settings, which is how a purchase
  * started in the app reaches its checkout.
  */
-const PADDLE_JS = 'https://cdn.paddle.com/paddle/v2/paddle.js'
+export const PADDLE_JS = 'https://cdn.paddle.com/paddle/v2/paddle.js'
 
 export const CHECKOUT_FRAME = 'checkout-frame'
 
