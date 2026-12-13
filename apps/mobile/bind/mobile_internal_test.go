@@ -1153,16 +1153,16 @@ func TestStop_CancelsConnectionCallStreamWithoutTimingOut(t *testing.T) {
 func TestStreamThatArrivesAfterStopIsCanceledAtOnce(t *testing.T) {
 	streams := &streamCanceler{}
 	streams.cancelAll()
-	var seen error
+	var streamErr error
 	handler := withStreamCancel(streams, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		seen = r.Context().Err()
+		streamErr = r.Context().Err()
 	}))
 
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, numenv1connect.VaultServiceWatchVaultChangesProcedure, http.NoBody)
 	handler.ServeHTTP(httptest.NewRecorder(), request)
 
-	if !errors.Is(seen, context.Canceled) {
-		t.Errorf("context of a stream that arrived after Stop = %v, want %v", seen, context.Canceled)
+	if !errors.Is(streamErr, context.Canceled) {
+		t.Errorf("context of a stream that arrived after Stop = %v, want %v", streamErr, context.Canceled)
 	}
 }
 
