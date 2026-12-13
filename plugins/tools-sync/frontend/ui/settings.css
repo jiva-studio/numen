@@ -126,6 +126,21 @@
   white-space: nowrap;
 }
 
+.vault-row__line--facts {
+  --vault-row-separator: calc(2 * var(--vault-row-piece-gap) + 0.5ch);
+
+  column-gap: 0;
+  margin-inline-start: calc(-1 * var(--vault-row-separator));
+  clip-path: inset(0 0 0 var(--vault-row-separator));
+}
+
+.vault-row__line--facts .vault-row__piece::before {
+  content: '·' / '';
+  display: inline-block;
+  inline-size: var(--vault-row-separator);
+  text-align: center;
+}
+
 .vault-row__actions {
   display: flex;
   align-items: center;
