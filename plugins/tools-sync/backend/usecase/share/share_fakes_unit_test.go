@@ -280,13 +280,17 @@ func (s *stubShareOwner) moveHead(entry *domainshare.LogEntry) {
 }
 
 type stubOwnedShares struct {
-	rows   []domainshare.OwnedShare
-	reads  int
-	writes int
+	rows    []domainshare.OwnedShare
+	reads   int
+	writes  int
+	readErr error
 }
 
 func (s *stubOwnedShares) ReadOwnedShares(context.Context) ([]domainshare.OwnedShare, error) {
 	s.reads++
+	if s.readErr != nil {
+		return nil, s.readErr
+	}
 	return slices.Clone(s.rows), nil
 }
 

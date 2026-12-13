@@ -1,11 +1,13 @@
 package providerwire
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/fileprovider"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/vaultprovider"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
@@ -71,5 +73,36 @@ func TestGetListFailure_ReturnsNoneForACloudOutOfReach(t *testing.T) {
 	t.Parallel()
 	if err := GetListFailure(server.NewAPIError(server.CodeUnavailable, "The sync server cannot be reached.")); err != nil {
 		t.Fatalf("GetListFailure = %v, want none", err)
+	}
+}
+
+func TestNewDropError_ReturnsNoneForADropThatSucceeded(t *testing.T) {
+	t.Parallel()
+	describe := func(context.Context, string, error) (server.ErrorCode, string) {
+		return server.CodeInternal, "The drop failed."
+	}
+
+	if err := NewDropError(t.Context(), nil, describe); err != nil {
+		t.Errorf("NewDropError(nil) = %v, want none", err)
+	}
+}
+
+func TestNewDropError_ReturnsTheCodeFailedOnlyForAFailedPrecondition(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		code     server.ErrorCode
+		isFailed bool
+	}{
+		{server.CodeFailedPrecondition, true},
+		{server.CodeInternal, false},
+	} {
+		describe := func(context.Context, string, error) (server.ErrorCode, string) { return tc.code, "The drop failed." }
+
+		err := NewDropError(t.Context(), errors.New("drop"), describe)
+
+		drop, isDrop := errors.AsType[*fileprovider.DropError](err)
+		if isFailed := isDrop && drop.Code == fileprovider.CodeFailed; isFailed != tc.isFailed {
+			t.Errorf("NewDropError(%s) = %v, code failed = %v, want %v", tc.code, err, isFailed, tc.isFailed)
+		}
 	}
 }
