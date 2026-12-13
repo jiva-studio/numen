@@ -290,8 +290,6 @@ func (b *Source) reportReadError(err error) {
 	}
 }
 
-// forgetReadError drops the error of the last read, which the configuration just given to the plugin may no
-// longer hold, and passes the handler nil, so that no error stays reported while the next read runs.
 func (b *Source) forgetReadError() {
 	b.readsMu.Lock()
 	defer b.readsMu.Unlock()
