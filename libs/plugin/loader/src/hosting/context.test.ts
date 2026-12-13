@@ -26,7 +26,7 @@ describe('PluginContext', () => {
     }
 
     const host: PluginContextHost = createTestContextHost({
-      ui: { openExternal: vi.fn(async (_url: string) => undefined) },
+      window: { openExternal: vi.fn(async (_url: string) => undefined) },
       registration: {
         registerReader: vi.fn((_id, _reg) => {
           calls.registerReader++
@@ -365,8 +365,8 @@ describe('PluginContext', () => {
       value: null,
     })
     expect((await ctx.plugin.identity.openExternal('file:///etc/passwd')).ok).toBe(false)
-    expect(host.ui.openExternal).toHaveBeenCalledTimes(1)
-    expect(host.ui.openExternal).toHaveBeenCalledWith('https://numen.md/')
+    expect(host.ui.window.openExternal).toHaveBeenCalledTimes(1)
+    expect(host.ui.window.openExternal).toHaveBeenCalledWith('https://numen.md/')
   })
 
   it('delegates license access and enforces declared license ids when contributes.licenses is present', () => {
@@ -477,8 +477,8 @@ describe('host service bridges', () => {
       fillHostDeps({ window: { target: 'desktop.editor' } }),
       { slots, manifests, readSlotEntries: () => slotState.entries as never },
     )
-    expect(uiNoCommands.forPlugin.getNotices('p').show('info')).toBeUndefined()
-    expect(uiNoCommands.forPlugin.getNotices('p').setTasks([])).toBeUndefined()
+    expect(uiNoCommands.window.getNotices('p').show('info')).toBeUndefined()
+    expect(uiNoCommands.window.getNotices('p').setTasks([])).toBeUndefined()
     expect(uiNoCommands.commandAccess.isListed('md.tree:open')).toBe(false)
 
     slotState.entries = [

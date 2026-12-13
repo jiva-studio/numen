@@ -1,7 +1,7 @@
 /**
  * Plugin host managing dynamic registration of readers, tab kinds, and commands.
  */
-import type { SettingsViewRegistration, VaultChangeEvent } from '@numen/plugin-sdk'
+import type { SettingsViewRegistration } from '@numen/plugin-sdk'
 import type { Manifest } from '@numen/core-client'
 import { formatCommandId } from '../commandId'
 import { createDropRegistry } from '../drops'
@@ -238,8 +238,6 @@ function createLifecycleApi({
       disposeAllEntries(entries)
       keybindings.unregisterAllKeybindings()
     },
-    getSetting: contextHost.settings.getSetting,
-    watchSetting: contextHost.settings.watchSetting,
   }
 }
 
@@ -301,8 +299,5 @@ export function createPluginHost(windowDeps: PluginHostDeps): PluginHost {
     slots,
     slotViews,
     contextHost,
-    /** A change to the vault, delivered to every plugin that subscribed to vault changes. */
-    notifyVaultChange: (event: VaultChangeEvent): void =>
-      notifyListeners(registry.listeners.vault, event, deps),
   }
 }

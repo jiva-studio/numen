@@ -50,18 +50,11 @@ export function createUiServiceBridge(
   { slots, manifests, readSlotEntries }: UiServiceParts,
 ): ContextUiHost {
   return {
-    app: window.app,
-    target: window.target,
-    openExternal: window.openExternal,
-    getWorkspace: window.getWorkspace,
-    getCommands: window.getCommands,
+    window,
     commandAccess: {
       isListed: (command) => isListedIn(readSlotEntries() ?? [], command),
       getPermission: (command) => findCommandPermission(commands, manifests, command),
     },
-    getWindow: window.getWindow,
-    forPlugin: { getVaultFlags: window.getVaultFlags, getNotices: window.getNotices },
-    prompts: { getPicker: window.getPicker, getDialogs: window.getDialogs },
     getSlots: () => slots,
   }
 }

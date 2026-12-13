@@ -92,8 +92,13 @@ export function createPluginSupport(deps: PluginSupportDeps) {
     vault: { ...NO_VAULT, ...parts.vault },
     work: { ...NO_WORK, ...parts.work },
   })
+  const { settings } = pluginHost.contextHost
   const pluginLoader = createPluginLoader({
-    host: pluginHost.lifecycle,
+    host: {
+      ...pluginHost.lifecycle,
+      getSetting: settings.getSetting,
+      watchSetting: settings.watchSetting,
+    },
     status,
     styles: pluginHost.slotViews.styles,
     onError: deps.reports.reportLoadError,

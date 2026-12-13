@@ -3,6 +3,7 @@ import { createApp, defineComponent, h, nextTick, type PropType } from 'vue'
 import { mount } from '@vue/test-utils'
 import type { TabKindRegistration } from '@numen/plugin-sdk'
 import { createMockManifest } from '@numen/core-client/testing'
+import { APP_COMMAND_OWNER } from '../commandId'
 import { createPluginStyles } from '../styles'
 import {
   createDeclaredTabKind,
@@ -309,7 +310,7 @@ describe('the services a plugin context is given', () => {
       throw new Error('no')
     })
 
-    host.notifyVaultChange({ paths: ['A.md'] })
+    host.contextHost.events.emitVaultChange(APP_COMMAND_OWNER, { paths: ['A.md'] })
     await new Promise((isDone) => setTimeout(isDone, 0))
 
     expect(received).toStrictEqual([{ paths: ['A.md'] }])

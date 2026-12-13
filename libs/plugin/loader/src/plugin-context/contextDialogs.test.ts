@@ -26,7 +26,7 @@ const createParts = (pluginId: string, dialogs: DialogHost) =>
   createPluginParts(
     pluginId,
     createTestContextHost({
-      ui: { prompts: { getPicker: () => undefined, getDialogs: () => dialogs } },
+      window: { getPicker: () => undefined, getDialogs: () => dialogs },
     }),
     { id: pluginId, name: 'Sample', version: '1.0.0', permissions: [] },
   )

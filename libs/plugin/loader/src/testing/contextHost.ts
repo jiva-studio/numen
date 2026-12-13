@@ -13,7 +13,8 @@ export interface ContextHostParts {
   readonly events?: Partial<PluginContextHost['events']>
   readonly tabs?: Partial<PluginContextHost['tabs']>
   readonly vault?: Partial<PluginContextHost['vault']>
-  readonly ui?: Partial<PluginContextHost['ui']>
+  readonly ui?: Partial<Omit<PluginContextHost['ui'], 'window'>>
+  readonly window?: Partial<PluginContextHost['ui']['window']>
   readonly work?: Partial<PluginContextHost['work']>
 }
 
@@ -61,16 +62,20 @@ const IDLE: PluginContextHost = {
     getSearch: () => undefined,
   },
   ui: {
-    app: { name: 'numen', version: '2026.10.1', build: 884, platform: 'linux' },
-    target: 'desktop.editor',
-    openExternal: () => Promise.resolve(),
-    getWorkspace: () => undefined,
-    getCommands: () => undefined,
+    window: {
+      app: { name: 'numen', version: '2026.10.1', build: 884, platform: 'linux' },
+      target: 'desktop.editor',
+      openExternal: () => Promise.resolve(),
+      getWorkspace: () => undefined,
+      getCommands: () => undefined,
+      getWindow: () => undefined,
+      getVaultFlags: () => undefined,
+      getNotices: () => createMockNoticeHost(),
+      getPicker: () => undefined,
+      getDialogs: () => undefined,
+    },
     commandAccess: { isListed: () => false },
-    getWindow: () => undefined,
-    forPlugin: { getVaultFlags: () => undefined, getNotices: () => createMockNoticeHost() },
     getSlots: () => createMockSlotHost(),
-    prompts: { getPicker: () => undefined, getDialogs: () => undefined },
   },
   work: {
     getTasks: () => undefined,
@@ -91,7 +96,7 @@ export function createTestContextHost(parts: ContextHostParts = {}): PluginConte
     events: { ...IDLE.events, ...parts.events },
     tabs: { ...IDLE.tabs, ...parts.tabs },
     vault: { ...IDLE.vault, ...parts.vault },
-    ui: { ...IDLE.ui, ...parts.ui },
+    ui: { ...IDLE.ui, ...parts.ui, window: { ...IDLE.ui.window, ...parts.window } },
     work: { ...IDLE.work, ...parts.work },
   }
 }
