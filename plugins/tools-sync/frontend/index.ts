@@ -23,9 +23,11 @@ import {
   finishSync,
   followCatalogChanges,
   GetVaultDialog,
+  getSyncChoice,
+  SEND_AS_NEW,
   startSync,
   statusClient,
-  SyncChoiceDialog,
+  USE_CLOUD_COPY,
   vaultsClient,
   type StatusStore,
 } from './vaults'
@@ -193,9 +195,14 @@ const registerSync = (
   refreshStatus: () => void,
 ): (() => Promise<void>) => {
   const show = (failure: unknown): void => host.ui.notices.show(getFailureText(failure), 'error')
-  const choose = (vaultId: string, name: string, remoteId: string): void => {
-    const dialogs = host.ui.dialogs
-    if (dialogs === undefined) return
+  const choose = async (
+    vaultId: string,
+    name: string,
+    remoteId: string,
+    sizeBytes: number,
+  ): Promise<void> => {
+    const { dialogs, picker } = host.ui
+    if (dialogs === undefined || picker === undefined) return
     const connect = (id: string): void => {
       finishSync(vaultsClient, vaultId, id)
         .then(() => {
@@ -204,23 +211,10 @@ const registerSync = (
         })
         .catch(show)
     }
-    const dialog = dialogs.open({
-      component: SyncChoiceDialog,
-      props: {
-        name,
-        onUse: () => {
-          dialog.close()
-          connectCloudCopy(dialogs, { vaultId, name, remoteId }, () => connect(remoteId)).catch(
-            show,
-          )
-        },
-        onSend: () => {
-          dialog.close()
-          connect('')
-        },
-        onCancel: () => dialog.close(),
-      },
-    })
+    const answer = await picker.selectOption(getSyncChoice(name, sizeBytes))
+    if (answer === USE_CLOUD_COPY) {
+      await connectCloudCopy(dialogs, { vaultId, name, remoteId }, () => connect(remoteId))
+    } else if (answer === SEND_AS_NEW) connect('')
   }
   const sync = async (): Promise<void> => {
     const vaultId = getCurrentVault(host)
@@ -233,9 +227,10 @@ const registerSync = (
         })
         .catch(() => undefined)
       const outcome = await startSync(vaultsClient, vaultId)
-      if (outcome.kind === 'choose') choose(vaultId, outcome.name, outcome.remoteId)
-      else host.ui.notices.show(getOutcomeText(outcome.kind))
       refreshStatus()
+      if (outcome.kind === 'choose') {
+        await choose(vaultId, outcome.name, outcome.remoteId, outcome.sizeBytes)
+      } else host.ui.notices.show(getOutcomeText(outcome.kind))
     } catch (failure) {
       show(failure)
     }

@@ -1,9 +1,20 @@
+import type { SelectOptionOptions } from '@numen/plugin-sdk'
 import type { VaultsClient } from '../api/vaults'
+import { formatCloudSize } from '../lib/cloudSize'
+import { WORDS as words } from '../../words'
+
+export const USE_CLOUD_COPY = 'use'
+export const SEND_AS_NEW = 'send'
 
 type SyncOutcome =
   | { readonly kind: 'synced' }
   | { readonly kind: 'already' }
-  | { readonly kind: 'choose'; readonly remoteId: string; readonly name: string }
+  | {
+      readonly kind: 'choose'
+      readonly remoteId: string
+      readonly name: string
+      readonly sizeBytes: number
+    }
 
 type SyncClient = Pick<VaultsClient, 'listVaults' | 'listRemoteVaults' | 'connectVault'>
 
@@ -18,7 +29,12 @@ export async function startSync(client: SyncClient, vaultId: string): Promise<Sy
     (one) => !one.isConnected && one.name === vault?.name,
   )
   if (sameName !== undefined) {
-    return { kind: 'choose', remoteId: sameName.remoteId, name: sameName.name }
+    return {
+      kind: 'choose',
+      remoteId: sameName.remoteId,
+      name: sameName.name,
+      sizeBytes: sameName.sizeBytes,
+    }
   }
   await client.connectVault({ vaultId, mode: 'new' })
   return { kind: 'synced' }
@@ -34,3 +50,16 @@ export async function finishSync(
     remoteId === '' ? { vaultId, mode: 'new' } : { vaultId, mode: 'existing', remoteId },
   )
 }
+
+/** The question of "Sync this vault" when the cloud holds a vault of the same name. */
+export const getSyncChoice = (name: string, sizeBytes: number): SelectOptionOptions => ({
+  title: words.syncVaultTitle(name),
+  options: [
+    {
+      value: USE_CLOUD_COPY,
+      title: words.useCloudCopyOf(formatCloudSize(sizeBytes)),
+      icon: 'cloud-download',
+    },
+    { value: SEND_AS_NEW, title: words.sendAsNew, icon: 'cloud-upload' },
+  ],
+})

@@ -3,12 +3,12 @@ import type { MockVaultsHost } from '@numen/plugin-sdk/testing'
 import {
   createMockDialogHost,
   createMockHostServices,
+  createMockPickerHost,
   createMockPluginContext,
 } from '@numen/plugin-sdk/testing'
 import { activate, SYNC_COMMAND } from './index'
 import { ConfirmDialog } from '@numen/ui'
 import { flushPromises } from '@vue/test-utils'
-import SyncChoiceDialog from './vaults/ui/SyncChoiceDialog.vue'
 import { WORDS } from './words'
 
 interface Server {
@@ -53,14 +53,16 @@ const run = async (server: Server) => {
   calls.length = 0
   stubServer(server)
   const dialogs = createMockDialogHost()
-  const host = createMockHostServices({ dialogs })
+  const picker = createMockPickerHost()
+  const host = createMockHostServices({ dialogs, picker })
   const current = { id: 'v1', name: 'Work' }
   ;(host.vault.vaults as MockVaultsHost).setState({ vaults: [current], current })
   const context = createMockPluginContext({ pluginId: 'md.numen.tools.sync' })
   activate(context, host)
   const command = context.getRegisteredCommands().find((one) => one.id === SYNC_COMMAND)
-  await command?.handler({ path: '' } as never)
-  return { context, dialogs }
+  const running = command?.handler({ path: '' } as never)
+  await flushPromises()
+  return { context, dialogs, picker, running }
 }
 
 afterEach(() => {
@@ -84,13 +86,36 @@ describe('the command "Sync this vault"', () => {
   })
 
   it('asks which copy to use when the identity holds a vault of the same name', async () => {
-    const { context, dialogs } = await run({
+    const { context, picker, running } = await run({
+      cloud: [{ remoteId: 'aa11', name: 'Work', isConnected: false, sizeBytes: 2048 }],
+      state: 'notConnected',
+    })
+
+    expect(picker.getQuestion()).toStrictEqual({
+      title: 'Sync “Work”',
+      options: [
+        { value: 'use', title: 'Use the cloud copy (2 KB)', icon: 'cloud-download' },
+        { value: 'send', title: 'Send as a new vault', icon: 'cloud-upload' },
+      ],
+    })
+    expect(calls.some((one) => one.startsWith('ConnectVault'))).toBe(false)
+    picker.dismiss()
+    await running
+    expect(calls.some((one) => one.startsWith('ConnectVault'))).toBe(false)
+    context.dispose()
+  })
+
+  it('sends the vault as a new vault when the person chooses so', async () => {
+    const { context, picker, running } = await run({
       cloud: [{ remoteId: 'aa11', name: 'Work', isConnected: false, sizeBytes: 0 }],
       state: 'notConnected',
     })
 
-    expect(dialogs.getOpened().at(0)?.component).toBe(SyncChoiceDialog)
-    expect(calls.some((one) => one.startsWith('ConnectVault'))).toBe(false)
+    picker.answer('send')
+    await running
+    await flushPromises()
+
+    expect(calls).toContain('ConnectVault {"vaultId":"v1","mode":"new"}')
     context.dispose()
   })
 })
@@ -100,8 +125,7 @@ describe('the cloud copy chosen in "Sync this vault"', () => {
 
   const useCloudCopy = async (differCount: number) => {
     const opened = await run({ cloud: [WORK], state: 'notConnected', differCount })
-    const choice = opened.dialogs.getOpened().at(0)?.props as { onUse: () => void }
-    choice.onUse()
+    opened.picker.answer('use')
     await flushPromises()
     return opened
   }
@@ -113,7 +137,10 @@ describe('the cloud copy chosen in "Sync this vault"', () => {
 
     const question = dialogs.getOpened().at(-1)
     expect(question?.component).toBe(ConfirmDialog)
-    expect(question?.props).toMatchObject({ text: WORDS.notesDiffer(2) })
+    expect(question?.props).toMatchObject({
+      text: WORDS.notesDiffer(2),
+      confirmText: 'Use the cloud copy',
+    })
     expect(isConnected()).toBe(false)
 
     ;(question?.props as { onConfirm: () => void }).onConfirm()

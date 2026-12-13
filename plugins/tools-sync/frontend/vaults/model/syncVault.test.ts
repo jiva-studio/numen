@@ -49,6 +49,7 @@ describe('syncVault', () => {
       kind: 'choose',
       remoteId: 'r-match',
       name: 'Notes',
+      sizeBytes: 10,
     })
     expect(client.connectVault).not.toHaveBeenCalled()
   })

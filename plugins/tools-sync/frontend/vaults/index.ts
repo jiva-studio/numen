@@ -4,9 +4,14 @@ export { createStatusStore, type StatusStore } from './model/statusStore'
 export { createSyncState } from './model/sync'
 export { createSyncedFlags } from './model/syncedFlags'
 export { followCatalogChanges } from './model/catalogChanges'
-export { finishSync, startSync } from './model/syncVault'
+export {
+  finishSync,
+  getSyncChoice,
+  SEND_AS_NEW,
+  startSync,
+  USE_CLOUD_COPY,
+} from './model/syncVault'
 export { default as EndSyncDialog } from './ui/EndSyncDialog.vue'
 export { default as GetVaultDialog } from './ui/GetVaultDialog.vue'
-export { default as SyncChoiceDialog } from './ui/SyncChoiceDialog.vue'
 export { default as VaultsView } from './ui/VaultsView.vue'
 export { createSyncView } from './ui/syncStatusView'
