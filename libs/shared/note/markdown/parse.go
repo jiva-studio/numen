@@ -98,7 +98,6 @@ func splitFrontmatter(raw []byte) (frontmatter, body []byte, ok bool) {
 	rest := bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))
 
 	before, after0, ok := bytes.Cut(rest, []byte{'\n'})
-	// gomutants:disable-next-line CONDITIONALS_BOUNDARY,INTEGER_INCREMENT reason="at idx 0 rest[:0] is empty and fails isFrontmatterDelimiter on the next line"
 	if !ok {
 		return nil, rest, false
 	}
@@ -171,7 +170,6 @@ func parseHeading(text string) (level int, heading string, ok bool) {
 		return 0, "", false
 	}
 	rest := text[n:]
-	// gomutants:disable-next-line INTEGER_INCREMENT reason="a 1-byte rest starting with space or tab trims to empty content on the next line"
 	if len(rest) == 0 || (rest[0] != ' ' && rest[0] != '\t') {
 		return 0, "", false
 	}

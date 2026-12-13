@@ -140,7 +140,6 @@ func BuildCardModelBody(preamble string, templates []CardTemplate, tail string) 
 	}
 
 	body := scratch.doc.Body()
-	// gomutants:disable-next-line INTEGER_DECREMENT reason="Slice length is never negative."
 	if len(templates) == 0 {
 		return body, nil
 	}

@@ -22,7 +22,6 @@ func renderEntry(l domain.Link, indent, eol string) ([]byte, error) {
 	enc := yaml.NewEncoder(&out)
 	// gomutants:disable-next-line STATEMENT_REMOVE,INTEGER_DECREMENT reason="a top-level sequence of one mapping aligns its keys after the sequence dash regardless of SetIndent"
 	enc.SetIndent(2)
-	// gomutants:disable-next-line BRANCH_IF reason="encoding a linkEntry slice to bytes.Buffer cannot fail"
 	if err := enc.Encode([]linkEntry{{
 		To:     l.Target.GetWritten(),
 		Role:   string(l.Role),
@@ -100,7 +99,7 @@ func hasOnlyOwnedKeys(item *yaml.Node) bool {
 }
 
 func keepLinkNotation(was, to string) string {
-	// gomutants:disable-next-line EXPRESSION_REMOVE,INVERT_LOGICAL,INTEGER_DECREMENT reason="any string with both [[ prefix and ]] suffix has length at least 4"
+	// gomutants:disable-next-line EXPRESSION_REMOVE,INTEGER_DECREMENT reason="any string with both [[ prefix and ]] suffix has length at least 4"
 	if !strings.HasPrefix(was, "[[") || !strings.HasSuffix(was, "]]") || len(was) < 4 {
 		return to
 	}

@@ -208,7 +208,6 @@ func (y *yamlBlock) findSpan(node *yaml.Node, key string) (start, end int, found
 	}
 
 	last := max(
-		// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="assigning keyLine when last equals keyLine leaves last unchanged"
 		y.endLine(lines, node.Content[keyIdx+1], node.Content[keyIdx].Column), keyLine)
 	// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="clamping last when equal to the bound leaves last unchanged"
 	if keyIdx+2 < len(node.Content) && last > node.Content[keyIdx+2].Line-1 {

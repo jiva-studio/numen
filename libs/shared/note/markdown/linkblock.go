@@ -85,7 +85,6 @@ func (lb *LinkBlock) readBlockEntries(items *yaml.Node, end int) ([]entry, strin
 			linked = findLine(lines, end) - 1
 		}
 		last := min(
-			// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="clamping last when equal to linked leaves last unchanged"
 			lb.front.endLine(lines, item, items.Column), linked)
 		last = max(last, itemLine)
 		entries = append(entries, entry{

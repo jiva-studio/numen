@@ -200,15 +200,13 @@ func (u Read) readNote(
 	switch {
 	case target:
 		if ref.Kind != domain.KindNote {
-			// gomutants:disable-next-line RETURN_ZERO reason="emptyNote returns the zero value of domain.Note."
 			return noteRead{note: newEmptyNote(), stat: ref, outcome: edit.NotANote}, nil
 		}
 		if ref.Size > maxSize {
-			// gomutants:disable-next-line RETURN_ZERO reason="emptyNote returns the zero value of domain.Note."
 			return noteRead{note: newEmptyNote(), stat: ref, outcome: edit.TooLarge}, nil
 		}
 	case errors.Is(err, ports.ErrNotANote):
-		// gomutants:disable-next-line RETURN_ZERO,INTEGER_DECREMENT,INTEGER_INCREMENT reason="emptyNote returns the zero value of domain.Note and NotANote callers ignore FileStat Size."
+		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="NotANote callers ignore FileStat Size."
 		return noteRead{note: newEmptyNote(), stat: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}}, outcome: edit.NotANote}, nil
 	case !errors.Is(err, ports.ErrNotExist):
 		return noteRead{note: domain.Note{}, stat: domain.FileStat{}, outcome: ""}, fmt.Errorf("look at %s: %w", path, err)
@@ -217,10 +215,9 @@ func (u Read) readNote(
 	raw, err := reader.Read(ctx, path)
 	switch {
 	case errors.Is(err, ports.ErrNotExist):
-		// gomutants:disable-next-line RETURN_ZERO reason="emptyNote returns the zero value of domain.Note."
 		return noteRead{note: newEmptyNote(), stat: ref, outcome: edit.Missing}, nil
 	case !target && err == nil:
-		// gomutants:disable-next-line RETURN_ZERO,INTEGER_DECREMENT,INTEGER_INCREMENT reason="emptyNote returns the zero value of domain.Note and NotANote callers ignore FileStat Size."
+		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="NotANote callers ignore FileStat Size."
 		return noteRead{note: newEmptyNote(), stat: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}}, outcome: edit.NotANote}, nil
 	case err != nil:
 		return noteRead{note: domain.Note{}, stat: domain.FileStat{}, outcome: ""}, fmt.Errorf("read %s: %w", path, err)
@@ -234,11 +231,9 @@ func parseNoteBytes(ref domain.FileStat, raw []byte, path string) (noteRead, err
 	// ill-formed UTF-8 sequence with U+FFFD, and the next save would write those
 	// characters over the original bytes.
 	if !utf8.Valid(raw) {
-		// gomutants:disable-next-line RETURN_ZERO reason="emptyNote returns the zero value of domain.Note."
 		return noteRead{note: newEmptyNote(), stat: ref, outcome: edit.NotText}, nil
 	}
 	if _, err := markdown.Open(raw); errors.Is(err, markdown.ErrUnreadable) {
-		// gomutants:disable-next-line RETURN_ZERO reason="emptyNote returns the zero value of domain.Note."
 		return noteRead{note: newEmptyNote(), stat: ref, outcome: edit.Unreadable}, nil
 		// gomutants:disable-next-line BRANCH_IF reason="markdown.Open returns only nil or markdown.ErrUnreadable."
 	} else if err != nil {

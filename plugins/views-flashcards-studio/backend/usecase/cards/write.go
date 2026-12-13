@@ -105,7 +105,7 @@ func (u Write) WriteCardModel(
 	e, getReleaseError := newEdit(u.readers, u.writers, u.index, u.now, u.entropy)
 	e.FileStat, e.Bound = stat, edit.MaxBytes
 	written, err := e.Apply(ctx, v, path, func(doc *markdown.Document) error {
-		// gomutants:disable-next-line BRANCH_IF,RETURN_ERROR_NIL reason="SetBody on an already opened document with non-frontmatter body always succeeds."
+		// gomutants:disable-next-line BRANCH_IF reason="SetBody on an already opened document with non-frontmatter body always succeeds."
 		if err := doc.SetBody(body); err != nil {
 			return err
 		}

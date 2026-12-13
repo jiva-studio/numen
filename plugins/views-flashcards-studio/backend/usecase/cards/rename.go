@@ -266,7 +266,7 @@ func (d deckWriter) rename(ctx context.Context, path string, in Rename) (int, er
 		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="Caller ignores card count when rename returns an error."
 		return 0, err
 	}
-	// gomutants:disable-next-line BRANCH_IF reason="DeckFile.Whole does not fail on a deck that already passed OpenDeck and RenameField."
+	// gomutants:disable-next-line BRANCH_IF reason="DeckFile.AssignCardIDs fails only when SetBody fails, and SetBody on a deck that already passed OpenDeck and RenameField does not fail."
 	if _, err := f.AssignCardIDs(delta, d.createCardID); err != nil {
 		return 0, err
 	}
