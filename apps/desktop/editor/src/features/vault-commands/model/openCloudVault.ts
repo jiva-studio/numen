@@ -23,10 +23,10 @@ const askPlace = async (vault: CloudVault, first: string, deps: CloudOpenDeps): 
   let path = first
   for (;;) {
     const answer = await deps.ask.selectOption({
-      title: VAULT_WORDS.cloudWhere(vault.name),
+      title: VAULT_WORDS.cloudGet(vault.name),
       options: [
-        { value: USE_FOLDER, title: VAULT_WORDS.useFolder(path) },
-        { value: CHOOSE_FOLDER, title: VAULT_WORDS.chooseFolder },
+        { value: USE_FOLDER, title: VAULT_WORDS.useFolder(path), icon: 'folder-check' },
+        { value: CHOOSE_FOLDER, title: VAULT_WORDS.chooseFolder, icon: 'folder-search' },
       ],
     })
     if (answer === undefined) return ''

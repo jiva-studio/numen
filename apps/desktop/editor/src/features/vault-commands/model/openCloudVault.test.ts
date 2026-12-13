@@ -42,7 +42,8 @@ describe('getting a cloud vault', () => {
     await openCloudVault(HARE, deps)
 
     expect(asked).toHaveLength(1)
-    expect(asked[0]!.title).toBe('Where to put “Hare Krishna”')
+    expect(asked[0]!.title).toBe('Get “Hare Krishna”')
+    expect(asked[0]!.options.map((one) => one.icon)).toStrictEqual(['folder-check', 'folder-search'])
     expect(asked[0]!.options.map((one) => one.title)).toStrictEqual([
       'Use /docs/Hare Krishna 2',
       'Choose another folder...',

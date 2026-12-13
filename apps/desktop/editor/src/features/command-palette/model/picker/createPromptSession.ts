@@ -11,11 +11,12 @@ interface PromptView {
   readonly step: string
   readonly typed: string
   readonly placeholder: string
-  readonly heading: string
+  readonly crumb: string
   readonly groups: readonly PaletteGroup[]
   readonly enterText: (text: string) => void
   readonly answer: (id: string) => void
   readonly submit: () => void
+  readonly findIcon: (id: string) => string
 }
 
 export interface PromptSession {
@@ -98,7 +99,7 @@ export function createPromptSession(): PromptSession {
       typed: typed.value,
       placeholder:
         current.kind === 'selectOption' ? PALETTE_WORDS.typeItems : current.options.title,
-      heading: current.options.title,
+      crumb: current.options.title,
       groups: current.kind === 'promptText' ? [] : [getOptionGroup(current.options)],
       enterText,
       answer: (id) => {
@@ -107,6 +108,10 @@ export function createPromptSession(): PromptSession {
       submit: () => {
         if (current.kind === 'promptText') reply(typed.value.trim())
       },
+      findIcon: (id) =>
+        current.kind === 'selectOption'
+          ? (current.options.options.find((one) => one.value === id)?.icon ?? '')
+          : '',
     }
   })
 

@@ -26,7 +26,7 @@ export const VAULT_WORDS = {
   folder: WORDS.folder,
   undeleted: WORDS.undeleted,
   vaultErrors: VAULT_ERRORS,
-  cloudWhere: (name: string): string => `Where to put “${name}”`,
+  cloudGet: (name: string): string => `Get “${name}”`,
   useFolder: (path: string): string => `Use ${path}`,
   chooseFolder: 'Choose another folder...',
   cloudFailed: 'The vault could not be downloaded',
