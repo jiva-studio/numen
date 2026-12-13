@@ -26,9 +26,9 @@ export function createPlexNodeActions(options: {
       return
     }
     const path = map.getNodePath(from)
-    const role = findRole(deps.creatable, relation)
+    const role = findRole(deps.relations.roles, relation)
     if (!path || !role) return
-    const made = await deps.editor.createRelated({ from: path, role })
+    const made = await deps.relations.createRelated({ from: path, role })
     if (!made.ok) return deps.window.showMessage(getRelationErrorWords(made.error))
     await view.go(path)
   }
@@ -36,16 +36,16 @@ export function createPlexNodeActions(options: {
   const joinNodes = async (from: string, to: string, relation: PlexRelation) => {
     const one = map.getNodePath(from)
     const other = map.getNodePath(to)
-    const role = findRole(deps.creatable, relation)
+    const role = findRole(deps.relations.roles, relation)
     if (!one || !other || !role) return
-    const joined = await deps.editor.join(one, other, { role })
+    const joined = await deps.relations.join(one, other, { role })
     if (!joined.ok) return deps.window.showMessage(getRelationErrorWords(joined.error))
     await view.go(deps.look.activateLinked.value ? other : one)
   }
 
   const dropNodes = async (nodes: readonly string[], relation: PlexRelation) => {
     const here = view.here.value
-    const role = findRole(deps.creatable, relation)
+    const role = findRole(deps.relations.roles, relation)
     if (!here || !role) return
 
     const notJoined: string[] = []
@@ -53,7 +53,7 @@ export function createPlexNodeActions(options: {
 
     for (const path of nodes) {
       if (path === here) continue
-      if ((await deps.editor.join(here, path, { role })).ok) hasJoinedAny = true
+      if ((await deps.relations.join(here, path, { role })).ok) hasJoinedAny = true
       else notJoined.push(getName(path))
     }
 

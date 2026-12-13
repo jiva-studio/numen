@@ -4,7 +4,6 @@ import type {
   CommandTarget,
   SlotItem,
   Disposable,
-  NoteConnectionRole,
   VaultRelations,
 } from '@numen/plugin-sdk'
 import type { PlexDestination } from '../lib/plexGraph'
@@ -17,6 +16,9 @@ export type PlexEditor = Pick<
   VaultRelations,
   'createRelated' | 'join' | 'getNoteConnection' | 'saveNoteConnection' | 'deleteNoteConnection'
 >
+
+/** What a plex requests of the relationships between notes, and the roles a new one may take. */
+export type PlexRelations = PlexEditor & Pick<VaultRelations, 'roles'>
 
 export interface OpenNoteOptions {
   title?: string
@@ -59,8 +61,7 @@ export interface PlexMenuDeps {
 /** Dependencies for plex tab state. */
 export interface PlexTabDeps {
   readonly tabId: string
-  readonly editor: PlexEditor
-  readonly creatable: readonly NoteConnectionRole[]
+  readonly relations: PlexRelations
   readonly window: PlexWindowDeps
   readonly menu: PlexMenuDeps
   readonly watchWidgets?: (
