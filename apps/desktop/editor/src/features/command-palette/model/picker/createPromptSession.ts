@@ -30,6 +30,11 @@ type Question =
   | { readonly kind: 'promptText'; readonly options: PromptTextOptions }
   | { readonly kind: 'selectOption'; readonly options: SelectOptionOptions }
 
+const findOptionIcon = (current: Question, id: string): string =>
+  current.kind === 'selectOption'
+    ? (current.options.options.find((one) => one.value === id)?.icon ?? '')
+    : ''
+
 export function createPromptSession(): PromptSession {
   const question = shallowRef<Question | undefined>(undefined)
   const typed = shallowRef('')
@@ -108,10 +113,7 @@ export function createPromptSession(): PromptSession {
       submit: () => {
         if (current.kind === 'promptText') reply(typed.value.trim())
       },
-      findIcon: (id) =>
-        current.kind === 'selectOption'
-          ? (current.options.options.find((one) => one.value === id)?.icon ?? '')
-          : '',
+      findIcon: (id) => findOptionIcon(current, id),
     }
   })
 
