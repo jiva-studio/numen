@@ -37,7 +37,6 @@ const readPlugins = () =>
 const plugins = readPlugins()
 const hasSettings = ({ document }) => (document.settings ?? []).length > 0
 const withSettings = plugins.filter((one) => hasSettings(one) && isManifestPublic(one.document))
-const hidden = plugins.filter((one) => hasSettings(one) && !isManifestPublic(one.document))
 
 /** The lines under the first heading that names `name`, down to the next heading of its level or above. */
 const getSection = (page, name) => {
@@ -110,12 +109,13 @@ test('the reference describes a plugin setting in the full words of its manifest
   }
 })
 
-test('the reference has no section for a plugin whose manifest is not public', () => {
-  const page = readFileSync(REFERENCE, 'utf8')
-  assert.ok(hidden.length > 0)
-  for (const { document } of hidden) {
-    assert.equal(getSection(page, document.id), null, `${document.id} is in the reference`)
-  }
+test('the check fails while the reference has a section for a plugin whose manifest is not public', () => {
+  const { file } = withSettings[0]
+  withChangedFile(
+    file,
+    (text) => `${JSON.stringify({ ...JSON.parse(text), isPublic: false }, null, 2)}\n`,
+    () => assert.notEqual(runCheck().status, 0),
+  )
 })
 
 test('the check passes while the reference equals the declarations', () => {
