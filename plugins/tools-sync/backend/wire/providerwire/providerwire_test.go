@@ -100,6 +100,9 @@ func TestNewDropError_ReturnsTheCodeFailedOnlyForAFailedPrecondition(t *testing.
 
 		err := NewDropError(t.Context(), errors.New("drop"), describe)
 
+		if err == nil {
+			t.Fatalf("NewDropError(%s) = nil, want the error of the drop", tc.code)
+		}
 		drop, isDrop := errors.AsType[*fileprovider.DropError](err)
 		if isFailed := isDrop && drop.Code == fileprovider.CodeFailed; isFailed != tc.isFailed {
 			t.Errorf("NewDropError(%s) = %v, code failed = %v, want %v", tc.code, err, isFailed, tc.isFailed)
