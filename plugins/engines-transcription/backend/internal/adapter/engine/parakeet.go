@@ -123,20 +123,19 @@ func Open(ctx context.Context, runtime Runtime, cfg settings.Config, fetch Fetch
 		workers:   cfg.Workers,
 		mu:        sync.Mutex{},
 	}
-	threads, providers := getSessionThreads(cfg), getSessionProviders(cfg)
+	threads := getSessionThreads(cfg)
 	for _, one := range []struct {
-		dst      **ort.Session
-		path     string
-		kind     string
-		threads  int
-		provider onnx.Provider
+		dst     **ort.Session
+		path    string
+		kind    string
+		threads int
 	}{
-		{&out.encoder, found.encoder, "encoder", threads.encoder, providers.encoder},
-		{&out.decoder, found.decoder, "decoder", threads.decoder, providers.decoder},
-		{&out.joiner, found.joiner, "joiner", threads.joiner, providers.joiner},
-		{&out.segmenter, found.segmenter, "segmenter", threads.segmenter, providers.segmenter},
+		{&out.encoder, found.encoder, "encoder", threads.encoder},
+		{&out.decoder, found.decoder, "decoder", threads.decoder},
+		{&out.joiner, found.joiner, "joiner", threads.joiner},
+		{&out.segmenter, found.segmenter, "segmenter", threads.segmenter},
 	} {
-		session, actual, err := openSession(runtime.library, engine, one.path, one.threads, one.provider)
+		session, actual, err := openSession(runtime.library, engine, one.path, one.threads, cfg.Provider)
 		if err != nil {
 			return nil, errors.Join(fmt.Errorf("the %s %s: %w", one.kind, one.path, err), out.Close())
 		}
@@ -147,21 +146,37 @@ func Open(ctx context.Context, runtime Runtime, cfg settings.Config, fetch Fetch
 	return out, nil
 }
 
-func openSession(library *onnx.Library, engine *ort.Engine, path string, threads int, provider onnx.Provider) (*ort.Session, onnx.Provider, error) {
+func openSession(library *onnx.Library, engine *ort.Engine, path string, threads int, provider string) (*ort.Session, onnx.Provider, error) {
 	cacheRoot := getCacheRoot()
-	options, actual, err := library.NewSessionOptions(engine, onnx.SessionSettings{
-		Provider:     provider,
-		Threads:      threads,
-		ComputeUnits: onnx.ComputeUnitsDefault,
-		CacheRoot:    cacheRoot,
-		ModelPath:    path,
+	return openOnProvider(onnx.GetSessionProvider(provider), func(provider onnx.Provider) (*ort.Session, onnx.Provider, error) {
+		options, actual, err := library.NewSessionOptions(engine, onnx.SessionSettings{
+			Provider:     provider,
+			Threads:      threads,
+			ComputeUnits: onnx.ComputeUnitsDefault,
+			CacheRoot:    cacheRoot,
+			ModelPath:    path,
+		})
+		if err != nil {
+			return nil, provider, err
+		}
+		defer options.Destroy()
+		session, err := onnx.NewSession(engine, cacheRoot, path, options)
+		return session, actual, err
 	})
-	if err != nil {
-		return nil, "", err
+}
+
+// openOnProvider opens a model on the provider asked for and, when that provider cannot build it
+// (Core ML fails to compile the int8 Parakeet encoder), on the CPU.
+func openOnProvider[S any](provider onnx.Provider, open func(onnx.Provider) (S, onnx.Provider, error)) (S, onnx.Provider, error) {
+	session, actual, err := open(provider)
+	if err == nil || actual == onnx.ProviderCPU {
+		return session, actual, err
 	}
-	defer options.Destroy()
-	session, err := onnx.NewSession(engine, cacheRoot, path, options)
-	return session, actual, err
+	session, actual, cpuErr := open(onnx.ProviderCPU)
+	if cpuErr != nil {
+		return session, actual, errors.Join(err, cpuErr)
+	}
+	return session, actual, nil
 }
 
 // Close releases the models this transcriber loaded. The runtime they ran on
