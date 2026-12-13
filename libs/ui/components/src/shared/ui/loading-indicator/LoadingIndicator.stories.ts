@@ -2,7 +2,7 @@
  * The indicator a pane displays while its content is loading.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, within } from 'storybook/test'
+import { expect, waitFor, within } from 'storybook/test'
 import LoadingIndicator from './LoadingIndicator.vue'
 
 const meta = {
@@ -59,8 +59,7 @@ export const EmptyWithinItsDelay: Story = {
 
     await expect(pane.querySelector('.spinner')).toBeNull()
     await expect(pane).toHaveTextContent('')
-    await new Promise((resolve) => setTimeout(resolve, 400))
-    await expect(pane.querySelector('.spinner')).not.toBeNull()
+    await waitFor(() => expect(pane.querySelector('.spinner')).not.toBeNull())
     await expect(pane).toHaveTextContent('Loading…')
   },
 }

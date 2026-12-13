@@ -125,11 +125,12 @@ test.describe('The note tabs of the window after a restart', () => {
         route.fulfill({ contentType: 'application/connect+json', body: flushFrames() }),
       )
       const reported = page.waitForRequest('**/numen.v1.WindowService/ReportPendingWork')
+      // The window writes its tabs in the background after the store closed its notes.
+      const written = page.waitForResponse('**/numen.v1.WorkspaceService/WriteOpenTabs')
       await page.reload()
       await reported
       await expect(getNoteTab(page, path)).toBeVisible()
-      // The window writes its tabs in the background after the store closed its notes.
-      await new Promise((resolve) => setTimeout(resolve, 1_000))
+      await written
       await page.unroute(WATCH_QUIT)
       await expectSavedPaths(page, [path])
       await page.reload()
@@ -152,11 +153,16 @@ test.describe('The note tabs of the window after a restart', () => {
       await openNote(page, path)
       await expectSavedPaths(page, [path])
 
+      let register = (): void => undefined
+      const registered = new Promise<void>((isDone) => (register = isDone))
       await page.route(NOTES_PLUGIN_MANIFEST, async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, 4_000))
+        await registered
         await route.continue()
       })
+      const opened = page.waitForResponse('**/numen.v1.WorkspaceService/ReadOpenTabs')
       await page.reload()
+      await opened
+      register()
 
       await expectRestored(page, [{ path, text: 'Text of the late note.' }])
       await expectSavedPaths(page, [path])

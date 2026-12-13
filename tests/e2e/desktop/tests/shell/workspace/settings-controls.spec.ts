@@ -1,18 +1,41 @@
-import { test, expect, type Locator, type Page } from '../../support/test.js'
+import {
+  test,
+  expect,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+} from '../../support/test.js'
 import { openWorkspace, runCommand } from '../../support/workspace.js'
 import { readOwner, writeSetting } from '../../support/vault.js'
 
 /** `--numen-surface` in the Dracula theme of the preset themes plugin. */
 const DRACULA_SURFACE = '#21222c'
 
-/** How often the value of a control is read, and for how long after a change. */
+/** How often the value of a control is read after a change. */
 const STEP_MS = 50
-const WATCH_MS = 3_000
+
+const DRACULA_THEME = 'plugin:md.numen.themes.presets/dracula'
 
 const getThemeStyle = (page: Page): Promise<string> =>
   page.evaluate(
     () => document.head.querySelector('style[data-appearance="theme"]')?.textContent ?? '',
   )
+
+/**
+ * A change the application makes reaches the window after every change before it, so once the
+ * window shows a later change, the change under watch has come back to it too.
+ */
+const settleWithMode = (page: Page, request: APIRequestContext) => async (): Promise<void> => {
+  await writeSetting(request, ['app', 'appearance', 'mode'], 'light')
+  await expect
+    .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme))
+    .toBe('light')
+}
+
+const settleWithTheme = (page: Page, request: APIRequestContext) => async (): Promise<void> => {
+  await writeSetting(request, ['app', 'appearance', 'theme'], DRACULA_THEME)
+  await expect.poll(() => getThemeStyle(page)).toContain(DRACULA_SURFACE)
+}
 
 const openSettingsPage = async (page: Page, name: 'System' | 'Appearance'): Promise<Locator> => {
   await runCommand(page, 'Open settings', /^Open settings$/)
@@ -28,6 +51,7 @@ const watchControl = async (
   page: Page,
   control: Control,
   change: () => Promise<void>,
+  settle: () => Promise<void>,
 ): Promise<{ readonly before: string; readonly samples: readonly string[] }> => {
   const sampler = await page.evaluateHandle(
     ({ target, step }) => {
@@ -65,7 +89,7 @@ const watchControl = async (
     { target: control, step: STEP_MS },
   )
   await change()
-  await page.evaluate((ms) => new Promise((resolve) => setTimeout(resolve, ms)), WATCH_MS)
+  await settle()
   const samples = await sampler.evaluate((one) => one.stop())
   return { before: samples[0] ?? '', samples }
 }
@@ -81,14 +105,19 @@ test.describe('A control of the pages System and Appearance after a change', () 
     await writeSetting(request, ['app', 'performance', 'profile'], 'balanced')
   })
 
-  test('never returns to the old theme and paints its style', async ({ page }) => {
+  test('never returns to the old theme and paints its style', async ({ page, request }) => {
     await openWorkspace(page)
     const settings = await openSettingsPage(page, 'Appearance')
 
-    const { before, samples } = await watchControl(page, { list: 'appearance.theme' }, async () => {
-      await settings.getByRole('button', { name: 'Theme', exact: true }).click()
-      await page.getByRole('menuitemradio', { name: /^Dracula/ }).click()
-    })
+    const { before, samples } = await watchControl(
+      page,
+      { list: 'appearance.theme' },
+      async () => {
+        await settings.getByRole('button', { name: 'Theme', exact: true }).click()
+        await page.getByRole('menuitemradio', { name: /^Dracula/ }).click()
+      },
+      settleWithMode(page, request),
+    )
 
     const runs = getRuns(samples)
     expect(runs.length).toBeGreaterThan(1)
@@ -96,14 +125,19 @@ test.describe('A control of the pages System and Appearance after a change', () 
     await expect.poll(() => getThemeStyle(page)).toContain(DRACULA_SURFACE)
   })
 
-  test('shows light or dark as chosen and never the old mode again', async ({ page }) => {
+  test('shows light or dark as chosen and never the old mode again', async ({ page, request }) => {
     await openWorkspace(page)
     const settings = await openSettingsPage(page, 'Appearance')
 
-    const { before, samples } = await watchControl(page, { list: 'appearance.mode' }, async () => {
-      await settings.getByRole('button', { name: 'Light or dark', exact: true }).click()
-      await page.getByRole('menuitemradio', { name: /^Dark/ }).click()
-    })
+    const { before, samples } = await watchControl(
+      page,
+      { list: 'appearance.mode' },
+      async () => {
+        await settings.getByRole('button', { name: 'Light or dark', exact: true }).click()
+        await page.getByRole('menuitemradio', { name: /^Dark/ }).click()
+      },
+      settleWithTheme(page, request),
+    )
 
     const runs = getRuns(samples)
     expect(runs).toHaveLength(2)
@@ -111,7 +145,10 @@ test.describe('A control of the pages System and Appearance after a change', () 
     expect(runs[1]).toContain('Dark')
   })
 
-  test('shows the performance profile as chosen and never the old one again', async ({ page }) => {
+  test('shows the performance profile as chosen and never the old one again', async ({
+    page,
+    request,
+  }) => {
     await openWorkspace(page)
     const settings = await openSettingsPage(page, 'System')
 
@@ -122,6 +159,7 @@ test.describe('A control of the pages System and Appearance after a change', () 
         await settings.getByRole('button', { name: 'Performance profile', exact: true }).click()
         await page.getByRole('menuitemradio', { name: /^Eco/ }).click()
       },
+      settleWithMode(page, request),
     )
 
     const runs = getRuns(samples)
@@ -142,13 +180,18 @@ test.describe('A control of the pages System and Appearance after a change', () 
     const startX = (box?.x ?? 0) + (box?.width ?? 0) / 2
     const y = (box?.y ?? 0) + (box?.height ?? 0) / 2
 
-    const { samples } = await watchControl(page, { slider: 'Interface size' }, async () => {
-      await page.mouse.move(startX, y)
-      await page.mouse.down()
-      await page.mouse.move(startX + 60, y, { steps: 12 })
-      await page.mouse.move(startX + 120, y, { steps: 12 })
-      await page.mouse.up()
-    })
+    const { samples } = await watchControl(
+      page,
+      { slider: 'Interface size' },
+      async () => {
+        await page.mouse.move(startX, y)
+        await page.mouse.down()
+        await page.mouse.move(startX + 60, y, { steps: 12 })
+        await page.mouse.move(startX + 120, y, { steps: 12 })
+        await page.mouse.up()
+      },
+      settleWithMode(page, request),
+    )
 
     const values = getRuns(samples).map(Number)
     expect(values.length).toBeGreaterThan(1)

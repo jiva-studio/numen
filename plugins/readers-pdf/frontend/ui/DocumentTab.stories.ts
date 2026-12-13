@@ -28,6 +28,9 @@ const AT_ONCE = 1_000
 /** How long the made-up port takes to serve the document before the window sets the ranges. */
 const LOADED = 100
 
+/** How many frames the story watches the tab after it arrived, for a scroll that would move it on. */
+const SETTLE_FRAMES = 30
+
 const PATH = 'library/Wading Birds.pdf'
 
 /** The passage on the seventh page, and another on the second. */
@@ -96,8 +99,10 @@ export const PlaceSavedAfterTheFocusMoves: Story = {
       { timeout: AT_ONCE },
     )
 
-    // Page navigation has finished by now, and nothing has moved the tab since.
-    await new Promise((resolve) => setTimeout(resolve, 2 * AT_ONCE))
+    // The page the tab saves follows the scroll of the reader, which moves frame by frame.
+    for (let frame = 0; frame < SETTLE_FRAMES; frame++) {
+      await new Promise((isDone) => requestAnimationFrame(isDone))
+    }
     await expect(places.at(-1)).toStrictEqual({ page: 7, pageCount: 12 })
   },
 }

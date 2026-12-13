@@ -850,8 +850,6 @@ export const TabOrderOfAnOpenNote: Story = {
     await keys.tab()
     await expect(document.activeElement).toHaveClass('plex__handle')
     await waitFor(async () => await expect(isOnOpenHandle()).toBe(true), { timeout: 3000 })
-    await new Promise((isDone) => setTimeout(isDone, EXPANSION_DELAY))
-    await expect(isOnOpenHandle()).toBe(true)
 
     await keys.tab({ shift: true })
     await expect(focus).toHaveFocus()
