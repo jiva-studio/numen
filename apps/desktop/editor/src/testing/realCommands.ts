@@ -343,12 +343,12 @@ export function createRealWindow(parts: RealWindowParts) {
       },
       tabs: {
         tabLinks: noLinks,
-        getTabs: () => [],
-        getKind: () => undefined,
-        isLinkable: () => false,
-        isAsking: () => false,
-        detach: () => undefined,
-        move: () => undefined,
+        tabs: { getTabs: () => [], getKind: () => undefined, isLinkable: () => false },
+        moves: {
+          isTabAsking: () => false,
+          detachTabInPlace: () => undefined,
+          moveTab: () => undefined,
+        },
       },
       versions: {
         runDeclaredHandler: api.plugins.declaredCommands.runDeclaredHandler,

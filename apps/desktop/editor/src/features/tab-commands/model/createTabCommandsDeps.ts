@@ -8,24 +8,18 @@ import type { TabCommandsDeps } from './commands'
 export interface TabCommandsParts {
   readonly tabLinks: TabCommandsDeps['tabLinks']
   readonly windowTabs: Pick<WindowTabs, 'tabs'>
-  readonly moves: {
-    readonly windowId: string
-    readonly isTabAsking: TabCommandsDeps['isAsking']
-    readonly detachTabInPlace: TabCommandsDeps['detach']
-    readonly moveTab: TabCommandsDeps['move']
-  }
+  readonly moves: TabCommandsDeps['moves']
 }
 
 export function createTabCommandsDeps(parts: TabCommandsParts): TabCommandsDeps {
   const { tabLinks, windowTabs, moves } = parts
   return {
     tabLinks,
-    getTabs: () => windowTabs.tabs.tabs.value,
-    getKind: (id) => windowTabs.tabs.getTab(id)?.kind.kind,
-    isLinkable: (id) => windowTabs.tabs.getTab(id)?.kind.address?.navigate !== undefined,
-    windowId: moves.windowId,
-    isAsking: moves.isTabAsking,
-    detach: moves.detachTabInPlace,
-    move: moves.moveTab,
+    tabs: {
+      getTabs: () => windowTabs.tabs.tabs.value,
+      getKind: (id) => windowTabs.tabs.getTab(id)?.kind.kind,
+      isLinkable: (id) => windowTabs.tabs.getTab(id)?.kind.address?.navigate !== undefined,
+    },
+    moves,
   }
 }

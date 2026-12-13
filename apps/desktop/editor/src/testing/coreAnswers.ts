@@ -13,6 +13,7 @@ import {
   createPluginHostClients,
   createSettingsClients,
   createVaultClients,
+  createVaultListClients,
   createWorkspaceClients,
   type WindowClients,
   type WindowTransports,
@@ -30,6 +31,7 @@ export const createAnsweredTransports = (answers: CoreAnswers): WindowTransports
 
 const createWindowClients = (transports: WindowTransports): WindowClients => ({
   ...createVaultClients(transports.transport),
+  ...createVaultListClients(transports.transport),
   ...createWorkspaceClients(transports),
   ...createSettingsClients(transports.transport),
   ...createPluginHostClients(transports.transport),
