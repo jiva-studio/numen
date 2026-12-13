@@ -383,22 +383,17 @@ describe('useSubscription summary', () => {
     expect(unknown.subscription.summary.view.value.badge).toBe('')
   })
 
-  it('says until when an active subscription is paid, and until when a trial runs', async () => {
+  it('says until when an active subscription is paid', async () => {
     const active = mountSubscription(createClient([ACTIVE_ON_PLUS]))
-    const trial = mountSubscription(
-      createClient([createResponse({ ...ACTIVE_ON_PLUS, isTrial: true })]),
-    )
     const none = mountSubscription(createClient([createResponse()]))
 
     await active.subscription.session.actions.load()
-    await trial.subscription.session.actions.load()
     await none.subscription.session.actions.load()
 
     expect(active.subscription.summary.validity.value).toStrictEqual({
       label: 'Renews',
       date: 'December 23, 2026',
     })
-    expect(trial.subscription.summary.validity.value?.label).toBe('Trial until')
     expect(none.subscription.summary.validity.value).toBeUndefined()
   })
 

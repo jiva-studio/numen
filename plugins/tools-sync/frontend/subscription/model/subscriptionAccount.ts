@@ -20,7 +20,7 @@ const NO_IDENTITY: SubscriptionResponse = {
   usedBytes: 0,
 }
 
-type Billing = Pick<SubscriptionResponse, 'role' | 'actions' | 'isTrial' | 'isCanceled'> & {
+type Billing = Pick<SubscriptionResponse, 'role' | 'actions' | 'isCanceled'> & {
   readonly isSyncChosen?: boolean
 }
 
@@ -63,7 +63,6 @@ export function applyAnswer(account: SubscriptionAccount, answer: SubscriptionRe
     ? {
         role: answer.role,
         actions: answer.actions,
-        isTrial: answer.isTrial,
         isCanceled: answer.isCanceled,
         isSyncChosen: answer.isSyncChosen,
       }

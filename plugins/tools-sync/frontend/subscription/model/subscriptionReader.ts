@@ -40,8 +40,7 @@ function hasBillingChange(account: SubscriptionAccount, answer: SubscriptionResp
     isSyncChosen(account) &&
     (account.phase.value !== answer.phase ||
       account.plan.value !== answer.plan ||
-      account.billing.value.role !== answer.role ||
-      account.billing.value.isTrial !== answer.isTrial)
+      account.billing.value.role !== answer.role)
   )
 }
 

@@ -339,8 +339,6 @@ type GetSubscriptionResponse struct {
 	// used_bytes is the space the account uses against the quota, 0 while the phase is NONE or DELETED. It may be
 	// above quota_bytes after a change to a smaller plan.
 	UsedBytes uint64 `protobuf:"varint,7,opt,name=used_bytes,json=usedBytes,proto3" json:"used_bytes,omitempty"`
-	// is_trial is true while the subscription runs a trial that no payment has followed; period_end_at is then the end of the trial.
-	IsTrial bool `protobuf:"varint,8,opt,name=is_trial,json=isTrial,proto3" json:"is_trial,omitempty"`
 	// role identifies the account as the purchaser or a member of this subscription.
 	Role SubscriptionRole `protobuf:"varint,10,opt,name=role,proto3,enum=numen.sync.v1.SubscriptionRole" json:"role,omitempty"`
 	// actions lists the operations the server currently allows this account to perform.
@@ -429,13 +427,6 @@ func (x *GetSubscriptionResponse) GetUsedBytes() uint64 {
 		return x.UsedBytes
 	}
 	return 0
-}
-
-func (x *GetSubscriptionResponse) GetIsTrial() bool {
-	if x != nil {
-		return x.IsTrial
-	}
-	return false
 }
 
 func (x *GetSubscriptionResponse) GetRole() SubscriptionRole {
@@ -912,13 +903,12 @@ type Entitlement struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// product is the slug of the product.
 	Product string `protobuf:"bytes,1,opt,name=product,proto3" json:"product,omitempty"`
-	// valid_until is unix seconds: the end of the paid period or of the trial, and 100 years after the purchase for a one-time product.
+	// valid_until is unix seconds: the end of the paid period, and 100 years after the purchase for a one-time product.
 	ValidUntil int64 `protobuf:"varint,2,opt,name=valid_until,json=validUntil,proto3" json:"valid_until,omitempty"`
 	// phase is ACTIVE or GRACE.
 	Phase SubscriptionPhase `protobuf:"varint,3,opt,name=phase,proto3,enum=numen.sync.v1.SubscriptionPhase" json:"phase,omitempty"`
 	// quota_bytes is 0 for a product without a quota.
 	QuotaBytes    uint64 `protobuf:"varint,4,opt,name=quota_bytes,json=quotaBytes,proto3" json:"quota_bytes,omitempty"`
-	IsTrial       bool   `protobuf:"varint,5,opt,name=is_trial,json=isTrial,proto3" json:"is_trial,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -979,13 +969,6 @@ func (x *Entitlement) GetQuotaBytes() uint64 {
 		return x.QuotaBytes
 	}
 	return 0
-}
-
-func (x *Entitlement) GetIsTrial() bool {
-	if x != nil {
-		return x.IsTrial
-	}
-	return false
 }
 
 type GetEntitlementsRequest struct {
@@ -1564,7 +1547,7 @@ var File_numen_sync_v1_subscription_proto protoreflect.FileDescriptor
 const file_numen_sync_v1_subscription_proto_rawDesc = "" +
 	"\n" +
 	" numen/sync/v1/subscription.proto\x12\rnumen.sync.v1\"\x18\n" +
-	"\x16GetSubscriptionRequest\"\xcd\x03\n" +
+	"\x16GetSubscriptionRequest\"\xc2\x03\n" +
 	"\x17GetSubscriptionResponse\x126\n" +
 	"\x05phase\x18\x01 \x01(\x0e2 .numen.sync.v1.SubscriptionPhaseR\x05phase\x12\"\n" +
 	"\rperiod_end_at\x18\x02 \x01(\x03R\vperiodEndAt\x12\"\n" +
@@ -1574,14 +1557,13 @@ const file_numen_sync_v1_subscription_proto_rawDesc = "" +
 	"\vquota_bytes\x18\x06 \x01(\x04R\n" +
 	"quotaBytes\x12\x1d\n" +
 	"\n" +
-	"used_bytes\x18\a \x01(\x04R\tusedBytes\x12\x19\n" +
-	"\bis_trial\x18\b \x01(\bR\aisTrial\x123\n" +
+	"used_bytes\x18\a \x01(\x04R\tusedBytes\x123\n" +
 	"\x04role\x18\n" +
 	" \x01(\x0e2\x1f.numen.sync.v1.SubscriptionRoleR\x04role\x12;\n" +
 	"\aactions\x18\v \x03(\x0e2!.numen.sync.v1.SubscriptionActionR\aactions\x12\x1f\n" +
 	"\vis_canceled\x18\f \x01(\bR\n" +
-	"isCanceledJ\x04\b\t\x10\n" +
-	"R\rlinked_by_key\"\xfc\x01\n" +
+	"isCanceledJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
+	"R\bis_trialR\rlinked_by_key\"\xfc\x01\n" +
 	"\x04Plan\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vquota_bytes\x18\x02 \x01(\x04R\n" +
@@ -1612,15 +1594,14 @@ const file_numen_sync_v1_subscription_proto_rawDesc = "" +
 	"\bone_time\x18\x06 \x01(\bR\aoneTime\"\x15\n" +
 	"\x13ListProductsRequest\"J\n" +
 	"\x14ListProductsResponse\x122\n" +
-	"\bproducts\x18\x01 \x03(\v2\x16.numen.sync.v1.ProductR\bproducts\"\xbc\x01\n" +
+	"\bproducts\x18\x01 \x03(\v2\x16.numen.sync.v1.ProductR\bproducts\"\xb1\x01\n" +
 	"\vEntitlement\x12\x18\n" +
 	"\aproduct\x18\x01 \x01(\tR\aproduct\x12\x1f\n" +
 	"\vvalid_until\x18\x02 \x01(\x03R\n" +
 	"validUntil\x126\n" +
 	"\x05phase\x18\x03 \x01(\x0e2 .numen.sync.v1.SubscriptionPhaseR\x05phase\x12\x1f\n" +
 	"\vquota_bytes\x18\x04 \x01(\x04R\n" +
-	"quotaBytes\x12\x19\n" +
-	"\bis_trial\x18\x05 \x01(\bR\aisTrial\"\x18\n" +
+	"quotaBytesJ\x04\b\x05\x10\x06R\bis_trial\"\x18\n" +
 	"\x16GetEntitlementsRequest\"Y\n" +
 	"\x17GetEntitlementsResponse\x12>\n" +
 	"\fentitlements\x18\x01 \x03(\v2\x1a.numen.sync.v1.EntitlementR\fentitlements\"\x1c\n" +

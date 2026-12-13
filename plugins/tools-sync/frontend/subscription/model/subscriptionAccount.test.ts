@@ -14,14 +14,14 @@ describe('subscriptionAccount', () => {
     expect(account.plans.value).toStrictEqual([])
   })
 
-  it('clears phase, plan, dates, usage and trial when the answer has no identity', () => {
+  it('clears phase, plan, dates, usage and billing when the answer has no identity', () => {
     const account = createAccount()
     account.status.value = 'ready'
     account.phase.value = 'active'
     account.plan.value = 'plus'
     account.quotaBytes.value = 100
     account.usedBytes.value = 50
-    account.billing.value = { isTrial: true, role: 'owner', actions: ['changePlan'] }
+    account.billing.value = { isCanceled: true, role: 'owner', actions: ['changePlan'] }
 
     applyAnswer(account, {
       hasIdentity: false,
@@ -33,7 +33,7 @@ describe('subscriptionAccount', () => {
       plan: 'plus',
       quotaBytes: 100,
       usedBytes: 50,
-      isTrial: true,
+      isCanceled: true,
     })
 
     expect(account.status.value).toBe('noIdentity')

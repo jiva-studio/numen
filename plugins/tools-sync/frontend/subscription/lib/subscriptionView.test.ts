@@ -219,7 +219,7 @@ describe('getSubscriptionView', () => {
 
 describe('getValidity', () => {
   const DATES = { periodEnd: '2026-12-23T12:00:00Z', writesEnd: '', deleteAt: '' }
-  const OWNER = { isTrial: false, isKeyMember: false }
+  const OWNER = { isKeyMember: false }
 
   it('says when the paid period renews', () => {
     expect(getValidity(DATES, OWNER)).toStrictEqual({
@@ -228,12 +228,8 @@ describe('getValidity', () => {
     })
   })
 
-  it('says until when the trial lasts', () => {
-    expect(getValidity(DATES, { ...OWNER, isTrial: true }).label).toBe('Trial until')
-  })
-
   it('says until when the owner of the license key pays the subscription', () => {
-    expect(getValidity(DATES, { isTrial: false, isKeyMember: true })).toStrictEqual({
+    expect(getValidity(DATES, { isKeyMember: true })).toStrictEqual({
       label: 'Active until',
       date: 'December 23, 2026',
     })
@@ -244,7 +240,6 @@ describe('getValidity', () => {
       label: 'Ends',
       date: 'December 23, 2026. Nothing more is charged.',
     })
-    expect(getValidity(DATES, { isTrial: true, isCanceled: true }).label).toBe('Ends')
   })
 
   it('writes the month in full, then the day and the year', () => {

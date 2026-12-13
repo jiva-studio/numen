@@ -34,21 +34,6 @@ func (s *subscriptionStub) CreatePortalSession(_ context.Context, req *connect.R
 	return connect.NewResponse(&syncv1.CreatePortalSessionResponse{PortalUrl: s.portal}), nil
 }
 
-func TestGetSubscription_ReadsTheTrialMark(t *testing.T) {
-	t.Parallel()
-	stub, address := serveSubscriptionStub(t, syncprotocol.Version)
-	stub.state = &syncv1.GetSubscriptionResponse{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, Plan: "plus", PeriodEndAt: 1_800_000_000, IsTrial: true}
-
-	got, err := newSubscriptionClient(address).GetSubscription(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if !got.IsTrial || !got.PeriodEnd.Equal(time.Unix(1_800_000_000, 0)) {
-		t.Errorf("subscription = %+v, want a trial that ends at 1800000000", got)
-	}
-}
-
 func TestGetSubscription_ReadsTheCancellation(t *testing.T) {
 	t.Parallel()
 	stub, address := serveSubscriptionStub(t, syncprotocol.Version)

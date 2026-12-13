@@ -26,9 +26,8 @@ type Plan struct {
 }
 
 // Subscription is the subscription of an account. A time the server did not send is the zero time. PlanID is empty
-// and QuotaBytes is 0 while the phase is none. UsedBytes may be above QuotaBytes after a change to a smaller plan. IsTrial
-// is true while a trial runs that no payment has followed; PeriodEnd is then the end of the trial. IsCanceled is true
-// while the subscription does not renew; it keeps its phase until PeriodEnd.
+// and QuotaBytes is 0 while the phase is none. UsedBytes may be above QuotaBytes after a change to a smaller plan. IsCanceled
+// is true while the subscription does not renew; it keeps its phase until PeriodEnd.
 type Subscription struct {
 	Role       syncv1.SubscriptionRole
 	Actions    []syncv1.SubscriptionAction
@@ -39,6 +38,5 @@ type Subscription struct {
 	PlanID     string
 	QuotaBytes uint64
 	UsedBytes  uint64
-	IsTrial    bool
 	IsCanceled bool
 }

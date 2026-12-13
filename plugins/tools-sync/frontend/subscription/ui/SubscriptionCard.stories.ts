@@ -483,27 +483,6 @@ export const EndedWithPlan: Story = {
   },
 }
 
-export const Trial: Story = {
-  args: createArgs(() =>
-    Promise.resolve(
-      createResponse({
-        phase: 'active',
-        role: 'owner',
-        actions: ['changePlan', 'openBillingPortal'],
-        periodEndAt: '2026-12-07T12:00:00Z',
-        plan: 'plus',
-        quotaBytes: 100 * GIB,
-        isTrial: true,
-      }),
-    ),
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(await canvas.findByText('Trial until')).toBeVisible()
-    await expect(await canvas.findByText('December 7, 2026')).toBeVisible()
-  },
-}
-
 export const WaitingForPayment: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)

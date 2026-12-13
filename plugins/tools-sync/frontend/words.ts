@@ -96,7 +96,6 @@ export const WORDS = {
     `The key cannot be linked now.${getWaitText(seconds)} To ask us to clear the limit, write to ${SUPPORT_EMAIL} with the Paddle transaction ID or the email address used at checkout.`,
   billingUnavailable: 'This sync server does not sell subscriptions.',
   renews: 'Renews',
-  trialUntil: 'Trial until',
   ends: 'Ends',
   endsDate: (date: string): string => `${date}. Nothing more is charged.`,
   wontRenew: 'Won’t renew',

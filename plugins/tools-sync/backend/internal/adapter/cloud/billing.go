@@ -81,7 +81,7 @@ func getState(read syncprotocol.Subscription) (domain.State, error) {
 	}
 	return domain.State{
 		Role: getRole(read.Role), Actions: getActions(read.Actions), Phase: phase, PeriodEnd: read.PeriodEnd, WritesEnd: read.WritesEnd, DeleteAt: read.DeleteAt,
-		PlanID: read.PlanID, QuotaBytes: read.QuotaBytes, UsedBytes: read.UsedBytes, IsTrial: read.IsTrial, IsCanceled: read.IsCanceled,
+		PlanID: read.PlanID, QuotaBytes: read.QuotaBytes, UsedBytes: read.UsedBytes, IsCanceled: read.IsCanceled,
 	}, nil
 }
 
