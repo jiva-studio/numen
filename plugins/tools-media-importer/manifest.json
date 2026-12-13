@@ -3,7 +3,6 @@
   "name": "Media Importer",
   "version": "2026.12.2",
   "protocol": 1,
-  "isPublic": false,
   "description": "Saves web articles and downloads online videos for offline playback",
   "capabilities": ["tools"],
   "targets": ["desktop.editor"],
