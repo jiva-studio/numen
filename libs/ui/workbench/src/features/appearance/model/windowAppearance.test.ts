@@ -14,7 +14,7 @@ import { createWindowAppearance as create } from './windowAppearance'
 type Themes = ThemeSource
 type Appearance = ThemeState
 
-const waitForever = () => new Promise<void>(() => {})
+const waitForever = () => new Promise<void>(() => undefined)
 
 const createStreamReaderWith =
   (pause: (ms: number) => Promise<void>): CreateStreamReader =>
