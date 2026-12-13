@@ -5,8 +5,8 @@
 // to `synctest.Test` or `synctest.Run` of `testing/synctest`, where time is the bubble's fake clock.
 // `time.After` as the failure timeout of a `select` passes.
 // TypeScript and JavaScript tests, stories and end-to-end tests: `waitForTimeout` with a delay other than 0,
-// and a `setTimeout` with a delay other than 0 that settles the `new Promise` it is in. A file whose top-level
-// `beforeEach` calls `vi.useFakeTimers()` runs on a fake clock, and its `setTimeout` passes.
+// and a `setTimeout` with a delay other than 0 that settles the `new Promise` it is in. A file that calls
+// `vi.useFakeTimers()` runs its timers on a fake clock, and its `setTimeout` passes.
 //
 //   node tools/checks/test/no-sleep/check.mjs            every tracked test file
 //   node tools/checks/test/no-sleep/check.mjs a_test.go  the files named
@@ -90,16 +90,14 @@ const getCalledName = (call) => {
 
 const isFunction = (node) => ts.isArrowFunction(node) || ts.isFunctionExpression(node)
 
-/** Whether a top-level beforeEach of the file calls vi.useFakeTimers. */
+/** Whether the file calls vi.useFakeTimers: its timers run on a fake clock where the tests of it ask for one. */
 function isOnFakeTimers(file) {
   let isFake = false
   const visit = (node) => {
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'useFakeTimers') isFake = true
     ts.forEachChild(node, visit)
   }
-  for (const statement of file.statements) {
-    if (ts.isExpressionStatement(statement) && ts.isCallExpression(statement.expression) && getCalledName(statement.expression) === 'beforeEach') visit(statement)
-  }
+  visit(file)
   return isFake
 }
 

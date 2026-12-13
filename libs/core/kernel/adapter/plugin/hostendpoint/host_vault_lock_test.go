@@ -33,7 +33,13 @@ func (multiPluginIdentity) AcquireOwn(string, string, plugin.Holder) bool { retu
 
 func (multiPluginIdentity) ReleaseOwn(string, string, plugin.Holder) {}
 
-func openTwoPluginVaultServer(t *testing.T) (*diskVaults, *hostendpoint.Server, hostendpoint.HostVaultClient, hostendpoint.HostVaultClient) {
+type twoPluginServer struct {
+	disk             *diskVaults
+	server           *hostendpoint.Server
+	clientA, clientB hostendpoint.HostVaultClient
+}
+
+func openTwoPluginVaultServer(t *testing.T) twoPluginServer {
 	t.Helper()
 	physics := vaulttest.NewVault(t, nil)
 	physics.ID, physics.Name = "v1", "Physics"
@@ -67,7 +73,7 @@ func openTwoPluginVaultServer(t *testing.T) (*diskVaults, *hostendpoint.Server, 
 	url := fmt.Sprintf("http://127.0.0.1:%d", port)
 	clientA := hostendpoint.NewHostVaultClient(http.DefaultClient, url, connect.WithInterceptors(transport.CreateAuthInterceptor("token-a")))
 	clientB := hostendpoint.NewHostVaultClient(http.DefaultClient, url, connect.WithInterceptors(transport.CreateAuthInterceptor("token-b")))
-	return disk, server, clientA, clientB
+	return twoPluginServer{disk: disk, server: server, clientA: clientA, clientB: clientB}
 }
 
 func assertLockHeld(t *testing.T, disk *diskVaults, client hostendpoint.HostVaultClient, vaultID string) {
@@ -82,8 +88,8 @@ func assertLockHeld(t *testing.T, disk *diskVaults, client hostendpoint.HostVaul
 	if err == nil {
 		t.Fatalf("acquired lock %q on vault %q while another plugin holds it", res.Msg.GetLock(), vaultID)
 	}
-	// The host may still wait for the lock after the call gave up; a wait still running when the holder lets go would
-	// take the lock for the caller.
+	// The host may still wait for the lock after the call gave up; a wait still running when the holder releases the
+	// lock would take it for the caller.
 	poll := time.NewTicker(time.Millisecond)
 	defer poll.Stop()
 	deadline := time.After(5 * time.Second)
@@ -97,7 +103,8 @@ func assertLockHeld(t *testing.T, disk *diskVaults, client hostendpoint.HostVaul
 }
 
 func TestUnlockVaultIgnoresAnotherPluginsLock(t *testing.T) {
-	disk, _, clientA, clientB := openTwoPluginVaultServer(t)
+	opened := openTwoPluginVaultServer(t)
+	disk, clientA, clientB := opened.disk, opened.clientA, opened.clientB
 
 	locked, err := clientA.LockVault(t.Context(), connect.NewRequest(&v1.LockVaultRequest{}))
 	if err != nil || locked.Msg.GetLock() == "" {
@@ -124,7 +131,8 @@ func TestUnlockVaultIgnoresAnotherPluginsLock(t *testing.T) {
 }
 
 func TestClearPluginReleasesVaultLocksOfStoppedPlugin(t *testing.T) {
-	disk, server, clientA, clientB := openTwoPluginVaultServer(t)
+	opened := openTwoPluginVaultServer(t)
+	disk, server, clientA, clientB := opened.disk, opened.server, opened.clientA, opened.clientB
 
 	lockA, err := clientA.LockVault(t.Context(), connect.NewRequest(&v1.LockVaultRequest{}))
 	if err != nil || lockA.Msg.GetLock() == "" {

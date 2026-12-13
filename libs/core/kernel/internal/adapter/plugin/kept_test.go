@@ -88,7 +88,7 @@ func withoutStart() http.Header {
 func TestAPersistentBackendItsPluginDidNotAskToKeepIsNotStartedWithTheApplication(t *testing.T) {
 	host := newUnchosenHost(t, nil)
 
-	host.waitKeeperIdle()
+	host.waitKeeperIdle(t)
 
 	if host.isRunning(unchosenPlugin) || host.launcher.launches.Load() != 0 {
 		t.Errorf("running = %v, launches = %d, want the backend not started", host.isRunning(unchosenPlugin), host.launcher.launches.Load())

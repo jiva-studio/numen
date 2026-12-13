@@ -60,7 +60,7 @@ func TestABackendThatRequiresTheIdentityIsNotStartedWhileTheDeviceHasNone(t *tes
 	host.Management.Keeper.KeepAll(t.Context())
 	host.Management.Keeper.Refresh(t.Context())
 
-	host.waitKeeperIdle()
+	host.waitKeeperIdle(t)
 	if host.isRunning(requiringPlugin) || host.launcher.launches.Load() != 0 {
 		t.Errorf("running = %v, launches = %d, want the backend not started", host.isRunning(requiringPlugin), host.launcher.launches.Load())
 	}
@@ -83,7 +83,7 @@ func TestABackendThatRequiresTheIdentityIsNotStartedByARefreshBeforeTheKeeperKee
 
 	host.setPresent(true)
 
-	host.waitKeeperIdle()
+	host.waitKeeperIdle(t)
 	if host.isRunning(requiringPlugin) || host.launcher.launches.Load() != 0 {
 		t.Fatalf("running = %v, launches = %d, want the backend not started before KeepAll", host.isRunning(requiringPlugin), host.launcher.launches.Load())
 	}
@@ -100,7 +100,7 @@ func TestRequirements_StopsTheBackendOnceTheIdentityIsRemoved(t *testing.T) {
 	host.setPresent(false)
 
 	wiretest.WaitUntil(t, "the backend to stop", func() bool { return !host.isRunning(requiringPlugin) })
-	host.waitKeeperIdle()
+	host.waitKeeperIdle(t)
 	if host.isRunning(requiringPlugin) || host.launcher.launches.Load() != 1 {
 		t.Errorf("running = %v, launches = %d, want stopped after the one start", host.isRunning(requiringPlugin), host.launcher.launches.Load())
 	}
@@ -192,7 +192,7 @@ func TestKeeper_StartsABackendThatRequiresTheIdentityWhileIdentityWorkIsPending(
 	host.Management.Settings.SetSettings(map[string]map[string]any{requiringPlugin: {settingsdomain.HostFieldKept: false}})
 	host.Management.Keeper.KeepAll(t.Context())
 	host.setPresent(true)
-	host.waitKeeperIdle()
+	host.waitKeeperIdle(t)
 	if host.isRunning(requiringPlugin) {
 		t.Fatal("the backend runs before identity work is pending, want it stopped as its plugin asked")
 	}

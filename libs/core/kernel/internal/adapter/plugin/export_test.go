@@ -84,14 +84,12 @@ func FormatSettingValues(values map[string]any) map[string]string {
 	return formatSettingValues(values)
 }
 
-// WaitKeeperIdle returns once no start, restart or refresh of the keeper runs. A restart counts from the exit it
+// IsKeeperIdle reports whether no start, restart or refresh of the keeper runs. A restart counts from the exit it
 // follows, which the supervisor reports before it goes dormant.
-func WaitKeeperIdle(k *Keeper) {
+func IsKeeperIdle(k *Keeper) bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	for k.work.count > 0 {
-		k.work.idle.Wait()
-	}
+	return k.working == 0
 }
 
 // CountStartWaiters returns how many callers wait for the starts of plugin processes that run.
