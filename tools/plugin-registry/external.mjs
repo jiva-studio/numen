@@ -153,7 +153,7 @@ const rescanPrevious = async (previous, source, context, etag) => {
   return {
     ...previous,
     source: { ...previous.source, etag },
-    vulnerabilities: scan.vulnerabilities ?? [],
+    vulnerabilities: scan.vulnerabilities ?? previous.vulnerabilities ?? [],
     checks: (previous.checks ?? []).map((one) =>
       one.id === 'vulnerabilities' ? checkVulnerabilities(scan) : one,
     ),
