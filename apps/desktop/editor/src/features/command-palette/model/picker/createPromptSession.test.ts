@@ -93,8 +93,8 @@ describe('a question session', () => {
       ],
     })
 
-    expect(session.view.value?.findIcon('high')).toBe('arrow-up')
-    expect(session.view.value?.findIcon('low')).toBe('')
+    expect(session.view.value?.icons.get('high')).toBe('arrow-up')
+    expect(session.view.value?.icons.has('low')).toBe(false)
     session.dismiss()
     await choosing
   })

@@ -8,9 +8,9 @@
  */
 import { computed } from 'vue'
 import { Search } from '@lucide/vue'
-import { createNamedIcon, reportFailure, runInBackground } from '@numen/ui'
+import { reportFailure, runInBackground } from '@numen/ui'
 import { Palette, type ActionWords, type PaletteWords } from '@numen/workbench'
-import { findRowEmoji, findRowIcon } from '../model/rowIcons'
+import { findOptionIcon, findRowEmoji, findRowIcon } from '../model/rowIcons'
 import { usePaletteInput } from '../model/usePaletteInput'
 import { WORDS as windowWords } from '@/shared/ui/words'
 import { PALETTE_WORDS } from '../words'
@@ -64,8 +64,7 @@ function onDismiss(): void {
 function getRowIcon(id: string) {
   const question = props.picker.question.value
   if (!question) return findRowIcon(id, props.commands, props.search, props.places)
-  const name = question.findIcon(id)
-  return name ? createNamedIcon(name) : null
+  return findOptionIcon(question.icons, id)
 }
 
 function getRowEmoji(id: string): string {

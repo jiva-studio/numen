@@ -127,7 +127,7 @@
 }
 
 .vault-row__line--facts {
-  --vault-row-separator: calc(2 * var(--vault-row-piece-gap) + 0.5ch);
+  --vault-row-separator: calc(2 * var(--vault-row-piece-gap) + 0.3em);
 
   column-gap: 0;
   margin-inline-start: calc(-1 * var(--vault-row-separator));

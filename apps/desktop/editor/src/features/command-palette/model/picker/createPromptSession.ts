@@ -16,7 +16,7 @@ interface PromptView {
   readonly enterText: (text: string) => void
   readonly answer: (id: string) => void
   readonly submit: () => void
-  readonly findIcon: (id: string) => string
+  readonly icons: ReadonlyMap<string, string>
 }
 
 export interface PromptSession {
@@ -30,10 +30,12 @@ type Question =
   | { readonly kind: 'promptText'; readonly options: PromptTextOptions }
   | { readonly kind: 'selectOption'; readonly options: SelectOptionOptions }
 
-const findOptionIcon = (current: Question, id: string): string =>
-  current.kind === 'selectOption'
-    ? (current.options.options.find((one) => one.value === id)?.icon ?? '')
-    : ''
+const getOptionIcons = (current: Question): ReadonlyMap<string, string> =>
+  new Map(
+    current.kind === 'selectOption'
+      ? current.options.options.flatMap((one) => (one.icon ? [[one.value, one.icon] as const] : []))
+      : [],
+  )
 
 export function createPromptSession(): PromptSession {
   const question = shallowRef<Question | undefined>(undefined)
@@ -113,7 +115,7 @@ export function createPromptSession(): PromptSession {
       submit: () => {
         if (current.kind === 'promptText') reply(typed.value.trim())
       },
-      findIcon: (id) => findOptionIcon(current, id),
+      icons: getOptionIcons(current),
     }
   })
 
