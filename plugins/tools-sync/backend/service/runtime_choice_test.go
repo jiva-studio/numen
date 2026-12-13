@@ -41,20 +41,26 @@ const waitLimit = 10 * time.Second
 // signInLimit is how long a test waits for a sign-in that an action of the person starts.
 const signInLimit = 3 * time.Second
 
-// countingServer is a sync server that answers every request with 503 and counts the requests by path.
+// countingServer is a sync server that answers every request with 503, counts the requests by path and signals each
+// on asked.
 type countingServer struct {
 	URL   string
 	mu    sync.Mutex
 	paths []string
+	asked chan struct{}
 }
 
 func newCountingServer(t *testing.T) *countingServer {
 	t.Helper()
-	s := &countingServer{URL: "", mu: sync.Mutex{}, paths: nil}
+	s := &countingServer{URL: "", mu: sync.Mutex{}, paths: nil, asked: make(chan struct{}, 64)}
 	served := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		s.paths = append(s.paths, r.URL.Path)
 		s.mu.Unlock()
+		select {
+		case s.asked <- struct{}{}:
+		default:
+		}
 		http.Error(w, "the sync server of the test answers nothing", http.StatusServiceUnavailable)
 	}))
 	t.Cleanup(served.Close)

@@ -14,7 +14,7 @@ import { createName } from '../lib/layout/fixtures/titles'
 import { ring } from '../lib/layout/fixtures/ring'
 import type { Position } from '../lib/layout/node'
 import type { Clock } from '../plex/model/transition'
-import { getNow, type MenuTrigger } from '@numen/ui'
+import { browserClock, getNow, type MenuTrigger } from '@numen/ui'
 import type { PlexEdge, PlexGraph, PlexNode, PlexRelation, PlexDestination } from '../lib/plexGraph'
 
 const createNowName = (): string => createName(String(getNow()), 0)
@@ -190,7 +190,7 @@ const createNavigableStory = (start: (args: Knobs) => PlexGraph) => (args: Knobs
           highlightLinks: args.highlightLinks,
           duration: args.duration,
         }"
-        :behavior="{ expansionDelay: args.expansionDelay }"
+        :behavior="{ expansionDelay: args.expansionDelay, clock: args.clock }"
         :drag="{ dragged: args.dragged }"
         :wording="{ dropName: args.dropName }"
         @activate="onActivate($event); args.onActivate($event)"
@@ -817,6 +817,29 @@ export const OneOpenNote: Story = {
   },
 }
 
+/** The browser's clock, which also tells how many frames it has yet to run. */
+const createFrameCountingClock = (): Clock & { countPending: () => number } => {
+  const pending = new Set<number>()
+  return {
+    now: browserClock.now,
+    schedule: (run) => {
+      const handle = browserClock.schedule((now) => {
+        pending.delete(handle)
+        run(now)
+      })
+      pending.add(handle)
+      return handle
+    },
+    cancel: (handle) => {
+      pending.delete(handle)
+      browserClock.cancel(handle)
+    },
+    countPending: () => pending.size,
+  }
+}
+
+const openingClock = createFrameCountingClock()
+
 /** Takes Tab from an open note to its handle and on to the next note, and Shift+Tab back. */
 export const TabOrderOfAnOpenNote: Story = {
   args: {
@@ -826,6 +849,7 @@ export const TabOrderOfAnOpenNote: Story = {
     children: 4,
     jumps: 1,
     siblings: 0,
+    clock: openingClock,
   },
   render: invented.render,
   play: async ({ canvasElement }) => {
@@ -850,6 +874,9 @@ export const TabOrderOfAnOpenNote: Story = {
     await keys.tab()
     await expect(document.activeElement).toHaveClass('plex__handle')
     await waitFor(async () => await expect(isOnOpenHandle()).toBe(true), { timeout: 3000 })
+    // An open box with no frame left to run has finished opening.
+    await waitFor(async () => await expect(openingClock.countPending()).toBe(0), { timeout: 3000 })
+    await expect(isOnOpenHandle()).toBe(true)
 
     await keys.tab({ shift: true })
     await expect(focus).toHaveFocus()

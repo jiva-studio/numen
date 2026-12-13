@@ -13,7 +13,6 @@ import (
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
@@ -27,6 +26,7 @@ const (
 	keptPlugin     = "org.example.kept"
 	demandPlugin   = "org.example.demand"
 	keptStartLimit = 150 * time.Millisecond
+	quietPeriod    = 400 * time.Millisecond
 )
 
 type keptLauncher struct {
@@ -34,8 +34,13 @@ type keptLauncher struct {
 	port     int
 	mu       sync.Mutex
 	procs    []*os.Process
+	launched chan struct{}
 	launches atomic.Int32
 	mode     atomic.Int32
+}
+
+func newKeptLauncher(t *testing.T, port int) *keptLauncher {
+	return &keptLauncher{t: t, port: port, launched: make(chan struct{}, 8)}
 }
 
 const (
@@ -46,6 +51,10 @@ const (
 
 func (l *keptLauncher) launch(ctx context.Context, _ catalogmanifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
 	l.launches.Add(1)
+	select {
+	case l.launched <- struct{}{}:
+	default:
+	}
 	cmd := wiretest.NewIdleCommand(context.WithoutCancel(ctx))
 	if err := cmd.Start(); err != nil {
 		return nil, nil, err
@@ -96,7 +105,7 @@ func newKeptHost(t *testing.T) keptHost {
 		demandPlugin: {},
 	}, map[string]int{keptPlugin: servePlugin(t, nil), demandPlugin: servePlugin(t, nil)})
 	host.Management.Settings.SetSettings(map[string]map[string]any{keptPlugin: {settingsdomain.HostFieldKept: true}})
-	launcher := &keptLauncher{t: t, port: servePlugin(t, nil)}
+	launcher := newKeptLauncher(t, servePlugin(t, nil))
 	host.Supervision.Processes.SetLauncher(func(ctx context.Context, p catalogmanifest.DiscoveredPlugin, port int, token string) (*os.Process, io.ReadCloser, error) {
 		return launcher.launch(ctx, p, port, token)
 	})
@@ -120,9 +129,21 @@ func (h keptHost) waitForRunning(t *testing.T, id string) {
 	wiretest.WaitUntil(t, id+" to run", func() bool { return h.isRunning(id) })
 }
 
-func (h keptHost) waitKeeperIdle(t *testing.T) {
+// checkNoLaunchPast fails on a launch past want that comes within quietPeriod: every start the keeper makes reaches
+// the launcher.
+func (h keptHost) checkNoLaunchPast(t *testing.T, want int32) {
 	t.Helper()
-	wiretest.WaitUntil(t, "the keeper to finish its work", func() bool { return plugin.IsKeeperIdle(h.Management.Keeper) })
+	window := time.After(quietPeriod)
+	for {
+		select {
+		case <-h.launcher.launched:
+			if got := h.launcher.launches.Load(); got > want {
+				t.Fatalf("launches = %d, want %d", got, want)
+			}
+		case <-window:
+			return
+		}
+	}
 }
 
 func (h keptHost) setEnabled(t *testing.T, id string, enabled bool) {
@@ -226,7 +247,7 @@ func TestAStartThatDoesNotConnectIsStoppedAndNotRepeatedByATimer(t *testing.T) {
 		sup := supervisorOf(host.Management, keptPlugin)
 		return host.launcher.launches.Load() == 1 && sup != nil && sup.GetState() == lifecycle.StateDormant
 	})
-	host.waitKeeperIdle(t)
+	host.checkNoLaunchPast(t, 1)
 	if got := host.launcher.launches.Load(); got != 1 {
 		t.Errorf("launches = %d after the failed start, want 1: nothing may retry by a timer", got)
 	}
@@ -258,7 +279,7 @@ func TestAPersistentPluginThatExitsAfterItWasUpIsStartedOnceAgain(t *testing.T) 
 
 	wiretest.WaitUntil(t, "a second start", func() bool { return host.launcher.launches.Load() == 2 })
 	host.waitForRunning(t, keptPlugin)
-	host.waitKeeperIdle(t)
+	host.checkNoLaunchPast(t, 2)
 	if got := host.launcher.launches.Load(); got != 2 {
 		t.Errorf("launches = %d, want 2: one start for one exit", got)
 	}
@@ -271,7 +292,7 @@ func TestAProcessThatDiesBeforeItConnectsIsNotStartedAgain(t *testing.T) {
 	host.Management.Keeper.KeepAll(t.Context())
 
 	wiretest.WaitUntil(t, "the first launch", func() bool { return host.launcher.launches.Load() >= 1 })
-	host.waitKeeperIdle(t)
+	host.checkNoLaunchPast(t, 1)
 	if got := host.launcher.launches.Load(); got != 1 {
 		t.Errorf("launches = %d, want 1: a start that fails is not an exit", got)
 	}
@@ -285,7 +306,7 @@ func TestADisabledPersistentPluginIsStoppedAndNotStartedAgainWhenItsProcessHasEn
 	host.setEnabled(t, keptPlugin, false)
 
 	wiretest.WaitUntil(t, "the plugin to stop", func() bool { return !host.isRunning(keptPlugin) })
-	host.waitKeeperIdle(t)
+	host.checkNoLaunchPast(t, 1)
 	if host.isRunning(keptPlugin) || host.launcher.launches.Load() != 1 {
 		t.Errorf("running = %v, launches = %d, want stopped after one start", host.isRunning(keptPlugin), host.launcher.launches.Load())
 	}
@@ -312,7 +333,7 @@ func TestADisabledPersistentPluginIsNotStartedByTheKeeper(t *testing.T) {
 
 	host.Management.Keeper.KeepAll(t.Context())
 
-	host.waitKeeperIdle(t)
+	host.checkNoLaunchPast(t, 0)
 	if got := host.launcher.launches.Load(); got != 0 {
 		t.Errorf("launches = %d, want none for a disabled plugin", got)
 	}
@@ -324,7 +345,7 @@ func TestTheKeeperStartsNoPluginInSafeMode(t *testing.T) {
 
 	host.Management.Keeper.KeepAll(t.Context())
 
-	host.waitKeeperIdle(t)
+	host.checkNoLaunchPast(t, 0)
 	if got := host.launcher.launches.Load(); got != 0 {
 		t.Errorf("launches = %d, want none in safe mode", got)
 	}
@@ -340,7 +361,7 @@ func TestAShutDownStopsAPersistentPluginAndStartsNoneAgain(t *testing.T) {
 	}
 
 	wiretest.WaitUntil(t, "the plugin to stop", func() bool { return !host.isRunning(keptPlugin) })
-	host.waitKeeperIdle(t)
+	host.checkNoLaunchPast(t, 1)
 	if host.isRunning(keptPlugin) || host.launcher.launches.Load() != 1 {
 		t.Errorf("running = %v, launches = %d, want stopped after one start", host.isRunning(keptPlugin), host.launcher.launches.Load())
 	}

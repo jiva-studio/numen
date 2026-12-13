@@ -42,7 +42,6 @@ type Keeper struct {
 	refreshing   bool
 	refreshAgain bool
 	isKeepingAll bool
-	working      int
 }
 
 // KeeperDeps are what a Keeper reads the plugins from and starts them with.
@@ -92,7 +91,7 @@ func (k *Keeper) Keep(ctx context.Context, pluginID string) {
 	k.mu.Lock()
 	k.kept[pluginID] = struct{}{}
 	k.mu.Unlock()
-	k.spawn(func() { k.start(context.WithoutCancel(ctx), pluginID) })
+	go k.start(context.WithoutCancel(ctx), pluginID)
 }
 
 // Drop stops keeping the plugin. The caller stops its process.
@@ -130,10 +129,10 @@ func (k *Keeper) restartAfterExit(pluginID string, exited <-chan struct{}) {
 	if !k.isKept(pluginID) {
 		return
 	}
-	k.spawn(func() {
+	go func() {
 		<-exited
 		k.start(context.Background(), pluginID)
-	})
+	}()
 }
 
 func (k *Keeper) start(ctx context.Context, pluginID string) {
@@ -177,7 +176,7 @@ func (k *Keeper) endStart(ctx context.Context, pluginID string) {
 	delete(k.starting, pluginID)
 	k.mu.Unlock()
 	if isAskedAgain {
-		k.spawn(func() { k.start(ctx, pluginID) })
+		go k.start(ctx, pluginID)
 	}
 }
 
@@ -206,7 +205,7 @@ func (k *Keeper) Refresh(ctx context.Context) {
 	}
 	k.refreshing = true
 	k.mu.Unlock()
-	k.spawn(func() { k.runRefresh(context.WithoutCancel(ctx)) })
+	go k.runRefresh(context.WithoutCancel(ctx))
 }
 
 func (k *Keeper) runRefresh(ctx context.Context) {
@@ -254,20 +253,4 @@ func (k *Keeper) stop(ctx context.Context, pluginID string) {
 	if err := k.stopper.StopPlugin(ctx, pluginID); err != nil {
 		k.report(fmt.Errorf("stop plugin %s: %w", pluginID, err))
 	}
-}
-
-func (k *Keeper) spawn(work func()) {
-	k.mu.Lock()
-	k.working++
-	k.mu.Unlock()
-	go func() {
-		defer k.finishWork()
-		work()
-	}()
-}
-
-func (k *Keeper) finishWork() {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	k.working--
 }

@@ -28,9 +28,6 @@ const AT_ONCE = 1_000
 /** How long the made-up port takes to serve the document before the window sets the ranges. */
 const LOADED = 100
 
-/** How many frames the story watches the tab after it arrived, for a scroll that would move it on. */
-const SETTLE_FRAMES = 30
-
 const PATH = 'library/Wading Birds.pdf'
 
 /** The passage on the seventh page, and another on the second. */
@@ -90,19 +87,35 @@ const openAt =
     template: `<DocumentTab :state="state" :documents="documents" />`,
   })
 
+/**
+ * Whether the reader's row has come to rest on the page with this index: against the left edge where the middle of
+ * the viewport then falls on the page, and centered on it otherwise. The gap before a page is the gap above it.
+ */
+const isRowAt = (canvasElement: HTMLElement, index: number): boolean => {
+  const viewport = canvasElement.querySelector<HTMLElement>('.reader__viewport')
+  const sheet = canvasElement.querySelector<HTMLElement>(`.reader__page[data-page="${index}"]`)
+  if (!viewport || !sheet) return false
+  const leftEdge = sheet.offsetLeft - sheet.offsetTop
+  const isLeftEdge = leftEdge + viewport.clientWidth / 2 < sheet.offsetLeft + sheet.offsetWidth
+  const target = isLeftEdge
+    ? leftEdge
+    : Math.round(sheet.offsetLeft + sheet.offsetWidth / 2 - viewport.clientWidth / 2)
+  return Math.abs(viewport.scrollLeft - target) <= 1
+}
+
 /** The page the window moves the tab to is the place it saves on arrival. */
 export const PlaceSavedAfterTheFocusMoves: Story = {
   render: openAt(RANGES),
-  play: async () => {
+  play: async ({ canvasElement }) => {
     await waitFor(
       async () => await expect(places.at(-1)).toStrictEqual({ page: 7, pageCount: 12 }),
       { timeout: AT_ONCE },
     )
 
-    // The page the tab saves follows the scroll of the reader, which moves frame by frame.
-    for (let frame = 0; frame < SETTLE_FRAMES; frame++) {
-      await new Promise((isDone) => requestAnimationFrame(isDone))
-    }
+    // The page the tab saves follows the scroll of the reader, which has come to rest on the seventh page.
+    await waitFor(async () => await expect(isRowAt(canvasElement, 6)).toBe(true), {
+      timeout: AT_ONCE,
+    })
     await expect(places.at(-1)).toStrictEqual({ page: 7, pageCount: 12 })
   },
 }

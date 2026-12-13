@@ -187,15 +187,16 @@ func (c *Core) startLocalServer(
 	current := c.running
 	// Start has already returned the port, so a serve that ends on its own
 	// leaves the caller with a port that has no listener. The error is written to
-	// the stream the platform collects, and the port is reported as 0.
-	go func() {
+	// the stream the platform collects, and the port is reported as 0. Stop waits
+	// for the serve to end, so nothing it reports comes after Stop.
+	current.inFlight.Go(func() {
 		err := httpServer.Serve(listener)
 		if errors.Is(err, http.ErrServerClosed) {
 			return
 		}
 		current.isDown.Store(true)
 		res.ErrorHandler(err)
-	}()
+	})
 	return c.running.port, nil
 }
 

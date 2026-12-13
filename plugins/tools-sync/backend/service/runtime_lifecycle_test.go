@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account/accounttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
@@ -14,6 +15,9 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/settingswire"
 )
+
+// suspendedPeriod is how long a test watches a suspended runtime: the stream of hints opens again within it.
+const suspendedPeriod = 5 * time.Second
 
 func chooseSync(t *testing.T, server *countingServer) (*computer, *Backend) {
 	t.Helper()
@@ -38,6 +42,18 @@ func TestRuntime_AsksTheServerNothingWhileThePhoneIsSuspended(t *testing.T) {
 	// The loops wait on the clock before they ask the server again; Suspend returns once they stopped.
 	if waits := d.clock.countRunningWaits(); waits != 0 {
 		t.Errorf("%d waits of the sync run after the suspend, want none: the suspended plugin would ask the server again", waits)
+	}
+	before := server.getPaths()
+	window := time.After(suspendedPeriod)
+	for {
+		select {
+		case <-server.asked:
+			if after := server.getPaths(); len(after) > len(before) {
+				t.Fatalf("the suspended plugin sent %d requests to the sync server, want none: %v", len(after)-len(before), after[len(before):])
+			}
+		case <-window:
+			return
+		}
 	}
 }
 
