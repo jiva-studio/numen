@@ -59,7 +59,8 @@ const createReleaseGitHub = (releaseCommit) =>
   createGitHub({
     fetcher: async (url) => {
       const api = `https://api.github.com/repos/${INTERNAL_REPO}`
-      if (releaseCommit && url === `${api}/releases/latest`) return Response.json({ tag_name: 'v1' })
+      if (releaseCommit && url === `${api}/releases/latest`)
+        return Response.json({ tag_name: 'v1' })
       if (releaseCommit && url === `${api}/git/ref/tags/v1`) {
         return Response.json({ object: { type: 'commit', sha: releaseCommit } })
       }
@@ -220,15 +221,29 @@ describe('plugin audit run', () => {
 
       write(root, 'plugins/demo/README.md', '# Demo\n')
       const docs = commit(root, 'docs: demo', '2026-12-02T10:00:00Z')
-      const again = await runAudit({ root, releaseCommit: docs, catalogDir, runner: PASS, name: 'again' })
+      const again = await runAudit({
+        root,
+        releaseCommit: docs,
+        catalogDir,
+        runner: PASS,
+        name: 'again',
+      })
       assert.deepEqual(again.prepared.requestedPlugins, [])
       assert.deepEqual(again.published.updatedPlugins, [])
 
       write(root, 'plugins/demo/frontend/more.ts', 'export const more = 1\n')
       const changed = commit(root, 'feat: more', '2026-12-03T10:00:00Z')
-      const next = await runAudit({ root, releaseCommit: changed, catalogDir, runner: PASS, name: 'next' })
+      const next = await runAudit({
+        root,
+        releaseCommit: changed,
+        catalogDir,
+        runner: PASS,
+        name: 'next',
+      })
       assert.deepEqual(next.prepared.requestedPlugins, ['org.example.demo'])
-      const records = readJson(join(next.outDir, 'catalog', 'org.example.demo', 'audit.json')).records
+      const records = readJson(
+        join(next.outDir, 'catalog', 'org.example.demo', 'audit.json'),
+      ).records
       assert.deepEqual(
         records.map((record) => [record.version, record.commit]),
         [

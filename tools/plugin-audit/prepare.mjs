@@ -25,11 +25,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { toJson } from '@bufbuild/protobuf'
 import { ManifestSchema } from '../../libs/shared/protocol/src/numen/v1/manifest_pb.ts'
-import {
-  MANIFEST_FILE,
-  ManifestError,
-  parseManifest,
-} from '../shared/manifests.mjs'
+import { MANIFEST_FILE, ManifestError, parseManifest } from '../shared/manifests.mjs'
 import { execTool, runTool } from '../shared/tools.mjs'
 import { readPluginVersion } from '../plugin-versions/version.mjs'
 import {
