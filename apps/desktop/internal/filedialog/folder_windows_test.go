@@ -1,7 +1,6 @@
 package filedialog
 
 import (
-	"os"
 	"strings"
 	"testing"
 
@@ -20,10 +19,7 @@ func TestGetStartingFolderOpensTheDocumentsFolderNotTheWorkingDirectory(t *testi
 	t.Chdir(system)
 
 	got := getStartingFolder("")
-	if got != documents {
+	if got != documents || strings.EqualFold(got, system) {
 		t.Errorf("getStartingFolder(\"\") = %q, want %q", got, documents)
-	}
-	if wd, _ := os.Getwd(); strings.EqualFold(got, wd) {
-		t.Errorf("getStartingFolder(\"\") = %q, the working directory", got)
 	}
 }
