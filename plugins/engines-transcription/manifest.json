@@ -1,7 +1,7 @@
 {
   "id": "md.numen.engines.transcription",
   "name": "Audio Transcription",
-  "version": "2026.12.4",
+  "version": "0.0.0",
   "protocol": 1,
   "description": "Offline speech-to-text transcription for WAV, MP3, FLAC and M4A recordings",
   "capabilities": ["tools"],

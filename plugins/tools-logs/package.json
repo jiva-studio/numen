@@ -1,6 +1,5 @@
 {
   "name": "@numen/tools.logs",
-  "version": "2026.11.2",
   "private": true,
   "type": "module",
   "description": "Logs viewer plugin frontend for Numen",

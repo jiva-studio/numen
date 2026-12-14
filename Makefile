@@ -172,10 +172,20 @@ plugins_clean: ## remove what every plugin built
 plugins_stories: lib_ui_components_build ## draw the stories of every plugin, one engine at a time
 	node $(STORIES)/run.mjs $(PLUGIN_SDK)/stories plugins
 
+# Each plugin is packaged from a copy in a temporary folder whose manifest carries the version read from
+# git, so the archive and its name carry that version and the plugin folder keeps 0.0.0.
 .PHONY: plugins_package
-plugins_package: plugins_build ## package every plugin into a zip archive
-	@set -e; for dir in $(PLUGIN_DIRS); do \
-		(cd $(DESKTOP) && go run ./cmd/numen-plugin package $(CURDIR)/$$dir); \
+plugins_package: plugins_build ## package every plugin into a zip archive under its dist, named with its stamped version
+	@set -e; stage=$$(mktemp -d) && trap 'rm -rf "$$stage"' EXIT; \
+	for dir in $(PLUGIN_DIRS); do \
+		name=$$(basename "$$dir"); mkdir -p "$$stage/$$name"; \
+		tar -C "$$dir" -cf - --exclude node_modules --exclude 'dist/*.zip' . | tar -C "$$stage/$$name" -xf -; \
+	done; \
+	node $(PLUGIN_VERSIONS)/stamp.mjs --plugins "$$stage"; \
+	for dir in $(PLUGIN_DIRS); do \
+		name=$$(basename "$$dir"); \
+		(cd $(DESKTOP) && go run ./cmd/numen-plugin package "$$stage/$$name"); \
+		mkdir -p "$$dir/dist"; mv "$$stage/$$name"/dist/*.zip "$$dir/dist/"; \
 	done
 
 .PHONY: flashcards
@@ -513,6 +523,7 @@ define bundle
 		done; \
 	done
 	cp $(PLUGINS)/plugins-index.json "$(1).app/Contents/Resources/plugins/"
+	node $(PLUGIN_VERSIONS)/stamp.mjs --plugins "$(1).app/Contents/Resources/plugins"
 	node $(PLUGIN_BUNDLE)/select.mjs --target $(5) --verify "$(1).app/Contents/Resources/plugins"
 	printf 'APPL????' > "$(1).app/Contents/PkgInfo"
 	plutil -lint "$(1).app/Contents/Info.plist"
@@ -699,17 +710,9 @@ tool_commands_check: ## verify how plugin commands are read for the manual
 tools_lint: ## lint the node scripts under tools/
 	cd tools && ../node_modules/.bin/eslint .
 
-.PHONY: plugin_versions_check
-plugin_versions_check: ## verify every changed plugin raised its <year>.<month>.<build> version (usage: make plugin_versions_check [base=origin/main])
-	node $(PLUGIN_VERSIONS)/check.mjs --base $(or $(base),origin/main)
-
-.PHONY: plugin_versions_bump
-plugin_versions_bump: ## write the next version into every changed plugin (usage: make plugin_versions_bump [base=origin/main])
-	node $(PLUGIN_VERSIONS)/check.mjs --base $(or $(base),origin/main) --write
-
 .PHONY: plugin_versions_test
-plugin_versions_test: ## test the plugin version check
-	node --test $(PLUGIN_VERSIONS)/check.test.mjs
+plugin_versions_test: ## test the plugin versions read from git
+	node --test $(PLUGIN_VERSIONS)/version.test.mjs
 
 .PHONY: checks
 checks: ## run the registered checks of tools/checks (usage: make checks [TAGS=fast,ts|go] [EXCLUDE=slow] [ONLY=go/layers] [CHANGED=1] [LIST=1] [SELFTEST=1]; TAGS=? lists the tags)

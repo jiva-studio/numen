@@ -74,6 +74,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref || github.sha }}
+          # A plugin of the monorepo takes its version from the commits that changed it.
+          fetch-depth: ${{ inputs.monorepo && '0' || '1' }}
           persist-credentials: false
 
       - id: meta
@@ -123,6 +125,12 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
+
+      # Before anything compiles, packages or indexes the plugins, each manifest takes the version read
+      # from git (tools/plugin-versions), so the archives, the index and the apps built from them agree.
+      - name: Stamp the plugin versions
+        if: inputs.monorepo
+        run: node tools/plugin-versions/stamp.mjs
 
       - name: Setup Go
         if: steps.meta.outputs.has_backend == 'true'

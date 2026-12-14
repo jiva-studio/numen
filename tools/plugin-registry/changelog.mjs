@@ -1,9 +1,9 @@
 /**
- * The changelog of a plugin of this repository, from the history of its folder: the commits that
- * touched it, grouped by the commit that changed the `version` of its manifest.
+ * The changelog of a plugin of this repository, from the history of its folder: each commit that
+ * changed the plugin is a version (`tools/plugin-versions/version.mjs`).
  */
-import { readManifestVersion } from '../shared/manifests.mjs'
 import { execTool } from '../shared/tools.mjs'
+import { listPluginVersions } from '../plugin-versions/version.mjs'
 
 /** How many versions a changelog keeps, newest first. */
 export const CHANGELOG_VERSIONS = 30
@@ -21,32 +21,6 @@ export const readCommits = (root, path) =>
       return { hash, date, subject: subject.join('\t') }
     })
 
-const readVersions = (root, path) => {
-  const hashes = runGit(root, ['log', '--format=%H', '-G"version"', '--', path])
-    .split('\n')
-    .filter(Boolean)
-  const versions = new Map()
-  for (const hash of hashes) {
-    try {
-      versions.set(hash, readManifestVersion(runGit(root, ['show', `${hash}:${path}`]), path))
-    } catch {
-      // A revision whose manifest has no version, or no manifest, starts no version.
-    }
-  }
-  return versions
-}
-
-/**
- * Groups commits into versions. A commit whose manifest declares a version other than the one
- * before closes a version with itself and the commits since the previous one; the commits after the
- * last version change belong to no released version and are left out. Only features and fixes are
- * listed, without their type, and a version with neither is left out.
- *
- * @param {{ hash: string, date: string, subject: string }[]} commits - newest first
- * @param {Map<string, string>} versions - the version declared at a commit, where one may have changed
- * @param {number} limit - how many versions to keep
- * @returns {{ version: string, date: string, changes: string[] }[]} newest first
- */
 /** The type of a commit a person using the plugin notices: a feature or a fix. */
 const NOTICED = /^(feat|fix)(\([^)]*\))?!?: /
 
@@ -56,22 +30,21 @@ export const readNoticedChange = (subject) => {
   return match ? subject.slice(match[0].length) : null
 }
 
-export const groupByVersion = (commits, versions, limit = CHANGELOG_VERSIONS) => {
-  const groups = []
-  let current = null
-  let pending = []
-  for (const commit of [...commits].reverse()) {
-    const change = readNoticedChange(commit.subject)
-    if (change !== null) pending.push(change)
-    const version = versions.get(commit.hash)
-    if (version === undefined || version === current) continue
-    if (pending.length > 0) groups.push({ version, date: commit.date, changes: pending.reverse() })
-    current = version
-    pending = []
-  }
-  return groups.reverse().slice(0, limit)
-}
-
+/**
+ * The versions a person notices, newest first: a version whose commit is a feature or a fix, with
+ * the subject of that commit without its type.
+ *
+ * @param {{ version: string, date: string, subject: string }[]} versions - oldest first
+ * @param {number} limit - how many versions to keep
+ * @returns {{ version: string, date: string, changes: string[] }[]} newest first
+ */
+export const listChangelog = (versions, limit = CHANGELOG_VERSIONS) =>
+  versions
+    .map(({ version, date, subject }) => ({ version, date, change: readNoticedChange(subject) }))
+    .filter((one) => one.change !== null)
+    .reverse()
+    .slice(0, limit)
+    .map(({ version, date, change }) => ({ version, date, changes: [change] }))
 
 /**
  * Whether a commit was written by a GitHub App such as `dependabot[bot]`.
@@ -123,18 +96,20 @@ export const readAuthors = (root, path) =>
     })
 
 /**
- * The changelog, last change date and contributors of the plugin folder `folder` under `plugins/`.
+ * The version, changelog, last change date and contributors of the plugin folder `folder` under
+ * `plugins/`.
  *
  * @param {string} root - the repository root
  * @param {string} folder - the plugin folder name
  * @param {Map<string, { login: string, avatarUrl: string | null }>} [accounts] - GitHub accounts by commit hash
- * @returns {{ changelog: { version: string, date: string, changes: string[] }[], updatedAt: string | null, contributors: { name: string, commits: number, login: string | null, avatarUrl: string | null }[] }}
+ * @returns {{ version: string | null, changelog: { version: string, date: string, changes: string[] }[], updatedAt: string | null, contributors: { name: string, commits: number, login: string | null, avatarUrl: string | null }[] }}
  */
 export const readInternalHistory = (root, folder, accounts = new Map()) => {
   const commits = readCommits(root, `plugins/${folder}`)
-  const versions = readVersions(root, `plugins/${folder}/manifest.json`)
+  const versions = listPluginVersions(root, folder)
   return {
-    changelog: groupByVersion(commits, versions),
+    version: versions.at(-1)?.version ?? null,
+    changelog: listChangelog(versions),
     updatedAt: commits[0]?.date ?? null,
     contributors: countContributors(readAuthors(root, `plugins/${folder}`), accounts),
   }

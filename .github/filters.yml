@@ -282,12 +282,16 @@ plugin_stories:
   - plugins/*/frontend/**
   - tools/ci-stories/**
   - '!**/*.md'
-plugin_versions:
+plugin_tools:
   - *ci_router
   - *node_lock
   - .github/workflows/plugins.yml
-  - plugins/**
+  - plugins/*/manifest.json
+  - plugins/*/package.json
+  - plugins/*/sharing.json
   - tools/plugin-versions/**
+  - tools/shared/manifests*.mjs
+  - libs/shared/protocol/src/numen/v1/manifest_pb.ts
   - tools/build-plugin-index/**
   - tools/bundle-plugins/**
 

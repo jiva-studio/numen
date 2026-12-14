@@ -1,7 +1,7 @@
 {
   "id": "md.numen.agents.tools.window",
   "name": "Window Interaction Tools",
-  "version": "2026.12.1",
+  "version": "0.0.0",
   "protocol": 1,
   "description": "Workspace context and diffs of proposed note edits for AI assistants",
   "capabilities": ["tools"],
