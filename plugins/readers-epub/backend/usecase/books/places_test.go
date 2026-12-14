@@ -151,9 +151,9 @@ func (f readFailingFiles) Read(context.Context, string) ([]byte, domain.FileStat
 	return nil, domain.FileStat{}, f.err
 }
 
-// A book whose file is listed but whose bytes are gone by the time they are read is not on this
+// A book whose file is listed but whose bytes are missing when they are read is not on this
 // device, and not a book that cannot be parsed.
-func TestGetCfiOfABookWhoseBytesAreGoneFailsItsPrecondition(t *testing.T) {
+func TestGetCfiOfABookWithoutItsBytesFailsItsPrecondition(t *testing.T) {
 	books, _ := newGuidedReader(t)
 	goneBooks := NewReader(func(id domain.VaultID) host.FileReader {
 		return readFailingFiles{FileReader: books.getVault(id), err: host.ErrFileAbsent}
