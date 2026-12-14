@@ -280,6 +280,44 @@ export const SettingsInGroups: Story = {
   },
 }
 
+/* What a plugin contributes. ------------------------------------------------ */
+
+/**
+ * The Contributes tab of Numen Sync: each section its own titled group with the number of its rows,
+ * the permissions first with their meaning, then the settings with their descriptions.
+ */
+export const SettingsContributesOfAPlugin: Story = {
+  render: () => ({
+    components: { SettingsTab },
+    setup: () => ({
+      state: createSettingsState(createShippedInstallation(), {
+        initialPluginId: ref('md.numen.tools.sync'),
+      }),
+    }),
+    template: `
+      <div class="numen" style="block-size: 60rem; background: var(--numen-surface)">
+        <SettingsTab :state="state" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Contributes' }))
+    const panel = canvas.getByRole('tabpanel')
+
+    const headings = within(panel).getAllByRole('heading', { level: 3 })
+    await expect(headings.slice(0, 3).map((one) => one.textContent)).toStrictEqual([
+      'Permissions',
+      'Settings',
+      'Commands',
+    ])
+    const settings = headings[1]?.closest('section')
+    if (!settings) throw new Error('no group of settings')
+    await expect(within(settings).getByText('5')).toBeVisible()
+    await expect(within(settings).getByText('Sync server')).toBeVisible()
+  },
+}
+
 /* The code audit of a plugin. ---------------------------------------------- */
 
 const AUDITED_PLUGIN = 'md.numen.agents.claude'

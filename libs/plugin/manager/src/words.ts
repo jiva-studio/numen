@@ -1,4 +1,4 @@
-import type { PluginContributionKind } from './pluginInfo'
+import type { ContributionSectionKind } from './contributions'
 import type { PluginAuditSeverity, PluginAuditStatus } from './plugins'
 import type { PluginCheckStatus } from './report'
 import type { PluginState } from './state'
@@ -45,7 +45,8 @@ const PLUGIN_STATES: Readonly<Record<PluginState, string>> = {
   available: 'Not installed',
 }
 
-const CONTRIBUTION_KINDS: Readonly<Record<PluginContributionKind, string>> = {
+const CONTRIBUTION_KINDS: Readonly<Record<ContributionSectionKind, string>> = {
+  settings: 'Settings',
   commands: 'Commands',
   keybindings: 'Keybindings',
   tabKinds: 'Tab kinds',
