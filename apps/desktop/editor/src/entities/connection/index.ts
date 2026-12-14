@@ -34,6 +34,7 @@ export {
   getCompleteRows,
   getConnectionUsability,
   getRowKey,
+  listDetectedRows,
   moveRow,
   readRows,
   sortByUsability,

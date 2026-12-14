@@ -1,6 +1,7 @@
 package settings_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"testing"
@@ -101,8 +102,15 @@ func TestTheShellIsAUseOfItsRerankingConnectionAndDeletingTheConnectionRemovesIt
 	if err := rows.RemoveRows(searchWorkID); err != nil {
 		t.Fatal(err)
 	}
-	if len(writes) == 0 || !reflect.DeepEqual(writes[0], settingsdomain.Setting{Path: []string{"app", "search", "reranking"}, JSON: "[]"}) {
-		t.Errorf("writes %+v, want the rows of the shell without the connection", writes)
+	if len(writes) == 0 || !reflect.DeepEqual(writes[0], settingsdomain.Setting{Path: []string{"app", "search", "reranking"}, JSON: "null"}) {
+		t.Errorf("writes %+v, want the rows of the shell not set", writes)
+	}
+	if err := store.Write(writes); err != nil {
+		t.Fatal(err)
+	}
+	setting, err := rows.ReadRowSetting(settingsdomain.AppOwner, rerank.Operation)
+	if err != nil || len(setting.Rows) != 0 || !setting.IsDetectedOnly {
+		t.Errorf("the rows of the shell are %+v, %v, want the detected rerankers in force again", setting, err)
 	}
 }
 
@@ -119,5 +127,45 @@ func TestAWindowOutOfItsBoundsIsRefusedAndTheDefaultApplies(t *testing.T) {
 		if limits.DefaultLimit != 30 {
 			t.Errorf("the default limit in force is %d, want 30", limits.DefaultLimit)
 		}
+	}
+}
+
+func TestTheShellRerankingUsesTheDetectedRerankersWhileItIsNotSet(t *testing.T) {
+	for _, search := range []string{`{}`, `{"reranking":null}`} {
+		_, store := openSearch(t, search)
+		var writes []settingsdomain.Setting
+
+		setting, err := newSearchRows(store, &writes).ReadRowSetting(settingsdomain.AppOwner, rerank.Operation)
+
+		if err != nil || len(setting.Rows) != 0 || !setting.IsDetectedOnly {
+			t.Errorf("search %s: the rows of the shell are %+v, %v, want the detected rerankers", search, setting, err)
+		}
+	}
+}
+
+func TestTheShellRerankingEmptiedByThePersonStaysEmpty(t *testing.T) {
+	_, store := openSearch(t, `{"reranking":[{"connection":"c1f0a9e20"}]}`)
+
+	content, _, err := store.WriteJSON([]settingsdomain.Setting{{Path: []string{"app", "search", "reranking"}, JSON: "[]"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var written struct {
+		App struct {
+			Search struct {
+				Reranking []any `json:"reranking"`
+			} `json:"search"`
+		} `json:"app"`
+	}
+	if err := json.Unmarshal([]byte(content), &written); err != nil {
+		t.Fatal(err)
+	}
+	if written.App.Search.Reranking == nil || len(written.App.Search.Reranking) != 0 {
+		t.Errorf("the settings written are %s, want the empty reranking kept", content)
+	}
+	var writes []settingsdomain.Setting
+	setting, err := newSearchRows(store, &writes).ReadRowSetting(settingsdomain.AppOwner, rerank.Operation)
+	if err != nil || len(setting.Rows) != 0 || setting.IsDetectedOnly {
+		t.Errorf("the rows of the shell are %+v, %v, want no reranker at all", setting, err)
 	}
 }
