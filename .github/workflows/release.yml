@@ -1197,6 +1197,40 @@ jobs:
             $prerelease \
             "${assets[@]}"
 
+  # The snap goes to the Snap Store as numen-md: a stable release to its stable
+  # channel, a nightly to edge.
+  snapstore:
+    name: Snap Store
+    environment: production
+    if: ${{ !cancelled() && needs.announce.result == 'success' && needs.snap.result == 'success' }}
+    needs: [naming, snap, announce]
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: numen-linux-amd64-snap
+          path: ${{ runner.temp }}/snap
+
+      - name: Find the snap
+        id: built
+        run: |
+          set -euo pipefail
+          snap=$(find "$RUNNER_TEMP/snap" -maxdepth 1 -name '*.snap' -print -quit)
+          if [ -z "$snap" ]; then
+            echo "::error::no snap to publish"
+            exit 1
+          fi
+          echo "snap=$snap" >> "$GITHUB_OUTPUT"
+
+      - uses: snapcore/action-publish@214b86e5ca036ead1668c79afb81e550e6c54d40 # v1.2.0
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        with:
+          snap: ${{ steps.built.outputs.snap }}
+          release: ${{ needs.naming.outputs.channel == 'stable' && 'stable' || 'edge' }}
+
   # The feed of the channel on the download host, where installed copies and
   # the page read it. It is written after the release, so it never names a
   # file that is not on GitHub yet.

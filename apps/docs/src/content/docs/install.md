@@ -57,7 +57,7 @@ sudo snap install --dangerous ./numen-linux-amd64.snap
 A snap can access your home folder and, once you allow it, a disk you plug in:
 
 ```sh
-sudo snap connect numen:removable-media
+sudo snap connect numen-md:removable-media
 ```
 
 ### Arch
@@ -110,7 +110,7 @@ outside the application and is kept.
 | ------------------ | ----------------------------------------- |
 | Linux              | `~/.config/numen/`                        |
 | Linux, the flatpak | `~/.var/app/md.numen.Numen/config/numen/` |
-| Linux, the snap    | `~/snap/numen/current/.config/numen/`     |
+| Linux, the snap    | `~/snap/numen-md/current/.config/numen/`  |
 | macOS              | `~/Library/Application Support/numen/`    |
 | Windows            | `%AppData%\numen\`                        |
 
