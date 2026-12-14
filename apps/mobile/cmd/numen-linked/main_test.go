@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -199,4 +202,76 @@ func TestStartCoreReturnsErrorOnInvalidFilesystemPaths(t *testing.T) {
 			t.Errorf("core = %v, want nil on error", core)
 		}
 	})
+}
+
+func TestStartCoreReportsAThemesFolderItCannotMakeOnItsErrorStream(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"} {
+		t.Setenv(name, dir)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "themes"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var errOut bytes.Buffer
+	core, err := startCore(dir, &errOut)
+	if err != nil {
+		t.Fatalf("startCore: %v\n%s", err, errOut.String())
+	}
+	if err := core.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(errOut.String(), "numen-linked: themes:") {
+		t.Errorf("error stream = %q, want the themes folder reported by numen-linked", errOut.String())
+	}
+}
+
+// refusingListener is a listener whose close fails, once the server using it is accepting on it.
+type refusingListener struct {
+	net.Listener
+	err      error
+	accepted chan struct{}
+	once     *sync.Once
+}
+
+func (l refusingListener) Accept() (net.Conn, error) {
+	l.once.Do(func() { close(l.accepted) })
+	return l.Listener.Accept()
+}
+
+func (l refusingListener) Close() error {
+	return errors.Join(l.err, l.Listener.Close())
+}
+
+func TestCloseAnswersTheErrorOfAServerThatWillNotClose(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"} {
+		t.Setenv(name, dir)
+	}
+	var errOut bytes.Buffer
+	core, err := startCore(dir, &errOut)
+	if err != nil {
+		t.Fatalf("startCore: %v\n%s", err, errOut.String())
+	}
+	var listenConfig net.ListenConfig
+	inner, err := listenConfig.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	closeErr := errors.New("the listener will not close")
+	accepted := make(chan struct{})
+	stubborn := &http.Server{ReadHeaderTimeout: time.Minute}
+	go func() {
+		if err := stubborn.Serve(refusingListener{inner, closeErr, accepted, &sync.Once{}}); !errors.Is(err, http.ErrServerClosed) {
+			t.Error(err)
+		}
+	}()
+	<-accepted
+	if err := core.server.Close(); err != nil {
+		t.Fatal(err)
+	}
+	core.server = stubborn
+
+	if err := core.Close(); !errors.Is(err, closeErr) {
+		t.Errorf("Close() = %v, want the error of closing the server", err)
+	}
 }
