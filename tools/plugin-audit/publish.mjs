@@ -55,7 +55,7 @@ export function publishAudits({ preparedDir, reviewsDir, outDir }) {
     if (isHistoryChanged) {
       writePluginHistory(outDir, history)
       updatedPlugins.push(pluginId)
-      console.log(`${pluginId}: rescanned (${history.records[0].status})`)
+      console.log(`${pluginId}: history rewritten (${history.records.length} records)`)
       continue
     }
     if (!record) continue

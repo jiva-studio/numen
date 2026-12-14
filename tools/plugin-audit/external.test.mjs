@@ -10,6 +10,7 @@ import { pathToFileURL } from 'node:url'
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import { execTool } from '../shared/tools.mjs'
 import { createGitHub } from '../plugin-registry/external.mjs'
+import { INTERNAL_REPO } from '../plugin-registry/internal.mjs'
 import { SOURCE_LIMITS } from '../plugin-registry/revision.mjs'
 import { preparePlugins } from './prepare.mjs'
 import { publishAudits } from './publish.mjs'
@@ -172,7 +173,11 @@ describe('external plugin audit', () => {
     git(['init', '--quiet'])
     git(['add', '-A'])
     git(['commit', '--quiet', '-m', 'init'])
-    const internal = await runAudit({ root: internalRoot, work: join(base, 'internal-run') })
+    const internal = await runAudit({
+      root: internalRoot,
+      work: join(base, 'internal-run'),
+      releases: { [INTERNAL_REPO]: { tag: 'v1', commit: git(['rev-parse', 'HEAD']) } },
+    })
 
     const external = await runAudit({
       root: createEmptyRoot(),
@@ -184,19 +189,26 @@ describe('external plugin audit', () => {
 
     assert.deepEqual(external.prepared, { requestedPlugins: [ID], failedPlugins: [] })
     assert.deepEqual(external.published.updatedPlugins, [ID])
-    assert.deepEqual(external.readRequest(ID), internal.readRequest(ID))
+    const { user: externalUser, ...externalRequest } = external.readRequest(ID)
+    const { user: internalUser, ...internalRequest } = internal.readRequest(ID)
+    assert.deepEqual(externalRequest, internalRequest)
+    const internalVersion = internal.readPreparation(ID).record.version
+    assert.equal(externalUser.replaceAll('1.2.0', internalVersion), internalUser)
     const {
       commit: externalCommit,
       auditedAt: _a,
+      version: externalVersion,
       ...externalRecord
     } = external.readPreparation(ID).record
     const {
       commit: internalCommit,
       auditedAt: _b,
+      version: _c,
       ...internalRecord
     } = internal.readPreparation(ID).record
     assert.deepEqual(externalRecord, internalRecord)
     assert.equal(externalCommit, commit)
+    assert.equal(externalVersion, '1.2.0')
     assert.notEqual(internalCommit, commit)
 
     const [record] = external.readHistory(ID).records
