@@ -6,7 +6,7 @@ import type {
   ConnectionInfo,
   ConnectionTypeInfo,
   OperationTitles,
-  RowOption,
+  RowOptionList,
 } from '@/entities/connection'
 
 /**
@@ -27,7 +27,7 @@ export interface InstallationConnections {
     field: string,
     options: Readonly<Record<string, string>>,
     operations: readonly string[],
-  ) => Promise<Result<readonly RowOption[], string>>
+  ) => Promise<Result<RowOptionList, string>>
   /** How many notes the shown vault holds. Rows of connections for embeddings say it before they index. */
   countNotes(): Promise<number>
 }

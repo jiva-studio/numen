@@ -169,10 +169,12 @@ func (notRunning) OpenRunningProvider(context.Context, string) (connectionport.P
 	return nil, nil, false
 }
 
-// modelList is a provider that lists two models and counts the listings.
+// modelList is a provider that lists two models and counts the listings; a partial one marks its list as
+// missing models.
 type modelList struct {
-	mu     sync.Mutex
-	listed int
+	mu        sync.Mutex
+	listed    int
+	isPartial bool
 }
 
 func (m *modelList) countListings() int {
@@ -195,7 +197,7 @@ func (m *modelList) ListOptions(context.Context, string, modelcall.ProviderCall,
 	m.listed++
 	return modelcall.ListedOptions{Options: []modelcall.Option{
 		{Value: "google/gemini-2.5-flash", Title: "Gemini 2.5 Flash", Group: "Google"}, {Value: "qwen/qwen3-8b"},
-	}}, nil
+	}, IsPartial: m.isPartial}, nil
 }
 
 func (m *modelList) ListDetected(context.Context, modelcall.ProviderCall) ([]modelcall.DetectedConnection, error) {
@@ -539,5 +541,20 @@ func TestListRowOptionsAsksTheProviderAgainEachTime(t *testing.T) {
 
 	if listed := provider.countListings(); listed != 2 {
 		t.Errorf("the provider listed %d times, want twice", listed)
+	}
+}
+
+func TestListRowOptionsMarksAListThatMissesValuesAsPartial(t *testing.T) {
+	for _, isPartial := range []bool{true, false} {
+		handler := newHandlerOver(newKeys(), fixedUses{}, &modelList{isPartial: isPartial})
+		created := mustCreate(t, handler)
+
+		response, err := handler.ListRowOptions(t.Context(), connect.NewRequest(&v1.ListRowOptionsRequest{
+			ConnectionId: created.Msg.GetConnection().GetId(), Field: "model",
+		}))
+
+		if err != nil || response.Msg.GetIsPartial() != isPartial || len(response.Msg.GetOptions()) != 2 {
+			t.Errorf("partial %v: response = %v, %v", isPartial, response, err)
+		}
 	}
 }

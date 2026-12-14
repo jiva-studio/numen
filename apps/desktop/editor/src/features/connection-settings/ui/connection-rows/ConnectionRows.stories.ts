@@ -162,18 +162,21 @@ const render =
             operations: readonly string[],
           ) => {
             if (field === 'model')
-              return Promise.resolve(asValue(listModels(connectionId, operations)))
+              return Promise.resolve(
+                asValue({ options: listModels(connectionId, operations), isPartial: false }),
+              )
             const isGoogle =
               connectionId === WORK.id && (options['model'] ?? '').startsWith('google/')
             return Promise.resolve(
-              asValue(
-                isGoogle
+              asValue({
+                options: isGoogle
                   ? [
                       { value: 'low', title: 'Low', group: '' },
                       { value: 'high', title: 'High', group: '' },
                     ]
                   : [],
-              ),
+                isPartial: false,
+              }),
             )
           },
         ),

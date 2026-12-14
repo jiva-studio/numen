@@ -16,7 +16,7 @@
         "rowFields": [
           {
             "key": "model",
-            "type": "string",
+            "type": "enum",
             "title": "Model",
             "required": true,
             "optionsFrom": "llm.models"

@@ -71,7 +71,10 @@ const createClient = (overrides: Partial<ConnectionClient> = {}): ConnectionClie
 
 const createStore = (client: ConnectionClient) => {
   const notify = vi.fn()
-  const api = createConnectionApi({ ...client, listRowOptions: () => Promise.resolve(asValue([])) })
+  const api = createConnectionApi({
+    ...client,
+    listRowOptions: () => Promise.resolve(asValue({ options: [], isPartial: false })),
+  })
   return { api, notify, store: createConnectionStore(api, notify) }
 }
 
@@ -90,7 +93,9 @@ describe('createConnectionStore', () => {
 
   it('lists row options through the client', async () => {
     const listRowOptions = vi.fn((_request: object) =>
-      Promise.resolve(asValue([{ value: 'gpt-4o', title: 'GPT-4o', group: '' }])),
+      Promise.resolve(
+        asValue({ options: [{ value: 'gpt-4o', title: 'GPT-4o', group: '' }], isPartial: false }),
+      ),
     )
     const api = createConnectionApi({ ...createClient(), listRowOptions })
 
@@ -104,7 +109,7 @@ describe('createConnectionStore', () => {
     })
     expect(answer).toStrictEqual({
       ok: true,
-      value: [{ value: 'gpt-4o', title: 'GPT-4o', group: '' }],
+      value: { options: [{ value: 'gpt-4o', title: 'GPT-4o', group: '' }], isPartial: false },
     })
   })
 

@@ -6,15 +6,19 @@ const SETTING = 'section.connection-rows'
 const SETTING_NAME = '.island-card__title'
 const ROW = 'li.connection-rows__row'
 const CONNECTION = 'Connection'
-/** A list the service gives may arrive after the search line is shown; a value it does not hold is typed after this time. */
+/** How long the service may take to list the values of a field; the field is busy until it has. */
 const LISTING_LIMIT_MS = 10_000
+/** How long a list that has arrived may take to show the value searched for. */
+const SHOWING_LIMIT_MS = 1_000
 
 export class ConnectionRows {
   constructor(private readonly page: Page) {}
 
   /** The block of the setting with the title, which holds its rows and the button that adds one. */
   getSetting(panel: Locator, title: string): Locator {
-    const name = this.page.locator(SETTING_NAME, { hasText: new RegExp(`^${escapeRegExp(title)}$`) })
+    const name = this.page.locator(SETTING_NAME, {
+      hasText: new RegExp(`^${escapeRegExp(title)}$`),
+    })
     return panel.locator(SETTING).filter({ has: name })
   }
 
@@ -47,24 +51,47 @@ export class ConnectionRows {
     await this.page.getByRole('option', { name: new RegExp(`^${escapeRegExp(name)}`) }).click()
   }
 
-  /** A field of text, such as the model, is chosen from the list the service gives once it holds the value, and typed when it does not. */
+  /**
+   * A field is chosen from the list the service gives once the list has arrived and holds the value. A list that
+   * missed values the service could not read is asked again when the field opens, so a value it lacks is looked
+   * for in a second opening; a field of text then takes the value typed.
+   */
   async chooseValue(row: Locator, field: string, value: string): Promise<void> {
-    await this.getField(row, field).click()
+    const button = this.getField(row, field)
     const search = this.page.getByRole('combobox', { name: `Search ${field.toLowerCase()}` })
-    const option = this.page.getByRole('menuitemradio', { name: value, exact: true })
-    await expect(search.or(option).first()).toBeVisible()
-    if ((await search.count()) === 0) {
-      await option.click()
-      return
-    }
-    await search.fill(value)
     const listed = this.page
       .getByRole('option', { name: value, exact: true })
       .or(this.page.getByRole('option', { name: new RegExp(`^${escapeRegExp(value)}.*\\|`) }))
       .first()
-    const isListed = await listed.waitFor({ timeout: LISTING_LIMIT_MS }).then(() => true, () => false)
-    if (isListed) await listed.click()
-    else await search.press('Enter')
+    for (const opening of [1, 2]) {
+      await button.click()
+      const option = this.page.getByRole('menuitemradio', { name: value, exact: true })
+      await expect(search.or(option).first()).toBeVisible()
+      if ((await search.count()) === 0) {
+        await option.click()
+        return
+      }
+      await search.fill(value)
+      await expect(button).not.toHaveAttribute('aria-busy', 'true', { timeout: LISTING_LIMIT_MS })
+      if (
+        await listed.waitFor({ timeout: SHOWING_LIMIT_MS }).then(
+          () => true,
+          () => false,
+        )
+      ) {
+        await listed.click()
+        return
+      }
+      if (opening === 1) {
+        await search.press('Escape')
+        await expect(search).toHaveCount(0)
+      }
+    }
+    await search.press('Enter')
+    await expect(
+      button,
+      `the field "${field}" lists no "${value}" and takes no typed value`,
+    ).toContainText(value)
   }
 
   /** The button of a field of a row: Connection, or a field of the connection such as Model; it reads the value chosen. */

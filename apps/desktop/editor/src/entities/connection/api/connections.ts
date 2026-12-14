@@ -11,7 +11,7 @@ import type {
   ConnectionFailure,
   ConnectionInfo,
   ConnectionTypeList,
-  RowOption,
+  RowOptionList,
 } from '../lib/types'
 
 /** The calls of the connections over `connections`. */
@@ -54,7 +54,7 @@ export const createConnectionApi = (connections: ConnectionClient) => ({
     field: string,
     options: Readonly<Record<string, string>>,
     operations: readonly string[],
-  ): Promise<Result<readonly RowOption[], ConnectionFailure>> =>
+  ): Promise<Result<RowOptionList, ConnectionFailure>> =>
     connections.listRowOptions({ connectionId, field, options, operations }),
 })
 

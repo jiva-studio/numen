@@ -140,7 +140,7 @@ export const createInstallation = (overrides: InstallationOverrides = {}): Insta
       delete: fn(() => Promise.resolve(asValue(undefined))),
       ...pickOf(overrides, EDITS_KEYS),
     },
-    listRowOptions: fn(() => Promise.resolve(asValue([]))),
+    listRowOptions: fn(() => Promise.resolve(asValue({ options: [], isPartial: false }))),
     countNotes: fn(() => Promise.resolve(0)),
     ...pickOf(overrides, CONNECTIONS_KEYS),
   },

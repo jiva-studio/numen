@@ -89,6 +89,7 @@ export {
   type ConnectionClient,
   type RowOptionsRequest,
   type RowOption,
+  type RowOptionList,
   createConnectionClient,
 } from './connections'
 export {

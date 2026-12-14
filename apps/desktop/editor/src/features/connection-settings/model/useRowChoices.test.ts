@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
-import type { ConnectionFieldInfo, RowDraft, RowOption } from '@/entities/connection'
+import type { ConnectionFieldInfo, RowDraft, RowOptionList } from '@/entities/connection'
 import type { Result } from '@numen/result'
 import type { ListRowOptions } from './types'
 import { WORDS as words } from '../words'
@@ -45,11 +45,14 @@ describe('useRowChoices', () => {
     ])
     const listRowOptions = vi.fn<ListRowOptions>(async () => ({
       ok: true,
-      value: [
-        { value: 'gpt-4', title: 'GPT 4', group: 'OpenAI' },
-        { value: 'gpt-4o', title: '', group: '' },
-        { value: 'same', title: 'same', group: '' },
-      ],
+      value: {
+        options: [
+          { value: 'gpt-4', title: 'GPT 4', group: 'OpenAI' },
+          { value: 'gpt-4o', title: '', group: '' },
+          { value: 'same', title: 'same', group: '' },
+        ],
+        isPartial: false,
+      },
     }))
 
     const scope = effectScope()
@@ -90,7 +93,7 @@ describe('useRowChoices', () => {
     ])
     const listRowOptions = vi.fn<ListRowOptions>(async () => ({
       ok: true,
-      value: [{ value: 'us', title: 'US', group: '' }],
+      value: { options: [{ value: 'us', title: 'US', group: '' }], isPartial: false },
     }))
 
     const scope = effectScope()
@@ -187,15 +190,15 @@ describe('useRowChoices', () => {
       createField({ key: 'model', title: 'Model', isRequired: true, optionsFrom: 'models' }),
     ])
 
-    const pendingModels: ((result: Result<readonly RowOption[], string>) => void)[] = []
+    const pendingModels: ((result: Result<RowOptionList, string>) => void)[] = []
     const listRowOptions = vi.fn<ListRowOptions>((_conn, fieldKey) => {
       if (fieldKey === 'region') {
         return Promise.resolve({
           ok: true,
-          value: [{ value: 'us', title: 'US', group: '' }],
+          value: { options: [{ value: 'us', title: 'US', group: '' }], isPartial: false },
         })
       }
-      return new Promise<Result<readonly RowOption[], string>>((resolve) => {
+      return new Promise<Result<RowOptionList, string>>((resolve) => {
         pendingModels.push(resolve)
       })
     })
@@ -214,7 +217,10 @@ describe('useRowChoices', () => {
     expect(state.fields.value[0]!.choices).toStrictEqual([{ id: 'us', text: 'US', detail: 'us' }])
 
     // Resolve first model request.
-    pendingModels[0]!({ ok: true, value: [{ value: 'm1', title: 'M1', group: '' }] })
+    pendingModels[0]!({
+      ok: true,
+      value: { options: [{ value: 'm1', title: 'M1', group: '' }], isPartial: false },
+    })
     await flush()
     expect(state.fields.value[1]!.choices).toStrictEqual([{ id: 'm1', text: 'M1', detail: 'm1' }])
 
@@ -229,11 +235,17 @@ describe('useRowChoices', () => {
     await nextTick()
 
     // Resolve latest (#3) first, then stale (#2).
-    pendingModels[2]!({ ok: true, value: [{ value: 'm3', title: 'M3', group: '' }] })
+    pendingModels[2]!({
+      ok: true,
+      value: { options: [{ value: 'm3', title: 'M3', group: '' }], isPartial: false },
+    })
     await flush()
     expect(state.fields.value[1]!.choices).toStrictEqual([{ id: 'm3', text: 'M3', detail: 'm3' }])
 
-    pendingModels[1]!({ ok: true, value: [{ value: 'm2', title: 'M2', group: '' }] })
+    pendingModels[1]!({
+      ok: true,
+      value: { options: [{ value: 'm2', title: 'M2', group: '' }], isPartial: false },
+    })
     await flush()
     expect(state.fields.value[1]!.choices).toStrictEqual([{ id: 'm3', text: 'M3', detail: 'm3' }])
 
@@ -273,6 +285,67 @@ describe('useRowChoices', () => {
       words.connectionRowsOptionsFailed('Beta', 'Numen is not responding; retrying'),
     )
 
+    scope.stop()
+  })
+
+  it('asks again for a list that missed values when the field is opened, and keeps it on show meanwhile', async () => {
+    const row = ref(createRow())
+    const fieldsDef = ref<readonly ConnectionFieldInfo[]>([
+      createField({ key: 'model', type: 'enum', title: 'Model', optionsFrom: 'llm.models' }),
+    ])
+    const answers: ((result: Result<RowOptionList, string>) => void)[] = []
+    const listRowOptions = vi.fn<ListRowOptions>(
+      () => new Promise<Result<RowOptionList, string>>((resolve) => answers.push(resolve)),
+    )
+
+    const scope = effectScope()
+    const state = scope.run(() =>
+      useRowChoices({
+        getRow: () => row.value,
+        getRowFields: () => fieldsDef.value,
+        getOperations: () => ['acp.task'],
+        getListRowOptions: () => listRowOptions,
+      }),
+    )!
+    await flush()
+    expect(state.fields.value[0]!.isAsking).toBe(true)
+    answers[0]!({
+      ok: true,
+      value: {
+        options: [{ value: 'c1|chatter', title: 'Local · chatter', group: '' }],
+        isPartial: true,
+      },
+    })
+    await flush()
+
+    state.askAgainIfPartial('model')
+    await flush()
+    expect(listRowOptions).toHaveBeenCalledTimes(2)
+    expect(state.fields.value[0]!.choices).toStrictEqual([
+      { id: 'c1|chatter', text: 'Local · chatter' },
+    ])
+    expect(state.fields.value[0]!.isAsking).toBe(true)
+
+    answers[1]!({
+      ok: true,
+      value: {
+        options: [
+          { value: 'c1|chatter', title: 'Local · chatter', group: '' },
+          { value: 'c2|gemini', title: 'OpenRouter · Gemini', group: '' },
+        ],
+        isPartial: false,
+      },
+    })
+    await flush()
+    expect(state.fields.value[0]!.choices.map((one) => one.id)).toStrictEqual([
+      'c1|chatter',
+      'c2|gemini',
+    ])
+    expect(state.fields.value[0]!.isAsking).toBe(false)
+
+    state.askAgainIfPartial('model')
+    await flush()
+    expect(listRowOptions).toHaveBeenCalledTimes(2)
     scope.stop()
   })
 })

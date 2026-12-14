@@ -100,22 +100,25 @@ func (o *Options) ListOptions(
 	if listed, isKept := o.deps.Lists.get(resolved.PluginID, asked.key); isKept {
 		return listed, nil
 	}
-	return o.readOptions(ctx, resolved, declared, asked)
+	listed, err := o.readOptions(ctx, resolved, declared, asked)
+	return listed.Options, err
 }
 
 // RefreshOptions asks the provider, which may start its plugin, for the values the row field can take read
-// anew, past any list the provider keeps, keeps them in place of the listing kept before and returns them.
+// anew, past any list the provider keeps, keeps them in place of the listing kept before and returns them; a
+// list that misses values the provider could not read now is marked partial and not kept.
 // It fails as ListOptions does.
 func (o *Options) RefreshOptions(
 	ctx context.Context, connectionID, field string, options map[string]string, operations []string,
-) ([]modelcall.Option, error) {
+) (modelcall.ListedOptions, error) {
+	var none modelcall.ListedOptions
 	resolved, declared, err := o.resolveField(ctx, connectionID, field)
 	if err != nil {
-		return nil, err
+		return none, err
 	}
 	asked, err := o.newRequest(resolved, field, options, operations)
 	if err != nil {
-		return nil, err
+		return none, err
 	}
 	asked.isFresh = true
 	return o.readOptions(ctx, resolved, declared, asked)
@@ -229,22 +232,23 @@ func (o *Options) newRequest(
 
 func (o *Options) readOptions(
 	ctx context.Context, resolved connection.Resolution, declared manifest.ConnectionField, asked request,
-) ([]modelcall.Option, error) {
+) (modelcall.ListedOptions, error) {
+	var none modelcall.ListedOptions
 	provider, release, err := o.deps.Source.OpenProvider(plugin.WithPurpose(ctx, o.describeOperation(declared.OptionsFrom)+" of "+resolved.Name), resolved.PluginID)
 	if err != nil {
-		return nil, getFailure(ctx, connection.FailureReasonUnavailable)
+		return none, getFailure(ctx, connection.FailureReasonUnavailable)
 	}
 	defer release()
 	secrets, err := o.deps.ReadSecrets(ctx, resolved)
 	switch {
 	case errors.Is(err, connection.ErrSecretMissing):
-		return nil, fmt.Errorf("%w: key missing", ErrProviderUnavailable)
+		return none, fmt.Errorf("%w: key missing", ErrProviderUnavailable)
 	case err != nil:
-		return nil, err
+		return none, err
 	}
 	listed, err := o.askProvider(ctx, provider, resolved, declared.OptionsFrom, secrets, asked)
 	if err != nil {
-		return nil, getFailure(ctx, readReason(err))
+		return none, getFailure(ctx, readReason(err))
 	}
 	return listed, nil
 }
@@ -252,20 +256,20 @@ func (o *Options) readOptions(
 func (o *Options) askProvider(
 	ctx context.Context, provider connectionport.Provider, resolved connection.Resolution, operation string,
 	secrets map[string]string, asked request,
-) ([]modelcall.Option, error) {
+) (modelcall.ListedOptions, error) {
 	readCtx, stop := context.WithTimeout(ctx, asked.timeout)
 	defer stop()
 	query := modelcall.OptionsQuery{Operations: asked.key.Operations, IsFresh: asked.isFresh}
 	listed, err := provider.ListOptions(readCtx, operation, resolved.NewCall(secrets, asked.key.RowOptions), query)
 	if err != nil {
-		return nil, err
+		return modelcall.ListedOptions{}, err
 	}
 	if len(listed.Options) > 0 && !listed.IsPartial {
 		kept := asked.key
 		kept.Options = slices.Clone(listed.Options)
 		o.deps.Lists.put(resolved.PluginID, kept)
 	}
-	return listed.Options, nil
+	return listed, nil
 }
 
 func getFailure(ctx context.Context, reason connection.FailureReason) error {
