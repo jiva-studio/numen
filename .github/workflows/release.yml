@@ -701,11 +701,14 @@ jobs:
             rsrc -arch amd64 -ico "build/windows/$window.ico" \
               -o "cmd/$window/rsrc_windows_amd64.syso"
             # Without the production tag Wails runs in debug mode and its
-            # windows open the web inspector.
-            GOOS=windows GOARCH=amd64 go build -trimpath -tags production -ldflags "$stamp" \
+            # windows open the web inspector. Without -H windowsgui the
+            # binary is a console program, and Windows opens a console window
+            # beside it.
+            GOOS=windows GOARCH=amd64 go build -trimpath -tags production -ldflags "-H windowsgui $stamp" \
               -o "$RUNNER_TEMP/$window.exe" "./cmd/$window"
             go version -m "$RUNNER_TEMP/$window.exe" | grep -q -- '-tags=production' ||
               { echo "::error::$window.exe was built without the production tag"; exit 1; }
+            ../../.github/scripts/check-windows-gui.sh "$RUNNER_TEMP/$window.exe"
           done
 
           ../../.github/scripts/unpack-plugin-archives.sh "$RUNNER_TEMP/plugin-archives" ../../plugins "$RUNNER_TEMP/plugins" windows amd64

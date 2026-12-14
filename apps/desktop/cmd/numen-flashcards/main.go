@@ -17,6 +17,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"github.com/jiva-studio/numen/apps/desktop/internal/console"
 	"github.com/jiva-studio/numen/apps/desktop/internal/desktophost"
 	"github.com/jiva-studio/numen/apps/desktop/internal/frame"
 	"github.com/jiva-studio/numen/apps/desktop/internal/platform"
@@ -30,6 +31,7 @@ import (
 const appName = "numen-flashcards"
 
 func main() {
+	console.AttachParent()
 	cfg := platform.GetConfig()
 	var showVersion bool
 	var debugOpts debugOptions
