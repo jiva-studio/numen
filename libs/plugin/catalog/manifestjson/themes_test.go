@@ -2,8 +2,10 @@ package manifestjson_test
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -168,5 +170,21 @@ func TestAThemeFileLinkedInsideThePluginFolderIsRead(t *testing.T) {
 	}
 	if _, err := manifestjson.ReadThemeFile(filepath.Join(dir, "nonexistent"), "n.css"); !errors.Is(err, os.ErrNotExist) || !strings.Contains(err.Error(), "nonexistent") {
 		t.Errorf("expected ErrNotExist naming nonexistent dir, got %v", err)
+	}
+}
+
+// A theme file the plugin folder holds but this user cannot read is refused for
+// that reason.
+func TestAThemeFileThatCannotBeOpenedIsRefused(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("chmod permission check requires non-root unix")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "n.css"), []byte("a{}"), 0o000); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := manifestjson.ReadThemeFile(dir, "n.css"); !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("an unreadable theme file came back with %v", err)
 	}
 }

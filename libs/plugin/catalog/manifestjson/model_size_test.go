@@ -46,3 +46,19 @@ func TestAManifestAcceptsASizedModelAndADependencyOfAnotherKindWithoutASize(t *t
 		}
 	}
 }
+
+// A size is read to the byte, also past the integers a float64 holds exactly.
+func TestAManifestReadsTheSizeOfAModelToTheByte(t *testing.T) {
+	sum := strings.Repeat("a", 64)
+	m, err := manifestjson.Read(strings.NewReader(
+		`{"id":"md.example.speech","name":"Speech","version":"1.0.0","backend":{"entrypoint":"bin/speech"},"dependencies":[` +
+			`{"id":"encoder","kind":"model","sourceUrl":"https://models.example.org/encoder.onnx","checksumSha256":"` + sum +
+			`","sizeBytes":9007199254740993}]}`,
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Dependencies[0].SizeBytes; got != 9007199254740993 {
+		t.Errorf("the size is read as %d, want 9007199254740993", got)
+	}
+}

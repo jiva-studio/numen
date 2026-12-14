@@ -14,7 +14,6 @@ func findCard(target []format.Card, cardID string) (int, error) {
 			if string(card.CardID) != cardID {
 				continue
 			}
-			// gomutants:disable-next-line INTEGER_DECREMENT reason="Non-negative slice index i is >= 0 and > -1."
 			if pos >= 0 {
 				// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="Error return discards the integer position."
 				return 0, fmt.Errorf("%w: %s", format.ErrTwoCards, cardID)

@@ -49,7 +49,6 @@ func GetLogMel(samples []float32, workers int) ([]float32, int) {
 	var wg sync.WaitGroup
 	wg.Add(workers)
 	for worker := range workers {
-		// gomutants:disable-next-line ARITHMETIC_BASE reason="shrinking start only repeats deterministic band work"
 		start := worker * MelBands / workers
 		end := (worker + 1) * MelBands / workers
 		go func(start, end int) {
@@ -173,7 +172,6 @@ func getMirroredIndex(i, n int) int {
 func getHannWindow() []float64 {
 	out := make([]float64, fftSize)
 	offset := (fftSize - windowSize) / 2
-	// gomutants:disable-next-line INTEGER_INCREMENT,CONDITIONALS_BOUNDARY reason="the Hann window is zero at both endpoints and out is zero-initialized"
 	for i := range windowSize {
 		out[offset+i] = 0.5 - 0.5*math.Cos(2*math.Pi*float64(i)/float64(windowSize))
 	}
