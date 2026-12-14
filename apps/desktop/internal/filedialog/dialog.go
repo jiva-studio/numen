@@ -43,10 +43,8 @@ func (d *Dialog) ChooseFolder(_ context.Context, title, startingAt string) (stri
 		AttachToWindow(d.window).
 		CanChooseDirectories(true).
 		CanChooseFiles(false).
-		SetTitle(title)
-	if startingAt != "" {
-		dialog.SetDirectory(startingAt)
-	}
+		SetTitle(title).
+		SetDirectory(getStartingFolder(startingAt))
 
 	selected, err := dialog.PromptForSingleSelection()
 	if err != nil {
@@ -96,12 +94,10 @@ func (d *Dialog) ChooseFile(_ context.Context, title, startingAt string, accept 
 		AttachToWindow(d.window).
 		CanChooseDirectories(false).
 		CanChooseFiles(true).
-		SetTitle(title)
+		SetTitle(title).
+		SetDirectory(getStartingFolder(startingAt))
 	if len(accept) > 0 {
 		dialog.AddFilter(getFilter(accept))
-	}
-	if startingAt != "" {
-		dialog.SetDirectory(startingAt)
 	}
 
 	selected, err := dialog.PromptForSingleSelection()
@@ -112,8 +108,8 @@ func (d *Dialog) ChooseFile(_ context.Context, title, startingAt string, accept 
 }
 
 // ChooseSaveFile returns the file the user chose to save to, and false when the user closed the
-// dialog. The dialog proposes name in the folder it opens at, and shows the files whose extension is
-// one of accept.
+// dialog. The dialog opens at the user's documents folder, proposes name there, and shows the files
+// whose extension is one of accept.
 func (d *Dialog) ChooseSaveFile(_ context.Context, title, name string, accept []string) (string, bool, error) {
 	if !hasSchemas() {
 		return "", false, machine.ErrNoFolderDialog
@@ -126,6 +122,7 @@ func (d *Dialog) ChooseSaveFile(_ context.Context, title, name string, accept []
 	dialog := application.Get().Dialog.SaveFileWithOptions(&application.SaveFileDialogOptions{
 		Title:                title,
 		Filename:             name,
+		Directory:            getStartingFolder(""),
 		CanCreateDirectories: true,
 		Window:               d.window,
 	})
