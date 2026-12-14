@@ -22,7 +22,6 @@ const props = defineProps<{
     :key="section.kind"
     :title="words.contributionKinds[section.kind]"
   >
-    <template #aside>{{ section.rows.length }}</template>
     <ul class="plugin-contributions">
       <PluginContributionRow
         v-for="(row, index) in section.rows"
