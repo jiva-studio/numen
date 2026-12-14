@@ -143,7 +143,7 @@ describe('where the keys are kept before it is chosen', () => {
     await type(tab, 'Repeat the passphrase', 'moon')
     expect(dialog.get('[role="alert"]').text()).toBe('The two passphrases are not the same.')
     await type(tab, 'Repeat the passphrase', 'moon river')
-    await dialog.get('form').trigger('submit')
+    await dialog.trigger('submit')
     await flushPromises()
 
     expect(core.choose).toHaveBeenCalledWith('passphrase', 'moon river')

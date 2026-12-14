@@ -37,6 +37,11 @@ const page = useIdentityPage(
 
 const isRead = ref(false)
 const isChoiceNeeded = computed(() => props.identity.keyFile.state.value?.isChoiceNeeded === true)
+/* Where the page reads how the keys are kept, or asks it first, it shows nothing else. */
+const isPageShown = computed(() => isRead.value && !isChoiceNeeded.value)
+const isLicensesEmpty = computed(
+  () => page.licenses.value.length === 0 && page.views.value.length === 0,
+)
 /* The open passphrase dialog shows the refusal itself. */
 const keyFileProblem = computed(() =>
   props.identity.keyFile.request.value === undefined ? props.identity.keyFile.problem.value : '',
@@ -77,27 +82,26 @@ function onPlaintext(): void {
         @passphrase="props.identity.keyFile.dialog.askPassphrase"
       />
 
-      <template v-else>
-        <IdentitySection :identity="props.identity" />
+      <IdentitySection v-else :identity="props.identity" />
 
+      <template v-if="isPageShown">
         <component
           :is="view.component"
           v-for="view in page.views.value"
           :key="view.pluginId + '/' + view.id"
           :plugin-id="view.pluginId"
         />
+      </template>
 
-        <div
-          v-if="page.licenses.value.length === 0 && page.views.value.length === 0"
-          class="settings-card"
-        >
-          <EmptyBlock
-            :icon="BadgeCheck"
-            :title="words.licensesEmpty"
-            :text="words.licensesEmptyDetail"
-          />
-        </div>
+      <div v-if="isPageShown && isLicensesEmpty" class="settings-card">
+        <EmptyBlock
+          :icon="BadgeCheck"
+          :title="words.licensesEmpty"
+          :text="words.licensesEmptyDetail"
+        />
+      </div>
 
+      <template v-if="isPageShown">
         <LicenseCard
           v-for="license in page.licenses.value"
           :key="license.id"
