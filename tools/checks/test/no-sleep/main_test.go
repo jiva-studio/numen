@@ -123,7 +123,6 @@ func TestMainPassesCleanTests(t *testing.T) {
 	}
 }
 
-// runMain runs main in a child process of the test binary, with the paths on its standard input.
 func runMain(t *testing.T, test string, paths ...string) (stdout, stderr string, code int) {
 	t.Helper()
 	command := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^"+test+"$")
@@ -186,7 +185,7 @@ func TestMainFailsOnATestThatDoesNotParse(t *testing.T) {
 	}
 }
 
-func TestMainFailsWhenTheReportCannotBeWritten(t *testing.T) {
+func TestMainFailsOnAClosedStandardOutput(t *testing.T) {
 	if os.Getenv("NO_SLEEP_RUN_MAIN") == "1" {
 		closed, err := os.CreateTemp(t.TempDir(), "report")
 		if err != nil {
@@ -200,7 +199,7 @@ func TestMainFailsWhenTheReportCannotBeWritten(t *testing.T) {
 		return
 	}
 	clean := writeTest(t, goTest(timeImports, "\tt.Log(time.Second)"))
-	_, stderr, code := runMain(t, "TestMainFailsWhenTheReportCannotBeWritten", clean)
+	_, stderr, code := runMain(t, "TestMainFailsOnAClosedStandardOutput", clean)
 	if code != 2 {
 		t.Fatalf("exit %d (stderr %q), want exit 2", code, stderr)
 	}
