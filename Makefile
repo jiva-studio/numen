@@ -172,10 +172,20 @@ plugins_clean: ## remove what every plugin built
 plugins_stories: lib_ui_components_build ## draw the stories of every plugin, one engine at a time
 	node $(STORIES)/run.mjs $(PLUGIN_SDK)/stories plugins
 
+# Each plugin is packaged from a copy in a temporary folder whose manifest carries the version read from
+# git, so the archive and its name carry that version and the plugin folder keeps 0.0.0.
 .PHONY: plugins_package
-plugins_package: plugins_build ## package every plugin into a zip archive
-	@set -e; for dir in $(PLUGIN_DIRS); do \
-		(cd $(DESKTOP) && go run ./cmd/numen-plugin package $(CURDIR)/$$dir); \
+plugins_package: plugins_build ## package every plugin into a zip archive under its dist, named with its stamped version
+	@set -e; stage=$$(mktemp -d); \
+	for dir in $(PLUGIN_DIRS); do \
+		name=$$(basename "$$dir"); mkdir -p "$$stage/$$name"; \
+		tar -C "$$dir" -cf - --exclude node_modules --exclude 'dist/*.zip' . | tar -C "$$stage/$$name" -xf -; \
+	done; \
+	node $(PLUGIN_VERSIONS)/stamp.mjs --plugins "$$stage"; \
+	for dir in $(PLUGIN_DIRS); do \
+		name=$$(basename "$$dir"); \
+		(cd $(DESKTOP) && go run ./cmd/numen-plugin package "$$stage/$$name"); \
+		mkdir -p "$$dir/dist"; mv "$$stage/$$name"/dist/*.zip "$$dir/dist/"; \
 	done
 
 .PHONY: flashcards
