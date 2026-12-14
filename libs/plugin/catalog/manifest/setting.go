@@ -104,8 +104,8 @@ func FormatSettingValue(value any) string {
 	switch v := value.(type) {
 	case nil:
 		return ""
-	// gomutants:disable-next-line BRANCH_CASE reason="string case avoids fmt.Sprint allocation"
 	case string:
+		// gomutants:disable-next-line BRANCH_CASE reason="fmt.Sprint after the switch returns a string unchanged"
 		return v
 	case bool:
 		return strconv.FormatBool(v)

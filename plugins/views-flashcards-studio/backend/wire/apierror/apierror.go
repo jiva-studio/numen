@@ -31,10 +31,9 @@ func ConvertOutcome(o edit.ReadOutcome) (api.ErrorCode, bool) {
 	case edit.Unreadable:
 		return api.ErrorCodeUnreadable, true
 	case edit.Ok:
-		// gomutants:disable-next-line BRANCH_CASE,RETURN_ZERO reason="Ok shares the fallback return and ErrorCodeUnspecified is the zero value."
+		// gomutants:disable-next-line BRANCH_CASE reason="Ok shares the fallback return."
 		return api.ErrorCodeUnspecified, false
 	}
-	// gomutants:disable-next-line RETURN_ZERO reason="ErrorCodeUnspecified is the zero value of ErrorCode."
 	return api.ErrorCodeUnspecified, false
 }
 
@@ -62,7 +61,6 @@ func GetErrorCode(err error) (api.ErrorCode, bool) {
 	case errors.Is(err, ports.ErrAlreadyExists):
 		return api.ErrorCodeAlreadyExists, true
 	}
-	// gomutants:disable-next-line RETURN_ZERO reason="ErrorCodeUnspecified is the zero value of ErrorCode."
 	return api.ErrorCodeUnspecified, false
 }
 
@@ -129,7 +127,6 @@ func ClassifyCreate(made cards.CreateNoteResult, err error) (CreateOutcome, erro
 	if err == nil || errors.Is(err, note.ErrIndexOutdated) {
 		// The file is on disk under that name and nothing renumbers a second
 		// attempt, so the path is the only way back to it.
-		// gomutants:disable-next-line RETURN_ZERO reason="ErrorCodeUnspecified is the zero value of ErrorCode."
 		return CreateOutcome{Made: made, Code: api.ErrorCodeUnspecified, IsIndexOutdated: IsIndexOutdated(err)}, nil
 	}
 	if errors.Is(err, cards.ErrNoFields) {
@@ -137,10 +134,8 @@ func ClassifyCreate(made cards.CreateNoteResult, err error) (CreateOutcome, erro
 	}
 	reason, ok := GetErrorCode(err)
 	if !ok {
-		// gomutants:disable-next-line RETURN_ZERO reason="ErrorCodeUnspecified is the zero value of ErrorCode."
 		return CreateOutcome{}, NewError(GetCode(err), err)
 	}
-	// gomutants:disable-next-line RETURN_ZERO reason="Empty struct literal equals the zero value."
 	return CreateOutcome{Made: cards.CreateNoteResult{Path: "", ID: "", Title: ""}, Code: reason, IsIndexOutdated: false}, nil
 }
 
