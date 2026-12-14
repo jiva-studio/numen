@@ -10,7 +10,7 @@ import { IslandCard } from '@numen/ui'
 import PluginCheckRow from './PluginCheckRow.vue'
 import PluginTestTable from './PluginTestTable.vue'
 import type { PluginProvenance } from './plugins'
-import { getBuildProvenance, getTestRows } from './quality'
+import { getBuildProvenance, getDependencyNote, getTestRows } from './quality'
 import type { PluginReport } from './report'
 import { PLUGIN_WORDS as words } from './words'
 
@@ -32,7 +32,6 @@ const vulnerabilities = computed(() => props.report.dependencies?.vulnerabilitie
       <PluginCheckRow
         v-for="check in props.report.checks"
         :key="check.id"
-        class="plugin-quality__row"
         :check="check"
         :provenance="getBuildProvenance(check, props.provenance)"
       />
@@ -51,14 +50,10 @@ const vulnerabilities = computed(() => props.report.dependencies?.vulnerabilitie
       <li
         v-for="one in dependencies.packages"
         :key="`${one.ecosystem}:${one.name}`"
-        class="plugin-quality__row plugin-quality__dependency"
+        class="plugin-quality__dependency"
       >
-        <code class="plugin-quality__code plugin-quality__package">{{ one.name }}</code>
-        <span class="plugin-quality__hushed">
-          {{ words.ecosystems[one.ecosystem] ?? one.ecosystem }}
-        </span>
-        <code class="plugin-quality__code plugin-quality__hushed">{{ one.version }}</code>
-        <span class="plugin-quality__hushed">{{ one.license || words.licenseUnknown }}</span>
+        <code class="plugin-quality__code">{{ one.name }}</code>
+        <span class="plugin-quality__note">{{ getDependencyNote(one) }}</span>
       </li>
     </ul>
   </IslandCard>
@@ -105,7 +100,23 @@ const vulnerabilities = computed(() => props.report.dependencies?.vulnerabilitie
 }
 
 .plugin-quality__dependency {
-  grid-template-columns: minmax(0, 1fr) 6rem 7rem 8rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  min-block-size: var(--settings-row-min);
+  padding-block: var(--settings-row-pad);
+  border-block-end: var(--numen-stroke) solid var(--numen-rule);
+  color: var(--numen-ink);
+}
+
+.plugin-quality__dependency:last-child {
+  border-block-end: none;
+}
+
+.plugin-quality__note {
+  color: var(--numen-hushed);
+  font-size: var(--numen-text-2);
 }
 
 .plugin-quality__vulnerability {
@@ -115,10 +126,6 @@ const vulnerabilities = computed(() => props.report.dependencies?.vulnerabilitie
 .plugin-quality__code {
   font-family: var(--numen-font-mono);
   overflow-wrap: anywhere;
-}
-
-.plugin-quality__package {
-  min-inline-size: 0;
 }
 
 .plugin-quality__hushed,
@@ -134,7 +141,6 @@ const vulnerabilities = computed(() => props.report.dependencies?.vulnerabilitie
 }
 
 @container settings (max-width: 34rem) {
-  .plugin-quality__dependency,
   .plugin-quality__vulnerability {
     grid-template-columns: minmax(0, 1fr);
   }

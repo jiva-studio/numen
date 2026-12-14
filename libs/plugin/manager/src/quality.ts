@@ -1,6 +1,6 @@
 /** What the Quality tab of a plugin page shows, read from the report the registry publishes. */
 import type { PluginProvenance } from './plugins'
-import type { PluginCheck, PluginQuality, PluginReport } from './report'
+import type { PluginCheck, PluginDependency, PluginQuality, PluginReport } from './report'
 import { PLUGIN_WORDS as words } from './words'
 
 /** One row of the tests of a plugin: what it measures and its value, blank where the registry has none. */
@@ -41,6 +41,14 @@ export const getTestRows = (quality: PluginQuality): readonly PluginTestRow[] =>
     { name: words.testRows.stories, value: formatCount(quality.stories) },
   ]
 }
+
+/** The note under a dependency: its ecosystem, its version and its license. */
+export const getDependencyNote = (dependency: PluginDependency): string =>
+  [
+    words.ecosystems[dependency.ecosystem] ?? dependency.ecosystem,
+    dependency.version,
+    dependency.license || words.licenseUnknown,
+  ].join(' · ')
 
 /** The name of a check the registry runs; a check this window does not know is its id. */
 export const getCheckName = (id: string): string =>

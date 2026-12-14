@@ -50,6 +50,13 @@ const getRowTexts = (island: DOMWrapper<Element> | undefined) =>
     row.findAll(':scope > *').map((cell) => cell.text().replace(/\s+/g, ' ')),
   )
 
+const getCheckRows = (island: DOMWrapper<Element> | undefined) =>
+  (island?.findAll('li') ?? []).map((row) => [
+    row.get('.plugin-check-row__status').attributes('aria-label'),
+    row.get('.plugin-check-row__name').text(),
+    row.get('.plugin-check-row__note').text(),
+  ])
+
 const getRowCells = (island: DOMWrapper<Element> | undefined) =>
   (island?.findAll('tr') ?? []).map((row) => row.findAll('th, td').map((cell) => cell.text()))
 
@@ -76,19 +83,18 @@ describe('the Quality tab', () => {
     expect(tabs).not.toContain('Quality')
   })
 
-  it('lists each check with its status, its name and its detail, and no count in the header', async () => {
+  it('lists each check with a status icon, its name and its detail under it, and no count in the header', async () => {
     const checks = findIsland(await openQuality(createMockReport()), 'Checks')
 
     expect(checks?.find('.island-card__aside').exists()).toBe(false)
-    expect(getRowTexts(checks).slice(0, 2)).toStrictEqual([
+    expect(getCheckRows(checks).slice(0, 2)).toStrictEqual([
       ['Passed', 'Manifest', 'The manifest matches the schema.'],
       ['Passed', 'License', 'AGPL-3.0'],
     ])
     const network = checks?.findAll('li').find((row) => row.text().includes('Network requests'))
-    expect(network?.get('.plugin-check-row__status').text()).toBe('Info')
-    expect(
-      network?.findAll('.plugin-check-row__detail > span').map((one) => one.text()),
-    ).toStrictEqual([
+    expect(network?.get('.plugin-check-row__status').attributes('aria-label')).toBe('Info')
+    expect(network?.text()).not.toContain('Info')
+    expect(network?.findAll('.plugin-check-row__note').map((one) => one.text())).toStrictEqual([
       'Yes, read from the code and the manifest.',
       'Hosts in the code: docs.numen.md, numen.md.',
     ])
@@ -166,7 +172,7 @@ describe('the Quality tab', () => {
     ])
   })
 
-  it('lists the direct dependencies and counts the indirect ones in the header', async () => {
+  it('lists the direct dependencies with their ecosystem, version and license under the name', async () => {
     const report = createMockReport()
     const dependencies = report.dependencies
     if (!dependencies) throw new Error('the mock report has dependencies')
@@ -185,10 +191,10 @@ describe('the Quality tab', () => {
 
     expect(island?.find('.island-card__aside').exists()).toBe(false)
     expect(getRowTexts(island)).toStrictEqual([
-      ['golang.org/x/crypto', 'Go', 'v0.59.0', 'BSD-3-Clause'],
-      ['golang.org/x/text', 'Go', 'v0.44.0', 'BSD-3-Clause'],
-      ['@lucide/vue', 'npm', '1.83.0', 'ISC'],
-      ['left-pad', 'npm', '1.3.0', 'license unknown'],
+      ['golang.org/x/crypto', 'Go · v0.59.0 · BSD-3-Clause'],
+      ['golang.org/x/text', 'Go · v0.44.0 · BSD-3-Clause'],
+      ['@lucide/vue', 'npm · 1.83.0 · ISC'],
+      ['left-pad', 'npm · 1.3.0 · license unknown'],
     ])
   })
 
