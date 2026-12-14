@@ -98,10 +98,10 @@ func (d document) toState() (catalog.SecurityState, error) {
 		}
 		revocations = append(revocations, catalog.Revocation{PluginID: one.ID, Version: one.Version, Reason: one.Reason})
 	}
-	return catalog.SecurityState{Published: listPublished(d.Plugins), Revocations: revocations}, nil
+	return catalog.SecurityState{Published: listPublishedVersions(d.Plugins), Revocations: revocations}, nil
 }
 
-func listPublished(plugins []pluginDocument) []catalog.PublishedVersion {
+func listPublishedVersions(plugins []pluginDocument) []catalog.PublishedVersion {
 	published := make([]catalog.PublishedVersion, 0, len(plugins))
 	for _, one := range plugins {
 		if one.ID == "" || one.Version == "" {

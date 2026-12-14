@@ -37,7 +37,7 @@ type testCounts struct {
 
 type dependencies struct {
 	Packages []dependency   `json:"packages"`
-	Indirect indirectCounts   `json:"indirect"`
+	Indirect indirectCounts `json:"indirect"`
 }
 
 type dependency struct {

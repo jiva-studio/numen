@@ -66,7 +66,7 @@ func newWireDependencies(dependencies *catalog.Dependencies) *v1.CatalogDependen
 		return nil
 	}
 	wire := &v1.CatalogDependencies{
-		Packages: make([]*v1.CatalogDependency, 0, len(dependencies.Packages)),
+		Packages:   make([]*v1.CatalogDependency, 0, len(dependencies.Packages)),
 		IndirectGo: checkedint.ClampInt32(dependencies.IndirectGo), IndirectNpm: checkedint.ClampInt32(dependencies.IndirectNPM),
 		Vulnerabilities: make([]*v1.CatalogVulnerability, 0, len(dependencies.Vulnerabilities)),
 	}
