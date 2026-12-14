@@ -187,7 +187,7 @@ func TestLinkedUpdaterReleasesThroughItsRegisteredHost(t *testing.T) {
 	}
 }
 
-func TestAStoreInstallIsToldOfNoUpdate(t *testing.T) {
+func TestAStoreInstallReceivesNoUpdate(t *testing.T) {
 	fetcher := &fakeFetcher{manifest: newManifest()}
 	vars := map[string]string{"NUMEN_PLUGIN_TOKEN": "plugin-token", hostcall.StoreEnv: "snap"}
 	handler, err := servertest.NewHandler(vars, func(s *server.Server) error {

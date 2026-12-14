@@ -40,7 +40,6 @@ func newAbsentPreferences() *PluginPreferences {
 		views:        pluginViews{Follow: func(settingsusecase.ChangeSubscriber) settingsusecase.ChangeSubscriber { return nil }},
 		SetStorage:   func(string, string) {},
 		SetRunMode:   func(string) {},
-		SetStore:     func(string) {},
 	}
 }
 

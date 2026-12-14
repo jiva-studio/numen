@@ -169,7 +169,7 @@ func TestLinkedHostEndpointsAreIsolatedFromTheProcess(t *testing.T) {
 	}
 }
 
-func TestTheStoreComesFromTheLaunchEnvironmentOrTheLinkedVariables(t *testing.T) {
+func TestGetStoreReadsTheLaunchEnvironmentOrTheLinkedVariables(t *testing.T) {
 	t.Setenv(hostcall.StoreEnv, "snap")
 	process := New()
 	var linked, plain *Server
