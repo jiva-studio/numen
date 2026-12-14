@@ -274,9 +274,10 @@ func TestCloseAnswersTheErrorOfAServerThatWillNotClose(t *testing.T) {
 	if err := core.server.Close(); err != nil {
 		t.Fatal(err)
 	}
-	core.server = stubborn
+	// The serve of the core reads its server, so the server that will not close goes in a copy of the core.
+	stuck := &linkedCore{url: core.url, token: core.token, watch: core.watch, stop: core.stop, opened: core.opened, server: stubborn}
 
-	if err := core.Close(); !errors.Is(err, closeErr) {
+	if err := stuck.Close(); !errors.Is(err, closeErr) {
 		t.Errorf("Close() = %v, want the error of closing the server", err)
 	}
 }
