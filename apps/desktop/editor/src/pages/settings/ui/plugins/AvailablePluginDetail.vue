@@ -1,16 +1,17 @@
 <script setup lang="ts">
 /**
  * The page of a plugin the catalog offers and this installation does not have. The application
- * has no installer, so the page describes the plugin and its code audits and offers no action.
+ * has no installer, so the page describes the plugin, its code audits and the report of the registry,
+ * and offers no action.
  */
 import { PluginDetail as PluginDetailView, type ManagedPlugin } from '@numen/plugin-manager'
-import { usePluginAudits } from '../../model/usePluginAudits'
+import { usePluginRegistry } from '../../model/usePluginRegistry'
 import type { InstallationPlugin } from '../../types'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
   plugin: ManagedPlugin
-  manager: Pick<InstallationPlugin, 'getAudits'>
+  manager: Pick<InstallationPlugin, 'getAudits' | 'getReport'>
 }>()
 
 const emit = defineEmits<{
@@ -18,7 +19,7 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const audited = usePluginAudits({
+const shown = usePluginRegistry({
   getPluginId: () => props.plugin.id,
   getPlugin: () => props.plugin,
   getManager: () => props.manager,
@@ -32,8 +33,8 @@ function onBack(): void {
 
 <template>
   <PluginDetailView
-    v-if="audited"
-    :plugin="audited"
+    v-if="shown"
+    :plugin="shown"
     :is-enabled="false"
     :data-file-count="0"
     problem=""

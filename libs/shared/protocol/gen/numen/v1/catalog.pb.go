@@ -1153,6 +1153,897 @@ func (x *FindCatalogEntryByTabKindResponse) GetSourceErrors() []*CatalogSourceEr
 	return nil
 }
 
+type GetCatalogReportRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCatalogReportRequest) Reset() {
+	*x = GetCatalogReportRequest{}
+	mi := &file_numen_v1_catalog_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCatalogReportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCatalogReportRequest) ProtoMessage() {}
+
+func (x *GetCatalogReportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_catalog_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCatalogReportRequest.ProtoReflect.Descriptor instead.
+func (*GetCatalogReportRequest) Descriptor() ([]byte, []int) {
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *GetCatalogReportRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type GetCatalogReportResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Report        *CatalogReport         `protobuf:"bytes,1,opt,name=report,proto3" json:"report,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCatalogReportResponse) Reset() {
+	*x = GetCatalogReportResponse{}
+	mi := &file_numen_v1_catalog_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCatalogReportResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCatalogReportResponse) ProtoMessage() {}
+
+func (x *GetCatalogReportResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_catalog_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCatalogReportResponse.ProtoReflect.Descriptor instead.
+func (*GetCatalogReportResponse) Descriptor() ([]byte, []int) {
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *GetCatalogReportResponse) GetReport() *CatalogReport {
+	if x != nil {
+		return x.Report
+	}
+	return nil
+}
+
+// CatalogReport is what the public registry publishes about a plugin besides its security. releases are
+// of every version, newest first; checks, quality, dependencies, downloads and artifacts are of the
+// version the registry lists. quality and dependencies are absent where the registry measured or read
+// none.
+type CatalogReport struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Releases      []*CatalogRelease      `protobuf:"bytes,1,rep,name=releases,proto3" json:"releases,omitempty"`
+	Checks        []*CatalogCheck        `protobuf:"bytes,2,rep,name=checks,proto3" json:"checks,omitempty"`
+	Quality       *CatalogQuality        `protobuf:"bytes,3,opt,name=quality,proto3" json:"quality,omitempty"`
+	Dependencies  *CatalogDependencies   `protobuf:"bytes,4,opt,name=dependencies,proto3" json:"dependencies,omitempty"`
+	Downloads     []*CatalogDownload     `protobuf:"bytes,5,rep,name=downloads,proto3" json:"downloads,omitempty"`
+	Artifacts     []*CatalogArtifact     `protobuf:"bytes,6,rep,name=artifacts,proto3" json:"artifacts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CatalogReport) Reset() {
+	*x = CatalogReport{}
+	mi := &file_numen_v1_catalog_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogReport) ProtoMessage() {}
+
+func (x *CatalogReport) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_catalog_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogReport.ProtoReflect.Descriptor instead.
+func (*CatalogReport) Descriptor() ([]byte, []int) {
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *CatalogReport) GetReleases() []*CatalogRelease {
+	if x != nil {
+		return x.Releases
+	}
+	return nil
+}
+
+func (x *CatalogReport) GetChecks() []*CatalogCheck {
+	if x != nil {
+		return x.Checks
+	}
+	return nil
+}
+
+func (x *CatalogReport) GetQuality() *CatalogQuality {
+	if x != nil {
+		return x.Quality
+	}
+	return nil
+}
+
+func (x *CatalogReport) GetDependencies() *CatalogDependencies {
+	if x != nil {
+		return x.Dependencies
+	}
+	return nil
+}
+
+func (x *CatalogReport) GetDownloads() []*CatalogDownload {
+	if x != nil {
+		return x.Downloads
+	}
+	return nil
+}
+
+func (x *CatalogReport) GetArtifacts() []*CatalogArtifact {
+	if x != nil {
+		return x.Artifacts
+	}
+	return nil
+}
+
+// CatalogRelease is one version of a plugin: date is the RFC 3339 time of its release, changes are its
+// changes one per line, and notes are its notes in Markdown where the author wrote notes instead.
+type CatalogRelease struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Version       string                 `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	Date          string                 `protobuf:"bytes,2,opt,name=date,proto3" json:"date,omitempty"`
+	Changes       []string               `protobuf:"bytes,3,rep,name=changes,proto3" json:"changes,omitempty"`
+	Notes         string                 `protobuf:"bytes,4,opt,name=notes,proto3" json:"notes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CatalogRelease) Reset() {
+	*x = CatalogRelease{}
+	mi := &file_numen_v1_catalog_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogRelease) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogRelease) ProtoMessage() {}
+
+func (x *CatalogRelease) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_catalog_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogRelease.ProtoReflect.Descriptor instead.
+func (*CatalogRelease) Descriptor() ([]byte, []int) {
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *CatalogRelease) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *CatalogRelease) GetDate() string {
+	if x != nil {
+		return x.Date
+	}
+	return ""
+}
+
+func (x *CatalogRelease) GetChanges() []string {
+	if x != nil {
+		return x.Changes
+	}
+	return nil
+}
+
+func (x *CatalogRelease) GetNotes() string {
+	if x != nil {
+		return x.Notes
+	}
+	return ""
+}
+
+// CatalogCheck is one check the registry ran on a plugin: status is pass, warn, fail, info (a fact that
+// passes nothing) or skipped (not run), and detail is what it found, in lines.
+type CatalogCheck struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Status        string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	Detail        string                 `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CatalogCheck) Reset() {
+	*x = CatalogCheck{}
+	mi := &file_numen_v1_catalog_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogCheck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogCheck) ProtoMessage() {}
+
+func (x *CatalogCheck) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_catalog_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogCheck.ProtoReflect.Descriptor instead.
+func (*CatalogCheck) Descriptor() ([]byte, []int) {
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *CatalogCheck) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CatalogCheck) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *CatalogCheck) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+// CatalogQuality is what the tests of a plugin measure: is_reported_by_author marks numbers the author
+// publishes, and the counts are of its Go tests, TypeScript tests and stories.
+type CatalogQuality struct {
+	state              protoimpl.MessageState  `protogen:"open.v1"`
+	IsReportedByAuthor bool                    `protobuf:"varint,1,opt,name=is_reported_by_author,json=isReportedByAuthor,proto3" json:"is_reported_by_author,omitempty"`
+	Targets            []*CatalogQualityTarget `protobuf:"bytes,2,rep,name=targets,proto3" json:"targets,omitempty"`
+	GoTests            int32                   `protobuf:"varint,3,opt,name=go_tests,json=goTests,proto3" json:"go_tests,omitempty"`
+	TypescriptTests    int32                   `protobuf:"varint,4,opt,name=typescript_tests,json=typescriptTests,proto3" json:"typescript_tests,omitempty"`
+	Stories            int32                   `protobuf:"varint,5,opt,name=stories,proto3" json:"stories,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *CatalogQuality) Reset() {
+	*x = CatalogQuality{}
+	mi := &file_numen_v1_catalog_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogQuality) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogQuality) ProtoMessage() {}
+
+func (x *CatalogQuality) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_catalog_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogQuality.ProtoReflect.Descriptor instead.
+func (*CatalogQuality) Descriptor() ([]byte, []int) {
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *CatalogQuality) GetIsReportedByAuthor() bool {
+	if x != nil {
+		return x.IsReportedByAuthor
+	}
+	return false
+}
+
+func (x *CatalogQuality) GetTargets() []*CatalogQualityTarget {
+	if x != nil {
+		return x.Targets
+	}
+	return nil
+}
+
+func (x *CatalogQuality) GetGoTests() int32 {
+	if x != nil {
+		return x.GoTests
+	}
+	return 0
+}
+
+func (x *CatalogQuality) GetTypescriptTests() int32 {
+	if x != nil {
+		return x.TypescriptTests
+	}
+	return 0
+}
+
+func (x *CatalogQuality) GetStories() int32 {
+	if x != nil {
+		return x.Stories
+	}
+	return 0
+}
+
+// CatalogQualityTarget is the mutation score and the coverage of one language of a plugin, in percent:
+// kind is go or ts, empty for the plugin measured as a whole; a measure not taken is absent.
+type CatalogQualityTarget struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	MutationScore *float64               `protobuf:"fixed64,2,opt,name=mutation_score,json=mutationScore,proto3,oneof" json:"mutation_score,omitempty"`
+	Coverage      *float64               `protobuf:"fixed64,3,opt,name=coverage,proto3,oneof" json:"coverage,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CatalogQualityTarget) Reset() {
+	*x = CatalogQualityTarget{}
+	mi := &file_numen_v1_catalog_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogQualityTarget) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogQualityTarget) ProtoMessage() {}
+
+func (x *CatalogQualityTarget) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_catalog_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogQualityTarget.ProtoReflect.Descriptor instead.
+func (*CatalogQualityTarget) Descriptor() ([]byte, []int) {
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *CatalogQualityTarget) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *CatalogQualityTarget) GetMutationScore() float64 {
+	if x != nil && x.MutationScore != nil {
+		return *x.MutationScore
+	}
+	return 0
+}
+
+func (x *CatalogQualityTarget) GetCoverage() float64 {
+	if x != nil && x.Coverage != nil {
+		return *x.Coverage
+	}
+	return 0
+}
+
+// CatalogDependencies is the third-party code of a plugin: its direct packages, the number of indirect Go
+// modules and npm packages, and the known vulnerabilities of them.
+type CatalogDependencies struct {
+	state           protoimpl.MessageState  `protogen:"open.v1"`
+	Packages        []*CatalogDependency    `protobuf:"bytes,1,rep,name=packages,proto3" json:"packages,omitempty"`
+	IndirectGo      int32                   `protobuf:"varint,2,opt,name=indirect_go,json=indirectGo,proto3" json:"indirect_go,omitempty"`
+	IndirectNpm     int32                   `protobuf:"varint,3,opt,name=indirect_npm,json=indirectNpm,proto3" json:"indirect_npm,omitempty"`
+	Vulnerabilities []*CatalogVulnerability `protobuf:"bytes,4,rep,name=vulnerabilities,proto3" json:"vulnerabilities,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *CatalogDependencies) Reset() {
+	*x = CatalogDependencies{}
+	mi := &file_numen_v1_catalog_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogDependencies) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogDependencies) ProtoMessage() {}
+
+func (x *CatalogDependencies) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_catalog_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogDependencies.ProtoReflect.Descriptor instead.
+func (*CatalogDependencies) Descriptor() ([]byte, []int) {
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *CatalogDependencies) GetPackages() []*CatalogDependency {
+	if x != nil {
+		return x.Packages
+	}
+	return nil
+}
+
+func (x *CatalogDependencies) GetIndirectGo() int32 {
+	if x != nil {
+		return x.IndirectGo
+	}
+	return 0
+}
+
+func (x *CatalogDependencies) GetIndirectNpm() int32 {
+	if x != nil {
+		return x.IndirectNpm
+	}
+	return 0
+}
+
+func (x *CatalogDependencies) GetVulnerabilities() []*CatalogVulnerability {
+	if x != nil {
+		return x.Vulnerabilities
+	}
+	return nil
+}
+
+// CatalogDependency is one direct third-party package: ecosystem is go or npm, and license is empty where
+// it is not known.
+type CatalogDependency struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ecosystem     string                 `protobuf:"bytes,1,opt,name=ecosystem,proto3" json:"ecosystem,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Version       string                 `protobuf:"bytes,3,opt,name=version,proto3" json:"version,omitempty"`
+	License       string                 `protobuf:"bytes,4,opt,name=license,proto3" json:"license,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CatalogDependency) Reset() {
+	*x = CatalogDependency{}
+	mi := &file_numen_v1_catalog_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogDependency) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogDependency) ProtoMessage() {}
+
+func (x *CatalogDependency) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_catalog_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogDependency.ProtoReflect.Descriptor instead.
+func (*CatalogDependency) Descriptor() ([]byte, []int) {
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *CatalogDependency) GetEcosystem() string {
+	if x != nil {
+		return x.Ecosystem
+	}
+	return ""
+}
+
+func (x *CatalogDependency) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CatalogDependency) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *CatalogDependency) GetLicense() string {
+	if x != nil {
+		return x.License
+	}
+	return ""
+}
+
+// CatalogVulnerability is one known vulnerability of a third-party package and the address of its advisory.
+type CatalogVulnerability struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Url           string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	Summary       string                 `protobuf:"bytes,3,opt,name=summary,proto3" json:"summary,omitempty"`
+	Ecosystem     string                 `protobuf:"bytes,4,opt,name=ecosystem,proto3" json:"ecosystem,omitempty"`
+	Name          string                 `protobuf:"bytes,5,opt,name=name,proto3" json:"name,omitempty"`
+	Version       string                 `protobuf:"bytes,6,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CatalogVulnerability) Reset() {
+	*x = CatalogVulnerability{}
+	mi := &file_numen_v1_catalog_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogVulnerability) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogVulnerability) ProtoMessage() {}
+
+func (x *CatalogVulnerability) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_catalog_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogVulnerability.ProtoReflect.Descriptor instead.
+func (*CatalogVulnerability) Descriptor() ([]byte, []int) {
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *CatalogVulnerability) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CatalogVulnerability) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *CatalogVulnerability) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *CatalogVulnerability) GetEcosystem() string {
+	if x != nil {
+		return x.Ecosystem
+	}
+	return ""
+}
+
+func (x *CatalogVulnerability) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CatalogVulnerability) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+// CatalogDownload is a file a plugin downloads when it runs, such as a runtime, with its file of each
+// platform.
+type CatalogDownload struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind          string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	Version       string                 `protobuf:"bytes,3,opt,name=version,proto3" json:"version,omitempty"`
+	Platforms     []*CatalogDownloadFile `protobuf:"bytes,4,rep,name=platforms,proto3" json:"platforms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CatalogDownload) Reset() {
+	*x = CatalogDownload{}
+	mi := &file_numen_v1_catalog_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogDownload) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogDownload) ProtoMessage() {}
+
+func (x *CatalogDownload) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_catalog_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogDownload.ProtoReflect.Descriptor instead.
+func (*CatalogDownload) Descriptor() ([]byte, []int) {
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *CatalogDownload) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CatalogDownload) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *CatalogDownload) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *CatalogDownload) GetPlatforms() []*CatalogDownloadFile {
+	if x != nil {
+		return x.Platforms
+	}
+	return nil
+}
+
+// CatalogDownloadFile is the file of a download for one platform, such as linux/amd64; size is in bytes
+// and absent where it is not known.
+type CatalogDownloadFile struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Platform      string                 `protobuf:"bytes,1,opt,name=platform,proto3" json:"platform,omitempty"`
+	Size          *int64                 `protobuf:"varint,2,opt,name=size,proto3,oneof" json:"size,omitempty"`
+	Sha256        string                 `protobuf:"bytes,3,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CatalogDownloadFile) Reset() {
+	*x = CatalogDownloadFile{}
+	mi := &file_numen_v1_catalog_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogDownloadFile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogDownloadFile) ProtoMessage() {}
+
+func (x *CatalogDownloadFile) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_catalog_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogDownloadFile.ProtoReflect.Descriptor instead.
+func (*CatalogDownloadFile) Descriptor() ([]byte, []int) {
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *CatalogDownloadFile) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *CatalogDownloadFile) GetSize() int64 {
+	if x != nil && x.Size != nil {
+		return *x.Size
+	}
+	return 0
+}
+
+func (x *CatalogDownloadFile) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+// CatalogArtifact is one file of the release of a plugin; arch and sha256 are empty where the registry
+// names none.
+type CatalogArtifact struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Platform      string                 `protobuf:"bytes,2,opt,name=platform,proto3" json:"platform,omitempty"`
+	Arch          string                 `protobuf:"bytes,3,opt,name=arch,proto3" json:"arch,omitempty"`
+	Size          int64                  `protobuf:"varint,4,opt,name=size,proto3" json:"size,omitempty"`
+	Sha256        string                 `protobuf:"bytes,5,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	Url           string                 `protobuf:"bytes,6,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CatalogArtifact) Reset() {
+	*x = CatalogArtifact{}
+	mi := &file_numen_v1_catalog_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogArtifact) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogArtifact) ProtoMessage() {}
+
+func (x *CatalogArtifact) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_catalog_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogArtifact.ProtoReflect.Descriptor instead.
+func (*CatalogArtifact) Descriptor() ([]byte, []int) {
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *CatalogArtifact) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CatalogArtifact) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *CatalogArtifact) GetArch() string {
+	if x != nil {
+		return x.Arch
+	}
+	return ""
+}
+
+func (x *CatalogArtifact) GetSize() int64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *CatalogArtifact) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+func (x *CatalogArtifact) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
 var File_numen_v1_catalog_proto protoreflect.FileDescriptor
 
 const file_numen_v1_catalog_proto_rawDesc = "" +
@@ -1234,7 +2125,74 @@ const file_numen_v1_catalog_proto_rawDesc = "" +
 	"!FindCatalogEntryByTabKindResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12,\n" +
 	"\x05entry\x18\x02 \x01(\v2\x16.numen.v1.CatalogEntryR\x05entry\x12A\n" +
-	"\rsource_errors\x18\x03 \x03(\v2\x1c.numen.v1.CatalogSourceErrorR\fsourceErrors*\x83\x01\n" +
+	"\rsource_errors\x18\x03 \x03(\v2\x1c.numen.v1.CatalogSourceErrorR\fsourceErrors\")\n" +
+	"\x17GetCatalogReportRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"K\n" +
+	"\x18GetCatalogReportResponse\x12/\n" +
+	"\x06report\x18\x01 \x01(\v2\x17.numen.v1.CatalogReportR\x06report\"\xde\x02\n" +
+	"\rCatalogReport\x124\n" +
+	"\breleases\x18\x01 \x03(\v2\x18.numen.v1.CatalogReleaseR\breleases\x12.\n" +
+	"\x06checks\x18\x02 \x03(\v2\x16.numen.v1.CatalogCheckR\x06checks\x122\n" +
+	"\aquality\x18\x03 \x01(\v2\x18.numen.v1.CatalogQualityR\aquality\x12A\n" +
+	"\fdependencies\x18\x04 \x01(\v2\x1d.numen.v1.CatalogDependenciesR\fdependencies\x127\n" +
+	"\tdownloads\x18\x05 \x03(\v2\x19.numen.v1.CatalogDownloadR\tdownloads\x127\n" +
+	"\tartifacts\x18\x06 \x03(\v2\x19.numen.v1.CatalogArtifactR\tartifacts\"n\n" +
+	"\x0eCatalogRelease\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\x12\x12\n" +
+	"\x04date\x18\x02 \x01(\tR\x04date\x12\x18\n" +
+	"\achanges\x18\x03 \x03(\tR\achanges\x12\x14\n" +
+	"\x05notes\x18\x04 \x01(\tR\x05notes\"N\n" +
+	"\fCatalogCheck\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\x12\x16\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail\"\xdd\x01\n" +
+	"\x0eCatalogQuality\x121\n" +
+	"\x15is_reported_by_author\x18\x01 \x01(\bR\x12isReportedByAuthor\x128\n" +
+	"\atargets\x18\x02 \x03(\v2\x1e.numen.v1.CatalogQualityTargetR\atargets\x12\x19\n" +
+	"\bgo_tests\x18\x03 \x01(\x05R\agoTests\x12)\n" +
+	"\x10typescript_tests\x18\x04 \x01(\x05R\x0ftypescriptTests\x12\x18\n" +
+	"\astories\x18\x05 \x01(\x05R\astories\"\x97\x01\n" +
+	"\x14CatalogQualityTarget\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12*\n" +
+	"\x0emutation_score\x18\x02 \x01(\x01H\x00R\rmutationScore\x88\x01\x01\x12\x1f\n" +
+	"\bcoverage\x18\x03 \x01(\x01H\x01R\bcoverage\x88\x01\x01B\x11\n" +
+	"\x0f_mutation_scoreB\v\n" +
+	"\t_coverage\"\xdc\x01\n" +
+	"\x13CatalogDependencies\x127\n" +
+	"\bpackages\x18\x01 \x03(\v2\x1b.numen.v1.CatalogDependencyR\bpackages\x12\x1f\n" +
+	"\vindirect_go\x18\x02 \x01(\x05R\n" +
+	"indirectGo\x12!\n" +
+	"\findirect_npm\x18\x03 \x01(\x05R\vindirectNpm\x12H\n" +
+	"\x0fvulnerabilities\x18\x04 \x03(\v2\x1e.numen.v1.CatalogVulnerabilityR\x0fvulnerabilities\"y\n" +
+	"\x11CatalogDependency\x12\x1c\n" +
+	"\tecosystem\x18\x01 \x01(\tR\tecosystem\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
+	"\aversion\x18\x03 \x01(\tR\aversion\x12\x18\n" +
+	"\alicense\x18\x04 \x01(\tR\alicense\"\x9e\x01\n" +
+	"\x14CatalogVulnerability\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url\x12\x18\n" +
+	"\asummary\x18\x03 \x01(\tR\asummary\x12\x1c\n" +
+	"\tecosystem\x18\x04 \x01(\tR\tecosystem\x12\x12\n" +
+	"\x04name\x18\x05 \x01(\tR\x04name\x12\x18\n" +
+	"\aversion\x18\x06 \x01(\tR\aversion\"\x8c\x01\n" +
+	"\x0fCatalogDownload\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x18\n" +
+	"\aversion\x18\x03 \x01(\tR\aversion\x12;\n" +
+	"\tplatforms\x18\x04 \x03(\v2\x1d.numen.v1.CatalogDownloadFileR\tplatforms\"k\n" +
+	"\x13CatalogDownloadFile\x12\x1a\n" +
+	"\bplatform\x18\x01 \x01(\tR\bplatform\x12\x17\n" +
+	"\x04size\x18\x02 \x01(\x03H\x00R\x04size\x88\x01\x01\x12\x16\n" +
+	"\x06sha256\x18\x03 \x01(\tR\x06sha256B\a\n" +
+	"\x05_size\"\x93\x01\n" +
+	"\x0fCatalogArtifact\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
+	"\bplatform\x18\x02 \x01(\tR\bplatform\x12\x12\n" +
+	"\x04arch\x18\x03 \x01(\tR\x04arch\x12\x12\n" +
+	"\x04size\x18\x04 \x01(\x03R\x04size\x12\x16\n" +
+	"\x06sha256\x18\x05 \x01(\tR\x06sha256\x12\x10\n" +
+	"\x03url\x18\x06 \x01(\tR\x03url*\x83\x01\n" +
 	"\fCatalogState\x12\x1d\n" +
 	"\x19CATALOG_STATE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17CATALOG_STATE_INSTALLED\x10\x01\x12\x1a\n" +
@@ -1243,13 +2201,14 @@ const file_numen_v1_catalog_proto_rawDesc = "" +
 	"\x16CatalogIncompatibility\x12'\n" +
 	"#CATALOG_INCOMPATIBILITY_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eCATALOG_INCOMPATIBILITY_TARGET\x10\x01\x12$\n" +
-	" CATALOG_INCOMPATIBILITY_PROTOCOL\x10\x022\xe3\x03\n" +
+	" CATALOG_INCOMPATIBILITY_PROTOCOL\x10\x022\xbe\x04\n" +
 	"\x0eCatalogService\x12J\n" +
 	"\vListCatalog\x12\x1c.numen.v1.ListCatalogRequest\x1a\x1d.numen.v1.ListCatalogResponse\x12V\n" +
 	"\x0fGetCatalogEntry\x12 .numen.v1.GetCatalogEntryRequest\x1a!.numen.v1.GetCatalogEntryResponse\x12t\n" +
 	"\x19FindCatalogEntryByTabKind\x12*.numen.v1.FindCatalogEntryByTabKindRequest\x1a+.numen.v1.FindCatalogEntryByTabKindResponse\x12Y\n" +
 	"\x10GetCatalogReadme\x12!.numen.v1.GetCatalogReadmeRequest\x1a\".numen.v1.GetCatalogReadmeResponse\x12\\\n" +
-	"\x11ListCatalogAudits\x12\".numen.v1.ListCatalogAuditsRequest\x1a#.numen.v1.ListCatalogAuditsResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
+	"\x11ListCatalogAudits\x12\".numen.v1.ListCatalogAuditsRequest\x1a#.numen.v1.ListCatalogAuditsResponse\x12Y\n" +
+	"\x10GetCatalogReport\x12!.numen.v1.GetCatalogReportRequest\x1a\".numen.v1.GetCatalogReportResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
 var (
 	file_numen_v1_catalog_proto_rawDescOnce sync.Once
@@ -1264,7 +2223,7 @@ func file_numen_v1_catalog_proto_rawDescGZIP() []byte {
 }
 
 var file_numen_v1_catalog_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_numen_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_numen_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_numen_v1_catalog_proto_goTypes = []any{
 	(CatalogState)(0),                         // 0: numen.v1.CatalogState
 	(CatalogIncompatibility)(0),               // 1: numen.v1.CatalogIncompatibility
@@ -1284,11 +2243,24 @@ var file_numen_v1_catalog_proto_goTypes = []any{
 	(*ListCatalogAuditsResponse)(nil),         // 15: numen.v1.ListCatalogAuditsResponse
 	(*FindCatalogEntryByTabKindRequest)(nil),  // 16: numen.v1.FindCatalogEntryByTabKindRequest
 	(*FindCatalogEntryByTabKindResponse)(nil), // 17: numen.v1.FindCatalogEntryByTabKindResponse
-	(*ManifestContributes)(nil),               // 18: numen.v1.ManifestContributes
-	(ErrorCode)(0),                            // 19: numen.v1.ErrorCode
+	(*GetCatalogReportRequest)(nil),           // 18: numen.v1.GetCatalogReportRequest
+	(*GetCatalogReportResponse)(nil),          // 19: numen.v1.GetCatalogReportResponse
+	(*CatalogReport)(nil),                     // 20: numen.v1.CatalogReport
+	(*CatalogRelease)(nil),                    // 21: numen.v1.CatalogRelease
+	(*CatalogCheck)(nil),                      // 22: numen.v1.CatalogCheck
+	(*CatalogQuality)(nil),                    // 23: numen.v1.CatalogQuality
+	(*CatalogQualityTarget)(nil),              // 24: numen.v1.CatalogQualityTarget
+	(*CatalogDependencies)(nil),               // 25: numen.v1.CatalogDependencies
+	(*CatalogDependency)(nil),                 // 26: numen.v1.CatalogDependency
+	(*CatalogVulnerability)(nil),              // 27: numen.v1.CatalogVulnerability
+	(*CatalogDownload)(nil),                   // 28: numen.v1.CatalogDownload
+	(*CatalogDownloadFile)(nil),               // 29: numen.v1.CatalogDownloadFile
+	(*CatalogArtifact)(nil),                   // 30: numen.v1.CatalogArtifact
+	(*ManifestContributes)(nil),               // 31: numen.v1.ManifestContributes
+	(ErrorCode)(0),                            // 32: numen.v1.ErrorCode
 }
 var file_numen_v1_catalog_proto_depIdxs = []int32{
-	18, // 0: numen.v1.CatalogEntry.contributes:type_name -> numen.v1.ManifestContributes
+	31, // 0: numen.v1.CatalogEntry.contributes:type_name -> numen.v1.ManifestContributes
 	0,  // 1: numen.v1.CatalogEntry.state:type_name -> numen.v1.CatalogState
 	1,  // 2: numen.v1.CatalogEntry.incompatibility:type_name -> numen.v1.CatalogIncompatibility
 	5,  // 3: numen.v1.CatalogEntry.provenance:type_name -> numen.v1.CatalogProvenance
@@ -1296,28 +2268,41 @@ var file_numen_v1_catalog_proto_depIdxs = []int32{
 	2,  // 5: numen.v1.ListCatalogResponse.entries:type_name -> numen.v1.CatalogEntry
 	7,  // 6: numen.v1.ListCatalogResponse.source_errors:type_name -> numen.v1.CatalogSourceError
 	6,  // 7: numen.v1.ListCatalogResponse.revocations:type_name -> numen.v1.CatalogRevocation
-	19, // 8: numen.v1.GetCatalogEntryResponse.error:type_name -> numen.v1.ErrorCode
+	32, // 8: numen.v1.GetCatalogEntryResponse.error:type_name -> numen.v1.ErrorCode
 	2,  // 9: numen.v1.GetCatalogEntryResponse.entry:type_name -> numen.v1.CatalogEntry
 	7,  // 10: numen.v1.GetCatalogEntryResponse.source_errors:type_name -> numen.v1.CatalogSourceError
 	3,  // 11: numen.v1.ListCatalogAuditsResponse.audits:type_name -> numen.v1.CatalogAudit
-	19, // 12: numen.v1.FindCatalogEntryByTabKindResponse.error:type_name -> numen.v1.ErrorCode
+	32, // 12: numen.v1.FindCatalogEntryByTabKindResponse.error:type_name -> numen.v1.ErrorCode
 	2,  // 13: numen.v1.FindCatalogEntryByTabKindResponse.entry:type_name -> numen.v1.CatalogEntry
 	7,  // 14: numen.v1.FindCatalogEntryByTabKindResponse.source_errors:type_name -> numen.v1.CatalogSourceError
-	8,  // 15: numen.v1.CatalogService.ListCatalog:input_type -> numen.v1.ListCatalogRequest
-	10, // 16: numen.v1.CatalogService.GetCatalogEntry:input_type -> numen.v1.GetCatalogEntryRequest
-	16, // 17: numen.v1.CatalogService.FindCatalogEntryByTabKind:input_type -> numen.v1.FindCatalogEntryByTabKindRequest
-	12, // 18: numen.v1.CatalogService.GetCatalogReadme:input_type -> numen.v1.GetCatalogReadmeRequest
-	14, // 19: numen.v1.CatalogService.ListCatalogAudits:input_type -> numen.v1.ListCatalogAuditsRequest
-	9,  // 20: numen.v1.CatalogService.ListCatalog:output_type -> numen.v1.ListCatalogResponse
-	11, // 21: numen.v1.CatalogService.GetCatalogEntry:output_type -> numen.v1.GetCatalogEntryResponse
-	17, // 22: numen.v1.CatalogService.FindCatalogEntryByTabKind:output_type -> numen.v1.FindCatalogEntryByTabKindResponse
-	13, // 23: numen.v1.CatalogService.GetCatalogReadme:output_type -> numen.v1.GetCatalogReadmeResponse
-	15, // 24: numen.v1.CatalogService.ListCatalogAudits:output_type -> numen.v1.ListCatalogAuditsResponse
-	20, // [20:25] is the sub-list for method output_type
-	15, // [15:20] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	20, // 15: numen.v1.GetCatalogReportResponse.report:type_name -> numen.v1.CatalogReport
+	21, // 16: numen.v1.CatalogReport.releases:type_name -> numen.v1.CatalogRelease
+	22, // 17: numen.v1.CatalogReport.checks:type_name -> numen.v1.CatalogCheck
+	23, // 18: numen.v1.CatalogReport.quality:type_name -> numen.v1.CatalogQuality
+	25, // 19: numen.v1.CatalogReport.dependencies:type_name -> numen.v1.CatalogDependencies
+	28, // 20: numen.v1.CatalogReport.downloads:type_name -> numen.v1.CatalogDownload
+	30, // 21: numen.v1.CatalogReport.artifacts:type_name -> numen.v1.CatalogArtifact
+	24, // 22: numen.v1.CatalogQuality.targets:type_name -> numen.v1.CatalogQualityTarget
+	26, // 23: numen.v1.CatalogDependencies.packages:type_name -> numen.v1.CatalogDependency
+	27, // 24: numen.v1.CatalogDependencies.vulnerabilities:type_name -> numen.v1.CatalogVulnerability
+	29, // 25: numen.v1.CatalogDownload.platforms:type_name -> numen.v1.CatalogDownloadFile
+	8,  // 26: numen.v1.CatalogService.ListCatalog:input_type -> numen.v1.ListCatalogRequest
+	10, // 27: numen.v1.CatalogService.GetCatalogEntry:input_type -> numen.v1.GetCatalogEntryRequest
+	16, // 28: numen.v1.CatalogService.FindCatalogEntryByTabKind:input_type -> numen.v1.FindCatalogEntryByTabKindRequest
+	12, // 29: numen.v1.CatalogService.GetCatalogReadme:input_type -> numen.v1.GetCatalogReadmeRequest
+	14, // 30: numen.v1.CatalogService.ListCatalogAudits:input_type -> numen.v1.ListCatalogAuditsRequest
+	18, // 31: numen.v1.CatalogService.GetCatalogReport:input_type -> numen.v1.GetCatalogReportRequest
+	9,  // 32: numen.v1.CatalogService.ListCatalog:output_type -> numen.v1.ListCatalogResponse
+	11, // 33: numen.v1.CatalogService.GetCatalogEntry:output_type -> numen.v1.GetCatalogEntryResponse
+	17, // 34: numen.v1.CatalogService.FindCatalogEntryByTabKind:output_type -> numen.v1.FindCatalogEntryByTabKindResponse
+	13, // 35: numen.v1.CatalogService.GetCatalogReadme:output_type -> numen.v1.GetCatalogReadmeResponse
+	15, // 36: numen.v1.CatalogService.ListCatalogAudits:output_type -> numen.v1.ListCatalogAuditsResponse
+	19, // 37: numen.v1.CatalogService.GetCatalogReport:output_type -> numen.v1.GetCatalogReportResponse
+	32, // [32:38] is the sub-list for method output_type
+	26, // [26:32] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_catalog_proto_init() }
@@ -1327,13 +2312,15 @@ func file_numen_v1_catalog_proto_init() {
 	}
 	file_numen_v1_manifest_proto_init()
 	file_numen_v1_shared_proto_init()
+	file_numen_v1_catalog_proto_msgTypes[22].OneofWrappers = []any{}
+	file_numen_v1_catalog_proto_msgTypes[27].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_catalog_proto_rawDesc), len(file_numen_v1_catalog_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   16,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

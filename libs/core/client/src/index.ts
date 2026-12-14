@@ -57,6 +57,7 @@ export {
   type CatalogStateValue,
   CATALOG_INCOMPATIBILITY,
   type CatalogAudit,
+  type CatalogReport,
   type CatalogClient,
   type CatalogListing,
   type CatalogMatch,

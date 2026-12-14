@@ -1,5 +1,6 @@
 import type { PluginContributionKind } from './pluginInfo'
 import type { PluginAuditSeverity, PluginAuditStatus } from './plugins'
+import type { PluginCheckStatus } from './report'
 import type { PluginState } from './state'
 import { PERMISSION, type PermissionName } from './vocabulary.ts'
 
@@ -84,6 +85,36 @@ const AUDIT_SEVERITIES: Readonly<Record<PluginAuditSeverity, string>> = {
   info: 'Note',
 }
 
+const CHECK_STATUSES: Readonly<Record<PluginCheckStatus, string>> = {
+  pass: 'Passed',
+  warn: 'Warning',
+  fail: 'Failed',
+  info: 'Info',
+  skipped: 'Not run',
+}
+
+const CHECK_NAMES: Readonly<Record<string, string>> = {
+  manifest: 'Manifest',
+  license: 'License',
+  readme: 'README',
+  screenshots: 'Screenshots',
+  permissions: 'New permissions',
+  artifacts: 'Release artifacts',
+  attestation: 'Build provenance',
+  audit: 'Code audit',
+  vulnerabilities: 'Known vulnerabilities',
+  tests: 'Has tests',
+  mutation: 'Mutation score ≥ 80%',
+  stories: 'Components have stories',
+  manual: 'Manual page',
+  network: 'Network requests',
+}
+
+const ECOSYSTEMS: Readonly<Record<string, string>> = { go: 'Go', npm: 'npm' }
+
+const countOf = (count: number, one: string, many: string): string =>
+  `${count} ${count === 1 ? one : many}`
+
 /** UI copy of the plugin list and the plugin page. */
 export const PLUGIN_WORDS = {
   settings: 'Settings',
@@ -139,6 +170,7 @@ export const PLUGIN_WORDS = {
     slots: 'Slots',
     about: 'About',
     contributions: 'Contributes',
+    quality: 'Quality',
     audit: 'Code audit',
     data: 'Data',
   },
@@ -176,4 +208,32 @@ export const PLUGIN_WORDS = {
     `Delete ${countFiles(files)} of ${name}? Its texts leave search. This cannot be undone.`,
   pluginDataConfirm: 'Delete',
   pluginDataKeep: 'Keep',
+  /** The Quality tab: the checks, tests and dependencies the public registry publishes of a plugin. */
+  checks: 'Checks',
+  checkStatus: CHECK_STATUSES,
+  checkNames: CHECK_NAMES,
+  checkSummary: (passed: number, warnings: number, failed: number) =>
+    [
+      `${passed} passed`,
+      countOf(warnings, 'warning', 'warnings'),
+      ...(failed > 0 ? [`${failed} failed`] : []),
+    ].join(' · '),
+  sourceCommit: 'Source commit',
+  buildLog: 'Build log',
+  tests: 'Tests',
+  testLanguages: { go: 'Go', typescript: 'TypeScript' },
+  testRows: {
+    tests: 'Tests',
+    mutationScore: 'Mutation score',
+    coverage: 'Coverage',
+    stories: 'Stories',
+  },
+  testsByAuthor: 'Reported by the author',
+  dependencies: 'Dependencies',
+  dependencySummary: (direct: number, indirect: number) =>
+    `${direct} direct · ${indirect} indirect`,
+  ecosystems: ECOSYSTEMS,
+  licenseUnknown: 'license unknown',
+  vulnerabilities: 'Vulnerabilities',
+  noVulnerabilities: 'No known vulnerabilities.',
 }

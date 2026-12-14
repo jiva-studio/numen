@@ -1,6 +1,6 @@
 # libs/plugin/catalog
 
-The plugin catalog: the manifest model (`manifest`), its JSON reader (`manifestjson`), the order of plugin versions (`semver`), the sources the catalog is read from, and the reader of what the public plugin registry publishes about the security of plugins (`publicregistry`): audits, provenance and revoked versions.
+The plugin catalog: the manifest model (`manifest`), its JSON reader (`manifestjson`), the order of plugin versions (`semver`), the sources the catalog is read from, and the reader of what the public plugin registry publishes about plugins (`publicregistry`): audits, provenance, revoked versions, and the report of each plugin (releases, checks, quality, dependencies, downloads and release files).
 
 ## Dependency on the core protocol
 

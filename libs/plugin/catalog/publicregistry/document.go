@@ -15,10 +15,17 @@ type document struct {
 }
 
 type pluginDocument struct {
-	ID         string      `json:"id"`
-	Version    string      `json:"version"`
-	Audit      *audit      `json:"audit"`
-	Provenance *provenance `json:"provenance"`
+	ID              string          `json:"id"`
+	Version         string          `json:"version"`
+	Audit           *audit          `json:"audit"`
+	Provenance      *provenance     `json:"provenance"`
+	Changelog       []release       `json:"changelog"`
+	Checks          []check         `json:"checks"`
+	Quality         *quality        `json:"quality"`
+	Dependencies    *dependencies   `json:"dependencies"`
+	Vulnerabilities []vulnerability `json:"vulnerabilities"`
+	Downloads       []download      `json:"downloads"`
+	Artifacts       []artifact      `json:"artifacts"`
 }
 
 type audit struct {
@@ -68,12 +75,13 @@ type cacheFile struct {
 	Document document  `json:"document"`
 }
 
-func decodeDocument(data []byte) (catalog.SecurityState, error) {
+func decodeDocument(data []byte) (document, catalog.SecurityState, error) {
 	var read document
 	if err := json.Unmarshal(data, &read); err != nil {
-		return catalog.SecurityState{}, fmt.Errorf("%w: %w", ErrMalformed, err)
+		return document{}, catalog.SecurityState{}, fmt.Errorf("%w: %w", ErrMalformed, err)
 	}
-	return read.toState()
+	state, err := read.toState()
+	return read, state, err
 }
 
 func (d document) toState() (catalog.SecurityState, error) {
@@ -111,27 +119,7 @@ func (p pluginDocument) toPublished() catalog.PublishedVersion {
 			built.RunURL = *p.Provenance.RunURL
 		}
 	}
-	return catalog.PublishedVersion{PluginID: p.ID, Version: p.Version, AuditStatus: status, Provenance: built, Audits: p.Audit.readAudits()}
-}
-
-func newDocument(state catalog.SecurityState) document {
-	plugins := make([]pluginDocument, 0, len(state.Published))
-	for _, one := range state.Published {
-		written := pluginDocument{ID: one.PluginID, Version: one.Version, Audit: nil, Provenance: nil}
-		if one.AuditStatus != catalog.AuditStatusNone || len(one.Audits) > 0 {
-			written.Audit = &audit{Status: string(one.AuditStatus), Records: newAuditRecords(one.Audits)}
-		}
-		if one.Provenance != nil {
-			runURL := one.Provenance.RunURL
-			written.Provenance = &provenance{Commit: one.Provenance.Commit, CommitURL: one.Provenance.CommitURL, RunURL: &runURL}
-		}
-		plugins = append(plugins, written)
-	}
-	revoked := make([]revocation, 0, len(state.Revocations))
-	for _, one := range state.Revocations {
-		revoked = append(revoked, revocation{ID: one.PluginID, Version: one.Version, Reason: one.Reason})
-	}
-	return document{Schema: Schema, Plugins: plugins, Revoked: &revoked}
+	return catalog.PublishedVersion{PluginID: p.ID, Version: p.Version, AuditStatus: status, Provenance: built, Audits: p.Audit.readAudits(), Report: p.toReport()}
 }
 
 func readAuditStatus(status string) catalog.AuditStatus {
@@ -193,37 +181,4 @@ func (r auditRecord) toAudit(status catalog.AuditStatus) catalog.Audit {
 		})
 	}
 	return read
-}
-
-func newAuditRecords(audits []catalog.Audit) []auditRecord {
-	records := make([]auditRecord, 0, len(audits))
-	for _, one := range audits {
-		record := auditRecord{
-			Version: one.Version, Commit: one.Commit, AuditedAt: "", Status: string(one.Status), ModelName: nil,
-			Summary: one.Summary, Coverage: nil, Findings: make([]auditFinding, 0, len(one.Findings)),
-		}
-		if one.Reviewer != "" {
-			reviewer := one.Reviewer
-			record.ModelName = &reviewer
-		}
-		if !one.AuditedAt.IsZero() {
-			record.AuditedAt = one.AuditedAt.Format(time.RFC3339Nano)
-		}
-		if one.CharsTotal > 0 {
-			record.Coverage = &auditCoverage{CharsRead: one.CharsRead, CharsTotal: one.CharsTotal}
-		}
-		for _, finding := range one.Findings {
-			written := auditFinding{
-				Severity: string(finding.Severity), Rule: finding.Rule, File: finding.File, Line: nil,
-				Message: finding.Message, Explanation: finding.Explanation,
-			}
-			if finding.Line > 0 {
-				line := finding.Line
-				written.Line = &line
-			}
-			record.Findings = append(record.Findings, written)
-		}
-		records = append(records, record)
-	}
-	return records
 }

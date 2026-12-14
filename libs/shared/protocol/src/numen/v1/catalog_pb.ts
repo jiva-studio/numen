@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/catalog.proto.
  */
 export const file_numen_v1_catalog: GenFile = /*@__PURE__*/
-  fileDesc("ChZudW1lbi92MS9jYXRhbG9nLnByb3RvEghudW1lbi52MSLtAgoMQ2F0YWxvZ0VudHJ5EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIQCghjYXRlZ29yeRgFIAEoCRIyCgtjb250cmlidXRlcxgGIAEoCzIdLm51bWVuLnYxLk1hbmlmZXN0Q29udHJpYnV0ZXMSDgoGc291cmNlGAcgASgJEiUKBXN0YXRlGAggASgOMhYubnVtZW4udjEuQ2F0YWxvZ1N0YXRlEjkKD2luY29tcGF0aWJpbGl0eRgJIAEoDjIgLm51bWVuLnYxLkNhdGFsb2dJbmNvbXBhdGliaWxpdHkSHgoWaW5jb21wYXRpYmlsaXR5X2RldGFpbBgKIAEoCRIUCgxhdWRpdF9zdGF0dXMYCyABKAkSLwoKcHJvdmVuYW5jZRgMIAEoCzIbLm51bWVuLnYxLkNhdGFsb2dQcm92ZW5hbmNlItABCgxDYXRhbG9nQXVkaXQSDwoHdmVyc2lvbhgBIAEoCRIOCgZjb21taXQYAiABKAkSEgoKYXVkaXRlZF9hdBgDIAEoCRIOCgZzdGF0dXMYBCABKAkSEAoIcmV2aWV3ZXIYBSABKAkSDwoHc3VtbWFyeRgGIAEoCRISCgpjaGFyc19yZWFkGAcgASgDEhMKC2NoYXJzX3RvdGFsGAggASgDEi8KCGZpbmRpbmdzGAkgAygLMh0ubnVtZW4udjEuQ2F0YWxvZ0F1ZGl0RmluZGluZyJ3ChNDYXRhbG9nQXVkaXRGaW5kaW5nEhAKCHNldmVyaXR5GAEgASgJEgwKBHJ1bGUYAiABKAkSDAoEZmlsZRgDIAEoCRIMCgRsaW5lGAQgASgFEg8KB21lc3NhZ2UYBSABKAkSEwoLZXhwbGFuYXRpb24YBiABKAkiSAoRQ2F0YWxvZ1Byb3ZlbmFuY2USDgoGY29tbWl0GAEgASgJEhIKCmNvbW1pdF91cmwYAiABKAkSDwoHcnVuX3VybBgDIAEoCSJAChFDYXRhbG9nUmV2b2NhdGlvbhIKCgJpZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgJEg4KBnJlYXNvbhgDIAEoCSI1ChJDYXRhbG9nU291cmNlRXJyb3ISDgoGc291cmNlGAEgASgJEg8KB21lc3NhZ2UYAiABKAkiFAoSTGlzdENhdGFsb2dSZXF1ZXN0IqUBChNMaXN0Q2F0YWxvZ1Jlc3BvbnNlEicKB2VudHJpZXMYASADKAsyFi5udW1lbi52MS5DYXRhbG9nRW50cnkSMwoNc291cmNlX2Vycm9ycxgCIAMoCzIcLm51bWVuLnYxLkNhdGFsb2dTb3VyY2VFcnJvchIwCgtyZXZvY2F0aW9ucxgDIAMoCzIbLm51bWVuLnYxLkNhdGFsb2dSZXZvY2F0aW9uIiQKFkdldENhdGFsb2dFbnRyeVJlcXVlc3QSCgoCaWQYASABKAkimQEKF0dldENhdGFsb2dFbnRyeVJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEiUKBWVudHJ5GAIgASgLMhYubnVtZW4udjEuQ2F0YWxvZ0VudHJ5EjMKDXNvdXJjZV9lcnJvcnMYAyADKAsyHC5udW1lbi52MS5DYXRhbG9nU291cmNlRXJyb3IiJQoXR2V0Q2F0YWxvZ1JlYWRtZVJlcXVlc3QSCgoCaWQYASABKAkiKAoYR2V0Q2F0YWxvZ1JlYWRtZVJlc3BvbnNlEgwKBHRleHQYASABKAkiTQoYTGlzdENhdGFsb2dBdWRpdHNSZXF1ZXN0EgoKAmlkGAEgASgJEhEKCXBhZ2Vfc2l6ZRgCIAEoBRISCgpwYWdlX3Rva2VuGAMgASgJIlwKGUxpc3RDYXRhbG9nQXVkaXRzUmVzcG9uc2USJgoGYXVkaXRzGAEgAygLMhYubnVtZW4udjEuQ2F0YWxvZ0F1ZGl0EhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSIwCiBGaW5kQ2F0YWxvZ0VudHJ5QnlUYWJLaW5kUmVxdWVzdBIMCgRraW5kGAEgASgJIqMBCiFGaW5kQ2F0YWxvZ0VudHJ5QnlUYWJLaW5kUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSJQoFZW50cnkYAiABKAsyFi5udW1lbi52MS5DYXRhbG9nRW50cnkSMwoNc291cmNlX2Vycm9ycxgDIAMoCzIcLm51bWVuLnYxLkNhdGFsb2dTb3VyY2VFcnJvciqDAQoMQ2F0YWxvZ1N0YXRlEh0KGUNBVEFMT0dfU1RBVEVfVU5TUEVDSUZJRUQQABIbChdDQVRBTE9HX1NUQVRFX0lOU1RBTExFRBABEhoKFkNBVEFMT0dfU1RBVEVfRElTQUJMRUQQAhIbChdDQVRBTE9HX1NUQVRFX0FWQUlMQUJMRRADKosBChZDYXRhbG9nSW5jb21wYXRpYmlsaXR5EicKI0NBVEFMT0dfSU5DT01QQVRJQklMSVRZX1VOU1BFQ0lGSUVEEAASIgoeQ0FUQUxPR19JTkNPTVBBVElCSUxJVFlfVEFSR0VUEAESJAogQ0FUQUxPR19JTkNPTVBBVElCSUxJVFlfUFJPVE9DT0wQAjLjAwoOQ2F0YWxvZ1NlcnZpY2USSgoLTGlzdENhdGFsb2cSHC5udW1lbi52MS5MaXN0Q2F0YWxvZ1JlcXVlc3QaHS5udW1lbi52MS5MaXN0Q2F0YWxvZ1Jlc3BvbnNlElYKD0dldENhdGFsb2dFbnRyeRIgLm51bWVuLnYxLkdldENhdGFsb2dFbnRyeVJlcXVlc3QaIS5udW1lbi52MS5HZXRDYXRhbG9nRW50cnlSZXNwb25zZRJ0ChlGaW5kQ2F0YWxvZ0VudHJ5QnlUYWJLaW5kEioubnVtZW4udjEuRmluZENhdGFsb2dFbnRyeUJ5VGFiS2luZFJlcXVlc3QaKy5udW1lbi52MS5GaW5kQ2F0YWxvZ0VudHJ5QnlUYWJLaW5kUmVzcG9uc2USWQoQR2V0Q2F0YWxvZ1JlYWRtZRIhLm51bWVuLnYxLkdldENhdGFsb2dSZWFkbWVSZXF1ZXN0GiIubnVtZW4udjEuR2V0Q2F0YWxvZ1JlYWRtZVJlc3BvbnNlElwKEUxpc3RDYXRhbG9nQXVkaXRzEiIubnVtZW4udjEuTGlzdENhdGFsb2dBdWRpdHNSZXF1ZXN0GiMubnVtZW4udjEuTGlzdENhdGFsb2dBdWRpdHNSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_manifest, file_numen_v1_shared]);
+  fileDesc("ChZudW1lbi92MS9jYXRhbG9nLnByb3RvEghudW1lbi52MSLtAgoMQ2F0YWxvZ0VudHJ5EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIQCghjYXRlZ29yeRgFIAEoCRIyCgtjb250cmlidXRlcxgGIAEoCzIdLm51bWVuLnYxLk1hbmlmZXN0Q29udHJpYnV0ZXMSDgoGc291cmNlGAcgASgJEiUKBXN0YXRlGAggASgOMhYubnVtZW4udjEuQ2F0YWxvZ1N0YXRlEjkKD2luY29tcGF0aWJpbGl0eRgJIAEoDjIgLm51bWVuLnYxLkNhdGFsb2dJbmNvbXBhdGliaWxpdHkSHgoWaW5jb21wYXRpYmlsaXR5X2RldGFpbBgKIAEoCRIUCgxhdWRpdF9zdGF0dXMYCyABKAkSLwoKcHJvdmVuYW5jZRgMIAEoCzIbLm51bWVuLnYxLkNhdGFsb2dQcm92ZW5hbmNlItABCgxDYXRhbG9nQXVkaXQSDwoHdmVyc2lvbhgBIAEoCRIOCgZjb21taXQYAiABKAkSEgoKYXVkaXRlZF9hdBgDIAEoCRIOCgZzdGF0dXMYBCABKAkSEAoIcmV2aWV3ZXIYBSABKAkSDwoHc3VtbWFyeRgGIAEoCRISCgpjaGFyc19yZWFkGAcgASgDEhMKC2NoYXJzX3RvdGFsGAggASgDEi8KCGZpbmRpbmdzGAkgAygLMh0ubnVtZW4udjEuQ2F0YWxvZ0F1ZGl0RmluZGluZyJ3ChNDYXRhbG9nQXVkaXRGaW5kaW5nEhAKCHNldmVyaXR5GAEgASgJEgwKBHJ1bGUYAiABKAkSDAoEZmlsZRgDIAEoCRIMCgRsaW5lGAQgASgFEg8KB21lc3NhZ2UYBSABKAkSEwoLZXhwbGFuYXRpb24YBiABKAkiSAoRQ2F0YWxvZ1Byb3ZlbmFuY2USDgoGY29tbWl0GAEgASgJEhIKCmNvbW1pdF91cmwYAiABKAkSDwoHcnVuX3VybBgDIAEoCSJAChFDYXRhbG9nUmV2b2NhdGlvbhIKCgJpZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgJEg4KBnJlYXNvbhgDIAEoCSI1ChJDYXRhbG9nU291cmNlRXJyb3ISDgoGc291cmNlGAEgASgJEg8KB21lc3NhZ2UYAiABKAkiFAoSTGlzdENhdGFsb2dSZXF1ZXN0IqUBChNMaXN0Q2F0YWxvZ1Jlc3BvbnNlEicKB2VudHJpZXMYASADKAsyFi5udW1lbi52MS5DYXRhbG9nRW50cnkSMwoNc291cmNlX2Vycm9ycxgCIAMoCzIcLm51bWVuLnYxLkNhdGFsb2dTb3VyY2VFcnJvchIwCgtyZXZvY2F0aW9ucxgDIAMoCzIbLm51bWVuLnYxLkNhdGFsb2dSZXZvY2F0aW9uIiQKFkdldENhdGFsb2dFbnRyeVJlcXVlc3QSCgoCaWQYASABKAkimQEKF0dldENhdGFsb2dFbnRyeVJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEiUKBWVudHJ5GAIgASgLMhYubnVtZW4udjEuQ2F0YWxvZ0VudHJ5EjMKDXNvdXJjZV9lcnJvcnMYAyADKAsyHC5udW1lbi52MS5DYXRhbG9nU291cmNlRXJyb3IiJQoXR2V0Q2F0YWxvZ1JlYWRtZVJlcXVlc3QSCgoCaWQYASABKAkiKAoYR2V0Q2F0YWxvZ1JlYWRtZVJlc3BvbnNlEgwKBHRleHQYASABKAkiTQoYTGlzdENhdGFsb2dBdWRpdHNSZXF1ZXN0EgoKAmlkGAEgASgJEhEKCXBhZ2Vfc2l6ZRgCIAEoBRISCgpwYWdlX3Rva2VuGAMgASgJIlwKGUxpc3RDYXRhbG9nQXVkaXRzUmVzcG9uc2USJgoGYXVkaXRzGAEgAygLMhYubnVtZW4udjEuQ2F0YWxvZ0F1ZGl0EhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSIwCiBGaW5kQ2F0YWxvZ0VudHJ5QnlUYWJLaW5kUmVxdWVzdBIMCgRraW5kGAEgASgJIqMBCiFGaW5kQ2F0YWxvZ0VudHJ5QnlUYWJLaW5kUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSJQoFZW50cnkYAiABKAsyFi5udW1lbi52MS5DYXRhbG9nRW50cnkSMwoNc291cmNlX2Vycm9ycxgDIAMoCzIcLm51bWVuLnYxLkNhdGFsb2dTb3VyY2VFcnJvciIlChdHZXRDYXRhbG9nUmVwb3J0UmVxdWVzdBIKCgJpZBgBIAEoCSJDChhHZXRDYXRhbG9nUmVwb3J0UmVzcG9uc2USJwoGcmVwb3J0GAEgASgLMhcubnVtZW4udjEuQ2F0YWxvZ1JlcG9ydCKfAgoNQ2F0YWxvZ1JlcG9ydBIqCghyZWxlYXNlcxgBIAMoCzIYLm51bWVuLnYxLkNhdGFsb2dSZWxlYXNlEiYKBmNoZWNrcxgCIAMoCzIWLm51bWVuLnYxLkNhdGFsb2dDaGVjaxIpCgdxdWFsaXR5GAMgASgLMhgubnVtZW4udjEuQ2F0YWxvZ1F1YWxpdHkSMwoMZGVwZW5kZW5jaWVzGAQgASgLMh0ubnVtZW4udjEuQ2F0YWxvZ0RlcGVuZGVuY2llcxIsCglkb3dubG9hZHMYBSADKAsyGS5udW1lbi52MS5DYXRhbG9nRG93bmxvYWQSLAoJYXJ0aWZhY3RzGAYgAygLMhkubnVtZW4udjEuQ2F0YWxvZ0FydGlmYWN0Ik8KDkNhdGFsb2dSZWxlYXNlEg8KB3ZlcnNpb24YASABKAkSDAoEZGF0ZRgCIAEoCRIPCgdjaGFuZ2VzGAMgAygJEg0KBW5vdGVzGAQgASgJIjoKDENhdGFsb2dDaGVjaxIKCgJpZBgBIAEoCRIOCgZzdGF0dXMYAiABKAkSDgoGZGV0YWlsGAMgASgJIp0BCg5DYXRhbG9nUXVhbGl0eRIdChVpc19yZXBvcnRlZF9ieV9hdXRob3IYASABKAgSLwoHdGFyZ2V0cxgCIAMoCzIeLm51bWVuLnYxLkNhdGFsb2dRdWFsaXR5VGFyZ2V0EhAKCGdvX3Rlc3RzGAMgASgFEhgKEHR5cGVzY3JpcHRfdGVzdHMYBCABKAUSDwoHc3RvcmllcxgFIAEoBSJ4ChRDYXRhbG9nUXVhbGl0eVRhcmdldBIMCgRraW5kGAEgASgJEhsKDm11dGF0aW9uX3Njb3JlGAIgASgBSACIAQESFQoIY292ZXJhZ2UYAyABKAFIAYgBAUIRCg9fbXV0YXRpb25fc2NvcmVCCwoJX2NvdmVyYWdlIqgBChNDYXRhbG9nRGVwZW5kZW5jaWVzEi0KCHBhY2thZ2VzGAEgAygLMhsubnVtZW4udjEuQ2F0YWxvZ0RlcGVuZGVuY3kSEwoLaW5kaXJlY3RfZ28YAiABKAUSFAoMaW5kaXJlY3RfbnBtGAMgASgFEjcKD3Z1bG5lcmFiaWxpdGllcxgEIAMoCzIeLm51bWVuLnYxLkNhdGFsb2dWdWxuZXJhYmlsaXR5IlYKEUNhdGFsb2dEZXBlbmRlbmN5EhEKCWVjb3N5c3RlbRgBIAEoCRIMCgRuYW1lGAIgASgJEg8KB3ZlcnNpb24YAyABKAkSDwoHbGljZW5zZRgEIAEoCSJyChRDYXRhbG9nVnVsbmVyYWJpbGl0eRIKCgJpZBgBIAEoCRILCgN1cmwYAiABKAkSDwoHc3VtbWFyeRgDIAEoCRIRCgllY29zeXN0ZW0YBCABKAkSDAoEbmFtZRgFIAEoCRIPCgd2ZXJzaW9uGAYgASgJIm4KD0NhdGFsb2dEb3dubG9hZBIKCgJpZBgBIAEoCRIMCgRraW5kGAIgASgJEg8KB3ZlcnNpb24YAyABKAkSMAoJcGxhdGZvcm1zGAQgAygLMh0ubnVtZW4udjEuQ2F0YWxvZ0Rvd25sb2FkRmlsZSJTChNDYXRhbG9nRG93bmxvYWRGaWxlEhAKCHBsYXRmb3JtGAEgASgJEhEKBHNpemUYAiABKANIAIgBARIOCgZzaGEyNTYYAyABKAlCBwoFX3NpemUiagoPQ2F0YWxvZ0FydGlmYWN0EgwKBG5hbWUYASABKAkSEAoIcGxhdGZvcm0YAiABKAkSDAoEYXJjaBgDIAEoCRIMCgRzaXplGAQgASgDEg4KBnNoYTI1NhgFIAEoCRILCgN1cmwYBiABKAkqgwEKDENhdGFsb2dTdGF0ZRIdChlDQVRBTE9HX1NUQVRFX1VOU1BFQ0lGSUVEEAASGwoXQ0FUQUxPR19TVEFURV9JTlNUQUxMRUQQARIaChZDQVRBTE9HX1NUQVRFX0RJU0FCTEVEEAISGwoXQ0FUQUxPR19TVEFURV9BVkFJTEFCTEUQAyqLAQoWQ2F0YWxvZ0luY29tcGF0aWJpbGl0eRInCiNDQVRBTE9HX0lOQ09NUEFUSUJJTElUWV9VTlNQRUNJRklFRBAAEiIKHkNBVEFMT0dfSU5DT01QQVRJQklMSVRZX1RBUkdFVBABEiQKIENBVEFMT0dfSU5DT01QQVRJQklMSVRZX1BST1RPQ09MEAIyvgQKDkNhdGFsb2dTZXJ2aWNlEkoKC0xpc3RDYXRhbG9nEhwubnVtZW4udjEuTGlzdENhdGFsb2dSZXF1ZXN0Gh0ubnVtZW4udjEuTGlzdENhdGFsb2dSZXNwb25zZRJWCg9HZXRDYXRhbG9nRW50cnkSIC5udW1lbi52MS5HZXRDYXRhbG9nRW50cnlSZXF1ZXN0GiEubnVtZW4udjEuR2V0Q2F0YWxvZ0VudHJ5UmVzcG9uc2USdAoZRmluZENhdGFsb2dFbnRyeUJ5VGFiS2luZBIqLm51bWVuLnYxLkZpbmRDYXRhbG9nRW50cnlCeVRhYktpbmRSZXF1ZXN0GisubnVtZW4udjEuRmluZENhdGFsb2dFbnRyeUJ5VGFiS2luZFJlc3BvbnNlElkKEEdldENhdGFsb2dSZWFkbWUSIS5udW1lbi52MS5HZXRDYXRhbG9nUmVhZG1lUmVxdWVzdBoiLm51bWVuLnYxLkdldENhdGFsb2dSZWFkbWVSZXNwb25zZRJcChFMaXN0Q2F0YWxvZ0F1ZGl0cxIiLm51bWVuLnYxLkxpc3RDYXRhbG9nQXVkaXRzUmVxdWVzdBojLm51bWVuLnYxLkxpc3RDYXRhbG9nQXVkaXRzUmVzcG9uc2USWQoQR2V0Q2F0YWxvZ1JlcG9ydBIhLm51bWVuLnYxLkdldENhdGFsb2dSZXBvcnRSZXF1ZXN0GiIubnVtZW4udjEuR2V0Q2F0YWxvZ1JlcG9ydFJlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw", [file_numen_v1_manifest, file_numen_v1_shared]);
 
 /**
  * CatalogEntry is one plugin as the catalog knows it.
@@ -514,6 +514,446 @@ export const FindCatalogEntryByTabKindResponseSchema: GenMessage<FindCatalogEntr
   messageDesc(file_numen_v1_catalog, 15);
 
 /**
+ * @generated from message numen.v1.GetCatalogReportRequest
+ */
+export type GetCatalogReportRequest = Message<"numen.v1.GetCatalogReportRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message numen.v1.GetCatalogReportRequest.
+ * Use `create(GetCatalogReportRequestSchema)` to create a new message.
+ */
+export const GetCatalogReportRequestSchema: GenMessage<GetCatalogReportRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_catalog, 16);
+
+/**
+ * @generated from message numen.v1.GetCatalogReportResponse
+ */
+export type GetCatalogReportResponse = Message<"numen.v1.GetCatalogReportResponse"> & {
+  /**
+   * @generated from field: numen.v1.CatalogReport report = 1;
+   */
+  report?: CatalogReport | undefined;
+};
+
+/**
+ * Describes the message numen.v1.GetCatalogReportResponse.
+ * Use `create(GetCatalogReportResponseSchema)` to create a new message.
+ */
+export const GetCatalogReportResponseSchema: GenMessage<GetCatalogReportResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_catalog, 17);
+
+/**
+ * CatalogReport is what the public registry publishes about a plugin besides its security. releases are
+ * of every version, newest first; checks, quality, dependencies, downloads and artifacts are of the
+ * version the registry lists. quality and dependencies are absent where the registry measured or read
+ * none.
+ *
+ * @generated from message numen.v1.CatalogReport
+ */
+export type CatalogReport = Message<"numen.v1.CatalogReport"> & {
+  /**
+   * @generated from field: repeated numen.v1.CatalogRelease releases = 1;
+   */
+  releases: CatalogRelease[];
+
+  /**
+   * @generated from field: repeated numen.v1.CatalogCheck checks = 2;
+   */
+  checks: CatalogCheck[];
+
+  /**
+   * @generated from field: numen.v1.CatalogQuality quality = 3;
+   */
+  quality?: CatalogQuality | undefined;
+
+  /**
+   * @generated from field: numen.v1.CatalogDependencies dependencies = 4;
+   */
+  dependencies?: CatalogDependencies | undefined;
+
+  /**
+   * @generated from field: repeated numen.v1.CatalogDownload downloads = 5;
+   */
+  downloads: CatalogDownload[];
+
+  /**
+   * @generated from field: repeated numen.v1.CatalogArtifact artifacts = 6;
+   */
+  artifacts: CatalogArtifact[];
+};
+
+/**
+ * Describes the message numen.v1.CatalogReport.
+ * Use `create(CatalogReportSchema)` to create a new message.
+ */
+export const CatalogReportSchema: GenMessage<CatalogReport> = /*@__PURE__*/
+  messageDesc(file_numen_v1_catalog, 18);
+
+/**
+ * CatalogRelease is one version of a plugin: date is the RFC 3339 time of its release, changes are its
+ * changes one per line, and notes are its notes in Markdown where the author wrote notes instead.
+ *
+ * @generated from message numen.v1.CatalogRelease
+ */
+export type CatalogRelease = Message<"numen.v1.CatalogRelease"> & {
+  /**
+   * @generated from field: string version = 1;
+   */
+  version: string;
+
+  /**
+   * @generated from field: string date = 2;
+   */
+  date: string;
+
+  /**
+   * @generated from field: repeated string changes = 3;
+   */
+  changes: string[];
+
+  /**
+   * @generated from field: string notes = 4;
+   */
+  notes: string;
+};
+
+/**
+ * Describes the message numen.v1.CatalogRelease.
+ * Use `create(CatalogReleaseSchema)` to create a new message.
+ */
+export const CatalogReleaseSchema: GenMessage<CatalogRelease> = /*@__PURE__*/
+  messageDesc(file_numen_v1_catalog, 19);
+
+/**
+ * CatalogCheck is one check the registry ran on a plugin: status is pass, warn, fail, info (a fact that
+ * passes nothing) or skipped (not run), and detail is what it found, in lines.
+ *
+ * @generated from message numen.v1.CatalogCheck
+ */
+export type CatalogCheck = Message<"numen.v1.CatalogCheck"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string status = 2;
+   */
+  status: string;
+
+  /**
+   * @generated from field: string detail = 3;
+   */
+  detail: string;
+};
+
+/**
+ * Describes the message numen.v1.CatalogCheck.
+ * Use `create(CatalogCheckSchema)` to create a new message.
+ */
+export const CatalogCheckSchema: GenMessage<CatalogCheck> = /*@__PURE__*/
+  messageDesc(file_numen_v1_catalog, 20);
+
+/**
+ * CatalogQuality is what the tests of a plugin measure: is_reported_by_author marks numbers the author
+ * publishes, and the counts are of its Go tests, TypeScript tests and stories.
+ *
+ * @generated from message numen.v1.CatalogQuality
+ */
+export type CatalogQuality = Message<"numen.v1.CatalogQuality"> & {
+  /**
+   * @generated from field: bool is_reported_by_author = 1;
+   */
+  isReportedByAuthor: boolean;
+
+  /**
+   * @generated from field: repeated numen.v1.CatalogQualityTarget targets = 2;
+   */
+  targets: CatalogQualityTarget[];
+
+  /**
+   * @generated from field: int32 go_tests = 3;
+   */
+  goTests: number;
+
+  /**
+   * @generated from field: int32 typescript_tests = 4;
+   */
+  typescriptTests: number;
+
+  /**
+   * @generated from field: int32 stories = 5;
+   */
+  stories: number;
+};
+
+/**
+ * Describes the message numen.v1.CatalogQuality.
+ * Use `create(CatalogQualitySchema)` to create a new message.
+ */
+export const CatalogQualitySchema: GenMessage<CatalogQuality> = /*@__PURE__*/
+  messageDesc(file_numen_v1_catalog, 21);
+
+/**
+ * CatalogQualityTarget is the mutation score and the coverage of one language of a plugin, in percent:
+ * kind is go or ts, empty for the plugin measured as a whole; a measure not taken is absent.
+ *
+ * @generated from message numen.v1.CatalogQualityTarget
+ */
+export type CatalogQualityTarget = Message<"numen.v1.CatalogQualityTarget"> & {
+  /**
+   * @generated from field: string kind = 1;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: optional double mutation_score = 2;
+   */
+  mutationScore?: number | undefined;
+
+  /**
+   * @generated from field: optional double coverage = 3;
+   */
+  coverage?: number | undefined;
+};
+
+/**
+ * Describes the message numen.v1.CatalogQualityTarget.
+ * Use `create(CatalogQualityTargetSchema)` to create a new message.
+ */
+export const CatalogQualityTargetSchema: GenMessage<CatalogQualityTarget> = /*@__PURE__*/
+  messageDesc(file_numen_v1_catalog, 22);
+
+/**
+ * CatalogDependencies is the third-party code of a plugin: its direct packages, the number of indirect Go
+ * modules and npm packages, and the known vulnerabilities of them.
+ *
+ * @generated from message numen.v1.CatalogDependencies
+ */
+export type CatalogDependencies = Message<"numen.v1.CatalogDependencies"> & {
+  /**
+   * @generated from field: repeated numen.v1.CatalogDependency packages = 1;
+   */
+  packages: CatalogDependency[];
+
+  /**
+   * @generated from field: int32 indirect_go = 2;
+   */
+  indirectGo: number;
+
+  /**
+   * @generated from field: int32 indirect_npm = 3;
+   */
+  indirectNpm: number;
+
+  /**
+   * @generated from field: repeated numen.v1.CatalogVulnerability vulnerabilities = 4;
+   */
+  vulnerabilities: CatalogVulnerability[];
+};
+
+/**
+ * Describes the message numen.v1.CatalogDependencies.
+ * Use `create(CatalogDependenciesSchema)` to create a new message.
+ */
+export const CatalogDependenciesSchema: GenMessage<CatalogDependencies> = /*@__PURE__*/
+  messageDesc(file_numen_v1_catalog, 23);
+
+/**
+ * CatalogDependency is one direct third-party package: ecosystem is go or npm, and license is empty where
+ * it is not known.
+ *
+ * @generated from message numen.v1.CatalogDependency
+ */
+export type CatalogDependency = Message<"numen.v1.CatalogDependency"> & {
+  /**
+   * @generated from field: string ecosystem = 1;
+   */
+  ecosystem: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string version = 3;
+   */
+  version: string;
+
+  /**
+   * @generated from field: string license = 4;
+   */
+  license: string;
+};
+
+/**
+ * Describes the message numen.v1.CatalogDependency.
+ * Use `create(CatalogDependencySchema)` to create a new message.
+ */
+export const CatalogDependencySchema: GenMessage<CatalogDependency> = /*@__PURE__*/
+  messageDesc(file_numen_v1_catalog, 24);
+
+/**
+ * CatalogVulnerability is one known vulnerability of a third-party package and the address of its advisory.
+ *
+ * @generated from message numen.v1.CatalogVulnerability
+ */
+export type CatalogVulnerability = Message<"numen.v1.CatalogVulnerability"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string url = 2;
+   */
+  url: string;
+
+  /**
+   * @generated from field: string summary = 3;
+   */
+  summary: string;
+
+  /**
+   * @generated from field: string ecosystem = 4;
+   */
+  ecosystem: string;
+
+  /**
+   * @generated from field: string name = 5;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string version = 6;
+   */
+  version: string;
+};
+
+/**
+ * Describes the message numen.v1.CatalogVulnerability.
+ * Use `create(CatalogVulnerabilitySchema)` to create a new message.
+ */
+export const CatalogVulnerabilitySchema: GenMessage<CatalogVulnerability> = /*@__PURE__*/
+  messageDesc(file_numen_v1_catalog, 25);
+
+/**
+ * CatalogDownload is a file a plugin downloads when it runs, such as a runtime, with its file of each
+ * platform.
+ *
+ * @generated from message numen.v1.CatalogDownload
+ */
+export type CatalogDownload = Message<"numen.v1.CatalogDownload"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string kind = 2;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: string version = 3;
+   */
+  version: string;
+
+  /**
+   * @generated from field: repeated numen.v1.CatalogDownloadFile platforms = 4;
+   */
+  platforms: CatalogDownloadFile[];
+};
+
+/**
+ * Describes the message numen.v1.CatalogDownload.
+ * Use `create(CatalogDownloadSchema)` to create a new message.
+ */
+export const CatalogDownloadSchema: GenMessage<CatalogDownload> = /*@__PURE__*/
+  messageDesc(file_numen_v1_catalog, 26);
+
+/**
+ * CatalogDownloadFile is the file of a download for one platform, such as linux/amd64; size is in bytes
+ * and absent where it is not known.
+ *
+ * @generated from message numen.v1.CatalogDownloadFile
+ */
+export type CatalogDownloadFile = Message<"numen.v1.CatalogDownloadFile"> & {
+  /**
+   * @generated from field: string platform = 1;
+   */
+  platform: string;
+
+  /**
+   * @generated from field: optional int64 size = 2;
+   */
+  size?: bigint | undefined;
+
+  /**
+   * @generated from field: string sha256 = 3;
+   */
+  sha256: string;
+};
+
+/**
+ * Describes the message numen.v1.CatalogDownloadFile.
+ * Use `create(CatalogDownloadFileSchema)` to create a new message.
+ */
+export const CatalogDownloadFileSchema: GenMessage<CatalogDownloadFile> = /*@__PURE__*/
+  messageDesc(file_numen_v1_catalog, 27);
+
+/**
+ * CatalogArtifact is one file of the release of a plugin; arch and sha256 are empty where the registry
+ * names none.
+ *
+ * @generated from message numen.v1.CatalogArtifact
+ */
+export type CatalogArtifact = Message<"numen.v1.CatalogArtifact"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string platform = 2;
+   */
+  platform: string;
+
+  /**
+   * @generated from field: string arch = 3;
+   */
+  arch: string;
+
+  /**
+   * @generated from field: int64 size = 4;
+   */
+  size: bigint;
+
+  /**
+   * @generated from field: string sha256 = 5;
+   */
+  sha256: string;
+
+  /**
+   * @generated from field: string url = 6;
+   */
+  url: string;
+};
+
+/**
+ * Describes the message numen.v1.CatalogArtifact.
+ * Use `create(CatalogArtifactSchema)` to create a new message.
+ */
+export const CatalogArtifactSchema: GenMessage<CatalogArtifact> = /*@__PURE__*/
+  messageDesc(file_numen_v1_catalog, 28);
+
+/**
  * CatalogState is the status of a plugin in the application.
  *
  * @generated from enum numen.v1.CatalogState
@@ -639,6 +1079,19 @@ export const CatalogService: GenService<{
     methodKind: "unary";
     input: typeof ListCatalogAuditsRequestSchema;
     output: typeof ListCatalogAuditsResponseSchema;
+  },
+  /**
+   * GetCatalogReport returns what the public registry publishes about a plugin besides its security: its
+   * releases, the checks it ran, the quality it measured, its dependencies, the files it downloads and the
+   * files of its release. A plugin no source lists, or of which the registry publishes nothing, has an
+   * empty report, and a registry never read gives the same.
+   *
+   * @generated from rpc numen.v1.CatalogService.GetCatalogReport
+   */
+  getCatalogReport: {
+    methodKind: "unary";
+    input: typeof GetCatalogReportRequestSchema;
+    output: typeof GetCatalogReportResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_numen_v1_catalog, 0);

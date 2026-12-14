@@ -25,6 +25,7 @@ import {
   useCatalogEntries,
   type CatalogReader,
   type AuditReader,
+  type ReportReader,
   type ReadmeReader,
   type PluginHealthItem,
 } from '@/entities/plugin'
@@ -57,6 +58,7 @@ interface SettingsPageApi {
   readonly listCatalog: CatalogReader
   readonly readReadme: ReadmeReader
   readonly readAudits: AuditReader
+  readonly readReport: ReportReader
   readonly listRowOptions: ConnectionApi['listRowOptions']
 }
 
@@ -98,7 +100,7 @@ interface InstallationSettingsDeps {
 }
 
 interface InstallationPluginDeps {
-  api: Pick<SettingsPageApi, 'settings' | 'readReadme' | 'readAudits' | 'processes'>
+  api: Pick<SettingsPageApi, 'settings' | 'readReadme' | 'readAudits' | 'readReport' | 'processes'>
   rest: SettingsStore
   retry: ReturnType<typeof createPluginRetry>
   getSettingsViews: InstallationPlugin['getSettingsViews']
@@ -299,6 +301,7 @@ function createSettingsTabConfig(deps: SettingsTabConfigDeps): Installation {
       catalog: deps.plugin.catalogEntries,
       processes: deps.plugin.api.processes,
       getAudits: deps.plugin.api.readAudits,
+      getReport: deps.plugin.api.readReport,
       ...createInstallationDeclared(deps.plugin),
       ...createInstallationPluginViews(deps.plugin),
       ...createInstallationSlots(deps.plugin),

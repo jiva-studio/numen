@@ -1,4 +1,5 @@
 import type { PluginInfo } from './pluginInfo'
+import type { PluginReport } from './report'
 
 /** The group a plugin without a category is listed under. */
 export const OTHER_CATEGORY = 'other'
@@ -77,6 +78,8 @@ export interface PluginListing {
  * The audit, the provenance and the revocation are those of `version`: the installed version where
  * the plugin is installed. `audits` are the code audits of the plugin, of any version, newest first;
  * the page that shows the plugin reads them. `isAuditUnavailable` marks audits that could not be read.
+ * `report` is what the registry publishes about the plugin besides its security, which the page reads
+ * too; null where it could not be read.
  */
 export interface ManagedPlugin {
   readonly id: string
@@ -93,6 +96,7 @@ export interface ManagedPlugin {
   readonly revocationReason?: string | null
   readonly audits?: readonly PluginAudit[]
   readonly isAuditUnavailable?: boolean
+  readonly report?: PluginReport | null
 }
 
 /** Whether the host has the plugin on disk. */

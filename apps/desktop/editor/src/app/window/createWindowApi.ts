@@ -18,6 +18,7 @@ import { createLinkApi, createNoteApi, createRelations } from '@/entities/note'
 import {
   createCatalogReader,
   createAuditReader,
+  createReportReader,
   createReadmeReader,
   createDeclaredCommandsApi,
   createHealthApi,
@@ -110,6 +111,7 @@ export function createWindowApi(transports: WindowTransports) {
       listCatalog: createCatalogReader(pluginClients.pluginCatalog),
       readReadme: createReadmeReader(pluginClients.pluginCatalog),
       readAudits: createAuditReader(pluginClients.pluginCatalog),
+      readReport: createReportReader(pluginClients.pluginCatalog),
       findTabKindPlugin: createTabKindPluginFinder(pluginClients.pluginCatalog),
     },
     configuration: {

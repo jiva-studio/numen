@@ -1,7 +1,7 @@
 /**
  * The text of a plugin page in a real browser: a drag over any text of the page on any of its tabs
  * selects nothing, the README of About included, while a field keeps its own selection. The audit
- * is invented.
+ * and the report of the registry are invented.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, ref } from 'vue'
@@ -9,7 +9,7 @@ import { commands, userEvent } from 'vitest/browser'
 import { asValue } from '@numen/result'
 import '@numen/ui/styles.css'
 import '@numen/plugin-manager'
-import { createMockAudit } from '@numen/plugin-manager/testing'
+import { createMockAudit, createMockReport } from '@numen/plugin-manager/testing'
 import SettingsTab from './SettingsTab.vue'
 import type { PluginInfo } from '@/entities/settings'
 import { createInstallation, createSettingsState } from '@/testing/settings/installation'
@@ -19,7 +19,7 @@ const PLEX = 'md.numen.views.plex.graph'
 
 const FLASHCARDS = 'md.numen.views.flashcards.studio'
 
-const TABS = ['Settings', 'Slots', 'About', 'Contributes', 'Code audit', 'Data']
+const TABS = ['Settings', 'Slots', 'About', 'Contributes', 'Quality', 'Code audit', 'Data']
 
 const CONTROLS =
   'button, a, input, textarea, select, summary, label, [role="tab"], [role="switch"], [role="slider"], [contenteditable]'
@@ -66,6 +66,7 @@ async function draw(pluginId: string): Promise<HTMLElement> {
     plugins: ref(SHIPPED_PLUGINS.map(showSettings)),
     getReadme: (id) => Promise.resolve(SHIPPED_READMES[id] ?? ''),
     getAudits: () => Promise.resolve(asValue([AUDIT])),
+    getReport: () => Promise.resolve(asValue(createMockReport())),
     getSlotGroups: () => SLOT_GROUPS,
     getPluginData: () => Promise.resolve(3),
   })

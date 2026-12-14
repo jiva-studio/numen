@@ -5,6 +5,7 @@ import {
   FindCatalogEntryByTabKindResponseSchema,
   GetCatalogEntryResponseSchema,
   GetCatalogReadmeResponseSchema,
+  GetCatalogReportResponseSchema,
   ListCatalogAuditsResponseSchema,
   ListCatalogResponseSchema,
 } from '@numen/protocol'
@@ -29,6 +30,7 @@ const createClient = (overrides: Partial<CatalogClient> = {}): CatalogClient => 
     Promise.resolve(create(FindCatalogEntryByTabKindResponseSchema, { entry: notes })),
   getCatalogReadme: () => Promise.resolve(create(GetCatalogReadmeResponseSchema, {})),
   listCatalogAudits: () => Promise.resolve(create(ListCatalogAuditsResponseSchema, {})),
+  getCatalogReport: () => Promise.resolve(create(GetCatalogReportResponseSchema, {})),
   ...overrides,
 })
 
@@ -103,6 +105,46 @@ describe('createPluginCatalog', () => {
     ])
     if (!answer.ok) throw new Error(answer.error.message)
     expect(answer.value.map((one) => one.version)).toStrictEqual(['3.0.0', '2.0.0', '1.0.0'])
+  })
+
+  it('reads the report of a plugin by its id', async () => {
+    const askedIds: Array<string | undefined> = []
+    const client = createClient({
+      getCatalogReport: (req) => {
+        askedIds.push(req.id)
+        return Promise.resolve(
+          create(GetCatalogReportResponseSchema, {
+            report: { checks: [{ id: 'license', status: 'pass', detail: 'MIT' }] },
+          }),
+        )
+      },
+    })
+
+    const answer = await createPluginCatalog(client).getReport('notes')
+
+    expect(askedIds).toStrictEqual(['notes'])
+    if (!answer.ok) throw new Error(answer.error.message)
+    expect(answer.value.checks.map((one) => [one.id, one.status, one.detail])).toStrictEqual([
+      ['license', 'pass', 'MIT'],
+    ])
+  })
+
+  it('reads an empty report where the core answers none', async () => {
+    const answer = await createPluginCatalog(createClient()).getReport('notes')
+
+    if (!answer.ok) throw new Error(answer.error.message)
+    expect(answer.value.releases).toStrictEqual([])
+    expect(answer.value.quality).toBeUndefined()
+  })
+
+  it('reports the report unavailable when the core cannot answer', async () => {
+    const client = createClient({ getCatalogReport: () => Promise.reject(new Error('offline')) })
+
+    const answer = await createPluginCatalog(client).getReport('notes')
+
+    expect(answer.ok).toBe(false)
+    if (answer.ok) return
+    expect(answer.error.error).toBe('unavailable')
   })
 
   it('gets the entry for a requested plugin id', async () => {

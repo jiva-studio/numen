@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import {
   CatalogEntrySchema,
+  CatalogReportSchema,
   ManifestContributesSchema,
   ManifestTabKindSchema,
 } from '@numen/protocol'
@@ -107,5 +108,6 @@ export function createMockPluginCatalog(initial: readonly CatalogEntry[] = []): 
     },
     getReadme: () => Promise.resolve(asValue('')),
     listAudits: () => Promise.resolve(asValue([])),
+    getReport: () => Promise.resolve(asValue(create(CatalogReportSchema))),
   }
 }

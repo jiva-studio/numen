@@ -48,6 +48,9 @@ const (
 	// CatalogServiceListCatalogAuditsProcedure is the fully-qualified name of the CatalogService's
 	// ListCatalogAudits RPC.
 	CatalogServiceListCatalogAuditsProcedure = "/numen.v1.CatalogService/ListCatalogAudits"
+	// CatalogServiceGetCatalogReportProcedure is the fully-qualified name of the CatalogService's
+	// GetCatalogReport RPC.
+	CatalogServiceGetCatalogReportProcedure = "/numen.v1.CatalogService/GetCatalogReport"
 )
 
 // CatalogServiceClient is a client for the numen.v1.CatalogService service.
@@ -63,6 +66,11 @@ type CatalogServiceClient interface {
 	// ListCatalogAudits lists the code audits of a plugin that the public registry publishes, of any
 	// version, newest first, a page at a time. A plugin no source lists has none.
 	ListCatalogAudits(context.Context, *connect.Request[v1.ListCatalogAuditsRequest]) (*connect.Response[v1.ListCatalogAuditsResponse], error)
+	// GetCatalogReport returns what the public registry publishes about a plugin besides its security: its
+	// releases, the checks it ran, the quality it measured, its dependencies, the files it downloads and the
+	// files of its release. A plugin no source lists, or of which the registry publishes nothing, has an
+	// empty report, and a registry never read gives the same.
+	GetCatalogReport(context.Context, *connect.Request[v1.GetCatalogReportRequest]) (*connect.Response[v1.GetCatalogReportResponse], error)
 }
 
 // NewCatalogServiceClient constructs a client for the numen.v1.CatalogService service. By default,
@@ -106,6 +114,12 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(catalogServiceMethods.ByName("ListCatalogAudits")),
 			connect.WithClientOptions(opts...),
 		),
+		getCatalogReport: connect.NewClient[v1.GetCatalogReportRequest, v1.GetCatalogReportResponse](
+			httpClient,
+			baseURL+CatalogServiceGetCatalogReportProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("GetCatalogReport")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -116,6 +130,7 @@ type catalogServiceClient struct {
 	findCatalogEntryByTabKind *connect.Client[v1.FindCatalogEntryByTabKindRequest, v1.FindCatalogEntryByTabKindResponse]
 	getCatalogReadme          *connect.Client[v1.GetCatalogReadmeRequest, v1.GetCatalogReadmeResponse]
 	listCatalogAudits         *connect.Client[v1.ListCatalogAuditsRequest, v1.ListCatalogAuditsResponse]
+	getCatalogReport          *connect.Client[v1.GetCatalogReportRequest, v1.GetCatalogReportResponse]
 }
 
 // ListCatalog calls numen.v1.CatalogService.ListCatalog.
@@ -143,6 +158,11 @@ func (c *catalogServiceClient) ListCatalogAudits(ctx context.Context, req *conne
 	return c.listCatalogAudits.CallUnary(ctx, req)
 }
 
+// GetCatalogReport calls numen.v1.CatalogService.GetCatalogReport.
+func (c *catalogServiceClient) GetCatalogReport(ctx context.Context, req *connect.Request[v1.GetCatalogReportRequest]) (*connect.Response[v1.GetCatalogReportResponse], error) {
+	return c.getCatalogReport.CallUnary(ctx, req)
+}
+
 // CatalogServiceHandler is an implementation of the numen.v1.CatalogService service.
 type CatalogServiceHandler interface {
 	// ListCatalog lists the entries of every source, one for each plugin id.
@@ -156,6 +176,11 @@ type CatalogServiceHandler interface {
 	// ListCatalogAudits lists the code audits of a plugin that the public registry publishes, of any
 	// version, newest first, a page at a time. A plugin no source lists has none.
 	ListCatalogAudits(context.Context, *connect.Request[v1.ListCatalogAuditsRequest]) (*connect.Response[v1.ListCatalogAuditsResponse], error)
+	// GetCatalogReport returns what the public registry publishes about a plugin besides its security: its
+	// releases, the checks it ran, the quality it measured, its dependencies, the files it downloads and the
+	// files of its release. A plugin no source lists, or of which the registry publishes nothing, has an
+	// empty report, and a registry never read gives the same.
+	GetCatalogReport(context.Context, *connect.Request[v1.GetCatalogReportRequest]) (*connect.Response[v1.GetCatalogReportResponse], error)
 }
 
 // NewCatalogServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -195,6 +220,12 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		connect.WithSchema(catalogServiceMethods.ByName("ListCatalogAudits")),
 		connect.WithHandlerOptions(opts...),
 	)
+	catalogServiceGetCatalogReportHandler := connect.NewUnaryHandler(
+		CatalogServiceGetCatalogReportProcedure,
+		svc.GetCatalogReport,
+		connect.WithSchema(catalogServiceMethods.ByName("GetCatalogReport")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.v1.CatalogService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CatalogServiceListCatalogProcedure:
@@ -207,6 +238,8 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 			catalogServiceGetCatalogReadmeHandler.ServeHTTP(w, r)
 		case CatalogServiceListCatalogAuditsProcedure:
 			catalogServiceListCatalogAuditsHandler.ServeHTTP(w, r)
+		case CatalogServiceGetCatalogReportProcedure:
+			catalogServiceGetCatalogReportHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -234,4 +267,8 @@ func (UnimplementedCatalogServiceHandler) GetCatalogReadme(context.Context, *con
 
 func (UnimplementedCatalogServiceHandler) ListCatalogAudits(context.Context, *connect.Request[v1.ListCatalogAuditsRequest]) (*connect.Response[v1.ListCatalogAuditsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.CatalogService.ListCatalogAudits is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) GetCatalogReport(context.Context, *connect.Request[v1.GetCatalogReportRequest]) (*connect.Response[v1.GetCatalogReportResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.CatalogService.GetCatalogReport is not implemented"))
 }

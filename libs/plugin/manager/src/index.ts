@@ -25,6 +25,21 @@ export {
   type PluginRevocation,
 } from './plugins'
 export type {
+  PluginArtifact,
+  PluginCheck,
+  PluginCheckStatus,
+  PluginDependencies,
+  PluginDependency,
+  PluginDownload,
+  PluginDownloadFile,
+  PluginQuality,
+  PluginQualityKind,
+  PluginQualityTarget,
+  PluginRelease,
+  PluginReport,
+  PluginVulnerability,
+} from './report'
+export type {
   PluginContribution,
   PluginContributionItem,
   PluginContributionKind,
