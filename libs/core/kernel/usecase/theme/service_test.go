@@ -2,6 +2,7 @@ package theme_test
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -212,5 +213,43 @@ func TestWritingAFoundThemeWithdrawsTheEarlierWarning(t *testing.T) {
 	}
 	if len(desk.appearance.warnings) != 2 || desk.appearance.warnings[1] != "" {
 		t.Errorf("said %v, want the warning and then an empty text", desk.appearance.warnings)
+	}
+}
+
+func TestAWindowWithoutAChosenSizeUsesTheScaleOne(t *testing.T) {
+	desk := createThemesDesk(t, themedomain.Appearance{ThemeName: themedomain.Default})
+
+	if got := desk.getThemes().Appearance; got.InterfaceScale != 1 || got.TextScale != 1 {
+		t.Errorf("interface scale %v and text scale %v, want 1 and 1", got.InterfaceScale, got.TextScale)
+	}
+}
+
+func TestACommandLineTextScaleAppliesUntilTheUserChoosesOne(t *testing.T) {
+	desk := createThemesDesk(t, themedomain.Appearance{ThemeName: themedomain.Default, TextScale: 1.5})
+	desk.scales = themeusecase.NewScales(0, 1.2)
+
+	if got := desk.getThemes().Appearance; got.TextScale != 1.2 {
+		t.Fatalf("set at %v, want the command line 1.2", got.TextScale)
+	}
+	if err := desk.writeAppearance(themedomain.Appearance{ThemeName: themedomain.Default, TextScale: 1.1}); err != nil {
+		t.Fatal(err)
+	}
+	if got := desk.getThemes().Appearance; got.TextScale != 1.1 {
+		t.Errorf("set at %v after the user chose 1.1", got.TextScale)
+	}
+}
+
+func TestSettingsThatCannotBeReadApplyTheDefaultAppearanceAndWarn(t *testing.T) {
+	desk := createThemesDesk(t, themedomain.Appearance{ThemeName: "mine:nord", Mode: themedomain.Dark, InterfaceScale: 1.5, TextScale: 1.5})
+	desk.appearance.readErr = errors.New("the settings file is locked")
+
+	got := desk.getThemes()
+
+	want := themedomain.Appearance{ThemeName: themedomain.Default, Mode: themedomain.System, InterfaceScale: 1, TextScale: 1}
+	if got.Appearance != want || got.Applied != themedomain.Default {
+		t.Errorf("appearance %+v applied %q, want %+v and the default", got.Appearance, got.Applied, want)
+	}
+	if !slices.ContainsFunc(desk.appearance.warnings, func(text string) bool { return strings.Contains(text, "the settings file is locked") }) {
+		t.Errorf("warnings = %q, want the reason the settings were not read", desk.appearance.warnings)
 	}
 }

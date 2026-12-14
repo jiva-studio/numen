@@ -78,10 +78,11 @@ type fakeAppearances struct {
 	saves      []themedomain.Appearance
 	warnings   []string
 	failure    error
+	readErr    error
 }
 
 func (d *fakeAppearances) ReadAppearance() (themedomain.Appearance, error) {
-	return d.appearance, nil
+	return d.appearance, d.readErr
 }
 
 func (d *fakeAppearances) WriteAppearance(one themedomain.Appearance) error {
