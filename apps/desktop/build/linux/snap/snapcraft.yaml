@@ -7,15 +7,25 @@
 # into `staged/`, already under the names they keep inside the snap, and writes
 # the version into `staged/version`. The desktop entries beside this file are
 # the ones that go in: a snap finds an icon by the path it holds it at.
-name: numen
+name: numen-md
+title: Numen
 base: core24
 adopt-info: numen
 
-summary: Notes linked into a graph, with the sources under them
+summary: Local-first notes, books, audio and flashcards in one app
 description: |
-  A knowledge tool: markdown notes in a folder of your own, linked into a
-  graph, a typed hierarchy with several parents, spaced repetition, and a
-  source layer over PDF and audio.
+  Numen is a local-first desktop workspace for lifelong learners. Notes, books,
+  audio and flashcards live together as plain files on your disk, with no
+  account and no telemetry.
+
+  - Markdown notes with links and backlinks
+  - The Plex: a typed graph of how ideas relate
+  - PDF and EPUB reader with local OCR
+  - Offline audio transcription
+  - Spaced repetition with FSRS
+  - AI agents and an MCP server that work with your notes
+  - Optional end-to-end encrypted sync (Numen Sync, a paid plugin)
+  - 40+ plugins and a headless CLI
 
 license: AGPL-3.0-only
 website: https://numen.md
