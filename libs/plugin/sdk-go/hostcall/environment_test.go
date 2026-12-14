@@ -36,3 +36,14 @@ func TestTheChildEnvironmentLacksTheHostVariables(t *testing.T) {
 		}
 	}
 }
+
+func TestGetStoreReadsTheLaunchEnvironment(t *testing.T) {
+	t.Setenv(hostcall.StoreEnv, "snap")
+	if got := hostcall.GetStore(); got != "snap" {
+		t.Errorf("GetStore = %q, want snap", got)
+	}
+	t.Setenv(hostcall.StoreEnv, "")
+	if got := hostcall.GetStore(); got != "" {
+		t.Errorf("GetStore = %q, want empty", got)
+	}
+}

@@ -69,7 +69,7 @@ func post(t *testing.T, web *httptest.Server, path, body string) (int, []byte) {
 func TestTheHostConfiguresThePluginThatThenAnswersTheAPI(t *testing.T) {
 	fetcher := &fakeFetcher{manifest: newManifest()}
 	handler, err := servertest.NewHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": "plugin-token"}, func(s *server.Server) error {
-		return mount(s, fetcher, nil)
+		return mount(s, fetcher, nil, "")
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -120,7 +120,7 @@ func TestTheHostConfiguresThePluginThatThenAnswersTheAPI(t *testing.T) {
 
 func TestACheckOfAnUnknownBuildIsAnInvalidArgument(t *testing.T) {
 	handler, err := servertest.NewHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": "plugin-token"}, func(s *server.Server) error {
-		return mount(s, &fakeFetcher{manifest: newManifest()}, nil)
+		return mount(s, &fakeFetcher{manifest: newManifest()}, nil, "")
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -146,7 +146,7 @@ func TestACheckOfAnUnknownBuildIsAnInvalidArgument(t *testing.T) {
 func TestACheckReleasesTheProcessOnceItIsAnswered(t *testing.T) {
 	host := processtest.NewHost(t)
 	handler, err := servertest.NewHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": "plugin-token"}, func(s *server.Server) error {
-		return mount(s, &fakeFetcher{manifest: newManifest()}, host.NewClient(t))
+		return mount(s, &fakeFetcher{manifest: newManifest()}, host.NewClient(t), "")
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -189,9 +189,9 @@ func TestLinkedUpdaterReleasesThroughItsRegisteredHost(t *testing.T) {
 
 func TestAStoreInstallReceivesNoUpdate(t *testing.T) {
 	fetcher := &fakeFetcher{manifest: newManifest()}
-	vars := map[string]string{"NUMEN_PLUGIN_TOKEN": "plugin-token", hostcall.StoreEnv: "snap"}
+	vars := map[string]string{"NUMEN_PLUGIN_TOKEN": "plugin-token"}
 	handler, err := servertest.NewHandler(vars, func(s *server.Server) error {
-		return mount(s, fetcher, nil)
+		return mount(s, fetcher, nil, "snap")
 	})
 	if err != nil {
 		t.Fatal(err)

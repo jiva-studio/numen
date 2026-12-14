@@ -30,3 +30,9 @@ func GetChildEnvironment() []string {
 		return slices.Contains(hostEnvs, name)
 	})
 }
+
+// GetStore returns the store the application was installed from, which updates it, and an empty string
+// for any other installation.
+func GetStore() string {
+	return os.Getenv(StoreEnv)
+}
