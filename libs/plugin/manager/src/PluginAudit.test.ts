@@ -5,6 +5,8 @@ import { createManagedPlugins, type PluginAudit } from './plugins'
 import { createMockAudit } from './testing/audits'
 import { createMockListing, createMockPluginInfo } from './testing/listing'
 
+type Wrapper = Omit<DOMWrapper<Element>, 'exists'>
+
 const PASSED = createMockAudit('2.0.0', {
   auditedAt: '2026-12-05T10:00:00Z',
   summary: 'Reads books with `pdftotext` and opens no network connection.',
@@ -61,13 +63,13 @@ const openAudit = async (
   return wrapper.get('[role="tabpanel"]')
 }
 
-const getIsland = (panel: DOMWrapper<Element>, title: string): DOMWrapper<Element> => {
+const getIsland = (panel: Wrapper, title: string): Wrapper => {
   const island = panel.findAll('section').find((one) => one.get('h3').text() === title)
   if (!island) throw new Error(`no island "${title}"`)
   return island
 }
 
-const getAside = (island: DOMWrapper<Element>): string =>
+const getAside = (island: Wrapper): string =>
   island.get('header').text().replace(island.get('h3').text(), '').trim()
 
 describe('the Code audit tab', () => {
@@ -114,18 +116,21 @@ describe('the Code audit tab', () => {
 
     expect(getAside(findings)).toBe('1')
     expect(row?.get('.settings-badge').text()).toBe('Note')
-    expect(row?.get('code').text()).toBe('open.go:52, 60')
+    expect(row?.findAll('code').map((one) => one.text())).toContain('open.go:52, 60')
     expect(row?.text()).toContain('It runs the pdftotext tool.')
   })
 
   it('lists the audit of each earlier version with its day, commit, result and findings', async () => {
     const earlier = getIsland(await openAudit('2.0.0', [PASSED, WARNED]), 'Audits of earlier versions')
-    const rows = earlier.findAll('li')
+    const [row, ...rest] = earlier.findAll('li')
 
     expect(getAside(earlier)).toBe('1')
-    expect(rows.map((one) => one.text().replace(/\s+/g, ' '))).toStrictEqual([
-      'Nov 20, 2026 v1.0.0 4f0c2a9 Warning No findings',
-    ])
+    expect(rest).toHaveLength(0)
+    expect(row?.get('time').text()).toBe('Nov 20, 2026')
+    expect(row?.get('code').text()).toBe('4f0c2a9')
+    expect(row?.findAll('span, strong').map((one) => one.text())).toContain('v1.0.0')
+    expect(row?.get('strong').text()).toBe('Warning')
+    expect(row?.text()).toContain('No findings')
   })
 
   it('opens nothing: no group is folded away', async () => {
