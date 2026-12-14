@@ -206,11 +206,14 @@ describe('the Quality tab', () => {
     ])
   })
 
-  it('says a plugin whose dependencies were read has no known vulnerabilities', async () => {
-    const island = findIsland(await openQuality(createMockReport()), 'Vulnerabilities')
+  it('leaves out the vulnerabilities where none are known', async () => {
+    const panel = await openQuality(createMockReport())
 
-    expect(island?.text()).toBe('VulnerabilitiesNo known vulnerabilities.')
-    expect(island?.find('li').exists()).toBe(false)
+    expect(panel.findAll('.island-card__title').map((one) => one.text())).toStrictEqual([
+      'Checks',
+      'Tests',
+      'Dependencies',
+    ])
   })
 
   it('links each known vulnerability to its advisory', async () => {
@@ -243,27 +246,6 @@ describe('the Quality tab', () => {
       ],
     ])
     expect(island?.get('a').attributes('href')).toBe('https://osv.dev/vulnerability/GO-2026-7051')
-    expect(island?.find('.plugin-quality__none').exists()).toBe(false)
-  })
-
-  it('leaves out the vulnerabilities where their scan was skipped', async () => {
-    const report = createMockReport({
-      checks: [
-        {
-          id: 'vulnerabilities',
-          status: 'skipped',
-          detail: 'The release source could not be read.',
-        },
-      ],
-    })
-
-    const panel = await openQuality(report)
-
-    expect(panel.findAll('.island-card__title').map((one) => one.text())).toStrictEqual([
-      'Checks',
-      'Tests',
-      'Dependencies',
-    ])
   })
 
   it('leaves out the dependencies and the vulnerabilities where the registry read none', async () => {

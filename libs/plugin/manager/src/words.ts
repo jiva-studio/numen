@@ -235,5 +235,4 @@ export const PLUGIN_WORDS = {
   ecosystems: ECOSYSTEMS,
   licenseUnknown: 'license unknown',
   vulnerabilities: 'Vulnerabilities',
-  noVulnerabilities: 'No known vulnerabilities.',
 }

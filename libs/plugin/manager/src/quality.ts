@@ -24,15 +24,6 @@ export const getBuildProvenance = (
 ): PluginProvenance | null =>
   check.id === 'attestation' && check.status === 'pass' && provenance?.commit ? provenance : null
 
-/**
- * Whether the Vulnerabilities island has something true to say: known vulnerabilities to list, or a
- * vulnerability scan that passed. A scan that was skipped or failed with no list says nothing.
- */
-export const hasVulnerabilityResult = (report: PluginReport): boolean =>
-  report.dependencies !== null &&
-  (report.dependencies.vulnerabilities.length > 0 ||
-    report.checks.some((one) => one.id === 'vulnerabilities' && one.status === 'pass'))
-
 /** The summary of the checks: how many passed, how many warn and, where any did, how many failed. */
 export const getCheckSummary = (checks: readonly PluginCheck[]): string => {
   const count = (status: PluginCheck['status']): number =>

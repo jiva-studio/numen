@@ -3,14 +3,14 @@
  * The Quality tab of a plugin page, from the report the public registry publishes: the checks it ran,
  * the build provenance row with the source commit and the build log; the tests, mutation score,
  * coverage and stories of Go and TypeScript; the direct dependencies; and their known
- * vulnerabilities, or that there are none where the scan passed. A group the registry publishes nothing of is left out.
+ * vulnerabilities, where any are known. A group the registry publishes nothing of is left out.
  */
 import { computed } from 'vue'
 import { IslandCard } from '@numen/ui'
 import PluginCheckRow from './PluginCheckRow.vue'
 import PluginTestTable from './PluginTestTable.vue'
 import type { PluginProvenance } from './plugins'
-import { getBuildProvenance, getCheckSummary, getTestRows, hasVulnerabilityResult } from './quality'
+import { getBuildProvenance, getCheckSummary, getTestRows } from './quality'
 import type { PluginReport } from './report'
 import { PLUGIN_WORDS as words } from './words'
 
@@ -24,7 +24,7 @@ const props = defineProps<{
 const checkSummary = computed(() => getCheckSummary(props.report.checks))
 const testRows = computed(() => (props.report.quality ? getTestRows(props.report.quality) : []))
 const dependencies = computed(() => props.report.dependencies)
-const isVulnerabilityShown = computed(() => hasVulnerabilityResult(props.report))
+const vulnerabilities = computed(() => props.report.dependencies?.vulnerabilities ?? [])
 const dependencySummary = computed(() =>
   dependencies.value
     ? words.dependencySummary(
@@ -74,10 +74,10 @@ const dependencySummary = computed(() =>
     </ul>
   </IslandCard>
 
-  <IslandCard v-if="dependencies && isVulnerabilityShown" :title="words.vulnerabilities">
-    <ul v-if="dependencies.vulnerabilities.length > 0" class="plugin-quality__rows">
+  <IslandCard v-if="vulnerabilities.length > 0" :title="words.vulnerabilities">
+    <ul class="plugin-quality__rows">
       <li
-        v-for="one in dependencies.vulnerabilities"
+        v-for="one in vulnerabilities"
         :key="`${one.id}:${one.name}`"
         class="plugin-quality__row plugin-quality__vulnerability"
       >
@@ -90,7 +90,6 @@ const dependencySummary = computed(() =>
         <span class="plugin-quality__summary">{{ one.summary }}</span>
       </li>
     </ul>
-    <p v-else class="plugin-quality__none">{{ words.noVulnerabilities }}</p>
   </IslandCard>
 </template>
 
@@ -144,12 +143,6 @@ const dependencySummary = computed(() =>
   color: var(--numen-ink);
   text-decoration-line: underline;
   text-underline-offset: 0.15em;
-}
-
-.plugin-quality__none {
-  margin: 0;
-  padding-block: var(--settings-row-pad);
-  color: var(--numen-hushed);
 }
 
 @container settings (max-width: 34rem) {
