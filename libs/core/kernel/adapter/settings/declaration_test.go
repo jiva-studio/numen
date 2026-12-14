@@ -336,6 +336,7 @@ func TestEverySettingOfTheShellNamesADeclaredGroupOrNone(t *testing.T) {
 		"performance.profile":               "performance",
 		"compute.device":                    "performance",
 		"performance.disableDmabufRenderer": "performance",
+		"launch.rules":                      "performance",
 		"appearance.theme":                  "interface",
 		"appearance.mode":                   "interface",
 		"appearance.interfaceScale":         "interface",

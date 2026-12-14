@@ -29,6 +29,9 @@ const SettingTypeList = "list"
 // SettingTypeSlots is the type of a setting that keeps the order and the visibility of the entries of the slots a plugin draws: an object by slot name, each a list of { id, hidden }.
 const SettingTypeSlots = "slots"
 
+// SettingTypeLaunchRules is the type of a setting that holds rules that set environment variables of the application at its start when their conditions hold: a list of { id, description, enabled, when, set }.
+const SettingTypeLaunchRules = "launchRules"
+
 // listSettingTypes gives the types a setting may have, in the order vocabulary.json lists them.
 func listSettingTypes() []string {
 	return []string{
@@ -41,6 +44,7 @@ func listSettingTypes() []string {
 		SettingTypeConnections,
 		SettingTypeList,
 		SettingTypeSlots,
+		SettingTypeLaunchRules,
 	}
 }
 

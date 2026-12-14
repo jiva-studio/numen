@@ -40,6 +40,7 @@ type appObject struct {
 	Logging     *LoggingSettings `json:"logging"`
 	Keys        *Keys            `json:"keys"`
 	Vaults      *Vaults          `json:"vaults"`
+	Launch      *launchSection   `json:"launch,omitempty"`
 }
 
 // appSections are the sections of the owner app that a read fills in place, so that a section the
@@ -54,6 +55,7 @@ type appSections struct {
 	Logging     *LoggingSettings `json:"logging"`
 	Keys        *Keys            `json:"keys"`
 	Vaults      *Vaults          `json:"vaults"`
+	Launch      *launchSection   `json:"launch"`
 }
 
 const keyVersion = "v"
@@ -90,7 +92,7 @@ func (f *File) MarshalJSON() ([]byte, error) {
 		{keyVersion, f.Header.Version},
 		{settings.AppOwner, appObject{
 			f.Appearance, f.Titles, f.Editor, f.Performance, f.Compute, &f.Search,
-			&LoggingSettings{f.Texts[keyLogLevel]}, &Keys{f.Texts[keyCredentialsFile]}, &Vaults{f.Texts[keyVaultsFolder]},
+			&LoggingSettings{f.Texts[keyLogLevel]}, &Keys{f.Texts[keyCredentialsFile]}, &Vaults{f.Texts[keyVaultsFolder]}, newLaunch(f.Texts),
 		}},
 	}
 	if len(f.Connections) > 0 {
@@ -186,9 +188,13 @@ func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) 
 		return false, err
 	}
 	logging, keys, vaults := LoggingSettings{f.Texts[keyLogLevel]}, Keys{f.Texts[keyCredentialsFile]}, Vaults{f.Texts[keyVaultsFolder]}
-	sections := appSections{&f.Appearance, &f.Titles, &f.Editor, &f.Performance, &f.Compute, &f.Search, &logging, &keys, &vaults}
+	launch := launchSection{Rules: json.RawMessage(f.Texts[keyLaunchRules])}
+	sections := appSections{&f.Appearance, &f.Titles, &f.Editor, &f.Performance, &f.Compute, &f.Search, &logging, &keys, &vaults, &launch}
 	err = json.Unmarshal(content, &sections)
 	f.Texts = Texts{keyLogLevel: logging.Level, keyCredentialsFile: keys.CredentialsFile, keyVaultsFolder: vaults.Folder}
+	if len(launch.Rules) > 0 {
+		f.Texts[keyLaunchRules] = string(launch.Rules)
+	}
 	return hasInterfaceScale, err
 }
 

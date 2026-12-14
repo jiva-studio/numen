@@ -30,6 +30,7 @@ const (
 	keyLogLevel              = "logging.level"
 	keyCredentialsFile       = "keys.credentialsFile"
 	keyVaultsFolder          = "vaults.folder"
+	keyLaunchRules           = "launch.rules"
 )
 
 func listDetectedConnectionIDs(detected connectionport.DetectedConnections) []string {

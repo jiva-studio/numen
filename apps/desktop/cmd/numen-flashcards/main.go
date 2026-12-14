@@ -50,6 +50,7 @@ func main() {
 	}
 
 	desktophost.RecordCrashes(cfg.IndexPath, appName, os.Stderr)
+	desktophost.ApplyLaunchRules(cfg, appName, os.Stderr)
 	desktophost.ApplyWebviewEnvironment(cfg, appName)
 	services := makeServices(cfg.IndexPath, os.Stderr)
 	services.ReadPluginRegistry()

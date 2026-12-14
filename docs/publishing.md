@@ -26,23 +26,25 @@ The manual is a folder of folders, each holding an `index.html`, and a pull zone
 | `dl.numen.md/nightly/latest.json` | The feed of the newest nightly                                  |
 | The GitHub release `v<version>`   | The builds of that version, under both names, and their recipes |
 
-Nine builds and the files that go with them, on the GitHub release of each version:
+Eleven builds and the files that go with them, on the GitHub release of each version:
 
-| File                        | What it is                                                                        |
-| --------------------------- | --------------------------------------------------------------------------------- |
-| `numen-macos.dmg`           | The window, universal, signed and notarized                                       |
-| `numen-windows-setup.exe`   | The installer, with the webview bootstrapper                                      |
-| `numen-windows-amd64.zip`   | The window on its own                                                             |
-| `numen-linux-amd64.deb`     | Debian and Ubuntu                                                                 |
-| `numen-linux-amd64.rpm`     | Fedora and RHEL                                                                   |
-| `numen-linux-amd64.flatpak` | Any distribution with flatpak installed; the browser comes from the GNOME runtime |
-| `numen-linux-amd64.snap`    | Ubuntu; the browser is bundled inside                                             |
-| `numen-linux-arm64.snap`    | The same snap for arm64                                                           |
-| `numen-linux-amd64.tar.gz`  | The two windows and the icons a desktop shows for them                            |
-| `PKGBUILD`                  | The recipe an Arch machine uses to build a package from the archive               |
-| `numen-nix.tar.gz`          | The flake a Nix machine reads; it refers to the archive above                     |
-| `checksums.txt`             | The SHA-256 of each build                                                         |
-| `latest.json`               | The feed of this release, the same file the run writes to the store               |
+| File                         | What it is                                                                        |
+| ---------------------------- | --------------------------------------------------------------------------------- |
+| `numen-macos.dmg`            | The window, universal, signed and notarized                                       |
+| `numen-windows-setup.exe`    | The installer, with the webview bootstrapper                                      |
+| `numen-windows-amd64.zip`    | The window on its own                                                             |
+| `numen-linux-amd64.deb`      | Debian and Ubuntu                                                                 |
+| `numen-linux-amd64.rpm`      | Fedora and RHEL                                                                   |
+| `numen-linux-amd64.flatpak`  | Any distribution with flatpak installed; the browser comes from the GNOME runtime |
+| `numen-linux-amd64.snap`     | Ubuntu; the browser is bundled inside                                             |
+| `numen-linux-arm64.snap`     | The same snap for arm64                                                           |
+| `numen-linux-amd64.AppImage` | Any distribution, nothing installed; WebKit and GTK are bundled inside            |
+| `numen-linux-arm64.AppImage` | The same AppImage for arm64                                                       |
+| `numen-linux-amd64.tar.gz`   | The two windows and the icons a desktop shows for them                            |
+| `PKGBUILD`                   | The recipe an Arch machine uses to build a package from the archive               |
+| `numen-nix.tar.gz`           | The flake a Nix machine reads; it refers to the archive above                     |
+| `checksums.txt`              | The SHA-256 of each build                                                         |
+| `latest.json`                | The feed of this release, the same file the run writes to the store               |
 
 Each file also has a Cosign signature and attestation beside it, and the release body is the notes of what this release contains that the last one did not.
 
@@ -114,7 +116,7 @@ Each workflow checks every one of these before it does anything, so a missing on
 
 **Going back.** The 30 newest nightlies stay on GitHub, so any of them can be downloaded by its stamp. `nightly/latest.json` holds the newest build only, and is not repointed by hand. To make an older nightly the current one, run `release.yml` by hand with the channel `nightly` and `sha` set to that commit; it builds and publishes that commit as a new nightly, and the next scheduled run builds `main` again.
 
-The flatpak and the snap are made from what the Linux job built, each in a job of its own, and the Linux checkbox selects all three. The Linux job also builds the two windows for arm64 on an arm64 runner; that build goes into the arm64 snap only. Both snaps go to the Snap Store as `numen-md`, a stable release to its stable channel and a nightly to edge. The flatpak is installed from its own bundle before the run continues, and its version is queried, which shows that the GNOME runtime contains the browser the window is linked against.
+The flatpak, the snaps and the AppImages are made from what the Linux job built, each in a job of its own, and the Linux checkbox selects all of them. The Linux job also builds the two windows for arm64 on an arm64 runner; that build goes into the arm64 snap and the arm64 AppImage only. An AppImage is made by `wails3 generate appimage` from the first window, then opened, given the second window and the plugins next to the first, and packed again; its version is queried before the run continues. Both snaps go to the Snap Store as `numen-md`, a stable release to its stable channel and a nightly to edge. The flatpak is installed from its own bundle before the run continues, and its version is queried, which shows that the GNOME runtime contains the browser the window is linked against.
 
 The Windows job also stages a Microsoft Store package: both programs, the plugins, the logos in `apps/desktop/build/windows/msix/Assets` and an `AppxManifest.xml` with two full-trust applications, Numen and Numen Flashcards. The `store` job packs it on a Windows runner with MakePri and MakeAppx from the pinned `Microsoft.Windows.SDK.BuildTools` package and keeps `numen-windows.msix` as the workflow artifact `msstore-windows-amd64`. It is not a release file: the package is unsigned, and the Store signs what it hands out.
 

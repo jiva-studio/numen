@@ -86,6 +86,8 @@ function writeBuilds(runnerTemp, version) {
     ['numen-linux-amd64/numen_' + version + '_linux_amd64.tar.gz']: 'an invented linux archive of ' + version,
     ['numen-linux-amd64-snap/numen_' + version + '_linux_amd64.snap']: 'an invented amd64 snap of ' + version,
     ['numen-linux-arm64-snap/numen_' + version + '_linux_arm64.snap']: 'an invented arm64 snap of ' + version,
+    ['numen-linux-amd64-appimage/numen_' + version + '_linux_amd64.AppImage']: 'an invented amd64 AppImage of ' + version,
+    ['numen-linux-arm64-appimage/numen_' + version + '_linux_arm64.AppImage']: 'an invented arm64 AppImage of ' + version,
     'numen-linux-recipes/PKGBUILD': 'pkgname=numen-bin\n',
     'numen-linux-recipes/numen-nix.tar.gz': 'an invented nix flake of ' + version,
   }
@@ -99,6 +101,8 @@ function writeBuilds(runnerTemp, version) {
     'numen-linux-amd64.tar.gz': builds['numen-linux-amd64/numen_' + version + '_linux_amd64.tar.gz'],
     'numen-linux-amd64.snap': builds['numen-linux-amd64-snap/numen_' + version + '_linux_amd64.snap'],
     'numen-linux-arm64.snap': builds['numen-linux-arm64-snap/numen_' + version + '_linux_arm64.snap'],
+    'numen-linux-amd64.AppImage': builds['numen-linux-amd64-appimage/numen_' + version + '_linux_amd64.AppImage'],
+    'numen-linux-arm64.AppImage': builds['numen-linux-arm64-appimage/numen_' + version + '_linux_arm64.AppImage'],
   }
 }
 
@@ -174,12 +178,16 @@ test('the staged release holds each build under its plain and its stamped name a
     'PKGBUILD',
     'checksums.txt',
     'latest.json',
+    'numen-' + stamp + '-linux-amd64.AppImage',
     'numen-' + stamp + '-linux-amd64.snap',
     'numen-' + stamp + '-linux-amd64.tar.gz',
+    'numen-' + stamp + '-linux-arm64.AppImage',
     'numen-' + stamp + '-linux-arm64.snap',
     'numen-' + stamp + '-macos.dmg',
+    'numen-linux-amd64.AppImage',
     'numen-linux-amd64.snap',
     'numen-linux-amd64.tar.gz',
+    'numen-linux-arm64.AppImage',
     'numen-linux-arm64.snap',
     'numen-macos.dmg',
     'numen-nix.tar.gz',

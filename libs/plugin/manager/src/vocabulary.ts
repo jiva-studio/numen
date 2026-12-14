@@ -20,6 +20,8 @@ export const SETTING_TYPE = {
   list: 'list',
   // A setting that keeps the order and the visibility of the entries of the slots a plugin draws: an object by slot name, each a list of { id, hidden }.
   slots: 'slots',
+  // A setting that holds rules that set environment variables of the application at its start when their conditions hold: a list of { id, description, enabled, when, set }.
+  launchRules: 'launchRules',
 } as const
 
 // SettingType is one of the values of SETTING_TYPE.

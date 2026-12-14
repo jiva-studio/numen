@@ -1,0 +1,8 @@
+[
+  {
+    "id": "ubuntu-unprivileged-userns",
+    "description": "An AppImage runs WebKit without its sandbox where unprivileged user namespaces cannot be made, as under Ubuntu's AppArmor restriction, because the sandbox cannot start there",
+    "when": [{ "os": "linux" }, { "env": "APPIMAGE" }, { "userNamespaces": false }],
+    "set": { "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS": "1" }
+  }
+]

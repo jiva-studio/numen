@@ -13,7 +13,8 @@ type Vaults struct {
 }
 
 // Texts holds the string settings of the shell that stand alone in their section of the file, by their
-// declared key: logging.level, keys.credentialsFile and vaults.folder.
+// declared key: logging.level, keys.credentialsFile and vaults.folder, and the JSON of launch.rules
+// while the file has rules.
 type Texts map[string]string
 
 // DefaultTexts returns the texts the declaration of the shell gives.

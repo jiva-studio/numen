@@ -29,6 +29,7 @@ func TestEnvironmentSanitization(t *testing.T) {
 		"LC_ALL", "lc_ctype", "LC_MESSAGES",
 		"SSL_CERT_FILE", "SSL_CERT_DIR",
 		"HTTP_PROXY", "https_proxy", "NO_PROXY", "no_proxy",
+		"APPIMAGE",
 	}
 	for _, key := range allowed {
 		if !IsWhitelistedEnv(key) {

@@ -63,6 +63,7 @@ func Run(opt *Options) error {
 	desktophost.RecordCrashes(cfg.IndexPath, appName, os.Stderr)
 	cfg.ShouldRebuildIndex = opt.RebuildIndex
 	cfg.SafeMode = opt.SafeMode
+	desktophost.ApplyLaunchRules(cfg, appName, os.Stderr)
 	desktophost.ApplyWebviewEnvironment(cfg, appName)
 	services := makeServices(cfg.IndexPath, os.Stderr)
 	services.ReadPluginRegistry()

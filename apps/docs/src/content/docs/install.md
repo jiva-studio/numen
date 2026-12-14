@@ -99,6 +99,8 @@ The address above is whatever release is newest, and your lock file pins the one
 
 ### Anything else
 
+`numen-linux-amd64.AppImage` (`numen-linux-arm64.AppImage` on arm64) runs on most distributions without installing: make it executable with `chmod +x` and run it.
+
 A `.tar.gz` containing the program alone. Unpack it anywhere and run `numen`.
 
 ## Updating

@@ -52,11 +52,19 @@ type Fetcher interface {
 	Fetch(ctx context.Context, endpoint string) (release.Manifest, error)
 }
 
+// Installation is how the running build was installed: the store that updates it, empty for none, the
+// architecture it was built for, and whether it runs from an AppImage.
+type Installation struct {
+	Store      string
+	Arch       string
+	IsAppImage bool
+}
+
 // Checker holds the endpoint the host configured and the result of the last check. A store install is
 // updated by its store, so its checks request nothing.
 type Checker struct {
-	fetcher        Fetcher
-	isStoreInstall bool
+	fetcher      Fetcher
+	installation Installation
 
 	mu           sync.Mutex
 	isConfigured bool
@@ -64,11 +72,11 @@ type Checker struct {
 	status       Status
 }
 
-// NewChecker returns a Checker that requests manifests with fetcher, for an application installed from
-// store, or from no store when store is empty.
-func NewChecker(fetcher Fetcher, store string) *Checker {
+// NewChecker returns a Checker that requests manifests with fetcher for the application installation
+// describes.
+func NewChecker(fetcher Fetcher, installation Installation) *Checker {
 	return &Checker{
-		fetcher: fetcher, isStoreInstall: store != "", mu: sync.Mutex{}, isConfigured: false, selection: selection{channel: "", endpoint: ""},
+		fetcher: fetcher, installation: installation, mu: sync.Mutex{}, isConfigured: false, selection: selection{channel: "", endpoint: ""},
 		status: Status{State: StateUnchecked, Update: nil},
 	}
 }
@@ -97,14 +105,14 @@ func (c *Checker) GetStatus() Status {
 // Check requests the manifest of the configured endpoint and compares it with the running build. An
 // endpoint that does not answer with a manifest, or an empty one, leaves the state unreachable.
 func (c *Checker) Check(ctx context.Context, app App) (Status, error) {
-	if c.isStoreInstall {
+	if c.installation.Store != "" {
 		return Status{State: StateManaged, Update: nil}, nil
 	}
 	chosen, ok := c.getConfiguredSelection()
 	if !ok {
 		return Status{}, ErrNotConfigured
 	}
-	current, err := newCurrentRelease(app)
+	current, err := newCurrentRelease(app, c.installation)
 	if err != nil {
 		return Status{}, err
 	}
@@ -134,7 +142,7 @@ func (c *Checker) setStatus(chosen selection, status Status) {
 	}
 }
 
-func newCurrentRelease(app App) (release.Current, error) {
+func newCurrentRelease(app App, installation Installation) (release.Current, error) {
 	switch app.Platform {
 	case release.PlatformDarwin, release.PlatformWindows, release.PlatformLinux:
 	default:
@@ -143,7 +151,10 @@ func newCurrentRelease(app App) (release.Current, error) {
 	if strings.TrimSpace(app.Version) == "" || app.Build < 0 {
 		return release.Current{}, ErrUnknownVersion
 	}
-	return release.Current{Version: app.Version, Build: release.Build(app.Build), Platform: app.Platform}, nil
+	return release.Current{
+		Version: app.Version, Build: release.Build(app.Build), Platform: app.Platform,
+		Arch: installation.Arch, IsAppImage: installation.IsAppImage,
+	}, nil
 }
 
 func newStatus(manifest release.Manifest, current release.Current) Status {

@@ -2,6 +2,7 @@ package settings_test
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -32,7 +33,8 @@ func TestEverySettingOfTheShellInTheFileIsInForce(t *testing.T) {
 			"candidatesPerCondition":250,"maxCandidates":900,"maxPathPrefixes":4,"mergeGapBytes":100,"maxQueryBytes":8192},
 		"logging":{"level":"debug"},
 		"keys":{"credentialsFile":"passphrase"},
-		"vaults":{"folder":"/srv/vaults"}}}`)
+		"vaults":{"folder":"/srv/vaults"},
+		"launch":{"rules":[{"id":"ubuntu-unprivileged-userns","enabled":false}]}}}`)
 	want := map[string]any{
 		"appearance.theme":                  "mine:sea",
 		"appearance.mode":                   "dark",
@@ -61,10 +63,11 @@ func TestEverySettingOfTheShellInTheFileIsInForce(t *testing.T) {
 		"logging.level":                     "debug",
 		"keys.credentialsFile":              "passphrase",
 		"vaults.folder":                     "/srv/vaults",
+		"launch.rules":                      []any{map[string]any{"id": "ubuntu-unprivileged-userns", "enabled": false}},
 	}
 	for _, declared := range settings.GetAppDeclaration() {
 		path := append([]string{domainsettings.AppOwner}, strings.Split(declared.Key, ".")...)
-		if got, _ := settings.NewValues(&file).GetValue(path...); got != want[declared.Key] {
+		if got, _ := settings.NewValues(&file).GetValue(path...); !reflect.DeepEqual(got, want[declared.Key]) {
 			t.Errorf("%s in force is %v, the file has %v", declared.Key, got, want[declared.Key])
 		}
 	}

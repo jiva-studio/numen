@@ -68,8 +68,23 @@ func getSystemTempDirs() []string {
 	return dirs
 }
 
-// ValidateExecutablePath ensures an entrypoint stays within the plugin directory and outside temporary locations.
+// IsProhibitedDir reports whether a plugin may not run from path: it lies in a
+// temporary directory and not on the mount of the AppImage the application runs from.
+func IsProhibitedDir(path string) bool {
+	return isProhibited(path, readImageMount(selfExecutable, selfMountInfo))
+}
+
+func isProhibited(path string, image imageMount) bool {
+	return IsSystemTempDir(path) && !image.hasPath(path)
+}
+
+// ValidateExecutablePath ensures an entrypoint stays within the plugin directory
+// and outside temporary locations other than the mount of the running AppImage.
 func ValidateExecutablePath(pluginDir, entrypoint string) (string, error) {
+	return validateExecutablePath(pluginDir, entrypoint, readImageMount(selfExecutable, selfMountInfo))
+}
+
+func validateExecutablePath(pluginDir, entrypoint string, image imageMount) (string, error) {
 	if strings.TrimSpace(entrypoint) == "" {
 		return "", ErrEmptyEntrypoint
 	}
@@ -89,7 +104,7 @@ func ValidateExecutablePath(pluginDir, entrypoint string) (string, error) {
 		return "", errEntrypointEscape
 	}
 
-	if IsSystemTempDir(cleanBin) || IsSystemTempDir(cleanDir) {
+	if isProhibited(cleanBin, image) || isProhibited(cleanDir, image) {
 		return "", ErrProhibitedTempDir
 	}
 
@@ -98,13 +113,13 @@ func ValidateExecutablePath(pluginDir, entrypoint string) (string, error) {
 		realDir = evalDir
 	}
 
-	return validateExecutableSymlink(realDir, cleanBin)
+	return validateExecutableSymlink(realDir, cleanBin, image)
 }
 
-func validateExecutableSymlink(realDir, cleanBin string) (string, error) {
+func validateExecutableSymlink(realDir, cleanBin string, image imageMount) (string, error) {
 	realBin, err := filepath.EvalSymlinks(cleanBin)
 	if err == nil {
-		if IsSystemTempDir(realBin) {
+		if isProhibited(realBin, image) {
 			return "", ErrProhibitedTempDir
 		}
 		if !pathscope.IsWithin(realDir, realBin) {
