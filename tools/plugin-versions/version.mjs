@@ -3,14 +3,17 @@
  *
  * A version is `<year>.<month>.<n>` (`2026.12.3`): the year and the month of the last commit that
  * changed the plugin, and the number of commits that changed it in that month up to that one. A
- * commit changes a plugin when its diff against its first parent touches a file of the plugin's
- * folder other than markdown, a test or a lint configuration. The history is read along first
- * parents, so a merge counts once. The result is valid semver, which the host requires.
+ * commit changes a plugin when its diff against its first parent touches a file other than
+ * markdown, a test or a lint configuration in the plugin's folder or in a module of the repository
+ * the plugin is built from (`modules.mjs`), as the tree of the commit the version is read at
+ * declares them. The history is read along first parents, so a merge counts once. The result is
+ * valid semver, which the host requires.
  *
  * The manifest.json of a plugin in the repository holds UNSTAMPED_VERSION; a build writes the
  * version read here into the manifests and the index it ships (`stamp.mjs`).
  */
 import { execTool } from '../shared/tools.mjs'
+import { readPluginModules } from './modules.mjs'
 
 /** The version a plugin's manifest.json holds in the repository. */
 export const UNSTAMPED_VERSION = '0.0.0'
@@ -76,8 +79,8 @@ export const numberChanges = (changes) => {
 }
 
 /**
- * The commits up to `ref` that changed the plugin folder `folder` under `plugins/`, oldest first,
- * each with the version it gave the plugin.
+ * The commits up to `ref` that changed the plugin folder `folder` under `plugins/` or a module of
+ * the repository it is built from, oldest first, each with the version it gave the plugin.
  *
  * @param {string} root - the repository root
  * @param {string} folder - the plugin folder name
@@ -86,6 +89,9 @@ export const numberChanges = (changes) => {
  */
 export const listPluginVersions = (root, folder, ref = 'HEAD') => {
   requireFullHistory(root)
+  const { folders, findOwner } = readPluginModules(root, folder, ref)
+  const modules = new Set(folders)
+  const isPluginFile = (file) => isCodeFile(file) && modules.has(findOwner(file))
   const log = runGit(root, [
     'log',
     '--first-parent',
@@ -94,10 +100,10 @@ export const listPluginVersions = (root, folder, ref = 'HEAD') => {
     `--format=${RECORD}%H%x09%cI%x09%s`,
     ref,
     '--',
-    `plugins/${folder}`,
+    ...folders,
   ])
   const changes = parseLog(log)
-    .filter((change) => change.files.some(isCodeFile))
+    .filter((change) => change.files.some(isPluginFile))
     .map(({ hash, date, subject }) => ({ hash, date, subject }))
     .reverse()
   return numberChanges(changes)

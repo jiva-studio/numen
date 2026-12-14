@@ -126,18 +126,19 @@ jobs:
         with:
           node-version: '24'
 
+      # The plugin versions read the go.mod and go.work files of the repository with Go.
+      - name: Setup Go
+        if: steps.meta.outputs.has_backend == 'true' || inputs.monorepo
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: ${{ steps.meta.outputs.go_mod_file }}
+          cache: false
+
       # Before anything compiles, packages or indexes the plugins, each manifest takes the version read
       # from git (tools/plugin-versions), so the archives, the index and the apps built from them agree.
       - name: Stamp the plugin versions
         if: inputs.monorepo
         run: node tools/plugin-versions/stamp.mjs
-
-      - name: Setup Go
-        if: steps.meta.outputs.has_backend == 'true'
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: ${{ steps.meta.outputs.go_mod_file }}
-          cache: false
 
       # Frontend dependencies install with scripts disabled, and Vite runs with a fixed config that
       # calls @numen/plugin-sdk/vite so untrusted repository scripts or vite.config files never run.
