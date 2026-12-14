@@ -6,6 +6,8 @@ import { builtinModules } from 'node:module'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { parse } from 'acorn'
+import { simple } from 'acorn-walk'
 import { load } from 'js-yaml'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
@@ -13,28 +15,45 @@ const WORKFLOWS = join(ROOT, '.github/workflows')
 const ACTION = './.github/actions/install-lock-packages'
 const LOCK = JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf8')).packages
 
-// Dependencies a script never loads: js-yaml reads argparse in its command line alone.
-const UNLOADED = { 'js-yaml': ['argparse'] }
-
-// Static imports are read from the head of a module alone, where they stand, so that the source
-// of a test fixture in a string is not taken for one.
-const HEAD_IMPORT = /^\s*(?:import|export)\s+(?:[^'"`;]*?\s+from\s+)?['"]([^'"]+)['"];?/
-const CALL = /\b(?:import|require|require\.resolve)\(\s*['"`]([^'"`$]+)/g
-
-/** The modules a script imports, by specifier. */
-function listSpecifiers(source) {
-  const specifiers = []
-  let rest = stripComments(source).replace(/^#!.*\n/, '')
-  for (let match = rest.match(HEAD_IMPORT); match; match = rest.match(HEAD_IMPORT)) {
-    specifiers.push(match[1])
-    rest = rest.slice(match[0].length)
-  }
-  for (const [, specifier] of rest.matchAll(CALL)) specifiers.push(specifier)
-  return specifiers
+/** The text a string literal or the leading text of a template literal holds, else undefined. */
+function readStaticText(node) {
+  if (node?.type === 'Literal' && typeof node.value === 'string') return node.value
+  if (node?.type === 'TemplateLiteral') return node.quasis[0].value.cooked
+  return undefined
 }
 
-function stripComments(source) {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+function isRequire(callee) {
+  if (callee.type === 'Identifier') return callee.name === 'require'
+  return (
+    callee.type === 'MemberExpression' &&
+    callee.object.type === 'Identifier' &&
+    callee.object.name === 'require' &&
+    callee.property.type === 'Identifier' &&
+    callee.property.name === 'resolve'
+  )
+}
+
+/**
+ * The modules a script imports, by specifier: its import and export declarations, its `import()`
+ * calls and its `require` and `require.resolve` calls. A template specifier gives its leading text.
+ */
+function listSpecifiers(source) {
+  const tree = parse(source, { ecmaVersion: 'latest', sourceType: 'module', allowHashBang: true })
+  const specifiers = []
+  const add = (node) => {
+    const text = readStaticText(node)
+    if (text) specifiers.push(text)
+  }
+  simple(tree, {
+    ImportDeclaration: (node) => add(node.source),
+    ExportNamedDeclaration: (node) => add(node.source),
+    ExportAllDeclaration: (node) => add(node.source),
+    ImportExpression: (node) => add(node.source),
+    CallExpression: (node) => {
+      if (isRequire(node.callee)) add(node.arguments[0])
+    },
+  })
+  return specifiers
 }
 
 function readPackageName(specifier) {
@@ -104,8 +123,7 @@ function listWithDependencies(name) {
     all.add(next)
     const entry = LOCK['node_modules/' + next]
     assert.ok(entry, next + ' is not in package-lock.json')
-    const unloaded = UNLOADED[next] ?? []
-    pending.push(...Object.keys(entry.dependencies ?? {}).filter((one) => !unloaded.includes(one)))
+    pending.push(...Object.keys(entry.dependencies ?? {}))
   }
   return all
 }

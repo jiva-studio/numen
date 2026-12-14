@@ -1,7 +1,7 @@
 name: "Install packages from the lock file"
 description: "Installs the named packages alone, at the version and integrity package-lock.json pins, without their dependencies"
-# For tools that import one or two packages without dependencies of their own: the manifest readers
-# under tools/ need @bufbuild/protobuf, the command reader typescript, the filter tests js-yaml and picomatch.
+# For tools that import a few packages: each job names every package its node scripts import and every
+# dependency of those, which .github/scripts/lock-packages.test.mjs checks.
 inputs:
   packages:
     description: "Package names separated by spaces"
