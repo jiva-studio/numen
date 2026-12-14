@@ -1346,3 +1346,19 @@ func TestStopWaitsForASuspendInProgress(t *testing.T) {
 		t.Error("the core stopped while a suspend was in progress")
 	}
 }
+
+func TestTheSyncPluginKeepsItsFilesInTheFolderOfTheCore(t *testing.T) {
+	core := NewCore()
+	core.SetKeyVault(memoryKeys{keys: map[string]string{"identity": "record"}})
+	dir := t.TempDir()
+	startIn(t, core, dir)
+
+	if err := core.Resume(); err != nil {
+		t.Fatalf("Resume() with stored identity = %v, want nil", err)
+	}
+	for _, root := range []string{"plugin-cache", "plugin-data"} {
+		if info, err := os.Stat(filepath.Join(dir, root, "plugins")); err != nil || !info.IsDir() {
+			t.Errorf("the plugin folders under %s: %v, want a folder", root, err)
+		}
+	}
+}

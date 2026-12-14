@@ -300,6 +300,7 @@ func (s *streamCanceler) add(cancel context.CancelFunc) func() {
 		cancel()
 		return func() {}
 	}
+	// gomutants:disable-next-line INCREMENT_DECREMENT reason="a decrement from zero gives distinct ids as well, and the ids only key the map of cancels"
 	s.nextID++
 	id := s.nextID
 	if s.cancels == nil {
@@ -356,6 +357,7 @@ func isStreamingMethod(urlPath string) (isStream, found bool) {
 	}
 	desc, err := protoregistry.GlobalFiles.FindDescriptorByName(protoreflect.FullName(service + "." + method))
 	if err != nil {
+		// gomutants:disable-next-line RETURN_TRUE reason="the caller reads isStream only when found is true, and found stays false"
 		return false, false
 	}
 	m, ok := desc.(protoreflect.MethodDescriptor)
