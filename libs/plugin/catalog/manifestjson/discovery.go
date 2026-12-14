@@ -33,7 +33,6 @@ func Discover(dirs []string) ([]manifest.DiscoveredPlugin, []DiscoveryProblem) {
 	var problems []DiscoveryProblem
 
 	for _, dir := range dirs {
-		// gomutants:disable-next-line BRANCH_IF reason="empty directory string is skipped"
 		if dir == "" {
 			continue
 		}

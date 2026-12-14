@@ -97,7 +97,6 @@ var errTrailingData = errors.New("unexpected data after the manifest")
 
 func normalizeManifest(data []byte) (canonical []byte, unknown []string, err error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
-	// gomutants:disable-next-line STATEMENT_REMOVE reason="UseNumber preserves exact numeric tokens before protojson unmarshaling"
 	decoder.UseNumber()
 	var value any
 	if err := decoder.Decode(&value); err != nil {

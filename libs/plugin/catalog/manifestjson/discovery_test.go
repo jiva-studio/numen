@@ -185,4 +185,7 @@ func TestABrokenManifestDoesNotHideTheOtherPlugins(t *testing.T) {
 	if len(relProblems) != 1 || len(relFound) != 1 || !filepath.IsAbs(relFound[0].Dir) {
 		t.Errorf("Discover relative = %v, %v", relFound, relProblems)
 	}
+	if f, p := manifestjson.Discover([]string{""}); len(f) != 0 || len(p) != 0 {
+		t.Errorf("Discover of an empty folder name = %v, %v", f, p)
+	}
 }

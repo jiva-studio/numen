@@ -30,7 +30,6 @@ func ReadThemeFile(dir, file string) (_ string, err error) {
 		return "", fmt.Errorf("file %q leaves the plugin folder", file)
 	}
 	handle, err := os.Open(resolved)
-	// gomutants:disable-next-line BRANCH_IF reason="file resolved by EvalSymlinks opens unless permissions change concurrently"
 	if err != nil {
 		return "", err
 	}
