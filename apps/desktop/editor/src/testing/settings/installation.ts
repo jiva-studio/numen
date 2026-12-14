@@ -62,6 +62,7 @@ const PLUGIN_KEYS = [
   'getSettingsViews',
   'getIdentityViews',
   'getSlotGroups',
+  'getSlotPlace',
   'getAudits',
   'getReport',
 ]

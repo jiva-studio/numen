@@ -41,7 +41,7 @@ describe('listContributionSections', () => {
     ])
   })
 
-  it('lists one row per slot: its place in words and the titles of what is placed there', () => {
+  it('lists one row per slot: its place and the titles of what is placed there', () => {
     const info = createMockPluginInfo('sample.sync', 'Sync', {
       contributions: [
         {
@@ -55,12 +55,14 @@ describe('listContributionSections', () => {
       ],
     })
 
-    expect(listContributionSections(info)).toStrictEqual([
+    expect(
+      listContributionSections(info, { 'fileTree.context': 'File Tree › Row menu' }),
+    ).toStrictEqual([
       {
         kind: 'slots',
         rows: [
           {
-            text: 'File tree menu',
+            text: 'File Tree › Row menu',
             note: 'Sync this vault, Stop syncing this vault',
             code: '',
             keys: '',

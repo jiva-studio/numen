@@ -16,6 +16,7 @@ import type {
   createPluginCommandPort,
   DeclaredCommands,
 } from '@/features/plugin-commands'
+import { createSlotPointReader } from '@/features/plugin-host'
 import type { CommandTarget } from '@/shared/model/command'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import type { createWindowBase } from './createWindowBase'
@@ -131,6 +132,7 @@ export function registerWindowControls(deps: WindowControlsDeps): void {
       health: deps.pluginHealth,
       commands: plugins.hostPort.commands,
       getSlotGroups: plugins.slotGroups,
+      getSlotPoint: createSlotPointReader(plugins.declaredCommands),
     },
   })
   createWindowKeys({

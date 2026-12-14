@@ -29,6 +29,8 @@ import {
   type ReadmeReader,
   type PluginHealthItem,
 } from '@/entities/plugin'
+import { createInstallationSlotPlaces, createInstallationSlots } from './installationSlots'
+import type { SlotGroupsReader, SlotPointReader } from './installationSlots'
 import { runInBackground } from '@numen/ui'
 import { formatError } from '@/shared/api/errors'
 import { getIdentityViews, type InstallationSettings } from '@/features/plugin-settings'
@@ -62,22 +64,11 @@ interface SettingsPageApi {
   readonly listRowOptions: ConnectionApi['listRowOptions']
 }
 
-/** The slots a plugin draws, and the plugin each entry of them comes from. */
-type SlotGroupsReader = (pluginId: string) => readonly {
-  readonly slot: string
-  readonly title: string
-  readonly contributors: readonly {
-    readonly key: string
-    readonly label: string
-    readonly pluginId: string
-    readonly group?: string | undefined
-  }[]
-}[]
-
 /** What the settings tab reads of the plugins: the views they draw in it, the slots, and their health. */
 interface SettingsPagePlugins {
   readonly getSettingsViews: InstallationPlugin['getSettingsViews']
   readonly getSlotGroups?: SlotGroupsReader
+  readonly getSlotPoint?: SlotPointReader | undefined
   readonly health: HealthDeps
 }
 
@@ -105,6 +96,7 @@ interface InstallationPluginDeps {
   retry: ReturnType<typeof createPluginRetry>
   getSettingsViews: InstallationPlugin['getSettingsViews']
   getSlotGroups?: SlotGroupsReader
+  getSlotPoint?: SlotPointReader | undefined
   catalogEntries: NonNullable<InstallationPlugin['catalog']>
   reportError: (error: unknown) => void
   health: HealthDeps
@@ -177,27 +169,6 @@ function createInstallationHealth(
   }
 }
 
-function createInstallationSlots(deps: Pick<InstallationPluginDeps, 'rest' | 'getSlotGroups'>) {
-  const { rest, getSlotGroups } = deps
-  if (!getSlotGroups) return {}
-  const getPluginName = (pluginId: string): string =>
-    pluginId === 'app'
-      ? 'Numen'
-      : (rest.state.plugins.value.find((one) => one.id === pluginId)?.name ?? pluginId)
-  return {
-    getSlotGroups: (pluginId: string) =>
-      getSlotGroups(pluginId).map((group) => ({
-        ...group,
-        contributors: group.contributors.map((one) => ({
-          key: one.key,
-          label: one.label,
-          group: one.group,
-          pluginName: getPluginName(one.pluginId),
-        })),
-      })),
-  }
-}
-
 function createInstallationPluginViews(
   deps: Pick<InstallationPluginDeps, 'rest' | 'getSettingsViews'>,
 ) {
@@ -214,7 +185,10 @@ function createInstallationDeclared(deps: Pick<InstallationPluginDeps, 'rest'>) 
 }
 
 function createInstallationPlugin(
-  deps: Omit<InstallationPluginDeps, 'getSettingsViews' | 'getSlotGroups' | 'catalogEntries'>,
+  deps: Omit<
+    InstallationPluginDeps,
+    'getSettingsViews' | 'getSlotGroups' | 'getSlotPoint' | 'catalogEntries'
+  >,
 ) {
   const { api, rest, retry, reportError } = deps
   const { settings, readReadme } = api
@@ -305,6 +279,7 @@ function createSettingsTabConfig(deps: SettingsTabConfigDeps): Installation {
       ...createInstallationDeclared(deps.plugin),
       ...createInstallationPluginViews(deps.plugin),
       ...createInstallationSlots(deps.plugin),
+      ...createInstallationSlotPlaces(deps.plugin),
     },
     connections: createInstallationConnections(deps.connections, deps.api),
     licenses: createInstallationLicenses(deps.licenses),
@@ -359,6 +334,7 @@ export function createSettingsPage(
         retry,
         getSettingsViews: plugins.getSettingsViews,
         ...(plugins.getSlotGroups ? { getSlotGroups: plugins.getSlotGroups } : {}),
+        getSlotPoint: plugins.getSlotPoint,
         catalogEntries,
         reportError,
         health: plugins.health,

@@ -81,3 +81,9 @@ export function createSlotGroups(source: SlotGroupsSource) {
       .filter((group) => group.contributors.length > 0)
   }
 }
+
+/** The slot point a plugin declares for a slot it draws, found by the slot; undefined for a slot of the window. */
+export function createSlotPointReader(source: Pick<SlotGroupsSource, 'contributions'>) {
+  return (slot: string): DeclaredSlotPoint | undefined =>
+    (source.contributions.slotPoints.value ?? []).find((point) => point.slot === slot)
+}

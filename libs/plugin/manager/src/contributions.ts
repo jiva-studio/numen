@@ -27,19 +27,26 @@ export interface ContributionSection {
   readonly rows: readonly ContributionRow[]
 }
 
-const listSlotRows = (items: readonly PluginContributionItem[]): ContributionRow[] => {
+const listSlotRows = (
+  items: readonly PluginContributionItem[],
+  slotPlaces: Readonly<Record<string, string>>,
+): ContributionRow[] => {
+  const places = new Map(Object.entries(slotPlaces))
   const bySlot = new Map<string, string[]>()
   for (const item of items) bySlot.set(item.text, [...(bySlot.get(item.text) ?? []), item.detail])
   return [...bySlot.entries()].map(([slot, titles]) => ({
-    text: describeSlot(slot),
+    text: places.get(slot) || describeSlot(slot),
     note: titles.filter((one) => one !== '').join(', '),
     code: '',
     keys: '',
   }))
 }
 
-const listItemRows = (section: PluginContribution): ContributionRow[] => {
-  if (section.kind === 'slots') return listSlotRows(section.items)
+const listItemRows = (
+  section: PluginContribution,
+  slotPlaces: Readonly<Record<string, string>>,
+): ContributionRow[] => {
+  if (section.kind === 'slots') return listSlotRows(section.items, slotPlaces)
   return section.items.map((item) =>
     section.kind === 'permissions'
       ? { text: describePermission(item.text), note: '', code: item.text, keys: '' }
@@ -52,10 +59,13 @@ const listItemRows = (section: PluginContribution): ContributionRow[] => {
   )
 }
 
-const listManifestSections = (info: PluginInfo): ContributionSection[] =>
+const listManifestSections = (
+  info: PluginInfo,
+  slotPlaces: Readonly<Record<string, string>>,
+): ContributionSection[] =>
   (info.contributions ?? []).map((section) => ({
     kind: section.kind,
-    rows: listItemRows(section),
+    rows: listItemRows(section, slotPlaces),
   }))
 
 const listSettingRows = (info: PluginInfo): ContributionRow[] =>
@@ -69,13 +79,15 @@ const listSettingRows = (info: PluginInfo): ContributionRow[] =>
 /**
  * The sections the Contributes tab shows of a plugin, in the order of the Contributions tab of the
  * site: what the plugin may reach, then its settings, then the rest of its manifest in the order the
- * core gives. A section without rows is left out.
+ * core gives. A slot is named by its place in `slotPlaces`, else in the words of the window, else by
+ * its id. A section without rows is left out.
  */
 export const listContributionSections = (
   info: PluginInfo | undefined,
+  slotPlaces: Readonly<Record<string, string>> = {},
 ): readonly ContributionSection[] => {
   if (!info) return []
-  const manifest = listManifestSections(info)
+  const manifest = listManifestSections(info, slotPlaces)
   const isFirst = (one: ContributionSection) => one.kind === 'permissions'
   const sections: readonly ContributionSection[] = [
     ...manifest.filter(isFirst),

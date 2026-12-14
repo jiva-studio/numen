@@ -8,7 +8,7 @@ import { PluginDetail as PluginDetailView } from '@numen/plugin-manager'
 import { SETTING_TYPE, type PluginInfo } from '@/entities/settings'
 import { getPluginPictureRoot } from '@/entities/plugin'
 import type { JsonValue } from '@/shared/api/json'
-import { usePluginDetail, usePluginSwitch } from '../../model/usePluginDetail'
+import { usePluginDetail, usePluginSwitch, useSlotPlaces } from '../../model/usePluginDetail'
 import { useProcessDetails } from '../../model/useProcessDetails'
 import { usePluginRegistry } from '../../model/usePluginRegistry'
 import {
@@ -57,9 +57,10 @@ const {
   deleteData,
 } = usePluginDetail(detailDeps)
 const { isEnabled, isPending, setEnabled, retry } = usePluginSwitch(detailDeps)
+const slotPlaces = useSlotPlaces(detailDeps)
 const shown = usePluginRegistry({
   getPluginId: () => props.plugin.id,
-  getPlugin: () => managed.value,
+  getPlugin: () => managed.value && { ...managed.value, slotPlaces: slotPlaces.value },
   getManager: () => props.manager,
 })
 const { details: processDetails } = useProcessDetails(

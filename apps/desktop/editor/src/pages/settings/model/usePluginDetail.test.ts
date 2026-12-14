@@ -8,7 +8,7 @@ import {
   createPluginInfo,
   createSettingsState,
 } from '@/testing/settings/installation'
-import { usePluginDetail, usePluginSwitch } from './usePluginDetail'
+import { usePluginDetail, usePluginSwitch, useSlotPlaces } from './usePluginDetail'
 import { usePluginsList } from './usePluginsList'
 import { useSettingsTab } from './useSettingsTab'
 
@@ -93,6 +93,32 @@ describe('usePluginDetail and usePluginSwitch', () => {
     deleteResolvers.get('p2')?.('cannot delete p2')
     await flushPromises()
     expect(detail.deleteProblem.value).toBe('')
+  })
+})
+
+describe('the slot places of a plugin page', () => {
+  it('names each slot the plugin places entries in by the place the window gives it', () => {
+    const plugin = createPluginInfo('p1', 'Plugin One', {
+      contributions: [
+        {
+          kind: 'slots',
+          items: [
+            { text: 'fileTree.context', detail: 'Share', keys: '' },
+            { text: 'titleBar.status', detail: 'Status', keys: '' },
+          ],
+        },
+      ],
+    })
+    const installation = createInstallation({
+      getSlotPlace: (slot) => (slot === 'fileTree.context' ? 'File Tree › Row menu' : ''),
+    })
+
+    const slotPlaces = useSlotPlaces({
+      getManager: () => installation.plugin,
+      getPlugin: () => plugin,
+    })
+
+    expect(slotPlaces.value).toStrictEqual({ 'fileTree.context': 'File Tree › Row menu' })
   })
 })
 

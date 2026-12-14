@@ -26,7 +26,7 @@ export { getListedCommandIds, isCommandListed } from './model/window/listedComma
 export { createVaultFlags } from './model/window/createVaultFlags'
 export { createWindowFacts } from './model/window/createWindowFacts'
 export { createWindowSlots } from './model/window/createWindowSlots'
-export { createSlotGroups } from './model/window/slotGroups'
+export { createSlotGroups, createSlotPointReader } from './model/window/slotGroups'
 export { createNoteKindReader } from './model/window/createNoteKindReader'
 export { createCommandIconFinder } from './model/window/createCommandIconFinder'
 export { createHostPort } from './model/hostPort'

@@ -147,6 +147,9 @@ const withShownSettings = (plugin: PluginInfo): PluginInfo => {
   }
 }
 
+/** The places of the slots the shipped plugins draw, as the window names them. */
+const SLOT_PLACES = new Map([['fileTree.context', 'File Tree Explorer › Row menu']])
+
 const createShippedInstallation = (
   getAudits: Installation['plugin']['getAudits'] = () => Promise.resolve(asValue([])),
   getReport?: Installation['plugin']['getReport'],
@@ -159,6 +162,7 @@ const createShippedInstallation = (
     catalog: ref(SHIPPED_CATALOG),
     getAudits,
     ...(getReport ? { getReport } : {}),
+    getSlotPlace: (slot) => SLOT_PLACES.get(slot) ?? '',
     getReadme: (pluginId) => Promise.resolve(SHIPPED_READMES[pluginId] ?? ''),
     getPluginData: () => Promise.resolve(42),
     items: ref(HEALTH),
@@ -321,10 +325,8 @@ export const SettingsContributesOfAPlugin: Story = {
     if (!slots) throw new Error('no group of slots')
     await expect(within(slots).getByText('Title bar')).toBeVisible()
     await expect(within(slots).getByText('Sync status')).toBeVisible()
-    await expect(within(slots).getByText('File tree menu')).toBeVisible()
-    await expect(
-      within(slots).getByText('Sync this vault, Stop syncing this vault'),
-    ).toBeVisible()
+    await expect(within(slots).getByText('File Tree Explorer › Row menu')).toBeVisible()
+    await expect(within(slots).getByText('Sync this vault, Stop syncing this vault')).toBeVisible()
   },
 }
 

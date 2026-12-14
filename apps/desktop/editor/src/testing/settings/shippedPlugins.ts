@@ -115,7 +115,6 @@ const fromEntry =
 
 const fromText: ToItem = (one) => createItem(getText(one))
 
-/** The kinds of contributes, in the order a page lists them, each with how an entry becomes an item. */
 const getContributionKinds = (
   contributes: Contributes,
 ): readonly (readonly [PluginContributionKind, ToItem])[] => [

@@ -180,8 +180,6 @@ func getTitle(title, id string) string {
 	return id
 }
 
-// getSlotEntryTitle returns what a person reads for an entry of a slot: its own title, else the title of the
-// command or the handler it runs, else the command, view or submenu it names.
 func getSlotEntryTitle(c manifest.Contributes, entry manifest.SlotEntry) string {
 	if entry.Title != "" {
 		return entry.Title
