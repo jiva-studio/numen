@@ -13,11 +13,6 @@ import (
 
 const userNamespaceProbeTimeout = 3 * time.Second
 
-// canMakeUserNamespaces reports whether a process of this user can make an unprivileged user
-// namespace and map itself into it, which is what WebKit's bubblewrap sandbox does. A child is
-// started in a new user namespace and writes its own uid map from inside: where the kernel forbids
-// the namespace the start fails, and where AppArmor lets the namespace be made but takes its
-// capabilities, as on Ubuntu 24.04, the write fails.
 func canMakeUserNamespaces() bool {
 	ctx, cancel := context.WithTimeout(context.Background(), userNamespaceProbeTimeout)
 	defer cancel()

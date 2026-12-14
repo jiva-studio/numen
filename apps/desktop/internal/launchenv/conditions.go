@@ -16,7 +16,10 @@ type Machine struct {
 }
 
 // NewMachine returns the system the application runs on. It probes user namespaces once, when a
-// condition first asks.
+// condition first asks: on Linux a child started in a new user namespace writes its own uid map,
+// as WebKit's bubblewrap sandbox does. The kernel refuses the namespace where it forbids them,
+// and AppArmor refuses the map where it lets the namespace be made but takes its capabilities, as
+// on Ubuntu 24.04. On another system the answer is no.
 func NewMachine() Machine {
 	return Machine{OS: runtime.GOOS, CanMakeUserNamespaces: sync.OnceValue(canMakeUserNamespaces)}
 }
@@ -25,22 +28,20 @@ func NewMachine() Machine {
 type conditionKind struct {
 	name    string
 	isNamed func(Condition) bool
-	holds   func(Condition, Machine) bool
+	isMet   func(Condition, Machine) bool
 }
 
-// listConditionKinds returns the kinds of condition a rule may name. A new kind is a field of
-// Condition and an entry here.
 func listConditionKinds() []conditionKind {
 	return []conditionKind{
 		{
 			name:    "os",
 			isNamed: func(c Condition) bool { return c.OS != "" },
-			holds:   func(c Condition, m Machine) bool { return c.OS == m.OS },
+			isMet:   func(c Condition, m Machine) bool { return c.OS == m.OS },
 		},
 		{
 			name:    "env",
 			isNamed: func(c Condition) bool { return c.Env != "" },
-			holds: func(c Condition, _ Machine) bool {
+			isMet: func(c Condition, _ Machine) bool {
 				_, has := os.LookupEnv(c.Env)
 				return has
 			},
@@ -48,20 +49,18 @@ func listConditionKinds() []conditionKind {
 		{
 			name:    "file",
 			isNamed: func(c Condition) bool { return c.File != "" },
-			holds:   func(c Condition, _ Machine) bool { return isFileEqual(c.File, c.Equals) },
+			isMet:   func(c Condition, _ Machine) bool { return isFileEqual(c.File, c.Equals) },
 		},
 		{
 			name:    "userNamespaces",
 			isNamed: func(c Condition) bool { return c.UserNamespaces != nil },
-			holds: func(c Condition, m Machine) bool {
+			isMet: func(c Condition, m Machine) bool {
 				return m.CanMakeUserNamespaces() == *c.UserNamespaces
 			},
 		},
 	}
 }
 
-// isFileEqual reports whether the file holds the text, leading and trailing white space aside, as a
-// file under /proc/sys ends in a newline. A file that cannot be read holds nothing.
 func isFileEqual(path string, want *string) bool {
 	if want == nil {
 		return false

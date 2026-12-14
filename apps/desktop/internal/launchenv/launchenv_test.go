@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// unsetEnv leaves name unset for the test and restores it afterwards.
 func unsetEnv(t *testing.T, name string) {
 	t.Helper()
 	t.Setenv(name, "")
@@ -39,7 +38,7 @@ func parseOne(t *testing.T, rule string) []Rule {
 	return rules
 }
 
-func apply(t *testing.T, rules []Rule, machine Machine) []Applied {
+func apply(t *testing.T, rules []Rule, machine Machine) []RuleResult {
 	t.Helper()
 	applied, err := ApplyRules(rules, machine)
 	if err != nil {
@@ -98,13 +97,13 @@ func TestTheSandboxRuleAppliesToAnAppImageWithoutUserNamespaces(t *testing.T) {
 	}
 }
 
-func TestEachKindOfConditionHolds(t *testing.T) {
+func TestConditionKinds(t *testing.T) {
 	one := writeText(t, "1\n")
 	t.Setenv("NUMEN_TEST_PRESENT", "")
 	unsetEnv(t, "NUMEN_TEST_ABSENT")
 	for _, c := range []struct {
 		condition string
-		holds     bool
+		isMet     bool
 	}{
 		{`{"os":"linux"}`, true},
 		{`{"os":"windows"}`, false},
@@ -121,8 +120,8 @@ func TestEachKindOfConditionHolds(t *testing.T) {
 			rules := parseOne(t, `{"id":"a","when":[`+c.condition+`],"set":{"NUMEN_TEST_SET":"x"}}`)
 			applied := apply(t, rules, linuxMachine(false))
 			_, has := os.LookupEnv("NUMEN_TEST_SET")
-			if c.holds != (len(applied) == 1) || c.holds != has {
-				t.Fatalf("holds %v, applied %v, set %v", c.holds, applied, has)
+			if c.isMet != (len(applied) == 1) || c.isMet != has {
+				t.Fatalf("met %v, applied %v, set %v", c.isMet, applied, has)
 			}
 		})
 	}
@@ -141,7 +140,7 @@ func TestARuleAppliesOnlyWhenAllItsConditionsHold(t *testing.T) {
 	}
 }
 
-func TestAVariableTheEnvironmentHasIsKept(t *testing.T) {
+func TestEnvironmentVariablePrecedence(t *testing.T) {
 	t.Setenv("NUMEN_TEST_OWN", "mine")
 	unsetEnv(t, "NUMEN_TEST_SET")
 	rules := parseOne(t, `{"id":"a","set":{"NUMEN_TEST_OWN":"rule","NUMEN_TEST_SET":"rule"}}`)
@@ -152,7 +151,7 @@ func TestAVariableTheEnvironmentHasIsKept(t *testing.T) {
 	if got := os.Getenv("NUMEN_TEST_SET"); got != "rule" {
 		t.Fatalf("the rule's variable is %q", got)
 	}
-	want := []Applied{{ID: "a", Set: []string{"NUMEN_TEST_SET"}, Kept: []string{"NUMEN_TEST_OWN"}}}
+	want := []RuleResult{{ID: "a", Set: []string{"NUMEN_TEST_SET"}, Kept: []string{"NUMEN_TEST_OWN"}}}
 	if len(applied) != 1 || !slices.Equal(applied[0].Set, want[0].Set) || !slices.Equal(applied[0].Kept, want[0].Kept) {
 		t.Fatalf("applied %+v, want %+v", applied, want)
 	}

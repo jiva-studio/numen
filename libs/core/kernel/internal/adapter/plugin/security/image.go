@@ -24,14 +24,14 @@ type mountEntry struct {
 
 // imageMount is the mount of the AppImage the application runs from: the
 // read-only FUSE mount in a temporary directory that holds the running
-// executable. Outside an AppImage its point is empty.
+// executable, as /proc/self/exe and /proc/self/mountinfo show it. A path
+// is on it when the path, as written and resolved, lies under its mount point
+// and on no other mount below it. Outside an AppImage its point is empty.
 type imageMount struct {
 	entry  mountEntry
 	mounts []mountEntry
 }
 
-// readImageMount finds the mount of the running AppImage from the link to the
-// running executable and the table of the process's mounts.
 func readImageMount(executableLink, mountInfoPath string) imageMount {
 	executable, err := filepath.EvalSymlinks(executableLink)
 	if err != nil {
@@ -49,9 +49,7 @@ func readImageMount(executableLink, mountInfoPath string) imageMount {
 	return imageMount{entry: entry, mounts: mounts}
 }
 
-// contains reports whether path, both as written and with its links resolved,
-// lies on the image's mount and on no other mount below it.
-func (m imageMount) contains(path string) bool {
+func (m imageMount) hasPath(path string) bool {
 	if m.entry.point == "" {
 		return false
 	}
@@ -70,7 +68,6 @@ func (m imageMount) contains(path string) bool {
 	return ok && owner.id == m.entry.id
 }
 
-// findMount returns the mount that holds path: the one with the longest mount point above it.
 func findMount(mounts []mountEntry, path string) (mountEntry, bool) {
 	var found mountEntry
 	ok := false
@@ -82,9 +79,6 @@ func findMount(mounts []mountEntry, path string) (mountEntry, bool) {
 	return found, ok
 }
 
-// parseMountInfo reads the format of proc(5): mount ID, parent ID, device,
-// root, mount point, mount options, optional fields, "-", filesystem type,
-// source and superblock options.
 func parseMountInfo(table string) []mountEntry {
 	var mounts []mountEntry
 	for line := range strings.SplitSeq(table, "\n") {
@@ -118,8 +112,6 @@ func isReadOnly(options string) bool {
 	return false
 }
 
-// unescapeMountField turns the octal escapes the kernel writes for a space,
-// a tab, a newline and a backslash back into the characters.
 func unescapeMountField(field string) string {
 	if !strings.Contains(field, `\`) {
 		return field

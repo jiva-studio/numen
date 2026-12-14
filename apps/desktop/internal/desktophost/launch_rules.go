@@ -46,7 +46,7 @@ func readOwnLaunchRules(cfg container.Config) []byte {
 	return settings.ReadLaunchRules(path)
 }
 
-func describeApplied(appName string, one launchenv.Applied) string {
+func describeApplied(appName string, one launchenv.RuleResult) string {
 	line := appName + ": launch rule " + one.ID + " applies"
 	if len(one.Set) > 0 {
 		line += "; sets " + strings.Join(one.Set, ", ")

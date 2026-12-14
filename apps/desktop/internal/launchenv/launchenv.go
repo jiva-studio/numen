@@ -50,9 +50,9 @@ type Condition struct {
 	UserNamespaces *bool   `json:"userNamespaces,omitempty"`
 }
 
-// Applied is a rule whose conditions held: the variables it set, and the ones it left because the
+// RuleResult is a rule whose conditions held: the variables it set, and the ones it left because the
 // environment already had them.
-type Applied struct {
+type RuleResult struct {
 	ID   string
 	Set  []string
 	Kept []string
@@ -140,10 +140,10 @@ func MergeRules(builtin, own []Rule) []Rule {
 
 // ApplyRules sets, in the order of the rules, the variables of every enabled rule whose conditions
 // all hold. A variable the environment already has is left as it is.
-func ApplyRules(rules []Rule, machine Machine) ([]Applied, error) {
-	var applied []Applied
+func ApplyRules(rules []Rule, machine Machine) ([]RuleResult, error) {
+	var applied []RuleResult
 	for _, rule := range rules {
-		if !rule.IsEnabled() || !holdsAll(rule.When, machine) {
+		if !rule.IsEnabled() || !areAllMet(rule.When, machine) {
 			continue
 		}
 		one, err := setVariables(rule)
@@ -155,26 +155,26 @@ func ApplyRules(rules []Rule, machine Machine) ([]Applied, error) {
 	return applied, nil
 }
 
-func holdsAll(conditions []Condition, machine Machine) bool {
+func areAllMet(conditions []Condition, machine Machine) bool {
 	for _, condition := range conditions {
-		if !holds(condition, machine) {
+		if !isMet(condition, machine) {
 			return false
 		}
 	}
 	return true
 }
 
-func holds(condition Condition, machine Machine) bool {
+func isMet(condition Condition, machine Machine) bool {
 	for _, kind := range listConditionKinds() {
 		if kind.isNamed(condition) {
-			return kind.holds(condition, machine)
+			return kind.isMet(condition, machine)
 		}
 	}
 	return false
 }
 
-func setVariables(rule Rule) (Applied, error) {
-	one := Applied{ID: rule.ID}
+func setVariables(rule Rule) (RuleResult, error) {
+	one := RuleResult{ID: rule.ID}
 	for _, name := range slices.Sorted(maps.Keys(rule.Set)) {
 		if _, has := os.LookupEnv(name); has {
 			one.Kept = append(one.Kept, name)

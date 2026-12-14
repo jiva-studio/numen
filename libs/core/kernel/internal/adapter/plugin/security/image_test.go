@@ -45,7 +45,6 @@ func createAppImageMachine(t *testing.T) appImageMachine {
 	return m
 }
 
-// writeMounts writes the table of mounts with the image mounted with the given options.
 func (m appImageMachine) writeMounts(t *testing.T, imageOptions string, extra ...string) {
 	t.Helper()
 	lines := []string{

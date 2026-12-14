@@ -75,7 +75,7 @@ func IsProhibitedDir(path string) bool {
 }
 
 func isProhibited(path string, image imageMount) bool {
-	return IsSystemTempDir(path) && !image.contains(path)
+	return IsSystemTempDir(path) && !image.hasPath(path)
 }
 
 // ValidateExecutablePath ensures an entrypoint stays within the plugin directory

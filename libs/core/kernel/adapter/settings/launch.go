@@ -31,7 +31,6 @@ func ReadLaunchRules(path string) []byte {
 	return rules
 }
 
-// inFile is the section as the file lays it out: none when it holds no rules.
 func (l Launch) inFile() *Launch {
 	if l.isEmpty() {
 		return nil

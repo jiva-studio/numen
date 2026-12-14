@@ -2,10 +2,6 @@ package settings
 
 import "fmt"
 
-// checkLaunchRules checks the shape of a list of launch rules: each an object with an id no other
-// rule has, and, where given, a description, enabled as true or false, the conditions under when as
-// a list of objects and the variables under set as an object of strings. Which conditions there are
-// is the application's to know.
 func checkLaunchRules(value any) error {
 	rules, isList := value.([]any)
 	if !isList {
