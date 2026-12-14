@@ -241,3 +241,20 @@ func TestWalkFilesListsTheAbsentFilesAfterADownloadedOne(t *testing.T) {
 		t.Fatalf("got %+v, want the downloaded guide and the absent Zeta", got)
 	}
 }
+
+func TestARegistryThatCannotBeReadReturnsItsErrorWhereProvidersAreChecked(t *testing.T) {
+	v := getPhone(t, map[string]string{"Shopping list.md": "milk"})
+	locked := errors.New("the index is locked")
+	readers := vaultabsent.NewReaders(vaultreader.Readers{Options: vaultconfig.Options{}}, unreadableRegistry{err: locked}).WithServing(isServedByAll)
+	reader, err := readers.Open(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := reader.WalkFiles(t.Context(), func(domain.FileStat) error { return nil }); !errors.Is(err, locked) {
+		t.Errorf("WalkFiles() = %v, want %v", err, locked)
+	}
+	if _, err := reader.StatFile(t.Context(), guidePath); !errors.Is(err, locked) {
+		t.Errorf("StatFile() = %v, want %v", err, locked)
+	}
+}

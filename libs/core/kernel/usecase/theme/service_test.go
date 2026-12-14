@@ -275,3 +275,14 @@ func TestChoosingTheInterfaceScaleKeepsTheCommandLineTextScale(t *testing.T) {
 		t.Errorf("text scale %v after the user chose an interface scale, want the command line 1.2", got.TextScale)
 	}
 }
+
+func TestANameThatIsNoThemeReadsNoFileOfTheFolder(t *testing.T) {
+	desk := createThemesDesk(t, themedomain.Appearance{ThemeName: themedomain.Default})
+	desk.writeTheme(t, ".css", ":root { --numen-surface: #654321 }")
+
+	text, err := desk.readTheme("mine:../outside")
+
+	if err != nil || text != "" {
+		t.Fatalf("readTheme() = (%q, %v), want nothing", text, err)
+	}
+}
