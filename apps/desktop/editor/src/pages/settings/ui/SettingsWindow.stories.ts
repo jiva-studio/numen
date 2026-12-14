@@ -287,9 +287,9 @@ export const SettingsInGroups: Story = {
 /* What a plugin contributes. ------------------------------------------------ */
 
 /**
- * The Contributes tab of Numen Sync: each section its own titled group with the number of its rows,
- * the permissions first with their meaning, then the settings with their descriptions, and the slots
- * by their place with what is placed there.
+ * The Contributes tab of Numen Sync: each section its own titled group, the permissions first with
+ * their meaning, then the settings with their descriptions, and the slots by their place with what
+ * is placed there.
  */
 export const SettingsContributesOfAPlugin: Story = {
   render: () => ({
@@ -318,7 +318,6 @@ export const SettingsContributesOfAPlugin: Story = {
     ])
     const settings = headings[1]?.closest('section')
     if (!settings) throw new Error('no group of settings')
-    await expect(within(settings).getByText('5')).toBeVisible()
     await expect(within(settings).getByText('Sync server')).toBeVisible()
 
     const slots = within(panel).getByRole('heading', { level: 3, name: 'Slots' }).closest('section')
