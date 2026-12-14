@@ -286,29 +286,41 @@ test('a commit to a workspace package the plugin depends on gives it a version, 
     assert.equal(readPluginVersion(root, 'notes'), '2026.12.1')
   }))
 
-test('the modules of a version are those its own commit declares', () =>
+test('a commit counts against the modules its own tree declares, so no version is taken back', () =>
   withModules((root) => {
-    commit(
-      root,
-      { 'libs/other/other.go': 'package other\n// one\n' },
-      'feat(other): one',
-      '2026-12-02T10:00:00Z',
-    )
+    const OTHER = 'example.org/repo/libs/other'
+    const changeOther = (n, date) =>
+      commit(root, { 'libs/other/other.go': `package other\n// ${n}\n` }, `feat(other): ${n}`, date)
+    changeOther('one', '2026-12-02T10:00:00Z')
     commit(
       root,
       {
         'plugins/notes/go.mod': createGoMod(
           'example.org/repo/plugins/notes',
-          [SDK, 'example.org/repo/libs/other'],
-          [['example.org/repo/libs/other', '../../libs/other']],
+          [SDK, OTHER],
+          [[OTHER, '../../libs/other']],
         ),
       },
       'feat(notes): use other',
       '2026-12-03T10:00:00Z',
     )
+    changeOther('two', '2026-12-04T10:00:00Z')
+    commit(
+      root,
+      { 'plugins/notes/go.mod': createGoMod('example.org/repo/plugins/notes', [SDK]) },
+      'refactor(notes): drop other',
+      '2026-12-05T10:00:00Z',
+    )
+    changeOther('three', '2026-12-06T10:00:00Z')
 
-    assert.equal(readPluginVersion(root, 'notes', 'HEAD~1'), '2026.12.1')
-    assert.equal(readPluginVersion(root, 'notes'), '2026.12.3')
+    assert.equal(readPluginVersion(root, 'notes', 'HEAD~2'), '2026.12.3')
+    assert.deepEqual(listSubjects(root, 'notes'), [
+      ['2026.11.1', 'feat: add the plugins'],
+      ['2026.12.1', 'feat: build the plugins from the modules'],
+      ['2026.12.2', 'feat(notes): use other'],
+      ['2026.12.3', 'feat(other): two'],
+      ['2026.12.4', 'refactor(notes): drop other'],
+    ])
   }))
 
 test('a shallow clone is refused', () =>

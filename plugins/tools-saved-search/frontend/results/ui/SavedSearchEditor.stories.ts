@@ -88,10 +88,17 @@ export const SavesTheQueryAfterTypingPauses: Story = {
     const editor = await openEditor(canvasElement)
     const readsBefore = args.onGetResults.mock.calls.length
 
+    const inputTimes: number[] = []
+    const recordInput = () => inputTimes.push(performance.now())
+    editor.addEventListener('keydown', recordInput, true)
+    editor.addEventListener('beforeinput', recordInput, true)
+    const saveTimes: number[] = []
+    args.onUpdateSearch.mockImplementation(() => {
+      saveTimes.push(performance.now())
+    })
+
     await fillEditor(editor, NEW_QUERY)
 
-    // A runner that stalls between two keys for longer than the pause saves a part of the query, as
-    // the app does; the whole query is saved only after the last key, and once.
     const countWholeSaves = () =>
       args.onUpdateSearch.mock.calls.filter(([one]) => one.query === NEW_QUERY).length
     await expect(countWholeSaves()).toBe(0)
@@ -101,6 +108,13 @@ export const SavesTheQueryAfterTypingPauses: Story = {
       AFTER_PAUSE,
     )
     await expect(countWholeSaves()).toBe(1)
+    // A runner that stalls between two keys for longer than the pause saves a part of the query, as
+    // the app does; every save comes a pause after the input before it. The margin covers the
+    // timer clock running up to a few milliseconds apart from performance.now().
+    for (const saveTime of saveTimes) {
+      const lastInput = Math.max(...inputTimes.filter((time) => time <= saveTime))
+      await expect(saveTime - lastInput).toBeGreaterThanOrEqual(QUERY_PAUSE_MS - 10)
+    }
     await waitFor(() => expect(args.onGetResults.mock.calls.length).toBeGreaterThan(readsBefore))
     await expect(canvas.getByRole('region', { name: 'Edit query' })).toBeVisible()
     await expect(canvasElement.querySelectorAll('.cm-lintRange-error')).toHaveLength(0)
