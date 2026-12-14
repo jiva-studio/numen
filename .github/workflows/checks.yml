@@ -97,7 +97,7 @@ jobs:
       - if: ${{ !cancelled() && inputs.workflows }}
         uses: ./.github/actions/install-lock-packages
         with:
-          packages: js-yaml picomatch
+          packages: acorn acorn-walk argparse js-yaml picomatch
 
       - name: Test the area filters
         if: ${{ !cancelled() && inputs.workflows }}
