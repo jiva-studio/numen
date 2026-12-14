@@ -2,7 +2,7 @@
  * How manifests are read: against the generated schema, from fixtures written here and from the tree.
  */
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -11,10 +11,10 @@ import {
   PLUGINS_DIR,
   listPluginNames,
   parseManifest,
-  readManifestVersion,
   readPluginIdsByFolder,
   readPluginManifests,
 } from './manifests.mjs'
+import { UNSTAMPED_VERSION } from '../plugin-versions/version.mjs'
 
 const valid = {
   id: 'sample.plugin',
@@ -141,22 +141,6 @@ test('a manifest with no id, name or version is refused', () => {
   assert.throws(() => parseManifest('{}'), /has no id, name, version/)
 })
 
-test('the version of a manifest of an older schema is read without the schema', () => {
-  const older = JSON.stringify({
-    ...valid,
-    version: '2026.9.2',
-    contributes: { ...valid.contributes, commands: [{ id: 'a', when: {} }] },
-  })
-
-  assert.equal(readManifestVersion(older), '2026.9.2')
-  assert.throws(() => parseManifest(older), ManifestError)
-})
-
-test('a manifest with no version, or that is not JSON, has no version to read', () => {
-  assert.throws(() => readManifestVersion('{}', 'plugins/a/manifest.json'), /has no version/)
-  assert.throws(() => readManifestVersion('{', 'plugins/a/manifest.json'), /is not JSON/)
-})
-
 test('the plugins of a folder are the directories that hold a manifest', () =>
   withPlugins(
     (root) => {
@@ -212,7 +196,16 @@ test('the manifests of the tree fit the schema', () => {
   const plugins = readPluginManifests(PLUGINS_DIR)
 
   assert.ok(plugins.length >= 10, `${plugins.length} plugins read`)
-  for (const one of plugins) assert.match(one.manifest.version, /^\d{4}\.\d+\.\d+$/, one.name)
+})
+
+test('a plugin of the tree holds the unstamped version, which its build replaces', () => {
+  for (const one of readPluginManifests(PLUGINS_DIR)) {
+    assert.equal(one.manifest.version, UNSTAMPED_VERSION, one.name)
+    const packageFile = join(PLUGINS_DIR, one.name, 'package.json')
+    if (existsSync(packageFile)) {
+      assert.equal(JSON.parse(readFileSync(packageFile, 'utf8')).version, undefined, one.name)
+    }
+  }
 })
 
 test('no setting key of a plugin manifest contains an underscore', () => {

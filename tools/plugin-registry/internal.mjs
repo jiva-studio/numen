@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MANIFEST_FILE, readManifestFile } from '../shared/manifests.mjs'
-import { runTool } from '../shared/tools.mjs'
+import { readPluginVersion } from '../plugin-versions/version.mjs'
 import { readInternalHistory } from './changelog.mjs'
 import {
   checkAddedPermissions,
@@ -87,19 +87,10 @@ export const listCommitAccounts = async (github, repo, path) => {
 const SIGNATURE_FILE = /\.(sigstore\.json|intoto\.jsonl|sha256|asc|sig|txt|md)$/i
 
 const readVersionAtCommit = (root, commit, folder) => {
-  if (!commit) return null
-  const result = runTool(
-    'git',
-    ['-C', root, 'show', `${commit}:plugins/${folder}/${MANIFEST_FILE}`],
-    {
-      encoding: 'utf8',
-    },
-  )
-  if (result.status !== 0) return null
   try {
-    const parsed = JSON.parse(result.stdout)
-    return typeof parsed?.version === 'string' ? parsed.version : null
+    return readPluginVersion(root, folder, commit)
   } catch {
+    // A commit this clone does not have, or one before the plugin, gives no version.
     return null
   }
 }
@@ -209,6 +200,14 @@ export const verifyInternalRelease = async ({
 export const collectInternal = async (folder, context) => {
   const dir = join(context.root, 'plugins', folder)
   const { manifest, warnings } = readManifestFile(join(dir, MANIFEST_FILE))
+  const accounts = await context.getCommitAccounts(`plugins/${folder}`)
+  const { version, changelog, updatedAt, contributors } = readInternalHistory(
+    context.root,
+    folder,
+    accounts,
+  )
+  if (version === null) throw new Error(`plugins/${folder} has no commit`)
+  manifest.version = version
   const json = toManifestJson(manifest)
   const fields = describeManifest(json)
   const readme = splitReadme(
@@ -222,8 +221,6 @@ export const collectInternal = async (folder, context) => {
     listScreenshotFiles(join(dir, 'screenshots')),
     (name) => `plugins/${folder}/screenshots/${name}`,
   )
-  const accounts = await context.getCommitAccounts(`plugins/${folder}`)
-  const { changelog, updatedAt, contributors } = readInternalHistory(context.root, folder, accounts)
   const previous = context.previousById.get(fields.id)
   const permissionsAdded = listAddedPermissions(fields, previous)
   const downloads = await describeDownloads(json.dependencies, context.knownSizes, context.getSize)

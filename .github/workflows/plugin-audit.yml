@@ -42,6 +42,10 @@ jobs:
         with:
           node-version-file: .node-version
 
+      # The audit files its record under the version a build of this commit gives each plugin.
+      - name: Stamp the plugin versions
+        run: node tools/plugin-versions/stamp.mjs
+
       - uses: ./.github/actions/setup-go
         with:
           go-version-file: tools/plugin-registry/gosource/go.mod

@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { execTool } from '../shared/tools.mjs'
-import { countContributors, groupByVersion, isBot } from './changelog.mjs'
+import { countContributors, isBot, listChangelog } from './changelog.mjs'
 import { createCheck } from './checks.mjs'
 import { collectRegistry } from './collect.mjs'
 import { describeDownloads, fetchSize } from './downloads.mjs'
@@ -67,7 +67,7 @@ const createRepository = () => {
   }
   git(['init', '--quiet'], '2026-11-01T00:00:00Z')
   write('LICENSE', 'GNU AFFERO GENERAL PUBLIC LICENSE\nVersion 3, 19 November 2007\n')
-  write('plugins/notes/manifest.json', JSON.stringify(manifest('1.0.0')))
+  write('plugins/notes/manifest.json', JSON.stringify(manifest('0.0.0')))
   write('plugins/notes/README.md', README)
   write('plugins/notes/screenshots/editor-light.webp', 'light')
   write('plugins/notes/screenshots/editor-dark.webp', 'dark')
@@ -77,7 +77,7 @@ const createRepository = () => {
   write('plugins/notes/main.ts', 'export const a = 1\n')
   write(
     'plugins/notes/manifest.json',
-    JSON.stringify(manifest('1.1.0', { permissions: ['vault:read', 'link:open'] })),
+    JSON.stringify(manifest('0.0.0', { permissions: ['vault:read', 'link:open'] })),
   )
   commit('feat(notes): open links', '2026-11-03T10:00:00Z')
   write('plugins/notes/main.ts', 'export const a = 2\n')
@@ -112,7 +112,7 @@ test('an internal plugin takes its manifest, README, screenshots and license', a
     const [plugin] = (await collectOffline(root)).plugins
 
     assert.equal(plugin.id, 'org.example.notes')
-    assert.equal(plugin.version, '1.1.0')
+    assert.equal(plugin.version, '2026.11.4')
     assert.equal(plugin.isOfficial, false)
     assert.equal(plugin.isPaid, false)
     assert.deepEqual(plugin.legal, [])
@@ -133,19 +133,34 @@ test('an internal plugin takes its manifest, README, screenshots and license', a
   })
 })
 
-test('the changelog groups commits by the version change of the manifest', async () => {
+test('each commit that changed the plugin is a version, and the changelog lists its features and fixes', async () => {
   await withRepository(async (root) => {
     const [plugin] = (await collectOffline(root)).plugins
 
     assert.deepEqual(plugin.changelog, [
-      {
-        version: '1.1.0',
-        date: '2026-11-03T10:00:00Z',
-        changes: ['open links'],
-      },
-      { version: '1.0.0', date: '2026-11-01T10:00:00Z', changes: ['add notes'] },
+      { version: '2026.11.4', date: '2026-11-04T10:00:00Z', changes: ['keep the cursor'] },
+      { version: '2026.11.3', date: '2026-11-03T10:00:00Z', changes: ['open links'] },
+      { version: '2026.11.1', date: '2026-11-01T10:00:00Z', changes: ['add notes'] },
     ])
     assert.equal(plugin.updatedAt, '2026-11-04T10:00:00Z')
+  })
+})
+
+test('a commit to the markdown or the tests of a plugin is no version', async () => {
+  await withRepository(async (root) => {
+    writeFileSync(join(root, 'plugins/notes/README.md'), `${README}\nMore.\n`)
+    writeFileSync(join(root, 'plugins/notes/notes_test.go'), GO_TESTS)
+    execTool('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'add', '-A'], { cwd: root })
+    execTool('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '--quiet', '-m', 'fix(notes): reword the readme'], {
+      cwd: root,
+      env: { ...process.env, GIT_COMMITTER_DATE: '2026-11-05T10:00:00Z', GIT_AUTHOR_DATE: '2026-11-05T10:00:00Z' },
+    })
+
+    const [plugin] = (await collectOffline(root)).plugins
+
+    assert.equal(plugin.version, '2026.11.4')
+    assert.equal(plugin.changelog[0].version, '2026.11.4')
+    assert.equal(plugin.updatedAt, '2026-11-05T10:00:00Z')
   })
 })
 
@@ -697,29 +712,19 @@ test('screenshots are paired by name, and other files are left out', () => {
   )
 })
 
-test('commits after the last version change belong to no version', () => {
-  const commits = [
-    { hash: 'c', date: '3', subject: 'fix: c' },
-    { hash: 'b', date: '2', subject: 'feat: b' },
-    { hash: 'a', date: '1', subject: 'feat: a' },
+test('the changelog lists the versions of features and fixes, newest first', () => {
+  const versions = [
+    { version: '2026.11.1', date: '1', subject: 'chore: a' },
+    { version: '2026.11.2', date: '2', subject: 'fix(pdf): b' },
+    { version: '2026.11.3', date: '3', subject: 'feat!: c' },
+    { version: '2026.11.4', date: '4', subject: 'refactor: d' },
   ]
 
-  assert.deepEqual(groupByVersion(commits, new Map([['a', '1.0.0'], ['b', '1.0.0']])), [
-    { version: '1.0.0', date: '1', changes: ['a'] },
+  assert.deepEqual(listChangelog(versions), [
+    { version: '2026.11.3', date: '3', changes: ['c'] },
+    { version: '2026.11.2', date: '2', changes: ['b'] },
   ])
-})
-
-test('a version lists its features and fixes only', () => {
-  const commits = [
-    { hash: 'c', date: '3', subject: 'refactor: c' },
-    { hash: 'b', date: '2', subject: 'fix(pdf): b' },
-    { hash: 'a', date: '1', subject: 'chore: a' },
-  ]
-  const versions = new Map([['a', '1.0.0'], ['b', '1.1.0'], ['c', '1.2.0']])
-
-  assert.deepEqual(groupByVersion(commits, versions), [
-    { version: '1.1.0', date: '2', changes: ['b'] },
-  ])
+  assert.deepEqual(listChangelog(versions, 1), [{ version: '2026.11.3', date: '3', changes: ['c'] }])
 })
 
 test('a README loses the pictures of its screenshots', () => {
@@ -951,7 +956,7 @@ test('an internal plugin whose manifest says isPublic false is left out, and its
   try {
     writeFileSync(
       join(root, 'plugins', 'notes', 'manifest.json'),
-      JSON.stringify(manifest('1.1.0', { isPublic: false })),
+      JSON.stringify(manifest('0.0.0', { isPublic: false })),
     )
 
     assert.deepEqual((await collectOffline(root)).plugins, [])

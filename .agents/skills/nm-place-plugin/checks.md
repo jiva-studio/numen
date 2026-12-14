@@ -51,5 +51,5 @@ Each entry names a check or a lint rule by what it forbids. `make checks LIST=1`
 
 - `no-suppressions`: no `nolint`, `eslint-disable`, `@ts-ignore`, `@ts-expect-error` or `@ts-nocheck`; no `exclusions` or `exclude-functions` in a linter configuration; no file named in an `ignores` entry to avoid a rule.
 - `style/names` (`make lint_narrative`): identifiers, test titles, comments and commit subjects are written in plain technical English.
-- Version of a changed plugin: `<year>.<month>.<build>` raised once relative to the merge base with main.
+- Version of a plugin: `manifest.json` holds `0.0.0` and a plugin `package.json` holds none; the build stamps the version from git (`tools/plugin-versions`).
 

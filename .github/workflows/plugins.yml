@@ -10,7 +10,7 @@ on:
       plugin_stories:
         type: boolean
         required: true
-      plugin_versions:
+      plugin_tools:
         type: boolean
         required: true
 
@@ -167,19 +167,16 @@ jobs:
       - name: Run plugin stories
         run: node tools/ci-stories/run.mjs libs/plugin/sdk-ts/stories plugins
 
-  # A plugin that changed carries a higher <year>.<month>.<build> version than on the base, the
-  # first parent of the merge commit.
-  plugin-versions:
-    name: Plugin Versions
-    # Paused on 2026-11-14 while the architecture pull requests merge: every merge moved the base and
-    # failed the open pull requests on a version number alone. Drop the trailing `&& false` to restore it.
-    if: github.event_name == 'pull_request' && inputs.plugin_versions && false
+  # The tools that read the plugins of the tree: the versions read from git, the index, the selection
+  # an application carries, and the manifests with the version a build replaces.
+  plugin-tools:
+    name: Plugin Tools
+    if: inputs.plugin_tools
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
           persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -190,8 +187,5 @@ jobs:
         with:
           packages: "@bufbuild/protobuf"
 
-      - name: Test the check and the plugin index build
-        run: node --test tools/plugin-versions/check.test.mjs tools/build-plugin-index/build.test.mjs tools/build-plugin-index/sharing.test.mjs tools/bundle-plugins/select.test.mjs
-
-      - name: Check the versions of changed plugins
-        run: node tools/plugin-versions/check.mjs --base HEAD^1
+      - name: Test the plugin tools
+        run: node --test tools/plugin-versions/version.test.mjs tools/shared/manifests.test.mjs tools/build-plugin-index/build.test.mjs tools/build-plugin-index/sharing.test.mjs tools/bundle-plugins/select.test.mjs

@@ -593,7 +593,7 @@ const writeRepository = (root) => {
     JSON.stringify({
       id: 'org.example.pdf',
       name: 'Example PDF',
-      version: '1.0.0',
+      version: '0.0.0',
       targets: ['desktop.editor'],
       permissions: ['vault:read'],
       contributes: { category: 'readers' },
@@ -607,6 +607,7 @@ const writeRepository = (root) => {
     execTool('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.org', ...args], {
       cwd: root,
       encoding: 'utf8',
+      env: { ...process.env, GIT_COMMITTER_DATE: '2026-12-01T10:00:00Z' },
     })
   git(['init', '--quiet'])
   git(['add', '-A'])
@@ -774,7 +775,7 @@ test('attaches audit summary and enforces revoked kill-switch in checkAudit', as
       sourcesPath,
       JSON.stringify({
         external: [],
-        revoked: [{ id: 'org.example.pdf', version: '1.0.0', reason: 'Malicious release' }],
+        revoked: [{ id: 'org.example.pdf', version: '2026.12.1', reason: 'Malicious release' }],
       }),
     )
     const registry = await collectRegistry({
@@ -786,7 +787,7 @@ test('attaches audit summary and enforces revoked kill-switch in checkAudit', as
       audits: writeAudits(join(root, 'audits'), {
         'org.example.pdf': [
           {
-            version: '1.0.0',
+            version: '2026.12.1',
             commit: 'abc123',
             auditedAt: '2026-12-06T00:00:00Z',
             status: 'pass',
@@ -802,7 +803,7 @@ test('attaches audit summary and enforces revoked kill-switch in checkAudit', as
     })
     const [plugin] = registry.plugins
     assert.deepEqual(registry.revoked, [
-      { id: 'org.example.pdf', version: '1.0.0', reason: 'Malicious release' },
+      { id: 'org.example.pdf', version: '2026.12.1', reason: 'Malicious release' },
     ])
     assert.equal(plugin.isRevoked, true)
     assert.equal(plugin.audit.status, 'pass')
@@ -846,7 +847,7 @@ test('attaches only an audit of the version the registry lists', async () => {
     })
   try {
     writeRepository(root)
-    const other = await collect([record('0.9.0', 'a', 'pass')])
+    const other = await collect([record('2026.11.1', 'a', 'pass')])
     assert.equal(other.plugins[0].audit, null)
     assert.deepEqual(
       other.plugins[0].checks.find((one) => one.id === 'audit'),
@@ -854,12 +855,12 @@ test('attaches only an audit of the version the registry lists', async () => {
     )
 
     const records = [
-      record('2.0.0', 'c', 'pass'),
-      record('1.0.0', 'b', 'warn'),
-      record('1.0.0', 'a', 'pass'),
+      record('2026.12.2', 'c', 'pass'),
+      record('2026.12.1', 'b', 'warn'),
+      record('2026.12.1', 'a', 'pass'),
     ]
     const [plugin] = (await collect(records)).plugins
-    assert.equal(plugin.audit.version, '1.0.0')
+    assert.equal(plugin.audit.version, '2026.12.1')
     assert.equal(plugin.audit.commit, 'b')
     assert.equal(plugin.audit.status, 'warn')
     assert.deepEqual(plugin.audit.findingCounts, { critical: 0, warning: 1, info: 0 })

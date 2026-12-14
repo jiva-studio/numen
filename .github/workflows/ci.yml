@@ -156,7 +156,7 @@ jobs:
     with:
       plugin_dirs: ${{ needs.changes.outputs.plugin_dirs }}
       plugin_stories: ${{ fromJSON(needs.changes.outputs.areas).plugin_stories }}
-      plugin_versions: ${{ fromJSON(needs.changes.outputs.areas).plugin_versions }}
+      plugin_tools: ${{ fromJSON(needs.changes.outputs.areas).plugin_tools }}
 
   # docs.yml builds and deploys main from a push trigger of its own.
   docs:
@@ -218,7 +218,7 @@ jobs:
       - id: keys
         env:
           KEYS: ${{ needs.ci.outputs.keys }}
-          AREAS: code legal mutation_tool narrative references staging workflows docs e2e desktop_fe mobile_fe ui atomicfile core structure desktop mobile protocol sdk_go shared_go plugin_dirs plugin_stories plugin_versions
+          AREAS: code legal mutation_tool narrative references staging workflows docs e2e desktop_fe mobile_fe ui atomicfile core structure desktop mobile protocol sdk_go shared_go plugin_dirs plugin_stories plugin_tools
         run: |
           touch "$RUNNER_TEMP/passed"
           for area in $AREAS; do
@@ -359,8 +359,8 @@ jobs:
           path: ${{ runner.temp }}/passed
           key: ${{ steps.keys.outputs.plugin_stories }}
 
-      - if: steps.keys.outputs.plugin_versions != ''
+      - if: steps.keys.outputs.plugin_tools != ''
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/passed
-          key: ${{ steps.keys.outputs.plugin_versions }}
+          key: ${{ steps.keys.outputs.plugin_tools }}

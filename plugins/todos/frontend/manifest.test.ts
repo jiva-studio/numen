@@ -5,7 +5,6 @@ import { SERVICE } from './api/todos'
 
 interface Manifest {
   readonly id: string
-  readonly version: string
   readonly services: readonly string[]
   readonly contributes: {
     readonly slots?: readonly { slot: string; view?: string }[]
@@ -18,10 +17,6 @@ interface Manifest {
 const files = import.meta.glob('../manifest.json', { eager: true, import: 'default' }) as Record<
   string,
   Manifest
->
-const packages = import.meta.glob('../package.json', { eager: true, import: 'default' }) as Record<
-  string,
-  { version: string }
 >
 const manifest = Object.values(files)[0] as Manifest
 
@@ -36,9 +31,5 @@ describe('the manifest of the todos plugin', () => {
     expect(manifest.contributes.slots?.map((one) => [one.slot, one.view])).toEqual([
       ['titleBar.status', TODOS_VIEW],
     ])
-  })
-
-  it('has the version of the package', () => {
-    expect(Object.values(packages)[0]?.version).toBe(manifest.version)
   })
 })

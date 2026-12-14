@@ -39,7 +39,7 @@ const AREAS = [
   'plugins_all',
   'plugin_files',
   'plugin_stories',
-  'plugin_versions',
+  'plugin_tools',
   'docs',
   'references',
   'code',
