@@ -163,7 +163,7 @@ export class PluginDriver {
     await this.showToggle(name)
     const settings = new SettingsPage(this.scenario.page).getPanel()
     await settings.getByRole('tab', { name: 'Code audit', exact: true }).click()
-    return settings.locator('.plugin-audit')
+    return settings.getByRole('tabpanel', { name: 'Code audit', exact: true })
   }
 
   private async showToggle(name: string): Promise<Locator> {
