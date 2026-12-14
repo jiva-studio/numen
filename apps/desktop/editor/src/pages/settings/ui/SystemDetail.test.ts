@@ -4,12 +4,13 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { NumberField, Select, Slider, Switch } from '@numen/ui'
 import SystemDetail from './SystemDetail.vue'
 import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
 import { ConnectionRows } from '@/features/connection-settings'
-import { createInstallation } from '@/testing/settings/installation'
+import { createInstallation, type InstallationOverrides } from '@/testing/settings/installation'
+import type { ConnectionInfo, ConnectionTypeInfo } from '@/entities/connection'
 import type { PluginSettingGroupInfo, PluginSettingInfo, SettingEdit } from '@/entities/settings'
 
 beforeEach(() => {
@@ -311,9 +312,11 @@ const createPage = (
   section: 'system' | 'appearance' | 'editor' | 'search',
   app: readonly PluginSettingInfo[] = DECLARATION,
   appGroups: readonly PluginSettingGroupInfo[] = [],
+  overrides: InstallationOverrides = {},
 ) => {
   const writes: SettingEdit[] = []
   const installation = createInstallation({
+    ...overrides,
     app: ref(app),
     appGroups: ref(appGroups),
     write: (edits) => {
@@ -621,6 +624,86 @@ describe('the Search page of the shell settings', () => {
     for (const other of ['Theme', 'Font size', 'Sync title and filename', 'Performance profile']) {
       expect(names).not.toContain(other)
     }
+  })
+})
+
+const LOCAL_RERANKER_TYPE: ConnectionTypeInfo = {
+  id: 'md.example.reranking/local-reranker',
+  pluginId: 'md.example.reranking',
+  pluginName: 'Local Reranking',
+  title: 'Local reranker',
+  description: '',
+  operations: ['llm.rerank', 'llm.models', 'connections.detected'],
+  fields: [],
+  rowFields: [
+    {
+      key: 'model',
+      type: 'string',
+      title: 'Model',
+      description: '',
+      isRequired: false,
+      isAddress: false,
+      options: [],
+      optionsFrom: 'llm.models',
+    },
+  ],
+  isAvailable: true,
+}
+
+const LOCAL_RERANKER: ConnectionInfo = {
+  id: 'md.example.reranking/local-reranker/Local reranker',
+  typeId: LOCAL_RERANKER_TYPE.id,
+  name: 'Local reranker',
+  revision: 0,
+  fields: {},
+  secretKeysSet: [],
+  isTypeAvailable: true,
+  isComplete: true,
+  isDetected: true,
+  path: '',
+  uses: [],
+}
+
+const createRerankingPage = (app: readonly PluginSettingInfo[] = DECLARATION) =>
+  createPage('search', app, [], {
+    list: ref([LOCAL_RERANKER]),
+    types: ref([LOCAL_RERANKER_TYPE]),
+  })
+
+describe('the Reranking card of the shell settings', () => {
+  it('lists the detected local reranker with its default model while no reranker is chosen', async () => {
+    const { wrapper } = createRerankingPage()
+    await flushPromises()
+
+    const [connection, model] = wrapper.findComponent(ConnectionRows).findAllComponents(Select)
+    expect(connection?.props('modelValue')).toBe(LOCAL_RERANKER.id)
+    expect(connection?.props('choices')).toContainEqual(
+      expect.objectContaining({ id: LOCAL_RERANKER.id, text: 'Local reranker' }),
+    )
+    expect(model?.props('modelValue')).toBe('')
+    expect(model?.props('choices')).toContainEqual(
+      expect.objectContaining({ id: '', text: 'Default' }),
+    )
+  })
+
+  it('writes an empty Reranking once the person removes the local reranker', async () => {
+    const { wrapper, writes } = createRerankingPage()
+    await flushPromises()
+
+    await wrapper.find('button[aria-label="Remove row 1"]').trigger('click')
+
+    expect(writes.map((one) => [one.at, JSON.parse(one.value)])).toStrictEqual([
+      [['app', 'search', 'reranking'], []],
+    ])
+  })
+
+  it('lists no reranker once the person removed every one', async () => {
+    const { wrapper } = createRerankingPage(
+      DECLARATION.map((one) => (one.key === RERANKING.key ? { ...one, value: [] } : one)),
+    )
+    await flushPromises()
+
+    expect(wrapper.findComponent(ConnectionRows).findAllComponents(Select)).toHaveLength(0)
   })
 })
 

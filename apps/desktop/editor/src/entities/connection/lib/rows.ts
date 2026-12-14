@@ -141,3 +141,24 @@ export function sortByUsability<T extends { readonly isUsable: boolean }>(
 ): readonly T[] {
   return [...items.filter((one) => one.isUsable), ...items.filter((one) => !one.isUsable)]
 }
+
+/**
+ * The rows the core uses for a setting of the shell that the person has not set: one row with no row
+ * field for each detected connection whose type is available and serves the operations, in list order.
+ */
+export function listDetectedRows(
+  connections: readonly ConnectionInfo[],
+  types: readonly ConnectionTypeInfo[],
+  operations: readonly string[],
+): readonly StoredRow[] {
+  return connections
+    .filter((connection) => {
+      const type = types.find((one) => one.id === connection.typeId)
+      return (
+        connection.isDetected &&
+        type?.isAvailable === true &&
+        operations.every((operation) => type.operations.includes(operation))
+      )
+    })
+    .map((connection) => ({ connection: connection.id, options: {} }))
+}

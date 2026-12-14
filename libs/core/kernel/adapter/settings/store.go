@@ -75,7 +75,7 @@ func (s *Store) ReadUncheckedValues() (map[string]map[string]any, error) {
 	for owner, entries := range stored.Plugins {
 		values[owner] = maps.Clone(entries)
 	}
-	if len(stored.Search.Reranking) > 0 {
+	if stored.Search.Reranking != nil {
 		values[settingsdomain.AppOwner] = map[string]any{keyReranking: slices.Clone(stored.Search.Reranking)}
 	}
 	return values, nil

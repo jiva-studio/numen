@@ -47,7 +47,8 @@ func NewConnectionRows(source ConnectionRowsSource) *ConnectionRows {
 // ReadRowSetting returns the setting of rows of the plugin that is used for the operation: its rows in force in the
 // order the person set, and whether it discovers. A plugin with no such setting, and a setting that is not
 // shown, has no row and does not discover. A row that names a connection that does not exist is left out; a
-// row that names a connection detected for a type whose provider has not answered yet is kept.
+// row that names a connection detected for a type whose provider has not answered yet is kept. The setting of
+// the shell uses the detected connections while it is not set; set to an empty list, it uses none.
 func (r *ConnectionRows) ReadRowSetting(pluginID, operation string) (connection.RowSetting, error) {
 	if settingsdomain.IsAppOwner(pluginID) {
 		return readAppRowSetting(r.source, operation)
@@ -95,7 +96,8 @@ func (r *ConnectionRows) ListUses(connectionID string) ([]connection.Use, error)
 
 // RemoveRows writes each setting of rows of the stored file without the rows that name the
 // connection, through the path every write of a setting takes. A setting that is not shown, and a
-// setting whose rows are left out of force, is reached through the stored file.
+// setting whose rows are left out of force, is reached through the stored file. A setting of the shell
+// left with no row is written as null, which leaves it not set.
 func (r *ConnectionRows) RemoveRows(connectionID string) error {
 	stored, err := readStoredRows(r.source)
 	if err != nil {
@@ -120,8 +122,14 @@ func readAppRowSetting(source ConnectionRowsSource, operation string) (connectio
 	if err != nil {
 		return connection.RowSetting{}, err
 	}
-	rows, err := filterExistingRows(source, parseRowsSlice(stored[settingsdomain.AppOwner][setting.Key]))
-	return connection.RowSetting{Rows: rows, IsDetectedOnly: true}, err
+	value := stored[settingsdomain.AppOwner][setting.Key]
+	rows, err := filterExistingRows(source, parseRowsSlice(value))
+	return connection.RowSetting{Rows: rows, IsDetectedOnly: !isEmptyList(value)}, err
+}
+
+func isEmptyList(value any) bool {
+	list, isList := value.([]any)
+	return isList && len(list) == 0
 }
 
 func findAppRowSetting(declared settingsdomain.Declarations, operation string) (manifest.Setting, bool) {
@@ -284,7 +292,11 @@ func removeRowsOf(
 	if len(remainder) == len(list) {
 		return settingsdomain.Setting{}, false, nil
 	}
-	encoded, err := codec.Encode(remainder)
+	var written any = remainder
+	if len(remainder) == 0 && settingsdomain.IsAppOwner(owner) {
+		written = nil
+	}
+	encoded, err := codec.Encode(written)
 	if err != nil {
 		return settingsdomain.Setting{}, false, fmt.Errorf("encode the rows of %s.%s: %w", owner, key, err)
 	}

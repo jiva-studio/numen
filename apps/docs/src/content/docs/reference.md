@@ -61,7 +61,7 @@ Two things are not settings and are not in here: which files count as notes, and
 
 | | | |
 | --- | --- | --- |
-| `reranking` | text | services that order the results of a query with a rerank stage by relevance, tried in order until one answers. While none is chosen here, a built-in reranker that runs on this machine is used; choosing a service replaces it. |
+| `reranking` | text | services that order the results of a query with a rerank stage by relevance, tried in order until one answers. Until the list is changed, it holds the rerankers detected on this machine; an emptied list uses none. |
 | `rerankWindow` | a number | documents a rerank stage orders when the query names no window. From 1 to 500. |
 | `maxReranked` | a number | most passages one rerank stage sends to the reranking service. From 1 to 2000. |
 | `maxRerankedBytes` | a number | most bytes of one passage sent to the reranking service. From 256 to 32768. |

@@ -12,7 +12,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
-// Search is the settings section of the queries of the search language.
+// Search is the settings section of the queries of the search language. A nil Reranking is not set, and an
+// empty one is the choice of no reranker.
 type Search struct {
 	Reranking []any
 	Numbers   map[string]float64
@@ -50,7 +51,7 @@ func DefaultSearch() Search {
 func (s *Search) MarshalJSON() ([]byte, error) {
 	var out bytes.Buffer
 	out.WriteString(`{`)
-	if len(s.Reranking) > 0 {
+	if s.Reranking != nil {
 		rows, err := json.Marshal(s.Reranking)
 		if err != nil {
 			return nil, err

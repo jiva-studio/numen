@@ -3,9 +3,10 @@
  * The settings of a plugin that hold connection rows, each as a card of its own under the card of
  * the other settings: a row with the title and what the setting is for, then the rows of connections. A setting
  * whose condition fails is not shown. The choice to discover is kept in the plugin field `discover`, by
- * the key of each setting; a setting that declares discover discovers until it is turned off.
+ * the key of each setting; a setting that declares discover discovers until it is turned off. A setting of
+ * the shell that is not set shows the detected connections the core uses for it.
  */
-import { writeRows, type StoredRow } from '@/entities/connection'
+import { listDetectedRows, writeRows, type StoredRow } from '@/entities/connection'
 import { SETTING_TYPE, type PluginInfo, type PluginSettingInfo } from '@/entities/settings'
 import type { JsonObject, JsonValue } from '@/shared/api/json'
 import {
@@ -31,6 +32,7 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const DISCOVER_FIELD = 'discover'
+const APP_OWNER = 'app'
 const deps = {
   getSettings: () => props.settings,
   getHost: () => props.host,
@@ -59,6 +61,17 @@ function isJsonObject(value: JsonValue | undefined): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function getRowsValue(setting: PluginSettingInfo): JsonValue | undefined {
+  const value = getValue(setting.key)
+  if (value !== undefined || props.plugin.id !== APP_OWNER) return value
+  const rows = listDetectedRows(
+    props.connections.list.value,
+    props.connections.types.value,
+    setting.operations ?? [],
+  )
+  return rows.length > 0 ? writeRows(rows) : undefined
+}
+
 function isDiscovering(setting: PluginSettingInfo): boolean {
   if (setting.discover !== true) return false
   const choice = getDiscoverChoices()[setting.key]
@@ -71,7 +84,7 @@ function isDiscovering(setting: PluginSettingInfo): boolean {
     <ConnectionRows
       v-if="setting.type === SETTING_TYPE.connections"
       :setting="setting"
-      :value="getValue(setting.key)"
+      :value="getRowsValue(setting)"
       :connections="props.connections"
       :is-discovering="isDiscovering(setting)"
       :is-pending="isPending(setting.key)"
