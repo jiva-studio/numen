@@ -274,7 +274,7 @@ func TestAPluginThatIsNotEnabledCannotNameItsOwnCommand(t *testing.T) {
 	err := report.Execute("org.example.compass", item)
 
 	if !errors.Is(err, plugin.ErrInvalidHealth) || len(items.ListItems()) != 0 {
-		t.Fatalf("report = %v with items %+v, want the item refused", err, items.ListItems())
+		t.Fatalf("report = %v with items %+v, want the item rejected with an error", err, items.ListItems())
 	}
 }
 
