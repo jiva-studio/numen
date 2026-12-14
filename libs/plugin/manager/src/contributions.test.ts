@@ -17,7 +17,7 @@ describe('listContributionSections', () => {
       settings: [setting('server', 'Server', 'The address of the sync server.')],
       contributions: [
         { kind: 'commands', items: [{ text: 'Sync now', detail: 'sync.now', keys: 'mod+s' }] },
-        { kind: 'slots', items: [{ text: 'statusBar', detail: 'statusBar', keys: '' }] },
+        { kind: 'slots', items: [{ text: 'titleBar.status', detail: 'Sync status', keys: '' }] },
         { kind: 'permissions', items: [{ text: 'vault:read', detail: '', keys: '' }] },
       ],
     })
@@ -37,7 +37,37 @@ describe('listContributionSections', () => {
         kind: 'commands',
         rows: [{ text: 'Sync now', note: '', code: 'sync.now', keys: 'mod+s' }],
       },
-      { kind: 'slots', rows: [{ text: 'statusBar', note: '', code: '', keys: '' }] },
+      { kind: 'slots', rows: [{ text: 'Title bar', note: 'Sync status', code: '', keys: '' }] },
+    ])
+  })
+
+  it('lists one row per slot: its place in words and the titles of what is placed there', () => {
+    const info = createMockPluginInfo('sample.sync', 'Sync', {
+      contributions: [
+        {
+          kind: 'slots',
+          items: [
+            { text: 'fileTree.context', detail: 'Sync this vault', keys: '' },
+            { text: 'sample.panel', detail: '', keys: '' },
+            { text: 'fileTree.context', detail: 'Stop syncing this vault', keys: '' },
+          ],
+        },
+      ],
+    })
+
+    expect(listContributionSections(info)).toStrictEqual([
+      {
+        kind: 'slots',
+        rows: [
+          {
+            text: 'File tree menu',
+            note: 'Sync this vault, Stop syncing this vault',
+            code: '',
+            keys: '',
+          },
+          { text: 'sample.panel', note: '', code: '', keys: '' },
+        ],
+      },
     ])
   })
 

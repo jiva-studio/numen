@@ -1,6 +1,11 @@
 /** The sections of the Contributes tab of a plugin page, read from what the plugin declares. */
-import type { PluginContributionKind, PluginInfo } from './pluginInfo'
-import { describePermission } from './words'
+import type {
+  PluginContribution,
+  PluginContributionItem,
+  PluginContributionKind,
+  PluginInfo,
+} from './pluginInfo'
+import { describePermission, describeSlot } from './words'
 
 /** A section of the Contributes tab: a section of the manifest, or the settings the plugin declares. */
 export type ContributionSectionKind = PluginContributionKind | 'settings'
@@ -22,19 +27,35 @@ export interface ContributionSection {
   readonly rows: readonly ContributionRow[]
 }
 
+const listSlotRows = (items: readonly PluginContributionItem[]): ContributionRow[] => {
+  const bySlot = new Map<string, string[]>()
+  for (const item of items) bySlot.set(item.text, [...(bySlot.get(item.text) ?? []), item.detail])
+  return [...bySlot.entries()].map(([slot, titles]) => ({
+    text: describeSlot(slot),
+    note: titles.filter((one) => one !== '').join(', '),
+    code: '',
+    keys: '',
+  }))
+}
+
+const listItemRows = (section: PluginContribution): ContributionRow[] => {
+  if (section.kind === 'slots') return listSlotRows(section.items)
+  return section.items.map((item) =>
+    section.kind === 'permissions'
+      ? { text: describePermission(item.text), note: '', code: item.text, keys: '' }
+      : {
+          text: item.text,
+          note: '',
+          code: item.detail === item.text ? '' : item.detail,
+          keys: item.keys,
+        },
+  )
+}
+
 const listManifestSections = (info: PluginInfo): ContributionSection[] =>
   (info.contributions ?? []).map((section) => ({
     kind: section.kind,
-    rows: section.items.map((item) =>
-      section.kind === 'permissions'
-        ? { text: describePermission(item.text), note: '', code: item.text, keys: '' }
-        : {
-            text: item.text,
-            note: '',
-            code: item.detail === item.text ? '' : item.detail,
-            keys: item.keys,
-          },
-    ),
+    rows: listItemRows(section),
   }))
 
 const listSettingRows = (info: PluginInfo): ContributionRow[] =>

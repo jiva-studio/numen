@@ -48,7 +48,7 @@ type Contribution struct {
 
 // ContributionItem is one entry of a section. Text is its title, or its id where it declares none;
 // Detail is its id or target as the manifest writes it; Keys is the shortcut of a command or a
-// keybinding, such as mod+shift+a.
+// keybinding, such as mod+shift+a. An entry of a slot is the slot and the title of what it places there.
 type ContributionItem struct {
 	Text   string
 	Detail string
@@ -95,7 +95,7 @@ func listContributesSections(c manifest.Contributes) []Contribution {
 			return ContributionItem{Text: getTitle(one.Name, one.ID), Detail: one.ID}
 		})},
 		{ContributionSlots, mapItems(c.Slots, func(one manifest.SlotEntry) ContributionItem {
-			return ContributionItem{Text: one.Slot, Detail: getSlotTarget(one)}
+			return ContributionItem{Text: one.Slot, Detail: getSlotEntryTitle(c, one)}
 		})},
 		{ContributionListeners, mapItems(c.Listeners, func(one manifest.Listener) ContributionItem {
 			return ContributionItem{Text: one.Name, Detail: getListenerPort(one)}
@@ -178,6 +178,25 @@ func getTitle(title, id string) string {
 		return title
 	}
 	return id
+}
+
+// getSlotEntryTitle returns what a person reads for an entry of a slot: its own title, else the title of the
+// command or the handler it runs, else the command, view or submenu it names.
+func getSlotEntryTitle(c manifest.Contributes, entry manifest.SlotEntry) string {
+	if entry.Title != "" {
+		return entry.Title
+	}
+	for _, one := range c.Commands {
+		if entry.Command != "" && one.ID == entry.Command && one.Title != "" {
+			return one.Title
+		}
+	}
+	for _, one := range c.Handlers {
+		if entry.Command != "" && one.Command == entry.Command && one.Title != "" {
+			return one.Title
+		}
+	}
+	return getSlotTarget(entry)
 }
 
 func getSlotTarget(entry manifest.SlotEntry) string {

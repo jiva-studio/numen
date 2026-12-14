@@ -120,3 +120,32 @@ func TestListContributions_SearchFunctionsShowTheirSignature(t *testing.T) {
 		t.Errorf("the contributions are %+v, want %+v", got, want)
 	}
 }
+
+func TestListContributions_SlotEntryShowsWhatItPlaces(t *testing.T) {
+	got := plugin.ListContributions(manifest.Manifest{Contributes: manifest.Contributes{
+		Commands: []manifest.Command{{ID: "org.example.open", Title: "Open"}},
+		Handlers: []manifest.Handler{{Command: "org.example.share", Title: "Share"}},
+		Slots: []manifest.SlotEntry{
+			{Slot: "statusBar.right", View: "date", Title: "Date"},
+			{Slot: "fileTree.context", Command: "org.example.open"},
+			{Slot: "fileTree.context", Command: "org.example.share"},
+			{Slot: "fileTree.context", Command: "org.example.unknown"},
+		},
+	}})
+
+	var slots []plugin.ContributionItem
+	for _, one := range got {
+		if one.Kind == plugin.ContributionSlots {
+			slots = one.Items
+		}
+	}
+	want := []plugin.ContributionItem{
+		{Text: "statusBar.right", Detail: "Date"},
+		{Text: "fileTree.context", Detail: "Open"},
+		{Text: "fileTree.context", Detail: "Share"},
+		{Text: "fileTree.context", Detail: "org.example.unknown"},
+	}
+	if !reflect.DeepEqual(slots, want) {
+		t.Errorf("the slots are %+v, want %+v", slots, want)
+	}
+}

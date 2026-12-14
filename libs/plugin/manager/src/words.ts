@@ -74,6 +74,33 @@ const CONTRIBUTION_KINDS: Readonly<Record<ContributionSectionKind, string>> = {
   tools: 'MCP tools',
 }
 
+// The places of the window a slot puts its entries in, as the Contributions tab of the site names them.
+const SLOT_PLACES: Readonly<Record<string, string>> = {
+  titleBar: 'Title bar',
+  statusBar: 'Status bar',
+  'titleBar.commands': 'Title bar buttons',
+  'titleBar.status': 'Title bar',
+  'statusBar.left': 'Status bar, left',
+  'statusBar.right': 'Status bar, right',
+  'tabStrip.context': 'Tab menu',
+  'palette.searchResult': 'Search result in the palette',
+  'palette.note': 'Command palette',
+  'fileTree.context': 'File tree menu',
+  'fileTree.new': 'File tree menu › New',
+  'fileTree.rowEnd': 'File tree row',
+  'plex.relation': 'File tree menu › Relation',
+  'plexGraph.context': 'Plex node menu',
+  'plexGraph.node': 'Plex node',
+  'plexGraph.nodeAbove': 'Above a Plex node',
+  'plexGraph.nodeBelow': 'Below a Plex node',
+  'plexGraph.boardTop': 'Top of the Plex',
+  'plexGraph.boardBottom': 'Bottom of the Plex',
+}
+
+/** The place of the window a slot is, in words; a slot without words is its id. */
+export const describeSlot = (slot: string): string =>
+  new Map<string, string>(Object.entries(SLOT_PLACES)).get(slot) ?? slot
+
 const AUDIT_STATUSES: Readonly<Record<PluginAuditStatus, string>> = {
   pass: 'Passed',
   warn: 'Warning',
