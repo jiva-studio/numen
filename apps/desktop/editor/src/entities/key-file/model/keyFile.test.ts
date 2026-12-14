@@ -60,7 +60,10 @@ describe('createKeyFileStore', () => {
   })
 
   it('asks for the passphrase when the file is locked, then calls again', async () => {
-    const store = createKeyFileStore(createApi({ getState: () => Promise.resolve(LOCKED) }), vi.fn())
+    const store = createKeyFileStore(
+      createApi({ getState: () => Promise.resolve(LOCKED) }),
+      vi.fn(),
+    )
     const call = vi.fn().mockResolvedValueOnce(refused).mockResolvedValueOnce(kept)
 
     const pending = store.retryAfterAsking(call)
@@ -73,7 +76,10 @@ describe('createKeyFileStore', () => {
   })
 
   it('returns the refusal when the person cancels', async () => {
-    const store = createKeyFileStore(createApi({ getState: () => Promise.resolve(LOCKED) }), vi.fn())
+    const store = createKeyFileStore(
+      createApi({ getState: () => Promise.resolve(LOCKED) }),
+      vi.fn(),
+    )
     const call = vi.fn().mockResolvedValue(refused)
 
     const pending = store.retryAfterAsking(call)
