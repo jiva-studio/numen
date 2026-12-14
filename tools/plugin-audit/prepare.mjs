@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /**
  * The first step of the two-layer plugin security audit, run without secrets: Layer 1 and the
- * audit policy for every plugin folder of the checkout under `plugins/` and for the latest release
- * of every external plugin of `tools/plugin-registry/registry.json`, with its id, version,
- * permissions and network use read from its source. `review.mjs` runs Layer 2 with only the
+ * audit policy for every plugin of the latest Numen release, read at the commit the release was
+ * built from, and for the latest release of every external plugin of
+ * `tools/plugin-registry/registry.json`, with its id, version, permissions and network use read
+ * from its source. A version of an internal plugin is audited once: one that has a record is
+ * skipped, and a record filed under a version its commit does not give the plugin is dropped. `review.mjs` runs Layer 2 with only the
  * agent token and `publish.mjs` writes the records with only the storage keys.
  *
  * Usage:
@@ -26,11 +28,16 @@ import { ManifestSchema } from '../../libs/shared/protocol/src/numen/v1/manifest
 import {
   MANIFEST_FILE,
   ManifestError,
-  listPluginNames,
   parseManifest,
 } from '../shared/manifests.mjs'
-import { runTool } from '../shared/tools.mjs'
-import { createGitHub, getLatestReleaseRevision } from '../plugin-registry/external.mjs'
+import { execTool, runTool } from '../shared/tools.mjs'
+import { readPluginVersion } from '../plugin-versions/version.mjs'
+import {
+  createGitHub,
+  getLatestReleaseRevision,
+  resolveTagCommit,
+} from '../plugin-registry/external.mjs'
+import { INTERNAL_REPO } from '../plugin-registry/internal.mjs'
 import { readSources } from '../plugin-registry/registry.mjs'
 import {
   RevisionError,
@@ -46,23 +53,61 @@ import {
 import { readPluginHistory } from './history.mjs'
 import { getPromptConfig } from './llm/prompt.mjs'
 import { getAgentModel } from './llm/provider.mjs'
-import { describePlugin, listTrackedFiles, preparePlugin, readInternalPlugin } from './plan.mjs'
+import { describePlugin, preparePlugin, readInternalPlugin } from './plan.mjs'
 import { decideAuditMode, findBaseline } from './policy.mjs'
 import { FAILED_FILE } from './publish.mjs'
 import { SCANNER_VERSION } from './static/runStatic.mjs'
 
-export { listTrackedFiles, preparePlugin, readInternalPlugin }
+export { preparePlugin, readInternalPlugin }
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 
 const readOption = (args, name, fallback = null) =>
   args.includes(name) ? args[args.indexOf(name) + 1] : fallback
 
-const readGitCommit = (root, relPath) => {
-  const result = runTool('git', ['-C', root, 'log', '-n', '1', '--format=%H', '--', relPath], {
+/**
+ * The commit the latest Numen release was built from: the commit its tag names, which the
+ * attestation of its artifacts names too (`tools/plugin-registry/internal.mjs`). Null when Numen
+ * has no release.
+ *
+ * @returns {Promise<string | null>}
+ */
+const readReleaseCommit = async (github) => {
+  const latest = await github.getJson(`/repos/${INTERNAL_REPO}/releases/latest`)
+  if (latest.status === 404) return null
+  if (latest.status !== 200) {
+    throw new Error(`the latest release of ${INTERNAL_REPO} was answered with ${latest.status}`)
+  }
+  const tag = latest.body.tag_name
+  const commit = await resolveTagCommit(INTERNAL_REPO, tag, github)
+  if (!commit) throw new Error(`the release tag ${tag} names no commit`)
+  return commit
+}
+
+const PLUGIN_MANIFEST = /^plugins\/([^/]+)\/manifest\.json$/
+
+/** The folders under `plugins/` that hold a manifest.json in `commit`, by name. */
+const listCommitPlugins = (root, commit) =>
+  execTool('git', ['-C', root, 'ls-tree', '-r', '--name-only', commit, '--', 'plugins/'], {
     encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
   })
-  return result.status === 0 ? result.stdout.trim() : ''
+    .split('\n')
+    .map((path) => PLUGIN_MANIFEST.exec(path)?.[1])
+    .filter(Boolean)
+
+/**
+ * Whether the audit `record` of the plugin folder `folder` was filed under the version its commit
+ * gives the plugin; a record of another version did not read the code of the version it names.
+ */
+const isRecordOfVersion = (root, folder, record) => {
+  if (!record.commit) return false
+  try {
+    return readPluginVersion(root, folder, record.commit) === record.version
+  } catch {
+    // A commit this checkout does not have gives no version.
+    return false
+  }
 }
 
 const listChangedFilesBetween = (root, fromCommit, toCommit, relPath) => {
@@ -241,8 +286,9 @@ const readHistory = (catalogDir, pluginId) =>
   readPluginHistory(catalogDir ? join(catalogDir, pluginId, 'audit.json') : null, pluginId)
 
 /**
- * Plans the audit of every plugin folder under `<root>/plugins` and of the latest release of every
- * external plugin in `sources`: writes `<workDir>/prepared/<id>.json` for each plugin and
+ * Plans the audit of every plugin folder under `plugins/` at the commit the latest Numen release was
+ * built from, which the checkout `root` must hold with its full history, and of the latest release
+ * of every external plugin in `sources`: writes `<workDir>/prepared/<id>.json` for each plugin and
  * `<workDir>/requests/<id>.json` for each one the agent must review. A plugin that cannot be
  * planned is listed in `<workDir>/prepared/failed.json` and gets no record.
  *
@@ -277,24 +323,56 @@ export async function preparePlugins({
     console.error(`${label}: audit failed: ${error.stack ?? error.message}`)
   }
 
-  for (const folder of listPluginNames(join(root, 'plugins'))) {
+  let releaseCommit = null
+  try {
+    releaseCommit = await readReleaseCommit(github)
+  } catch (error) {
+    reportFailure(INTERNAL_REPO, error)
+  }
+  for (const folder of releaseCommit ? listCommitPlugins(root, releaseCommit) : []) {
     let label = folder
+    const work = mkdtempSync(join(tmpdir(), 'plugin-audit-internal-'))
     try {
-      const plugin = readInternalPlugin(root, folder)
+      const plugin = readInternalPlugin(root, folder, releaseCommit, join(work, 'source'))
       label = plugin.id
       if (onlyPlugin && plugin.id !== onlyPlugin) continue
       if (!PLUGIN_ID.test(plugin.id)) throw new Error(`plugin id ${plugin.id} is not a file name`)
 
-      const history = readHistory(catalogDir, plugin.id)
-      const commit = readGitCommit(root, plugin.path)
+      const published = readHistory(catalogDir, plugin.id)
+      const history = {
+        ...published,
+        records: published.records.filter((record) => isRecordOfVersion(root, folder, record)),
+      }
+      if (history.records.some((record) => record.version === plugin.version)) {
+        writePlan(plugin.id, {
+          decision: { mode: 'skip', reason: `version ${plugin.version} has an audit` },
+          prepared: {
+            pluginId: plugin.id,
+            history,
+            record: null,
+            isHistoryChanged: history.records.length !== published.records.length,
+          },
+          request: null,
+        })
+        continue
+      }
       const baselineCommit = findBaseline(history.records)?.commit ?? ''
-      const changedFiles = listChangedFilesBetween(root, baselineCommit, commit, plugin.path)
+      const changedFiles = listChangedFilesBetween(root, baselineCommit, releaseCommit, plugin.path)
       writePlan(
         plugin.id,
-        preparePlugin({ plugin, commit, changedFiles, history, promptVersion, model }),
+        preparePlugin({
+          plugin,
+          commit: releaseCommit,
+          changedFiles,
+          history,
+          promptVersion,
+          model,
+        }),
       )
     } catch (error) {
       reportFailure(label, error)
+    } finally {
+      rmSync(work, { recursive: true, force: true })
     }
   }
 

@@ -3,15 +3,15 @@ import { join } from 'node:path'
 import { toJson } from '@bufbuild/protobuf'
 import { ManifestSchema } from '../../libs/shared/protocol/src/numen/v1/manifest_pb.ts'
 import { MANIFEST_FILE, readManifestFile } from '../shared/manifests.mjs'
-import { runTool } from '../shared/tools.mjs'
+import { execTool } from '../shared/tools.mjs'
+import { readPluginVersion } from '../plugin-versions/version.mjs'
+import { listRevisionFiles, writeRevisionFiles } from '../plugin-registry/revision.mjs'
 import { readNetworkUse } from '../plugin-registry/network.mjs'
 import { readTextFile } from './files.mjs'
 import { buildAgentPrompt } from './llm/prompt.mjs'
 import { stripComments } from './llm/strip.mjs'
 import { decideAuditMode, findBaseline } from './policy.mjs'
 import { SCANNER_VERSION, runStatic } from './static/runStatic.mjs'
-
-const REGULAR_MODES = new Set(['100644', '100755'])
 
 /** The share of the bytes of the files `files` of `dir` that the files `changedFiles` hold. */
 const getChangedShare = (dir, files, changedFiles) => {
@@ -31,33 +31,8 @@ const readSourceFiles = (dir, files) =>
     .map((path) => ({ path, content: readTextFile(dir, path) }))
     .filter((file) => file.content !== null)
 
-/**
- * The files git tracks under the folder `path` of the checkout `root`, by path from `path`. A
- * link or a submodule there is an error: its target is not part of the audited source.
- *
- * @param {string} root - the repository root
- * @param {string} path - a folder of the repository, from the root
- * @returns {string[]}
- */
-export function listTrackedFiles(root, path) {
-  const result = runTool('git', ['-C', root, 'ls-files', '--stage', '-z', '--', path], {
-    encoding: 'utf8',
-  })
-  if (result.error) throw result.error
-  if (result.status !== 0) throw new Error(`git ls-files failed: ${result.stderr}`)
-  const prefix = `${path}/`
-  const files = new Set()
-  for (const entry of result.stdout.split('\0')) {
-    if (entry === '') continue
-    const tab = entry.indexOf('\t')
-    const [mode] = entry.slice(0, tab).split(' ')
-    const file = entry.slice(tab + 1)
-    if (!file.startsWith(prefix)) continue
-    if (!REGULAR_MODES.has(mode)) throw new Error(`${file} is not a regular file`)
-    files.add(file.slice(prefix.length))
-  }
-  return [...files].sort()
-}
+/** No limit: the audit reads all of an internal plugin, whatever its size. */
+const INTERNAL_LIMITS = { maxFiles: Infinity, maxBytes: Infinity, maxFileBytes: Infinity }
 
 export const describePlugin = (dir, path, json, files) => {
   const use = readNetworkUse(dir, json)
@@ -73,19 +48,34 @@ export const describePlugin = (dir, path, json, files) => {
 }
 
 /**
- * Reads the plugin of folder `folder` under `<root>/plugins` from the checkout: its id, version
- * and permissions from manifest.json, the files git tracks in the folder, and its network use read
- * the way the registry reads it.
+ * Reads the plugin of folder `folder` under `plugins/` as `commit` of the checkout `root` holds it:
+ * writes its files to `dir`, which must not exist yet, and takes its id and permissions from its
+ * manifest.json, its version from git (`tools/plugin-versions/version.mjs`) and its network use the
+ * way the registry reads it. A link or a submodule in the folder is an error: its target is not
+ * part of the audited source.
  *
  * @param {string} root - the repository root
  * @param {string} folder - the folder name under `plugins/`
+ * @param {string} commit - the commit the plugin is read at
+ * @param {string} dir - the folder its files are written to
  * @returns {{ id: string, version: string, path: string, dir: string, files: string[], permissions: string[], network: { isNetworked: boolean, hosts: string[] } }}
  */
-export function readInternalPlugin(root, folder) {
+export function readInternalPlugin(root, folder, commit, dir) {
   const path = `plugins/${folder}`
-  const dir = join(root, path)
+  const gitDir = execTool('git', ['-C', root, 'rev-parse', '--absolute-git-dir'], {
+    encoding: 'utf8',
+  }).trim()
+  const files = listRevisionFiles(gitDir, `${commit}:${path}`)
+  writeRevisionFiles(gitDir, files, dir, INTERNAL_LIMITS)
   const { manifest } = readManifestFile(join(dir, MANIFEST_FILE))
-  return describePlugin(dir, path, toJson(ManifestSchema, manifest), listTrackedFiles(root, path))
+  const json = toJson(ManifestSchema, manifest)
+  json.version = readPluginVersion(root, folder, commit)
+  return describePlugin(
+    dir,
+    path,
+    json,
+    files.map((file) => file.path),
+  )
 }
 
 /**
