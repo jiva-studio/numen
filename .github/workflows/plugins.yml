@@ -25,7 +25,7 @@ jobs:
     name: Plugins Lint
     if: inputs.plugin_dirs != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     env:
       PLUGIN_DIRS: ${{ inputs.plugin_dirs }}
     steps:
