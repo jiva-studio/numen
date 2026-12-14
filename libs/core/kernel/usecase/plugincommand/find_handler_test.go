@@ -76,3 +76,18 @@ func TestFindHandlerNamesThePluginsWhereSeveralHold(t *testing.T) {
 		t.Errorf("no handler over the file: %v, want ErrBadArguments", err)
 	}
 }
+
+func TestFindHandlerFindsTheHandlerOfTheFirstPluginAndNoneAmongNoHandlers(t *testing.T) {
+	commands := newReading()
+	handlers := commands.List.ListSharedHandlers("app:file.createText")
+
+	if got, err := plugincommand.FindHandler(t.Context(), commands.Run, getVault(), handlers, handlers[0].PluginID, "talks/a.mp3"); err != nil || got.PluginID != handlers[0].PluginID {
+		t.Errorf("FindHandler(%s) = (%+v, %v), want its handler", handlers[0].PluginID, got, err)
+	}
+	if _, err := plugincommand.FindHandler(t.Context(), commands.Run, getVault(), handlers[:1], "org.example.gone", "talks/a.mp3"); !errors.Is(err, plugin.ErrUnknownCommand) {
+		t.Errorf("a plugin among one handler of another: %v, want %v", err, plugin.ErrUnknownCommand)
+	}
+	if _, err := plugincommand.FindHandler(t.Context(), commands.Run, getVault(), nil, "", "talks/a.mp3"); !errors.Is(err, plugin.ErrUnknownCommand) {
+		t.Errorf("no handlers: %v, want %v", err, plugin.ErrUnknownCommand)
+	}
+}

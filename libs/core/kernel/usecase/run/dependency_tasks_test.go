@@ -66,6 +66,14 @@ func TestADownloadIsNamedByItsFileNameOrItsFirstAddress(t *testing.T) {
 			req:  manifest.DependencyRequirement{ID: "whisper", SourceURL: "https://example.com/models/ggml-base.bin", Metadata: map[string]string{"fileName": "Whisper base.bin"}},
 			want: "Whisper base.bin",
 		},
+		"an address list over the single address": {
+			req:  manifest.DependencyRequirement{ID: "whisper", SourceURL: "https://example.com/ggml-old.bin", SourceURLs: []string{"https://mirror.example.com/ggml-new.bin"}},
+			want: "ggml-new.bin",
+		},
+		"an address of no file": {
+			req:  manifest.DependencyRequirement{ID: "whisper", SourceURL: "https://example.com/"},
+			want: "whisper",
+		},
 		"several addresses": {
 			req:  manifest.DependencyRequirement{ID: "whisper", SourceURLs: []string{"https://mirror.example.com/ggml-small.bin", "https://example.com/ggml-other.bin"}},
 			want: "ggml-small.bin",
