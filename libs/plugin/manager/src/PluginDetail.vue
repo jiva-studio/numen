@@ -11,6 +11,7 @@ import { computed, ref, watch, type VNode } from 'vue'
 import { Button, Prose, Switch } from '@numen/ui'
 import PluginAudit from './PluginAudit.vue'
 import PluginContributions from './PluginContributions.vue'
+import { listContributionSections } from './contributions'
 import PluginData from './PluginData.vue'
 import type { PluginDetailProps } from './PluginDetail.types'
 import PluginHeader from './PluginHeader.vue'
@@ -60,7 +61,9 @@ const startItem = computed(() => getStartItem(props.health ?? []))
 const worstItem = computed(() => getWorstItem(props.health ?? []))
 const path = computed(() => [words.settings, props.plugin.name])
 const hasConnections = computed(() => hasConnectionSettings(props.plugin.info))
-const contributions = computed(() => props.plugin.info?.contributions ?? [])
+const contributionSections = computed(() =>
+  listContributionSections(props.plugin.info, props.plugin.slotPlaces ?? {}),
+)
 const readmeText = computed(() => getReadmeText(props.readme?.text ?? ''))
 const hasSettingsTab = computed(() => props.hasSettings || hasConnections.value)
 const tabs = computed(() =>
@@ -172,8 +175,8 @@ function onRunAction(key: string): void {
       </p>
 
       <PluginContributions
-        v-if="activeTab === 'contributions' && contributions.length > 0"
-        :contributions="contributions"
+        v-if="activeTab === 'contributions' && contributionSections.length > 0"
+        :sections="contributionSections"
         :is-apple="props.isApple ?? false"
       />
       <p v-else-if="activeTab === 'contributions'" class="plugin-detail__nothing">

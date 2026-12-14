@@ -147,6 +147,9 @@ const withShownSettings = (plugin: PluginInfo): PluginInfo => {
   }
 }
 
+/** The places of the slots the shipped plugins draw, as the window names them. */
+const SLOT_PLACES = new Map([['fileTree.context', 'File Tree Explorer › Row menu']])
+
 const createShippedInstallation = (
   getAudits: Installation['plugin']['getAudits'] = () => Promise.resolve(asValue([])),
   getReport?: Installation['plugin']['getReport'],
@@ -159,6 +162,7 @@ const createShippedInstallation = (
     catalog: ref(SHIPPED_CATALOG),
     getAudits,
     ...(getReport ? { getReport } : {}),
+    getSlotPlace: (slot) => SLOT_PLACES.get(slot) ?? '',
     getReadme: (pluginId) => Promise.resolve(SHIPPED_READMES[pluginId] ?? ''),
     getPluginData: () => Promise.resolve(42),
     items: ref(HEALTH),
@@ -277,6 +281,52 @@ export const SettingsInGroups: Story = {
     await expect(canvasElement.querySelector('.settings-card')).toBeNull()
     await expect(canvas.getByText('Pill background')).toBeVisible()
     await expect(canvas.getByText('Line curvature')).toBeVisible()
+  },
+}
+
+/* What a plugin contributes. ------------------------------------------------ */
+
+/**
+ * The Contributes tab of Numen Sync: each section its own titled group with the number of its rows,
+ * the permissions first with their meaning, then the settings with their descriptions, and the slots
+ * by their place with what is placed there.
+ */
+export const SettingsContributesOfAPlugin: Story = {
+  render: () => ({
+    components: { SettingsTab },
+    setup: () => ({
+      state: createSettingsState(createShippedInstallation(), {
+        initialPluginId: ref('md.numen.tools.sync'),
+      }),
+    }),
+    template: `
+      <div class="numen" style="block-size: 60rem; background: var(--numen-surface)">
+        <SettingsTab :state="state" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Contributes' }))
+    const panel = canvas.getByRole('tabpanel')
+
+    const headings = within(panel).getAllByRole('heading', { level: 3 })
+    await expect(headings.slice(0, 3).map((one) => one.textContent)).toStrictEqual([
+      'Permissions',
+      'Settings',
+      'Commands',
+    ])
+    const settings = headings[1]?.closest('section')
+    if (!settings) throw new Error('no group of settings')
+    await expect(within(settings).getByText('5')).toBeVisible()
+    await expect(within(settings).getByText('Sync server')).toBeVisible()
+
+    const slots = within(panel).getByRole('heading', { level: 3, name: 'Slots' }).closest('section')
+    if (!slots) throw new Error('no group of slots')
+    await expect(within(slots).getByText('Title bar')).toBeVisible()
+    await expect(within(slots).getByText('Sync status')).toBeVisible()
+    await expect(within(slots).getByText('File Tree Explorer › Row menu')).toBeVisible()
+    await expect(within(slots).getByText('Sync this vault, Stop syncing this vault')).toBeVisible()
   },
 }
 

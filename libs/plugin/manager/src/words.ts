@@ -1,4 +1,4 @@
-import type { PluginContributionKind } from './pluginInfo'
+import type { ContributionSectionKind } from './contributions'
 import type { PluginAuditSeverity, PluginAuditStatus } from './plugins'
 import type { PluginCheckStatus } from './report'
 import type { PluginState } from './state'
@@ -45,7 +45,8 @@ const PLUGIN_STATES: Readonly<Record<PluginState, string>> = {
   available: 'Not installed',
 }
 
-const CONTRIBUTION_KINDS: Readonly<Record<PluginContributionKind, string>> = {
+const CONTRIBUTION_KINDS: Readonly<Record<ContributionSectionKind, string>> = {
+  settings: 'Settings',
   commands: 'Commands',
   keybindings: 'Keybindings',
   tabKinds: 'Tab kinds',
@@ -72,6 +73,23 @@ const CONTRIBUTION_KINDS: Readonly<Record<PluginContributionKind, string>> = {
   searchFunctions: 'Search functions',
   tools: 'MCP tools',
 }
+
+// The places of a window its slots put their entries in, as the Contributions tab of the site names them.
+const SLOT_PLACES: Readonly<Record<string, string>> = {
+  titleBar: 'Title bar',
+  statusBar: 'Status bar',
+  'titleBar.commands': 'Title bar buttons',
+  'titleBar.status': 'Title bar',
+  'statusBar.left': 'Status bar, left',
+  'statusBar.right': 'Status bar, right',
+  'tabStrip.context': 'Tab menu',
+  'palette.searchResult': 'Search result in the palette',
+  'palette.note': 'Command palette',
+}
+
+/** The place of a window a slot of the window is, in words; any other slot is its id. */
+export const describeSlot = (slot: string): string =>
+  new Map<string, string>(Object.entries(SLOT_PLACES)).get(slot) ?? slot
 
 const AUDIT_STATUSES: Readonly<Record<PluginAuditStatus, string>> = {
   pass: 'Passed',

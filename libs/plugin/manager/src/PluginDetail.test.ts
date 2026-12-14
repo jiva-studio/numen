@@ -197,12 +197,18 @@ describe('PluginDetail', () => {
     expect(wrapper.get('[role="tabpanel"]').text()).toBe('Takes notes.')
   })
 
-  it('lists the sections of the manifest on Contributes with labels and shortcuts', async () => {
+  it('lists each section on Contributes as a titled group with its count, rows and shortcuts', async () => {
     const wrapper = mountDetail({ isApple: true })
     await openTab(wrapper, 'Contributes')
 
     const panel = wrapper.get('[role="tabpanel"]')
-    expect(panel.findAll('dt').map((one) => one.text())).toStrictEqual(['Commands', 'Permissions'])
+    expect(
+      panel.findAll('section').map((one) => [one.get('h3').text(), one.get('header').text()]),
+    ).toStrictEqual([
+      ['Permissions', 'Permissions1'],
+      ['Commands', 'Commands1'],
+    ])
+    expect(panel.find('dt').exists()).toBe(false)
     expect(panel.text()).toContain('notes.create')
     expect(panel.getComponent(KeyCap).props('keys')).toStrictEqual({
       icons: ['command', 'shift'],
@@ -235,6 +241,28 @@ describe('PluginDetail', () => {
     expect(text).toContain('Read your notes, files and tabs.')
     expect(text).toContain('Call llm.chat through your connections.')
     expect(text).toContain('Access the app does not describe.')
+  })
+
+  it('lists the settings the plugin declares with their descriptions', async () => {
+    const wrapper = mountDetail({
+      plugin: createManagedPlugin('sample.sync', 'Sync', {
+        settings: [
+          {
+            key: 'server',
+            type: 'string',
+            title: 'Server',
+            description: 'The address of the sync server.',
+            default: '',
+          },
+        ],
+      }),
+    })
+    await openTab(wrapper, 'Contributes')
+
+    const [settings] = wrapper.get('[role="tabpanel"]').findAll('section')
+    expect(settings?.get('h3').text()).toBe('Settings')
+    expect(settings?.get('li').text()).toContain('Server')
+    expect(settings?.get('li').text()).toContain('The address of the sync server.')
   })
 
   it('says the plugin contributes nothing where its manifest declares nothing', async () => {

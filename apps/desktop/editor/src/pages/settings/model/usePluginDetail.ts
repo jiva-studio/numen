@@ -135,3 +135,18 @@ export function usePluginDetail(deps: PluginDetailDeps) {
     deleteData,
   }
 }
+
+/** The place of each slot the plugin puts entries in, as the window names the slots other plugins draw. */
+export function useSlotPlaces(deps: Pick<PluginDetailDeps, 'getManager' | 'getPlugin'>) {
+  return computed<Readonly<Record<string, string>>>(() => {
+    const manager = deps.getManager()
+    const slots = (deps.getPlugin().contributions ?? [])
+      .filter((one) => one.kind === 'slots')
+      .flatMap((one) => one.items.map((item) => item.text))
+    return Object.fromEntries(
+      slots
+        .map((slot) => [slot, manager.getSlotPlace?.(slot) ?? ''] as const)
+        .filter(([, place]) => place !== ''),
+    )
+  })
+}

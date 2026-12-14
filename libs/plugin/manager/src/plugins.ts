@@ -80,6 +80,7 @@ export interface PluginListing {
  * the page that shows the plugin reads them. `isAuditUnavailable` marks audits that could not be read.
  * `report` is what the registry publishes about the plugin besides its security, which the page reads
  * too; null where it could not be read.
+ * `slotPlaces` names, by the slot, the place of a slot another plugin draws.
  */
 export interface ManagedPlugin {
   readonly id: string
@@ -97,6 +98,7 @@ export interface ManagedPlugin {
   readonly audits?: readonly PluginAudit[]
   readonly isAuditUnavailable?: boolean
   readonly report?: PluginReport | null
+  readonly slotPlaces?: Readonly<Record<string, string>>
 }
 
 /** Whether the host has the plugin on disk. */

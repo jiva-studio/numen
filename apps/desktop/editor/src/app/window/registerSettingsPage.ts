@@ -7,7 +7,7 @@ import type { WindowTabs } from '@/entities/tab'
 import { createSettingsPage } from '@/pages/settings'
 import type { createWindowSettings } from '@/features/settings-commands'
 import type { PluginHealthItem } from '@/entities/plugin'
-import type { createSlotGroups } from '@/features/plugin-host'
+import type { createSlotGroups, createSlotPointReader } from '@/features/plugin-host'
 import type { WindowFoundation } from './createWindowFoundation'
 
 /** What the settings page reads of the foundation. */
@@ -30,6 +30,7 @@ interface SettingsPagePlugins {
   readonly health: Readonly<Ref<readonly PluginHealthItem[]>>
   readonly commands: Pick<CommandsHost, 'getIds' | 'run'>
   readonly getSlotGroups?: ReturnType<typeof createSlotGroups>
+  readonly getSlotPoint?: ReturnType<typeof createSlotPointReader> | undefined
 }
 
 /** Makes the settings page, registers its kinds of tab, and opens it when it is asked for. */
@@ -59,6 +60,7 @@ export function registerSettingsPage(deps: SettingsPageDeps): void {
     plugins: {
       getSettingsViews: plugins.host.registered.getSettingsViews,
       ...(plugins.getSlotGroups ? { getSlotGroups: plugins.getSlotGroups } : {}),
+      getSlotPoint: plugins.getSlotPoint,
       health: { items: plugins.health, commands: plugins.commands },
     },
   })

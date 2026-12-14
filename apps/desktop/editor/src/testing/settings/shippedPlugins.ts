@@ -46,6 +46,8 @@ type Manifest = Entry & {
   }
 }
 
+type Contributes = NonNullable<Manifest['contributes']>
+
 type Field = JsonValue | undefined
 
 const createItem = (text: string, detail = '', keys = ''): PluginContributionItem => ({
@@ -92,6 +94,18 @@ const getList = (value: Field): readonly string[] => (Array.isArray(value) ? val
 const asEntry = (value: Field): Entry =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Entry) : {}
 
+const asList = (value: Field): readonly Entry[] => (Array.isArray(value) ? value.map(asEntry) : [])
+
+const getCommandTitle = (contributes: Contributes, command: string): string => {
+  if (!command) return ''
+  const declared = (contributes.commands ?? []).find((one) => getText(one.id) === command)
+  const handler = asList(contributes.handlers).find((one) => getText(one.command) === command)
+  return getText(declared?.title) || getText(handler?.title)
+}
+
+const getSlotEntryTitle = (contributes: Contributes, one: Entry): string =>
+  getText(one.title) || getCommandTitle(contributes, getText(one.command)) || getSlotTarget(one)
+
 type ToItem = (one: JsonValue) => PluginContributionItem
 
 const fromEntry =
@@ -101,8 +115,9 @@ const fromEntry =
 
 const fromText: ToItem = (one) => createItem(getText(one))
 
-/** The kinds of contributes, in the order a page lists them, each with how an entry becomes an item. */
-const CONTRIBUTION_KINDS: readonly (readonly [PluginContributionKind, ToItem])[] = [
+const getContributionKinds = (
+  contributes: Contributes,
+): readonly (readonly [PluginContributionKind, ToItem])[] => [
   ['tabKinds', fromEntry((one) => createTitledItem(one.title, one.kind))],
   [
     'readers',
@@ -113,7 +128,7 @@ const CONTRIBUTION_KINDS: readonly (readonly [PluginContributionKind, ToItem])[]
   ['textKinds', fromEntry((one) => createTitledItem(one.title, one.kind))],
   ['noteTypes', fromEntry((one) => createItem(getText(one.type)))],
   ['themes', fromEntry((one) => createTitledItem(one.name, one.id))],
-  ['slots', fromEntry((one) => createItem(getText(one.slot), getSlotTarget(one)))],
+  ['slots', fromEntry((one) => createItem(getText(one.slot), getSlotEntryTitle(contributes, one)))],
   ['listeners', fromEntry((one) => createItem(getText(one.name), getListenerPort(one)))],
   ['viewCapabilities', fromText],
   ['dropHandlers', fromEntry((one) => createItem(getList(one.types).join(', ')))],
@@ -142,7 +157,7 @@ const listContributions = (manifest: Manifest): readonly PluginContribution[] =>
   const sections: (readonly [PluginContributionKind, readonly PluginContributionItem[]])[] = [
     ['commands', listCommands(contributes)],
     ['keybindings', listForeignKeybindings(contributes)],
-    ...CONTRIBUTION_KINDS.map(
+    ...getContributionKinds(contributes).map(
       ([kind, toItem]) => [kind, listItems(contributes, kind, toItem)] as const,
     ),
     ...MANIFEST_KINDS.map(([kind, toItem]) => [kind, listItems(manifest, kind, toItem)] as const),
