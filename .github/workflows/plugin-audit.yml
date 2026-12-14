@@ -49,7 +49,7 @@ jobs:
 
       - uses: ./.github/actions/install-lock-packages
         with:
-          packages: '@bufbuild/protobuf typescript'
+          packages: '@bufbuild/protobuf @lezer/common @lezer/highlight @lezer/markdown @lucide/vue typescript'
 
       # The published files are public; an absent one is a plugin never audited.
       - name: Read the published audit histories
