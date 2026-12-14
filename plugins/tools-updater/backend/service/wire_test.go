@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/plugins/tools-updater/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-updater/backend/domain/release"
+	"github.com/jiva-studio/numen/plugins/tools-updater/backend/internal/adapter/environment"
 	"github.com/jiva-studio/numen/plugins/tools-updater/backend/usecase/updates"
 )
 
@@ -225,10 +226,10 @@ func TestACopyRunningFromAnAppImageIsOfferedItsAppImage(t *testing.T) {
 		release.File{Name: "numen-linux-" + runtime.GOARCH + ".AppImage", Platform: "linux", Arch: runtime.GOARCH, Kind: "appimage", URL: "https://dl.numen.md/numen.AppImage", Size: 10, SHA256: "image"},
 	)
 	t.Setenv(hostcall.StoreEnv, "")
-	t.Setenv(appImageEnv, "/home/reader/Applications/numen.AppImage")
+	t.Setenv("APPIMAGE", "/home/reader/Applications/numen.AppImage")
 	vars := map[string]string{"NUMEN_PLUGIN_TOKEN": "plugin-token"}
 	handler, err := servertest.NewHandler(vars, func(s *server.Server) error {
-		return mount(s, &fakeFetcher{manifest: manifest}, nil, getInstallation())
+		return mount(s, &fakeFetcher{manifest: manifest}, nil, environment.GetInstallation())
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -247,14 +248,5 @@ func TestACopyRunningFromAnAppImageIsOfferedItsAppImage(t *testing.T) {
 	}
 	if status != http.StatusOK || got.Update == nil || got.Update.DownloadURL != "https://dl.numen.md/numen.AppImage" {
 		t.Errorf("Check = %d %s, want the AppImage", status, body)
-	}
-}
-
-func TestACopyOutsideAnAppImageIsNoAppImageInstallation(t *testing.T) {
-	t.Setenv(hostcall.StoreEnv, "")
-	t.Setenv(appImageEnv, "")
-
-	if got := getInstallation(); got.IsAppImage || got.Store != "" || got.Arch != runtime.GOARCH {
-		t.Errorf("installation = %+v, want no AppImage on %s", got, runtime.GOARCH)
 	}
 }
