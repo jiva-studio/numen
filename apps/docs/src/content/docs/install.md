@@ -62,7 +62,7 @@ A snap can access your home folder and, once you allow it, a disk you plug in:
 sudo snap connect numen-md:removable-media
 ```
 
-Numen keeps keys and sign-ins, such as your Numen Sync identity, in the system keyring. Allow the snap to reach it:
+Numen keeps keys and sign-ins, such as your Numen Sync identity, in the system keyring once the snap may reach it; until then it keeps them in a file next to its settings:
 
 ```sh
 sudo snap connect numen-md:password-manager-service
