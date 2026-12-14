@@ -60,6 +60,8 @@ func TestCheck(t *testing.T) {
 		{"a bubble under another name", goTest("\t\"testing\"\n\tbubble \"testing/synctest\"\n\t\"time\"", "\tbubble.Run(func() { time.Sleep(time.Hour) })"), []int{}},
 		{"a test function made outside the bubble", goTest(bubbleImports, "\tsynctest.Test(t, func() func(*testing.T) {\n"+
 			"\t\ttime.Sleep(time.Second)\n\t\treturn nil\n\t}())"), []int{11}},
+		{"a test function made inside the bubble", goTest(bubbleImports, "\tsynctest.Test(t, func(t *testing.T) {\n"+
+			"\t\tsynctest.Test(t, func() func(*testing.T) {\n\t\t\ttime.Sleep(time.Second)\n\t\t\treturn nil\n\t\t}())\n\t})"), []int{}},
 		{"a function value given to a bubble", goTest(bubbleImports, "\twait := func(t *testing.T) { time.Sleep(time.Hour) }\n\tsynctest.Test(t, wait)"), []int{10}},
 		{"synctest of another package", goTest("\t\"testing\"\n\t\"time\"\n\t\"example.com/shop/testsupport/synctest\"",
 			"\tsynctest.Test(t, func(t *testing.T) {\n\t\ttime.Sleep(time.Hour)\n\t})"), []int{11}},
@@ -139,15 +141,16 @@ func runMain(t *testing.T, test string, paths ...string) (stdout, stderr string,
 	return out.String(), errs.String(), 0
 }
 
-func TestMainReportsEachTimedWait(t *testing.T) {
+func TestMainReportsATimedWait(t *testing.T) {
 	if os.Getenv("NO_SLEEP_RUN_MAIN") == "1" {
 		main()
 		return
 	}
-	first := writeTest(t, goTest(timeImports, "\ttime.Sleep(time.Second)"))
-	second := writeTest(t, goTest(timeImports, "\tt.Log(\"paid\")\n\t<-time.After(time.Second)"))
-	stdout, stderr, code := runMain(t, "TestMainReportsEachTimedWait", first, second)
-	want := first + ":9: " + message + "\n" + second + ":10: " + message + "\n"
+	clean := writeTest(t, goTest(timeImports, "\tt.Log(time.Second)"))
+	sleeping := writeTest(t, goTest(timeImports, "\tt.Log(\"paid\")\n\t<-time.After(time.Second)"))
+	notTest := filepath.Join(filepath.Dir(sleeping), "basket.go")
+	stdout, stderr, code := runMain(t, "TestMainReportsATimedWait", notTest, clean, sleeping)
+	want := sleeping + ":10: " + message + "\n"
 	if code != 1 || stdout != want {
 		t.Fatalf("exit %d, stdout %q (stderr %q), want exit 1, stdout %q", code, stdout, stderr, want)
 	}
@@ -159,9 +162,14 @@ func TestMainFailsOnAMissingTest(t *testing.T) {
 		return
 	}
 	missing := filepath.Join(t.TempDir(), "basket_test.go")
+	_, readErr := os.ReadFile(missing)
+	if readErr == nil {
+		t.Fatalf("%s exists", missing)
+	}
 	stdout, stderr, code := runMain(t, "TestMainFailsOnAMissingTest", missing)
-	if code != 2 || stdout != "" || !strings.HasPrefix(stderr, missing+": ") {
-		t.Fatalf("exit %d, stdout %q, stderr %q, want exit 2 and the error of %s", code, stdout, stderr, missing)
+	want := missing + ": " + readErr.Error() + "\n"
+	if code != 2 || stdout != "" || stderr != want {
+		t.Fatalf("exit %d, stdout %q, stderr %q, want exit 2, stderr %q", code, stdout, stderr, want)
 	}
 }
 
@@ -175,5 +183,25 @@ func TestMainFailsOnATestThatDoesNotParse(t *testing.T) {
 	stdout, stderr, code := runMain(t, "TestMainFailsOnATestThatDoesNotParse", broken, sleeping)
 	if code != 2 || stdout != "" || !strings.HasPrefix(stderr, broken+": ") {
 		t.Fatalf("exit %d, stdout %q, stderr %q, want exit 2 and the error of %s", code, stdout, stderr, broken)
+	}
+}
+
+func TestMainFailsWhenTheReportCannotBeWritten(t *testing.T) {
+	if os.Getenv("NO_SLEEP_RUN_MAIN") == "1" {
+		closed, err := os.CreateTemp(t.TempDir(), "report")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := closed.Close(); err != nil {
+			t.Fatal(err)
+		}
+		os.Stdout = closed
+		main()
+		return
+	}
+	clean := writeTest(t, goTest(timeImports, "\tt.Log(time.Second)"))
+	_, stderr, code := runMain(t, "TestMainFailsWhenTheReportCannotBeWritten", clean)
+	if code != 2 {
+		t.Fatalf("exit %d (stderr %q), want exit 2", code, stderr)
 	}
 }
