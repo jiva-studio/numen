@@ -38,7 +38,7 @@ func windowsApp(build int64) App {
 
 func TestACheckBeforeConfigureIsNotConfigured(t *testing.T) {
 	fetcher := &fakeFetcher{manifest: newManifest()}
-	c := NewChecker(fetcher)
+	c := NewChecker(fetcher, "")
 
 	_, err := c.Check(t.Context(), windowsApp(900))
 
@@ -52,7 +52,7 @@ func TestACheckBeforeConfigureIsNotConfigured(t *testing.T) {
 
 func TestACheckOfANewerBuildReportsTheUpdate(t *testing.T) {
 	fetcher := &fakeFetcher{manifest: newManifest()}
-	c := NewChecker(fetcher)
+	c := NewChecker(fetcher, "")
 	c.Configure(map[string]string{})
 
 	status, err := c.Check(t.Context(), windowsApp(900))
@@ -80,7 +80,7 @@ func TestACheckOfANewerBuildReportsTheUpdate(t *testing.T) {
 }
 
 func TestACheckOfTheCurrentBuildReportsNoUpdate(t *testing.T) {
-	c := NewChecker(&fakeFetcher{manifest: newManifest()})
+	c := NewChecker(&fakeFetcher{manifest: newManifest()}, "")
 	c.Configure(map[string]string{})
 
 	status, err := c.Check(t.Context(), windowsApp(950))
@@ -91,7 +91,7 @@ func TestACheckOfTheCurrentBuildReportsNoUpdate(t *testing.T) {
 }
 
 func TestAnOfflineCheckIsNoFailure(t *testing.T) {
-	c := NewChecker(&fakeFetcher{err: errOffline})
+	c := NewChecker(&fakeFetcher{err: errOffline}, "")
 	c.Configure(map[string]string{})
 
 	status, err := c.Check(t.Context(), windowsApp(900))
@@ -102,7 +102,7 @@ func TestAnOfflineCheckIsNoFailure(t *testing.T) {
 }
 
 func TestACheckOfAnUnknownBuildIsRefused(t *testing.T) {
-	c := NewChecker(&fakeFetcher{manifest: newManifest()})
+	c := NewChecker(&fakeFetcher{manifest: newManifest()}, "")
 	c.Configure(map[string]string{})
 	cases := map[string]struct {
 		app  App
@@ -137,7 +137,7 @@ func TestPlatformErrorFormatsMessage(t *testing.T) {
 func isUnknownVersion(err error) bool { return errors.Is(err, ErrUnknownVersion) }
 
 func TestTheStatusIsTheResultOfTheLastCheck(t *testing.T) {
-	c := NewChecker(&fakeFetcher{manifest: newManifest()})
+	c := NewChecker(&fakeFetcher{manifest: newManifest()}, "")
 	c.Configure(map[string]string{})
 	if before := c.GetStatus(); before.State != StateUnchecked {
 		t.Fatalf("status before a check = %+v", before)
@@ -153,7 +153,7 @@ func TestTheStatusIsTheResultOfTheLastCheck(t *testing.T) {
 }
 
 func TestAChangeOfTheEndpointDiscardsTheLastResult(t *testing.T) {
-	c := NewChecker(&fakeFetcher{manifest: newManifest()})
+	c := NewChecker(&fakeFetcher{manifest: newManifest()}, "")
 	c.Configure(map[string]string{"channel": "stable"})
 	if _, err := c.Check(t.Context(), windowsApp(900)); err != nil {
 		t.Fatal(err)
@@ -172,7 +172,7 @@ func TestAChangeOfTheEndpointDiscardsTheLastResult(t *testing.T) {
 
 func TestTheCustomChannelWithoutAnAddressAsksNoFeedAndIsUnreachable(t *testing.T) {
 	fetcher := &fakeFetcher{manifest: newManifest()}
-	c := NewChecker(fetcher)
+	c := NewChecker(fetcher, "")
 	c.Configure(map[string]string{"channel": "custom", "endpoint": " "})
 
 	status, err := c.Check(t.Context(), windowsApp(900))
@@ -196,7 +196,7 @@ func TestACheckWithNoChannelAsksTheFeedOfTheRunningBuild(t *testing.T) {
 	}
 	for _, c := range cases {
 		fetcher := &fakeFetcher{manifest: newManifest()}
-		checker := NewChecker(fetcher)
+		checker := NewChecker(fetcher, "")
 		checker.Configure(map[string]string{})
 
 		if _, err := checker.Check(t.Context(), App{Version: c.version, Build: 900, Platform: "windows"}); err != nil {
@@ -205,5 +205,20 @@ func TestACheckWithNoChannelAsksTheFeedOfTheRunningBuild(t *testing.T) {
 		if len(fetcher.requested) != 1 || fetcher.requested[0] != c.want {
 			t.Errorf("%s: requested %v, want %s", c.name, fetcher.requested, c.want)
 		}
+	}
+}
+
+func TestACheckOfAStoreInstallRequestsNothingAndReportsNoUpdate(t *testing.T) {
+	fetcher := &fakeFetcher{manifest: newManifest()}
+	c := NewChecker(fetcher, "microsoft-store")
+	c.Configure(map[string]string{})
+
+	status, err := c.Check(t.Context(), windowsApp(900))
+
+	if err != nil || status.State != StateManaged || status.Update != nil {
+		t.Errorf("Check = %+v, %v; want the managed state without an update", status, err)
+	}
+	if len(fetcher.requested) != 0 {
+		t.Errorf("a store install requested %v", fetcher.requested)
 	}
 }

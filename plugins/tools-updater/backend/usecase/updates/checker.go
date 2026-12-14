@@ -31,6 +31,7 @@ const (
 	StateCurrent     State = "current"
 	StateAvailable   State = "available"
 	StateUnreachable State = "unreachable"
+	StateManaged     State = "managed"
 )
 
 // App is the running build.
@@ -51,9 +52,11 @@ type Fetcher interface {
 	Fetch(ctx context.Context, endpoint string) (release.Manifest, error)
 }
 
-// Checker holds the endpoint the host configured and the result of the last check.
+// Checker holds the endpoint the host configured and the result of the last check. A store install is
+// updated by its store, so its checks request nothing.
 type Checker struct {
-	fetcher Fetcher
+	fetcher        Fetcher
+	isStoreInstall bool
 
 	mu           sync.Mutex
 	isConfigured bool
@@ -61,10 +64,11 @@ type Checker struct {
 	status       Status
 }
 
-// NewChecker returns a Checker that requests manifests with fetcher.
-func NewChecker(fetcher Fetcher) *Checker {
+// NewChecker returns a Checker that requests manifests with fetcher, for an application installed from
+// store, or from no store when store is empty.
+func NewChecker(fetcher Fetcher, store string) *Checker {
 	return &Checker{
-		fetcher: fetcher, mu: sync.Mutex{}, isConfigured: false, selection: selection{channel: "", endpoint: ""},
+		fetcher: fetcher, isStoreInstall: store != "", mu: sync.Mutex{}, isConfigured: false, selection: selection{channel: "", endpoint: ""},
 		status: Status{State: StateUnchecked, Update: nil},
 	}
 }
@@ -93,6 +97,9 @@ func (c *Checker) GetStatus() Status {
 // Check requests the manifest of the configured endpoint and compares it with the running build. An
 // endpoint that does not answer with a manifest, or an empty one, leaves the state unreachable.
 func (c *Checker) Check(ctx context.Context, app App) (Status, error) {
+	if c.isStoreInstall {
+		return Status{State: StateManaged, Update: nil}, nil
+	}
 	chosen, ok := c.getConfiguredSelection()
 	if !ok {
 		return Status{}, ErrNotConfigured

@@ -152,11 +152,13 @@ type LaunchEnvironment struct {
 	RuntimeVars []string
 	StorageVars []string
 	RunMode     string
+	Store       string
 }
 
 // GetPluginVars is the environment variables the host sets for a plugin
 // process. The host port is set only when the host endpoint is serving, the run mode only when the host
-// runs in one, and the runtime variables only for a plugin that declares a runtime.
+// runs in one, the store only when the application was installed from one, and the runtime variables only
+// for a plugin that declares a runtime.
 func GetPluginVars(pluginID string, launch LaunchEnvironment) []string {
 	vars := []string{
 		"NUMEN_VAULT_PATH=" + launch.VaultPath,
@@ -171,6 +173,9 @@ func GetPluginVars(pluginID string, launch LaunchEnvironment) []string {
 	}
 	if launch.RunMode != "" {
 		vars = append(vars, "NUMEN_RUN_MODE="+launch.RunMode)
+	}
+	if launch.Store != "" {
+		vars = append(vars, "NUMEN_STORE="+launch.Store)
 	}
 	vars = append(vars, launch.StorageVars...)
 	return append(vars, launch.RuntimeVars...)

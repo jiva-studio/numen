@@ -2,6 +2,7 @@ package container
 
 import (
 	searchquerydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
+	machineadapter "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/machine"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/storage"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
@@ -61,6 +62,7 @@ func NewPluginRoles(clock PluginClock, target string, dirs ...string) (*PluginMa
 	readers := plugin.NewContentTypeLookup()
 	endpoint, dependencies := &supervision.Slot[supervision.HostEndpoint]{}, &supervision.Slot[supervision.Dependencies]{}
 	services := supervision.NewServices(mode, endpoint.Get, dependencies.Get)
+	services.SetStore(machineadapter.GetStore())
 	sups := supervision.NewSupervisors(errs.Report, services.ClearPlugin)
 	health := plugin.NewHealthList()
 	var sink pluginport.HealthSink = health

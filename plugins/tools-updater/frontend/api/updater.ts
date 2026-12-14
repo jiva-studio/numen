@@ -9,7 +9,7 @@ import type { Platform } from '../types'
 export const SERVICE = 'md.numen.tools.updater'
 
 /** What the last check found. */
-type State = 'unchecked' | 'current' | 'available' | 'unreachable'
+type State = 'unchecked' | 'current' | 'available' | 'unreachable' | 'managed'
 
 /** The running build, as the backend compares it with the newest one. */
 export interface App {

@@ -69,7 +69,7 @@ func post(t *testing.T, web *httptest.Server, path, body string) (int, []byte) {
 func TestTheHostConfiguresThePluginThatThenAnswersTheAPI(t *testing.T) {
 	fetcher := &fakeFetcher{manifest: newManifest()}
 	handler, err := servertest.NewHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": "plugin-token"}, func(s *server.Server) error {
-		return mount(s, fetcher, nil)
+		return mount(s, fetcher, nil, "")
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -120,7 +120,7 @@ func TestTheHostConfiguresThePluginThatThenAnswersTheAPI(t *testing.T) {
 
 func TestACheckOfAnUnknownBuildIsAnInvalidArgument(t *testing.T) {
 	handler, err := servertest.NewHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": "plugin-token"}, func(s *server.Server) error {
-		return mount(s, &fakeFetcher{manifest: newManifest()}, nil)
+		return mount(s, &fakeFetcher{manifest: newManifest()}, nil, "")
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -146,7 +146,7 @@ func TestACheckOfAnUnknownBuildIsAnInvalidArgument(t *testing.T) {
 func TestACheckReleasesTheProcessOnceItIsAnswered(t *testing.T) {
 	host := processtest.NewHost(t)
 	handler, err := servertest.NewHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": "plugin-token"}, func(s *server.Server) error {
-		return mount(s, &fakeFetcher{manifest: newManifest()}, host.NewClient(t))
+		return mount(s, &fakeFetcher{manifest: newManifest()}, host.NewClient(t), "")
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -184,5 +184,34 @@ func TestLinkedUpdaterReleasesThroughItsRegisteredHost(t *testing.T) {
 	}
 	if got := host.CountReleases(); got != 1 {
 		t.Errorf("registered host received %d releases, want 1", got)
+	}
+}
+
+func TestAStoreInstallReceivesNoUpdate(t *testing.T) {
+	fetcher := &fakeFetcher{manifest: newManifest()}
+	vars := map[string]string{"NUMEN_PLUGIN_TOKEN": "plugin-token"}
+	handler, err := servertest.NewHandler(vars, func(s *server.Server) error {
+		return mount(s, fetcher, nil, "snap")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	web := httptest.NewServer(handler)
+	defer web.Close()
+	if status, body := post(t, web, configurePath, `{"values":{}}`); status != http.StatusOK {
+		t.Fatalf("Configure = %d %s", status, body)
+	}
+
+	status, body := post(t, web, "/"+api.Service+"/"+api.MethodCheck, `{"app":{"version":"2026.9.0","build":900,"platform":"linux"}}`)
+
+	var got api.Status
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatal(err)
+	}
+	if status != http.StatusOK || got.State != api.StateManaged || got.Update != nil {
+		t.Errorf("Check = %d %s, want the managed state", status, body)
+	}
+	if len(fetcher.requested) != 0 {
+		t.Errorf("a store install requested %v", fetcher.requested)
 	}
 }

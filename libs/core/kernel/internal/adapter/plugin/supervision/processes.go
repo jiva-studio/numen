@@ -64,6 +64,7 @@ type processTable interface {
 type launchServices interface {
 	GetDependencies() Dependencies
 	GetRunMode() string
+	GetStore() string
 	OpenHostEndpoint(ctx context.Context) (int, error)
 }
 

@@ -24,6 +24,8 @@ const (
 	// StateUnreachable means the endpoint did not answer with a manifest. It is not an error of the
 	// call: a machine without a network is in this state.
 	StateUnreachable State = "unreachable"
+	// StateManaged means the application was installed from a store, which updates it; no check runs.
+	StateManaged State = "managed"
 )
 
 // Platform is the operating system of a build.

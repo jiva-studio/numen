@@ -11,7 +11,7 @@ import (
 func listHostEnvNames() []string {
 	return []string{
 		hostcall.HostPortEnv, hostcall.PluginTokenEnv, hostcall.PluginPortEnv, hostcall.PluginIDEnv, hostcall.VaultPathEnv,
-		hostcall.RunModeEnv,
+		hostcall.RunModeEnv, hostcall.StoreEnv,
 	}
 }
 
@@ -34,5 +34,16 @@ func TestTheChildEnvironmentLacksTheHostVariables(t *testing.T) {
 		if !slices.Contains(env, want) {
 			t.Errorf("the child environment lacks %q", want)
 		}
+	}
+}
+
+func TestGetStoreReadsTheLaunchEnvironment(t *testing.T) {
+	t.Setenv(hostcall.StoreEnv, "snap")
+	if got := hostcall.GetStore(); got != "snap" {
+		t.Errorf("GetStore = %q, want snap", got)
+	}
+	t.Setenv(hostcall.StoreEnv, "")
+	if got := hostcall.GetStore(); got != "" {
+		t.Errorf("GetStore = %q, want empty", got)
 	}
 }
