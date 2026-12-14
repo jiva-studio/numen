@@ -3,7 +3,9 @@ package logs_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -213,5 +215,110 @@ func TestRecordWriteWithNilStoreReturnsFalse(t *testing.T) {
 	})
 	if err != nil || written {
 		t.Fatalf("Write() = (%v, %v), want (false, nil)", written, err)
+	}
+}
+
+func TestRecordWriteDropsAnEntryBelowTheLevel(t *testing.T) {
+	store := &memStore{}
+	record := usecaselogs.NewRecord(&memEntries{}, store, func() domainlogs.Level { return domainlogs.LevelWarning }, stubClock{})
+
+	written, err := record.Write(domainlogs.Entry{Level: domainlogs.LevelInfo, Message: "vault opened"})
+
+	if err != nil || written || len(store.written) != 0 {
+		t.Fatalf("Write() = (%v, %v), stored %+v, want (false, nil) and nothing stored", written, err, store.written)
+	}
+}
+
+func TestRecordRejectsAnEntryWithoutAMessage(t *testing.T) {
+	store := &memStore{}
+	record := usecaselogs.NewRecord(&memEntries{}, store, func() domainlogs.Level { return domainlogs.LevelInfo }, stubClock{})
+	entry := domainlogs.Entry{Level: domainlogs.LevelError, Message: "  "}
+
+	if written, err := record.Write(entry); !errors.Is(err, domainlogs.ErrEmptyMessage) || written {
+		t.Errorf("Write() = (%v, %v), want (false, %v)", written, err, domainlogs.ErrEmptyMessage)
+	}
+	if err := record.Execute(entry); !errors.Is(err, domainlogs.ErrEmptyMessage) {
+		t.Errorf("Execute() = %v, want %v", err, domainlogs.ErrEmptyMessage)
+	}
+	if len(store.written) != 0 {
+		t.Errorf("stored %+v, want nothing", store.written)
+	}
+}
+
+// dayHistory is a log file of one day, oldest entry first.
+type dayHistory struct{ entries []domainlogs.Entry }
+
+func (h dayHistory) ReadRecent(_ time.Time, limit int) ([]domainlogs.Entry, error) {
+	return h.entries[max(0, len(h.entries)-limit):], nil
+}
+
+func TestWatchStartsWithTheLastThousandEntriesOfToday(t *testing.T) {
+	history := dayHistory{}
+	for i := range 1500 {
+		history.entries = append(history.entries, domainlogs.Entry{Level: domainlogs.LevelInfo, Message: fmt.Sprintf("note %d indexed", i)})
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	initial := <-usecaselogs.NewWatch(&memEntries{}, history, stubClock{}).Execute(ctx)
+
+	if len(initial) != usecaselogs.MaxBufferedEntries || usecaselogs.MaxBufferedEntries != 1000 || initial[0].Message != "note 500 indexed" {
+		t.Fatalf("initial stream holds %d entries starting at %+v, want the last 1000 from note 500", len(initial), initial[0])
+	}
+}
+
+// unreadableHistory is a log file that cannot be read.
+type unreadableHistory struct{}
+
+func (unreadableHistory) ReadRecent(time.Time, int) ([]domainlogs.Entry, error) {
+	return []domainlogs.Entry{{Level: domainlogs.LevelInfo, Message: "half a line"}}, errors.New("the log file is locked")
+}
+
+func TestWatchStartsEmptyWhenTodaysLogCannotBeRead(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	if initial := <-usecaselogs.NewWatch(&memEntries{}, unreadableHistory{}, stubClock{}).Execute(ctx); len(initial) != 0 {
+		t.Fatalf("initial stream = %+v, want none", initial)
+	}
+}
+
+// crashRecords is the crash file of an earlier run.
+type crashRecords struct {
+	crash    domainlogs.Crash
+	clearErr error
+}
+
+func (c *crashRecords) ReadCrash() (domainlogs.Crash, bool, error) {
+	return c.crash, true, nil
+}
+
+func (c *crashRecords) ClearCrash() error {
+	return c.clearErr
+}
+
+func TestReportCrashKeepsTheHeadOfALongCrashText(t *testing.T) {
+	store := &memStore{}
+	record := usecaselogs.NewRecord(&memEntries{}, store, func() domainlogs.Level { return domainlogs.LevelInfo }, stubClock{})
+	head := strings.Repeat("goroutine 1 [running]\n", domainlogs.MaxCrashTextBytes/22+1)[:domainlogs.MaxCrashTextBytes]
+	crashes := &crashRecords{crash: domainlogs.Crash{Text: head + "tail of the trace"}}
+
+	if err := usecaselogs.NewReportCrash(crashes, record).Execute(); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(store.written) != 1 || store.written[0].Message != strings.TrimSpace(usecaselogs.CrashMessage+"\n\n"+head) {
+		t.Fatalf("stored %d entries, want one with the crash message and the first %d bytes of the trace", len(store.written), domainlogs.MaxCrashTextBytes)
+	}
+}
+
+func TestReportCrashReturnsTheErrorOfACrashFileThatCannotBeCleared(t *testing.T) {
+	locked := errors.New("the crash file is locked")
+	record := usecaselogs.NewRecord(&memEntries{}, &memStore{}, func() domainlogs.Level { return domainlogs.LevelInfo }, stubClock{})
+
+	err := usecaselogs.NewReportCrash(&crashRecords{crash: domainlogs.Crash{Text: "panic: boom"}, clearErr: locked}, record).Execute()
+
+	if !errors.Is(err, locked) {
+		t.Fatalf("Execute() = %v, want %v", err, locked)
 	}
 }
