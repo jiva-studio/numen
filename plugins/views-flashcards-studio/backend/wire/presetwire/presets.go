@@ -178,7 +178,6 @@ func ConvertCurveToWire(c flashcards.Curve) *api.Curve {
 
 // ConvertBudgetsToWire are the budgets that closed a day, as the schema names them.
 func ConvertBudgetsToWire(names projection.BudgetNames) []api.BudgetName {
-	// gomutants:disable-next-line INTEGER_INCREMENT reason="Slice capacity hint does not affect observable behavior."
 	out := make([]api.BudgetName, 0, len(names))
 	for _, one := range names {
 		out = append(out, ConvertBudgetToWire(convertClosedToReview(one)))
@@ -190,7 +189,6 @@ func ConvertBudgetsToWire(names projection.BudgetNames) []api.BudgetName {
 // is named here, so a budget added to the core is a case added beside them.
 func ConvertBudgetToWire(name review.BudgetName) api.BudgetName {
 	switch name {
-	// gomutants:disable-next-line BRANCH_CASE,RETURN_ZERO reason="ClosedNothing falls through to the same BudgetNameUnspecified zero value."
 	case review.ClosedNothing:
 		return api.BudgetNameUnspecified
 	case review.ClosedMinutes:
@@ -238,7 +236,6 @@ func ConvertGoalFromWire(g api.Goal) review.Goal {
 		return review.GoalRetention
 	case api.GoalByDate:
 		return review.GoalDate
-	// gomutants:disable-next-line BRANCH_CASE reason="GoalUnspecified and default both return the empty domain goal."
 	case api.GoalUnspecified:
 		return ""
 	default:
@@ -266,7 +263,6 @@ func ConvertRuleFromWire(r api.Rule) review.LearnedRule {
 		return review.RuleInterval
 	case api.RuleRetention:
 		return review.RuleRetention
-	// gomutants:disable-next-line BRANCH_CASE reason="RuleUnspecified and default both return the empty domain rule."
 	case api.RuleUnspecified:
 		return ""
 	default:
@@ -295,7 +291,6 @@ func ConvertBudgetUnitFromWire(u api.BudgetUnit) review.BudgetUnit {
 		return review.BudgetUnitCards
 	case api.BudgetUnitShows:
 		return review.BudgetUnitShows
-	// gomutants:disable-next-line BRANCH_CASE reason="BudgetUnitUnspecified and default both return the empty domain budget unit."
 	case api.BudgetUnitUnspecified:
 		return ""
 	default:
