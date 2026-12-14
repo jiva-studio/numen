@@ -62,22 +62,16 @@ jobs:
           path: tests/acceptance/desktop/acceptance-report/
           retention-days: 7
 
+  # The site is packed in a job of its own and deployed in the next: deploy-pages lists the artifacts of the
+  # run, and a listing made a second after the upload in the same job can miss the artifact.
   pages:
-    name: Publish to Pages
+    name: Pack for Pages
     needs: [report]
-    concurrency:
-      group: pages
-      cancel-in-progress: false
     if: ${{ !cancelled() && needs.report.result == 'success' && needs.report.outputs.available == 'true' && inputs.publish && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       actions: write
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -107,5 +101,21 @@ jobs:
         with:
           path: site
 
+  deploy:
+    name: Publish to Pages
+    needs: [pages]
+    if: ${{ !cancelled() && needs.pages.result == 'success' }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
