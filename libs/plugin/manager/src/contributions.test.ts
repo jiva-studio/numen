@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { listContributionSections } from './contributions'
 import type { PluginSettingInfo } from './pluginInfo'
 import { createMockPluginInfo } from './testing/listing'
+import { createMockReport } from './testing/report'
 
 const setting = (key: string, title: string, description: string): PluginSettingInfo => ({
   key,
@@ -88,5 +89,74 @@ describe('listContributionSections', () => {
       [],
     )
     expect(listContributionSections(undefined)).toStrictEqual([])
+  })
+})
+
+describe('the downloads and the release artifacts of the Contributes tab', () => {
+  it('come last, a download with its size on each platform and an artifact with its size, hash and link', () => {
+    const info = createMockPluginInfo('sample.sync', 'Sync', {
+      contributions: [
+        { kind: 'permissions', items: [{ text: 'vault:read', detail: '', keys: '' }] },
+      ],
+    })
+    const report = createMockReport({
+      downloads: [
+        {
+          id: 'onnxruntime',
+          kind: 'runtime',
+          version: '1.23.0',
+          platforms: [
+            { platform: 'linux/amd64', size: 8257032, sha256: 'b6deea7f' },
+            { platform: 'darwin/arm64', size: null, sha256: '8182db0e' },
+            { platform: 'windows', size: 950, sha256: '0c1d2e3f' },
+          ],
+        },
+      ],
+      artifacts: [
+        {
+          name: 'sync-linux-amd64.zip',
+          platform: 'linux',
+          arch: 'amd64',
+          size: 10485760,
+          sha256: 'a1b2c3d4',
+          url: 'https://dl.example.org/sync-linux-amd64.zip',
+        },
+      ],
+    })
+
+    expect(listContributionSections(info, {}, report).slice(-2)).toStrictEqual([
+      {
+        kind: 'downloads',
+        rows: [
+          {
+            text: 'onnxruntime 1.23.0',
+            note: 'Linux amd64 8.3 MB, macOS arm64 size unknown, Windows 950 B',
+            code: '',
+            keys: '',
+          },
+        ],
+      },
+      {
+        kind: 'artifacts',
+        rows: [
+          {
+            text: 'sync-linux-amd64.zip',
+            note: '10 MB',
+            code: 'a1b2c3d4',
+            keys: '',
+            href: 'https://dl.example.org/sync-linux-amd64.zip',
+          },
+        ],
+      },
+    ])
+  })
+
+  it('are left out where the registry lists none, and shown for a plugin without a manifest', () => {
+    const report = createMockReport({ downloads: [], artifacts: [] })
+
+    expect(listContributionSections(undefined, {}, report)).toStrictEqual([])
+    expect(
+      listContributionSections(undefined, {}, createMockReport()).map((one) => one.kind),
+    ).toStrictEqual(['downloads', 'artifacts'])
   })
 })

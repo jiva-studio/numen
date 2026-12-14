@@ -5,20 +5,27 @@ import type {
   PluginContributionKind,
   PluginInfo,
 } from './pluginInfo'
-import { describePermission, describeSlot } from './words'
+import type { PluginReport } from './report'
+import { describePermission, describeSlot, PLUGIN_WORDS as words } from './words'
 
-/** A section of the Contributes tab: a section of the manifest, or the settings the plugin declares. */
-export type ContributionSectionKind = PluginContributionKind | 'settings'
+/**
+ * A section of the Contributes tab: a section of the manifest, the settings the plugin declares, or
+ * the downloads and release artifacts the registry lists.
+ */
+export type ContributionSectionKind =
+  PluginContributionKind | 'settings' | 'downloads' | 'artifacts'
 
 /**
  * One row of a section: its text, a line under it, an id or a target written as code at its right,
- * and the shortcut of a command, such as `mod+shift+a`. An empty field is not drawn.
+ * the shortcut of a command, such as `mod+shift+a`, and the address the text links to. An empty field
+ * is not drawn.
  */
 export interface ContributionRow {
   readonly text: string
   readonly note: string
   readonly code: string
   readonly keys: string
+  readonly href?: string
 }
 
 /** A section with its rows, in the order they are declared. */
@@ -76,23 +83,80 @@ const listSettingRows = (info: PluginInfo): ContributionRow[] =>
     keys: '',
   }))
 
+const PLATFORM_NAMES = new Map([
+  ['macos', 'macOS'],
+  ['darwin', 'macOS'],
+  ['windows', 'Windows'],
+  ['linux', 'Linux'],
+  ['any', 'Any platform'],
+])
+
+const getPlatformName = (platform: string): string => {
+  const [system = platform, arch] = platform.split('/')
+  const name = PLATFORM_NAMES.get(system) ?? system
+  return arch ? `${name} ${arch}` : name
+}
+
+const formatSize = (bytes: number): string => {
+  const units = ['B', 'KB', 'MB', 'GB']
+  let value = bytes
+  let unit = 0
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000
+    unit += 1
+  }
+  return `${unit === 0 ? value : value.toFixed(value < 9.95 ? 1 : 0)} ${units[unit] ?? ''}`
+}
+
+const listDownloadRows = (report: PluginReport): ContributionRow[] =>
+  report.downloads.map((one) => ({
+    text: `${one.id} ${one.version}`,
+    note: one.platforms
+      .map((file) =>
+        [
+          getPlatformName(file.platform),
+          file.size === null ? words.sizeUnknown : formatSize(file.size),
+        ].join(' '),
+      )
+      .join(', '),
+    code: '',
+    keys: '',
+  }))
+
+const listArtifactRows = (report: PluginReport): ContributionRow[] =>
+  report.artifacts.map((one) => ({
+    text: one.name,
+    note: formatSize(one.size),
+    code: one.sha256,
+    keys: '',
+    href: one.url,
+  }))
+
 /**
  * The sections the Contributes tab shows of a plugin, in the order of the Contributions tab of the
  * site: what the plugin may reach, then its settings, then the rest of its manifest in the order the
- * core gives. A slot is named by its place in `slotPlaces`, else in the words of the window, else by
+ * core gives, then the downloads and the release artifacts of the registry report. A slot is named by its place in `slotPlaces`, else in the words of the window, else by
  * its id. A section without rows is left out.
  */
 export const listContributionSections = (
   info: PluginInfo | undefined,
   slotPlaces: Readonly<Record<string, string>> = {},
+  report: PluginReport | null = null,
 ): readonly ContributionSection[] => {
-  if (!info) return []
+  const fromReport: readonly ContributionSection[] = report
+    ? [
+        { kind: 'downloads', rows: listDownloadRows(report) },
+        { kind: 'artifacts', rows: listArtifactRows(report) },
+      ]
+    : []
+  if (!info) return fromReport.filter((one) => one.rows.length > 0)
   const manifest = listManifestSections(info, slotPlaces)
   const isFirst = (one: ContributionSection) => one.kind === 'permissions'
   const sections: readonly ContributionSection[] = [
     ...manifest.filter(isFirst),
     { kind: 'settings', rows: listSettingRows(info) },
     ...manifest.filter((one) => !isFirst(one)),
+    ...fromReport,
   ]
   return sections.filter((one) => one.rows.length > 0)
 }

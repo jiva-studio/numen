@@ -289,15 +289,24 @@ export const SettingsInGroups: Story = {
 /**
  * The Contributes tab of Numen Sync: each section its own titled group, the permissions first with
  * their meaning, then the settings with their descriptions, and the slots by their place with what
- * is placed there.
+ * is placed there, and last the downloads and the release artifacts the registry lists.
  */
 export const SettingsContributesOfAPlugin: Story = {
   render: () => ({
     components: { SettingsTab },
     setup: () => ({
-      state: createSettingsState(createShippedInstallation(), {
-        initialPluginId: ref('md.numen.tools.sync'),
-      }),
+      state: createSettingsState(
+        createShippedInstallation(undefined, (pluginId) =>
+          Promise.resolve(
+            asValue(
+              pluginId === 'md.numen.tools.sync'
+                ? createMockReport()
+                : createMockReport({ downloads: [], artifacts: [] }),
+            ),
+          ),
+        ),
+        { initialPluginId: ref('md.numen.tools.sync') },
+      ),
     }),
     template: `
       <div class="numen" style="block-size: 60rem; background: var(--numen-surface)">
@@ -326,6 +335,22 @@ export const SettingsContributesOfAPlugin: Story = {
     await expect(within(slots).getByText('Sync status')).toBeVisible()
     await expect(within(slots).getByText('File Tree Explorer › Row menu')).toBeVisible()
     await expect(within(slots).getByText('Sync this vault, Stop syncing this vault')).toBeVisible()
+
+    const downloads = (
+      await within(panel).findByRole('heading', { level: 3, name: 'Downloads' })
+    ).closest('section')
+    if (!downloads) throw new Error('no group of downloads')
+    await expect(within(downloads).getByText('onnxruntime 1.23.0')).toBeVisible()
+    await expect(
+      within(downloads).getByText('Linux amd64 8.3 MB, macOS arm64 size unknown'),
+    ).toBeVisible()
+    const artifacts = within(panel)
+      .getByRole('heading', { level: 3, name: 'Release artifacts' })
+      .closest('section')
+    if (!artifacts) throw new Error('no group of release artifacts')
+    await expect(
+      within(artifacts).getByRole('link', { name: 'sync-linux-amd64.zip' }),
+    ).toHaveAttribute('href', 'https://dl.example.org/sync-linux-amd64.zip')
   },
 }
 

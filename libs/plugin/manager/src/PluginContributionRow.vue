@@ -1,5 +1,8 @@
 <script setup lang="ts">
-/** One row of a section of the Contributes tab: its text with the lines under it (a note, its id or target), and its shortcut. */
+/**
+ * One row of a section of the Contributes tab: its text, a link where the row has an address, with the
+ * lines under it (a note, its id or target), and its shortcut.
+ */
 import { KeyCap } from '@numen/ui'
 import type { ContributionRow } from './contributions'
 import { parseKeystroke } from './keystroke'
@@ -14,7 +17,16 @@ const props = defineProps<{
 <template>
   <li class="plugin-contribution">
     <span class="plugin-contribution__label">
-      <span class="plugin-contribution__text">{{ props.row.text }}</span>
+      <a
+        v-if="props.row.href"
+        class="plugin-contribution__text plugin-contribution__link"
+        :href="props.row.href"
+        target="_blank"
+        rel="noopener"
+      >
+        {{ props.row.text }}
+      </a>
+      <span v-else class="plugin-contribution__text">{{ props.row.text }}</span>
       <span v-if="props.row.note" class="plugin-contribution__note">{{ props.row.note }}</span>
       <code v-if="props.row.code" class="plugin-contribution__code">{{ props.row.code }}</code>
     </span>
@@ -48,6 +60,11 @@ const props = defineProps<{
 .plugin-contribution__text {
   color: var(--numen-ink);
   overflow-wrap: anywhere;
+}
+
+.plugin-contribution__link {
+  text-decoration-line: underline;
+  text-underline-offset: 0.15em;
 }
 
 .plugin-contribution__note {

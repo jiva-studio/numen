@@ -63,7 +63,11 @@ const worstItem = computed(() => getWorstItem(props.health ?? []))
 const path = computed(() => [words.settings, props.plugin.name])
 const hasConnections = computed(() => hasConnectionSettings(props.plugin.info))
 const contributionSections = computed(() =>
-  listContributionSections(props.plugin.info, props.plugin.slotPlaces ?? {}),
+  listContributionSections(
+    props.plugin.info,
+    props.plugin.slotPlaces ?? {},
+    props.plugin.report ?? null,
+  ),
 )
 const readmeText = computed(() => getReadmeText(props.readme?.text ?? ''))
 const hasSettingsTab = computed(() => props.hasSettings || hasConnections.value)
