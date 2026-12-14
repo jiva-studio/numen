@@ -119,3 +119,39 @@ func TestACanceledWaitReturnsItsErrorAndKeepsTheSlotsCount(t *testing.T) {
 		})
 	}
 }
+
+func TestACanceledWaitAfterAnotherGrantsNoSlot(t *testing.T) {
+	for name, priority := range map[string]modelcall.Priority{
+		"interactive": modelcall.PriorityInteractive,
+		"background":  modelcall.PriorityBackground,
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				slots := searchslot.New(1)
+				if err := slots.Acquire(t.Context(), modelcall.PriorityInteractive); err != nil {
+					t.Fatal(err)
+				}
+				got := &grantOrder{}
+				acquireLater(t.Context(), slots, priority, "first", got, nil)
+				ctx, cancel := context.WithCancel(t.Context())
+				errs := make(chan error, 1)
+				acquireLater(ctx, slots, priority, "canceled", got, errs)
+
+				cancel()
+				synctest.Wait()
+				if err := <-errs; !errors.Is(err, context.Canceled) {
+					t.Fatalf("Acquire() = %v, want %v", err, context.Canceled)
+				}
+				if names := got.get(); len(names) != 0 {
+					t.Fatalf("acquired %v while the only slot was taken", names)
+				}
+
+				slots.Release()
+				synctest.Wait()
+				if names := got.get(); len(names) != 1 || names[0] != "first" {
+					t.Fatalf("acquired %v after the release, want first", names)
+				}
+			})
+		})
+	}
+}

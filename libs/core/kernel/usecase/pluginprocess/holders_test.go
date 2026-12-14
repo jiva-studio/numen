@@ -65,3 +65,31 @@ func TestAnInstallationWithoutConnectionsNamesAConnectionHolderByItsPlugin(t *te
 		t.Fatalf("processes %+v, want atlas with the holders %+v", got, want)
 	}
 }
+
+func resolveWithoutName(connectionID string) (connection.Resolution, error) {
+	return connection.Resolution{ID: connectionID}, nil
+}
+
+func TestAHolderIsNamedByItsPluginWhereTheConnectionOrThePluginHasNoName(t *testing.T) {
+	atlas := plugin.Process{
+		PluginID: atlasID, StartTime: getStartTime(), LastUseTime: getStartTime(), LeaseCount: 2,
+		Holders: []plugin.Holder{
+			{PluginID: mapsID, ConnectionID: "conn-unnamed", Why: "call tool"},
+			{PluginID: "org.example.nameless", Why: "search"},
+		},
+	}
+	names := getNames()
+	names["org.example.nameless"] = ""
+	watch := pluginprocess.NewWatchProcesses(newProcesses(atlas), newHealth(), names, resolveWithoutName, getClock())
+	watch.Interval = 0
+
+	got := receive(t, watch.Execute(t.Context()))
+
+	want := []plugin.Holder{
+		{Who: "Maps", PluginID: mapsID, ConnectionID: "conn-unnamed", Why: "call tool"},
+		{Who: "org.example.nameless", PluginID: "org.example.nameless", Why: "search"},
+	}
+	if len(got) != 1 || !slices.Equal(got[0].Holders, want) {
+		t.Fatalf("processes %+v, want atlas with the holders %+v", got, want)
+	}
+}

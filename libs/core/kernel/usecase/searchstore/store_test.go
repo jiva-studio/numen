@@ -17,3 +17,15 @@ func TestChangeSearchOfAnUnknownIDChangesNothing(t *testing.T) {
 		t.Fatal("ChangeSearch of an unknown id reported a change")
 	}
 }
+
+func TestASearchAddedStoppedHasItsStopClosed(t *testing.T) {
+	store := searchstore.New()
+
+	stopped := store.AddSearch(searchrun.Record{ID: "tide-3"})
+
+	select {
+	case <-stopped:
+	default:
+		t.Fatal("the stop of a search added stopped is open")
+	}
+}
