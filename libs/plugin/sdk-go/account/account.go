@@ -37,8 +37,8 @@ var (
 	ErrNoLink = errors.New("no link is in progress on this device")
 	// ErrNoPendingRevoke means no revoke of the device waits for the server.
 	ErrNoPendingRevoke = errors.New("no revoke of the device is pending")
-	// ErrKeyStore means the key store of the machine, the system keychain or the file that stands in for it, refused
-	// to read or keep the identity.
+	// ErrKeyStore means the key store of the machine, the system keychain or the credentials file used without one,
+	// refused to read or keep the identity.
 	ErrKeyStore = errors.New("the key store failed")
 
 	errMessageSize = errors.New("the message to sign has 1 to 4096 bytes")

@@ -21,7 +21,7 @@ func newAccount(t *testing.T, fake *accounttest.Fake) *account.Account {
 	return account.New(sdk.NewClient(endpoint))
 }
 
-func TestAHostWhoseKeyStoreFailsGivesErrKeyStoreToTheSignIn(t *testing.T) {
+func TestAKeyStoreFailureReturnsErrKeyStore(t *testing.T) {
 	fake := accounttest.NewFake(t, syncprotocol.SignInPluginID)
 	fake.FailKeyStore(true)
 	identity := newAccount(t, fake)
@@ -36,7 +36,7 @@ func TestAHostWhoseKeyStoreFailsGivesErrKeyStoreToTheSignIn(t *testing.T) {
 	}
 }
 
-func TestAHostWithoutAnIdentityGivesErrNoIdentityToTheSignIn(t *testing.T) {
+func TestAMissingIdentityReturnsErrNoIdentity(t *testing.T) {
 	fake := accounttest.NewFake(t, syncprotocol.SignInPluginID)
 	fake.RemoveIdentity()
 

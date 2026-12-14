@@ -242,7 +242,7 @@ func TestKeep_RaisesServerUnreachableWhenTheServerCannotBeReachedAndTriesAgainAf
 	}
 }
 
-func TestKeep_SaysTheSystemKeychainFailedAndSignsInOnceItWorksAgain(t *testing.T) {
+func TestKeep_RaisesKeyStoreFailedWhenTheKeychainFailsAndSignsInOnceItWorks(t *testing.T) {
 	k := newKit(t, setup{isKeyStoreFailing: true})
 
 	first := k.clock.awaitWait(t)
