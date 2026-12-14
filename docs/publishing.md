@@ -146,7 +146,7 @@ A packaged Numen keeps what it writes under `%APPDATA%` and `%LOCALAPPDATA%` in 
 
 What the owner does once, by hand:
 
-1. Open an individual developer account in Partner Center (<https://partner.microsoft.com/dashboard>, Apps and games).
+1. Open a company developer account for the registered business at <https://storedeveloper.microsoft.com> (Partner Center, Apps and games); the publisher display name is Jiva Studio.
 2. Reserve the name "Numen" under Apps and games, New product, MSIX or PWA app.
 3. Copy Package/Identity/Name, Package/Identity/Publisher and Package/Properties/PublisherDisplayName from Product management, Product identity into the repository variables `MSSTORE_IDENTITY_NAME`, `MSSTORE_PUBLISHER` and `MSSTORE_PUBLISHER_DISPLAY_NAME`.
 4. Run `release.yml` for the stable channel and download the artifact `msstore-windows-amd64` from the run.
