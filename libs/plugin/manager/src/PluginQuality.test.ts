@@ -50,6 +50,16 @@ const getRowTexts = (island: DOMWrapper<Element> | undefined) =>
     row.findAll(':scope > *').map((cell) => cell.text().replace(/\s+/g, ' ')),
   )
 
+const getCheckRows = (island: DOMWrapper<Element> | undefined) =>
+  (island?.findAll('li') ?? []).map((row) => [
+    row.get('.plugin-check-row__status').attributes('aria-label'),
+    row.get('.plugin-check-row__name').text(),
+    row.get('.plugin-check-row__note').text(),
+  ])
+
+const getRowCells = (island: DOMWrapper<Element> | undefined) =>
+  (island?.findAll('tr') ?? []).map((row) => row.findAll('th, td').map((cell) => cell.text()))
+
 describe('the Quality tab', () => {
   it('follows Contributes where the registry reports on the plugin', () => {
     const tabs = drawPage(createMockReport())
@@ -73,35 +83,21 @@ describe('the Quality tab', () => {
     expect(tabs).not.toContain('Quality')
   })
 
-  it('lists each check with its status, its name and its detail, and counts them in the header', async () => {
+  it('lists each check with a status icon, its name and its detail under it, and no count in the header', async () => {
     const checks = findIsland(await openQuality(createMockReport()), 'Checks')
 
-    expect(checks?.get('.island-card__aside').text()).toBe('5 passed · 1 warning')
-    expect(getRowTexts(checks).slice(0, 2)).toStrictEqual([
+    expect(checks?.find('.island-card__aside').exists()).toBe(false)
+    expect(getCheckRows(checks).slice(0, 2)).toStrictEqual([
       ['Passed', 'Manifest', 'The manifest matches the schema.'],
       ['Passed', 'License', 'AGPL-3.0'],
     ])
     const network = checks?.findAll('li').find((row) => row.text().includes('Network requests'))
-    expect(network?.get('.plugin-check-row__status').text()).toBe('Info')
-    expect(
-      network?.findAll('.plugin-check-row__detail > span').map((one) => one.text()),
-    ).toStrictEqual([
+    expect(network?.get('.plugin-check-row__status').attributes('aria-label')).toBe('Info')
+    expect(network?.text()).not.toContain('Info')
+    expect(network?.findAll('.plugin-check-row__note').map((one) => one.text())).toStrictEqual([
       'Yes, read from the code and the manifest.',
       'Hosts in the code: docs.numen.md, numen.md.',
     ])
-  })
-
-  it('counts the failed checks in the header where any failed', async () => {
-    const report = createMockReport({
-      checks: [
-        { id: 'license', status: 'fail', detail: 'No license.' },
-        { id: 'tests', status: 'pass', detail: 'Passed' },
-      ],
-    })
-
-    const checks = findIsland(await openQuality(report), 'Checks')
-
-    expect(checks?.get('.island-card__aside').text()).toBe('1 passed · 0 warnings · 1 failed')
   })
 
   it('shows the source commit and the build log on a passed build provenance', async () => {
@@ -120,22 +116,20 @@ describe('the Quality tab', () => {
     expect(checks?.find('.plugin-check-row__provenance').exists()).toBe(false)
   })
 
-  it('sets the tests, the mutation score, the coverage and the stories of Go and TypeScript side by side', async () => {
+  it('shows the tests, the mutation score, the coverage and the stories of the plugin as a whole', async () => {
     const tests = findIsland(await openQuality(createMockReport()), 'Tests')
 
-    expect(tests?.findAll('thead th').map((one) => one.text())).toStrictEqual(['Go', 'TypeScript'])
-    expect(
-      tests?.findAll('tbody tr').map((row) => row.findAll('th, td').map((cell) => cell.text())),
-    ).toStrictEqual([
-      ['Tests', '1980', '584'],
-      ['Mutation score', '82.2%', '90.9%'],
-      ['Coverage', '72.6%', '93%'],
-      ['Stories', '', '70'],
+    expect(getRowCells(tests)).toStrictEqual([
+      ['Tests', '2564'],
+      ['Mutation score', '84.6%'],
+      ['Coverage', '78.1%'],
+      ['Stories', '70'],
     ])
+    expect(tests?.text()).not.toMatch(/\bGo\b|TypeScript/)
     expect(tests?.find('.island-card__aside').exists()).toBe(false)
   })
 
-  it('puts the measures of a Go plugin measured as a whole under Go and leaves TypeScript blank', async () => {
+  it('leaves blank a measure the registry has no value of', async () => {
     const report = createMockReport({
       quality: {
         isReportedByAuthor: true,
@@ -148,39 +142,37 @@ describe('the Quality tab', () => {
 
     const tests = findIsland(await openQuality(report), 'Tests')
 
-    expect(
-      tests?.findAll('tbody tr').map((row) => row.findAll('th, td').map((cell) => cell.text())),
-    ).toStrictEqual([
-      ['Tests', '129', ''],
-      ['Mutation score', '89.5%', ''],
-      ['Coverage', '', ''],
-      ['Stories', '', ''],
+    expect(getRowCells(tests)).toStrictEqual([
+      ['Tests', '129'],
+      ['Mutation score', '89.5%'],
+      ['Coverage', ''],
+      ['Stories', ''],
     ])
     expect(tests?.get('.island-card__aside').text()).toBe('Reported by the author')
   })
 
-  it('puts the measures of a TypeScript plugin measured as a whole under TypeScript', async () => {
+  it('shows no mutation score or coverage measured of one language only', async () => {
     const report = createMockReport({
       quality: {
         isReportedByAuthor: false,
-        targets: [{ kind: 'all', mutationScore: 75, coverage: 80 }],
-        goTests: 0,
-        typescriptTests: 40,
+        targets: [{ kind: 'go', mutationScore: 82.2, coverage: 72.6 }],
+        goTests: 40,
+        typescriptTests: 12,
         stories: 3,
       },
     })
 
     const tests = findIsland(await openQuality(report), 'Tests')
 
-    expect(
-      tests
-        ?.findAll('tbody tr')[1]
-        ?.findAll('td')
-        .map((cell) => cell.text()),
-    ).toStrictEqual(['', '75%'])
+    expect(getRowCells(tests)).toStrictEqual([
+      ['Tests', '52'],
+      ['Mutation score', ''],
+      ['Coverage', ''],
+      ['Stories', '3'],
+    ])
   })
 
-  it('lists the direct dependencies and counts the indirect ones in the header', async () => {
+  it('lists the direct dependencies with their ecosystem, version and license under the name', async () => {
     const report = createMockReport()
     const dependencies = report.dependencies
     if (!dependencies) throw new Error('the mock report has dependencies')
@@ -197,12 +189,12 @@ describe('the Quality tab', () => {
 
     const island = findIsland(await openQuality(withUnknown), 'Dependencies')
 
-    expect(island?.get('.island-card__aside').text()).toBe('4 direct · 7 indirect')
+    expect(island?.find('.island-card__aside').exists()).toBe(false)
     expect(getRowTexts(island)).toStrictEqual([
-      ['golang.org/x/crypto', 'Go', 'v0.59.0', 'BSD-3-Clause'],
-      ['golang.org/x/text', 'Go', 'v0.44.0', 'BSD-3-Clause'],
-      ['@lucide/vue', 'npm', '1.83.0', 'ISC'],
-      ['left-pad', 'npm', '1.3.0', 'license unknown'],
+      ['golang.org/x/crypto', 'Go · v0.59.0 · BSD-3-Clause'],
+      ['golang.org/x/text', 'Go · v0.44.0 · BSD-3-Clause'],
+      ['@lucide/vue', 'npm · 1.83.0 · ISC'],
+      ['left-pad', 'npm · 1.3.0 · license unknown'],
     ])
   })
 

@@ -1,13 +1,12 @@
 /** What the Quality tab of a plugin page shows, read from the report the registry publishes. */
 import type { PluginProvenance } from './plugins'
-import type { PluginCheck, PluginQuality, PluginQualityTarget, PluginReport } from './report'
+import type { PluginCheck, PluginDependency, PluginQuality, PluginReport } from './report'
 import { PLUGIN_WORDS as words } from './words'
 
-/** One row of the table of tests: what it measures and its value for Go and for TypeScript, blank where none. */
+/** One row of the tests of a plugin: what it measures and its value, blank where the registry has none. */
 export interface PluginTestRow {
   readonly name: string
-  readonly go: string
-  readonly typescript: string
+  readonly value: string
 }
 
 /** Whether the registry publishes checks, quality or dependencies of the plugin. */
@@ -24,54 +23,32 @@ export const getBuildProvenance = (
 ): PluginProvenance | null =>
   check.id === 'attestation' && check.status === 'pass' && provenance?.commit ? provenance : null
 
-/** The summary of the checks: how many passed, how many warn and, where any did, how many failed. */
-export const getCheckSummary = (checks: readonly PluginCheck[]): string => {
-  const count = (status: PluginCheck['status']): number =>
-    checks.filter((one) => one.status === status).length
-  return words.checkSummary(count('pass'), count('warn'), count('fail'))
-}
-
 const formatPercent = (value: number | null | undefined): string =>
   value === null || value === undefined ? '' : `${Math.round(value * 10) / 10}%`
 
 const formatCount = (count: number): string => (count > 0 ? String(count) : '')
 
-const findTarget = (quality: PluginQuality, kind: 'go' | 'ts'): PluginQualityTarget | undefined => {
-  const own = quality.targets.find((one) => one.kind === kind)
-  if (own) return own
-  const isTypeScriptOnly = quality.typescriptTests > 0 && quality.goTests === 0
-  return (kind === 'ts') === isTypeScriptOnly
-    ? quality.targets.find((one) => one.kind === 'all')
-    : undefined
-}
-
 /**
- * The rows of the table of tests: the tests, the mutation score, the coverage and the stories. A
- * plugin measured as a whole has its measures under TypeScript where it has TypeScript tests and no
- * Go tests, and under Go otherwise.
+ * The rows of the tests of a plugin: all its tests, the mutation score and the coverage of the plugin
+ * as a whole, and its stories.
  */
 export const getTestRows = (quality: PluginQuality): readonly PluginTestRow[] => {
-  const go = findTarget(quality, 'go')
-  const typescript = findTarget(quality, 'ts')
+  const whole = quality.targets.find((one) => one.kind === 'all')
   return [
-    {
-      name: words.testRows.tests,
-      go: formatCount(quality.goTests),
-      typescript: formatCount(quality.typescriptTests),
-    },
-    {
-      name: words.testRows.mutationScore,
-      go: formatPercent(go?.mutationScore),
-      typescript: formatPercent(typescript?.mutationScore),
-    },
-    {
-      name: words.testRows.coverage,
-      go: formatPercent(go?.coverage),
-      typescript: formatPercent(typescript?.coverage),
-    },
-    { name: words.testRows.stories, go: '', typescript: formatCount(quality.stories) },
+    { name: words.testRows.tests, value: formatCount(quality.goTests + quality.typescriptTests) },
+    { name: words.testRows.mutationScore, value: formatPercent(whole?.mutationScore) },
+    { name: words.testRows.coverage, value: formatPercent(whole?.coverage) },
+    { name: words.testRows.stories, value: formatCount(quality.stories) },
   ]
 }
+
+/** The note under a dependency: its ecosystem, its version and its license. */
+export const getDependencyNote = (dependency: PluginDependency): string =>
+  [
+    words.ecosystems[dependency.ecosystem] ?? dependency.ecosystem,
+    dependency.version,
+    dependency.license || words.licenseUnknown,
+  ].join(' · ')
 
 /** The name of a check the registry runs; a check this window does not know is its id. */
 export const getCheckName = (id: string): string =>

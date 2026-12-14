@@ -1,7 +1,6 @@
 <script setup lang="ts">
-/** The tests of a plugin as a table: a row for each measure, a column for Go and one for TypeScript. */
+/** The tests of a plugin as a table: a row for each measure with its value. */
 import type { PluginTestRow } from './quality'
-import { PLUGIN_WORDS as words } from './words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -11,18 +10,10 @@ const props = defineProps<{
 
 <template>
   <table class="plugin-test-table">
-    <thead>
-      <tr>
-        <td />
-        <th scope="col">{{ words.testLanguages.go }}</th>
-        <th scope="col">{{ words.testLanguages.typescript }}</th>
-      </tr>
-    </thead>
     <tbody>
       <tr v-for="row in props.rows" :key="row.name">
         <th scope="row">{{ row.name }}</th>
-        <td>{{ row.go }}</td>
-        <td>{{ row.typescript }}</td>
+        <td>{{ row.value }}</td>
       </tr>
     </tbody>
   </table>
@@ -45,11 +36,7 @@ const props = defineProps<{
   text-align: start;
 }
 
-.plugin-test-table thead :is(th, td) {
-  color: var(--numen-hushed);
-}
-
-.plugin-test-table tbody tr {
+.plugin-test-table tbody tr + tr {
   border-block-start: var(--numen-stroke) solid var(--numen-rule);
 }
 

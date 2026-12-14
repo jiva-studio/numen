@@ -8,6 +8,7 @@
 import { computed, ref } from 'vue'
 import { IslandCard, Prose } from '@numen/ui'
 import { formatAuditDate } from './audit'
+import PluginReleaseAudit from './PluginReleaseAudit.vue'
 import type { PluginAudit } from './plugins'
 import type { PluginRelease } from './report'
 import { PLUGIN_WORDS as words } from './words'
@@ -51,14 +52,7 @@ function onExpand(): void {
     <button v-if="hiddenCount > 0" type="button" class="plugin-release__more" @click="onExpand">
       {{ words.releaseMoreChanges(hiddenCount) }}
     </button>
-    <p v-if="props.audit" class="plugin-release__audit">
-      <span>{{ words.releaseAudit }}</span>
-      <time :datetime="props.audit.auditedAt">{{ formatAuditDate(props.audit.auditedAt) }}</time>
-      <code class="plugin-release__commit">{{ props.audit.commit.slice(0, 7) }}</code>
-      <strong class="plugin-release__result" :data-status="props.audit.status">
-        {{ words.releaseAuditResult(props.audit.status, props.audit.findings.length) }}
-      </strong>
-    </p>
+    <PluginReleaseAudit v-if="props.audit" :audit="props.audit" />
   </IslandCard>
 </template>
 
@@ -103,43 +97,5 @@ function onExpand(): void {
   text-decoration-line: underline;
   text-underline-offset: 0.15em;
   cursor: pointer;
-}
-
-.plugin-release__audit {
-  display: grid;
-  grid-template-columns: 6rem 7rem 5rem minmax(0, 1fr);
-  align-items: baseline;
-  gap: 0.25rem 1rem;
-  margin: 0;
-  padding-block: var(--settings-row-pad);
-  border-block-start: var(--numen-stroke) solid var(--numen-rule);
-  color: var(--numen-hushed);
-}
-
-.plugin-release__commit {
-  font-family: var(--numen-font-mono);
-  font-size: var(--numen-text-2);
-}
-
-.plugin-release__result {
-  font-weight: 600;
-}
-
-.plugin-release__result[data-status='pass'] {
-  color: var(--numen-positive);
-}
-
-.plugin-release__result[data-status='warn'] {
-  color: var(--numen-caution-fg);
-}
-
-.plugin-release__result[data-status='fail'] {
-  color: var(--numen-alarm);
-}
-
-@container settings (max-width: 34rem) {
-  .plugin-release__audit {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 </style>
