@@ -81,14 +81,15 @@ type Revocation struct {
 	Reason   string
 }
 
-// PublishedVersion is what the registry publishes about the version of a plugin it lists, and the
-// audits of the plugin it publishes, of any version, newest first.
+// PublishedVersion is what the registry publishes about the version of a plugin it lists, the
+// audits of the plugin it publishes, of any version, newest first, and its report of the plugin.
 type PublishedVersion struct {
 	PluginID    string
 	Version     string
 	AuditStatus AuditStatus
 	Provenance  *Provenance
 	Audits      []Audit
+	Report      Report
 }
 
 // SecurityState is what the public plugin registry publishes about the security of plugins: the
@@ -119,19 +120,22 @@ func (s SecurityState) FindRevocation(pluginID, version string) (Revocation, boo
 	return Revocation{}, false
 }
 
-// ApplyTo returns the entry with the security the registry publishes about it: the audits of the
-// plugin, of any version; the audit result and the provenance of its version where the registry lists
-// that version, else the result of the newest audit of its version; and the revocation that covers it.
+// ApplyTo returns the entry with what the registry publishes about it: the audits of the plugin, of
+// any version, and its report of the plugin; the audit result and the provenance of its version where
+// the registry lists that version, else the result of the newest audit of its version; and the revocation that
+// covers it.
 func (s SecurityState) ApplyTo(entry Entry) Entry {
 	entry.AuditStatus = AuditStatusNone
 	entry.Provenance = nil
 	entry.Revocation = nil
 	entry.Audits = nil
+	entry.Report = Report{}
 	for _, one := range s.Published {
 		if one.PluginID != entry.ID {
 			continue
 		}
 		entry.Audits = one.Audits
+		entry.Report = one.Report
 		if one.Version == entry.Version {
 			entry.AuditStatus = one.AuditStatus
 			entry.Provenance = one.Provenance

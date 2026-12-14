@@ -2,6 +2,7 @@
  * The plugin catalog: the plugins the application has, the ones it could have, and the plugin that
  * provides a kind of tab. Entries are the generated protocol types.
  */
+import { create } from '@bufbuild/protobuf'
 import type { Client } from '@connectrpc/connect'
 import {
   ErrorCode,
@@ -12,6 +13,8 @@ import {
   type CatalogSourceError as CatalogSourceErrorMessage,
   type CatalogRevocation as CatalogRevocationMessage,
   type CatalogAudit as CatalogAuditMessage,
+  type CatalogReport as CatalogReportMessage,
+  CatalogReportSchema,
 } from '@numen/protocol'
 import {
   asFailure,
@@ -30,6 +33,8 @@ export type CatalogSourceError = CatalogSourceErrorMessage
 type CatalogRevocation = CatalogRevocationMessage
 /** One code audit of a plugin version that the public registry publishes. */
 export type CatalogAudit = CatalogAuditMessage
+/** What the public registry publishes about a plugin besides its security. */
+export type CatalogReport = CatalogReportMessage
 
 export const CATALOG_STATE = CatalogState
 export type CatalogStateValue = CatalogState
@@ -45,6 +50,7 @@ export type CatalogClient = Pick<
   | 'findCatalogEntryByTabKind'
   | 'getCatalogReadme'
   | 'listCatalogAudits'
+  | 'getCatalogReport'
 >
 
 /**
@@ -77,6 +83,8 @@ export interface PluginCatalog {
   getReadme(id: string): Promise<Result<string, CatalogFailure>>
   /** The code audits of a plugin, of any version, newest first; none where no source lists it. */
   listAudits(id: string): Promise<Result<readonly CatalogAudit[], CatalogFailure>>
+  /** What the public registry publishes about a plugin besides its security; empty where it publishes nothing. */
+  getReport(id: string): Promise<Result<CatalogReport, CatalogFailure>>
 }
 
 interface EntryAnswer {
@@ -157,6 +165,13 @@ export const createPluginCatalog = (client: CatalogClient): PluginCatalog => ({
         pageToken = page.nextPageToken
       } while (pageToken !== '')
       return asValue(audits)
+    } catch (error) {
+      return readUnavailableFailure(error)
+    }
+  },
+  getReport: async (id) => {
+    try {
+      return asValue((await client.getCatalogReport({ id })).report ?? create(CatalogReportSchema))
     } catch (error) {
       return readUnavailableFailure(error)
     }

@@ -15,10 +15,17 @@ type document struct {
 }
 
 type pluginDocument struct {
-	ID         string      `json:"id"`
-	Version    string      `json:"version"`
-	Audit      *audit      `json:"audit"`
-	Provenance *provenance `json:"provenance"`
+	ID              string          `json:"id"`
+	Version         string          `json:"version"`
+	Audit           *audit          `json:"audit"`
+	Provenance      *provenance     `json:"provenance"`
+	Changelog       []release       `json:"changelog"`
+	Checks          []check         `json:"checks"`
+	Quality         *quality        `json:"quality"`
+	Dependencies    *dependencies   `json:"dependencies"`
+	Vulnerabilities []vulnerability `json:"vulnerabilities"`
+	Downloads       []download      `json:"downloads"`
+	Artifacts       []artifact      `json:"artifacts"`
 }
 
 type audit struct {
@@ -68,12 +75,13 @@ type cacheFile struct {
 	Document document  `json:"document"`
 }
 
-func decodeDocument(data []byte) (catalog.SecurityState, error) {
+func decodeDocument(data []byte) (document, catalog.SecurityState, error) {
 	var read document
 	if err := json.Unmarshal(data, &read); err != nil {
-		return catalog.SecurityState{}, fmt.Errorf("%w: %w", ErrMalformed, err)
+		return document{}, catalog.SecurityState{}, fmt.Errorf("%w: %w", ErrMalformed, err)
 	}
-	return read.toState()
+	state, err := read.toState()
+	return read, state, err
 }
 
 func (d document) toState() (catalog.SecurityState, error) {
@@ -83,12 +91,6 @@ func (d document) toState() (catalog.SecurityState, error) {
 	if d.Revoked == nil {
 		return catalog.SecurityState{}, fmt.Errorf("%w: no revoked list", ErrMalformed)
 	}
-	published := make([]catalog.PublishedVersion, 0, len(d.Plugins))
-	for _, one := range d.Plugins {
-		if one.ID != "" && one.Version != "" {
-			published = append(published, one.toPublished())
-		}
-	}
 	revocations := make([]catalog.Revocation, 0, len(*d.Revoked))
 	for position, one := range *d.Revoked {
 		if one.ID == "" || one.Version == "" || one.Reason == "" {
@@ -96,42 +98,44 @@ func (d document) toState() (catalog.SecurityState, error) {
 		}
 		revocations = append(revocations, catalog.Revocation{PluginID: one.ID, Version: one.Version, Reason: one.Reason})
 	}
-	return catalog.SecurityState{Published: published, Revocations: revocations}, nil
+	return catalog.SecurityState{Published: listPublishedVersions(d.Plugins), Revocations: revocations}, nil
 }
 
-func (p pluginDocument) toPublished() catalog.PublishedVersion {
-	status := catalog.AuditStatusNone
-	if p.Audit != nil {
-		status = readAuditStatus(p.Audit.Status)
-	}
-	var built *catalog.Provenance
-	if p.Provenance != nil && p.Provenance.Commit != "" && p.Provenance.CommitURL != "" {
-		built = &catalog.Provenance{Commit: p.Provenance.Commit, CommitURL: p.Provenance.CommitURL, RunURL: ""}
-		if p.Provenance.RunURL != nil {
-			built.RunURL = *p.Provenance.RunURL
+func listPublishedVersions(plugins []pluginDocument) []catalog.PublishedVersion {
+	published := make([]catalog.PublishedVersion, 0, len(plugins))
+	for _, one := range plugins {
+		if one.ID == "" || one.Version == "" {
+			continue
 		}
+		report := catalog.Report{
+			Releases: readReleases(one.Changelog), Checks: readChecks(one.Checks), Quality: one.Quality.toQuality(),
+			Dependencies: one.Dependencies.toDependencies(one.Vulnerabilities), Downloads: readDownloads(one.Downloads),
+			Artifacts: readArtifacts(one.Artifacts),
+		}
+		published = append(published, catalog.PublishedVersion{
+			PluginID: one.ID, Version: one.Version, AuditStatus: one.Audit.readStatus(), Provenance: one.Provenance.toProvenance(),
+			Audits: one.Audit.readAudits(), Report: report,
+		})
 	}
-	return catalog.PublishedVersion{PluginID: p.ID, Version: p.Version, AuditStatus: status, Provenance: built, Audits: p.Audit.readAudits()}
+	return published
 }
 
-func newDocument(state catalog.SecurityState) document {
-	plugins := make([]pluginDocument, 0, len(state.Published))
-	for _, one := range state.Published {
-		written := pluginDocument{ID: one.PluginID, Version: one.Version, Audit: nil, Provenance: nil}
-		if one.AuditStatus != catalog.AuditStatusNone || len(one.Audits) > 0 {
-			written.Audit = &audit{Status: string(one.AuditStatus), Records: newAuditRecords(one.Audits)}
-		}
-		if one.Provenance != nil {
-			runURL := one.Provenance.RunURL
-			written.Provenance = &provenance{Commit: one.Provenance.Commit, CommitURL: one.Provenance.CommitURL, RunURL: &runURL}
-		}
-		plugins = append(plugins, written)
+func (a *audit) readStatus() catalog.AuditStatus {
+	if a == nil {
+		return catalog.AuditStatusNone
 	}
-	revoked := make([]revocation, 0, len(state.Revocations))
-	for _, one := range state.Revocations {
-		revoked = append(revoked, revocation{ID: one.PluginID, Version: one.Version, Reason: one.Reason})
+	return readAuditStatus(a.Status)
+}
+
+func (p *provenance) toProvenance() *catalog.Provenance {
+	if p == nil || p.Commit == "" || p.CommitURL == "" {
+		return nil
 	}
-	return document{Schema: Schema, Plugins: plugins, Revoked: &revoked}
+	built := &catalog.Provenance{Commit: p.Commit, CommitURL: p.CommitURL, RunURL: ""}
+	if p.RunURL != nil {
+		built.RunURL = *p.RunURL
+	}
+	return built
 }
 
 func readAuditStatus(status string) catalog.AuditStatus {
@@ -193,37 +197,4 @@ func (r auditRecord) toAudit(status catalog.AuditStatus) catalog.Audit {
 		})
 	}
 	return read
-}
-
-func newAuditRecords(audits []catalog.Audit) []auditRecord {
-	records := make([]auditRecord, 0, len(audits))
-	for _, one := range audits {
-		record := auditRecord{
-			Version: one.Version, Commit: one.Commit, AuditedAt: "", Status: string(one.Status), ModelName: nil,
-			Summary: one.Summary, Coverage: nil, Findings: make([]auditFinding, 0, len(one.Findings)),
-		}
-		if one.Reviewer != "" {
-			reviewer := one.Reviewer
-			record.ModelName = &reviewer
-		}
-		if !one.AuditedAt.IsZero() {
-			record.AuditedAt = one.AuditedAt.Format(time.RFC3339Nano)
-		}
-		if one.CharsTotal > 0 {
-			record.Coverage = &auditCoverage{CharsRead: one.CharsRead, CharsTotal: one.CharsTotal}
-		}
-		for _, finding := range one.Findings {
-			written := auditFinding{
-				Severity: string(finding.Severity), Rule: finding.Rule, File: finding.File, Line: nil,
-				Message: finding.Message, Explanation: finding.Explanation,
-			}
-			if finding.Line > 0 {
-				line := finding.Line
-				written.Line = &line
-			}
-			record.Findings = append(record.Findings, written)
-		}
-		records = append(records, record)
-	}
-	return records
 }

@@ -1,6 +1,7 @@
-// Package publicregistry reads what the public plugin registry publishes about the security of
-// plugins: the audit and the provenance of the version it lists of each plugin, the audits of each
-// plugin it keeps, and the revoked plugin versions.
+// Package publicregistry reads what the public plugin registry publishes about plugins: the audit and
+// the provenance of the version it lists of each plugin, the audits of each plugin it keeps, the
+// revoked plugin versions, and the report of each plugin: its releases, checks, quality, dependencies,
+// downloads and release files.
 //
 // The registry is the JSON document URL. The last copy read is kept in a file, so that an
 // application that starts offline still knows the revoked versions.
@@ -90,12 +91,12 @@ func (r *Reader) ReadSecurity(ctx context.Context) catalog.SecurityState {
 	if state, isDue := r.getCopy(); !isDue {
 		return state
 	}
-	state, err := r.requestDocument(ctx)
+	read, state, err := r.requestDocument(ctx)
 	if err != nil {
 		return r.recordFailure(err)
 	}
 	isChanged := r.replace(state)
-	r.report(r.writeCache())
+	r.report(r.writeCache(read))
 	if isChanged && r.config.OnRevocationsChange != nil {
 		r.config.OnRevocationsChange()
 	}
@@ -153,23 +154,23 @@ func (r *Reader) replace(state catalog.SecurityState) bool {
 	return isChanged
 }
 
-func (r *Reader) requestDocument(ctx context.Context) (state catalog.SecurityState, err error) {
+func (r *Reader) requestDocument(ctx context.Context) (read document, state catalog.SecurityState, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.config.URL, nil)
 	if err != nil {
-		return catalog.SecurityState{}, fmt.Errorf("create the registry request: %w", err)
+		return document{}, catalog.SecurityState{}, fmt.Errorf("create the registry request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
 	resp, err := r.config.Client.Do(req)
 	if err != nil {
-		return catalog.SecurityState{}, fmt.Errorf("request the registry: %w", err)
+		return document{}, catalog.SecurityState{}, fmt.Errorf("request the registry: %w", err)
 	}
 	defer func() { err = errors.Join(err, resp.Body.Close()) }()
 	if resp.StatusCode != http.StatusOK {
-		return catalog.SecurityState{}, fmt.Errorf("%w: %d", ErrStatus, resp.StatusCode)
+		return document{}, catalog.SecurityState{}, fmt.Errorf("%w: %d", ErrStatus, resp.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxDocumentBytes))
 	if err != nil {
-		return catalog.SecurityState{}, fmt.Errorf("read the registry: %w", err)
+		return document{}, catalog.SecurityState{}, fmt.Errorf("read the registry: %w", err)
 	}
 	return decodeDocument(body)
 }
@@ -195,9 +196,9 @@ func (r *Reader) loadCache() {
 	})
 }
 
-func (r *Reader) writeCache() error {
+func (r *Reader) writeCache(read document) error {
 	r.mu.RLock()
-	stored := cacheFile{ReadAt: r.readAt, Document: newDocument(r.state)}
+	stored := cacheFile{ReadAt: r.readAt, Document: read}
 	r.mu.RUnlock()
 	data, err := json.Marshal(stored)
 	if err != nil {

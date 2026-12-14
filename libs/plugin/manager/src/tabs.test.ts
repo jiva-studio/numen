@@ -15,6 +15,12 @@ describe('getPluginTabs', () => {
     ).toStrictEqual(['Settings', 'Slots', 'About', 'Contributes', 'Code audit', 'Data'])
   })
 
+  it('puts Quality after Contributes where the registry reports on the plugin', () => {
+    expect(
+      getPluginTabs({ hasSettings: false, hasData: false, hasQuality: true }).map((one) => one.id),
+    ).toStrictEqual(['about', 'contributions', 'quality', 'audit'])
+  })
+
   it('leaves out Data where the plugin has none', () => {
     expect(getPluginTabs({ hasSettings: true, hasData: false }).map((one) => one.id)).toStrictEqual(
       ['settings', 'about', 'contributions', 'audit'],

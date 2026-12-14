@@ -15,6 +15,7 @@ import type { Installation } from '../types'
 import SettingsTab from './SettingsTab.vue'
 import { asFailure, asValue } from '@numen/result'
 import type { PluginAudit } from '@numen/plugin-manager'
+import { createMockReport } from '@numen/plugin-manager/testing'
 import type { AuditAnswer, PluginHealthItem } from '@/entities/plugin'
 import type { PluginInfo, SettingEdit } from '@/entities/settings'
 import type { JsonValue } from '@/shared/api/json'
@@ -148,6 +149,7 @@ const withShownSettings = (plugin: PluginInfo): PluginInfo => {
 
 const createShippedInstallation = (
   getAudits: Installation['plugin']['getAudits'] = () => Promise.resolve(asValue([])),
+  getReport?: Installation['plugin']['getReport'],
 ): Installation =>
   createInstallation({
     getSetting: readValue,
@@ -156,6 +158,7 @@ const createShippedInstallation = (
     plugins: computed<readonly PluginInfo[]>(() => SHIPPED_PLUGINS.map(withShownSettings)),
     catalog: ref(SHIPPED_CATALOG),
     getAudits,
+    ...(getReport ? { getReport } : {}),
     getReadme: (pluginId) => Promise.resolve(SHIPPED_READMES[pluginId] ?? ''),
     getPluginData: () => Promise.resolve(42),
     items: ref(HEALTH),
@@ -452,5 +455,61 @@ export const SettingsCodeAuditUnavailable: Story = {
     await expect(
       await within(panel).findByText('The code audits of this plugin could not be read.'),
     ).toBeVisible()
+  },
+}
+
+const QUALITY_PROVENANCE = {
+  commit: 'c2104695f015b47a0a95809e46f277df98bb7d79',
+  commitUrl: 'https://github.com/jiva-studio/numen/tree/c2104695f015b47a0a95809e46f277df98bb7d79',
+  runUrl: 'https://github.com/jiva-studio/numen/actions/runs/49176923994/attempts/1',
+}
+
+/**
+ * The Quality tab of a plugin the registry reports on: its checks with the build provenance, the
+ * tests of Go and TypeScript side by side, its dependencies and no known vulnerabilities.
+ */
+export const SettingsQualityOfAPlugin: Story = {
+  render: () => ({
+    components: { SettingsTab },
+    setup: () => {
+      const installation = createShippedInstallation(undefined, (pluginId) =>
+        Promise.resolve(
+          asValue(
+            createMockReport(
+              pluginId === AUDITED_PLUGIN
+                ? {}
+                : { releases: [], checks: [], quality: null, dependencies: null },
+            ),
+          ),
+        ),
+      )
+      const catalog = SHIPPED_CATALOG.map((one) =>
+        one.id === AUDITED_PLUGIN ? { ...one, provenance: QUALITY_PROVENANCE } : one,
+      )
+      return {
+        state: createSettingsState(
+          { ...installation, plugin: { ...installation.plugin, catalog: ref(catalog) } },
+          { initialPluginId: ref(AUDITED_PLUGIN) },
+        ),
+      }
+    },
+    template: `
+      <div class="numen" style="block-size: 52rem; background: var(--numen-surface)">
+        <SettingsTab :state="state" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Quality' }))
+    const panel = canvas.getByRole('tabpanel')
+
+    await expect(await within(panel).findByText('5 passed · 1 warning')).toBeVisible()
+    await expect(within(panel).getByText('c210469')).toBeVisible()
+    await expect(within(panel).getByRole('link', { name: 'Build log' })).toBeVisible()
+    await expect(within(panel).getByRole('cell', { name: '82.2%' })).toBeVisible()
+    await expect(within(panel).getByText('3 direct · 5 indirect')).toBeVisible()
+    await expect(within(panel).getAllByText('No known vulnerabilities.')).toHaveLength(1)
+    await expect(within(panel).queryByText('Vulnerabilities')).toBeNull()
   },
 }

@@ -212,6 +212,7 @@ const create = (timing: Timing, shown: 'system' | 'appearance') => {
           processes: api.plugins.processes,
           readReadme: api.plugins.readReadme,
           readAudits: api.plugins.readAudits,
+          readReport: api.plugins.readReport,
           listRowOptions: configuration.connection.listRowOptions,
         },
         rest,

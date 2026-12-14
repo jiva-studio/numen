@@ -21,6 +21,11 @@ service CatalogService {
   // ListCatalogAudits lists the code audits of a plugin that the public registry publishes, of any
   // version, newest first, a page at a time. A plugin no source lists has none.
   rpc ListCatalogAudits(ListCatalogAuditsRequest) returns (ListCatalogAuditsResponse);
+  // GetCatalogReport returns what the public registry publishes about a plugin besides its security: its
+  // releases, the checks it ran, the quality it measured, its dependencies, the files it downloads and the
+  // files of its release. A plugin no source lists, or of which the registry publishes nothing, has an
+  // empty report, and a registry never read gives the same.
+  rpc GetCatalogReport(GetCatalogReportRequest) returns (GetCatalogReportResponse);
 }
 
 // CatalogState is the status of a plugin in the application.
@@ -165,4 +170,116 @@ message FindCatalogEntryByTabKindResponse {
   ErrorCode error = 1;
   CatalogEntry entry = 2;
   repeated CatalogSourceError source_errors = 3;
+}
+
+message GetCatalogReportRequest {
+  string id = 1;
+}
+
+message GetCatalogReportResponse {
+  CatalogReport report = 1;
+}
+
+// CatalogReport is what the public registry publishes about a plugin besides its security. releases are
+// of every version, newest first; checks, quality, dependencies, downloads and artifacts are of the
+// version the registry lists. quality and dependencies are absent where the registry measured or read
+// none.
+message CatalogReport {
+  repeated CatalogRelease releases = 1;
+  repeated CatalogCheck checks = 2;
+  CatalogQuality quality = 3;
+  CatalogDependencies dependencies = 4;
+  repeated CatalogDownload downloads = 5;
+  repeated CatalogArtifact artifacts = 6;
+}
+
+// CatalogRelease is one version of a plugin: date is the RFC 3339 time of its release, changes are its
+// changes one per line, and notes are its notes in Markdown where the author wrote notes instead.
+message CatalogRelease {
+  string version = 1;
+  string date = 2;
+  repeated string changes = 3;
+  string notes = 4;
+}
+
+// CatalogCheck is one check the registry ran on a plugin: status is pass, warn, fail, info (a fact that
+// passes nothing) or skipped (not run), and detail is what it found, in lines.
+message CatalogCheck {
+  string id = 1;
+  string status = 2;
+  string detail = 3;
+}
+
+// CatalogQuality is what the tests of a plugin measure: is_reported_by_author marks numbers the author
+// publishes, and the counts are of its Go tests, TypeScript tests and stories.
+message CatalogQuality {
+  bool is_reported_by_author = 1;
+  repeated CatalogQualityTarget targets = 2;
+  int32 go_tests = 3;
+  int32 typescript_tests = 4;
+  int32 stories = 5;
+}
+
+// CatalogQualityTarget is the mutation score and the coverage of one language of a plugin, in percent:
+// kind is go or ts, empty for the plugin measured as a whole; a measure not taken is absent.
+message CatalogQualityTarget {
+  string kind = 1;
+  optional double mutation_score = 2;
+  optional double coverage = 3;
+}
+
+// CatalogDependencies is the third-party code of a plugin: its direct packages, the number of indirect Go
+// modules and npm packages, and the known vulnerabilities of them.
+message CatalogDependencies {
+  repeated CatalogDependency packages = 1;
+  int32 indirect_go = 2;
+  int32 indirect_npm = 3;
+  repeated CatalogVulnerability vulnerabilities = 4;
+}
+
+// CatalogDependency is one direct third-party package: ecosystem is go or npm, and license is empty where
+// it is not known.
+message CatalogDependency {
+  string ecosystem = 1;
+  string name = 2;
+  string version = 3;
+  string license = 4;
+}
+
+// CatalogVulnerability is one known vulnerability of a third-party package and the address of its advisory.
+message CatalogVulnerability {
+  string id = 1;
+  string url = 2;
+  string summary = 3;
+  string ecosystem = 4;
+  string name = 5;
+  string version = 6;
+}
+
+// CatalogDownload is a file a plugin downloads when it runs, such as a runtime, with its file of each
+// platform.
+message CatalogDownload {
+  string id = 1;
+  string kind = 2;
+  string version = 3;
+  repeated CatalogDownloadFile platforms = 4;
+}
+
+// CatalogDownloadFile is the file of a download for one platform, such as linux/amd64; size is in bytes
+// and absent where it is not known.
+message CatalogDownloadFile {
+  string platform = 1;
+  optional int64 size = 2;
+  string sha256 = 3;
+}
+
+// CatalogArtifact is one file of the release of a plugin; arch and sha256 are empty where the registry
+// names none.
+message CatalogArtifact {
+  string name = 1;
+  string platform = 2;
+  string arch = 3;
+  int64 size = 4;
+  string sha256 = 5;
+  string url = 6;
 }

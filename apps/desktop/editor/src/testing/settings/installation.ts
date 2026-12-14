@@ -63,6 +63,7 @@ const PLUGIN_KEYS = [
   'getIdentityViews',
   'getSlotGroups',
   'getAudits',
+  'getReport',
 ]
 const FILES_KEYS = ['getPluginData', 'deletePluginData', 'getReadme']
 const HEALTH_KEYS = ['items', 'canRunCommand', 'runCommand']
@@ -75,6 +76,15 @@ const CONNECTIONS_KEYS = [
   'listRowOptions',
   'countNotes',
 ]
+
+const EMPTY_REPORT = {
+  releases: [],
+  checks: [],
+  quality: null,
+  dependencies: null,
+  downloads: [],
+  artifacts: [],
+}
 
 const pickOf = (source: object, keys: readonly string[]): object =>
   Object.fromEntries(Object.entries(source).filter(([key]) => keys.includes(key)))
@@ -109,6 +119,7 @@ export const createInstallation = (overrides: InstallationOverrides = {}): Insta
     getSettingsViews: () => new Map(),
     getIdentityViews: () => [],
     getAudits: () => Promise.resolve(asValue([])),
+    getReport: () => Promise.resolve(asValue(EMPTY_REPORT)),
     files: {
       getPluginData: () => Promise.resolve(0),
       deletePluginData: () => Promise.resolve(''),
