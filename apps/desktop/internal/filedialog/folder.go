@@ -5,9 +5,6 @@ import (
 	"path/filepath"
 )
 
-// getStartingFolder returns the folder a dialog opens at: startingAt when the caller names one, else the
-// user's documents folder, else the home folder.
-// A dialog given no folder opens at the working directory on Windows, which is System32 for a packaged app.
 func getStartingFolder(startingAt string) string {
 	if startingAt != "" {
 		return startingAt

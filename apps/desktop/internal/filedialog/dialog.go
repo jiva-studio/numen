@@ -14,7 +14,9 @@ import (
 // Dialog is the system folder dialog, opened by the toolkit that owns the
 // window. It belongs to that window and opens over it.
 //
-// One dialog is open at a time.
+// One dialog is open at a time. A dialog whose caller names no folder opens at the user's documents
+// folder, or the home folder without one: given no folder, Windows opens the working directory, which
+// is System32 for a packaged app.
 type Dialog struct {
 	window application.Window
 
