@@ -50,6 +50,9 @@ const getRowTexts = (island: DOMWrapper<Element> | undefined) =>
     row.findAll(':scope > *').map((cell) => cell.text().replace(/\s+/g, ' ')),
   )
 
+const getRowCells = (island: DOMWrapper<Element> | undefined) =>
+  (island?.findAll('tr') ?? []).map((row) => row.findAll('th, td').map((cell) => cell.text()))
+
 describe('the Quality tab', () => {
   it('follows Contributes where the registry reports on the plugin', () => {
     const tabs = drawPage(createMockReport())
@@ -120,22 +123,20 @@ describe('the Quality tab', () => {
     expect(checks?.find('.plugin-check-row__provenance').exists()).toBe(false)
   })
 
-  it('sets the tests, the mutation score, the coverage and the stories of Go and TypeScript side by side', async () => {
+  it('shows the tests, the mutation score, the coverage and the stories of the plugin as a whole', async () => {
     const tests = findIsland(await openQuality(createMockReport()), 'Tests')
 
-    expect(tests?.findAll('thead th').map((one) => one.text())).toStrictEqual(['Go', 'TypeScript'])
-    expect(
-      tests?.findAll('tbody tr').map((row) => row.findAll('th, td').map((cell) => cell.text())),
-    ).toStrictEqual([
-      ['Tests', '1980', '584'],
-      ['Mutation score', '82.2%', '90.9%'],
-      ['Coverage', '72.6%', '93%'],
-      ['Stories', '', '70'],
+    expect(getRowCells(tests)).toStrictEqual([
+      ['Tests', '2564'],
+      ['Mutation score', '84.6%'],
+      ['Coverage', '78.1%'],
+      ['Stories', '70'],
     ])
+    expect(tests?.text()).not.toMatch(/\bGo\b|TypeScript/)
     expect(tests?.find('.island-card__aside').exists()).toBe(false)
   })
 
-  it('puts the measures of a Go plugin measured as a whole under Go and leaves TypeScript blank', async () => {
+  it('leaves blank a measure the registry has no value of', async () => {
     const report = createMockReport({
       quality: {
         isReportedByAuthor: true,
@@ -148,36 +149,34 @@ describe('the Quality tab', () => {
 
     const tests = findIsland(await openQuality(report), 'Tests')
 
-    expect(
-      tests?.findAll('tbody tr').map((row) => row.findAll('th, td').map((cell) => cell.text())),
-    ).toStrictEqual([
-      ['Tests', '129', ''],
-      ['Mutation score', '89.5%', ''],
-      ['Coverage', '', ''],
-      ['Stories', '', ''],
+    expect(getRowCells(tests)).toStrictEqual([
+      ['Tests', '129'],
+      ['Mutation score', '89.5%'],
+      ['Coverage', ''],
+      ['Stories', ''],
     ])
     expect(tests?.get('.island-card__aside').text()).toBe('Reported by the author')
   })
 
-  it('puts the measures of a TypeScript plugin measured as a whole under TypeScript', async () => {
+  it('shows no mutation score or coverage measured of one language only', async () => {
     const report = createMockReport({
       quality: {
         isReportedByAuthor: false,
-        targets: [{ kind: 'all', mutationScore: 75, coverage: 80 }],
-        goTests: 0,
-        typescriptTests: 40,
+        targets: [{ kind: 'go', mutationScore: 82.2, coverage: 72.6 }],
+        goTests: 40,
+        typescriptTests: 12,
         stories: 3,
       },
     })
 
     const tests = findIsland(await openQuality(report), 'Tests')
 
-    expect(
-      tests
-        ?.findAll('tbody tr')[1]
-        ?.findAll('td')
-        .map((cell) => cell.text()),
-    ).toStrictEqual(['', '75%'])
+    expect(getRowCells(tests)).toStrictEqual([
+      ['Tests', '52'],
+      ['Mutation score', ''],
+      ['Coverage', ''],
+      ['Stories', '3'],
+    ])
   })
 
   it('lists the direct dependencies and counts the indirect ones in the header', async () => {

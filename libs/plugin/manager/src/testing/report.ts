@@ -52,10 +52,7 @@ export function createMockReport(overrides: Partial<PluginReport> = {}): PluginR
     ],
     quality: {
       isReportedByAuthor: false,
-      targets: [
-        { kind: 'go', mutationScore: 82.2, coverage: 72.6 },
-        { kind: 'ts', mutationScore: 90.9, coverage: 93 },
-      ],
+      targets: [{ kind: 'all', mutationScore: 84.6, coverage: 78.1 }],
       goTests: 1980,
       typescriptTests: 584,
       stories: 70,

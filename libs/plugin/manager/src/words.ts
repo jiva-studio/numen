@@ -240,7 +240,6 @@ export const PLUGIN_WORDS = {
   sourceCommit: 'Source commit',
   buildLog: 'Build log',
   tests: 'Tests',
-  testLanguages: { go: 'Go', typescript: 'TypeScript' },
   testRows: {
     tests: 'Tests',
     mutationScore: 'Mutation score',

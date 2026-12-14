@@ -557,7 +557,7 @@ export const SettingsQualityOfAPlugin: Story = {
     await expect(await within(panel).findByText('5 passed · 1 warning')).toBeVisible()
     await expect(within(panel).getByText('c210469')).toBeVisible()
     await expect(within(panel).getByRole('link', { name: 'Build log' })).toBeVisible()
-    await expect(within(panel).getByRole('cell', { name: '82.2%' })).toBeVisible()
+    await expect(within(panel).getByRole('cell', { name: '84.6%' })).toBeVisible()
     await expect(within(panel).getByText('3 direct · 5 indirect')).toBeVisible()
     await expect(within(panel).getAllByText('No known vulnerabilities.')).toHaveLength(1)
     await expect(within(panel).queryByText('Vulnerabilities')).toBeNull()
