@@ -2,7 +2,7 @@ name: "Restore cached apt packages"
 description: "Restores the .deb files apt downloads from a cache keyed on what the packages are chosen by, so a run on an unchanged key downloads nothing; the caller saves them after the install"
 inputs:
   key:
-    description: "The name and the inputs the package set follows from; the runner image is added"
+    description: "The name and the inputs the package set follows from; the runner architecture and image are added"
     required: true
 outputs:
   cache-hit:
@@ -23,15 +23,17 @@ runs:
       shell: bash
       env:
         PREFIX: apt-${{ inputs.key }}-${{ runner.os }}
+        # An arm64 machine fetches other .deb files than an x64 one.
+        ARCH: ${{ runner.arch }}
       run: |
         mkdir -p "$HOME/.cache/apt-archives/partial"
         chmod 755 "$HOME" "$HOME/.cache" "$HOME/.cache/apt-archives"
         sudo chown _apt:root "$HOME/.cache/apt-archives/partial" || true
         echo "Dir::Cache::archives \"$HOME/.cache/apt-archives\";" | sudo tee /etc/apt/apt.conf.d/99-numen-archives > /dev/null
-        echo "prefix=$PREFIX-${ImageOS:-unknown}" >> "$GITHUB_OUTPUT"
+        echo "prefix=$PREFIX-$ARCH-${ImageOS:-unknown}" >> "$GITHUB_OUTPUT"
         echo "legacy=$PREFIX-2" >> "$GITHUB_OUTPUT"
         echo "image-os=${ImageOS:-unknown}" >> "$GITHUB_OUTPUT"
-        echo "key=$PREFIX-${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+        echo "key=$PREFIX-$ARCH-${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
 
     - id: cache
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

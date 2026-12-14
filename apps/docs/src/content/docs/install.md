@@ -54,6 +54,8 @@ flatpak override --user --filesystem=/where/the/vault/is md.numen.Numen
 sudo snap install --dangerous ./numen-linux-amd64.snap
 ```
 
+On an arm64 machine the file is `numen-linux-arm64.snap`.
+
 A snap can access your home folder and, once you allow it, a disk you plug in:
 
 ```sh

@@ -229,11 +229,21 @@ jobs:
       publish_release: false
       artifact_name: release-plugin-archives
 
+  # The window links against WebKitGTK through cgo, so each architecture is
+  # built on a machine of its own. The arm64 build goes into the snap only.
   linux:
-    name: Linux
+    name: Linux ${{ matrix.arch }}
     needs: [naming, plugins]
     if: needs.naming.outputs.linux == 'true'
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
     timeout-minutes: 45
@@ -319,6 +329,8 @@ jobs:
       # places a machine keeps such things. What the other packages are built
       # from is gathered here once.
       - name: Stage Linux artifacts
+        env:
+          ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
           tree="$RUNNER_TEMP/tree"
@@ -327,7 +339,7 @@ jobs:
           install -Dm755 "$RUNNER_TEMP/numen" "$tree/numen"
           install -Dm755 "$RUNNER_TEMP/numen-flashcards" "$tree/numen-flashcards"
 
-          .github/scripts/unpack-plugin-archives.sh "$RUNNER_TEMP/plugin-archives" plugins "$tree/plugins" linux amd64
+          .github/scripts/unpack-plugin-archives.sh "$RUNNER_TEMP/plugin-archives" plugins "$tree/plugins" linux "$ARCH"
           .github/scripts/check-staged-plugins.sh plugins "$tree/plugins"
 
           install -Dm644 "$at/numen.desktop" -t "$tree/share/applications"
@@ -348,8 +360,9 @@ jobs:
       - name: Create Linux tarball
         env:
           VERSION: ${{ needs.naming.outputs.version }}
+          ARCH: ${{ matrix.arch }}
         run: |
-          tar czf "$RUNNER_TEMP/numen_${VERSION}_linux_amd64.tar.gz" \
+          tar czf "$RUNNER_TEMP/numen_${VERSION}_linux_${ARCH}.tar.gz" \
             -C "$RUNNER_TEMP/tree" numen numen-flashcards share plugins
 
       # One description, both package managers. What goes into a package is
@@ -357,6 +370,7 @@ jobs:
       # wherever nfpm is run. A dash before a prerelease becomes a tilde in the
       # package's own version, which is where both managers sort it earliest.
       - name: Build Debian and RPM packages
+        if: matrix.arch == 'amd64'
         env:
           VERSION: ${{ needs.naming.outputs.version }}
         run: |
@@ -386,6 +400,7 @@ jobs:
       # release this run makes, and the sum of the file itself, so the recipe is
       # finished before the file it names is up.
       - name: Build Arch package
+        if: matrix.arch == 'amd64'
         env:
           VERSION: ${{ needs.naming.outputs.version }}
           STAMP: ${{ needs.naming.outputs.stamp }}
@@ -430,6 +445,7 @@ jobs:
 
       # Standalone Nix flake carrying the URL and hash of this release archive.
       - name: Build Nix flake
+        if: matrix.arch == 'amd64'
         env:
           VERSION: ${{ needs.naming.outputs.version }}
           STAMP: ${{ needs.naming.outputs.stamp }}
@@ -460,6 +476,7 @@ jobs:
           tar czf "$RUNNER_TEMP/numen-nix.tar.gz" -C "$flake" .
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.arch == 'amd64'
         with:
           name: numen-linux-amd64
           path: |
@@ -468,9 +485,20 @@ jobs:
             ${{ runner.temp }}/*.rpm
           if-no-files-found: error
 
+      # The stage job takes every artifact named numen-*, and this archive is
+      # not a release file.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.arch == 'arm64'
+        with:
+          name: linux-arm64
+          path: ${{ runner.temp }}/numen_*_linux_arm64.tar.gz
+          retention-days: 1
+          if-no-files-found: error
+
       # The two recipes stand on their own: they are read rather than run, and
       # they go on the release under names with no version in them.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.arch == 'amd64'
         with:
           name: numen-linux-recipes
           path: |
@@ -567,10 +595,20 @@ jobs:
   # toolkit; the browser is carried here, so a machine whose platform holds
   # another one runs this build all the same.
   snap:
-    name: Snap
+    name: Snap ${{ matrix.arch }}
     needs: [naming, linux]
     if: needs.naming.outputs.linux == 'true'
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            built: numen-linux-amd64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            built: linux-arm64
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
     timeout-minutes: 45
@@ -582,7 +620,7 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: numen-linux-amd64
+          name: ${{ matrix.built }}
           path: ${{ runner.temp }}/built
 
       # A snap holds what it runs under `bin` and `share`, and it is told its
@@ -590,6 +628,7 @@ jobs:
       - name: Stage Snap artifacts
         env:
           VERSION: ${{ needs.naming.outputs.version }}
+          ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/work"
@@ -598,7 +637,7 @@ jobs:
 
           at=apps/desktop/build/linux/snap
 
-          tar xzf "$RUNNER_TEMP"/built/numen_*_linux_amd64.tar.gz -C "$staged"
+          tar xzf "$RUNNER_TEMP"/built/numen_*_linux_"$ARCH".tar.gz -C "$staged"
           mv "$staged/numen" "$staged/numen-flashcards" "$staged/bin/"
           mkdir -p "$staged/lib/numen"
           mv "$staged/plugins" "$staged/lib/numen/plugins"
@@ -616,6 +655,7 @@ jobs:
       - name: Rename Snap package
         env:
           VERSION: ${{ needs.naming.outputs.version }}
+          ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
           built=$(find "$RUNNER_TEMP/work" -maxdepth 1 -name '*.snap' -print -quit)
@@ -623,13 +663,13 @@ jobs:
             echo "::error::the run made no snap"
             exit 1
           fi
-          mv "$built" "$RUNNER_TEMP/numen_${VERSION}_linux_amd64.snap"
-          ls -la "$RUNNER_TEMP/numen_${VERSION}_linux_amd64.snap"
+          mv "$built" "$RUNNER_TEMP/numen_${VERSION}_linux_${ARCH}.snap"
+          ls -la "$RUNNER_TEMP/numen_${VERSION}_linux_${ARCH}.snap"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: numen-linux-amd64-snap
-          path: ${{ runner.temp }}/numen_*_linux_amd64.snap
+          name: numen-linux-${{ matrix.arch }}-snap
+          path: ${{ runner.temp }}/numen_*_linux_${{ matrix.arch }}.snap
           if-no-files-found: error
 
   # Windows reaches the system's browser through a component written in Go, so
@@ -1022,7 +1062,8 @@ jobs:
             "*.deb|numen-linux-amd64.deb|linux|amd64|deb"
             "*.rpm|numen-linux-amd64.rpm|linux|amd64|rpm"
             "*.flatpak|numen-linux-amd64.flatpak|linux|amd64|flatpak"
-            "*.snap|numen-linux-amd64.snap|linux|amd64|snap"
+            "numen_*_linux_amd64.snap|numen-linux-amd64.snap|linux|amd64|snap"
+            "numen_*_linux_arm64.snap|numen-linux-arm64.snap|linux|arm64|snap"
           )
 
           for row in "${builds[@]}"; do
@@ -1200,20 +1241,24 @@ jobs:
             $prerelease \
             "${assets[@]}"
 
-  # The snap goes to the Snap Store as numen-md: a stable release to its stable
+  # The snaps go to the Snap Store as numen-md: a stable release to its stable
   # channel, a nightly to edge.
   snapstore:
-    name: Snap Store
+    name: Snap Store ${{ matrix.arch }}
     environment: production
     if: ${{ !cancelled() && needs.announce.result == 'success' && needs.snap.result == 'success' }}
     needs: [naming, snap, announce]
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
     runs-on: ubuntu-24.04
     permissions: {}
     timeout-minutes: 30
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: numen-linux-amd64-snap
+          name: numen-linux-${{ matrix.arch }}-snap
           path: ${{ runner.temp }}/snap
 
       - name: Find the snap
