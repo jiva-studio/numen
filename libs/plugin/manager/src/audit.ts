@@ -103,8 +103,7 @@ export const formatAuditDate = (iso: string): string => {
 
 const SHORT_COMMIT_LENGTH = 7
 
-/** The commit an audit read, cut to the length a person compares by eye. */
-export const formatAuditCommit = (commit: string): string => commit.slice(0, SHORT_COMMIT_LENGTH)
+const formatAuditCommit = (commit: string): string => commit.slice(0, SHORT_COMMIT_LENGTH)
 
 /**
  * The facts of the shown audit: its version, its day, its commit, the model that reviewed the code
