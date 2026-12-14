@@ -253,3 +253,25 @@ func TestSettingsThatCannotBeReadApplyTheDefaultAppearanceAndWarn(t *testing.T) 
 		t.Errorf("warnings = %q, want the reason the settings were not read", desk.appearance.warnings)
 	}
 }
+
+func TestScalesBelowOneApply(t *testing.T) {
+	desk := createThemesDesk(t, themedomain.Appearance{ThemeName: themedomain.Default, TextScale: 0.9})
+	desk.scales = themeusecase.NewScales(0.85, 0)
+
+	if got := desk.getThemes().Appearance; got.InterfaceScale != 0.85 || got.TextScale != 0.9 {
+		t.Errorf("interface scale %v and text scale %v, want 0.85 and 0.9", got.InterfaceScale, got.TextScale)
+	}
+}
+
+func TestChoosingTheInterfaceScaleKeepsTheCommandLineTextScale(t *testing.T) {
+	desk := createThemesDesk(t, themedomain.Appearance{ThemeName: themedomain.Default})
+	desk.scales = themeusecase.NewScales(0, 1.2)
+
+	if err := desk.writeAppearance(themedomain.Appearance{ThemeName: themedomain.Default, InterfaceScale: 1.3}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := desk.getThemes().Appearance; got.TextScale != 1.2 {
+		t.Errorf("text scale %v after the user chose an interface scale, want the command line 1.2", got.TextScale)
+	}
+}

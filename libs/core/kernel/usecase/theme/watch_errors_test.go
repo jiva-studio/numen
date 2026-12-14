@@ -3,6 +3,7 @@ package theme_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -96,6 +97,47 @@ func TestWatchThemesReportsPluginChangesUntilASendFails(t *testing.T) {
 		synctest.Wait()
 		if hasEnded, err := getResult(result); !hasEnded || !errors.Is(err, closedWindow) {
 			t.Fatalf("watch ended %v with %v, want %v", hasEnded, err, closedWindow)
+		}
+	})
+}
+
+// brokenFolder is a themes folder whose watch cannot start.
+type brokenFolder struct{ err error }
+
+func (b brokenFolder) WatchOwnThemes(context.Context, time.Duration) (<-chan []string, error) {
+	return nil, b.err
+}
+
+func TestWatchThemesReturnsWhyTheFolderWatchCannotStart(t *testing.T) {
+	tooManyWatches := errors.New("too many open watches")
+	watch := themeusecase.NewWatchThemes(themeusecase.Sources{Plugins: createFakePlugins()}, brokenFolder{err: tooManyWatches}, 0, nil)
+
+	err := watch.Execute(t.Context(), func([]string) error { return nil })
+
+	if !errors.Is(err, themeusecase.ErrWatchUnavailable) || !errors.Is(err, tooManyWatches) {
+		t.Fatalf("Execute() = %v, want %v and %v", err, themeusecase.ErrWatchUnavailable, tooManyWatches)
+	}
+}
+
+func TestWatchThemesSendsTheNamesOfTheChangedOwnThemes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		folder := folderEvents{changed: make(chan []string)}
+		sent := make(chan []string, 1)
+		result := runWatch(t.Context(), createFakePlugins(), folder, make(chan struct{}), func(names []string) error {
+			sent <- names
+			return nil
+		})
+
+		folder.changed <- []string{"nord", "paper"}
+		synctest.Wait()
+
+		if names := <-sent; !slices.Equal(names, []string{"mine:nord", "mine:paper"}) {
+			t.Fatalf("sent %q, want mine:nord and mine:paper", names)
+		}
+		close(folder.changed)
+		synctest.Wait()
+		if hasEnded, err := getResult(result); !hasEnded || err != nil {
+			t.Fatalf("watch ended %v with %v, want it ended without an error", hasEnded, err)
 		}
 	})
 }

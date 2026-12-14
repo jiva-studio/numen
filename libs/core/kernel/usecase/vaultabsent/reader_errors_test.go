@@ -39,6 +39,10 @@ func (u unreadableVault) List(context.Context, string) ([]domain.Entry, error) {
 
 func (u unreadableVault) Read(context.Context, string) ([]byte, error) { return nil, u.err }
 
+func (u unreadableVault) StatFile(context.Context, string) (domain.FileStat, error) {
+	return domain.FileStat{}, u.err
+}
+
 // unreadableRegistry is a registry of absent files that cannot be read.
 type unreadableRegistry struct {
 	vaultport.AbsentFiles
@@ -93,6 +97,9 @@ func TestAVaultThatCannotBeReadReturnsItsError(t *testing.T) {
 	}
 	if _, err := reader.Read(t.Context(), guidePath); !errors.Is(err, diskFailed) {
 		t.Errorf("Read() = %v, want %v", err, diskFailed)
+	}
+	if _, err := reader.StatFile(t.Context(), guidePath); !errors.Is(err, diskFailed) {
+		t.Errorf("StatFile() = %v, want %v", err, diskFailed)
 	}
 }
 
@@ -207,5 +214,30 @@ func TestWrapShowsTheAbsentFilesOnlyWhereThereIsARegistry(t *testing.T) {
 	}
 	if got := walk(t, reader); !got[guidePath].IsAbsent {
 		t.Errorf("walk = %+v, want the absent guide", got)
+	}
+}
+
+func isServedByAll(string) bool { return true }
+
+func TestStatFileWithEveryProviderServingFindsOnlyTheListedFiles(t *testing.T) {
+	reader := openPhoneServing(t, isServedByAll, nil, getGuide())
+
+	stat, err := reader.StatFile(t.Context(), guidePath)
+	if err != nil || stat.Size != getGuide().Size || !stat.IsAbsent {
+		t.Errorf("StatFile of the guide = (%+v, %v), want the absent guide", stat, err)
+	}
+	if _, err := reader.StatFile(t.Context(), "Books/None.pdf"); !errors.Is(err, edit.ErrNotExist) {
+		t.Errorf("StatFile of a path with nothing = %v, want %v", err, edit.ErrNotExist)
+	}
+}
+
+func TestWalkFilesListsTheAbsentFilesAfterADownloadedOne(t *testing.T) {
+	atlas := getGuide()
+	atlas.Path = "Books/Zeta.pdf"
+
+	got := walk(t, openPhone(t, map[string]string{guidePath: "bytes"}, getGuide(), atlas))
+
+	if len(got) != 2 || got[guidePath].IsAbsent || !got[atlas.Path].IsAbsent {
+		t.Fatalf("got %+v, want the downloaded guide and the absent Zeta", got)
 	}
 }
