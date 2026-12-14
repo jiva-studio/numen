@@ -82,7 +82,7 @@ export class ConnectionsDriver {
     await this.page.chooseType(entry.type)
     await this.page.fill('Name', entry.name)
     if (entry.service !== undefined) await this.page.fill('Address', await this.services.getAddress(entry.service))
-    if (entry.key !== undefined) await this.page.fill(KEY_LABEL, this.keys.read(entry.key))
+    if (entry.key !== undefined) await this.page.fillSecret(KEY_LABEL, this.keys.read(entry.key))
     await this.page.save()
     await expect(this.page.getRow(panel, entry.name)).toHaveCount(1)
   }
@@ -94,7 +94,7 @@ export class ConnectionsDriver {
   async giveKey(name: string, key: string): Promise<void> {
     const panel = await this.settings.showConnections()
     await this.page.openEdit(panel, name)
-    await this.page.fill(KEY_LABEL, this.keys.read(key))
+    await this.page.fillSecret(KEY_LABEL, this.keys.read(key))
     await this.page.save()
   }
 
