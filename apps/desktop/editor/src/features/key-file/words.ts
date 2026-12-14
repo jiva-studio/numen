@@ -28,7 +28,7 @@ export const WORDS = {
   rowPlaintext: 'In a plain file. Anyone with access to your files can read your keys.',
   startTitle: 'This computer has no system keychain',
   startText:
-    'Numen keeps your keys in a file. Anyone who can read your files can read a plain file; a passphrase protects it.',
+    'Numen keeps your keys in a file. A plain file is readable by anyone with access to your files; a passphrase protects it.',
   startPlaintext: 'Keep in a plain file',
   startPassphrase: 'Protect with a passphrase',
   startPassphraseText:

@@ -126,7 +126,7 @@ describe('where the keys are kept before it is chosen', () => {
     expect(tab.text()).toContain('In a plain file.')
   })
 
-  it('opens the passphrase fields, says when the passphrase is asked and keeps the repeated one', async () => {
+  it('opens the passphrase fields and keeps a repeated passphrase', async () => {
     const core = createCore('unset')
     const tab = await openPage(core)
 
