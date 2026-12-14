@@ -108,9 +108,9 @@ export const SavesTheQueryAfterTypingPauses: Story = {
       AFTER_PAUSE,
     )
     await expect(countWholeSaves()).toBe(1)
-    // A runner that stalls between two keys for longer than the pause saves a part of the query, as
-    // the app does; every save comes a pause after the input before it. The margin covers the
-    // timer clock running up to a few milliseconds apart from performance.now().
+    // Invariant: each save starts QUERY_PAUSE_MS after the last input before it; a gap of that
+    // length between two keys saves a prefix. setTimeout may fire a few milliseconds early against
+    // performance.now().
     for (const saveTime of saveTimes) {
       const lastInput = Math.max(...inputTimes.filter((time) => time <= saveTime))
       await expect(saveTime - lastInput).toBeGreaterThanOrEqual(QUERY_PAUSE_MS - 10)
