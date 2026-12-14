@@ -42,7 +42,7 @@ func (s *shownTasks) get(id string) (work.Task, bool) {
 	return task, isShown
 }
 
-// indexHolds says whether the index holds a note of any vault.
+// indexHolds reports whether the index has a note of any vault.
 type indexHolds struct {
 	mu    sync.Mutex
 	holds bool
