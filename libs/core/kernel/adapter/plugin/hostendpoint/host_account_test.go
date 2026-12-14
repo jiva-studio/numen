@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -222,9 +223,28 @@ func TestADeviceWithoutAnIdentityAnswersErrorCodeNoIdentity(t *testing.T) {
 	}
 }
 
-func TestAKeyStoreFailureIsInternal(t *testing.T) {
+func TestAKeyStoreFailureAnswersErrorCodeKeyStoreFailed(t *testing.T) {
 	h := newAccountHost(t)
-	h.operations.err = errors.New("the keychain refuses")
+	h.operations.err = fmt.Errorf("%w: read the identity: %w", identitydomain.ErrKeyStore, errors.New("the keychain is locked"))
+	client := h.client("token-a")
+
+	signResp, signErr := client.SignAsDevice(t.Context(), connect.NewRequest(&v1.SignAsDeviceRequest{Message: []byte("m")}))
+	readResp, readErr := client.GetPublicIdentity(t.Context(), connect.NewRequest(&v1.GetPublicIdentityRequest{}))
+
+	if signErr != nil || readErr != nil {
+		t.Fatalf("sign = %v, read = %v", signErr, readErr)
+	}
+	if signResp.Msg.GetError() != v1.ErrorCode_ERROR_CODE_KEY_STORE_FAILED || len(signResp.Msg.GetSignature()) != 0 {
+		t.Errorf("sign = %v, want ERROR_CODE_KEY_STORE_FAILED with empty signature", signResp.Msg)
+	}
+	if readResp.Msg.GetError() != v1.ErrorCode_ERROR_CODE_KEY_STORE_FAILED || readResp.Msg.GetAccountFingerprint() != "" {
+		t.Errorf("read = %v, want ERROR_CODE_KEY_STORE_FAILED with empty fields", readResp.Msg)
+	}
+}
+
+func TestAnUnknownFailureIsInternal(t *testing.T) {
+	h := newAccountHost(t)
+	h.operations.err = errors.New("the core broke")
 
 	_, err := h.client("token-a").GetPublicIdentity(t.Context(), connect.NewRequest(&v1.GetPublicIdentityRequest{}))
 

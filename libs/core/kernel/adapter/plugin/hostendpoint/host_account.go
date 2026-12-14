@@ -102,6 +102,7 @@ func getAccountRefusals() []accountRefusal {
 		{identitydomain.ErrIdentityExists, v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS},
 		{identitydomain.ErrNoLink, v1.ErrorCode_ERROR_CODE_NO_LINK},
 		{identitydomain.ErrNoPendingRevoke, v1.ErrorCode_ERROR_CODE_NO_PENDING_REVOKE},
+		{identitydomain.ErrKeyStore, v1.ErrorCode_ERROR_CODE_KEY_STORE_FAILED},
 	}
 }
 

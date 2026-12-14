@@ -102,6 +102,22 @@ func TestAnIdentityCreatedAfterwardsIsFoundByTheNextCall(t *testing.T) {
 	}
 }
 
+func TestAHostWhoseKeyStoreFailsAnswersErrKeyStoreToEveryCallThatReadsTheIdentity(t *testing.T) {
+	fake := accounttest.NewFake(t, pluginID)
+	fake.FailKeyStore(true)
+	client := newClient(t, fake)
+
+	_, signErr := client.SignAsDevice(t.Context(), []byte("challenge"))
+	_, readErr := client.GetPublicIdentity(t.Context())
+	_, sealErr := client.SealData(t.Context(), []byte("context"), []byte("plain"))
+
+	for name, err := range map[string]error{"sign": signErr, "read": readErr, "seal": sealErr} {
+		if !errors.Is(err, account.ErrKeyStore) {
+			t.Errorf("%s: error = %v, want ErrKeyStore", name, err)
+		}
+	}
+}
+
 func TestAFailureOfTheHostIsNotErrNoIdentity(t *testing.T) {
 	fake := accounttest.NewFake(t, pluginID)
 	broken := errors.New("the keychain refuses")

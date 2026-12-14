@@ -45,6 +45,8 @@ func readError(err error) error {
 		return session.ErrNoPendingRestore
 	case errors.Is(err, sdk.ErrInvalidChain):
 		return session.ErrInvalidChain
+	case errors.Is(err, sdk.ErrKeyStore):
+		return session.ErrKeyStore
 	}
 	return err
 }

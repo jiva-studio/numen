@@ -60,6 +60,10 @@ func newRateLimitedConcern() concern {
 	return concern{"rate-limited", "The sync server is busy", retryAfterFailure, health.Warning}
 }
 
+func newKeyStoreFailedConcern() concern {
+	return concern{"key-store-failed", "Could not read this device's identity. Check the system keychain.", retryAfterFailure, health.Error}
+}
+
 // Failures counts the sign-ins that failed in a row and keeps the item of health of the last one. The wait after a
 // failure is picked from the upper half of a backoff that doubles after each failure in a row, up to five minutes, and is
 // at least the wait a server that limits the calls names.
@@ -142,6 +146,8 @@ func getConcern(cause error, isDeleted, isAdopted bool) concern {
 		return newRevokedConcern()
 	case isDeleted && errors.Is(cause, domain.ErrUnauthenticated):
 		return newAccountDeletedConcern()
+	case errors.Is(cause, domain.ErrKeyStore):
+		return newKeyStoreFailedConcern()
 	case errors.Is(cause, domain.ErrRateLimited):
 		return newRateLimitedConcern()
 	case errors.Is(cause, domain.ErrUpdateRequired):
@@ -171,7 +177,7 @@ func (f *Failures) clearLeft(ctx context.Context) {
 	clearCtx, cancel := context.WithTimeout(ctx, hostCallTimeout)
 	defer cancel()
 	for _, what := range []concern{newServerUnreachableConcern(), newUpdateRequiredConcern(), newRevokedConcern(),
-		newAccountDeletedConcern(), newSignInFailedConcern(), newRateLimitedConcern()} {
+		newAccountDeletedConcern(), newSignInFailedConcern(), newRateLimitedConcern(), newKeyStoreFailedConcern()} {
 		if f.deps.Health.Clear(clearCtx, what.key) != nil {
 			return
 		}
