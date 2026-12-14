@@ -36,7 +36,6 @@ func (s *Reader) readPlacedBook(ctx context.Context, path string) (*epub.Book, e
 		return last.book, nil
 	}
 	raw, info, err := files.Read(ctx, path)
-	// gomutants:disable-next-line BRANCH_IF reason="propagates vault read failure after StatFile succeeded"
 	if err != nil {
 		return nil, readVaultError(path, err)
 	}

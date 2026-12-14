@@ -141,3 +141,26 @@ func TestGetCfiFindsNothingInABookWithNoText(t *testing.T) {
 		t.Errorf("GetCfi on corrupt file: %v, want invalid argument", err)
 	}
 }
+
+type readFailingFiles struct {
+	host.FileReader
+	err error
+}
+
+func (f readFailingFiles) Read(context.Context, string) ([]byte, domain.FileStat, error) {
+	return nil, domain.FileStat{}, f.err
+}
+
+// A book whose file is listed but whose bytes are missing when they are read is not on this
+// device, and not a book that cannot be parsed.
+func TestGetCfiOfABookWithoutItsBytesFailsItsPrecondition(t *testing.T) {
+	books, _ := newGuidedReader(t)
+	goneBooks := NewReader(func(id domain.VaultID) host.FileReader {
+		return readFailingFiles{FileReader: books.getVault(id), err: host.ErrFileAbsent}
+	})
+	t.Cleanup(goneBooks.Close)
+
+	if _, err := goneBooks.GetCfi(t.Context(), "guided.epub", 0); codeOf(err) != KindFailedPrecondition {
+		t.Errorf("GetCfi when Read finds no bytes: %v, want failed precondition", err)
+	}
+}

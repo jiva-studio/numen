@@ -175,7 +175,6 @@ func (s *Writer) finish(key string) {
 func newTask(req Request) host.Task {
 	return host.Task{
 		ID: "text:" + req.Path, Title: "Reading the text of " + path.Base(req.Path), Detail: req.Path,
-		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="task counters and unit start at zero"
 		CompletedCount: 0, TotalCount: 0, Unit: 0, FailureReason: "", IsUserStarted: false,
 	}
 }
@@ -188,13 +187,11 @@ func (s *Writer) writeText(ctx context.Context, req Request) {
 func (s *Writer) finishTask(ctx context.Context, task host.Task, err error) {
 	if err != nil && ctx.Err() == nil {
 		task.FailureReason = err.Error()
-		// gomutants:disable-next-line CONDITIONALS_NEGATION,BRANCH_IF reason="task report failure is logged to stderr"
 		if reportErr := s.queue.ReportTask(context.WithoutCancel(ctx), task); reportErr != nil {
 			s.reportError("show the task "+task.ID, reportErr)
 		}
 		return
 	}
-	// gomutants:disable-next-line CONDITIONALS_NEGATION,BRANCH_IF reason="task finish failure is logged to stderr"
 	if finishErr := s.queue.FinishTask(context.WithoutCancel(ctx), task.ID); finishErr != nil {
 		s.reportError("finish the task "+task.ID, finishErr)
 	}
@@ -205,7 +202,6 @@ func (s *Writer) putText(ctx context.Context, req Request, task host.Task) (err 
 	if err != nil {
 		return fmt.Errorf("wait for a turn to read %s: %w", req.Path, err)
 	}
-	// gomutants:disable-next-line STATEMENT_REMOVE reason="releases queue turn when putText finishes"
 	defer func() { err = errors.Join(err, turn.Release()) }()
 	if err := s.queue.ReportTask(ctx, task); err != nil {
 		return err

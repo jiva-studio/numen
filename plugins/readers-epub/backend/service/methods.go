@@ -19,7 +19,7 @@ func mountMethods(s *server.Server, methods *bookwire.Methods) error {
 	server.Handle(a, "ReadBookEntry", withVault(methods.ReadBookEntry))
 	server.Handle(a, "GetCfi", withVault(methods.GetCfi))
 	server.Handle(a, "FindOffset", withVault(methods.FindOffset))
-	// gomutants:disable-next-line RETURN_ERROR_NIL reason="mountMethods returns any handler registration error accumulated on a"
+	// gomutants:disable-next-line RETURN_ERROR_NIL reason="the service name and the five method names are valid constants, so a.Err() is nil"
 	return a.Err()
 }
 
