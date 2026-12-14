@@ -13,9 +13,9 @@ import { computed, ref, shallowReactive, type Component } from 'vue'
 
 import type { Installation } from '../types'
 import SettingsTab from './SettingsTab.vue'
-import { asValue } from '@numen/result'
+import { asFailure, asValue } from '@numen/result'
 import type { PluginAudit } from '@numen/plugin-manager'
-import type { PluginHealthItem } from '@/entities/plugin'
+import type { AuditAnswer, PluginHealthItem } from '@/entities/plugin'
 import type { PluginInfo, SettingEdit } from '@/entities/settings'
 import type { JsonValue } from '@/shared/api/json'
 import { SETTINGS } from '@/entities/tab'
@@ -288,12 +288,21 @@ const createAudits = (version: string): readonly PluginAudit[] => [
     version,
     commit: '4f0c2a9e1b',
     auditedAt: '2026-12-05T10:00:00Z',
-    status: 'pass',
+    status: 'warn',
     reviewer: 'Example Model',
-    summary: 'Starts the `claude` program and reads the notes of the vault it is asked about.',
+    summary:
+      'Starts the `claude` program, reads the notes of the vault it is asked about and sends the question to the address in `api.url`.',
     charsRead: 3000,
     charsTotal: 4000,
     findings: [
+      {
+        severity: 'warning',
+        rule: 'go-net',
+        file: 'backend/adapter/transport/client.go',
+        line: 88,
+        message: 'Sends data to a server.',
+        explanation: 'It sends the question and the notes it quotes to the address in `api.url`.',
+      },
       {
         severity: 'info',
         rule: 'go-exec',
@@ -302,77 +311,146 @@ const createAudits = (version: string): readonly PluginAudit[] => [
         message: 'Runs a program.',
         explanation: 'It runs the `claude` program that the person installed.',
       },
+      {
+        severity: 'info',
+        rule: 'go-exec',
+        file: 'backend/adapter/process/child.go',
+        line: 71,
+        message: 'Runs a program.',
+        explanation: 'It runs the `claude` program that the person installed.',
+      },
+      {
+        severity: 'info',
+        rule: 'go-fs',
+        file: 'backend/adapter/store/cache.go',
+        line: 19,
+        message: 'Writes files outside the vault.',
+        explanation: 'It keeps the sessions of `claude` in its own cache folder.',
+      },
     ],
   },
   {
     version: '2026.1.1',
     commit: '1a2b3c4d5e',
     auditedAt: '2026-01-10T08:00:00Z',
-    status: 'warn',
+    status: 'pass',
     reviewer: 'Example Model',
-    summary: 'Writes a log file outside the vault.',
+    summary: 'Starts the `claude` program.',
     charsRead: 2000,
     charsTotal: 2000,
     findings: [],
   },
 ]
 
-const drawCodeAudit = (audits: readonly PluginAudit[]) => ({
+const drawCodeAudit = (answer: AuditAnswer) => ({
   components: { SettingsTab },
   setup: () => ({
     state: createSettingsState(
       createShippedInstallation((pluginId) =>
-        Promise.resolve(asValue(pluginId === AUDITED_PLUGIN ? audits : [])),
+        Promise.resolve(pluginId === AUDITED_PLUGIN ? answer : asValue([])),
       ),
       { initialPluginId: ref(AUDITED_PLUGIN) },
     ),
   }),
   template: `
-    <div class="numen" style="block-size: 40rem; background: var(--numen-surface)">
+    <div class="numen" style="block-size: 60rem; background: var(--numen-surface)">
       <SettingsTab :state="state" />
     </div>
   `,
 })
 
+const openCodeAudit = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement)
+  await userEvent.click(await canvas.findByRole('tab', { name: 'Code audit' }))
+  return canvas.getByRole('tabpanel')
+}
+
+const getIsland = (panel: HTMLElement, title: string): HTMLElement => {
+  const heading = within(panel).getByRole('heading', { level: 3, name: title })
+  const island = heading.closest('section')
+  if (!island) throw new Error(`no island "${title}"`)
+  return island
+}
+
 /**
- * The Code audit tab of a plugin whose version is audited: the result, the version, the day, the
- * commit, the model and the share of the code read, the summary, and the findings and the earlier
- * audits folded away until opened.
+ * The Code audit tab of a plugin whose version is audited: the result in the header of the latest
+ * audit and its facts as rows, the summary, the findings with their count, and the audit of the
+ * earlier version, every group open.
  */
 export const SettingsCodeAuditOfAPlugin: Story = {
-  render: () => drawCodeAudit(createAudits(AUDITED_VERSION)),
+  render: () => drawCodeAudit(asValue(createAudits(AUDITED_VERSION))),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await userEvent.click(await canvas.findByRole('tab', { name: 'Code audit' }))
-    const panel = canvas.getByRole('tabpanel')
+    const panel = await openCodeAudit(canvasElement)
+    await within(panel).findByRole('heading', { level: 3, name: 'Latest audit' })
 
-    await expect(await within(panel).findByText('Passed')).toBeVisible()
-    await expect(within(panel).getByText(`Version ${AUDITED_VERSION}`)).toBeVisible()
-    await expect(within(panel).getByText('Commit 4f0c2a9')).toBeVisible()
-    await expect(within(panel).getByText('Read 75% of the code')).toBeVisible()
+    const latest = getIsland(panel, 'Latest audit')
+    await expect(within(latest).getByText('Warning')).toBeVisible()
+    await expect(within(latest).getByText(AUDITED_VERSION)).toBeVisible()
+    await expect(within(latest).getByText('4f0c2a9')).toBeVisible()
+    await expect(within(latest).getByText('75%')).toBeVisible()
     await expect(within(panel).queryByText(/is not audited yet/)).toBeNull()
-    await expect(within(panel).getByText('child.go:52')).not.toBeVisible()
 
-    await userEvent.click(within(panel).getByText('Findings (1)'))
-    await expect(within(panel).getByText('child.go:52')).toBeVisible()
-    await userEvent.click(within(panel).getByText('Earlier audits (1)'))
-    await expect(within(panel).getByText('v2026.1.1')).toBeVisible()
+    const findings = getIsland(panel, 'Findings')
+    await expect(within(findings).getAllByRole('listitem')).toHaveLength(3)
+    await expect(within(findings).getByText('child.go:52, 71')).toBeVisible()
+    await expect(within(findings).getByText('client.go:88')).toBeVisible()
+
+    const earlier = getIsland(panel, 'Audits of earlier versions')
+    await expect(within(earlier).getByText('v2026.1.1')).toBeVisible()
+    await expect(within(earlier).getByText('No findings')).toBeVisible()
+    await expect(panel.querySelector('details')).toBeNull()
+  },
+}
+
+/** The Code audit tab of a plugin whose audit found nothing: no group of findings. */
+export const SettingsCodeAuditWithoutFindings: Story = {
+  render: () => drawCodeAudit(asValue(createAudits('2026.1.1').slice(1))),
+  play: async ({ canvasElement }) => {
+    const panel = await openCodeAudit(canvasElement)
+    await within(panel).findByRole('heading', { level: 3, name: 'Latest audit' })
+
+    await expect(within(getIsland(panel, 'Latest audit')).getByText('Passed')).toBeVisible()
+    await expect(within(panel).queryByRole('heading', { level: 3, name: 'Findings' })).toBeNull()
   },
 }
 
 /** The Code audit tab of a plugin whose version is not audited yet: it shows the latest audit. */
 export const SettingsCodeAuditOfAVersionNotAuditedYet: Story = {
-  render: () => drawCodeAudit(createAudits('2026.1.2').slice(0, 1)),
+  render: () => drawCodeAudit(asValue(createAudits('2026.1.2').slice(0, 1))),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await userEvent.click(await canvas.findByRole('tab', { name: 'Code audit' }))
-    const panel = canvas.getByRole('tabpanel')
+    const panel = await openCodeAudit(canvasElement)
 
     await expect(
       await within(panel).findByText(
         `Version ${AUDITED_VERSION} is not audited yet. The latest audit is of version 2026.1.2.`,
       ),
     ).toBeVisible()
-    await expect(within(panel).getByText('Passed')).toBeVisible()
+    await expect(within(getIsland(panel, 'Latest audit')).getByText('Warning')).toBeVisible()
+  },
+}
+
+/** The Code audit tab of a plugin no audit is recorded of. */
+export const SettingsCodeAuditNone: Story = {
+  render: () => drawCodeAudit(asValue([])),
+  play: async ({ canvasElement }) => {
+    const panel = await openCodeAudit(canvasElement)
+
+    await expect(
+      await within(panel).findByText(
+        'No automated code audit has been recorded for this plugin yet.',
+      ),
+    ).toBeVisible()
+  },
+}
+
+/** The Code audit tab where the audits could not be read. */
+export const SettingsCodeAuditUnavailable: Story = {
+  render: () => drawCodeAudit(asFailure({ error: 'unavailable', message: 'the core is closed' })),
+  play: async ({ canvasElement }) => {
+    const panel = await openCodeAudit(canvasElement)
+
+    await expect(
+      await within(panel).findByText('The code audits of this plugin could not be read.'),
+    ).toBeVisible()
   },
 }

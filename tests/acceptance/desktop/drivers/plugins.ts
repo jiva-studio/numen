@@ -106,8 +106,11 @@ export class PluginDriver {
   /** The Code audit tab of the plugin shows the result, the version and the summary of an audit. */
   async expectAudit(name: string, result: string, version: string, summary: string): Promise<void> {
     const panel = await this.showAudit(name)
-    await expect(panel.locator('.plugin-audit__status').first()).toHaveText(result)
-    await expect(panel.getByText(`Version ${this.resolveVersion(name, version)}`, { exact: true })).toBeVisible()
+    const latest = panel.locator('section', {
+      has: this.scenario.page.getByRole('heading', { level: 3, name: 'Latest audit', exact: true }),
+    })
+    await expect(latest.locator('header')).toContainText(result)
+    await expect(latest.getByText(this.resolveVersion(name, version), { exact: true })).toBeVisible()
     await expect(panel.getByText(summary)).toBeVisible()
   }
 

@@ -654,7 +654,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 
 ### code audit
 
-- Is: The automated review of the code of a plugin version that the plugin registry publishes. The tab "Code audit" of a plugin page shows the result, the version, the day, the commit, the model that read the code, the summary, the findings and the earlier audits.
+- Is: The automated review of the code of a plugin version that the plugin registry publishes. The tab "Code audit" of a plugin page shows, in groups, the latest audit (its result, version, day, commit, the model that read the code and the share it read), its summary, its findings and the audits of earlier versions.
 - States: "Passed", "Warning", "Failed"; a finding is "Critical", "Warning" or "Note".
 - Texts: "Version <version> is not audited yet. The latest audit is of version <version>."; "No automated code audit has been recorded for this plugin yet."; "Security alert" marks a failed audit or a revoked version (libs/plugin/manager/src/words.ts).
 

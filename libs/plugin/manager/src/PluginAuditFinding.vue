@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** One group of findings of a code audit: its severity, what was found and why, and where. */
+/** One group of findings of a code audit as a row: its severity, what was found and why, and where. */
 import { getFindingPlace, type PluginAuditFindingGroup } from './audit'
 import PluginAuditText from './PluginAuditText.vue'
 import { PLUGIN_WORDS as words } from './words'
@@ -12,7 +12,7 @@ const props = defineProps<{
 
 <template>
   <li class="plugin-audit-finding" :data-severity="props.group.severity">
-    <span class="plugin-audit-finding__severity">
+    <span class="settings-badge plugin-audit-finding__severity">
       {{ words.auditSeverity[props.group.severity] }}
     </span>
     <span class="plugin-audit-finding__message">
@@ -33,12 +33,18 @@ const props = defineProps<{
   grid-template-columns: 4.5rem minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 0.25rem 0.75rem;
+  box-sizing: border-box;
+  min-block-size: var(--settings-row-min);
+  padding-block: var(--settings-row-pad);
+  border-block-end: var(--numen-stroke) solid var(--numen-rule);
+}
+
+.plugin-audit-finding:last-child {
+  border-block-end: none;
 }
 
 .plugin-audit-finding__severity {
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-1);
-  font-weight: 500;
+  justify-self: start;
 }
 
 .plugin-audit-finding[data-severity='critical'] .plugin-audit-finding__severity {
@@ -54,6 +60,7 @@ const props = defineProps<{
   flex-direction: column;
   gap: 0.125rem;
   min-inline-size: 0;
+  color: var(--numen-ink);
   overflow-wrap: anywhere;
 }
 

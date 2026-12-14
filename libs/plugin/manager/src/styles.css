@@ -34,3 +34,20 @@
   font-weight: 500;
   white-space: nowrap;
 }
+
+/* The result of a code audit, in the colour of how it went. */
+:where(.plugin-audit-status) {
+  font-weight: 600;
+}
+
+:where(.plugin-audit-status[data-status='pass']) {
+  color: var(--numen-positive);
+}
+
+:where(.plugin-audit-status[data-status='warn']) {
+  color: var(--numen-caution-fg);
+}
+
+:where(.plugin-audit-status[data-status='fail']) {
+  color: var(--numen-alarm);
+}
