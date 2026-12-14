@@ -58,3 +58,13 @@ func TestEachConnectionAndReasonIsOneTask(t *testing.T) {
 		t.Errorf("tasks = %+v, want one for each connection and reason", tasks.List())
 	}
 }
+
+func TestASetAsideForAReasonOfNoSentenceIsNamedNotAvailable(t *testing.T) {
+	tasks := run.NewTasks()
+
+	run.NewConnectionNoticeTasks(tasks).Execute(setAside("c0000001", "OpenRouter", connection.FailureReason(99)))
+
+	if got, want := tasks.List()[0].About, "OpenRouter is not available, so Ollama answered."; got != want {
+		t.Errorf("About = %q, want %q", got, want)
+	}
+}
