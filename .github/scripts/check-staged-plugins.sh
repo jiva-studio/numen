@@ -41,4 +41,11 @@ for name in $declared; do
 done
 if [[ $lacking != 0 ]]; then exit 1; fi
 
+unreadable=$(find "$staged" ! -perm -o+r -o -type d ! -perm -o+x)
+if [[ -n $unreadable ]]; then
+  echo "::error::staged plugin files that other users cannot read:"
+  echo "$unreadable"
+  exit 1
+fi
+
 echo "$(echo "$declared" | wc -l) plugins staged"
