@@ -69,9 +69,14 @@ function onExpand(): void {
   gap: 0.25rem;
   margin: 0;
   padding-block: var(--settings-row-pad);
-  padding-inline-start: 1.25rem;
+  padding-inline: 0;
+  list-style: '•\00a0\00a0' outside;
   color: var(--numen-ink);
   overflow-wrap: anywhere;
+}
+
+.plugin-release__changes > li::marker {
+  color: var(--numen-hushed);
 }
 
 .plugin-release__notes {
