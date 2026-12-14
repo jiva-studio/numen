@@ -32,14 +32,15 @@ type Fake struct {
 	port     string
 	pluginID string
 
-	mu          sync.Mutex
-	record      *fakeIdentity
-	link        *fakeLink
-	failure     error
-	signed      int
-	pending     *pendingRestore
-	clock       interface{ Now() time.Time }
-	linkStarted chan struct{}
+	mu                sync.Mutex
+	record            *fakeIdentity
+	link              *fakeLink
+	failure           error
+	isKeyStoreFailing bool
+	signed            int
+	pending           *pendingRestore
+	clock             interface{ Now() time.Time }
+	linkStarted       chan struct{}
 
 	completeHook func()
 }
@@ -129,6 +130,9 @@ func (f *Fake) GetAccountKeys() (identity.AccountKeys, error) {
 	if code == v1.ErrorCode_ERROR_CODE_NO_IDENTITY {
 		return identity.AccountKeys{}, account.ErrNoIdentity
 	}
+	if code == v1.ErrorCode_ERROR_CODE_KEY_STORE_FAILED {
+		return identity.AccountKeys{}, account.ErrKeyStore
+	}
 	return keys, nil
 }
 
@@ -137,6 +141,14 @@ func (f *Fake) Fail(err error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.failure = err
+}
+
+// FailKeyStore makes every call that reads the identity answer account.ErrKeyStore, as a host whose system keychain
+// refuses, while isFailing is true.
+func (f *Fake) FailKeyStore(isFailing bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.isKeyStoreFailing = isFailing
 }
 
 // SignCount is the number of signatures made.
@@ -200,6 +212,9 @@ func (f *Fake) read() (fakeIdentity, v1.ErrorCode, error) {
 	defer f.mu.Unlock()
 	if f.failure != nil {
 		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, connect.NewError(connect.CodeInternal, f.failure)
+	}
+	if f.isKeyStoreFailing {
+		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_KEY_STORE_FAILED, nil
 	}
 	if f.record == nil {
 		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_NO_IDENTITY, nil

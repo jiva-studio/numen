@@ -23,14 +23,15 @@ import (
 )
 
 type setup struct {
-	protocol    uint32
-	signAs      string
-	noIdentity  bool
-	isOtherName bool
-	isDown      bool
-	serverSkew  time.Duration
-	leftItem    string
-	isDeleted   bool
+	protocol          uint32
+	signAs            string
+	noIdentity        bool
+	isOtherName       bool
+	isDown            bool
+	serverSkew        time.Duration
+	leftItem          string
+	isDeleted         bool
+	isKeyStoreFailing bool
 }
 
 type kit struct {
@@ -63,6 +64,9 @@ func newKit(t *testing.T, s setup) *kit {
 	k.identity = accounttest.NewFake(t, s.signAs)
 	if s.noIdentity {
 		k.identity.RemoveIdentity()
+	}
+	if s.isKeyStoreFailing {
+		k.identity.FailKeyStore(true)
 	}
 	k.health = healthtest.NewHost(t)
 	identityEndpoint, err := hostcall.ReadVars(k.identity.BuildVars("token"))
@@ -236,6 +240,34 @@ func TestKeep_RaisesServerUnreachableWhenTheServerCannotBeReachedAndTriesAgainAf
 	if first != 30*time.Second || second != time.Minute {
 		t.Errorf("waits = %v, %v, want 30s and 1m", first, second)
 	}
+}
+
+func TestKeep_RaisesKeyStoreFailedWhenTheKeychainFailsAndSignsInOnceItWorks(t *testing.T) {
+	k := newKit(t, setup{isKeyStoreFailing: true})
+
+	first := k.clock.awaitWait(t)
+	k.clock.Advance(30 * time.Second)
+	second := k.clock.awaitWait(t)
+
+	item := k.waitItem(t, "key-store-failed")
+	if item.Text != "Could not read this device's identity. Check the system keychain." || item.Severity != health.Error {
+		t.Errorf("item = %+v", item)
+	}
+	if _, ok := k.item("sign-in-failed"); ok {
+		t.Error("the generic sign-in item is raised beside the keychain one")
+	}
+	if first != 30*time.Second || second != time.Minute {
+		t.Errorf("waits = %v, %v, want 30s and 1m", first, second)
+	}
+	if opened := k.server.CountCalls(syncv1connect.SignInServiceSignInProcedure); opened != 0 {
+		t.Errorf("sign-ins = %d, want none while the identity cannot be read", opened)
+	}
+
+	k.identity.FailKeyStore(false)
+	k.clock.Advance(time.Minute)
+
+	eventually(t, "a session", func() bool { return k.signIn.GetToken() != "" })
+	eventually(t, "the keychain item to clear", func() bool { _, ok := k.item("key-store-failed"); return !ok })
 }
 
 func TestKeep_RefusesToSignForAServerThatNamesAnotherAudience(t *testing.T) {

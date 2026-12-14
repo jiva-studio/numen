@@ -498,6 +498,14 @@ func TestKeepRaiseMapsConcernsAndHandlesHealth(t *testing.T) {
 			wantRetry: retryAfterFailure,
 		},
 		{
+			name:      "key store failure",
+			err:       fmt.Errorf("wrap: %w", domain.ErrKeyStore),
+			wantKey:   "key-store-failed",
+			wantText:  "Could not read this device's identity. Check the system keychain.",
+			wantRetry: retryAfterFailure,
+			isError:   true,
+		},
+		{
 			name:      "generic error is sign-in-failed",
 			err:       errors.New("unexpected"),
 			wantKey:   "sign-in-failed",
@@ -636,7 +644,7 @@ func TestKeepHealthDeduplicationSwitchingAndClearLeft(t *testing.T) {
 		}
 	})
 
-	t.Run("clearLeft clears all six keys once and retries after partial failure", func(t *testing.T) {
+	t.Run("clearLeft clears all seven keys once and retries after partial failure", func(t *testing.T) {
 		h := newKeepHarness()
 		failOn := "update-required"
 		h.health.clearFn = func(_ context.Context, key string) error {
@@ -657,6 +665,7 @@ func TestKeepHealthDeduplicationSwitchingAndClearLeft(t *testing.T) {
 			"account-deleted",
 			"sign-in-failed",
 			"rate-limited",
+			"key-store-failed",
 		}
 		if !slices.Equal(h.health.cleared, wantKeys) {
 			t.Errorf("cleared = %v, want %v", h.health.cleared, wantKeys)

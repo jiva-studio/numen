@@ -37,6 +37,9 @@ var (
 	ErrNoLink = errors.New("no link is in progress on this device")
 	// ErrNoPendingRevoke means no revoke of the device waits for the server.
 	ErrNoPendingRevoke = errors.New("no revoke of the device is pending")
+	// ErrKeyStore means the key store of the machine, the system keychain or the credentials file used without one,
+	// refused to read or keep the identity.
+	ErrKeyStore = errors.New("the key store failed")
 
 	errMessageSize = errors.New("the message to sign has 1 to 4096 bytes")
 	errDataSize    = errors.New("the data to seal has at most 32 KiB")
@@ -220,6 +223,8 @@ func readErrorCode(code v1.ErrorCode) error {
 		return ErrNoLink
 	case v1.ErrorCode_ERROR_CODE_NO_PENDING_REVOKE:
 		return ErrNoPendingRevoke
+	case v1.ErrorCode_ERROR_CODE_KEY_STORE_FAILED:
+		return ErrKeyStore
 	default:
 		return fmt.Errorf("host account error: %s", code)
 	}

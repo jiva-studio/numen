@@ -11,6 +11,9 @@ import (
 var (
 	// ErrNoIdentity means this device holds no identity yet.
 	ErrNoIdentity = errors.New("no identity on this device")
+	// ErrKeyStore means the key store of the machine, the system keychain or the credentials file used without one,
+	// refused to read the identity of this device.
+	ErrKeyStore = errors.New("the key store failed")
 	// ErrSyncNotChosen means the person has not chosen Numen Sync on this device for this identity and server.
 	ErrSyncNotChosen = errors.New("the person has not chosen Numen Sync on this device")
 	// ErrUpdateRequired means the server needs another protocol version.
