@@ -47,7 +47,7 @@ func TestFetchDeclaredModelFailsWhereTheInstallationHasNoRegistry(t *testing.T) 
 	}
 }
 
-func TestFetchDeclaredModelRefusesAModelDeclaredWithoutAChecksum(t *testing.T) {
+func TestFetchDeclaredModelFailsForAModelDeclaredWithoutAChecksum(t *testing.T) {
 	models := declaredModels{speechEncoder: {ID: speechEncoder, Kind: manifest.DependencyKindModel, SourceURL: encoderAddress}}
 
 	path, err := plugindependency.NewFetchDeclaredModel(models, getNoRegistry).Execute(t.Context(), speechPlugin, speechEncoder)
