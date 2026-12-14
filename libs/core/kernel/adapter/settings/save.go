@@ -385,10 +385,14 @@ func isUnwritable(err error) bool {
 }
 
 // GetVersion returns how many writes this Files has finished. A read that takes the version before it
-// reads the file holds a state at least as new as the version says.
+// reads the file holds a state at least as new as the version says. A write in flight is waited for:
+// its file is in place before its version is counted, so a read started by the change of the file
+// would otherwise answer the version before it.
 func (f *Files) GetVersion() uint64 {
 	if f == nil {
 		return 0
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return f.version.Load()
 }
