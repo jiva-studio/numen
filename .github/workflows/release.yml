@@ -814,8 +814,9 @@ jobs:
           # nightly carries the number of the release it precedes.
           IFS=. read -r major minor patch rest <<< "${VERSION%%-*}"
           for part in "$major" "$minor" "$patch"; do
-            [[ $part =~ ^[0-9]+$ ]] && ((10#$part <= 65535)) ||
-              { echo "::error::$VERSION does not make a package version"; exit 1; }
+            if ! [[ $part =~ ^[0-9]+$ ]] || ((10#$part > 65535)); then
+              echo "::error::$VERSION does not make a package version"; exit 1
+            fi
           done
           [ -z "$rest" ] || { echo "::error::$VERSION has more than three numbers"; exit 1; }
           [[ $IDENTITY_NAME =~ ^[A-Za-z0-9.-]{3,50}$ ]] ||
