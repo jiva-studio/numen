@@ -4,8 +4,9 @@
  * a group are shown under the group name.
  *
  * A current value that matches none of the choices is displayed as it is, and
- * no event is emitted until a choice is made. A searchable select offers the list
- * with a search line over it, and may take what is typed as the value.
+ * no value is emitted until a choice is made; drawing the choices emits open. A
+ * searchable select offers the list with a search line over it, and may take
+ * what is typed as the value.
  */
 import { computed, ref, useTemplateRef } from 'vue'
 import { measureElementRect } from '@/shared/api/dom'
@@ -28,6 +29,11 @@ const props = withDefaults(defineProps<SelectProps>(), {
 
 /** Which choice is in force, by the identifier the caller gave it. */
 const model = defineModel<string>({ default: '' })
+
+const emit = defineEmits<{
+  /** The choices were drawn, by a click or an arrow key. */
+  open: []
+}>()
 
 defineExpose({
   /** The element itself, for a caller that has to reach past these props. */
@@ -82,6 +88,7 @@ const onOpenChoices = () => {
   if (!line || props.isDisabled) return
   const box = measureElementRect(line)
   menuAnchor.value = { at: { x: box.left, y: box.bottom + CHOICES_GAP }, wide: box.width }
+  emit('open')
 }
 
 const onToggleChoices = () => {

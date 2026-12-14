@@ -150,9 +150,7 @@ export interface ConnectionClient {
    * The values a row field of the type of a connection can take, as its provider lists them for the
    * values the row holds so far. `operations` are the operations the setting of rows is used for.
    */
-  listRowOptions(
-    request: RowOptionsRequest,
-  ): Promise<Result<readonly RowOption[], ConnectionFailure>>
+  listRowOptions(request: RowOptionsRequest): Promise<Result<RowOptionList, ConnectionFailure>>
 }
 
 /** A row field of a connection, the values the row holds so far, and the operations of its setting. */
@@ -168,6 +166,12 @@ export interface RowOption {
   readonly value: string
   readonly title: string
   readonly group: string
+}
+
+/** The values a row field can take. `isPartial` marks a list that misses values the provider could not read now. */
+export interface RowOptionList {
+  readonly options: readonly RowOption[]
+  readonly isPartial: boolean
 }
 
 const toWire = (value: ConnectionValue): Value => fromJson(ValueSchema, value)
@@ -341,12 +345,13 @@ export const createConnectionClient = (rpc: ConnectionRpc): ConnectionClient => 
     })
     const failure = readFailure(answer.error, answer.detail)
     if (failure) return asFailure(failure)
-    return asValue(
-      answer.options.map((one) => ({
+    return asValue({
+      options: answer.options.map((one) => ({
         value: one.value,
         title: one.title === '' ? one.value : one.title,
         group: one.group,
       })),
-    )
+      isPartial: answer.isPartial,
+    })
   },
 })

@@ -91,6 +91,7 @@ describe('the line at rest', () => {
     expect(line(control).attributes('disabled')).toBeDefined()
     await openSelect(control)
     expect(rows()).toHaveLength(0)
+    expect(control.emitted('open')).toBeUndefined()
   })
 
   it('answers to the label that names it', () => {
@@ -100,6 +101,14 @@ describe('the line at rest', () => {
 })
 
 describe('the choices offered', () => {
+  it('tell the caller each time they are drawn', async () => {
+    const control = mountSelect()
+    await openSelect(control)
+    await openSelect(control)
+    await openSelect(control)
+    expect(control.emitted('open')).toHaveLength(2)
+  })
+
   it('are drawn in the order they were given', async () => {
     const control = mountSelect()
     await openSelect(control)

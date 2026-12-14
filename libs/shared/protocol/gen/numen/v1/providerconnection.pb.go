@@ -946,10 +946,12 @@ func (x *ListRowOptionsRequest) GetOperations() []string {
 }
 
 type ListRowOptionsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Options       []*Option              `protobuf:"bytes,1,rep,name=options,proto3" json:"options,omitempty"`
-	Error         ErrorCode              `protobuf:"varint,2,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
-	Detail        string                 `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Options []*Option              `protobuf:"bytes,1,rep,name=options,proto3" json:"options,omitempty"`
+	Error   ErrorCode              `protobuf:"varint,2,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	Detail  string                 `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
+	// is_partial marks a list that misses values the provider could not read now; asked again, it may hold them.
+	IsPartial     bool `protobuf:"varint,4,opt,name=is_partial,json=isPartial,proto3" json:"is_partial,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1003,6 +1005,13 @@ func (x *ListRowOptionsResponse) GetDetail() string {
 		return x.Detail
 	}
 	return ""
+}
+
+func (x *ListRowOptionsResponse) GetIsPartial() bool {
+	if x != nil {
+		return x.IsPartial
+	}
+	return false
 }
 
 var File_numen_v1_providerconnection_proto protoreflect.FileDescriptor
@@ -1108,11 +1117,13 @@ const file_numen_v1_providerconnection_proto_rawDesc = "" +
 	"operations\x1a:\n" +
 	"\fOptionsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x87\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa6\x01\n" +
 	"\x16ListRowOptionsResponse\x12*\n" +
 	"\aoptions\x18\x01 \x03(\v2\x10.numen.v1.OptionR\aoptions\x12)\n" +
 	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
-	"\x06detail\x18\x03 \x01(\tR\x06detail2\xb5\x05\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail\x12\x1d\n" +
+	"\n" +
+	"is_partial\x18\x04 \x01(\bR\tisPartial2\xb5\x05\n" +
 	"\x19ProviderConnectionService\x12z\n" +
 	"\x1bListProviderConnectionTypes\x12,.numen.v1.ListProviderConnectionTypesRequest\x1a-.numen.v1.ListProviderConnectionTypesResponse\x12n\n" +
 	"\x17ListProviderConnections\x12(.numen.v1.ListProviderConnectionsRequest\x1a).numen.v1.ListProviderConnectionsResponse\x12q\n" +

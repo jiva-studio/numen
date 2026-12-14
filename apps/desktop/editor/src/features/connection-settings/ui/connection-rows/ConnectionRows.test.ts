@@ -89,7 +89,7 @@ const MODELS: readonly RowOption[] = [
 const listModelsOnly =
   (models: readonly RowOption[]): InstallationConnections['listRowOptions'] =>
   (_connectionId, field) =>
-    Promise.resolve(asValue(field === 'model' ? models : []))
+    Promise.resolve(asValue({ options: field === 'model' ? models : [], isPartial: false }))
 
 const setting = (overrides: Partial<PluginSettingInfo> = {}): PluginSettingInfo => ({
   key: 'connections',
@@ -419,11 +419,13 @@ describe('the rows of a setting of connections', () => {
     const listRowOptions = vi.fn<InstallationConnections['listRowOptions']>(
       (_connectionId, field, options) =>
         Promise.resolve(
-          asValue(
-            field === 'model'
-              ? MODELS
-              : [{ value: 'deep', title: `Deep for ${options['model'] ?? ''}`, group: '' }],
-          ),
+          asValue({
+            options:
+              field === 'model'
+                ? MODELS
+                : [{ value: 'deep', title: `Deep for ${options['model'] ?? ''}`, group: '' }],
+            isPartial: false,
+          }),
         ),
     )
     const { wrapper } = mountRows({

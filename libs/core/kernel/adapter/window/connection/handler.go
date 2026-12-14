@@ -23,16 +23,17 @@ type Edits struct {
 	Delete *connections.Delete
 }
 
-// RowOptions refreshes the values a row field can take.
+// RowOptions refreshes the values a row field can take, and tells a list that misses values the provider could
+// not read now.
 type RowOptions interface {
-	RefreshOptions(ctx context.Context, connectionID, field string, options map[string]string, operations []string) ([]modelcall.Option, error)
+	RefreshOptions(ctx context.Context, connectionID, field string, options map[string]string, operations []string) (modelcall.ListedOptions, error)
 }
 
 // NoRowOptions is the list with no options, where the installation has no provider to ask.
 type NoRowOptions struct{}
 
-func (NoRowOptions) RefreshOptions(context.Context, string, string, map[string]string, []string) ([]modelcall.Option, error) {
-	return nil, nil
+func (NoRowOptions) RefreshOptions(context.Context, string, string, map[string]string, []string) (modelcall.ListedOptions, error) {
+	return modelcall.ListedOptions{Options: nil, IsPartial: false}, nil
 }
 
 // Reads are the use cases that read the connections, their kinds and the values of their row fields.
@@ -162,7 +163,8 @@ func (h *Handler) DeleteProviderConnection(
 }
 
 // ListRowOptions asks the provider of a connection again for the values a row field of its type can take,
-// and keeps them for the choices the plugin views offer.
+// and keeps them for the choices the plugin views offer. A list that misses values the provider could not read
+// now is marked partial, so the window asks again.
 func (h *Handler) ListRowOptions(
 	ctx context.Context, r *connect.Request[v1.ListRowOptionsRequest],
 ) (*connect.Response[v1.ListRowOptionsResponse], error) {
@@ -177,11 +179,11 @@ func (h *Handler) ListRowOptions(
 		}
 		return connect.NewResponse(&v1.ListRowOptionsResponse{Error: code, Detail: getDetail(err)}), nil
 	}
-	options := make([]*v1.Option, len(listed))
-	for i, one := range listed {
+	options := make([]*v1.Option, len(listed.Options))
+	for i, one := range listed.Options {
 		options[i] = &v1.Option{Value: one.Value, Title: one.Title, Group: one.Group}
 	}
-	return connect.NewResponse(&v1.ListRowOptionsResponse{Options: options}), nil
+	return connect.NewResponse(&v1.ListRowOptionsResponse{Options: options, IsPartial: listed.IsPartial}), nil
 }
 
 func getDetail(err error) string {

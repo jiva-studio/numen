@@ -11,6 +11,7 @@ export type {
   ConnectionValue,
   OperationTitles,
   RowOption,
+  RowOptionList,
 } from './lib/types'
 export { CONNECTION_FIELD_TYPE } from './api/fieldTypes'
 export {

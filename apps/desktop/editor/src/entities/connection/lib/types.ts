@@ -123,3 +123,9 @@ export interface RowOption {
   readonly title: string
   readonly group: string
 }
+
+/** The values a row field can take. `isPartial` marks a list that misses values the provider could not read now. */
+export interface RowOptionList {
+  readonly options: readonly RowOption[]
+  readonly isPartial: boolean
+}

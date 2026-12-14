@@ -11,7 +11,12 @@
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { GripVertical, X } from '@lucide/vue'
 import { Button, Select, Tooltip, runInBackground, useTooltip, type SelectChoice } from '@numen/ui'
-import { CONNECTION_FIELD_TYPE, type ConnectionInfo, type StoredRow } from '@/entities/connection'
+import {
+  CONNECTION_FIELD_TYPE,
+  type ConnectionFieldInfo,
+  type ConnectionInfo,
+  type StoredRow,
+} from '@/entities/connection'
 import { WORDS as words } from '../../words'
 import type { ConnectionRowEditorProps } from './ConnectionRowEditor.types'
 import { getFieldPatch } from '../../model/getFieldPatch'
@@ -33,7 +38,7 @@ const emit = defineEmits<{
 /** The identifier of the entry that adds a connection; no stored connection has it. */
 const NEW_CONNECTION = 'new-connection'
 
-const { fields } = useRowChoices({
+const { fields, askAgainIfPartial } = useRowChoices({
   getRow: () => props.row,
   getRowFields: () => props.rowFields,
   getOperations: () => props.operations,
@@ -75,6 +80,20 @@ function onConnectionSaved(saved: ConnectionInfo): void {
 function onFieldChoose(index: number, value: string): void {
   const patch = getFieldPatch(props.row, props.rowFields, index, value)
   if (patch) emit('update', patch)
+}
+
+/**
+ * A text field is searched and takes a typed value. A field whose values the provider lists is searched,
+ * and takes only a listed value where its type is no text, as a value that names a connection and a model.
+ */
+function getFieldSearch(field: ConnectionFieldInfo) {
+  if (field.type === CONNECTION_FIELD_TYPE.string)
+    return {
+      placeholder: words.connectionRowsValuePlaceholder(field.title),
+      isSearchable: true,
+      canEnterCustom: true,
+    }
+  return field.optionsFrom ? { isSearchable: true } : {}
 }
 </script>
 
@@ -128,16 +147,10 @@ function onFieldChoose(index: number, value: string): void {
         :aria-label="one.field.title"
         :problem="one.problem"
         :is-disabled="one.isDisabled"
-        v-bind="
-          one.field.type === CONNECTION_FIELD_TYPE.string
-            ? {
-                placeholder: words.connectionRowsValuePlaceholder(one.field.title),
-                isSearchable: true,
-                canEnterCustom: true,
-              }
-            : {}
-        "
+        :aria-busy="one.isAsking"
+        v-bind="getFieldSearch(one.field)"
         class="connection-rows__select"
+        @open="askAgainIfPartial(one.field.key)"
         @update:model-value="(value: string) => onFieldChoose(index, value)"
       />
     </div>

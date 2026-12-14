@@ -448,10 +448,39 @@ describe('createConnectionClient', () => {
     ])
     expect(answer).toStrictEqual({
       ok: true,
-      value: [
-        { value: 'low', title: 'Low', group: '' },
-        { value: 'qwen2.5:14b', title: 'qwen2.5:14b', group: 'Local' },
-      ],
+      value: {
+        options: [
+          { value: 'low', title: 'Low', group: '' },
+          { value: 'qwen2.5:14b', title: 'qwen2.5:14b', group: 'Local' },
+        ],
+        isPartial: false,
+      },
+    })
+  })
+
+  it('marks a list of a row field that misses values the provider could not read now', async () => {
+    const client = createConnectionClient(
+      createRpc({
+        listRowOptions: () =>
+          Promise.resolve(
+            create(ListRowOptionsResponseSchema, {
+              options: [{ value: 'c1|gpt', title: 'Main · gpt', group: '' }],
+              isPartial: true,
+            }),
+          ),
+      }),
+    )
+
+    const answer = await client.listRowOptions({
+      connectionId: 'c00000002',
+      field: 'model',
+      options: {},
+      operations: ['acp.task'],
+    })
+
+    expect(answer).toStrictEqual({
+      ok: true,
+      value: { options: [{ value: 'c1|gpt', title: 'Main · gpt', group: '' }], isPartial: true },
     })
   })
 
