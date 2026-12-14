@@ -2,11 +2,9 @@
 import type { PluginAudit, PluginAuditFinding, PluginAuditSeverity } from './plugins'
 import { PLUGIN_WORDS as words } from './words'
 
-/** The findings of one rule and one text in one file, with every line they were found on. */
+/** The findings of one rule and one text, shown once whatever files and lines they were found in. */
 export interface PluginAuditFindingGroup {
   readonly severity: PluginAuditSeverity
-  readonly file: string
-  readonly lines: readonly number[]
   readonly message: string
   readonly explanation: string
 }
@@ -45,30 +43,16 @@ const SEVERITY_ORDER: Readonly<Record<PluginAuditSeverity, number>> = {
 }
 
 const getGroupKey = (finding: PluginAuditFinding): string =>
-  [finding.severity, finding.rule, finding.file, finding.message, finding.explanation].join(
-    '\u0000',
-  )
+  [finding.severity, finding.rule, finding.message, finding.explanation].join('\u0000')
 
 const groupFindings = (findings: readonly PluginAuditFinding[]): PluginAuditFindingGroup[] => {
   const sorted = [...findings].sort(
     (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity],
   )
-  const groups = new Map<string, PluginAuditFindingGroup>()
-  for (const finding of sorted) {
-    const key = getGroupKey(finding)
-    const group = groups.get(key) ?? {
-      severity: finding.severity,
-      file: finding.file,
-      lines: [],
-      message: finding.message,
-      explanation: finding.explanation,
-    }
-    groups.set(key, {
-      ...group,
-      lines: finding.line ? [...group.lines, finding.line] : group.lines,
-    })
-  }
-  return [...groups.values()]
+  const keys = sorted.map(getGroupKey)
+  return sorted
+    .filter((_, index) => keys.indexOf(keys[index] ?? '') === index)
+    .map(({ severity, message, explanation }) => ({ severity, message, explanation }))
 }
 
 const getEarlierAudits = (audits: readonly PluginAudit[], shown: PluginAudit): PluginAudit[] => {
@@ -104,12 +88,6 @@ export const splitAuditText = (text: string): readonly AuditTextPiece[] =>
     .map((piece, index) => ({ text: piece, isCode: index % 2 === 1 }))
     .filter((piece) => piece.text !== '')
 
-/** Where a finding group is: the file name without its folders and its lines, as `open.go:52, 60`. */
-export const getFindingPlace = (group: PluginAuditFindingGroup): string => {
-  const name = group.file.split('/').pop() ?? group.file
-  return group.lines.length > 0 ? `${name}:${group.lines.join(', ')}` : name
-}
-
 const DATE_FORMAT = new Intl.DateTimeFormat('en', {
   day: 'numeric',
   month: 'short',
@@ -125,8 +103,7 @@ export const formatAuditDate = (iso: string): string => {
 
 const SHORT_COMMIT_LENGTH = 7
 
-/** The commit an audit read, cut to the length a person compares by eye. */
-export const formatAuditCommit = (commit: string): string => commit.slice(0, SHORT_COMMIT_LENGTH)
+const formatAuditCommit = (commit: string): string => commit.slice(0, SHORT_COMMIT_LENGTH)
 
 /**
  * The facts of the shown audit: its version, its day, its commit, the model that reviewed the code
@@ -149,3 +126,9 @@ export const getAuditFacts = (view: PluginAuditView): readonly PluginAuditFact[]
   ]
   return facts.filter((fact) => fact.value !== '')
 }
+
+/** What an audit of an earlier version says under its version: its day and its commit, as `Jan 10, 2026 · 1a2b3c4`. */
+export const getAuditRecordNote = (audit: PluginAudit): string =>
+  [formatAuditDate(audit.auditedAt), formatAuditCommit(audit.commit)]
+    .filter((one) => one !== '')
+    .join(' · ')

@@ -3,7 +3,7 @@ import {
   formatAuditDate,
   getAuditFacts,
   getAuditView,
-  getFindingPlace,
+  getAuditRecordNote,
   splitAuditText,
 } from './audit'
 import type { PluginAuditFinding } from './plugins'
@@ -61,7 +61,7 @@ describe('getAuditView', () => {
     ).toBeNull()
   })
 
-  it('groups the findings of one rule and text in one file with their lines, most serious first', () => {
+  it('lists the findings of one rule and text once, whatever their file and line, most serious first', () => {
     const audit = createMockAudit('1.0.0', {
       findings: [
         finding({ line: 52 }),
@@ -73,17 +73,17 @@ describe('getAuditView', () => {
           message: 'Asks to read the vault.',
           explanation: '',
         }),
-        finding({ line: 60 }),
+        finding({ file: 'backend/adapter/other.go', line: 60 }),
         finding({ severity: 'critical', message: 'Sends notes away.', line: 9 }),
       ],
     })
 
     const { findings } = getAuditView([audit], '1.0.0')
 
-    expect(findings.map((one) => [one.severity, one.message, one.lines])).toStrictEqual([
-      ['critical', 'Sends notes away.', [9]],
-      ['warning', 'Asks to read the vault.', []],
-      ['info', 'Runs a program.', [52, 60]],
+    expect(findings.map((one) => [one.severity, one.message])).toStrictEqual([
+      ['critical', 'Sends notes away.'],
+      ['warning', 'Asks to read the vault.'],
+      ['info', 'Runs a program.'],
     ])
   })
 })
@@ -101,29 +101,6 @@ describe('splitAuditText', () => {
 
   it('keeps a lone backtick as text', () => {
     expect(splitAuditText('A ` mark.')).toStrictEqual([{ text: 'A ` mark.', isCode: false }])
-  })
-})
-
-describe('getFindingPlace', () => {
-  it('names the file without its folders, with its lines', () => {
-    expect(
-      getFindingPlace({
-        severity: 'info',
-        file: 'backend/open.go',
-        lines: [52, 60],
-        message: '',
-        explanation: '',
-      }),
-    ).toBe('open.go:52, 60')
-    expect(
-      getFindingPlace({
-        severity: 'info',
-        file: 'manifest.json',
-        lines: [],
-        message: '',
-        explanation: '',
-      }),
-    ).toBe('manifest.json')
   })
 })
 
@@ -160,5 +137,13 @@ describe('getAuditFacts', () => {
       'Version',
     ])
     expect(getAuditFacts(getAuditView([], '1.0.0'))).toStrictEqual([])
+  })
+})
+
+describe('getAuditRecordNote', () => {
+  it('gives the day and the short commit, leaving out what is unknown', () => {
+    expect(getAuditRecordNote(createMockAudit('1.0.0'))).toBe('Dec 5, 2026 · 4f0c2a9')
+    expect(getAuditRecordNote(createMockAudit('1.0.0', { commit: '' }))).toBe('Dec 5, 2026')
+    expect(getAuditRecordNote(createMockAudit('1.0.0', { auditedAt: '', commit: '' }))).toBe('')
   })
 })
