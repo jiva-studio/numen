@@ -124,8 +124,8 @@ func TestCancelJustInsideEarlyCancelLifeStartsTheSearchCanceled(t *testing.T) {
 
 	searches.Cancel("query-11")
 	clock.Advance(earlyCancelLife - time.Millisecond)
-	ctx, done := searches.Start(t.Context(), "query-11")
-	defer done()
+	ctx, finish := searches.Start(t.Context(), "query-11")
+	defer finish()
 
 	if !isCanceled(ctx) {
 		t.Fatal("a cancel within the early cancel life did not start the search canceled")
@@ -141,8 +141,8 @@ func TestCancelUpToTheLimitKeepsEveryEarlyCancel(t *testing.T) {
 		searches.Cancel(fmt.Sprintf("query-%d", i))
 	}
 
-	oldest, done := searches.Start(t.Context(), "query-0")
-	defer done()
+	oldest, finish := searches.Start(t.Context(), "query-0")
+	defer finish()
 
 	if !isCanceled(oldest) {
 		t.Fatal("the oldest of as many early cancels as the limit is dropped")
