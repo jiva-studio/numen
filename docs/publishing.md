@@ -26,7 +26,7 @@ The manual is a folder of folders, each holding an `index.html`, and a pull zone
 | `dl.numen.md/nightly/latest.json` | The feed of the newest nightly                                  |
 | The GitHub release `v<version>`   | The builds of that version, under both names, and their recipes |
 
-Eight builds and the files that go with them, on the GitHub release of each version:
+Nine builds and the files that go with them, on the GitHub release of each version:
 
 | File                        | What it is                                                                        |
 | --------------------------- | --------------------------------------------------------------------------------- |
@@ -37,6 +37,7 @@ Eight builds and the files that go with them, on the GitHub release of each vers
 | `numen-linux-amd64.rpm`     | Fedora and RHEL                                                                   |
 | `numen-linux-amd64.flatpak` | Any distribution with flatpak installed; the browser comes from the GNOME runtime |
 | `numen-linux-amd64.snap`    | Ubuntu; the browser is bundled inside                                             |
+| `numen-linux-arm64.snap`    | The same snap for arm64                                                           |
 | `numen-linux-amd64.tar.gz`  | The two windows and the icons a desktop shows for them                            |
 | `PKGBUILD`                  | The recipe an Arch machine uses to build a package from the archive               |
 | `numen-nix.tar.gz`          | The flake a Nix machine reads; it refers to the archive above                     |
@@ -110,7 +111,7 @@ Each workflow checks every one of these before it does anything, so a missing on
 
 **Going back.** The 30 newest nightlies stay on GitHub, so any of them can be downloaded by its stamp. `nightly/latest.json` holds the newest build only, and is not repointed by hand. To make an older nightly the current one, run `release.yml` by hand with the channel `nightly` and `sha` set to that commit; it builds and publishes that commit as a new nightly, and the next scheduled run builds `main` again.
 
-The flatpak and the snap are made from what the Linux job built, each in a job of its own, and the Linux checkbox selects all three. The flatpak is installed from its own bundle before the run continues, and its version is queried, which shows that the GNOME runtime contains the browser the window is linked against.
+The flatpak and the snap are made from what the Linux job built, each in a job of its own, and the Linux checkbox selects all three. The Linux job also builds the two windows for arm64 on an arm64 runner; that build goes into the arm64 snap only. Both snaps go to the Snap Store as `numen-md`, a stable release to its stable channel and a nightly to edge. The flatpak is installed from its own bundle before the run continues, and its version is queried, which shows that the GNOME runtime contains the browser the window is linked against.
 
 The changes made since the last stable release are computed before anything is uploaded, and are the body of the GitHub release; `latest.json` contains the address of the release page.
 

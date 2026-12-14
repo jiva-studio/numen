@@ -38,6 +38,7 @@ confinement: strict
 
 platforms:
   amd64:
+  arm64:
 
 parts:
   numen:
@@ -63,10 +64,11 @@ apps:
     environment: &surroundings
       # The browser runs its pages in processes of its own, and it looks for
       # them where it was built to. Inside a snap they stand under $SNAP.
-      WEBKIT_EXEC_PATH: $SNAP/usr/lib/x86_64-linux-gnu/webkitgtk-6.0
+      # Snapcraft writes the triplet of the architecture the snap is built for.
+      WEBKIT_EXEC_PATH: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkitgtk-6.0
       # Sound and video are played by plugins the browser opens by name.
-      GST_PLUGIN_SYSTEM_PATH: $SNAP/usr/lib/x86_64-linux-gnu/gstreamer-1.0
-      GST_PLUGIN_SCANNER: $SNAP/usr/lib/x86_64-linux-gnu/gstreamer1.0/gstreamer-1.0/gst-plugin-scanner
+      GST_PLUGIN_SYSTEM_PATH: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/gstreamer-1.0
+      GST_PLUGIN_SCANNER: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/gstreamer1.0/gstreamer-1.0/gst-plugin-scanner
     plugs: &reach
       - home
       - removable-media
