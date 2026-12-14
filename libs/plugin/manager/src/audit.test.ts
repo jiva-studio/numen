@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { formatAuditDate, getAuditView, getFindingPlace, splitAuditText } from './audit'
+import {
+  formatAuditDate,
+  getAuditFacts,
+  getAuditView,
+  getFindingPlace,
+  splitAuditText,
+} from './audit'
 import type { PluginAuditFinding } from './plugins'
 import { createMockAudit } from './testing/audits'
 
@@ -17,13 +23,15 @@ describe('getAuditView', () => {
   const newest = createMockAudit('2.0.0', { auditedAt: '2026-12-07T08:00:00Z' })
   const ownOlder = createMockAudit('1.0.0', { auditedAt: '2026-12-01T08:00:00Z', status: 'warn' })
   const ownNewer = createMockAudit('1.0.0', { auditedAt: '2026-12-03T08:00:00Z' })
+  const first = createMockAudit('0.9.0', { auditedAt: '2026-11-20T08:00:00Z' })
+  const firstAgain = createMockAudit('0.9.0', { auditedAt: '2026-11-10T08:00:00Z' })
 
-  it('shows the newest audit of the version and lists the others as earlier', () => {
-    const view = getAuditView([newest, ownNewer, ownOlder], '1.0.0')
+  it('shows the newest audit of the version and lists the newest audit of each earlier version', () => {
+    const view = getAuditView([newest, ownNewer, ownOlder, first, firstAgain], '1.0.0')
 
     expect(view.shown).toBe(ownNewer)
     expect(view.isOtherVersion).toBe(false)
-    expect(view.earlier).toStrictEqual([newest, ownOlder])
+    expect(view.earlier).toStrictEqual([first])
   })
 
   it('shows the newest audit of another version where none is of the version', () => {
@@ -124,5 +132,33 @@ describe('formatAuditDate', () => {
     expect(formatAuditDate('2026-12-05T23:30:00Z')).toBe('Dec 5, 2026')
     expect(formatAuditDate('')).toBe('')
     expect(formatAuditDate('yesterday')).toBe('')
+  })
+})
+
+describe('getAuditFacts', () => {
+  it('gives the version, the day, the short commit, the reviewer and the share read', () => {
+    const view = getAuditView([createMockAudit('1.0.0', { charsRead: 3, charsTotal: 4 })], '1.0.0')
+
+    expect(getAuditFacts(view)).toStrictEqual([
+      { label: 'Version', value: '1.0.0', isCode: false },
+      { label: 'Audited', value: 'Dec 5, 2026', isCode: false },
+      { label: 'Commit', value: '4f0c2a9', isCode: true },
+      { label: 'Reviewed by', value: 'Example Model', isCode: false },
+      { label: 'Code read', value: '75%', isCode: false },
+    ])
+  })
+
+  it('leaves out what the audit does not know', () => {
+    const audit = createMockAudit('1.0.0', {
+      auditedAt: '',
+      commit: '',
+      reviewer: '',
+      charsTotal: 0,
+    })
+
+    expect(getAuditFacts(getAuditView([audit], '1.0.0')).map((one) => one.label)).toStrictEqual([
+      'Version',
+    ])
+    expect(getAuditFacts(getAuditView([], '1.0.0'))).toStrictEqual([])
   })
 })

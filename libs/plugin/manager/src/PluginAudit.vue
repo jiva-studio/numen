@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
- * The Code audit tab of a plugin page: the result of the newest audit of the plugin's version, the
- * version and the commit it read, its day, the model that reviewed the code and the share of the code
- * it read, then its summary and, folded away, its findings and the earlier audits. A version no audit
- * is of says so and shows the newest audit of another version. Audits that could not be read say so.
+ * The Code audit tab of a plugin page, in groups: the newest audit of the plugin's version with its
+ * result in the header and its version, day, commit, reviewing model and share of the code read as
+ * rows; its summary; its findings; and the audits of earlier versions. A version no audit is of says
+ * so and shows the newest audit of another version. Audits that could not be read say so.
  */
+import { IslandCard } from '@numen/ui'
 import { computed } from 'vue'
 import { getAuditFacts, getAuditView } from './audit'
 import PluginAuditFinding from './PluginAuditFinding.vue'
@@ -28,42 +29,59 @@ const facts = computed(() => getAuditFacts(view.value))
 <template>
   <p v-if="props.isUnavailable" class="plugin-audit__none">{{ words.auditUnavailable }}</p>
   <p v-else-if="!view.shown" class="plugin-audit__none">{{ words.auditNone }}</p>
-  <div v-else class="settings-card plugin-audit">
+  <template v-else>
     <p v-if="view.isOtherVersion" class="plugin-audit__other">
       {{ words.auditOtherVersion(props.version, view.shown.version) }}
     </p>
-    <p class="plugin-audit__result">
-      <strong class="plugin-audit__status" :data-status="view.shown.status">
-        {{ words.auditStatus[view.shown.status] }}
-      </strong>
-      <span v-for="fact in facts" :key="fact" class="plugin-audit__fact">{{ fact }}</span>
-    </p>
-    <p v-if="view.shown.summary" class="plugin-audit__summary">
-      <PluginAuditText :text="view.shown.summary" />
-    </p>
-    <details v-if="view.findings.length > 0" class="plugin-audit__fold">
-      <summary>{{ words.auditFindings(view.findings.length) }}</summary>
+    <IslandCard :title="words.auditLatest" data-testid="audit-latest">
+      <template #aside>
+        <strong class="plugin-audit-status" :data-status="view.shown.status">
+          {{ words.auditStatus[view.shown.status] }}
+        </strong>
+      </template>
+      <dl class="plugin-audit__facts">
+        <div v-for="fact in facts" :key="fact.label" class="plugin-audit__row">
+          <dt class="plugin-audit__label">{{ fact.label }}</dt>
+          <dd class="plugin-audit__value">
+            <code v-if="fact.isCode" class="plugin-audit__code">{{ fact.value }}</code>
+            <template v-else>{{ fact.value }}</template>
+          </dd>
+        </div>
+      </dl>
+    </IslandCard>
+    <IslandCard v-if="view.shown.summary" :title="words.auditSummary" data-testid="audit-summary">
+      <p class="plugin-audit__summary">
+        <PluginAuditText :text="view.shown.summary" />
+      </p>
+    </IslandCard>
+    <IslandCard
+      v-if="view.findings.length > 0"
+      :title="words.auditFindings"
+      data-testid="audit-findings"
+    >
+      <template #aside>{{ view.findings.length }}</template>
       <ul class="plugin-audit__list">
         <PluginAuditFinding v-for="(group, index) in view.findings" :key="index" :group="group" />
       </ul>
-    </details>
-    <details v-if="view.earlier.length > 0" class="plugin-audit__fold">
-      <summary>{{ words.auditEarlier(view.earlier.length) }}</summary>
+    </IslandCard>
+    <IslandCard
+      v-if="view.earlier.length > 0"
+      :title="words.auditEarlier"
+      data-testid="audit-earlier"
+    >
+      <template #aside>{{ view.earlier.length }}</template>
       <ul class="plugin-audit__list">
-        <PluginAuditRecord v-for="(audit, index) in view.earlier" :key="index" :audit="audit" />
+        <PluginAuditRecord
+          v-for="audit in view.earlier"
+          :key="`${audit.version}-${audit.auditedAt}`"
+          :audit="audit"
+        />
       </ul>
-    </details>
-  </div>
+    </IslandCard>
+  </template>
 </template>
 
 <style scoped>
-.plugin-audit {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin: 0;
-}
-
 .plugin-audit__none {
   margin: 0;
   padding-inline: var(--settings-card-pad);
@@ -72,56 +90,54 @@ const facts = computed(() => getAuditFacts(view.value))
 
 .plugin-audit__other {
   margin: 0;
+  padding-inline: var(--settings-card-pad);
   color: var(--numen-caution-fg);
 }
 
-.plugin-audit__result {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.75rem;
+.plugin-audit__facts,
+.plugin-audit__list {
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.plugin-audit__fact {
+.plugin-audit__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numen-panel-gap);
+  box-sizing: border-box;
+  min-block-size: var(--settings-row-min);
+  padding-block: var(--settings-row-pad);
+  border-block-end: var(--numen-stroke) solid var(--numen-rule);
+}
+
+.plugin-audit__row:last-child {
+  border-block-end: none;
+}
+
+.plugin-audit__label {
+  color: var(--numen-ink);
+  font-weight: 500;
+}
+
+.plugin-audit__value {
+  margin: 0;
+  min-inline-size: 0;
   color: var(--numen-hushed);
-  font-size: var(--numen-text-1);
   font-variant-numeric: tabular-nums;
+  text-align: end;
+  overflow-wrap: anywhere;
 }
 
-.plugin-audit__status {
-  font-weight: 600;
-}
-
-.plugin-audit__status[data-status='pass'] {
-  color: var(--numen-positive);
-}
-
-.plugin-audit__status[data-status='warn'] {
-  color: var(--numen-caution-fg);
-}
-
-.plugin-audit__status[data-status='fail'] {
-  color: var(--numen-alarm);
+.plugin-audit__code {
+  font-family: var(--numen-font-mono);
+  font-size: var(--numen-text-1);
 }
 
 .plugin-audit__summary {
   margin: 0;
+  padding-block: var(--settings-row-pad);
   color: var(--numen-ink);
-  max-inline-size: 48rem;
-}
-
-.plugin-audit__fold > summary {
-  color: var(--numen-ink);
-  cursor: pointer;
-}
-
-.plugin-audit__list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin: var(--settings-near) 0 0;
-  padding: 0;
-  list-style: none;
 }
 </style>

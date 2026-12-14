@@ -13,8 +13,9 @@ export interface PluginAuditFindingGroup {
 
 /**
  * The audit the tab shows and the rest: the newest audit of `version`, else the newest audit of any
- * version with `isOtherVersion`; its findings grouped, most serious first; the other audits, newest
- * first; and the share of the code the shown audit read, in whole percent, null where unknown.
+ * version with `isOtherVersion`; its findings grouped, most serious first; the newest audit of each
+ * other version audited before it, newest first; and the share of the code the shown audit read, in
+ * whole percent, null where unknown.
  */
 export interface PluginAuditView {
   readonly shown: PluginAudit | null
@@ -22,6 +23,13 @@ export interface PluginAuditView {
   readonly findings: readonly PluginAuditFindingGroup[]
   readonly earlier: readonly PluginAudit[]
   readonly readShare: number | null
+}
+
+/** A fact of the shown audit: what it is, its value, and whether the value is code, as a commit is. */
+export interface PluginAuditFact {
+  readonly label: string
+  readonly value: string
+  readonly isCode: boolean
 }
 
 /** A piece of a text of an audit: the parts between backticks are code. */
@@ -63,6 +71,15 @@ const groupFindings = (findings: readonly PluginAuditFinding[]): PluginAuditFind
   return [...groups.values()]
 }
 
+const getEarlierAudits = (audits: readonly PluginAudit[], shown: PluginAudit): PluginAudit[] => {
+  const seen = new Set([shown.version])
+  return audits.slice(audits.indexOf(shown) + 1).filter((one) => {
+    if (seen.has(one.version)) return false
+    seen.add(one.version)
+    return true
+  })
+}
+
 const getReadShare = (audit: PluginAudit): number | null =>
   audit.charsTotal > 0 ? Math.round((100 * audit.charsRead) / audit.charsTotal) : null
 
@@ -75,7 +92,7 @@ export const getAuditView = (audits: readonly PluginAudit[], version: string): P
     shown,
     isOtherVersion: shown.version !== version,
     findings: groupFindings(shown.findings),
-    earlier: audits.filter((one) => one !== shown),
+    earlier: getEarlierAudits(audits, shown),
     readShare: getReadShare(shown),
   }
 }
@@ -106,18 +123,29 @@ export const formatAuditDate = (iso: string): string => {
   return time && !Number.isNaN(time.getTime()) ? DATE_FORMAT.format(time) : ''
 }
 
+const SHORT_COMMIT_LENGTH = 7
+
+/** The commit an audit read, cut to the length a person compares by eye. */
+export const formatAuditCommit = (commit: string): string => commit.slice(0, SHORT_COMMIT_LENGTH)
+
 /**
- * The facts beside the result of the shown audit: its version, its day, its commit, the model that
- * reviewed the code and the share of the code it read, each where it is known.
+ * The facts of the shown audit: its version, its day, its commit, the model that reviewed the code
+ * and the share of the code it read, each where it is known.
  */
-export const getAuditFacts = (view: PluginAuditView): readonly string[] => {
+export const getAuditFacts = (view: PluginAuditView): readonly PluginAuditFact[] => {
   const { shown, readShare } = view
   if (!shown) return []
-  return [
-    words.auditOfVersion(shown.version),
-    formatAuditDate(shown.auditedAt),
-    shown.commit ? words.auditCommit(shown.commit) : '',
-    shown.reviewer ? words.auditReviewer(shown.reviewer) : '',
-    readShare === null ? '' : words.auditReadShare(readShare),
-  ].filter((fact) => fact !== '')
+  const labels = words.auditFactLabels
+  const facts: readonly PluginAuditFact[] = [
+    { label: labels.version, value: shown.version, isCode: false },
+    { label: labels.auditedAt, value: formatAuditDate(shown.auditedAt), isCode: false },
+    { label: labels.commit, value: formatAuditCommit(shown.commit), isCode: true },
+    { label: labels.reviewer, value: shown.reviewer, isCode: false },
+    {
+      label: labels.readShare,
+      value: readShare === null ? '' : words.auditReadShare(readShare),
+      isCode: false,
+    },
+  ]
+  return facts.filter((fact) => fact.value !== '')
 }

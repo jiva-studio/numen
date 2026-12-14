@@ -152,12 +152,20 @@ export const PLUGIN_WORDS = {
   auditUnavailable: 'The code audits of this plugin could not be read.',
   auditOtherVersion: (version: string, audited: string) =>
     `Version ${version} is not audited yet. The latest audit is of version ${audited}.`,
-  auditOfVersion: (version: string) => `Version ${version}`,
-  auditCommit: (commit: string) => `Commit ${commit.slice(0, 7)}`,
-  auditReviewer: (reviewer: string) => `Reviewed by ${reviewer}`,
-  auditReadShare: (share: number) => `Read ${share}% of the code`,
-  auditFindings: (count: number) => `Findings (${count})`,
-  auditEarlier: (count: number) => `Earlier audits (${count})`,
+  auditLatest: 'Latest audit',
+  auditSummary: 'Summary',
+  auditFindings: 'Findings',
+  auditEarlier: 'Audits of earlier versions',
+  auditFactLabels: {
+    version: 'Version',
+    auditedAt: 'Audited',
+    commit: 'Commit',
+    reviewer: 'Reviewed by',
+    readShare: 'Code read',
+  },
+  auditReadShare: (share: number) => `${share}%`,
+  auditFindingCount: (count: number) =>
+    count === 0 ? 'No findings' : count === 1 ? '1 finding' : `${count} findings`,
   noPluginsMatch: (query: string) => `No plugins match “${query}”`,
   noPluginsHint: 'Search by name, description or category, such as agents or readers.',
   /** The folder a plugin keeps in the shown vault, and its deletion. */
