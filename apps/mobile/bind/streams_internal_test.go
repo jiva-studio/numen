@@ -5,10 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"sync"
 	"testing"
 
-	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protodesc"
 	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/descriptorpb"
@@ -82,33 +80,38 @@ func TestAUnaryRequestAfterStopKeepsItsContext(t *testing.T) {
 
 const uploadProcedure = "/numen.test.v1.UploadService/Upload"
 
-var registerUploadService = sync.OnceValue(func() error {
+func registerUploadService(t *testing.T) {
+	t.Helper()
+	const path = "numen/test/v1/upload.proto"
+	if _, err := protoregistry.GlobalFiles.FindFileByPath(path); err == nil {
+		return
+	}
 	chunk := ".numen.test.v1.Chunk"
 	file, err := protodesc.NewFile(&descriptorpb.FileDescriptorProto{
-		Name:        proto.String("numen/test/v1/upload.proto"),
-		Package:     proto.String("numen.test.v1"),
-		Syntax:      proto.String("proto3"),
-		MessageType: []*descriptorpb.DescriptorProto{{Name: proto.String("Chunk")}},
+		Name:        new(path),
+		Package:     new("numen.test.v1"),
+		Syntax:      new("proto3"),
+		MessageType: []*descriptorpb.DescriptorProto{{Name: new("Chunk")}},
 		Service: []*descriptorpb.ServiceDescriptorProto{{
-			Name: proto.String("UploadService"),
+			Name: new("UploadService"),
 			Method: []*descriptorpb.MethodDescriptorProto{{
-				Name:            proto.String("Upload"),
-				InputType:       proto.String(chunk),
-				OutputType:      proto.String(chunk),
-				ClientStreaming: proto.Bool(true),
+				Name:            new("Upload"),
+				InputType:       new(chunk),
+				OutputType:      new(chunk),
+				ClientStreaming: new(true),
 			}},
 		}},
 	}, protoregistry.GlobalFiles)
 	if err != nil {
-		return err
-	}
-	return protoregistry.GlobalFiles.RegisterFile(file)
-})
-
-func TestIsStreamingRequest_ClassifiesByPathBeforeContentType(t *testing.T) {
-	if err := registerUploadService(); err != nil {
 		t.Fatal(err)
 	}
+	if err := protoregistry.GlobalFiles.RegisterFile(file); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestIsStreamingRequest_ClassifiesByPathBeforeContentType(t *testing.T) {
+	registerUploadService(t)
 	cases := []struct {
 		name        string
 		path        string
