@@ -60,7 +60,6 @@ const readChoice = (one: RowOption, isEnum: boolean): SelectChoice => ({
   ...(one.group === '' ? {} : { group: one.group }),
 })
 
-/** The choices of a field: the default of the provider first where the field is not required. */
 const readChoices = (
   field: ConnectionFieldInfo,
   asked: Listed | undefined,
@@ -87,7 +86,6 @@ const readListing = (field: ConnectionFieldInfo, answer: Result<RowOptionList, s
 const readValue = (row: RowDraft, field: ConnectionFieldInfo): string =>
   row.options[field.key] ?? ''
 
-/** A field waits while the row names no connection or a required field before it is empty. */
 const isFieldWaiting = (source: RowChoicesSource, index: number): boolean => {
   const row = source.getRow()
   return (
@@ -110,7 +108,6 @@ const readProblem = (
   return isFieldWaiting(source, index) ? '' : words.connectionRowsChooseValue(field.title)
 }
 
-/** What each field is asked with: the connection, the field and the values of the fields before it. */
 const readFieldQueries = (source: RowChoicesSource): string[] => {
   const row = source.getRow()
   const fields = source.getRowFields()
@@ -135,7 +132,7 @@ export function useRowChoices(source: RowChoicesSource) {
   const listed = ref<Readonly<Record<string, Listed>>>({})
   const requests = new Map<string, number>()
 
-  const writeListed = (key: string, listing: Listed | undefined): void => {
+  const writeListing = (key: string, listing: Listed | undefined): void => {
     const others = Object.entries(listed.value).filter(([one]) => one !== key)
     listed.value = Object.fromEntries(listing ? [...others, [key, listing]] : others)
   }
@@ -162,17 +159,17 @@ export function useRowChoices(source: RowChoicesSource) {
     requests.set(field.key, request)
     const list = source.getListRowOptions()
     if (!field.optionsFrom || isFieldWaiting(source, index) || !list) {
-      writeListed(field.key, undefined)
+      writeListing(field.key, undefined)
       return
     }
     const kept = isKept ? (listed.value[field.key]?.options ?? []) : []
-    writeListed(field.key, { options: kept, problem: '', isPartial: false, isAsking: true })
+    writeListing(field.key, { options: kept, problem: '', isPartial: false, isAsking: true })
     const row = source.getRow()
     const answer = await readAnswer(
       list(row.connection, field.key, row.options, source.getOperations()),
     )
     if (requests.get(field.key) !== request) return
-    writeListed(field.key, readListing(field, answer))
+    writeListing(field.key, readListing(field, answer))
   }
 
   /**

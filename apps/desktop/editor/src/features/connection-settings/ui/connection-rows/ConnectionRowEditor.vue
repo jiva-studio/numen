@@ -82,10 +82,6 @@ function onFieldChoose(index: number, value: string): void {
   if (patch) emit('update', patch)
 }
 
-/**
- * A text field is searched and takes a typed value. A field whose values the provider lists is searched,
- * and takes only a listed value where its type is no text, as a value that names a connection and a model.
- */
 function getFieldSearch(field: ConnectionFieldInfo) {
   if (field.type === CONNECTION_FIELD_TYPE.string)
     return {

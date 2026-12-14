@@ -30,10 +30,7 @@ const props = withDefaults(defineProps<SelectProps>(), {
 /** Which choice is in force, by the identifier the caller gave it. */
 const model = defineModel<string>({ default: '' })
 
-const emit = defineEmits<{
-  /** The choices were drawn, by a click or an arrow key. */
-  open: []
-}>()
+const emit = defineEmits<{ open: [] }>()
 
 defineExpose({
   /** The element itself, for a caller that has to reach past these props. */
