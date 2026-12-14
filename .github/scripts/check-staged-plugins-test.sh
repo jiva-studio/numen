@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs check-staged-plugins.sh on an empty directory, a matching pair, a non-matching pair and pairs
-# that differ by the README.md or the screenshots of a plugin.
+# that differ by the README.md or the screenshots of a plugin, and pairs whose staged plugin is private.
 set -euo pipefail
 
 check="$(dirname "$0")/check-staged-plugins.sh"
@@ -56,3 +56,11 @@ expect 1 "README.md is not staged" "$work/documented" "$work/no-readme"
 make_plugin "$work/no-screenshots" alpha
 echo '# Alpha' > "$work/no-screenshots/alpha/README.md"
 expect 1 "screenshots are not staged" "$work/documented" "$work/no-screenshots"
+
+make_plugin "$work/private" alpha
+make_plugin "$work/private" beta
+chmod 700 "$work/private/alpha"
+expect 1 "a staged plugin folder is private" "$work/plugins" "$work/private"
+chmod 755 "$work/private/alpha"
+chmod 600 "$work/private/beta/manifest.json"
+expect 1 "a staged plugin file is private" "$work/plugins" "$work/private"

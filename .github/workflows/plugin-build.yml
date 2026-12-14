@@ -238,6 +238,7 @@ jobs:
             for folder in dist themes screenshots; do
               if [ -d "$plugin_dir/$folder" ]; then cp -r "$plugin_dir/$folder" "$stage/"; fi
             done
+            chmod -R u+rwX,go+rX,go-w "$stage"
             tar --sort=name --owner=0 --group=0 --numeric-owner --mtime='@0' -C "$stage" -czf "$archive" .
           }
 
