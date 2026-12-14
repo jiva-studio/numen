@@ -44,7 +44,7 @@ func ValidateWorkingDirectory(workDir, pluginDir, vaultRoot string) (string, err
 		return "", fmt.Errorf("resolve working directory: %w", err)
 	}
 
-	if security.IsSystemTempDir(cleanWork) {
+	if security.IsProhibitedDir(cleanWork) {
 		return "", security.ErrProhibitedTempDir
 	}
 
