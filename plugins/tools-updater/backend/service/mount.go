@@ -9,7 +9,7 @@ import (
 )
 
 func mount(s *server.Server, fetcher updates.Fetcher, releaser process.Releaser) error {
-	checker := updates.NewChecker(fetcher)
+	checker := updates.NewChecker(fetcher, s.GetStore())
 	s.SetUpdateConfig(func(values map[string]string) { checker.Configure(values) })
 	a := s.NewAPI(api.Service)
 	server.Handle(a, api.MethodCheck, newCheckHandler(checker, releaser))

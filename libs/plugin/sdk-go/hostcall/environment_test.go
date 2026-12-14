@@ -11,7 +11,7 @@ import (
 func listHostEnvNames() []string {
 	return []string{
 		hostcall.HostPortEnv, hostcall.PluginTokenEnv, hostcall.PluginPortEnv, hostcall.PluginIDEnv, hostcall.VaultPathEnv,
-		hostcall.RunModeEnv,
+		hostcall.RunModeEnv, hostcall.StoreEnv,
 	}
 }
 

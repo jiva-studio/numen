@@ -66,6 +66,7 @@ const readHeaderTimeout = 5 * time.Second
 type Server struct {
 	token           string
 	getHostEndpoint func() (hostcall.Endpoint, error)
+	store           string
 	shutdownTimeout time.Duration
 	onEvent         EventHandler
 	lifecycle       *LifecycleServer
@@ -77,7 +78,9 @@ type Server struct {
 // New constructs a plugin server using command flags, environment variables, and options.
 func New(opts ...Option) *Server {
 	port := parseDefaultFlags()
-	return newServer(port, os.Getenv(tokenVar), opts, false)
+	s := newServer(port, os.Getenv(tokenVar), opts, false)
+	s.store = os.Getenv(hostcall.StoreEnv)
+	return s
 }
 
 // NewLinkedHandler returns the handler of a server that is not run as a process, for a host that links the
@@ -96,6 +99,7 @@ func NewLinkedHandlerWithOptions(vars map[string]string, mount func(*Server) err
 	s := newServer(0, token, opts, true)
 	endpoint, endpointErr := hostcall.ReadVars(vars)
 	s.getHostEndpoint = func() (hostcall.Endpoint, error) { return endpoint, endpointErr }
+	s.store = vars[hostcall.StoreEnv]
 	if err := mount(s); err != nil {
 		return nil, errors.Join(err, s.Close())
 	}
@@ -170,6 +174,13 @@ func newServer(port int, token string, opts []Option, linked bool) *Server {
 // A linked server receives them at registration. A plugin process reads its launch environment.
 func (s *Server) GetHostEndpoint() (hostcall.Endpoint, error) {
 	return s.getHostEndpoint()
+}
+
+// GetStore returns the store the application was installed from, which updates it, and an empty string
+// for any other installation. A linked server receives it at registration. A plugin process reads its
+// launch environment.
+func (s *Server) GetStore() string {
+	return s.store
 }
 
 // AddCloser adds what Close runs. A server that serves on a port runs it when Serve returns; a linked

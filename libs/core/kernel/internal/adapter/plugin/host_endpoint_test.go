@@ -315,3 +315,31 @@ func TestHostProcessLimitsConfig(t *testing.T) {
 		t.Fatalf("got %v, want %v", limits, customLimits)
 	}
 }
+
+// A plugin process learns the store the application was installed from, and nothing without one.
+func TestGetLaunchVars_CarriesTheStore(t *testing.T) {
+	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor")
+	t.Cleanup(func() {
+		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), time.Millisecond); err != nil {
+			t.Error(err)
+		}
+	})
+	launch := func() []string {
+		t.Helper()
+		vars, err := host.Supervision.Processes.GetLaunchVars(t.Context(), "md.numen.a", nil, host.Management.Mode.GetVaultPath(), 5, "t")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return vars
+	}
+
+	for _, entry := range launch() {
+		if strings.HasPrefix(entry, "NUMEN_STORE=") {
+			t.Errorf("environment %v names a store the application was not installed from", entry)
+		}
+	}
+	host.Supervision.Services.SetStore("snap")
+	if vars := launch(); !slices.Contains(vars, "NUMEN_STORE=snap") {
+		t.Errorf("environment %v lacks the store", vars)
+	}
+}

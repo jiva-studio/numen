@@ -179,6 +179,14 @@ describe('starting the checks', () => {
 
     expect(updates.announced.value).toBeNull()
   })
+
+  it('announces nothing for an application its store updates', async () => {
+    const { updates, clock } = create([{ state: 'managed' }])
+
+    await startAndCheck(updates, clock)
+
+    expect(updates.announced.value).toBeNull()
+  })
 })
 
 describe('a check that reaches no answer', () => {

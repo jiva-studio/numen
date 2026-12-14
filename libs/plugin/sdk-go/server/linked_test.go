@@ -168,3 +168,21 @@ func TestLinkedHostEndpointsAreIsolatedFromTheProcess(t *testing.T) {
 		t.Errorf("missing registered address = %v, want ErrNoHost", err)
 	}
 }
+
+func TestTheStoreComesFromTheLaunchEnvironmentOrTheLinkedVariables(t *testing.T) {
+	t.Setenv(hostcall.StoreEnv, "snap")
+	process := New()
+	var linked, plain *Server
+	if _, err := NewLinkedHandler(map[string]string{tokenVar: "linked", hostcall.StoreEnv: "microsoft-store"}, func(s *Server) error { linked = s; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewLinkedHandler(map[string]string{tokenVar: "plain"}, func(s *Server) error { plain = s; return nil }); err != nil {
+		t.Fatal(err)
+	}
+
+	for s, want := range map[*Server]string{process: "snap", linked: "microsoft-store", plain: ""} {
+		if got := s.GetStore(); got != want {
+			t.Errorf("store = %q, want %q", got, want)
+		}
+	}
+}

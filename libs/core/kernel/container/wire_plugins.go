@@ -112,6 +112,7 @@ type PluginPreferences struct {
 	ApplySetting  settingsusecase.PluginSettingApplier
 	SetStorage    func(cacheRoot, dataRoot string)
 	SetRunMode    func(mode string)
+	SetStore      func(name string)
 	detection     connectionport.DetectedConnections
 	settingsHost  settingsusecase.HostKey
 }
@@ -189,6 +190,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 			roles.Services.SetRunMode(mode)
 			roles.Dependencies.Replace(newDependencyRegistry(roles.clock, roles.Services.Observe, mode, ""))
 		},
+		SetStore:  roles.Services.SetStore,
 		detection: detection,
 	}
 	endpoints := &PluginEndpoints{

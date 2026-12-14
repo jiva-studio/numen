@@ -25,4 +25,6 @@ The first check runs five minutes after the window opens. The plugin checks with
 
 ## How It Works
 
+An application installed from the Microsoft Store, the Snap Store or Flatpak is updated by its store: the backend requests no feed and the window shows nothing.
+
 The plugin's backend requests the release feed and compares its build number with the running build; where the running build has no number, versions are compared. The window shows the result in the title bar. Its service `md.numen.tools.updater` has the methods `Check` and `GetStatus`; a check runs only after the application has configured the plugin with its settings. The backend starts with the first check, not with the window.

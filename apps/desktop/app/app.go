@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/apps/desktop/internal/frame"
 	"github.com/jiva-studio/numen/apps/desktop/internal/platform"
 	"github.com/jiva-studio/numen/apps/desktop/internal/shutdown"
+	"github.com/jiva-studio/numen/apps/desktop/internal/store"
 	"github.com/jiva-studio/numen/apps/desktop/internal/version"
 	"github.com/jiva-studio/numen/apps/desktop/internal/windowframe"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
@@ -123,6 +124,7 @@ func (s scaleSettings) validate() error {
 }
 
 func run(cfg container.Config, services platform.Installation, vault string, scaleFlags scaleSettings, debugOpts *DebugOptions) error {
+	services.Preferences.SetStore(store.Detect())
 	if err := debugOpts.apply(services.Preferences.SetRunMode, services.Resources); err != nil {
 		return err
 	}

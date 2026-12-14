@@ -68,6 +68,7 @@ type Services struct {
 
 	mu          sync.Mutex
 	runMode     string
+	store       string
 	observe     func(manifest.DependencyRequirement, plugindomain.DependencyStatus)
 	downloading map[string]manifest.DependencyRequirement
 }
@@ -92,6 +93,21 @@ func (s *Services) GetRunMode() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.runMode
+}
+
+// SetStore sets the store the application was installed from, which the host passes to the plugins it
+// starts; the empty name is any other installation.
+func (s *Services) SetStore(name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.store = name
+}
+
+// GetStore returns the store the application was installed from, empty for any other installation.
+func (s *Services) GetStore() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.store
 }
 
 // GetDependencies returns what provisions the dependencies, or nil when nothing does.
