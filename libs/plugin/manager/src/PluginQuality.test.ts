@@ -76,10 +76,10 @@ describe('the Quality tab', () => {
     expect(tabs).not.toContain('Quality')
   })
 
-  it('lists each check with its status, its name and its detail, and counts them in the header', async () => {
+  it('lists each check with its status, its name and its detail, and no count in the header', async () => {
     const checks = findIsland(await openQuality(createMockReport()), 'Checks')
 
-    expect(checks?.get('.island-card__aside').text()).toBe('5 passed · 1 warning')
+    expect(checks?.find('.island-card__aside').exists()).toBe(false)
     expect(getRowTexts(checks).slice(0, 2)).toStrictEqual([
       ['Passed', 'Manifest', 'The manifest matches the schema.'],
       ['Passed', 'License', 'AGPL-3.0'],
@@ -92,19 +92,6 @@ describe('the Quality tab', () => {
       'Yes, read from the code and the manifest.',
       'Hosts in the code: docs.numen.md, numen.md.',
     ])
-  })
-
-  it('counts the failed checks in the header where any failed', async () => {
-    const report = createMockReport({
-      checks: [
-        { id: 'license', status: 'fail', detail: 'No license.' },
-        { id: 'tests', status: 'pass', detail: 'Passed' },
-      ],
-    })
-
-    const checks = findIsland(await openQuality(report), 'Checks')
-
-    expect(checks?.get('.island-card__aside').text()).toBe('1 passed · 0 warnings · 1 failed')
   })
 
   it('shows the source commit and the build log on a passed build provenance', async () => {
@@ -196,7 +183,7 @@ describe('the Quality tab', () => {
 
     const island = findIsland(await openQuality(withUnknown), 'Dependencies')
 
-    expect(island?.get('.island-card__aside').text()).toBe('4 direct · 7 indirect')
+    expect(island?.find('.island-card__aside').exists()).toBe(false)
     expect(getRowTexts(island)).toStrictEqual([
       ['golang.org/x/crypto', 'Go', 'v0.59.0', 'BSD-3-Clause'],
       ['golang.org/x/text', 'Go', 'v0.44.0', 'BSD-3-Clause'],

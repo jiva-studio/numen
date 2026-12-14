@@ -10,7 +10,7 @@ import { IslandCard } from '@numen/ui'
 import PluginCheckRow from './PluginCheckRow.vue'
 import PluginTestTable from './PluginTestTable.vue'
 import type { PluginProvenance } from './plugins'
-import { getBuildProvenance, getCheckSummary, getTestRows } from './quality'
+import { getBuildProvenance, getTestRows } from './quality'
 import type { PluginReport } from './report'
 import { PLUGIN_WORDS as words } from './words'
 
@@ -21,23 +21,13 @@ const props = defineProps<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const checkSummary = computed(() => getCheckSummary(props.report.checks))
 const testRows = computed(() => (props.report.quality ? getTestRows(props.report.quality) : []))
 const dependencies = computed(() => props.report.dependencies)
 const vulnerabilities = computed(() => props.report.dependencies?.vulnerabilities ?? [])
-const dependencySummary = computed(() =>
-  dependencies.value
-    ? words.dependencySummary(
-        dependencies.value.packages.length,
-        dependencies.value.indirectGo + dependencies.value.indirectNpm,
-      )
-    : '',
-)
 </script>
 
 <template>
   <IslandCard v-if="props.report.checks.length > 0" :title="words.checks">
-    <template #aside>{{ checkSummary }}</template>
     <ul class="plugin-quality__rows">
       <PluginCheckRow
         v-for="check in props.report.checks"
@@ -57,7 +47,6 @@ const dependencySummary = computed(() =>
   </IslandCard>
 
   <IslandCard v-if="dependencies" :title="words.dependencies">
-    <template #aside>{{ dependencySummary }}</template>
     <ul class="plugin-quality__rows">
       <li
         v-for="one in dependencies.packages"
@@ -125,7 +114,6 @@ const dependencySummary = computed(() =>
 
 .plugin-quality__code {
   font-family: var(--numen-font-mono);
-  font-size: var(--numen-text-2);
   overflow-wrap: anywhere;
 }
 

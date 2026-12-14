@@ -80,7 +80,6 @@ const props = defineProps<{
 
 .plugin-check-row__commit {
   font-family: var(--numen-font-mono);
-  font-size: var(--numen-text-2);
 }
 
 .plugin-check-row__link {

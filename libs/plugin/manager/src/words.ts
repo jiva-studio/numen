@@ -231,12 +231,6 @@ export const PLUGIN_WORDS = {
   checks: 'Checks',
   checkStatus: CHECK_STATUSES,
   checkNames: CHECK_NAMES,
-  checkSummary: (passed: number, warnings: number, failed: number) =>
-    [
-      `${passed} passed`,
-      countOf(warnings, 'warning', 'warnings'),
-      ...(failed > 0 ? [`${failed} failed`] : []),
-    ].join(' · '),
   sourceCommit: 'Source commit',
   buildLog: 'Build log',
   tests: 'Tests',
@@ -248,8 +242,6 @@ export const PLUGIN_WORDS = {
   },
   testsByAuthor: 'Reported by the author',
   dependencies: 'Dependencies',
-  dependencySummary: (direct: number, indirect: number) =>
-    `${direct} direct · ${indirect} indirect`,
   ecosystems: ECOSYSTEMS,
   licenseUnknown: 'license unknown',
   vulnerabilities: 'Vulnerabilities',

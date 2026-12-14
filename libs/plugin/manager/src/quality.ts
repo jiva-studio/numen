@@ -23,13 +23,6 @@ export const getBuildProvenance = (
 ): PluginProvenance | null =>
   check.id === 'attestation' && check.status === 'pass' && provenance?.commit ? provenance : null
 
-/** The summary of the checks: how many passed, how many warn and, where any did, how many failed. */
-export const getCheckSummary = (checks: readonly PluginCheck[]): string => {
-  const count = (status: PluginCheck['status']): number =>
-    checks.filter((one) => one.status === status).length
-  return words.checkSummary(count('pass'), count('warn'), count('fail'))
-}
-
 const formatPercent = (value: number | null | undefined): string =>
   value === null || value === undefined ? '' : `${Math.round(value * 10) / 10}%`
 

@@ -128,12 +128,12 @@ describe('the Version history tab', () => {
     const panel = await openVersions(createMockReport(), [audit])
     const [newest, older] = panel.findAll('.island-card')
 
-    expect(
-      newest
-        ?.get('.plugin-release__audit')
-        .findAll(':scope > *')
-        .map((one) => one.text()),
-    ).toStrictEqual(['Code audit', 'Dec 12, 2026', 'e549fca', 'Passed · 3 findings'])
-    expect(older?.find('.plugin-release__audit').exists()).toBe(false)
+    const auditRow = newest?.get('.plugin-release-audit')
+    expect(auditRow?.get('.plugin-release-audit__text').text()).toBe('Code audit')
+    expect(auditRow?.get('.plugin-release-audit__note').text().replace(/\s+/g, ' ')).toBe(
+      'Dec 12, 2026 · e549fca',
+    )
+    expect(auditRow?.get('.plugin-release-audit__result').text()).toBe('Passed · 3 findings')
+    expect(older?.find('.plugin-release-audit').exists()).toBe(false)
   })
 })
