@@ -176,7 +176,7 @@ plugins_stories: lib_ui_components_build ## draw the stories of every plugin, on
 # git, so the archive and its name carry that version and the plugin folder keeps 0.0.0.
 .PHONY: plugins_package
 plugins_package: plugins_build ## package every plugin into a zip archive under its dist, named with its stamped version
-	@set -e; stage=$$(mktemp -d); \
+	@set -e; stage=$$(mktemp -d) && trap 'rm -rf "$$stage"' EXIT; \
 	for dir in $(PLUGIN_DIRS); do \
 		name=$$(basename "$$dir"); mkdir -p "$$stage/$$name"; \
 		tar -C "$$dir" -cf - --exclude node_modules --exclude 'dist/*.zip' . | tar -C "$$stage/$$name" -xf -; \
