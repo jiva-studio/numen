@@ -83,17 +83,6 @@ type artifact struct {
 	URL      string  `json:"url"`
 }
 
-func (p pluginDocument) toReport() catalog.Report {
-	return catalog.Report{
-		Releases:     readReleases(p.Changelog),
-		Checks:       readChecks(p.Checks),
-		Quality:      p.Quality.toQuality(),
-		Dependencies: p.Dependencies.toDependencies(p.Vulnerabilities),
-		Downloads:    readDownloads(p.Downloads),
-		Artifacts:    readArtifacts(p.Artifacts),
-	}
-}
-
 func readReleases(releases []release) []catalog.Release {
 	read := make([]catalog.Release, 0, len(releases))
 	for _, one := range releases {

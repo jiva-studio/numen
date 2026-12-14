@@ -91,12 +91,6 @@ func (d document) toState() (catalog.SecurityState, error) {
 	if d.Revoked == nil {
 		return catalog.SecurityState{}, fmt.Errorf("%w: no revoked list", ErrMalformed)
 	}
-	published := make([]catalog.PublishedVersion, 0, len(d.Plugins))
-	for _, one := range d.Plugins {
-		if one.ID != "" && one.Version != "" {
-			published = append(published, one.toPublished())
-		}
-	}
 	revocations := make([]catalog.Revocation, 0, len(*d.Revoked))
 	for position, one := range *d.Revoked {
 		if one.ID == "" || one.Version == "" || one.Reason == "" {
@@ -104,22 +98,44 @@ func (d document) toState() (catalog.SecurityState, error) {
 		}
 		revocations = append(revocations, catalog.Revocation{PluginID: one.ID, Version: one.Version, Reason: one.Reason})
 	}
-	return catalog.SecurityState{Published: published, Revocations: revocations}, nil
+	return catalog.SecurityState{Published: listPublished(d.Plugins), Revocations: revocations}, nil
 }
 
-func (p pluginDocument) toPublished() catalog.PublishedVersion {
-	status := catalog.AuditStatusNone
-	if p.Audit != nil {
-		status = readAuditStatus(p.Audit.Status)
-	}
-	var built *catalog.Provenance
-	if p.Provenance != nil && p.Provenance.Commit != "" && p.Provenance.CommitURL != "" {
-		built = &catalog.Provenance{Commit: p.Provenance.Commit, CommitURL: p.Provenance.CommitURL, RunURL: ""}
-		if p.Provenance.RunURL != nil {
-			built.RunURL = *p.Provenance.RunURL
+func listPublished(plugins []pluginDocument) []catalog.PublishedVersion {
+	published := make([]catalog.PublishedVersion, 0, len(plugins))
+	for _, one := range plugins {
+		if one.ID == "" || one.Version == "" {
+			continue
 		}
+		report := catalog.Report{
+			Releases: readReleases(one.Changelog), Checks: readChecks(one.Checks), Quality: one.Quality.toQuality(),
+			Dependencies: one.Dependencies.toDependencies(one.Vulnerabilities), Downloads: readDownloads(one.Downloads),
+			Artifacts: readArtifacts(one.Artifacts),
+		}
+		published = append(published, catalog.PublishedVersion{
+			PluginID: one.ID, Version: one.Version, AuditStatus: one.Audit.readStatus(), Provenance: one.Provenance.toProvenance(),
+			Audits: one.Audit.readAudits(), Report: report,
+		})
 	}
-	return catalog.PublishedVersion{PluginID: p.ID, Version: p.Version, AuditStatus: status, Provenance: built, Audits: p.Audit.readAudits(), Report: p.toReport()}
+	return published
+}
+
+func (a *audit) readStatus() catalog.AuditStatus {
+	if a == nil {
+		return catalog.AuditStatusNone
+	}
+	return readAuditStatus(a.Status)
+}
+
+func (p *provenance) toProvenance() *catalog.Provenance {
+	if p == nil || p.Commit == "" || p.CommitURL == "" {
+		return nil
+	}
+	built := &catalog.Provenance{Commit: p.Commit, CommitURL: p.CommitURL, RunURL: ""}
+	if p.RunURL != nil {
+		built.RunURL = *p.RunURL
+	}
+	return built
 }
 
 func readAuditStatus(status string) catalog.AuditStatus {

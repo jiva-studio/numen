@@ -67,7 +67,6 @@ type Reader struct {
 	fetch  sync.Mutex
 
 	mu        sync.RWMutex
-	read      document
 	state     catalog.SecurityState
 	readAt    time.Time
 	attemptAt time.Time
@@ -96,8 +95,8 @@ func (r *Reader) ReadSecurity(ctx context.Context) catalog.SecurityState {
 	if err != nil {
 		return r.recordFailure(err)
 	}
-	isChanged := r.replace(read, state)
-	r.report(r.writeCache())
+	isChanged := r.replace(state)
+	r.report(r.writeCache(read))
 	if isChanged && r.config.OnRevocationsChange != nil {
 		r.config.OnRevocationsChange()
 	}
@@ -144,11 +143,10 @@ func (r *Reader) report(err error) {
 	}
 }
 
-func (r *Reader) replace(read document, state catalog.SecurityState) bool {
+func (r *Reader) replace(state catalog.SecurityState) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	isChanged := !slices.Equal(r.state.Revocations, state.Revocations)
-	r.read = read
 	r.state = state
 	r.readAt = r.config.Clock.Now()
 	r.attemptAt = r.readAt
@@ -193,15 +191,14 @@ func (r *Reader) loadCache() {
 		}
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		r.read = stored.Document
 		r.state = state
 		r.readAt = stored.ReadAt
 	})
 }
 
-func (r *Reader) writeCache() error {
+func (r *Reader) writeCache(read document) error {
 	r.mu.RLock()
-	stored := cacheFile{ReadAt: r.readAt, Document: r.read}
+	stored := cacheFile{ReadAt: r.readAt, Document: read}
 	r.mu.RUnlock()
 	data, err := json.Marshal(stored)
 	if err != nil {

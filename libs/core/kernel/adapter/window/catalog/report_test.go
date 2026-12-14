@@ -78,8 +78,11 @@ func TestTheReportOfAPluginCarriesWhatTheRegistryPublishes(t *testing.T) {
 	if !quality.GetIsReportedByAuthor() || quality.GetGoTests() != 1980 || quality.GetTypescriptTests() != 584 || quality.GetStories() != 70 || len(targets) != 2 {
 		t.Fatalf("quality = %+v", quality)
 	}
-	if targets[0].GetKind() != "go" || targets[0].GetMutationScore() != 82.2 || targets[0].GetCoverage() != 72.6 || targets[1].GetKind() != "" || targets[1].MutationScore != nil || targets[1].Coverage != nil {
-		t.Errorf("targets = %+v", targets)
+	if targets[0].GetKind() != "go" || targets[0].GetMutationScore() != 82.2 || targets[0].GetCoverage() != 72.6 {
+		t.Errorf("Go target = %+v", targets[0])
+	}
+	if targets[1].GetKind() != "" || targets[1].MutationScore != nil || targets[1].Coverage != nil {
+		t.Errorf("whole-plugin target = %+v, want no measures", targets[1])
 	}
 	dependencies := report.GetDependencies()
 	if len(dependencies.GetPackages()) != 1 || dependencies.GetPackages()[0].GetLicense() != "BSD-3-Clause" || dependencies.GetIndirectGo() != 5 || dependencies.GetIndirectNpm() != 2 {
