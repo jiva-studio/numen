@@ -75,6 +75,7 @@ apps:
       - network
       - audio-playback
       - opengl
+      - password-manager-service
 
   numen-flashcards:
     command: bin/numen-flashcards

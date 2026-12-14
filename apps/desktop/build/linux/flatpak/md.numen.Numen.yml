@@ -21,6 +21,7 @@ finish-args:
   - --filesystem=/media
   - --filesystem=/run/media
   - --share=network
+  - --talk-name=org.freedesktop.secrets
 
 modules:
   - name: numen
