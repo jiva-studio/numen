@@ -39,6 +39,8 @@ export const WORDS = {
   kitSaved: 'Recovery kit saved',
   deviceRevokedNotice: 'This device was revoked',
   deviceDeleteRevoked: 'Delete identity from this device',
+  /** The page of identity and licenses while it reads how the keys are kept. */
+  identityLoading: 'Loading…',
   /** The page of licenses. */
   licensesEmpty: 'No licenses declared.',
   licensesEmptyDetail:

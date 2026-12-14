@@ -11,10 +11,8 @@ import type { KeyFileApi } from '../api/keyFile'
 import type { KeyFileFailure, KeyFileRequest, KeyFileState } from '../lib/types'
 import { KEY_FILE_WORDS } from '../words'
 
-const readRequest = (state: KeyFileState): KeyFileRequest | undefined => {
-  if (state.isChoiceNeeded) return 'choose'
-  return state.isLocked ? 'unlock' : undefined
-}
+const readRequest = (state: KeyFileState): KeyFileRequest | undefined =>
+  state.isLocked ? 'unlock' : undefined
 
 export function createKeyFileStore(api: KeyFileApi, notify: MessageWriter) {
   const state = shallowRef<KeyFileState | undefined>(undefined)
@@ -81,7 +79,7 @@ export function createKeyFileStore(api: KeyFileApi, notify: MessageWriter) {
 
   const unlock = (passphrase: string): Promise<void> => settle(() => api.unlock(passphrase))
 
-  const change = (): void => show('choose', () => undefined)
+  const askPassphrase = (): void => show('passphrase', () => undefined)
 
   return {
     state,
@@ -91,7 +89,7 @@ export function createKeyFileStore(api: KeyFileApi, notify: MessageWriter) {
     load,
     askWhenNeeded,
     retryAfterAsking,
-    dialog: { choose, unlock, change, cancel: () => close(false) },
+    dialog: { choose, unlock, askPassphrase, cancel: () => close(false) },
   }
 }
 

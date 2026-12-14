@@ -17,5 +17,5 @@ export type KeyFileFailure = Failure<
   'wrongPassphrase' | 'emptyPassphrase' | 'saveFailed' | 'invalidMode' | 'failed'
 >
 
-/** What the person is asked: how to keep the keys, or the passphrase that opens them. */
-export type KeyFileRequest = 'choose' | 'unlock'
+/** What the person is asked: the passphrase that protects the keys, or the passphrase that opens them. */
+export type KeyFileRequest = 'passphrase' | 'unlock'

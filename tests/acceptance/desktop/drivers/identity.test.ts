@@ -20,62 +20,39 @@ describe('submitRestore', () => {
     const restore = { click: vi.fn(), isEnabled: vi.fn().mockResolvedValue(true) }
     const problem = { isVisible: vi.fn().mockResolvedValue(false) }
     const fingerprint = { isVisible: vi.fn().mockResolvedValue(false) }
-    const choose = vi.fn()
-    const proceed = vi.fn()
-    const getRestoreControl = (role: string, options?: { name: string }) =>
-      role === 'alert' ? problem : options?.name === 'Restoring…' ? { isVisible: async () => false } : restore
-    const dialog = { getByRole: getRestoreControl }
-    const keyStorage = {
-      isVisible: vi.fn().mockResolvedValue(false),
-      getByRole: (role: string) => {
-        if (role === 'radio') return { check: choose }
-        if (role === 'button') return { click: proceed }
-        return { isVisible: async () => false }
-      },
-    }
+    const dialog = { getByRole: (role: string) => (role === 'alert' ? problem : restore) }
     const submit = () =>
-      submitRestore(
-        dialog as unknown as Locator,
-        keyStorage as unknown as Locator,
-        fingerprint as unknown as Locator,
-      )
-    return { restore, problem, fingerprint, keyStorage, choose, proceed, submit }
+      submitRestore(dialog as unknown as Locator, fingerprint as unknown as Locator)
+    return { restore, problem, fingerprint, submit }
   }
 
-  it('answers a delayed key storage question and waits for the fingerprint', async () => {
-    const recovery = createRestore()
-    const { keyStorage, fingerprint, choose, proceed, submit } = recovery
-    keyStorage.isVisible
-      .mockResolvedValueOnce(false)
-      .mockResolvedValueOnce(false)
-      .mockImplementation(async () => proceed.mock.calls.length === 0)
-    fingerprint.isVisible.mockImplementation(async () => proceed.mock.calls.length > 0)
+  it('waits for the fingerprint of the restored identity', async () => {
+    const { restore, fingerprint, submit } = createRestore()
+    fingerprint.isVisible.mockResolvedValueOnce(false).mockResolvedValue(true)
 
     await submit()
 
-    expect(choose).toHaveBeenCalledOnce()
-    expect(proceed).toHaveBeenCalledOnce()
+    expect(restore.click).toHaveBeenCalledOnce()
     expect(fingerprint.isVisible).toHaveLastResolvedWith(true)
   })
 
-  it('waits for the restore error without answering a key storage question', async () => {
-    const { problem, choose, submit } = createRestore()
+  it('waits for the restore error', async () => {
+    const { problem, submit } = createRestore()
     problem.isVisible.mockResolvedValueOnce(false).mockResolvedValue(true)
 
     await submit()
 
     expect(problem.isVisible).toHaveLastResolvedWith(true)
-    expect(choose).not.toHaveBeenCalled()
   })
 
   it('leaves invalid input on the form when restore is disabled', async () => {
-    const { restore, keyStorage, submit } = createRestore()
+    const { restore, fingerprint, submit } = createRestore()
     restore.isEnabled.mockResolvedValue(false)
 
     await submit()
 
     expect(restore.click).not.toHaveBeenCalled()
-    expect(keyStorage.isVisible).not.toHaveBeenCalled()
+    expect(fingerprint.isVisible).not.toHaveBeenCalled()
   })
 })
 

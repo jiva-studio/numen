@@ -28,33 +28,26 @@ const WRONG_WORD = 'abandon'
 /** A dialog that finishes its work closes within this time; one that is still open then waits for the person. */
 const DIALOG_CLOSES_MS = 3_000
 const CONFIRMATIONS = 3
+/** The page reads how the keys are kept before it shows anything else. */
+const LOADING = 'Loading…'
+/** Where no system keychain was found and the way is not chosen, the page asks it first. */
+const PLAIN_FILE = 'Keep in a plain file'
 const ACCOUNT_FINGERPRINT = 'Identity fingerprint'
 const NO_IDENTITY = 'Your identity lives on this computer'
 const PROOF_FIELD = 'Recovery words or sheets'
 /** The editor gives the core one minute to finish recovering the identity. */
 const RESTORE_RESULT_MS = 65_000
 
-export const submitRestore = async (
-  dialog: Locator,
-  keyStorage: Locator,
-  fingerprint: Locator,
-): Promise<void> => {
+export const submitRestore = async (dialog: Locator, fingerprint: Locator): Promise<void> => {
   const restore = dialog.getByRole('button', { name: 'Restore', exact: true })
   if (!(await restore.isEnabled())) return
   await restore.click()
 
   const problem = dialog.getByRole('alert')
-  const hasFinished = async (): Promise<boolean> =>
-    (await fingerprint.isVisible()) || (await problem.isVisible())
   const result = { timeout: RESTORE_RESULT_MS, message: 'wait for the result of the identity restore' }
-  await expect.poll(async () => (await keyStorage.isVisible()) || (await hasFinished()), result).toBe(true)
-  if (!(await keyStorage.isVisible())) return
-
-  await keyStorage.getByRole('radio', { name: /^Save in a file/ }).check()
-  await keyStorage.getByRole('button', { name: 'Continue', exact: true }).click()
-  const storageProblem = keyStorage.getByRole('alert')
-  await expect.poll(async () => (await storageProblem.isVisible()) || (await hasFinished()), result).toBe(true)
-  if (await storageProblem.isVisible()) throw new Error(await storageProblem.innerText())
+  await expect
+    .poll(async () => (await fingerprint.isVisible()) || (await problem.isVisible()), result)
+    .toBe(true)
 }
 
 export class IdentityDriver {
@@ -77,7 +70,14 @@ export class IdentityDriver {
       await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
       await expect(dialog).toHaveCount(0)
     }
-    return this.settings.showPage(PAGE)
+    const panel = await this.settings.showPage(PAGE)
+    await expect(panel.getByRole('status').filter({ hasText: LOADING })).toHaveCount(0)
+    const plainFile = panel.getByRole('button', { name: PLAIN_FILE, exact: true })
+    if (await plainFile.isVisible()) {
+      await plainFile.click()
+      await expect(plainFile).toHaveCount(0)
+    }
+    return panel
   }
 
   private getShownWords(): Locator {
@@ -266,9 +266,8 @@ export class IdentityDriver {
   }
 
   private async submitRestore(dialog: Locator): Promise<void> {
-    const keyStorage = this.getRestoreDialog('Key storage')
     const fingerprint = this.scenario.page.getByText(ACCOUNT_FINGERPRINT, { exact: true })
-    await submitRestore(dialog, keyStorage, fingerprint)
+    await submitRestore(dialog, fingerprint)
   }
 
   private async fillRestore(text: string): Promise<Locator> {

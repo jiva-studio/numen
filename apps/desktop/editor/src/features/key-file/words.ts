@@ -1,11 +1,5 @@
 /** The words of the questions about where the keys are kept. */
 export const WORDS = {
-  chooseTitle: 'Key storage',
-  chooseHint: 'No system keychain was found.',
-  choiceLabel: 'How to keep your keys',
-  passphraseTitle: 'Protect with passphrase (recommended)',
-  plaintextTitle: 'Save in a file (less secure)',
-  plaintextWarning: 'Anyone with access to your files can read the key.',
   passphraseField: 'Passphrase',
   confirmField: 'Repeat the passphrase',
   mismatch: 'The two passphrases are not the same.',
@@ -19,13 +13,6 @@ export const WORDS = {
   unlocking: 'Unlocking…',
   notNow: 'Not now',
   rowTitle: 'Where keys are kept',
-  rowChange: 'Change',
-  rowUnlock: 'Enter passphrase',
-  rowKeychain: 'In the system keychain of this computer.',
-  rowUnset: 'Not chosen yet. Numen asks when it first needs to keep a key.',
-  rowPassphrase: 'In a file protected by your passphrase.',
-  rowLocked: 'In a file protected by your passphrase. Enter it to open your keys.',
-  rowPlaintext: 'In a plain file. Anyone with access to your files can read your keys.',
   startTitle: 'This computer has no system keychain',
   startText:
     'Numen keeps your keys in a file. A plain file is readable by anyone with access to your files; a passphrase protects it.',

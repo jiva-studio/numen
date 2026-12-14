@@ -1,7 +1,7 @@
 <script setup lang="ts">
-/** Shows the question the key file asks: how to keep the keys, or the passphrase that opens them. */
+/** Shows the question the key file asks: the passphrase that protects the keys, or the one that opens them. */
 import type { KeyFileStore } from '@/entities/key-file'
-import KeyFileDialog from './KeyFileDialog.vue'
+import KeyFilePassphraseDialog from './KeyFilePassphraseDialog.vue'
 import KeyFileUnlockDialog from './KeyFileUnlockDialog.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -9,8 +9,8 @@ defineProps<{ keyFile: KeyFileStore }>()
 </script>
 
 <template>
-  <KeyFileDialog
-    v-if="keyFile.request.value === 'choose'"
+  <KeyFilePassphraseDialog
+    v-if="keyFile.request.value === 'passphrase'"
     :problem="keyFile.problem.value"
     :is-busy="keyFile.isBusy.value"
     @choose="keyFile.dialog.choose"

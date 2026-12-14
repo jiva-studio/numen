@@ -1,7 +1,7 @@
 /**
  * Where the keys are kept, on the page "Identity and licenses" of a computer without a system keychain:
- * before the way is chosen a card above the identity asks it, and once it is chosen the row under the
- * identity says it. The key file store and the page are real; the core is replaced by its calls.
+ * before the way is chosen the page shows only the card that asks it, and once it is chosen the page
+ * shows the identity and nothing about the keys. The key file store and the page are real; the core is replaced by its calls.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
@@ -93,59 +93,66 @@ const press = async (tab: VueWrapper, text: string) => {
 }
 
 const type = async (tab: VueWrapper, label: string, text: string) => {
-  const field = tab
+  const body = new DOMWrapper(tab.element.ownerDocument.body)
+  const field = body
     .findAll('label')
     .find((one) => one.text() === label)
     ?.attributes('for')
   if (field === undefined) throw new Error(`the page has no field "${label}"`)
-  await tab.get(`#${field}`).setValue(text)
+  await body.get(`#${field}`).setValue(text)
 }
 
+const getDialog = (tab: VueWrapper) =>
+  new DOMWrapper(tab.element.ownerDocument.body).find('[role="dialog"]')
+
 describe('where the keys are kept before it is chosen', () => {
-  it('asks it in the first card, above the identity, with the two ways', async () => {
+  it('shows only the card that asks it, with the two ways', async () => {
     const tab = await openPage(createCore('unset'))
 
-    expect(getCards(tab).slice(0, 2)).toStrictEqual(['Where keys are kept', 'Identity'])
+    expect(getCards(tab)).toStrictEqual(['Where keys are kept'])
     expect(tab.text()).toContain(NO_KEYCHAIN)
-    expect(tab.text()).toContain(NO_IDENTITY)
+    expect(tab.text()).not.toContain(NO_IDENTITY)
     expect(tab.findAll('button').map((one) => one.text())).toEqual(
       expect.arrayContaining(['Keep in a plain file', 'Protect with a passphrase']),
     )
-    expect(tab.find('[role="dialog"]').exists()).toBe(false)
+    expect(getDialog(tab).exists()).toBe(false)
   })
 
-  it('keeps the keys in a plain file and then shows the row under the identity', async () => {
+  it('keeps the keys in a plain file at once, then shows the identity and nothing about the keys', async () => {
     const core = createCore('unset')
     const tab = await openPage(core)
 
     await press(tab, 'Keep in a plain file')
 
     expect(core.choose).toHaveBeenCalledWith('plaintext', '')
+    expect(getDialog(tab).exists()).toBe(false)
     expect(tab.text()).not.toContain(NO_KEYCHAIN)
-    expect(getCards(tab).slice(0, 2)).toStrictEqual(['Identity', 'Where keys are kept'])
-    expect(tab.text()).toContain('In a plain file.')
+    expect(tab.text()).toContain(NO_IDENTITY)
+    expect(getCards(tab)).not.toContain('Where keys are kept')
   })
 
-  it('opens the passphrase fields and keeps a repeated passphrase', async () => {
+  it('asks the passphrase in a dialog and keeps a repeated passphrase', async () => {
     const core = createCore('unset')
     const tab = await openPage(core)
 
     await press(tab, 'Protect with a passphrase')
 
-    expect(tab.text()).toContain('asks for the passphrase once each time it starts')
+    const dialog = getDialog(tab)
+    expect(dialog.text()).toContain('asks for the passphrase once each time it starts')
     await type(tab, 'Passphrase', 'moon river')
     await type(tab, 'Repeat the passphrase', 'moon')
-    expect(tab.get('[role="alert"]').text()).toBe('The two passphrases are not the same.')
+    expect(dialog.get('[role="alert"]').text()).toBe('The two passphrases are not the same.')
     await type(tab, 'Repeat the passphrase', 'moon river')
-    await tab.get('form').trigger('submit')
+    await dialog.trigger('submit')
     await flushPromises()
 
     expect(core.choose).toHaveBeenCalledWith('passphrase', 'moon river')
-    expect(getCards(tab).slice(0, 2)).toStrictEqual(['Identity', 'Where keys are kept'])
-    expect(tab.text()).toContain('In a file protected by your passphrase.')
+    expect(getDialog(tab).exists()).toBe(false)
+    expect(tab.text()).toContain(NO_IDENTITY)
+    expect(getCards(tab)).not.toContain('Where keys are kept')
   })
 
-  it('goes back to the two ways on Cancel and sends nothing', async () => {
+  it('closes the passphrase dialog on Cancel, sends nothing and keeps the card', async () => {
     const core = createCore('unset')
     const tab = await openPage(core)
 
@@ -153,16 +160,49 @@ describe('where the keys are kept before it is chosen', () => {
     await press(tab, 'Cancel')
 
     expect(core.choose).not.toHaveBeenCalled()
-    expect(tab.text()).toContain('Keep in a plain file')
+    expect(getDialog(tab).exists()).toBe(false)
+    expect(getCards(tab)).toStrictEqual(['Where keys are kept'])
   })
 })
 
 describe('where the keys are kept once it is chosen', () => {
-  it('shows the row under the identity with Change and no card above it', async () => {
+  it('shows the identity and nothing about the keys', async () => {
     const tab = await openPage(createCore('passphrase'))
 
-    expect(getCards(tab).slice(0, 2)).toStrictEqual(['Identity', 'Where keys are kept'])
+    expect(tab.text()).toContain(NO_IDENTITY)
     expect(tab.text()).not.toContain(NO_KEYCHAIN)
-    expect(tab.findAll('button').some((one) => one.text().includes('Change'))).toBe(true)
+    expect(getCards(tab)).not.toContain('Where keys are kept')
+  })
+})
+
+describe('the page while it reads how the keys are kept', () => {
+  it('shows only the loading line until the state of the keys is read', async () => {
+    const core = createCore('unset')
+    let answer: (state: KeyFileState) => void = () => undefined
+    core.getState.mockImplementationOnce(
+      () =>
+        new Promise<KeyFileState>((resolve) => {
+          answer = resolve
+        }),
+    )
+    const tab = await openPage(core)
+
+    expect(tab.get('[role="status"]').text()).toBe('Loading…')
+    expect(getCards(tab)).toStrictEqual([])
+
+    answer({ isInUse: true, mode: 'unset', isChoiceNeeded: true, isLocked: false, warning: '' })
+    await flushPromises()
+
+    expect(tab.find('[role="status"]').exists()).toBe(false)
+    expect(getCards(tab)).toStrictEqual(['Where keys are kept'])
+  })
+
+  it('shows the page when how the keys are kept cannot be read', async () => {
+    const core = createCore('unset')
+    core.getState.mockImplementationOnce(() => Promise.reject(new Error('down')))
+    const tab = await openPage(core)
+
+    expect(tab.find('[role="status"]').exists()).toBe(false)
+    expect(tab.text()).toContain(NO_IDENTITY)
   })
 })
