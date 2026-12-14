@@ -87,7 +87,7 @@ describe('the Code audit tab', () => {
       ['Reviewed by', 'Example Model'],
       ['Code read', '75%'],
     ])
-    expect(panel.find('.plugin-audit__other').exists()).toBe(false)
+    expect(panel.text()).not.toContain('is not audited yet')
   })
 
   it('leaves out the rows of the facts the audit does not know', async () => {
@@ -95,10 +95,11 @@ describe('the Code audit tab', () => {
       createMockAudit('1.0.0', { commit: '', reviewer: '', charsRead: 0, charsTotal: 0 }),
     ])
 
-    expect(getIsland(panel, 'Latest audit').findAll('dt').map((one) => one.text())).toStrictEqual([
-      'Version',
-      'Audited',
-    ])
+    expect(
+      getIsland(panel, 'Latest audit')
+        .findAll('dt')
+        .map((one) => one.text()),
+    ).toStrictEqual(['Version', 'Audited'])
   })
 
   it('shows the summary with its code marked', async () => {
@@ -110,27 +111,26 @@ describe('the Code audit tab', () => {
     expect(summary.get('p code').text()).toBe('pdftotext')
   })
 
-  it('lists the findings, grouped with their lines, with their count in the header', async () => {
+  it('lists each finding once, its severity as a named icon before the text and the explanation under it', async () => {
     const findings = getIsland(await openAudit('2.0.0', [PASSED, WARNED]), 'Findings')
-    const [row] = findings.findAll('li')
+    const rows = findings.findAll('li')
 
-    expect(getAside(findings)).toBe('1')
-    expect(row?.get('.settings-badge').text()).toBe('Note')
-    expect(row?.findAll('code').map((one) => one.text())).toContain('open.go:52, 60')
-    expect(row?.text()).toContain('It runs the pdftotext tool.')
+    expect(getAside(findings)).toBe('')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.get('[role="img"]').attributes('aria-label')).toBe('Note')
+    expect(rows[0]?.text()).toBe('Runs a program.It runs the pdftotext tool.')
   })
 
-  it('lists the audit of each earlier version with its day, commit, result and findings', async () => {
-    const earlier = getIsland(await openAudit('2.0.0', [PASSED, WARNED]), 'Audits of earlier versions')
-    const [row, ...rest] = earlier.findAll('li')
+  it('lists the audit of each earlier version: its version, its day and commit under it, its result', async () => {
+    const earlier = getIsland(
+      await openAudit('2.0.0', [PASSED, WARNED]),
+      'Audits of earlier versions',
+    )
+    const rows = earlier.findAll('li')
 
-    expect(getAside(earlier)).toBe('1')
-    expect(rest).toHaveLength(0)
-    expect(row?.get('time').text()).toBe('Nov 20, 2026')
-    expect(row?.get('code').text()).toBe('4f0c2a9')
-    expect(row?.findAll('span, strong').map((one) => one.text())).toContain('v1.0.0')
-    expect(row?.get('strong').text()).toBe('Warning')
-    expect(row?.text()).toContain('No findings')
+    expect(getAside(earlier)).toBe('')
+    expect(rows.map((one) => one.text())).toStrictEqual(['v1.0.0Nov 20, 2026 · 4f0c2a9Warning'])
+    expect(rows[0]?.get('strong').text()).toBe('Warning')
   })
 
   it('opens nothing: no group is folded away', async () => {
@@ -139,37 +139,45 @@ describe('the Code audit tab', () => {
     expect(panel.find('details').exists()).toBe(false)
   })
 
-  it('says the installed version is not audited yet and shows the latest audit', async () => {
+  it('says in the first row of the latest audit that the installed version is not audited yet', async () => {
     const panel = await openAudit('3.0.0', [PASSED, WARNED])
+    const latest = getIsland(panel, 'Latest audit')
 
-    expect(panel.get('.plugin-audit__other').text()).toBe(
+    expect(latest.findAll('p')[0]?.text()).toBe(
       'Version 3.0.0 is not audited yet. The latest audit is of version 2.0.0.',
     )
-    const latest = getIsland(panel, 'Latest audit')
+    expect(latest.text().indexOf('is not audited yet')).toBeLessThan(
+      latest.text().indexOf('Version2.0.0'),
+    )
+    expect(panel.findAll(':scope > p')).toHaveLength(0)
     expect(getAside(latest)).toBe('Passed')
     expect(latest.get('dd').text()).toBe('2.0.0')
   })
 
-  it('says no audit is recorded for a plugin the registry has not audited', async () => {
+  it('says in the latest audit that no audit is recorded for a plugin the registry has not audited', async () => {
     const panel = await openAudit('1.0.0', [])
 
-    expect(panel.text()).toBe('No automated code audit has been recorded for this plugin yet.')
-    expect(panel.find('section').exists()).toBe(false)
+    const latest = getIsland(panel, 'Latest audit')
+    expect(latest.get('p').text()).toBe(
+      'No automated code audit has been recorded for this plugin yet.',
+    )
+    expect(getAside(latest)).toBe('')
+    expect(panel.findAll('h3').map((one) => one.text())).toStrictEqual(['Latest audit'])
   })
 
-  it('says the audits could not be read where the core gave none', async () => {
+  it('says in the latest audit that the audits could not be read where the core gave none', async () => {
     const panel = await openAudit('1.0.0', [], true)
+    const latest = getIsland(panel, 'Latest audit')
 
-    expect(panel.text()).toBe('The code audits of this plugin could not be read.')
+    expect(latest.get('p').text()).toBe('The code audits of this plugin could not be read.')
+    expect(getAside(latest)).toBe('')
+    expect(panel.findAll('h3').map((one) => one.text())).toStrictEqual(['Latest audit'])
   })
 
   it('leaves out the findings and the earlier versions where the audit has neither', async () => {
     const panel = await openAudit('1.0.0', [WARNED])
 
     expect(getAside(getIsland(panel, 'Latest audit'))).toBe('Warning')
-    expect(panel.findAll('h3').map((one) => one.text())).toStrictEqual([
-      'Latest audit',
-      'Summary',
-    ])
+    expect(panel.findAll('h3').map((one) => one.text())).toStrictEqual(['Latest audit', 'Summary'])
   })
 })

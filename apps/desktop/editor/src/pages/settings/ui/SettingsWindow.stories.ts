@@ -427,8 +427,8 @@ const getIsland = (panel: HTMLElement, title: string): HTMLElement => {
 
 /**
  * The Code audit tab of a plugin whose version is audited: the result in the header of the latest
- * audit and its facts as rows, the summary, the findings with their count, and the audit of the
- * earlier version, every group open.
+ * audit and its facts as rows, the summary, the findings with the icon of their severity, and the
+ * audit of the earlier version, every group open.
  */
 export const SettingsCodeAuditOfAPlugin: Story = {
   render: () => drawCodeAudit(asValue(createAudits(AUDITED_VERSION))),
@@ -445,12 +445,14 @@ export const SettingsCodeAuditOfAPlugin: Story = {
 
     const findings = getIsland(panel, 'Findings')
     await expect(within(findings).getAllByRole('listitem')).toHaveLength(3)
-    await expect(within(findings).getByText('child.go:52, 71')).toBeVisible()
-    await expect(within(findings).getByText('client.go:88')).toBeVisible()
+    await expect(within(findings).getByRole('img', { name: 'Warning' })).toBeVisible()
+    await expect(within(findings).getAllByRole('img', { name: 'Note' })).toHaveLength(2)
+    await expect(within(findings).getByText('Sends data to a server.')).toBeVisible()
 
     const earlier = getIsland(panel, 'Audits of earlier versions')
     await expect(within(earlier).getByText('v2026.1.1')).toBeVisible()
-    await expect(within(earlier).getByText('No findings')).toBeVisible()
+    await expect(within(earlier).getByText('Jan 10, 2026 · 1a2b3c4')).toBeVisible()
+    await expect(within(earlier).getByText('Passed')).toBeVisible()
     await expect(panel.querySelector('details')).toBeNull()
   },
 }
@@ -467,14 +469,18 @@ export const SettingsCodeAuditWithoutFindings: Story = {
   },
 }
 
-/** The Code audit tab of a plugin whose version is not audited yet: it shows the latest audit. */
+/**
+ * The Code audit tab of a plugin whose version is not audited yet: the latest audit, of another
+ * version, says so in its first row.
+ */
 export const SettingsCodeAuditOfAVersionNotAuditedYet: Story = {
   render: () => drawCodeAudit(asValue(createAudits('2026.1.2').slice(0, 1))),
   play: async ({ canvasElement }) => {
     const panel = await openCodeAudit(canvasElement)
+    await within(panel).findByRole('heading', { level: 3, name: 'Latest audit' })
 
     await expect(
-      await within(panel).findByText(
+      within(getIsland(panel, 'Latest audit')).getByText(
         `Version ${AUDITED_VERSION} is not audited yet. The latest audit is of version 2026.1.2.`,
       ),
     ).toBeVisible()
@@ -482,28 +488,32 @@ export const SettingsCodeAuditOfAVersionNotAuditedYet: Story = {
   },
 }
 
-/** The Code audit tab of a plugin no audit is recorded of. */
+/** The Code audit tab of a plugin no audit is recorded of: the latest audit says so. */
 export const SettingsCodeAuditNone: Story = {
   render: () => drawCodeAudit(asValue([])),
   play: async ({ canvasElement }) => {
     const panel = await openCodeAudit(canvasElement)
+    await within(panel).findByRole('heading', { level: 3, name: 'Latest audit' })
 
     await expect(
-      await within(panel).findByText(
+      within(getIsland(panel, 'Latest audit')).getByText(
         'No automated code audit has been recorded for this plugin yet.',
       ),
     ).toBeVisible()
   },
 }
 
-/** The Code audit tab where the audits could not be read. */
+/** The Code audit tab where the audits could not be read: the latest audit says so. */
 export const SettingsCodeAuditUnavailable: Story = {
   render: () => drawCodeAudit(asFailure({ error: 'unavailable', message: 'the core is closed' })),
   play: async ({ canvasElement }) => {
     const panel = await openCodeAudit(canvasElement)
+    await within(panel).findByRole('heading', { level: 3, name: 'Latest audit' })
 
     await expect(
-      await within(panel).findByText('The code audits of this plugin could not be read.'),
+      within(getIsland(panel, 'Latest audit')).getByText(
+        'The code audits of this plugin could not be read.',
+      ),
     ).toBeVisible()
   },
 }

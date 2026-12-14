@@ -215,8 +215,6 @@ export const PLUGIN_WORDS = {
     readShare: 'Code read',
   },
   auditReadShare: (share: number) => `${share}%`,
-  auditFindingCount: (count: number) =>
-    count === 0 ? 'No findings' : count === 1 ? '1 finding' : `${count} findings`,
   noPluginsMatch: (query: string) => `No plugins match “${query}”`,
   noPluginsHint: 'Search by name, description or category, such as agents or readers.',
   /** The folder a plugin keeps in the shown vault, and its deletion. */

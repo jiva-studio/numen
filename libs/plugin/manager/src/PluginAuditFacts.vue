@@ -56,6 +56,5 @@ const props = defineProps<{
 
 .plugin-audit-facts__code {
   font-family: var(--numen-font-mono);
-  font-size: var(--numen-text-1);
 }
 </style>

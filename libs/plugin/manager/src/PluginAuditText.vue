@@ -25,7 +25,6 @@ const pieces = computed(() => splitAuditText(props.text))
   border-radius: var(--numen-radius-tight);
   background-color: var(--numen-code-bg);
   font-family: var(--numen-font-mono);
-  font-size: var(--numen-text-1);
   overflow-wrap: anywhere;
 }
 </style>
