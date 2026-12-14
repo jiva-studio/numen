@@ -41,7 +41,7 @@ const maxValueBytes = 2560
 // Store keeps keys in the system keychain and, where the machine has none, in a file next to the settings file.
 // A store made by NewStore probes the keychain until it is reached. While it is reachable a key found only in the file is moved into the keychain, and a key stored in the keychain is removed from the file.
 // A file that cannot be opened for lack of its passphrase is skipped while the keychain is reachable.
-// A keychain that is there and refuses fails the call with port.ErrNoKeyStore, and nothing is written to the file.
+// A keychain the session bus forbids this app to reach counts as absent. A keychain that is there and refuses fails the call with port.ErrNoKeyStore, and nothing is written to the file.
 // The zero Store is keychain only: a machine without one fails every call with port.ErrNoKeyStore.
 type Store struct {
 	file    *credfile.Store

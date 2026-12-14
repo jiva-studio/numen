@@ -33,6 +33,7 @@ func TestTheErrorsOfAMissingKeychainAreAbsent(t *testing.T) {
 		"service unknown":      dbus.Error{Name: "org.freedesktop.DBus.Error.ServiceUnknown"},
 		"name has no owner":    fmt.Errorf("get: %w", dbus.Error{Name: "org.freedesktop.DBus.Error.NameHasNoOwner"}),
 		"not supported":        dbus.Error{Name: "org.freedesktop.DBus.Error.NotSupported"},
+		"access denied":        dbus.Error{Name: "org.freedesktop.DBus.Error.AccessDenied"},
 	} {
 		if !isKeychainAbsent(err) {
 			t.Errorf("%s: the keychain is not reported absent", name)
@@ -44,7 +45,6 @@ func TestAKeychainThatIsThereAndFailsIsNotAbsent(t *testing.T) {
 	useReachableSessionBus(t)
 	for name, err := range map[string]error{
 		"locked":            dbus.Error{Name: "org.freedesktop.Secret.Error.IsLocked"},
-		"access denied":     dbus.Error{Name: "org.freedesktop.DBus.Error.AccessDenied"},
 		"no reply":          dbus.Error{Name: "org.freedesktop.DBus.Error.NoReply"},
 		"connection reset":  &net.OpError{Op: "read", Net: "unix", Err: errors.New("connection reset by peer")},
 		"timeout":           &net.OpError{Op: "dial", Net: "unix", Err: os.ErrDeadlineExceeded},
