@@ -146,6 +146,39 @@ test('each commit that changed the plugin is a version, and the changelog lists 
   })
 })
 
+test('a commit to a workspace package the plugin depends on is a version in its changelog', async () => {
+  await withRepository(async (root) => {
+    const run = (args, date) =>
+      execTool('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.org', ...args], {
+        cwd: root,
+        env: { ...process.env, GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date },
+      })
+    const write = (path, text) => {
+      mkdirSync(join(root, path, '..'), { recursive: true })
+      writeFileSync(join(root, path), text)
+    }
+    write('package.json', JSON.stringify({ private: true, workspaces: ['libs/sdk-ts'] }))
+    write('libs/sdk-ts/package.json', JSON.stringify({ name: '@example/sdk' }))
+    write('libs/sdk-ts/index.ts', 'export {}\n')
+    write('plugins/notes/package.json', JSON.stringify({ name: '@example/notes', dependencies: { '@example/sdk': '*' } }))
+    run(['add', '-A'], '2026-11-05T10:00:00Z')
+    run(['commit', '--quiet', '-m', 'feat(notes): build on the sdk'], '2026-11-05T10:00:00Z')
+    write('libs/sdk-ts/index.ts', 'export const a = 1\n')
+    run(['add', '-A'], '2026-11-06T10:00:00Z')
+    run(['commit', '--quiet', '-m', 'fix(sdk-ts): keep the selection'], '2026-11-06T10:00:00Z')
+
+    const [plugin] = (await collectOffline(root)).plugins
+
+    assert.equal(plugin.version, '2026.11.6')
+    assert.deepEqual(plugin.changelog[0], {
+      version: '2026.11.6',
+      date: '2026-11-06T10:00:00Z',
+      changes: ['keep the selection'],
+    })
+    assert.equal(plugin.updatedAt, '2026-11-06T10:00:00Z')
+  })
+})
+
 test('a commit to the markdown or the tests of a plugin is no version', async () => {
   await withRepository(async (root) => {
     writeFileSync(join(root, 'plugins/notes/README.md'), `${README}\nMore.\n`)

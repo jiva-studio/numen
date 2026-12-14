@@ -1,6 +1,7 @@
 /**
- * The changelog of a plugin of this repository, from the history of its folder: each commit that
- * changed the plugin is a version (`tools/plugin-versions/version.mjs`).
+ * The changelog of a plugin of this repository, from the history of its folder and of the modules
+ * of the repository it is built from: each commit that changed the plugin is a version
+ * (`tools/plugin-versions/version.mjs`).
  */
 import { execTool } from '../shared/tools.mjs'
 import { listPluginVersions } from '../plugin-versions/version.mjs'
@@ -97,7 +98,9 @@ export const readAuthors = (root, path) =>
 
 /**
  * The version, changelog, last change date and contributors of the plugin folder `folder` under
- * `plugins/`.
+ * `plugins/`. The last change is the newer of the last commit to the folder and the last version,
+ * which a commit to a module the plugin is built from can give; the contributors are those of the
+ * folder.
  *
  * @param {string} root - the repository root
  * @param {string} folder - the plugin folder name
@@ -107,10 +110,11 @@ export const readAuthors = (root, path) =>
 export const readInternalHistory = (root, folder, accounts = new Map()) => {
   const commits = readCommits(root, `plugins/${folder}`)
   const versions = listPluginVersions(root, folder)
+  const dates = [commits[0]?.date, versions.at(-1)?.date].filter(Boolean)
   return {
     version: versions.at(-1)?.version ?? null,
     changelog: listChangelog(versions),
-    updatedAt: commits[0]?.date ?? null,
+    updatedAt: dates.sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null,
     contributors: countContributors(readAuthors(root, `plugins/${folder}`), accounts),
   }
 }

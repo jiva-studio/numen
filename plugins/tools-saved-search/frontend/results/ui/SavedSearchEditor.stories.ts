@@ -88,14 +88,33 @@ export const SavesTheQueryAfterTypingPauses: Story = {
     const editor = await openEditor(canvasElement)
     const readsBefore = args.onGetResults.mock.calls.length
 
+    const inputTimes: number[] = []
+    const recordInput = () => inputTimes.push(performance.now())
+    editor.addEventListener('keydown', recordInput, true)
+    editor.addEventListener('beforeinput', recordInput, true)
+    const saveTimes: number[] = []
+    args.onUpdateSearch.mockImplementation(() => {
+      saveTimes.push(performance.now())
+    })
+
     await fillEditor(editor, NEW_QUERY)
 
-    await expect(args.onUpdateSearch).not.toHaveBeenCalled()
+    const countWholeSaves = () =>
+      args.onUpdateSearch.mock.calls.filter(([one]) => one.query === NEW_QUERY).length
+    await expect(countWholeSaves()).toBe(0)
     await waitFor(
-      () => expect(args.onUpdateSearch).toHaveBeenCalledWith({ path: NOTE_PATH, query: NEW_QUERY }),
+      () =>
+        expect(args.onUpdateSearch).toHaveBeenLastCalledWith({ path: NOTE_PATH, query: NEW_QUERY }),
       AFTER_PAUSE,
     )
-    await expect(args.onUpdateSearch).toHaveBeenCalledTimes(1)
+    await expect(countWholeSaves()).toBe(1)
+    // Invariant: each save starts QUERY_PAUSE_MS after the last input before it; a gap of that
+    // length between two keys saves a prefix. setTimeout may fire a few milliseconds early against
+    // performance.now().
+    for (const saveTime of saveTimes) {
+      const lastInput = Math.max(...inputTimes.filter((time) => time <= saveTime))
+      await expect(saveTime - lastInput).toBeGreaterThanOrEqual(QUERY_PAUSE_MS - 10)
+    }
     await waitFor(() => expect(args.onGetResults.mock.calls.length).toBeGreaterThan(readsBefore))
     await expect(canvas.getByRole('region', { name: 'Edit query' })).toBeVisible()
     await expect(canvasElement.querySelectorAll('.cm-lintRange-error')).toHaveLength(0)

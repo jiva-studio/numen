@@ -183,6 +183,12 @@ jobs:
         with:
           node-version-file: .node-version
 
+      # The plugin versions read the go.mod and go.work files of the repository with Go.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: libs/plugin/sdk-go/go.mod
+          cache: false
+
       - uses: ./.github/actions/install-lock-packages
         with:
           packages: "@bufbuild/protobuf"

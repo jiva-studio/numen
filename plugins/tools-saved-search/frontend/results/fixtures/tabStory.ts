@@ -18,7 +18,7 @@ export interface Knobs {
   updateAnswer: UpdateSearchResponse
   onOpenAt: (path: string, ranges: readonly TextRange[]) => void
   onNotify: (text: string) => void
-  onUpdateSearch: (request: UpdateSearchRequest) => void
+  onUpdateSearch: Mock<(request: UpdateSearchRequest) => void>
   onGetResults: Mock<() => void>
 }
 
