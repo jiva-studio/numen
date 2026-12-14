@@ -113,7 +113,7 @@ function onRunAction(key: string): void {
 </script>
 
 <template>
-  <SettingsPage :path="path" @open="onOpen">
+  <SettingsPage class="plugin-detail" :path="path" @open="onOpen">
     <template #actions>
       <template v-if="isInstalled(props.plugin)">
         <span class="plugin-detail__enabled">{{ words.pluginEnabled }}</span>
@@ -197,6 +197,14 @@ function onRunAction(key: string): void {
 </template>
 
 <style scoped>
+/* No text of the page is selectable, the README included, which sets its own selection; a field
+   and an editable region keep theirs. */
+.plugin-detail,
+.plugin-detail :deep(:not(input, textarea, [contenteditable], [contenteditable] *)) {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 .plugin-detail__revoked {
   margin: 0;
   color: var(--numen-alarm);
