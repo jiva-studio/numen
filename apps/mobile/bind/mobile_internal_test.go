@@ -1335,6 +1335,7 @@ func TestStopWaitsForASuspendInProgress(t *testing.T) {
 		synctest.Wait()
 		select {
 		case err := <-stopDone:
+			close(release)
 			t.Fatalf("Stop() = %v while a suspend was in progress, want Stop to wait", err)
 		default:
 		}
