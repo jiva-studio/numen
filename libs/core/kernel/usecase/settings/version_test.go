@@ -2,7 +2,9 @@ package settings_test
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 
@@ -14,6 +16,7 @@ import (
 
 // fileSettings is the settings use cases over a real file in a temporary folder.
 type fileSettings struct {
+	path  string
 	get   *settings.Get
 	write *settings.WriteSettings
 }
@@ -24,6 +27,7 @@ func openFileSettings(t *testing.T) fileSettings {
 	store := settingsadapter.NewStore(settingsadapter.NewFiles(), func() (string, error) { return path, nil }, nil, nil)
 	check := settings.NewCheckSettings(jsonCodec{}, declare([]string{"app", "appearance", "mode"}), nil, none.PluginSettings{})
 	return fileSettings{
+		path:  path,
 		get:   settings.NewGet(store.ReadJSON, store.GetPath, nil, nil, nil),
 		write: settings.NewWriteSettings(check, store, noRefresh{}),
 	}
@@ -35,6 +39,14 @@ func setMode(mode string) []settingsdomain.Setting {
 
 func readMode(t *testing.T, written string) string {
 	t.Helper()
+	mode, err := parseMode([]byte(written))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return mode
+}
+
+func parseMode(written []byte) (string, error) {
 	var whole struct {
 		App struct {
 			Appearance struct {
@@ -42,10 +54,8 @@ func readMode(t *testing.T, written string) string {
 			} `json:"appearance"`
 		} `json:"app"`
 	}
-	if err := json.Unmarshal([]byte(written), &whole); err != nil {
-		t.Fatal(err)
-	}
-	return whole.App.Appearance.Mode
+	err := json.Unmarshal(written, &whole)
+	return whole.App.Appearance.Mode, err
 }
 
 // A write raises the version, and reads with no write between them answer the same one.
@@ -139,6 +149,53 @@ func TestWriteAnswersTheNewValueAndVersion(t *testing.T) {
 	if applied.Version != read.Version || applied.Written != read.Written {
 		t.Errorf("the write answered %d %s, the read after it %d %s", applied.Version, applied.Written, read.Version, read.Written)
 	}
+}
+
+// A read started once the file of a write is in place, as the change of the file starts one, answers the
+// version of that write or a later one.
+func TestReadAfterTheFileChangedAnswersTheVersionOfTheWrite(t *testing.T) {
+	t.Parallel()
+	use := openFileSettings(t)
+	if _, err := use.get.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	for round := range 40 {
+		mode := []string{"dark", "light"}[round%2]
+		written, failed := make(chan settings.WriteResult, 1), make(chan error, 1)
+		go func() {
+			applied, err := use.write.Write(setMode(mode))
+			if err != nil {
+				failed <- err
+				return
+			}
+			written <- applied
+		}()
+		for !isFileMode(use.path, mode) {
+			select {
+			case err := <-failed:
+				t.Fatal(err)
+			default:
+				runtime.Gosched()
+			}
+		}
+		read, err := use.get.Execute()
+		if err != nil {
+			t.Fatal(err)
+		}
+		applied := <-written
+		if read.Version < applied.Version {
+			t.Fatalf("a read after the file holds %q answers version %d, the write of it %d", mode, read.Version, applied.Version)
+		}
+	}
+}
+
+func isFileMode(path, mode string) bool {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	got, err := parseMode(raw)
+	return err == nil && got == mode
 }
 
 // Writes that race each answer the value and the version of their own write, never of the other.
