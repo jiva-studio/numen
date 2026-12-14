@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -433,3 +434,89 @@ func TestABookWhoseReadingPanicsIsReportedAsUnreadable(t *testing.T) {
 }
 
 func noReport(string, error) {}
+
+// The text of a book is one piece of work, so its task shows no count.
+func TestTheTaskOfABookShowsNoCount(t *testing.T) {
+	files := hosttest.New("vault")
+	texts := hosttest.NewTexts("vault", pluginID)
+	queue := hosttest.NewQueue()
+	srv := NewWriter(filesOf(files), textsOf(texts), storeOf(files), queue, noReport)
+	t.Cleanup(srv.Close)
+
+	createText(t, srv, Request{Path: "missing.epub"})
+
+	tasks := queue.ListTasks()
+	if len(tasks) != 1 {
+		t.Fatalf("tasks %+v, want the one failed task", tasks)
+	}
+	if one := tasks[0]; one.CompletedCount != 0 || one.TotalCount != 0 || one.Unit != 0 {
+		t.Errorf("the task counts %d of %d in unit %d, want no count", one.CompletedCount, one.TotalCount, one.Unit)
+	}
+}
+
+// A book whose text is made gives its turn back, so the next work in the queue starts.
+func TestAReadBookReleasesItsTurnInTheQueue(t *testing.T) {
+	raw := testsupport.CreateImageEpub(t)
+	files := hosttest.New("vault")
+	files.WriteFile("book.epub", string(raw))
+	texts := hosttest.NewTexts("vault", pluginID)
+	texts.WriteFile("book.epub", raw)
+	texts.SetStore(pluginID, files.Store())
+	queue := hosttest.NewQueue()
+	srv := NewWriter(filesOf(files), textsOf(texts), storeOf(files), queue, noReport)
+	t.Cleanup(srv.Close)
+
+	createText(t, srv, Request{Path: "book.epub"})
+
+	// A canceled context gets a turn only when none is in use.
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	turn, err := queue.EnqueueWork(ctx, host.Work{IsUserStarted: false, NotifyWaiting: nil})
+	if err != nil {
+		t.Fatalf("the turn of the book is still in use: %v", err)
+	}
+	if err := turn.Release(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A task the queue cannot show or finish is reported, for a book that fails and for one that is read.
+func TestATaskTheQueueCannotShowOrFinishIsReported(t *testing.T) {
+	raw := testsupport.CreateImageEpub(t)
+	files := hosttest.New("vault")
+	files.WriteFile("book.epub", string(raw))
+	texts := hosttest.NewTexts("vault", pluginID)
+	texts.WriteFile("book.epub", raw)
+	texts.SetStore(pluginID, files.Store())
+	var reported []string
+	report := func(what string, err error) {
+		if !errors.Is(err, errQueueRefuses) {
+			t.Errorf("%q was reported with %v", what, err)
+		}
+		reported = append(reported, what)
+	}
+	srv := NewWriter(filesOf(files), textsOf(texts), storeOf(files), refusingQueue{Queue: hosttest.NewQueue()}, report)
+	t.Cleanup(srv.Close)
+
+	createText(t, srv, Request{Path: "missing.epub"})
+	createText(t, srv, Request{Path: "book.epub"})
+
+	want := []string{"show the task text:missing.epub", "finish the task text:book.epub"}
+	if !slices.Equal(reported, want) {
+		t.Errorf("reported %v, want %v", reported, want)
+	}
+}
+
+var errQueueRefuses = errors.New("the queue refuses the task")
+
+// refusingQueue shows a running task but refuses to show a failed one or to finish one.
+type refusingQueue struct{ *hosttest.Queue }
+
+func (q refusingQueue) ReportTask(ctx context.Context, task host.Task) error {
+	if task.FailureReason != "" {
+		return errQueueRefuses
+	}
+	return q.Queue.ReportTask(ctx, task)
+}
+
+func (refusingQueue) FinishTask(context.Context, string) error { return errQueueRefuses }
