@@ -29,3 +29,13 @@ func TestASearchAddedStoppedHasItsStopClosed(t *testing.T) {
 		t.Fatal("the stop of a search added stopped is open")
 	}
 }
+
+func TestFindSearchOfARemovedSearchFindsNothing(t *testing.T) {
+	store := searchstore.New()
+	store.AddSearch(searchrun.Record{ID: "tide-4", IsRunning: true})
+	store.RemoveSearches([]searchrun.ID{"tide-4"})
+
+	if record, stopped, isFound := store.FindSearch("tide-4"); isFound || stopped != nil {
+		t.Fatalf("FindSearch() = (%+v, %v, %v), want nothing", record, stopped, isFound)
+	}
+}
