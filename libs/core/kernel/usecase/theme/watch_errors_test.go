@@ -18,7 +18,6 @@ func (f folderEvents) WatchOwnThemes(context.Context, time.Duration) (<-chan []s
 	return f.changed, nil
 }
 
-// runWatch starts the watch of the themes and returns the channel its result arrives on.
 func runWatch(ctx context.Context, plugins *fakePlugins, folder folderEvents, signals chan struct{}, send func([]string) error) <-chan error {
 	subscribe := func() (<-chan struct{}, func()) { return signals, func() {} }
 	result := make(chan error, 1)
