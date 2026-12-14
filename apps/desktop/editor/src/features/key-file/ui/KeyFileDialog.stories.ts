@@ -4,6 +4,7 @@ import { expect, fn, userEvent, within } from 'storybook/test'
 import type { Component } from 'vue'
 import KeyFileDialog from './KeyFileDialog.vue'
 import KeyFileRow from './KeyFileRow.vue'
+import KeyFileStart from './KeyFileStart.vue'
 import KeyFileUnlockDialog from './KeyFileUnlockDialog.vue'
 
 const onChoose = fn()
@@ -122,5 +123,33 @@ export const RowPassphrase: Story = {
     const canvas = within(canvasElement.ownerDocument.body)
     await expect(canvas.getByText('Where keys are kept')).toBeVisible()
     await expect(canvas.getByRole('button', { name: 'Change' })).toBeVisible()
+  },
+}
+
+const START =
+  '<div style="padding:1rem"><KeyFileStart problem="" :is-busy="false" @choose="onChoose" /></div>'
+
+/** Before the way is chosen, the first card of Identity and licenses asks it with two links. */
+export const StartUnset: Story = {
+  render: () => frame(START, { KeyFileStart }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement.ownerDocument.body)
+    await expect(canvas.getByText('This computer has no system keychain')).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: 'Keep in a plain file' }))
+    await expect(onChoose).toHaveBeenCalledWith('plaintext', '')
+  },
+}
+
+/** The passphrase link opens the fields in the card and says when the passphrase is asked. */
+export const StartPassphrase: Story = {
+  render: () => frame(START, { KeyFileStart }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement.ownerDocument.body)
+    await userEvent.click(canvas.getByRole('button', { name: 'Protect with a passphrase' }))
+    await expect(canvas.getByText(/once each time it starts/)).toBeVisible()
+    await userEvent.type(canvas.getByLabelText('Passphrase'), 'moon river')
+    await userEvent.type(canvas.getByLabelText('Repeat the passphrase'), 'moon river')
+    await userEvent.click(canvas.getByRole('button', { name: 'Continue' }))
+    await expect(onChoose).toHaveBeenCalledWith('passphrase', 'moon river')
   },
 }
