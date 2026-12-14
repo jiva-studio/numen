@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * The page of identity and licenses: the account identity of this device, the views plugins registered for
+ * The page of identity and licenses: on a computer without a system keychain where the way to keep keys
+ * is not chosen yet, the card that asks it first; the account identity of this device, the views plugins registered for
  * this page, then every license declared by the installed plugins with the controls to activate or
  * deactivate this machine.
  */
@@ -8,7 +9,7 @@ import { computed, onMounted } from 'vue'
 import { BadgeCheck } from '@lucide/vue'
 import { EmptyBlock, runInBackground } from '@numen/ui'
 import { SettingsPage } from '@numen/plugin-manager'
-import { KeyFileRow } from '@/features/key-file'
+import { KeyFileRow, KeyFileStart } from '@/features/key-file'
 import { type InstallationLicenses, LicenseCard } from '@/features/license-settings'
 import type { InstallationIdentity, InstallationPlugin } from '../../types'
 import { openKeyFile } from '../../model/openKeyFile'
@@ -34,6 +35,10 @@ const page = useIdentityPage(
 )
 
 const keyFileState = computed(() => props.identity.keyFile.state.value)
+/* The open key file dialog shows the refusal itself. */
+const keyFileProblem = computed(() =>
+  props.identity.keyFile.request.value === undefined ? props.identity.keyFile.problem.value : '',
+)
 
 onMounted(() => {
   runInBackground(openKeyFile(props.identity.keyFile), () => undefined)
@@ -48,10 +53,17 @@ function onBack(): void {
 <template>
   <SettingsPage :path="[words.settings, words.identityAndLicenses]" @open="onBack">
     <div class="identity-page">
+      <KeyFileStart
+        v-if="keyFileState?.isChoiceNeeded"
+        :problem="keyFileProblem"
+        :is-busy="props.identity.keyFile.isBusy.value"
+        @choose="props.identity.keyFile.dialog.choose"
+      />
+
       <IdentitySection :identity="props.identity" />
 
       <KeyFileRow
-        v-if="keyFileState && keyFileState.isInUse"
+        v-if="keyFileState && keyFileState.isInUse && !keyFileState.isChoiceNeeded"
         :state="keyFileState"
         @change="props.identity.keyFile.dialog.change"
         @unlock="props.identity.keyFile.askWhenNeeded"
