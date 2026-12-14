@@ -56,7 +56,7 @@ describe('the Quality tab', () => {
       .findAll('[role="tab"]')
       .map((one) => one.text())
 
-    expect(tabs).toStrictEqual(['About', 'Contributes', 'Quality', 'Code audit'])
+    expect(tabs).toStrictEqual(['About', 'Contributes', 'Quality', 'Code audit', 'Version history'])
   })
 
   it.each([

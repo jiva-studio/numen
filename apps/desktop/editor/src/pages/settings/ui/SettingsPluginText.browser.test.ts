@@ -19,7 +19,16 @@ const PLEX = 'md.numen.views.plex.graph'
 
 const FLASHCARDS = 'md.numen.views.flashcards.studio'
 
-const TABS = ['Settings', 'Slots', 'About', 'Contributes', 'Quality', 'Code audit', 'Data']
+const TABS = [
+  'Settings',
+  'Slots',
+  'About',
+  'Contributes',
+  'Quality',
+  'Code audit',
+  'Data',
+  'Version history',
+]
 
 const CONTROLS =
   'button, a, input, textarea, select, summary, label, [role="tab"], [role="switch"], [role="slider"], [contenteditable]'

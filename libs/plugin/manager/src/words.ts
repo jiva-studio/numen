@@ -191,6 +191,7 @@ export const PLUGIN_WORDS = {
     quality: 'Quality',
     audit: 'Code audit',
     data: 'Data',
+    versions: 'Version history',
   },
   pluginSections: 'Sections',
   contributionKinds: CONTRIBUTION_KINDS,
@@ -253,4 +254,11 @@ export const PLUGIN_WORDS = {
   ecosystems: ECOSYSTEMS,
   licenseUnknown: 'license unknown',
   vulnerabilities: 'Vulnerabilities',
+  /** The Version history tab: the releases of a plugin and the code audit of each. */
+  releaseTitle: (version: string, isInstalled: boolean) =>
+    isInstalled ? `${version} · Installed` : version,
+  releaseMoreChanges: (count: number) => countOf(count, 'more change', 'more changes'),
+  releaseAudit: 'Code audit',
+  releaseAuditResult: (status: PluginAuditStatus, findings: number) =>
+    `${AUDIT_STATUSES[status]} · ${countOf(findings, 'finding', 'findings')}`,
 }

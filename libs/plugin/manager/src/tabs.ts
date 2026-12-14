@@ -35,6 +35,7 @@ export interface PluginTabsFacts {
   readonly hasSlots?: boolean
   readonly hasData: boolean
   readonly hasQuality?: boolean
+  readonly hasReleases?: boolean
   readonly contributed?: readonly ContributedTab[]
 }
 
@@ -43,13 +44,15 @@ const isShown = (id: BuiltInPluginTabId, facts: PluginTabsFacts): boolean => {
   if (id === 'slots') return facts.hasSlots === true
   if (id === 'data') return facts.hasData
   if (id === 'quality') return facts.hasQuality === true
+  if (id === 'versions') return facts.hasReleases === true
   return true
 }
 
 /**
  * The tabs of a plugin page in their order; Settings only with settings, Slots only with slot
- * entries, Quality only with a report of the registry, Data only with data or a failed delete. The
- * tabs the plugin contributes follow Settings, or come first where there is none.
+ * entries, Quality only with a report of the registry, Data only with data or a failed delete,
+ * Version history only with releases. The tabs the plugin contributes follow Settings, or come first
+ * where there is none.
  */
 export const getPluginTabs = (facts: PluginTabsFacts): readonly PluginTab[] => {
   const contributed = (facts.contributed ?? []).map((one) => ({ id: one.id, text: one.title }))
