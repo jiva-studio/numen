@@ -20,70 +20,70 @@ permissions:
 jobs:
 
   # Each plugin's own `make lint` (go vet and both golangci-lint configurations for Linux and Windows, ESLint, vue-tsc), the
-  # Prettier style of its files, and its manifest read by the plugin CLI.
+  # Prettier style of its files, and its manifest read by the plugin CLI. Every plugin together takes about 26 minutes of one
+  # runner, so the plugins are split across four runners: a plugin goes to the shard of its place among all plugins modulo four,
+  # which keeps each shard's plugins and cache the same from run to run.
   plugins-lint:
-    name: Plugins Lint
+    name: Plugins Lint (${{ matrix.shard }}/4)
     if: inputs.plugin_dirs != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      PLUGIN_DIRS: ${{ inputs.plugin_dirs }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      # A shard that holds none of the selected plugins stops here.
+      - id: shard
+        env:
+          SELECTED: ${{ inputs.plugin_dirs }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mapfile -t every < <(for manifest in plugins/*/manifest.json; do dirname "$manifest"; done)
+          mine=()
+          for i in "${!every[@]}"; do
+            if (( i % 4 == SHARD - 1 )) && [[ " $SELECTED " == *" ${every[i]} "* ]]; then mine+=("${every[i]}"); fi
+          done
+          echo "PLUGIN_DIRS=${mine[*]}" >> "$GITHUB_ENV"
+          {
+            echo "dirs=${mine[*]}"
+            # A plugin left out leaves its cache entries untouched, so only a run of every plugin trims.
+            echo "every=$([[ $SELECTED == "${every[*]}" ]] && echo true || echo false)"
+          } | tee -a "$GITHUB_OUTPUT"
+
       - id: go
+        if: steps.shard.outputs.dirs != ''
         uses: ./.github/actions/setup-go
         with:
           go-version-file: apps/desktop/go.mod
-          cache-key: plugins-lint-measure
+          cache-key: plugins-lint-${{ matrix.shard }}
 
-      - uses: ./.github/actions/install-golangci-lint
+      - if: steps.shard.outputs.dirs != ''
+        uses: ./.github/actions/install-golangci-lint
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - if: steps.shard.outputs.dirs != ''
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
           cache: npm
           cache-dependency-path: package-lock.json
 
-      - uses: ./.github/actions/install-node-modules
+      - if: steps.shard.outputs.dirs != ''
+        uses: ./.github/actions/install-node-modules
 
-      - uses: ./.github/actions/build-ui
+      - if: steps.shard.outputs.dirs != ''
+        uses: ./.github/actions/build-ui
 
       - name: Run plugin linters
-        run: |
-          shims="$RUNNER_TEMP/shims"; mkdir -p "$shims"; export TIMES_LOG="$RUNNER_TEMP/times.log"; : > "$TIMES_LOG"
-          for tool in go golangci-lint npm; do
-            export "REAL_${tool//-/_}=$(command -v "$tool")"
-            cat > "$shims/$tool" <<'SHIM'
-          #!/usr/bin/env bash
-          tool=${0##*/}; var="REAL_${tool//-/_}"
-          start=$(date +%s.%N)
-          "${!var}" "$@"; rc=$?
-          end=$(date +%s.%N)
-          printf '%s\t%s\t%s\t%s %s\n' "$(echo "$end - $start" | bc)" "${PWD##*/}" "${GOOS:-linux}" "$tool" "$*" >> "$TIMES_LOG"
-          exit $rc
-          SHIM
-            chmod +x "$shims/$tool"
-          done
-          nproc; free -g
-          start=$(date +%s)
-          PATH="$shims:$PATH" make plugins_lint SKIP_UI_BUILD=1 PLUGIN_DIRS="$PLUGIN_DIRS"
-          echo "total $(( $(date +%s) - start ))s"
-
-      - name: Time each lint command
-        if: always()
-        run: |
-          TIMES_LOG="$RUNNER_TEMP/times.log"
-          echo "== by tool and GOOS"
-          awk -F'\t' '{split($4,a," "); k=a[1]" "a[2]" "$3; t[k]+=$1; n[k]++} END {for (k in t) printf "%8.1f %3d %s\n", t[k], n[k], k}' "$TIMES_LOG" | sort -rn
-          echo "== by plugin"
-          awk -F'\t' '{t[$2]+=$1} END {for (k in t) printf "%8.1f %s\n", t[k], k}' "$TIMES_LOG" | sort -rn
-          echo "== every command"
-          sort -rn "$TIMES_LOG"
+        if: steps.shard.outputs.dirs != ''
+        run: make plugins_lint SKIP_UI_BUILD=1 PLUGIN_DIRS="$PLUGIN_DIRS"
 
       - name: Check plugin formatting
+        if: steps.shard.outputs.dirs != ''
         run: |
           set -euo pipefail
           globs=()
@@ -91,58 +91,17 @@ jobs:
           node_modules/.bin/prettier --check "${globs[@]}"
 
       - name: Validate each plugin's manifest with the plugin CLI
+        if: steps.shard.outputs.dirs != ''
         run: |
           set -euo pipefail
           (cd apps/desktop && go build -o "$RUNNER_TEMP/numen-plugin" ./cmd/numen-plugin)
           for dir in $PLUGIN_DIRS; do "$RUNNER_TEMP/numen-plugin" validate "$dir"; done
 
-      # A plugin left out leaves its cache entries untouched, so only a run of every plugin trims.
-      - id: plugins
-        if: ${{ !cancelled() }}
-        run: |
-          every=$(for manifest in plugins/*/manifest.json; do dirname "$manifest"; done | xargs)
-          echo "every=$([[ $PLUGIN_DIRS == "$every" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && steps.shard.outputs.dirs != '' }}
         uses: ./.github/actions/save-go-cache
         with:
           cache-key: ${{ steps.go.outputs.cache-key }}
-          trim: ${{ job.status == 'success' && steps.plugins.outputs.every == 'true' }}
-
-
-  plugins-lint-combined:
-    name: Plugins Lint Combined (measure)
-    if: inputs.plugin_dirs != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - id: go
-        uses: ./.github/actions/setup-go
-        with:
-          go-version-file: apps/desktop/go.mod
-          cache-key: plugins-lint-measure-combined
-
-      - uses: ./.github/actions/install-golangci-lint
-
-      - name: Lint every Go plugin in one run per configuration
-        run: |
-          set +e
-          pkgs=$(for m in plugins/*/go.mod; do printf './%s/... ' "$(dirname "$m")"; done)
-          debug=$(grep -rls '^//go:build numen_debug' --include='*.go' plugins/*/backend | cut -d/ -f1-2 | sort -u | sed 's#.*#./&/...#' | xargs)
-          t() { local s; s=$(date +%s); "$@"; local rc=$?; echo "TIME $(( $(date +%s) - s ))s rc=$rc: ${*:1:3}"; }
-          t go vet $pkgs
-          t golangci-lint run --allow-parallel-runners -c plugins/.example/.golangci.yml $pkgs
-          t golangci-lint run --allow-parallel-runners -c plugins/.example/.golangci-structure.yml $pkgs
-          t go vet -tags numen_debug $debug
-          t golangci-lint run --allow-parallel-runners -c plugins/.example/.golangci.yml --build-tags numen_debug $debug
-          export GOOS=windows
-          t go vet $pkgs
-          t golangci-lint run --allow-parallel-runners -c plugins/.example/.golangci.yml $pkgs
-          t golangci-lint run --allow-parallel-runners -c plugins/.example/.golangci-structure.yml $pkgs
+          trim: ${{ job.status == 'success' && steps.shard.outputs.every == 'true' }}
 
   plugins-test:
     name: Plugins Tests
