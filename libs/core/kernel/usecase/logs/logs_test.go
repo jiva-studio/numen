@@ -218,7 +218,7 @@ func TestRecordWriteWithNilStoreReturnsFalse(t *testing.T) {
 	}
 }
 
-func TestRecordWriteRefusesAnEntryBelowTheLevel(t *testing.T) {
+func TestRecordWriteDropsAnEntryBelowTheLevel(t *testing.T) {
 	store := &memStore{}
 	record := usecaselogs.NewRecord(&memEntries{}, store, func() domainlogs.Level { return domainlogs.LevelWarning }, stubClock{})
 
@@ -229,7 +229,7 @@ func TestRecordWriteRefusesAnEntryBelowTheLevel(t *testing.T) {
 	}
 }
 
-func TestRecordRefusesAnEntryWithoutAMessage(t *testing.T) {
+func TestRecordRejectsAnEntryWithoutAMessage(t *testing.T) {
 	store := &memStore{}
 	record := usecaselogs.NewRecord(&memEntries{}, store, func() domainlogs.Level { return domainlogs.LevelInfo }, stubClock{})
 	entry := domainlogs.Entry{Level: domainlogs.LevelError, Message: "  "}

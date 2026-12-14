@@ -45,8 +45,8 @@ func TestChangesNotReceivedYetAreMergedIntoOne(t *testing.T) {
 func TestAStoppedSubscriptionIsClosedAndReceivesNoChange(t *testing.T) {
 	changes := &ensureindexed.Changes{}
 	line, stop := changes.Subscribe()
-	kept, stopKept := changes.Subscribe()
-	defer stopKept()
+	remaining, stopRemaining := changes.Subscribe()
+	defer stopRemaining()
 
 	stop()
 	stop()
@@ -60,7 +60,7 @@ func TestAStoppedSubscriptionIsClosedAndReceivesNoChange(t *testing.T) {
 	default:
 		t.Error("the stopped subscription is open")
 	}
-	if !isSignaled(kept) {
+	if !isSignaled(remaining) {
 		t.Error("the other subscription received no change")
 	}
 }

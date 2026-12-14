@@ -14,13 +14,13 @@ import (
 
 const notInTheIndex = "the index does not contain this vault"
 
-// shownTasks is the work list of a window.
-type shownTasks struct {
+// windowTasks is the work list of a window.
+type windowTasks struct {
 	mu    sync.Mutex
 	tasks map[string]work.Task
 }
 
-func (s *shownTasks) AddTask(task work.Task) {
+func (s *windowTasks) AddTask(task work.Task) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.tasks == nil {
@@ -29,35 +29,35 @@ func (s *shownTasks) AddTask(task work.Task) {
 	s.tasks[task.ID] = task
 }
 
-func (s *shownTasks) RemoveTask(id string) {
+func (s *windowTasks) RemoveTask(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.tasks, id)
 }
 
-func (s *shownTasks) get(id string) (work.Task, bool) {
+func (s *windowTasks) get(id string) (work.Task, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	task, isShown := s.tasks[id]
-	return task, isShown
+	task, isListed := s.tasks[id]
+	return task, isListed
 }
 
-// indexHolds reports whether the index has a note of any vault.
-type indexHolds struct {
-	mu    sync.Mutex
-	holds bool
+// vaultIndex reports whether the index has a note of any vault.
+type vaultIndex struct {
+	mu       sync.Mutex
+	hasVault bool
 }
 
-func (h *indexHolds) Has(context.Context, domain.VaultID) (bool, error) {
+func (h *vaultIndex) Has(context.Context, domain.VaultID) (bool, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.holds, nil
+	return h.hasVault, nil
 }
 
-func (h *indexHolds) set(holds bool) {
+func (h *vaultIndex) set(hasVault bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.holds = holds
+	h.hasVault = hasVault
 }
 
 func TestAWindowWithoutAnIndexReportsTheVaultAsNotInTheIndex(t *testing.T) {
@@ -72,14 +72,14 @@ func TestAWindowWithoutAnIndexReportsTheVaultAsNotInTheIndex(t *testing.T) {
 
 func TestAWindowThatIndexesNothingReportsWhetherTheIndexHasTheVault(t *testing.T) {
 	for name, test := range map[string]struct {
-		holds bool
-		want  plugin.IndexState
+		hasVault bool
+		want     plugin.IndexState
 	}{
-		"held":     {true, plugin.IndexState{Status: plugin.Indexed}},
-		"not held": {false, plugin.IndexState{Status: plugin.IndexFailed, Reason: notInTheIndex}},
+		"in index":     {true, plugin.IndexState{Status: plugin.Indexed}},
+		"not in index": {false, plugin.IndexState{Status: plugin.IndexFailed, Reason: notInTheIndex}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			ensure := ensureindexed.New(ensureindexed.NewRuns(t.Context(), nil), &indexHolds{holds: test.holds}, &shownTasks{}, &ensureindexed.Changes{})
+			ensure := ensureindexed.New(ensureindexed.NewRuns(t.Context(), nil), &vaultIndex{hasVault: test.hasVault}, &windowTasks{}, &ensureindexed.Changes{})
 
 			state, err := ensure.Execute(t.Context(), getUnreadVault())
 
@@ -93,13 +93,13 @@ func TestAWindowThatIndexesNothingReportsWhetherTheIndexHasTheVault(t *testing.T
 func TestAVaultIsReportedIndexingUntilItsIndexingEnds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		release := make(chan struct{})
-		index := &indexHolds{}
+		index := &vaultIndex{}
 		read := func(context.Context, domain.Vault) error {
 			<-release
 			index.set(true)
 			return nil
 		}
-		tasks := &shownTasks{}
+		tasks := &windowTasks{}
 		ensure := ensureindexed.New(ensureindexed.NewRuns(t.Context(), read), index, tasks, &ensureindexed.Changes{})
 
 		for range 2 {
@@ -108,8 +108,8 @@ func TestAVaultIsReportedIndexingUntilItsIndexingEnds(t *testing.T) {
 			}
 		}
 		synctest.Wait()
-		if task, isShown := tasks.get("indexing\tunread"); !isShown || task.About != "Sanskrit" || !task.IsUserStarted {
-			t.Errorf("task %+v shown %v, want the user-started indexing of Sanskrit", task, isShown)
+		if task, isListed := tasks.get("indexing\tunread"); !isListed || task.About != "Sanskrit" || !task.IsUserStarted {
+			t.Errorf("task %+v listed %v, want the user-started indexing of Sanskrit", task, isListed)
 		}
 
 		close(release)
@@ -118,8 +118,8 @@ func TestAVaultIsReportedIndexingUntilItsIndexingEnds(t *testing.T) {
 		if state, err := ensure.Execute(t.Context(), getUnreadVault()); err != nil || state.Status != plugin.Indexed {
 			t.Errorf("state %+v, err %v after the indexing, want indexed", state, err)
 		}
-		if task, isShown := tasks.get("indexing\tunread"); isShown {
-			t.Errorf("task %+v is shown after the indexing ended", task)
+		if task, isListed := tasks.get("indexing\tunread"); isListed {
+			t.Errorf("task %+v is listed after the indexing ended", task)
 		}
 	})
 }
@@ -131,8 +131,8 @@ func TestClosingTheWindowEndsTheIndexingOfItsVault(t *testing.T) {
 			<-ctx.Done()
 			return ctx.Err()
 		}
-		tasks := &shownTasks{}
-		ensure := ensureindexed.New(ensureindexed.NewRuns(window, read), &indexHolds{}, tasks, &ensureindexed.Changes{})
+		tasks := &windowTasks{}
+		ensure := ensureindexed.New(ensureindexed.NewRuns(window, read), &vaultIndex{}, tasks, &ensureindexed.Changes{})
 
 		if state, err := ensure.Execute(t.Context(), getUnreadVault()); err != nil || state.Status != plugin.Indexing {
 			t.Fatalf("state %+v, err %v, want indexing", state, err)
@@ -140,8 +140,8 @@ func TestClosingTheWindowEndsTheIndexingOfItsVault(t *testing.T) {
 		closeWindow()
 		synctest.Wait()
 
-		if task, isShown := tasks.get("indexing\tunread"); !isShown || task.Error != context.Canceled.Error() {
-			t.Errorf("task %+v shown %v, want the indexing ended by the closed window", task, isShown)
+		if task, isListed := tasks.get("indexing\tunread"); !isListed || task.Error != context.Canceled.Error() {
+			t.Errorf("task %+v listed %v, want the indexing ended by the closed window", task, isListed)
 		}
 	})
 }
