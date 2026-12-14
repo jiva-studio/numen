@@ -29,7 +29,6 @@ import {
 } from '@/features/identity-settings'
 import { WORDS as words } from '../../words'
 import { JoinDialog } from '@/features/identity-link'
-import { KeyFileHost } from '@/features/key-file'
 import IdentityDetails from './IdentityDetails.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -219,8 +218,6 @@ function onLoadLinkedIdentity(): void {
       @cancel="actions.cancel"
     />
   </IslandCard>
-
-  <KeyFileHost :key-file="identity.keyFile" />
 </template>
 
 <style scoped>

@@ -1,44 +1,27 @@
 <script setup lang="ts">
 /**
- * The card that asks where the keys are kept before any key is kept: a plain file, or a file protected
- * by a passphrase whose fields open in the card.
+ * The card that asks where the keys are kept before any key is kept: a plain file, chosen at once, or a
+ * file protected by a passphrase, which the passphrase dialog asks.
  */
-import { ref } from 'vue'
 import { FileKey } from '@lucide/vue'
 import { EmptyBlock, IslandCard } from '@numen/ui'
 import { WORDS as words } from '../words'
-import KeyFilePassphraseForm from './KeyFilePassphraseForm.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{ problem: string; isBusy: boolean }>()
 
-const emit = defineEmits<{
-  (e: 'choose', mode: 'passphrase' | 'plaintext', passphrase: string): void
-}>()
-
-/* --------------------------------- State ---------------------------------- */
-const isAsking = ref(false)
+const emit = defineEmits<{ (e: 'plaintext'): void; (e: 'passphrase'): void }>()
 </script>
 
 <template>
   <IslandCard :title="words.rowTitle">
-    <EmptyBlock
-      :icon="FileKey"
-      :title="words.startTitle"
-      :text="isAsking ? words.startPassphraseText : words.startText"
-    >
-      <KeyFilePassphraseForm
-        v-if="isAsking"
-        :is-busy="isBusy"
-        @submit="(passphrase) => emit('choose', 'passphrase', passphrase)"
-        @cancel="isAsking = false"
-      />
-      <div v-else class="key-file-start__links">
+    <EmptyBlock :icon="FileKey" :title="words.startTitle" :text="words.startText">
+      <div class="key-file-start__links">
         <button
           type="button"
           class="key-file-start__link"
           :disabled="isBusy"
-          @click="emit('choose', 'plaintext', '')"
+          @click="emit('plaintext')"
         >
           {{ words.startPlaintext }}
         </button>
@@ -47,7 +30,7 @@ const isAsking = ref(false)
           type="button"
           class="key-file-start__link"
           :disabled="isBusy"
-          @click="isAsking = true"
+          @click="emit('passphrase')"
         >
           {{ words.startPassphrase }}
         </button>
