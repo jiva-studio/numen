@@ -37,7 +37,7 @@ jobs:
         uses: ./.github/actions/setup-go
         with:
           go-version-file: apps/desktop/go.mod
-          cache-key: plugins-lint
+          cache-key: plugins-lint-measure
 
       - uses: ./.github/actions/install-golangci-lint
 
@@ -52,7 +52,36 @@ jobs:
       - uses: ./.github/actions/build-ui
 
       - name: Run plugin linters
-        run: make plugins_lint SKIP_UI_BUILD=1 PLUGIN_DIRS="$PLUGIN_DIRS"
+        run: |
+          shims="$RUNNER_TEMP/shims"; mkdir -p "$shims"; export TIMES_LOG="$RUNNER_TEMP/times.log"; : > "$TIMES_LOG"
+          for tool in go golangci-lint npm; do
+            export "REAL_${tool//-/_}=$(command -v "$tool")"
+            cat > "$shims/$tool" <<'SHIM'
+          #!/usr/bin/env bash
+          tool=${0##*/}; var="REAL_${tool//-/_}"
+          start=$(date +%s.%N)
+          "${!var}" "$@"; rc=$?
+          end=$(date +%s.%N)
+          printf '%s\t%s\t%s\t%s %s\n' "$(echo "$end - $start" | bc)" "${PWD##*/}" "${GOOS:-linux}" "$tool" "$*" >> "$TIMES_LOG"
+          exit $rc
+          SHIM
+            chmod +x "$shims/$tool"
+          done
+          nproc; free -g
+          start=$(date +%s)
+          PATH="$shims:$PATH" make plugins_lint SKIP_UI_BUILD=1 PLUGIN_DIRS="$PLUGIN_DIRS"
+          echo "total $(( $(date +%s) - start ))s"
+
+      - name: Time each lint command
+        if: always()
+        run: |
+          TIMES_LOG="$RUNNER_TEMP/times.log"
+          echo "== by tool and GOOS"
+          awk -F'\t' '{split($4,a," "); k=a[1]" "a[2]" "$3; t[k]+=$1; n[k]++} END {for (k in t) printf "%8.1f %3d %s\n", t[k], n[k], k}' "$TIMES_LOG" | sort -rn
+          echo "== by plugin"
+          awk -F'\t' '{t[$2]+=$1} END {for (k in t) printf "%8.1f %s\n", t[k], k}' "$TIMES_LOG" | sort -rn
+          echo "== every command"
+          sort -rn "$TIMES_LOG"
 
       - name: Check plugin formatting
         run: |
@@ -79,6 +108,41 @@ jobs:
         with:
           cache-key: ${{ steps.go.outputs.cache-key }}
           trim: ${{ job.status == 'success' && steps.plugins.outputs.every == 'true' }}
+
+
+  plugins-lint-combined:
+    name: Plugins Lint Combined (measure)
+    if: inputs.plugin_dirs != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: go
+        uses: ./.github/actions/setup-go
+        with:
+          go-version-file: apps/desktop/go.mod
+          cache-key: plugins-lint-measure-combined
+
+      - uses: ./.github/actions/install-golangci-lint
+
+      - name: Lint every Go plugin in one run per configuration
+        run: |
+          set +e
+          pkgs=$(for m in plugins/*/go.mod; do printf './%s/... ' "$(dirname "$m")"; done)
+          debug=$(grep -rls '^//go:build numen_debug' --include='*.go' plugins/*/backend | cut -d/ -f1-2 | sort -u | sed 's#.*#./&/...#' | xargs)
+          t() { local s; s=$(date +%s); "$@"; local rc=$?; echo "TIME $(( $(date +%s) - s ))s rc=$rc: ${*:1:3}"; }
+          t go vet $pkgs
+          t golangci-lint run --allow-parallel-runners -c plugins/.example/.golangci.yml $pkgs
+          t golangci-lint run --allow-parallel-runners -c plugins/.example/.golangci-structure.yml $pkgs
+          t go vet -tags numen_debug $debug
+          t golangci-lint run --allow-parallel-runners -c plugins/.example/.golangci.yml --build-tags numen_debug $debug
+          export GOOS=windows
+          t go vet $pkgs
+          t golangci-lint run --allow-parallel-runners -c plugins/.example/.golangci.yml $pkgs
+          t golangci-lint run --allow-parallel-runners -c plugins/.example/.golangci-structure.yml $pkgs
 
   plugins-test:
     name: Plugins Tests
