@@ -81,8 +81,7 @@ const openPage = async (core: ReturnType<typeof createCore>) => {
   return tab
 }
 
-const getCards = (tab: VueWrapper) =>
-  tab.findAll('section').map((card) => card.find('h3').text())
+const getCards = (tab: VueWrapper) => tab.findAll('section').map((card) => card.find('h3').text())
 
 const press = async (tab: VueWrapper, text: string) => {
   const button = new DOMWrapper(tab.element.ownerDocument.body)

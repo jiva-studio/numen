@@ -5,7 +5,13 @@ import { describeKeyFile } from './describeKeyFile'
 
 const state = (overrides: Partial<KeyFileState> = {}): KeyFileState =>
   Object.assign(
-    { isInUse: true, mode: 'unset', isChoiceNeeded: false, isLocked: false, warning: '' } as KeyFileState,
+    {
+      isInUse: true,
+      mode: 'unset',
+      isChoiceNeeded: false,
+      isLocked: false,
+      warning: '',
+    } as KeyFileState,
     overrides,
   )
 
