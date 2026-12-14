@@ -168,3 +168,37 @@ func TestGetStateWarnsOfAFileInUseThatKeepsItsKeysUnprotected(t *testing.T) {
 		})
 	}
 }
+
+func TestGetStateReturnsTheErrorOfAFileThatCannotBeRead(t *testing.T) {
+	unreadable := errors.New("the key file is unreadable")
+	file := &recordingFile{state: domainkeyfile.State{IsInUse: true, Mode: domainkeyfile.Plaintext}, fail: unreadable}
+
+	got, err := keyfile.NewGetState(file).Execute(t.Context())
+
+	if !errors.Is(err, unreadable) || got != (domainkeyfile.State{}) {
+		t.Fatalf("state %+v, err %v, want no state and %v", got, err, unreadable)
+	}
+}
+
+func TestChooseReturnsTheErrorOfPlaintextThatCannotBeKeptAndRemembersNothing(t *testing.T) {
+	locked := errors.New("the passphrase file is still locked")
+	file := &recordingFile{fail: locked}
+	choose := keyfile.NewChoose(file, func(domainkeyfile.Mode) error { t.Fatal("remembered"); return nil })
+
+	err := choose.Execute(t.Context(), domainkeyfile.Plaintext, "")
+
+	if !errors.Is(err, locked) || file.plaintext != 1 {
+		t.Fatalf("err %v, plaintext used %d times, want %v after one use", err, file.plaintext, locked)
+	}
+}
+
+func TestChooseKeepsTheReasonAChoiceIsNotSaved(t *testing.T) {
+	diskFull := errors.New("disk full")
+	choose := keyfile.NewChoose(&recordingFile{}, func(domainkeyfile.Mode) error { return diskFull })
+
+	err := choose.Execute(t.Context(), domainkeyfile.Passphrase, "moon river")
+
+	if !errors.Is(err, keyfile.ErrNotSaved) || !errors.Is(err, diskFull) {
+		t.Fatalf("err %v, want %v and %v", err, keyfile.ErrNotSaved, diskFull)
+	}
+}
