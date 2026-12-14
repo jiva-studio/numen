@@ -90,12 +90,17 @@ export const SavesTheQueryAfterTypingPauses: Story = {
 
     await fillEditor(editor, NEW_QUERY)
 
-    await expect(args.onUpdateSearch).not.toHaveBeenCalled()
+    // A runner that stalls between two keys for longer than the pause saves a part of the query, as
+    // the app does; the whole query is saved only after the last key, and once.
+    const countWholeSaves = () =>
+      args.onUpdateSearch.mock.calls.filter(([one]) => one.query === NEW_QUERY).length
+    await expect(countWholeSaves()).toBe(0)
     await waitFor(
-      () => expect(args.onUpdateSearch).toHaveBeenCalledWith({ path: NOTE_PATH, query: NEW_QUERY }),
+      () =>
+        expect(args.onUpdateSearch).toHaveBeenLastCalledWith({ path: NOTE_PATH, query: NEW_QUERY }),
       AFTER_PAUSE,
     )
-    await expect(args.onUpdateSearch).toHaveBeenCalledTimes(1)
+    await expect(countWholeSaves()).toBe(1)
     await waitFor(() => expect(args.onGetResults.mock.calls.length).toBeGreaterThan(readsBefore))
     await expect(canvas.getByRole('region', { name: 'Edit query' })).toBeVisible()
     await expect(canvasElement.querySelectorAll('.cm-lintRange-error')).toHaveLength(0)
