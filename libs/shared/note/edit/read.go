@@ -77,7 +77,6 @@ func Read(ctx context.Context, files Reader, path string) (Contents, error) {
 
 	// gomutants:disable-next-line BRANCH_IF reason="readBody handles every error returned by markdown.Open via Outcomes"
 	if err := readBody(raw, &out); err != nil {
-		// gomutants:disable-next-line RETURN_ERROR_NIL reason="readBody never returns a non-nil error"
 		return Contents{}, err
 	}
 	return out, nil
@@ -139,7 +138,6 @@ func readBody(raw []byte, out *Contents) error {
 	}
 	// gomutants:disable-next-line BRANCH_IF reason="markdown.Open wraps every error it returns in ErrUnreadable"
 	if err != nil {
-		// gomutants:disable-next-line RETURN_ERROR_NIL,ERRORF_WRAP reason="markdown.Open wraps every error it returns in ErrUnreadable"
 		return fmt.Errorf("read %s: %w", out.Path, err)
 	}
 	out.Body = markdown.Normalize(doc.Body())
