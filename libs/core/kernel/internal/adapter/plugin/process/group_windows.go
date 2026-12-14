@@ -10,9 +10,9 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// configureSysProcAttr starts a plugin, a console program, without a console window: the window has no console
-// for it to share, and Windows would open one for each plugin. The programs a plugin starts share its hidden console.
 func configureSysProcAttr(cmd *exec.Cmd) {
+	// A plugin is a console program and the window has no console to share: without this flag Windows opens a
+	// console window for each plugin. The programs a plugin starts share its hidden console.
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}
 }
 

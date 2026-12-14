@@ -9,12 +9,12 @@ import (
 const attachParentProcess = uintptr(^uint32(0))
 
 // AttachParent sends standard output and standard error that were not redirected to the console of the program
-// that started this one. A program started from Explorer has no such console, and they stay unconnected.
+// that started this one. A program started from Explorer has no such console, and they stay unconnected; a
+// program that already has a console keeps it.
 func AttachParent() {
 	if isConnected(os.Stdout) && isConnected(os.Stderr) {
 		return
 	}
-
 	if err := attachConsole(attachParentProcess); err != nil {
 		return
 	}
@@ -35,7 +35,6 @@ func isConnected(file *os.File) bool {
 	return handle != 0 && handle != windows.InvalidHandle
 }
 
-// attachConsole fails when the process already has a console or the program it names has none.
 func attachConsole(pid uintptr) error {
 	attached, _, err := windows.NewLazySystemDLL("kernel32.dll").NewProc("AttachConsole").Call(pid)
 	if attached == 0 {

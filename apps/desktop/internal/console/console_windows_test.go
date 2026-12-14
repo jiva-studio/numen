@@ -17,9 +17,9 @@ const (
 	marker    = "written by the child"
 )
 
-// startChild runs this test binary without a console of its own, as Windows starts a window program.
 func startChild(t *testing.T, role string, env ...string) *exec.Cmd {
 	t.Helper()
+	// The child starts without a console of its own, as Windows starts a window program.
 	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestRunChild$")
 	cmd.Env = append(append(os.Environ(), roleEnv+"="+role), env...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.DETACHED_PROCESS}
