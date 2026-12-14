@@ -15,26 +15,34 @@ import (
 // start, and writes to out the id of each rule that applied with the names of its variables, never
 // their values. Rules of the file that cannot be read are reported and left out.
 func ApplyLaunchRules(cfg container.Config, appName string, out io.Writer) {
+	var report strings.Builder
+	applyLaunchRules(cfg, appName, &report)
+	if _, err := io.WriteString(out, report.String()); err != nil {
+		return
+	}
+}
+
+func applyLaunchRules(cfg container.Config, appName string, report *strings.Builder) {
 	builtin, err := launchenv.ReadBuiltinRules()
 	if err != nil {
-		fmt.Fprintln(out, appName+":", err)
+		fmt.Fprintln(report, appName+":", err)
 		return
 	}
 	rules := builtin
 	if own := readOwnLaunchRules(cfg); own != nil {
 		parsed, err := launchenv.ParseRules(own)
 		if err != nil {
-			fmt.Fprintln(out, appName+": numen.json launch.rules:", err)
+			fmt.Fprintln(report, appName+": numen.json launch.rules:", err)
 		} else {
 			rules = launchenv.MergeRules(builtin, parsed)
 		}
 	}
 	applied, err := launchenv.ApplyRules(rules, launchenv.NewMachine())
 	for _, one := range applied {
-		fmt.Fprintln(out, describeApplied(appName, one))
+		fmt.Fprintln(report, describeApplied(appName, one))
 	}
 	if err != nil {
-		fmt.Fprintln(out, appName+":", err)
+		fmt.Fprintln(report, appName+":", err)
 	}
 }
 

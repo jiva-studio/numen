@@ -7,12 +7,18 @@ import (
 	"os"
 )
 
-// Launch is the settings section for the rules that set the environment of the application at its start.
-type Launch struct {
-	Rules []any `json:"rules,omitempty"`
+// launchSection is the settings section for the rules that set the environment of the application at
+// its start. The file keeps the rules as JSON under Texts, by keyLaunchRules.
+type launchSection struct {
+	Rules json.RawMessage `json:"rules,omitempty"`
 }
 
-func (l Launch) isEmpty() bool { return l.Rules == nil }
+func newLaunch(texts Texts) *launchSection {
+	if texts[keyLaunchRules] == "" {
+		return nil
+	}
+	return &launchSection{Rules: json.RawMessage(texts[keyLaunchRules])}
+}
 
 // ReadLaunchRules reads launch.rules from the settings file at path, as JSON, without writing
 // anything. A file that is not there, cannot be read or holds no rules gives none.
@@ -21,19 +27,8 @@ func ReadLaunchRules(path string) []byte {
 		return nil
 	}
 	file, err := (&Store{files: NewFiles()}).ReadUncheckedAt(path)
-	if err != nil || file.Launch.isEmpty() {
+	if err != nil || file.Texts[keyLaunchRules] == "" {
 		return nil
 	}
-	rules, err := json.Marshal(file.Launch.Rules)
-	if err != nil {
-		return nil
-	}
-	return rules
-}
-
-func (l Launch) inFile() *Launch {
-	if l.isEmpty() {
-		return nil
-	}
-	return &l
+	return []byte(file.Texts[keyLaunchRules])
 }
