@@ -12,8 +12,8 @@ const errNoPackage = windows.Errno(15700)
 
 func getPackagePath() (string, error) {
 	proc := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetCurrentPackagePath")
-	if proc.Find() != nil {
-		return "", nil
+	if err := proc.Find(); err != nil {
+		return "", err
 	}
 	var length uint32
 	code, _, lastErr := proc.Call(uintptr(unsafe.Pointer(&length)), 0)
