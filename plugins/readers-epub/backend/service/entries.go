@@ -50,7 +50,6 @@ func (s *EntryServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// the window's rights.
 	w.Header().Set("Content-Security-Policy", "sandbox")
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-	// gomutants:disable-next-line CONDITIONALS_NEGATION reason="HTTP response write errors are logged to stderr"
 	if _, err := w.Write(file.Body); err != nil {
 		s.report("write the entry "+r.PathValue("entry"), err)
 	}

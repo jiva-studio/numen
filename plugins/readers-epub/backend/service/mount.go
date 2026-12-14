@@ -60,7 +60,7 @@ func mount(s *server.Server, connected *hostclient.Host) (*texts.Follower, error
 		writer.Close()
 		return nil
 	})
-	// gomutants:disable-next-line CONDITIONALS_NEGATION,BRANCH_IF reason="mount propagates any API registration failure"
+	// gomutants:disable-next-line BRANCH_IF reason="mountMethods mounts a valid service name and valid method names, so it never fails"
 	if err := mountMethods(s, methods); err != nil {
 		return nil, err
 	}
