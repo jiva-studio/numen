@@ -17,7 +17,7 @@ const (
 	encoderAddress = "https://models.example.org/speech-encoder.bin"
 )
 
-var encoderDigest = strings.Repeat("ab", 32)
+func getEncoderDigest() string { return strings.Repeat("ab", 32) }
 
 // declaredModels is the models each plugin's manifest declares.
 type declaredModels map[string]manifest.DependencyRequirement
@@ -30,7 +30,7 @@ func (d declaredModels) FindModelDependency(_, id string) (manifest.DependencyRe
 func getNoRegistry() pluginport.DependencyRegistry { return nil }
 
 func TestFetchFailsWhereTheInstallationHasNoRegistry(t *testing.T) {
-	path, err := plugindependency.NewFetch(getNoRegistry).Execute(t.Context(), encoderAddress, strings.ToUpper(encoderDigest))
+	path, err := plugindependency.NewFetch(getNoRegistry).Execute(t.Context(), encoderAddress, strings.ToUpper(getEncoderDigest()))
 
 	if err == nil || path != "" {
 		t.Fatalf("Execute() = (%q, %v), want an error for the missing registry", path, err)
@@ -38,7 +38,7 @@ func TestFetchFailsWhereTheInstallationHasNoRegistry(t *testing.T) {
 }
 
 func TestFetchDeclaredModelFailsWhereTheInstallationHasNoRegistry(t *testing.T) {
-	models := declaredModels{speechEncoder: {ID: speechEncoder, Kind: manifest.DependencyKindModel, SourceURL: encoderAddress, ChecksumSHA256: encoderDigest}}
+	models := declaredModels{speechEncoder: {ID: speechEncoder, Kind: manifest.DependencyKindModel, SourceURL: encoderAddress, ChecksumSHA256: getEncoderDigest()}}
 
 	path, err := plugindependency.NewFetchDeclaredModel(models, getNoRegistry).Execute(t.Context(), speechPlugin, speechEncoder)
 
