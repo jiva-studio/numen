@@ -218,7 +218,7 @@ func TestRecordWriteWithNilStoreReturnsFalse(t *testing.T) {
 	}
 }
 
-func TestRecordWriteReportsAnEntryBelowTheLevelAsNotWritten(t *testing.T) {
+func TestRecordWriteRefusesAnEntryBelowTheLevel(t *testing.T) {
 	store := &memStore{}
 	record := usecaselogs.NewRecord(&memEntries{}, store, func() domainlogs.Level { return domainlogs.LevelWarning }, stubClock{})
 

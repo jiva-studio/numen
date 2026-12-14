@@ -8,7 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexgeneration"
 )
 
-func TestGetGenerationCountsTheChangesOfEachVaultUnderTheEpoch(t *testing.T) {
+func TestGetGenerationCountsTheChangesOfEachVault(t *testing.T) {
 	generations := indexgeneration.New("e7")
 	orchard, garden := domain.VaultID("orchard"), domain.VaultID("garden")
 

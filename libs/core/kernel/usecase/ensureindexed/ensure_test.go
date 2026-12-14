@@ -70,7 +70,7 @@ func TestAWindowWithoutAnIndexReportsTheVaultAsNotInTheIndex(t *testing.T) {
 	}
 }
 
-func TestAWindowThatIndexesNothingReportsWhatTheIndexHolds(t *testing.T) {
+func TestAWindowThatIndexesNothingReportsWhetherTheIndexHasTheVault(t *testing.T) {
 	for name, test := range map[string]struct {
 		holds bool
 		want  plugin.IndexState

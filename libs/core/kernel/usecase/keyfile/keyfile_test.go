@@ -180,7 +180,7 @@ func TestGetStateReturnsTheErrorOfAFileThatCannotBeRead(t *testing.T) {
 	}
 }
 
-func TestChooseReturnsTheErrorOfPlaintextThatCannotBeKeptAndRemembersNothing(t *testing.T) {
+func TestChooseReturnsThePlaintextErrorAndRemembersNoMode(t *testing.T) {
 	locked := errors.New("the passphrase file is still locked")
 	file := &recordingFile{fail: locked}
 	choose := keyfile.NewChoose(file, func(domainkeyfile.Mode) error { t.Fatal("remembered"); return nil })

@@ -25,7 +25,7 @@ func TestAChangeIsReportedToEverySubscriber(t *testing.T) {
 	changes.ReportChange()
 
 	if !isSignaled(first) || !isSignaled(second) {
-		t.Fatal("a subscriber was not told of the change")
+		t.Fatal("a subscriber received no change")
 	}
 }
 
@@ -61,6 +61,6 @@ func TestAStoppedSubscriptionIsClosedAndReceivesNoChange(t *testing.T) {
 		t.Error("the stopped subscription is open")
 	}
 	if !isSignaled(kept) {
-		t.Error("the subscription that was kept was not told of the change")
+		t.Error("the other subscription received no change")
 	}
 }
