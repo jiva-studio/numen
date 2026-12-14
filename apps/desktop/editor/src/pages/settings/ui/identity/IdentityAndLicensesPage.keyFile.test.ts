@@ -176,7 +176,7 @@ describe('where the keys are kept once it is chosen', () => {
 })
 
 describe('the page while it reads how the keys are kept', () => {
-  it('shows that it is loading and nothing else until the answer comes', async () => {
+  it('shows only the loading line until the state of the keys is read', async () => {
     const core = createCore('unset')
     let answer: (state: KeyFileState) => void = () => undefined
     core.getState.mockImplementationOnce(
