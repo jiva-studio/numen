@@ -36,6 +36,19 @@ export class ConnectionsPage {
     await this.getDialog().getByLabel(label, { exact: true }).fill(value)
   }
 
+  /** Types a secret into the field without naming it: a step of Playwright's fill carries its value into the report. */
+  async fillSecret(label: string, value: string): Promise<void> {
+    const field = this.getDialog().getByLabel(label, { exact: true })
+    await expect(field).toBeEditable()
+    await field.evaluate((input, secret) => {
+      if (!(input instanceof HTMLInputElement)) throw new Error('the field of the secret is no input')
+      input.focus()
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, secret)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    }, value)
+  }
+
   async save(): Promise<void> {
     await this.getDialog().getByRole('button', { name: 'Save' }).click()
     await expect(this.getDialog()).toHaveCount(0)
