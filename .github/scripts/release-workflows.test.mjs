@@ -298,3 +298,36 @@ test('the macOS bundle lets only the plugins that link wazero run unsigned execu
   assert.doesNotMatch(readEntitlements(log, epub), UNSIGNED_EXECUTABLE_MEMORY)
   assert.doesNotMatch(readEntitlements(log, join(runnerTemp, 'Numen.app')), UNSIGNED_EXECUTABLE_MEMORY)
 })
+
+function buildWindowsBinary(runnerTemp, name, ldflags) {
+  const source = join(runnerTemp, 'source', name)
+  writeGoModule(source, {
+    'go.mod': 'module example.test/' + name + '\n\ngo 1.22\n',
+    'main.go': 'package main\n\nfunc main() { println(1) }\n',
+  })
+  const binary = join(runnerTemp, name + '.exe')
+  const build = spawnSync('go', ['build', '-buildvcs=false', '-ldflags', ldflags, '-o', binary, '.'], {
+    cwd: source,
+    encoding: 'utf8',
+    env: { ...process.env, GOOS: 'windows', GOARCH: 'amd64', GOWORK: 'off', GOPROXY: 'off', GOTOOLCHAIN: 'local' },
+  })
+  assert.equal(build.status, 0, 'go build of ' + name + ' failed:\n' + build.stderr)
+  return binary
+}
+
+function checkWindowsGui(binary) {
+  return spawnSync('bash', [join(ROOT, '.github/scripts/check-windows-gui.sh'), binary], { encoding: 'utf8' })
+}
+
+// Guards the check the Windows build runs on numen.exe and numen-flashcards.exe: a console program
+// opens a console window beside the app.
+test('the Windows build accepts a window program and refuses a console program', (context) => {
+  const runnerTemp = createRunnerTemp(context)
+
+  const windowProgram = checkWindowsGui(buildWindowsBinary(runnerTemp, 'window', '-H windowsgui -s -w'))
+  assert.equal(windowProgram.status, 0, 'the check refused a window program:\n' + windowProgram.stderr)
+
+  const consoleProgram = checkWindowsGui(buildWindowsBinary(runnerTemp, 'console', '-s -w'))
+  assert.notEqual(consoleProgram.status, 0, 'the check accepted a console program')
+  assert.match(consoleProgram.stderr, /subsystem 3/u)
+})

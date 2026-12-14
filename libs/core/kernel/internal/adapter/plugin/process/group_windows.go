@@ -10,7 +10,11 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func configureSysProcAttr(_ *exec.Cmd) {}
+func configureSysProcAttr(cmd *exec.Cmd) {
+	// A plugin is a console program and the window has no console to share: without this flag Windows opens a
+	// console window for each plugin. The programs a plugin starts share its hidden console.
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}
+}
 
 // KillGroup kills the process alone: the processes it started share a job object only through lifecycle.Group. A
 // process that no longer runs is no error: os.Process answers a kill with EINVAL once Wait has released its handle,

@@ -14,10 +14,12 @@ import (
 	"os"
 
 	"github.com/jiva-studio/numen/apps/desktop/app"
+	"github.com/jiva-studio/numen/apps/desktop/internal/console"
 	"github.com/jiva-studio/numen/apps/desktop/internal/plugincli"
 )
 
 func main() {
+	console.AttachParent()
 	if len(os.Args) > 1 && os.Args[1] == "plugin" {
 		os.Exit(plugincli.Run(os.Args[2:], os.Stdout, os.Stderr))
 	}
