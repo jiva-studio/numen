@@ -12,7 +12,7 @@ const props = defineProps<{
 
 <template>
   <li class="plugin-audit-record">
-    <time class="plugin-audit-record__day" :datetime="props.audit.auditedAt">
+    <time class="plugin-audit-record__day" :datetime="props.audit.auditedAt || undefined">
       {{ formatAuditDate(props.audit.auditedAt) }}
     </time>
     <span class="plugin-audit-record__version">{{ words.pluginVersion(props.audit.version) }}</span>
