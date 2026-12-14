@@ -1,4 +1,5 @@
 /** What the Quality tab of a plugin page shows, read from the report the registry publishes. */
+import type { PluginProvenance } from './plugins'
 import type { PluginCheck, PluginQuality, PluginQualityTarget, PluginReport } from './report'
 import { PLUGIN_WORDS as words } from './words'
 
@@ -12,6 +13,25 @@ export interface PluginTestRow {
 /** Whether the registry publishes checks, quality or dependencies of the plugin. */
 export const hasQualityReport = (report: PluginReport | null | undefined): boolean =>
   !!report && (report.checks.length > 0 || report.quality !== null || report.dependencies !== null)
+
+/**
+ * The provenance to show on a check row: only on the build provenance check that passed, and only
+ * where the provenance names a commit.
+ */
+export const getBuildProvenance = (
+  check: PluginCheck,
+  provenance: PluginProvenance | null | undefined,
+): PluginProvenance | null =>
+  check.id === 'attestation' && check.status === 'pass' && provenance?.commit ? provenance : null
+
+/**
+ * Whether the Vulnerabilities island has something true to say: known vulnerabilities to list, or a
+ * vulnerability scan that passed. A scan that was skipped or failed with no list says nothing.
+ */
+export const hasVulnerabilityResult = (report: PluginReport): boolean =>
+  report.dependencies !== null &&
+  (report.dependencies.vulnerabilities.length > 0 ||
+    report.checks.some((one) => one.id === 'vulnerabilities' && one.status === 'pass'))
 
 /** The summary of the checks: how many passed, how many warn and, where any did, how many failed. */
 export const getCheckSummary = (checks: readonly PluginCheck[]): string => {

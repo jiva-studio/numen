@@ -3,15 +3,15 @@
  * The Quality tab of a plugin page, from the report the public registry publishes: the checks it ran,
  * the build provenance row with the source commit and the build log; the tests, mutation score,
  * coverage and stories of Go and TypeScript; the direct dependencies; and their known
- * vulnerabilities. A group the registry publishes nothing of is left out.
+ * vulnerabilities, or that there are none where the scan passed. A group the registry publishes nothing of is left out.
  */
 import { computed } from 'vue'
 import { IslandCard } from '@numen/ui'
 import PluginCheckRow from './PluginCheckRow.vue'
 import PluginTestTable from './PluginTestTable.vue'
 import type { PluginProvenance } from './plugins'
-import { getCheckSummary, getTestRows } from './quality'
-import type { PluginCheck, PluginReport } from './report'
+import { getBuildProvenance, getCheckSummary, getTestRows, hasVulnerabilityResult } from './quality'
+import type { PluginReport } from './report'
 import { PLUGIN_WORDS as words } from './words'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -24,6 +24,7 @@ const props = defineProps<{
 const checkSummary = computed(() => getCheckSummary(props.report.checks))
 const testRows = computed(() => (props.report.quality ? getTestRows(props.report.quality) : []))
 const dependencies = computed(() => props.report.dependencies)
+const isVulnerabilityShown = computed(() => hasVulnerabilityResult(props.report))
 const dependencySummary = computed(() =>
   dependencies.value
     ? words.dependencySummary(
@@ -32,12 +33,6 @@ const dependencySummary = computed(() =>
       )
     : '',
 )
-
-/* -------------------------------- Helpers --------------------------------- */
-function getBuildProvenance(check: PluginCheck): PluginProvenance | null {
-  const isBuild = check.id === 'attestation' && check.status === 'pass'
-  return isBuild && props.provenance?.commit ? props.provenance : null
-}
 </script>
 
 <template>
@@ -49,7 +44,7 @@ function getBuildProvenance(check: PluginCheck): PluginProvenance | null {
         :key="check.id"
         class="plugin-quality__row"
         :check="check"
-        :provenance="getBuildProvenance(check)"
+        :provenance="getBuildProvenance(check, props.provenance)"
       />
     </ul>
   </IslandCard>
@@ -79,7 +74,7 @@ function getBuildProvenance(check: PluginCheck): PluginProvenance | null {
     </ul>
   </IslandCard>
 
-  <IslandCard v-if="dependencies" :title="words.vulnerabilities">
+  <IslandCard v-if="dependencies && isVulnerabilityShown" :title="words.vulnerabilities">
     <ul v-if="dependencies.vulnerabilities.length > 0" class="plugin-quality__rows">
       <li
         v-for="one in dependencies.vulnerabilities"

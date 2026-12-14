@@ -246,6 +246,26 @@ describe('the Quality tab', () => {
     expect(island?.find('.plugin-quality__none').exists()).toBe(false)
   })
 
+  it('leaves out the vulnerabilities where their scan was skipped', async () => {
+    const report = createMockReport({
+      checks: [
+        {
+          id: 'vulnerabilities',
+          status: 'skipped',
+          detail: 'The release source could not be read.',
+        },
+      ],
+    })
+
+    const panel = await openQuality(report)
+
+    expect(panel.findAll('.island-card__title').map((one) => one.text())).toStrictEqual([
+      'Checks',
+      'Tests',
+      'Dependencies',
+    ])
+  })
+
   it('leaves out the dependencies and the vulnerabilities where the registry read none', async () => {
     const panel = await openQuality(createMockReport({ dependencies: null }))
 
