@@ -20,6 +20,9 @@ run this file, not about what is in it: choose **More info**, then **Run anyway*
 There is also a plain `.zip` containing the program alone, for a machine where nothing is to be
 installed.
 
+Which Windows files are signed, and by whom, is in the
+[code signing policy](https://numen.md/code-signing).
+
 ## Linux
 
 Use the package your system installs. If none of them fits, the flatpak runs on any distribution.
