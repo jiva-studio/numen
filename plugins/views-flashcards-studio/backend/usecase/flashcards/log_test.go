@@ -487,7 +487,7 @@ func TestRecord_ErrorsWithoutClock(t *testing.T) {
 
 // A run, an answer and a taking back each get an identifier made from entropy.
 // With no entropy none of them is opened or written.
-func TestNothingIsWrittenWithoutEntropyForItsIdentifier(t *testing.T) {
+func TestLogAndRecord_ErrorWithoutEntropy(t *testing.T) {
 	t.Parallel()
 	s := openVault(t, getVault())
 	now := vaulttest.GetEpoch()

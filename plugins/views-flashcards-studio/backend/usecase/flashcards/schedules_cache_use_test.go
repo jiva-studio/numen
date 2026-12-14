@@ -439,7 +439,7 @@ func (a lookups) ListLinks(ctx context.Context, vaultID domain.VaultID, from str
 // A cache that cannot be written is reported where a report is wanted, and the
 // schedules and the counts are returned all the same. A cache that is written
 // is not reported.
-func TestOnlyACacheThatCannotBeWrittenIsReported(t *testing.T) {
+func TestSchedulesAndCounts_ReportOnlyAFailedCacheWrite(t *testing.T) {
 	t.Parallel()
 	s := openVault(t, getVault())
 	on := review.CardID{Card: "k7m2xq9fzp", Template: "Recognize"}
