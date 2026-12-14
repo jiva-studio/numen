@@ -2,8 +2,10 @@ package flashcards_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
+	"io/fs"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	machineclock "github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/clock"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
@@ -432,3 +435,66 @@ func (a lookups) ListLinks(ctx context.Context, vaultID domain.VaultID, from str
 	a.looks[from]++
 	return a.LinkQueries.ListLinks(ctx, vaultID, from)
 }
+
+// A cache that cannot be written is reported where a report is wanted, and the
+// schedules and the counts are returned all the same. A cache that is written
+// is not reported.
+func TestOnlyACacheThatCannotBeWrittenIsReported(t *testing.T) {
+	t.Parallel()
+	s := openVault(t, getVault())
+	on := review.CardID{Card: "k7m2xq9fzp", Template: "Recognize"}
+	if _, err := s.run(t, vaulttest.GetEpoch()).Answer(t.Context(), on, review.Good, 0); err != nil {
+		t.Fatal(err)
+	}
+	var reported []string
+	report := func(what string, err error) {
+		if err == nil {
+			t.Errorf("%q was reported with no error", what)
+		}
+		reported = append(reported, what)
+	}
+
+	schedules, counted := s.schedules, s.counted
+	schedules.Cache, counted.Cache = unwritableCache{}, unwritableCache{}
+	if _, err := schedules.Execute(t.Context(), s.vault); err != nil {
+		t.Errorf("the schedules with nothing to report to failed: %v", err)
+	}
+	if _, err := counted.Execute(t.Context(), s.vault); err != nil {
+		t.Errorf("the counts with nothing to report to failed: %v", err)
+	}
+
+	schedules.Report, counted.Report = report, report
+	schedules.Cache, counted.Cache = s.env.Ports.GetScheduleStore("kept-schedules"), s.env.Ports.GetScheduleStore("kept-days")
+	if _, err := schedules.Execute(t.Context(), s.vault); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := counted.Execute(t.Context(), s.vault); err != nil {
+		t.Fatal(err)
+	}
+	if len(reported) != 0 {
+		t.Errorf("a cache that was written reported %v", reported)
+	}
+
+	schedules.Cache, counted.Cache = unwritableCache{}, unwritableCache{}
+	if _, err := schedules.Execute(t.Context(), s.vault); err != nil {
+		t.Errorf("the schedules failed with the cache: %v", err)
+	}
+	if _, err := counted.Execute(t.Context(), s.vault); err != nil {
+		t.Errorf("the counts failed with the cache: %v", err)
+	}
+	want := []string{"keep the schedules of " + string(s.vault.ID), "keep the count of reviews of " + string(s.vault.ID)}
+	if !slices.Equal(reported, want) {
+		t.Errorf("reported %v, want %v", reported, want)
+	}
+}
+
+var errUnwritable = errors.New("the cache cannot be written")
+
+// unwritableCache holds nothing and refuses every write.
+type unwritableCache struct{}
+
+func (unwritableCache) Read(context.Context, domain.VaultID) ([]byte, error) {
+	return nil, fs.ErrNotExist
+}
+
+func (unwritableCache) Write(context.Context, domain.VaultID, []byte) error { return errUnwritable }

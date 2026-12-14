@@ -324,7 +324,6 @@ func (u Schedules) remember(
 	if err != nil {
 		return
 	}
-	// gomutants:disable-next-line CONDITIONALS_NEGATION reason="Cache write failure is reported without affecting the returned schedules."
 	if err := u.Cache.Write(ctx, v.ID, raw); err != nil && u.Report != nil {
 		u.Report("keep the schedules of "+string(v.ID), err)
 	}

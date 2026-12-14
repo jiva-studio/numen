@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/ulid"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	machineclock "github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
@@ -481,6 +482,39 @@ func TestRecord_ErrorsWithoutClock(t *testing.T) {
 	}
 	if _, err := (flashcards.Record{}).TakeBack(t.Context(), nil, "a"); err == nil {
 		t.Error("a taking back stamped by no clock was written")
+	}
+}
+
+// A run, an answer and a taking back each get an identifier made from entropy.
+// With no entropy none of them is opened or written.
+func TestNothingIsWrittenWithoutEntropyForItsIdentifier(t *testing.T) {
+	t.Parallel()
+	s := openVault(t, getVault())
+	now := vaulttest.GetEpoch()
+	on := review.CardID{Card: "k7m2xq9fzp", Template: "Recognize"}
+
+	if _, err := (flashcards.Log{Stores: s.logs, Format: reviewjson.Codec{}}).Open(
+		t.Context(), s.vault, now,
+	); !errors.Is(err, ulid.ErrNoEntropy) {
+		t.Errorf("a run opened with no entropy came back with %v", err)
+	}
+
+	run, err := flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}, Format: reviewjson.Codec{}}.Open(
+		t.Context(), s.vault, now,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := flashcards.NewRecord(newFakeClock(now), nil)
+	if _, err := record.Answer(t.Context(), run, on, review.Good, 0); !errors.Is(err, ulid.ErrNoEntropy) {
+		t.Errorf("an answer with no entropy came back with %v", err)
+	}
+	if _, err := record.TakeBack(t.Context(), run, "01ARZ3NDEKTSV4RRFFQ69G5FAV"); !errors.Is(err, ulid.ErrNoEntropy) {
+		t.Errorf("a taking back with no entropy came back with %v", err)
+	}
+
+	if target := getRunFiles(t, s); len(target) != 0 {
+		t.Errorf("the vault holds runs %v, want none", target)
 	}
 }
 

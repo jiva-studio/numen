@@ -138,7 +138,6 @@ func (u Log) Open(_ context.Context, v domain.Vault, now time.Time) (*LogWriter,
 		return nil, err
 	}
 	id, err := ulid.NewGenerator(format.NewEntropyReader(u.Entropy)).NewID(now)
-	// gomutants:disable-next-line BRANCH_IF reason="ULID generation from the entropy of the machine does not fail."
 	if err != nil {
 		return nil, err
 	}
@@ -222,7 +221,6 @@ func (u Record) Answer(
 	}
 	pos := u.now.Now()
 	id, err := ulid.NewGenerator(format.NewEntropyReader(u.entropy)).NewID(pos)
-	// gomutants:disable-next-line BRANCH_IF reason="ULID generation from the entropy of the machine does not fail."
 	if err != nil {
 		return review.Answer{}, err
 	}
@@ -244,7 +242,6 @@ func (u Record) TakeBack(ctx context.Context, run *LogWriter, id string) (review
 	}
 	pos := u.now.Now()
 	own, err := ulid.NewGenerator(format.NewEntropyReader(u.entropy)).NewID(pos)
-	// gomutants:disable-next-line BRANCH_IF reason="ULID generation from the entropy of the machine does not fail."
 	if err != nil {
 		return review.Answer{}, err
 	}

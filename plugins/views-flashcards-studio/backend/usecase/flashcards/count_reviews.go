@@ -251,7 +251,6 @@ func (u CountReviews) remember(ctx context.Context, v domain.Vault, now review.C
 	if err != nil {
 		return
 	}
-	// gomutants:disable-next-line CONDITIONALS_NEGATION reason="Cache write failure is reported without affecting the returned counts."
 	if err := u.Cache.Write(ctx, v.ID, raw); err != nil && u.Report != nil {
 		u.Report("keep the count of reviews of "+string(v.ID), err)
 	}
