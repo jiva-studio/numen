@@ -358,6 +358,14 @@
       ]
     },
     {
+      "key": "launch.rules",
+      "type": "launchRules",
+      "title": "Launch rules",
+      "group": "performance",
+      "description": "Environment variables set at start when conditions hold.",
+      "details": "Each rule has an id, a description, the conditions under when that must all hold, and the variables under set. A condition is one of { \"os\": \"linux\" }, { \"env\": \"NAME\" } (the variable is set), { \"file\": \"/path\", \"equals\": \"text\" } and { \"userNamespaces\": false } (unprivileged user namespaces can or cannot be made). A rule with the id of a built-in rule replaces it, and { \"id\": \"...\", \"enabled\": false } turns it off. A variable already set in the environment is never changed. A change applies after a restart."
+    },
+    {
       "key": "vaults.folder",
       "type": "string",
       "title": "Folder for new vaults",

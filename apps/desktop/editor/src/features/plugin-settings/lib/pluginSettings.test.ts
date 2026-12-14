@@ -22,10 +22,11 @@ describe('the kinds of setting the Settings tab draws', () => {
     expect(hasRowSettings([setting('list')])).toBe(false)
   })
 
-  it('draws a switch as a row and connections and slots as neither', () => {
+  it('draws a switch as a row and connections, slots and launch rules as neither', () => {
     expect(isRowSetting(setting('boolean'))).toBe(true)
     expect(isRowSetting(setting('connections'))).toBe(false)
     expect(isRowSetting(setting('slots'))).toBe(false)
+    expect(isRowSetting(setting('launchRules'))).toBe(false)
   })
 
   it('has settings to draw when the only setting is a list', () => {

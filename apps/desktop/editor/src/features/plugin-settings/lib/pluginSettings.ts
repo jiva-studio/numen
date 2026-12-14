@@ -9,7 +9,12 @@ export function isListSetting(setting: PluginSettingInfo): boolean {
 
 /** Whether the setting is drawn as a row of a card of rows. */
 export function isRowSetting(setting: PluginSettingInfo): boolean {
-  return setting.type !== SETTING_TYPE.connections && setting.type !== SETTING_TYPE.slots && !isListSetting(setting)
+  return (
+    setting.type !== SETTING_TYPE.connections &&
+    setting.type !== SETTING_TYPE.slots &&
+    setting.type !== SETTING_TYPE.launchRules &&
+    !isListSetting(setting)
+  )
 }
 
 /** Whether any of the settings is drawn as a row. */

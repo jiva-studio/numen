@@ -1,0 +1,217 @@
+package launchenv
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+)
+
+// unsetEnv leaves name unset for the test and restores it afterwards.
+func unsetEnv(t *testing.T, name string) {
+	t.Helper()
+	t.Setenv(name, "")
+	if err := os.Unsetenv(name); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func writeText(t *testing.T, text string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "value")
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func linuxMachine(canMakeUserNamespaces bool) Machine {
+	return Machine{OS: "linux", CanMakeUserNamespaces: func() bool { return canMakeUserNamespaces }}
+}
+
+func parseOne(t *testing.T, rule string) []Rule {
+	t.Helper()
+	rules, err := ParseRules([]byte("[" + rule + "]"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rules
+}
+
+func apply(t *testing.T, rules []Rule, machine Machine) []Applied {
+	t.Helper()
+	applied, err := ApplyRules(rules, machine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return applied
+}
+
+func TestTheBuiltinRulesParse(t *testing.T) {
+	rules, err := ReadBuiltinRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := slices.IndexFunc(rules, func(one Rule) bool { return one.ID == "ubuntu-unprivileged-userns" })
+	if at < 0 {
+		t.Fatalf("no rule ubuntu-unprivileged-userns in %v", rules)
+	}
+	rule := rules[at]
+	if rule.Description == "" || !rule.IsEnabled() {
+		t.Errorf("the rule is %+v", rule)
+	}
+	if rule.Set["WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS"] != "1" || len(rule.Set) != 1 {
+		t.Errorf("the rule sets %v", rule.Set)
+	}
+}
+
+func TestTheSandboxRuleAppliesToAnAppImageWithoutUserNamespaces(t *testing.T) {
+	const variable = "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS"
+	rules, err := ReadBuiltinRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name      string
+		machine   Machine
+		appImage  bool
+		isApplied bool
+	}{
+		{"an AppImage where user namespaces cannot be made", linuxMachine(false), true, true},
+		{"an AppImage where user namespaces can be made", linuxMachine(true), true, false},
+		{"a package where user namespaces cannot be made", linuxMachine(false), false, false},
+		{"an AppImage on macOS", Machine{OS: "darwin", CanMakeUserNamespaces: func() bool { return false }}, true, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			unsetEnv(t, variable)
+			unsetEnv(t, "APPIMAGE")
+			if c.appImage {
+				t.Setenv("APPIMAGE", "/home/someone/numen.AppImage")
+			}
+			applied := apply(t, rules, c.machine)
+			value, has := os.LookupEnv(variable)
+			if c.isApplied != (len(applied) == 1) || c.isApplied != has || (has && value != "1") {
+				t.Fatalf("applied %v, %s is %q (%v)", applied, variable, value, has)
+			}
+		})
+	}
+}
+
+func TestEachKindOfConditionHolds(t *testing.T) {
+	one := writeText(t, "1\n")
+	t.Setenv("NUMEN_TEST_PRESENT", "")
+	unsetEnv(t, "NUMEN_TEST_ABSENT")
+	for _, c := range []struct {
+		condition string
+		holds     bool
+	}{
+		{`{"os":"linux"}`, true},
+		{`{"os":"windows"}`, false},
+		{`{"env":"NUMEN_TEST_PRESENT"}`, true},
+		{`{"env":"NUMEN_TEST_ABSENT"}`, false},
+		{`{"file":"` + one + `","equals":"1"}`, true},
+		{`{"file":"` + one + `","equals":"0"}`, false},
+		{`{"file":"` + filepath.Join(t.TempDir(), "missing") + `","equals":"1"}`, false},
+		{`{"userNamespaces":false}`, true},
+		{`{"userNamespaces":true}`, false},
+	} {
+		t.Run(c.condition, func(t *testing.T) {
+			unsetEnv(t, "NUMEN_TEST_SET")
+			rules := parseOne(t, `{"id":"a","when":[`+c.condition+`],"set":{"NUMEN_TEST_SET":"x"}}`)
+			applied := apply(t, rules, linuxMachine(false))
+			_, has := os.LookupEnv("NUMEN_TEST_SET")
+			if c.holds != (len(applied) == 1) || c.holds != has {
+				t.Fatalf("holds %v, applied %v, set %v", c.holds, applied, has)
+			}
+		})
+	}
+}
+
+func TestARuleAppliesOnlyWhenAllItsConditionsHold(t *testing.T) {
+	one := writeText(t, "1")
+	t.Setenv("NUMEN_TEST_PRESENT", "yes")
+	unsetEnv(t, "NUMEN_TEST_SET")
+	rules := parseOne(t, `{"id":"a","when":[{"os":"linux"},{"env":"NUMEN_TEST_PRESENT"},{"file":"`+one+`","equals":"0"}],"set":{"NUMEN_TEST_SET":"x"}}`)
+	if applied := apply(t, rules, linuxMachine(false)); len(applied) != 0 {
+		t.Fatalf("applied %v with one condition false", applied)
+	}
+	if _, has := os.LookupEnv("NUMEN_TEST_SET"); has {
+		t.Fatal("the variable was set")
+	}
+}
+
+func TestAVariableTheEnvironmentHasIsKept(t *testing.T) {
+	t.Setenv("NUMEN_TEST_OWN", "mine")
+	unsetEnv(t, "NUMEN_TEST_SET")
+	rules := parseOne(t, `{"id":"a","set":{"NUMEN_TEST_OWN":"rule","NUMEN_TEST_SET":"rule"}}`)
+	applied := apply(t, rules, linuxMachine(false))
+	if got := os.Getenv("NUMEN_TEST_OWN"); got != "mine" {
+		t.Fatalf("the person's variable became %q", got)
+	}
+	if got := os.Getenv("NUMEN_TEST_SET"); got != "rule" {
+		t.Fatalf("the rule's variable is %q", got)
+	}
+	want := []Applied{{ID: "a", Set: []string{"NUMEN_TEST_SET"}, Kept: []string{"NUMEN_TEST_OWN"}}}
+	if len(applied) != 1 || !slices.Equal(applied[0].Set, want[0].Set) || !slices.Equal(applied[0].Kept, want[0].Kept) {
+		t.Fatalf("applied %+v, want %+v", applied, want)
+	}
+}
+
+func TestThePersonTurnsOffABuiltinRule(t *testing.T) {
+	const variable = "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS"
+	unsetEnv(t, variable)
+	t.Setenv("APPIMAGE", "/home/someone/numen.AppImage")
+	builtin, err := ReadBuiltinRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := parseOne(t, `{"id":"ubuntu-unprivileged-userns","enabled":false}`)
+	if applied := apply(t, MergeRules(builtin, own), linuxMachine(false)); len(applied) != 0 {
+		t.Fatalf("applied %v", applied)
+	}
+	if _, has := os.LookupEnv(variable); has {
+		t.Fatalf("%s was set", variable)
+	}
+}
+
+func TestThePersonAddsAndReplacesRules(t *testing.T) {
+	unsetEnv(t, "NUMEN_TEST_A")
+	unsetEnv(t, "NUMEN_TEST_B")
+	builtin := parseOne(t, `{"id":"a","set":{"NUMEN_TEST_A":"builtin"}}`)
+	own, err := ParseRules([]byte(`[{"id":"b","set":{"NUMEN_TEST_B":"own"}},{"id":"a","set":{"NUMEN_TEST_A":"own"}}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	merged := MergeRules(builtin, own)
+	if ids := []string{merged[0].ID, merged[1].ID}; len(merged) != 2 || !slices.Equal(ids, []string{"a", "b"}) {
+		t.Fatalf("merged %+v", merged)
+	}
+	apply(t, merged, linuxMachine(false))
+	if os.Getenv("NUMEN_TEST_A") != "own" || os.Getenv("NUMEN_TEST_B") != "own" {
+		t.Fatalf("A is %q, B is %q", os.Getenv("NUMEN_TEST_A"), os.Getenv("NUMEN_TEST_B"))
+	}
+}
+
+func TestRulesThatCannotBeReadAreRefused(t *testing.T) {
+	for _, c := range []struct {
+		rules string
+		want  error
+	}{
+		{`[{"set":{"A":"1"}}]`, errNoID},
+		{`[{"id":"a","when":[{}]}]`, errNoKind},
+		{`[{"id":"a","when":[{"os":"linux","env":"A"}]}]`, errManyKinds},
+		{`[{"id":"a","when":[{"file":"/proc/x"}]}]`, errFileNoEquals},
+		{`[{"id":"a","when":[{"equals":"1"}]}]`, errEqualsNoFile},
+		{`[{"id":"a","when":[{"env":"A","equals":"1"}]}]`, errEqualsNoFile},
+		{`[{"id":"a","set":{"A=B":"1"}}]`, errInvalidName},
+		{`[{"id":"a"},{"id":"a"}]`, errDuplicateRule},
+	} {
+		if _, err := ParseRules([]byte(c.rules)); !errors.Is(err, c.want) {
+			t.Errorf("%s gave %v, want %v", c.rules, err, c.want)
+		}
+	}
+	if _, err := ParseRules([]byte(`[{"id":"a","when":[{"kernel":"6"}]}]`)); err == nil {
+		t.Error("a condition of an unknown kind was read")
+	}
+}

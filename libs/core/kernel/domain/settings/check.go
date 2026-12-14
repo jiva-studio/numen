@@ -143,6 +143,8 @@ func CheckDeclared(declared manifest.Setting, registries Registries, value any) 
 		return checkList(value)
 	case manifest.SettingTypeSlots:
 		return checkSlotLayout(value)
+	case manifest.SettingTypeLaunchRules:
+		return checkLaunchRules(value)
 	}
 	return nil
 }

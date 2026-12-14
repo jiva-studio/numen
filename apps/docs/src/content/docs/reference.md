@@ -79,6 +79,12 @@ Two things are not settings and are not in here: which files count as notes, and
 | --- | --- | --- |
 | `level` | text | which entries are written to the application log. One of `error`, `warning`, `info`, `debug`. |
 
+### `app.launch`
+
+| | | |
+| --- | --- | --- |
+| `rules` | a list of rules | each rule has an id, a description, the conditions under when that must all hold, and the variables under set. A condition is one of { "os": "linux" }, { "env": "NAME" } (the variable is set), { "file": "/path", "equals": "text" } and { "userNamespaces": false } (unprivileged user namespaces can or cannot be made). A rule with the id of a built-in rule replaces it, and { "id": "...", "enabled": false } turns it off. A variable already set in the environment is never changed. A change applies after a restart. |
+
 ### `app.vaults`
 
 | | | |
