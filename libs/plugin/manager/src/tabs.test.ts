@@ -21,6 +21,12 @@ describe('getPluginTabs', () => {
     ).toStrictEqual(['about', 'contributions', 'quality', 'audit'])
   })
 
+  it('puts Version history last where the registry lists releases of the plugin', () => {
+    expect(
+      getPluginTabs({ hasSettings: false, hasData: true, hasReleases: true }).map((one) => one.id),
+    ).toStrictEqual(['about', 'contributions', 'audit', 'data', 'versions'])
+  })
+
   it('leaves out Data where the plugin has none', () => {
     expect(getPluginTabs({ hasSettings: true, hasData: false }).map((one) => one.id)).toStrictEqual(
       ['settings', 'about', 'contributions', 'audit'],

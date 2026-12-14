@@ -4,7 +4,7 @@
  * the enabled switch or the install button, the header, the reason a revoked version is not run
  * (its switch is off and locked and it offers no install), the failure of a suspended
  * plugin or the bar of its worst health item, then the tabs Settings (only where the plugin has settings, then the tab the page opens on), Slots (only where views are placed in its slots), About,
- * Contributes, Quality (only where the registry reports checks, tests or dependencies of the plugin), Code audit and Data; the tabs the plugin contributes follow Settings and their panels are the `tab` slot. The application draws the card or the islands of the settings in the `settings` slot and the sections under them in `sections`;
+ * Contributes, Quality (only where the registry reports checks, tests or dependencies of the plugin), Code audit, Data and Version history (only where the registry lists releases of the plugin); the tabs the plugin contributes follow Settings and their panels are the `tab` slot. The application draws the card or the islands of the settings in the `settings` slot and the sections under them in `sections`;
  * Data is there only while the plugin keeps files in the vault or their deletion failed.
  */
 import { computed, ref, watch, type VNode } from 'vue'
@@ -17,6 +17,7 @@ import type { PluginDetailProps } from './PluginDetail.types'
 import PluginHeader from './PluginHeader.vue'
 import PluginNotice from './PluginNotice.vue'
 import PluginQuality from './PluginQuality.vue'
+import PluginVersions from './PluginVersions.vue'
 import PluginTabs from './PluginTabs.vue'
 import { isInstalled, isRevoked } from './plugins'
 import { hasQualityReport } from './quality'
@@ -72,6 +73,7 @@ const tabs = computed(() =>
     hasSlots: props.hasSlots === true,
     hasData: props.dataFileCount > 0 || props.problem !== '',
     hasQuality: hasQualityReport(props.plugin.report),
+    hasReleases: (props.plugin.report?.releases.length ?? 0) > 0,
     contributed: props.contributedTabs ?? [],
   }),
 )
@@ -203,6 +205,13 @@ function onRunAction(key: string): void {
         :file-count="props.dataFileCount"
         :problem="props.problem"
         @delete-data="onDeleteData"
+      />
+
+      <PluginVersions
+        v-if="activeTab === 'versions'"
+        :releases="props.plugin.report?.releases ?? []"
+        :audits="props.plugin.audits ?? []"
+        :installed-version="props.plugin.info?.version ?? null"
       />
     </div>
   </SettingsPage>

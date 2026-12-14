@@ -563,3 +563,54 @@ export const SettingsQualityOfAPlugin: Story = {
     await expect(within(panel).queryByText('Vulnerabilities')).toBeNull()
   },
 }
+
+/**
+ * The Version history tab of a plugin: each release with its day and its changes, the installed one
+ * marked, and the code audit only on the version that has one.
+ */
+export const SettingsVersionHistoryOfAPlugin: Story = {
+  render: () => ({
+    components: { SettingsTab },
+    setup: () => {
+      const report = createMockReport()
+      const releases = [
+        ...report.releases,
+        {
+          version: AUDITED_VERSION,
+          date: '2026-11-19T15:41:34+01:00',
+          changes: ['open the chat beside the note'],
+          notes: '',
+        },
+      ]
+      const installation = createShippedInstallation(
+        (pluginId) =>
+          Promise.resolve(asValue(pluginId === AUDITED_PLUGIN ? createAudits('2026.12.11') : [])),
+        (pluginId) =>
+          Promise.resolve(
+            asValue(
+              createMockReport(pluginId === AUDITED_PLUGIN ? { releases } : { releases: [] }),
+            ),
+          ),
+      )
+      return {
+        state: createSettingsState(installation, { initialPluginId: ref(AUDITED_PLUGIN) }),
+      }
+    },
+    template: `
+      <div class="numen" style="block-size: 52rem; background: var(--numen-surface)">
+        <SettingsTab :state="state" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Version history' }))
+    const panel = canvas.getByRole('tabpanel')
+
+    await expect(await within(panel).findByText(`${AUDITED_VERSION} · Installed`)).toBeVisible()
+    await expect(within(panel).getByText('Warning · 4 findings')).toBeVisible()
+    await expect(within(panel).getAllByText('Code audit')).toHaveLength(1)
+    await userEvent.click(within(panel).getByRole('button', { name: '2 more changes' }))
+    await expect(within(panel).getByText(/send the other files when one file/)).toBeVisible()
+  },
+}
