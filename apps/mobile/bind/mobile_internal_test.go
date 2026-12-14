@@ -18,8 +18,10 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 	"unsafe"
 
@@ -1266,5 +1268,106 @@ func TestStart_WithIdentityDeliversSuspendAndResumeToSyncPlugin(t *testing.T) {
 	}
 	if err := core.Resume(); err != nil {
 		t.Fatalf("Resume() with stored identity = %v, want nil", err)
+	}
+}
+
+func TestStartAnswersTheErrorOfClosingAServerThatEnded(t *testing.T) {
+	core := NewCore()
+	dir := t.TempDir()
+	startIn(t, core, dir)
+	closeErr := errors.New("the window will not close")
+
+	core.mu.Lock()
+	live := core.running.opened
+	core.running.opened = editor.NewInstallation(nil, editor.Lifecycle{Close: refusingCloser{closeErr}}, nil, nil)
+	core.running.isDown.Store(true)
+	core.mu.Unlock()
+	t.Cleanup(func() {
+		if err := live.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+
+	if port, err := core.Start(dir); !errors.Is(err, closeErr) || port != 0 {
+		t.Errorf("Start() = %d, %v, want 0 and the error of closing the window", port, err)
+	}
+	if got := core.Port(); got != 0 {
+		t.Errorf("a start that failed listens on %d", got)
+	}
+}
+
+func TestStopAnswersTheErrorOfPluginsThatWillNotStop(t *testing.T) {
+	core := NewCore()
+	startIn(t, core, t.TempDir())
+	stopErr := errors.New("the plugins will not stop")
+
+	core.mu.Lock()
+	stopPlugins := core.running.stopPlugins
+	core.running.stopPlugins = func(ctx context.Context) error { return errors.Join(stopErr, stopPlugins(ctx)) }
+	core.mu.Unlock()
+
+	if err := core.Stop(); !errors.Is(err, stopErr) {
+		t.Errorf("Stop() = %v, want the error of stopping the plugins", err)
+	}
+}
+
+func TestStopWaitsForASuspendInProgress(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		entered := make(chan struct{})
+		release := make(chan struct{})
+		plugin := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			close(entered)
+			<-release
+		})
+		var isStopped atomic.Bool
+		core := &Core{running: &runningCore{
+			lifecycles: []lifecycleCall{{handler: plugin, service: lifecycleService}},
+			server:     &http.Server{ReadHeaderTimeout: readHeaderTimeout},
+			stop:       func() { isStopped.Store(true) },
+			opened:     editor.NewInstallation(nil, editor.Lifecycle{Close: refusingCloser{}}, nil, nil),
+		}}
+
+		suspended := make(chan error, 1)
+		go func() { suspended <- core.Suspend() }()
+		<-entered
+		stopDone := make(chan error, 1)
+		go func() { stopDone <- core.Stop() }()
+		synctest.Wait()
+		select {
+		case err := <-stopDone:
+			close(release)
+			t.Fatalf("Stop() = %v while a suspend was in progress, want Stop to wait", err)
+		default:
+		}
+		if isStopped.Load() {
+			t.Error("the core stopped while a suspend was in progress")
+		}
+
+		close(release)
+		if err := <-suspended; err != nil {
+			t.Fatalf("Suspend() = %v", err)
+		}
+		if err := <-stopDone; err != nil {
+			t.Fatalf("Stop() = %v", err)
+		}
+		if !isStopped.Load() {
+			t.Error("Stop returned without stopping the core")
+		}
+	})
+}
+
+func TestTheSyncPluginKeepsItsFilesInTheFolderOfTheCore(t *testing.T) {
+	core := NewCore()
+	core.SetKeyVault(memoryKeys{keys: map[string]string{"identity": "record"}})
+	dir := t.TempDir()
+	startIn(t, core, dir)
+
+	if err := core.Resume(); err != nil {
+		t.Fatalf("Resume() with stored identity = %v, want nil", err)
+	}
+	for _, root := range []string{"plugin-cache", "plugin-data"} {
+		if info, err := os.Stat(filepath.Join(dir, root, "plugins")); err != nil || !info.IsDir() {
+			t.Errorf("the plugin folders under %s: %v, want a folder", root, err)
+		}
 	}
 }

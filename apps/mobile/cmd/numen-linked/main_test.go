@@ -4,11 +4,15 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"io/fs"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -159,6 +163,10 @@ func TestStartCoreReturnsErrorOnInvalidFilesystemPaths(t *testing.T) {
 			}
 			t.Fatal("startCore succeeded when vault path is a file, want error")
 		}
+		var failed *fs.PathError
+		if !errors.As(err, &failed) || failed.Op != "mkdir" || failed.Path != filepath.Join(dir, "vault") {
+			t.Errorf("startCore() = %v, want the error of making the vault folder", err)
+		}
 		if core != nil {
 			t.Errorf("core = %v, want nil on error", core)
 		}
@@ -199,4 +207,77 @@ func TestStartCoreReturnsErrorOnInvalidFilesystemPaths(t *testing.T) {
 			t.Errorf("core = %v, want nil on error", core)
 		}
 	})
+}
+
+func TestStartCoreReportsAThemesFolderItCannotMakeOnItsErrorStream(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"} {
+		t.Setenv(name, dir)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "themes"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var errOut bytes.Buffer
+	core, err := startCore(dir, &errOut)
+	if err != nil {
+		t.Fatalf("startCore: %v\n%s", err, errOut.String())
+	}
+	if err := core.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(errOut.String(), "numen-linked: mkdir "+filepath.Join(dir, "themes")) {
+		t.Errorf("error stream = %q, want the themes folder reported by numen-linked", errOut.String())
+	}
+}
+
+// refusingListener is a listener whose close fails, once the server using it is accepting on it.
+type refusingListener struct {
+	net.Listener
+	err      error
+	accepted chan struct{}
+	once     *sync.Once
+}
+
+func (l refusingListener) Accept() (net.Conn, error) {
+	l.once.Do(func() { close(l.accepted) })
+	return l.Listener.Accept()
+}
+
+func (l refusingListener) Close() error {
+	return errors.Join(l.err, l.Listener.Close())
+}
+
+func TestCloseAnswersTheErrorOfAServerThatWillNotClose(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"} {
+		t.Setenv(name, dir)
+	}
+	var errOut bytes.Buffer
+	core, err := startCore(dir, &errOut)
+	if err != nil {
+		t.Fatalf("startCore: %v\n%s", err, errOut.String())
+	}
+	var listenConfig net.ListenConfig
+	inner, err := listenConfig.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	closeErr := errors.New("the listener will not close")
+	accepted := make(chan struct{})
+	stubborn := &http.Server{ReadHeaderTimeout: time.Minute}
+	go func() {
+		if err := stubborn.Serve(refusingListener{inner, closeErr, accepted, &sync.Once{}}); !errors.Is(err, http.ErrServerClosed) {
+			t.Error(err)
+		}
+	}()
+	<-accepted
+	if err := core.server.Close(); err != nil {
+		t.Fatal(err)
+	}
+	// The serve of the core reads its server, so the server that will not close goes in a copy of the core.
+	stuck := &linkedCore{url: core.url, token: core.token, watch: core.watch, stop: core.stop, opened: core.opened, server: stubborn}
+
+	if err := stuck.Close(); !errors.Is(err, closeErr) {
+		t.Errorf("Close() = %v, want the error of closing the server", err)
+	}
 }
