@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** One row of a section of the Contributes tab: its text and the line under it, its id or target, its shortcut. */
+/** One row of a section of the Contributes tab: its text with the lines under it (a note, its id or target), and its shortcut. */
 import { KeyCap } from '@numen/ui'
 import type { ContributionRow } from './contributions'
 import { parseKeystroke } from './keystroke'
@@ -16,8 +16,8 @@ const props = defineProps<{
     <span class="plugin-contribution__label">
       <span class="plugin-contribution__text">{{ props.row.text }}</span>
       <span v-if="props.row.note" class="plugin-contribution__note">{{ props.row.note }}</span>
+      <code v-if="props.row.code" class="plugin-contribution__code">{{ props.row.code }}</code>
     </span>
-    <code v-if="props.row.code" class="plugin-contribution__code">{{ props.row.code }}</code>
     <KeyCap v-if="props.row.keys" :keys="parseKeystroke(props.row.keys, props.isApple)" />
   </li>
 </template>
@@ -56,7 +56,6 @@ const props = defineProps<{
 }
 
 .plugin-contribution__code {
-  min-inline-size: 0;
   color: var(--numen-hushed);
   font-family: var(--numen-font-mono);
   font-size: var(--numen-text-1);

@@ -197,7 +197,7 @@ describe('PluginDetail', () => {
     expect(wrapper.get('[role="tabpanel"]').text()).toBe('Takes notes.')
   })
 
-  it('lists each section on Contributes as a titled group with its count, rows and shortcuts', async () => {
+  it('lists each section on Contributes as a titled group with its rows and shortcuts', async () => {
     const wrapper = mountDetail({ isApple: true })
     await openTab(wrapper, 'Contributes')
 
@@ -205,8 +205,8 @@ describe('PluginDetail', () => {
     expect(
       panel.findAll('section').map((one) => [one.get('h3').text(), one.get('header').text()]),
     ).toStrictEqual([
-      ['Permissions', 'Permissions1'],
-      ['Commands', 'Commands1'],
+      ['Permissions', 'Permissions'],
+      ['Commands', 'Commands'],
     ])
     expect(panel.find('dt').exists()).toBe(false)
     expect(panel.text()).toContain('notes.create')
