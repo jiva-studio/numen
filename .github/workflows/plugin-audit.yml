@@ -52,8 +52,11 @@ jobs:
         with:
           packages: '@bufbuild/protobuf @lezer/common @lezer/highlight @lezer/markdown @lucide/vue typescript'
 
-      # The published files are public; an absent one is a plugin never audited.
+      # The published files are public; an absent one is a plugin never audited. The audit reads the
+      # plugins of the latest Numen release, so their ids are read at its tag as well as here.
       - name: Read the published audit histories
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           base=https://dl.numen.md/plugins
@@ -70,8 +73,14 @@ jobs:
             for manifest in plugins/*/manifest.json; do
               jq -r '.id // empty' "$manifest" 2>/dev/null || true
             done
+            tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)
+            if [ -n "$tag" ]; then
+              git ls-tree -r --name-only "refs/tags/$tag" -- plugins/ | grep -E '^plugins/[^/]+/manifest\.json$' | while read -r path; do
+                git show "refs/tags/$tag:$path" | jq -r '.id // empty' 2>/dev/null || true
+              done
+            fi
             jq -r '.external[].id' tools/plugin-registry/registry.json
-          } | while read -r id; do
+          } | sort -u | while read -r id; do
             if [[ "$id" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
               fetch_file "$base/catalog/$id/audit.json" "$RUNNER_TEMP/catalog/$id/audit.json"
             fi
