@@ -18,8 +18,10 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 	"unsafe"
 
@@ -1310,41 +1312,47 @@ func TestStopAnswersTheErrorOfPluginsThatWillNotStop(t *testing.T) {
 }
 
 func TestStopWaitsForASuspendInProgress(t *testing.T) {
-	core := NewCore()
-	startIn(t, core, t.TempDir())
-	entered := make(chan struct{})
-	stopped := make(chan struct{})
-	var isStoppedDuringSuspend bool
-	plugin := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
-		close(entered)
+	synctest.Test(t, func(t *testing.T) {
+		entered := make(chan struct{})
+		release := make(chan struct{})
+		plugin := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			close(entered)
+			<-release
+		})
+		var isStopped atomic.Bool
+		core := &Core{running: &runningCore{
+			lifecycles: []lifecycleCall{{handler: plugin, service: lifecycleService}},
+			server:     &http.Server{ReadHeaderTimeout: readHeaderTimeout},
+			stop:       func() { isStopped.Store(true) },
+			opened:     editor.NewInstallation(nil, editor.Lifecycle{Close: refusingCloser{}}, nil, nil),
+		}}
+
+		suspended := make(chan error, 1)
+		go func() { suspended <- core.Suspend() }()
+		<-entered
+		stopDone := make(chan error, 1)
+		go func() { stopDone <- core.Stop() }()
+		synctest.Wait()
 		select {
-		case <-stopped:
-			isStoppedDuringSuspend = true
-		case <-time.After(time.Second):
+		case err := <-stopDone:
+			t.Fatalf("Stop() = %v while a suspend was in progress, want Stop to wait", err)
+		default:
+		}
+		if isStopped.Load() {
+			t.Error("the core stopped while a suspend was in progress")
+		}
+
+		close(release)
+		if err := <-suspended; err != nil {
+			t.Fatalf("Suspend() = %v", err)
+		}
+		if err := <-stopDone; err != nil {
+			t.Fatalf("Stop() = %v", err)
+		}
+		if !isStopped.Load() {
+			t.Error("Stop returned without stopping the core")
 		}
 	})
-
-	core.mu.Lock()
-	core.running.lifecycles = []lifecycleCall{{handler: plugin, service: lifecycleService}}
-	cancel := core.running.stop
-	core.running.stop = func() {
-		close(stopped)
-		cancel()
-	}
-	core.mu.Unlock()
-
-	suspended := make(chan error, 1)
-	go func() { suspended <- core.Suspend() }()
-	<-entered
-	if err := core.Stop(); err != nil {
-		t.Fatalf("Stop() = %v", err)
-	}
-	if err := <-suspended; err != nil {
-		t.Fatalf("Suspend() = %v", err)
-	}
-	if isStoppedDuringSuspend {
-		t.Error("the core stopped while a suspend was in progress")
-	}
 }
 
 func TestTheSyncPluginKeepsItsFilesInTheFolderOfTheCore(t *testing.T) {
