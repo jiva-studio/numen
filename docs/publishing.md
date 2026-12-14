@@ -72,6 +72,7 @@ The three written with dashes between them are the stamp, `0.4.0-alpha.1-364-283
 | macOS `CFBundleShortVersionString` | The version                                                                            |
 | macOS `CFBundleVersion`            | The build number, which macOS uses to order two builds of one version                  |
 | Windows `VIProductVersion`         | `0.4.0.364` — four numbers, the last of them the build                                 |
+| The MSIX package                   | `0.4.0.0` — the first three numbers of the version and 0; the Store keeps the fourth   |
 | The deb and the rpm                | `0.4.0~alpha.1`, because both package managers sort a tilde version before the release |
 | The snap                           | The version as it is written                                                           |
 | The `PKGBUILD`                     | `0.4.0_alpha.1`, a pkgver without a dash                                               |
@@ -95,6 +96,8 @@ Variables:
 | `BUNNY_DOCS_PULL_ZONE_ID` | `6415145`               |
 | `BUNNY_DOCS_SERVED_FROM`  | `https://docs.numen.md` |
 
+Three more variables are the identity Partner Center gives the Microsoft Store package: `MSSTORE_IDENTITY_NAME` (Package/Identity/Name), `MSSTORE_PUBLISHER` (Package/Identity/Publisher, `CN=...`) and `MSSTORE_PUBLISHER_DISPLAY_NAME`. Until they are set the package carries the placeholder identity `Numen.Placeholder`, `CN=Numen Placeholder`.
+
 Secrets: `BUNNY_STORAGE_KEY`, `BUNNY_SITE_STORAGE_KEY` and `BUNNY_DOCS_STORAGE_KEY` are the three stores' own passwords; `BUNNY_API_KEY` is the account key, which purging requires. They are stored in 1Password next to the account key they came from.
 
 Each workflow checks every one of these before it does anything, so a missing one is reported by name before downstream operations fail.
@@ -112,6 +115,8 @@ Each workflow checks every one of these before it does anything, so a missing on
 **Going back.** The 30 newest nightlies stay on GitHub, so any of them can be downloaded by its stamp. `nightly/latest.json` holds the newest build only, and is not repointed by hand. To make an older nightly the current one, run `release.yml` by hand with the channel `nightly` and `sha` set to that commit; it builds and publishes that commit as a new nightly, and the next scheduled run builds `main` again.
 
 The flatpak and the snap are made from what the Linux job built, each in a job of its own, and the Linux checkbox selects all three. The Linux job also builds the two windows for arm64 on an arm64 runner; that build goes into the arm64 snap only. Both snaps go to the Snap Store as `numen-md`, a stable release to its stable channel and a nightly to edge. The flatpak is installed from its own bundle before the run continues, and its version is queried, which shows that the GNOME runtime contains the browser the window is linked against.
+
+The Windows job also stages a Microsoft Store package: both programs, the plugins, the logos in `apps/desktop/build/windows/msix/Assets` and an `AppxManifest.xml` with two full-trust applications, Numen and Numen Flashcards. The `store` job packs it on a Windows runner with MakePri and MakeAppx from the pinned `Microsoft.Windows.SDK.BuildTools` package and keeps `numen-windows.msix` as the workflow artifact `msstore-windows-amd64`. It is not a release file: the package is unsigned, and the Store signs what it hands out.
 
 The changes made since the last stable release are computed before anything is uploaded, and are the body of the GitHub release; `latest.json` contains the address of the release page.
 
@@ -132,3 +137,19 @@ Two settings on every pull zone, and they are different settings.
 ## The names on the web
 
 `numen.md`, `www.numen.md`, `docs.numen.md` and `dl.numen.md` respond, each with its own certificate, and each is the value of its `SERVED_FROM` variable. A name is put on the web in three steps: add the hostname to the pull zone, point a CNAME at the zone's `b-cdn.net` address, and request the free certificate — which fails until the CNAME resolves.
+
+## The Microsoft Store
+
+The Store is how the Windows build reaches people signed: the Store signs the package with its own certificate, so SmartScreen does not warn and no code signing certificate of our own is needed.
+
+A packaged Numen keeps what it writes under `%APPDATA%` and `%LOCALAPPDATA%` in a folder of the package, and Windows deletes that folder when the app is uninstalled; a vault stays where it is. Files that an earlier install from `numen-windows-setup.exe` left in `%APPDATA%\numen` are read and changed in place.
+
+What the owner does once, by hand:
+
+1. Open an individual developer account in Partner Center (<https://partner.microsoft.com/dashboard>, Apps and games).
+2. Reserve the name "Numen" under Apps and games, New product, MSIX or PWA app.
+3. Copy Package/Identity/Name, Package/Identity/Publisher and Package/Properties/PublisherDisplayName from Product management, Product identity into the repository variables `MSSTORE_IDENTITY_NAME`, `MSSTORE_PUBLISHER` and `MSSTORE_PUBLISHER_DISPLAY_NAME`.
+4. Run `release.yml` for the stable channel and download the artifact `msstore-windows-amd64` from the run.
+5. Create the first submission: upload `numen-windows.msix` under Packages, fill in the listing, the age rating and the pricing (free). In the certification notes, explain `runFullTrust` (the app is a desktop program that starts its plugins as processes), the models and runtimes the plugins download on first use, and the AI features (policy 11.16).
+
+Later submissions can be sent by a workflow through the Microsoft Store submission API, with the `msstore` CLI (`msstore publish`). It needs a Microsoft Entra application added to the Partner Center account as a Manager, and four secrets: `MSSTORE_TENANT_ID`, `MSSTORE_SELLER_ID`, `MSSTORE_CLIENT_ID` and `MSSTORE_CLIENT_SECRET`, plus the product's Store ID as a variable.

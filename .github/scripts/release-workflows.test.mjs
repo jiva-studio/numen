@@ -339,3 +339,95 @@ test('the Windows build accepts a window program and refuses a console program',
   assert.notEqual(consoleProgram.status, 0, 'the check accepted a console program')
   assert.match(consoleProgram.stderr, /subsystem 3/u)
 })
+
+const STORE_IDENTITY = {
+  "vars.MSSTORE_IDENTITY_NAME || 'Numen.Placeholder'": 'JivaStudio.Numen',
+  "vars.MSSTORE_PUBLISHER || 'CN=Numen Placeholder'": 'CN=6F0B2A41-90C3-4E5D-8A7B-1C2D3E4F5A6B',
+  "vars.MSSTORE_PUBLISHER_DISPLAY_NAME || 'Numen Placeholder'": 'Jiva & Studio',
+}
+
+function stageStorePackage(runnerTemp, version) {
+  writeFileSync(join(runnerTemp, 'numen.exe'), 'an invented numen.exe')
+  writeFileSync(join(runnerTemp, 'numen-flashcards.exe'), 'an invented numen-flashcards.exe')
+  mkdirSync(join(runnerTemp, 'plugins', 'md.numen.notes'), { recursive: true })
+  writeFileSync(join(runnerTemp, 'plugins', 'md.numen.notes', 'manifest.json'), '{}')
+  const context = { ...STORE_IDENTITY, 'needs.naming.outputs.version': version }
+  const step = getStep(readWorkflow('release'), 'windows', 'Stage the Microsoft Store package')
+  return spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', step.run], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    env: {
+      PATH: process.env.PATH,
+      HOME: runnerTemp,
+      RUNNER_TEMP: runnerTemp,
+      ...resolveEnv(step.env, context),
+    },
+  })
+}
+
+function readApplications(manifest) {
+  return [...manifest.matchAll(/<Application (.*?)>/gu)].map(([, attributes]) =>
+    Object.fromEntries([...attributes.matchAll(/(\w+)="([^"]*)"/gu)].map(([, name, value]) => [name, value])),
+  )
+}
+
+for (const [channel, packageVersion] of [
+  ['stable', '2026.12.0.0'],
+  ['nightly', '2026.12.1.0'],
+]) {
+  const name = 'the Store package of a ' + channel + ' release holds both windows as full-trust applications'
+  test(name, (context) => {
+    const runnerTemp = createRunnerTemp(context)
+    const staged = stageStorePackage(runnerTemp, RELEASE_RUNS[channel].version)
+    assert.equal(staged.status, 0, staged.stdout + staged.stderr)
+    const layout = join(runnerTemp, 'msix')
+    const manifest = readFileSync(join(layout, 'AppxManifest.xml'), 'utf8')
+
+    assert.ok(manifest.startsWith('<?xml'), 'the manifest does not start with the XML declaration')
+    assert.match(
+      manifest,
+      /<Identity Name="JivaStudio\.Numen" Publisher="CN=6F0B2A41-90C3-4E5D-8A7B-1C2D3E4F5A6B" Version="([^"]+)"/u,
+    )
+    assert.equal(/ Version="([^"]+)"/u.exec(manifest)?.[1], packageVersion)
+    assert.match(manifest, /<PublisherDisplayName>Jiva &amp; Studio<\/PublisherDisplayName>/u)
+    assert.match(manifest, /<rescap:Capability Name="runFullTrust" \/>/u)
+    const applications = readApplications(manifest)
+    assert.deepEqual(
+      applications.map(({ Id, Executable, EntryPoint }) => [Id, Executable, EntryPoint]),
+      [
+        ['Numen', 'numen.exe', 'Windows.FullTrustApplication'],
+        ['Flashcards', 'numen-flashcards.exe', 'Windows.FullTrustApplication'],
+      ],
+    )
+    for (const { Executable } of applications) assert.ok(statSync(join(layout, Executable)).isFile())
+    assert.ok(statSync(join(layout, 'plugins', 'md.numen.notes', 'manifest.json')).isFile())
+
+    const logos = [...manifest.matchAll(/Logo(?:>|=")(Assets\\[^<"]+)\.png/gu)].map(([, logo]) => logo)
+    assert.equal(logos.length, 5)
+    for (const logo of logos) {
+      const drawing = join(layout, ...logo.split('\\')) + '.scale-100.png'
+      assert.ok(statSync(drawing, { throwIfNoEntry: false })?.isFile(), logo + ' has no drawing at scale 100')
+    }
+  })
+}
+
+test('the Store package refuses a version Windows cannot take', (context) => {
+  for (const version of ['2026.12.70000', '2026.12.1.4', 'nightly']) {
+    const staged = stageStorePackage(createRunnerTemp(context), version)
+    assert.notEqual(staged.status, 0, 'the step took version ' + version)
+  }
+})
+
+// Guards the rule that an unsigned package is a workflow artifact and never a release file.
+test('the Store package is not staged as a release file', () => {
+  const { jobs } = readWorkflow('release')
+  const pattern = jobs.stage.steps.find((step) => step.uses?.startsWith('actions/download-artifact'))?.with?.pattern
+  assert.ok(pattern, 'the stage job downloads no artifacts by pattern')
+  const matches = new RegExp('^' + pattern.replaceAll('*', '.*') + '$', 'u')
+  const uploads = [...jobs.windows.steps, ...jobs.store.steps].filter((step) =>
+    step.uses?.startsWith('actions/upload-artifact'),
+  )
+  const storeArtifacts = uploads.map((step) => step.with.name).filter((name) => !name.startsWith('numen-windows-amd64'))
+  assert.deepEqual(storeArtifacts, ['msix-layout', 'msstore-windows-amd64'])
+  for (const name of storeArtifacts) assert.doesNotMatch(name, matches, name + ' would be staged as a release file')
+})
