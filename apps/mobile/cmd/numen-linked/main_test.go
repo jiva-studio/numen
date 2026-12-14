@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
@@ -162,6 +163,10 @@ func TestStartCoreReturnsErrorOnInvalidFilesystemPaths(t *testing.T) {
 			}
 			t.Fatal("startCore succeeded when vault path is a file, want error")
 		}
+		var failed *fs.PathError
+		if !errors.As(err, &failed) || failed.Op != "mkdir" || failed.Path != filepath.Join(dir, "vault") {
+			t.Errorf("startCore() = %v, want the error of making the vault folder", err)
+		}
 		if core != nil {
 			t.Errorf("core = %v, want nil on error", core)
 		}
@@ -220,7 +225,7 @@ func TestStartCoreReportsAThemesFolderItCannotMakeOnItsErrorStream(t *testing.T)
 	if err := core.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(errOut.String(), "numen-linked: themes:") {
+	if !strings.Contains(errOut.String(), "numen-linked: mkdir "+filepath.Join(dir, "themes")) {
 		t.Errorf("error stream = %q, want the themes folder reported by numen-linked", errOut.String())
 	}
 }
