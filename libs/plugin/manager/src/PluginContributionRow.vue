@@ -75,7 +75,7 @@ const props = defineProps<{
 .plugin-contribution__code {
   color: var(--numen-hushed);
   font-family: var(--numen-font-mono);
-  font-size: var(--numen-text-1);
+  font-size: var(--numen-text-2);
   overflow-wrap: anywhere;
 }
 </style>
