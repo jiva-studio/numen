@@ -70,13 +70,23 @@ function onExpand(): void {
   margin: 0;
   padding-block: var(--settings-row-pad);
   padding-inline: 0;
-  list-style: '•\00a0\00a0' outside;
+  list-style: none;
   color: var(--numen-ink);
   overflow-wrap: anywhere;
 }
 
-.plugin-release__changes > li::marker {
-  color: var(--numen-hushed);
+.plugin-release__changes > li {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+}
+
+.plugin-release__changes > li::before {
+  content: '';
+  inline-size: 0.3125rem;
+  block-size: 0.3125rem;
+  margin-block-start: 0.55em;
+  border-radius: 50%;
+  background: var(--numen-hushed);
 }
 
 .plugin-release__notes {
