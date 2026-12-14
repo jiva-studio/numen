@@ -230,7 +230,8 @@ jobs:
       artifact_name: release-plugin-archives
 
   # The window links against WebKitGTK through cgo, so each architecture is
-  # built on a machine of its own. The arm64 build goes into the snap only.
+  # built on a machine of its own. The arm64 build goes into the snap and the
+  # AppImage only.
   linux:
     name: Linux ${{ matrix.arch }}
     needs: [naming, plugins]
@@ -670,6 +671,125 @@ jobs:
         with:
           name: numen-linux-${{ matrix.arch }}-snap
           path: ${{ runner.temp }}/numen_*_linux_${{ matrix.arch }}.snap
+          if-no-files-found: error
+
+  # One file that runs on most distributions without installing anything.
+  # WebKit and GTK are carried inside, and Wails rewrites the paths of WebKit's
+  # helper processes into the image. The second window and the plugins stand
+  # next to the first, as in the archive.
+  appimage:
+    name: AppImage ${{ matrix.arch }}
+    needs: [naming, linux]
+    if: needs.naming.outputs.linux == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            built: numen-linux-amd64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            built: linux-arm64
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/desktop/go.mod
+          cache-dependency-path: apps/desktop/go.sum
+
+      # The image carries the WebKit and GTK of this machine.
+      - uses: ./.github/actions/setup-webkit
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.built }}
+          path: ${{ runner.temp }}/built
+
+      # The generator is the Wails the window is built with.
+      - name: Install AppImage tools
+        run: |
+          set -euo pipefail
+          .github/scripts/apt-retry.sh --update sudo apt-get install -y --no-install-recommends squashfs-tools file
+          wails=$(go -C apps/desktop list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)
+          go install "github.com/wailsapp/wails/v3/cmd/wails3@$wails"
+
+      # Wails packs one executable. The image it makes is opened, the second
+      # window and the plugins are put beside the first, and the files are
+      # packed again behind the same runtime with the same compression.
+      - name: Build AppImage
+        env:
+          VERSION: ${{ needs.naming.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/appimage"
+          tree="$work/tree"
+          mkdir -p "$tree" "$work/out"
+
+          tar xzf "$RUNNER_TEMP"/built/numen_*_linux_"$ARCH".tar.gz \
+            -C "$tree" numen numen-flashcards plugins
+          cp apps/desktop/build/linux/icons/256.png "$work/numen.png"
+
+          "$(go env GOPATH)/bin/wails3" generate appimage -binary "$tree/numen" \
+            -icon "$work/numen.png" -desktopfile apps/desktop/build/linux/numen.desktop \
+            -outputdir "$work/out" -builddir "$work/build"
+
+          made=$(find "$work/out" -maxdepth 1 -name '*.AppImage' -print -quit)
+          if [ -z "$made" ]; then
+            echo "::error::wails made no AppImage"
+            exit 1
+          fi
+
+          cd "$work"
+          offset=$("$made" --appimage-offset)
+          compression=$(unsquashfs -s -o "$offset" "$made" | sed -n 's/^Compression //p')
+          "$made" --appimage-extract > /dev/null
+          install -Dm755 "$tree/numen-flashcards" squashfs-root/usr/bin/numen-flashcards
+          cp -r "$tree/plugins" squashfs-root/usr/bin/plugins
+
+          head -c "$offset" "$made" > runtime
+          mksquashfs squashfs-root files.squashfs -root-owned -noappend -quiet -comp "$compression"
+          image="$RUNNER_TEMP/numen_${VERSION}_linux_${ARCH}.AppImage"
+          cat runtime files.squashfs > "$image"
+          chmod 755 "$image"
+          ls -la "$image"
+
+      # A library the image lacks stops the binary here, where it is asked for
+      # its version and nothing draws.
+      - name: Verify AppImage
+        env:
+          VERSION: ${{ needs.naming.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          image="$RUNNER_TEMP/numen_${VERSION}_linux_${ARCH}.AppImage"
+          offset=$("$image" --appimage-offset)
+          listed=$(unsquashfs -l -o "$offset" "$image")
+          for want in usr/bin/numen usr/bin/numen-flashcards usr/bin/plugins/ WebKitNetworkProcess; do
+            grep -q -- "$want" <<< "$listed" ||
+              { echo "::error::the AppImage holds no $want"; exit 1; }
+          done
+
+          said=$(APPIMAGE_EXTRACT_AND_RUN=1 "$image" --version)
+          echo "$said"
+          case "$said" in
+            *"$VERSION"*) ;;
+            *) echo "::error::the AppImage calls itself $said"; exit 1 ;;
+          esac
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: numen-linux-${{ matrix.arch }}-appimage
+          path: ${{ runner.temp }}/numen_*_linux_${{ matrix.arch }}.AppImage
           if-no-files-found: error
 
   # Windows reaches the system's browser through a component written in Go, so
@@ -1159,9 +1279,10 @@ jobs:
       && (needs.linux.result == 'success' || needs.linux.result == 'skipped')
       && (needs.flatpak.result == 'success' || needs.flatpak.result == 'skipped')
       && (needs.snap.result == 'success' || needs.snap.result == 'skipped')
+      && (needs.appimage.result == 'success' || needs.appimage.result == 'skipped')
       && (needs.windows.result == 'success' || needs.windows.result == 'skipped')
       && (needs.macos.result == 'success' || needs.macos.result == 'skipped') }}
-    needs: [naming, notes, linux, flatpak, snap, windows, macos]
+    needs: [naming, notes, linux, flatpak, snap, appimage, windows, macos]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -1197,6 +1318,8 @@ jobs:
             "*.flatpak|numen-linux-amd64.flatpak|linux|amd64|flatpak"
             "numen_*_linux_amd64.snap|numen-linux-amd64.snap|linux|amd64|snap"
             "numen_*_linux_arm64.snap|numen-linux-arm64.snap|linux|arm64|snap"
+            "numen_*_linux_amd64.AppImage|numen-linux-amd64.AppImage|linux|amd64|appimage"
+            "numen_*_linux_arm64.AppImage|numen-linux-arm64.AppImage|linux|arm64|appimage"
           )
 
           for row in "${builds[@]}"; do

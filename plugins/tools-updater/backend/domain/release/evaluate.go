@@ -18,11 +18,14 @@ const DownloadPage = "https://numen.md/#get"
 // releaseTagPrefix is the address of the page a release is published on, before the version.
 const releaseTagPrefix = "https://github.com/jiva-studio/numen/releases/tag/v"
 
-// Current is the build that is running.
+// Current is the build that is running. Arch is the architecture it was built for, as a manifest names
+// it, and IsAppImage is a build that runs from an AppImage.
 type Current struct {
-	Version  string
-	Build    Build
-	Platform string
+	Version    string
+	Build      Build
+	Platform   string
+	Arch       string
+	IsAppImage bool
 }
 
 // Update describes a build newer than the running one.
@@ -52,14 +55,19 @@ func IsNewer(current Current, latest Manifest) bool {
 }
 
 // Evaluate returns the update the manifest offers the running build, and false where the running
-// build is current.
+// build is current. A build that runs from an AppImage is offered the AppImage of its architecture.
 func Evaluate(latest Manifest, current Current) (Update, bool) {
 	if !IsNewer(current, latest) {
 		return Update{}, false
 	}
 	file := FindPlatformFile(latest.Files, current.Platform)
 	download := DownloadPage
-	if current.Platform != PlatformLinux && file != nil {
+	image := FindAppImage(latest.Files, current.Arch)
+	switch {
+	case current.IsAppImage && image != nil:
+		file = image
+		download = image.URL
+	case current.Platform != PlatformLinux && file != nil:
 		download = file.URL
 	}
 	return Update{
@@ -91,6 +99,13 @@ func FindPlatformFile(files []File, platform string) *File {
 			func(f File) bool { return f.Platform == PlatformLinux },
 		)
 	}
+}
+
+// FindAppImage picks the AppImage of the release for the architecture, or nil where there is none.
+func FindAppImage(files []File, arch string) *File {
+	return findFile(files, func(f File) bool {
+		return f.Platform == PlatformLinux && f.Kind == "appimage" && f.Arch == arch
+	})
 }
 
 func isMacFile(f File) bool { return f.Platform == PlatformDarwin || f.Platform == "macos" }

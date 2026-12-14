@@ -89,7 +89,8 @@ func isPathWithin(base, child string) bool {
 
 // IsWhitelistedEnv reports whether a variable of the host environment is
 // passed to a plugin process: the system's own variables, the proxy the machine
-// uses for network access, and, in a numen_debug build, the variables the tests set for the hooks of a plugin.
+// uses for network access, the path of the AppImage the application runs from,
+// and, in a numen_debug build, the variables the tests set for the hooks of a plugin.
 func IsWhitelistedEnv(key string) bool {
 	upper := strings.ToUpper(strings.TrimSpace(key))
 	if upper == "" || isSecretEnv(upper) {
@@ -98,7 +99,7 @@ func IsWhitelistedEnv(key string) bool {
 	switch upper {
 	case "PATH", "TMPDIR", "TMP", "TEMP", "HOME", "USER",
 		"SYSTEMROOT", "SYSTEMDRIVE", "APPDATA", "LOCALAPPDATA",
-		"LANG", "SSL_CERT_FILE", "SSL_CERT_DIR", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY":
+		"LANG", "SSL_CERT_FILE", "SSL_CERT_DIR", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "APPIMAGE":
 		return true
 	}
 	return strings.HasPrefix(upper, "LC_") || isTestEnv(upper)
