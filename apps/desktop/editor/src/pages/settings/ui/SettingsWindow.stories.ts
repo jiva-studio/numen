@@ -608,7 +608,7 @@ export const SettingsVersionHistoryOfAPlugin: Story = {
     const panel = canvas.getByRole('tabpanel')
 
     await expect(await within(panel).findByText(`${AUDITED_VERSION} · Installed`)).toBeVisible()
-    await expect(within(panel).getByText('Passed · 1 finding')).toBeVisible()
+    await expect(within(panel).getByText('Warning · 4 findings')).toBeVisible()
     await expect(within(panel).getAllByText('Code audit')).toHaveLength(1)
     await userEvent.click(within(panel).getByRole('button', { name: '2 more changes' }))
     await expect(within(panel).getByText(/send the other files when one file/)).toBeVisible()
