@@ -47,6 +47,8 @@ const PLUGIN_STATES: Readonly<Record<PluginState, string>> = {
 
 const CONTRIBUTION_KINDS: Readonly<Record<ContributionSectionKind, string>> = {
   settings: 'Settings',
+  downloads: 'Downloads',
+  artifacts: 'Release artifacts',
   commands: 'Commands',
   keybindings: 'Keybindings',
   tabKinds: 'Tab kinds',
@@ -196,6 +198,7 @@ export const PLUGIN_WORDS = {
   pluginSections: 'Sections',
   contributionKinds: CONTRIBUTION_KINDS,
   noContributions: 'Contributes nothing.',
+  sizeUnknown: 'size unknown',
   /** The Code audit tab: the automated code audit the public registry publishes of a plugin. */
   auditStatus: AUDIT_STATUSES,
   auditSeverity: AUDIT_SEVERITIES,
