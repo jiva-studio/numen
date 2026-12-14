@@ -59,7 +59,7 @@ func TestCheck(t *testing.T) {
 			"\t\tsynctest.Wait()\n\t})\n\ttime.Sleep(time.Second)"), []int{14}},
 		{"a bubble under another name", goTest("\t\"testing\"\n\tbubble \"testing/synctest\"\n\t\"time\"", "\tbubble.Run(func() { time.Sleep(time.Hour) })"), []int{}},
 		{"a test function made outside the bubble", goTest(bubbleImports, "\tsynctest.Test(t, func() func(*testing.T) {\n"+
-			"\t\ttime.Sleep(time.Second)\n\t\treturn nil\n\t}())"), []int{10}},
+			"\t\ttime.Sleep(time.Second)\n\t\treturn nil\n\t}())"), []int{11}},
 		{"a function value given to a bubble", goTest(bubbleImports, "\twait := func(t *testing.T) { time.Sleep(time.Hour) }\n\tsynctest.Test(t, wait)"), []int{10}},
 		{"synctest of another package", goTest("\t\"testing\"\n\t\"time\"\n\t\"example.com/shop/testsupport/synctest\"",
 			"\tsynctest.Test(t, func(t *testing.T) {\n\t\ttime.Sleep(time.Hour)\n\t})"), []int{11}},
