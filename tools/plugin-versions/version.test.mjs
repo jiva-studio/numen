@@ -82,11 +82,31 @@ test('changes are numbered within their month, from 1 in a new month', () => {
 
 test('the version counts the commits that changed the plugin in the month of the last one', () =>
   withRepository((root) => {
-    commit(root, { 'plugins/notes/backend/main.go': 'package main\n// one\n' }, 'fix: one', '2026-12-02T10:00:00Z')
+    commit(
+      root,
+      { 'plugins/notes/backend/main.go': 'package main\n// one\n' },
+      'fix: one',
+      '2026-12-02T10:00:00Z',
+    )
     commit(root, { 'plugins/notes/README.md': '# Notes\n' }, 'docs: readme', '2026-12-03T10:00:00Z')
-    commit(root, { 'plugins/notes/backend/main_test.go': 'package main\n' }, 'test: one', '2026-12-04T10:00:00Z')
-    commit(root, { 'plugins/todos/manifest.json': MANIFEST('md.numen.todo') }, 'fix: todos', '2026-12-05T10:00:00Z')
-    commit(root, { 'plugins/notes/backend/main.go': 'package main\n// two\n' }, 'feat: two', '2026-12-06T10:00:00Z')
+    commit(
+      root,
+      { 'plugins/notes/backend/main_test.go': 'package main\n' },
+      'test: one',
+      '2026-12-04T10:00:00Z',
+    )
+    commit(
+      root,
+      { 'plugins/todos/manifest.json': MANIFEST('md.numen.todo') },
+      'fix: todos',
+      '2026-12-05T10:00:00Z',
+    )
+    commit(
+      root,
+      { 'plugins/notes/backend/main.go': 'package main\n// two\n' },
+      'feat: two',
+      '2026-12-06T10:00:00Z',
+    )
 
     assert.equal(readPluginVersion(root, 'notes'), '2026.12.2')
     assert.equal(readPluginVersion(root, 'todos'), '2026.12.1')
@@ -104,8 +124,18 @@ test('the version counts the commits that changed the plugin in the month of the
 test('a merge counts once, as its diff against the first parent', () =>
   withRepository((root) => {
     git(root, ['checkout', '-q', '-b', 'side'])
-    commit(root, { 'plugins/notes/backend/a.go': 'package main\n' }, 'feat: a', '2026-12-02T10:00:00Z')
-    commit(root, { 'plugins/notes/backend/b.go': 'package main\n' }, 'feat: b', '2026-12-03T10:00:00Z')
+    commit(
+      root,
+      { 'plugins/notes/backend/a.go': 'package main\n' },
+      'feat: a',
+      '2026-12-02T10:00:00Z',
+    )
+    commit(
+      root,
+      { 'plugins/notes/backend/b.go': 'package main\n' },
+      'feat: b',
+      '2026-12-03T10:00:00Z',
+    )
     git(root, ['checkout', '-q', 'main'])
     git(root, ['merge', '-q', '--no-ff', '-m', 'Merge side', 'side'], '2026-12-04T10:00:00Z')
 
@@ -120,7 +150,12 @@ test('a merge counts once, as its diff against the first parent', () =>
 
 test('a shallow clone is refused', () =>
   withRepository((root) => {
-    commit(root, { 'plugins/notes/backend/main.go': 'package main\n// one\n' }, 'fix: one', '2026-12-02T10:00:00Z')
+    commit(
+      root,
+      { 'plugins/notes/backend/main.go': 'package main\n// one\n' },
+      'fix: one',
+      '2026-12-02T10:00:00Z',
+    )
     const shallow = mkdtempSync(join(tmpdir(), 'plugin-versions-shallow-'))
     try {
       execFileSync('git', ['clone', '-q', '--depth', '1', `file://${root}`, shallow])
@@ -132,22 +167,37 @@ test('a shallow clone is refused', () =>
 
 test('a build stamps the manifests and the index it ships', () =>
   withRepository((root) => {
-    commit(root, { 'plugins/notes/backend/main.go': 'package main\n// one\n' }, 'fix: one', '2026-12-02T10:00:00Z')
+    commit(
+      root,
+      { 'plugins/notes/backend/main.go': 'package main\n// one\n' },
+      'fix: one',
+      '2026-12-02T10:00:00Z',
+    )
     const shipped = mkdtempSync(join(tmpdir(), 'plugin-versions-shipped-'))
     try {
       writeFile(shipped, 'notes/manifest.json', MANIFEST('md.numen.notes'))
       writeFile(
         shipped,
         'plugins-index.json',
-        JSON.stringify({ plugins: [{ id: 'md.numen.notes', version: '0.0.0' }, { id: 'md.numen.todos', version: '0.0.0' }] }),
+        JSON.stringify({
+          plugins: [
+            { id: 'md.numen.notes', version: '0.0.0' },
+            { id: 'md.numen.todos', version: '0.0.0' },
+          ],
+        }),
       )
 
       const stamped = stampPlugins(shipped, readVersionsById(root))
 
       assert.deepEqual(stamped, [{ name: 'notes', version: '2026.12.1' }])
-      assert.equal(JSON.parse(readFileSync(join(shipped, 'notes/manifest.json'), 'utf8')).version, '2026.12.1')
+      assert.equal(
+        JSON.parse(readFileSync(join(shipped, 'notes/manifest.json'), 'utf8')).version,
+        '2026.12.1',
+      )
       assert.deepEqual(
-        JSON.parse(readFileSync(join(shipped, 'plugins-index.json'), 'utf8')).plugins.map((one) => one.version),
+        JSON.parse(readFileSync(join(shipped, 'plugins-index.json'), 'utf8')).plugins.map(
+          (one) => one.version,
+        ),
         ['2026.12.1', '2026.11.1'],
       )
     } finally {
@@ -160,7 +210,10 @@ test('a shipped plugin the repository does not have is refused', () =>
     const shipped = mkdtempSync(join(tmpdir(), 'plugin-versions-shipped-'))
     try {
       writeFile(shipped, 'other/manifest.json', MANIFEST('md.numen.other'))
-      assert.throws(() => stampPlugins(shipped, readVersionsById(root)), /other under .* is no plugin/)
+      assert.throws(
+        () => stampPlugins(shipped, readVersionsById(root)),
+        /other under .* is no plugin/,
+      )
     } finally {
       rmSync(shipped, { recursive: true, force: true })
     }

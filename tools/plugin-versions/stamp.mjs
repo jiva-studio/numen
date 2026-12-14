@@ -62,7 +62,8 @@ export const stampPlugins = (dir, versionsById) => {
   const byFolder = new Map([...versionsById.values()].map((one) => [one.folder, one.version]))
   const stamped = listPluginFolders(dir).map((name) => {
     const version = byFolder.get(name)
-    if (version === undefined) throw new Error(`${name} under ${dir} is no plugin of the repository`)
+    if (version === undefined)
+      throw new Error(`${name} under ${dir} is no plugin of the repository`)
     const file = join(dir, name, MANIFEST_FILE)
     writeJson(file, { ...readJson(file), version })
     return { name, version }
@@ -72,7 +73,8 @@ export const stampPlugins = (dir, versionsById) => {
     const index = readJson(indexFile)
     for (const plugin of index.plugins) {
       const known = versionsById.get(plugin.id)
-      if (known === undefined) throw new Error(`${plugin.id} in ${indexFile} is no plugin of the repository`)
+      if (known === undefined)
+        throw new Error(`${plugin.id} in ${indexFile} is no plugin of the repository`)
       plugin.version = known.version
     }
     writeJson(indexFile, index)
