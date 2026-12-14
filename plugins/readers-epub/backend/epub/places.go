@@ -75,11 +75,11 @@ func (p Places) GetCFI(offset int) (cfi.CFI, bool) {
 // only the documents it needs.
 func (b *Book) GetCFI(offset int) (cfi.CFI, bool) {
 	from := findPrecedingIndex(len(b.Documents), offset, func(i int) int { return b.Documents[i].Offset })
-	// gomutants:disable-next-line INTEGER_DECREMENT,LOOP_CONDITION,CONDITIONALS_BOUNDARY,CONDITIONALS_NEGATION,STATEMENT_REMOVE,INCREMENT_DECREMENT reason="single-document fast path falls back to full ReadPlaces().GetCFI(offset)"
+	// gomutants:disable-next-line INTEGER_DECREMENT,LOOP_CONDITION,CONDITIONALS_NEGATION reason="single-document fast path falls back to full ReadPlaces().GetCFI(offset)"
 	for i := max(from, 0); i < len(b.Documents); i++ {
 		// gomutants:disable-next-line INTEGER_DECREMENT reason="single-document fast path falls back to full ReadPlaces().GetCFI(offset)"
 		places := b.readPlaces(b.Documents[i : i+1])
-		// gomutants:disable-next-line EXPRESSION_REMOVE,CONDITIONALS_BOUNDARY,CONDITIONALS_NEGATION,INTEGER_DECREMENT,INTEGER_INCREMENT,INVERT_LOGICAL,BRANCH_IF reason="single-document fast path falls back to full ReadPlaces().GetCFI(offset)"
+		// gomutants:disable-next-line EXPRESSION_REMOVE,CONDITIONALS_BOUNDARY,CONDITIONALS_NEGATION,INTEGER_INCREMENT,BRANCH_IF reason="single-document fast path falls back to full ReadPlaces().GetCFI(offset)"
 		if len(places.runs) > 0 && places.runs[len(places.runs)-1].end() > offset {
 			return places.GetCFI(offset)
 		}

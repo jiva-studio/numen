@@ -174,7 +174,7 @@ func newSpeechPass(sound []float32, newTensor tensorMaker) (*speechPass, error) 
 }
 
 func (p *speechPass) destroy() {
-	// gomutants:disable-next-line RANGE_BREAK,BRANCH_IF,STATEMENT_REMOVE reason="Destroy on uninitialized test tensors has no side effect"
+	// gomutants:disable-next-line RANGE_BREAK reason="Destroy on uninitialized test tensors has no side effect"
 	for _, tensor := range []*ort.Value{p.input, p.memory, p.sampling} {
 		// gomutants:disable-next-line BRANCH_IF reason="Destroy on uninitialized test tensors has no side effect"
 		if tensor != nil {

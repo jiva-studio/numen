@@ -35,7 +35,6 @@ func askCodexModels(ctx context.Context, command []string) (models []agentmodel.
 	running, stop := context.WithCancel(ctx)
 	defer stop()
 	cmd := exec.CommandContext(running, name, slices.Concat(args, []string{"app-server"})...)
-	// gomutants:disable-next-line STATEMENT_REMOVE reason="Supervise sets OS process-group attributes for child cleanup."
 	Supervise(running, cmd)
 	in, err := cmd.StdinPipe()
 	// gomutants:disable-next-line BRANCH_IF reason="cmd.StdinPipe cannot fail on an unstarted exec.Cmd"
@@ -51,10 +50,8 @@ func askCodexModels(ctx context.Context, command []string) (models []agentmodel.
 		return nil, err
 	}
 	defer func() {
-		// gomutants:disable-next-line STATEMENT_REMOVE reason="Closing child pipes in defer is best-effort cleanup after reading models."
 		closeErr := errors.Join(in.Close(), out.Close())
 		waitErr := WaitForExit(cmd, stop)
-		// gomutants:disable-next-line BRANCH_IF reason="WaitForExit after Start returns only OS wait errors that are covered by isStopped."
 		if isStopped(waitErr) {
 			waitErr = nil
 		}
@@ -65,7 +62,7 @@ func askCodexModels(ctx context.Context, command []string) (models []agentmodel.
 }
 func listCodexModels(in io.Writer, out io.Reader) ([]agentmodel.Model, error) {
 	lines := bufio.NewScanner(out)
-	// gomutants:disable-next-line INTEGER_INCREMENT,INTEGER_DECREMENT,BITWISE_SHIFT,ARITHMETIC_BASE reason="Scanner maximum token size is a capacity bound."
+	// gomutants:disable-next-line INTEGER_INCREMENT,INTEGER_DECREMENT reason="Scanner maximum token size is a capacity bound."
 	lines.Buffer(nil, 4<<20)
 	hello := map[string]any{"id": 1, codexMethodKey: "initialize", codexParamsKey: map[string]any{
 		"clientInfo": map[string]any{"name": "numen", "title": "Numen", "version": "1.0.0"},
