@@ -32,6 +32,7 @@ export default defineConfig({
   use: {
     ...base.use,
     ...(isVideoOn && { video: 'on', trace: 'retain-on-failure' }),
+    // A trace of a live run would hold its real keys: the snapshot of a page keeps the value of the key field, and the network log keeps the request that saves it.
     ...(isLive && { trace: 'off' }),
   },
   reporter: [
