@@ -117,3 +117,34 @@ func TestStartWithoutIDCannotBeCanceled(t *testing.T) {
 		t.Fatal("a search without an id was canceled")
 	}
 }
+
+func TestCancelJustInsideEarlyCancelLifeStartsTheSearchCanceled(t *testing.T) {
+	clock := testsupport.NewClock()
+	searches := searchcancel.NewSearches(clock)
+
+	searches.Cancel("query-11")
+	clock.Advance(earlyCancelLife - time.Millisecond)
+	ctx, done := searches.Start(t.Context(), "query-11")
+	defer done()
+
+	if !isCanceled(ctx) {
+		t.Fatal("a cancel within the early cancel life did not start the search canceled")
+	}
+}
+
+func TestCancelUpToTheLimitKeepsEveryEarlyCancel(t *testing.T) {
+	clock := testsupport.NewClock()
+	searches := searchcancel.NewSearches(clock)
+
+	for i := range earlyCancelLimit {
+		clock.Advance(1)
+		searches.Cancel(fmt.Sprintf("query-%d", i))
+	}
+
+	oldest, done := searches.Start(t.Context(), "query-0")
+	defer done()
+
+	if !isCanceled(oldest) {
+		t.Fatal("the oldest of as many early cancels as the limit is dropped")
+	}
+}

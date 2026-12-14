@@ -138,15 +138,16 @@ func TestAnActionNamesAnAppCommandOrACommandOfThePluginItself(t *testing.T) {
 		action  plugin.HealthAction
 		isTaken bool
 	}{
-		"an app command":                        {plugin.HealthAction{Command: "app:file.open", Values: map[string]string{"placement": "split"}}, true},
-		"an undeclared app command":             {plugin.HealthAction{Command: "app:file.burn"}, false},
-		"a command of the plugin":               {plugin.HealthAction{Command: atlasID + ":tiles.download", Values: map[string]string{"region": "north"}}, true},
-		"a command of another plugin":           {plugin.HealthAction{Command: gazetteID + ":names.refresh"}, false},
-		"a command the plugin does not have":    {plugin.HealthAction{Command: atlasID + ":tiles.delete"}, false},
-		"no command":                            {plugin.HealthAction{}, false},
-		"a value the app command does not take": {plugin.HealthAction{Command: "app:file.open", Values: map[string]string{"row": "2"}}, false},
-		"a value outside the options":           {plugin.HealthAction{Command: "app:file.open", Values: map[string]string{"placement": "floating"}}, false},
-		"a value the command does not declare":  {plugin.HealthAction{Command: atlasID + ":tiles.download", Values: map[string]string{"zoom": "4"}}, false},
+		"an app command":                                   {plugin.HealthAction{Command: "app:file.open", Values: map[string]string{"placement": "split"}}, true},
+		"an undeclared app command":                        {plugin.HealthAction{Command: "app:file.burn"}, false},
+		"a command of the plugin":                          {plugin.HealthAction{Command: atlasID + ":tiles.download", Values: map[string]string{"region": "north"}}, true},
+		"a command of another plugin":                      {plugin.HealthAction{Command: gazetteID + ":names.refresh"}, false},
+		"a command of another plugin by a name of its own": {plugin.HealthAction{Command: gazetteID + ":tiles.download", Values: map[string]string{"region": "north"}}, false},
+		"a command the plugin does not have":               {plugin.HealthAction{Command: atlasID + ":tiles.delete"}, false},
+		"no command":                                       {plugin.HealthAction{}, false},
+		"a value the app command does not take":            {plugin.HealthAction{Command: "app:file.open", Values: map[string]string{"row": "2"}}, false},
+		"a value outside the options":                      {plugin.HealthAction{Command: "app:file.open", Values: map[string]string{"placement": "floating"}}, false},
+		"a value the command does not declare":             {plugin.HealthAction{Command: atlasID + ":tiles.download", Values: map[string]string{"zoom": "4"}}, false},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -248,5 +249,48 @@ func TestAnErrorPastTheLimitReplacesTheOldestWarningAndIsRefusedWhenEveryItemIsA
 	}
 	if err := report.Execute(atlasID, plugin.HealthItem{Key: "bays", Severity: plugin.HealthWarning, Text: "The bays are old"}); !errors.Is(err, plugin.ErrInvalidHealth) {
 		t.Fatalf("a warning past the limit = %v, want %v", err, plugin.ErrInvalidHealth)
+	}
+}
+
+func TestOpenSettingsWithoutValuesOpensTheSettingsOfTheReportingPlugin(t *testing.T) {
+	report, items := newReport()
+	item := connectionItem()
+	item.Action = &plugin.HealthAction{Command: plugin.AppCommandOpenSettings}
+
+	if err := report.Execute(atlasID, item); err != nil {
+		t.Fatal(err)
+	}
+
+	if action := items.ListItems()[0].Action; action.Values[plugin.OpenSettingsPlugin] != atlasID {
+		t.Errorf("values = %v, want the settings of the reporting plugin", action.Values)
+	}
+}
+
+func TestAPluginThatIsNotEnabledCannotNameItsOwnCommand(t *testing.T) {
+	report, items := newReport()
+	item := connectionItem()
+	item.Action = &plugin.HealthAction{Command: "org.example.compass:tiles.download"}
+
+	err := report.Execute("org.example.compass", item)
+
+	if !errors.Is(err, plugin.ErrInvalidHealth) || len(items.ListItems()) != 0 {
+		t.Fatalf("report = %v with items %+v, want the item refused", err, items.ListItems())
+	}
+}
+
+func TestAKeyThatIsNotAKeyCannotBeReportedOKOrCleared(t *testing.T) {
+	report, items := newReport()
+	if err := report.Execute(atlasID, connectionItem()); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := report.Execute(atlasID, plugin.HealthItem{Key: "Tiles!", Severity: plugin.HealthOK}); !errors.Is(err, plugin.ErrInvalidHealth) {
+		t.Errorf("report at OK = %v, want %v", err, plugin.ErrInvalidHealth)
+	}
+	if err := pluginhealth.NewClear(items).Execute(atlasID, "Tiles!"); !errors.Is(err, plugin.ErrInvalidHealth) {
+		t.Errorf("clear = %v, want %v", err, plugin.ErrInvalidHealth)
+	}
+	if len(items.ListItems()) != 1 {
+		t.Errorf("items = %+v, want the connection item alone", items.ListItems())
 	}
 }

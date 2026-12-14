@@ -49,3 +49,19 @@ func TestTheHoldersOfAProcessAreNamedByTheirPluginOrConnection(t *testing.T) {
 		t.Errorf("holders %+v, want %+v", got[0].Holders, want)
 	}
 }
+
+func TestAnInstallationWithoutConnectionsNamesAConnectionHolderByItsPlugin(t *testing.T) {
+	atlas := plugin.Process{
+		PluginID: atlasID, StartTime: getStartTime(), LastUseTime: getStartTime(), LeaseCount: 1,
+		Holders: []plugin.Holder{{PluginID: mapsID, ConnectionID: "conn-keeper", Why: "call tool"}},
+	}
+	watch := pluginprocess.NewWatchProcesses(newProcesses(atlas), newHealth(), getNames(), nil, getClock())
+	watch.Interval = 0
+
+	got := receive(t, watch.Execute(t.Context()))
+
+	want := []plugin.Holder{{Who: "Maps", PluginID: mapsID, ConnectionID: "conn-keeper", Why: "call tool"}}
+	if len(got) != 1 || !slices.Equal(got[0].Holders, want) {
+		t.Fatalf("processes %+v, want atlas with the holders %+v", got, want)
+	}
+}
