@@ -114,8 +114,8 @@ const getContentId = (bytes) => createHash('sha256').update(bytes).digest('hex')
 /**
  * The screenshots of an external plugin at `tag`, each written to
  * `<outDir>/<id>/screenshots/<content id>/<name>` and published at the same path under
- * REGISTRY_PATH. A screenshot that changes under the same name gets a new URL, so no served copy
- * of the old image stands in for it.
+ * REGISTRY_PATH. A screenshot that changes under the same name gets a new URL, so a CDN edge
+ * cannot serve the old image for it.
  */
 export const readScreenshots = async (source, tag, github, outDir) => {
   const listing = await github.getJson(
