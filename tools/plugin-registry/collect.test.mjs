@@ -868,13 +868,15 @@ const VERIFIERS = {
 const withOutput = async (check) => {
   const outDir = mkdtempSync(join(tmpdir(), 'plugin-registry-out-'))
   try {
-    await check(outDir)
+    return await check(outDir)
   } finally {
     rmSync(outDir, { recursive: true, force: true })
   }
 }
 
 const SOURCE = { id: 'org.someone.word-count', repo: REPO, author: 'Someone' }
+
+const getContentId = (text) => createHash('sha256').update(text).digest('hex').slice(0, 16)
 
 test('an external plugin is read from its latest release', async () => {
   await withOutput(async (outDir) => {
@@ -913,13 +915,16 @@ test('an external plugin is read from its latest release', async () => {
     assert.deepEqual(entry.screenshots, [
       {
         name: 'main',
-        light: 'plugins/registry/org.someone.word-count/screenshots/main-light.webp',
-        dark: 'plugins/registry/org.someone.word-count/screenshots/main-dark.webp',
+        light: `plugins/registry/org.someone.word-count/screenshots/${getContentId('L')}/main-light.webp`,
+        dark: `plugins/registry/org.someone.word-count/screenshots/${getContentId('D')}/main-dark.webp`,
       },
     ])
     assert.equal(
-      existsSync(join(outDir, 'org.someone.word-count', 'screenshots', 'main-dark.webp')),
-      true,
+      readFileSync(
+        join(outDir, 'org.someone.word-count', 'screenshots', getContentId('D'), 'main-dark.webp'),
+        'utf8',
+      ),
+      'D',
     )
     assert.deepEqual(entry.changelog, [
       { version: '2.0.0', date: '2026-11-20T00:00:00Z', notes: '- Counts lines' },
@@ -936,6 +941,32 @@ test('an external plugin is read from its latest release', async () => {
       { pluginId: 'org.someone.word-count', measuredAt: '2026-11-19T00:00:00Z', targets, tests },
     )
   })
+})
+
+test('an external screenshot that changes under the same name is published at a new path', async () => {
+  const collectLightPath = (routes) =>
+    withOutput(async (outDir) => {
+      const entry = await collectExternal(SOURCE, {
+        github: createGitHub({ fetcher: createFetcher(routes, []) }),
+        previousById: new Map(),
+        knownSizes: new Map(),
+        getSize: async () => null,
+        outDir,
+        verifiers: VERIFIERS,
+      })
+      return entry.screenshots[0].light
+    })
+  const before = await collectLightPath(createRelease())
+  const after = await collectLightPath({
+    ...createRelease(),
+    'https://raw.example/main-light.webp': { text: 'L, redrawn' },
+  })
+
+  assert.equal(
+    after,
+    `plugins/registry/org.someone.word-count/screenshots/${getContentId('L, redrawn')}/main-light.webp`,
+  )
+  assert.notEqual(after, before)
 })
 
 test('an external quality file that names another plugin is neither shown nor published', async () => {
