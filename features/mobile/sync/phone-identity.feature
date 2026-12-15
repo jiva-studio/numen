@@ -22,6 +22,14 @@ Feature: An identity and Numen Sync on a phone
       When the person opens "Show recovery words" and passes the screen lock on the phone
       Then the phone shows the 12 recovery words of the identity
 
+  Rule: The words of a new identity stay shown until the phone keeps them
+
+    Scenario: The words stay shown when the phone cannot keep them
+      Given the phone cannot keep the recovery words
+      When the person creates an identity on the phone
+      Then the phone shows the 12 recovery words of the identity
+      And the phone warns about "The recovery words could not be kept on this phone"
+
   Rule: The recovery words restore the identity on the phone
 
     Scenario: The phone gets the identity of the computer from its words

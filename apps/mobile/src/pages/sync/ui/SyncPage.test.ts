@@ -195,6 +195,53 @@ describe('SyncPage creating an identity', () => {
     expect(numenCore.saveRecoveryWords).toHaveBeenCalledWith({ words: [...RECOVERY_WORDS], isSaved: false })
     expect(find(page, 'words-not-saved').text()).toBe('Recovery words not saved')
   })
+
+  it('keeps showing the words with "Save" and "Copy" and says why when the phone cannot keep them', async () => {
+    numenCore.saveRecoveryWords.mockRejectedValueOnce(new Error('the keystore is locked'))
+    const { page } = await openSync()
+    await tap(page, 'create-identity')
+
+    await tap(page, 'continue')
+
+    const shown = findAll(page, 'recovery-word')
+    expect(shown).toHaveLength(12)
+    shown.forEach((word, index) => {
+      expect(word.text()).toContain(RECOVERY_WORDS[index])
+    })
+    expect(find(page, 'sync-screen').text()).toContain(
+      'The recovery words could not be kept on this phone: the keystore is locked',
+    )
+    expect(find(page, 'continue').exists()).toBe(true)
+    expect(find(page, 'show-words').exists()).toBe(false)
+    expect(find(page, 'words-not-saved').exists()).toBe(false)
+
+    await tap(page, 'save-words')
+    await tap(page, 'copy-words')
+
+    expect(isInOrder(numenCore.shareText.mock.calls[0]?.[0].text ?? '', RECOVERY_WORDS)).toBe(true)
+    expect(isInOrder(numenCore.copySensitiveText.mock.calls[0]?.[0].text ?? '', RECOVERY_WORDS)).toBe(true)
+  })
+
+  it('tries keeping the words again on "Continue" and shows the identity once they are kept', async () => {
+    numenCore.saveRecoveryWords.mockRejectedValueOnce(new Error('the keystore is locked'))
+    const { page, core } = await openSync()
+    await tap(page, 'create-identity')
+    await tick(page.get('[data-testid="words-saved"]'))
+    await flushPromises()
+
+    await tap(page, 'continue')
+    await tap(page, 'continue')
+
+    expect(numenCore.saveRecoveryWords.mock.calls).toStrictEqual([
+      [{ words: [...RECOVERY_WORDS], isSaved: true }],
+      [{ words: [...RECOVERY_WORDS], isSaved: true }],
+    ])
+    expect(core.calls.createIdentity).toBe(1)
+    expect(core.getIdentity()).toBeDefined()
+    expect(findAll(page, 'recovery-word')).toHaveLength(0)
+    expect(find(page, 'continue').exists()).toBe(false)
+    expect(find(page, 'sync-screen').text()).not.toContain('could not be kept')
+  })
 })
 
 describe('SyncPage showing the kept recovery words', () => {
