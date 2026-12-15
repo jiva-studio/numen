@@ -4,7 +4,7 @@ import type { RecoveryWordsApi, RecoveryWordsState } from '@/shared/api/recovery
 import { WORDS } from '../words'
 
 /** A line under the recovery words: a confirmation, or a problem. */
-export interface WordsNotice {
+interface WordsNotice {
   readonly text: string
   readonly isProblem: boolean
 }

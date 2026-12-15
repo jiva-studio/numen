@@ -12,11 +12,10 @@ export interface PhoneVault {
   readonly syncing: boolean
   readonly conflictCount: number
   readonly isPaused: boolean
-  /** Why the state of the vault could not be read; empty when it was. */
   readonly problem: string
 }
 
-/** How Numen Sync stands on the phone, and the vault of the phone; `items` are the keys of the warnings of sync. */
+/** The state of Numen Sync on the phone and of the vault of the phone; `items` are the keys of the warnings of sync. */
 export interface SyncStatus {
   readonly hasIdentity: boolean
   readonly isSyncChosen: boolean

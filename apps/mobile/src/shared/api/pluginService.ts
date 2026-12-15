@@ -5,13 +5,12 @@
 import { asFailure, asValue, type Result } from '@numen/result'
 
 /** Why a call of a plugin failed: a code such as `requirement_unmet` and the text the plugin gave. */
-export interface PluginFailure {
+interface PluginFailure {
   readonly code: string
   readonly message: string
 }
 
 interface CallOptions {
-  /** False sends the call only to a plugin that runs already; absent starts the plugin. */
   readonly startsPlugin?: boolean
 }
 
@@ -70,7 +69,6 @@ function readFailureEvent(data: string): PluginFailure {
   return isPluginFailure(body) ? { code: body.code, message: body.message } : getUnavailableFailure(data)
 }
 
-/** The event a block of lines describes, or undefined for a block with no data. */
 function readEvent(block: string): ServerEvent | undefined {
   let name = ''
   const data: string[] = []
