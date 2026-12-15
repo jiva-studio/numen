@@ -1,8 +1,10 @@
 package md.numen.spike;
 
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
 import android.util.Log;
 
+import java.io.File;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -31,6 +33,9 @@ public class NumenCorePlugin extends Plugin {
         return CORE_HOLDER.get(created -> {
             Context appContext = getContext().getApplicationContext();
             created.setKeyVault(new AndroidKeyVault(appContext != null ? appContext : getContext()));
+            if ((getContext().getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+                created.setSettingsFile(new File(getContext().getFilesDir(), "numen.json").getAbsolutePath());
+            }
         });
     }
 

@@ -38,9 +38,10 @@ const mobileTarget = "mobile.app"
 // Core holds the one server the platform starts. Starting again while active
 // answers with the port it already has.
 type Core struct {
-	mu      sync.Mutex
-	running *runningCore
-	keys    KeyVault
+	mu           sync.Mutex
+	running      *runningCore
+	keys         KeyVault
+	settingsFile string
 }
 
 // NewCore returns a core with no server running.
@@ -125,6 +126,11 @@ func (c *Core) openAndServe(dir string) (int, error) {
 	}
 
 	ctx, stop := context.WithCancel(context.Background())
+	cfg, notices, err := c.applySettingsFile(ctx, cfg, plugins, res)
+	if err != nil {
+		stop()
+		return 0, errors.Join(err, plugins.stop(context.Background()))
+	}
 	plugins.followAccount(ctx)
 	// The themes come from the installation. If the themes folder cannot be
 	// created, only the default theme is loaded. A theme named in the settings
@@ -134,6 +140,7 @@ func (c *Core) openAndServe(dir string) (int, error) {
 		stop()
 		return 0, errors.Join(err, plugins.stop(context.Background()))
 	}
+	opened.Report(notices)
 
 	listener, err := listenLocal(ctx)
 	if err != nil {
