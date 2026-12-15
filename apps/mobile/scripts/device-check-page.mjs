@@ -38,7 +38,7 @@ async function openPage() {
 // The fallback when the WebView refuses connectOverCDP: playwright's own adb client.
 /** @returns {Promise<OpenedPage>} */
 async function openPageOfDevice() {
-  const [device] = await android.devices()
+  const device = (await android.devices()).at(0)
   if (device === undefined) throw new WaitError('no device on adb')
   const webView = await device.webView({ pkg: PACKAGE }, { timeout: WAIT_MS })
   return { page: await webView.page(), close: () => device.close() }
@@ -231,7 +231,8 @@ const actions = {
   },
 }
 
-const [name, ...args] = process.argv.slice(2)
+const args = process.argv.slice(2)
+const name = args.shift()
 const action = name === undefined ? undefined : actions[name]
 if (action === undefined) {
   process.stderr.write(`device-check-page: no action ${name ?? '(none)'}; actions: ${Object.keys(actions).join(', ')}\n`)
