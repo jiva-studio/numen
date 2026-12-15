@@ -4,7 +4,7 @@ const config: CapacitorConfig = {
   appId: 'md.numen.spike',
   appName: 'numen',
   webDir: 'dist',
-  server: { androidScheme: 'http', cleartext: true },
+  server: { androidScheme: 'http' },
 }
 
 export default config
