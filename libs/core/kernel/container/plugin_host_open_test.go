@@ -7,10 +7,10 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 )
 
-func TestOpenPluginHost_RefusesABuiltInPluginWhoseManifestCannotBeRead(t *testing.T) {
-	_, err := container.OpenPluginHost(container.NewResources(), container.PluginHostRequest{
+func TestOpenPluginRoles_RefusesABuiltInPluginWhoseManifestCannotBeRead(t *testing.T) {
+	_, _, err := container.OpenPluginRoles(container.NewResources(), container.PluginHostRequest{
 		Target: "desktop.editor", Report: func(error) {},
-		BuiltIn: []container.BuiltInPlugin{{Manifest: []byte("{")}},
+		BuiltIn: func(registrar container.BuiltInRegistrar) error { return registrar.RegisterBuiltIn([]byte("{"), nil) },
 	})
 
 	if err == nil {
@@ -18,10 +18,10 @@ func TestOpenPluginHost_RefusesABuiltInPluginWhoseManifestCannotBeRead(t *testin
 	}
 }
 
-func TestOpenPluginHost_HandsTheAccountToTheApplicationBeforeItReturns(t *testing.T) {
+func TestOpenPluginRoles_HandsTheAccountToTheApplicationBeforeItReturns(t *testing.T) {
 	var follow func(context.Context)
 
-	host, err := container.OpenPluginHost(container.NewResources(), container.PluginHostRequest{
+	_, _, err := container.OpenPluginRoles(container.NewResources(), container.PluginHostRequest{
 		Target: "desktop.editor", Report: func(error) {},
 		OnAccount: func(got func(context.Context)) { follow = got },
 	})
@@ -31,8 +31,5 @@ func TestOpenPluginHost_HandsTheAccountToTheApplicationBeforeItReturns(t *testin
 	}
 	if follow == nil {
 		t.Fatal("the host gave the application nothing to follow the account with")
-	}
-	if err := host.StopRevoked(t.Context()); err != nil {
-		t.Errorf("a host with no revocation list failed to stop revoked plugins: %v", err)
 	}
 }

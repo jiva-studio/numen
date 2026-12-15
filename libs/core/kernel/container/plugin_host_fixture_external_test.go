@@ -9,12 +9,12 @@ import (
 
 func newExternalPluginHost(t *testing.T, target string, dirs ...string) *container.TestPlugins {
 	t.Helper()
-	host, err := container.OpenPluginHost(container.NewResources(), container.PluginHostRequest{
+	management, supervision, err := container.OpenPluginRoles(container.NewResources(), container.PluginHostRequest{
 		Target: target, Dirs: dirs, Report: func(error) {},
 		OnAccount: func(follow func(context.Context)) { follow(t.Context()) },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &container.TestPlugins{Execution: host.Execution, Preferences: host.Preferences, Endpoints: host.Endpoints}
+	return container.AdaptTestPlugins(management, supervision)
 }

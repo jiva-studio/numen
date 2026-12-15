@@ -174,14 +174,14 @@ func TestTheVaultIndexerIsBoundToTheWindow(t *testing.T) {
 func TestThePluginsAreLentTheVaultsOfTheInstallation(t *testing.T) {
 	install, target := makeConfigWithVaults(t)
 	res := install.services.Resources
-	host, err := container.OpenPluginHost(res, container.PluginHostRequest{
+	management, supervision, err := container.OpenPluginRoles(res, container.PluginHostRequest{
 		Target: "md.numen.test", Dirs: []string{t.TempDir()}, Report: func(error) {},
 		OnAccount: func(follow func(context.Context)) { follow(t.Context()) },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	execution, preferences, endpoints := host.Execution, host.Preferences, host.Endpoints
+	execution, preferences, endpoints := container.CreatePluginHost(management, supervision)
 	install.services.Execution, install.services.Preferences, install.services.Endpoints = execution, preferences, endpoints
 	openShell(t, install)
 	lent := endpoints.Endpoint.GetPluginVault()

@@ -42,14 +42,16 @@ func startCore(dir string, errOut io.Writer) (*linkedCore, error) {
 	cfg := newConfig(dir)
 	res := container.NewResources()
 	res.ErrorHandler = report
-	host, err := container.OpenPluginHost(res, container.PluginHostRequest{
+	management, supervision, err := container.OpenPluginRoles(res, container.PluginHostRequest{
 		Target: target, IndexPath: cfg.IndexPath, Report: report,
-		BuiltIn: []container.BuiltInPlugin{{Manifest: updater.Manifest, Serve: serveLinked(updaterservice.Mount)}},
+		BuiltIn: func(registrar container.BuiltInRegistrar) error {
+			return registrar.RegisterBuiltIn(updater.Manifest, serveLinked(updaterservice.Mount))
+		},
 	})
 	if err != nil {
 		return nil, err
 	}
-	execution, preferences, endpoints := host.Execution, host.Preferences, host.Endpoints
+	execution, preferences, endpoints := container.CreatePluginHost(management, supervision)
 	execution.Runtime.SetSafeMode(cfg.SafeMode)
 	ensure, err := cfg.OpenEnsureRegistered(res)
 	if err != nil {

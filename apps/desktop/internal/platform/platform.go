@@ -61,19 +61,20 @@ func NewPluginServices(target, indexPath string) Installation {
 	container.GetIdentityProgress(res).NotifyChange()
 	res.KeyFile = keychain.NewKeyFile(store, passphrase)
 	res.Stores.Chains = getChainStore()
-	var stopRevoked func(context.Context) error
-	registry := openPluginRegistry(func() error { return stopRevoked(context.Background()) }, container.GetClock(res))
-	cacheRoot, dataRoot := getStorageRoots(runtime.GOOS, os.Getenv, os.UserCacheDir, os.UserHomeDir)
-	host, discoverErr := container.OpenPluginHost(res, container.PluginHostRequest{
+	var management *container.PluginManagement
+	registry := openPluginRegistry(func() error { return container.StopRevokedPlugins(context.Background(), management) }, container.GetClock(res))
+	management, supervision, discoverErr := container.OpenPluginRoles(res, container.PluginHostRequest{
 		Target: target, Dirs: dirs, IndexPath: indexPath, Report: reportPluginHost,
 		OnAccount:   func(follow func(context.Context)) { follow(context.Background()) },
-		Revocations: registry, Storage: &container.PluginStorage{CacheRoot: cacheRoot, DataRoot: dataRoot},
+		Revocations: registry,
 	})
-	stopRevoked = host.StopRevoked
+	execution, preferences, endpoints := container.CreatePluginHost(management, supervision)
 	reportPluginFailure("discover plugins", discoverErr)
 	container.NewErrorLog(container.Config{Paths: container.Paths{IndexPath: indexPath}}, res, "Numen could not discover its plugins")(discoverErr)
-	res.PluginCatalog = getCatalogConfig(target, dirs, host.Execution.Runtime.Listing.IsPluginEnabled, registry)
-	return Installation{Execution: host.Execution, Preferences: host.Preferences, Endpoints: host.Endpoints, Resources: res, Registry: registry}
+	cacheRoot, dataRoot := getStorageRoots(runtime.GOOS, os.Getenv, os.UserCacheDir, os.UserHomeDir)
+	preferences.SetStorage(cacheRoot, dataRoot)
+	res.PluginCatalog = getCatalogConfig(target, dirs, execution.Runtime.Listing.IsPluginEnabled, registry)
+	return Installation{Execution: execution, Preferences: preferences, Endpoints: endpoints, Resources: res, Registry: registry}
 }
 
 func reportPluginHost(err error) {
