@@ -22,10 +22,6 @@ vi.mock('@capacitor/core', async (importOriginal) => ({
 
 type Answer = object | ((body: Record<string, unknown>) => object)
 
-/**
- * Answers each core method from `answers` by its name and keeps the body of every request. WatchVaultChanges is
- * answered with a stream that stays open and sends nothing until the page aborts it.
- */
 function answerWith(answers: Record<string, Answer>) {
   const requests: { method: string; body: Record<string, unknown> }[] = []
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -56,7 +52,6 @@ function answerWith(answers: Record<string, Answer>) {
 
 const note = (path: string) => ({ path, name: path.split('/').pop(), isNote: true })
 
-/** The rows of the Notes tab by the path of their note. */
 const getListedPaths = (app: { findAll: (selector: string) => { attributes: (name: string) => string | undefined }[] }) =>
   app.findAll('[data-testid="note-row"]').map((row) => row.attributes('data-path'))
 

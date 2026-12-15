@@ -51,31 +51,46 @@ func getChildTitles(graphs []*v1.NoteGraph) []string {
 func TestThePlexOfThePhoneShowsTheChildOfTheOpenNote(t *testing.T) {
 	core := NewCore()
 	dir := t.TempDir()
+	writeNotes(t, filepath.Join(dir, "vault"), nil)
+	port := startIn(t, core, dir)
+	address := fmt.Sprintf("http://127.0.0.1:%d", port)
+	notes := numenv1connect.NewNoteServiceClient(http.DefaultClient, address)
+	vault := numenv1connect.NewVaultServiceClient(http.DefaultClient, address)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	stream, err := vault.WatchVaultChanges(ctx, withToken(core, &v1.WatchVaultChangesRequest{}))
+	if err != nil {
+		t.Fatalf("WatchVaultChanges: %v", err)
+	}
+	t.Cleanup(func() {
+		if closeErr := stream.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	if !stream.Receive() {
+		t.Fatalf("WatchVaultChanges closed before its first message: %v", stream.Err())
+	}
+
 	writeNotes(t, filepath.Join(dir, "vault"), map[string]string{
 		"Cooking.md": "---\ntitle: Cooking\nlinks:\n  - to: \"[[Bread]]\"\n    role: child\n---\n\nsalt\n",
 		"Bread.md":   "flour\n",
 	})
-	port := startIn(t, core, dir)
-	notes := numenv1connect.NewNoteServiceClient(http.DefaultClient, fmt.Sprintf("http://127.0.0.1:%d", port))
 
-	// The vault is read behind the caller, so the plex is asked for until the index has the link.
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
-	var children []string
-	for ctx.Err() == nil {
+	// The index reports each note it stored on the stream; the plex is read again after each report.
+	for stream.Receive() {
 		answer, err := notes.ListRelatedNotes(ctx, withToken(core, &v1.ListRelatedNotesRequest{Paths: []string{"Cooking.md"}}))
 		if err != nil {
 			t.Fatalf("ListRelatedNotes: %v", err)
 		}
-		children = getChildTitles(answer.Msg.GetGraphs())
-		if len(children) > 0 {
-			break
+		if children := getChildTitles(answer.Msg.GetGraphs()); len(children) > 0 {
+			if !slices.Equal(children, []string{"Bread"}) {
+				t.Errorf("the children of Cooking are %q, want [Bread]", children)
+			}
+			return
 		}
-		time.Sleep(100 * time.Millisecond)
 	}
-	if !slices.Equal(children, []string{"Bread"}) {
-		t.Errorf("the children of Cooking are %q, want [Bread]", children)
-	}
+	t.Fatalf("the plex of Cooking has no child before the stream ended: %v", stream.Err())
 }
 
 func TestANoteThatSyncWritesIntoTheVaultIsReportedToThePhone(t *testing.T) {

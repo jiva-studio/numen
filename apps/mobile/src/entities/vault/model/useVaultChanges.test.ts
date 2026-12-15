@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
-import type { VaultChangeEvent } from '@numen/plugin-sdk'
+import type { VaultChangeEvent } from '@numen/plugin-loader'
 import { useVaultChanges } from './useVaultChanges'
 import { createVaultStream } from '@/shared/testing/vaultStream'
 
@@ -22,7 +22,7 @@ function follow(stream: ReturnType<typeof createVaultStream>) {
 }
 
 describe('useVaultChanges', () => {
-  it('hands on each change of the vault', async () => {
+  it('passes each vault change to the handler',async () => {
     const stream = createVaultStream()
     const { wrapper, changes } = follow(stream)
     await flushPromises()
@@ -35,7 +35,7 @@ describe('useVaultChanges', () => {
     wrapper.unmount()
   })
 
-  it('stops following once the part is gone', async () => {
+  it('stops following after the component is unmounted',async () => {
     const stream = createVaultStream()
     const { wrapper } = follow(stream)
     await flushPromises()

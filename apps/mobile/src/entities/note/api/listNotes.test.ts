@@ -9,7 +9,6 @@ import { listNotes } from './listNotes'
 
 type Entry = { path: string; name: string; isFolder?: boolean; isNote?: boolean; isAbsent?: boolean }
 
-/** A vault of folders by path, each with its entries; the root is the empty path. */
 function createVault(folders: Readonly<Record<string, readonly Entry[]>>) {
   const asked: string[] = []
   const transport = createCoreTransport({

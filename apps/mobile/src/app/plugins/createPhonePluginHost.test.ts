@@ -5,10 +5,16 @@
  */
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import { NOTE_RELATION } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
-import { createRelations } from '@numen/plugin-loader'
-import type { HostServices, NoteGraph, PluginContext, VaultChangeEvent } from '@numen/plugin-sdk'
+import {
+  createRelations,
+  type HostServices,
+  type NoteGraph,
+  type PluginContext,
+  type VaultChangeEvent,
+} from '@numen/plugin-loader'
 import { createNoteApi, createPhoneVaultNotes } from '@/entities/note'
 import { createMobileClients } from '@/shared/api/clients'
 import { createPhonePluginHost } from './createPhonePluginHost'
@@ -28,7 +34,7 @@ const MANIFEST = {
   frontend: {},
 }
 
-/** What the plugin saw of the phone when it was activated, and the changes of the vault it heard of. */
+/** What the plugin read from the phone on activation, and the vault changes it received. */
 interface Seen {
   target?: string
   hasWorkspace?: boolean
@@ -42,7 +48,9 @@ function createPlexModule(seen: Seen) {
       seen.target = plugin.identity.target
       seen.hasWorkspace = host.ui.workspace !== undefined
       seen.graphs = await host.vault.notes?.listRelatedNotes(['Cooking.md'])
-      host.events.onVaultChange((event) => seen.changes.push(event))
+      host.events.onVaultChange((event) => {
+        seen.changes.push(event)
+      })
       plugin.register.addTabKind({
         kind: 'plex',
         component: defineComponent({ setup: () => () => h('div') }),
@@ -114,10 +122,11 @@ describe('a plugin frontend on the phone', () => {
     expect(opened).toStrictEqual(['Bread.md'])
   })
 
-  it('tells the plugin of each change of the vault', async () => {
+  it('delivers each vault change to the plugin', async () => {
     const { phone, seen } = await startPlex()
 
     phone.emitVaultChange({ paths: ['Soup.md'] })
+    await flushPromises()
 
     expect(seen.changes).toStrictEqual([{ paths: ['Soup.md'] }])
   })

@@ -112,7 +112,7 @@ describe('VaultPage tabs', () => {
     page.unmount()
   })
 
-  it('opens the note a tab asks for and hands both tabs the note last opened', async () => {
+  it('opens the note a tab requests and shows the last opened note in both tabs', async () => {
     const page = mountWithTabs(createNotesStub({ getOpeningPath: vi.fn().mockResolvedValue('Cooking.md') }))
     await flushPromises()
     expect(document.querySelector('[data-testid="sheet"]')?.textContent).toBe('Cooking.md')

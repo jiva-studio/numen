@@ -2,7 +2,7 @@
  * A stand-in for the stream of the changes of the vault: the test sends each change and ends the stream, and sees
  * every time the page opened it and the signal it opened it with.
  */
-import type { VaultChangeEvent } from '@numen/plugin-sdk'
+import type { VaultChangeEvent } from '@numen/plugin-loader'
 
 interface OpenedStream {
   readonly signal: AbortSignal
@@ -15,7 +15,7 @@ export function createVaultStream() {
 
   async function* watch(signal: AbortSignal): AsyncGenerator<VaultChangeEvent> {
     const waiting: VaultChangeEvent[] = []
-    let isEnded = false
+    const state = { isEnded: false }
     let wake: () => void = () => undefined
     opened.push({
       signal,
@@ -24,7 +24,7 @@ export function createVaultStream() {
         wake()
       },
       end: () => {
-        isEnded = true
+        state.isEnded = true
         wake()
       },
     })
@@ -36,7 +36,7 @@ export function createVaultStream() {
         continue
       }
       if (signal.aborted) throw new DOMException('The operation was aborted.', 'AbortError')
-      if (isEnded) return
+      if (state.isEnded) return
       await new Promise<void>((resolve) => {
         wake = resolve
       })

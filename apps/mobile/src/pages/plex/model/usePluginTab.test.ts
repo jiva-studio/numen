@@ -78,7 +78,7 @@ describe('usePluginTab', () => {
     wrapper.unmount()
   })
 
-  it('closes the tab once the plex is gone', async () => {
+  it('closes the tab after the plex is unmounted', async () => {
     const plex = createPlexKind()
     const { wrapper } = showTab(plex.kind, 'Cooking.md')
     await flushPromises()

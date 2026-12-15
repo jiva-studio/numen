@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { build } from 'vite'
-import { readShippedPlugins, shipPlugins } from './shipPlugins'
+import { createShipPluginsPlugin, readShippedPlugins } from './shipPlugins'
 
 const ORCHARD = { id: 'org.example.orchard', folder: 'views-orchard' }
 
@@ -23,7 +23,6 @@ interface PluginFolder {
   readonly isBuilt?: boolean
 }
 
-/** A repository root with one plugin folder, and a page that names what the build gives it. */
 function createRoot(plugin: PluginFolder = {}) {
   const root = mkdtempSync(join(tmpdir(), 'numen-ship-'))
   folders.push(root)
@@ -57,7 +56,7 @@ async function buildPage(root: string, page: string) {
     root: page,
     configFile: false,
     logLevel: 'silent',
-    plugins: [shipPlugins(root, [ORCHARD.folder])],
+    plugins: [createShipPluginsPlugin(root, [ORCHARD.folder])],
     build: { outDir, emptyOutDir: true },
   })
   return outDir
@@ -83,7 +82,7 @@ describe('readShippedPlugins', () => {
   })
 })
 
-describe('shipPlugins', () => {
+describe('createShipPluginsPlugin', () => {
   it('puts the manifest, the bundle and the stylesheet of each plugin where the loader asks for them', async () => {
     const { root, page, pluginDir } = createRoot()
 
@@ -101,7 +100,7 @@ describe('shipPlugins', () => {
     )
   })
 
-  it('tells the page the ids of the plugins it carries', async () => {
+  it('builds the ids of the shipped plugins into the page', async () => {
     const { root, page } = createRoot()
 
     const outDir = await buildPage(root, page)

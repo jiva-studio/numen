@@ -21,7 +21,6 @@ interface RelatedWire {
   direction?: NoteLinkDirectionCode
 }
 
-/** An answer with the defaults the schema gives a field that is not set. */
 const createAnswer = (
   answer: {
     focus?: { path: string; title: string }
