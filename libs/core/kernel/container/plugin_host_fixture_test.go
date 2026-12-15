@@ -11,7 +11,7 @@ func newPluginHost(t *testing.T, target string, dirs ...string) *TestPlugins {
 	t.Helper()
 	res := NewResources()
 	management, supervision := NewPluginRoles(GetClock(res), target, dirs...)
-	OpenPluginAccount(res, management, supervision).Follow(t.Context())
+	openPluginAccount(res, management, supervision).Follow(t.Context())
 	if err := InitializePluginRoles("", res, management, supervision, func(error) {}); err != nil {
 		t.Fatal(err)
 	}

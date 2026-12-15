@@ -135,12 +135,16 @@ func (d *Discovery) retirePlugin(pluginID string) {
 	}
 }
 
+// BuiltInServer makes the handler of the backend of a plugin linked into this binary from the variables a
+// launched process of the plugin is given.
+type BuiltInServer func(vars map[string]string) (http.Handler, error)
+
 // RegisterBuiltIn registers a plugin linked into this binary from its manifest.json and what
 // makes the handler of its backend. serve is called at each activation with the variables a
 // launched process of the plugin is given: the host variables a process is launched with and the
 // launch variables. A plugin of the same id found on disk is registered
 // over it, and the built-in takes its place again when that one leaves the disk.
-func (d *Discovery) RegisterBuiltIn(manifestJSON []byte, serve func(vars map[string]string) (http.Handler, error)) error {
+func (d *Discovery) RegisterBuiltIn(manifestJSON []byte, serve BuiltInServer) error {
 	parsed, err := manifestjson.Read(bytes.NewReader(manifestJSON))
 	if err != nil {
 		return fmt.Errorf("register built-in plugin: %w", err)

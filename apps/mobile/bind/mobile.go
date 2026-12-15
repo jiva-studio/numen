@@ -233,12 +233,15 @@ func (c *Core) Stop() error {
 }
 
 func openPluginHost(dir string, cfg container.Config, res *container.Resources) (mobilePlugins, error) {
-	management, supervision := container.NewPluginRoles(container.GetClock(res), mobileTarget)
-	account := container.OpenPluginAccount(res, management, supervision)
-	if err := container.InitializePluginRoles(cfg.IndexPath, res, management, supervision, res.ErrorHandler); err != nil {
-		return mobilePlugins{}, err
-	}
-	if err := management.Discovery.RegisterBuiltIn(toolssync.Manifest, serveSyncPlugin); err != nil {
+	var followAccount func(context.Context)
+	management, supervision, err := container.OpenPluginRoles(res, container.PluginHostRequest{
+		Target: mobileTarget, IndexPath: cfg.IndexPath, Report: res.ErrorHandler,
+		OnAccount: func(follow func(context.Context)) { followAccount = follow },
+		RegisterBuiltIn: func(registrar container.BuiltInRegistrar) error {
+			return registrar.RegisterBuiltIn(toolssync.Manifest, serveSyncPlugin)
+		},
+	})
+	if err != nil {
 		return mobilePlugins{}, err
 	}
 	execution, preferences, endpoints := container.CreatePluginHost(management, supervision)
@@ -249,7 +252,7 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 		preferences:       preferences,
 		endpoints:         endpoints,
 		lifecycleServices: []string{syncapi.Service},
-		followAccount:     account.Follow,
+		followAccount:     followAccount,
 	}, nil
 }
 

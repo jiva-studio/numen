@@ -42,11 +42,13 @@ func startCore(dir string, errOut io.Writer) (*linkedCore, error) {
 	cfg := newConfig(dir)
 	res := container.NewResources()
 	res.ErrorHandler = report
-	management, supervision := container.NewPluginRoles(container.GetClock(res), target)
-	if err := container.InitializePluginRoles(cfg.IndexPath, res, management, supervision, report); err != nil {
-		return nil, err
-	}
-	if err := management.Discovery.RegisterBuiltIn(updater.Manifest, serveLinked(updaterservice.Mount)); err != nil {
+	management, supervision, err := container.OpenPluginRoles(res, container.PluginHostRequest{
+		Target: target, IndexPath: cfg.IndexPath, Report: report,
+		RegisterBuiltIn: func(registrar container.BuiltInRegistrar) error {
+			return registrar.RegisterBuiltIn(updater.Manifest, serveLinked(updaterservice.Mount))
+		},
+	})
+	if err != nil {
 		return nil, err
 	}
 	execution, preferences, endpoints := container.CreatePluginHost(management, supervision)

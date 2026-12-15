@@ -1,6 +1,7 @@
 package container_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
@@ -8,12 +9,12 @@ import (
 
 func newExternalPluginHost(t *testing.T, target string, dirs ...string) *container.TestPlugins {
 	t.Helper()
-	res := container.NewResources()
-	management, supervision := container.NewPluginRoles(container.GetClock(res), target, dirs...)
-	container.OpenPluginAccount(res, management, supervision).Follow(t.Context())
-	if err := container.InitializePluginRoles("", res, management, supervision, func(error) {}); err != nil {
+	management, supervision, err := container.OpenPluginRoles(container.NewResources(), container.PluginHostRequest{
+		Target: target, Dirs: dirs, Report: func(error) {},
+		OnAccount: func(follow func(context.Context)) { follow(t.Context()) },
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
-	execution, preferences, endpoints := container.CreatePluginHost(management, supervision)
-	return &container.TestPlugins{Execution: execution, Preferences: preferences, Endpoints: endpoints}
+	return container.AdaptTestPlugins(management, supervision)
 }

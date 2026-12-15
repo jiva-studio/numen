@@ -61,10 +61,13 @@ func NewPluginServices(target, indexPath string) Installation {
 	container.GetIdentityProgress(res).NotifyChange()
 	res.KeyFile = keychain.NewKeyFile(store, passphrase)
 	res.Stores.Chains = getChainStore()
-	management, supervision := container.NewPluginRoles(container.GetClock(res), target, dirs...)
-	registry := openPluginRegistry(management, container.GetClock(res))
-	container.OpenPluginAccount(res, management, supervision).Follow(context.Background())
-	discoverErr := container.InitializePluginRoles(indexPath, res, management, supervision, reportPluginHost)
+	var management *container.PluginManagement
+	registry := openPluginRegistry(func() error { return container.StopRevokedPlugins(context.Background(), management) }, container.GetClock(res))
+	management, supervision, discoverErr := container.OpenPluginRoles(res, container.PluginHostRequest{
+		Target: target, Dirs: dirs, IndexPath: indexPath, Report: reportPluginHost,
+		OnAccount:   func(follow func(context.Context)) { follow(context.Background()) },
+		Revocations: registry,
+	})
 	execution, preferences, endpoints := container.CreatePluginHost(management, supervision)
 	reportPluginFailure("discover plugins", discoverErr)
 	container.NewErrorLog(container.Config{Paths: container.Paths{IndexPath: indexPath}}, res, "Numen could not discover its plugins")(discoverErr)
