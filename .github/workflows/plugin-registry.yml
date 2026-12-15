@@ -6,8 +6,8 @@ name: Plugin registry
 # content differs from the published one, it is uploaded to plugins/registry/ of the downloads
 # zone, the quality.json of each external plugin fetched this run to
 # plugins/catalog/<plugin-id>/quality.json, and the site is rebuilt; otherwise nothing is written,
-# and the site is rebuilt only when no Site run on main has succeeded since the published registry
-# was collected (tools/plugin-registry/site.mjs).
+# and the site is rebuilt only when no Site run on main has succeeded since the registry was last
+# uploaded (tools/plugin-registry/site.mjs).
 on:
   schedule:
     - cron: '30 7 * * *'
