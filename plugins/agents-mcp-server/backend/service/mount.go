@@ -19,7 +19,6 @@ func Mount(s *server.Server) error {
 	srv := newEndpoint("", client)
 
 	s.AddCloser(func() error {
-		// gomutants:disable-next-line RETURN_ERROR_NIL reason="loopback listener shutdown within the timeout does not error"
 		return srv.Close(context.Background())
 	})
 

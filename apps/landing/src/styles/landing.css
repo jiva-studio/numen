@@ -2621,8 +2621,19 @@ body > footer a:hover {
 }
 
 .hero-video__icon {
+  display: inline-flex;
   flex: none;
   color: var(--rust);
+}
+
+.hero-video__icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 :root:has(.promo-lightbox[open]) {
