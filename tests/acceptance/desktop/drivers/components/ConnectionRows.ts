@@ -6,8 +6,11 @@ const SETTING = 'section.connection-rows'
 const SETTING_NAME = '.island-card__title'
 const ROW = 'li.connection-rows__row'
 const CONNECTION = 'Connection'
-/** How long the service may take to list the values of a field; the field is busy until it has. */
-const LISTING_LIMIT_MS = 10_000
+/**
+ * How long the service may take to list the values of a field; the field is busy until it has. A list can start
+ * the plugins that give it and then wait on a request to the service, which may take up to 60 seconds.
+ */
+const LISTING_LIMIT_MS = 60_000
 /** How long a list that has arrived may take to show the value searched for. */
 const SHOWING_LIMIT_MS = 1_000
 
