@@ -1,1 +1,1 @@
-export { default as PlexPage } from './ui/PlexPage/PlexPage.vue'
+export { default as PlexTab } from './ui/PlexTab/PlexTab.vue'

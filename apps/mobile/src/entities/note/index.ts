@@ -1,6 +1,6 @@
-export { createNoteApi } from './api/notes'
+export { createNoteApi, createOpeningPathReader } from './api/notes'
 export { listNotes } from './api/listNotes'
 export { createPhoneVaultNotes } from './api/vaultNotes'
 export type { NoteApi } from './lib/note'
-export { createNoteRow, type NoteRow } from './lib/noteRow'
+export { createNoteRow, getNoteRef, type NoteRow } from './lib/noteRow'
 export { createNote } from './model/createNote'

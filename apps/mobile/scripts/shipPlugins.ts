@@ -45,7 +45,7 @@ export function shipPlugins(root: string, folders: readonly string[]): Plugin {
   return {
     name: 'numen-ship-plugins',
     apply: 'build',
-    config() {
+    config: () => {
       shipped = readShippedPlugins(root, folders)
       const ids = JSON.stringify(shipped.map((plugin) => plugin.id))
       return { define: { 'import.meta.env.VITE_NUMEN_PLUGINS': JSON.stringify(ids) } }

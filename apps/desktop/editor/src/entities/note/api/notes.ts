@@ -44,8 +44,6 @@ export const createLinkApi = (notes: WindowClients['notes']) => {
   }
 }
 
-export type LinkApi = ReturnType<typeof createLinkApi>
-
 /** The calls of the note service over `notes`. */
 export const createNoteApi = (notes: WindowClients['notes']) => {
   /** A change being made to a note's prose, reported while it is being made. */

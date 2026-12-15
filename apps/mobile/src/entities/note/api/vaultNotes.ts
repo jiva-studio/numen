@@ -1,6 +1,5 @@
 import { parseFingerprint } from '@numen/core-client'
-import { mapNoteGraph } from '@numen/plugin-loader'
-import { formatFingerprint, type VaultNotes } from '@numen/plugin-sdk'
+import { formatFingerprint, mapNoteGraph, type VaultNotes } from '@numen/plugin-loader'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatErrorCode } from '@/shared/api/errors'
 import type { NoteApi } from '../lib/note'

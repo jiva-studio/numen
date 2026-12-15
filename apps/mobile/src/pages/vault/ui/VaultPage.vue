@@ -4,9 +4,10 @@
  *
  * Opens the vault's opening note once the note client is ready. The `notes` and `plex` slots draw their tab with
  * `open`, which opens the note at a path, and `lastPath`, the note opened last. The `note` slot draws the note with
- * its path, editor and `close` handler. The action "Numen Sync" at the top of the Notes tab emits `open-sync`.
+ * its path, editor and `close` handler. The action "Numen Sync" at the top of the Notes tab emits `open-sync`. A
+ * note named in `requested` is opened, and each note opened is emitted as `focus`.
  */
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import {
   IonContent,
   IonLabel,
@@ -28,20 +29,36 @@ const props = withDefaults(
     notes: NoteApi | null
     isStarting?: boolean
     startError?: string
+    requested?: { readonly path: string } | null
   }>(),
   {
     isStarting: false,
     startError: '',
+    requested: null,
   },
 )
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ 'clear-start-error': []; 'open-sync': [] }>()
+const emit = defineEmits<{
+  'clear-start-error': []
+  'open-sync': []
+  focus: [path: string]
+}>()
 
 /* --------------------------------- State ---------------------------------- */
 const ERROR_TOAST_DURATION_MS = 6000
 const { errorMessage, editingPath, lastPath, editor } = useVault(() => props.notes)
 const displayedError = computed(() => props.startError || errorMessage.value)
+
+watch(
+  () => props.requested,
+  (next) => {
+    if (next) editingPath.value = next.path
+  },
+)
+watch(lastPath, (path) => {
+  if (path !== null) emit('focus', path)
+})
 
 /* -------------------------------- Handlers -------------------------------- */
 function onOpenNote(path: string): void {

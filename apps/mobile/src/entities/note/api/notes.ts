@@ -29,3 +29,9 @@ export function createNoteApi(notes: MobileClients['notes']): NoteApi {
     },
   }
 }
+
+/** Reads the note the vault opens with; a vault with none answers the empty path. */
+export const createOpeningPathReader =
+  (notes: NoteApi) =>
+  async (): Promise<string> =>
+    (await notes.getOpeningPath()) ?? ''

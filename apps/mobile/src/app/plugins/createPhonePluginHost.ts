@@ -14,8 +14,11 @@ import {
   NO_WINDOW,
   NO_WORK,
   type AnyTabKind,
+  type VaultChangeEvent,
+  type VaultNotes,
+  type VaultRelations,
+  type WorkspaceHost,
 } from '@numen/plugin-loader'
-import type { VaultChangeEvent, VaultNotes, VaultRelations, WorkspaceHost } from '@numen/plugin-sdk'
 
 /** The window target of the phone; a plugin runs here only when its manifest lists it. */
 const PHONE_TARGET = 'mobile.app'

@@ -3,37 +3,25 @@
  * last is the one in focus, and no tab is linked to another, since the phone draws one plugin tab.
  */
 import { computed, ref, type Ref } from 'vue'
-import type { VaultEntry, WorkspaceHost } from '@numen/plugin-sdk'
-import { createNamedIcon, getCurrentDate } from '@numen/ui'
-import { createNoteRow } from '@/entities/note'
+import type { WorkspaceHost } from '@numen/plugin-loader'
+import { getNoteRef } from '@/entities/note'
+import { getEntryIcon, getToday } from '@/shared/lib/workspace'
 
 interface PhoneWorkspaceDeps {
   readonly lastPath: Readonly<Ref<string | null>>
-  readonly readOpeningPath: () => Promise<string | null>
+  readonly readOpeningPath: () => Promise<string>
   readonly open: (path: string) => void
   readonly showError: (text: string) => void
 }
 
-const getEntryIconName = (entry: VaultEntry | null, isOpen: boolean): string => {
-  if (entry?.isFolder) return isOpen ? 'folder-open' : 'folder'
-  return 'file'
-}
-
-
-const formatDay = (date: Date): string =>
-  [date.getFullYear(), date.getMonth() + 1, date.getDate()]
-    .map((part) => String(part).padStart(2, '0'))
-    .join('-')
-
 export function createPhoneWorkspace(deps: PhoneWorkspaceDeps): WorkspaceHost {
-  const openingPath = computed(() => deps.lastPath.value ?? '')
   const draggedPaths = ref<readonly string[]>([])
   return {
     window: {
       isReady: computed(() => true),
-      openingPath,
-      readOpeningPath: async () => (await deps.readOpeningPath()) ?? '',
-      getToday: () => formatDay(getCurrentDate()),
+      openingPath: computed(() => getNoteRef(deps.lastPath.value).path),
+      readOpeningPath: deps.readOpeningPath,
+      getToday,
     },
     dragged: {
       paths: draggedPaths,
@@ -48,14 +36,12 @@ export function createPhoneWorkspace(deps: PhoneWorkspaceDeps): WorkspaceHost {
     },
     messages: {
       showError: (text) => deps.showError(text),
-      getWriter: () => (text) => {
-        if (text) deps.showError(text)
-      },
+      getWriter: () => deps.showError,
     },
     icons: {
       getCommand: () => null,
-      getEntry: (entry, isOpen) => createNamedIcon(getEntryIconName(entry, isOpen)),
+      getEntry: getEntryIcon,
     },
-    getNoteInFocus: () => ({ path: openingPath.value, title: createNoteRow(openingPath.value).title }),
+    getNoteInFocus: () => getNoteRef(deps.lastPath.value),
   }
 }

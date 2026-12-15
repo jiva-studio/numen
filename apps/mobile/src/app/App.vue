@@ -9,9 +9,9 @@ import { IonApp, IonModal } from '@ionic/vue'
 import { useAppStart } from '@/features/app-start'
 import { NoteSheet } from '@/pages/note-sheet'
 import { NotesTab } from '@/pages/notes'
+import { PlexTab } from '@/pages/plex'
 import { SyncPage } from '@/pages/sync'
 import { VaultPage } from '@/pages/vault'
-import PhonePluginTab from './plugins/PhonePluginTab.vue'
 import { startMobileApp } from './startMobileApp'
 
 /* --------------------------------- State ---------------------------------- */
@@ -30,8 +30,10 @@ const isSyncOpen = ref(false)
       :notes="services?.notes ?? null"
       :is-starting="isStarting"
       :start-error="startError"
+      :requested="services?.focus.requested.value ?? null"
       @clear-start-error="clearStartError"
       @open-sync="isSyncOpen = true"
+      @focus="services?.focus.setLastPath($event)"
     >
       <template #notes="{ open }">
         <NotesTab
@@ -41,15 +43,15 @@ const isSyncOpen = ref(false)
           @open="open"
         />
       </template>
-      <template #plex="{ open, lastPath }">
-        <PhonePluginTab
+      <template #plex="{ lastPath }">
+        <PlexTab
           v-if="services"
-          :notes="services.notes"
-          :vault-notes="services.vaultNotes"
-          :relations="services.relations"
-          :watch-vault="services.watchVault"
-          :last-path="lastPath"
-          @open="open"
+          :kinds="services.phone.kinds.value"
+          :styles="services.phone.styles"
+          :path="lastPath"
+          :watch="services.watchVault"
+          :error-message="services.focus.errorMessage.value"
+          @change="services.phone.emitVaultChange"
         />
       </template>
       <template #note="{ path, editor, close }">

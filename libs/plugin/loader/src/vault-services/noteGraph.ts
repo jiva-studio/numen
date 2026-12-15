@@ -43,7 +43,6 @@ const directionByWire: Record<NoteLinkDirectionCode, LinkDirection | null> = {
   [NOTE_LINK_DIRECTION.BOTH]: 'both',
 }
 
-/** A note with no type is a plain note. */
 const mapNoteType = (type: string): string => type || 'note'
 
 /** A note graph in the words of the SDK. */
