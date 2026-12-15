@@ -1,5 +1,5 @@
 name: "Set up Go with the build cache of main"
-description: "Installs Go and restores the module, build and golangci-lint caches that the newest push to main saved for the same job; a step that sets GOCACHE to $GO_BUILD_CACHE/<part> and GOLANGCI_LINT_CACHE to $GOLANGCI_LINT_CACHE/<part> keeps the entries of its part apart for save-go-cache"
+description: "Installs Go and restores the module, build and golangci-lint caches that the newest nightly or manual run on main saved for the same job; a step that sets GOCACHE to $GO_BUILD_CACHE/<part> and GOLANGCI_LINT_CACHE to $GOLANGCI_LINT_CACHE/<part> keeps the entries of its part apart for save-go-cache"
 inputs:
   go-version-file:
     description: "The go.mod whose go line names the Go release"
@@ -9,9 +9,11 @@ inputs:
     required: true
 outputs:
   cache-key:
-    description: "The key save-go-cache saves under; empty outside main and when the exact key was restored, which only a rerun of the same run does"
-    # A pull request's cache is visible only to that pull request; main's to all.
-    value: ${{ github.ref == 'refs/heads/main' && steps.restore.outputs.cache-hit != 'true' && steps.key.outputs.key || '' }}
+    description: "The key save-go-cache saves under; empty outside main, on a push and when the exact key was restored, which only a rerun of the same run does"
+    # A pull request's cache is visible only to that pull request; main's to all. A push to main only
+    # restores: a save holds the old cache beside the new one until cache-cleanup.yml deletes it after
+    # the run, and a save on every push holds several over the 10 GB limit, whose eviction takes any.
+    value: ${{ github.ref == 'refs/heads/main' && github.event_name != 'push' && steps.restore.outputs.cache-hit != 'true' && steps.key.outputs.key || '' }}
 runs:
   using: "composite"
   steps:
