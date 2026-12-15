@@ -7,7 +7,7 @@
 # non-test files other than a separate configuration or a path exclusion, which this
 # repository does not use. .golangci.yml checks production code and tests.
 #
-# exhaustruct applies to the core identity types and to every struct of a plugin
+# exhaustruct_v5 applies to the core identity types and to every struct of a plugin
 # (matched by the plugin module path, which holds wherever the plugin is checked
 # out). Plugin directories and libs/plugin/sdk-go carry byte-identical copies of
 # this file; tools/checks verifies the copies.
@@ -27,7 +27,7 @@ linters:
   default: none
   enable:
     - exhaustive
-    - exhaustruct
+    - exhaustruct_v5
     - cyclop
     - gocognit
     - nestif
@@ -76,10 +76,14 @@ linters:
 
     exhaustive:
       default-signifies-exhaustive: true
-      ignore-enum-types: ^(golang\.org/x/net/html/atom\.Atom|gopkg\.in/yaml\.v3\.Kind|time\.Weekday)$
+      ignore-types:
+        - ^golang\.org/x/net/html/atom\.Atom$
+        - ^gopkg\.in/yaml\.v3\.Kind$
+        - ^time\.Weekday$
 
-    exhaustruct:
-      include:
+    exhaustruct_v5:
+      explicit-mode: true
+      enforce-patterns:
         - github\.com/jiva-studio/numen/libs/core/kernel/domain/vector\.StoredVector$
         - github\.com/jiva-studio/numen/libs/shared/note/domain\.Address$
         - github\.com/jiva-studio/numen/plugins/.*

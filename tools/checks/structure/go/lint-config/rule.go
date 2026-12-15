@@ -48,18 +48,18 @@ func readExhaustructPatterns(path string) ([]string, error) {
 	var config struct {
 		Linters struct {
 			Settings struct {
-				Exhaustruct struct {
-					Include []string `yaml:"include"`
-					Exclude []string `yaml:"exclude"`
-				} `yaml:"exhaustruct"`
+				ExhaustructV5 struct {
+					EnforcePatterns []string `yaml:"enforce-patterns"`
+					IgnorePatterns  []string `yaml:"ignore-patterns"`
+				} `yaml:"exhaustruct_v5"`
 			} `yaml:"settings"`
 		} `yaml:"linters"`
 	}
 	if err := yaml.Unmarshal(raw, &config); err != nil {
 		return nil, err
 	}
-	exhaustruct := config.Linters.Settings.Exhaustruct
-	return append(slices.Clone(exhaustruct.Include), exhaustruct.Exclude...), nil
+	exhaustruct := config.Linters.Settings.ExhaustructV5
+	return append(slices.Clone(exhaustruct.EnforcePatterns), exhaustruct.IgnorePatterns...), nil
 }
 
 func listStructNames(pkgs []*packages.Package) []string {
@@ -119,7 +119,7 @@ func Check(t *testing.T, workspace load.WorkspacePackages) {
 			t.Fatalf("%s: %v", config, err)
 		}
 		for _, one := range dead {
-			t.Errorf("%s: the exhaustruct pattern %s matches no struct type of the repository", config, one)
+			t.Errorf("%s: the exhaustruct_v5 pattern %s matches no struct type of the repository", config, one)
 		}
 	}
 
