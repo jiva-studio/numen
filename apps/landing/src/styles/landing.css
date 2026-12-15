@@ -2582,7 +2582,7 @@ body > footer a:hover {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.65rem 1.1rem;
+  padding: 0.55rem 1.1rem 0.55rem 0.6rem;
   border: 1px solid color-mix(in srgb, var(--on-accent) 18%, transparent);
   border-radius: 999px;
   background: color-mix(in srgb, var(--deep) 88%, transparent);
