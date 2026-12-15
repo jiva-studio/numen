@@ -140,7 +140,7 @@ func (r *Recognition) Start(ctx context.Context, req Request) (<-chan struct{}, 
 		defer release()
 		// runRecognition reports a failure as the error of the task.
 		_, err := r.runRecognition(ctx, req, release)
-		// gomutants:disable-next-line EXPRESSION_REMOVE,CONDITIONALS_NEGATION,INVERT_LOGICAL reason="Stderr logging of background recognition failure does not affect recognition state."
+		// gomutants:disable-next-line EXPRESSION_REMOVE,INVERT_LOGICAL reason="Stderr logging of background recognition failure does not affect recognition state."
 		if err != nil && ctx.Err() == nil {
 			r.reportError("recognize "+req.Path, err)
 		}
