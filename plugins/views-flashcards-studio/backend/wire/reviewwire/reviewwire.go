@@ -159,7 +159,6 @@ func ParseRating(r api.Rating) review.Rating {
 	case api.RatingEasy:
 		return review.Easy
 	case api.RatingUnspecified:
-		// gomutants:disable-next-line BRANCH_CASE reason="Unspecified rating shares the default zero return."
 		return 0
 	default:
 		return 0
