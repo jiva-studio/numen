@@ -67,15 +67,24 @@ func (s faultyStores) getRepo(v domain.Vault) faultyRepo {
 }
 
 func (s faultyStores) OpenVersionReader(v domain.Vault) (textport.VersionReader, error) {
-	return s.getRepo(v), s.faults.check("open reader")
+	if err := s.faults.check("open reader"); err != nil {
+		return nil, err
+	}
+	return s.getRepo(v), nil
 }
 
 func (s faultyStores) OpenVersionWriter(v domain.Vault) (textport.VersionWriter, error) {
-	return s.getRepo(v), s.faults.check("open writer")
+	if err := s.faults.check("open writer"); err != nil {
+		return nil, err
+	}
+	return s.getRepo(v), nil
 }
 
 func (s faultyStores) OpenContentHashes(v domain.Vault) (textport.ContentHashes, error) {
-	return s.getRepo(v), s.faults.check("open hashes")
+	if err := s.faults.check("open hashes"); err != nil {
+		return nil, err
+	}
+	return s.getRepo(v), nil
 }
 
 type faultyRepo struct {
@@ -139,7 +148,10 @@ type faultyFiles struct {
 }
 
 func (f faultyFiles) Open(domain.Vault) (textport.TextFiles, error) {
-	return f, f.faults.check("open files")
+	if err := f.faults.check("open files"); err != nil {
+		return nil, err
+	}
+	return f, nil
 }
 
 func (f faultyFiles) ReadTextFile(ctx context.Context, pluginID, name string) (textdomain.File, error) {

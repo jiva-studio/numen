@@ -134,7 +134,7 @@ func TestCreateEditFailsWithTheStoreThatFails(t *testing.T) {
 }
 
 func TestFindLiveFailsWithTheStoreThatFails(t *testing.T) {
-	for _, operation := range []string{"get versions", "open hashes", "open files"} {
+	for _, operation := range []string{"open reader", "get versions", "open hashes", "open files"} {
 		s, broken := newFaultyScene(t)
 		s.requestText(t)
 		broken.fail(operation)
@@ -156,7 +156,7 @@ func TestFindLiveDoesNotReadAFileWithNoVersions(t *testing.T) {
 }
 
 func TestReadingTextFailsWithTheStoreThatFails(t *testing.T) {
-	for _, operation := range []string{"get versions", "open files", "read file"} {
+	for _, operation := range []string{"open reader", "get versions", "open files", "read file"} {
 		s, broken := newFaultyScene(t)
 		s.requestText(t)
 		broken.fail(operation)
