@@ -36,7 +36,6 @@ func NewCatalog(source ports.ProfileSource, env ports.Environment, report func(w
 
 // Reload reads the profiles again.
 func (c *Catalog) Reload() {
-	// gomutants:disable-next-line STATEMENT_REMOVE reason="embedded shipped profiles json is valid"
 	c.profiles, c.profilesErr = c.source.Load(func(file string, err error) {
 		c.report("embeddings: skipped the model profile "+file, err)
 	})
