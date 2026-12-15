@@ -13,9 +13,9 @@ export function createPhoneVaultNotes(notes: MobileClients['notes'], noteApi: No
   return {
     listRelatedNotes: async (paths, depth = 1) =>
       (await notes.listRelatedNotes({ paths: [...paths], depth })).graphs.map(mapNoteGraph),
-    getHeadings: async () => new Map(),
-    findNotes: async () => [],
-    createUntitledNote: async () => '',
+    getHeadings: () => Promise.resolve(new Map()),
+    findNotes: () => Promise.resolve([]),
+    createUntitledNote: () => Promise.resolve(''),
     read: async (path) => {
       const answer = await noteApi.readNote(path)
       if (!answer.ok) return { body: '', error: answer.error }
@@ -31,6 +31,6 @@ export function createPhoneVaultNotes(notes: MobileClients['notes'], noteApi: No
       if (answer.error) throw new Error(formatErrorCode(answer.error))
       return formatFingerprint(answer.fileStat) ?? ''
     },
-    readProperties: async () => ({}),
+    readProperties: () => Promise.resolve({}),
   }
 }

@@ -46,7 +46,7 @@ const phone = createPhonePluginHost({
 const kind = computed(
   () =>
     phone.kinds.value.find((one) => one.display?.placement?.pane === 'main') ??
-    phone.kinds.value[0] ??
+    phone.kinds.value.at(0) ??
     null,
 )
 

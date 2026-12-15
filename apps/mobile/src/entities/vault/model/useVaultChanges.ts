@@ -1,6 +1,7 @@
 import { onBeforeUnmount } from 'vue'
 import { wait } from '@numen/core-client'
 import type { VaultChangeEvent } from '@numen/plugin-sdk'
+import { reportFailure, runInBackground } from '@numen/ui'
 
 /** Follows the changes of the vault through `signal` until it is aborted. */
 export type WatchVaultChanges = (signal: AbortSignal) => AsyncIterable<VaultChangeEvent>
@@ -18,18 +19,19 @@ export function useVaultChanges(
 ): void {
   const following = new AbortController()
   const { signal } = following
+  const isStopped = (): boolean => signal.aborted
 
   const follow = async (): Promise<void> => {
-    while (!signal.aborted) {
+    while (!isStopped()) {
       try {
         for await (const event of watch(signal)) onChange(event)
       } catch {
-        if (signal.aborted) return
+        if (isStopped()) return
       }
       await wait(RETRY_DELAY_MS)
     }
   }
 
-  void follow()
+  runInBackground(follow(), reportFailure)
   onBeforeUnmount(() => following.abort())
 }

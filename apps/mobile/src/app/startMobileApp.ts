@@ -29,7 +29,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     listNotes: () => listNotes(clients.files),
     watchVault: (signal) => watchVaultChanges(clients.vault, signal),
     vaultNotes: createPhoneVaultNotes(clients.notes, notes),
-    relations: createRelations(clients.notes, async () => []),
+    relations: createRelations(clients.notes, () => Promise.resolve([])),
     identity: createIdentityApi(clients.identity),
     sync: createSyncApi(plugins, syncService),
     words: createRecoveryWordsApi(),

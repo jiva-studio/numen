@@ -1,6 +1,7 @@
 import { onBeforeUnmount, ref, shallowRef } from 'vue'
 import type { NoteRow } from '@/entities/note'
 import { useVaultChanges, type WatchVaultChanges } from '@/entities/vault'
+import { reportFailure, runInBackground } from '@numen/ui'
 import { formatError } from '@/shared/api/errors'
 
 /** The notes of the vault, listed on mount and again on every change of the vault. */
@@ -25,8 +26,9 @@ export function useNoteList(listNotes: () => Promise<readonly NoteRow[]>, watch:
     }
   }
 
-  void list()
-  useVaultChanges(watch, () => void list())
+  const listInBackground = (): void => runInBackground(list(), reportFailure)
+  listInBackground()
+  useVaultChanges(watch, listInBackground)
   onBeforeUnmount(() => {
     latestList += 1
   })
