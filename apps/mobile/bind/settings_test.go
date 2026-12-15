@@ -66,7 +66,7 @@ func TestCoreWithoutSettingsFileUsesPluginDefaults(t *testing.T) {
 			return
 		case got := <-items:
 			if hasInsecureServerItem(got) {
-				t.Fatalf("a core given no settings file gave Numen Sync the server of %s", filepath.Join(dir, "numen.json"))
+				t.Fatalf("a core without a settings file passed Numen Sync the server of %s", filepath.Join(dir, "numen.json"))
 			}
 		}
 	}

@@ -418,7 +418,7 @@ check_deleted_file() {
   page expect-not-listed Archive/Guide.pdf
 }
 
-check_leave_gets_nothing() {
+check_no_changes_after_leave() {
   forget_note "Shopping list"
   leave_app
   sleep "${LEAVE_S}"
@@ -427,7 +427,7 @@ check_leave_gets_nothing() {
   expect_phone_lacks "Shopping list.md"
 }
 
-check_return_gets_changes() {
+check_changes_on_return() {
   open_app
   expect_phone_note "Shopping list" milk
 }
@@ -471,8 +471,8 @@ main() {
   run_step check_server_away_on_open
   run_step check_moved_file
   run_step check_deleted_file
-  run_step check_leave_gets_nothing
-  run_step check_return_gets_changes
+  run_step check_no_changes_after_leave
+  run_step check_changes_on_return
   run_step check_note_sent_on_leave
   run_step check_note_sent_after_outage
   CURRENT_STEP=""
