@@ -1,8 +1,6 @@
 package container
 
 import (
-	"strings"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	windowidentity "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/identity"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
@@ -63,17 +61,9 @@ func openWindowIdentityUseCases(install pluginInstall, exec *PluginExecution, va
 	return use
 }
 
-// deviceName is the name this device is listed under in the device chain.
-type deviceName struct{ name string }
-
-// GetInstanceName returns the name the application set, or the host name when it set none.
-func (d deviceName) GetInstanceName() string {
-	if d.name != "" {
-		return d.name
+func getDeviceName(res *Resources) identity.DeviceName {
+	if res.Stores.Names != nil {
+		return res.Stores.Names
 	}
-	return licensingadapter.NewAdapter(nil).GetInstanceName()
-}
-
-func getDeviceName(res *Resources) deviceName {
-	return deviceName{name: strings.TrimSpace(res.DeviceName)}
+	return licensingadapter.NewAdapter(nil)
 }

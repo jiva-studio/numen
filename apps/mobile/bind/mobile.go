@@ -21,6 +21,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jiva-studio/numen/apps/mobile/internal/platform"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/identityfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
@@ -39,10 +40,9 @@ const mobileTarget = "mobile.app"
 // Core holds the one server the platform starts. Starting again while active
 // answers with the port it already has.
 type Core struct {
-	mu         sync.Mutex
-	running    *runningCore
-	keys       KeyVault
-	deviceName string
+	mu       sync.Mutex
+	running  *runningCore
+	platform platform.Inputs
 }
 
 // NewCore returns a core with no server running.
@@ -107,7 +107,9 @@ func (c *Core) openAndServe(dir string) (int, error) {
 		container.GetIdentityProgress(res).NotifyChange()
 	}
 	res.Stores.Chains = identityfile.Open(dir)
-	res.DeviceName = c.deviceName
+	if c.platform.DeviceName.GetInstanceName() != "" {
+		res.Stores.Names = c.platform.DeviceName
+	}
 	// The list holds a folder under the name it resolves to, and that is the
 	// name the vault is opened by.
 	filed, err := registerVault(cfg, res, root)
