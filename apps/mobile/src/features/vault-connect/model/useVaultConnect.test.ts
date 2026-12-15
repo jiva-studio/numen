@@ -1,6 +1,6 @@
 /**
  * How the phone connects its vault to a synced vault of the account, or makes a new synced vault of it, and asks
- * first when notes differ.
+ * first when notes differ. The words and answers of that question are in useConnectQuestion.test.ts.
  */
 import { describe, expect, it } from 'vitest'
 import { createSyncApi } from '@/entities/synced-vault'
@@ -49,7 +49,7 @@ describe('useVaultConnect', () => {
     expect(plugin.getRequests('ConnectVault').map((request) => request.body)).toStrictEqual([
       { vaultId: PHONE_VAULT_ID, mode: 'existing', remoteId: 'remote-Test' },
     ])
-    expect(connect.question.value).toBe('')
+    expect(connect.confirmation.question.value).toBe('')
   })
 
   it('asks before it connects a vault with a note of another text', async () => {
@@ -57,33 +57,39 @@ describe('useVaultConnect', () => {
 
     await connect.connectExisting('remote-Test')
 
-    expect(connect.question.value).toBe('1 note differs from the vault in the cloud. Get it anyway?')
+    expect(connect.confirmation.question.value).toBe('1 note differs from the vault in the cloud. Get it anyway?')
     expect(plugin.getRequests('ConnectVault')).toHaveLength(0)
 
-    await connect.confirm()
+    await connect.confirmation.confirm()
 
     expect(plugin.getRequests('ConnectVault').map((request) => request.body)).toStrictEqual([
       { vaultId: PHONE_VAULT_ID, mode: 'existing', remoteId: 'remote-Test' },
     ])
-    expect(connect.question.value).toBe('')
-  })
-
-  it('counts every note that differs in the question', async () => {
-    const { connect } = createConnect({ PreviewConnect: { differCount: 3 } })
-
-    await connect.connectExisting('remote-Test')
-
-    expect(connect.question.value).toBe('3 notes differ from the vault in the cloud. Get it anyway?')
+    expect(connect.confirmation.question.value).toBe('')
+    expect(connect.isBusy.value).toBe(false)
   })
 
   it('connects nothing when the person cancels the question', async () => {
     const { connect, plugin } = createConnect({ PreviewConnect: { differCount: 1 } })
 
     await connect.connectExisting('remote-Test')
-    connect.cancel()
+    connect.confirmation.cancel()
 
-    expect(connect.question.value).toBe('')
+    expect(connect.confirmation.question.value).toBe('')
     expect(plugin.getRequests('ConnectVault')).toHaveLength(0)
+  })
+
+  it('says why the confirmed connection failed', async () => {
+    const { connect } = createConnect({
+      PreviewConnect: { differCount: 1 },
+      ConnectVault: new PluginRefusal('failed_precondition', 'the vault is synced already', 400),
+    })
+
+    await connect.connectExisting('remote-Test')
+    await connect.confirmation.confirm()
+
+    expect(connect.problem.value).toContain('the vault is synced already')
+    expect(connect.isBusy.value).toBe(false)
   })
 
   it('makes a new synced vault of the vault of the phone', async () => {
