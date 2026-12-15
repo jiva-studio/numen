@@ -5,6 +5,7 @@
 import { computed, ref, type Ref } from 'vue'
 import type { VaultEntry, WorkspaceHost } from '@numen/plugin-sdk'
 import { createNamedIcon, getCurrentDate } from '@numen/ui'
+import { createNoteRow } from '@/entities/note'
 
 interface PhoneWorkspaceDeps {
   readonly lastPath: Readonly<Ref<string | null>>
@@ -18,7 +19,6 @@ const getEntryIconName = (entry: VaultEntry | null, isOpen: boolean): string => 
   return 'file'
 }
 
-const getTitle = (path: string): string => (path.split('/').pop() ?? '').replace(/\.md$/, '')
 
 const formatDay = (date: Date): string =>
   [date.getFullYear(), date.getMonth() + 1, date.getDate()]
@@ -56,6 +56,6 @@ export function createPhoneWorkspace(deps: PhoneWorkspaceDeps): WorkspaceHost {
       getCommand: () => null,
       getEntry: (entry, isOpen) => createNamedIcon(getEntryIconName(entry, isOpen)),
     },
-    getNoteInFocus: () => ({ path: openingPath.value, title: getTitle(openingPath.value) }),
+    getNoteInFocus: () => ({ path: openingPath.value, title: createNoteRow(openingPath.value).title }),
   }
 }

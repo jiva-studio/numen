@@ -8,6 +8,7 @@ import {
   type MaybeRefOrGetter,
 } from 'vue'
 import type { AnyTabKind } from '@numen/plugin-loader'
+import { createNoteRow } from '@/entities/note'
 
 interface OpenTab {
   readonly kind: AnyTabKind
@@ -16,7 +17,6 @@ interface OpenTab {
   readonly scope: EffectScope
 }
 
-const getTitle = (path: string): string => (path.split('/').pop() ?? path).replace(/\.md$/, '')
 
 /**
  * One tab of `kind`, opened on `path` once there is one and moved to every next path. The tab is closed when the
@@ -61,7 +61,7 @@ export function usePluginTab(
       if (nextKind === null || !nextPath) return
       const open = tab.value
       if (open === null) openTab(nextKind, nextPath)
-      else void open.kind.address?.navigate?.(open.state, nextPath, getTitle(nextPath))
+      else void open.kind.address?.navigate?.(open.state, nextPath, createNoteRow(nextPath).title)
     },
     { immediate: true },
   )
