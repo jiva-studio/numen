@@ -24,11 +24,12 @@ export interface RecoveryWordsApi {
   copy(text: string): Promise<Result<undefined, string>>
 }
 
+/** A native rejection carries the text of the phone, which is shown as it is. */
 async function runNative<T>(call: () => Promise<T>): Promise<Result<T, string>> {
   try {
     return asValue(await call())
   } catch (error) {
-    return asFailure(formatError(error))
+    return asFailure(error instanceof Error && error.message.trim() ? error.message.trim() : formatError(error))
   }
 }
 
