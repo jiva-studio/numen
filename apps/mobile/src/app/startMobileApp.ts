@@ -15,7 +15,6 @@ import { watchVaultChanges, type WatchVaultChanges } from '@/entities/vault'
 import { createMobileClients, startCore } from '@/shared/api/clients'
 import { formatError } from '@/shared/api/errors'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'
-import { readShippedPluginIds } from '@/shared/lib/shippedPlugins'
 import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPhonePluginHost'
 import { createPhoneWorkspace } from './plugins/createPhoneWorkspace'
 import { startPhonePlugins } from './plugins/startPhonePlugins'
@@ -32,7 +31,6 @@ interface MobileServices {
   readonly words: RecoveryWordsApi
 }
 
-/** The note opened last, a note a plugin asks to open, and what the plugins report as an error. */
 function createFocus() {
   const lastPath = ref<string | null>(null)
   const requested = shallowRef<{ readonly path: string } | null>(null)
@@ -70,7 +68,8 @@ export async function startMobileApp(): Promise<MobileServices> {
     relations: createRelations(clients.notes, () => Promise.resolve([])),
     onError: (_pluginId, error) => focus.showError(formatError(error)),
   })
-  runInBackground(startPhonePlugins(phone, readShippedPluginIds()), reportFailure)
+  const shipped = JSON.parse(String(import.meta.env.VITE_NUMEN_PLUGINS ?? '[]')) as readonly string[]
+  runInBackground(startPhonePlugins(phone, shipped), reportFailure)
   return {
     notes,
     listNotes: () => listNotes(clients.files),

@@ -4,14 +4,22 @@
  */
 import { computed, ref, type Ref } from 'vue'
 import type { WorkspaceHost } from '@numen/plugin-loader'
+import { getCurrentDate } from '@numen/ui'
 import { getNoteRef } from '@/entities/note'
-import { getEntryIcon, getToday } from '@/shared/lib/workspace'
+import { getEntryIcon } from '@/entities/file'
 
 interface PhoneWorkspaceDeps {
   readonly lastPath: Readonly<Ref<string | null>>
   readonly readOpeningPath: () => Promise<string>
   readonly open: (path: string) => void
   readonly showError: (text: string) => void
+}
+
+const getToday = (): string => {
+  const date = getCurrentDate()
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((part) => String(part).padStart(2, '0'))
+    .join('-')
 }
 
 export function createPhoneWorkspace(deps: PhoneWorkspaceDeps): WorkspaceHost {

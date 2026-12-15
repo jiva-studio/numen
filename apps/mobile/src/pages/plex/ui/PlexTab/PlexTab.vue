@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The Plex tab: the main-pane kind the plugins registered, drawn on `path`, the note opened last, with the stylesheet
- * of its plugin. Each change of the vault is emitted as `change`, for the plugins to hear of it.
+ * of its plugin. Each change of the vault is emitted as `change`, which the app passes to the plugins.
  */
 import { computed } from 'vue'
 import { usePluginStyles, type AnyTabKind, type VaultChangeEvent } from '@numen/plugin-loader'
