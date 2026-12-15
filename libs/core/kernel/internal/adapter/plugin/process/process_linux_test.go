@@ -112,7 +112,9 @@ func TestHideInheritedFilesKeepsPipeOutOfChild(t *testing.T) {
 		t.Fatalf("hide inherited files: %v", err)
 	}
 
-	out, err := exec.CommandContext(t.Context(), "ls", "/proc/self/fd").Output()
+	// ls lists the descriptors of the shell, its parent, which waits for it: the directory ls reads takes a
+	// descriptor of ls itself, which can have the number of a pipe end.
+	out, err := exec.CommandContext(t.Context(), "sh", "-c", "ls /proc/$$/fd; true").Output()
 	if err != nil {
 		t.Fatalf("list descriptors of the child: %v", err)
 	}
