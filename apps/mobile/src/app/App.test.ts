@@ -6,7 +6,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { Code, ConnectError } from '@connectrpc/connect'
 import type * as Capacitor from '@capacitor/core'
 import { CapacitorException } from '@capacitor/core'
-import { IonToast } from '@ionic/vue'
+import { IonModal, IonToast } from '@ionic/vue'
 import { formatErrorMessage } from '@numen/result'
 import { NoteSheet } from '@/pages/note-sheet'
 import App from './App.vue'
@@ -145,6 +145,27 @@ describe('App startup and page wiring', () => {
     expect(toast.props('isOpen')).toBe(true)
     expect(toast.props('message')).toBe(formatErrorMessage(caughtError))
     expect(toast.props('message')).not.toContain('permission denied')
+
+    app.unmount()
+  })
+})
+
+describe('App and Numen Sync', () => {
+  it('opens Numen Sync over the vault from the action at its top and closes it when dismissed', async () => {
+    answerWith({})
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+    const isSyncOpen = () => app.findAllComponents(IonModal).some((modal) => modal.props('isOpen') === true)
+    expect(isSyncOpen()).toBe(false)
+
+    await app.get('[data-testid="open-sync"]').trigger('click')
+    await flushPromises()
+    expect(isSyncOpen()).toBe(true)
+
+    const open = app.findAllComponents(IonModal).find((modal) => modal.props('isOpen') === true)
+    open?.vm.$emit('didDismiss', new CustomEvent('didDismiss'))
+    await flushPromises()
+    expect(isSyncOpen()).toBe(false)
 
     app.unmount()
   })

@@ -14,6 +14,10 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      // Before '@numen/core-client', which would take this path as its own prefix.
+      '@numen/core-client/testing': fileURLToPath(
+        new URL('../../libs/core/client/src/testing/index.ts', import.meta.url),
+      ),
       '@numen/core-client': fileURLToPath(
         new URL('../../libs/core/client/src/index.ts', import.meta.url),
       ),

@@ -46,3 +46,38 @@ describe('startCore and createMobileClients', () => {
     expect(authorized).toEqual(['Bearer t0ken', 'Bearer t0ken'])
   })
 })
+
+describe('startCore and the identity and plugin calls of the page', () => {
+  it('binds the identity client to the loopback port of the core with bearer auth', async () => {
+    const request: string[] = []
+    const authorized: (string | null)[] = []
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      request.push(input instanceof Request ? input.url : String(input))
+      authorized.push(new Headers(init?.headers).get('Authorization'))
+      return new Response('{}', { headers: { 'content-type': 'application/json' } })
+    })
+
+    const { transport } = await startCore()
+    await createMobileClients(transport).identity.getIdentity({})
+
+    expect(request).toEqual([`http://127.0.0.1:${PORT}/numen.v1.IdentityService/GetIdentity`])
+    expect(authorized).toEqual(['Bearer t0ken'])
+  })
+
+  it('sends the calls of a plugin service to the core with the token of this start', async () => {
+    const request: string[] = []
+    const authorized: (string | null)[] = []
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      request.push(input instanceof Request ? input.url : String(input))
+      authorized.push(new Headers(init?.headers).get('Authorization'))
+      return new Response('{"vaults":[]}', { headers: { 'content-type': 'application/json' } })
+    })
+
+    const { plugins } = await startCore()
+    const answer = await plugins.call('md.numen.tools.sync', 'ListRemoteVaults', {})
+
+    expect(answer).toStrictEqual({ ok: true, value: { vaults: [] } })
+    expect(request).toEqual([`http://127.0.0.1:${PORT}/md.numen.tools.sync/ListRemoteVaults`])
+    expect(authorized).toEqual(['Bearer t0ken'])
+  })
+})
