@@ -149,3 +149,17 @@ func TestListItemsListsTheVersionsOfACommandWithItemsAndNothingForOthers(t *test
 		t.Errorf("Delete text listed %+v (%v)", lists[3].Items, lists[3].Err)
 	}
 }
+
+func TestRunCommandKeepsTheReasonOfAVersionThatIsNotOffered(t *testing.T) {
+	declared := newProofreading()
+	commands := newUseCases(declared, declared, getTypes()).withVersions(&proofreadingVersions{})
+
+	for name, call := range map[string]plugin.CommandCall{
+		"run":    {PluginID: "org.example.ears", Command: "proofread", Path: "talks/a.mp3", ItemID: "org.example.ears/gone"},
+		"delete": {Command: text.DeleteCommand, Path: "talks/a.mp3", ItemID: "org.example.ears/gone"},
+	} {
+		if _, err := commands.RunCommand.Execute(t.Context(), getVault(), call); !errors.Is(err, plugin.ErrBadArguments) || !errors.Is(err, text.ErrInvalidVersion) {
+			t.Errorf("%s: the call answered %v, want %v and %v", name, err, plugin.ErrBadArguments, text.ErrInvalidVersion)
+		}
+	}
+}

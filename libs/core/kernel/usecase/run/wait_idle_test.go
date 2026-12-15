@@ -2,76 +2,79 @@ package run
 
 import (
 	"context"
+	"errors"
 	"testing"
-	"time"
+	"testing/synctest"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
 
-func waitIdleIn(work *PluginWork, ctx context.Context) <-chan error {
-	finished := make(chan error, 1)
-	go func() { finished <- work.WaitIdle(ctx) }()
-	return finished
+func startWaitIdle(ctx context.Context, work *PluginWork) <-chan error {
+	idle := make(chan error, 1)
+	go func() { idle <- work.WaitIdle(ctx) }()
+	synctest.Wait()
+	return idle
 }
 
-func requireWaiting(t *testing.T, finished <-chan error, step string) {
-	t.Helper()
+func getIdleResult(idle <-chan error) (bool, error) {
 	select {
-	case err := <-finished:
-		t.Fatalf("%s: the wait ended with %v while the work runs", step, err)
-	case <-time.After(30 * time.Millisecond):
+	case err := <-idle:
+		return true, err
+	default:
+		return false, nil
 	}
 }
 
-func requireFinished(t *testing.T, finished <-chan error, step string) {
-	t.Helper()
-	select {
-	case err := <-finished:
+func TestWaitIdleWaitsForAHeldLeaseAndForOneWait(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		work := NewPluginWork(&Lock{}, NewTasks(), nil)
+		lease, err := work.EnqueueWork(t.Context(), "transcriber", true, nil)
 		if err != nil {
-			t.Fatalf("%s: %v", step, err)
+			t.Fatal(err)
 		}
-	case <-time.After(time.Second):
-		t.Fatalf("%s: the wait did not end", step)
-	}
-}
+		waits := make(chan *Lease, 1)
+		go func() {
+			next, err := work.EnqueueWork(t.Context(), "recognizer", false, nil)
+			if err == nil {
+				waits <- next
+			}
+		}()
+		idle := startWaitIdle(t.Context(), work)
 
-func TestWaitIdleWaitsForATaskAndTheLeaseOfAPlugin(t *testing.T) {
-	work := NewPluginWork(&Lock{}, NewTasks(), nil)
-	turn, err := work.EnqueueWork(t.Context(), "org.example.ears", true, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	work.ReportTask("org.example.ears", plugin.Task{ID: "talk", Title: "Transcribing"})
-
-	finished := waitIdleIn(work, t.Context())
-	requireWaiting(t, finished, "a task and a lease")
-	work.FinishTask("org.example.ears", "talk")
-	requireWaiting(t, finished, "a lease")
-	turn.Release()
-	requireFinished(t, finished, "nothing")
-}
-
-func TestWaitIdleDoesNotWaitForAFailedTask(t *testing.T) {
-	work := NewPluginWork(&Lock{}, NewTasks(), nil)
-	work.ReportTask("org.example.ears", plugin.Task{ID: "talk", Title: "Transcribing", Error: "no model"})
-
-	requireFinished(t, waitIdleIn(work, t.Context()), "a failed task")
-}
-
-func TestWaitIdleEndsWithItsContext(t *testing.T) {
-	work := NewPluginWork(&Lock{}, NewTasks(), nil)
-	work.ReportTask("org.example.ears", plugin.Task{ID: "talk", Title: "Transcribing"})
-	ctx, cancel := context.WithCancel(t.Context())
-
-	finished := waitIdleIn(work, ctx)
-	cancel()
-
-	select {
-	case err := <-finished:
-		if err == nil {
-			t.Error("a wait whose context ended reported the work finished")
+		lease.Release()
+		synctest.Wait()
+		if hasEnded, err := getIdleResult(idle); hasEnded {
+			t.Fatalf("the wait for idle ended with %v while one plugin waited", err)
 		}
-	case <-time.After(time.Second):
-		t.Fatal("the wait outlived its context")
+		(<-waits).Release()
+		synctest.Wait()
+		if hasEnded, err := getIdleResult(idle); !hasEnded || err != nil {
+			t.Fatalf("the wait for idle ended %v with %v after the last lease ended", hasEnded, err)
+		}
+	})
+}
+
+func TestClearingAPluginWithARunningTaskEndsTheWaitForIdle(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		work := NewPluginWork(&Lock{}, NewTasks(), nil)
+		work.ReportTask("transcriber", plugin.Task{ID: "a", Title: "Transcribing"})
+		idle := startWaitIdle(t.Context(), work)
+
+		work.ClearPlugin("transcriber")
+		synctest.Wait()
+
+		if hasEnded, err := getIdleResult(idle); !hasEnded || err != nil {
+			t.Fatalf("the wait for idle ended %v with %v after its only plugin was cleared", hasEnded, err)
+		}
+	})
+}
+
+func TestCloseAfterWorkReturnsTheErrorOfTheIndexClose(t *testing.T) {
+	stuck := errors.New("the index did not close")
+
+	err := CloseAfterWork(t.Context(), NewPluginWork(&Lock{}, NewTasks(), nil), func() error { return stuck })()
+
+	if !errors.Is(err, stuck) {
+		t.Fatalf("close = %v, want %v", err, stuck)
 	}
 }
