@@ -14,7 +14,8 @@ const (
 	// SourcePlugin marks a log entry that is a line a plugin process wrote to its output.
 	SourcePlugin = "plugin"
 
-	pluginProperty = "plugin"
+	pluginProperty   = "plugin"
+	durationProperty = "durationMs"
 
 	maxOutputLineBytes = 8 * 1024
 	outputQueueLines   = 256

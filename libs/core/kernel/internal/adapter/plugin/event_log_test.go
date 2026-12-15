@@ -187,7 +187,7 @@ func TestAStartOfAPluginIsLoggedWithWhoStartedItAndWhy(t *testing.T) {
 		t.Fatalf("the log holds %d start entries, want one; all: %+v", len(starts), starts)
 	}
 	want := quote(map[string]string{"plugin": "md.test.outline", "requester": "Events", "reason": "files changed"})
-	if got := starts[0]; got.Level != domainlogs.LevelInfo || got.Source != domainlogs.SourceCore || !maps.Equal(got.Properties, want) {
+	if got := starts[0]; got.Level != domainlogs.LevelInfo || got.Source != domainlogs.SourceCore || !maps.Equal(takeDuration(t, got.Properties), want) {
 		t.Errorf("the start entry = %+v, want level info, source core and properties %v", got, want)
 	}
 
@@ -312,6 +312,37 @@ func TestAPluginProcessThatEndsOnItsOwnIsLoggedWithHowItEnded(t *testing.T) {
 	want := quote(map[string]string{"plugin": "org.example.sample", "status": getKilledStatus()})
 	if got := log.listEntries(exitedMessage)[0]; got.Level != domainlogs.LevelError || got.Source != domainlogs.SourceCore || !maps.Equal(got.Properties, want) {
 		t.Errorf("the exit entry = %+v, want level error, source core and properties %v", got, want)
+	}
+}
+
+// takeDuration checks that the properties hold the milliseconds an action took, and returns the others.
+func takeDuration(t *testing.T, properties map[string]string) map[string]string {
+	t.Helper()
+	others := maps.Clone(properties)
+	took, err := strconv.ParseFloat(others["durationMs"], 64)
+	if err != nil || took < 0 {
+		t.Errorf("the entry holds the duration %q, want the milliseconds the action took", others["durationMs"])
+	}
+	delete(others, "durationMs")
+	return others
+}
+
+func TestAStopTheHostMakesIsLoggedWithHowLongItTook(t *testing.T) {
+	host := newDiscoveredHost(t)
+	log := openHostLog(host)
+	startSamplePlugin(t, host)
+
+	if err := host.Management.Teardown.StopPlugin(t.Context(), "org.example.sample"); err != nil {
+		t.Fatalf("StopPlugin: %v", err)
+	}
+
+	stops := log.listEntries("Plugin stopped")
+	if len(stops) != 1 {
+		t.Fatalf("the log holds %d stop entries, want one; all: %+v", len(stops), stops)
+	}
+	want := quote(map[string]string{"plugin": "org.example.sample"})
+	if got := stops[0]; got.Level != domainlogs.LevelInfo || got.Source != domainlogs.SourceCore || !maps.Equal(takeDuration(t, got.Properties), want) {
+		t.Errorf("the stop entry = %+v, want level info, source core and properties %v", got, want)
 	}
 }
 

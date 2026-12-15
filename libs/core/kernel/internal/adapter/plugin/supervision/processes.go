@@ -134,9 +134,10 @@ func (p *Processes) Start(ctx context.Context, launch Launch, sup *lifecycle.Sup
 	if p.getLauncher() != nil || launch.BuiltIn == nil {
 		start = p.startPluginProcess
 	}
+	began := p.clock.Now()
 	endpoint, err := start(ctx, launch, sup)
 	if err == nil {
-		RecordPluginStart(p.Output.Record, launch.Plugin.Manifest.ID, launch.Lease.Holder)
+		RecordPluginStart(p.Output.Record, launch.Plugin.Manifest.ID, launch.Lease.Holder, p.clock.Now().Sub(began))
 	}
 	return endpoint, err
 }

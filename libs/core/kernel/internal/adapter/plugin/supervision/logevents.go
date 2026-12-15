@@ -1,10 +1,12 @@
 package supervision
 
 import (
-	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"os"
 	"strconv"
+	"time"
+
+	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
 
 func RecordDependencyStatus(record func(domainlogs.Entry), id string, status plugin.DependencyStatus) {
@@ -36,9 +38,12 @@ func ReportPluginFailure(record func(domainlogs.Entry)) func(plugin.Failure) {
 	}
 }
 
-// RecordPluginStart records that the plugin started, and who started it and why.
-func RecordPluginStart(record func(domainlogs.Entry), pluginID string, starter plugin.Holder) {
-	properties := map[string]string{pluginProperty: strconv.Quote(pluginID), "requester": strconv.Quote(starter.Who), "reason": strconv.Quote(starter.Why)}
+// RecordPluginStart records that the plugin started, who started it and why, and how long the start took.
+func RecordPluginStart(record func(domainlogs.Entry), pluginID string, starter plugin.Holder, took time.Duration) {
+	properties := map[string]string{
+		pluginProperty: strconv.Quote(pluginID), "requester": strconv.Quote(starter.Who), "reason": strconv.Quote(starter.Why),
+		durationProperty: formatMilliseconds(took),
+	}
 	if starter.PluginID != "" {
 		properties["requester_plugin"] = strconv.Quote(starter.PluginID)
 	}
@@ -46,6 +51,21 @@ func RecordPluginStart(record func(domainlogs.Entry), pluginID string, starter p
 		properties["requester_connection"] = strconv.Quote(starter.ConnectionID)
 	}
 	record(domainlogs.Entry{Level: domainlogs.LevelInfo, Source: domainlogs.SourceCore, Message: "Plugin started", Properties: properties})
+}
+
+// RecordPluginStop records that the host stopped the process of the plugin, and how long the stop took.
+func RecordPluginStop(record func(domainlogs.Entry), pluginID string, took time.Duration) {
+	if record == nil {
+		return
+	}
+	record(domainlogs.Entry{
+		Level: domainlogs.LevelInfo, Source: domainlogs.SourceCore, Message: "Plugin stopped",
+		Properties: map[string]string{pluginProperty: strconv.Quote(pluginID), durationProperty: formatMilliseconds(took)},
+	})
+}
+
+func formatMilliseconds(took time.Duration) string {
+	return strconv.FormatFloat(float64(took.Microseconds())/1000.0, 'f', -1, 64)
 }
 
 // RecordPluginExit records that the process of the plugin ended without the host asking it to stop, with the

@@ -74,7 +74,7 @@ func NewPluginRoles(clock PluginClock, target string, dirs ...string) (*PluginMa
 	registry := plugin.NewRegistry(plugin.RegistryDeps{Set: set, Mode: mode, Supervisors: sups, Readers: readers, GetTools: toolbridge.ListKeptItems(files)})
 	config := plugin.NewConfigPush(plugin.ConfigPushDeps{Set: set, Supervisors: sups, Report: errs.Report, Health: sink})
 	processes := supervision.NewProcesses(sups, clock, errs.Report, services, files, config.GetProcessNice)
-	stopper := supervision.NewStopper(sups, processes, services, clock, errs.Report)
+	stopper := supervision.NewStopper(sups, processes, services, clock, errs.Report, processes.Output.Record)
 	evictor := supervision.NewEvictor(stopper)
 	scan := plugin.NewScanGate()
 	requirements := plugin.NewRequirements()
