@@ -148,7 +148,6 @@ func splitVersion(version string) (core []string, prerelease string) {
 }
 
 func compareNumbers(a, b []string) int {
-	// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="getNumber returns 0 out of bounds on both sides."
 	for i := range max(len(a), len(b)) {
 		if order := compareInts(getNumber(a, i), getNumber(b, i)); order != 0 {
 			return order

@@ -2,6 +2,8 @@ package bookwire
 
 import (
 	"errors"
+	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -10,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/readers-epub/backend/api"
+	"github.com/jiva-studio/numen/plugins/readers-epub/backend/epub"
 	"github.com/jiva-studio/numen/plugins/readers-epub/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/readers-epub/backend/usecase/books"
 )
@@ -98,5 +101,24 @@ func TestMethodsAnswerTheBookAndItsPlaces(t *testing.T) {
 	offset, err := methods.FindOffset(ctx, api.FindOffsetRequest{Path: "guided.epub", Cfi: "epubcfi(/8/4!/4/2/1:17)"})
 	if err != nil || offset.Offset != book.Documents[1].Offset+len("Epilogue of the ") {
 		t.Errorf("FindOffset = %+v (%v)", offset, err)
+	}
+}
+
+// A book of more than a thousand documents, parts and printed pages answers the first thousand of each.
+func TestTheBookAnswersAtMostAThousandOfEachList(t *testing.T) {
+	book := &epub.Book{Title: "The Long Atlas", Text: "Atlas"}
+	for i := range 1001 {
+		book.Documents = append(book.Documents, epub.Document{Path: fmt.Sprintf("map%d.xhtml", i), Offset: i})
+		book.Parts = append(book.Parts, epub.Part{Title: fmt.Sprintf("Map %d", i), Offset: i, Level: 1})
+		book.Pages = append(book.Pages, epub.Page{Label: strconv.Itoa(i + 1), Offset: i})
+	}
+
+	res := BuildGetBookResponse(book)
+
+	if len(res.Documents) != 1000 || len(res.Parts) != 1000 || len(res.PrintedPages) != 1000 {
+		t.Errorf("answered %d documents, %d parts and %d pages, want 1000 of each", len(res.Documents), len(res.Parts), len(res.PrintedPages))
+	}
+	if last := res.Parts[len(res.Parts)-1]; last.Title != "Map 999" {
+		t.Errorf("the last part answered is %q, want Map 999", last.Title)
 	}
 }

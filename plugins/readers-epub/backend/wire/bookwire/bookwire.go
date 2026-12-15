@@ -12,7 +12,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/readers-epub/backend/usecase/books"
 )
 
-// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="mostListed caps the maximum number of items returned in a book summary"
 const mostListed = 1000
 
 // Methods answers the book methods with a books.Reader.

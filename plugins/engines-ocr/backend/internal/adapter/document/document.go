@@ -107,7 +107,6 @@ func (r *Reader) startWorkers() error {
 	})
 	// gomutants:disable-next-line BRANCH_IF reason="webassembly.Init uses the embedded PDFium binary and fixed configuration."
 	if err != nil {
-		// gomutants:disable-next-line RETURN_ERROR_NIL reason="webassembly.Init uses the embedded PDFium binary and fixed configuration."
 		return err
 	}
 	r.workers = started
