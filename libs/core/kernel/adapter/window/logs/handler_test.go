@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -24,8 +25,9 @@ func (fixedClock) Now() time.Time { return time.Date(2026, 11, 18, 12, 0, 0, 0, 
 
 func TestWriteLogAndWatchLogsStreamEntriesOverConnect(t *testing.T) {
 	entries := logfiles.NewEntries()
-	record := usecaselogs.NewRecord(entries, nil, func() domainlogs.Level { return domainlogs.LevelDebug }, fixedClock{})
-	watch := usecaselogs.NewWatch(entries, nil, fixedClock{})
+	files := logfiles.NewBesideIndex(filepath.Join(t.TempDir(), "index.db"))
+	record := usecaselogs.NewRecord(entries, files, func() domainlogs.Level { return domainlogs.LevelDebug }, fixedClock{})
+	watch := usecaselogs.NewWatch(entries, files, fixedClock{})
 	handler := windowlogs.NewHandler(watch, record, func() domainlogs.Level { return domainlogs.LevelDebug }, func(domainlogs.Level) error { return nil })
 
 	mux := http.NewServeMux()

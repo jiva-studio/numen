@@ -39,24 +39,15 @@ func NewRecord(entries EntryAppender, store Store, level func() logs.Level, cloc
 // Write normalizes entry, drops it when its severity is below the configured level, appends it to
 // the in-memory stream and writes it to the store. It reports whether the store persisted the entry.
 func (r *Record) Write(entry logs.Entry) (bool, error) {
-	activeLevel := logs.DefaultLevel
-	if r.getLevel != nil {
-		activeLevel = r.getLevel()
-	}
 	var now time.Time
-	if entry.Time.IsZero() && r.clock != nil {
+	if entry.Time.IsZero() {
 		now = r.clock.Now()
 	}
-	normalized, shouldRecord, err := logs.Prepare(entry, activeLevel, now)
+	normalized, shouldRecord, err := logs.Prepare(entry, r.getLevel(), now)
 	if err != nil || !shouldRecord {
 		return false, err
 	}
-	if r.entries != nil {
-		r.entries.Append(normalized)
-	}
-	if r.store == nil {
-		return false, nil
-	}
+	r.entries.Append(normalized)
 	return r.store.WriteEntry(normalized)
 }
 
