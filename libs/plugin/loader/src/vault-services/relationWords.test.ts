@@ -8,7 +8,7 @@ import {
   mapConnectionToWire,
   roleCodes,
   writeMarker,
-} from './relationWords'
+} from '.'
 
 describe('the roles of the schema', () => {
   // The roles come from the schema, so a role added there is covered here.

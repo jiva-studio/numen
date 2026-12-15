@@ -67,3 +67,13 @@ describe('the settings the code reads', () => {
     }
   })
 })
+
+describe('the windows the plex runs in', () => {
+  it('are the editor and the phone', () => {
+    const { targets } = JSON.parse(
+      readFileSync(resolve(import.meta.dirname, '../manifest.json'), 'utf8'),
+    ) as { targets: readonly string[] }
+
+    expect(targets).toStrictEqual(['desktop.editor', 'mobile.app'])
+  })
+})

@@ -2,6 +2,7 @@
  * What the vault page shows when startup fails or the opening note cannot be fetched.
  */
 import { describe, expect, it, vi } from 'vitest'
+import { h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { IonToast } from '@ionic/vue'
@@ -77,6 +78,52 @@ describe('VaultPage header', () => {
     await action.trigger('click')
 
     expect(page.emitted('open-sync')).toHaveLength(1)
+    page.unmount()
+  })
+})
+
+describe('VaultPage tabs', () => {
+  const mountWithTabs = (notes: NoteApi) =>
+    mount(VaultPage, {
+      props: { notes },
+      attachTo: document.body,
+      slots: {
+        notes: ({ open, lastPath }: { open: (path: string) => void; lastPath: string | null }) =>
+          h('button', { 'data-testid': 'pick-bread', onClick: () => open('Bread.md') }, lastPath ?? ''),
+        plex: ({ lastPath }: { lastPath: string | null }) => h('p', { 'data-testid': 'plex-focus' }, lastPath ?? ''),
+        note: ({ path }: { path: string }) => h('p', { 'data-testid': 'sheet' }, path),
+      },
+    })
+
+  it('offers the Notes and Plex tabs', async () => {
+    const page = mountWithTabs(createNotesStub())
+    await flushPromises()
+
+    expect(page.get('[data-testid="tab-notes"]').text()).toBe('Notes')
+    expect(page.get('[data-testid="tab-plex"]').text()).toBe('Plex')
+    page.unmount()
+  })
+
+  it('shows no row of its own for the note the vault opens with', async () => {
+    const page = mountWithTabs(createNotesStub({ getOpeningPath: vi.fn().mockResolvedValue('Cooking.md') }))
+    await flushPromises()
+
+    expect(page.find('[data-testid="note"]').exists()).toBe(false)
+    page.unmount()
+  })
+
+  it('opens the note a tab asks for and hands both tabs the note last opened', async () => {
+    const page = mountWithTabs(createNotesStub({ getOpeningPath: vi.fn().mockResolvedValue('Cooking.md') }))
+    await flushPromises()
+    expect(document.querySelector('[data-testid="sheet"]')?.textContent).toBe('Cooking.md')
+    expect(page.get('[data-testid="plex-focus"]').text()).toBe('Cooking.md')
+
+    await page.get('[data-testid="pick-bread"]').trigger('click')
+    await flushPromises()
+
+    expect(document.querySelector('[data-testid="sheet"]')?.textContent).toBe('Bread.md')
+    expect(page.get('[data-testid="pick-bread"]').text()).toBe('Bread.md')
+    expect(page.get('[data-testid="plex-focus"]').text()).toBe('Bread.md')
     page.unmount()
   })
 })

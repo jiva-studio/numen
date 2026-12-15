@@ -4,9 +4,9 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { NOTE_ERROR_CODE, NOTE_MARKER, NOTE_ROLE } from '@numen/core-client'
+import { createRelations } from '@numen/plugin-loader'
 import { createHandledClients } from '@/testing/coreAnswers'
 import { createLinkApi } from './notes'
-import { createRelations } from './relations'
 
 const request = {
   getNoteConnection: vi.fn(),
