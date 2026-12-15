@@ -12,7 +12,7 @@ import { NoteSheet } from '@/pages/note-sheet'
 import App from './App.vue'
 
 const plugin = vi.hoisted(() => ({
-  start: vi.fn(async () => ({ port: 45123, dir: '/data', token: 't0ken' })),
+  start: vi.fn(async () => ({ port: 45123, dir: '/data', token: 't0ken', syncService: 'test.sync.service' })),
 }))
 
 vi.mock('@capacitor/core', async (importOriginal) => ({

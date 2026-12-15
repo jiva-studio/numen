@@ -16,8 +16,9 @@ export interface WireVault {
   readonly problem: string
 }
 
-/** The id of the one vault of the phone. */
 export const PHONE_VAULT_ID = 'vault-phone'
+
+export const SYNC_SERVICE = 'test.sync.service'
 
 export function createWireVault(overrides: Partial<WireVault> = {}): WireVault {
   return {

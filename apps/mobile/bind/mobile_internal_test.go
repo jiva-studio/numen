@@ -1257,6 +1257,12 @@ func TestStart_WiresPluginLifecyclesForSuspendAndResume(t *testing.T) {
 	}
 }
 
+func TestSyncService_ReturnsTheServiceOfTheSyncPlugin(t *testing.T) {
+	if got := NewCore().SyncService(); got != syncapi.Service {
+		t.Errorf("SyncService() = %q, want %q", got, syncapi.Service)
+	}
+}
+
 func TestStart_WithIdentityDeliversSuspendAndResumeToSyncPlugin(t *testing.T) {
 	core := NewCore()
 	core.SetKeyVault(memoryKeys{keys: map[string]string{"identity": "record"}})

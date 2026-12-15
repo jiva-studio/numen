@@ -44,7 +44,7 @@ export function createPluginFetch(answers: Readonly<Record<string, Answer>> = {}
   const requests: PluginRequest[] = []
   const streams: OpenStream[] = []
 
-  const fetcher = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const fetchPlugin = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = input instanceof Request ? input.url : String(input)
     const headers = new Headers(init?.headers)
     const text = typeof init?.body === 'string' ? init.body : ''
@@ -115,7 +115,7 @@ export function createPluginFetch(answers: Readonly<Record<string, Answer>> = {}
   }
 
   return {
-    fetch: fetcher as typeof fetch,
+    fetch: fetchPlugin as typeof fetch,
     requests,
     streams,
     /** The requests of one method, in the order they were sent. */

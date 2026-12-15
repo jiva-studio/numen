@@ -10,7 +10,7 @@ import { createIdentityApi } from '@/entities/identity'
 import { createSyncApi } from '@/entities/synced-vault'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
-import { tick, typeInto } from '@/shared/testing/fields'
+import { enterText, tick } from '@/shared/testing/fields'
 import {
   COMPUTER_WORDS,
   RECOVERY_WORDS,
@@ -19,6 +19,7 @@ import {
 import { createPluginFetch, PluginRefusal, waitForStream } from '@/shared/testing/pluginFetch'
 import {
   PHONE_VAULT_ID,
+  SYNC_SERVICE,
   createRemoteVault,
   createStatusChange,
   createWireVault,
@@ -62,7 +63,7 @@ async function openSync(options: PhoneOptions = {}) {
   const page = mount(SyncPage, {
     props: {
       identity: createIdentityApi(core.rpc),
-      sync: createSyncApi(createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch)),
+      sync: createSyncApi(createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch), SYNC_SERVICE),
       words: createRecoveryWordsApi(),
     },
     attachTo: document.body,
@@ -80,7 +81,6 @@ async function tap(page: VueWrapper, id: string): Promise<void> {
   await flushPromises()
 }
 
-/** Sends the status of the phone with its vault in the given state, as WatchStatus does. */
 async function sendStatus(
   plugin: ReturnType<typeof createPluginFetch>,
   vault: Parameters<typeof createWireVault>[0] = {},
@@ -148,7 +148,7 @@ describe('SyncPage creating an identity', () => {
     expect(numenCore.saveRecoveryWords).not.toHaveBeenCalled()
   })
 
-  it('hands the words to the share sheet with "Save"', async () => {
+  it('opens the share sheet with the words on "Save"', async () => {
     const { page } = await openSync()
     await tap(page, 'create-identity')
 
@@ -248,7 +248,7 @@ describe('SyncPage restoring from words', () => {
     const { page, core } = await openSync()
     await tap(page, 'restore-from-words')
 
-    await typeInto(page.get('[data-testid="recovery-words"]'), Array.from({ length: 12 }, () => 'zoo').join(' '))
+    await enterText(page.get('[data-testid="recovery-words"]'), Array.from({ length: 12 }, () => 'zoo').join(' '))
     await flushPromises()
     await tap(page, 'restore')
 
@@ -261,7 +261,7 @@ describe('SyncPage restoring from words', () => {
     const { page, core } = await openSync()
     await tap(page, 'restore-from-words')
 
-    await typeInto(page.get('[data-testid="recovery-words"]'), COMPUTER_WORDS.slice(0, 11).join(' '))
+    await enterText(page.get('[data-testid="recovery-words"]'), COMPUTER_WORDS.slice(0, 11).join(' '))
     await flushPromises()
     await page.get('[data-testid="restore"]').trigger('click')
     await flushPromises()
@@ -276,7 +276,7 @@ describe('SyncPage restoring from words', () => {
     })
     await tap(page, 'restore-from-words')
 
-    await typeInto(page.get('[data-testid="recovery-words"]'), COMPUTER_WORDS.join(' '))
+    await enterText(page.get('[data-testid="recovery-words"]'), COMPUTER_WORDS.join(' '))
     await flushPromises()
     await tap(page, 'restore')
     await vi.waitFor(() => expect(core.getIdentity()).toBeDefined(), { timeout: 5000 })

@@ -5,13 +5,12 @@ import { describe, expect, it } from 'vitest'
 import { createSyncApi, getSyncLabel } from '@/entities/synced-vault'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import { createPluginFetch, waitForStream } from '@/shared/testing/pluginFetch'
-import { createStatusChange, createWireVault } from '@/shared/testing/syncWire'
+import { SYNC_SERVICE, createStatusChange, createWireVault } from '@/shared/testing/syncWire'
 
-/** Reads the message as the page reads it from WatchStatus and returns the label of the status. */
 async function getLabelOf(change: ReturnType<typeof createStatusChange>): Promise<string> {
   const plugin = createPluginFetch()
   const abort = new AbortController()
-  const watching = createSyncApi(createPluginCaller('http://127.0.0.1:1', 't0ken', plugin.fetch)).watchStatus(
+  const watching = createSyncApi(createPluginCaller('http://127.0.0.1:1', 't0ken', plugin.fetch), SYNC_SERVICE).watchStatus(
     abort.signal,
   )
   const first = watching.next()

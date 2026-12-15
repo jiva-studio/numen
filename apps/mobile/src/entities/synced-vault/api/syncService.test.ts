@@ -7,17 +7,18 @@ import { createPluginCaller } from '@/shared/api/pluginService'
 import { createPluginFetch, PluginRefusal, waitForStream } from '@/shared/testing/pluginFetch'
 import {
   PHONE_VAULT_ID,
+  SYNC_SERVICE,
   createRemoteVault,
   createStatusChange,
   createWireVault,
 } from '@/shared/testing/syncWire'
 
 const BASE = 'http://127.0.0.1:41234'
-const SERVICE_URL = `${BASE}/md.numen.tools.sync`
+const SERVICE_URL = `${BASE}/${SYNC_SERVICE}`
 
 function createApi(answers: Parameters<typeof createPluginFetch>[0] = {}) {
   const plugin = createPluginFetch(answers)
-  return { plugin, api: createSyncApi(createPluginCaller(BASE, 't0ken', plugin.fetch)) }
+  return { plugin, api: createSyncApi(createPluginCaller(BASE, 't0ken', plugin.fetch), SYNC_SERVICE) }
 }
 
 describe('createSyncApi.listRemoteVaults', () => {
@@ -48,11 +49,11 @@ describe('createSyncApi.listRemoteVaults', () => {
   })
 })
 
-describe('createSyncApi.previewConnect and connectVault', () => {
+describe('createSyncApi.getConnectPreview and connectVault', () => {
   it('returns how many notes differ from the synced vault', async () => {
     const { api, plugin } = createApi({ PreviewConnect: { differCount: 2 } })
 
-    expect(await api.previewConnect(PHONE_VAULT_ID, 'remote-Test')).toStrictEqual({ ok: true, value: 2 })
+    expect(await api.getConnectPreview(PHONE_VAULT_ID, 'remote-Test')).toStrictEqual({ ok: true, value: 2 })
     expect(plugin.requests[0]?.body).toStrictEqual({ vaultId: PHONE_VAULT_ID, remoteId: 'remote-Test' })
   })
 

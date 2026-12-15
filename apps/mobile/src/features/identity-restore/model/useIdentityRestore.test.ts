@@ -21,7 +21,6 @@ function createWait() {
   return { waited, wait }
 }
 
-/** A wait that ends only when the restore is cancelled. */
 function createEndlessWait() {
   let started = 0
   const wait = (_ms: number, signal: AbortSignal): Promise<void> =>
