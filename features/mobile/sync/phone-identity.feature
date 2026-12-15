@@ -1,6 +1,6 @@
 Feature: An identity and Numen Sync on a phone
 
-  The person gives the phone an identity: a new one, or the identity of the computer from its 12 recovery words.
+  The person gives the phone an identity: a new one, or the identity of the computer from its 12 recovery words. The phone keeps the words behind the screen lock.
   Then the person connects the vault of the phone to a synced vault, or makes a new synced vault of it.
 
   As a person who uses Numen on a phone
@@ -10,19 +10,17 @@ Feature: An identity and Numen Sync on a phone
   Background:
     Given a sync server runs
 
-  Rule: A new identity shows its words once, then checks three of them
+  Rule: The phone keeps the recovery words and shows them only after the screen lock
 
-    Scenario: The phone keeps a new identity after three words are confirmed
-      Given the person starts a new identity on the phone
-      And the person writes the recovery words down
-      When the person confirms 3 of the recovery words on the phone
+    Scenario: A new identity reminds the person to save its words
+      When the person creates an identity on the phone
       Then the phone has an identity
+      And the sync settings of the phone show "Recovery words not saved"
 
-    Scenario: A wrong word keeps no identity on the phone
-      Given the person starts a new identity on the phone
-      And the person writes the recovery words down
-      When the person confirms the recovery words with the word "zoo" in place of one word on the phone
-      Then the phone has no identity
+    Scenario: The phone shows the recovery words again after the screen lock
+      Given the person creates an identity on the phone
+      When the person opens "Show recovery words" and passes the screen lock on the phone
+      Then the phone shows the 12 recovery words of the identity
 
   Rule: The recovery words restore the identity on the phone
 
