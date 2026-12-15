@@ -56,3 +56,37 @@ func TestADownloadIsNamedByItsFileNotItsHash(t *testing.T) {
 		t.Fatalf("tasks = %+v", list)
 	}
 }
+
+func TestADownloadIsNamedByItsFileNameOrItsFirstAddress(t *testing.T) {
+	for name, tc := range map[string]struct {
+		req  manifest.DependencyRequirement
+		want string
+	}{
+		"a file name": {
+			req:  manifest.DependencyRequirement{ID: "whisper", SourceURL: "https://example.com/models/ggml-base.bin", Metadata: map[string]string{"fileName": "Whisper base.bin"}},
+			want: "Whisper base.bin",
+		},
+		"an address list over the single address": {
+			req:  manifest.DependencyRequirement{ID: "whisper", SourceURL: "https://example.com/ggml-old.bin", SourceURLs: []string{"https://mirror.example.com/ggml-new.bin"}},
+			want: "ggml-new.bin",
+		},
+		"an address of no file": {
+			req:  manifest.DependencyRequirement{ID: "whisper", SourceURL: "https://example.com/"},
+			want: "whisper",
+		},
+		"several addresses": {
+			req:  manifest.DependencyRequirement{ID: "whisper", SourceURLs: []string{"https://mirror.example.com/ggml-small.bin", "https://example.com/ggml-other.bin"}},
+			want: "ggml-small.bin",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tasks := NewTasks()
+
+			NewDependencyTasks(tasks).Execute(tc.req, plugindomain.DependencyStatus{State: plugindomain.DependencyStateProvisioning}, nil)
+
+			if list := tasks.List(); len(list) != 1 || list[0].About != tc.want {
+				t.Fatalf("tasks = %+v, want one named %q", list, tc.want)
+			}
+		})
+	}
+}

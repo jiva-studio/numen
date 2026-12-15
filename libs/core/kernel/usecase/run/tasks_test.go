@@ -319,3 +319,17 @@ func TestCancelCancelsTheTaskAndKeepsItListed(t *testing.T) {
 		t.Error("a task that is not listed reported it was canceled")
 	}
 }
+
+func TestATaskRemovedAndReportedAgainIsListedOnceAtTheEnd(t *testing.T) {
+	tasks := NewTasks()
+	tasks.Set(work.Task{ID: "recognition", Title: "Recognizing a scan"})
+	tasks.Set(work.Task{ID: "indexing", Title: "Indexing"})
+
+	tasks.Remove("recognition")
+	tasks.Set(work.Task{ID: "recognition", Title: "Recognizing a scan"})
+
+	list := tasks.List()
+	if len(list) != 2 || list[0].ID != "indexing" || list[1].ID != "recognition" {
+		t.Fatalf("listed %+v, want indexing then recognition", list)
+	}
+}
