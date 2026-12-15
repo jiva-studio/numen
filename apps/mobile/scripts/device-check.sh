@@ -177,7 +177,7 @@ get_computer_settings_folder() {
 
 write_computer_keys() {
   local folder="$1" seed="${WORK}/seed/identity.json"
-  mkdir -p -m 700 "${folder}/credentials" "${folder}/identity"
+  mkdir -m 700 "${folder}/credentials" "${folder}/identity"
   (umask 077 && jq -c '.computers.first.credentials' "${seed}" >"${folder}/credentials/credentials.json")
   (umask 077 && jq -r '.chain' "${seed}" | base64 -d >"${folder}/identity/chain.bin")
 }
