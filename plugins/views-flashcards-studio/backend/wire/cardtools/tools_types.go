@@ -168,7 +168,6 @@ func describeCardModelRead(path string, outcome edit.ReadOutcome) error {
 	if outcome == edit.Ok {
 		return errors.New(describeCode(api.ErrorCodeNotACardModel))
 	}
-	// gomutants:disable-next-line BRANCH_IF reason="All non-Ok ReadOutcome values map to an ErrorCode in convertOutcomeToErrorCode."
 	if reason, ok := convertOutcomeToErrorCode(outcome); ok {
 		return errors.New(describeCode(reason))
 	}
