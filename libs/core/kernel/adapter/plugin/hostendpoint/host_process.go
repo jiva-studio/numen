@@ -31,7 +31,7 @@ func (e *processEndpoint) ReleaseProcess(
 	if processes == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errNoProcesses)
 	}
-	// The stop ends the process that waits for this answer, which cancels ctx.
+	// The process is stopped in the background, after this answer, which the call that asked for it waits for.
 	processes.ReleaseProcess(context.WithoutCancel(ctx), pluginID)
 	return connect.NewResponse(&v1.ReleaseProcessResponse{}), nil
 }
