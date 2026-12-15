@@ -79,6 +79,14 @@ func (c *Clients) Remove(token string) {
 	}
 }
 
+// Has reports whether a client is kept for the endpoint with the token.
+func (c *Clients) Has(token string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	_, ok := c.byToken[token]
+	return ok
+}
+
 // Get returns the client kept for the endpoint, or an unpooled client when none is kept.
 func (c *Clients) Get(e Endpoint) *http.Client {
 	c.mu.Lock()
