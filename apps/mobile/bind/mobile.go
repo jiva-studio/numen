@@ -299,8 +299,7 @@ func shutdownServer(ctx context.Context, httpServer *http.Server) error {
 type streamCanceler struct {
 	mu      sync.Mutex
 	closed  bool
-	cancels map[uint64]context.CancelFunc
-	nextID  uint64
+	cancels map[*context.CancelFunc]struct{}
 }
 
 func (s *streamCanceler) add(cancel context.CancelFunc) func() {
@@ -310,16 +309,15 @@ func (s *streamCanceler) add(cancel context.CancelFunc) func() {
 		cancel()
 		return func() {}
 	}
-	s.nextID++
-	id := s.nextID
+	key := &cancel
 	if s.cancels == nil {
-		s.cancels = make(map[uint64]context.CancelFunc)
+		s.cancels = make(map[*context.CancelFunc]struct{})
 	}
-	s.cancels[id] = cancel
+	s.cancels[key] = struct{}{}
 	s.mu.Unlock()
 	return func() {
 		s.mu.Lock()
-		delete(s.cancels, id)
+		delete(s.cancels, key)
 		s.mu.Unlock()
 	}
 }
@@ -330,8 +328,8 @@ func (s *streamCanceler) cancelAll() {
 	active := s.cancels
 	s.cancels = nil
 	s.mu.Unlock()
-	for _, cancel := range active {
-		cancel()
+	for cancel := range active {
+		(*cancel)()
 	}
 }
 
