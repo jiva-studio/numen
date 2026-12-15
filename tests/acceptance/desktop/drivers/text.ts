@@ -1,10 +1,9 @@
 /** The person at the text of a file or a link: making it, proofreading it, downloading it, deleting it. */
 import path from 'node:path'
 import { expect } from 'playwright/test'
-import { getTab } from '../../../e2e/desktop/tests/support/layout.js'
 import type { ApplicationDriver } from './application.js'
 import type { WindowDriver } from './window.js'
-import { getAddressTitle, getLinkNotePath, getCurrentVersionLabel, getVersionTitle, type TabKindChoice, type TextKind } from './rules.js'
+import { getLinkNotePath, getCurrentVersionLabel, getVersionTitle, type TabKindChoice, type TextKind } from './rules.js'
 import { TabPanel } from './components/TabPanel.js'
 import type { Scenario } from './scenario.js'
 import type { TabDriver } from './tabs.js'
@@ -90,7 +89,8 @@ export class TextDriver {
   async importLink(address: string): Promise<void> {
     await this.application.runCommand(IMPORT_LINK)
     await this.application.enterText(address)
-    await expect(getTab(this.scenario.page, getAddressTitle(address)).first()).toBeVisible()
+    // The plex takes the title of the note before the import ends; the Media tab opens when it ends.
+    await this.tab.expectOpen('Media', 'for the web address', address)
   }
 
   async downloadText(address: string): Promise<void> {
