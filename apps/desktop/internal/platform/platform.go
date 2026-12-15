@@ -137,7 +137,6 @@ func getPackageCacheDir() (string, error) {
 }
 
 func getIndexSource(pluginDirs []string) *indexsource.Source {
-	// gomutants:disable-next-line reason="the capacity of the made value does not change what the function returns"
 	indexPaths := make([]string, 0, len(pluginDirs))
 	for _, dir := range pluginDirs {
 		indexPaths = append(indexPaths, filepath.Join(dir, indexsource.FileName))
