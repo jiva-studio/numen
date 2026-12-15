@@ -36,7 +36,7 @@ function answerWith(answers: Record<string, object | ((body: Record<string, unkn
 
 beforeEach(() => {
   plugin.start.mockReset()
-  plugin.start.mockResolvedValue({ port: 45123, dir: '/data', token: 't0ken' })
+  plugin.start.mockResolvedValue({ port: 45123, dir: '/data', token: 't0ken', syncService: 'test.sync.service' })
 })
 
 afterEach(() => {
