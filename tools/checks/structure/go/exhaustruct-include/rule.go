@@ -17,9 +17,9 @@ import (
 type structureConfig struct {
 	Linters struct {
 		Settings struct {
-			Exhaustruct struct {
-				Include []string `yaml:"include"`
-			} `yaml:"exhaustruct"`
+			ExhaustructV5 struct {
+				EnforcePatterns []string `yaml:"enforce-patterns"`
+			} `yaml:"exhaustruct_v5"`
 		} `yaml:"settings"`
 	} `yaml:"linters"`
 }
@@ -58,15 +58,15 @@ func Check(t *testing.T, workspace load.WorkspacePackages) {
 	if err := yaml.Unmarshal(text, &config); err != nil {
 		t.Fatal(err)
 	}
-	patterns := config.Linters.Settings.Exhaustruct.Include
+	patterns := config.Linters.Settings.ExhaustructV5.EnforcePatterns
 	if len(patterns) < 3 {
-		t.Fatalf("%d exhaustruct include patterns read: the rule is checked against nothing", len(patterns))
+		t.Fatalf("%d exhaustruct_v5 enforce patterns read: the rule is checked against nothing", len(patterns))
 	}
 	var names []string
 	for _, pkgs := range workspace {
 		names = append(names, getTypeNames(load.ListProductionPackages(pkgs))...)
 	}
 	for _, pattern := range getUnmatchedPatterns(patterns, names) {
-		t.Errorf("the exhaustruct include pattern %s matches no type of the workspace", pattern)
+		t.Errorf("the exhaustruct_v5 enforce pattern %s matches no type of the workspace", pattern)
 	}
 }
