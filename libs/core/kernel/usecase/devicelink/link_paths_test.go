@@ -638,7 +638,9 @@ func TestStartLinkFailsWithoutWhatALinkNeeds(t *testing.T) {
 		mode identitydomain.LinkMode
 		want error
 	}{
-		"a revoked host":        {deps: a.withRecord(faultyRecord{IdentityRecord: a.record, isRevoked: true}), role: identitydomain.LinkRoleHost, mode: identitydomain.LinkModeShow, want: identitydomain.ErrDeviceRevoked},
+		"a revoked host": {
+			deps: a.withRecord(faultyRecord{IdentityRecord: a.record, isRevoked: true}),
+			role: identitydomain.LinkRoleHost, mode: identitydomain.LinkModeShow, want: identitydomain.ErrDeviceRevoked},
 		"a joiner with no key":  {deps: noRandom, role: identitydomain.LinkRoleJoiner, mode: identitydomain.LinkModeShow, want: errFaulty},
 		"a scanner with no key": {deps: hostNoRandom, role: identitydomain.LinkRoleHost, mode: identitydomain.LinkModeScan, want: errFaulty},
 	}
