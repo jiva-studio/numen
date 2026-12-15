@@ -45,7 +45,6 @@ func (Launcher) Start(ctx context.Context, spec task.Command) (task.Process, err
 		env = hostcall.GetChildEnvironment()
 	}
 	cmd.Env = env
-	// gomutants:disable-next-line STATEMENT_REMOVE reason="Supervise sets OS process-group attributes for child cleanup."
 	Supervise(ctx, cmd)
 	if spec.Stdin != "" {
 		cmd.Stdin = strings.NewReader(spec.Stdin)
