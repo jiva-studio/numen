@@ -51,4 +51,14 @@ export default tseslint.config(
 
   // Anything with a lifetime a test must hold still is a port.
   ...createPortConfig({ files: ['src/**/*.ts'], ignores: ['src/**/*.test.ts'] }),
+
+  // The device check drives the page from node and is outside the TypeScript project.
+  {
+    files: ['scripts/**/*.mjs'],
+    ...tseslint.configs.disableTypeChecked,
+    languageOptions: {
+      ...tseslint.configs.disableTypeChecked.languageOptions,
+      globals: { process: 'readonly' },
+    },
+  },
 )
