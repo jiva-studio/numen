@@ -257,10 +257,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: apps/desktop/go.mod
-          # The window is built from both modules.
-          cache-dependency-path: |
-            apps/desktop/go.sum
-            libs/core/kernel/go.sum
+          # A release builds from no cache, and its 1 GB of Go caches would crowd out the ones of CI.
+          cache: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -704,7 +702,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: apps/desktop/go.mod
-          cache-dependency-path: apps/desktop/go.sum
+          # A release builds from no cache, and its 1 GB of Go caches would crowd out the ones of CI.
+          cache: false
 
       # The image carries the WebKit and GTK of this machine.
       - uses: ./.github/actions/setup-webkit
@@ -811,10 +810,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: apps/desktop/go.mod
-          # The window is built from both modules.
-          cache-dependency-path: |
-            apps/desktop/go.sum
-            libs/core/kernel/go.sum
+          # A release builds from no cache, and its 1 GB of Go caches would crowd out the ones of CI.
+          cache: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -1065,10 +1062,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: apps/desktop/go.mod
-          # The window is built from both modules.
-          cache-dependency-path: |
-            apps/desktop/go.sum
-            libs/core/kernel/go.sum
+          # A release builds from no cache, and its 1 GB of Go caches would crowd out the ones of CI.
+          cache: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

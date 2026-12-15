@@ -2,7 +2,7 @@ name: "Setup Playwright Browsers"
 description: "Restores or installs Playwright browser engines; a run on main saves them"
 inputs:
   browsers:
-    description: "Browsers to install"
+    description: "Browsers to install: chromium, webkit, or both separated by a space"
     required: false
     default: "chromium webkit"
   packages:
@@ -12,17 +12,45 @@ inputs:
 runs:
   using: "composite"
   steps:
-    - id: cache
+    # Each engine has a cache of its own, so a run of both engines restores the caches of the runs of
+    # one. Playwright installs ffmpeg with every engine.
+    - id: chromium
+      if: contains(format(' {0} ', inputs.browsers), ' chromium ')
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ~/.cache/ms-playwright
-        key: playwright-${{ inputs.browsers }}-${{ hashFiles('package-lock.json') }}
+        path: |
+          ~/.cache/ms-playwright/chromium*
+          ~/.cache/ms-playwright/ffmpeg*
+        key: playwright-chromium-${{ hashFiles('package-lock.json') }}
 
-    - name: Download Playwright browsers
-      if: steps.cache.outputs.cache-hit != 'true'
+    - id: webkit
+      if: contains(format(' {0} ', inputs.browsers), ' webkit ')
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cache/ms-playwright/webkit*
+          ~/.cache/ms-playwright/ffmpeg*
+        key: playwright-webkit-${{ hashFiles('package-lock.json') }}
+
+    # cache-hit is empty on a miss and on a skipped restore alike.
+    - id: missing
       shell: bash
       env:
-        BROWSERS: ${{ inputs.browsers }}
+        CHROMIUM: ${{ steps.chromium.conclusion == 'success' && steps.chromium.outputs.cache-hit != 'true' }}
+        WEBKIT: ${{ steps.webkit.conclusion == 'success' && steps.webkit.outputs.cache-hit != 'true' }}
+      run: |
+        missing=()
+        if [ "$CHROMIUM" = true ]; then missing+=(chromium); fi
+        if [ "$WEBKIT" = true ]; then missing+=(webkit); fi
+        echo "chromium=$CHROMIUM" >> "$GITHUB_OUTPUT"
+        echo "webkit=$WEBKIT" >> "$GITHUB_OUTPUT"
+        echo "browsers=${missing[*]}" >> "$GITHUB_OUTPUT"
+
+    - name: Download Playwright browsers
+      if: steps.missing.outputs.browsers != ''
+      shell: bash
+      env:
+        BROWSERS: ${{ steps.missing.outputs.browsers }}
       run: npx playwright install $BROWSERS
 
     # The system libraries follow from the Playwright release, the engines and the extra packages.
@@ -64,11 +92,21 @@ runs:
         .github/actions/cache-apt/archives.sh prune
 
     # A pull request's cache is visible only to that pull request; main's to all.
-    - if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+    - if: github.ref == 'refs/heads/main' && steps.missing.outputs.chromium == 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ~/.cache/ms-playwright
-        key: ${{ steps.cache.outputs.cache-primary-key }}
+        path: |
+          ~/.cache/ms-playwright/chromium*
+          ~/.cache/ms-playwright/ffmpeg*
+        key: ${{ steps.chromium.outputs.cache-primary-key }}
+
+    - if: github.ref == 'refs/heads/main' && steps.missing.outputs.webkit == 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cache/ms-playwright/webkit*
+          ~/.cache/ms-playwright/ffmpeg*
+        key: ${{ steps.webkit.outputs.cache-primary-key }}
 
     - if: github.ref == 'refs/heads/main' && steps.apt.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
