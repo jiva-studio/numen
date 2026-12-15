@@ -261,6 +261,10 @@ func TestScalesBelowOneApply(t *testing.T) {
 	if got := desk.getThemes().Appearance; got.InterfaceScale != 0.85 || got.TextScale != 0.9 {
 		t.Errorf("interface scale %v and text scale %v, want 0.85 and 0.9", got.InterfaceScale, got.TextScale)
 	}
+	desk.scales = themeusecase.NewScales(0, 0.95)
+	if got := desk.getThemes().Appearance; got.TextScale != 0.95 {
+		t.Errorf("text scale %v, want the command line 0.95", got.TextScale)
+	}
 }
 
 func TestChoosingTheInterfaceScaleKeepsTheCommandLineTextScale(t *testing.T) {

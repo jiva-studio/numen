@@ -258,3 +258,11 @@ func TestARegistryThatCannotBeReadReturnsItsErrorWhereProvidersAreChecked(t *tes
 		t.Errorf("StatFile() = %v, want %v", err, locked)
 	}
 }
+
+func TestListOfAFolderNamedWithSlashesListsItsAbsentFiles(t *testing.T) {
+	names := listNames(t, openPhone(t, map[string]string{"Books/Atlas.md": "maps"}, getGuide()), "Books/")
+
+	if want := []string{"Atlas.md", "Guide.pdf"}; !slices.Equal(names, want) {
+		t.Fatalf("names = %v, want %v", names, want)
+	}
+}
