@@ -40,9 +40,7 @@ func (r *Registry) Close() {
 	r.mu.Lock()
 	r.isClosed = true
 	r.mu.Unlock()
-	// gomutants:disable-next-line STATEMENT_REMOVE reason="closing channel cancels in-flight transcriptions"
 	r.closeOnce.Do(func() { close(r.closing) })
-	// gomutants:disable-next-line STATEMENT_REMOVE reason="Wait synchronizes shutdown with active goroutines"
 	r.Wait()
 }
 
@@ -57,7 +55,6 @@ func (r *Registry) CancelOnClose(ctx context.Context) (context.Context, context.
 	go func() {
 		select {
 		case <-r.closing:
-			// gomutants:disable-next-line STATEMENT_REMOVE reason="cancels runCtx when Close is called"
 			cancel()
 		case <-runCtx.Done():
 		}
