@@ -233,23 +233,23 @@ func (c *Core) Stop() error {
 }
 
 func openPluginHost(dir string, cfg container.Config, res *container.Resources) (mobilePlugins, error) {
-	management, supervision := container.NewPluginRoles(container.GetClock(res), mobileTarget)
-	account := container.OpenPluginAccount(res, management, supervision)
-	if err := container.InitializePluginRoles(cfg.IndexPath, res, management, supervision, res.ErrorHandler); err != nil {
+	var followAccount func(context.Context)
+	host, err := container.OpenPluginHost(res, container.PluginHostRequest{
+		Target: mobileTarget, IndexPath: cfg.IndexPath, Report: res.ErrorHandler,
+		OnAccount: func(follow func(context.Context)) { followAccount = follow },
+		BuiltIn:   []container.BuiltInPlugin{{Manifest: toolssync.Manifest, Serve: serveSyncPlugin}},
+		Storage:   &container.PluginStorage{CacheRoot: filepath.Join(dir, "plugin-cache"), DataRoot: filepath.Join(dir, "plugin-data")},
+	})
+	if err != nil {
 		return mobilePlugins{}, err
 	}
-	if err := management.Discovery.RegisterBuiltIn(toolssync.Manifest, serveSyncPlugin); err != nil {
-		return mobilePlugins{}, err
-	}
-	execution, preferences, endpoints := container.CreatePluginHost(management, supervision)
-	preferences.SetStorage(filepath.Join(dir, "plugin-cache"), filepath.Join(dir, "plugin-data"))
-	execution, preferences, endpoints = container.PreparePluginHost(execution, preferences, endpoints, cfg.SafeMode)
+	execution, preferences, endpoints := container.PreparePluginHost(host.Execution, host.Preferences, host.Endpoints, cfg.SafeMode)
 	return mobilePlugins{
 		execution:         execution,
 		preferences:       preferences,
 		endpoints:         endpoints,
 		lifecycleServices: []string{syncapi.Service},
-		followAccount:     account.Follow,
+		followAccount:     followAccount,
 	}, nil
 }
 

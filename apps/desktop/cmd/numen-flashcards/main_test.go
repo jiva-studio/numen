@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -173,12 +174,14 @@ func TestTheVaultIndexerIsBoundToTheWindow(t *testing.T) {
 func TestThePluginsAreLentTheVaultsOfTheInstallation(t *testing.T) {
 	install, target := makeConfigWithVaults(t)
 	res := install.services.Resources
-	management, supervision := container.NewPluginRoles(container.GetClock(res), "md.numen.test", t.TempDir())
-	container.OpenPluginAccount(res, management, supervision).Follow(t.Context())
-	if err := container.InitializePluginRoles("", res, management, supervision, func(error) {}); err != nil {
+	host, err := container.OpenPluginHost(res, container.PluginHostRequest{
+		Target: "md.numen.test", Dirs: []string{t.TempDir()}, Report: func(error) {},
+		OnAccount: func(follow func(context.Context)) { follow(t.Context()) },
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
-	execution, preferences, endpoints := container.CreatePluginHost(management, supervision)
+	execution, preferences, endpoints := host.Execution, host.Preferences, host.Endpoints
 	install.services.Execution, install.services.Preferences, install.services.Endpoints = execution, preferences, endpoints
 	openShell(t, install)
 	lent := endpoints.Endpoint.GetPluginVault()

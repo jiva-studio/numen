@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/publicregistry"
 )
 
@@ -22,8 +21,8 @@ const (
 	registryTimeout    = 10 * time.Second
 )
 
-func openPluginRegistry(management *container.PluginManagement, clock publicregistry.Clock) *publicregistry.Reader {
-	reader := publicregistry.New(publicregistry.Config{
+func openPluginRegistry(stopRevoked func() error, clock publicregistry.Clock) *publicregistry.Reader {
+	return publicregistry.New(publicregistry.Config{
 		URL:        getRegistryURL(os.Getenv),
 		CachePath:  getRegistryCachePath(),
 		TTL:        registryTTL,
@@ -31,12 +30,10 @@ func openPluginRegistry(management *container.PluginManagement, clock publicregi
 		Client:     &http.Client{Timeout: registryTimeout},
 		Clock:      clock,
 		OnRevocationsChange: func() {
-			reportPluginFailure("stop revoked plugins", container.StopRevokedPlugins(context.Background(), management))
+			reportPluginFailure("stop revoked plugins", stopRevoked())
 		},
 		OnFailure: reportRegistryFailure,
 	})
-	management.Revocations.Replace(reader)
-	return reader
 }
 
 // ReadPluginRegistry reads the public plugin registry in the background, so that a window learns the
