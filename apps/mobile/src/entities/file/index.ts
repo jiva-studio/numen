@@ -1,1 +1,1 @@
-export { getEntryIcon } from './lib/entryIcon'
+export { getEntryIcon } from './model/entryIcon'
