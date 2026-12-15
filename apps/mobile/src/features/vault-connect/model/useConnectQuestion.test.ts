@@ -34,7 +34,7 @@ describe('useConnectQuestion', () => {
     expect(question.question.value).toBe('3 notes differ from the vault in the cloud. Get it anyway?')
   })
 
-  it('connects the asked vault on confirm and closes the question', async () => {
+  it('connects the requested vault on confirm and clears the question', async () => {
     const { question, connected } = createQuestion()
     question.ask(REQUEST, 1)
 
@@ -55,7 +55,7 @@ describe('useConnectQuestion', () => {
     expect(connected).toHaveLength(0)
   })
 
-  it('connects nothing on confirm when nothing was asked', async () => {
+  it('connects nothing on confirm without a pending question', async () => {
     const { question, connected } = createQuestion()
 
     await question.confirm()
@@ -63,7 +63,7 @@ describe('useConnectQuestion', () => {
     expect(connected).toHaveLength(0)
   })
 
-  it('connects the asked vault once when confirm is tapped twice', async () => {
+  it('connects the requested vault once on a double confirm', async () => {
     const { question, connected } = createQuestion()
     question.ask(REQUEST, 1)
 
