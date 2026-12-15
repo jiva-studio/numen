@@ -26,7 +26,7 @@ const (
 	plainServerSettings = `{"v":1,"md.numen.tools.sync":{"server":"http://sync.example.test"}}`
 )
 
-func TestACoreGivesThePluginsTheSettingsOfTheFileItIsGiven(t *testing.T) {
+func TestCoreAppliesTheSettingsFileToPlugins(t *testing.T) {
 	core, dir := createCoreWithIdentity(t)
 	settings := writeSettingsFile(t, dir, plainServerSettings)
 	core.SetSettingsFile(settings)
@@ -48,7 +48,7 @@ func TestACoreGivesThePluginsTheSettingsOfTheFileItIsGiven(t *testing.T) {
 	}
 }
 
-func TestACoreGivenNoSettingsFileGivesThePluginsTheirDefaults(t *testing.T) {
+func TestCoreWithoutSettingsFileUsesPluginDefaults(t *testing.T) {
 	core, dir := createCoreWithIdentity(t)
 	writeSettingsFile(t, dir, plainServerSettings)
 	port := startCore(t, core, dir)
