@@ -6,7 +6,7 @@ import {
   getEntryFileName,
   hostModuleInputs,
 } from '@numen/plugin-loader/vite'
-import { shipPlugins } from './scripts/shipPlugins'
+import { createShipPluginsPlugin } from './scripts/shipPlugins'
 
 /** The folders under `plugins/` whose frontends the page package carries. */
 const SHIPPED_PLUGINS = ['views-plex-graph']
@@ -15,7 +15,7 @@ export default defineConfig({
   plugins: [
     vue(),
     createHostModuleEntries(),
-    shipPlugins(fileURLToPath(new URL('../..', import.meta.url)), SHIPPED_PLUGINS),
+    createShipPluginsPlugin(fileURLToPath(new URL('../..', import.meta.url)), SHIPPED_PLUGINS),
   ],
   resolve: {
     alias: {

@@ -29,7 +29,6 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",
-    "@numen/plugin-sdk": "*",
     "@types/node": "^26.6.6",
     "@vitejs/plugin-vue": "^6.0.11",
     "@vue/test-utils": "^2.6.0",

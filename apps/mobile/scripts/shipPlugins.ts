@@ -40,7 +40,7 @@ export function readShippedPlugins(root: string, folders: readonly string[]): Sh
 }
 
 /** The Vite plugin that puts the plugins in `folders` of `root/plugins` into the built page. */
-export function shipPlugins(root: string, folders: readonly string[]): Plugin {
+export function createShipPluginsPlugin(root: string, folders: readonly string[]): Plugin {
   let shipped: ShippedPlugin[] = []
   return {
     name: 'numen-ship-plugins',
