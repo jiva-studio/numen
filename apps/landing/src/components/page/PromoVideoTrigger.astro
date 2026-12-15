@@ -1,5 +1,6 @@
 ---
 /** Wraps a hero screenshot with a corner play button and optional modal video lightbox. */
+import LucideIcon from './LucideIcon.astro'
 import PromoLightbox from './PromoLightbox.astro'
 
 interface Props {
@@ -28,10 +29,7 @@ const {
     aria-label={label}
   >
     <span class="hero-video__pill">
-      <svg class="hero-video__icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="12" fill="currentColor" />
-        <path d="M10 7.8v8.4a.7.7 0 0 0 1.06.6l6.72-4.2a.7.7 0 0 0 0-1.2l-6.72-4.2A.7.7 0 0 0 10 7.8Z" fill="var(--on-accent)" />
-      </svg>
+      <span class="hero-video__icon"><LucideIcon name="circle-play" /></span>
       <span class="hero-video__label">{label}</span>
     </span>
   </button>
