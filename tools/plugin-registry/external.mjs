@@ -50,6 +50,7 @@ import {
   readChangelog,
   readScreenshots,
   resolveTagCommit,
+  restoreScreenshots,
 } from './github.mjs'
 import { getQuality } from './quality.mjs'
 import { fetchSource, getGitHubRemote } from './revision.mjs'
@@ -139,7 +140,8 @@ const UNREAD_SOURCE_SCAN = { vulnerabilities: null, reason: 'The source could no
 
 /**
  * The entry `previous` of an unchanged release with its vulnerabilities scanned again: a
- * vulnerability disclosed after the release was first read shows without a new release.
+ * vulnerability disclosed after the release was first read shows without a new release. Its
+ * screenshots are read again when one is not published.
  */
 const rescanPrevious = async (previous, source, context, etag) => {
   const { verifiers = DEFAULT_VERIFIERS } = context
@@ -153,6 +155,7 @@ const rescanPrevious = async (previous, source, context, etag) => {
   return {
     ...previous,
     source: { ...previous.source, etag },
+    screenshots: await restoreScreenshots(previous, source, context),
     vulnerabilities: scan.vulnerabilities ?? previous.vulnerabilities ?? [],
     checks: (previous.checks ?? []).map((one) =>
       one.id === 'vulnerabilities' ? checkVulnerabilities(scan) : one,

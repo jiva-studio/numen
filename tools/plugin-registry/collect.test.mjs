@@ -1086,6 +1086,70 @@ test('an external plugin whose release has not changed is copied and scanned aga
   })
 })
 
+test('an unchanged external release reads its screenshots again when one is not published', async () => {
+  await withOutput(async (outDir) => {
+    const routes = createRelease()
+    const context = {
+      github: createGitHub({ fetcher: createFetcher(routes, []) }),
+      previousById: new Map(),
+      knownSizes: new Map(),
+      getSize: async () => null,
+      outDir: join(outDir, 'first'),
+      verifiers: VERIFIERS,
+    }
+    const previous = await collectExternal(SOURCE, context)
+    const [shot] = previous.screenshots
+    const looked = []
+    const requests = []
+    const entry = await collectExternal(SOURCE, {
+      ...context,
+      github: createGitHub({ fetcher: createFetcher(routes, requests) }),
+      previousById: new Map([[SOURCE.id, previous]]),
+      outDir: join(outDir, 'second'),
+      isPublished: async (path) => {
+        looked.push(path)
+        return path !== shot.dark
+      },
+    })
+
+    assert.deepEqual(looked, [shot.light, shot.dark])
+    assert.deepEqual(entry.screenshots, previous.screenshots)
+    assert.ok(requests.includes('https://raw.example/main-light.webp'))
+    assert.ok(requests.includes('https://raw.example/main-dark.webp'))
+    assert.equal(
+      readFileSync(join(outDir, 'second', shot.dark.slice('plugins/registry/'.length)), 'utf8'),
+      'D',
+    )
+  })
+})
+
+test('an unchanged external release whose screenshots are published reads none of them', async () => {
+  await withOutput(async (outDir) => {
+    const routes = createRelease()
+    const context = {
+      github: createGitHub({ fetcher: createFetcher(routes, []) }),
+      previousById: new Map(),
+      knownSizes: new Map(),
+      getSize: async () => null,
+      outDir: join(outDir, 'first'),
+      verifiers: VERIFIERS,
+    }
+    const previous = await collectExternal(SOURCE, context)
+    const requests = []
+    const entry = await collectExternal(SOURCE, {
+      ...context,
+      github: createGitHub({ fetcher: createFetcher(routes, requests) }),
+      previousById: new Map([[SOURCE.id, previous]]),
+      outDir: join(outDir, 'second'),
+      isPublished: async () => true,
+    })
+
+    assert.deepEqual(entry.screenshots, previous.screenshots)
+    assert.deepEqual(requests, [`https://api.github.com/repos/${REPO}/releases/latest`])
+    assert.equal(existsSync(join(outDir, 'second')), false)
+  })
+})
+
 test('the GitHub accounts of the commits of a path are read page by page', async () => {
   const commitsUrl = (page) =>
     `https://api.github.com/repos/jiva-studio/numen/commits?path=plugins%2Fnotes&per_page=100&page=${page}`

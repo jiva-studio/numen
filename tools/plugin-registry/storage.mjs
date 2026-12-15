@@ -60,6 +60,42 @@ export const listFiles = (dir) =>
     .map((file) => relative(dir, file).split(sep).join('/'))
     .sort()
 
+/**
+ * `files` in upload order: those in subfolders first, then those at the top. A file at the top of
+ * a published folder, as the registry's latest.json, names files below it, which are then in place
+ * before it is replaced.
+ *
+ * @param {string[]} files - paths relative to the folder, with forward slashes
+ */
+export const orderUploads = (files) => [
+  ...files.filter((file) => file.includes('/')),
+  ...files.filter((file) => !file.includes('/')),
+]
+
+/**
+ * Whether a path of the zone is served under `servedFrom`. Only a 404 is absent: another failed
+ * answer, or none, counts as published and warns, so a check that cannot be made reads nothing
+ * again.
+ *
+ * @param {string} servedFrom - the served root of the zone
+ * @param {typeof fetch} [fetcher]
+ * @returns {(path: string) => Promise<boolean>}
+ */
+export const createPublishedCheck = (servedFrom, fetcher = fetch) => {
+  const base = servedFrom.replace(/\/+$/, '')
+  return async (path) => {
+    try {
+      const response = await fetcher(`${base}/${path}`, { method: 'HEAD' })
+      if (response.status === 404) return false
+      if (!response.ok) console.warn(`::warning::${path} was answered with ${response.status}`)
+      return true
+    } catch (error) {
+      console.warn(`::warning::${path}: ${error.message}`)
+      return true
+    }
+  }
+}
+
 /** Purges the served copies of `paths`; nothing happens without an API key and a served base. */
 export const purgePaths = async (paths, env = process.env, fetcher = fetch) => {
   const servedFrom = env.BUNNY_SERVED_FROM?.replace(/\/+$/, '')
@@ -93,7 +129,7 @@ const putObjects = async (local, remote) => {
     console.log(`put ${remote}`)
     return
   }
-  for (const file of listFiles(local)) {
+  for (const file of orderUploads(listFiles(local))) {
     await writeObject(storage, `${remote}/${file}`, readFileSync(join(local, file)))
     console.log(`put ${remote}/${file}`)
   }
