@@ -48,10 +48,10 @@ export function useSyncPage(apis: { identity: IdentityApi; sync: SyncApi; words:
   }
 
   async function finishCreate(isSaved: boolean): Promise<void> {
-    const words = create.words.value
     const created = await create.finish()
     if (created === undefined) return
-    await recoveryWords.save(words, isSaved)
+    if (!(await recoveryWords.save(create.words.value, isSaved))) return
+    create.clear()
     await showIdentity(created)
   }
 

@@ -33,12 +33,20 @@ export function useRecoveryWords(api: RecoveryWordsApi) {
     (error: unknown) => report(String(error)),
   )
 
-  /** Keeps the words behind the screen lock; `isSaved` is whether the person saved them outside the phone. */
-  async function save(words: readonly string[], isSaved: boolean): Promise<void> {
+  /**
+   * Keeps the words behind the screen lock; `isSaved` is whether the person saved them outside the phone. False when
+   * the phone did not keep them, with the notice saying why.
+   */
+  async function save(words: readonly string[], isSaved: boolean): Promise<boolean> {
     const saved = await api.save(words, isSaved)
-    if (!saved.ok) return report(WORDS.notKept(saved.error))
+    if (!saved.ok) {
+      report(WORDS.notKept(saved.error))
+      return false
+    }
     isChanged = true
+    notice.value = NO_NOTICE
     state.value = { isKept: true, isSaved }
+    return true
   }
 
   /** Shows the kept words once the screen lock passed. */

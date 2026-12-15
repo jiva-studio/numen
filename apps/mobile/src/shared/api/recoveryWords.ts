@@ -1,6 +1,6 @@
 /**
  * The recovery words the phone keeps behind its screen lock, and the two ways a person takes them off the phone: the
- * share sheet and the clipboard.
+ * share sheet and the clipboard. A native rejection carries the text of the phone, which is shown as it is.
  */
 import { asFailure, asValue, type Result } from '@numen/result'
 import { formatError } from './errors'
@@ -28,7 +28,7 @@ async function runNative<T>(call: () => Promise<T>): Promise<Result<T, string>> 
   try {
     return asValue(await call())
   } catch (error) {
-    return asFailure(formatError(error))
+    return asFailure(error instanceof Error && error.message.trim() ? error.message.trim() : formatError(error))
   }
 }
 
