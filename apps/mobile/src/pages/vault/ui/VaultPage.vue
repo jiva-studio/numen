@@ -8,9 +8,7 @@
  */
 import { computed } from 'vue'
 import {
-  IonButton,
   IonContent,
-  IonHeader,
   IonLabel,
   IonProgressBar,
   IonTab,
@@ -18,10 +16,10 @@ import {
   IonTabButton,
   IonTabs,
   IonToast,
-  IonToolbar,
 } from '@ionic/vue'
 import type { NoteApi } from '@/entities/note'
 import { useVault } from '../model/useVault'
+import SyncHeader from './SyncHeader.vue'
 import { WORDS } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -62,27 +60,17 @@ function onDismissError(): void {
 
 <template>
   <IonTabs>
-    <IonTab tab="notes">
-      <div class="ion-page">
-        <IonHeader>
-          <IonToolbar>
-            <IonButton slot="end" fill="clear" data-testid="open-sync" @click="emit('open-sync')">
-              {{ WORDS.openSync }}
-            </IonButton>
-          </IonToolbar>
-        </IonHeader>
-        <IonContent>
-          <IonProgressBar v-if="isStarting" type="indeterminate" />
-          <slot v-if="notes" name="notes" :open="onOpenNote" :last-path="lastPath" />
-        </IonContent>
-      </div>
+    <IonTab tab="notes" class="ion-page">
+      <SyncHeader @open-sync="emit('open-sync')" />
+      <IonContent>
+        <IonProgressBar v-if="isStarting" type="indeterminate" />
+        <slot v-if="notes" name="notes" :open="onOpenNote" :last-path="lastPath" />
+      </IonContent>
     </IonTab>
-    <IonTab tab="plex">
-      <div class="ion-page">
-        <IonContent :scroll-y="false">
-          <slot v-if="notes" name="plex" :open="onOpenNote" :last-path="lastPath" />
-        </IonContent>
-      </div>
+    <IonTab tab="plex" class="ion-page">
+      <IonContent :scroll-y="false">
+        <slot v-if="notes" name="plex" :open="onOpenNote" :last-path="lastPath" />
+      </IonContent>
     </IonTab>
     <IonTabBar slot="bottom">
       <IonTabButton tab="notes" data-testid="tab-notes">

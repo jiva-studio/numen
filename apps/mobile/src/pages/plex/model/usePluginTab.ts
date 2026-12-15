@@ -8,6 +8,7 @@ import {
   type MaybeRefOrGetter,
 } from 'vue'
 import type { AnyTabKind } from '@numen/plugin-loader'
+import { reportFailure, runInBackground } from '@numen/ui'
 import { createNoteRow } from '@/entities/note'
 
 interface OpenTab {
@@ -54,6 +55,11 @@ export function usePluginTab(
     }
   }
 
+  const moveTab = (open: OpenTab, to: string): void => {
+    const moving = open.kind.address?.navigate?.(open.state, to, createNoteRow(to).title)
+    if (moving) runInBackground(moving, reportFailure)
+  }
+
   watch(
     () => [toValue(kind), toValue(path)] as const,
     ([nextKind, nextPath]) => {
@@ -61,7 +67,7 @@ export function usePluginTab(
       if (nextKind === null || !nextPath) return
       const open = tab.value
       if (open === null) openTab(nextKind, nextPath)
-      else void open.kind.address?.navigate?.(open.state, nextPath, createNoteRow(nextPath).title)
+      else moveTab(open, nextPath)
     },
     { immediate: true },
   )
