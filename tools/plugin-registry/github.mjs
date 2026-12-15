@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pairScreenshots } from './entry.mjs'
@@ -107,22 +108,38 @@ export const getLatestReleaseRevision = async (repo, github) => {
   return { tag, commit: await resolveTagCommit(repo, tag, github) }
 }
 
+/** The first 16 hex digits of the SHA-256 of `bytes`. */
+const getContentId = (bytes) => createHash('sha256').update(bytes).digest('hex').slice(0, 16)
+
+/**
+ * The screenshots of an external plugin at `tag`, each written to
+ * `<outDir>/<id>/screenshots/<content id>/<name>` and published at the same path under
+ * REGISTRY_PATH. A screenshot that changes under the same name gets a new URL, so a CDN edge
+ * cannot serve the old image for it.
+ */
 export const readScreenshots = async (source, tag, github, outDir) => {
   const listing = await github.getJson(
     `/repos/${source.repo}/contents/screenshots?ref=${encodeURIComponent(tag)}`,
   )
   if (listing.status !== 200 || !Array.isArray(listing.body)) return []
-  const names = listing.body.filter((one) => one.type === 'file').map((one) => one.name)
-  const getPath = (name) => `${REGISTRY_PATH}/${source.id}/screenshots/${name}`
-  const screenshots = pairScreenshots(names, getPath)
-  const kept = new Set(screenshots.flatMap((one) => [one.light, one.dark]).filter(Boolean))
-  const folder = join(outDir, source.id, 'screenshots')
-  for (const file of listing.body) {
-    if (!kept.has(getPath(file.name))) continue
+  const files = listing.body.filter((one) => one.type === 'file')
+  const kept = new Set(
+    pairScreenshots(
+      files.map((one) => one.name),
+      (name) => name,
+    ).flatMap((one) => [one.light, one.dark]),
+  )
+  const paths = new Map()
+  for (const file of files) {
+    if (!kept.has(file.name)) continue
+    const bytes = await github.getBytes(file.download_url)
+    const contentId = getContentId(bytes)
+    const folder = join(outDir, source.id, 'screenshots', contentId)
     mkdirSync(folder, { recursive: true })
-    writeFileSync(join(folder, file.name), await github.getBytes(file.download_url))
+    writeFileSync(join(folder, file.name), bytes)
+    paths.set(file.name, `${REGISTRY_PATH}/${source.id}/screenshots/${contentId}/${file.name}`)
   }
-  return screenshots
+  return pairScreenshots([...paths.keys()], (name) => paths.get(name))
 }
 
 export const readChangelog = async (repo, github) => {

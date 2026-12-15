@@ -5,9 +5,10 @@
  * Reads every plugin of `plugins/` and every external source of `tools/plugin-registry/registry.json`, and
  * writes the registry the site's plugin catalog is built from:
  *
- *   <out>/latest.json                  the registry
- *   <out>/<YYYY-MM-DD>.json            the same registry, kept by date
- *   <out>/<id>/screenshots/*.webp      screenshots of the external plugins fetched this run
+ *   <out>/latest.json                            the registry
+ *   <out>/<YYYY-MM-DD>.json                      the same registry, kept by date
+ *   <out>/<id>/screenshots/<content id>/*.webp   screenshots of the external plugins fetched this
+ *                                                run, in a folder named by the SHA-256 of each
  *
  * The folder is published at `plugins/registry/` of the downloads zone. With `--previous`, external
  * releases that did not change are copied from it, download sizes it knows are not asked again,
