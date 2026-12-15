@@ -24,7 +24,7 @@ func TestOpenPluginAccount_PublishesThePresenceToThePluginRequirements(t *testin
 	t.Cleanup(presence.Close)
 	presence.Follow(t.Context())
 
-	if unmet := management.Requirements.GetUnmet(requiring); unmet != "" {
+	if unmet := management.roles.Requirements.GetUnmet(requiring); unmet != "" {
 		t.Fatalf("after the first publication %q is unmet, want the identity present", unmet)
 	}
 	if supervision.account == nil {
@@ -32,7 +32,7 @@ func TestOpenPluginAccount_PublishesThePresenceToThePluginRequirements(t *testin
 	}
 	SetKeys(res, memoryKeys{})
 	GetIdentityProgress(res).NotifyChange()
-	testsupport.WaitFor(t, func() bool { return management.Requirements.GetUnmet(requiring) == manifest.RequirementIdentity })
+	testsupport.WaitFor(t, func() bool { return management.roles.Requirements.GetUnmet(requiring) == manifest.RequirementIdentity })
 }
 
 type blockingKeyStore struct {

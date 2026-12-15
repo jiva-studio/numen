@@ -20,7 +20,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
@@ -180,7 +179,7 @@ func startRelayLauncher(t *testing.T, started *atomic.Int32, listenerToken strin
 	}
 }
 
-func teardownAfter(t *testing.T, management *container.PluginManagement) {
+func teardownAfter(t *testing.T, management *plugin.Management) {
 	t.Helper()
 	t.Cleanup(func() {
 		if err := management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), 50*time.Millisecond); err != nil {
@@ -224,7 +223,7 @@ func newListenerHost(t *testing.T) listenerHost {
 	return w
 }
 
-func waitForFailure(t *testing.T, management *container.PluginManagement) plugin.PluginStatus {
+func waitForFailure(t *testing.T, management *plugin.Management) plugin.PluginStatus {
 	t.Helper()
 	var status plugin.PluginStatus
 	wiretest.WaitUntil(t, "the plugin to be failed", func() bool {
@@ -563,7 +562,7 @@ func TestAListenerWithAFixedPortBindsThatPortAndForwardsTheBytes(t *testing.T) {
 	}
 }
 
-func getStoredSettings(t *testing.T, management *container.PluginManagement) map[string]any {
+func getStoredSettings(t *testing.T, management *plugin.Management) map[string]any {
 	t.Helper()
 	raw, err := management.Settings.GetPluginConfigJSON(listenerPlugin)
 	if err != nil {

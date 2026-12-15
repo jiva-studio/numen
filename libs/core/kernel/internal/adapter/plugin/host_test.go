@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
@@ -36,7 +36,7 @@ func getTestHolder() plugindomain.Holder {
 	return plugindomain.Holder{Who: plugindomain.WhoWindow, Why: "open view"}
 }
 
-func newDiscoveredHostAt(t *testing.T, clock container.PluginClock, root string) *pluginhost.Host {
+func newDiscoveredHostAt(t *testing.T, clock plugin.Clock, root string) *pluginhost.Host {
 	t.Helper()
 	host := pluginhost.New(clock, "desktop.editor", root)
 	if err := host.Management.Discovery.Discover(); err != nil {
@@ -176,7 +176,7 @@ func TestHostLifecycleWithMockLauncher(t *testing.T) {
 }
 
 func TestHostEvictLoopTeardown(t *testing.T) {
-	management, _ := container.NewPluginRoles(testsupport.GetMachine(), "desktop.editor")
+	management := pluginhost.New(testsupport.GetMachine(), "desktop.editor").Management
 	if !management.Teardown.IsEvicting() {
 		t.Fatal("expected evict loop to be running")
 	}

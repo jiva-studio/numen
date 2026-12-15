@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
@@ -132,7 +131,7 @@ func TestDiscover_ChangedManifestRestartsPlugin(t *testing.T) {
 func TestAPluginWhoseDirectoryCannotBeReadStaysRegistered(t *testing.T) {
 	tmp := t.TempDir()
 	wiretest.CreateTestPluginTree(t, tmp)
-	management, _ := container.NewPluginRoles(testsupport.GetMachine(), "desktop.editor", tmp)
+	management := pluginhost.New(testsupport.GetMachine(), "desktop.editor", tmp).Management
 	if err := management.Discovery.Discover(); err != nil {
 		t.Fatalf("Discover failed: %v", err)
 	}
@@ -162,7 +161,7 @@ func TestAPluginWhoseDirectoryCannotBeReadStaysRegistered(t *testing.T) {
 func TestConcurrentDiscoveriesLeaveTheRegistryConsistent(t *testing.T) {
 	tmp := t.TempDir()
 	wiretest.CreateTestPluginTree(t, tmp)
-	management, _ := container.NewPluginRoles(testsupport.GetMachine(), "desktop.editor", tmp)
+	management := pluginhost.New(testsupport.GetMachine(), "desktop.editor", tmp).Management
 
 	var wg sync.WaitGroup
 	for range 8 {

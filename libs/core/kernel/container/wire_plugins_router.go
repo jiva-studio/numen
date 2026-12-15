@@ -73,13 +73,14 @@ var errSafeMode = errors.New("numen is running in safe mode")
 // InitializePluginRoles installs host services before discovering the target's plugins, and returns the failure of the
 // discovery; the host is usable after it. report receives the problems the host meets outside a call, such as a failed
 // shutdown of a plugin.
-func InitializePluginRoles(indexPath string, res *Resources, management *PluginManagement, processes *PluginSupervision, report func(error)) error {
+func InitializePluginRoles(indexPath string, res *Resources, hostManagement *PluginManagement, hostSupervision *PluginSupervision, report func(error)) error {
+	management, processes := hostManagement.roles, hostSupervision.roles
 	record := openOptionalRecordLog(indexPath, res)
 	processes.Processes.Output.Set(record)
 	processes.Failures.SetOnFailure(supervision.ReportPluginFailure(record))
 	processes.Failures.SetErrorHandler(windowlogs.ReportError(record, report, "Plugin host failure"))
 	management.ContentTypes.SetContentTypeTable(contenttype.Open())
-	processes.Dependencies.Replace(newDependencyRegistry(processes.clock, processes.Services.Observe, processes.Services.GetRunMode(), ""))
+	processes.Dependencies.Replace(newDependencyRegistry(processes.Clock, processes.Services.Observe, processes.Services.GetRunMode(), ""))
 	err := management.Discovery.Discover()
 	windowlogs.RecordError(record, "Plugin discovery failed", err)
 	return err

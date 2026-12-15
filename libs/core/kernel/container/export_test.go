@@ -266,10 +266,6 @@ func AdaptTestPlugins(management *PluginManagement, supervision *PluginSupervisi
 	return &TestPlugins{Execution: execution, Preferences: preferences, Endpoints: endpoints}
 }
 
-func SetStorageRoots(supervision *PluginSupervision, cacheRoot, dataRoot string) {
-	supervision.Storage.SetStorageRoots(cacheRoot, dataRoot)
-}
-
 func UpdateLent(plugins *TestPlugins, update func(*hostendpoint.Lent)) {
 	plugins.Endpoints.lender.Update(update)
 }

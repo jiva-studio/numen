@@ -35,7 +35,7 @@ func openPluginRegistry(management *container.PluginManagement, clock publicregi
 		},
 		OnFailure: reportRegistryFailure,
 	})
-	management.Revocations.Replace(reader)
+	management.SetRevocations(reader)
 	return reader
 }
 

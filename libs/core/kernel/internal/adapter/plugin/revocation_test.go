@@ -104,7 +104,8 @@ func TestARunningPluginIsStoppedWhenItsVersionIsRevoked(t *testing.T) {
 	})
 
 	host.Management.Revocations.Replace(revokedVersions{"org.example.sample@*": "Withdrawn by the author"})
-	if err := container.StopRevokedPlugins(t.Context(), host.Management); err != nil {
+	management, _ := host.Roles()
+	if err := container.StopRevokedPlugins(t.Context(), management); err != nil {
 		t.Fatalf("StopRevokedPlugins: %v", err)
 	}
 

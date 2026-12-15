@@ -5,9 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/container"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 )
 
 const acpManifest = `{
@@ -32,7 +31,7 @@ func TestExecutablePathHasNoDefaultOrOptionsFromThePath(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(acpManifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	management, _ := container.NewPluginRoles(testsupport.GetMachine(), "desktop.editor", root)
+	management := pluginhost.New(testsupport.GetMachine(), "desktop.editor", root).Management
 	if err := management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}

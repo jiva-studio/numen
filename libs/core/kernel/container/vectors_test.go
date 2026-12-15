@@ -72,7 +72,7 @@ func TestAnEmbeddingPluginIsReadyWherePluginIsAvailable(t *testing.T) {
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}
-	cfg.TestPlugins = container.AdaptTestPlugins(host.Management, host.Supervision)
+	cfg.TestPlugins = container.AdaptTestPlugins(host.Roles())
 
 	if !cfg.EmbedderReady() {
 		t.Error("embedder is not ready when embedding plugin is present")
@@ -135,7 +135,7 @@ func TestAPluginWithoutTheEmbeddingCapabilityIsNotTheProvider(t *testing.T) {
 		"targets": ["desktop.editor"],
 		"backend": {"entrypoint": "bin/vectors"}
 	}`)
-	cfg := container.NewTestInstallation(container.Config{}, container.AdaptTestPlugins(host.Management, host.Supervision))
+	cfg := container.NewTestInstallation(container.Config{}, container.AdaptTestPlugins(host.Roles()))
 
 	if cfg.EmbedderReady() {
 		t.Error("a plugin without the embedding capability is the provider")
@@ -158,7 +158,7 @@ func TestSearchWithDisabledEmbeddingProviderMatchesWords(t *testing.T) {
 	}`)
 	host.Management.Settings.SetSettings(map[string]map[string]any{"test.vectors": {"enabled": false}})
 	cfg, vault := makeScannedVault(t)
-	cfg.TestPlugins = container.AdaptTestPlugins(host.Management, host.Supervision)
+	cfg.TestPlugins = container.AdaptTestPlugins(host.Roles())
 
 	embedder, closer, why := cfg.Embedder(t.Context())
 	if why != nil || embedder != nil {

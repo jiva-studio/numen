@@ -53,7 +53,7 @@ func installationWith(t *testing.T, content string) (container.TestInstallation,
 	}
 	return container.NewTestInstallation(container.Config{
 		Paths: container.Paths{SettingsPath: path},
-	}, container.AdaptTestPlugins(host.Management, host.Supervision)), path
+	}, container.AdaptTestPlugins(host.Roles())), path
 }
 
 func countNotices(notices []string, words ...string) int {

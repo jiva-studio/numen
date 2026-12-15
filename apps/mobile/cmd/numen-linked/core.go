@@ -46,7 +46,7 @@ func startCore(dir string, errOut io.Writer) (*linkedCore, error) {
 	if err := container.InitializePluginRoles(cfg.IndexPath, res, management, supervision, report); err != nil {
 		return nil, err
 	}
-	if err := management.Discovery.RegisterBuiltIn(updater.Manifest, serveLinked(updaterservice.Mount)); err != nil {
+	if err := management.RegisterBuiltIn(updater.Manifest, serveLinked(updaterservice.Mount)); err != nil {
 		return nil, err
 	}
 	execution, preferences, endpoints := container.CreatePluginHost(management, supervision)

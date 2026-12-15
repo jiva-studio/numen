@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	machineadapter "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/machine"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 )
@@ -14,7 +15,8 @@ import (
 func Open(tb testing.TB, target string, dirs ...string) *Host {
 	tb.Helper()
 	host := New(container.GetClock(container.NewResources()), target, dirs...)
-	err := container.InitializePluginRoles("", container.NewResources(), host.Management, host.Supervision, func(error) {})
+	management, processes := host.Roles()
+	err := container.InitializePluginRoles("", container.NewResources(), management, processes, func(error) {})
 	if err != nil {
 		tb.Logf("discover plugins: %v", err)
 	}
@@ -44,13 +46,23 @@ func Join(host *Host) Roles {
 	}
 }
 
-// Host holds the two roles exercised by plugin integration tests.
+// Host holds the two roles exercised by plugin integration tests, and the same roles as the container takes them.
 type Host struct {
-	Management  *container.PluginManagement
-	Supervision *container.PluginSupervision
+	Management      *plugin.Management
+	Supervision     *plugin.Supervision
+	hostManagement  *container.PluginManagement
+	hostSupervision *container.PluginSupervision
 }
 
-func New(clock container.PluginClock, target string, dirs ...string) *Host {
-	management, supervision := container.NewPluginRoles(clock, target, dirs...)
-	return &Host{Management: management, Supervision: supervision}
+// New returns a plugin host for the target that reads its plugins from dirs and has discovered none yet.
+func New(clock plugin.Clock, target string, dirs ...string) *Host {
+	management, processes := plugin.NewRoles(clock, machineadapter.GetStore(), target, dirs...)
+	host := &Host{Management: management, Supervision: processes}
+	host.hostManagement, host.hostSupervision = container.NewPluginRolesFrom(management, processes)
+	return host
+}
+
+// Roles returns the roles of the host as the container takes them.
+func (h *Host) Roles() (*container.PluginManagement, *container.PluginSupervision) {
+	return h.hostManagement, h.hostSupervision
 }

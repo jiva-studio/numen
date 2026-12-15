@@ -100,7 +100,7 @@ func TestTheConfigurationSetsItsPluginHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	host := openPluginRoles(t, "desktop.editor", tmp)
-	cfg := NewTestInstallation(Config{}, AdaptTestPlugins(host.Management, host.Supervision))
+	cfg := NewTestInstallation(Config{}, AdaptTestPlugins(host.roles()))
 
 	cfg.Execution.Runtime.pluginBinding.SetVaultPath("vault")
 	if got := host.Management.Mode.GetVaultPath(); got != "vault" {

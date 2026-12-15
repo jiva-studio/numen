@@ -49,7 +49,7 @@ func openDisabledCourier(t *testing.T) disabledCourier {
 		t.Fatal(err)
 	}
 	pluginHost := pluginhost.Open(t, "desktop.editor", root)
-	lent := container.AdaptTestPlugins(pluginHost.Management, pluginHost.Supervision)
+	lent := container.AdaptTestPlugins(pluginHost.Roles())
 	host := &recordingHost{apply: lent.Preferences.ApplySetting, PluginConfig: container.GetPluginConfig(lent)}
 	lent.Preferences.ApplySetting = host.applySetting
 	container.SetPluginConfig(lent, host)

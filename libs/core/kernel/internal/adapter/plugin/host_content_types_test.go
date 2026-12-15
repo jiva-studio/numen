@@ -5,7 +5,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
 	catalogmanifest "github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -33,7 +32,7 @@ func newReader(pluginID, readerID string, rank domain.HandlerRank, types ...doma
 	}}
 }
 
-func getReaders(management *container.PluginManagement) map[string][]plugindomain.ReaderInfo {
+func getReaders(management *plugin.Management) map[string][]plugindomain.ReaderInfo {
 	out := map[string][]plugindomain.ReaderInfo{}
 	for _, info := range management.Registry.GetPluginInfos() {
 		out[info.ID] = info.Readers

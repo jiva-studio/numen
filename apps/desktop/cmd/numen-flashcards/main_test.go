@@ -211,7 +211,7 @@ func TestThePageLoadsThePluginsOfItsTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	management, supervision := container.NewPluginRoles(container.GetClock(install.services.Resources), platform.TargetFlashcards, root)
-	if err := management.Discovery.Discover(); err != nil {
+	if err := container.InitializePluginRoles("", install.services.Resources, management, supervision, func(error) {}); err != nil {
 		t.Fatal(err)
 	}
 	install.services.Execution, install.services.Preferences, install.services.Endpoints = container.CreatePluginHost(management, supervision)

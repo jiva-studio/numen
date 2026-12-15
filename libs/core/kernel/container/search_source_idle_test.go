@@ -81,7 +81,7 @@ func openMeaningCore(t *testing.T, pluginDir, cacheRoot string, port int) meanin
 	if err := roles.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}
-	container.SetStorageRoots(roles.Supervision, cacheRoot, "")
+	roles.Supervision.Storage.SetStorageRoots(cacheRoot, "")
 	t.Cleanup(func() {
 		if err := roles.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), time.Millisecond); err != nil {
 			t.Error(err)
@@ -101,7 +101,7 @@ func openMeaningCore(t *testing.T, pluginDir, cacheRoot string, port int) meanin
 		roles: roles,
 		config: container.NewTestInstallation(container.Config{
 			Paths: container.Paths{ServiceDir: ".numen"},
-		}, container.AdaptTestPlugins(roles.Management, roles.Supervision)),
+		}, container.AdaptTestPlugins(roles.Roles())),
 		launches: launches,
 	}
 }

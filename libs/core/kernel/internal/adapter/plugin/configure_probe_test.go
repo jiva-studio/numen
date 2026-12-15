@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
 	"connectrpc.com/connect"
@@ -173,7 +172,7 @@ func TestAPluginAwaitingItsActivationConfigureIsNotDueOne(t *testing.T) {
 	}
 }
 
-func getHealthItem(supervision *container.PluginSupervision, pluginID, key string) *plugindomain.HealthItem {
+func getHealthItem(supervision *plugin.Supervision, pluginID, key string) *plugindomain.HealthItem {
 	for _, item := range supervision.Health.ListItems() {
 		if item.PluginID == pluginID && item.Key == key {
 			return &item

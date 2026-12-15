@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
-	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
@@ -116,14 +115,14 @@ func newBuiltInHost(t *testing.T, dirs ...string) *pluginhost.Host {
 	return host
 }
 
-func registerBuiltIn(t *testing.T, management *container.PluginManagement, manifest []byte, serve func(map[string]string) (http.Handler, error)) {
+func registerBuiltIn(t *testing.T, management *plugin.Management, manifest []byte, serve func(map[string]string) (http.Handler, error)) {
 	t.Helper()
 	if err := management.Discovery.RegisterBuiltIn(manifest, serve); err != nil {
 		t.Fatalf("RegisterBuiltIn: %v", err)
 	}
 }
 
-func getToolTitle(t *testing.T, management *container.PluginManagement, endpoint transport.Endpoint) string {
+func getToolTitle(t *testing.T, management *plugin.Management, endpoint transport.Endpoint) string {
 	t.Helper()
 	client := numenv1connect.NewPluginToolServiceClient(management.Activation.ClientLookup().GetClient(endpoint), transport.GetBaseURL(endpoint))
 	res, err := client.ListTools(t.Context(), connect.NewRequest(&v1.ListToolsRequest{}))
@@ -233,7 +232,7 @@ func TestABuiltInPluginIsRefusedTwiceAndForAnotherTarget(t *testing.T) {
 	if err := host.Management.Discovery.RegisterBuiltIn(newBuiltInManifest(firstBuiltInID), serve); !errors.Is(err, plugin.ErrBuiltInRegistered) {
 		t.Errorf("second registration = %v, want plugin.ErrBuiltInRegistered", err)
 	}
-	management, _ := container.NewPluginRoles(testsupport.GetMachine(), "mobile.reader")
+	management := pluginhost.New(testsupport.GetMachine(), "mobile.reader").Management
 	t.Cleanup(func() {
 		if err := management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), time.Millisecond); err != nil {
 			t.Error(err)

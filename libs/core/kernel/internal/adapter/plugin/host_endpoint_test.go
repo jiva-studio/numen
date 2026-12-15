@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
@@ -302,7 +301,7 @@ func TestHost_EndpointBindsLoopbackOnly(t *testing.T) {
 }
 
 func TestHostProcessLimitsConfig(t *testing.T) {
-	_, supervision := container.NewPluginRoles(testsupport.GetMachine(), "test")
+	supervision := pluginhost.New(testsupport.GetMachine(), "test").Supervision
 	if supervision.Processes.GetProcessLimits() != process.DefaultLimits() {
 		t.Fatalf("NewHost holds %v, want the default limits", supervision.Processes.GetProcessLimits())
 	}

@@ -162,7 +162,7 @@ func TestAnEventDoesNotStartABackendThatRequiresTheIdentityWhileTheDeviceHasNone
 
 func TestABackendThatRequiresTheIdentityCanServeOnlyWhileTheDeviceHasOne(t *testing.T) {
 	host := newRequiringHost(t)
-	execution, _, _ := container.CreatePluginHost(host.Management, host.Supervision)
+	execution, _, _ := container.CreatePluginHost(host.Roles())
 
 	if execution.Runtime.Resolver.CanServe(requiringPlugin) {
 		t.Error("the backend can serve with no identity on the device")
@@ -179,7 +179,7 @@ func TestABackendThatRequiresTheIdentityCanServeOnlyWhileTheDeviceHasOne(t *test
 
 func TestAPluginThatIsNotInstalledCannotServe(t *testing.T) {
 	host := newRequiringHost(t)
-	execution, _, _ := container.CreatePluginHost(host.Management, host.Supervision)
+	execution, _, _ := container.CreatePluginHost(host.Roles())
 	host.setPresent(true)
 
 	if execution.Runtime.Resolver.CanServe("org.example.missing") {

@@ -133,15 +133,16 @@ type PluginEndpoints struct {
 }
 
 // CreatePluginHost connects the process and management roles to their consumers.
-func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*PluginExecution, *PluginPreferences, *PluginEndpoints) {
+func CreatePluginHost(hostManagement *PluginManagement, hostSupervision *PluginSupervision) (*PluginExecution, *PluginPreferences, *PluginEndpoints) {
+	management, roles := hostManagement.roles, hostSupervision.roles
 	lender := hostendpoint.NewLender()
-	lent := lendHostEndpoint(management, roles, lender)
+	lent := lendHostEndpoint(management, hostSupervision, lender)
 	types := plugin.NewConnectionTypes(management.Registry)
-	detection := providerbridge.NewDetection(types, providerbridge.NewQuestionSource(management.Activation), roles.clock)
+	detection := providerbridge.NewDetection(types, providerbridge.NewQuestionSource(management.Activation), roles.Clock)
 	management.Activation.SetOnStart(detection.DetectInBackground)
 	var stopPresence func()
-	if roles.presence != nil {
-		stopPresence = roles.presence.Close
+	if hostSupervision.presence != nil {
+		stopPresence = hostSupervision.presence.Close
 	}
 	exec := &PluginExecution{
 		Runtime: pluginRuntime{
@@ -187,7 +188,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 		},
 		SetRunMode: func(mode string) {
 			roles.Services.SetRunMode(mode)
-			roles.Dependencies.Replace(newDependencyRegistry(roles.clock, roles.Services.Observe, mode, ""))
+			roles.Dependencies.Replace(newDependencyRegistry(roles.Clock, roles.Services.Observe, mode, ""))
 		},
 		detection: detection,
 	}
@@ -204,25 +205,26 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 	return exec, prefs, endpoints
 }
 
-func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision, lender *hostendpoint.Lender) *hostendpoint.Services {
+func lendHostEndpoint(management *plugin.Management, hostSupervision *PluginSupervision, lender *hostendpoint.Lender) *hostendpoint.Services {
+	processes := hostSupervision.roles
 	services := hostendpoint.NewServices(lender.Get)
 	toolHost := plugin.NewToolHost(management.Activation, management.Registry)
 	manifests := pluginmanifest.Open(management.Registry, management.Registry, processes.Failures)
 	revision := func() string { return searchquerydomain.GetCatalogRevision(searchwiring.GetSearchCatalog(manifests)()) }
-	tools := toolbridge.NewCatalog(toolHost, toolHost, processes.Storage, revision, processes.clock, toolbridge.GetErrorOutput())
+	tools := toolbridge.NewCatalog(toolHost, toolHost, processes.Storage, revision, processes.Clock, toolbridge.GetErrorOutput())
 	callers := hostendpoint.Callers{
 		Dependencies: hostendpoint.DependencyUseCases{
 			Model: plugindependency.NewFetch(getDependencyProvisioner(processes.Services)), Declared: plugindependency.NewFetchDeclaredModel(management.Registry, getDependencyProvisioner(processes.Services))},
 		Activation: management.Activation,
 		Processes:  hostendpoint.ProcessUseCases{Release: management.Teardown, Keep: management.Settings, Details: processes.RunningProcesses},
 		Files:      management.ContentTypes,
-		Lent:       services, CallCancels: searchcancel.NewSearches(processes.clock),
+		Lent:       services, CallCancels: searchcancel.NewSearches(processes.Clock),
 		GetTools: func() hostendpoint.PluginTools { return tools },
 		Health:   hostendpoint.HealthUseCases{Report: pluginhealth.NewReport(processes.Health, management.Registry), Clear: pluginhealth.NewClear(processes.Health)},
 	}
 	var accounts hostendpoint.AccountCalls
-	if processes.account != nil {
-		accounts = hostendpoint.AccountCalls{Account: processes.account, Restore: processes.account, Link: processes.accountLink, Chain: processes.accountLink}
+	if account := hostSupervision.account; account != nil {
+		accounts = hostendpoint.AccountCalls{Account: account, Restore: account, Link: hostSupervision.accountLink, Chain: hostSupervision.accountLink}
 	}
 	processes.Endpoint.Replace(hostendpoint.NewServer(hostendpoint.Address, callers, accounts))
 	return services

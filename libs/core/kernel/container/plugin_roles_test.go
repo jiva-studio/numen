@@ -2,12 +2,15 @@ package container
 
 import (
 	"testing"
+
+	machineadapter "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/machine"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 )
 
 func openPluginRoles(tb testing.TB, target string, dirs ...string) *testPluginRoles {
 	tb.Helper()
 	host := newTestPluginRoles(GetClock(NewResources()), target, dirs...)
-	err := InitializePluginRoles("", NewResources(), host.Management, host.Supervision, func(error) {})
+	err := InitializePluginRoles("", NewResources(), host.hostManagement, host.hostSupervision, func(error) {})
 	if err != nil {
 		tb.Logf("discover plugins: %v", err)
 	}
@@ -15,11 +18,19 @@ func openPluginRoles(tb testing.TB, target string, dirs ...string) *testPluginRo
 }
 
 type testPluginRoles struct {
-	Management  *PluginManagement
-	Supervision *PluginSupervision
+	Management      *plugin.Management
+	Supervision     *plugin.Supervision
+	hostManagement  *PluginManagement
+	hostSupervision *PluginSupervision
 }
 
-func newTestPluginRoles(clock PluginClock, target string, dirs ...string) *testPluginRoles {
-	management, supervision := NewPluginRoles(clock, target, dirs...)
-	return &testPluginRoles{Management: management, Supervision: supervision}
+func newTestPluginRoles(clock plugin.Clock, target string, dirs ...string) *testPluginRoles {
+	management, supervision := plugin.NewRoles(clock, machineadapter.GetStore(), target, dirs...)
+	host := &testPluginRoles{Management: management, Supervision: supervision}
+	host.hostManagement, host.hostSupervision = NewPluginRolesFrom(management, supervision)
+	return host
+}
+
+func (r *testPluginRoles) roles() (*PluginManagement, *PluginSupervision) {
+	return r.hostManagement, r.hostSupervision
 }

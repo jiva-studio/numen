@@ -36,7 +36,7 @@ func newFailingConfig(t *testing.T) TestInstallation {
 	host.Supervision.Processes.SetLauncher(func(context.Context, manifest.DiscoveredPlugin, int, string) (*os.Process, io.ReadCloser, error) {
 		return nil, nil, errors.New("exec format error")
 	})
-	return NewTestInstallation(Config{}, AdaptTestPlugins(host.Management, host.Supervision))
+	return NewTestInstallation(Config{}, AdaptTestPlugins(host.roles()))
 }
 
 func TestAFailedPluginIsItsStartItemUntilItIsEnabledAgain(t *testing.T) {

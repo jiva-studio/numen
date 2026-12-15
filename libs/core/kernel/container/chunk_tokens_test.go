@@ -102,7 +102,7 @@ func openChunkingConfig(t *testing.T, tokens int32) (container.TestInstallation,
 	})
 	return container.NewTestInstallation(container.Config{
 		Paths: container.Paths{ServiceDir: ".numen"},
-	}, container.AdaptTestPlugins(host.Management, host.Supervision)), host, reporter
+	}, container.AdaptTestPlugins(host.Roles())), host, reporter
 }
 
 func openEmbedder(t *testing.T, cfg container.TestInstallation) {
