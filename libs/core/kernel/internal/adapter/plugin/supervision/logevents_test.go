@@ -5,6 +5,7 @@ import (
 	"maps"
 	"strconv"
 	"testing"
+	"time"
 
 	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -18,13 +19,16 @@ func quoteAll(values map[string]string) map[string]string {
 	return quoted
 }
 
-func checkOneEntry(t *testing.T, rec *outputRecorder, message string, properties map[string]string) {
+func checkOneEntry(t *testing.T, rec *outputRecorder, message string, properties map[string]string, numbers ...map[string]string) {
 	t.Helper()
 	entries := rec.List()
 	if len(entries) != 1 {
 		t.Fatalf("recorded %d entries, want one: %+v", len(entries), entries)
 	}
 	want := quoteAll(properties)
+	for _, one := range numbers {
+		maps.Copy(want, one)
+	}
 	if got := entries[0]; got.Level != domainlogs.LevelInfo || got.Source != domainlogs.SourceCore || got.Message != message || !maps.Equal(got.Properties, want) {
 		t.Errorf("entry = %+v, want an info entry of the core %q with properties %v", got, message, want)
 	}
@@ -32,15 +36,21 @@ func checkOneEntry(t *testing.T, rec *outputRecorder, message string, properties
 
 func TestAStartEntryNamesTheRequestingPluginAndConnection(t *testing.T) {
 	byPlugin := &outputRecorder{}
-	RecordPluginStart(byPlugin.Record, "md.test.outline", plugin.Holder{Who: plugin.WhoConnections, PluginID: "md.test.chat", ConnectionID: "orchard-assistant", Why: "call tool"})
+	RecordPluginStart(byPlugin.Record, "md.test.outline", plugin.Holder{Who: plugin.WhoConnections, PluginID: "md.test.chat", ConnectionID: "orchard-assistant", Why: "call tool"}, 1250*time.Millisecond)
 	checkOneEntry(t, byPlugin, "Plugin started", map[string]string{
 		"plugin": "md.test.outline", "requester": plugin.WhoConnections, "reason": "call tool",
 		"requester_plugin": "md.test.chat", "requester_connection": "orchard-assistant",
-	})
+	}, map[string]string{"durationMs": "1250"})
 
 	byEvents := &outputRecorder{}
-	RecordPluginStart(byEvents.Record, "md.test.outline", plugin.Holder{Who: plugin.WhoEvents, Why: "files changed"})
-	checkOneEntry(t, byEvents, "Plugin started", map[string]string{"plugin": "md.test.outline", "requester": "Events", "reason": "files changed"})
+	RecordPluginStart(byEvents.Record, "md.test.outline", plugin.Holder{Who: plugin.WhoEvents, Why: "files changed"}, 40500*time.Microsecond)
+	checkOneEntry(t, byEvents, "Plugin started", map[string]string{"plugin": "md.test.outline", "requester": "Events", "reason": "files changed"}, map[string]string{"durationMs": "40.5"})
+}
+
+func TestAStopEntryNamesThePluginAndTheTimeTheStopTook(t *testing.T) {
+	rec := &outputRecorder{}
+	RecordPluginStop(rec.Record, "md.test.outline", 2*time.Second+125*time.Millisecond)
+	checkOneEntry(t, rec, "Plugin stopped", map[string]string{"plugin": "md.test.outline"}, map[string]string{"durationMs": "2125"})
 }
 
 func TestADeliveryEntryNamesTheVaultAndTheFailure(t *testing.T) {

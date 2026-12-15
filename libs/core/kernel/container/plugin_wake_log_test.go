@@ -211,7 +211,7 @@ func TestTheFirstIndexingOfNineNotesDeliversOneEventToAPluginThatFollowsMarkdown
 	}
 	starts := log.listEntries("Plugin started")
 	wantStart := map[string]string{"plugin": strconv.Quote(outlinePluginID), "requester": strconv.Quote("Events"), "reason": strconv.Quote("files changed")}
-	if len(starts) != 1 || !maps.Equal(starts[0].Properties, wantStart) {
+	if len(starts) != 1 || !maps.Equal(withoutDuration(starts[0].Properties), wantStart) {
 		t.Errorf("the start entries of the outline plugin are %+v, want one with %v", starts, wantStart)
 	}
 	deliveries := log.listEntries("Plugin event delivered")
@@ -219,4 +219,10 @@ func TestTheFirstIndexingOfNineNotesDeliversOneEventToAPluginThatFollowsMarkdown
 	if len(deliveries) != 1 || !maps.Equal(deliveries[0].Properties, wantDelivery) {
 		t.Errorf("the delivery entries of the outline plugin are %+v, want one with %v", deliveries, wantDelivery)
 	}
+}
+
+func withoutDuration(properties map[string]string) map[string]string {
+	others := maps.Clone(properties)
+	delete(others, "durationMs")
+	return others
 }

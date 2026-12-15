@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 )
@@ -34,19 +35,22 @@ type serviceEndpoint interface {
 }
 
 // Stopper stops the processes of the plugins: one on request, the idle ones when asked, and the ones
-// that still run when the host shuts down.
+// that still run when the host shuts down. It records each stop and how long it took.
 type Stopper struct {
 	sups      *Supervisors
 	processes stdinHolder
 	services  serviceEndpoint
 	clock     machineport.Clock
 	report    func(error)
+	record    func(domainlogs.Entry)
 }
 
 // NewStopper returns the stopper of the processes the supervisors track. It also stops a process that
 // returns its last lease where the process was released or never used since it started.
-func NewStopper(sups *Supervisors, processes stdinHolder, services serviceEndpoint, clock machineport.Clock, report func(error)) *Stopper {
-	stopper := &Stopper{sups: sups, processes: processes, services: services, clock: clock, report: report}
+func NewStopper(
+	sups *Supervisors, processes stdinHolder, services serviceEndpoint, clock machineport.Clock, report func(error), record func(domainlogs.Entry),
+) *Stopper {
+	stopper := &Stopper{sups: sups, processes: processes, services: services, clock: clock, report: report, record: record}
 	sups.mu.Lock()
 	sups.stopIdle = func(pluginID string) { stopper.evictIdlePlugin(context.Background(), pluginID) }
 	sups.mu.Unlock()
@@ -83,8 +87,12 @@ func (s *Stopper) StopProcess(ctx context.Context, pluginID, token string) error
 }
 
 func (s *Stopper) stopTarget(ctx context.Context, target Target, gracePeriod time.Duration) error {
+	began := s.clock.Now()
 	rpcShutdown := createRPCShutdown(target.Endpoint, s.sups.Clients().Get(target.Endpoint), gracePeriod)
 	err := target.Sup.Teardown(ctx, gracePeriod, rpcShutdown)
+	if !errors.Is(err, lifecycle.ErrProcessNotRunning) {
+		RecordPluginStop(s.record, target.ID, s.clock.Now().Sub(began))
+	}
 	s.sups.Clients().Remove(target.Endpoint.Token)
 	s.processes.CloseStdin(target.ID, target.PID)
 	s.services.ClearPlugin(target.ID)
@@ -104,12 +112,18 @@ func (s *Stopper) evictIdlePlugin(ctx context.Context, pluginID string) {
 	s.EvictTargets(ctx, takeIdleTarget(s.sups, pluginID, IdleThreshold, s.clock.Now()), stopPluginGracePeriod)
 }
 
-// ReleaseProcess marks the running plugin released and stops it where it holds no lease; a plugin
-// that holds one is stopped by EvictIdle once it holds none. It returns the ids of the plugins it stopped.
-func (s *Stopper) ReleaseProcess(ctx context.Context, pluginID string) []string {
+// TakeReleased marks the running plugin released and returns its process as a target to stop where it holds
+// no lease: from then on the process takes no new call. A plugin that holds a lease is stopped once it holds
+// none. StopReleased stops the targets.
+func (s *Stopper) TakeReleased(pluginID string) []Target {
+	return takeReleasedTarget(s.sups, pluginID, s.clock.Now())
+}
+
+// StopReleased stops the targets TakeReleased returned and returns the ids of the ones it stopped.
+func (s *Stopper) StopReleased(ctx context.Context, targets []Target) []string {
 	ctx, cancel := context.WithTimeout(ctx, stopPluginTimeout)
 	defer cancel()
-	return s.EvictTargets(ctx, takeReleasedTarget(s.sups, pluginID, s.clock.Now()), stopPluginGracePeriod)
+	return s.EvictTargets(ctx, targets, stopPluginGracePeriod)
 }
 
 // EvictTargets stops the targets and returns the ids of the ones it stopped. It reports a failure to stop one.
@@ -123,6 +137,11 @@ func (s *Stopper) EvictTargets(ctx context.Context, targets []Target, gracePerio
 		evicted = append(evicted, target.ID)
 	}
 	return evicted
+}
+
+// ListRunning returns the ids of the plugins whose supervisor is not dormant.
+func (s *Stopper) ListRunning() []string {
+	return s.sups.ListRunning()
 }
 
 // TakeRunning returns, as targets to stop, the plugins whose supervisor is not dormant, and forgets

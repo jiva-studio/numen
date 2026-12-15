@@ -23,9 +23,9 @@ func TestAReleaseTakenOnAnEarlierProcessKeepsTheLeaseOfTheNewOne(t *testing.T) {
 	first := endpointOf(host.Management, atlasPlugin).Token
 	host.Management.Activation.Release(atlasPlugin, first, getTestHolder())
 	host.Management.Teardown.ReleaseProcess(t.Context(), atlasPlugin)
-	if state := supervisorOf(host.Management, atlasPlugin).GetState(); state != lifecycle.StateDormant {
-		t.Fatalf("state after the release = %v, want dormant", state)
-	}
+	wiretest.WaitUntil(t, "the released plugin to stop", func() bool {
+		return supervisorOf(host.Management, atlasPlugin).GetState() == lifecycle.StateDormant
+	})
 
 	startAtlas(t, host.Management)
 	host.Management.Activation.Release(atlasPlugin, first, getTestHolder())

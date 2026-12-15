@@ -41,9 +41,12 @@ func TestAReleasedPluginWithoutALeaseStopsAtOnce(t *testing.T) {
 
 	host.Management.Teardown.ReleaseProcess(t.Context(), atlasPlugin)
 
-	if state := supervisorOf(host.Management, atlasPlugin).GetState(); state != lifecycle.StateDormant {
-		t.Errorf("state after the release = %v, want dormant", state)
+	if state := supervisorOf(host.Management, atlasPlugin).GetState(); state != lifecycle.StateDeactivating && state != lifecycle.StateDormant {
+		t.Errorf("state after the release = %v, want deactivating or dormant", state)
 	}
+	wiretest.WaitUntil(t, "the released plugin to stop", func() bool {
+		return supervisorOf(host.Management, atlasPlugin).GetState() == lifecycle.StateDormant
+	})
 }
 
 func TestAReleasedPluginWithALeaseStopsWhenTheLeaseIsReturned(t *testing.T) {
