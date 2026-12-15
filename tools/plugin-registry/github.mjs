@@ -125,6 +125,26 @@ export const readScreenshots = async (source, tag, github, outDir) => {
   return screenshots
 }
 
+/**
+ * The screenshots of an unchanged release: those of `previous` while each is published, else
+ * read again from the release into the registry folder, so a run that stored the registry and
+ * failed before its screenshots leaves none missing. Without `context.isPublished` nothing is
+ * checked.
+ */
+export const restoreScreenshots = async (previous, source, context) => {
+  const { screenshots } = previous
+  if (!context.isPublished || !screenshots) return screenshots
+  const paths = screenshots.flatMap((one) => [one.light, one.dark]).filter(Boolean)
+  const missing = []
+  for (const path of paths) {
+    if (!(await context.isPublished(path))) missing.push(path)
+  }
+  if (missing.length === 0) return screenshots
+  console.warn(`::warning::${source.id}: ${missing.join(', ')} not published, read again`)
+  const ref = previous.source.commit ?? previous.source.tag
+  return readScreenshots(source, ref, context.github, context.outDir)
+}
+
 export const readChangelog = async (repo, github) => {
   const releases = await github.getJson(`/repos/${repo}/releases?per_page=${RELEASES_KEPT}`)
   if (releases.status !== 200) return []
