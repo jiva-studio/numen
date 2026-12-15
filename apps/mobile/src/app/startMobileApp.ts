@@ -21,7 +21,7 @@ interface MobileServices {
 
 /** Starts the native core once and wires the domain APIs over its single transport. */
 export async function startMobileApp(): Promise<MobileServices> {
-  const { transport, plugins } = await startCore()
+  const { transport, plugins, syncService } = await startCore()
   const clients = createMobileClients(transport)
   const notes = createNoteApi(clients.notes)
   return {
@@ -31,7 +31,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     vaultNotes: createPhoneVaultNotes(clients.notes, notes),
     relations: createRelations(clients.notes, async () => []),
     identity: createIdentityApi(clients.identity),
-    sync: createSyncApi(plugins),
+    sync: createSyncApi(plugins, syncService),
     words: createRecoveryWordsApi(),
   }
 }
