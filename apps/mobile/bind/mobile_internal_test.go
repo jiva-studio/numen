@@ -1249,12 +1249,17 @@ func TestStart_WiresPluginLifecyclesForSuspendAndResume(t *testing.T) {
 		t.Fatalf("running.lifecycles = %+v, want one call for %s", lifecycles, syncapi.Service)
 	}
 
-	// Without a signed-in identity, the sync plugin refuses activation with requirement_unmet.
+	// Without an identity the sync plugin does not start, so it has nothing to suspend or resume.
 	for name, call := range map[string]func() error{"Suspend": core.Suspend, "Resume": core.Resume} {
-		err := call()
-		if err == nil || !strings.Contains(err.Error(), syncapi.Service) || !strings.Contains(err.Error(), "requirement_unmet") {
-			t.Errorf("%s() = %v, want requirement_unmet from %s", name, err, syncapi.Service)
+		if err := call(); err != nil {
+			t.Errorf("%s() with no identity = %v, want nil", name, err)
 		}
+	}
+}
+
+func TestSyncService_ReturnsTheServiceOfTheSyncPlugin(t *testing.T) {
+	if got := NewCore().SyncService(); got != syncapi.Service {
+		t.Errorf("SyncService() = %q, want %q", got, syncapi.Service)
 	}
 }
 
@@ -1369,5 +1374,84 @@ func TestTheSyncPluginKeepsItsFilesInTheFolderOfTheCore(t *testing.T) {
 		if info, err := os.Stat(filepath.Join(dir, root, "plugins")); err != nil || !info.IsDir() {
 			t.Errorf("the plugin folders under %s: %v, want a folder", root, err)
 		}
+	}
+}
+
+// The page follows the status of Numen Sync as Server-Sent Events, which carry no connect content type. The platform
+// stops the core each time Numen leaves the screen, and an open stream of events must not hold that stop.
+func TestStop_CancelsAnEventStreamWithoutTimingOut(t *testing.T) {
+	core := NewCore()
+	startIn(t, core, t.TempDir())
+
+	var listenConfig net.ListenConfig
+	listener, err := listenConfig.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	events := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(http.StatusOK)
+		if _, err := io.WriteString(w, "data: {}\n\n"); err != nil {
+			return
+		}
+		if err := http.NewResponseController(w).Flush(); err != nil {
+			return
+		}
+		<-r.Context().Done()
+	})
+	streams := &streamCanceler{}
+	streamServer := &http.Server{
+		ReadHeaderTimeout: readHeaderTimeout,
+		Handler:           withStreamCancel(streams, events),
+	}
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- streamServer.Serve(listener) }()
+
+	core.mu.Lock()
+	live := core.running.server
+	core.running.server = streamServer
+	core.running.streams = streams
+	core.mu.Unlock()
+	// Stop waits for the serve of the core to end, and only the server it was swapped for is shut down by Stop.
+	if err := live.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://"+listener.Addr().String()+"/md.numen.tools.sync/WatchStatus", strings.NewReader("{}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "text/event-stream")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("WatchStatus: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := res.Body.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	first := make([]byte, len("data: {}\n\n"))
+	if _, err := io.ReadFull(res.Body, first); err != nil {
+		t.Fatalf("WatchStatus closed before its first event: %v", err)
+	}
+
+	stopDone := make(chan error, 1)
+	go func() {
+		stopDone <- core.Stop()
+	}()
+	timer := time.NewTimer(shutdownTimeout / 2)
+	defer timer.Stop()
+	select {
+	case err := <-stopDone:
+		if err != nil {
+			t.Fatalf("Stop() with an open event stream = %v, want nil", err)
+		}
+	case <-timer.C:
+		t.Fatalf("Stop() did not finish within %v", shutdownTimeout/2)
+	}
+	if err := <-serveErr; err != nil && !errors.Is(err, http.ErrServerClosed) {
+		t.Errorf("Serve() = %v, want http.ErrServerClosed", err)
 	}
 }

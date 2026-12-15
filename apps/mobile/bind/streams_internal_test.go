@@ -134,3 +134,28 @@ func TestIsStreamingRequest_ClassifiesByPathBeforeContentType(t *testing.T) {
 		})
 	}
 }
+
+func TestIsStreamingRequest_CountsAServerSentEventsRequestAsAStream(t *testing.T) {
+	cases := []struct {
+		name   string
+		accept string
+		want   bool
+	}{
+		{"events", "text/event-stream", true},
+		{"events with a parameter", "text/event-stream; charset=utf-8", true},
+		{"JSON", "application/json", false},
+		{"no accept", "", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/md.numen.tools.sync/WatchStatus", http.NoBody)
+			request.Header.Set("Content-Type", "application/json")
+			if tc.accept != "" {
+				request.Header.Set("Accept", tc.accept)
+			}
+			if got := isStreamingRequest(request); got != tc.want {
+				t.Errorf("isStreamingRequest with Accept %q = %v, want %v", tc.accept, got, tc.want)
+			}
+		})
+	}
+}

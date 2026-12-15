@@ -275,7 +275,7 @@ func (s *Server) ServeContext(ctx context.Context) (err error) {
 
 	httpSrv := s.newHTTPServer()
 
-	// gomutants:disable-next-line reason="the capacity of the made value does not change what the function returns"
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="the capacity of the made value does not change what the function returns"
 	serveErrCh := make(chan error, 1)
 	go serveHTTP(httpSrv, s.process.GetListener(), serveErrCh)
 

@@ -66,3 +66,17 @@ describe('VaultPage error display', () => {
     page.unmount()
   })
 })
+
+describe('VaultPage header', () => {
+  it('opens Numen Sync from the action at the top of the vault', async () => {
+    const page = mount(VaultPage, { props: { notes: createNotesStub() } })
+    await flushPromises()
+
+    const action = page.get('[data-testid="open-sync"]')
+    expect(action.text()).toBe('Numen Sync')
+    await action.trigger('click')
+
+    expect(page.emitted('open-sync')).toHaveLength(1)
+    page.unmount()
+  })
+})

@@ -169,6 +169,11 @@ useRenameFocus(() => props.isRenaming, field)
   margin-inline-end: var(--gap);
 }
 
+.tree__row[data-selected] .tree__icon :slotted(*) {
+  color: inherit;
+  opacity: 1;
+}
+
 .tree__end {
   margin-inline-start: auto;
   padding-inline-start: var(--gap);

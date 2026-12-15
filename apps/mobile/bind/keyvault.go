@@ -16,12 +16,12 @@ type KeyVault interface {
 func (c *Core) SetKeyVault(vault KeyVault) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.keys = vault
+	c.platform.Keys = vault
 }
 
 func (c *Core) getKeyStore() *keyvault.Store {
-	if c.keys == nil {
+	if c.platform.Keys == nil {
 		return nil
 	}
-	return keyvault.New(c.keys)
+	return keyvault.New(c.platform.Keys)
 }
