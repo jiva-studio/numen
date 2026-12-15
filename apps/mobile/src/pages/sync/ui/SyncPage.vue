@@ -97,14 +97,14 @@ const noticeClass = computed(() => (recoveryWords.notice.value.isProblem ? 'sync
         v-if="stage === 'identity' && !connection.label.value"
         class="sync__block"
         :remote="connect.remote.value"
-        :question="connect.question.value"
+        :question="connect.confirmation.question.value"
         :problem="connect.problem.value"
         :is-busy="connect.isBusy.value"
         :can-connect="connection.isConnectable.value"
         @connect="connect.connectExisting"
         @connect-new="connect.connectNew"
-        @confirm="connect.confirm"
-        @cancel="connect.cancel"
+        @confirm="connect.confirmation.confirm"
+        @cancel="connect.confirmation.cancel"
         @retry="connect.load"
       />
       <p v-if="recoveryWords.notice.value.text" class="sync__block" :class="noticeClass" role="status">

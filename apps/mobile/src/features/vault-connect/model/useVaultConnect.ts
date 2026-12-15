@@ -1,19 +1,27 @@
 import { ref, shallowRef } from 'vue'
 import type { ConnectRequest, RemoteVault, SyncApi } from '@/entities/synced-vault'
-import { WORDS } from '../words'
+import { useConnectQuestion } from './useConnectQuestion'
 
 /**
  * Connects the vault of the phone, whose id `vaultId` gives, to a synced vault of the account, or makes a new synced
- * vault of it. When notes of the phone have another text in the synced vault, `question` asks first, and the vault is
- * connected only on `confirm`. One connection runs at a time, and none while the vault of the phone is not known.
- * `remote` is the synced vaults of the account, which `load` lists.
+ * vault of it. When notes of the phone have another text in the synced vault, `confirmation` asks first, and the vault
+ * is connected only on its `confirm`. One connection runs at a time, and none while the vault of the phone is not
+ * known. `remote` is the synced vaults of the account, which `load` lists.
  */
 export function useVaultConnect(api: SyncApi, vaultId: () => string | undefined) {
   const remote = shallowRef<readonly RemoteVault[]>([])
-  const question = ref('')
   const problem = ref('')
   const isBusy = ref(false)
-  let asked: ConnectRequest | undefined
+  const confirmation = useConnectQuestion(async (request) => {
+    if (isBusy.value) return
+    isBusy.value = true
+    problem.value = ''
+    try {
+      await connect(request)
+    } finally {
+      isBusy.value = false
+    }
+  })
 
   async function load(): Promise<void> {
     const listed = await api.listRemoteVaults()
@@ -34,8 +42,6 @@ export function useVaultConnect(api: SyncApi, vaultId: () => string | undefined)
   }
 
   async function connect(request: ConnectRequest): Promise<void> {
-    asked = undefined
-    question.value = ''
     const connected = await api.connectVault(request)
     if (!connected.ok) problem.value = connected.error
   }
@@ -48,34 +54,21 @@ export function useVaultConnect(api: SyncApi, vaultId: () => string | undefined)
         return
       }
       const request: ConnectRequest = { vaultId: id, mode: 'existing', remoteId }
-      if (differ.value === 0) {
-        await connect(request)
+      if (differ.value > 0) {
+        confirmation.ask(request, differ.value)
         return
       }
-      asked = request
-      question.value = WORDS.notesDiffer(differ.value)
+      confirmation.cancel()
+      await connect(request)
     })
   }
 
   function connectNew(): Promise<void> {
-    return runConnection((id) => connect({ vaultId: id, mode: 'new' }))
+    return runConnection((id) => {
+      confirmation.cancel()
+      return connect({ vaultId: id, mode: 'new' })
+    })
   }
 
-  async function confirm(): Promise<void> {
-    const request = asked
-    if (request === undefined || isBusy.value) return
-    isBusy.value = true
-    try {
-      await connect(request)
-    } finally {
-      isBusy.value = false
-    }
-  }
-
-  function cancel(): void {
-    asked = undefined
-    question.value = ''
-  }
-
-  return { remote, question, problem, isBusy, load, connectExisting, connectNew, confirm, cancel }
+  return { remote, problem, isBusy, load, connectExisting, connectNew, confirmation }
 }
