@@ -37,7 +37,6 @@ func Encode(segments []domain.TextSegment) ([]byte, error) {
 		raw, err := json.Marshal(one)
 		// gomutants:disable-next-line BRANCH_IF reason="json.Marshal on strings and a validated RawMessage cannot fail"
 		if err != nil {
-			// gomutants:disable-next-line RETURN_ERROR_NIL,ERRORF_WRAP reason="json.Marshal on strings and a validated RawMessage cannot fail"
 			return nil, fmt.Errorf("segment %d: %w", i, err)
 		}
 		b.Write(raw)
@@ -70,7 +69,6 @@ func Decode(raw []byte) ([]domain.TextSegment, error) {
 	}
 	// gomutants:disable-next-line BRANCH_IF reason="bytes.Reader with a buffer of len(raw)+1 never produces a scanner error"
 	if err := scanner.Err(); err != nil {
-		// gomutants:disable-next-line RETURN_ERROR_NIL,ERRORF_WRAP reason="bytes.Reader with a buffer of len(raw)+1 never produces a scanner error"
 		return nil, fmt.Errorf("textfile: %w", err)
 	}
 	return segments, nil

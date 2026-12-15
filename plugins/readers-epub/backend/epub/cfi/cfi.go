@@ -100,7 +100,7 @@ func mergeRange(parent, start path) path {
 	if start.hasBang {
 		parent.indirected = slices.Concat(parent.steps, start.indirected)
 		parent.steps = start.steps
-		// gomutants:disable-next-line STATEMENT_REMOVE reason="hasBang tracks indirection presence on merged range path"
+		// gomutants:disable-next-line STATEMENT_REMOVE reason="Parse reads no hasBang of the merged path, only its steps, indirection and offset"
 		parent.hasBang = true
 	} else {
 		parent.steps = append(parent.steps, start.steps...)
@@ -176,7 +176,7 @@ func (p *parser) skipAssertion() {
 	if p.peek() != '[' {
 		return
 	}
-	// gomutants:disable-next-line STATEMENT_REMOVE,INCREMENT_DECREMENT,CONDITIONALS_BOUNDARY reason="opening bracket is non-^ and non-], so first loop iteration advances past it"
+	// gomutants:disable-next-line STATEMENT_REMOVE reason="opening bracket is non-^ and non-], so first loop iteration advances past it"
 	for p.pos++; p.pos < len(p.in); p.pos++ {
 		switch p.in[p.pos] {
 		case '^':
