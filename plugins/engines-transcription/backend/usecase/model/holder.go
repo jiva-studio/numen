@@ -64,7 +64,6 @@ func (h *Holder) UpdateSettings(values map[string]string) {
 		return
 	}
 	h.cfg.Model = model
-	// gomutants:disable-next-line CONDITIONALS_NEGATION,BRANCH_IF reason="Stderr logging of close failure does not affect model state."
 	if err := h.retireLocked(); err != nil {
 		h.reporter.ReportCloseError(err)
 	}
