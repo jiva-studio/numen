@@ -1,15 +1,17 @@
 <script setup lang="ts">
 /**
- * The application: starts the core once and hands its clients to the vault and file tree pages. Numen Sync opens over
- * the vault in a modal at the root, and its screen is dropped, with any recovery words on it, when the modal closes.
+ * The application: starts the core once and hands its clients to the vault page and its Notes and Plex tabs. Numen
+ * Sync opens over the vault in a modal at the root, and its screen is dropped, with any recovery words on it, when
+ * the modal closes.
  */
 import { ref } from 'vue'
 import { IonApp, IonModal } from '@ionic/vue'
 import { useAppStart } from '@/features/app-start'
-import { FileTreePage } from '@/pages/file-tree'
 import { NoteSheet } from '@/pages/note-sheet'
+import { NotesTab } from '@/pages/notes'
 import { SyncPage } from '@/pages/sync'
 import { VaultPage } from '@/pages/vault'
+import PhonePluginTab from './plugins/PhonePluginTab.vue'
 import { startMobileApp } from './startMobileApp'
 
 /* --------------------------------- State ---------------------------------- */
@@ -31,8 +33,24 @@ const isSyncOpen = ref(false)
       @clear-start-error="clearStartError"
       @open-sync="isSyncOpen = true"
     >
-      <template #tree="{ open }">
-        <FileTreePage v-if="services" :files="services.files" @open="open" />
+      <template #notes="{ open }">
+        <NotesTab
+          v-if="services"
+          :list-notes="services.listNotes"
+          :watch="services.watchVault"
+          @open="open"
+        />
+      </template>
+      <template #plex="{ open, lastPath }">
+        <PhonePluginTab
+          v-if="services"
+          :notes="services.notes"
+          :vault-notes="services.vaultNotes"
+          :relations="services.relations"
+          :watch-vault="services.watchVault"
+          :last-path="lastPath"
+          @open="open"
+        />
       </template>
       <template #note="{ path, editor, close }">
         <NoteSheet

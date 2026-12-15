@@ -1,0 +1,72 @@
+import {
+  effectScope,
+  onBeforeUnmount,
+  shallowRef,
+  toValue,
+  watch,
+  type EffectScope,
+  type MaybeRefOrGetter,
+} from 'vue'
+import type { AnyTabKind } from '@numen/plugin-loader'
+
+interface OpenTab {
+  readonly kind: AnyTabKind
+  readonly id: string
+  readonly state: object
+  readonly scope: EffectScope
+}
+
+const getTitle = (path: string): string => (path.split('/').pop() ?? path).replace(/\.md$/, '')
+
+/**
+ * One tab of `kind`, opened on `path` once there is one and moved to every next path. The tab is closed when the
+ * kind changes and when the component is unmounted.
+ */
+export function usePluginTab(
+  kind: MaybeRefOrGetter<AnyTabKind | null>,
+  path: MaybeRefOrGetter<string | null>,
+) {
+  const tab = shallowRef<OpenTab | null>(null)
+  const state = shallowRef<object | null>(null)
+  let tabCount = 0
+
+  const closeTab = (): void => {
+    const open = tab.value
+    if (open === null) return
+    tab.value = null
+    state.value = null
+    open.kind.events?.onClose?.(open.state, open.id)
+    open.kind.events?.onDestroy?.(open.state, open.id)
+    open.scope.stop()
+  }
+
+  const openTab = (next: AnyTabKind, at: string): void => {
+    tabCount += 1
+    const id = `${next.kind}#${tabCount}`
+    const scope = effectScope(true)
+    try {
+      const opened = scope.run(() => next.open(at, id)) as object
+      tab.value = { kind: next, id, state: opened, scope }
+      state.value = opened
+    } catch (error) {
+      scope.stop()
+      throw error
+    }
+  }
+
+  watch(
+    () => [toValue(kind), toValue(path)] as const,
+    ([nextKind, nextPath]) => {
+      if (tab.value !== null && tab.value.kind !== nextKind) closeTab()
+      if (nextKind === null || !nextPath) return
+      const open = tab.value
+      if (open === null) openTab(nextKind, nextPath)
+      else void open.kind.address?.navigate?.(open.state, nextPath, getTitle(nextPath))
+    },
+    { immediate: true },
+  )
+
+  onBeforeUnmount(closeTab)
+
+  return { state }
+}

@@ -1,22 +1,22 @@
 <script setup lang="ts">
 /**
- * The vault the core opened, and the note it opens on.
+ * The vault the core opened, in two tabs: Notes and Plex.
  *
- * Opens the vault's opening note once the note client is ready. Closing the note leaves a row
- * naming it, and tapping the row opens it again. A vault with no opening note shows no row.
- * The `note` slot draws the note with its path, editor and `close` handler. The `tree` slot
- * draws the files of the vault with `open`, which opens the note at a path. The action "Numen Sync"
- * at the top emits `open-sync`.
+ * Opens the vault's opening note once the note client is ready. The `notes` and `plex` slots draw their tab with
+ * `open`, which opens the note at a path, and `lastPath`, the note opened last. The `note` slot draws the note with
+ * its path, editor and `close` handler. The action "Numen Sync" at the top of the Notes tab emits `open-sync`.
  */
 import { computed } from 'vue'
 import {
   IonButton,
   IonContent,
   IonHeader,
-  IonItem,
-  IonList,
-  IonPage,
+  IonLabel,
   IonProgressBar,
+  IonTab,
+  IonTabBar,
+  IonTabButton,
+  IonTabs,
   IonToast,
   IonToolbar,
 } from '@ionic/vue'
@@ -42,7 +42,7 @@ const emit = defineEmits<{ 'clear-start-error': []; 'open-sync': [] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const ERROR_TOAST_DURATION_MS = 6000
-const { errorMessage, openingPath, editingPath, editor } = useVault(() => props.notes)
+const { errorMessage, editingPath, lastPath, editor } = useVault(() => props.notes)
 const displayedError = computed(() => props.startError || errorMessage.value)
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -61,32 +61,46 @@ function onDismissError(): void {
 </script>
 
 <template>
-  <IonPage>
-    <IonHeader>
-      <IonToolbar>
-        <IonButton slot="end" fill="clear" data-testid="open-sync" @click="emit('open-sync')">
-          {{ WORDS.openSync }}
-        </IonButton>
-      </IonToolbar>
-    </IonHeader>
-    <IonContent>
-      <IonProgressBar v-if="isStarting" type="indeterminate" />
-      <IonList v-if="notes && openingPath">
-        <IonItem button data-testid="note" @click="onOpenNote(openingPath)">
-          {{ openingPath }}
-        </IonItem>
-      </IonList>
-      <slot v-if="notes" name="tree" :open="onOpenNote" />
-      <IonToast
-        :is-open="!!displayedError"
-        :message="displayedError"
-        color="danger"
-        :duration="ERROR_TOAST_DURATION_MS"
-        data-testid="error"
-        @did-dismiss="onDismissError"
-      />
-    </IonContent>
-  </IonPage>
+  <IonTabs>
+    <IonTab tab="notes">
+      <div class="ion-page">
+        <IonHeader>
+          <IonToolbar>
+            <IonButton slot="end" fill="clear" data-testid="open-sync" @click="emit('open-sync')">
+              {{ WORDS.openSync }}
+            </IonButton>
+          </IonToolbar>
+        </IonHeader>
+        <IonContent>
+          <IonProgressBar v-if="isStarting" type="indeterminate" />
+          <slot v-if="notes" name="notes" :open="onOpenNote" :last-path="lastPath" />
+        </IonContent>
+      </div>
+    </IonTab>
+    <IonTab tab="plex">
+      <div class="ion-page">
+        <IonContent :scroll-y="false">
+          <slot v-if="notes" name="plex" :open="onOpenNote" :last-path="lastPath" />
+        </IonContent>
+      </div>
+    </IonTab>
+    <IonTabBar slot="bottom">
+      <IonTabButton tab="notes" data-testid="tab-notes">
+        <IonLabel>{{ WORDS.notes }}</IonLabel>
+      </IonTabButton>
+      <IonTabButton tab="plex" data-testid="tab-plex">
+        <IonLabel>{{ WORDS.plex }}</IonLabel>
+      </IonTabButton>
+    </IonTabBar>
+  </IonTabs>
+  <IonToast
+    :is-open="!!displayedError"
+    :message="displayedError"
+    color="danger"
+    :duration="ERROR_TOAST_DURATION_MS"
+    data-testid="error"
+    @did-dismiss="onDismissError"
+  />
   <!-- The note is put under the body: an editor keeps whichever root it was
        built in, and every wrapper of the framework has one of its own. -->
   <Teleport to="body">

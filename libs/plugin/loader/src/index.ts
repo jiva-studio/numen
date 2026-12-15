@@ -166,3 +166,8 @@ export {
   type WhenSettings,
   type WhenValues,
 } from './when'
+export {
+  createRelations,
+  mapNoteGraph,
+  type NoteGraphWire,
+} from './vault-services'
