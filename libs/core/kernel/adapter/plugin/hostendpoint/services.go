@@ -178,9 +178,11 @@ type FileTypes interface {
 }
 
 // ProcessRelease stops the process of a plugin that has finished its work: at once where it holds no
-// lease, and else once it holds none. A host without it answers that it does not stop plugins on request.
+// lease, and else once it holds none. IsStoppingProcess reports whether the token is that of a process it already
+// stops. A host without it answers that it does not stop plugins on request.
 type ProcessRelease interface {
 	ReleaseProcess(ctx context.Context, pluginID string)
+	IsStoppingProcess(token string) bool
 }
 
 // ProcessKeep records whether the host keeps the persistent backend of a plugin running. It returns
@@ -198,6 +200,7 @@ type DetailReport interface {
 // not manage plugin processes on request.
 type ProcessCalls interface {
 	ReleaseProcess(ctx context.Context, pluginID string)
+	IsStoppingProcess(token string) bool
 	KeepProcess(pluginID string, keep bool) error
 	ReportDetails(pluginID, token string, revision uint64, rows []plugin.ProcessDetail) bool
 }
@@ -213,6 +216,10 @@ func (p ProcessUseCases) ReleaseProcess(ctx context.Context, pluginID string) {
 	if p.Release != nil {
 		p.Release.ReleaseProcess(ctx, pluginID)
 	}
+}
+
+func (p ProcessUseCases) IsStoppingProcess(token string) bool {
+	return p.Release != nil && p.Release.IsStoppingProcess(token)
 }
 
 func (p ProcessUseCases) KeepProcess(pluginID string, keep bool) error {

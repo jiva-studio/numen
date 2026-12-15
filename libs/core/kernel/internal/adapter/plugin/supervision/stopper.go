@@ -119,6 +119,15 @@ func (s *Stopper) TakeReleased(pluginID string) []Target {
 	return takeReleasedTarget(s.sups, pluginID, s.clock.Now())
 }
 
+// IsStopping reports whether the token is that of a process taken to stop that has not exited: the host no
+// longer serves calls under the token but still keeps the client it stops the process through.
+func (s *Stopper) IsStopping(token string) bool {
+	if _, isRunning := s.sups.FindByToken(token); isRunning || token == "" {
+		return false
+	}
+	return s.sups.Clients().Has(token)
+}
+
 // StopReleased stops the targets TakeReleased returned and returns the ids of the ones it stopped.
 func (s *Stopper) StopReleased(ctx context.Context, targets []Target) []string {
 	ctx, cancel := context.WithTimeout(ctx, stopPluginTimeout)

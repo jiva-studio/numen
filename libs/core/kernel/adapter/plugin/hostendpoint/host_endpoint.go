@@ -139,6 +139,11 @@ func (e *Endpoint) Authenticate(header string) (string, error) {
 	return pluginID, nil
 }
 
+func (e *Endpoint) isStoppingCaller(header string) bool {
+	token, found := strings.CutPrefix(header, bearerPrefix)
+	return found && e.callers.Processes != nil && e.callers.Processes.IsStoppingProcess(token)
+}
+
 // IsTakingFile reports whether the plugin takes the file at the path, as the manifests of the plugins declare.
 func (e *Endpoint) IsTakingFile(pluginID, path string, noteTypes []domain.NoteType) bool {
 	return e.callers.Files == nil || e.callers.Files.IsTakingFile(pluginID, path, noteTypes)

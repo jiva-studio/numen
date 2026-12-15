@@ -178,6 +178,9 @@ func (g permissionGate) WrapStreamingHandler(next connect.StreamingHandlerFunc) 
 func (g permissionGate) check(procedure string, header http.Header) error {
 	pluginID, err := g.endpoint.Authenticate(header.Get("Authorization"))
 	if err != nil {
+		if procedure == numenv1connect.HostProcessServiceReleaseProcessProcedure && g.endpoint.isStoppingCaller(header.Get("Authorization")) {
+			return nil
+		}
 		return err
 	}
 	permission, isListed := g.permissions[procedure]

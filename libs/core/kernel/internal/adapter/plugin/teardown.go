@@ -87,6 +87,12 @@ func (t *Teardown) ReleaseProcess(ctx context.Context, pluginID string) {
 	})
 }
 
+// IsStoppingProcess reports whether the token is that of a process the host stops and that has not exited yet.
+// Such a process may still ask for its release while it drains its calls; it has nothing left to release.
+func (t *Teardown) IsStoppingProcess(token string) bool {
+	return t.stopper.IsStopping(token)
+}
+
 // SetSafeMode enables or disables safe recovery mode. Entering it stops every running plugin and takes
 // the health items of every plugin out of their list.
 func (t *Teardown) SetSafeMode(enabled bool) {

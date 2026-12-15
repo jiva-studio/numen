@@ -21,12 +21,17 @@ import (
 type releasedProcesses struct {
 	mu        sync.Mutex
 	pluginIDs []string
+	stopping  string
 }
 
 func (r *releasedProcesses) ReleaseProcess(_ context.Context, pluginID string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.pluginIDs = append(r.pluginIDs, pluginID)
+}
+
+func (r *releasedProcesses) IsStoppingProcess(token string) bool {
+	return r.stopping != "" && token == r.stopping
 }
 
 func (r *releasedProcesses) list() []string {
@@ -40,7 +45,8 @@ func newProcessClient(t *testing.T, released *releasedProcesses, token string) n
 	callers := newCallers().asCallers()
 	callers.Processes = ProcessUseCases{Release: released}
 	mux := http.NewServeMux()
-	mux.Handle(numenv1connect.NewHostProcessServiceHandler(&processEndpoint{endpoint: &Endpoint{callers: callers}}))
+	endpoint := &Endpoint{callers: callers}
+	mux.Handle(numenv1connect.NewHostProcessServiceHandler(&processEndpoint{endpoint: endpoint}, endpoint.newPermissionOption()))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	return numenv1connect.NewHostProcessServiceClient(server.Client(), server.URL, connect.WithInterceptors(transport.CreateAuthInterceptor(token)))
@@ -68,6 +74,27 @@ func TestAnUnknownTokenReleasesNothing(t *testing.T) {
 
 	if connect.CodeOf(err) != connect.CodeUnauthenticated || len(released.list()) != 0 {
 		t.Errorf("release = %v with %v released, want it unauthenticated", err, released.list())
+	}
+}
+
+func TestTheTokenOfAProcessTheHostStopsHasItsReleaseAnswered(t *testing.T) {
+	released := &releasedProcesses{stopping: "token-of-a-stopping-process"}
+	client := newProcessClient(t, released, "token-of-a-stopping-process")
+
+	_, err := client.ReleaseProcess(t.Context(), connect.NewRequest(&v1.ReleaseProcessRequest{}))
+
+	if err != nil || len(released.list()) != 0 {
+		t.Errorf("release = %v with %v released, want it answered with nothing released", err, released.list())
+	}
+}
+
+func TestTheTokenOfAProcessTheHostStopsMakesNoOtherCall(t *testing.T) {
+	client := newProcessClient(t, &releasedProcesses{stopping: "token-of-a-stopping-process"}, "token-of-a-stopping-process")
+
+	_, err := client.KeepProcess(t.Context(), connect.NewRequest(&v1.KeepProcessRequest{Keep: true}))
+
+	if connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Errorf("keep = %v, want it unauthenticated", err)
 	}
 }
 

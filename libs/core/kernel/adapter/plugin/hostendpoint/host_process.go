@@ -23,11 +23,15 @@ type processEndpoint struct {
 func (e *processEndpoint) ReleaseProcess(
 	ctx context.Context, req *connect.Request[v1.ReleaseProcessRequest],
 ) (*connect.Response[v1.ReleaseProcessResponse], error) {
-	pluginID, err := e.endpoint.Authenticate(req.Header().Get("Authorization"))
+	header := req.Header().Get("Authorization")
+	processes := e.endpoint.callers.Processes
+	pluginID, err := e.endpoint.Authenticate(header)
 	if err != nil {
+		if e.endpoint.isStoppingCaller(header) {
+			return connect.NewResponse(&v1.ReleaseProcessResponse{}), nil
+		}
 		return nil, err
 	}
-	processes := e.endpoint.callers.Processes
 	if processes == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errNoProcesses)
 	}
