@@ -113,7 +113,6 @@ func (h *Holder) release(l *lease) {
 }
 
 func (h *Holder) dropLocked() {
-	// gomutants:disable-next-line CONDITIONALS_NEGATION,BRANCH_IF reason="Stderr logging of close failure does not affect engine state."
 	if err := h.retireLocked(); err != nil {
 		h.reporter.ReportCloseError(err)
 	}
