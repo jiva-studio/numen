@@ -21,6 +21,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jiva-studio/numen/apps/mobile/internal/platform"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/identityfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
@@ -38,9 +40,9 @@ const mobileTarget = "mobile.app"
 // Core holds the one server the platform starts. Starting again while active
 // answers with the port it already has.
 type Core struct {
-	mu      sync.Mutex
-	running *runningCore
-	keys    KeyVault
+	mu       sync.Mutex
+	running  *runningCore
+	platform platform.Inputs
 }
 
 // NewCore returns a core with no server running.
@@ -104,6 +106,10 @@ func (c *Core) openAndServe(dir string) (int, error) {
 		container.SetKeys(res, keys)
 		container.GetIdentityProgress(res).NotifyChange()
 	}
+	res.Stores.Chains = identityfile.Open(dir)
+	if c.platform.DeviceName.GetInstanceName() != "" {
+		res.Stores.Names = c.platform.DeviceName
+	}
 	// The list holds a folder under the name it resolves to, and that is the
 	// name the vault is opened by.
 	filed, err := registerVault(cfg, res, root)
@@ -161,6 +167,7 @@ func (c *Core) startLocalServer(
 		numenv1connect.NoteServiceName,
 		numenv1connect.FileServiceName,
 		numenv1connect.PluginHealthServiceName,
+		numenv1connect.IdentityServiceName,
 		editor.AllPluginServices,
 	)
 	streams := &streamCanceler{}
@@ -168,7 +175,7 @@ func (c *Core) startLocalServer(
 	// token check.
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,
-		Handler:           allowOrigin(withStreamCancel(streams, handler)),
+		Handler:           allowOrigin(withStreamCancel(streams, refuseIdentityCalls(handler))),
 	}
 	c.running = &runningCore{
 		lifecycles:  collectLifecycles(plugins.lifecycleServices, handler, token),
@@ -345,6 +352,9 @@ func withStreamCancel(streams *streamCanceler, next http.Handler) http.Handler {
 }
 
 func isStreamingRequest(r *http.Request) bool {
+	if mediaType, _, err := mime.ParseMediaType(r.Header.Get("Accept")); err == nil && mediaType == "text/event-stream" {
+		return true
+	}
 	if isStream, found := isStreamingMethod(r.URL.Path); found {
 		return isStream
 	}
@@ -377,6 +387,11 @@ func collectLifecycles(services []string, handler http.Handler, token string) []
 		calls = append(calls, lifecycleCall{handler: handler, service: service, token: token})
 	}
 	return calls
+}
+
+// SyncService returns the RPC service name of the Numen Sync plugin, so the frontend carries no plugin id.
+func (c *Core) SyncService() string {
+	return syncapi.Service
 }
 
 // Token returns the secret every request to the server must carry as a bearer credential, or the
@@ -434,6 +449,10 @@ func registerVault(cfg container.Config, res *container.Resources, root string) 
 // loopback interface, so requests from the page are cross-origin.
 const Page = "http://localhost"
 
+// startPluginHeader is the header of a call of a plugin service that must not start the plugin. The page reads the
+// status of Numen Sync with it.
+const startPluginHeader = "Numen-Start-Plugin"
+
 // readHeaderTimeout is how long a client of the local service may take to send its request headers.
 const readHeaderTimeout = 10 * time.Second
 
@@ -447,7 +466,7 @@ func allowOrigin(next http.Handler) http.Handler {
 		head.Set("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
 		head.Set("Access-Control-Allow-Headers", strings.Join([]string{
 			"Authorization", "Content-Type", "Connect-Protocol-Version", "Connect-Timeout-Ms",
-			"Connect-Accept-Encoding", "Connect-Content-Encoding", "X-User-Agent",
+			"Connect-Accept-Encoding", "Connect-Content-Encoding", "X-User-Agent", startPluginHeader,
 		}, ", "))
 		head.Set("Access-Control-Expose-Headers", strings.Join([]string{
 			"Connect-Content-Encoding", "Connect-Accept-Encoding",
