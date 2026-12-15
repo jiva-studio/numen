@@ -1,8 +1,10 @@
 package pluginmanifest
 
 import (
+	"slices"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/searchfunction"
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -36,5 +38,24 @@ func TestGetSearchCatalog_AddsTheFunctionsOfEnabledUncontestedPlugins(t *testing
 	if !isShelvedFound || shelved.PluginID != "org.example.shelf" || isHiddenFound || isBoxedFound {
 		t.Errorf("got shelved %+v (%v), hidden %v, boxed %v; want shelved of the shelf plugin only",
 			shelved, isShelvedFound, isHiddenFound, isBoxedFound)
+	}
+}
+
+func TestGetSearchCatalog_KeepsTheNamesAndTypesOfTheArguments(t *testing.T) {
+	declared := shelfFunctions("onShelf")
+	declared.Functions[0].Args = []searchfunction.Arg{
+		{Name: "shelf", Type: searchfunction.ArgString},
+		{Name: "row", Type: searchfunction.ArgInt},
+		{Name: "isTop", Type: searchfunction.ArgBool},
+	}
+	host := &manifestHost{plugins: []manifest.DiscoveredPlugin{
+		{Manifest: manifest.Manifest{ID: "org.example.shelf", Contributes: manifest.Contributes{SearchFunctions: declared}}},
+	}}
+
+	got, isFound := New(host).GetSearchCatalog().FindFunction("onShelf")
+
+	wantTypes := []searchquery.ValueType{searchquery.TypeString, searchquery.TypeInt, searchquery.TypeBool}
+	if !isFound || !slices.Equal(got.Args, wantTypes) || !slices.Equal(got.ArgNames, []string{"shelf", "row", "isTop"}) {
+		t.Fatalf("got %+v (%v), want the arguments shelf string, row int, isTop bool", got, isFound)
 	}
 }
