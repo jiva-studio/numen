@@ -39,11 +39,9 @@ func NewWatch(entries EntryWatcher, history History, clock machineport.Clock) *W
 
 // Execute loads recent entries from today's log file and streams buffered and live entries.
 func (w *Watch) Execute(ctx context.Context) <-chan []logs.Entry {
-	var recent []logs.Entry
-	if w.history != nil && w.clock != nil {
-		if loaded, err := w.history.ReadRecent(w.clock.Now(), MaxBufferedEntries); err == nil {
-			recent = loaded
-		}
+	recent, err := w.history.ReadRecent(w.clock.Now(), MaxBufferedEntries)
+	if err != nil {
+		recent = nil
 	}
 	return w.entries.Watch(ctx, recent)
 }

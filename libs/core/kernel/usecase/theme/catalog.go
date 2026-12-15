@@ -86,9 +86,6 @@ func (c catalog) readPluginTheme(name string) (string, error) {
 }
 
 func (c catalog) getAppliedTheme(name string) (applied, missing string) {
-	if name == "" {
-		return themedomain.Default, ""
-	}
 	if _, err := c.read(name); err != nil {
 		return themedomain.Default, name
 	}

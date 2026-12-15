@@ -204,20 +204,6 @@ func TestReportCrashKeepsCrashFileOnStoreError(t *testing.T) {
 	}
 }
 
-func TestRecordWriteWithNilStoreReturnsFalse(t *testing.T) {
-	instant := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
-	record := usecaselogs.NewRecord(&memEntries{}, nil, func() domainlogs.Level { return domainlogs.LevelInfo }, stubClock{now: instant})
-
-	written, err := record.Write(domainlogs.Entry{
-		Level:   domainlogs.LevelError,
-		Source:  domainlogs.SourceCore,
-		Message: "crash",
-	})
-	if err != nil || written {
-		t.Fatalf("Write() = (%v, %v), want (false, nil)", written, err)
-	}
-}
-
 func TestRecordWriteDropsAnEntryBelowTheLevel(t *testing.T) {
 	store := &memStore{}
 	record := usecaselogs.NewRecord(&memEntries{}, store, func() domainlogs.Level { return domainlogs.LevelWarning }, stubClock{})
