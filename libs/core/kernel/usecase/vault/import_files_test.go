@@ -103,7 +103,7 @@ func TestADropThatCannotStartDoesNothing(t *testing.T) {
 		begun     int
 	}{
 		"no path":          {vault: v},
-		"no vault":         {vault: domain.Vault{}, paths: []string{"content://held/3"}},
+		"no vault":         {vault: domain.Vault{Path: t.TempDir()}, paths: []string{"content://held/3"}},
 		"a closing window": {vault: v, paths: []string{"content://held/3"}, isClosing: true, begun: 1},
 	}
 

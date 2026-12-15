@@ -90,10 +90,11 @@ func TestEnsureRegisteredRecordsNothingWhenTheFolderCannotBeAdded(t *testing.T) 
 	t.Parallel()
 	registry := registryAt(t)
 
-	_, err := newEnsure(t, registry).Execute(filepath.Join(t.TempDir(), "missing"), "", true)
-
-	if err == nil {
-		t.Fatal("a folder that is not there was added")
+	missing := filepath.Join(t.TempDir(), "missing")
+	for _, isRecordedOpened := range []bool{false, true} {
+		if _, err := newEnsure(t, registry).Execute(missing, "", isRecordedOpened); err == nil {
+			t.Errorf("a folder that is not there was added (recorded as opened: %v)", isRecordedOpened)
+		}
 	}
 	if _, isRecorded, err := registry.GetLastVault(); err != nil || isRecorded {
 		t.Errorf("a vault was recorded as opened (%v)", err)
