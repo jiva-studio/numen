@@ -1,0 +1,58 @@
+/**
+ * Tests for finding whether the published site is older than the published registry.
+ */
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createGitHub } from './github.mjs'
+import { getLastSiteStart, isSiteBehind } from './site.mjs'
+
+const createJsonResponse = (status, body = null) => ({
+  status,
+  ok: status >= 200 && status < 300,
+  headers: new Headers(),
+  json: async () => body,
+})
+
+test('a site built before the registry was collected is behind it', () => {
+  assert.equal(isSiteBehind('2026-12-15T07:31:00Z', '2026-12-14T07:35:00Z'), true)
+})
+
+test('a site built after the registry was collected is not behind it', () => {
+  assert.equal(isSiteBehind('2026-12-15T07:31:00Z', '2026-12-15T07:33:00Z'), false)
+})
+
+test('a site that was never built is behind the registry', () => {
+  assert.equal(isSiteBehind('2026-12-15T07:31:00Z', null), true)
+})
+
+test('the last site start is the start of the newest successful Site run on main', async () => {
+  const requested = []
+  const fetcher = async (url) => {
+    requested.push(url)
+    return createJsonResponse(200, {
+      workflow_runs: [{ id: 7, run_started_at: '2026-12-15T07:33:00Z' }],
+    })
+  }
+
+  const started = await getLastSiteStart('jiva-studio/numen', createGitHub({ fetcher }))
+
+  assert.equal(started, '2026-12-15T07:33:00Z')
+  assert.deepEqual(requested, [
+    'https://api.github.com/repos/jiva-studio/numen/actions/workflows/site.yml/runs?branch=main&status=success&per_page=1',
+  ])
+})
+
+test('no successful Site run on main gives no last site start', async () => {
+  const fetcher = async () => createJsonResponse(200, { total_count: 0, workflow_runs: [] })
+
+  assert.equal(await getLastSiteStart('jiva-studio/numen', createGitHub({ fetcher })), null)
+})
+
+test('an unknown Site workflow fails the comparison', async () => {
+  const fetcher = async () => createJsonResponse(404)
+
+  await assert.rejects(
+    getLastSiteStart('jiva-studio/numen', createGitHub({ fetcher })),
+    /runs of site\.yml with 404/,
+  )
+})

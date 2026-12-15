@@ -5,7 +5,9 @@ name: Plugin registry
 # tools/plugin-registry/registry.json and the quality files of the mutation and coverage workflows. When its
 # content differs from the published one, it is uploaded to plugins/registry/ of the downloads
 # zone, the quality.json of each external plugin fetched this run to
-# plugins/catalog/<plugin-id>/quality.json, and the site is rebuilt; otherwise nothing is written.
+# plugins/catalog/<plugin-id>/quality.json, and the site is rebuilt; otherwise nothing is written,
+# and the site is rebuilt only when no Site run on main has succeeded since the published registry
+# was collected (tools/plugin-registry/site.mjs).
 on:
   schedule:
     - cron: '30 7 * * *'
@@ -101,9 +103,16 @@ jobs:
               xargs -r node tools/plugin-registry/storage.mjs purge
           fi
 
+      - id: site
+        name: Compare the published site with the registry
+        if: steps.collect.outputs.changed != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/plugin-registry/site.mjs "$RUNNER_TEMP/previous.json"
+
       # A run started with the workflow token still starts a workflow_dispatch run.
       - name: Rebuild the site
-        if: steps.collect.outputs.changed == 'true'
+        if: steps.collect.outputs.changed == 'true' || steps.site.outputs.behind == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run site.yml --repo "$GITHUB_REPOSITORY" --ref main
