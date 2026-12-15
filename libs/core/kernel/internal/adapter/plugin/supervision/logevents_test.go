@@ -19,8 +19,6 @@ func quoteAll(values map[string]string) map[string]string {
 	return quoted
 }
 
-// checkOneEntry checks the one entry recorded: the properties are text, quoted in the entry, and the numbers are
-// written as they are.
 func checkOneEntry(t *testing.T, rec *outputRecorder, message string, properties map[string]string, numbers ...map[string]string) {
 	t.Helper()
 	entries := rec.List()

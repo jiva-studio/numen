@@ -221,7 +221,6 @@ func TestTheFirstIndexingOfNineNotesDeliversOneEventToAPluginThatFollowsMarkdown
 	}
 }
 
-// withoutDuration returns the properties of an entry without the milliseconds the action took.
 func withoutDuration(properties map[string]string) map[string]string {
 	others := maps.Clone(properties)
 	delete(others, "durationMs")

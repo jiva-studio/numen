@@ -315,7 +315,6 @@ func TestAPluginProcessThatEndsOnItsOwnIsLoggedWithHowItEnded(t *testing.T) {
 	}
 }
 
-// takeDuration checks that the properties hold the milliseconds an action took, and returns the others.
 func takeDuration(t *testing.T, properties map[string]string) map[string]string {
 	t.Helper()
 	others := maps.Clone(properties)
