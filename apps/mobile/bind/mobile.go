@@ -237,7 +237,7 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 	management, supervision, err := container.OpenPluginRoles(res, container.PluginHostRequest{
 		Target: mobileTarget, IndexPath: cfg.IndexPath, Report: res.ErrorHandler,
 		OnAccount: func(follow func(context.Context)) { followAccount = follow },
-		BuiltIn: func(registrar container.BuiltInRegistrar) error {
+		RegisterBuiltIn: func(registrar container.BuiltInRegistrar) error {
 			return registrar.RegisterBuiltIn(toolssync.Manifest, serveSyncPlugin)
 		},
 	})

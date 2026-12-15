@@ -44,7 +44,7 @@ func startCore(dir string, errOut io.Writer) (*linkedCore, error) {
 	res.ErrorHandler = report
 	management, supervision, err := container.OpenPluginRoles(res, container.PluginHostRequest{
 		Target: target, IndexPath: cfg.IndexPath, Report: report,
-		BuiltIn: func(registrar container.BuiltInRegistrar) error {
+		RegisterBuiltIn: func(registrar container.BuiltInRegistrar) error {
 			return registrar.RegisterBuiltIn(updater.Manifest, serveLinked(updaterservice.Mount))
 		},
 	})

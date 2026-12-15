@@ -10,16 +10,16 @@ import (
 // the folders they are discovered in and the index beside which the host writes its log, or none. Report receives
 // the problems the host meets outside a call, such as a failed shutdown of a plugin. OnAccount, when set, gives the
 // plugin processes the account of the installation and receives, before the discovery, what follows the presence of
-// its identity for them. BuiltIn, when set, registers the plugins linked into the application after the discovery.
+// its identity for them. RegisterBuiltIn, when set, registers the plugins linked into the application after the discovery.
 // Revocations lists the plugin versions the host treats as revoked, or is nil.
 type PluginHostRequest struct {
-	Target      string
-	Dirs        []string
-	IndexPath   string
-	Report      func(error)
-	OnAccount   func(follow func(ctx context.Context))
-	BuiltIn     func(registrar BuiltInRegistrar) error
-	Revocations plugin.RevocationList
+	Target          string
+	Dirs            []string
+	IndexPath       string
+	Report          func(error)
+	OnAccount       func(follow func(ctx context.Context))
+	RegisterBuiltIn func(registrar BuiltInRegistrar) error
+	Revocations     plugin.RevocationList
 }
 
 // BuiltInRegistrar registers a plugin linked into the application from its manifest.json and what makes the handler
@@ -37,7 +37,7 @@ func OpenPluginRoles(res *Resources, req PluginHostRequest) (*PluginManagement, 
 	if err := InitializePluginRoles(req.IndexPath, res, management, supervision, req.Report); err != nil {
 		return management, supervision, err
 	}
-	return management, supervision, registerBuiltIn(management, req.BuiltIn)
+	return management, supervision, registerBuiltIn(management, req.RegisterBuiltIn)
 }
 
 func openRequestedAccount(res *Resources, management *PluginManagement, supervision *PluginSupervision, onAccount func(func(context.Context))) {
