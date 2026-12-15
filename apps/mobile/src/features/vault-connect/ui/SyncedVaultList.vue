@@ -18,7 +18,7 @@ defineProps<{
 }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ connect: [remoteId: string]; connectNew: []; confirm: []; cancel: []; retry: [] }>()
+const emit = defineEmits<{ connect: [remoteId: string]; 'connect-new': []; confirm: []; cancel: []; retry: [] }>()
 </script>
 
 <template>
@@ -64,7 +64,7 @@ const emit = defineEmits<{ connect: [remoteId: string]; connectNew: []; confirm:
       fill="outline"
       :disabled="isBusy"
       data-testid="new-synced-vault"
-      @click="emit('connectNew')"
+      @click="emit('connect-new')"
     >
       {{ WORDS.newSyncedVault }}
     </IonButton>

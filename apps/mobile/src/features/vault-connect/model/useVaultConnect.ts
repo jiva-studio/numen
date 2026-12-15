@@ -42,7 +42,7 @@ export function useVaultConnect(api: SyncApi, vaultId: () => string | undefined)
 
   function connectExisting(remoteId: string): Promise<void> {
     return runConnection(async (id) => {
-      const differ = await api.previewConnect(id, remoteId)
+      const differ = await api.getConnectPreview(id, remoteId)
       if (!differ.ok) {
         problem.value = differ.error
         return

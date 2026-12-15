@@ -79,6 +79,13 @@ function readEvent(block: string): ServerEvent | undefined {
   return data.length === 0 ? undefined : { name, data: data.join('\n') }
 }
 
+function* readBlockEvents(blocks: readonly string[]): Generator<ServerEvent> {
+  for (const block of blocks) {
+    const event = readEvent(block)
+    if (event !== undefined) yield event
+  }
+}
+
 async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<ServerEvent> {
   const reader = body.getReader()
   const decoder = new TextDecoder()
@@ -89,10 +96,7 @@ async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<Ser
       if (chunk.done) return
       const blocks = (pending + decoder.decode(chunk.value, { stream: true })).split('\n\n')
       pending = blocks.pop() ?? ''
-      for (const block of blocks) {
-        const event = readEvent(block)
-        if (event !== undefined) yield event
-      }
+      yield* readBlockEvents(blocks)
     }
   } finally {
     // A stream that failed or was aborted rejects the cancel; there is nothing left to release then.

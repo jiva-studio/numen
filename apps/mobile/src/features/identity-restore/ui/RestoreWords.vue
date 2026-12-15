@@ -34,7 +34,7 @@ function onInput(event: TextareaCustomEvent): void {
       label-placement="stacked"
       :label="WORDS.field"
       :value="text"
-      :auto-grow="true"
+      auto-grow
       :rows="4"
       autocapitalize="off"
       autocorrect="off"

@@ -389,6 +389,11 @@ func collectLifecycles(services []string, handler http.Handler, token string) []
 	return calls
 }
 
+// SyncService returns the RPC service name of the Numen Sync plugin, so the frontend carries no plugin id.
+func (c *Core) SyncService() string {
+	return syncapi.Service
+}
+
 // Token returns the secret every request to the server must carry as a bearer credential, or the
 // empty string when none is running. It is new on every start.
 func (c *Core) Token() string {

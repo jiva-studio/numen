@@ -5,7 +5,7 @@
 import { registerPlugin } from '@capacitor/core'
 
 interface NumenCorePlugin {
-  start(): Promise<{ port: number; dir: string; token: string }>
+  start(): Promise<{ port: number; dir: string; token: string; syncService: string }>
   saveRecoveryWords(request: { words: string[]; isSaved: boolean }): Promise<void>
   markRecoveryWordsSaved(): Promise<void>
   getRecoveryWordsState(): Promise<{ isKept: boolean; isSaved: boolean }>

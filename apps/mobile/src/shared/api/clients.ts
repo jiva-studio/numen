@@ -25,20 +25,22 @@ export type MobileClients = ReturnType<typeof createMobileClients>
 
 /**
  * Starts the core through the native plugin and returns the loopback transport for its port and the caller of the
- * services of its plugins.
+ * services of its plugins and the service name of the Sync plugin.
  */
 export async function startCore(): Promise<{
   readonly port: number
   readonly dir: string
   readonly transport: Transport
   readonly plugins: PluginCaller
+  readonly syncService: string
 }> {
-  const { port, dir, token } = await NumenCore.start()
+  const { port, dir, token, syncService } = await NumenCore.start()
   const origin = `http://127.0.0.1:${port}`
   return {
     port,
     dir,
     transport: createBearerTransport(origin, token),
     plugins: createPluginCaller(origin, token),
+    syncService,
   }
 }
