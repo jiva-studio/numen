@@ -97,6 +97,19 @@ jobs:
           node tools/plugin-registry/storage.mjs purge plugins/registry/latest.json
           (cd "$RUNNER_TEMP/registry" && find . -path './*/screenshots/*' -type f -printf 'plugins/registry/%P\n') |
             xargs -r node tools/plugin-registry/storage.mjs purge
+
+      # A step of its own: site.mjs reads the end of the step above as the time the registry was
+      # uploaded, which a failed quality upload must not hide.
+      - name: Publish the quality files
+        if: steps.collect.outputs.changed == 'true'
+        env:
+          BUNNY_STORAGE_ENDPOINT: ${{ vars.BUNNY_STORAGE_ENDPOINT }}
+          BUNNY_STORAGE_ZONE: ${{ vars.BUNNY_STORAGE_ZONE }}
+          BUNNY_STORAGE_KEY: ${{ secrets.BUNNY_STORAGE_KEY }}
+          BUNNY_API_KEY: ${{ secrets.BUNNY_API_KEY }}
+          BUNNY_SERVED_FROM: ${{ vars.BUNNY_SERVED_FROM }}
+        run: |
+          set -euo pipefail
           if [ -d "$RUNNER_TEMP/quality" ]; then
             node tools/plugin-registry/storage.mjs put "$RUNNER_TEMP/quality" plugins
             (cd "$RUNNER_TEMP/quality" && find catalog -type f -printf 'plugins/%p\n') |
