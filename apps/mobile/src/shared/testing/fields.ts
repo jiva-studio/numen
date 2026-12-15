@@ -4,7 +4,7 @@
  */
 import type { DOMWrapper } from '@vue/test-utils'
 
-export async function typeInto(field: DOMWrapper<Element>, text: string): Promise<void> {
+export async function enterText(field: Omit<DOMWrapper<Element>, 'exists'>, text: string): Promise<void> {
   const element = field.element
   if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
     await field.setValue(text)
@@ -14,7 +14,7 @@ export async function typeInto(field: DOMWrapper<Element>, text: string): Promis
   element.dispatchEvent(new CustomEvent('ionInput', { detail: { value: text }, bubbles: true }))
 }
 
-export async function tick(box: DOMWrapper<Element>): Promise<void> {
+export async function tick(box: Omit<DOMWrapper<Element>, 'exists'>): Promise<void> {
   const element = box.element
   if (element instanceof HTMLInputElement) {
     await box.setValue(true)

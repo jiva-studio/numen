@@ -94,7 +94,6 @@ func (s *Writer) Close() {
 
 func (s *Writer) readLayer(ctx context.Context, files host.FileReader, path string) (layer, error) {
 	raw, _, err := files.Read(ctx, path)
-	// gomutants:disable-next-line BRANCH_IF reason="vault read failure stops layer extraction"
 	if err != nil {
 		return layer{}, err
 	}

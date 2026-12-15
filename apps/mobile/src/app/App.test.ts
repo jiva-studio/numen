@@ -12,7 +12,7 @@ import { NoteSheet } from '@/pages/note-sheet'
 import App from './App.vue'
 
 const plugin = vi.hoisted(() => ({
-  start: vi.fn(async () => ({ port: 45123, dir: '/data', token: 't0ken' })),
+  start: vi.fn(async () => ({ port: 45123, dir: '/data', token: 't0ken', syncService: 'test.sync.service' })),
 }))
 
 vi.mock('@capacitor/core', async (importOriginal) => ({
@@ -63,7 +63,7 @@ const getListedPaths = (app: { findAll: (selector: string) => { attributes: (nam
 
 beforeEach(() => {
   plugin.start.mockReset()
-  plugin.start.mockResolvedValue({ port: 45123, dir: '/data', token: 't0ken' })
+  plugin.start.mockResolvedValue({ port: 45123, dir: '/data', token: 't0ken', syncService: 'test.sync.service' })
 })
 
 afterEach(() => {

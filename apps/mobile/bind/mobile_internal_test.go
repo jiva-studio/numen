@@ -1249,12 +1249,17 @@ func TestStart_WiresPluginLifecyclesForSuspendAndResume(t *testing.T) {
 		t.Fatalf("running.lifecycles = %+v, want one call for %s", lifecycles, syncapi.Service)
 	}
 
-	// Without a signed-in identity, the sync plugin refuses activation with requirement_unmet.
+	// Without an identity the sync plugin does not start, so it has nothing to suspend or resume.
 	for name, call := range map[string]func() error{"Suspend": core.Suspend, "Resume": core.Resume} {
-		err := call()
-		if err == nil || !strings.Contains(err.Error(), syncapi.Service) || !strings.Contains(err.Error(), "requirement_unmet") {
-			t.Errorf("%s() = %v, want requirement_unmet from %s", name, err, syncapi.Service)
+		if err := call(); err != nil {
+			t.Errorf("%s() with no identity = %v, want nil", name, err)
 		}
+	}
+}
+
+func TestSyncService_ReturnsTheServiceOfTheSyncPlugin(t *testing.T) {
+	if got := NewCore().SyncService(); got != syncapi.Service {
+		t.Errorf("SyncService() = %q, want %q", got, syncapi.Service)
 	}
 }
 

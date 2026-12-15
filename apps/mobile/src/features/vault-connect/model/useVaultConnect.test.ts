@@ -6,13 +6,16 @@ import { describe, expect, it } from 'vitest'
 import { createSyncApi } from '@/entities/synced-vault'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import { createPluginFetch, PluginRefusal } from '@/shared/testing/pluginFetch'
-import { PHONE_VAULT_ID, createRemoteVault } from '@/shared/testing/syncWire'
+import { PHONE_VAULT_ID, SYNC_SERVICE, createRemoteVault } from '@/shared/testing/syncWire'
 import { useVaultConnect } from './useVaultConnect'
 
-function createConnect(answers: Parameters<typeof createPluginFetch>[0], vaultId: string | undefined = PHONE_VAULT_ID) {
+function createConnect(
+  answers: Parameters<typeof createPluginFetch>[0],
+  getVaultId: () => string | undefined = () => PHONE_VAULT_ID,
+) {
   const plugin = createPluginFetch({ ConnectVault: {}, ...answers })
-  const api = createSyncApi(createPluginCaller('http://127.0.0.1:1', 't0ken', plugin.fetch))
-  return { plugin, connect: useVaultConnect(api, () => vaultId) }
+  const api = createSyncApi(createPluginCaller('http://127.0.0.1:1', 't0ken', plugin.fetch), SYNC_SERVICE)
+  return { plugin, connect: useVaultConnect(api, getVaultId) }
 }
 
 describe('useVaultConnect', () => {
@@ -103,7 +106,7 @@ describe('useVaultConnect', () => {
   })
 
   it('connects nothing while the vault of the phone is not known', async () => {
-    const { connect, plugin } = createConnect({ PreviewConnect: { differCount: 0 } }, undefined)
+    const { connect, plugin } = createConnect({ PreviewConnect: { differCount: 0 } }, () => undefined)
 
     await connect.connectExisting('remote-Test')
     await connect.connectNew()

@@ -3,6 +3,7 @@ package bind
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -60,10 +61,21 @@ func (l lifecycleCall) send(ctx context.Context, method string) error {
 	req.Header.Set("Content-Type", "application/json")
 	answer := &answerBuffer{header: http.Header{}, status: http.StatusOK}
 	l.handler.ServeHTTP(answer, req)
-	if answer.status != http.StatusOK {
+	if answer.status != http.StatusOK && !isRequirementUnmet(answer.body.Bytes()) {
 		return fmt.Errorf("%s of %s answered %d: %s", method, l.service, answer.status, answer.body.String())
 	}
 	return nil
+}
+
+// requirementUnmet is the code the core answers a call of a plugin with while the plugin does not start because a
+// condition of its manifest does not hold, such as an identity. A plugin that does not run has nothing to suspend.
+const requirementUnmet = "requirement_unmet"
+
+func isRequirementUnmet(body []byte) bool {
+	var failure struct {
+		Code string `json:"code"`
+	}
+	return json.Unmarshal(body, &failure) == nil && failure.Code == requirementUnmet
 }
 
 // answerBuffer keeps the answer of a handler served in the process.

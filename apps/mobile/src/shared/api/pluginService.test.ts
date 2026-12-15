@@ -7,7 +7,7 @@ import { createPluginFetch, PluginRefusal, waitForStream } from '@/shared/testin
 import { createPluginCaller } from './pluginService'
 
 const BASE = 'http://127.0.0.1:41234'
-const SERVICE = 'md.numen.tools.sync'
+const SERVICE = 'test.plugin.service'
 
 const readAll = async <T, R>(stream: AsyncGenerator<T, R>): Promise<{ items: T[]; result: R }> => {
   const items: T[] = []

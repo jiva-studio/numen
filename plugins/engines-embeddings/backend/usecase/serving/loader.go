@@ -173,7 +173,7 @@ func (l *modelLoader[S]) retireOpening() {
 
 func (l *modelLoader[S]) closeInBackground(emb ports.Embedder) {
 	go func() {
-		// gomutants:disable-next-line CONDITIONALS_NEGATION,BRANCH_IF reason="stderr log on background close error has no side effect"
+		// gomutants:disable-next-line BRANCH_IF reason="stderr log on background close error has no side effect"
 		if err := emb.Close(); err != nil {
 			l.ports.Report("close the embedder", err)
 		}

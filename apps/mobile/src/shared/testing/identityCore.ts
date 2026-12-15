@@ -49,9 +49,7 @@ export const COMPUTER_WORDS = [
 ] as const
 
 interface IdentityCoreOptions {
-  /** How many reads of the identity a restore takes to complete; Infinity is a server that never answers. */
   readonly readsUntilRestored?: number
-  /** The restore is refused by the server: the core answers CHAIN_OUTDATED while it holds no identity. */
   readonly isChainOutdated?: boolean
 }
 

@@ -22,7 +22,8 @@ import (
 func TestMain(m *testing.M) {
 	for _, name := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"} {
 		if err := os.Setenv(name, "http://127.0.0.1:9"); err != nil {
-			panic(err)
+			fmt.Fprintf(os.Stderr, "setting %s: %v\n", name, err)
+			os.Exit(1)
 		}
 	}
 	os.Exit(m.Run())
@@ -101,8 +102,6 @@ func startPhone(t *testing.T, dir string, keys *memoryKeyVault) *phone {
 	return &phone{core: core, keys: keys, dir: dir, port: port}
 }
 
-// send posts the JSON body to the path of the server of the phone, with the token when hasToken is true, and returns
-// the status and the body of the answer.
 func (p *phone) send(t *testing.T, path string, body any, hasToken bool) (int, []byte) {
 	t.Helper()
 	text, err := json.Marshal(body)
@@ -135,7 +134,6 @@ func (p *phone) send(t *testing.T, path string, body any, hasToken bool) (int, [
 	return res.StatusCode, answer
 }
 
-// ask makes a call of the page of the phone and returns its JSON answer, failing on any status but 200.
 func (p *phone) ask(t *testing.T, path string, body any) map[string]any {
 	t.Helper()
 	status, answer := p.send(t, path, body, true)
@@ -158,7 +156,6 @@ func (p *phone) generateWords(t *testing.T) []string {
 	return words
 }
 
-// getAccountFingerprint returns the account fingerprint of the identity of the phone, or "" when it has none.
 func (p *phone) getAccountFingerprint(t *testing.T) string {
 	t.Helper()
 	found, hasIdentity := p.ask(t, numenv1connect.IdentityServiceGetIdentityProcedure, map[string]any{})["identity"]
@@ -251,16 +248,14 @@ func TestValidRecoveryWordsLeaveARestoreWaitingOnThePhone(t *testing.T) {
 	}
 }
 
-// phoneIdentityCalls are the calls of IdentityService the page of the phone makes.
-var phoneIdentityCalls = []string{
-	numenv1connect.IdentityServiceGetIdentityProcedure,
-	numenv1connect.IdentityServiceGenerateRecoveryWordsProcedure,
-	numenv1connect.IdentityServiceCreateIdentityProcedure,
-	numenv1connect.IdentityServiceStartRestoreProcedure,
-}
-
 func TestTheIdentityCallsOfThePageAnswerOnlyWithTheToken(t *testing.T) {
 	p := startPhone(t, t.TempDir(), newMemoryKeyVault())
+	phoneIdentityCalls := []string{
+		numenv1connect.IdentityServiceGetIdentityProcedure,
+		numenv1connect.IdentityServiceGenerateRecoveryWordsProcedure,
+		numenv1connect.IdentityServiceCreateIdentityProcedure,
+		numenv1connect.IdentityServiceStartRestoreProcedure,
+	}
 
 	for _, path := range phoneIdentityCalls {
 		if status, answer := p.send(t, path, map[string]any{}, false); status != http.StatusUnauthorized {

@@ -67,7 +67,6 @@ func (l *lease) release() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.uses--
-	// gomutants:disable-next-line CONDITIONALS_NEGATION,BRANCH_IF reason="Stderr logging of close failure does not affect model state."
 	if err := l.closeUnusedLocked(); err != nil {
 		l.holder.reporter.ReportCloseError(err)
 	}

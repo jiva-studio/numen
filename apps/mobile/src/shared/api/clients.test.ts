@@ -8,7 +8,7 @@ import { createMobileClients, startCore } from './clients'
 const PORT = 41234
 
 const plugin = vi.hoisted(() => ({
-  start: vi.fn(async () => ({ port: 41234, dir: '/data/vault', token: 't0ken' })),
+  start: vi.fn(async () => ({ port: 41234, dir: '/data/vault', token: 't0ken', syncService: 'test.sync.service' })),
 }))
 
 vi.mock('@capacitor/core', () => ({
@@ -64,7 +64,7 @@ describe('startCore and the identity and plugin calls of the page', () => {
     expect(authorized).toEqual(['Bearer t0ken'])
   })
 
-  it('sends the calls of a plugin service to the core with the token of this start', async () => {
+  it('sends the calls of the Sync service the core named at start with the token of this start', async () => {
     const request: string[] = []
     const authorized: (string | null)[] = []
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -73,11 +73,12 @@ describe('startCore and the identity and plugin calls of the page', () => {
       return new Response('{"vaults":[]}', { headers: { 'content-type': 'application/json' } })
     })
 
-    const { plugins } = await startCore()
-    const answer = await plugins.call('md.numen.tools.sync', 'ListRemoteVaults', {})
+    const { plugins, syncService } = await startCore()
+    const answer = await plugins.call(syncService, 'ListRemoteVaults', {})
 
+    expect(syncService).toBe('test.sync.service')
     expect(answer).toStrictEqual({ ok: true, value: { vaults: [] } })
-    expect(request).toEqual([`http://127.0.0.1:${PORT}/md.numen.tools.sync/ListRemoteVaults`])
+    expect(request).toEqual([`http://127.0.0.1:${PORT}/test.sync.service/ListRemoteVaults`])
     expect(authorized).toEqual(['Bearer t0ken'])
   })
 })

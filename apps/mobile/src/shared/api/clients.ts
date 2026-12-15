@@ -2,37 +2,43 @@
  * Reaching the core the application carries and binding the generated RPC clients once over its
  * transport.
  */
-import { registerPlugin } from '@capacitor/core'
 import {
   createBearerTransport,
   createFileRpc,
+  createIdentityRpc,
   createNoteRpc,
   type Transport,
 } from '@numen/core-client'
-
-interface CorePlugin {
-  start(): Promise<{ port: number; dir: string; token: string }>
-}
-
-const NumenCore = registerPlugin<CorePlugin>('NumenCore')
+import { NumenCore } from './numenCore'
+import { createPluginCaller, type PluginCaller } from './pluginService'
 
 /** The generated RPC clients bound once to the core transport. */
 export function createMobileClients(transport: Transport) {
   return {
     notes: createNoteRpc(transport),
     files: createFileRpc(transport),
+    identity: createIdentityRpc(transport),
   }
 }
 
 export type MobileClients = ReturnType<typeof createMobileClients>
 
-/** Starts the core through the native plugin and returns the loopback transport for its port. */
+/**
+ * Starts the core through the native plugin and returns the loopback transport for its port and the caller of the
+ * services of its plugins.
+ */
 export async function startCore(): Promise<{
   readonly port: number
   readonly dir: string
   readonly transport: Transport
+  readonly plugins: PluginCaller
 }> {
   const { port, dir, token } = await NumenCore.start()
-  const transport = createBearerTransport(`http://127.0.0.1:${port}`, token)
-  return { port, dir, transport }
+  const origin = `http://127.0.0.1:${port}`
+  return {
+    port,
+    dir,
+    transport: createBearerTransport(origin, token),
+    plugins: createPluginCaller(origin, token),
+  }
 }

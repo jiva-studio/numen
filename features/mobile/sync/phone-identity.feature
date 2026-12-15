@@ -10,7 +10,7 @@ Feature: An identity and Numen Sync on a phone
   Background:
     Given a sync server runs
 
-  Rule: The phone keeps the recovery words and shows them only after the screen lock
+  Rule: The phone shows the kept recovery words only after the screen lock
 
     Scenario: A new identity reminds the person to save its words
       When the person creates an identity on the phone

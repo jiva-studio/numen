@@ -28,12 +28,14 @@ type Deps struct {
 }
 
 // Stores are the key store and the chain store that one installation keeps its identity in, the gate that lets one
-// creation of the identity run at a time over them, and what the identity use cases have in progress over them.
+// creation of the identity run at a time over them, what the identity use cases have in progress over them, and the
+// name the device is listed under; a nil Names takes the host name.
 type Stores struct {
 	Keys       pluginport.KeyStore
 	Chains     ChainStore
 	CreateGate CreateGate
 	Progress   *Progress
+	Names      DeviceName
 }
 
 // SharedKeys is the key store of an installation with the lock that serializes the creation of an identity
