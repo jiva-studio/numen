@@ -718,17 +718,39 @@ jobs:
       - name: Install AppImage tools
         run: |
           set -euo pipefail
-          .github/scripts/apt-retry.sh --update sudo apt-get install -y --no-install-recommends squashfs-tools file
+          .github/scripts/apt-retry.sh --update sudo apt-get install -y --no-install-recommends squashfs-tools file zsync
           wails=$(go -C apps/desktop list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)
           go install "github.com/wailsapp/wails/v3/cmd/wails3@$wails"
+
+      # Where AppImageUpdate and AppManager look for the next build, in the
+      # format of the AppImage specification. A stable build follows the
+      # latest release and a nightly the latest prerelease; only nightlies are
+      # prereleases, so neither channel updates to the other.
+      - name: Name the update channel
+        id: update
+        env:
+          CHANNEL: ${{ needs.naming.outputs.channel }}
+          REPOSITORY: ${{ github.repository }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          release=latest
+          [ "$CHANNEL" = stable ] || release=latest-pre
+          echo "information=gh-releases-zsync|${REPOSITORY%%/*}|${REPOSITORY#*/}|$release|numen-linux-$ARCH.AppImage.zsync" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
 
       # Wails packs one executable. The image it makes is opened, the second
       # window and the plugins are put beside the first, and the files are
       # packed again behind the same runtime with the same compression.
+      # linuxdeploy hands the update information to appimagetool, which writes
+      # it into the runtime, so the image packed again carries it too.
       - name: Build AppImage
         env:
           VERSION: ${{ needs.naming.outputs.version }}
           ARCH: ${{ matrix.arch }}
+          CHANNEL: ${{ needs.naming.outputs.channel }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          LDAI_UPDATE_INFORMATION: ${{ steps.update.outputs.information }}
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/appimage"
@@ -756,6 +778,26 @@ jobs:
           install -Dm755 "$tree/numen-flashcards" squashfs-root/usr/bin/numen-flashcards
           cp -r "$tree/plugins" squashfs-root/usr/bin/plugins
 
+          # What AppManager shows and compares. It reads a GitHub address as
+          # the stable channel, so a nightly names none.
+          case "$ARCH" in
+            amd64) machine=x86_64 ;;
+            arm64) machine=aarch64 ;;
+          esac
+          entry=$(find squashfs-root -maxdepth 1 -name '*.desktop' -print -quit)
+          [ -n "$entry" ] || { echo "::error::the AppImage has no desktop entry"; exit 1; }
+          entry=$(readlink -f "$entry")
+          name=$(sed -n 's/^Name=//p' "$entry" | head -1)
+          sed -i '/^X-AppImage-/d' "$entry"
+          {
+            echo "X-AppImage-Name=$name"
+            echo "X-AppImage-Version=$VERSION"
+            echo "X-AppImage-Arch=$machine"
+            echo "X-AppImage-Homepage=https://numen.md"
+            if [ "$CHANNEL" = stable ]; then echo "X-AppImage-UpdateURL=$REPO_URL"; fi
+          } >> "$entry"
+          cat "$entry"
+
           head -c "$offset" "$made" > runtime
           mksquashfs squashfs-root files.squashfs -root-owned -noappend -quiet -comp "$compression"
           image="$RUNNER_TEMP/numen_${VERSION}_linux_${ARCH}.AppImage"
@@ -769,6 +811,7 @@ jobs:
         env:
           VERSION: ${{ needs.naming.outputs.version }}
           ARCH: ${{ matrix.arch }}
+          UPDATE_INFORMATION: ${{ steps.update.outputs.information }}
         run: |
           set -euo pipefail
           image="$RUNNER_TEMP/numen_${VERSION}_linux_${ARCH}.AppImage"
@@ -786,10 +829,39 @@ jobs:
             *) echo "::error::the AppImage calls itself $said"; exit 1 ;;
           esac
 
+          said=$("$image" --appimage-updateinformation)
+          echo "$said"
+          if [ "$said" != "$UPDATE_INFORMATION" ]; then
+            echo "::error::the AppImage names its updates $said"
+            exit 1
+          fi
+
+          cd "$(mktemp -d)"
+          "$image" --appimage-extract '*.desktop' > /dev/null
+          entry=$(readlink -f "$(find squashfs-root -maxdepth 1 -name '*.desktop' -print -quit)")
+          grep -x "X-AppImage-Version=$VERSION" "$entry" ||
+            { echo "::error::the desktop entry gives no X-AppImage-Version=$VERSION"; exit 1; }
+
+      # The file AppImageUpdate fetches first: the checksums of the image's
+      # blocks and the address of the image beside it on the same release, so
+      # only the blocks that changed are downloaded.
+      - name: Make the zsync file
+        env:
+          VERSION: ${{ needs.naming.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          image="numen_${VERSION}_linux_${ARCH}.AppImage"
+          zsyncmake -u "numen-linux-$ARCH.AppImage" -f "numen-linux-$ARCH.AppImage" -o "$image.zsync" "$image"
+          ls -la "$image.zsync"
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: numen-linux-${{ matrix.arch }}-appimage
-          path: ${{ runner.temp }}/numen_*_linux_${{ matrix.arch }}.AppImage
+          path: |
+            ${{ runner.temp }}/numen_*_linux_${{ matrix.arch }}.AppImage
+            ${{ runner.temp }}/numen_*_linux_${{ matrix.arch }}.AppImage.zsync
           if-no-files-found: error
 
   # Windows reaches the system's browser through a component written in Go, so
@@ -1345,6 +1417,16 @@ jobs:
             [ -n "$found" ] || continue
             cp "$found" "$upload/$name"
             echo "  $name"
+          done
+
+          # The zsync file of an AppImage is found by the name the image carries
+          # and sends AppImageUpdate to the plain name of the image beside it,
+          # so it stands under its plain name only and is not in the manifest.
+          for arch in amd64 arm64; do
+            found=$(find "$built" -name "numen_*_linux_$arch.AppImage.zsync" -print -quit)
+            [ -n "$found" ] || continue
+            cp "$found" "$upload/numen-linux-$arch.AppImage.zsync"
+            echo "  numen-linux-$arch.AppImage.zsync"
           done
 
           find "$upload" -type f -printf '%P\n' | sort

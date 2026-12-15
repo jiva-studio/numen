@@ -28,27 +28,31 @@ The manual is a folder of folders, each holding an `index.html`, and a pull zone
 
 Eleven builds and the files that go with them, on the GitHub release of each version:
 
-| File                         | What it is                                                                        |
-| ---------------------------- | --------------------------------------------------------------------------------- |
-| `numen-macos.dmg`            | The window, universal, signed and notarized                                       |
-| `numen-windows-setup.exe`    | The installer, with the webview bootstrapper                                      |
-| `numen-windows-amd64.zip`    | The window on its own                                                             |
-| `numen-linux-amd64.deb`      | Debian and Ubuntu                                                                 |
-| `numen-linux-amd64.rpm`      | Fedora and RHEL                                                                   |
-| `numen-linux-amd64.flatpak`  | Any distribution with flatpak installed; the browser comes from the GNOME runtime |
-| `numen-linux-amd64.snap`     | Ubuntu; the browser is bundled inside                                             |
-| `numen-linux-arm64.snap`     | The same snap for arm64                                                           |
-| `numen-linux-amd64.AppImage` | Any distribution, nothing installed; WebKit and GTK are bundled inside            |
-| `numen-linux-arm64.AppImage` | The same AppImage for arm64                                                       |
-| `numen-linux-amd64.tar.gz`   | The two windows and the icons a desktop shows for them                            |
-| `PKGBUILD`                   | The recipe an Arch machine uses to build a package from the archive               |
-| `numen-nix.tar.gz`           | The flake a Nix machine reads; it refers to the archive above                     |
-| `checksums.txt`              | The SHA-256 of each build                                                         |
-| `latest.json`                | The feed of this release, the same file the run writes to the store               |
+| File                               | What it is                                                                        |
+| ---------------------------------- | --------------------------------------------------------------------------------- |
+| `numen-macos.dmg`                  | The window, universal, signed and notarized                                       |
+| `numen-windows-setup.exe`          | The installer, with the webview bootstrapper                                      |
+| `numen-windows-amd64.zip`          | The window on its own                                                             |
+| `numen-linux-amd64.deb`            | Debian and Ubuntu                                                                 |
+| `numen-linux-amd64.rpm`            | Fedora and RHEL                                                                   |
+| `numen-linux-amd64.flatpak`        | Any distribution with flatpak installed; the browser comes from the GNOME runtime |
+| `numen-linux-amd64.snap`           | Ubuntu; the browser is bundled inside                                             |
+| `numen-linux-arm64.snap`           | The same snap for arm64                                                           |
+| `numen-linux-amd64.AppImage`       | Any distribution, nothing installed; WebKit and GTK are bundled inside            |
+| `numen-linux-arm64.AppImage`       | The same AppImage for arm64                                                       |
+| `numen-linux-amd64.AppImage.zsync` | The block checksums AppImageUpdate fetches to update the amd64 AppImage           |
+| `numen-linux-arm64.AppImage.zsync` | The same for the arm64 AppImage                                                   |
+| `numen-linux-amd64.tar.gz`         | The two windows and the icons a desktop shows for them                            |
+| `PKGBUILD`                         | The recipe an Arch machine uses to build a package from the archive               |
+| `numen-nix.tar.gz`                 | The flake a Nix machine reads; it refers to the archive above                     |
+| `checksums.txt`                    | The SHA-256 of each build                                                         |
+| `latest.json`                      | The feed of this release, the same file the run writes to the store               |
 
 Each file also has a Cosign signature and attestation beside it, and the release body is the notes of what this release contains that the last one did not.
 
 The `PKGBUILD` and the flake are recipes: they are read rather than fetched by a machine, so they are stored under their own names and are not in the manifest. Each is written by the run that made the build it refers to, and contains the address of the stamped archive on the release of its version and its hash.
+
+Each AppImage carries its update information, `gh-releases-zsync|jiva-studio|numen|latest|numen-linux-<arch>.AppImage.zsync` in a stable build and `latest-pre` in place of `latest` in a nightly, so AppImageUpdate follows the channel the build came from: GitHub calls only the nightlies prereleases. AppManager reads the same information, follows `latest` and offers a nightly no update, since it takes `latest-pre` for the name of a tag. Its zsync file is found by that name and points to the AppImage beside it on the same release, so it is stored under its plain name only and is not in the manifest. The desktop entry inside the image carries `X-AppImage-Name`, `X-AppImage-Version`, `X-AppImage-Arch` and `X-AppImage-Homepage`, and a stable build also `X-AppImage-UpdateURL`; AppManager reads a GitHub address there as the stable channel, so a nightly has none.
 
 The flake is distributed as a file — `nix run tarball+https://github.com/jiva-studio/numen/releases/latest/download/numen-nix.tar.gz` is what a user runs. It holds `flake.nix`, `tools/build-nix/numen.nix`, the desktop entries and the icons, a `tools/build-nix/release.json` written by the run, and the lock: a flake downloaded as a file cannot create its own lock file.
 
