@@ -25,18 +25,14 @@ import (
 )
 
 func newLocalModelOpener(library *onnx.Library, fetch engine.Fetch, queue host.InferenceQueue, sessions *modelprocess.ModelSessions) ports.OpenEmbedder {
-	// gomutants:disable-next-line RETURN_ZERO reason="production opener wraps engine.Open with native ONNX runtime"
 	return func(ctx context.Context, info model.ModelInfo, local model.LocalModel) (ports.Embedder, error) {
 		if local.Provider == "" {
 			local.Provider = string(onnx.GetProvider(sessions.GetCompute().Provider))
 		}
 		emb, err := engine.Open(ctx, library, info, local, fetch, queue)
-		// gomutants:disable-next-line CONDITIONALS_NEGATION,BRANCH_IF reason="production opener wraps engine.Open with native ONNX runtime"
 		if err != nil {
-			// gomutants:disable-next-line RETURN_ERROR_NIL reason="production opener wraps engine.Open with native ONNX runtime"
 			return nil, err
 		}
-		// gomutants:disable-next-line RETURN_ZERO reason="production opener wraps engine.Open with native ONNX runtime"
 		return activeEmbedder{Embedder: emb, release: sessions.Track(ctx, map[string]string{"Embeddings": onnx.GetProviderTitle(emb.Provider)})}, nil
 	}
 }

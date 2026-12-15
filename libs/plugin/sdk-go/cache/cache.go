@@ -108,7 +108,7 @@ func New[V any](name string, opts ...Option) *Cache[V] {
 			opt(&cfg)
 		}
 	}
-	// gomutants:disable-next-line reason="the clock is read only when a TTL or a failure backoff is set, and the one test that passes a nil clock sets neither"
+	// gomutants:disable-next-line BRANCH_IF reason="the clock is read only when a TTL or a failure backoff is set, and the one test that passes a nil clock sets neither"
 	if cfg.clock == nil {
 		cfg.clock = clock.System{}
 	}

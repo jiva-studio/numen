@@ -31,7 +31,7 @@ func (s *diskStore[V]) isActive(isBackground bool) bool {
 }
 
 func (s *diskStore[V]) getPath() (string, error) {
-	// gomutants:disable-next-line reason="isActive returns false for a cache without a name, so the callers that reach the disk have a name and this guard repeats that check"
+	// gomutants:disable-next-line BRANCH_IF reason="isActive returns false for a cache without a name, so the callers that reach the disk have a name and this guard repeats that check"
 	if s.name == "" {
 		return "", errors.New("cache name is empty")
 	}
@@ -89,19 +89,19 @@ type diskEntry[V any] struct {
 
 func (s *diskStore[V]) read(key string) (entry[V], bool) {
 	path, err := s.getPath()
-	// gomutants:disable-next-line reason="without the return the empty path makes ReadFile fail and take the same return a few lines below"
+	// gomutants:disable-next-line BRANCH_IF reason="without the return the empty path makes ReadFile fail and take the same return a few lines below"
 	if err != nil {
 		return entry[V]{}, false
 	}
 	s.mu.Lock()
 	data, err := os.ReadFile(path)
 	s.mu.Unlock()
-	// gomutants:disable-next-line reason="without the return the empty data makes the decode below fail and take the same return"
+	// gomutants:disable-next-line BRANCH_IF reason="without the return the empty data makes the decode below fail and take the same return"
 	if err != nil {
 		return entry[V]{}, false
 	}
 	var all map[string]diskEntry[V]
-	// gomutants:disable-next-line reason="without the return the lookup below reads a map that is empty when the input is not valid JSON and gives the same zero and false"
+	// gomutants:disable-next-line BRANCH_IF reason="without the return the lookup below reads a map that is empty when the input is not valid JSON and gives the same zero and false"
 	if json.Unmarshal(data, &all) != nil {
 		return entry[V]{}, false
 	}
