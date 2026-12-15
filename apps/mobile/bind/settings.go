@@ -14,8 +14,6 @@ func (c *Core) SetSettingsFile(path string) {
 	c.settingsFile = path
 }
 
-// applySettingsFile applies the named settings file to the plugins and returns the configuration that reads it,
-// with the notices of the file.
 func (c *Core) applySettingsFile(ctx context.Context, cfg container.Config, plugins mobilePlugins, res *container.Resources) (container.Config, []string, error) {
 	if c.settingsFile == "" {
 		return cfg, nil, nil
