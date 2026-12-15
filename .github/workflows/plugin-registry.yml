@@ -77,7 +77,10 @@ jobs:
           --quality "$BUNNY_SERVED_FROM/plugins"
           --quality-out "$RUNNER_TEMP/quality"
           --audits "$BUNNY_SERVED_FROM/plugins"
+          --published "$BUNNY_SERVED_FROM"
 
+      # storage.mjs puts latest.json after the screenshots it names. A screenshot read again was
+      # looked up at its served URL, whose answer the edge may keep.
       - name: Publish the registry
         if: steps.collect.outputs.changed == 'true'
         env:
@@ -90,6 +93,8 @@ jobs:
           set -euo pipefail
           node tools/plugin-registry/storage.mjs put "$RUNNER_TEMP/registry" plugins/registry
           node tools/plugin-registry/storage.mjs purge plugins/registry/latest.json
+          (cd "$RUNNER_TEMP/registry" && find . -path './*/screenshots/*' -type f -printf 'plugins/registry/%P\n') |
+            xargs -r node tools/plugin-registry/storage.mjs purge
           if [ -d "$RUNNER_TEMP/quality" ]; then
             node tools/plugin-registry/storage.mjs put "$RUNNER_TEMP/quality" plugins
             (cd "$RUNNER_TEMP/quality" && find catalog -type f -printf 'plugins/%p\n') |

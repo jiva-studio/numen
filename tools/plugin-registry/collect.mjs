@@ -12,10 +12,13 @@
  * The folder is published at `plugins/registry/` of the downloads zone. With `--previous`, external
  * releases that did not change are copied from it, download sizes it knows are not asked again,
  * and the content hash is compared: `changed=false` (in GITHUB_OUTPUT when set) means the
- * registry is the one already published.
+ * registry is the one already published and no screenshot was read again. With `--published`, the
+ * screenshots of an unchanged external release are looked up under that served root, and read
+ * again when one is absent.
  *
  *   node collect.mjs --out <dir> [--previous <latest.json>] [--quality <dir or https URL>]
- *                    [--quality-out <dir>] [--audits <dir or https URL>] [--sources <file>] [--offline]
+ *                    [--quality-out <dir>] [--audits <dir or https URL>] [--published <https URL>]
+ *                    [--sources <file>] [--offline]
  *
  * `--quality` holds `catalog/<plugin-id>/quality.json` for each plugin, as `plugins/` of the downloads
  * zone does (`tools/shared/plugin-quality.mjs`). `--quality-out` gets
@@ -27,7 +30,14 @@
  * cache only and the vulnerability scan is skipped. Online, the accounts are asked
  * for only with GITHUB_TOKEN (or GH_TOKEN) set.
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -50,6 +60,7 @@ import {
 } from './internal.mjs'
 import { createQualityReader } from './quality.mjs'
 import { createSourceReaders } from './source.mjs'
+import { createPublishedCheck } from './storage.mjs'
 import {
   assertFeaturedKnown,
   assertNoCollision,
@@ -160,6 +171,8 @@ const collectExternals = async (sources, context, isOffline) => {
  *   written
  * @param {string} options.sources - the external sources file
  * @param {string | null} [options.audits] - the folder or URL holding `catalog/<plugin-id>/audit.json`
+ * @param {string | null} [options.published] - the served root of the downloads zone, where the
+ *   screenshots of unchanged external releases are looked up
  * @param {boolean} options.isOffline
  * @param {typeof fetch} [options.fetcher]
  * @param {object} [options.verifiers] - the attestation and source checks of external plugins
@@ -176,6 +189,7 @@ export const collectRegistry = async ({
   qualityOut = null,
   sources,
   audits = null,
+  published = null,
   isOffline,
   fetcher = fetch,
   verifiers,
@@ -216,6 +230,7 @@ export const collectRegistry = async ({
     github,
     getCommitAccounts: isOffline || !token ? NO_ACCOUNTS : createAccountReader(github),
     readers,
+    isPublished: isOffline || !published ? null : createPublishedCheck(published, fetcher),
     ...(verifiers ? { verifiers } : {}),
   }
   const folders = listPluginNames(join(root, 'plugins'))
@@ -247,7 +262,7 @@ const main = async () => {
   const outDir = readOption(args, '--out', null)
   if (!outDir)
     throw new Error(
-      'usage: collect.mjs --out <dir> [--previous <file>] [--quality <dir|url>] [--quality-out <dir>] [--audits <dir|url>]',
+      'usage: collect.mjs --out <dir> [--previous <file>] [--quality <dir|url>] [--quality-out <dir>] [--audits <dir|url>] [--published <url>]',
     )
   const previous = readPrevious(readOption(args, '--previous', null))
   const registry = await collectRegistry({
@@ -258,9 +273,13 @@ const main = async () => {
     qualityOut: readOption(args, '--quality-out', null),
     sources: readOption(args, '--sources', join(ROOT, 'tools', 'plugin-registry', 'registry.json')),
     audits: readOption(args, '--audits', null),
+    published: readOption(args, '--published', null),
     isOffline: args.includes('--offline'),
   })
-  const isChanged = registry.contentHash !== previous?.contentHash
+  // A file in the folder before the registry is written is a screenshot read this run.
+  const isChanged =
+    registry.contentHash !== previous?.contentHash ||
+    (existsSync(outDir) && readdirSync(outDir).length > 0)
   mkdirSync(outDir, { recursive: true })
   writeFileSync(join(outDir, LATEST_FILE), formatRegistry(registry))
   writeFileSync(join(outDir, `${registry.generatedAt.slice(0, 10)}.json`), formatRegistry(registry))
