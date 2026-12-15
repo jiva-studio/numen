@@ -81,7 +81,6 @@ func (s *Server) closeNewConns() {
 }
 
 func closeConn(conn net.Conn) {
-	// gomutants:disable-next-line CONDITIONALS_NEGATION reason="stderr diagnostic output does not affect program state"
 	if err := conn.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
 		fmt.Fprintf(os.Stderr, "close a connection without a request: %v\n", err)
 	}

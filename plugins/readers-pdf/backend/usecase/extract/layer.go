@@ -42,7 +42,7 @@ func (r *layerReader) readLayer(hash string, raw []byte) (layer, error) {
 	r.mu.Lock()
 	last := r.last
 	r.mu.Unlock()
-	// gomutants:disable-next-line EXPRESSION_REMOVE,CONDITIONALS_NEGATION reason="last.book is non-nil whenever last.hash matches a non-empty content hash"
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="last.book is non-nil whenever last.hash matches a non-empty content hash"
 	if last.book != nil && last.hash == hash {
 		return last, nil
 	}
