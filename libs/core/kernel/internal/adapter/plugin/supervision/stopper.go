@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync"
 	"time"
 
 	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
@@ -44,7 +43,6 @@ type Stopper struct {
 	clock     machineport.Clock
 	report    func(error)
 	record    func(domainlogs.Entry)
-	releases  sync.WaitGroup
 }
 
 // NewStopper returns the stopper of the processes the supervisors track. It also stops a process that
@@ -114,25 +112,18 @@ func (s *Stopper) evictIdlePlugin(ctx context.Context, pluginID string) {
 	s.EvictTargets(ctx, takeIdleTarget(s.sups, pluginID, IdleThreshold, s.clock.Now()), stopPluginGracePeriod)
 }
 
-// ReleaseProcess marks the running plugin released. Where it holds no lease, its process takes no new call
-// from then on and is stopped in the background, and ReleaseProcess returns at once: the plugin asks for the
-// release from inside a call it serves, and its process can stop only once that call has its answer. A plugin
-// that holds a lease is stopped once it holds none. WaitForReleases waits for the stops.
-func (s *Stopper) ReleaseProcess(ctx context.Context, pluginID string) {
-	targets := takeReleasedTarget(s.sups, pluginID, s.clock.Now())
-	if len(targets) == 0 {
-		return
-	}
-	s.releases.Go(func() {
-		stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), stopPluginTimeout)
-		defer cancel()
-		s.EvictTargets(stopCtx, targets, stopPluginGracePeriod)
-	})
+// TakeReleased marks the running plugin released and returns its process as a target to stop where it holds
+// no lease: from then on the process takes no new call. A plugin that holds a lease is stopped once it holds
+// none. StopReleased stops the targets.
+func (s *Stopper) TakeReleased(pluginID string) []Target {
+	return takeReleasedTarget(s.sups, pluginID, s.clock.Now())
 }
 
-// WaitForReleases waits until the processes ReleaseProcess is stopping have stopped.
-func (s *Stopper) WaitForReleases() {
-	s.releases.Wait()
+// StopReleased stops the targets TakeReleased returned and returns the ids of the ones it stopped.
+func (s *Stopper) StopReleased(ctx context.Context, targets []Target) []string {
+	ctx, cancel := context.WithTimeout(ctx, stopPluginTimeout)
+	defer cancel()
+	return s.EvictTargets(ctx, targets, stopPluginGracePeriod)
 }
 
 // EvictTargets stops the targets and returns the ids of the ones it stopped. It reports a failure to stop one.
@@ -148,14 +139,19 @@ func (s *Stopper) EvictTargets(ctx context.Context, targets []Target, gracePerio
 	return evicted
 }
 
+// ListRunning returns the ids of the plugins whose supervisor is not dormant.
+func (s *Stopper) ListRunning() []string {
+	return s.sups.ListRunning()
+}
+
 // TakeRunning returns, as targets to stop, the plugins whose supervisor is not dormant, and forgets
 // their endpoints.
 func (s *Stopper) TakeRunning() []Target {
 	return takeRunningTargets(s.sups)
 }
 
-// StopTargets stops the targets, waits for the stops of released processes, closes the pipes held and the
-// endpoint of the host, and returns the first failure.
+// StopTargets stops the targets, closes the pipes held and the endpoint of the host, and returns the
+// first failure.
 func (s *Stopper) StopTargets(ctx context.Context, targets []Target, gracePeriod time.Duration) error {
 	var firstErr error
 	for _, target := range targets {
@@ -163,7 +159,6 @@ func (s *Stopper) StopTargets(ctx context.Context, targets []Target, gracePeriod
 			firstErr = err
 		}
 	}
-	s.WaitForReleases()
 	if err := s.processes.CloseAllStdins(); err != nil && firstErr == nil {
 		firstErr = err
 	}

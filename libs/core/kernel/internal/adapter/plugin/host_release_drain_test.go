@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 	catalogmanifest "github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
@@ -50,7 +51,14 @@ func serveDrainingPlugin(t *testing.T, plugin *drainingLifecycle) int {
 	return addr.Port
 }
 
-func newDrainingAtlas(t *testing.T) (*drainingLifecycle, func() lifecycle.ProcessState, func(), func()) {
+// drainingAtlas is a host running the atlas plugin, which drains its calls on shutdown, with no lease on it.
+type drainingAtlas struct {
+	t      *testing.T
+	plugin *drainingLifecycle
+	host   *pluginhost.Host
+}
+
+func newDrainingAtlas(t *testing.T) drainingAtlas {
 	t.Helper()
 	plugin := &drainingLifecycle{asked: make(chan struct{}), answer: make(chan struct{})}
 	host := newEventHostWithClock(t, testsupport.NewClock(),
@@ -59,43 +67,50 @@ func newDrainingAtlas(t *testing.T) (*drainingLifecycle, func() lifecycle.Proces
 	)
 	startAtlas(t, host.Management)
 	host.Management.Activation.Release(atlasPlugin, endpointOf(host.Management, atlasPlugin).Token, getTestHolder())
-	getState := func() lifecycle.ProcessState { return supervisorOf(host.Management, atlasPlugin).GetState() }
-	release := func() { host.Management.Teardown.ReleaseProcess(t.Context(), atlasPlugin) }
-	tearDown := func() {
-		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), releaseGrace); err != nil {
-			t.Errorf("TeardownAll: %v", err)
-		}
+	return drainingAtlas{t: t, plugin: plugin, host: host}
+}
+
+func (a drainingAtlas) getState() lifecycle.ProcessState {
+	return supervisorOf(a.host.Management, atlasPlugin).GetState()
+}
+
+func (a drainingAtlas) release() {
+	a.host.Management.Teardown.ReleaseProcess(a.t.Context(), atlasPlugin)
+}
+
+func (a drainingAtlas) tearDown() {
+	if err := a.host.Management.Teardown.TeardownAll(context.WithoutCancel(a.t.Context()), releaseGrace); err != nil {
+		a.t.Errorf("TeardownAll: %v", err)
 	}
-	return plugin, getState, release, tearDown
 }
 
 func TestTheReleaseIsAnsweredBeforeTheReleasedProcessStops(t *testing.T) {
-	plugin, getState, release, _ := newDrainingAtlas(t)
+	atlas := newDrainingAtlas(t)
 
-	release()
+	atlas.release()
 
-	<-plugin.asked
-	if state := getState(); state != lifecycle.StateDeactivating {
+	<-atlas.plugin.asked
+	if state := atlas.getState(); state != lifecycle.StateDeactivating {
 		t.Errorf("state while the plugin drains the call that asked for the release = %v, want deactivating", state)
 	}
-	close(plugin.answer)
-	wiretest.WaitUntil(t, "the released plugin to stop", func() bool { return getState() == lifecycle.StateDormant })
+	close(atlas.plugin.answer)
+	wiretest.WaitUntil(t, "the released plugin to stop", func() bool { return atlas.getState() == lifecycle.StateDormant })
 }
 
 func TestTheShutdownOfTheHostWaitsForTheStopOfAReleasedProcess(t *testing.T) {
-	plugin, getState, release, tearDown := newDrainingAtlas(t)
-	release()
-	<-plugin.asked
+	atlas := newDrainingAtlas(t)
+	atlas.release()
+	<-atlas.plugin.asked
 
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
-		tearDown()
+		atlas.tearDown()
 	}()
-	close(plugin.answer)
+	close(atlas.plugin.answer)
 	<-stopped
 
-	if state := getState(); state != lifecycle.StateDormant {
+	if state := atlas.getState(); state != lifecycle.StateDormant {
 		t.Errorf("state after the shutdown of the host = %v, want dormant", state)
 	}
 }

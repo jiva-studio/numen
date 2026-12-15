@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
@@ -33,31 +34,30 @@ type evictionTimer interface {
 // when the host enters safe mode, and all of them when the host shuts down.
 type Teardown struct {
 	mode      *Mode
-	sups      *supervision.Supervisors
 	stopper   *supervision.Stopper
 	evictor   evictionTimer
 	events    eventCloser
 	listeners listenerControl
 	health    pluginport.HealthSink
 	report    func(error)
+	releases  *sync.WaitGroup
 }
 
 // TeardownDeps are what a Teardown stops and closes.
 type TeardownDeps struct {
-	Mode        *Mode
-	Supervisors *supervision.Supervisors
-	Stopper     *supervision.Stopper
-	Evictor     *supervision.Evictor
-	Events      eventCloser
-	Listeners   listenerControl
-	Health      pluginport.HealthSink
-	Report      func(error)
+	Mode      *Mode
+	Stopper   *supervision.Stopper
+	Evictor   *supervision.Evictor
+	Events    eventCloser
+	Listeners listenerControl
+	Health    pluginport.HealthSink
+	Report    func(error)
 }
 
 func NewTeardown(d TeardownDeps) *Teardown {
 	return &Teardown{
-		mode: d.Mode, sups: d.Supervisors, stopper: d.Stopper, evictor: d.Evictor, events: d.Events, listeners: d.Listeners,
-		health: d.Health, report: d.Report,
+		mode: d.Mode, stopper: d.Stopper, evictor: d.Evictor, events: d.Events, listeners: d.Listeners,
+		health: d.Health, report: d.Report, releases: &sync.WaitGroup{},
 	}
 }
 
@@ -72,10 +72,19 @@ func (t *Teardown) EvictIdle(ctx context.Context, defaultLimit, gracePeriod time
 	return t.stopper.EvictIdle(ctx, defaultLimit, gracePeriod)
 }
 
-// ReleaseProcess stops the process of the plugin where it holds no lease, in the background, and else as
-// soon as it returns the last. A lease taken before the stop begins cancels the release.
+// ReleaseProcess stops the process of the plugin where it holds no lease, and else as soon as it returns the
+// last; a lease taken before that cancels the release. A process without a lease takes no new call from then
+// on and is stopped in the background, so ReleaseProcess returns at once: the plugin asks for the release from
+// inside a call it serves, and its process can stop only once that call has its answer. TeardownAll waits for
+// the stops.
 func (t *Teardown) ReleaseProcess(ctx context.Context, pluginID string) {
-	t.stopper.ReleaseProcess(ctx, pluginID)
+	targets := t.stopper.TakeReleased(pluginID)
+	if len(targets) == 0 {
+		return
+	}
+	t.releases.Go(func() {
+		t.stopper.StopReleased(context.WithoutCancel(ctx), targets)
+	})
 }
 
 // SetSafeMode enables or disables safe recovery mode. Entering it stops every running plugin and takes
@@ -84,7 +93,7 @@ func (t *Teardown) SetSafeMode(enabled bool) {
 	t.mode.setSafe(enabled)
 	if enabled {
 		t.health.RemoveAll()
-		for _, id := range t.sups.ListRunning() {
+		for _, id := range t.stopper.ListRunning() {
 			if err := t.stopper.StopPlugin(context.Background(), id); err != nil {
 				t.report(err)
 			}
@@ -100,6 +109,7 @@ func (t *Teardown) TeardownAll(ctx context.Context, gracePeriod time.Duration) e
 	firstErr := t.events.closeBus(ctx)
 
 	t.mode.close()
+	t.releases.Wait()
 	targets := t.stopper.TakeRunning()
 	t.listeners.closeAll()
 
