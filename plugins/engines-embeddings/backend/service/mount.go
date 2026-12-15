@@ -25,18 +25,15 @@ import (
 )
 
 func newLocalModelOpener(library *onnx.Library, fetch engine.Fetch, queue host.InferenceQueue, sessions *modelprocess.ModelSessions) ports.OpenEmbedder {
-	// gomutants:disable-next-line RETURN_ZERO reason="production opener wraps engine.Open with native ONNX runtime"
+	// gomutants:disable-next-line RETURN_ZERO reason="the opener loads the native ONNX runtime, which no test loads, so no test calls it"
 	return func(ctx context.Context, info model.ModelInfo, local model.LocalModel) (ports.Embedder, error) {
 		if local.Provider == "" {
 			local.Provider = string(onnx.GetProvider(sessions.GetCompute().Provider))
 		}
 		emb, err := engine.Open(ctx, library, info, local, fetch, queue)
-		// gomutants:disable-next-line CONDITIONALS_NEGATION,BRANCH_IF reason="production opener wraps engine.Open with native ONNX runtime"
 		if err != nil {
-			// gomutants:disable-next-line RETURN_ERROR_NIL reason="production opener wraps engine.Open with native ONNX runtime"
 			return nil, err
 		}
-		// gomutants:disable-next-line RETURN_ZERO reason="production opener wraps engine.Open with native ONNX runtime"
 		return activeEmbedder{Embedder: emb, release: sessions.Track(ctx, map[string]string{"Embeddings": onnx.GetProviderTitle(emb.Provider)})}, nil
 	}
 }
@@ -84,7 +81,7 @@ func mount(s *server.Server, queue host.InferenceQueue, open ports.OpenModels, p
 		embedSrv.Update(values)
 	})
 	searchsource.Mount(s, newHandler(embedSrv, places, sourcehealth.New(reports, console.Report)))
-	// gomutants:disable-next-line STATEMENT_REMOVE reason="server shutdown callback closes internal embedSrv state"
+	// gomutants:disable-next-line STATEMENT_REMOVE reason="the local model is opened only through the native ONNX runtime, which no test loads, so its close does nothing a test sees"
 	s.AddCloser(embedSrv.Close)
 	return nil
 }

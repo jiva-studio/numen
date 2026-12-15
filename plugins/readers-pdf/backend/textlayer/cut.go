@@ -6,7 +6,6 @@ import (
 )
 
 // pagesPerBatch is how many pages of a document are cut into segments at once.
-// gomutants:disable-next-line INTEGER_INCREMENT reason="pagesPerBatch is a batching chunk size"
 const pagesPerBatch = 16
 
 // BoxReader returns the boxes of the words on the pages it is given.
@@ -17,7 +16,6 @@ type BoxReader func(pages []int) ([]pdf.HighlightBox, error)
 func GetSegments(book *pdf.Book, readBoxes BoxReader) ([]domain.TextSegment, error) {
 	var segments []domain.TextSegment
 	pages := len(book.Pages)
-	// gomutants:disable-next-line REMOVE_SELF_ASSIGNMENTS reason="pagesPerBatch loop advances across document pages"
 	for first := 0; first < pages; first += pagesPerBatch {
 		last := min(first+pagesPerBatch, pages)
 		// gomutants:disable-next-line ARITHMETIC_BASE,INVERT_NEGATIVES reason="last-first is a slice capacity hint"
@@ -57,7 +55,6 @@ func CutPages(book *pdf.Book, first, last int, boxes []pdf.HighlightBox) ([]doma
 		}
 		var err error
 		boxes, err = layers.addPage(page, book.Pages[page].Offset, pageEnd, boxes)
-		// gomutants:disable-next-line BRANCH_IF reason="PageSelector consists of primitive int and float32 values that always marshal"
 		if err != nil {
 			return nil, err
 		}

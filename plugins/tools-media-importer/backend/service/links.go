@@ -29,8 +29,8 @@ func mountAPI(s *server.Server, links useCases) error {
 
 func buildAPIError(err error) error {
 	switch {
-	// gomutants:disable-next-line BRANCH_CASE reason="nil error falls through to return err which is nil"
 	case err == nil:
+		// gomutants:disable-next-line BRANCH_CASE reason="without the case a nil error falls through to return err, which is nil"
 		return nil
 	case errors.Is(err, link.ErrNotALink), errors.Is(err, address.ErrNotAURL), errors.Is(err, host.ErrNotExist):
 		return server.NewAPIError(server.CodeNotFound, "not a link")
