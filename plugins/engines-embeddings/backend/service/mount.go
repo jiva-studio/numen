@@ -25,7 +25,6 @@ import (
 )
 
 func newLocalModelOpener(library *onnx.Library, fetch engine.Fetch, queue host.InferenceQueue, sessions *modelprocess.ModelSessions) ports.OpenEmbedder {
-	// gomutants:disable-next-line RETURN_ZERO reason="the opener loads the native ONNX runtime, which no test loads, so no test calls it"
 	return func(ctx context.Context, info model.ModelInfo, local model.LocalModel) (ports.Embedder, error) {
 		if local.Provider == "" {
 			local.Provider = string(onnx.GetProvider(sessions.GetCompute().Provider))
@@ -81,7 +80,7 @@ func mount(s *server.Server, queue host.InferenceQueue, open ports.OpenModels, p
 		embedSrv.Update(values)
 	})
 	searchsource.Mount(s, newHandler(embedSrv, places, sourcehealth.New(reports, console.Report)))
-	// gomutants:disable-next-line STATEMENT_REMOVE reason="the local model is opened only through the native ONNX runtime, which no test loads, so its close does nothing a test sees"
+	// gomutants:disable-next-line STATEMENT_REMOVE reason="server shutdown callback closes internal embedSrv state"
 	s.AddCloser(embedSrv.Close)
 	return nil
 }
