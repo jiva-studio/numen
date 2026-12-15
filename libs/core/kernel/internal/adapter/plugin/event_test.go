@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/hostroles"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
@@ -89,7 +89,7 @@ func newEventHost(t *testing.T, manifests map[string]catalogmanifest.Manifest, p
 	return newEventHostWithClock(t, testsupport.GetMachine(), manifests, ports)
 }
 
-func newEventHostWithClock(t *testing.T, clock plugin.Clock, manifests map[string]catalogmanifest.Manifest, ports map[string]int) *pluginhost.Host {
+func newEventHostWithClock(t *testing.T, clock hostroles.Clock, manifests map[string]catalogmanifest.Manifest, ports map[string]int) *pluginhost.Host {
 	t.Helper()
 	host := pluginhost.New(clock, "desktop.editor")
 	host.Management.ContentTypes.SetContentTypeTable(contenttype.Open())

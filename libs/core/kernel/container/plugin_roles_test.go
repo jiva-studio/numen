@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	machineadapter "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/machine"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/hostroles"
 )
 
 func openPluginRoles(tb testing.TB, target string, dirs ...string) *testPluginRoles {
@@ -18,14 +18,14 @@ func openPluginRoles(tb testing.TB, target string, dirs ...string) *testPluginRo
 }
 
 type testPluginRoles struct {
-	Management      *plugin.Management
-	Supervision     *plugin.Supervision
+	Management      *hostroles.Management
+	Supervision     *hostroles.Supervision
 	hostManagement  *PluginManagement
 	hostSupervision *PluginSupervision
 }
 
-func newTestPluginRoles(clock plugin.Clock, target string, dirs ...string) *testPluginRoles {
-	management, supervision := plugin.NewRoles(clock, machineadapter.GetStore(), target, dirs...)
+func newTestPluginRoles(clock hostroles.Clock, target string, dirs ...string) *testPluginRoles {
+	management, supervision := hostroles.New(clock, machineadapter.GetStore(), target, dirs...)
 	host := &testPluginRoles{Management: management, Supervision: supervision}
 	host.hostManagement, host.hostSupervision = NewPluginRolesFrom(management, supervision)
 	return host

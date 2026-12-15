@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/hostroles"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
@@ -68,7 +68,7 @@ func newTokenHost(t *testing.T) *pluginhost.Host {
 	return host
 }
 
-func loadTokenHost(management *plugin.Management, stored map[string]map[string]any, writes *tokenWrites) {
+func loadTokenHost(management *hostroles.Management, stored map[string]map[string]any, writes *tokenWrites) {
 	management.Settings.SetSettings(stored)
 	management.Settings.SetPersistHandler(writes.add)
 }

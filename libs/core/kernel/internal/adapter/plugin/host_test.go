@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/hostroles"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
@@ -36,7 +36,7 @@ func getTestHolder() plugindomain.Holder {
 	return plugindomain.Holder{Who: plugindomain.WhoWindow, Why: "open view"}
 }
 
-func newDiscoveredHostAt(t *testing.T, clock plugin.Clock, root string) *pluginhost.Host {
+func newDiscoveredHostAt(t *testing.T, clock hostroles.Clock, root string) *pluginhost.Host {
 	t.Helper()
 	host := pluginhost.New(clock, "desktop.editor", root)
 	if err := host.Management.Discovery.Discover(); err != nil {

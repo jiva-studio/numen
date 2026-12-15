@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/hostroles"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
@@ -20,7 +21,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
-func openListenerTarget(t *testing.T, management *plugin.Management) func() {
+func openListenerTarget(t *testing.T, management *hostroles.Management) func() {
 	t.Helper()
 	_, release, err := plugin.CreateTarget(management.Listeners, listenerPlugin, "mcp")(t.Context())
 	if err != nil {
@@ -29,7 +30,7 @@ func openListenerTarget(t *testing.T, management *plugin.Management) func() {
 	return release
 }
 
-func isEvicted(t *testing.T, management *plugin.Management) bool {
+func isEvicted(t *testing.T, management *hostroles.Management) bool {
 	t.Helper()
 	return slices.Contains(management.Teardown.EvictIdle(t.Context(), 0, 50*time.Millisecond), listenerPlugin)
 }

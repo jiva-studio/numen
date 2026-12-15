@@ -1,7 +1,12 @@
-package plugin
+// Package hostroles assembles the roles of the plugin host from the parts of the plugin adapter: one supervisor set
+// and one activation mode shared by discovery, activation, settings, events and teardown.
+package hostroles
 
 import (
+	"net/http"
+
 	searchquerydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/storage"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/toolbridge"
@@ -12,20 +17,20 @@ import (
 
 // Management provides discovery, activation and settings for installed plugins.
 type Management struct {
-	Registry     *Registry
-	Discovery    *Discovery
-	Activation   *Activation
-	Retry        *Retry
-	Teardown     *Teardown
-	Settings     *Settings
-	Config       *ConfigPush
-	Listeners    *Listeners
-	ContentTypes *ContentTypes
-	Events       *Events
-	Mode         *Mode
-	Keeper       *Keeper
-	Requirements *Requirements
-	Revocations  *supervision.Slot[RevocationList]
+	Registry     *plugin.Registry
+	Discovery    *plugin.Discovery
+	Activation   *plugin.Activation
+	Retry        *plugin.Retry
+	Teardown     *plugin.Teardown
+	Settings     *plugin.Settings
+	Config       *plugin.ConfigPush
+	Listeners    *plugin.Listeners
+	ContentTypes *plugin.ContentTypes
+	Events       *plugin.Events
+	Mode         *plugin.Mode
+	Keeper       *plugin.Keeper
+	Requirements *plugin.Requirements
+	Revocations  *supervision.Slot[plugin.RevocationList]
 }
 
 // Supervision owns the processes, storage and services of the plugin runtime, and the clock it runs on.
@@ -37,7 +42,7 @@ type Supervision struct {
 	Endpoint         *supervision.Slot[supervision.HostEndpoint]
 	Dependencies     *supervision.Slot[supervision.Dependencies]
 	Storage          *storage.Storage
-	Health           *HealthList
+	Health           *plugin.HealthList
 	Clock            Clock
 }
 
@@ -47,40 +52,44 @@ type Clock interface {
 	machineport.Timer
 }
 
-// NewRoles shares one supervisor set and activation mode across discovery, execution and teardown. store names the
-// machine store the plugin processes are told they run from.
-func NewRoles(clock Clock, store, target string, dirs ...string) (*Management, *Supervision) {
-	errs := NewErrorSink()
-	mode := NewMode()
-	values := NewSettingValues()
-	readers := NewContentTypeLookup()
+// BuiltInServer returns the handler of the backend of a plugin that runs inside this process, for the variables of
+// a call.
+type BuiltInServer func(vars map[string]string) (http.Handler, error)
+
+// New shares one supervisor set and activation mode across discovery, execution and teardown. store is the name of
+// the machine store the plugin processes run from.
+func New(clock Clock, store, target string, dirs ...string) (*Management, *Supervision) {
+	errs := plugin.NewErrorSink()
+	mode := plugin.NewMode()
+	values := plugin.NewSettingValues()
+	readers := plugin.NewContentTypeLookup()
 	endpoint, dependencies := &supervision.Slot[supervision.HostEndpoint]{}, &supervision.Slot[supervision.Dependencies]{}
 	services := supervision.NewServices(mode, endpoint.Get, dependencies.Get)
 	services.SetStore(store)
 	sups := supervision.NewSupervisors(errs.Report, services.ClearPlugin)
-	health := NewHealthList()
+	health := plugin.NewHealthList()
 	var sink pluginport.HealthSink = health
 	failures := supervision.NewFailures(sups, clock, errs, sink)
 	core := manifest.CoreClaims{SearchFunctions: searchquerydomain.ListFunctionNames(searchquerydomain.GetBuiltinCatalog())}
-	revocations := &supervision.Slot[RevocationList]{}
-	set := NewPluginSet(PluginSetDeps{Supervisors: sups, Values: values, Mode: mode, Core: core, Revocations: revocations})
+	revocations := &supervision.Slot[plugin.RevocationList]{}
+	set := plugin.NewPluginSet(plugin.PluginSetDeps{Supervisors: sups, Values: values, Mode: mode, Core: core, Revocations: revocations})
 	files := storage.New(errs.Report, set.GetVersion)
-	registry := NewRegistry(RegistryDeps{Set: set, Mode: mode, Supervisors: sups, Readers: readers, GetTools: toolbridge.ListKeptItems(files)})
-	config := NewConfigPush(ConfigPushDeps{Set: set, Supervisors: sups, Report: errs.Report, Health: sink})
+	registry := plugin.NewRegistry(plugin.RegistryDeps{Set: set, Mode: mode, Supervisors: sups, Readers: readers, GetTools: toolbridge.ListKeptItems(files)})
+	config := plugin.NewConfigPush(plugin.ConfigPushDeps{Set: set, Supervisors: sups, Report: errs.Report, Health: sink})
 	processes := supervision.NewProcesses(sups, clock, errs.Report, services, files, config.GetProcessNice)
 	stopper := supervision.NewStopper(sups, processes, services, clock, errs.Report, processes.Output.Record)
 	evictor := supervision.NewEvictor(stopper)
-	scan := NewScanGate()
-	requirements := NewRequirements()
-	activation := NewActivation(ActivationDeps{
+	scan := plugin.NewScanGate()
+	requirements := plugin.NewRequirements()
+	activation := plugin.NewActivation(plugin.ActivationDeps{
 		Set: set, Enablement: registry, Scan: scan, Mode: mode, Supervisors: sups, Processes: processes, Failures: failures,
 		Config: config, Stopper: stopper, Clock: clock, Requirements: requirements,
 	})
-	events := NewEvents(EventsDeps{
+	events := plugin.NewEvents(plugin.EventsDeps{
 		Set: set, Mode: mode, Supervisors: sups, Activation: activation, Clock: clock, Report: errs.Report, Requirements: requirements,
 		Log: &processes.Output,
 	})
-	listeners := NewListeners(ListenersDeps{
+	listeners := plugin.NewListeners(plugin.ListenersDeps{
 		Set: set, Mode: mode, Supervisors: sups, Activation: activation, Failures: failures, Clock: clock, Report: errs.Report,
 	})
 	processHost := &Supervision{
@@ -89,26 +98,26 @@ func NewRoles(clock Clock, store, target string, dirs ...string) (*Management, *
 	}
 	return &Management{
 		Registry: registry,
-		Discovery: NewDiscovery(DiscoveryDeps{
+		Discovery: plugin.NewDiscovery(plugin.DiscoveryDeps{
 			Set: set, Registrar: set, Scan: scan, Mode: mode, Supervisors: sups, Stopper: stopper, Listeners: listeners, Storage: files,
 			Health: sink, Report: errs.Report, Dirs: dirs, Target: target,
 		}),
 		Activation: activation,
-		Retry:      NewRetry(RetryDeps{Set: set, Failures: failures, Activation: activation, Listeners: listeners}),
-		Teardown: NewTeardown(TeardownDeps{
+		Retry:      plugin.NewRetry(plugin.RetryDeps{Set: set, Failures: failures, Activation: activation, Listeners: listeners}),
+		Teardown: plugin.NewTeardown(plugin.TeardownDeps{
 			Mode: mode, Stopper: stopper, Evictor: evictor, Events: events, Listeners: listeners, Health: sink, Report: errs.Report,
 		}),
-		Settings: NewSettings(SettingsDeps{
+		Settings: plugin.NewSettings(plugin.SettingsDeps{
 			Values: values, Set: set, Listeners: listeners, Profile: config, Report: errs.Report,
 		}),
 		Config:       config,
 		Listeners:    listeners,
-		ContentTypes: NewContentTypes(ContentTypesDeps{Set: set, Lookup: readers}),
+		ContentTypes: plugin.NewContentTypes(plugin.ContentTypesDeps{Set: set, Lookup: readers}),
 		Events:       events,
 		Mode:         mode,
 		Requirements: requirements,
 		Revocations:  revocations,
-		Keeper: NewKeeper(KeeperDeps{
+		Keeper: plugin.NewKeeper(plugin.KeeperDeps{
 			Set: set, Mode: mode, Supervisors: sups, Activation: activation, Requirements: requirements, Stopper: stopper, Report: errs.Report,
 		}),
 	}, processHost

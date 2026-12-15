@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/hostroles"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
@@ -27,7 +27,7 @@ func newAtlasHost(t *testing.T, clock *testsupport.ManualClock, idleStopSeconds 
 	)
 }
 
-func startAtlas(t *testing.T, management *plugin.Management) {
+func startAtlas(t *testing.T, management *hostroles.Management) {
 	t.Helper()
 	if _, err := management.Activation.EnsureActive(t.Context(), atlasPlugin, getTestHolder()); err != nil {
 		t.Fatalf("EnsureActive failed: %v", err)

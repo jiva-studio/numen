@@ -238,7 +238,7 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 	if err := container.InitializePluginRoles(cfg.IndexPath, res, management, supervision, res.ErrorHandler); err != nil {
 		return mobilePlugins{}, err
 	}
-	if err := management.RegisterBuiltIn(toolssync.Manifest, serveSyncPlugin); err != nil {
+	if err := container.RegisterBuiltInPlugin(management, toolssync.Manifest, serveSyncPlugin); err != nil {
 		return mobilePlugins{}, err
 	}
 	execution, preferences, endpoints := container.CreatePluginHost(management, supervision)

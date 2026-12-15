@@ -16,6 +16,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/hostroles"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
@@ -115,14 +116,14 @@ func newBuiltInHost(t *testing.T, dirs ...string) *pluginhost.Host {
 	return host
 }
 
-func registerBuiltIn(t *testing.T, management *plugin.Management, manifest []byte, serve func(map[string]string) (http.Handler, error)) {
+func registerBuiltIn(t *testing.T, management *hostroles.Management, manifest []byte, serve func(map[string]string) (http.Handler, error)) {
 	t.Helper()
 	if err := management.Discovery.RegisterBuiltIn(manifest, serve); err != nil {
 		t.Fatalf("RegisterBuiltIn: %v", err)
 	}
 }
 
-func getToolTitle(t *testing.T, management *plugin.Management, endpoint transport.Endpoint) string {
+func getToolTitle(t *testing.T, management *hostroles.Management, endpoint transport.Endpoint) string {
 	t.Helper()
 	client := numenv1connect.NewPluginToolServiceClient(management.Activation.ClientLookup().GetClient(endpoint), transport.GetBaseURL(endpoint))
 	res, err := client.ListTools(t.Context(), connect.NewRequest(&v1.ListToolsRequest{}))

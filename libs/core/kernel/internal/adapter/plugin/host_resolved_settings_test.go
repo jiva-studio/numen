@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/hostroles"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -44,7 +44,7 @@ func newResolvedHost(t *testing.T) *pluginhost.Host {
 	return host
 }
 
-func findInfoSetting(t *testing.T, management *plugin.Management, key string) plugindomain.Setting {
+func findInfoSetting(t *testing.T, management *hostroles.Management, key string) plugindomain.Setting {
 	t.Helper()
 	for _, info := range management.Registry.GetPluginInfos() {
 		for _, one := range info.Settings {

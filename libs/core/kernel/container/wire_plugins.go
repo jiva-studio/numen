@@ -6,6 +6,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	searchquerydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/hostroles"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
@@ -205,7 +206,7 @@ func CreatePluginHost(hostManagement *PluginManagement, hostSupervision *PluginS
 	return exec, prefs, endpoints
 }
 
-func lendHostEndpoint(management *plugin.Management, hostSupervision *PluginSupervision, lender *hostendpoint.Lender) *hostendpoint.Services {
+func lendHostEndpoint(management *hostroles.Management, hostSupervision *PluginSupervision, lender *hostendpoint.Lender) *hostendpoint.Services {
 	processes := hostSupervision.roles
 	services := hostendpoint.NewServices(lender.Get)
 	toolHost := plugin.NewToolHost(management.Activation, management.Registry)

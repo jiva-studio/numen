@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/hostroles"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
@@ -29,7 +29,7 @@ func failLaunching(_ context.Context, _ manifest.DiscoveredPlugin, _ int, _ stri
 	return nil, nil, errors.New("exec format error")
 }
 
-func getFailure(supervision *plugin.Supervision, id string) *plugindomain.HealthItem {
+func getFailure(supervision *hostroles.Supervision, id string) *plugindomain.HealthItem {
 	for _, item := range supervision.Health.ListItems() {
 		if item.PluginID == id && item.Key == plugindomain.HealthKeyStart {
 			return &item
