@@ -80,6 +80,9 @@ type Resources struct {
 	now           vaultwiring.Clock
 	chunks        *sourcebridge.ChunkTokens
 	TextReaders   textport.Readers
+	// DeviceName is the name this device is listed under in the device chain of the identity. Empty takes the host
+	// name; a phone has none of its own.
+	DeviceName string
 
 	vault         sharedVault
 	settingFiles  *settingsadapter.Files
