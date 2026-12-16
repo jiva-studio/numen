@@ -27,6 +27,9 @@ type NewVaultPaths interface {
 type NewVaultFolders interface {
 	// GetFolderState returns whether the path exists, whether it is a folder and whether the folder is empty.
 	GetFolderState(path string) (vaultdomain.FolderState, error)
+	// GetRealPath returns the path with every link on the way to it resolved, the name a vault is listed
+	// under. The part of the path that does not exist yet stays as written.
+	GetRealPath(path string) string
 	// CreateFolder makes the folder at the path. Its parent exists.
 	CreateFolder(path string) error
 	// RemoveCreated removes what the folder holds that was made at or after since. A folder that holds
@@ -116,7 +119,7 @@ func (u *OpenRemoteVault) checkPath(path string) (vaultdomain.FolderState, error
 	if err != nil {
 		return vaultdomain.FolderState{}, err
 	}
-	if err := domain.Vaults(listed).CheckOverlap(path); err != nil {
+	if err := domain.Vaults(listed).CheckOverlap(u.folders.GetRealPath(path)); err != nil {
 		return vaultdomain.FolderState{}, err
 	}
 	return state, nil
