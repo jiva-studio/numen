@@ -11,7 +11,7 @@ import (
 	"io"
 )
 
-const usageHead = `numen-cli — notes with typed links
+const usageHead = `numen — notes with typed links
 
 usage:
 `
@@ -33,7 +33,7 @@ func Execute(ctx context.Context, out, errOut io.Writer, args []string,
 	open func(Locations) Session,
 ) int {
 	if err := Run(ctx, out, errOut, args, open); err != nil {
-		if _, writeErr := fmt.Fprintln(errOut, "numen-cli:", err); writeErr != nil {
+		if _, writeErr := fmt.Fprintln(errOut, "numen:", err); writeErr != nil {
 			return 2
 		}
 		return 1
@@ -45,7 +45,7 @@ func Execute(ctx context.Context, out, errOut io.Writer, args []string,
 // the remaining command arguments.
 func ParseLocations(args []string) (Locations, []string, error) {
 	var where Locations
-	fs := flag.NewFlagSet("numen-cli", flag.ContinueOnError)
+	fs := flag.NewFlagSet("numen", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	fs.StringVar(&where.Index, "index", "", "path to the index database")
 	fs.StringVar(&where.Registry, "registry", "", "path to the vault list")
@@ -76,7 +76,7 @@ func Run(ctx context.Context, out, errOut io.Writer, args []string,
 	err = runCommand(ctx, terminal{out: out, errOut: errOut}, rest, session)
 	failures, closeErr := session.Close()
 	for _, failure := range failures {
-		if _, writeErr := fmt.Fprintln(errOut, "numen-cli: warning:", failure); writeErr != nil {
+		if _, writeErr := fmt.Fprintln(errOut, "numen: warning:", failure); writeErr != nil {
 			closeErr = errors.Join(closeErr, writeErr)
 		}
 	}

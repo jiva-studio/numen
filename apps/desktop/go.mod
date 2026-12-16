@@ -52,7 +52,7 @@ replace github.com/jiva-studio/numen/libs/shared/rerank => ../../libs/shared/rer
 require (
 	github.com/jiva-studio/numen/libs/core/kernel v0.0.0
 	github.com/jiva-studio/numen/libs/core/platform v0.0.0
-	github.com/jiva-studio/numen/libs/plugin/catalog v0.0.0
+	github.com/jiva-studio/numen/libs/plugin/catalog v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/atomicfile v0.0.0
 	github.com/jiva-studio/numen/libs/shared/identity v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/netaddr v0.0.0 // indirect

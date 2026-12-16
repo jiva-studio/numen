@@ -46,6 +46,7 @@ type standing struct {
 
 func getRequiredFiles() []string {
 	return []string{
+		"cli/cmd/numen/main.go",
 		"desktop/notes/cmd/numen-notes/main.go",
 		"desktop/notes/app/app.go",
 		"mobile/bind/mobile.go",

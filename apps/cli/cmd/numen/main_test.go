@@ -117,7 +117,7 @@ func TestRunHelp(t *testing.T) {
 
 	os.Stdout = outW
 	os.Stderr = errW
-	os.Args = []string{"numen-cli", "--help"}
+	os.Args = []string{"numen", "--help"}
 
 	code := run()
 
@@ -171,7 +171,7 @@ func TestRunInvalidSettings(t *testing.T) {
 	}()
 
 	os.Stderr = errW
-	os.Args = []string{"numen-cli", "--help"}
+	os.Args = []string{"numen", "--help"}
 
 	code := run()
 
@@ -261,7 +261,7 @@ func TestRunWritesPluginHostLogNextToIndexFlag(t *testing.T) {
 
 	os.Stdout = outW
 	os.Stderr = errW
-	os.Args = []string{"numen-cli", "--index", customIndex, "help"}
+	os.Args = []string{"numen", "--index", customIndex, "help"}
 
 	code := run()
 

@@ -101,7 +101,7 @@ func newDeleteCopyCommand(notes *link.Notes, copies *link.MediaCopy) command.Run
 }
 
 func getMedia(item string) (fetch.Media, error) {
-	// A run with no item, as numen-cli makes, downloads the video.
+	// A run with no item, as numen makes, downloads the video.
 	media, isKnown := fetch.ParseMedia(item)
 	if !isKnown {
 		return "", fmt.Errorf("%w: %s offers no item %q", command.ErrBadArguments, commandDownloadMedia, item)

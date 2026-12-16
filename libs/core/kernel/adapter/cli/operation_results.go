@@ -5,7 +5,7 @@ import (
 	"errors"
 )
 
-const operationResultsUsage = "usage: numen-cli operation-results clear"
+const operationResultsUsage = "usage: numen operation-results clear"
 
 type operationResultsCommand struct {
 	session Session
@@ -14,7 +14,7 @@ type operationResultsCommand struct {
 func (operationResultsCommand) Name() string { return "operation-results" }
 
 func (operationResultsCommand) Synopsis() string {
-	return "  numen-cli operation-results clear            remove the stored results of connection operations"
+	return "  numen operation-results clear            remove the stored results of connection operations"
 }
 
 func (c operationResultsCommand) Run(ctx context.Context, term terminal, args []string) error {

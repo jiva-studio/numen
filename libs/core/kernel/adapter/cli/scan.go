@@ -18,15 +18,15 @@ type scanCommand struct {
 func (scanCommand) Name() string { return "scan" }
 
 func (scanCommand) Synopsis() string {
-	return `  numen-cli scan <vault> [--rebuild-index]     update the index of a vault
-                                               --rebuild-index reads every file again and deletes the vectors
-                                               of every model except the one in use`
+	return `  numen scan <vault> [--rebuild-index]     update the index of a vault
+                                           --rebuild-index reads every file again and deletes the vectors
+                                           of every model except the one in use`
 }
 
 func (c scanCommand) Run(ctx context.Context, term terminal, args []string) error {
 	rebuild, rest := splitRebuildFlag(args)
 	if len(rest) != 1 {
-		return errors.New("usage: numen-cli scan <vault> [--rebuild-index]")
+		return errors.New("usage: numen scan <vault> [--rebuild-index]")
 	}
 
 	// The vectors are made here too. The window does all three in the

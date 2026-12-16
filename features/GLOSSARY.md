@@ -249,7 +249,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 
 ### query
 
-- Is: A text in the search language of the core: conditions (`words("…")`, `meaning("…")`, `kind`, `path`, link functions such as `hasLinkTo("…")` and `isDescendantOf("…")`) joined with `&&`, `||`, `!`. Its results are passages, or whole files when only file conditions match. Run with `numen-cli query <vault> <query>`.
+- Is: A text in the search language of the core: conditions (`words("…")`, `meaning("…")`, `kind`, `path`, link functions such as `hasLinkTo("…")` and `isDescendantOf("…")`) joined with `&&`, `||`, `!`. Its results are passages, or whole files when only file conditions match. Run with `numen query <vault> <query>`.
 - Not: the text typed in the command palette search, which runs the search above.
 
 ### index

@@ -1,10 +1,11 @@
 ---
 name: nm-place-core
-description: Says where code of the Go core goes and how it is shaped, for libs/core/kernel, libs/shared/note and the Go side of apps/desktop. Load it before adding or moving a capability, a rule about notes, a storage, an RPC, a setting, a plugin host call, an identifier, a port, a use case or an adapter, and when deciding which layer a piece of logic belongs to.
+description: Says where code of the Go core goes and how it is shaped, for libs/core/kernel, libs/shared/note, the Go side of apps/desktop and apps/cli. Load it before adding or moving a capability, a rule about notes, a storage, an RPC, a setting, a plugin host call, an identifier, a port, a use case or an adapter, and when deciding which layer a piece of logic belongs to.
 paths:
   - "libs/core/kernel/**"
   - "libs/shared/note/**"
   - "apps/desktop/**/*.go"
+  - "apps/cli/**/*.go"
 ---
 
 # Placing code in the Go core

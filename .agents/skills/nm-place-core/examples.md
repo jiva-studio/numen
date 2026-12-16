@@ -33,7 +33,7 @@ Where the next change goes: a new rule about what a valid connection is goes bes
 
 ## A driving adapter that only routes: the vault command of the CLI
 
-The need: `numen-cli vault add <path>` creates a vault entry.
+The need: `numen vault add <path>` creates a vault entry.
 
 - The adapter dispatches on the sub-command, parses flags and arguments, and refuses a malformed command line: `libs/core/kernel/adapter/cli/vault.go:26-60`.
 - After parsing it calls one use case with plain arguments and prints the result.

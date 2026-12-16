@@ -139,6 +139,7 @@ structure:
   - .gitattributes
   - .golangci*.yml
   - apps/desktop/**
+  - apps/cli/**
   - libs/plugin/sdk-go/**
   - plugins/**
   - apps/**/*.ts
@@ -196,6 +197,7 @@ desktop:
   - .github/actions/cache-apt/**
   - .github/scripts/apt-retry.sh
   - apps/desktop/**
+  - apps/cli/**
   - tests/e2e/cli/**
   - '!apps/desktop/notes/ui/**'
   - '!apps/desktop/cards/ui/**'

@@ -37,7 +37,7 @@ type sharedCommand struct {
 func (c sharedCommand) Name() string { return c.handlers[0].Command.ID }
 
 func (c sharedCommand) Synopsis() string {
-	lines := []string{"  numen-cli " + getSharedCommandSynopsis(c.getPlugins().List, c.handlers)}
+	lines := []string{"  numen " + getSharedCommandSynopsis(c.getPlugins().List, c.handlers)}
 	for _, one := range c.handlers {
 		lines = append(lines, fmt.Sprintf("      %s (%s)", one.Command.Title, one.PluginID))
 	}
@@ -48,7 +48,7 @@ func (c sharedCommand) Run(ctx context.Context, term terminal, args []string) er
 	handlers := c.handlers
 	commands := c.getPlugins()
 	list := commands.List
-	usage := errors.New("usage: numen-cli " + getSharedCommandSynopsis(list, handlers))
+	usage := errors.New("usage: numen " + getSharedCommandSynopsis(list, handlers))
 	fs, arguments := newArgumentFlags(handlers[0].Command)
 	picked := ""
 	fs.StringVar(&picked, pluginFlag, "", "the plugin whose handler runs")

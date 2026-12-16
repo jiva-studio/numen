@@ -36,4 +36,4 @@ and can always be built again. Use it when search returns stale results.
 **`-interface-scale`** and **`-text-scale`** try a size out for one launch. Choosing a size in
 the window is what saves it; these do not.
 
-The other program, [`numen-cli`](/cli/), takes flags of its own.
+The other program, [`numen`](/cli/), takes flags of its own.

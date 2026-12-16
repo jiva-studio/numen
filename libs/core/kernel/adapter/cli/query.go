@@ -13,7 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 )
 
-const queryUsage = "usage: numen-cli query [--limit N] <vault> <query>"
+const queryUsage = "usage: numen query [--limit N] <vault> <query>"
 
 // errInvalidQuery is a query the command reported the problems of.
 var errInvalidQuery = errors.New("the query is not valid")
@@ -25,7 +25,7 @@ type queryCommand struct {
 func (queryCommand) Name() string { return "query" }
 
 func (queryCommand) Synopsis() string {
-	return "  numen-cli query [--limit N] <vault> <query>  run a search query within one vault"
+	return "  numen query [--limit N] <vault> <query>  run a search query within one vault"
 }
 
 func (c queryCommand) Run(ctx context.Context, term terminal, args []string) error {
