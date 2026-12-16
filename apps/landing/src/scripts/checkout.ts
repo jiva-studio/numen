@@ -47,7 +47,7 @@ export function forwardPaymentLink(
 ): void {
   if (!new URLSearchParams(location.search).get('_ptxn')?.startsWith('txn_')) return
   root.hidden = true
-  location.replace(`${CHECKOUT_PAGE}${location.search}`)
+  location.replace(`/sync/checkout/${location.search}`)
 }
 
 /** Returns where the transaction of a checkout page address comes from. */
