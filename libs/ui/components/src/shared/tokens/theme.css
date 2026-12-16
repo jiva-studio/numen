@@ -9,6 +9,7 @@
 @import 'tailwindcss';
 @import './tokens.css';
 @import './classes.css';
+@import './scrollbars.css';
 
 /* Marked-up prose is typeset by the typography plugin, told the same colours
    as everything else. */

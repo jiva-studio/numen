@@ -1,0 +1,33 @@
+/*
+ * The page draws every scroll bar itself. WebKitGTK paints its own overlay scroll
+ * bars in a second pass over everything in their compositing layer, a popup
+ * included, and without compositing that layer is the whole window (#2537). A
+ * scroll bar the page styles is not an overlay one and is painted in the order
+ * of the page. A device with no fine pointer keeps the platform's.
+ */
+@media (any-pointer: fine) {
+  ::-webkit-scrollbar {
+    width: var(--numen-scrollbar-size);
+    height: var(--numen-scrollbar-size);
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: calc(var(--numen-scrollbar-size) / 5) solid transparent;
+    border-radius: var(--numen-radius-pill);
+    background: transparent padding-box;
+  }
+
+  :hover::-webkit-scrollbar-thumb {
+    background-color: var(--numen-scrollbar-thumb);
+  }
+
+  ::-webkit-scrollbar-thumb:hover,
+  ::-webkit-scrollbar-thumb:active {
+    background-color: var(--numen-scrollbar-thumb-hover);
+  }
+}

@@ -299,3 +299,12 @@
   --numen-motion-hover: 110ms;
   --numen-easing: cubic-bezier(0.32, 0.72, 0, 1);
 }
+
+/* The scroll bar the page draws for a box that scrolls: how thick it is, and
+   its thumb while the pointer is over the box and while the thumb is pointed at
+   or held. The thumb is the text thinned, so a theme's text colours it. */
+:where(:root) {
+  --numen-scrollbar-size: 10px;
+  --numen-scrollbar-thumb: color-mix(in oklab, var(--numen-ink) 30%, transparent);
+  --numen-scrollbar-thumb-hover: color-mix(in oklab, var(--numen-ink) 55%, transparent);
+}
