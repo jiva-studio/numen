@@ -166,3 +166,16 @@ export {
   type WhenSettings,
   type WhenValues,
 } from './when'
+export {
+  CONNECTION_ROLES,
+  createRelations,
+  findRelationError,
+  mapBacklinks,
+  mapConnection,
+  mapConnectionToWire,
+  mapNoteGraph,
+  roleCodes,
+  writeMarker,
+  type ConnectionWire,
+  type NoteGraphWire,
+} from './vault-services'

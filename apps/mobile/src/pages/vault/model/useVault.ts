@@ -4,17 +4,18 @@ import { createNoteEditor, type NoteEditor } from '@/features/note-editor'
 import { formatError } from '@/shared/api/errors'
 
 /**
- * The opening note of the vault and the editor for the note currently being written.
+ * The note being written, opened first on the opening note of the vault, the note opened last, and the editor of
+ * the note being written.
  * Reads the opening note once `getNotes()` returns a client; failures are reported as `errorMessage`.
  */
 export function useVault(getNotes: () => NoteApi | null) {
   const errorMessage = ref('')
 
-  /** The note the vault opens on, and nothing while it has none. */
-  const openingPath = ref<string | null>(null)
-
   /** The note being written, and nothing while none is. */
   const editingPath = ref<string | null>(null)
+
+  /** The note opened last, kept once it is closed, and nothing while none was opened. */
+  const lastPath = ref<string | null>(null)
 
   /** The reading and the writing of the note being written. */
   const editor = shallowRef<NoteEditor | undefined>(undefined)
@@ -30,7 +31,6 @@ export function useVault(getNotes: () => NoteApi | null) {
       try {
         const path = await notes.getOpeningPath()
         if (mine !== latestLoad) return
-        openingPath.value = path
         editingPath.value = path
       } catch (why) {
         if (mine === latestLoad) errorMessage.value = formatError(why)
@@ -38,6 +38,10 @@ export function useVault(getNotes: () => NoteApi | null) {
     },
     { immediate: true },
   )
+
+  watch(editingPath, (path) => {
+    if (path !== null) lastPath.value = path
+  })
 
   watch([getNotes, editingPath], ([notes, path]) => {
     if (notes === null || path === null) {
@@ -63,5 +67,5 @@ export function useVault(getNotes: () => NoteApi | null) {
     latestLoad += 1
   })
 
-  return { errorMessage, openingPath, editingPath, editor }
+  return { errorMessage, editingPath, lastPath, editor }
 }

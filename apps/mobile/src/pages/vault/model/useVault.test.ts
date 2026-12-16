@@ -120,3 +120,61 @@ describe('useVault', () => {
     wrapper.unmount()
   })
 })
+
+describe('useVault last note', () => {
+  const answerByMethod = (answers: Record<string, object>) => {
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+      const method = String(input instanceof Request ? input.url : input)
+        .split('/')
+        .pop()
+      return Promise.resolve(createResponse(answers[method ?? ''] ?? {}))
+    })
+  }
+
+  const mountVault = () => {
+    const notes = createNotes()
+    let vault!: ReturnType<typeof useVault>
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          vault = useVault(() => notes)
+          return () => h('div')
+        },
+      }),
+    )
+    return { wrapper, getVault: () => vault }
+  }
+
+  it('starts on the note the vault opens with', async () => {
+    answerByMethod({ GetOpeningNote: { note: { path: 'Cooking.md' } }, ReadNote: { body: 'salt' } })
+    const { wrapper, getVault } = mountVault()
+    await flushPromises()
+
+    expect(getVault().lastPath.value).toBe('Cooking.md')
+    wrapper.unmount()
+  })
+
+  it('follows every note opened, and keeps the last one once it is closed', async () => {
+    answerByMethod({ GetOpeningNote: { note: { path: 'Cooking.md' } }, ReadNote: { body: 'flour' } })
+    const { wrapper, getVault } = mountVault()
+    await flushPromises()
+
+    getVault().editingPath.value = 'Bread.md'
+    await flushPromises()
+    expect(getVault().lastPath.value).toBe('Bread.md')
+
+    getVault().editingPath.value = null
+    await flushPromises()
+    expect(getVault().lastPath.value).toBe('Bread.md')
+    wrapper.unmount()
+  })
+
+  it('names no note in a vault without an opening note until one is opened', async () => {
+    answerByMethod({})
+    const { wrapper, getVault } = mountVault()
+    await flushPromises()
+
+    expect(getVault().lastPath.value).toBeNull()
+    wrapper.unmount()
+  })
+})

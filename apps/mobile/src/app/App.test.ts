@@ -20,19 +20,41 @@ vi.mock('@capacitor/core', async (importOriginal) => ({
   registerPlugin: () => plugin,
 }))
 
-function answerWith(answers: Record<string, object | ((body: Record<string, unknown>) => object)>) {
+type Answer = object | ((body: Record<string, unknown>) => object)
+
+function answerWith(answers: Record<string, Answer>) {
+  const requests: { method: string; body: Record<string, unknown> }[] = []
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(String(input), init)
     const method = request.url.split('/').pop() ?? ''
+    if (method === 'WatchVaultChanges') {
+      const signal = init?.signal ?? request.signal
+      const body = new ReadableStream<Uint8Array>({
+        start: (controller) => {
+          signal.addEventListener('abort', () =>
+            controller.error(new DOMException('The operation was aborted.', 'AbortError')),
+          )
+        },
+      })
+      return new Response(body, { headers: { 'content-type': 'application/connect+json' } })
+    }
+    const text = await request.text()
+    const body = (text === '' ? {} : JSON.parse(text)) as Record<string, unknown>
+    requests.push({ method, body })
     const handler = answers[method]
-    const body =
-      typeof handler === 'function' ? ((await request.json()) as Record<string, unknown>) : {}
     const payload = typeof handler === 'function' ? handler(body) : (handler ?? {})
     return new Response(JSON.stringify(payload), {
       headers: { 'content-type': 'application/json' },
     })
   })
+  return { getBodies: (method: string) => requests.filter((one) => one.method === method).map((one) => one.body) }
 }
+
+const note = (path: string) => ({ path, name: path.split('/').pop(), isNote: true })
+
+const getListedPaths = (app: { findAll: (selector: string) => { attributes: (name: string) => string | undefined }[] }) =>
+  app.findAll('[data-testid="note-row"]').map((row) => row.attributes('data-path'))
+
 
 beforeEach(() => {
   plugin.start.mockReset()
@@ -45,64 +67,100 @@ afterEach(() => {
 })
 
 describe('App startup and page wiring', () => {
-  it('starts NumenCore once on mount and wires both VaultPage and FileTreePage to its clients', async () => {
+  it('starts NumenCore once and lists each note of the vault once, the one it opens with included', async () => {
     answerWith({
-      GetOpeningNote: { note: { path: 'Physics.md' } },
-      ListFiles: {
-        entries: [
-          { path: 'Physics.md', name: 'Physics.md', isNote: true },
-          { path: 'Notes.md', name: 'Notes.md', isNote: true },
-        ],
-      },
-      ReadNote: (body) => ({
-        body: body.path === 'Notes.md' ? '# Notes\n' : '# Physics\n',
-      }),
+      GetOpeningNote: { note: { path: 'Cooking.md' } },
+      ListFiles: (body) =>
+        body.path === 'Recipes'
+          ? { entries: [note('Recipes/Soup.md')] }
+          : {
+              entries: [
+                note('Cooking.md'),
+                note('Bread.md'),
+                { path: 'Recipes', name: 'Recipes', isFolder: true },
+                { path: 'Guide.pdf', name: 'Guide.pdf', isAbsent: true },
+              ],
+            },
+      ReadNote: { body: 'salt' },
     })
     const app = mount(App, { attachTo: document.body })
     await flushPromises()
 
     expect(plugin.start).toHaveBeenCalledTimes(1)
-    expect(app.getComponent(NoteSheet).props('path')).toBe('Physics.md')
-    expect(document.querySelector('textarea')?.value).toBe('# Physics\n')
-
+    expect(app.getComponent(NoteSheet).props('path')).toBe('Cooking.md')
     app.getComponent(NoteSheet).vm.$emit('close')
     await flushPromises()
-    expect(app.findComponent(NoteSheet).exists()).toBe(false)
 
-    const notesRow = app
-      .findAll('[data-testid="file-row"]')
-      .find((row) => row.text().includes('Notes.md'))
-    expect(notesRow).toBeDefined()
-    await notesRow?.get('[data-testid="row-tap"]').trigger('click')
-    await flushPromises()
-
-    expect(app.getComponent(NoteSheet).props('path')).toBe('Notes.md')
-    expect(document.querySelector('textarea')?.value).toBe('# Notes\n')
-    expect(plugin.start).toHaveBeenCalledTimes(1)
+    const listed = getListedPaths(app)
+    expect([...listed].sort()).toStrictEqual(['Bread.md', 'Cooking.md', 'Recipes/Soup.md'])
+    expect(app.find('[data-testid="note"]').exists()).toBe(false)
+    expect(app.get('[data-testid="note-list"]').text()).not.toContain('Guide.pdf')
 
     app.unmount()
   })
 
-  it('opens the opening note and reopens it from its row once closed', async () => {
+  it('opens a note chosen from the list and keeps what the person writes', async () => {
+    const core = answerWith({
+      GetOpeningNote: { note: { path: 'Cooking.md' } },
+      ListFiles: { entries: [note('Cooking.md'), note('Bread.md')] },
+      ReadNote: (body) => ({ body: body.path === 'Bread.md' ? 'flour' : 'salt' }),
+    })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+    app.getComponent(NoteSheet).vm.$emit('close')
+    await flushPromises()
+
+    await app.get('[data-testid="note-row"][data-path="Cooking.md"]').trigger('click')
+    await flushPromises()
+    expect(app.getComponent(NoteSheet).props('path')).toBe('Cooking.md')
+    const editor = document.querySelector<HTMLTextAreaElement>('[data-testid="editor"]')
+    expect(editor?.value).toBe('salt')
+
+    if (editor) {
+      editor.value = 'pepper'
+      editor.dispatchEvent(new Event('input'))
+    }
+    await flushPromises()
+    document.querySelector<HTMLElement>('[data-testid="keep"]')?.click()
+    await flushPromises()
+
+    expect(core.getBodies('WriteNote')).toMatchObject([{ path: 'Cooking.md', body: 'pepper' }])
+    app.unmount()
+  })
+
+  it('opens the note the vault opens with and offers the Notes, Plex and Files tabs', async () => {
     answerWith({
-      GetOpeningNote: { note: { path: 'Physics.md' } },
-      ReadNote: { body: '# Physics\n' },
+      GetOpeningNote: { note: { path: 'Cooking.md' } },
+      ListFiles: { entries: [note('Cooking.md')] },
+      ReadNote: { body: 'salt' },
     })
     const app = mount(App, { attachTo: document.body })
     await flushPromises()
 
-    expect(plugin.start).toHaveBeenCalledTimes(1)
-    expect(app.getComponent(NoteSheet).props('path')).toBe('Physics.md')
-    expect(document.querySelector('textarea')?.value).toBe('# Physics\n')
+    expect(app.getComponent(NoteSheet).props('path')).toBe('Cooking.md')
+    expect(app.get('[data-testid="tab-notes"]').text()).toBe('Notes')
+    expect(app.get('[data-testid="tab-plex"]').text()).toBe('Plex')
+    expect(app.get('[data-testid="tab-files"]').text()).toBe('Files')
 
-    app.getComponent(NoteSheet).vm.$emit('close')
+    app.unmount()
+  })
+
+  it('lists a large file that is not downloaded in the Files tab', async () => {
+    answerWith({
+      ListFiles: (body) =>
+        body.path === 'Books'
+          ? { entries: [{ path: 'Books/Guide.pdf', name: 'Guide.pdf', isAbsent: true }] }
+          : { entries: [note('Cooking.md'), { path: 'Books', name: 'Books', isFolder: true }] },
+    })
+    const app = mount(App, { attachTo: document.body })
     await flushPromises()
-    expect(app.findComponent(NoteSheet).exists()).toBe(false)
 
-    await app.get('[data-testid="note"]').trigger('click')
+    const getFileRow = (name: string) =>
+      app.findAll('[data-testid="file-row"]').find((row) => row.text().startsWith(name))
+    await getFileRow('Books')?.get('[data-testid="row-tap"]').trigger('click')
     await flushPromises()
-    expect(app.getComponent(NoteSheet).props('path')).toBe('Physics.md')
 
+    expect(getFileRow('Guide.pdf')?.text()).toContain('Not downloaded')
     app.unmount()
   })
 

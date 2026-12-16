@@ -1,11 +1,9 @@
 /**
  * The calls of the note service that read and write connections between notes.
  */
-import type { VaultRelations } from '@numen/plugin-host'
-import { findErrorCode } from '@numen/core-client'
+import { findErrorCode, type createNoteRpc } from '@numen/core-client'
+import type { TextLink, VaultRelations } from '@numen/plugin-sdk'
 import { asFailure, asValue, type Result } from '@numen/result'
-import type { WindowClients } from '@/shared/api/clients'
-import type { LinkApi } from './notes'
 import {
   CONNECTION_ROLES,
   findRelationError,
@@ -24,8 +22,8 @@ const toResult = <E>(error: E | null): Result<void, E> =>
  * through `resolveLinks`.
  */
 export const createRelations = (
-  notes: WindowClients['notes'],
-  resolveLinks: LinkApi['resolveLinks'],
+  notes: ReturnType<typeof createNoteRpc>,
+  resolveLinks: (from: string, text: string, vault?: string) => Promise<readonly TextLink[]>,
 ): VaultRelations => ({
   roles: CONNECTION_ROLES,
   getNoteConnection: async (first, second, type = '') => {

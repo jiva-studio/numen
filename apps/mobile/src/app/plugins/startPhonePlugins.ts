@@ -1,0 +1,22 @@
+import { createPluginLoader } from '@numen/plugin-host'
+import type { PhonePluginHost } from './createPhonePluginHost'
+
+/** How the loader reaches the files of a plugin; the page package serves them where none is given. */
+type PluginFiles = Pick<Parameters<typeof createPluginLoader>[0], 'fetch' | 'importModule'>
+
+/** Loads and activates each plugin of `ids` from the files of the page package. */
+export async function startPhonePlugins(
+  phone: PhonePluginHost,
+  ids: readonly string[],
+  files: PluginFiles = {},
+): Promise<void> {
+  const loader = createPluginLoader({
+    host: phone.host,
+    styles: phone.styles,
+    onError: phone.onError,
+    ...files,
+  })
+  await loader.trackPlugins(ids)
+  await loader.start()
+  for (const id of ids) await loader.activation.startPlugin(id)
+}

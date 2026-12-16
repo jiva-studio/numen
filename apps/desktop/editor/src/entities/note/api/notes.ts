@@ -4,7 +4,7 @@
  */
 import { findErrorCode, isStaleAnswer, resolveTextLinks } from '@numen/core-client'
 import { asFailure, asValue } from '@numen/result'
-import type { TextLink } from '@numen/plugin-host'
+import { mapNoteGraph, type TextLink } from '@numen/plugin-host'
 import type { WindowClients } from '@/shared/api/clients'
 import { mapMoveResult, mapRange } from '@/shared/api/wire'
 import type { CreateResult } from '@/shared/model/fileTypes'
@@ -17,7 +17,7 @@ import type {
   RenameResult,
   WriteResult,
 } from '../lib/note'
-import { mapBaseline, mapNoteGraph, mapNoteResult, mapWriteResult, writes } from './noteWords'
+import { mapBaseline, mapNoteResult, mapWriteResult, writes } from './noteWords'
 
 /**
  * The wikilinks of a text over `notes`, parsed by the core, and the path a `name://` address
@@ -43,8 +43,6 @@ export const createLinkApi = (notes: WindowClients['notes']) => {
     },
   }
 }
-
-export type LinkApi = ReturnType<typeof createLinkApi>
 
 /** The calls of the note service over `notes`. */
 export const createNoteApi = (notes: WindowClients['notes']) => {

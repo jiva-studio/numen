@@ -3,7 +3,7 @@
  * to the parts that make them, grouped by what they reach: the vault, the window, the tabs, the
  * plugins and the configuration.
  */
-import { createFrameRuntimeLoader } from '@numen/plugin-host'
+import { createFrameRuntimeLoader, createRelations } from '@numen/plugin-host'
 import { createConnectionApi } from '@/entities/connection'
 import {
   createDownloadApi,
@@ -14,7 +14,7 @@ import {
 import { createAccountApi, createDevicesApi, createDeviceLinkApi } from '@/entities/identity'
 import { createKeyFileApi } from '@/entities/key-file'
 import { createLicenseApi } from '@/entities/license'
-import { createLinkApi, createNoteApi, createRelations } from '@/entities/note'
+import { createLinkApi, createNoteApi } from '@/entities/note'
 import {
   createCatalogReader,
   createAuditReader,

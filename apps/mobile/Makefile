@@ -21,8 +21,11 @@ core:
 		-target=$(TARGETS) -androidapi $(API) -ldflags="-s -w" \
 		-o android/app/libs/numen.aar ./bind
 
-## interface builds the page and copies it into the Android project.
+## interface builds the libraries the page imports, the plugin frontends it carries, then the page, and copies it into
+## the Android project.
 interface:
+	cd ../../libs/ui/components && npm run build
+	cd ../../plugins/views-plex-graph && npm run build
 	npm run build
 	npx cap sync android
 
