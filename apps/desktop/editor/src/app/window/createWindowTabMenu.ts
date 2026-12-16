@@ -1,7 +1,7 @@
 /**
  * The menu of a tab of the window: the commands it offers run through the commands of the window.
  */
-import type { PluginHost } from '@numen/plugin-loader'
+import type { PluginHost } from '@numen/plugin-host'
 import { useWindowTabMenu, type TabLinkGroup, type WindowTabs } from '@/entities/tab'
 import { type CommandItemLists } from '@/features/plugin-commands'
 import { createNoteKindReader } from '@/features/plugin-host'

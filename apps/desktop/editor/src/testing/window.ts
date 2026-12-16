@@ -20,7 +20,7 @@ import { readWindowTasks, windowAnswers } from './mocks/window'
 import { mergeAnswers } from './mergeAnswers'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { WorkspaceLayout } from '@numen/workbench'
-import type { PluginHost } from '@numen/plugin-loader'
+import type { PluginHost } from '@numen/plugin-host'
 import { requests, forgetRequests } from './requests'
 import {
   vaultChanges,

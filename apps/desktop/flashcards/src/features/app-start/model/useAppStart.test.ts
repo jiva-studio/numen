@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { INTERFACE_WAIT_MS } from '@numen/plugin-loader'
+import { INTERFACE_WAIT_MS } from '@numen/plugin-host'
 import { createCoreHandlerTransport } from '@numen/core-client/testing'
 import { createPluginLister } from '@/entities/plugin'
 import { createWindowClients } from '@/shared/api/clients'

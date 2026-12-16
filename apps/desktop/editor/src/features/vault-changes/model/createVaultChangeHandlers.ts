@@ -1,5 +1,5 @@
 import { formatError } from '@/shared/api/errors'
-import type { VaultChangeEvent } from '@numen/plugin-loader'
+import type { VaultChangeEvent } from '@numen/plugin-host'
 import { runInBackground, win } from '@numen/ui'
 import type { Emitter } from '@/shared/api/emitter'
 import type { MessageWriter } from '@/shared/model/notices/messages'

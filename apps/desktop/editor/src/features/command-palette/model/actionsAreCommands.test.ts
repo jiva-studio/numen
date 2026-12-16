@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { PaletteGroup } from '@numen/workbench'
-import type { SlotCommand } from '@numen/plugin-loader'
+import type { SlotCommand } from '@numen/plugin-host'
 import { WORDS as windowWords } from '@/shared/ui/words'
 import { PALETTE_WORDS } from '../words'
 import { createAppCommands } from '@/testing/appCommands'

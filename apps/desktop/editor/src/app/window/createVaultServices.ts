@@ -2,7 +2,7 @@
  * The parts that read the vault: the note editors, the notes the commands reach, the window
  * streams, the vaults, and the renames and changes of the vault the streams report.
  */
-import type { VaultChangeEvent } from '@numen/plugin-loader'
+import type { VaultChangeEvent } from '@numen/plugin-host'
 import type { createTabNavigation, FileOpeners, WindowTabs } from '@/entities/tab'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { useCloudVaults, useVaults, watchCloudVaults } from '@/entities/vault'

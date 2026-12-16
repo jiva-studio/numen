@@ -14,7 +14,7 @@ import {
   type CommandTarget,
   type WhenReader,
   type WhenValues,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import type { Component } from 'vue'
 import { type Command } from '@/entities/command'
 import { findIcon } from '@/shared/model/command'

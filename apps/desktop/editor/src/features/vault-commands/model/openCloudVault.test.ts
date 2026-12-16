@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { SelectOptionOptions } from '@numen/plugin-loader'
+import type { SelectOptionOptions } from '@numen/plugin-host'
 import type { CloudVault, RemoteVaults } from '@/entities/vault'
 import { openCloudVault, type CloudOpenDeps } from './openCloudVault'
 

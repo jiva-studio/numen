@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
-import { createSlotRegistry, createWhenReader } from '@numen/plugin-loader'
+import { createSlotRegistry, createWhenReader } from '@numen/plugin-host'
 import type { CommandTarget } from '@/shared/model/command'
 import { createVaultFlags } from './createVaultFlags'
 import { createWindowFacts } from './createWindowFacts'

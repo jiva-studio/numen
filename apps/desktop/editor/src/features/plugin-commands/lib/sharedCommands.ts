@@ -7,7 +7,7 @@ import {
   SHARED_COMMANDS,
   type HandlerDeclaration,
   type PluginPaletteCommand,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import type { Command, CommandPrompt } from '@/entities/command'
 import type { CommandTarget } from '@/shared/model/command'
 

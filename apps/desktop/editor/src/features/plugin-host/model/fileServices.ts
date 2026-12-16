@@ -4,7 +4,7 @@
  * commands and entries with.
  */
 import { watch, type Component, type Ref } from 'vue'
-import type { VaultChangeEvent, VaultFiles, WorkspaceIcons } from '@numen/plugin-loader'
+import type { VaultChangeEvent, VaultFiles, WorkspaceIcons } from '@numen/plugin-host'
 import type { DownloadBytes, DownloadRegistry, Entry, FileApi, TextFileApi } from '@/entities/file'
 import { COMMAND, findIcon, type CommandTarget } from '@/shared/model/command'
 import type { NoteCreator } from '@/entities/note'

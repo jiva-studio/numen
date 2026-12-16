@@ -2,7 +2,7 @@
  * How the tabs of a window start: the tabs saved, or the tabs a window made for a detach shows, and
  * when a window made for a detach closes.
  */
-import type { PluginLoader } from '@numen/plugin-loader'
+import type { PluginLoader } from '@numen/plugin-host'
 import {
   openPlacedTabs,
   parseSavedTabs,

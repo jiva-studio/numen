@@ -3,7 +3,7 @@
  * and what the window owns: the buffers, the tasks, the commands and the vaults.
  */
 import type { Ref } from 'vue'
-import type { BackgroundTaskHost, CommandsHost } from '@numen/plugin-loader'
+import type { BackgroundTaskHost, CommandsHost } from '@numen/plugin-host'
 import type { NoticeQueue } from '@numen/workbench'
 import type { CloudVault } from '@/entities/vault'
 import { createWindowBackgroundTasks } from '@/features/background-tasks'

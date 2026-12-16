@@ -1,5 +1,5 @@
 import { shallowRef, watch, type Component } from 'vue'
-import type { CommandsHost } from '@numen/plugin-loader'
+import type { CommandsHost } from '@numen/plugin-host'
 import type { CommandTarget, VaultRef } from '@/shared/model/command'
 
 /**

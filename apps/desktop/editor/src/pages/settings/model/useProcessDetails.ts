@@ -1,5 +1,5 @@
 import { computed, shallowRef, watch } from 'vue'
-import type { ProcessHost } from '@numen/plugin-loader'
+import type { ProcessHost } from '@numen/plugin-host'
 
 /** Follows the details the process of the plugin reports while it runs; none while it is stopped. */
 export function useProcessDetails(getPluginId: () => string, getProcesses: () => ProcessHost) {

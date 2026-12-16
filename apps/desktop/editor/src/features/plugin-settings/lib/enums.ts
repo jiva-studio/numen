@@ -3,7 +3,7 @@
  * in force, their select choices with detail subtitles, and the active value.
  */
 import type { SelectChoice } from '@numen/ui'
-import { createWhenReader } from '@numen/plugin-loader'
+import { createWhenReader } from '@numen/plugin-host'
 import type { PluginInfo, PluginSettingInfo, PluginSettingOption } from '@/entities/settings'
 import type { JsonValue } from '@/shared/api/json'
 

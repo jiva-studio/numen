@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, shallowRef } from 'vue'
 import { WorkspaceLayout } from '@numen/workbench'
-import type { PluginHost, VaultsHost, WindowHost } from '@numen/plugin-loader'
+import type { PluginHost, VaultsHost, WindowHost } from '@numen/plugin-host'
 import {
   listCards,
   getWindowParts,
@@ -15,7 +15,7 @@ import {
   settle,
 } from '@/testing/window'
 import { COMMAND } from '@/shared/model/command'
-import type * as LoaderModule from '@numen/plugin-loader'
+import type * as LoaderModule from '@numen/plugin-host'
 
 /** What the desktop shell answers the window: the native edge, which the window reads once at start. */
 const frame = vi.hoisted(() => ({
@@ -25,7 +25,7 @@ const frame = vi.hoisted(() => ({
   closeWindow: vi.fn(async () => undefined),
 }))
 
-vi.mock('@numen/plugin-loader', async (importOriginal) => {
+vi.mock('@numen/plugin-host', async (importOriginal) => {
   const loader = await importOriginal<typeof LoaderModule>()
   return {
     ...loader,

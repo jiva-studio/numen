@@ -6,7 +6,7 @@
  * sees of it, and the binding between the two.
  */
 import { useTemplateRef } from 'vue'
-import { SlotViewHost } from '@numen/plugin-loader'
+import { SlotViewHost } from '@numen/plugin-host'
 import { LoadingIndicator, provideDialogHost } from '@numen/ui'
 import '@numen/ui/styles.css'
 import '@numen/workbench/styles.css'

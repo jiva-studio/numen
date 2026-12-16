@@ -26,7 +26,7 @@ Test: every desktop window draws it the same way and it needs no knowledge of wh
 
 Holds the service clients, the transport, the enum codes the windows word, the error sentences, the manifest reader, the catalog client, a `testing` entry with connection doubles, and the re-exported generated types the applications name. Private; never published.
 
-Imports `@numen/protocol` and `@connectrpc`. Imported by the windows and `@numen/plugin-loader`. No component library, no plugin and no composable outside an `api` segment imports it.
+Imports `@numen/protocol` and `@connectrpc`. Imported by the windows and `@numen/plugin-host`. No component library, no plugin and no composable outside an `api` segment imports it.
 
 Test: it calls the core, or words what the core returned. A function that does not touch the wire or the schema belongs elsewhere. A client takes its transport as a parameter with the shared transport as default, so a test passes its own.
 
@@ -42,7 +42,7 @@ Test: it is data that crosses the wire between Go and TypeScript. One service ho
 
 Holds `Result` with `asValue` and `asFailure`, the `ErrorCode` of a vault operation, `ReportedError` and the words of an error (`formatErrorMessage`, `formatErrorCodeMessage`).
 
-Imports nothing: not this repository, not Vue, not the transport. A connection fault is read by its shape, because each package holds its own copy of the transport. Imported by `@numen/core-client`, `@numen/plugin-sdk`, `@numen/plugin-loader` and the windows. A plugin takes `Result`, `asValue`, `asFailure`, `formatErrorMessage` and `ErrorCode` through the SDK, which exports them.
+Imports nothing: not this repository, not Vue, not the transport. A connection fault is read by its shape, because each package holds its own copy of the transport. Imported by `@numen/core-client`, `@numen/plugin-sdk`, `@numen/plugin-host` and the windows. A plugin takes `Result`, `asValue`, `asFailure`, `formatErrorMessage` and `ErrorCode` through the SDK, which exports them.
 
 Test: it is needed by more than one package, and it neither touches the wire nor the schema.
 
@@ -54,7 +54,7 @@ Imports `@numen/ui` and Vue. Imported by the windows. The window reads the catal
 
 Test: it is about listing, filtering or showing plugins, and it takes data by props and answers by events.
 
-## `@numen/plugin-loader` (`libs/plugin/loader`)
+## `@numen/plugin-host` (`libs/plugin/host`)
 
 Holds the loader of plugin frontends, the view, slot, drop and style registries, the keybinding and `when` readers, and the host side of the plugin contract (connections, text links, texts) over the core client. Each application supplies a `LoaderHost`.
 
@@ -66,7 +66,7 @@ Test: it makes a plugin frontend load, start, register what it contributes, or c
 
 Holds what a plugin frontend is built from: the plugin entry, `createApi` for the plugin's own backend, views, slots, commands, notices, tasks, texts, the `testing` entry, the host-modules entry and the Vite helpers.
 
-Imports `@numen/protocol` and `@numen/ui`; none of its exported declarations reaches a declaration of `libs/shared/protocol`. Imported by plugins and `@numen/plugin-loader`.
+Imports `@numen/protocol` and `@numen/ui`; none of its exported declarations reaches a declaration of `libs/shared/protocol`. Imported by plugins and `@numen/plugin-host`.
 
 Test: at least one plugin imports it, or it is the contract of a capability (agent provider, embedding). It holds no concrete agent, engine or runtime, and no application-side API. A call or field added here is added to `libs/plugin/sdk-go` in the same change.
 

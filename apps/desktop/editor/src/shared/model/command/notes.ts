@@ -1,7 +1,7 @@
 /**
  * The files the window has an editor open on, as the commands reach them.
  */
-import type { Selector } from '@numen/plugin-loader'
+import type { Selector } from '@numen/plugin-host'
 
 /** Where in the file a command that opens it moves to: a line of a note, or the selector of a reader. */
 export interface CommandPlace {

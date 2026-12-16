@@ -7,7 +7,7 @@
 import '@numen/ui/styles.css'
 import '@numen/workbench/styles.css'
 import { Palette } from '@numen/workbench'
-import { SlotViewHost } from '@numen/plugin-loader'
+import { SlotViewHost } from '@numen/plugin-host'
 import { LoadingIndicator, provideDialogHost } from '@numen/ui'
 import { useTemplateRef } from 'vue'
 import { APPEARANCE_WORDS } from '@/features/appearance'

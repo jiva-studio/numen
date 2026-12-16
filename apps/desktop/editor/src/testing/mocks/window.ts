@@ -2,7 +2,7 @@
  * What the core answers about the window itself: the vault it shows, its tasks, the focus
  * requests and the quit request. The answers go through the router transport.
  */
-import type { BackgroundTask, PluginHost } from '@numen/plugin-loader'
+import type { BackgroundTask, PluginHost } from '@numen/plugin-host'
 import type { CoreAnswers } from '@numen/core-client/testing'
 import { mockVaultList, focusRequests, createPendingStream } from '../answers'
 

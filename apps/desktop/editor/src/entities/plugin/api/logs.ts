@@ -2,7 +2,7 @@
  * Structured application logs, as the frontends of the plugins watch and write them.
  */
 import { createStreamReader, createLogClient } from '@numen/core-client'
-import type { LogHost } from '@numen/plugin-loader'
+import type { LogHost } from '@numen/plugin-host'
 import { runInBackground } from '@numen/ui'
 import type { WindowClients } from '@/shared/api/clients'
 

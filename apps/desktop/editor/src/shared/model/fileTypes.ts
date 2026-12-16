@@ -2,7 +2,7 @@
  * The files of the vault: which of them a file is, what a listing of one folder
  * reports, and what making one or moving one returns.
  */
-import type { JsonObject } from '@numen/plugin-loader'
+import type { JsonObject } from '@numen/plugin-host'
 import type { ErrorCode, Result } from '@numen/result'
 
 /**
