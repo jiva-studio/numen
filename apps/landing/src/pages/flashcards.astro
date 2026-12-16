@@ -11,6 +11,8 @@ import FaqBand from '../components/page/FaqBand.astro'
 import DownloadBand from '../components/page/DownloadBand.astro'
 import SiteFooter from '../components/page/SiteFooter.astro'
 import type { Feature } from '../components/page/features'
+import { getProduct } from '../components/page/products'
+import { buildSoftwareApplication } from '../components/page/structuredData'
 import cardsDueLight from '../assets/window-cards-due-light.webp'
 import cardsDueDark from '../assets/window-cards-due-dark.webp'
 import reviewLight from '../assets/window-review-light.webp'
@@ -23,6 +25,13 @@ import cardModelDark from '../assets/window-card-model-dark.webp'
 const title = 'Numen Flashcards — numen'
 const description =
   'Numen Flashcards: a desktop app for daily spaced repetition with FSRS scheduling, a daily time budget and a workload forecast. Cards are plain Markdown in your vault: no account, no telemetry.'
+
+const application = buildSoftwareApplication({
+  name: getProduct('flashcards').name,
+  description,
+  url: new URL(Astro.url.pathname, Astro.site).href,
+  applicationCategory: 'EducationalApplication',
+})
 
 const FACTS = [
   { icon: 'monitor', text: 'macOS, Windows, Linux' },
@@ -104,7 +113,7 @@ const FAQ = [
 ]
 ---
 
-<Page title={title} description={description}>
+<Page title={title} description={description} structuredData={[application]}>
   <SiteHeader product="flashcards" />
 
   <main>

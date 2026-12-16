@@ -29,7 +29,7 @@ test('selectPublishedPosts excludes drafts and sorts newest-first with id tie-br
 
 test('formatPostDate formats UTC dates without timezone drift', () => {
   assert.equal(formatPostDate(new Date('2026-12-09T00:00:00Z')), 'December 9, 2026')
-  assert.equal(getPostPath('/hello-world/'), '/blog/hello-world')
+  assert.equal(getPostPath('/hello-world/'), '/blog/hello-world/')
 })
 
 test('escapeXml escapes all XML special characters', () => {
@@ -42,7 +42,7 @@ test('buildRssXml emits valid RSS 2.0 channel for empty and populated post lists
   const emptyXml = buildRssXml([], site)
   assert.match(emptyXml, /^<\?xml version="1\.0" encoding="UTF-8"\?>/)
   assert.match(emptyXml, /<rss version="2\.0" xmlns:atom="http:\/\/www\.w3\.org\/2005\/Atom">/)
-  assert.match(emptyXml, /<link>https:\/\/numen\.md\/blog<\/link>/)
+  assert.match(emptyXml, /<link>https:\/\/numen\.md\/blog\/<\/link>/)
   assert.doesNotMatch(emptyXml, /<item>/)
 
   const xml = buildRssXml(
@@ -61,8 +61,8 @@ test('buildRssXml emits valid RSS 2.0 channel for empty and populated post lists
   )
 
   assert.match(xml, /<title>Sync &amp; Encryption &lt;v1&gt;<\/title>/)
-  assert.match(xml, /<link>https:\/\/numen\.md\/blog\/sync-design<\/link>/)
-  assert.match(xml, /<guid isPermaLink="true">https:\/\/numen\.md\/blog\/sync-design<\/guid>/)
+  assert.match(xml, /<link>https:\/\/numen\.md\/blog\/sync-design\/<\/link>/)
+  assert.match(xml, /<guid isPermaLink="true">https:\/\/numen\.md\/blog\/sync-design\/<\/guid>/)
   assert.match(xml, /<description>How &quot;local-first&quot; sync works\.<\/description>/)
   assert.match(xml, /<pubDate>Wed, 09 Dec 2026 00:00:00 GMT<\/pubDate>/)
   assert.match(xml, /<category>sync<\/category>/)

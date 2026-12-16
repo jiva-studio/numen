@@ -123,7 +123,7 @@ export function getSearchText(
 
 /** The path of a plugin's page. */
 export function getPluginPath(id: string): string {
-  return `/plugins/${id}`
+  return `/plugins/${id}/`
 }
 
 /** How many featured plugins the catalog shows as cards. */

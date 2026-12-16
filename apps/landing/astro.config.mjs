@@ -1,4 +1,5 @@
 import { resolve } from 'node:path'
+import sitemap from '@astrojs/sitemap'
 import { defineConfig, envField } from 'astro/config'
 import seller from './seller.json' with { type: 'json' }
 import { rehypePlugins } from './src/plugins/markdown.mjs'
@@ -6,12 +7,18 @@ import { remarkSeller } from './src/plugins/remark-seller.mjs'
 
 const root = resolve(import.meta.dirname, '../..')
 
+const UNLISTED_PAGES = new Set(['/sync/checkout/', '/sync/key/'])
+
 /**
  * Static output: the whole site is files, and the page has nothing to ask a
  * server at the moment it is read.
  *
  * `site` is where those files are published, and canonical URLs are built
- * from it.
+ * from it. Every page is a folder with an `index.html` and its address ends
+ * in a slash: links, canonical URLs and the sitemap use that one form.
+ *
+ * The sitemap lists every page except those of a single purchase, which are
+ * not indexed.
  *
  * Markdown is sanitized because the plugin catalog renders the READMEs and
  * release notes of plugins published outside this repository.
@@ -21,6 +28,9 @@ const root = resolve(import.meta.dirname, '../..')
  */
 export default defineConfig({
   site: 'https://numen.md',
+  trailingSlash: 'always',
+  build: { format: 'directory' },
+  integrations: [sitemap({ filter: (page) => !UNLISTED_PAGES.has(new URL(page).pathname) })],
   env: {
     schema: {
       PUBLIC_PADDLE_ENVIRONMENT: envField.enum({ context: 'client', access: 'public', values: ['sandbox', 'production'] }),
