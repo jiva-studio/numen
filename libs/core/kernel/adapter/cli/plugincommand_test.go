@@ -115,7 +115,7 @@ func TestPluginCommand_InvalidArgumentsPrintUsage(t *testing.T) {
 
 			_, err := runWithDeps(deps, args...)
 
-			if err == nil || !strings.HasPrefix(err.Error(), "usage: numen-cli "+args[0]+" <vault>") {
+			if err == nil || !strings.HasPrefix(err.Error(), "usage: numen "+args[0]+" <vault>") {
 				t.Errorf("the command answered %v", err)
 			}
 			if len(declared.calls) != 0 || len(*vaults) != 0 {
@@ -144,8 +144,8 @@ func TestTheHelpListsTheCommandsThePluginsDeclare(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, line := range []string{
-		"numen-cli sample.create <vault> --title <string> [--folder <string>] [--open]",
-		"numen-cli count-pages <vault> <file>",
+		"numen sample.create <vault> --title <string> [--folder <string>] [--open]",
+		"numen count-pages <vault> <file>",
 		"Count the pages",
 	} {
 		if !strings.Contains(out, line) {
@@ -205,7 +205,7 @@ func TestADomainCommandRunsInThePluginThatDeclaresIt(t *testing.T) {
 	}
 
 	help, err := runWithDeps(deps, "help")
-	if err != nil || !strings.Contains(help, "numen-cli transcript.create <vault> <file>\n      Transcribe a recording") {
+	if err != nil || !strings.Contains(help, "numen transcript.create <vault> <file>\n      Transcribe a recording") {
 		t.Fatalf("the help reads %q (%v)", help, err)
 	}
 	if _, err := runWithDeps(deps, "transcript.create", "notebook", "talks/lecture.wav"); err != nil {
@@ -251,7 +251,7 @@ func TestACommandOverNotesOfATypeIsTypedWithTheNote(t *testing.T) {
 	}
 
 	help, err := runWithDeps(deps, "help")
-	if err != nil || !strings.Contains(help, "numen-cli link.deleteVideo <vault> <file>\n") {
+	if err != nil || !strings.Contains(help, "numen link.deleteVideo <vault> <file>\n") {
 		t.Fatalf("the help reads %q (%v)", help, err)
 	}
 }
@@ -276,7 +276,7 @@ func TestVersionCommandRequiresFile(t *testing.T) {
 	}
 
 	help, err := runWithDeps(deps, "help")
-	if err != nil || !strings.Contains(help, "numen-cli proofreading.create <vault> <file>\n") {
+	if err != nil || !strings.Contains(help, "numen proofreading.create <vault> <file>\n") {
 		t.Fatalf("the help reads %q (%v)", help, err)
 	}
 	if _, err := runWithDeps(deps, "proofreading.create", "notebook", "talks/lecture.wav"); err != nil {

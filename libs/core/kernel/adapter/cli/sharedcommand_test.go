@@ -98,7 +98,7 @@ func TestTheHelpListsTheSharedCommandsAndTheirHandlers(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, line := range []string{
-		"numen-cli app:file.createText <vault> <file> [--plugin <id>]",
+		"numen app:file.createText <vault> <file> [--plugin <id>]",
 		"Extract text layer (org.example.layers)",
 		"Transcribe (org.example.ears)",
 	} {

@@ -1,4 +1,4 @@
-// Command numen-cli is the command line onto a vault.
+// Command numen is the command line onto a vault.
 //
 // This file is the entry point and nothing else. The command line is one
 // driving adapter; the window is another, and neither is the product.
@@ -42,7 +42,7 @@ func run() (code int) {
 	// A run whose plugins did not stop reports it, and fails if nothing else did.
 	defer func() {
 		if err := container.StopPlugins(services.Execution.Watch, context.Background()); err != nil {
-			fmt.Fprintln(os.Stderr, "numen-cli: stop plugins:", err)
+			fmt.Fprintln(os.Stderr, "numen: stop plugins:", err)
 			if code == 0 {
 				code = 1
 			}
@@ -52,7 +52,7 @@ func run() (code int) {
 	ctx := context.Background()
 	applied, err := cfg.OpenApplySettings(services.Execution, services.Preferences, services.Resources).Execute(ctx)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "numen-cli:", err)
+		fmt.Fprintln(os.Stderr, "numen:", err)
 		return 1
 	}
 	cfg = cfg.WithAppliedSettings(services.Execution, services.Preferences, services.Resources, applied)

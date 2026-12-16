@@ -59,7 +59,7 @@ func TestSearchNeedsAVaultAndAQuery(t *testing.T) {
 	t.Parallel()
 	for _, args := range [][]string{{"search"}, {"search", "shelf"}} {
 		_, err := runWithDeps(stubSession{Vaults: createVaultList(getNotebook())}, args...)
-		if err == nil || !strings.Contains(err.Error(), "usage: numen-cli search <vault> <query>") {
+		if err == nil || !strings.Contains(err.Error(), "usage: numen search <vault> <query>") {
 			t.Errorf("%v answered %v", args, err)
 		}
 	}

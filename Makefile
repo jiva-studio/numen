@@ -26,6 +26,7 @@ SHARED_GO_MODULES := $(patsubst %/go.mod,%,$(wildcard libs/shared/*/go.mod))
 
 DESKTOP  := apps/desktop
 MOBILE   := apps/mobile/notes
+CLI      := apps/cli
 DOCS     := apps/docs
 LANDING  := apps/landing
 
@@ -185,7 +186,7 @@ plugins_package: plugins_build ## package every plugin into a zip archive under 
 	node $(PLUGIN_VERSIONS)/stamp.mjs --plugins "$$stage"; \
 	for dir in $(PLUGIN_DIRS); do \
 		name=$$(basename "$$dir"); \
-		(cd $(DESKTOP) && go run ./cmd/numen-plugin package "$$stage/$$name"); \
+		(cd $(CLI) && go run ./cmd/numen plugin package "$$stage/$$name"); \
 		mkdir -p "$$dir/dist"; mv "$$stage/$$name"/dist/*.zip "$$dir/dist/"; \
 	done
 
@@ -511,7 +512,7 @@ lib_shared_go_lint: ## run linters for libs/shared
 # ------------------------------ Plugins Tooling -------------------------------
 .PHONY: create_plugin
 create_plugin: ## scaffold a new plugin (usage: make create_plugin name=<id> [template=<reader|compute|agent>] [type=<native|frontend>])
-	cd $(DESKTOP) && go run ./cmd/numen-plugin create $(name) --template=$(template) --type=$(type)
+	cd $(CLI) && go run ./cmd/numen plugin create $(name) --template=$(template) --type=$(type)
 
 # -------------------------------- App: Desktop --------------------------------
 BUILD_TAGS ?=

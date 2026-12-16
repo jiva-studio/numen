@@ -15,14 +15,10 @@ import (
 
 	"github.com/jiva-studio/numen/apps/desktop/notes/app"
 	"github.com/jiva-studio/numen/apps/desktop/shell/console"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/plugincli"
 )
 
 func main() {
 	console.AttachParent()
-	if len(os.Args) > 1 && os.Args[1] == "plugin" {
-		os.Exit(plugincli.Run(os.Args[2:], os.Stdout, os.Stderr))
-	}
 
 	opts := app.NewOptions()
 	flag.StringVar(&opts.IndexPath, "index", "", "path to the index database")

@@ -94,8 +94,8 @@ jobs:
         if: steps.shard.outputs.dirs != ''
         run: |
           set -euo pipefail
-          (cd apps/desktop && go build -o "$RUNNER_TEMP/numen-plugin" ./cmd/numen-plugin)
-          for dir in $PLUGIN_DIRS; do "$RUNNER_TEMP/numen-plugin" validate "$dir"; done
+          (cd apps/cli && go build -o "$RUNNER_TEMP/numen" ./cmd/numen)
+          for dir in $PLUGIN_DIRS; do "$RUNNER_TEMP/numen" plugin validate "$dir"; done
 
       - if: ${{ !cancelled() && steps.shard.outputs.dirs != '' }}
         uses: ./.github/actions/save-go-cache

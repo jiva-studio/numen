@@ -31,7 +31,7 @@ type declaredCommand struct {
 func (c declaredCommand) Name() string { return c.entry.Command.ID }
 
 func (c declaredCommand) Synopsis() string {
-	return fmt.Sprintf("  numen-cli %s\n      %s", getPluginCommandSynopsis(c.getPlugins().List, c.entry.Command), c.entry.Command.Title)
+	return fmt.Sprintf("  numen %s\n      %s", getPluginCommandSynopsis(c.getPlugins().List, c.entry.Command), c.entry.Command.Title)
 }
 
 func getPluginCommandSynopsis(list plugincommand.List, command manifest.Command) string {
@@ -56,7 +56,7 @@ func (c declaredCommand) Run(ctx context.Context, term terminal, args []string) 
 	declared := c.entry.Command
 	commands := c.getPlugins()
 	list := commands.List
-	usage := errors.New("usage: numen-cli " + getPluginCommandSynopsis(list, declared))
+	usage := errors.New("usage: numen " + getPluginCommandSynopsis(list, declared))
 	fs, arguments := newArgumentFlags(declared)
 	positional, err := parseInterspersedFlags(fs, args)
 	if err != nil {

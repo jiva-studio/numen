@@ -53,7 +53,7 @@ shown for more than one tab at once, usually after a sync client has changed fil
 
 Three of these are found whenever the vault is read, and dangling links only when they are asked
 for by name. Ask the [agent](/agent/) — _what could this vault not make sense of?_ — and it shows
-you the list; [`numen-cli problems`](/cli/) prints the same thing.
+you the list; [`numen problems`](/cli/) prints the same thing.
 
 Each is reported on the note you would open to fix it:
 

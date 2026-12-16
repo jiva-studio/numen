@@ -35,9 +35,11 @@ libs/core/kernel/                       the hexagon
 
 libs/core/platform/              what this machine supplies to the core of a desktop process: data paths, the key store, the plugin host; the windows and the command line start from it
 
+apps/cli/                        the command line: cmd/numen/ parses the locations and calls container
+
 apps/desktop/                    thin shells
-├── cmd/<binary>/                main: flags, then app.Run
-├── app/                         the window application: options, toolkit, menus, quit, wiring of the toolkit to the container
+├── <window>/cmd/<binary>/       main: flags, then app.Run (notes and cards)
+├── notes/app/                   the window application: options, toolkit, menus, quit, wiring of the toolkit to the container
 └── shell/                       pieces only this application uses (shutdown, version)
 ```
 
@@ -50,7 +52,7 @@ apps/desktop/                    thin shells
 - A driven adapter imports `port`, `libs/shared/note` and its technology; it imports no other adapter.
 - A driving adapter imports `usecase`, `libs/shared/note` and the generated protocol; it imports nothing under `port/`.
 - `container` imports everything and returns no adapter type.
-- `apps/desktop` imports `container`, the toolkit and the types `container` hands out.
+- `apps/desktop` and `apps/cli` import `container`, the toolkit and the types `container` hands out.
 
 ## Where a type is declared
 

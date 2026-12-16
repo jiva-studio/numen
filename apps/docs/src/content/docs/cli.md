@@ -1,18 +1,18 @@
 ---
-title: numen-cli
+title: numen
 description: The same vault and the same index, used from a terminal and from a script.
 ---
 
-`numen-cli` is a second way to use a vault: no window, one command at a time, intended for scripts and for jobs that run unattended. It reads the same settings, writes the same index and follows the same rules as the window — a vault scanned here is a vault the window opens already searchable.
+`numen` is a second way to use a vault: no window, one command at a time, intended for scripts and for jobs that run unattended. It reads the same settings, writes the same index and follows the same rules as the window — a vault scanned here is a vault the window opens already searchable.
 
 It comes with the source rather than with the installers.
 
 You can refer to a vault by its name, its path or its identity:
 
 ```sh
-numen-cli scan Research
-numen-cli scan ~/notes/research
-numen-cli search Research "entropy"
+numen scan Research
+numen scan ~/notes/research
+numen search Research "entropy"
 ```
 
 ## What it takes
@@ -20,18 +20,18 @@ numen-cli search Research "entropy"
 <!-- BEGIN AUTOGEN -->
 | | |
 | --- | --- |
-| `numen-cli vault add <path> [--name <name>]` | add a folder to the vault list |
-| `numen-cli vault list` | show the vaults this installation knows |
-| `numen-cli vault rename <vault> <new name>` | change the name of a vault |
-| `numen-cli vault remove <vault>` | take a vault off the list, leaving its folder |
-| `numen-cli vault erase <vault> [--yes]` | remove it and move its folder to the trash |
-| `numen-cli vault open <vault>` | set the vault the next window opens |
-| `numen-cli scan <vault> [--rebuild-index]` | update the index of a vault --rebuild-index reads every file again and deletes the vectors of every model except the one in use |
-| `numen-cli search <vault> <query>` | full-text search within one vault |
-| `numen-cli query [--limit N] <vault> <query>` | run a search query within one vault |
-| `numen-cli operation-results clear` | remove the stored results of connection operations |
-| `numen-cli links <vault> <note>` | what a note points at, and what points at it |
-| `numen-cli problems <vault> [<check>...]` | list notes with broken links, invalid frontmatter or ambiguous links |
+| `numen vault add <path> [--name <name>]` | add a folder to the vault list |
+| `numen vault list` | show the vaults this installation knows |
+| `numen vault rename <vault> <new name>` | change the name of a vault |
+| `numen vault remove <vault>` | take a vault off the list, leaving its folder |
+| `numen vault erase <vault> [--yes]` | remove it and move its folder to the trash |
+| `numen vault open <vault>` | set the vault the next window opens |
+| `numen scan <vault> [--rebuild-index]` | update the index of a vault --rebuild-index reads every file again and deletes the vectors of every model except the one in use |
+| `numen search <vault> <query>` | full-text search within one vault |
+| `numen query [--limit N] <vault> <query>` | run a search query within one vault |
+| `numen operation-results clear` | remove the stored results of connection operations |
+| `numen links <vault> <note>` | what a note points at, and what points at it |
+| `numen problems <vault> [<check>...]` | list notes with broken links, invalid frontmatter or ambiguous links |
 
 ### Over every command
 
@@ -67,18 +67,18 @@ numen-cli search Research "entropy"
 
 ## Commands of the plugins
 
-Every other command comes from an enabled plugin, which declares it; `numen-cli help` lists them under "commands of the plugins", each with the arguments it takes. A command over a file takes the file after the vault, and an argument is a flag. The plugins run without a window, and a command waits until its plugin is done:
+Every other command comes from an enabled plugin, which declares it; `numen help` lists them under "commands of the plugins", each with the arguments it takes. A command over a file takes the file after the vault, and an argument is a flag. The plugins run without a window, and a command waits until its plugin is done:
 
 | | |
 | --- | --- |
-| `numen-cli proofreading.create <vault> <file>` | correct the live text of a file with the model named in [the settings](/reader/#correcting-what-ocr-read) (`tools-proofreading`) |
+| `numen proofreading.create <vault> <file>` | correct the live text of a file with the model named in [the settings](/reader/#correcting-what-ocr-read) (`tools-proofreading`) |
 
-Some commands belong to the application and are run by the plugin that handles them; `numen-cli help` lists them under "shared commands", each with the plugins that handle it. Where one plugin handles the file, it runs; where several do, `--plugin <id>` picks one:
+Some commands belong to the application and are run by the plugin that handles them; `numen help` lists them under "shared commands", each with the plugins that handle it. Where one plugin handles the file, it runs; where several do, `--plugin <id>` picks one:
 
 | | |
 | --- | --- |
-| `numen-cli app:file.createText <vault> <file>` | create the text of a file: the text layer of a PDF (`md.numen.readers.pdf`), the text of an EPUB (`md.numen.readers.epub`), the text of a scan, recognized page by page (`md.numen.engines.ocr`), the transcript of a recording (`md.numen.engines.transcription`) |
-| `numen-cli app:file.createText <vault> <file> --plugin md.numen.engines.ocr` | recognize the text of a PDF that also has a text layer |
+| `numen app:file.createText <vault> <file>` | create the text of a file: the text layer of a PDF (`md.numen.readers.pdf`), the text of an EPUB (`md.numen.readers.epub`), the text of a scan, recognized page by page (`md.numen.engines.ocr`), the transcript of a recording (`md.numen.engines.transcription`) |
+| `numen app:file.createText <vault> <file> --plugin md.numen.engines.ocr` | recognize the text of a PDF that also has a text layer |
 
 What a command creates is a text version of the file. The next `scan` reads it into the index, as the window does, and `search` finds it. A disabled plugin has no commands.
 

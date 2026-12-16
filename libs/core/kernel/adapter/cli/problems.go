@@ -14,12 +14,12 @@ type problemsCommand struct {
 func (problemsCommand) Name() string { return "problems" }
 
 func (problemsCommand) Synopsis() string {
-	return "  numen-cli problems <vault> [<check>...]      list notes with broken links, invalid frontmatter or ambiguous links"
+	return "  numen problems <vault> [<check>...]      list notes with broken links, invalid frontmatter or ambiguous links"
 }
 
 func (c problemsCommand) Run(ctx context.Context, term terminal, args []string) error {
 	if len(args) < 1 {
-		return errors.New("usage: numen-cli problems <vault> [<check>...]")
+		return errors.New("usage: numen problems <vault> [<check>...]")
 	}
 	indexed, err := c.session.OpenIndexed(ctx, IndexOptions{})
 	if err != nil {

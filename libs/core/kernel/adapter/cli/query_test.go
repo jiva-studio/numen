@@ -131,7 +131,7 @@ func TestQueryPrintsAtMostTheLimitAndRefusesALimitThatIsNotACount(t *testing.T) 
 		t.Errorf("printed %q, want one result", out)
 	}
 	_, _, err = runWithStderr(t, newQueryDeps(t), "query", "--limit", "x", "shelf", `words("tide")`)
-	if err == nil || !strings.Contains(err.Error(), "usage: numen-cli query") {
+	if err == nil || !strings.Contains(err.Error(), "usage: numen query") {
 		t.Errorf("--limit x returned %v, want the usage", err)
 	}
 }
@@ -141,7 +141,7 @@ func TestHelpListsTheQueryCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "numen-cli query [--limit N] <vault> <query>  run a search query within one vault") {
+	if !strings.Contains(out, "numen query [--limit N] <vault> <query>  run a search query within one vault") {
 		t.Errorf("help is %q", out)
 	}
 }

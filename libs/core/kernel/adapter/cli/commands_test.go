@@ -117,7 +117,7 @@ func TestLinksWithoutAVaultAndANoteReturnsHowToAsk(t *testing.T) {
 	t.Parallel()
 	for _, args := range [][]string{{"links"}, {"links", "notebook"}, {"links", "notebook", "a.md", "b.md"}} {
 		_, err := runWithDeps(createLinkDeps(nil, nil), args...)
-		if err == nil || !strings.Contains(err.Error(), "usage: numen-cli links <vault> <note>") {
+		if err == nil || !strings.Contains(err.Error(), "usage: numen links <vault> <note>") {
 			t.Errorf("%v answered %v", args, err)
 		}
 	}
@@ -276,7 +276,7 @@ func TestProblemsNamesTheChecksItRuns(t *testing.T) {
 func TestProblemsNeedsAVault(t *testing.T) {
 	t.Parallel()
 	_, err := runWithDeps(problemsDeps(fixedProblemQueries{}), "problems")
-	if err == nil || !strings.Contains(err.Error(), "usage: numen-cli problems <vault>") {
+	if err == nil || !strings.Contains(err.Error(), "usage: numen problems <vault>") {
 		t.Errorf("problems with no vault answered %v", err)
 	}
 }
@@ -356,7 +356,7 @@ func TestAVaultTheListCannotReadKeepsTheReason(t *testing.T) {
 	if !errors.Is(err, errRefused) {
 		t.Errorf("the list's reason was lost: %v", err)
 	}
-	if err == nil || !strings.Contains(err.Error(), "numen-cli vault add notebook") {
+	if err == nil || !strings.Contains(err.Error(), "numen vault add notebook") {
 		t.Errorf("the answer does not say what to do: %v", err)
 	}
 }
@@ -652,7 +652,7 @@ func TestScanNeedsExactlyOneVault(t *testing.T) {
 	target := createNoteVault(t)
 	for _, args := range [][]string{{"scan"}, {"scan", target.Name, "other"}, {"scan", "--rebuild-index"}} {
 		_, err := runWithDeps((&scanFixture{}).deps(t, target), args...)
-		if err == nil || !strings.Contains(err.Error(), "usage: numen-cli scan <vault> [--rebuild-index]") {
+		if err == nil || !strings.Contains(err.Error(), "usage: numen scan <vault> [--rebuild-index]") {
 			t.Errorf("%v answered %v", args, err)
 		}
 	}
@@ -710,7 +710,7 @@ func TestAFailedBackgroundTaskIsAWarningAndKeepsTheExitCode(t *testing.T) {
 	if !strings.Contains(out, "usage:") {
 		t.Errorf("the command did not answer:\n%s", out)
 	}
-	if want := "numen-cli: warning: Thumbnails: Make thumbnails: no space left\n"; stderr != want {
+	if want := "numen: warning: Thumbnails: Make thumbnails: no space left\n"; stderr != want {
 		t.Errorf("the warning was %q, want %q", stderr, want)
 	}
 }

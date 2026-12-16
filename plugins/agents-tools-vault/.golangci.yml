@@ -237,6 +237,7 @@ linters:
             - "**/internal/adapterlib/wire/**"
             - "**/internal/adapterlib/connectioncall/**"
             - "**/apps/desktop/**"
+            - "**/apps/cli/**"
             - "!$test"
           deny:
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/port"

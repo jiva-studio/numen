@@ -175,7 +175,7 @@ jobs:
           GOLANGCI_LINT_CACHE: ${{ env.GOLANGCI_LINT_CACHE }}/desktop
         run: |
           set -euo pipefail
-          unformatted=$(gofmt -l ./cmd ./notes ./cards ./shell ./build/pgonorm ./build/tools)
+          unformatted=$(gofmt -l ./notes ./cards ./shell ./build/pgonorm ./build/tools)
           if [ -n "$unformatted" ]; then echo "not gofmt-ed:"; echo "$unformatted"; exit 1; fi
           for module in . build/pgonorm build/tools; do
             echo "::group::apps/desktop/$module"
@@ -208,6 +208,31 @@ jobs:
           GOCACHE: ${{ env.GO_BUILD_CACHE }}/desktop
         with:
           working-directory: apps/desktop
+
+      - name: Lint the command line
+        if: ${{ !cancelled() && inputs.desktop }}
+        working-directory: apps/cli
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/desktop
+          GOLANGCI_LINT_CACHE: ${{ env.GOLANGCI_LINT_CACHE }}/desktop
+        run: |
+          set -euo pipefail
+          unformatted=$(gofmt -l ./cmd)
+          if [ -n "$unformatted" ]; then echo "not gofmt-ed:"; echo "$unformatted"; exit 1; fi
+          for goos in linux windows; do
+            GOOS=$goos go vet ./...
+            GOOS=$goos golangci-lint run --timeout 15m ./...
+            GOOS=$goos golangci-lint run --timeout 15m -c "$GITHUB_WORKSPACE/.golangci-structure.yml" ./...
+            GOOS=$goos go vet -tags numen_debug ./...
+            GOOS=$goos golangci-lint run --timeout 15m --build-tags numen_debug ./...
+          done
+
+      - if: ${{ !cancelled() && inputs.desktop }}
+        uses: ./.github/actions/govulncheck
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/desktop
+        with:
+          working-directory: apps/cli
 
       - name: Lint the mobile app
         if: ${{ !cancelled() && inputs.mobile }}
@@ -478,7 +503,7 @@ jobs:
         run: |
           set -euo pipefail
           go test -race ./...
-          go test -race -tags numen_debug ./shell/debugserve ./notes/app ./cmd/numen-cli ./cards/cmd/numen-cards
+          go test -race -tags numen_debug ./shell/debugserve ./notes/app ./cards/cmd/numen-cards
           go build -race -o /dev/null ./notes/cmd/numen-notes
 
       # The command line binary is built for machines it is not built on.
@@ -488,8 +513,9 @@ jobs:
           GOCACHE: ${{ env.GO_BUILD_CACHE }}/desktop
         run: |
           set -euo pipefail
+          (cd apps/cli && go test -race ./... && go test -race -tags numen_debug ./...)
           for target in darwin/arm64 windows/amd64 linux/arm64; do
-            (cd apps/desktop && GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go build -o /dev/null ./cmd/numen-cli)
+            (cd apps/cli && GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go build -o /dev/null ./cmd/numen)
           done
           (cd apps/desktop/build/pgonorm && go build -o /dev/null .)
           tests/e2e/cli/plugin-commands.sh
