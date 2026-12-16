@@ -89,7 +89,7 @@ describe('readShippedPlugins', () => {
   it('refuses a plugin that does not run on the phone', () => {
     const { root } = createRoot({ targets: ['desktop.notes'] })
 
-    expect(() => readShippedPlugins(root, [ORCHARD.folder])).toThrow(/mobile\.app/)
+    expect(() => readShippedPlugins(root, [ORCHARD.folder])).toThrow(/mobile\.notes/)
   })
 
   it('refuses a plugin whose frontend is not built', () => {
@@ -131,7 +131,7 @@ describe('createShipPluginsPlugin', () => {
   it('fails the build of a page that would carry a plugin that does not run on the phone', async () => {
     const { root, page } = createRoot({ targets: ['desktop.notes'] })
 
-    await expect(buildPage(root, page)).rejects.toThrow(/mobile\.app/)
+    await expect(buildPage(root, page)).rejects.toThrow(/mobile\.notes/)
   })
 })
 
