@@ -8,7 +8,7 @@ import { createMockManifest } from '@numen/core-client/testing'
 import { APP_COMMAND_OWNER } from '../commandId'
 import { disposePluginEntry } from './registry'
 import { STUB_COMPONENT } from '../testing/stubComponent'
-import type { AnyTabKind } from '../tab-kinds/tabKinds'
+import type { AnyTabKind } from '../tab-kinds'
 import { createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
 
 const createDeps = (more: Partial<TestHostDeps> = {}): TestHostDeps => ({
@@ -670,9 +670,9 @@ describe('the tab kind of a reader', () => {
     host.lifecycle
       .createContext('sample.plugin', declaring('sample.plugin'))
       .plugin.register.addReader({ id: 'pdf', component: STUB_COMPONENT })
-    const accepts = kinds.find((one) => one.kind === 'reader:pdf')?.address?.accepts
+    const canShow = kinds.find((one) => one.kind === 'reader:pdf')?.address?.canShow
 
-    expect(accepts?.('Library/Field Guide.pdf')).toBe(true)
-    expect(accepts?.('Notes/Harbor.md')).toBe(false)
+    expect(canShow?.('Library/Field Guide.pdf')).toBe(true)
+    expect(canShow?.('Notes/Harbor.md')).toBe(false)
   })
 })

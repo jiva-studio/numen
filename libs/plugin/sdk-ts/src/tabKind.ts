@@ -55,7 +55,7 @@ export interface TabKindInput<State extends object = object> {
   onKeyPress?(this: void, state: State, event: KeyboardEvent): boolean
   // Whether a tab of the kind can show the vault path. A kind that declares it can be linked, and its
   // tabs follow the paths it accepts.
-  accepts?(this: void, path: string): boolean
+  canShow?(this: void, path: string): boolean
   // The tab moves to a vault path it accepts. A kind that declares none has its tab opened again on the path.
   navigate?(this: void, state: State, path: string, title: string): void | Promise<void>
 }

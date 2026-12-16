@@ -22,7 +22,7 @@ const files: AnyTabKind = {
   pane: {},
   getTitle: () => 'Files',
   address: {
-    accepts: () => true,
+    canShow: () => true,
     navigate: (state: { revealed: string }, path: string) => {
       state.revealed = path
     },
@@ -35,7 +35,7 @@ const note: AnyTabKind = {
   pane: {},
   getTitle: (state: { path: string }) => state.path,
   address: {
-    accepts: isNote,
+    canShow: isNote,
     getIdentity: (path: string) => path,
     navigate: (state: { path: string }, path: string) => {
       state.path = path
@@ -58,7 +58,7 @@ const createReader = () => {
       },
     },
     address: {
-      accepts: isPdf,
+      canShow: isPdf,
       getIdentity: (path: string) => path,
       getOpenTab: (state: { path: string }) => ({ path: state.path }),
     },
@@ -66,7 +66,6 @@ const createReader = () => {
   return { reader, closed }
 }
 
-/** One window with the three kinds, its links, and the syncs it sends to the core. */
 const createWindow = () => {
   const { reader, closed } = createReader()
   const windowTabs = createTestTabs()
@@ -76,13 +75,16 @@ const createWindow = () => {
     get groups() {
       return groups.value
     },
-    getGroupOf: (tab: string) => [...groups.value.values()].find((one) => one.tabs.includes(tab)) ?? null,
+    getGroupOf: (tab: string) =>
+      [...groups.value.values()].find((one) => one.tabs.includes(tab)) ?? null,
     tabs: [],
   }
   const sendSync = vi.fn((_sync: unknown) => Promise.resolve())
   const tabSync = createTabSync({ windowTabs, tabLinks, sendSync, onError: vi.fn() })
   const link = (...tabs: string[]) => {
-    groups.value = new Map([['group-1', { id: 'group-1', colorIndex: 0, tabs, path: '', title: '' }]])
+    groups.value = new Map([
+      ['group-1', { id: 'group-1', colorIndex: 0, tabs, path: '', title: '' }],
+    ])
   }
   const getShownPath = (id: string): string => {
     const tab = windowTabs.tabs.getTab(id)
@@ -98,7 +100,9 @@ describe('a reader linked to the files tab', () => {
     const book = await window.windowTabs.tabs.openTabOfKind('reader:pdf', 'Library/Tide Tables.pdf')
     window.link(tree, book)
 
-    expect(window.tabSync.syncPathFromTab(tree, 'Library/Field Guide.pdf', 'Field Guide')).toBe(true)
+    expect(window.tabSync.syncPathFromTab(tree, 'Library/Field Guide.pdf', 'Field Guide')).toBe(
+      true,
+    )
     expect(window.getShownPath(book)).toBe('Library/Field Guide.pdf')
 
     expect(window.tabSync.syncPathFromTab(tree, 'Notes/Harbor.md', 'Harbor')).toBe(false)
@@ -118,9 +122,9 @@ describe('a reader linked to the files tab', () => {
 
     expect(window.windowTabs.tabs.getTab(book)?.kind.kind).toBe('reader:pdf')
     expect(window.getShownPath(book)).toBe('Library/Field Guide.pdf')
-    expect(getPanes(window.windowTabs.panes.layout.value.root).map((pane) => pane.tabs)).toStrictEqual(
-      layout,
-    )
+    expect(
+      getPanes(window.windowTabs.panes.layout.value.root).map((pane) => pane.tabs),
+    ).toStrictEqual(layout)
     expect(window.tabLinks.getGroupOf(book)?.tabs).toStrictEqual([tree, book])
     expect(window.closed).toStrictEqual(['Library/Tide Tables.pdf'])
   })

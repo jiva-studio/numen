@@ -178,36 +178,36 @@ describe('createReaderTabKind', () => {
       { id: 'reader-pdf', component: STUB_COMPONENT, title: 'PDF Reader' },
       ['.pdf', 'djvu'],
     )
-    const accepts = readerKind.address?.accepts
+    const canShow = readerKind.address?.canShow
 
-    expect(accepts?.('Library/Field Guide.pdf')).toBe(true)
-    expect(accepts?.('Library/Atlas.DJVU')).toBe(true)
-    expect(accepts?.('Notes/Field Guide.md')).toBe(false)
-    expect(accepts?.('Library/pdf')).toBe(false)
-    expect(accepts?.('Library/.pdf')).toBe(false)
+    expect(canShow?.('Library/Field Guide.pdf')).toBe(true)
+    expect(canShow?.('Library/Atlas.DJVU')).toBe(true)
+    expect(canShow?.('Notes/Field Guide.md')).toBe(false)
+    expect(canShow?.('Library/pdf')).toBe(false)
+    expect(canShow?.('Library/.pdf')).toBe(false)
   })
 })
 
 describe('the note tab kind', () => {
   it('accepts note paths and no other file', () => {
-    const accepts = createFlatCustomTabKind('md.numen.notes', {
+    const canShow = createFlatCustomTabKind('md.numen.notes', {
       kind: 'note',
       component: STUB_COMPONENT,
-    }).address?.accepts
+    }).address?.canShow
 
-    expect(accepts?.('Notes/Harbor.md')).toBe(true)
-    expect(accepts?.('Library/Field Guide.pdf')).toBe(false)
+    expect(canShow?.('Notes/Harbor.md')).toBe(true)
+    expect(canShow?.('Library/Field Guide.pdf')).toBe(false)
   })
 
   it('takes what the registration declares it accepts', () => {
-    const accepts = createFlatCustomTabKind('md.example.outline', {
+    const canShow = createFlatCustomTabKind('md.example.outline', {
       kind: 'outline',
       component: STUB_COMPONENT,
-      accepts: (path) => path.endsWith('.opml'),
-    }).address?.accepts
+      canShow: (path) => path.endsWith('.opml'),
+    }).address?.canShow
 
-    expect(accepts?.('Plans/Harbor.opml')).toBe(true)
-    expect(accepts?.('Notes/Harbor.md')).toBe(false)
+    expect(canShow?.('Plans/Harbor.opml')).toBe(true)
+    expect(canShow?.('Notes/Harbor.md')).toBe(false)
   })
 })
 

@@ -199,10 +199,10 @@ describe('getWindowReport', () => {
   it('returns the tabs whose kind accepts paths, with kind and title', () => {
     const kinds: Record<
       string,
-      { kind: string; address?: { accepts?: () => boolean; navigate?: () => void } }
+      { kind: string; address?: { canShow?: () => boolean; navigate?: () => void } }
     > = {
-      'plex:1': { kind: 'plex', address: { accepts: () => true, navigate: () => undefined } },
-      'reader:pdf:1': { kind: 'reader:pdf', address: { accepts: () => true } },
+      'plex:1': { kind: 'plex', address: { canShow: () => true, navigate: () => undefined } },
+      'reader:pdf:1': { kind: 'reader:pdf', address: { canShow: () => true } },
       'agent:1': { kind: 'agent', address: { navigate: () => undefined } },
     }
     const windowTabs = {
@@ -409,8 +409,8 @@ describe('stream events for this window', () => {
 
 describe('getWindowReport', () => {
   it('returns the active tab title and kind and the tab count', () => {
-    const kinds: Record<string, { kind: string; address?: { accepts: () => boolean } }> = {
-      'plex:1': { kind: 'plex', address: { accepts: () => true } },
+    const kinds: Record<string, { kind: string; address?: { canShow: () => boolean } }> = {
+      'plex:1': { kind: 'plex', address: { canShow: () => true } },
       'agent:1': { kind: 'agent' },
     }
     const windowTabs = {

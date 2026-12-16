@@ -18,7 +18,6 @@ interface ShownPath {
   readonly title: string
 }
 
-/** The path and the title each linked tab of this window shows, by tab. */
 function readLinkedTabPaths(deps: LinkedTabPathsDeps): ReadonlyMap<TabId, ShownPath> {
   const shown = new Map<TabId, ShownPath>()
   for (const group of deps.tabLinks.groups.values()) {

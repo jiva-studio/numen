@@ -13,7 +13,6 @@ export interface TabSyncDeps {
   tabLinks: {
     getGroupOf(this: void, tabId: TabId): TabLinkGroup | null
     readonly groups: ReadonlyMap<string, TabLinkGroup>
-    /** The linkable tabs of all windows. */
     readonly tabs: readonly LinkableTab[]
   }
   sendSync: (sync: { sourceTabId: string; path: string; title: string }) => Promise<void>
@@ -63,14 +62,14 @@ function createTabMover({ windowTabs, onError }: Pick<TabSyncDeps, 'windowTabs' 
   }
 
   /**
-   * Moves one tab of this window to a path its kind accepts: navigates it, or opens it again on
+   * Moves one tab of this window to a path its kind can show: navigates it, or opens it again on
    * the path where its kind does not navigate. Forgets the move when it fails. The echo is
    * expected until the navigate settles.
    */
   const moveTab = (tabId: TabId, path: string, title: string) => {
     const target = windowTabs.tabs.getTab(tabId)
     const address = target?.kind.address
-    if (!target || !address?.accepts?.(path)) return
+    if (!target || !address?.canShow?.(path)) return
     echoPaths.set(tabId, path)
     shownPaths.set(tabId, path)
     try {
@@ -113,7 +112,7 @@ export function createTabSync({ windowTabs, tabLinks, sendSync, onError }: TabSy
     return reported ? windowTabs.kinds.findKind((kind) => kind.kind === reported) : undefined
   }
   const isAccepting = (tabId: TabId, path: string): boolean =>
-    findKindOf(tabId)?.address?.accepts?.(path) === true
+    findKindOf(tabId)?.address?.canShow?.(path) === true
   let isSyncing = false
   /**
    * Path each moved tab reported that differs from its target path. Each one is

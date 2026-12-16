@@ -85,7 +85,7 @@ export interface TabKindAddress<TabState> {
    * Whether a tab of this kind can show the path. A kind that declares it can
    * be linked, and its tabs follow the paths it accepts.
    */
-  accepts?(path: string): boolean
+  canShow?(path: string): boolean
   /**
    * The tab moves to a path it accepts. A kind that declares none has its tab
    * opened again on the path, under the same id.

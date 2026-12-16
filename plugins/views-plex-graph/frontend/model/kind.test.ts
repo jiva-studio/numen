@@ -307,8 +307,8 @@ describe('a plex tab a linked tab moves', () => {
   it('follows a linked tab to a note and to no other file', () => {
     const { kind } = window()
 
-    expect(kind.accepts!('Start.md')).toBe(true)
-    expect(kind.accepts!('Books/Guide.pdf')).toBe(false)
+    expect(kind.canShow!('Start.md')).toBe(true)
+    expect(kind.canShow!('Books/Guide.pdf')).toBe(false)
   })
 
   it('goes to the note it is moved to', async () => {

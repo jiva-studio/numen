@@ -53,8 +53,8 @@ describe('media-viewer plugin', () => {
 
     const kind = context.getRegisteredTabKinds().find((one) => one.kind === MEDIA)
 
-    expect(kind?.accepts?.('links/Tidal mills.md')).toBe(true)
-    expect(kind?.accepts?.('Library/Field Guide.pdf')).toBe(false)
+    expect(kind?.canShow?.('links/Tidal mills.md')).toBe(true)
+    expect(kind?.canShow?.('Library/Field Guide.pdf')).toBe(false)
   })
 
   it('moves a media tab to the renamed path and keeps its title in step', async () => {

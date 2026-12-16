@@ -119,7 +119,10 @@ function createFileTabs(
     reconcileTab: windowTabs.panes.reconcileTab,
     startTabKind: pluginStarts.startTabKind,
     startExtensionReader: pluginStarts.startExtensionReader,
-    reportReaderFallback: createReaderFallbackLog({ recordMessage: api.window.recordMessage, status: deps.status }),
+    reportReaderFallback: createReaderFallbackLog({
+      recordMessage: api.window.recordMessage,
+      status: deps.status,
+    }),
   })
   return { tabOpeners }
 }

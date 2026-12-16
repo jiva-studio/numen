@@ -144,7 +144,6 @@ type ReaderState = ReturnType<typeof createReaderState>
 const getReaderOpenTab = (state: ReaderState): OpenTab =>
   state.reported ? { path: state.path, place: state.reported } : { path: state.path }
 
-/** Whether a path ends in one of the extensions, each given with or without its dot. */
 const createExtensionTest = (extensions: readonly string[]) => {
   const accepted = new Set(
     extensions.map((ext) => (ext.startsWith('.') ? ext.slice(1) : ext).toLowerCase()),
@@ -156,7 +155,10 @@ const createExtensionTest = (extensions: readonly string[]) => {
   }
 }
 
-/** What a reader pane takes of its host, and the extensions of the files the reader shows. */
+/**
+ * What a reader pane takes of its host, and the extensions of the files the reader shows, each
+ * with or without its dot.
+ */
 interface ReaderHost extends PaneHost {
   readonly extensions: readonly string[]
 }
@@ -186,7 +188,7 @@ export function createReaderTabKind(
     address: {
       getState: (state) => state.place ?? undefined,
       getIdentity: (targetPath) => targetPath,
-      accepts: createExtensionTest(host.extensions),
+      canShow: createExtensionTest(host.extensions),
       getTarget: (state) => ({ file: state.path, path: state.path, title: state.title }),
       getOpenTab: getReaderOpenTab,
     },
@@ -329,7 +331,7 @@ export function createCustomTabKind(
   }
   const address: TabKindAddress<CustomTabState> = {
     getIdentity: (targetPath) => targetPath || registration.kind,
-    accepts: isNotePath,
+    canShow: isNotePath,
     navigate: (state, targetPath, title) => {
       if (!isNotePath(targetPath)) return
       state.navigate(targetPath, title)

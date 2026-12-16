@@ -61,7 +61,7 @@ export function createFilesKind(
       if (menuTab === state) menuTab = null
       return true
     },
-    accepts: () => true,
+    canShow: () => true,
     navigate: async (state, path) => {
       if (path) await state.list.revealPath(path)
     },

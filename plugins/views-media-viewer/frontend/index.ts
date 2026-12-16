@@ -54,7 +54,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     kind: MEDIA,
     component: withRecordings(MediaTab, recordings),
     open: (path) => shallowReactive({ path }),
-    accepts: isNotePath,
+    canShow: isNotePath,
     navigate: (state, path) => {
       if (path) state.path = path
     },

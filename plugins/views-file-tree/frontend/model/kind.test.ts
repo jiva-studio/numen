@@ -179,8 +179,8 @@ describe('a files tab a linked tab moves', () => {
   it('follows a linked tab to any file', () => {
     const { kind } = createKindOver(createTreeOf().tree)
 
-    expect(kind.accepts?.('Books/Guide.pdf')).toBe(true)
-    expect(kind.accepts?.('Notes/Harbor.md')).toBe(true)
+    expect(kind.canShow?.('Books/Guide.pdf')).toBe(true)
+    expect(kind.canShow?.('Notes/Harbor.md')).toBe(true)
   })
 
   it('reveals the path it is moved to, a note or not', async () => {

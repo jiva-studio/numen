@@ -177,14 +177,14 @@ describe('the commands of a tab', () => {
         open: () => ({ title: 'Tides' }),
         pane: {},
         getTitle: (state: { title: string }) => state.title,
-        address: { accepts: (path: string) => path.endsWith('.md'), navigate: () => undefined },
+        address: { canShow: (path: string) => path.endsWith('.md'), navigate: () => undefined },
       } as AnyTabKind,
       {
         kind: 'reader:pdf',
         open: () => ({ title: 'Field Guide.pdf' }),
         pane: {},
         getTitle: (state: { title: string }) => state.title,
-        address: { accepts: (path: string) => path.endsWith('.pdf') },
+        address: { canShow: (path: string) => path.endsWith('.pdf') },
       } as AnyTabKind,
       {
         kind: 'chat',

@@ -121,7 +121,7 @@ export function createPlexKind(host: PlexHost, createView: () => PlexView, compo
       return { path, title: (path && state.nodes.getName(path)) || path }
     },
     getOpenTab: (state) => ({ path: state.canvas.view.here.value }),
-    accepts: isNotePath,
+    canShow: isNotePath,
     getState: (state): PlexSavedState => ({ focus: state.canvas.view.here.value }),
     navigate: async (state, path) => {
       if (isNotePath(path) && state.canvas.view.here.value !== path)

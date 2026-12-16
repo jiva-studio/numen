@@ -17,18 +17,17 @@ const REPORTED_TABS: readonly LinkableTab[] = [
   { id: 'reader:pdf:far', kind: 'reader:pdf', title: 'Tide Tables.pdf', windowId: 'other' },
 ]
 const REPORTED_KINDS = [
-  { kind: 'plex', address: { accepts: () => true } },
-  { kind: 'reader:pdf', address: { accepts: (path: string) => path.endsWith('.pdf') } },
+  { kind: 'plex', address: { canShow: () => true } },
+  { kind: 'reader:pdf', address: { canShow: (path: string) => path.endsWith('.pdf') } },
 ]
 
-/** A tab with navigate accepts every path, where it declares no accepts of its own. */
 const createWindowTabs = (
   tabs: Record<
     string,
     {
       state?: string
       navigate?: Navigate
-      accepts?: (path: string) => boolean
+      canShow?: (path: string) => boolean
       path?: string
       bare?: boolean
     }
@@ -50,8 +49,8 @@ const createWindowTabs = (
               ? {}
               : {
                   address: {
-                    ...(one.navigate || one.accepts
-                      ? { accepts: one.accepts ?? (() => true) }
+                    ...(one.navigate || one.canShow
+                      ? { canShow: one.canShow ?? (() => true) }
                       : {}),
                     ...(one.navigate ? { navigate: one.navigate } : {}),
                     ...(one.path ? { getOpenTab: () => ({ path: one.path }) } : {}),
@@ -133,7 +132,7 @@ describe('a path chosen in a linked tab', () => {
   it('sends nothing where no linked tab, here or in another window, accepts the path', () => {
     const navigate = vi.fn<Navigate>()
     const { sync, sendSync } = setup(
-      { s: {}, 'note:1': { navigate, accepts: (path) => path.endsWith('.md') } },
+      { s: {}, 'note:1': { navigate, canShow: (path) => path.endsWith('.md') } },
       createLinkedTabs('note:1', 'reader:pdf:far'),
     )
 
@@ -508,10 +507,7 @@ describe('applyGroupPaths', () => {
 
   it('moves nothing for a group with no synced path', () => {
     const navigate = vi.fn<Navigate>()
-    const { sync } = setup(
-      { 'files:1': { navigate, path: 'a.md' } },
-      createLinkedTabs('files:1'),
-    )
+    const { sync } = setup({ 'files:1': { navigate, path: 'a.md' } }, createLinkedTabs('files:1'))
 
     sync.applyGroupPaths([createGroupAt('', 's', 'files:1')])
 
