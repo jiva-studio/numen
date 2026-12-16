@@ -9,7 +9,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
-	"github.com/jiva-studio/numen/apps/desktop/internal/keychain"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/keychain"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/indexsource"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/publicregistry"

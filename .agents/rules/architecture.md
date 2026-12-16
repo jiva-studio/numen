@@ -18,16 +18,17 @@ numen/
 │   │   │   ├── domain/<area>/    # small packages of the core's own concepts (settings, theme, connections, the index, search sources, plugin information); no plugin and not the SDK imports them
 │   │   │   ├── port/             # interfaces the use cases require
 │   │   │   ├── usecase/          # one business scenario each, orchestrating ports
-│   │   │   ├── adapter/          # cli, index, settings, window: the adapters the core exposes
+│   │   │   ├── adapter/          # cli, index, settings, window, keychain, plugindirs: the adapters the core exposes
 │   │   │   ├── container/        # the composition root
 │   │   │   └── internal/         # packages that nothing outside the kernel may import; adapter/plugin is the plugin adapter
+│   │   ├── platform/             # Go: what this machine supplies to the core of a desktop process (data paths, the key store, the plugin host); the windows and the command line start from it
 │   │   └── client/               # TypeScript: the client of the core for the windows and the plugin loader; private
 │   ├── plugin/
 │   │   ├── sdk-go/               # Go: what a native plugin backend is built from; contracts/ holds the operation shapes (llm, acp)
 │   │   ├── sdk-ts/               # TypeScript: what a plugin frontend is built from; src/contracts/ holds the same shapes
 │   │   ├── loader/               # TypeScript: the loader of plugin frontends
 │   │   ├── manager/              # Vue: the plugin list and the plugin page, data in by props and results out by events
-│   │   └── catalog/              # Go: the plugin catalog, its manifests and their sources
+│   │   └── catalog/              # Go: the plugin catalog, its manifests and their sources; plugincli validates and packages a plugin
 │   ├── shared/                   # libraries that do not depend on numen; each is a leaf (§11 (n)); plugins import the Go libraries other than note and protocol (§11 (b))
 │   │   ├── atomicfile/           # Go: replacing a file atomically
 │   │   ├── identity/             # Go: keys and the device chain, shared with the sync server

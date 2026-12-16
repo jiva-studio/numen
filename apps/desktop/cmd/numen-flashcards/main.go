@@ -20,12 +20,12 @@ import (
 	"github.com/jiva-studio/numen/apps/desktop/internal/console"
 	"github.com/jiva-studio/numen/apps/desktop/internal/desktophost"
 	"github.com/jiva-studio/numen/apps/desktop/internal/frame"
-	"github.com/jiva-studio/numen/apps/desktop/internal/platform"
 	"github.com/jiva-studio/numen/apps/desktop/internal/shutdown"
 	"github.com/jiva-studio/numen/apps/desktop/internal/themes"
 	"github.com/jiva-studio/numen/apps/desktop/internal/version"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/shell"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	"github.com/jiva-studio/numen/libs/core/platform"
 )
 
 const appName = "numen-flashcards"

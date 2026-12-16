@@ -52,6 +52,7 @@ replace github.com/jiva-studio/numen/libs/shared/rerank => ../../libs/shared/rer
 
 require (
 	github.com/jiva-studio/numen/libs/core/kernel v0.0.0
+	github.com/jiva-studio/numen/libs/core/platform v0.0.0
 	github.com/jiva-studio/numen/libs/plugin/catalog v0.0.0
 	github.com/jiva-studio/numen/libs/shared/atomicfile v0.0.0
 	github.com/jiva-studio/numen/libs/shared/identity v0.0.0
@@ -70,6 +71,8 @@ require (
 replace github.com/jiva-studio/numen/libs/plugin/catalog => ../../libs/plugin/catalog
 
 replace github.com/jiva-studio/numen/libs/core/kernel => ../../libs/core/kernel
+
+replace github.com/jiva-studio/numen/libs/core/platform => ../../libs/core/platform
 
 replace github.com/jiva-studio/numen/libs/shared/note => ../../libs/shared/note
 replace github.com/jiva-studio/numen/libs/shared/pathscope => ../../libs/shared/pathscope

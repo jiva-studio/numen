@@ -4,6 +4,7 @@
 
 # ---------------------------------- Modules -----------------------------------
 CORE     := libs/core/kernel
+PLATFORM := libs/core/platform
 ATOMICFILE := libs/shared/atomicfile
 NOTE    := libs/shared/note
 PLUGIN_CATALOG := libs/plugin/catalog
@@ -95,7 +96,7 @@ install: ## fetch all workspace dependencies
 	$(INSTALL)
 
 .PHONY: compile
-compile: lib_core_compile lib_atomicfile_compile lib_note_compile lib_plugin_catalog_compile lib_protocol_compile lib_result_compile lib_ui_components_compile lib_plugin_sdk_compile lib_core_client_compile lib_workbench_compile lib_plugin_host_compile lib_plugin_manager_compile lib_plugin_sdk_go_compile lib_shared_go_compile app_desktop_compile app_mobile_compile app_docs_compile app_landing_compile ## compile all modules and typecheck interfaces
+compile: lib_core_compile lib_platform_compile lib_atomicfile_compile lib_note_compile lib_plugin_catalog_compile lib_protocol_compile lib_result_compile lib_ui_components_compile lib_plugin_sdk_compile lib_core_client_compile lib_workbench_compile lib_plugin_host_compile lib_plugin_manager_compile lib_plugin_sdk_go_compile lib_shared_go_compile app_desktop_compile app_mobile_compile app_docs_compile app_landing_compile ## compile all modules and typecheck interfaces
 
 .PHONY: build
 build: interface lib_core_build app_desktop_build ## build all application artifacts
@@ -221,6 +222,23 @@ lib_core_lint: ## run linters for core
 .PHONY: lib_core_vulncheck
 lib_core_vulncheck: ## scan core dependencies for vulnerabilities
 	cd $(CORE) && go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+# ------------------------------- Lib: Platform --------------------------------
+.PHONY: lib_platform_build
+lib_platform_build: ## build the Go library of what this machine supplies to the core of a desktop process
+	cd $(PLATFORM) && go build ./...
+
+.PHONY: lib_platform_compile
+lib_platform_compile: lib_platform_build
+
+.PHONY: lib_platform_test
+lib_platform_test: ## run platform tests
+	cd $(PLATFORM) && go test ./... $(GO_TEST_FLAGS)
+
+.PHONY: lib_platform_lint
+lib_platform_lint: ## run linters for platform
+	cd $(PLATFORM) && go vet ./...
+	cd $(PLATFORM) && golangci-lint run ./... && golangci-lint run -c $(CURDIR)/.golangci-structure.yml ./...
 
 # ----------------------------- Lib: Atomic File ------------------------------
 .PHONY: lib_atomicfile_build
