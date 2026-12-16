@@ -1,4 +1,4 @@
-import { createPluginConnections } from '@numen/plugin-loader'
+import { createPluginConnections } from '@numen/plugin-host'
 import type { WindowClients } from '@/shared/api/clients'
 
 /**

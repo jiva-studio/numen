@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "protocol": 1,
   "description": "Shows in the title bar how many vectors the search index holds",
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "contributes": {
     "category": "tools",
     "icon": "database",

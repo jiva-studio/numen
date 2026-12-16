@@ -46,7 +46,7 @@ func readManifest(t *testing.T) manifestShape {
 func TestTheManifestDeclaresTheCommandTheMasksSettingTheFolderEntryAndTheService(t *testing.T) {
 	shape := readManifest(t)
 
-	if !slices.Equal(shape.Targets, []string{"desktop.editor"}) {
+	if !slices.Equal(shape.Targets, []string{"desktop.notes"}) {
 		t.Errorf("targets = %v", shape.Targets)
 	}
 	if !slices.Equal(shape.Permissions, []string{"vault:read", "vault:write"}) {

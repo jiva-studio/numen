@@ -4,7 +4,7 @@
  * A warning shows only on the page of its plugin. An item whose command the window has no handler
  * for is listed without a fix.
  */
-import type { CommandsHost } from '@numen/plugin-loader'
+import type { CommandsHost } from '@numen/plugin-host'
 import type { PluginHealthItem } from '@/entities/plugin'
 import type { Task } from '@/entities/window'
 

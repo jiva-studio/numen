@@ -51,7 +51,7 @@ func newTokenHost(t *testing.T) *pluginhost.Host {
 		"id": "` + tokenPluginID + `",
 		"name": "Relay",
 		"version": "1.0.0",
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"settings": [
 			{"key": "token", "type": "string", "title": "Token", "generate": "token"},
 			{"key": "secondToken", "type": "string", "title": "Second token", "generate": "token"},
@@ -61,7 +61,7 @@ func newTokenHost(t *testing.T) *pluginhost.Host {
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(manifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", root)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", root)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}

@@ -22,7 +22,7 @@ func newResolvedHost(t *testing.T) *pluginhost.Host {
 		t.Fatal(err)
 	}
 	manifest := `{
-		"id": "md.numen.sample", "name": "Sample", "version": "1.0.0", "targets": ["desktop.editor"],
+		"id": "md.numen.sample", "name": "Sample", "version": "1.0.0", "targets": ["desktop.notes"],
 		"settings": [
 			{"key": "provider", "type": "enum", "title": "Provider", "default": "remote",
 				"options": [{"value": "remote"}, {"value": "local"}]},
@@ -37,7 +37,7 @@ func newResolvedHost(t *testing.T) *pluginhost.Host {
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(manifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}

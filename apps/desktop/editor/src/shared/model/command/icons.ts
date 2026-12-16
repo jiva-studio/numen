@@ -5,7 +5,7 @@
  * A command is named here by the identity it carries in `ids.ts` and in
  * what each tab does itself.
  */
-import { getCommandOwner } from '@numen/plugin-loader'
+import { getCommandOwner } from '@numen/plugin-host'
 import { COMMAND, COMMANDS_ROW, ROW, SETTING_COMMAND_PREFIX } from './ids'
 import {
   AppWindow,

@@ -20,7 +20,7 @@ import {
   type RemoteVaults,
   type Vaults,
 } from '@/entities/vault'
-import type { PickerHost } from '@numen/plugin-loader'
+import type { PickerHost } from '@numen/plugin-host'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import { VAULT_WORDS } from '../words'
 import { openCloudVault } from './openCloudVault'

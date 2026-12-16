@@ -2,7 +2,7 @@
  * The settings tab: the installation it edits and the kind of tab that shows it.
  */
 import type { Component, Ref } from 'vue'
-import type { CommandsHost } from '@numen/plugin-loader'
+import type { CommandsHost } from '@numen/plugin-host'
 import type { createWindowAppearance } from '@/features/settings-commands'
 import {
   createPluginRetry,

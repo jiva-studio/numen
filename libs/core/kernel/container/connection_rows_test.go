@@ -24,7 +24,7 @@ const (
 
 const rowsManifest = `{
 	"id": "` + rowsPlugin + `", "name": "Rows", "version": "1.0.0", "protocol": 1,
-	"capabilities": [], "targets": ["desktop.editor"],
+	"capabilities": [], "targets": ["desktop.notes"],
 	"settings": [{"key": "connections", "type": "connections", "title": "Connections", "operations": ["llm.complete"], "max": 3}]
 }`
 
@@ -60,7 +60,7 @@ func openRowsInstallation(t *testing.T) (TestInstallation, string) {
 	}
 	cfg := NewTestInstallation(Config{
 		Paths: Paths{SettingsPath: path},
-	}, newPluginHost(t, "desktop.editor", plugins))
+	}, newPluginHost(t, "desktop.notes", plugins))
 	stored, err := cfg.Settings()
 	if err != nil {
 		t.Fatal(err)

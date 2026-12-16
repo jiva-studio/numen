@@ -10,7 +10,7 @@ import {
   type WhenCondition,
   type WhenReader,
   type WhenSettings,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import { getPaletteValues, type CommandTarget } from '@/shared/model/command'
 
 export interface WindowWhenContext {

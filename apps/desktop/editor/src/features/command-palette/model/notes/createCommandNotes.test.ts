@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createTestTabs } from '@/testing/tabs'
-import type { AnyTabKind } from '@numen/plugin-loader'
+import type { AnyTabKind } from '@numen/plugin-host'
 import { createCommandNotes } from './createCommandNotes'
 
 describe('the open files a command can access', () => {

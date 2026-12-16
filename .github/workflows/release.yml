@@ -1218,8 +1218,8 @@ jobs:
             plutil -lint "$APP/Contents/Info.plist"
           }
 
-          bundle Numen numen Info.plist numen.icns desktop.editor
-          bundle "Numen Flashcards" numen-flashcards numen-flashcards-Info.plist numen-flashcards.icns desktop.flashcards
+          bundle Numen numen Info.plist numen.icns desktop.notes
+          bundle "Numen Flashcards" numen-flashcards numen-flashcards-Info.plist numen-flashcards.icns desktop.cards
 
       # The identity lives in a keychain of this run's own, which the last step
       # deletes.

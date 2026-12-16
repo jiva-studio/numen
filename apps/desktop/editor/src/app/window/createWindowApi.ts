@@ -3,7 +3,7 @@
  * to the parts that make them, grouped by what they reach: the vault, the window, the tabs, the
  * plugins and the configuration.
  */
-import { createFrameRuntimeLoader } from '@numen/plugin-loader'
+import { createFrameRuntimeLoader } from '@numen/plugin-host'
 import { createConnectionApi } from '@/entities/connection'
 import {
   createDownloadApi,

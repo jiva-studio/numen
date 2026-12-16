@@ -4,13 +4,14 @@
 
 # ---------------------------------- Modules -----------------------------------
 CORE     := libs/core/kernel
+PLATFORM := libs/core/platform
 ATOMICFILE := libs/shared/atomicfile
 NOTE    := libs/shared/note
 PLUGIN_CATALOG := libs/plugin/catalog
 UI       := libs/ui/components
 WORKBENCH := libs/ui/workbench
 CORE_CLIENT := libs/core/client
-PLUGIN_LOADER := libs/plugin/loader
+PLUGIN_HOST := libs/plugin/host
 PLUGIN_MANAGER := libs/plugin/manager
 PROTOCOL := libs/shared/protocol
 RERANK := libs/shared/rerank
@@ -95,7 +96,7 @@ install: ## fetch all workspace dependencies
 	$(INSTALL)
 
 .PHONY: compile
-compile: lib_core_compile lib_atomicfile_compile lib_note_compile lib_plugin_catalog_compile lib_protocol_compile lib_result_compile lib_ui_components_compile lib_plugin_sdk_compile lib_core_client_compile lib_workbench_compile lib_plugin_loader_compile lib_plugin_manager_compile lib_plugin_sdk_go_compile lib_shared_go_compile app_desktop_compile app_mobile_compile app_docs_compile app_landing_compile ## compile all modules and typecheck interfaces
+compile: lib_core_compile lib_platform_compile lib_atomicfile_compile lib_note_compile lib_plugin_catalog_compile lib_protocol_compile lib_result_compile lib_ui_components_compile lib_plugin_sdk_compile lib_core_client_compile lib_workbench_compile lib_plugin_host_compile lib_plugin_manager_compile lib_plugin_sdk_go_compile lib_shared_go_compile app_desktop_compile app_mobile_compile app_docs_compile app_landing_compile ## compile all modules and typecheck interfaces
 
 .PHONY: build
 build: interface lib_core_build app_desktop_build ## build all application artifacts
@@ -115,7 +116,7 @@ desktop: app_desktop_build ## build desktop application
 .PHONY: desktop_modular
 desktop_modular: interface plugins_build ## build desktop application in modular mode
 	cd $(DESKTOP) && CGO_ENABLED=1 go build $(TAGS_FLAG) -o $(CURDIR)/numen ./cmd/numen
-	$(call bundle,Numen,numen,Info.plist,numen.icns,desktop.editor)
+	$(call bundle,Numen,numen,Info.plist,numen.icns,desktop.notes)
 
 # Each runs the target of that name in every plugin's own Makefile.
 define run_in_plugins
@@ -221,6 +222,23 @@ lib_core_lint: ## run linters for core
 .PHONY: lib_core_vulncheck
 lib_core_vulncheck: ## scan core dependencies for vulnerabilities
 	cd $(CORE) && go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+# ------------------------------- Lib: Platform --------------------------------
+.PHONY: lib_platform_build
+lib_platform_build: ## build the Go library of what this machine supplies to the core of a desktop process
+	cd $(PLATFORM) && go build ./...
+
+.PHONY: lib_platform_compile
+lib_platform_compile: lib_platform_build
+
+.PHONY: lib_platform_test
+lib_platform_test: ## run platform tests
+	cd $(PLATFORM) && go test ./... $(GO_TEST_FLAGS)
+
+.PHONY: lib_platform_lint
+lib_platform_lint: ## run linters for platform
+	cd $(PLATFORM) && go vet ./...
+	cd $(PLATFORM) && golangci-lint run ./... && golangci-lint run -c $(CURDIR)/.golangci-structure.yml ./...
 
 # ----------------------------- Lib: Atomic File ------------------------------
 .PHONY: lib_atomicfile_build
@@ -408,20 +426,20 @@ lib_core_client_knip: ## check dead code and unused dependencies of the core cli
 	npx knip --workspace $(CORE_CLIENT)
 
 # ------------------------------ Lib: Plugin Host ------------------------------
-.PHONY: lib_plugin_loader_typecheck
-lib_plugin_loader_typecheck: ## typecheck the plugin-loader package
-	cd $(PLUGIN_LOADER) && npm run typecheck
+.PHONY: lib_plugin_host_typecheck
+lib_plugin_host_typecheck: ## typecheck the plugin-host package
+	cd $(PLUGIN_HOST) && npm run typecheck
 
-.PHONY: lib_plugin_loader_compile
-lib_plugin_loader_compile: lib_plugin_loader_typecheck
+.PHONY: lib_plugin_host_compile
+lib_plugin_host_compile: lib_plugin_host_typecheck
 
-.PHONY: lib_plugin_loader_test
-lib_plugin_loader_test: ## run plugin-loader tests
-	cd $(PLUGIN_LOADER) && npm test
+.PHONY: lib_plugin_host_test
+lib_plugin_host_test: ## run plugin-host tests
+	cd $(PLUGIN_HOST) && npm test
 
-.PHONY: lib_plugin_loader_lint
-lib_plugin_loader_lint: ## lint the plugin-loader package
-	cd $(PLUGIN_LOADER) && npm run lint && npm run typecheck
+.PHONY: lib_plugin_host_lint
+lib_plugin_host_lint: ## lint the plugin-host package
+	cd $(PLUGIN_HOST) && npm run lint && npm run typecheck
 
 # ----------------------------- Lib: Plugin Manager ----------------------------
 .PHONY: lib_plugin_manager_typecheck
@@ -545,7 +563,7 @@ app_desktop_flashcards_build: lib_workbench_build
 .PHONY: app_desktop_build
 app_desktop_build: interface plugins_build ## build desktop binary
 	cd $(DESKTOP) && CGO_ENABLED=1 go build $(TAGS_FLAG) -o $(CURDIR)/numen ./cmd/numen
-	$(call bundle,Numen,numen,Info.plist,numen.icns,desktop.editor)
+	$(call bundle,Numen,numen,Info.plist,numen.icns,desktop.notes)
 
 .PHONY: app_desktop_pgo
 app_desktop_pgo: ## refresh the desktop PGO profile from the benchmarks
@@ -558,7 +576,7 @@ app_desktop_pgo_check: ## fail when the desktop PGO profile names a local path
 .PHONY: app_desktop_flashcards_bin
 app_desktop_flashcards_bin: app_desktop_flashcards_build plugins_build ## build desktop flashcards binary
 	cd $(DESKTOP) && CGO_ENABLED=1 go build -o $(CURDIR)/numen-flashcards ./cmd/numen-flashcards
-	$(call bundle,Numen Flashcards,numen-flashcards,numen-flashcards-Info.plist,numen-flashcards.icns,desktop.flashcards)
+	$(call bundle,Numen Flashcards,numen-flashcards,numen-flashcards-Info.plist,numen-flashcards.icns,desktop.cards)
 
 .PHONY: app_desktop_compile
 app_desktop_compile: lib_workbench_build ## compile desktop Go code and typecheck frontends

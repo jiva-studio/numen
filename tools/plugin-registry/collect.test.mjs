@@ -41,7 +41,7 @@ const manifest = (version, extra = {}) => ({
   name: 'Example Notes',
   version,
   description: 'Notes for the tests',
-  targets: ['desktop.editor'],
+  targets: ['desktop.notes'],
   permissions: ['vault:read'],
   contributes: { feature: 'notes', category: 'views' },
   ...extra,

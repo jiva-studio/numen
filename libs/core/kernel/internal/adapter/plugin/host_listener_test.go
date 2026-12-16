@@ -98,7 +98,7 @@ func createListenerPlugin(t *testing.T, root, name string, defaultPort int) {
 		"name": "Relay",
 		"version": "1.0.0",
 		"description": "test plugin with a listener",
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"backend": {"entrypoint": "bin/relay"},
 		"contributes": {"listeners": [{"name": %q, "portSetting": "port"}]},
 		"settings": [
@@ -199,8 +199,8 @@ type listenerHost struct {
 func newUndiscoveredListenerHost(t *testing.T, name string, defaultPort int, listenerToken string) listenerHost {
 	t.Helper()
 	root := t.TempDir()
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", root)
 	createListenerPlugin(t, root, name, defaultPort)
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", root)
 	teardownAfter(t, host.Management)
 	var started atomic.Int32
 	host.Supervision.Processes.SetLauncher(startRelayLauncher(t, &started, listenerToken))
@@ -533,7 +533,7 @@ func writeFixedPortListenerPlugin(t *testing.T, root string, port int) {
 		"name": "Relay",
 		"version": "1.0.0",
 		"description": "test plugin with a listener on a fixed port",
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"backend": {"entrypoint": "bin/relay"},
 		"contributes": {"listeners": [{"name": "mcp", "port": %d}]},
 		"settings": []
@@ -547,7 +547,7 @@ func TestAListenerWithAFixedPortBindsThatPortAndForwardsTheBytes(t *testing.T) {
 	root := t.TempDir()
 	port := getFreePort(t)
 	writeFixedPortListenerPlugin(t, root, port)
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", root)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", root)
 	teardownAfter(t, host.Management)
 	var started atomic.Int32
 	host.Supervision.Processes.SetLauncher(startRelayLauncher(t, &started, "listener.mcp="+strconv.Itoa(serveEcho(t))))

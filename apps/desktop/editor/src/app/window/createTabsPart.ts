@@ -3,7 +3,7 @@
  * paths, the start of a tab moved in and the session that keeps their links with the core.
  */
 import { runInBackground } from '@numen/ui'
-import type { PluginStatus } from '@numen/plugin-loader'
+import type { PluginStatus } from '@numen/plugin-host'
 import type { SettingsStore } from '@/entities/settings'
 import {
   createTabPluginStarts,
@@ -16,6 +16,7 @@ import {
   DownloadPane,
   RestoreFailedPane,
   UnavailablePane,
+  watchLinkedTabPaths,
 } from '@/entities/tab'
 import { focusWindow, isSecondaryWindow } from '@/entities/window'
 import { createTabLinking, createWindowTabLinkSession } from '@/features/tab-linking'
@@ -72,6 +73,7 @@ export function createTabsPart(deps: TabsPartDeps) {
     sendSync: tabLinksApi.syncTabPath,
     onError: (error) => writeMessage(formatError(error), 'error'),
   })
+  watchLinkedTabPaths({ windowTabs, tabLinks, tabSync })
   const openMovedTab = createMovedTabStarter({
     windowTabs,
     closeTab: windowTabs.panes.closeTab,
@@ -117,7 +119,10 @@ function createFileTabs(
     reconcileTab: windowTabs.panes.reconcileTab,
     startTabKind: pluginStarts.startTabKind,
     startExtensionReader: pluginStarts.startExtensionReader,
-    reportReaderFallback: createReaderFallbackLog({ recordMessage: api.window.recordMessage, status: deps.status }),
+    reportReaderFallback: createReaderFallbackLog({
+      recordMessage: api.window.recordMessage,
+      status: deps.status,
+    }),
   })
   return { tabOpeners }
 }

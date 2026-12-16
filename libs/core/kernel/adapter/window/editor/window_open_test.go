@@ -73,7 +73,7 @@ func TestEmbedder_ConfiguredEmbedderServesSearch(t *testing.T) {
 		"name": "Vector Embeddings",
 		"version": "1.0.0",
 		"capabilities": ["search.source"],
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"backend": {"entrypoint": "bin/embeddings"}
 	}`
 	if err := os.WriteFile(filepath.Join(pDir, "manifest.json"), []byte(manifestText), 0o600); err != nil {
@@ -91,7 +91,7 @@ func TestEmbedder_ConfiguredEmbedderServesSearch(t *testing.T) {
 	}
 	serverPort := serverAddress.Port
 
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}

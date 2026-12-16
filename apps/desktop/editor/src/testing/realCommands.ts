@@ -19,7 +19,7 @@ import {
   NO_WORK,
   type DeclaredSlotEntry,
   type PluginHost,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import {
   createCommandDeps,
   createPickerSession,
@@ -135,7 +135,7 @@ const createHost = (
     writeIssue: () => undefined,
   })
   const host = createPluginHost({
-    window: { ...NO_WINDOW, target: 'desktop.editor' },
+    window: { ...NO_WINDOW, target: 'desktop.notes' },
     plugins: NO_PLUGINS,
     commands: { ...NO_COMMANDS, ...slots.hostDeps.commands },
     slots: { ...NO_SLOTS, ...slots.hostDeps.slots, getSlotEntries: () => entries },

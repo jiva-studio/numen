@@ -1,6 +1,6 @@
 /** A key the application holds is drawn on a row of the palette that carries it out. */
 import { describe, expect, it } from 'vitest'
-import { APP_KEYBINDINGS } from '@numen/plugin-loader'
+import { APP_KEYBINDINGS } from '@numen/plugin-host'
 import { createRowKeys } from '@/shared/model/command'
 import { createAppCommands } from '@/testing/appCommands'
 

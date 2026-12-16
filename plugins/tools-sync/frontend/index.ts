@@ -11,6 +11,7 @@ import { ConfirmDialog, getCurrentDate, reportFailure } from '@numen/ui'
 import { accountClient } from './account'
 import { GLOBAL_TIMER } from './api/polling'
 import { createAcceptDialog, createShareDialog, createSharingClients } from './shares'
+import { canSendChanges, subscriptionClient } from './subscription'
 import { createSharesPage } from './ui/sharesPage'
 import { createSubscriptionView } from './ui/subscriptionView'
 import { registerUnsync } from './ui/unsyncCommand'
@@ -27,8 +28,8 @@ import {
   SEND_AS_NEW,
   startSync,
   statusClient,
-  USE_CLOUD_COPY,
   vaultsClient,
+  type RemoteVault,
   type StatusStore,
 } from './vaults'
 import { WORDS as words } from './words'
@@ -192,14 +193,14 @@ const connectCloudCopy = async (
 const registerSync = (
   plugin: PluginContext,
   host: HostServices,
-  refreshStatus: () => void,
+  actions: { readonly refreshStatus: () => void; readonly openPlans: (() => void) | undefined },
 ): (() => Promise<void>) => {
+  const { refreshStatus, openPlans } = actions
   const show = (failure: unknown): void => host.ui.notices.show(getFailureText(failure), 'error')
   const choose = async (
     vaultId: string,
     name: string,
-    remoteId: string,
-    sizeBytes: number,
+    cloud: readonly RemoteVault[],
   ): Promise<void> => {
     const { dialogs, picker } = host.ui
     if (dialogs === undefined || picker === undefined) return
@@ -211,8 +212,10 @@ const registerSync = (
         })
         .catch(show)
     }
-    const answer = await picker.selectOption(getSyncChoice(name, sizeBytes))
-    if (answer === USE_CLOUD_COPY) {
+    const answer = await picker.selectOption(getSyncChoice(name, cloud))
+    const picked = cloud.find((one) => one.remoteId === answer)
+    if (picked !== undefined) {
+      const { remoteId } = picked
       await connectCloudCopy(dialogs, { vaultId, name, remoteId }, () => connect(remoteId))
     } else if (answer === SEND_AS_NEW) connect('')
   }
@@ -226,10 +229,14 @@ const registerSync = (
           properties: { vault: vaultId },
         })
         .catch(() => undefined)
+      if (!canSendChanges((await subscriptionClient.getSubscription()).phase)) {
+        openPlans?.()
+        return
+      }
       const outcome = await startSync(vaultsClient, vaultId)
       refreshStatus()
       if (outcome.kind === 'choose') {
-        await choose(vaultId, outcome.name, outcome.remoteId, outcome.sizeBytes)
+        await choose(vaultId, outcome.name, outcome.cloud)
       } else host.ui.notices.show(getOutcomeText(outcome.kind))
     } catch (failure) {
       show(failure)
@@ -275,7 +282,10 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
     getVaultIds: () => host.vault.vaults?.getState().vaults.map((one) => one.id) ?? [],
     onIdentityChange: () => host.events.emitVaultChange({}),
   })
-  const sync = registerSync(plugin, host, status.refresh)
+  const sync = registerSync(plugin, host, {
+    refreshStatus: status.refresh,
+    openPlans: openIdentity,
+  })
   state.currentVault.setSyncAction(sync)
   const watched = host.vault.vaults?.watch((vaults) => state.currentVault.set(vaults.current))
   if (watched !== undefined) plugin.identity.subscriptions.push(watched)

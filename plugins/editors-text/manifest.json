@@ -5,7 +5,7 @@
   "protocol": 1,
   "description": "Plain text editor for text files that are not notes",
   "capabilities": [],
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "contributes": {
     "tabKinds": [{ "kind": "reader:text", "title": "Text Editor", "icon": "file-type" }],
     "feature": "Text files",

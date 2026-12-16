@@ -77,13 +77,14 @@ func (d *Delivery) Lock(ctx context.Context) error {
 // Unlock releases the hold Lock took.
 func (d *Delivery) Unlock() { <-d.lock }
 
-// AwaitFirstConfigure marks the plugin as not yet configured since it started, which holds back the
-// deliveries of Refresh to it.
+// AwaitFirstConfigure marks the plugin as not yet configured since a start of it began, which holds back the
+// deliveries of Refresh to it. Each call is ended by one ClearFirstConfigure, and the wait lasts until every
+// call is.
 func (d *Delivery) AwaitFirstConfigure(pluginID string) {
 	d.ledger.markAwaitingFirstConfigure(pluginID)
 }
 
-// ClearFirstConfigure ends the wait AwaitFirstConfigure began.
+// ClearFirstConfigure ends the wait one AwaitFirstConfigure began.
 func (d *Delivery) ClearFirstConfigure(pluginID string) {
 	d.ledger.clearAwaitingFirstConfigure(pluginID)
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
 import { createTestTabs } from '@/testing/tabs'
-import type { AnyTabKind } from '@numen/plugin-loader'
+import type { AnyTabKind } from '@numen/plugin-host'
 import { createTargetResolver } from './createTargetResolver'
 
 const note: AnyTabKind = {

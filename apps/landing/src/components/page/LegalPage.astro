@@ -14,12 +14,13 @@ interface Props {
   description: string
   updated?: string | undefined
   product?: ProductId | undefined
+  noindex?: boolean
 }
 
-const { title, description, updated, product } = Astro.props
+const { title, description, updated, product, noindex = false } = Astro.props
 ---
 
-<Page title={`${title} — numen`} description={description}>
+<Page title={`${title} — numen`} description={description} noindex={noindex}>
   <SiteHeader product={product} downloadHref={DOWNLOAD} />
 
   <main class="legal">

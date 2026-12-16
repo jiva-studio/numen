@@ -18,16 +18,17 @@ numen/
 │   │   │   ├── domain/<area>/    # small packages of the core's own concepts (settings, theme, connections, the index, search sources, plugin information); no plugin and not the SDK imports them
 │   │   │   ├── port/             # interfaces the use cases require
 │   │   │   ├── usecase/          # one business scenario each, orchestrating ports
-│   │   │   ├── adapter/          # cli, index, settings, window: the adapters the core exposes
+│   │   │   ├── adapter/          # cli, index, settings, window, keychain, plugindirs: the adapters the core exposes
 │   │   │   ├── container/        # the composition root
 │   │   │   └── internal/         # packages that nothing outside the kernel may import; adapter/plugin is the plugin adapter
+│   │   ├── platform/             # Go: what this machine supplies to the core of a desktop process (data paths, the key store, the plugin host); the windows and the command line start from it
 │   │   └── client/               # TypeScript: the client of the core for the windows and the plugin loader; private
 │   ├── plugin/
 │   │   ├── sdk-go/               # Go: what a native plugin backend is built from; contracts/ holds the operation shapes (llm, acp)
 │   │   ├── sdk-ts/               # TypeScript: what a plugin frontend is built from; src/contracts/ holds the same shapes
 │   │   ├── loader/               # TypeScript: the loader of plugin frontends
 │   │   ├── manager/              # Vue: the plugin list and the plugin page, data in by props and results out by events
-│   │   └── catalog/              # Go: the plugin catalog, its manifests and their sources
+│   │   └── catalog/              # Go: the plugin catalog, its manifests and their sources; plugincli validates and packages a plugin
 │   ├── shared/                   # libraries that do not depend on numen; each is a leaf (§11 (n)); plugins import the Go libraries other than note and protocol (§11 (b))
 │   │   ├── atomicfile/           # Go: replacing a file atomically
 │   │   ├── identity/             # Go: keys and the device chain, shared with the sync server
@@ -66,7 +67,7 @@ numen/
 - **The inner layers carry no serialization format.** The `domain/`, `port/` and `usecase/` folders of the kernel, the `domain/` folder of `libs/shared/note` and the `domain/`, `ports/` and `usecase/` folders of each plugin backend import no `encoding/json`, `encoding/xml`, yaml, toml or protobuf package and have no struct field with a `json`, `yaml`, `xml`, `db`, `sql` or `protobuf` tag. A format tag belongs on a DTO of an adapter, a wire or a service package. The check `go/serialization` (`tools/checks/structure/go/serialization`) reads those folders, parses each file and fails on such an import or tag; it reads no test file, and no path or file is listed. It runs with `make checks ONLY=go/serialization`.
 - **`ui` does not depend on the domain.** No component, story or fixture in `libs/ui/components` imports `@numen/protocol`, a wire type, a domain type, or anything under `apps/**`. A fixture taken from the domain brings the dependency back through test code.
 - **`core-client` is the first-party client of the core.** `libs/core/client` (`@numen/core-client`, private, never published) holds the service clients, the transport, the enum codes, the error words, the manifest reader and the plugin catalog client that applications and the plugin host use to talk to the core. It depends on `@numen/protocol` and re-exports the generated types applications name. No plugin imports it (`tools/lint-layers`, `package-matrix`, `core-client-private` and `dependency-graph`).
-- **`plugin-loader` depends on Vue, the plugin SDK and the core client.** `libs/plugin/loader` (`@numen/plugin-loader`) is the loader of plugin frontends and the build of the host modules an application serves them; it implements the plugin contract over the core client (the connections, the text links, the texts of a plugin) and reads a manifest through it. Each application that loads plugins implements its `LoaderHost`. It imports nothing of `@numen/ui`, `@numen/workbench`, `@numen/protocol` or an application, and no plugin imports it (`tools/lint-layers`, `dependency-graph`).
+- **`plugin-host` depends on Vue, the plugin SDK and the core client.** `libs/plugin/host` (`@numen/plugin-host`) is the loader of plugin frontends and the build of the host modules an application serves them; it implements the plugin contract over the core client (the connections, the text links, the texts of a plugin) and reads a manifest through it. Each application that loads plugins implements its `LoaderHost`. It imports nothing of `@numen/ui`, `@numen/workbench`, `@numen/protocol` or an application, and no plugin imports it (`tools/lint-layers`, `dependency-graph`).
 - **`plugin-manager` is a component library.** `libs/plugin/manager` (`@numen/plugin-manager`) draws the plugin list, the plugin page and the filters over view-model types it defines (`PluginInfo`, `PluginListing`, `ManagedPlugin`) and emits events; it imports `@numen/ui` and nothing else. The application reads the catalog through `@numen/core-client` and maps the entries to those types (`tools/lint-layers`, `package-matrix`).
 - **`protocol` is generated, not written.** The data exchanged between the Go host and a window has the shape of the schema; `make generate-check` fails when what is committed is out of date.
 - **An application connects the two sides.** `apps/desktop` translates the domain into the drawing vocabulary a component takes, and translates the identifier a component emits back.
@@ -211,7 +212,7 @@ A check decides by structure. Where an off-the-shelf tool exists, the check is t
 - `styles-use-tokens`: stylelint allows no colour literal, no `--numen-` declaration outside token and theme files, no `var()` fallback and no undeclared token. Its rule `numen/no-bare-length` (`tools/lint-layers/stylelint-plugin.mjs`), on in `libs/ui`, `libs/plugin/manager`, `apps/desktop` and `plugins/*/frontend`, also fails any `px` except a 1px border width, a unit other than `rem` and `em` and `px` in a custom property; a `rem` or `em` literal may stand on a property (`padding: 0.3rem`) or in any custom property (`--max-width: 40rem`). Zero, percentages and viewport units pass; token and theme files are exempt. Its rule `numen/no-bare-typography`, on in `libs/ui`, `apps/desktop`, `apps/mobile`, `apps/landing` and `plugins`, fails a number on `font-weight`, `line-height` and `letter-spacing`: they take a token (`--numen-weight-*`, `--numen-line-height*`, `--numen-tracking-*`) or a keyword; token files are exempt. `tools/checks/structure/ts/styles/check.test.mjs` lints a planted component that must fail.
 - `numen/no-style-declaration-read`: an ESLint rule of `tools/lint-layers/base-eslint.mjs`, so in the lint of every package built from `createBaseConfig`. It fails any read of a value of type `CSSStyleDeclaration` (`getComputedStyle(...)`, `element.style`, a parameter of that type) in `*.test.ts`, `*.stories.ts`, `fixtures/` and `testing/`; writes (`style.left = ...`, `setProperty`, `removeProperty`) pass. It decides by type with typescript-eslint, so no list of property names. `tools/lint-layers/styleDeclaration.test.mjs` lints a planted file against the DOM library.
 - `all-ts-packages-eslint`: every TypeScript package has ESLint configured.
-- `npm run lint` passes in `libs/ui/components`, `libs/ui/workbench` and `libs/plugin/loader` (CI jobs `ui` and `frontend`).
+- `npm run lint` passes in `libs/ui/components`, `libs/ui/workbench` and `libs/plugin/host` (CI jobs `ui` and `frontend`).
 - `strict-lint-rules`: every package resolves `no-void`, `no-empty`, `no-empty-function`, `no-floating-promises` and `no-misused-promises`. A package is a directory with an ESLint config or a `package.json`; none is left out.
 - `typecheck-covers-sources`: no `exclude` entry of a `tsconfig*.json` names a tracked file. Only build output, which is not tracked, is excluded.
 - `no-suppressions`: §9.
@@ -248,7 +249,7 @@ Outside `tools/checks`, `host_permission_test.go` contains the permission rule: 
 
 Where a plugin's code goes and how a plugin is cut: [`nm-place-plugin`](../skills/nm-place-plugin/SKILL.md). Which library shared code belongs to: [`nm-place-library`](../skills/nm-place-library/SKILL.md).
 
-These rules apply to every change to `libs/plugin/sdk-go`, `libs/plugin/sdk-ts`, `libs/core/client`, `libs/ui`, `libs/plugin/loader`, `libs/plugin/manager`, `libs/core/kernel`, `libs/shared`, `apps/*` and `plugins/`.
+These rules apply to every change to `libs/plugin/sdk-go`, `libs/plugin/sdk-ts`, `libs/core/client`, `libs/ui`, `libs/plugin/host`, `libs/plugin/manager`, `libs/core/kernel`, `libs/shared`, `apps/*` and `plugins/`.
 
 **(a) The core routes every call.**
 
@@ -279,8 +280,8 @@ graph LR
 
 **(f) Who may use `@numen/protocol` and `@numen/core-client`.** Plugins rely on the SDK and `@numen/ui`. `@numen/core-client` and the protocol are for the windows and the SDK:
 
-- Only `@numen/plugin-sdk` and `@numen/core-client` import or declare `@numen/protocol`. The package matrix gives `@numen/core-client` the row `[@numen/protocol]` and `@numen/plugin-loader` the row `[@numen/plugin-sdk, @numen/core-client]`.
-- `@numen/core-client` is private. Applications (`apps/*`) and the plugin host (`libs/plugin/loader`) use it; no plugin does.
+- Only `@numen/plugin-sdk` and `@numen/core-client` import or declare `@numen/protocol`. The package matrix gives `@numen/core-client` the row `[@numen/protocol]` and `@numen/plugin-host` the row `[@numen/plugin-sdk, @numen/core-client]`.
+- `@numen/core-client` is private. Applications (`apps/*`) and the plugin host (`libs/plugin/host`) use it; no plugin does.
 - `libs/plugin/manager` is a component library. It depends on `@numen/ui` only, takes data by props and emits events. It contains the view-model logic (filters, query parsing, states) and declares a port interface for the gateway; the application implements the gateway.
 
 **(g) The core knows no plugin by name.** Plugins are discovered through their manifests. A manifest declares what it contributes (`contributes`: `tabKinds`, `settingsViews`, `slots`, `themes`, `readers`, and the rest listed in `docs/plugins/README.md`). A plugin id appears nowhere in `libs/core/kernel`, `apps/*` or `libs/ui`. The plugin index is generated from the manifests at build time.

@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "protocol": 1,
   "description": "Background tasks of the window, shown in the title bar",
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "permissions": ["vault:write"],
   "contributes": {
     "category": "views",

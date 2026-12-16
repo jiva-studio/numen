@@ -72,8 +72,8 @@ func listThemeNames(t *testing.T, cfg TestInstallation) []string {
 // themes, and no plugin is started to answer.
 func TestListThemesListsPluginThemesBeforeAnyPluginIsActive(t *testing.T) {
 	root := t.TempDir()
-	writeThemesPlugin(t, root, themesPluginID, `"desktop.editor"`)
-	cfg := openThemesConfig(t, "desktop.editor", root)
+	writeThemesPlugin(t, root, themesPluginID, `"desktop.notes"`)
+	cfg := openThemesConfig(t, "desktop.notes", root)
 
 	names := listThemeNames(t, cfg)
 
@@ -91,8 +91,8 @@ func TestListThemesListsPluginThemesBeforeAnyPluginIsActive(t *testing.T) {
 
 func TestAPluginThemeIsReadFromThePluginFolder(t *testing.T) {
 	root := t.TempDir()
-	writeThemesPlugin(t, root, themesPluginID, `"desktop.editor"`)
-	cfg := openThemesConfig(t, "desktop.editor", root)
+	writeThemesPlugin(t, root, themesPluginID, `"desktop.notes"`)
+	cfg := openThemesConfig(t, "desktop.notes", root)
 	service, err := cfg.Themes(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -108,8 +108,8 @@ func TestAPluginThemeIsReadFromThePluginFolder(t *testing.T) {
 
 func TestListThemesListsNoThemeOfAPluginForAnotherTarget(t *testing.T) {
 	root := t.TempDir()
-	writeThemesPlugin(t, root, themesPluginID, `"desktop.flashcards"`)
-	cfg := openThemesConfig(t, "desktop.editor", root)
+	writeThemesPlugin(t, root, themesPluginID, `"desktop.cards"`)
+	cfg := openThemesConfig(t, "desktop.notes", root)
 
 	for _, name := range listThemeNames(t, cfg) {
 		if strings.HasPrefix(name, "plugin:") {
@@ -120,8 +120,8 @@ func TestListThemesListsNoThemeOfAPluginForAnotherTarget(t *testing.T) {
 
 func TestListThemesListsNoThemeOfADisabledPlugin(t *testing.T) {
 	root := t.TempDir()
-	writeThemesPlugin(t, root, themesPluginID, `"desktop.editor"`)
-	cfg := openThemesConfig(t, "desktop.editor", root)
+	writeThemesPlugin(t, root, themesPluginID, `"desktop.notes"`)
+	cfg := openThemesConfig(t, "desktop.notes", root)
 	name := "plugin:" + themesPluginID + "/night"
 	service, err := cfg.Themes(nil)
 	if err != nil {
@@ -141,8 +141,8 @@ func TestListThemesListsNoThemeOfADisabledPlugin(t *testing.T) {
 
 func TestAStoredThemeOfADisabledPluginFallsBackToTheDefault(t *testing.T) {
 	root := t.TempDir()
-	writeThemesPlugin(t, root, themesPluginID, `"desktop.editor"`)
-	cfg := openThemesConfig(t, "desktop.editor", root)
+	writeThemesPlugin(t, root, themesPluginID, `"desktop.notes"`)
+	cfg := openThemesConfig(t, "desktop.notes", root)
 	name := "plugin:" + themesPluginID + "/night"
 	var said []string
 	service, err := cfg.Themes(func(text string) {
@@ -172,8 +172,8 @@ func TestAStoredThemeOfADisabledPluginFallsBackToTheDefault(t *testing.T) {
 
 func TestAPluginThemeLinkedOutOfThePluginFolderIsNotRead(t *testing.T) {
 	root := t.TempDir()
-	dir := writeThemesPlugin(t, root, themesPluginID, `"desktop.editor"`)
-	cfg := openThemesConfig(t, "desktop.editor", root)
+	dir := writeThemesPlugin(t, root, themesPluginID, `"desktop.notes"`)
+	cfg := openThemesConfig(t, "desktop.notes", root)
 	service, err := cfg.Themes(nil)
 	if err != nil {
 		t.Fatal(err)

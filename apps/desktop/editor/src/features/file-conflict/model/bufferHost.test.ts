@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
-import { UnsavedBuffersError, type FileBuffers } from '@numen/plugin-loader'
+import { UnsavedBuffersError, type FileBuffers } from '@numen/plugin-host'
 import { useOpenNotes, flattenOpenNotes } from '@/entities/note'
 import { answerNotes } from '@/testing/noteCore'
 import { createBufferHost } from './bufferHost'

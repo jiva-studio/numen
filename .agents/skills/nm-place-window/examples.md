@@ -68,7 +68,7 @@ A scenario like this is a feature because it is something a person resolves, and
 
 ## Wiring is `app`: hand a slice's state to a host contract
 
-`apps/desktop/editor/src/app/window/createPluginServices.ts` builds the services a plugin is given from slices of the window: it passes `createWindowVaults` of `apps/desktop/editor/src/features/plugin-host/model/window/createWindowVaults.ts` the vault list and the function that opens a vault, and gets the plugin host's `VaultsHost` back. `createWindowVaults(deps)` holds no rule of its own; it connects two lower things to a contract of `@numen/plugin-loader`. The `app` file holds only the choice of what is connected to what.
+`apps/desktop/editor/src/app/window/createPluginServices.ts` builds the services a plugin is given from slices of the window: it passes `createWindowVaults` of `apps/desktop/editor/src/features/plugin-host/model/window/createWindowVaults.ts` the vault list and the function that opens a vault, and gets the plugin host's `VaultsHost` back. `createWindowVaults(deps)` holds no rule of its own; it connects two lower things to a contract of `@numen/plugin-host`. The `app` file holds only the choice of what is connected to what.
 
 `createWindowVaults.test.ts` beside it calls the function with a real reactive vault list and checks the state a plugin reads and the vault it opens; a spy is only on `openVault`, the edge.
 
@@ -80,4 +80,4 @@ The vault list comes from the `entities/vault` slice.
 
 ## What a plugin-facing window part looks like
 
-`apps/desktop/flashcards/src/app/` today holds `host.ts` (the plugin host for the target `desktop.flashcards`), `windowVaults.ts`, `windowCommands.ts` (a `CommandsHost` that lists no command) and `agent.ts`. Each implements one contract of `@numen/plugin-loader` for this window, and none holds a card rule: study, scheduling and card drawing are in `plugins/views-flashcards-studio` and the core. In the target, files that hold a scenario or a thing (the appearance commands, the task stream, the vault list) leave `app/` for their slices, and what remains in `app/plugins/` is the contracts.
+`apps/desktop/flashcards/src/app/` today holds `host.ts` (the plugin host for the target `desktop.cards`), `windowVaults.ts`, `windowCommands.ts` (a `CommandsHost` that lists no command) and `agent.ts`. Each implements one contract of `@numen/plugin-host` for this window, and none holds a card rule: study, scheduling and card drawing are in `plugins/views-flashcards-studio` and the core. In the target, files that hold a scenario or a thing (the appearance commands, the task stream, the vault list) leave `app/` for their slices, and what remains in `app/plugins/` is the contracts.

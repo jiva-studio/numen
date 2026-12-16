@@ -109,7 +109,7 @@ func TestCompositionRootRule_ExemptsTheContainerAndTheApplicationRoots(t *testin
 		{load.NumenRoot + "apps/desktop/cmd/numen", true},
 		{load.NumenRoot + "apps/desktop/app", true},
 		{load.NumenRoot + "apps/mobile/app/sub", true},
-		{load.NumenRoot + "apps/desktop/internal/platform", false},
+		{load.NumenRoot + "libs/core/platform", false},
 		{load.CoreImportPath + "/internal/adapterlib/wire", false},
 		{load.CoreImportPath + "/adapter/window/editor", false},
 		{load.NumenRoot + "apps/desktop/application", false},

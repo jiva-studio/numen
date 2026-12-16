@@ -4,7 +4,7 @@
  * because an indexing begins without the page asking for one.
  */
 import { computed, onMounted, onUnmounted, shallowRef } from 'vue'
-import { createBackgroundTaskHost, getFailedTasks, type WorkTask } from '@numen/plugin-loader'
+import { createBackgroundTaskHost, getFailedTasks, type WorkTask } from '@numen/plugin-host'
 import type { NoticeQueue } from '@numen/workbench'
 import { formatError } from '@/shared/api/errors'
 import { WINDOW_SOURCE } from '@/shared/lib/window'

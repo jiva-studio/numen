@@ -3,7 +3,7 @@
  * commands, and the commands a plugin runs.
  */
 import type { Component } from 'vue'
-import type { PluginHost } from '@numen/plugin-loader'
+import type { PluginHost } from '@numen/plugin-host'
 import type { Command } from '@/entities/command'
 import type { CommandDeps, CommandTarget } from '@/shared/model/command'
 import {

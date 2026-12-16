@@ -45,7 +45,7 @@ const writePluginFixture = (root, name, { manifest, frontend, backend }) => {
       id: `md.numen.${name.replaceAll('-', '.')}`,
       name,
       version: '2026.11.1',
-      targets: ['desktop.editor'],
+      targets: ['desktop.notes'],
       ...manifest,
     }),
   )

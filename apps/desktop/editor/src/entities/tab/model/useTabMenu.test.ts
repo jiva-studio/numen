@@ -10,7 +10,7 @@ import {
   type SlotHost,
   type SlotItem,
   type CommandTarget as RunTarget,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import { useTabMenu, type NoteKind } from './useTabMenu'
 
 const ATLAS = 'org.example.atlas'

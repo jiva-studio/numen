@@ -1,5 +1,5 @@
 import { onMounted, onUnmounted, shallowRef } from 'vue'
-import type { SlotLayout } from '@numen/plugin-loader'
+import type { SlotLayout } from '@numen/plugin-host'
 import { runInBackground } from '@numen/ui'
 import type { SlotLayoutSource } from '../api/settings'
 

@@ -23,7 +23,7 @@ const importerID = "md.numen.tools.media.importer"
 // switch, the way the importer plugin declares its settings.
 const importerManifest = `{
 	"id": "md.numen.tools.media.importer", "name": "Importer", "version": "1.0.0",
-	"capabilities": [], "targets": ["desktop.editor"],
+	"capabilities": [], "targets": ["desktop.notes"],
 	"backend": {"entrypoint": "bin/x"},
 	"settings": [
 		{"key": "ytDlp", "type": "string", "title": "yt-dlp", "default": ""},
@@ -43,7 +43,7 @@ func installationWith(t *testing.T, content string) (container.TestInstallation,
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(importerManifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", plugins)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", plugins)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}

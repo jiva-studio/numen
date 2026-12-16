@@ -18,7 +18,9 @@ libs/core/kernel/                       the hexagon
 │   ├── cli/                     driving: the command line; parses arguments, calls use cases, prints
 │   ├── window/                  driving: cut by wire service, one adapter type per RPC service; no object holds them all
 │   ├── index/                   driven: the SQLite index; stores and reads, never cuts or ranks
-│   └── settings/                driven: the settings file, its lock and its on-disk layout
+│   ├── settings/                driven: the settings file, its lock and its on-disk layout
+│   ├── keychain/                driven: the system keychain and the credentials file beside the settings
+│   └── plugindirs/              the folders of this machine that plugins are discovered from
 ├── internal/
 │   ├── adapter/
 │   │   ├── filesystem/          driven: vault reader, writer, watcher, identity files
@@ -31,10 +33,12 @@ libs/core/kernel/                       the hexagon
 │   └── testsupport/             helpers for tests
 └── container/                   the composition root, wiring only: entry points here, its parts in internal/
 
+libs/core/platform/              what this machine supplies to the core of a desktop process: data paths, the key store, the plugin host; the windows and the command line start from it
+
 apps/desktop/                    thin shells
 ├── cmd/<binary>/                main: flags, then app.Run
 ├── app/                         the window application: options, toolkit, menus, quit, wiring of the toolkit to the container
-└── internal/                    pieces only this application uses (keychain, platform paths, shutdown, version)
+└── internal/                    pieces only this application uses (shutdown, version)
 ```
 
 ## What each folder may import

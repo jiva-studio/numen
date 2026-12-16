@@ -5,7 +5,7 @@
   "protocol": 1,
   "description": "Reads and sets the tags of notes in their frontmatter, finds notes by tag in queries and lists the tags for agents",
   "capabilities": ["tools"],
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "activationEvents": [{ "event": "onFilesChanged:text/markdown" }],
   "contributes": {
     "category": "tools",

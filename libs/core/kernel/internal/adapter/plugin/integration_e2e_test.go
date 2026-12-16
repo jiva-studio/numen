@@ -24,7 +24,7 @@ func TestRealEmbeddingPluginProcessE2E(t *testing.T) {
 		t.Skipf("Embeddings binary not found at %s; skipping real process E2E test", embeddingsBin)
 	}
 
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", pluginsDir)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", pluginsDir)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatalf("Discover failed: %v", err)
 	}

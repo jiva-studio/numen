@@ -6,6 +6,7 @@
     "libs/plugin/catalog": ["libs/shared/atomicfile", "libs/shared/note", "libs/shared/pathscope", "libs/shared/protocol"],
     "libs/plugin/sdk-go": ["libs/shared/atomicfile", "libs/shared/identity", "libs/shared/netaddr", "libs/shared/note", "libs/shared/pathscope", "libs/shared/protocol", "libs/shared/rerank"],
     "libs/core/kernel": ["libs/shared/atomicfile", "libs/shared/identity", "libs/shared/licensing", "libs/shared/netaddr", "libs/shared/note", "libs/shared/pathscope", "libs/plugin/catalog", "libs/shared/protocol", "libs/shared/rerank"],
+    "libs/core/platform": ["libs/core/kernel", "libs/plugin/catalog", "libs/shared/atomicfile", "libs/shared/identity", "libs/shared/licensing", "libs/shared/netaddr", "libs/shared/note", "libs/shared/pathscope", "libs/shared/protocol", "libs/shared/rerank"],
     "libs/shared/identity": ["libs/shared/netaddr"],
     "libs/shared/netaddr": [],
     "libs/shared/licensing": [],
@@ -23,7 +24,7 @@
     "libs/shared/result": { "name": "@numen/result", "dependsOn": [] },
     "libs/core/client": { "name": "@numen/core-client", "dependsOn": ["libs/shared/protocol", "libs/shared/result"] },
     "libs/plugin/sdk-ts": { "name": "@numen/plugin-sdk", "dependsOn": ["libs/shared/protocol", "libs/shared/rerank", "libs/shared/result", "libs/ui/components"] },
-    "libs/plugin/loader": { "name": "@numen/plugin-loader", "dependsOn": ["libs/plugin/sdk-ts", "libs/core/client", "libs/shared/result"] },
+    "libs/plugin/host": { "name": "@numen/plugin-host", "dependsOn": ["libs/plugin/sdk-ts", "libs/core/client", "libs/shared/result"] },
     "libs/plugin/manager": { "name": "@numen/plugin-manager", "dependsOn": ["libs/ui/components"] }
   }
 }

@@ -108,7 +108,7 @@ func writeRestartedPlugin(t *testing.T) string {
 		"name": "All",
 		"version": "1.0.0",
 		"capabilities": ["search.source", "tools"],
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"permissions": ["vault:read", "link:open"],
 		"backend": {"entrypoint": "bin/stub"}
 	}`
@@ -123,7 +123,7 @@ func writeRestartedPlugin(t *testing.T) string {
 func TestABridgeReachesItsPluginStartedAgainOnAnotherPort(t *testing.T) {
 	for _, tc := range getBridgeContracts() {
 		t.Run(tc.name, func(t *testing.T) {
-			host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", writeRestartedPlugin(t))
+			host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", writeRestartedPlugin(t))
 			if err := host.Management.Discovery.Discover(); err != nil {
 				t.Fatal(err)
 			}

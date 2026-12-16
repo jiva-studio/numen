@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/jiva-studio/numen/apps/desktop/internal/platform"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	"github.com/jiva-studio/numen/libs/core/platform"
 )
 
 func isolateConfigEnv(t *testing.T) {
@@ -27,7 +27,7 @@ func TestConfigureLocations(t *testing.T) {
 	isolateConfigEnv(t)
 
 	dir := t.TempDir()
-	services := platform.NewPluginServices(platform.TargetEditor, filepath.Join(dir, "default.db"))
+	services := platform.NewPluginServices(platform.TargetNotes, filepath.Join(dir, "default.db"))
 	base := container.Config{
 		Paths: container.Paths{
 			IndexPath:    filepath.Join(dir, "default.db"),
@@ -61,7 +61,7 @@ func TestMakeDeps(t *testing.T) {
 	isolateConfigEnv(t)
 
 	dir := t.TempDir()
-	services := platform.NewPluginServices(platform.TargetEditor, filepath.Join(dir, "default.db"))
+	services := platform.NewPluginServices(platform.TargetNotes, filepath.Join(dir, "default.db"))
 	cfg := container.Config{
 		Paths: container.Paths{
 			IndexPath:    filepath.Join(dir, "index.db"),

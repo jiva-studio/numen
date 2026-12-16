@@ -15,7 +15,7 @@ import {
   NO_WINDOW,
   NO_WORK,
   type PluginHost,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import type { DeclaredCommand } from '@/entities/plugin'
 import { useDeclaredCommands } from './declaredCommands'
 import { UNANSWERED_RUNS } from '@/testing/declaredCommands'
@@ -49,7 +49,7 @@ async function createWindow() {
   })
   const reportCommandIssue = vi.fn()
   const host = createPluginHost({
-    window: { ...NO_WINDOW, target: 'desktop.editor' },
+    window: { ...NO_WINDOW, target: 'desktop.notes' },
     kinds: {
       ...NO_KINDS,
       registerKind: vi.fn(() => vi.fn()),

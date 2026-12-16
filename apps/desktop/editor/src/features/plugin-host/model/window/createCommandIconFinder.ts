@@ -1,5 +1,5 @@
 import type { Component } from 'vue'
-import type { PluginHost } from '@numen/plugin-loader'
+import type { PluginHost } from '@numen/plugin-host'
 import { createNamedIcon } from '@numen/ui'
 import { getPaletteId, type DeclaredCommand } from '@/entities/plugin'
 

@@ -1644,7 +1644,7 @@
         "apps/desktop/flashcards/src/**",
         "apps/mobile/src/**",
         "libs/core/client/src/**",
-        "libs/plugin/loader/src/**",
+        "libs/plugin/host/src/**",
         "libs/plugin/manager/src/**",
         "libs/plugin/sdk-go/**/*.go",
         "libs/plugin/sdk-ts/src/**",

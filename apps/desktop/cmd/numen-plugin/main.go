@@ -4,7 +4,7 @@ package main
 import (
 	"os"
 
-	"github.com/jiva-studio/numen/apps/desktop/internal/plugincli"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/plugincli"
 )
 
 func main() {

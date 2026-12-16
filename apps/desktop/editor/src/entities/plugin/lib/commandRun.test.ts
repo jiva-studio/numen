@@ -2,7 +2,7 @@
  * Which commands a run names the file for: those whose condition reads the target.
  */
 import { describe, expect, it } from 'vitest'
-import { createWhenReader } from '@numen/plugin-loader'
+import { createWhenReader } from '@numen/plugin-host'
 import { getRunPath } from './commandRun'
 
 describe('a command over a target', () => {

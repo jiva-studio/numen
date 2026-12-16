@@ -14,7 +14,7 @@ import (
 func TestADependencyCannotNameAVariableTheHostOwnsOrAMalformedOne(t *testing.T) {
 	for _, name := range []string{"NUMEN_PLUGIN_TOKEN", "NUMEN_PLUGIN_PORT", "NUMEN_HOST_PORT", "NUMEN_VAULT_PATH", "A=B", "", "BAD NAME", "X\x00Y"} {
 		t.Run(name, func(t *testing.T) {
-			host := pluginhost.New(testsupport.GetMachine(), "desktop.editor")
+			host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes")
 			t.Cleanup(func() {
 				if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), 0); err != nil {
 					t.Error(err)

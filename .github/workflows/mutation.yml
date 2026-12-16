@@ -18,6 +18,11 @@ name: Mutation
 # The targets and their shards are found in the tree by
 # `tools/ci-mutation/shards.mjs`: every Go module with tests and every
 # workspace package and plugin with a Vitest config.
+#
+# Only a run of every package on main saves the caches, rewrites the issues and
+# publishes the scores. A run on another ref, or of some packages, reads the
+# cache and reports in its artifacts and job summaries alone, in its own
+# concurrency group.
 on:
   schedule:
     - cron: '23 1 * * 1-6'
@@ -28,9 +33,13 @@ on:
         description: 'Target, as `node tools/ci-mutation/shards.mjs` names it, or all'
         type: string
         default: all
+      packages:
+        description: 'Go package patterns relative to the target, such as ./domain/vector/..., mutated in one shard; empty mutates the whole target'
+        type: string
+        default: ''
 
 concurrency:
-  group: mutation
+  group: ${{ github.ref == 'refs/heads/main' && 'mutation' || format('mutation-{0}', github.ref) }}
   cancel-in-progress: false
 
 permissions:
@@ -44,6 +53,7 @@ jobs:
     outputs:
       matrix: ${{ steps.list.outputs.matrix }}
       targets: ${{ steps.list.outputs.targets }}
+      publish: ${{ github.ref == 'refs/heads/main' && !inputs.packages }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,13 +62,17 @@ jobs:
       - id: list
         env:
           TARGET: ${{ inputs.target || 'all' }}
-        run: node tools/ci-mutation/shards.mjs "$TARGET" >> "$GITHUB_OUTPUT"
+          PACKAGES: ${{ inputs.packages }}
+        run: node tools/ci-mutation/shards.mjs "$TARGET" "$PACKAGES" >> "$GITHUB_OUTPUT"
 
   mutate:
     name: Mutate ${{ matrix.name }}
     needs: shards
     runs-on: ubuntu-latest
     timeout-minutes: 350
+    permissions:
+      actions: read
+      contents: read
     strategy:
       fail-fast: false
       max-parallel: 40
@@ -125,17 +139,35 @@ jobs:
           npm run build --prefix libs/ui/components
           npm run build --prefix libs/ui/workbench
 
-      # `-run-` ends the target's name in the key, so `apps-desktop` matches no key of `apps-desktop-editor`.
-      - name: Restore the target's cache
+      # The target's cache is the artifact the last run on main left. The Actions cache evicts what was read
+      # longest ago once the repository passes 10 GB, which a cache read once a night always is.
+      - name: Find the target's cache
+        id: previous
         if: github.event.schedule != '23 1 * * 0'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ matrix.target }}
+        run: echo "run=$(.github/scripts/find-mutation-cache.sh "$TARGET")" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the target's cache
+        if: steps.previous.outputs.run != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          name: merged-cache-${{ matrix.target }}
           path: .mutation/cache
-          key: mutation-${{ matrix.target }}-run-${{ github.run_id }}
-          restore-keys: mutation-${{ matrix.target }}-run-
+          run-id: ${{ steps.previous.outputs.run }}
+          github-token: ${{ github.token }}
 
       # Every 30 seconds a `probe:` line records the runner's available memory,
       # used swap, free disk and the five processes with the largest RSS.
+      #
+      # Each Go mutant compiles its package and the packages that import it into
+      # the build cache, which no later mutant reads, and a shard of several hours
+      # fills the disk with them. Every 10 minutes the files the shard wrote to the
+      # build cache or read from it and did not read for two hours are deleted, and
+      # a probe line records the size of the cache. The go command marks a file it
+      # reads once its mark is an hour old, so a file still read is never two hours
+      # old.
       #
       # The shard runs in a systemd scope capped at 12G with no swap. Past the
       # cap the kernel kills the scope's largest process, the test binary, and
@@ -146,13 +178,22 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
           SHARD: ${{ matrix.shard }}
+          PACKAGES: ${{ matrix.packages }}
+          GO_BUILD_CACHE: ${{ steps.go-cache-path.outputs.build }}
           VITE_CONFIG_NATIVE_IGNORE_WARNING: 'true'
         run: |
+          started=$(mktemp)
+          tick=0
           while sleep 30; do
             memory=$(free -m | awk '/^Mem:/ {printf "mem_avail=%s/%sM", $7, $2} /^Swap:/ {printf " swap_used=%s/%sM", $3, $2}')
             disk="disk_root=$(df -h --output=avail / | tail -1 | tr -d ' ') disk_workspace=$(df -h --output=avail . | tail -1 | tr -d ' ')"
             top=$(ps -eo rss=,comm= --sort=-rss | head -5 | awk '{printf " %s=%dM", $2, $1 / 1024}')
             echo "probe: $memory $disk rss:$top"
+            tick=$((tick + 1))
+            if [ -n "$GO_BUILD_CACHE" ] && [ $((tick % 20)) -eq 0 ]; then
+              find "$GO_BUILD_CACHE" -mindepth 2 -type f -newer "$started" -mmin +120 -delete 2>/dev/null || true
+              echo "probe: go_build_cache=$(du -sh "$GO_BUILD_CACHE" | cut -f1)"
+            fi
           done &
           probe=$!
           trap 'kill "$probe"' EXIT
@@ -160,7 +201,14 @@ jobs:
             --uid="$(id -u)" --gid="$(id -g)" \
             -p MemoryMax=12G -p MemorySwapMax=0 -p OOMPolicy=continue \
             -- env "PATH=$PATH" "HOME=$HOME" \
-            node tools/ci-mutation/mutate.mjs "$TARGET" --shard "$SHARD"
+            node tools/ci-mutation/mutate.mjs "$TARGET" --shard "$SHARD" --packages "$PACKAGES"
+
+      - name: Write the survivors to the summary
+        if: always()
+        env:
+          TARGET: ${{ matrix.target }}
+          NAME: ${{ matrix.name }}
+        run: node tools/ci-mutation/summary.mjs "$TARGET" "$NAME" >> "$GITHUB_STEP_SUMMARY"
 
       # download-artifact puts a lone artifact at the root, so the file carries the shard's name.
       - name: Name the cache by its shard
@@ -175,6 +223,9 @@ jobs:
               cp ".mutation/cache/$TARGET.$tool.json" ".mutation/shard-cache/$NAME.$tool.json"
             fi
           done
+          if [ -f ".mutation/cache/$NAME.paths.json" ]; then
+            cp ".mutation/cache/$NAME.paths.json" .mutation/shard-cache/
+          fi
 
       - name: Upload the cache
         if: always()
@@ -197,9 +248,12 @@ jobs:
   cache:
     name: Cache ${{ matrix.target }}
     needs: [shards, mutate]
-    if: always() && needs.shards.result == 'success'
+    if: always() && needs.shards.result == 'success' && needs.shards.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -209,12 +263,21 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Find the target's cache
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ matrix.target }}
+        run: echo "run=$(.github/scripts/find-mutation-cache.sh "$TARGET")" >> "$GITHUB_OUTPUT"
+
       - name: Restore the target's cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.previous.outputs.run != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          name: merged-cache-${{ matrix.target }}
           path: .mutation/cache
-          key: mutation-${{ matrix.target }}-run-${{ github.run_id }}
-          restore-keys: mutation-${{ matrix.target }}-run-
+          run-id: ${{ steps.previous.outputs.run }}
+          github-token: ${{ github.token }}
 
       # The pattern also matches targets whose name extends this one, which the merge ignores.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -229,15 +292,18 @@ jobs:
         run: node tools/ci-mutation/cache.mjs "$TARGET" .mutation/shards
 
       - name: Save the target's cache
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: .mutation/cache
-          key: mutation-${{ matrix.target }}-run-${{ github.run_id }}
+          name: merged-cache-${{ matrix.target }}
+          path: .mutation/cache/
+          if-no-files-found: ignore
+          retention-days: 30
+          overwrite: true
 
   issues:
     name: Issues
     needs: [shards, mutate]
-    if: always() && needs.shards.result == 'success'
+    if: always() && needs.shards.result == 'success' && needs.shards.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -280,7 +346,7 @@ jobs:
   quality:
     name: Plugin quality
     needs: [shards, mutate]
-    if: always() && needs.shards.result == 'success'
+    if: always() && needs.shards.result == 'success' && needs.shards.outputs.publish == 'true'
     environment: production
     concurrency:
       group: plugin-quality-publish

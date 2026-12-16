@@ -21,7 +21,7 @@ const repositoryPlugins = "../../../../../../../plugins"
 
 func newRepositoryHandler(b *testing.B) *command.Handler {
 	b.Helper()
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", repositoryPlugins)
+	host := pluginhost.New(b, testsupport.GetMachine(), "desktop.notes", repositoryPlugins)
 	b.Cleanup(func() {
 		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(b.Context()), 0); err != nil {
 			b.Error(err)

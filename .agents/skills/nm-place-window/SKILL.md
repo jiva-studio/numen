@@ -123,14 +123,14 @@ apps/desktop/flashcards/src/
 ├── app/
 │   ├── App.vue                   the root: the chooser, or the plugin view for the chosen vault
 │   ├── window/                   createWindow(): creates the notices, the tabs and the services in the order they depend on each other, then the host
-│   ├── plugins/                  the loader's createPluginHost for the target desktop.flashcards: binds the tabs, vaults, commands (none) and background tasks
+│   ├── plugins/                  the loader's createPluginHost for the target desktop.cards: binds the tabs, vaults, commands (none) and background tasks
 │   └── app.css                   the entry style sheet
 ├── pages/
 │   └── vault-chooser/            the screen with the vaults to choose from: ui/ (VaultChooser.vue, MountedView.vue: renders a view a plugin declares into an element), lib/ (rows, the key that opens a vault)
 ├── features/
 │   ├── app-start/                start the plugins the core lists and tell when the window can be drawn: model/
 │   ├── appearance/               the appearance and the theme palette of @numen/workbench over the theme service: api/, model/
-│   └── window-tasks/             the background task host of @numen/plugin-loader over the window service stream: api/, model/
+│   └── window-tasks/             the background task host of @numen/plugin-host over the window service stream: api/, model/
 ├── entities/
 │   ├── vault/                    the vaults of the installation: api/ (vaults service), lib/ (VaultRow)
 │   ├── tab/                      the tab kinds the plugins register and the one tab the window shows, a plugin view opened on a vault: model/ (open and close), lib/

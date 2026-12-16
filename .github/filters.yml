@@ -51,6 +51,7 @@ notes_lib: &notes_lib
   - libs/shared/note/**
 core_lib: &core_lib
   - libs/core/kernel/**
+  - libs/core/platform/**
   - libs/plugin/catalog/**
 sdk_go_lib: &sdk_go_lib
   - libs/plugin/sdk-go/**
@@ -75,7 +76,7 @@ shell_lib: &shell_lib
 client_lib: &client_lib
   - libs/core/client/**
 host_lib: &host_lib
-  - libs/plugin/loader/**
+  - libs/plugin/host/**
   - libs/plugin/manager/**
 
 # What every Go module of the window and the phone builds on.

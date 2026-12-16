@@ -20,8 +20,8 @@ export type CatalogPlugin = Omit<RegistryPlugin, 'changelog'> & {
 
 /** The applications a plugin target names. */
 const APP_NAMES: Readonly<Record<string, string>> = {
-  'desktop.editor': 'Numen',
-  'desktop.flashcards': 'Numen Flashcards',
+  'desktop.notes': 'Numen',
+  'desktop.cards': 'Numen Flashcards',
 }
 
 const PLATFORM_NAMES: Readonly<Record<string, string>> = {
@@ -123,7 +123,7 @@ export function getSearchText(
 
 /** The path of a plugin's page. */
 export function getPluginPath(id: string): string {
-  return `/plugins/${id}`
+  return `/plugins/${id}/`
 }
 
 /** How many featured plugins the catalog shows as cards. */

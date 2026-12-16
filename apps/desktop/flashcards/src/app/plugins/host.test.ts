@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, effectScope, h, onScopeDispose } from 'vue'
-import { VAULT_SUMMARY, openExternalUrl } from '@numen/plugin-loader'
+import { VAULT_SUMMARY, openExternalUrl } from '@numen/plugin-host'
 import { createCoreTransport, createMockManifest } from '@numen/core-client/testing'
-import type { BackgroundTaskHost, VaultsHost, WindowHost } from '@numen/plugin-loader'
+import type { BackgroundTaskHost, VaultsHost, WindowHost } from '@numen/plugin-host'
 import { TARGET } from '@/shared/lib/window'
 import { createNoticeQueue } from '@numen/workbench'
 import { createPluginConnectionFinder, createWindowCommands } from '@/entities/plugin'
@@ -108,7 +108,7 @@ describe('createShellHost', () => {
     ).toBe('windows')
   })
 
-  it('activates a plugin in the window of the flashcards target', () => {
+  it('activates a plugin in the window of the cards target', () => {
     const { host } = createShellHost()
 
     expect(

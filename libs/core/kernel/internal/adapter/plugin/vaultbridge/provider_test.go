@@ -76,7 +76,7 @@ func startHost(t *testing.T, manifestText string, handle func(*http.ServeMux)) *
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(manifestText), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", root)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", root)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func startHost(t *testing.T, manifestText string, handle func(*http.ServeMux)) *
 }
 
 const providerManifest = `{"id": "org.example.cloud", "name": "Cloud", "version": "1.0.0",
-	"capabilities": ["vault.provider"], "targets": ["desktop.editor"], "backend": {"entrypoint": "bin/run"}}`
+	"capabilities": ["vault.provider"], "targets": ["desktop.notes"], "backend": {"entrypoint": "bin/run"}}`
 
 func newProvider(host *pluginhost.Host) *vaultbridge.Provider {
 	roles := pluginhost.Join(host)
@@ -150,7 +150,7 @@ func TestListRemoteVaults_PluginRefuses_ReturnsTheReason(t *testing.T) {
 
 func TestRemoteVaultsCannotBeListedWhenNoPluginProvidesThem(t *testing.T) {
 	host := startHost(t, `{"id": "org.example.other", "name": "Other", "version": "1.0.0",
-		"targets": ["desktop.editor"], "backend": {"entrypoint": "bin/run"}}`, func(*http.ServeMux) {})
+		"targets": ["desktop.notes"], "backend": {"entrypoint": "bin/run"}}`, func(*http.ServeMux) {})
 
 	_, err := newProvider(host).ListRemoteVaults(t.Context())
 

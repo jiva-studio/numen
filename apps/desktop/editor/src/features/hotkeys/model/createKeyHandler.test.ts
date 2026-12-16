@@ -14,7 +14,7 @@ import {
   NO_VAULT,
   NO_WINDOW,
   NO_WORK,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import { COMMAND, type CommandTarget } from '@/shared/model/command'
 import type { DeclaredKeybinding } from '@/entities/plugin'
 import { createAppKeyRunner, createKeyHandler } from './createKeyHandler'
@@ -43,7 +43,7 @@ const bind = (
 
 const setup = (keybindings: readonly DeclaredKeybinding[], takesKey = false) => {
   const host = createPluginHost({
-    window: { ...NO_WINDOW, target: 'desktop.editor' },
+    window: { ...NO_WINDOW, target: 'desktop.notes' },
     plugins: NO_PLUGINS,
     commands: NO_COMMANDS,
     kinds: { ...NO_KINDS, registerKind: () => () => undefined },

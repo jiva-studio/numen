@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 )
@@ -14,7 +14,7 @@ const acpManifest = `{
 	"id": "md.numen.agents.acp",
 	"name": "ACP Agents",
 	"version": "1.0.0",
-	"targets": ["desktop.editor"],
+	"targets": ["desktop.notes"],
 	"settings": [{"key": "executablePath", "type": "file", "multiple": true, "title": "Executable Paths", "default": ""}]
 }`
 
@@ -32,7 +32,7 @@ func TestExecutablePathHasNoDefaultOrOptionsFromThePath(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(acpManifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	management, _ := container.NewPluginRoles(testsupport.GetMachine(), "desktop.editor", root)
+	management := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", root).Management
 	if err := management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}

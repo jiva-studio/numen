@@ -19,7 +19,7 @@ import {
   NO_WINDOW,
   NO_WORK,
   type NoteTabState,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import { asFailure, asValue } from '@numen/result'
 import { createNoteEditors } from '@/features/file-conflict'
 import { createAnsweredApi } from '@/testing/coreAnswers'
@@ -90,7 +90,7 @@ function openNoteEditorView(path: string, core: ReturnType<typeof createCore>) {
     quit.catch(() => undefined)
   }
   const host = createPluginHost({
-    window: { ...NO_WINDOW, target: 'desktop.editor' },
+    window: { ...NO_WINDOW, target: 'desktop.notes' },
     plugins: NO_PLUGINS,
     commands: NO_COMMANDS,
     kinds: { ...NO_KINDS, registerKind: () => () => undefined, getNoteBuffer: () => editors.notes },

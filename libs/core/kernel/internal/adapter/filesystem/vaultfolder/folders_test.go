@@ -145,3 +145,29 @@ func TestAFolderIsRemovedOnlyWhenItIsEmpty(t *testing.T) {
 		t.Errorf("the filled folder was removed: %v", err)
 	}
 }
+
+func TestTheRealPathResolvesLinksAndKeepsThePartThatDoesNotExistYet(t *testing.T) {
+	root := testsupport.CreateTempDir(t)
+	shelf := filepath.Join(root, "Shelf")
+	if err := os.Mkdir(shelf, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "Alias")
+	if err := os.Symlink(shelf, link); err != nil {
+		t.Skipf("this machine does not make symlinks: %v", err)
+	}
+	var folders vaultfolder.Folders
+
+	cases := map[string]string{
+		link:                                    shelf,
+		filepath.Join(link, "Travel"):           filepath.Join(shelf, "Travel"),
+		filepath.Join(link, "Travel", "Spring"): filepath.Join(shelf, "Travel", "Spring"),
+		filepath.Join("Missing", "Travel"):      filepath.Join("Missing", "Travel"),
+	}
+
+	for path, want := range cases {
+		if got := folders.GetRealPath(path); got != want {
+			t.Errorf("the real path of %s is %s, want %s", path, got, want)
+		}
+	}
+}

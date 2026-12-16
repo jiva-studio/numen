@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import * as hostModules from '@numen/plugin-loader/vite'
+import * as hostModules from '@numen/plugin-host/vite'
 import { createWindowConfig } from '@numen/workbench/vite'
 
 // `@/` is the window's own source. A path leaving its own folder is written

@@ -3,7 +3,7 @@
  * target, or a command a plugin registered with items; and a run of one with the item picked.
  */
 import { describe, expect, it, vi } from 'vitest'
-import type { CommandNote, CommandTarget as RunTarget } from '@numen/plugin-loader'
+import type { CommandNote, CommandTarget as RunTarget } from '@numen/plugin-host'
 import type { Command } from '@/entities/command'
 import type { CommandTarget } from '@/shared/model/command'
 import { createCommandItems } from './commandItems'

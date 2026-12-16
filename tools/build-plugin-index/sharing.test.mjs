@@ -12,7 +12,7 @@ const manifest = {
   id: 'md.numen.tools.sample',
   name: 'Sample',
   version: '1.0.0',
-  targets: ['desktop.editor'],
+  targets: ['desktop.notes'],
   contributes: { commands: [{ id: 'vault.sync', title: 'Sync this vault', icon: 'refresh-cw' }] },
   settings: [{ key: 'server', type: 'string', title: 'Server', default: '' }],
 }

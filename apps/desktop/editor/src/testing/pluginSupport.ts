@@ -8,7 +8,7 @@ import type {
   HostSlots,
   HostVault,
   PluginStatus,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import type { NoticeQueue, WindowPlatform } from '@numen/workbench'
 import type { SettingsStore } from '@/entities/settings'
 import type { WindowTabs } from '@/entities/tab'

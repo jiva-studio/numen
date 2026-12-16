@@ -18,7 +18,7 @@ import (
 )
 
 // target is the window whose plugins the core serves.
-const target = "desktop.editor"
+const target = "desktop.notes"
 
 // readHeaderTimeout is how long a client may take to send its request headers.
 const readHeaderTimeout = 10 * time.Second

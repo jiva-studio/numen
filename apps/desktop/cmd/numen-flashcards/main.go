@@ -1,6 +1,6 @@
 // Command numen-flashcards is the window in which the user reviews cards.
 //
-// It is a shell over the plugins whose manifests name the desktop.flashcards target: it loads their
+// It is a shell over the plugins whose manifests name the desktop.cards target: it loads their
 // frontends over HTTP, forwards the calls for the services they serve, and exposes every vault of
 // the installation to them. A vault the index does not carry is read into it when a plugin queries it.
 package main
@@ -20,12 +20,12 @@ import (
 	"github.com/jiva-studio/numen/apps/desktop/internal/console"
 	"github.com/jiva-studio/numen/apps/desktop/internal/desktophost"
 	"github.com/jiva-studio/numen/apps/desktop/internal/frame"
-	"github.com/jiva-studio/numen/apps/desktop/internal/platform"
 	"github.com/jiva-studio/numen/apps/desktop/internal/shutdown"
 	"github.com/jiva-studio/numen/apps/desktop/internal/themes"
 	"github.com/jiva-studio/numen/apps/desktop/internal/version"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/shell"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	"github.com/jiva-studio/numen/libs/core/platform"
 )
 
 const appName = "numen-flashcards"
@@ -76,7 +76,7 @@ func reportStartFailure(cfg container.Config, services platform.Installation, de
 }
 
 func makeServices(indexPath string, out io.Writer) platform.Installation {
-	services := platform.NewPluginServices(platform.TargetFlashcards, indexPath)
+	services := platform.NewPluginServices(platform.TargetCards, indexPath)
 	services.Resources.ErrorHandler = func(err error) {
 		// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="the branch returns where the function ends, so skipping it or inverting its condition ends the function at the same point"
 		if _, writeErr := fmt.Fprintln(out, appName+":", err); writeErr != nil {
@@ -105,7 +105,7 @@ func run(cfg container.Config, services platform.Installation, debugOpts debugOp
 	}
 
 	opening := container.ShellRequest{
-		Target: platform.TargetFlashcards,
+		Target: platform.TargetCards,
 		Log:    container.ShellLog{Out: os.Stderr, Label: appName, Notify: notifyUser},
 	}
 	started, err := cfg.OpenShell(services.Execution, services.Preferences, services.Endpoints, services.Resources, ctx, opening)

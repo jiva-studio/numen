@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { PluginHost } from '@numen/plugin-loader'
+import type { PluginHost } from '@numen/plugin-host'
 import { createNamedIcon } from '@numen/ui'
 import { createCommandRegistry } from '@/shared/model/command'
 import { createAnsweredApi } from '@/testing/coreAnswers'

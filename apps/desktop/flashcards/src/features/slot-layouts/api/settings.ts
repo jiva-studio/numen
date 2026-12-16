@@ -1,4 +1,4 @@
-import type { SlotLayout } from '@numen/plugin-loader'
+import type { SlotLayout } from '@numen/plugin-host'
 import type { WindowClients } from '@/shared/api/clients'
 import { createSettingsFollower } from '@/shared/api/settingsFollower'
 

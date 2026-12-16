@@ -1,4 +1,4 @@
-import type { NoteTabState } from '@numen/plugin-loader'
+import type { NoteTabState } from '@numen/plugin-host'
 
 /** The state of a tab that lays its content out again on request. */
 export type MeasurableState = Required<Pick<NoteTabState, 'measure'>>

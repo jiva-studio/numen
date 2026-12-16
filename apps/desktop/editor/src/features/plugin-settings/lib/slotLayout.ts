@@ -1,4 +1,4 @@
-import { arrangeByLayout, insertSeparators, SLOT_SEPARATOR_ID } from '@numen/plugin-loader'
+import { arrangeByLayout, insertSeparators, SLOT_SEPARATOR_ID } from '@numen/plugin-host'
 import type { JsonValue } from '@/shared/api/json'
 import type { SlotContributor, SlotGroup } from '../types'
 

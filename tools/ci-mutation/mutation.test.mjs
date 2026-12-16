@@ -8,10 +8,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import {
+  getGoCommonPrefix,
   getGoPackage,
   keepFiles,
+  mapGoRunPaths,
   mergeGoCaches,
   mergeStrykerReports,
+  toGoModuleCache,
+  toGoRunCache,
   writeMergedCache,
 } from './cache.mjs'
 import {
@@ -37,6 +41,7 @@ import {
 } from './mutate.mjs'
 import { listShards } from './shards.mjs'
 import { getOriginalText, readMutants, summarize } from './report.mjs'
+import { renderSummary } from './summary.mjs'
 import {
   assignShards,
   findTestdata,
@@ -50,6 +55,7 @@ import {
   isMutatedSource,
   keepOnly,
   nameTargets,
+  parsePackages,
   pickShard,
   root,
 } from './targets.mjs'
@@ -292,8 +298,12 @@ test('generated Go files are excluded by header and mixed packages exclude them 
   assert.deepEqual(
     collectGoPackages('libs/plugin/sdk-go', listed, (path) => mutated.has(path)),
     [
-      { pkg: './contracts/acp', excluded: ['contracts/acp/acp.pb.go'] },
-      { pkg: './host', excluded: ['host/events.go'] },
+      {
+        pkg: './contracts/acp',
+        files: ['contracts/acp/acp.pb.go', 'contracts/acp/task.go'],
+        excluded: ['contracts/acp/acp.pb.go'],
+      },
+      { pkg: './host', files: ['host/events.go', 'host/client.go'], excluded: ['host/events.go'] },
     ],
   )
   assert.equal(getTarget('libs-shared-protocol').shards, 1)
@@ -565,6 +575,73 @@ test('the mutants a file run prints are the unnoticed ones, in line order', () =
   ])
 })
 
+test('package patterns are read relative to the module and nothing else passes', () => {
+  assert.deepEqual(parsePackages(''), [])
+  assert.deepEqual(parsePackages(undefined), [])
+  assert.deepEqual(parsePackages(' ./domain/vector/...,./usecase/vault  . ./...'), [
+    './domain/vector/...',
+    './usecase/vault',
+    '.',
+    './...',
+  ])
+  for (const bad of ['domain/vector', '../x', './a/../b', '-toolexec=x', './a/...b', '/abs', './.hidden']) {
+    assert.throws(() => parsePackages(bad), /not a package pattern/, bad)
+  }
+})
+
+test('packages make one shard of their Go target, named as the target', () => {
+  assert.deepEqual(listShards('libs-core-kernel', ['./domain/vector/...', './usecase/vault']), [
+    {
+      target: 'libs-core-kernel',
+      kind: 'go',
+      at: 'libs/core/kernel',
+      shard: '1/1',
+      name: 'libs-core-kernel',
+      packages: './domain/vector/... ./usecase/vault',
+    },
+  ])
+  assert.equal(getRunName(getTarget('libs-core-kernel'), [1, 1]), 'libs-core-kernel')
+  assert.throws(() => listShards('libs-ui-components', ['./...']), /Go targets only/)
+  assert.throws(() => listShards('all', ['./...']), /no mutation target called all/)
+})
+
+test('the unnoticed mutants of several files are listed by file, then line', () => {
+  const one = (path, line) => ({ ...survivor('aaaaaa1111'), path, line, status: 'Survived' })
+  assert.deepEqual(
+    formatSurvivors([one('pkg/b.go', 2), one('pkg/a.go', 9), one('pkg/b.go', 1)]).map((line) =>
+      line.split(' ')[0],
+    ),
+    ['pkg/a.go:9', 'pkg/b.go:1', 'pkg/b.go:2'],
+  )
+})
+
+test('the job summary counts the outcomes and lists the unnoticed mutants', () => {
+  const one = (line, status) => ({ ...survivor('aaaaaa1111'), line, status })
+  const summary = renderSummary('libs-ui-2-of-3', [
+    one(9, 'Survived'),
+    one(3, 'Killed'),
+    one(4, 'NoCoverage'),
+  ])
+  assert.equal(
+    summary,
+    [
+      '### libs-ui-2-of-3',
+      '',
+      '3 mutants, 1 killed, 1 survived, 1 not covered, efficacy 50.0%.',
+      '',
+      '```text',
+      'libs/ui/components/src/lib/span.ts:4 not covered EqualityOperator: a > b → a >= b',
+      'libs/ui/components/src/lib/span.ts:9 survived EqualityOperator: a > b → a >= b',
+      '```',
+      '',
+    ].join('\n'),
+  )
+  assert.match(renderSummary('libs-ui', []), /0 mutants, .* efficacy n\/a\.\n$/)
+  assert.match(renderSummary('libs-ui', null), /did not finish/)
+  const many = Array.from({ length: 1003 }, (_, line) => one(line + 1, 'Survived'))
+  assert.match(renderSummary('libs-ui', many), /\n3 more in the artifact `mutation-libs-ui`\.\n$/)
+})
+
 /* ---------------------------------- Cache --------------------------------- */
 
 const GO_OWNERS = new Map([
@@ -660,6 +737,97 @@ test('the merge reads each shard cache by the shard name and writes where no cac
     assert.deepEqual(
       merged.entries.map((one) => one.rel_file),
       [held(first)],
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+/* gomutants keys a file by its path under the import path prefix the packages of its run share. */
+
+const MODULE = 'example.test/core'
+
+test('a run of one package keys each file by its name, and a run across the module by its module path', () => {
+  assert.deepEqual(
+    mapGoRunPaths([{ importPath: `${MODULE}/usecase/note`, files: ['usecase/note/a.go'] }]),
+    {
+      'a.go': 'usecase/note/a.go',
+    },
+  )
+  assert.deepEqual(
+    mapGoRunPaths([
+      { importPath: MODULE, files: ['root.go'] },
+      { importPath: `${MODULE}/domain/vector`, files: ['domain/vector/a.go'] },
+    ]),
+    { 'root.go': 'root.go', 'domain/vector/a.go': 'domain/vector/a.go' },
+  )
+  assert.deepEqual(
+    mapGoRunPaths([
+      { importPath: `${MODULE}/usecase/note`, files: ['usecase/note/a.go'] },
+      { importPath: `${MODULE}/usecase/note/query`, files: ['usecase/note/query/b.go'] },
+    ]),
+    { 'a.go': 'usecase/note/a.go', 'query/b.go': 'usecase/note/query/b.go' },
+  )
+})
+
+test('the prefix of a run is cut at a slash, and a path two files of a run share keys neither', () => {
+  assert.equal(
+    getGoCommonPrefix([`${MODULE}/usecase/notes`, `${MODULE}/usecase/note`]),
+    `${MODULE}/usecase`,
+  )
+  assert.equal(
+    getGoCommonPrefix([`${MODULE}/usecase/note`, `${MODULE}/usecase/notes`]),
+    `${MODULE}/usecase/note`,
+  )
+  assert.equal(getGoCommonPrefix(['a.test/one', 'b.test/two']), '')
+  assert.deepEqual(
+    mapGoRunPaths([
+      { importPath: `${MODULE}/usecase/note`, files: ['usecase/note/a.go'] },
+      { importPath: `${MODULE}/usecase/notes`, files: ['usecase/notes/a.go'] },
+      { importPath: `${MODULE}/usecase/note/s`, files: ['usecase/note/s/a.go'] },
+    ]),
+    { 'a.go': 'usecase/note/a.go' },
+  )
+})
+
+test('a cache keyed for a run holds the files of the run and is keyed by module paths again for the merge', () => {
+  const runPaths = { 'a.go': 'usecase/note/a.go' }
+  const cache = goCache([
+    entry('usecase/note/a.go', 'KILLED'),
+    entry('usecase/search/a.go', 'LIVED'),
+  ])
+
+  const run = toGoRunCache(cache, runPaths)
+
+  assert.deepEqual(
+    run.entries.map((one) => [one.rel_file, one.status]),
+    [['a.go', 'KILLED']],
+  )
+  assert.deepEqual(toGoModuleCache(run, runPaths).entries, [entry('usecase/note/a.go', 'KILLED')])
+  assert.deepEqual(toGoModuleCache(goCache([entry('gone.go', 'LIVED')]), runPaths).entries, [])
+})
+
+test('the merge keys a shard cache by module paths with the paths its run wrote beside it', () => {
+  const target = getTarget('libs-core-kernel')
+  const [first] = listShards(target.name)
+  const owners = getShardOwners(target)
+  const [pkg] = [...owners.entries()].find(([, owner]) => owner === 1)
+  const file = `${pkg.replace(/^\.\//, '')}/a.go`
+  const dir = mkdtempSync(join(tmpdir(), 'mutation-merge-'))
+  try {
+    writeFileSync(
+      join(dir, `${first.name}.gomutants.json`),
+      JSON.stringify(goCache([entry('a.go', 'KILLED')])),
+    )
+    writeFileSync(join(dir, `${first.name}.paths.json`), JSON.stringify({ 'a.go': file }))
+    const path = join(dir, 'cache', `${target.name}.gomutants.json`)
+
+    writeMergedCache(target, dir, path)
+
+    const merged = JSON.parse(readFileSync(path, 'utf8'))
+    assert.deepEqual(
+      merged.entries.map((one) => one.rel_file),
+      [file],
     )
   } finally {
     rmSync(dir, { recursive: true, force: true })

@@ -51,7 +51,7 @@ func newBuiltInManifest(id string, runtimes ...string) []byte {
 		"name": "Example Tools",
 		"version": "1.0.0",
 		"capabilities": ["tools"],
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"permissions": [],
 		%s
 		"backend": {"entrypoint": "bin/example"},
@@ -107,7 +107,7 @@ func newBuiltInBackend() *builtInBackend {
 
 func newBuiltInHost(t *testing.T, dirs ...string) *pluginhost.Host {
 	t.Helper()
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", dirs...)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", dirs...)
 	t.Cleanup(func() {
 		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), time.Millisecond); err != nil {
 			t.Error(err)
@@ -233,7 +233,7 @@ func TestABuiltInPluginIsRefusedTwiceAndForAnotherTarget(t *testing.T) {
 	if err := host.Management.Discovery.RegisterBuiltIn(newBuiltInManifest(firstBuiltInID), serve); !errors.Is(err, plugin.ErrBuiltInRegistered) {
 		t.Errorf("second registration = %v, want plugin.ErrBuiltInRegistered", err)
 	}
-	management, _ := container.NewPluginRoles(testsupport.GetMachine(), "mobile.reader")
+	management := pluginhost.New(t, testsupport.GetMachine(), "mobile.reader").Management
 	t.Cleanup(func() {
 		if err := management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), time.Millisecond); err != nil {
 			t.Error(err)

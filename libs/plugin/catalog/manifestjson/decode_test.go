@@ -20,7 +20,7 @@ func TestReadManifest(t *testing.T) {
 		"version": "1.0.0",
 		"description": "Optical character recognition",
 		"capabilities": ["tools"],
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"activationEvents": [{"event": "onIndexChanged"}],
 		"permissions": ["vault:read"],
 		"backend": {
@@ -52,8 +52,8 @@ func TestReadManifest(t *testing.T) {
 	if m.ID != "md.numen.engines.ocr" {
 		t.Errorf("got id %q, want md.numen.engines.ocr", m.ID)
 	}
-	if !m.Targets.CanRunIn("desktop.editor") {
-		t.Errorf("expected target desktop.editor to be accepted")
+	if !m.Targets.CanRunIn("desktop.notes") {
+		t.Errorf("expected target desktop.notes to be accepted")
 	}
 	if m.Targets.CanRunIn("desktop.samples") {
 		t.Errorf("expected target desktop.samples to be rejected")

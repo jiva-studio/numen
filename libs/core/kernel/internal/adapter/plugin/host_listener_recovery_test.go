@@ -83,7 +83,7 @@ func startKillableLauncher(t *testing.T, echoPort int) (supervision.Launcher, fu
 func TestTheReleaseOfACrashedProcessKeepsTheLeaseOfTheNextProcess(t *testing.T) {
 	root := t.TempDir()
 	createListenerPlugin(t, root, "mcp", getFreePort(t))
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", root)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", root)
 	teardownAfter(t, host.Management)
 	launcher, getProcesses := startKillableLauncher(t, serveEcho(t))
 	host.Supervision.Processes.SetLauncher(launcher)

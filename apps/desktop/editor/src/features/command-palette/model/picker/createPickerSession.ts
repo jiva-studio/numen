@@ -4,7 +4,7 @@
  */
 import { computed, shallowRef, type ComputedRef } from 'vue'
 import type { PaletteMultiProps } from '@numen/workbench'
-import type { PickerHost, PickerItem, PickerOptions } from '@numen/plugin-loader'
+import type { PickerHost, PickerItem, PickerOptions } from '@numen/plugin-host'
 import { createPromptSession, type PromptSession } from './createPromptSession'
 
 export interface PickerSession {

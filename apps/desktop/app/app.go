@@ -15,13 +15,13 @@ import (
 	"github.com/jiva-studio/numen/apps/desktop/internal/desktophost"
 	"github.com/jiva-studio/numen/apps/desktop/internal/filedialog"
 	"github.com/jiva-studio/numen/apps/desktop/internal/frame"
-	"github.com/jiva-studio/numen/apps/desktop/internal/platform"
 	"github.com/jiva-studio/numen/apps/desktop/internal/shutdown"
 	"github.com/jiva-studio/numen/apps/desktop/internal/version"
 	"github.com/jiva-studio/numen/apps/desktop/internal/windowframe"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
+	"github.com/jiva-studio/numen/libs/core/platform"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
@@ -91,7 +91,7 @@ func Run(opt *Options) error {
 }
 
 func makeServices(indexPath string, out io.Writer) platform.Installation {
-	services := platform.NewPluginServices(platform.TargetEditor, indexPath)
+	services := platform.NewPluginServices(platform.TargetNotes, indexPath)
 	services.Resources.ErrorHandler = func(err error) {
 		// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="the branch returns where the function ends, so skipping it or inverting its condition ends the function at the same point"
 		if _, writeErr := fmt.Fprintln(out, "numen:", err); writeErr != nil {

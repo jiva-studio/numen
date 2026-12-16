@@ -78,7 +78,7 @@ A plugin lists its themes in `contributes.themes` of its manifest:
 {
   "id": "org.example.themes",
   "name": "Example Themes",
-  "targets": ["desktop.editor", "desktop.flashcards"],
+  "targets": ["desktop.notes", "desktop.cards"],
   "contributes": {
     "themes": [{ "id": "night", "name": "Night", "appearance": "dark", "file": "themes/night.css" }]
   }

@@ -2,7 +2,7 @@
  * The commands the plugins declare, as the window runs them: from the palette, from a key, and to
  * their end for a plugin that awaits one.
  */
-import type { PluginHost } from '@numen/plugin-loader'
+import type { PluginHost } from '@numen/plugin-host'
 import type { CommandTarget, Values } from '@/shared/model/command'
 import { toRunTarget } from '@/entities/plugin'
 import type { createCommandNoteReader } from './usePluginCommands'

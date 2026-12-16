@@ -15,7 +15,7 @@ import {
   NO_WINDOW,
   NO_WORK,
   type AnyTabKind,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import type { Manifest } from '@numen/core-client'
 
 const MANIFESTS = import.meta.glob<Manifest>('../../../../../plugins/*/manifest.json', {
@@ -27,7 +27,7 @@ export function createPluginPanes() {
   const kinds = new Map<string, AnyTabKind>()
   const apps: App[] = []
   const host = createPluginHost({
-    window: { ...NO_WINDOW, target: 'desktop.editor' },
+    window: { ...NO_WINDOW, target: 'desktop.notes' },
     plugins: NO_PLUGINS,
     commands: NO_COMMANDS,
     slots: NO_SLOTS,

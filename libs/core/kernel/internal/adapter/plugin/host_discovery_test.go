@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
@@ -29,7 +28,7 @@ func TestABrokenManifestIsSkippedAndShownAsFailed(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(broken, "manifest.json"), []byte("{not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp)
 	var reported []error
 	host.Supervision.Failures.SetErrorHandler(func(err error) { reported = append(reported, err) })
 
@@ -57,7 +56,7 @@ func TestABrokenManifestIsSkippedAndShownAsFailed(t *testing.T) {
 func TestAPluginRemovedFromDiskIsStoppedAndForgotten(t *testing.T) {
 	tmp := t.TempDir()
 	wiretest.CreateTestPluginTree(t, tmp)
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatalf("Discover failed: %v", err)
 	}
@@ -87,7 +86,7 @@ func TestAPluginRemovedFromDiskIsStoppedAndForgotten(t *testing.T) {
 func TestDiscover_ChangedManifestRestartsPlugin(t *testing.T) {
 	tmp := t.TempDir()
 	wiretest.CreateTestPluginTree(t, tmp)
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatalf("Discover failed: %v", err)
 	}
@@ -132,7 +131,7 @@ func TestDiscover_ChangedManifestRestartsPlugin(t *testing.T) {
 func TestAPluginWhoseDirectoryCannotBeReadStaysRegistered(t *testing.T) {
 	tmp := t.TempDir()
 	wiretest.CreateTestPluginTree(t, tmp)
-	management, _ := container.NewPluginRoles(testsupport.GetMachine(), "desktop.editor", tmp)
+	management := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp).Management
 	if err := management.Discovery.Discover(); err != nil {
 		t.Fatalf("Discover failed: %v", err)
 	}
@@ -162,7 +161,7 @@ func TestAPluginWhoseDirectoryCannotBeReadStaysRegistered(t *testing.T) {
 func TestConcurrentDiscoveriesLeaveTheRegistryConsistent(t *testing.T) {
 	tmp := t.TempDir()
 	wiretest.CreateTestPluginTree(t, tmp)
-	management, _ := container.NewPluginRoles(testsupport.GetMachine(), "desktop.editor", tmp)
+	management := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp).Management
 
 	var wg sync.WaitGroup
 	for range 8 {
@@ -216,7 +215,7 @@ func TestAPluginThatDeclaresATabKindOfAnotherPluginIsRefused(t *testing.T) {
 		if err := os.Mkdir(path, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		text := `{"id":"` + id + `","name":"A","version":"1.0.0","protocol":1,"targets":["desktop.editor"],"frontend":{},` +
+		text := `{"id":"` + id + `","name":"A","version":"1.0.0","protocol":1,"targets":["desktop.notes"],"frontend":{},` +
 			`"contributes":{"tabKinds":[{"kind":"deck","title":"Deck"}]}}`
 		if err := os.WriteFile(filepath.Join(path, "manifest.json"), []byte(text), 0o600); err != nil {
 			t.Fatal(err)
@@ -224,7 +223,7 @@ func TestAPluginThatDeclaresATabKindOfAnotherPluginIsRefused(t *testing.T) {
 	}
 	write("first", "org.example.first")
 	write("second", "org.example.second")
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp)
 	var reported []error
 	host.Supervision.Failures.SetErrorHandler(func(err error) { reported = append(reported, err) })
 
@@ -250,7 +249,7 @@ func TestDiscoveryRefusesAPluginThatDeclaresABuiltinSearchFunction(t *testing.T)
 		if err := os.Mkdir(path, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		text := `{"id":"` + id + `","name":"A","version":"1.0.0","protocol":1,"targets":["desktop.editor"],"backend":{"entrypoint":"bin/a"},` +
+		text := `{"id":"` + id + `","name":"A","version":"1.0.0","protocol":1,"targets":["desktop.notes"],"backend":{"entrypoint":"bin/a"},` +
 			`"contributes":{"searchFunctions":{"version":1,"functions":[{"name":"` + name + `","level":"document",` +
 			`"description":"d","example":"` + name + `()"}]}}}`
 		if err := os.WriteFile(filepath.Join(path, "manifest.json"), []byte(text), 0o600); err != nil {
@@ -259,7 +258,7 @@ func TestDiscoveryRefusesAPluginThatDeclaresABuiltinSearchFunction(t *testing.T)
 	}
 	write("shelf", "org.example.shelf", "shelved")
 	write("words", "org.example.words", "words")
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp)
 	var reported []error
 	host.Supervision.Failures.SetErrorHandler(func(err error) { reported = append(reported, err) })
 

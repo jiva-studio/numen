@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The desktop window a person runs their cards in: a shell over the plugins of the desktop.flashcards target.",
+  "description": "The desktop window a person runs their cards in: a shell over the plugins of the desktop.cards target.",
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --build && vite build",
@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@numen/core-client": "*",
-    "@numen/plugin-loader": "*",
+    "@numen/plugin-host": "*",
     "@numen/result": "*",
     "@numen/ui": "*",
     "@numen/workbench": "*",

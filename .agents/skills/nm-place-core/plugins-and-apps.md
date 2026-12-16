@@ -19,7 +19,7 @@ A new host call: add the method on the matching `host*` package, add or reuse th
 `apps/desktop` holds the Go host of the windows: `cmd/<binary>/main.go` parses flags and calls `app.Run`, `app` starts the toolkit, creates the windows and wires the toolkit to the container, and `internal/` holds pieces only this application uses.
 
 - An application builds a `container.Config`, asks `container` for the created use cases and adapters, and routes requests to them. It holds no scenario and no rule about notes.
-- A driven adapter an application owns (the folder dialog of the toolkit, the keychain) is its own package with one role. It implements a port and does not call a use case.
+- A driven adapter an application owns (the folder dialog of the toolkit) is its own package with one role. It implements a port and does not call a use case.
 - A window's Go side serves the generated services by mapping requests to use cases; the mapping lives in the driving adapter of `libs/core/kernel/adapter/window`, and the application mounts it.
-- Which plugins a window loads is decided by the target the binary names (`desktop.editor`, `desktop.flashcards`) and by the manifests; the application names no plugin.
+- Which plugins a window loads is decided by the target the binary names (`desktop.notes`, `desktop.cards`) and by the manifests; the application names no plugin.
 - The flashcards binary differs from the editor by its target and its window; it shares the container and every use case.

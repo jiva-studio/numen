@@ -391,12 +391,14 @@ func (a *Activation) startProcess(
 	launch := a.set.getLaunch(p)
 	launch.Lease = lease
 	launch.Start = start.signal
+	// The wait begins before the endpoint is known, so a caller that finds the endpoint waits for the first settings.
+	a.config.awaitFirstConfigure(p.Manifest.ID)
 	endpoint, err := a.processes.Start(ctx, launch, start.sup)
 	if err != nil {
+		a.config.clearFirstConfigure(p.Manifest.ID)
 		a.failures.FailActivation(ctx, p.Manifest.ID, p.Manifest.Name, start.sup, start.signal, err)
 		return endpoint, nil, err
 	}
-	a.config.awaitFirstConfigure(p.Manifest.ID)
 	a.failures.Clear(p.Manifest.ID, start.sup)
 	// The process outlives a caller that leaves now; a later caller must find it configured.
 	configureCtx, cancel := detachConfigure(ctx, a.processes.GetActivationTimeout(), a.mode.GetClosedChan())

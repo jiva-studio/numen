@@ -281,24 +281,14 @@ describe('plex tab notifications', () => {
 })
 
 describe('a plex tab as it moves', () => {
-  it('notifies the tabs linked to it the note it came to stand on, under its name', async () => {
+  it('shows the note it came to stand on, which the window carries to the tabs linked to it', async () => {
     const one = window({ opening: '' })
-    const { id, state } = await one.openTab()
+    const { state } = await one.openTab()
 
     await state.canvas.view.go('physics/Ontology.md')
     await settle()
 
-    expect(one.recorded.synced).toStrictEqual([[id, 'physics/Ontology.md', 'physics/Ontology']])
-  })
-
-  it('notifies them nothing when it evaluates to stand nowhere', async () => {
-    const one = window()
-    const { state } = await one.openTab('One.md')
-    one.recorded.synced.length = 0
-
-    await state.canvas.view.go('')
-    await settle()
-
+    expect(one.kind.getOpenTab!(state)).toStrictEqual({ path: 'physics/Ontology.md' })
     expect(one.recorded.synced).toStrictEqual([])
   })
 
@@ -314,6 +304,13 @@ describe('a plex tab as it moves', () => {
 })
 
 describe('a plex tab a linked tab moves', () => {
+  it('follows a linked tab to a note and to no other file', () => {
+    const { kind } = window()
+
+    expect(kind.canShow!('Start.md')).toBe(true)
+    expect(kind.canShow!('Books/Guide.pdf')).toBe(false)
+  })
+
   it('goes to the note it is moved to', async () => {
     const one = window()
     const { state } = await one.openTab('Start.md')

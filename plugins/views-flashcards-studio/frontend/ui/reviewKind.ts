@@ -1,5 +1,5 @@
 /**
- * The review of the cards in the window of the desktop.flashcards target: a tab that opens on the
+ * The review of the cards in the window of the desktop.cards target: a tab that opens on the
  * vault the user chose, with the decks of the vault and the session that asks their cards.
  */
 import type { ConnectionHost, TabKindRegistration, VaultRelations } from '@numen/plugin-sdk'

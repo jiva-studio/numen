@@ -14,7 +14,7 @@ import {
   type SlotHost,
   type SlotItem,
   type SlotMenu,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import { WORDS } from '@/shared/ui/words'
 import { WORDS as TAB_WORDS } from '../words'
 export interface TabMenuDeps {

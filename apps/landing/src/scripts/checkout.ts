@@ -5,7 +5,7 @@
 import { getInlineSettings, type Paddle, type PaddleEvent, type Theme } from './paddle.ts'
 import { getSuccessUrl } from './syncBilling.ts'
 
-const CHECKOUT_PAGE = '/sync/checkout'
+const CHECKOUT_PAGE = '/sync/checkout/'
 const TRANSACTION_PARAM = 'transaction'
 const PAYMENT_LINK_PARAM = '_ptxn'
 const CHECKOUT_EVENT_PREFIX = 'checkout.'
@@ -47,7 +47,7 @@ export function forwardPaymentLink(
 ): void {
   if (!new URLSearchParams(location.search).get('_ptxn')?.startsWith('txn_')) return
   root.hidden = true
-  location.replace(`/sync/checkout${location.search}`)
+  location.replace(`/sync/checkout/${location.search}`)
 }
 
 /** Returns where the transaction of a checkout page address comes from. */

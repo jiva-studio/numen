@@ -1,5 +1,5 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { waitWithinInterfaceLimit } from '@numen/plugin-loader'
+import { waitWithinInterfaceLimit } from '@numen/plugin-host'
 import { runInBackground } from '@numen/ui'
 import type { PluginLister } from '@/entities/plugin'
 import { formatError } from '@/shared/api/errors'

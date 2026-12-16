@@ -4,7 +4,7 @@
  */
 import { computed, shallowRef, type ComputedRef } from 'vue'
 import type { PaletteGroup } from '@numen/workbench'
-import type { PromptTextOptions, SelectOptionOptions, PickerHost } from '@numen/plugin-loader'
+import type { PromptTextOptions, SelectOptionOptions, PickerHost } from '@numen/plugin-host'
 import { PALETTE_WORDS } from '../../words'
 
 interface PromptView {

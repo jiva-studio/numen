@@ -7,7 +7,7 @@ import {
   type JsonObject,
   type WhenSettings,
   type WhenValues,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 
 /** What the palette knows of what is in front, as its command target holds it. */
 interface PaletteInFront {

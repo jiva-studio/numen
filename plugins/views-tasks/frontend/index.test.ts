@@ -65,7 +65,7 @@ describe('the manifest', () => {
   })
 
   it('runs in the editor, the window that has background tasks', () => {
-    expect(manifest.targets).toStrictEqual(['desktop.editor'])
+    expect(manifest.targets).toStrictEqual(['desktop.notes'])
   })
 
   it('registers its view under the id the manifest places', () => {

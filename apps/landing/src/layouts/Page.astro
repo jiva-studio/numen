@@ -1,20 +1,42 @@
 ---
 /**
- * The document around a page: what the browser is told, and nothing else.
+ * The document around a page: what the browser, search engines and link previews are told, and nothing else.
+ * Every page carries the same social image, a screenshot of the app, and the Organization of the studio.
  */
+import { getImage } from 'astro:assets'
 import '@numen/ui/styles.css'
 import '@fontsource-variable/nunito-sans/wght.css'
 import '../styles/themes/landing.css'
 import '../styles/landing.css'
+import socialShot from '../assets/window-demo-light.webp'
+import studioLogo from '../assets/jiva-studio.png'
+import {
+  buildOrganization,
+  serializeStructuredData,
+  type StructuredData,
+} from '../components/page/structuredData'
 
 interface Props {
   title: string
   description: string
   ogType?: 'website' | 'article'
+  noindex?: boolean
+  structuredData?: readonly StructuredData[]
 }
 
-const { title, description, ogType = 'website' } = Astro.props
+const { title, description, ogType = 'website', noindex = false, structuredData = [] } = Astro.props
 const canonical = new URL(Astro.url.pathname.replace(/index\.html$/, ''), Astro.site)
+const socialImage = await getImage({
+  src: socialShot,
+  width: 1200,
+  height: 630,
+  fit: 'cover',
+  position: 'top',
+  format: 'jpg',
+})
+const socialImageUrl = new URL(socialImage.src, Astro.site).href
+const socialImageAlt = 'A note in Numen, with its graph and the agent panel'
+const jsonLd = [buildOrganization(new URL(studioLogo.src, Astro.site).href), ...structuredData].map(serializeStructuredData)
 ---
 
 <!doctype html>
@@ -31,9 +53,18 @@ const canonical = new URL(Astro.url.pathname.replace(/index\.html$/, ''), Astro.
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical.href} />
+    <meta property="og:image" content={socialImageUrl} />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={socialImageAlt} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={socialImageUrl} />
+    <meta name="twitter:image:alt" content={socialImageAlt} />
+    {noindex && <meta name="robots" content="noindex" />}
+    {jsonLd.map((data) => <script is:inline type="application/ld+json" set:html={data} />)}
     <meta name="generator" content={Astro.generator} />
     <slot name="head" />
     <script is:inline>

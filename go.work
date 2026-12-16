@@ -11,6 +11,7 @@ use (
 	./libs/shared/netaddr
 	./libs/shared/syncprotocol
 	./libs/core/kernel
+	./libs/core/platform
 	./libs/shared/note
 	./libs/plugin/catalog
 	./libs/shared/onnx
@@ -64,6 +65,7 @@ replace (
 	github.com/jiva-studio/numen/libs/shared/netaddr v0.0.0 => ./libs/shared/netaddr
 	github.com/jiva-studio/numen/libs/shared/syncprotocol v0.0.0 => ./libs/shared/syncprotocol
 	github.com/jiva-studio/numen/libs/core/kernel v0.0.0 => ./libs/core/kernel
+	github.com/jiva-studio/numen/libs/core/platform v0.0.0 => ./libs/core/platform
 	github.com/jiva-studio/numen/libs/shared/note v0.0.0 => ./libs/shared/note
 	github.com/jiva-studio/numen/libs/plugin/catalog v0.0.0 => ./libs/plugin/catalog
 	github.com/jiva-studio/numen/libs/shared/onnx v0.0.0 => ./libs/shared/onnx

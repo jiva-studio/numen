@@ -28,12 +28,12 @@ interface Props {
 
 const { plugin, related } = Astro.props
 const APP_ICONS: Readonly<Record<string, string>> = {
-  'desktop.editor': numenIcon,
-  'desktop.flashcards': flashcardsIcon,
+  'desktop.notes': numenIcon,
+  'desktop.cards': flashcardsIcon,
 }
 const APP_PAGES: Readonly<Record<string, string>> = {
-  'desktop.editor': '/',
-  'desktop.flashcards': '/flashcards',
+  'desktop.notes': '/',
+  'desktop.cards': '/flashcards/',
 }
 const apps = listApps(plugin.targets).map((app) => ({
   ...app,

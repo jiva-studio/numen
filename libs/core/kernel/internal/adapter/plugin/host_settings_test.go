@@ -23,7 +23,7 @@ func TestHostSettingsOverlayAndPersistence(t *testing.T) {
 		"version": "1.0.0",
 		"description": "Sample description",
 		"capabilities": ["tools"],
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"settings": [
 			{"key": "verbose", "type": "boolean", "title": "Verbose", "default": true, "palette": true},
 			{"key": "count", "type": "number", "title": "Count", "default": 5},
@@ -34,7 +34,7 @@ func TestHostSettingsOverlayAndPersistence(t *testing.T) {
 		t.Fatalf("write manifest failed: %v", err)
 	}
 
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatalf("discover failed: %v", err)
 	}
@@ -116,14 +116,14 @@ func TestPluginEnablementAndStatus(t *testing.T) {
 		"version": "1.0.0",
 		"description": "Can be toggled",
 		"capabilities": ["tools"],
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"activation_events": ["on-edit"]
 	}`
 	if err := os.WriteFile(filepath.Join(pDir, "manifest.json"), []byte(manifest), 0o600); err != nil {
 		t.Fatalf("write manifest failed: %v", err)
 	}
 
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatalf("discover failed: %v", err)
 	}
@@ -211,14 +211,14 @@ func TestAPluginOffByDefaultRunsOnceEnabled(t *testing.T) {
 		"id": "org.example.lantern",
 		"name": "Lantern",
 		"version": "1.0.0",
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"frontend": {},
 		"isOffByDefault": true
 	}`
 	if err := os.WriteFile(filepath.Join(pDir, "manifest.json"), []byte(manifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}

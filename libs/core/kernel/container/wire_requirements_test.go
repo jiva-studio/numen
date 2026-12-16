@@ -17,7 +17,7 @@ func TestOpenPluginAccount_PublishesThePresenceToThePluginRequirements(t *testin
 	res := NewResources()
 	SetKeys(res, memoryKeys{"identity": "record"})
 	res.Stores.Chains = &memoryChain{}
-	management, supervision := NewPluginRoles(GetClock(res), "md.numen.test")
+	management, supervision := newPluginRoles(GetClock(res), "md.numen.test")
 	requiring := manifest.Backend{Requires: []string{manifest.RequirementIdentity}}
 
 	presence := openPluginAccount(res, management, supervision)
@@ -57,7 +57,7 @@ func TestStopPlugins_StopsPresencePublications(t *testing.T) {
 	res := NewResources()
 	SetKeys(res, memoryKeys{"identity": "record"})
 	res.Stores.Chains = &memoryChain{}
-	management, supervision := NewPluginRoles(GetClock(res), "md.numen.test")
+	management, supervision := newPluginRoles(GetClock(res), "md.numen.test")
 
 	openPluginAccount(res, management, supervision).Follow(t.Context())
 	exec, _, _ := CreatePluginHost(management, supervision)

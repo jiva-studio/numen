@@ -12,7 +12,7 @@ import {
   NO_VAULT,
   NO_WINDOW,
   NO_WORK,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import type { DeclaredKeybinding } from '@/entities/plugin'
 import { syncKeybindings } from './syncKeybindings'
 
@@ -42,7 +42,7 @@ const TARGET = { path: 'Tides.md', title: 'Tides', isFolder: false, others: [], 
 const create = (list?: readonly DeclaredKeybinding[]) => {
   const window = { 'window.isFieldFocused': false }
   const host = createPluginHost({
-    window: { ...NO_WINDOW, target: 'desktop.editor' },
+    window: { ...NO_WINDOW, target: 'desktop.notes' },
     plugins: NO_PLUGINS,
     commands: NO_COMMANDS,
     kinds: { ...NO_KINDS, registerKind: () => () => undefined },

@@ -125,7 +125,7 @@ func hostOver(t *testing.T, plugins ...testPlugin) *pluginhost.Host {
 		manifest := fmt.Sprintf(`{
 			"id": %q, "name": %q, "version": "1.0.0",
 			"capabilities": %s, "permissions": %s,
-			"targets": ["desktop.editor"],
+			"targets": ["desktop.notes"],
 			"backend": {"entrypoint": "bin/x"}
 		}`, one.id, one.id, capabilities, permissions)
 		if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(manifest), 0o600); err != nil {
@@ -143,7 +143,7 @@ func hostOver(t *testing.T, plugins ...testPlugin) *pluginhost.Host {
 		ports[one.id] = addr.Port
 	}
 
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}

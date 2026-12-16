@@ -22,6 +22,8 @@ const MAX_SKELETON_ROWS = 5
  * isAskedFor lists the cloud vaults also before Numen Sync is chosen, and listing them chooses it; its reads start the
  * backend, so the vaults of this device are listed as well. With store the vaults follow the status store of the window
  * instead of a timer, the cloud vaults are listed again on a timer, and a connection or a removal refreshes the store.
+ * While hasVault is false, as in a window with no vault, the cloud vaults are not listed; they are listed at once when it
+ * turns true.
  */
 interface UseVaultsOptions {
   readonly client?: VaultsClient | undefined
@@ -31,6 +33,7 @@ interface UseVaultsOptions {
   readonly timer?: Timer | undefined
   readonly isAskedFor?: boolean | undefined
   readonly store?: Pick<StatusStore, 'change' | 'refresh'> | undefined
+  readonly hasVault?: Ref<boolean> | undefined
 }
 
 type VaultsStatus = 'loading' | 'ready' | 'error'
@@ -58,11 +61,15 @@ interface VaultsRead {
   readonly cloud: CloudList
 }
 
-async function readVaults(client: VaultsClient, isAskedFor: boolean): Promise<VaultsRead> {
+async function readVaults(
+  client: VaultsClient,
+  isAskedFor: boolean,
+  hasVault: boolean,
+): Promise<VaultsRead> {
   const reading = isAskedFor ? {} : WITHOUT_START
   const state = await client.getStatus(reading)
   const vaults = state.hasIdentity ? (await client.listVaults(reading)).vaults : []
-  const canList = state.isReachable || (isAskedFor && !state.isSyncChosen)
+  const canList = hasVault && (state.isReachable || (isAskedFor && !state.isSyncChosen))
   const cloud = state.hasIdentity && canList ? await readCloud(client) : NOT_LISTED
   return { hasIdentity: state.hasIdentity, isReachable: state.isReachable, vaults, cloud }
 }
@@ -75,6 +82,7 @@ interface VaultsShown {
   readonly cloudProblem: Ref<string>
   readonly status: Ref<VaultsStatus>
   readonly error: Ref<string>
+  readonly hasVault: Ref<boolean>
 }
 
 function showCloud(shown: VaultsShown, cloud: CloudList): void {
@@ -98,12 +106,17 @@ function createVaultsReader(client: VaultsClient, isAskedFor: boolean, shown: Va
     const id = ++listing
     showListed(id, await readCloud(client))
   }
+  follow(shown.hasVault, (has) => {
+    if (has && shown.hasIdentity.value && shown.isReachable.value) {
+      listCloud().catch(() => undefined)
+    }
+  })
   return {
     read: async (): Promise<void> => {
       const turn = ++latest
       const id = ++listing
       try {
-        const read = await readVaults(client, isAskedFor)
+        const read = await readVaults(client, isAskedFor, shown.hasVault.value)
         if (turn === latest) showVaults(shown, read)
         showListed(id, read.cloud)
       } catch (failure) {
@@ -121,10 +134,12 @@ function createVaultsReader(client: VaultsClient, isAskedFor: boolean, shown: Va
       shown.isReachable.value = change.status.isReachable
       shown.vaults.value = change.status.hasIdentity ? change.vaults : []
       if (wasReachable || !change.status.hasIdentity || !change.status.isReachable) return
-      await listCloud()
+      if (shown.hasVault.value) await listCloud()
     },
     listCloud: async (): Promise<void> => {
-      if (shown.hasIdentity.value && shown.isReachable.value) await listCloud()
+      if (shown.hasIdentity.value && shown.isReachable.value && shown.hasVault.value) {
+        await listCloud()
+      }
     },
   }
 }
@@ -175,6 +190,7 @@ export function useVaults(options: UseVaultsOptions) {
     timer = GLOBAL_TIMER,
     isAskedFor = false,
     store,
+    hasVault = ref(true),
   } = options
   const vaults = shallowRef<readonly Vault[]>([])
   const remote = shallowRef<readonly RemoteVault[]>([])
@@ -201,6 +217,7 @@ export function useVaults(options: UseVaultsOptions) {
     cloudProblem,
     status,
     error,
+    hasVault,
   })
   const { read } = reader
 
@@ -236,6 +253,7 @@ export function useVaults(options: UseVaultsOptions) {
       error,
       isReachable,
       hasIdentity,
+      hasVault,
       rows,
       skeletonRows: computed(() => knownRowCount.value),
       freeVaults,
