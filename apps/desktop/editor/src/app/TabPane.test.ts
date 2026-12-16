@@ -6,7 +6,7 @@ import { createTestTabs } from '@/testing/tabs'
 import TabPane from './TabPane.vue'
 
 describe('the pane of a reader tab opened again on another file', () => {
-  it('is drawn anew for the file, as a reader reads its file once as it is set up', async () => {
+  it('is drawn anew under its pane key, as a reader reads its file once as it is set up', async () => {
     const setUp: string[] = []
     const ReaderPane = defineComponent({
       props: { state: { type: Object, required: true } },
@@ -26,7 +26,10 @@ describe('the pane of a reader tab opened again on another file', () => {
     windowTabs.kinds.registerKinds([reader])
     const id = await windowTabs.tabs.openTabOfKind('reader:pdf', 'Library/Tide Tables.pdf')
     const wrapper = mount(
-      defineComponent({ render: () => h(TabPane, { tab: windowTabs.tabs.getTab(id) }) }),
+      defineComponent({
+        render: () =>
+          h(TabPane, { key: windowTabs.getPaneKey(id), tab: windowTabs.tabs.getTab(id) }),
+      }),
     )
 
     windowTabs.tabs.reopenTab(id, 'Library/Field Guide.pdf')
