@@ -40,7 +40,7 @@ const createStore = (file: object) => {
 
 const running: (() => void)[] = []
 
-const startFollowing = async (file: object, platform: WindowPlatform) => {
+const openWindow = async (file: object, platform: WindowPlatform) => {
   const store = createStore(file)
   await store.start()
   running.push(followWindowScrollBars(store, { platform: ref(platform) }))
@@ -56,25 +56,25 @@ afterEach(() => {
 
 describe('the scroll bars of the window', () => {
   it('are thin on Linux where the setting is left at Auto', async () => {
-    await startFollowing({}, 'linux')
+    await openWindow({}, 'linux')
 
     expect(readMark()).toBe('numen')
   })
 
   it('are the system ones on macOS where the setting is left at Auto', async () => {
-    await startFollowing({}, 'darwin')
+    await openWindow({}, 'darwin')
 
     expect(readMark()).toBe('system')
   })
 
   it('are the ones the file names, whatever the platform', async () => {
-    await startFollowing({ app: { appearance: { scrollBars: 'numen' } } }, 'windows')
+    await openWindow({ app: { appearance: { scrollBars: 'numen' } } }, 'windows')
 
     expect(readMark()).toBe('numen')
   })
 
   it('follow a choice written in the settings at once', async () => {
-    const store = await startFollowing({}, 'linux')
+    const store = await openWindow({}, 'linux')
 
     await store.write.writeSetting(['app', 'appearance', 'scrollBars'], 'system')
 

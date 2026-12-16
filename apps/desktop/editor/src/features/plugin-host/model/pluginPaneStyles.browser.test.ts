@@ -92,7 +92,10 @@ createPluginContext('notes').register.addTabKind({
   component: createTextPane('# Lantern keeper', [readingTheme]),
 })
 
-const LOG_LINES = Array.from({ length: 40 }, (_, line) => `Indexed note ${line + 1} of the Lectures vault`)
+const LOG_LINES = Array.from(
+  { length: 40 },
+  (_, line) => `Indexed note ${line + 1} of the Lectures vault`,
+)
 
 createPluginContext('tools-logs').register.addTabKind({
   kind: 'logs',
@@ -166,15 +169,14 @@ const markRoot = async (value: string) => {
   await nextTick()
 }
 
-/** The width the scroll bar of the log list in the pane is drawn at, as the browser computes it. */
-const readScrollBarWidth = (pane: HTMLElement): string => {
+const measureScrollBar = (pane: HTMLElement): number => {
   const list = pane.querySelector('[data-plugin-id]')?.shadowRoot?.querySelector('.log-lines')
-  if (!list) throw new Error('the pane drew no log list')
-  return getComputedStyle(list, '::-webkit-scrollbar').width
+  if (!(list instanceof HTMLElement)) throw new Error('the pane drew no log list')
+  return list.offsetWidth - list.clientWidth
 }
 
-const THIN = () =>
-  getComputedStyle(document.documentElement).getPropertyValue('--numen-scrollbar-size').trim()
+/** The width of the thin scroll bar the page draws, `--numen-scrollbar-size`. */
+const THIN = 10
 
 describe('the scroll bars of a plugin pane', () => {
   afterEach(() => document.documentElement.removeAttribute(MARK))
@@ -182,13 +184,13 @@ describe('the scroll bars of a plugin pane', () => {
   it('are thin where the window draws its own', async () => {
     await markRoot('numen')
 
-    expect(readScrollBarWidth(await openTab('logs', 'Logs'))).toBe(THIN())
+    expect(measureScrollBar(await openTab('logs', 'Logs'))).toBe(THIN)
   })
 
   it('are the system ones where the window keeps them', async () => {
     await markRoot('system')
 
-    expect(readScrollBarWidth(await openTab('logs', 'Logs'))).not.toBe(THIN())
+    expect(measureScrollBar(await openTab('logs', 'Logs'))).not.toBe(THIN)
   })
 
   it('turn thin when the window takes its own after the pane opened', async () => {
@@ -197,6 +199,6 @@ describe('the scroll bars of a plugin pane', () => {
 
     await markRoot('numen')
 
-    expect(readScrollBarWidth(pane)).toBe(THIN())
+    expect(measureScrollBar(pane)).toBe(THIN)
   })
 })

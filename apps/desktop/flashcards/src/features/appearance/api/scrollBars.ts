@@ -6,7 +6,6 @@ type SettingsService = WindowClients['settingsService']
 const getField = (value: unknown, key: string): unknown =>
   typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined
 
-/** The value of `appearance.scrollBars` in the settings in force, and nothing where it cannot be read. */
 function readScrollBars(settingsJson: string): unknown {
   try {
     return getField(getField(getField(JSON.parse(settingsJson), 'app'), 'appearance'), 'scrollBars')
