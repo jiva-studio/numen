@@ -72,7 +72,7 @@ function createHost(handlers: readonly HandlerDeclaration[] = HANDLERS) {
     hasPluginFrontend: () => false,
     listBackendHandlerItems,
     runBackendHandler,
-    target: 'desktop.editor',
+    target: 'desktop.notes',
     registerKind: vi.fn(() => vi.fn()),
     registerExtensionReader: vi.fn(() => vi.fn()),
     openTab: vi.fn(async () => 'tab-1'),
@@ -241,7 +241,7 @@ describe('a shared command', () => {
     const startPlugin = vi.fn(async () => undefined)
     const onError = vi.fn()
     const host = createTestPluginHost({
-      target: 'desktop.editor',
+      target: 'desktop.notes',
       registerKind: vi.fn(() => vi.fn()),
       getHandlerDeclarations: () => [
         { pluginId: 'other.cmd', command: 'other:cmd', title: 'Other', hasItems: false },
@@ -319,7 +319,7 @@ describe('a shared command', () => {
       }
     })
     const host = createTestPluginHost({
-      target: 'desktop.editor',
+      target: 'desktop.notes',
       registerKind: vi.fn(() => vi.fn()),
       getHandlerDeclarations: () => [
         { pluginId: SCANS, command: CREATE, title: 'Scan', hasItems: false },
@@ -360,7 +360,7 @@ describe('a shared command', () => {
     ).rejects.toThrow(runErr)
 
     const bareHost = createTestPluginHost({
-      target: 'desktop.editor',
+      target: 'desktop.notes',
       registerKind: vi.fn(() => vi.fn()),
       getHandlerDeclarations: () => [
         { pluginId: TIDES, command: CREATE, title: 'Tide', hasItems: true },
@@ -395,7 +395,7 @@ describe('a shared command', () => {
       }
     })
     const host = createTestPluginHost({
-      target: 'desktop.editor',
+      target: 'desktop.notes',
       registerKind: vi.fn(() => vi.fn()),
       getCommandDeclarations: () => [
         { pluginId: TIDES, id: 'run', title: 'Run' },
@@ -431,7 +431,7 @@ describe('a shared command', () => {
     expect(startPlugin).not.toHaveBeenCalled()
 
     const noStartHost = createTestPluginHost({
-      target: 'desktop.editor',
+      target: 'desktop.notes',
       registerKind: vi.fn(() => vi.fn()),
       getCommandDeclarations: () => [{ pluginId: TIDES, id: 'run', title: 'Run' }],
     })

@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "protocol": 1,
   "description": "Makes a new note from a template",
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "contributes": {
     "category": "tools",
     "feature": "templates",

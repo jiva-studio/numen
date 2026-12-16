@@ -5,7 +5,7 @@
   "protocol": 1,
   "description": "Back and Forward buttons for the nodes visited in a plex",
   "capabilities": [],
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "contributes": {
     "feature": "plex navigation",
     "category": "views",

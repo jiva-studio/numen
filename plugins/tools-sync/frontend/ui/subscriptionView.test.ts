@@ -21,7 +21,7 @@ describe('createSubscriptionView', () => {
         identity: {
           openExternal: vi.fn(() => Promise.resolve(asValue(null))),
           legal: [],
-          target: 'desktop.editor',
+          target: 'desktop.notes',
         },
       },
       host,

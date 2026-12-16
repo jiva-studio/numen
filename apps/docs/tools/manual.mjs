@@ -36,7 +36,7 @@ const COMMAND_SLICES = [
   { file: 'features/vault-commands/model/commands.ts', words: 'features/vault-commands/words.ts' },
 ]
 // The window the palette is drawn in, as a plugin manifest names it.
-const TARGET = 'desktop.editor'
+const TARGET = 'desktop.notes'
 const GO = new URL('../../../libs/core/kernel/', import.meta.url)
 const CMD = new URL('../../desktop/cmd/numen/', import.meta.url)
 const PAGES = new URL('../src/content/docs/', import.meta.url)

@@ -80,7 +80,7 @@ describe('view-agent-chat plugin', () => {
   })
 
   it('declares only the conversation view in the flashcards window, which offers no tabs', () => {
-    const ctx = createMockPluginContext({ pluginId: PLUGIN_ID, target: 'desktop.flashcards' })
+    const ctx = createMockPluginContext({ pluginId: PLUGIN_ID, target: 'desktop.cards' })
     const services = createMockHostServices()
     activate(ctx, services)
 

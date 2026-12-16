@@ -226,7 +226,7 @@ describe('a declared kind registered through a plugin context', () => {
   it('reaches the window as the kind the plugin declared', () => {
     const registered: unknown[] = []
     const deps: TestHostDeps = {
-      target: 'desktop.editor',
+      target: 'desktop.notes',
       registerKind: (kind) => {
         registered.push(kind)
         return () => registered.splice(registered.indexOf(kind), 1)
@@ -260,7 +260,7 @@ describe('a declared kind registered through a plugin context', () => {
 
 describe('the services a plugin context is given', () => {
   const createDeps = (overrides: Partial<TestHostDeps> = {}): TestHostDeps => ({
-    target: 'desktop.editor',
+    target: 'desktop.notes',
     registerKind: () => vi.fn(),
     registerExtensionReader: () => vi.fn(),
     openTab: () => Promise.resolve('tab'),

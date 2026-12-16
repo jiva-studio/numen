@@ -1,5 +1,5 @@
 /**
- * The plugin host of the window for the target desktop.flashcards. The window draws one tab, of the
+ * The plugin host of the window for the target desktop.cards. The window draws one tab, of the
  * main-pane kind with the lowest order, opened on the vault the user chose; one list of notices;
  * the views declared for the list of vaults; and the view of the slot titleBar. The slot entries are
  * read from the manifests of the plugins the host activated.

@@ -13,7 +13,7 @@ import { createNoteStore, type NoteStore } from '../testing/noteStore'
 const CONVERSATION = 'md.numen.views.agent.chat.conversation'
 
 const NO_HOST = createTestHostDeps({
-  target: 'desktop.editor',
+  target: 'desktop.notes',
   registerKind: () => () => undefined,
 })
 
@@ -34,7 +34,7 @@ describe('createPluginHost', () => {
           title: 'Run Test',
         },
       ],
-      target: 'desktop.editor',
+      target: 'desktop.notes',
       registerKind: vi.fn((kind) => {
         registeredKinds.push(kind)
         return () => {
@@ -202,7 +202,7 @@ describe('createPluginHost', () => {
 
     // Host without getReaderExtensions does not register extension readers
     const hostNoExt = createTestPluginHost({
-      target: 'desktop.editor',
+      target: 'desktop.notes',
       registerKind: vi.fn(() => vi.fn()),
       registerExtensionReader,
       openTab: vi.fn(async () => 't1'),
@@ -227,7 +227,7 @@ describe('createPluginHost', () => {
 
     // Host with getReaderExtensions and getTabState returning undefined vs object
     const hostWithExt = createTestPluginHost({
-      target: 'desktop.editor',
+      target: 'desktop.notes',
       registerKind: vi.fn(() => vi.fn()),
       registerExtensionReader,
       getReaderExtensions: () => ['pdf'],
@@ -585,7 +585,7 @@ describe('a view mounted by a plugin', () => {
   // host passes it, which the host keeps in the window's store of open notes.
   const createHost = (registerNow = true, store: NoteStore | null = createNoteStore()) => {
     const host = createTestPluginHost({
-      target: 'desktop.editor',
+      target: 'desktop.notes',
       registerKind: () => vi.fn(),
       registerExtensionReader: () => vi.fn(),
       openTab: () => Promise.resolve('tab'),

@@ -38,7 +38,7 @@ func openDisabledCourier(t *testing.T) disabledCourier {
 		"id": "` + courierPlugin + `",
 		"name": "Courier",
 		"version": "1.0.0",
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"settings": [{"key": "token", "type": "string", "title": "Token", "generate": "token"}]
 	}`
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(manifest), 0o600); err != nil {
@@ -48,7 +48,7 @@ func openDisabledCourier(t *testing.T) disabledCourier {
 	if err := os.WriteFile(path, []byte(`{"`+courierPlugin+`":{"enabled":false}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	pluginHost := pluginhost.Open(t, "desktop.editor", root)
+	pluginHost := pluginhost.Open(t, "desktop.notes", root)
 	lent := container.AdaptTestPlugins(pluginHost.Management, pluginHost.Supervision)
 	host := &recordingHost{apply: lent.Preferences.ApplySetting, PluginConfig: container.GetPluginConfig(lent)}
 	lent.Preferences.ApplySetting = host.applySetting

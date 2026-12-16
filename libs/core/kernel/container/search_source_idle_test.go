@@ -77,7 +77,7 @@ type meaningCore struct {
 
 func openMeaningCore(t *testing.T, pluginDir, cacheRoot string, port int) meaningCore {
 	t.Helper()
-	roles := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", pluginDir)
+	roles := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", pluginDir)
 	if err := roles.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +164,7 @@ func writeMeaningManifest(t *testing.T, pluginDir, version string) {
 		t.Fatal(err)
 	}
 	text := `{"id": "` + meaningPluginID + `", "name": "Meaning", "version": "` + version + `",
-		"capabilities": ["search.source"], "targets": ["desktop.editor"], "backend": {"entrypoint": "bin/meaning"}}`
+		"capabilities": ["search.source"], "targets": ["desktop.notes"], "backend": {"entrypoint": "bin/meaning"}}`
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}

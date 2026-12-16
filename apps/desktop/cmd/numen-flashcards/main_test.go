@@ -53,7 +53,7 @@ func openShell(t *testing.T, install testInstallation) *shell.API {
 
 	services := install.services
 	opening := container.ShellRequest{
-		Target: platform.TargetFlashcards,
+		Target: platform.TargetCards,
 		Log:    container.ShellLog{Out: io.Discard, Label: "flashcards", Notify: func(string) {}},
 	}
 	started, err := install.cfg.OpenShell(services.Execution, services.Preferences, services.Endpoints, services.Resources, t.Context(), opening)
@@ -123,7 +123,7 @@ func TestTheFlashcardsPageIsGivenTheLinksOfItsVaults(t *testing.T) {
 	if api.ResolveLinks == nil {
 		t.Error("the page has no links")
 	}
-	if api.Window.Name != platform.TargetFlashcards {
+	if api.Window.Name != platform.TargetCards {
 		t.Errorf("the window answers as %q", api.Window.Name)
 	}
 }
@@ -199,7 +199,7 @@ func TestThePluginsAreLentTheVaultsOfTheInstallation(t *testing.T) {
 	}
 }
 
-// The page receives the plugins of the flashcards target and is served the
+// The page receives the plugins of the cards target and is served the
 // files of their frontends.
 func TestThePageLoadsThePluginsOfItsTarget(t *testing.T) {
 	install, _ := makeConfigWithVaults(t)
@@ -209,12 +209,12 @@ func TestThePageLoadsThePluginsOfItsTarget(t *testing.T) {
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	manifest := `{"id":"md.numen.example","name":"Example","version":"1.0.0","protocol":1,"targets":["desktop.flashcards"],"frontend":{},"contributes":{"feature":"Example","category":"views"}}`
+	manifest := `{"id":"md.numen.example","name":"Example","version":"1.0.0","protocol":1,"targets":["desktop.cards"],"frontend":{},"contributes":{"feature":"Example","category":"views"}}`
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(manifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	management, supervision, err := container.OpenPluginRoles(install.services.Resources, container.PluginHostRequest{
-		Target: platform.TargetFlashcards, Dirs: []string{root}, Report: func(error) {},
+		Target: platform.TargetCards, Dirs: []string{root}, Report: func(error) {},
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -8,7 +8,7 @@ import { STUB_COMPONENT } from '../testing/stubComponent'
 import { createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
 
 const createDeps = (): TestHostDeps => ({
-  target: 'desktop.editor',
+  target: 'desktop.notes',
   registerKind: vi.fn(() => vi.fn()),
   registerExtensionReader: vi.fn(() => vi.fn()),
   openTab: vi.fn(async () => 'tab-1'),

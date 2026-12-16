@@ -19,7 +19,7 @@ const createHost = () => {
   const read = vi.fn(async (path: string) => ({ body: `Body of ${path}` }))
   const notes: any = { read }
   const host = createTestPluginHost({
-    target: 'desktop.editor',
+    target: 'desktop.notes',
     registerKind: () => vi.fn(),
     registerExtensionReader: () => vi.fn(),
     openTab: () => Promise.resolve('tab'),
