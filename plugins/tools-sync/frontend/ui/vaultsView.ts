@@ -1,12 +1,12 @@
 import { defineComponent, h, onUnmounted, ref } from 'vue'
-import { formatErrorMessage, type HostServices } from '@numen/plugin-sdk'
+import { formatErrorMessage, type PluginUi, type PluginVault } from '@numen/plugin-sdk'
 import { GetVaultDialog, VaultsView, type StatusStore } from '../vaults'
 import './settings.css'
 
 const CREATE_VAULT = 'app:vault.create'
 
 export function createVaultsView(
-  host: Pick<HostServices, 'ui' | 'vault'>,
+  host: { readonly ui: PluginUi; readonly vault: Pick<PluginVault, 'vaults'> },
   store?: Pick<StatusStore, 'change' | 'refresh'> | undefined,
 ) {
   const knownRowCount = ref(1)

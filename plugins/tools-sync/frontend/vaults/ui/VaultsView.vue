@@ -4,13 +4,11 @@
  * status in words. It only reads: a vault gets in the list from the file tree. A device with no identity does not use
  * Numen Sync, so the card is not drawn there. A device with no vault is asked to create one first.
  */
-import { computed, onMounted, onUnmounted, ref, type Ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { Cloud, FolderPlus, TriangleAlert } from '@lucide/vue'
 import { Button, EmptyBlock, getCurrentDate, IslandCard, type MenuItem } from '@numen/ui'
-import type { VaultsClient } from '../api/vaults'
 import { getErrorMessage } from '../../api/failure'
 import type { VaultRow as CloudRow } from '../model/vaultRow'
-import type { StatusStore } from '../model/statusStore'
 import { useVaults } from '../model/vaults'
 import { WORDS as words } from '../../words'
 import DeleteCloudCopyDialog from './DeleteCloudCopyDialog.vue'
@@ -18,17 +16,10 @@ import EndSyncDialog from './EndSyncDialog.vue'
 import RemoveFilesDialog from './RemoveFilesDialog.vue'
 import VaultRowSkeleton from './VaultRowSkeleton.vue'
 import VaultsList from './VaultsList.vue'
+import type { VaultsViewProps } from './VaultsView.types'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{
-  client?: VaultsClient
-  now?: () => Date
-  getVault?: (remoteId: string) => void
-  knownRowCount?: Ref<number>
-  store?: Pick<StatusStore, 'change' | 'refresh'> | undefined
-  hasVault?: Ref<boolean>
-  createVault?: () => void
-}>()
+const props = defineProps<VaultsViewProps>()
 
 /* --------------------------------- State ---------------------------------- */
 const model = useVaults({
@@ -38,8 +29,17 @@ const model = useVaults({
   store: props.store,
   hasVault: props.hasVault,
 })
-const { status, error, cloudProblem, hasIdentity, hasVault, rows, skeletonRows, pendingStop, pendingDelete } =
-  model.state
+const {
+  status,
+  error,
+  cloudProblem,
+  hasIdentity,
+  hasVault: hasLocalVault,
+  rows,
+  skeletonRows,
+  pendingStop,
+  pendingDelete,
+} = model.state
 const {
   load,
   watch,
@@ -132,7 +132,7 @@ function report(failure: unknown): void {
       <Button variant="ghost" size="small" @click="onRetry">{{ words.tryAgain }}</Button>
     </EmptyBlock>
     <EmptyBlock
-      v-else-if="!hasVault"
+      v-else-if="!hasLocalVault"
       :icon="FolderPlus"
       :title="words.noLocalVaultTitle"
       :text="words.noLocalVaultText"

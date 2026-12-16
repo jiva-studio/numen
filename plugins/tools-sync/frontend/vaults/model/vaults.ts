@@ -22,8 +22,8 @@ const MAX_SKELETON_ROWS = 5
  * isAskedFor lists the cloud vaults also before Numen Sync is chosen, and listing them chooses it; its reads start the
  * backend, so the vaults of this device are listed as well. With store the vaults follow the status store of the window
  * instead of a timer, the cloud vaults are listed again on a timer, and a connection or a removal refreshes the store.
- * hasVault says whether the window holds a vault: the cloud vaults are listed only while it does, and listed at once when
- * the first one appears.
+ * While hasVault is false, as in a window with no vault, the cloud vaults are not listed; they are listed at once when it
+ * turns true.
  */
 interface UseVaultsOptions {
   readonly client?: VaultsClient | undefined
@@ -106,6 +106,11 @@ function createVaultsReader(client: VaultsClient, isAskedFor: boolean, shown: Va
     const id = ++listing
     showListed(id, await readCloud(client))
   }
+  follow(shown.hasVault, (has) => {
+    if (has && shown.hasIdentity.value && shown.isReachable.value) {
+      listCloud().catch(() => undefined)
+    }
+  })
   return {
     read: async (): Promise<void> => {
       const turn = ++latest
@@ -215,9 +220,6 @@ export function useVaults(options: UseVaultsOptions) {
     hasVault,
   })
   const { read } = reader
-  follow(hasVault, (has) => {
-    if (has) reader.listCloud().catch(() => undefined)
-  })
 
   async function load(): Promise<void> {
     try {
