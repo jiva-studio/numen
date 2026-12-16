@@ -30,7 +30,7 @@ func newDiscoveredHost(t *testing.T) *pluginhost.Host {
 	t.Helper()
 	tmp := t.TempDir()
 	wiretest.CreateTestPluginTree(t, tmp)
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatalf("Discover failed: %v", err)
 	}

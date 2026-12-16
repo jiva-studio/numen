@@ -46,7 +46,7 @@ const kinds = new Map<string, AnyTabKind>()
 const apps: App[] = []
 
 const host = createPluginHost({
-  window: { ...NO_WINDOW, target: 'desktop.editor' },
+  window: { ...NO_WINDOW, target: 'desktop.notes' },
   plugins: NO_PLUGINS,
   commands: NO_COMMANDS,
   slots: NO_SLOTS,

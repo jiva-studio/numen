@@ -5,7 +5,7 @@
   "protocol": 1,
   "description": "Library search, reading, and note editing tools for AI assistants",
   "capabilities": ["tools"],
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "contributes": { "category": "agents", "icon": "vault" },
   "permissions": ["vault:read", "vault:write", "vault:manage", "index:read"],
   "backend": { "entrypoint": "bin/agents-tools-vault" }

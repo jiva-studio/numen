@@ -29,7 +29,7 @@ func (r revokedVersions) FindRevocation(pluginID, version string) (string, bool)
 
 func newPdfReaderHost(t *testing.T, version string) *pluginhost.Host {
 	t.Helper()
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes")
 	setPlugin(host.Management, "org.example.pdf", manifest.DiscoveredPlugin{Manifest: manifest.Manifest{
 		ID: "org.example.pdf", Name: "PDF Reader", Version: version,
 		Capabilities: manifest.Capabilities{"org.example.pdf.render"},

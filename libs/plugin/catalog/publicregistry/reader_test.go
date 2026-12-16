@@ -120,7 +120,7 @@ func newReader(url, cachePath string, now *clock, onChange func(), failures *fai
 func newCatalog(t *testing.T, reader *publicregistry.Reader, entries ...catalog.Entry) *catalog.Service {
 	t.Helper()
 	service, err := catalog.NewService(catalog.Config{
-		Target:   "desktop.editor",
+		Target:   "desktop.notes",
 		Sources:  []catalog.Source{catalogtest.NewFakeSource("local", entries...)},
 		Security: reader, InstallDir: "", CacheDir: "",
 	})

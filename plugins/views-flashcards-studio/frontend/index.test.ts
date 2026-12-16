@@ -46,13 +46,13 @@ const connections: ConnectionHost = {
 const relations = { resolveLinks: async () => [] } as unknown as VaultRelations
 
 const createReviewParts = (closeTab = vi.fn()) => {
-  const ctx = createMockPluginContext({ target: 'desktop.flashcards' })
+  const ctx = createMockPluginContext({ target: 'desktop.cards' })
   const host = createMockHostServices({ notices: createMockNoticeHost(), relations, closeTab })
   return { ctx, host: { ...host, work: { ...host.work, connections } } satisfies HostServices }
 }
 
 describe('flashcards-studio plugin', () => {
-  it('draws only the review and the summary of each vault in the window of the flashcards target', () => {
+  it('draws only the review and the summary of each vault in the window of the cards target', () => {
     const { ctx, host } = createReviewParts()
     activate(ctx, host)
 
@@ -65,7 +65,7 @@ describe('flashcards-studio plugin', () => {
   })
 
   it('refuses to draw the review in a window that offers no connections', () => {
-    const ctx = createMockPluginContext({ target: 'desktop.flashcards' })
+    const ctx = createMockPluginContext({ target: 'desktop.cards' })
     const host = createMockHostServices({
       notices: createMockNoticeHost(),
       relations,

@@ -12,7 +12,7 @@ const READ_WRITE = ['vault:read', 'vault:write']
 
 const createHost = () => {
   const host = createTestPluginHost({
-    target: 'desktop.editor',
+    target: 'desktop.notes',
     registerKind: () => vi.fn(),
     registerExtensionReader: () => vi.fn(),
     openTab: () => Promise.resolve('tab'),

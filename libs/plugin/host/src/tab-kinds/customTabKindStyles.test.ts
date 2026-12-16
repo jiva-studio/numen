@@ -19,7 +19,7 @@ import { createTestHostDeps } from '../testing/hostDeps'
 const styles = createPluginStyles()
 
 const NO_HOST = createTestHostDeps({
-  target: 'desktop.editor',
+  target: 'desktop.notes',
   registerKind: () => () => undefined,
 })
 

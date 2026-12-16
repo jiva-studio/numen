@@ -38,7 +38,7 @@ func newHandler(t *testing.T, sources ...catalog.Source) *windowcatalog.Handler 
 
 func newHandlerOver(t *testing.T, installed windowcatalog.InstalledPlugins, sources ...catalog.Source) *windowcatalog.Handler {
 	t.Helper()
-	service, err := catalog.NewService(catalog.Config{Target: "desktop.editor", Sources: sources, InstallDir: "", CacheDir: ""})
+	service, err := catalog.NewService(catalog.Config{Target: "desktop.notes", Sources: sources, InstallDir: "", CacheDir: ""})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestListCatalogReportsAFailedSourceWithTheEntriesOfTheOthers(t *testing.T) 
 
 func TestListCatalogReportsWhyAPluginCannotRun(t *testing.T) {
 	elsewhere := entry("org.example.cards", catalog.StateInstalled, "deck")
-	elsewhere.Requirements.Targets = []string{"desktop.flashcards"}
+	elsewhere.Requirements.Targets = []string{"desktop.cards"}
 	tooNew := entry("org.example.new", catalog.StateAvailable, "future")
 	tooNew.Requirements.Protocol = manifest.ProtocolVersion + 1
 	handler := newHandler(t, catalogtest.NewFakeSource("local", elsewhere, tooNew))

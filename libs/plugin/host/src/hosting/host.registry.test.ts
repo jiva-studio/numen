@@ -12,7 +12,7 @@ import type { AnyTabKind } from '../tab-kinds'
 import { createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
 
 const createDeps = (more: Partial<TestHostDeps> = {}): TestHostDeps => ({
-  target: 'desktop.editor',
+  target: 'desktop.notes',
   registerKind: vi.fn(() => vi.fn()),
   registerExtensionReader: vi.fn(() => vi.fn()),
   openTab: vi.fn(async () => 'tab-1'),
@@ -527,7 +527,7 @@ describe('a registration that fails after its tab kind was registered', () => {
     const unregisterKind = vi.fn()
     const host = createTestPluginHost(
       createDeps({
-        target: 'desktop.editor',
+        target: 'desktop.notes',
         registerKind: vi.fn(() => unregisterKind),
         registerEditor: () => {
           throw new Error('editor refused')
@@ -553,7 +553,7 @@ describe('a registration that fails after its tab kind was registered', () => {
     })
     const host = createTestPluginHost(
       createDeps({
-        target: 'desktop.editor',
+        target: 'desktop.notes',
         registerKind: vi.fn(() => unregisterKind),
         getReaderExtensions: () => ['ext1', 'bin'],
         registerExtensionReader: (ext) => {

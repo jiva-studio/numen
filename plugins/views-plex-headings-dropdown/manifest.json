@@ -5,7 +5,7 @@
   "protocol": 1,
   "description": "The headings of a note, listed under its node in the plex while the pointer rests on it",
   "capabilities": [],
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "contributes": {
     "feature": "plex headings dropdown",
     "category": "views",

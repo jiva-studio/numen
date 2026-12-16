@@ -594,7 +594,7 @@ const writeRepository = (root) => {
       id: 'org.example.pdf',
       name: 'Example PDF',
       version: '0.0.0',
-      targets: ['desktop.editor'],
+      targets: ['desktop.notes'],
       permissions: ['vault:read'],
       contributes: { category: 'readers' },
     }),

@@ -77,7 +77,7 @@ func writeEventfulPlugin(t *testing.T) string {
 		"version": "1.0.0",
 		"protocol": 1,
 		"capabilities": [],
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"settings": [{"key": "mode", "type": "string", "title": "Mode", "default": "a"}]
 	}`
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(manifest), 0o600); err != nil {
@@ -92,7 +92,7 @@ func openInstallation(t *testing.T, body string) (container.TestInstallation, st
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	lent := newExternalPluginHost(t, "desktop.editor", writeEventfulPlugin(t))
+	lent := newExternalPluginHost(t, "desktop.notes", writeEventfulPlugin(t))
 	host := &recordingHost{apply: lent.Preferences.ApplySetting, PluginConfig: container.GetPluginConfig(lent)}
 	lent.Preferences.ApplySetting = host.applySetting
 	container.SetPluginConfig(lent, host)

@@ -5,7 +5,7 @@
   "protocol": 1,
   "description": "Forty-four color themes for the editor and the flashcards window",
   "capabilities": [],
-  "targets": ["desktop.editor", "desktop.flashcards"],
+  "targets": ["desktop.notes", "desktop.cards"],
   "contributes": {
     "feature": "color themes",
     "category": "themes",

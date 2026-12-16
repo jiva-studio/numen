@@ -42,7 +42,7 @@ function createWindow(
 ) {
   const started: string[] = []
   const deps: TestHostDeps = {
-    target: 'desktop.editor',
+    target: 'desktop.notes',
     registerKind: vi.fn(() => vi.fn()),
     getCommandDeclarations: () => [OPEN],
     hasPluginFrontend: () => true,

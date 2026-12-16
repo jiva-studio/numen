@@ -14,7 +14,7 @@ const declare = (pluginId: string, id: string): CommandDeclaration => ({
 })
 
 const createDeps = (...declarations: CommandDeclaration[]): TestHostDeps => ({
-  target: 'desktop.editor',
+  target: 'desktop.notes',
   registerKind: vi.fn(() => vi.fn()),
   registerExtensionReader: vi.fn(() => vi.fn()),
   openTab: vi.fn(async () => 'tab-1'),

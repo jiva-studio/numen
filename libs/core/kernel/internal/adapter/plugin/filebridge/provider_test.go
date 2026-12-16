@@ -87,7 +87,7 @@ func startHost(t *testing.T, manifestText string, handle func(*http.ServeMux)) *
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(manifestText), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", root)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", root)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func startHost(t *testing.T, manifestText string, handle func(*http.ServeMux)) *
 }
 
 const providerManifest = `{"id": "org.example.storage", "name": "Storage", "version": "1.0.0",
-	"capabilities": ["files.provider"], "targets": ["desktop.editor"], "backend": {"entrypoint": "bin/run"}}`
+	"capabilities": ["files.provider"], "targets": ["desktop.notes"], "backend": {"entrypoint": "bin/run"}}`
 
 func newProvider(host *pluginhost.Host) *filebridge.Provider {
 	roles := pluginhost.Join(host)
@@ -147,7 +147,7 @@ func TestDropDownload_PluginFailure_ReturnsTheError(t *testing.T) {
 
 func TestAFileCannotBeFetchedWhenNoPluginProvidesFiles(t *testing.T) {
 	host := startHost(t, `{"id": "org.example.other", "name": "Other", "version": "1.0.0",
-		"targets": ["desktop.editor"], "backend": {"entrypoint": "bin/run"}}`, func(*http.ServeMux) {})
+		"targets": ["desktop.notes"], "backend": {"entrypoint": "bin/run"}}`, func(*http.ServeMux) {})
 
 	err := newProvider(host).FetchFile(t.Context(), domain.Vault{ID: "v-1"}, "a.pdf")
 

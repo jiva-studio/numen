@@ -87,12 +87,12 @@ func TestADisabledPluginIsListedWithItsState(t *testing.T) {
 func TestAPluginOfAnotherWindowIsListedAndKeepsItsTargets(t *testing.T) {
 	dir := t.TempDir()
 	entry := catalogtest.ListOnDiskEntries()[0]
-	entry.Requirements.Targets = []string{"desktop.flashcards"}
+	entry.Requirements.Targets = []string{"desktop.cards"}
 	writePlugin(t, dir, entry.ID, manifestOf(entry))
 
 	entries, err := localsource.New([]string{dir}, settings{disabled: nil}).List(t.Context())
 
-	if err != nil || len(entries) != 1 || entries[0].Requirements.Targets[0] != "desktop.flashcards" {
+	if err != nil || len(entries) != 1 || entries[0].Requirements.Targets[0] != "desktop.cards" {
 		t.Errorf("List = %+v, %v", entries, err)
 	}
 }

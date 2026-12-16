@@ -42,7 +42,7 @@ function create(
   const windowValues: Record<string, boolean> = {}
   const reportSlotIssue = vi.fn()
   const host = createTestPluginHost({
-    target: 'desktop.editor',
+    target: 'desktop.notes',
     registerKind: vi.fn(() => vi.fn()),
     registerExtensionReader: vi.fn(() => vi.fn()),
     openTab: vi.fn(async () => 'tab-1'),
@@ -309,7 +309,7 @@ describe('the keys of the plugins', () => {
   it('skips undeclared or invalid-when commands, tolerates missing reportSlotIssue, and reports getNote errors', async () => {
     const onError = vi.fn()
     const host = createTestPluginHost({
-      target: 'desktop.editor',
+      target: 'desktop.notes',
       registerKind: vi.fn(() => vi.fn()),
       getCommandDeclarations: () => [
         LEDGER,

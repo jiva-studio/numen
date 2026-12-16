@@ -13,7 +13,7 @@ func writeSamplePlugin(t *testing.T, dir string) {
 		t.Fatal(err)
 	}
 	text := `{"id": "org.example.sample", "name": "Sample Plugin", "version": "1.0.0",
-		"targets": ["desktop.editor"], "backend": {"entrypoint": "bin/sample"}}`
+		"targets": ["desktop.notes"], "backend": {"entrypoint": "bin/sample"}}`
 	if err := os.WriteFile(filepath.Join(pluginDir, "manifest.json"), []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
