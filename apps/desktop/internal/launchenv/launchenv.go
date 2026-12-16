@@ -124,8 +124,13 @@ func checkCondition(condition Condition) error {
 		return errFileNoEquals
 	case condition.File == "" && condition.Equals != nil:
 		return errEqualsNoFile
-	case condition.GPUDriver != "" && !driverName.MatchString(condition.GPUDriver):
-		return fmt.Errorf("%w: %q", errInvalidDriver, condition.GPUDriver)
+	}
+	return checkDriverName(condition.GPUDriver)
+}
+
+func checkDriverName(name string) error {
+	if name != "" && !driverName.MatchString(name) {
+		return fmt.Errorf("%w: %q", errInvalidDriver, name)
 	}
 	return nil
 }

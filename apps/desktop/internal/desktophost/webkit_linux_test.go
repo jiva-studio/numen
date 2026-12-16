@@ -119,7 +119,7 @@ func TestRegistrySettingTrueSetsDmabufVariable(t *testing.T) {
 	}
 }
 
-func TestRegistryWithoutFileLeavesDmabufVariableUnset(t *testing.T) {
+func TestDmabufUnsetForRegistryWithoutFile(t *testing.T) {
 	if _, isSet := runWithRegistry(t, ""); isSet {
 		t.Error("the variable is set though there is no settings file")
 	}
