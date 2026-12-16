@@ -213,6 +213,7 @@ func TestAPluginIsNotLaunchedWhenNothingProvisionsItsRuntime(t *testing.T) {
 			t.Error(err)
 		}
 	})
+	host.Supervision.Dependencies.Replace(nil)
 
 	_, err := host.Supervision.Processes.GetLaunchVars(t.Context(), "md.numen.a", newRuntimeRequirements("/plugins/a"), host.Management.Mode.GetVaultPath(), 5, "t")
 	if !errors.Is(err, supervision.ErrRuntimeUnavailable) {

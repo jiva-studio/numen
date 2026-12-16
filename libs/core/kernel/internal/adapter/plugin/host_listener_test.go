@@ -199,8 +199,8 @@ type listenerHost struct {
 func newUndiscoveredListenerHost(t *testing.T, name string, defaultPort int, listenerToken string) listenerHost {
 	t.Helper()
 	root := t.TempDir()
-	createListenerPlugin(t, root, name, defaultPort)
 	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", root)
+	createListenerPlugin(t, root, name, defaultPort)
 	teardownAfter(t, host.Management)
 	var started atomic.Int32
 	host.Supervision.Processes.SetLauncher(startRelayLauncher(t, &started, listenerToken))
