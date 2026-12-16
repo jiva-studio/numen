@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { SETTINGS_IDENTITY_PAGE, SETTINGS_OPEN_COMMAND } from '@numen/plugin-sdk'
 import type { MockVaultsHost } from '@numen/plugin-sdk/testing'
 import {
   createMockDialogHost,
   createMockHostServices,
+  createMockNoticeHost,
   createMockPickerHost,
   createMockPluginContext,
 } from '@numen/plugin-sdk/testing'
@@ -15,6 +17,7 @@ interface Server {
   readonly cloud: { remoteId: string; name: string; isConnected: boolean; sizeBytes: number }[]
   readonly state: 'notConnected' | 'connected'
   readonly differCount?: number
+  readonly phase?: 'none' | 'active' | 'grace' | 'readOnly' | 'deleted' | ''
 }
 
 const calls: string[] = []
@@ -43,6 +46,20 @@ const stubServer = (server: Server) => {
         return Promise.resolve(Response.json({ vaults: server.cloud }))
       case 'PreviewConnect':
         return Promise.resolve(Response.json({ differCount: server.differCount ?? 0 }))
+      case 'GetSubscription':
+        return Promise.resolve(
+          Response.json({
+            hasIdentity: true,
+            isSyncChosen: server.phase !== '',
+            phase: server.phase ?? 'active',
+            periodEndAt: '',
+            writesEndAt: '',
+            deleteAt: '',
+            plan: '',
+            quotaBytes: 0,
+            usedBytes: 0,
+          }),
+        )
       default:
         return Promise.resolve(Response.json({}))
     }
@@ -54,7 +71,8 @@ const run = async (server: Server) => {
   stubServer(server)
   const dialogs = createMockDialogHost()
   const picker = createMockPickerHost()
-  const host = createMockHostServices({ dialogs, picker })
+  const notices = createMockNoticeHost()
+  const host = createMockHostServices({ dialogs, picker, notices })
   const current = { id: 'v1', name: 'Work' }
   ;(host.vault.vaults as MockVaultsHost).setState({ vaults: [current], current })
   const context = createMockPluginContext({ pluginId: 'md.numen.tools.sync' })
@@ -62,7 +80,14 @@ const run = async (server: Server) => {
   const command = context.getRegisteredCommands().find((one) => one.id === SYNC_COMMAND)
   const running = command?.handler({ path: '' } as never)
   await flushPromises()
-  return { context, dialogs, picker, running }
+  return { context, dialogs, picker, running, host, notices }
+}
+
+const OPEN_PLANS = {
+  command: SETTINGS_OPEN_COMMAND,
+  target: undefined,
+  itemId: undefined,
+  values: { page: SETTINGS_IDENTITY_PAGE },
 }
 
 afterEach(() => {
@@ -75,6 +100,37 @@ describe('the command "Sync this vault"', () => {
 
     expect(calls.some((one) => one.startsWith('ConnectVault'))).toBe(true)
     expect(dialogs.getOpened()).toHaveLength(0)
+    context.dispose()
+  })
+
+  it.each(['none', 'readOnly', 'deleted', ''] as const)(
+    'opens Identity and licenses, sends nothing and shows no error while the phase is %j',
+    async (phase) => {
+      const { context, host, notices, running } = await run({
+        cloud: [],
+        state: 'notConnected',
+        phase,
+      })
+      await running
+
+      expect(host.ui.commands.getRuns()).toStrictEqual([OPEN_PLANS])
+      expect(calls.some((one) => one.startsWith('ConnectVault'))).toBe(false)
+      expect(calls).not.toContain('ListRemoteVaults')
+      expect(notices.getShown()).toStrictEqual([])
+      context.dispose()
+    },
+  )
+
+  it('sends the vault in the grace of an ended subscription', async () => {
+    const { context, host, running } = await run({
+      cloud: [],
+      state: 'notConnected',
+      phase: 'grace',
+    })
+    await running
+
+    expect(calls).toContain('ConnectVault {"vaultId":"v1","mode":"new"}')
+    expect(host.ui.commands.getRuns()).toStrictEqual([])
     context.dispose()
   })
 
