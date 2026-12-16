@@ -117,8 +117,6 @@ linters:
               desc: "the domain does not reach adapters"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter"
               desc: "the domain does not reach adapters"
-            - pkg: "github.com/jiva-studio/numen/apps/desktop/internal/adapter"
-              desc: "the domain does not reach adapters"
             - pkg: "github.com/jiva-studio/numen/apps"
               desc: "the domain does not reach applications"
             - pkg: "github.com/jiva-studio/numen/plugins"

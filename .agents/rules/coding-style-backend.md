@@ -15,7 +15,7 @@ libs/core/kernel/            # the hexagon — its own module
 └── internal/         # not nameable from outside the module
 libs/shared/note/           # the domain: entities, value objects, identifiers, invariants
 libs/shared/protocol/        # generated from the schema — never hand-edited
-apps/desktop/         # the window's host: cmd/ and internal/
+apps/desktop/         # the window's host: cmd/ and shell/
 ```
 
 `go.work` joins the modules for development. Each module is built and tested from its own directory.
@@ -108,7 +108,7 @@ Per module, from its own directory:
 
 ```bash
 cd libs/core/kernel     && gofmt -l . && go vet ./... && go test ./...
-cd apps/desktop  && gofmt -l ./cmd ./internal && go vet ./... && go test ./...
+cd apps/desktop  && gofmt -l ./cmd ./shell && go vet ./... && go test ./...
 cd libs/shared/protocol && buf lint && npm run generate
 ```
 

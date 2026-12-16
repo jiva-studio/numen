@@ -38,7 +38,7 @@ libs/core/platform/              what this machine supplies to the core of a des
 apps/desktop/                    thin shells
 ├── cmd/<binary>/                main: flags, then app.Run
 ├── app/                         the window application: options, toolkit, menus, quit, wiring of the toolkit to the container
-└── internal/                    pieces only this application uses (shutdown, version)
+└── shell/                       pieces only this application uses (shutdown, version)
 ```
 
 ## What each folder may import

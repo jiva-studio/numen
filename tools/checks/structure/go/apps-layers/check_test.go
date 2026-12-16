@@ -149,7 +149,7 @@ func TestCoreReachRule_RejectsCoreInternalsAndOtherApplications(t *testing.T) {
 			"\t_ \"" + core + "container\"\n" +
 			"\t_ \"" + core + "usecase/notecontract\"\n" +
 			"\t_ \"" + apps + "mobile/bind\"\n" +
-			"\t_ \"" + apps + "desktop/internal/shutdown\"\n)\n",
+			"\t_ \"" + apps + "desktop/shell/shutdown\"\n)\n",
 		"desktop/app/app_test.go": "package app\n\nimport _ \"" + core + "usecase/search\"\n",
 	})
 	wrong, read := findCoreReaches(t, readSources(t, root))

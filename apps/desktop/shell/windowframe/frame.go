@@ -9,7 +9,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/jiva-studio/numen/apps/desktop/internal/filedialog"
+	"github.com/jiva-studio/numen/apps/desktop/shell/filedialog"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"

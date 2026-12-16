@@ -157,7 +157,7 @@ The window that adds a vault by hand does not start in this folder.
 
 ## Launch rules
 
-A launch rule sets environment variables of numen at its start when its conditions all hold, before the webview or any plugin starts. The built-in rules are `apps/desktop/internal/launchenv/rules.json`; `app.launch.rules` adds rules, replaces a built-in rule by giving its id, and turns one off with `"enabled": false`.
+A launch rule sets environment variables of numen at its start when its conditions all hold, before the webview or any plugin starts. The built-in rules are `apps/desktop/shell/launchenv/rules.json`; `app.launch.rules` adds rules, replaces a built-in rule by giving its id, and turns one off with `"enabled": false`.
 
 ```json
 {

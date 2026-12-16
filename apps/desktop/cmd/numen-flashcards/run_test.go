@@ -13,7 +13,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
-	"github.com/jiva-studio/numen/apps/desktop/internal/shutdown"
+	"github.com/jiva-studio/numen/apps/desktop/shell/shutdown"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/platform"
 )

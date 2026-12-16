@@ -50,7 +50,7 @@ numen/
 │   └── ui/                       # Vue 3: `components` holds components that do not use the domain, `workbench` the window chrome
 ├── plugins/                      # one folder per plugin: manifest.json, backend/ (Go), frontend/ (Vue)
 └── apps/
-    ├── desktop/                  # the windows: Go host in cmd/ and internal/, pages in editor/ and flashcards/
+    ├── desktop/                  # the windows: Go host in cmd/ and shell/, pages in editor/ and flashcards/
     ├── mobile/                   # the phone build
     ├── landing/                  # the product's web page
     └── docs/                     # the published documentation site

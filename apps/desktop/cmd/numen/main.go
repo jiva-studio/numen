@@ -14,7 +14,7 @@ import (
 	"os"
 
 	"github.com/jiva-studio/numen/apps/desktop/app"
-	"github.com/jiva-studio/numen/apps/desktop/internal/console"
+	"github.com/jiva-studio/numen/apps/desktop/shell/console"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/plugincli"
 )
 
