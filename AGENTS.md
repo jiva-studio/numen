@@ -311,7 +311,7 @@ Specific term rules:
 
 ## 10. File placement — domain code stays in its domain
 
-Code that serves one domain is in the slice of that domain: in a window under `apps/desktop/<window>/src/<layer>/<slice>/` (note types in `entities/note`, file entries in `entities/file`), or in its plugin under `plugins/`. What two or more slices use is in a lower layer, at the bottom `shared`, under the word for what it is. A type only one domain reads never moves down. Layers, slices and segments are in [`nm-place-window`](.agents/skills/nm-place-window/SKILL.md) and [`.agents/rules/architecture.md`](.agents/rules/architecture.md) §4.
+Code that serves one domain is in the slice of that domain: in a window under `apps/desktop/<window>/ui/src/<layer>/<slice>/` (note types in `entities/note`, file entries in `entities/file`), or in its plugin under `plugins/`. What two or more slices use is in a lower layer, at the bottom `shared`, under the word for what it is. A type only one domain reads never moves down. Layers, slices and segments are in [`nm-place-window`](.agents/skills/nm-place-window/SKILL.md) and [`.agents/rules/architecture.md`](.agents/rules/architecture.md) §4.
 
 ---
 
