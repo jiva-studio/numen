@@ -27,7 +27,6 @@ func isLinked(deps []string, pkg string) bool {
 	return false
 }
 
-// listBinaries lists the commands of one application with what each is compiled from.
 func listBinaries(t *testing.T, app string, patterns ...string) []byte {
 	t.Helper()
 	listing := exec.CommandContext(t.Context(), "go", append([]string{"list", "-json"}, patterns...)...)
