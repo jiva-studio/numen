@@ -1,20 +1,22 @@
 // @vitest-environment node
 /**
- * The plugin frontends the page package carries: a real build of a small page over plugin folders made in a
- * temporary folder.
+ * The plugin frontends the page package carries: a real build and a real dev server of a small page over plugin
+ * folders made in a temporary folder.
  */
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { build } from 'vite'
+import { build, createServer, type ViteDevServer } from 'vite'
 import { createShipPluginsPlugin, readShippedPlugins } from './shipPlugins'
 
 const ORCHARD = { id: 'org.example.orchard', folder: 'views-orchard' }
 
 const folders: string[] = []
+const servers: ViteDevServer[] = []
 
-afterEach(() => {
+afterEach(async () => {
+  for (const server of servers.splice(0)) await server.close()
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true })
 })
 
@@ -60,6 +62,21 @@ async function buildPage(root: string, page: string) {
     build: { outDir, emptyOutDir: true },
   })
   return outDir
+}
+
+async function servePage(root: string, page: string) {
+  const server = await createServer({
+    root: page,
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [createShipPluginsPlugin(root, [ORCHARD.folder])],
+    server: { host: '127.0.0.1', port: 0, hmr: false },
+  })
+  servers.push(server)
+  await server.listen()
+  const address = server.resolvedUrls?.local[0]
+  if (address === undefined) throw new Error('the page server listens on no local address')
+  return { server, address: address.replace(/\/$/, '') }
 }
 
 describe('readShippedPlugins', () => {
@@ -115,5 +132,44 @@ describe('createShipPluginsPlugin', () => {
     const { root, page } = createRoot({ targets: ['desktop.editor'] })
 
     await expect(buildPage(root, page)).rejects.toThrow(/mobile\.app/)
+  })
+})
+
+describe('createShipPluginsPlugin under the dev server', () => {
+  it('serves the manifest, the bundle and the stylesheet of each plugin where the loader asks for them', async () => {
+    const { root, page, pluginDir } = createRoot()
+    const { address } = await servePage(root, page)
+
+    for (const file of ['manifest.json', 'dist/index.js', 'dist/styles.css']) {
+      const answer = await fetch(`${address}/plugin/${ORCHARD.id}/${file}`)
+      expect(answer.status, file).toBe(200)
+      expect(await answer.text(), file).toBe(readFileSync(join(pluginDir, file), 'utf8'))
+    }
+  })
+
+  it('answers 404 for another file of the plugin folder and for a plugin it does not ship', async () => {
+    const { root, page, pluginDir } = createRoot()
+    writeFileSync(join(pluginDir, 'package.json'), '{"name":"orchard"}\n')
+    const { address } = await servePage(root, page)
+
+    for (const path of [`/plugin/${ORCHARD.id}/package.json`, '/plugin/org.example.meadow/manifest.json']) {
+      const answer = await fetch(`${address}${path}`)
+      expect(answer.status, path).toBe(404)
+    }
+  })
+
+  it('serves the ids of the shipped plugins to the page', async () => {
+    const { root, page } = createRoot()
+    const { server } = await servePage(root, page)
+
+    const main = await server.transformRequest('/main.js')
+
+    expect(main?.code).toContain(ORCHARD.id)
+  })
+
+  it('refuses to start over a plugin whose frontend is not built', async () => {
+    const { root, page } = createRoot({ isBuilt: false })
+
+    await expect(servePage(root, page)).rejects.toThrow(/dist\/index\.js/)
   })
 })
