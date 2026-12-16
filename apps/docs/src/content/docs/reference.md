@@ -25,6 +25,7 @@ Two things are not settings and are not in here: which files count as notes, and
 | `theme` | text | the stylesheet the window is drawn with. The name of an installed theme. |
 | `mode` | text | which half of a color pair the theme is read as. A theme that declares light and dark itself leaves this nothing to choose. One of `system`, `light`, `dark`. |
 | `interfaceScale` | a number | scale of controls and interface text. 1 is the default. From 0.8 to 2. |
+| `scrollBars` | text | thin scroll bars shown on hover, or the system's. One of `auto`, `numen`, `system`. |
 | `textScale` | a number | scale of book and document text. 1 is the default. From 0.8 to 1.75. |
 
 ### `app.naming`
