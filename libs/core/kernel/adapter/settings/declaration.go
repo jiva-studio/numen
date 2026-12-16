@@ -23,6 +23,7 @@ const (
 	keyMode                  = "appearance.mode"
 	keyInterfaceScale        = "appearance.interfaceScale"
 	keyTextScale             = "appearance.textScale"
+	keyScrollBars            = "appearance.scrollBars"
 	keySyncNaming            = "naming.syncTitleAndFilename"
 	keyProfile               = "performance.profile"
 	keyDevice                = "compute.device"

@@ -130,6 +130,8 @@ func (f *File) resetApp(declared manifest.Setting) {
 		f.Appearance.InterfaceScale = getAppNumber(keyInterfaceScale)
 	case keyTextScale:
 		f.Appearance.TextScale = getAppNumber(keyTextScale)
+	case keyScrollBars:
+		f.Appearance.ScrollBars = getAppString(keyScrollBars)
 	case keySyncNaming:
 		f.Titles = DefaultTitles()
 	case keyProfile:

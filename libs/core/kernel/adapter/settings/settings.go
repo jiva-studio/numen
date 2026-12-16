@@ -57,6 +57,7 @@ func DefaultAppearance() Appearance {
 		TextScale:      getAppNumber(keyTextScale),
 		Mode:           getAppString(keyMode),
 		Theme:          getAppString(keyTheme),
+		ScrollBars:     getAppString(keyScrollBars),
 	}
 }
 
