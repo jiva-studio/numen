@@ -52,8 +52,20 @@ export default defineConfig({
         test: {
           name: 'browser',
           include: ['src/**/*.browser.test.ts'],
+          exclude: ['src/**/*.scrollbars.browser.test.ts'],
           testTimeout: 30_000,
           browser: getPointerBrowser(),
+        },
+      },
+      {
+        plugins: [vue()],
+        resolve: { alias },
+        test: {
+          // A test that measures a scroll bar, in a browser that draws them.
+          name: 'scrollbars',
+          include: ['src/**/*.scrollbars.browser.test.ts'],
+          testTimeout: 30_000,
+          browser: getPointerBrowser({ hasScrollBars: true }),
         },
       },
       {

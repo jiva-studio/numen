@@ -68,17 +68,17 @@ const getSystemChrome = (): string | undefined => {
 
 /**
  * The browser a test that drives real pointer events runs in: Chromium alone, with a pointer command.
- * Playwright starts headless Chromium with `--hide-scrollbars`; this one draws its scroll bars, as
- * the window does, so a test can measure them.
+ * Playwright starts headless Chromium with `--hide-scrollbars`; with `hasScrollBars` it draws them,
+ * as the window does, so a test can measure them.
  */
-export const getPointerBrowser = () => {
+export const getPointerBrowser = ({ hasScrollBars = false } = {}) => {
   const chrome = getSystemChrome()
   return {
     enabled: true,
     headless: true,
     provider: playwright({
       launchOptions: {
-        ignoreDefaultArgs: ['--hide-scrollbars'],
+        ...(hasScrollBars ? { ignoreDefaultArgs: ['--hide-scrollbars'] } : {}),
         ...(chrome ? { executablePath: chrome } : {}),
       },
     }),
