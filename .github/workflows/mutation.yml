@@ -161,6 +161,14 @@ jobs:
       # Every 30 seconds a `probe:` line records the runner's available memory,
       # used swap, free disk and the five processes with the largest RSS.
       #
+      # Each Go mutant compiles its package and the packages that import it into
+      # the build cache, which no later mutant reads, and a shard of several hours
+      # fills the disk with them. Every 10 minutes the files the shard wrote to the
+      # build cache or read from it and did not read for two hours are deleted, and
+      # a probe line records the size of the cache. The go command marks a file it
+      # reads once its mark is an hour old, so a file still read is never two hours
+      # old.
+      #
       # The shard runs in a systemd scope capped at 12G with no swap. Past the
       # cap the kernel kills the scope's largest process, the test binary, and
       # the shard goes on: gomutants records that mutant as an infra error.
@@ -171,13 +179,21 @@ jobs:
           TARGET: ${{ matrix.target }}
           SHARD: ${{ matrix.shard }}
           PACKAGES: ${{ matrix.packages }}
+          GO_BUILD_CACHE: ${{ steps.go-cache-path.outputs.build }}
           VITE_CONFIG_NATIVE_IGNORE_WARNING: 'true'
         run: |
+          started=$(mktemp)
+          tick=0
           while sleep 30; do
             memory=$(free -m | awk '/^Mem:/ {printf "mem_avail=%s/%sM", $7, $2} /^Swap:/ {printf " swap_used=%s/%sM", $3, $2}')
             disk="disk_root=$(df -h --output=avail / | tail -1 | tr -d ' ') disk_workspace=$(df -h --output=avail . | tail -1 | tr -d ' ')"
             top=$(ps -eo rss=,comm= --sort=-rss | head -5 | awk '{printf " %s=%dM", $2, $1 / 1024}')
             echo "probe: $memory $disk rss:$top"
+            tick=$((tick + 1))
+            if [ -n "$GO_BUILD_CACHE" ] && [ $((tick % 20)) -eq 0 ]; then
+              find "$GO_BUILD_CACHE" -mindepth 2 -type f -newer "$started" -mmin +120 -delete 2>/dev/null || true
+              echo "probe: go_build_cache=$(du -sh "$GO_BUILD_CACHE" | cut -f1)"
+            fi
           done &
           probe=$!
           trap 'kill "$probe"' EXIT
