@@ -26,7 +26,7 @@ core:
 interface:
 	cd ../../../libs/ui/components && npm run build
 	cd ../../../plugins/views-plex-graph && npm run build
-	cd ui && npm run build && npx cap sync android
+	cd ui && npm run build && npm run sync
 
 ## apk builds the debug application.
 apk: core interface

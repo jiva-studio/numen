@@ -173,16 +173,24 @@ const page = "http://localhost"
 // The origin is set in the platform's own configuration and named here in
 // `page`. The test compares the two.
 func TestThePageIsServedFromTheOriginTheCoreAnswers(t *testing.T) {
-	target, err := os.ReadFile(filepath.Join("..", "ui", "capacitor.config.ts"))
+	data, err := os.ReadFile(filepath.Join("..", "capacitor.config.json"))
 	if err != nil {
+		t.Fatal(err)
+	}
+	var target struct {
+		Server struct {
+			AndroidScheme string `json:"androidScheme"`
+		} `json:"server"`
+	}
+	if err := json.Unmarshal(data, &target); err != nil {
 		t.Fatal(err)
 	}
 	scheme, _, found := strings.Cut(page, "://")
 	if !found {
 		t.Fatalf("%q names no scheme", page)
 	}
-	if want := "androidScheme: '" + scheme + "'"; !strings.Contains(string(target), want) {
-		t.Errorf("the core answers %q and capacitor.config.ts says no %s", page, want)
+	if target.Server.AndroidScheme != scheme {
+		t.Errorf("the core answers %q and capacitor.config.json names the scheme %q", page, target.Server.AndroidScheme)
 	}
 }
 

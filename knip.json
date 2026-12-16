@@ -140,6 +140,11 @@
       ]
     },
     "apps/mobile/notes/ui": {
+      "capacitor": {
+        "config": [
+          "../capacitor.config.json"
+        ]
+      },
       "entry": [
         "src/main.ts!",
         "src/**/*.test.ts",
@@ -152,8 +157,7 @@
         "go"
       ],
       "ignoreDependencies": [
-        "vue-router",
-        "@capacitor/android"
+        "vue-router"
       ]
     },
     "apps/docs": {

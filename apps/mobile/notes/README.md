@@ -5,7 +5,8 @@ A phone showing one vault. The core is the one the window uses: `gomobile` binds
 ## What is here
 
 - `core/` — the Go side: `Start(dir)` opens the vault under `dir` and returns the port it serves on. `Stop()` closes it.
-- `ui/` — the npm package `@numen/mobile-notes`: the page, its build and `capacitor.config.ts`, which points Capacitor at `../android`. `npm run build` and `npx cap sync android` run there.
+- `ui/` — the npm package `@numen/mobile-notes`: the page and its build. `npm run build` builds the page into `ui/dist` and `npm run sync` copies it into the Android project.
+- `capacitor.config.json` — the Capacitor project: the application id, the name and the page folder `ui/dist`; Capacitor runs in this folder, beside `android/`.
 - `cmd/dev/` — the phone core on a computer for `npm run dev`, built only with the tag `numen_debug`: a key file, the host name and a settings file stand in for what Android gives the core.
 - `android/app/src/main/java/md/numen/notes/NumenCorePlugin.java` — the Capacitor plugin. It passes the core the folder the platform gave the application and passes the port to the page.
 - `ui/src/core.ts` — the page's side: it reads the port, then creates a generated client.
