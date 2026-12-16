@@ -5,7 +5,7 @@ import { DOCUMENT_PATTERNS, findMissingPaths, findUnmatchedPatterns } from "./ch
 const TRACKED = [
   "libs/core/kernel/go.mod",
   "libs/core/kernel/container/container.go",
-  "libs/plugin/loader/src/index.ts",
+  "libs/plugin/host/src/index.ts",
   "plugins/views-tasks/manifest.json",
   "plugins/views-files/manifest.json",
   "tools/lint-layers/README.md",

@@ -1,7 +1,7 @@
 /**
  * What the palette searches for and what the core answers, in the palette's own types.
  */
-import type { Selector } from '@numen/plugin-loader'
+import type { Selector } from '@numen/plugin-host'
 import type { NoteType } from '@/entities/file'
 import type { TextRange } from '@/shared/lib/textRange'
 

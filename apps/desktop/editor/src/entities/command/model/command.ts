@@ -7,7 +7,7 @@ import type {
   CommandItem,
   CommandTarget as RowTarget,
   CommandWarns,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import type { Keystroke } from '@numen/ui'
 import type { CommandInvocation, CommandTarget, RunSupport } from '@/shared/model/command'
 

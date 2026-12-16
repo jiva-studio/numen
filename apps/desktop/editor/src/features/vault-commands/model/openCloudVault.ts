@@ -2,7 +2,7 @@
  * Gets a vault of the cloud onto this device: one question, where to put it, and then the vault
  * opens while it downloads.
  */
-import type { PickerHost } from '@numen/plugin-loader'
+import type { PickerHost } from '@numen/plugin-host'
 import type { CloudVault, RemoteVaults, Vaults } from '@/entities/vault'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import { VAULT_WORDS } from '../words'

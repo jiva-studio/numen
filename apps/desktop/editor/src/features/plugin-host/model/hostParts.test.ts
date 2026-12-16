@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ReportedError } from '@numen/result'
 import { ref } from 'vue'
-import { SLOT, type ProcessHost } from '@numen/plugin-loader'
+import { SLOT, type ProcessHost } from '@numen/plugin-host'
 import type { Command } from '@/entities/command'
 import type { SettingEdit } from '@/entities/settings'
 import type { CommandTarget } from '@/shared/model/command'

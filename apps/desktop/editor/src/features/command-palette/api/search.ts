@@ -2,7 +2,7 @@
  * The two searches of the palette, asked of the core and read into the palette's own types.
  */
 import { getCodesByWord, SEARCH_MODE, type SearchModeCode } from '@numen/core-client'
-import type { Selector } from '@numen/plugin-loader'
+import type { Selector } from '@numen/plugin-host'
 import type { WindowClients } from '@/shared/api/clients'
 import { mapNoteType, mapRange } from '@/shared/api/wire'
 import type { SearchDeps, SearchMode } from '../lib/search/types'

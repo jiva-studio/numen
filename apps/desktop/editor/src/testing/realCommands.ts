@@ -19,7 +19,7 @@ import {
   NO_WORK,
   type DeclaredSlotEntry,
   type PluginHost,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import {
   createCommandDeps,
   createPickerSession,

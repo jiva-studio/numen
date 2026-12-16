@@ -91,7 +91,7 @@ func newEventHost(t *testing.T, manifests map[string]catalogmanifest.Manifest, p
 
 func newEventHostWithClock(t *testing.T, clock container.PluginClock, manifests map[string]catalogmanifest.Manifest, ports map[string]int) *pluginhost.Host {
 	t.Helper()
-	host := pluginhost.New(clock, "desktop.editor")
+	host := pluginhost.New(t, clock, "desktop.editor")
 	host.Management.ContentTypes.SetContentTypeTable(contenttype.Open())
 	for id, manifest := range manifests {
 		manifest.ID = id

@@ -1,5 +1,5 @@
 import { computed, watch, type Ref } from 'vue'
-import type { VaultsHost, VaultsState } from '@numen/plugin-loader'
+import type { VaultsHost, VaultsState } from '@numen/plugin-host'
 import type { VaultRef } from '@/shared/model/command'
 import { formatVaultSize, getCloudRowId, type CloudVault, type VaultList } from '@/entities/vault'
 

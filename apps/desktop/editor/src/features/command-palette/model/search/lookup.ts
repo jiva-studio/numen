@@ -2,7 +2,7 @@
  * Search hit lookup, item formatting, and the command a chosen action of a hit runs.
  */
 import type { PaletteItem } from '@numen/workbench'
-import type { Selector, SlotItem, CommandTarget as RunTarget } from '@numen/plugin-loader'
+import type { Selector, SlotItem, CommandTarget as RunTarget } from '@numen/plugin-host'
 import type { NoteType } from '@/entities/file'
 import { COMMAND, ROW } from '@/shared/model/command'
 import type { NameMatch, SearchResult } from '../../lib/search/types'

@@ -6,7 +6,7 @@ import {
   collapseSeparators,
   createSlotRegistry,
   type DeclaredSlotEntry,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import type { DeclaredSlot } from '@/entities/plugin'
 import { createSlotGroups } from '@/features/plugin-host'
 import type { JsonValue } from '@/shared/api/json'

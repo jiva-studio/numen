@@ -213,8 +213,10 @@ func TestThePageLoadsThePluginsOfItsTarget(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(manifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	management, supervision := container.NewPluginRoles(container.GetClock(install.services.Resources), platform.TargetFlashcards, root)
-	if err := management.Discovery.Discover(); err != nil {
+	management, supervision, err := container.OpenPluginRoles(install.services.Resources, container.PluginHostRequest{
+		Target: platform.TargetFlashcards, Dirs: []string{root}, Report: func(error) {},
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	install.services.Execution, install.services.Preferences, install.services.Endpoints = container.CreatePluginHost(management, supervision)

@@ -87,7 +87,7 @@ func startHost(t *testing.T, manifestText string, handle func(*http.ServeMux)) *
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(manifestText), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", root)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", root)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}

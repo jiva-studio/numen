@@ -9,7 +9,7 @@
     "libs/shared/result",
     "libs/plugin/sdk-ts",
     "libs/shared/rerank",
-    "libs/plugin/loader",
+    "libs/plugin/host",
     "libs/plugin/manager",
     "libs/ui/components",
     "libs/ui/workbench",

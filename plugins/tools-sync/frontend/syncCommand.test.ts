@@ -70,7 +70,7 @@ afterEach(() => {
 })
 
 describe('the command "Sync this vault"', () => {
-  it('sends the vault as a new vault when the identity holds none of that name', async () => {
+  it('sends the vault as a new vault when the cloud holds no vault to pick', async () => {
     const { context, dialogs } = await run({ cloud: [], state: 'notConnected' })
 
     expect(calls.some((one) => one.startsWith('ConnectVault'))).toBe(true)
@@ -85,16 +85,20 @@ describe('the command "Sync this vault"', () => {
     context.dispose()
   })
 
-  it('asks which copy to use when the identity holds a vault of the same name', async () => {
+  it('asks which cloud vault to use, the one of the same name first', async () => {
     const { context, picker, running } = await run({
-      cloud: [{ remoteId: 'aa11', name: 'Work', isConnected: false, sizeBytes: 2048 }],
+      cloud: [
+        { remoteId: 'bb22', name: 'Journal', isConnected: false, sizeBytes: 0 },
+        { remoteId: 'aa11', name: 'Work', isConnected: false, sizeBytes: 2048 },
+      ],
       state: 'notConnected',
     })
 
     expect(picker.getQuestion()).toStrictEqual({
       title: 'Sync “Work”',
       options: [
-        { value: 'use', title: 'Use the cloud copy (2 KB)', icon: 'cloud-download' },
+        { value: 'aa11', title: 'Use “Work” from the cloud (2 KB)', icon: 'cloud-download' },
+        { value: 'bb22', title: 'Use “Journal” from the cloud (0 MB)', icon: 'cloud-download' },
         { value: 'send', title: 'Send as a new vault', icon: 'cloud-upload' },
       ],
     })
@@ -102,6 +106,20 @@ describe('the command "Sync this vault"', () => {
     picker.dismiss()
     await running
     expect(calls.some((one) => one.startsWith('ConnectVault'))).toBe(false)
+    context.dispose()
+  })
+
+  it('connects to a cloud vault of another name when the person picks it', async () => {
+    const { context, picker, running } = await run({
+      cloud: [{ remoteId: 'cc33', name: 'Phone notes', isConnected: false, sizeBytes: 0 }],
+      state: 'notConnected',
+    })
+
+    picker.answer('cc33')
+    await running
+    await flushPromises()
+
+    expect(calls).toContain('ConnectVault {"vaultId":"v1","mode":"existing","remoteId":"cc33"}')
     context.dispose()
   })
 
@@ -125,7 +143,7 @@ describe('the cloud copy chosen in "Sync this vault"', () => {
 
   const useCloudCopy = async (differCount: number) => {
     const opened = await run({ cloud: [WORK], state: 'notConnected', differCount })
-    opened.picker.answer('use')
+    opened.picker.answer(WORK.remoteId)
     await flushPromises()
     return opened
   }

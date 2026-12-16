@@ -1,13 +1,13 @@
 ---
 name: nm-place-library
-description: Decides which library a piece of shared frontend or protocol code belongs to (`@numen/ui`, `@numen/workbench`, `@numen/core-client`, `@numen/protocol`, `@numen/result`, `@numen/plugin-manager`, `@numen/plugin-loader`, `@numen/plugin-sdk`), or whether it stays in a window or a plugin, and states how a library and a component in it are shaped. Load it before adding or moving a component, composable, style token, wire type, service client, view-model or helper under `libs/**`, or when a window or plugin needs code that another window or plugin also needs. Trigger with "/nm-place-library", "where does this go", or "which library".
+description: Decides which library a piece of shared frontend or protocol code belongs to (`@numen/ui`, `@numen/workbench`, `@numen/core-client`, `@numen/protocol`, `@numen/result`, `@numen/plugin-manager`, `@numen/plugin-host`, `@numen/plugin-sdk`), or whether it stays in a window or a plugin, and states how a library and a component in it are shaped. Load it before adding or moving a component, composable, style token, wire type, service client, view-model or helper under `libs/**`, or when a window or plugin needs code that another window or plugin also needs. Trigger with "/nm-place-library", "where does this go", or "which library".
 paths:
   - libs/ui/**
   - libs/core/client/**
   - libs/shared/protocol/**
   - libs/shared/result/**
   - libs/plugin/manager/**
-  - libs/plugin/loader/**
+  - libs/plugin/host/**
   - libs/plugin/sdk-ts/**
 ---
 
@@ -27,7 +27,7 @@ graph TD
     Window --> UI["@numen/ui"]
     Window --> Client["@numen/core-client"]
     Window --> Manager["@numen/plugin-manager"]
-    Window --> Host["@numen/plugin-loader"]
+    Window --> Host["@numen/plugin-host"]
     Shell --> UI
     Manager --> UI
     Client --> Protocol["@numen/protocol"]
@@ -49,7 +49,7 @@ An arrow is a permitted import; the package matrix (`packages` in `tools/checks/
 | `@numen/protocol` (`libs/shared/protocol`) | The `.proto` schema, and the Go and TypeScript generated from it. |
 | `@numen/result` (`libs/shared/result`) | `Result`, the error codes of a vault operation and the words of an error. Depends on nothing; the one copy every package takes. |
 | `@numen/plugin-manager` (`libs/plugin/manager`) | The plugin list and the plugin page, over view-model types it defines; data in by props, answers out by events. |
-| `@numen/plugin-loader` (`libs/plugin/loader`) | The loader of plugin frontends and the host side of the plugin contract, over the core client. |
+| `@numen/plugin-host` (`libs/plugin/host`) | The loader of plugin frontends and the host side of the plugin contract, over the core client. |
 | `@numen/plugin-sdk` (`libs/plugin/sdk-ts`) | What a plugin frontend is built from. Holds only what at least one plugin imports. |
 
 A plugin imports `@numen/plugin-sdk` and `@numen/ui` and nothing else of this repository. A window talks to the core through `@numen/core-client`; a plugin frontend through `@numen/plugin-sdk`.
@@ -64,7 +64,7 @@ Ask in this order. The first question answered yes names the home.
 - Is it window chrome that every desktop window draws the same way? It belongs to `@numen/workbench`.
 - Between the two UI libraries: what plugins need goes into `@numen/ui`; what only applications need goes into `@numen/workbench`, which no plugin imports.
 - Is it the plugin list or the plugin page? It belongs to `@numen/plugin-manager`.
-- Does it load, start or host plugin frontends? It belongs to `@numen/plugin-loader`.
+- Does it load, start or host plugin frontends? It belongs to `@numen/plugin-host`.
 - Does a plugin author call it? It belongs to `@numen/plugin-sdk`, and only when plugins of more than one family import it. The shape of an operation of connections is a contract in `src/contracts/<name>`, never a message of `@numen/protocol`.
 - Otherwise it stays in the window or the plugin that needs it.
 
@@ -114,7 +114,7 @@ libs/ui/components/src/
 
 Inside a slice the direction is `ui` to `model` to `lib`. A `lib` segment is pure: no clock, no timers, no randomness, no measuring. A `model` module holds state and may schedule through an injected clock. A component lives in `ui` and nowhere below it.
 
-The other libraries are flat packages with one `src/index.ts`: `@numen/core-client` groups by subject (`errors/`, `services/`, `settings/`, `testing/`), `@numen/plugin-loader` by concern (`hosting/`, `loading/`, `slots/`, `keybindings/`, `when/`), and `@numen/plugin-manager` by component and model file. A library that consumers test against exposes a `testing` entry for its doubles. Each folder holds one thing, never one kind of thing.
+The other libraries are flat packages with one `src/index.ts`: `@numen/core-client` groups by subject (`errors/`, `services/`, `settings/`, `testing/`), `@numen/plugin-host` by concern (`hosting/`, `loading/`, `slots/`, `keybindings/`, `when/`), and `@numen/plugin-manager` by component and model file. A library that consumers test against exposes a `testing` entry for its doubles. Each folder holds one thing, never one kind of thing.
 
 The windows (`apps/desktop/editor`, `flashcards`) use five FSD layers: `shared`, `entities`, `features`, `pages`, `app`. Their rules are in `architecture.md` section 4.
 
@@ -151,7 +151,7 @@ Behavior that depends on layout, paint order, focus-visible or pointer geometry 
 - `@numen/core-client` builds each client from a transport it takes as a parameter, exposes enum codes and error sentences as data, and re-exports the generated types applications name. Outside the SDK it is the one place that imports `@numen/protocol`. Components, composables outside an `api` segment and plugins never import it.
 - `@numen/protocol` is edited in `.proto` files and generated with `buf generate`; one service per subject; a served negative result is an `ErrorCode` field and not a status code; a list that grows with time is paged.
 - `@numen/plugin-manager` defines `PluginInfo`, `PluginListing` and `ManagedPlugin`, draws them, and emits events. The window reads the catalog through `@numen/core-client` and maps entries to those types.
-- `@numen/plugin-loader` implements the plugin contract over `@numen/core-client`; each application implements the `LoaderHost` it declares. It imports no UI library.
+- `@numen/plugin-host` implements the plugin contract over `@numen/core-client`; each application implements the `LoaderHost` it declares. It imports no UI library.
 - `@numen/plugin-sdk` adds a call or field to the Go SDK and the TypeScript SDK together, exposes no `@numen/protocol` declaration, and holds no concrete engine. Its exports serve plugins of more than one family, and each has a consumer outside tests (`go/dead-exports`). The shapes of operations are contracts under `src/contracts/<name>` (`llm`, `acp`), which only plugins and applications import (`ts/contracts-imports`).
 
 [`libraries.md`](libraries.md) gives, for each, what it may import, who may import it, and the test for "does this belong here".

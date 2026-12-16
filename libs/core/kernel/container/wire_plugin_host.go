@@ -11,7 +11,8 @@ import (
 // the problems the host meets outside a call, such as a failed shutdown of a plugin. OnAccount, when set, gives the
 // plugin processes the account of the installation and receives, before the discovery, what follows the presence of
 // its identity for them. RegisterBuiltIn, when set, registers the plugins linked into the application after the discovery.
-// Revocations lists the plugin versions the host treats as revoked, or is nil.
+// Revocations lists the plugin versions the host treats as revoked, or is nil. Clock, when set, is the clock of the
+// host in place of the clock of res.
 type PluginHostRequest struct {
 	Target          string
 	Dirs            []string
@@ -20,6 +21,7 @@ type PluginHostRequest struct {
 	OnAccount       func(follow func(ctx context.Context))
 	RegisterBuiltIn func(registrar BuiltInRegistrar) error
 	Revocations     plugin.RevocationList
+	Clock           PluginClock
 }
 
 // BuiltInRegistrar registers a plugin linked into the application from its manifest.json and what makes the handler
@@ -31,13 +33,20 @@ type BuiltInRegistrar interface {
 // OpenPluginRoles builds the roles of the plugin host of req, discovers its plugins and registers the built-in ones.
 // It returns the failure of the discovery beside the roles, which are usable after it.
 func OpenPluginRoles(res *Resources, req PluginHostRequest) (*PluginManagement, *PluginSupervision, error) {
-	management, supervision := NewPluginRoles(GetClock(res), req.Target, req.Dirs...)
+	management, supervision := newPluginRoles(getPluginClock(res, req.Clock), req.Target, req.Dirs...)
 	management.Revocations.Replace(req.Revocations)
 	openRequestedAccount(res, management, supervision, req.OnAccount)
-	if err := InitializePluginRoles(req.IndexPath, res, management, supervision, req.Report); err != nil {
+	if err := initializePluginRoles(req.IndexPath, res, management, supervision, req.Report); err != nil {
 		return management, supervision, err
 	}
 	return management, supervision, registerBuiltIn(management, req.RegisterBuiltIn)
+}
+
+func getPluginClock(res *Resources, clock PluginClock) PluginClock {
+	if clock != nil {
+		return clock
+	}
+	return GetClock(res)
 }
 
 func openRequestedAccount(res *Resources, management *PluginManagement, supervision *PluginSupervision, onAccount func(func(context.Context))) {

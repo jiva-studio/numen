@@ -14,7 +14,7 @@ import {
   type JsonObject,
   type WhenReader,
   type WhenSettings,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import type { Command } from '@/entities/command'
 import type { CommandInvocation, CommandTarget } from '@/shared/model/command'
 import { createNamedIcon } from '@numen/ui'

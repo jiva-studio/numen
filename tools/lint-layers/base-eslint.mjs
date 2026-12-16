@@ -353,7 +353,7 @@ export function createBaseConfig(dirname, options = {}) {
 
 /**
  * The flat configuration of a TypeScript library without Vue (`libs/core/client`,
- * `libs/plugin/loader`): the strict rules, the size limits of files, functions and factories, the
+ * `libs/plugin/host`): the strict rules, the size limits of files, functions and factories, the
  * package boundary and the determinism of its sources.
  *
  * @param {string} dirname The import.meta.dirname of the package

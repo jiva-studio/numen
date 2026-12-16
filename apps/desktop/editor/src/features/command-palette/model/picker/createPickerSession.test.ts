@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { PickerItem, PickerOptions } from '@numen/plugin-loader'
+import type { PickerItem, PickerOptions } from '@numen/plugin-host'
 import { createPickerSession } from './createPickerSession'
 
 const TREES: readonly PickerItem[] = [

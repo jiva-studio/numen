@@ -5,7 +5,7 @@
  */
 import { NOTE_ERROR_CODE, parseFingerprint, type NoteErrorCodeValue } from '@numen/core-client'
 import type { CoreAnswers } from '@numen/core-client/testing'
-import { formatFingerprint } from '@numen/plugin-loader'
+import { formatFingerprint } from '@numen/plugin-host'
 import { createNoteApi, type NoteApi } from '@/entities/note'
 import type { Result } from '@numen/result'
 import { createAnsweredClients } from './coreAnswers'

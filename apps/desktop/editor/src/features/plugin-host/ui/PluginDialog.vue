@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** One open dialog of a plugin: it draws the component of the plugin and holds an error the component throws, so the other dialogs and the window go on. */
-import { useCapturedError } from '@numen/plugin-loader'
+import { useCapturedError } from '@numen/plugin-host'
 import { watch } from 'vue'
 import type { OpenDialog } from '../model/createDialogStack'
 

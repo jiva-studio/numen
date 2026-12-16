@@ -2,7 +2,7 @@
  * The confirmation a command declares in its manifest entry, as the fields of a palette command: the
  * words are the ones the host commands give, so the palette asks both the same way.
  */
-import type { CommandAnswers, CommandWarns } from '@numen/plugin-loader'
+import type { CommandAnswers, CommandWarns } from '@numen/plugin-host'
 import type { Command } from '@/entities/command'
 
 interface Declared {

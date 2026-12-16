@@ -3,7 +3,7 @@
  * paths, the start of a tab moved in and the session that keeps their links with the core.
  */
 import { runInBackground } from '@numen/ui'
-import type { PluginStatus } from '@numen/plugin-loader'
+import type { PluginStatus } from '@numen/plugin-host'
 import type { SettingsStore } from '@/entities/settings'
 import {
   createTabPluginStarts,

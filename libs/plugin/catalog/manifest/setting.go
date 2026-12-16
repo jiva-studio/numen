@@ -104,11 +104,6 @@ func FormatSettingValue(value any) string {
 	switch v := value.(type) {
 	case nil:
 		return ""
-	case string:
-		// gomutants:disable-next-line BRANCH_CASE reason="fmt.Sprint after the switch returns a string unchanged"
-		return v
-	case bool:
-		return strconv.FormatBool(v)
 	case float64:
 		return strconv.FormatFloat(v, 'f', -1, 64)
 	}

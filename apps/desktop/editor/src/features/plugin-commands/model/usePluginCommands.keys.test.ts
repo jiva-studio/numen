@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
-import type { PluginHost, PluginPaletteCommand } from '@numen/plugin-loader'
+import type { PluginHost, PluginPaletteCommand } from '@numen/plugin-host'
 import {
   createCommandRegistry,
   type CommandDeps,

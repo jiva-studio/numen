@@ -108,14 +108,14 @@ test("the packages of this repository are read, the plugin manager among them", 
 
 test("the rows allow the plugin manager the UI library, the plugin host the SDK and the core client, the SDK the schema, the rerank messages, the result package and the UI build helpers, and the core client the schema and the result package", () => {
   assert.deepEqual(PACKAGE_DEPENDENCIES["@numen/plugin-manager"], ["@numen/ui"]);
-  assert.deepEqual(PACKAGE_DEPENDENCIES["@numen/plugin-loader"], ["@numen/plugin-sdk", "@numen/core-client", "@numen/result"]);
+  assert.deepEqual(PACKAGE_DEPENDENCIES["@numen/plugin-host"], ["@numen/plugin-sdk", "@numen/core-client", "@numen/result"]);
   assert.deepEqual(PACKAGE_DEPENDENCIES["@numen/plugin-sdk"], ["@numen/protocol", "@numen/rerank", "@numen/result", "@numen/ui"]);
   assert.deepEqual(PACKAGE_DEPENDENCIES["@numen/core-client"], ["@numen/protocol", "@numen/result"]);
   assert.deepEqual(PACKAGE_DEPENDENCIES["@numen/result"], []);
 });
 
 test("a plugin host that declares the schema is reported", () => {
-  const host = { dir: "libs/plugin/loader", name: "@numen/plugin-loader", declared: ["@numen/plugin-sdk", "@numen/core-client", "@numen/protocol"] };
+  const host = { dir: "libs/plugin/host", name: "@numen/plugin-host", declared: ["@numen/plugin-sdk", "@numen/core-client", "@numen/protocol"] };
   const found = findPackageViolations([host], PACKAGE_DEPENDENCIES);
   assert.equal(found.length, 1);
   assert.match(found[0].symbol, /declares @numen\/protocol/);

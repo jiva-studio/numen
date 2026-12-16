@@ -10,7 +10,7 @@ import {
   getRelationErrorWords,
   type NoteConnectionRole,
   type VaultRelations,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import { ERRORS } from '@/shared/ui/words'
 

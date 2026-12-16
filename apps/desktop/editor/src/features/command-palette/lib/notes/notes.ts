@@ -3,7 +3,7 @@
  * An identity is resolved by the store holding it, and an identity no store holds
  * resolves to nothing.
  */
-import type { Selector } from '@numen/plugin-loader'
+import type { Selector } from '@numen/plugin-host'
 import { runInBackground } from '@numen/ui'
 import type { Store } from '../../types'
 import type { CommandPlace, Notes } from '@/shared/model/command'

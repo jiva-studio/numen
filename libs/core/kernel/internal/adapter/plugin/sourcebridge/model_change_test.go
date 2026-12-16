@@ -91,7 +91,7 @@ func startConfigurableSource(t *testing.T, mock *mockSourceServer) *pluginhost.H
 			t.Fatal(err)
 		}
 	}
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", root)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", root)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}

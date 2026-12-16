@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
-import type { PluginLoader } from '@numen/plugin-loader'
+import type { PluginLoader } from '@numen/plugin-host'
 import { createPluginStart } from './createPluginStart'
 
 const setup = () => {

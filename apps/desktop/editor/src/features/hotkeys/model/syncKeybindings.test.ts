@@ -12,7 +12,7 @@ import {
   NO_VAULT,
   NO_WINDOW,
   NO_WORK,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import type { DeclaredKeybinding } from '@/entities/plugin'
 import { syncKeybindings } from './syncKeybindings'
 

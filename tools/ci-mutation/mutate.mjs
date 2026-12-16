@@ -3,12 +3,14 @@
  * Runs mutation testing on one shard of a target and writes its report in the
  * Stryker schema to `.mutation/reports/`.
  *
- *   node mutate.mjs <target> [--shard 2/8]
+ *   node mutate.mjs <target> [--shard 2/8] [--packages './domain/vector/... ./usecase/vault']
  *   node mutate.mjs --file <path>
  *
  * The target's cache in `.mutation/cache/`, which every shard of the
  * target reads and writes, supplies the results whose code and covering tests
  * are unchanged.
+ *
+ * `--packages` limits a Go target to the packages its patterns match.
  *
  * `--file` mutates one source file of whichever target holds it, with no cache,
  * and prints the mutants its tests do not notice.
@@ -29,6 +31,7 @@ import {
   isMutatedGo,
   isMutatedGoFile,
   isMutatedSource,
+  parsePackages,
   root,
 } from './targets.mjs'
 
@@ -49,14 +52,20 @@ const parseArgs = (argv) => {
     if (!isGo && !isMutatedSource(file)) {
       throw new Error(`${file} is not source a target mutates`)
     }
-    return { target: findTarget(getTargets(), file), shard: [1, 1], file }
+    return { target: findTarget(getTargets(), file), shard: [1, 1], file, packages: [] }
   }
   const [name, ...rest] = argv
-  if (!name) throw new Error('usage: mutate.mjs <target> [--shard k/n] | --file <path>')
-  const options = { target: getTarget(name), shard: [1, 1], file: null }
+  if (!name) {
+    throw new Error('usage: mutate.mjs <target> [--shard k/n] [--packages <patterns>] | --file <path>')
+  }
+  const options = { target: getTarget(name), shard: [1, 1], file: null, packages: [] }
   for (let at = 0; at < rest.length; at += 2) {
     if (rest[at] === '--shard') options.shard = rest[at + 1].split('/').map(Number)
+    else if (rest[at] === '--packages') options.packages = parsePackages(rest[at + 1])
     else throw new Error(`unknown option ${rest[at]}`)
+  }
+  if (options.packages.length > 0 && options.target.kind !== 'go') {
+    throw new Error(`--packages applies to Go targets only, not ${name}`)
   }
   const [index, count] = options.shard
   if (!(index >= 1 && index <= count)) throw new Error(`no shard ${index} of ${count}`)
@@ -132,13 +141,17 @@ const countGoPackageLines = (targetAt, pkg) => {
     )
 }
 
-const getGoShard = (target, [index, count]) => {
+const getGoShard = (target, [index, count], patterns) => {
   const at = join(root, target.at)
-  const listed = execTool('go', ['list', '-f', '{{.Dir}} {{join .GoFiles " "}}', './...'], {
-    cwd: at,
-    encoding: 'utf8',
-  })
+  const listed = execTool(
+    'go',
+    ['list', '-f', '{{.Dir}} {{join .GoFiles " "}}', ...(patterns.length > 0 ? patterns : ['./...'])],
+    { cwd: at, encoding: 'utf8' },
+  )
   const entries = collectGoPackages(target.at, listed)
+  if (patterns.length > 0 && entries.length === 0) {
+    throw new Error(`${patterns.join(' ')} matches no package of ${target.name} with mutated source`)
+  }
   const selected = new Set(
     selectShardItems(
       entries.map((one) => one.pkg),
@@ -184,8 +197,10 @@ export const createGoArgs = ({ packages, others, report, cache, result, workers,
   return [...args, ...packages]
 }
 
-const runGo = (target, shard, { report, cache, result }, file) => {
-  const { packages, others } = file ? getGoFile(target, file) : getGoShard(target, shard)
+const runGo = (target, shard, { report, cache, result }, file, patterns) => {
+  const { packages, others } = file
+    ? getGoFile(target, file)
+    : getGoShard(target, shard, patterns)
   if (packages.length === 0) return null
   // A mutant is cut off at twice its package's baseline test time.
   const args = createGoArgs({
@@ -283,18 +298,18 @@ const runTs = (target, [index, count], { report, cache }, file) => {
 
 /* ---------------------------------- Main ---------------------------------- */
 
-/** The mutants its tests did not notice, one line each, in file order. */
+/** The mutants its tests did not notice, one line each, by file and line. */
 export const formatSurvivors = (mutants) =>
   mutants
     .filter((one) => one.status === 'Survived' || one.status === 'NoCoverage')
-    .sort((a, b) => a.line - b.line)
+    .sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line)
     .map(
       (one) =>
         `${one.path}:${one.line} ${one.status === 'NoCoverage' ? 'not covered' : 'survived'} ${one.mutator}: ${one.original} → ${one.replacement}`,
     )
 
 const main = () => {
-  const { target, shard, file } = parseArgs(process.argv.slice(2))
+  const { target, shard, file, packages } = parseArgs(process.argv.slice(2))
   const name = file ? `file-${file.replaceAll('/', '-')}` : getRunName(target, shard)
   mkdirSync(join(root, OUTPUT, 'reports'), { recursive: true })
   mkdirSync(join(root, OUTPUT, 'cache'), { recursive: true })
@@ -306,7 +321,9 @@ const main = () => {
   }
   rmSync(report, { force: true })
   const status =
-    target.kind === 'go' ? runGo(target, shard, paths, file) : runTs(target, shard, paths, file)
+    target.kind === 'go'
+      ? runGo(target, shard, paths, file, packages)
+      : runTs(target, shard, paths, file)
   if (status === null) {
     console.log(`${name}: nothing to mutate`)
     writeFileSync(report, JSON.stringify({ schemaVersion: '2', thresholds: {}, files: {} }))

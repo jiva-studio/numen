@@ -9,7 +9,7 @@ import {
   type VaultRelations,
   type WindowControls,
   type WindowHost,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import type { DownloadRegistry, FileApi, TextFileApi } from '@/entities/file'
 import { getNoteInFocus, type WindowTabs } from '@/entities/tab'
 import { formatError } from '@/shared/api/errors'
