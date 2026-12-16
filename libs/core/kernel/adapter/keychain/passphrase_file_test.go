@@ -44,7 +44,7 @@ func TestSetKeyFailsBeforeAFileModeIsChosen(t *testing.T) {
 
 	err := store.SetKey(t.Context(), entryName, seedValue)
 
-	if !errors.Is(err, ErrFileBackendNotConfirmed) {
+	if !errors.Is(err, credfile.ErrFileBackendNotConfirmed) {
 		t.Fatalf("SetKey = %v, want ErrFileBackendNotConfirmed", err)
 	}
 	if _, statErr := os.Stat(credentialsPath(dir)); !os.IsNotExist(statErr) {
@@ -95,7 +95,7 @@ func TestAWrongPassphraseDoesNotOpenTheFile(t *testing.T) {
 
 	got, err := newPassphraseStore(dir, &fakeSource{passphrase: passphraseTwo}).GetKey(t.Context(), entryName)
 
-	if !errors.Is(err, ErrWrongPassphrase) || got != "" {
+	if !errors.Is(err, credfile.ErrWrongPassphrase) || got != "" {
 		t.Errorf("GetKey = %q, %v, want ErrWrongPassphrase", got, err)
 	}
 }
@@ -128,7 +128,7 @@ func TestAnEncryptedFileIsNotReadBeforeAPassphraseIsChosen(t *testing.T) {
 
 	_, err := NewStore(dir, waitOnTimer).GetKey(t.Context(), entryName)
 
-	if !errors.Is(err, ErrFileBackendNotConfirmed) {
+	if !errors.Is(err, credfile.ErrFileBackendNotConfirmed) {
 		t.Errorf("GetKey = %v, want ErrFileBackendNotConfirmed", err)
 	}
 }
@@ -212,7 +212,7 @@ func TestAPlaintextFileIsRefusedInPassphraseMode(t *testing.T) {
 	deleteErr := store.DeleteKey(t.Context(), entryName)
 
 	for name, got := range map[string]error{"read": readErr, "write": writeErr, "delete": deleteErr} {
-		if !errors.Is(got, ErrPlaintextCredentials) {
+		if !errors.Is(got, credfile.ErrPlaintextCredentials) {
 			t.Errorf("%s = %v, want ErrPlaintextCredentials", name, got)
 		}
 	}
