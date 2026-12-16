@@ -55,6 +55,30 @@ func TestLongTextIsSplitIntoPartsOnWholeCharacters(t *testing.T) {
 	}
 }
 
+func TestPartBoundaryInsideACharacterBacksUpToItsStart(t *testing.T) {
+	text := "a" + strings.Repeat("ж", PartBytes/2)
+
+	parts, err := Cut(text, nil, epub.Places{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(parts) != 2 {
+		t.Fatalf("Cut made %d parts, want 2", len(parts))
+	}
+	if len(parts[0].Text) != PartBytes-1 {
+		t.Errorf("first part is %d bytes, want %d", len(parts[0].Text), PartBytes-1)
+	}
+	for i, part := range parts {
+		if !utf8.ValidString(part.Text) {
+			t.Errorf("part %d splits a character", i)
+		}
+	}
+	if parts[0].Text+parts[1].Text != text {
+		t.Error("the parts do not join into the text")
+	}
+}
+
 func TestSegmentBoundaries(t *testing.T) {
 	parts, err := Cut(
 		"FirstSecondThird",
