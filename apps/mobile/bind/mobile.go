@@ -40,10 +40,9 @@ const mobileTarget = "mobile.app"
 // Core holds the one server the platform starts. Starting again while active
 // answers with the port it already has.
 type Core struct {
-	mu           sync.Mutex
-	running      *runningCore
-	platform     platform.Inputs
-	settingsFile string
+	mu       sync.Mutex
+	running  *runningCore
+	platform platform.Inputs
 }
 
 // NewCore returns a core with no server running.
@@ -182,7 +181,7 @@ func (c *Core) startLocalServer(
 	// token check.
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,
-		Handler:           allowOrigin(withStreamCancel(streams, refuseIdentityCalls(handler))),
+		Handler:           allowOrigin(c.getPageOrigin(), withStreamCancel(streams, refuseIdentityCalls(handler))),
 	}
 	c.running = &runningCore{
 		lifecycles:  collectLifecycles(plugins.lifecycleServices, handler, token),
@@ -464,10 +463,17 @@ const readHeaderTimeout = 10 * time.Second
 // shutdownTimeout is how long closeServer waits for open HTTP requests to finish.
 const shutdownTimeout = 5 * time.Second
 
-func allowOrigin(next http.Handler) http.Handler {
+func (c *Core) getPageOrigin() string {
+	if c.platform.PageOrigin == "" {
+		return Page
+	}
+	return c.platform.PageOrigin
+}
+
+func allowOrigin(origin string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		head := w.Header()
-		head.Set("Access-Control-Allow-Origin", Page)
+		head.Set("Access-Control-Allow-Origin", origin)
 		head.Set("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
 		head.Set("Access-Control-Allow-Headers", strings.Join([]string{
 			"Authorization", "Content-Type", "Connect-Protocol-Version", "Connect-Timeout-Ms",

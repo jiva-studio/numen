@@ -452,7 +452,7 @@ func TestAllowOriginAnswersAPreflightWithTheRulesAndNoBody(t *testing.T) {
 	reached := false
 	next := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true })
 	res := httptest.NewRecorder()
-	allowOrigin(next).ServeHTTP(res, httptest.NewRequestWithContext(t.Context(), http.MethodOptions, "/numen.v1.NoteService/CreateNote", nil))
+	allowOrigin(Page, next).ServeHTTP(res, httptest.NewRequestWithContext(t.Context(), http.MethodOptions, "/numen.v1.NoteService/CreateNote", nil))
 
 	if res.Code != http.StatusNoContent {
 		t.Errorf("a preflight was answered %d, want %d", res.Code, http.StatusNoContent)
@@ -470,7 +470,7 @@ func TestAllowOrigin_ForwardsRequestsWithHeaders(t *testing.T) {
 		w.WriteHeader(http.StatusTeapot)
 	})
 	res := httptest.NewRecorder()
-	allowOrigin(next).ServeHTTP(res, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/numen.v1.NoteService/CreateNote", nil))
+	allowOrigin(Page, next).ServeHTTP(res, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/numen.v1.NoteService/CreateNote", nil))
 
 	if !reached || res.Code != http.StatusTeapot {
 		t.Errorf("the ask did not reach the service: reached %v, answered %d", reached, res.Code)

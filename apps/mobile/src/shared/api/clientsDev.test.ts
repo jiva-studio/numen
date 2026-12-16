@@ -1,0 +1,37 @@
+/**
+ * The page in a desktop browser under `npm run dev`: Capacitor has no native NumenCore there, and the clients reach
+ * the core the dev command started.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createMobileClients, startCore } from './clients'
+
+const DEV_CORE = { port: 41234, token: 't0ken', dir: '/home/dev/.cache/numen/mobile-dev', syncService: 'test.sync.service' }
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+})
+
+describe('startCore in a desktop browser', () => {
+  it('sends the calls of the page to the dev core with its token', async () => {
+    vi.stubEnv('VITE_NUMEN_DEV_CORE', JSON.stringify(DEV_CORE))
+    const request: string[] = []
+    const authorized: (string | null)[] = []
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      request.push(input instanceof Request ? input.url : String(input))
+      authorized.push(new Headers(init?.headers).get('Authorization'))
+      return new Response('{}', { headers: { 'content-type': 'application/json' } })
+    })
+
+    const { port, dir, transport, plugins, syncService } = await startCore()
+    await createMobileClients(transport).identity.getIdentity({})
+    await plugins.call(syncService, 'ListRemoteVaults', {})
+
+    expect({ port, dir, syncService }).toStrictEqual({ port: DEV_CORE.port, dir: DEV_CORE.dir, syncService: DEV_CORE.syncService })
+    expect(request).toEqual([
+      `http://127.0.0.1:${DEV_CORE.port}/numen.v1.IdentityService/GetIdentity`,
+      `http://127.0.0.1:${DEV_CORE.port}/${DEV_CORE.syncService}/ListRemoteVaults`,
+    ])
+    expect(authorized).toEqual(['Bearer t0ken', 'Bearer t0ken'])
+  })
+})

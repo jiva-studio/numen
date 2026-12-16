@@ -5,7 +5,7 @@ A phone showing one vault. The core is the one the window uses: `gomobile` binds
 ## What is here
 
 - `bind/` — the Go side: `Start(dir)` opens the vault under `dir` and returns the port it serves on. `Stop()` closes it.
-- `cmd/numen-linked/` — the core with Go plugins linked into its binary and served in its process, as the phone will run them. It runs on a computer; its test calls a linked plugin on the route the window uses.
+- `cmd/dev/` — the phone core on a computer for `npm run dev`, built only with the tag `numen_debug`: a key file, the host name and a settings file stand in for what Android gives the core.
 - `android/app/src/main/java/md/numen/spike/NumenCorePlugin.java` — the Capacitor plugin. It passes the core the folder the platform gave the application and passes the port to the page.
 - `src/core.ts` — the page's side: it reads the port, then creates a generated client.
 - `src/app/App.vue` — the vault the core opened, the note it shows first, and three tabs: Notes, every note of the vault, listed again when the vault changes; Plex, the plex of the note opened last; Files, every file of the vault, where a large file is downloaded when it is opened and its download can be removed.
@@ -20,6 +20,22 @@ export ANDROID_SDK_ROOT=…      # holds ndk/ and build-tools/35.0.0
 export JAVA_HOME=…             # a JDK 21
 make run                       # binds, builds, installs, opens
 ```
+
+## Developing in a desktop browser
+
+`npm run dev` starts the phone core on this computer (`go run -tags numen_debug ./cmd/dev`) and the page under Vite at `http://localhost:5173`, the one origin the core answers; open it in a desktop browser and debug with its developer tools. The core keeps the vault, the index and the keys in `numen/mobile-dev` of the user cache folder (`~/.cache` on Linux, `~/Library/Caches` on macOS; `NUMEN_DEV_DIR` sets another folder) and refuses to start without the settings file `numen.json` there (`NUMEN_DEV_SETTINGS` names another), so it never signs in to the production Sync server. Ctrl+C stops both; after a change to the Go code, start the command again. Recovery words are kept in the storage of the browser and shared or copied text goes to the clipboard. From the root of the repository:
+
+```sh
+eval "$(tests/server/stack.sh fresh numen-dev)"     # the local Sync server
+export NUMEN_DEV_DIR=~/.cache/numen/mobile-dev && mkdir -p "$NUMEN_DEV_DIR"
+jq -n --arg url "$NUMEN_SYNC_TEST_URL" --arg root "$NUMEN_SYNC_TEST_ROOT_KEY" \
+  '{v:1,"md.numen.tools.sync":{server:$url,epochRootKey:$root,syncIntervalSeconds:1,removalDelaySeconds:1}}' \
+  > "$NUMEN_DEV_DIR/numen.json"
+(cd libs/ui/components && npm run build) && (cd libs/ui/workbench && npm run build) && (cd plugins/views-plex-graph && npm run build)
+cd apps/mobile && npm run dev
+```
+
+A fresh start is deleting the folder. `npx vite` serves the page alone, for live reload on a device.
 
 ## What runs on a phone and what does not
 

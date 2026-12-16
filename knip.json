@@ -148,6 +148,9 @@
       "project": [
         "src/**/*.{ts,vue}!"
       ],
+      "ignoreBinaries": [
+        "go"
+      ],
       "ignoreDependencies": [
         "vue-router"
       ]
