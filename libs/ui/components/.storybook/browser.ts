@@ -73,15 +73,14 @@ const getSystemChrome = (): string | undefined => {
  */
 export const getPointerBrowser = ({ hasScrollBars = false } = {}) => {
   const chrome = getSystemChrome()
+  const launchOptions = {
+    ...(hasScrollBars ? { ignoreDefaultArgs: ['--hide-scrollbars'] } : {}),
+    ...(chrome ? { executablePath: chrome } : {}),
+  }
   return {
     enabled: true,
     headless: true,
-    provider: playwright({
-      launchOptions: {
-        ...(hasScrollBars ? { ignoreDefaultArgs: ['--hide-scrollbars'] } : {}),
-        ...(chrome ? { executablePath: chrome } : {}),
-      },
-    }),
+    provider: playwright(Object.keys(launchOptions).length > 0 ? { launchOptions } : {}),
     viewport: { width: 1200, height: 900 },
     instances: [{ browser: 'chromium' as const }],
     commands: { sendPointer },
