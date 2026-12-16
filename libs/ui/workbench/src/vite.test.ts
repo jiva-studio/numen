@@ -46,7 +46,9 @@ describe('createWindowConfig', () => {
     expect(config.plugins).toStrictEqual([{ name: 'vue' }, { name: 'host-module-entries' }])
     expect(config.css).toStrictEqual({ lightningcss: LIGHTNING_CSS })
     expect(config.resolve).toStrictEqual({ alias: createWindowAliases(ROOT) })
-    expect(config.build?.outDir).toBe('../../../../libs/core/kernel/adapter/window/sample/pages/app')
+    expect(config.build?.outDir).toBe(
+      '../../../../libs/core/kernel/adapter/window/sample/pages/app',
+    )
     expect(config.build?.emptyOutDir).toBe(true)
     expect(config.build?.assetsDir).toBe('built')
     expect(config.build?.rollupOptions?.preserveEntrySignatures).toBe('strict')

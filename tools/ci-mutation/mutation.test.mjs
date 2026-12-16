@@ -243,7 +243,7 @@ test('plugin frontend source is told apart from tests, stories, barrels and test
 
 test('the generated Vitest config keeps the projects that do not run in a browser', () => {
   const config = renderVitestConfig('apps/desktop/notes/ui')
-  assert.match(config, /from '\.\.\/\.\.\/apps\/desktop\/editor\/vitest\.config\.ts'/)
+  assert.match(config, /from '\.\.\/\.\.\/apps\/desktop\/notes\/ui\/vitest\.config\.ts'/)
   assert.match(config, /!isBrowser\(one\)/)
 })
 
