@@ -9,5 +9,5 @@ export interface VaultsViewProps {
   knownRowCount?: Ref<number>
   store?: Pick<StatusStore, 'change' | 'refresh'> | undefined
   hasVault?: Ref<boolean>
-  createVault?: () => void
+  createVault?: (() => void) | undefined
 }
