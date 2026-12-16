@@ -7,7 +7,9 @@
  * device with no fine pointer keeps the system's. The window sets
  * `data-scroll-bars` on the root from the setting `appearance.scrollBars`,
  * and a plugin view's shadow host carries the same attribute, which `:host()`
- * matches in the shadow tree, where `:root` matches nothing.
+ * matches in the shadow tree, where `:root` matches nothing. The thumb is
+ * always shown: WebKit does not repaint a thumb whose style hangs on the
+ * hover of the box it scrolls (WebKit bug 267575).
  */
 @media (any-pointer: fine) {
   :root[data-scroll-bars='thin'] ::-webkit-scrollbar,
@@ -27,12 +29,7 @@
   :host([data-scroll-bars='thin']) ::-webkit-scrollbar-thumb {
     border: calc(var(--numen-scrollbar-size) / 5) solid transparent;
     border-radius: var(--numen-radius-pill);
-    background: transparent padding-box;
-  }
-
-  :root[data-scroll-bars='thin'] :hover::-webkit-scrollbar-thumb,
-  :host([data-scroll-bars='thin']) :hover::-webkit-scrollbar-thumb {
-    background-color: var(--numen-scrollbar-thumb);
+    background: var(--numen-scrollbar-thumb) padding-box;
   }
 
   :root[data-scroll-bars='thin'] ::-webkit-scrollbar-thumb:hover,

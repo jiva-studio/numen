@@ -58,7 +58,7 @@
       "type": "enum",
       "title": "Scroll bars",
       "group": "interface",
-      "description": "Thin scroll bars shown on hover, or the system's.",
+      "description": "Thin scroll bars, or the system's.",
       "default": "auto",
       "options": [
         { "value": "auto", "title": "Auto" },

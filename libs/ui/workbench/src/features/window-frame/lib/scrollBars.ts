@@ -1,6 +1,6 @@
 import type { WindowPlatform } from './corners'
 
-/** Who draws the scroll bars of a window: the page itself, thin and shown on hover, or the system. */
+/** Who draws the scroll bars of a window: the page itself, thin, or the system. */
 type ScrollBars = 'thin' | 'system'
 
 /**
