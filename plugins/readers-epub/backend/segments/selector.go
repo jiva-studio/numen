@@ -12,6 +12,6 @@ type cfiSelector struct {
 }
 
 func (s cfiSelector) encode() domain.Selector {
-	raw, _ := json.Marshal(s) //nolint:errcheck // a struct of one string field always marshals
+	raw, _ := json.Marshal(s) //nolint:errcheck,errchkjson // a struct of one string field always marshals
 	return domain.Selector(raw)
 }
