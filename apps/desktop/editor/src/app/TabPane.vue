@@ -4,11 +4,13 @@
  * tab is not open. A tab opened again under its id draws a new pane.
  */
 import type { Component } from 'vue'
-import { getTabStateKey } from '@/entities/tab'
+import { createTabStateKeys } from '@/entities/tab'
 
 defineProps<{
   tab: { readonly kind: { readonly pane: Component }; readonly state: object } | null
 }>()
+
+const getTabStateKey = createTabStateKeys()
 </script>
 
 <template>
