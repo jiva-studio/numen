@@ -18,6 +18,7 @@ import (
 )
 
 func newReaderHost(t *testing.T, manifests ...catalogmanifest.Manifest) *pluginhost.Host {
+	t.Helper()
 	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
 	host.Management.ContentTypes.SetContentTypeTable(contenttype.Open())
 	for _, manifest := range manifests {
