@@ -24,7 +24,8 @@ const NO_HOST = createTestHostDeps({
 const createReaderTabKind = (
   pluginId: string,
   registration: Parameters<typeof createReaderKindOver>[1],
-) => createReaderKindOver(pluginId, registration, { styles })
+  extensions: readonly string[] = [],
+) => createReaderKindOver(pluginId, registration, { styles, extensions })
 
 const createCustomTabKind = (
   pluginId: string,
@@ -169,6 +170,44 @@ describe('createReaderTabKind', () => {
       path: 'books/alice.epub',
       title: 'Alice in Wonderland',
     })
+  })
+
+  it('accepts the files of the extensions the reader declares, and no other', () => {
+    const readerKind = createReaderTabKind(
+      'md.example.reader',
+      { id: 'reader-pdf', component: STUB_COMPONENT, title: 'PDF Reader' },
+      ['.pdf', 'djvu'],
+    )
+    const accepts = readerKind.address?.accepts
+
+    expect(accepts?.('Library/Field Guide.pdf')).toBe(true)
+    expect(accepts?.('Library/Atlas.DJVU')).toBe(true)
+    expect(accepts?.('Notes/Field Guide.md')).toBe(false)
+    expect(accepts?.('Library/pdf')).toBe(false)
+    expect(accepts?.('Library/.pdf')).toBe(false)
+  })
+})
+
+describe('the note tab kind', () => {
+  it('accepts note paths and no other file', () => {
+    const accepts = createFlatCustomTabKind('md.numen.notes', {
+      kind: 'note',
+      component: STUB_COMPONENT,
+    }).address?.accepts
+
+    expect(accepts?.('Notes/Harbor.md')).toBe(true)
+    expect(accepts?.('Library/Field Guide.pdf')).toBe(false)
+  })
+
+  it('takes what the registration declares it accepts', () => {
+    const accepts = createFlatCustomTabKind('md.example.outline', {
+      kind: 'outline',
+      component: STUB_COMPONENT,
+      accepts: (path) => path.endsWith('.opml'),
+    }).address?.accepts
+
+    expect(accepts?.('Plans/Harbor.opml')).toBe(true)
+    expect(accepts?.('Notes/Harbor.md')).toBe(false)
   })
 })
 

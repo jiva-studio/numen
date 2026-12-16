@@ -8,6 +8,7 @@ import { createMockManifest } from '@numen/core-client/testing'
 import { APP_COMMAND_OWNER } from '../commandId'
 import { disposePluginEntry } from './registry'
 import { STUB_COMPONENT } from '../testing/stubComponent'
+import type { AnyTabKind } from '../tab-kinds/tabKinds'
 import { createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
 
 const createDeps = (more: Partial<TestHostDeps> = {}): TestHostDeps => ({
@@ -649,5 +650,29 @@ describe('a registration that fails after its tab kind was registered', () => {
     )
     await new Promise((r) => setTimeout(r, 0))
     expect(slotStartPlugin).toHaveBeenCalledWith('p2')
+  })
+})
+
+describe('the tab kind of a reader', () => {
+  it('accepts the files of the extensions the window names for the reader', () => {
+    const kinds: AnyTabKind[] = []
+    const host = createTestPluginHost(
+      createDeps({
+        registerKind: (kind) => {
+          kinds.push(kind)
+          return () => undefined
+        },
+        getReaderExtensions: (pluginId, readerId) =>
+          pluginId === 'sample.plugin' && readerId === 'pdf' ? ['.pdf'] : [],
+      }),
+    )
+
+    host.lifecycle
+      .createContext('sample.plugin', declaring('sample.plugin'))
+      .plugin.register.addReader({ id: 'pdf', component: STUB_COMPONENT })
+    const accepts = kinds.find((one) => one.kind === 'reader:pdf')?.address?.accepts
+
+    expect(accepts?.('Library/Field Guide.pdf')).toBe(true)
+    expect(accepts?.('Notes/Harbor.md')).toBe(false)
   })
 })

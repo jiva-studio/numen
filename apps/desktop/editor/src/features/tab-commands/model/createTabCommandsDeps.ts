@@ -18,7 +18,7 @@ export function createTabCommandsDeps(parts: TabCommandsParts): TabCommandsDeps 
     tabs: {
       getTabs: () => windowTabs.tabs.tabs.value,
       getKind: (id) => windowTabs.tabs.getTab(id)?.kind.kind,
-      isLinkable: (id) => windowTabs.tabs.getTab(id)?.kind.address?.navigate !== undefined,
+      isLinkable: (id) => windowTabs.tabs.getTab(id)?.kind.address?.accepts !== undefined,
     },
     moves,
   }

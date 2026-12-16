@@ -105,7 +105,11 @@ export function registerReaderEntry(
   try {
     cleanups.push(
       deps.kinds.registerKind(
-        createReaderTabKind(pluginId, registration, { styles: deps.styles, getContext }),
+        createReaderTabKind(pluginId, registration, {
+          styles: deps.styles,
+          getContext,
+          extensions: deps.kinds.getReaderExtensions(pluginId, registration.id),
+        }),
       ),
     )
     registerReaderExtensions(deps, item, cleanups)

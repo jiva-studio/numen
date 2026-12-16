@@ -47,6 +47,16 @@ describe('media-viewer plugin', () => {
     })
   })
 
+  it('follows a linked tab to a note and to no other file', () => {
+    const context = createMockPluginContext({ pluginId: 'md.numen.views.media.viewer' })
+    activate(context, createMockHostServices())
+
+    const kind = context.getRegisteredTabKinds().find((one) => one.kind === MEDIA)
+
+    expect(kind?.accepts?.('links/Tidal mills.md')).toBe(true)
+    expect(kind?.accepts?.('Library/Field Guide.pdf')).toBe(false)
+  })
+
   it('moves a media tab to the renamed path and keeps its title in step', async () => {
     const context = createMockPluginContext({ pluginId: 'md.numen.views.media.viewer' })
     activate(context, createMockHostServices())

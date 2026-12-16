@@ -1,15 +1,43 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { TabLinkGroup, TabPathSync } from '../lib/links'
+import type { LinkableTab, TabLinkGroup, TabPathSync } from '../lib/links'
 import { createTabSync, type TabSyncDeps } from './useTabSync'
 
 type Navigate = (state: unknown, path: string, title: string) => void | Promise<void>
 
 const createPendingNavigation = () => new Promise<void>(() => undefined)
 
+/** The tabs other windows report: plex tabs, of a kind that accepts every path, and a PDF reader. */
+const REPORTED_TABS: readonly LinkableTab[] = [
+  ...['s', 'plex:elsewhere', 'plex:a', 'plex:b'].map((id) => ({
+    id,
+    kind: 'plex',
+    title: '',
+    windowId: 'other',
+  })),
+  { id: 'reader:pdf:far', kind: 'reader:pdf', title: 'Tide Tables.pdf', windowId: 'other' },
+]
+const REPORTED_KINDS = [
+  { kind: 'plex', address: { accepts: () => true } },
+  { kind: 'reader:pdf', address: { accepts: (path: string) => path.endsWith('.pdf') } },
+]
+
+/** A tab with navigate accepts every path, where it declares no accepts of its own. */
 const createWindowTabs = (
-  tabs: Record<string, { state?: string; navigate?: Navigate; path?: string; bare?: boolean }>,
+  tabs: Record<
+    string,
+    {
+      state?: string
+      navigate?: Navigate
+      accepts?: (path: string) => boolean
+      path?: string
+      bare?: boolean
+    }
+  >,
 ) =>
   ({
+    kinds: {
+      findKind: (isWanted: (kind: object) => boolean) => REPORTED_KINDS.find(isWanted),
+    },
     tabs: {
       getTab: (id: string) => {
         const one = tabs[id]
@@ -22,6 +50,9 @@ const createWindowTabs = (
               ? {}
               : {
                   address: {
+                    ...(one.navigate || one.accepts
+                      ? { accepts: one.accepts ?? (() => true) }
+                      : {}),
                     ...(one.navigate ? { navigate: one.navigate } : {}),
                     ...(one.path ? { getOpenTab: () => ({ path: one.path }) } : {}),
                   },
@@ -43,6 +74,7 @@ const createLinkedTabs = (...targets: string[]): TabSyncDeps['tabLinks'] => {
   return {
     groups: new Map([[group.id, group]]),
     getGroupOf: (tab) => (group.tabs.includes(tab) ? group : null),
+    tabs: REPORTED_TABS,
   }
 }
 
@@ -82,7 +114,7 @@ describe('a path chosen in a linked tab', () => {
     expect(sendSync).toHaveBeenCalledOnce()
   })
 
-  it('skips a linked tab whose kind has no navigate', () => {
+  it('skips a linked tab whose kind accepts no path', () => {
     const navigate = vi.fn<Navigate>()
     const { sync, sendSync, onError } = setup(
       { 'agent:1': {}, 'bare:1': { bare: true }, 'files:1': { navigate } },
@@ -98,11 +130,26 @@ describe('a path chosen in a linked tab', () => {
     expect(sendSync).toHaveBeenCalledTimes(2)
   })
 
+  it('sends nothing where no linked tab, here or in another window, accepts the path', () => {
+    const navigate = vi.fn<Navigate>()
+    const { sync, sendSync } = setup(
+      { s: {}, 'note:1': { navigate, accepts: (path) => path.endsWith('.md') } },
+      createLinkedTabs('note:1', 'reader:pdf:far'),
+    )
+
+    expect(sync.syncPathFromTab('s', 'Library/Atlas.epub')).toBe(false)
+    expect(sendSync).not.toHaveBeenCalled()
+
+    expect(sync.syncPathFromTab('s', 'Library/Field Guide.pdf')).toBe(true)
+    expect(sendSync).toHaveBeenCalledOnce()
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
   it('moves nothing from a tab linked to none', () => {
     const navigate = vi.fn<Navigate>()
     const { sync, sendSync } = setup(
       { 'files:1': { navigate } },
-      { groups: new Map(), getGroupOf: () => null },
+      { groups: new Map(), getGroupOf: () => null, tabs: REPORTED_TABS },
     )
 
     expect(sync.syncPathFromTab('s', 'a.md')).toBe(false)
@@ -387,6 +434,7 @@ describe('linked tabs in two windows', () => {
       tabLinks: {
         groups: new Map([[GROUP.id, GROUP]]),
         getGroupOf: (id) => (GROUP.tabs.includes(id) ? GROUP : null),
+        tabs: REPORTED_TABS,
       },
       sendSync: (sync) => {
         outbox.push({ groupId: GROUP.id, ...sync })
@@ -608,6 +656,7 @@ describe('a path chosen in the files tab after its link ends', () => {
     const links: TabSyncDeps['tabLinks'] = {
       groups,
       getGroupOf: (tab) => [...groups.values()].find((one) => one.tabs.includes(tab)) ?? null,
+      tabs: REPORTED_TABS,
     }
     return { links, end: () => groups.clear() }
   }

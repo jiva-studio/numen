@@ -4,7 +4,6 @@
  */
 import {
   getFileStem,
-  isNotePath,
   type DropHost,
   type CommandsHost,
   type SlotHost,
@@ -24,7 +23,7 @@ export interface FileTreeHost {
 }
 
 /**
- * What the files tab `id` requests from the window. A note it opens or selects
+ * What the files tab `id` requests from the window. A file it opens or selects
  * goes to the tabs linked to it first, titled by its file name without the extension.
  */
 export function createFilesTabDeps(
@@ -33,16 +32,13 @@ export function createFilesTabDeps(
 ): FilesTabDeps {
   return {
     window: {
-      openEntry: ({ path, name, isNote }) => {
-        if ((isNote || isNotePath(path)) && workspace.files.syncPath(id, path, getFileStem(name)))
-          return
+      openEntry: ({ path, name }) => {
+        if (workspace.files.syncPath(id, path, getFileStem(name))) return
         workspace.files.open(path, { title: name || path, placement: 'current' })
       },
       onSelectPath: (path, state) => {
         const entry = state.list.queries.getEntryAt(path)
-        if (entry && !entry.isFolder && (entry.isNote || isNotePath(path))) {
-          workspace.files.syncPath(id, path, getFileStem(entry.name))
-        }
+        if (entry && !entry.isFolder) workspace.files.syncPath(id, path, getFileStem(entry.name))
       },
       setDraggedPaths: (paths) => workspace.dragged.setPaths(paths),
       showError: (text) => workspace.messages.showError(text),

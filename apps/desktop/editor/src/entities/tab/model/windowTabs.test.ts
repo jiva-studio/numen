@@ -32,6 +32,7 @@ const PART_OF_HOOK: Readonly<Record<keyof Hooks, 'display' | 'events' | 'address
   isAsking: 'events',
   getState: 'address',
   getIdentity: 'address',
+  accepts: 'address',
   navigate: 'address',
   getTarget: 'address',
   getOpenTab: 'address',
@@ -98,6 +99,7 @@ describe('the parts of the tabs of a window', () => {
       'navigateTabsAt',
       'openTabAdjacentOfKind',
       'openTabOfKind',
+      'reopenTab',
       'tabs',
     ])
     expect(Object.keys(window.kinds).sort()).toStrictEqual([

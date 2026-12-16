@@ -35,6 +35,7 @@ const noteTabKind: TabKindRegistration = {
   open: (targetPath) => reactive<NoteTabState>({ path: targetPath }),
   getTitle: getPath,
   getIdentity: (targetPath) => targetPath,
+  accepts: (path) => path.endsWith('.md'),
   navigate: (state, path) => {
     if (isNoteTab(state)) state.path = path
   },

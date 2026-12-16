@@ -16,6 +16,7 @@ import {
   DownloadPane,
   RestoreFailedPane,
   UnavailablePane,
+  watchLinkedTabPaths,
 } from '@/entities/tab'
 import { focusWindow, isSecondaryWindow } from '@/entities/window'
 import { createTabLinking, createWindowTabLinkSession } from '@/features/tab-linking'
@@ -72,6 +73,7 @@ export function createTabsPart(deps: TabsPartDeps) {
     sendSync: tabLinksApi.syncTabPath,
     onError: (error) => writeMessage(formatError(error), 'error'),
   })
+  watchLinkedTabPaths({ windowTabs, tabLinks, tabSync })
   const openMovedTab = createMovedTabStarter({
     windowTabs,
     closeTab: windowTabs.panes.closeTab,

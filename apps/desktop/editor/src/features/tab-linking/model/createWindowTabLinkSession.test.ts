@@ -12,7 +12,7 @@ const linkable: AnyTabKind = {
   open: (path: string) => ({ title: path }),
   pane: {},
   getTitle: (state: { title: string }) => state.title,
-  address: { navigate: () => undefined },
+  address: { accepts: () => true, navigate: () => undefined },
 }
 
 const setup = (events: readonly object[] = []) => {

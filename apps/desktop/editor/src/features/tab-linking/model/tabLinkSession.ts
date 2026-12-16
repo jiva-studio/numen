@@ -105,7 +105,7 @@ type ReportedTabs = Pick<WindowTabs, 'tabs' | 'handle'>
 function getLinkableTabs(windowTabs: Pick<ReportedTabs, 'tabs'>): WindowTabsReport['tabs'] {
   return windowTabs.tabs.tabs.value.flatMap((tab) => {
     const kind = windowTabs.tabs.getTab(tab.id)?.kind
-    return kind?.address?.navigate ? [{ id: tab.id, kind: kind.kind, title: tab.title }] : []
+    return kind?.address?.accepts ? [{ id: tab.id, kind: kind.kind, title: tab.title }] : []
   })
 }
 
