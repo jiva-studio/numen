@@ -11,16 +11,21 @@ import (
 	"sync"
 )
 
-// fileKeyVault is the key vault of the dev core: one JSON object of names and keys in the file at this path, which
-// stands in for the key store of the phone.
-type fileKeyVault string
+// keyFile is the key vault of the dev core: one JSON object of names and keys in one file, which stands in for the key
+// store of the phone.
+type keyFile struct {
+	mu   sync.Mutex
+	path string
+}
 
-// keyFileLock orders the reads and writes of the key file within this process.
-var keyFileLock sync.Mutex
+// fileKeyVault returns the key vault over the file at path. A missing file is an empty vault.
+func fileKeyVault(path string) *keyFile {
+	return &keyFile{path: path}
+}
 
-func (v fileKeyVault) Get(name string) (string, error) {
-	keyFileLock.Lock()
-	defer keyFileLock.Unlock()
+func (v *keyFile) Get(name string) (string, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
 	keys, err := v.read()
 	if err != nil {
 		return "", err
@@ -28,9 +33,9 @@ func (v fileKeyVault) Get(name string) (string, error) {
 	return keys[name], nil
 }
 
-func (v fileKeyVault) Has(name string) bool {
-	keyFileLock.Lock()
-	defer keyFileLock.Unlock()
+func (v *keyFile) Has(name string) bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
 	keys, err := v.read()
 	if err != nil {
 		return false
@@ -39,9 +44,9 @@ func (v fileKeyVault) Has(name string) bool {
 	return found
 }
 
-func (v fileKeyVault) Set(name, value string) error {
-	keyFileLock.Lock()
-	defer keyFileLock.Unlock()
+func (v *keyFile) Set(name, value string) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
 	keys, err := v.read()
 	if err != nil {
 		return err
@@ -50,9 +55,9 @@ func (v fileKeyVault) Set(name, value string) error {
 	return v.write(keys)
 }
 
-func (v fileKeyVault) Delete(name string) error {
-	keyFileLock.Lock()
-	defer keyFileLock.Unlock()
+func (v *keyFile) Delete(name string) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
 	keys, err := v.read()
 	if err != nil {
 		return err
@@ -64,9 +69,9 @@ func (v fileKeyVault) Delete(name string) error {
 	return v.write(keys)
 }
 
-func (v fileKeyVault) read() (map[string]string, error) {
+func (v *keyFile) read() (map[string]string, error) {
 	keys := map[string]string{}
-	body, err := os.ReadFile(string(v))
+	body, err := os.ReadFile(v.path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return keys, nil
 	}
@@ -80,12 +85,12 @@ func (v fileKeyVault) read() (map[string]string, error) {
 }
 
 // write replaces the file whole, so a reader never sees half of it.
-func (v fileKeyVault) write(keys map[string]string) error {
+func (v *keyFile) write(keys map[string]string) error {
 	body, err := json.Marshal(keys)
 	if err != nil {
 		return err
 	}
-	dir := filepath.Dir(string(v))
+	dir := filepath.Dir(v.path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
@@ -102,7 +107,7 @@ func (v fileKeyVault) write(keys map[string]string) error {
 	if err := file.Close(); err != nil {
 		return errors.Join(err, os.Remove(file.Name()))
 	}
-	if err := os.Rename(file.Name(), string(v)); err != nil {
+	if err := os.Rename(file.Name(), v.path); err != nil {
 		return errors.Join(err, os.Remove(file.Name()))
 	}
 	return nil
