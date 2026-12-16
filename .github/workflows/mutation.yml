@@ -194,6 +194,9 @@ jobs:
               cp ".mutation/cache/$TARGET.$tool.json" ".mutation/shard-cache/$NAME.$tool.json"
             fi
           done
+          if [ -f ".mutation/cache/$NAME.paths.json" ]; then
+            cp ".mutation/cache/$NAME.paths.json" .mutation/shard-cache/
+          fi
 
       - name: Upload the cache
         if: always()
