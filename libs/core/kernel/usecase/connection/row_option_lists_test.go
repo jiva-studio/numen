@@ -267,3 +267,49 @@ func TestAStoredListIsAnsweredForAnyValueOfTheFieldAndTheFieldsAfterIt(t *testin
 		t.Errorf("options = %v, %v, calls = %d, want the kept two with no second ask", options, err, s.countCalls())
 	}
 }
+
+// slowStart opens the provider of the world once started is closed, as a plugin that takes long to start.
+type slowStart struct {
+	source  connectionport.ProviderSource
+	started chan struct{}
+}
+
+func (s slowStart) OpenProvider(ctx context.Context, pluginID string) (connectionport.Provider, func(), error) {
+	select {
+	case <-s.started:
+		return s.source.OpenProvider(ctx, pluginID)
+	case <-ctx.Done():
+		return nil, nil, ctx.Err()
+	}
+}
+
+func TestTheNextCallerGetsTheListingAnEarlierCallerStoppedWaitingFor(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newOptionsSetup(t)
+		start := slowStart{source: s.world.Source, started: make(chan struct{})}
+		s.options = s.openOver(start)
+		ctx, cancel := context.WithCancel(t.Context())
+		asked := make(chan error, 1)
+		go func() {
+			_, err := s.listModels(ctx, modelcalltest.EmbedOperation)
+			asked <- err
+		}()
+		synctest.Wait()
+
+		cancel()
+		if err := <-asked; !errors.Is(err, context.Canceled) {
+			t.Fatalf("the caller that stopped waiting got %v, want its own cancellation", err)
+		}
+		close(start.started)
+		synctest.Wait()
+		s.world.Source.FailOpen(modelcalltest.ProviderPluginID, errors.New("the plugin must not start again"))
+		options, err := s.listModels(t.Context(), modelcalltest.EmbedOperation)
+
+		if err != nil || len(options) != 2 {
+			t.Errorf("the next caller got %v, %v, want the two models the first listing read", options, err)
+		}
+		if calls := s.countCalls(); calls != 1 {
+			t.Errorf("the provider was asked %d times, want once", calls)
+		}
+	})
+}
