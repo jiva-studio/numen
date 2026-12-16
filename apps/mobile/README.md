@@ -57,7 +57,7 @@ A file of a synced vault that is not a note and not an image of 5 MiB or less is
 
 ### Checks
 
-`scripts/device-check.sh` runs on mridanga against the arm64 emulator `numen-arm64` and is not part of CI. It builds the debug application and a computer (`numen-debug`), starts the local sync server of `tests/server`, seeds a new account, syncs the vault `Test` from the computer to the phone and runs the scenarios of `features/mobile/sync` in one sequence.
+`scripts/device-check.sh` runs on mridanga against the arm64 emulator `numen-arm64` and is not part of CI. It builds the debug application and a computer (`numen-notes-debug`), starts the local sync server of `tests/server`, seeds a new account, syncs the vault `Test` from the computer to the phone and runs the scenarios of `features/mobile/sync` in one sequence.
 
 #### Running the device check on mridanga
 
@@ -78,7 +78,7 @@ NUMEN_SYNC_DEVTOOLS_IMAGE=ghcr.io/jiva-studio/numen-sync-devtools:main \
 nix shell nixpkgs#nodejs_22 nixpkgs#go nixpkgs#jq --command caffeinate -i apps/mobile/scripts/device-check.sh
 ```
 
-`SKIP_BUILD=1` reuses the debug application, `numen-debug` and `syncaccount` of the previous run.
+`SKIP_BUILD=1` reuses the debug application, `numen-notes-debug` and `syncaccount` of the previous run.
 
 The phone reaches the server through `adb reverse` of the server and bucket ports, so its server address is `http://127.0.0.1:18700`, the address the server names itself by. A debug build applies the settings in `files/numen.json` of the application, which the check writes with `adb shell run-as` before the first start; a release build reads no settings file and always uses the default server.
 
