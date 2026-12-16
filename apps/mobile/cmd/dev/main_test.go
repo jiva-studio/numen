@@ -112,7 +112,6 @@ func getSyncPluginID(t *testing.T) string {
 	return manifest.ID
 }
 
-// writeDevSettings writes the settings of the local test server to path, with a server address nothing listens on.
 func writeDevSettings(t *testing.T, path string) {
 	t.Helper()
 	body, err := json.Marshal(map[string]any{
@@ -135,7 +134,6 @@ func writeDevSettings(t *testing.T, path string) {
 	}
 }
 
-// runDev runs the command until it exits and returns its code and its two output streams.
 func runDev(t *testing.T, args ...string) (code int, out, errOut string) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
@@ -178,7 +176,6 @@ func startDev(t *testing.T, args ...string) *devCore {
 	return core
 }
 
-// stop closes the input of the command and returns its exit code.
 func (c *devCore) stop(t *testing.T) int {
 	t.Helper()
 	// A connection the client dialed and never sent a request on holds Shutdown for five seconds.
@@ -412,8 +409,18 @@ func TestDevCoreReadsFolderAndSettingsFromFlagsBeforeTheEnvironment(t *testing.T
 	}{
 		{"folder from the environment", map[string]string{"NUMEN_DEV_DIR": fromEnvironment}, nil, filepath.Join(fromEnvironment, "numen.json")},
 		{"folder from the flag", map[string]string{"NUMEN_DEV_DIR": fromEnvironment}, []string{"-dir", fromFlag}, filepath.Join(fromFlag, "numen.json")},
-		{"settings from the environment", map[string]string{"NUMEN_DEV_DIR": fromFlag, "NUMEN_DEV_SETTINGS": filepath.Join(fromEnvironment, "phone.json")}, nil, filepath.Join(fromEnvironment, "phone.json")},
-		{"settings from the flag", map[string]string{"NUMEN_DEV_SETTINGS": filepath.Join(fromEnvironment, "phone.json")}, []string{"-dir", fromFlag, "-settings", filepath.Join(fromFlag, "phone.json")}, filepath.Join(fromFlag, "phone.json")},
+		{
+			"settings from the environment",
+			map[string]string{"NUMEN_DEV_DIR": fromFlag, "NUMEN_DEV_SETTINGS": filepath.Join(fromEnvironment, "phone.json")},
+			nil,
+			filepath.Join(fromEnvironment, "phone.json"),
+		},
+		{
+			"settings from the flag",
+			map[string]string{"NUMEN_DEV_SETTINGS": filepath.Join(fromEnvironment, "phone.json")},
+			[]string{"-dir", fromFlag, "-settings", filepath.Join(fromFlag, "phone.json")},
+			filepath.Join(fromFlag, "phone.json"),
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			keepEnvironment(t)
@@ -430,7 +437,7 @@ func TestDevCoreReadsFolderAndSettingsFromFlagsBeforeTheEnvironment(t *testing.T
 	}
 }
 
-func TestDevCoreKeepsEveryFileUnderItsFolder(t *testing.T) {
+func TestDevCoreWritesEveryFileInItsFolder(t *testing.T) {
 	keepEnvironment(t)
 	elsewhere := t.TempDir()
 	for _, named := range getHomeVariables() {

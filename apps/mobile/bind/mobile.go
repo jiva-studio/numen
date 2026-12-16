@@ -40,11 +40,9 @@ const mobileTarget = "mobile.app"
 // Core holds the one server the platform starts. Starting again while active
 // answers with the port it already has.
 type Core struct {
-	mu           sync.Mutex
-	running      *runningCore
-	platform     platform.Inputs
-	settingsFile string
-	pageOrigin   string
+	mu       sync.Mutex
+	running  *runningCore
+	platform platform.Inputs
 }
 
 // NewCore returns a core with no server running.
@@ -466,10 +464,10 @@ const readHeaderTimeout = 10 * time.Second
 const shutdownTimeout = 5 * time.Second
 
 func (c *Core) getPageOrigin() string {
-	if c.pageOrigin == "" {
+	if c.platform.PageOrigin == "" {
 		return Page
 	}
-	return c.pageOrigin
+	return c.platform.PageOrigin
 }
 
 func allowOrigin(origin string, next http.Handler) http.Handler {

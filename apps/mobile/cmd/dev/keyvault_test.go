@@ -10,8 +10,8 @@ import (
 	"github.com/jiva-studio/numen/apps/mobile/bind"
 )
 
-func TestFileKeyVaultSetsGetsAndDeletesKeys(t *testing.T) {
-	var vault bind.KeyVault = fileKeyVault(filepath.Join(t.TempDir(), "dev-keys.json"))
+func TestKeyFileSetsGetsAndDeletesKeys(t *testing.T) {
+	var vault bind.KeyVault = newKeyFile(filepath.Join(t.TempDir(), "dev-keys.json"))
 
 	if err := vault.Set("identity", "record"); err != nil {
 		t.Fatalf("Set: %v", err)
@@ -33,8 +33,8 @@ func TestFileKeyVaultSetsGetsAndDeletesKeys(t *testing.T) {
 	}
 }
 
-func TestFileKeyVaultWithoutFileIsEmpty(t *testing.T) {
-	var vault bind.KeyVault = fileKeyVault(filepath.Join(t.TempDir(), "dev-keys.json"))
+func TestKeyFileWithoutFileIsEmpty(t *testing.T) {
+	var vault bind.KeyVault = newKeyFile(filepath.Join(t.TempDir(), "dev-keys.json"))
 
 	if vault.Has("identity") {
 		t.Error("Has is true in a vault with no file")
@@ -44,10 +44,10 @@ func TestFileKeyVaultWithoutFileIsEmpty(t *testing.T) {
 	}
 }
 
-func TestFileKeyVaultKeepsKeysForTheNextVaultOverTheSameFile(t *testing.T) {
+func TestKeyFileKeepsKeysForTheNextVaultOverTheSameFile(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "dev-keys.json")
-	var first bind.KeyVault = fileKeyVault(path)
+	var first bind.KeyVault = newKeyFile(path)
 	if err := first.Set("identity", "record"); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
@@ -55,7 +55,7 @@ func TestFileKeyVaultKeepsKeysForTheNextVaultOverTheSameFile(t *testing.T) {
 		t.Fatalf("Set: %v", err)
 	}
 
-	var again bind.KeyVault = fileKeyVault(path)
+	var again bind.KeyVault = newKeyFile(path)
 
 	for name, want := range map[string]string{"identity": "record", "pending-restore": "words"} {
 		if got, err := again.Get(name); err != nil || got != want {

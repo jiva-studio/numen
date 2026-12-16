@@ -19,7 +19,6 @@ interface KeptWords {
 
 const NOT_RUNNING = 'the dev core is not running: start the page with npm run dev'
 
-/** The value of `read`, or its error, as a promise, the way the native plugin answers. */
 const answer = <T>(read: () => T): Promise<T> => Promise.resolve().then(read)
 
 function readDevCore(line: string | undefined): DevCore {
@@ -41,13 +40,16 @@ function readDevCore(line: string | undefined): DevCore {
   return { port, dir, token, syncService }
 }
 
-/** The NumenCore plugin over the dev core named in `env`, the words in `storage` and the text in `clipboard`. */
+/**
+ * The NumenCore plugin over the dev core named by `coreLine`, the words in `storage` and the text in `clipboard`. Every
+ * call answers with a promise, the way the native plugin does, and a failed read rejects it.
+ */
 export function createDevNumenCore(
-  env: ImportMetaEnv & { readonly VITE_NUMEN_DEV_CORE?: string } = import.meta.env,
+  coreLine: string | undefined = import.meta.env.VITE_NUMEN_DEV_CORE,
   storage: Storage = localStorage,
   clipboard: Pick<Clipboard, 'writeText'> = navigator.clipboard,
 ): NumenCorePlugin {
-  const getWordsKey = () => `numen-dev:recovery-words:${readDevCore(env.VITE_NUMEN_DEV_CORE).dir}`
+  const getWordsKey = () => `numen-dev:recovery-words:${readDevCore(coreLine).dir}`
   const readWords = (): KeptWords | undefined => {
     const kept = storage.getItem(getWordsKey())
     return kept === null ? undefined : (JSON.parse(kept) as KeptWords)
@@ -55,7 +57,7 @@ export function createDevNumenCore(
   const writeWords = (words: KeptWords) => storage.setItem(getWordsKey(), JSON.stringify(words))
 
   return {
-    start: () => answer(() => readDevCore(env.VITE_NUMEN_DEV_CORE)),
+    start: () => answer(() => readDevCore(coreLine)),
     saveRecoveryWords: ({ words, isSaved }) => answer(() => writeWords({ words, isSaved })),
     markRecoveryWordsSaved: () =>
       answer(() => {

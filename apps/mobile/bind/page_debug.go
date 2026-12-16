@@ -6,5 +6,5 @@ package bind
 func (c *Core) SetPageOrigin(origin string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.pageOrigin = origin
+	c.platform.PageOrigin = origin
 }

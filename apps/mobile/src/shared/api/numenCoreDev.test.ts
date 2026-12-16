@@ -13,7 +13,7 @@ const NO_WORDS = 'the phone keeps no recovery words'
 
 function createCore(line: string | undefined) {
   const clipboard = { writeText: vi.fn<(text: string) => Promise<void>>(async () => undefined) }
-  const core = createDevNumenCore({ ...import.meta.env, VITE_NUMEN_DEV_CORE: line }, localStorage, clipboard)
+  const core = createDevNumenCore(line, localStorage, clipboard)
   return { core, clipboard }
 }
 

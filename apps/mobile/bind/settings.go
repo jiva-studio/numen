@@ -11,14 +11,14 @@ import (
 func (c *Core) SetSettingsFile(path string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.settingsFile = path
+	c.platform.SettingsFile = path
 }
 
 func (c *Core) applySettingsFile(ctx context.Context, cfg container.Config, plugins mobilePlugins, res *container.Resources) (container.Config, []string, error) {
-	if c.settingsFile == "" {
+	if c.platform.SettingsFile == "" {
 		return cfg, nil, nil
 	}
-	cfg.SettingsPath = c.settingsFile
+	cfg.SettingsPath = c.platform.SettingsFile
 	applied, err := cfg.OpenApplySettings(plugins.execution, plugins.preferences, res).Execute(ctx)
 	if err != nil {
 		return cfg, nil, err

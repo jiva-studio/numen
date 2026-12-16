@@ -11,15 +11,14 @@ import (
 	"sync"
 )
 
-// keyFile is the key vault of the dev core: one JSON object of names and keys in one file, which stands in for the key
-// store of the phone.
+// keyFile is the key vault of the dev core in place of the key store of the phone: one JSON object of names and keys
+// in one file. A missing file is an empty vault, and a write replaces the file whole, so a reader never sees half of it.
 type keyFile struct {
 	mu   sync.Mutex
 	path string
 }
 
-// fileKeyVault returns the key vault over the file at path. A missing file is an empty vault.
-func fileKeyVault(path string) *keyFile {
+func newKeyFile(path string) *keyFile {
 	return &keyFile{path: path}
 }
 
@@ -84,7 +83,6 @@ func (v *keyFile) read() (map[string]string, error) {
 	return keys, nil
 }
 
-// write replaces the file whole, so a reader never sees half of it.
 func (v *keyFile) write(keys map[string]string) error {
 	body, err := json.Marshal(keys)
 	if err != nil {

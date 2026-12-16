@@ -3,7 +3,8 @@
 // Command dev runs the phone core on a computer for the page under `npm run dev`: the same core the phone binds, with
 // a key file, the host name and a settings file in place of what Android gives it. It writes one JSON line with the
 // port, the token, the folder and the Sync service once it serves, and stops on SIGINT, SIGTERM or the end of its
-// input.
+// input. A missing settings file stops it with a body for the local test server, so the dev core never signs in to
+// the production server by default.
 package main
 
 import (
@@ -29,7 +30,8 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-// options are the folder of the core, its settings file and the origin of the page.
+// options are the folder of the core, its settings file and the origin of the page, read from the flags, then
+// NUMEN_DEV_DIR and NUMEN_DEV_SETTINGS, then the defaults.
 type options struct {
 	dir      string
 	settings string
@@ -61,7 +63,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	core := bind.NewCore()
-	core.SetKeyVault(fileKeyVault(filepath.Join(opts.dir, "dev-keys.json")))
+	core.SetKeyVault(newKeyFile(filepath.Join(opts.dir, "dev-keys.json")))
 	core.SetDeviceName(hostname + " (dev)")
 	core.SetSettingsFile(opts.settings)
 	core.SetPageOrigin(opts.origin)
@@ -100,7 +102,6 @@ func closeCore(core *bind.Core, stderr io.Writer, code int) int {
 	return code
 }
 
-// parseOptions reads the flags, then NUMEN_DEV_DIR and NUMEN_DEV_SETTINGS, then the defaults.
 func parseOptions(args []string, stderr io.Writer) (options, error) {
 	flags := flag.NewFlagSet("dev", flag.ContinueOnError)
 	flags.SetOutput(stderr)
@@ -127,8 +128,6 @@ func parseOptions(args []string, stderr io.Writer) (options, error) {
 	return opts, nil
 }
 
-// writeMissingSettings names the settings file and shows a body for the local test server, so the dev core never
-// signs in to the production server by default.
 func writeMissingSettings(stderr io.Writer, path string, err error) {
 	if !errors.Is(err, fs.ErrNotExist) {
 		writeLine(stderr, "dev:", err)

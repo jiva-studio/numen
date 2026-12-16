@@ -49,7 +49,6 @@ export function readShippedPlugins(root: string, folders: readonly string[]): Sh
   })
 }
 
-/** The middleware that answers `/plugin/<id>/<file>` from the folders of `shipped`, and 404 for any other file. */
 function createPluginFileServer(root: string, getShipped: () => readonly ShippedPlugin[]): Connect.NextHandleFunction {
   return (req, res, next) => {
     const matched = PLUGIN_PATH.exec(new URL(req.url ?? '/', 'http://localhost').pathname)
@@ -71,7 +70,10 @@ function createPluginFileServer(root: string, getShipped: () => readonly Shipped
   }
 }
 
-/** The Vite plugin that puts the plugins in `folders` of `root/plugins` into the built page and serves them in dev. */
+/**
+ * The Vite plugin that puts the plugins in `folders` of `root/plugins` into the built page and serves them in dev. The
+ * dev server answers `/plugin/<id>/<file>` from the plugin folders, and 404 for any other file under `/plugin/`.
+ */
 export function createShipPluginsPlugin(root: string, folders: readonly string[]): Plugin {
   let shipped: ShippedPlugin[] = []
   return {
