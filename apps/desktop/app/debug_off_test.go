@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/jiva-studio/numen/apps/desktop/internal/windowframe"
+	"github.com/jiva-studio/numen/apps/desktop/shell/windowframe"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 )
 

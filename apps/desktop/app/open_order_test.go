@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jiva-studio/numen/apps/desktop/internal/windowframe"
+	"github.com/jiva-studio/numen/apps/desktop/shell/windowframe"
 )
 
 const earlierCrash = "panic: assignment to entry in nil map\n\ngoroutine 42 [running]:\nmain.indexVault()\n"

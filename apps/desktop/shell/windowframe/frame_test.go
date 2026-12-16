@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/jiva-studio/numen/apps/desktop/internal/filedialog"
+	"github.com/jiva-studio/numen/apps/desktop/shell/filedialog"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"

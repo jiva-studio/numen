@@ -16,7 +16,7 @@ A new host call: add the method on the matching `host*` package, add or reuse th
 
 ## The applications
 
-`apps/desktop` holds the Go host of the windows: `cmd/<binary>/main.go` parses flags and calls `app.Run`, `app` starts the toolkit, creates the windows and wires the toolkit to the container, and `internal/` holds pieces only this application uses.
+`apps/desktop` holds the Go host of the windows: `cmd/<binary>/main.go` parses flags and calls `app.Run`, `app` starts the toolkit, creates the windows and wires the toolkit to the container, and `shell/` holds pieces only this application uses.
 
 - An application builds a `container.Config`, asks `container` for the created use cases and adapters, and routes requests to them. It holds no scenario and no rule about notes.
 - A driven adapter an application owns (the folder dialog of the toolkit) is its own package with one role. It implements a port and does not call a use case.

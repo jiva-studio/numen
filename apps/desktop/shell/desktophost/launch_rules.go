@@ -5,7 +5,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/jiva-studio/numen/apps/desktop/internal/launchenv"
+	"github.com/jiva-studio/numen/apps/desktop/shell/launchenv"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 )

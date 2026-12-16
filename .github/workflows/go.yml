@@ -175,7 +175,7 @@ jobs:
           GOLANGCI_LINT_CACHE: ${{ env.GOLANGCI_LINT_CACHE }}/desktop
         run: |
           set -euo pipefail
-          unformatted=$(gofmt -l ./cmd ./internal ./build/pgonorm ./build/tools)
+          unformatted=$(gofmt -l ./cmd ./shell ./build/pgonorm ./build/tools)
           if [ -n "$unformatted" ]; then echo "not gofmt-ed:"; echo "$unformatted"; exit 1; fi
           for module in . build/pgonorm build/tools; do
             echo "::group::apps/desktop/$module"
@@ -478,7 +478,7 @@ jobs:
         run: |
           set -euo pipefail
           go test -race ./...
-          go test -race -tags numen_debug ./internal/debugserve ./app ./cmd/numen-cli ./cmd/numen-flashcards
+          go test -race -tags numen_debug ./shell/debugserve ./app ./cmd/numen-cli ./cmd/numen-flashcards
           go build -race -o /dev/null ./cmd/numen
 
       # The command line binary is built for machines it is not built on.

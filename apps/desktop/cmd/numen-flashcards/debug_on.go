@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/jiva-studio/numen/apps/desktop/internal/debugserve"
+	"github.com/jiva-studio/numen/apps/desktop/shell/debugserve"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 )
 

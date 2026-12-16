@@ -11,9 +11,9 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/events"
 
-	"github.com/jiva-studio/numen/apps/desktop/internal/desktophost"
-	"github.com/jiva-studio/numen/apps/desktop/internal/shutdown"
-	"github.com/jiva-studio/numen/apps/desktop/internal/windowframe"
+	"github.com/jiva-studio/numen/apps/desktop/shell/desktophost"
+	"github.com/jiva-studio/numen/apps/desktop/shell/shutdown"
+	"github.com/jiva-studio/numen/apps/desktop/shell/windowframe"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"

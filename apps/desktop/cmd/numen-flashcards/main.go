@@ -17,12 +17,12 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
-	"github.com/jiva-studio/numen/apps/desktop/internal/console"
-	"github.com/jiva-studio/numen/apps/desktop/internal/desktophost"
-	"github.com/jiva-studio/numen/apps/desktop/internal/frame"
-	"github.com/jiva-studio/numen/apps/desktop/internal/shutdown"
-	"github.com/jiva-studio/numen/apps/desktop/internal/themes"
-	"github.com/jiva-studio/numen/apps/desktop/internal/version"
+	"github.com/jiva-studio/numen/apps/desktop/shell/console"
+	"github.com/jiva-studio/numen/apps/desktop/shell/desktophost"
+	"github.com/jiva-studio/numen/apps/desktop/shell/frame"
+	"github.com/jiva-studio/numen/apps/desktop/shell/shutdown"
+	"github.com/jiva-studio/numen/apps/desktop/shell/themes"
+	"github.com/jiva-studio/numen/apps/desktop/shell/version"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/shell"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/platform"
