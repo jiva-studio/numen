@@ -76,7 +76,7 @@ func TestInterfaceSizeRule_CountsNoToolAndNoOtherLibrary(t *testing.T) {
 		{"libs/plugin/sdk-go/host", true},
 		{"apps/desktop", true},
 		{"apps/desktop/build/tools", true},
-		{"apps/mobile", true},
+		{"apps/mobile/notes", true},
 		{"tools/lint-comments", false},
 		{"libs/plugin/catalog", false},
 		{"libs/shared/protocol", false},

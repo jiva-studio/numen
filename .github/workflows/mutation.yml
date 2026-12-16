@@ -104,8 +104,8 @@ jobs:
             ${{ steps.go-cache-path.outputs.build }}
             ${{ steps.go-cache-path.outputs.modules }}
             ~/.cache/golangci-lint
-          key: ${{ matrix.target == 'libs-core-kernel' && 'go-core-test-race-Linux-' || matrix.target == 'apps-desktop' && 'go-desktop-test-Linux-' || matrix.target == 'apps-mobile' && 'go-mobile-test-Linux-' || 'go-plugins-test-Linux-' }}${{ github.sha }}
-          restore-keys: ${{ matrix.target == 'libs-core-kernel' && 'go-core-test-race-Linux-' || matrix.target == 'apps-desktop' && 'go-desktop-test-Linux-' || matrix.target == 'apps-mobile' && 'go-mobile-test-Linux-' || 'go-plugins-test-Linux-' }}
+          key: ${{ matrix.target == 'libs-core-kernel' && 'go-core-test-race-Linux-' || matrix.target == 'apps-desktop' && 'go-desktop-test-Linux-' || matrix.target == 'apps-mobile-notes' && 'go-mobile-test-Linux-' || 'go-plugins-test-Linux-' }}${{ github.sha }}
+          restore-keys: ${{ matrix.target == 'libs-core-kernel' && 'go-core-test-race-Linux-' || matrix.target == 'apps-desktop' && 'go-desktop-test-Linux-' || matrix.target == 'apps-mobile-notes' && 'go-mobile-test-Linux-' || 'go-plugins-test-Linux-' }}
 
       # A Go module that links the window needs the system browser's headers.
       - uses: ./.github/actions/setup-webkit

@@ -1642,7 +1642,7 @@
         "apps/desktop/**/*.go",
         "apps/desktop/notes/ui/src/**",
         "apps/desktop/cards/ui/src/**",
-        "apps/mobile/src/**",
+        "apps/mobile/notes/ui/src/**",
         "libs/core/client/src/**",
         "libs/plugin/host/src/**",
         "libs/plugin/manager/src/**",
@@ -2313,8 +2313,8 @@
       "name": "ts/window-sources",
       "paths": [
         "apps/desktop/notes/ui/src/**/*.{ts,vue}",
-        "apps/mobile/index.html",
-        "apps/mobile/src/**/*.{ts,vue}"
+        "apps/mobile/notes/ui/index.html",
+        "apps/mobile/notes/ui/src/**/*.{ts,vue}"
       ],
       "tags": [
         "structure",

@@ -63,7 +63,7 @@ updates:
 
   # The Android project of the mobile app.
   - package-ecosystem: gradle
-    directory: /apps/mobile/android
+    directory: /apps/mobile/notes/android
     schedule:
       interval: monthly
     cooldown:

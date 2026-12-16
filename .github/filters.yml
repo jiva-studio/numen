@@ -202,8 +202,9 @@ desktop:
   - '!**/*.md'
 mobile:
   - *go_base
-  - apps/mobile/bind/**
-  - apps/mobile/cmd/**
+  - apps/mobile/notes/core/**
+  - apps/mobile/notes/cmd/**
+  - apps/mobile/notes/internal/**
   - plugins/tools-sync/*.go
   - plugins/tools-sync/manifest.json
   - plugins/tools-sync/go.mod
@@ -212,9 +213,9 @@ mobile:
   - plugins/tools-updater/manifest.json
   - plugins/tools-updater/go.mod
   - plugins/tools-updater/backend/**
-  - apps/mobile/*.go
-  - apps/mobile/go.mod
-  - apps/mobile/go.sum
+  - apps/mobile/notes/*.go
+  - apps/mobile/notes/go.mod
+  - apps/mobile/notes/go.sum
   - '!**/*.md'
 
 # ---------------------------------------------------------------- Frontend
@@ -258,10 +259,10 @@ mobile_fe:
   - .github/actions/build-ui/**
   - .github/workflows/frontend.yml
   - apps/mobile/**
-  - '!apps/mobile/bind/**'
-  - '!apps/mobile/*.go'
-  - '!apps/mobile/go.mod'
-  - '!apps/mobile/go.sum'
+  - '!apps/mobile/notes/core/**'
+  - '!apps/mobile/notes/*.go'
+  - '!apps/mobile/notes/go.mod'
+  - '!apps/mobile/notes/go.sum'
   - '!**/*.md'
 
 # ---------------------------------------------------------------- Plugins
