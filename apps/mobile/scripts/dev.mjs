@@ -21,10 +21,20 @@ let isStopping = false
 /** @type {import('vite').ViteDevServer | undefined} */
 let server
 
+/** @param {unknown} error */
+function reportFailure(error) {
+  process.stderr.write(`dev: ${String(error)}\n`)
+  process.exitCode = 1
+}
+
 core.on('exit', (code, signal) => {
   const isAsked = isStopping
-  if (!isAsked) process.stderr.write(`dev: the core exited with ${code ?? signal}\n`)
-  void stop().then(() => process.exit(process.exitCode ?? (isAsked ? 0 : (code ?? 1))))
+  if (!isAsked) process.stderr.write(`dev: the core exited with ${String(code ?? signal)}\n`)
+  const exit = () => process.exit(process.exitCode ?? (isAsked ? 0 : (code ?? 1)))
+  stop().then(exit, (/** @type {unknown} */ error) => {
+    reportFailure(error)
+    exit()
+  })
 })
 
 /** @returns {Promise<string>} */
@@ -58,7 +68,7 @@ async function stop() {
 
 for (const signal of /** @type {const} */ (['SIGINT', 'SIGTERM'])) {
   process.on(signal, () => {
-    void stop()
+    stop().catch(reportFailure)
   })
 }
 
@@ -67,13 +77,12 @@ if (!isStopping) {
   try {
     server = await createServer({ root: APP, server: { host: 'localhost', port: PORT, strictPort: true } })
     server.httpServer?.on('close', () => {
-      void stop()
+      stop().catch(reportFailure)
     })
     await server.listen()
     server.printUrls()
   } catch (error) {
-    process.stderr.write(`dev: ${String(error)}\n`)
-    process.exitCode = 1
+    reportFailure(error)
     await stop()
   }
 }
