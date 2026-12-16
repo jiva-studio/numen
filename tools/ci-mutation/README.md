@@ -57,6 +57,21 @@ node tools/mutation/mutate.mjs --file apps/desktop/flashcards/src/app/usePanels.
 
 mutates one source file with the target that contains it, uses no cache, and prints each mutant that its tests do not detect. It is the check after writing tests against the survivors an issue lists.
 
+## Running on a branch
+
+```bash
+gh workflow run mutation.yml --ref <branch> -f target=libs-core-kernel -f packages=./domain/vector/...
+gh run list --workflow mutation.yml --branch <branch> --limit 1   # the run id
+gh run watch <run id>
+gh run download <run id> --name mutation-libs-core-kernel --dir .mutation/run
+```
+
+`packages` takes Go package patterns relative to the target, split by spaces or commas (`.`, `./usecase/vault`, `./domain/vector/...`), and mutates them in one shard named as the target; empty mutates the whole target in its usual shards. It applies to Go targets only.
+
+A run on a ref other than `main`, or of some packages, restores the target's cache and saves none, leaves the issues and the plugin scores as they are, and runs in the concurrency group `mutation-<ref>`, so it neither waits for the nightly nor replaces a run on another branch.
+
+Each shard's job summary counts the mutants and lists the ones the tests do not notice, up to 1000. The artifact `mutation-<shard>` holds the gomutants (or Stryker) report `<shard>.json` in the Stryker schema and its HTML page, kept 14 days.
+
 ## Running a shard by hand
 
 ```bash
