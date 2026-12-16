@@ -690,7 +690,7 @@ func TestAThemeChosenInTheWindowIsSavedIntoTheSettings(t *testing.T) {
 	if err := adapterSettings.NewFiles().OpenAt(file, &response); err != nil {
 		t.Fatal(err)
 	}
-	if response.Appearance.Theme != "mine:nord" || response.Appearance.Mode != theme.SchemeDark {
+	if response.Appearance["theme"] != "mine:nord" || response.Appearance["mode"] != theme.SchemeDark {
 		t.Errorf("the file says %+v", response.Appearance)
 	}
 	// The stored API key is preserved.
@@ -734,7 +734,7 @@ func TestASizeChosenInTheWindowIsSavedIntoTheSettings(t *testing.T) {
 	if err := adapterSettings.NewFiles().OpenAt(file, &response); err != nil {
 		t.Fatal(err)
 	}
-	if response.Appearance.InterfaceScale != 1.5 || response.Appearance.TextScale != 1 {
+	if response.Appearance["interfaceScale"] != 1.5 || response.Appearance["textScale"] != 1.0 {
 		t.Errorf("the file says %+v", response.Appearance)
 	}
 
