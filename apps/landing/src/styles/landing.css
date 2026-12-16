@@ -1027,6 +1027,15 @@ a.mega-card:hover {
   font-weight: var(--numen-weight-semibold);
 }
 
+.builds__policy {
+  color: var(--muted);
+  text-underline-offset: 0.2rem;
+}
+
+.builds__policy:hover {
+  color: var(--ink);
+}
+
 .channels {
   display: inline-flex;
   align-items: center;
