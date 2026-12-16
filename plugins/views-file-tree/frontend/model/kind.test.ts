@@ -105,14 +105,25 @@ describe('a path selected in a files tab', () => {
     expect(recorded.synced).toStrictEqual([['files:one', 'notes/a.md', 'a']])
   })
 
-  it('moves nothing for a folder, a file that is not a note, or an emptied selection', async () => {
+  it('moves the tabs linked to it to a file that is not a note', async () => {
+    const { tree, selectedPaths, entries } = createTreeOf()
+    entries.set('Cover.png', { ...note('Cover.png'), name: 'Cover.png', isNote: false })
+    const { kind, recorded } = createKindOver(tree)
+    openTab(kind, '', 'files:one')
+
+    selectedPaths.value = ['Cover.png']
+    await nextTick()
+
+    expect(recorded.synced).toStrictEqual([['files:one', 'Cover.png', 'Cover']])
+  })
+
+  it('moves nothing for a folder or an emptied selection', async () => {
     const { tree, selectedPaths, entries } = createTreeOf()
     entries.set('notes', { ...note('notes'), isFolder: true })
-    entries.set('Cover.png', { ...note('Cover.png'), isNote: false })
     const { kind, recorded } = createKindOver(tree)
     openTab(kind)
 
-    for (const paths of [['notes'], ['Cover.png'], []]) {
+    for (const paths of [['notes'], []]) {
       selectedPaths.value = paths
       await nextTick()
     }
