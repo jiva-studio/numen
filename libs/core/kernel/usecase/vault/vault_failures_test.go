@@ -137,6 +137,28 @@ func TestAnEraseWhoseConfirmationFailsTouchesNothing(t *testing.T) {
 	}
 }
 
+type answeredConfirmation bool
+
+func (c answeredConfirmation) ConfirmErase(domain.Vault) (bool, error) { return bool(c), nil }
+
+func TestADeclinedEraseReturnsTheVaultAndTouchesNothing(t *testing.T) {
+	t.Parallel()
+	_, second, registry := twoVaults(t)
+	erasing := newErase(registry)
+
+	res, err := vaults.NewEraseByName(registry, erasing.erase).ExecuteByName(t.Context(), second.Name, answeredConfirmation(false))
+
+	if err == nil {
+		t.Error("a declined erase reported no error")
+	}
+	if res.Vault.ID != second.ID || res.IsTrashed {
+		t.Errorf("the result is %+v, want the vault %s untouched", res, second.ID)
+	}
+	if len(erasing.trash.moved) != 0 {
+		t.Errorf("the trash took %v", erasing.trash.moved)
+	}
+}
+
 func TestAListThatCannotBeReadIsNoListOfVaults(t *testing.T) {
 	t.Parallel()
 	registry := registryAt(t)

@@ -232,6 +232,10 @@ func TestADiskOrTheHomeFolderIsRefusedBeforeTheFilesystemIsAsked(t *testing.T) {
 	cases := map[string]func(s *brokenRemoteScene) string{
 		"a whole disk":    func(s *brokenRemoteScene) string { return filepath.VolumeName(s.parent) + string(os.PathSeparator) },
 		"the home folder": func(s *brokenRemoteScene) string { return filepath.Join(s.parent, "home") },
+		"a home folder that cannot be read": func(s *brokenRemoteScene) string {
+			s.user.home = errRefused
+			return filepath.Join(s.parent, "Notes")
+		},
 	}
 
 	for name, place := range cases {
@@ -243,6 +247,26 @@ func TestADiskOrTheHomeFolderIsRefusedBeforeTheFilesystemIsAsked(t *testing.T) {
 		if len(*s.folders.asked) != 0 {
 			t.Errorf("%s: the filesystem was asked %v", name, *s.folders.asked)
 		}
+	}
+}
+
+func TestARemoteVaultInsideAVaultIsRefusedBeforeItsFolderIsMade(t *testing.T) {
+	s := newBrokenRemoteScene(t)
+	parent, err := filepath.EvalSymlinks(s.parent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	existing := filepath.Join(parent, "Existing")
+	if err := s.open(t, existing); err != nil {
+		t.Fatal(err)
+	}
+	s.folders.fails["create"] = errRefused
+
+	err = s.open(t, filepath.Join(existing, "Notes"))
+
+	var overlap *domain.OverlapError
+	if !errors.As(err, &overlap) || !overlap.IsInside || overlap.Vault.Path != existing {
+		t.Errorf("the error is %v, want the vault at %s around the path", err, existing)
 	}
 }
 

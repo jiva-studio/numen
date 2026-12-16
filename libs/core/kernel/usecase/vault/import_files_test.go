@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
@@ -154,6 +155,21 @@ func (f unclosableFiles) Open(ctx context.Context, handle string) (io.ReadCloser
 		return nil, err
 	}
 	return unclosable{Reader: file}, nil
+}
+
+func TestADropWithAFileThatFailsShowsTheFailureOnItsTask(t *testing.T) {
+	isolateHome(t)
+	v := vaulttest.NewVault(t, nil)
+	scene := newDropScene(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, unclosableFiles{aFolderOfTwo()})
+
+	scene.importFiles.Execute(t.Context(), v, "", []string{"content://held/3"})
+
+	if len(scene.tasks.added) != 2 || !strings.Contains(scene.tasks.added[1].Error, "Kelvin.md") {
+		t.Errorf("the tasks added are %+v, want the task again naming Kelvin.md", scene.tasks.added)
+	}
+	if len(scene.tasks.removed) != 0 {
+		t.Errorf("the drop with a failure removed its task %v", scene.tasks.removed)
+	}
 }
 
 func TestAFileThatCannotBeClosedIsReportedAsAFailure(t *testing.T) {
