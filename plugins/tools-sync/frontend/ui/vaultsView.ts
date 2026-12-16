@@ -1,10 +1,12 @@
-import { defineComponent, h, ref } from 'vue'
-import type { PluginUi } from '@numen/plugin-sdk'
+import { defineComponent, h, onUnmounted, ref } from 'vue'
+import { formatErrorMessage, type HostServices } from '@numen/plugin-sdk'
 import { GetVaultDialog, VaultsView, type StatusStore } from '../vaults'
 import './settings.css'
 
+const CREATE_VAULT = 'app:vault.create'
+
 export function createVaultsView(
-  host: { readonly ui: PluginUi },
+  host: Pick<HostServices, 'ui' | 'vault'>,
   store?: Pick<StatusStore, 'change' | 'refresh'> | undefined,
 ) {
   const knownRowCount = ref(1)
@@ -14,9 +16,26 @@ export function createVaultsView(
       props: { remoteId, store, onClose: () => dialog?.close() },
     })
   }
+  const commands = host.ui.commands
+  const createVault =
+    commands === undefined
+      ? undefined
+      : (): void => {
+          commands
+            .run(CREATE_VAULT)
+            .catch((error: unknown) => host.ui.notices.show(formatErrorMessage(error), 'error'))
+        }
   return defineComponent({
     name: 'VaultsView',
     inheritAttrs: false,
-    setup: () => () => h(VaultsView, { getVault, knownRowCount, store }),
+    setup: () => {
+      const vaults = host.vault.vaults
+      const hasVault = ref(vaults === undefined || vaults.getState().vaults.length > 0)
+      const watching = vaults?.watch((state) => {
+        hasVault.value = state.vaults.length > 0
+      })
+      onUnmounted(() => watching?.dispose())
+      return () => h(VaultsView, { getVault, knownRowCount, store, hasVault, createVault })
+    },
   })
 }
