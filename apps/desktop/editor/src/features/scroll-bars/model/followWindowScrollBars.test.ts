@@ -12,7 +12,7 @@ import { followWindowScrollBars } from './followWindowScrollBars'
 
 const OPTIONS = [
   { value: 'auto', title: 'Auto', detail: '' },
-  { value: 'numen', title: 'Thin', detail: '' },
+  { value: 'thin', title: 'Thin', detail: '' },
   { value: 'system', title: 'System', detail: '' },
 ]
 
@@ -58,7 +58,7 @@ describe('the scroll bars of the window', () => {
   it('are thin on Linux where the setting is left at Auto', async () => {
     await openWindow({}, 'linux')
 
-    expect(readMark()).toBe('numen')
+    expect(readMark()).toBe('thin')
   })
 
   it('are the system ones on macOS where the setting is left at Auto', async () => {
@@ -68,9 +68,9 @@ describe('the scroll bars of the window', () => {
   })
 
   it('are the ones the file names, whatever the platform', async () => {
-    await openWindow({ app: { appearance: { scrollBars: 'numen' } } }, 'windows')
+    await openWindow({ app: { appearance: { scrollBars: 'thin' } } }, 'windows')
 
-    expect(readMark()).toBe('numen')
+    expect(readMark()).toBe('thin')
   })
 
   it('follow a choice written in the settings at once', async () => {

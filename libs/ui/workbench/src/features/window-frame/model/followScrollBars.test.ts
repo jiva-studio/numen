@@ -21,7 +21,7 @@ describe('followScrollBars', () => {
       () => 'linux',
     )
 
-    expect(readMark()).toBe('numen')
+    expect(readMark()).toBe('thin')
   })
 
   it('marks the root again when the setting changes', async () => {
@@ -48,11 +48,11 @@ describe('followScrollBars', () => {
     platform.value = 'linux'
     await nextTick()
 
-    expect(readMark()).toBe('numen')
+    expect(readMark()).toBe('thin')
   })
 
   it('leaves the root as it is after the stop', async () => {
-    const setting = ref('numen')
+    const setting = ref('thin')
     stop = followScrollBars(
       () => setting.value,
       () => 'linux',
@@ -62,6 +62,6 @@ describe('followScrollBars', () => {
     setting.value = 'system'
     await nextTick()
 
-    expect(readMark()).toBe('numen')
+    expect(readMark()).toBe('thin')
   })
 })

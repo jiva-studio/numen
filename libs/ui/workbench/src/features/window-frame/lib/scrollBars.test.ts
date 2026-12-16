@@ -4,7 +4,7 @@ import { resolveScrollBars } from './scrollBars'
 
 describe('resolveScrollBars', () => {
   it.each([
-    ['linux', 'numen'],
+    ['linux', 'thin'],
     ['darwin', 'system'],
     ['windows', 'system'],
   ] as const)('takes for auto on %s the scroll bars of %s', (platform, scrollBars) => {
@@ -12,12 +12,12 @@ describe('resolveScrollBars', () => {
   })
 
   it.each(['linux', 'darwin', 'windows'] as const)('keeps a value chosen on %s', (platform) => {
-    expect(resolveScrollBars('numen', platform)).toBe('numen')
+    expect(resolveScrollBars('thin', platform)).toBe('thin')
     expect(resolveScrollBars('system', platform)).toBe('system')
   })
 
   it('reads a value it does not know as auto', () => {
-    expect(resolveScrollBars('wide', 'linux')).toBe('numen')
+    expect(resolveScrollBars('wide', 'linux')).toBe('thin')
     expect(resolveScrollBars(undefined, 'darwin')).toBe('system')
   })
 })

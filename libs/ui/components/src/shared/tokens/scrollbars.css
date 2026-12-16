@@ -10,35 +10,35 @@
  * matches in the shadow tree, where `:root` matches nothing.
  */
 @media (any-pointer: fine) {
-  :root[data-scroll-bars='numen'] ::-webkit-scrollbar,
-  :host([data-scroll-bars='numen']) ::-webkit-scrollbar {
+  :root[data-scroll-bars='thin'] ::-webkit-scrollbar,
+  :host([data-scroll-bars='thin']) ::-webkit-scrollbar {
     width: var(--numen-scrollbar-size);
     height: var(--numen-scrollbar-size);
   }
 
-  :root[data-scroll-bars='numen'] ::-webkit-scrollbar-track,
-  :root[data-scroll-bars='numen'] ::-webkit-scrollbar-corner,
-  :host([data-scroll-bars='numen']) ::-webkit-scrollbar-track,
-  :host([data-scroll-bars='numen']) ::-webkit-scrollbar-corner {
+  :root[data-scroll-bars='thin'] ::-webkit-scrollbar-track,
+  :root[data-scroll-bars='thin'] ::-webkit-scrollbar-corner,
+  :host([data-scroll-bars='thin']) ::-webkit-scrollbar-track,
+  :host([data-scroll-bars='thin']) ::-webkit-scrollbar-corner {
     background: transparent;
   }
 
-  :root[data-scroll-bars='numen'] ::-webkit-scrollbar-thumb,
-  :host([data-scroll-bars='numen']) ::-webkit-scrollbar-thumb {
+  :root[data-scroll-bars='thin'] ::-webkit-scrollbar-thumb,
+  :host([data-scroll-bars='thin']) ::-webkit-scrollbar-thumb {
     border: calc(var(--numen-scrollbar-size) / 5) solid transparent;
     border-radius: var(--numen-radius-pill);
     background: transparent padding-box;
   }
 
-  :root[data-scroll-bars='numen'] :hover::-webkit-scrollbar-thumb,
-  :host([data-scroll-bars='numen']) :hover::-webkit-scrollbar-thumb {
+  :root[data-scroll-bars='thin'] :hover::-webkit-scrollbar-thumb,
+  :host([data-scroll-bars='thin']) :hover::-webkit-scrollbar-thumb {
     background-color: var(--numen-scrollbar-thumb);
   }
 
-  :root[data-scroll-bars='numen'] ::-webkit-scrollbar-thumb:hover,
-  :root[data-scroll-bars='numen'] ::-webkit-scrollbar-thumb:active,
-  :host([data-scroll-bars='numen']) ::-webkit-scrollbar-thumb:hover,
-  :host([data-scroll-bars='numen']) ::-webkit-scrollbar-thumb:active {
+  :root[data-scroll-bars='thin'] ::-webkit-scrollbar-thumb:hover,
+  :root[data-scroll-bars='thin'] ::-webkit-scrollbar-thumb:active,
+  :host([data-scroll-bars='thin']) ::-webkit-scrollbar-thumb:hover,
+  :host([data-scroll-bars='thin']) ::-webkit-scrollbar-thumb:active {
     background-color: var(--numen-scrollbar-thumb-hover);
   }
 }

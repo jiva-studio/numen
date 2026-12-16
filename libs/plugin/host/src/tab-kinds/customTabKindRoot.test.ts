@@ -49,17 +49,17 @@ const markRoot = async (value: string | null) => {
 
 describe('the shadow host of a plugin pane', () => {
   it('carries the scroll bars the root names when the pane opens', async () => {
-    await markRoot('numen')
+    await markRoot('thin')
 
-    expect((await openPane()).getAttribute(MARK)).toBe('numen')
+    expect((await openPane()).getAttribute(MARK)).toBe('thin')
   })
 
   it('follows the root when the scroll bars change after the pane opened', async () => {
     const host = await openPane()
     expect(host.hasAttribute(MARK)).toBe(false)
 
-    await markRoot('numen')
-    expect(host.getAttribute(MARK)).toBe('numen')
+    await markRoot('thin')
+    expect(host.getAttribute(MARK)).toBe('thin')
 
     await markRoot('system')
     expect(host.getAttribute(MARK)).toBe('system')
@@ -73,7 +73,7 @@ describe('the shadow host of a plugin pane', () => {
     wrapper?.unmount()
     wrapper = undefined
 
-    await markRoot('numen')
+    await markRoot('thin')
 
     expect(host.hasAttribute(MARK)).toBe(false)
   })

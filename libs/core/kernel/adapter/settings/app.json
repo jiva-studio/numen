@@ -62,7 +62,7 @@
       "default": "auto",
       "options": [
         { "value": "auto", "title": "Auto" },
-        { "value": "numen", "title": "Thin" },
+        { "value": "thin", "title": "Thin" },
         { "value": "system", "title": "System" }
       ],
       "palette": true,

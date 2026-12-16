@@ -51,7 +51,7 @@ afterEach(() => {
 
 describe('the scroll bars of a plugin pane', () => {
   it('are thin where the window draws its own', async () => {
-    await markRoot('numen')
+    await markRoot('thin')
 
     expect(measureScrollBar(await openTab('logs', 'Logs'))).toBe(THIN)
   })
@@ -66,7 +66,7 @@ describe('the scroll bars of a plugin pane', () => {
     await markRoot('system')
     const pane = await openTab('logs', 'Logs')
 
-    await markRoot('numen')
+    await markRoot('thin')
 
     expect(measureScrollBar(pane)).toBe(THIN)
   })

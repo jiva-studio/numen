@@ -59,7 +59,7 @@ describe('the scroll bars of the window', () => {
     mountScrollBars(() => inForce('auto'), opening, 'linux')
     await flushPromises()
 
-    expect(readMark()).toBe('numen')
+    expect(readMark()).toBe('thin')
   })
 
   it('are the ones the setting names, whatever the platform', async () => {
@@ -80,17 +80,17 @@ describe('the scroll bars of the window', () => {
           change = resolve
           signal.addEventListener('abort', () => resolve())
         })
-        yield { changed: [{ keyPath: ['app', 'appearance', 'scrollBars'], value: '"numen"' }] }
+        yield { changed: [{ keyPath: ['app', 'appearance', 'scrollBars'], value: '"thin"' }] }
       },
       'darwin',
     )
     await flushPromises()
     expect(readMark()).toBe('system')
-    stored = 'numen'
+    stored = 'thin'
 
     change()
     await flushPromises()
 
-    expect(readMark()).toBe('numen')
+    expect(readMark()).toBe('thin')
   })
 })

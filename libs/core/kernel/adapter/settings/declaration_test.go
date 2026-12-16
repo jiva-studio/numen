@@ -94,7 +94,7 @@ func TestTheScalesAreRangesWithTheirBoundsAndDefaults(t *testing.T) {
 func TestTheModeAndTheProfileAreEnumsOfTheWordsTheFileUses(t *testing.T) {
 	for key, want := range map[string][]string{
 		"appearance.mode":       {"system", "light", "dark"},
-		"appearance.scrollBars": {"auto", "numen", "system"},
+		"appearance.scrollBars": {"auto", "thin", "system"},
 		"compute.device":        {"auto", "cpu", "coreml", "cuda", "directml", "rocm"},
 		"performance.profile":   {"eco", "low", "balanced", "high", "maximum"},
 	} {
