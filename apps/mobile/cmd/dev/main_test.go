@@ -39,7 +39,9 @@ func TestMain(m *testing.M) {
 
 const devPage = "http://localhost:5173"
 
-var homeVariables = []string{"HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"}
+func getHomeVariables() []string {
+	return []string{"HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"}
+}
 
 // lockedBuffer is the error stream of the command, which the core and its plugins write from their own goroutines.
 type lockedBuffer struct {
@@ -75,7 +77,7 @@ type devCore struct {
 
 func keepEnvironment(t *testing.T) {
 	t.Helper()
-	for _, named := range append(homeVariables, "NUMEN_DEV_DIR", "NUMEN_DEV_SETTINGS") {
+	for _, named := range append(getHomeVariables(), "NUMEN_DEV_DIR", "NUMEN_DEV_SETTINGS") {
 		t.Setenv(named, os.Getenv(named))
 	}
 	for _, named := range []string{"NUMEN_DEV_DIR", "NUMEN_DEV_SETTINGS"} {
@@ -194,7 +196,14 @@ func (c *devCore) stop(t *testing.T) int {
 	}
 }
 
-func (c *devCore) send(t *testing.T, method, path, origin string, body []byte, hasToken bool) *http.Response {
+// answer is a response of the core, read whole.
+type answer struct {
+	status int
+	header http.Header
+	body   []byte
+}
+
+func (c *devCore) send(t *testing.T, method, path, origin string, body []byte, hasToken bool) answer {
 	t.Helper()
 	url := fmt.Sprintf("http://127.0.0.1:%d%s", c.Port, path)
 	req, err := http.NewRequestWithContext(t.Context(), method, url, bytes.NewReader(body))
@@ -216,12 +225,16 @@ func (c *devCore) send(t *testing.T, method, path, origin string, body []byte, h
 	if err != nil {
 		t.Fatalf("%s %s: %v", method, path, err)
 	}
-	t.Cleanup(func() {
+	defer func() {
 		if err := res.Body.Close(); err != nil {
 			t.Error(err)
 		}
-	})
-	return res
+	}()
+	read, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return answer{status: res.StatusCode, header: res.Header, body: read}
 }
 
 func (c *devCore) ask(t *testing.T, path string, body any) map[string]any {
@@ -231,16 +244,12 @@ func (c *devCore) ask(t *testing.T, path string, body any) map[string]any {
 		t.Fatal(err)
 	}
 	res := c.send(t, http.MethodPost, path, devPage, text, true)
-	answer, err := io.ReadAll(res.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.StatusCode != http.StatusOK {
-		t.Fatalf("%s answered %d: %s", path, res.StatusCode, answer)
+	if res.status != http.StatusOK {
+		t.Fatalf("%s answered %d: %s", path, res.status, res.body)
 	}
 	var target map[string]any
-	if err := json.Unmarshal(answer, &target); err != nil {
-		t.Fatalf("%s answered %q: %v", path, answer, err)
+	if err := json.Unmarshal(res.body, &target); err != nil {
+		t.Fatalf("%s answered %q: %v", path, res.body, err)
 	}
 	return target
 }
@@ -283,7 +292,7 @@ func TestDevCoreAllowsOnlyTheDevPageOrigin(t *testing.T) {
 	for _, origin := range []string{devPage, "http://localhost", "https://a-page-somebody-opened.example"} {
 		for _, method := range []string{http.MethodOptions, http.MethodPost} {
 			res := core.send(t, method, numenv1connect.NoteServiceCreateNoteProcedure, origin, []byte(`{"title":"Anemone"}`), true)
-			got := res.Header.Get("Access-Control-Allow-Origin")
+			got := res.header.Get("Access-Control-Allow-Origin")
 			if origin == devPage && got != devPage {
 				t.Errorf("a %s from the dev page is allowed %q, want %q", method, got, devPage)
 			}
@@ -307,15 +316,14 @@ func TestDevCoreAnswersOnlyARequestWithTheToken(t *testing.T) {
 			core.Port, core.Token, core.Dir, core.SyncService, dir, syncapi.Service)
 	}
 	refused := core.send(t, http.MethodPost, numenv1connect.NoteServiceCreateNoteProcedure, otherPage, []byte(`{"title":"Anemone"}`), false)
-	if refused.StatusCode != http.StatusUnauthorized {
-		t.Errorf("CreateNote without the token answered %d, want %d", refused.StatusCode, http.StatusUnauthorized)
+	if refused.status != http.StatusUnauthorized {
+		t.Errorf("CreateNote without the token answered %d, want %d", refused.status, http.StatusUnauthorized)
 	}
 	answered := core.send(t, http.MethodPost, numenv1connect.NoteServiceCreateNoteProcedure, otherPage, []byte(`{"title":"Anemone"}`), true)
-	if answered.StatusCode != http.StatusOK {
-		body, err := io.ReadAll(answered.Body)
-		t.Errorf("CreateNote with the token answered %d: %s %v", answered.StatusCode, body, err)
+	if answered.status != http.StatusOK {
+		t.Errorf("CreateNote with the token answered %d: %s", answered.status, answered.body)
 	}
-	if got := answered.Header.Get("Access-Control-Allow-Origin"); got != otherPage {
+	if got := answered.header.Get("Access-Control-Allow-Origin"); got != otherPage {
 		t.Errorf("the page set by -origin is allowed %q, want %q", got, otherPage)
 	}
 }
@@ -377,7 +385,7 @@ func TestDevCoreWithoutSettingsFileExitsWithAnExample(t *testing.T) {
 func TestDevCoreFolderDefaultsToTheUserCacheFolder(t *testing.T) {
 	keepEnvironment(t)
 	home := t.TempDir()
-	for _, named := range homeVariables {
+	for _, named := range getHomeVariables() {
 		t.Setenv(named, home)
 	}
 	cache, err := os.UserCacheDir()
@@ -425,7 +433,7 @@ func TestDevCoreReadsFolderAndSettingsFromFlagsBeforeTheEnvironment(t *testing.T
 func TestDevCoreKeepsEveryFileUnderItsFolder(t *testing.T) {
 	keepEnvironment(t)
 	elsewhere := t.TempDir()
-	for _, named := range homeVariables {
+	for _, named := range getHomeVariables() {
 		t.Setenv(named, elsewhere)
 	}
 	dir := t.TempDir()
@@ -434,7 +442,7 @@ func TestDevCoreKeepsEveryFileUnderItsFolder(t *testing.T) {
 	core := startDev(t, "-dir", dir, "-settings", settings)
 	createIdentity(t, core)
 
-	for _, named := range homeVariables {
+	for _, named := range getHomeVariables() {
 		if got := os.Getenv(named); got != dir {
 			t.Errorf("%s = %q, want %q", named, got, dir)
 		}
