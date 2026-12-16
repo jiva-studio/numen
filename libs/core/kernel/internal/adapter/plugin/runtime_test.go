@@ -82,7 +82,7 @@ func TestThePluginEnvironmentCarriesTheRuntime(t *testing.T) {
 }
 
 func TestALaunchedPluginIsReportedTheRuntimeItDeclares(t *testing.T) {
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
 	t.Cleanup(func() {
 		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), 0); err != nil {
 			t.Error(err)
@@ -109,7 +109,7 @@ func TestALaunchedPluginIsReportedTheRuntimeItDeclares(t *testing.T) {
 }
 
 func TestADeclaredDependencyInjectsItsEnvironment(t *testing.T) {
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
 	t.Cleanup(func() {
 		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), 0); err != nil {
 			t.Error(err)
@@ -131,7 +131,7 @@ func TestADeclaredDependencyInjectsItsEnvironment(t *testing.T) {
 }
 
 func TestAPluginThatDeclaresNoRuntimeProvisionsNothing(t *testing.T) {
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
 	t.Cleanup(func() {
 		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), 0); err != nil {
 			t.Error(err)
@@ -155,7 +155,7 @@ func TestAPluginThatDeclaresNoRuntimeProvisionsNothing(t *testing.T) {
 }
 
 func TestAPluginIsLaunchedWhenItsRuntimeCannotBeDownloaded(t *testing.T) {
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
 	t.Cleanup(func() {
 		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), 0); err != nil {
 			t.Error(err)
@@ -179,7 +179,7 @@ func TestAPluginIsLaunchedWhenItsRuntimeCannotBeDownloaded(t *testing.T) {
 }
 
 func TestALaunchedPluginIsGivenThePlannedPathOfAMissingDependency(t *testing.T) {
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
 	t.Cleanup(func() {
 		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), 0); err != nil {
 			t.Error(err)
@@ -207,7 +207,7 @@ func TestALaunchedPluginIsGivenThePlannedPathOfAMissingDependency(t *testing.T) 
 }
 
 func TestAPluginIsNotLaunchedWhenNothingProvisionsItsRuntime(t *testing.T) {
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
 	t.Cleanup(func() {
 		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), 0); err != nil {
 			t.Error(err)
@@ -221,7 +221,7 @@ func TestAPluginIsNotLaunchedWhenNothingProvisionsItsRuntime(t *testing.T) {
 }
 
 func TestAPluginIsNotLaunchedWithARuntimeTheHostDoesNotKnow(t *testing.T) {
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
 	t.Cleanup(func() {
 		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), 0); err != nil {
 			t.Error(err)

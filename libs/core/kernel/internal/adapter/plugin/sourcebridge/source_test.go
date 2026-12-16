@@ -134,7 +134,7 @@ func (s *mockSourceServer) SearchChunks(
 }
 
 func TestOpenSourceBridgeNoPlugin(t *testing.T) {
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", t.TempDir())
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", t.TempDir())
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func startSource(t *testing.T, mockServer *mockSourceServer) *pluginhost.Host {
 	if err := os.WriteFile(filepath.Join(pDir, "manifest.json"), []byte(manifestText), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", tmp)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}

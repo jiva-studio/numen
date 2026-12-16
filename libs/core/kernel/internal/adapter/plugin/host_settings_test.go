@@ -34,7 +34,7 @@ func TestHostSettingsOverlayAndPersistence(t *testing.T) {
 		t.Fatalf("write manifest failed: %v", err)
 	}
 
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", tmp)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatalf("discover failed: %v", err)
 	}
@@ -123,7 +123,7 @@ func TestPluginEnablementAndStatus(t *testing.T) {
 		t.Fatalf("write manifest failed: %v", err)
 	}
 
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", tmp)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatalf("discover failed: %v", err)
 	}
@@ -218,7 +218,7 @@ func TestAPluginOffByDefaultRunsOnceEnabled(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(pDir, "manifest.json"), []byte(manifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", tmp)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}

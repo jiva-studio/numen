@@ -341,7 +341,7 @@ func TestEnsureActiveRetiresARunningProcessWhoseEndpointIsMissing(t *testing.T) 
 }
 
 func TestProcessExitDropsEndpoint(t *testing.T) {
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
 	putEndpoint(host.Management, "p", transport.Endpoint{Host: "127.0.0.1", Port: 4321, Token: "old"})
 
 	plugin.GetSupervisors(host.Management.Registry).Drop("p")
@@ -403,7 +403,7 @@ func TestEnsureActive_PreservesPluginInUseDuringConcurrentEviction(t *testing.T)
 }
 
 func TestCloseStdin_PreservesNewerProcessStdin(t *testing.T) {
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
 	oldPipe, newPipe := &testCloser{}, &testCloser{}
 	host.Supervision.Processes.HoldStdin("p", 1, oldPipe)
 	host.Supervision.Processes.HoldStdin("p", 2, newPipe)

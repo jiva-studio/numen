@@ -867,7 +867,7 @@ func TestAListenerConnectionDownloadsNothing(t *testing.T) {
 	if err := os.WriteFile(manifestPath, []byte(declared), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", root)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", root)
 	teardownAfter(t, host.Management)
 	host.Supervision.Dependencies.Replace(provision.NewObservedRegistry(nil, source))
 	var started atomic.Int32

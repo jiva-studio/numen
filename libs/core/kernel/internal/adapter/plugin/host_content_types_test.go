@@ -17,8 +17,8 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 )
 
-func newReaderHost(manifests ...catalogmanifest.Manifest) *pluginhost.Host {
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor")
+func newReaderHost(t *testing.T, manifests ...catalogmanifest.Manifest) *pluginhost.Host {
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
 	host.Management.ContentTypes.SetContentTypeTable(contenttype.Open())
 	for _, manifest := range manifests {
 		manifest.Frontend = &catalogmanifest.Frontend{}
@@ -42,7 +42,7 @@ func getReaders(management *container.PluginManagement) map[string][]plugindomai
 }
 
 func TestGetReaders_AssignsDefaultTypeToLowerPluginID(t *testing.T) {
-	host := newReaderHost(
+	host := newReaderHost(t,
 		newReader("org.example.b", "pdf", domain.RankDefault, "application/pdf"),
 		newReader("org.example.a", "pdf", domain.RankDefault, "application/pdf"),
 	)
@@ -63,7 +63,7 @@ func TestGetReaders_AssignsDefaultTypeToLowerPluginID(t *testing.T) {
 }
 
 func TestPluginInfosAssignAnExtensionToTheNarrowerType(t *testing.T) {
-	host := newReaderHost(
+	host := newReaderHost(t,
 		newReader("org.example.a", "any-audio", domain.RankDefault, "audio/*"),
 		newReader("org.example.z", "mp3", domain.RankDefault, "audio/mpeg"),
 		newReader("org.example.y", "raw", domain.RankAlternate, "audio/flac"),

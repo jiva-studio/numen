@@ -13,12 +13,7 @@ import (
 // Open returns a plugin host for the target that has discovered the plugins in dirs.
 func Open(tb testing.TB, target string, dirs ...string) *Host {
 	tb.Helper()
-	host := New(container.GetClock(container.NewResources()), target, dirs...)
-	err := container.InitializePluginRoles("", container.NewResources(), host.Management, host.Supervision, func(error) {})
-	if err != nil {
-		tb.Logf("discover plugins: %v", err)
-	}
-	return host
+	return New(tb, container.GetClock(container.NewResources()), target, dirs...)
 }
 
 // Roles presents the roles of a host as one value, for a test that gives a bridge the whole host.
@@ -50,7 +45,15 @@ type Host struct {
 	Supervision *container.PluginSupervision
 }
 
-func New(clock container.PluginClock, target string, dirs ...string) *Host {
-	management, supervision := container.NewPluginRoles(clock, target, dirs...)
+// New returns a plugin host for the target, opened on clock the way an application opens it, that has discovered the
+// plugins in dirs.
+func New(tb testing.TB, clock container.PluginClock, target string, dirs ...string) *Host {
+	tb.Helper()
+	management, supervision, err := container.OpenPluginRoles(container.NewResources(), container.PluginHostRequest{
+		Target: target, Dirs: dirs, Report: func(error) {}, Clock: clock,
+	})
+	if err != nil {
+		tb.Logf("discover plugins: %v", err)
+	}
 	return &Host{Management: management, Supervision: supervision}
 }

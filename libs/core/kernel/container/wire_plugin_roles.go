@@ -54,8 +54,8 @@ type PluginClock interface {
 	machineport.Timer
 }
 
-// NewPluginRoles shares one supervisor set and activation mode across discovery, execution and teardown.
-func NewPluginRoles(clock PluginClock, target string, dirs ...string) (*PluginManagement, *PluginSupervision) {
+// newPluginRoles shares one supervisor set and activation mode across discovery, execution and teardown.
+func newPluginRoles(clock PluginClock, target string, dirs ...string) (*PluginManagement, *PluginSupervision) {
 	errs := plugin.NewErrorSink()
 	mode := plugin.NewMode()
 	values := plugin.NewSettingValues()
