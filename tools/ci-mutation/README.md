@@ -14,7 +14,7 @@ Targets are found in the tracked tree, and a new module or package is included t
 A target is named by its path under `./` with dashes (`libs-core-kernel`, `apps-desktop-editor`, `plugins-views-plex-graph`), with `-go` or `-ts` appended where one folder holds both (`plugins-todos-go`, `plugins-todos-ts`). A renamed target starts with no cache and opens a new issue; the issue of the old name is no longer updated and is closed by hand. It takes one shard per 2000 lines of Go or 3000 lines of TypeScript, up to 48. Packages and files are placed largest-first into the lightest shard by line count, breaking ties by path.
 
 ```bash
-node tools/mutation/shards.mjs          # every target and its shards
+node tools/ci-mutation/shards.mjs          # every target and its shards
 ```
 
 Neither tool writes to the checked-out source.
@@ -52,7 +52,7 @@ Test support is not mutated: files under `testing/`, `testsupport/` and `fixture
 ## Checking one file
 
 ```bash
-node tools/mutation/mutate.mjs --file apps/desktop/flashcards/src/app/usePanels.ts
+node tools/ci-mutation/mutate.mjs --file apps/desktop/flashcards/src/app/usePanels.ts
 ```
 
 mutates one source file with the target that contains it, uses no cache, and prints each mutant that its tests do not detect. It is the check after writing tests against the survivors an issue lists.
@@ -60,8 +60,8 @@ mutates one source file with the target that contains it, uses no cache, and pri
 ## Running a shard by hand
 
 ```bash
-node tools/mutation/mutate.mjs libs-core-kernel --shard 3/12   # writes ./.mutation/reports/libs-core-kernel-3-of-12.json
-node tools/mutation/issue.mjs libs-core-kernel --dry-run       # prints the issue body from the reports present
+node tools/ci-mutation/mutate.mjs libs-core-kernel --shard 3/12   # writes ./.mutation/reports/libs-core-kernel-3-of-12.json
+node tools/ci-mutation/issue.mjs libs-core-kernel --dry-run       # prints the issue body from the reports present
 ```
 
 `NUMEN_MUTATION_WORKERS` sets the parallelism; it defaults to every core. A TypeScript target needs `@numen/ui` built first.
