@@ -79,7 +79,6 @@ replace github.com/jiva-studio/numen/libs/plugin/sdk-go/host => ../../libs/plugi
 
 replace github.com/jiva-studio/numen/plugins/tools-sync => ../../plugins/tools-sync
 
-
 replace github.com/jiva-studio/numen/libs/shared/identity => ../../libs/shared/identity
 
 replace github.com/jiva-studio/numen/libs/shared/rerank => ../../libs/shared/rerank
