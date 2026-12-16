@@ -5,7 +5,7 @@
   "protocol": 1,
   "description": "Workspace context and diffs of proposed note edits for AI assistants",
   "capabilities": ["tools"],
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "contributes": { "category": "agents", "icon": "app-window" },
   "permissions": ["vault:read", "window:focus"],
   "backend": { "entrypoint": "bin/agents-tools-window" }

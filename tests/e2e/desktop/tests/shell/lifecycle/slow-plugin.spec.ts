@@ -12,7 +12,7 @@ const stuckPlugin: InstalledPlugin = {
       version: '2026.10.1',
       protocol: 1,
       description: 'A plugin that never answers',
-      targets: ['desktop.editor'],
+      targets: ['desktop.notes'],
       permissions: [],
       backend: { entrypoint: 'bin/stuck' },
       services: ['md.numen.test.stuck'],

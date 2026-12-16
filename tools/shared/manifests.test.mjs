@@ -20,7 +20,7 @@ const valid = {
   id: 'sample.plugin',
   name: 'Sample',
   version: '1.0.0',
-  targets: ['desktop.editor'],
+  targets: ['desktop.notes'],
   contributes: {
     feature: 'Samples',
     category: 'tools',
@@ -115,7 +115,7 @@ test('a value of the wrong type is refused and the error names the source', () =
   assert.throws(
     () =>
       parseManifest(
-        JSON.stringify({ ...valid, targets: 'desktop.editor' }),
+        JSON.stringify({ ...valid, targets: 'desktop.notes' }),
         'plugins/a/manifest.json',
       ),
     (error) => {

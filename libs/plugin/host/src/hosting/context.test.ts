@@ -474,7 +474,7 @@ describe('host service bridges', () => {
       }[]
     } = {}
     const uiNoCommands = createUiServiceBridge(
-      fillHostDeps({ window: { target: 'desktop.editor' } }),
+      fillHostDeps({ window: { target: 'desktop.notes' } }),
       { slots, manifests, readSlotEntries: () => slotState.entries as never },
     )
     expect(uiNoCommands.window.getNotices('p').show('info')).toBeUndefined()
@@ -496,7 +496,7 @@ describe('host service bridges', () => {
 
     const uiWithCommands = createUiServiceBridge(
       fillHostDeps({
-        window: { target: 'desktop.editor' },
+        window: { target: 'desktop.notes' },
         commands: {
           getCommandDeclarations: () => [
             { pluginId: 'md.other', id: 'noop', title: 'Noop' },

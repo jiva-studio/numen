@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "protocol": 1,
   "description": "Sets how similar a note must be to your search to appear in the results",
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "contributes": { "category": "tools", "icon": "sliders-horizontal" },
   "activationEvents": [{ "event": "onIndexChanged" }],
   "permissions": ["index:read", "search:policy", "vault:read"],

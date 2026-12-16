@@ -13,7 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 )
 
-const themesOnlyHead = `{"id":"org.example.themes","name":"Themes","version":"1.0.0","targets":["desktop.editor"]`
+const themesOnlyHead = `{"id":"org.example.themes","name":"Themes","version":"1.0.0","targets":["desktop.notes"]`
 
 func TestAManifestOfThemesOnlyNeedsNeitherBackendNorFrontend(t *testing.T) {
 	m, err := manifestjson.Read(strings.NewReader(themesOnlyHead + `,"contributes":{"themes":[

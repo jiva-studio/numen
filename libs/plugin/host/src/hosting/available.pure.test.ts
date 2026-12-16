@@ -157,7 +157,7 @@ describe('the host reading the listed commands', () => {
   it('reports one issue once however it is read: palette, shortcut and execute', async () => {
     const reportCommandIssue = vi.fn()
     const host = createTestPluginHost({
-      target: 'desktop.editor',
+      target: 'desktop.notes',
       registerKind: vi.fn(() => vi.fn()),
       registerExtensionReader: vi.fn(() => vi.fn()),
       openTab: vi.fn(async () => 'tab-1'),

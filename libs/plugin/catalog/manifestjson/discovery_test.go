@@ -24,7 +24,7 @@ func TestDiscover(t *testing.T) {
 		"version": "1.0.0",
 		"description": "OCR plugin",
 		"capabilities": ["tools"],
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 				"permissions": [],
 		"backend": {"entrypoint": "bin/engines.ocr"},
 		"settings": []
@@ -61,7 +61,7 @@ func TestDiscover(t *testing.T) {
 		t.Fatalf("got %d plugins, want 2", len(found))
 	}
 
-	editorPlugins := manifest.FilterByTarget(found, "desktop.editor")
+	editorPlugins := manifest.FilterByTarget(found, "desktop.notes")
 	if len(editorPlugins) != 1 || editorPlugins[0].Manifest.ID != "md.numen.engines.ocr" {
 		t.Errorf("unexpected editor plugins: %v", editorPlugins)
 	}
@@ -125,7 +125,7 @@ func TestDiscoverPluginsSameDirectoryRepeated(t *testing.T) {
 		"version": "1.0.0",
 		"description": "Single",
 		"capabilities": ["search.source"],
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 				"permissions": [],
 		"backend": {},
 		"settings": []

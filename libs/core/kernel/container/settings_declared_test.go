@@ -119,7 +119,7 @@ func writeRelayPlugin(t *testing.T, defaultPort int) string {
 		"id": %q,
 		"name": "Relay",
 		"version": "1.0.0",
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"backend": {"entrypoint": "bin/relay"},
 		"contributes": {"listeners": [{"name": "relay", "portSetting": "port"}]},
 		"settings": [
@@ -158,7 +158,7 @@ func TestSettingsWriteOfUsedPluginPortFailsAndKeepsTheFile(t *testing.T) {
 	}
 	_, takenPort := listenOnLoopback(t)
 	cfg, path := writeSettings(t, `{}`)
-	host := newPluginHost(t, "desktop.editor", writeRelayPlugin(t, defaultPort))
+	host := newPluginHost(t, "desktop.notes", writeRelayPlugin(t, defaultPort))
 	t.Cleanup(func() {
 		if err := host.Execution.Watch.TeardownAll(context.WithoutCancel(t.Context()), time.Millisecond); err != nil {
 			t.Errorf("TeardownAll: %v", err)

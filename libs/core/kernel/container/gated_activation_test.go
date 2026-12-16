@@ -53,7 +53,7 @@ func openOCRInstallation(t *testing.T, settings string) (container.TestInstallat
 	if err := os.WriteFile(path, []byte(settings), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := pluginhost.Open(t, "desktop.editor", root)
+	host := pluginhost.Open(t, "desktop.notes", root)
 	recorder := &launchRecorder{}
 	host.Supervision.Processes.SetLauncher(recorder.launch)
 	cfg := container.NewTestInstallation(container.Config{Paths: container.Paths{SettingsPath: path}}, container.AdaptTestPlugins(host.Management, host.Supervision))

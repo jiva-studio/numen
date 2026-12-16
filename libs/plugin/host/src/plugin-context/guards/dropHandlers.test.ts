@@ -103,7 +103,7 @@ describe('a drop handler registration', () => {
 describe('a drop in a host with several plugins', () => {
   const createHost = () =>
     createTestPluginHost({
-      target: 'desktop.editor',
+      target: 'desktop.notes',
       registerKind: () => vi.fn(),
       registerExtensionReader: () => vi.fn(),
       openTab: () => Promise.resolve('tab'),

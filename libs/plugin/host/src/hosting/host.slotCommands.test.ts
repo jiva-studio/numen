@@ -17,7 +17,7 @@ const LEDGER: CommandDeclaration = {
 const create = (finder: SlotCommandFinder = () => undefined) => {
   const createSlotCommandFinder = vi.fn<CreateFinder>(() => finder)
   const host = createTestPluginHost({
-    target: 'desktop.editor',
+    target: 'desktop.notes',
     registerKind: vi.fn(() => vi.fn()),
     registerExtensionReader: vi.fn(() => vi.fn()),
     openTab: vi.fn(async () => 'tab-1'),

@@ -9,7 +9,7 @@ import { createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
 
 function createDeps(extra: Partial<TestHostDeps> = {}): TestHostDeps {
   return {
-    target: 'desktop.editor',
+    target: 'desktop.notes',
     registerKind: vi.fn(() => vi.fn()),
     registerExtensionReader: vi.fn(() => vi.fn()),
     openTab: vi.fn(async () => 'tab-1'),

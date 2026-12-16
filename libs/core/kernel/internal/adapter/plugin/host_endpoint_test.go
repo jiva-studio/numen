@@ -27,7 +27,7 @@ import (
 
 func newHostOfProviders(t *testing.T) *pluginhost.Host {
 	t.Helper()
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes")
 	t.Cleanup(func() {
 		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), time.Second); err != nil {
 			t.Error(err)
@@ -123,7 +123,7 @@ type runningPlugin struct {
 
 func newRunningTestHost(t *testing.T, plugins map[string]runningPlugin) *pluginhost.Host {
 	t.Helper()
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes")
 	t.Cleanup(func() {
 		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), time.Millisecond); err != nil {
 			t.Error(err)
@@ -167,7 +167,7 @@ func TestHost_GetPluginIDByToken(t *testing.T) {
 // The host endpoint serves only once something answers the calls on models, and
 // stops when the host does.
 func TestHost_OpenHostEndpointServesOnceModelCallsSet(t *testing.T) {
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes")
 	lender, _ := lendEndpoint(host, hostendpoint.Address)
 	if got, err := host.Supervision.Services.OpenHostEndpoint(t.Context()); err != nil || got != 0 {
 		t.Fatalf("without model calls: port %d, %v", got, err)
@@ -216,7 +216,7 @@ func TestGetPluginVars_CarriesHostPort(t *testing.T) {
 
 // A plugin process launched while the host endpoint serves receives its port.
 func TestGetLaunchVars_ReportsHostPort(t *testing.T) {
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes")
 	t.Cleanup(func() {
 		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), time.Millisecond); err != nil {
 			t.Error(err)
@@ -240,7 +240,7 @@ func TestGetLaunchVars_ReportsHostPort(t *testing.T) {
 
 // An endpoint that cannot start is reported and does not stop a plugin from launching.
 func TestGetLaunchVars_HostEndpointStartFailureDoesNotStopLaunch(t *testing.T) {
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes")
 	t.Cleanup(func() {
 		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), time.Millisecond); err != nil {
 			t.Error(err)
@@ -268,7 +268,7 @@ func TestGetLaunchVars_HostEndpointStartFailureDoesNotStopLaunch(t *testing.T) {
 // The host endpoint binds the loopback interface and rejects any address that
 // would bind more.
 func TestHost_EndpointBindsLoopbackOnly(t *testing.T) {
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes")
 	t.Cleanup(func() {
 		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), time.Millisecond); err != nil {
 			t.Error(err)
@@ -317,7 +317,7 @@ func TestHostProcessLimitsConfig(t *testing.T) {
 
 // A plugin process learns the store the application was installed from, and nothing without one.
 func TestGetLaunchVars_CarriesTheStore(t *testing.T) {
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes")
 	t.Cleanup(func() {
 		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), time.Millisecond); err != nil {
 			t.Error(err)

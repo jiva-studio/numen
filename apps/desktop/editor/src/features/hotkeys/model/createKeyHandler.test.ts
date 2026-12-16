@@ -43,7 +43,7 @@ const bind = (
 
 const setup = (keybindings: readonly DeclaredKeybinding[], takesKey = false) => {
   const host = createPluginHost({
-    window: { ...NO_WINDOW, target: 'desktop.editor' },
+    window: { ...NO_WINDOW, target: 'desktop.notes' },
     plugins: NO_PLUGINS,
     commands: NO_COMMANDS,
     kinds: { ...NO_KINDS, registerKind: () => () => undefined },

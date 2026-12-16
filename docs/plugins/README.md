@@ -164,7 +164,7 @@ The manifest declares identity, activation rules, required permissions, and serv
   "protocol": 1,
   "description": "Custom document viewer plugin for Numen",
   "capabilities": [],
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "contributes": {
     "readers": [{ "id": "sample-viewer", "contentTypes": ["application/pdf"], "rank": "alternate" }]
   },
@@ -194,7 +194,7 @@ The manifest declares identity, activation rules, required permissions, and serv
 - **`version`**: Semver (`X.Y.Z`, optional pre-release and build parts), which the host reads to order versions. A plugin of this repository holds `0.0.0` and nobody edits it: its build writes the version read from git (`tools/plugin-versions`), `<year>.<month>.<n>` (`2026.12.3`), where the year and month are those of the last commit that changed the plugin and `n` counts the commits that changed it in that month. A commit changes a plugin when its diff against its first parent touches a file of the plugin's folder other than markdown, a test or a lint configuration. The release archives, the index and the plugins an application carries are stamped from the same commit, so they carry the same version, and the plugin registry publishes the version of `main`. Stamping needs the full history of the repository (`fetch-depth: 0` in CI); a development run reads the plugins of the tree at `0.0.0`.
 - **`protocol`**: The plugin protocol version the plugin was written against. The plugin and host must use the same version. The host uses protocol 1. An omitted version means 1.
 - **`capabilities`**: The capabilities the host resolves a plugin by (`files.provider`, `search.source`, `tools` and `vault.provider`). The host refuses any other name when it reads the manifest.
-- **`targets`**: Allowed client environments (`desktop.editor`, `desktop.flashcards`).
+- **`targets`**: Allowed client environments (`desktop.notes`, `desktop.cards`).
 - **`isOffByDefault`**: `true` keeps the plugin off until the person enables it in the settings. Absent means the plugin runs once it is installed.
 - **`isPublic`**: `false` hides the plugin from the catalogs until it is ready. Absent means `true`. The catalog of the application leaves out a plugin that is not public and not on disk; one that is installed or disabled stays listed. The plugin registry, and so the plugin pages of the site, leaves out a plugin that is not public.
 - **`activationEvents`**: The events the plugin subscribes to, each `{ "event", "when" }`. `when` is optional: a condition over `config` (see [Conditions](#conditions)), such as `config.md.numen.engines.ocr.recognizeAutomatically == true`; while it is false the event does not start the plugin, and a condition that names another variable is refused. The host does not deliver the events that came while the condition was false; a plugin that reads the file change feed reads them from its cursor when it is next started. When the host emits one of the events it activates the plugin and passes it the event through `DeliverEvent` when the plugin serves `numen.v1.PluginEventService`; a plugin built on the Go SDK serves it when it passes `server.WithEventHandler`. A plugin whose handler fails returns `error` set to `PLUGIN_EVENT_ERROR_CODE_HANDLER_FAILED` and its `detail`, and the host reports the rejection with the event and the plugin id. A plugin that declares no activation event starts when called. An event that no plugin declares starts none, and a manifest with any other value (including `*`) is refused:

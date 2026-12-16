@@ -25,7 +25,7 @@ func TestHostSafeMode(t *testing.T) {
 		"name": "Sample",
 		"version": "1.0.0",
 		"capabilities": ["search.source"],
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"contributes": {
 			"handles": [{"purpose": "text-provider", "contentTypes": ["application/pdf"]}]
 		},
@@ -36,7 +36,7 @@ func TestHostSafeMode(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	management := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", tmp).Management
+	management := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp).Management
 	management.Teardown.SetSafeMode(true)
 
 	if !management.Mode.IsSafeMode() {

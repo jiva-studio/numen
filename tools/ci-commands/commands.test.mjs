@@ -38,7 +38,7 @@ test('a plugin is read with its settings, declared and registered commands', () 
           id: 'tools.lantern',
           name: 'Lantern',
           version: '1.0.0',
-          targets: ['desktop.editor'],
+          targets: ['desktop.notes'],
           frontend: { entrypoint: 'dist/index.js' },
           backend: { entrypoint: 'bin/tools-lantern' },
           settings: [{ title: 'Glow', palette: true }, { title: 'Hidden' }],
@@ -103,7 +103,7 @@ test('a plugin is read with its settings, declared and registered commands', () 
       })
     },
     async (at) => {
-      assert.deepEqual(await getPluginCommands('desktop.editor', at), [
+      assert.deepEqual(await getPluginCommands('desktop.notes', at), [
         {
           id: 'tools.lantern',
           settings: [{ text: 'Lantern: Glow', group: 'settings' }],
@@ -140,7 +140,7 @@ test('a plugin whose manifest is not public is left out', () =>
         id,
         name: id,
         version: '1.0.0',
-        targets: ['desktop.editor'],
+        targets: ['desktop.notes'],
         backend: { entrypoint: 'bin/plugin' },
         ...(isPublic === undefined ? {} : { isPublic }),
         settings: [{ title: 'Glow', palette: true }],
@@ -150,7 +150,7 @@ test('a plugin whose manifest is not public is left out', () =>
       await writePlugin(root, 'tools-closed', manifest('tools.closed', false))
     },
     async (at) => {
-      const found = await getPluginCommands('desktop.editor', at)
+      const found = await getPluginCommands('desktop.notes', at)
       assert.deepEqual(
         found.map((one) => one.id),
         ['tools.open'],
@@ -170,7 +170,7 @@ test('a key the window cannot draw is refused', () =>
           id: 'tools.bell',
           name: 'Bell',
           version: '1.0.0',
-          targets: ['desktop.editor'],
+          targets: ['desktop.notes'],
           frontend: { entrypoint: 'dist/index.js' },
           contributes: {
             commands: [{ id: 'ring.create', title: 'Ring' }],
@@ -183,7 +183,7 @@ test('a key the window cannot draw is refused', () =>
         },
       ),
     (at) =>
-      assert.rejects(getPluginCommands('desktop.editor', at), (error) => {
+      assert.rejects(getPluginCommands('desktop.notes', at), (error) => {
         assert.ok(error instanceof ReadError)
         assert.equal(
           error.message,
@@ -203,7 +203,7 @@ test('a command the frontend registers and the manifest does not declare is refu
           id: 'tools.drum',
           name: 'Drum',
           version: '1.0.0',
-          targets: ['desktop.editor'],
+          targets: ['desktop.notes'],
           frontend: { entrypoint: 'dist/index.js' },
         },
         {
@@ -212,7 +212,7 @@ test('a command the frontend registers and the manifest does not declare is refu
         },
       ),
     (at) =>
-      assert.rejects(getPluginCommands('desktop.editor', at), {
+      assert.rejects(getPluginCommands('desktop.notes', at), {
         name: 'Error',
         message: 'tools-drum registers beat.create, which its manifest does not declare',
       }),
@@ -228,13 +228,13 @@ test('a registration this cannot read an id out of is refused', () =>
           id: 'tools.flute',
           name: 'Flute',
           version: '1.0.0',
-          targets: ['desktop.editor'],
+          targets: ['desktop.notes'],
           frontend: { entrypoint: 'dist/index.js' },
         },
         { 'index.ts': 'context.register.addCommand({\n  handler: () => undefined,\n})\n' },
       ),
     (at) =>
-      assert.rejects(getPluginCommands('desktop.editor', at), {
+      assert.rejects(getPluginCommands('desktop.notes', at), {
         message: 'tools-flute registers a command this cannot read',
       }),
   ))
@@ -246,10 +246,10 @@ test('a manifest that does not fit the schema is refused', () =>
         id: 'tools.gong',
         name: 'Gong',
         version: '1.0.0',
-        targets: 'desktop.editor',
+        targets: 'desktop.notes',
       }),
     (at) =>
-      assert.rejects(getPluginCommands('desktop.editor', at), (error) => {
+      assert.rejects(getPluginCommands('desktop.notes', at), (error) => {
         assert.ok(error instanceof ReadError)
         assert.match(error.message, /does not fit the manifest schema/)
         return true
@@ -261,7 +261,7 @@ test('a manifest that does not fit the schema is refused', () =>
  * found in the tree are named.
  */
 test('the plugins of the tree are read with their commands', async () => {
-  const plugins = await getPluginCommands('desktop.editor')
+  const plugins = await getPluginCommands('desktop.notes')
   const agent = plugins.find((one) => one.id === 'md.numen.views.agent.chat')
   assert.ok(agent, 'the agent chat plugin is read')
   assert.ok(agent.commands.some((one) => one.id === 'chat.open' && one.chord))
@@ -277,7 +277,7 @@ test('a registration whose options sit in a constant is read', () =>
           id: 'tools.reed',
           name: 'Reed',
           version: '1.0.0',
-          targets: ['desktop.editor'],
+          targets: ['desktop.notes'],
           frontend: { entrypoint: 'dist/index.js' },
         },
         {
@@ -290,7 +290,7 @@ test('a registration whose options sit in a constant is read', () =>
         },
       ),
     (at) =>
-      assert.rejects(getPluginCommands('desktop.editor', at), {
+      assert.rejects(getPluginCommands('desktop.notes', at), {
         message: 'tools-reed registers reed.cut, which its manifest does not declare',
       }),
   ))
@@ -305,7 +305,7 @@ test('a registration in a file other than index.ts is read', () =>
           id: 'tools.pipe',
           name: 'Pipe',
           version: '1.0.0',
-          targets: ['desktop.editor'],
+          targets: ['desktop.notes'],
           frontend: { entrypoint: 'dist/index.js' },
         },
         {
@@ -314,7 +314,7 @@ test('a registration in a file other than index.ts is read', () =>
         },
       ),
     (at) =>
-      assert.rejects(getPluginCommands('desktop.editor', at), {
+      assert.rejects(getPluginCommands('desktop.notes', at), {
         message: 'tools-pipe registers pipe.blow, which its manifest does not declare',
       }),
   ))

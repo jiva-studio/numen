@@ -5,7 +5,7 @@
   "protocol": 1,
   "description": "The headings of a note, written under its node in the plex",
   "capabilities": [],
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "contributes": {
     "feature": "plex headings inline",
     "category": "views",

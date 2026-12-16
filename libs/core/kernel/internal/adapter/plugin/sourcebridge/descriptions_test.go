@@ -46,12 +46,12 @@ func startKeptSource(t *testing.T) keptSource {
 		t.Fatal(err)
 	}
 	text := `{"id": "` + embeddingPluginID + `", "name": "Vector Embeddings", "version": "1.0.0",
-		"capabilities": ["search.source"], "targets": ["desktop.editor"], "backend": {"entrypoint": "bin/run"},
+		"capabilities": ["search.source"], "targets": ["desktop.notes"], "backend": {"entrypoint": "bin/run"},
 		"settings": [{"key": "model", "type": "string", "title": "Model", "default": "small"}]}`
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", root)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", root)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}

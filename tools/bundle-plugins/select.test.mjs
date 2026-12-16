@@ -15,7 +15,7 @@ import { PLUGINS_DIR, readPluginManifests } from '../shared/manifests.mjs'
 import { listFolders } from './select.mjs'
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'select.mjs')
-const EDITOR = 'desktop.editor'
+const EDITOR = 'desktop.notes'
 
 const runSelect = (args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' })
 
@@ -54,10 +54,10 @@ const fixture = {
   'with-bin/manifest.json': manifestOf(sample('org.example.backend', [EDITOR])),
   'with-bin/bin/tool': 'x',
   'with-dist/manifest.json': manifestOf(
-    sample('org.example.frontend', [EDITOR, 'desktop.flashcards']),
+    sample('org.example.frontend', [EDITOR, 'desktop.cards']),
   ),
   'with-dist/dist/index.js': 'x',
-  'flashcards-only/manifest.json': manifestOf(sample('org.example.cards', ['desktop.flashcards'])),
+  'flashcards-only/manifest.json': manifestOf(sample('org.example.cards', ['desktop.cards'])),
   'flashcards-only/dist/index.js': 'x',
 }
 
@@ -78,7 +78,7 @@ test('a plugin with a backend or a frontend is selected for its target', () => {
 test('a plugin built for another target is not selected', () => {
   withTree(fixture, (root) => {
     assert.ok(!listSelectedPlugins(root, EDITOR).includes('flashcards-only'))
-    assert.deepEqual(listSelectedPlugins(root, 'desktop.flashcards'), ['flashcards-only', 'with-dist'])
+    assert.deepEqual(listSelectedPlugins(root, 'desktop.cards'), ['flashcards-only', 'with-dist'])
   })
 })
 
@@ -102,11 +102,11 @@ test('the selection for the editor equals the plugins the index lists for it', (
 test('the selection for the flashcards window equals the plugins the index lists for it', () => {
   const byId = new Map(readPluginManifests(PLUGINS_DIR).map((one) => [one.manifest.id, one.name]))
   const expected = buildIndex(PLUGINS_DIR)
-    .plugins.filter((plugin) => (plugin.targets ?? []).includes('desktop.flashcards'))
+    .plugins.filter((plugin) => (plugin.targets ?? []).includes('desktop.cards'))
     .map((plugin) => byId.get(plugin.id))
     .sort((a, b) => a.localeCompare(b))
 
-  assert.deepEqual(listSelectedPlugins(PLUGINS_DIR, 'desktop.flashcards'), expected)
+  assert.deepEqual(listSelectedPlugins(PLUGINS_DIR, 'desktop.cards'), expected)
 })
 
 test('the check passes when the application holds every selected plugin', () => {
@@ -229,7 +229,7 @@ test('the folders of the plugins listed for the target are ordered by name', () 
   const index = [
     { id: 'b', targets: [EDITOR] },
     { id: 'a', targets: [EDITOR] },
-    { id: 'c', targets: ['desktop.flashcards'] },
+    { id: 'c', targets: ['desktop.cards'] },
   ]
   const folderById = new Map([
     ['a', 'zeta'],

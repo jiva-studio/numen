@@ -5,7 +5,13 @@
   "protocol": 1,
   "description": "Interactive visual map of connected notes and topics",
   "capabilities": [],
+<<<<<<< HEAD
   "targets": ["desktop.editor", "mobile.app"],
+||||||| e5a65306f
+  "targets": ["desktop.editor"],
+=======
+  "targets": ["desktop.notes"],
+>>>>>>> origin/main
   "contributes": {
     "tabKinds": [
       {

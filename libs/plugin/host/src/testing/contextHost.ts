@@ -64,7 +64,7 @@ const IDLE: PluginContextHost = {
   ui: {
     window: {
       app: { name: 'numen', version: '2026.10.1', build: 884, platform: 'linux' },
-      target: 'desktop.editor',
+      target: 'desktop.notes',
       openExternal: () => Promise.resolve(),
       getWorkspace: () => undefined,
       getCommands: () => undefined,

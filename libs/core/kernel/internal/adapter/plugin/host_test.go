@@ -38,7 +38,7 @@ func getTestHolder() plugindomain.Holder {
 
 func newDiscoveredHostAt(t *testing.T, clock container.PluginClock, root string) *pluginhost.Host {
 	t.Helper()
-	host := pluginhost.New(t, clock, "desktop.editor", root)
+	host := pluginhost.New(t, clock, "desktop.notes", root)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatalf("Discover failed: %v", err)
 	}
@@ -82,7 +82,7 @@ func createNamedTestPlugin(t *testing.T, dir, id string) {
 		"version": "1.0.0",
 		"description": "test plugin",
 		"capabilities": ["tools"],
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"permissions": ["vault:read"],
 		"services": ["%[1]s.TestService"], "backend": {"entrypoint": "bin/test"},
 		"frontend": {},
@@ -120,7 +120,7 @@ func TestHostLifecycleWithMockLauncher(t *testing.T) {
 	pingPort := wiretest.ServeHostPing(t)
 	wiretest.CreateTestPluginTree(t, tmp)
 
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp)
 	host.Management.ContentTypes.SetContentTypeTable(contenttype.Open())
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatalf("Discover failed: %v", err)
@@ -176,7 +176,7 @@ func TestHostLifecycleWithMockLauncher(t *testing.T) {
 }
 
 func TestHostEvictLoopTeardown(t *testing.T) {
-	management := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor").Management
+	management := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes").Management
 	if !management.Teardown.IsEvicting() {
 		t.Fatal("expected evict loop to be running")
 	}
@@ -200,7 +200,7 @@ func TestHostEmitEventActivation(t *testing.T) {
 	pingPort := wiretest.ServeHostPing(t)
 	wiretest.CreateTestPluginTree(t, tmp)
 
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp)
 	host.Management.ContentTypes.SetContentTypeTable(contenttype.Open())
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatalf("Discover failed: %v", err)
