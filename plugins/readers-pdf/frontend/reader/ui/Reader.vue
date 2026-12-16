@@ -130,7 +130,7 @@ const onKey = (event: KeyboardEvent): boolean => {
 
     <div
       ref="area"
-      class="reader__viewport min-h-0 flex-1 overflow-auto overscroll-x-contain"
+      class="reader__viewport min-h-0 flex-1 overscroll-x-contain"
       :class="isDragging ? 'reader__viewport--held' : 'reader__viewport--takeable'"
       tabindex="0"
       role="region"
@@ -163,6 +163,11 @@ const onKey = (event: KeyboardEvent): boolean => {
 </template>
 
 <style scoped>
+/* The scroll bars are always there, so the viewport the page is fitted to does not shrink when a zoom makes the row overflow. */
+.reader__viewport {
+  overflow: scroll;
+}
+
 .reader__viewport:focus-visible {
   outline: none;
 }
