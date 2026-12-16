@@ -4,5 +4,11 @@
     "description": "An AppImage runs WebKit without its sandbox where unprivileged user namespaces cannot be made, as under Ubuntu's AppArmor restriction, because the sandbox cannot start there",
     "when": [{ "os": "linux" }, { "env": "APPIMAGE" }, { "userNamespaces": false }],
     "set": { "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS": "1" }
+  },
+  {
+    "id": "nvidia-dmabuf-renderer",
+    "description": "WebKit draws through ordinary memory instead of GPU buffers (DMABUF) where the NVIDIA proprietary driver is loaded, because its DMABUF path leaves the window blank or flickering there",
+    "when": [{ "os": "linux" }, { "gpuDriver": "nvidia" }],
+    "set": { "WEBKIT_DISABLE_DMABUF_RENDERER": "1" }
   }
 ]

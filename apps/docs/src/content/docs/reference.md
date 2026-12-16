@@ -38,7 +38,7 @@ Two things are not settings and are not in here: which files count as notes, and
 | | | |
 | --- | --- | --- |
 | `profile` | text | how much of the hardware indexing and models may use. One of `eco`, `low`, `balanced`, `high`, `maximum`. |
-| `disableDmabufRenderer` | yes or no | on Linux the webview can pass finished frames to the screen through GPU buffers (DMABUF, the fastest way) or through ordinary memory. With this on, ordinary memory is used, which avoids drawing faults some graphics drivers and webview versions show, such as flicker, stale frames and vanishing elements, at the cost of a little more processor time on large repaints. Applies after a restart; has effect on Linux only. |
+| `disableDmabufRenderer` | yes or no | on Linux the webview can pass finished frames to the screen through GPU buffers (DMABUF, the fastest way) or through ordinary memory. With this on, ordinary memory is used, which avoids drawing faults some graphics drivers and webview versions show, such as flicker, stale frames and vanishing elements, at the cost of a little more processor time on large repaints. Off by default: the launch rule nvidia-dmabuf-renderer already uses ordinary memory where the NVIDIA driver is loaded. Applies after a restart; has effect on Linux only. |
 
 ### `app.editor`
 
@@ -83,7 +83,7 @@ Two things are not settings and are not in here: which files count as notes, and
 
 | | | |
 | --- | --- | --- |
-| `rules` | a list of rules | each rule has an id, a description, the conditions under when that must all hold, and the variables under set. A condition is one of { "os": "linux" }, { "env": "NAME" } (the variable is set), { "file": "/path", "equals": "text" } and { "userNamespaces": false } (unprivileged user namespaces can or cannot be made). A rule with the id of a built-in rule replaces it, and { "id": "...", "enabled": false } turns it off. A variable already set in the environment is never changed. A change applies after a restart. |
+| `rules` | a list of rules | each rule has an id, a description, the conditions under when that must all hold, and the variables under set. A condition is one of { "os": "linux" }, { "env": "NAME" } (the variable is set), { "file": "/path", "equals": "text" }, { "userNamespaces": false } (unprivileged user namespaces can or cannot be made) and { "gpuDriver": "nvidia" } (the kernel has that driver loaded). A rule with the id of a built-in rule replaces it, and { "id": "...", "enabled": false } turns it off. A variable already set in the environment is never changed. A change applies after a restart. |
 
 ### `app.vaults`
 

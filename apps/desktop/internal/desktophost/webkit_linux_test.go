@@ -35,15 +35,20 @@ func runWithSettings(t *testing.T, content string, external *string) (string, bo
 	return os.LookupEnv(dmabufEnv)
 }
 
-func TestTheDmabufRendererIsDisabledWhenNothingIsSet(t *testing.T) {
-	got, isSet := runWithSettings(t, "", nil)
-	if !isSet || got != "1" {
-		t.Errorf("the variable is %q (set: %v), want 1", got, isSet)
+func TestTheDmabufRendererIsLeftAloneWhenNothingIsSet(t *testing.T) {
+	if _, isSet := runWithSettings(t, "", nil); isSet {
+		t.Error("the variable is set though no setting asks for it")
 	}
 }
 
-func TestDmabufDisabledWhenTheFileNamesOtherSettingsOnly(t *testing.T) {
-	got, isSet := runWithSettings(t, `{"v":1,"app":{"performance":{"profile":"high"}}}`, nil)
+func TestTheDmabufRendererIsLeftAloneWhenTheFileNamesOtherSettingsOnly(t *testing.T) {
+	if _, isSet := runWithSettings(t, `{"v":1,"app":{"performance":{"profile":"high"}}}`, nil); isSet {
+		t.Error("the variable is set though the file does not name the setting")
+	}
+}
+
+func TestTheDmabufRendererIsDisabledWhenTheFileTurnsTheSettingOn(t *testing.T) {
+	got, isSet := runWithSettings(t, `{"v":1,"app":{"performance":{"disableDmabufRenderer":true}}}`, nil)
 	if !isSet || got != "1" {
 		t.Errorf("the variable is %q (set: %v), want 1", got, isSet)
 	}
@@ -55,18 +60,25 @@ func TestTheDmabufRendererIsLeftAloneWhenTheFileTurnsTheSettingOff(t *testing.T)
 	}
 }
 
-func TestTheDmabufRendererIsDisabledWhenTheFileIsGarbage(t *testing.T) {
-	got, isSet := runWithSettings(t, `{"app": [`, nil)
-	if !isSet || got != "1" {
-		t.Errorf("the variable is %q (set: %v), want 1", got, isSet)
+func TestTheDmabufRendererIsLeftAloneWhenTheFileIsGarbage(t *testing.T) {
+	if _, isSet := runWithSettings(t, `{"app": [`, nil); isSet {
+		t.Error("the variable is set though the file cannot be read")
 	}
 }
 
-func TestAVariableTheUserSetWinsOverTheSetting(t *testing.T) {
+func TestAVariableThatIsAlreadySetWinsOverTheSetting(t *testing.T) {
 	external := "0"
 	got, _ := runWithSettings(t, `{"v":1,"app":{"performance":{"disableDmabufRenderer":true}}}`, &external)
 	if got != "0" {
-		t.Errorf("the variable is %q, want the user's 0", got)
+		t.Errorf("the variable is %q, want the 0 already set", got)
+	}
+}
+
+func TestTheSettingOffKeepsTheValueALaunchRuleSet(t *testing.T) {
+	byRule := "1"
+	got, isSet := runWithSettings(t, `{"v":1,"app":{"performance":{"disableDmabufRenderer":false}}}`, &byRule)
+	if !isSet || got != "1" {
+		t.Errorf("the variable is %q (set: %v), want the 1 the launch rule set", got, isSet)
 	}
 }
 
@@ -107,9 +119,8 @@ func TestRegistrySettingTrueSetsDmabufVariable(t *testing.T) {
 	}
 }
 
-func TestRegistryWithoutFileSetsDmabufVariable(t *testing.T) {
-	got, isSet := runWithRegistry(t, "")
-	if !isSet || got != "1" {
-		t.Errorf("the variable is %q (set: %v), want 1", got, isSet)
+func TestRegistryWithoutFileLeavesDmabufVariableUnset(t *testing.T) {
+	if _, isSet := runWithRegistry(t, ""); isSet {
+		t.Error("the variable is set though there is no settings file")
 	}
 }
