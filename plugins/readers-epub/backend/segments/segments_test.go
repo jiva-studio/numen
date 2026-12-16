@@ -18,10 +18,7 @@ func TestLongTextIsSplitIntoPartsOnWholeCharacters(t *testing.T) {
 	text := strings.Repeat("ж", PartBytes) + "end"
 	sections := []epub.Part{{Title: "One", Offset: 0}, {Title: "Inner", Offset: 0}, {Title: "Two", Offset: 2 * PartBytes}}
 
-	parts, err := Cut(text, sections, epub.Places{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	parts := Cut(text, sections, epub.Places{})
 
 	var joined strings.Builder
 	var named []string
@@ -58,10 +55,7 @@ func TestLongTextIsSplitIntoPartsOnWholeCharacters(t *testing.T) {
 func TestPartBoundaryInsideACharacterBacksUpToItsStart(t *testing.T) {
 	text := "a" + strings.Repeat("ж", PartBytes/2)
 
-	parts, err := Cut(text, nil, epub.Places{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	parts := Cut(text, nil, epub.Places{})
 
 	if len(parts) != 2 {
 		t.Fatalf("Cut made %d parts, want 2", len(parts))
@@ -80,14 +74,11 @@ func TestPartBoundaryInsideACharacterBacksUpToItsStart(t *testing.T) {
 }
 
 func TestSegmentBoundaries(t *testing.T) {
-	parts, err := Cut(
+	parts := Cut(
 		"FirstSecondThird",
 		[]epub.Part{{Title: "Intro", Offset: 0}, {Title: "End", Offset: 11}},
 		epub.Places{Blocks: []int{0, 5, 5, 16}},
 	)
-	if err != nil {
-		t.Fatal(err)
-	}
 	var got []string
 	for _, p := range parts {
 		got = append(got, p.Heading+":"+p.Text)
@@ -97,10 +88,7 @@ func TestSegmentBoundaries(t *testing.T) {
 		t.Errorf("Cut parts = %v, want %v", got, want)
 	}
 
-	longParts, err := Cut(strings.Repeat("a", PartBytes+20), nil, epub.Places{Blocks: []int{PartBytes + 10}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	longParts := Cut(strings.Repeat("a", PartBytes+20), nil, epub.Places{Blocks: []int{PartBytes + 10}})
 	if len(longParts) != 3 || len(longParts[0].Text) != PartBytes || len(longParts[1].Text) != 10 || len(longParts[2].Text) != 10 {
 		t.Errorf("longParts lengths = %d, %d, %d (total %d parts), want %d, 10, 10",
 			len(longParts[0].Text), len(longParts[1].Text), len(longParts[2].Text), len(longParts), PartBytes)
@@ -110,10 +98,7 @@ func TestSegmentBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	placedParts, err := Cut(book.Text, book.Parts, book.ReadPlaces())
-	if err != nil {
-		t.Fatal(err)
-	}
+	placedParts := Cut(book.Text, book.Parts, book.ReadPlaces())
 	if len(placedParts) == 0 || !strings.Contains(string(placedParts[0].Selector), "epubcfi(/6/2!/4/2/1:0)") {
 		t.Errorf("first placed part selector = %q, want epubcfi(/6/2!/4/2/1:0)", placedParts[0].Selector)
 	}

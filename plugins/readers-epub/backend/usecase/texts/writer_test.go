@@ -185,10 +185,7 @@ func TestEachSegmentIsSelectedByTheCFIOfItsFirstCharacter(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cut, err := segments.Cut(book.Text, book.Parts, book.ReadPlaces())
-	if err != nil {
-		t.Fatal(err)
-	}
+	cut := segments.Cut(book.Text, book.Parts, book.ReadPlaces())
 
 	var got []string
 	for _, segment := range cut {
