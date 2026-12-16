@@ -43,7 +43,7 @@ func installationWith(t *testing.T, content string) (container.TestInstallation,
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(importerManifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", plugins)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", plugins)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}

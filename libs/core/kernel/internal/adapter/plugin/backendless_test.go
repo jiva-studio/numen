@@ -39,7 +39,7 @@ func newFrontendOnlyHost(t *testing.T) (*pluginhost.Host, *int) {
 	if err := os.WriteFile(filepath.Join(pluginDir, "manifest.json"), []byte(frontendOnlyManifest), 0o600); err != nil {
 		t.Fatalf("write manifest: %v", err)
 	}
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", dir)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", dir)
 	host.Management.ContentTypes.SetContentTypeTable(contenttype.Open())
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatalf("Discover: %v", err)

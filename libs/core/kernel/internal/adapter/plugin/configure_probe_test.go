@@ -96,7 +96,7 @@ func newConfiguredHost(t *testing.T) (*pluginhost.Host, *configured) {
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
 	t.Cleanup(func() {
 		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), time.Millisecond); err != nil {
 			t.Error(err)

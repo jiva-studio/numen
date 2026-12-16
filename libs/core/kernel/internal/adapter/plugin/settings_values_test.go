@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 )
@@ -48,7 +48,7 @@ func TestRestoreSettingReplacesTheValueOrRemovesTheSetting(t *testing.T) {
 }
 
 func TestAFailedStartForAListenerIsReportedOnlyOnce(t *testing.T) {
-	_, supervision := container.NewPluginRoles(testsupport.GetMachine(), "desktop.editor")
+	supervision := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor").Supervision
 	failure := errors.New("exec format error")
 
 	if supervision.Failures.MarkTargetResult("md.numen.sample", failure) {
