@@ -1,5 +1,5 @@
 .status-bar {
-  --bar-height: calc(1.375 * var(--numen-chrome-unit));
+  --bar-height: var(--numen-title-bar-height);
   --group-gap: calc(0.5 * var(--numen-chrome-unit));
   --entry-gap: calc(0.25 * var(--numen-chrome-unit));
   --entry-pad-inline: calc(0.5 * var(--numen-chrome-unit));
