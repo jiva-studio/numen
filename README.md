@@ -43,7 +43,7 @@ Deep reading and study usually fragment across separate apps — a note editor, 
 - **Typed semantic graph (The Plex)** — directional links (`parent`, `child`, `jump`, `reference`) rendered as a focused neighborhood around the active note so large vaults stay readable.
 - **PDF, EPUB, local OCR & offline transcription** — built-in book/PDF readers with passage links, offline PaddleOCR for scanned documents, in-app voice recorder, local speech-to-text (Silero VAD + Parakeet TDT) with clickable transcripts, and web/video importing.
 - **3-way local search** — instant search across **Names**, **Text** (SQLite FTS5), and **Meaning** (local ONNX vector embeddings + optional local reranking), plus a query language for saved searches.
-- **Spaced repetition (FSRS)** — flashcards, card models, and review presets authored in Markdown, with daily time budgets, exam-date pacing, and a lightweight `numen-flashcards` companion window.
+- **Spaced repetition (FSRS)** — flashcards, card models, and review presets authored in Markdown, with daily time budgets, exam-date pacing, and a lightweight `numen-cards` companion window.
 - **Sandboxed AI agents & MCP server** — built-in assistant (OpenAI, OpenRouter, Ollama/LM Studio) plus ACP support for Claude Code, Codex, and Antigravity. No shell access, inline edit diffs, and an embedded MCP server for external tools.
 - **Optional E2E encrypted sync & sharing** — sync vaults across devices or share read-only folders with end-to-end encryption, using a passwordless 12-word key and a printable 2-of-3 PDF Recovery Kit.
 - **Extensible & scriptable** — 40+ modular plugins and a headless CLI (`numen-cli`).

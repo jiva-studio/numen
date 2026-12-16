@@ -46,7 +46,7 @@ describe("the component placement rule", () => {
   });
 });
 
-const WINDOW = "apps/desktop/editor/src";
+const WINDOW = "apps/desktop/notes/ui/src";
 
 describe("the core client rule of windows", () => {
   it("passes the entry and an api segment, and fails every other layer", () => {

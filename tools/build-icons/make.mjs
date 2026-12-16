@@ -192,5 +192,5 @@ write(join(LANDING, 'favicon.svg'), drawing)
 write(join(LANDING, 'flashcards.svg'), flashcards)
 write(join(LANDING, 'apple-touch-icon.png'), await flat(drawing, 180))
 
-await cut(drawing, 'numen', join(BUILD, 'linux', 'icons'))
-await cut(flashcards, 'numen-flashcards', join(BUILD, 'linux', 'icons', 'flashcards'))
+await cut(drawing, 'numen-notes', join(BUILD, 'linux', 'icons', 'notes'))
+await cut(flashcards, 'numen-cards', join(BUILD, 'linux', 'icons', 'cards'))

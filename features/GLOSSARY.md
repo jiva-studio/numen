@@ -22,13 +22,13 @@ This file lists the things that exist in Numen, the word a person reads for each
 - Is: A folder of files that you add to Numen. A window shows one vault. The installation keeps one list of vaults for all windows.
 - States: `isMissing` (shown as "Missing"): nothing is at the path now; the vault stays on the list. `isReadOnly` (shown as "Read only"): another plugin manages the vault, so it can be read and not written; see "shared vault".
 - Actions: `app:vault.open` "Open vault", `vault.create` "Create vault", `vault.rename` "Rename vault", `vault.remove` "Remove vault from list", `vault.erase` "Erase vault".
-- Texts: "The folder is not deleted"; "The folder moves to the trash"; "Type the vault name to confirm"; "a vault with this name exists"; "the only vault cannot be removed"; "No vault open" (apps/desktop/editor/src/shared/words.ts, entities/vault/words.ts).
+- Texts: "The folder is not deleted"; "The folder moves to the trash"; "Type the vault name to confirm"; "a vault with this name exists"; "the only vault cannot be removed"; "No vault open" (apps/desktop/notes/ui/src/shared/words.ts, entities/vault/words.ts).
 - Not: not a "window" and not a "workspace". A folder cannot be added if it is inside a vault of the list or holds one.
 
 ### vault switcher
 
 - Is: The list that opens from the vault name in the title bar, to change the vault of this window.
-- Texts: "Switch vault", "Search vaults", "No vault found", "Vaults", "Create vault", "Choose a folder" (editor/src/shared/words.ts).
+- Texts: "Switch vault", "Search vaults", "No vault found", "Vaults", "Create vault", "Choose a folder" (notes/ui/src/shared/words.ts).
 
 ### folder
 
@@ -83,7 +83,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 
 - Is: A markdown file of a vault that Numen opens in a note tab. It has a path, a title, an id, frontmatter, headings, links and a body.
 - Actions: `note.open` "Open note", `note.openBeside` "Open note beside", `note.goTo` "Go to note", `note.create` "Create note", `note.rename` "Rename note", `note.copyPath` "Copy note path".
-- Texts: "No active note"; "Broken links in:" (editor/src/shared/words.ts).
+- Texts: "No active note"; "Broken links in:" (notes/ui/src/shared/words.ts).
 - Not: the conflict texts say "file" in one place and "note" in another. The core says "source" (index side). A "document" is the PDF reader word; a "passage" is a piece of text found by search.
 
 ### note title and filename
@@ -108,7 +108,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 - Is: A tab of kind `note` (tab title "Note"; editor "Markdown Note Editor") that shows and edits one note. It saves by itself after a quiet time.
 - States: `loading`, `clean`, `unsaved` (also while `saving`), `stale` (file changed on disk; saving paused), `gone` (file removed from the vault; saving paused, text kept), `stuck` (an error blocks read or write).
 - Actions: `keepLocal` "Keep my version"; `takeFile` "Use disk version"; "Recreate it" (for `gone`).
-- Texts: "not a note", "not a text file", "note too large for the editor", "vault unreachable, note not saved" (editor/src/entities/note/model/buffer/words.ts).
+- Texts: "not a note", "not a text file", "note too large for the editor", "vault unreachable, note not saved" (notes/ui/src/entities/note/model/buffer/words.ts).
 - Not: the editor is drawn by the `notes` plugin; the state machine is in the window.
 
 ### file conflict
@@ -116,7 +116,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 - Is: The case where the file of an open note changed or vanished on disk. It is not an error and not a notice.
 - States: `stale`, `gone`.
 - Texts: "Saving paused: the file changed on disk."; "Saving paused: the note was removed from the vault. Your text is kept."; "Keep my version"; "Use disk version"; "Recreate it" (plugins/notes/frontend/words.ts).
-- Not: older copies in editor/src/entities/note/words.ts and buffer/words.ts differ in case ("recreate it", "saving paused: the note changed on disk").
+- Not: older copies in notes/ui/src/entities/note/words.ts and buffer/words.ts differ in case ("recreate it", "saving paused: the note changed on disk").
 
 ### conflict banner
 
@@ -128,7 +128,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 
 - Is: A prompt at the bottom of the window when you quit and notes have a file conflict. One row per note.
 - Actions: `keep` "Keep my version", `take` "Use disk version", `later` "Later".
-- Texts: "Saving paused: the files of these notes changed on disk." (editor/src/shared/words.ts).
+- Texts: "Saving paused: the files of these notes changed on disk." (notes/ui/src/shared/words.ts).
 
 ### tab
 
@@ -156,7 +156,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 ### plugin unavailable pane
 
 - Is: The page in a tab whose plugin is off, stopped, missing or incompatible.
-- Texts: "Plugin unavailable", "Plugin incompatible", "Plugin disabled", "Plugin not installed", "Plugin not running", "Starting the plugin for this tab…"; buttons "Enable <name>", "Install <name>", "Open Settings"; "Could not restore this tab" is another pane (editor/src/entities/tab/model/unavailableView.ts).
+- Texts: "Plugin unavailable", "Plugin incompatible", "Plugin disabled", "Plugin not installed", "Plugin not running", "Starting the plugin for this tab…"; buttons "Enable <name>", "Install <name>", "Open Settings"; "Could not restore this tab" is another pane (notes/ui/src/entities/tab/model/unavailableView.ts).
 
 ### live preview
 
@@ -167,8 +167,8 @@ This file lists the things that exist in Numen, the word a person reads for each
 
 ### window
 
-- Is: One app window with its own vault, tabs and tasks. Two kinds: the editor and the flashcards window. It holds a title bar and a workspace, and a status bar where the plugin "Status bar" is enabled.
-- Texts: `appName` "numen" (editor/src/shared/words.ts).
+- Is: One app window with its own vault, tabs and tasks. Two kinds: the notes window (Numen Notes) and the cards window (Numen Cards). It holds a title bar and a workspace, and a status bar where the plugin "Status bar" is enabled.
+- Texts: `appName` "numen" (notes/ui/src/shared/words.ts).
 - Not: not a vault; two windows can show two vaults.
 
 ### title bar
@@ -184,7 +184,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 ### command palette
 
 - Is: The pop-up box where you type to find notes or run commands. Two entries: search the vault and show commands (Ctrl or Cmd plus P).
-- Texts: "Search the vault", "Show commands", "Type a command", "Search notes", "Actions", "Search actions", "No actions found" (editor/src/shared/words.ts).
+- Texts: "Search the vault", "Show commands", "Type a command", "Search notes", "Actions", "Search actions", "No actions found" (notes/ui/src/shared/words.ts).
 - Not: not a "menu"; menus hold the same commands.
 
 ### palette step
@@ -209,7 +209,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 - Is: One row in the task list: work the app does behind the window, or a failure to tell about. Work has progress (`completedCount` of `total`, counted in `items`, `bytes` or `seconds`).
 - States: `running`, `failed` (has an error), `cancelling`, `completed`, `notice`.
 - Actions: "Cancel task" (then "Cancelling"), "Retry task", "Dismiss", "Configure in settings".
-- Texts: titles "Indexing the vault", "Indexing", "Update index", "Read embedding model", "Import files", "Plugin stopped", "Downloading" with the dependency's file name below it; "<Name> stopped: <reason>" (editor/src/shared/words.ts).
+- Texts: titles "Indexing the vault", "Indexing", "Update index", "Read embedding model", "Import files", "Plugin stopped", "Downloading" with the dependency's file name below it; "<Name> stopped: <reason>" (notes/ui/src/shared/words.ts).
 - Not: three definitions in the code.
 
 ### task list
@@ -239,7 +239,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 ### search
 
 - Is: A search of the active vault. Two questions: names (titles of notes and headings) and passages (text). Modes `words`, `meaning`, `names`, `hybrid`.
-- Texts: result groups "Names", "Text", "Meaning"; "No results found"; "Search failed"; the text the search source gives when Meaning finds nothing; row actions "Open note", "Open note beside", "Open at this heading"; when nothing matches: "Create note", "Create as child", "Create as parent", "Create as jump" (editor/src/features/command-palette/words.ts).
+- Texts: result groups "Names", "Text", "Meaning"; "No results found"; "Search failed"; the text the search source gives when Meaning finds nothing; row actions "Open note", "Open note beside", "Open at this heading"; when nothing matches: "Create note", "Create as child", "Create as parent", "Create as jump" (notes/ui/src/features/command-palette/words.ts).
 - Not: "Meaning" is the search by vectors; with no embedding model only text search runs.
 
 ### passage
@@ -455,7 +455,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 ### flashcards window
 
 - Is: The separate window where a person reviews cards. Title "numen" and "flashcards". It lists vaults, then decks and presets, then a session.
-- Texts: "Vaults", "Loading vaults…", "No plugin views.", "Appearance", "Choose a theme or mode" (apps/desktop/flashcards/src/shared/words.ts); "Counting the cards" for a vault without a count.
+- Texts: "Vaults", "Loading vaults…", "No plugin views.", "Appearance", "Choose a theme or mode" (apps/desktop/cards/ui/src/shared/words.ts); "Counting the cards" for a vault without a count.
 - Not: the tab kind `flashcards.review` has the title "Flashcards".
 
 ### deck
@@ -559,7 +559,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 
 - Is: Values kept in the file `numen.json`, shown in a tab of kind `settings`, one per window. Pages: "System", "Connections", a list of plugins.
 - Actions: `settings.open` "Open settings".
-- Texts: "System": "Theme, scale and filename sync."; "Theme", "Light or dark", "Interface size", "Reading size", "Window buttons", "Performance profile"; "Setting not saved:" (editor/src/pages/settings/words.ts, libs/core/adapter/settings/app.json).
+- Texts: "System": "Theme, scale and filename sync."; "Theme", "Light or dark", "Interface size", "Reading size", "Window buttons", "Performance profile"; "Setting not saved:" (notes/ui/src/pages/settings/words.ts, libs/core/adapter/settings/app.json).
 - Not: an invalid value is ignored with a notice; an invalid file stops the start.
 
 ### connection
@@ -567,7 +567,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 - Is: A way to reach a service you pay for, a server you run, or an agent on this computer. It has a name, a type and an address, and may have a key. A plugin uses it in a row of its settings, with a model.
 - States: "Type unavailable" (no installed plugin provides the type), "Incomplete", "No key". A saved key shows as a mask in the field "API key"; the key itself is never shown.
 - Actions: "Add connection", "Edit", "Delete", "Remove key", "Open Connections"; on the page of a plugin: "Connection", "Model", "Reasoning", "Remove row 1".
-- Texts: page "Connections"; fields "Type", "Name", "Address", "API key"; type "OpenAI-compatible server"; "Delete connection"; question "Index the notes again?": "The vault will be indexed again: 3 notes through Name. This can take a while and may cost money.", answers "Index", "Cancel" (editor/src/features/connection-settings/words.ts, plugins/connections-llm/manifest.json).
+- Texts: page "Connections"; fields "Type", "Name", "Address", "API key"; type "OpenAI-compatible server"; "Delete connection"; question "Index the notes again?": "The vault will be indexed again: 3 notes through Name. This can take a while and may cost money.", answers "Index", "Cancel" (notes/ui/src/features/connection-settings/words.ts, plugins/connections-llm/manifest.json).
 - Not: not a note connection. A key is a private value kept in the system keychain and never shown again after it is saved. A plugin that is a type of connection is "Language model services".
 
 ### identity
@@ -577,7 +577,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 - Actions: "Create identity", a menu button "Restore" with each item two lines: "Recovery words / Type the 12 words", "Recovery kit / Scan the QR codes of two sheets", "Recovery kit / Type the words of two sheets", "Use existing", "Delete identity" (in the header of the Identity card); a new identity is made in two steps: the 12 words are shown once, then the person enters 3 of them ("Check the words"); nothing is kept unless the check passes. "Restore from words" opens a dialog with one field for the 12 words. "Restore from sheets" opens a dialog with the camera and two slots, "Sheet 1 waiting" and "Sheet 2 waiting"; each scanned sheet fills a slot, the camera stays on, and the second sheet starts the restore. A machine with no camera gets the dialog "Type sheets" with two fields, "Sheet 1" and "Sheet 2".
 - Link a device: the dialog "Link a device" keeps one list of three steps from the first frame to the last, with no numbers: "On the other device, choose Use existing.", "Scan this code.", "Type the code shown here on the other device."; the awaited step carries the only spinner, done steps a check. Step 1 is active while the QR code waits to be scanned; once the other device connected, steps 1 and 2 are done and step 3 is active, with the device name, fingerprint, 6-digit code and "Link device" / "Don't link" below; after linking all three are done. No status line below the list.
 - Remove a device: a right-click (or the Menu key) on the row of another device opens a menu with one item "Remove", then the question that names the fingerprint; the rows have no button, and this device has no menu.
-- Texts: page "Identity and licenses" ("Identity, this device and license keys"); "Recovery words", "Identity fingerprint", "Devices", "This device" (badge right after the name of the linked device), "Linked <date>"; "Some words are not valid." (editor/src/pages/settings/words.ts, editor/src/features/identity-settings/words.ts, libs/plugin/manager/src/words.ts).
+- Texts: page "Identity and licenses" ("Identity, this device and license keys"); "Recovery words", "Identity fingerprint", "Devices", "This device" (badge right after the name of the linked device), "Linked <date>"; "Some words are not valid." (notes/ui/src/pages/settings/words.ts, notes/ui/src/features/identity-settings/words.ts, libs/plugin/manager/src/words.ts).
 - Not: not a login and not a password. The words are not kept anywhere after they are shown; a lost identity without its words cannot be restored. A license key is not part of the identity.
 
 ### recovery kit
@@ -632,7 +632,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 - Is: The folder a reader received, on the list of vaults with the mark "Read only". The plugin Numen Sync alone writes it; every other write, in the window or by another plugin, answers "This vault is read only". It is a vault with `managed_by` set to the plugin id.
 - States: Read only; up to date; ended ("The owner ended this share").
 - Actions: it can be opened and read like a vault, and removed from the list (the folder stays on the computer).
-- Texts: "Read only" (editor/src/shared/ui/words.ts), "This vault is read only" (libs/shared/result/src/error.ts), "A shared vault cannot be shared again", "A shared vault cannot be synced again".
+- Texts: "Read only" (notes/ui/src/shared/ui/words.ts), "This vault is read only" (libs/shared/result/src/error.ts), "A shared vault cannot be shared again", "A shared vault cannot be synced again".
 - Not: not a synced vault of the reader and never inside another vault.
 
 ### row
@@ -661,7 +661,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 ### theme
 
 - Is: A set of colours for the windows. Plugin "Preset Themes" has forty-four, most with a light and a dark half, among them Amber, Ayu, Catppuccin, Dracula, GitHub, Gruvbox, Nord, Solarized and Tokyo Night.
-- Texts: "Built-in", "Custom", "Mode" with "System", "Light", "Dark" (apps/desktop/flashcards/src/shared/words.ts).
+- Texts: "Built-in", "Custom", "Mode" with "System", "Light", "Dark" (apps/desktop/cards/ui/src/shared/words.ts).
 - Not: the mode (light or dark) is not the theme.
 
 ### update and release channel

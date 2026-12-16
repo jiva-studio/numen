@@ -17,8 +17,8 @@ on:
     branches: [main]
     paths:
       - "apps/docs/**"
-      - "apps/desktop/editor/src/**"
-      - "apps/desktop/cmd/numen/**"
+      - "apps/desktop/notes/ui/src/**"
+      - "apps/desktop/notes/cmd/numen-notes/**"
       - "docs/**"
       - "libs/core/kernel/adapter/cli/**"
       - "libs/core/kernel/adapter/settings/**"

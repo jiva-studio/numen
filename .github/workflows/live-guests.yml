@@ -71,12 +71,12 @@ jobs:
         run: |
           make plugins_build_debug SKIP_UI_BUILD=1 > "$RUNNER_TEMP/plugins.log" 2>&1 &
           plugins=$!
-          npm run build --prefix apps/desktop/editor
-          npm run build --prefix apps/desktop/flashcards
+          npm run build --prefix apps/desktop/notes/ui
+          npm run build --prefix apps/desktop/cards/ui
           (
             cd apps/desktop
-            go build -tags numen_debug -o numen-debug ./cmd/numen
-            go build -tags numen_debug -o numen-flashcards-debug ./cmd/numen-flashcards
+            go build -tags numen_debug -o numen-notes-debug ./notes/cmd/numen-notes
+            go build -tags numen_debug -o numen-cards-debug ./cards/cmd/numen-cards
           )
           status=0
           wait "$plugins" || status=$?
@@ -89,7 +89,7 @@ jobs:
       - name: Pack what the tests run
         run: |
           tar -cf "$RUNNER_TEMP/e2e-build.tar" \
-            apps/desktop/numen-debug apps/desktop/numen-flashcards-debug \
+            apps/desktop/numen-notes-debug apps/desktop/numen-cards-debug \
             plugins/plugins-index.json plugins/*/manifest.json plugins/*/bin plugins/*/dist
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -142,12 +142,12 @@ jobs:
         run: |
           make plugins_build_debug SKIP_UI_BUILD=1 EXE=.exe > "$RUNNER_TEMP/plugins.log" 2>&1 &
           plugins=$!
-          GOOS=linux GOARCH=amd64 npm run build --prefix apps/desktop/editor
-          GOOS=linux GOARCH=amd64 npm run build --prefix apps/desktop/flashcards
+          GOOS=linux GOARCH=amd64 npm run build --prefix apps/desktop/notes/ui
+          GOOS=linux GOARCH=amd64 npm run build --prefix apps/desktop/cards/ui
           (
             cd apps/desktop
-            go build -tags numen_debug -o numen-debug.exe ./cmd/numen
-            go build -tags numen_debug -o numen-flashcards-debug.exe ./cmd/numen-flashcards
+            go build -tags numen_debug -o numen-notes-debug.exe ./notes/cmd/numen-notes
+            go build -tags numen_debug -o numen-cards-debug.exe ./cards/cmd/numen-cards
           )
           status=0
           wait "$plugins" || status=$?
@@ -160,7 +160,7 @@ jobs:
       - name: Pack what the tests run
         run: |
           tar -cf "$RUNNER_TEMP/e2e-build.tar" \
-            apps/desktop/numen-debug.exe apps/desktop/numen-flashcards-debug.exe \
+            apps/desktop/numen-notes-debug.exe apps/desktop/numen-cards-debug.exe \
             plugins/plugins-index.json plugins/*/manifest.json plugins/*/bin plugins/*/dist
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

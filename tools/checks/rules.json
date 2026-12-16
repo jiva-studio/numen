@@ -1640,8 +1640,8 @@
         "libs/shared/protocol/slots.json",
         "libs/core/kernel/**/*.go",
         "apps/desktop/**/*.go",
-        "apps/desktop/editor/src/**",
-        "apps/desktop/flashcards/src/**",
+        "apps/desktop/notes/ui/src/**",
+        "apps/desktop/cards/ui/src/**",
         "apps/mobile/notes/ui/src/**",
         "libs/core/client/src/**",
         "libs/plugin/host/src/**",
@@ -2312,7 +2312,7 @@
     {
       "name": "ts/window-sources",
       "paths": [
-        "apps/desktop/editor/src/**/*.{ts,vue}",
+        "apps/desktop/notes/ui/src/**/*.{ts,vue}",
         "apps/mobile/notes/ui/index.html",
         "apps/mobile/notes/ui/src/**/*.{ts,vue}"
       ],

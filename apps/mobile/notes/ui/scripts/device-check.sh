@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks Numen Sync on the phone end to end: the debug build on the arm64 emulator, the local sync server of
-# tests/server, and a computer (numen-debug) of the same account. Run on mridanga; it is not run by CI.
+# tests/server, and a computer (numen-notes-debug) of the same account. Run on mridanga; it is not run by CI.
 #
 # The steps are the scenarios of features/mobile/sync. Covered: a note written while Numen is closed arrives when it
 # opens; a note arrives while Numen is open; a large file is listed and not downloaded; an opened file is downloaded;
@@ -119,8 +119,8 @@ build_debug_apk() {
 
 build_computer() {
   [[ ${SKIP_BUILD} -eq 1 ]] && return
-  make -C "${REPO}" lib_workbench_build app_desktop_editor_build plugins_build_debug
-  (cd "${REPO}/apps/desktop" && go build -tags numen_debug -o numen-debug ./cmd/numen)
+  make -C "${REPO}" lib_workbench_build app_desktop_notes_build plugins_build_debug
+  (cd "${REPO}/apps/desktop" && go build -tags numen_debug -o numen-notes-debug ./notes/cmd/numen-notes)
   go build -C "${REPO}/tools/syncaccount" -o bin/syncaccount .
 }
 
@@ -198,7 +198,7 @@ start_computer() {
     XDG_STATE_HOME="${state}/state" HOME="${state}/home" XDG_RUNTIME_DIR="${state}/home/run" \
     DBUS_SESSION_BUS_ADDRESS="" NUMEN_PLUGINS_PATH="${REPO}/plugins" \
     NUMEN_DEBUG_TLS_CERT="${state}/cert.pem" NUMEN_DEBUG_TLS_KEY="${state}/key.pem" \
-    "${REPO}/apps/desktop/numen-debug" -debug-http-addr=127.0.0.1:0 -vault="${COMPUTER_VAULT}" >"${WORK}/computer.log" 2>&1 &
+    "${REPO}/apps/desktop/numen-notes-debug" -debug-http-addr=127.0.0.1:0 -vault="${COMPUTER_VAULT}" >"${WORK}/computer.log" 2>&1 &
   COMPUTER_PID=$!
   wait_until 60 "the computer to listen" read_computer_port
   COMPUTER="https://127.0.0.1:$(read_computer_port)"

@@ -24,14 +24,14 @@ run_part() {
       timed plugins make plugins_build_debug SKIP_UI_BUILD=1
       ;;
     editor)
-      timed vite-editor npm run build --prefix apps/desktop/editor &&
-        timed go-numen-debug go build -C apps/desktop -tags numen_debug -o numen-debug ./cmd/numen &&
+      timed vite-editor npm run build --prefix apps/desktop/notes/ui &&
+        timed go-numen-notes-debug go build -C apps/desktop -tags numen_debug -o numen-notes-debug ./notes/cmd/numen-notes &&
         timed go-fakeopenai make fakeopenai
 
       ;;
     flashcards)
-      timed vite-flashcards npm run build --prefix apps/desktop/flashcards &&
-        timed go-flashcards-debug go build -C apps/desktop -tags numen_debug -o numen-flashcards-debug ./cmd/numen-flashcards
+      timed vite-flashcards npm run build --prefix apps/desktop/cards/ui &&
+        timed go-flashcards-debug go build -C apps/desktop -tags numen_debug -o numen-cards-debug ./cards/cmd/numen-cards
       ;;
   esac
 }

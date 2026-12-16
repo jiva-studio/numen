@@ -17,7 +17,7 @@ import {
 import { parseManifest, readPluginManifests } from './manifests.mjs'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
-const EDITOR_SRC = join(ROOT, 'apps/desktop/editor/src')
+const EDITOR_SRC = join(ROOT, 'apps/desktop/notes/ui/src')
 const SLOTS = JSON.parse(readFileSync(join(ROOT, 'libs/shared/protocol/slots.json'), 'utf8')).slots.map(
   (one) => one.name,
 )

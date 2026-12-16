@@ -213,7 +213,7 @@ await test('a change to a spec folder selects that folder', () => {
 await test('a change to the window, the support code or the lock file selects every test', () => {
   for (const file of [
     'libs/core/kernel/usecase/note/create.go',
-    'apps/desktop/editor/src/main.ts',
+    'apps/desktop/notes/ui/src/main.ts',
     'tests/e2e/desktop/tests/support/workspace.ts',
     'tests/e2e/desktop/playwright.config.ts',
     'tests/vault/notes/Entropy.md',
@@ -241,12 +241,12 @@ await test('a change outside the desktop window, or to its documentation, select
       'docs/index.md',
       'plugins/notes/README.md',
       'libs/core/kernel/usecase/note/create_test.go',
-      'apps/desktop/editor/src/main.test.ts',
+      'apps/desktop/notes/ui/src/main.test.ts',
       'libs/ui/components/src/Button.stories.ts',
       'plugins/notes/frontend/Note.test.ts',
       'plugins/.golangci.yml',
-      'apps/desktop/editor/eslint.config.js',
-      'apps/desktop/editor/vitest.config.ts',
+      'apps/desktop/notes/ui/eslint.config.js',
+      'apps/desktop/notes/ui/vitest.config.ts',
       'libs/ui/components/.storybook/main.ts',
       'tests/e2e/desktop/scripts/select-tests.test.mjs',
     ]),
@@ -333,7 +333,7 @@ await test('a change to the connections plugin selects the shell and the accepta
 
 await test('the inputs of the e2e tests leave out documentation, unit tests and linter configs', () => {
   for (const file of [
-    'apps/desktop/editor/src/main.ts',
+    'apps/desktop/notes/ui/src/main.ts',
     'plugins/notes/backend/main.go',
     'tests/e2e/desktop/tests/shell/lifecycle/chaos.spec.ts',
     'tests/vault/notes/Entropy.md',

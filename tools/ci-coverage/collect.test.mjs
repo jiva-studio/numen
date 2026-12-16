@@ -49,8 +49,8 @@ test('a Go module without a test of its own is not measured', () => {
 test('TypeScript packages and plugin frontends are measured', () => {
   for (const at of [
     'libs/ui/components',
-    'apps/desktop/editor',
-    'apps/desktop/flashcards',
+    'apps/desktop/notes/ui',
+    'apps/desktop/cards/ui',
     'plugins/views-plex-graph',
     'plugins/notes',
     'plugins/todos',

@@ -65,8 +65,8 @@ jobs:
       # The plugin SDK has an ESLint configuration and no lint script.
       - name: Lint editor, flashcards and libraries
         run: |
-          npm run lint --prefix apps/desktop/editor
-          npm run lint --prefix apps/desktop/flashcards
+          npm run lint --prefix apps/desktop/notes/ui
+          npm run lint --prefix apps/desktop/cards/ui
           npm run lint --prefix libs/ui/workbench
           npm run lint --prefix libs/shared/result
           npm run lint --prefix libs/core/client
@@ -84,8 +84,8 @@ jobs:
           npm run typecheck --prefix libs/ui/workbench
           npm run typecheck --prefix libs/plugin/host
           npm run typecheck --prefix libs/plugin/manager
-          npm run typecheck --prefix apps/desktop/editor
-          npm run typecheck --prefix apps/desktop/flashcards
+          npm run typecheck --prefix apps/desktop/notes/ui
+          npm run typecheck --prefix apps/desktop/cards/ui
 
       - name: Run frontend tests
         run: |
@@ -96,10 +96,10 @@ jobs:
           npm run test:stories --prefix libs/ui/workbench
           npm test --prefix libs/plugin/host
           npm test --prefix libs/plugin/manager
-          npm run test:unit --prefix apps/desktop/editor -- --coverage
-          npm run test:browser --prefix apps/desktop/editor
-          npm run test:stories --prefix apps/desktop/editor
-          npm run test:unit --prefix apps/desktop/flashcards -- --coverage
+          npm run test:unit --prefix apps/desktop/notes/ui -- --coverage
+          npm run test:browser --prefix apps/desktop/notes/ui
+          npm run test:stories --prefix apps/desktop/notes/ui
+          npm run test:unit --prefix apps/desktop/cards/ui -- --coverage
 
   # The components and the mobile screens that are built on them. A part runs when its area changed,
   # and after a failed part.

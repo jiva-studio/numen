@@ -20,7 +20,7 @@ const resolve = () => ({
 describe("the libraries whose story files are read", () => {
   it("are the folders above the src of the story files under libs, each with its first story file", () => {
     const files = [
-      "apps/desktop/editor/src/app/App.stories.ts",
+      "apps/desktop/notes/ui/src/app/App.stories.ts",
       "libs/core/client/src/client.ts",
       "libs/ui/components/src/shared/ui/a/A.stories.ts",
       "libs/ui/components/src/shared/ui/b/B.stories.ts",

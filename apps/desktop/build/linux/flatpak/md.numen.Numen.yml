@@ -6,7 +6,7 @@ app-id: md.numen.Numen
 runtime: org.gnome.Platform
 runtime-version: '49'
 sdk: org.gnome.Sdk
-command: numen
+command: numen-notes
 
 finish-args:
   # The window, and the card of the machine that draws it.
@@ -27,8 +27,8 @@ modules:
   - name: numen
     buildsystem: simple
     build-commands:
-      - install -Dm755 numen /app/bin/numen
-      - install -Dm755 numen-flashcards /app/bin/numen-flashcards
+      - install -Dm755 numen-notes /app/bin/numen-notes
+      - install -Dm755 numen-cards /app/bin/numen-cards
       - |
         if [ -d plugins ]; then
           cp -r plugins /app/bin/
@@ -37,17 +37,17 @@ modules:
       # A file a flatpak hands to the desktop is named for the application it
       # belongs to, and only such a file is passed at all.
       - install -Dm644 md.numen.Numen.desktop -t /app/share/applications
-      - install -Dm644 md.numen.Numen.Flashcards.desktop -t /app/share/applications
+      - install -Dm644 md.numen.Numen.Cards.desktop -t /app/share/applications
       - install -Dm644 md.numen.Numen.metainfo.xml -t /app/share/metainfo
 
       # The rasters and no drawing: a flatpak reads every icon it exports, and
       # it reads a drawing through a loader the machine may not hold.
       - |
         for size in 16 24 32 48 64 128 256 512; do
-          install -Dm644 "icons/$size.png" \
+          install -Dm644 "icons/notes/$size.png" \
             "/app/share/icons/hicolor/${size}x${size}/apps/md.numen.Numen.png"
-          install -Dm644 "icons/flashcards/$size.png" \
-            "/app/share/icons/hicolor/${size}x${size}/apps/md.numen.Numen.Flashcards.png"
+          install -Dm644 "icons/cards/$size.png" \
+            "/app/share/icons/hicolor/${size}x${size}/apps/md.numen.Numen.Cards.png"
         done
     sources:
       - type: dir

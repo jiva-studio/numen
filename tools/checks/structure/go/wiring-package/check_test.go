@@ -106,8 +106,9 @@ func TestCompositionRootRule_ExemptsTheContainerAndTheApplicationRoots(t *testin
 	}{
 		{load.CoreImportPath + "/container", true},
 		{load.CoreImportPath + "/container/vault", true},
-		{load.NumenRoot + "apps/desktop/cmd/numen", true},
-		{load.NumenRoot + "apps/desktop/app", true},
+		{load.NumenRoot + "apps/desktop/notes/cmd/numen-notes", true},
+		{load.NumenRoot + "apps/desktop/notes/app", true},
+		{load.NumenRoot + "apps/desktop/cards/cmd/numen-cards", true},
 		{load.NumenRoot + "apps/mobile/app/sub", true},
 		{load.NumenRoot + "apps/mobile/notes/cmd/dev", true},
 		{load.NumenRoot + "apps/mobile/notes/core", false},
@@ -115,6 +116,7 @@ func TestCompositionRootRule_ExemptsTheContainerAndTheApplicationRoots(t *testin
 		{load.CoreImportPath + "/internal/adapterlib/wire", false},
 		{load.CoreImportPath + "/adapter/window/editor", false},
 		{load.NumenRoot + "apps/desktop/application", false},
+		{load.NumenRoot + "apps/desktop/notes/application", false},
 	} {
 		if got := isCompositionRoot(tc.path); got != tc.isExempt {
 			t.Errorf("%s is exempt: %v, want %v", tc.path, got, tc.isExempt)

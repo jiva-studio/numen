@@ -188,7 +188,7 @@ jobs:
       - name: Unpack the build
         run: |
           tar -xf "$RUNNER_TEMP/e2e-build.tar"
-          if ldd apps/desktop/numen-debug | grep 'not found'; then exit 1; fi
+          if ldd apps/desktop/numen-notes-debug | grep 'not found'; then exit 1; fi
 
       - name: Run stand acceptance scenarios
         working-directory: tests/acceptance/desktop

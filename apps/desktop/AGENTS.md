@@ -2,7 +2,7 @@
 
 The conventions shared across all languages in this repository are in `AGENTS.md` at
 the root. The frontend sections apply to every `.ts` and `.vue` file.
-This file defines rules for `apps/desktop/editor` and `apps/desktop/flashcards`. Where a piece of window code goes and how a slice is shaped is the skill [`nm-place-window`](../../.agents/skills/nm-place-window/SKILL.md); the Go side of `apps/desktop` follows [`nm-place-core`](../../.agents/skills/nm-place-core/SKILL.md).
+This file defines rules for `apps/desktop/notes/ui` and `apps/desktop/cards/ui`. Where a piece of window code goes and how a slice is shaped is the skill [`nm-place-window`](../../.agents/skills/nm-place-window/SKILL.md); the Go side of `apps/desktop` follows [`nm-place-core`](../../.agents/skills/nm-place-core/SKILL.md).
 
 ## Layer hierarchy
 
@@ -42,4 +42,4 @@ compiles and renders the old output.
 
 ## The PGO profile
 
-`cmd/numen/default.pgo` is the CPU profile `go build` reads through `-pgo=auto`. `make app_desktop_pgo` rebuilds it from the benchmarks of the scan, search, flashcards and editor paths; run it on an idle machine, and again when those paths change enough to change which functions are hot. `go version -m` on the built binary shows `-pgo=` when the profile was used. The refresh ends by rewriting every file name in the profile to a repository-relative, `$GOROOT` or `$GOMODCACHE` path and fails if a home directory or drive path remains; `make app_desktop_pgo_check` runs that check on the committed file.
+`notes/cmd/numen-notes/default.pgo` is the CPU profile `go build` reads through `-pgo=auto`. `make app_desktop_pgo` rebuilds it from the benchmarks of the scan, search, link and note paths; run it on an idle machine, and again when those paths change enough to change which functions are hot. `go version -m` on the built binary shows `-pgo=` when the profile was used. The refresh ends by rewriting every file name in the profile to a repository-relative, `$GOROOT` or `$GOMODCACHE` path and fails if a home directory or drive path remains; `make app_desktop_pgo_check` runs that check on the committed file.

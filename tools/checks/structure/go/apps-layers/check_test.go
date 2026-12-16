@@ -46,8 +46,8 @@ type standing struct {
 
 func getRequiredFiles() []string {
 	return []string{
-		"desktop/cmd/numen/main.go",
-		"desktop/app/app.go",
+		"desktop/notes/cmd/numen-notes/main.go",
+		"desktop/notes/app/app.go",
 		"mobile/notes/core/mobile.go",
 	}
 }
@@ -144,18 +144,18 @@ func TestApplicationsDoNotImportCoreInternals(t *testing.T) {
 // package of the core, a package of the same application and a test file.
 func TestCoreReachRule_RejectsCoreInternalsAndOtherApplications(t *testing.T) {
 	root := load.WriteTreeFixture(t, map[string]string{
-		"desktop/app/app.go": "package app\n\nimport (\n" +
+		"desktop/notes/app/app.go": "package app\n\nimport (\n" +
 			"\t_ \"" + core + "usecase/note\"\n" +
 			"\t_ \"" + core + "container\"\n" +
 			"\t_ \"" + core + "usecase/notecontract\"\n" +
 			"\t_ \"" + apps + "mobile/notes/core\"\n" +
 			"\t_ \"" + apps + "desktop/shell/shutdown\"\n)\n",
-		"desktop/app/app_test.go": "package app\n\nimport _ \"" + core + "usecase/search\"\n",
+		"desktop/notes/app/app_test.go": "package app\n\nimport _ \"" + core + "usecase/search\"\n",
 	})
 	wrong, read := findCoreReaches(t, readSources(t, root))
 	want := []string{
-		"desktop/app reaches usecase/note: an application is served by the core and does none of its work",
-		"desktop/app reaches mobile/notes/core: what two applications share is a library",
+		"desktop/notes/app reaches usecase/note: an application is served by the core and does none of its work",
+		"desktop/notes/app reaches mobile/notes/core: what two applications share is a library",
 	}
 	if !slices.Equal(wrong, want) {
 		t.Errorf("the rule rejects %v, want %v", wrong, want)

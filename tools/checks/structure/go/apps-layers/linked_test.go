@@ -30,7 +30,7 @@ func isLinked(deps []string, pkg string) bool {
 // Plugins are independent extension units. Nothing of the plugin surface is linked
 // directly into the desktop binaries.
 func TestNothingOfThePluginsIsLinkedIntoDesktopBinaries(t *testing.T) {
-	listing := exec.CommandContext(t.Context(), "go", "list", "-json", "./cmd/...")
+	listing := exec.CommandContext(t.Context(), "go", "list", "-json", "./cmd/...", "./notes/cmd/...", "./cards/cmd/...")
 	listing.Dir = filepath.Join(getAppsDir(), "desktop")
 	items, err := listing.Output()
 	if err != nil {

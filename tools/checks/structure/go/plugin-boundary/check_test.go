@@ -106,20 +106,20 @@ func TestModuleWalk_FindsThePlantedRequirement(t *testing.T) {
 	mountOnly := "package main\n\n" + imports +
 		"func register(roles roles) error {\n\treturn roles.Discovery.RegisterBuiltIn(other.Manifest, serve(alphaservice.Mount, alpha.Name))\n}\n"
 	root := load.WriteTreeFixture(t, map[string]string{
-		"libs/core/go.mod":                    "module example.test/core\n\ngo 1.26\n\n" + alpha,
-		"libs/clean/go.mod":                   "module example.test/clean\n\ngo 1.26\n",
-		"apps/desktop/go.mod":                 "module example.test/desktop\n\ngo 1.26\n\n" + alpha,
-		"apps/desktop/cmd/numen/main_test.go": registers,
-		"apps/imported/go.mod":                "module example.test/imported\n\ngo 1.26\n\n" + alpha,
-		"apps/imported/cmd/numen/core.go":     uses,
-		"apps/mounted/go.mod":                 "module example.test/mounted\n\ngo 1.26\n\n" + alpha,
-		"apps/mounted/cmd/numen/core.go":      mountOnly,
-		"apps/mobile/go.mod":                  "module example.test/mobile\n\ngo 1.26\n\n" + alpha + beta,
-		"apps/mobile/core/mobile.go":          registers,
-		"apps/mobile/nested/go.mod":           "module example.test/nested\n\ngo 1.26\n\n" + beta,
-		"apps/mobile/nested/core.go":          strings.ReplaceAll(registers, "alpha", "beta"),
-		"node_modules/x/go.mod":               "module example.test/x\n\ngo 1.26\n\n" + alpha,
-		".hidden/go.mod":                      "module example.test/hidden\n\ngo 1.26\n\n" + alpha,
+		"libs/core/go.mod":    "module example.test/core\n\ngo 1.26\n\n" + alpha,
+		"libs/clean/go.mod":   "module example.test/clean\n\ngo 1.26\n",
+		"apps/desktop/go.mod": "module example.test/desktop\n\ngo 1.26\n\n" + alpha,
+		"apps/desktop/notes/cmd/numen-notes/main_test.go": registers,
+		"apps/imported/go.mod":                            "module example.test/imported\n\ngo 1.26\n\n" + alpha,
+		"apps/imported/cmd/app/core.go":                   uses,
+		"apps/mounted/go.mod":                             "module example.test/mounted\n\ngo 1.26\n\n" + alpha,
+		"apps/mounted/cmd/app/core.go":                    mountOnly,
+		"apps/mobile/go.mod":                              "module example.test/mobile\n\ngo 1.26\n\n" + alpha + beta,
+		"apps/mobile/core/mobile.go":                      registers,
+		"apps/mobile/nested/go.mod":                       "module example.test/nested\n\ngo 1.26\n\n" + beta,
+		"apps/mobile/nested/core.go":                      strings.ReplaceAll(registers, "alpha", "beta"),
+		"node_modules/x/go.mod":                           "module example.test/x\n\ngo 1.26\n\n" + alpha,
+		".hidden/go.mod":                                  "module example.test/hidden\n\ngo 1.26\n\n" + alpha,
 	})
 	found := findPluginRequirementsInModules(t, root)
 	want := []string{

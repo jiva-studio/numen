@@ -121,7 +121,7 @@ describe('the golden plugin configuration', () => {
   })
 
   it('sets every size and complexity rule that the base configuration sets for a source, to the same limit', async () => {
-    const window = await resolveRules('apps/desktop/editor', 'src/main.ts')
+    const window = await resolveRules('apps/desktop/notes/ui', 'src/main.ts')
     const library = await resolveRules('libs/core/client', 'src/clients.ts')
     const golden = await lintPlanted(
       { 'frontend/lib/size.ts': 'export const size = 1\n' },
