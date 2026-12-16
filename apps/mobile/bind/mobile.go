@@ -44,6 +44,7 @@ type Core struct {
 	running      *runningCore
 	platform     platform.Inputs
 	settingsFile string
+	pageOrigin   string
 }
 
 // NewCore returns a core with no server running.
@@ -182,7 +183,7 @@ func (c *Core) startLocalServer(
 	// token check.
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,
-		Handler:           allowOrigin(withStreamCancel(streams, refuseIdentityCalls(handler))),
+		Handler:           allowOrigin(c.getPageOrigin(), withStreamCancel(streams, refuseIdentityCalls(handler))),
 	}
 	c.running = &runningCore{
 		lifecycles:  collectLifecycles(plugins.lifecycleServices, handler, token),
@@ -464,10 +465,17 @@ const readHeaderTimeout = 10 * time.Second
 // shutdownTimeout is how long closeServer waits for open HTTP requests to finish.
 const shutdownTimeout = 5 * time.Second
 
-func allowOrigin(next http.Handler) http.Handler {
+func (c *Core) getPageOrigin() string {
+	if c.pageOrigin == "" {
+		return Page
+	}
+	return c.pageOrigin
+}
+
+func allowOrigin(origin string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		head := w.Header()
-		head.Set("Access-Control-Allow-Origin", Page)
+		head.Set("Access-Control-Allow-Origin", origin)
 		head.Set("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
 		head.Set("Access-Control-Allow-Headers", strings.Join([]string{
 			"Authorization", "Content-Type", "Connect-Protocol-Version", "Connect-Timeout-Ms",
