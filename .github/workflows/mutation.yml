@@ -18,6 +18,11 @@ name: Mutation
 # The targets and their shards are found in the tree by
 # `tools/ci-mutation/shards.mjs`: every Go module with tests and every
 # workspace package and plugin with a Vitest config.
+#
+# Only a run of every package on main saves the caches, rewrites the issues and
+# publishes the scores. A run on another ref, or of some packages, reads the
+# cache and reports in its artifacts and job summaries alone, in its own
+# concurrency group.
 on:
   schedule:
     - cron: '23 1 * * 1-6'
@@ -28,9 +33,13 @@ on:
         description: 'Target, as `node tools/ci-mutation/shards.mjs` names it, or all'
         type: string
         default: all
+      packages:
+        description: 'Go package patterns relative to the target, such as ./domain/vector/..., mutated in one shard; empty mutates the whole target'
+        type: string
+        default: ''
 
 concurrency:
-  group: mutation
+  group: ${{ github.ref == 'refs/heads/main' && 'mutation' || format('mutation-{0}', github.ref) }}
   cancel-in-progress: false
 
 permissions:
@@ -44,6 +53,7 @@ jobs:
     outputs:
       matrix: ${{ steps.list.outputs.matrix }}
       targets: ${{ steps.list.outputs.targets }}
+      publish: ${{ github.ref == 'refs/heads/main' && !inputs.packages }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,7 +62,8 @@ jobs:
       - id: list
         env:
           TARGET: ${{ inputs.target || 'all' }}
-        run: node tools/ci-mutation/shards.mjs "$TARGET" >> "$GITHUB_OUTPUT"
+          PACKAGES: ${{ inputs.packages }}
+        run: node tools/ci-mutation/shards.mjs "$TARGET" "$PACKAGES" >> "$GITHUB_OUTPUT"
 
   mutate:
     name: Mutate ${{ matrix.name }}
@@ -146,6 +157,7 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
           SHARD: ${{ matrix.shard }}
+          PACKAGES: ${{ matrix.packages }}
           VITE_CONFIG_NATIVE_IGNORE_WARNING: 'true'
         run: |
           while sleep 30; do
@@ -160,7 +172,14 @@ jobs:
             --uid="$(id -u)" --gid="$(id -g)" \
             -p MemoryMax=12G -p MemorySwapMax=0 -p OOMPolicy=continue \
             -- env "PATH=$PATH" "HOME=$HOME" \
-            node tools/ci-mutation/mutate.mjs "$TARGET" --shard "$SHARD"
+            node tools/ci-mutation/mutate.mjs "$TARGET" --shard "$SHARD" --packages "$PACKAGES"
+
+      - name: Write the survivors to the summary
+        if: always()
+        env:
+          TARGET: ${{ matrix.target }}
+          NAME: ${{ matrix.name }}
+        run: node tools/ci-mutation/summary.mjs "$TARGET" "$NAME" >> "$GITHUB_STEP_SUMMARY"
 
       # download-artifact puts a lone artifact at the root, so the file carries the shard's name.
       - name: Name the cache by its shard
@@ -197,7 +216,7 @@ jobs:
   cache:
     name: Cache ${{ matrix.target }}
     needs: [shards, mutate]
-    if: always() && needs.shards.result == 'success'
+    if: always() && needs.shards.result == 'success' && needs.shards.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -237,7 +256,7 @@ jobs:
   issues:
     name: Issues
     needs: [shards, mutate]
-    if: always() && needs.shards.result == 'success'
+    if: always() && needs.shards.result == 'success' && needs.shards.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -280,7 +299,7 @@ jobs:
   quality:
     name: Plugin quality
     needs: [shards, mutate]
-    if: always() && needs.shards.result == 'success'
+    if: always() && needs.shards.result == 'success' && needs.shards.outputs.publish == 'true'
     environment: production
     concurrency:
       group: plugin-quality-publish
