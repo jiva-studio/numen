@@ -3,6 +3,7 @@ package devicelink
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
 	"crypto/rand"
 	"errors"
 	"testing"
@@ -266,7 +267,7 @@ func TestAGrantTheJoinerCannotUseEndsTheLink(t *testing.T) {
 			t.Errorf("%s: the link is %+v, want failed as invalid", name, link.progress)
 		}
 		if sent := readSent(t, link, a.hostEnd); len(sent) != 1 || !bytes.Equal(sent[0], encodeRefuse(identitydomain.LinkReasonStaleChain)) {
-			t.Errorf("%s: the joiner sent %v, want one refusal", name, sent)
+			t.Errorf("%s: the joiner sent %v, want one rejection", name, sent)
 		}
 	}
 }
@@ -380,14 +381,14 @@ func TestAChainTheServerRejectedTwiceEndsTheLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	if link.progress.Phase != identitydomain.LinkPhasePublishing || !link.progress.IsRebuilt {
-		t.Fatalf("after the first refusal the link is %+v, want it rebuilt", link.progress)
+		t.Fatalf("after the first rejection the link is %+v, want it rebuilt", link.progress)
 	}
 	if err := host.answerLocked(t.Context(), a.store, link, false, a.state.Chain.Bytes()); err != nil {
 		t.Fatal(err)
 	}
 
 	if link.progress.Phase != identitydomain.LinkPhaseFailed || link.progress.Reason != identitydomain.LinkReasonStaleChain {
-		t.Errorf("after the second refusal the link is %+v, want failed on a stale chain", link.progress)
+		t.Errorf("after the second rejection the link is %+v, want failed on a stale chain", link.progress)
 	}
 }
 
@@ -409,7 +410,7 @@ func TestARejectionWithAnUnusableHeadEndsTheLink(t *testing.T) {
 			t.Errorf("%s: the link is %+v, want failed on a stale chain", name, link.progress)
 		}
 		if sent := readSent(t, link, a.joinerEnd); len(sent) != 1 || !bytes.Equal(sent[0], encodeRefuse(identitydomain.LinkReasonStaleChain)) {
-			t.Errorf("%s: the host sent %v, want one refusal", name, sent)
+			t.Errorf("%s: the host sent %v, want one rejection", name, sent)
 		}
 	}
 }
@@ -495,7 +496,7 @@ func TestAnApprovalTheChainCannotTakeEndsTheLink(t *testing.T) {
 		t.Errorf("the link is %+v, want failed on a stale chain", link.progress)
 	}
 	if sent := readSent(t, link, a.joinerEnd); len(sent) != 1 || !bytes.Equal(sent[0], encodeRefuse(identitydomain.LinkReasonStaleChain)) {
-		t.Errorf("the host sent %v, want one refusal", sent)
+		t.Errorf("the host sent %v, want one rejection", sent)
 	}
 }
 
@@ -863,14 +864,14 @@ func TestARevokeIsBuiltAgainThreeTimesAtMost(t *testing.T) {
 	for attempt := 1; attempt <= 3; attempt++ {
 		before := a.store.ticker.getVersion()
 		if err := answer.Execute(t.Context(), false, state.Chain.Bytes()); err != nil {
-			t.Fatalf("refusal %d: %v", attempt, err)
+			t.Fatalf("rejection %d: %v", attempt, err)
 		}
 		if a.store.revoke == nil || a.store.revoke.attempts != attempt || a.store.ticker.getVersion() == before {
-			t.Fatalf("after refusal %d the revoke is %+v, want it built again", attempt, a.store.revoke)
+			t.Fatalf("after rejection %d the revoke is %+v, want it built again", attempt, a.store.revoke)
 		}
 	}
 	if err := answer.Execute(t.Context(), false, state.Chain.Bytes()); !errors.Is(err, identitydomain.ErrRevokeRaced) {
-		t.Errorf("the fourth refusal: %v, want ErrRevokeRaced", err)
+		t.Errorf("the fourth rejection: %v, want ErrRevokeRaced", err)
 	}
 }
 
@@ -984,7 +985,7 @@ func isEvery(err error, targets []error) bool {
 	return true
 }
 
-func TestAChainThatDoesNotParseIsRefusedBeforeTheStateIsRead(t *testing.T) {
+func TestAChainThatDoesNotParseIsRejectedBeforeTheStateIsRead(t *testing.T) {
 	a := newAccount(t)
 
 	err := NewAdoptChain(a.withRecord(faultyRecord{IdentityRecord: a.record, read: errFaulty})).Execute(t.Context(), []byte("noise"))
@@ -1115,5 +1116,23 @@ func TestTheBoundariesOfARevokeAreAChangeOfTheLinks(t *testing.T) {
 
 	if a.store.ticker.getVersion() == before {
 		t.Errorf("the version stayed %d, want a new one", before)
+	}
+}
+
+func TestAJoinOneByteShorterThanTheKeysIsNoJoin(t *testing.T) {
+	if _, err := decodeJoin(make([]byte, ed25519.PublicKeySize+32-1)); !errors.Is(err, errBadMessage) {
+		t.Errorf("a join of %d bytes: %v, want errBadMessage", ed25519.PublicKeySize+32-1, err)
+	}
+}
+
+func TestGetLinkWorkWithNoWaitStartsNoTimer(t *testing.T) {
+	clock := &timerClock{now: getStart(), lastWait: -1, ch: make(chan time.Time)}
+
+	if _, err := (&GetLinkWork{links: newLinkStore(&changeSignal{}), clock: clock}).Execute(t.Context(), 0, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	if clock.lastWait != -1 {
+		t.Errorf("the clock started a timer of %v, want none", clock.lastWait)
 	}
 }

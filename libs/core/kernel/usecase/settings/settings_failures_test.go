@@ -18,10 +18,10 @@ const unencodable = "unencodable"
 
 var errUnencodable = errors.New("the value has no JSON")
 
-// refusingCodec is JSON that has no text for the string unencodable.
-type refusingCodec struct{ jsonCodec }
+// failingCodec is JSON that has no text for the string unencodable.
+type failingCodec struct{ jsonCodec }
 
-func (c refusingCodec) Encode(value any) (string, error) {
+func (c failingCodec) Encode(value any) (string, error) {
 	if value == any(unencodable) {
 		return "", errUnencodable
 	}
@@ -88,7 +88,7 @@ func TestAnAppearanceWithAValueThatHasNoJSONWritesNothing(t *testing.T) {
 	declared := [][]string{{"app", "appearance", "theme"}, {"app", "appearance", "mode"}}
 	write := settings.NewWriteSettings(settings.NewCheckSettings(jsonCodec{}, declare(declared...), nil, none.PluginSettings{}), file, refreshRecorder{new([]string)})
 
-	err := settings.NewWriteAppearance(refusingCodec{}, write).Execute(themedomain.Appearance{ThemeName: unencodable, Mode: themedomain.Light})
+	err := settings.NewWriteAppearance(failingCodec{}, write).Execute(themedomain.Appearance{ThemeName: unencodable, Mode: themedomain.Light})
 
 	if !errors.Is(err, errUnencodable) {
 		t.Errorf("the error is %v, want the one of the codec", err)
@@ -103,7 +103,7 @@ func TestAValueAPluginChangesThatHasNoJSONIsNotSaved(t *testing.T) {
 	file := &memoryFile{}
 	write := settings.NewWriteSettings(settings.NewCheckSettings(jsonCodec{}, declare([]string{"org.example.scans", "depth"}), nil, host), file, refreshRecorder{new([]string)})
 	apply := settings.NewApplyToPlugins(settings.ApplyToPluginsDeps{
-		Codec: refusingCodec{}, Config: host, Write: write, Notify: newNotifier(host, nil, nil), Hosts: &settings.HostSubscriptions{},
+		Codec: failingCodec{}, Config: host, Write: write, Notify: newNotifier(host, nil, nil), Hosts: &settings.HostSubscriptions{},
 	})
 	apply.Execute(t.Context(), nil, plugin.Performance{Profile: "fast"})
 
@@ -127,7 +127,7 @@ func TestTheValuesThatCanBeListedAreListedWithTheFailuresOfTheRest(t *testing.T)
 	}}
 	app := appDeclarations{{Key: "appearance.theme"}}
 	plugins := pluginInfos{{ID: "org.example.scans", Settings: []plugin.Setting{{Key: "depth"}}}}
-	list := settings.NewListSettingValues(refusingCodec{}, func() (settings.StoredSettings, error) {
+	list := settings.NewListSettingValues(failingCodec{}, func() (settings.StoredSettings, error) {
 		return connectionsUnreadable{values}, nil
 	}, nil, app, plugins)
 
@@ -195,7 +195,7 @@ func TestAPluginSettingThatIsNoJSONIsSkippedAndTheRestIsGiven(t *testing.T) {
 	}
 }
 
-func TestAPluginSettingThePluginRefusesIsReported(t *testing.T) {
+func TestAPluginSettingThePluginRejectsIsReported(t *testing.T) {
 	var reported []error
 	notify := settings.NewNotifyPlugins(settings.NotifyPluginsDeps{
 		Codec: jsonCodec{}, Apply: func(context.Context, string, string, any) error { return errRead }, Config: &pluginHost{},
@@ -205,7 +205,7 @@ func TestAPluginSettingThePluginRefusesIsReported(t *testing.T) {
 	notify.Execute(t.Context(), []settingsdomain.Setting{setting(`3`, "org.example.scans", "depth"), setting(`4`, "org.example.scans", "width")})
 
 	if len(reported) != 2 || !errors.Is(reported[0], errRead) {
-		t.Errorf("the reports are %v, want both refusals", reported)
+		t.Errorf("the reports are %v, want both rejections", reported)
 	}
 }
 
@@ -322,5 +322,17 @@ func TestTheKeepFlagWithoutAKeeperIsOnlyStored(t *testing.T) {
 
 	if !slices.Equal(runtime.events, []string{"replace kept"}) {
 		t.Errorf("events = %v, want the value stored only", runtime.events)
+	}
+}
+
+func TestTheKeepFlagTurnedOffReleasesThePlugin(t *testing.T) {
+	runtime := newPluginRuntime()
+
+	if err := newKeepingApplier(runtime).Execute(t.Context(), "org.example.scans", settingsdomain.HostFieldKept, false); err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Contains(runtime.events, "release") || slices.Contains(runtime.events, "keep") {
+		t.Errorf("events = %v, want the plugin released", runtime.events)
 	}
 }

@@ -15,12 +15,12 @@ import (
 func TestAManagedVaultIsNotAddedWhenTheIdentityOfItsFolderCannotBeRead(t *testing.T) {
 	t.Parallel()
 	registry := registryAt(t)
-	identity := refusingIdentity{vaultID: func(string) (domain.VaultID, bool, error) { return "", false, errRefused }}
+	identity := failingIdentity{vaultID: func(string) (domain.VaultID, bool, error) { return "", false, errFailed }}
 	add := vaults.NewAdd(identity, registry, registry, registry, testsupport.NewClock(), fixedHome(filepath.Join(t.TempDir(), "home")))
 
 	_, err := add.ExecuteManaged(folder(t, "Food"), "Food", managingPlugin)
 
-	if !errors.Is(err, errRefused) {
+	if !errors.Is(err, errFailed) {
 		t.Errorf("the error is %v, want the one of the identity", err)
 	}
 	if listed, err := registry.List(); err != nil || len(listed) != 0 {
@@ -31,7 +31,7 @@ func TestAManagedVaultIsNotAddedWhenTheIdentityOfItsFolderCannotBeRead(t *testin
 func TestANewFolderIsAddedWithoutAskingAnOldLocation(t *testing.T) {
 	t.Parallel()
 	registry := registryAt(t)
-	identity := refusingIdentity{vaultID: func(string) (domain.VaultID, bool, error) { return "", false, errRefused }}
+	identity := failingIdentity{vaultID: func(string) (domain.VaultID, bool, error) { return "", false, errFailed }}
 	add := vaults.NewAdd(identity, registry, registry, registry, testsupport.NewClock(), fixedHome(filepath.Join(t.TempDir(), "home")))
 
 	if _, err := add.Execute(folder(t, "notes"), ""); err != nil {
@@ -52,7 +52,7 @@ func TestAMovedVaultAddedForAnotherPluginIsManagedByThatPlugin(t *testing.T) {
 	if err := os.Rename(from, to); err != nil {
 		t.Fatal(err)
 	}
-	carriesNone := refusingIdentity{vaultID: func(string) (domain.VaultID, bool, error) { return "", false, nil }}
+	carriesNone := failingIdentity{vaultID: func(string) (domain.VaultID, bool, error) { return "", false, nil }}
 	again := vaults.NewAdd(carriesNone, registry, registry, registry, testsupport.NewClock(), home)
 
 	added, err := again.ExecuteManaged(to, "Food", "md.numen.tools.backup")
@@ -65,20 +65,20 @@ func TestAMovedVaultAddedForAnotherPluginIsManagedByThatPlugin(t *testing.T) {
 	}
 }
 
-type refusingRecorder struct{ err error }
+type failingRecorder struct{ err error }
 
-func (r refusingRecorder) RecordOpened(domain.VaultID) error { return r.err }
+func (r failingRecorder) RecordOpened(domain.VaultID) error { return r.err }
 
 func TestEnsureRegisteredAddsNothingWhenTheLookupFails(t *testing.T) {
 	t.Parallel()
 	registry := registryAt(t)
 	identity := vaultreader.Identity{}
 	add := vaults.NewAdd(identity, registry, registry, registry, testsupport.NewClock(), fixedHome(filepath.Join(t.TempDir(), "home")))
-	ensure := vaults.NewEnsureRegistered(identity, refusingRegistry{VaultRegistry: registry, find: errRefused}, add, registry)
+	ensure := vaults.NewEnsureRegistered(identity, failingRegistry{VaultRegistry: registry, find: errFailed}, add, registry)
 
 	_, err := ensure.Execute(folder(t, "pond"), "", false)
 
-	if !errors.Is(err, errRefused) {
+	if !errors.Is(err, errFailed) {
 		t.Errorf("the error is %v, want the one of the lookup", err)
 	}
 	if listed, err := registry.List(); err != nil || len(listed) != 0 {
@@ -106,11 +106,11 @@ func TestEnsureRegisteredFailsWhenTheVaultOpenedLastCannotBeRecorded(t *testing.
 	registry := registryAt(t)
 	identity := vaultreader.Identity{}
 	add := vaults.NewAdd(identity, registry, registry, registry, testsupport.NewClock(), fixedHome(filepath.Join(t.TempDir(), "home")))
-	ensure := vaults.NewEnsureRegistered(identity, registry, add, refusingRecorder{err: errRefused})
+	ensure := vaults.NewEnsureRegistered(identity, registry, add, failingRecorder{err: errFailed})
 
 	_, err := ensure.Execute(folder(t, "pond"), "", true)
 
-	if !errors.Is(err, errRefused) {
+	if !errors.Is(err, errFailed) {
 		t.Errorf("the error is %v, want the one of the recorder", err)
 	}
 }
@@ -124,9 +124,9 @@ func TestAnEraseWhoseConfirmationFailsTouchesNothing(t *testing.T) {
 	_, second, registry := twoVaults(t)
 	erasing := newErase(registry)
 
-	res, err := vaults.NewEraseByName(registry, erasing.erase).ExecuteByName(t.Context(), second.Name, failingConfirmation{err: errRefused})
+	res, err := vaults.NewEraseByName(registry, erasing.erase).ExecuteByName(t.Context(), second.Name, failingConfirmation{err: errFailed})
 
-	if !errors.Is(err, errRefused) {
+	if !errors.Is(err, errFailed) {
 		t.Errorf("the error is %v, want the one of the confirmation", err)
 	}
 	if res.Vault.ID != second.ID || res.IsTrashed {
@@ -163,9 +163,9 @@ func TestAListThatCannotBeReadIsNoListOfVaults(t *testing.T) {
 	t.Parallel()
 	registry := registryAt(t)
 
-	listed, err := vaults.NewListVaults(refusingRegistry{VaultRegistry: registry, list: errRefused}, folders{}).Execute()
+	listed, err := vaults.NewListVaults(failingRegistry{VaultRegistry: registry, list: errFailed}, folders{}).Execute()
 
-	if !errors.Is(err, errRefused) || listed != nil {
+	if !errors.Is(err, errFailed) || listed != nil {
 		t.Errorf("the list is %+v and the error %v, want no list and the reason", listed, err)
 	}
 }

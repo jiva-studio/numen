@@ -55,9 +55,9 @@ func (f brokenFolders) RemoveEmptyFolder(path string) error {
 	return f.Folders.RemoveEmptyFolder(path)
 }
 
-type refusingRemover struct{ err error }
+type failingRemover struct{ err error }
 
-func (r refusingRemover) Remove(domain.VaultID) error { return r.err }
+func (r failingRemover) Remove(domain.VaultID) error { return r.err }
 
 type brokenUser struct {
 	fixedFolders
@@ -83,7 +83,7 @@ type brokenRemoteScene struct {
 	provider *fakeProvider
 	folders  brokenFolders
 	user     brokenUser
-	list     refusingRegistry
+	list     failingRegistry
 	remover  vaultport.VaultRemover
 	parent   string
 }
@@ -97,7 +97,7 @@ func newBrokenRemoteScene(t *testing.T) *brokenRemoteScene {
 		provider: &fakeProvider{},
 		folders:  brokenFolders{fails: map[string]error{}, asked: &[]string{}},
 		user:     brokenUser{fixedFolders: fixedFolders{home: filepath.Join(parent, "home"), documents: filepath.Join(parent, "Documents")}},
-		list:     refusingRegistry{VaultRegistry: registry},
+		list:     failingRegistry{VaultRegistry: registry},
 		remover:  registry,
 		parent:   parent,
 	}
@@ -137,24 +137,24 @@ func TestARemoteVaultPathWithATrailingSeparatorIsTheFolderItself(t *testing.T) {
 func TestARemoteVaultIsNotOpenedWhenTheMachineFails(t *testing.T) {
 	cases := map[string]func(s *brokenRemoteScene) string{
 		"the home folder": func(s *brokenRemoteScene) string {
-			s.user.home = errRefused
+			s.user.home = errFailed
 			return filepath.Join(s.parent, "Notes")
 		},
 		"the parent folder": func(s *brokenRemoteScene) string {
-			s.folders.fails["state "+s.parent] = errRefused
+			s.folders.fails["state "+s.parent] = errFailed
 			return filepath.Join(s.parent, "Notes")
 		},
 		"the folder": func(s *brokenRemoteScene) string {
 			path := filepath.Join(s.parent, "Notes")
-			s.folders.fails["state "+path] = errRefused
+			s.folders.fails["state "+path] = errFailed
 			return path
 		},
 		"the list": func(s *brokenRemoteScene) string {
-			s.list.list = errRefused
+			s.list.list = errFailed
 			return filepath.Join(s.parent, "Notes")
 		},
 		"the new folder": func(s *brokenRemoteScene) string {
-			s.folders.fails["create"] = errRefused
+			s.folders.fails["create"] = errFailed
 			return filepath.Join(s.parent, "Notes")
 		},
 	}
@@ -165,7 +165,7 @@ func TestARemoteVaultIsNotOpenedWhenTheMachineFails(t *testing.T) {
 
 		err := s.open(t, path)
 
-		if !errors.Is(err, errRefused) {
+		if !errors.Is(err, errFailed) {
 			t.Errorf("%s: the error is %v, want the one of the machine", name, err)
 		}
 		if len(s.provider.connected) != 0 || s.countVaults(t) != 0 {
@@ -179,9 +179,9 @@ func TestARemoteVaultIsNotOpenedWhenTheMachineFails(t *testing.T) {
 
 func TestAFailedConnectionReportsEveryStepOfTheUndoThatFails(t *testing.T) {
 	cases := map[string]func(s *brokenRemoteScene){
-		"the list":                 func(s *brokenRemoteScene) { s.remover = refusingRemover{err: errRefused} },
-		"what the call made":       func(s *brokenRemoteScene) { s.folders.fails["remove created"] = errRefused },
-		"the folder the call made": func(s *brokenRemoteScene) { s.folders.fails["remove empty"] = errRefused },
+		"the list":                 func(s *brokenRemoteScene) { s.remover = failingRemover{err: errFailed} },
+		"what the call made":       func(s *brokenRemoteScene) { s.folders.fails["remove created"] = errFailed },
+		"the folder the call made": func(s *brokenRemoteScene) { s.folders.fails["remove empty"] = errFailed },
 	}
 	down := errors.New("the server is down")
 
@@ -192,13 +192,13 @@ func TestAFailedConnectionReportsEveryStepOfTheUndoThatFails(t *testing.T) {
 
 		err := s.open(t, filepath.Join(s.parent, "Notes"))
 
-		if !errors.Is(err, down) || !errors.Is(err, errRefused) {
+		if !errors.Is(err, down) || !errors.Is(err, errFailed) {
 			t.Errorf("%s: the error is %v, want the failed connection and the failed undo", name, err)
 		}
 	}
 }
 
-func TestAPlaceThatCannotHoldARemoteVaultIsRefusedWithItsReason(t *testing.T) {
+func TestAPlaceThatCannotHoldARemoteVaultIsRejectedWithItsReason(t *testing.T) {
 	s := newBrokenRemoteScene(t)
 	holder := filepath.Join(s.parent, "Holder")
 	if err := os.WriteFile(holder, []byte("x"), 0o600); err != nil {
@@ -228,12 +228,12 @@ func TestAPlaceThatCannotHoldARemoteVaultIsRefusedWithItsReason(t *testing.T) {
 	}
 }
 
-func TestADiskOrTheHomeFolderIsRefusedBeforeTheFilesystemIsAsked(t *testing.T) {
+func TestADiskOrTheHomeFolderIsRejectedBeforeTheFilesystemIsAsked(t *testing.T) {
 	cases := map[string]func(s *brokenRemoteScene) string{
 		"a whole disk":    func(s *brokenRemoteScene) string { return filepath.VolumeName(s.parent) + string(os.PathSeparator) },
 		"the home folder": func(s *brokenRemoteScene) string { return filepath.Join(s.parent, "home") },
 		"a home folder that cannot be read": func(s *brokenRemoteScene) string {
-			s.user.home = errRefused
+			s.user.home = errFailed
 			return filepath.Join(s.parent, "Notes")
 		},
 	}
@@ -250,7 +250,7 @@ func TestADiskOrTheHomeFolderIsRefusedBeforeTheFilesystemIsAsked(t *testing.T) {
 	}
 }
 
-func TestARemoteVaultInsideAVaultIsRefusedBeforeItsFolderIsMade(t *testing.T) {
+func TestARemoteVaultInsideAVaultIsRejectedBeforeItsFolderIsMade(t *testing.T) {
 	s := newBrokenRemoteScene(t)
 	parent, err := filepath.EvalSymlinks(s.parent)
 	if err != nil {
@@ -260,7 +260,7 @@ func TestARemoteVaultInsideAVaultIsRefusedBeforeItsFolderIsMade(t *testing.T) {
 	if err := s.open(t, existing); err != nil {
 		t.Fatal(err)
 	}
-	s.folders.fails["create"] = errRefused
+	s.folders.fails["create"] = errFailed
 
 	err = s.open(t, filepath.Join(existing, "Notes"))
 
@@ -276,16 +276,16 @@ func TestASuggestedFolderIsNoSuggestionWhenTheMachineFails(t *testing.T) {
 	asked := &[]string{}
 	cases := map[string]*vaults.SuggestVaultPath{
 		"the Documents folder": vaults.NewSuggestVaultPath(func() string { return "" },
-			brokenUser{documents: errRefused}, vaultfolder.Folders{}, vaultfolder.Folders{}),
+			brokenUser{documents: errFailed}, vaultfolder.Folders{}, vaultfolder.Folders{}),
 		"the folder": vaults.NewSuggestVaultPath(func() string { return "" },
 			fixedFolders{home: parent, documents: documents}, vaultfolder.Folders{},
-			brokenFolders{fails: map[string]error{"state " + filepath.Join(documents, "Notes"): errRefused}, asked: asked}),
+			brokenFolders{fails: map[string]error{"state " + filepath.Join(documents, "Notes"): errFailed}, asked: asked}),
 	}
 
 	for name, suggest := range cases {
 		got, err := suggest.Execute("Notes", "")
 
-		if !errors.Is(err, errRefused) || got != (vaults.SuggestedPath{}) {
+		if !errors.Is(err, errFailed) || got != (vaults.SuggestedPath{}) {
 			t.Errorf("%s: the suggestion is %+v and the error %v, want none and the reason", name, got, err)
 		}
 	}
