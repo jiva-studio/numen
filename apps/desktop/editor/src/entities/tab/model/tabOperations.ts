@@ -176,6 +176,21 @@ export function createTabOpeners(store: TabStore) {
     return id
   }
 
+  /**
+   * Opens an open tab again on another path, under its id and in its place in the panes, so the
+   * links of the tab stay. The tab is left as it was where its kind fails to open on the path.
+   */
+  const reopenTab = (id: string, targetPath: string): void => {
+    const one = store.open.value.get(id)
+    if (!one) return
+    const scope = effectScope(true)
+    const state = openInScope(scope, () => one.kind.open(targetPath, id))
+    destroyTab(one, id)
+    store.drop(id)
+    store.scopes.set(id, scope)
+    store.open.value = new Map(store.open.value).set(id, { kind: one.kind, state })
+  }
+
   const createTab = (kind: string, targetPath = ''): Promise<string> =>
     new Promise((resolve) => {
       resolve(createTabNow(kind, targetPath))
@@ -201,6 +216,7 @@ export function createTabOpeners(store: TabStore) {
 
   return {
     createTab,
+    reopenTab,
     openSavedTab,
     openTabOfKind,
     openTabAdjacentOfKind,

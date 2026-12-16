@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "protocol": 1,
   "description": "Built-in AI assistant that chats through a connection to OpenRouter, OpenAI or an OpenAI-compatible server",
-  "targets": ["desktop.editor", "desktop.flashcards"],
+  "targets": ["desktop.notes", "desktop.cards"],
   "contributes": {
     "category": "agents",
     "operations": [{ "name": "acp.task", "title": "run agent tasks" }],

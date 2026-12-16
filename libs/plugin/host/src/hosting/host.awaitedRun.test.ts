@@ -32,7 +32,7 @@ function createHost(hasFrontend: boolean) {
     getContentTypes: () => ({ png: 'image/png' }),
     hasPluginFrontend: () => hasFrontend,
     runBackendHandler,
-    target: 'desktop.editor',
+    target: 'desktop.notes',
     registerKind: vi.fn(() => vi.fn()),
     registerExtensionReader: vi.fn(() => vi.fn()),
     openTab: vi.fn(async () => 'tab-1'),

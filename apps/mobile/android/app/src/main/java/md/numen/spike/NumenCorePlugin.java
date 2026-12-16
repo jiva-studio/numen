@@ -2,10 +2,12 @@ package md.numen.spike;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
 import android.content.Intent;
 import android.os.Build;
 import android.util.Log;
 
+import java.io.File;
 import androidx.activity.result.ActivityResult;
 
 import java.util.Locale;
@@ -54,6 +56,9 @@ public class NumenCorePlugin extends Plugin {
         return CORE_HOLDER.get(created -> {
             Context appContext = getContext().getApplicationContext();
             created.setKeyVault(new AndroidKeyVault(appContext != null ? appContext : getContext()));
+            if ((getContext().getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+                created.setSettingsFile(new File(getContext().getFilesDir(), "numen.json").getAbsolutePath());
+            }
             created.setDeviceName(getDeviceName());
         });
     }

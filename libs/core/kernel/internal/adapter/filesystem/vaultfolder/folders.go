@@ -46,6 +46,23 @@ func (Folders) GetFolderState(path string) (vaultdomain.FolderState, error) {
 	return vaultdomain.FolderState{Exists: true, IsFolder: true, IsEmpty: len(entries) == 0}, nil
 }
 
+// GetRealPath returns the path with every link on the way to it resolved. The part of the path below the
+// nearest folder that exists stays as written.
+func (Folders) GetRealPath(path string) string {
+	rest := ""
+	for current := filepath.Clean(path); ; {
+		if resolved, err := filepath.EvalSymlinks(current); err == nil {
+			return filepath.Join(resolved, rest)
+		}
+		parent := filepath.Dir(current)
+		if parent == current {
+			return path
+		}
+		rest = filepath.Join(filepath.Base(current), rest)
+		current = parent
+	}
+}
+
 // CreateFolder makes the folder at the path. Its parent exists.
 func (Folders) CreateFolder(path string) error {
 	return os.Mkdir(path, 0o755)

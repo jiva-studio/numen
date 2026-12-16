@@ -15,21 +15,17 @@ const PartBytes = 64 << 10
 
 // Cut returns the segments of text. Each section heading is a segment of its own, placed before the
 // text segment that starts at the section's offset.
-func Cut(text string, sections []epub.Part, places epub.Places) ([]domain.TextSegment, error) {
+func Cut(text string, sections []epub.Part, places epub.Places) []domain.TextSegment {
 	cutter := segmentCut{text: text, sections: sections, blocks: places.Blocks}
 	var segments []domain.TextSegment
 	from := 0
 	for {
-		selector, err := getSelector(places, from)
-		// gomutants:disable-next-line BRANCH_IF reason="cfiSelector consists of a string field that always marshals"
-		if err != nil {
-			return nil, err
-		}
+		selector := getSelector(places, from)
 		for _, title := range cutter.openAt(from) {
 			segments = append(segments, domain.TextSegment{Text: "", Heading: title, Selector: selector})
 		}
 		if from >= len(text) {
-			return segments, nil
+			return segments
 		}
 		to := cutter.getEnd(from)
 		segments = append(segments, domain.TextSegment{Text: text[from:to], Heading: "", Selector: selector})
@@ -37,10 +33,10 @@ func Cut(text string, sections []epub.Part, places epub.Places) ([]domain.TextSe
 	}
 }
 
-func getSelector(places epub.Places, offset int) (domain.Selector, error) {
+func getSelector(places epub.Places, offset int) domain.Selector {
 	place, ok := places.GetCFI(offset)
 	if !ok {
-		return "", nil
+		return ""
 	}
 	return cfiSelector{CFI: place.String()}.encode()
 }

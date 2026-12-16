@@ -17,14 +17,15 @@ import { createTestHostDeps, type TestHostDeps } from '../testing/hostDeps'
 const styles = createPluginStyles()
 
 const NO_HOST = createTestHostDeps({
-  target: 'desktop.editor',
+  target: 'desktop.notes',
   registerKind: () => () => undefined,
 })
 
 const createReaderTabKind = (
   pluginId: string,
   registration: Parameters<typeof createReaderKindOver>[1],
-) => createReaderKindOver(pluginId, registration, { styles })
+  extensions: readonly string[] = [],
+) => createReaderKindOver(pluginId, registration, { styles, extensions })
 
 const createCustomTabKind = (
   pluginId: string,
@@ -170,6 +171,44 @@ describe('createReaderTabKind', () => {
       title: 'Alice in Wonderland',
     })
   })
+
+  it('accepts the files of the extensions the reader declares, and no other', () => {
+    const readerKind = createReaderTabKind(
+      'md.example.reader',
+      { id: 'reader-pdf', component: STUB_COMPONENT, title: 'PDF Reader' },
+      ['.pdf', 'djvu'],
+    )
+    const canShow = readerKind.address?.canShow
+
+    expect(canShow?.('Library/Field Guide.pdf')).toBe(true)
+    expect(canShow?.('Library/Atlas.DJVU')).toBe(true)
+    expect(canShow?.('Notes/Field Guide.md')).toBe(false)
+    expect(canShow?.('Library/pdf')).toBe(false)
+    expect(canShow?.('Library/.pdf')).toBe(false)
+  })
+})
+
+describe('the note tab kind', () => {
+  it('accepts note paths and no other file', () => {
+    const canShow = createFlatCustomTabKind('md.numen.notes', {
+      kind: 'note',
+      component: STUB_COMPONENT,
+    }).address?.canShow
+
+    expect(canShow?.('Notes/Harbor.md')).toBe(true)
+    expect(canShow?.('Library/Field Guide.pdf')).toBe(false)
+  })
+
+  it('takes what the registration declares it accepts', () => {
+    const canShow = createFlatCustomTabKind('md.example.outline', {
+      kind: 'outline',
+      component: STUB_COMPONENT,
+      canShow: (path) => path.endsWith('.opml'),
+    }).address?.canShow
+
+    expect(canShow?.('Plans/Harbor.opml')).toBe(true)
+    expect(canShow?.('Notes/Harbor.md')).toBe(false)
+  })
 })
 
 describe('createCustomTabKind', () => {
@@ -225,7 +264,7 @@ describe('createCustomTabKind', () => {
         title: 'Markdown Note',
       },
       {
-        target: 'desktop.editor',
+        target: 'desktop.notes',
         registerKind: () => vi.fn(),
         registerExtensionReader: () => vi.fn(),
         openTab: async () => '',
@@ -257,7 +296,7 @@ describe('createCustomTabKind', () => {
 describe('createCustomTabKind (loading)', () => {
   const registration = { kind: 'note', component: STUB_COMPONENT, title: 'Markdown Note' }
   const createHost = (readNote?: (path: string) => Promise<string | undefined>) => ({
-    target: 'desktop.editor',
+    target: 'desktop.notes',
     registerKind: () => vi.fn(),
     registerExtensionReader: () => vi.fn(),
     openTab: () => Promise.resolve(''),
@@ -294,7 +333,7 @@ describe('createCustomTabKind (loading)', () => {
 
 describe('createCustomTabKind (failed writes)', () => {
   const host = (writeNote: (path: string, body: string) => Promise<void>) => ({
-    target: 'desktop.editor',
+    target: 'desktop.notes',
     registerKind: () => vi.fn(),
     registerExtensionReader: () => vi.fn(),
     openTab: () => Promise.resolve(''),

@@ -36,7 +36,7 @@ func CreateTestPluginTree(t *testing.T, dir string) {
 		"version": "1.0.0",
 		"description": "Sample",
 		"capabilities": ["tools"],
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"activationEvents": [{"event": "onIndexChanged"}],
 		"contributes": {
 			"readers": [{"id": "pdf", "contentTypes": ["application/pdf"], "rank": "default"}]

@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "protocol": 1,
   "description": "External AI assistants via the Agent Client Protocol, such as Gemini CLI, OpenCode and Goose",
-  "targets": ["desktop.editor", "desktop.flashcards"],
+  "targets": ["desktop.notes", "desktop.cards"],
   "contributes": {
     "category": "agents",
     "operations": [{ "name": "acp.task", "title": "run agent tasks" }],

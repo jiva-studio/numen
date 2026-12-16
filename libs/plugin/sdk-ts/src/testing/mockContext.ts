@@ -258,7 +258,7 @@ export function createMockPluginContext(initialValues?: MockPluginContextInit): 
   return {
     identity: {
       id: init.pluginId ?? 'test.plugin',
-      target: init.target ?? 'desktop.editor',
+      target: init.target ?? 'desktop.notes',
       subscriptions,
       app: init.app ?? DEFAULT_APP,
       legal: init.legal ?? [],

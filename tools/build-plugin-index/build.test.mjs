@@ -13,7 +13,7 @@ const sample = (id, extra = {}) => ({
   id,
   name: id,
   version: '1.0.0',
-  targets: ['desktop.editor'],
+  targets: ['desktop.notes'],
   contributes: {
     feature: 'Samples',
     category: 'tools',
@@ -78,7 +78,7 @@ test('a plugin id declared twice is an error', () => {
 })
 
 test('a manifest that does not fit the schema is an error naming the file', () => {
-  withPlugins({ a: sample('org.example.a', { targets: 'desktop.editor' }) }, (root) => {
+  withPlugins({ a: sample('org.example.a', { targets: 'desktop.notes' }) }, (root) => {
     assert.throws(() => buildIndex(root), /manifest\.json/)
   })
 })

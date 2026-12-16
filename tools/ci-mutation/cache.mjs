@@ -7,18 +7,23 @@
  * Every shard reads the target's cache from `.mutation/cache/` and
  * writes it back with its own results. `<dir>` holds the file each shard
  * wrote, named by the shard: `<shard name>.gomutants.json` or
- * `<shard name>.stryker.json`. Each file or package is taken from the shard
+ * `<shard name>.stryker.json`, and beside a Go shard's cache
+ * `<shard name>.paths.json`, the paths its gomutants run keyed the files by.
+ * Each file or package is taken from the shard
  * that holds it under the current count, and from the previous cache when that
  * shard left nothing.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { listShards } from './shards.mjs'
 import { OUTPUT, getShardOwners, getTarget, root } from './targets.mjs'
 
 /** The name of a target's cache file, as each tool writes it, or of a shard's copy of it. */
 export const getCacheFile = (target, name = target.name) =>
   `${name}.${target.kind === 'go' ? 'gomutants' : 'stryker'}.json`
+
+/** The name of the file a Go run writes beside its cache: each path gomutants keys a file by, mapped to the module-relative path. */
+export const getRunPathsFile = (name) => `${name}.paths.json`
 
 /* ---------------------------------- Go ------------------------------------ */
 
@@ -39,6 +44,68 @@ export const getGoPackage = (relFile) => {
   const dir = dirname(relFile)
   return dir === '.' ? '.' : `./${dir}`
 }
+
+/**
+ * The import path prefix the packages of a gomutants run share, as gomutants
+ * finds it: the first path, cut at its last `/` until every other path starts
+ * with it.
+ */
+export const getGoCommonPrefix = (importPaths) => {
+  let prefix = importPaths[0] ?? ''
+  for (const path of importPaths.slice(1)) {
+    while (!path.startsWith(prefix)) {
+      const slash = prefix.lastIndexOf('/')
+      if (slash === -1) return ''
+      prefix = prefix.slice(0, slash)
+    }
+  }
+  return prefix
+}
+
+/**
+ * The path gomutants keys each file of a run by, mapped to the file's
+ * module-relative path. gomutants keys a file relative to the import path
+ * prefix of the run's packages, so a run of one package keys a file by its
+ * name alone. `packages` are `{ importPath, files }` in the order the run is
+ * given them, with module-relative `files`. A path two files would share is
+ * left out.
+ */
+export const mapGoRunPaths = (packages) => {
+  const prefix = getGoCommonPrefix(packages.map((one) => one.importPath))
+  const byRun = new Map()
+  const shared = new Set()
+  for (const { importPath, files } of packages) {
+    const isUnder = prefix !== '' && importPath.startsWith(prefix)
+    const sub = importPath.slice(prefix.length).replace(/^\//, '')
+    for (const file of files) {
+      const name = basename(file)
+      const runPath = !isUnder ? file : sub === '' ? name : `${sub}/${name}`
+      if (byRun.has(runPath)) shared.add(runPath)
+      byRun.set(runPath, file)
+    }
+  }
+  for (const one of shared) byRun.delete(one)
+  return Object.fromEntries(byRun)
+}
+
+/** A module-keyed gomutants cache reduced to the files of a run and keyed as the run keys them. */
+export const toGoRunCache = (cache, runPaths) => {
+  const byFile = new Map(Object.entries(runPaths).map(([runPath, file]) => [file, runPath]))
+  return {
+    ...cache,
+    entries: (cache.entries ?? [])
+      .filter((entry) => byFile.has(entry.rel_file))
+      .map((entry) => ({ ...entry, rel_file: byFile.get(entry.rel_file) })),
+  }
+}
+
+/** The gomutants cache of a run keyed by module-relative paths, without entries of files the run did not hold. */
+export const toGoModuleCache = (cache, runPaths) => ({
+  ...cache,
+  entries: (cache.entries ?? [])
+    .filter((entry) => Object.hasOwn(runPaths, entry.rel_file))
+    .map((entry) => ({ ...entry, rel_file: runPaths[entry.rel_file] })),
+})
 
 /**
  * The gomutants cache of a target: each shard's entries for its own packages,
@@ -159,10 +226,14 @@ export const writeMergedCache = (target, dir, path) => {
   const previous = readJson(path)
   const owners = getShardOwners(target)
   const outputs = listShards(target.name)
-    .map((shard) => ({
-      index: Number(shard.shard.split('/')[0]),
-      data: readJson(join(dir, getCacheFile(target, shard.name))),
-    }))
+    .map((shard) => {
+      const data = readJson(join(dir, getCacheFile(target, shard.name)))
+      const runPaths = readJson(join(dir, getRunPathsFile(shard.name)))
+      return {
+        index: Number(shard.shard.split('/')[0]),
+        data: data && runPaths ? toGoModuleCache(data, runPaths) : data,
+      }
+    })
     .filter((one) => one.data !== null)
   const merged =
     target.kind === 'go'

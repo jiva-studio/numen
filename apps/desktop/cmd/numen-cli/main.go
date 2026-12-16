@@ -36,7 +36,7 @@ func run() (code int) {
 	// machine's own settings file.
 	cfg := platform.GetConfig()
 	cfg.IndexPath = resolveIndexPath(os.Args[1:], cfg.IndexPath)
-	services := platform.NewPluginServices(platform.TargetEditor, cfg.IndexPath)
+	services := platform.NewPluginServices(platform.TargetNotes, cfg.IndexPath)
 	applyDebugRunMode(services.Preferences.SetRunMode)
 	services.Execution.Runtime.SetSafeMode(cfg.SafeMode)
 	// A run whose plugins did not stop reports it, and fails if nothing else did.

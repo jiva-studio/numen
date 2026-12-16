@@ -139,9 +139,9 @@ func TestAVaultTheIndexCouldNotForgetStaysOnTheList(t *testing.T) {
 func TestForget_PreservesCauseOnIndexError(t *testing.T) {
 	t.Parallel()
 	_, removed, registry := twoVaults(t)
-	index := &indexRows{fails: errRefused}
+	index := &indexRows{fails: errFailed}
 
-	if err := vaults.NewUnregister(registry, registry, index).Execute(t.Context(), removed); !errors.Is(err, errRefused) {
+	if err := vaults.NewUnregister(registry, registry, index).Execute(t.Context(), removed); !errors.Is(err, errFailed) {
 		t.Fatalf("want the index's error inside the error, got %v", err)
 	}
 }
@@ -151,9 +151,9 @@ func TestForgetStopsWhenTheListCannotBeRead(t *testing.T) {
 	_, removed, registry := twoVaults(t)
 	index := &indexRows{}
 
-	refusing := refusingRegistry{VaultRegistry: registry, list: errRefused}
-	err := vaults.NewUnregister(refusing, refusing, index).Execute(t.Context(), removed)
-	if !errors.Is(err, errRefused) {
+	broken := failingRegistry{VaultRegistry: registry, list: errFailed}
+	err := vaults.NewUnregister(broken, broken, index).Execute(t.Context(), removed)
+	if !errors.Is(err, errFailed) {
 		t.Fatalf("want the rejection back, got %v", err)
 	}
 	if len(index.unregistered) != 0 {

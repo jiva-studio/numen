@@ -12,7 +12,7 @@ import { createTestHostDeps, type TestHostDeps } from '../testing/hostDeps'
 const styles = createPluginStyles()
 
 const NO_HOST = createTestHostDeps({
-  target: 'desktop.editor',
+  target: 'desktop.notes',
   registerKind: () => () => undefined,
 })
 
@@ -130,7 +130,7 @@ describe('createBufferedNoteState', () => {
       'md.numen.notes',
       { kind: 'note', component: STUB_COMPONENT, title: 'Note' },
       {
-        target: 'desktop.editor',
+        target: 'desktop.notes',
         registerKind: () => vi.fn(),
         registerExtensionReader: () => vi.fn(),
         openTab: async () => '',
@@ -243,7 +243,7 @@ describe('createBufferedNoteState', () => {
       'p',
       { kind: 'note', component: STUB_COMPONENT },
       {
-        target: 'desktop.editor',
+        target: 'desktop.notes',
         registerKind: () => vi.fn(),
         registerExtensionReader: () => vi.fn(),
         openTab: async () => '',
@@ -257,7 +257,7 @@ describe('createBufferedNoteState', () => {
       'p',
       { kind: 'note', component: STUB_COMPONENT },
       {
-        target: 'desktop.editor',
+        target: 'desktop.notes',
         registerKind: () => vi.fn(),
         registerExtensionReader: () => vi.fn(),
         openTab: async () => '',
@@ -296,7 +296,7 @@ describe('createBufferedNoteState', () => {
       {
         pluginId: 'p',
         deps: createTestHostDeps({
-          target: 'desktop.editor',
+          target: 'desktop.notes',
           registerKind: () => vi.fn(),
           registerExtensionReader: () => vi.fn(),
           openTab: async () => '',
@@ -314,7 +314,7 @@ describe('createBufferedNoteState', () => {
       {
         pluginId: 'p',
         deps: createTestHostDeps({
-          target: 'desktop.editor',
+          target: 'desktop.notes',
           registerKind: () => vi.fn(),
           registerExtensionReader: () => vi.fn(),
           openTab: async () => '',
@@ -334,7 +334,7 @@ describe('createBufferedNoteState', () => {
       {
         pluginId: 'p',
         deps: createTestHostDeps({
-          target: 'desktop.editor',
+          target: 'desktop.notes',
           registerKind: () => vi.fn(),
           registerExtensionReader: () => vi.fn(),
           openTab: async () => '',
@@ -353,7 +353,7 @@ describe('createBufferedNoteState', () => {
       {
         pluginId: 'p',
         deps: createTestHostDeps({
-          target: 'desktop.editor',
+          target: 'desktop.notes',
           registerKind: () => vi.fn(),
           registerExtensionReader: () => vi.fn(),
           openTab: async () => '',

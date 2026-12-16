@@ -86,12 +86,12 @@ func startConfigurableSource(t *testing.T, mock *mockSourceServer) *pluginhost.H
 			t.Fatal(err)
 		}
 		text := `{"id": "` + id + `", "name": "` + id + `", "version": "1.0.0", ` + capability +
-			`"targets": ["desktop.editor"], "backend": {"entrypoint": "bin/run"}}`
+			`"targets": ["desktop.notes"], "backend": {"entrypoint": "bin/run"}}`
 		if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", root)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", root)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}

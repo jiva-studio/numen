@@ -177,7 +177,14 @@ describe('the commands of a tab', () => {
         open: () => ({ title: 'Tides' }),
         pane: {},
         getTitle: (state: { title: string }) => state.title,
-        address: { navigate: () => undefined },
+        address: { canShow: (path: string) => path.endsWith('.md'), navigate: () => undefined },
+      } as AnyTabKind,
+      {
+        kind: 'reader:pdf',
+        open: () => ({ title: 'Field Guide.pdf' }),
+        pane: {},
+        getTitle: (state: { title: string }) => state.title,
+        address: { canShow: (path: string) => path.endsWith('.pdf') },
       } as AnyTabKind,
       {
         kind: 'chat',
@@ -188,6 +195,7 @@ describe('the commands of a tab', () => {
     ])
     const noteId = await windowTabs.tabs.openTabOfKind('note', 'Tides.md')
     const chatId = await windowTabs.tabs.openTabOfKind('chat', '')
+    const readerId = await windowTabs.tabs.openTabOfKind('reader:pdf', 'Field Guide.pdf')
     const deps = createTabCommandsDeps({
       tabLinks: createLinks(),
       windowTabs,
@@ -199,10 +207,11 @@ describe('the commands of a tab', () => {
       },
     })
 
-    expect(deps.tabs.getTabs().map((one) => one.id)).toStrictEqual([noteId, chatId])
+    expect(deps.tabs.getTabs().map((one) => one.id)).toStrictEqual([noteId, chatId, readerId])
     expect(deps.tabs.getKind(noteId)).toBe('note')
     expect(deps.tabs.getKind('missing')).toBeUndefined()
     expect(deps.tabs.isLinkable(noteId)).toBe(true)
+    expect(deps.tabs.isLinkable(readerId)).toBe(true)
     expect(deps.tabs.isLinkable(chatId)).toBe(false)
     expect(deps.tabs.isLinkable('missing')).toBe(false)
   })

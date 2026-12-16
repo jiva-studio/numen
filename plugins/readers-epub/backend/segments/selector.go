@@ -2,7 +2,6 @@ package segments
 
 import (
 	"encoding/json"
-	"fmt"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 )
@@ -12,10 +11,10 @@ type cfiSelector struct {
 	CFI string `json:"cfi,omitempty"`
 }
 
-func (s cfiSelector) encode() (domain.Selector, error) {
+func (s cfiSelector) encode() domain.Selector {
 	raw, err := json.Marshal(s)
 	if err != nil {
-		return "", fmt.Errorf("encode CFI selector: %w", err)
+		return ""
 	}
-	return domain.Selector(raw), nil
+	return domain.Selector(raw)
 }

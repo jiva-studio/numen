@@ -26,10 +26,10 @@ import (
 
 // The windows a plugin names as the places it works in.
 const (
-	// TargetEditor is the editor window.
-	TargetEditor = "desktop.editor"
-	// TargetFlashcards is the flashcards window.
-	TargetFlashcards = "desktop.flashcards"
+	// TargetNotes is the notes window.
+	TargetNotes = "desktop.notes"
+	// TargetCards is the cards window.
+	TargetCards = "desktop.cards"
 )
 
 // GetConfig returns the desktop launch paths.

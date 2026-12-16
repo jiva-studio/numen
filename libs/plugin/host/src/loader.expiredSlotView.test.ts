@@ -15,7 +15,7 @@ const MANIFEST: any = {
 
 function createWindow(activate: (context: PluginContext) => Promise<void>) {
   const deps: TestHostDeps = {
-    target: 'desktop.editor',
+    target: 'desktop.notes',
     registerKind: vi.fn(() => vi.fn()),
     registerExtensionReader: vi.fn(() => vi.fn()),
     openTab: vi.fn(async () => 'tab-1'),
@@ -86,7 +86,7 @@ describe('a start cancelled at 30 s that ends while a newer start runs', () => {
     const finishSecond = createSignal()
     const reportCommandIssue = vi.fn()
     const host = createTestPluginHost({
-      target: 'desktop.editor',
+      target: 'desktop.notes',
       registerKind: vi.fn(() => vi.fn()),
       registerExtensionReader: vi.fn(() => vi.fn()),
       openTab: vi.fn(async () => 'tab-1'),

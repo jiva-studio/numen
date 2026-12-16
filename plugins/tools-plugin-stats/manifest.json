@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "protocol": 1,
   "description": "Shows in the title bar which plugins run, for how long, and when each stops for idleness",
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "contributes": {
     "category": "tools",
     "icon": "activity",

@@ -26,7 +26,7 @@ const MANIFEST = {
   id: ID,
   name: 'Word Count',
   version: '1.2.0',
-  targets: ['desktop.editor'],
+  targets: ['desktop.notes'],
   permissions: ['vault:read'],
 }
 

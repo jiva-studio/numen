@@ -27,7 +27,7 @@ func TestConfigureLocations(t *testing.T) {
 	isolateConfigEnv(t)
 
 	dir := t.TempDir()
-	services := platform.NewPluginServices(platform.TargetEditor, filepath.Join(dir, "default.db"))
+	services := platform.NewPluginServices(platform.TargetNotes, filepath.Join(dir, "default.db"))
 	base := container.Config{
 		Paths: container.Paths{
 			IndexPath:    filepath.Join(dir, "default.db"),
@@ -61,7 +61,7 @@ func TestMakeDeps(t *testing.T) {
 	isolateConfigEnv(t)
 
 	dir := t.TempDir()
-	services := platform.NewPluginServices(platform.TargetEditor, filepath.Join(dir, "default.db"))
+	services := platform.NewPluginServices(platform.TargetNotes, filepath.Join(dir, "default.db"))
 	cfg := container.Config{
 		Paths: container.Paths{
 			IndexPath:    filepath.Join(dir, "index.db"),

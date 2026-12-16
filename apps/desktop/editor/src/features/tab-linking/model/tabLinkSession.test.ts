@@ -196,16 +196,21 @@ describe('createTabLinkSession', () => {
 })
 
 describe('getWindowReport', () => {
-  it('returns the tabs whose kind supports navigate, with kind and title', () => {
-    const kinds: Record<string, { kind: string; address?: { navigate: () => void } }> = {
-      'plex:1': { kind: 'plex', address: { navigate: () => undefined } },
-      'agent:1': { kind: 'agent' },
+  it('returns the tabs whose kind accepts paths, with kind and title', () => {
+    const kinds: Record<
+      string,
+      { kind: string; address?: { canShow?: () => boolean; navigate?: () => void } }
+    > = {
+      'plex:1': { kind: 'plex', address: { canShow: () => true, navigate: () => undefined } },
+      'reader:pdf:1': { kind: 'reader:pdf', address: { canShow: () => true } },
+      'agent:1': { kind: 'agent', address: { navigate: () => undefined } },
     }
     const windowTabs = {
       tabs: {
         tabs: computed(() => [
           { id: 'agent:1', title: 'Agent' },
           { id: 'plex:1', title: 'Orbits' },
+          { id: 'reader:pdf:1', title: 'Field Guide.pdf' },
           { id: 'gone:1', title: 'Gone' },
         ]),
         getTab: (id: string) => (kinds[id] ? { kind: kinds[id], state: null } : null),
@@ -215,6 +220,7 @@ describe('getWindowReport', () => {
 
     expect(getWindowReport(windowTabs, true).tabs).toStrictEqual([
       { id: 'plex:1', kind: 'plex', title: 'Orbits' },
+      { id: 'reader:pdf:1', kind: 'reader:pdf', title: 'Field Guide.pdf' },
     ])
   })
 })
@@ -403,8 +409,8 @@ describe('stream events for this window', () => {
 
 describe('getWindowReport', () => {
   it('returns the active tab title and kind and the tab count', () => {
-    const kinds: Record<string, { kind: string; address?: { navigate: () => void } }> = {
-      'plex:1': { kind: 'plex', address: { navigate: () => undefined } },
+    const kinds: Record<string, { kind: string; address?: { canShow: () => boolean } }> = {
+      'plex:1': { kind: 'plex', address: { canShow: () => true } },
       'agent:1': { kind: 'agent' },
     }
     const windowTabs = {

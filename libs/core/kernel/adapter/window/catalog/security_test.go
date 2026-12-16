@@ -30,7 +30,7 @@ func TestTheListCarriesTheAuditProvenanceAndRevokedVersionsOfTheRegistry(t *test
 		Revocations: []catalog.Revocation{{PluginID: "org.example.clipper", Version: catalog.AnyVersion, Reason: "Account of the author was taken over"}},
 	}}
 	service, err := catalog.NewService(catalog.Config{
-		Target:   "desktop.editor",
+		Target:   "desktop.notes",
 		Sources:  []catalog.Source{catalogtest.NewFakeSource("local", entry("org.example.pdf", catalog.StateInstalled, "pdf"))},
 		Security: feed, InstallDir: "", CacheDir: "",
 	})

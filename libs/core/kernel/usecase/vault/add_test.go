@@ -214,20 +214,20 @@ func TestAdd_UnreadableVaultIsNotAdded(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name     string
-		identity refusingIdentity
-		registry func(*appstate.VaultRegistry) refusingRegistry
+		identity failingIdentity
+		registry func(*appstate.VaultRegistry) failingRegistry
 	}{
-		{"the list cannot be read", refusingIdentity{}, func(r *appstate.VaultRegistry) refusingRegistry {
-			return refusingRegistry{VaultRegistry: r, list: errRefused}
+		{"the list cannot be read", failingIdentity{}, func(r *appstate.VaultRegistry) failingRegistry {
+			return failingRegistry{VaultRegistry: r, list: errFailed}
 		}},
-		{"the identity cannot be given", refusingIdentity{ensure: errRefused}, func(r *appstate.VaultRegistry) refusingRegistry {
-			return refusingRegistry{VaultRegistry: r}
+		{"the identity cannot be given", failingIdentity{ensure: errFailed}, func(r *appstate.VaultRegistry) failingRegistry {
+			return failingRegistry{VaultRegistry: r}
 		}},
-		{"the list cannot be searched", refusingIdentity{}, func(r *appstate.VaultRegistry) refusingRegistry {
-			return refusingRegistry{VaultRegistry: r, find: errRefused}
+		{"the list cannot be searched", failingIdentity{}, func(r *appstate.VaultRegistry) failingRegistry {
+			return failingRegistry{VaultRegistry: r, find: errFailed}
 		}},
-		{"the list cannot be written", refusingIdentity{}, func(r *appstate.VaultRegistry) refusingRegistry {
-			return refusingRegistry{VaultRegistry: r, save: errRefused}
+		{"the list cannot be written", failingIdentity{}, func(r *appstate.VaultRegistry) failingRegistry {
+			return failingRegistry{VaultRegistry: r, save: errFailed}
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -235,11 +235,11 @@ func TestAdd_UnreadableVaultIsNotAdded(t *testing.T) {
 			// A folder of its own: the vault configuration is written into it.
 			root := folder(t, "notes")
 			inner := registryAt(t)
-			refusing := tc.registry(inner)
-			add := vaults.NewAdd(tc.identity, refusing, refusing, refusing, testsupport.NewClock(), fixedHome(filepath.Join(t.TempDir(), "home")))
+			broken := tc.registry(inner)
+			add := vaults.NewAdd(tc.identity, broken, broken, broken, testsupport.NewClock(), fixedHome(filepath.Join(t.TempDir(), "home")))
 
 			_, err := add.Execute(root, "")
-			if !errors.Is(err, errRefused) {
+			if !errors.Is(err, errFailed) {
 				t.Fatalf("want the rejection back, got %v", err)
 			}
 			recognized, recognizedErr := inner.List()
@@ -303,15 +303,15 @@ func TestAnOldLocationThatCannotBeReadStopsTheAdd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	identity := refusingIdentity{
+	identity := failingIdentity{
 		ensureAs: first.ID,
 		vaultID: func(string) (domain.VaultID, bool, error) {
-			return "", false, errRefused
+			return "", false, errFailed
 		},
 	}
 
 	_, err = vaults.NewAdd(identity, registry, registry, registry, testsupport.NewClock(), home).Execute(folder(t, "moved"), "")
-	if !errors.Is(err, errRefused) {
+	if !errors.Is(err, errFailed) {
 		t.Fatalf("want the rejection back, got %v", err)
 	}
 }
@@ -320,10 +320,10 @@ func TestAnUnreadableFolderKeepsTheCauseInTheError(t *testing.T) {
 	t.Parallel()
 	registry := registryAt(t)
 	home := fixedHome(filepath.Join(t.TempDir(), "home"))
-	add := vaults.NewAdd(refusingIdentity{checkReadable: errRefused}, registry, registry, registry, testsupport.NewClock(), home)
+	add := vaults.NewAdd(failingIdentity{checkReadable: errFailed}, registry, registry, registry, testsupport.NewClock(), home)
 
 	_, err := add.Execute(folder(t, "notes"), "")
-	if !errors.Is(err, vaultdomain.ErrUnreadable) || !errors.Is(err, errRefused) {
+	if !errors.Is(err, vaultdomain.ErrUnreadable) || !errors.Is(err, errFailed) {
 		t.Fatalf("want both the sentinel and the cause, got %v", err)
 	}
 }
@@ -347,7 +347,7 @@ func TestAnOldLocationThatIsNotThisVaultAnyMoreIsAMove(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			identity := refusingIdentity{
+			identity := failingIdentity{
 				ensureAs: first.ID,
 				vaultID: func(string) (domain.VaultID, bool, error) {
 					return tc.id, tc.does, nil
@@ -518,11 +518,11 @@ func TestAdd_UserFolderInHome(t *testing.T) {
 
 func TestAddStopsWhenHomeFolderCannotBeRead(t *testing.T) {
 	t.Parallel()
-	add, registry := newAddWithHome(t, failingHome{err: errRefused})
+	add, registry := newAddWithHome(t, failingHome{err: errFailed})
 
 	_, err := add.Execute(folder(t, "notes"), "")
-	if !errors.Is(err, errRefused) {
-		t.Fatalf("want %v, got %v", errRefused, err)
+	if !errors.Is(err, errFailed) {
+		t.Fatalf("want %v, got %v", errFailed, err)
 	}
 	recognized, listErr := registry.List()
 	if listErr != nil {

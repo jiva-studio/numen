@@ -30,7 +30,7 @@ func newDiscoveredHost(t *testing.T) *pluginhost.Host {
 	t.Helper()
 	tmp := t.TempDir()
 	wiretest.CreateTestPluginTree(t, tmp)
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatalf("Discover failed: %v", err)
 	}
@@ -359,6 +359,25 @@ func TestEnsureActiveReturnsNoStoppedPluginToACallerWaitingForItsFirstSettings(t
 	}
 	if _, ok := host.Management.Activation.GetPluginIDByToken(got.endpoint.Token); !ok {
 		t.Fatal("the waiting caller got the endpoint of a plugin process that was stopped")
+	}
+}
+
+// The endpoint of the process is known before its start returns, so the wait for the first settings that a
+// caller finding the endpoint joins begins before the launch.
+func TestEnsureActiveAwaitsTheFirstSettingsFromTheLaunchOfThePlugin(t *testing.T) {
+	host := newDiscoveredHost(t)
+	launches := holdLaunches(t, host)
+	result := startInBackground(t, host, "org.example.sample")
+	launch := receive(t, "the launch", launches)
+
+	isAwaiting := plugin.GetDelivery(host.Management.Config).IsAwaitingFirstConfigure("org.example.sample")
+	close(launch.proceed)
+
+	if got := receive(t, "the end of the start", result); got.err != nil {
+		t.Fatalf("EnsureActive() = %v", got.err)
+	}
+	if !isAwaiting {
+		t.Error("the plugin did not await its first settings while it launched: a caller finding its endpoint before the start ended would get it unconfigured")
 	}
 }
 

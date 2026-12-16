@@ -5,7 +5,7 @@
   "protocol": 1,
   "description": "Offline speech-to-text transcription for WAV, MP3, FLAC and M4A recordings",
   "capabilities": ["tools"],
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "activationEvents": [
     {
       "event": "onFilesChanged:audio/vnd.wave",

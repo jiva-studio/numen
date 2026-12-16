@@ -96,7 +96,7 @@ func serveOutlinePlugin(t *testing.T, plugin *outlinePlugin) (pluginDir string, 
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	text := `{"id": "` + outlinePluginID + `", "name": "Outline", "version": "1.0.0", "targets": ["desktop.editor"],
+	text := `{"id": "` + outlinePluginID + `", "name": "Outline", "version": "1.0.0", "targets": ["desktop.notes"],
 		"activationEvents": [{"event": "onFilesChanged:text/markdown"}], "backend": {"entrypoint": "bin/outline"}}`
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(text), 0o600); err != nil {
 		t.Fatal(err)
@@ -106,7 +106,7 @@ func serveOutlinePlugin(t *testing.T, plugin *outlinePlugin) (pluginDir string, 
 
 func openOutlineHost(t *testing.T, pluginDir string, port int, log *applicationLog) *pluginhost.Host {
 	t.Helper()
-	roles := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", pluginDir)
+	roles := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", pluginDir)
 	roles.Management.ContentTypes.SetContentTypeTable(contenttype.Open())
 	if err := roles.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)

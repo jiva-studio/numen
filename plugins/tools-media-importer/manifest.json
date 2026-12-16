@@ -5,7 +5,7 @@
   "protocol": 1,
   "description": "Saves web articles and downloads online videos for offline playback",
   "capabilities": ["tools"],
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "activationEvents": [
     {
       "event": "onFilesChanged:note:link",

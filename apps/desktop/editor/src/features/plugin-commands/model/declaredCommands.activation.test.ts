@@ -49,7 +49,7 @@ async function createWindow() {
   })
   const reportCommandIssue = vi.fn()
   const host = createPluginHost({
-    window: { ...NO_WINDOW, target: 'desktop.editor' },
+    window: { ...NO_WINDOW, target: 'desktop.notes' },
     kinds: {
       ...NO_KINDS,
       registerKind: vi.fn(() => vi.fn()),

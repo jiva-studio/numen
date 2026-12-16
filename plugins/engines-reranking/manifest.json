@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "protocol": 1,
   "description": "Reranks search results with a model on this machine",
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "permissions": ["dependency:fetch"],
   "contributes": {
     "category": "engines",

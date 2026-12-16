@@ -5,7 +5,7 @@
   "protocol": 1,
   "description": "Interactive chat tab for working with AI assistants",
   "capabilities": [],
-  "targets": ["desktop.editor", "desktop.flashcards"],
+  "targets": ["desktop.notes", "desktop.cards"],
   "contributes": {
     "tabKinds": [
       {

@@ -21,11 +21,11 @@ Neither tool writes to the checked-out source.
 
 ## The cache
 
-Each target has one cache in the Actions cache, `mutation-<target>-run-<run id>`: the gomutants cache of a Go module, or the Stryker incremental report of a package. Every shard starts from it and measures again only the mutants whose code or covering tests changed, and uploads the cache it ends with, renamed `<shard>.gomutants.json` or `<shard>.stryker.json`, as the artifact `cache-<shard>`.
+Each target has one cache, the artifact `merged-cache-<target>` of the last run on `main` that saved it, kept 30 days: the gomutants cache of a Go module, or the Stryker incremental report of a package. It is no Actions cache, which evicts the entries read longest ago once the repository passes 10 GB, and a cache read once a night is always among them. Every shard starts from it and measures again only the mutants whose code or covering tests changed, and uploads the cache it ends with, renamed `<shard>.gomutants.json` or `<shard>.stryker.json`, as the artifact `cache-<shard>`.
 
 After the shards, `cache.mjs` merges the target's cache. Each package or file is taken from the shard that holds it under the current shard count, and kept from the previous cache when that shard uploaded nothing. A shard that runs out of time uploads what it measured, and continues from there the next night. A change in shard count moves files between shards and keeps their results.
 
-- **gomutants** keeps entries for packages outside the ones it is given, as long as their files are unchanged, so each shard's cache holds the whole module; the merge takes a shard's entries for its own packages only. The merged cache keeps the identity gomutants checks before reusing anything (schema, module, tool version, tags, test flags, toolchain) and drops the coverage profile, which belongs to one shard's packages. An entry's test hash covers same-named tests in the other packages of the shard that wrote it, so after a change in shard count some entries miss and are measured again.
+- **gomutants** keys a file by its path under the import path prefix its packages share, so a run of one package keys a file by its name alone. A shard keeps the entries of its own files, keyed as its run keys them, and writes `<shard>.paths.json` beside its cache with the module path of each key; the merge keys the shard's entries by module paths again and takes those of its own packages. The merged cache keeps the identity gomutants checks before reusing anything (schema, module, tool version, tags, test flags, toolchain) and drops the coverage profile, which belongs to one shard's packages. An entry's test hash covers same-named tests in the other packages of the shard that wrote it, so after a change in shard count some entries miss and are measured again.
 - **Stryker** renumbers its tests in each report, so the merge renames every test by its file, position and name. A test is kept, and a mutant still names it, only where the test file's recorded source is the file's source now; a mutant whose killing test is dropped is measured again. Stryker reports every file its incremental report holds, and a shard's report keeps the files the shard mutated.
 
 On Sunday the shards start without the cache and measure every mutant again, which finds what reuse misses: an edit in a package a Go mutant's package imports, or a change Stryker's coverage does not detect. Their result is merged and saved as on any other night.
@@ -56,6 +56,21 @@ node tools/ci-mutation/mutate.mjs --file apps/desktop/flashcards/src/app/usePane
 ```
 
 mutates one source file with the target that contains it, uses no cache, and prints each mutant that its tests do not detect. It is the check after writing tests against the survivors an issue lists.
+
+## Running on a branch
+
+```bash
+gh workflow run mutation.yml --ref <branch> -f target=libs-core-kernel -f packages=./domain/vector/...
+gh run list --workflow mutation.yml --branch <branch> --limit 1   # the run id
+gh run watch <run id>
+gh run download <run id> --name mutation-libs-core-kernel --dir .mutation/run
+```
+
+`packages` takes Go package patterns relative to the target, split by spaces or commas (`.`, `./usecase/vault`, `./domain/vector/...`), and mutates them in one shard named as the target; empty mutates the whole target in its usual shards. It applies to Go targets only.
+
+A run on a ref other than `main`, or of some packages, restores the target's cache and saves none, leaves the issues and the plugin scores as they are, and runs in the concurrency group `mutation-<ref>`, so it neither waits for the nightly nor replaces a run on another branch.
+
+Each shard's job summary counts the mutants and lists the ones the tests do not notice, up to 1000. The artifact `mutation-<shard>` holds the gomutants (or Stryker) report `<shard>.json` in the Stryker schema and its HTML page, kept 14 days.
 
 ## Running a shard by hand
 

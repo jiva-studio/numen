@@ -219,9 +219,15 @@ describe('the parts of the window wired together', () => {
       ),
     )
 
+    base.tabs.windowTabs.kinds.registerKind({
+      kind: 'outline',
+      open: () => ({}),
+      pane: StubPane,
+      address: { canShow: () => true },
+    })
     base.tabs.tabLinks.applySnapshot({
       groups: [{ id: 'g1', tabs: ['t1', 't2'], path: 'notes/a.md', title: 'A', colorIndex: 0 }],
-      tabs: [],
+      tabs: [{ id: 't2', kind: 'outline', title: 'A', windowId: 'other' }],
       windows: [],
     })
     base.tabs.tabSync.syncPathFromTab('t1', 'notes/b.md', 'B')

@@ -98,16 +98,16 @@ func writeCatalogPlugin(t *testing.T, dir, id, targets string) {
 
 func TestTheCatalogListsThePluginsOnDiskWithTheirEnabledFlagAndTheAvailableOnes(t *testing.T) {
 	dir := t.TempDir()
-	writeCatalogPlugin(t, dir, "org.example.on", `"desktop.editor"`)
-	writeCatalogPlugin(t, dir, "org.example.off", `"desktop.editor"`)
-	writeCatalogPlugin(t, dir, "org.example.cards", `"desktop.flashcards"`)
+	writeCatalogPlugin(t, dir, "org.example.on", `"desktop.notes"`)
+	writeCatalogPlugin(t, dir, "org.example.off", `"desktop.notes"`)
+	writeCatalogPlugin(t, dir, "org.example.cards", `"desktop.cards"`)
 	availableDir := t.TempDir()
-	writeCatalogPlugin(t, availableDir, "org.example.offered", `"desktop.editor"`)
-	host := newPluginHost(t, "desktop.editor", dir)
+	writeCatalogPlugin(t, availableDir, "org.example.offered", `"desktop.notes"`)
+	host := newPluginHost(t, "desktop.notes", dir)
 	host.Preferences.configuration.SetSettings(map[string]map[string]any{"org.example.off": {"enabled": false}})
 	cfg := NewTestInstallation(Config{}, host)
 	cfg.Resources.PluginCatalog = catalog.Config{
-		Target: "desktop.editor", InstallDir: "", CacheDir: "",
+		Target: "desktop.notes", InstallDir: "", CacheDir: "",
 		Sources: []catalog.Source{
 			localsource.New([]string{dir}, localsource.SettingsFunc(host.Execution.Runtime.Listing.IsPluginEnabled)),
 			indexsource.New(nil, []string{availableDir}),
@@ -153,7 +153,7 @@ func findEntry(listing catalog.EntryList, id string) (catalog.Entry, bool) {
 }
 
 func TestAnInstallationThatNamesNoTargetHasNoCatalog(t *testing.T) {
-	cfg := NewTestInstallation(Config{}, newPluginHost(t, "desktop.editor", t.TempDir()))
+	cfg := NewTestInstallation(Config{}, newPluginHost(t, "desktop.notes", t.TempDir()))
 
 	if getPluginCatalog(cfg.Resources.PluginCatalog, getErrorHandler(cfg.IndexPath, cfg.Resources)) != nil {
 		t.Error("a catalog was made with no target")

@@ -17,7 +17,7 @@ const sampleManifest = `{
 	"name": "Sample",
 	"version": "1.0.0",
 	"capabilities": [],
-	"targets": ["desktop.editor"],
+	"targets": ["desktop.notes"],
 	"permissions": ["vault:read"],
 	"services": ["md.numen.sample.SampleService"], "backend": {"entrypoint": "bin/sample"}
 }`
@@ -32,7 +32,7 @@ func newFailingConfig(t *testing.T) TestInstallation {
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(sampleManifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := openPluginRoles(t, "desktop.editor", root)
+	host := openPluginRoles(t, "desktop.notes", root)
 	host.Supervision.Processes.SetLauncher(func(context.Context, manifest.DiscoveredPlugin, int, string) (*os.Process, io.ReadCloser, error) {
 		return nil, nil, errors.New("exec format error")
 	})
