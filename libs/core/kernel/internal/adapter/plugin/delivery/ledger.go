@@ -8,14 +8,21 @@ type ledger struct {
 	mu                     sync.RWMutex
 	delivered              map[string]bool
 	rejected               map[string]bool
-	awaitingFirstConfigure map[string]chan struct{}
+	awaitingFirstConfigure map[string]*firstConfigureWait
+}
+
+// firstConfigureWait is the wait of a plugin for its first configuration: done closes once every start that
+// began it has ended it. A start that is stopped can still be ending while the next one begins.
+type firstConfigureWait struct {
+	done   chan struct{}
+	starts int
 }
 
 func newLedger() *ledger {
 	return &ledger{
 		delivered:              make(map[string]bool),
 		rejected:               make(map[string]bool),
-		awaitingFirstConfigure: make(map[string]chan struct{}),
+		awaitingFirstConfigure: make(map[string]*firstConfigureWait),
 	}
 }
 
@@ -23,17 +30,23 @@ func (l *ledger) markAwaitingFirstConfigure(pluginID string) {
 	l.mu.Lock()
 	delete(l.delivered, pluginID)
 	delete(l.rejected, pluginID)
-	if _, ok := l.awaitingFirstConfigure[pluginID]; !ok {
-		l.awaitingFirstConfigure[pluginID] = make(chan struct{})
+	wait, ok := l.awaitingFirstConfigure[pluginID]
+	if !ok {
+		wait = &firstConfigureWait{done: make(chan struct{})}
+		l.awaitingFirstConfigure[pluginID] = wait
 	}
+	wait.starts++
 	l.mu.Unlock()
 }
 
 func (l *ledger) clearAwaitingFirstConfigure(pluginID string) {
 	l.mu.Lock()
-	if done, ok := l.awaitingFirstConfigure[pluginID]; ok {
-		close(done)
-		delete(l.awaitingFirstConfigure, pluginID)
+	if wait, ok := l.awaitingFirstConfigure[pluginID]; ok {
+		wait.starts--
+		if wait.starts == 0 {
+			close(wait.done)
+			delete(l.awaitingFirstConfigure, pluginID)
+		}
 	}
 	l.mu.Unlock()
 }
@@ -48,7 +61,10 @@ func (l *ledger) isAwaitingFirstConfigure(pluginID string) bool {
 func (l *ledger) getFirstConfigureChan(pluginID string) <-chan struct{} {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
-	return l.awaitingFirstConfigure[pluginID]
+	if wait, ok := l.awaitingFirstConfigure[pluginID]; ok {
+		return wait.done
+	}
+	return nil
 }
 
 func (l *ledger) forget(pluginIDs []string) {
