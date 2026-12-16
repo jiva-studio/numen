@@ -8,7 +8,7 @@ A phone showing one vault. The core is the one the window uses: `gomobile` binds
 - `cmd/numen-linked/` — the core with Go plugins linked into its binary and served in its process, as the phone will run them. It runs on a computer; its test calls a linked plugin on the route the window uses.
 - `android/app/src/main/java/md/numen/spike/NumenCorePlugin.java` — the Capacitor plugin. It passes the core the folder the platform gave the application and passes the port to the page.
 - `src/core.ts` — the page's side: it reads the port, then creates a generated client.
-- `src/app/App.vue` — the vault the core opened, the note it shows first, and two tabs: Notes, every note of the vault, listed again when the vault changes; Plex, the plex of the note opened last.
+- `src/app/App.vue` — the vault the core opened, the note it shows first, and three tabs: Notes, every note of the vault, listed again when the vault changes; Plex, the plex of the note opened last; Files, every file of the vault, where a large file is downloaded when it is opened and its download can be removed.
 - `scripts/shipPlugins.ts` — the plugin frontends the page package carries (`SHIPPED_PLUGINS` in `vite.config.ts`). The build copies each built plugin to `plugin/<id>/` of the page, where `@numen/plugin-host` fetches it, and builds the host modules (`/sdk/*.js`) the plugin bundles import. A plugin is built before the page: `make interface` builds `libs/ui/components`, then `plugins/views-plex-graph`, then the page.
 
 ## Building

@@ -1,6 +1,7 @@
 import { ref, shallowRef } from 'vue'
 import { createRelations } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
+import { createFileApi, type FileApi } from '@/entities/file'
 import { createIdentityApi, type IdentityApi } from '@/entities/identity'
 import {
   createNoteApi,
@@ -22,6 +23,7 @@ import { startPhonePlugins } from './plugins/startPhonePlugins'
 /** The domain APIs wired over the single core transport started for the app. */
 interface MobileServices {
   readonly notes: NoteApi
+  readonly files: FileApi
   readonly listNotes: () => Promise<readonly NoteRow[]>
   readonly watchVault: WatchVaultChanges
   readonly phone: PhonePluginHost
@@ -72,6 +74,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   runInBackground(startPhonePlugins(phone, shipped), reportFailure)
   return {
     notes,
+    files: createFileApi(clients.files),
     listNotes: () => listNotes(clients.files),
     watchVault: (signal) => watchVaultChanges(clients.vault, signal),
     phone,

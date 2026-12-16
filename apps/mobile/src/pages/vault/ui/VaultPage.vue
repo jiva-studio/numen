@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * The vault the core opened, in two tabs: Notes and Plex.
+ * The vault the core opened, in three tabs: Notes, Plex and Files.
  *
- * Opens the vault's opening note once the note client is ready. The `notes` and `plex` slots draw their tab with
- * `open`, which opens the note at a path, and `lastPath`, the note opened last. The `note` slot draws the note with
+ * Opens the vault's opening note once the note client is ready. The `notes`, `plex` and `files` slots draw their tab
+ * with `open`, which opens the note at a path, and `lastPath`, the note opened last. The `note` slot draws the note with
  * its path, editor and `close` handler. The action "Numen Sync" at the top of the Notes tab emits `open-sync`. A
  * note named in `requested` is opened, and each note opened is emitted as `focus`.
  */
@@ -89,12 +89,20 @@ function onDismissError(): void {
         <slot v-if="notes" name="plex" :open="onOpenNote" :last-path="lastPath" />
       </IonContent>
     </IonTab>
+    <IonTab tab="files" class="ion-page">
+      <IonContent>
+        <slot v-if="notes" name="files" :open="onOpenNote" :last-path="lastPath" />
+      </IonContent>
+    </IonTab>
     <IonTabBar slot="bottom">
       <IonTabButton tab="notes" data-testid="tab-notes">
         <IonLabel>{{ WORDS.notes }}</IonLabel>
       </IonTabButton>
       <IonTabButton tab="plex" data-testid="tab-plex">
         <IonLabel>{{ WORDS.plex }}</IonLabel>
+      </IonTabButton>
+      <IonTabButton tab="files" data-testid="tab-files">
+        <IonLabel>{{ WORDS.files }}</IonLabel>
       </IonTabButton>
     </IonTabBar>
   </IonTabs>

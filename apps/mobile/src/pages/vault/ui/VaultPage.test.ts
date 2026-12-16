@@ -95,12 +95,13 @@ describe('VaultPage tabs', () => {
       },
     })
 
-  it('offers the Notes and Plex tabs', async () => {
+  it('offers the Notes, Plex and Files tabs', async () => {
     const page = mountWithTabs(createNotesStub())
     await flushPromises()
 
     expect(page.get('[data-testid="tab-notes"]').text()).toBe('Notes')
     expect(page.get('[data-testid="tab-plex"]').text()).toBe('Plex')
+    expect(page.get('[data-testid="tab-files"]').text()).toBe('Files')
     page.unmount()
   })
 
