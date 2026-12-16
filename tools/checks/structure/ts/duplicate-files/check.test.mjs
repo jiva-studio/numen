@@ -72,7 +72,7 @@ describe('the check on a tree', () => {
       'apps/desktop/cards/ui/src/link.ts': BODY,
     })
     assert.notEqual(run.status, 0)
-    assert.match(run.stdout + run.stderr, /apps\/desktop\/cards\/ui\/src\/link\.ts:1/)
+    assert.match(run.stdout + run.stderr, /apps\/desktop\/notes\/ui\/src\/link\.ts:1/)
   })
 
   it('passes the same file in two plugins and in two tests', () => {

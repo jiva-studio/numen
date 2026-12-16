@@ -168,7 +168,7 @@ test('a folder a test helper reads outside the package is kept whole', () => {
     {
       path: 'apps/desktop/notes/ui/src/testing/realCommands.ts',
       source:
-        "const PLUGINS = resolve(import.meta.dirname, '../../../../../plugins')\nconst here = new URL('../..', import.meta.url)",
+        "const PLUGINS = resolve(import.meta.dirname, '../../../../../../plugins')\nconst here = new URL('../..', import.meta.url)",
     },
   ]
   const folders = new Set(['apps', 'apps/desktop', 'apps/desktop/notes/ui', 'plugins'])
@@ -210,7 +210,7 @@ test('packages with source under src stay TypeScript targets', () => {
     .filter((one) => one.kind === 'ts')
     .map((one) => one.name)
   for (const name of [
-    'apps-desktop-editor',
+    'apps-desktop-notes-ui',
     'apps-mobile-ts',
     'libs-ui-components',
     'libs-core-client',
@@ -556,11 +556,11 @@ test('the body carries how many survived, for the next run to compare', () => {
 test('a file is mutated with the deepest target of its kind that holds it', () => {
   const targets = [
     { name: 'apps-desktop', kind: 'go', at: 'apps/desktop' },
-    { name: 'apps-desktop-editor', kind: 'ts', at: 'apps/desktop/notes/ui' },
+    { name: 'apps-desktop-notes-ui', kind: 'ts', at: 'apps/desktop/notes/ui' },
     { name: 'apps-mobile-go', kind: 'go', at: 'apps/mobile' },
     { name: 'apps-mobile-ts', kind: 'ts', at: 'apps/mobile' },
   ]
-  assert.equal(findTarget(targets, 'apps/desktop/notes/ui/src/a.ts').name, 'apps-desktop-editor')
+  assert.equal(findTarget(targets, 'apps/desktop/notes/ui/src/a.ts').name, 'apps-desktop-notes-ui')
   assert.equal(findTarget(targets, 'apps/desktop/shell/a.go').name, 'apps-desktop')
   assert.equal(findTarget(targets, 'apps/mobile/bind/a.go').name, 'apps-mobile-go')
   assert.equal(findTarget(targets, 'apps/mobile/src/a.ts').name, 'apps-mobile-ts')
