@@ -125,12 +125,7 @@ func (s *Writer) readBook(ctx context.Context, files host.FileReader, path strin
 	if err != nil {
 		return bookText{}, fmt.Errorf("%w: %w", errUnreadable, err)
 	}
-	cut, err := segments.Cut(book.Text, book.Parts, book.ReadPlaces())
-	// gomutants:disable-next-line BRANCH_IF reason="cfiSelector consists of a string field that always marshals"
-	if err != nil {
-		return bookText{}, fmt.Errorf("%w: %w", errUnreadable, err)
-	}
-	read = bookText{hash: hash, text: book.Text, segments: cut}
+	read = bookText{hash: hash, text: book.Text, segments: segments.Cut(book.Text, book.Parts, book.ReadPlaces())}
 	s.mu.Lock()
 	// gomutants:disable-next-line STATEMENT_REMOVE reason="caches extracted book text for subsequent calls"
 	s.last = read
