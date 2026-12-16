@@ -1003,7 +1003,7 @@ func TestAnExpiredLinkCannotBeConfirmed(t *testing.T) {
 	}
 }
 
-func TestAnExpiredLinkTakesNoAnswerOfTheServer(t *testing.T) {
+func TestAnExpiredLinkRejectsTheAnswerOfTheServer(t *testing.T) {
 	a := newAccount(t)
 	a.startHost(identitydomain.LinkPhasePublishing).progress.StartedAt = getStart().Add(-11 * time.Minute)
 
@@ -1012,7 +1012,7 @@ func TestAnExpiredLinkTakesNoAnswerOfTheServer(t *testing.T) {
 	}
 }
 
-func TestTheCourierIsToldThatAnExpiredLinkEnded(t *testing.T) {
+func TestGetLinkWorkReportsAnExpiredLinkAsClosed(t *testing.T) {
 	a := newAccount(t)
 	a.startHost(identitydomain.LinkPhaseWaitingForPeer).progress.StartedAt = getStart().Add(-11 * time.Minute)
 
@@ -1039,7 +1039,7 @@ func TestTheCourierGetsTheVersionWhenTheWaitEnds(t *testing.T) {
 	}
 }
 
-func TestACourierThatWaitsLeavesWhenItsContextEnds(t *testing.T) {
+func TestGetLinkWorkReturnsWhenItsContextIsCanceled(t *testing.T) {
 	clock := &timerClock{now: getStart(), ch: make(chan time.Time)}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
