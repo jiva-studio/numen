@@ -37,9 +37,6 @@ func (h linkHost) receiveJoinLocked(store *linkStore, link *pendingLink, body []
 	if errors.Is(err, errBadMessage) {
 		return nil
 	}
-	if err != nil {
-		return err
-	}
 	link.peer = join.device
 	link.progress.PeerName, link.progress.PeerFingerprint = join.name, join.device.Fingerprint().String()
 	store.setPhaseLocked(link, identitydomain.LinkPhaseConfirmPeer)
