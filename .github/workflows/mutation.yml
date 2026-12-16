@@ -279,6 +279,7 @@ jobs:
           path: .mutation/cache/
           if-no-files-found: ignore
           retention-days: 30
+          overwrite: true
 
   issues:
     name: Issues
