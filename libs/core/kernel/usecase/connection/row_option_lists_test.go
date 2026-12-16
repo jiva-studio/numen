@@ -283,7 +283,7 @@ func (s slowStart) OpenProvider(ctx context.Context, pluginID string) (connectio
 	}
 }
 
-func TestAListingWhoseCallerStoppedWaitingIsKeptForTheNextCaller(t *testing.T) {
+func TestTheNextCallerGetsTheListingAnEarlierCallerStoppedWaitingFor(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := newOptionsSetup(t)
 		start := slowStart{source: s.world.Source, started: make(chan struct{})}
