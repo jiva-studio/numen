@@ -4,7 +4,7 @@
  * plugin bundle runs on the instances the page loaded: one Vue, one `@numen/ui`, one SDK.
  */
 import type { Plugin } from 'vite'
-import { hostModuleInputs } from '@numen/plugin-loader/vite'
+import { hostModuleInputs } from '@numen/plugin-host/vite'
 
 /** The URL under which Vite serves a module whose id starts with the null byte of a virtual module. */
 const VIRTUAL_MODULE_URL = '/@id/__x00__'
