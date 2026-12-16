@@ -151,7 +151,7 @@ describe("the rule on type", () => {
     assert.deepEqual(await lint("plugins/notes/frontend/a.css", "a { line-height: 1.4; }"), rejected);
     assert.deepEqual(await lint("apps/desktop/editor/src/a.css", "a { letter-spacing: -0.01em; }"), rejected);
     assert.deepEqual(await lint("apps/landing/src/a.css", "a { letter-spacing: 0; }"), rejected);
-    assert.deepEqual(await lint("apps/mobile/src/a.css", "a { line-height: calc(1.2 * var(--numen-line-height)); }"), rejected);
+    assert.deepEqual(await lint("apps/mobile/notes/ui/src/a.css", "a { line-height: calc(1.2 * var(--numen-line-height)); }"), rejected);
   });
 
   it("accepts a token and a keyword", async () => {

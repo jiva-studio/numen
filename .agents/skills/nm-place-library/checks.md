@@ -14,7 +14,7 @@ A red check is fixed in the code, not by changing the check or moving code out o
 - `plugins-use-main-entry`: a plugin that imports a deep path of the SDK or `@numen/ui` that is not a declared entry.
 - `make plugins_lint`, `plugins-isolation-capture`, `plugins-hold-no-schema`, `plugins-leakage`: a plugin frontend that imports through `@/**` or `@plugins/**`, one plugin that names another, a `.proto` file inside a plugin, a plugin that imports `libs/core/kernel`.
 - `every-path-has-a-layer`, `workspace-lists-every-module`, `all-ts-packages-eslint`: a module in no layer, a Go module missing from `go.work`, a TypeScript package with no ESLint configuration.
-- `npm run lint` in `apps/desktop/editor`, `apps/desktop/flashcards` and `apps/mobile` (ESLint `boundaries/dependencies`): a window module that imports a higher FSD layer, a slice that imports a sibling slice, a slice reached other than through its `index.ts`.
+- `npm run lint` in `apps/desktop/editor`, `apps/desktop/flashcards` and `apps/mobile/notes/ui` (ESLint `boundaries/dependencies`): a window module that imports a higher FSD layer, a slice that imports a sibling slice, a slice reached other than through its `index.ts`.
 
 ## Inside `@numen/ui` and `@numen/workbench` (`npm run lint` in `libs/ui/components` and `libs/ui/workbench`)
 

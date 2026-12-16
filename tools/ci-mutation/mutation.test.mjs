@@ -211,7 +211,7 @@ test('packages with source under src stay TypeScript targets', () => {
     .map((one) => one.name)
   for (const name of [
     'apps-desktop-editor',
-    'apps-mobile-ts',
+    'apps-mobile-notes-ui',
     'libs-ui-components',
     'libs-core-client',
   ]) {
@@ -557,13 +557,13 @@ test('a file is mutated with the deepest target of its kind that holds it', () =
   const targets = [
     { name: 'apps-desktop', kind: 'go', at: 'apps/desktop' },
     { name: 'apps-desktop-editor', kind: 'ts', at: 'apps/desktop/editor' },
-    { name: 'apps-mobile-go', kind: 'go', at: 'apps/mobile' },
-    { name: 'apps-mobile-ts', kind: 'ts', at: 'apps/mobile' },
+    { name: 'apps-mobile-notes', kind: 'go', at: 'apps/mobile/notes' },
+    { name: 'apps-mobile-notes-ui', kind: 'ts', at: 'apps/mobile/notes/ui' },
   ]
   assert.equal(findTarget(targets, 'apps/desktop/editor/src/a.ts').name, 'apps-desktop-editor')
   assert.equal(findTarget(targets, 'apps/desktop/shell/a.go').name, 'apps-desktop')
-  assert.equal(findTarget(targets, 'apps/mobile/bind/a.go').name, 'apps-mobile-go')
-  assert.equal(findTarget(targets, 'apps/mobile/src/a.ts').name, 'apps-mobile-ts')
+  assert.equal(findTarget(targets, 'apps/mobile/notes/core/a.go').name, 'apps-mobile-notes')
+  assert.equal(findTarget(targets, 'apps/mobile/notes/ui/src/a.ts').name, 'apps-mobile-notes-ui')
   assert.throws(() => findTarget(targets, 'libs/plugin/sdk-ts/src/a.ts'))
 })
 

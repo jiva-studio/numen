@@ -1,6 +1,6 @@
 ---
 name: nm-place-window
-description: Says which Feature-Sliced Design layer, slice and segment a piece of window frontend code belongs to, and how a slice is shaped. Load it before adding or moving code in apps/desktop/editor, apps/desktop/flashcards or another window (apps/mobile), and when reviewing where a change puts a core call, a type, a command, a composable, a component or a story.
+description: Says which Feature-Sliced Design layer, slice and segment a piece of window frontend code belongs to, and how a slice is shaped. Load it before adding or moving code in apps/desktop/editor, apps/desktop/flashcards or another window (apps/mobile/notes/ui), and when reviewing where a change puts a core call, a type, a command, a composable, a component or a story.
 paths:
   - 'apps/**'
 ---
@@ -177,7 +177,7 @@ A type that two slices use lives in the lowest layer that makes sense:
 
 ## Other windows
 
-`apps/mobile` is one Capacitor window over the same core client. Its code takes the same layers, segments and rules as the editor: a new call to the core is in an `api/` segment, a screen is a page, a scenario is a feature. This skill covers windows, libraries and plugins. `apps/landing` and `apps/docs` are Astro sites outside its scope until they pass the same checks.
+`apps/mobile/notes/ui` is one Capacitor window over the same core client. Its code takes the same layers, segments and rules as the editor: a new call to the core is in an `api/` segment, a screen is a page, a scenario is a feature. This skill covers windows, libraries and plugins. `apps/landing` and `apps/docs` are Astro sites outside its scope until they pass the same checks.
 
 ## Size and role
 

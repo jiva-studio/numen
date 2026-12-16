@@ -115,7 +115,7 @@ func TestModuleWalk_FindsThePlantedRequirement(t *testing.T) {
 		"apps/mounted/go.mod":                 "module example.test/mounted\n\ngo 1.26\n\n" + alpha,
 		"apps/mounted/cmd/numen/core.go":      mountOnly,
 		"apps/mobile/go.mod":                  "module example.test/mobile\n\ngo 1.26\n\n" + alpha + beta,
-		"apps/mobile/bind/mobile.go":          registers,
+		"apps/mobile/core/mobile.go":          registers,
 		"apps/mobile/nested/go.mod":           "module example.test/nested\n\ngo 1.26\n\n" + beta,
 		"apps/mobile/nested/core.go":          strings.ReplaceAll(registers, "alpha", "beta"),
 		"node_modules/x/go.mod":               "module example.test/x\n\ngo 1.26\n\n" + alpha,

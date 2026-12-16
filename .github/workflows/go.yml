@@ -211,13 +211,13 @@ jobs:
 
       - name: Lint the mobile app
         if: ${{ !cancelled() && inputs.mobile }}
-        working-directory: apps/mobile
+        working-directory: apps/mobile/notes
         env:
           GOCACHE: ${{ env.GO_BUILD_CACHE }}/mobile
           GOLANGCI_LINT_CACHE: ${{ env.GOLANGCI_LINT_CACHE }}/mobile
         run: |
           set -euo pipefail
-          unformatted=$(gofmt -l ./bind ./cmd tools.go)
+          unformatted=$(gofmt -l ./core ./cmd ./internal tools.go)
           if [ -n "$unformatted" ]; then echo "not gofmt-ed:"; echo "$unformatted"; exit 1; fi
           go vet ./...
           golangci-lint run --timeout 15m ./...
@@ -228,7 +228,7 @@ jobs:
         env:
           GOCACHE: ${{ env.GO_BUILD_CACHE }}/mobile
         with:
-          working-directory: apps/mobile
+          working-directory: apps/mobile/notes
 
       - if: ${{ !cancelled() && inputs.protocol }}
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -496,7 +496,7 @@ jobs:
 
       - name: Test the mobile app
         if: ${{ !cancelled() && inputs.mobile }}
-        working-directory: apps/mobile
+        working-directory: apps/mobile/notes
         env:
           GOCACHE: ${{ env.GO_BUILD_CACHE }}/mobile
           TMPDIR: /dev/shm
@@ -505,14 +505,14 @@ jobs:
       # The dev core of `npm run dev` and Core.SetPageOrigin exist only under the numen_debug tag.
       - name: Build and test the phone dev core
         if: ${{ !cancelled() && inputs.mobile }}
-        working-directory: apps/mobile
+        working-directory: apps/mobile/notes
         env:
           GOCACHE: ${{ env.GO_BUILD_CACHE }}/mobile
           TMPDIR: /dev/shm
         run: |
           set -euo pipefail
           go build -tags numen_debug -o /dev/null ./cmd/dev
-          go test -race -tags numen_debug ./cmd/dev ./bind
+          go test -race -tags numen_debug ./cmd/dev ./core
 
       - name: Test the plugin SDK
         if: ${{ !cancelled() && inputs.sdk_go }}

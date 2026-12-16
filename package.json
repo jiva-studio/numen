@@ -15,6 +15,7 @@
     "libs/ui/workbench",
     "apps/*",
     "apps/desktop/*",
+    "apps/mobile/*/ui",
     "tools/*",
     "tests/e2e/desktop",
     "tests/acceptance/desktop"

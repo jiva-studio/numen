@@ -70,7 +70,7 @@ test("an empty or missing rules object fails closed", () => {
 test("packages are derived from eslint configs and package.json files", () => {
   const tracked = [
     "package.json",
-    "apps/mobile/eslint.config.js",
+    "apps/mobile/notes/ui/eslint.config.js",
     "apps/landing/eslint.config.js",
     "apps/landing/package.json",
     "libs/ui/components/eslint.config.js",
@@ -86,7 +86,7 @@ test("packages are derived from eslint configs and package.json files", () => {
   ];
   assert.deepEqual(listLintedPackages(tracked), [
     { dir: "apps/landing", hasConfig: true },
-    { dir: "apps/mobile", hasConfig: true },
+    { dir: "apps/mobile/notes/ui", hasConfig: true },
     { dir: "libs/shared/protocol", hasConfig: false },
     { dir: "libs/ui/components", hasConfig: true },
     { dir: "plugins/.example", hasConfig: true },

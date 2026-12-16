@@ -1,0 +1,25 @@
+// Package platform holds what the host gives the core of the phone before it starts: the vault of the keys of the
+// identity, the name of the device and, on a computer, the settings file and the origin of the page.
+package platform
+
+import (
+	"strings"
+
+	"github.com/jiva-studio/numen/apps/mobile/notes/internal/keyvault"
+)
+
+// Inputs are what the platform gave the core. A nil Keys means no identity, and with it no sync. An empty
+// SettingsFile gives every plugin the defaults of its manifest, and an empty PageOrigin allows only the page of the app.
+type Inputs struct {
+	Keys         keyvault.Vault
+	DeviceName   DeviceName
+	SettingsFile string
+	PageOrigin   string
+}
+
+// DeviceName is the name the phone is listed under among the devices of the identity, such as its maker and model.
+// On Android the host name is "localhost".
+type DeviceName string
+
+// GetInstanceName returns the name with no surrounding space.
+func (n DeviceName) GetInstanceName() string { return strings.TrimSpace(string(n)) }

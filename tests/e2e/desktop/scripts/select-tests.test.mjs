@@ -237,7 +237,7 @@ await test('a change to the window, the support code or the lock file selects ev
 await test('a change outside the desktop window, or to its documentation, selects none', () => {
   assert.equal(
     getScope([
-      'apps/mobile/src/main.ts',
+      'apps/mobile/notes/ui/src/main.ts',
       'docs/index.md',
       'plugins/notes/README.md',
       'libs/core/kernel/usecase/note/create_test.go',

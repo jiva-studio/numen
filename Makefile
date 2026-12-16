@@ -25,7 +25,7 @@ PLUGIN_SDK_GO_MODULES := $(patsubst %/go.mod,%,$(wildcard $(PLUGIN_SDK_GO)/go.mo
 SHARED_GO_MODULES := $(patsubst %/go.mod,%,$(wildcard libs/shared/*/go.mod))
 
 DESKTOP  := apps/desktop
-MOBILE   := apps/mobile
+MOBILE   := apps/mobile/notes
 DOCS     := apps/docs
 LANDING  := apps/landing
 
@@ -663,19 +663,19 @@ app_mobile_build: ## build mobile module
 .PHONY: app_mobile_compile
 app_mobile_compile: ## compile mobile module
 	cd $(MOBILE) && go build ./...
-	cd $(MOBILE) && npm run typecheck
+	cd $(MOBILE)/ui && npm run typecheck
 
 .PHONY: app_mobile_test
 app_mobile_test: ## run mobile tests
 	cd $(MOBILE) && go test ./... $(GO_TEST_FLAGS)
-	cd $(MOBILE) && npm test
+	cd $(MOBILE)/ui && npm test
 
 .PHONY: app_mobile_lint
 app_mobile_lint: ## lint mobile module
 	cd $(MOBILE) && go vet ./...
 	cd $(MOBILE) && golangci-lint run ./... && golangci-lint run -c $(CURDIR)/.golangci-structure.yml ./...
-	cd $(MOBILE) && npm run lint
-	cd $(MOBILE) && npm run typecheck
+	cd $(MOBILE)/ui && npm run lint
+	cd $(MOBILE)/ui && npm run typecheck
 
 .PHONY: app_mobile_vulncheck
 app_mobile_vulncheck: ## scan mobile dependencies for vulnerabilities

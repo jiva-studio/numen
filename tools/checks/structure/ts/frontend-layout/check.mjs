@@ -23,7 +23,7 @@ const LIBRARY_SHARED = ["tokens", "fixtures"];
 export const LAYERED_ROOTS = [
   { root: "apps/desktop/editor/src", layers: [...WINDOW_LAYERS, "testing"], scope: "apps" },
   { root: "apps/desktop/flashcards/src", layers: WINDOW_LAYERS, scope: "apps" },
-  { root: "apps/mobile/src", layers: WINDOW_LAYERS, scope: "apps" },
+  { root: "apps/mobile/notes/ui/src", layers: WINDOW_LAYERS, scope: "apps" },
   { root: "libs/ui/components/src", layers: LIBRARY_LAYERS, shared: LIBRARY_SHARED, scope: "libs" },
   { root: "libs/ui/workbench/src", layers: LIBRARY_LAYERS, shared: LIBRARY_SHARED, scope: "libs" },
 ];

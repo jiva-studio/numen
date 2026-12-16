@@ -11,11 +11,11 @@ test("only the plugin SDK and the core client may declare the schema", () => {
 test("a declaration of the schema by a package other than the two clients is reported with the field", () => {
   const found = findProtocolDeclarations([
     manifest("libs/plugin/sdk-ts/package.json", "@numen/plugin-sdk", { dependencies: { "@numen/protocol": "*" } }),
-    manifest("apps/mobile/package.json", "@numen/mobile", { devDependencies: { "@numen/protocol": "*" } }),
+    manifest("apps/mobile/notes/ui/package.json", "@numen/mobile-notes", { devDependencies: { "@numen/protocol": "*" } }),
   ]);
   assert.equal(found.length, 1);
-  assert.equal(found[0].file, "apps/mobile/package.json");
-  assert.match(found[0].symbol, /@numen\/mobile declares @numen\/protocol in devDependencies/);
+  assert.equal(found[0].file, "apps/mobile/notes/ui/package.json");
+  assert.match(found[0].symbol, /@numen\/mobile-notes declares @numen\/protocol in devDependencies/);
 });
 
 const CLIENT = manifest("libs/core/client/package.json", "@numen/core-client", { private: true, dependencies: { "@numen/protocol": "*" } });

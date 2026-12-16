@@ -30,7 +30,7 @@ After the shards, `cache.mjs` merges the target's cache. Each package or file is
 
 On Sunday the shards start without the cache and measure every mutant again, which finds what reuse misses: an edit in a package a Go mutant's package imports, or a change Stryker's coverage does not detect. Their result is merged and saved as on any other night.
 
-The Go shards read the build cache their module's own CI saves (`go-build-core-ubuntu-latest-`, `go-build-apps/desktop-`, `go-build-apps/mobile-`) and write none.
+The Go shards read the build cache their module's own CI saves (`go-build-core-ubuntu-latest-`, `go-build-apps/desktop-`, `go-build-apps/mobile/notes-`) and write none.
 
 ## The issues
 

@@ -70,8 +70,8 @@ export const modules = [
     'The review window: the same four, and never the other window.',
   ),
   createModule(
-    '@numen/mobile',
-    'apps/mobile',
+    '@numen/mobile-notes',
+    'apps/mobile/notes/ui',
     'src/App.vue',
     'ui',
     'The phone: one vault, the components and the schema.',
