@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -21,7 +22,7 @@ func TestAPathInsideAVaultReachedThroughALinkIsRefusedBeforeItsFolderIsMade(t *t
 	if err := os.Symlink(library, link); err != nil {
 		t.Skipf("this machine does not make symlinks: %v", err)
 	}
-	earlier := time.Now().Add(-time.Hour).Truncate(time.Second)
+	earlier := testsupport.GetMachine().Now().Add(-time.Hour).Truncate(time.Second)
 	if err := os.Chtimes(library, earlier, earlier); err != nil {
 		t.Fatal(err)
 	}
