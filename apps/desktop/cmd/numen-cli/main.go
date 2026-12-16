@@ -9,10 +9,10 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/jiva-studio/numen/apps/desktop/internal/platform"
-	"github.com/jiva-studio/numen/apps/desktop/internal/plugincli"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	"github.com/jiva-studio/numen/libs/core/platform"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/plugincli"
 )
 
 func main() {

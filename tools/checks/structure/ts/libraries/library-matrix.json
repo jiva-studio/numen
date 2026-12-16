@@ -6,6 +6,7 @@
     "libs/plugin/catalog": ["libs/shared/atomicfile", "libs/shared/note", "libs/shared/pathscope", "libs/shared/protocol"],
     "libs/plugin/sdk-go": ["libs/shared/atomicfile", "libs/shared/identity", "libs/shared/netaddr", "libs/shared/note", "libs/shared/pathscope", "libs/shared/protocol", "libs/shared/rerank"],
     "libs/core/kernel": ["libs/shared/atomicfile", "libs/shared/identity", "libs/shared/licensing", "libs/shared/netaddr", "libs/shared/note", "libs/shared/pathscope", "libs/plugin/catalog", "libs/shared/protocol", "libs/shared/rerank"],
+    "libs/core/platform": ["libs/core/kernel", "libs/plugin/catalog", "libs/shared/atomicfile", "libs/shared/identity", "libs/shared/licensing", "libs/shared/netaddr", "libs/shared/note", "libs/shared/pathscope", "libs/shared/protocol", "libs/shared/rerank"],
     "libs/shared/identity": ["libs/shared/netaddr"],
     "libs/shared/netaddr": [],
     "libs/shared/licensing": [],

@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/jiva-studio/numen/apps/desktop/internal/keychain/credfile"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/keychain/credfile"
 	domainkeyfile "github.com/jiva-studio/numen/libs/core/kernel/domain/keyfile"
 )
 

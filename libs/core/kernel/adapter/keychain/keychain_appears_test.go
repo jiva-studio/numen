@@ -8,7 +8,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
-	"github.com/jiva-studio/numen/apps/desktop/internal/keychain/credfile"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/keychain/credfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
 

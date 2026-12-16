@@ -9,7 +9,8 @@ import (
 
 	"github.com/zalando/go-keyring"
 
-	"github.com/jiva-studio/numen/apps/desktop/internal/keychain"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/keychain"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/keychain/credfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/indexsource"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/publicregistry"
@@ -157,7 +158,7 @@ func TestACredentialsFileWithoutAChoiceRefusesKeys(t *testing.T) {
 
 	applyCredentialsFile(store, &keychain.Passphrase{})
 
-	if err := store.SetKey(t.Context(), "test-key", "test-val"); !errors.Is(err, keychain.ErrFileBackendNotConfirmed) {
+	if err := store.SetKey(t.Context(), "test-key", "test-val"); !errors.Is(err, credfile.ErrFileBackendNotConfirmed) {
 		t.Fatalf("SetKey = %v, want ErrFileBackendNotConfirmed", err)
 	}
 }

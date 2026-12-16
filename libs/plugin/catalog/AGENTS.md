@@ -1,6 +1,6 @@
 # libs/plugin/catalog
 
-The plugin catalog: the manifest model (`manifest`), its JSON reader (`manifestjson`), the order of plugin versions (`semver`), the sources the catalog is read from, and the reader of what the public plugin registry publishes about plugins (`publicregistry`): audits, provenance, revoked versions, and the report of each plugin (releases, checks, quality, dependencies, downloads and release files).
+The plugin catalog: the manifest model (`manifest`), its JSON reader (`manifestjson`), the order of plugin versions (`semver`), the sources the catalog is read from, and the reader of what the public plugin registry publishes about plugins (`publicregistry`): audits, provenance, revoked versions, and the report of each plugin (releases, checks, quality, dependencies, downloads and release files). `plugincli` is the developer tool that validates a plugin folder against its manifest and packages it.
 
 ## Dependency on the core protocol
 

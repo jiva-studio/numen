@@ -69,7 +69,7 @@ jobs:
           GOLANGCI_LINT_CACHE: ${{ env.GOLANGCI_LINT_CACHE }}/core
         run: |
           set -euo pipefail
-          for module in libs/core/kernel libs/shared/atomicfile libs/shared/identity libs/shared/note libs/plugin/catalog libs/shared/protocol; do
+          for module in libs/core/kernel libs/core/platform libs/shared/atomicfile libs/shared/identity libs/shared/note libs/plugin/catalog libs/shared/protocol; do
             echo "::group::$module"
             (
               cd "$module"
@@ -359,7 +359,7 @@ jobs:
           RACE: ${{ matrix.race && '-race' || '' }}
         run: |
           set -euo pipefail
-          for module in libs/core/kernel libs/shared/atomicfile libs/shared/identity libs/shared/note libs/plugin/catalog; do
+          for module in libs/core/kernel libs/core/platform libs/shared/atomicfile libs/shared/identity libs/shared/note libs/plugin/catalog; do
             echo "::group::$module"
             (cd "$module" && go test ${RACE:+"$RACE"} ./...)
             echo "::endgroup::"
