@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -34,16 +35,20 @@ func TestAPickerThatFailsWritesNothing(t *testing.T) {
 
 func TestThePathSettingOfALaterPluginIsFound(t *testing.T) {
 	plugins := func() []plugin.Info {
-		return append([]plugin.Info{{ID: "c.d", Settings: []plugin.Setting{{Key: "dictionary", Type: manifest.SettingTypeFile}}}}, listPathPlugins()...)
+		return append([]plugin.Info{{ID: "c.d", Settings: []plugin.Setting{{Key: "dictionary", Type: manifest.SettingTypeFile, Accept: []string{".dic"}}}}}, listPathPlugins()...)
 	}
+	dialog := &pathDialog{path: "/home/a/letters.txt"}
 	var written []settingsdomain.Setting
-	choose := NewChoosePluginPath(&pathDialog{path: "/home/a/letters.txt"}, plugins, func(content []settingsdomain.Setting) error {
+	choose := NewChoosePluginPath(dialog, plugins, func(content []settingsdomain.Setting) error {
 		written = content
 		return nil
 	})
 
 	if _, err := choose.Execute(t.Context(), "a.b", "dictionary"); err != nil {
 		t.Fatal(err)
+	}
+	if !slices.Equal(dialog.accept, []string{".txt"}) {
+		t.Errorf("the picker accepts %v, want the .txt of a.b", dialog.accept)
 	}
 	if len(written) != 1 || written[0].Path[0] != "a.b" {
 		t.Errorf("written = %+v, want the setting of a.b", written)

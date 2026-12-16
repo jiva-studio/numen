@@ -83,6 +83,17 @@ func TestAFeedWithNoBrokerDeliversNothing(t *testing.T) {
 	}
 }
 
+func TestARefreshWithNoReaderReadsNothing(t *testing.T) {
+	s := newFeedScene()
+	s.file.failure = errRead
+
+	s.newFeed(nil).Refresh()
+
+	if len(s.reported) != 0 {
+		t.Errorf("the reports are %v, want none: no reader asked for the file", s.reported)
+	}
+}
+
 func TestAFeedWhoseFileCannotBeFoundReportsItAndDeliversNothing(t *testing.T) {
 	s := newFeedScene()
 	s.deps.GetPath = func() (string, error) { return "", errRead }

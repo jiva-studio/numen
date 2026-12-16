@@ -254,6 +254,22 @@ func TestEverySubscriberOfThePluginChangesIsSignaled(t *testing.T) {
 	}
 }
 
+func TestSignalsBeforeASubscriberReadsArriveAsOne(t *testing.T) {
+	var changes settings.PluginChanges
+	signals, end := changes.Subscribe()
+	defer end()
+
+	changes.Signal()
+	changes.Signal()
+
+	<-signals
+	select {
+	case <-signals:
+		t.Error("the subscriber got a second signal for the same wait")
+	default:
+	}
+}
+
 // keeper records what the plugin host is asked to keep, in the events of the runtime.
 type keeper struct{ runtime *pluginRuntime }
 
