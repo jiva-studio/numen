@@ -16,6 +16,7 @@
     "remotion": "^4.0.290"
   },
   "overrides": {
+    "semver@7.5.3": "^7.8.6",
     "ws": "^8.23.0"
   },
   "devDependencies": {
