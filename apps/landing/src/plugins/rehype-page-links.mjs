@@ -9,8 +9,7 @@ export function rehypePageLinks() {
   }
 }
 
-/** Returns a root-relative page address with a slash at the end of its path. */
-export function getPageHref(href) {
+function getPageHref(href) {
   if (!href.startsWith('/') || href.startsWith('//')) return href
   const end = href.search(/[?#]/)
   const path = end === -1 ? href : href.slice(0, end)
