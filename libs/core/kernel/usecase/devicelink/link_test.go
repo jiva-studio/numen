@@ -442,3 +442,15 @@ func TestDecideLink_TheNewDeviceIsListedOnlyAfterTheHostApprovesItAndOnlyOnce(t 
 		t.Errorf("a second approval = %v, want ErrNoLink", err)
 	}
 }
+
+func TestStartLink_ShowsTheAccountOfTheHost(t *testing.T) {
+	t.Parallel()
+	host := newLinkDevice("Laptop", testsupport.NewClockAt(getNow()))
+	me := host.createAccount(t)
+
+	started, err := host.start().Execute(t.Context(), identitydomain.LinkRoleHost, identitydomain.LinkModeShow, "")
+
+	if err != nil || started.AccountFingerprint != me.AccountFingerprint || started.AccountFingerprint == "" {
+		t.Errorf("link = %+v (%v), want the account fingerprint %q", started, err, me.AccountFingerprint)
+	}
+}

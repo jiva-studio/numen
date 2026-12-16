@@ -9,12 +9,12 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-var errRefused = errors.New("the machine failed")
+var errFailed = errors.New("the machine failed")
 
-// refusingIdentity is the identity a folder carries, read through the
+// failingIdentity is the identity a folder carries, read through the
 // filesystem, with a question answered by an error or a fixed answer when a
 // test sets one.
-type refusingIdentity struct {
+type failingIdentity struct {
 	vaultreader.Identity
 	checkReadable error
 	ensure        error
@@ -22,14 +22,14 @@ type refusingIdentity struct {
 	vaultID       func(root string) (domain.VaultID, bool, error)
 }
 
-func (r refusingIdentity) CheckReadable(root string) error {
+func (r failingIdentity) CheckReadable(root string) error {
 	if r.checkReadable != nil {
 		return r.checkReadable
 	}
 	return r.Identity.CheckReadable(root)
 }
 
-func (r refusingIdentity) EnsureIdentity(root string, pos time.Time) (domain.VaultID, error) {
+func (r failingIdentity) EnsureIdentity(root string, pos time.Time) (domain.VaultID, error) {
 	if r.ensure != nil {
 		return "", r.ensure
 	}
@@ -39,35 +39,35 @@ func (r refusingIdentity) EnsureIdentity(root string, pos time.Time) (domain.Vau
 	return r.Identity.EnsureIdentity(root, pos)
 }
 
-func (r refusingIdentity) GetVaultID(root string) (domain.VaultID, bool, error) {
+func (r failingIdentity) GetVaultID(root string) (domain.VaultID, bool, error) {
 	if r.vaultID != nil {
 		return r.vaultID(root)
 	}
 	return r.Identity.GetVaultID(root)
 }
 
-// refusingRegistry is the list this installation keeps, with each question
+// failingRegistry is the list this installation keeps, with each question
 // answered by an error when a test sets one.
-type refusingRegistry struct {
+type failingRegistry struct {
 	*appstate.VaultRegistry
 	list, find, save error
 }
 
-func (r refusingRegistry) List() ([]domain.Vault, error) {
+func (r failingRegistry) List() ([]domain.Vault, error) {
 	if r.list != nil {
 		return nil, r.list
 	}
 	return r.VaultRegistry.List()
 }
 
-func (r refusingRegistry) FindVault(nameOrPath string) (domain.Vault, bool, error) {
+func (r failingRegistry) FindVault(nameOrPath string) (domain.Vault, bool, error) {
 	if r.find != nil {
 		return domain.Vault{}, false, r.find
 	}
 	return r.VaultRegistry.FindVault(nameOrPath)
 }
 
-func (r refusingRegistry) Save(v domain.Vault) error {
+func (r failingRegistry) Save(v domain.Vault) error {
 	if r.save != nil {
 		return r.save
 	}

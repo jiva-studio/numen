@@ -18,7 +18,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
-import { getCacheFile, keepFiles } from './cache.mjs'
+import { getCacheFile, getRunPathsFile, keepFiles, mapGoRunPaths, toGoRunCache } from './cache.mjs'
 import { readMutants } from './report.mjs'
 import { execTool, runTool } from '../shared/tools.mjs'
 import {
@@ -92,7 +92,8 @@ const toExcludePattern = (path) => `^${escapeRegex(path)}$`
 
 /**
  * Parses `go list` output into module packages holding mutated Go source,
- * paired with the non-mutated files in each package to exclude.
+ * with the module-relative path of each of their files and of the non-mutated
+ * ones to exclude.
  */
 export const collectGoPackages = (targetAt, listed, isMutated = isMutatedGoFile) => {
   const at = join(root, targetAt)
@@ -102,14 +103,9 @@ export const collectGoPackages = (targetAt, listed, isMutated = isMutatedGoFile)
     if (!dir || files.length === 0) continue
     const relDir = relative(at, dir)
     const pkg = dir === at ? '.' : `./${relDir}`
-    const excluded = []
-    let hasMutated = false
-    for (const file of files) {
-      const rel = relDir ? join(relDir, file) : file
-      if (isMutated(join(targetAt, rel))) hasMutated = true
-      else excluded.push(rel)
-    }
-    if (hasMutated) entries.push({ pkg, excluded })
+    const paths = files.map((file) => (relDir ? join(relDir, file) : file))
+    const excluded = paths.filter((rel) => !isMutated(join(targetAt, rel)))
+    if (excluded.length < paths.length) entries.push({ pkg, files: paths, excluded })
   }
   return entries.sort((a, b) => (a.pkg < b.pkg ? -1 : a.pkg > b.pkg ? 1 : 0))
 }
@@ -162,10 +158,23 @@ const getGoShard = (target, [index, count], patterns) => {
     ),
   )
   const kept = entries.filter((one) => selected.has(one.pkg))
+  const module = readGoModule(target.at)
   return {
     packages: kept.map((one) => one.pkg),
     others: kept.flatMap((one) => one.excluded).map(toExcludePattern),
+    runPaths: mapGoRunPaths(
+      kept.map((one) => ({
+        importPath: one.pkg === '.' ? module : `${module}/${one.pkg.slice(2)}`,
+        files: one.files,
+      })),
+    ),
   }
+}
+
+const readGoModule = (targetAt) => {
+  const module = readFileSync(join(root, targetAt, 'go.mod'), 'utf8').match(/^module\s+(\S+)/m)?.[1]
+  if (!module) throw new Error(`${targetAt}/go.mod names no module`)
+  return module
 }
 
 /** The package of one Go file, and patterns for the other files of that package. */
@@ -197,11 +206,32 @@ export const createGoArgs = ({ packages, others, report, cache, result, workers,
   return [...args, ...packages]
 }
 
-const runGo = (target, shard, { report, cache, result }, file, patterns) => {
-  const { packages, others } = file
+/**
+ * Keys the cache by the paths the run keys its files by, and writes those
+ * paths beside it for the merge, which keys the cache by module paths again.
+ */
+const keyCacheByRun = (cache, runPaths, runPathsFile) => {
+  writeFileSync(runPathsFile, JSON.stringify(runPaths))
+  if (existsSync(cache)) {
+    writeFileSync(
+      cache,
+      JSON.stringify(toGoRunCache(JSON.parse(readFileSync(cache, 'utf8')), runPaths)),
+    )
+  }
+}
+
+const runGo = (
+  target,
+  shard,
+  { report, cache, result, runPaths: runPathsFile },
+  file,
+  patterns,
+) => {
+  const { packages, others, runPaths } = file
     ? getGoFile(target, file)
     : getGoShard(target, shard, patterns)
   if (packages.length === 0) return null
+  if (runPaths) keyCacheByRun(cache, runPaths, runPathsFile)
   // A mutant is cut off at twice its package's baseline test time.
   const args = createGoArgs({
     packages,
@@ -318,6 +348,7 @@ const main = () => {
     report,
     cache: join(root, OUTPUT, 'cache', getCacheFile(target)),
     result: join(root, OUTPUT, 'cache', `${name}.result.json`),
+    runPaths: join(root, OUTPUT, 'cache', getRunPathsFile(name)),
   }
   rmSync(report, { force: true })
   const status =
