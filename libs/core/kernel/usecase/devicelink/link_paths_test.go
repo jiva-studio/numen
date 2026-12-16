@@ -205,6 +205,12 @@ func TestMessagesShorterThanTheyClaimAreNotMessages(t *testing.T) {
 	if _, err := decodeJoin(make([]byte, 40)); !errors.Is(err, errBadMessage) {
 		t.Errorf("a join of 40 bytes: %v, want errBadMessage", err)
 	}
+	if _, err := decodeJoin(make([]byte, 10)); !errors.Is(err, errBadMessage) {
+		t.Errorf("a join of 10 bytes: %v, want errBadMessage", err)
+	}
+	if _, err := decodeJoin(make([]byte, 64)); !errors.Is(err, errBadMessage) {
+		t.Errorf("a join with no length of the name: %v, want errBadMessage", err)
+	}
 	if _, _, err := decodeGrant([]byte{2, 'a'}); !errors.Is(err, errBadMessage) {
 		t.Errorf("a grant of keys longer than the grant: %v, want errBadMessage", err)
 	}
@@ -414,9 +420,10 @@ func TestAnAnswerOfTheServerFailsWithTheRecord(t *testing.T) {
 	cases := map[string]struct {
 		record   faultyRecord
 		accepted bool
+		want     error
 	}{
-		"the state":    {record: faultyRecord{read: errFaulty}},
-		"the adoption": {record: faultyRecord{adopt: errFaulty}, accepted: true},
+		"the state":    {record: faultyRecord{read: errFaulty}, want: errFaulty},
+		"the adoption": {record: faultyRecord{adopt: errFaulty}, accepted: true, want: errFaulty},
 		"the keys":     {record: faultyRecord{adopted: &noKeys}, accepted: true},
 	}
 
@@ -426,7 +433,7 @@ func TestAnAnswerOfTheServerFailsWithTheRecord(t *testing.T) {
 
 		err := linkHost{record: c.record, clock: a.clock}.answerLocked(t.Context(), a.store, link, c.accepted, nil)
 
-		if err == nil || link.progress.Phase != identitydomain.LinkPhasePublishing {
+		if err == nil || (c.want != nil && !errors.Is(err, c.want)) || link.progress.Phase != identitydomain.LinkPhasePublishing {
 			t.Errorf("%s: the error is %v and the link %+v, want a failure and the link as it was", name, err, link.progress)
 		}
 	}
@@ -487,6 +494,9 @@ func TestAnApprovalTheChainCannotTakeEndsTheLink(t *testing.T) {
 	if link.progress.Phase != identitydomain.LinkPhaseFailed || link.progress.Reason != identitydomain.LinkReasonStaleChain {
 		t.Errorf("the link is %+v, want failed on a stale chain", link.progress)
 	}
+	if sent := readSent(t, link, a.joinerEnd); len(sent) != 1 || !bytes.Equal(sent[0], encodeRefuse(identitydomain.LinkReasonStaleChain)) {
+		t.Errorf("the host sent %v, want one refusal", sent)
+	}
 }
 
 func TestAnApprovalWhoseStateCannotBeReadFails(t *testing.T) {
@@ -532,11 +542,13 @@ func TestConfirmJoinFailsWhenTheJoinCannotBeSaved(t *testing.T) {
 	cases := map[string]struct {
 		record faultyRecord
 		chain  identitylib.Chain
-		want   error
+		want   []error
 	}{
-		"an identity appeared": {record: faultyRecord{absent: identitydomain.ErrIdentityExists}, chain: a.joined, want: identitydomain.ErrIdentityExists},
-		"no chain":             {chain: identitylib.Chain{}, want: identitydomain.ErrInvalidChain},
-		"a failed write":       {record: faultyRecord{write: errFaulty}, chain: a.joined, want: errFaulty},
+		"an identity appeared": {
+			record: faultyRecord{absent: identitydomain.ErrIdentityExists}, chain: a.joined, want: []error{identitydomain.ErrIdentityExists},
+		},
+		"no chain":       {chain: identitylib.Chain{}, want: []error{identitydomain.ErrInvalidChain, identitylib.ErrMalformed}},
+		"a failed write": {record: faultyRecord{write: errFaulty}, chain: a.joined, want: []error{errFaulty}},
 	}
 
 	for name, c := range cases {
@@ -546,7 +558,7 @@ func TestConfirmJoinFailsWhenTheJoinCannotBeSaved(t *testing.T) {
 
 		err := NewConfirmJoin(a.withRecord(c.record)).Execute(t.Context(), true)
 
-		if !errors.Is(err, c.want) || link.progress.Phase != identitydomain.LinkPhaseConfirmAccount {
+		if !isEvery(err, c.want) || link.progress.Phase != identitydomain.LinkPhaseConfirmAccount {
 			t.Errorf("%s: the error is %v and the link %+v, want %v and the link as it was", name, err, link.progress, c.want)
 		}
 	}
@@ -872,6 +884,7 @@ func TestAnAnswerToARevokeFailsWithTheRecord(t *testing.T) {
 		latest   []byte
 		want     error
 	}{
+		"the state":                          {record: faultyRecord{read: errFaulty}, accepted: true, want: errFaulty},
 		"an accepted chain that is not kept": {record: faultyRecord{adopt: errFaulty}, accepted: true, want: errFaulty},
 		"a head that does not parse":         {latest: []byte("noise"), want: identitylib.ErrMalformed},
 		"a head that is not kept":            {record: faultyRecord{adopt: errFaulty}, latest: state.Chain.Bytes(), want: errFaulty},
@@ -919,7 +932,7 @@ func TestBoundariesNeedTheStateAndTheKeys(t *testing.T) {
 
 		chain, err := NewPutRevokeBoundaries(a.withRecord(record)).Execute(t.Context(), a.joiner.Public().Sign, nil)
 
-		if err == nil || chain != nil {
+		if err == nil || chain != nil || (name == "the state" && !errors.Is(err, errFaulty)) {
 			t.Errorf("%s: the chain is %x and the error %v, want none and a failure", name, chain, err)
 		}
 	}
@@ -961,3 +974,146 @@ func TestAnUnknownFingerprintIsNoDeviceOfTheAccount(t *testing.T) {
 }
 
 func getGrantBody(wrapped, chain []byte) []byte { return encodeGrant(wrapped, chain)[1:] }
+
+func isEvery(err error, targets []error) bool {
+	for _, target := range targets {
+		if !errors.Is(err, target) {
+			return false
+		}
+	}
+	return true
+}
+
+func TestAChainThatDoesNotParseIsRefusedBeforeTheStateIsRead(t *testing.T) {
+	a := newAccount(t)
+
+	err := NewAdoptChain(a.withRecord(faultyRecord{IdentityRecord: a.record, read: errFaulty})).Execute(t.Context(), []byte("noise"))
+
+	if !errors.Is(err, identitydomain.ErrInvalidChain) || errors.Is(err, errFaulty) {
+		t.Errorf("the error is %v, want ErrInvalidChain without asking the record", err)
+	}
+}
+
+func TestAnExpiredLinkCannotBeConfirmed(t *testing.T) {
+	a := newAccount(t)
+	a.startJoiner(identitydomain.LinkPhaseConfirmAccount).progress.StartedAt = getStart().Add(-11 * time.Minute)
+
+	if err := NewConfirmJoin(a.withRecord(newEmptyRecord())).Execute(t.Context(), true); !errors.Is(err, identitydomain.ErrNoLink) {
+		t.Errorf("the error is %v, want ErrNoLink", err)
+	}
+}
+
+func TestAnExpiredLinkTakesNoAnswerOfTheServer(t *testing.T) {
+	a := newAccount(t)
+	a.startHost(identitydomain.LinkPhasePublishing).progress.StartedAt = getStart().Add(-11 * time.Minute)
+
+	if err := NewPutChainPublished(a.deps).Execute(t.Context(), true, nil); !errors.Is(err, identitydomain.ErrNoLink) {
+		t.Errorf("the error is %v, want ErrNoLink", err)
+	}
+}
+
+func TestTheCourierIsToldThatAnExpiredLinkEnded(t *testing.T) {
+	a := newAccount(t)
+	a.startHost(identitydomain.LinkPhaseWaitingForPeer).progress.StartedAt = getStart().Add(-11 * time.Minute)
+
+	work, err := NewGetLinkWork(a.deps).Execute(t.Context(), 0, 0)
+
+	if err != nil || !work.IsClosed {
+		t.Errorf("the work is %+v (%v), want the link closed", work, err)
+	}
+}
+
+func TestTheCourierGetsTheVersionWhenTheWaitEnds(t *testing.T) {
+	clock := &timerClock{now: getStart(), ch: make(chan time.Time, 1)}
+	clock.ch <- getStart()
+	store := newLinkStore(&changeSignal{})
+	store.bumpLocked()
+	since := store.ticker.getVersion()
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+
+	work, err := (&GetLinkWork{links: store, clock: clock}).Execute(ctx, since, time.Nanosecond)
+
+	if err != nil || work.Version != since || clock.lastWait != time.Nanosecond {
+		t.Errorf("the work is %+v (%v) after a wait of %v, want the version %d after 1ns", work, err, clock.lastWait, since)
+	}
+}
+
+func TestACourierThatWaitsLeavesWhenItsContextEnds(t *testing.T) {
+	clock := &timerClock{now: getStart(), ch: make(chan time.Time)}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	_, err := (&GetLinkWork{links: newLinkStore(&changeSignal{}), clock: clock}).Execute(ctx, 0, time.Nanosecond)
+
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("the error is %v, want the end of the context", err)
+	}
+}
+
+func TestAJoinIsTakenOnlyWhileTheHostWaitsForOne(t *testing.T) {
+	a := newAccount(t)
+	link := a.startHost(identitydomain.LinkPhaseConfirmPeer)
+
+	if err := newInbound(a).Execute(t.Context(), a.joinerEnd.seal(encodeJoin(newKey(t).Public(), "Tablet"))); err != nil {
+		t.Fatal(err)
+	}
+
+	if link.progress.PeerName != "Phone" || link.progress.PeerFingerprint != "" || link.progress.Phase != identitydomain.LinkPhaseConfirmPeer {
+		t.Errorf("the link is %+v, want the device it shows kept", link.progress)
+	}
+}
+
+func TestAJoinThatIsNoJoinIsDropped(t *testing.T) {
+	a := newAccount(t)
+	link := a.startHost(identitydomain.LinkPhaseWaitingForPeer)
+
+	if err := newInbound(a).Execute(t.Context(), a.joinerEnd.seal([]byte{messageJoin, 1, 2, 3})); err != nil {
+		t.Errorf("the message failed: %v", err)
+	}
+	if link.progress.Phase != identitydomain.LinkPhaseWaitingForPeer {
+		t.Errorf("the link is %+v, want it waiting", link.progress)
+	}
+}
+
+func TestARebuildOnAHeadThatRevokedTheHostEndsTheLink(t *testing.T) {
+	a := newAccount(t)
+	revoked := a.state
+	revoked.Status = identitylib.StatusRevoked
+	cases := map[string]struct {
+		adopted *identitylib.State
+		latest  []byte
+	}{
+		"a head that revoked the host": {adopted: &revoked, latest: a.state.Chain.Bytes()},
+		"a head that does not parse":   {adopted: &a.state, latest: []byte("noise")},
+	}
+
+	for name, c := range cases {
+		link := a.startHost(identitydomain.LinkPhasePublishing)
+		host := linkHost{record: faultyRecord{IdentityRecord: a.record, adopted: c.adopted}, clock: a.clock}
+
+		if err := host.answerLocked(t.Context(), a.store, link, false, c.latest); err != nil {
+			t.Fatal(err)
+		}
+
+		if link.progress.Phase != identitydomain.LinkPhaseFailed || link.progress.Reason != identitydomain.LinkReasonStaleChain {
+			t.Errorf("%s: the link is %+v, want failed on a stale chain", name, link.progress)
+		}
+	}
+}
+
+func TestTheBoundariesOfARevokeAreAChangeOfTheLinks(t *testing.T) {
+	a, _ := newTwoDevices(t)
+	if err := NewRevokeDevice(a.deps).Execute(t.Context(), a.joiner.Public().Fingerprint().String()); err != nil {
+		t.Fatal(err)
+	}
+	before := a.store.ticker.getVersion()
+
+	if _, err := NewPutRevokeBoundaries(a.deps).Execute(t.Context(), a.joiner.Public().Sign, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	if a.store.ticker.getVersion() == before {
+		t.Errorf("the version stayed %d, want a new one", before)
+	}
+}
