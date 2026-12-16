@@ -11,7 +11,7 @@ import { STAND_IN_CONNECTION, STAND_IN_MODEL, startStandIns } from './stand-ins.
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const sourceVault = path.resolve(__dirname, '../../../vault')
 const fixturesDir = path.resolve(__dirname, '../fixtures')
-const binaryPath = path.resolve(__dirname, '../../../../apps/desktop/numen-debug')
+const binaryPath = path.resolve(__dirname, '../../../../apps/desktop/numen-notes-debug')
 const repoRoot = path.resolve(__dirname, '../../../..')
 const pluginsPath = path.resolve(repoRoot, 'plugins')
 

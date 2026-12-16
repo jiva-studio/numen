@@ -19,15 +19,15 @@ playwright-report/
 *.syso
 
 # what a build leaves at the root
-/numen
+/numen-notes
 /numen-cli
-/numen-flashcards
+/numen-cards
 /numen-desktop
-/numen-debug
-/apps/desktop/numen-debug
-/apps/desktop/numen-flashcards-debug
-/Numen.app/
-/Numen Flashcards.app/
+/numen-notes-debug
+/apps/desktop/numen-notes-debug
+/apps/desktop/numen-cards-debug
+/Numen Notes.app/
+/Numen Cards.app/
 
 # where a nix build puts what it made
 /result

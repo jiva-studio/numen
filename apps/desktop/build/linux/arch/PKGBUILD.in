@@ -41,8 +41,8 @@ source=("$pkgname-$pkgver.tar.gz::@URL@")
 sha256sums=('@SHA256@')
 
 package() {
-  install -Dm755 numen "$pkgdir/usr/bin/numen"
-  install -Dm755 numen-flashcards "$pkgdir/usr/bin/numen-flashcards"
+  install -Dm755 numen-notes "$pkgdir/usr/bin/numen-notes"
+  install -Dm755 numen-cards "$pkgdir/usr/bin/numen-cards"
   install -d "$pkgdir/usr/share"
   cp -r share/. "$pkgdir/usr/share/"
   if [ -d plugins ]; then

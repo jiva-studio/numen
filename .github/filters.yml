@@ -197,8 +197,8 @@ desktop:
   - .github/scripts/apt-retry.sh
   - apps/desktop/**
   - tests/e2e/cli/**
-  - '!apps/desktop/editor/**'
-  - '!apps/desktop/flashcards/**'
+  - '!apps/desktop/notes/ui/**'
+  - '!apps/desktop/cards/ui/**'
   - '!**/*.md'
 mobile:
   - *go_base
@@ -240,8 +240,8 @@ desktop_fe:
   - *host_lib
   - .github/actions/build-ui/**
   - .github/workflows/frontend.yml
-  - apps/desktop/editor/**
-  - apps/desktop/flashcards/**
+  - apps/desktop/notes/ui/**
+  - apps/desktop/cards/ui/**
   - tests/e2e/desktop/**
   - tests/acceptance/**
   - features/**
@@ -301,8 +301,8 @@ plugin_tools:
 # The manual, and the sources it writes its pages from.
 docs_sources: &docs_sources
   - apps/docs/**
-  - apps/desktop/editor/src/**
-  - apps/desktop/cmd/numen/**
+  - apps/desktop/notes/ui/src/**
+  - apps/desktop/notes/cmd/numen-notes/**
   - libs/core/kernel/adapter/cli/**
   - libs/core/kernel/adapter/settings/**
   - libs/core/kernel/container/**
@@ -324,7 +324,7 @@ references:
   - .github/workflows/checks.yml
   - libs/ui/components/src/**
   - libs/ui/workbench/src/**
-  - apps/desktop/flashcards/src/**
+  - apps/desktop/cards/ui/src/**
   - apps/landing/src/assets/**
   - plugins/*/screenshots/**
   - plugins/themes-presets/themes/**

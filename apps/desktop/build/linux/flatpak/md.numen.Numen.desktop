@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=Numen
+Name=Numen Notes
 Comment=Notes, a hierarchy with several parents, and the sources under them
-Exec=numen
+Exec=numen-notes
 Icon=md.numen.Numen
 Terminal=false
 Categories=Office;Utility;
 Keywords=notes;markdown;vault;
-StartupWMClass=numen
+StartupWMClass=numen-notes

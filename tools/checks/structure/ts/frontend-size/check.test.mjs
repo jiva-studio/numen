@@ -6,7 +6,7 @@ const symbols = (found) => found.findings.map((one) => `${one.file}:${one.line} 
 
 describe('the slices', () => {
   it('finds the slice of a window, a UI library, a sliced plugin and a flat root, and none for shared, test support or a loose file', () => {
-    assert.equal(getSlice('apps/desktop/editor/src/pages/settings/ui/Page.vue'), 'apps/desktop/editor/src/pages/settings')
+    assert.equal(getSlice('apps/desktop/notes/ui/src/pages/settings/ui/Page.vue'), 'apps/desktop/notes/ui/src/pages/settings')
     assert.equal(getSlice('libs/ui/workbench/src/features/palette/model/a.ts'), 'libs/ui/workbench/src/features/palette')
     assert.equal(getSlice('plugins/views-plex-graph/frontend/plex/ui/props.ts'), 'plugins/views-plex-graph/frontend/plex')
     assert.equal(getSlice('plugins/views-plex-graph/frontend/ui/Graph.vue', new Set(['plugins/views-plex-graph/frontend'])), undefined)
@@ -14,9 +14,9 @@ describe('the slices', () => {
     assert.equal(getSlice('libs/core/client/src/lib/a.ts'), 'libs/core/client/src')
     assert.equal(getSlice('plugins/views-agent-chat/frontend/index.ts'), undefined)
     assert.equal(getSlice('plugins/views-agent-chat/frontend/testing/a.ts'), undefined)
-    assert.equal(getSlice('apps/desktop/editor/src/shared/lib/a.ts'), undefined)
-    assert.equal(getSlice('apps/desktop/editor/src/features/testing/a.ts'), undefined)
-    assert.equal(getSlice('apps/desktop/editor/src/features/a.ts'), undefined)
+    assert.equal(getSlice('apps/desktop/notes/ui/src/shared/lib/a.ts'), undefined)
+    assert.equal(getSlice('apps/desktop/notes/ui/src/features/testing/a.ts'), undefined)
+    assert.equal(getSlice('apps/desktop/notes/ui/src/features/a.ts'), undefined)
   })
 
   it('counts lines of code, not blank or comment lines, in a script and in each block of a component', () => {
@@ -34,13 +34,13 @@ describe('the slices', () => {
   it('fails a slice over the limit and passes one at it, summed over its files', () => {
     const lines = (n) => Array.from({ length: n }, (_, i) => `export const a${i} = ${i}`).join('\n')
     const files = [
-      { file: 'apps/desktop/editor/src/pages/settings/model/a.ts', text: lines(3) },
-      { file: 'apps/desktop/editor/src/pages/settings/ui/b.ts', text: lines(2) },
-      { file: 'apps/desktop/editor/src/pages/vault/model/a.ts', text: lines(4) },
-      { file: 'apps/desktop/editor/src/shared/lib/a.ts', text: lines(9) },
+      { file: 'apps/desktop/notes/ui/src/pages/settings/model/a.ts', text: lines(3) },
+      { file: 'apps/desktop/notes/ui/src/pages/settings/ui/b.ts', text: lines(2) },
+      { file: 'apps/desktop/notes/ui/src/pages/vault/model/a.ts', text: lines(4) },
+      { file: 'apps/desktop/notes/ui/src/shared/lib/a.ts', text: lines(9) },
     ]
     const found = findLargeSlices(files, 4)
-    assert.deepEqual(symbols(found), ['apps/desktop/editor/src/pages/settings:1 the slice has 5 lines of code, more than 4'])
+    assert.deepEqual(symbols(found), ['apps/desktop/notes/ui/src/pages/settings:1 the slice has 5 lines of code, more than 4'])
     assert.equal(found.read, 2)
   })
 

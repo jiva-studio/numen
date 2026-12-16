@@ -26,8 +26,8 @@ NUMEN_EPUB_CORPUS=<a folder of EPUB files> go test ./epub/ -run XXX -bench 'Read
 The bundle each window is built into, from the repository root:
 
 ```
-npm run build --prefix apps/desktop/flashcards
-npm run build --prefix apps/desktop/editor
+npm run build --prefix apps/desktop/cards/ui
+npm run build --prefix apps/desktop/notes/ui
 ```
 
 The vault is generated, not downloaded: `testsupport.GenerateVault` writes notes of varying length across fifty folders, each linking to a parent and to a few other notes, from a fixed seed.

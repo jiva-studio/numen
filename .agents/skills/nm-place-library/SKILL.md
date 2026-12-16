@@ -116,7 +116,7 @@ Inside a slice the direction is `ui` to `model` to `lib`. A `lib` segment is pur
 
 The other libraries are flat packages with one `src/index.ts`: `@numen/core-client` groups by subject (`errors/`, `services/`, `settings/`, `testing/`), `@numen/plugin-host` by concern (`hosting/`, `loading/`, `slots/`, `keybindings/`, `when/`), and `@numen/plugin-manager` by component and model file. A library that consumers test against exposes a `testing` entry for its doubles. Each folder holds one thing, never one kind of thing.
 
-The windows (`apps/desktop/editor`, `flashcards`) use five FSD layers: `shared`, `entities`, `features`, `pages`, `app`. Their rules are in `architecture.md` section 4.
+The windows (`apps/desktop/notes/ui`, `apps/desktop/cards/ui`) use five FSD layers: `shared`, `entities`, `features`, `pages`, `app`. Their rules are in `architecture.md` section 4.
 
 ## How a component in `@numen/ui` is built
 

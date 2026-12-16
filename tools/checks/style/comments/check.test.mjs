@@ -34,7 +34,7 @@ describe('properties', () => {
       '</script>',
       '<template><p /></template>',
     ].join('\n')
-    assert.deepEqual(lines('apps/desktop/editor/src/A.vue', text), [3])
+    assert.deepEqual(lines('apps/desktop/notes/ui/src/A.vue', text), [3])
   })
 
   it('keeps directives and @deprecated', () => {

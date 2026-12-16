@@ -3,7 +3,7 @@ import path from 'node:path'
 import { isNotShipped } from '../frontend-graph/check.mjs'
 import { REPO_ROOT, failOnFindings, listShippedFiles, requireMatches } from '../../../lib/graph.mjs'
 
-const EDITOR_SRC = 'apps/desktop/editor/src'
+const EDITOR_SRC = 'apps/desktop/notes/ui/src'
 const MOBILE = 'apps/mobile'
 const SOURCE = /\.(ts|vue)$/
 
@@ -43,7 +43,7 @@ export function findPluginNames(files) {
 }
 
 /** The directory whose files alone may read the options of a setting: the core's answer is applied there once. */
-const OPTIONS_READER_DIR = 'apps/desktop/editor/src/entities/settings/api/'
+const OPTIONS_READER_DIR = 'apps/desktop/notes/ui/src/entities/settings/api/'
 
 /** A read of `.optionsBy` outside the settings api: the rules of options and conditions are applied once, by the core. */
 export function findOptionsReaders(files) {
@@ -61,7 +61,7 @@ export function findOptionsReaders(files) {
 /** The names of the old paths of a chosen palette result: each one was a second way to open it. */
 const OLD_PALETTE_NAMES =
   /\b(openDestination|resolveDestination|SearchDestination|createNoteInvocation|CREATE_NOTE_ID|MENU_ACTION_PREFIX|resolveMenuChoice)\b/
-const PALETTE = 'apps/desktop/editor/src/features/command-palette/'
+const PALETTE = 'apps/desktop/notes/ui/src/features/command-palette/'
 const PALETTE_VIEW = `${PALETTE}ui/CommandPalette.vue`
 const PALETTE_FIELD = `${PALETTE}model/usePaletteInput.ts`
 

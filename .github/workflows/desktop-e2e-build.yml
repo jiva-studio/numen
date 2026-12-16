@@ -187,7 +187,7 @@ jobs:
         run: |
           shopt -s nullglob
           files=(plugins/plugins-index.json plugins/*/manifest.json plugins/*/bin plugins/*/dist tools/syncaccount/bin/syncaccount)
-          for binary in apps/desktop/numen-debug apps/desktop/numen-flashcards-debug; do
+          for binary in apps/desktop/numen-notes-debug apps/desktop/numen-cards-debug; do
             if [ -e "$binary" ]; then files+=("$binary"); fi
           done
           tar -cf "$RUNNER_TEMP/e2e-build.tar" "${files[@]}"

@@ -102,7 +102,7 @@ jobs:
       - name: Unpack the build
         run: |
           tar -xf "$RUNNER_TEMP/e2e-build.tar"
-          if ldd apps/desktop/numen-debug | grep 'not found'; then exit 1; fi
+          if ldd apps/desktop/numen-notes-debug | grep 'not found'; then exit 1; fi
 
       - name: Allow user namespaces, where the suite cuts the network
         run: |
@@ -174,7 +174,7 @@ jobs:
       - name: Unpack the build
         run: |
           tar -xf "$RUNNER_TEMP/e2e-build.tar"
-          if ldd apps/desktop/numen-flashcards-debug | grep 'not found'; then exit 1; fi
+          if ldd apps/desktop/numen-cards-debug | grep 'not found'; then exit 1; fi
 
       - name: Allow user namespaces, where the suite cuts the network
         run: |

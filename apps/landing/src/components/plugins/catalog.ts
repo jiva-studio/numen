@@ -20,8 +20,8 @@ export type CatalogPlugin = Omit<RegistryPlugin, 'changelog'> & {
 
 /** The applications a plugin target names. */
 const APP_NAMES: Readonly<Record<string, string>> = {
-  'desktop.notes': 'Numen',
-  'desktop.cards': 'Numen Flashcards',
+  'desktop.notes': 'Numen Notes',
+  'desktop.cards': 'Numen Cards',
 }
 
 const PLATFORM_NAMES: Readonly<Record<string, string>> = {

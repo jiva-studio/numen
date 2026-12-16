@@ -37,11 +37,11 @@ describe('findChildBackendPids', () => {
   it('finds only the sync backend started by the selected computer', () => {
     const processes = [
       ' 105 102 /tmp/first/plugins/tools-sync/bin/tools-sync --flag',
-      ' 102 101 /tmp/first/numen-debug',
+      ' 102 101 /tmp/first/numen-notes-debug',
       ' 110 107 /tmp/second/plugins/tools-sync/bin/tools-sync',
-      ' 107 1 /tmp/second/numen-debug',
+      ' 107 1 /tmp/second/numen-notes-debug',
       ' 109 101 /tmp/first/plugins/tools-logs/bin/tools-logs',
-      ' 101 1 /tmp/first/numen-debug',
+      ' 101 1 /tmp/first/numen-notes-debug',
     ].join('\n')
 
     expect(findChildBackendPids(processes, 101, 'tools-sync')).toEqual([105])
@@ -182,10 +182,10 @@ describe('endProcess', () => {
     execFileMock.mockImplementation((_file: string, args: readonly string[], callback: ExecFileCallback) => {
       const stdout = args.includes('pid=,ppid=,args=')
         ? [
-            ' 101 1 /tmp/first/numen-debug',
-            ' 102 101 /tmp/first/numen-debug',
+            ' 101 1 /tmp/first/numen-notes-debug',
+            ' 102 101 /tmp/first/numen-notes-debug',
             ' 105 102 /tmp/first/plugins/tools-sync/bin/tools-sync --flag',
-            ' 107 1 /tmp/second/numen-debug',
+            ' 107 1 /tmp/second/numen-notes-debug',
             ' 110 107 /tmp/second/plugins/tools-sync/bin/tools-sync',
           ].join('\n')
         : [

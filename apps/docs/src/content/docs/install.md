@@ -7,7 +7,7 @@ Every build is on [numen.md](https://numen.md/#get). Pick the build for your mac
 
 ## macOS
 
-Open the `.dmg` and drag numen into Applications.
+Open the `.dmg` and drag Numen Notes and Numen Cards into Applications.
 
 ## Windows
 
@@ -40,7 +40,7 @@ flatpak install --user ./numen-linux-amd64.flatpak
 flatpak run md.numen.Numen
 ```
 
-The cards run in a window of their own: `flatpak run --command=numen-flashcards md.numen.Numen`.
+The cards run in a window of their own: `flatpak run --command=numen-cards md.numen.Numen`.
 
 A vault under `/media` or `/run/media` is accessible as it is; a vault anywhere else outside your home folder is not accessible until you allow it:
 
@@ -101,7 +101,7 @@ The address above is whatever release is newest, and your lock file pins the one
 
 `numen-linux-amd64.AppImage` (`numen-linux-arm64.AppImage` on arm64) runs on most distributions without installing: make it executable with `chmod +x` and run it.
 
-A `.tar.gz` containing the program alone. Unpack it anywhere and run `numen`.
+A `.tar.gz` containing the program alone. Unpack it anywhere and run `numen-notes` or `numen-cards`.
 
 ## Updating
 
