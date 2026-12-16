@@ -41,21 +41,21 @@ jobs:
     steps:
       # A key ends in what tells one save of a job from the next: the Go keys in the go.sum hash and the
       # commit, and a CI job's in its run id as well; an end-to-end build archive in the hash of its
-      # inputs before its set; the image cache of the site and the cache of a mutation target in the
-      # run id. A restore takes the newest of a job, so only that one is kept.
+      # inputs before its set; the image cache of the site in the run id. A restore takes the newest of a
+      # job, so only that one is kept.
       - name: Delete all but the newest main cache of each job
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          for prefix in go- e2e-build- landing-astro- mutation-; do
+          for prefix in go- e2e-build- landing-astro-; do
             gh api --paginate "repos/$GH_REPO/actions/caches?ref=refs/heads/main&key=$prefix&per_page=100" \
               -q '.actions_caches[] | [.id, .created_at, .key] | @tsv'
           done |
             sed -E \
               -e 's/(-[0-9a-f]{40,64})+(-[0-9]+)?$//' \
               -e 's/-[0-9a-f]{64}-(all|editor)$/-\1/' \
-              -e 's/\t(landing-astro|mutation-.+-run)-[0-9]+$/\t\1/' |
+              -e 's/\tlanding-astro-[0-9]+$/\tlanding-astro/' |
             sort -t $'\t' -k3,3 -k2,2r |
             awk -F'\t' 'seen[$3]++ { print $1 }' |
             while read -r id; do
