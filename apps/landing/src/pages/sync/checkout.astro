@@ -10,8 +10,7 @@ import { PADDLE_JS } from '../../scripts/paddle'
 const product = getProduct('sync')
 ---
 
-<Page title="Checkout — Numen Sync" description="Pay for a Numen Sync subscription.">
-  <meta slot="head" name="robots" content="noindex" />
+<Page title="Checkout — Numen Sync" description="Pay for a Numen Sync subscription." noindex>
   <link slot="head" rel="preload" as="script" href={PADDLE_JS} />
   <script is:inline>
     const scheme = matchMedia('(prefers-color-scheme: dark)')
@@ -48,7 +47,7 @@ const product = getProduct('sync')
 
       <p class="checkout__message checkout__message--error" role="alert" data-checkout-error hidden></p>
       <p class="checkout__message" data-checkout-empty hidden>
-        No checkout is open. <a href="/sync#pricing">Choose a plan</a>.
+        No checkout is open. <a href="/sync/#pricing">Choose a plan</a>.
       </p>
     </div>
   </main>
