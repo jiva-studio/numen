@@ -86,3 +86,25 @@ export function adoptHostStyles(shadowRoot: ShadowRoot): void {
     shadowRoot.appendChild(node.cloneNode(true))
   }
 }
+
+/**
+ * The attributes of the root of the page that a shadow host carries too. `:root` matches nothing
+ * in a shadow tree, so a rule of the window's sheets gated on one of them names `:host()` beside it.
+ */
+const ROOT_ATTRIBUTES = ['data-scroll-bars']
+
+/** Copies the attributes of the root onto a shadow host now and whenever the root's change, until the returned stop. */
+export function followRootAttributes(host: HTMLElement): () => void {
+  const root = document.documentElement
+  const copy = () => {
+    for (const name of ROOT_ATTRIBUTES) {
+      const value = root.getAttribute(name)
+      if (value === null) host.removeAttribute(name)
+      else host.setAttribute(name, value)
+    }
+  }
+  copy()
+  const observer = new MutationObserver(copy)
+  observer.observe(root, { attributes: true, attributeFilter: ROOT_ATTRIBUTES })
+  return () => observer.disconnect()
+}

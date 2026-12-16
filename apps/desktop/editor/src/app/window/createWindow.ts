@@ -7,6 +7,7 @@ import { createWindowFrameControls } from '@numen/plugin-loader'
 import { useWindowFrame } from '@numen/workbench'
 import { createPickerSession } from '@/features/command-palette'
 import { createCommandItemLists } from '@/features/plugin-commands'
+import { followWindowScrollBars } from '@/features/scroll-bars'
 import type { WindowTransports } from '@/shared/api/clients'
 import { createWindowApi } from './createWindowApi'
 import { createWindowBase } from './createWindowBase'
@@ -21,6 +22,7 @@ export const createWindow = (transports: WindowTransports) => {
   const foundation = createWindowFoundation(api)
   const { log, rest, status, registry, connections, settingsRequests } = foundation
   const frame = useWindowFrame(createWindowFrameControls(api.window.frameRuntime))
+  followWindowScrollBars(rest, frame)
   const picker = createPickerSession()
   const itemLists = createCommandItemLists({
     listLists: api.plugins.declaredCommands.listDeclaredItemLists,

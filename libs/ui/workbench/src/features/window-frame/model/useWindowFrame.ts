@@ -74,7 +74,6 @@ export function useWindowFrame(controls: FrameControls): WindowFrame {
     controls.getEnvironment().then(({ platform: current, version }) => {
       platform.value = current
       macVersion.value = readMajorVersion(version)
-      if (hasDocument()) doc.documentElement.dataset['platform'] = current
     }),
     ignoreFailure,
   )

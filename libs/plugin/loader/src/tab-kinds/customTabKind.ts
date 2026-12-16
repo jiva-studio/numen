@@ -44,6 +44,7 @@ import {
   useCapturedError,
   type PluginComponentSource,
 } from './pane/pluginView'
+import { followRootAttributes } from './pane/paneHost'
 import { createLineReveal } from './customTabReveal'
 import { createNoteWriter, startNoteRead } from './customTabNote'
 import type { TabKindHost } from './noteHost'
@@ -80,13 +81,18 @@ function createPluginPaneWrapper(
       const shadowRoot = shallowRef<ShadowRoot | null>(null)
       const isReady = ref(false)
       let releaseStyle: (() => void) | undefined
+      let stopFollowingRoot: (() => void) | undefined
 
       onMounted(() => {
         shadowRoot.value = attachPluginRoot(hostEl.value)
         if (shadowRoot.value) releaseStyle = styles.adopt(pluginId, shadowRoot.value)
+        if (shadowRoot.value && hostEl.value) stopFollowingRoot = followRootAttributes(hostEl.value)
         isReady.value = true
       })
-      onBeforeUnmount(() => releaseStyle?.())
+      onBeforeUnmount(() => {
+        releaseStyle?.()
+        stopFollowingRoot?.()
+      })
 
       return () => {
         if (error.value) return renderFallback(pluginId, error.value)

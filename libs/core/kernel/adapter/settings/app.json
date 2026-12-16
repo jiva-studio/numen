@@ -54,6 +54,21 @@
       "icon": "ruler"
     },
     {
+      "key": "appearance.scrollBars",
+      "type": "enum",
+      "title": "Scroll bars",
+      "group": "interface",
+      "description": "Thin ones shown on hover, or the system's.",
+      "default": "auto",
+      "options": [
+        { "value": "auto", "title": "Auto" },
+        { "value": "numen", "title": "Thin" },
+        { "value": "system", "title": "System" }
+      ],
+      "palette": true,
+      "icon": "move-vertical"
+    },
+    {
       "key": "appearance.textScale",
       "type": "range",
       "title": "Reading size",

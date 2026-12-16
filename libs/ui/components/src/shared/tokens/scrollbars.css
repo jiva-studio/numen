@@ -1,34 +1,44 @@
 /*
- * On Linux the page draws every scroll bar itself. WebKitGTK paints its own
- * overlay scroll bars in a second pass over everything in their compositing
- * layer, a popup included, and without compositing that layer is the whole
- * window (#2537). A scroll bar the page styles is not an overlay one and is
- * painted in the order of the page. macOS and Windows keep their own, and so
- * does a device with no fine pointer. The window frame sets `data-platform`.
+ * Where the window chooses its own scroll bars, the page draws every one
+ * itself. WebKitGTK paints its own overlay scroll bars in a second pass over
+ * everything in their compositing layer, a popup included, and without
+ * compositing that layer is the whole window (#2537). A scroll bar the page
+ * styles is not an overlay one and is painted in the order of the page. A
+ * device with no fine pointer keeps the system's. The window sets
+ * `data-scroll-bars` on the root from the setting `appearance.scrollBars`,
+ * and a plugin view's shadow host carries the same attribute, which `:host()`
+ * matches in the shadow tree, where `:root` matches nothing.
  */
 @media (any-pointer: fine) {
-  :root[data-platform='linux'] ::-webkit-scrollbar {
+  :root[data-scroll-bars='numen'] ::-webkit-scrollbar,
+  :host([data-scroll-bars='numen']) ::-webkit-scrollbar {
     width: var(--numen-scrollbar-size);
     height: var(--numen-scrollbar-size);
   }
 
-  :root[data-platform='linux'] ::-webkit-scrollbar-track,
-  :root[data-platform='linux'] ::-webkit-scrollbar-corner {
+  :root[data-scroll-bars='numen'] ::-webkit-scrollbar-track,
+  :root[data-scroll-bars='numen'] ::-webkit-scrollbar-corner,
+  :host([data-scroll-bars='numen']) ::-webkit-scrollbar-track,
+  :host([data-scroll-bars='numen']) ::-webkit-scrollbar-corner {
     background: transparent;
   }
 
-  :root[data-platform='linux'] ::-webkit-scrollbar-thumb {
+  :root[data-scroll-bars='numen'] ::-webkit-scrollbar-thumb,
+  :host([data-scroll-bars='numen']) ::-webkit-scrollbar-thumb {
     border: calc(var(--numen-scrollbar-size) / 5) solid transparent;
     border-radius: var(--numen-radius-pill);
     background: transparent padding-box;
   }
 
-  :root[data-platform='linux'] :hover::-webkit-scrollbar-thumb {
+  :root[data-scroll-bars='numen'] :hover::-webkit-scrollbar-thumb,
+  :host([data-scroll-bars='numen']) :hover::-webkit-scrollbar-thumb {
     background-color: var(--numen-scrollbar-thumb);
   }
 
-  :root[data-platform='linux'] ::-webkit-scrollbar-thumb:hover,
-  :root[data-platform='linux'] ::-webkit-scrollbar-thumb:active {
+  :root[data-scroll-bars='numen'] ::-webkit-scrollbar-thumb:hover,
+  :root[data-scroll-bars='numen'] ::-webkit-scrollbar-thumb:active,
+  :host([data-scroll-bars='numen']) ::-webkit-scrollbar-thumb:hover,
+  :host([data-scroll-bars='numen']) ::-webkit-scrollbar-thumb:active {
     background-color: var(--numen-scrollbar-thumb-hover);
   }
 }

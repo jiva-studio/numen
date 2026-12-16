@@ -93,9 +93,10 @@ func TestTheScalesAreRangesWithTheirBoundsAndDefaults(t *testing.T) {
 
 func TestTheModeAndTheProfileAreEnumsOfTheWordsTheFileUses(t *testing.T) {
 	for key, want := range map[string][]string{
-		"appearance.mode":     {"system", "light", "dark"},
-		"compute.device":      {"auto", "cpu", "coreml", "cuda", "directml", "rocm"},
-		"performance.profile": {"eco", "low", "balanced", "high", "maximum"},
+		"appearance.mode":       {"system", "light", "dark"},
+		"appearance.scrollBars": {"auto", "numen", "system"},
+		"compute.device":        {"auto", "cpu", "coreml", "cuda", "directml", "rocm"},
+		"performance.profile":   {"eco", "low", "balanced", "high", "maximum"},
 	} {
 		declared := findDeclaredSetting(t, key)
 		var got []string
@@ -110,6 +111,9 @@ func TestTheModeAndTheProfileAreEnumsOfTheWordsTheFileUses(t *testing.T) {
 	}
 	if got := findDeclaredSetting(t, "appearance.mode").Default; got != "system" {
 		t.Errorf("the mode defaults to %v", got)
+	}
+	if got := findDeclaredSetting(t, "appearance.scrollBars").Default; got != "auto" {
+		t.Errorf("the scroll bars default to %v", got)
 	}
 	if got := findDeclaredSetting(t, "performance.profile").Default; got != "balanced" {
 		t.Errorf("the profile defaults to %v", got)
@@ -341,6 +345,7 @@ func TestEverySettingOfTheShellNamesADeclaredGroupOrNone(t *testing.T) {
 		"appearance.mode":                   "interface",
 		"appearance.interfaceScale":         "interface",
 		"appearance.textScale":              "interface",
+		"appearance.scrollBars":             "interface",
 		"naming.syncTitleAndFilename":       "general",
 		"logging.level":                     "general",
 		"vaults.folder":                     "general",

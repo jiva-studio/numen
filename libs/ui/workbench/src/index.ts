@@ -52,6 +52,8 @@ export type { CloudVaultRow, VaultRow, WelcomeAction } from './features/welcome'
 /** The frame of the desktop window a page is drawn in, as both windows read it. */
 export { useWindowFrame } from './features/window-frame'
 export type { WindowFrame, WindowPlatform } from './features/window-frame'
+/** Who draws the scroll bars of the window, from the setting and the platform, marked on the root of the page. */
+export { followScrollBars } from './features/window-frame'
 
 /** The errors of a window that nothing handles, recorded in the application log. */
 export { recordUncaughtErrors } from './features/uncaught-errors'

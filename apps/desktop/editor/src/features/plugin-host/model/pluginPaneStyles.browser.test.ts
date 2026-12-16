@@ -1,3 +1,4 @@
+import '@numen/ui/styles.css'
 import { afterEach, describe, expect, it } from 'vitest'
 import { EditorView, highlightActiveLine } from '@codemirror/view'
 import { createApp, defineComponent, h, nextTick, onMounted, ref, type App } from 'vue'
@@ -91,6 +92,21 @@ createPluginContext('notes').register.addTabKind({
   component: createTextPane('# Lantern keeper', [readingTheme]),
 })
 
+const LOG_LINES = Array.from({ length: 40 }, (_, line) => `Indexed note ${line + 1} of the Lectures vault`)
+
+createPluginContext('tools-logs').register.addTabKind({
+  kind: 'logs',
+  title: 'Logs',
+  component: defineComponent({
+    setup: () => () =>
+      h(
+        'ul',
+        { class: 'log-lines', style: { height: '80px', overflow: 'auto', margin: 0 } },
+        LOG_LINES.map((line) => h('li', line)),
+      ),
+  }),
+})
+
 const openTab = async (kindId: string, path: string): Promise<HTMLElement> => {
   const kind = kinds.get(kindId)
   if (!kind) throw new Error(`no tab kind ${kindId} was registered`)
@@ -140,5 +156,47 @@ describe('the code editor of a plugin pane', () => {
     await openTab('saved-search', 'Lantern search.md')
 
     expect(countEditorSheets(await openTab('note', 'Lantern keeper.md')), COPIED_RULES).toBe(1)
+  })
+})
+
+const MARK = 'data-scroll-bars'
+
+const markRoot = async (value: string) => {
+  document.documentElement.setAttribute(MARK, value)
+  await nextTick()
+}
+
+/** The width the scroll bar of the log list in the pane is drawn at, as the browser computes it. */
+const readScrollBarWidth = (pane: HTMLElement): string => {
+  const list = pane.querySelector('[data-plugin-id]')?.shadowRoot?.querySelector('.log-lines')
+  if (!list) throw new Error('the pane drew no log list')
+  return getComputedStyle(list, '::-webkit-scrollbar').width
+}
+
+const THIN = () =>
+  getComputedStyle(document.documentElement).getPropertyValue('--numen-scrollbar-size').trim()
+
+describe('the scroll bars of a plugin pane', () => {
+  afterEach(() => document.documentElement.removeAttribute(MARK))
+
+  it('are thin where the window draws its own', async () => {
+    await markRoot('numen')
+
+    expect(readScrollBarWidth(await openTab('logs', 'Logs'))).toBe(THIN())
+  })
+
+  it('are the system ones where the window keeps them', async () => {
+    await markRoot('system')
+
+    expect(readScrollBarWidth(await openTab('logs', 'Logs'))).not.toBe(THIN())
+  })
+
+  it('turn thin when the window takes its own after the pane opened', async () => {
+    await markRoot('system')
+    const pane = await openTab('logs', 'Logs')
+
+    await markRoot('numen')
+
+    expect(readScrollBarWidth(pane)).toBe(THIN())
   })
 })

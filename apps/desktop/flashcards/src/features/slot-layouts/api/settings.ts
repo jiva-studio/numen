@@ -1,6 +1,6 @@
-import { createStreamReader } from '@numen/core-client'
 import type { SlotLayout } from '@numen/plugin-loader'
 import type { WindowClients } from '@/shared/api/clients'
+import { createSettingsFollower } from '@/shared/api/settingsFollower'
 
 type SettingsService = WindowClients['settingsService']
 
@@ -36,24 +36,6 @@ async function readSlotLayouts(
       return layout ? [[one.id, layout] as const] : []
     }),
   )
-}
-
-function createSettingsFollower(
-  settings: SettingsService,
-  refresh: () => Promise<void>,
-  wait?: (ms: number) => Promise<void>,
-) {
-  const abortController = new AbortController()
-  let isOpen = true
-  const follow = createStreamReader({ isOpen: () => isOpen, setLost: () => undefined, wait })
-  return {
-    start: () =>
-      follow(() => settings.watchSettings({}, { signal: abortController.signal }), refresh),
-    close: () => {
-      isOpen = false
-      abortController.abort()
-    },
-  }
 }
 
 /**

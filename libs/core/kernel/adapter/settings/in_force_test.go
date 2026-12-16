@@ -24,7 +24,7 @@ func readFileWith(t *testing.T, body string) settings.File {
 // section the document has a field for.
 func TestEverySettingOfTheShellInTheFileIsInForce(t *testing.T) {
 	file := readFileWith(t, `{"app":{
-		"appearance":{"theme":"mine:sea","mode":"dark","interfaceScale":1.25,"textScale":1.5},
+		"appearance":{"theme":"mine:sea","mode":"dark","interfaceScale":1.25,"textScale":1.5,"scrollBars":"system"},
 		"naming":{"syncTitleAndFilename":false},
 		"editor":{"fontSize":19,"fontFamily":"serif","lineHeight":2,"lineNumbers":true,"highlightActiveLine":true,"softWrap":false},
 		"performance":{"profile":"eco","disableDmabufRenderer":false},
@@ -40,6 +40,7 @@ func TestEverySettingOfTheShellInTheFileIsInForce(t *testing.T) {
 		"appearance.mode":                   "dark",
 		"appearance.interfaceScale":         1.25,
 		"appearance.textScale":              1.5,
+		"appearance.scrollBars":             "system",
 		"naming.syncTitleAndFilename":       false,
 		"editor.fontSize":                   19.0,
 		"editor.fontFamily":                 "serif",
