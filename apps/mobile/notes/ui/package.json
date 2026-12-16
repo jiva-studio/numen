@@ -7,7 +7,6 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "vue-tsc -b && vite build",
-    "sync": "cd .. && cap sync android",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

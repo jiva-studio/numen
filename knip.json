@@ -140,11 +140,6 @@
       ]
     },
     "apps/mobile/notes/ui": {
-      "capacitor": {
-        "config": [
-          "../capacitor.config.json"
-        ]
-      },
       "entry": [
         "src/main.ts!",
         "src/**/*.test.ts",

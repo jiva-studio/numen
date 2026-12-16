@@ -449,7 +449,7 @@ func registerVault(cfg container.Config, res *container.Resources, root string) 
 }
 
 // Page is the origin from which the platform serves this application's page:
-// `androidScheme` in capacitor.config.json, with no port. The core serves on the
+// `androidScheme` in capacitor.config.ts, with no port. The core serves on the
 // loopback interface, so requests from the page are cross-origin.
 const Page = "http://localhost"
 

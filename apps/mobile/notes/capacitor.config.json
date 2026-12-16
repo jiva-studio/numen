@@ -1,6 +1,0 @@
-{
-  "appId": "md.numen.notes",
-  "appName": "Numen Notes",
-  "webDir": "ui/dist",
-  "server": { "androidScheme": "http" }
-}
