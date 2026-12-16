@@ -597,6 +597,16 @@ test('packages make one shard of their Go target, named as the target', () => {
   assert.throws(() => listShards('all', ['./...']), /no mutation target called all/)
 })
 
+test('the unnoticed mutants of several files are listed by file, then line', () => {
+  const one = (path, line) => ({ ...survivor('aaaaaa1111'), path, line, status: 'Survived' })
+  assert.deepEqual(
+    formatSurvivors([one('pkg/b.go', 2), one('pkg/a.go', 9), one('pkg/b.go', 1)]).map((line) =>
+      line.split(' ')[0],
+    ),
+    ['pkg/a.go:9', 'pkg/b.go:1', 'pkg/b.go:2'],
+  )
+})
+
 test('the job summary counts the outcomes and lists the unnoticed mutants', () => {
   const one = (line, status) => ({ ...survivor('aaaaaa1111'), line, status })
   const summary = renderSummary('libs-ui-2-of-3', [

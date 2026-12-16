@@ -298,11 +298,11 @@ const runTs = (target, [index, count], { report, cache }, file) => {
 
 /* ---------------------------------- Main ---------------------------------- */
 
-/** The mutants its tests did not notice, one line each, in file order. */
+/** The mutants its tests did not notice, one line each, by file and line. */
 export const formatSurvivors = (mutants) =>
   mutants
     .filter((one) => one.status === 'Survived' || one.status === 'NoCoverage')
-    .sort((a, b) => a.line - b.line)
+    .sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line)
     .map(
       (one) =>
         `${one.path}:${one.line} ${one.status === 'NoCoverage' ? 'not covered' : 'survived'} ${one.mutator}: ${one.original} → ${one.replacement}`,
