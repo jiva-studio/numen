@@ -73,16 +73,14 @@ for (const signal of /** @type {const} */ (['SIGINT', 'SIGTERM'])) {
 }
 
 process.env.VITE_NUMEN_DEV_CORE = await readCoreLine()
-if (!isStopping) {
-  try {
-    server = await createServer({ root: APP, server: { host: 'localhost', port: PORT, strictPort: true } })
-    server.httpServer?.on('close', () => {
-      stop().catch(reportFailure)
-    })
-    await server.listen()
-    server.printUrls()
-  } catch (error) {
-    reportFailure(error)
-    await stop()
-  }
+try {
+  server = await createServer({ root: APP, server: { host: 'localhost', port: PORT, strictPort: true } })
+  server.httpServer?.on('close', () => {
+    stop().catch(reportFailure)
+  })
+  await server.listen()
+  server.printUrls()
+} catch (error) {
+  reportFailure(error)
+  await stop()
 }

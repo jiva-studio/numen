@@ -43,7 +43,7 @@ function readDevCore(line: string | undefined): DevCore {
 
 /** The NumenCore plugin over the dev core named in `env`, the words in `storage` and the text in `clipboard`. */
 export function createDevNumenCore(
-  env: { readonly VITE_NUMEN_DEV_CORE?: string } = import.meta.env,
+  env: ImportMetaEnv & { readonly VITE_NUMEN_DEV_CORE?: string } = import.meta.env,
   storage: Storage = localStorage,
   clipboard: Pick<Clipboard, 'writeText'> = navigator.clipboard,
 ): NumenCorePlugin {

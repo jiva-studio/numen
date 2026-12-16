@@ -70,7 +70,6 @@ require (
 	connectrpc.com/connect v1.21.1
 	github.com/jiva-studio/numen/libs/plugin/sdk-go v0.0.0
 	github.com/jiva-studio/numen/plugins/tools-sync v0.0.0
-	github.com/jiva-studio/numen/plugins/tools-updater v0.0.0
 	google.golang.org/protobuf v1.36.12
 )
 
@@ -80,7 +79,6 @@ replace github.com/jiva-studio/numen/libs/plugin/sdk-go/host => ../../libs/plugi
 
 replace github.com/jiva-studio/numen/plugins/tools-sync => ../../plugins/tools-sync
 
-replace github.com/jiva-studio/numen/plugins/tools-updater => ../../plugins/tools-updater
 
 replace github.com/jiva-studio/numen/libs/shared/identity => ../../libs/shared/identity
 
