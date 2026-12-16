@@ -40,9 +40,10 @@ const mobileTarget = "mobile.app"
 // Core holds the one server the platform starts. Starting again while active
 // answers with the port it already has.
 type Core struct {
-	mu       sync.Mutex
-	running  *runningCore
-	platform platform.Inputs
+	mu           sync.Mutex
+	running      *runningCore
+	platform     platform.Inputs
+	settingsFile string
 }
 
 // NewCore returns a core with no server running.
@@ -131,6 +132,11 @@ func (c *Core) openAndServe(dir string) (int, error) {
 	}
 
 	ctx, stop := context.WithCancel(context.Background())
+	cfg, notices, err := c.applySettingsFile(ctx, cfg, plugins, res)
+	if err != nil {
+		stop()
+		return 0, errors.Join(err, plugins.stop(context.Background()))
+	}
 	plugins.followAccount(ctx)
 	// The themes come from the installation. If the themes folder cannot be
 	// created, only the default theme is loaded. A theme named in the settings
@@ -140,6 +146,7 @@ func (c *Core) openAndServe(dir string) (int, error) {
 		stop()
 		return 0, errors.Join(err, plugins.stop(context.Background()))
 	}
+	opened.Report(notices)
 
 	listener, err := listenLocal(ctx)
 	if err != nil {
@@ -299,8 +306,7 @@ func shutdownServer(ctx context.Context, httpServer *http.Server) error {
 type streamCanceler struct {
 	mu      sync.Mutex
 	closed  bool
-	cancels map[uint64]context.CancelFunc
-	nextID  uint64
+	cancels map[*context.CancelFunc]struct{}
 }
 
 func (s *streamCanceler) add(cancel context.CancelFunc) func() {
@@ -310,16 +316,15 @@ func (s *streamCanceler) add(cancel context.CancelFunc) func() {
 		cancel()
 		return func() {}
 	}
-	s.nextID++
-	id := s.nextID
+	key := &cancel
 	if s.cancels == nil {
-		s.cancels = make(map[uint64]context.CancelFunc)
+		s.cancels = make(map[*context.CancelFunc]struct{})
 	}
-	s.cancels[id] = cancel
+	s.cancels[key] = struct{}{}
 	s.mu.Unlock()
 	return func() {
 		s.mu.Lock()
-		delete(s.cancels, id)
+		delete(s.cancels, key)
 		s.mu.Unlock()
 	}
 }
@@ -330,8 +335,8 @@ func (s *streamCanceler) cancelAll() {
 	active := s.cancels
 	s.cancels = nil
 	s.mu.Unlock()
-	for _, cancel := range active {
-		cancel()
+	for cancel := range active {
+		(*cancel)()
 	}
 }
 

@@ -41,8 +41,36 @@ A file of a synced vault that is not a note and not an image of 5 MiB or less is
 
 ### Checks
 
-`scripts/device-check.sh` runs on mridanga against the arm64 emulator `numen-arm64` and is not part of CI. Its steps are written as functions and are still to be filled in.
+`scripts/device-check.sh` runs on mridanga against the arm64 emulator `numen-arm64` and is not part of CI. It builds the debug application and a computer (`numen-debug`), starts the local sync server of `tests/server`, seeds a new account, syncs the vault `Test` from the computer to the phone and runs the scenarios of `features/mobile/sync` in one sequence.
 
+#### Running the device check on mridanga
+
+Prerequisites:
+
+- the AVD `numen-arm64`, and no emulator running: the check starts its own and stops only that one;
+- `ANDROID_HOME` and `ANDROID_SDK_ROOT` set to `~/Library/Android/sdk`, with its `platform-tools` and `emulator` on `PATH`;
+- `ANDROID_NDK_HOME=~/Library/Android/sdk/ndk/27.2.12479018` and JDK 21 as `JAVA_HOME`;
+- `gomobile` in `~/go/bin`, on `PATH`;
+- colima running, with the images `ghcr.io/jiva-studio/numen-sync:main` and `ghcr.io/jiva-studio/numen-sync-devtools:main` present locally;
+- `npm ci --ignore-scripts` run at the root of the repository.
+
+The command, from the root of the repository:
+
+```sh
+NUMEN_SYNC_IMAGE=ghcr.io/jiva-studio/numen-sync:main \
+NUMEN_SYNC_DEVTOOLS_IMAGE=ghcr.io/jiva-studio/numen-sync-devtools:main \
+nix shell nixpkgs#nodejs_22 nixpkgs#go nixpkgs#jq --command caffeinate -i apps/mobile/scripts/device-check.sh
+```
+
+`SKIP_BUILD=1` reuses the debug application, `numen-debug` and `syncaccount` of the previous run.
+
+The phone reaches the server through `adb reverse` of the server and bucket ports, so its server address is `http://127.0.0.1:18700`, the address the server names itself by. A debug build applies the settings in `files/numen.json` of the application, which the check writes with `adb shell run-as` before the first start; a release build reads no settings file and always uses the default server.
+
+Covered: a note written while Numen is closed arrives when it opens; a note arrives while Numen is open; a large file is listed and not downloaded; an opened file is downloaded; the phone still lists a file after its download is removed; a file downloads again; a file is not downloaded while the server is away; a moved file is listed in its new place; a deleted file leaves the list; Numen asks for nothing when it leaves the screen; Numen asks again when it comes back; a note is sent when Numen leaves the screen; a note written without the network is sent later.
+
+Later: the vault keeps a file after its download is removed (needs a call of the test server that reads a file of a vault); a file that was not downloaded is moved on the phone and a file deleted on the phone leaves the vault (the phone has no move and no delete).
+
+On a failure the check names the step that failed. With `KEEP_WORK=1` it keeps its work folder and prints its path; the log of the computer is `computer.log` there.
 The list below is run by hand on a real device before the release. Each line says what to do and what must happen.
 
 1. The key vault survives a restart and a device lock: connect, force-stop the application, lock the device, open the application. The identity is still there and no recovery words are asked.
