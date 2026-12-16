@@ -362,6 +362,25 @@ func TestEnsureActiveReturnsNoStoppedPluginToACallerWaitingForItsFirstSettings(t
 	}
 }
 
+// The endpoint of the process is known before its start returns, so the wait for the first settings that a
+// caller finding the endpoint joins begins before the launch.
+func TestEnsureActiveAwaitsTheFirstSettingsFromTheLaunchOfThePlugin(t *testing.T) {
+	host := newDiscoveredHost(t)
+	launches := holdLaunches(t, host)
+	result := startInBackground(t, host, "org.example.sample")
+	launch := receive(t, "the launch", launches)
+
+	isAwaiting := plugin.GetDelivery(host.Management.Config).IsAwaitingFirstConfigure("org.example.sample")
+	close(launch.proceed)
+
+	if got := receive(t, "the end of the start", result); got.err != nil {
+		t.Fatalf("EnsureActive() = %v", got.err)
+	}
+	if !isAwaiting {
+		t.Error("the plugin did not await its first settings while it launched: a caller finding its endpoint before the start ended would get it unconfigured")
+	}
+}
+
 // heldLaunch is a launch of a plugin process the test holds until it closes proceed: the process, the token the
 // host gave it and the port of the server answering for it.
 type heldLaunch struct {

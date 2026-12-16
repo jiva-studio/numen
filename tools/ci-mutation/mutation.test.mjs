@@ -8,10 +8,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import {
+  getGoCommonPrefix,
   getGoPackage,
   keepFiles,
+  mapGoRunPaths,
   mergeGoCaches,
   mergeStrykerReports,
+  toGoModuleCache,
+  toGoRunCache,
   writeMergedCache,
 } from './cache.mjs'
 import {
@@ -294,8 +298,12 @@ test('generated Go files are excluded by header and mixed packages exclude them 
   assert.deepEqual(
     collectGoPackages('libs/plugin/sdk-go', listed, (path) => mutated.has(path)),
     [
-      { pkg: './contracts/acp', excluded: ['contracts/acp/acp.pb.go'] },
-      { pkg: './host', excluded: ['host/events.go'] },
+      {
+        pkg: './contracts/acp',
+        files: ['contracts/acp/acp.pb.go', 'contracts/acp/task.go'],
+        excluded: ['contracts/acp/acp.pb.go'],
+      },
+      { pkg: './host', files: ['host/events.go', 'host/client.go'], excluded: ['host/events.go'] },
     ],
   )
   assert.equal(getTarget('libs-shared-protocol').shards, 1)
@@ -729,6 +737,97 @@ test('the merge reads each shard cache by the shard name and writes where no cac
     assert.deepEqual(
       merged.entries.map((one) => one.rel_file),
       [held(first)],
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+/* gomutants keys a file by its path under the import path prefix the packages of its run share. */
+
+const MODULE = 'example.test/core'
+
+test('a run of one package keys each file by its name, and a run across the module by its module path', () => {
+  assert.deepEqual(
+    mapGoRunPaths([{ importPath: `${MODULE}/usecase/note`, files: ['usecase/note/a.go'] }]),
+    {
+      'a.go': 'usecase/note/a.go',
+    },
+  )
+  assert.deepEqual(
+    mapGoRunPaths([
+      { importPath: MODULE, files: ['root.go'] },
+      { importPath: `${MODULE}/domain/vector`, files: ['domain/vector/a.go'] },
+    ]),
+    { 'root.go': 'root.go', 'domain/vector/a.go': 'domain/vector/a.go' },
+  )
+  assert.deepEqual(
+    mapGoRunPaths([
+      { importPath: `${MODULE}/usecase/note`, files: ['usecase/note/a.go'] },
+      { importPath: `${MODULE}/usecase/note/query`, files: ['usecase/note/query/b.go'] },
+    ]),
+    { 'a.go': 'usecase/note/a.go', 'query/b.go': 'usecase/note/query/b.go' },
+  )
+})
+
+test('the prefix of a run is cut at a slash, and a path two files of a run share keys neither', () => {
+  assert.equal(
+    getGoCommonPrefix([`${MODULE}/usecase/notes`, `${MODULE}/usecase/note`]),
+    `${MODULE}/usecase`,
+  )
+  assert.equal(
+    getGoCommonPrefix([`${MODULE}/usecase/note`, `${MODULE}/usecase/notes`]),
+    `${MODULE}/usecase/note`,
+  )
+  assert.equal(getGoCommonPrefix(['a.test/one', 'b.test/two']), '')
+  assert.deepEqual(
+    mapGoRunPaths([
+      { importPath: `${MODULE}/usecase/note`, files: ['usecase/note/a.go'] },
+      { importPath: `${MODULE}/usecase/notes`, files: ['usecase/notes/a.go'] },
+      { importPath: `${MODULE}/usecase/note/s`, files: ['usecase/note/s/a.go'] },
+    ]),
+    { 'a.go': 'usecase/note/a.go' },
+  )
+})
+
+test('a cache keyed for a run holds the files of the run and is keyed by module paths again for the merge', () => {
+  const runPaths = { 'a.go': 'usecase/note/a.go' }
+  const cache = goCache([
+    entry('usecase/note/a.go', 'KILLED'),
+    entry('usecase/search/a.go', 'LIVED'),
+  ])
+
+  const run = toGoRunCache(cache, runPaths)
+
+  assert.deepEqual(
+    run.entries.map((one) => [one.rel_file, one.status]),
+    [['a.go', 'KILLED']],
+  )
+  assert.deepEqual(toGoModuleCache(run, runPaths).entries, [entry('usecase/note/a.go', 'KILLED')])
+  assert.deepEqual(toGoModuleCache(goCache([entry('gone.go', 'LIVED')]), runPaths).entries, [])
+})
+
+test('the merge keys a shard cache by module paths with the paths its run wrote beside it', () => {
+  const target = getTarget('libs-core-kernel')
+  const [first] = listShards(target.name)
+  const owners = getShardOwners(target)
+  const [pkg] = [...owners.entries()].find(([, owner]) => owner === 1)
+  const file = `${pkg.replace(/^\.\//, '')}/a.go`
+  const dir = mkdtempSync(join(tmpdir(), 'mutation-merge-'))
+  try {
+    writeFileSync(
+      join(dir, `${first.name}.gomutants.json`),
+      JSON.stringify(goCache([entry('a.go', 'KILLED')])),
+    )
+    writeFileSync(join(dir, `${first.name}.paths.json`), JSON.stringify({ 'a.go': file }))
+    const path = join(dir, 'cache', `${target.name}.gomutants.json`)
+
+    writeMergedCache(target, dir, path)
+
+    const merged = JSON.parse(readFileSync(path, 'utf8'))
+    assert.deepEqual(
+      merged.entries.map((one) => one.rel_file),
+      [file],
     )
   } finally {
     rmSync(dir, { recursive: true, force: true })

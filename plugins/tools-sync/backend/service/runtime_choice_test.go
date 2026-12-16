@@ -4,10 +4,12 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -42,20 +44,30 @@ const waitLimit = 10 * time.Second
 const signInLimit = 3 * time.Second
 
 // countingServer is a sync server that answers every request with 503, counts the requests by path and signals each
-// on asked.
+// on asked. Each request comes on a connection of its own, numbered as the server accepted it, so the number tells the
+// requests sent after a point from those the plugin sent before it and the server read after it.
 type countingServer struct {
-	URL   string
-	mu    sync.Mutex
-	paths []string
-	asked chan struct{}
+	URL      string
+	mu       sync.Mutex
+	paths    []string
+	conns    []int64
+	accepted atomic.Int64
+	asked    chan struct{}
 }
+
+type connNumberKey struct{}
 
 func newCountingServer(t *testing.T) *countingServer {
 	t.Helper()
-	s := &countingServer{URL: "", mu: sync.Mutex{}, paths: nil, asked: make(chan struct{}, 64)}
-	served := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	s := &countingServer{URL: "", mu: sync.Mutex{}, paths: nil, conns: nil, accepted: atomic.Int64{}, asked: make(chan struct{}, 64)}
+	served := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, isNumbered := r.Context().Value(connNumberKey{}).(int64)
+		if !isNumbered {
+			t.Errorf("the request for %s came on a connection the server did not number", r.URL.Path)
+		}
 		s.mu.Lock()
 		s.paths = append(s.paths, r.URL.Path)
+		s.conns = append(s.conns, conn)
 		s.mu.Unlock()
 		select {
 		case s.asked <- struct{}{}:
@@ -63,6 +75,11 @@ func newCountingServer(t *testing.T) *countingServer {
 		}
 		http.Error(w, "the sync server of the test answers nothing", http.StatusServiceUnavailable)
 	}))
+	served.Config.ConnContext = func(ctx context.Context, _ net.Conn) context.Context {
+		return context.WithValue(ctx, connNumberKey{}, s.accepted.Add(1))
+	}
+	served.Config.SetKeepAlivesEnabled(false)
+	served.Start()
 	t.Cleanup(served.Close)
 	s.URL = served.URL
 	return s
@@ -72,6 +89,18 @@ func (s *countingServer) getPaths() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.paths)
+}
+
+func (s *countingServer) getPathsOnConnsAcceptedAfter(count int64) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var paths []string
+	for i, conn := range s.conns {
+		if conn > count {
+			paths = append(paths, s.paths[i])
+		}
+	}
+	return paths
 }
 
 func (s *countingServer) countPath(path string) int {

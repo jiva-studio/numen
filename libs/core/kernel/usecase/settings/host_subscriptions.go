@@ -53,15 +53,9 @@ func (s *HostSubscriptions) Subscribe(
 // Unsubscribe ends the delivery to the host and returns after the batch being delivered has been
 // handled.
 func (s *HostSubscriptions) Unsubscribe(host *HostKey) {
-	if host == nil {
-		return
-	}
-	found, isSubscribed := s.hosts.LoadAndDelete(host)
+	found, _ := s.hosts.LoadAndDelete(host)
+	one, isSubscribed := found.(*hostSubscription)
 	if !isSubscribed {
-		return
-	}
-	one, isHostSubscription := found.(*hostSubscription)
-	if !isHostSubscription {
 		return
 	}
 	one.mu.Lock()
