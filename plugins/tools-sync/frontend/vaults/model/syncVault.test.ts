@@ -35,43 +35,49 @@ describe('syncVault', () => {
     expect(client.connectVault).not.toHaveBeenCalled()
   })
 
-  it('asks to choose only when an unconnected remote vault shares the same name', async () => {
+  it('offers every cloud vault no device syncs, the one of the same name first', async () => {
     const client = createClient(
       [createVault({ id: 'v1', name: 'Notes', state: 'notConnected' })],
       [
         { remoteId: 'r-conn', name: 'Notes', isConnected: true, sizeBytes: 10 },
-        { remoteId: 'r-other', name: 'Other', isConnected: false, sizeBytes: 10 },
-        { remoteId: 'r-match', name: 'Notes', isConnected: false, sizeBytes: 10 },
+        { remoteId: 'r-other', name: 'Other', isConnected: false, sizeBytes: 20 },
+        { remoteId: 'r-match', name: 'Notes', isConnected: false, sizeBytes: 30 },
       ],
     )
 
     expect(await startSync(client, 'v1')).toStrictEqual({
       kind: 'choose',
-      remoteId: 'r-match',
       name: 'Notes',
-      sizeBytes: 10,
+      cloud: [
+        { remoteId: 'r-match', name: 'Notes', isConnected: false, sizeBytes: 30 },
+        { remoteId: 'r-other', name: 'Other', isConnected: false, sizeBytes: 20 },
+      ],
     })
     expect(client.connectVault).not.toHaveBeenCalled()
   })
 
-  it('connects as a new vault when no unconnected remote shares the name or vault is missing', async () => {
+  it('offers a cloud vault of another name instead of sending the vault as new', async () => {
+    const client = createClient(
+      [createVault({ id: 'v1', name: 'Test', state: 'notConnected' })],
+      [{ remoteId: 'r-phone', name: 'numen', isConnected: false, sizeBytes: 0 }],
+    )
+
+    expect(await startSync(client, 'v1')).toStrictEqual({
+      kind: 'choose',
+      name: 'Test',
+      cloud: [{ remoteId: 'r-phone', name: 'numen', isConnected: false, sizeBytes: 0 }],
+    })
+    expect(client.connectVault).not.toHaveBeenCalled()
+  })
+
+  it('connects as a new vault when every cloud vault is synced by a device', async () => {
     const client = createClient(
       [createVault({ id: 'v1', name: 'Notes', state: 'notConnected' })],
-      [
-        { remoteId: 'r-conn', name: 'Notes', isConnected: true, sizeBytes: 10 },
-        { remoteId: 'r-other', name: 'Other', isConnected: false, sizeBytes: 10 },
-      ],
+      [{ remoteId: 'r-conn', name: 'Notes', isConnected: true, sizeBytes: 10 }],
     )
 
     expect(await startSync(client, 'v1')).toStrictEqual({ kind: 'synced' })
     expect(client.connectVault).toHaveBeenCalledWith({ vaultId: 'v1', mode: 'new' })
-
-    const missing = createClient(
-      [],
-      [{ remoteId: 'r1', name: 'Notes', isConnected: false, sizeBytes: 0 }],
-    )
-    expect(await startSync(missing, 'unknown')).toStrictEqual({ kind: 'synced' })
-    expect(missing.connectVault).toHaveBeenCalledWith({ vaultId: 'unknown', mode: 'new' })
   })
 
   it('finishes sync as new when remoteId is empty and existing otherwise', async () => {
