@@ -88,4 +88,4 @@ const host = [
 
 write('../../../plugin/catalog/manifest/slots.go', go)
 write('../../../plugin/sdk-ts/src/slots/slotNames.ts', ts)
-write('../../../plugin/loader/src/slots/windowSlots.ts', host)
+write('../../../plugin/host/src/slots/windowSlots.ts', host)

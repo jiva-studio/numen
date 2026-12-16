@@ -1,5 +1,5 @@
 import type { ErrorCode, Result } from '@numen/result'
-import type { NoteGraph } from '@numen/plugin-loader'
+import type { NoteGraph } from '@numen/plugin-host'
 import type { TextRange } from '@/shared/lib/textRange'
 import type { MoveResult } from '@/shared/model/fileTypes'
 

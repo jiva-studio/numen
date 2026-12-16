@@ -4,7 +4,7 @@
  */
 import { findErrorCode, isStaleAnswer, resolveTextLinks } from '@numen/core-client'
 import { asFailure, asValue } from '@numen/result'
-import { mapNoteGraph, type TextLink } from '@numen/plugin-loader'
+import { mapNoteGraph, type TextLink } from '@numen/plugin-host'
 import type { WindowClients } from '@/shared/api/clients'
 import { mapMoveResult, mapRange } from '@/shared/api/wire'
 import type { CreateResult } from '@/shared/model/fileTypes'

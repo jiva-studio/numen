@@ -2,7 +2,7 @@
  * The base of a window made as `createWindow` makes it, with the foundation, the frame, the picker
  * and the item lists it is made over, for a test that wires the later parts of the window by hand.
  */
-import { createWindowFrameControls } from '@numen/plugin-loader'
+import { createWindowFrameControls } from '@numen/plugin-host'
 import { useWindowFrame } from '@numen/workbench'
 import type { WindowApi } from '@/app/window/createWindowApi'
 import { createWindowBase } from '@/app/window/createWindowBase'

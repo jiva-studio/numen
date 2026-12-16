@@ -30,17 +30,28 @@ describe('a file a files tab opens', () => {
     expect(recorded.opened).toStrictEqual([])
   })
 
-  it('opens in the pane the person is in where no linked tab takes it, or it is no note', () => {
+  it('goes to the tabs linked to it where it is no note', () => {
     const { host, recorded } = createHost({ linked: { files: true } })
-    const deps = createFilesTabDeps(host, 'files')
 
-    deps.window.openEntry(entry({ path: 'Heat.pdf', name: 'Heat.pdf', isNote: false }))
-    deps.window.openEntry(entry({ path: 'Untitled', name: '' }))
+    createFilesTabDeps(host, 'files').window.openEntry(
+      entry({ path: 'Heat.pdf', name: 'Heat.pdf', isNote: false }),
+    )
 
+    expect(recorded.synced).toStrictEqual([['files', 'Heat.pdf', 'Heat']])
+    expect(recorded.opened).toStrictEqual([])
+  })
+
+  it('opens in the pane the person is in where no linked tab takes it', () => {
+    const { host, recorded } = createHost()
+
+    createFilesTabDeps(host, 'files').window.openEntry(
+      entry({ path: 'Heat.pdf', name: 'Heat.pdf', isNote: false }),
+    )
+
+    expect(recorded.synced).toStrictEqual([['files', 'Heat.pdf', 'Heat']])
     expect(recorded.opened).toStrictEqual([
       ['Heat.pdf', { title: 'Heat.pdf', placement: 'current' }],
     ])
-    expect(recorded.synced).toStrictEqual([['files', 'Untitled', '']])
   })
 
   it('opens under its path where it has no name and no linked tab takes it', () => {
@@ -55,7 +66,7 @@ describe('a file a files tab opens', () => {
 })
 
 describe('a path a files tab selects', () => {
-  it('moves the tabs linked to it, a note by its kind or by its path', () => {
+  it('moves the tabs linked to it to the file, a note or any other', () => {
     const { host, recorded } = createHost()
     const deps = createFilesTabDeps(host, 'files')
 
@@ -65,26 +76,22 @@ describe('a path a files tab selects', () => {
       createTabState(entry({ path: 'b.md', name: 'b', isNote: false })),
     )
     deps.window.onSelectPath?.(
-      'c.txt',
-      createTabState(entry({ path: 'c.txt', name: 'c', isNote: true })),
+      'Cover.png',
+      createTabState(entry({ path: 'Cover.png', name: 'Cover.png', isNote: false })),
     )
 
     expect(recorded.synced).toStrictEqual([
       ['files', 'a.md', 'a'],
       ['files', 'b.md', 'b'],
-      ['files', 'c.txt', 'c'],
+      ['files', 'Cover.png', 'Cover'],
     ])
   })
 
-  it('moves nothing for a folder, a file that is no note, or a path the tree does not hold', () => {
+  it('moves nothing for a folder, or a path the tree does not hold', () => {
     const { host, recorded } = createHost()
     const deps = createFilesTabDeps(host, 'files')
 
     deps.window.onSelectPath?.('notes', createTabState(entry({ path: 'notes', isFolder: true })))
-    deps.window.onSelectPath?.(
-      'Cover.png',
-      createTabState(entry({ path: 'Cover.png', isNote: false })),
-    )
     deps.window.onSelectPath?.('gone.md', createTabState(null))
 
     expect(recorded.synced).toStrictEqual([])

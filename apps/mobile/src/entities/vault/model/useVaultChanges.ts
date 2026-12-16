@@ -1,5 +1,5 @@
 import { onBeforeUnmount } from 'vue'
-import type { VaultChangeEvent } from '@numen/plugin-loader'
+import type { VaultChangeEvent } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { waitToFollowAgain } from '../api/changes'
 

@@ -1,4 +1,4 @@
-import type { PluginStatus } from '@numen/plugin-loader'
+import type { PluginStatus } from '@numen/plugin-host'
 import type { MessageRecorder } from '@/shared/api/messageRecorder'
 import { getExtension, type ReaderFallback } from './openers'
 

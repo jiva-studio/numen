@@ -3,7 +3,7 @@
  * the fault guarded against: the keybindings of the application are read to bind and to draw.
  */
 import { describe, expect, it } from 'vitest'
-import { APP_KEYBINDINGS } from '@numen/plugin-loader'
+import { APP_KEYBINDINGS } from '@numen/plugin-host'
 import { createRowKeys, findShortcutKeys } from './keys'
 
 const findChordKeys = (command: string, agent: string, values?: Record<string, string>) =>

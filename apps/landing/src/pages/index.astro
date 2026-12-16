@@ -8,6 +8,8 @@ import HeroSection from '../components/page/HeroSection.astro'
 import PromoVideoTrigger from '../components/page/PromoVideoTrigger.astro'
 import WindowShot from '../components/page/WindowShot.astro'
 import { PROMO_VIDEO } from '../components/page/site'
+import { getProduct } from '../components/page/products'
+import { buildSoftwareApplication } from '../components/page/structuredData'
 import PrivacyBand from '../components/page/PrivacyBand.astro'
 import FeatureRows from '../components/page/FeatureRows.astro'
 import PluginsBand from '../components/page/PluginsBand.astro'
@@ -21,6 +23,13 @@ import demoWindowDark from '../assets/window-demo-dark.webp'
 const title = 'numen — turn information into knowledge'
 const description =
   'A privacy-first, local-first notebook and spaced repetition suite: linked notes as plain Markdown files, directional concept map, PDF & EPUB reader with local OCR, offline audio transcription with on-device AI models, and an AI assistant. No account, no email, no telemetry, no vendor lock-in.'
+
+const application = buildSoftwareApplication({
+  name: getProduct('numen').name,
+  description,
+  url: new URL(Astro.url.pathname, Astro.site).href,
+  applicationCategory: 'ProductivityApplication',
+})
 
 const FACTS = [
   { icon: 'monitor', text: 'macOS, Windows, Linux' },
@@ -104,7 +113,7 @@ const SYNC: Feature[] = [
       'Sign in to Sync with a Numen Identity derived from 12 recovery words.',
       'One subscription covers every vault, with no device limit.',
     ],
-    more: { href: '/sync', key: 'sync_more', text: 'More about Numen Sync →' },
+    more: { href: '/sync/', key: 'sync_more', text: 'More about Numen Sync →' },
   },
 ]
 
@@ -137,7 +146,7 @@ const FAQ = [
 ]
 ---
 
-<Page title={title} description={description}>
+<Page title={title} description={description} structuredData={[application]}>
   <SiteHeader product="numen" />
 
   <main>

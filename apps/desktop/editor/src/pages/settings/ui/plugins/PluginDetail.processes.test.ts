@@ -1,4 +1,4 @@
-import type { ProcessHost } from '@numen/plugin-loader'
+import type { ProcessHost } from '@numen/plugin-host'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'

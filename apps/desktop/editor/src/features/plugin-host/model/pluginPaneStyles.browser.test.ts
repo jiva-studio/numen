@@ -12,7 +12,7 @@ import {
   NO_WINDOW,
   NO_WORK,
   type AnyTabKind,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import type { Manifest } from '@numen/core-client'
 
 const READING_FONT = 'Georgia, serif'

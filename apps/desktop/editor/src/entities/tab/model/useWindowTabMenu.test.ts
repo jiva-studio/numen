@@ -3,7 +3,7 @@
  * and a command of the menu that fails is reported.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { SLOT, type SlotCommand, type SlotHost, type SlotItem } from '@numen/plugin-loader'
+import { SLOT, type SlotCommand, type SlotHost, type SlotItem } from '@numen/plugin-host'
 import { useWindowTabMenu } from './useWindowTabMenu'
 
 const DETACH: SlotCommand = {

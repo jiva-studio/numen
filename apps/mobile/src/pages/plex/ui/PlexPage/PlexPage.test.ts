@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
-import type { AnyTabKind } from '@numen/plugin-loader'
+import type { AnyTabKind } from '@numen/plugin-host'
 import PlexPage from './PlexPage.vue'
 
 const PlexPane = defineComponent({

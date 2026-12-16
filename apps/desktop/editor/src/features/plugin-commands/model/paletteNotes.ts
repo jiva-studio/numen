@@ -6,7 +6,7 @@
  */
 import { shallowRef } from 'vue'
 import { runInBackground } from '@numen/ui'
-import type { CommandNote } from '@numen/plugin-loader'
+import type { CommandNote } from '@numen/plugin-host'
 import type { CommandTarget } from '@/shared/model/command'
 import type { PaletteNote } from '../lib/whenContext'
 

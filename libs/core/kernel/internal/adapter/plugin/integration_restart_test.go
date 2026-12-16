@@ -123,7 +123,7 @@ func writeRestartedPlugin(t *testing.T) string {
 func TestABridgeReachesItsPluginStartedAgainOnAnotherPort(t *testing.T) {
 	for _, tc := range getBridgeContracts() {
 		t.Run(tc.name, func(t *testing.T) {
-			host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", writeRestartedPlugin(t))
+			host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", writeRestartedPlugin(t))
 			if err := host.Management.Discovery.Discover(); err != nil {
 				t.Fatal(err)
 			}

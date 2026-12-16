@@ -3,7 +3,7 @@
  * The Plex tab: the pane of the tab kind a plugin registered, opened on `path`, the note last opened. While no kind
  * is registered it says so.
  */
-import type { AnyTabKind } from '@numen/plugin-loader'
+import type { AnyTabKind } from '@numen/plugin-host'
 import { usePluginTab } from '../../model/usePluginTab'
 import { WORDS } from '../../words'
 

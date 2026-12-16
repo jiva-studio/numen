@@ -2,7 +2,7 @@
  * File domain conversions between schema representations and window models.
  */
 import { findErrorCode, isStaleAnswer } from '@numen/core-client'
-import { formatFingerprint, type FileFailure, type FileText } from '@numen/plugin-loader'
+import { formatFingerprint, type FileFailure, type FileText } from '@numen/plugin-host'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { mapNoteType } from '@/shared/api/wire'
 import type { Entry } from '@/shared/model/fileTypes'

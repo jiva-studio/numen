@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
-import type { BackgroundTask } from '@numen/plugin-loader'
+import type { BackgroundTask } from '@numen/plugin-host'
 import { createNoticeQueue } from '@numen/workbench'
 import type { PluginHealthItem } from '@/entities/plugin'
 import type { Task } from '@/entities/window'

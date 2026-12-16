@@ -218,10 +218,6 @@ func getMelBank() []melFilter {
 				weights = append(weights, w*scale)
 			}
 		}
-		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT,BRANCH_IF reason="every mel band overlaps at least one FFT bin"
-		if first == -1 {
-			first = 0
-		}
 		out[band] = melFilter{
 			firstBin: first,
 			weights:  weights,

@@ -1,5 +1,5 @@
 import { ref, shallowRef } from 'vue'
-import { createRelations } from '@numen/plugin-loader'
+import { createRelations } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createIdentityApi, type IdentityApi } from '@/entities/identity'
 import {

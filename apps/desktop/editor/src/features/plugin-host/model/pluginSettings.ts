@@ -8,7 +8,7 @@ import {
   type EditorSettings,
   type JsonValue,
   type PluginStatus,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import type { SettingEdit, SettingsStore } from '@/entities/settings'
 const getPluginSetting = (
   rest: SettingsStore,

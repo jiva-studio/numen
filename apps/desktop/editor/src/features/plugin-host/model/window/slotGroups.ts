@@ -5,7 +5,7 @@ import {
   sortSlotEntries,
   type DeclaredSlotEntry,
   type DeclaredSlotPoint,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import { getPaletteId, type DeclaredCommand, type DeclaredSlot } from '@/entities/plugin'
 import { readSlotEntries } from './pluginSlots'
 

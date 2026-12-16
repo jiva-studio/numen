@@ -18,7 +18,7 @@ import type { FileApi } from '@/entities/file'
 import type { NoteApi, NoteCreator } from '@/entities/note'
 import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
-import type { NoteConnectionRole } from '@numen/plugin-loader'
+import type { NoteConnectionRole } from '@numen/plugin-host'
 import { formatNames, joinAll } from '../lib/voice'
 import { NOTE_WORDS, type NoteWords } from '../words'
 

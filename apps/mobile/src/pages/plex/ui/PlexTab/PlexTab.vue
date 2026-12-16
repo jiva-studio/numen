@@ -4,7 +4,7 @@
  * of its plugin. Each change of the vault is emitted as `change`, which the app passes to the plugins.
  */
 import { computed } from 'vue'
-import { usePluginStyles, type AnyTabKind, type VaultChangeEvent } from '@numen/plugin-loader'
+import { usePluginStyles, type AnyTabKind, type VaultChangeEvent } from '@numen/plugin-host'
 import { useVaultChanges, type WatchVaultChanges } from '@/entities/vault'
 import PlexPage from '../PlexPage/PlexPage.vue'
 

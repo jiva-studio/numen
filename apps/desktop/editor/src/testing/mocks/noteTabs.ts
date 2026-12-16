@@ -4,7 +4,7 @@
  */
 import { defineComponent, h, reactive } from 'vue'
 import { createMockManifest } from '@numen/core-client/testing'
-import type { PluginHost } from '@numen/plugin-loader'
+import type { PluginHost } from '@numen/plugin-host'
 import type { WindowParts } from '@/app/window/createWindow'
 import { mockVaultState } from '../answers'
 
@@ -35,6 +35,7 @@ const noteTabKind: TabKindRegistration = {
   open: (targetPath) => reactive<NoteTabState>({ path: targetPath }),
   getTitle: getPath,
   getIdentity: (targetPath) => targetPath,
+  canShow: (path) => path.endsWith('.md'),
   navigate: (state, path) => {
     if (isNoteTab(state)) state.path = path
   },

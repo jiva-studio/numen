@@ -6,20 +6,14 @@ import (
 
 func openPluginRoles(tb testing.TB, target string, dirs ...string) *testPluginRoles {
 	tb.Helper()
-	host := newTestPluginRoles(GetClock(NewResources()), target, dirs...)
-	err := InitializePluginRoles("", NewResources(), host.Management, host.Supervision, func(error) {})
+	management, supervision, err := OpenPluginRoles(NewResources(), PluginHostRequest{Target: target, Dirs: dirs, Report: func(error) {}})
 	if err != nil {
 		tb.Logf("discover plugins: %v", err)
 	}
-	return host
+	return &testPluginRoles{Management: management, Supervision: supervision}
 }
 
 type testPluginRoles struct {
 	Management  *PluginManagement
 	Supervision *PluginSupervision
-}
-
-func newTestPluginRoles(clock PluginClock, target string, dirs ...string) *testPluginRoles {
-	management, supervision := NewPluginRoles(clock, target, dirs...)
-	return &testPluginRoles{Management: management, Supervision: supervision}
 }

@@ -4,7 +4,7 @@
  * of a tab is a double.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { SLOT, type CommandTarget as RunTarget } from '@numen/plugin-loader'
+import { SLOT, type CommandTarget as RunTarget } from '@numen/plugin-host'
 import { WORDS as windowWords } from '@/shared/ui/words'
 import { createRealWindow, readManifest } from '@/testing/realCommands'
 import { PALETTE_WORDS } from '../../words'

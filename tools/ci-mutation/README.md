@@ -14,7 +14,7 @@ Targets are found in the tracked tree, and a new module or package is included t
 A target is named by its path under `./` with dashes (`libs-core-kernel`, `apps-desktop-editor`, `plugins-views-plex-graph`), with `-go` or `-ts` appended where one folder holds both (`plugins-todos-go`, `plugins-todos-ts`). A renamed target starts with no cache and opens a new issue; the issue of the old name is no longer updated and is closed by hand. It takes one shard per 2000 lines of Go or 3000 lines of TypeScript, up to 48. Packages and files are placed largest-first into the lightest shard by line count, breaking ties by path.
 
 ```bash
-node tools/mutation/shards.mjs          # every target and its shards
+node tools/ci-mutation/shards.mjs          # every target and its shards
 ```
 
 Neither tool writes to the checked-out source.
@@ -52,16 +52,31 @@ Test support is not mutated: files under `testing/`, `testsupport/` and `fixture
 ## Checking one file
 
 ```bash
-node tools/mutation/mutate.mjs --file apps/desktop/flashcards/src/app/usePanels.ts
+node tools/ci-mutation/mutate.mjs --file apps/desktop/flashcards/src/app/usePanels.ts
 ```
 
 mutates one source file with the target that contains it, uses no cache, and prints each mutant that its tests do not detect. It is the check after writing tests against the survivors an issue lists.
 
+## Running on a branch
+
+```bash
+gh workflow run mutation.yml --ref <branch> -f target=libs-core-kernel -f packages=./domain/vector/...
+gh run list --workflow mutation.yml --branch <branch> --limit 1   # the run id
+gh run watch <run id>
+gh run download <run id> --name mutation-libs-core-kernel --dir .mutation/run
+```
+
+`packages` takes Go package patterns relative to the target, split by spaces or commas (`.`, `./usecase/vault`, `./domain/vector/...`), and mutates them in one shard named as the target; empty mutates the whole target in its usual shards. It applies to Go targets only.
+
+A run on a ref other than `main`, or of some packages, restores the target's cache and saves none, leaves the issues and the plugin scores as they are, and runs in the concurrency group `mutation-<ref>`, so it neither waits for the nightly nor replaces a run on another branch.
+
+Each shard's job summary counts the mutants and lists the ones the tests do not notice, up to 1000. The artifact `mutation-<shard>` holds the gomutants (or Stryker) report `<shard>.json` in the Stryker schema and its HTML page, kept 14 days.
+
 ## Running a shard by hand
 
 ```bash
-node tools/mutation/mutate.mjs libs-core-kernel --shard 3/12   # writes ./.mutation/reports/libs-core-kernel-3-of-12.json
-node tools/mutation/issue.mjs libs-core-kernel --dry-run       # prints the issue body from the reports present
+node tools/ci-mutation/mutate.mjs libs-core-kernel --shard 3/12   # writes ./.mutation/reports/libs-core-kernel-3-of-12.json
+node tools/ci-mutation/issue.mjs libs-core-kernel --dry-run       # prints the issue body from the reports present
 ```
 
 `NUMEN_MUTATION_WORKERS` sets the parallelism; it defaults to every core. A TypeScript target needs `@numen/ui` built first.

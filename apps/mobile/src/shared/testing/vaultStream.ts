@@ -2,7 +2,7 @@
  * A stand-in for the stream of the changes of the vault: the test sends each change and ends the stream, and sees
  * every time the page opened it and the signal it opened it with.
  */
-import type { VaultChangeEvent } from '@numen/plugin-loader'
+import type { VaultChangeEvent } from '@numen/plugin-host'
 
 interface OpenedStream {
   readonly signal: AbortSignal

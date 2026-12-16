@@ -5,7 +5,7 @@ import {
   DEFAULT_PLUGIN_ENABLED,
   type PluginContext,
   type WorkspaceHost,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import { createNoticeQueue } from '@numen/workbench'
 import { createTestTabs } from '@/testing/tabs'
 import { blank } from '@/testing/stubs'

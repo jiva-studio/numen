@@ -16,7 +16,7 @@ describe('the ranges of a reader tab', () => {
     const kind = createReaderTabKind(
       'sample.plugin',
       { id: 'reader:bin', component: STUB_COMPONENT },
-      { styles: createPluginStyles() },
+      { styles: createPluginStyles(), extensions: [] },
     )
 
     const state = kind.open('library/Birds.bin', 'tab-1') as { ranges?: unknown }

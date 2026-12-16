@@ -2,7 +2,7 @@
  * What the commands of the plugins add to the palettes: the lists of their items, their commands and the
  * ways they are run.
  */
-import type { PluginHost } from '@numen/plugin-loader'
+import type { PluginHost } from '@numen/plugin-host'
 import type {
   createCommandDeps,
   PaletteLists,

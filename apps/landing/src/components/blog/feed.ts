@@ -24,7 +24,7 @@ export function formatPostDate(date: Date): string {
 /** Returns the canonical path of a blog post from its content collection id. */
 export function getPostPath(id: string): string {
   const slug = id.replace(/^\/+|\/+$/g, '')
-  return `/blog/${slug}`
+  return `/blog/${slug}/`
 }
 
 /** Filters out drafts and orders posts newest-first with a deterministic id tie-breaker. */
@@ -51,7 +51,7 @@ export function escapeXml(value: string): string {
 
 /** Builds a valid RSS 2.0 XML document for the published blog posts. */
 export function buildRssXml(posts: readonly BlogPostMeta[], site: URL): string {
-  const blogUrl = new URL('/blog', site).href
+  const blogUrl = new URL('/blog/', site).href
   const feedUrl = new URL('/blog/rss.xml', site).href
   const latestDate = posts[0]?.publishedAt
 

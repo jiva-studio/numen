@@ -34,7 +34,7 @@ export const LAYERED_ROOTS = [
  */
 export const FLAT_ROOTS = [
   { root: "libs/core/client/src", scope: "libs" },
-  { root: "libs/plugin/loader/src", scope: "libs" },
+  { root: "libs/plugin/host/src", scope: "libs" },
   { root: "libs/plugin/manager/src", scope: "libs" },
   { root: "libs/plugin/sdk-ts/src", scope: "libs" },
 ];

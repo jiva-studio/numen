@@ -143,7 +143,7 @@ func hostOver(t *testing.T, plugins ...testPlugin) *pluginhost.Host {
 		ports[one.id] = addr.Port
 	}
 
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", tmp)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}

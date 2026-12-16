@@ -1,11 +1,13 @@
 /**
  * The rehype plugins every Markdown page of the site is rendered with: raw
- * HTML is parsed, sanitized to the elements below, and the SVG references are
- * pointed at the ids the sanitizer prefixed.
+ * HTML is parsed, sanitized to the elements below, the SVG references are
+ * pointed at the ids the sanitizer prefixed, and links to pages of the site
+ * end in a slash.
  */
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import { rehypeBlogShots } from './rehype-blog-shots.mjs'
+import { rehypePageLinks } from './rehype-page-links.mjs'
 import { rehypeSvgRefs } from './rehype-svg-refs.mjs'
 
 const svgPresentationAttrs = [
@@ -99,4 +101,5 @@ export const rehypePlugins = [
   [rehypeSanitize, sanitizeSchema],
   [rehypeSvgRefs, sanitizeSchema.clobberPrefix],
   rehypeBlogShots,
+  rehypePageLinks,
 ]

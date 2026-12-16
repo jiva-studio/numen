@@ -4,7 +4,7 @@
  */
 import { createCommandRegistry } from '@/shared/model/command'
 import { describe, expect, it, vi } from 'vitest'
-import type { HandlerDeclaration, PluginHost } from '@numen/plugin-loader'
+import type { HandlerDeclaration, PluginHost } from '@numen/plugin-host'
 import type { CommandTarget, RunSupport } from '@/shared/model/command'
 import { createAnsweredApi } from '@/testing/coreAnswers'
 import { createCommandNoteReader, usePluginCommands } from './usePluginCommands'

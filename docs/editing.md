@@ -189,11 +189,12 @@ The window then shuts down in one order — the page, the agents, the scan and t
 
 ## Linked tabs across panes
 
-Tabs in separate panes can be linked into synchronized groups. Right-clicking a Note, Plex, or Files tab header opens the linking menu:
+Tabs in separate panes can be linked into synchronized groups. Right-clicking the header of a Note, Plex, Files, reader or Audio Player tab opens the linking menu:
 
 - Linking two or more tabs assigns them a shared color badge (`blue`, `leaf`, `amber`, `purple`).
 - Navigating to a note in an editor tab focuses that note in linked Plex graphs and selects it in linked file trees.
 - Activating a node in a linked Plex or selecting a note in linked Files opens that note in the linked editor tab.
+- A linked reader or Audio Player follows the files it can show, in the same tab; a file no linked tab can show opens in a tab of its own.
 - Choosing **Unlink** in the tab context menu removes the tab from its synchronization group.
 
 ## The states, drawn

@@ -1,4 +1,4 @@
-import type { WhenReader } from '@numen/plugin-loader'
+import type { WhenReader } from '@numen/plugin-host'
 
 function isOverTarget(command: { readonly when?: string }, whenReader: WhenReader): boolean {
   return (

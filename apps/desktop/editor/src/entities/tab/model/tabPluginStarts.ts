@@ -1,5 +1,5 @@
 import { runInBackground } from '@numen/ui'
-import type { PluginStatus } from '@numen/plugin-loader'
+import type { PluginStatus } from '@numen/plugin-host'
 import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 

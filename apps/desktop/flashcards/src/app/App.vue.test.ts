@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { THEME_MODE, THEME_ORIGIN } from '@numen/core-client'
 import { formatErrorMessage } from '@numen/result'
 import { createCoreHandlerTransport } from '@numen/core-client/testing'
-import { VAULT_SUMMARY, type HostServices, type PluginContext } from '@numen/plugin-loader'
-import type * as PluginLoader from '@numen/plugin-loader'
+import { VAULT_SUMMARY, type HostServices, type PluginContext } from '@numen/plugin-host'
+import type * as PluginLoader from '@numen/plugin-host'
 import type { VaultRow } from '@numen/workbench'
 import { APPEARANCE_WORDS } from '@/features/appearance'
 import { createRoot } from './createRoot'
@@ -16,7 +16,7 @@ const runtimeHooks = vi.hoisted(() => ({
   minimizeWindow: undefined as (() => Promise<void>) | undefined,
 }))
 
-vi.mock('@numen/plugin-loader', async (importOriginal) => {
+vi.mock('@numen/plugin-host', async (importOriginal) => {
   const actual = await importOriginal<typeof PluginLoader>()
   return {
     ...actual,

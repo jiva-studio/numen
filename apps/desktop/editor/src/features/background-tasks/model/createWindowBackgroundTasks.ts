@@ -1,5 +1,5 @@
 import { computed, type Ref } from 'vue'
-import { createBackgroundTaskHost } from '@numen/plugin-loader'
+import { createBackgroundTaskHost } from '@numen/plugin-host'
 import type { NoticeQueue } from '@numen/workbench'
 import { runInBackground } from '@numen/ui'
 import type { PluginHealthItem } from '@/entities/plugin'

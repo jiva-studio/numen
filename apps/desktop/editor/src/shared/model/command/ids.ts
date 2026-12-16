@@ -3,7 +3,7 @@
  * commands under these; each is filed under the owner `app`, as `app:<object>.<action>`, and the
  * commands of plugins under the id of their plugin.
  */
-import { APP_COMMAND_OWNER, formatCommandId } from '@numen/plugin-loader'
+import { APP_COMMAND_OWNER, formatCommandId } from '@numen/plugin-host'
 
 const formatAppCommandId = (id: string): string => formatCommandId(APP_COMMAND_OWNER, id)
 

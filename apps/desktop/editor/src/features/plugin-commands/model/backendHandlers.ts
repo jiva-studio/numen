@@ -3,7 +3,7 @@
  * lists, the items the core lists for one, and a run of one that writes its message and opens the
  * file it returns, or rejects with a ReportedError of the plugin's message, which the caller of the run reports.
  */
-import type { CommandItem, HandlerDeclaration, HostCommands } from '@numen/plugin-loader'
+import type { CommandItem, HandlerDeclaration, HostCommands } from '@numen/plugin-host'
 import type { DeclaredCommandsApi } from '@/entities/plugin'
 import { ReportedError } from '@numen/result'
 

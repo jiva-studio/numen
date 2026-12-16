@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
-import type { VaultsState } from '@numen/plugin-loader'
+import type { VaultsState } from '@numen/plugin-host'
 import { COMMAND, type VaultRef } from '@/shared/model/command'
 import { useCloudVaults, type VaultList } from '@/entities/vault'
 import { createWindowVaults } from './createWindowVaults'

@@ -22,6 +22,7 @@ export function useTabs(store: TabStore) {
     tabs,
     getTab: tabQueries.getTab,
     createTab: openers.createTab,
+    reopenTab: openers.reopenTab,
     openTabOfKind: openers.openTabOfKind,
     openTabAdjacentOfKind: openers.openTabAdjacentOfKind,
     navigateTab: navigation.navigateTab,

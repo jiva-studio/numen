@@ -8,7 +8,7 @@ import {
   type CommandNote,
   type CommandTarget as RunTarget,
   type PluginHost,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import { type Command } from '@/entities/command'
 import { getValues, type CommandTarget } from '@/shared/model/command'
 import { getNamedTarget } from '@/entities/plugin'

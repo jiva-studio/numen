@@ -6,7 +6,7 @@
  * command of the same name in the palette go through one piece of code.
  */
 import type { Ref } from 'vue'
-import type { ProcessHost } from '@numen/plugin-loader'
+import type { ProcessHost } from '@numen/plugin-host'
 import type { AuditAnswer, CatalogEntry, PluginHealthItem, ReportAnswer } from '@/entities/plugin'
 import type { InstallationConnections } from '@/features/connection-settings'
 import type {

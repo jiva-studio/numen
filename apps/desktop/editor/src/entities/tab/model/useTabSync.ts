@@ -6,13 +6,14 @@
  * carries the path of each group, and a window moves its tabs that missed a
  * sync to it.
  */
-import type { TabId, TabLinkGroup, TabPathSync } from '../lib/links'
+import type { LinkableTab, TabId, TabLinkGroup, TabPathSync } from '../lib/links'
 import type { WindowTabs } from './windowTabs'
 export interface TabSyncDeps {
-  windowTabs: Pick<WindowTabs, 'tabs'>
+  windowTabs: Pick<WindowTabs, 'tabs' | 'kinds'>
   tabLinks: {
     getGroupOf(this: void, tabId: TabId): TabLinkGroup | null
     readonly groups: ReadonlyMap<string, TabLinkGroup>
+    readonly tabs: readonly LinkableTab[]
   }
   sendSync: (sync: { sourceTabId: string; path: string; title: string }) => Promise<void>
   onError: (error: unknown) => void
@@ -61,16 +62,23 @@ function createTabMover({ windowTabs, onError }: Pick<TabSyncDeps, 'windowTabs' 
   }
 
   /**
-   * Navigates one tab of this window; forgets the move when navigate fails. The
-   * echo is expected until the navigate settles.
+   * Moves one tab of this window to a path its kind can show: navigates it, or opens it again on
+   * the path where its kind does not navigate. Forgets the move when it fails. The echo is
+   * expected until the navigate settles.
    */
   const moveTab = (tabId: TabId, path: string, title: string) => {
     const target = windowTabs.tabs.getTab(tabId)
-    if (!target?.kind.address?.navigate) return
+    const address = target?.kind.address
+    if (!target || !address?.canShow?.(path)) return
     echoPaths.set(tabId, path)
     shownPaths.set(tabId, path)
     try {
-      const navigation = target.kind.address.navigate(target.state, path, title)
+      if (!address.navigate) {
+        windowTabs.tabs.reopenTab(tabId, path)
+        forgetEcho(tabId, path)
+        return
+      }
+      const navigation = address.navigate(target.state, path, title)
       if (!navigation) {
         forgetEcho(tabId, path)
         return
@@ -88,11 +96,23 @@ function createTabMover({ windowTabs, onError }: Pick<TabSyncDeps, 'windowTabs' 
     shownPaths.set(tabId, path)
   }
 
-  return { getShownPath, takeEcho, moveTab, setShownPath }
+  /** Whether the path is the one a tab was last moved to or synced from. */
+  const isShownPath = (tabId: TabId, path: string): boolean => shownPaths.get(tabId) === path
+
+  return { getShownPath, isShownPath, takeEcho, moveTab, setShownPath }
 }
 
 export function createTabSync({ windowTabs, tabLinks, sendSync, onError }: TabSyncDeps) {
   const mover = createTabMover({ windowTabs, onError })
+  /** The kind of a tab of this window, else the kind of the name another window reports for it. */
+  const findKindOf = (tabId: TabId) => {
+    const own = windowTabs.tabs.getTab(tabId)
+    if (own) return own.kind
+    const reported = tabLinks.tabs.find((tab) => tab.id === tabId)?.kind
+    return reported ? windowTabs.kinds.findKind((kind) => kind.kind === reported) : undefined
+  }
+  const isAccepting = (tabId: TabId, path: string): boolean =>
+    findKindOf(tabId)?.address?.canShow?.(path) === true
   let isSyncing = false
   /**
    * Path each moved tab reported that differs from its target path. Each one is
@@ -125,8 +145,9 @@ export function createTabSync({ windowTabs, tabLinks, sendSync, onError }: TabSy
   }
 
   /**
-   * Sends the path to the core and moves every tab linked to the source to it.
-   * Returns whether the source is linked. An echo of a sync this window applied
+   * Sends the path to the core and moves every tab linked to the source that
+   * accepts it. Returns whether a tab linked to the source accepts the path;
+   * where none does, nothing is sent. An echo of a sync this window applied
    * moves nothing.
    */
   const syncPathFromTab = (sourceTabId: TabId, path: string, title = ''): boolean => {
@@ -141,17 +162,23 @@ export function createTabSync({ windowTabs, tabLinks, sendSync, onError }: TabSy
       redirects.set(sourceTabId, { path, title })
       return true
     }
+    const targets = group.tabs.filter((id) => id !== sourceTabId)
+    if (!targets.some((id) => isAccepting(id, path))) return false
     sentPaths.set(group.id, path)
     sendSync({ sourceTabId, path, title }).catch((error: unknown) => {
       if (sentPaths.get(group.id) === path) sentPaths.delete(group.id)
       onError(error)
     })
-    moveTabs(
-      group.tabs.filter((id) => id !== sourceTabId),
-      path,
-      title,
-    )
+    moveTabs(targets, path, title)
     return true
+  }
+
+  /**
+   * Syncs the path a tab of this window came to show by itself. A path the tab
+   * was moved to, or synced from, is not synced again.
+   */
+  const syncOpenPath = (tabId: TabId, path: string, title: string): void => {
+    if (!mover.isShownPath(tabId, path)) syncPathFromTab(tabId, path, title)
   }
 
   /**
@@ -186,6 +213,7 @@ export function createTabSync({ windowTabs, tabLinks, sendSync, onError }: TabSy
 
   return {
     syncPathFromTab,
+    syncOpenPath,
     applySync,
     applyGroupPaths,
     /** Records the path a tab of this window was moved to outside a sync. */
