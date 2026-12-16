@@ -69,7 +69,7 @@ func TestParseRecord_RejectsAnotherVersionAndTruncatedBytes(t *testing.T) {
 	}
 }
 
-// The key store of the desktop keeps at most 2560 bytes of a value (apps/desktop/internal/keychain).
+// The key store of the desktop keeps at most 2560 bytes of a value (libs/core/kernel/adapter/keychain).
 func TestRecord_FitsTheKeyStoreWithRoomToSpare(t *testing.T) {
 	t.Parallel()
 	record, _ := newRecord(t)

@@ -12,7 +12,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
-	"github.com/jiva-studio/numen/apps/desktop/internal/keychain/credfile"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/keychain/credfile"
 	domainkeyfile "github.com/jiva-studio/numen/libs/core/kernel/domain/keyfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -22,13 +22,6 @@ import (
 const service = "md.numen"
 
 var (
-	// ErrFileBackendNotConfirmed is returned when a key would go to the credentials file and the app has chosen neither a passphrase nor a plaintext file.
-	ErrFileBackendNotConfirmed = credfile.ErrFileBackendNotConfirmed
-	// ErrWrongPassphrase is returned when the passphrase does not open the credentials file, or the file was changed.
-	ErrWrongPassphrase = credfile.ErrWrongPassphrase
-	// ErrPlaintextCredentials is returned when the person chose a passphrase and the credentials file holds plaintext entries.
-	ErrPlaintextCredentials = credfile.ErrPlaintextCredentials
-
 	errEmptyName = errors.New("a key needs a name")
 	errTooLong   = errors.New("the value is too long")
 )
@@ -239,7 +232,7 @@ func (s *Store) removeStaleCopy(ctx context.Context, name string) error {
 }
 
 func isFileLocked(err error) bool {
-	return errors.Is(err, ErrFileBackendNotConfirmed) || errors.Is(err, ErrPassphraseNeeded)
+	return errors.Is(err, credfile.ErrFileBackendNotConfirmed) || errors.Is(err, ErrPassphraseNeeded)
 }
 
 // DeleteKey removes the key stored under the name, from the keychain and from the file.

@@ -44,7 +44,7 @@ test("a library whose family the matrix does not list is reported", () => {
 });
 
 test("a library that reaches an application or a plugin is reported", () => {
-  const libraries = [library("libs/catalog", ["apps/desktop/internal/platform", "plugins/readers-pdf"])];
+  const libraries = [library("libs/catalog", ["apps/desktop/internal/shutdown", "plugins/readers-pdf"])];
   const found = findLibraryViolations(libraries, MATRIX);
   assert.equal(found.length, 2);
   assert.match(found[0].symbol, /outside libs/);

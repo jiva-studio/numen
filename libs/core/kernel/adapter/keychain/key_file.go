@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/keychain/credfile"
 	domainkeyfile "github.com/jiva-studio/numen/libs/core/kernel/domain/keyfile"
 )
 
@@ -92,7 +93,7 @@ func (k *KeyFile) Unlock(ctx context.Context, passphrase string) error {
 
 func (k *KeyFile) check(ctx context.Context) error {
 	err := k.store.CheckFile(ctx)
-	if errors.Is(err, ErrWrongPassphrase) {
+	if errors.Is(err, credfile.ErrWrongPassphrase) {
 		k.passphrase.Set("")
 		return domainkeyfile.ErrWrongPassphrase
 	}

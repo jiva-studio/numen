@@ -51,6 +51,7 @@ notes_lib: &notes_lib
   - libs/shared/note/**
 core_lib: &core_lib
   - libs/core/kernel/**
+  - libs/core/platform/**
   - libs/plugin/catalog/**
 sdk_go_lib: &sdk_go_lib
   - libs/plugin/sdk-go/**

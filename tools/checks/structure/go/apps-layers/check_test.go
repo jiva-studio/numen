@@ -47,7 +47,7 @@ type standing struct {
 func getRequiredFiles() []string {
 	return []string{
 		"desktop/cmd/numen/main.go",
-		"desktop/internal/platform/platform.go",
+		"desktop/app/app.go",
 		"mobile/bind/mobile.go",
 	}
 }
@@ -149,7 +149,7 @@ func TestCoreReachRule_RejectsCoreInternalsAndOtherApplications(t *testing.T) {
 			"\t_ \"" + core + "container\"\n" +
 			"\t_ \"" + core + "usecase/notecontract\"\n" +
 			"\t_ \"" + apps + "mobile/bind\"\n" +
-			"\t_ \"" + apps + "desktop/internal/platform\"\n)\n",
+			"\t_ \"" + apps + "desktop/internal/shutdown\"\n)\n",
 		"desktop/app/app_test.go": "package app\n\nimport _ \"" + core + "usecase/search\"\n",
 	})
 	wrong, read := findCoreReaches(t, readSources(t, root))
