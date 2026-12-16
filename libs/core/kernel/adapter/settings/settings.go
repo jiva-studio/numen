@@ -49,18 +49,8 @@ func (n Titles) Sync() bool {
 // DefaultVersion is the shape a file this build writes is written at.
 const DefaultVersion = 1
 
-// DefaultAppearance, DefaultTitles and DefaultPerformance are the values of an unconfigured
-// installation: the defaults the declaration of the shell gives.
-func DefaultAppearance() Appearance {
-	return Appearance{
-		InterfaceScale: getAppNumber(keyInterfaceScale),
-		TextScale:      getAppNumber(keyTextScale),
-		Mode:           getAppString(keyMode),
-		Theme:          getAppString(keyTheme),
-		ScrollBars:     getAppString(keyScrollBars),
-	}
-}
-
+// DefaultTitles and DefaultPerformance are the values of an unconfigured installation: the
+// defaults the declaration of the shell gives.
 func DefaultTitles() Titles {
 	isOn := getAppBool(keySyncNaming)
 	return Titles{SyncTitleAndFilename: &isOn}
@@ -126,12 +116,12 @@ func (f *Files) createDefaults(path string, into Document) error {
 	// the size the desktop requests. A machine that cannot write the file runs with
 	// the same settings.
 	appearance := into.GetAppearance()
-	was := appearance.InterfaceScale
-	appearance.InterfaceScale = getDesktopScale()
+	was := appearance.getNumber(nameInterfaceScale)
+	appearance.setInterfaceScale(getDesktopScale())
 	err := f.writeAbsent(path, into)
 	switch {
 	case errors.Is(err, errWrittenMeanwhile):
-		appearance.InterfaceScale = was
+		appearance.setInterfaceScale(was)
 	case err != nil && !isUnwritable(err):
 		warn(into, "%s: cannot write the file: %v; the default settings apply and are not saved", path, err)
 	}

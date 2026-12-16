@@ -122,16 +122,6 @@ func (f *File) dropInvalidApp(declared settingsdomain.Declarations, registries s
 
 func (f *File) resetApp(declared manifest.Setting) {
 	switch declared.Key {
-	case keyTheme:
-		f.Appearance.Theme = getAppString(keyTheme)
-	case keyMode:
-		f.Appearance.Mode = getAppString(keyMode)
-	case keyInterfaceScale:
-		f.Appearance.InterfaceScale = getAppNumber(keyInterfaceScale)
-	case keyTextScale:
-		f.Appearance.TextScale = getAppNumber(keyTextScale)
-	case keyScrollBars:
-		f.Appearance.ScrollBars = getAppString(keyScrollBars)
 	case keySyncNaming:
 		f.Titles = DefaultTitles()
 	case keyProfile:
@@ -140,6 +130,7 @@ func (f *File) resetApp(declared manifest.Setting) {
 		f.Compute.Device = getAppString(keyDevice)
 	default:
 		f.Editor.reset(declared.Key)
+		f.Appearance.reset(declared.Key)
 		f.Search.reset(declared.Key)
 	}
 }

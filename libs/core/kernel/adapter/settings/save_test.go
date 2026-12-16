@@ -278,8 +278,8 @@ func TestSavingIntoAFileThatIsNotThereWritesTheSettingAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Appearance.Theme != "preset:gruvbox" {
-		t.Errorf("applied %q", cfg.Appearance.Theme)
+	if cfg.Appearance["theme"] != "preset:gruvbox" {
+		t.Errorf("applied %q", cfg.Appearance["theme"])
 	}
 	if cfg.Appearance.Mode != domaintheme.SchemeSystem || cfg.Appearance.TextScale != settings.AsDesigned {
 		t.Errorf("the rest of the file is not the defaults: %+v", cfg)

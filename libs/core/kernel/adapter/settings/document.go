@@ -155,7 +155,7 @@ func (f *File) UnmarshalJSON(raw []byte) error {
 		}
 	}
 	if !hasInterfaceScale {
-		f.Appearance.InterfaceScale = getDesktopScale()
+		f.Appearance.setInterfaceScale(getDesktopScale())
 	}
 	return nil
 }

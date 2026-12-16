@@ -2,26 +2,23 @@ package settings
 
 import (
 	"os"
+	"strings"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
-// Appearance holds the theme, the mode, the sizes and the scroll bars of the window. The declaration of the shell
-// gives each its type, its bounds and its default.
-type Appearance struct {
-	InterfaceScale float64 `json:"interfaceScale"`
+// Appearance is the settings section of how the window is drawn: the value of each appearance.* key
+// the declaration of the shell holds, by the name below the section. The declaration gives each its
+// type, its bounds and its default.
+type Appearance map[string]any
 
-	TextScale float64 `json:"textScale"`
+const appearanceKeyPrefix = "appearance."
 
-	Mode string `json:"mode"`
-
-	Theme string `json:"theme"`
-
-	ScrollBars string `json:"scrollBars"`
-}
-
-// The modes a color pair is read by.
-const ()
+// The names below the section of the two scales, which the window reads as numbers.
+const (
+	nameInterfaceScale = "interfaceScale"
+	nameTextScale      = "textScale"
+)
 
 // AsDesigned is the multiplier that draws everything the size it was drawn at. It is the default
 // the declaration of the shell gives both scales.
@@ -41,11 +38,45 @@ func getDesktopScale() float64 {
 	return settings.ResolveDesktopScale(os.Getenv, GetInterfaceScaleBounds(), getAppNumber(keyInterfaceScale))
 }
 
+// DefaultAppearance returns the appearance settings the declaration of the shell gives.
+func DefaultAppearance() Appearance {
+	a := Appearance{}
+	for _, declared := range readAppDeclaration() {
+		if name, isAppearance := strings.CutPrefix(declared.Key, appearanceKeyPrefix); isAppearance {
+			a[name] = declared.Default
+		}
+	}
+	return a
+}
+
+func (a *Appearance) reset(key string) {
+	name, isAppearance := strings.CutPrefix(key, appearanceKeyPrefix)
+	if !isAppearance {
+		return
+	}
+	if *a == nil {
+		*a = Appearance{}
+	}
+	(*a)[name] = getAppDefault(key)
+}
+
+func (a *Appearance) setInterfaceScale(scale float64) {
+	if *a == nil {
+		*a = Appearance{}
+	}
+	(*a)[nameInterfaceScale] = scale
+}
+
+func (a Appearance) getNumber(name string) float64 {
+	number, _ := a[name].(float64)
+	return number
+}
+
 // Check returns the first of the two scales that is outside the bounds the declaration gives it,
 // and nothing where both are within.
 func (a Appearance) Check() error {
 	return settings.CheckAppearanceScales(
-		settings.AppOwner+"."+keyInterfaceScale, GetInterfaceScaleBounds(), a.InterfaceScale,
-		settings.AppOwner+"."+keyTextScale, GetTextScaleBounds(), a.TextScale,
+		settings.AppOwner+"."+keyInterfaceScale, GetInterfaceScaleBounds(), a.getNumber(nameInterfaceScale),
+		settings.AppOwner+"."+keyTextScale, GetTextScaleBounds(), a.getNumber(nameTextScale),
 	)
 }

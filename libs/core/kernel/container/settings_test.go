@@ -50,11 +50,11 @@ func TestTheSettingsReadOutHoldWhatTheFilePreservesOut(t *testing.T) {
 	if err := json.Unmarshal([]byte(content), &target); err != nil {
 		t.Fatal(err)
 	}
-	if target.Appearance.Theme != "mine:sea" {
-		t.Errorf("the theme reads %q", target.Appearance.Theme)
+	if target.Appearance["theme"] != "mine:sea" {
+		t.Errorf("the theme reads %q", target.Appearance["theme"])
 	}
-	if target.Appearance.Mode != theme.SchemeSystem {
-		t.Errorf("the mode reads %q", target.Appearance.Mode)
+	if target.Appearance["mode"] != theme.SchemeSystem {
+		t.Errorf("the mode reads %q", target.Appearance["mode"])
 	}
 }
 
@@ -88,8 +88,8 @@ func TestASettingSavedPreservesTheRestOfTheFileAlone(t *testing.T) {
 	if target.Sync() {
 		t.Error("the titles and filenames are still kept as one name")
 	}
-	if target.Appearance.Theme != "mine:sea" {
-		t.Errorf("the theme reads %q", target.Appearance.Theme)
+	if target.Appearance["theme"] != "mine:sea" {
+		t.Errorf("the theme reads %q", target.Appearance["theme"])
 	}
 }
 
@@ -109,7 +109,7 @@ func TestSettingsSavedTogetherAllArrive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if target.Appearance.Mode != "dark" || target.Sync() {
+	if target.Appearance["mode"] != "dark" || target.Sync() {
 		t.Errorf("the settings read %+v and %+v", target.Appearance, target.Titles)
 	}
 }
@@ -147,7 +147,7 @@ func TestASettingsFileThatIsNotReadableIsRefused(t *testing.T) {
 
 func TestSettingsThatCannotBeSavedAreRefused(t *testing.T) {
 	target := DefaultSettings()
-	target.Appearance.InterfaceScale = math.NaN()
+	target.Appearance["interfaceScale"] = math.NaN()
 
 	content, why := target.WriteJSON()
 	if why == nil {

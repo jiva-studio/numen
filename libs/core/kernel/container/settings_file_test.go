@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -44,17 +45,17 @@ func TestAnUntouchedInstallationIsGeneratedAsDesigned(t *testing.T) {
 	}
 	// Both scales default to 1, so an unconfigured installation renders every
 	// length at its designed size.
-	if cfg.Appearance.InterfaceScale != 1 || cfg.Appearance.TextScale != 1 {
+	if cfg.Appearance["interfaceScale"] != 1.0 || cfg.Appearance["textScale"] != 1.0 {
 		t.Errorf("drawn at %+v", cfg.Appearance)
 	}
 	if len(cfg.Header.Notices) != 0 {
 		t.Errorf("a file nobody wrote says %q", cfg.Header.Notices)
 	}
-	if cfg.Appearance.Mode != theme.SchemeSystem {
-		t.Errorf("the colors are read as %q", cfg.Appearance.Mode)
+	if cfg.Appearance["mode"] != theme.SchemeSystem {
+		t.Errorf("the colors are read as %q", cfg.Appearance["mode"])
 	}
-	if cfg.Appearance.Theme != settings.DefaultTheme {
-		t.Errorf("applied %q", cfg.Appearance.Theme)
+	if cfg.Appearance["theme"] != settings.DefaultTheme {
+		t.Errorf("applied %q", cfg.Appearance["theme"])
 	}
 }
 
@@ -65,10 +66,10 @@ func TestOpen_PartialAppearanceKeepsDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Appearance.TextScale != 1.5 || cfg.Appearance.InterfaceScale != 1 {
+	if cfg.Appearance["textScale"] != 1.5 || cfg.Appearance["interfaceScale"] != 1.0 {
 		t.Errorf("drawn at %+v", cfg.Appearance)
 	}
-	if cfg.Appearance.Mode != theme.SchemeSystem || cfg.Appearance.Theme != settings.DefaultTheme {
+	if cfg.Appearance["mode"] != theme.SchemeSystem || cfg.Appearance["theme"] != settings.DefaultTheme {
 		t.Errorf("drawn as %+v", cfg.Appearance)
 	}
 }
@@ -101,7 +102,7 @@ func TestASizeAtEitherEndIsTaken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Appearance.InterfaceScale != 0.8 || cfg.Appearance.TextScale != 1.75 {
+	if cfg.Appearance["interfaceScale"] != 0.8 || cfg.Appearance["textScale"] != 1.75 {
 		t.Errorf("drawn at %+v", cfg.Appearance)
 	}
 }
@@ -115,8 +116,8 @@ func TestAFileNamingNoSizeIsGeneratedAtWhatTheDesktopAsksFor(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if cfg.Appearance.InterfaceScale != 1.5 {
-			t.Errorf("%s is drawn at %v", body, cfg.Appearance.InterfaceScale)
+		if cfg.Appearance["interfaceScale"] != 1.5 {
+			t.Errorf("%s is drawn at %v", body, cfg.Appearance["interfaceScale"])
 		}
 	}
 }
@@ -131,8 +132,8 @@ func TestWhatTheDesktopAsksForIsNotReadOverTheFile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if cfg.Appearance.InterfaceScale != scale {
-			t.Errorf("%s is drawn at %v", body, cfg.Appearance.InterfaceScale)
+		if cfg.Appearance["interfaceScale"] != scale {
+			t.Errorf("%s is drawn at %v", body, cfg.Appearance["interfaceScale"])
 		}
 	}
 }
@@ -144,8 +145,8 @@ func TestADesktopScaleOutsideWhatTheSizeGoesToIsNotTaken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Appearance.InterfaceScale != 1 {
-		t.Errorf("drawn at %v", cfg.Appearance.InterfaceScale)
+	if cfg.Appearance["interfaceScale"] != 1.0 {
+		t.Errorf("drawn at %v", cfg.Appearance["interfaceScale"])
 	}
 }
 
@@ -154,7 +155,7 @@ func TestAWindowAppliesTheThemeTheFileNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Appearance.Mode != theme.SchemeDark || cfg.Appearance.Theme != "mine:dracula" {
+	if cfg.Appearance["mode"] != theme.SchemeDark || cfg.Appearance["theme"] != "mine:dracula" {
 		t.Errorf("drawn as %+v", cfg.Appearance)
 	}
 }
@@ -176,7 +177,7 @@ func TestAnUnconfiguredInstallationWritesItsSettingsDown(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Read back, the file contains the settings of the run that wrote it.
-	if back.Appearance != cfg.Appearance {
+	if !reflect.DeepEqual(back.Appearance, cfg.Appearance) {
 		t.Errorf("the appearance section is %+v, was %+v", back.Appearance, cfg.Appearance)
 	}
 	// An unset key is not a field of the file.
@@ -190,8 +191,8 @@ func TestOneSettingIsAValidFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Appearance.InterfaceScale != 1.5 {
-		t.Errorf("drawn at %v", cfg.Appearance.InterfaceScale)
+	if cfg.Appearance["interfaceScale"] != 1.5 {
+		t.Errorf("drawn at %v", cfg.Appearance["interfaceScale"])
 	}
 	// A file that sets the appearance leaves the performance section unchanged. Both are sections
 	// of one file, and a section absent from the file keeps its defaults.

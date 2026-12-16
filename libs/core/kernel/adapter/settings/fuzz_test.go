@@ -62,11 +62,11 @@ func FuzzAt(f *testing.F) {
 		if target.Header.Version < 1 {
 			t.Fatalf("%s was read at version %d", raw, target.Header.Version)
 		}
-		switch target.Appearance.Mode {
+		switch target.Appearance["mode"] {
 		case domaintheme.SchemeSystem, domaintheme.SchemeLight, domaintheme.SchemeDark:
 		default:
 			t.Fatalf("%s was read as %q, which is no half of a color pair",
-				raw, target.Appearance.Mode)
+				raw, target.Appearance["mode"])
 		}
 	})
 }

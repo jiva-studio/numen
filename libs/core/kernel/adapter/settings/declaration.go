@@ -19,11 +19,8 @@ var appDeclaration []byte
 // The keys of the declaration that code reads by name. The declaration holds each one's type,
 // bounds and default.
 const (
-	keyTheme                 = "appearance.theme"
-	keyMode                  = "appearance.mode"
 	keyInterfaceScale        = "appearance.interfaceScale"
 	keyTextScale             = "appearance.textScale"
-	keyScrollBars            = "appearance.scrollBars"
 	keySyncNaming            = "naming.syncTitleAndFilename"
 	keyProfile               = "performance.profile"
 	keyDevice                = "compute.device"
