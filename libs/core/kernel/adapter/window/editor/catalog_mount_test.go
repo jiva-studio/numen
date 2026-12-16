@@ -18,7 +18,7 @@ import (
 func TestCatalogServiceIsMountedOnlyWhereTheInstallationHasACatalog(t *testing.T) {
 	route := numenv1connect.CatalogServiceListCatalogProcedure
 	service, err := catalog.NewService(catalog.Config{
-		Target: "desktop.editor", Sources: []catalog.Source{catalogtest.NewFakeSource("local")}, InstallDir: "", CacheDir: "",
+		Target: "desktop.notes", Sources: []catalog.Source{catalogtest.NewFakeSource("local")}, InstallDir: "", CacheDir: "",
 	})
 	if err != nil {
 		t.Fatal(err)

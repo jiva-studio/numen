@@ -91,7 +91,7 @@ func Run(opt *Options) error {
 }
 
 func makeServices(indexPath string, out io.Writer) platform.Installation {
-	services := platform.NewPluginServices(platform.TargetEditor, indexPath)
+	services := platform.NewPluginServices(platform.TargetNotes, indexPath)
 	services.Resources.ErrorHandler = func(err error) {
 		// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="the branch returns where the function ends, so skipping it or inverting its condition ends the function at the same point"
 		if _, writeErr := fmt.Fprintln(out, "numen:", err); writeErr != nil {

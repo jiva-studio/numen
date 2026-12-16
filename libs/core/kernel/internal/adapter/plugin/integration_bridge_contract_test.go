@@ -111,7 +111,7 @@ func TestEveryBridgeAnswersAPluginThatIsDownWithAnErrorAndNoValue(t *testing.T) 
 func TestBridges_UninstalledPluginReturnsUnavailable(t *testing.T) {
 	for _, tc := range getBridgeContracts() {
 		t.Run(tc.name, func(t *testing.T) {
-			host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
+			host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes")
 			defer func() {
 				if err := host.Management.Teardown.TeardownAll(t.Context(), 50*time.Millisecond); err != nil {
 					t.Errorf("TeardownAll: %v", err)

@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "protocol": 1,
   "description": "Cleans up transcripts and scanned text with a language model",
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "contributes": {
     "textKinds": [{ "kind": "proofreading", "title": "Proofread text" }],
     "category": "tools",

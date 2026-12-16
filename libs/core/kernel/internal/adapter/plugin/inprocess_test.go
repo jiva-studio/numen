@@ -51,7 +51,7 @@ func newBuiltInManifest(id string, runtimes ...string) []byte {
 		"name": "Example Tools",
 		"version": "1.0.0",
 		"capabilities": ["tools"],
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"permissions": [],
 		%s
 		"backend": {"entrypoint": "bin/example"},
@@ -107,7 +107,7 @@ func newBuiltInBackend() *builtInBackend {
 
 func newBuiltInHost(t *testing.T, dirs ...string) *pluginhost.Host {
 	t.Helper()
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", dirs...)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", dirs...)
 	t.Cleanup(func() {
 		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), time.Millisecond); err != nil {
 			t.Error(err)

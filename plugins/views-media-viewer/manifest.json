@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "protocol": 1,
   "description": "Audio and video player with interactive transcripts and voice recording",
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "contributes": {
     "tabKinds": [
       {

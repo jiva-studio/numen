@@ -28,7 +28,7 @@ function declare(changes: Partial<CommandDeclaration> = {}): CommandDeclaration 
 
 function createHost(declarations: CommandDeclaration[], extra: Partial<TestHostDeps> = {}) {
   const deps: TestHostDeps = {
-    target: 'desktop.editor',
+    target: 'desktop.notes',
     registerKind: vi.fn(() => vi.fn()),
     registerExtensionReader: vi.fn(() => vi.fn()),
     openTab: vi.fn(async () => 'tab-1'),

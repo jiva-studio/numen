@@ -94,20 +94,29 @@ function getRow(page, name) {
   return page.locator(byTestId('file-row')).filter({ has: label })
 }
 
+// Starts the page again and waits for the Notes tab to list the vault.
 /** @param {Page} page */
-async function waitForTree(page) {
-  await waitFor('the file tree', async () => (await page.locator(byTestId('file-row')).count()) > 0)
+async function reloadToNotes(page) {
+  await page.reload()
+  await waitFor('the notes of the vault', () => isShown(page.locator(`${byTestId('note-list')}, ${byTestId('notes-empty')}`)))
+  await closeOpeningNote(page)
 }
 
-// Lists the root again and opens each folder of the path; returns the row of the last part, which may be absent.
+/** @param {Page} page */
+async function openFilesTab(page) {
+  await page.locator(byTestId('tab-files')).click()
+  await waitFor('the file tree', () => isShown(page.locator(byTestId('file-row'))))
+}
+
+// Lists the root again in the Files tab and opens each folder of the path; returns the row of the last part, which
+// may be absent.
 /**
  * @param {Page} page
  * @param {string} path
  */
 async function walkTo(page, path) {
-  await page.reload()
-  await waitForTree(page)
-  await closeOpeningNote(page)
+  await reloadToNotes(page)
+  await openFilesTab(page)
   const parts = path.split('/')
   for (const folder of parts.slice(0, -1)) {
     const row = getRow(page, folder)
@@ -216,7 +225,10 @@ const actions = {
   tap: (page, path) => openFile(page, path),
 
   async 'edit-note'(page, path, text) {
-    await openFile(page, path)
+    await reloadToNotes(page)
+    const row = page.locator(`${byTestId('note-row')}[data-path="${path}"]`)
+    await waitFor(`${path} in the Notes tab`, () => isShown(row))
+    await row.click()
     await waitForSheet(page, path)
     const editor = page.locator(byTestId('editor'))
     await waitFor(`${path} to be editable`, async () => (await editor.getAttribute('readonly')) === null)

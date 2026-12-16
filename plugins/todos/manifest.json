@@ -5,7 +5,7 @@
   "protocol": 1,
   "description": "Lists the tasks written in notes, in a widget and in a tab",
   "capabilities": ["tools"],
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "contributes": {
     "category": "views",
     "icon": "list-todo",

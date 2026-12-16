@@ -36,7 +36,7 @@ function createRoot(plugin: PluginFolder = {}) {
       id: ORCHARD.id,
       name: 'Orchard',
       version: '1.0.0',
-      targets: plugin.targets ?? ['desktop.editor', 'mobile.app'],
+      targets: plugin.targets ?? ['desktop.notes', 'mobile.app'],
       frontend: {},
     }),
   )
@@ -87,7 +87,7 @@ describe('readShippedPlugins', () => {
   })
 
   it('refuses a plugin that does not run on the phone', () => {
-    const { root } = createRoot({ targets: ['desktop.editor'] })
+    const { root } = createRoot({ targets: ['desktop.notes'] })
 
     expect(() => readShippedPlugins(root, [ORCHARD.folder])).toThrow(/mobile\.app/)
   })
@@ -129,7 +129,7 @@ describe('createShipPluginsPlugin', () => {
   })
 
   it('fails the build of a page that would carry a plugin that does not run on the phone', async () => {
-    const { root, page } = createRoot({ targets: ['desktop.editor'] })
+    const { root, page } = createRoot({ targets: ['desktop.notes'] })
 
     await expect(buildPage(root, page)).rejects.toThrow(/mobile\.app/)
   })

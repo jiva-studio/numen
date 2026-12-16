@@ -10,9 +10,9 @@ import (
 func TestThePagesLoadOnlyThePluginsThatDeclareAFrontend(t *testing.T) {
 	root := t.TempDir()
 	manifests := map[string]string{
-		"server": `{"id": "md.numen.server", "name": "Server", "version": "1.0.0", "targets": ["desktop.editor"],
+		"server": `{"id": "md.numen.server", "name": "Server", "version": "1.0.0", "targets": ["desktop.notes"],
 			"backend": {"entrypoint": "bin/server"}}`,
-		"view": `{"id": "md.numen.view", "name": "View", "version": "1.0.0", "targets": ["desktop.editor"],
+		"view": `{"id": "md.numen.view", "name": "View", "version": "1.0.0", "targets": ["desktop.notes"],
 			"frontend": {}}`,
 	}
 	for dir, manifest := range manifests {
@@ -23,7 +23,7 @@ func TestThePagesLoadOnlyThePluginsThatDeclareAFrontend(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	cfg := NewTestInstallation(Config{}, newPluginHost(t, "desktop.editor", root))
+	cfg := NewTestInstallation(Config{}, newPluginHost(t, "desktop.notes", root))
 
 	if got := cfg.Execution.Runtime.Manifests.ListFrontendPluginIDs(); !slices.Equal(got, []string{"md.numen.view"}) {
 		t.Fatalf("ListFrontendPluginIDs() = %v, want [md.numen.view]", got)

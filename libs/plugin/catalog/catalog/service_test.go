@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	editor     = "desktop.editor"
-	flashcards = "desktop.flashcards"
+	editor     = "desktop.notes"
+	flashcards = "desktop.cards"
 )
 
 func entry(id, version string, state catalog.State, kinds ...string) catalog.Entry {

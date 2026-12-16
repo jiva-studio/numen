@@ -94,7 +94,7 @@ describe('App startup and page wiring', () => {
     const listed = getListedPaths(app)
     expect([...listed].sort()).toStrictEqual(['Bread.md', 'Cooking.md', 'Recipes/Soup.md'])
     expect(app.find('[data-testid="note"]').exists()).toBe(false)
-    expect(app.text()).not.toContain('Guide.pdf')
+    expect(app.get('[data-testid="note-list"]').text()).not.toContain('Guide.pdf')
 
     app.unmount()
   })
@@ -128,7 +128,7 @@ describe('App startup and page wiring', () => {
     app.unmount()
   })
 
-  it('opens the note the vault opens with and offers the Notes and Plex tabs', async () => {
+  it('opens the note the vault opens with and offers the Notes, Plex and Files tabs', async () => {
     answerWith({
       GetOpeningNote: { note: { path: 'Cooking.md' } },
       ListFiles: { entries: [note('Cooking.md')] },
@@ -140,7 +140,27 @@ describe('App startup and page wiring', () => {
     expect(app.getComponent(NoteSheet).props('path')).toBe('Cooking.md')
     expect(app.get('[data-testid="tab-notes"]').text()).toBe('Notes')
     expect(app.get('[data-testid="tab-plex"]').text()).toBe('Plex')
+    expect(app.get('[data-testid="tab-files"]').text()).toBe('Files')
 
+    app.unmount()
+  })
+
+  it('lists a large file that is not downloaded in the Files tab', async () => {
+    answerWith({
+      ListFiles: (body) =>
+        body.path === 'Books'
+          ? { entries: [{ path: 'Books/Guide.pdf', name: 'Guide.pdf', isAbsent: true }] }
+          : { entries: [note('Cooking.md'), { path: 'Books', name: 'Books', isFolder: true }] },
+    })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+
+    const getFileRow = (name: string) =>
+      app.findAll('[data-testid="file-row"]').find((row) => row.text().startsWith(name))
+    await getFileRow('Books')?.get('[data-testid="row-tap"]').trigger('click')
+    await flushPromises()
+
+    expect(getFileRow('Guide.pdf')?.text()).toContain('Not downloaded')
     app.unmount()
   })
 

@@ -2,7 +2,7 @@
 /**
  * Selection of the plugins an application carries.
  *
- * An application is built for one target (`desktop.editor`, `desktop.flashcards`) and carries every
+ * An application is built for one target (`desktop.notes`, `desktop.cards`) and carries every
  * plugin the index lists for that target, whatever the plugin ships: a backend, a frontend, or only
  * contributions such as themes. The build copies the plugins this script prints and then asks it to
  * verify the built application, so the index and the folder cannot disagree.

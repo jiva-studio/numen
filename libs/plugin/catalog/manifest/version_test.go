@@ -80,8 +80,8 @@ func TestAnIncompatibleManifestReportsItsReason(t *testing.T) {
 		env    manifest.Environment
 		reason manifest.IncompatibleReason
 	}{
-		{"another window", read(head + `,"targets":["desktop.flashcards"]}`), manifest.Environment{Target: "desktop.editor"}, manifest.ReasonTarget},
-		{"a newer protocol", manifest.Manifest{Protocol: manifest.ProtocolVersion + 1}, manifest.Environment{Target: "desktop.editor"}, manifest.ReasonProtocol},
+		{"another window", read(head + `,"targets":["desktop.cards"]}`), manifest.Environment{Target: "desktop.notes"}, manifest.ReasonTarget},
+		{"a newer protocol", manifest.Manifest{Protocol: manifest.ProtocolVersion + 1}, manifest.Environment{Target: "desktop.notes"}, manifest.ReasonProtocol},
 	}
 	for _, one := range cases {
 		err := manifest.NewRequirements(one.m.Targets, one.m.Protocol).Check(one.env)
@@ -106,20 +106,20 @@ func TestAPluginRunsWhereItsRequirementsAreMet(t *testing.T) {
 	if got := manifest.Protocol(2).GetVersion(); got != 2 {
 		t.Errorf("GetVersion(2) = %d, want 2", got)
 	}
-	if !(manifest.Manifest{}).Targets.CanRunIn("desktop.editor") {
+	if !(manifest.Manifest{}).Targets.CanRunIn("desktop.notes") {
 		t.Error("empty targets should support any target")
 	}
 	m, err := manifestjson.Read(strings.NewReader(
-		`{"id":"a.b","name":"A","version":"1.0.0","targets":["desktop.editor"]}`))
+		`{"id":"a.b","name":"A","version":"1.0.0","targets":["desktop.notes"]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	env := manifest.Environment{Target: "desktop.editor"}
+	env := manifest.Environment{Target: "desktop.notes"}
 	if err := manifest.NewRequirements(m.Targets, m.Protocol).Check(env); err != nil {
 		t.Errorf("%+v: %v", env, err)
 	}
-	if !m.Targets.CanRunIn("desktop.editor") || m.Targets.CanRunIn("desktop.flashcards") {
+	if !m.Targets.CanRunIn("desktop.notes") || m.Targets.CanRunIn("desktop.cards") {
 		t.Error("Supports does not follow the targets")
 	}
 }

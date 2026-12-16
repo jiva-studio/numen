@@ -115,7 +115,7 @@ desktop: app_desktop_build ## build desktop application
 .PHONY: desktop_modular
 desktop_modular: interface plugins_build ## build desktop application in modular mode
 	cd $(DESKTOP) && CGO_ENABLED=1 go build $(TAGS_FLAG) -o $(CURDIR)/numen ./cmd/numen
-	$(call bundle,Numen,numen,Info.plist,numen.icns,desktop.editor)
+	$(call bundle,Numen,numen,Info.plist,numen.icns,desktop.notes)
 
 # Each runs the target of that name in every plugin's own Makefile.
 define run_in_plugins
@@ -545,7 +545,7 @@ app_desktop_flashcards_build: lib_workbench_build
 .PHONY: app_desktop_build
 app_desktop_build: interface plugins_build ## build desktop binary
 	cd $(DESKTOP) && CGO_ENABLED=1 go build $(TAGS_FLAG) -o $(CURDIR)/numen ./cmd/numen
-	$(call bundle,Numen,numen,Info.plist,numen.icns,desktop.editor)
+	$(call bundle,Numen,numen,Info.plist,numen.icns,desktop.notes)
 
 .PHONY: app_desktop_pgo
 app_desktop_pgo: ## refresh the desktop PGO profile from the benchmarks
@@ -558,7 +558,7 @@ app_desktop_pgo_check: ## fail when the desktop PGO profile names a local path
 .PHONY: app_desktop_flashcards_bin
 app_desktop_flashcards_bin: app_desktop_flashcards_build plugins_build ## build desktop flashcards binary
 	cd $(DESKTOP) && CGO_ENABLED=1 go build -o $(CURDIR)/numen-flashcards ./cmd/numen-flashcards
-	$(call bundle,Numen Flashcards,numen-flashcards,numen-flashcards-Info.plist,numen-flashcards.icns,desktop.flashcards)
+	$(call bundle,Numen Flashcards,numen-flashcards,numen-flashcards-Info.plist,numen-flashcards.icns,desktop.cards)
 
 .PHONY: app_desktop_compile
 app_desktop_compile: lib_workbench_build ## compile desktop Go code and typecheck frontends

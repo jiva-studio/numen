@@ -74,6 +74,6 @@ describe('the windows the plex runs in', () => {
       readFileSync(resolve(import.meta.dirname, '../manifest.json'), 'utf8'),
     ) as { targets: readonly string[] }
 
-    expect(targets).toStrictEqual(['desktop.editor', 'mobile.app'])
+    expect(targets).toStrictEqual(['desktop.notes', 'mobile.app'])
   })
 })

@@ -23,7 +23,7 @@ function createWindow(activate: (context: PluginContext) => void | Promise<void>
   const reportCommandIssue = vi.fn()
   const onError = vi.fn()
   const deps: TestHostDeps = {
-    target: 'desktop.editor',
+    target: 'desktop.notes',
     registerKind: vi.fn(() => vi.fn()),
     registerExtensionReader: vi.fn(() => vi.fn()),
     openTab: vi.fn(async () => 'tab-1'),

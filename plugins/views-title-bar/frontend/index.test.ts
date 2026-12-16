@@ -102,7 +102,7 @@ describe('the plugin', () => {
 
   it('runs in the editor and in the flashcards window', () => {
     expect(manifest.id).toBe('md.numen.views.titleBar')
-    expect(manifest.targets).toStrictEqual(['desktop.editor', 'desktop.flashcards'])
+    expect(manifest.targets).toStrictEqual(['desktop.notes', 'desktop.cards'])
   })
 
   it('declares the setting of the window buttons, at the right by default', () => {

@@ -22,7 +22,7 @@ func (noModelCalls) Call(context.Context, string, modelcall.Request, modelcall.S
 }
 
 const providerManifest = `{
-	"id": "md.example.provider", "name": "Provider", "version": "1.0.0", "targets": ["desktop.editor"],
+	"id": "md.example.provider", "name": "Provider", "version": "1.0.0", "targets": ["desktop.notes"],
 	"services": ["numen.v1.ProviderService"], "backend": {"entrypoint": "bin/provider"},
 	"contributes": {"connectionTypes": [{"id": "server", "title": "Server", "operations": ["llm.complete"],
 		"fields": [{"key": "baseUrl", "type": "string", "title": "Address", "isAddress": true}]}]}
@@ -79,7 +79,7 @@ func TestAPluginOnDiskDoesNotReplaceABuiltInProvider(t *testing.T) {
 
 func TestAPluginOnDiskReplacesABuiltInThatProvidesNoConnectionType(t *testing.T) {
 	host, _, dir := newProviderHost(t)
-	simple := `{"id": "md.example.plain", "name": "Plain", "version": "1.0.0", "targets": ["desktop.editor"],
+	simple := `{"id": "md.example.plain", "name": "Plain", "version": "1.0.0", "targets": ["desktop.notes"],
 		"backend": {"entrypoint": "bin/plain"}}`
 	registerBuiltIn(t, host.Management, []byte(simple), newBuiltInBackend().serve("built-in plain"))
 	writeProviderOnDisk(t, dir, simple)

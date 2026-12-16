@@ -40,7 +40,7 @@ const writeRepository = (root) => {
       id: 'org.example.demo',
       name: 'Demo',
       version: '0.0.0',
-      targets: ['desktop.editor'],
+      targets: ['desktop.notes'],
       permissions: ['vault:read'],
     }),
   )

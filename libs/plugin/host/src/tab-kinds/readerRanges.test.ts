@@ -29,7 +29,7 @@ describe('the ranges of a reader tab', () => {
     let reader: SourceReader | undefined
     const openTab = vi.fn(async () => 'tab-1')
     const deps: TestHostDeps = {
-      target: 'desktop.editor',
+      target: 'desktop.notes',
       registerKind: vi.fn(() => vi.fn()),
       registerExtensionReader: vi.fn((_ext: string, read: SourceReader) => {
         reader = read

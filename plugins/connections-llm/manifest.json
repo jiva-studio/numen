@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "protocol": 1,
   "description": "Connects Numen to OpenRouter, OpenAI and OpenAI-compatible servers for completions, chat, embeddings and reranking",
-  "targets": ["desktop.editor", "desktop.flashcards"],
+  "targets": ["desktop.notes", "desktop.cards"],
   "contributes": {
     "category": "connections",
     "icon": "brain-circuit",

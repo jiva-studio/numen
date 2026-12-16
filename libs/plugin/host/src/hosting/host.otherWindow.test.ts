@@ -8,7 +8,7 @@ import type { Manifest } from '@numen/core-client'
 import { createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
 
 const createDeps = (extra: Partial<TestHostDeps> = {}): TestHostDeps => ({
-  target: 'desktop.flashcards',
+  target: 'desktop.cards',
   registerKind: vi.fn(() => vi.fn()),
   ...extra,
 })
@@ -18,15 +18,15 @@ const TIDE = createMockManifest('org.example.tide', { name: 'Tide', version: '1'
 
 describe('a window that names its target', () => {
   it('activates its plugins in that target', () => {
-    const cards = createTestPluginHost(createDeps({ target: 'desktop.flashcards' }))
-    const editor = createTestPluginHost(createDeps({ target: 'desktop.editor' }))
+    const cards = createTestPluginHost(createDeps({ target: 'desktop.cards' }))
+    const editor = createTestPluginHost(createDeps({ target: 'desktop.notes' }))
 
     expect(cards.lifecycle.createContext('org.example.ledger', LEDGER).plugin.identity.target).toBe(
-      'desktop.flashcards',
+      'desktop.cards',
     )
     expect(
       editor.lifecycle.createContext('org.example.ledger', LEDGER).plugin.identity.target,
-    ).toBe('desktop.editor')
+    ).toBe('desktop.notes')
   })
 })
 

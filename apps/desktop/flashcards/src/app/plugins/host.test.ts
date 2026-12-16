@@ -108,7 +108,7 @@ describe('createShellHost', () => {
     ).toBe('windows')
   })
 
-  it('activates a plugin in the window of the flashcards target', () => {
+  it('activates a plugin in the window of the cards target', () => {
     const { host } = createShellHost()
 
     expect(

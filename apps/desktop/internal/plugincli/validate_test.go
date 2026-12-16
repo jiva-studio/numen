@@ -9,7 +9,7 @@ import (
 func TestValidate_ManifestFilePath(t *testing.T) {
 	dir := t.TempDir()
 	manifestPath := filepath.Join(dir, "manifest.json")
-	manifest := `{"id":"md.numen.sample","name":"Sample","version":"1.0.0","protocol":1,"targets":["desktop.editor"],"contributes":{"feature":"Sample","category":"views"}}`
+	manifest := `{"id":"md.numen.sample","name":"Sample","version":"1.0.0","protocol":1,"targets":["desktop.notes"],"contributes":{"feature":"Sample","category":"views"}}`
 	if err := os.WriteFile(manifestPath, []byte(manifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
