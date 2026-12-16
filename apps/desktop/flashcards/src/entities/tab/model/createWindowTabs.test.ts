@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { onScopeDispose } from 'vue'
-import type { AnyTabKind } from '@numen/plugin-loader'
+import type { AnyTabKind } from '@numen/plugin-host'
 import { createWindowTabs } from './createWindowTabs'
 
 const createKind = (kind: string, pluginId: string, order?: number) => {

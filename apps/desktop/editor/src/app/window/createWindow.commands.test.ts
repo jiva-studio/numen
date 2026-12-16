@@ -5,7 +5,7 @@
  */
 import { defineComponent, ref, shallowRef } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
-import { SLOT, type SlotCommand } from '@numen/plugin-loader'
+import { SLOT, type SlotCommand } from '@numen/plugin-host'
 import { createNoticeQueue } from '@numen/workbench'
 import type { Task } from '@/entities/window'
 import { ReportedError } from '@numen/result'

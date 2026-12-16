@@ -1,5 +1,5 @@
 import { reactive } from 'vue'
-import type { JsonObject, VaultFlagsHost } from '@numen/plugin-loader'
+import type { JsonObject, VaultFlagsHost } from '@numen/plugin-host'
 
 /**
  * The flags plugins set on the vaults, which the when conditions read as `vault.flags`. Setting a flag to the value it

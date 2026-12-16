@@ -3,7 +3,7 @@
  * resolved by the core. The window writes no relationships, so every other call is rejected.
  */
 import { resolveTextLinks } from '@numen/core-client'
-import type { VaultRelations } from '@numen/plugin-loader'
+import type { VaultRelations } from '@numen/plugin-host'
 import type { WindowClients } from '@/shared/api/clients'
 
 const refuse = (): Promise<never> =>

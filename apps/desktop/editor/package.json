@@ -18,7 +18,7 @@
   "dependencies": {
     "@lucide/vue": "^1.83.0",
     "@numen/core-client": "*",
-    "@numen/plugin-loader": "*",
+    "@numen/plugin-host": "*",
     "@numen/plugin-manager": "*",
     "@numen/result": "*",
     "@numen/ui": "*",

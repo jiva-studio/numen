@@ -1,4 +1,4 @@
-import type { AnyTabKind } from '@numen/plugin-loader'
+import type { AnyTabKind } from '@numen/plugin-host'
 
 /** The kind the window draws: the main-pane kind of the lowest order, or null where there is none. */
 export function findFrontKind(kinds: readonly AnyTabKind[]): AnyTabKind | null {

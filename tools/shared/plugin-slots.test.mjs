@@ -206,7 +206,7 @@ const readInterfaceFields = (file, name) => {
 test('neither the host module nor the window names a plugin', () => {
   const pluginIds = new Set(readPluginManifests().map(({ document }) => document.id))
   const files = [
-    join(ROOT, 'libs/plugin/loader/src/slots/slotRegistry.ts'),
+    join(ROOT, 'libs/plugin/host/src/slots/slotRegistry.ts'),
     ...readEditorSources(),
   ]
   for (const file of files) {

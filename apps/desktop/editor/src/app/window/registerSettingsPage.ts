@@ -2,7 +2,7 @@
  * The settings of the window as a kind of tab, opened when a part asks for them.
  */
 import type { Ref } from 'vue'
-import type { CommandsHost, PluginHost } from '@numen/plugin-loader'
+import type { CommandsHost, PluginHost } from '@numen/plugin-host'
 import type { WindowTabs } from '@/entities/tab'
 import { createSettingsPage } from '@/pages/settings'
 import type { createWindowSettings } from '@/features/settings-commands'

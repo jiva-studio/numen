@@ -19,7 +19,7 @@ import {
   NO_WINDOW,
   NO_WORK,
   type NoteTabState,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import { asFailure, asValue } from '@numen/result'
 import { createNoteEditors } from '@/features/file-conflict'
 import { createAnsweredApi } from '@/testing/coreAnswers'

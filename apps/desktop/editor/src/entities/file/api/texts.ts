@@ -2,7 +2,7 @@
  * The calls of the file service that read and write whole files of the vault as text.
  */
 import { parseFingerprint } from '@numen/core-client'
-import type { FileFailure, FileText } from '@numen/plugin-loader'
+import type { FileFailure, FileText } from '@numen/plugin-host'
 import type { Result } from '@numen/result'
 import type { WindowClients } from '@/shared/api/clients'
 import { mapTextRead, mapTextWrite } from './fileWords'

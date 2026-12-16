@@ -12,7 +12,7 @@ import {
   openExternalUrl,
   usePluginStyles,
   type PluginLoaderDeps,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import { createNoticeQueue, useWindowFrame } from '@numen/workbench'
 import {
   createPluginConnectionFinder,

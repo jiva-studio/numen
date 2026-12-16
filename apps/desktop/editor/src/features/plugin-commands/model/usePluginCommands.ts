@@ -8,7 +8,7 @@ import type {
   HandlerDeclaration,
   PluginHost,
   PluginPaletteCommand,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import type { WelcomeAction } from '@numen/workbench'
 import { createNamedIcon, win } from '@numen/ui'
 import { type Command } from '@/entities/command'

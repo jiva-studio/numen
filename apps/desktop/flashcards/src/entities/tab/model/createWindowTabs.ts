@@ -1,5 +1,5 @@
 import { computed, effectScope, shallowRef, type EffectScope } from 'vue'
-import type { AnyTabKind } from '@numen/plugin-loader'
+import type { AnyTabKind } from '@numen/plugin-host'
 import { findFrontKind } from '../lib/tab'
 
 /** The one tab the window draws: a kind opened on a vault, and what the kind made of it. */

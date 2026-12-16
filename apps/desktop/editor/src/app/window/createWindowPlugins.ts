@@ -3,7 +3,7 @@
  * services a plugin is given, made without the host: the services reach the commands through the
  * port, which the palettes connect once they are made.
  */
-import { APP_COMMAND_OWNER } from '@numen/plugin-loader'
+import { APP_COMMAND_OWNER } from '@numen/plugin-host'
 import { createCommandTitleReader } from '@/entities/command'
 import type { PickerSession } from '@/features/command-palette'
 import { useDeclaredCommands, type CommandItemLists } from '@/features/plugin-commands'

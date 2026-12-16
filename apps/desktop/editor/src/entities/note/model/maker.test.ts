@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest'
 import { NOTE_ERROR_CODE, NOTE_ROLE, type NoteErrorCodeValue } from '@numen/core-client'
 import { createLostConnection, type CoreAnswers } from '@numen/core-client/testing'
-import { getRelationErrorWords } from '@numen/plugin-loader'
+import { getRelationErrorWords } from '@numen/plugin-host'
 
 import { createNoteWriter, type NoteMakingApi } from './maker'
 import { createAnsweredApi } from '@/testing/coreAnswers'

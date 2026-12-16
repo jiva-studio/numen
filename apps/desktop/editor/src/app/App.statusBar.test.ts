@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
-import type { BackgroundTask, PluginHost } from '@numen/plugin-loader'
+import type { BackgroundTask, PluginHost } from '@numen/plugin-host'
 import { WorkspaceLayout } from '@numen/workbench'
 import {
   getWindowParts,

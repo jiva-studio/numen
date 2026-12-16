@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { NOTE_ERROR_CODE } from '@numen/core-client'
 import { createLostConnection } from '@numen/core-client/testing'
-import type { CommandTarget as RowTarget } from '@numen/plugin-loader'
+import type { CommandTarget as RowTarget } from '@numen/plugin-host'
 import { createHandledApi } from '@/testing/coreAnswers'
 import type { CommandInvocation, CommandTarget } from '@/shared/model/command'
 import { invoke } from '@/testing/invocation'

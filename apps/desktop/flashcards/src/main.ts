@@ -1,7 +1,7 @@
 import { createOriginTransport } from '@numen/core-client'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { interceptExternalLinks, refuseBrowserMenu } from '@numen/workbench'
-import { createFrameRuntimeLoader, openExternalUrl } from '@numen/plugin-loader'
+import { createFrameRuntimeLoader, openExternalUrl } from '@numen/plugin-host'
 import { createWindowApp } from './app/createWindowApp'
 import './app/app.css'
 

@@ -11,7 +11,7 @@ import {
   NO_WORK,
   createPluginLoader,
   type PluginStatus,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import type { WindowPlatform } from '@numen/workbench'
 import type { SettingsStore } from '@/entities/settings'
 import { TARGET } from '../lib/window'

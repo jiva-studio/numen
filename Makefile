@@ -10,7 +10,7 @@ PLUGIN_CATALOG := libs/plugin/catalog
 UI       := libs/ui/components
 WORKBENCH := libs/ui/workbench
 CORE_CLIENT := libs/core/client
-PLUGIN_LOADER := libs/plugin/loader
+PLUGIN_HOST := libs/plugin/host
 PLUGIN_MANAGER := libs/plugin/manager
 PROTOCOL := libs/shared/protocol
 RERANK := libs/shared/rerank
@@ -95,7 +95,7 @@ install: ## fetch all workspace dependencies
 	$(INSTALL)
 
 .PHONY: compile
-compile: lib_core_compile lib_atomicfile_compile lib_note_compile lib_plugin_catalog_compile lib_protocol_compile lib_result_compile lib_ui_components_compile lib_plugin_sdk_compile lib_core_client_compile lib_workbench_compile lib_plugin_loader_compile lib_plugin_manager_compile lib_plugin_sdk_go_compile lib_shared_go_compile app_desktop_compile app_mobile_compile app_docs_compile app_landing_compile ## compile all modules and typecheck interfaces
+compile: lib_core_compile lib_atomicfile_compile lib_note_compile lib_plugin_catalog_compile lib_protocol_compile lib_result_compile lib_ui_components_compile lib_plugin_sdk_compile lib_core_client_compile lib_workbench_compile lib_plugin_host_compile lib_plugin_manager_compile lib_plugin_sdk_go_compile lib_shared_go_compile app_desktop_compile app_mobile_compile app_docs_compile app_landing_compile ## compile all modules and typecheck interfaces
 
 .PHONY: build
 build: interface lib_core_build app_desktop_build ## build all application artifacts
@@ -408,20 +408,20 @@ lib_core_client_knip: ## check dead code and unused dependencies of the core cli
 	npx knip --workspace $(CORE_CLIENT)
 
 # ------------------------------ Lib: Plugin Host ------------------------------
-.PHONY: lib_plugin_loader_typecheck
-lib_plugin_loader_typecheck: ## typecheck the plugin-loader package
-	cd $(PLUGIN_LOADER) && npm run typecheck
+.PHONY: lib_plugin_host_typecheck
+lib_plugin_host_typecheck: ## typecheck the plugin-host package
+	cd $(PLUGIN_HOST) && npm run typecheck
 
-.PHONY: lib_plugin_loader_compile
-lib_plugin_loader_compile: lib_plugin_loader_typecheck
+.PHONY: lib_plugin_host_compile
+lib_plugin_host_compile: lib_plugin_host_typecheck
 
-.PHONY: lib_plugin_loader_test
-lib_plugin_loader_test: ## run plugin-loader tests
-	cd $(PLUGIN_LOADER) && npm test
+.PHONY: lib_plugin_host_test
+lib_plugin_host_test: ## run plugin-host tests
+	cd $(PLUGIN_HOST) && npm test
 
-.PHONY: lib_plugin_loader_lint
-lib_plugin_loader_lint: ## lint the plugin-loader package
-	cd $(PLUGIN_LOADER) && npm run lint && npm run typecheck
+.PHONY: lib_plugin_host_lint
+lib_plugin_host_lint: ## lint the plugin-host package
+	cd $(PLUGIN_HOST) && npm run lint && npm run typecheck
 
 # ----------------------------- Lib: Plugin Manager ----------------------------
 .PHONY: lib_plugin_manager_typecheck

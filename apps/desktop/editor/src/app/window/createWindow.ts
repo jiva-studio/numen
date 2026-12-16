@@ -3,7 +3,7 @@
  * vault, the commands of the features), the plugins, the palettes, and the start. Every call to the
  * core goes over the transports the window is given.
  */
-import { createWindowFrameControls } from '@numen/plugin-loader'
+import { createWindowFrameControls } from '@numen/plugin-host'
 import { useWindowFrame } from '@numen/workbench'
 import { createPickerSession } from '@/features/command-palette'
 import { createCommandItemLists } from '@/features/plugin-commands'

@@ -1,4 +1,4 @@
-import type { JsonObject, WhenValues } from '@numen/plugin-loader'
+import type { JsonObject, WhenValues } from '@numen/plugin-host'
 import type { Command } from '@/entities/command'
 import type { CommandTarget } from '@/shared/model/command'
 import { isFieldFocused } from './isFieldFocused'

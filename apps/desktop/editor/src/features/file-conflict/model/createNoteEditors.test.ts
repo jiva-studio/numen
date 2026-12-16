@@ -5,7 +5,7 @@ import { NOTE_ERROR_CODE } from '@numen/core-client'
 import { asValue } from '@numen/result'
 import { createTestTabs } from '@/testing/tabs'
 import { createMessageLog } from '@/shared/model/notices/messages'
-import type { AnyTabKind } from '@numen/plugin-loader'
+import type { AnyTabKind } from '@numen/plugin-host'
 import { createNoteEditors } from './createNoteEditors'
 
 const settle = async () => {

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, shallowRef } from 'vue'
-import type { VaultsState } from '@numen/plugin-loader'
+import type { VaultsState } from '@numen/plugin-host'
 import type { Vault } from '../lib/vault'
 import { createVaultsHost } from './createVaultsHost'
 

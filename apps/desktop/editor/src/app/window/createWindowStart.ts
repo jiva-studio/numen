@@ -1,7 +1,7 @@
 /**
  * The keys of the window and its start: the parts that connect the others to what the person does.
  */
-import type { PluginLoader } from '@numen/plugin-loader'
+import type { PluginLoader } from '@numen/plugin-host'
 import { isModalOpen } from '@numen/ui'
 import type { SettingsStore } from '@/entities/settings'
 import type { WindowTabs } from '@/entities/tab'

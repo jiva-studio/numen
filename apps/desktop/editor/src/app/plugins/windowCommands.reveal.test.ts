@@ -4,7 +4,7 @@
  * table. Only the navigation of a tab is a double, so a path that stops reaching it fails here.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { type CommandTarget as RunTarget, type SlotItem } from '@numen/plugin-loader'
+import { type CommandTarget as RunTarget, type SlotItem } from '@numen/plugin-host'
 import {
   createRealWindow,
   readManifest,
