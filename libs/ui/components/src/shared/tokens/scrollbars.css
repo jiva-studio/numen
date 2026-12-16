@@ -1,33 +1,34 @@
 /*
- * The page draws every scroll bar itself. WebKitGTK paints its own overlay scroll
- * bars in a second pass over everything in their compositing layer, a popup
- * included, and without compositing that layer is the whole window (#2537). A
- * scroll bar the page styles is not an overlay one and is painted in the order
- * of the page. A device with no fine pointer keeps the platform's.
+ * On Linux the page draws every scroll bar itself. WebKitGTK paints its own
+ * overlay scroll bars in a second pass over everything in their compositing
+ * layer, a popup included, and without compositing that layer is the whole
+ * window (#2537). A scroll bar the page styles is not an overlay one and is
+ * painted in the order of the page. macOS and Windows keep their own, and so
+ * does a device with no fine pointer. The window frame sets `data-platform`.
  */
 @media (any-pointer: fine) {
-  ::-webkit-scrollbar {
+  :root[data-platform='linux'] ::-webkit-scrollbar {
     width: var(--numen-scrollbar-size);
     height: var(--numen-scrollbar-size);
   }
 
-  ::-webkit-scrollbar-track,
-  ::-webkit-scrollbar-corner {
+  :root[data-platform='linux'] ::-webkit-scrollbar-track,
+  :root[data-platform='linux'] ::-webkit-scrollbar-corner {
     background: transparent;
   }
 
-  ::-webkit-scrollbar-thumb {
+  :root[data-platform='linux'] ::-webkit-scrollbar-thumb {
     border: calc(var(--numen-scrollbar-size) / 5) solid transparent;
     border-radius: var(--numen-radius-pill);
     background: transparent padding-box;
   }
 
-  :hover::-webkit-scrollbar-thumb {
+  :root[data-platform='linux'] :hover::-webkit-scrollbar-thumb {
     background-color: var(--numen-scrollbar-thumb);
   }
 
-  ::-webkit-scrollbar-thumb:hover,
-  ::-webkit-scrollbar-thumb:active {
+  :root[data-platform='linux'] ::-webkit-scrollbar-thumb:hover,
+  :root[data-platform='linux'] ::-webkit-scrollbar-thumb:active {
     background-color: var(--numen-scrollbar-thumb-hover);
   }
 }

@@ -74,6 +74,13 @@ describe('useWindowFrame', () => {
     expect(frame.platform.value).toBe('linux')
   })
 
+  it('marks the root of the page with the platform', async () => {
+    useWindowFrame(createRuntime('linux').runtime)
+    await flushPromises()
+
+    expect(document.documentElement.dataset['platform']).toBe('linux')
+  })
+
   it('stops reading window state after scope disposal', async () => {
     let resizeReads = 0
     const scope = effectScope()
