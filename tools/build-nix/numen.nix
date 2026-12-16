@@ -77,25 +77,25 @@ stdenv.mkDerivation {
   installPhase = ''
     runHook preInstall
 
-    install -Dm755 numen -t $out/bin
-    install -Dm755 numen-flashcards -t $out/bin
+    install -Dm755 numen-notes -t $out/bin
+    install -Dm755 numen-cards -t $out/bin
 
     mkdir -p $out/lib/numen
     cp -r plugins $out/lib/numen/plugins
 
-    install -Dm644 ${assets}/numen.desktop -t $out/share/applications
-    install -Dm644 ${assets}/numen-flashcards.desktop -t $out/share/applications
+    install -Dm644 ${assets}/numen-notes.desktop -t $out/share/applications
+    install -Dm644 ${assets}/numen-cards.desktop -t $out/share/applications
 
-    install -Dm644 ${assets}/numen.svg \
-      $out/share/icons/hicolor/scalable/apps/numen.svg
-    install -Dm644 ${assets}/numen-flashcards.svg \
-      $out/share/icons/hicolor/scalable/apps/numen-flashcards.svg
+    install -Dm644 ${assets}/numen-notes.svg \
+      $out/share/icons/hicolor/scalable/apps/numen-notes.svg
+    install -Dm644 ${assets}/numen-cards.svg \
+      $out/share/icons/hicolor/scalable/apps/numen-cards.svg
 
     for size in 16 24 32 48 64 128 256 512; do
-      install -Dm644 ${assets}/icons/$size.png \
-        $out/share/icons/hicolor/''${size}x''${size}/apps/numen.png
-      install -Dm644 ${assets}/icons/flashcards/$size.png \
-        $out/share/icons/hicolor/''${size}x''${size}/apps/numen-flashcards.png
+      install -Dm644 ${assets}/icons/notes/$size.png \
+        $out/share/icons/hicolor/''${size}x''${size}/apps/numen-notes.png
+      install -Dm644 ${assets}/icons/cards/$size.png \
+        $out/share/icons/hicolor/''${size}x''${size}/apps/numen-cards.png
     done
 
     runHook postInstall
@@ -116,7 +116,7 @@ stdenv.mkDerivation {
     downloadPage = "https://numen.md/#get";
     license = lib.licenses.agpl3Only;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
-    mainProgram = "numen";
+    mainProgram = "numen-notes";
     platforms = [ "x86_64-linux" ];
   };
 }

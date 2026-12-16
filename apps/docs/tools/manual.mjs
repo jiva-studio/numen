@@ -23,7 +23,7 @@ import {
 import { isManifestPublic } from '../../../tools/shared/manifests.mjs'
 import { cell } from './cell.mjs'
 
-const EDITOR = new URL('../../desktop/editor/src/', import.meta.url)
+const EDITOR = new URL('../../desktop/notes/ui/src/', import.meta.url)
 // The window's shared layer, which is where the words stand.
 const UI = new URL('shared/ui/', EDITOR)
 // The slices that declare the commands the palette lists, in the order the palette draws them, and
@@ -38,7 +38,7 @@ const COMMAND_SLICES = [
 // The window the palette is drawn in, as a plugin manifest names it.
 const TARGET = 'desktop.notes'
 const GO = new URL('../../../libs/core/kernel/', import.meta.url)
-const CMD = new URL('../../desktop/cmd/numen/', import.meta.url)
+const CMD = new URL('../../desktop/notes/cmd/numen-notes/', import.meta.url)
 const PAGES = new URL('../src/content/docs/', import.meta.url)
 
 /** The shared commands of the application, which plugins handle. */
@@ -472,9 +472,9 @@ const flags = async () => {
       /flag\.(?:String|Bool|Float64|Int)Var\(\s*&[^,\s]+,\s*"([^"]+)",\s*([^,\s][^,]*),\s*"([^"]*)"\s*\)/g,
     ),
   ]
-  if (declared.length === 0) die('no flags are declared in cmd/numen/main.go')
+  if (declared.length === 0) die('no flags are declared in notes/cmd/numen-notes/main.go')
   if (found.length !== declared.length) {
-    die(`cmd/numen/main.go declares ${declared.length} flags and this reads ${found.length}`)
+    die(`notes/cmd/numen-notes/main.go declares ${declared.length} flags and this reads ${found.length}`)
   }
 
   const rows = found.map(([, name, , usage]) => {

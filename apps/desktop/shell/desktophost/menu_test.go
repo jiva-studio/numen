@@ -169,7 +169,7 @@ func TestApplicationMenu_OnMacOSHasOnlyTheSystemKeys(t *testing.T) {
 }
 
 func TestApplicationMenu_OnMacOSUsesGivenAppName(t *testing.T) {
-	const name = "numen-flashcards"
+	const name = "numen-cards"
 	application.New(application.Options{Name: name})
 	menu := NewApplicationMenu(name, "darwin")
 

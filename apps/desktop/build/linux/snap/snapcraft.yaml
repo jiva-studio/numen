@@ -60,10 +60,10 @@ layout:
     bind: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkitgtk-6.0
 
 apps:
-  numen:
-    command: bin/numen
+  numen-notes:
+    command: bin/numen-notes
     extensions: [gnome]
-    desktop: share/applications/numen.desktop
+    desktop: share/applications/numen-notes.desktop
     common-id: md.numen.Numen
     environment: &surroundings
       # Sound and video are played by plugins the browser opens by name.
@@ -77,9 +77,9 @@ apps:
       - opengl
       - password-manager-service
 
-  numen-flashcards:
-    command: bin/numen-flashcards
+  numen-cards:
+    command: bin/numen-cards
     extensions: [gnome]
-    desktop: share/applications/numen-flashcards.desktop
+    desktop: share/applications/numen-cards.desktop
     environment: *surroundings
     plugs: *reach

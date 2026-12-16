@@ -1,6 +1,6 @@
 # Frontend Coding Style & Component Guidelines
 
-The conventions for Vue 3 and TypeScript in numen: `libs/ui/components` and the windows under `apps/desktop/editor` and `apps/desktop/flashcards`. The architecture these serve is in [`architecture.md`](./architecture.md), _How an interface component is built_, _The component library is shadcn-vue_ and _How this application is tested_.
+The conventions for Vue 3 and TypeScript in numen: `libs/ui/components` and the windows under `apps/desktop/notes/ui` and `apps/desktop/cards/ui`. The architecture these serve is in [`architecture.md`](./architecture.md), _How an interface component is built_, _The component library is shadcn-vue_ and _How this application is tested_.
 
 TypeScript is strict, with `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`. A component's props are a contract with another module, and an unchecked one is not a contract.
 
@@ -194,8 +194,8 @@ Take the `libs/ui/components` suites **one at a time**. `npm test` there starts 
 Then the windows, which need the library built first:
 
 ```bash
-cd apps/desktop/editor         && npm run typecheck && npm test
-cd apps/desktop/flashcards && npm run typecheck && npm test
+cd apps/desktop/notes/ui && npm run typecheck && npm test
+cd apps/desktop/cards/ui && npm run typecheck && npm test
 ```
 
 ## Dialogs

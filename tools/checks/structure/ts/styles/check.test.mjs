@@ -90,7 +90,7 @@ describe("the rule on lengths", () => {
 
   it("rejects a planted component that writes a px length straight on a property", async () => {
     const planted = "<template><p /></template>\n<style scoped>\np { padding: 5px; }\n</style>\n";
-    assert.deepEqual(await lint("apps/desktop/editor/src/Planted.vue", planted), rejected);
+    assert.deepEqual(await lint("apps/desktop/notes/ui/src/Planted.vue", planted), rejected);
   });
 
   it("accepts a rem or em literal on a property, inside calc() and next to var()", async () => {
@@ -107,7 +107,7 @@ describe("the rule on lengths", () => {
 
   it("accepts a custom property in rem or em, whatever the length", async () => {
     assert.deepEqual(await lint("plugins/notes/frontend/a.css", "a { --pad: 0.5rem; --icon: 1.25em; padding: var(--pad); inline-size: calc(var(--icon) * 2); }"), []);
-    assert.deepEqual(await lint("apps/desktop/editor/src/Planted.vue", "<template><p /></template>\n<style scoped>\np { --max-width: 40rem; --w: 1000rem; --pad: 0.3rem; }\n</style>\n"), []);
+    assert.deepEqual(await lint("apps/desktop/notes/ui/src/Planted.vue", "<template><p /></template>\n<style scoped>\np { --max-width: 40rem; --w: 1000rem; --pad: 0.3rem; }\n</style>\n"), []);
   });
 
   it("rejects a custom property in another absolute unit", async () => {
@@ -149,7 +149,7 @@ describe("the rule on type", () => {
 
   it("rejects a number on a line height and on a letter spacing, with a unit or without one, and zero", async () => {
     assert.deepEqual(await lint("plugins/notes/frontend/a.css", "a { line-height: 1.4; }"), rejected);
-    assert.deepEqual(await lint("apps/desktop/editor/src/a.css", "a { letter-spacing: -0.01em; }"), rejected);
+    assert.deepEqual(await lint("apps/desktop/notes/ui/src/a.css", "a { letter-spacing: -0.01em; }"), rejected);
     assert.deepEqual(await lint("apps/landing/src/a.css", "a { letter-spacing: 0; }"), rejected);
     assert.deepEqual(await lint("apps/mobile/src/a.css", "a { line-height: calc(1.2 * var(--numen-line-height)); }"), rejected);
   });

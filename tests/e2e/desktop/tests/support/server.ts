@@ -101,7 +101,7 @@ export const startOwnServer = async (
   const certificate = path.join(root, 'certificate.pem')
   const port = await getFreePort()
   const child: ChildProcess = spawn(
-    path.join(repoRoot, 'apps/desktop/numen-debug'),
+    path.join(repoRoot, 'apps/desktop/numen-notes-debug'),
     [`-debug-http-addr=${host}:${port}`, '-debug-mock-ml', `-vault=${vault}`],
     {
       stdio: ['inherit', 'inherit', 'pipe'],

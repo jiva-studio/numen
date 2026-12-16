@@ -374,13 +374,13 @@ func TestFatalReportPage_DrawsTitleBar(t *testing.T) {
 }
 
 func TestFatalWindowOptions_DropsSystemFrame(t *testing.T) {
-	got := getFatalWindowOptions("numen-flashcards")
+	got := getFatalWindowOptions("numen-cards")
 
 	if got.Frameless == (runtime.GOOS == "darwin") {
 		t.Errorf("frameless = %v on %s", got.Frameless, runtime.GOOS)
 	}
-	if got.Title != "numen-flashcards" {
-		t.Errorf("title = %q, want %q", got.Title, "numen-flashcards")
+	if got.Title != "numen-cards" {
+		t.Errorf("title = %q, want %q", got.Title, "numen-cards")
 	}
 	if got.Width != 720 || got.Height != 520 {
 		t.Errorf("size = %dx%d, want 720x520", got.Width, got.Height)

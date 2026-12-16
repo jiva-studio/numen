@@ -68,7 +68,7 @@ go test ./...
 make checks CHANGED=1          # the checks whose files the change touches
 ```
 
-**Frontend modules (`apps/desktop/*`, `libs/ui/components`):**
+**Frontend modules (`apps/desktop/*/ui`, `libs/ui/components`):**
 ```bash
 npm run lint
 npm run typecheck

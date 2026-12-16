@@ -52,7 +52,7 @@ Test support is not mutated: files under `testing/`, `testsupport/` and `fixture
 ## Checking one file
 
 ```bash
-node tools/ci-mutation/mutate.mjs --file apps/desktop/flashcards/src/app/usePanels.ts
+node tools/ci-mutation/mutate.mjs --file apps/desktop/cards/ui/src/app/usePanels.ts
 ```
 
 mutates one source file with the target that contains it, uses no cache, and prints each mutant that its tests do not detect. It is the check after writing tests against the survivors an issue lists.

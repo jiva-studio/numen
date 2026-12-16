@@ -6,7 +6,7 @@ Each example shows the target shape and cites code in `apps/desktop` or `libs/ui
 
 Adding a query about the appearance of the window. The call, the mapping and the port live in the `api` segment of the entity that owns the result.
 
-`apps/desktop/editor/src/entities/settings/api/theme.ts`:
+`apps/desktop/notes/ui/src/entities/settings/api/theme.ts`:
 
 - `Themes` (line 36) is the port: three methods in the window's own words (`getAppearance`, `readTheme`, `watchThemes`).
 - `themes` (line 48) implements it. Each answer of the theme service is mapped field by field into `Appearance`, a type the slice declares in `lib/appearance.ts`; no wire type leaves the file.
@@ -35,7 +35,7 @@ The cited file imports the clients from `@/shared/clients`; the target path is `
 
 Adding a scenario with state that writes to the core: linking tabs across windows.
 
-`apps/desktop/editor/src/features/tab-linking/`:
+`apps/desktop/notes/ui/src/features/tab-linking/`:
 
 - `model/useTabLinks.ts:30` is `useTabLinks(deps)`. `TabLinksDeps` (line 18) holds the port `write` and the callback `onError`; the model imports no client. It returns eight properties (line 64), the most a composable may return.
 - `lib/eligibility.ts` and `lib/windowName.ts` are pure functions with their tests beside them.
@@ -58,7 +58,7 @@ export function useScenario(deps: ScenarioDeps): ScenarioState {
 
 ## A scenario against ports, with no Vue and no client
 
-`apps/desktop/editor/src/features/file-conflict/model/conflicts.ts`:
+`apps/desktop/notes/ui/src/features/file-conflict/model/conflicts.ts`:
 
 - `Notes` (line 11) and `ConflictRaiser` (line 20) are the ports the function needs, declared next to it.
 - `raiseConflicts(notes, raiser)` (line 25) watches the notes the window holds and raises one conflict for each note whose file changed on disk. It returns the function that stops watching.
@@ -68,7 +68,7 @@ A scenario like this is a feature because it is something a person resolves, and
 
 ## Wiring is `app`: hand a slice's state to a host contract
 
-`apps/desktop/editor/src/app/window/createPluginServices.ts` builds the services a plugin is given from slices of the window: it passes `createWindowVaults` of `apps/desktop/editor/src/features/plugin-host/model/window/createWindowVaults.ts` the vault list and the function that opens a vault, and gets the plugin host's `VaultsHost` back. `createWindowVaults(deps)` holds no rule of its own; it connects two lower things to a contract of `@numen/plugin-host`. The `app` file holds only the choice of what is connected to what.
+`apps/desktop/notes/ui/src/app/window/createPluginServices.ts` builds the services a plugin is given from slices of the window: it passes `createWindowVaults` of `apps/desktop/notes/ui/src/features/plugin-host/model/window/createWindowVaults.ts` the vault list and the function that opens a vault, and gets the plugin host's `VaultsHost` back. `createWindowVaults(deps)` holds no rule of its own; it connects two lower things to a contract of `@numen/plugin-host`. The `app` file holds only the choice of what is connected to what.
 
 `createWindowVaults.test.ts` beside it calls the function with a real reactive vault list and checks the state a plugin reads and the vault it opens; a spy is only on `openVault`, the edge.
 
@@ -80,4 +80,4 @@ The vault list comes from the `entities/vault` slice.
 
 ## What a plugin-facing window part looks like
 
-`apps/desktop/flashcards/src/app/` today holds `host.ts` (the plugin host for the target `desktop.cards`), `windowVaults.ts`, `windowCommands.ts` (a `CommandsHost` that lists no command) and `agent.ts`. Each implements one contract of `@numen/plugin-host` for this window, and none holds a card rule: study, scheduling and card drawing are in `plugins/views-flashcards-studio` and the core. In the target, files that hold a scenario or a thing (the appearance commands, the task stream, the vault list) leave `app/` for their slices, and what remains in `app/plugins/` is the contracts.
+`apps/desktop/cards/ui/src/app/` today holds `host.ts` (the plugin host for the target `desktop.cards`), `windowVaults.ts`, `windowCommands.ts` (a `CommandsHost` that lists no command) and `agent.ts`. Each implements one contract of `@numen/plugin-host` for this window, and none holds a card rule: study, scheduling and card drawing are in `plugins/views-flashcards-studio` and the core. In the target, files that hold a scenario or a thing (the appearance commands, the task stream, the vault list) leave `app/` for their slices, and what remains in `app/plugins/` is the contracts.

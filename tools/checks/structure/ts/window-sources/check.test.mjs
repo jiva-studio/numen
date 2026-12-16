@@ -14,7 +14,7 @@ import {
   verifySettingsPageHasNoShellSection,
 } from './check.mjs'
 
-const EDITOR = 'apps/desktop/editor/src'
+const EDITOR = 'apps/desktop/notes/ui/src'
 const at = (found) =>
   found.findings.map((one) => `${one.file.replace(`${EDITOR}/`, '')}:${one.line} ${one.symbol}`)
 

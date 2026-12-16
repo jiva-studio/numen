@@ -117,7 +117,7 @@
         "stories/**/*.{ts,js}"
       ]
     },
-    "apps/desktop/editor": {
+    "apps/desktop/notes/ui": {
       "entry": [
         "src/**/*.stories.ts",
         "src/**/*.test.ts",
@@ -130,7 +130,7 @@
         ".storybook/**/*.{ts,js}"
       ]
     },
-    "apps/desktop/flashcards": {
+    "apps/desktop/cards/ui": {
       "entry": [
         "src/**/*.test.ts",
         "src/main.ts!"

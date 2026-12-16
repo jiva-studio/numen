@@ -102,7 +102,7 @@ compile: lib_core_compile lib_platform_compile lib_atomicfile_compile lib_note_c
 build: interface lib_core_build app_desktop_build ## build all application artifacts
 
 .PHONY: interface
-interface: lib_workbench_build app_desktop_editor_build app_desktop_flashcards_build ## build UI pages into assets
+interface: lib_workbench_build app_desktop_notes_build app_desktop_cards_build ## build UI pages into assets
 
 .PHONY: generate
 generate: lib_protocol_generate ## generate code from schema
@@ -115,8 +115,8 @@ desktop: app_desktop_build ## build desktop application
 
 .PHONY: desktop_modular
 desktop_modular: interface plugins_build ## build desktop application in modular mode
-	cd $(DESKTOP) && CGO_ENABLED=1 go build $(TAGS_FLAG) -o $(CURDIR)/numen ./cmd/numen
-	$(call bundle,Numen,numen,Info.plist,numen.icns,desktop.notes)
+	cd $(DESKTOP) && CGO_ENABLED=1 go build $(TAGS_FLAG) -o $(CURDIR)/numen-notes ./notes/cmd/numen-notes
+	$(call bundle,Numen Notes,numen-notes,numen-notes-Info.plist,numen-notes.icns,desktop.notes)
 
 # Each runs the target of that name in every plugin's own Makefile.
 define run_in_plugins
@@ -189,8 +189,8 @@ plugins_package: plugins_build ## package every plugin into a zip archive under 
 		mkdir -p "$$dir/dist"; mv "$$stage/$$name"/dist/*.zip "$$dir/dist/"; \
 	done
 
-.PHONY: flashcards
-flashcards: app_desktop_flashcards_bin ## build flashcards standalone window
+.PHONY: cards
+cards: app_desktop_cards_bin ## build the cards window
 
 .PHONY: landing
 landing: app_landing_build ## build landing site
@@ -552,18 +552,18 @@ define bundle
 endef
 endif
 
-.PHONY: app_desktop_editor_build
-app_desktop_editor_build: lib_workbench_build
-	cd $(DESKTOP)/editor && npm run build
+.PHONY: app_desktop_notes_build
+app_desktop_notes_build: lib_workbench_build
+	cd $(DESKTOP)/notes/ui && npm run build
 
-.PHONY: app_desktop_flashcards_build
-app_desktop_flashcards_build: lib_workbench_build
-	cd $(DESKTOP)/flashcards && npm run build
+.PHONY: app_desktop_cards_build
+app_desktop_cards_build: lib_workbench_build
+	cd $(DESKTOP)/cards/ui && npm run build
 
 .PHONY: app_desktop_build
 app_desktop_build: interface plugins_build ## build desktop binary
-	cd $(DESKTOP) && CGO_ENABLED=1 go build $(TAGS_FLAG) -o $(CURDIR)/numen ./cmd/numen
-	$(call bundle,Numen,numen,Info.plist,numen.icns,desktop.notes)
+	cd $(DESKTOP) && CGO_ENABLED=1 go build $(TAGS_FLAG) -o $(CURDIR)/numen-notes ./notes/cmd/numen-notes
+	$(call bundle,Numen Notes,numen-notes,numen-notes-Info.plist,numen-notes.icns,desktop.notes)
 
 .PHONY: app_desktop_pgo
 app_desktop_pgo: ## refresh the desktop PGO profile from the benchmarks
@@ -573,33 +573,33 @@ app_desktop_pgo: ## refresh the desktop PGO profile from the benchmarks
 app_desktop_pgo_check: ## fail when the desktop PGO profile names a local path
 	$(DESKTOP)/build/pgo.sh --check
 
-.PHONY: app_desktop_flashcards_bin
-app_desktop_flashcards_bin: app_desktop_flashcards_build plugins_build ## build desktop flashcards binary
-	cd $(DESKTOP) && CGO_ENABLED=1 go build -o $(CURDIR)/numen-flashcards ./cmd/numen-flashcards
-	$(call bundle,Numen Flashcards,numen-flashcards,numen-flashcards-Info.plist,numen-flashcards.icns,desktop.cards)
+.PHONY: app_desktop_cards_bin
+app_desktop_cards_bin: app_desktop_cards_build plugins_build ## build the desktop cards binary
+	cd $(DESKTOP) && CGO_ENABLED=1 go build -o $(CURDIR)/numen-cards ./cards/cmd/numen-cards
+	$(call bundle,Numen Cards,numen-cards,numen-cards-Info.plist,numen-cards.icns,desktop.cards)
 
 .PHONY: app_desktop_compile
 app_desktop_compile: lib_workbench_build ## compile desktop Go code and typecheck frontends
 	cd $(DESKTOP) && go build ./...
-	cd $(DESKTOP)/editor && npm run typecheck
-	cd $(DESKTOP)/flashcards && npm run typecheck
+	cd $(DESKTOP)/notes/ui && npm run typecheck
+	cd $(DESKTOP)/cards/ui && npm run typecheck
 	cd $(TESTS)/e2e/desktop && npm run lint
 	$(MAKE) app_desktop_acceptance_lint
 
 .PHONY: app_desktop_test
 app_desktop_test: lib_workbench_build ## run desktop tests
 	cd $(DESKTOP) && go test ./... $(GO_TEST_FLAGS)
-	cd $(DESKTOP)/editor && npm test
-	cd $(DESKTOP)/flashcards && npm test
+	cd $(DESKTOP)/notes/ui && npm test
+	cd $(DESKTOP)/cards/ui && npm test
 
 .PHONY: app_desktop_stories
-app_desktop_stories: lib_workbench_build ## draw the stories of the editor, one engine at a time
-	cd $(DESKTOP)/editor && npm run test:stories
+app_desktop_stories: lib_workbench_build ## draw the stories of the notes window, one engine at a time
+	cd $(DESKTOP)/notes/ui && npm run test:stories
 
 .PHONY: app_desktop_e2e
-app_desktop_e2e: lib_workbench_build app_desktop_editor_build app_desktop_flashcards_build plugins_build_debug ## run desktop end-to-end tests
-	cd $(DESKTOP) && go build -tags numen_debug -o numen-debug ./cmd/numen
-	cd $(DESKTOP) && go build -tags numen_debug -o numen-flashcards-debug ./cmd/numen-flashcards
+app_desktop_e2e: lib_workbench_build app_desktop_notes_build app_desktop_cards_build plugins_build_debug ## run desktop end-to-end tests
+	cd $(DESKTOP) && go build -tags numen_debug -o numen-notes-debug ./notes/cmd/numen-notes
+	cd $(DESKTOP) && go build -tags numen_debug -o numen-cards-debug ./cards/cmd/numen-cards
 	cd $(TESTS)/e2e/desktop && npm test
 	cd $(TESTS)/e2e/desktop && npm run test:flashcards
 
@@ -626,16 +626,16 @@ fakeopenai: ## build the fake OpenAI server the acceptance and end-to-end tests 
 	cd plugins/connections-llm && go build -o bin/fakeopenai$(EXE) ./backend/cmd/fakeopenai
 
 .PHONY: app_desktop_acceptance
-app_desktop_acceptance: lib_workbench_build app_desktop_editor_build app_desktop_flashcards_build plugins_build_debug ## run the acceptance scenarios
-	cd $(DESKTOP) && go build -tags numen_debug -ldflags "-X 'github.com/jiva-studio/numen/apps/desktop/shell/version.version=1.0.0 (build 1000, commit acceptance)'" -o numen-debug ./cmd/numen
-	cd $(DESKTOP) && go build -tags numen_debug -o numen-flashcards-debug ./cmd/numen-flashcards
+app_desktop_acceptance: lib_workbench_build app_desktop_notes_build app_desktop_cards_build plugins_build_debug ## run the acceptance scenarios
+	cd $(DESKTOP) && go build -tags numen_debug -ldflags "-X 'github.com/jiva-studio/numen/apps/desktop/shell/version.version=1.0.0 (build 1000, commit acceptance)'" -o numen-notes-debug ./notes/cmd/numen-notes
+	cd $(DESKTOP) && go build -tags numen_debug -o numen-cards-debug ./cards/cmd/numen-cards
 	$(MAKE) fakeopenai
 	cd $(TESTS)/acceptance/desktop && npm run acceptance:test
 
 .PHONY: app_desktop_acceptance_live
-app_desktop_acceptance_live: lib_workbench_build app_desktop_editor_build app_desktop_flashcards_build plugins_build ## run @live scenarios against deployed services (set NUMEN_ACCEPTANCE_TESTS_OPENROUTER_KEY for the real model)
-	cd $(DESKTOP) && go build -tags numen_debug -ldflags "-X 'github.com/jiva-studio/numen/apps/desktop/shell/version.version=1.0.0 (build 1000, commit acceptance)'" -o numen-debug ./cmd/numen
-	cd $(DESKTOP) && go build -tags numen_debug -o numen-flashcards-debug ./cmd/numen-flashcards
+app_desktop_acceptance_live: lib_workbench_build app_desktop_notes_build app_desktop_cards_build plugins_build ## run @live scenarios against deployed services (set NUMEN_ACCEPTANCE_TESTS_OPENROUTER_KEY for the real model)
+	cd $(DESKTOP) && go build -tags numen_debug -ldflags "-X 'github.com/jiva-studio/numen/apps/desktop/shell/version.version=1.0.0 (build 1000, commit acceptance)'" -o numen-notes-debug ./notes/cmd/numen-notes
+	cd $(DESKTOP) && go build -tags numen_debug -o numen-cards-debug ./cards/cmd/numen-cards
 	cd $(TESTS)/acceptance/desktop && npm run acceptance:live
 
 .PHONY: app_desktop_acceptance_lint
@@ -646,10 +646,10 @@ app_desktop_acceptance_lint: ## lint the acceptance scenarios, steps and driver
 app_desktop_lint: ## lint desktop module
 	cd $(DESKTOP) && go vet ./...
 	cd $(DESKTOP) && golangci-lint run ./... && golangci-lint run -c $(CURDIR)/.golangci-structure.yml ./...
-	cd $(DESKTOP)/editor && npm run lint
-	cd $(DESKTOP)/editor && npm run typecheck
-	cd $(DESKTOP)/flashcards && npm run lint
-	cd $(DESKTOP)/flashcards && npm run typecheck
+	cd $(DESKTOP)/notes/ui && npm run lint
+	cd $(DESKTOP)/notes/ui && npm run typecheck
+	cd $(DESKTOP)/cards/ui && npm run lint
+	cd $(DESKTOP)/cards/ui && npm run typecheck
 
 .PHONY: app_desktop_vulncheck
 app_desktop_vulncheck: ## scan desktop dependencies for vulnerabilities

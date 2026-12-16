@@ -8,7 +8,7 @@ are for the times you want a single launch to do something else; none of them is
 and the next launch uses the normal settings.
 
 ```sh
-numen -vault Research
+numen-notes -vault Research
 ```
 
 <!-- BEGIN AUTOGEN -->

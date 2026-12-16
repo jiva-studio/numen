@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Numen Cards
+Comment=Run the cards a vault holds
+Exec=numen-cards
+Icon=md.numen.Numen.Cards
+Terminal=false
+Categories=Office;Education;
+Keywords=flashcards;spaced repetition;review;
+StartupWMClass=numen-cards

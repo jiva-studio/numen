@@ -132,10 +132,10 @@ test('every page names the studio as an Organization in JSON-LD', () => {
   }
 })
 
-test('the Numen and Numen Flashcards pages describe a free app for three systems in JSON-LD', () => {
+test('the Numen and Numen Cards pages describe a free app for three systems in JSON-LD', () => {
   for (const [path, name] of [
     ['/', 'Numen'],
-    ['/flashcards/', 'Numen Flashcards'],
+    ['/flashcards/', 'Numen Cards'],
   ]) {
     const application = getStructuredData(getPage(path).html).find((node) => node['@type'] === 'SoftwareApplication')
     assert.equal(application?.name, name)

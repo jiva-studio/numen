@@ -68,8 +68,8 @@ describe('the check on a tree', () => {
 
   it('rejects a file copied into two windows', () => {
     const run = plant({
-      'apps/desktop/editor/src/link.ts': BODY,
-      'apps/desktop/flashcards/src/link.ts': BODY,
+      'apps/desktop/notes/ui/src/link.ts': BODY,
+      'apps/desktop/cards/ui/src/link.ts': BODY,
     })
     assert.notEqual(run.status, 0)
     assert.match(run.stdout + run.stderr, /apps\/desktop\/flashcards\/src\/link\.ts:1/)
@@ -77,11 +77,11 @@ describe('the check on a tree', () => {
 
   it('passes the same file in two plugins and in two tests', () => {
     const run = plant({
-      'apps/desktop/editor/src/link.ts': BODY,
+      'apps/desktop/notes/ui/src/link.ts': BODY,
       'plugins/a/frontend/link.ts': BODY,
       'plugins/b/frontend/link.ts': BODY,
-      'apps/desktop/editor/src/link.test.ts': BODY,
-      'apps/desktop/flashcards/src/link.test.ts': BODY,
+      'apps/desktop/notes/ui/src/link.test.ts': BODY,
+      'apps/desktop/cards/ui/src/link.test.ts': BODY,
     })
     assert.equal(run.status, 0, run.stdout + run.stderr)
   })

@@ -18,7 +18,7 @@ Gemini, or any other) must follow them.
 Before adding or moving code, or writing a story, load the skill of the area. Each says which layer, slice or package the code goes to and how it is shaped; the rules it rests on are in `.agents/rules/`.
 
 - [`nm-place-core`](.agents/skills/nm-place-core/SKILL.md): `libs/core/kernel`, `libs/shared/note`, the Go side of `apps/desktop`. Layers of the hexagon, ports, use cases, adapters, container.
-- [`nm-place-window`](.agents/skills/nm-place-window/SKILL.md): `apps/desktop/editor`, `apps/desktop/flashcards` and the other windows under `apps/`. FSD layers, slices, segments.
+- [`nm-place-window`](.agents/skills/nm-place-window/SKILL.md): `apps/desktop/notes/ui`, `apps/desktop/cards/ui` and the other windows under `apps/`. FSD layers, slices, segments.
 - [`nm-place-plugin`](.agents/skills/nm-place-plugin/SKILL.md): `plugins/`, `libs/plugin/sdk-go`, `libs/plugin/sdk-ts`, `libs/plugin/host`. Manifest, backend packages, frontend slices, what is copied and what is in the SDK.
 - [`nm-place-library`](.agents/skills/nm-place-library/SKILL.md): `libs/ui`, `libs/core/client`, `libs/shared/protocol`, `libs/plugin/manager`, `libs/plugin/host`. Which library shared code belongs to, or whether it stays in a window or a plugin.
 - [`nm-write-stories`](.agents/skills/nm-write-stories/SKILL.md): `libs/ui/components` and `libs/ui/workbench`. What a Storybook story shows, how a `play` function and its fixtures are written, how a component takes its clock and viewport, and how it uses design tokens.
@@ -397,7 +397,7 @@ To keep code readable, pseudo-literary prose, Anglish idioms, irregular past par
   tree, commit first and `git checkout HEAD~1 -- <path>`, or copy the file
   aside.
 - **The windows import `@numen/ui` from its build.** Run `npm run build` in
-  `libs/ui/components`, then in `libs/ui/workbench` (which imports `@numen/ui` from its build too), before the suites in `apps/desktop/editor` and
+  `libs/ui/components`, then in `libs/ui/workbench` (which imports `@numen/ui` from its build too), before the suites in `apps/desktop/notes/ui` and
   `flashcards`, or they fail on `Cannot find module '@numen/ui'` (or `'@numen/workbench'`).
 - **`node_modules` symlinked from the primary checkout resolves
   `@numen/protocol` to whatever branch that checkout has checked out.** A

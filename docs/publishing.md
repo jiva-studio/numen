@@ -73,7 +73,7 @@ The three written with dashes between them are the stamp, `0.4.0-alpha.1-364-283
 | Where                              | What it contains                                                                       |
 | ---------------------------------- | -------------------------------------------------------------------------------------- |
 | The stamped file names             | The version, the build number and the commit                                           |
-| `numen --version`                  | `numen 0.4.0-alpha.1 (build 364, commit 283d1d5)`                                      |
+| `numen-notes --version`            | `numen-notes 0.4.0-alpha.1 (build 364, commit 283d1d5)`                                |
 | The corner of the welcome screen   | The version                                                                            |
 | macOS `CFBundleShortVersionString` | The version                                                                            |
 | macOS `CFBundleVersion`            | The build number, which macOS uses to order two builds of one version                  |
@@ -122,7 +122,7 @@ Each workflow checks every one of these before it does anything, so a missing on
 
 The flatpak, the snaps and the AppImages are made from what the Linux job built, each in a job of its own, and the Linux checkbox selects all of them. The Linux job also builds the two windows for arm64 on an arm64 runner; that build goes into the arm64 snap and the arm64 AppImage only. An AppImage is made by `wails3 generate appimage` from the first window, then opened, given the second window and the plugins next to the first, and packed again; its version is queried before the run continues. Both snaps go to the Snap Store as `numen-md`, a stable release to its stable channel and a nightly to edge. The flatpak is installed from its own bundle before the run continues, and its version is queried, which shows that the GNOME runtime contains the browser the window is linked against.
 
-The Windows job also stages a Microsoft Store package: both programs, the plugins, the logos in `apps/desktop/build/windows/msix/Assets` and an `AppxManifest.xml` with two full-trust applications, Numen and Numen Flashcards. The `store` job packs it on a Windows runner with MakePri and MakeAppx from the pinned `Microsoft.Windows.SDK.BuildTools` package and keeps `numen-windows.msix` as the workflow artifact `msstore-windows-amd64`. It is not a release file: the package is unsigned, and the Store signs what it hands out.
+The Windows job also stages a Microsoft Store package: both programs, the plugins, the logos in `apps/desktop/build/windows/msix/Assets` and an `AppxManifest.xml` with two full-trust applications, Numen Notes and Numen Cards. The `store` job packs it on a Windows runner with MakePri and MakeAppx from the pinned `Microsoft.Windows.SDK.BuildTools` package and keeps `numen-windows.msix` as the workflow artifact `msstore-windows-amd64`. It is not a release file: the package is unsigned, and the Store signs what it hands out.
 
 The changes made since the last stable release are computed before anything is uploaded, and are the body of the GitHub release; `latest.json` contains the address of the release page.
 

@@ -20,8 +20,8 @@
 
   <launchable type="desktop-id">md.numen.Numen.desktop</launchable>
   <provides>
-    <binary>numen</binary>
-    <binary>numen-flashcards</binary>
+    <binary>numen-notes</binary>
+    <binary>numen-cards</binary>
   </provides>
 
   <url type="homepage">https://numen.md</url>

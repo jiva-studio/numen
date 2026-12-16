@@ -201,7 +201,7 @@ describe('the filters of the changed areas', () => {
   })
 
   it('runs the window frontend and the manual for a change to the editor', () => {
-    const areas = getAreas('apps/desktop/editor/src/app/App.vue')
+    const areas = getAreas('apps/desktop/notes/ui/src/app/App.vue')
     for (const area of ['desktop_fe', 'docs', 'references']) assert.ok(areas.includes(area), area)
     for (const area of ['desktop', 'ui', 'plugins_all']) assert.ok(!areas.includes(area), area)
   })

@@ -14,7 +14,7 @@ import { modules, root } from '../shared/modules.mjs'
 export const BOOKS = {
   ui: 'libs/ui/components',
   shell: 'libs/ui/workbench',
-  editor: 'apps/desktop/editor',
+  editor: 'apps/desktop/notes/ui',
   plugins: 'libs/plugin/sdk-ts/stories',
 }
 

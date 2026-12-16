@@ -166,17 +166,17 @@ test('test data outside the package is found from the paths its tests import', (
 test('a folder a test helper reads outside the package is kept whole', () => {
   const tests = [
     {
-      path: 'apps/desktop/editor/src/testing/realCommands.ts',
+      path: 'apps/desktop/notes/ui/src/testing/realCommands.ts',
       source:
         "const PLUGINS = resolve(import.meta.dirname, '../../../../../plugins')\nconst here = new URL('../..', import.meta.url)",
     },
   ]
-  const folders = new Set(['apps', 'apps/desktop', 'apps/desktop/editor', 'plugins'])
-  assert.deepEqual(findTestdata('apps/desktop/editor', tests, folders), ['plugins'])
+  const folders = new Set(['apps', 'apps/desktop', 'apps/desktop/notes/ui', 'plugins'])
+  assert.deepEqual(findTestdata('apps/desktop/notes/ui', tests, folders), ['plugins'])
 })
 
 test('the editor keeps the plugins folder its test helpers read', () => {
-  const editor = getTargets().find((one) => one.at === 'apps/desktop/editor')
+  const editor = getTargets().find((one) => one.at === 'apps/desktop/notes/ui')
   assert.ok(editor.testdata.includes('plugins'))
 })
 
@@ -242,7 +242,7 @@ test('plugin frontend source is told apart from tests, stories, barrels and test
 })
 
 test('the generated Vitest config keeps the projects that do not run in a browser', () => {
-  const config = renderVitestConfig('apps/desktop/editor')
+  const config = renderVitestConfig('apps/desktop/notes/ui')
   assert.match(config, /from '\.\.\/\.\.\/apps\/desktop\/editor\/vitest\.config\.ts'/)
   assert.match(config, /!isBrowser\(one\)/)
 })
@@ -252,7 +252,7 @@ test('source under test is told apart from tests, stories and barrels', () => {
   assert.equal(isMutatedSource('libs/ui/components/src/lib/span.test.ts'), false)
   assert.equal(isMutatedSource('libs/ui/components/src/lib/span.stories.ts'), false)
   assert.equal(isMutatedSource('libs/ui/components/src/lib/index.ts'), false)
-  assert.equal(isMutatedSource('apps/desktop/editor/src/main.ts'), false)
+  assert.equal(isMutatedSource('apps/desktop/notes/ui/src/main.ts'), false)
   assert.equal(isMutatedSource('libs/ui/components/src/lib/Span.vue'), false)
   assert.equal(isMutatedGo('usecase/note/open.go'), true)
   assert.equal(isMutatedGo('usecase/note/open_test.go'), false)
@@ -260,7 +260,7 @@ test('source under test is told apart from tests, stories and barrels', () => {
   assert.equal(isMutatedGo('internal/testsupport/indexfile/index.go'), false)
   assert.equal(isMutatedGo('server/servertest/lifecycle.go'), false)
   assert.equal(isMutatedGo('plugintest/messages.go'), false)
-  assert.equal(isMutatedSource('apps/desktop/editor/src/testing/answers.ts'), false)
+  assert.equal(isMutatedSource('apps/desktop/notes/ui/src/testing/answers.ts'), false)
   assert.equal(isMutatedSource('libs/ui/components/src/features/plex/fixtures/build.ts'), false)
   assert.equal(isMutatedSource('libs/ui/components/src/shared/fixtures/clock.ts'), false)
   assert.equal(isMutatedGo('usecase/note/fixtures/case.go'), false)
@@ -556,11 +556,11 @@ test('the body carries how many survived, for the next run to compare', () => {
 test('a file is mutated with the deepest target of its kind that holds it', () => {
   const targets = [
     { name: 'apps-desktop', kind: 'go', at: 'apps/desktop' },
-    { name: 'apps-desktop-editor', kind: 'ts', at: 'apps/desktop/editor' },
+    { name: 'apps-desktop-editor', kind: 'ts', at: 'apps/desktop/notes/ui' },
     { name: 'apps-mobile-go', kind: 'go', at: 'apps/mobile' },
     { name: 'apps-mobile-ts', kind: 'ts', at: 'apps/mobile' },
   ]
-  assert.equal(findTarget(targets, 'apps/desktop/editor/src/a.ts').name, 'apps-desktop-editor')
+  assert.equal(findTarget(targets, 'apps/desktop/notes/ui/src/a.ts').name, 'apps-desktop-editor')
   assert.equal(findTarget(targets, 'apps/desktop/shell/a.go').name, 'apps-desktop')
   assert.equal(findTarget(targets, 'apps/mobile/bind/a.go').name, 'apps-mobile-go')
   assert.equal(findTarget(targets, 'apps/mobile/src/a.ts').name, 'apps-mobile-ts')

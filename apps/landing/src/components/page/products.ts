@@ -31,7 +31,7 @@ export const PRODUCTS: readonly Product[] = [
   },
   {
     id: 'flashcards',
-    name: 'Numen Flashcards',
+    name: 'Numen Cards',
     sub: 'Flashcards',
     href: '/flashcards/',
     icon: '/flashcards.svg',

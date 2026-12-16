@@ -132,10 +132,10 @@ test("script probes are the first source and the first test, never a config", ()
 
 test("a lib segment is probed once per package, at its first source file, and tests and stories are not sources", () => {
   const tracked = [
-    "apps/desktop/editor/eslint.config.js",
-    "apps/desktop/editor/src/entities/tab/lib/a.test.ts",
-    "apps/desktop/editor/src/entities/tab/lib/b.ts",
-    "apps/desktop/editor/src/entities/tab/lib/c.ts",
+    "apps/desktop/notes/ui/eslint.config.js",
+    "apps/desktop/notes/ui/src/entities/tab/lib/a.test.ts",
+    "apps/desktop/notes/ui/src/entities/tab/lib/b.ts",
+    "apps/desktop/notes/ui/src/entities/tab/lib/c.ts",
     "plugins/notes/eslint.config.js",
     "plugins/notes/frontend/editor/lib/x.stories.ts",
     "plugins/notes/frontend/editor/lib/y.ts",
@@ -143,7 +143,7 @@ test("a lib segment is probed once per package, at its first source file, and te
     "plugins/engines-ocr/frontend/ui/z.ts",
   ];
   assert.deepEqual(Array.from(listLibProbes(tracked)), [
-    ["apps/desktop/editor", "apps/desktop/editor/src/entities/tab/lib/b.ts"],
+    ["apps/desktop/notes/ui", "apps/desktop/notes/ui/src/entities/tab/lib/b.ts"],
     ["plugins/notes", "plugins/notes/frontend/editor/lib/y.ts"],
   ]);
 });

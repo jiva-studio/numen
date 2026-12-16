@@ -25,7 +25,7 @@ func TestRecordCrashes_CreatesCrashFileInLogsDir(t *testing.T) {
 	})
 
 	var out bytes.Buffer
-	RecordCrashes(filepath.Join(dir, "index.db"), "numen-flashcards", &out)
+	RecordCrashes(filepath.Join(dir, "index.db"), "numen-cards", &out)
 
 	if out.Len() != 0 {
 		t.Fatalf("unexpected output: %q", out.String())
@@ -43,10 +43,10 @@ func TestRecordCrashes_ReportsFailureWithAppName(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	RecordCrashes(filepath.Join(dir, "index.db"), "numen-flashcards", &out)
+	RecordCrashes(filepath.Join(dir, "index.db"), "numen-cards", &out)
 
-	if !strings.HasPrefix(out.String(), "numen-flashcards: ") {
-		t.Fatalf("output = %q, want prefix %q", out.String(), "numen-flashcards: ")
+	if !strings.HasPrefix(out.String(), "numen-cards: ") {
+		t.Fatalf("output = %q, want prefix %q", out.String(), "numen-cards: ")
 	}
 }
 
@@ -57,5 +57,5 @@ func TestRecordCrashes_IgnoresWriteFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	RecordCrashes(filepath.Join(dir, "index.db"), "numen-flashcards", failingWriter{})
+	RecordCrashes(filepath.Join(dir, "index.db"), "numen-cards", failingWriter{})
 }

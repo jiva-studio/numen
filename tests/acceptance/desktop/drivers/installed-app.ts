@@ -13,7 +13,7 @@ const PACKAGES: Readonly<Partial<Record<string, string>>> = {
   darwin: 'numen-macos.dmg',
   win32: 'numen-windows-setup.exe',
 }
-const WINDOWS_PROGRAM = 'C:\\Program Files\\Numen\\numen.exe'
+const WINDOWS_PROGRAM = 'C:\\Program Files\\Numen\\numen-notes.exe'
 const WINDOW_OWNER_SOURCE = fileURLToPath(new URL('../support/window-owner.swift', import.meta.url))
 const WINDOW_LIMIT_MS = 60_000
 const POLL_MS = 2_000
@@ -66,14 +66,14 @@ export class InstalledApp {
     fs.mkdirSync(mount)
     execFileSync('hdiutil', ['attach', '-nobrowse', '-readonly', '-mountpoint', mount, file])
     try {
-      execFileSync('ditto', [path.join(mount, 'Numen.app'), this.getMacApp()])
+      execFileSync('ditto', [path.join(mount, 'Numen Notes.app'), this.getMacApp()])
     } finally {
       execFileSync('hdiutil', ['detach', mount, '-quiet'])
     }
   }
 
   private getMacApp(): string {
-    return path.join(this.folder as string, 'Numen.app')
+    return path.join(this.folder as string, 'Numen Notes.app')
   }
 
   start(): void {
@@ -99,7 +99,7 @@ export class InstalledApp {
     try {
       if (process.platform === 'darwin') {
         this.owner ??= this.buildWindowOwner()
-        execFileSync(this.owner, ['Numen'], { stdio: 'ignore' })
+        execFileSync(this.owner, ['Numen Notes'], { stdio: 'ignore' })
         return true
       }
       const title = execFileSync(
@@ -107,7 +107,7 @@ export class InstalledApp {
         [
           '-NoProfile',
           '-Command',
-          '(Get-Process numen -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }).MainWindowTitle',
+          '(Get-Process numen-notes -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }).MainWindowTitle',
         ],
         { encoding: 'utf8' },
       )
@@ -125,8 +125,9 @@ export class InstalledApp {
 
   private kill(): void {
     if (process.platform === 'win32')
-      spawnSync('taskkill', ['/IM', 'numen.exe', '/F'], { stdio: 'ignore' })
-    else if (process.platform === 'darwin') spawnSync('pkill', ['-x', 'numen'], { stdio: 'ignore' })
+      spawnSync('taskkill', ['/IM', 'numen-notes.exe', '/F'], { stdio: 'ignore' })
+    else if (process.platform === 'darwin')
+      spawnSync('pkill', ['-x', 'numen-notes'], { stdio: 'ignore' })
   }
 
   stop(): void {

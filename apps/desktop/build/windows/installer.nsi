@@ -9,22 +9,22 @@
 !ifndef NUMERIC_VERSION
   !define NUMERIC_VERSION "0.0.0.0"
 !endif
-!ifndef BINARY
-  !error "BINARY is the numen.exe to install"
+!ifndef NOTES
+  !error "NOTES is the numen-notes.exe to install"
 !endif
 ; The drawing is installed beside the program, and the Start Menu shortcut and
 ; the entry in the list of installed programs point at it there.
-!ifndef NUMEN_ICON
-  !error "NUMEN_ICON is the numen.ico to install"
+!ifndef NOTES_ICON
+  !error "NOTES_ICON is the numen-notes.ico to install"
 !endif
 ; The two windows ship together, one version, one installer.
-!ifndef FLASHCARDS
-  !error "FLASHCARDS is the numen-flashcards.exe to install"
+!ifndef CARDS
+  !error "CARDS is the numen-cards.exe to install"
 !endif
-; The flashcards window has an icon of its own. The drawing is installed
+; The cards window has an icon of its own. The drawing is installed
 ; beside the program, and the Start Menu shortcut points at it there.
-!ifndef FLASHCARDS_ICON
-  !error "FLASHCARDS_ICON is the numen-flashcards.ico to install"
+!ifndef CARDS_ICON
+  !error "CARDS_ICON is the numen-cards.ico to install"
 !endif
 !ifndef WEBVIEW2
   !error "WEBVIEW2 is the Microsoft bootstrapper to carry"
@@ -34,8 +34,8 @@
 !endif
 
 ; The installer and the uninstaller use the program icon.
-!define MUI_ICON "${NUMEN_ICON}"
-!define MUI_UNICON "${NUMEN_ICON}"
+!define MUI_ICON "${NOTES_ICON}"
+!define MUI_UNICON "${NOTES_ICON}"
 
 !include "MUI2.nsh"
 !include "x64.nsh"
@@ -90,11 +90,20 @@ Section "Numen"
   ; person on it and not to whoever answered the elevation prompt.
   SetShellVarContext all
 
+  ; A build from before the windows were named Numen Notes and Numen Cards
+  ; installed them under other names, and its shortcuts would keep starting it.
+  Delete "$INSTDIR\numen.exe"
+  Delete "$INSTDIR\numen-flashcards.exe"
+  Delete "$INSTDIR\numen.ico"
+  Delete "$INSTDIR\numen-flashcards.ico"
+  Delete "$SMPROGRAMS\Numen.lnk"
+  Delete "$SMPROGRAMS\Numen Flashcards.lnk"
+
   SetOutPath "$INSTDIR"
-  File "/oname=numen.exe" "${BINARY}"
-  File "/oname=numen-flashcards.exe" "${FLASHCARDS}"
-  File "/oname=numen.ico" "${NUMEN_ICON}"
-  File "/oname=numen-flashcards.ico" "${FLASHCARDS_ICON}"
+  File "/oname=numen-notes.exe" "${NOTES}"
+  File "/oname=numen-cards.exe" "${CARDS}"
+  File "/oname=numen-notes.ico" "${NOTES_ICON}"
+  File "/oname=numen-cards.ico" "${CARDS_ICON}"
 
 !ifdef PLUGINS_DIR
   SetOutPath "$INSTDIR\plugins"
@@ -104,15 +113,15 @@ Section "Numen"
   WriteRegStr HKLM "Software\Numen" "InstallDir" "$INSTDIR"
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
-  CreateShortcut "$SMPROGRAMS\Numen.lnk" "$INSTDIR\numen.exe" \
-    "" "$INSTDIR\numen.ico"
-  CreateShortcut "$SMPROGRAMS\Numen Flashcards.lnk" "$INSTDIR\numen-flashcards.exe" \
-    "" "$INSTDIR\numen-flashcards.ico"
+  CreateShortcut "$SMPROGRAMS\Numen Notes.lnk" "$INSTDIR\numen-notes.exe" \
+    "" "$INSTDIR\numen-notes.ico"
+  CreateShortcut "$SMPROGRAMS\Numen Cards.lnk" "$INSTDIR\numen-cards.exe" \
+    "" "$INSTDIR\numen-cards.ico"
 
   !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Numen"
   WriteRegStr HKLM "${UNINSTALL_KEY}" "DisplayName" "Numen"
   WriteRegStr HKLM "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKLM "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\numen.ico"
+  WriteRegStr HKLM "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\numen-notes.ico"
   WriteRegStr HKLM "${UNINSTALL_KEY}" "Publisher" "Jiva Studio"
   WriteRegStr HKLM "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   WriteRegStr HKLM "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
@@ -126,15 +135,15 @@ Section "Uninstall"
   ; it, so it is told again where the shortcuts were written.
   SetShellVarContext all
 
-  Delete "$INSTDIR\numen.exe"
-  Delete "$INSTDIR\numen-flashcards.exe"
-  Delete "$INSTDIR\numen.ico"
-  Delete "$INSTDIR\numen-flashcards.ico"
+  Delete "$INSTDIR\numen-notes.exe"
+  Delete "$INSTDIR\numen-cards.exe"
+  Delete "$INSTDIR\numen-notes.ico"
+  Delete "$INSTDIR\numen-cards.ico"
   RMDir /r "$INSTDIR\plugins"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
-  Delete "$SMPROGRAMS\Numen.lnk"
-  Delete "$SMPROGRAMS\Numen Flashcards.lnk"
+  Delete "$SMPROGRAMS\Numen Notes.lnk"
+  Delete "$SMPROGRAMS\Numen Cards.lnk"
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Numen"
   DeleteRegKey HKLM "Software\Numen"
 SectionEnd
