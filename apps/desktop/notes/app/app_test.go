@@ -76,8 +76,8 @@ func TestRun_ShowVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(string(out), "numen ") {
-		t.Errorf("stdout = %q, want prefix %q", string(out), "numen ")
+	if !strings.HasPrefix(string(out), "numen-notes ") {
+		t.Errorf("stdout = %q, want prefix %q", string(out), "numen-notes ")
 	}
 }
 
