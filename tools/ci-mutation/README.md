@@ -21,7 +21,7 @@ Neither tool writes to the checked-out source.
 
 ## The cache
 
-Each target has one cache in the Actions cache, `mutation-<target>-run-<run id>`: the gomutants cache of a Go module, or the Stryker incremental report of a package. Every shard starts from it and measures again only the mutants whose code or covering tests changed, and uploads the cache it ends with, renamed `<shard>.gomutants.json` or `<shard>.stryker.json`, as the artifact `cache-<shard>`.
+Each target has one cache, the artifact `merged-cache-<target>` of the last run on `main` that saved it, kept 30 days: the gomutants cache of a Go module, or the Stryker incremental report of a package. It is no Actions cache, which evicts the entries read longest ago once the repository passes 10 GB, and a cache read once a night is always among them. Every shard starts from it and measures again only the mutants whose code or covering tests changed, and uploads the cache it ends with, renamed `<shard>.gomutants.json` or `<shard>.stryker.json`, as the artifact `cache-<shard>`.
 
 After the shards, `cache.mjs` merges the target's cache. Each package or file is taken from the shard that holds it under the current shard count, and kept from the previous cache when that shard uploaded nothing. A shard that runs out of time uploads what it measured, and continues from there the next night. A change in shard count moves files between shards and keeps their results.
 
