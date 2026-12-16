@@ -241,7 +241,7 @@ export const WORDS = {
   startSyncingHint: 'Click to start syncing',
   syncVaultTitle: (name: string): string => `Sync “${name}”`,
   useCloudCopy: 'Use the cloud copy',
-  useCloudCopyOf: (size: string): string => `Use the cloud copy (${size})`,
+  useCloudVault: (name: string, size: string): string => `Use “${name}” from the cloud (${size})`,
   sendAsNew: 'Send as a new vault',
   syncStarted: 'This vault is synced now.',
   syncedAlready: 'This vault is synced already.',
