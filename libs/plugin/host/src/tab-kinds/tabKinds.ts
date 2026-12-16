@@ -82,8 +82,13 @@ export interface TabKindAddress<TabState> {
    */
   getIdentity?(targetPath: string): string
   /**
-   * The tab moves to a path a tab linked to it moved to. A kind that declares
-   * it can be linked.
+   * Whether a tab of this kind can show the path. A kind that declares it can
+   * be linked, and its tabs follow the paths it accepts.
+   */
+  canShow?(path: string): boolean
+  /**
+   * The tab moves to a path it accepts. A kind that declares none has its tab
+   * opened again on the path, under the same id.
    */
   navigate?(state: TabState, path: string, title: string): void | Promise<void>
   /** The target of a command issued against one of its tabs. */

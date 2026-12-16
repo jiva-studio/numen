@@ -105,7 +105,11 @@ export function registerReaderEntry(
   try {
     cleanups.push(
       deps.kinds.registerKind(
-        createReaderTabKind(pluginId, registration, { styles: deps.styles, getContext }),
+        createReaderTabKind(pluginId, registration, {
+          styles: deps.styles,
+          getContext,
+          extensions: deps.kinds.getReaderExtensions(pluginId, registration.id),
+        }),
       ),
     )
     registerReaderExtensions(deps, item, cleanups)
@@ -168,8 +172,7 @@ export function registerTabKindEntry(
         ?.then((tabId) => {
           if (line === undefined) return
           const state = getTabState(tabId) as
-            | { revealLine?: (line: number) => Promise<void> }
-            | undefined
+            { revealLine?: (line: number) => Promise<void> } | undefined
           return state?.revealLine?.(line)
         })
         .catch((error: unknown) => reportError(deps, pluginId, error))

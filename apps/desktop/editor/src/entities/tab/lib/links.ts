@@ -13,7 +13,7 @@ export interface TabLinkGroup {
   readonly title: string
 }
 
-/** Open tab of any window whose kind supports navigate. */
+/** Open tab of any window whose kind accepts paths to show. */
 export interface LinkableTab {
   readonly id: TabId
   readonly kind: string

@@ -21,7 +21,7 @@ const NO_HOST = createTestHostDeps({
 const createReaderTabKind = (
   pluginId: string,
   registration: Parameters<typeof createReaderKindOver>[1],
-) => createReaderKindOver(pluginId, registration, { styles })
+) => createReaderKindOver(pluginId, registration, { styles, extensions: [] })
 
 const createCustomTabKind = (
   pluginId: string,
