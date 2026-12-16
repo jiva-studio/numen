@@ -5,7 +5,7 @@ use (
 	./apps/desktop
 	./apps/desktop/build/pgonorm
 	./apps/desktop/build/tools
-	./apps/mobile
+	./apps/mobile/notes
 	./libs/shared/atomicfile
 	./libs/shared/licensing
 	./libs/shared/identity

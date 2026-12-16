@@ -139,7 +139,7 @@
         "src/**/*.{ts,vue}!"
       ]
     },
-    "apps/mobile": {
+    "apps/mobile/notes/ui": {
       "entry": [
         "src/main.ts!",
         "src/**/*.test.ts",

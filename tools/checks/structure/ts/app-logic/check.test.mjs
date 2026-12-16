@@ -18,7 +18,7 @@ const symbols = (found) =>
 
 describe('the app layer holds no logic', () => {
   it('reads the app layer of every window, the mobile one included', () => {
-    assert.ok(listWindows(REPO_ROOT).includes('apps/mobile/src'), listWindows(REPO_ROOT).join(', '))
+    assert.ok(listWindows(REPO_ROOT).includes('apps/mobile/notes/ui/src'), listWindows(REPO_ROOT).join(', '))
   })
 
   it('fails a template literal and a concatenation that build text, once per text', () => {

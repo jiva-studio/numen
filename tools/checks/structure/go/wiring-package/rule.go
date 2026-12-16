@@ -59,7 +59,7 @@ func isCompositionRoot(path string) bool {
 func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	var pkgs []*packages.Package
-	for _, rel := range []string{"libs/core/kernel", "apps/desktop", "apps/cli", "apps/mobile"} {
+	for _, rel := range []string{"libs/core/kernel", "apps/desktop", "apps/cli", "apps/mobile/notes"} {
 		pkgs = append(pkgs, load.GetModulePackages(t, workspace, rel)...)
 	}
 	found, exempted := getWiringPackages(pkgs, load.CoreImportPath, isCompositionRoot)

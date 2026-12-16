@@ -136,9 +136,9 @@ jobs:
         if: ${{ !cancelled() && inputs.mobile_fe }}
         run: |
           set -euo pipefail
-          npm run typecheck --prefix apps/mobile
-          npm run lint --prefix apps/mobile
-          npm test --prefix apps/mobile
+          npm run typecheck --prefix apps/mobile/notes/ui
+          npm run lint --prefix apps/mobile/notes/ui
+          npm test --prefix apps/mobile/notes/ui
 
   # A story runs in a real browser, and several are the only test of what a browser decides: what
   # an overflow clips, where a scroll lands, whether a key reaches an SVG group. The window is WebKit

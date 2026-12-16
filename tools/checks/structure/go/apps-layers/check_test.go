@@ -49,7 +49,7 @@ func getRequiredFiles() []string {
 		"cli/cmd/numen/main.go",
 		"desktop/notes/cmd/numen-notes/main.go",
 		"desktop/notes/app/app.go",
-		"mobile/bind/mobile.go",
+		"mobile/notes/core/mobile.go",
 	}
 }
 
@@ -149,14 +149,14 @@ func TestCoreReachRule_RejectsCoreInternalsAndOtherApplications(t *testing.T) {
 			"\t_ \"" + core + "usecase/note\"\n" +
 			"\t_ \"" + core + "container\"\n" +
 			"\t_ \"" + core + "usecase/notecontract\"\n" +
-			"\t_ \"" + apps + "mobile/bind\"\n" +
+			"\t_ \"" + apps + "mobile/notes/core\"\n" +
 			"\t_ \"" + apps + "desktop/shell/shutdown\"\n)\n",
 		"desktop/notes/app/app_test.go": "package app\n\nimport _ \"" + core + "usecase/search\"\n",
 	})
 	wrong, read := findCoreReaches(t, readSources(t, root))
 	want := []string{
 		"desktop/notes/app reaches usecase/note: an application is served by the core and does none of its work",
-		"desktop/notes/app reaches mobile/bind: what two applications share is a library",
+		"desktop/notes/app reaches mobile/notes/core: what two applications share is a library",
 	}
 	if !slices.Equal(wrong, want) {
 		t.Errorf("the rule rejects %v, want %v", wrong, want)

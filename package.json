@@ -15,6 +15,7 @@
     "libs/ui/workbench",
     "apps/*",
     "apps/desktop/*/ui",
+    "apps/mobile/*/ui",
     "tools/*",
     "tests/e2e/desktop",
     "tests/acceptance/desktop"
@@ -29,7 +30,7 @@
     "@vitest/coverage-v8": "^5.0.3",
     "eslint-config-prettier": "^10.1.9",
     "jscpd": "^5.4.3",
-    "knip": "^6.49.0",
+    "knip": "^6.56.2",
     "lightningcss": "^1.33.0",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",

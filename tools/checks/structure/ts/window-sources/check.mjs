@@ -4,7 +4,7 @@ import { isNotShipped } from '../frontend-graph/check.mjs'
 import { REPO_ROOT, failOnFindings, listShippedFiles, requireMatches } from '../../../lib/graph.mjs'
 
 const EDITOR_SRC = 'apps/desktop/notes/ui/src'
-const MOBILE = 'apps/mobile'
+const MOBILE = 'apps/mobile/notes/ui'
 const SOURCE = /\.(ts|vue)$/
 
 /** The line of a character offset in a text, counted from 1. */

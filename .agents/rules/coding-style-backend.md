@@ -1,6 +1,6 @@
 # Backend (Go) Coding Style & Guidelines
 
-The standards for Go code in numen: `libs/core/kernel`, `libs/shared/protocol`, `apps/desktop`, `apps/mobile`. The architecture these serve is in [`architecture.md`](./architecture.md).
+The standards for Go code in numen: `libs/core/kernel`, `libs/shared/protocol`, `apps/desktop`, `apps/mobile/notes`. The architecture these serve is in [`architecture.md`](./architecture.md).
 
 ---
 

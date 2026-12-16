@@ -190,8 +190,8 @@ func main() { _ = notes.Tooled() }
 
 func spare() {}
 `,
-		"apps/mobile/Makefile": "core:\n\t$(GOMOBILE) bind \\\n\t\t-o numen.aar ./bind\n",
-		"apps/mobile/bind/bind.go": `package bind
+		"apps/mobile/notes/Makefile": "core:\n\t$(GOMOBILE) bind \\\n\t\t-o numen.aar ./core\n",
+		"apps/mobile/notes/core/core.go": `package core
 
 import "fixture/libs/notes"
 
@@ -232,7 +232,7 @@ func TestDeadcodeRule_FindsThePlantedFunctions(t *testing.T) {
 	}
 	slices.Sort(got)
 	want := []string{
-		"fixture/apps/mobile/bind.stop",
+		"fixture/apps/mobile/notes/core.stop",
 		"fixture/libs/notes.(Note).Unused",
 		"fixture/libs/notes.OnlyTested",
 		"fixture/libs/notes.Total",
