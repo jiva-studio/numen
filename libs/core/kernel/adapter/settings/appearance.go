@@ -67,14 +67,16 @@ func (a *Appearance) setInterfaceScale(scale float64) {
 	(*a)[nameInterfaceScale] = scale
 }
 
-func (a Appearance) getNumber(name string) float64 {
-	number, _ := a[name].(float64)
-	return number
+func (a *Appearance) getNumber(name string) float64 {
+	if number, isNumber := (*a)[name].(float64); isNumber {
+		return number
+	}
+	return 0
 }
 
 // Check returns the first of the two scales that is outside the bounds the declaration gives it,
 // and nothing where both are within.
-func (a Appearance) Check() error {
+func (a *Appearance) Check() error {
 	return settings.CheckAppearanceScales(
 		settings.AppOwner+"."+keyInterfaceScale, GetInterfaceScaleBounds(), a.getNumber(nameInterfaceScale),
 		settings.AppOwner+"."+keyTextScale, GetTextScaleBounds(), a.getNumber(nameTextScale),
