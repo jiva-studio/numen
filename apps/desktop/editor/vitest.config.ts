@@ -61,9 +61,11 @@ export default defineConfig({
         plugins: [vue()],
         resolve: { alias },
         test: {
-          // A test that measures a scroll bar, in a browser that draws them.
+          // A test that measures a scroll bar, in a browser that draws them, after the other
+          // projects, so two browsers do not draw at once.
           name: 'scrollbars',
           include: ['src/**/*.scrollbars.browser.test.ts'],
+          sequence: { groupOrder: 1 },
           testTimeout: 30_000,
           browser: getPointerBrowser({ hasScrollBars: true }),
         },
