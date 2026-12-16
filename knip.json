@@ -152,7 +152,8 @@
         "go"
       ],
       "ignoreDependencies": [
-        "vue-router"
+        "vue-router",
+        "@capacitor/android"
       ]
     },
     "apps/docs": {
