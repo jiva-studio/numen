@@ -1,5 +1,4 @@
-// Package plugincli provides developer tooling for scaffolding, validating,
-// and packaging Numen plugins.
+// Package plugincli provides developer tooling for validating and packaging Numen plugins.
 package plugincli
 
 import (

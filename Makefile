@@ -509,11 +509,6 @@ lib_shared_go_test: ## run the tests of libs/shared (NUMEN_TEST_MODELS adds the 
 lib_shared_go_lint: ## run linters for libs/shared
 	for m in $(SHARED_GO_MODULES); do (cd $$m && go vet ./... && golangci-lint run ./... && golangci-lint run -c $(CURDIR)/.golangci-structure.yml ./...) || exit 1; done
 
-# ------------------------------ Plugins Tooling -------------------------------
-.PHONY: create_plugin
-create_plugin: ## scaffold a new plugin (usage: make create_plugin name=<id> [template=<reader|compute|agent>] [type=<native|frontend>])
-	cd $(CLI) && go run ./cmd/numen plugin create $(name) --template=$(template) --type=$(type)
-
 # -------------------------------- App: Desktop --------------------------------
 BUILD_TAGS ?=
 TAGS_FLAG :=

@@ -1,6 +1,6 @@
 # Numen Plugins Developer Guide
 
-Numen features a modular plugin architecture that decouples specialized capabilities (compute engines, document readers, AI providers) into standalone modules. This guide details how to create, test, validate, and package plugins using the developer SDK and CLI scaffolding tooling.
+Numen features a modular plugin architecture that decouples specialized capabilities (compute engines, document readers, AI providers) into standalone modules. This guide details how to create, test, validate, and package plugins using the developer SDK and the `numen plugin` command line tooling.
 
 ---
 
@@ -357,27 +357,9 @@ describe('sample plugin', () => {
 
 ## 5. Plugin Developer CLI Tooling
 
-Numen provides CLI commands available via `numen plugin` and `make`:
+The command `numen` (`apps/cli`) checks and packages a plugin with `numen plugin validate` and `numen plugin package`. It does not generate a plugin: a new plugin is a folder under `plugins/` written by hand (see the workflow below).
 
-### 1. Scaffolding (`create`)
-
-Generate a new plugin boilerplate:
-
-```bash
-# Using Makefile:
-make create_plugin name=sample template=reader
-
-# Or using CLI:
-numen plugin create my-plugin --type=native --template=reader
-numen plugin create ui-plugin --type=frontend
-```
-
-Supported templates:
-
-- `reader`: Complete document viewer with Connect-RPC backend and Vue 3 frontend.
-- `compute`: Headless backend computation service (Go Connect-RPC).
-
-### 2. Validation (`validate`)
+### 1. Validation (`validate`)
 
 Verify `manifest.json` with the same validator the host runs at discovery (identity, protocol, permissions, settings), and ensure backend/frontend entrypoints resolve:
 
@@ -399,7 +381,7 @@ validation errors:
   - plugin version is not valid semver (e.g. 1.0.0): "1.0"
 ```
 
-### 3. Packaging (`package`)
+### 2. Packaging (`package`)
 
 Bundle the plugin into a distributable archive ready for installation:
 
@@ -418,9 +400,10 @@ packaged plugin: plugins/sample/dist/md.numen.sample-0.1.0.zip
 
 ## 6. Developing & Testing Workflow
 
-1. **Scaffold plugin**:
+1. **Create the plugin folder**: make `plugins/<name>/` with the layout of section 2 and the manifest of section 3, and copy into it the tooling files of `plugins/.example/` (`Makefile`, `.golangci.yml`, `.golangci-structure.yml`, `eslint.config.js`, `numen-rules/`, `tsconfig.json`). Where each piece of code goes is in `.agents/skills/nm-place-plugin/SKILL.md`.
    ```bash
-   make create_plugin name=epub-reader template=reader
+   mkdir plugins/epub-reader
+   cp -R plugins/.example/. plugins/epub-reader/
    ```
 2. **Build, lint, test**: every plugin's `Makefile` has the same four targets, `build`, `lint` (Go vet and golangci-lint, ESLint and the frontend's typecheck), `test` and `clean`, over the backend and the frontend it has. The root targets `plugins_build`, `plugins_lint`, `plugins_test` and `plugins_clean` run them in every directory under `plugins/` that holds a `manifest.json`.
    ```bash
