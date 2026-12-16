@@ -257,6 +257,21 @@ export const getShardOwners = (target, count = target.shards) => {
   return assignShards(weightsByTarget.get(target.name) ?? [], count)
 }
 
+/**
+ * Go package patterns relative to a module, from a list split by spaces or
+ * commas: `.`, `./...`, `./domain/vector` or `./domain/vector/...`.
+ */
+export const parsePackages = (text = '') => {
+  const patterns = text.split(/[\s,]+/).filter(Boolean)
+  const invalid = patterns.find((one) => !/^\.(\/[\w-][\w.-]*)*(\/\.\.\.)?$/.test(one))
+  if (invalid) {
+    throw new Error(
+      `${invalid} is not a package pattern relative to the module, such as ./domain/vector/...`,
+    )
+  }
+  return patterns
+}
+
 export const getTarget = (name) => {
   const targets = getTargets()
   const target = targets.find((one) => one.name === name)

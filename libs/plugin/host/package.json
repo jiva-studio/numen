@@ -1,5 +1,5 @@
 {
-  "name": "@numen/plugin-loader",
+  "name": "@numen/plugin-host",
   "version": "0.0.0",
   "private": true,
   "type": "module",

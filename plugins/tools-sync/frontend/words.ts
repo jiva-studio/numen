@@ -181,6 +181,10 @@ export const WORDS = {
   noVaultsTitle: 'No vault is synced yet',
   noVaultsText:
     'Right-click the top folder of a vault in the file tree and choose Sync this vault.',
+  noLocalVaultTitle: 'No vault on this device yet',
+  noLocalVaultText:
+    'Numen Sync needs a vault on this device first. Create one, then sync it or get a vault from your cloud into it.',
+  createVault: 'Create vault',
   getFromCloud: 'Get a vault from the cloud',
   getFromCloudText: 'Pick a vault from your cloud and an empty vault on this device to hold it.',
   cloudVault: 'Vault in the cloud',
@@ -241,7 +245,7 @@ export const WORDS = {
   startSyncingHint: 'Click to start syncing',
   syncVaultTitle: (name: string): string => `Sync “${name}”`,
   useCloudCopy: 'Use the cloud copy',
-  useCloudCopyOf: (size: string): string => `Use the cloud copy (${size})`,
+  useCloudVault: (name: string, size: string): string => `Use “${name}” from the cloud (${size})`,
   sendAsNew: 'Send as a new vault',
   syncStarted: 'This vault is synced now.',
   syncedAlready: 'This vault is synced already.',

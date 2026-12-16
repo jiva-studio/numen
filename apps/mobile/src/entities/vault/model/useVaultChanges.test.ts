@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
-import type { VaultChangeEvent } from '@numen/plugin-loader'
+import type { VaultChangeEvent } from '@numen/plugin-host'
 import { useVaultChanges } from './useVaultChanges'
 import { createVaultStream } from '@/shared/testing/vaultStream'
 

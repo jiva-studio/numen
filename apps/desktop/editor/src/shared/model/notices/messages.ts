@@ -7,7 +7,7 @@
  */
 import { shallowRef, type Ref } from 'vue'
 import type { MessageRecorder } from '@/shared/api/messageRecorder'
-import type { Severity } from '@numen/plugin-loader'
+import type { Severity } from '@numen/plugin-host'
 
 /** The command a message is about; it is named in the application log and never shown. */
 interface MessageContext {

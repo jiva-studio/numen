@@ -1,9 +1,8 @@
 import type { SelectOptionOptions } from '@numen/plugin-sdk'
-import type { VaultsClient } from '../api/vaults'
+import type { RemoteVault, VaultsClient } from '../api/vaults'
 import { formatCloudSize } from '../lib/cloudSize'
 import { WORDS as words } from '../../words'
 
-export const USE_CLOUD_COPY = 'use'
 export const SEND_AS_NEW = 'send'
 
 type SyncOutcome =
@@ -11,30 +10,28 @@ type SyncOutcome =
   | { readonly kind: 'already' }
   | {
       readonly kind: 'choose'
-      readonly remoteId: string
       readonly name: string
-      readonly sizeBytes: number
+      readonly cloud: readonly RemoteVault[]
     }
 
 type SyncClient = Pick<VaultsClient, 'listVaults' | 'listRemoteVaults' | 'connectVault'>
 
 /**
- * Starts the sync of a vault. A vault that is synced already needs nothing. A vault with the name of a vault
- * of the identity that no device holds yet waits for the person to choose between the two copies.
+ * Starts the sync of a vault. A vault that is synced already needs nothing. While the identity holds vaults that
+ * no device syncs yet, the person picks one of them or sends the vault as a new one; a vault of the same name
+ * comes first.
  */
 export async function startSync(client: SyncClient, vaultId: string): Promise<SyncOutcome> {
   const vault = (await client.listVaults()).vaults.find((one) => one.id === vaultId)
   if (vault?.state === 'connected') return { kind: 'already' }
-  const sameName = (await client.listRemoteVaults()).vaults.find(
-    (one) => !one.isConnected && one.name === vault?.name,
-  )
-  if (sameName !== undefined) {
-    return {
-      kind: 'choose',
-      remoteId: sameName.remoteId,
-      name: sameName.name,
-      sizeBytes: sameName.sizeBytes,
-    }
+  const name = vault?.name ?? ''
+  const free = (await client.listRemoteVaults()).vaults.filter((one) => !one.isConnected)
+  if (free.length > 0) {
+    const cloud = [
+      ...free.filter((one) => one.name === name),
+      ...free.filter((one) => one.name !== name),
+    ]
+    return { kind: 'choose', name, cloud }
   }
   await client.connectVault({ vaultId, mode: 'new' })
   return { kind: 'synced' }
@@ -51,15 +48,18 @@ export async function finishSync(
   )
 }
 
-/** The question of "Sync this vault" when the cloud holds a vault of the same name. */
-export const getSyncChoice = (name: string, sizeBytes: number): SelectOptionOptions => ({
+/** The question of "Sync this vault": a vault of the cloud to use, answered by its id, or a new vault. */
+export const getSyncChoice = (
+  name: string,
+  cloud: readonly RemoteVault[],
+): SelectOptionOptions => ({
   title: words.syncVaultTitle(name),
   options: [
-    {
-      value: USE_CLOUD_COPY,
-      title: words.useCloudCopyOf(formatCloudSize(sizeBytes)),
+    ...cloud.map((one) => ({
+      value: one.remoteId,
+      title: words.useCloudVault(one.name, formatCloudSize(one.sizeBytes)),
       icon: 'cloud-download',
-    },
+    })),
     { value: SEND_AS_NEW, title: words.sendAsNew, icon: 'cloud-upload' },
   ],
 })

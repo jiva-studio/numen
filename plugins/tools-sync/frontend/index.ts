@@ -27,8 +27,8 @@ import {
   SEND_AS_NEW,
   startSync,
   statusClient,
-  USE_CLOUD_COPY,
   vaultsClient,
+  type RemoteVault,
   type StatusStore,
 } from './vaults'
 import { WORDS as words } from './words'
@@ -198,8 +198,7 @@ const registerSync = (
   const choose = async (
     vaultId: string,
     name: string,
-    remoteId: string,
-    sizeBytes: number,
+    cloud: readonly RemoteVault[],
   ): Promise<void> => {
     const { dialogs, picker } = host.ui
     if (dialogs === undefined || picker === undefined) return
@@ -211,8 +210,10 @@ const registerSync = (
         })
         .catch(show)
     }
-    const answer = await picker.selectOption(getSyncChoice(name, sizeBytes))
-    if (answer === USE_CLOUD_COPY) {
+    const answer = await picker.selectOption(getSyncChoice(name, cloud))
+    const picked = cloud.find((one) => one.remoteId === answer)
+    if (picked !== undefined) {
+      const { remoteId } = picked
       await connectCloudCopy(dialogs, { vaultId, name, remoteId }, () => connect(remoteId))
     } else if (answer === SEND_AS_NEW) connect('')
   }
@@ -229,7 +230,7 @@ const registerSync = (
       const outcome = await startSync(vaultsClient, vaultId)
       refreshStatus()
       if (outcome.kind === 'choose') {
-        await choose(vaultId, outcome.name, outcome.remoteId, outcome.sizeBytes)
+        await choose(vaultId, outcome.name, outcome.cloud)
       } else host.ui.notices.show(getOutcomeText(outcome.kind))
     } catch (failure) {
       show(failure)

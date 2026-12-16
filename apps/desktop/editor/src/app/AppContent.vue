@@ -71,7 +71,7 @@ const { failure: bootstrapFailure, retry: retryBootstrap } = bootstrap
     </template>
 
     <template #tab="{ id }">
-      <TabPane :tab="windowTabs.tabs.getTab(id)" />
+      <TabPane :key="windowTabs.getPaneKey(id)" :tab="windowTabs.tabs.getTab(id)" />
     </template>
 
     <template #silence>

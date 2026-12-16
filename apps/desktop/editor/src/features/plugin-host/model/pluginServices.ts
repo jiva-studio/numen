@@ -15,7 +15,7 @@ import type {
   WorkspaceFiles,
   WorkspaceHost,
   WorkspaceIcons,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import type { FileOpeners } from '@/entities/tab'
 import type { NoteApi, NoteCreator } from '@/entities/note'
 import type { FileApi } from '@/entities/file'
@@ -23,7 +23,7 @@ import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import type { Task } from '@/entities/window'
 import type { PluginNotes } from './pluginNotes'
-import type { NoteBuffer } from '@numen/plugin-loader'
+import type { NoteBuffer } from '@numen/plugin-host'
 
 /** The window and the notes a plugin is given. */
 export interface PluginServices {

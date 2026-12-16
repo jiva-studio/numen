@@ -5,7 +5,7 @@
  * The kind keeps its own tabs ordered by last use, so a new plex opens beside
  * the most recent one, and a change to the vault updates every plex.
  */
-import { watch, type Component } from 'vue'
+import type { Component } from 'vue'
 import { Waypoints } from '@lucide/vue'
 import {
   isNotePath,
@@ -107,9 +107,6 @@ export function createPlexKind(host: PlexHost, createView: () => PlexView, compo
       const state = createPlexTab(createView(), createPlexTabDeps(host, id))
       tabs.add(id, state)
       if (from) state.canvas.view.go(from).catch(state.reportFailure)
-      watch(state.canvas.view.here, (path) => {
-        if (path) host.workspace.files.syncPath(id, path, state.nodes.getName(path))
-      })
       return state
     },
     getTitle: (state) => getPlexTitle(state.canvas.view.noteGraph.value?.focus.title ?? ''),
@@ -124,6 +121,7 @@ export function createPlexKind(host: PlexHost, createView: () => PlexView, compo
       return { path, title: (path && state.nodes.getName(path)) || path }
     },
     getOpenTab: (state) => ({ path: state.canvas.view.here.value }),
+    canShow: isNotePath,
     getState: (state): PlexSavedState => ({ focus: state.canvas.view.here.value }),
     navigate: async (state, path) => {
       if (isNotePath(path) && state.canvas.view.here.value !== path)

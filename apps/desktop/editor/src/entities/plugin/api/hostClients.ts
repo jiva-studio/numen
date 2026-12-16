@@ -7,7 +7,7 @@ import {
   createPluginSearch,
   createPluginTexts,
   type Disposable,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import type { WindowClients } from '@/shared/api/clients'
 
 /** The texts, the search index and the connections a plugin reaches, over the clients of the window. */

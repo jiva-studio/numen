@@ -8,7 +8,7 @@ import {
   NO_KINDS,
   NO_VAULT,
   NO_WINDOW,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import { blank } from '@/testing/stubs'
 import { answerNotes, type NoteCore as Notes } from '@/testing/noteCore'
 

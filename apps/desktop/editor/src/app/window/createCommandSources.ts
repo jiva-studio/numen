@@ -2,7 +2,7 @@
  * The commands the palettes list: the commands of the application, the settings and the plugins,
  * and the items the commands of the plugins offer.
  */
-import type { PluginHost } from '@numen/plugin-loader'
+import type { PluginHost } from '@numen/plugin-host'
 import { createAppItemRunner } from '@/features/command-palette'
 import {
   createCommandItems,

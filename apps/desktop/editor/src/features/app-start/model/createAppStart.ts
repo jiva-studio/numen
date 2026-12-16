@@ -4,7 +4,7 @@
  */
 import { onMounted, onUnmounted, ref } from 'vue'
 import { runInBackground } from '@numen/ui'
-import { waitWithinInterfaceLimit } from '@numen/plugin-loader'
+import { waitWithinInterfaceLimit } from '@numen/plugin-host'
 import { ReportedError } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
 export interface StartDeps {

@@ -14,7 +14,7 @@ import {
   type NoteGraph,
   type PluginContext,
   type VaultChangeEvent,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import { createNoteApi, createPhoneVaultNotes } from '@/entities/note'
 import { createMobileClients } from '@/shared/api/clients'
 import { createPhonePluginHost } from './createPhonePluginHost'

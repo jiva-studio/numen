@@ -2,7 +2,7 @@
  * The plugins that run, as the frontends of the plugins watch them.
  */
 import { createStreamReader, createProcessClient } from '@numen/core-client'
-import type { ProcessHost } from '@numen/plugin-loader'
+import type { ProcessHost } from '@numen/plugin-host'
 import { runInBackground } from '@numen/ui'
 import type { WindowClients } from '@/shared/api/clients'
 

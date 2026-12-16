@@ -1,6 +1,12 @@
 import { AudioLines } from '@lucide/vue'
 import { shallowReactive } from 'vue'
-import { definePlugin, getFileStem, type HostServices, type PluginContext } from '@numen/plugin-sdk'
+import {
+  definePlugin,
+  getFileStem,
+  isNotePath,
+  type HostServices,
+  type PluginContext,
+} from '@numen/plugin-sdk'
 import { createRecorderTab } from './api/saveRecording'
 import MediaTab from './ui/MediaTab.vue'
 import RecordingTab from './ui/RecordingTab.vue'
@@ -48,6 +54,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     kind: MEDIA,
     component: withRecordings(MediaTab, recordings),
     open: (path) => shallowReactive({ path }),
+    canShow: isNotePath,
     navigate: (state, path) => {
       if (path) state.path = path
     },

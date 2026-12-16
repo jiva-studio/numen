@@ -106,7 +106,7 @@ func serveOutlinePlugin(t *testing.T, plugin *outlinePlugin) (pluginDir string, 
 
 func openOutlineHost(t *testing.T, pluginDir string, port int, log *applicationLog) *pluginhost.Host {
 	t.Helper()
-	roles := pluginhost.New(testsupport.GetMachine(), "desktop.editor", pluginDir)
+	roles := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", pluginDir)
 	roles.Management.ContentTypes.SetContentTypeTable(contenttype.Open())
 	if err := roles.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)

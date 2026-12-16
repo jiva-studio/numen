@@ -1,7 +1,7 @@
 /**
  * The files open in a plugin's tabs, as a plugin is given the means to see them written out.
  */
-import { isUnsavedBuffersError, type BufferHost, type FileBuffers } from '@numen/plugin-loader'
+import { isUnsavedBuffersError, type BufferHost, type FileBuffers } from '@numen/plugin-host'
 import { raiseConflicts, type Notes } from './conflicts'
 import type { Conflict, createFileFlush, FlushHandler } from './flush'
 

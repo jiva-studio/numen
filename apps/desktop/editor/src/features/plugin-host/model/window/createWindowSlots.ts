@@ -15,7 +15,7 @@ import {
   type WhenReader,
   type WhenSettings,
   type WhenValues,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import type { Ref } from 'vue'
 import { getPaletteId, type DeclaredCommand, type DeclaredSlot } from '@/entities/plugin'
 import { createSlotCommandFinder, readSlotEntries } from './pluginSlots'

@@ -36,7 +36,7 @@ func readShippedManifests(t *testing.T) []catalogmanifest.Manifest {
 }
 
 func TestTheShippedPluginsOpenTextAndMarkdownFilesInTheTextEditor(t *testing.T) {
-	host := newReaderHost(readShippedManifests(t)...)
+	host := newReaderHost(t, readShippedManifests(t)...)
 
 	readers := getReaders(host.Management)
 
@@ -62,7 +62,7 @@ func TestTheShippedPluginsOpenTextAndMarkdownFilesInTheTextEditor(t *testing.T) 
 }
 
 func TestNotesDeclaresNoReader(t *testing.T) {
-	host := newReaderHost(readShippedManifests(t)...)
+	host := newReaderHost(t, readShippedManifests(t)...)
 
 	if declared := getReaders(host.Management)["md.numen.notes"]; len(declared) != 0 {
 		t.Errorf("Notes declares the readers %+v, want none: it opens only notes", declared)

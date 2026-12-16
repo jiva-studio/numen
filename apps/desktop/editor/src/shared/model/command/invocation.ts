@@ -2,7 +2,7 @@
  * What a command is carried out over: the vault and the target of the palette, and the invocation
  * that carries it out.
  */
-import type { Selector } from '@numen/plugin-loader'
+import type { Selector } from '@numen/plugin-host'
 
 /** The vault a command is over: the identity the list gives it, and its name. */
 export interface VaultRef {

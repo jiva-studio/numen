@@ -20,7 +20,7 @@ import {
   type DeclaredSlotPoint,
   type HandlerDeclaration,
   type WhenReader,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import type { WindowClients } from '@/shared/api/clients'
 import { getRunPath } from '../lib/commandRun'
 

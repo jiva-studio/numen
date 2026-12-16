@@ -16,7 +16,7 @@ const plugins = await getCollection('plugins')
 const ids = new Set(plugins.map((entry) => entry.id))
 const menuPlugins = MENU_PLUGINS.map((plugin) => ({
   ...plugin,
-  href: ids.has(plugin.id) ? `/plugins/${plugin.id}` : '/plugins',
+  href: ids.has(plugin.id) ? `/plugins/${plugin.id}/` : '/plugins/',
 }))
 ---
 
@@ -86,7 +86,7 @@ const menuPlugins = MENU_PLUGINS.map((plugin) => ({
             </a>
           ))
         }
-        <a class="mega__more" href="/plugins">
+        <a class="mega__more" href="/plugins/">
           Browse all {plugins.length} plugins →
         </a>
       </div>

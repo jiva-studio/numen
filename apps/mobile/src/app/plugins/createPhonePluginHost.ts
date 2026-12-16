@@ -18,7 +18,7 @@ import {
   type VaultNotes,
   type VaultRelations,
   type WorkspaceHost,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 
 /** The window target of the phone; a plugin runs here only when its manifest lists it. */
 const PHONE_TARGET = 'mobile.app'

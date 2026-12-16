@@ -1,5 +1,5 @@
 import { wait } from '@numen/core-client'
-import type { VaultChangeEvent } from '@numen/plugin-loader'
+import type { VaultChangeEvent } from '@numen/plugin-host'
 import type { MobileClients } from '@/shared/api/clients'
 
 /** How long the page waits before it follows the vault again after the stream ended or failed. */

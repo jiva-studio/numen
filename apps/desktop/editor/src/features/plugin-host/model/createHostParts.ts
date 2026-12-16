@@ -13,7 +13,7 @@ import {
   type PickerHost,
   type PluginHostDeps,
   type ProcessHost,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import type { NoticeQueue } from '@numen/workbench'
 import type { HealthApi, PluginHostApi } from '@/entities/plugin'
 import type { SettingsStore } from '@/entities/settings'

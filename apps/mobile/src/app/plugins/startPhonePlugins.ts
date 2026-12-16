@@ -1,4 +1,4 @@
-import { createPluginLoader } from '@numen/plugin-loader'
+import { createPluginLoader } from '@numen/plugin-host'
 import type { PhonePluginHost } from './createPhonePluginHost'
 
 /** How the loader reaches the files of a plugin; the page package serves them where none is given. */

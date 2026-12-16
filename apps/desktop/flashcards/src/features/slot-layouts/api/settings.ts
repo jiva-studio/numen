@@ -1,5 +1,5 @@
 import { createStreamReader } from '@numen/core-client'
-import type { SlotLayout } from '@numen/plugin-loader'
+import type { SlotLayout } from '@numen/plugin-host'
 import type { WindowClients } from '@/shared/api/clients'
 
 type SettingsService = WindowClients['settingsService']

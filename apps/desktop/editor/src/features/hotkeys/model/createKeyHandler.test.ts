@@ -14,7 +14,7 @@ import {
   NO_VAULT,
   NO_WINDOW,
   NO_WORK,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import { COMMAND, type CommandTarget } from '@/shared/model/command'
 import type { DeclaredKeybinding } from '@/entities/plugin'
 import { createAppKeyRunner, createKeyHandler } from './createKeyHandler'

@@ -7,7 +7,7 @@ import {
   type EffectScope,
   type MaybeRefOrGetter,
 } from 'vue'
-import type { AnyTabKind } from '@numen/plugin-loader'
+import type { AnyTabKind } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createNoteRow } from '@/entities/note'
 

@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@numen/core-client": "*",
-    "@numen/plugin-loader": "*",
+    "@numen/plugin-host": "*",
     "@numen/result": "*",
     "@numen/ui": "*",
     "@numen/workbench": "*",

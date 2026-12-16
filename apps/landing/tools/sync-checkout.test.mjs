@@ -60,7 +60,7 @@ function createEvent(name, { product, interval, totals, currency = 'USD' }) {
 }
 
 test('Subscribe leads to the checkout page of the transaction', () => {
-  assert.equal(getCheckoutPagePath('txn_01abc'), '/sync/checkout?transaction=txn_01abc')
+  assert.equal(getCheckoutPagePath('txn_01abc'), '/sync/checkout/?transaction=txn_01abc')
   assert.deepEqual(getCheckoutSource('?transaction=txn_01abc'), {
     kind: 'transaction',
     transactionId: 'txn_01abc',
@@ -80,7 +80,7 @@ test('a payment link from the app is forwarded to the checkout page with its que
 
   forward(location, root)
 
-  assert.deepEqual(replaced, ['/sync/checkout?_ptxn=txn_01abc'])
+  assert.deepEqual(replaced, ['/sync/checkout/?_ptxn=txn_01abc'])
   assert.equal(root.hidden, true)
   assert.deepEqual(getCheckoutSource('?_ptxn=txn_01abc'), { kind: 'payment_link', transactionId: 'txn_01abc' })
 })

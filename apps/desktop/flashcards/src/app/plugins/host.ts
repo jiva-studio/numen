@@ -27,7 +27,7 @@ import {
   type VaultRelations,
   type VaultsHost,
   type WindowHost,
-} from '@numen/plugin-loader'
+} from '@numen/plugin-host'
 import { createNamedIcon } from '@numen/ui'
 import type { NoticeQueue, WindowPlatform } from '@numen/workbench'
 import { createViewIssueReporter } from '@/entities/plugin'

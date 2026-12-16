@@ -5,7 +5,7 @@ import {
   createHostModuleEntries,
   getEntryFileName,
   hostModuleInputs,
-} from '@numen/plugin-loader/vite'
+} from '@numen/plugin-host/vite'
 import { createShipPluginsPlugin } from './scripts/shipPlugins'
 import { createHostModuleServer } from './scripts/serveHostModules'
 

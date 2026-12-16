@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { Palette } from '@numen/workbench'
-import type { SlotCommand } from '@numen/plugin-loader'
+import type { SlotCommand } from '@numen/plugin-host'
 import { WORDS as windowWords } from '@/shared/ui/words'
 import { PALETTE_WORDS } from '../words'
 import { createAppCommands } from '@/testing/appCommands'

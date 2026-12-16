@@ -236,8 +236,6 @@ func ConvertGoalFromWire(g api.Goal) review.Goal {
 		return review.GoalRetention
 	case api.GoalByDate:
 		return review.GoalDate
-	case api.GoalUnspecified:
-		return ""
 	default:
 		return ""
 	}
@@ -263,8 +261,6 @@ func ConvertRuleFromWire(r api.Rule) review.LearnedRule {
 		return review.RuleInterval
 	case api.RuleRetention:
 		return review.RuleRetention
-	case api.RuleUnspecified:
-		return ""
 	default:
 		return ""
 	}
@@ -291,8 +287,6 @@ func ConvertBudgetUnitFromWire(u api.BudgetUnit) review.BudgetUnit {
 		return review.BudgetUnitCards
 	case api.BudgetUnitShows:
 		return review.BudgetUnitShows
-	case api.BudgetUnitUnspecified:
-		return ""
 	default:
 		return ""
 	}
@@ -326,8 +320,6 @@ func convertClosedToReview(name projection.BudgetName) review.BudgetName {
 		return review.ClosedDate
 	case projection.ClosedPaused:
 		return review.ClosedPaused
-	case projection.ClosedNothing:
-		return review.ClosedNothing
 	default:
 		return review.ClosedNothing
 	}

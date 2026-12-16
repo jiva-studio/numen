@@ -83,7 +83,7 @@ The title-bar chips moved from 12px to 13px and the pills from 10px to 13px; the
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1        | `plugins/tools-saved-search/frontend/styles.css:163` 0.875rem; another branch moves it to `--numen-reading-size`.                                       |
 | 1        | `MediaRecordingMeter.vue` timer 2.5rem: no step above `--numen-display-size`; decide whether a timer is a display.                                      |
-| 2        | `text-xs` in `libs/ui/components/.../MenuRow.vue` and `libs/plugin/loader/.../pluginView.ts`: the Tailwind default, not a token. Use `text-small`.      |
+| 2        | `text-xs` in `libs/ui/components/.../MenuRow.vue` and `libs/plugin/host/.../pluginView.ts`: the Tailwind default, not a token. Use `text-small`.      |
 | 2        | A stylelint rule that rejects a `rem` literal on `font-size` and on a `--*-font-size`/`--*-text` custom property outside `tokens/`.                     |
 | 2        | 60 `line-height` literals with 9 distinct values (1 to 1.6) against `--numen-line-height` (1.35). Roles: single-line control 1, running text the token. |
 | 3        | 66 `font-weight` declarations: 400 ×3, 500 ×27, 600 ×34, 700 ×2. Settle on the weights above and move the 600/500 mix.                                  |

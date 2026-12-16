@@ -3,7 +3,7 @@
  * of the tab it shows, and the switch that opens the tab on another vault.
  */
 import { computed, watch, type Ref } from 'vue'
-import type { VaultsHost, VaultsState } from '@numen/plugin-loader'
+import type { VaultsHost, VaultsState } from '@numen/plugin-host'
 import type { Vault } from '../lib/vault'
 
 interface VaultsHostDeps {

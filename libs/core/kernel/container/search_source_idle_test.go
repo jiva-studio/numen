@@ -77,7 +77,7 @@ type meaningCore struct {
 
 func openMeaningCore(t *testing.T, pluginDir, cacheRoot string, port int) meaningCore {
 	t.Helper()
-	roles := pluginhost.New(testsupport.GetMachine(), "desktop.editor", pluginDir)
+	roles := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", pluginDir)
 	if err := roles.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}

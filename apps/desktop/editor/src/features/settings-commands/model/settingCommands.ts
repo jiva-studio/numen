@@ -7,7 +7,7 @@
  * to its maximum, one step apart. A setting flagged `preview` is applied while its row is focused
  * and restored when the step is left without a choice.
  */
-import { parseWhen } from '@numen/plugin-loader'
+import { parseWhen } from '@numen/plugin-host'
 import { type Command } from '@/entities/command'
 import { getPaletteValues, type StepGroup, type StepRow } from '@/shared/model/command'
 import {

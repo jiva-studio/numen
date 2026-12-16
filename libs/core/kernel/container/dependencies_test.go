@@ -16,11 +16,10 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/provision"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 )
 
 func TestObservedDependencyProvisioningReachesTasks(t *testing.T) {
-	host := newTestPluginRoles(testsupport.GetMachine(), "desktop.editor")
+	host := openPluginRoles(t, "desktop.editor")
 	t.Cleanup(func() {
 		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), 0); err != nil {
 			t.Error(err)
@@ -84,7 +83,7 @@ func (p heldProvisioner) Provision(
 
 func startHeldDownload(t *testing.T) (*testPluginRoles, *run.Tasks, <-chan error) {
 	t.Helper()
-	host := newTestPluginRoles(testsupport.GetMachine(), "desktop.editor")
+	host := openPluginRoles(t, "desktop.editor")
 	provisioner := heldProvisioner{started: make(chan struct{})}
 	host.Supervision.Dependencies.Replace(provision.NewObservedRegistry(host.Supervision.Services.Observe, provisioner))
 	tasks := run.NewTasks()

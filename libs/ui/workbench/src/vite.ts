@@ -16,14 +16,14 @@ const CSS_OPTIONS = { lightningcss: LIGHTNING_CSS }
 /** The packages every window imports, by their path from the window's folder. */
 const WINDOW_PACKAGES = {
   '@numen/core-client': '../../../libs/core/client/src/index.ts',
-  '@numen/plugin-loader': '../../../libs/plugin/loader/src/index.ts',
+  '@numen/plugin-host': '../../../libs/plugin/host/src/index.ts',
   '@numen/ui/styles.css': '../../../libs/ui/components/dist/numen-ui.css',
   '@numen/ui': '../../../libs/ui/components/dist/index.js',
   '@numen/workbench/styles.css': '../../../libs/ui/workbench/dist/numen-shell.css',
   '@numen/workbench': '../../../libs/ui/workbench/dist/index.js',
 } as const
 
-/** The host module build of `@numen/plugin-loader/vite` a window is built with. */
+/** The host module build of `@numen/plugin-host/vite` a window is built with. */
 export interface HostModuleBuild {
   readonly createHostModuleEntries: () => PluginOption
   readonly hostModuleInputs: Readonly<Record<string, string>>

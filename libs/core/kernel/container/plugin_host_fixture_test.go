@@ -1,6 +1,7 @@
 package container
 
 import (
+	"context"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
@@ -9,10 +10,11 @@ import (
 
 func newPluginHost(t *testing.T, target string, dirs ...string) *TestPlugins {
 	t.Helper()
-	res := NewResources()
-	management, supervision := NewPluginRoles(GetClock(res), target, dirs...)
-	openPluginAccount(res, management, supervision).Follow(t.Context())
-	if err := InitializePluginRoles("", res, management, supervision, func(error) {}); err != nil {
+	management, supervision, err := OpenPluginRoles(NewResources(), PluginHostRequest{
+		Target: target, Dirs: dirs, Report: func(error) {},
+		OnAccount: func(follow func(context.Context)) { follow(t.Context()) },
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	execution, preferences, endpoints := CreatePluginHost(management, supervision)

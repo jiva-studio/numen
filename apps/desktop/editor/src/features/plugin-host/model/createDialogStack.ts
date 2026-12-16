@@ -1,5 +1,5 @@
 import { shallowRef } from 'vue'
-import type { DialogHost, DialogOptions, SaveTextOptions, SavedText } from '@numen/plugin-loader'
+import type { DialogHost, DialogOptions, SaveTextOptions, SavedText } from '@numen/plugin-host'
 
 export interface OpenDialog {
   readonly id: number

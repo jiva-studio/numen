@@ -1,7 +1,7 @@
 /**
  * The menu of a tab of the window, whose commands run through the commands of the window.
  */
-import type { CommandsHost, CommandTarget as RunTarget, SlotHost } from '@numen/plugin-loader'
+import type { CommandsHost, CommandTarget as RunTarget, SlotHost } from '@numen/plugin-host'
 import type { WindowTabs } from './windowTabs'
 import type { TabLinkGroup } from '../lib/links'
 import { useTabMenu, type NoteKind } from './useTabMenu'

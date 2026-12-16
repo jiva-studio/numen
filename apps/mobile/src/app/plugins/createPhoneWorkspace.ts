@@ -3,7 +3,7 @@
  * last is the one in focus, and no tab is linked to another, since the phone draws one plugin tab.
  */
 import { computed, ref, type Ref } from 'vue'
-import type { WorkspaceHost } from '@numen/plugin-loader'
+import type { WorkspaceHost } from '@numen/plugin-host'
 import { getCurrentDate } from '@numen/ui'
 import { getNoteRef } from '@/entities/note'
 import { getEntryIcon } from '@/entities/file'

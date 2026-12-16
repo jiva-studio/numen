@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
-import { createWhenReader, SLOT, createSlotRegistry, type SlotItem } from '@numen/plugin-loader'
+import { createWhenReader, SLOT, createSlotRegistry, type SlotItem } from '@numen/plugin-host'
 import type { DeclaredCommand, DeclaredSlot } from '@/entities/plugin'
 import type { Command } from '@/entities/command'
 import { createAppCommands } from '@/testing/appCommands'

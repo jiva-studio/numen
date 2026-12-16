@@ -1,4 +1,4 @@
-import type { SaveTextOptions, SavedText } from '@numen/plugin-loader'
+import type { SaveTextOptions, SavedText } from '@numen/plugin-host'
 import type { WindowClients } from '@/shared/api/clients'
 
 /** Saves a text in the file the person chooses in the save dialog of this machine; undefined is a dialog closed. */
