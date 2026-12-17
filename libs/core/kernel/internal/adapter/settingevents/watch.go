@@ -10,8 +10,9 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/watchhub"
 )
 
-// saveDelay is how long the settings file is left alone after an event of the system before it is
-// read. A save is several events: the file is truncated, written and renamed.
+// saveDelay is how long the settings file is left alone after its last event of the system before
+// it is read. A save is several events: the file is truncated, written and renamed. Each event starts
+// the delay again, so a burst of saves is read once, after the last.
 const saveDelay = 100 * time.Millisecond
 
 // backlog is how many events of the system wait for the delay.
@@ -30,22 +31,25 @@ func watchFile(hub *watchhub.Hub, path string, report func(error), changed func(
 		return func() {}
 	}
 	quit := make(chan struct{})
-	go joinSaves(filepath.Base(path), raw, quit, changed)
+	wait := func() <-chan time.Time { return time.After(saveDelay) }
+	go joinSaves(filepath.Base(path), raw, quit, wait, changed)
 	return func() {
 		stop()
 		close(quit)
 	}
 }
 
-func joinSaves(name string, raw <-chan notify.EventInfo, quit <-chan struct{}, changed func()) {
+func joinSaves(
+	name string, raw <-chan notify.EventInfo, quit <-chan struct{}, wait func() <-chan time.Time, changed func(),
+) {
 	var due <-chan time.Time
 	for {
 		select {
 		case <-quit:
 			return
 		case event := <-raw:
-			if filepath.Base(event.Path()) == name && due == nil {
-				due = time.After(saveDelay)
+			if filepath.Base(event.Path()) == name {
+				due = wait()
 			}
 		case <-due:
 			due = nil
