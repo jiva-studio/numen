@@ -101,7 +101,7 @@ func (h *fetchHarness) fill(t *testing.T, path string) (*fillCount, error) {
 }
 
 func (h *fetchHarness) useStore(readErr map[string]error) {
-	h.deps.Host = &partHost{fakeFetchHost: h.deps.Host.(*fakeFetchHost), store: &partStore{fakeStore: h.store, readErr: readErr}}
+	h.deps.Host = &partHost{fakeFetchHost: &fakeFetchHost{files: h.files, absent: h.absent, store: h.store}, store: &partStore{fakeStore: h.store, readErr: readErr}}
 }
 
 func (h *fetchHarness) useBlobs(blobs *brokenBlobs) {
@@ -109,7 +109,6 @@ func (h *fetchHarness) useBlobs(blobs *brokenBlobs) {
 	h.deps.Blobs = blobs
 }
 
-// keptRecord is the record of the file at path that holds its head as the pass that listed it verified it.
 func (h *fetchHarness) keptRecord(path string, plain []byte) transfer.FileRecord {
 	sum := sha256.Sum256(plain)
 	return transfer.FileRecord{
@@ -224,8 +223,8 @@ func TestFill_KeepsThePartOfABlobTheServerEndedEarly(t *testing.T) {
 	if !errors.Is(err, note.ErrCorruptBlob) {
 		t.Fatalf("fill err = %v, want %v", err, note.ErrCorruptBlob)
 	}
-	if part, _ := h.store.Read(t.Context(), note.GetFetchPartName(h.blobID)); string(part) != "abc" {
-		t.Errorf("kept part = %q, want abc", part)
+	if part, err := h.store.Read(t.Context(), note.GetFetchPartName(h.blobID)); err != nil || string(part) != "abc" {
+		t.Errorf("kept part = (%q, %v), want abc", part, err)
 	}
 	if !slices.Equal(count.bytes, []int64{0, 3}) {
 		t.Errorf("bytes reported = %v, want [0 3]", count.bytes)
