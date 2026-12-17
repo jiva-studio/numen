@@ -102,13 +102,13 @@ func TestStartAnswers(t *testing.T) {
 		}
 	})
 
-	ask := func(service, method string, body any) map[string]any {
-		return askCore(t.Context(), t, core, port, service, method, body)
+	ask := func(ctx context.Context, service, method string, body any) map[string]any {
+		return askCore(ctx, t, core, port, service, method, body)
 	}
 
 	names := func() []string {
 		var targetVal []string
-		for _, entry := range asList(t, ask("FileService", "ListFiles", map[string]any{"folder": ""})["entries"]) {
+		for _, entry := range asList(t, ask(t.Context(), "FileService", "ListFiles", map[string]any{"folder": ""})["entries"]) {
 			targetVal = append(targetVal, asString(t, asMap(t, entry)["name"]))
 		}
 		return targetVal
@@ -128,7 +128,7 @@ func TestStartAnswers(t *testing.T) {
 	for ctx.Err() == nil {
 		relations = map[string]int{}
 		var around []any
-		if graphs, hasGraphs := ask("NoteService", "ListRelatedNotes", map[string]any{"paths": []string{graphCenter}})["graphs"]; hasGraphs && graphs != nil {
+		if graphs, hasGraphs := ask(ctx, "NoteService", "ListRelatedNotes", map[string]any{"paths": []string{graphCenter}})["graphs"]; hasGraphs && graphs != nil {
 			if related, hasRelated := asMap(t, asList(t, graphs)[0])["relatedNotes"]; hasRelated && related != nil {
 				around = asList(t, related)
 			}
@@ -150,7 +150,7 @@ func TestStartAnswers(t *testing.T) {
 		}
 	}
 
-	made := ask("NoteService", "CreateNote", map[string]any{"title": "Anemone", "folder": ""})
+	made := ask(t.Context(), "NoteService", "CreateNote", map[string]any{"title": "Anemone", "folder": ""})
 	if made["path"] != "Anemone.md" {
 		t.Fatalf("made %v, want Anemone.md", made)
 	}
