@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "protocol": 1,
   "description": "Google Antigravity AI assistant for chat and note editing",
-  "targets": ["desktop.editor", "desktop.flashcards"],
+  "targets": ["desktop.notes", "desktop.cards"],
   "contributes": {
     "category": "agents",
     "operations": [{ "name": "acp.task", "title": "run agent tasks" }],

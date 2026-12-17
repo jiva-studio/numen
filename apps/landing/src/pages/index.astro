@@ -7,7 +7,7 @@ import SiteHeader from '../components/page/SiteHeader.astro'
 import HeroSection from '../components/page/HeroSection.astro'
 import PromoVideoTrigger from '../components/page/PromoVideoTrigger.astro'
 import WindowShot from '../components/page/WindowShot.astro'
-import { PROMO_VIDEO } from '../components/page/site'
+import { NUMEN_PROFILES, PROMO_VIDEO } from '../components/page/site'
 import { getProduct } from '../components/page/products'
 import { buildSoftwareApplication } from '../components/page/structuredData'
 import PrivacyBand from '../components/page/PrivacyBand.astro'
@@ -29,6 +29,7 @@ const application = buildSoftwareApplication({
   description,
   url: new URL(Astro.url.pathname, Astro.site).href,
   applicationCategory: 'ProductivityApplication',
+  sameAs: NUMEN_PROFILES,
 })
 
 const FACTS = [
@@ -180,7 +181,7 @@ const FAQ = [
       title={{ key: 'close_title', text: 'Download Numen.' }}
       lede={{
         key: 'close_lede',
-        text: 'Free for macOS, Windows, and Linux. Includes both Numen and Numen Flashcards.',
+        text: 'Free for macOS, Windows, and Linux. Includes both Numen Notes and Numen Cards.',
       }}
     />
   </main>

@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { SETTINGS_OPEN_COMMAND } from '@numen/plugin-sdk'
-import { createMockHostServices, createMockPluginContext } from '@numen/plugin-sdk/testing'
+import { SETTINGS_IDENTITY_PAGE, SETTINGS_OPEN_COMMAND } from '@numen/plugin-sdk'
+import {
+  createMockHostServices,
+  createMockNoticeHost,
+  createMockPluginContext,
+} from '@numen/plugin-sdk/testing'
 import { activate, SYNC_VIEW } from './index'
 import { WORDS } from './words'
 import { NO_TRANSFER } from './testing/vaultFixture'
@@ -12,6 +16,7 @@ interface Server {
   hasIdentity: boolean
   isSyncChosen?: boolean
   connected?: string[]
+  phase?: 'none' | 'active'
 }
 
 const NOTES = { id: 'v1', name: 'Notes' }
@@ -88,7 +93,7 @@ const stubServer = (server: Server) => {
           Response.json({
             hasIdentity: server.hasIdentity,
             isSyncChosen: server.hasIdentity,
-            phase: 'none',
+            phase: server.phase ?? 'none',
             periodEndAt: '',
             writesEndAt: '',
             deleteAt: '',
@@ -264,11 +269,12 @@ describe('the title bar while the window shows a vault that does not sync', () =
   const setupWithVault = (server: Server) => {
     stubServer(server)
     const context = createMockPluginContext({ pluginId: 'md.numen.tools.sync' })
-    const host = createMockHostServices()
+    const notices = createMockNoticeHost()
+    const host = createMockHostServices({ notices })
     host.vault.vaults.setState({ vaults: [NOTES], current: NOTES })
     activate(context, host)
     const wrapper = mount(context.getRegisteredSlotViews()[0]?.component as never)
-    return { context, wrapper }
+    return { context, host, notices, wrapper }
   }
 
   it('shows the vault as not syncing and offers to sync it where Numen Sync is chosen', async () => {
@@ -281,7 +287,7 @@ describe('the title bar while the window shows a vault that does not sync', () =
   })
 
   it('syncs the vault from its row in the list and then shows the sync state', async () => {
-    const server: Server = { hasIdentity: true }
+    const server: Server = { hasIdentity: true, phase: 'active' }
     const { context, wrapper } = setupWithVault(server)
     await vi.advanceTimersByTimeAsync(0)
 
@@ -293,6 +299,30 @@ describe('the title bar while the window shows a vault that does not sync', () =
     expect(server.connected).toStrictEqual([NOTES.id])
     expect(wrapper.find('.unsynced-vault').exists()).toBe(false)
     expect(wrapper.get('.sync-badge__label').text()).toBe(WORDS.syncedLabel)
+    context.dispose()
+  })
+
+  it('opens Identity and licenses from the row of the vault while the account has no plan, with no error', async () => {
+    const server: Server = { hasIdentity: true, phase: 'none' }
+    const { context, host, notices, wrapper } = setupWithVault(server)
+    await vi.advanceTimersByTimeAsync(0)
+
+    await wrapper.get('.sync-indicator__trigger').trigger('click')
+    await wrapper.get('.sync-indicator__start').trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
+    await flushPromises()
+
+    expect(host.ui.commands.getRuns()).toStrictEqual([
+      {
+        command: SETTINGS_OPEN_COMMAND,
+        target: undefined,
+        itemId: undefined,
+        values: { page: SETTINGS_IDENTITY_PAGE },
+      },
+    ])
+    expect(server.connected).toBeUndefined()
+    expect(notices.getShown()).toStrictEqual([])
+    expect(wrapper.get('.sync-indicator__trigger').text()).toBe(WORDS.notSyncing)
     context.dispose()
   })
 

@@ -14,7 +14,7 @@ import {
   verifySettingsPageHasNoShellSection,
 } from './check.mjs'
 
-const EDITOR = 'apps/desktop/editor/src'
+const EDITOR = 'apps/desktop/notes/ui/src'
 const at = (found) =>
   found.findings.map((one) => `${one.file.replace(`${EDITOR}/`, '')}:${one.line} ${one.symbol}`)
 
@@ -117,7 +117,7 @@ describe('the page of the phone', () => {
 
   it('passes its exact policy and the core as the only host', () => {
     const found = findMobilePageViolations(html(policy), [
-      { file: 'apps/mobile/src/a.ts', text: "fetch('http://127.0.0.1:1/')" },
+      { file: 'apps/mobile/notes/ui/src/a.ts', text: "fetch('http://127.0.0.1:1/')" },
     ])
     assert.deepEqual(found.findings, [])
   })
@@ -125,12 +125,12 @@ describe('the page of the phone', () => {
   it('fails a widened directive, a directive of another kind and another host', () => {
     const found = findMobilePageViolations(
       html(`${policy.replace("form-action 'none'", "form-action 'self'")}; sandbox`),
-      [{ file: 'apps/mobile/src/a.ts', text: "\nfetch('https://evil.example/x')" }],
+      [{ file: 'apps/mobile/notes/ui/src/a.ts', text: "\nfetch('https://evil.example/x')" }],
     )
     assert.deepEqual(at(found), [
-      "apps/mobile/index.html:1 form-action is not 'none'",
-      'apps/mobile/index.html:1 writes sandbox, a directive the policy does not hold',
-      'apps/mobile/src/a.ts:2 names the host evil.example, which is not the core',
+      "apps/mobile/notes/ui/index.html:1 form-action is not 'none'",
+      'apps/mobile/notes/ui/index.html:1 writes sandbox, a directive the policy does not hold',
+      'apps/mobile/notes/ui/src/a.ts:2 names the host evil.example, which is not the core',
     ])
   })
 

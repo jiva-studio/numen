@@ -4,17 +4,20 @@
 
 # ---------------------------------- Modules -----------------------------------
 CORE     := libs/core/kernel
+PLATFORM := libs/core/platform
 ATOMICFILE := libs/shared/atomicfile
 NOTE    := libs/shared/note
 PLUGIN_CATALOG := libs/plugin/catalog
 UI       := libs/ui/components
 WORKBENCH := libs/ui/workbench
+PHONE_UI := libs/ui/mobile
 CORE_CLIENT := libs/core/client
 PLUGIN_HOST := libs/plugin/host
 PLUGIN_MANAGER := libs/plugin/manager
 PROTOCOL := libs/shared/protocol
 RERANK := libs/shared/rerank
 SYNC_PROTOCOL := libs/shared/syncprotocol
+COMPUTE_PROTOCOL := libs/shared/computeprotocol
 RESULT := libs/shared/result
 PLUGIN_SDK := libs/plugin/sdk-ts
 PLUGIN_SDK_GO := libs/plugin/sdk-go
@@ -24,7 +27,8 @@ PLUGIN_SDK_GO_MODULES := $(patsubst %/go.mod,%,$(wildcard $(PLUGIN_SDK_GO)/go.mo
 SHARED_GO_MODULES := $(patsubst %/go.mod,%,$(wildcard libs/shared/*/go.mod))
 
 DESKTOP  := apps/desktop
-MOBILE   := apps/mobile
+MOBILE   := apps/mobile/notes
+CLI      := apps/cli
 DOCS     := apps/docs
 LANDING  := apps/landing
 
@@ -95,13 +99,13 @@ install: ## fetch all workspace dependencies
 	$(INSTALL)
 
 .PHONY: compile
-compile: lib_core_compile lib_atomicfile_compile lib_note_compile lib_plugin_catalog_compile lib_protocol_compile lib_result_compile lib_ui_components_compile lib_plugin_sdk_compile lib_core_client_compile lib_workbench_compile lib_plugin_host_compile lib_plugin_manager_compile lib_plugin_sdk_go_compile lib_shared_go_compile app_desktop_compile app_mobile_compile app_docs_compile app_landing_compile ## compile all modules and typecheck interfaces
+compile: lib_core_compile lib_platform_compile lib_atomicfile_compile lib_note_compile lib_plugin_catalog_compile lib_protocol_compile lib_result_compile lib_ui_components_compile lib_plugin_sdk_compile lib_core_client_compile lib_workbench_compile lib_mobile_ui_compile lib_plugin_host_compile lib_plugin_manager_compile lib_plugin_sdk_go_compile lib_shared_go_compile app_desktop_compile app_mobile_compile app_docs_compile app_landing_compile ## compile all modules and typecheck interfaces
 
 .PHONY: build
 build: interface lib_core_build app_desktop_build ## build all application artifacts
 
 .PHONY: interface
-interface: lib_workbench_build app_desktop_editor_build app_desktop_flashcards_build ## build UI pages into assets
+interface: lib_workbench_build app_desktop_notes_build app_desktop_cards_build ## build UI pages into assets
 
 .PHONY: generate
 generate: lib_protocol_generate ## generate code from schema
@@ -114,8 +118,8 @@ desktop: app_desktop_build ## build desktop application
 
 .PHONY: desktop_modular
 desktop_modular: interface plugins_build ## build desktop application in modular mode
-	cd $(DESKTOP) && CGO_ENABLED=1 go build $(TAGS_FLAG) -o $(CURDIR)/numen ./cmd/numen
-	$(call bundle,Numen,numen,Info.plist,numen.icns,desktop.editor)
+	cd $(DESKTOP) && CGO_ENABLED=1 go build $(TAGS_FLAG) -o $(CURDIR)/numen-notes ./notes/cmd/numen-notes
+	$(call bundle,Numen Notes,numen-notes,numen-notes-Info.plist,numen-notes.icns,desktop.notes)
 
 # Each runs the target of that name in every plugin's own Makefile.
 define run_in_plugins
@@ -184,12 +188,12 @@ plugins_package: plugins_build ## package every plugin into a zip archive under 
 	node $(PLUGIN_VERSIONS)/stamp.mjs --plugins "$$stage"; \
 	for dir in $(PLUGIN_DIRS); do \
 		name=$$(basename "$$dir"); \
-		(cd $(DESKTOP) && go run ./cmd/numen-plugin package "$$stage/$$name"); \
+		(cd $(CLI) && go run ./cmd/numen plugin package "$$stage/$$name"); \
 		mkdir -p "$$dir/dist"; mv "$$stage/$$name"/dist/*.zip "$$dir/dist/"; \
 	done
 
-.PHONY: flashcards
-flashcards: app_desktop_flashcards_bin ## build flashcards standalone window
+.PHONY: cards
+cards: app_desktop_cards_bin ## build the cards window
 
 .PHONY: landing
 landing: app_landing_build ## build landing site
@@ -221,6 +225,23 @@ lib_core_lint: ## run linters for core
 .PHONY: lib_core_vulncheck
 lib_core_vulncheck: ## scan core dependencies for vulnerabilities
 	cd $(CORE) && go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+# ------------------------------- Lib: Platform --------------------------------
+.PHONY: lib_platform_build
+lib_platform_build: ## build the Go library of what this machine supplies to the core of a desktop process
+	cd $(PLATFORM) && go build ./...
+
+.PHONY: lib_platform_compile
+lib_platform_compile: lib_platform_build
+
+.PHONY: lib_platform_test
+lib_platform_test: ## run platform tests
+	cd $(PLATFORM) && go test ./... $(GO_TEST_FLAGS)
+
+.PHONY: lib_platform_lint
+lib_platform_lint: ## run linters for platform
+	cd $(PLATFORM) && go vet ./...
+	cd $(PLATFORM) && golangci-lint run ./... && golangci-lint run -c $(CURDIR)/.golangci-structure.yml ./...
 
 # ----------------------------- Lib: Atomic File ------------------------------
 .PHONY: lib_atomicfile_build
@@ -279,6 +300,7 @@ lib_protocol_generate: ## generate protocol and rerank message code and the list
 	cd $(PROTOCOL) && buf generate
 	cd $(RERANK) && buf generate
 	cd $(SYNC_PROTOCOL) && buf generate
+	cd $(COMPUTE_PROTOCOL) && buf generate
 	node $(PROTOCOL)/tools/slots.mjs
 	node $(PROTOCOL)/tools/when.mjs
 	node $(PROTOCOL)/tools/commands.mjs
@@ -289,8 +311,8 @@ protocol_gen: lib_protocol_generate ## alias for lib_protocol_generate
 
 .PHONY: lib_protocol_generate_check
 lib_protocol_generate_check: lib_protocol_generate ## verify protocol schema is up to date
-	git add -AN -- $(PROTOCOL)/gen $(PROTOCOL)/src $(RERANK)/rerank.pb.go $(RERANK)/src $(SYNC_PROTOCOL)/gen libs/plugin/catalog/manifest/slots.go libs/plugin/sdk-ts/src/slots/slotNames.ts libs/plugin/catalog/when/variables.go libs/plugin/sdk-ts/src/slots/whenVariables.ts libs/plugin/catalog/manifest/shared_commands.go libs/plugin/sdk-go/command/shared_commands.go libs/plugin/sdk-ts/src/commands/sharedCommands.ts libs/plugin/catalog/manifest/events.go libs/plugin/sdk-go/host/events.go libs/plugin/catalog/manifest/vocabulary.go libs/core/client/src/vocabulary.ts libs/plugin/manager/src/vocabulary.ts
-	git diff --exit-code -- $(PROTOCOL)/gen $(PROTOCOL)/src $(RERANK)/rerank.pb.go $(RERANK)/src $(SYNC_PROTOCOL)/gen libs/plugin/catalog/manifest/slots.go libs/plugin/sdk-ts/src/slots/slotNames.ts libs/plugin/catalog/when/variables.go libs/plugin/sdk-ts/src/slots/whenVariables.ts libs/plugin/catalog/manifest/shared_commands.go libs/plugin/sdk-go/command/shared_commands.go libs/plugin/sdk-ts/src/commands/sharedCommands.ts libs/plugin/catalog/manifest/events.go libs/plugin/sdk-go/host/events.go libs/plugin/catalog/manifest/vocabulary.go libs/core/client/src/vocabulary.ts libs/plugin/manager/src/vocabulary.ts
+	git add -AN -- $(PROTOCOL)/gen $(PROTOCOL)/src $(RERANK)/rerank.pb.go $(RERANK)/src $(SYNC_PROTOCOL)/gen $(COMPUTE_PROTOCOL)/gen libs/plugin/catalog/manifest/slots.go libs/plugin/sdk-ts/src/slots/slotNames.ts libs/plugin/catalog/when/variables.go libs/plugin/sdk-ts/src/slots/whenVariables.ts libs/plugin/catalog/manifest/shared_commands.go libs/plugin/sdk-go/command/shared_commands.go libs/plugin/sdk-ts/src/commands/sharedCommands.ts libs/plugin/catalog/manifest/events.go libs/plugin/sdk-go/host/events.go libs/plugin/catalog/manifest/vocabulary.go libs/core/client/src/vocabulary.ts libs/plugin/manager/src/vocabulary.ts
+	git diff --exit-code -- $(PROTOCOL)/gen $(PROTOCOL)/src $(RERANK)/rerank.pb.go $(RERANK)/src $(SYNC_PROTOCOL)/gen $(COMPUTE_PROTOCOL)/gen libs/plugin/catalog/manifest/slots.go libs/plugin/sdk-ts/src/slots/slotNames.ts libs/plugin/catalog/when/variables.go libs/plugin/sdk-ts/src/slots/whenVariables.ts libs/plugin/catalog/manifest/shared_commands.go libs/plugin/sdk-go/command/shared_commands.go libs/plugin/sdk-ts/src/commands/sharedCommands.ts libs/plugin/catalog/manifest/events.go libs/plugin/sdk-go/host/events.go libs/plugin/catalog/manifest/vocabulary.go libs/core/client/src/vocabulary.ts libs/plugin/manager/src/vocabulary.ts
 
 .PHONY: lib_protocol_compile
 lib_protocol_compile: ## compile protocol Go packages
@@ -304,6 +326,7 @@ lib_protocol_lint: ## lint protocol definitions
 	cd $(PROTOCOL) && buf lint
 	cd $(RERANK) && buf lint
 	cd $(SYNC_PROTOCOL) && buf lint
+	cd $(COMPUTE_PROTOCOL) && buf lint
 	cd $(PROTOCOL) && golangci-lint run ./... && golangci-lint run -c $(CURDIR)/.golangci-structure.yml ./...
 
 .PHONY: lib_protocol_vulncheck
@@ -366,6 +389,34 @@ lib_workbench_lint: lib_ui_components_build ## lint the shell package
 .PHONY: lib_workbench_knip
 lib_workbench_knip: ## check dead code and unused dependencies of the shell with knip
 	npx knip --workspace $(WORKBENCH)
+
+# ------------------------------ Lib: Phone UI -------------------------------
+.PHONY: lib_mobile_ui_build
+lib_mobile_ui_build: lib_ui_components_build ## build @numen/mobile-ui package
+	cd $(PHONE_UI) && npm run build
+
+.PHONY: lib_mobile_ui_typecheck
+lib_mobile_ui_typecheck: lib_ui_components_build ## typecheck the phone components
+	cd $(PHONE_UI) && npm run typecheck
+
+.PHONY: lib_mobile_ui_compile
+lib_mobile_ui_compile: lib_mobile_ui_typecheck lib_mobile_ui_build
+
+.PHONY: lib_mobile_ui_test
+lib_mobile_ui_test: lib_ui_components_build ## run the unit tests of the phone components
+	cd $(PHONE_UI) && npm run test:unit
+
+.PHONY: lib_mobile_ui_stories
+lib_mobile_ui_stories: lib_ui_components_build ## draw the stories of the phone components, one engine at a time
+	cd $(PHONE_UI) && npm run test:stories
+
+.PHONY: lib_mobile_ui_lint
+lib_mobile_ui_lint: lib_ui_components_build ## lint the phone components
+	cd $(PHONE_UI) && npm run lint && npm run typecheck
+
+.PHONY: lib_mobile_ui_knip
+lib_mobile_ui_knip: ## check dead code and unused dependencies of the phone components with knip
+	npx knip --workspace $(PHONE_UI)
 
 # --------------------------------- Lib: Result --------------------------------
 .PHONY: lib_result_typecheck
@@ -490,11 +541,6 @@ lib_shared_go_test: ## run the tests of libs/shared (NUMEN_TEST_MODELS adds the 
 lib_shared_go_lint: ## run linters for libs/shared
 	for m in $(SHARED_GO_MODULES); do (cd $$m && go vet ./... && golangci-lint run ./... && golangci-lint run -c $(CURDIR)/.golangci-structure.yml ./...) || exit 1; done
 
-# ------------------------------ Plugins Tooling -------------------------------
-.PHONY: create_plugin
-create_plugin: ## scaffold a new plugin (usage: make create_plugin name=<id> [template=<reader|compute|agent>] [type=<native|frontend>])
-	cd $(DESKTOP) && go run ./cmd/numen-plugin create $(name) --template=$(template) --type=$(type)
-
 # -------------------------------- App: Desktop --------------------------------
 BUILD_TAGS ?=
 TAGS_FLAG :=
@@ -534,18 +580,18 @@ define bundle
 endef
 endif
 
-.PHONY: app_desktop_editor_build
-app_desktop_editor_build: lib_workbench_build
-	cd $(DESKTOP)/editor && npm run build
+.PHONY: app_desktop_notes_build
+app_desktop_notes_build: lib_workbench_build
+	cd $(DESKTOP)/notes/ui && npm run build
 
-.PHONY: app_desktop_flashcards_build
-app_desktop_flashcards_build: lib_workbench_build
-	cd $(DESKTOP)/flashcards && npm run build
+.PHONY: app_desktop_cards_build
+app_desktop_cards_build: lib_workbench_build
+	cd $(DESKTOP)/cards/ui && npm run build
 
 .PHONY: app_desktop_build
 app_desktop_build: interface plugins_build ## build desktop binary
-	cd $(DESKTOP) && CGO_ENABLED=1 go build $(TAGS_FLAG) -o $(CURDIR)/numen ./cmd/numen
-	$(call bundle,Numen,numen,Info.plist,numen.icns,desktop.editor)
+	cd $(DESKTOP) && CGO_ENABLED=1 go build $(TAGS_FLAG) -o $(CURDIR)/numen-notes ./notes/cmd/numen-notes
+	$(call bundle,Numen Notes,numen-notes,numen-notes-Info.plist,numen-notes.icns,desktop.notes)
 
 .PHONY: app_desktop_pgo
 app_desktop_pgo: ## refresh the desktop PGO profile from the benchmarks
@@ -555,33 +601,33 @@ app_desktop_pgo: ## refresh the desktop PGO profile from the benchmarks
 app_desktop_pgo_check: ## fail when the desktop PGO profile names a local path
 	$(DESKTOP)/build/pgo.sh --check
 
-.PHONY: app_desktop_flashcards_bin
-app_desktop_flashcards_bin: app_desktop_flashcards_build plugins_build ## build desktop flashcards binary
-	cd $(DESKTOP) && CGO_ENABLED=1 go build -o $(CURDIR)/numen-flashcards ./cmd/numen-flashcards
-	$(call bundle,Numen Flashcards,numen-flashcards,numen-flashcards-Info.plist,numen-flashcards.icns,desktop.flashcards)
+.PHONY: app_desktop_cards_bin
+app_desktop_cards_bin: app_desktop_cards_build plugins_build ## build the desktop cards binary
+	cd $(DESKTOP) && CGO_ENABLED=1 go build -o $(CURDIR)/numen-cards ./cards/cmd/numen-cards
+	$(call bundle,Numen Cards,numen-cards,numen-cards-Info.plist,numen-cards.icns,desktop.cards)
 
 .PHONY: app_desktop_compile
 app_desktop_compile: lib_workbench_build ## compile desktop Go code and typecheck frontends
 	cd $(DESKTOP) && go build ./...
-	cd $(DESKTOP)/editor && npm run typecheck
-	cd $(DESKTOP)/flashcards && npm run typecheck
+	cd $(DESKTOP)/notes/ui && npm run typecheck
+	cd $(DESKTOP)/cards/ui && npm run typecheck
 	cd $(TESTS)/e2e/desktop && npm run lint
 	$(MAKE) app_desktop_acceptance_lint
 
 .PHONY: app_desktop_test
 app_desktop_test: lib_workbench_build ## run desktop tests
 	cd $(DESKTOP) && go test ./... $(GO_TEST_FLAGS)
-	cd $(DESKTOP)/editor && npm test
-	cd $(DESKTOP)/flashcards && npm test
+	cd $(DESKTOP)/notes/ui && npm test
+	cd $(DESKTOP)/cards/ui && npm test
 
 .PHONY: app_desktop_stories
-app_desktop_stories: lib_workbench_build ## draw the stories of the editor, one engine at a time
-	cd $(DESKTOP)/editor && npm run test:stories
+app_desktop_stories: lib_workbench_build ## draw the stories of the notes window, one engine at a time
+	cd $(DESKTOP)/notes/ui && npm run test:stories
 
 .PHONY: app_desktop_e2e
-app_desktop_e2e: lib_workbench_build app_desktop_editor_build app_desktop_flashcards_build plugins_build_debug ## run desktop end-to-end tests
-	cd $(DESKTOP) && go build -tags numen_debug -o numen-debug ./cmd/numen
-	cd $(DESKTOP) && go build -tags numen_debug -o numen-flashcards-debug ./cmd/numen-flashcards
+app_desktop_e2e: lib_workbench_build app_desktop_notes_build app_desktop_cards_build plugins_build_debug ## run desktop end-to-end tests
+	cd $(DESKTOP) && go build -tags numen_debug -o numen-notes-debug ./notes/cmd/numen-notes
+	cd $(DESKTOP) && go build -tags numen_debug -o numen-cards-debug ./cards/cmd/numen-cards
 	cd $(TESTS)/e2e/desktop && npm test
 	cd $(TESTS)/e2e/desktop && npm run test:flashcards
 
@@ -608,16 +654,16 @@ fakeopenai: ## build the fake OpenAI server the acceptance and end-to-end tests 
 	cd plugins/connections-llm && go build -o bin/fakeopenai$(EXE) ./backend/cmd/fakeopenai
 
 .PHONY: app_desktop_acceptance
-app_desktop_acceptance: lib_workbench_build app_desktop_editor_build app_desktop_flashcards_build plugins_build_debug ## run the acceptance scenarios
-	cd $(DESKTOP) && go build -tags numen_debug -ldflags "-X 'github.com/jiva-studio/numen/apps/desktop/internal/version.version=1.0.0 (build 1000, commit acceptance)'" -o numen-debug ./cmd/numen
-	cd $(DESKTOP) && go build -tags numen_debug -o numen-flashcards-debug ./cmd/numen-flashcards
+app_desktop_acceptance: lib_workbench_build app_desktop_notes_build app_desktop_cards_build plugins_build_debug ## run the acceptance scenarios
+	cd $(DESKTOP) && go build -tags numen_debug -ldflags "-X 'github.com/jiva-studio/numen/apps/desktop/shell/version.version=1.0.0 (build 1000, commit acceptance)'" -o numen-notes-debug ./notes/cmd/numen-notes
+	cd $(DESKTOP) && go build -tags numen_debug -o numen-cards-debug ./cards/cmd/numen-cards
 	$(MAKE) fakeopenai
 	cd $(TESTS)/acceptance/desktop && npm run acceptance:test
 
 .PHONY: app_desktop_acceptance_live
-app_desktop_acceptance_live: lib_workbench_build app_desktop_editor_build app_desktop_flashcards_build plugins_build ## run @live scenarios against deployed services (set NUMEN_ACCEPTANCE_TESTS_OPENROUTER_KEY for the real model)
-	cd $(DESKTOP) && go build -tags numen_debug -ldflags "-X 'github.com/jiva-studio/numen/apps/desktop/internal/version.version=1.0.0 (build 1000, commit acceptance)'" -o numen-debug ./cmd/numen
-	cd $(DESKTOP) && go build -tags numen_debug -o numen-flashcards-debug ./cmd/numen-flashcards
+app_desktop_acceptance_live: lib_workbench_build app_desktop_notes_build app_desktop_cards_build plugins_build ## run @live scenarios against deployed services (set NUMEN_ACCEPTANCE_TESTS_OPENROUTER_KEY for the real model)
+	cd $(DESKTOP) && go build -tags numen_debug -ldflags "-X 'github.com/jiva-studio/numen/apps/desktop/shell/version.version=1.0.0 (build 1000, commit acceptance)'" -o numen-notes-debug ./notes/cmd/numen-notes
+	cd $(DESKTOP) && go build -tags numen_debug -o numen-cards-debug ./cards/cmd/numen-cards
 	cd $(TESTS)/acceptance/desktop && npm run acceptance:live
 
 .PHONY: app_desktop_acceptance_lint
@@ -628,10 +674,10 @@ app_desktop_acceptance_lint: ## lint the acceptance scenarios, steps and driver
 app_desktop_lint: ## lint desktop module
 	cd $(DESKTOP) && go vet ./...
 	cd $(DESKTOP) && golangci-lint run ./... && golangci-lint run -c $(CURDIR)/.golangci-structure.yml ./...
-	cd $(DESKTOP)/editor && npm run lint
-	cd $(DESKTOP)/editor && npm run typecheck
-	cd $(DESKTOP)/flashcards && npm run lint
-	cd $(DESKTOP)/flashcards && npm run typecheck
+	cd $(DESKTOP)/notes/ui && npm run lint
+	cd $(DESKTOP)/notes/ui && npm run typecheck
+	cd $(DESKTOP)/cards/ui && npm run lint
+	cd $(DESKTOP)/cards/ui && npm run typecheck
 
 .PHONY: app_desktop_vulncheck
 app_desktop_vulncheck: ## scan desktop dependencies for vulnerabilities
@@ -645,19 +691,19 @@ app_mobile_build: ## build mobile module
 .PHONY: app_mobile_compile
 app_mobile_compile: ## compile mobile module
 	cd $(MOBILE) && go build ./...
-	cd $(MOBILE) && npm run typecheck
+	cd $(MOBILE)/ui && npm run typecheck
 
 .PHONY: app_mobile_test
 app_mobile_test: ## run mobile tests
 	cd $(MOBILE) && go test ./... $(GO_TEST_FLAGS)
-	cd $(MOBILE) && npm test
+	cd $(MOBILE)/ui && npm test
 
 .PHONY: app_mobile_lint
 app_mobile_lint: ## lint mobile module
 	cd $(MOBILE) && go vet ./...
 	cd $(MOBILE) && golangci-lint run ./... && golangci-lint run -c $(CURDIR)/.golangci-structure.yml ./...
-	cd $(MOBILE) && npm run lint
-	cd $(MOBILE) && npm run typecheck
+	cd $(MOBILE)/ui && npm run lint
+	cd $(MOBILE)/ui && npm run typecheck
 
 .PHONY: app_mobile_vulncheck
 app_mobile_vulncheck: ## scan mobile dependencies for vulnerabilities

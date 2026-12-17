@@ -43,13 +43,13 @@ func TestRuntime_AsksTheServerNothingWhileThePhoneIsSuspended(t *testing.T) {
 	if waits := d.clock.countRunningWaits(); waits != 0 {
 		t.Errorf("%d waits of the sync run after the suspend, want none: the suspended plugin would ask the server again", waits)
 	}
-	// A request the stopped loops sent before Suspend returned can reach the server after it, on a connection accepted before.
-	accepted := server.accepted.Load()
+	// A request the stopped loops sent before Suspend returned can reach the server after it, on a connection opened before.
+	suspended := server.markNow(t)
 	window := time.After(suspendedPeriod)
 	for {
 		select {
 		case <-server.asked:
-			if after := server.getPathsOnConnsAcceptedAfter(accepted); len(after) > 0 {
+			if after := server.getPathsOnConnsAcceptedAfter(suspended); len(after) > 0 {
 				t.Fatalf("the suspended plugin sent %d requests to the sync server, want none: %v", len(after), after)
 			}
 		case <-window:

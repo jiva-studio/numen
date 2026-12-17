@@ -138,7 +138,7 @@ export function createTestHostDeps(deps: Partial<TestHostDeps> = {}): PluginHost
     return picked
   }
   return {
-    window: { ...NO_WINDOW, target: 'desktop.editor', ...pick('window') },
+    window: { ...NO_WINDOW, target: 'desktop.notes', ...pick('window') },
     plugins: { ...NO_PLUGINS, ...pick('plugins') },
     commands: { ...NO_COMMANDS, ...pick('commands') },
     slots: { ...NO_SLOTS, ...pick('slots') },
@@ -158,7 +158,7 @@ type GroupsOf<D> = { readonly [G in keyof D]?: Partial<D[G]> }
 /** The deps of a plugin host from the members a test names, grouped as the host takes them; the rest is the null object of its group. */
 export function fillHostDeps(groups: GroupsOf<PluginHostDeps> = {}): PluginHostDeps {
   return {
-    window: { ...NO_WINDOW, target: 'desktop.editor', ...groups.window },
+    window: { ...NO_WINDOW, target: 'desktop.notes', ...groups.window },
     plugins: { ...NO_PLUGINS, ...groups.plugins },
     commands: { ...NO_COMMANDS, ...groups.commands },
     slots: { ...NO_SLOTS, ...groups.slots },

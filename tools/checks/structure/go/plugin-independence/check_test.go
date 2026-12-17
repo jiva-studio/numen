@@ -24,7 +24,7 @@ func TestPluginDependencyRule_RejectsForeignDependencies(t *testing.T) {
 		{load.Module + "port", true},
 		{load.Module + "domain/plugin", true},
 		{strings.TrimSuffix(load.Module, "/"), true},
-		{load.NumenRoot + "apps/desktop/app", true},
+		{load.NumenRoot + "apps/desktop/notes/app", true},
 		{self, false},
 		{self + "/backend/service", false},
 		{load.SdkModule, false},

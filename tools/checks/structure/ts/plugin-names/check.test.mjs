@@ -60,7 +60,7 @@ describe('a plugin name in the core, a window or a UI library', () => {
     const found = findPluginNames(
       [
         { file: 'libs/core/kernel/domain/searchquery/kind.go', literals: [{ line: 37, value: 'application/pdf' }, { line: 12, value: 'pdf' }] },
-        { file: 'apps/desktop/editor/src/entities/tab/model/kinds.ts', literals: [{ line: 3, value: 'reader:reader-pdf' }, { line: 4, value: 'note' }] },
+        { file: 'apps/desktop/notes/ui/src/entities/tab/model/kinds.ts', literals: [{ line: 3, value: 'reader:reader-pdf' }, { line: 4, value: 'note' }] },
         { file: 'libs/ui/workbench/src/features/x/ui/X.vue', literals: [{ line: 9, value: 'md.numen.notes' }, { line: 10, value: 'card-model ' }] },
       ],
       names,
@@ -69,7 +69,7 @@ describe('a plugin name in the core, a window or a UI library', () => {
       found.map((one) => `${one.file}:${one.line} ${one.symbol}`),
       [
         'libs/core/kernel/domain/searchquery/kind.go:37 "application/pdf" is the md.numen.readers.pdf reader content type',
-        'apps/desktop/editor/src/entities/tab/model/kinds.ts:3 "reader:reader-pdf" is the md.numen.readers.pdf tab kind',
+        'apps/desktop/notes/ui/src/entities/tab/model/kinds.ts:3 "reader:reader-pdf" is the md.numen.readers.pdf tab kind',
         'libs/ui/workbench/src/features/x/ui/X.vue:9 "md.numen.notes" is the md.numen.notes plugin id',
       ],
     )
@@ -107,7 +107,7 @@ describe('the files read', () => {
         'libs/core/kernel/internal/adapterlib/wire/wiretest/testkit.go',
         'libs/core/kernel/usecase/connection/modelcalltest/world.go',
         'libs/core/kernel/domain/searchquery/kind.go',
-        'apps/desktop/editor/src/testing/a.ts',
+        'apps/desktop/notes/ui/src/testing/a.ts',
       ].filter(isGoTestSupport),
       [
         'libs/core/kernel/internal/testsupport/texts.go',

@@ -45,6 +45,6 @@
 ## What an application may keep
 
 - Options and flags, the paths of the platform, the toolkit's window, menu and dialog code, the build of the `container.Config`, and the choice of which window or plugin target the binary serves.
-- A small piece that is specific to one application, such as the plugin target `desktop.flashcards` that the flashcards window serves, stays in that application.
+- A small piece that is specific to one application, such as the plugin target `desktop.cards` that the flashcards window serves, stays in that application.
 - Anything that decides what happens to a note, a vault or a card is a use case; the application calls it through `container`.
-- A toolkit or operating system facility the core needs (a folder dialog, a keychain) is a driven adapter that implements a port; it lives in its own package under `apps/desktop/internal` and is bound in the application's wiring.
+- A toolkit or operating system facility the core needs (a folder dialog, a keychain) is a driven adapter that implements a port; it lives in its own package under `libs/core/kernel/adapter` and is bound in the application's wiring.

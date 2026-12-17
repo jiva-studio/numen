@@ -9,7 +9,9 @@ import (
 )
 
 // Events delivers the settings that change to the readers that joined. Nil events have no reader, and they deliver nothing. It keeps the values the readers were
-// last told, and it holds the stop function of the watch of the file while a reader is joined.
+// last told, and it holds the stop function of the watch of the file while a reader is joined. The last reader
+// to leave calls that stop with no lock held: the stop waits for a refresh under way, and the refresh asks the
+// events.
 type Events struct {
 	mu          sync.Mutex
 	subscribers map[*subscriber]struct{}
@@ -41,29 +43,25 @@ func (e *Events) Join() (changes <-chan []settings.Setting, leave func(), isFirs
 	return one.out, func() {
 		one.once.Do(func() {
 			close(one.leave)
-			e.mu.Lock()
-			defer e.mu.Unlock()
-			delete(e.subscribers, one)
-			if len(e.subscribers) == 0 {
-				e.end()
-			}
+			e.remove(one)()
 		})
 	}, isFirst
 }
 
 // Start sets the values that a change is measured against, and the function that stops the watch of the
-// file after the last reader is removed.
-func (e *Events) Start(values settings.Values, stop func()) {
+// file after the last reader is removed. It returns false when every reader left before, and then the
+// caller stops the watch.
+func (e *Events) Start(values settings.Values, stop func()) bool {
 	if e == nil {
-		return
+		return false
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if len(e.subscribers) == 0 {
-		stop()
-		return
+		return false
 	}
 	e.values, e.stop = values, stop
+	return true
 }
 
 // IsActive reports whether a reader waits for changes.
@@ -76,11 +74,19 @@ func (e *Events) IsActive() bool {
 	return e.values != nil
 }
 
-func (e *Events) end() {
-	if e.stop != nil {
-		e.stop()
+func (e *Events) remove(one *subscriber) func() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	delete(e.subscribers, one)
+	if len(e.subscribers) > 0 {
+		return func() {}
 	}
+	stop := e.stop
 	e.stop, e.values = nil, nil
+	if stop == nil {
+		return func() {}
+	}
+	return stop
 }
 
 // Publish delivers every setting of now that differs from what the readers were last told, as one batch.

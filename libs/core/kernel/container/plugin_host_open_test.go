@@ -9,7 +9,7 @@ import (
 
 func TestOpenPluginRoles_RefusesABuiltInPluginWhoseManifestCannotBeRead(t *testing.T) {
 	_, _, err := container.OpenPluginRoles(container.NewResources(), container.PluginHostRequest{
-		Target: "desktop.editor", Report: func(error) {},
+		Target: "desktop.notes", Report: func(error) {},
 		RegisterBuiltIn: func(registrar container.BuiltInRegistrar) error { return registrar.RegisterBuiltIn([]byte("{"), nil) },
 	})
 
@@ -22,7 +22,7 @@ func TestOpenPluginRoles_OpensTheAccountWhenAsked(t *testing.T) {
 	var follow func(context.Context)
 
 	_, _, err := container.OpenPluginRoles(container.NewResources(), container.PluginHostRequest{
-		Target: "desktop.editor", Report: func(error) {},
+		Target: "desktop.notes", Report: func(error) {},
 		OnAccount: func(got func(context.Context)) { follow = got },
 	})
 

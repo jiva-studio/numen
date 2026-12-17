@@ -12,7 +12,7 @@ set -euo pipefail
 case "$1" in
   compose)
     printf '%s %s\n' "$6" "$3" >> "$STACK_TEST_CALLS"
-    printf '%s %s %s | %s\n' "$6" "${NUMEN_SYNC_IMAGE:-}" "${NUMEN_SYNC_DEVTOOLS_IMAGE:-}" "${*:7}" >> "$STACK_TEST_IMAGES"
+    printf '%s %s %s %s | %s\n' "$6" "${NUMEN_SYNC_IMAGE:-}" "${NUMEN_SYNC_DEVTOOLS_IMAGE:-}" "${NUMEN_MIGRATE_IMAGE:-}" "${*:7}" >> "$STACK_TEST_IMAGES"
     ;;
   volume) ;;
   buildx)
@@ -41,12 +41,13 @@ chmod +x "$temp/curl"
 mkdir "$temp/registry"
 export PATH="$temp:$PATH" STACK_TEST_CALLS="$temp/calls" STACK_TEST_IMAGES="$temp/images" \
   STACK_TEST_INSPECTED="$temp/inspected" STACK_TEST_REGISTRY="$temp/registry"
-export NUMEN_SYNC_IMAGE=test NUMEN_SYNC_DEVTOOLS_IMAGE=test NUMEN_SYNC_PORT_BASE=18787
+export NUMEN_SYNC_IMAGE=test NUMEN_SYNC_DEVTOOLS_IMAGE=test NUMEN_MIGRATE_IMAGE=test NUMEN_SYNC_PORT_BASE=18787
 
 registry=ghcr.io/jiva-studio
 server_a=sha256:$(printf 'a%.0s' {1..64})
 server_c=sha256:$(printf 'c%.0s' {1..64})
 devtools_b=sha256:$(printf 'b%.0s' {1..64})
+migrate_d=sha256:$(printf 'd%.0s' {1..64})
 commit_1=$(printf '1%.0s' {1..40})
 commit_2=$(printf '2%.0s' {1..40})
 
@@ -79,13 +80,15 @@ check_project() {
 check_project numen-sync-other numen-sync-other
 check_project "" numen-sync-test
 
-# resolve pins numen-sync:main and the devtools image of its commit, and a later :main does not move the stand.
+# resolve pins numen-sync:main and the devtools and migration images of its commit, and a later :main does not move the stand.
 publish numen-sync main "$server_a" "$commit_1"
 publish numen-sync-devtools "sha-$commit_1" "$devtools_b" "$commit_1"
-pins=$(env -u NUMEN_SYNC_IMAGE -u NUMEN_SYNC_DEVTOOLS_IMAGE bash tests/server/stack.sh resolve)
+publish numen-migrate "sha-$commit_1" "$migrate_d" "$commit_1"
+pins=$(env -u NUMEN_SYNC_IMAGE -u NUMEN_SYNC_DEVTOOLS_IMAGE -u NUMEN_MIGRATE_IMAGE bash tests/server/stack.sh resolve)
 diff -u <(printf '%s\n' \
   "export NUMEN_SYNC_IMAGE=$registry/numen-sync@$server_a" \
   "export NUMEN_SYNC_DEVTOOLS_IMAGE=$registry/numen-sync-devtools@$devtools_b" \
+  "export NUMEN_MIGRATE_IMAGE=$registry/numen-migrate@$migrate_d" \
   "export NUMEN_SYNC_SOURCE_SHA=$commit_1") <(printf '%s\n' "$pins")
 publish numen-sync main "$server_c" "$commit_2"
 (
@@ -93,27 +96,38 @@ publish numen-sync main "$server_c" "$commit_2"
   : > "$STACK_TEST_IMAGES"
   bash tests/server/stack.sh fresh numen-sync-pinned > /dev/null 2>&1
   bash tests/server/stack.sh fresh numen-sync-pinned > /dev/null 2>&1
-  images="$registry/numen-sync@$server_a $registry/numen-sync-devtools@$devtools_b"
+  images="$registry/numen-sync@$server_a $registry/numen-sync-devtools@$devtools_b $registry/numen-migrate@$migrate_d"
   diff -u <(for _ in 1 2; do
-    printf '%s\n' "pull $images | --quiet sync keys payment stand" \
+    printf '%s\n' "pull $images | --quiet sync keys payment stand migrate" \
       "ps $images | --all --format   container {{.Name}} ({{.Service}})" \
       "down $images | --volumes --remove-orphans" \
       "up $images | --detach --wait --quiet-pull"
   done) "$STACK_TEST_IMAGES"
 )
 
-# A server image named by a tag stays local, and the devtools image beside it is pulled.
+# A server image named by a tag stays local, and the devtools and migration images beside it are pulled.
 : > "$STACK_TEST_IMAGES"
-NUMEN_SYNC_DEVTOOLS_IMAGE='' bash tests/server/stack.sh up numen-sync-local 2> /dev/null
-diff -u <(printf '%s\n' "pull test  | --quiet keys payment stand" "up test  | --detach --wait --quiet-pull") "$STACK_TEST_IMAGES"
+NUMEN_SYNC_DEVTOOLS_IMAGE='' NUMEN_MIGRATE_IMAGE='' bash tests/server/stack.sh up numen-sync-local 2> /dev/null
+diff -u <(printf '%s\n' "pull test   | --quiet keys payment stand migrate" "up test   | --detach --wait --quiet-pull") "$STACK_TEST_IMAGES"
 
 # A devtools image of the server commit that is still missing fails after the tries, naming the commit.
 publish numen-sync main "$server_a" "$commit_2"
 : > "$STACK_TEST_INSPECTED"
-if errors=$(env -u NUMEN_SYNC_IMAGE -u NUMEN_SYNC_DEVTOOLS_IMAGE NUMEN_SYNC_RESOLVE_TRIES=3 NUMEN_SYNC_RESOLVE_INTERVAL=0 \
+if errors=$(env -u NUMEN_SYNC_IMAGE -u NUMEN_SYNC_DEVTOOLS_IMAGE -u NUMEN_MIGRATE_IMAGE NUMEN_SYNC_RESOLVE_TRIES=3 NUMEN_SYNC_RESOLVE_INTERVAL=0 \
   bash tests/server/stack.sh resolve 2>&1 > /dev/null); then
   echo "resolve passed without the devtools image of $commit_2" >&2
   exit 1
 fi
 [[ $errors == *"$commit_2"*"still missing after 3 tries"* ]]
 [ "$(grep -c "numen-sync-devtools:sha-$commit_2" "$STACK_TEST_INSPECTED")" -eq 3 ]
+
+# The migration image of the server commit is waited for as the devtools image is.
+publish numen-sync-devtools "sha-$commit_2" "$devtools_b" "$commit_2"
+: > "$STACK_TEST_INSPECTED"
+if errors=$(env -u NUMEN_SYNC_IMAGE -u NUMEN_SYNC_DEVTOOLS_IMAGE -u NUMEN_MIGRATE_IMAGE NUMEN_SYNC_RESOLVE_TRIES=2 NUMEN_SYNC_RESOLVE_INTERVAL=0 \
+  bash tests/server/stack.sh resolve 2>&1 > /dev/null); then
+  echo "resolve passed without the migration image of $commit_2" >&2
+  exit 1
+fi
+[[ $errors == *"numen-migrate:sha-$commit_2 is still missing after 2 tries"* ]]
+[ "$(grep -c "numen-migrate:sha-$commit_2" "$STACK_TEST_INSPECTED")" -eq 2 ]

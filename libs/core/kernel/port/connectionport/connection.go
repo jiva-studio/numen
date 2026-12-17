@@ -31,7 +31,8 @@ type DetectedConnections interface {
 	Detect(pluginID string)
 	// Refresh asks every provider not asked lately again in the background.
 	Refresh()
-	// WatchChanges signals when an answer changes the detected connections, and returns the function that ends the watch.
+	// WatchChanges signals when an answer changes the detected connections, and returns the function that ends the
+	// watch and closes changes.
 	WatchChanges() (changes <-chan struct{}, stop func())
 }
 

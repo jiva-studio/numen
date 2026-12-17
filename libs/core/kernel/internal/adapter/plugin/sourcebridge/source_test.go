@@ -134,7 +134,7 @@ func (s *mockSourceServer) SearchChunks(
 }
 
 func TestOpenSourceBridgeNoPlugin(t *testing.T) {
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", t.TempDir())
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", t.TempDir())
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}
@@ -168,13 +168,13 @@ func startSource(t *testing.T, mockServer *mockSourceServer) *pluginhost.Host {
 		"name": "Vector Embeddings",
 		"version": "1.0.0",
 		"capabilities": ["search.source"],
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"backend": {"entrypoint": "bin/embeddings"}
 	}`
 	if err := os.WriteFile(filepath.Join(pDir, "manifest.json"), []byte(manifestText), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}

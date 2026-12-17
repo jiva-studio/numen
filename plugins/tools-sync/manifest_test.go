@@ -15,7 +15,7 @@ func TestManifestTargetsTheEditorAndThePhone(t *testing.T) {
 	if err := json.Unmarshal(toolssync.Manifest, &manifest); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"desktop.editor", "mobile.app"} {
+	for _, want := range []string{"desktop.notes", "mobile.notes"} {
 		if !slices.Contains(manifest.Targets, want) {
 			t.Errorf("targets = %v, want %s among them", manifest.Targets, want)
 		}

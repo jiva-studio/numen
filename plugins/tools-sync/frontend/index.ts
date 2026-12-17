@@ -11,6 +11,7 @@ import { ConfirmDialog, getCurrentDate, reportFailure } from '@numen/ui'
 import { accountClient } from './account'
 import { GLOBAL_TIMER } from './api/polling'
 import { createAcceptDialog, createShareDialog, createSharingClients } from './shares'
+import { canSendChanges, subscriptionClient } from './subscription'
 import { createSharesPage } from './ui/sharesPage'
 import { createSubscriptionView } from './ui/subscriptionView'
 import { registerUnsync } from './ui/unsyncCommand'
@@ -192,8 +193,9 @@ const connectCloudCopy = async (
 const registerSync = (
   plugin: PluginContext,
   host: HostServices,
-  refreshStatus: () => void,
+  actions: { readonly refreshStatus: () => void; readonly openPlans: (() => void) | undefined },
 ): (() => Promise<void>) => {
+  const { refreshStatus, openPlans } = actions
   const show = (failure: unknown): void => host.ui.notices.show(getFailureText(failure), 'error')
   const choose = async (
     vaultId: string,
@@ -227,9 +229,12 @@ const registerSync = (
           properties: { vault: vaultId },
         })
         .catch(() => undefined)
-      const outcome = await startSync(vaultsClient, vaultId)
+      const outcome = await startSync(vaultsClient, vaultId, async () =>
+        canSendChanges((await subscriptionClient.getSubscription()).phase),
+      )
       refreshStatus()
-      if (outcome.kind === 'choose') {
+      if (outcome.kind === 'noPlan') openPlans?.()
+      else if (outcome.kind === 'choose') {
         await choose(vaultId, outcome.name, outcome.cloud)
       } else host.ui.notices.show(getOutcomeText(outcome.kind))
     } catch (failure) {
@@ -276,7 +281,10 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
     getVaultIds: () => host.vault.vaults?.getState().vaults.map((one) => one.id) ?? [],
     onIdentityChange: () => host.events.emitVaultChange({}),
   })
-  const sync = registerSync(plugin, host, status.refresh)
+  const sync = registerSync(plugin, host, {
+    refreshStatus: status.refresh,
+    openPlans: openIdentity,
+  })
   state.currentVault.setSyncAction(sync)
   const watched = host.vault.vaults?.watch((vaults) => state.currentVault.set(vaults.current))
   if (watched !== undefined) plugin.identity.subscriptions.push(watched)

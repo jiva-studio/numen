@@ -375,7 +375,7 @@ function buildPluginBinary(runnerTemp, name, importsWazero) {
   })
   const binary = join(
     runnerTemp,
-    'Numen.app',
+    'Numen Notes.app',
     'Contents',
     'Resources',
     'plugins',
@@ -426,7 +426,7 @@ test('the macOS bundle lets only the plugins that link wazero run unsigned execu
   const runnerTemp = createRunnerTemp(context)
   const pdf = buildPluginBinary(runnerTemp, 'readers-pdf', true)
   const epub = buildPluginBinary(runnerTemp, 'readers-epub', false)
-  mkdirSync(join(runnerTemp, 'Numen Flashcards.app'), { recursive: true })
+  mkdirSync(join(runnerTemp, 'Numen Cards.app'), { recursive: true })
   const { tools, log } = writeFakeCodesign(runnerTemp)
   const step = getStep(readWorkflow('release'), 'macos', 'Sign application bundle')
 
@@ -446,7 +446,7 @@ test('the macOS bundle lets only the plugins that link wazero run unsigned execu
   assert.match(readEntitlements(log, pdf), UNSIGNED_EXECUTABLE_MEMORY)
   assert.doesNotMatch(readEntitlements(log, epub), UNSIGNED_EXECUTABLE_MEMORY)
   assert.doesNotMatch(
-    readEntitlements(log, join(runnerTemp, 'Numen.app')),
+    readEntitlements(log, join(runnerTemp, 'Numen Notes.app')),
     UNSIGNED_EXECUTABLE_MEMORY,
   )
 })
@@ -484,7 +484,7 @@ function checkWindowsGui(binary) {
   })
 }
 
-// Guards the check the Windows build runs on numen.exe and numen-flashcards.exe: a console program
+// Guards the check the Windows build runs on numen-notes.exe and numen-cards.exe: a console program
 // opens a console window beside the app.
 test('the Windows build accepts a window program and refuses a console program', (context) => {
   const runnerTemp = createRunnerTemp(context)
@@ -510,8 +510,8 @@ const STORE_IDENTITY = {
 }
 
 function stageStorePackage(runnerTemp, version) {
-  writeFileSync(join(runnerTemp, 'numen.exe'), 'an invented numen.exe')
-  writeFileSync(join(runnerTemp, 'numen-flashcards.exe'), 'an invented numen-flashcards.exe')
+  writeFileSync(join(runnerTemp, 'numen-notes.exe'), 'an invented numen-notes.exe')
+  writeFileSync(join(runnerTemp, 'numen-cards.exe'), 'an invented numen-cards.exe')
   mkdirSync(join(runnerTemp, 'plugins', 'md.numen.notes'), { recursive: true })
   writeFileSync(join(runnerTemp, 'plugins', 'md.numen.notes', 'manifest.json'), '{}')
   const context = { ...STORE_IDENTITY, 'needs.naming.outputs.version': version }
@@ -561,8 +561,8 @@ for (const [channel, packageVersion] of [
     assert.deepEqual(
       applications.map(({ Id, Executable, EntryPoint }) => [Id, Executable, EntryPoint]),
       [
-        ['Numen', 'numen.exe', 'Windows.FullTrustApplication'],
-        ['Flashcards', 'numen-flashcards.exe', 'Windows.FullTrustApplication'],
+        ['Notes', 'numen-notes.exe', 'Windows.FullTrustApplication'],
+        ['Cards', 'numen-cards.exe', 'Windows.FullTrustApplication'],
       ],
     )
     for (const { Executable } of applications)

@@ -8,7 +8,7 @@ import { STAND_IN_CONNECTION, STAND_IN_MODEL, startStandIns } from './stand-ins.
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const sourceVault = path.resolve(__dirname, '../../../vault')
 const repoRoot = path.resolve(__dirname, '../../../..')
-const binaryPath = path.resolve(repoRoot, 'apps/desktop/numen-flashcards-debug')
+const binaryPath = path.resolve(repoRoot, 'apps/desktop/numen-cards-debug')
 const pluginsPath = path.resolve(repoRoot, 'plugins')
 
 const port = process.env.NUMEN_FLASHCARDS_TEST_PORT ?? '3457'

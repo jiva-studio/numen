@@ -48,7 +48,7 @@ func TestRestoreSettingReplacesTheValueOrRemovesTheSetting(t *testing.T) {
 }
 
 func TestAFailedStartForAListenerIsReportedOnlyOnce(t *testing.T) {
-	supervision := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor").Supervision
+	supervision := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes").Supervision
 	failure := errors.New("exec format error")
 
 	if supervision.Failures.MarkTargetResult("md.numen.sample", failure) {

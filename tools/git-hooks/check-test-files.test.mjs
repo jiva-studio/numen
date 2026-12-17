@@ -24,12 +24,12 @@ test('getTitleType reads the type of a title with or without a scope', () => {
 test('isTestMaterial accepts tests, test support and mutation config', () => {
   for (const file of [
     'libs/shared/note/domain/match_test.go',
-    'apps/desktop/editor/src/entities/note/model/buffer/notes.test.ts',
+    'apps/desktop/notes/ui/src/entities/note/model/buffer/notes.test.ts',
     'tests/e2e/desktop/tests/open.spec.ts',
     'libs/ui/components/src/button/Button.stories.ts',
     'libs/shared/protocol/testdata/templates.json',
     'tests/e2e/desktop/fixtures/vault.ts',
-    'apps/desktop/editor/src/testing/mocks/note.ts',
+    'apps/desktop/notes/ui/src/testing/mocks/note.ts',
     'libs/core/kernel/internal/testsupport/plugintest/host.go',
     'libs/plugin/sdk-go/server/servertest/server.go',
     'libs/plugin/sdk-ts/test/setup.ts',
@@ -46,7 +46,7 @@ test('isTestMaterial refuses production code', () => {
     'libs/plugin/sdk-go/connection/client.go',
     'plugins/views-flashcards-studio/backend/domain/format/deck.go',
     'plugins/views-flashcards-studio/manifest.json',
-    'apps/desktop/editor/src/entities/note/model/buffer/notes.ts',
+    'apps/desktop/notes/ui/src/entities/note/model/buffer/notes.ts',
     'plugins/connections-llm/backend/fakeopenai/server.go',
     'tools/ci-mutation/mutate.mjs',
   ]) {

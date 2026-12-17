@@ -69,7 +69,7 @@ jobs:
           GOLANGCI_LINT_CACHE: ${{ env.GOLANGCI_LINT_CACHE }}/core
         run: |
           set -euo pipefail
-          for module in libs/core/kernel libs/shared/atomicfile libs/shared/identity libs/shared/note libs/plugin/catalog libs/shared/protocol; do
+          for module in libs/core/kernel libs/core/platform libs/shared/atomicfile libs/shared/identity libs/shared/note libs/plugin/catalog libs/shared/protocol; do
             echo "::group::$module"
             (
               cd "$module"
@@ -175,7 +175,7 @@ jobs:
           GOLANGCI_LINT_CACHE: ${{ env.GOLANGCI_LINT_CACHE }}/desktop
         run: |
           set -euo pipefail
-          unformatted=$(gofmt -l ./cmd ./internal ./build/pgonorm ./build/tools)
+          unformatted=$(gofmt -l ./notes ./cards ./shell ./build/pgonorm ./build/tools)
           if [ -n "$unformatted" ]; then echo "not gofmt-ed:"; echo "$unformatted"; exit 1; fi
           for module in . build/pgonorm build/tools; do
             echo "::group::apps/desktop/$module"
@@ -209,15 +209,40 @@ jobs:
         with:
           working-directory: apps/desktop
 
+      - name: Lint the command line
+        if: ${{ !cancelled() && inputs.desktop }}
+        working-directory: apps/cli
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/desktop
+          GOLANGCI_LINT_CACHE: ${{ env.GOLANGCI_LINT_CACHE }}/desktop
+        run: |
+          set -euo pipefail
+          unformatted=$(gofmt -l ./cmd)
+          if [ -n "$unformatted" ]; then echo "not gofmt-ed:"; echo "$unformatted"; exit 1; fi
+          for goos in linux windows; do
+            GOOS=$goos go vet ./...
+            GOOS=$goos golangci-lint run --timeout 15m ./...
+            GOOS=$goos golangci-lint run --timeout 15m -c "$GITHUB_WORKSPACE/.golangci-structure.yml" ./...
+            GOOS=$goos go vet -tags numen_debug ./...
+            GOOS=$goos golangci-lint run --timeout 15m --build-tags numen_debug ./...
+          done
+
+      - if: ${{ !cancelled() && inputs.desktop }}
+        uses: ./.github/actions/govulncheck
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/desktop
+        with:
+          working-directory: apps/cli
+
       - name: Lint the mobile app
         if: ${{ !cancelled() && inputs.mobile }}
-        working-directory: apps/mobile
+        working-directory: apps/mobile/notes
         env:
           GOCACHE: ${{ env.GO_BUILD_CACHE }}/mobile
           GOLANGCI_LINT_CACHE: ${{ env.GOLANGCI_LINT_CACHE }}/mobile
         run: |
           set -euo pipefail
-          unformatted=$(gofmt -l ./bind ./cmd tools.go)
+          unformatted=$(gofmt -l ./core ./cmd ./internal tools.go)
           if [ -n "$unformatted" ]; then echo "not gofmt-ed:"; echo "$unformatted"; exit 1; fi
           go vet ./...
           golangci-lint run --timeout 15m ./...
@@ -228,10 +253,10 @@ jobs:
         env:
           GOCACHE: ${{ env.GO_BUILD_CACHE }}/mobile
         with:
-          working-directory: apps/mobile
+          working-directory: apps/mobile/notes
 
       - if: ${{ !cancelled() && inputs.protocol }}
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -298,6 +323,23 @@ jobs:
             exit 1
           }
 
+      # The messages of Numen Compute, which the Compute plugin and the Compute server both import.
+      - name: Lint the compute protocol schema and verify the generated code
+        if: ${{ !cancelled() && inputs.protocol }}
+        working-directory: libs/shared/computeprotocol
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/protocol
+        run: |
+          set -euo pipefail
+          go install tool
+          buf lint
+          buf generate
+          git add -AN -- gen
+          git diff --exit-code -- gen || {
+            echo "::error::the schema changed and the generated code was not regenerated — run: make generate"
+            exit 1
+          }
+
       # Each part keeps its build cache in a directory of its own, so a run trims the parts that ran.
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/save-go-cache
@@ -330,7 +372,7 @@ jobs:
           go-version-file: libs/core/kernel/go.mod
           cache-key: core-test-${{ matrix.race && 'race' || 'plain' }}
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 
@@ -359,7 +401,7 @@ jobs:
           RACE: ${{ matrix.race && '-race' || '' }}
         run: |
           set -euo pipefail
-          for module in libs/core/kernel libs/shared/atomicfile libs/shared/identity libs/shared/note libs/plugin/catalog; do
+          for module in libs/core/kernel libs/core/platform libs/shared/atomicfile libs/shared/identity libs/shared/note libs/plugin/catalog; do
             echo "::group::$module"
             (cd "$module" && go test ${RACE:+"$RACE"} ./...)
             echo "::endgroup::"
@@ -428,7 +470,7 @@ jobs:
           go-version-file: libs/core/kernel/go.mod
           cache-key: structure-checks
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -478,8 +520,8 @@ jobs:
         run: |
           set -euo pipefail
           go test -race ./...
-          go test -race -tags numen_debug ./internal/debugserve ./app ./cmd/numen-cli ./cmd/numen-flashcards
-          go build -race -o /dev/null ./cmd/numen
+          go test -race -tags numen_debug ./shell/debugserve ./notes/app ./cards/cmd/numen-cards
+          go build -race -o /dev/null ./notes/cmd/numen-notes
 
       # The command line binary is built for machines it is not built on.
       - name: Build and test the command line binary
@@ -488,32 +530,42 @@ jobs:
           GOCACHE: ${{ env.GO_BUILD_CACHE }}/desktop
         run: |
           set -euo pipefail
+          (cd apps/cli && go test -race ./... && go test -race -tags numen_debug ./...)
           for target in darwin/arm64 windows/amd64 linux/arm64; do
-            (cd apps/desktop && GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go build -o /dev/null ./cmd/numen-cli)
+            (cd apps/cli && GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go build -o /dev/null ./cmd/numen)
           done
           (cd apps/desktop/build/pgonorm && go build -o /dev/null .)
           tests/e2e/cli/plugin-commands.sh
 
       - name: Test the mobile app
         if: ${{ !cancelled() && inputs.mobile }}
-        working-directory: apps/mobile
+        working-directory: apps/mobile/notes
         env:
           GOCACHE: ${{ env.GO_BUILD_CACHE }}/mobile
           TMPDIR: /dev/shm
         run: go test -race ./...
 
-      # The core serves a plugin linked into its own binary inside its process, the way the phone will
-      # run them. Its test ran with the mobile app, so this run reads the result from the cache.
-      - name: Build and test the core with linked plugins
+      # The dev core of `npm run dev` and Core.SetPageOrigin exist only under the numen_debug tag.
+      - name: Build and test the phone dev core
         if: ${{ !cancelled() && inputs.mobile }}
-        working-directory: apps/mobile
+        working-directory: apps/mobile/notes
         env:
           GOCACHE: ${{ env.GO_BUILD_CACHE }}/mobile
           TMPDIR: /dev/shm
         run: |
           set -euo pipefail
-          go build -o /dev/null ./cmd/numen-linked
-          go test -race ./cmd/numen-linked
+          go build -tags numen_debug -o /dev/null ./cmd/dev
+          go test -race -tags numen_debug ./cmd/dev ./core
+
+      # The Android build binds the core against modernc.org/libc with patches/ applied. The check fails when
+      # patches/ has no folder for the libc version the module graph selects, or when the patched libc still makes a
+      # system call Android refuses.
+      - name: Check the patched libc of the Android build
+        if: ${{ !cancelled() && inputs.mobile }}
+        working-directory: apps/mobile/notes
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/mobile
+        run: make check_libc
 
       - name: Test the plugin SDK
         if: ${{ !cancelled() && inputs.sdk_go }}

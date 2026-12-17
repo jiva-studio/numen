@@ -1,0 +1,15 @@
+/**
+ * The phone's application.
+ *
+ * A link leading out of it is the platform's: the WebView hands an address off
+ * the page's own host to whatever opens one on the phone, and loads none of it
+ * itself. Holding the window in the page, as the desktop windows do, would take
+ * that away and put nothing in its place; `server.allowNavigation` widens it.
+ */
+import { createApp } from 'vue'
+import '@numen/ui/styles.css'
+import '@numen/mobile-ui/styles.css'
+import './app/app.css'
+import App from './app/App.vue'
+
+createApp(App).mount('#app')

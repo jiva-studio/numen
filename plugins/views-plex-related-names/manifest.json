@@ -5,7 +5,7 @@
   "protocol": 1,
   "description": "Names of the notes related to the notes of the plex",
   "capabilities": [],
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "contributes": {
     "feature": "plex related names",
     "category": "views",

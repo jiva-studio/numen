@@ -73,7 +73,7 @@ func TestEachPassReportsItsProgressToTheCaller(t *testing.T) {
 	isolateHome(t)
 	v, readers := vaultAt(t, vaulttest.CreateVaultDir(t))
 	db := openIndex(t)
-	if err := db.Chunks().VectorIndex().FitVectors(t.Context(), width, pointing{}.Describe().Recipe()); err != nil {
+	if err := db.Chunks().VectorIndex().FitVectors(t.Context(), width, pointing{}.Describe().Recipe(), "test model"); err != nil {
 		t.Fatal(err)
 	}
 	embed := embedchunks.NewEmbed(readers, db.Chunks().Sources(), db.Chunks().Sources(), testsupport.FreeIndexClaim{}, nil, sourcefake.Wrap(pointing{}))
@@ -171,7 +171,7 @@ func TestVectorsThatStoppedAreReportedWithWhatWasCompleted(t *testing.T) {
 	isolateHome(t)
 	v, readers := vaultAt(t, vaulttest.CreateVaultDir(t))
 	db := openIndex(t)
-	if err := db.Chunks().VectorIndex().FitVectors(t.Context(), width, pointing{}.Describe().Recipe()); err != nil {
+	if err := db.Chunks().VectorIndex().FitVectors(t.Context(), width, pointing{}.Describe().Recipe(), "test model"); err != nil {
 		t.Fatal(err)
 	}
 	stopErr := errors.New("the model has stopped")

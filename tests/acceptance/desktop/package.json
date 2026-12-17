@@ -21,19 +21,20 @@
   },
   "devDependencies": {
     "@cucumber/cucumber-expressions": "^20.2.0",
-    "@cucumber/gherkin": "^43.0.0",
+    "@cucumber/gherkin": "^43.1.0",
     "@cucumber/messages": "^35.0.0",
-    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/inter": "^5.3.1",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.6",
     "eslint": "^10.16.0",
-    "globals": "^17.12.0",
+    "globals": "^17.15.0",
     "gplint": "^2.6.2",
     "jsqr": "^1.4.0",
-    "lucide": "^1.83.0",
-    "playwright": "^1.65.1",
+    "lucide": "^1.89.0",
+    "playwright": "^1.65.2",
     "playwright-bdd": "^9.2.1",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.74.0",
+    "typescript-eslint": "^8.75.0",
     "vitest": "^5.0.3"
   }
 }

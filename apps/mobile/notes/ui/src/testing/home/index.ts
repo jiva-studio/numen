@@ -1,0 +1,46 @@
+/**
+ * The phone screen over a core held in memory: two made-up vaults with their notes, files and relations, one vault
+ * in Numen Sync, the chats with an agent that answers from a few rules, and the real Plex plugin.
+ */
+import { createFileApi } from '@/entities/file'
+import type { IdentityApi } from '@/entities/identity'
+import { createNoteApi } from '@/entities/note'
+import { createVaultApi } from '@/entities/vault'
+import { asFailure, asValue } from '@numen/result'
+import type { VaultChangeEvent } from '@numen/plugin-host'
+import { createStoryCore } from './fixtures/core'
+
+export { CHATS, ask } from './fixtures/chats'
+export { useListeningStandIn } from './fixtures/listening'
+export { startPlex } from './fixtures/plex'
+
+async function* watchNothing(signal: AbortSignal): AsyncGenerator<VaultChangeEvent> {
+  await new Promise((resolve) => signal.addEventListener('abort', resolve))
+  yield* []
+}
+
+/** The phone already has its identity, as the vault in Numen Sync implies; making or restoring one is refused. */
+const IDENTITY: IdentityApi = {
+  getIdentity: () =>
+    Promise.resolve(
+      asValue({ accountFingerprint: 'story-account', deviceFingerprint: 'story-phone' }),
+    ),
+  generateWords: () => Promise.resolve(asFailure('not in the story')),
+  createIdentity: () => Promise.resolve(asFailure('not in the story')),
+  startRestore: () => Promise.resolve(asFailure('not in the story')),
+}
+
+/** The calls the home screen makes, answered by a core in memory that opens with the garden. */
+export function createStoryPhone() {
+  const core = createStoryCore()
+  return {
+    clients: core.clients,
+    getVault: () => ({ id: core.getVault().id, name: core.getVault().name }),
+    getEntries: () => core.getVault().entries,
+    notes: createNoteApi(core.clients.notes),
+    files: createFileApi(core.clients),
+    vaults: createVaultApi(core.clients, '/phone'),
+    identity: IDENTITY,
+    watch: watchNothing,
+  }
+}

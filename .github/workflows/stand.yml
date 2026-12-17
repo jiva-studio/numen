@@ -34,6 +34,7 @@ jobs:
       matrix: ${{ steps.matrix.outputs.matrix }}
       server-image: ${{ steps.pin.outputs.server-image }}
       devtools-image: ${{ steps.pin.outputs.devtools-image }}
+      migrate-image: ${{ steps.pin.outputs.migrate-image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,7 +48,7 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if ! docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"; then
-            echo "::error title=No access to the server images::The login to ghcr.io was denied. Add the repository jiva-studio/numen with Read in the package settings of both numen-sync and numen-sync-devtools (Packages, package settings, Manage Actions access)."
+            echo "::error title=No access to the server images::The login to ghcr.io was denied. Add the repository jiva-studio/numen with Read in the package settings of numen-sync, numen-sync-devtools and numen-migrate (Packages, package settings, Manage Actions access)."
             exit 1
           fi
 
@@ -62,6 +63,7 @@ jobs:
           {
             echo "server-image=$NUMEN_SYNC_IMAGE"
             echo "devtools-image=$NUMEN_SYNC_DEVTOOLS_IMAGE"
+            echo "migrate-image=$NUMEN_MIGRATE_IMAGE"
           } >> "$GITHUB_OUTPUT"
           {
             echo '### Stand'
@@ -72,6 +74,7 @@ jobs:
             echo "| Server commit | \`$NUMEN_SYNC_SOURCE_SHA\` |"
             echo "| numen-sync | \`$NUMEN_SYNC_IMAGE\` |"
             echo "| numen-sync-devtools | \`$NUMEN_SYNC_DEVTOOLS_IMAGE\` |"
+            echo "| numen-migrate | \`$NUMEN_MIGRATE_IMAGE\` |"
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - id: matrix
@@ -90,6 +93,7 @@ jobs:
     env:
       NUMEN_SYNC_IMAGE: ${{ needs.plan.outputs.server-image }}
       NUMEN_SYNC_DEVTOOLS_IMAGE: ${{ needs.plan.outputs.devtools-image }}
+      NUMEN_MIGRATE_IMAGE: ${{ needs.plan.outputs.migrate-image }}
       NUMEN_SYNC_TEST_REQUIRED: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -153,6 +157,7 @@ jobs:
     env:
       NUMEN_SYNC_IMAGE: ${{ needs.plan.outputs.server-image }}
       NUMEN_SYNC_DEVTOOLS_IMAGE: ${{ needs.plan.outputs.devtools-image }}
+      NUMEN_MIGRATE_IMAGE: ${{ needs.plan.outputs.migrate-image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -166,7 +171,7 @@ jobs:
       - name: Start the stand
         run: bash tests/server/stack.sh fresh "$NUMEN_SYNC_OWN_STACK" > /dev/null
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -188,7 +193,7 @@ jobs:
       - name: Unpack the build
         run: |
           tar -xf "$RUNNER_TEMP/e2e-build.tar"
-          if ldd apps/desktop/numen-debug | grep 'not found'; then exit 1; fi
+          if ldd apps/desktop/numen-notes-debug | grep 'not found'; then exit 1; fi
 
       - name: Run stand acceptance scenarios
         working-directory: tests/acceptance/desktop

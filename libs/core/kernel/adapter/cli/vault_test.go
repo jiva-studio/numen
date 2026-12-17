@@ -78,7 +78,7 @@ func (s *session) runBrokenVault(adjust func(*vaultParts), args ...string) (stri
 func TestVaultCommand_RequiresSubcommand(t *testing.T) {
 	t.Parallel()
 	_, err := runWithDeps(stubSession{Vaults: createVaultList(getNotebook())}, "vault")
-	if err == nil || !strings.Contains(err.Error(), "usage:\n  numen-cli vault add <path>") {
+	if err == nil || !strings.Contains(err.Error(), "usage:\n  numen vault add <path>") {
 		t.Errorf("vault with no command answered %v", err)
 	}
 }
@@ -86,11 +86,11 @@ func TestVaultCommand_RequiresSubcommand(t *testing.T) {
 func TestAVaultCommandNeedsItsArguments(t *testing.T) {
 	t.Parallel()
 	for usage, args := range map[string][]string{
-		"usage: numen-cli vault add <path> [--name <name>]": {"vault", "add"},
-		"usage: numen-cli vault rename <vault> <new name>":  {"vault", "rename", "notebook"},
-		"usage: numen-cli vault remove <vault>":             {"vault", "remove"},
-		"usage: numen-cli vault erase <vault> [--yes]":      {"vault", "erase"},
-		"usage: numen-cli vault open <vault>":               {"vault", "open"},
+		"usage: numen vault add <path> [--name <name>]": {"vault", "add"},
+		"usage: numen vault rename <vault> <new name>":  {"vault", "rename", "notebook"},
+		"usage: numen vault remove <vault>":             {"vault", "remove"},
+		"usage: numen vault erase <vault> [--yes]":      {"vault", "erase"},
+		"usage: numen vault open <vault>":               {"vault", "open"},
 	} {
 		out, err := runWithDeps(stubSession{Vaults: createVaultList(getNotebook())}, args...)
 		if err == nil || err.Error() != usage {
@@ -306,7 +306,7 @@ func TestAMachineWithNowhereToInsertItReturnsHowToForgetTheVault(t *testing.T) {
 	s.trash(machine.ErrNoTrash)
 
 	_, err := s.run("vault", "erase", "kept", "--yes")
-	if err == nil || !strings.HasSuffix(err.Error(), " — take it off the list with: numen-cli vault remove kept") {
+	if err == nil || !strings.HasSuffix(err.Error(), " — take it off the list with: numen vault remove kept") {
 		t.Errorf("erasing answered %v", err)
 	}
 }

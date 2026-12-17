@@ -24,7 +24,7 @@ func newAuditedHandler(t *testing.T, audits []catalog.Audit) *windowcatalog.Hand
 		Revocations: nil,
 	}}
 	service, err := catalog.NewService(catalog.Config{
-		Target:   "desktop.editor",
+		Target:   "desktop.notes",
 		Sources:  []catalog.Source{catalogtest.NewFakeSource("local", entry("org.example.pdf", catalog.StateInstalled, "pdf"))},
 		Security: feed, InstallDir: "", CacheDir: "",
 	})

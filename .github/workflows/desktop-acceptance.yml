@@ -59,7 +59,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -80,7 +80,7 @@ jobs:
       - name: Unpack the build
         run: |
           tar -xf "$RUNNER_TEMP/e2e-build.tar"
-          if ldd apps/desktop/numen-debug | grep 'not found'; then exit 1; fi
+          if ldd apps/desktop/numen-notes-debug | grep 'not found'; then exit 1; fi
 
       - name: Allow user namespaces, where the suite cuts the network
         run: |
@@ -129,7 +129,7 @@ jobs:
             /package-lock.json
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 

@@ -24,6 +24,7 @@ export {
   createLicenseRpc,
   createIdentityRpc,
   createKeyFileRpc,
+  createVectorRecipeRpc,
   NAME_SOURCE,
   type NameSourceCode,
   NOTE_MARKER,
@@ -142,6 +143,13 @@ export {
   type KeyFileState,
   createKeyFileClient,
 } from './keyfile'
+export {
+  type VectorRecipe,
+  type VectorRecipeClient,
+  type VectorRecipeFailure,
+  type VectorRecipeRpc,
+  createVectorRecipeClient,
+} from './vectorrecipes'
 export {
   NoteGraphSchema,
   type Entry,

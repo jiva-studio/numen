@@ -160,7 +160,7 @@ func TestEnteringSafeModeStopsRunningPlugins(t *testing.T) {
 // ResolveCapability reports why no plugin responds: none declares the
 // capability, or those that do are disabled or turned off by safe mode.
 func TestResolveCapabilityReturnsWhyNoPluginAnswers(t *testing.T) {
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes")
 	for _, id := range []string{"md.numen.b", "md.numen.a"} {
 		setPlugin(host.Management, id, manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: id, Capabilities: []string{"org.example.widget"}}})
 	}
@@ -209,7 +209,7 @@ func TestResolveCapabilityReturnsWhyNoPluginAnswers(t *testing.T) {
 // A plugin EnsureActive cannot start is distinguished from one that is absent
 // or turned off.
 func TestEnsureActiveReturnsWhyAPluginIsUnavailable(t *testing.T) {
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes")
 	setPlugin(host.Management, "md.numen.a", manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "md.numen.a"}})
 	if err := setEnabled(t.Context(), host, "md.numen.a", false); err != nil {
 		t.Fatal(err)
@@ -227,7 +227,7 @@ func TestEnsureActiveReturnsWhyAPluginIsUnavailable(t *testing.T) {
 }
 
 func TestTriggerEventContinuesPastAFailingPlugin(t *testing.T) {
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes")
 	for _, id := range []string{"a.failing", "b.working"} {
 		setPlugin(host.Management, id, manifest.DiscoveredPlugin{Manifest: manifest.Manifest{
 			ID: id, ActivationEvents: []manifest.ActivationEvent{{Event: manifest.ActivationEventIndexChanged}}, Backend: manifest.Backend{Entrypoint: "bin/plugin"},
@@ -256,7 +256,7 @@ func TestTriggerEventContinuesPastAFailingPlugin(t *testing.T) {
 }
 
 func TestAFailedEvictionIsReportedAndNotCountedAsEvicted(t *testing.T) {
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor")
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes")
 	var reported []error
 	host.Supervision.Failures.SetErrorHandler(func(err error) { reported = append(reported, err) })
 	cmd := wiretest.NewIdleCommand(t.Context())

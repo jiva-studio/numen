@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "protocol": 1,
   "description": "Synchronizes your vaults across devices",
-  "targets": ["desktop.editor", "mobile.app"],
+  "targets": ["desktop.notes", "mobile.notes"],
   "activationEvents": [{ "event": "onFilesChanged" }],
   "contributes": {
     "category": "tools",

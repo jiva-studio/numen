@@ -33,7 +33,7 @@ func (t *toolset) buildRegistry() (*tools.Registry, error) {
 	err := tools.Add(registry, tools.Spec{
 		Name:  "transcript_create",
 		Title: "Transcribe a recording",
-		Description: "Start the transcription of one " + formats + " recording of the vault, with the model the " +
+		Description: "Start the transcription of one " + formats + " recording of the vault, through the connection the " +
 			"plugin's setting selects, and return its task id without waiting. The transcript is stored as a " +
 			"text version of the recording, which is read and searched as it is written. A " +
 			"transcription takes about as long as the recording. A file that is not in the vault, or is not a " +

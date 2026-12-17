@@ -1,6 +1,6 @@
 ---
 name: nm-place-window
-description: Says which Feature-Sliced Design layer, slice and segment a piece of window frontend code belongs to, and how a slice is shaped. Load it before adding or moving code in apps/desktop/editor, apps/desktop/flashcards or another window (apps/mobile), and when reviewing where a change puts a core call, a type, a command, a composable, a component or a story.
+description: Says which Feature-Sliced Design layer, slice and segment a piece of window frontend code belongs to, and how a slice is shaped. Load it before adding or moving code in apps/desktop/notes/ui, apps/desktop/cards/ui or another window (apps/mobile/notes/ui), and when reviewing where a change puts a core call, a type, a command, a composable, a component or a story.
 paths:
   - 'apps/**'
 ---
@@ -74,7 +74,7 @@ A model never imports the wire. The `model` of a slice imports its own `api` seg
 ## Target layout of the editor
 
 ```text
-apps/desktop/editor/src/
+apps/desktop/notes/ui/src/
 ├── main.ts                       entry: creates the window with app/ and mounts it
 ├── app/                          composition and wiring only
 │   ├── App.vue                   the root: places the shell, the pages and the notices
@@ -118,12 +118,12 @@ A folder in this tree that does not exist yet is created when its first code arr
 The flashcards window is the plugin host plus a vault chooser: the plugins of its target draw the cards, so the window holds no card logic.
 
 ```text
-apps/desktop/flashcards/src/
+apps/desktop/cards/ui/src/
 ├── main.ts                       entry: mounts app/ and hands external links to the opener of @numen/workbench
 ├── app/
 │   ├── App.vue                   the root: the chooser, or the plugin view for the chosen vault
 │   ├── window/                   createWindow(): creates the notices, the tabs and the services in the order they depend on each other, then the host
-│   ├── plugins/                  the loader's createPluginHost for the target desktop.flashcards: binds the tabs, vaults, commands (none) and background tasks
+│   ├── plugins/                  the loader's createPluginHost for the target desktop.cards: binds the tabs, vaults, commands (none) and background tasks
 │   └── app.css                   the entry style sheet
 ├── pages/
 │   └── vault-chooser/            the screen with the vaults to choose from: ui/ (VaultChooser.vue, MountedView.vue: renders a view a plugin declares into an element), lib/ (rows, the key that opens a vault)
@@ -177,7 +177,7 @@ A type that two slices use lives in the lowest layer that makes sense:
 
 ## Other windows
 
-`apps/mobile` is one Capacitor window over the same core client. Its code takes the same layers, segments and rules as the editor: a new call to the core is in an `api/` segment, a screen is a page, a scenario is a feature. This skill covers windows, libraries and plugins. `apps/landing` and `apps/docs` are Astro sites outside its scope until they pass the same checks.
+`apps/mobile/notes/ui` is one Capacitor window over the same core client. Its code takes the same layers, segments and rules as the editor: a new call to the core is in an `api/` segment, a screen is a page, a scenario is a feature. This skill covers windows, libraries and plugins. `apps/landing` and `apps/docs` are Astro sites outside its scope until they pass the same checks.
 
 ## Size and role
 

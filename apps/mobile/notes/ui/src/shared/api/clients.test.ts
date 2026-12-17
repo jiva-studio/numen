@@ -1,0 +1,89 @@
+/**
+ * Where the phone connects to the core: the plugin that starts it, and the address each client
+ * uses.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createMobileClients, startCore } from './clients'
+
+const PORT = 41234
+
+const plugin = vi.hoisted(() => ({
+  start: vi.fn(async () => ({
+    port: 41234,
+    dir: '/data/vault',
+    token: 't0ken',
+    syncService: 'test.sync.service',
+  })),
+}))
+
+vi.mock('@capacitor/core', () => ({
+  registerPlugin: (name: string) =>
+    name === 'NumenCore'
+      ? plugin
+      : { start: async () => Promise.reject(new Error(`no plugin named ${name}`)) },
+}))
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('startCore and createMobileClients', () => {
+  it('starts NumenCore and binds note and file clients to its loopback port with bearer auth', async () => {
+    const request: string[] = []
+    const authorized: (string | null)[] = []
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      request.push(input instanceof Request ? input.url : String(input))
+      authorized.push(new Headers(init?.headers).get('Authorization'))
+      throw new Error('stubbed transport error')
+    })
+
+    const { port, dir, transport } = await startCore()
+    const clients = createMobileClients(transport)
+    expect(port).toBe(PORT)
+    expect(dir).toBe('/data/vault')
+
+    await expect(clients.notes.getOpeningNote({})).rejects.toThrow()
+    await expect(clients.files.listFiles({})).rejects.toThrow()
+    expect(request).toEqual([
+      `http://127.0.0.1:${PORT}/numen.v1.NoteService/GetOpeningNote`,
+      `http://127.0.0.1:${PORT}/numen.v1.FileService/ListFiles`,
+    ])
+    expect(authorized).toEqual(['Bearer t0ken', 'Bearer t0ken'])
+  })
+})
+
+describe('startCore and the identity and plugin calls of the page', () => {
+  it('binds the identity client to the loopback port of the core with bearer auth', async () => {
+    const request: string[] = []
+    const authorized: (string | null)[] = []
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      request.push(input instanceof Request ? input.url : String(input))
+      authorized.push(new Headers(init?.headers).get('Authorization'))
+      return new Response('{}', { headers: { 'content-type': 'application/json' } })
+    })
+
+    const { transport } = await startCore()
+    await createMobileClients(transport).identity.getIdentity({})
+
+    expect(request).toEqual([`http://127.0.0.1:${PORT}/numen.v1.IdentityService/GetIdentity`])
+    expect(authorized).toEqual(['Bearer t0ken'])
+  })
+
+  it('sends the calls of the Sync service the core named at start with the token of this start', async () => {
+    const request: string[] = []
+    const authorized: (string | null)[] = []
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      request.push(input instanceof Request ? input.url : String(input))
+      authorized.push(new Headers(init?.headers).get('Authorization'))
+      return new Response('{"vaults":[]}', { headers: { 'content-type': 'application/json' } })
+    })
+
+    const { plugins, syncService } = await startCore()
+    const answer = await plugins.call(syncService, 'ListRemoteVaults', {})
+
+    expect(syncService).toBe('test.sync.service')
+    expect(answer).toStrictEqual({ ok: true, value: { vaults: [] } })
+    expect(request).toEqual([`http://127.0.0.1:${PORT}/test.sync.service/ListRemoteVaults`])
+    expect(authorized).toEqual(['Bearer t0ken'])
+  })
+})

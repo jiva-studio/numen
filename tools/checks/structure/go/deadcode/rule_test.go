@@ -29,7 +29,7 @@ import (
 // their own functions are not reported. env is added to the environment of every load. The analysis is the rapid
 // type analysis that golang.org/x/tools/cmd/deadcode runs, from these roots: the init and main functions
 // of every main package, the exported functions and methods of a package that a gomobile bind command of
-// a Makefile names, the functions that a test file selects from a test-support package, and the methods
+// a Makefile names (as ./<dir> or $(CURDIR)/<dir>), the functions that a test file selects from a test-support package, and the methods
 // of every type of a test-support package that a test file imports or that such a package imports. A
 // test-support package is one whose directory name ends in "test" or is testsupport, or one under
 // internal/testsupport. The body of a generic root is walked, and every function it names is a root
@@ -526,7 +526,7 @@ func findBoundPackages(t *testing.T, root string) []string {
 				continue
 			}
 			fields := strings.Fields(line)
-			last := fields[len(fields)-1]
+			last := strings.Replace(fields[len(fields)-1], "$(CURDIR)/", "./", 1)
 			if !strings.HasPrefix(last, "./") {
 				continue
 			}

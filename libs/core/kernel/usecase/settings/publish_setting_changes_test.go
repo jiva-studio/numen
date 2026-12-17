@@ -61,23 +61,26 @@ func (b *changeBroker) Join() (<-chan []settingsdomain.Setting, func(), bool) {
 	b.readers[reader] = struct{}{}
 	return reader, func() {
 		b.mu.Lock()
-		defer b.mu.Unlock()
 		delete(b.readers, reader)
-		if len(b.readers) == 0 && b.stop != nil {
-			b.stop()
-			b.stop, b.values = nil, nil
+		var stop func()
+		if len(b.readers) == 0 {
+			stop, b.stop, b.values = b.stop, nil, nil
+		}
+		b.mu.Unlock()
+		if stop != nil {
+			stop()
 		}
 	}, isFirst
 }
 
-func (b *changeBroker) Start(values settingsdomain.Values, stop func()) {
+func (b *changeBroker) Start(values settingsdomain.Values, stop func()) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if len(b.readers) == 0 {
-		stop()
-		return
+		return false
 	}
 	b.values, b.stop = values, stop
+	return true
 }
 
 func (b *changeBroker) IsActive() bool {

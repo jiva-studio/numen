@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs the commands the plugins declare through numen-cli over a temporary vault, with mock models
+# Runs the commands the plugins declare through numen over a temporary vault, with mock models
 # and no network: transcribe, recognize, import and proofread, then scan, and searches for the text
 # each one made.
 #
@@ -7,10 +7,10 @@
 set -eu
 
 repo=$(cd "$(dirname "$0")/../../.." && pwd)
-work=$(mktemp -d "${TMPDIR:-/tmp}/numen-cli-e2e.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/numen-e2e.XXXXXX")
 
 mkdir -p "$work/bin" "$work/vault/talks" "$work/vault/books" "$work/config" "$work/cache"
-(cd "$repo/apps/desktop" && go build -tags numen_debug -o "$work/bin/numen-cli" ./cmd/numen-cli)
+(cd "$repo/apps/cli" && go build -tags numen_debug -o "$work/bin/numen" ./cmd/numen)
 for plugin in engines-transcription engines-ocr tools-media-importer tools-proofreading; do
 	(cd "$repo/plugins/$plugin" && mkdir -p bin && go build -tags numen_debug -o "bin/$plugin" ./backend)
 done
@@ -40,23 +40,23 @@ trap 'kill $pages 2>/dev/null; rm -rf "$work"' EXIT
 read -r pages_port <"$work/pages-port" || { echo "FAIL: the page stand-in did not start"; exit 1; }
 export HTTP_PROXY="http://127.0.0.1:$pages_port"
 
-cli() { "$work/bin/numen-cli" --registry "$work/vaults.json" --index "$work/index.db" "$@"; }
+cli() { "$work/bin/numen" --registry "$work/vaults.json" --index "$work/index.db" "$@"; }
 
 # expect runs a command and fails unless its output holds the text given.
 expect() {
 	want=$1
 	shift
-	echo "\$ numen-cli $*"
+	echo "\$ numen $*"
 	out=$(cli "$@" 2>&1) || { echo "$out"; exit 1; }
 	echo "$out" | grep -v engines-embeddings
 	case $out in
 	*"$want"*) ;;
-	*) echo "FAIL: numen-cli $* did not say: $want" && exit 1 ;;
+	*) echo "FAIL: numen $* did not say: $want" && exit 1 ;;
 	esac
 }
 
 cli vault add "$work/vault" --name talks >/dev/null
-expect "numen-cli app:file.createText <vault> <file>" help
+expect "numen app:file.createText <vault> <file>" help
 expect "transcribing talks/lecture.wav" app:file.createText talks talks/lecture.wav --plugin md.numen.engines.transcription
 expect "recognizing books/flywheel.pdf" app:file.createText talks books/flywheel.pdf --plugin md.numen.engines.ocr
 expect "http---numen.dev-.md" link.import talks --address http://numen.dev/

@@ -151,7 +151,7 @@ describe('the wait for the plugins of the window slots', () => {
       host: {
         createContext: vi.fn((id: string) => ({
           plugin: {
-            identity: { id, target: 'desktop.editor', subscriptions: [] },
+            identity: { id, target: 'desktop.notes', subscriptions: [] },
             register: {},
             settings: {},
           },

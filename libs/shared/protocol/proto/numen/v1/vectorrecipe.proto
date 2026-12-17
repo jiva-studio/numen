@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package numen.v1;
+
+import "numen/v1/shared.proto";
+
+option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
+
+// VectorRecipeService is the recipes the index keeps vectors of. The core keeps
+// the vectors of every search source it was fitted to, so that switching back
+// to a source finds them, and deletes none by itself: a person deletes the
+// ones they do not use.
+service VectorRecipeService {
+  // ListVectorRecipes answers every recipe the index keeps vectors of or was
+  // fitted to.
+  rpc ListVectorRecipes(ListVectorRecipesRequest) returns (ListVectorRecipesResponse);
+
+  // DeleteVectorRecipe deletes the vectors of a recipe. The current recipe is
+  // refused with RECIPE_IN_USE; a recipe the index does not hold deletes
+  // nothing.
+  rpc DeleteVectorRecipe(DeleteVectorRecipeRequest) returns (DeleteVectorRecipeResponse);
+}
+
+// VectorRecipe is one recipe the index keeps vectors of.
+message VectorRecipe {
+  // The key the vectors are kept under, opaque to a client. DeleteVectorRecipe
+  // takes it.
+  string recipe = 1;
+
+  // The name of the search source that made the vectors. Empty for vectors
+  // the index kept before it recorded names.
+  string name = 2;
+
+  // How many values one vector holds.
+  int32 width = 3;
+
+  // The bytes the vectors take in the index.
+  int64 size = 4;
+
+  // Whether search answers by these vectors now.
+  bool is_current = 5;
+}
+
+message ListVectorRecipesRequest {}
+
+message ListVectorRecipesResponse {
+  // By name, then by recipe.
+  repeated VectorRecipe recipes = 1;
+}
+
+message DeleteVectorRecipeRequest {
+  string recipe = 1;
+}
+
+message DeleteVectorRecipeResponse {
+  ErrorCode error = 1;
+}

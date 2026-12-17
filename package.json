@@ -13,8 +13,10 @@
     "libs/plugin/manager",
     "libs/ui/components",
     "libs/ui/workbench",
+    "libs/ui/mobile",
     "apps/*",
-    "apps/desktop/*",
+    "apps/desktop/*/ui",
+    "apps/mobile/*/ui",
     "tools/*",
     "tests/e2e/desktop",
     "tests/acceptance/desktop"
@@ -27,11 +29,11 @@
   "devDependencies": {
     "@vitest/browser-playwright": "^5.1.2",
     "@vitest/coverage-v8": "^5.0.3",
-    "eslint-config-prettier": "^10.1.9",
+    "eslint-config-prettier": "^10.2.0",
     "jscpd": "^5.4.3",
-    "knip": "^6.49.0",
+    "knip": "^6.56.2",
     "lightningcss": "^1.33.0",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "vitest": "^5.0.3"
   },
@@ -76,8 +78,7 @@
     "@codemirror/view": "^6.44.2",
     "@lezer/common": "^1.5.7",
     "@lezer/highlight": "^1.2.3",
-    "@lezer/markdown": "^1.8.2",
-    "typescript": "^6.0.3",
-    "vue-router": "^5.5.3"
+    "@lezer/markdown": "^1.8.3",
+    "typescript": "^6.0.3"
   }
 }

@@ -33,13 +33,15 @@ type vectorIndex struct {
 	calls      []string
 	dims       int
 	recipe     string
+	name       string
 	compactErr error
 	applied    int
+	minRecipe  string
 }
 
-func (x *vectorIndex) FitVectors(_ context.Context, dims int, recipe string) error {
+func (x *vectorIndex) FitVectors(_ context.Context, dims int, recipe, name string) error {
 	x.calls = append(x.calls, "fit")
-	x.dims, x.recipe = dims, recipe
+	x.dims, x.recipe, x.name = dims, recipe, name
 	return nil
 }
 
@@ -48,9 +50,9 @@ func (x *vectorIndex) DeleteVectorsOfOtherRecipes(_ context.Context, recipe stri
 	return 0, nil
 }
 
-func (x *vectorIndex) ApplyMinChunkLength(_ context.Context, length int) (int64, error) {
+func (x *vectorIndex) ApplyMinChunkLength(_ context.Context, length int, recipe string) (int64, error) {
 	x.calls = append(x.calls, "min "+strconv.Itoa(length))
-	x.applied = length
+	x.applied, x.minRecipe = length, recipe
 	return 0, nil
 }
 
@@ -69,8 +71,8 @@ func TestFitIndexSetsTheWidthOfTheModel(t *testing.T) {
 	if !slices.Equal(index.calls, []string{"fit", "min 0"}) {
 		t.Errorf("calls = %v, want [fit min 0]", index.calls)
 	}
-	if index.dims != 8 || index.recipe != model.Describe().Recipe() {
-		t.Errorf("fit to %d %q", index.dims, index.recipe)
+	if index.dims != 8 || index.recipe != model.Describe().Recipe() || index.name != "fake" {
+		t.Errorf("fit to %d %q named %q", index.dims, index.recipe, index.name)
 	}
 }
 
@@ -106,7 +108,7 @@ func TestFitIndexOnRebuildDeletesOtherRecipesAndReportsCompaction(t *testing.T) 
 }
 
 // The minimum the model reports is applied to the index, so the chunks shorter than it lose their
-// vectors, and it is applied after the index is fitted to the model.
+// vectors under the recipe of the model only, and it is applied after the index is fitted to the model.
 func TestFitIndexAppliesTheMinimumChunkLengthOfTheModel(t *testing.T) {
 	index := &vectorIndex{}
 	model := &embedder{dims: 8, minLen: 40}
@@ -116,6 +118,9 @@ func TestFitIndexAppliesTheMinimumChunkLengthOfTheModel(t *testing.T) {
 	}
 	if !slices.Equal(index.calls, []string{"fit", "min 40"}) {
 		t.Errorf("calls = %v, want [fit min 40]", index.calls)
+	}
+	if index.minRecipe != model.Describe().Recipe() {
+		t.Errorf("the minimum applied to recipe %q, want %q", index.minRecipe, model.Describe().Recipe())
 	}
 }
 

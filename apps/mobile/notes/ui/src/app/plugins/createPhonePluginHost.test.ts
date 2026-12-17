@@ -1,0 +1,178 @@
+/**
+ * A plugin frontend started on the phone: the real loader and host, the notes of the vault read through the real note
+ * client from a NoteService held in memory. Only the files of the page package are stood in for: the manifest the
+ * loader fetches and the module it imports.
+ */
+import { describe, expect, it } from 'vitest'
+import { defineComponent, h, ref } from 'vue'
+import { flushPromises } from '@vue/test-utils'
+import { NOTE_RELATION } from '@numen/core-client'
+import { createCoreTransport } from '@numen/core-client/testing'
+import {
+  createRelations,
+  type HostServices,
+  type NoteGraph,
+  type PluginContext,
+  type VaultChangeEvent,
+} from '@numen/plugin-host'
+import { createNoteApi, createPhoneVaultNotes } from '@/entities/note'
+import { createMobileClients } from '@/shared/api/clients'
+import { createPhonePluginHost } from './createPhonePluginHost'
+import { createPhoneWorkspace } from './createPhoneWorkspace'
+import { startPhonePlugins } from './startPhonePlugins'
+
+const PLEX_PLUGIN = 'org.example.plex'
+
+const MANIFEST = {
+  id: PLEX_PLUGIN,
+  name: 'Plex',
+  version: '1.0.0',
+  protocol: 1,
+  targets: ['mobile.notes'],
+  permissions: ['vault:read', 'vault:write'],
+  contributes: { tabKinds: [{ kind: 'plex', title: 'Plex' }] },
+  frontend: {},
+}
+
+/** What the plugin read from the phone on activation, and the vault changes it received. */
+interface Seen {
+  target?: string
+  hasWorkspace?: boolean
+  hasRelations?: boolean
+  graphs?: readonly NoteGraph[]
+  changes: VaultChangeEvent[]
+}
+
+function createPlexModule(seen: Seen) {
+  return {
+    activate: async (plugin: PluginContext, host: HostServices) => {
+      seen.target = plugin.identity.target
+      seen.hasWorkspace = host.ui.workspace !== undefined
+      seen.hasRelations = host.vault.relations !== undefined
+      seen.graphs = await host.vault.notes?.listRelatedNotes(['Cooking.md'])
+      host.events.onVaultChange((event) => {
+        seen.changes.push(event)
+      })
+      plugin.register.addTabKind({
+        kind: 'plex',
+        component: defineComponent({ setup: () => () => h('div') }),
+        placement: { pane: 'main', order: 0 },
+      })
+      host.ui.workspace?.files.open('Bread.md')
+    },
+  }
+}
+
+const servePageFiles = (manifest: object) =>
+  (async (input: RequestInfo | URL) => {
+    const url = String(input instanceof Request ? input.url : input)
+    return new Response(url.endsWith('manifest.json') ? JSON.stringify(manifest) : '')
+  }) as typeof fetch
+
+async function startPlex(
+  createModule: (seen: Seen) => ReturnType<typeof createPlexModule> = createPlexModule,
+  manifest: object = MANIFEST,
+) {
+  const transport = createCoreTransport({
+    notes: {
+      listRelatedNotes: (request) => ({
+        graphs: request.paths.map((path) => ({
+          focus: { path, title: path.replace(/\.md$/, '') },
+          relatedNotes: [
+            { note: { path: 'Bread.md', title: 'Bread' }, relation: NOTE_RELATION.CHILD },
+          ],
+        })),
+      }),
+    },
+  })
+  const clients = createMobileClients(transport)
+  const opened: string[] = []
+  const errors: unknown[] = []
+  const seen: Seen = { changes: [] }
+  const phone = createPhonePluginHost({
+    workspace: createPhoneWorkspace({
+      lastPath: ref('Cooking.md'),
+      readOpeningPath: async () => 'Cooking.md',
+      open: (path) => opened.push(path),
+      select: () => undefined,
+      showError: (text) => errors.push(text),
+    }),
+    notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes)),
+    relations: createRelations(clients.notes, async () => []),
+    onError: (_pluginId, error) => errors.push(error),
+  })
+  await startPhonePlugins(phone, [PLEX_PLUGIN], {
+    fetch: servePageFiles(manifest),
+    importModule: async () => createModule(seen),
+  })
+  return { phone, seen, opened, errors }
+}
+
+describe('a plugin frontend on the phone', () => {
+  it('runs in the window of the phone, with its workspace, the notes of the vault and their relations', async () => {
+    const { seen, errors } = await startPlex()
+
+    expect(errors).toStrictEqual([])
+    expect(seen.target).toBe('mobile.notes')
+    expect(seen.hasWorkspace).toBe(true)
+    expect(seen.hasRelations).toBe(true)
+    expect(seen.graphs?.[0]?.focus.title).toBe('Cooking')
+    expect(seen.graphs?.[0]?.related).toMatchObject([{ title: 'Bread', relation: 'child' }])
+  })
+
+  it('registers the plex the phone draws', async () => {
+    const { phone } = await startPlex()
+
+    expect(phone.kinds.value.map((kind) => kind.kind)).toContain('plex')
+  })
+
+  it('opens the note the plugin asks to open', async () => {
+    const { opened } = await startPlex()
+
+    expect(opened).toStrictEqual(['Bread.md'])
+  })
+
+  it('delivers each vault change to the plugin', async () => {
+    const { phone, seen } = await startPlex()
+
+    phone.emitVaultChange({ paths: ['Soup.md'] })
+    await flushPromises()
+
+    expect(seen.changes).toStrictEqual([{ paths: ['Soup.md'] }])
+  })
+
+  it('drops the plex once the plugin is stopped', async () => {
+    const { phone } = await startPlex()
+
+    phone.host.disposePlugin(PLEX_PLUGIN)
+
+    expect(phone.kinds.value.map((kind) => kind.kind)).not.toContain('plex')
+  })
+
+  it('drops only the kind the plugin takes back', async () => {
+    const pane = defineComponent({ setup: () => () => h('div') })
+    const placement = { pane: 'main', order: 0 } as const
+    let plex: ReturnType<PluginContext['register']['addTabKind']> | undefined
+    const { phone } = await startPlex(
+      () => ({
+        activate: async (plugin: PluginContext) => {
+          plex = plugin.register.addTabKind({ kind: 'plex', component: pane, placement })
+          plugin.register.addTabKind({ kind: 'outline', component: pane, placement })
+        },
+      }),
+      {
+        ...MANIFEST,
+        contributes: {
+          tabKinds: [
+            { kind: 'plex', title: 'Plex' },
+            { kind: 'outline', title: 'Outline' },
+          ],
+        },
+      },
+    )
+
+    plex?.dispose()
+
+    expect(phone.kinds.value.map((kind) => kind.kind)).toStrictEqual(['outline'])
+  })
+})

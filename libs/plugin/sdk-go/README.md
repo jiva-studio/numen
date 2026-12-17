@@ -23,6 +23,7 @@ The SDK is a base module and a feature module in each folder that has a `go.mod`
 | `connection`                     | providing the operations of a connection type, and asking the core to carry out an operation                        |
 | `contracts/llm`, `llmtest`       | the messages, typed client and provider adapter of `llm.complete`, `llm.chat`, `llm.embed`, `llm.rerank` and others |
 | `contracts/acp`, `acptest`       | the messages and provider adapter of `acp.task`                                                                     |
+| `contracts/speech`, `speechtest` | the messages, typed client and provider adapter of `speech.transcribe`                                              |
 | `contracts/readerplace`          | the place a reader tab shows, as JSON in the Place of an open tab                                                   |
 | `health`, `health/healthtest`    | the health items a plugin reports                                                                                   |
 | `process`, `process/processtest` | the release of the process of a plugin whose work is done                                                           |
@@ -33,7 +34,7 @@ The SDK is a base module and a feature module in each folder that has a `go.mod`
 | `vaultprovider`                  | the remote vaults a plugin offers, served as `VaultProviderService`                                                 |
 | `searchsource`                   | a search source, served as `SearchSourceService`                                                                    |
 | `cache`                          | keyed values in memory and on disk, with expiration, backoff and background refresh                                 |
-| `performance`                    | the performance limits supplied by the host                                                                 |
+| `performance`                    | the performance limits supplied by the host                                                                         |
 | `clock`, `clocktest`             | `clock.System` for the entry point and `clocktest.Fake` for tests                                                   |
 | `rpcerror`                       | the error codes of the calls a plugin serves                                                                        |
 | `plugintest`                     | message fixtures, the manifest as the host reads it, and `GrantStorage` for tests                                   |
@@ -50,9 +51,9 @@ The SDK is a base module and a feature module in each folder that has a `go.mod`
 
 The core knows an operation by its name only; the payload and the frames are bytes of the contract the operation belongs to. See [Writing a provider](../../../docs/plugins/providers.md) and [Rows of connections](../../../docs/plugins/connection-rows.md).
 
-- A provider is a `connection.Provider`, a map from operation name to `connection.Operation`, served with `connection.Mount(s, provider)`. `llm.Provide(provider, roles)` and `acp.Provide(provider, runner)` add the operations of a contract. An operation fails with `connection.NewTryNextError(reason, retryAfter)` when the core may try the next row, and with `connection.NewStopError(reason)` when the request itself is wrong. A `connection.Secret` shows no value when printed, logged or encoded.
-- A consumer asks with a `connection.Caller`: `connection.NewClientFromEnv()`. The typed clients of a contract, such as `llm.Complete` and `llm.Chat`, take the caller. A call that no row answers ends with `connection.ErrNoConnection`, `*connection.AllFailedError` or `*connection.StoppedError`. `ListRows(ctx, operation)` lists the rows of an operation with the row fields of their types, `ListRowOptions(ctx, request)` the values of a row field of one of them, and `Prefer(row)` returns a caller that asks that row first with the values of its row fields given, or that row alone where `row.IsExclusive` is set, as `listRows`, `listRowOptions` and the option `preferred` with `isExclusive` of the TypeScript SDK do.
-- In tests, `llmtest` and `acptest` ask the operations of a provider with the messages of the contract, and `llmtest.NewCaller(provider, call)` is a caller that answers from a provider with the errors of the core.
+- A provider is a `connection.Provider`, a map from operation name to `connection.Operation`, served with `connection.Mount(s, provider)`. `llm.Provide(provider, roles)`, `acp.Provide(provider, runner)` and `speech.Provide(provider, transcriber)` add the operations of a contract. An operation fails with `connection.NewTryNextError(reason, retryAfter)` when the core may try the next row, and with `connection.NewStopError(reason)` when the request itself is wrong. A `connection.Secret` shows no value when printed, logged or encoded.
+- A consumer asks with a `connection.Caller`: `connection.NewClientFromEnv()`. The typed clients of a contract, such as `llm.Complete`, `llm.Chat` and `speech.Transcribe`, take the caller. A call that no row answers ends with `connection.ErrNoConnection`, `*connection.AllFailedError` or `*connection.StoppedError`. `ListRows(ctx, operation)` lists the rows of an operation with the row fields of their types, `ListRowOptions(ctx, request)` the values of a row field of one of them, and `Prefer(row)` returns a caller that asks that row first with the values of its row fields given, or that row alone where `row.IsExclusive` is set, as `listRows`, `listRowOptions` and the option `preferred` with `isExclusive` of the TypeScript SDK do.
+- In tests, `llmtest`, `acptest` and `speechtest` ask the operations of a provider with the messages of the contract, and `llmtest.NewCaller(provider, call)` is a caller that answers from a provider with the errors of the core.
 
 ## Health
 

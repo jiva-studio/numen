@@ -24,8 +24,8 @@ import type { JsonObject } from '../../../e2e/desktop/tests/support/json.js'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(here, '../../../..')
 const BINARIES = {
-  editor: path.join(REPO_ROOT, `apps/desktop/numen-debug${platform.EXECUTABLE_SUFFIX}`),
-  flashcards: path.join(REPO_ROOT, `apps/desktop/numen-flashcards-debug${platform.EXECUTABLE_SUFFIX}`),
+  editor: path.join(REPO_ROOT, `apps/desktop/numen-notes-debug${platform.EXECUTABLE_SUFFIX}`),
+  flashcards: path.join(REPO_ROOT, `apps/desktop/numen-cards-debug${platform.EXECUTABLE_SUFFIX}`),
 } as const
 const ARTICLE = path.join(REPO_ROOT, 'tests/e2e/desktop/fixtures/article.html')
 const HOST = '127.0.0.1'

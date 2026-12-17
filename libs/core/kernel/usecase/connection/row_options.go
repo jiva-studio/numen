@@ -81,7 +81,9 @@ type request struct {
 }
 
 // ListOptions returns the values the row field can take from the listing kept for the connection as it is
-// now, and asks the provider, which may start its plugin, only where none is kept. options are the values
+// now, and asks the provider, which may start its plugin, only where none is kept. The ask runs in the
+// background and outlives a caller that stops waiting: its listing is kept for the next caller, so a provider
+// whose plugin starts slower than its callers wait is listed all the same. options are the values
 // the row holds; only those of the row fields declared before the field are sent to the provider and
 // kept with the listing. operations are the operations the setting of rows is used for. A value the
 // provider does not list is still accepted by the core. It fails with connection.ErrNotFound,
@@ -100,8 +102,26 @@ func (o *Options) ListOptions(
 	if listed, isKept := o.deps.Lists.get(resolved.PluginID, asked.key); isKept {
 		return listed, nil
 	}
-	listed, err := o.readOptions(ctx, resolved, declared, asked)
-	return listed.Options, err
+	caller, hasCaller := plugin.GetCaller(ctx)
+	read := make(chan readResult, 1)
+	o.deps.RunInBackground(func(background context.Context) {
+		if hasCaller {
+			background = plugin.WithCaller(background, caller)
+		}
+		listed, err := o.readOptions(background, resolved, declared, asked)
+		read <- readResult{options: listed.Options, err: err}
+	})
+	select {
+	case got := <-read:
+		return got.options, got.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+type readResult struct {
+	options []modelcall.Option
+	err     error
 }
 
 // RefreshOptions asks the provider, which may start its plugin, for the values the row field can take read

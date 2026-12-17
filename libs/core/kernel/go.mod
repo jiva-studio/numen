@@ -29,12 +29,15 @@ require (
 )
 
 require (
+	github.com/danieljoos/wincred v1.2.3 // indirect
 	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc // indirect
+	github.com/godbus/dbus/v5 v5.2.4
 	github.com/kr/pretty v0.3.1 // indirect
 	github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2 // indirect
 	github.com/rogpeppe/go-internal v1.16.0 // indirect
 	github.com/stretchr/testify v1.11.1 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
+	github.com/zalando/go-keyring v0.2.8
+	golang.org/x/crypto v0.59.0
 	gopkg.in/check.v1 v1.0.0-20201130134442-10cb98267c6c // indirect
 )
 
@@ -53,9 +56,9 @@ require (
 	github.com/ncruces/go-strftime v1.1.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	golang.org/x/sys v0.50.0
-	modernc.org/libc v1.80.1 // indirect
+	modernc.org/libc v1.83.2 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
-	modernc.org/memory v1.12.1 // indirect
+	modernc.org/memory v1.13.2 // indirect
 )
 
 replace github.com/jiva-studio/numen/libs/shared/protocol => ../../shared/protocol
@@ -63,6 +66,7 @@ replace github.com/jiva-studio/numen/libs/shared/protocol => ../../shared/protoc
 replace github.com/jiva-studio/numen/libs/shared/rerank => ../../shared/rerank
 
 replace github.com/jiva-studio/numen/libs/shared/note => ../../shared/note
+
 replace github.com/jiva-studio/numen/libs/shared/pathscope => ../../shared/pathscope
 
 replace github.com/jiva-studio/numen/libs/plugin/catalog => ../../plugin/catalog

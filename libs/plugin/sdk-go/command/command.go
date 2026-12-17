@@ -56,7 +56,7 @@ type Request struct {
 	Paths     []string
 	Arguments Arguments
 	// ItemID is the id of the item a person picked, for a command that offers its own items. Empty for
-	// a run without a pick, such as one from numen-cli or a trigger.
+	// a run without a pick, such as one from numen or a trigger.
 	ItemID string
 }
 

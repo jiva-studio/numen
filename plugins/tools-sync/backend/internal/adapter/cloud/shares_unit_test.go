@@ -511,3 +511,23 @@ func TestReaderChains_GetReaderChains_ReturnsTheChainsByTheHexOfTheRootAndMapsNo
 		t.Errorf("error = %v, want ErrNoShare", err)
 	}
 }
+
+func TestShares_ListOwnedShares_MarksARotationOnlyWhenTheServerSetIt(t *testing.T) {
+	t.Parallel()
+	above := uint32(0)
+	client := &stubShareClient{
+		summaries: []*syncv1.ShareSummary{
+			{ShareRootId: []byte("marked"), RotateAboveEpoch: &above},
+			{ShareRootId: []byte("unmarked")},
+		},
+	}
+
+	got, err := NewShares(client, &stubShareBlobReader{}).ListOwnedShares(t.Context())
+
+	if err != nil || len(got) != 2 {
+		t.Fatalf("ListOwnedShares() = %+v, %v, want two shares", got, err)
+	}
+	if !got[0].Rotation.IsSet || got[1].Rotation.IsSet {
+		t.Errorf("rotation marks = %v and %v, want the first set at epoch 0 and the second unset", got[0].Rotation, got[1].Rotation)
+	}
+}

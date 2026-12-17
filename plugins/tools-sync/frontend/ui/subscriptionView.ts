@@ -11,7 +11,7 @@ import type { SubscriptionRole } from '../types'
 import type { StatusStore } from '../vaults'
 import './settings.css'
 
-const MOBILE_TARGET = 'mobile.app'
+const MOBILE_TARGET = 'mobile.notes'
 
 /**
  * The clients and the status store the card reads. The status carries hasIdentity, and the card clears the account

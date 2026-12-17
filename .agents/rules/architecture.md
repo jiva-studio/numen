@@ -18,18 +18,20 @@ numen/
 │   │   │   ├── domain/<area>/    # small packages of the core's own concepts (settings, theme, connections, the index, search sources, plugin information); no plugin and not the SDK imports them
 │   │   │   ├── port/             # interfaces the use cases require
 │   │   │   ├── usecase/          # one business scenario each, orchestrating ports
-│   │   │   ├── adapter/          # cli, index, settings, window: the adapters the core exposes
+│   │   │   ├── adapter/          # cli, index, settings, window, keychain, plugindirs: the adapters the core exposes
 │   │   │   ├── container/        # the composition root
 │   │   │   └── internal/         # packages that nothing outside the kernel may import; adapter/plugin is the plugin adapter
+│   │   ├── platform/             # Go: what this machine supplies to the core of a desktop process (data paths, the key store, the plugin host); the windows and the command line start from it
 │   │   └── client/               # TypeScript: the client of the core for the windows and the plugin loader; private
 │   ├── plugin/
 │   │   ├── sdk-go/               # Go: what a native plugin backend is built from; contracts/ holds the operation shapes (llm, acp)
 │   │   ├── sdk-ts/               # TypeScript: what a plugin frontend is built from; src/contracts/ holds the same shapes
 │   │   ├── loader/               # TypeScript: the loader of plugin frontends
 │   │   ├── manager/              # Vue: the plugin list and the plugin page, data in by props and results out by events
-│   │   └── catalog/              # Go: the plugin catalog, its manifests and their sources
+│   │   └── catalog/              # Go: the plugin catalog, its manifests and their sources; plugincli validates and packages a plugin
 │   ├── shared/                   # libraries that do not depend on numen; each is a leaf (§11 (n)); plugins import the Go libraries other than note and protocol (§11 (b))
 │   │   ├── atomicfile/           # Go: replacing a file atomically
+│   │   ├── computeprotocol/      # Go: the protocol of Numen Compute, shared with the Compute server
 │   │   ├── identity/             # Go: keys and the device chain, shared with the sync server
 │   │   ├── licensing/            # Go: checking, activating and deactivating a license with Creem and Dodo Payments
 │   │   ├── netaddr/              # Go: classifying a host as loopback, private or a cloud metadata endpoint
@@ -49,7 +51,8 @@ numen/
 │   └── ui/                       # Vue 3: `components` holds components that do not use the domain, `workbench` the window chrome
 ├── plugins/                      # one folder per plugin: manifest.json, backend/ (Go), frontend/ (Vue)
 └── apps/
-    ├── desktop/                  # the windows: Go host in cmd/ and internal/, pages in editor/ and flashcards/
+    ├── cli/                      # the command line, binary `numen`: vault commands and `numen plugin`
+    ├── desktop/                  # the windows: notes/ and cards/, each with its page in ui/ and its binary in cmd/, and the Go host they share in shell/
     ├── mobile/                   # the phone build
     ├── landing/                  # the product's web page
     └── docs/                     # the published documentation site
@@ -89,7 +92,7 @@ Where a piece of Go code goes and how a port, a use case and an adapter are shap
 
 ## 4. The interface hexagon & Feature-Sliced Design (FSD)
 
-The window frontends (`apps/desktop/editor`, `apps/desktop/flashcards`) are structured into **five FSD layers**. There is no `widgets` layer; a part that two pages use is a feature or an entity. Where each kind of window code goes and how a slice is shaped: [`nm-place-window`](../skills/nm-place-window/SKILL.md).
+The window frontends (`apps/desktop/notes/ui`, `apps/desktop/cards/ui`) are structured into **five FSD layers**. There is no `widgets` layer; a part that two pages use is a feature or an entity. Where each kind of window code goes and how a slice is shaped: [`nm-place-window`](../skills/nm-place-window/SKILL.md).
 
 $$\text{shared (0)} \longrightarrow \text{entities (1)} \longrightarrow \text{features (2)} \longrightarrow \text{pages (3)} \longrightarrow \text{app (4)}$$
 
@@ -202,6 +205,7 @@ A check decides by structure. Where an off-the-shelf tool exists, the check is t
 - `ts/contracts-imports`: no file under `libs/` outside `libs/plugin/sdk-go/contracts` and `libs/plugin/sdk-ts/src/contracts` imports a contract; only plugins and applications do (§11 (l)).
 - `ts/duplication`: no block of code repeats across files. It reads code only: declarations (`*.yml`, `*.yaml`, `go.mod`, `go.sum`, `Makefile` and plugin `manifest.json`) repeat by nature, since every plugin declares its own types, fields and settings, and are out of its scope (AGENTS.md §15 rule 16).
 - `ts/duplicate-files`: no two non-test `.ts` or `.vue` files of the host (`apps` and `libs`) larger than 300 bytes say the same: a script is compared by its syntax tokens (comments and layout do not count), a component by its script tokens, template and styles. A whole file copied between two windows is code that belongs in a library; `ts/duplication` measures a share and lets a whole file pass. Copies between plugins stay allowed (§11 (e)). No file is listed.
+- `ts/binary-artifacts`: no tracked file is a binary: an extension OpenSSF Scorecard counts as one (`jar`, `class`, `so`, `dll`, `exe`, `wasm` and the rest) on content that is not text, or the header of an executable or package (ELF, Mach-O, PE, WebAssembly, ar, RPM, CRX, DEX) under any name. Each Gradle wrapper keeps `gradle-wrapper.jar` out of git: git ignores the jar, no `gradlew.bat` is tracked beside it, and the syntax tree of `gradlew` (read with unbash) holds a `curl` of the jar of the Gradle version in `gradle-wrapper.properties`, a `sha256sum` or `shasum -a 256` of the file it wrote, an `if` that compares that digest with a pinned SHA-256 and stops with `die` or `exit`, and a `mv` of the download to the jar `-jar` runs, before the `exec` of Java. The `wrapper` task of the Android project writes the download back after a Gradle bump.
 - `ts/plugins`: a plugin file names only the main entry of `@numen/plugin-sdk` and `@numen/ui`, the test entry, a stylesheet, and `./contracts` of `@numen/plugin-sdk`. The golangci configuration of `libs/plugin/sdk-go` equals the root one except `depguard` and `importas`, which hold the import rules of the SDK's own packages.
 - `library-matrix`: every `go.mod` under `libs/` depends only on the families its row allows.
 - `package-matrix`: every `package.json` under `libs/` declares only the libraries its row allows.
@@ -225,7 +229,7 @@ A check decides by structure. Where an off-the-shelf tool exists, the check is t
 - `go/plugin-boundary` and `go/plugin-isolation-packages` (`make checks TAGS=plugin,go`): apply the dependency rule of §11 to the type-checked import graph on 14 platform targets. A `go.mod` requires a plugin only when the non-test code of its own module passes a package of that plugin to `RegisterBuiltIn`, which links the plugin into the binary.
 - `plugins-leakage`: manifest schema and static non-leakage.
 - `ts/test-skip`: no tracked script file holds an `xit`, `xtest` or `xdescribe`, or an `it.skip`, `test.skip`, `describe.skip` or `suite.skip` whose first argument is no condition (a title, a function, `true` or nothing) and that is inside no `if`, `switch` or conditional expression; a skip whose message names an issue (`#N`) is rejected under a condition too; the files are read from their syntax trees, so a skip in a string or a comment is not one. No file is listed.
-- `ts/plugin-names`: the non-test code of `libs/core/kernel`, `apps/desktop/editor/src`, `apps/desktop/flashcards/src`, `libs/ui/components/src` and `libs/ui/workbench/src` holds no string literal equal to a name a plugin coins in its manifest: its id, a tab kind, a reader id or content type, a text kind or a note type. A name of one plain word is a word of the product and is not counted. Go, scripts and the attributes and expressions of templates are read from their syntax trees; the names come from `plugins/*/manifest.json`.
+- `ts/plugin-names`: the non-test code of `libs/core/kernel`, `apps/desktop/notes/ui/src`, `apps/desktop/cards/ui/src`, `libs/ui/components/src` and `libs/ui/workbench/src` holds no string literal equal to a name a plugin coins in its manifest: its id, a tab kind, a reader id or content type, a text kind or a note type. A name of one plain word is a word of the product and is not counted. Go, scripts and the attributes and expressions of templates are read from their syntax trees; the names come from `plugins/*/manifest.json`.
 - `plugins-use-main-entry`: the SDK and the UI library are imported through their declared entries.
 - `make plugins_lint`: no `@/**` and no `@plugins/**` in a plugin frontend.
 - `plugins-isolation-capture`: a file under `plugins/(X)/` references no other plugin.
@@ -240,7 +244,7 @@ A check decides by structure. Where an off-the-shelf tool exists, the check is t
 - `app-is-composition`: a shipped file of a window's `app` layer is at most 300 lines, is not named `use<Name>` and exports no `use<Name>` composable, starts no watcher, listener or timer, holds no `switch` and takes at most one decision (`if`, `?:`, `&&`, `||`, `??`, an array method with a callback, loop, `catch`) in a function and three in a file; state and behavior belong to a slice, `app` creates, connects and orders.
 - `ui-components-hold-no-string-rules`: the script of a component below a `ui` folder calls no `startsWith`, `endsWith`, `match`, `matchAll` or `RegExp.test` on a prop or a value derived from one (assigned from a prop, the parameter of a callback given to a method of one, the parameter of a function of the script called with one), picks no piece of a `split` of such a value by index, destructuring or `at`, and asks no array literal of two or more strings with `.includes`; a rule over text belongs in `lib`. A text formatted for display, with the pieces of a `split` kept whole, mapped, sliced or joined, passes, and so does a function imported from `lib`.
 - `app-takes-concrete-inputs`: a function of a window's `app` layer takes at most eight inputs, its parameters or the members of the object it takes, and none narrows the result of another function of `app` with `Pick`, `Omit`, `Partial`, `Required` or `Readonly`; each stage names what it uses.
-- `npm run lint` in `apps/desktop/editor`, `apps/desktop/flashcards` and `apps/mobile`: the FSD layer hierarchy (§4): no import of a higher layer, no import of a sibling slice, a slice reached only through its `index.ts`. `tools/lint-layers/layers.test.mjs` proves the policies on planted files.
+- `npm run lint` in `apps/desktop/notes/ui`, `apps/desktop/cards/ui` and `apps/mobile/notes/ui`: the FSD layer hierarchy (§4): no import of a higher layer, no import of a sibling slice, a slice reached only through its `index.ts`. `tools/lint-layers/layers.test.mjs` proves the policies on planted files.
 
 Outside `tools/checks`, `host_permission_test.go` contains the permission rule: the core refuses a call whose permission the plugin's manifest does not declare, for any client of the host endpoint.
 

@@ -1,0 +1,77 @@
+/*
+ * The tokens of the phone, and the utilities the templates of the phone
+ * components use, built with the theme of `@numen/ui`. An application loads
+ * the stylesheet of `@numen/ui` before this one, which carries the tokens of
+ * every window and the base styles.
+ */
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import './shared/tokens/tokens.css';
+@reference '@numen/ui/theme.css';
+
+/* What floats over a phone screen: a tinted, blurred surface lifted off it. */
+@utility glass-numen {
+  border: 1px solid var(--numen-rule);
+  background: var(--numen-panel-bg);
+  box-shadow: var(--numen-panel-shadow);
+  -webkit-backdrop-filter: blur(var(--numen-panel-blur)) saturate(180%);
+  backdrop-filter: blur(var(--numen-panel-blur)) saturate(180%);
+}
+
+/* What rises above the floating bar: an opaque card lifted the same way. */
+@utility card-numen {
+  border: 1px solid var(--numen-rule);
+  border-radius: var(--numen-radius-sheet);
+  background: var(--numen-raised);
+  box-shadow: var(--numen-panel-shadow);
+}
+
+/* A card that has just risen comes up from below. */
+@keyframes numen-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@utility rise-numen {
+  animation: numen-rise var(--numen-motion) ease-out both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* A card that goes sinks the way a card rises; a <Transition> sets it as its leave-active-class. */
+@utility sink-numen {
+  animation: numen-rise var(--numen-motion) ease-out reverse both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* A seldom used action at the foot of a sheet: a soft rounded button, set side by side with the others. */
+@utility sheet-button-numen {
+  display: flex;
+  flex: 1;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  min-block-size: 3rem;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: var(--numen-radius-sheet-row);
+  background: var(--numen-bubble-bg);
+  color: var(--numen-ink);
+  font: inherit;
+  font-weight: var(--numen-weight-semibold);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &:focus-visible {
+    outline: var(--numen-ring-width) solid var(--numen-ring);
+    outline-offset: calc(-1 * var(--numen-ring-width));
+  }
+}

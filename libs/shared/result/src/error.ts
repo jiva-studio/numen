@@ -191,6 +191,7 @@ const ERROR_CODE_MESSAGES: Readonly<Partial<Record<number, string>>> = {
   62: 'no restore is pending on this device',
   63: 'the account chain is not valid',
   64: 'no revoke of this device is pending',
+  65: 'search answers by these vectors',
 }
 
 /** The message for one error code; empty when there was no error. */

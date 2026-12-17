@@ -19,7 +19,7 @@ import (
 )
 
 func TestObservedDependencyProvisioningReachesTasks(t *testing.T) {
-	host := openPluginRoles(t, "desktop.editor")
+	host := openPluginRoles(t, "desktop.notes")
 	t.Cleanup(func() {
 		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), 0); err != nil {
 			t.Error(err)
@@ -83,7 +83,7 @@ func (p heldProvisioner) Provision(
 
 func startHeldDownload(t *testing.T) (*testPluginRoles, *run.Tasks, <-chan error) {
 	t.Helper()
-	host := openPluginRoles(t, "desktop.editor")
+	host := openPluginRoles(t, "desktop.notes")
 	provisioner := heldProvisioner{started: make(chan struct{})}
 	host.Supervision.Dependencies.Replace(provision.NewObservedRegistry(host.Supervision.Services.Observe, provisioner))
 	tasks := run.NewTasks()

@@ -260,7 +260,7 @@ jobs:
           # A release builds from no cache, and its 1 GB of Go caches would crowd out the ones of CI.
           cache: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -289,7 +289,7 @@ jobs:
         run: |
           # Both binaries say what they are out of the one package the linker
           # writes the numbers into.
-          into=github.com/jiva-studio/numen/apps/desktop/internal/version
+          into=github.com/jiva-studio/numen/apps/desktop/shell/version
           # -s -w drop the debugging tables, which are a quarter of the binary
           # and reach nobody: a panic is symbolised from the pcln table, which
           # neither flag touches.
@@ -298,21 +298,21 @@ jobs:
           # Without the production tag Wails runs in debug mode and its windows
           # open the web inspector.
           CGO_ENABLED=1 go build -trimpath -tags production -ldflags "$stamp" \
-            -o "$RUNNER_TEMP/numen" ./cmd/numen
+            -o "$RUNNER_TEMP/numen-notes" ./notes/cmd/numen-notes
 
           # The two windows are always the same build: they ship together, one
           # version, one package.
           CGO_ENABLED=1 go build -trimpath -tags production -ldflags "$stamp" \
-            -o "$RUNNER_TEMP/numen-flashcards" ./cmd/numen-flashcards
+            -o "$RUNNER_TEMP/numen-cards" ./cards/cmd/numen-cards
 
-          for window in numen numen-flashcards; do
+          for window in numen-notes numen-cards; do
             go version -m "$RUNNER_TEMP/$window" | grep -q -- '-tags=production' ||
               { echo "::error::$window was built without the production tag"; exit 1; }
           done
 
           # A name the linker does not find is one it passes over in silence.
           # What the binary answers with is what says the three went in.
-          said=$("$RUNNER_TEMP/numen" --version)
+          said=$("$RUNNER_TEMP/numen-notes" --version)
           echo "$said"
           case "$said" in
             *"$VERSION"*"$BUILD"*"$COMMIT"*) ;;
@@ -335,25 +335,25 @@ jobs:
           tree="$RUNNER_TEMP/tree"
           at=apps/desktop/build/linux
 
-          install -Dm755 "$RUNNER_TEMP/numen" "$tree/numen"
-          install -Dm755 "$RUNNER_TEMP/numen-flashcards" "$tree/numen-flashcards"
+          install -Dm755 "$RUNNER_TEMP/numen-notes" "$tree/numen-notes"
+          install -Dm755 "$RUNNER_TEMP/numen-cards" "$tree/numen-cards"
 
           .github/scripts/unpack-plugin-archives.sh "$RUNNER_TEMP/plugin-archives" plugins "$tree/plugins" linux "$ARCH"
           .github/scripts/check-staged-plugins.sh plugins "$tree/plugins"
 
-          install -Dm644 "$at/numen.desktop" -t "$tree/share/applications"
-          install -Dm644 "$at/numen-flashcards.desktop" -t "$tree/share/applications"
+          install -Dm644 "$at/numen-notes.desktop" -t "$tree/share/applications"
+          install -Dm644 "$at/numen-cards.desktop" -t "$tree/share/applications"
 
-          install -Dm644 "$at/numen.svg" \
-            "$tree/share/icons/hicolor/scalable/apps/numen.svg"
-          install -Dm644 "$at/numen-flashcards.svg" \
-            "$tree/share/icons/hicolor/scalable/apps/numen-flashcards.svg"
+          install -Dm644 "$at/numen-notes.svg" \
+            "$tree/share/icons/hicolor/scalable/apps/numen-notes.svg"
+          install -Dm644 "$at/numen-cards.svg" \
+            "$tree/share/icons/hicolor/scalable/apps/numen-cards.svg"
 
           for size in 16 24 32 48 64 128 256 512; do
-            install -Dm644 "$at/icons/$size.png" \
-              "$tree/share/icons/hicolor/${size}x${size}/apps/numen.png"
-            install -Dm644 "$at/icons/flashcards/$size.png" \
-              "$tree/share/icons/hicolor/${size}x${size}/apps/numen-flashcards.png"
+            install -Dm644 "$at/icons/notes/$size.png" \
+              "$tree/share/icons/hicolor/${size}x${size}/apps/numen-notes.png"
+            install -Dm644 "$at/icons/cards/$size.png" \
+              "$tree/share/icons/hicolor/${size}x${size}/apps/numen-cards.png"
           done
 
       - name: Create Linux tarball
@@ -362,7 +362,7 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           tar czf "$RUNNER_TEMP/numen_${VERSION}_linux_${ARCH}.tar.gz" \
-            -C "$RUNNER_TEMP/tree" numen numen-flashcards share plugins
+            -C "$RUNNER_TEMP/tree" numen-notes numen-cards share plugins
 
       # One description, both package managers. What goes into a package is
       # gathered beside it first, because the paths in it are read from
@@ -377,16 +377,15 @@ jobs:
 
           staged="$RUNNER_TEMP/staged"
           mkdir -p "$staged"
-          cp "$RUNNER_TEMP/numen" "$staged/numen"
-          cp "$RUNNER_TEMP/numen-flashcards" "$staged/numen-flashcards"
+          cp "$RUNNER_TEMP/numen-notes" "$staged/numen-notes"
+          cp "$RUNNER_TEMP/numen-cards" "$staged/numen-cards"
           cp -r "$RUNNER_TEMP/tree/plugins" "$staged/"
-          cp apps/desktop/build/linux/numen.desktop "$staged/"
-          cp apps/desktop/build/linux/numen-flashcards.desktop "$staged/"
+          cp apps/desktop/build/linux/numen-notes.desktop "$staged/"
+          cp apps/desktop/build/linux/numen-cards.desktop "$staged/"
           cp apps/desktop/build/linux/nfpm.yaml "$staged/"
-          cp apps/desktop/build/linux/numen.svg "$staged/"
-          cp apps/desktop/build/linux/numen-flashcards.svg "$staged/"
-          # The rasters come across whole: the flashcards ones stand in a folder
-          # of their own inside it.
+          cp apps/desktop/build/linux/numen-notes.svg "$staged/"
+          cp apps/desktop/build/linux/numen-cards.svg "$staged/"
+          # The rasters come across whole, each window's in a folder of its own.
           cp -r apps/desktop/build/linux/icons "$staged/"
 
           cd "$staged"
@@ -547,7 +546,7 @@ jobs:
           mkdir -p "$staged"
 
           tar xzf "$RUNNER_TEMP"/built/numen_*_linux_amd64.tar.gz \
-            -C "$staged" numen numen-flashcards plugins
+            -C "$staged" numen-notes numen-cards plugins
           cp -r "$at/icons" "$staged/"
           cp "$at"/flatpak/* "$staged/"
 
@@ -577,7 +576,7 @@ jobs:
 
           flatpak install --user --noninteractive --bundle \
             "$RUNNER_TEMP/numen_${VERSION}_linux_amd64.flatpak"
-          said=$(flatpak run --command=numen md.numen.Numen --version)
+          said=$(flatpak run --command=numen-notes md.numen.Numen --version)
           echo "$said"
           case "$said" in
             *"$VERSION"*) ;;
@@ -637,12 +636,12 @@ jobs:
           at=apps/desktop/build/linux/snap
 
           tar xzf "$RUNNER_TEMP"/built/numen_*_linux_"$ARCH".tar.gz -C "$staged"
-          mv "$staged/numen" "$staged/numen-flashcards" "$staged/bin/"
+          mv "$staged/numen-notes" "$staged/numen-cards" "$staged/bin/"
           mkdir -p "$staged/lib/numen"
           mv "$staged/plugins" "$staged/lib/numen/plugins"
           printf '%s' "$VERSION" > "$staged/version"
 
-          cp "$at/numen.desktop" "$at/numen-flashcards.desktop" \
+          cp "$at/numen-notes.desktop" "$at/numen-cards.desktop" \
             "$staged/share/applications/"
           cp "$at/snapcraft.yaml" "$work/snap/"
           find "$staged" -type f -printf '%P\n' | sort
@@ -757,11 +756,11 @@ jobs:
           mkdir -p "$tree" "$work/out"
 
           tar xzf "$RUNNER_TEMP"/built/numen_*_linux_"$ARCH".tar.gz \
-            -C "$tree" numen numen-flashcards plugins
-          cp apps/desktop/build/linux/icons/256.png "$work/numen.png"
+            -C "$tree" numen-notes numen-cards plugins
+          cp apps/desktop/build/linux/icons/notes/256.png "$work/numen-notes.png"
 
-          "$(go env GOPATH)/bin/wails3" generate appimage -binary "$tree/numen" \
-            -icon "$work/numen.png" -desktopfile apps/desktop/build/linux/numen.desktop \
+          "$(go env GOPATH)/bin/wails3" generate appimage -binary "$tree/numen-notes" \
+            -icon "$work/numen-notes.png" -desktopfile apps/desktop/build/linux/numen-notes.desktop \
             -outputdir "$work/out" -builddir "$work/build"
 
           made=$(find "$work/out" -maxdepth 1 -name '*.AppImage' -print -quit)
@@ -774,7 +773,7 @@ jobs:
           offset=$("$made" --appimage-offset)
           compression=$(unsquashfs -s -o "$offset" "$made" | sed -n 's/^Compression //p')
           "$made" --appimage-extract > /dev/null
-          install -Dm755 "$tree/numen-flashcards" squashfs-root/usr/bin/numen-flashcards
+          install -Dm755 "$tree/numen-cards" squashfs-root/usr/bin/numen-cards
           cp -r "$tree/plugins" squashfs-root/usr/bin/plugins
 
           # What AppManager shows and compares. It reads a GitHub address as
@@ -816,7 +815,7 @@ jobs:
           image="$RUNNER_TEMP/numen_${VERSION}_linux_${ARCH}.AppImage"
           offset=$("$image" --appimage-offset)
           listed=$(unsquashfs -l -o "$offset" "$image")
-          for want in usr/bin/numen usr/bin/numen-flashcards usr/bin/plugins/ WebKitNetworkProcess; do
+          for want in usr/bin/numen-notes usr/bin/numen-cards usr/bin/plugins/ WebKitNetworkProcess; do
             grep -q -- "$want" <<< "$listed" ||
               { echo "::error::the AppImage holds no $want"; exit 1; }
           done
@@ -885,7 +884,7 @@ jobs:
           # A release builds from no cache, and its 1 GB of Go caches would crowd out the ones of CI.
           cache: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -916,7 +915,7 @@ jobs:
         run: |
           go -C build/tools install tool
 
-          into=github.com/jiva-studio/numen/apps/desktop/internal/version
+          into=github.com/jiva-studio/numen/apps/desktop/shell/version
           # -s -w drop the debugging tables, which are a quarter of the binary
           # and reach nobody: a panic is symbolised from the pcln table, which
           # neither flag touches.
@@ -926,15 +925,16 @@ jobs:
           # version, one installer. A resource is linked into the command it is
           # written beside, and its name holds the system and the machine the
           # builds that take it are for.
-          for window in numen numen-flashcards; do
+          for product in notes cards; do
+            window=numen-$product
             rsrc -arch amd64 -ico "build/windows/$window.ico" \
-              -o "cmd/$window/rsrc_windows_amd64.syso"
+              -o "$product/cmd/$window/rsrc_windows_amd64.syso"
             # Without the production tag Wails runs in debug mode and its
             # windows open the web inspector. Without -H windowsgui the
             # binary is a console program, and Windows opens a console window
             # beside it.
             GOOS=windows GOARCH=amd64 go build -trimpath -tags production -ldflags "-H windowsgui $stamp" \
-              -o "$RUNNER_TEMP/$window.exe" "./cmd/$window"
+              -o "$RUNNER_TEMP/$window.exe" "./$product/cmd/$window"
             go version -m "$RUNNER_TEMP/$window.exe" | grep -q -- '-tags=production' ||
               { echo "::error::$window.exe was built without the production tag"; exit 1; }
             ../../.github/scripts/check-windows-gui.sh "$RUNNER_TEMP/$window.exe"
@@ -946,7 +946,7 @@ jobs:
       - name: Create Windows zip archive
         env:
           VERSION: ${{ needs.naming.outputs.version }}
-        run: cd "$RUNNER_TEMP" && zip -qr "numen_${VERSION}_windows_amd64.zip" numen.exe numen-flashcards.exe plugins
+        run: cd "$RUNNER_TEMP" && zip -qr "numen_${VERSION}_windows_amd64.zip" numen-notes.exe numen-cards.exe plugins
 
       # The installer carries Microsoft's own bootstrapper and runs it on a
       # machine whose Windows does not already have the engine the window draws
@@ -966,10 +966,10 @@ jobs:
           makensis -V2 \
             "-DVERSION=$VERSION" \
             "-DNUMERIC_VERSION=$NUMERIC" \
-            "-DBINARY=$RUNNER_TEMP/numen.exe" \
-            "-DNUMEN_ICON=$GITHUB_WORKSPACE/apps/desktop/build/windows/numen.ico" \
-            "-DFLASHCARDS=$RUNNER_TEMP/numen-flashcards.exe" \
-            "-DFLASHCARDS_ICON=$GITHUB_WORKSPACE/apps/desktop/build/windows/numen-flashcards.ico" \
+            "-DNOTES=$RUNNER_TEMP/numen-notes.exe" \
+            "-DNOTES_ICON=$GITHUB_WORKSPACE/apps/desktop/build/windows/numen-notes.ico" \
+            "-DCARDS=$RUNNER_TEMP/numen-cards.exe" \
+            "-DCARDS_ICON=$GITHUB_WORKSPACE/apps/desktop/build/windows/numen-cards.ico" \
             "-DWEBVIEW2=$RUNNER_TEMP/webview2.exe" \
             "-DPLUGINS_DIR=$RUNNER_TEMP/plugins" \
             "-DOUTFILE=$RUNNER_TEMP/Numen-${VERSION}.exe" \
@@ -1017,7 +1017,7 @@ jobs:
           publisher_name=$(escape "$PUBLISHER_DISPLAY_NAME")
 
           mkdir -p "$layout"
-          cp "$RUNNER_TEMP/numen.exe" "$RUNNER_TEMP/numen-flashcards.exe" "$layout/"
+          cp "$RUNNER_TEMP/numen-notes.exe" "$RUNNER_TEMP/numen-cards.exe" "$layout/"
           cp -r "$RUNNER_TEMP/plugins" "$layout/plugins"
           cp -r apps/desktop/build/windows/msix/Assets "$layout/Assets"
 
@@ -1043,15 +1043,15 @@ jobs:
               <Resource Language="en-us" />
             </Resources>
             <Applications>
-              <Application Id="Numen" Executable="numen.exe" EntryPoint="Windows.FullTrustApplication">
-                <uap:VisualElements DisplayName="Numen" Description="Notes linked into a graph, with the sources under them"
-                  BackgroundColor="transparent" Square150x150Logo="Assets\Numen\Square150x150Logo.png"
-                  Square44x44Logo="Assets\Numen\Square44x44Logo.png" />
+              <Application Id="Notes" Executable="numen-notes.exe" EntryPoint="Windows.FullTrustApplication">
+                <uap:VisualElements DisplayName="Numen Notes" Description="Notes linked into a graph, with the sources under them"
+                  BackgroundColor="transparent" Square150x150Logo="Assets\Notes\Square150x150Logo.png"
+                  Square44x44Logo="Assets\Notes\Square44x44Logo.png" />
               </Application>
-              <Application Id="Flashcards" Executable="numen-flashcards.exe" EntryPoint="Windows.FullTrustApplication">
-                <uap:VisualElements DisplayName="Numen Flashcards" Description="Run the cards a vault holds"
-                  BackgroundColor="transparent" Square150x150Logo="Assets\Flashcards\Square150x150Logo.png"
-                  Square44x44Logo="Assets\Flashcards\Square44x44Logo.png" />
+              <Application Id="Cards" Executable="numen-cards.exe" EntryPoint="Windows.FullTrustApplication">
+                <uap:VisualElements DisplayName="Numen Cards" Description="Run the cards a vault holds"
+                  BackgroundColor="transparent" Square150x150Logo="Assets\Cards\Square150x150Logo.png"
+                  Square44x44Logo="Assets\Cards\Square44x44Logo.png" />
               </Application>
             </Applications>
             <Capabilities>
@@ -1137,7 +1137,7 @@ jobs:
           # A release builds from no cache, and its 1 GB of Go caches would crowd out the ones of CI.
           cache: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -1167,18 +1167,19 @@ jobs:
           BUILD: ${{ needs.naming.outputs.build }}
           COMMIT: ${{ needs.naming.outputs.commit }}
         run: |
-          into=github.com/jiva-studio/numen/apps/desktop/internal/version
+          into=github.com/jiva-studio/numen/apps/desktop/shell/version
           # -s -w drop the debugging tables, which are a quarter of the binary
           # and reach nobody: a panic is symbolised from the pcln table, which
           # neither flag touches.
           stamp="-s -w -X '$into.version=$VERSION (build $BUILD, commit $COMMIT)'"
           # The two windows are always the same build: they ship together, one
           # version, one image.
-          for window in numen numen-flashcards; do
+          for product in notes cards; do
+            window=numen-$product
             # Without the production tag Wails runs in debug mode and its
             # windows open the web inspector.
-            CGO_ENABLED=1 GOARCH=arm64 go build -trimpath -tags production -ldflags "$stamp" -o "$RUNNER_TEMP/$window-arm64" "./cmd/$window"
-            CGO_ENABLED=1 GOARCH=amd64 CC="clang -arch x86_64" go build -trimpath -tags production -ldflags "$stamp" -o "$RUNNER_TEMP/$window-amd64" "./cmd/$window"
+            CGO_ENABLED=1 GOARCH=arm64 go build -trimpath -tags production -ldflags "$stamp" -o "$RUNNER_TEMP/$window-arm64" "./$product/cmd/$window"
+            CGO_ENABLED=1 GOARCH=amd64 CC="clang -arch x86_64" go build -trimpath -tags production -ldflags "$stamp" -o "$RUNNER_TEMP/$window-amd64" "./$product/cmd/$window"
             for arch in arm64 amd64; do
               go version -m "$RUNNER_TEMP/$window-$arch" | grep -q -- '-tags=production' ||
                 { echo "::error::$window-$arch was built without the production tag"; exit 1; }
@@ -1218,8 +1219,8 @@ jobs:
             plutil -lint "$APP/Contents/Info.plist"
           }
 
-          bundle Numen numen Info.plist numen.icns desktop.editor
-          bundle "Numen Flashcards" numen-flashcards numen-flashcards-Info.plist numen-flashcards.icns desktop.flashcards
+          bundle "Numen Notes" numen-notes numen-notes-Info.plist numen-notes.icns desktop.notes
+          bundle "Numen Cards" numen-cards numen-cards-Info.plist numen-cards.icns desktop.cards
 
       # The identity lives in a keychain of this run's own, which the last step
       # deletes.
@@ -1257,7 +1258,7 @@ jobs:
       # entitlements that let it run those pages.
       - name: Sign application bundle
         run: |
-          for app in "$RUNNER_TEMP/Numen.app" "$RUNNER_TEMP/Numen Flashcards.app"; do
+          for app in "$RUNNER_TEMP/Numen Notes.app" "$RUNNER_TEMP/Numen Cards.app"; do
             if [ -d "$app/Contents/Resources/plugins" ]; then
               find "$app/Contents/Resources/plugins" -type f -perm -u+x | while read -r plugin_bin; do
                 entitlements=apps/desktop/build/darwin/entitlements.plist
@@ -1285,7 +1286,7 @@ jobs:
           go clean -cache
 
           mkdir -p "$RUNNER_TEMP/image"
-          mv "$RUNNER_TEMP/Numen.app" "$RUNNER_TEMP/Numen Flashcards.app" "$RUNNER_TEMP/image/"
+          mv "$RUNNER_TEMP/Numen Notes.app" "$RUNNER_TEMP/Numen Cards.app" "$RUNNER_TEMP/image/"
           ln -s /Applications "$RUNNER_TEMP/image/Applications"
 
           megabytes=$(du -sm "$RUNNER_TEMP/image" | cut -f1)
@@ -1321,8 +1322,8 @@ jobs:
         run: |
           hdiutil attach "$RUNNER_TEMP/Numen-${VERSION}.dmg" \
             -mountpoint "$RUNNER_TEMP/mounted" -nobrowse -quiet
-          spctl --assess --type execute -vv "$RUNNER_TEMP/mounted/Numen.app"
-          spctl --assess --type execute -vv "$RUNNER_TEMP/mounted/Numen Flashcards.app"
+          spctl --assess --type execute -vv "$RUNNER_TEMP/mounted/Numen Notes.app"
+          spctl --assess --type execute -vv "$RUNNER_TEMP/mounted/Numen Cards.app"
           hdiutil detach "$RUNNER_TEMP/mounted" -quiet
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

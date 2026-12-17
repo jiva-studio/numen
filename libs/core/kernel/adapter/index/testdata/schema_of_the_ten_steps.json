@@ -105,6 +105,11 @@
     "body": "CREATE UNIQUE INDEX vectors_by_hash ON vectors (hash, recipe)"
   },
   {
+    "kind": "index",
+    "name": "vectors_by_recipe",
+    "body": "CREATE INDEX vectors_by_recipe ON vectors (recipe)"
+  },
+  {
     "kind": "table",
     "name": "absent_files",
     "body": "CREATE TABLE absent_files (\n    vault_id TEXT    NOT NULL,\n    path     TEXT    NOT NULL,\n    size     INTEGER NOT NULL,\n    mtime    INTEGER NOT NULL,\n    hash     TEXT    NOT NULL,\n    provider TEXT    NOT NULL,\n    PRIMARY KEY (vault_id, path)\n) WITHOUT ROWID"
@@ -323,6 +328,11 @@
     "kind": "table",
     "name": "vaults",
     "body": "CREATE TABLE vaults (\n    id         INTEGER PRIMARY KEY,\n    identifier TEXT NOT NULL UNIQUE\n)"
+  },
+  {
+    "kind": "table",
+    "name": "vector_recipes",
+    "body": "CREATE TABLE vector_recipes (\n    recipe TEXT    NOT NULL PRIMARY KEY,\n    name   TEXT    NOT NULL,\n    width  INTEGER NOT NULL\n) WITHOUT ROWID"
   },
   {
     "kind": "table",

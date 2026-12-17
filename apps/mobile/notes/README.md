@@ -1,0 +1,102 @@
+# Numen Notes for the phone
+
+A phone showing one of its vaults. The core is the one the window uses: `gomobile` binds it as an Android library, the application starts it on the loopback address, and the page calls it using the schema in `libs/shared/protocol`.
+
+## What is here
+
+- `core/` — the Go side: `Start(dir)` opens the vault the phone showed last and returns the port it serves on. `Stop()` closes it. The first vault is the folder `vault` under `dir`; every vault the person makes, empty or from a synced vault, is a folder in `vaults` under `dir`. The core opens another vault in place, through `VaultsService.OpenVault`, the way the computer does, and remembers it in `vaults.json`; the index `index.db` holds every vault apart.
+- `ui/` — the npm package `@numen/mobile-notes`: the page, its build and `capacitor.config.ts`, which points Capacitor at `../android`. `npm run build` and `npx cap sync android` run there.
+- `cmd/dev/` — the phone core on a computer for `npm run dev`, built only with the tag `numen_debug`: a key file, the host name and a settings file stand in for what Android gives the core.
+- `android/app/src/main/java/md/numen/notes/NumenCorePlugin.java` — the Capacitor plugin. It passes the core the folder the platform gave the application and passes the port to the page.
+- `ui/src/core.ts` — the page's side: it reads the port, then creates a generated client.
+- `ui/src/app/App.vue` — the vault the core opened, named at the top of the Notes tab, where the list of the vaults of the phone opens; the note it shows first, and three tabs: Notes, every note of the vault, listed again when the vault changes; Plex, the plex of the note opened last; Files, every file of the vault, where a large file is downloaded when it is opened and its download can be removed.
+- `ui/scripts/shipPlugins.ts` — the plugin frontends the page package carries (`SHIPPED_PLUGINS` in `ui/vite.config.ts`). The build copies each built plugin to `plugin/<id>/` of the page, where `@numen/plugin-host` fetches it, and builds the host modules (`/sdk/*.js`) the plugin bundles import. A plugin is built before the page: `make interface` builds `libs/ui/components`, then `plugins/views-plex-graph`, then the page.
+
+## Building
+
+The toolchain: a JDK 21, an Android SDK holding build-tools 35 and an NDK, and `gomobile` on `PATH`.
+
+```
+export ANDROID_SDK_ROOT=…      # holds ndk/ and build-tools/35.0.0
+export JAVA_HOME=…             # a JDK 21
+make run                       # binds, builds, installs, opens
+```
+
+## Developing in a desktop browser
+
+`npm run dev` in `ui/` starts the phone core on this computer (`go run -tags numen_debug ./cmd/dev` in this folder) and the page under Vite at `http://localhost:5173`, the one origin the core answers; open it in a desktop browser and debug with its developer tools. The core keeps the vault, the index and the keys in `numen/mobile-dev` of the user cache folder (`~/.cache` on Linux, `~/Library/Caches` on macOS; `NUMEN_DEV_DIR` sets another folder) and refuses to start without the settings file `numen.json` there (`NUMEN_DEV_SETTINGS` names another), so it never signs in to the production Sync server. Ctrl+C stops both; after a change to the Go code, start the command again. Recovery words are kept in the storage of the browser and shared or copied text goes to the clipboard. From the root of the repository:
+
+```sh
+eval "$(tests/server/stack.sh fresh numen-dev)"     # the local Sync server
+export NUMEN_DEV_DIR=~/.cache/numen/mobile-dev && mkdir -p "$NUMEN_DEV_DIR"
+jq -n --arg url "$NUMEN_SYNC_TEST_URL" --arg root "$NUMEN_SYNC_TEST_ROOT_KEY" \
+  '{v:1,"md.numen.tools.sync":{server:$url,epochRootKey:$root,syncIntervalSeconds:1,removalDelaySeconds:1}}' \
+  > "$NUMEN_DEV_DIR/numen.json"
+(cd libs/ui/components && npm run build) && (cd libs/ui/workbench && npm run build) && (cd plugins/views-plex-graph && npm run build)
+cd apps/mobile/notes/ui && npm run dev
+```
+
+A fresh start is deleting the folder. `npx vite` in `ui/` serves the page alone, for live reload on a device.
+
+## What runs on a phone and what does not
+
+The whole of `libs/core/kernel` compiles for `android/arm64` with the NDK, OCR included. Nothing is cut for this build.
+
+`modernc.org/libc` on `android/amd64` — an emulator or a Chromebook — calls `lstat`, `unlink`, `rename` and similar system calls, and Android's seccomp filter kills a process that does. On `arm64` the same library uses the `*at` forms. `make core` therefore binds the core against a copy of libc with the patch of `patches/modernc.org/libc@<version>` applied (`make libc`, in `build/android`); `make check_libc` runs `cmd/seccompcheck` against that copy under a filter that kills those calls, and CI runs it. Every other build takes libc as published.
+
+## What the page may load
+
+The policy is the `<meta http-equiv>` in `ui/index.html`, pinned by the check `ts/window-sources` (`tools/checks`), and `ui/src/app/App.policy.test.ts` runs what the page asks for. The window on the desktop is served its policy as a header; here the package serves the page and sets none, so the page contains its own. This means `frame-ancestors` is not available, because a page cannot set it for itself. It also means the bridge that Capacitor injects (an inline script inserted directly after `<head>`) runs before the policy is parsed, so the policy does not apply to it.
+
+Three things are still to be checked on a device: that the style attributes the components set at runtime are drawn under `style-src 'unsafe-inline'`; that on a WebView too old for a message listener the bridge's reply, evaluated into the page from the native side, is not read as a script the policy refuses; and that every part of the application is shown.
+
+## Sync on the phone
+
+The phone syncs through the cloud only, with the same protocol and the same `tools-sync` code as the computers, while the application is on the screen. When it leaves the screen it sends what the person wrote within 20 seconds and then stops; when it returns it runs one pass at once and opens the stream again. There is no foreground service, no periodic job and no push channel.
+
+A file of a synced vault that is not a note and not an image of 5 MiB or less is listed with the text "Not downloaded" and is downloaded when the person opens it. Removing a download frees the space and keeps the file in the vault.
+
+### Checks
+
+`ui/scripts/device-check.sh` runs on mridanga against the arm64 emulator `numen-arm64` and is not part of CI. It builds the debug application and a computer (`numen-notes-debug`), starts the local sync server of `tests/server`, seeds a new account, syncs the vault `Test` from the computer to the phone and runs the scenarios of `features/mobile/sync` in one sequence.
+
+#### Running the device check on mridanga
+
+Prerequisites:
+
+- the AVD `numen-arm64`, and no emulator running: the check starts its own and stops only that one;
+- `ANDROID_HOME` and `ANDROID_SDK_ROOT` set to `~/Library/Android/sdk`, with its `platform-tools` and `emulator` on `PATH`;
+- `ANDROID_NDK_HOME=~/Library/Android/sdk/ndk/27.2.12479018` and JDK 21 as `JAVA_HOME`;
+- `gomobile` in `~/go/bin`, on `PATH`;
+- colima running, with the images `ghcr.io/jiva-studio/numen-sync:main`, `ghcr.io/jiva-studio/numen-sync-devtools:main` and `ghcr.io/jiva-studio/numen-migrate:main` present locally;
+- `npm ci --ignore-scripts` run at the root of the repository.
+
+The command, from the root of the repository:
+
+```sh
+NUMEN_SYNC_IMAGE=ghcr.io/jiva-studio/numen-sync:main \
+NUMEN_SYNC_DEVTOOLS_IMAGE=ghcr.io/jiva-studio/numen-sync-devtools:main \
+NUMEN_MIGRATE_IMAGE=ghcr.io/jiva-studio/numen-migrate:main \
+nix shell nixpkgs#nodejs_22 nixpkgs#go nixpkgs#jq --command caffeinate -i apps/mobile/notes/ui/scripts/device-check.sh
+```
+
+`SKIP_BUILD=1` reuses the debug application, `numen-notes-debug` and `syncaccount` of the previous run.
+
+The phone reaches the server through `adb reverse` of the server and bucket ports, so its server address is `http://127.0.0.1:18700`, the address the server names itself by. The core keeps its settings in `files/numen.json` of the application in every build, and Numen Sync records there whether it keeps running. The check writes the server address into that file with `adb shell run-as` before the first start, which only a debug build allows; in a release build only the application writes the file, so it uses the default server.
+
+Covered: a note written while Numen is closed arrives when it opens; a note arrives while Numen is open; a large file is listed and not downloaded; an opened file is downloaded; the phone still lists a file after its download is removed; a file downloads again; a file is not downloaded while the server is away; a moved file is listed in its new place; a deleted file leaves the list; Numen asks for nothing when it leaves the screen; Numen asks again when it comes back; a note is sent when Numen leaves the screen; a note written without the network is sent later.
+
+Later: the vault keeps a file after its download is removed (needs a call of the test server that reads a file of a vault); a file that was not downloaded is moved on the phone and a file deleted on the phone leaves the vault (the phone has no move and no delete).
+
+On a failure the check names the step that failed. With `KEEP_WORK=1` it keeps its work folder and prints its path; the log of the computer is `computer.log` there.
+The list below is run by hand on a real device before the release. Each line says what to do and what must happen.
+
+1. The key vault survives a restart and a device lock: connect, force-stop the application, lock the device, open the application. The identity is still there and no recovery words are asked.
+2. Doze and App Standby: leave the application for 30 minutes, open it. One pass runs and the tree is current.
+3. Battery: leave the application in the pocket for an hour. The Battery usage screen shows no background use by the application.
+4. Mobile data and Wi-Fi: open a file of 100 MB on mobile data, switch on airplane mode in the middle, switch it off, open the file again. The download resumes where it stopped and the file opens.
+5. Rotation does not leave the screen: rotate while a download runs. The download goes on and the stream stays open.
+6. Low storage: fill the device, open a file larger than the room left. The phone warns and no part of the file is in the vault.
+7. Camera link (#2575): scan the code of a computer. The phone shows the synced vault.
+
+The iOS list is this list, to be run once an iOS project exists.

@@ -1,0 +1,307 @@
+/**
+ * What the application opens, with the native half and the core's side of the wire stood in for.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { Code, ConnectError } from '@connectrpc/connect'
+import type * as Capacitor from '@capacitor/core'
+import { CapacitorException } from '@capacitor/core'
+import { formatErrorMessage } from '@numen/result'
+import { PlexTab } from '@/pages/plex'
+import { VAULTS_FOLDER, createVaultsCore, stubVaultsFetch } from '@/shared/testing/vaultsCore'
+import App from './App.vue'
+
+const plugin = vi.hoisted(() => ({
+  start: vi.fn(async () => ({
+    port: 45123,
+    dir: '/data',
+    token: 't0ken',
+    syncService: 'test.sync.service',
+  })),
+}))
+
+vi.mock('@capacitor/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof Capacitor>()),
+  registerPlugin: () => plugin,
+}))
+
+type Answer = object | ((body: Record<string, unknown>) => object)
+
+function answerWith(answers: Record<string, Answer>) {
+  const requests: { method: string; body: Record<string, unknown> }[] = []
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(String(input), init)
+    const method = request.url.split('/').pop() ?? ''
+    if (method === 'WatchVaultChanges') {
+      const signal = init?.signal ?? request.signal
+      const body = new ReadableStream<Uint8Array>({
+        start: (controller) => {
+          signal.addEventListener('abort', () =>
+            controller.error(new DOMException('The operation was aborted.', 'AbortError')),
+          )
+        },
+      })
+      return new Response(body, { headers: { 'content-type': 'application/connect+json' } })
+    }
+    const text = await request.text()
+    const body = (text === '' ? {} : JSON.parse(text)) as Record<string, unknown>
+    requests.push({ method, body })
+    const handler = answers[method]
+    const payload = typeof handler === 'function' ? handler(body) : (handler ?? {})
+    return new Response(JSON.stringify(payload), {
+      headers: { 'content-type': 'application/json' },
+    })
+  })
+  return {
+    getBodies: (method: string) =>
+      requests.filter((one) => one.method === method).map((one) => one.body),
+  }
+}
+
+const note = (path: string) => ({ path, name: path.split('/').pop(), isNote: true })
+
+type Mounted = ReturnType<typeof mount>
+
+const getListedPaths = (app: Mounted) =>
+  app
+    .get('[data-testid="note-list"]')
+    .findAll('[data-testid="file-row"]')
+    .map((row) => row.attributes('data-path'))
+
+const getButton = (app: Mounted, name: string) => {
+  const found = app
+    .findAll('button')
+    .find((button) => button.attributes('aria-label') === name || button.text() === name)
+  if (!found) throw new Error(`no button ${name}`)
+  return found
+}
+
+async function tap(app: Mounted, selector: string): Promise<void> {
+  await app.get(selector).trigger('click')
+  await flushPromises()
+}
+
+beforeEach(() => {
+  plugin.start.mockReset()
+  plugin.start.mockResolvedValue({
+    port: 45123,
+    dir: '/data',
+    token: 't0ken',
+    syncService: 'test.sync.service',
+  })
+})
+
+afterEach(() => {
+  localStorage.clear()
+  vi.unstubAllGlobals()
+  document.body.innerHTML = ''
+})
+
+describe('App startup and page wiring', () => {
+  it('starts NumenCore once, centers Plex on the note the vault opens with and lists each file once', async () => {
+    answerWith({
+      GetOpeningNote: { note: { path: 'Cooking.md' } },
+      ListFiles: (body) =>
+        body.path === 'Recipes'
+          ? { entries: [note('Recipes/Soup.md')] }
+          : {
+              entries: [
+                note('Cooking.md'),
+                note('Bread.md'),
+                { path: 'Recipes', name: 'Recipes', isFolder: true },
+                { path: 'Guide.pdf', name: 'Guide.pdf', isAbsent: true },
+              ],
+            },
+      ReadNote: { body: 'salt' },
+    })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+
+    expect(plugin.start).toHaveBeenCalledTimes(1)
+    expect(app.getComponent(PlexTab).props('path')).toBe('Cooking.md')
+    expect(app.find('[data-testid="note-page"]').exists()).toBe(false)
+    expect(getListedPaths(app)).toStrictEqual([
+      'Bread.md',
+      'Cooking.md',
+      'Guide.pdf',
+      'Recipes/Soup.md',
+    ])
+
+    app.unmount()
+  })
+
+  it('opens a note chosen from the list and keeps what the person writes', async () => {
+    const bodies: Record<string, string> = { 'Cooking.md': 'salt', 'Bread.md': 'flour' }
+    const core = answerWith({
+      GetOpeningNote: { note: { path: 'Cooking.md' } },
+      ListFiles: { entries: [note('Cooking.md'), note('Bread.md')] },
+      ReadNote: (body) => ({ body: bodies[String(body.path)] ?? '' }),
+      WriteNote: (body) => {
+        bodies[String(body.path)] = String(body.body)
+        return {}
+      },
+    })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+
+    await tap(app, '[data-testid="note-list"] [data-testid="file-row"][data-path="Cooking.md"]')
+    expect(app.get('[data-testid="note-page"]').attributes('data-path')).toBe('Cooking.md')
+    expect(app.get('[data-testid="note-page"]').text()).toContain('salt')
+    expect(app.getComponent(PlexTab).props('path')).toBe('Cooking.md')
+
+    await tap(app, '[data-testid="edit"]')
+    await app.get('[data-testid="editor"]').setValue('pepper')
+    await tap(app, '[data-testid="edit"]')
+
+    expect(core.getBodies('WriteNote')).toMatchObject([{ path: 'Cooking.md', body: 'pepper' }])
+    expect(app.get('[data-testid="note-page"]').text()).toContain('pepper')
+    await tap(app, '[data-testid="back"]')
+    expect(app.get('section[aria-label="Views"]').attributes('inert')).toBeUndefined()
+    app.unmount()
+  })
+
+  it('marks a file that is not downloaded', async () => {
+    answerWith({
+      ListFiles: (body) =>
+        body.path === 'Books'
+          ? { entries: [{ path: 'Books/Guide.pdf', name: 'Guide.pdf', isAbsent: true }] }
+          : { entries: [note('Cooking.md'), { path: 'Books', name: 'Books', isFolder: true }] },
+    })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+
+    const getRow = (path: string) =>
+      app.get(`[data-testid="note-list"] [data-testid="file-row"][data-path="${path}"]`)
+    expect(getRow('Books/Guide.pdf').find('[aria-label="Not downloaded"]').exists()).toBe(true)
+    expect(getRow('Cooking.md').find('[aria-label="Not downloaded"]').exists()).toBe(false)
+    app.unmount()
+  })
+
+  it('downloads a file that is not on the phone before Plex centers it', async () => {
+    const core = answerWith({
+      ListFiles: {
+        entries: [note('Cooking.md'), { path: 'Guide.pdf', name: 'Guide.pdf', isAbsent: true }],
+      },
+    })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+
+    await tap(app, '[data-testid="note-list"] [data-testid="file-row"][data-path="Guide.pdf"]')
+
+    expect(core.getBodies('FetchFile')).toStrictEqual([{ path: 'Guide.pdf' }])
+    expect(app.getComponent(PlexTab).props('path')).toBe('Guide.pdf')
+    expect(app.find('[data-testid="note-page"]').exists()).toBe(false)
+    app.unmount()
+  })
+
+  it('removes the download of a file and keeps listing it as not downloaded', async () => {
+    const core = answerWith({ ListFiles: { entries: [{ path: 'Guide.pdf', name: 'Guide.pdf' }] } })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+
+    await tap(app, '[data-testid="drop-download"][data-path="Guide.pdf"]')
+
+    expect(core.getBodies('DropDownload')).toStrictEqual([{ path: 'Guide.pdf' }])
+    const row = app.get('[data-testid="note-list"] [data-testid="file-row"][data-path="Guide.pdf"]')
+    expect(row.find('[aria-label="Not downloaded"]').exists()).toBe(true)
+    expect(app.find('[data-testid="drop-download"]').exists()).toBe(false)
+    app.unmount()
+  })
+
+  it('opens no note and says nothing for a vault without an opening note', async () => {
+    answerWith({})
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+
+    expect(plugin.start).toHaveBeenCalledTimes(1)
+    expect(app.find('[data-testid="note-page"]').exists()).toBe(false)
+    expect(app.find('[data-testid="notes-empty"]').exists()).toBe(true)
+    expect(app.find('[data-testid="error"]').exists()).toBe(false)
+
+    app.unmount()
+  })
+
+  it('says the formatted error when NumenCore.start rejects', async () => {
+    const caughtError = new ConnectError('numen is still starting', Code.Unavailable)
+    plugin.start.mockRejectedValueOnce(caughtError)
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+
+    expect(app.get('[data-testid="error"]').text()).toBe('numen is still starting')
+
+    app.unmount()
+  })
+
+  it('says the generic formatted message when NumenCore.start rejects with a native exception', async () => {
+    const caughtError = new CapacitorException(
+      'mkdir /data/user/0/md.numen.sample/files/vault: permission denied',
+    )
+    plugin.start.mockRejectedValueOnce(caughtError)
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+
+    const error = app.get('[data-testid="error"]')
+    expect(error.text()).toBe(formatErrorMessage(caughtError))
+    expect(error.text()).not.toContain('permission denied')
+
+    app.unmount()
+  })
+})
+
+describe('App and Numen Sync', () => {
+  it('opens Numen Sync from the sheet of vaults and goes back to the views', async () => {
+    answerWith({ GetVaultState: { id: 'vault-1', name: 'numen' } })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+    expect(app.find('[data-testid="sync-screen"]').exists()).toBe(false)
+
+    await getButton(app, 'numen, switch vault').trigger('click')
+    await flushPromises()
+    document
+      .querySelector<HTMLButtonElement>('[role="dialog"] [data-testid="open-settings"]')
+      ?.click()
+    await flushPromises()
+    expect(app.find('[data-testid="sync-screen"]').exists()).toBe(true)
+
+    await tap(app, '[data-testid="back"]')
+    expect(app.find('[data-testid="sync-screen"]').exists()).toBe(false)
+
+    app.unmount()
+  })
+})
+
+describe('App and the vaults of the phone', () => {
+  it('names the open vault on its avatar and shows the files of the vault opened from the sheet', async () => {
+    const core = createVaultsCore([
+      { id: 'vault-1', name: 'numen', path: '/data/vault' },
+      { id: 'vault-2', name: 'Garden', path: `${VAULTS_FOLDER}/Garden` },
+    ])
+    const notesOf: Record<string, readonly string[]> = {
+      'vault-1': ['Cooking.md'],
+      'vault-2': ['Seeds.md'],
+    }
+    vi.stubGlobal(
+      'fetch',
+      stubVaultsFetch(core, (method) =>
+        method === 'ListFiles' ? { entries: (notesOf[core.getOpenId()] ?? []).map(note) } : {},
+      ),
+    )
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+    expect(getListedPaths(app)).toStrictEqual(['Cooking.md'])
+
+    await getButton(app, 'numen, switch vault').trigger('click')
+    await flushPromises()
+    const garden = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+      (button) => button.textContent?.includes('Garden'),
+    )
+    garden?.click()
+    await flushPromises()
+
+    expect(core.getOpenId()).toBe('vault-2')
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(getButton(app, 'Garden, switch vault').exists()).toBe(true)
+    expect(getListedPaths(app)).toStrictEqual(['Seeds.md'])
+    app.unmount()
+  })
+})

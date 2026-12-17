@@ -7,10 +7,7 @@
     "exports": "error",
     "types": "error"
   },
-  "ignoreWorkspaces": [
-    ".",
-    "tools/*"
-  ],
+  "ignoreWorkspaces": [".", "tools/*"],
   "workspaces": {
     "libs/ui/components": {
       "entry": [
@@ -20,10 +17,7 @@
         "src/**/fixtures/**/*.{ts,vue}",
         ".storybook/**/*.{ts,js}"
       ],
-      "project": [
-        "src/**/*.{ts,vue,mdx,css}!",
-        ".storybook/**/*.{ts,js}"
-      ]
+      "project": ["src/**/*.{ts,vue,mdx,css}!", ".storybook/**/*.{ts,js}"]
     },
     "libs/ui/workbench": {
       "entry": [
@@ -33,76 +27,45 @@
         "src/**/fixtures/**/*.{ts,vue}",
         ".storybook/**/*.{ts,js}"
       ],
-      "project": [
-        "src/**/*.{ts,vue,mdx,css}!",
+      "project": ["src/**/*.{ts,vue,mdx,css}!", ".storybook/**/*.{ts,js}"]
+    },
+    "libs/ui/mobile": {
+      "entry": [
+        "src/index.ts!",
+        "src/**/*.stories.ts",
+        "src/**/*.test.ts",
+        "src/**/fixtures/**/*.{ts,vue}",
         ".storybook/**/*.{ts,js}"
-      ]
+      ],
+      "project": ["src/**/*.{ts,vue,mdx,css}!", ".storybook/**/*.{ts,js}"]
     },
     "libs/shared/protocol": {
-      "entry": [
-        "index.ts!",
-        "capabilities.ts!",
-        "src/numen/v1/*_pb.ts!",
-        "tools/*.mjs!"
-      ],
-      "project": [
-        "**/*.{ts,mjs}!"
-      ],
-      "ignoreBinaries": [
-        "buf"
-      ],
-      "ignoreDependencies": [
-        "@bufbuild/protoc-gen-es"
-      ]
+      "entry": ["index.ts!", "capabilities.ts!", "src/numen/v1/*_pb.ts!", "tools/*.mjs!"],
+      "project": ["**/*.{ts,mjs}!"],
+      "ignoreBinaries": ["buf"],
+      "ignoreDependencies": ["@bufbuild/protoc-gen-es"]
     },
     "libs/shared/rerank": {
-      "entry": [
-        "index.ts!",
-        "src/*_pb.ts!"
-      ],
-      "project": [
-        "**/*.ts!"
-      ],
-      "ignoreBinaries": [
-        "buf"
-      ],
-      "ignoreDependencies": [
-        "@bufbuild/protoc-gen-es"
-      ]
+      "entry": ["index.ts!", "src/*_pb.ts!"],
+      "project": ["**/*.ts!"],
+      "ignoreBinaries": ["buf"],
+      "ignoreDependencies": ["@bufbuild/protoc-gen-es"]
     },
     "libs/shared/result": {
-      "entry": [
-        "src/**/*.test.ts"
-      ],
-      "project": [
-        "src/**/*.ts!"
-      ]
+      "entry": ["src/**/*.test.ts"],
+      "project": ["src/**/*.ts!"]
     },
     "libs/core/client": {
-      "entry": [
-        "src/**/*.test.ts"
-      ],
-      "project": [
-        "src/**/*.ts!"
-      ]
+      "entry": ["src/**/*.test.ts"],
+      "project": ["src/**/*.ts!"]
     },
     "libs/plugin/host": {
-      "entry": [
-        "src/**/*.test.ts",
-        "src/testing/**/*.ts"
-      ],
-      "project": [
-        "src/**/*.ts!"
-      ]
+      "entry": ["src/**/*.test.ts", "src/testing/**/*.ts"],
+      "project": ["src/**/*.ts!"]
     },
     "libs/plugin/manager": {
-      "entry": [
-        "src/**/*.test.ts",
-        "src/testing/**/*.ts"
-      ],
-      "project": [
-        "src/**/*.{ts,vue}!"
-      ]
+      "entry": ["src/**/*.test.ts", "src/testing/**/*.ts"],
+      "project": ["src/**/*.{ts,vue}!"]
     },
     "libs/plugin/sdk-ts": {
       "entry": [
@@ -111,13 +74,9 @@
         "stories/vitest.config.ts",
         "stories/.storybook/**/*.{ts,js}"
       ],
-      "project": [
-        "src/**/*.{ts,vue}!",
-        "test/**/*.ts",
-        "stories/**/*.{ts,js}"
-      ]
+      "project": ["src/**/*.{ts,vue}!", "test/**/*.ts", "stories/**/*.{ts,js}"]
     },
-    "apps/desktop/editor": {
+    "apps/desktop/notes/ui": {
       "entry": [
         "src/**/*.stories.ts",
         "src/**/*.test.ts",
@@ -125,41 +84,26 @@
         ".storybook/**/*.{ts,js}",
         "src/main.ts!"
       ],
-      "project": [
-        "src/**/*.{ts,vue}!",
-        ".storybook/**/*.{ts,js}"
-      ]
+      "project": ["src/**/*.{ts,vue}!", ".storybook/**/*.{ts,js}"]
     },
-    "apps/desktop/flashcards": {
-      "entry": [
-        "src/**/*.test.ts",
-        "src/main.ts!"
-      ],
-      "project": [
-        "src/**/*.{ts,vue}!"
-      ]
+    "apps/desktop/cards/ui": {
+      "entry": ["src/**/*.test.ts", "src/main.ts!"],
+      "project": ["src/**/*.{ts,vue}!"]
     },
-    "apps/mobile": {
+    "apps/mobile/notes/ui": {
       "entry": [
         "src/main.ts!",
         "src/**/*.test.ts",
-        "src/**/testing/**/*.ts"
+        "src/**/testing/**/*.{ts,vue}",
+        "src/**/*.stories.ts",
+        ".storybook/**/*.{ts,js}"
       ],
-      "project": [
-        "src/**/*.{ts,vue}!"
-      ],
-      "ignoreDependencies": [
-        "vue-router"
-      ]
+      "project": ["src/**/*.{ts,vue}!", ".storybook/**/*.{ts,js}"],
+      "ignoreBinaries": ["go"]
     },
     "apps/docs": {
-      "entry": [
-        "tools/*.mjs!"
-      ],
-      "project": [
-        "src/**/*.{ts,astro,vue}!",
-        "tools/**/*.mjs!"
-      ],
+      "entry": ["tools/*.mjs!"],
+      "project": ["src/**/*.{ts,astro,vue}!", "tools/**/*.mjs!"],
       "ignoreDependencies": [
         "@fontsource-variable/newsreader",
         "@fontsource/ibm-plex-mono",
@@ -167,15 +111,8 @@
       ]
     },
     "apps/landing": {
-      "entry": [
-        "src/plugins/markdown.mjs!",
-        "src/plugins/remark-seller.mjs!",
-        "tools/*.mjs!"
-      ],
-      "project": [
-        "src/**/*.{ts,mjs,astro}!",
-        "tools/**/*.mjs!"
-      ]
+      "entry": ["src/plugins/markdown.mjs!", "src/plugins/remark-seller.mjs!", "tools/*.mjs!"],
+      "project": ["src/**/*.{ts,mjs,astro}!", "tools/**/*.mjs!"]
     },
     "tests/e2e/desktop": {
       "entry": [
@@ -186,23 +123,12 @@
         "flashcards/**/*.spec.ts",
         "tests/**/*.spec.ts"
       ],
-      "project": [
-        "**/*.{ts,mjs,js}"
-      ],
-      "ignoreBinaries": [
-        "go",
-        "nix",
-        "ffmpeg",
-        "ffprobe",
-        "unshare"
-      ]
+      "project": ["**/*.{ts,mjs,js}"],
+      "ignoreBinaries": ["go", "nix", "ffmpeg", "ffprobe", "unshare"]
     },
     "tests/acceptance/desktop": {
       "ignoreBinaries": ["go", "hdiutil", "swiftc"],
-      "ignoreDependencies": [
-        "gplint",
-        "@fontsource-variable/inter"
-      ],
+      "ignoreDependencies": ["gplint", "@fontsource-variable/inter"],
       "entry": [
         "playwright.config.ts",
         "report/page/*.js",
@@ -213,9 +139,7 @@
         "vitest.config.mjs",
         "support/*.ts"
       ],
-      "project": [
-        "**/*.{ts,mjs,js}"
-      ]
+      "project": ["**/*.{ts,mjs,js}"]
     },
     "plugins/*": {
       "entry": [
@@ -226,9 +150,7 @@
         "frontend/**/fixtures/**/*.{ts,vue}",
         "frontend/**/fixtures.ts"
       ],
-      "project": [
-        "frontend/**/*.{ts,vue}!"
-      ]
+      "project": ["frontend/**/*.{ts,vue}!"]
     }
   }
 }

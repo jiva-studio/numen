@@ -10,8 +10,9 @@ import (
 )
 
 // compositionRoot matches the packages of an application that compose it: apps/<name>/cmd and
-// apps/<name>/app, and what lies below them.
-var compositionRoot = regexp.MustCompile(`^` + regexp.QuoteMeta(load.NumenRoot) + `apps/[^/]+/(cmd|app)(/|$)`)
+// apps/<name>/app, the same under one product folder (apps/desktop/notes/app), and what lies
+// below them.
+var compositionRoot = regexp.MustCompile(`^` + regexp.QuoteMeta(load.NumenRoot) + `apps/[^/]+/(?:[^/]+/)?(cmd|app)(/|$)`)
 
 func listDrivenAdapters(pkgs []*packages.Package, root string) map[string]bool {
 	ports := load.ListPortInterfaces(pkgs, root)
@@ -58,7 +59,7 @@ func isCompositionRoot(path string) bool {
 func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	var pkgs []*packages.Package
-	for _, rel := range []string{"libs/core/kernel", "apps/desktop", "apps/mobile"} {
+	for _, rel := range []string{"libs/core/kernel", "apps/desktop", "apps/cli", "apps/mobile/notes"} {
 		pkgs = append(pkgs, load.GetModulePackages(t, workspace, rel)...)
 	}
 	found, exempted := getWiringPackages(pkgs, load.CoreImportPath, isCompositionRoot)

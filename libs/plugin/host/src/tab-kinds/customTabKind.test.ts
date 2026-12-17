@@ -17,7 +17,7 @@ import { createTestHostDeps, type TestHostDeps } from '../testing/hostDeps'
 const styles = createPluginStyles()
 
 const NO_HOST = createTestHostDeps({
-  target: 'desktop.editor',
+  target: 'desktop.notes',
   registerKind: () => () => undefined,
 })
 
@@ -264,7 +264,7 @@ describe('createCustomTabKind', () => {
         title: 'Markdown Note',
       },
       {
-        target: 'desktop.editor',
+        target: 'desktop.notes',
         registerKind: () => vi.fn(),
         registerExtensionReader: () => vi.fn(),
         openTab: async () => '',
@@ -296,7 +296,7 @@ describe('createCustomTabKind', () => {
 describe('createCustomTabKind (loading)', () => {
   const registration = { kind: 'note', component: STUB_COMPONENT, title: 'Markdown Note' }
   const createHost = (readNote?: (path: string) => Promise<string | undefined>) => ({
-    target: 'desktop.editor',
+    target: 'desktop.notes',
     registerKind: () => vi.fn(),
     registerExtensionReader: () => vi.fn(),
     openTab: () => Promise.resolve(''),
@@ -333,7 +333,7 @@ describe('createCustomTabKind (loading)', () => {
 
 describe('createCustomTabKind (failed writes)', () => {
   const host = (writeNote: (path: string, body: string) => Promise<void>) => ({
-    target: 'desktop.editor',
+    target: 'desktop.notes',
     registerKind: () => vi.fn(),
     registerExtensionReader: () => vi.fn(),
     openTab: () => Promise.resolve(''),

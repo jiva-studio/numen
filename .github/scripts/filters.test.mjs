@@ -201,7 +201,7 @@ describe('the filters of the changed areas', () => {
   })
 
   it('runs the window frontend and the manual for a change to the editor', () => {
-    const areas = getAreas('apps/desktop/editor/src/app/App.vue')
+    const areas = getAreas('apps/desktop/notes/ui/src/app/App.vue')
     for (const area of ['desktop_fe', 'docs', 'references']) assert.ok(areas.includes(area), area)
     for (const area of ['desktop', 'ui', 'plugins_all']) assert.ok(!areas.includes(area), area)
   })
@@ -211,15 +211,21 @@ describe('the filters of the changed areas', () => {
     assert.ok(getAreas('tests/e2e/cli/plugin-commands.sh').includes('desktop'))
   })
 
+  it('runs the Go part of the desktop area for a change to the command line', () => {
+    const areas = getAreas('apps/cli/cmd/numen/main.go')
+    for (const area of ['desktop', 'structure', 'go']) assert.ok(areas.includes(area), area)
+    for (const area of ['desktop_fe', 'mobile']) assert.ok(!areas.includes(area), area)
+  })
+
   it('splits the mobile module into its Go binding and its screens', () => {
-    assert.deepEqual(getAreas('apps/mobile/bind/bind.go'), ['structure', 'mobile', 'code', 'narrative', 'go'])
-    assert.ok(getAreas('apps/desktop/internal/keychain/keychain.go').includes('structure'))
-    assert.ok(getAreas('apps/mobile/src/App.vue').includes('mobile_fe'))
-    assert.ok(!getAreas('apps/mobile/src/App.vue').includes('mobile'))
+    assert.deepEqual(getAreas('apps/mobile/notes/core/mobile.go'), ['structure', 'mobile', 'code', 'narrative', 'go'])
+    assert.ok(getAreas('libs/core/kernel/adapter/keychain/keychain.go').includes('structure'))
+    assert.ok(getAreas('apps/mobile/notes/ui/src/App.vue').includes('mobile_fe'))
+    assert.ok(!getAreas('apps/mobile/notes/ui/src/App.vue').includes('mobile'))
   })
 
   it('runs the mobile module for a change to each plugin it requires', () => {
-    const mobileGoMod = readFileSync(new URL('../../apps/mobile/go.mod', import.meta.url), 'utf8')
+    const mobileGoMod = readFileSync(new URL('../../apps/mobile/notes/go.mod', import.meta.url), 'utf8')
     const plugins = [...mobileGoMod.matchAll(/^\s*github\.com\/jiva-studio\/numen\/plugins\/([\w-]+) v/gm)].map((match) => match[1])
     assert.notDeepEqual(plugins, [])
     for (const plugin of plugins) {

@@ -83,7 +83,7 @@ type fitRecorder struct {
 	recipe string
 }
 
-func (x *fitRecorder) FitVectors(_ context.Context, dims int, recipe string) error {
+func (x *fitRecorder) FitVectors(_ context.Context, dims int, recipe, _ string) error {
 	x.calls = append(x.calls, "fit")
 	x.dims, x.recipe = dims, recipe
 	return nil
@@ -94,7 +94,7 @@ func (x *fitRecorder) DeleteVectorsOfOtherRecipes(_ context.Context, recipe stri
 	return 0, nil
 }
 
-func (x *fitRecorder) ApplyMinChunkLength(_ context.Context, length int) (int64, error) {
+func (x *fitRecorder) ApplyMinChunkLength(_ context.Context, length int, _ string) (int64, error) {
 	x.calls = append(x.calls, "min "+strconv.Itoa(length))
 	return 0, nil
 }

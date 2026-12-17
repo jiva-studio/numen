@@ -10,7 +10,7 @@ import {
   findWideAppFunctions,
 } from './check.mjs'
 
-const APP = 'apps/desktop/editor/src/app'
+const APP = 'apps/desktop/notes/ui/src/app'
 
 const file = (name, text) => ({ file: `${APP}/${name}`, text })
 const symbols = (found) =>
@@ -18,7 +18,7 @@ const symbols = (found) =>
 
 describe('the app layer holds no logic', () => {
   it('reads the app layer of every window, the mobile one included', () => {
-    assert.ok(listWindows(REPO_ROOT).includes('apps/mobile/src'), listWindows(REPO_ROOT).join(', '))
+    assert.ok(listWindows(REPO_ROOT).includes('apps/mobile/notes/ui/src'), listWindows(REPO_ROOT).join(', '))
   })
 
   it('fails a template literal and a concatenation that build text, once per text', () => {
@@ -153,7 +153,7 @@ describe('a script setup holds no factory and no async function', () => {
 })
 
 describe('a create function is more than a pass-through', () => {
-  const src = (text) => [{ file: 'apps/desktop/editor/src/app/window/a.ts', text }]
+  const src = (text) => [{ file: 'apps/desktop/notes/ui/src/app/window/a.ts', text }]
 
   it('fails a factory that copies the fields of its parameter one by one', () => {
     const found = findPassThroughFactories(
@@ -190,7 +190,7 @@ describe('a create function is more than a pass-through', () => {
 })
 
 describe('an app function takes few inputs and narrows no result', () => {
-  const src = (text) => [{ file: 'apps/desktop/editor/src/app/window/a.ts', text }]
+  const src = (text) => [{ file: 'apps/desktop/notes/ui/src/app/window/a.ts', text }]
 
   it('fails a function with more than eight inputs, in a parameter list or in the object it takes', () => {
     const found = findWideAppFunctions(
@@ -245,7 +245,7 @@ describe('an app function takes few inputs and narrows no result', () => {
   it('skips the tests', () => {
     const found = findWideAppFunctions([
       {
-        file: 'apps/desktop/editor/src/app/window/a.test.ts',
+        file: 'apps/desktop/notes/ui/src/app/window/a.test.ts',
         text: 'export const f = (a: A, b: B, c: C, d: D, e: E, f: F, g: G, h: H, i: I) => a',
       },
     ])

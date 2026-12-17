@@ -1371,6 +1371,23 @@
       "export": "APP_LOGIC_VERIFIERS"
     },
     {
+      "name": "ts/binary-artifacts",
+      "paths": [
+        "**"
+      ],
+      "tags": [
+        "structure",
+        "ts",
+        "gate",
+        "fast",
+        "security"
+      ],
+      "selftest": "structure/ts/binary-artifacts/check.test.mjs",
+      "runner": "verifiers",
+      "module": "structure/ts/binary-artifacts/check.mjs",
+      "export": "BINARY_ARTIFACTS_VERIFIERS"
+    },
+    {
       "name": "ts/contracts-imports",
       "paths": [
         "libs/**/*.go",
@@ -1640,16 +1657,17 @@
         "libs/shared/protocol/slots.json",
         "libs/core/kernel/**/*.go",
         "apps/desktop/**/*.go",
-        "apps/desktop/editor/src/**",
-        "apps/desktop/flashcards/src/**",
-        "apps/mobile/src/**",
+        "apps/desktop/notes/ui/src/**",
+        "apps/desktop/cards/ui/src/**",
+        "apps/mobile/notes/ui/src/**",
         "libs/core/client/src/**",
         "libs/plugin/host/src/**",
         "libs/plugin/manager/src/**",
         "libs/plugin/sdk-go/**/*.go",
         "libs/plugin/sdk-ts/src/**",
         "libs/ui/components/src/**",
-        "libs/ui/workbench/src/**"
+        "libs/ui/workbench/src/**",
+        "libs/ui/mobile/src/**"
       ],
       "tags": [
         "structure",
@@ -2312,9 +2330,9 @@
     {
       "name": "ts/window-sources",
       "paths": [
-        "apps/desktop/editor/src/**/*.{ts,vue}",
-        "apps/mobile/index.html",
-        "apps/mobile/src/**/*.{ts,vue}"
+        "apps/desktop/notes/ui/src/**/*.{ts,vue}",
+        "apps/mobile/notes/ui/index.html",
+        "apps/mobile/notes/ui/src/**/*.{ts,vue}"
       ],
       "tags": [
         "structure",

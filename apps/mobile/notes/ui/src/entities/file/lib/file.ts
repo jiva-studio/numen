@@ -1,0 +1,73 @@
+import type { RowKind } from '@numen/mobile-ui'
+import type { Result } from '@numen/result'
+
+/** A file of the vault as the phone lists it. An absent file is listed and its bytes are not on the phone. */
+export interface VaultFile {
+  readonly path: string
+  readonly title: string
+  readonly folder: string
+  readonly kind: RowKind
+  readonly isNote: boolean
+  readonly isAbsent: boolean
+}
+
+/** The calls of the file service, and the search of the text of the files, in the window's own types. */
+export interface FileApi {
+  /** Every file of the vault, found by listing each folder from the root, ordered by title and then by path. */
+  listVaultFiles(): Promise<readonly VaultFile[]>
+  /** Downloads an absent file; the failure says why in the words the person reads. */
+  fetchFile(path: string): Promise<Result<null>>
+  /** Removes the bytes of a file from the phone; the vault keeps the file. */
+  dropDownload(path: string): Promise<Result<null>>
+  /** The paths of the files whose text holds the words of `query`, each once, best first. */
+  findText(query: string, signal: AbortSignal): Promise<Result<readonly string[]>>
+}
+
+const NOTE_EXTENSION = '.md'
+
+const KINDS: Readonly<Record<string, RowKind>> = {
+  md: 'text',
+  txt: 'text',
+  pdf: 'document',
+  epub: 'document',
+  djvu: 'document',
+  doc: 'document',
+  docx: 'document',
+  png: 'image',
+  jpg: 'image',
+  jpeg: 'image',
+  gif: 'image',
+  webp: 'image',
+  heic: 'image',
+  svg: 'image',
+  mp3: 'audio',
+  m4a: 'audio',
+  wav: 'audio',
+  ogg: 'audio',
+  opus: 'audio',
+  flac: 'audio',
+}
+
+function getFileKind(path: string, isNote: boolean): RowKind {
+  if (isNote) return 'text'
+  const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase()
+  return path.includes('.') ? (KINDS[extension] ?? 'other') : 'other'
+}
+
+/** A file by its path: the title of a note is its name without `.md`, the folder is the path before the last slash. */
+export function createVaultFile(path: string, isNote: boolean, isAbsent: boolean): VaultFile {
+  const slash = path.lastIndexOf('/')
+  const name = path.slice(slash + 1)
+  return {
+    path,
+    title: isNote && name.endsWith(NOTE_EXTENSION) ? name.slice(0, -NOTE_EXTENSION.length) : name,
+    folder: path.slice(0, Math.max(slash, 0)),
+    kind: getFileKind(path, isNote),
+    isNote,
+    isAbsent,
+  }
+}
+
+/** Orders files by title, and files of one title by path. */
+export const compareVaultFiles = (first: VaultFile, second: VaultFile): number =>
+  first.title.localeCompare(second.title) || first.path.localeCompare(second.path)

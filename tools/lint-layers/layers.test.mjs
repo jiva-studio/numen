@@ -30,7 +30,7 @@ function findRejectedImports(filename, source) {
 const DOMAIN_SOURCE = [
   "import { createClient } from '@numen/core-client'",
   "import { Note } from '@numen/protocol'",
-  "import { sample } from '../../../../../../apps/desktop/editor/src/sample'",
+  "import { sample } from '../../../../../../apps/desktop/notes/ui/src/sample'",
   "import { Button } from '@numen/ui'",
   "import Local from './Local.vue'",
 ].join("\n");

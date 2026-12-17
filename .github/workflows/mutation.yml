@@ -9,7 +9,12 @@ name: Mutation
 # saved as the target's next cache; a shard that runs out of time contributes
 # what it measured, so a shard too long for one night finishes over several.
 #
-# On Sunday the shards start without the cache and measure every mutant again.
+# The files of a Go target are spread over its shards by the time the cache
+# records for their mutants, so a package that takes longer than one shard is
+# split between several.
+#
+# On Sunday the shards read the cache only to spread the files, and measure
+# every mutant again.
 #
 # The mutants the tests do not notice are kept in one issue per target,
 # labelled `mutation`: its body is rewritten each night, a comment names the
@@ -104,14 +109,14 @@ jobs:
             ${{ steps.go-cache-path.outputs.build }}
             ${{ steps.go-cache-path.outputs.modules }}
             ~/.cache/golangci-lint
-          key: ${{ matrix.target == 'libs-core-kernel' && 'go-core-test-race-Linux-' || matrix.target == 'apps-desktop' && 'go-desktop-test-Linux-' || matrix.target == 'apps-mobile' && 'go-mobile-test-Linux-' || 'go-plugins-test-Linux-' }}${{ github.sha }}
-          restore-keys: ${{ matrix.target == 'libs-core-kernel' && 'go-core-test-race-Linux-' || matrix.target == 'apps-desktop' && 'go-desktop-test-Linux-' || matrix.target == 'apps-mobile' && 'go-mobile-test-Linux-' || 'go-plugins-test-Linux-' }}
+          key: ${{ matrix.target == 'libs-core-kernel' && 'go-core-test-race-Linux-' || matrix.target == 'apps-desktop' && 'go-desktop-test-Linux-' || matrix.target == 'apps-mobile-notes' && 'go-mobile-test-Linux-' || 'go-plugins-test-Linux-' }}${{ github.sha }}
+          restore-keys: ${{ matrix.target == 'libs-core-kernel' && 'go-core-test-race-Linux-' || matrix.target == 'apps-desktop' && 'go-desktop-test-Linux-' || matrix.target == 'apps-mobile-notes' && 'go-mobile-test-Linux-' || 'go-plugins-test-Linux-' }}
 
       # A Go module that links the window needs the system browser's headers.
       - uses: ./.github/actions/setup-webkit
         if: matrix.kind == 'go'
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: ${{ (matrix.kind == 'ts' || matrix.target == 'tools-checks-structure-go') && 'npm' || '' }}
@@ -143,7 +148,6 @@ jobs:
       # longest ago once the repository passes 10 GB, which a cache read once a night always is.
       - name: Find the target's cache
         id: previous
-        if: github.event.schedule != '23 1 * * 0'
         env:
           GH_TOKEN: ${{ github.token }}
           TARGET: ${{ matrix.target }}
@@ -180,6 +184,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
           PACKAGES: ${{ matrix.packages }}
           GO_BUILD_CACHE: ${{ steps.go-cache-path.outputs.build }}
+          NUMEN_MUTATION_FRESH: ${{ github.event.schedule == '23 1 * * 0' }}
           VITE_CONFIG_NATIVE_IGNORE_WARNING: 'true'
         run: |
           started=$(mktemp)
@@ -367,7 +372,7 @@ jobs:
       - name: Write the plugin mutation scores
         run: node tools/ci-mutation/quality.mjs --out .mutation/quality/mutation.json
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 

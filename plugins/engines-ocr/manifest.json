@@ -5,7 +5,7 @@
   "protocol": 1,
   "description": "Text recognition for scanned PDFs and images",
   "capabilities": ["tools"],
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "activationEvents": [
     {
       "event": "onFilesChanged:application/pdf",

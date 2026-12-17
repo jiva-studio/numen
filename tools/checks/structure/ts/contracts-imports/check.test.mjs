@@ -19,7 +19,7 @@ const PLANTED = {
   "libs/shared/protocol/index.ts": "export * from '@numen/plugin-sdk/contractsx'\n",
   "plugins/notes/backend/service/headings.go": `package service\n\nimport "${GO_CONTRACTS}/notes"\n`,
   "plugins/views-outline/frontend/api/headings.ts": "import type { Heading } from '@numen/plugin-sdk/contracts/notes'\n\nexport type Row = Heading\n",
-  "apps/desktop/editor/src/headings.ts": "import type { Heading } from '@numen/plugin-sdk/contracts/notes'\n\nexport type Row = Heading\n",
+  "apps/desktop/notes/ui/src/headings.ts": "import type { Heading } from '@numen/plugin-sdk/contracts/notes'\n\nexport type Row = Heading\n",
 };
 
 const findPlantedImports = (files) => findContractImports(Object.keys(files), (file) => files[file]);

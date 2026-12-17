@@ -26,8 +26,8 @@ NUMEN_EPUB_CORPUS=<a folder of EPUB files> go test ./epub/ -run XXX -bench 'Read
 The bundle each window is built into, from the repository root:
 
 ```
-npm run build --prefix apps/desktop/flashcards
-npm run build --prefix apps/desktop/editor
+npm run build --prefix apps/desktop/cards/ui
+npm run build --prefix apps/desktop/notes/ui
 ```
 
 The vault is generated, not downloaded: `testsupport.GenerateVault` writes notes of varying length across fifty folders, each linking to a parent and to a few other notes, from a fixed seed.
@@ -1081,7 +1081,7 @@ The quantisation scale now is in the recipe a vector is kept under, so every vec
 
 **What it does not fix is the disk space.** `vectors` is keyed by the text's hash and the recipe together, and `forget_vector` removes a row only where no chunk has that text at all. A chunk whose text did not change keeps its old-recipe row beside its new one, so a scale that changes doubles the disk space used by the vectors. At the corpus measured under "Dimensions cost more than bits" that is 149 MB becoming 298 MB.
 
-**The old rows are kept, and rebuilding the index removes them.** Keeping them is the reason the recipe is in the key: a person who sets the model, the width or the scale back finds every vector still stored and computes none of them again, which saves minutes of machine time or money and network use. Nothing removes them automatically. `numen-cli scan <vault> --rebuild-index` — the same request the window makes under its own name — deletes the vectors of every recipe except the one in use and vacuums the file, so the space is reclaimed when a person confirms the old model will not be used again. That is the only way to reclaim the space, and it is the answer to the store's growth: **the vectors grow by their own size each time a recipe changes, and shrink only on a rebuild.**
+**The old rows are kept, and rebuilding the index removes them.** Keeping them is the reason the recipe is in the key: a person who sets the model, the width or the scale back finds every vector still stored and computes none of them again, which saves minutes of machine time or money and network use. Nothing removes them automatically. `numen scan <vault> --rebuild-index` — the same request the window makes under its own name — deletes the vectors of every recipe except the one in use and vacuums the file, so the space is reclaimed when a person confirms the old model will not be used again. That is the only way to reclaim the space, and it is the answer to the store's growth: **the vectors grow by their own size each time a recipe changes, and shrink only on a rebuild.**
 
 ## What a model session runs best on
 

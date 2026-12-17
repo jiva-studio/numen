@@ -9,7 +9,7 @@ The first level of the file is the version `v`, the owner `app` for the settings
 
 A key you leave out keeps its default, so a file naming one setting is a complete file. A key numen does not know, a value of the wrong type or a number outside its range is ignored with a notice, and the file is not rewritten because of it. Under `app.agent`, each program an agent plugin lists has a section named after it, `app.agent.<program>`, holding `command` and `model`; what a program's plugin reads for itself, such as `readsHooksAndSkills` for Claude Code (see [the agent page](/agent/)), is a setting of that plugin in its own object, named by its id. A row with no kind beside it is a group holding the keys under it.
 
-Two things are not settings and are not in here: which files count as notes, and what a vault's own folder is called. Both are set on the command line, by [`numen-cli`](/cli/#where-it-puts-things).
+Two things are not settings and are not in here: which files count as notes, and what a vault's own folder is called. Both are set on the command line, by [`numen`](/cli/#where-it-puts-things).
 
 <!-- BEGIN AUTOGEN -->
 | | | |
@@ -190,6 +190,7 @@ The settings of the plugin Audio Transcription.
 
 | | | |
 | --- | --- | --- |
+| `connections` | text | services that transcribe recordings, tried in order. |
 | `model` | text | downloaded from Hugging Face. Parakeet v3 recognizes 25 European languages, Parakeet v2 English only. One of `parakeet-tdt-0.6b-v3-int8`, `parakeet-tdt-0.6b-v2-int8`. |
 | `transcribeAutomatically` | yes or no | transcribe every recording in the vault that has no transcript. |
 

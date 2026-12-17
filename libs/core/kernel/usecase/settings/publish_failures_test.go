@@ -2,8 +2,12 @@ package settings_test
 
 import (
 	"errors"
+	"runtime"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
@@ -18,7 +22,10 @@ type detectedFeed struct {
 }
 
 func (d *detectedFeed) WatchChanges() (<-chan struct{}, func()) {
-	return d.changes, func() { d.stopped++ }
+	return d.changes, func() {
+		d.stopped++
+		close(d.changes)
+	}
 }
 
 type feedScene struct {
@@ -207,6 +214,70 @@ func TestEveryChangeOfTheDetectedConnectionsRefreshesTheReaders(t *testing.T) {
 				t.Errorf("the reader got no change to the theme %s", theme)
 			}
 		}
-		close(s.detected.changes)
 	})
+}
+
+// The last reader to leave returns after the refresh that a change of the detected connections started has
+// ended, so nothing reads the settings after the readers left.
+func TestUnsubscribingWaitsForTheRefreshOfTheDetectedConnections(t *testing.T) {
+	file := &themeFile{memoryFile: &memoryFile{}, theme: "a"}
+	detected := &detectedFeed{changes: make(chan struct{})}
+	list := settings.NewListSettingValues(jsonCodec{}, file.ReadChecked, file.GetDefaults, appDeclarations{{Key: "appearance.theme"}}, pluginInfos{})
+	feed := settings.NewPublishSettingChanges(list, settings.PublishDeps{
+		Broker: newChangeBroker(), Watcher: &countingWatcher{}, Detected: detected,
+		GetPath: func() (string, error) { return "settings.json", nil }, AddDetected: func(settingsdomain.Values) {}, Report: func(error) {},
+	})
+	_, leave := feed.Subscribe()
+	entered, release := make(chan struct{}), make(chan struct{})
+	var read atomic.Bool
+	file.fileMu.Lock()
+	file.onRead = func() {
+		close(entered)
+		<-release
+		read.Store(true)
+	}
+	file.fileMu.Unlock()
+	detected.changes <- struct{}{}
+	<-entered
+
+	left := make(chan bool)
+	go func() {
+		leave()
+		left <- read.Load()
+	}()
+	waitForLeaveWaiting(t)
+	close(release)
+
+	if !<-left {
+		t.Error("the reader left while a refresh read the settings")
+	}
+}
+
+func waitForLeaveWaiting(t *testing.T) {
+	t.Helper()
+	// A wait on a channel marks nothing a test can receive, so the stacks of the goroutines are read.
+	deadline := time.After(5 * time.Second)
+	ticker := time.NewTicker(time.Millisecond)
+	defer ticker.Stop()
+	for !isLeaveWaiting() {
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatal("leaving did not wait for the refresh of the detected connections")
+		}
+	}
+}
+
+func isLeaveWaiting() bool {
+	stacks := make([]byte, 1<<20)
+	stacks = stacks[:runtime.Stack(stacks, true)]
+	for one := range strings.SplitSeq(string(stacks), "\n\n") {
+		header, frames, _ := strings.Cut(one, "\n")
+		// The reader that leaves is the only goroutine that runs the leave of the broker; the stop it calls
+		// may be inlined, so its own frame is not named.
+		if strings.Contains(header, "[chan receive") && strings.Contains(frames, "(*changeBroker).Join.func") {
+			return true
+		}
+	}
+	return false
 }

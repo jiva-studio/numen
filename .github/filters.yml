@@ -51,6 +51,7 @@ notes_lib: &notes_lib
   - libs/shared/note/**
 core_lib: &core_lib
   - libs/core/kernel/**
+  - libs/core/platform/**
   - libs/plugin/catalog/**
 sdk_go_lib: &sdk_go_lib
   - libs/plugin/sdk-go/**
@@ -62,6 +63,8 @@ identity_lib: &identity_lib
   - libs/shared/identity/**
 netaddr_lib: &netaddr_lib
   - libs/shared/netaddr/**
+computeprotocol_lib: &computeprotocol_lib
+  - libs/shared/computeprotocol/**
 syncprotocol_lib: &syncprotocol_lib
   - libs/shared/syncprotocol/**
 result_lib: &result_lib
@@ -72,6 +75,8 @@ ui_lib: &ui_lib
   - libs/ui/components/**
 shell_lib: &shell_lib
   - libs/ui/workbench/**
+phone_lib: &phone_lib
+  - libs/ui/mobile/**
 client_lib: &client_lib
   - libs/core/client/**
 host_lib: &host_lib
@@ -138,6 +143,7 @@ structure:
   - .gitattributes
   - .golangci*.yml
   - apps/desktop/**
+  - apps/cli/**
   - libs/plugin/sdk-go/**
   - plugins/**
   - apps/**/*.ts
@@ -165,6 +171,7 @@ protocol:
   - *protocol_lib
   - *rerank_lib
   - *syncprotocol_lib
+  - *computeprotocol_lib
   - *netaddr_lib
   - .github/workflows/go.yml
   - '!**/*.md'
@@ -195,14 +202,16 @@ desktop:
   - .github/actions/cache-apt/**
   - .github/scripts/apt-retry.sh
   - apps/desktop/**
+  - apps/cli/**
   - tests/e2e/cli/**
-  - '!apps/desktop/editor/**'
-  - '!apps/desktop/flashcards/**'
+  - '!apps/desktop/notes/ui/**'
+  - '!apps/desktop/cards/ui/**'
   - '!**/*.md'
 mobile:
   - *go_base
-  - apps/mobile/bind/**
-  - apps/mobile/cmd/**
+  - apps/mobile/notes/core/**
+  - apps/mobile/notes/cmd/**
+  - apps/mobile/notes/internal/**
   - plugins/tools-sync/*.go
   - plugins/tools-sync/manifest.json
   - plugins/tools-sync/go.mod
@@ -211,9 +220,11 @@ mobile:
   - plugins/tools-updater/manifest.json
   - plugins/tools-updater/go.mod
   - plugins/tools-updater/backend/**
-  - apps/mobile/*.go
-  - apps/mobile/go.mod
-  - apps/mobile/go.sum
+  - apps/mobile/notes/*.go
+  - apps/mobile/notes/go.mod
+  - apps/mobile/notes/go.sum
+  - apps/mobile/notes/Makefile
+  - patches/**
   - '!**/*.md'
 
 # ---------------------------------------------------------------- Frontend
@@ -223,6 +234,7 @@ ui:
   - *node_lock
   - *ts_config
   - *ui_lib
+  - *phone_lib
   - .github/actions/build-ui/**
   - .github/workflows/frontend.yml
   - '!**/*.md'
@@ -239,8 +251,8 @@ desktop_fe:
   - *host_lib
   - .github/actions/build-ui/**
   - .github/workflows/frontend.yml
-  - apps/desktop/editor/**
-  - apps/desktop/flashcards/**
+  - apps/desktop/notes/ui/**
+  - apps/desktop/cards/ui/**
   - tests/e2e/desktop/**
   - tests/acceptance/**
   - features/**
@@ -253,14 +265,18 @@ mobile_fe:
   - *protocol_lib
   - *result_lib
   - *ui_lib
+  - *phone_lib
   - *client_lib
   - .github/actions/build-ui/**
   - .github/workflows/frontend.yml
   - apps/mobile/**
-  - '!apps/mobile/bind/**'
-  - '!apps/mobile/*.go'
-  - '!apps/mobile/go.mod'
-  - '!apps/mobile/go.sum'
+  # The phone screen's story mounts the Plex plugin's frontend.
+  - plugins/views-plex-graph/frontend/**
+  - plugins/views-plex-graph/manifest.json
+  - '!apps/mobile/notes/core/**'
+  - '!apps/mobile/notes/*.go'
+  - '!apps/mobile/notes/go.mod'
+  - '!apps/mobile/notes/go.sum'
   - '!**/*.md'
 
 # ---------------------------------------------------------------- Plugins
@@ -300,8 +316,8 @@ plugin_tools:
 # The manual, and the sources it writes its pages from.
 docs_sources: &docs_sources
   - apps/docs/**
-  - apps/desktop/editor/src/**
-  - apps/desktop/cmd/numen/**
+  - apps/desktop/notes/ui/src/**
+  - apps/desktop/notes/cmd/numen-notes/**
   - libs/core/kernel/adapter/cli/**
   - libs/core/kernel/adapter/settings/**
   - libs/core/kernel/container/**
@@ -323,7 +339,7 @@ references:
   - .github/workflows/checks.yml
   - libs/ui/components/src/**
   - libs/ui/workbench/src/**
-  - apps/desktop/flashcards/src/**
+  - apps/desktop/cards/ui/src/**
   - apps/landing/src/assets/**
   - plugins/*/screenshots/**
   - plugins/themes-presets/themes/**

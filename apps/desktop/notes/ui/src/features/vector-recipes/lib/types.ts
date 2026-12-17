@@ -1,0 +1,16 @@
+/** One recipe the index keeps vectors of. The recipe is opaque to the window; the name is empty for vectors kept before names were recorded; the size is in bytes. */
+export interface VectorRecipe {
+  readonly recipe: string
+  readonly name: string
+  readonly width: number
+  readonly size: number
+  readonly isCurrent: boolean
+}
+
+/** One recipe as its row shows it. */
+export interface VectorRecipeRow {
+  readonly recipe: string
+  readonly name: string
+  readonly detail: string
+  readonly isCurrent: boolean
+}

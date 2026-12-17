@@ -65,7 +65,7 @@ Any claim about scoping is tested with two vaults whose notes share no words, as
 3. **Run.**
    ```bash
    cd libs/core/kernel && go test -run TestName ./path/...
-   cd apps/desktop/editor && npx vitest run --project unit <path>.spec.ts
+   cd apps/desktop/notes/ui && npx vitest run --project unit <path>.spec.ts
    ```
    For a story, render it in both engines: `npx vitest run --project 'stories (chromium)'` and `npx vitest run --project 'stories (webkit)'`, one at a time.
 4. **Evaluate.**

@@ -62,13 +62,13 @@ func TestAnEmbeddingPluginIsReadyWherePluginIsAvailable(t *testing.T) {
 		"name": "Vector Embeddings",
 		"version": "1.0.0",
 		"capabilities": ["search.source"],
-		"targets": ["desktop.editor"]
+		"targets": ["desktop.notes"]
 	}`
 	if err := os.WriteFile(filepath.Join(pDir, "manifest.json"), []byte(manifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func writeEmbeddingPlugin(t *testing.T, manifest string) *pluginhost.Host {
 	if err := os.WriteFile(filepath.Join(pDir, "manifest.json"), []byte(manifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", tmp)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestAPluginWithoutTheEmbeddingCapabilityIsNotTheProvider(t *testing.T) {
 		"id": "test.vectors",
 		"name": "Vectors",
 		"version": "1.0.0",
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"backend": {"entrypoint": "bin/vectors"}
 	}`)
 	cfg := container.NewTestInstallation(container.Config{}, container.AdaptTestPlugins(host.Management, host.Supervision))
@@ -153,7 +153,7 @@ func TestSearchWithDisabledEmbeddingProviderMatchesWords(t *testing.T) {
 		"name": "Vectors",
 		"version": "1.0.0",
 		"capabilities": ["search.source"],
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"backend": {"entrypoint": "bin/vectors"}
 	}`)
 	host.Management.Settings.SetSettings(map[string]map[string]any{"test.vectors": {"enabled": false}})

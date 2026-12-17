@@ -45,20 +45,24 @@ func (f *flight[T]) wait(ctx context.Context) (T, error) {
 		f.leave()
 		return f.value, f.err
 	case <-ctx.Done():
-		f.leave()
+		if f.leave() {
+			<-f.done
+		}
 		var none T
 		return none, ctx.Err()
 	}
 }
 
-func (f *flight[T]) leave() {
+func (f *flight[T]) leave() bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.callers--
 	if f.callers == 0 && !f.isDone() {
 		f.isStopped = true
 		f.cancel()
+		return true
 	}
+	return false
 }
 
 func (f *flight[T]) isDone() bool {

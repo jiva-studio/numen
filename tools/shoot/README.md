@@ -73,7 +73,7 @@ export const InTheWindow: Story = {
 
 ## Taking them
 
-Each shot is drawn in the Storybook that declares its story: the components' in `libs/ui/components`, the shell's in `libs/ui/workbench`, the editor's in `apps/desktop/editor`, or the plugins' in `libs/plugin/sdk-ts/stories`. The run starts the Storybooks its shots need and stops them afterwards. `STORYBOOK_PORT`, `STORYBOOK_SHELL_PORT`, `STORYBOOK_EDITOR_PORT` and `STORYBOOK_PLUGINS_PORT` name Storybooks already running. The shell's and the plugins' Storybooks use `@numen/ui` and `@numen/workbench` through their builds: run `npm run build` in `libs/ui/components`, then in `libs/ui/workbench`, first.
+Each shot is drawn in the Storybook that declares its story: the components' in `libs/ui/components`, the shell's in `libs/ui/workbench`, the editor's in `apps/desktop/notes/ui`, or the plugins' in `libs/plugin/sdk-ts/stories`. The run starts the Storybooks its shots need and stops them afterwards. `STORYBOOK_PORT`, `STORYBOOK_SHELL_PORT`, `STORYBOOK_EDITOR_PORT` and `STORYBOOK_PLUGINS_PORT` name Storybooks already running. The shell's and the plugins' Storybooks use `@numen/ui` and `@numen/workbench` through their builds: run `npm run build` in `libs/ui/components`, then in `libs/ui/workbench`, first.
 
 Every shot is taken in light and in dark at 2.5 device pixels per CSS pixel and written as WebP. A picture whose pixels are unchanged is not rewritten, because the encoder writes different bytes for the same image. A story that fails to draw is reported at the end with the others; the rest are still taken.
 

@@ -9,9 +9,10 @@
  * wrote, named by the shard: `<shard name>.gomutants.json` or
  * `<shard name>.stryker.json`, and beside a Go shard's cache
  * `<shard name>.paths.json`, the paths its gomutants run keyed the files by.
- * Each file or package is taken from the shard
+ * Each file is taken from the shard
  * that holds it under the current count, and from the previous cache when that
- * shard left nothing.
+ * shard left nothing. A Go file belongs to the shard it is placed in by the
+ * time the previous cache records for its mutants, as every shard placed it.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
@@ -39,10 +40,13 @@ const GO_IDENTITY = [
 
 const getGoIdentity = (cache) => JSON.stringify(GO_IDENTITY.map((field) => cache[field] ?? ''))
 
-/** The package path of a module-relative Go file. */
-export const getGoPackage = (relFile) => {
-  const dir = dirname(relFile)
-  return dir === '.' ? '.' : `./${dir}`
+/** The milliseconds a module-keyed gomutants cache records for the mutants of each file. */
+export const readGoCosts = (cache) => {
+  const costs = new Map()
+  for (const entry of cache?.entries ?? []) {
+    costs.set(entry.rel_file, (costs.get(entry.rel_file) ?? 0) + (entry.duration_ms ?? 0))
+  }
+  return costs
 }
 
 /**
@@ -108,9 +112,9 @@ export const toGoModuleCache = (cache, runPaths) => ({
 })
 
 /**
- * The gomutants cache of a target: each shard's entries for its own packages,
- * and the previous entries for the packages of shards that wrote nothing.
- * `owners` maps each package path to its 1-based shard index; `outputs` are
+ * The gomutants cache of a target: each shard's entries for its own files,
+ * and the previous entries for the files of shards that wrote nothing.
+ * `owners` maps each module-relative file to its 1-based shard index; `outputs` are
  * `{ index, cache }`. The coverage profile belongs to one shard's package set
  * and is left out.
  */
@@ -120,7 +124,7 @@ export const mergeGoCaches = (owners, previous, outputs) => {
   const identity = getGoIdentity(newest)
   const current = outputs.filter((one) => getGoIdentity(one.cache) === identity)
   const ran = new Set(current.map((one) => one.index))
-  const getOwner = (entry) => owners.get(getGoPackage(entry.rel_file))
+  const getOwner = (entry) => owners.get(entry.rel_file)
   const carried =
     previous && getGoIdentity(previous) === identity
       ? (previous.entries ?? []).filter((entry) => {
@@ -224,7 +228,7 @@ const readSource = (file) => {
  */
 export const writeMergedCache = (target, dir, path) => {
   const previous = readJson(path)
-  const owners = getShardOwners(target)
+  const owners = getShardOwners(target, target.shards, readGoCosts(target.kind === 'go' ? previous : null))
   const outputs = listShards(target.name)
     .map((shard) => {
       const data = readJson(join(dir, getCacheFile(target, shard.name)))

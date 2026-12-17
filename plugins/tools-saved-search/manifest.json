@@ -5,7 +5,7 @@
   "protocol": 1,
   "description": "Saved searches: notes that keep a query of the search language and its results",
   "capabilities": ["tools"],
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "contributes": {
     "category": "tools",
     "noteTypes": [

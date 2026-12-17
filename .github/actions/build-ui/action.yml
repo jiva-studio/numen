@@ -1,12 +1,16 @@
-name: "Build the UI libraries"
-description: "Builds libs/ui/components, and libs/ui/workbench when asked, or restores the build that an earlier job on main made from the same sources"
+name: 'Build the UI libraries'
+description: 'Builds libs/ui/components, and libs/ui/workbench and libs/ui/mobile when asked, or restores the build that an earlier job on main made from the same sources'
 inputs:
   shell:
-    description: "Also build libs/ui/workbench"
+    description: 'Also build libs/ui/workbench'
     required: false
-    default: "false"
+    default: 'false'
+  phone:
+    description: 'Also build libs/ui/mobile'
+    required: false
+    default: 'false'
 runs:
-  using: "composite"
+  using: 'composite'
   steps:
     # A build is a function of the sources of the library, the lock file and the Node release, so
     # every job of every workflow that reads the same sources takes the first one's result.
@@ -47,3 +51,22 @@ runs:
       with:
         path: libs/ui/workbench/dist
         key: ${{ steps.shell.outputs.cache-primary-key }}
+
+    - name: Restore the build of libs/ui/mobile
+      id: phone
+      if: inputs.phone == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: libs/ui/mobile/dist
+        key: ui-mobile-dist-${{ runner.os }}-${{ hashFiles('.node-version', 'package-lock.json', 'tsconfig.base.json', 'libs/ui/components/package.json', 'libs/ui/components/vite.config.ts', 'libs/ui/components/src/**', 'libs/ui/components/.storybook/**', 'libs/ui/mobile/package.json', 'libs/ui/mobile/tsconfig*.json', 'libs/ui/mobile/vite.config.ts', 'libs/ui/mobile/src/**', 'libs/ui/mobile/.storybook/**') }}
+
+    - name: Build libs/ui/mobile
+      if: inputs.phone == 'true' && steps.phone.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm run build --prefix libs/ui/mobile
+
+    - if: github.ref == 'refs/heads/main' && inputs.phone == 'true' && steps.phone.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: libs/ui/mobile/dist
+        key: ${{ steps.phone.outputs.cache-primary-key }}

@@ -21,7 +21,7 @@ func TestContainerSafeModeDegradation(t *testing.T) {
 		"name": "PDF",
 		"version": "1.0.0",
 		"capabilities": ["search.source"],
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"permissions": ["vault:read"],
 		"services": ["md.numen.readers.pdf.SampleService"], "backend": {"entrypoint": "bin/doc"}
 	}`
@@ -29,7 +29,7 @@ func TestContainerSafeModeDegradation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cfg := NewTestInstallation(Config{SafeMode: true}, newPluginHost(t, "desktop.editor", tmp))
+	cfg := NewTestInstallation(Config{SafeMode: true}, newPluginHost(t, "desktop.notes", tmp))
 
 	ctx := t.Context()
 
@@ -95,11 +95,11 @@ func TestTheConfigurationSetsItsPluginHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	manifest := `{"id": "md.numen.engines.ocr", "name": "OCR", "version": "1.0.0", "capabilities": ["search.source"],
-		"targets": ["desktop.editor"], "backend": {"entrypoint": "bin/engines.ocr"}}`
+		"targets": ["desktop.notes"], "backend": {"entrypoint": "bin/engines.ocr"}}`
 	if err := os.WriteFile(filepath.Join(pDir, "manifest.json"), []byte(manifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := openPluginRoles(t, "desktop.editor", tmp)
+	host := openPluginRoles(t, "desktop.notes", tmp)
 	cfg := NewTestInstallation(Config{}, AdaptTestPlugins(host.Management, host.Supervision))
 
 	cfg.Execution.Runtime.pluginBinding.SetVaultPath("vault")

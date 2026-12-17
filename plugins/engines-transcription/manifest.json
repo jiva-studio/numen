@@ -5,7 +5,7 @@
   "protocol": 1,
   "description": "Offline speech-to-text transcription for WAV, MP3, FLAC and M4A recordings",
   "capabilities": ["tools"],
-  "targets": ["desktop.editor"],
+  "targets": ["desktop.notes"],
   "activationEvents": [
     {
       "event": "onFilesChanged:audio/vnd.wave",
@@ -26,6 +26,15 @@
   ],
   "contributes": {
     "textKinds": [{ "kind": "transcript", "title": "Transcript" }],
+    "operations": [{ "name": "speech.transcribe", "title": "transcribe recordings" }],
+    "connectionTypes": [
+      {
+        "id": "local-parakeet",
+        "title": "Local Parakeet",
+        "description": "Transcribes recordings with the Parakeet model of this plugin on this machine.",
+        "operations": ["speech.transcribe", "connections.detected"]
+      }
+    ],
     "category": "engines",
     "slots": [
       {
@@ -233,7 +242,17 @@
     "entrypoint": "bin/engines-transcription",
     "idleStopSeconds": 600
   },
+  "services": ["numen.v1.ProviderService"],
   "settings": [
+    {
+      "key": "connections",
+      "type": "connections",
+      "title": "Connections",
+      "description": "Services that transcribe recordings, tried in order",
+      "operations": ["speech.transcribe"],
+      "max": 5,
+      "discover": true
+    },
     {
       "key": "model",
       "type": "enum",

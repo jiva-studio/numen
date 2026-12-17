@@ -23,7 +23,7 @@ func writeTokenPlugin(t *testing.T) string {
 		"id": "` + tokenPlugin + `",
 		"name": "Courier",
 		"version": "1.0.0",
-		"targets": ["desktop.editor"],
+		"targets": ["desktop.notes"],
 		"settings": [{"key": "token", "type": "string", "title": "Token", "generate": "token"}]
 	}`
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(manifest), 0o600); err != nil {
@@ -34,7 +34,7 @@ func writeTokenPlugin(t *testing.T) string {
 
 func loadTokenSettings(t *testing.T, cfg TestInstallation, plugins, path string) any {
 	t.Helper()
-	host := newPluginHost(t, "desktop.editor", plugins)
+	host := newPluginHost(t, "desktop.notes", plugins)
 	t.Cleanup(func() {
 		if err := host.Execution.Watch.TeardownAll(context.WithoutCancel(t.Context()), time.Millisecond); err != nil {
 			t.Errorf("TeardownAll: %v", err)

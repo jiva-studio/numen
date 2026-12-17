@@ -564,7 +564,7 @@ func TestTheProgressOfADownloadIsReportedAtTheFirstUseOnly(t *testing.T) {
 
 func newModelManifest(dependencies string) []byte {
 	return fmt.Appendf(nil, `{
-		"id": %q, "name": "Example Tools", "version": "1.0.0", "capabilities": ["tools"], "targets": ["desktop.editor"],
+		"id": %q, "name": "Example Tools", "version": "1.0.0", "capabilities": ["tools"], "targets": ["desktop.notes"],
 		"permissions": [], "dependencies": [%s],
 		"backend": {"entrypoint": "bin/example"}
 	}`, firstBuiltInID, dependencies)
@@ -695,7 +695,7 @@ func TestAPluginDeclaringARuntimeNothingProvisionsIsNotStartedForAQuestion(t *te
 
 func newModelSettingManifest() []byte {
 	return fmt.Appendf(nil, `{
-		"id": %q, "name": "Example Tools", "version": "1.0.0", "capabilities": ["tools"], "targets": ["desktop.editor"],
+		"id": %q, "name": "Example Tools", "version": "1.0.0", "capabilities": ["tools"], "targets": ["desktop.notes"],
 		"permissions": [],
 		"dependencies": [{"id": "model-small", "kind": "runtime"}, {"id": "model-large", "kind": "runtime"}],
 		"backend": {"entrypoint": "bin/example"},
@@ -743,7 +743,7 @@ func newEventPlugin(t *testing.T, source *modelSource) (*pluginhost.Host, *event
 	host.Supervision.Dependencies.Replace(provision.NewObservedRegistry(nil, source))
 	recorder := &eventRecorder{}
 	manifest := fmt.Appendf(nil, `{
-		"id": %q, "name": "Example Events", "version": "1.0.0", "targets": ["desktop.editor"], "permissions": [],
+		"id": %q, "name": "Example Events", "version": "1.0.0", "targets": ["desktop.notes"], "permissions": [],
 		"activationEvents": [{"event": %q}], "dependencies": [{"id": %q, "kind": "runtime"}],
 		"backend": {"entrypoint": "bin/example"}
 	}`, firstBuiltInID, catalogmanifest.ActivationEventIndexChanged, sampleRuntime)
@@ -867,7 +867,7 @@ func TestAListenerConnectionDownloadsNothing(t *testing.T) {
 	if err := os.WriteFile(manifestPath, []byte(declared), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.editor", root)
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", root)
 	teardownAfter(t, host.Management)
 	host.Supervision.Dependencies.Replace(provision.NewObservedRegistry(nil, source))
 	var started atomic.Int32
