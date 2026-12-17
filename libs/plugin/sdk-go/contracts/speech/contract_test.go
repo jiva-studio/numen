@@ -13,7 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/speech/speechtest"
 )
 
-// listener hears every recording as 4 seconds with two segments, sent one frame each after the frame of
+// listener answers every recording as 4 seconds with two segments, sent one frame each after the frame of
 // the length, and keeps the request it was given. err fails the call after the frames of sent.
 type listener struct {
 	request *speech.TranscribeRequest
@@ -138,7 +138,7 @@ func TestTranscribeFailsOnAFrameThatIsNoMessageOfTheContract(t *testing.T) {
 	}
 }
 
-func TestProvideSendsTheResultAsTheDoneFrameAfterTheSegments(t *testing.T) {
+func TestProvideSendsTheResultAsTheLastFrameAfterTheSegments(t *testing.T) {
 	frames, result, err := speechtest.Transcribe(t.Context(), speech.Provide(nil, &listener{}), connection.Call{Type: "local-parakeet"}, newFerryRequest())
 
 	if err != nil || len(frames) != 3 || len(frames[0].GetSegments()) != 0 || result.GetUsedMs() != 4000 {

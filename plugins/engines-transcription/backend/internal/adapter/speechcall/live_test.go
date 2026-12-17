@@ -9,8 +9,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/speechcall"
 )
 
-// liveCall is the core while a call runs: it runs the operation of provider in the background and hands
-// each data frame over as the operation sends it, and its error once the frames end.
+// liveCall is the core while a call runs: it runs the operation of provider in the background and passes
+// on each data frame as the operation sends it, and its error once the frames end.
 type liveCall struct{ provider connection.Provider }
 
 func (c liveCall) Call(ctx context.Context, operation string, payload []byte, _ connection.Priority) (connection.Frames, error) {
@@ -68,7 +68,7 @@ func (h slowHarbor) Transcribe(
 	return &speech.TranscribeResult{UsedMs: 9000}, nil
 }
 
-func TestTheSegmentsOfACallAreReadWhileTheProviderStillHears(t *testing.T) {
+func TestTheSegmentsOfACallAreReadWhileTheProviderRuns(t *testing.T) {
 	heardAll := make(chan struct{})
 	r := speechcall.New(liveCall{provider: speech.Provide(nil, slowHarbor{heardAll: heardAll})})
 	recording := open(t, r)
@@ -76,7 +76,7 @@ func TestTheSegmentsOfACallAreReadWhileTheProviderStillHears(t *testing.T) {
 	first, err := recording.GetSegments(t.Context(), 0, 1)
 
 	if err != nil || len(first) != 1 || first[0].To != 1800 {
-		t.Fatalf("GetSegments = %v, %v, want the first segment while the provider hears", first, err)
+		t.Fatalf("GetSegments = %v, %v, want the first segment while the provider runs", first, err)
 	}
 	close(heardAll)
 	rest, err := recording.GetSegments(t.Context(), 1800, 0)

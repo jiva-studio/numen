@@ -21,12 +21,11 @@ func newProvider(files *transcribefile.Transcriber, report func(what string, err
 	return provider
 }
 
-// detectParakeet answers connections.detected with one connection of the type, whether or not the model is
-// on this machine: the first transcription fetches it.
 func detectParakeet(ctx context.Context, _ connection.Call) ([]connection.DetectedConnection, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	// The connection is ready whether or not the model is on this machine: the first transcription fetches it.
 	return []connection.DetectedConnection{{Name: detectedName, Fields: map[string]string{}, Path: ""}}, nil
 }
 
@@ -66,7 +65,6 @@ func (f fileTranscriber) Transcribe(
 	return nil, connection.NewTryNextError(connection.ReasonUnavailable, 0)
 }
 
-// newSpeechCall returns the model of each transcription: a call of speech.transcribe through caller.
 func newSpeechCall(caller connection.Caller) transcribe.Engines {
 	return func(context.Context) (ports.Recognizer, error) {
 		return speechcall.New(caller), nil

@@ -13,7 +13,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/ports"
 )
 
-// harbor hears every recording as 9 seconds and sends the length, then one frame for each of three
+// harbor answers every recording as 9 seconds and sends the length, then one frame for each of three
 // segments. failAt fails the call before the frame of that index; sendsNothing answers with no frame.
 type harbor struct {
 	failAt       int
@@ -63,8 +63,6 @@ func open(t *testing.T, r *speechcall.Recognizer) ports.Recording {
 	return recording
 }
 
-// readWords returns the words of the batches of count segments from from on, a batch to an element, as the
-// transcription reads them.
 func readWords(t *testing.T, r *speechcall.Recognizer, recording ports.Recording, from, count int) [][]string {
 	t.Helper()
 	var batches [][]string
@@ -170,7 +168,7 @@ func TestTranscribeOfASegmentNoFrameCarriedIsAnError(t *testing.T) {
 	}
 }
 
-func TestGetSegmentsHandsOutTheSegmentsBeforeAFailureFirst(t *testing.T) {
+func TestGetSegmentsReturnsTheSegmentsBeforeAFailureFirst(t *testing.T) {
 	r := newRecognizer(&harbor{failAt: 2, failure: connection.NewStopError(connection.ReasonUnavailable)})
 	recording := open(t, r)
 

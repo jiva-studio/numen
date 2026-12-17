@@ -10,7 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/speech/speechtest"
 )
 
-// lengthOf hears one segment that spans as many milliseconds as the recording has bytes.
+// lengthOf answers one segment that spans as many milliseconds as the recording has bytes.
 type lengthOf struct{ err error }
 
 func (l lengthOf) Transcribe(

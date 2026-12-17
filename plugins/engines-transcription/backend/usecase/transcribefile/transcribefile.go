@@ -1,5 +1,5 @@
-// Package transcribefile transcribes a whole recording with the open model and hands over its cues as
-// they are heard, for a plugin that asks this one to transcribe a recording through a connection.
+// Package transcribefile transcribes a whole recording with the open model and writes its cues as
+// they are transcribed, for a plugin that asks this one to transcribe a recording through a connection.
 package transcribefile
 
 import (
@@ -23,7 +23,7 @@ var (
 // OpenModel is the model of the settings, opened at its first use.
 type OpenModel func(ctx context.Context) (ports.Recognizer, error)
 
-// Heard is how long a recording is in milliseconds and the cues heard since the Heard before, in the
+// Heard is how long a recording is in milliseconds and the cues transcribed since the Heard before, in the
 // order of the recording.
 type Heard struct {
 	Cues     []transcript.Cue
@@ -40,7 +40,7 @@ func New(open OpenModel) *Transcriber {
 	return &Transcriber{open: open}
 }
 
-// TranscribeFile transcribes the recording raw and hands write what it hears: first the length of the
+// TranscribeFile transcribes the recording raw and calls write with what it transcribes: first the length of the
 // recording with no cue, once the recording is open, then each cue. It returns the length. A recording
 // longer than maxMs milliseconds is ErrTooLong; a maxMs of zero is no limit. An error of write ends the
 // transcription with that error.

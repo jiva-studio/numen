@@ -19,7 +19,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/transcribefile"
 )
 
-// longLecture is a model that hears 40 stretches of half a second in every recording, more than one batch
+// longLecture is a model that finds 40 stretches of half a second in every recording, more than one batch
 // of the transcription, each read as its number.
 type longLecture struct{}
 
@@ -47,8 +47,6 @@ func (longLecture) GetSegments(_ context.Context, from, count int) ([]speech.Aud
 
 func (longLecture) Close() error { return nil }
 
-// transcribeLecture transcribes the lecture of a new vault with the model engines opens and returns the
-// segments of its live transcript.
 func transcribeLecture(t *testing.T, engines transcribe.Engines) []domain.TextSegment {
 	t.Helper()
 	vault := hosttest.New("Lectures")

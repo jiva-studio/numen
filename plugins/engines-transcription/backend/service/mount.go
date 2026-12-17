@@ -60,8 +60,6 @@ func (a *App) Mount(s *server.Server) error {
 	return err
 }
 
-// mount transcribes through the rows of speech.transcribe that caller asks; the provider of the plugin answers
-// for the local-parakeet rows with the model of the settings.
 func mount(s *server.Server, hosted hostclient.Host, caller connection.Caller, cfg settings.Config) (*feed.Automatic, error) {
 	env := process.Process{}
 	holder := model.NewHolder(cfg, chooseOpener(newOpener(engine.NewRuntime(), hosted.FetchDependency, modelprocess.NewModelSessions(s, env.ReportError))), env)

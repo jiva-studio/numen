@@ -61,7 +61,7 @@ func newTranscriber(model *harbor, openErr error) *transcribefile.Transcriber {
 	})
 }
 
-// collect keeps what TranscribeFile hands over; failAt fails the write of that index.
+// collect keeps what TranscribeFile writes; failAt fails the write of that index.
 type collect struct {
 	heard  []transcribefile.Heard
 	failAt int
@@ -76,7 +76,7 @@ func (c *collect) write(heard transcribefile.Heard) error {
 	return nil
 }
 
-func TestTranscribeFileHandsOverTheLengthThenEachCue(t *testing.T) {
+func TestTranscribeFileWritesTheLengthThenEachCue(t *testing.T) {
 	model := &harbor{}
 	written := &collect{}
 
