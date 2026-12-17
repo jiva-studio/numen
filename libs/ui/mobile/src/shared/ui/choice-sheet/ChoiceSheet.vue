@@ -2,14 +2,16 @@
 /**
  * A sheet that rises above the floating bar of a phone and offers a choice:
  * sections of avatars with names (headed only when there is more than one), the current one marked, and an action at
- * the end of the list (make a new one). The `head` slot, given `close`, sits above the sections, split from them by
- * a rule; the `end` slot, given `close`, sits after them, in one row with the action, each a `sheet-button-numen`. It is a modal dialog: the screen under it is
+ * the end of the list (make a new one). The `head` slot, given `close`, is drawn above the sections, split from them
+ * by a rule; the `end` slot, given `close`, is drawn after them, in one row with the action, each a `SheetButton`.
+ * It is a modal dialog: the screen under it is
  * dimmed and out of reach, focus moves into it, and Escape, a tap on the dim
  * or a choice closes it and gives focus back.
  */
 import { Plus } from '@lucide/vue'
 import { DialogContent, DialogOverlay, DialogRoot, DialogTitle } from 'reka-ui'
 import type { SheetSection } from './ChoiceSheet.types'
+import { SheetButton } from '../sheet-button'
 import SheetChoiceRow from './SheetChoiceRow.vue'
 
 withDefaults(
@@ -74,10 +76,7 @@ function onAct(): void {
       </section>
       <div v-if="actionLabel || $slots.end" class="choice-sheet__foot">
         <slot name="end" :close="onClose" />
-        <button v-if="actionLabel" type="button" class="sheet-button-numen" @click="onAct">
-          <Plus :size="18" aria-hidden="true" />
-          {{ actionLabel }}
-        </button>
+        <SheetButton v-if="actionLabel" :label="actionLabel" :icon="Plus" @click="onAct" />
       </div>
     </DialogContent>
   </DialogRoot>

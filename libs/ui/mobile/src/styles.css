@@ -41,6 +41,15 @@
   }
 }
 
+/* A card that goes sinks the way a card rises; a <Transition> sets it as its leave-active-class. */
+@utility sink-numen {
+  animation: numen-rise var(--numen-motion) ease-out reverse both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
 /* A seldom used action at the foot of a sheet: a soft rounded button, set side by side with the others. */
 @utility sheet-button-numen {
   display: flex;

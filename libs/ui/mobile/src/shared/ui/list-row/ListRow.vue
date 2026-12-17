@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * One row of a list on a phone: the icon of its kind, or `icon` when it is an action, a title on one line, a
- * quieter line under it, and a mark when its item is not on the
- * device. The whole row is one button that opens it.
+ * quieter line under it, and with `isAbsent` a mark named `absentLabel` when its item is not on the device. The
+ * whole row is one button that opens it.
  */
 import { CloudDownload } from '@lucide/vue'
 import { computed, type Component } from 'vue'
@@ -16,9 +16,9 @@ const props = withDefaults(
     kind?: RowKind
     icon?: Component
     isAbsent?: boolean
-    absentLabel: string
+    absentLabel?: string
   }>(),
-  { meta: '', kind: 'text', isAbsent: false },
+  { meta: '', kind: 'text', isAbsent: false, absentLabel: '' },
 )
 
 const emit = defineEmits<{ open: [] }>()
@@ -50,12 +50,12 @@ function onClick(): void {
 <style scoped>
 .list-row {
   display: flex;
-  gap: 0.75rem;
+  gap: var(--numen-sheet-row-pad);
   align-items: center;
   box-sizing: border-box;
   inline-size: 100%;
   min-block-size: var(--numen-sheet-row);
-  padding: 0.5rem 0.75rem;
+  padding: 0.5rem var(--numen-sheet-row-pad);
   border: 0;
   border-radius: var(--numen-radius-sheet-row);
   background: transparent;

@@ -15,6 +15,10 @@
      sits in, so the names of all rows start on one line. */
   --numen-sheet-row: 3.5rem;
   --numen-sheet-lead: 2.25rem;
+  /* A row keeps its lead column this far from its edge and from its name; a
+     line set under the rows starts at the name. */
+  --numen-sheet-row-pad: 0.75rem;
+  --numen-sheet-text-start: calc(2 * var(--numen-sheet-row-pad) + var(--numen-sheet-lead));
   /* A sheet keeps its rows this far from its edge and rounds them to match its own corners. */
   --numen-sheet-inset: 0.5rem;
   --numen-radius-sheet-row: calc(var(--numen-radius-sheet) - var(--numen-sheet-inset));
