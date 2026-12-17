@@ -179,3 +179,38 @@ func TestGetStatus_TellsHowManyTimesTheAccountAndTheCatalogChanged(t *testing.T)
 		t.Errorf("Execute without identity = (%+v, %v), want no changes", got, err)
 	}
 }
+
+func TestGetStatus_CountsNoChangeWithoutTheirSource(t *testing.T) {
+	statuses := &fakeStatuses{statuses: map[domain.VaultID]ports.Status{}, errs: map[domain.VaultID]error{}}
+	use := NewGetStatus(Deps{Identity: &fakeIdentity{}, Host: &fakeHost{}, Statuses: statuses})
+
+	got, err := use.Execute(t.Context())
+	if err != nil || got.SubscriptionChanges != 0 || got.CatalogChanges != 0 {
+		t.Errorf("Execute() = (%+v, %v), want no change counted", got, err)
+	}
+}
+
+func TestGetStatus_CountsTheConflictsOfTheVaultsAfterOneWhoseStatusCannotBeRead(t *testing.T) {
+	statuses := &fakeStatuses{
+		statuses: map[domain.VaultID]ports.Status{"lectures": {ConflictCount: 3}},
+		errs:     map[domain.VaultID]error{"journal": errors.New("the status cannot be read")},
+	}
+	host := &fakeHost{vaults: []domain.Vault{{ID: "journal"}, {ID: "lectures"}}}
+	use := NewGetStatus(Deps{Identity: &fakeIdentity{}, Host: host, Statuses: statuses})
+
+	if got, err := use.Execute(t.Context()); err != nil || got.ConflictCount != 3 {
+		t.Errorf("Execute() = (%+v, %v), want the 3 conflicts of lectures", got, err)
+	}
+}
+
+func TestGetStatus_ReturnsTheCancelOfItsContextWhileItCountsTheConflicts(t *testing.T) {
+	statuses := &fakeStatuses{statuses: map[domain.VaultID]ports.Status{"journal": {ConflictCount: 3}}, errs: map[domain.VaultID]error{}}
+	host := &fakeHost{vaults: []domain.Vault{{ID: "journal"}}}
+	use := NewGetStatus(Deps{Identity: &fakeIdentity{}, Host: host, Statuses: statuses})
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	if got, err := use.Execute(ctx); !errors.Is(err, context.Canceled) || got != (Status{}) {
+		t.Errorf("Execute() = (%+v, %v), want context.Canceled", got, err)
+	}
+}
