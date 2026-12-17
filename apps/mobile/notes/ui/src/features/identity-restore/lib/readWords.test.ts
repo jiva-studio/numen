@@ -2,7 +2,7 @@
  * How the phone reads the recovery words a person typed or pasted.
  */
 import { describe, expect, it } from 'vitest'
-import { readWords } from './readWords'
+import { getWordCountNote, readWords } from './readWords'
 
 const WORDS = [
   'abandon',
@@ -40,5 +40,20 @@ describe('readWords', () => {
 
   it('reads no word in an empty text', () => {
     expect(readWords('  \n ')).toStrictEqual([])
+  })
+})
+
+describe('getWordCountNote', () => {
+  it('says nothing before a word is typed', () => {
+    expect(getWordCountNote(' \n')).toBe('')
+  })
+
+  it.each([
+    [1, '1 of 12 words'],
+    [11, '11 of 12 words'],
+    [12, '12 of 12 words'],
+    [13, '13 words: the recovery words are 12. Remove the extra words.'],
+  ])('counts %i words', (count, note) => {
+    expect(getWordCountNote(Array.from({ length: count }, (_, index) => WORDS[index % 12]).join(' '))).toBe(note)
   })
 })

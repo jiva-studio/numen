@@ -42,4 +42,8 @@ describe('getSyncLabel', () => {
   ])('shows "%s"', async (label, change) => {
     expect(await getLabelOf(change)).toBe(label)
   })
+
+  it('shows "Synced" while the phone lists no vault', async () => {
+    expect(await getLabelOf(createStatusChange({ vaults: [] }))).toBe('Synced')
+  })
 })

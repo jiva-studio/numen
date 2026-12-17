@@ -7,6 +7,7 @@
 /** One request the page sent. */
 export interface PluginRequest {
   readonly url: string
+  readonly verb: string
   readonly method: string
   readonly headers: Headers
   readonly body: unknown
@@ -19,6 +20,13 @@ export interface OpenStream {
   send(data: unknown): void
   fail(code: string, message: string): void
   end(): void
+  /** Writes text as the core flushes it, which may hold a part of an event or several events. */
+  write(text: string): void
+  writeBytes(bytes: Uint8Array): void
+  /** Closes the stream without an end event, as a core that stopped does. */
+  close(): void
+  /** Whether the page cancelled the stream. */
+  isCancelled(): boolean
 }
 
 type Answer = unknown | ((body: unknown) => unknown)
@@ -46,6 +54,7 @@ function readRequest(input: RequestInfo | URL, init?: RequestInit): PluginReques
   const text = typeof init?.body === 'string' ? init.body : ''
   return {
     url,
+    verb: init?.method ?? 'GET',
     method: getMethod(url),
     headers: new Headers(init?.headers),
     body: text === '' ? undefined : (JSON.parse(text) as unknown),
@@ -55,6 +64,7 @@ function readRequest(input: RequestInfo | URL, init?: RequestInit): PluginReques
 function openStream(request: PluginRequest, signal: AbortSignal | null): { stream: OpenStream; response: Response } {
   let controller!: ReadableStreamDefaultController<Uint8Array>
   let isClosed = false
+  let isCancelled = false
   const close = (): void => {
     if (isClosed) return
     isClosed = true
@@ -66,11 +76,13 @@ function openStream(request: PluginRequest, signal: AbortSignal | null): { strea
     },
     cancel: () => {
       isClosed = true
+      isCancelled = true
     },
   })
-  const write = (chunk: string): void => {
-    if (!isClosed) controller.enqueue(encoder.encode(chunk))
+  const writeBytes = (bytes: Uint8Array): void => {
+    if (!isClosed) controller.enqueue(bytes)
   }
+  const write = (chunk: string): void => writeBytes(encoder.encode(chunk))
   signal?.addEventListener('abort', () => {
     if (isClosed) return
     isClosed = true
@@ -88,6 +100,10 @@ function openStream(request: PluginRequest, signal: AbortSignal | null): { strea
       write('event: end\ndata: {}\n\n')
       close()
     },
+    write,
+    writeBytes,
+    close,
+    isCancelled: () => isCancelled,
   }
   return { stream, response: new Response(body, { headers: { 'content-type': 'text/event-stream' } }) }
 }
