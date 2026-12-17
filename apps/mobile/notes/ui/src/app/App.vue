@@ -34,6 +34,7 @@ function onVaultOpened(vault: Vault): void {
       :identity="services.identity"
       :watch-vault="services.watchVault"
       :requested="services.focus.requested.value"
+      :focus-path="services.focus.lastPath.value"
       @focus="services.focus.setLastPath"
       @vault-opened="onVaultOpened"
     >

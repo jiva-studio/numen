@@ -20,6 +20,9 @@ interface NoteRead {
 }
 
 /** The calls of the note service, in the window's own types. */
+/** What a new note is to the note it is made from. */
+export type NoteRole = 'parent' | 'child' | 'jump'
+
 export interface NoteApi {
   /** The note the vault opens on, and null while it has none. */
   getOpeningPath(): Promise<string | null>
@@ -28,4 +31,6 @@ export interface NoteApi {
   writeNote(path: string, prose: string, baseline: NoteBaseline | null): Promise<Result<null>>
   /** Makes a note called `title` at the top of the vault and returns where it is filed. */
   createNote(title: string): Promise<Result<string>>
+  /** Makes a note called `title` that is the `role` of the note at `from`, and returns where it is filed. */
+  createRelatedNote(from: string, role: NoteRole, title: string): Promise<Result<string>>
 }

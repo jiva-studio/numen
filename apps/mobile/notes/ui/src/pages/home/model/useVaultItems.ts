@@ -4,7 +4,7 @@ import type { FileApi } from '@/entities/file'
 import type { NoteApi } from '@/entities/note'
 import type { WatchVaultChanges } from '@/entities/vault'
 import { formatError } from '@/shared/api/errors'
-import type { HomePage } from '../lib/home'
+import type { HomePage, NoteLink } from '../lib/home'
 import { createItemOpener } from './createItemOpener'
 import { useDownload } from './useDownload'
 import { useNotePage } from './useNotePage'
@@ -50,13 +50,15 @@ export function useVaultItems(deps: VaultItemsDeps) {
     }
   }
 
-  async function createNote(title: string): Promise<void> {
-    const made = await deps.notes.createNote(title)
+  async function createNote(title: string, link: NoteLink | null): Promise<void> {
+    const made = link
+      ? await deps.notes.createRelatedNote(link.from, link.role, title)
+      : await deps.notes.createNote(title)
     if (!made.ok) {
       deps.onError(made.error)
       return
     }
-    deps.onFocus(made.value)
+    if (!link) deps.onFocus(made.value)
     note.open(made.value, true)
     deps.pages.open({ kind: 'note', path: made.value })
   }
@@ -74,6 +76,7 @@ export function useVaultItems(deps: VaultItemsDeps) {
     open: (path: string): void => runInBackground(openItem(path), reportFailure),
     focus: (path: string): void => runInBackground(openItem(path, true), reportFailure),
     drop: (path: string): void => runInBackground(dropDownload(path), reportFailure),
-    create: (title: string): void => runInBackground(createNote(title), reportFailure),
+    create: (title: string, link: NoteLink | null = null): void =>
+      runInBackground(createNote(title, link), reportFailure),
   }
 }

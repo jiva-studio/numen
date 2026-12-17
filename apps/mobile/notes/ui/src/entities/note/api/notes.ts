@@ -1,6 +1,13 @@
 import type { MobileClients } from '@/shared/api/clients'
 import { formatErrorCode } from '@/shared/api/errors'
-import type { NoteApi, NoteStamp } from '../lib/note'
+import { NOTE_ROLE, type NoteRoleCode } from '@numen/core-client'
+import type { NoteApi, NoteRole, NoteStamp } from '../lib/note'
+
+const ROLES: Readonly<Record<NoteRole, NoteRoleCode>> = {
+  parent: NOTE_ROLE.PARENT,
+  child: NOTE_ROLE.CHILD,
+  jump: NOTE_ROLE.JUMP,
+}
 
 type Stat = { path: string; size: bigint; mtime: bigint }
 
@@ -30,6 +37,12 @@ export function createNoteApi(notes: MobileClients['notes']): NoteApi {
     async createNote(title) {
       const answer = await notes.createNote({ title, path: '' })
       if (answer.error) return { ok: false, error: formatErrorCode(answer.error) }
+      return answer.path
+        ? { ok: true, value: answer.path }
+        : { ok: false, error: formatErrorCode(answer.error) }
+    },
+    async createRelatedNote(from, role, title) {
+      const answer = await notes.createRelatedNote({ from, role: ROLES[role], title })
       return answer.path
         ? { ok: true, value: answer.path }
         : { ok: false, error: formatErrorCode(answer.error) }

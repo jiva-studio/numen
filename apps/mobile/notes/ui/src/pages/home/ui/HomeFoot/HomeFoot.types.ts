@@ -23,4 +23,6 @@ export interface HomeFootProps {
   readonly page: FootPage
   readonly timer: Timer
   readonly keyboard: Keyboard
+  /** The focus of the plex, which a note made from search is linked to; empty while there is none. */
+  readonly from: string
 }

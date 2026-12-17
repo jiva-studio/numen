@@ -12,6 +12,7 @@ import { VIEWS } from '../../model/screens'
 import { getBarWords, WORDS } from '../../words'
 import PageButtons from '../PageButtons/PageButtons.vue'
 import SearchResults from '../SearchResults/SearchResults.vue'
+import type { NoteLink } from '../../lib/home'
 import type { HomeFootProps } from './HomeFoot.types'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -25,7 +26,7 @@ const message = defineModel<string>('message', { default: '' })
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{
   'open-item': [path: string]
-  'create-note': [title: string]
+  'create-note': [title: string, link: NoteLink | null]
   'open-answer': []
   'undo-answer': []
   'dismiss-answer': []
@@ -68,7 +69,8 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       :query="query"
       :downloading="downloading"
       @open="onOpenItem"
-      @create="emit('create-note', $event)"
+      :from="from"
+      @create="(title, link) => emit('create-note', title, link)"
     />
     <AnswerCard
       v-else-if="answer"

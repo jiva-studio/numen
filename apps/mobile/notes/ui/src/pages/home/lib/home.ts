@@ -1,4 +1,5 @@
 import { createVaultFile, type VaultFile } from '@/entities/file'
+import type { NoteRole } from '@/entities/note'
 
 /** What is open over the views: a note, a chat, or the settings of Numen Sync. */
 export type HomePage =
@@ -58,4 +59,10 @@ export function getNewTitle(items: readonly VaultFile[], query: string): string 
   const title = query.trim()
   const taken = items.some((item) => item.title.toLowerCase() === title.toLowerCase())
   return taken ? '' : title
+}
+
+/** The note a new one is made from, and what the new one is to it. */
+export interface NoteLink {
+  readonly from: string
+  readonly role: NoteRole
 }

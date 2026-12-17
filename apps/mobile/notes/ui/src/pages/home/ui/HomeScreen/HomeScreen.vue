@@ -11,7 +11,7 @@ import { ScreenSwitch, browserKeyboard, browserTimer } from '@numen/mobile-ui'
 import type { Vault } from '@/entities/vault'
 import { CHAT_WORDS, ChatPage, useChats } from '@/features/agent-chat'
 import { VaultSheet } from '@/features/vault-switch'
-import { findPageFile, getPageChatId } from '../../lib/home'
+import { findPageFile, getPageChatId, type NoteLink } from '../../lib/home'
 import { LAYERS } from '../../model/screens'
 import { useNotice } from '../../model/useNotice'
 import { usePage } from '../../model/usePage'
@@ -28,6 +28,7 @@ const props = withDefaults(defineProps<HomeScreenProps>(), {
   ask: () => () => Promise.resolve(null),
   chats: () => [],
   requested: null,
+  focusPath: null,
   timer: () => browserTimer,
   keyboard: () => browserKeyboard,
 })
@@ -45,9 +46,6 @@ const emit = defineEmits<{
 const view = ref('plex')
 const query = ref('')
 const isSearching = ref(false)
-watch(isSearching, (open) => {
-  if (!open) query.value = ''
-})
 const isVaultsOpen = ref(false)
 const isSwitching = ref(false)
 const notice = useNotice(props.timer)
@@ -78,6 +76,9 @@ const answer = computed(() => {
 })
 
 /* --------------------------------- Hooks ---------------------------------- */
+watch(isSearching, (open) => {
+  if (!open) query.value = ''
+})
 watch(
   () => props.requested,
   (asked) => {
@@ -91,9 +92,9 @@ function onOpenItem(path: string): void {
   items.open(path)
 }
 
-function onCreateNote(title: string): void {
+function onCreateNote(title: string, link: NoteLink | null = null): void {
   isSearching.value = false
-  items.create(title)
+  items.create(title, link)
 }
 
 /** A search result chosen on the plex becomes its focus; the note does not open over it. */
@@ -145,7 +146,7 @@ function onSend(text: string): void {
         :chats="talk.chats.value"
         @open-item="onOpenItem"
         @drop-item="items.drop"
-        @create-note="onCreateNote"
+        @create-note="onCreateNote($event)"
         @open-chat="onOpenChat"
       >
         <slot name="plex" />
@@ -188,6 +189,7 @@ function onSend(text: string): void {
     :timer="timer"
     :keyboard="keyboard"
     @open-item="onFindItem"
+    :from="focusPath ?? ''"
     @create-note="onCreateNote"
     @open-answer="onOpenAnswer"
     @undo-answer="onUndoAnswer"

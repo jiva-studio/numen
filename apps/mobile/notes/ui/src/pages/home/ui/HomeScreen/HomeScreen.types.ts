@@ -16,6 +16,8 @@ export interface HomeScreenProps {
   readonly ask?: Ask
   readonly chats?: readonly Chat[]
   readonly requested?: { readonly path: string } | null
+  /** The focus of the plex, which a note made from its search is linked to. */
+  readonly focusPath?: string | null
   readonly timer?: Timer
   readonly keyboard?: Keyboard
 }
