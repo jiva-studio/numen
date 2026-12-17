@@ -1,9 +1,9 @@
 import { Given, Then, When } from '../support/bdd.js'
-import { getInstaller } from '../drivers/installed-app.js'
+import { findInstaller } from '../drivers/installed-app.js'
 import { test } from '../support/test.js'
 
 Given('Numen is installed from its installer', ({ person }) => {
-  const installer = getInstaller()
+  const installer = findInstaller(process.env.NUMEN_INSTALLERS, process.platform)
   test.skip(installer === undefined, 'this run downloaded no installer for this system')
   person.installedApp.install(installer as string)
 })

@@ -23,9 +23,6 @@ export const findInstaller = (folder: string | undefined, platform: string): str
   return name === undefined ? undefined : path.join(folder, name)
 }
 
-export const getInstaller = (): string | undefined =>
-  findInstaller(process.env.NUMEN_INSTALLERS, process.platform)
-
 export class InstalledApp {
   private folder: string | undefined
   private owner: string | undefined
