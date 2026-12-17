@@ -13,7 +13,7 @@ import { createPluginCaller } from '@/shared/api/pluginService'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
 import { createPluginFetch, waitForStream } from '@/shared/testing/pluginFetch'
-import { SYNC_SERVICE, createStatusChange, createWireVault } from '@/shared/testing/syncWire'
+import { PHONE_VAULT_ID, SYNC_SERVICE, createStatusChange, createWireVault } from '@/shared/testing/syncWire'
 import { useSyncPage } from './useSyncPage'
 
 const numenCore = vi.hoisted(() => ({
@@ -37,7 +37,11 @@ async function openSync(options: { hasIdentity?: boolean; core?: Parameters<type
   const page = scope.run(() =>
     useSyncPage({
       identity: createIdentityApi(core.rpc),
-      sync: createSyncApi(createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch), SYNC_SERVICE),
+      sync: createSyncApi(
+        createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch),
+        SYNC_SERVICE,
+        () => PHONE_VAULT_ID,
+      ),
       words: createRecoveryWordsApi(),
     }),
   )
