@@ -49,14 +49,14 @@ function onClick(): void {
 <style scoped>
 .list-row {
   display: flex;
-  gap: 0.875rem;
+  gap: 0.75rem;
   align-items: center;
   box-sizing: border-box;
   inline-size: 100%;
-  min-block-size: 3.5rem;
-  padding: 0.75rem 0.25rem;
+  min-block-size: var(--numen-sheet-row);
+  padding: 0.5rem 0.75rem;
   border: 0;
-  border-block-end: 1px solid var(--numen-rule);
+  border-radius: var(--numen-radius-sheet-row);
   background: transparent;
   color: var(--numen-ink);
   font: inherit;
@@ -64,10 +64,6 @@ function onClick(): void {
   text-align: start;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-}
-
-.list-row:last-of-type {
-  border-block-end: 0;
 }
 
 .list-row:active {
@@ -83,7 +79,7 @@ function onClick(): void {
   display: grid;
   flex: none;
   place-items: center;
-  inline-size: 1.5rem;
+  inline-size: var(--numen-sheet-lead);
   color: var(--numen-hushed);
 }
 

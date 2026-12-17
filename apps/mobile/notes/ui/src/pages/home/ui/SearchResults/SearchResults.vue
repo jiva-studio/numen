@@ -29,7 +29,7 @@ function onOpen(path: string): void {
 </script>
 
 <template>
-  <section class="search-results" :aria-label="WORDS.results">
+  <section class="search-results card-numen" :aria-label="WORDS.results">
     <ListRow
       v-for="item in found"
       :key="item.path"
@@ -49,11 +49,7 @@ function onOpen(path: string): void {
   box-sizing: border-box;
   max-block-size: 24rem;
   overflow-y: auto;
-  padding: 0.375rem 0.75rem;
-  border: 1px solid var(--numen-rule);
-  border-radius: var(--numen-radius-sheet);
-  background: var(--numen-raised);
-  box-shadow: var(--numen-panel-shadow);
+  padding: var(--numen-sheet-inset);
 }
 
 .search-results__none {

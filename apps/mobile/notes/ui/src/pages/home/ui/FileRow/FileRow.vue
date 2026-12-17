@@ -59,17 +59,11 @@ function onDrop(): void {
 .file-row {
   display: flex;
   align-items: stretch;
-  border-block-end: 1px solid var(--numen-rule);
-}
-
-.file-row:last-child {
-  border-block-end: 0;
 }
 
 .file-row__open {
   flex: 1;
   min-inline-size: 0;
-  border-block-end: 0;
 }
 
 .file-row__drop {

@@ -52,7 +52,6 @@ function onOpen(id: string): void {
 .chats-view__list {
   display: flex;
   flex-direction: column;
-  border-block-start: 1px solid var(--numen-rule);
 }
 
 .chats-view__row {
@@ -63,19 +62,15 @@ function onOpen(id: string): void {
   box-sizing: border-box;
   inline-size: 100%;
   min-block-size: 3.5rem;
-  padding: 0.875rem 0.25rem;
+  padding: 0.75rem;
   border: 0;
-  border-block-end: 1px solid var(--numen-rule);
+  border-radius: var(--numen-radius-sheet-row);
   background: transparent;
   color: var(--numen-ink);
   font: inherit;
   font-size: var(--numen-phone-text);
   text-align: start;
   cursor: pointer;
-}
-
-.chats-view__row:last-child {
-  border-block-end: 0;
 }
 
 .chats-view__row:active {
