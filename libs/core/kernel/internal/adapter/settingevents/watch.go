@@ -11,7 +11,8 @@ import (
 )
 
 // saveDelay is how long the settings file is left alone after its last event of the system before
-// it is read. A save is several events: the file is truncated, written and renamed.
+// it is read. A save is several events: the file is truncated, written and renamed. Each event starts
+// the delay again, so a burst of saves is read once, after the last.
 const saveDelay = 100 * time.Millisecond
 
 // backlog is how many events of the system wait for the delay.
@@ -38,8 +39,6 @@ func watchFile(hub *watchhub.Hub, path string, report func(error), changed func(
 	}
 }
 
-// joinSaves calls changed once the file called name has had no event for as long as wait takes: each
-// event of the file starts the wait again, so the saves of a burst are read once, after the last.
 func joinSaves(
 	name string, raw <-chan notify.EventInfo, quit <-chan struct{}, wait func() <-chan time.Time, changed func(),
 ) {
