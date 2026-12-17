@@ -17,15 +17,8 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
-
-// Plugins finds the plugin of the search source and watches its configuration.
-type Plugins interface {
-	ResolveCapability(capability string) (manifest.DiscoveredPlugin, error)
-	ConfigWatcher
-}
 
 // description is what one read of the source answers: its description, and the floor hint, which is no part
 // of it.
@@ -50,12 +43,12 @@ type Source struct {
 	stopWatch  func()
 }
 
-// Open finds the plugin that declares the search source capability and takes its description from kept, or
+// Open opens the plugin pluginID as the search source and takes its description from kept, or
 // starts the plugin to read it where kept has none for the configuration the plugin has now. A plugin whose
 // settings do not let it describe a source fails with the sentence the plugin gives. A nil kept reads the
 // plugin every time.
-func Open(ctx context.Context, activator bridge.Activator, plugins Plugins, kept *Descriptions) (*Source, error) {
-	b, readErr, err := open(ctx, activator, plugins, kept)
+func Open(ctx context.Context, activator bridge.Activator, plugins ConfigWatcher, pluginID string, kept *Descriptions) (*Source, error) {
+	b, readErr, err := open(ctx, activator, pluginID, kept)
 	if err != nil {
 		return nil, err
 	}
@@ -71,11 +64,11 @@ func Open(ctx context.Context, activator bridge.Activator, plugins Plugins, kept
 // plugin. A source whose first read fails has the zero description until a later read succeeds, and that read
 // announces the change. A plugin whose settings do not allow a source answers failed_precondition with a
 // sentence a person reads, and onReadError receives that sentence. It fails only when the plugin cannot be
-// resolved or started.
+// started.
 func OpenWatching(
-	ctx context.Context, activator bridge.Activator, plugins Plugins, kept *Descriptions, handleReadError func(error),
+	ctx context.Context, activator bridge.Activator, plugins ConfigWatcher, pluginID string, kept *Descriptions, handleReadError func(error),
 ) (*Source, error) {
-	b, readErr, err := open(ctx, activator, plugins, kept)
+	b, readErr, err := open(ctx, activator, pluginID, kept)
 	if err != nil {
 		return nil, err
 	}
@@ -86,13 +79,8 @@ func OpenWatching(
 }
 
 func open(
-	ctx context.Context, activator bridge.Activator, plugins Plugins, kept *Descriptions,
+	ctx context.Context, activator bridge.Activator, pluginID string, kept *Descriptions,
 ) (b *Source, readErr, err error) {
-	plugin, err := plugins.ResolveCapability(bridge.CapabilitySearchSource)
-	if err != nil {
-		return nil, nil, err
-	}
-	pluginID := plugin.Manifest.ID
 	b = &Source{
 		service: bridge.Service[numenv1connect.SearchSourceServiceClient]{Host: activator, PluginID: pluginID, NewClient: numenv1connect.NewSearchSourceServiceClient},
 		kept:    kept,

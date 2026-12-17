@@ -237,11 +237,12 @@ func openVaultTextVersions(v vaultwiring.Parts, db *vaultwiring.Index, plugins t
 	return setVaultSearch(v, chunks)
 }
 
-func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEndpoints, res *Resources) vaultwiring.SourceOpener {
+func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEndpoints, res *Resources, settings settingswiring.Parts) vaultwiring.SourceOpener {
 	runtime := getRunningExecution(exec, safeMode).Runtime
 	binding := sourcebridge.Binding{
 		Activator:    runtime.Starter,
-		Plugins:      sourcebridge.PluginAccess{CapabilityResolver: runtime.Resolver, ConfigWatcher: runtime.ConfigWatcher},
+		Plugins:      sourcebridge.PluginAccess{PluginLookup: runtime.Resolver, ConfigWatcher: runtime.ConfigWatcher},
+		ReadChoice:   settingswiring.ReadSearchSource(settings),
 		Descriptions: getPluginEndpoints(endpoints).sourceDescriptions,
 		Chunks:       res.chunks,
 	}

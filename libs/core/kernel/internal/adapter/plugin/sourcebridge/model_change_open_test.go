@@ -11,7 +11,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
 const embeddingPluginID = "md.numen.embeddings"
@@ -30,10 +29,6 @@ func (a failingActivator) EnsureActiveForQuestion(ctx context.Context, pluginID 
 }
 
 func (failingActivator) ReleaseQuestion(string, string, plugindomain.Holder) {}
-
-func (failingActivator) ResolveCapability(string) (manifest.DiscoveredPlugin, error) {
-	return manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: embeddingPluginID}}, nil
-}
 
 func (failingActivator) WatchPluginConfig(string, func()) func() { return func() {} }
 

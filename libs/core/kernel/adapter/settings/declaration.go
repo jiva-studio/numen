@@ -167,6 +167,30 @@ func BuildThemeRegistry(list func() []themedomain.Theme) RegistryOptions {
 	}
 }
 
+// BuildSearchSourceRegistry answers the registry of search sources with the choice of no source followed by the
+// sources list returns, and every other registry as unknown.
+func BuildSearchSourceRegistry(list func() manifest.SettingOptions) RegistryOptions {
+	return func(name string) (manifest.SettingOptions, bool) {
+		if name != settingsdomain.RegistrySearchSources {
+			return nil, false
+		}
+		options := manifest.SettingOptions{{Value: sourceNone, Title: "None: full-text search only"}}
+		return append(options, list()...), true
+	}
+}
+
+// JoinRegistries answers each registry from the first of registries that knows it.
+func JoinRegistries(registries ...RegistryOptions) RegistryOptions {
+	return func(name string) (manifest.SettingOptions, bool) {
+		for _, one := range registries {
+			if options, found := one(name); found {
+				return options, true
+			}
+		}
+		return nil, false
+	}
+}
+
 // GetNames returns the registries by the values their options hold.
 func (r RegistryOptions) GetNames() settingsdomain.Registries {
 	return func(name string) ([]string, bool) {

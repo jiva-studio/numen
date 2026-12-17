@@ -6,6 +6,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	searchquerydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/filebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
@@ -50,7 +51,7 @@ type installedPlugins interface {
 // its process.
 type pluginResolver interface {
 	servicebridge.ServiceResolver
-	sourcebridge.CapabilityResolver
+	filebridge.CapabilityResolver
 	pluginmanifest.PluginLookup
 	ResolveNoteProfile(noteType domain.NoteType) (domain.NoteProfile, bool)
 	CanServe(pluginID string) bool

@@ -36,7 +36,7 @@ func TestRealEmbeddingPluginProcessE2E(t *testing.T) {
 
 	ctx := t.Context()
 	roles := pluginhost.Join(host)
-	bridge, err := sourcebridge.Open(ctx, roles, roles, nil)
+	bridge, err := sourcebridge.Open(ctx, roles, roles, plugins[0].Manifest.ID, nil)
 	if err != nil {
 		t.Fatalf("OpenEmbedderBridge with real binary failed: %v", err)
 	}

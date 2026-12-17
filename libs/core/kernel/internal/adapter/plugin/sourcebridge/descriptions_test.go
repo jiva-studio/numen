@@ -77,7 +77,7 @@ func startKeptSource(t *testing.T) keptSource {
 func (s keptSource) open(t *testing.T, kept *sourcebridge.Descriptions) *sourcebridge.Source {
 	t.Helper()
 	roles := pluginhost.Join(s.host)
-	bridge, err := sourcebridge.Open(t.Context(), roles, roles, kept)
+	bridge, err := sourcebridge.Open(t.Context(), roles, roles, embeddingPluginID, kept)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -58,7 +58,7 @@ func TestAnEmbeddingPluginIsReadyWherePluginIsAvailable(t *testing.T) {
 		t.Fatal(err)
 	}
 	manifest := `{
-		"id": "md.numen.embeddings",
+		"id": "md.numen.engines.embeddings",
 		"name": "Vector Embeddings",
 		"version": "1.0.0",
 		"capabilities": ["search.source"],
@@ -129,7 +129,7 @@ func writeEmbeddingPlugin(t *testing.T, manifest string) *pluginhost.Host {
 // names the embedding service is not queried for vectors.
 func TestAPluginWithoutTheEmbeddingCapabilityIsNotTheProvider(t *testing.T) {
 	host := writeEmbeddingPlugin(t, `{
-		"id": "test.vectors",
+		"id": "md.numen.engines.embeddings",
 		"name": "Vectors",
 		"version": "1.0.0",
 		"targets": ["desktop.notes"],
@@ -149,14 +149,14 @@ func TestAPluginWithoutTheEmbeddingCapabilityIsNotTheProvider(t *testing.T) {
 // With the provider disabled, the vault is read and searched by its words.
 func TestSearchWithDisabledEmbeddingProviderMatchesWords(t *testing.T) {
 	host := writeEmbeddingPlugin(t, `{
-		"id": "test.vectors",
+		"id": "md.numen.engines.embeddings",
 		"name": "Vectors",
 		"version": "1.0.0",
 		"capabilities": ["search.source"],
 		"targets": ["desktop.notes"],
 		"backend": {"entrypoint": "bin/vectors"}
 	}`)
-	host.Management.Settings.SetSettings(map[string]map[string]any{"test.vectors": {"enabled": false}})
+	host.Management.Settings.SetSettings(map[string]map[string]any{"md.numen.engines.embeddings": {"enabled": false}})
 	cfg, vault := makeScannedVault(t)
 	cfg.TestPlugins = container.AdaptTestPlugins(host.Management, host.Supervision)
 

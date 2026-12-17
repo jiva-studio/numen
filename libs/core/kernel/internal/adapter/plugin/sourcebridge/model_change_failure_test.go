@@ -195,7 +195,7 @@ func TestASourceTheSettingsDoNotAllowOpensWatchingWithNoDescription(t *testing.T
 	reports := make(chan error, 8)
 
 	roles := pluginhost.Join(startConfigurableSource(t, mock))
-	bridge, err := sourcebridge.OpenWatching(t.Context(), roles, roles, nil, func(err error) { reports <- err })
+	bridge, err := sourcebridge.OpenWatching(t.Context(), roles, roles, embeddingPluginID, nil, func(err error) { reports <- err })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +217,7 @@ func TestASettingThatAllowsTheSourceAnnouncesItsDescription(t *testing.T) {
 	host := startConfigurableSource(t, mock)
 	reports := make(chan error, 8)
 	roles := pluginhost.Join(host)
-	bridge, err := sourcebridge.OpenWatching(t.Context(), roles, roles, nil, func(err error) { reports <- err })
+	bridge, err := sourcebridge.OpenWatching(t.Context(), roles, roles, embeddingPluginID, nil, func(err error) { reports <- err })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +266,7 @@ func TestASettingChangedAtTheMomentOfTheFirstReportStillDescribesTheSource(t *te
 	opened := make(chan *sourcebridge.Source, 1)
 	startFailed := make(chan error, 1)
 	go func() {
-		bridge, err := sourcebridge.OpenWatching(t.Context(), roles, roles, nil, func(err error) {
+		bridge, err := sourcebridge.OpenWatching(t.Context(), roles, roles, embeddingPluginID, nil, func(err error) {
 			reported <- err
 			first.Do(func() { <-proceed })
 		})

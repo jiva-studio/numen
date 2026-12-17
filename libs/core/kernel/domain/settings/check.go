@@ -44,6 +44,10 @@ type Registries func(name string) ([]string, bool)
 // RegistryThemes names the registry that lists the installed themes.
 const RegistryThemes = "themes"
 
+// RegistrySearchSources names the registry that lists the choice of no search source and the installed plugins
+// that declare the capability search.source.
+const RegistrySearchSources = "searchSources"
+
 // RegistryConnections names the registry that lists the ids of the stored connections. A setting of
 // rows takes a list of at most max objects, each with a connection from this registry, from
 // RegistryDetectedConnections or detected for a type RegistryPendingDetections lists, and the row options of

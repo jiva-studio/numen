@@ -69,7 +69,7 @@ func TestEmbedder_ConfiguredEmbedderServesSearch(t *testing.T) {
 		t.Fatal(err)
 	}
 	manifestText := `{
-		"id": "md.numen.embeddings",
+		"id": "md.numen.engines.embeddings",
 		"name": "Vector Embeddings",
 		"version": "1.0.0",
 		"capabilities": ["search.source"],

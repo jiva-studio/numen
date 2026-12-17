@@ -27,15 +27,18 @@ type downEmbeddingHost struct {
 }
 
 func (h *downEmbeddingHost) FindPluginByCapability(string) (manifest.DiscoveredPlugin, bool) {
-	return manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "md.numen.embeddings"}}, true
+	return manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "md.numen.engines.embeddings"}}, true
 }
 
 func (h *downEmbeddingHost) ResolveCapability(string) (manifest.DiscoveredPlugin, error) {
-	return manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "md.numen.embeddings"}}, nil
+	return manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "md.numen.engines.embeddings"}}, nil
 }
 
-func (h *downEmbeddingHost) GetPlugin(string) (manifest.DiscoveredPlugin, bool) {
-	return manifest.DiscoveredPlugin{}, false
+func (h *downEmbeddingHost) GetPlugin(id string) (manifest.DiscoveredPlugin, bool) {
+	if id != "md.numen.engines.embeddings" {
+		return manifest.DiscoveredPlugin{}, false
+	}
+	return manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: id, Capabilities: []string{"search.source"}}}, true
 }
 
 func (h *downEmbeddingHost) CanServe(string) bool { return false }

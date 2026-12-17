@@ -56,7 +56,7 @@ func (c Config) openWindow(
 	if closeLicenses != nil {
 		startup.Closers = append(startup.Closers, closeLicenses)
 	}
-	plugins := openWindowPlugins(install, exec, settingsDeps, vaultDeps, db, newSourceBinding(exec, c.SafeMode, install.Endpoints, res))
+	plugins := openWindowPlugins(install, exec, settingsDeps, vaultDeps, db, newSourceBinding(exec, c.SafeMode, install.Endpoints, res, settingsDeps))
 	themes := c.openThemes(settingsDeps, plugins.Tasks)
 	pluginServices := servicebridge.Open(exec.Runtime.Starter, exec.Runtime.Resolver, exec.Runtime.Listing)
 	folders := editor.NewPluginDirs(

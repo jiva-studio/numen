@@ -31,7 +31,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
-const chunkEmbeddingPluginID = "md.numen.embeddings"
+const chunkEmbeddingPluginID = "md.numen.engines.embeddings"
 
 // chunkingPlugin is an embedding plugin that reports the chunk size in tokens it is given.
 type chunkingPlugin struct {

@@ -127,7 +127,7 @@ func GetNoteChanges(notes NoteUseCases, report note.WriteReporter) hostvault.Not
 }
 
 func sourceOf(c TestInstallation) vaultwiring.SourceOpener {
-	return newSourceBinding(c.Execution, c.SafeMode, c.Endpoints, c.Resources)
+	return newSourceBinding(c.Execution, c.SafeMode, c.Endpoints, c.Resources, c.buildSettingsWiring())
 }
 
 func embedderReady(c TestInstallation) bool {

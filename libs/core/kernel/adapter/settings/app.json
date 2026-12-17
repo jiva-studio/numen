@@ -4,6 +4,7 @@
     { "id": "general", "title": "General" },
     { "id": "font", "title": "Font" },
     { "id": "display", "title": "Display" },
+    { "id": "source", "title": "Search by meaning" },
     { "id": "reranking", "title": "Reranking limits" },
     { "id": "results", "title": "Results" },
     { "id": "limits", "title": "Query limits" },
@@ -233,6 +234,16 @@
       "default": true,
       "icon": "monitor",
       "when": { "setting": "app.platform", "is": ["linux"] }
+    },
+    {
+      "key": "search.source",
+      "group": "source",
+      "type": "enum",
+      "title": "Search source",
+      "description": "The plugin that reads notes for search by meaning. Applies after a restart.",
+      "details": "The plugin that indexes the text of notes and answers search by meaning. No other plugin is handed the text. None leaves full-text search only. A change applies after a restart.",
+      "default": "md.numen.engines.embeddings",
+      "optionsFrom": "searchSources"
     },
     {
       "key": "search.reranking",

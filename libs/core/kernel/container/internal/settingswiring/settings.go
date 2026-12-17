@@ -4,6 +4,7 @@ package settingswiring
 import (
 	"cmp"
 	"fmt"
+	"slices"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
@@ -13,6 +14,7 @@ import (
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	themedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwatch"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/settingevents"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/themefiles"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
@@ -60,7 +62,7 @@ func GetDeclarations(c Parts) settingsdomain.Declarations {
 }
 
 func getRegistries(c Parts) settingsdomain.Registries {
-	themes := getThemeRegistry(c).GetNames()
+	named := getRegistryOptions(c).GetNames()
 	return settingsadapter.AddDetectedRegistries(func(name string) ([]string, bool) {
 		if name == settingsdomain.RegistryConnections {
 			ids, err := CreateSettingsStore(c).ListConnectionIDs()
@@ -70,8 +72,39 @@ func getRegistries(c Parts) settingsdomain.Registries {
 			}
 			return ids, true
 		}
-		return themes(name)
+		return named(name)
 	}, c.ConnectionTypes, c.Detection)
+}
+
+func getRegistryOptions(c Parts) settingsadapter.RegistryOptions {
+	return settingsadapter.JoinRegistries(getThemeRegistry(c), settingsadapter.BuildSearchSourceRegistry(func() manifest.SettingOptions {
+		return listSearchSources(c.Infos)
+	}))
+}
+
+func listSearchSources(plugins themefiles.PluginHost) manifest.SettingOptions {
+	if plugins == nil {
+		return nil
+	}
+	var options manifest.SettingOptions
+	for _, info := range plugins.GetPluginInfos() {
+		if slices.Contains(info.Capabilities, bridge.CapabilitySearchSource) {
+			options = append(options, manifest.SettingOption{Value: info.ID, Title: info.Name})
+		}
+	}
+	return options
+}
+
+// ReadSearchSource returns the id of the plugin the setting search.source chooses, and an empty id where it chooses
+// none. A choice that no installed plugin answers to is left out of force, and the default stands.
+func ReadSearchSource(c Parts) func() (string, error) {
+	return func() (string, error) {
+		file, err := CreateSettingsStore(c).ReadCheckedFile()
+		if err != nil {
+			return "", fmt.Errorf("read the search source setting: %w", err)
+		}
+		return file.Search.GetSourcePlugin(), nil
+	}
 }
 
 func getThemeRegistry(c Parts) settingsadapter.RegistryOptions {
@@ -83,7 +116,7 @@ func getThemeRegistry(c Parts) settingsadapter.RegistryOptions {
 }
 
 func newListAppSettings(c Parts) *settingsusecase.ListAppSettings {
-	return settingsusecase.NewListAppSettings(settingsadapter.JSONCodec{}, newCheckedReader(CreateSettingsStore(c)), getDefaultSettings, settingsadapter.AppDeclaration{}, getThemeRegistry(c))
+	return settingsusecase.NewListAppSettings(settingsadapter.JSONCodec{}, newCheckedReader(CreateSettingsStore(c)), getDefaultSettings, settingsadapter.AppDeclaration{}, getRegistryOptions(c))
 }
 
 func newCheckedReader(store *settingsadapter.Store) settingsusecase.CheckedReader {

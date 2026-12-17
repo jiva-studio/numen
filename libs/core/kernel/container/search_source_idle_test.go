@@ -31,7 +31,7 @@ import (
 )
 
 // meaningPluginID is a plugin that searches the notes by meaning.
-const meaningPluginID = "md.numen.meaning"
+const meaningPluginID = "md.numen.engines.embeddings"
 
 // meaningPlugin describes itself as a source of eight-dimensional vectors and counts what it is asked.
 type meaningPlugin struct {
