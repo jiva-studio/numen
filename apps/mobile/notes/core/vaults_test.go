@@ -59,7 +59,7 @@ func askPhone(t *testing.T, running *core.Core, service, method string, body any
 	return fields
 }
 
-func startPhone(t *testing.T, dir string) *core.Core {
+func startVaultsCore(t *testing.T, dir string) *core.Core {
 	t.Helper()
 	running := core.NewCore()
 	if _, err := running.Start(dir); err != nil {
@@ -68,7 +68,7 @@ func startPhone(t *testing.T, dir string) *core.Core {
 	return running
 }
 
-func stopPhone(t *testing.T, running *core.Core) {
+func stopVaultsCore(t *testing.T, running *core.Core) {
 	t.Helper()
 	// A connection the client dialed and never sent a request on holds Shutdown for five seconds.
 	http.DefaultClient.CloseIdleConnections()
@@ -93,7 +93,7 @@ func createPhoneVault(t *testing.T, running *core.Core, dir, name string) string
 
 func TestTheNewVaultOpensAndStaysOpenAfterARestart(t *testing.T) {
 	dir := t.TempDir()
-	running := startPhone(t, dir)
+	running := startVaultsCore(t, dir)
 	first := getOpenVaultName(t, running)
 
 	id := createPhoneVault(t, running, dir, "Garden")
@@ -114,10 +114,10 @@ func TestTheNewVaultOpensAndStaysOpenAfterARestart(t *testing.T) {
 	if len(listed) != 2 {
 		t.Fatalf("the phone lists %d vaults, want 2", len(listed))
 	}
-	stopPhone(t, running)
+	stopVaultsCore(t, running)
 
-	again := startPhone(t, dir)
-	t.Cleanup(func() { stopPhone(t, again) })
+	again := startVaultsCore(t, dir)
+	t.Cleanup(func() { stopVaultsCore(t, again) })
 	if got := getOpenVaultName(t, again); got != "Garden" {
 		t.Fatalf("after a restart the open vault is %q, want Garden", got)
 	}
@@ -138,8 +138,8 @@ func TestTheNewVaultOpensAndStaysOpenAfterARestart(t *testing.T) {
 
 func TestTheVaultsOfThePhoneStayInItsFolder(t *testing.T) {
 	dir := t.TempDir()
-	running := startPhone(t, dir)
-	t.Cleanup(func() { stopPhone(t, running) })
+	running := startVaultsCore(t, dir)
+	t.Cleanup(func() { stopVaultsCore(t, running) })
 	outside := t.TempDir()
 
 	for _, call := range []struct{ service, method string }{
