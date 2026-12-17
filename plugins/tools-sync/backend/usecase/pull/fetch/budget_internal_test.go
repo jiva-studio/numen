@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -41,12 +42,7 @@ func (s *server) count() int {
 func (s *server) has(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, one := range s.fetched {
-		if one == id {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(s.fetched, id)
 }
 
 func addHeads(heads []note.Head, n int, blobSize uint64, size int64) []note.Head {
@@ -75,8 +71,8 @@ func isClosed(done chan struct{}) bool {
 func takeAll(t *testing.T, q *queue, heads []note.Head) {
 	t.Helper()
 	for _, head := range heads {
-		if _, _, isQueued := q.take(t.Context(), head.Stored); !isQueued {
-			t.Fatalf("%s is not queued", head.Stored.ID)
+		if _, err, isQueued := q.take(t.Context(), head.Stored); (err != nil && !errors.Is(err, context.Canceled)) || !isQueued {
+			t.Fatalf("take %s = (%v, queued %v), want the body or the cancel", head.Stored.ID, err, isQueued)
 		}
 	}
 }
@@ -260,8 +256,8 @@ func TestQueue_DropFreesTheMemoryOfAFetchedNote(t *testing.T) {
 		if got := len(q.memory); got != 2 {
 			t.Errorf("memory held = %d units, want 2 for the note not dropped", got)
 		}
-		if _, _, isQueued := q.take(t.Context(), heads[0].Stored); isQueued {
-			t.Error("the dropped note is still queued")
+		if _, err, isQueued := q.take(t.Context(), heads[0].Stored); err != nil || isQueued {
+			t.Errorf("take of the dropped note = (%v, queued %v), want (nil, false)", err, isQueued)
 		}
 	})
 }
