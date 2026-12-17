@@ -185,6 +185,9 @@ func TestSetRecord_KeepsAPreviousFileListedWithoutItsContent(t *testing.T) {
 	if len(m.listRemovals()) != 0 {
 		t.Errorf("removed = %v, want nothing", m.listRemovals())
 	}
+	if got := m.getPath(t); got != "Final.md" {
+		t.Errorf("path = %q, want Final.md", got)
+	}
 }
 
 func TestSetRecord_MovesNoAliasThatIsMissing(t *testing.T) {
@@ -380,5 +383,17 @@ func TestSetRecord_SettlesACaseAliasByTheAnswerOfTheMove(t *testing.T) {
 				t.Errorf("record at %q, removed %v, want %q and %d removed", path, m.listRemovals(), tt.want, tt.removed)
 			}
 		})
+	}
+}
+
+func TestSetRecord_KeepsTheNewPathWhenThePreviousFileIsMissing(t *testing.T) {
+	m := newMoveFixture(t, "Draft.md", "Final.md")
+	delete(m.w.Files.Stats, "Draft.md")
+
+	if err := m.setRecord(t); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.getPath(t); got != "Final.md" || len(m.listRemovals()) != 0 {
+		t.Errorf("path = %q, removed = %v, want Final.md and nothing removed", got, m.listRemovals())
 	}
 }
