@@ -8,7 +8,6 @@ import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
-  vaultName: string
   files: readonly VaultFile[]
   query: string
   downloading: string
@@ -35,7 +34,7 @@ function onOpen(path: string): void {
       v-for="item in found"
       :key="item.path"
       :title="item.title"
-      :meta="getItemMeta(item, vaultName, MARKS, item.path === downloading)"
+      :meta="getItemMeta(item, MARKS, item.path === downloading)"
       :kind="item.kind"
       :is-absent="item.isAbsent"
       :absent-label="WORDS.absent"

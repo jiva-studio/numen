@@ -48,10 +48,10 @@ describe('the files of a vault', () => {
   })
 
   it('carry their folder, their kind and whether they are on the phone', () => {
-    expect(getItemMeta(ITEMS[0]!, 'Garden', MARKS, false)).toBe('Plans')
-    expect(getItemMeta(ITEMS[2]!, 'Garden', MARKS, false)).toBe('Plans · PDF · not downloaded')
-    expect(getItemMeta(ITEMS[2]!, 'Garden', MARKS, true)).toBe('Plans · PDF · downloading')
-    expect(getItemMeta(ITEMS[3]!, 'Garden', MARKS, false)).toBe('Garden')
+    expect(getItemMeta(ITEMS[0]!, MARKS, false)).toBe('Plans')
+    expect(getItemMeta(ITEMS[2]!, MARKS, false)).toBe('Plans · PDF · not downloaded')
+    expect(getItemMeta(ITEMS[2]!, MARKS, true)).toBe('Plans · PDF · downloading')
+    expect(getItemMeta(ITEMS[3]!, MARKS, false)).toBe('')
   })
 
   it('are recent in the order opened, without those the vault no longer has', () => {

@@ -42,7 +42,7 @@ function onDrop(path: string): void {
 
 /* -------------------------------- Helpers --------------------------------- */
 function getMeta(file: VaultFile): string {
-  return getItemMeta(file, props.vaultName, MARKS, file.path === props.downloading)
+  return getItemMeta(file, MARKS, file.path === props.downloading)
 }
 </script>
 

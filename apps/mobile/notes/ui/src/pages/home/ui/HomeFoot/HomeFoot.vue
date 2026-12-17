@@ -63,7 +63,6 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
   <div class="home-foot">
     <SearchResults
       v-if="isPlexSearch"
-      :vault-name="vault.name"
       :files="files"
       :query="query"
       :downloading="downloading"

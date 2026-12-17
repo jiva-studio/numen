@@ -21,16 +21,15 @@ export function findItems(items: readonly VaultFile[], query: string): readonly 
 }
 
 /**
- * The quiet line under a file: its folder, its kind when it is no note, and whether it is on the phone or is
+ * The quiet line under a file: its folder (nothing at the top of the vault), its kind when it is no note, and whether it is on the phone or is
  * being downloaded.
  */
 export function getItemMeta(
   item: VaultFile,
-  vaultName: string,
   words: MarkWords,
   isDownloading: boolean,
 ): string {
-  const parts = [item.folder || vaultName]
+  const parts = item.folder ? [item.folder] : []
   const name = item.path.slice(item.path.lastIndexOf('/') + 1)
   const dot = name.lastIndexOf('.')
   if (!item.isNote && dot > 0) parts.push(name.slice(dot + 1).toUpperCase())
