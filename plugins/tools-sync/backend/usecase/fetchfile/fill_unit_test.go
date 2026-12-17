@@ -109,7 +109,7 @@ func (h *fetchHarness) useBlobs(blobs *brokenBlobs) {
 	h.deps.Blobs = blobs
 }
 
-func (h *fetchHarness) keptRecord(path string, plain []byte) transfer.FileRecord {
+func (h *fetchHarness) recordWithHead(path string, plain []byte) transfer.FileRecord {
 	sum := sha256.Sum256(plain)
 	return transfer.FileRecord{
 		FileID: h.fileID, Path: path, BaseHash: note.Hash(plain), BlobID: h.blobID, BlobHash: sum[:], BlobSize: uint64(len(plain)),
@@ -120,7 +120,7 @@ func (h *fetchHarness) keptRecord(path string, plain []byte) transfer.FileRecord
 func TestFill_UsesTheHeadOfTheRecord(t *testing.T) {
 	plain := []byte("lecture slides")
 	h := newFetchHarness(t, "Slides.pdf", plain)
-	h.state.records = []transfer.FileRecord{h.keptRecord("Slides.pdf", plain)}
+	h.state.records = []transfer.FileRecord{h.recordWithHead("Slides.pdf", plain)}
 
 	if _, err := h.fill(t, "Slides.pdf"); err != nil {
 		t.Fatal(err)
@@ -130,7 +130,7 @@ func TestFill_UsesTheHeadOfTheRecord(t *testing.T) {
 	}
 }
 
-func TestFill_AsksTheServerForTheHeadARecordDoesNotHold(t *testing.T) {
+func TestFill_AsksTheServerForTheHeadMissingFromTheRecord(t *testing.T) {
 	plain := []byte("lecture slides")
 	tests := []struct {
 		name   string
@@ -145,7 +145,7 @@ func TestFill_AsksTheServerForTheHeadARecordDoesNotHold(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			h := newFetchHarness(t, "Slides.pdf", plain)
-			record := h.keptRecord("Slides.pdf", plain)
+			record := h.recordWithHead("Slides.pdf", plain)
 			tt.change(&record)
 			h.state.records = []transfer.FileRecord{record}
 
@@ -286,7 +286,7 @@ func TestFill_ReadsAFileOfTheBigLimitWithoutTheStager(t *testing.T) {
 	}
 }
 
-func TestFill_ForgetsTheStagedFileTheHostRefusedByItsHash(t *testing.T) {
+func TestFill_ForgetsTheStagedFileOnAHashMismatch(t *testing.T) {
 	plain := []byte("large-stub")
 	h := newFetchHarness(t, "Film.mp4", plain)
 	h.revisions.pages[0].Changes[0] = h.makeStoredRevision(t, 1, h.fileID, h.blobID, "Film.mp4", plain, uint64(note.BigFileLimit)+1, 0, h.vaultKey)
@@ -306,7 +306,7 @@ func TestFill_FillsTheListedFileOfThePath(t *testing.T) {
 	h := newFetchHarness(t, "Slides.pdf", plain)
 	h.absent.listed = append([]host.AbsentFile{{Path: "Notes.pdf", Size: 99, Hash: note.Hash([]byte("notes"))}}, h.absent.listed...)
 	other := transfer.FileRecord{FileID: bytes.Repeat([]byte{0x66}, 16), Path: "Notes.pdf"}
-	h.state.records = []transfer.FileRecord{other, h.keptRecord("Slides.pdf", plain)}
+	h.state.records = []transfer.FileRecord{other, h.recordWithHead("Slides.pdf", plain)}
 
 	count, err := h.fill(t, "Slides.pdf")
 
