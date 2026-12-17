@@ -213,7 +213,7 @@ func TestApply_DoesNotMoveAFileWhoseContentChanged(t *testing.T) {
 	}
 }
 
-func TestApply_AdoptsAMoveWhenBothNamesHoldTheNote(t *testing.T) {
+func TestApply_AdoptsAMoveWhenBothNamesHaveTheNote(t *testing.T) {
 	w := pulltest.NewWorld(t)
 	rev, meta := w.MakeRevision(t, 2, pulltest.MakeFileID(1), 2, "New.md", []byte("plan"))
 	record := pulltest.MakeRecord(rev, meta, "Old.md", 1)
@@ -270,7 +270,7 @@ func TestApply_RefusesAPathThatIsNotANote(t *testing.T) {
 
 	err := w.NewContent().Apply(t.Context(), rev, meta, transfer.FileRecord{}, false)
 
-	if refusal, isRefused := transfer.GetWriteError(t.Context(), err); !isRefused || refusal.GetPath() != "Plan.md" {
+	if writeErr, isWriteErr := transfer.GetWriteError(t.Context(), err); !isWriteErr || writeErr.GetPath() != "Plan.md" {
 		t.Errorf("Apply err = %v, want the refusal to write Plan.md", err)
 	}
 }
@@ -300,7 +300,7 @@ func TestApply_EvictsTheContentOfAFileItLists(t *testing.T) {
 	}
 }
 
-func TestApply_ListsWithoutEvictingAFileNotHeld(t *testing.T) {
+func TestApply_ListsWithoutEvictingAFileNotStored(t *testing.T) {
 	tests := []struct {
 		name     string
 		isListed bool
