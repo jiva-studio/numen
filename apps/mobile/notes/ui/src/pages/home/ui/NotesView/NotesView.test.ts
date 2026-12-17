@@ -24,13 +24,14 @@ const FILES: readonly VaultFile[] = [
   },
 ]
 
-const EMPTY = { recent: [], fresh: '', query: '', downloading: '', newTitle: '' }
+const EMPTY = { recent: [], fresh: '', query: '', textPaths: [], downloading: '', newTitle: '' }
 
 const mountView = (
   props: Partial<{
     recent: string[]
     fresh: string
     query: string
+    textPaths: string[]
     downloading: string
     newTitle: string
   }> = {},
@@ -55,6 +56,11 @@ describe('the notes of a vault', () => {
   it('keeps the files a query finds and hides the recent ones', () => {
     const view = mountView({ recent: ['Peas.md'], query: 'bea' })
     expect(getTitles(view)).toEqual(['Beans'])
+  })
+
+  it('lists the files whose text holds the query after those whose title does', () => {
+    const view = mountView({ query: 'pea', textPaths: ['catalog.pdf', 'Peas.md'] })
+    expect(getTitles(view)).toEqual(['Peas', 'catalog.pdf'])
   })
 
   it('says so when a query finds nothing and no note is offered', () => {

@@ -25,7 +25,7 @@ function createVault(names: string[]) {
     },
   })
   return {
-    api: createFileApi(createMobileClients(transport).files),
+    api: createFileApi(createMobileClients(transport)),
     fail: (why: ConnectError | null) => {
       failure = why
     },

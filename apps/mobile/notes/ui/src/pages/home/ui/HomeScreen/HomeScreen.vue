@@ -6,7 +6,7 @@
  * note the vault opens with is the first. A note made from a search on the plex is linked to `plexPath`, the note
  * the plex says it shows, or to the note the vault opens with until the plex says one. A vault opened from the sheet
  * of vaults is emitted as `vault-opened`. A message is put to `ask`; without one no agent answers, and the message
- * stays in its chat.
+ * stays in its chat. A search finds the files by their title, then by their text.
  */
 import { computed, ref, watch } from 'vue'
 import { ScreenSwitch } from '@numen/mobile-ui'
@@ -47,10 +47,10 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const view = ref('plex')
-const search = useSearch()
 const isVaultsOpen = ref(false)
 const isSwitching = ref(false)
 const notice = useNotice(props.device.timer)
+const search = useSearch(props.files, props.device.timer, notice.show)
 const pages = usePage()
 const recent = useRecentNotes(props.vault.id, props.device.storage, props.device.timer)
 const items = useVaultItems({
@@ -144,6 +144,7 @@ function onSend(text: string): void {
         :recent="recent.recent.value"
         :fresh="recent.fresh.value"
         :query="search.query.value"
+        :text-paths="search.textPaths.value"
         :downloading="items.downloading.value"
         :new-title="newNote.title.value"
         :chats="talk.chats.value"
@@ -186,11 +187,11 @@ function onSend(text: string): void {
     :inert="isSwitching || undefined"
     :vault="vault"
     :files="items.files.value"
+    :text-paths="search.textPaths.value"
     :downloading="items.downloading.value"
     :answer="answer"
     :page="footPage"
-    :timer="device.timer"
-    :keyboard="device.keyboard"
+    :device="device"
     :new-note="newNote.shown.value"
     @open-item="onFindItem"
     @create-note="newNote.start"

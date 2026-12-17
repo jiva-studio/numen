@@ -30,7 +30,7 @@ function answerFileService(status: number, answer: object) {
     })
   })
   const clients = createMobileClients(createBearerTransport('http://127.0.0.1:1', 't0ken'))
-  return { api: createFileApi(clients.files), calls }
+  return { api: createFileApi(clients), calls }
 }
 
 afterEach(() => {

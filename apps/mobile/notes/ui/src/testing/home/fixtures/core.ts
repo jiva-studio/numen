@@ -1,8 +1,8 @@
 /**
  * A core held in memory for the phone screen: the two made-up vaults of the phone with their files, notes and
- * relations, the vault it shows, and one vault in Numen Sync. It makes a note at the top of the vault, joined to the
- * note it is made from, and refuses a name a file already has. The vaults of Numen Sync are the Sync plugin's, so
- * that one call is stood in for at the edge, in the window's own types.
+ * relations, the vault it shows, and one vault in Numen Sync. It finds a note by the words of its prose, makes a note
+ * at the top of the vault, joined to the note it is made from, and refuses a name a file already has. The vaults of
+ * Numen Sync are the Sync plugin's, so that one call is stood in for at the edge, in the window's own types.
  */
 import { NOTE_ERROR_CODE, NOTE_RELATION, NOTE_ROLE, type NoteRoleCode } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
@@ -70,6 +70,16 @@ function getGraph(entries: readonly Entry[], focus: string) {
   }
 }
 
+function findText(entries: readonly Entry[], query: string) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  return entries
+    .filter(
+      (entry) =>
+        words.length > 0 && words.every((word) => entry.body?.toLowerCase().includes(word)),
+    )
+    .map((entry) => ({ path: entry.path, text: entry.body ?? '' }))
+}
+
 /** The side of a new note that names the note it is made from, by the role it has to that note. */
 const SIDES: Partial<Record<NoteRoleCode, 'parents' | 'children' | 'jumps'>> = {
   [NOTE_ROLE.PARENT]: 'children',
@@ -129,6 +139,9 @@ export function createStoryCore() {
         setEntry(request.path, { isAbsent: false })
         return {}
       },
+    },
+    search: {
+      searchText: (request) => ({ results: findText(getVault().entries, request.query) }),
     },
     vault: {
       getVaultState: () => ({ id: getVault().id, name: getVault().name }),

@@ -159,6 +159,24 @@ export const AnAnswer: Story = {
   },
 }
 
+/** A search of the notes: Compost by its title, then Garden, whose text names the compost. */
+export const ASearch: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await openView(canvasElement, 'Notes')
+    await userEvent.click(getButton(canvasElement, 'Search Garden'))
+    await userEvent.type(canvas.getByRole('searchbox'), 'compost')
+    const list = await canvas.findByTestId('note-list')
+    await waitFor(() =>
+      expect(
+        within(list)
+          .getAllByTestId('file-row')
+          .map((row) => row.dataset['path']),
+      ).toStrictEqual(['Beds/Compost.md', 'Garden.md']),
+    )
+  },
+}
+
 /** The avatar opens the vaults; choosing Work draws Work. */
 export const TheVaults: Story = {
   play: async ({ canvasElement }) => {

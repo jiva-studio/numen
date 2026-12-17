@@ -103,7 +103,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   runInBackground(startPhonePlugins(phone, shipped), reportFailure)
   return {
     notes,
-    files: createFileApi(clients.files),
+    files: createFileApi(clients),
     watchVault: (signal) => watchVaultChanges(clients.vault, signal),
     phone,
     focus,

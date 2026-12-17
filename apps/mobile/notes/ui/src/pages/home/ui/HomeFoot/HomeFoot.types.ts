@@ -24,10 +24,10 @@ interface FootNewNote {
 export interface HomeFootProps {
   readonly vault: Vault
   readonly files: readonly VaultFile[]
+  readonly textPaths: readonly string[]
   readonly downloading: string
   readonly answer: FootAnswer | null
   readonly page: FootPage
-  readonly timer: Timer
-  readonly keyboard: Keyboard
+  readonly device: { readonly timer: Timer; readonly keyboard: Keyboard }
   readonly newNote: FootNewNote
 }

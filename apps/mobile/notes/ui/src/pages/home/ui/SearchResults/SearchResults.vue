@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The files whose title holds the query, in a card above the bar, for a view that lists none itself, and with a
- * `newTitle` a row that makes a note called so, emitted as `create`.
+ * The files whose title holds the query, then those at `textPaths`, whose text holds it, in a card above the bar, for a
+ * view that lists none itself, and with a `newTitle` a row that makes a note called so, emitted as `create`.
  */
 import { computed } from 'vue'
 import { ListRow } from '@numen/mobile-ui'
@@ -14,6 +14,7 @@ import { WORDS } from '../../words'
 const props = defineProps<{
   files: readonly VaultFile[]
   query: string
+  textPaths: readonly string[]
   downloading: string
   newTitle: string
 }>()
@@ -25,7 +26,9 @@ const emit = defineEmits<{ open: [path: string]; create: [] }>()
 const MARKS = { absent: WORDS.absentMeta, downloading: WORDS.downloading }
 const RESULT_COUNT = 6
 
-const found = computed(() => findItems(props.files, props.query).slice(0, RESULT_COUNT))
+const found = computed(() =>
+  findItems(props.files, props.query, props.textPaths).slice(0, RESULT_COUNT),
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onOpen(path: string): void {

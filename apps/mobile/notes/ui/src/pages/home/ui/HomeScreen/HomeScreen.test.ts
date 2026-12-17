@@ -10,6 +10,14 @@ import { CHATS, ask, createStoryPhone } from '@/testing/home'
 import HomeScreen from './HomeScreen.vue'
 
 const NO_TIMER: Timer = { start: () => 0, stop: () => undefined }
+/** A timer whose wait has always passed, so a search is asked as soon as it is typed. */
+const AT_ONCE: Timer = {
+  start: (run) => {
+    run()
+    return 0
+  },
+  stop: () => undefined,
+}
 const NO_KEYBOARD = { getInset: () => 0, watch: () => () => undefined }
 
 async function mountHome(props: Record<string, unknown> = {}, phone = createStoryPhone()) {
@@ -130,6 +138,28 @@ describe('the home screen', () => {
     await search(home, 'tomatoes')
 
     expect(home.find('[data-testid="create-note"]').exists()).toBe(false)
+  })
+
+  it('finds the notes whose text holds the query after those whose title does, in Notes and on the plex', async () => {
+    const device = { timer: AT_ONCE, keyboard: NO_KEYBOARD, storage: createMemoryStorage() }
+    const home = await mountHome({ device })
+    const listPaths = (selector: string) =>
+      home.findAll(selector).map((row) => row.attributes('data-path') ?? row.text())
+
+    await search(home, 'compost')
+    expect(listPaths('.home-foot .list-row__title')).toStrictEqual(['Compost', 'Garden'])
+
+    await tap(home, 'button[aria-label="Notes"]')
+    expect(listPaths('[data-testid="note-list"] [data-testid="file-row"]')).toStrictEqual([
+      'Beds/Compost.md',
+      'Garden.md',
+    ])
+
+    await home.get('.search-field__input').setValue('san marzano')
+    await flushPromises()
+    expect(listPaths('[data-testid="note-list"] [data-testid="file-row"]')).toStrictEqual([
+      'Beds/Tomatoes.md',
+    ])
   })
 
   it('makes a note from a search on the plex as the child of the note the plex shows, in two steps', async () => {

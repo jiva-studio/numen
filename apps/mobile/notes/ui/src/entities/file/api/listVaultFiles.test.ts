@@ -25,7 +25,7 @@ function createVault(folders: Readonly<Record<string, readonly Entry[]>>) {
       },
     },
   })
-  return { api: createFileApi(createMobileClients(transport).files), asked }
+  return { api: createFileApi(createMobileClients(transport)), asked }
 }
 
 describe('createFileApi.listVaultFiles', () => {
