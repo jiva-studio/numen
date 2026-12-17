@@ -12,7 +12,7 @@ The module requires `connectrpc.com/connect` and `google.golang.org/protobuf` an
 
 ## The wire grows with its consumer
 
-The services are speech (`TranscribeFile`), embeddings (`EmbedTexts`) and usage (`ReadUsage`). A service, a field or a Go function comes with the first code that calls it: the Go client with the Compute plugin, chat with the phone agent, the stream with streaming transcription.
+The services are speech (`TranscribeFile`), embeddings (`EmbedTexts`), usage (`ReadUsage`) and chat (`Chat`, `ListModels`). A service, a field or a Go function comes with the first code that calls it: the Go client with the Compute plugin, the stream with streaming transcription.
 
 ## One version, no compatibility layer
 
@@ -20,8 +20,8 @@ The services are speech (`TranscribeFile`), embeddings (`EmbedTexts`) and usage 
 
 ## Session and limits
 
-The bearer of every call is a session of Numen Sync that the Compute plugin signs in for under `SignInPluginID`. A call without a live session is `UNAUTHENTICATED`. A call over a limit of the account is `RESOURCE_EXHAUSTED` with a `LimitReached` detail that names the metric and when the limit allows the call again, and spends nothing. `request_id` names one call, so a retry is counted once.
+The bearer of every call is a session of Numen Sync that the Compute plugin signs in for under `SignInPluginID`. A call without a live session is `UNAUTHENTICATED`. A call over a limit of the account is `RESOURCE_EXHAUSTED` with a `LimitReached` detail that names the metric and when the limit allows the call again, and spends nothing. `request_id` names one call, so a retry is counted once; a retried `Chat` is `ALREADY_EXISTS`, since no answer is kept to send again.
 
 ## The stand-in
 
-`computetest.NewServer` is a Compute server for tests without the network: it checks the version and the bearer, counts use against limits that `SetLimit` changes and a retried `request_id` once, answers `TranscribeFile` with the segments of `SetTranscript` and `EmbedTexts` with unit vectors made from the SHA-256 of each text. It grows with the wire.
+`computetest.NewServer` is a Compute server for tests without the network: it checks the version and the bearer, counts use against limits that `SetLimit` changes and a retried `request_id` once, answers `TranscribeFile` with the segments of `SetTranscript`, `EmbedTexts` with unit vectors made from the SHA-256 of each text, and `Chat` with the pieces of `SetChatReply`, counting words as tokens. It grows with the wire.

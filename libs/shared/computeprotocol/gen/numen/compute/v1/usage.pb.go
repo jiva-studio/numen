@@ -32,6 +32,8 @@ const (
 	Metric_METRIC_EMBED_TOKENS Metric = 2
 	// METRIC_SEARCH_QUERIES is the number of embedded search queries.
 	Metric_METRIC_SEARCH_QUERIES Metric = 3
+	// METRIC_CHAT_TOKENS is the tokens of chat turns: the conversation sent and the answer.
+	Metric_METRIC_CHAT_TOKENS Metric = 4
 )
 
 // Enum value maps for Metric.
@@ -41,12 +43,14 @@ var (
 		1: "METRIC_SPEECH_SECONDS",
 		2: "METRIC_EMBED_TOKENS",
 		3: "METRIC_SEARCH_QUERIES",
+		4: "METRIC_CHAT_TOKENS",
 	}
 	Metric_value = map[string]int32{
 		"METRIC_UNSPECIFIED":    0,
 		"METRIC_SPEECH_SECONDS": 1,
 		"METRIC_EMBED_TOKENS":   2,
 		"METRIC_SEARCH_QUERIES": 3,
+		"METRIC_CHAT_TOKENS":    4,
 	}
 )
 
@@ -344,12 +348,13 @@ const file_numen_compute_v1_usage_proto_rawDesc = "" +
 	"\x06metric\x18\x01 \x01(\x0e2\x18.numen.compute.v1.MetricR\x06metric\x12\x14\n" +
 	"\x05until\x18\x02 \x01(\x03R\x05until\"7\n" +
 	"\x0eUpdateRequired\x12%\n" +
-	"\x0eserver_version\x18\x01 \x01(\rR\rserverVersion*o\n" +
+	"\x0eserver_version\x18\x01 \x01(\rR\rserverVersion*\x87\x01\n" +
 	"\x06Metric\x12\x16\n" +
 	"\x12METRIC_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15METRIC_SPEECH_SECONDS\x10\x01\x12\x17\n" +
 	"\x13METRIC_EMBED_TOKENS\x10\x02\x12\x19\n" +
-	"\x15METRIC_SEARCH_QUERIES\x10\x032d\n" +
+	"\x15METRIC_SEARCH_QUERIES\x10\x03\x12\x16\n" +
+	"\x12METRIC_CHAT_TOKENS\x10\x042d\n" +
 	"\fUsageService\x12T\n" +
 	"\tReadUsage\x12\".numen.compute.v1.ReadUsageRequest\x1a#.numen.compute.v1.ReadUsageResponseBYZWgithub.com/jiva-studio/numen/libs/shared/computeprotocol/gen/numen/compute/v1;computev1b\x06proto3"
 

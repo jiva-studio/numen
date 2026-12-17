@@ -1,6 +1,6 @@
 // Package computetest is a stand-in Compute server for tests without the network. It checks the protocol
 // version and the bearer as the server does, counts use against limits, and answers with the transcript it is
-// given and with vectors made from the texts.
+// given, with vectors made from the texts and with the chat reply it is given.
 package computetest
 
 import (
@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	// Model is the model the stand-in names for its vectors.
+	// Model is the model the stand-in names for its vectors and the one chat model it offers.
 	Model = "computetest"
 	// Dimensions is the width of a vector of the stand-in.
 	Dimensions = 8
@@ -44,6 +44,8 @@ type Server struct {
 	used     map[computev1.Metric]uint64
 	limits   map[computev1.Metric]uint64
 	answers  map[string]proto.Message
+	reply    []*computev1.ChatResponse
+	chats    map[string]bool
 }
 
 // NewServer starts a stand-in that accepts the session token as a bearer, and stops it when the test ends.
@@ -54,12 +56,14 @@ func NewServer(tb testing.TB, token string) *Server {
 		used:    map[computev1.Metric]uint64{},
 		limits:  map[computev1.Metric]uint64{},
 		answers: map[string]proto.Message{},
+		chats:   map[string]bool{},
 	}
 	options := connect.WithInterceptors(computeprotocol.NewVersionHandlerInterceptor(computeprotocol.Version))
 	mux := http.NewServeMux()
 	mux.Handle(computev1connect.NewSpeechServiceHandler(speechService{server: s}, options))
 	mux.Handle(computev1connect.NewEmbeddingServiceHandler(embeddingService{server: s}, options))
 	mux.Handle(computev1connect.NewUsageServiceHandler(usageService{server: s}, options))
+	mux.Handle(computev1connect.NewChatServiceHandler(chatService{server: s}, options))
 	httpServer := httptest.NewServer(mux)
 	tb.Cleanup(httpServer.Close)
 	s.URL = httpServer.URL
@@ -213,7 +217,7 @@ func (h usageService) ReadUsage(_ context.Context, req *connect.Request[computev
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	metrics := []computev1.Metric{computev1.Metric_METRIC_SPEECH_SECONDS, computev1.Metric_METRIC_EMBED_TOKENS, computev1.Metric_METRIC_SEARCH_QUERIES}
+	metrics := []computev1.Metric{computev1.Metric_METRIC_SPEECH_SECONDS, computev1.Metric_METRIC_EMBED_TOKENS, computev1.Metric_METRIC_SEARCH_QUERIES, computev1.Metric_METRIC_CHAT_TOKENS}
 	usage := make([]*computev1.Usage, len(metrics))
 	for i, metric := range metrics {
 		usage[i] = &computev1.Usage{Metric: metric, Used: s.used[metric], Limit: s.getLimit(metric)}

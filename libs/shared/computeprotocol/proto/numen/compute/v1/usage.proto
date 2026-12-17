@@ -20,6 +20,8 @@ enum Metric {
   METRIC_EMBED_TOKENS = 2;
   // METRIC_SEARCH_QUERIES is the number of embedded search queries.
   METRIC_SEARCH_QUERIES = 3;
+  // METRIC_CHAT_TOKENS is the tokens of chat turns: the conversation sent and the answer.
+  METRIC_CHAT_TOKENS = 4;
 }
 
 message ReadUsageRequest {}

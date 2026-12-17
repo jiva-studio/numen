@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+package numen.compute.v1;
+
+option go_package = "github.com/jiva-studio/numen/libs/shared/computeprotocol/gen/numen/compute/v1;computev1";
+
+// ChatService answers a conversation with a language model. The conversation leaves the server with the answer.
+service ChatService {
+  // Chat answers one turn as a stream: pieces of the answer and tool calls as the model writes them, then one
+  // finish. The tokens of the turn count against the chat limit. A request_id the server has seen before is
+  // ALREADY_EXISTS: the server keeps no answer to send again.
+  rpc Chat(ChatRequest) returns (stream ChatResponse);
+  // ListModels returns the models Chat accepts.
+  rpc ListModels(ListModelsRequest) returns (ListModelsResponse);
+}
+
+message ChatRequest {
+  // request_id names one call.
+  string request_id = 1;
+  // model is the id of a model of ListModels; empty is the default model.
+  string model = 2;
+  repeated ChatMessage messages = 3;
+  repeated ToolDefinition tools = 4;
+  optional double temperature = 5;
+  // max_tokens bounds the answer; zero is the bound of the server, and a larger value is cut to it.
+  uint32 max_tokens = 6;
+}
+
+// ChatMessage is one message of a conversation. role is system, user, assistant or tool. An assistant message
+// carries the calls it asked for, and a tool message carries the id of the call it answers.
+message ChatMessage {
+  string role = 1;
+  string text = 2;
+  repeated ToolCall tool_calls = 3;
+  string tool_call_id = 4;
+}
+
+message ToolCall {
+  string id = 1;
+  string name = 2;
+  // arguments_json is the arguments as one JSON object.
+  string arguments_json = 3;
+}
+
+message ToolDefinition {
+  string name = 1;
+  string description = 2;
+  // parameters_json is the JSON schema of the arguments.
+  string parameters_json = 3;
+}
+
+// ChatResponse is one message of the stream of Chat: a piece of the answer, never empty, a complete tool
+// call, or the finish, which is the last message.
+message ChatResponse {
+  oneof event {
+    string text_delta = 1;
+    ToolCall tool_call = 2;
+    ChatFinish finish = 3;
+  }
+}
+
+// FinishReason is why a turn ended.
+enum FinishReason {
+  FINISH_REASON_UNSPECIFIED = 0;
+  // FINISH_REASON_STOP is an answer the model finished.
+  FINISH_REASON_STOP = 1;
+  // FINISH_REASON_TOOL_CALLS is a turn that asks for tool calls.
+  FINISH_REASON_TOOL_CALLS = 2;
+  // FINISH_REASON_LENGTH is an answer cut off at max_tokens.
+  FINISH_REASON_LENGTH = 3;
+}
+
+message ChatFinish {
+  FinishReason reason = 1;
+  // used_tokens is the tokens of the conversation and of the answer, counted against the chat limit.
+  uint64 used_tokens = 2;
+}
+
+message ListModelsRequest {}
+
+message ListModelsResponse {
+  // models are in the order to offer them.
+  repeated ChatModel models = 1;
+  // default_model is the id of the model of a ChatRequest without one.
+  string default_model = 2;
+}
+
+message ChatModel {
+  // id is what ChatRequest.model names.
+  string id = 1;
+  // name is the name to show.
+  string name = 2;
+}
