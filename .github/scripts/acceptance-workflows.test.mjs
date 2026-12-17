@@ -196,6 +196,7 @@ test('stand pins the server images once for every stack of the run', () => {
   for (const job of ['go', 'acceptance']) {
     assert.equal(jobs[job].env.NUMEN_SYNC_IMAGE, '${{ needs.plan.outputs.server-image }}')
     assert.equal(jobs[job].env.NUMEN_SYNC_DEVTOOLS_IMAGE, '${{ needs.plan.outputs.devtools-image }}')
+    assert.equal(jobs[job].env.NUMEN_MIGRATE_IMAGE, '${{ needs.plan.outputs.migrate-image }}')
     assert.doesNotMatch(JSON.stringify(jobs[job].steps), /stack\.sh resolve/u)
   }
 })

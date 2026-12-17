@@ -68,7 +68,7 @@ Prerequisites:
 - `ANDROID_HOME` and `ANDROID_SDK_ROOT` set to `~/Library/Android/sdk`, with its `platform-tools` and `emulator` on `PATH`;
 - `ANDROID_NDK_HOME=~/Library/Android/sdk/ndk/27.2.12479018` and JDK 21 as `JAVA_HOME`;
 - `gomobile` in `~/go/bin`, on `PATH`;
-- colima running, with the images `ghcr.io/jiva-studio/numen-sync:main` and `ghcr.io/jiva-studio/numen-sync-devtools:main` present locally;
+- colima running, with the images `ghcr.io/jiva-studio/numen-sync:main`, `ghcr.io/jiva-studio/numen-sync-devtools:main` and `ghcr.io/jiva-studio/numen-migrate:main` present locally;
 - `npm ci --ignore-scripts` run at the root of the repository.
 
 The command, from the root of the repository:
@@ -76,6 +76,7 @@ The command, from the root of the repository:
 ```sh
 NUMEN_SYNC_IMAGE=ghcr.io/jiva-studio/numen-sync:main \
 NUMEN_SYNC_DEVTOOLS_IMAGE=ghcr.io/jiva-studio/numen-sync-devtools:main \
+NUMEN_MIGRATE_IMAGE=ghcr.io/jiva-studio/numen-migrate:main \
 nix shell nixpkgs#nodejs_22 nixpkgs#go nixpkgs#jq --command caffeinate -i apps/mobile/notes/ui/scripts/device-check.sh
 ```
 

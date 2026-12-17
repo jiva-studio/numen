@@ -12,8 +12,8 @@
 # file that was not downloaded is moved on the phone and a file deleted on the phone leaves the vault (the phone has
 # no move and no delete).
 #
-# Needs: adb, emulator, docker, node, go, jq and curl on PATH; the AVD numen-arm64; the images NUMEN_SYNC_IMAGE and
-# NUMEN_SYNC_DEVTOOLS_IMAGE present on the host; ANDROID_NDK_HOME and JAVA_HOME unless SKIP_BUILD=1.
+# Needs: adb, emulator, docker, node, go, jq and curl on PATH; the AVD numen-arm64; the images NUMEN_SYNC_IMAGE,
+# NUMEN_SYNC_DEVTOOLS_IMAGE and NUMEN_MIGRATE_IMAGE present on the host; ANDROID_NDK_HOME and JAVA_HOME unless SKIP_BUILD=1.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../.." && pwd)"
@@ -140,8 +140,8 @@ start_emulator() {
 
 start_server() {
   local image
-  for image in "${NUMEN_SYNC_IMAGE:-}" "${NUMEN_SYNC_DEVTOOLS_IMAGE:-}"; do
-    [[ -n ${image} ]] || fail "NUMEN_SYNC_IMAGE and NUMEN_SYNC_DEVTOOLS_IMAGE must name the server images on this host"
+  for image in "${NUMEN_SYNC_IMAGE:-}" "${NUMEN_SYNC_DEVTOOLS_IMAGE:-}" "${NUMEN_MIGRATE_IMAGE:-}"; do
+    [[ -n ${image} ]] || fail "NUMEN_SYNC_IMAGE, NUMEN_SYNC_DEVTOOLS_IMAGE and NUMEN_MIGRATE_IMAGE must name the server images on this host"
     docker image inspect "${image}" >/dev/null 2>&1 || fail "the image ${image} is not on this host"
   done
   SERVER_STARTED=1
