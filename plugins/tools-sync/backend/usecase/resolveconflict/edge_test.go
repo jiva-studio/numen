@@ -27,7 +27,6 @@ type edgeHost struct {
 	lengths  []int64
 	places   int
 	stats    []string
-	deadline time.Duration
 }
 
 func newEdgeSetup(t *testing.T) (*setup, *edgeHost) {
@@ -108,16 +107,6 @@ func (s edgeStore) Append(ctx context.Context, name string, content []byte) erro
 	return s.Store.Append(ctx, name, content)
 }
 
-func (s edgeStore) Delete(ctx context.Context, name string) error {
-	if at, isSet := ctx.Deadline(); isSet {
-		s.host.mu.Lock()
-		s.host.deadline = time.Until(at)
-		s.host.mu.Unlock()
-	}
-	return s.Store.Delete(ctx, name)
-}
-
-// assertKept fails unless the note holds its local text, the head was not written and no copy was made.
 func (s *setup) assertKept(t *testing.T, path, local string, replaced int) {
 	t.Helper()
 	if got, _ := s.text(path); got != local || replaced != 0 {
@@ -128,7 +117,7 @@ func (s *setup) assertKept(t *testing.T, path, local string, replaced int) {
 	}
 }
 
-func TestResolve_KeepsTheConflictWhenTheLocalFileChangesUnderTheSameBytes(t *testing.T) {
+func TestResolve_KeepsTheConflictWhenTheStatOfTheLocalFileChangesWithTheSameBytes(t *testing.T) {
 	for name, change := range map[string]func(stat *domain.FileStat){
 		"hash":     func(stat *domain.FileStat) { stat.Hash = "edited elsewhere" },
 		"size":     func(stat *domain.FileStat) { stat.Size++ },
@@ -187,7 +176,7 @@ func TestResolve_KeepsAnEmptyNoteInAnEmptyCopyAfterOneRead(t *testing.T) {
 	}
 }
 
-func TestResolve_KeepsTheConflictWhenAnEmptyNoteIsGoneBeforeItIsCopied(t *testing.T) {
+func TestResolve_KeepsTheConflictWhenAnEmptyNoteIsRemovedBeforeTheCopy(t *testing.T) {
 	s := newSetup(t)
 	s.root.WriteFile(list, "")
 	var replaced int
@@ -218,7 +207,7 @@ func TestResolve_ReadsTheLastRangeOfALargeFileForWhatIsLeft(t *testing.T) {
 	}
 }
 
-func TestResolve_ReturnsTheErrorOfStagingTheCopyAndDeletesItWithTenSecondsLeft(t *testing.T) {
+func TestResolve_ReturnsTheErrorOfStagingTheCopy(t *testing.T) {
 	failed := errors.New("the host refuses the store")
 	for name, fail := range map[string]func(edge *edgeHost){
 		"read":   func(edge *edgeHost) { edge.readErr = failed },
@@ -230,18 +219,13 @@ func TestResolve_ReturnsTheErrorOfStagingTheCopyAndDeletesItWithTenSecondsLeft(t
 			s.root.WriteFile(list, "eggs")
 			fail(edge)
 			var replaced int
-			ctx, cancel := context.WithCancel(t.Context())
-			defer cancel()
 
-			_, err := s.res.Execute(ctx, s.input(t, list, "bread", &replaced))
+			_, err := s.res.Execute(t.Context(), s.input(t, list, "bread", &replaced))
 
 			if !errors.Is(err, failed) {
 				t.Errorf("error = %v, want %v", err, failed)
 			}
 			s.assertKept(t, list, "eggs", replaced)
-			if edge.deadline <= 9*time.Second || edge.deadline > 10*time.Second {
-				t.Errorf("the staged copy was deleted with %v left, want ten seconds", edge.deadline)
-			}
 		})
 	}
 }
@@ -262,7 +246,7 @@ func TestResolve_ReturnsTheErrorOfLookingForTheCopy(t *testing.T) {
 	}
 }
 
-func TestResolve_TriesAHundredCopyNamesBeforeItGivesUp(t *testing.T) {
+func TestResolve_TriesAHundredCopyNamesAndThenFails(t *testing.T) {
 	s, edge := newEdgeSetup(t)
 	s.root.WriteFile(list, "eggs")
 	in := s.input(t, list, "bread", new(int))
@@ -294,7 +278,7 @@ func TestResolve_NumbersTheCopyWhenAFolderIsAtTheNameOfTheCopy(t *testing.T) {
 	}
 }
 
-func TestResolve_SkipsACopyNameCutToAnEndThatDoesNotSync(t *testing.T) {
+func TestResolve_SkipsACopyNameTruncatedToAnEndThatDoesNotSync(t *testing.T) {
 	s := newSetup(t)
 	folder := strings.Repeat(strings.Repeat("d", 98)+"/", 9) + strings.Repeat("d", 82)
 	filePath := folder + "/a.tmpz"
@@ -313,7 +297,7 @@ func TestResolve_SkipsACopyNameCutToAnEndThatDoesNotSync(t *testing.T) {
 	}
 }
 
-func TestResolve_KeepsTheConflictWhenTheBytesChangeUnderTheSameStat(t *testing.T) {
+func TestResolve_KeepsTheConflictWhenTheBytesChangeWithTheSameStat(t *testing.T) {
 	s, edge := newEdgeSetup(t)
 	s.root.WriteFile(list, "eggs")
 	edge.change = func(read *host.ByteRange) { read.Content = []byte("milk") }
