@@ -59,7 +59,10 @@ export function useHoldPress(timer: Timer, actions: HoldPressActions): HoldPress
     actions.onHoldStart()
   }
 
-  onScopeDispose(cancelPendingHold)
+  onScopeDispose(() => {
+    cancelPendingHold()
+    if (isHeld.value) endHold(false)
+  })
 
   return {
     isHeld,

@@ -106,4 +106,13 @@ describe('what is not a press', () => {
     scope.stop()
     expect(manual.isWaiting).toBe(false)
   })
+
+  it('cancels an active hold when its scope ends', () => {
+    const { press, manual, actions, scope } = createPress()
+    press.onPointerDown(down())
+    manual.fire()
+    scope.stop()
+    expect(actions.onHoldEnd).toHaveBeenCalledWith(false)
+    expect(press.isHeld.value).toBe(false)
+  })
 })
