@@ -1,7 +1,6 @@
 /** The words of the Numen Sync screen of the phone. */
 export const WORDS = {
   title: 'Numen Sync',
-  back: 'Back',
   createIdentity: 'Create identity',
   restoreFromWords: 'Restore from words',
   noIdentity:

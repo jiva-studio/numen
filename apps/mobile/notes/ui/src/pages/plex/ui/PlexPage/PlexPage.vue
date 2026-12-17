@@ -21,12 +21,18 @@ const { state } = usePluginTab(
   <div v-if="kind" class="plex" data-testid="plex">
     <component :is="kind.pane" v-if="state" :state="state" />
   </div>
-  <p v-else class="ion-padding" data-testid="plex-empty">{{ WORDS.empty }}</p>
+  <p v-else class="plex__empty" data-testid="plex-empty">{{ WORDS.empty }}</p>
 </template>
 
 <style scoped>
 .plex {
   position: absolute;
   inset: 0;
+}
+
+.plex__empty {
+  margin: 0;
+  padding: 4rem 1.5rem;
+  color: var(--numen-hushed);
 }
 </style>

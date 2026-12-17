@@ -1,20 +1,23 @@
 import { createDownloadClient } from '@numen/core-client'
 import { asFailure } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
-import type { FileApi } from '../lib/file'
+import { compareVaultFiles, createVaultFile, type FileApi, type VaultFile } from '../lib/file'
 
 /** The calls of the file service over `files`, in the window's own types. */
 export function createFileApi(files: MobileClients['files']): FileApi {
   const downloadClient = createDownloadClient(files)
   return {
-    async listFiles(folder) {
-      const answer = await files.listFiles({ path: folder })
-      return answer.entries.map((entry) => ({
-        path: entry.path,
-        name: entry.name,
-        isFolder: entry.isFolder,
-        isAbsent: entry.isAbsent,
-      }))
+    async listVaultFiles() {
+      const found = new Map<string, VaultFile>()
+      const folders = ['']
+      for (let folder = folders.pop(); folder !== undefined; folder = folders.pop()) {
+        const answer = await files.listFiles({ path: folder })
+        for (const entry of answer.entries) {
+          if (entry.isFolder) folders.push(entry.path)
+          else found.set(entry.path, createVaultFile(entry.path, entry.isNote, entry.isAbsent))
+        }
+      }
+      return [...found.values()].sort(compareVaultFiles)
     },
     fetchFile: async (path) => {
       const answer = await downloadClient.fetchFile(path)

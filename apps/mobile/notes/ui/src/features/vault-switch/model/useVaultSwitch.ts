@@ -1,12 +1,14 @@
 import { ref, shallowRef } from 'vue'
 import { asValue, type Result } from '@numen/result'
 import type { SyncedVault, Vault, VaultApi } from '@/entities/vault'
+import { findVaultChoice } from '../lib/sections'
 import { WORDS } from '../words'
 
 /**
  * The vaults of the phone and the synced vaults of the identity that are not on the phone yet, which `load` lists.
- * Opening one, making a new one and making one of a synced vault each end with the vault the core opened passed to
- * `onOpen`. One runs at a time; a failure is `problem`, and the vault the phone shows stays as it was.
+ * Choosing one opens it, or makes it on the phone first when it is a synced vault, and making a new one opens it;
+ * each ends with the vault the core opened passed to `onOpen`. One runs at a time; a failure is `problem`, and the
+ * vault the phone shows stays as it was.
  */
 export function useVaultSwitch(api: VaultApi, onOpen: (vault: Vault) => void) {
   const vaults = shallowRef<readonly Vault[]>([])
@@ -40,14 +42,20 @@ export function useVaultSwitch(api: VaultApi, onOpen: (vault: Vault) => void) {
     }
   }
 
+  async function choose(id: string): Promise<void> {
+    const choice = findVaultChoice(id, synced.value)
+    if (choice === null) return
+    if (choice.kind === 'phone') return openMade(() => Promise.resolve(asValue(choice.id)))
+    return openMade(() => api.createSyncedVault(choice.vault))
+  }
+
   return {
     vaults,
     synced,
     problem,
     isBusy,
     load,
-    open: (id: string) => openMade(() => Promise.resolve(asValue(id))),
+    choose,
     create: () => openMade(() => api.createVault(WORDS.newVaultName)),
-    openSynced: (vault: SyncedVault) => openMade(() => api.createSyncedVault(vault)),
   }
 }

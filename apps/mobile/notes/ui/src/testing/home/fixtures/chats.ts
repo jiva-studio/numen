@@ -1,5 +1,5 @@
 /** Three chats with the agent about the garden, and an agent that answers from a few made-up rules. */
-import type { Ask, HomeChat, Reply, TurnGroup } from '..'
+import type { Ask, Chat, Reply, TurnGroup } from '@/features/agent-chat'
 
 const TOPICS: readonly TurnGroup[] = [
   {
@@ -13,7 +13,7 @@ const TOPICS: readonly TurnGroup[] = [
 const PLANTING =
   'Peas, kale and spinach can go out in March. Start the tomato seedlings indoors; they go out in May, after the last frost.'
 
-export const CHATS: readonly HomeChat[] = [
+export const CHATS: readonly Chat[] = [
   {
     id: 'march',
     title: 'What to plant in March',

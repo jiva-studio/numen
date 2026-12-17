@@ -2,11 +2,16 @@
  * Two vaults made up for the phone screen: a garden and some work. Each file has its prose, and the notes it is a
  * child of, the children it has, and the notes it jumps to, which the plex draws.
  */
-import type { SheetSection } from '@numen/mobile-ui'
-import type { HomeItem, HomeVault } from '..'
+import type { RowKind } from '@numen/mobile-ui'
 
-/** A file of a made-up vault and the notes it is joined to. */
-interface Entry extends HomeItem {
+/** A file of a made-up vault, its prose when it is a note, and the notes it is joined to. */
+export interface Entry {
+  readonly path: string
+  readonly title: string
+  readonly folder: string
+  readonly kind: RowKind
+  readonly isAbsent?: boolean
+  readonly body?: string
   readonly parents?: readonly string[]
   readonly children?: readonly string[]
   readonly jumps?: readonly string[]
@@ -163,62 +168,29 @@ const WORK_ENTRIES: readonly Entry[] = [
   },
 ]
 
-/** A made-up vault, the note its plex opens on, and the notes each file is joined to. */
-export interface StoryVault extends HomeVault {
+/** A made-up vault, the note it opens with, and its files. */
+export interface StoryVault {
+  readonly id: string
+  readonly name: string
   readonly home: string
   readonly entries: readonly Entry[]
 }
 
-export const GARDEN: StoryVault = {
+const GARDEN: StoryVault = {
   id: 'garden',
   name: 'Garden',
-  initial: 'G',
-  hue: 4,
   home: 'Garden.md',
-  items: GARDEN_ENTRIES,
   entries: GARDEN_ENTRIES,
 }
 const WORK: StoryVault = {
   id: 'work',
   name: 'Work',
-  initial: 'W',
-  hue: 6,
   home: 'Work.md',
-  items: WORK_ENTRIES,
   entries: WORK_ENTRIES,
 }
 
-export const VAULTS: Readonly<Record<string, StoryVault>> = { garden: GARDEN, work: WORK }
+/** The vaults of the phone, the first open. */
+export const VAULTS: readonly StoryVault[] = [GARDEN, WORK]
 
-/** The vaults the sheet offers, with `current` marked: the two on the phone and one in Numen Sync. */
-export function getVaultSections(current: string): readonly SheetSection[] {
-  const getMeta = (vault: StoryVault) => `${vault.items.length} items · synced`
-  return [
-    {
-      id: 'phone',
-      title: 'On this phone',
-      choices: [GARDEN, WORK].map((vault) => ({
-        id: vault.id,
-        name: vault.name,
-        meta: getMeta(vault),
-        initial: vault.initial,
-        hue: vault.hue,
-        isCurrent: vault.id === current,
-      })),
-    },
-    {
-      id: 'sync',
-      title: 'In Numen Sync',
-      choices: [
-        {
-          id: 'reading',
-          name: 'Reading',
-          meta: 'Not on this phone · 212 notes',
-          initial: 'R',
-          hue: 2,
-          isAway: true,
-        },
-      ],
-    },
-  ]
-}
+/** A vault in Numen Sync that is not on the phone. */
+export const READING = { remoteId: 'reading', name: 'Reading' } as const

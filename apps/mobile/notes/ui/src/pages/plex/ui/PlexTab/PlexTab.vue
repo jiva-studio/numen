@@ -31,6 +31,20 @@ usePluginStyles(props.styles, () =>
 </script>
 
 <template>
-  <p v-if="errorMessage" role="alert" class="ion-padding">{{ errorMessage }}</p>
+  <p v-if="errorMessage" role="alert" class="plex-tab__error">{{ errorMessage }}</p>
   <PlexPage :kind="kind" :path="path" />
 </template>
+
+<style scoped>
+.plex-tab__error {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0.75rem;
+  inset-block-start: max(0.75rem, env(safe-area-inset-top));
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: var(--numen-radius-sheet);
+  background: var(--numen-alarm-bg);
+  color: var(--numen-alarm);
+}
+</style>

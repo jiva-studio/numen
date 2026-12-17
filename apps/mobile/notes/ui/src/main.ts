@@ -7,15 +7,9 @@
  * that away and put nothing in its place; `server.allowNavigation` widens it.
  */
 import { createApp } from 'vue'
-import { IonicVue } from '@ionic/vue'
-
-import '@ionic/vue/css/core.css'
-import '@ionic/vue/css/normalize.css'
-import '@ionic/vue/css/padding.css'
-import '@ionic/vue/css/structure.css'
-import '@ionic/vue/css/typography.css'
 import '@numen/ui/styles.css'
-
+import '@numen/mobile-ui/styles.css'
+import './app/app.css'
 import App from './app/App.vue'
 
-createApp(App).use(IonicVue).mount('#app')
+createApp(App).mount('#app')

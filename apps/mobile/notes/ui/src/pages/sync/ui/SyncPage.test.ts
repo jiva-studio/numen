@@ -10,7 +10,6 @@ import { createIdentityApi } from '@/entities/identity'
 import { createSyncApi } from '@/entities/synced-vault'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
-import { enterText, tick } from '@/shared/testing/fields'
 import {
   COMPUTER_WORDS,
   RECOVERY_WORDS,
@@ -120,15 +119,6 @@ describe('SyncPage on a phone with no identity', () => {
     expect(findAll(page, 'remote-vault')).toHaveLength(0)
     expect(find(page, 'words-not-saved').exists()).toBe(false)
   })
-
-  it('goes back to the vault from "Back"', async () => {
-    const { page } = await openSync()
-
-    expect(find(page, 'close-sync').text()).toBe('Back')
-    await tap(page, 'close-sync')
-
-    expect(page.emitted('close')).toHaveLength(1)
-  })
 })
 
 describe('SyncPage creating an identity', () => {
@@ -174,7 +164,7 @@ describe('SyncPage creating an identity', () => {
     const { page, core } = await openSync()
     await tap(page, 'create-identity')
 
-    await tick(page.get('[data-testid="words-saved"]'))
+    await page.get('[data-testid="words-saved"]').setValue(true)
     await flushPromises()
     await tap(page, 'continue')
 
@@ -226,7 +216,7 @@ describe('SyncPage creating an identity', () => {
     numenCore.saveRecoveryWords.mockRejectedValueOnce(new Error('the keystore is locked'))
     const { page, core } = await openSync()
     await tap(page, 'create-identity')
-    await tick(page.get('[data-testid="words-saved"]'))
+    await page.get('[data-testid="words-saved"]').setValue(true)
     await flushPromises()
 
     await tap(page, 'continue')
@@ -295,7 +285,7 @@ describe('SyncPage restoring from words', () => {
     const { page, core } = await openSync()
     await tap(page, 'restore-from-words')
 
-    await enterText(page.get('[data-testid="recovery-words"]'), Array.from({ length: 12 }, () => 'zoo').join(' '))
+    await page.get('[data-testid="recovery-words"]').setValue(Array.from({ length: 12 }, () => 'zoo').join(' '))
     await flushPromises()
     await tap(page, 'restore')
 
@@ -308,7 +298,7 @@ describe('SyncPage restoring from words', () => {
     const { page, core } = await openSync()
     await tap(page, 'restore-from-words')
 
-    await enterText(page.get('[data-testid="recovery-words"]'), COMPUTER_WORDS.slice(0, 11).join(' '))
+    await page.get('[data-testid="recovery-words"]').setValue(COMPUTER_WORDS.slice(0, 11).join(' '))
     await flushPromises()
     await page.get('[data-testid="restore"]').trigger('click')
     await flushPromises()
@@ -323,7 +313,7 @@ describe('SyncPage restoring from words', () => {
     })
     await tap(page, 'restore-from-words')
 
-    await enterText(page.get('[data-testid="recovery-words"]'), COMPUTER_WORDS.join(' '))
+    await page.get('[data-testid="recovery-words"]').setValue(COMPUTER_WORDS.join(' '))
     await flushPromises()
     await tap(page, 'restore')
     await vi.waitFor(() => expect(core.getIdentity()).toBeDefined(), { timeout: 5000 })
@@ -408,7 +398,7 @@ describe('SyncPage connecting the vault of the phone', () => {
     await sendStatus(plugin)
 
     expect(find(page, 'sync-screen').text()).toContain('The cloud vaults could not be listed: the server is away')
-    const retry = page.findAll('ion-button, button').find((button) => button.text() === 'Try again')
+    const retry = page.findAll('button').find((button) => button.text() === 'Try again')
     expect(retry).toBeDefined()
     await retry?.trigger('click')
     await flushPromises()

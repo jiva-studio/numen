@@ -1,0 +1,125 @@
+/**
+ * The note open on the page, read and written through the real NoteApi over a NoteService held in memory.
+ */
+import { describe, expect, it } from 'vitest'
+import { defineComponent, h } from 'vue'
+import { flushPromises, mount } from '@vue/test-utils'
+import { NOTE_ERROR_CODE } from '@numen/core-client'
+import { createCoreTransport } from '@numen/core-client/testing'
+import { formatErrorCodeMessage } from '@numen/result'
+import { createNoteApi } from '@/entities/note'
+import { createMobileClients } from '@/shared/api/clients'
+import { useNotePage } from './useNotePage'
+
+function createVault(bodies: Record<string, string>, failWrite = false) {
+  const reads: Array<(answer: object) => void> = []
+  const isHeld = { value: false }
+  const transport = createCoreTransport({
+    notes: {
+      readNote: (request) => {
+        if (isHeld.value) return new Promise((resolve) => reads.push(resolve))
+        const body = bodies[request.path]
+        return body === undefined ? { error: NOTE_ERROR_CODE.NOT_FOUND } : { body }
+      },
+      writeNote: (request) => {
+        if (failWrite) return { error: NOTE_ERROR_CODE.CONFLICT }
+        bodies[request.path] = request.body
+        return {}
+      },
+    },
+  })
+  return { notes: createNoteApi(createMobileClients(transport).notes), bodies, reads, isHeld }
+}
+
+function openPage(vault: ReturnType<typeof createVault>) {
+  const errors: string[] = []
+  let closed = 0
+  let page!: ReturnType<typeof useNotePage>
+  const wrapper = mount(
+    defineComponent({
+      setup() {
+        page = useNotePage(
+          vault.notes,
+          (text) => errors.push(text),
+          () => {
+            closed += 1
+          },
+        )
+        return () => h('div')
+      },
+    }),
+  )
+  return { page, errors, getClosed: () => closed, wrapper }
+}
+
+describe('useNotePage', () => {
+  it('reads the note it opens', async () => {
+    const { page, wrapper } = openPage(createVault({ 'Cooking.md': 'salt' }))
+    page.open('Cooking.md')
+    await flushPromises()
+
+    expect(page.editor.value?.prose.value).toBe('salt')
+    expect(page.isEditing.value).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('writes what the person edited when done, and reads the note again', async () => {
+    const vault = createVault({ 'Cooking.md': 'salt' })
+    const { page, wrapper } = openPage(vault)
+    page.open('Cooking.md')
+    await flushPromises()
+
+    page.toggle()
+    page.editor.value?.setProse('pepper')
+    page.toggle()
+    await flushPromises()
+
+    expect(vault.bodies['Cooking.md']).toBe('pepper')
+    expect(page.isEditing.value).toBe(false)
+    expect(page.editor.value?.prose.value).toBe('pepper')
+    wrapper.unmount()
+  })
+
+  it('stays in editing and says why when the note is not written', async () => {
+    const { page, errors, getClosed, wrapper } = openPage(createVault({ 'Cooking.md': 'salt' }, true))
+    page.open('Cooking.md')
+    await flushPromises()
+
+    page.toggle()
+    page.toggle()
+    await flushPromises()
+
+    expect(page.isEditing.value).toBe(true)
+    expect(errors).toStrictEqual([formatErrorCodeMessage(NOTE_ERROR_CODE.CONFLICT)])
+    expect(getClosed()).toBe(0)
+    wrapper.unmount()
+  })
+
+  it('says why and closes the page when the note is not read', async () => {
+    const { page, errors, getClosed, wrapper } = openPage(createVault({}))
+    page.open('Gone.md')
+    await flushPromises()
+
+    expect(errors).toStrictEqual([formatErrorCodeMessage(NOTE_ERROR_CODE.NOT_FOUND)])
+    expect(getClosed()).toBe(1)
+    wrapper.unmount()
+  })
+
+  it('ignores a late failure of a note opened before', async () => {
+    const vault = createVault({ 'B.md': 'flour' })
+    const { page, errors, getClosed, wrapper } = openPage(vault)
+    vault.isHeld.value = true
+    page.open('A.md')
+    await flushPromises()
+    vault.isHeld.value = false
+    page.open('B.md')
+    await flushPromises()
+    vault.reads[0]?.({ error: NOTE_ERROR_CODE.NOT_FOUND })
+    await flushPromises()
+
+    expect(page.editor.value?.prose.value).toBe('flour')
+    expect(errors).toStrictEqual([])
+    expect(getClosed()).toBe(0)
+    wrapper.unmount()
+  })
+})

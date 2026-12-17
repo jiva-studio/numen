@@ -3,14 +3,7 @@ import { createRelations } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createFileApi, type FileApi } from '@/entities/file'
 import { createIdentityApi, type IdentityApi } from '@/entities/identity'
-import {
-  createNoteApi,
-  createOpeningPathReader,
-  createPhoneVaultNotes,
-  listNotes,
-  type NoteApi,
-  type NoteRow,
-} from '@/entities/note'
+import { createNoteApi, createOpeningPathReader, createPhoneVaultNotes, type NoteApi } from '@/entities/note'
 import { createSyncApi, type SyncApi } from '@/entities/synced-vault'
 import {
   createVaultApi,
@@ -31,7 +24,6 @@ import { startPhonePlugins } from './plugins/startPhonePlugins'
 interface MobileServices {
   readonly notes: NoteApi
   readonly files: FileApi
-  readonly listNotes: () => Promise<readonly NoteRow[]>
   readonly watchVault: WatchVaultChanges
   readonly phone: PhonePluginHost
   readonly focus: ReturnType<typeof createFocus>
@@ -91,7 +83,6 @@ export async function startMobileApp(): Promise<MobileServices> {
   return {
     notes,
     files: createFileApi(clients.files),
-    listNotes: () => listNotes(clients.files),
     watchVault: (signal) => watchVaultChanges(clients.vault, signal),
     phone,
     focus,

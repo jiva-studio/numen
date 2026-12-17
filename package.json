@@ -79,7 +79,6 @@
     "@lezer/common": "^1.5.7",
     "@lezer/highlight": "^1.2.3",
     "@lezer/markdown": "^1.8.3",
-    "typescript": "^6.0.3",
-    "vue-router": "^5.6.1"
+    "typescript": "^6.0.3"
   }
 }

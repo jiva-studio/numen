@@ -70,14 +70,6 @@ export default tseslint.config(
     },
   },
 
-  // The `slot` of an Ionic component places it in a slot of the web component around it, which no Vue slot can do.
-  {
-    files: ['src/**/*.vue'],
-    rules: {
-      'vue/no-deprecated-slot-attribute': ['error', { ignore: ['/^Ion[A-Z]/'] }],
-    },
-  },
-
   // Anything with a lifetime a test must hold still is a port.
   ...createPortConfig({ files: ['src/**/*.ts'], ignores: ['src/**/*.test.ts'] }),
 

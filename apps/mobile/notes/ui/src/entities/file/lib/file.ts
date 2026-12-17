@@ -1,19 +1,70 @@
+import type { RowKind } from '@numen/mobile-ui'
 import type { Result } from '@numen/result'
 
-/** A file or folder of a listing. An absent file is listed and its bytes are not on the phone. */
-export interface FileRow {
+/** A file of the vault as the phone lists it. An absent file is listed and its bytes are not on the phone. */
+export interface VaultFile {
   readonly path: string
-  readonly name: string
-  readonly isFolder: boolean
+  readonly title: string
+  readonly folder: string
+  readonly kind: RowKind
   readonly isAbsent: boolean
 }
 
 /** The calls of the file service, in the window's own types. */
 export interface FileApi {
-  /** The files and folders of a folder; the empty path is the root of the vault. */
-  listFiles(folder: string): Promise<readonly FileRow[]>
+  /** Every file of the vault, found by listing each folder from the root, ordered by title and then by path. */
+  listVaultFiles(): Promise<readonly VaultFile[]>
   /** Downloads an absent file; the failure says why in the words the person reads. */
   fetchFile(path: string): Promise<Result<null>>
-  /** Turns a downloaded file back to an absent one; a file with changes that are not sent stays. */
+  /** Removes the bytes of a file from the phone; the vault keeps the file. */
   dropDownload(path: string): Promise<Result<null>>
 }
+
+const NOTE_EXTENSION = '.md'
+
+const KINDS: Readonly<Record<string, RowKind>> = {
+  md: 'text',
+  txt: 'text',
+  pdf: 'document',
+  epub: 'document',
+  djvu: 'document',
+  doc: 'document',
+  docx: 'document',
+  png: 'image',
+  jpg: 'image',
+  jpeg: 'image',
+  gif: 'image',
+  webp: 'image',
+  heic: 'image',
+  svg: 'image',
+  mp3: 'audio',
+  m4a: 'audio',
+  wav: 'audio',
+  ogg: 'audio',
+  opus: 'audio',
+  flac: 'audio',
+}
+
+/** The kind of a file: a note is text, and any other file is told by its extension. */
+export function getFileKind(path: string, isNote: boolean): RowKind {
+  if (isNote) return 'text'
+  const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase()
+  return path.includes('.') ? (KINDS[extension] ?? 'other') : 'other'
+}
+
+/** A file by its path: the title of a note is its name without `.md`, the folder is the path before the last slash. */
+export function createVaultFile(path: string, isNote: boolean, isAbsent: boolean): VaultFile {
+  const slash = path.lastIndexOf('/')
+  const name = path.slice(slash + 1)
+  return {
+    path,
+    title: isNote && name.endsWith(NOTE_EXTENSION) ? name.slice(0, -NOTE_EXTENSION.length) : name,
+    folder: slash < 0 ? '' : path.slice(0, slash),
+    kind: getFileKind(path, isNote),
+    isAbsent,
+  }
+}
+
+/** Orders files by title, and files of one title by path. */
+export const compareVaultFiles = (first: VaultFile, second: VaultFile): number =>
+  first.title.localeCompare(second.title) || first.path.localeCompare(second.path)

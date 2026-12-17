@@ -376,8 +376,6 @@ check_large_file_listed() {
 
 check_open_on_tap() {
   page open Books/Guide.pdf
-  page expect-sheet Books/Guide.pdf
-  page close-sheet
   page expect-marker Books/Guide.pdf none
   expect_phone_size Books/Guide.pdf 5242880
 }
@@ -392,7 +390,6 @@ check_remove_download() {
 check_download_again() {
   page open Books/Guide.pdf
   expect_phone_size Books/Guide.pdf 5242880
-  page close-sheet
   page remove-download Books/Guide.pdf
 }
 

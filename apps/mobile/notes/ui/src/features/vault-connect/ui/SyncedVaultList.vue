@@ -4,7 +4,7 @@
  * that makes a new synced vault of the phone. A question that notes differ comes with "Get anyway" and "Cancel"; a
  * list that failed comes with "Try again".
  */
-import { IonButton, IonItem, IonLabel, IonList } from '@ionic/vue'
+import { Button } from '@numen/ui'
 import type { RemoteVault } from '@/entities/synced-vault'
 import { WORDS } from '../words'
 
@@ -24,50 +24,59 @@ const emit = defineEmits<{ connect: [remoteId: string]; 'connect-new': []; confi
 <template>
   <section class="vault-list">
     <h2 class="vault-list__title">{{ WORDS.cloudVaults }}</h2>
-    <IonList v-if="remote.length > 0" inset class="vault-list__rows">
-      <IonItem
+    <ul v-if="remote.length > 0" class="vault-list__rows">
+      <li
         v-for="vault in remote"
         :key="vault.remoteId"
-        lines="none"
+        class="vault-list__row"
         data-testid="remote-vault"
         :data-vault-name="vault.name"
       >
-        <IonLabel class="vault-list__name">{{ vault.name }}</IonLabel>
-        <IonButton
+        <span class="vault-list__name">{{ vault.name }}</span>
+        <Button
           v-if="canConnect"
-          slot="end"
+          class="vault-list__button"
           :disabled="isBusy"
           data-testid="connect-vault"
           @click="emit('connect', vault.remoteId)"
         >
           {{ WORDS.connect }}
-        </IonButton>
-      </IonItem>
-    </IonList>
+        </Button>
+      </li>
+    </ul>
     <p v-else-if="!problem" class="vault-list__empty">{{ WORDS.noCloudVaults }}</p>
     <div v-if="question" class="vault-list__question" role="alertdialog">
       <p>{{ question }}</p>
       <div class="vault-list__answers">
-        <IonButton fill="outline" @click="emit('cancel')">{{ WORDS.cancel }}</IonButton>
-        <IonButton :disabled="isBusy" data-testid="confirm-connect" @click="emit('confirm')">
+        <Button class="vault-list__button" variant="outline" @click="emit('cancel')">
+          {{ WORDS.cancel }}
+        </Button>
+        <Button
+          class="vault-list__button"
+          :disabled="isBusy"
+          data-testid="confirm-connect"
+          @click="emit('confirm')"
+        >
           {{ WORDS.getAnyway }}
-        </IonButton>
+        </Button>
       </div>
     </div>
     <div v-if="problem" class="vault-list__problem" role="alert">
       <p>{{ problem }}</p>
-      <IonButton fill="outline" @click="emit('retry')">{{ WORDS.tryAgain }}</IonButton>
+      <Button class="vault-list__button" variant="outline" @click="emit('retry')">
+        {{ WORDS.tryAgain }}
+      </Button>
     </div>
-    <IonButton
+    <Button
       v-if="canConnect"
-      expand="block"
-      fill="outline"
+      class="vault-list__button vault-list__new"
+      variant="outline"
       :disabled="isBusy"
       data-testid="new-synced-vault"
       @click="emit('connect-new')"
     >
       {{ WORDS.newSyncedVault }}
-    </IonButton>
+    </Button>
   </section>
 </template>
 
@@ -85,11 +94,23 @@ const emit = defineEmits<{ connect: [remoteId: string]; 'connect-new': []; confi
 }
 
 .vault-list__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.vault-list__rows ion-item {
-  --min-height: 3.5rem;
+.vault-list__row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: 3.5rem;
+  padding: 0.25rem 0.5rem 0.25rem 1rem;
+  border-radius: var(--numen-radius);
+  background: var(--numen-field-bg);
 }
 
 .vault-list__name {
@@ -98,7 +119,7 @@ const emit = defineEmits<{ connect: [remoteId: string]; 'connect-new': []; confi
 
 .vault-list__empty {
   margin: 0;
-  color: var(--numen-text-2);
+  color: var(--numen-hushed);
 }
 
 .vault-list__question,
@@ -129,7 +150,11 @@ const emit = defineEmits<{ connect: [remoteId: string]; 'connect-new': []; confi
   gap: 0.5rem;
 }
 
-.vault-list ion-button {
+.vault-list__button {
   min-block-size: 3rem;
+}
+
+.vault-list__new {
+  inline-size: 100%;
 }
 </style>

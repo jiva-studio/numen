@@ -1,0 +1,59 @@
+import { onBeforeUnmount, ref, shallowRef } from 'vue'
+import type { NoteApi } from '@/entities/note'
+import { createNoteEditor, type NoteEditor } from '@/features/note-editor'
+
+/**
+ * The note open on the page: read when it opens, shown read-only, and written when the person is done editing it, then read again.
+ * A note the core does not read is reported to `onError` and closed with `onClose`; a note it does not write stays
+ * in editing, with the error reported.
+ */
+export function useNotePage(notes: NoteApi, onError: (text: string) => void, onClose: () => void) {
+  const editor = shallowRef<NoteEditor | null>(null)
+  const isEditing = ref(false)
+
+  const isCurrent = (one: NoteEditor): boolean => editor.value === one
+
+  function open(path: string): void {
+    isEditing.value = false
+    const next: NoteEditor = createNoteEditor({
+      notes,
+      path,
+      onError: (text) => {
+        if (isCurrent(next)) onError(text)
+      },
+      onClose: () => {
+        if (!isCurrent(next)) return
+        if (isEditing.value) {
+          isEditing.value = false
+          next.open()
+        } else {
+          onClose()
+        }
+      },
+    })
+    editor.value = next
+    next.open()
+  }
+
+  /** Starts editing the note, or writes it when it is being edited. */
+  function toggle(): void {
+    const current = editor.value
+    if (current === null || current.isReading.value) return
+    if (isEditing.value) current.save()
+    else isEditing.value = true
+  }
+
+  onBeforeUnmount(() => {
+    editor.value = null
+  })
+
+  return {
+    editor,
+    isEditing,
+    open,
+    toggle,
+    stop: (): void => {
+      isEditing.value = false
+    },
+  }
+}

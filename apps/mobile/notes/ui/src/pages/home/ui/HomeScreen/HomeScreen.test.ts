@@ -1,0 +1,139 @@
+/**
+ * The home screen over a core held in memory: the made-up garden vault, its notes and files read through the real
+ * note and file clients, and the chats with an agent that answers from a few rules.
+ */
+import { afterEach, describe, expect, it } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import type { Timer } from '@numen/mobile-ui'
+import { CHATS, ask, createStoryPhone } from '@/testing/home'
+import HomeScreen from './HomeScreen.vue'
+
+const NO_TIMER: Timer = { start: () => 0, stop: () => undefined }
+const NO_KEYBOARD = { getInset: () => 0, watch: () => () => undefined }
+
+async function mountHome(props: Record<string, unknown> = {}) {
+  const phone = createStoryPhone()
+  const home = mount(HomeScreen, {
+    attachTo: document.body,
+    props: {
+      vault: phone.getVault(),
+      notes: phone.notes,
+      files: phone.files,
+      vaults: phone.vaults,
+      watch: phone.watch,
+      chats: CHATS,
+      ask,
+      timer: NO_TIMER,
+      keyboard: NO_KEYBOARD,
+      ...props,
+    },
+    slots: { plex: '<p>the plex</p>', sync: '<p data-testid="sync-screen">Numen Sync</p>' },
+  })
+  await flushPromises()
+  return home
+}
+
+type Home = Awaited<ReturnType<typeof mountHome>>
+
+const isCurrent = (home: Home, name: string) =>
+  home.get(`section[aria-label="${name}"]`).attributes('inert') === undefined
+
+async function tap(home: Home, selector: string): Promise<void> {
+  await home.get(selector).trigger('click')
+  await flushPromises()
+}
+
+afterEach(() => {
+  document.body.innerHTML = ''
+})
+
+describe('the home screen', () => {
+  it('opens on the plex centered on the note the vault opens with, and the capsule switches to the notes', async () => {
+    const home = await mountHome()
+    expect(isCurrent(home, 'Plex')).toBe(true)
+    expect(home.emitted('focus')).toEqual([['Garden.md']])
+
+    await tap(home, 'button[aria-label="Notes"]')
+
+    expect(isCurrent(home, 'Notes')).toBe(true)
+    expect(isCurrent(home, 'Plex')).toBe(false)
+  })
+
+  it('opens a note from its row over the views, follows its links, and goes back', async () => {
+    const home = await mountHome()
+    await tap(home, 'button[aria-label="Notes"]')
+
+    await tap(home, '[data-testid="note-list"] [data-testid="file-row"][data-path="Beds/Tomatoes.md"]')
+    expect(isCurrent(home, 'Page')).toBe(true)
+    expect(home.get('[data-testid="note-page"] h1').text()).toBe('Tomatoes')
+    expect(home.emitted('focus')).toEqual([['Garden.md'], ['Beds/Tomatoes.md']])
+
+    const link = home.findAll('[data-testid="note-page"] button').find((one) => one.text() === 'Watering schedule')
+    await link?.trigger('click')
+    await flushPromises()
+    expect(home.get('[data-testid="note-page"]').attributes('data-path')).toBe('Plans/Watering schedule.md')
+
+    await tap(home, '[data-testid="back"]')
+    expect(isCurrent(home, 'Views')).toBe(true)
+  })
+
+  it('lists the note it opened under Recent', async () => {
+    const home = await mountHome()
+    await tap(home, 'button[aria-label="Notes"]')
+    await tap(home, '[data-testid="note-list"] [data-testid="file-row"][data-path="Beds/Compost.md"]')
+    await tap(home, '[data-testid="back"]')
+
+    const recent = home.get('section[aria-label="Recent"]')
+    expect(recent.findAll('[data-testid="file-row"]').map((row) => row.attributes('data-path'))).toStrictEqual([
+      'Beds/Compost.md',
+    ])
+  })
+
+  it('opens a note another part of the app asks for', async () => {
+    const home = await mountHome()
+    await home.setProps({ requested: { path: 'Beds/Compost.md' } })
+    await flushPromises()
+    expect(home.get('[data-testid="note-page"] h1').text()).toBe('Compost')
+  })
+
+  it('opens Numen Sync from the notes as a page with Back', async () => {
+    const home = await mountHome()
+    await tap(home, 'button[aria-label="Notes"]')
+    await tap(home, '[data-testid="open-sync"]')
+
+    expect(isCurrent(home, 'Page')).toBe(true)
+    expect(home.find('[data-testid="sync-screen"]').exists()).toBe(true)
+    await tap(home, '[data-testid="back"]')
+    expect(home.find('[data-testid="sync-screen"]').exists()).toBe(false)
+  })
+
+  it('answers a message sent from the views above the bar, and the answer opens its chat', async () => {
+    const home = await mountHome({ message: 'Add buy tomato seeds' })
+    await home.get('.message-field__agent').trigger('click')
+    await home.get('.message-field__agent').trigger('click')
+    await flushPromises()
+
+    expect(home.get('[role="status"]').text()).toContain('Buy tomato seeds')
+    await tap(home, '[role="status"] button')
+    expect(isCurrent(home, 'Page')).toBe(true)
+    expect(home.get('section[aria-label="Page"]').text()).toContain('Add buy tomato seeds')
+  })
+
+  it('keeps the message in its chat when no agent answers', async () => {
+    const home = await mountHome({ message: 'Water the beans', ask: () => Promise.resolve(null) })
+    await home.get('.message-field__agent').trigger('click')
+    await home.get('.message-field__agent').trigger('click')
+    await flushPromises()
+
+    expect(home.find('[role="status"]').exists()).toBe(false)
+    await tap(home, 'button[aria-label="Chats"]')
+    expect(home.get('section[aria-label="Chats"]').text()).toContain('Water the beans')
+  })
+
+  it('keeps the message field open on a chat page', async () => {
+    const home = await mountHome()
+    await tap(home, 'button[aria-label="Chats"]')
+    await tap(home, '.chats-view__row')
+    expect(home.get('.message-field__box').attributes('inert')).toBeUndefined()
+  })
+})
