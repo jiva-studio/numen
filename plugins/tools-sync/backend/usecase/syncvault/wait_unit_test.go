@@ -31,7 +31,7 @@ func TestHasIdleVault_HasOneBeforeAnyPassRuns(t *testing.T) {
 	}
 }
 
-func TestPickVaults_PicksEveryVaultBehindTheSeqTheServerNamed(t *testing.T) {
+func TestPickVaults_PicksEveryVaultWithASeqBelowTheSeqTheServerNamed(t *testing.T) {
 	f := newRunFixture()
 	pending := ports.PendingWakes{Hinted: map[domain.VaultID]uint64{}}
 	for n := range 30 {
@@ -82,7 +82,7 @@ func TestSignIns_AreNoneWithoutASource(t *testing.T) {
 	}
 }
 
-func TestHasPendingWakes_TellsWhetherAnythingWasNamed(t *testing.T) {
+func TestHasPendingWakes_ReportsWhetherAnythingWasNamed(t *testing.T) {
 	for _, one := range []struct {
 		pending ports.PendingWakes
 		want    bool
@@ -202,7 +202,7 @@ func TestWaitForPassOrWake_ReturnsTheCancelOfItsContext(t *testing.T) {
 	}
 }
 
-func TestPruneRemovedVaults_ForgetsTheFailuresAndRefusalsOfVaultsNoLongerListed(t *testing.T) {
+func TestPruneRemovedVaults_ForgetsTheFailedAndRefusedVaultsNoLongerListed(t *testing.T) {
 	listed := []domain.Vault{{ID: "first"}, {ID: "kept"}}
 	for _, one := range []struct {
 		name                    string
