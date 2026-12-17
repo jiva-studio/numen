@@ -63,12 +63,16 @@ function createPlexModule(seen: Seen) {
   }
 }
 
-const servePageFiles = (async (input: RequestInfo | URL) => {
-  const url = String(input instanceof Request ? input.url : input)
-  return new Response(url.endsWith('manifest.json') ? JSON.stringify(MANIFEST) : '')
-}) as typeof fetch
+const servePageFiles = (manifest: object) =>
+  (async (input: RequestInfo | URL) => {
+    const url = String(input instanceof Request ? input.url : input)
+    return new Response(url.endsWith('manifest.json') ? JSON.stringify(manifest) : '')
+  }) as typeof fetch
 
-async function startPlex() {
+async function startPlex(
+  createModule: (seen: Seen) => ReturnType<typeof createPlexModule> = createPlexModule,
+  manifest: object = MANIFEST,
+) {
   const transport = createCoreTransport({
     notes: {
       listRelatedNotes: (request) => ({
@@ -95,8 +99,8 @@ async function startPlex() {
     onError: (_pluginId, error) => errors.push(error),
   })
   await startPhonePlugins(phone, [PLEX_PLUGIN], {
-    fetch: servePageFiles,
-    importModule: async () => createPlexModule(seen),
+    fetch: servePageFiles(manifest),
+    importModule: async () => createModule(seen),
   })
   return { phone, seen, opened, errors }
 }
@@ -140,5 +144,32 @@ describe('a plugin frontend on the phone', () => {
     phone.host.disposePlugin(PLEX_PLUGIN)
 
     expect(phone.kinds.value.map((kind) => kind.kind)).not.toContain('plex')
+  })
+
+  it('drops only the kind the plugin takes back', async () => {
+    const pane = defineComponent({ setup: () => () => h('div') })
+    const placement = { pane: 'main', order: 0 } as const
+    let plex: ReturnType<PluginContext['register']['addTabKind']> | undefined
+    const { phone } = await startPlex(
+      () => ({
+        activate: async (plugin: PluginContext) => {
+          plex = plugin.register.addTabKind({ kind: 'plex', component: pane, placement })
+          plugin.register.addTabKind({ kind: 'outline', component: pane, placement })
+        },
+      }),
+      {
+        ...MANIFEST,
+        contributes: {
+          tabKinds: [
+            { kind: 'plex', title: 'Plex' },
+            { kind: 'outline', title: 'Outline' },
+          ],
+        },
+      },
+    )
+
+    plex?.dispose()
+
+    expect(phone.kinds.value.map((kind) => kind.kind)).toStrictEqual(['outline'])
   })
 })

@@ -111,6 +111,20 @@ describe('startMobileApp', () => {
     expect(services.focus.errorMessage.value).toBe('Soup could not be linked')
   })
 
+  it('forgets the note in focus, the note to open and the error when the vault changes', async () => {
+    answerCore()
+    const services = await startMobileApp()
+    services.focus.setLastPath('Bread.md')
+    services.focus.open('Soup.md')
+    services.focus.showError('Soup could not be linked')
+
+    services.focus.clear()
+
+    expect(services.focus.lastPath.value).toBeNull()
+    expect(services.focus.requested.value).toBeNull()
+    expect(services.focus.errorMessage.value).toBe('')
+  })
+
   it('shows the error a plugin fails with', async () => {
     answerCore()
     const services = await startMobileApp()

@@ -48,6 +48,23 @@ describe('watchVaultChanges', () => {
     expect(events).toStrictEqual([{ paths: [] }, { paths: ['Soup.md'] }, { paths: [] }])
   })
 
+  it('gives a change that only renames notes', async () => {
+    const transport = createCoreTransport({
+      vault: {
+        async *watchVaultChanges() {
+          yield {}
+          yield { moves: [{ from: 'Loaf.md', to: 'Bread.md' }] }
+        },
+      },
+    })
+    const { vault } = createMobileClients(transport)
+
+    const events = []
+    for await (const event of watchVaultChanges(vault, new AbortController().signal)) events.push(event)
+
+    expect(events).toStrictEqual([{ paths: [] }, { paths: [], renamed: [{ from: 'Loaf.md', to: 'Bread.md' }] }])
+  })
+
   it('stops once the signal is aborted', async () => {
     const transport = createCoreTransport({
       vault: {
