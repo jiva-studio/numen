@@ -140,7 +140,7 @@ func TestChatCountsTheWordsOfTheWholeReplyWhereverItIsSplit(t *testing.T) {
 	}
 }
 
-func TestChatCutsTheReplyToMaxTokensWords(t *testing.T) {
+func TestChatTruncatesTheReplyToMaxTokensWords(t *testing.T) {
 	server := computetest.NewServer(t, token)
 	server.SetChatReply(&computev1.ChatResponse{Event: &computev1.ChatResponse_TextDelta{TextDelta: "The vet is on Friday."}})
 	client := computev1connect.NewChatServiceClient(http.DefaultClient, server.URL)
