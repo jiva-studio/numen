@@ -10,6 +10,7 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -23,9 +24,9 @@ import (
 )
 
 const (
-	// Model is the model the stand-in names for its vectors.
+	// Model is the model the stand-in names for its vectors until SetModel changes it.
 	Model = "computetest"
-	// Dimensions is the width of a vector of the stand-in.
+	// Dimensions is the width of a vector of the stand-in until SetModel changes it.
 	Dimensions = 8
 	// PeriodEnd is when the period of the counters of the stand-in ends, in unix seconds: 2027-01-01 UTC.
 	PeriodEnd int64 = 1_798_761_600
@@ -37,23 +38,27 @@ const (
 type Server struct {
 	URL string
 
-	token string
-
-	mu       sync.Mutex
-	segments []*computev1.Segment
-	used     map[computev1.Metric]uint64
-	limits   map[computev1.Metric]uint64
-	answers  map[string]proto.Message
+	mu         sync.Mutex
+	token      string
+	model      string
+	dimensions int
+	segments   []*computev1.Segment
+	used       map[computev1.Metric]uint64
+	limits     map[computev1.Metric]uint64
+	answers    map[string]proto.Message
+	embedded   []*computev1.EmbedTextsRequest
 }
 
 // NewServer starts a stand-in that accepts the session token as a bearer, and stops it when the test ends.
 func NewServer(tb testing.TB, token string) *Server {
 	tb.Helper()
 	s := &Server{
-		token:   token,
-		used:    map[computev1.Metric]uint64{},
-		limits:  map[computev1.Metric]uint64{},
-		answers: map[string]proto.Message{},
+		token:      token,
+		model:      Model,
+		dimensions: Dimensions,
+		used:       map[computev1.Metric]uint64{},
+		limits:     map[computev1.Metric]uint64{},
+		answers:    map[string]proto.Message{},
 	}
 	options := connect.WithInterceptors(computeprotocol.NewVersionHandlerInterceptor(computeprotocol.Version))
 	mux := http.NewServeMux()
@@ -80,7 +85,31 @@ func (s *Server) SetLimit(metric computev1.Metric, limit uint64) {
 	s.limits[metric] = limit
 }
 
+// SetToken makes the stand-in accept the token as the bearer in place of the one it accepted, as a server
+// whose session ended.
+func (s *Server) SetToken(token string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.token = token
+}
+
+// SetModel sets the model EmbedTexts names and the width of its vectors.
+func (s *Server) SetModel(model string, dimensions int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.model, s.dimensions = model, dimensions
+}
+
+// ListEmbedRequests returns the EmbedTexts requests that carried the accepted bearer, in order.
+func (s *Server) ListEmbedRequests() []*computev1.EmbedTextsRequest {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.embedded)
+}
+
 func (s *Server) authenticate(header http.Header) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if header.Get("Authorization") != "Bearer "+s.token {
 		return connect.NewError(connect.CodeUnauthenticated, errors.New("no live session"))
 	}
@@ -155,6 +184,7 @@ func (h embeddingService) EmbedTexts(_ context.Context, req *connect.Request[com
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.embedded = append(s.embedded, req.Msg)
 	if answer, ok := s.answers[req.Msg.GetRequestId()].(*computev1.EmbedTextsResponse); ok {
 		return connect.NewResponse(answer), nil
 	}
@@ -172,9 +202,9 @@ func (h embeddingService) EmbedTexts(_ context.Context, req *connect.Request[com
 	}
 	vectors := make([]*computev1.Vector, len(texts))
 	for i, text := range texts {
-		vectors[i] = &computev1.Vector{Values: getVector(text)}
+		vectors[i] = &computev1.Vector{Values: getVector(text, s.dimensions)}
 	}
-	answer := &computev1.EmbedTextsResponse{Vectors: vectors, Model: Model, UsedTokens: tokens}
+	answer := &computev1.EmbedTextsResponse{Vectors: vectors, Model: s.model, UsedTokens: tokens}
 	s.keepAnswer(req.Msg.GetRequestId(), answer)
 	return connect.NewResponse(answer), nil
 }
@@ -185,12 +215,17 @@ func (s *Server) keepAnswer(requestID string, answer proto.Message) {
 	}
 }
 
-func getVector(text string) []float32 {
+// getVector makes the values from the SHA-256 of the text, and from the SHA-256 of the previous sum for each
+// further 32 values.
+func getVector(text string, dimensions int) []float32 {
 	sum := sha256.Sum256([]byte(text))
-	values := make([]float32, Dimensions)
+	values := make([]float32, dimensions)
 	var norm float64
 	for i := range values {
-		value := float64(sum[i]) - 127.5
+		if i > 0 && i%len(sum) == 0 {
+			sum = sha256.Sum256(sum[:])
+		}
+		value := float64(sum[i%len(sum)]) - 127.5
 		values[i] = float32(value)
 		norm += value * value
 	}

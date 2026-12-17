@@ -12,7 +12,7 @@ The module requires `connectrpc.com/connect` and `google.golang.org/protobuf` an
 
 ## The wire grows with its consumer
 
-The services are speech (`TranscribeFile`), embeddings (`EmbedTexts`) and usage (`ReadUsage`). A service, a field or a Go function comes with the first code that calls it: the Go client with the Compute plugin, chat with the phone agent, the stream with streaming transcription.
+The services are speech (`TranscribeFile`), embeddings (`EmbedTexts`) and usage (`ReadUsage`). A service, a field or a Go function comes with the first code that calls it: chat with the phone agent, the stream with streaming transcription, `ReadUsage` in the client with the usage in the settings of the plugin.
 
 ## One version, no compatibility layer
 
@@ -24,4 +24,8 @@ The bearer of every call is a session of Numen Sync that the Compute plugin sign
 
 ## The stand-in
 
-`computetest.NewServer` is a Compute server for tests without the network: it checks the version and the bearer, counts use against limits that `SetLimit` changes and a retried `request_id` once, answers `TranscribeFile` with the segments of `SetTranscript` and `EmbedTexts` with unit vectors made from the SHA-256 of each text. It grows with the wire.
+`computetest.NewServer` is a Compute server for tests without the network: it checks the version and the bearer, counts use against limits that `SetLimit` changes and a retried `request_id` once, answers `TranscribeFile` with the segments of `SetTranscript` and `EmbedTexts` with unit vectors made from the SHA-256 of each text, of the model and width of `SetModel`. `SetToken` ends the session it accepted, and `ListEmbedRequests` shows what reached it. It grows with the wire.
+
+## The client
+
+`client.NewClient` is the Go client the Compute plugin calls the server with. It sends the version header on every call and the session token of the caller as the bearer, and reads a refusal into `ErrUnauthenticated`, `ErrUpdateRequired`, `ErrUnreachable` or a `*LimitReachedError` that names the metric and until when.

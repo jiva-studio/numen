@@ -212,3 +212,47 @@ func TestARetryWithTheSameRequestIDIsCountedOnce(t *testing.T) {
 		t.Errorf("usage = %v, want 3 speech seconds and 1 query", usage)
 	}
 }
+
+func TestAnEndedSessionIsUnauthenticatedAndTheNewOneIsAccepted(t *testing.T) {
+	server := computetest.NewServer(t, token)
+	server.SetToken("renewed-session")
+	client := computev1connect.NewUsageServiceClient(http.DefaultClient, server.URL)
+
+	_, oldErr := client.ReadUsage(t.Context(), newRequest(&computev1.ReadUsageRequest{}, token))
+	_, newErr := client.ReadUsage(t.Context(), newRequest(&computev1.ReadUsageRequest{}, "renewed-session"))
+
+	if connect.CodeOf(oldErr) != connect.CodeUnauthenticated || newErr != nil {
+		t.Errorf("the ended session gave %v and the new one %v, want UNAUTHENTICATED and an answer", oldErr, newErr)
+	}
+}
+
+func TestEmbedTextsAnswersWithTheModelItIsGivenAndKeepsTheRequests(t *testing.T) {
+	server := computetest.NewServer(t, token)
+	server.SetModel("multilingual-reader", 70)
+	client := computev1connect.NewEmbeddingServiceClient(http.DefaultClient, server.URL)
+	texts := []string{"query: tide tables"}
+
+	response, err := client.EmbedTexts(t.Context(), newRequest(&computev1.EmbedTextsRequest{RequestId: "q-1", Texts: texts, Purpose: computev1.EmbedPurpose_EMBED_PURPOSE_QUERY}, token))
+	if err != nil {
+		t.Fatalf("EmbedTexts: %v", err)
+	}
+	if _, err := client.EmbedTexts(t.Context(), newRequest(&computev1.EmbedTextsRequest{Texts: texts}, "expired-session")); err == nil {
+		t.Fatal("a call with another bearer was answered")
+	}
+
+	values := response.Msg.GetVectors()[0].GetValues()
+	var norm float64
+	for _, value := range values {
+		norm += float64(value) * float64(value)
+	}
+	if response.Msg.GetModel() != "multilingual-reader" || len(values) != 70 || math.Abs(norm-1) > 1e-5 {
+		t.Errorf("model %q, %d values of norm %f, want multilingual-reader and 70 values of norm 1", response.Msg.GetModel(), len(values), norm)
+	}
+	if values[0] == values[32] && values[1] == values[33] {
+		t.Errorf("the values past the first 32 repeat them")
+	}
+	requests := server.ListEmbedRequests()
+	if len(requests) != 1 || requests[0].GetRequestId() != "q-1" || !slices.Equal(requests[0].GetTexts(), texts) {
+		t.Errorf("kept requests %v, want the one with the accepted bearer", requests)
+	}
+}
