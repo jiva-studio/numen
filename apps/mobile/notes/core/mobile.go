@@ -113,7 +113,7 @@ func (c *Core) openAndServe(dir string) (int, error) {
 		res.Stores.Names = c.platform.DeviceName
 	}
 	// The first vault of the phone is on the list from the first start. The phone opens the vault it showed last.
-	if err := registerVault(cfg, res, root); err != nil {
+	if _, err := registerVault(cfg, res, root); err != nil {
 		return 0, err
 	}
 	toShow, err := cfg.OpenVaultToShow()
@@ -439,13 +439,18 @@ func makeResources(out io.Writer) *container.Resources {
 	return res
 }
 
-func registerVault(cfg container.Config, res *container.Resources, root string) error {
+// registerVault has the folder at root on the list and returns the path the list holds it under. A folder added to
+// the list is recorded as the vault opened last, so the first start opens it.
+func registerVault(cfg container.Config, res *container.Resources, root string) (string, error) {
 	ensure, err := cfg.OpenEnsureRegistered(res)
 	if err != nil {
-		return err
+		return "", err
 	}
-	_, err = ensure.Execute(root, "numen", true)
-	return err
+	registered, err := ensure.Execute(root, "numen", true)
+	if err != nil {
+		return "", err
+	}
+	return registered.Path, nil
 }
 
 // Page is the origin from which the platform serves this application's page:
