@@ -50,6 +50,7 @@ export function registerSettingsPage(deps: SettingsPageDeps): void {
       readAudits: api.plugins.readAudits,
       readReport: api.plugins.readReport,
       listRowOptions: api.configuration.connection.listRowOptions,
+      vectorRecipes: api.configuration.vectorRecipes,
     },
     rest: foundation.rest,
     connections: foundation.connections,

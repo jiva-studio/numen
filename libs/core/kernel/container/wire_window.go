@@ -73,6 +73,7 @@ func (c Config) openWindow(
 	query := newFindSearchResults(openQueryPorts(install, exec, settingsDeps, vaultDeps), settingsDeps, search, db, launch.Source, reports)
 	runs := searchwiring.NewSearchRuns(plugins.Tasks, launch.Generations, query, getPluginNames(exec.Runtime.Resolver), exec.Runtime.Manifests, vaultDeps.Clock)
 	windowwiring.MountSearch(opened, session, search, install.Endpoints.lender, vaultDeps.Clock, runs)
+	windowwiring.MountVectorRecipes(opened, db)
 	mountServices(opened, install, exec, settingsDeps, vaultDeps, editor.GetFrameDialog(startup.Frame))
 	licenseHandler := windowlicense.NewService(licenses)
 	opened.Installation.Mount(editor.NewRoute(windowlicense.NewRoute(licenseHandler, opened.Page.Gate.CountQuestions())))

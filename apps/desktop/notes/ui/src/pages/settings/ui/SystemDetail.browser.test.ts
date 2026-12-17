@@ -66,6 +66,7 @@ function draw(section: AppSettingPage, app: readonly PluginSettingInfo[]): HTMLE
         settings: installation.settings,
         manager: installation.plugin,
         connections: installation.connections,
+        vectorRecipes: installation.vectorRecipes,
         section,
       }),
   }).mount(host)

@@ -107,6 +107,7 @@ const ERROR_CODE: Record<number, ErrorCode | null> = {
   [ProtoErrorCode.NO_PENDING_RESTORE]: 'unreadable',
   [ProtoErrorCode.INVALID_CHAIN]: 'unreadable',
   [ProtoErrorCode.NO_PENDING_REVOKE]: 'unreadable',
+  [ProtoErrorCode.RECIPE_IN_USE]: 'unreadable',
 } satisfies Record<ProtoErrorCode, ErrorCode | null>
 
 /** What one answer encountered as an error, and nothing where it succeeded. */

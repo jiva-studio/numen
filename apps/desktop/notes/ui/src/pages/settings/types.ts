@@ -20,6 +20,7 @@ import type { IdentityCalls } from '@/features/identity-settings'
 import type { KeyFileStore } from '@/entities/key-file'
 import type { DeviceCalls } from '@/features/identity-link'
 import type { InstallationLicenses } from '@/features/license-settings'
+import type { VectorRecipesApi } from '@/features/vector-recipes'
 import type { PluginInfo, PluginSettingGroupInfo, PluginSettingInfo } from '@/entities/settings'
 
 /** What this installation is configured as, as the window already holds it. */
@@ -29,6 +30,7 @@ export interface Installation {
   readonly connections: InstallationConnections
   readonly identity: InstallationIdentity
   readonly licenses: InstallationLicenses
+  readonly vectorRecipes: VectorRecipesApi
 }
 
 /** The plugins of the installation, what they declare and what the window does for them. */

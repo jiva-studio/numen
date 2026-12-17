@@ -83,7 +83,7 @@ type fitRecorder struct {
 	recipe string
 }
 
-func (x *fitRecorder) FitVectors(_ context.Context, dims int, recipe string) error {
+func (x *fitRecorder) FitVectors(_ context.Context, dims int, recipe, _ string) error {
 	x.calls = append(x.calls, "fit")
 	x.dims, x.recipe = dims, recipe
 	return nil

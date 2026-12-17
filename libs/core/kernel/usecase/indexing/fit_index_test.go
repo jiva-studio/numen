@@ -33,14 +33,15 @@ type vectorIndex struct {
 	calls      []string
 	dims       int
 	recipe     string
+	name       string
 	compactErr error
 	applied    int
 	minRecipe  string
 }
 
-func (x *vectorIndex) FitVectors(_ context.Context, dims int, recipe string) error {
+func (x *vectorIndex) FitVectors(_ context.Context, dims int, recipe, name string) error {
 	x.calls = append(x.calls, "fit")
-	x.dims, x.recipe = dims, recipe
+	x.dims, x.recipe, x.name = dims, recipe, name
 	return nil
 }
 
@@ -70,8 +71,8 @@ func TestFitIndexSetsTheWidthOfTheModel(t *testing.T) {
 	if !slices.Equal(index.calls, []string{"fit", "min 0"}) {
 		t.Errorf("calls = %v, want [fit min 0]", index.calls)
 	}
-	if index.dims != 8 || index.recipe != model.Describe().Recipe() {
-		t.Errorf("fit to %d %q", index.dims, index.recipe)
+	if index.dims != 8 || index.recipe != model.Describe().Recipe() || index.name != "fake" {
+		t.Errorf("fit to %d %q named %q", index.dims, index.recipe, index.name)
 	}
 }
 

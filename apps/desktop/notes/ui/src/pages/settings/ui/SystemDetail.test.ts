@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { NumberField, Select, Slider, Switch } from '@numen/ui'
+import { asValue } from '@numen/result'
 import SystemDetail from './SystemDetail.vue'
 import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
 import { ConnectionRows } from '@/features/connection-settings'
@@ -328,6 +329,7 @@ const createPage = (
       settings: installation.settings,
       manager: installation.plugin,
       connections: installation.connections,
+      vectorRecipes: installation.vectorRecipes,
       section,
     },
   })
@@ -341,6 +343,15 @@ const findRow = (wrapper: ReturnType<typeof createPage>['wrapper'], title: strin
 }
 
 describe('the page of the shell settings', () => {
+  it('reads no stored vectors on System, Appearance or Editor', () => {
+    const list = vi.fn(() => Promise.resolve([]))
+    for (const section of ['system', 'appearance', 'editor'] as const) {
+      createPage(section, DECLARATION, [], { vectorRecipes: { list, delete: vi.fn() } })
+    }
+
+    expect(list).not.toHaveBeenCalled()
+  })
+
   it('draws the appearance settings on Appearance, the editor settings on Editor and the rest on System, in the order declared', () => {
     const getRowNames = (section: 'system' | 'appearance' | 'editor' | 'search') =>
       createPage(section)
@@ -624,6 +635,30 @@ describe('the Search page of the shell settings', () => {
     for (const other of ['Theme', 'Font size', 'Sync title and filename', 'Performance profile']) {
       expect(names).not.toContain(other)
     }
+  })
+
+  it('lists the stored vectors and deletes the ones search does not use', async () => {
+    const list = vi.fn(() =>
+      Promise.resolve([
+        { recipe: 'small', name: 'Small model', width: 384, size: 0, isCurrent: true },
+        { recipe: 'wide', name: 'Wide model', width: 1024, size: 0, isCurrent: false },
+      ]),
+    )
+    const deleteRecipe = vi.fn(() => Promise.resolve(asValue(undefined)))
+    const { wrapper } = createPage('search', DECLARATION, [], {
+      vectorRecipes: { list, delete: deleteRecipe },
+    })
+    await flushPromises()
+
+    const card = wrapper
+      .findAll('section.island-card')
+      .find((one) => one.find('h3').text() === 'Stored vectors')
+    expect(card?.text()).toContain('Small model')
+    await card?.get('button[aria-label="Delete the vectors of Wide model"]').trigger('click')
+    await flushPromises()
+
+    expect(deleteRecipe).toHaveBeenCalledWith('wide')
+    expect(list).toHaveBeenCalledTimes(2)
   })
 })
 

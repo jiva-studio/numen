@@ -22,6 +22,7 @@ import {
   ThemeService,
   VaultService,
   VaultsService,
+  VectorRecipeService,
   WindowService,
   WorkspaceService,
 } from '@numen/protocol'
@@ -52,6 +53,7 @@ const SERVICES = {
   logService: LogService,
   licenses: LicenseService,
   identity: IdentityService,
+  vectorRecipes: VectorRecipeService,
 } as const
 
 type ServiceName = keyof typeof SERVICES

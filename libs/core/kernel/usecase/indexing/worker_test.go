@@ -94,7 +94,7 @@ func cut(t *testing.T, made reading, db *WorkerIndex, v domain.Vault) {
 
 func fit(t *testing.T, db *WorkerIndex, model sourcefake.Embedder) {
 	t.Helper()
-	if err := db.Vectors.FitVectors(t.Context(), model.Describe().Width, model.Describe().Recipe()); err != nil {
+	if err := db.Vectors.FitVectors(t.Context(), model.Describe().Width, model.Describe().Recipe(), "test model"); err != nil {
 		t.Fatal(err)
 	}
 }

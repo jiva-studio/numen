@@ -39,6 +39,7 @@ import {
   Unit,
   VaultService,
   VaultsService,
+  VectorRecipeService,
   WindowService,
   WorkspaceService,
 } from '@numen/protocol'
@@ -77,6 +78,8 @@ export const createLogRpc = (transport: Transport) => createClient(LogService, t
 export const createLicenseRpc = (transport: Transport) => createClient(LicenseService, transport)
 export const createIdentityRpc = (transport: Transport) => createClient(IdentityService, transport)
 export const createKeyFileRpc = (transport: Transport) => createClient(KeyFileService, transport)
+export const createVectorRecipeRpc = (transport: Transport) =>
+  createClient(VectorRecipeService, transport)
 
 export const NAME_SOURCE = NameSource
 export type NameSourceCode = NameSource

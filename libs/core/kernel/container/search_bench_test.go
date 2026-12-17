@@ -112,7 +112,7 @@ func newBenchCorpus(b *testing.B, notes int) *benchCorpus {
 	if err := db.Vaults().Repository().Register(ctx, v.ID); err != nil {
 		b.Fatal(err)
 	}
-	if err := db.Chunks().VectorIndex().FitVectors(ctx, model.Width, model.Recipe()); err != nil {
+	if err := db.Chunks().VectorIndex().FitVectors(ctx, model.Width, model.Recipe(), "test model"); err != nil {
 		b.Fatal(err)
 	}
 

@@ -43,6 +43,7 @@ import {
 import { createSearchCore } from '@/features/command-palette'
 import { createTabLinksApi } from '@/features/tab-linking'
 import { createTabMoveApi } from '@/features/tab-move'
+import { createVectorRecipesApi } from '@/features/vector-recipes'
 import {
   createPluginHostClients,
   createSettingsClients,
@@ -118,6 +119,7 @@ export function createWindowApi(transports: WindowTransports) {
       connection: createConnectionApi(settingsClients.connections),
       license: createLicenseApi(settingsClients.licenses),
       keyFile: createKeyFileApi(settingsClients.keyFile),
+      vectorRecipes: createVectorRecipesApi(settingsClients.vectorRecipes),
       identity: {
         account: createAccountApi(settingsClients.identity.account),
         link: createDeviceLinkApi(settingsClients.identity.link),

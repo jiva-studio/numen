@@ -58,6 +58,7 @@ const {
           :settings="installation.settings"
           :manager="installation.plugin"
           :connections="installation.connections"
+          :vector-recipes="installation.vectorRecipes"
           @back="goBack"
           @open-connections="selectPlugin('connections')"
         />

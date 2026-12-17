@@ -17,11 +17,12 @@ import (
 var declaredWidth = regexp.MustCompile(`bit\[(\d+)]`)
 
 // FitVectors makes the coarse index hold vectors of the width and recipe given
-// and fills it from the vectors that recipe already holds.
+// and fills it from the vectors that recipe already holds, and records the name
+// of the source the recipe is listed under.
 // The coarse index is built for one width. Two models of one width write bits
 // that mean different things, so the index records the recipe that filled it.
 // A chunk the recipe holds no vector for gets no row until it is embedded.
-func (d *VectorIndex) FitVectors(ctx context.Context, dims int, recipe string) error {
+func (d *VectorIndex) FitVectors(ctx context.Context, dims int, recipe, name string) error {
 	if dims <= 0 {
 		return fmt.Errorf("a vector of %d dimensions is not a vector", dims)
 	}
@@ -34,6 +35,9 @@ func (d *VectorIndex) FitVectors(ctx context.Context, dims int, recipe string) e
 		return err
 	}
 	if target == dims && recorded && filledBy == recipe {
+		if _, err := sqlwrite.Exec(ctx, d.write, recordRecipe, recipe, name, dims); err != nil {
+			return fmt.Errorf("record the name of the recipe: %w", err)
+		}
 		return nil
 	}
 
@@ -58,9 +62,15 @@ func (d *VectorIndex) FitVectors(ctx context.Context, dims int, recipe string) e
 		 ON CONFLICT (id) DO UPDATE SET recipe = excluded.recipe`, recipe); err != nil {
 			return fmt.Errorf("record the recipe that filled the vector index: %w", err)
 		}
+		if _, err := tx.ExecContext(ctx, recordRecipe, recipe, name, dims); err != nil {
+			return fmt.Errorf("record the name of the recipe: %w", err)
+		}
 		return nil
 	})
 }
+
+const recordRecipe = `INSERT INTO vector_recipes (recipe, name, width) VALUES (?, ?, ?)
+	ON CONFLICT (recipe) DO UPDATE SET name = excluded.name, width = excluded.width`
 
 func readCoarseRecipe(ctx context.Context, db *sql.DB) (string, bool, error) {
 	var recipe string

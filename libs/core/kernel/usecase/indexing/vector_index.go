@@ -7,7 +7,7 @@ import "context"
 type VectorIndex interface {
 	// FitVectors makes the index hold vectors of the width given, filled from
 	// the vectors already kept under the recipe.
-	FitVectors(ctx context.Context, dims int, recipe string) error
+	FitVectors(ctx context.Context, dims int, recipe, name string) error
 	// DeleteVectorsOfOtherRecipes removes the vectors kept under any recipe but
 	// the one given, and returns how many were removed.
 	DeleteVectorsOfOtherRecipes(ctx context.Context, recipe string) (int64, error)
