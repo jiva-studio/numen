@@ -12,7 +12,14 @@ const ITEMS: readonly VaultFile[] = [
     isNote: true,
     isAbsent: false,
   },
-  { path: 'Beds/Compost.md', title: 'Compost', folder: 'Beds', kind: 'text', isNote: true, isAbsent: false },
+  {
+    path: 'Beds/Compost.md',
+    title: 'Compost',
+    folder: 'Beds',
+    kind: 'text',
+    isNote: true,
+    isAbsent: false,
+  },
   {
     path: 'Plans/seed-catalog.pdf',
     title: 'seed-catalog.pdf',

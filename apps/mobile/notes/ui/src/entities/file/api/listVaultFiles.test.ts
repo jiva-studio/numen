@@ -51,7 +51,14 @@ describe('createFileApi.listVaultFiles', () => {
         isNote: true,
         isAbsent: false,
       },
-      { path: 'Cooking.md', title: 'Cooking', folder: '', kind: 'text', isNote: true, isAbsent: false },
+      {
+        path: 'Cooking.md',
+        title: 'Cooking',
+        folder: '',
+        kind: 'text',
+        isNote: true,
+        isAbsent: false,
+      },
       {
         path: 'Recipes/Winter/soup.jpg',
         title: 'soup.jpg',
@@ -74,7 +81,12 @@ describe('createFileApi.listVaultFiles', () => {
     })
 
     expect(
-      (await api.listVaultFiles()).map(({ path, kind, isNote, isAbsent }) => ({ path, kind, isNote, isAbsent })),
+      (await api.listVaultFiles()).map(({ path, kind, isNote, isAbsent }) => ({
+        path,
+        kind,
+        isNote,
+        isAbsent,
+      })),
     ).toStrictEqual([
       { path: 'Guide.pdf', kind: 'document', isNote: false, isAbsent: true },
       { path: 'LICENSE', kind: 'other', isNote: false, isAbsent: false },

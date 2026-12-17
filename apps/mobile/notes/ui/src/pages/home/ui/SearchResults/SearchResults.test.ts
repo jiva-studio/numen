@@ -3,8 +3,22 @@ import { mount } from '@vue/test-utils'
 import SearchResults from './SearchResults.vue'
 
 const FILES = [
-  { path: 'Peas.md', title: 'Peas', folder: '', kind: 'text' as const, isNote: true, isAbsent: false },
-  { path: 'Beans.md', title: 'Beans', folder: '', kind: 'text' as const, isNote: true, isAbsent: false },
+  {
+    path: 'Peas.md',
+    title: 'Peas',
+    folder: '',
+    kind: 'text' as const,
+    isNote: true,
+    isAbsent: false,
+  },
+  {
+    path: 'Beans.md',
+    title: 'Beans',
+    folder: '',
+    kind: 'text' as const,
+    isNote: true,
+    isAbsent: false,
+  },
 ]
 const PROPS = { vaultName: 'Garden', files: FILES, downloading: '' }
 

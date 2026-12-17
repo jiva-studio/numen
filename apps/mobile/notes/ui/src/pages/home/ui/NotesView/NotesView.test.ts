@@ -6,8 +6,22 @@ import NotesView from './NotesView.vue'
 const FILES: readonly VaultFile[] = [
   { path: 'Peas.md', title: 'Peas', folder: '', kind: 'text', isNote: true, isAbsent: false },
   { path: 'Beans.md', title: 'Beans', folder: 'Beds', kind: 'text', isNote: true, isAbsent: false },
-  { path: 'catalog.pdf', title: 'catalog.pdf', folder: 'Plans', kind: 'document', isNote: false, isAbsent: true },
-  { path: 'bed.jpg', title: 'bed.jpg', folder: 'Beds', kind: 'image', isNote: false, isAbsent: false },
+  {
+    path: 'catalog.pdf',
+    title: 'catalog.pdf',
+    folder: 'Plans',
+    kind: 'document',
+    isNote: false,
+    isAbsent: true,
+  },
+  {
+    path: 'bed.jpg',
+    title: 'bed.jpg',
+    folder: 'Beds',
+    kind: 'image',
+    isNote: false,
+    isAbsent: false,
+  },
 ]
 
 const mountView = (props: Partial<{ recent: string[]; query: string; downloading: string }> = {}) =>
@@ -69,7 +83,14 @@ describe('the notes of a vault', () => {
   })
 
   it('offers to remove the download of a text file that is no note', () => {
-    const list = { path: 'list.txt', title: 'list.txt', folder: '', kind: 'text' as const, isNote: false, isAbsent: false }
+    const list = {
+      path: 'list.txt',
+      title: 'list.txt',
+      folder: '',
+      kind: 'text' as const,
+      isNote: false,
+      isAbsent: false,
+    }
     const view = mount(NotesView, {
       props: { vaultName: 'Garden', files: [list], recent: [], query: '', downloading: '' },
     })

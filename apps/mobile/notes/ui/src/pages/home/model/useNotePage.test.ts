@@ -30,7 +30,13 @@ function createVault(bodies: Record<string, string>, failWrite = false) {
       },
     },
   })
-  return { notes: createNoteApi(createMobileClients(transport).notes), bodies, reads, writes, isHeld }
+  return {
+    notes: createNoteApi(createMobileClients(transport).notes),
+    bodies,
+    reads,
+    writes,
+    isHeld,
+  }
 }
 
 function openPage(vault: ReturnType<typeof createVault>) {
