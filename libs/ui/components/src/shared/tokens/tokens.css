@@ -254,8 +254,8 @@
   /* The phone. A control floating over a screen is a thumb wide, and a card
      rising above it and a screen moved aside are rounded like the device. */
   --numen-float-size: 3.5rem;
-  /* Where the floating bar stands above the bottom edge, clear of the home
-     indicator, and where a card rising above the bar stands. */
+  /* The offset of the floating bar from the bottom edge, clear of the home
+     indicator, and the offset of a card above the bar. */
   --numen-float-bottom: max(1.25rem, env(safe-area-inset-bottom));
   --numen-float-above: calc(var(--numen-float-bottom) + var(--numen-float-size) + 0.75rem);
   --numen-radius-sheet: 1.375rem;

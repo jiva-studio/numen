@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * One row of a list on a phone: the icon of its kind, a title on one line, a
- * quieter line under it, and a mark when what it stands for is not on the
+ * quieter line under it, and a mark when its item is not on the
  * device. The whole row is one button that opens it.
  */
 import { CloudDownload } from '@lucide/vue'

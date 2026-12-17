@@ -6,7 +6,7 @@
 export type ScreenMotion =
   'shown' | 'in-left' | 'in-right' | 'out-left' | 'out-right' | 'hidden-left' | 'hidden-right'
 
-/** Where the row stands: the screen in force, the one before it, and whether the row has moved at all. */
+/** The state of the row: the current screen, the one before it, and whether the row has moved at all. */
 export interface SwitchPosition {
   readonly current: number
   readonly previous: number

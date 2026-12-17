@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * The capsule of a floating bar: an avatar that opens what it stands for, then
- * one button per view, with a marker that slides under the view in force. The
- * capsule is navigation: the view in force is the current page.
+ * The capsule of a floating bar: an avatar button, then
+ * one button per view, with a marker that slides under the current view. The
+ * capsule is navigation: the current view is the current page.
  */
 import { computed } from 'vue'
 import { InitialAvatar } from '@/shared/ui/initial-avatar'

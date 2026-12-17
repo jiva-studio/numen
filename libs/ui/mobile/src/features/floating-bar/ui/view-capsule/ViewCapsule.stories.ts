@@ -80,7 +80,7 @@ export const SwitchesTheView: Story = {
   },
 }
 
-/** The avatar opens what it stands for. */
+/** A tap on the avatar emits open. */
 export const OpensTheAvatar: Story = {
   args: { onOpen: fn() },
   play: async ({ canvasElement, args }) => {

@@ -9,7 +9,7 @@ export function getSearchRest(count: number): string {
   return `calc(${count + 1} * 3rem + ${count} * 0.25rem + 1rem)`
 }
 
-/** How far the marker of the capsule stands from its start, for the view at `index` (the first is 0). */
+/** The offset of the capsule marker from its start, for the view at `index` (the first is 0). */
 export function getMarkerOffset(index: number): string {
   return `calc(3.5rem + ${index} * 3.25rem)`
 }
