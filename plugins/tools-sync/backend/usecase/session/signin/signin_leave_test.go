@@ -92,7 +92,7 @@ func TestSignIn_GoesOnForTheCallerThatStillWaits(t *testing.T) {
 	})
 }
 
-// stoppingIdentity is the identity of a host that answers a cancelled call only when the test releases it.
+// stoppingIdentity is the identity of a host that answers a canceled call only when the test releases it.
 type stoppingIdentity struct {
 	asked   chan struct{}
 	release chan struct{}
