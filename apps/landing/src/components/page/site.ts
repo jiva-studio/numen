@@ -3,7 +3,7 @@ export const DOCS = 'https://docs.numen.md'
 export const FORUM = 'https://forum.numen.md'
 export const GITHUB = 'https://github.com/jiva-studio/numen/'
 export const STUDIO = 'https://jiva.studio'
-export const SNAP = 'https://snapcraft.io/numen-md'
+const SNAP = 'https://snapcraft.io/numen-md'
 export const DOWNLOAD = '/#get'
 
 /** The studio's own profiles on other sites. */
