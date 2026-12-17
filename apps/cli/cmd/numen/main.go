@@ -37,6 +37,7 @@ func run() (code int) {
 	cfg := platform.GetConfig()
 	cfg.IndexPath = resolveIndexPath(os.Args[1:], cfg.IndexPath)
 	services := platform.NewPluginServices(platform.TargetNotes, cfg.IndexPath)
+	// gomutants:disable-next-line STATEMENT_REMOVE reason="applyDebugRunMode does nothing in a build without the numen_debug tag, which is the build mutated"
 	applyDebugRunMode(services.Preferences.SetRunMode)
 	services.Execution.Runtime.SetSafeMode(cfg.SafeMode)
 	// A run whose plugins did not stop reports it, and fails if nothing else did.
@@ -55,6 +56,7 @@ func run() (code int) {
 		fmt.Fprintln(os.Stderr, "numen:", err)
 		return 1
 	}
+	// gomutants:disable-next-line STATEMENT_REMOVE reason="configureLocations applies the same settings file again for every session and replaces the machine of this configuration, which nothing reads before"
 	cfg = cfg.WithAppliedSettings(services.Execution, services.Preferences, services.Resources, applied)
 	return cli.Execute(ctx, os.Stdout, os.Stderr, os.Args[1:], makeDeps(ctx, cfg, services))
 }
