@@ -1,6 +1,6 @@
 /**
- * What the phone asks of its native half for the recovery words, and the reason it shows when the phone refuses. The
- * native half is the NumenCore plugin of Capacitor.
+ * What the phone asks of its native half for the recovery words, and the reason it shows when the phone rejects the
+ * call. The native half is the NumenCore plugin of Capacitor.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as Capacitor from '@capacitor/core'
@@ -42,7 +42,7 @@ describe('createRecoveryWordsApi', () => {
     expect(state.ok ? '' : state.error.trim()).not.toBe('')
   })
 
-  it('shows a reason when the phone refuses with no error', async () => {
+  it('shows a reason when the phone rejects the call with no error', async () => {
     numenCore.getRecoveryWordsState.mockRejectedValue('denied')
 
     const state = await createRecoveryWordsApi().getState()

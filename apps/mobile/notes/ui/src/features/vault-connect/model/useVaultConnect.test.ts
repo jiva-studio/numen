@@ -10,30 +10,30 @@ import { PHONE_VAULT_ID, SYNC_SERVICE, createRemoteVault } from '@/shared/testin
 import { useVaultConnect } from './useVaultConnect'
 
 function createGate() {
-  let held: string | undefined
+  let blockedMethod: string | undefined
   let release: () => void = () => undefined
   let opened = Promise.resolve()
-  let heldCount = 0
+  let blockedCount = 0
   return {
     close(method: string): void {
-      held = method
+      blockedMethod = method
       opened = new Promise((resolve) => {
         release = resolve
       })
     },
     open(): void {
-      held = undefined
+      blockedMethod = undefined
       release()
     },
-    async waitForHeld(): Promise<void> {
-      for (let attempt = 0; attempt < 50 && heldCount === 0; attempt++) {
+    async waitForBlocked(): Promise<void> {
+      for (let attempt = 0; attempt < 50 && blockedCount === 0; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 0))
       }
     },
     wrap(fetcher: typeof fetch): typeof fetch {
       return async (input, init) => {
-        if (held !== undefined && String(input).endsWith(`/${held}`)) {
-          heldCount += 1
+        if (blockedMethod !== undefined && String(input).endsWith(`/${blockedMethod}`)) {
+          blockedCount += 1
           await opened
         }
         return fetcher(input, init)
@@ -245,7 +245,7 @@ describe('useVaultConnect', () => {
 
     gate.close('ConnectVault')
     const confirming = connect.confirmation.confirm()
-    await gate.waitForHeld()
+    await gate.waitForBlocked()
     expect(connect.isBusy.value).toBe(true)
     await connect.connectNew()
     gate.open()
@@ -264,7 +264,7 @@ describe('useVaultConnect', () => {
 
     gate.close('PreviewConnect')
     const checking = connect.connectExisting('remote-Work')
-    await gate.waitForHeld()
+    await gate.waitForBlocked()
     await connect.confirmation.confirm()
     gate.open()
     await checking
