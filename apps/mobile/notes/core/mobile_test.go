@@ -47,14 +47,14 @@ func writeGraph(t *testing.T, root string) {
 	}
 }
 
-func askCore(t *testing.T, started *core.Core, port int, service, method string, body any) map[string]any {
+func askCore(ctx context.Context, t *testing.T, started *core.Core, port int, service, method string, body any) map[string]any {
 	t.Helper()
 	text, err := json.Marshal(body)
 	if err != nil {
 		t.Fatalf("asking %s: %v", method, err)
 	}
 	url := fmt.Sprintf("http://127.0.0.1:%d/numen.v1.%s/%s", port, service, method)
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, bytes.NewReader(text))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(text))
 	if err != nil {
 		t.Fatalf("asking %s: %v", method, err)
 	}
@@ -103,7 +103,7 @@ func TestStartAnswers(t *testing.T) {
 	})
 
 	ask := func(service, method string, body any) map[string]any {
-		return askCore(t, core, port, service, method, body)
+		return askCore(t.Context(), t, core, port, service, method, body)
 	}
 
 	names := func() []string {

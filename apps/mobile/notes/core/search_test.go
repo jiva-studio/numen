@@ -33,8 +33,8 @@ func TestTheNotesAreFoundByTheirText(t *testing.T) {
 		}
 	})
 
-	findPaths := func(query string) []string {
-		answer := askCore(t, started, port, "SearchService", "SearchText", map[string]any{"query": query, "mode": "SEARCH_MODE_WORDS"})
+	findPaths := func(ctx context.Context, query string) []string {
+		answer := askCore(ctx, t, started, port, "SearchService", "SearchText", map[string]any{"query": query, "mode": "SEARCH_MODE_WORDS"})
 		var paths []string
 		if results, hasResults := answer["results"]; hasResults && results != nil {
 			for _, result := range asList(t, results) {
@@ -50,7 +50,7 @@ func TestTheNotesAreFoundByTheirText(t *testing.T) {
 		defer cancel()
 		var found []string
 		for ctx.Err() == nil {
-			found = findPaths(query)
+			found = findPaths(ctx, query)
 			if slices.Contains(found, want) {
 				return
 			}
