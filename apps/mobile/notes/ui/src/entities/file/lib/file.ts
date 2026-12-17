@@ -45,7 +45,6 @@ const KINDS: Readonly<Record<string, RowKind>> = {
   flac: 'audio',
 }
 
-/** The kind of a file: a note is text, and the extension sets the kind of any other file. */
 function getFileKind(path: string, isNote: boolean): RowKind {
   if (isNote) return 'text'
   const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase()
