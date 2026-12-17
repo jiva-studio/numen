@@ -40,8 +40,8 @@ export function useChats(initial: readonly HomeChat[], ask: Ask, now: string) {
     addTurns(chatId, text, [{ isMine: true, text }])
     const reply = await ask(text)
     addTurns(chatId, text, [{ ...reply, isMine: false }])
-    const at = (chats.value.find((chat) => chat.id === chatId)?.turns.length ?? 1) - 1
-    answer.value = inChat === null ? { chatId, at } : null
+    const lastIndex = (chats.value.find((chat) => chat.id === chatId)?.turns.length ?? 1) - 1
+    answer.value = inChat === null ? { chatId, at: lastIndex } : null
   }
 
   return {

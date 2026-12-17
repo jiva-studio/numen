@@ -24,8 +24,8 @@ export interface MessageField {
 
 /**
  * The meaning of each press of the agent button. A tap opens the field, or
- * sends what it holds. A hold records into the field while the finger is down:
- * the caller writes what it hears into the text, and a cancelled hold puts the
+ * sends its text. A hold records into the field while the finger is down:
+ * the caller writes the recognized words into the text, and a cancelled hold puts the
  * text back as it was. A hold that opened the field and left it empty closes
  * it again. A pinned field is never closed.
  */

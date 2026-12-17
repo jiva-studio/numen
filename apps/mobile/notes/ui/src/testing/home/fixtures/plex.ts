@@ -30,28 +30,28 @@ const getTitle = (vault: StoryVault, path: string): string =>
 
 function getSides(vault: StoryVault, focus: string) {
   const entry = vault.entries.find((one) => one.path === focus)
-  const naming = (side: 'parents' | 'children' | 'jumps') =>
+  const findNaming = (side: 'parents' | 'children' | 'jumps') =>
     vault.entries.filter((one) => one[side]?.includes(focus)).map((one) => one.path)
   const join = (own: readonly string[] | undefined, other: readonly string[]) => [
     ...new Set([...(own ?? []), ...other]),
   ]
   return {
-    parents: join(entry?.parents, naming('children')),
-    children: join(entry?.children, naming('parents')),
-    jumps: join(entry?.jumps, naming('jumps')),
+    parents: join(entry?.parents, findNaming('children')),
+    children: join(entry?.children, findNaming('parents')),
+    jumps: join(entry?.jumps, findNaming('jumps')),
   }
 }
 
 function getGraph(vault: StoryVault, focus: string) {
-  const note = (path: string) => ({ path, title: getTitle(vault, path) })
+  const toNote = (path: string) => ({ path, title: getTitle(vault, path) })
   if (!vault.entries.some((entry) => entry.path === focus)) return {}
   const { parents, children, jumps } = getSides(vault, focus)
   return {
-    focus: note(focus),
+    focus: toNote(focus),
     relatedNotes: [
-      ...parents.map((path) => ({ note: note(path), relation: NOTE_RELATION.PARENT })),
-      ...children.map((path) => ({ note: note(path), relation: NOTE_RELATION.CHILD })),
-      ...jumps.map((path) => ({ note: note(path), relation: NOTE_RELATION.JUMP })),
+      ...parents.map((path) => ({ note: toNote(path), relation: NOTE_RELATION.PARENT })),
+      ...children.map((path) => ({ note: toNote(path), relation: NOTE_RELATION.CHILD })),
+      ...jumps.map((path) => ({ note: toNote(path), relation: NOTE_RELATION.JUMP })),
     ],
     noteConnections: [
       ...parents.map((path) => ({ first: path, second: focus, role: NOTE_ROLE.CHILD })),

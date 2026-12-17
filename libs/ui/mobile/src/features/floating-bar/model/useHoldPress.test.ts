@@ -34,7 +34,7 @@ describe('a press lifted before the delay', () => {
 })
 
 describe('a press kept down past the delay', () => {
-  it('holds until the finger is lifted, and keeps what it held', () => {
+  it('keeps the hold until pointerup and ends it as kept', () => {
     const { press, manual, actions } = createPress()
     press.onPointerDown(down())
     manual.fire()
@@ -53,7 +53,7 @@ describe('a press kept down past the delay', () => {
     expect(actions.onTap).not.toHaveBeenCalled()
   })
 
-  it('follows a slide to the left and lets go past the distance without keeping', () => {
+  it('tracks a slide to the left and cancels the hold past the cancel distance', () => {
     const { press, manual, actions } = createPress()
     press.onPointerDown(down(300))
     manual.fire()
@@ -74,7 +74,7 @@ describe('a press kept down past the delay', () => {
     expect(press.slide.value).toBe(0)
   })
 
-  it('lets go without keeping when the browser takes the pointer', () => {
+  it('cancels the hold on pointercancel', () => {
     const { press, manual, actions } = createPress()
     press.onPointerDown(down())
     manual.fire()

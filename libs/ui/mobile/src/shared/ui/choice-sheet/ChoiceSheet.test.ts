@@ -46,7 +46,7 @@ describe('a sheet of choices', () => {
     expect(current.map((one) => one.textContent?.trim().slice(0, 7))).toEqual(['GGarden'])
   })
 
-  it('hands on the id of a choice and closes', async () => {
+  it('emits the id of a choice and closes', async () => {
     const sheet = mountSheet()
     await flushPromises()
     getButtons()

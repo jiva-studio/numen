@@ -35,7 +35,7 @@ describe('the files of a vault', () => {
 })
 
 describe('a chat', () => {
-  it('is shown by what the agent did last, or what was said last', () => {
+  it('is previewed by the last action, else the last text', () => {
     const turns = [
       { isMine: true, text: 'Add peas' },
       { isMine: false, text: '', action: 'Added peas' },

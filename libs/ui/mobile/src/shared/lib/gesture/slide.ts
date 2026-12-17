@@ -1,26 +1,26 @@
 /**
- * Sliding a held finger to the left to let go of what it holds, in CSS pixels
+ * Sliding a held finger to the left to cancel the hold, in CSS pixels
  * of the pointer. Only a slide to the left counts; a slide to the right is
  * none.
  */
 
-/** How far the finger slides before what it holds is let go. */
+/** How far the finger slides before the hold is cancelled. */
 const CANCEL_DISTANCE = 120
 
 /** How far the finger slides before the way out is marked. */
 const CANCEL_WARNING = 90
 
-/** The slide of a finger that went down at `from` and stands at `at`: zero or less. */
+/** The slide of a finger that went down at `from` and is now at `at`: zero or less. */
 export function getSlide(from: number, at: number): number {
   return Math.min(0, at - from)
 }
 
-/** Whether a slide has gone far enough to let go. */
+/** Whether a slide has gone far enough to cancel the hold. */
 export function isCancelReached(slide: number): boolean {
   return slide < -CANCEL_DISTANCE
 }
 
-/** Whether a slide is close enough to letting go that the way out is marked. */
+/** Whether a slide is close enough to the cancel distance that the close button is marked. */
 export function isCancelNear(slide: number): boolean {
   return slide < -CANCEL_WARNING
 }

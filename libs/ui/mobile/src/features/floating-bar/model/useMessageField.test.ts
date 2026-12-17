@@ -61,7 +61,7 @@ describe('a tap on the agent button', () => {
 })
 
 describe('a hold on the agent button', () => {
-  it('opens the field and records while held', () => {
+  it('opens the field and starts recording on a hold', () => {
     const { ports, field, hold } = createField()
     hold()
     expect(ports.isOpen.value).toBe(true)

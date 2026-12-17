@@ -3,7 +3,7 @@
  * An answer that arrived while its chat is not on screen: a card above the
  * floating bar with the first two lines of it. Tapping the text opens it, the
  * optional action beside it (Undo) acts on it, and a swipe down puts the card
- * away. A screen reader is told the text as it arrives.
+ * away. The card is a status region, so a screen reader announces the text.
  */
 import { ref } from 'vue'
 import { isDismissSwipe } from '@/shared/lib/gesture'

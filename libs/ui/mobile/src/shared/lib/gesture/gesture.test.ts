@@ -38,19 +38,19 @@ describe('a swipe down a card', () => {
   })
 })
 
-describe('a held finger sliding left', () => {
+describe('the slide of a hold', () => {
   it('counts only a slide to the left', () => {
     expect(getSlide(200, 260)).toBe(0)
     expect(getSlide(200, 150)).toBe(-50)
   })
 
-  it('marks the way out before it lets go', () => {
+  it('marks the cancel warning before the cancel distance', () => {
     expect(isCancelNear(-91)).toBe(true)
     expect(isCancelReached(-91)).toBe(false)
     expect(isCancelReached(-121)).toBe(true)
   })
 
-  it('moves what is held half as far and fades it no further than three tenths', () => {
+  it('shifts the field by half the slide and fades it to an opacity of 0.3 at least', () => {
     expect(getSlideShift(-50)).toBe(-25)
     expect(getSlideOpacity(0)).toBe(1)
     expect(getSlideOpacity(-100)).toBe(0.5)

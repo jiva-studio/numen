@@ -39,7 +39,7 @@ export function useHoldPress(timer: Timer, actions: HoldPressActions): HoldPress
   let pending: number | null = null
   let isClickSpent = false
 
-  const stopPending = (): void => {
+  const cancelPendingHold = (): void => {
     if (pending === null) return
     timer.stop(pending)
     pending = null
@@ -59,7 +59,7 @@ export function useHoldPress(timer: Timer, actions: HoldPressActions): HoldPress
     actions.onHoldStart()
   }
 
-  onScopeDispose(stopPending)
+  onScopeDispose(cancelPendingHold)
 
   return {
     isHeld,
@@ -69,7 +69,7 @@ export function useHoldPress(timer: Timer, actions: HoldPressActions): HoldPress
       isClickSpent = false
       capturePointer(event)
       startX = event.clientX
-      stopPending()
+      cancelPendingHold()
       pending = timer.start(startHold, HOLD_DELAY)
     },
     onPointerMove: (event) => {
@@ -78,11 +78,11 @@ export function useHoldPress(timer: Timer, actions: HoldPressActions): HoldPress
       if (isCancelReached(slide.value)) endHold(false)
     },
     onPointerUp: () => {
-      stopPending()
+      cancelPendingHold()
       if (isHeld.value) endHold(true)
     },
     onPointerCancel: () => {
-      stopPending()
+      cancelPendingHold()
       if (isHeld.value) endHold(false)
     },
     onClick: () => {

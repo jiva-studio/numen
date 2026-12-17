@@ -23,7 +23,7 @@ describe('the capsule of views', () => {
     expect(capsule.emitted('update:modelValue')).toEqual([['chats']])
   })
 
-  it('opens what the avatar stands for and changes no view', async () => {
+  it('emits open on an avatar tap and keeps the view', async () => {
     const capsule = mountCapsule()
     await capsule.get('[aria-label="Garden, switch"]').trigger('click')
     expect(capsule.emitted('open')).toHaveLength(1)

@@ -23,6 +23,6 @@ describe('the results of a search', () => {
 
   it('say so when nothing is found', () => {
     const results = mount(SearchResults, { props: { vault: VAULT, query: 'kale' } })
-    expect(results.text()).toContain('Nothing matches')
+    expect(results.text()).toContain('No matches')
   })
 })

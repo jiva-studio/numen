@@ -11,7 +11,7 @@ import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
 import { getStoryBrowser } from '../../../../libs/ui/components/.storybook/browser'
-import { storyAliases, storyPlugins } from './.storybook/vite.config'
+import { storyAliases, createStoryPlugins } from './.storybook/vite.config'
 
 export default defineConfig({
   test: {
@@ -41,7 +41,7 @@ export default defineConfig({
       },
       {
         plugins: [
-          ...storyPlugins(),
+          ...createStoryPlugins(),
           storybookTest({ configDir: fileURLToPath(new URL('./.storybook', import.meta.url)) }),
         ],
         resolve: { alias: storyAliases },

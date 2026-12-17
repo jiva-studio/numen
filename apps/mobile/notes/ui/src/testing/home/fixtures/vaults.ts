@@ -192,7 +192,7 @@ export const VAULTS: Readonly<Record<string, StoryVault>> = { garden: GARDEN, wo
 
 /** The vaults the sheet offers, with `current` marked: the two on the phone and one in Numen Sync. */
 export function getVaultSections(current: string): readonly SheetSection[] {
-  const meta = (vault: StoryVault) => `${vault.items.length} items · synced`
+  const getMeta = (vault: StoryVault) => `${vault.items.length} items · synced`
   return [
     {
       id: 'phone',
@@ -200,7 +200,7 @@ export function getVaultSections(current: string): readonly SheetSection[] {
       choices: [GARDEN, WORK].map((vault) => ({
         id: vault.id,
         name: vault.name,
-        meta: meta(vault),
+        meta: getMeta(vault),
         initial: vault.initial,
         hue: vault.hue,
         isCurrent: vault.id === current,

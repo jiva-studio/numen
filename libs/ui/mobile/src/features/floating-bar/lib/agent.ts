@@ -11,7 +11,7 @@ export interface AgentState {
   readonly hasText: boolean
 }
 
-/** What a tap on the agent button does: open the message field, send what it holds, or nothing. */
+/** What a tap on the agent button does: open the message field, send its text, or nothing. */
 export type AgentTap = 'open' | 'send' | 'none'
 
 /** The icon of the agent button in a state. */

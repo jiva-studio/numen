@@ -94,7 +94,7 @@
       "entry": [
         "src/main.ts!",
         "src/**/*.test.ts",
-        "src/**/testing/**/*.ts",
+        "src/**/testing/**/*.{ts,vue}",
         "src/**/*.stories.ts",
         ".storybook/**/*.{ts,js}"
       ],

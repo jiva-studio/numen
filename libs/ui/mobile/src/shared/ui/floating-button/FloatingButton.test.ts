@@ -24,7 +24,7 @@ describe('a floating button', () => {
     expect(button.emitted('click')).toHaveLength(1)
   })
 
-  it('takes focus when asked', () => {
+  it('focuses the button through focus()', () => {
     const button = mount(FloatingButton, { props: { label: 'Back' }, attachTo: document.body })
     button.vm.focus()
     expect(document.activeElement).toBe(button.element)

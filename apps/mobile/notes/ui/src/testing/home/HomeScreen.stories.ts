@@ -12,7 +12,7 @@ import type { VaultChangeEvent } from '@numen/plugin-host'
 import { HomeScreen } from '.'
 import { PlexTab } from '@/pages/plex'
 import { CHATS, ask } from './fixtures/chats'
-import { useListening } from './fixtures/listening'
+import { useListeningStandIn } from './fixtures/listening'
 import { startPlex } from './fixtures/plex'
 import { GARDEN, VAULTS, getVaultSections } from './fixtures/vaults'
 
@@ -59,7 +59,7 @@ const meta: Meta = {
         chats: CHATS,
         ask,
         watchNothing,
-        listen: useListening(message),
+        listen: useListeningStandIn(message),
         onChooseVault,
       }
     },

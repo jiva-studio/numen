@@ -10,7 +10,7 @@ const mountCard = (props: Partial<InstanceType<typeof AnswerCard>['$props']> = {
 const pointer = (clientY: number) => ({ clientY, button: 0 })
 
 describe('an answer card', () => {
-  it('is told to a screen reader as it arrives', () => {
+  it('is a status region for screen readers', () => {
     expect(mountCard().attributes('role')).toBe('status')
   })
 

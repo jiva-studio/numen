@@ -24,7 +24,7 @@ export interface BarMode {
   readonly hasPage: boolean
 }
 
-/** Where each part of the bar stands in a mode. */
+/** The place of each part of the bar in a mode. */
 export interface BarPlaces {
   readonly capsule: BarPlace
   readonly search: BarPlace

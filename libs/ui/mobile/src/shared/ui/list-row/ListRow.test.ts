@@ -20,7 +20,7 @@ describe('a row', () => {
     expect(row.emitted('open')).toHaveLength(1)
   })
 
-  it('says that what it stands for is not on the device', () => {
+  it('labels the not-downloaded mark', () => {
     expect(mountRow({ isAbsent: true }).find('[aria-label="Not downloaded"]').exists()).toBe(true)
   })
 

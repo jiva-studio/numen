@@ -10,7 +10,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { DARK, expectDark } from '@/shared/fixtures/theme'
 import { FloatingButton } from '@/shared/ui/floating-button'
 import { AVATAR, VIEWS } from '../../fixtures/bar'
-import { useListening } from '../../fixtures/listening'
+import { useListeningStandIn } from '../../fixtures/listening'
 import { BAR_WORDS } from '../../fixtures/words'
 import FloatingBar from './FloatingBar.vue'
 
@@ -37,7 +37,7 @@ const meta: Meta<Knobs> = {
       const isSearching = ref(args.isSearching)
       const message = ref('')
       const isComposing = ref(args.isComposing)
-      const listen = useListening(message)
+      const listen = useListeningStandIn(message)
       return {
         args,
         view,

@@ -77,7 +77,7 @@ describe('a bar under a page', () => {
     expect(isReachable(bar, '.message-field__agent')).toBe(true)
   })
 
-  it('keeps a pinned message field open beside the page buttons', () => {
+  it('shows a pinned message field beside the page buttons', () => {
     const bar = mountBar({ hasPage: true, isPinned: true })
     expect(bar.get('.message-field__box').attributes('inert')).toBeUndefined()
     expect(bar.find('.message-field__close').exists()).toBe(false)
@@ -85,7 +85,7 @@ describe('a bar under a page', () => {
 })
 
 describe('a bar under the keyboard', () => {
-  it('rises by the height the keyboard covers and settles when it goes', async () => {
+  it('moves up by the keyboard inset and back down when the inset is zero', async () => {
     const keyboard = createManualKeyboard()
     const bar = mountBar({ keyboard: keyboard.keyboard })
     keyboard.raise(320)

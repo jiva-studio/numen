@@ -11,7 +11,7 @@ import { browserTimer } from '@/shared/api/timer'
 import { LONG } from '@/shared/fixtures/prose'
 import { DARK, expectDark } from '@/shared/fixtures/theme'
 import { createManualTimer } from '@/shared/fixtures/timer'
-import { useListening } from '../../fixtures/listening'
+import { useListeningStandIn } from '../../fixtures/listening'
 import { BAR_WORDS } from '../../fixtures/words'
 import MessageField from './MessageField.vue'
 
@@ -34,7 +34,7 @@ const meta: Meta<Knobs> = {
     setup: () => {
       const text = ref(args.text)
       const isOpen = ref(args.isOpen)
-      const listen = useListening(text)
+      const listen = useListeningStandIn(text)
       const onRecord = (step: 'start' | 'stop' | 'cancel') => {
         listen(step)
         args.onRecord?.(step)
@@ -62,7 +62,7 @@ const pressAt = (target: Element, x: number) => ({ target, coords: { clientX: x,
 /** At rest: the agent button alone, its chat mark filled. */
 export const AMessageField: Story = {}
 
-/** Open and empty: the button sits inside on the accent and offers to talk. */
+/** Open and empty: the button is inside the field on the accent and offers to talk. */
 export const Open: Story = { args: { isOpen: true } }
 
 /** Open with words: the button offers to send. */

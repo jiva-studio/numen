@@ -7,7 +7,7 @@ import { onBeforeUnmount, type Ref } from 'vue'
 
 const SAID = 'Add buy tomato seeds to my seeds list for next year'.split(' ')
 
-export function useListening(text: Ref<string>) {
+export function useListeningStandIn(text: Ref<string>) {
   let ticker: ReturnType<typeof setInterval> | undefined
   let before = ''
   let heard = 0

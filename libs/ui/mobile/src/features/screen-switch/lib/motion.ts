@@ -1,7 +1,7 @@
 /**
  * How a screen of a row moves when the row switches from one screen to
  * another. The screen leaving shrinks, both slide, and the screen arriving
- * grows; a screen arrives from the side it stands on in the row.
+ * grows; a screen enters from its side of the row.
  */
 export type ScreenMotion =
   'shown' | 'in-left' | 'in-right' | 'out-left' | 'out-right' | 'hidden-left' | 'hidden-right'

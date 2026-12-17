@@ -7,7 +7,7 @@ describe('an avatar', () => {
     expect(mount(InitialAvatar, { props: { initial: 'G', hue: 4 } }).text()).toBe('G')
   })
 
-  it('is hidden from a screen reader, which hears the name of what holds it', () => {
+  it('is hidden from screen readers; the button around it carries the name', () => {
     expect(
       mount(InitialAvatar, { props: { initial: 'G', hue: 4 } }).attributes('aria-hidden'),
     ).toBe('true')

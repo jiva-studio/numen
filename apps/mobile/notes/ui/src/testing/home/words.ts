@@ -16,7 +16,7 @@ export const WORDS = {
   markdown: 'Markdown of the note',
   absent: 'Not downloaded',
   absentMeta: 'not downloaded',
-  noMatch: 'Nothing matches',
+  noMatch: 'No matches',
   results: 'Results',
   openChat: 'Open the chat',
   openNote: 'Open note',

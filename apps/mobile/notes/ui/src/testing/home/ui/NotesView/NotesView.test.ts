@@ -39,7 +39,7 @@ describe('the notes of a vault', () => {
 
   it('says so when a query finds nothing', () => {
     const view = mount(NotesView, { props: { vault: VAULT, recent: [], query: 'kale' } })
-    expect(view.text()).toContain('Nothing matches')
+    expect(view.text()).toContain('No matches')
   })
 
   it('passes the path of a row pressed on', async () => {

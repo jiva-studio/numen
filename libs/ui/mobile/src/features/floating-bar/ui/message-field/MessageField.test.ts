@@ -85,7 +85,7 @@ describe('a pinned field', () => {
 })
 
 describe('a hold of the agent button', () => {
-  it('records while held, saying so, and stops when lifted', async () => {
+  it('emits start on a hold, shows the listening placeholder, and emits stop on pointerup', async () => {
     const { field, manual, agent } = createMessageField()
     await agent().trigger('pointerdown', down)
     manual.fire()
@@ -98,7 +98,7 @@ describe('a hold of the agent button', () => {
     expect(field.emitted('record')).toEqual([['start'], ['stop']])
   })
 
-  it('marks the close button as a slide comes near cancelling, and cancels past it', async () => {
+  it('marks the close button near the cancel distance and emits cancel past it', async () => {
     const { field, manual, agent } = createMessageField()
     await agent().trigger('pointerdown', down)
     manual.fire()
@@ -109,7 +109,7 @@ describe('a hold of the agent button', () => {
     expect(field.emitted('record')).toEqual([['start'], ['cancel']])
   })
 
-  it('does not take focus into the field it opens, so no keyboard covers the screen', async () => {
+  it('keeps focus out of the field opened by a hold, so no keyboard opens', async () => {
     const { field, manual, agent } = createMessageField()
     await agent().trigger('pointerdown', down)
     manual.fire()
