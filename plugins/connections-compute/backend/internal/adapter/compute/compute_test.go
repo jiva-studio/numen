@@ -16,13 +16,13 @@ import (
 
 const token = "session-1"
 
-// now is the time of this machine in the tests, before the end of the limit of the fake.
-var now = time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
+// getNow returns the time of this machine in the tests, before the end of the limit of the fake.
+func getNow() time.Time { return time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC) }
 
 func newServer(t *testing.T) (*compute.Server, *fakecompute.Server) {
 	t.Helper()
 	fake := fakecompute.NewServer(t, token)
-	return compute.New(func() string { return fake.URL }, http.DefaultClient, func() time.Time { return now }), fake
+	return compute.New(func() string { return fake.URL }, http.DefaultClient, getNow), fake
 }
 
 func TestEmbedTextsSendsTheModelAndTheTextsAndReturnsTheVectorsInOrder(t *testing.T) {
@@ -68,7 +68,7 @@ func TestAServerThatFailsOrDoesNotAnswerIsUnreachable(t *testing.T) {
 	closed.Close()
 
 	for _, address := range []string{failing.URL, closed.URL} {
-		server := compute.New(func() string { return address }, http.DefaultClient, func() time.Time { return now })
+		server := compute.New(func() string { return address }, http.DefaultClient, getNow)
 
 		_, err := server.EmbedTexts(t.Context(), token, embedding.Batch{Model: fakecompute.Model, Texts: []string{"passage: tide"}})
 
@@ -87,9 +87,11 @@ func TestAnAnswerWithoutAVectorForEachTextIsRefused(t *testing.T) {
 		`not json`,
 	} {
 		answering := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write([]byte(body))
+			if _, err := w.Write([]byte(body)); err != nil {
+				t.Error(err)
+			}
 		}))
-		server := compute.New(func() string { return answering.URL }, http.DefaultClient, func() time.Time { return now })
+		server := compute.New(func() string { return answering.URL }, http.DefaultClient, getNow)
 
 		vectors, err := server.EmbedTexts(t.Context(), token, embedding.Batch{Model: fakecompute.Model, Texts: []string{"a", "b"}})
 		answering.Close()
@@ -102,10 +104,12 @@ func TestAnAnswerWithoutAVectorForEachTextIsRefused(t *testing.T) {
 
 func TestTheVectorsFollowTheIndexOfTheAnswer(t *testing.T) {
 	answering := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"model":"m","data":[{"index":1,"embedding":[2]},{"index":0,"embedding":[1]}]}`))
+		if _, err := w.Write([]byte(`{"model":"m","data":[{"index":1,"embedding":[2]},{"index":0,"embedding":[1]}]}`)); err != nil {
+			t.Error(err)
+		}
 	}))
 	t.Cleanup(answering.Close)
-	server := compute.New(func() string { return answering.URL }, http.DefaultClient, func() time.Time { return now })
+	server := compute.New(func() string { return answering.URL }, http.DefaultClient, getNow)
 
 	vectors, err := server.EmbedTexts(t.Context(), token, embedding.Batch{Model: "m", Texts: []string{"a", "b"}})
 
@@ -116,7 +120,7 @@ func TestTheVectorsFollowTheIndexOfTheAnswer(t *testing.T) {
 
 func TestAnAddressInClearTextToAnotherHostSendsNothing(t *testing.T) {
 	for _, address := range []string{"http://compute.example.org", "", "ftp://localhost"} {
-		server := compute.New(func() string { return address }, http.DefaultClient, func() time.Time { return now })
+		server := compute.New(func() string { return address }, http.DefaultClient, getNow)
 
 		_, err := server.EmbedTexts(t.Context(), token, embedding.Batch{Model: fakecompute.Model, Texts: []string{"passage: tide"}})
 

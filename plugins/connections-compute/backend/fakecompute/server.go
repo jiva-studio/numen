@@ -69,7 +69,7 @@ type Server struct {
 // test ends.
 func NewServer(tb testing.TB, token string) *Server {
 	tb.Helper()
-	s := &Server{token: token, model: Model, dimensions: Dimensions, limit: math.MaxInt}
+	s := &Server{URL: "", mu: sync.Mutex{}, token: token, model: Model, dimensions: Dimensions, used: 0, limit: math.MaxInt, embedded: nil}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+EmbeddingsPath, s.serveEmbeddings)
 	httpServer := httptest.NewServer(mux)
