@@ -49,16 +49,9 @@ func (s *server) EmbedTexts(_ context.Context, token string, batch embedding.Bat
 	return embedding.Vectors{Model: s.model, Vectors: vectors}, nil
 }
 
-type ids struct{ next int }
-
-func (i *ids) NewRequestID() string {
-	i.next++
-	return fmt.Sprintf("request-%d", i.next)
-}
-
 func newEmbed(tokens []string, remote *server) (*embed.Embed, *sessions) {
 	held := &sessions{tokens: tokens}
-	return embed.New(embed.Deps{Sessions: held, Server: remote, IDs: &ids{}}), held
+	return embed.New(embed.Deps{Sessions: held, Server: remote}), held
 }
 
 func TestIndexTextsSendsThePassagesInBatchesOfBoundedSize(t *testing.T) {
@@ -77,11 +70,8 @@ func TestIndexTextsSendsThePassagesInBatchesOfBoundedSize(t *testing.T) {
 	if len(remote.batches) != 2 || len(remote.batches[0].Texts) != embedding.MaxBatch || len(remote.batches[1].Texts) != 3 {
 		t.Fatalf("batches %d, want one of %d texts and one of 3", len(remote.batches), embedding.MaxBatch)
 	}
-	if remote.batches[0].RequestID == remote.batches[1].RequestID {
-		t.Error("two batches share a request id")
-	}
 	for _, batch := range remote.batches {
-		if batch.Purpose != embedding.PurposePassage || !strings.HasPrefix(batch.Texts[0], embedding.PassagePrefix) {
+		if batch.Model != embedding.GetComputeModel().Name || !strings.HasPrefix(batch.Texts[0], embedding.PassagePrefix) {
 			t.Errorf("batch %+v is not of passages", batch)
 		}
 	}
@@ -95,12 +85,12 @@ func TestEmbedQueriesSendsTheQueriesWithTheirPrefix(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if batch := remote.batches[0]; batch.Purpose != embedding.PurposeQuery || !slices.Equal(batch.Texts, []string{"query: spring tide"}) {
+	if batch := remote.batches[0]; batch.Model != embedding.GetComputeModel().Name || !slices.Equal(batch.Texts, []string{"query: spring tide"}) {
 		t.Errorf("batch = %+v, want the query with its prefix", batch)
 	}
 }
 
-func TestARefusedTokenIsRefreshedAndTheBatchSentAgainWithTheSameRequestID(t *testing.T) {
+func TestARefusedTokenIsRefreshedAndTheBatchSentAgain(t *testing.T) {
 	remote := &server{accepted: "session-2", model: embedding.GetComputeModel().Name}
 	embeddings, held := newEmbed([]string{"session-1", "session-2"}, remote)
 
@@ -111,9 +101,6 @@ func TestARefusedTokenIsRefreshedAndTheBatchSentAgainWithTheSameRequestID(t *tes
 	}
 	if !slices.Equal(held.refreshs, []string{"session-1"}) || !slices.Equal(remote.tokens, []string{"session-1", "session-2"}) {
 		t.Errorf("refreshed %v and sent %v, want one refresh of session-1 and then session-2", held.refreshs, remote.tokens)
-	}
-	if remote.batches[0].RequestID != remote.batches[1].RequestID {
-		t.Errorf("the retry has the request id %q, not %q", remote.batches[1].RequestID, remote.batches[0].RequestID)
 	}
 }
 

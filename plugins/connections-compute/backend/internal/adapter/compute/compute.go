@@ -1,73 +1,162 @@
-// Package compute is the Compute server, reached through the client of the Compute protocol.
+// Package compute is the Compute server, reached through its OpenAI-compatible embeddings endpoint with the
+// session of this device as the bearer.
 package compute
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/url"
+	"strconv"
+	"strings"
+	"time"
 
-	"github.com/jiva-studio/numen/libs/shared/computeprotocol/client"
-	computev1 "github.com/jiva-studio/numen/libs/shared/computeprotocol/gen/numen/compute/v1"
 	"github.com/jiva-studio/numen/libs/shared/netaddr"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/embedding"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/session"
 )
 
+const (
+	// embeddingsPath is the path of the embeddings endpoint under the address of the server.
+	embeddingsPath = "/v1/embeddings"
+	// maxResponseBytes bounds the answer that is read into memory.
+	maxResponseBytes = 64 << 20
+)
+
+// errInvalidAnswer means the server answered something that is not one vector for each text.
+var errInvalidAnswer = errors.New("the Compute server answered no vector for each text")
+
 // Server is the Compute server at the address a setting holds.
 type Server struct {
 	address func() string
 	http    *http.Client
+	now     func() time.Time
 }
 
-// New returns the server at the address address returns at each call, reached with httpClient. An address must be
-// https, or http on this computer: the session never goes to another host in clear text.
-func New(address func() string, httpClient *http.Client) *Server {
-	return &Server{address: address, http: httpClient}
+// New returns the server at the address address returns at each call, reached with httpClient; now reads a
+// Retry-After given as a date. An address must be https, or http on this computer: the session never goes to
+// another host in clear text.
+func New(address func() string, httpClient *http.Client, now func() time.Time) *Server {
+	return &Server{address: address, http: httpClient, now: now}
 }
 
-// EmbedTexts returns the vectors of the texts of the batch, made with the session of token.
+type embedBody struct {
+	Model string   `json:"model"`
+	Input []string `json:"input"`
+}
+
+type embedAnswer struct {
+	Data []struct {
+		Index     *int      `json:"index"`
+		Embedding []float32 `json:"embedding"`
+	} `json:"data"`
+	Model string `json:"model"`
+}
+
+// EmbedTexts returns the vectors of the texts of the batch, made with the session of token. A refused session is
+// session.ErrUnauthenticated, a reached limit a session.LimitReachedError and a server that does not answer
+// session.ErrUnreachable.
 func (s *Server) EmbedTexts(ctx context.Context, token string, batch embedding.Batch) (embedding.Vectors, error) {
-	compute, err := s.getClient()
+	destination, err := s.getEndpoint()
 	if err != nil {
 		return embedding.Vectors{}, err
 	}
-	purpose := computev1.EmbedPurpose_EMBED_PURPOSE_PASSAGE
-	if batch.Purpose == embedding.PurposeQuery {
-		purpose = computev1.EmbedPurpose_EMBED_PURPOSE_QUERY
-	}
-	answer, err := compute.EmbedTexts(ctx, token, &computev1.EmbedTextsRequest{RequestId: batch.RequestID, Texts: batch.Texts, Purpose: purpose})
+	body, err := json.Marshal(embedBody{Model: batch.Model, Input: batch.Texts})
 	if err != nil {
-		return embedding.Vectors{}, readError(err)
+		return embedding.Vectors{}, err
 	}
-	vectors := make([][]float32, len(answer.GetVectors()))
-	for i, one := range answer.GetVectors() {
-		vectors[i] = one.GetValues()
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, destination, bytes.NewReader(body))
+	if err != nil {
+		return embedding.Vectors{}, err
 	}
-	return embedding.Vectors{Model: answer.GetModel(), Vectors: vectors}, nil
-}
-
-func (s *Server) getClient() (*client.Client, error) {
-	address := s.address()
-	parsed, err := url.Parse(address)
-	if err != nil || (parsed.Scheme != "https" && (parsed.Scheme != "http" || !netaddr.IsLoopbackHost(parsed.Hostname()))) {
-		return nil, session.ErrInsecureAddress
-	}
-	return client.NewClient(address, s.http), nil
-}
-
-func readError(err error) error {
-	if limit, isLimit := errors.AsType[*client.LimitReachedError](err); isLimit {
-		return errors.Join(session.LimitReachedError{Until: limit.Until}, err)
-	}
-	for _, item := range []struct{ wire, domain error }{
-		{client.ErrUpdateRequired, session.ErrUpdateRequired},
-		{client.ErrUnauthenticated, session.ErrUnauthenticated},
-		{client.ErrUnreachable, session.ErrUnreachable},
-	} {
-		if errors.Is(err, item.wire) {
-			return errors.Join(item.domain, err)
+	request.Header.Set("Accept", "application/json")
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Authorization", "Bearer "+token)
+	response, err := s.http.Do(request)
+	if err != nil {
+		if ctx.Err() != nil {
+			return embedding.Vectors{}, ctx.Err()
 		}
+		return embedding.Vectors{}, errors.Join(session.ErrUnreachable, err)
 	}
-	return err
+	defer closeBody(response.Body)
+	if response.StatusCode < 200 || response.StatusCode > 299 {
+		return embedding.Vectors{}, s.readStatus(response)
+	}
+	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
+	if err != nil {
+		return embedding.Vectors{}, errors.Join(session.ErrUnreachable, err)
+	}
+	var answer embedAnswer
+	if len(data) > maxResponseBytes || json.Unmarshal(data, &answer) != nil {
+		return embedding.Vectors{}, errInvalidAnswer
+	}
+	vectors, err := readVectors(answer, len(batch.Texts))
+	if err != nil {
+		return embedding.Vectors{}, err
+	}
+	return embedding.Vectors{Model: answer.Model, Vectors: vectors}, nil
+}
+
+func readVectors(answer embedAnswer, count int) ([][]float32, error) {
+	if len(answer.Data) != count {
+		return nil, errInvalidAnswer
+	}
+	vectors := make([][]float32, count)
+	for position, one := range answer.Data {
+		index := position
+		if one.Index != nil {
+			index = *one.Index
+		}
+		if index < 0 || index >= len(vectors) || vectors[index] != nil || len(one.Embedding) == 0 {
+			return nil, errInvalidAnswer
+		}
+		vectors[index] = one.Embedding
+	}
+	return vectors, nil
+}
+
+func (s *Server) getEndpoint() (string, error) {
+	parsed, err := url.Parse(s.address())
+	if err != nil || (parsed.Scheme != "https" && (parsed.Scheme != "http" || !netaddr.IsLoopbackHost(parsed.Hostname()))) {
+		return "", session.ErrInsecureAddress
+	}
+	parsed.RawQuery, parsed.Fragment, parsed.RawPath = "", "", ""
+	parsed.Path = strings.TrimSuffix(parsed.Path, "/") + embeddingsPath
+	return parsed.String(), nil
+}
+
+func (s *Server) readStatus(response *http.Response) error {
+	status := fmt.Errorf("the Compute server answered %s", response.Status)
+	switch code := response.StatusCode; {
+	case code == http.StatusUnauthorized || code == http.StatusForbidden:
+		return errors.Join(session.ErrUnauthenticated, status)
+	case code == http.StatusTooManyRequests:
+		now := s.now()
+		return errors.Join(session.LimitReachedError{Until: now.Add(parseRetryAfter(response.Header.Get("Retry-After"), now))}, status)
+	case code >= http.StatusInternalServerError:
+		return errors.Join(session.ErrUnreachable, status)
+	}
+	return status
+}
+
+func parseRetryAfter(value string, now time.Time) time.Duration {
+	value = strings.TrimSpace(value)
+	if seconds, err := strconv.ParseInt(value, 10, 32); err == nil {
+		return time.Duration(max(seconds, 0)) * time.Second
+	}
+	if date, err := http.ParseTime(value); err == nil {
+		return max(date.Sub(now), 0)
+	}
+	return 0
+}
+
+func closeBody(body io.Closer) {
+	if err := body.Close(); err != nil {
+		return
+	}
 }

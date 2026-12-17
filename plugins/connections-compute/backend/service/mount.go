@@ -13,7 +13,6 @@ import (
 	accountadapter "github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/compute"
-	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/requestid"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/syncsignin"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/ports"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/embed"
@@ -37,7 +36,6 @@ func Mount(s *server.Server) error {
 	source := build(machine{
 		identity: accountadapter.New(account.NewClient(endpoint)),
 		clock:    clock.System{},
-		ids:      requestid.Random{},
 		places:   openPlaces(host.NewSearchClient(endpoint)),
 	}, settings, &http.Client{Timeout: requestTimeout})
 	searchsource.Mount(s, source)
@@ -48,7 +46,6 @@ func Mount(s *server.Server) error {
 type machine struct {
 	identity ports.Identity
 	clock    ports.Clock
-	ids      ports.RequestIDs
 	places   ports.OpenPlace
 }
 
@@ -58,8 +55,8 @@ func build(machine machine, settings *hostsettings.Store, httpClient *http.Clien
 		Server:   syncsignin.New(settings.GetSignInServer, httpClient, machine.clock.Now),
 		Clock:    machine.clock,
 	})
-	server := compute.New(settings.GetServer, httpClient)
-	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: server, IDs: machine.ids})
+	server := compute.New(settings.GetServer, httpClient, machine.clock.Now)
+	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: server})
 	return sourceHandler{embed: embeddings, search: search.New(embeddings, machine.places)}
 }
 

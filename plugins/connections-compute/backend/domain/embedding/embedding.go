@@ -75,11 +75,10 @@ const (
 	PurposeQuery
 )
 
-// Batch is one call of the server: the texts as they are sent, with their prefix.
+// Batch is one call of the server: the model asked for and the texts as they are sent, with their prefix.
 type Batch struct {
-	RequestID string
-	Purpose   Purpose
-	Texts     []string
+	Model string
+	Texts []string
 }
 
 // Vectors is the answer to a batch: the model that made them and one vector for each text.

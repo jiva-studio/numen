@@ -14,15 +14,12 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchsource"
-	"github.com/jiva-studio/numen/libs/shared/computeprotocol"
-	"github.com/jiva-studio/numen/libs/shared/computeprotocol/computetest"
-	computev1 "github.com/jiva-studio/numen/libs/shared/computeprotocol/gen/numen/compute/v1"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/fakecompute"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/signintest"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/embedding"
 	accountadapter "github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/clock"
-	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/requestid"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/hostsettings"
 )
 
@@ -48,32 +45,35 @@ func (i *index) FindNearestChunks(_ context.Context, query host.NearestQuery) ([
 	return []host.NearestMatch{{ChunkID: "41", Similarity: 0.9}, {ChunkID: "7", Similarity: 0.84}}, nil
 }
 
+// pluginID is the id of this plugin, which the host signs the challenge of the sign-in server under.
+const pluginID = "md.numen.connections.compute"
+
 type world struct {
 	source sourceHandler
-	stand  *computetest.Server
+	stand  *fakecompute.Server
 	signIn *signintest.Server
 	index  *index
 }
 
 func isSignedForCompute(deviceSignKey, message, signature []byte) bool {
-	return len(signature) == ed25519.SignatureSize && identity.VerifyForPlugin(deviceSignKey, computeprotocol.SignInPluginID, message, [ed25519.SignatureSize]byte(signature))
+	return len(signature) == ed25519.SignatureSize && identity.VerifyForPlugin(deviceSignKey, pluginID, message, [ed25519.SignatureSize]byte(signature))
 }
 
 func newWorld(t *testing.T, tokens ...string) world {
 	t.Helper()
-	identityHost := accounttest.NewFake(t, computeprotocol.SignInPluginID)
+	identityHost := accounttest.NewFake(t, pluginID)
 	endpoint, err := hostcall.ReadVars(identityHost.BuildVars("plugin-token"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	signIn := signintest.NewServer(t, clock.System{}.Now, isSignedForCompute, tokens...)
-	stand := computetest.NewServer(t, tokens[0])
+	stand := fakecompute.NewServer(t, tokens[0])
 	stand.SetModel(embedding.GetComputeModel().Name, embedding.GetComputeModel().Dimensions)
 	settings := &hostsettings.Store{}
 	settings.Apply(map[string]string{hostsettings.SettingServer: stand.URL, hostsettings.SettingSignInServer: signIn.URL})
 	places := &index{}
 	source := build(machine{
-		identity: accountadapter.New(account.NewClient(endpoint)), clock: clock.System{}, ids: requestid.Random{}, places: places.open,
+		identity: accountadapter.New(account.NewClient(endpoint)), clock: clock.System{}, places: places.open,
 	}, settings, http.DefaultClient)
 	return world{source: source, stand: stand, signIn: signIn, index: places}
 }
@@ -99,11 +99,11 @@ func TestTheSourceIndexesThroughComputeAndSendsOnlyTheTextOfTheChunks(t *testing
 		t.Fatalf("got %d vectors, %v", len(vectors), err)
 	}
 	sent := w.stand.ListEmbedRequests()
-	if len(sent) != 1 || !slices.Equal(sent[0].GetTexts(), []string{"passage: The spring tide came early", "passage: The moon pulls the sea"}) {
+	if len(sent) != 1 || !slices.Equal(sent[0].Input, []string{"passage: The spring tide came early", "passage: The moon pulls the sea"}) {
 		t.Fatalf("the server got %v, want the two texts in order", sent)
 	}
 	for _, private := range []string{"Journal", "Tides of March", "Moon.pdf", "v3-moon", "vault-1"} {
-		if strings.Contains(sent[0].String(), private) {
+		if strings.Contains(string(sent[0].Body), private) {
 			t.Errorf("the request carries %q", private)
 		}
 	}
@@ -129,8 +129,8 @@ func TestTheSourceSearchesTheIndexWithTheVectorOfTheQueryFromCompute(t *testing.
 	if !slices.Equal(query.Vector, want[0]) || query.Recipe != place.Recipe || query.Limit != 5 || query.Floor != 0.8 || w.index.vaults[0] != "vault-1" {
 		t.Errorf("the index got %+v in %v, want the vector of the query in the place", query, w.index.vaults)
 	}
-	if sent := w.stand.ListEmbedRequests(); !slices.Equal(sent[0].GetTexts(), []string{"query: when is the tide high"}) {
-		t.Errorf("the server got %v, want the query with its prefix", sent[0].GetTexts())
+	if sent := w.stand.ListEmbedRequests(); !slices.Equal(sent[0].Input, []string{"query: when is the tide high"}) {
+		t.Errorf("the server got %v, want the query with its prefix", sent[0].Input)
 	}
 }
 
@@ -151,7 +151,7 @@ func TestThePluginSignsInAgainWhenTheServerEndedTheSession(t *testing.T) {
 
 func TestALimitOfTheServerMakesTheIndexUnavailable(t *testing.T) {
 	w := newWorld(t, "session-1")
-	w.stand.SetLimit(computev1.Metric_METRIC_EMBED_TOKENS, 0)
+	w.stand.SetTokenLimit(0)
 
 	_, err := w.source.IndexTexts(t.Context(), searchsource.Place{}, []searchsource.Text{{ChunkID: "1", Text: "Low tide at noon"}})
 

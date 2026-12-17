@@ -15,11 +15,6 @@ type Clock interface {
 	Now() time.Time
 }
 
-// RequestIDs names the calls of the Compute server, so that a retry of a call is counted once.
-type RequestIDs interface {
-	NewRequestID() string
-}
-
 // Identity is the identity of this device, which the host keeps.
 type Identity interface {
 	// GetPublicIdentity returns session.ErrNoIdentity where the device holds none.

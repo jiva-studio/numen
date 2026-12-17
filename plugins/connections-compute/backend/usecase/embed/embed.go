@@ -15,11 +15,10 @@ import (
 type Deps struct {
 	Sessions ports.Sessions
 	Server   ports.Embedder
-	IDs      ports.RequestIDs
 }
 
 // Embed makes the vectors of the model of the Compute server. A batch the server refused the token of is sent once
-// more under the same request id after a new sign-in.
+// more after a new sign-in.
 type Embed struct {
 	deps  Deps
 	model embedding.Model
@@ -44,10 +43,7 @@ func (u *Embed) embed(ctx context.Context, purpose embedding.Purpose, texts []st
 	prepared := embedding.PrepareTexts(purpose, texts)
 	vectors := make([][]float32, 0, len(texts))
 	for start := 0; start < len(prepared); start += embedding.MaxBatch {
-		batch := embedding.Batch{
-			RequestID: u.deps.IDs.NewRequestID(), Purpose: purpose,
-			Texts: prepared[start:min(start+embedding.MaxBatch, len(prepared))],
-		}
+		batch := embedding.Batch{Model: u.model.Name, Texts: prepared[start:min(start+embedding.MaxBatch, len(prepared))]}
 		answer, err := u.embedBatch(ctx, batch)
 		if err != nil {
 			return nil, err

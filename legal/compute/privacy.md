@@ -21,7 +21,7 @@ Numen Compute (the “Service”) transcribes recordings and turns texts into ve
 
 **2.2** Identity data: the public key of the Identity, used to open a session. Purpose: providing the Service. Basis: performance of the contract.
 
-**2.3** Usage data: for each Identity and each calendar month, the seconds of recordings transcribed, the tokens of texts indexed and the number of search queries, and a record of each request (its identifier, what it counts and how much) so that a repeated request is counted once. Purpose: applying the limits of the Service. Basis: performance of the contract.
+**2.3** Usage data: for each Identity and each calendar month, the seconds of recordings transcribed and the tokens of texts and queries turned into vectors. Purpose: applying the limits of the Service. Basis: performance of the contract.
 
 **2.4** Technical records: sign-in challenges (60 seconds), sessions (1 hour) and server logs (30 days). The logs contain a pseudonym of the Identity, the name of the request, its result and its time. They contain no content, name, email address or network address. Purpose: security and operation of the Service. Basis: our legitimate interest.
 
