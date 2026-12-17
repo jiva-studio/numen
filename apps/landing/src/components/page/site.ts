@@ -3,7 +3,14 @@ export const DOCS = 'https://docs.numen.md'
 export const FORUM = 'https://forum.numen.md'
 export const GITHUB = 'https://github.com/jiva-studio/numen/'
 export const STUDIO = 'https://jiva.studio'
+export const SNAP = 'https://snapcraft.io/numen-md'
 export const DOWNLOAD = '/#get'
+
+/** The studio's own profiles on other sites. */
+export const STUDIO_PROFILES: readonly string[] = ['https://github.com/jiva-studio', 'https://x.com/jiva_studio']
+
+/** Numen's own pages on other sites. */
+export const NUMEN_PROFILES: readonly string[] = [GITHUB, SNAP]
 
 /** The two shelves of the downloads: the newest release and the newest nightly build. */
 export type Shelf = 'latest' | 'nightly'
