@@ -144,8 +144,8 @@ func TestExecute_StopsWhenTheKeyOfTheVaultCannotBeOpened(t *testing.T) {
 	locked := errors.New("the keychain is locked")
 	f.crypto.OpenErr = locked
 
-	if _, err := f.push(t); !errors.Is(err, locked) {
-		t.Fatalf("Execute err = %v, want %v", err, locked)
+	if result, err := f.push(t); !errors.Is(err, locked) || result.IsRetry {
+		t.Fatalf("Execute = (retry %v, %v), want (false, %v)", result.IsRetry, err, locked)
 	}
 	if len(f.commit.Inputs) != 0 {
 		t.Errorf("commits = %d, want none", len(f.commit.Inputs))

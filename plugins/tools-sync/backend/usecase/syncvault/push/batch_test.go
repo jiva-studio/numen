@@ -279,10 +279,13 @@ func TestSendBatch_DoesNotCommitWhenTheSentHashFailsToSave(t *testing.T) {
 	f.state.WriteRecsErr = full
 	records := []transfer.FileRecord{{FileID: []byte{1}, Path: "Plan.md", HeadRev: []byte{10}, Version: 1}}
 
-	_, isRetry, err := f.use.files.sendBatch(t.Context(), f.p, transfer.Vault{}, records, []transfer.Change{{Path: "Plan.md", Hash: "plan v2", Size: 7}})
+	got, isRetry, err := f.use.files.sendBatch(t.Context(), f.p, transfer.Vault{}, records, []transfer.Change{{Path: "Plan.md", Hash: "plan v2", Size: 7}})
 
 	if !errors.Is(err, full) || isRetry {
 		t.Fatalf("sendBatch = (retry %v, %v), want (false, %v)", isRetry, err, full)
+	}
+	if len(got) != 1 || got[0].SentHash != "plan v2" {
+		t.Errorf("records = %+v, want Plan.md with the sent hash to write again", got)
 	}
 	if len(f.commit.Inputs) != 0 {
 		t.Errorf("commits = %d, want none", len(f.commit.Inputs))
