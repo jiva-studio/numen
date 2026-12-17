@@ -1,5 +1,6 @@
 import type { Keyboard, Timer } from '@numen/mobile-ui'
 import type { FileApi } from '@/entities/file'
+import type { IdentityApi } from '@/entities/identity'
 import type { NoteApi } from '@/entities/note'
 import type { Vault, VaultApi, WatchVaultChanges } from '@/entities/vault'
 import type { Ask, Chat } from '@/features/agent-chat'
@@ -10,6 +11,7 @@ export interface HomeScreenProps {
   readonly notes: NoteApi
   readonly files: FileApi
   readonly vaults: VaultApi
+  readonly identity: IdentityApi
   readonly watchVault: WatchVaultChanges
   readonly ask?: Ask
   readonly chats?: readonly Chat[]

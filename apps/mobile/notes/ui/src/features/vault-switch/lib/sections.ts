@@ -1,5 +1,5 @@
 import type { SheetSection } from '@numen/mobile-ui'
-import { getVaultAvatar, type SyncedVault, type Vault } from '@/entities/vault'
+import { getVaultAvatar, getVaultTitle, type SyncedVault, type Vault } from '@/entities/vault'
 
 /** A choice of the sheet of vaults: a vault of the phone by its id, or a synced vault that is not on the phone. */
 export type VaultChoice =
@@ -20,7 +20,7 @@ export function getVaultSections(
     title: titles.onPhone,
     choices: vaults.map((vault) => ({
       id: vault.id,
-      name: vault.name,
+      name: getVaultTitle(vault.name),
       ...getVaultAvatar(vault.id, vault.name),
       isCurrent: vault.id === openId,
     })),
@@ -31,7 +31,7 @@ export function getVaultSections(
     title: titles.inSync,
     choices: synced.map((vault) => ({
       id: `${SYNCED_PREFIX}${vault.remoteId}`,
-      name: vault.name,
+      name: getVaultTitle(vault.name),
       ...getVaultAvatar(vault.remoteId, vault.name),
       isAway: true,
     })),

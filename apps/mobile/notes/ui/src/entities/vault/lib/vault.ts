@@ -28,11 +28,26 @@ export interface VaultApi {
 
 const HUES: readonly Hue[] = [1, 2, 3, 4, 5, 6, 7, 8]
 
-/** The avatar of a vault: the first letter of its name, on a hue picked from its id. */
+const PICTURE = /\p{Extended_Pictographic}/u
+
+function splitName(name: string): { readonly emoji: string; readonly title: string } {
+  const trimmed = name.trim()
+  const first = new Intl.Segmenter().segment(trimmed)[Symbol.iterator]().next().value?.segment ?? ''
+  if (!PICTURE.test(first)) return { emoji: '', title: trimmed }
+  return { emoji: first, title: trimmed.slice(first.length).trim() || trimmed }
+}
+
+/** The avatar of a vault: the emoji its name starts with, else the first letter of its name, on a hue picked from its id. */
 export function getVaultAvatar(
   id: string,
   name: string,
 ): { readonly initial: string; readonly hue: Hue } {
   const sum = [...id].reduce((total, char) => total + (char.codePointAt(0) ?? 0), 0)
-  return { initial: [...name.trim()][0]?.toUpperCase() ?? '', hue: HUES[sum % HUES.length] ?? 1 }
+  const { emoji, title } = splitName(name)
+  return { initial: emoji || ([...title][0]?.toUpperCase() ?? ''), hue: HUES[sum % HUES.length] ?? 1 }
+}
+
+/** The name of a vault as shown beside its avatar: without the emoji the avatar already shows. */
+export function getVaultTitle(name: string): string {
+  return splitName(name).title
 }

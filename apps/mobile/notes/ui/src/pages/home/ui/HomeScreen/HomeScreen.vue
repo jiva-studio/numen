@@ -186,6 +186,7 @@ function onSend(text: string): void {
   <VaultSheet
     v-model:open="isVaultsOpen"
     :vaults="vaults"
+    :identity="identity"
     :open-id="vault.id"
     @opened="emit('vault-opened', $event)"
     @busy="isSwitching = $event"

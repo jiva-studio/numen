@@ -20,6 +20,7 @@ async function mountHome(props: Record<string, unknown> = {}) {
       notes: phone.notes,
       files: phone.files,
       vaults: phone.vaults,
+      identity: phone.identity,
       watchVault: phone.watch,
       chats: CHATS,
       ask,

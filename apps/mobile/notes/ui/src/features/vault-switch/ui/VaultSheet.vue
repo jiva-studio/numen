@@ -10,13 +10,14 @@ import { computed, watch } from 'vue'
 import { ChevronRight, Cloud, CloudCheck } from '@lucide/vue'
 import { ChoiceSheet } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
+import type { IdentityApi } from '@/entities/identity'
 import type { Vault, VaultApi } from '@/entities/vault'
 import { getVaultSections } from '../lib/sections'
 import { useVaultSwitch } from '../model/useVaultSwitch'
 import { WORDS } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ vaults: VaultApi; openId: string }>()
+const props = defineProps<{ vaults: VaultApi; identity: IdentityApi; openId: string }>()
 
 const isOpen = defineModel<boolean>('open', { default: false })
 
@@ -29,7 +30,7 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const switcher = useVaultSwitch(props.vaults, (vault) => emit('opened', vault))
+const switcher = useVaultSwitch(props.vaults, props.identity, (vault) => emit('opened', vault))
 const sections = computed(() =>
   getVaultSections(switcher.vaults.value, switcher.synced.value, props.openId, WORDS),
 )

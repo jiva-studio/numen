@@ -1,16 +1,18 @@
 import { ref, shallowRef } from 'vue'
 import { asValue, type Result } from '@numen/result'
+import type { IdentityApi } from '@/entities/identity'
 import type { SyncedVault, Vault, VaultApi } from '@/entities/vault'
 import { findVaultChoice } from '../lib/sections'
 import { WORDS } from '../words'
 
 /**
- * The vaults of the phone and the synced vaults of the identity that are not on the phone yet, which `load` lists.
+ * The vaults of the phone and the synced vaults of the identity that are not on the phone yet, which `load` lists,
+ * and `isLinked`: whether the phone has an identity, so Numen Sync runs.
  * Choosing one opens it, or makes it on the phone first when it is a synced vault, and making a new one opens it;
  * each ends with the vault the core opened passed to `onOpen`. One runs at a time; a failure is `problem`, and the
  * vault the phone shows stays as it was.
  */
-export function useVaultSwitch(api: VaultApi, onOpen: (vault: Vault) => void) {
+export function useVaultSwitch(api: VaultApi, identity: IdentityApi, onOpen: (vault: Vault) => void) {
   const vaults = shallowRef<readonly Vault[]>([])
   const synced = shallowRef<readonly SyncedVault[]>([])
   const problem = ref('')
@@ -18,12 +20,12 @@ export function useVaultSwitch(api: VaultApi, onOpen: (vault: Vault) => void) {
   const isBusy = ref(false)
 
   async function load(): Promise<void> {
-    const [listed, offered] = await Promise.all([api.listVaults(), api.listSyncedVaults()])
+    const [listed, offered, found] = await Promise.all([api.listVaults(), api.listSyncedVaults(), identity.getIdentity()])
     vaults.value = listed.ok ? listed.value : []
     problem.value = listed.ok ? '' : listed.error
     // Without an identity Numen Sync does not run and refuses to list; the phone then has no synced vault to offer.
     synced.value = offered.ok ? offered.value : []
-    isLinked.value = offered.ok
+    isLinked.value = found.ok && found.value !== undefined
   }
 
   async function openMade(make: () => Promise<Result<string, string>>): Promise<void> {

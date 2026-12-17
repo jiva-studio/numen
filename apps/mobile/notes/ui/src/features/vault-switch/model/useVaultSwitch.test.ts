@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { createBearerTransport } from '@numen/core-client'
+import { createIdentityApi } from '@/entities/identity'
 import { createVaultApi, type Vault } from '@/entities/vault'
 import { createMobileClients } from '@/shared/api/clients'
 import {
@@ -24,7 +25,7 @@ async function loadVaults(core: VaultsCore) {
   vi.stubGlobal('fetch', stubVaultsFetch(core))
   const clients = createMobileClients(createBearerTransport('http://127.0.0.1:1', 't0ken'))
   const opened: Vault[] = []
-  const vaults = useVaultSwitch(createVaultApi(clients, '/data'), (vault) => opened.push(vault))
+  const vaults = useVaultSwitch(createVaultApi(clients, '/data'), createIdentityApi(clients.identity), (vault) => opened.push(vault))
   await vaults.load()
   return { vaults, opened }
 }

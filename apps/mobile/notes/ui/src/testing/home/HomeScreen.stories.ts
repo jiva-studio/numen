@@ -55,7 +55,7 @@ const meta: Meta = {
     template: `
       <div style="position: relative; block-size: 100dvh; overflow: hidden">
         <HomeScreen :key="vault.id" v-model:message="message" :vault="vault" :notes="notes" :files="files"
-          :vaults="vaults" :watch-vault="watch" :chats="chats" :ask="ask" :requested="requested"
+          :vaults="vaults" :identity="identity" :watch-vault="watch" :chats="chats" :ask="ask" :requested="requested"
           @focus="lastPath = $event" @vault-opened="onVaultOpened" @record="listen">
           <template #plex>
             <PlexTab :key="vault.id" :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath"
