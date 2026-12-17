@@ -240,7 +240,7 @@
       "group": "source",
       "type": "enum",
       "title": "Search source",
-      "description": "The plugin that reads notes for search by meaning. Applies after a restart.",
+      "description": "The plugin that indexes notes for search by meaning",
       "details": "The plugin that indexes the text of notes and answers search by meaning. No other plugin is handed the text. None leaves full-text search only. A change applies after a restart.",
       "default": "md.numen.engines.embeddings",
       "optionsFrom": "searchSources"

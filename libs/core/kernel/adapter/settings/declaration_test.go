@@ -293,6 +293,7 @@ func TestTheShellDeclaresTheGroupsOfItsEditorAndSearchSettings(t *testing.T) {
 	want := map[string]string{
 		"font":        "Font",
 		"display":     "Display",
+		"source":      "Search by meaning",
 		"reranking":   "Reranking limits",
 		"results":     "Results",
 		"limits":      "Query limits",
@@ -322,6 +323,7 @@ func TestEverySettingOfTheShellNamesADeclaredGroupOrNone(t *testing.T) {
 		"editor.lineNumbers":                "display",
 		"editor.highlightActiveLine":        "display",
 		"editor.softWrap":                   "display",
+		"search.source":                     "source",
 		"search.reranking":                  "reranking",
 		"search.rerankWindow":               "reranking",
 		"search.maxReranked":                "reranking",
