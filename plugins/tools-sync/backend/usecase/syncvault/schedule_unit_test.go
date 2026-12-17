@@ -16,15 +16,12 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/round"
 )
 
-// newScheduleFixture returns the loop fixture with a jitter that picks the whole of its limit, so every wait it adds
-// shows in the schedule.
 func newScheduleFixture() *runFixture {
 	f := newRunFixture()
 	f.jitter.PickFn = func(limit time.Duration) time.Duration { return limit }
 	return f
 }
 
-// takePass waits for the result of the next pass the loop started.
 func takePass(t *testing.T, passes *activePasses) passResult {
 	t.Helper()
 	select {
@@ -48,7 +45,7 @@ func TestMarkAllStarted_PicksTheSafetyWaitOnceWithinAQuarterOfAnHourEitherWay(t 
 	}
 }
 
-func TestMarkAllStarted_MovesTheWaitsOfFailuresAndRefusalsOnlyWhenTheyAreDue(t *testing.T) {
+func TestMarkAllStarted_MovesTheWaitsOfFailedAndRefusedPassesOnlyWhenTheyAreDue(t *testing.T) {
 	f := newScheduleFixture()
 	f.signIns.addSignIn()
 	now := f.clock.Now()
@@ -87,7 +84,7 @@ func TestReschedule_KeepsTheSignInsOfAFailureAndTheRetryAfterOfTheServer(t *test
 	}
 }
 
-func TestGetDueTime_SendsAgainAtTheEndOfARefusalOnlyBeforeThePassOverEveryVault(t *testing.T) {
+func TestGetDueTime_ReturnsTheSendTimeOfRefusedWritesOnlyBeforeThePassOverEveryVault(t *testing.T) {
 	f := newScheduleFixture()
 	lastAll := f.clock.Now()
 
@@ -99,7 +96,7 @@ func TestGetDueTime_SendsAgainAtTheEndOfARefusalOnlyBeforeThePassOverEveryVault(
 	}
 }
 
-func TestCountRefusals_CountsARefusedSendAndClearsOnlyOnAWholeRoundNotRefused(t *testing.T) {
+func TestCountRefused_CountsARefusedSendAndClearsOnlyOnAWholeRoundNotRefused(t *testing.T) {
 	f := newScheduleFixture()
 	held := schedule{refusals: 2, sendAt: f.clock.Now().Add(time.Hour)}
 
@@ -303,7 +300,7 @@ func TestWaitAndDispatch_ForgetsAPassThatEndedWithTheErrorOfTheClock(t *testing.
 	}
 }
 
-func TestDispatchAllVaults_TakesTheWakesAndPassesOverNoVault(t *testing.T) {
+func TestDispatchAllVaults_ClearsThePendingWakesAndPassesOverNoVault(t *testing.T) {
 	f := newScheduleFixture()
 	f.wakes.Wake("v1")
 	passes := newActivePasses()
@@ -437,7 +434,7 @@ func TestFinishVaultPass_StartsTheVaultAgainWhenItWasWokenDuringThePass(t *testi
 	}
 }
 
-func TestApplyPassOutcome_CountsTheRefusalOfALimitedPass(t *testing.T) {
+func TestApplyPassOutcome_CountsTheRefusedWritesOfALimitedPass(t *testing.T) {
 	f := newScheduleFixture()
 	passes := newActivePasses()
 	outcome := ports.PassOutcome{
@@ -483,7 +480,7 @@ func TestTrackRefusedVault_KeepsAVaultRefusedUntilAPassThatSendsOrBelongsToARoun
 	}
 }
 
-func TestShouldCountRefusal_CountsARefusedSendOncePerRoundAndOncePerBackoff(t *testing.T) {
+func TestShouldCountRefused_CountsARefusedSendOncePerRoundAndOncePerBackoff(t *testing.T) {
 	f := newScheduleFixture()
 	now := f.clock.Now()
 	refused := ports.PassOutcome{IsRefused: true}
@@ -575,7 +572,7 @@ func TestUpdateAllRound_EndsARoundOnlyWithItsLastVaultAndRemembersWhatItsVaultsF
 	}
 }
 
-func TestFinishAllSuccess_EndsTheBackoffUnlessAVaultStillFailsAndClearsTheRefusal(t *testing.T) {
+func TestFinishAllSuccess_EndsTheBackoffUnlessAVaultStillFailsAndClearsTheRefusedWrites(t *testing.T) {
 	f := newScheduleFixture()
 	passes := newActivePasses()
 	passes.isReadFailed = true
@@ -590,7 +587,7 @@ func TestFinishAllSuccess_EndsTheBackoffUnlessAVaultStillFailsAndClearsTheRefusa
 	}
 }
 
-func TestFinishAllSuccess_KeepsTheRefusalOfARefusedRoundAndReturnsTheErrorOfClearingIt(t *testing.T) {
+func TestFinishAllSuccess_KeepsTheRefusedWritesOfARefusedRoundAndReturnsTheErrorOfClearingThem(t *testing.T) {
 	f := newScheduleFixture()
 
 	if plan, err := finishAllSuccess(t.Context(), f.uc, schedule{refusals: 2}, newActivePasses(), true); err != nil || plan.refusals != 2 || len(f.health.Cleared) != 0 {
@@ -669,7 +666,6 @@ func TestStartRequeuedVault_SendsWhenForcedOrAllowed(t *testing.T) {
 	}
 }
 
-// newRoundOver returns a round over the fakes of the fixture that raises its warnings through h.
 func newRoundOver(f *runFixture, h ports.Health) *round.Round {
 	return round.NewRound(round.Deps{
 		Pass: f.pass, Host: f.host, Links: f.links, Health: h, Warn: f.warn,
