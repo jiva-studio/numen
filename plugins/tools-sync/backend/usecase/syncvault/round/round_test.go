@@ -257,12 +257,12 @@ func TestRoundFinishVault(t *testing.T) {
 		}
 	})
 
-	t.Run("clear returns first error and stops", func(t *testing.T) {
+	t.Run("clearing the warnings returns the first error and stops", func(t *testing.T) {
 		f := newRoundFixture()
 		wantErr := errors.New("clear failed")
 		f.health.ClearErrs[keyUnreachable] = wantErr
-		if err := f.uc.warnings.clear(t.Context()); !errors.Is(err, wantErr) {
-			t.Fatalf("clear() err = %v, want %v", err, wantErr)
+		if err := raiseRemainingFailures(t.Context(), f.uc); !errors.Is(err, wantErr) {
+			t.Fatalf("raiseRemainingFailures() err = %v, want %v", err, wantErr)
 		}
 		if len(f.health.Cleared) != 1 {
 			t.Fatalf("cleared = %v, want only first key", f.health.Cleared)
