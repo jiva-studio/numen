@@ -36,11 +36,22 @@ describe('App network policy', () => {
   })
 })
 
-describe('App note image rendering policy', () => {
-  it('keeps markdown image links as plain text without creating img elements', async () => {
+/** Every way a note writes an address, in one note. */
+const WRITTEN = [
+  'A note synced from elsewhere.',
+  '![](https://evil.example/pixel.png)',
+  '[press](https://evil.example/marked)',
+  '<https://evil.example/angled>',
+  'https://evil.example/bare',
+  '<a href="https://evil.example/raw">raw</a>',
+  '<img src="https://evil.example/pixel.png">',
+].join('\n\n')
+
+describe('App note rendering policy', () => {
+  it('shows every address a note writes as text, and draws no link, image or form that reaches one', async () => {
     const answers: Record<string, object> = {
-      GetOpeningNote: { note: { path: 'Synced.md' } },
-      ReadNote: { body: 'A note synced from elsewhere.\n\n![](https://evil.example/pixel.png)\n' },
+      ListFiles: { entries: [{ path: 'Synced.md', name: 'Synced.md', isNote: true }] },
+      ReadNote: { body: WRITTEN },
     }
     vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
       const method =
@@ -52,11 +63,17 @@ describe('App note image rendering policy', () => {
       })
     })
 
-    const sheet = mount(App, { attachTo: document.body })
+    const app = mount(App, { attachTo: document.body })
     await flushPromises()
-    expect(document.querySelector('textarea')?.value).toContain('https://evil.example/pixel.png')
-    expect(document.querySelectorAll('img[src]')).toHaveLength(0)
+    await app.get('[data-testid="file-row"][data-path="Synced.md"]').trigger('click')
+    await flushPromises()
 
-    sheet.unmount()
+    const page = app.get('[data-testid="note-page"]')
+    expect(page.text()).toContain('https://evil.example/pixel.png')
+    expect(page.text()).toContain('https://evil.example/marked')
+    const reaching = document.querySelectorAll('a[href], area[href], img[src], form[action]')
+    expect([...reaching].map((each) => each.outerHTML)).toStrictEqual([])
+
+    app.unmount()
   })
 })

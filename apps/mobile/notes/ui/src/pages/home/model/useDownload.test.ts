@@ -1,7 +1,7 @@
 /**
  * The download of a file before it opens, through the real file client over a FileService held in memory.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { NOTE_ERROR_CODE } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { createFileApi } from '@/entities/file'
@@ -60,6 +60,7 @@ describe('useDownload', () => {
     await Promise.resolve()
     expect(downloads.downloading.value).toBe('Books/Guide.pdf')
     expect(await downloads.download('Books/Atlas.pdf')).toBe(false)
+    await vi.waitFor(() => expect(fetched).toHaveLength(1))
     finish({})
     await first
 

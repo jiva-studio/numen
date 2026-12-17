@@ -130,10 +130,15 @@ describe('App startup and page wiring', () => {
   })
 
   it('opens a note chosen from the list and keeps what the person writes', async () => {
+    const bodies: Record<string, string> = { 'Cooking.md': 'salt', 'Bread.md': 'flour' }
     const core = answerWith({
       GetOpeningNote: { note: { path: 'Cooking.md' } },
       ListFiles: { entries: [note('Cooking.md'), note('Bread.md')] },
-      ReadNote: (body) => ({ body: body.path === 'Bread.md' ? 'flour' : 'salt' }),
+      ReadNote: (body) => ({ body: bodies[String(body.path)] ?? '' }),
+      WriteNote: (body) => {
+        bodies[String(body.path)] = String(body.body)
+        return {}
+      },
     })
     const app = mount(App, { attachTo: document.body })
     await flushPromises()
