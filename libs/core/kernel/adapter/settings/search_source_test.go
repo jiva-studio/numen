@@ -14,19 +14,20 @@ const (
 	remoteSource   = "md.numen.connections.compute"
 )
 
-// installedSources is the registry of an installation with both sources and a plugin that is no source.
-var installedSources = settings.BuildSearchSourceRegistry("search.source", func() []plugin.Info {
-	return []plugin.Info{
-		{ID: remoteSource, Name: "Numen Compute", Capabilities: []string{"search.source"}},
-		{ID: "md.numen.readers.pdf", Name: "PDF"},
-		{ID: onDeviceSource, Name: "Vector Embeddings", Capabilities: []string{"search.source"}},
-	}
-})
+func getInstalledSources() settings.RegistryOptions {
+	return settings.BuildSearchSourceRegistry("search.source", func() []plugin.Info {
+		return []plugin.Info{
+			{ID: remoteSource, Name: "Numen Compute", Capabilities: []string{"search.source"}},
+			{ID: "md.numen.readers.pdf", Name: "PDF"},
+			{ID: onDeviceSource, Name: "Vector Embeddings", Capabilities: []string{"search.source"}},
+		}
+	})
+}
 
 func readSearchSource(t *testing.T, app string) settings.File {
 	t.Helper()
 	file, err := settings.NewStore(settings.NewFiles(), func() (string, error) { return write(t, `{"app": `+app+`}`), nil },
-		declaredSettings, installedSources.GetNames()).ReadCheckedFile()
+		declaredSettings, getInstalledSources().GetNames()).ReadCheckedFile()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +70,7 @@ func TestASearchSourceThatIsNotInstalledReadsAsTheDefault(t *testing.T) {
 }
 
 func TestTheSearchSourcesOfferNoneAndEveryInstalledSource(t *testing.T) {
-	options, found := installedSources(settingsdomain.RegistrySearchSources)
+	options, found := getInstalledSources()(settingsdomain.RegistrySearchSources)
 
 	if !found {
 		t.Fatal("the registry of search sources is unknown")
@@ -85,7 +86,7 @@ func TestTheSearchSourcesOfferNoneAndEveryInstalledSource(t *testing.T) {
 
 func TestTheChoiceOfNoSearchSourceIsReadBackFromTheFile(t *testing.T) {
 	path := write(t, `{}`)
-	store := settings.NewStore(settings.NewFiles(), func() (string, error) { return path, nil }, declaredSettings, installedSources.GetNames())
+	store := settings.NewStore(settings.NewFiles(), func() (string, error) { return path, nil }, declaredSettings, getInstalledSources().GetNames())
 
 	if err := store.Write([]settingsdomain.Setting{{Path: []string{"app", "search", "source"}, JSON: `"none"`}}); err != nil {
 		t.Fatal(err)

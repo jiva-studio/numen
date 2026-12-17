@@ -197,7 +197,9 @@ func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) 
 	err = json.Unmarshal(content, &sections)
 	source := f.Texts[keySource]
 	if chosen, isFound := lookupPath(valid, strings.Split(keySource, ".")); isFound {
-		source, _ = chosen.(string)
+		if text, isText := chosen.(string); isText {
+			source = text
+		}
 	}
 	f.Texts = Texts{keyLogLevel: logging.Level, keyCredentialsFile: keys.CredentialsFile, keyVaultsFolder: vaults.Folder, keySource: source}
 	if len(launch.Rules) > 0 {

@@ -179,7 +179,7 @@ func TestSearchMarshalUnmarshalResetAndLimits(t *testing.T) {
 	s.Numbers["maxLimit"] = 100
 	s.Numbers["rerankWindow"] = 40
 
-	encoded, err := json.Marshal(&s)
+	encoded, err := s.writeJSON("")
 	if err != nil {
 		t.Fatalf("MarshalJSON: %v", err)
 	}
