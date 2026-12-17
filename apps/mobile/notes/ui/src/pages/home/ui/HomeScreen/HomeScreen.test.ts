@@ -146,4 +146,30 @@ describe('the home screen', () => {
     await tap(home, '.chats-view__row')
     expect(home.get('.message-field__box').attributes('inert')).toBeUndefined()
   })
+
+  it('takes no touch while the vault chosen in the sheet opens', async () => {
+    const phone = createStoryPhone()
+    let finish: () => void = () => undefined
+    const vaults = {
+      ...phone.vaults,
+      openVault: async (id: string) => {
+        await new Promise<void>((resolve) => (finish = resolve))
+        return phone.vaults.openVault(id)
+      },
+    }
+    const home = await mountHome({ vaults })
+    await tap(home, 'button[aria-label="Garden, switch vault"]')
+    const work = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((button) =>
+      button.textContent?.includes('Work'),
+    )
+    work?.click()
+    await flushPromises()
+
+    expect(home.get('.home-screen').attributes('inert')).toBeDefined()
+    expect(home.get('.home-foot').attributes('inert')).toBeDefined()
+    finish()
+    await flushPromises()
+    expect(home.emitted('vault-opened')).toEqual([[{ id: 'work', name: 'Work' }]])
+    expect(home.get('.home-screen').attributes('inert')).toBeUndefined()
+  })
 })

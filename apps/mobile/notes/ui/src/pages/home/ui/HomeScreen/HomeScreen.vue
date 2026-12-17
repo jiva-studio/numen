@@ -46,6 +46,7 @@ const view = ref('plex')
 const query = ref('')
 const isSearching = ref(false)
 const isVaultsOpen = ref(false)
+const isSwitching = ref(false)
 const notice = useNotice(props.timer)
 const pages = usePage()
 const items = useVaultItems({
@@ -117,6 +118,8 @@ function onSend(text: string): void {
     class="home-screen"
     :screens="LAYERS"
     :is-swipeable="false"
+    :inert="isSwitching || undefined"
+    :aria-busy="isSwitching"
   >
     <template #views>
       <HomeViews
@@ -160,6 +163,7 @@ function onSend(text: string): void {
   </ScreenSwitch>
   <HomeFoot
     v-model:view="view"
+    :inert="isSwitching || undefined"
     v-model:query="query"
     v-model:searching="isSearching"
     v-model:message="message"
@@ -185,6 +189,7 @@ function onSend(text: string): void {
     :vaults="vaults"
     :open-id="vault.id"
     @opened="emit('vault-opened', $event)"
+    @busy="isSwitching = $event"
     @error="notice.show"
   />
   <HomeNotice :text="notice.text.value" @dismiss="notice.dismiss" />
