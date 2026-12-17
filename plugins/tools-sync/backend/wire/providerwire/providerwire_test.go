@@ -106,3 +106,45 @@ func TestNewDropError_ReturnsTheCodeFailedOnlyForAFailedPrecondition(t *testing.
 		}
 	}
 }
+
+func TestNewError_ReturnsTheCodeOfTheBackendFailure(t *testing.T) {
+	t.Parallel()
+	for code, want := range map[server.ErrorCode]string{
+		server.CodeFailedPrecondition: "failed_precondition: The sync server refused the call.",
+		server.CodeUnavailable:        "unavailable: The sync server refused the call.",
+		server.CodeNotFound:           "internal: The sync server refused the call.",
+	} {
+		if err := NewError(server.NewAPIError(code, "The sync server refused the call.")); err == nil || err.Error() != want {
+			t.Errorf("NewError(%s) = %v, want %q", code, err, want)
+		}
+	}
+}
+
+func TestNewError_ReturnsAnErrorOfNoBackendFailureAsItIs(t *testing.T) {
+	t.Parallel()
+	failed := errors.New("the vault is locked")
+
+	if err := NewError(failed); err != failed {
+		t.Errorf("NewError = %v, want %v", err, failed)
+	}
+}
+
+func TestNewDropError_ReturnsTheFailureOfAnUnknownCodeWithItsText(t *testing.T) {
+	t.Parallel()
+	describe := func(context.Context, string, error) (server.ErrorCode, string) {
+		return server.CodeInternal, "The drop failed."
+	}
+
+	err := NewDropError(t.Context(), errors.New("drop"), describe)
+
+	if err == nil || err.Error() != "internal: The drop failed." {
+		t.Errorf("NewDropError = %v, want an internal failure with the text", err)
+	}
+}
+
+func TestIsOffline_ReturnsFalseForAnErrorOfNoBackendFailure(t *testing.T) {
+	t.Parallel()
+	if IsOffline(errors.New("the vault is locked")) {
+		t.Error("an error of no backend failure is offline")
+	}
+}
