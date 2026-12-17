@@ -36,6 +36,11 @@ func cutPieces(t *testing.T, db *DB) {
 func embedPieces(t *testing.T, db *DB, recipe string) {
 	t.Helper()
 	cutPieces(t, db)
+	savePieceVectors(t, db, recipe)
+}
+
+func savePieceVectors(t *testing.T, db *DB, recipe string) {
+	t.Helper()
 	ctx := t.Context()
 	pending, err := db.Chunks().Vectors().GetUnembeddedChunks(ctx, getFirstVault().ID, recipe, chunk.Cursor{}, 100)
 	if err != nil {
@@ -120,7 +125,7 @@ func TestApplyMinChunkLength(t *testing.T) {
 			recipe := getQuantizingModel().Recipe()
 			embedPieces(t, db, recipe)
 
-			removed, err := db.Chunks().VectorIndex().ApplyMinChunkLength(t.Context(), tc.minimum)
+			removed, err := db.Chunks().VectorIndex().ApplyMinChunkLength(t.Context(), tc.minimum, recipe)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -167,7 +172,7 @@ func TestMinChunkLengthDecidesWhichChunksAreChosenToEmbed(t *testing.T) {
 		db := openDB(t)
 		recipe := getQuantizingModel().Recipe()
 		cutPieces(t, db)
-		if _, err := db.Chunks().VectorIndex().ApplyMinChunkLength(t.Context(), tc.minimum); err != nil {
+		if _, err := db.Chunks().VectorIndex().ApplyMinChunkLength(t.Context(), tc.minimum, recipe); err != nil {
 			t.Fatal(err)
 		}
 		if got := pendingLengths(t, db, recipe); !slices.Equal(got, tc.want) {
@@ -183,13 +188,13 @@ func TestLoweringTheMinimumChoosesTheChunksThatLostTheirVectors(t *testing.T) {
 	recipe := getQuantizingModel().Recipe()
 	embedPieces(t, db, recipe)
 
-	if _, err := db.Chunks().VectorIndex().ApplyMinChunkLength(t.Context(), 40); err != nil {
+	if _, err := db.Chunks().VectorIndex().ApplyMinChunkLength(t.Context(), 40, recipe); err != nil {
 		t.Fatal(err)
 	}
-	if removed, err := db.Chunks().VectorIndex().ApplyMinChunkLength(t.Context(), 40); err != nil || removed != 0 {
+	if removed, err := db.Chunks().VectorIndex().ApplyMinChunkLength(t.Context(), 40, recipe); err != nil || removed != 0 {
 		t.Fatalf("the same minimum removed %d, %v; want nothing", removed, err)
 	}
-	if _, err := db.Chunks().VectorIndex().ApplyMinChunkLength(t.Context(), 0); err != nil {
+	if _, err := db.Chunks().VectorIndex().ApplyMinChunkLength(t.Context(), 0, recipe); err != nil {
 		t.Fatal(err)
 	}
 	if got := pendingLengths(t, db, recipe); !slices.Equal(got, []int{5, 39}) {
@@ -201,5 +206,37 @@ func TestLoweringTheMinimumChoosesTheChunksThatLostTheirVectors(t *testing.T) {
 	}
 	if target != 4 || embedded != 2 {
 		t.Errorf("progress = %d of %d, want 2 of 4", embedded, target)
+	}
+}
+
+// The minimum removes the short vectors of the recipe it is applied to only: the vectors another
+// recipe computed stay, so switching back to its source does not compute them again. The same
+// minimum applied to the other recipe then removes its short vectors in turn.
+func TestApplyMinChunkLengthKeepsTheVectorsOfOtherRecipes(t *testing.T) {
+	db := openDB(t)
+	now := getQuantizingModel().Recipe()
+	other := atScale(t, getQuantizingModel(), 0.3)
+	cutPieces(t, db)
+	savePieceVectors(t, db, now)
+	savePieceVectors(t, db, other)
+
+	if _, err := db.Chunks().VectorIndex().ApplyMinChunkLength(t.Context(), 40, now); err != nil {
+		t.Fatal(err)
+	}
+	if got := keptLengths(t, db, now); !slices.Equal(got, []int{40, 41}) {
+		t.Errorf("vectors of the current recipe kept for lengths %v, want [40 41]", got)
+	}
+	if got := keptLengths(t, db, other); !slices.Equal(got, getShortPieceLengths()) {
+		t.Errorf("vectors of the other recipe kept for lengths %v, want %v", got, getShortPieceLengths())
+	}
+
+	if _, err := db.Chunks().VectorIndex().ApplyMinChunkLength(t.Context(), 40, other); err != nil {
+		t.Fatal(err)
+	}
+	if got := keptLengths(t, db, other); !slices.Equal(got, []int{40, 41}) {
+		t.Errorf("after the switch, vectors of the other recipe kept for lengths %v, want [40 41]", got)
+	}
+	if got := keptLengths(t, db, now); !slices.Equal(got, []int{40, 41}) {
+		t.Errorf("after the switch, vectors of the first recipe kept for lengths %v, want [40 41]", got)
 	}
 }

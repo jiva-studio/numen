@@ -94,7 +94,7 @@ func (x *fitRecorder) DeleteVectorsOfOtherRecipes(_ context.Context, recipe stri
 	return 0, nil
 }
 
-func (x *fitRecorder) ApplyMinChunkLength(_ context.Context, length int) (int64, error) {
+func (x *fitRecorder) ApplyMinChunkLength(_ context.Context, length int, _ string) (int64, error) {
 	x.calls = append(x.calls, "min "+strconv.Itoa(length))
 	return 0, nil
 }

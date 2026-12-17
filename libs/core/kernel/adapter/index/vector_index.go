@@ -2,6 +2,7 @@ package index
 
 import (
 	"database/sql"
+	"sync"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/chunk"
 )
@@ -12,4 +13,11 @@ import (
 type VectorIndex struct {
 	write   *sql.DB
 	minimum *chunk.Minimum
+	applied *appliedMinimum
+}
+
+// appliedMinimum is the recipe whose short vectors the minimum in force has removed.
+type appliedMinimum struct {
+	mu     sync.Mutex
+	recipe string
 }

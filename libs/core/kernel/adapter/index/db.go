@@ -37,6 +37,7 @@ type DB struct {
 	read        *sql.DB
 	version     *sql.DB
 	minimum     chunk.Minimum
+	applied     appliedMinimum
 	frontmatter *note.FrontmatterChanges
 	feed        *changefeed.Changes
 	noteCache   *note.Cache
@@ -176,7 +177,7 @@ func (d *DB) Notes() NoteStore {
 
 // Chunks is the chunk aggregate: the sources, their chunks and their vectors.
 func (d *DB) Chunks() ChunkStore {
-	return ChunkStore{write: d.write, read: d.read, feed: d.feed, minimum: &d.minimum}
+	return ChunkStore{write: d.write, read: d.read, feed: d.feed, minimum: &d.minimum, applied: &d.applied}
 }
 
 // Feed is the file change feed of each vault and the writes that change it.
