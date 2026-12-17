@@ -124,7 +124,7 @@ func TestNewError_ReturnsAnErrorOfNoBackendFailureAsItIs(t *testing.T) {
 	t.Parallel()
 	failed := errors.New("the vault is locked")
 
-	if err := NewError(failed); err != failed {
+	if err := NewError(failed); !errors.Is(err, failed) {
 		t.Errorf("NewError = %v, want %v", err, failed)
 	}
 }
