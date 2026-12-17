@@ -249,7 +249,7 @@ func TestSendBatch_MarksTheHashSentBeforeTheCommit(t *testing.T) {
 		{Path: "Diary.md", Hash: "diary v3", Size: 8},
 	}
 	var marked []transfer.FileRecord
-	f.commit.Answer = func(call int, in ports.CommitInput) ([]ports.CommitOutcome, error) {
+	f.commit.Answer = func(int, ports.CommitInput) ([]ports.CommitOutcome, error) {
 		marked = slices.Clone(f.state.Records)
 		return nil, errors.New("the server is unavailable")
 	}
