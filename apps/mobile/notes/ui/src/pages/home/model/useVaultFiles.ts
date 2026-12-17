@@ -15,11 +15,11 @@ export function useVaultFiles(
 ) {
   const files = shallowRef<readonly VaultFile[]>([])
   const isLoading = ref(true)
-  let latestList = 0
+  let latestList: object | undefined
 
   const list = async (): Promise<void> => {
-    latestList += 1
-    const mine = latestList
+    const mine = {}
+    latestList = mine
     try {
       const listed = await api.listVaultFiles()
       if (mine === latestList) files.value = listed
@@ -34,7 +34,7 @@ export function useVaultFiles(
   listInBackground()
   useVaultChanges(watch, listInBackground)
   onBeforeUnmount(() => {
-    latestList += 1
+    latestList = undefined
   })
 
   return {

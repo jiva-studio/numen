@@ -59,7 +59,7 @@ export function createVaultFile(path: string, isNote: boolean, isAbsent: boolean
   return {
     path,
     title: isNote && name.endsWith(NOTE_EXTENSION) ? name.slice(0, -NOTE_EXTENSION.length) : name,
-    folder: slash < 0 ? '' : path.slice(0, slash),
+    folder: path.slice(0, Math.max(slash, 0)),
     kind: getFileKind(path, isNote),
     isNote,
     isAbsent,
