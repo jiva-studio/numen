@@ -70,12 +70,13 @@ describe('removePresentRules', () => {
     const transform =
       typeof plugin.transform === 'function' ? plugin.transform : plugin.transform?.handler
     expect(
-      transform?.call({} as never, '.custom-only { z-index: 999 }', '/other.css'),
+      transform?.call({} as never, '.custom-only { z-index: 999 }', '/other.css', {} as never),
     ).toBeUndefined()
     const transformed = transform?.call(
       {} as never,
       '.custom-only { z-index: 999 }',
       '/app/styles.css?used',
+      {} as never,
     ) as { code: string; map: null } | undefined
     expect(transformed).toEqual({
       code: getNormalCss('.custom-only { z-index: 999 }'),
