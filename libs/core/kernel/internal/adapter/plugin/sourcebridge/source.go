@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -174,7 +175,8 @@ func (b *Source) GetFloorHint(_ context.Context) float64 {
 	return b.getCurrent().floorHint
 }
 
-// IndexTexts hands the texts to the plugin and decodes the vectors it answers.
+// IndexTexts hands the texts to the plugin and decodes the vectors it answers. A plugin that refuses to index
+// until a time fails with a *searchsource.PauseError.
 func (b *Source) IndexTexts(ctx context.Context, place searchsource.Place, texts []searchsource.Text) (vectors [][]float32, err error) {
 	if len(texts) == 0 {
 		return nil, nil
@@ -192,6 +194,9 @@ func (b *Source) IndexTexts(ctx context.Context, place searchsource.Place, texts
 	resp, err := client.IndexTexts(ctx, connect.NewRequest(&v1.IndexTextsRequest{Place: writePlace(place), Texts: indexed}))
 	if err != nil {
 		return nil, transport.ReadRPCError("index texts rpc", err)
+	}
+	if pause := resp.Msg.GetPause(); pause != nil {
+		return nil, &searchsource.PauseError{Until: time.UnixMilli(pause.GetUntilUnixMs())}
 	}
 	return readVectors(resp.Msg.GetVectors()), nil
 }

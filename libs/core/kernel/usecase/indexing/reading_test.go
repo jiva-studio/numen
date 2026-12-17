@@ -46,4 +46,5 @@ func RunWorkerTests(t *testing.T, provide ReadingProvider, newVault func(tb test
 	t.Run("ProgressOfAPassAfterACancelReachesItsTotal", func(t *testing.T) { testProgressOfAPassAfterACancelReachesItsTotal(t, open) })
 	t.Run("APassAfterACancelEmbedsAllButTheCanceledNote", func(t *testing.T) { testAPassAfterACancelEmbedsAllButTheCanceledNote(t, open) })
 	t.Run("AWorkerWithoutAListenerEmbedsAsBefore", func(t *testing.T) { testAWorkerWithoutAListenerEmbedsAsBefore(t, open) })
+	t.Run("APauseOfTheSourceHoldsIndexingUntilItsTime", func(t *testing.T) { testAPauseOfTheSourceHoldsIndexingUntilItsTime(t, open) })
 }

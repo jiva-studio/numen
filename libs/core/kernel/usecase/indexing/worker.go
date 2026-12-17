@@ -60,6 +60,7 @@ type Config struct {
 	Events       Events
 	Quiet        time.Duration
 	CreateTimer  func(time.Duration) <-chan time.Time
+	Now          func() time.Time
 }
 
 // Worker keeps the index of a vault in sync with its content, one pass at a
@@ -67,7 +68,8 @@ type Config struct {
 // After the first pass, work arrives as a file with text, found and cut before
 // anything is embedded; a note, which arrives already cut and needs only its
 // vectors; and a file a plugin extended with more text. A search source that has not described itself is
-// not indexed for yet: the change of its description starts the pass that indexes for it.
+// not indexed for yet: the change of its description starts the pass that indexes for it. A search source
+// that refuses to index until a time is not asked again before that time, and the pass then resumes by itself.
 type Worker struct {
 	reading      ReadWholeVaultOpener
 	source       searchsourceport.Source
@@ -76,6 +78,7 @@ type Worker struct {
 	events       Events
 	debounce     time.Duration
 	createTimer  func(time.Duration) <-chan time.Time
+	now          func() time.Time
 	wakes        atomic.Pointer[channelWakes]
 	vectorSkips  SkippedVectors
 	textSkips    SkippedTexts
@@ -90,6 +93,7 @@ func NewWorker(cfg Config) *Worker {
 		events:       cfg.Events,
 		debounce:     cfg.Quiet,
 		createTimer:  cfg.CreateTimer,
+		now:          cfg.Now,
 		vectorSkips:  NewVectorSkips(),
 		textSkips:    NewTextSkips(),
 	}
@@ -127,6 +131,10 @@ func (w *Worker) openReading(
 func (w *Worker) hasSource() bool { return w.source != nil && w.source.Describe().IsDescribed() }
 
 func (w *Worker) waitForQuiet() <-chan time.Time { return w.createTimer(w.debounce) }
+
+func (w *Worker) waitUntil(at time.Time) <-chan time.Time {
+	return w.createTimer(max(at.Sub(w.now()), 0))
+}
 
 func (w *Worker) wakeRead() { w.wakes.Load().wakeRead() }
 

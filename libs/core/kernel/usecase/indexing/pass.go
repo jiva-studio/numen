@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -13,6 +14,7 @@ import (
 // pass is the indexing of one vault, on the one goroutine that runs it. isIndexChanged is set by a step whose
 // counts show a change of the index and cleared by the index-changed notification; it carries over to the
 // steps that follow at once. quietTimer runs from the last note write until the quiet period has passed.
+// pauseTimer runs while the search source refuses to index, until the time it indexes again from.
 type pass struct {
 	env            passEnv
 	events         Events
@@ -24,6 +26,7 @@ type pass struct {
 	isRebuild      bool
 	isIndexChanged bool
 	quietTimer     <-chan time.Time
+	pauseTimer     <-chan time.Time
 }
 
 // passEnv is what a pass takes from the worker it runs for.
@@ -32,6 +35,7 @@ type passEnv interface {
 	planVectors(ctx context.Context, v domain.Vault) vectorPlan
 	hasSource() bool
 	waitForQuiet() <-chan time.Time
+	waitUntil(at time.Time) <-chan time.Time
 	notifyIndexChanged(ctx context.Context, v domain.Vault)
 }
 
@@ -61,6 +65,9 @@ func (p *pass) run(ctx context.Context, read ReadNotes) {
 			p.quietTimer = p.env.waitForQuiet()
 		case <-p.quietTimer:
 			p.quietTimer = nil
+			p.reportIndexChanged(ctx, p.embed(ctx))
+		case <-p.pauseTimer:
+			p.pauseTimer = nil
 			p.reportIndexChanged(ctx, p.embed(ctx))
 		}
 	}
@@ -190,7 +197,7 @@ func (p *pass) cutSource(ctx context.Context, v domain.Vault, path string) {
 }
 
 func (p *pass) embed(ctx context.Context) (isStoppedByWake bool) {
-	if !p.env.hasSource() {
+	if !p.env.hasSource() || p.pauseTimer != nil {
 		return false
 	}
 	plan := p.env.planVectors(ctx, p.v)
@@ -288,8 +295,22 @@ func (p *pass) makeVectors(
 		// The step limit ends on a wake or with the session; a person's cancel ends only the step.
 		return res, !cancel.isRequested.Load() && limit.Err() != nil && ctx.Err() == nil
 	default:
+		if pause, isPause := errors.AsType[*searchsource.PauseError](err); isPause {
+			p.pause(pause.Until)
+			return res, false
+		}
 		// A vault missing vectors is searched by its text alone.
 		failed(err)
 	}
 	return res, false
+}
+
+func (p *pass) pause(until time.Time) {
+	p.events.ReportTask(work.Task{
+		ID:    work.MakingVectors,
+		Title: "Search by meaning is paused",
+		About: "until " + until.UTC().Format("2 January 2006"),
+		Kind:  work.KindNotice,
+	})
+	p.pauseTimer = p.env.waitUntil(until)
 }

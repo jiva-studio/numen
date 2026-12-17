@@ -208,6 +208,7 @@ func (s Startup) newIndexWorker(
 		Events:       events,
 		Quiet:        indexing.QuietPeriod,
 		CreateTimer:  vaultDeps.Clock.StartTimer,
+		Now:          vaultDeps.Clock.Now,
 	})
 }
 
