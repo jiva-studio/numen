@@ -33,7 +33,6 @@ func main() {
 	}
 }
 
-// refuseLegacySyscalls installs, on every thread of the process, a filter that kills it on a refused system call.
 func refuseLegacySyscalls() {
 	// The x86_64 numbers of open, stat, lstat, poll, access, pipe, select, dup2, pause, fork, rename, mkdir, rmdir,
 	// creat, link, unlink, symlink, readlink, chmod, chown, lchown, mknod, epoll_create, inotify_init, epoll_wait,
@@ -146,7 +145,6 @@ func checkLibc(dir string) {
 	expect("inotify_init", libc.Xinotify_init(tls) >= 0)
 }
 
-// pin allocates a T that keeps its address while libc writes to it.
 func pin[T any](p *runtime.Pinner) *T {
 	v := new(T)
 	p.Pin(v)
