@@ -91,3 +91,45 @@ func TestSignIn_GoesOnForTheCallerThatStillWaits(t *testing.T) {
 		}
 	})
 }
+
+// stoppingIdentity is the identity of a host that answers a canceled call only when the test releases it.
+type stoppingIdentity struct {
+	asked   chan struct{}
+	release chan struct{}
+}
+
+func (i stoppingIdentity) GetPublicIdentity(ctx context.Context) (domain.Identity, error) {
+	i.asked <- struct{}{}
+	<-ctx.Done()
+	<-i.release
+	return domain.Identity{}, ctx.Err()
+}
+
+func (i stoppingIdentity) SignAsDevice(ctx context.Context, message []byte) ([]byte, error) {
+	return identity{}.SignAsDevice(ctx, message)
+}
+
+func TestSignIn_ReturnsToTheLastCallerOnceTheSignInStopped(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		host := stoppingIdentity{asked: make(chan struct{}, 1), release: make(chan struct{})}
+		use := signin.NewSignIn(signin.Deps{Identity: host, Server: &countingServer{}, Clock: wallClock{}, Chains: nil, Choice: nil})
+		ctx, leave := context.WithCancel(t.Context())
+		ended := make(chan error, 1)
+		go func() { _, err := use.Execute(ctx); ended <- err }()
+		<-host.asked
+
+		leave()
+		synctest.Wait()
+		select {
+		case err := <-ended:
+			t.Fatalf("Execute = %v while the sign-in still ran, want it to wait for the sign-in to stop", err)
+		default:
+		}
+		close(host.release)
+
+		if err := <-ended; !errors.Is(err, context.Canceled) {
+			t.Errorf("Execute = %v, want context.Canceled", err)
+		}
+	})
+}

@@ -44,26 +44,38 @@ const waitLimit = 10 * time.Second
 const signInLimit = 3 * time.Second
 
 // countingServer is a sync server that answers every request with 503, counts the requests by path and signals each
-// on asked. Each request comes on a connection of its own, numbered as the server accepted it, so the number tells the
-// requests sent after a point from those the plugin sent before it and the server read after it.
+// on asked. Each request comes on a connection of its own, numbered as the server accepted it. The server accepts the
+// connections in the order they were opened, so a connection the test opens at a point tells the requests sent after
+// the point from those the plugin sent before it and the server read after it.
 type countingServer struct {
 	URL      string
 	mu       sync.Mutex
 	paths    []string
 	conns    []int64
+	marked   int64
 	accepted atomic.Int64
 	asked    chan struct{}
 }
 
 type connNumberKey struct{}
 
+// markPath is the path of the request on the connection by which the test numbers a point.
+const markPath = "/mark"
+
 func newCountingServer(t *testing.T) *countingServer {
 	t.Helper()
-	s := &countingServer{URL: "", mu: sync.Mutex{}, paths: nil, conns: nil, accepted: atomic.Int64{}, asked: make(chan struct{}, 64)}
+	s := &countingServer{URL: "", mu: sync.Mutex{}, paths: nil, conns: nil, marked: 0, accepted: atomic.Int64{}, asked: make(chan struct{}, 64)}
 	served := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, isNumbered := r.Context().Value(connNumberKey{}).(int64)
 		if !isNumbered {
 			t.Errorf("the request for %s came on a connection the server did not number", r.URL.Path)
+		}
+		if r.URL.Path == markPath {
+			s.mu.Lock()
+			s.marked = conn
+			s.mu.Unlock()
+			w.WriteHeader(http.StatusNoContent)
+			return
 		}
 		s.mu.Lock()
 		s.paths = append(s.paths, r.URL.Path)
@@ -89,6 +101,25 @@ func (s *countingServer) getPaths() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.paths)
+}
+
+func (s *countingServer) markNow(t *testing.T) int64 {
+	t.Helper()
+	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, s.URL+markPath, http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := response.Body.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.marked
 }
 
 func (s *countingServer) getPathsOnConnsAcceptedAfter(count int64) []string {
