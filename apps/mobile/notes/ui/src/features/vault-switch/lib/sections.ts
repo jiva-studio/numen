@@ -8,35 +8,27 @@ export type VaultChoice =
 
 const SYNCED_PREFIX = 'synced:'
 
-/** The vaults the sheet offers: those of the phone with the open one marked, then those of Numen Sync, when there are any. */
+/** The vaults the sheet offers in one list: those of the phone with the open one marked, then those of Numen Sync
+ * that are not on the phone, which their avatar marks. */
 export function getVaultSections(
   vaults: readonly Vault[],
   synced: readonly SyncedVault[],
   openId: string,
-  titles: { readonly onPhone: string; readonly inSync: string },
+  title: string,
 ): readonly SheetSection[] {
-  const phone: SheetSection = {
-    id: 'phone',
-    title: titles.onPhone,
-    choices: vaults.map((vault) => ({
-      id: vault.id,
-      name: getVaultTitle(vault.name),
-      ...getVaultAvatar(vault.id, vault.name),
-      isCurrent: vault.id === openId,
-    })),
-  }
-  if (synced.length === 0) return [phone]
-  const away: SheetSection = {
-    id: 'synced',
-    title: titles.inSync,
-    choices: synced.map((vault) => ({
-      id: `${SYNCED_PREFIX}${vault.remoteId}`,
-      name: getVaultTitle(vault.name),
-      ...getVaultAvatar(vault.remoteId, vault.name),
-      isAway: true,
-    })),
-  }
-  return [phone, away]
+  const onPhone = vaults.map((vault) => ({
+    id: vault.id,
+    name: getVaultTitle(vault.name),
+    ...getVaultAvatar(vault.id, vault.name),
+    isCurrent: vault.id === openId,
+  }))
+  const away = synced.map((vault) => ({
+    id: `${SYNCED_PREFIX}${vault.remoteId}`,
+    name: getVaultTitle(vault.name),
+    ...getVaultAvatar(vault.remoteId, vault.name),
+    isAway: true,
+  }))
+  return [{ id: 'vaults', title, choices: [...onPhone, ...away] }]
 }
 
 /** The vault a choice of the sheet names, and nothing for an id the sheet did not offer. */

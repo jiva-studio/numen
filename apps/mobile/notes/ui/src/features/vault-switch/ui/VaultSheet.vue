@@ -32,7 +32,7 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const switcher = useVaultSwitch(props.vaults, props.identity, (vault) => emit('opened', vault))
 const sections = computed(() =>
-  getVaultSections(switcher.vaults.value, switcher.synced.value, props.openId, WORDS),
+  getVaultSections(switcher.vaults.value, switcher.synced.value, props.openId, WORDS.vaults),
 )
 
 /* --------------------------------- Hooks ---------------------------------- */
