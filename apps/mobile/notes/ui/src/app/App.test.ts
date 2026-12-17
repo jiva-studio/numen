@@ -155,7 +155,7 @@ describe('App startup and page wiring', () => {
     expect(core.getBodies('WriteNote')).toMatchObject([{ path: 'Cooking.md', body: 'pepper' }])
     expect(app.get('[data-testid="note-page"]').text()).toContain('pepper')
     await tap(app, '[data-testid="back"]')
-    expect(app.find('[data-testid="note-page"]').exists()).toBe(false)
+    expect(app.get('section[aria-label="Views"]').attributes('inert')).toBeUndefined()
     app.unmount()
   })
 
