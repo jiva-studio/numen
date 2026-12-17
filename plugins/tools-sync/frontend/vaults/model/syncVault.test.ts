@@ -24,6 +24,8 @@ const createClient = (vaults: Vault[], remote: RemoteVault[] = []) => ({
   connectVault: vi.fn<VaultsClient['connectVault']>(() => Promise.resolve()),
 })
 
+const hasPlan = (): Promise<boolean> => Promise.resolve(true)
+
 describe('syncVault', () => {
   it('returns already when the target vault is connected, ignoring other vaults', async () => {
     const client = createClient([
@@ -31,7 +33,7 @@ describe('syncVault', () => {
       createVault({ id: 'v1', state: 'connected' }),
     ])
 
-    expect(await startSync(client, 'v1')).toStrictEqual({ kind: 'already' })
+    expect(await startSync(client, 'v1', hasPlan)).toStrictEqual({ kind: 'already' })
     expect(client.connectVault).not.toHaveBeenCalled()
   })
 
@@ -45,7 +47,7 @@ describe('syncVault', () => {
       ],
     )
 
-    expect(await startSync(client, 'v1')).toStrictEqual({
+    expect(await startSync(client, 'v1', hasPlan)).toStrictEqual({
       kind: 'choose',
       name: 'Notes',
       cloud: [
@@ -62,7 +64,7 @@ describe('syncVault', () => {
       [{ remoteId: 'r-phone', name: 'numen', isConnected: false, sizeBytes: 0 }],
     )
 
-    expect(await startSync(client, 'v1')).toStrictEqual({
+    expect(await startSync(client, 'v1', hasPlan)).toStrictEqual({
       kind: 'choose',
       name: 'Test',
       cloud: [{ remoteId: 'r-phone', name: 'numen', isConnected: false, sizeBytes: 0 }],
@@ -76,7 +78,31 @@ describe('syncVault', () => {
       [{ remoteId: 'r-conn', name: 'Notes', isConnected: true, sizeBytes: 10 }],
     )
 
-    expect(await startSync(client, 'v1')).toStrictEqual({ kind: 'synced' })
+    expect(await startSync(client, 'v1', hasPlan)).toStrictEqual({ kind: 'synced' })
+    expect(client.connectVault).toHaveBeenCalledWith({ vaultId: 'v1', mode: 'new' })
+  })
+
+  it('reads the plan after listing the vaults of the identity and sends nothing outside it', async () => {
+    const client = createClient(
+      [createVault({ id: 'v1', name: 'Notes', state: 'notConnected' })],
+      [{ remoteId: 'r-match', name: 'Notes', isConnected: false, sizeBytes: 30 }],
+    )
+    const canSend = vi.fn(() => {
+      expect(client.listRemoteVaults).toHaveBeenCalled()
+      return Promise.resolve(false)
+    })
+
+    expect(await startSync(client, 'v1', canSend)).toStrictEqual({ kind: 'noPlan' })
+    expect(canSend).toHaveBeenCalledOnce()
+    expect(client.connectVault).not.toHaveBeenCalled()
+  })
+
+  it('leaves a shared vault to the connection, which refuses it, without reading the plan', async () => {
+    const client = createClient([createVault({ id: 'v1', name: 'Food', state: 'received' })])
+    const canSend = vi.fn(() => Promise.resolve(false))
+
+    expect(await startSync(client, 'v1', canSend)).toStrictEqual({ kind: 'synced' })
+    expect(canSend).not.toHaveBeenCalled()
     expect(client.connectVault).toHaveBeenCalledWith({ vaultId: 'v1', mode: 'new' })
   })
 

@@ -229,13 +229,12 @@ const registerSync = (
           properties: { vault: vaultId },
         })
         .catch(() => undefined)
-      if (!canSendChanges((await subscriptionClient.getSubscription()).phase)) {
-        openPlans?.()
-        return
-      }
-      const outcome = await startSync(vaultsClient, vaultId)
+      const outcome = await startSync(vaultsClient, vaultId, async () =>
+        canSendChanges((await subscriptionClient.getSubscription()).phase),
+      )
       refreshStatus()
-      if (outcome.kind === 'choose') {
+      if (outcome.kind === 'noPlan') openPlans?.()
+      else if (outcome.kind === 'choose') {
         await choose(vaultId, outcome.name, outcome.cloud)
       } else host.ui.notices.show(getOutcomeText(outcome.kind))
     } catch (failure) {
