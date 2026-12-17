@@ -23,9 +23,9 @@
     "./vite": "./src/vite.ts"
   },
   "scripts": {
-    "dev": "storybook dev -p 6006 --no-open",
+    "dev": "storybook dev -p 6006",
     "build": "vue-tsc --build && vite build",
-    "storybook": "storybook dev -p 6006 --no-open",
+    "storybook": "storybook dev -p 6006",
     "storybook:build": "storybook build",
     "test": "npm run test:unit && npm run test:stories",
     "test:unit": "vitest run --project unit",

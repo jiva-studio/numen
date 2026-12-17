@@ -68,7 +68,6 @@ export const openBooks = async (books) => {
               String(port),
               '-c',
               join(root, BOOKS[book], '.storybook'),
-              '--no-open',
               '--quiet',
             ],
             {
