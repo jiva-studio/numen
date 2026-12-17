@@ -27,6 +27,7 @@ type pass struct {
 	isIndexChanged bool
 	quietTimer     <-chan time.Time
 	pauseTimer     <-chan time.Time
+	waitUntil      func(at time.Time) <-chan time.Time
 }
 
 // passEnv is what a pass takes from the worker it runs for.
@@ -35,7 +36,6 @@ type passEnv interface {
 	planVectors(ctx context.Context, v domain.Vault) vectorPlan
 	hasSource() bool
 	waitForQuiet() <-chan time.Time
-	waitUntil(at time.Time) <-chan time.Time
 	notifyIndexChanged(ctx context.Context, v domain.Vault)
 }
 
@@ -312,5 +312,5 @@ func (p *pass) pause(until time.Time) {
 		About: "until " + until.UTC().Format("2 January 2006"),
 		Kind:  work.KindNotice,
 	})
-	p.pauseTimer = p.env.waitUntil(until)
+	p.pauseTimer = p.waitUntil(until)
 }

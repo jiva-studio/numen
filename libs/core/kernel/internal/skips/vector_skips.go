@@ -1,4 +1,4 @@
-package indexing
+package skips
 
 import "sync"
 

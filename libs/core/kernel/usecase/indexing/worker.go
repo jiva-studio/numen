@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/skips"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 )
 
@@ -94,8 +95,8 @@ func NewWorker(cfg Config) *Worker {
 		debounce:     cfg.Quiet,
 		createTimer:  cfg.CreateTimer,
 		now:          cfg.Now,
-		vectorSkips:  NewVectorSkips(),
-		textSkips:    NewTextSkips(),
+		vectorSkips:  skips.NewVectorSkips(),
+		textSkips:    skips.NewTextSkips(),
 	}
 	worker.wakes.Store(newChannelWakes())
 	return worker
@@ -132,10 +133,6 @@ func (w *Worker) hasSource() bool { return w.source != nil && w.source.Describe(
 
 func (w *Worker) waitForQuiet() <-chan time.Time { return w.createTimer(w.debounce) }
 
-func (w *Worker) waitUntil(at time.Time) <-chan time.Time {
-	return w.createTimer(max(at.Sub(w.now()), 0))
-}
-
 func (w *Worker) wakeRead() { w.wakes.Load().wakeRead() }
 
 func (w *Worker) notifyIndexChanged(ctx context.Context, v domain.Vault) {
@@ -149,6 +146,7 @@ func (w *Worker) newPass(s *Session, rebuild bool) *pass {
 	return &pass{
 		env: w, events: w.events, waits: s.signals, vectorSkips: w.vectorSkips, textSkips: w.textSkips,
 		drainSources: s.drain, v: s.vault, isRebuild: rebuild,
+		waitUntil: func(at time.Time) <-chan time.Time { return w.createTimer(max(at.Sub(w.now()), 0)) },
 	}
 }
 
