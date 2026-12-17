@@ -63,6 +63,8 @@ identity_lib: &identity_lib
   - libs/shared/identity/**
 netaddr_lib: &netaddr_lib
   - libs/shared/netaddr/**
+computeprotocol_lib: &computeprotocol_lib
+  - libs/shared/computeprotocol/**
 syncprotocol_lib: &syncprotocol_lib
   - libs/shared/syncprotocol/**
 result_lib: &result_lib
@@ -169,6 +171,7 @@ protocol:
   - *protocol_lib
   - *rerank_lib
   - *syncprotocol_lib
+  - *computeprotocol_lib
   - *netaddr_lib
   - .github/workflows/go.yml
   - '!**/*.md'
