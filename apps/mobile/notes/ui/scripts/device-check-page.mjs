@@ -98,7 +98,8 @@ async function openSyncScreen(page) {
   const screen = page.locator(byTestId('sync-screen'))
   if (await isShown(screen)) return
   await openView(page, 'Notes')
-  await page.locator(byTestId('open-sync')).click()
+  await page.locator(AVATAR).click()
+  await page.locator(`[role="dialog"] ${byTestId('open-settings')}`).click()
   await waitFor('the Numen Sync screen', () => isShown(screen))
 }
 

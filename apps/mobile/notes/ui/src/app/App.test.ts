@@ -92,6 +92,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  localStorage.clear()
   vi.unstubAllGlobals()
   document.body.innerHTML = ''
 })
@@ -248,13 +249,18 @@ describe('App startup and page wiring', () => {
 })
 
 describe('App and Numen Sync', () => {
-  it('opens Numen Sync from the notes and goes back to them', async () => {
-    answerWith({})
+  it('opens Numen Sync from the sheet of vaults and goes back to the views', async () => {
+    answerWith({ GetVaultState: { id: 'vault-1', name: 'numen' } })
     const app = mount(App, { attachTo: document.body })
     await flushPromises()
     expect(app.find('[data-testid="sync-screen"]').exists()).toBe(false)
 
-    await tap(app, '[data-testid="open-sync"]')
+    await getButton(app, 'numen, switch vault').trigger('click')
+    await flushPromises()
+    document
+      .querySelector<HTMLButtonElement>('[role="dialog"] [data-testid="open-settings"]')
+      ?.click()
+    await flushPromises()
     expect(app.find('[data-testid="sync-screen"]').exists()).toBe(true)
 
     await tap(app, '[data-testid="back"]')

@@ -1,6 +1,5 @@
 /**
- * How the phone starts its core once the app is shown: starting until the core answers, and the reason it did not
- * start.
+ * How the phone starts its core once the app is shown: what the core answered, and the reason it did not start.
  */
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
@@ -21,7 +20,7 @@ function mountStart<T>(start: () => Promise<T>) {
 }
 
 describe('useAppStart', () => {
-  it('is starting until the core answers, then holds what it answered', async () => {
+  it('holds nothing until the core answers, then holds what it answered', async () => {
     let answer: (port: number) => void = () => undefined
     const { app, wrapper } = mountStart(
       () =>
@@ -30,28 +29,23 @@ describe('useAppStart', () => {
         }),
     )
 
-    expect(app.isStarting.value).toBe(true)
+    expect(app.value.value).toBeNull()
     answer(41234)
     await flushPromises()
 
-    expect(app.isStarting.value).toBe(false)
     expect(app.value.value).toBe(41234)
     expect(app.errorMessage.value).toBe('')
     wrapper.unmount()
   })
 
-  it('stops starting and says why when the core does not start', async () => {
+  it('holds nothing and says why when the core does not start', async () => {
     const { app, wrapper } = mountStart(async () => {
       throw new Error('the core stopped')
     })
     await flushPromises()
 
-    expect(app.isStarting.value).toBe(false)
     expect(app.value.value).toBeNull()
     expect(app.errorMessage.value).not.toBe('')
-
-    app.clearError()
-    expect(app.errorMessage.value).toBe('')
     wrapper.unmount()
   })
 })

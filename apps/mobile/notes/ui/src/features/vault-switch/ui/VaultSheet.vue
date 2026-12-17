@@ -2,13 +2,13 @@
 /**
  * The sheet of vaults that the avatar opens, listed each time it opens: the vaults of the phone with the open one
  * marked, the synced vaults that are not on the phone yet, "Settings" (emitted as `open-settings`) and "New vault";
- * while the phone has no identity, "Turn on sync" (emitted as `open-settings` too) heads the list. The vault the core opened from a
- * choice is emitted as `opened`; a vault that does not open is emitted as `error` with the reason. `busy` is true
- * while a vault opens, when the vault on the screen is no longer the one the core serves.
+ * once the phone is known to have no identity, "Turn on sync" (emitted as `open-settings` too) heads the list. The
+ * vault the core opened from a choice is emitted as `opened`; a vault that does not open is emitted as `error` with
+ * the reason. `busy` is true while a vault opens, when the vault on the screen is no longer the one the core serves.
  */
 import { computed, watch } from 'vue'
 import { Cloud, Settings } from '@lucide/vue'
-import { ChoiceSheet } from '@numen/mobile-ui'
+import { ChoiceSheet, SheetButton } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { IdentityApi } from '@/entities/identity'
 import type { Vault, VaultApi } from '@/entities/vault'
@@ -70,27 +70,24 @@ function onOpenSettings(close: () => void): void {
     @choose="onChoose"
     @act="onCreate"
   >
-    <template v-if="!switcher.isLinked.value" #head="{ close }">
+    <template v-if="switcher.isLinked.value === false" #head="{ close }">
       <button
         type="button"
         class="vault-sheet__row"
         data-testid="turn-on-sync"
         @click="onOpenSettings(close)"
       >
-        <span class="vault-sheet__lead"><Cloud :size="20" aria-hidden="true" /></span>
+        <Cloud class="vault-sheet__lead" :size="20" aria-hidden="true" />
         {{ WORDS.turnOnSync }}
       </button>
     </template>
     <template #end="{ close }">
-      <button
-        type="button"
-        class="sheet-button-numen"
+      <SheetButton
+        :label="WORDS.settings"
+        :icon="Settings"
         data-testid="open-settings"
         @click="onOpenSettings(close)"
-      >
-        <Settings :size="18" aria-hidden="true" />
-        {{ WORDS.settings }}
-      </button>
+      />
     </template>
   </ChoiceSheet>
 </template>
@@ -120,9 +117,7 @@ function onOpenSettings(close: () => void): void {
 }
 
 .vault-sheet__lead {
-  display: grid;
   flex: none;
-  place-items: center;
   inline-size: var(--numen-sheet-lead);
 }
 </style>
