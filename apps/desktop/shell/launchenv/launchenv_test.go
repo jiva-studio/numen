@@ -222,7 +222,7 @@ func TestRulesThatCannotBeReadAreRefused(t *testing.T) {
 	}
 }
 
-func TestRulesThatAreNotAListAreRefusedWithTheDecoderFault(t *testing.T) {
+func TestRulesThatAreNotAListFailWithTheDecoderError(t *testing.T) {
 	rules, err := ParseRules([]byte(`[{"id":"a",`))
 	if !errors.Is(err, io.ErrUnexpectedEOF) || rules != nil {
 		t.Errorf("cut-off JSON gave %v and %v, want the decoder's unexpected end", rules, err)
@@ -267,9 +267,9 @@ func TestTheRulesAfterOneThatDoesNotApplyStillApply(t *testing.T) {
 	}
 }
 
-// The system refuses a variable with no name: the rule that names one reports the refusal, the rules before it stay
-// applied and the rules after it do not apply.
-func TestAVariableTheSystemRefusesStopsTheRules(t *testing.T) {
+// The system cannot set a variable with no name: the rule that names one returns the system error, the rules
+// before it stay applied and the rules after it do not apply.
+func TestAVariableTheSystemCannotSetStopsTheRules(t *testing.T) {
 	unsetEnv(t, "NUMEN_TEST_BEFORE")
 	unsetEnv(t, "NUMEN_TEST_SET")
 	rules := []Rule{
@@ -278,9 +278,9 @@ func TestAVariableTheSystemRefusesStopsTheRules(t *testing.T) {
 		{ID: "after", Set: map[string]string{"NUMEN_TEST_SET": "x"}},
 	}
 	applied, err := ApplyRules(rules, linuxMachine(false))
-	var refused *os.SyscallError
-	if !errors.As(err, &refused) || !strings.Contains(err.Error(), "rule nameless") {
-		t.Fatalf("a variable with no name gave %v, want the system's refusal", err)
+	var syscallError *os.SyscallError
+	if !errors.As(err, &syscallError) || !strings.Contains(err.Error(), "rule nameless") {
+		t.Fatalf("a variable with no name gave %v, want the system error", err)
 	}
 	if len(applied) != 1 || applied[0].ID != "before" {
 		t.Errorf("applied %+v before the fault, want the rule before it", applied)
