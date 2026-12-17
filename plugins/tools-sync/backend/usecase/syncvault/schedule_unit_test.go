@@ -98,20 +98,20 @@ func TestGetDueTime_ReturnsTheSendTimeOfRefusedWritesOnlyBeforeThePassOverEveryV
 
 func TestCountRefused_CountsARefusedSendAndClearsOnlyOnAWholeRoundNotRefused(t *testing.T) {
 	f := newScheduleFixture()
-	held := schedule{refusals: 2, sendAt: f.clock.Now().Add(time.Hour)}
+	before := schedule{refusals: 2, sendAt: f.clock.Now().Add(time.Hour)}
 
 	for _, one := range []struct {
 		isRefused, isSending, isWhole bool
 		want                          schedule
 	}{
-		{isRefused: true, isSending: false, isWhole: false, want: held},
-		{isRefused: false, isSending: true, isWhole: false, want: held},
-		{isRefused: false, isSending: false, isWhole: false, want: held},
-		{isRefused: true, isSending: false, isWhole: true, want: held},
+		{isRefused: true, isSending: false, isWhole: false, want: before},
+		{isRefused: false, isSending: true, isWhole: false, want: before},
+		{isRefused: false, isSending: false, isWhole: false, want: before},
+		{isRefused: true, isSending: false, isWhole: true, want: before},
 		{isRefused: true, isSending: true, isWhole: false, want: schedule{refusals: 3, sendAt: f.clock.Now().Add(8 * time.Minute)}},
 		{isRefused: false, isSending: false, isWhole: true, want: schedule{}},
 	} {
-		if got := f.uc.countRefusals(held, one.isRefused, one.isSending, one.isWhole); got != one.want {
+		if got := f.uc.countRefusals(before, one.isRefused, one.isSending, one.isWhole); got != one.want {
 			t.Errorf("countRefusals(refused %v, sending %v, whole %v) = %+v, want %+v", one.isRefused, one.isSending, one.isWhole, got, one.want)
 		}
 	}
