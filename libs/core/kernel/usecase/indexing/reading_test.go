@@ -47,4 +47,6 @@ func RunWorkerTests(t *testing.T, provide ReadingProvider, newVault func(tb test
 	t.Run("APassAfterACancelEmbedsAllButTheCanceledNote", func(t *testing.T) { testAPassAfterACancelEmbedsAllButTheCanceledNote(t, open) })
 	t.Run("AWorkerWithoutAListenerEmbedsAsBefore", func(t *testing.T) { testAWorkerWithoutAListenerEmbedsAsBefore(t, open) })
 	t.Run("APauseOfTheSourceHoldsIndexingUntilItsTime", func(t *testing.T) { testAPauseOfTheSourceHoldsIndexingUntilItsTime(t, open) })
+	t.Run("APauseUntilATimePassedWaitsTheShortestPause", func(t *testing.T) { testAPauseUntilATimePassedWaitsTheShortestPause(t, open) })
+	t.Run("AChangedSourceEndsThePause", func(t *testing.T) { testAChangedSourceEndsThePause(t, open) })
 }

@@ -14,7 +14,8 @@ import (
 // pass is the indexing of one vault, on the one goroutine that runs it. isIndexChanged is set by a step whose
 // counts show a change of the index and cleared by the index-changed notification; it carries over to the
 // steps that follow at once. quietTimer runs from the last note write until the quiet period has passed.
-// pauseTimer runs while the search source refuses to index, until the time it indexes again from.
+// pauseTimer runs while the search source refuses to index, until the time it indexes again from. A
+// description of the source other than pausedBy, the one that refused, ends the pause.
 type pass struct {
 	env            passEnv
 	events         Events
@@ -27,6 +28,7 @@ type pass struct {
 	isIndexChanged bool
 	quietTimer     <-chan time.Time
 	pauseTimer     <-chan time.Time
+	pausedBy       searchsource.Description
 	waitUntil      func(at time.Time) <-chan time.Time
 }
 
@@ -34,7 +36,7 @@ type pass struct {
 type passEnv interface {
 	openReading(ctx context.Context, v domain.Vault, rebuild bool) (ReadWholeVault, error)
 	planVectors(ctx context.Context, v domain.Vault) vectorPlan
-	hasSource() bool
+	describeSource() searchsource.Description
 	waitForQuiet() <-chan time.Time
 	notifyIndexChanged(ctx context.Context, v domain.Vault)
 }
@@ -197,7 +199,11 @@ func (p *pass) cutSource(ctx context.Context, v domain.Vault, path string) {
 }
 
 func (p *pass) embed(ctx context.Context) (isStoppedByWake bool) {
-	if !p.env.hasSource() || p.pauseTimer != nil {
+	source := p.env.describeSource()
+	if source != p.pausedBy {
+		p.pauseTimer = nil
+	}
+	if !source.IsDescribed() || p.pauseTimer != nil {
 		return false
 	}
 	plan := p.env.planVectors(ctx, p.v)
@@ -313,4 +319,5 @@ func (p *pass) pause(until time.Time) {
 		Kind:  work.KindNotice,
 	})
 	p.pauseTimer = p.waitUntil(until)
+	p.pausedBy = p.env.describeSource()
 }

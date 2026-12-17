@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -19,6 +20,10 @@ const taskIndexingTexts = "Indexing file texts"
 // QuietPeriod is how long the vault has to have been still before the notes
 // written into it are embedded.
 const QuietPeriod = 8 * time.Second
+
+// shortestPause is the least a refusal of the search source holds indexing for, so a source that names a time
+// already passed is not asked again at once.
+const shortestPause = time.Minute
 
 // Events receives the progress and results of indexing a vault.
 type Events interface {
@@ -130,7 +135,13 @@ func (w *Worker) openReading(
 	return making, nil
 }
 
-func (w *Worker) hasSource() bool { return w.source != nil && w.source.Describe().IsDescribed() }
+// describeSource returns the description of the source, and the zero description without one.
+func (w *Worker) describeSource() searchsource.Description {
+	if w.source == nil {
+		return searchsource.Description{}
+	}
+	return w.source.Describe()
+}
 
 func (w *Worker) waitForQuiet() <-chan time.Time { return w.createTimer(w.debounce) }
 
@@ -147,7 +158,7 @@ func (w *Worker) newPass(s *Session, rebuild bool) *pass {
 	return &pass{
 		env: w, events: w.events, waits: s.signals, vectorSkips: w.vectorSkips, textSkips: w.textSkips,
 		drainSources: s.drain, v: s.vault, isRebuild: rebuild,
-		waitUntil: func(at time.Time) <-chan time.Time { return w.createTimer(max(at.Sub(w.now()), 0)) },
+		waitUntil: func(at time.Time) <-chan time.Time { return w.createTimer(max(at.Sub(w.now()), shortestPause)) },
 	}
 }
 
