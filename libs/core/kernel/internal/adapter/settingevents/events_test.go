@@ -93,3 +93,40 @@ func TestOnlyTheFirstReaderStartsTheWatchAndTheLastOneStopsIt(t *testing.T) {
 		t.Errorf("the watch did not stop after the last reader: stopped %d", stopped)
 	}
 }
+
+// The last reader stops the watch with no lock of the events held, so the stop can wait for a refresh that
+// asks the events.
+func TestTheStopOfTheWatchCanAskTheEvents(t *testing.T) {
+	events := settingevents.New()
+	_, leave, _ := events.Join()
+	asked := make(chan bool, 1)
+	events.Start(settings.Values{}, func() { asked <- events.IsActive() })
+
+	left := make(chan struct{})
+	go func() {
+		leave()
+		close(left)
+	}()
+
+	select {
+	case <-left:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the reader did not leave: the stop of the watch waited for the lock of the events")
+	}
+	if <-asked {
+		t.Error("the events are active after the last reader left")
+	}
+}
+
+// A start after every reader left keeps neither the values nor the stop, and leaves the stop to the caller.
+func TestAStartAfterEveryReaderLeftKeepsNothing(t *testing.T) {
+	events := settingevents.New()
+	_, leave, _ := events.Join()
+	leave()
+
+	isStarted := events.Start(settings.Values{}, func() { t.Error("the events called the stop of a watch they did not keep") })
+
+	if isStarted || events.IsActive() {
+		t.Errorf("the start was kept: started %v, active %v", isStarted, events.IsActive())
+	}
+}
