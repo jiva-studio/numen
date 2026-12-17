@@ -50,7 +50,6 @@ func (h chatService) Chat(_ context.Context, req *connect.Request[computev1.Chat
 	return nil
 }
 
-// answerChat counts the words of the conversation and of the reply as tokens and returns the reply with its finish.
 func (s *Server) answerChat(req *computev1.ChatRequest) ([]*computev1.ChatResponse, error) {
 	if s.chats[req.GetRequestId()] {
 		return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("the turn of this request has run"))
@@ -65,7 +64,7 @@ func (s *Server) answerChat(req *computev1.ChatRequest) ([]*computev1.ChatRespon
 			finish.Reason = computev1.FinishReason_FINISH_REASON_TOOL_CALLS
 		}
 	}
-	if err := s.addUsage(computev1.Metric_METRIC_CHAT_TOKENS, finish.UsedTokens); err != nil {
+	if err := s.addUsage(computev1.Metric_METRIC_CHAT_TOKENS, finish.GetUsedTokens()); err != nil {
 		return nil, err
 	}
 	if req.GetRequestId() != "" {

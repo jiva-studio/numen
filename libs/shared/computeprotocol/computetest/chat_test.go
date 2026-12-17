@@ -17,7 +17,11 @@ func readChat(t *testing.T, client computev1connect.ChatServiceClient, req *comp
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = stream.Close() }()
+	defer func() {
+		if err := stream.Close(); err != nil {
+			t.Errorf("close the stream: %v", err)
+		}
+	}()
 	var responses []*computev1.ChatResponse
 	for stream.Receive() {
 		responses = append(responses, stream.Msg())
