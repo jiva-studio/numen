@@ -65,7 +65,7 @@ func TestTranscribeFileAnswersWithTheTranscriptAndCountsItsSeconds(t *testing.T)
 	}
 }
 
-func TestEmbedTextsGivesEqualTextsEqualUnitVectorsInOrder(t *testing.T) {
+func TestEmbedTextsReturnsAUnitVectorForEachTextInOrder(t *testing.T) {
 	server := computetest.NewServer(t, token)
 	client := computev1connect.NewEmbeddingServiceClient(http.DefaultClient, server.URL)
 	texts := []string{"passage: The garden needs water", "passage: Notes on the lecture", "passage: The garden needs water"}

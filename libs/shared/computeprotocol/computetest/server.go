@@ -94,8 +94,7 @@ func (s *Server) getLimit(metric computev1.Metric) uint64 {
 	return DefaultLimit
 }
 
-// spend counts amount against the limit of metric, or refuses the whole amount when it does not fit.
-func (s *Server) spend(metric computev1.Metric, amount uint64) error {
+func (s *Server) addUsage(metric computev1.Metric, amount uint64) error {
 	if s.used[metric]+amount > s.getLimit(metric) {
 		failure := connect.NewError(connect.CodeResourceExhausted, errors.New("the limit of the period is reached"))
 		if detail, err := connect.NewErrorDetail(&computev1.LimitReached{Metric: metric, Until: s.periodEnd.Unix()}); err == nil {
@@ -127,7 +126,7 @@ func (h speechService) TranscribeFile(_ context.Context, req *connect.Request[co
 	if len(s.segments) > 0 {
 		usedMS = uint64(s.segments[len(s.segments)-1].GetEndMs())
 	}
-	if err := s.spend(computev1.Metric_METRIC_SPEECH_SECONDS, (usedMS+999)/1000); err != nil {
+	if err := s.addUsage(computev1.Metric_METRIC_SPEECH_SECONDS, (usedMS+999)/1000); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&computev1.TranscribeFileResponse{Segments: s.segments, UsedMs: usedMS}), nil
@@ -154,9 +153,9 @@ func (h embeddingService) EmbedTexts(_ context.Context, req *connect.Request[com
 	var err error
 	switch req.Msg.GetPurpose() {
 	case computev1.EmbedPurpose_EMBED_PURPOSE_PASSAGE:
-		err = s.spend(computev1.Metric_METRIC_EMBED_TOKENS, tokens)
+		err = s.addUsage(computev1.Metric_METRIC_EMBED_TOKENS, tokens)
 	case computev1.EmbedPurpose_EMBED_PURPOSE_QUERY:
-		err = s.spend(computev1.Metric_METRIC_SEARCH_QUERIES, uint64(len(texts)))
+		err = s.addUsage(computev1.Metric_METRIC_SEARCH_QUERIES, uint64(len(texts)))
 	default:
 		err = connect.NewError(connect.CodeInvalidArgument, errors.New("the purpose of the texts is not set"))
 	}
@@ -170,7 +169,6 @@ func (h embeddingService) EmbedTexts(_ context.Context, req *connect.Request[com
 	return connect.NewResponse(&computev1.EmbedTextsResponse{Vectors: vectors, Model: Model, UsedTokens: tokens}), nil
 }
 
-// getVector returns a unit vector made from the SHA-256 of text, so equal texts get equal vectors.
 func getVector(text string) []float32 {
 	sum := sha256.Sum256([]byte(text))
 	values := make([]float32, Dimensions)
