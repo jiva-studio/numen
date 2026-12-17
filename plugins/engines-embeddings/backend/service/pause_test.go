@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm/llmtest"
@@ -48,11 +49,11 @@ func newConnectionHandler(t *testing.T, service limitedService) handler {
 
 func TestAConnectionRateLimitedWithAWaitPausesTheIndexingUntilTheWaitEnds(t *testing.T) {
 	h := newConnectionHandler(t, limitedService{wait: 36 * time.Hour})
-	texts := []searchsource.Text{{ChunkID: "1", Text: "Spring tide at the harbour"}}
+	texts := []searchsource.Text{{ChunkID: "1", Text: "Spring tide at the harbor"}}
 
-	before := time.Now()
+	before := clock.System{}.Now()
 	_, err := h.IndexTexts(t.Context(), searchsource.Place{}, texts)
-	after := time.Now()
+	after := clock.System{}.Now()
 
 	pause, isPause := errors.AsType[*searchsource.PauseError](err)
 	if !isPause || pause.Until.Before(before.Add(36*time.Hour)) || pause.Until.After(after.Add(36*time.Hour)) {

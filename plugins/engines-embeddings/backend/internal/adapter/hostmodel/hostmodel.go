@@ -7,6 +7,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
@@ -21,7 +22,7 @@ type Models struct {
 
 // New returns Models that call through caller.
 func New(caller connection.Caller) Models {
-	return Models{caller: caller, now: time.Now}
+	return Models{caller: caller, now: clock.System{}.Now}
 }
 
 // OpenFromEnvironment connects to the host the process environment names.
