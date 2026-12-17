@@ -4,9 +4,9 @@ import type { VaultFile } from '@/entities/file'
 import NotePage from './NotePage.vue'
 
 const FILES: readonly VaultFile[] = [
-  { path: 'Peas.md', title: 'Peas', folder: '', kind: 'text', isAbsent: false },
-  { path: 'Beds/Beans.md', title: 'Beans', folder: 'Beds', kind: 'text', isAbsent: false },
-  { path: 'Beds/Kale.md', title: 'Kale', folder: 'Beds', kind: 'text', isAbsent: false },
+  { path: 'Peas.md', title: 'Peas', folder: '', kind: 'text', isNote: true, isAbsent: false },
+  { path: 'Beds/Beans.md', title: 'Beans', folder: 'Beds', kind: 'text', isNote: true, isAbsent: false },
+  { path: 'Beds/Kale.md', title: 'Kale', folder: 'Beds', kind: 'text', isNote: true, isAbsent: false },
 ]
 
 const mountNote = (isEditing = false) =>

@@ -9,17 +9,19 @@ const ITEMS: readonly VaultFile[] = [
     title: 'Seeds 2027',
     folder: 'Plans',
     kind: 'text',
+    isNote: true,
     isAbsent: false,
   },
-  { path: 'Beds/Compost.md', title: 'Compost', folder: 'Beds', kind: 'text', isAbsent: false },
+  { path: 'Beds/Compost.md', title: 'Compost', folder: 'Beds', kind: 'text', isNote: true, isAbsent: false },
   {
     path: 'Plans/seed-catalog.pdf',
     title: 'seed-catalog.pdf',
     folder: 'Plans',
     kind: 'document',
+    isNote: false,
     isAbsent: true,
   },
-  { path: 'LICENSE', title: 'LICENSE', folder: '', kind: 'other', isAbsent: false },
+  { path: 'LICENSE', title: 'LICENSE', folder: '', kind: 'other', isNote: false, isAbsent: false },
 ]
 
 const MARKS = { absent: 'not downloaded', downloading: 'downloading' }

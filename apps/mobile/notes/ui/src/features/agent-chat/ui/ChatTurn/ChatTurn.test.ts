@@ -4,7 +4,7 @@ import type { VaultFile } from '@/entities/file'
 import ChatTurn from './ChatTurn.vue'
 
 const FILES: readonly VaultFile[] = [
-  { path: 'Seeds.md', title: 'Seeds', folder: '', kind: 'text', isAbsent: false },
+  { path: 'Seeds.md', title: 'Seeds', folder: '', kind: 'text', isNote: true, isAbsent: false },
 ]
 
 describe('a turn of a chat', () => {

@@ -29,7 +29,7 @@ export function createItemOpener(deps: OpenItemDeps) {
       deps.markDownloaded(path)
     }
     deps.onFocus(path)
-    if (file.kind !== 'text') {
+    if (!file.isNote) {
       deps.closePage()
       deps.view.value = 'plex'
       return

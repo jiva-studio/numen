@@ -48,14 +48,16 @@ describe('createFileApi.listVaultFiles', () => {
         title: 'Bread',
         folder: 'Recipes',
         kind: 'text',
+        isNote: true,
         isAbsent: false,
       },
-      { path: 'Cooking.md', title: 'Cooking', folder: '', kind: 'text', isAbsent: false },
+      { path: 'Cooking.md', title: 'Cooking', folder: '', kind: 'text', isNote: true, isAbsent: false },
       {
         path: 'Recipes/Winter/soup.jpg',
         title: 'soup.jpg',
         folder: 'Recipes/Winter',
         kind: 'image',
+        isNote: false,
         isAbsent: false,
       },
     ])
@@ -74,9 +76,9 @@ describe('createFileApi.listVaultFiles', () => {
     expect(
       (await api.listVaultFiles()).map(({ path, kind, isAbsent }) => ({ path, kind, isAbsent })),
     ).toStrictEqual([
-      { path: 'Guide.pdf', kind: 'document', isAbsent: true },
-      { path: 'LICENSE', kind: 'other', isAbsent: false },
-      { path: 'Talk.m4a', kind: 'audio', isAbsent: false },
+      { path: 'Guide.pdf', kind: 'document', isNote: false, isAbsent: true },
+      { path: 'LICENSE', kind: 'other', isNote: false, isAbsent: false },
+      { path: 'Talk.m4a', kind: 'audio', isNote: false, isAbsent: false },
     ])
   })
 

@@ -5,13 +5,15 @@ import { createNoteEditor, type NoteEditor } from '@/features/note-editor'
 /**
  * The note open on the page: read when it opens, shown read-only, and written when the person is done editing it, then read again.
  * A note the core does not read is reported to `onError` and closed with `onClose`; a note it does not write stays
- * in editing, with the error reported.
+ * in editing, with the error reported. After `stop` the note stays drawn while the page slides away, and nothing its
+ * pending calls answer reaches the page.
  */
 export function useNotePage(notes: NoteApi, onError: (text: string) => void, onClose: () => void) {
   const editor = shallowRef<NoteEditor | null>(null)
   const isEditing = ref(false)
 
-  const isCurrent = (one: NoteEditor): boolean => editor.value === one
+  let active: NoteEditor | null = null
+  const isCurrent = (one: NoteEditor): boolean => active === one
 
   function open(path: string): void {
     isEditing.value = false
@@ -32,6 +34,7 @@ export function useNotePage(notes: NoteApi, onError: (text: string) => void, onC
       },
     })
     editor.value = next
+    active = next
     next.open()
   }
 
@@ -45,6 +48,7 @@ export function useNotePage(notes: NoteApi, onError: (text: string) => void, onC
 
   onBeforeUnmount(() => {
     editor.value = null
+    active = null
   })
 
   return {
@@ -54,6 +58,7 @@ export function useNotePage(notes: NoteApi, onError: (text: string) => void, onC
     toggle,
     stop: (): void => {
       isEditing.value = false
+      active = null
     },
   }
 }

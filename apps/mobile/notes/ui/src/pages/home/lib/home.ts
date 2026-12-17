@@ -33,7 +33,7 @@ export function getItemMeta(
   const parts = [item.folder || vaultName]
   const name = item.path.slice(item.path.lastIndexOf('/') + 1)
   const dot = name.lastIndexOf('.')
-  if (item.kind !== 'text' && dot > 0) parts.push(name.slice(dot + 1).toUpperCase())
+  if (!item.isNote && dot > 0) parts.push(name.slice(dot + 1).toUpperCase())
   if (isDownloading) parts.push(words.downloading)
   else if (item.isAbsent) parts.push(words.absent)
   return parts.join(' · ')

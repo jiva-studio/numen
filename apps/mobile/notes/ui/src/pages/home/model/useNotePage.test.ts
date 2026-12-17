@@ -13,6 +13,7 @@ import { useNotePage } from './useNotePage'
 
 function createVault(bodies: Record<string, string>, failWrite = false) {
   const reads: Array<(answer: object) => void> = []
+  const writes: Array<(answer: object) => void> = []
   const isHeld = { value: false }
   const transport = createCoreTransport({
     notes: {
@@ -22,13 +23,14 @@ function createVault(bodies: Record<string, string>, failWrite = false) {
         return body === undefined ? { error: NOTE_ERROR_CODE.NOT_FOUND } : { body }
       },
       writeNote: (request) => {
+        if (isHeld.value) return new Promise((resolve) => writes.push(resolve))
         if (failWrite) return { error: NOTE_ERROR_CODE.CONFLICT }
         bodies[request.path] = request.body
         return {}
       },
     },
   })
-  return { notes: createNoteApi(createMobileClients(transport).notes), bodies, reads, isHeld }
+  return { notes: createNoteApi(createMobileClients(transport).notes), bodies, reads, writes, isHeld }
 }
 
 function openPage(vault: ReturnType<typeof createVault>) {
@@ -122,6 +124,26 @@ describe('useNotePage', () => {
     expect(page.editor.value?.prose.value).toBe('flour')
     expect(errors).toStrictEqual([])
     expect(getClosed()).toBe(0)
+    wrapper.unmount()
+  })
+
+  it('leaves the page alone when a write of a note it left answers', async () => {
+    const vault = createVault({ 'Cooking.md': 'salt' })
+    const { page, errors, getClosed, wrapper } = openPage(vault)
+    page.open('Cooking.md')
+    await flushPromises()
+
+    page.toggle()
+    vault.isHeld.value = true
+    page.toggle()
+    await flushPromises()
+    page.stop()
+    vault.writes[0]?.({})
+    await flushPromises()
+
+    expect(vault.writes).toHaveLength(1)
+    expect(getClosed()).toBe(0)
+    expect(errors).toStrictEqual([])
     wrapper.unmount()
   })
 })

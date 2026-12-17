@@ -7,6 +7,7 @@ export interface VaultFile {
   readonly title: string
   readonly folder: string
   readonly kind: RowKind
+  readonly isNote: boolean
   readonly isAbsent: boolean
 }
 
@@ -60,6 +61,7 @@ export function createVaultFile(path: string, isNote: boolean, isAbsent: boolean
     title: isNote && name.endsWith(NOTE_EXTENSION) ? name.slice(0, -NOTE_EXTENSION.length) : name,
     folder: slash < 0 ? '' : path.slice(0, slash),
     kind: getFileKind(path, isNote),
+    isNote,
     isAbsent,
   }
 }

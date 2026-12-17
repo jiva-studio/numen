@@ -16,7 +16,7 @@ const props = defineProps<{ file: VaultFile; meta: string }>()
 const emit = defineEmits<{ open: [path: string]; drop: [path: string] }>()
 
 /* --------------------------------- State ---------------------------------- */
-const canDrop = computed(() => props.file.kind !== 'text' && !props.file.isAbsent)
+const canDrop = computed(() => !props.file.isNote && !props.file.isAbsent)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onOpen(): void {
