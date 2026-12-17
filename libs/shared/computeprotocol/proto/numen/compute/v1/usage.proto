@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package numen.compute.v1;
+
+option go_package = "github.com/jiva-studio/numen/libs/shared/computeprotocol/gen/numen/compute/v1;computev1";
+
+// UsageService tells the account how much of its limits it has used in the current period. A period is a
+// calendar month in UTC.
+service UsageService {
+  // ReadUsage returns the use and the limit of every metric of the account.
+  rpc ReadUsage(ReadUsageRequest) returns (ReadUsageResponse);
+}
+
+// Metric is a quantity the server counts against a limit.
+enum Metric {
+  METRIC_UNSPECIFIED = 0;
+  // METRIC_SPEECH_SECONDS is the duration of transcribed recordings.
+  METRIC_SPEECH_SECONDS = 1;
+  // METRIC_EMBED_TOKENS is the tokens of embedded passages.
+  METRIC_EMBED_TOKENS = 2;
+  // METRIC_SEARCH_QUERIES is the number of embedded search queries.
+  METRIC_SEARCH_QUERIES = 3;
+}
+
+message ReadUsageRequest {}
+
+message ReadUsageResponse {
+  repeated Usage usage = 1;
+  // period_end is when the counters start again from zero, in unix seconds.
+  int64 period_end = 2;
+}
+
+message Usage {
+  Metric metric = 1;
+  uint64 used = 2;
+  uint64 limit = 3;
+}
+
+// LimitReached is the detail of the RESOURCE_EXHAUSTED that refuses a call over a limit.
+message LimitReached {
+  Metric metric = 1;
+  // until is when the limit allows the call again, in unix seconds.
+  int64 until = 2;
+}
+
+// UpdateRequired is the detail of the FAILED_PRECONDITION that says the protocol versions differ.
+message UpdateRequired {
+  // server_version is the version the server implements.
+  uint32 server_version = 1;
+}

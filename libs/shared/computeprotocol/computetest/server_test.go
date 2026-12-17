@@ -1,0 +1,191 @@
+package computetest_test
+
+import (
+	"errors"
+	"math"
+	"net/http"
+	"slices"
+	"strconv"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+
+	"github.com/jiva-studio/numen/libs/shared/computeprotocol"
+	"github.com/jiva-studio/numen/libs/shared/computeprotocol/computetest"
+	computev1 "github.com/jiva-studio/numen/libs/shared/computeprotocol/gen/numen/compute/v1"
+	"github.com/jiva-studio/numen/libs/shared/computeprotocol/gen/numen/compute/v1/computev1connect"
+)
+
+const token = "session-of-the-compute-plugin"
+
+func newRequest[T any](message *T, bearer string) *connect.Request[T] {
+	req := connect.NewRequest(message)
+	req.Header().Set(computeprotocol.HeaderVersion, strconv.FormatUint(uint64(computeprotocol.Version), 10))
+	req.Header().Set("Authorization", "Bearer "+bearer)
+	return req
+}
+
+func readUsage(t *testing.T, server *computetest.Server) map[computev1.Metric]*computev1.Usage {
+	t.Helper()
+	client := computev1connect.NewUsageServiceClient(http.DefaultClient, server.URL)
+	response, err := client.ReadUsage(t.Context(), newRequest(&computev1.ReadUsageRequest{}, token))
+	if err != nil {
+		t.Fatalf("ReadUsage: %v", err)
+	}
+	usage := map[computev1.Metric]*computev1.Usage{}
+	for _, one := range response.Msg.GetUsage() {
+		usage[one.GetMetric()] = one
+	}
+	return usage
+}
+
+func TestTranscribeFileAnswersWithTheTranscriptAndCountsItsSeconds(t *testing.T) {
+	server := computetest.NewServer(t, token)
+	server.SetTranscript(
+		&computev1.Segment{StartMs: 0, EndMs: 1200, Text: "Buy oat milk"},
+		&computev1.Segment{StartMs: 1200, EndMs: 2500, Text: "and call the vet"},
+	)
+	client := computev1connect.NewSpeechServiceClient(http.DefaultClient, server.URL)
+
+	response, err := client.TranscribeFile(t.Context(), newRequest(&computev1.TranscribeFileRequest{RequestId: "memo-1", Audio: []byte("RIFF")}, token))
+	if err != nil {
+		t.Fatalf("TranscribeFile: %v", err)
+	}
+
+	segments := response.Msg.GetSegments()
+	if len(segments) != 2 || segments[0].GetText() != "Buy oat milk" || segments[1].GetText() != "and call the vet" {
+		t.Errorf("segments = %v", segments)
+	}
+	if response.Msg.GetUsedMs() != 2500 {
+		t.Errorf("used_ms = %d, want 2500", response.Msg.GetUsedMs())
+	}
+	if used := readUsage(t, server)[computev1.Metric_METRIC_SPEECH_SECONDS].GetUsed(); used != 3 {
+		t.Errorf("speech seconds used = %d, want 3", used)
+	}
+}
+
+func TestEmbedTextsGivesEqualTextsEqualUnitVectorsInOrder(t *testing.T) {
+	server := computetest.NewServer(t, token)
+	client := computev1connect.NewEmbeddingServiceClient(http.DefaultClient, server.URL)
+	texts := []string{"passage: The garden needs water", "passage: Notes on the lecture", "passage: The garden needs water"}
+
+	response, err := client.EmbedTexts(t.Context(), newRequest(&computev1.EmbedTextsRequest{RequestId: "index-1", Texts: texts, Purpose: computev1.EmbedPurpose_EMBED_PURPOSE_PASSAGE}, token))
+	if err != nil {
+		t.Fatalf("EmbedTexts: %v", err)
+	}
+
+	vectors := response.Msg.GetVectors()
+	if len(vectors) != 3 {
+		t.Fatalf("got %d vectors for 3 texts", len(vectors))
+	}
+	for i, vector := range vectors {
+		if len(vector.GetValues()) != computetest.Dimensions {
+			t.Errorf("vector %d has %d values, want %d", i, len(vector.GetValues()), computetest.Dimensions)
+		}
+		var norm float64
+		for _, value := range vector.GetValues() {
+			norm += float64(value) * float64(value)
+		}
+		if math.Abs(norm-1) > 1e-5 {
+			t.Errorf("vector %d has squared length %f, want 1", i, norm)
+		}
+	}
+	if !slices.Equal(vectors[0].GetValues(), vectors[2].GetValues()) || slices.Equal(vectors[0].GetValues(), vectors[1].GetValues()) {
+		t.Errorf("equal texts must have equal vectors and different texts different ones: %v", vectors)
+	}
+	if response.Msg.GetModel() != computetest.Model || response.Msg.GetUsedTokens() != 15 {
+		t.Errorf("model = %q, used tokens = %d, want %q and 15", response.Msg.GetModel(), response.Msg.GetUsedTokens(), computetest.Model)
+	}
+	usage := readUsage(t, server)
+	if usage[computev1.Metric_METRIC_EMBED_TOKENS].GetUsed() != 15 || usage[computev1.Metric_METRIC_SEARCH_QUERIES].GetUsed() != 0 {
+		t.Errorf("usage = %v, want 15 embedding tokens and no query", usage)
+	}
+}
+
+func TestEmbedTextsCountsAQueryForEachText(t *testing.T) {
+	server := computetest.NewServer(t, token)
+	client := computev1connect.NewEmbeddingServiceClient(http.DefaultClient, server.URL)
+
+	_, err := client.EmbedTexts(t.Context(), newRequest(&computev1.EmbedTextsRequest{Texts: []string{"query: garden", "query: lecture notes"}, Purpose: computev1.EmbedPurpose_EMBED_PURPOSE_QUERY}, token))
+	if err != nil {
+		t.Fatalf("EmbedTexts: %v", err)
+	}
+
+	usage := readUsage(t, server)
+	if usage[computev1.Metric_METRIC_SEARCH_QUERIES].GetUsed() != 2 || usage[computev1.Metric_METRIC_EMBED_TOKENS].GetUsed() != 0 {
+		t.Errorf("usage = %v, want 2 queries and no embedding token", usage)
+	}
+}
+
+func TestACallOverTheLimitIsRefusedUntilTheEndOfThePeriodAndSpendsNothing(t *testing.T) {
+	server := computetest.NewServer(t, token)
+	server.SetLimit(computev1.Metric_METRIC_SEARCH_QUERIES, 2)
+	client := computev1connect.NewEmbeddingServiceClient(http.DefaultClient, server.URL)
+
+	_, err := client.EmbedTexts(t.Context(), newRequest(&computev1.EmbedTextsRequest{Texts: []string{"query: a", "query: b", "query: c"}, Purpose: computev1.EmbedPurpose_EMBED_PURPOSE_QUERY}, token))
+
+	if connect.CodeOf(err) != connect.CodeResourceExhausted {
+		t.Fatalf("err = %v, want RESOURCE_EXHAUSTED", err)
+	}
+	reached := readDetail[*computev1.LimitReached](t, err)
+	usage := readUsage(t, server)[computev1.Metric_METRIC_SEARCH_QUERIES]
+	now := time.Now().UTC()
+	nextMonth := time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, time.UTC).Unix()
+	if reached.GetMetric() != computev1.Metric_METRIC_SEARCH_QUERIES || reached.GetUntil() != nextMonth {
+		t.Errorf("detail = %v, want search queries until %d", reached, nextMonth)
+	}
+	if usage.GetUsed() != 0 || usage.GetLimit() != 2 {
+		t.Errorf("usage = %v, want 0 used of 2", usage)
+	}
+}
+
+func TestACallWithAnotherBearerIsUnauthenticated(t *testing.T) {
+	server := computetest.NewServer(t, token)
+	client := computev1connect.NewUsageServiceClient(http.DefaultClient, server.URL)
+
+	_, err := client.ReadUsage(t.Context(), newRequest(&computev1.ReadUsageRequest{}, "expired-session"))
+
+	if connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Errorf("err = %v, want UNAUTHENTICATED", err)
+	}
+}
+
+func TestACallOfAnotherVersionIsRefusedBeforeItRuns(t *testing.T) {
+	server := computetest.NewServer(t, token)
+	server.SetTranscript(&computev1.Segment{EndMs: 4000, Text: "Remind me tomorrow"})
+	client := computev1connect.NewSpeechServiceClient(http.DefaultClient, server.URL)
+	for _, header := range []string{"", "2", "one"} {
+		req := newRequest(&computev1.TranscribeFileRequest{Audio: []byte("RIFF")}, token)
+		req.Header().Set(computeprotocol.HeaderVersion, header)
+
+		_, err := client.TranscribeFile(t.Context(), req)
+
+		if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+			t.Errorf("version %q: err = %v, want FAILED_PRECONDITION", header, err)
+			continue
+		}
+		if got := readDetail[*computev1.UpdateRequired](t, err).GetServerVersion(); got != computeprotocol.Version {
+			t.Errorf("version %q: server version = %d, want %d", header, got, computeprotocol.Version)
+		}
+	}
+	if used := readUsage(t, server)[computev1.Metric_METRIC_SPEECH_SECONDS].GetUsed(); used != 0 {
+		t.Errorf("speech seconds used = %d, want 0", used)
+	}
+}
+
+func readDetail[T any](t *testing.T, err error) T {
+	t.Helper()
+	if failure, ok := errors.AsType[*connect.Error](err); ok {
+		for _, detail := range failure.Details() {
+			if value, valueErr := detail.Value(); valueErr == nil {
+				if typed, ok := value.(T); ok {
+					return typed
+				}
+			}
+		}
+	}
+	var zero T
+	t.Fatalf("err = %v has no %T detail", err, zero)
+	return zero
+}
