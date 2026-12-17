@@ -2,9 +2,9 @@
 /**
  * The files whose title holds the query, in a card above the bar, for a view that lists none itself, and a row that
  * makes a note called after the query, emitted as `create`, unless a file already has that title. With a focus `from`,
- * the row makes the note a child of it and three buttons make it its parent, its child or a jump.
+ * that row turns the card into a choice of what the new note is to the focus: its parent, its child or a jump.
  */
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ArrowDown, ArrowLeft, ArrowUp } from '@lucide/vue'
 import { ListRow } from '@numen/mobile-ui'
 import type { VaultFile } from '@/entities/file'
@@ -34,22 +34,37 @@ const ROLES = [
 
 const found = computed(() => findItems(props.files, props.query).slice(0, RESULT_COUNT))
 const newTitle = computed(() => getNewTitle(props.files, props.query))
+const isChoosing = ref(false)
+
+/* ---------------------------------- Hooks --------------------------------- */
+watch(
+  () => props.query,
+  () => {
+    isChoosing.value = false
+  },
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onOpen(path: string): void {
   emit('open', path)
 }
 
-function onCreate(role: NoteRole = 'child'): void {
+function onCreate(): void {
+  if (props.from) isChoosing.value = true
+  else emit('create', newTitle.value, null)
+}
+
+function onChoose(role: NoteRole): void {
   emit('create', newTitle.value, props.from ? { from: props.from, role } : null)
 }
 </script>
 
 <template>
-  <div class="search-results">
+  <Transition name="search-results-rise" mode="out-in">
     <section
-      v-if="found.length > 0 || !newTitle || !from"
-      class="search-results__card card-numen"
+      v-if="!isChoosing"
+      key="found"
+      class="search-results card-numen"
       :aria-label="WORDS.results"
     >
       <ListRow
@@ -63,66 +78,40 @@ function onCreate(role: NoteRole = 'child'): void {
         @open="onOpen(item.path)"
       />
       <ListRow
-        v-if="newTitle && !from"
+        v-if="newTitle"
         :title="`${WORDS.createNote} “${newTitle}”`"
         kind="create"
         :absent-label="WORDS.absent"
         data-testid="create-note"
-        @open="onCreate()"
+        @open="onCreate"
       />
       <p v-if="found.length === 0 && !newTitle" class="search-results__none">{{ WORDS.noMatch }}</p>
     </section>
     <section
-      v-if="newTitle && from"
-      class="search-results__card search-results__create card-numen"
-      :aria-label="WORDS.newNote"
-      data-testid="create-note"
+      v-else
+      key="link"
+      class="search-results card-numen"
+      :aria-label="`${WORDS.newNote} “${newTitle}”`"
     >
-      <p class="search-results__caption">{{ WORDS.newNote }} “{{ newTitle }}”</p>
-      <button
+      <ListRow
         v-for="one in ROLES"
         :key="one.role"
-        type="button"
-        class="sheet-button-numen"
+        :title="one.label"
+        :icon="one.icon"
+        :absent-label="WORDS.absent"
         :data-testid="`create-${one.role}`"
-        @click="onCreate(one.role)"
-      >
-        <component :is="one.icon" :size="18" aria-hidden="true" />
-        {{ one.label }}
-      </button>
+        @open="onChoose(one.role)"
+      />
     </section>
-  </div>
+  </Transition>
 </template>
 
 <style scoped>
 .search-results {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.search-results__card {
   box-sizing: border-box;
   max-block-size: 24rem;
   overflow-y: auto;
   padding: var(--numen-sheet-inset);
-}
-
-.search-results__caption {
-  flex-basis: 100%;
-  margin: 0;
-  padding: 0.5rem 0.75rem;
-  overflow: hidden;
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-2);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.search-results__create {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--numen-sheet-inset);
 }
 
 .search-results__none {
@@ -133,5 +122,25 @@ function onCreate(role: NoteRole = 'child'): void {
   margin: 0;
   padding: 0.5rem 0.75rem 0.5rem calc(0.75rem + var(--numen-sheet-lead) + 0.75rem);
   color: var(--numen-hushed);
+}
+
+.search-results-rise-enter-active,
+.search-results-rise-leave-active {
+  transition:
+    opacity var(--numen-motion) ease-out,
+    transform var(--numen-motion) ease-out;
+}
+
+.search-results-rise-enter-from,
+.search-results-rise-leave-to {
+  opacity: 0;
+  transform: translateY(0.5rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-results-rise-enter-active,
+  .search-results-rise-leave-active {
+    transition: none;
+  }
 }
 </style>

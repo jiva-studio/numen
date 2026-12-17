@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /**
- * One row of a list on a phone: the icon of its kind, a title on one line, a
+ * One row of a list on a phone: the icon of its kind, or `icon` when it is an action, a title on one line, a
  * quieter line under it, and a mark when its item is not on the
  * device. The whole row is one button that opens it.
  */
 import { CloudDownload } from '@lucide/vue'
-import { computed } from 'vue'
+import { computed, type Component } from 'vue'
 import { KIND_ICONS } from './kindIcons'
 import type { RowKind } from './ListRow.types'
 
@@ -14,6 +14,7 @@ const props = withDefaults(
     title: string
     meta?: string
     kind?: RowKind
+    icon?: Component
     isAbsent?: boolean
     absentLabel: string
   }>(),
@@ -22,7 +23,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{ open: [] }>()
 
-const icon = computed(() => KIND_ICONS[props.kind])
+const shownIcon = computed(() => props.icon ?? KIND_ICONS[props.kind])
 
 function onClick(): void {
   emit('open')
@@ -31,7 +32,7 @@ function onClick(): void {
 
 <template>
   <button type="button" class="numen list-row" @click="onClick">
-    <span class="list-row__kind"><component :is="icon" :size="18" aria-hidden="true" /></span>
+    <span class="list-row__kind"><component :is="shownIcon" :size="18" aria-hidden="true" /></span>
     <span class="list-row__text">
       <span class="list-row__title">{{ title }}</span>
       <span v-if="meta" class="list-row__meta">{{ meta }}</span>
