@@ -34,9 +34,6 @@ func watchFile(hub *watchhub.Hub, path string, report func(error), changed func(
 	return runSaves(filepath.Base(path), raw, stop, wait, changed)
 }
 
-// runSaves runs joinSaves and returns the function that ends it. That function returns after a change
-// being handled has ended, so nothing reads the file after the watch ended: a read that finds the file
-// gone writes the defaults into its folder.
 func runSaves(
 	name string, raw <-chan notify.EventInfo, stopEvents func(), wait func() <-chan time.Time, changed func(),
 ) func() {
@@ -71,7 +68,8 @@ func joinSaves(
 	}
 }
 
-// FileWatcher watches a settings file through the shared watch hub.
+// FileWatcher watches a settings file through the shared watch hub. The end of a watch waits for the change
+// being handled, since a read that finds the file gone writes the defaults into its folder.
 type FileWatcher struct{ Hub *watchhub.Hub }
 
 // WatchFile calls changed after the file at path was saved, and returns the function that ends the watch once

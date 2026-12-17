@@ -128,10 +128,9 @@ func TestTheEndOfTheWatchWaitsForTheChangeBeingHandled(t *testing.T) {
 	}
 }
 
-// waitForStopWaiting returns once the end of the watch waits for the change being handled. A wait on a
-// channel marks nothing a test can receive, so the stacks of the goroutines are read.
 func waitForStopWaiting(t *testing.T) {
 	t.Helper()
+	// A wait on a channel marks nothing a test can receive, so the stacks of the goroutines are read.
 	deadline := time.After(5 * time.Second)
 	ticker := time.NewTicker(time.Millisecond)
 	defer ticker.Stop()

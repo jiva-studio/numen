@@ -61,7 +61,8 @@ func NewPublishSettingChanges(list *ListSettingValues, deps PublishDeps) *Publis
 
 // Subscribe starts delivering to a new reader. The first reader starts the watch of the file, and a refresh that
 // the watch triggers waits until the broker holds the values the first reader read. The returned
-// function stops the delivery and closes the channel.
+// function stops the delivery and closes the channel. The watches are stopped with no lock held, since their
+// stop waits for a refresh under way.
 func (u *PublishSettingChanges) Subscribe() (<-chan []settingsdomain.Setting, func()) {
 	if u.broker == nil {
 		return createClosedChanges()
@@ -76,8 +77,6 @@ func (u *PublishSettingChanges) Subscribe() (<-chan []settingsdomain.Setting, fu
 	return changes, leave
 }
 
-// join adds the reader and, for the first one, starts the watches. It returns the stop of watches that every
-// reader left before they started: the stop waits for a refresh under way, which takes the lock held here.
 func (u *PublishSettingChanges) join(path string) (<-chan []settingsdomain.Setting, func(), func()) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -102,8 +101,6 @@ func (u *PublishSettingChanges) join(path string) (<-chan []settingsdomain.Setti
 	return changes, leave, stop
 }
 
-// watchDetected refreshes the readers on each change of the detected connections. The returned function ends
-// the watch and returns after a refresh under way has ended.
 func (u *PublishSettingChanges) watchDetected() func() {
 	if u.detected == nil {
 		return func() {}

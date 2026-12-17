@@ -219,7 +219,7 @@ func TestEveryChangeOfTheDetectedConnectionsRefreshesTheReaders(t *testing.T) {
 
 // The last reader to leave returns after the refresh that a change of the detected connections started has
 // ended, so nothing reads the settings after the readers left.
-func TestLeavingWaitsForTheRefreshOfTheDetectedConnections(t *testing.T) {
+func TestUnsubscribingWaitsForTheRefreshOfTheDetectedConnections(t *testing.T) {
 	file := &themeFile{memoryFile: &memoryFile{}, theme: "a"}
 	detected := &detectedFeed{changes: make(chan struct{})}
 	list := settings.NewListSettingValues(jsonCodec{}, file.ReadChecked, file.GetDefaults, appDeclarations{{Key: "appearance.theme"}}, pluginInfos{})
@@ -253,10 +253,9 @@ func TestLeavingWaitsForTheRefreshOfTheDetectedConnections(t *testing.T) {
 	}
 }
 
-// waitForLeaveWaiting returns once the end of the watch of the detected connections waits for the refresh it
-// started. A wait on a channel marks nothing a test can receive, so the stacks of the goroutines are read.
 func waitForLeaveWaiting(t *testing.T) {
 	t.Helper()
+	// A wait on a channel marks nothing a test can receive, so the stacks of the goroutines are read.
 	deadline := time.After(5 * time.Second)
 	ticker := time.NewTicker(time.Millisecond)
 	defer ticker.Stop()

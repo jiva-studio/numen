@@ -9,7 +9,9 @@ import (
 )
 
 // Events delivers the settings that change to the readers that joined. Nil events have no reader, and they deliver nothing. It keeps the values the readers were
-// last told, and it holds the stop function of the watch of the file while a reader is joined.
+// last told, and it holds the stop function of the watch of the file while a reader is joined. The last reader
+// to leave calls that stop with no lock held: the stop waits for a refresh under way, and the refresh asks the
+// events.
 type Events struct {
 	mu          sync.Mutex
 	subscribers map[*subscriber]struct{}
@@ -72,8 +74,6 @@ func (e *Events) IsActive() bool {
 	return e.values != nil
 }
 
-// remove takes the reader out and returns the stop of the watch when it was the last reader. The stop is
-// called outside the lock, since it waits for a refresh under way and that refresh asks the events.
 func (e *Events) remove(one *subscriber) func() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
