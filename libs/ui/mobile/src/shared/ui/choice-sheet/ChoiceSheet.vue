@@ -3,7 +3,7 @@
  * A sheet that rises above the floating bar of a phone and offers a choice:
  * sections of avatars with names (headed only when there is more than one), the current one marked, and an action at
  * the end of the list (make a new one). The `head` slot, given `close`, sits above the sections, split from them by
- * a rule. It is a modal dialog: the screen under it is
+ * a rule; the `end` slot, given `close`, sits after them, before the action. It is a modal dialog: the screen under it is
  * dimmed and out of reach, focus moves into it, and Escape, a tap on the dim
  * or a choice closes it and gives focus back.
  */
@@ -27,7 +27,10 @@ const isOpen = defineModel<boolean>('open', { default: false })
 
 const emit = defineEmits<{ choose: [id: string]; act: [] }>()
 
-defineSlots<{ head?: (props: { close: () => void }) => unknown }>()
+defineSlots<{
+  head?: (props: { close: () => void }) => unknown
+  end?: (props: { close: () => void }) => unknown
+}>()
 
 function onClose(): void {
   isOpen.value = false
@@ -69,6 +72,7 @@ function onAct(): void {
           @choose="onChoose"
         />
       </section>
+      <slot name="end" :close="onClose" />
       <button v-if="actionLabel" type="button" class="choice-sheet__act" @click="onAct">
         <span class="choice-sheet__lead"><Plus :size="20" aria-hidden="true" /></span>
         {{ actionLabel }}

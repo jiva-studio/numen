@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /**
  * The sheet of vaults that the avatar opens, listed each time it opens: the vaults of the phone with the open one
- * marked, the synced vaults that are not on the phone yet, and "New vault", under the Numen Sync row, which
- * offers to turn sync on, or says it is on, and emits `open-sync`. The vault the core opened from a
+ * marked, the synced vaults that are not on the phone yet, "Settings" (emitted as `open-settings`) and "New vault";
+ * while the phone has no identity, "Turn on sync" (emitted as `open-settings` too) heads the list. The vault the core opened from a
  * choice is emitted as `opened`; a vault that does not open is emitted as `error` with the reason. `busy` is true
  * while a vault opens, when the vault on the screen is no longer the one the core serves.
  */
 import { computed, watch } from 'vue'
-import { ChevronRight, Cloud, CloudCheck } from '@lucide/vue'
+import { Cloud, Settings } from '@lucide/vue'
 import { ChoiceSheet } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { IdentityApi } from '@/entities/identity'
@@ -26,7 +26,7 @@ const emit = defineEmits<{
   opened: [vault: Vault]
   error: [text: string]
   busy: [isBusy: boolean]
-  'open-sync': []
+  'open-settings': []
 }>()
 
 /* --------------------------------- State ---------------------------------- */
@@ -53,9 +53,9 @@ function onCreate(): void {
   runInBackground(switcher.create(), reportFailure)
 }
 
-function onOpenSync(close: () => void): void {
+function onOpenSettings(close: () => void): void {
   close()
-  emit('open-sync')
+  emit('open-settings')
 }
 </script>
 
@@ -70,30 +70,33 @@ function onOpenSync(close: () => void): void {
     @choose="onChoose"
     @act="onCreate"
   >
-    <template #head="{ close }">
+    <template v-if="!switcher.isLinked.value" #head="{ close }">
       <button
         type="button"
-        class="vault-sheet__sync"
-        :class="{ 'vault-sheet__sync--off': !switcher.isLinked.value }"
-        data-testid="open-sync"
-        @click="onOpenSync(close)"
+        class="vault-sheet__row vault-sheet__row--invite"
+        data-testid="turn-on-sync"
+        @click="onOpenSettings(close)"
       >
-        <span class="vault-sheet__lead">
-          <CloudCheck v-if="switcher.isLinked.value" :size="20" aria-hidden="true" />
-          <Cloud v-else :size="20" aria-hidden="true" />
-        </span>
-        <span class="vault-sheet__text">
-          <span class="vault-sheet__name">{{ switcher.isLinked.value ? WORDS.sync : WORDS.turnOnSync }}</span>
-          <span class="vault-sheet__hint">{{ switcher.isLinked.value ? WORDS.syncOn : WORDS.turnOnSyncHint }}</span>
-        </span>
-        <ChevronRight class="vault-sheet__go" :size="18" aria-hidden="true" />
+        <span class="vault-sheet__lead"><Cloud :size="20" aria-hidden="true" /></span>
+        {{ WORDS.turnOnSync }}
+      </button>
+    </template>
+    <template #end="{ close }">
+      <button
+        type="button"
+        class="vault-sheet__row"
+        data-testid="open-settings"
+        @click="onOpenSettings(close)"
+      >
+        <span class="vault-sheet__lead"><Settings :size="20" aria-hidden="true" /></span>
+        {{ WORDS.settings }}
       </button>
     </template>
   </ChoiceSheet>
 </template>
 
 <style scoped>
-.vault-sheet__sync {
+.vault-sheet__row {
   display: flex;
   gap: 0.75rem;
   align-items: center;
@@ -104,15 +107,20 @@ function onOpenSync(close: () => void): void {
   border: 0;
   border-radius: var(--numen-radius-popup-item);
   background: transparent;
-  color: var(--numen-ink);
+  color: var(--numen-hushed);
   font: inherit;
+  font-weight: var(--numen-weight-semibold);
   text-align: start;
   cursor: pointer;
 }
 
-.vault-sheet__sync:focus-visible {
+.vault-sheet__row:focus-visible {
   outline: var(--numen-ring-width) solid var(--numen-ring);
   outline-offset: calc(-1 * var(--numen-ring-width));
+}
+
+.vault-sheet__row--invite {
+  color: var(--numen-accent);
 }
 
 .vault-sheet__lead {
@@ -120,28 +128,5 @@ function onOpenSync(close: () => void): void {
   flex: none;
   place-items: center;
   inline-size: var(--numen-sheet-lead);
-  color: var(--numen-accent);
-}
-
-.vault-sheet__text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-inline-size: 0;
-}
-
-.vault-sheet__name {
-  font-weight: var(--numen-weight-semibold);
-}
-
-.vault-sheet__sync--off .vault-sheet__name {
-  color: var(--numen-accent);
-}
-
-.vault-sheet__hint,
-.vault-sheet__go {
-  flex: none;
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-2);
 }
 </style>

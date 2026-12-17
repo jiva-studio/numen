@@ -197,7 +197,7 @@ function onSend(text: string): void {
     @opened="emit('vault-opened', $event)"
     @busy="isSwitching = $event"
     @error="notice.show"
-    @open-sync="pages.open({ kind: 'sync' })"
+    @open-settings="pages.open({ kind: 'sync' })"
   />
   <HomeNotice :text="notice.text.value" @dismiss="notice.dismiss" />
 </template>
