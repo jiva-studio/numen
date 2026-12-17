@@ -9,11 +9,11 @@ import { join } from 'node:path'
 import test from 'node:test'
 import {
   getGoCommonPrefix,
-  getGoPackage,
   keepFiles,
   mapGoRunPaths,
   mergeGoCaches,
   mergeStrykerReports,
+  readGoCosts,
   toGoModuleCache,
   toGoRunCache,
   writeMergedCache,
@@ -36,6 +36,7 @@ import {
   findTarget,
   formatSurvivors,
   getRunName,
+  pickGoFiles,
   renderVitestConfig,
   selectShardItems,
 } from './mutate.mjs'
@@ -58,6 +59,7 @@ import {
   parsePackages,
   pickShard,
   root,
+  weighByCost,
 } from './targets.mjs'
 
 const go = { name: 'libs-core-kernel', kind: 'go', at: 'libs/core/kernel', shards: 1, testdata: [] }
@@ -76,25 +78,25 @@ const link = (one) => `https://example.test/${one.path}#L${one.line}`
 
 /* --------------------------------- Shards --------------------------------- */
 
-test('every item lands in exactly one shard, balanced by line count', () => {
+test('every item lands in exactly one shard, balanced by weight', () => {
   const entries = Array.from({ length: 40 }, (_, index) => ({
-    item: `./pkg/item-${index}`,
-    lines: (index + 1) * 25,
+    item: `pkg/item-${index}.go`,
+    weight: (index + 1) * 25,
   }))
   const shards = [1, 2, 3, 4].map((index) => pickShard(entries, index, 4))
   assert.deepEqual(shards.flat().sort(), entries.map((one) => one.item).sort())
-  const linesByItem = new Map(entries.map((one) => [one.item, one.lines]))
-  const totals = shards.map((one) => one.reduce((sum, item) => sum + linesByItem.get(item), 0))
+  const weightByItem = new Map(entries.map((one) => [one.item, one.weight]))
+  const totals = shards.map((one) => one.reduce((sum, item) => sum + weightByItem.get(item), 0))
   assert.ok(Math.max(...totals) - Math.min(...totals) <= 100)
 })
 
 test('largest items are placed into separate shards first', () => {
   const owners = assignShards(
     [
-      { item: './a', lines: 3000 },
-      { item: './b', lines: 2900 },
-      { item: './c', lines: 400 },
-      { item: './d', lines: 300 },
+      { item: './a', weight: 3000 },
+      { item: './b', weight: 2900 },
+      { item: './c', weight: 400 },
+      { item: './d', weight: 300 },
     ],
     2,
   )
@@ -130,6 +132,66 @@ test('untracked items absent from owners are still assigned to shards without mo
     ),
     items,
   )
+})
+
+test('a Go file weighs the time its mutants took, and one with none its lines at the measured rate', () => {
+  const weights = [
+    { item: 'note/cache.go', weight: 100 },
+    { item: 'note/heads.go', weight: 100 },
+    { item: 'vector/cosine.go', weight: 300 },
+    { item: 'vector/new.go', weight: 50 },
+  ]
+  const costs = new Map([
+    ['note/cache.go', 90_000],
+    ['note/heads.go', 70_000],
+    ['vector/cosine.go', 3000],
+  ])
+  assert.deepEqual(weighByCost(weights, costs), [
+    { item: 'note/cache.go', weight: 90_000 },
+    { item: 'note/heads.go', weight: 70_000 },
+    { item: 'vector/cosine.go', weight: 3000 },
+    { item: 'vector/new.go', weight: 16_300 },
+  ])
+  assert.deepEqual(weighByCost(weights, new Map()), weights)
+  assert.deepEqual(
+    readGoCosts({
+      entries: [
+        { rel_file: 'note/cache.go', duration_ms: 40 },
+        { rel_file: 'note/cache.go', duration_ms: 2 },
+        { rel_file: 'note/heads.go' },
+      ],
+    }),
+    new Map([
+      ['note/cache.go', 42],
+      ['note/heads.go', 0],
+    ]),
+  )
+  assert.deepEqual(readGoCosts(null), new Map())
+})
+
+test('the files of a package slower than a shard are spread over several shards', () => {
+  const target = getTarget('libs-core-kernel')
+  const files = [...getShardOwners(target).keys()]
+  const heavy = files.filter((file) => file.startsWith('adapter/index/note/'))
+  assert.ok(heavy.length > 2)
+  const costs = new Map(files.map((file) => [file, heavy.includes(file) ? 10_000_000 : 1000]))
+  const owners = getShardOwners(target, target.shards, costs)
+  assert.equal(new Set(heavy.map((file) => owners.get(file))).size, heavy.length)
+})
+
+test('a shard mutates its own files of a package and excludes the others', () => {
+  const entries = [
+    {
+      pkg: './adapter/index/note',
+      files: ['adapter/index/note/cache.go', 'adapter/index/note/gen.go', 'adapter/index/note/heads.go'],
+      excluded: ['adapter/index/note/gen.go'],
+    },
+    { pkg: './domain/vector', files: ['domain/vector/cosine.go'], excluded: [] },
+  ]
+  const picked = pickGoFiles(entries, new Set(['adapter/index/note/heads.go']), MODULE)
+  assert.deepEqual(picked.packages, ['./adapter/index/note'])
+  assert.deepEqual(picked.others, ['^adapter/index/note/cache\\.go$', '^adapter/index/note/gen\\.go$'])
+  assert.deepEqual(picked.runPaths, { 'heads.go': 'adapter/index/note/heads.go' })
 })
 
 test('a target takes a shard per slice of its source, within the ceiling', () => {
@@ -645,8 +707,8 @@ test('the job summary counts the outcomes and lists the unnoticed mutants', () =
 /* ---------------------------------- Cache --------------------------------- */
 
 const GO_OWNERS = new Map([
-  ['./pkg0', 1],
-  ['./pkg1', 2],
+  ['pkg0/a.go', 1],
+  ['pkg1/a.go', 2],
 ])
 
 const goCache = (entries, toolchain = 'go1.26.0') => ({
@@ -661,10 +723,8 @@ const goCache = (entries, toolchain = 'go1.26.0') => ({
 
 const entry = (rel_file, status) => ({ rel_file, line: 1, col: 1, type: 'NEGATE', status })
 
-test('a Go cache takes each package from the shard that holds it', () => {
+test('a Go cache takes each file from the shard that holds it', () => {
   const [first, second] = ['pkg0/a.go', 'pkg1/a.go']
-  assert.equal(getGoPackage(first), './pkg0')
-  assert.equal(getGoPackage('root.go'), '.')
   const previous = goCache([entry(first, 'LIVED'), entry(second, 'LIVED')])
   const merged = mergeGoCaches(GO_OWNERS, previous, [
     { index: 1, cache: goCache([entry(first, 'KILLED'), entry(second, 'LIVED')]) },
@@ -682,7 +742,7 @@ test('a Go cache takes each package from the shard that holds it', () => {
   assert.equal(merged.go_toolchain, 'go1.26.0')
 })
 
-test('a Go shard that wrote nothing keeps its packages from the previous cache', () => {
+test('a Go shard that wrote nothing keeps its files from the previous cache', () => {
   const [first, second] = ['pkg0/a.go', 'pkg1/a.go']
   const previous = goCache([entry(first, 'LIVED'), entry(second, 'LIVED')])
   const merged = mergeGoCaches(GO_OWNERS, previous, [
@@ -716,8 +776,7 @@ test('the merge reads each shard cache by the shard name and writes where no cac
   const owners = getShardOwners(target)
   const held = (shard) => {
     const index = Number(shard.shard.split('/')[0])
-    const [pkg] = [...owners.entries()].find(([, owner]) => owner === index)
-    return `${pkg.replace(/^\.\//, '')}/a.go`
+    return [...owners.entries()].find(([, owner]) => owner === index)[0]
   }
   const dir = mkdtempSync(join(tmpdir(), 'mutation-merge-'))
   try {
@@ -811,8 +870,7 @@ test('the merge keys a shard cache by module paths with the paths its run wrote 
   const target = getTarget('libs-core-kernel')
   const [first] = listShards(target.name)
   const owners = getShardOwners(target)
-  const [pkg] = [...owners.entries()].find(([, owner]) => owner === 1)
-  const file = `${pkg.replace(/^\.\//, '')}/a.go`
+  const [file] = [...owners.entries()].find(([, owner]) => owner === 1)
   const dir = mkdtempSync(join(tmpdir(), 'mutation-merge-'))
   try {
     writeFileSync(
