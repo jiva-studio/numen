@@ -1,8 +1,10 @@
 package platform
 
 import (
+	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -12,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/keychain"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/keychain/credfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
+	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/indexsource"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/publicregistry"
 )
@@ -281,5 +284,177 @@ func TestNewPluginServicesWritesLogsNextToTheGivenIndexPath(t *testing.T) {
 	}
 	if len(defaultLogs) != 0 {
 		t.Errorf("default log files = %v, want none", defaultLogs)
+	}
+}
+
+// isolateUserFolders points the configuration, cache and data folders of the user into new temporary folders.
+func isolateUserFolders(t *testing.T) {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, "cache"))
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "data"))
+	t.Setenv("AppData", filepath.Join(home, "appdata"))
+	t.Setenv("LocalAppData", filepath.Join(home, "localappdata"))
+	t.Setenv("NUMEN_DEV", "")
+	t.Setenv("NUMEN_PLUGINS_PATH", t.TempDir())
+}
+
+// removeUserFolders leaves the user with no configuration folder, and the temporary folder and the working folder in
+// new temporary folders.
+func removeUserFolders(t *testing.T) (temp, work string) {
+	t.Helper()
+	temp, work = t.TempDir(), t.TempDir()
+	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "AppData", "LocalAppData"} {
+		t.Setenv(name, "")
+	}
+	for _, name := range []string{"TMPDIR", "TMP", "TEMP"} {
+		t.Setenv(name, temp)
+	}
+	t.Chdir(work)
+	return temp, work
+}
+
+// writePlugin writes the manifest of a plugin, and the file its backend names, into a plugin
+// folder that the plugin services discover.
+func writePlugin(t *testing.T, manifest string) {
+	t.Helper()
+	dir := filepath.Join(os.Getenv("NUMEN_PLUGINS_PATH"), "atlas")
+	if err := os.MkdirAll(filepath.Join(dir, "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(manifest), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "bin", "atlas"), []byte("backend"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func stopPlugins(t *testing.T, services Installation) {
+	t.Helper()
+	t.Cleanup(func() {
+		if err := container.StopPlugins(services.Execution.Watch, context.WithoutCancel(t.Context())); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+func TestThePluginServicesKeepKeysInTheCredentialsFileTheSettingsChose(t *testing.T) {
+	keyring.MockInitWithError(keyring.ErrUnsupportedPlatform)
+	isolateUserFolders(t)
+	path, err := settings.GetPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := settings.WriteCredentialsFile(path, settings.CredentialsFilePlaintext); err != nil {
+		t.Fatal(err)
+	}
+
+	services := NewPluginServices(TargetNotes, "")
+	stopPlugins(t, services)
+
+	if err := services.Resources.Stores.Keys.SetKey(t.Context(), "test-key", "test-val"); err != nil {
+		t.Errorf("SetKey with the plaintext file the settings chose: %v", err)
+	}
+}
+
+func TestTheKeyFileOfThePluginServicesTurnsTheirKeyStoreToPlaintext(t *testing.T) {
+	keyring.MockInitWithError(keyring.ErrUnsupportedPlatform)
+	isolateUserFolders(t)
+	services := NewPluginServices(TargetNotes, "")
+	stopPlugins(t, services)
+
+	if err := services.Resources.KeyFile.UsePlaintext(t.Context()); err != nil {
+		t.Fatalf("UsePlaintext: %v", err)
+	}
+
+	if err := services.Resources.Stores.Keys.SetKey(t.Context(), "test-key", "test-val"); err != nil {
+		t.Errorf("SetKey after the key file turned to plaintext: %v", err)
+	}
+}
+
+func TestThePluginServicesKeepTheDeviceChainBesideTheSettings(t *testing.T) {
+	isolateUserFolders(t)
+	path, err := settings.GetPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	services := NewPluginServices(TargetNotes, "")
+	stopPlugins(t, services)
+
+	if err := services.Resources.Stores.Chains.Write(t.Context(), []byte("chain")); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := os.ReadFile(filepath.Join(filepath.Dir(path), "identity", "chain.bin")); err != nil || string(got) != "chain" {
+		t.Errorf("chain file beside the settings = %q, %v; want the chain written", got, err)
+	}
+}
+
+func TestTheDeviceChainIsKeptInTheTemporaryFolderWithoutAConfigurationFolder(t *testing.T) {
+	temp, work := removeUserFolders(t)
+
+	if err := getChainStore().Write(t.Context(), []byte("chain")); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := os.ReadFile(filepath.Join(temp, "identity", "chain.bin")); err != nil || string(got) != "chain" {
+		t.Errorf("chain file in the temporary folder = %q, %v; want the chain written", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(work, "identity")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the chain is kept in the working folder: %v", err)
+	}
+}
+
+func TestAKeyStoreWithoutAConfigurationFolderKeepsNoCredentialsFile(t *testing.T) {
+	keyring.MockInitWithError(keyring.ErrUnsupportedPlatform)
+	_, work := removeUserFolders(t)
+	store := getKeyStore()
+	store.UsePlaintextFile()
+
+	if err := store.SetKey(t.Context(), "test-key", "test-val"); err == nil {
+		t.Error("SetKey kept the key without a keychain or a configuration folder")
+	}
+	if _, err := os.Stat(filepath.Join(work, "credentials")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the credentials are kept in the working folder: %v", err)
+	}
+}
+
+func TestAPluginThatRequiresTheIdentityServesOnADeviceWithOne(t *testing.T) {
+	keyring.MockInitWithError(keyring.ErrUnsupportedPlatform)
+	isolateUserFolders(t)
+	path, err := settings.GetPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := settings.WriteCredentialsFile(path, settings.CredentialsFilePlaintext); err != nil {
+		t.Fatal(err)
+	}
+	keys := keychain.NewSystemStore(filepath.Dir(path))
+	keys.UsePlaintextFile()
+	if err := keys.SetKey(t.Context(), "identity", "the identity of this device"); err != nil {
+		t.Fatal(err)
+	}
+	writePlugin(t, `{"id":"org.example.atlas","name":"Atlas","version":"1.0.0","backend":{"entrypoint":"bin/atlas","requires":["identity"]}}`)
+
+	services := NewPluginServices(TargetNotes, "")
+	stopPlugins(t, services)
+
+	if !services.Execution.Runtime.Resolver.CanServe("org.example.atlas") {
+		t.Error("a plugin that requires the identity does not serve on a device that has one")
+	}
+}
+
+func TestTheDesktopConfigurationKeepsTheIndexInTheDataFolder(t *testing.T) {
+	isolateUserFolders(t)
+	want, err := GetIndexPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := GetConfig().IndexPath; got != want {
+		t.Errorf("index of the desktop configuration = %q, want %q", got, want)
 	}
 }
