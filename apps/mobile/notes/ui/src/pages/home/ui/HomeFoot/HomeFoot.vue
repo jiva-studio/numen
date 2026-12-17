@@ -86,8 +86,8 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       :views="VIEWS"
       :avatar="avatar"
       :words="words"
-      :has-page="hasPage"
-      :is-pinned="isPinned"
+      :has-page="page.kind !== 'none'"
+      :is-pinned="page.kind === 'chat'"
       :timer="timer"
       :keyboard="keyboard"
       @open-avatar="emit('open-vaults')"
@@ -96,8 +96,8 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
     >
       <template #page>
         <PageButtons
-          :is-note="isNote"
-          :is-editing="isEditing"
+          :is-note="page.kind === 'note'"
+          :is-editing="page.isEditing"
           @back="emit('back')"
           @edit="emit('edit')"
         />

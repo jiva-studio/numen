@@ -31,7 +31,7 @@ function createVault(answer: () => object | Promise<object>) {
 }
 
 describe('useDownload', () => {
-  it('downloads a file and tells that it is on the phone', async () => {
+  it('downloads a file and returns true', async () => {
     const { downloads, fetched, errors } = createVault(() => ({}))
 
     expect(await downloads.download('Books/Guide.pdf')).toBe(true)

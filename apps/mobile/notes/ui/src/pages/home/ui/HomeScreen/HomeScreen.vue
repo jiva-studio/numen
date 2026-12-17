@@ -63,6 +63,10 @@ const chat = computed(() =>
   talk.chats.value.find((one) => one.id === getPageChatId(pages.shown.value)),
 )
 const chatId = computed(() => getPageChatId(pages.page.value))
+const footPage = computed(() => ({
+  kind: pages.page.value?.kind ?? 'none',
+  isEditing: items.note.isEditing.value,
+}))
 const answer = computed(() => {
   const turn = talk.answerTurn.value
   return turn ? { text: turn.action || turn.text, canUndo: Boolean(turn.action) } : null
@@ -162,10 +166,7 @@ function onSend(text: string): void {
     :files="items.files.value"
     :downloading="items.downloading.value"
     :answer="answer"
-    :has-page="pages.page.value !== null"
-    :is-note="pages.page.value?.kind === 'note'"
-    :is-editing="items.note.isEditing.value"
-    :is-pinned="chatId !== null"
+    :page="footPage"
     :timer="timer"
     :keyboard="keyboard"
     @open-item="onOpenItem"

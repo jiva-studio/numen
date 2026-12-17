@@ -1,7 +1,9 @@
 /** Three chats with the agent about the garden, and an agent that answers from a few made-up rules. */
-import type { Ask, Chat, Reply, TurnGroup } from '@/features/agent-chat'
+import type { Ask, Chat } from '@/features/agent-chat'
 
-const TOPICS: readonly TurnGroup[] = [
+type Reply = NonNullable<Awaited<ReturnType<Ask>>>
+
+const TOPICS: NonNullable<Reply['groups']> = [
   {
     name: 'Beds',
     paths: ['Beds/Tomatoes.md', 'Beds/Compost.md', 'Beds/Mulch.md', 'Beds/Beans.md'],

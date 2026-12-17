@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import type { Chat, Reply } from '../lib/chat'
+import type { Ask, Chat } from '../lib/chat'
 import { useChats } from './useChats'
 
 const CHAT: Chat = {
@@ -10,7 +10,7 @@ const CHAT: Chat = {
   turns: [{ isMine: true, text: 'What to plant?' }],
 }
 
-const answerWith = (reply: Reply | null) => async () => reply
+const answerWith = (reply: Awaited<ReturnType<Ask>>) => async () => reply
 
 describe('useChats', () => {
   it('starts a chat for a message sent from the views and offers the reply as an answer', async () => {

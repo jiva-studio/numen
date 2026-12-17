@@ -3,9 +3,15 @@ import type { VaultFile } from '@/entities/file'
 import type { Vault } from '@/entities/vault'
 
 /** An answer of the agent shown above the bar: its text, and whether what it did can be undone. */
-export interface FootAnswer {
+interface FootAnswer {
   readonly text: string
   readonly canUndo: boolean
+}
+
+/** The page open over the views, if any, and whether its note is being edited. */
+export interface FootPage {
+  readonly kind: 'none' | 'note' | 'chat' | 'sync'
+  readonly isEditing: boolean
 }
 
 /** What the foot of the home screen is drawn from. */
@@ -14,10 +20,7 @@ export interface HomeFootProps {
   readonly files: readonly VaultFile[]
   readonly downloading: string
   readonly answer: FootAnswer | null
-  readonly hasPage: boolean
-  readonly isNote: boolean
-  readonly isEditing: boolean
-  readonly isPinned: boolean
+  readonly page: FootPage
   readonly timer: Timer
   readonly keyboard: Keyboard
 }

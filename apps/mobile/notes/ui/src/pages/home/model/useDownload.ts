@@ -12,7 +12,7 @@ export function useDownload(
 ) {
   const downloading = ref('')
 
-  /** Downloads the file at `path` and tells whether it is on the phone now. */
+  /** Downloads the file at `path` and returns whether it is on the phone now. */
   async function download(path: string): Promise<boolean> {
     if (downloading.value !== '') return false
     downloading.value = path
@@ -28,7 +28,7 @@ export function useDownload(
     }
   }
 
-  /** Removes the bytes of the file at `path` from the phone and tells whether they are gone. */
+  /** Removes the bytes of the file at `path` from the phone and returns whether they are gone. */
   async function drop(path: string): Promise<boolean> {
     try {
       const answer = await api.dropDownload(path)

@@ -27,7 +27,7 @@ describe('the notes of a vault', () => {
     expect(view.find('[data-path="catalog.pdf"] [aria-label="Not downloaded"]').exists()).toBe(true)
   })
 
-  it('says a file is downloading while it comes to the phone', () => {
+  it('marks a file as downloading during its download', () => {
     const view = mountView({ downloading: 'catalog.pdf' })
     expect(view.get('[data-path="catalog.pdf"]').text()).toContain('Plans · PDF · downloading')
   })

@@ -28,7 +28,7 @@ export interface VaultApi {
 
 const HUES: readonly Hue[] = [1, 2, 3, 4, 5, 6, 7, 8]
 
-/** The avatar a vault is told apart by: the first letter of its name, on a hue that its id picks. */
+/** The avatar of a vault: the first letter of its name, on a hue picked from its id. */
 export function getVaultAvatar(
   id: string,
   name: string,

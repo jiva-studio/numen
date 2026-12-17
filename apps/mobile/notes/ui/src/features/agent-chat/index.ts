@@ -1,4 +1,4 @@
-export type { Ask, Chat, Reply, TurnGroup } from './lib/chat'
+export type { Ask, Chat } from './lib/chat'
 export { useChats } from './model/useChats'
 export { default as ChatPage } from './ui/ChatPage/ChatPage.vue'
 export { default as ChatsView } from './ui/ChatsView/ChatsView.vue'

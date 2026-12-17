@@ -1,11 +1,11 @@
 /** Notes an agent's answer groups under a name. */
-export interface TurnGroup {
+interface TurnGroup {
   readonly name: string
   readonly paths: readonly string[]
 }
 
 /** What the agent answers: plain text, a thing it did, or notes in groups. */
-export interface Reply {
+interface Reply {
   readonly text: string
   readonly action?: string
   readonly path?: string
