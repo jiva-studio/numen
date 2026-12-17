@@ -218,6 +218,8 @@ mobile:
   - apps/mobile/notes/*.go
   - apps/mobile/notes/go.mod
   - apps/mobile/notes/go.sum
+  - apps/mobile/notes/Makefile
+  - patches/**
   - '!**/*.md'
 
 # ---------------------------------------------------------------- Frontend
