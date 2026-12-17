@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * A sheet that rises above the floating bar of a phone and offers a choice:
- * sections of avatars with names, the current one marked, and an action at
+ * sections of avatars with names (headed only when there is more than one), the current one marked, and an action at
  * the end of the list (make a new one). The `head` slot, given `close`, sits above the sections, split from them by
  * a rule. It is a modal dialog: the screen under it is
  * dimmed and out of reach, focus moves into it, and Escape, a tap on the dim
@@ -59,7 +59,7 @@ function onAct(): void {
         class="choice-sheet__section"
         :aria-label="section.title"
       >
-        <h2 class="choice-sheet__heading">{{ section.title }}</h2>
+        <h2 v-if="sections.length > 1" class="choice-sheet__heading">{{ section.title }}</h2>
         <SheetChoiceRow
           v-for="choice in section.choices"
           :key="choice.id"
