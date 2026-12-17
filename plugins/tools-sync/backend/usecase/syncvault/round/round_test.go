@@ -546,3 +546,339 @@ func TestPassVault_RaisesTheWarningOfAVaultStillFailingWhenAnotherRecovers(t *te
 		t.Fatalf("last warning = %+v, want the failure of Journal", last)
 	}
 }
+
+func TestFinishVault_CutsTheVaultNameAtSixtyRunesAndTheDetailAtFiveHundred(t *testing.T) {
+	for _, one := range []struct {
+		name, wantName     string
+		detail, wantDetail string
+	}{
+		{name: strings.Repeat("я", 60), wantName: strings.Repeat("я", 60), detail: strings.Repeat("e", 495), wantDetail: "desc:" + strings.Repeat("e", 495)},
+		{name: strings.Repeat("я", 61), wantName: strings.Repeat("я", 60), detail: strings.Repeat("e", 496), wantDetail: "desc:" + strings.Repeat("e", 495)},
+	} {
+		f := newRoundFixture()
+		failed := &failure{vault: domain.Vault{ID: "v1", Name: one.name}, err: errors.New(one.detail)}
+		if _, err := finishVault(t.Context(), f.uc, "v1", failed, true, false); err != nil {
+			t.Fatal(err)
+		}
+		item := f.health.Reported[0]
+		if want := "Could not sync the vault «" + one.wantName + "»"; item.Text != want {
+			t.Errorf("text of a name of %d runes = %q, want %q", len([]rune(one.name)), item.Text, want)
+		}
+		if item.Detail != one.wantDetail {
+			t.Errorf("detail of %d runes = %d runes, want %d", len([]rune(one.detail))+5, len([]rune(item.Detail)), len([]rune(one.wantDetail)))
+		}
+	}
+}
+
+func TestClearRefused_ClearsTheRefusedWarningAndReturnsItsError(t *testing.T) {
+	f := newRoundFixture()
+	wantErr := errors.New("host gone")
+	f.health.ClearErrs[subscriptiondomain.RefusedKey] = wantErr
+
+	if err := f.uc.ClearRefused(t.Context()); !errors.Is(err, wantErr) {
+		t.Fatalf("ClearRefused() = %v, want %v", err, wantErr)
+	}
+	if !slices.Equal(f.health.Cleared, []string{subscriptiondomain.RefusedKey}) {
+		t.Errorf("cleared = %v, want [%s]", f.health.Cleared, subscriptiondomain.RefusedKey)
+	}
+}
+
+func TestListVaults_ReturnsTheErrorOfClearingTheWarningsOfNoVault(t *testing.T) {
+	f := newRoundFixture()
+	wantErr := errors.New("host gone")
+	f.health.ClearErrs[keyUnreachable] = wantErr
+
+	vaults, isFailed, err := f.uc.ListVaults(t.Context())
+	if vaults != nil || isFailed || !errors.Is(err, wantErr) {
+		t.Fatalf("ListVaults() = (%v, %v, %v), want (nil, false, %v)", vaults, isFailed, err, wantErr)
+	}
+}
+
+func TestListVaults_ReturnsTheCancelWithoutAFailureWhenTheListingFailsAfterIt(t *testing.T) {
+	f := newRoundFixture()
+	f.host.Err = errors.New("host down")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	vaults, isFailed, err := f.uc.ListVaults(ctx)
+	if vaults != nil || isFailed || !errors.Is(err, context.Canceled) {
+		t.Fatalf("ListVaults() = (%v, %v, %v), want (nil, false, context.Canceled)", vaults, isFailed, err)
+	}
+	if len(f.health.Reported) != 0 {
+		t.Errorf("reported = %+v, want none", f.health.Reported)
+	}
+}
+
+func TestListVaults_LeavesTheWarningsAloneWhileNoFailedVaultIsRemoved(t *testing.T) {
+	f := newRoundFixture()
+	f.host.Vaults = []domain.Vault{{ID: "v1", Name: "Journal"}}
+
+	vaults, isFailed, err := f.uc.ListVaults(t.Context())
+	if len(vaults) != 1 || isFailed || err != nil {
+		t.Fatalf("ListVaults() = (%v, %v, %v), want the one vault", vaults, isFailed, err)
+	}
+	if len(f.health.Cleared) != 0 || len(f.health.Reported) != 0 {
+		t.Errorf("cleared %v and reported %+v, want the warnings untouched", f.health.Cleared, f.health.Reported)
+	}
+}
+
+func TestListVaults_ClearsTheWarningsWhenTheHostHasNoVault(t *testing.T) {
+	f := newRoundFixture()
+
+	if _, isFailed, err := f.uc.ListVaults(t.Context()); isFailed || err != nil {
+		t.Fatalf("ListVaults() = (%v, %v), want (false, nil)", isFailed, err)
+	}
+	if !slices.Equal(f.health.Cleared, []string{keyUnreachable, keyFailed}) {
+		t.Errorf("cleared = %v, want [%s %s]", f.health.Cleared, keyUnreachable, keyFailed)
+	}
+}
+
+func TestListVaults_KeepsTheFailureOfAVaultListedAfterTheFirst(t *testing.T) {
+	f := newRoundFixture()
+	v1 := domain.Vault{ID: "v1", Name: "Journal"}
+	v2 := domain.Vault{ID: "v2", Name: "Lectures"}
+	f.host.Vaults = []domain.Vault{v1, v2}
+	f.links.Links["v2"] = vaultlink.Link{RemoteVaultID: "r2"}
+	f.pass.Run = func(context.Context, domain.VaultID) error { return errors.New("disk full") }
+	if _, err := f.uc.PassVault(t.Context(), v2, true, true); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, err := f.uc.ListVaults(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.health.Cleared) != 0 || len(f.health.Reported) != 1 {
+		t.Errorf("cleared %v and reported %+v, want the failure of Lectures kept", f.health.Cleared, f.health.Reported)
+	}
+}
+
+func TestPassVault_ReadsTheSubscriptionOnlyAfterAConnectedPass(t *testing.T) {
+	f := newRoundFixture()
+	f.warn.Err = errors.New("subscription unread")
+
+	outcome, err := f.uc.PassVault(t.Context(), domain.Vault{ID: "v1"}, true, true)
+	if outcome.IsFailed || err != nil {
+		t.Fatalf("PassVault() of a vault not connected = (%+v, %v), want no failure", outcome, err)
+	}
+	if f.warn.Calls != 0 {
+		t.Errorf("warn.calls after a pass over a vault not connected = %d, want 0", f.warn.Calls)
+	}
+}
+
+func TestPassVault_FailsWhenTheSubscriptionReadAfterAConnectedPassFails(t *testing.T) {
+	f := newRoundFixture()
+	f.links.Links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
+	wantErr := errors.New("subscription unread")
+	f.warn.Err = wantErr
+
+	outcome, err := f.uc.PassVault(t.Context(), domain.Vault{ID: "v1"}, true, true)
+	if !outcome.IsFailed || err != nil {
+		t.Fatalf("PassVault() = (%+v, %v), want failed", outcome, err)
+	}
+	if len(f.reports) != 1 || f.reports[0].vault != "" || !errors.Is(f.reports[0].err, wantErr) {
+		t.Errorf("reports = %+v, want the subscription error over no vault", f.reports)
+	}
+}
+
+func TestPassVault_ReportsTheErrorOfAFailedPassWithItsVault(t *testing.T) {
+	f := newRoundFixture()
+	f.links.Links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
+	wantErr := errors.New("disk full")
+	f.pass.Run = func(context.Context, domain.VaultID) error { return wantErr }
+
+	if _, err := f.uc.PassVault(t.Context(), domain.Vault{ID: "v1", Name: "Journal"}, true, true); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.reports) != 1 || f.reports[0].vault != "v1" || !errors.Is(f.reports[0].err, wantErr) {
+		t.Errorf("reports = %+v, want the error of v1", f.reports)
+	}
+}
+
+func TestPassVault_CountsAPassWhoseWritesAreRefusedAsConnected(t *testing.T) {
+	f := newRoundFixture()
+	f.links.Links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
+	f.pass.Run = func(context.Context, domain.VaultID) error { return subscriptiondomain.ErrWritesRefused }
+
+	outcome, err := f.uc.PassVault(t.Context(), domain.Vault{ID: "v1"}, true, false)
+	if err != nil || outcome.IsFailed || !outcome.IsRefused || !outcome.IsConnected {
+		t.Fatalf("PassVault() = (%+v, %v), want a connected refused pass", outcome, err)
+	}
+}
+
+func TestPassVault_NamesTheFailedVaultFromTheHostListing(t *testing.T) {
+	for _, one := range []struct {
+		listed   []domain.Vault
+		wantText string
+	}{
+		{listed: []domain.Vault{{ID: "v0", Name: "Lectures"}, {ID: "v1", Name: "Journal"}}, wantText: "Could not sync the vault «Journal»"},
+		{listed: []domain.Vault{{ID: "v0", Name: "Lectures"}}, wantText: textFailed},
+	} {
+		f := newRoundFixture()
+		f.host.Vaults = one.listed
+		f.links.Links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
+		f.pass.Run = func(context.Context, domain.VaultID) error { return errors.New("disk full") }
+
+		if _, err := f.uc.PassVault(t.Context(), domain.Vault{ID: "v1"}, true, true); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.health.Reported[0].Text; got != one.wantText {
+			t.Errorf("text with the host listing %v = %q, want %q", one.listed, got, one.wantText)
+		}
+	}
+}
+
+// newUnreachableRound returns a round with Journal failed as the server being away, Lectures failed on its own and
+// Recipes passing, and the switch that lets Lectures pass. The passes run on the goroutine of the test.
+func newUnreachableRound(t *testing.T) (*roundFixture, *bool) {
+	t.Helper()
+	f := newRoundFixture()
+	f.host.Vaults = []domain.Vault{{ID: "v1", Name: "Journal"}, {ID: "v2", Name: "Lectures"}, {ID: "v3", Name: "Recipes"}}
+	for _, id := range []domain.VaultID{"v1", "v2", "v3"} {
+		f.links.Links[id] = vaultlink.Link{RemoteVaultID: "r-" + string(id)}
+	}
+	isLecturesFailing := true
+	f.pass.Run = func(_ context.Context, id domain.VaultID) error {
+		switch {
+		case id == "v1":
+			return sessiondomain.ErrUnreachable
+		case id == "v2" && isLecturesFailing:
+			return errors.New("disk full")
+		}
+		return nil
+	}
+	for _, id := range []domain.VaultID{"v1", "v2"} {
+		if _, err := f.uc.PassVault(t.Context(), domain.Vault{ID: id}, true, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return f, &isLecturesFailing
+}
+
+func TestPassVault_KeepsTheUnreachableWarningWhileAVaultStillFailsToReachTheServer(t *testing.T) {
+	f, _ := newUnreachableRound(t)
+	f.health.Cleared = nil
+
+	if _, err := f.uc.PassVault(t.Context(), domain.Vault{ID: "v3"}, true, true); err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(f.health.Cleared, keyUnreachable) {
+		t.Errorf("cleared = %v, want %s kept while Journal cannot reach the server", f.health.Cleared, keyUnreachable)
+	}
+	last := f.health.Reported[len(f.health.Reported)-1]
+	if last.Key != keyFailed || last.Text != "Could not sync the vault «Lectures»" || last.Detail != "desc:disk full" {
+		t.Errorf("last warning = %+v, want the failure of Lectures", last)
+	}
+}
+
+func TestPassVault_ClearsTheFailureWarningWhenOnlyAnUnreachableVaultIsLeft(t *testing.T) {
+	f, isLecturesFailing := newUnreachableRound(t)
+	*isLecturesFailing = false
+	reported := len(f.health.Reported)
+	f.health.Cleared = nil
+
+	if _, err := f.uc.PassVault(t.Context(), domain.Vault{ID: "v2"}, true, true); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(f.health.Cleared, []string{keyFailed}) {
+		t.Errorf("cleared = %v, want [%s]", f.health.Cleared, keyFailed)
+	}
+	if len(f.health.Reported) != reported {
+		t.Errorf("reported = %+v, want no warning raised", f.health.Reported[reported:])
+	}
+}
+
+func TestPassVault_ClearsTheUnreachableWarningOnceNoFailureIsOfTheServerBeingAway(t *testing.T) {
+	f := newRoundFixture()
+	f.host.Vaults = []domain.Vault{{ID: "v1", Name: "Journal"}, {ID: "v2", Name: "Lectures"}}
+	f.links.Links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
+	f.links.Links["v2"] = vaultlink.Link{RemoteVaultID: "r2"}
+	f.pass.Run = func(_ context.Context, id domain.VaultID) error {
+		if id == "v1" {
+			return errors.New("disk full")
+		}
+		return nil
+	}
+	if _, err := f.uc.PassVault(t.Context(), domain.Vault{ID: "v1"}, true, true); err != nil {
+		t.Fatal(err)
+	}
+	wantErr := errors.New("host gone")
+	f.health.ClearErrs[keyUnreachable] = wantErr
+
+	if _, err := f.uc.PassVault(t.Context(), domain.Vault{ID: "v2"}, true, true); !errors.Is(err, wantErr) {
+		t.Fatalf("PassVault() = %v, want %v", err, wantErr)
+	}
+	if !slices.Equal(f.health.Cleared, []string{keyUnreachable}) {
+		t.Errorf("cleared = %v, want [%s]", f.health.Cleared, keyUnreachable)
+	}
+}
+
+func TestFinishVault_ReturnsAnEmptyOutcomeOnceCanceled(t *testing.T) {
+	f := newRoundFixture()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	limited := &failure{vault: domain.Vault{ID: "v1"}, err: sessiondomain.RateLimitedError{RetryAfter: time.Minute, Cause: errors.New("too many calls")}}
+
+	outcome, err := finishVault(ctx, f.uc, "v1", limited, true, true)
+	if outcome != (ports.PassOutcome{}) || !errors.Is(err, context.Canceled) {
+		t.Fatalf("finishVault() = (%+v, %v), want an empty outcome and context.Canceled", outcome, err)
+	}
+}
+
+func TestReadSubscription_DoesNotReadOnceCanceled(t *testing.T) {
+	f := newRoundFixture()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	if _, err := f.uc.ReadSubscription(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("ReadSubscription() = %v, want context.Canceled", err)
+	}
+	if f.warn.Calls != 0 {
+		t.Errorf("warn.calls = %d, want 0", f.warn.Calls)
+	}
+}
+
+func TestPassVault_RecordsWhetherTheServerWasReached(t *testing.T) {
+	f := newRoundFixture()
+	met := contact.New()
+	f.uc.warnings.contact = met
+	f.links.Links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
+	var mu sync.Mutex
+	isAway := true
+	f.pass.Run = func(context.Context, domain.VaultID) error {
+		mu.Lock()
+		defer mu.Unlock()
+		if isAway {
+			return sessiondomain.ErrUnreachable
+		}
+		return nil
+	}
+
+	if _, err := f.uc.PassVault(t.Context(), domain.Vault{ID: "v1"}, true, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := met.GetFailure(); !errors.Is(err, sessiondomain.ErrUnreachable) {
+		t.Errorf("contact after a pass that found the server away = %v, want %v", err, sessiondomain.ErrUnreachable)
+	}
+	mu.Lock()
+	isAway = false
+	mu.Unlock()
+	if _, err := f.uc.PassVault(t.Context(), domain.Vault{ID: "v1"}, true, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := met.GetFailure(); err != nil {
+		t.Errorf("contact after a connected pass = %v, want the server reached", err)
+	}
+}
+
+func TestFinishVault_ReturnsTheErrorOfRaisingAWarning(t *testing.T) {
+	for _, cause := range []error{sessiondomain.ErrUnreachable, errors.New("disk full")} {
+		f := newRoundFixture()
+		wantErr := errors.New("host gone")
+		f.health.ReportErr = wantErr
+
+		outcome, err := finishVault(t.Context(), f.uc, "v1", &failure{vault: domain.Vault{ID: "v1"}, err: cause}, true, false)
+		if !outcome.IsFailed || !errors.Is(err, wantErr) {
+			t.Errorf("finishVault() of %v = (%+v, %v), want failed with %v", cause, outcome, err, wantErr)
+		}
+	}
+}
