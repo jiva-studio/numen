@@ -139,3 +139,21 @@ func TestChatCountsTheWordsOfTheWholeReplyWhereverItIsSplit(t *testing.T) {
 		t.Errorf("used tokens = %d, want 2", used)
 	}
 }
+
+func TestChatCutsTheReplyToMaxTokensWords(t *testing.T) {
+	server := computetest.NewServer(t, token)
+	server.SetChatReply(&computev1.ChatResponse{Event: &computev1.ChatResponse_TextDelta{TextDelta: "The vet is on Friday."}})
+	client := computev1connect.NewChatServiceClient(http.DefaultClient, server.URL)
+
+	responses, err := readChat(t, client, &computev1.ChatRequest{MaxTokens: 2, Messages: []*computev1.ChatMessage{{Role: "user", Text: "When?"}}})
+	if err != nil {
+		t.Fatalf("Chat: %v", err)
+	}
+
+	if len(responses) != 2 || responses[0].GetTextDelta() != "The vet" {
+		t.Fatalf("responses = %v, want the first two words and the finish", responses)
+	}
+	if finish := responses[1].GetFinish(); finish.GetReason() != computev1.FinishReason_FINISH_REASON_LENGTH || finish.GetUsedTokens() != 3 {
+		t.Errorf("finish = %v, want length with 3 tokens", finish)
+	}
+}

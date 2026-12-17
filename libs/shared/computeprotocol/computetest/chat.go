@@ -65,14 +65,21 @@ func (s *Server) answerChat(req *computev1.ChatRequest) ([]*computev1.ChatRespon
 			finish.Reason = computev1.FinishReason_FINISH_REASON_TOOL_CALLS
 		}
 	}
-	finish.UsedTokens += uint64(len(strings.Fields(answer.String())))
+	reply := slices.Clone(s.reply)
+	words := strings.Fields(answer.String())
+	if bound := int(req.GetMaxTokens()); bound > 0 && len(words) > bound {
+		words = words[:bound]
+		reply = []*computev1.ChatResponse{{Event: &computev1.ChatResponse_TextDelta{TextDelta: strings.Join(words, " ")}}}
+		finish.Reason = computev1.FinishReason_FINISH_REASON_LENGTH
+	}
+	finish.UsedTokens += uint64(len(words))
 	if err := s.addUsage(computev1.Metric_METRIC_CHAT_TOKENS, finish.GetUsedTokens()); err != nil {
 		return nil, err
 	}
 	if req.GetRequestId() != "" {
 		s.chats[req.GetRequestId()] = true
 	}
-	return append(slices.Clone(s.reply), &computev1.ChatResponse{Event: &computev1.ChatResponse_Finish{Finish: finish}}), nil
+	return append(reply, &computev1.ChatResponse{Event: &computev1.ChatResponse_Finish{Finish: finish}}), nil
 }
 
 func (h chatService) ListModels(_ context.Context, req *connect.Request[computev1.ListModelsRequest]) (*connect.Response[computev1.ListModelsResponse], error) {
