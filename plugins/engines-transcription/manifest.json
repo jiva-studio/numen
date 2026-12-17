@@ -26,15 +26,6 @@
   ],
   "contributes": {
     "textKinds": [{ "kind": "transcript", "title": "Transcript" }],
-    "operations": [{ "name": "speech.transcribe", "title": "transcribe recordings" }],
-    "connectionTypes": [
-      {
-        "id": "local-parakeet",
-        "title": "Local Parakeet",
-        "description": "Transcribes recordings with the Parakeet model of this plugin on this machine.",
-        "operations": ["speech.transcribe"]
-      }
-    ],
     "category": "engines",
     "slots": [
       {
@@ -242,7 +233,6 @@
     "entrypoint": "bin/engines-transcription",
     "idleStopSeconds": 600
   },
-  "services": ["numen.v1.ProviderService"],
   "settings": [
     {
       "key": "model",
