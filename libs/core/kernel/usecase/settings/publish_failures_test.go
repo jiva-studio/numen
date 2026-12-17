@@ -274,7 +274,8 @@ func isLeaveWaiting() bool {
 	stacks = stacks[:runtime.Stack(stacks, true)]
 	for one := range strings.SplitSeq(string(stacks), "\n\n") {
 		header, frames, _ := strings.Cut(one, "\n")
-		if strings.Contains(header, "[chan receive") && strings.HasPrefix(frames, "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings.(*PublishSettingChanges).watchDetected.func2(") {
+		top, _, _ := strings.Cut(frames, "\n")
+		if strings.Contains(header, "[chan receive") && strings.Contains(top, ".watchDetected.func2(") {
 			return true
 		}
 	}
