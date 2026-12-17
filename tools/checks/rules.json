@@ -1666,7 +1666,8 @@
         "libs/plugin/sdk-go/**/*.go",
         "libs/plugin/sdk-ts/src/**",
         "libs/ui/components/src/**",
-        "libs/ui/workbench/src/**"
+        "libs/ui/workbench/src/**",
+        "libs/ui/mobile/src/**"
       ],
       "tags": [
         "structure",

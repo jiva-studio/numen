@@ -20,6 +20,7 @@
     "libs/ui/components": { "name": "@numen/ui", "dependsOn": [] },
     "libs/shared/rerank": { "name": "@numen/rerank", "dependsOn": [] },
     "libs/ui/workbench": { "name": "@numen/workbench", "dependsOn": ["libs/ui/components"] },
+    "libs/ui/mobile": { "name": "@numen/mobile-ui", "dependsOn": ["libs/ui/components"] },
     "libs/shared/protocol": { "name": "@numen/protocol", "dependsOn": [] },
     "libs/shared/result": { "name": "@numen/result", "dependsOn": [] },
     "libs/core/client": { "name": "@numen/core-client", "dependsOn": ["libs/shared/protocol", "libs/shared/result"] },

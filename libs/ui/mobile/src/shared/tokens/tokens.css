@@ -1,0 +1,33 @@
+/*
+ * The tokens of the phone, built on the tokens of `@numen/ui`, which a page
+ * loads ahead of these.
+ */
+
+:where(:root) {
+  /* A control floating over a screen is a thumb wide, and a card rising above
+     it and a screen moved aside are rounded like the device. */
+  --numen-float-size: 3.5rem;
+  /* The offset of the floating bar from the bottom edge, clear of the home
+     indicator, and the offset of a card above the bar. */
+  --numen-float-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  --numen-float-above: calc(var(--numen-float-bottom) + var(--numen-float-size) + 0.75rem);
+  --numen-radius-sheet: 1.375rem;
+  --numen-radius-screen: 2.25rem;
+  /* The type of a phone: a line read or typed, its height, and the title of a
+     screen. iOS zooms into a field set smaller than 1rem when it takes focus. */
+  --numen-phone-text: 1rem;
+  --numen-phone-line: 1.5rem;
+  --numen-phone-title: 1.875rem;
+}
+
+/* Times, which no multiplier reaches. */
+:where(:root) {
+  /* What floats over a phone screen moves aside in the first, and a marker
+     slides in the second. */
+  --numen-motion-float: 500ms;
+  --numen-motion-marker: 350ms;
+  /* A phone screen changes in this: the screen leaving shrinks, both slide,
+     the one arriving grows, each step eased in the second. */
+  --numen-motion-screen: 620ms;
+  --numen-easing-screen: cubic-bezier(0.45, 0, 0.25, 1);
+}

@@ -13,6 +13,7 @@
     "libs/plugin/manager",
     "libs/ui/components",
     "libs/ui/workbench",
+    "libs/ui/mobile",
     "apps/*",
     "apps/desktop/*/ui",
     "apps/mobile/*/ui",

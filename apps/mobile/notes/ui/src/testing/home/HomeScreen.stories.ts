@@ -1,0 +1,181 @@
+/**
+ * The whole phone as one screen: Plex, the notes and the chats of a made-up garden vault side by side, a note or a
+ * chat opened over them, and the floating bar. Plex is the real Plex plugin, started on the phone's plugin host as
+ * the app starts it, against a core held in memory. Everything can be used: the capsule and a swipe switch the
+ * views, a row opens its note, the agent button opens the message field (hold it to talk), an answer opens its
+ * chat, and the avatar opens the vaults.
+ */
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { computed, ref, shallowRef } from 'vue'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
+import type { VaultChangeEvent } from '@numen/plugin-host'
+import { HomeScreen } from '.'
+import { PlexTab } from '@/pages/plex'
+import { CHATS, ask } from './fixtures/chats'
+import { useListeningStandIn } from './fixtures/listening'
+import { startPlex } from './fixtures/plex'
+import { GARDEN, VAULTS, getVaultSections } from './fixtures/vaults'
+
+async function* watchNothing(signal: AbortSignal): AsyncIterable<VaultChangeEvent> {
+  await new Promise((resolve) => signal.addEventListener('abort', resolve))
+}
+
+const loadPhone = async () => {
+  const vaultId = ref('garden')
+  const lastPath = ref<string | null>(null)
+  const requested = shallowRef<{ readonly path: string } | null>(null)
+  const plex = await startPlex({
+    vault: () => VAULTS[vaultId.value] ?? GARDEN,
+    lastPath,
+    open: (path) => {
+      requested.value = { path }
+    },
+  })
+  return { vaultId, lastPath, requested, ...plex }
+}
+
+type Phone = Awaited<ReturnType<typeof loadPhone>>
+
+const meta: Meta = {
+  title: 'Phone/Home screen',
+  loaders: [async () => ({ phone: await loadPhone() })],
+  render: (_args, { loaded }) => ({
+    components: { HomeScreen, PlexTab },
+    setup: () => {
+      const phone = loaded['phone'] as Phone
+      const message = ref('')
+      const vault = computed(() => VAULTS[phone.vaultId.value] ?? GARDEN)
+      const sections = computed(() => getVaultSections(phone.vaultId.value))
+      const onChooseVault = (id: string) => {
+        if (!VAULTS[id]) return
+        phone.vaultId.value = id
+        phone.lastPath.value = null
+      }
+      return {
+        ...phone,
+        message,
+        vault,
+        sections,
+        chats: CHATS,
+        ask,
+        watchNothing,
+        listen: useListeningStandIn(message),
+        onChooseVault,
+      }
+    },
+    template: `
+      <div style="position: relative; block-size: 100dvh; overflow: hidden">
+        <HomeScreen :key="vaultId" v-model:message="message" :vault="vault" :vaults="sections" :chats="chats" :ask="ask"
+          :requested="requested" @focus="lastPath = $event" @choose-vault="onChooseVault" @record="listen">
+          <template #plex>
+            <PlexTab :key="vaultId" :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath ?? vault.home"
+              :watch="watchNothing" :error-message="errors.join(' ')" @change="phone.emitVaultChange" />
+          </template>
+        </HomeScreen>
+      </div>
+    `,
+  }),
+}
+
+export default meta
+type Story = StoryObj
+
+const getButton = (canvas: HTMLElement, name: string | RegExp) =>
+  within(canvas).getByRole('button', { name })
+
+const openView = async (canvas: HTMLElement, name: string) => {
+  await userEvent.click(within(canvas).getByRole('button', { name }))
+  await waitFor(() =>
+    expect(within(canvas).getByRole('region', { name })).not.toHaveAttribute('inert'),
+  )
+}
+
+/** Plex around the garden: the real plugin draws the note in focus with its children and its jump. */
+export const APhone: Story = {
+  play: async ({ canvasElement }) => {
+    const plex = within(within(canvasElement).getByRole('region', { name: 'Plex' }))
+    for (const title of ['Garden', 'Tomatoes', 'Compost', 'Recipes']) {
+      await waitFor(() => expect(plex.getAllByText(title).length).toBeGreaterThan(0))
+    }
+  },
+}
+
+/** The notes: the capsule moves its marker to Notes and the screens slide. */
+export const TheNotes: Story = {
+  play: async ({ canvasElement }) => {
+    await openView(canvasElement, 'Notes')
+    await expect(
+      within(canvasElement).getByRole('heading', { name: 'Garden', level: 1 }),
+    ).toBeVisible()
+  },
+}
+
+/** A row opens its note over the views, with Back and Edit in the bar; Edit shows the Markdown, Back returns. */
+export const OpensANote: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await openView(canvasElement, 'Notes')
+    await userEvent.click(canvas.getAllByRole('button', { name: /^Tomatoes/ })[0]!)
+    await waitFor(() =>
+      expect(canvas.getByRole('heading', { name: 'Tomatoes', level: 1 })).toBeVisible(),
+    )
+    await userEvent.click(getButton(canvasElement, 'Edit'))
+    const markdown = canvas.getByRole('textbox', { name: 'Markdown of the note' })
+    await expect((markdown as HTMLTextAreaElement).value).toContain('San Marzano')
+    await userEvent.click(getButton(canvasElement, 'Done'))
+    await userEvent.click(getButton(canvasElement, 'Back'))
+    await waitFor(() =>
+      expect(canvas.getByRole('region', { name: 'Views' })).not.toHaveAttribute('inert'),
+    )
+  },
+}
+
+/** A chat opened from the list: its turns, and the message field open from the start. */
+export const AChat: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await openView(canvasElement, 'Chats')
+    await userEvent.click(canvas.getByRole('button', { name: /What to plant in March/ }))
+    const page = within(await canvas.findByRole('region', { name: 'Page' }))
+    await waitFor(() => expect(page.getByText(/Peas, kale and spinach/)).toBeVisible())
+    await expect(
+      canvas.getByRole('textbox', { name: 'Message to Numen' }).closest('[inert]'),
+    ).toBeNull()
+  },
+}
+
+/** A message sent from the views is answered in a card above the bar, and the card opens the chat. */
+export const AnAnswer: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(getButton(canvasElement, 'Ask Numen; hold to talk'))
+    await userEvent.type(
+      canvas.getByRole('textbox', { name: 'Message to Numen' }),
+      'Add buy tomato seeds',
+    )
+    await userEvent.click(getButton(canvasElement, 'Send to Numen; hold to talk'))
+    const answer = await canvas.findByRole('status')
+    await expect(answer).toHaveTextContent('Added “Buy tomato seeds” to Seeds 2027')
+    await userEvent.click(within(answer).getByRole('button', { name: /^Open the chat/ }))
+    const page = await canvas.findByRole('region', { name: 'Page' })
+    await waitFor(() => expect(within(page).getAllByText('Add buy tomato seeds')).toHaveLength(2))
+  },
+}
+
+/** The avatar opens the vaults; choosing Work draws Work. */
+export const TheVaults: Story = {
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(getButton(canvasElement, 'Garden, switch vault'))
+    const sheet = await body.findByRole('dialog', { name: 'Vaults' })
+    await userEvent.click(within(sheet).getByRole('button', { name: /^Work/ }))
+    await waitFor(() => expect(getButton(canvasElement, 'Work, switch vault')).toBeVisible())
+  },
+}
+
+export const Dark: Story = {
+  globals: { theme: 'dark' },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.ownerDocument.documentElement.dataset['theme']).toBe('dark')
+  },
+}

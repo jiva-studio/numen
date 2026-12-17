@@ -73,6 +73,8 @@ ui_lib: &ui_lib
   - libs/ui/components/**
 shell_lib: &shell_lib
   - libs/ui/workbench/**
+phone_lib: &phone_lib
+  - libs/ui/mobile/**
 client_lib: &client_lib
   - libs/core/client/**
 host_lib: &host_lib
@@ -229,6 +231,7 @@ ui:
   - *node_lock
   - *ts_config
   - *ui_lib
+  - *phone_lib
   - .github/actions/build-ui/**
   - .github/workflows/frontend.yml
   - '!**/*.md'
@@ -259,10 +262,14 @@ mobile_fe:
   - *protocol_lib
   - *result_lib
   - *ui_lib
+  - *phone_lib
   - *client_lib
   - .github/actions/build-ui/**
   - .github/workflows/frontend.yml
   - apps/mobile/**
+  # The phone screen's story mounts the Plex plugin's frontend.
+  - plugins/views-plex-graph/frontend/**
+  - plugins/views-plex-graph/manifest.json
   - '!apps/mobile/notes/core/**'
   - '!apps/mobile/notes/*.go'
   - '!apps/mobile/notes/go.mod'

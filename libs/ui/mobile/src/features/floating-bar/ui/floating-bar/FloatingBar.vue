@@ -1,0 +1,184 @@
+<script setup lang="ts">
+/**
+ * The bar that floats at the foot of a phone screen: the capsule of views,
+ * the search, and the agent button with its message field. One part at a time
+ * takes the bar: a search moves the capsule and the agent button aside, a
+ * message moves the capsule and the search aside. When a page is open over
+ * the views, the capsule and the search sink and the page's own buttons (the
+ * `page` slot) rise in their place; a pinned message field stays open beside
+ * them. The bar keeps clear of the home indicator, and rises above the
+ * on-screen keyboard while one is up.
+ */
+import { computed } from 'vue'
+import { browserKeyboard } from '@/shared/api/keyboard'
+import { browserTimer } from '@/shared/api/timer'
+import { getBarPlaces, getSearchRest } from '../../lib/layout'
+import { useKeyboardInset } from '../../model/useKeyboardInset'
+import { MessageField } from '../message-field'
+import { SearchField } from '../search-field'
+import { ViewCapsule } from '../view-capsule'
+import type { FloatingBarProps } from './FloatingBar.types'
+
+const props = withDefaults(defineProps<FloatingBarProps>(), {
+  hasPage: false,
+  isPinned: false,
+  timer: () => browserTimer,
+  keyboard: () => browserKeyboard,
+})
+
+const view = defineModel<string>('view', { default: '' })
+const query = defineModel<string>('query', { default: '' })
+const isSearching = defineModel<boolean>('searching', { default: false })
+const message = defineModel<string>('message', { default: '' })
+const isComposing = defineModel<boolean>('composing', { default: false })
+
+const emit = defineEmits<{
+  'open-avatar': []
+  send: [text: string]
+  record: [step: 'start' | 'stop' | 'cancel']
+}>()
+
+const places = computed(() =>
+  getBarPlaces({
+    isSearching: isSearching.value,
+    isComposing: isComposing.value || props.isPinned,
+    hasPage: props.hasPage,
+  }),
+)
+
+const keyboardInset = useKeyboardInset(props.keyboard)
+
+const searchRest = computed(() => getSearchRest(props.views.length))
+const messageStart = computed(() =>
+  props.isPinned ? 'calc(var(--numen-float-size) + 0.5rem)' : '0rem',
+)
+
+function onOpenAvatar(): void {
+  emit('open-avatar')
+}
+
+function onSend(text: string): void {
+  emit('send', text)
+}
+
+function onRecord(step: 'start' | 'stop' | 'cancel'): void {
+  emit('record', step)
+}
+</script>
+
+<template>
+  <div class="numen floating-bar" :style="{ '--keyboard': `${keyboardInset}px` }">
+    <div
+      class="floating-bar__part floating-bar__page"
+      :class="`floating-bar--${places.page}`"
+      :inert="places.page !== 'shown' || undefined"
+    >
+      <slot name="page" />
+    </div>
+    <div
+      class="floating-bar__part"
+      :class="`floating-bar--${places.capsule}`"
+      :inert="places.capsule !== 'shown' || undefined"
+    >
+      <ViewCapsule
+        v-model="view"
+        :views="views"
+        :avatar="avatar"
+        :label="words.views"
+        @open="onOpenAvatar"
+      />
+    </div>
+    <SearchField
+      v-model="query"
+      v-model:open="isSearching"
+      class="floating-bar__part floating-bar__search"
+      :class="`floating-bar--${places.search}`"
+      :style="{ '--rest': searchRest }"
+      :inert="places.search !== 'shown' || undefined"
+      :label="words.search"
+      :close-label="words.closeSearch"
+      :placeholder="words.searchPlaceholder"
+      :rest-inset="searchRest"
+    />
+    <MessageField
+      v-model="message"
+      v-model:open="isComposing"
+      class="floating-bar__part floating-bar__message"
+      :class="`floating-bar--${places.agent}`"
+      :inert="places.agent !== 'shown' || undefined"
+      :is-pinned="isPinned"
+      :start-inset="messageStart"
+      :words="words.message"
+      :timer="timer"
+      @send="onSend"
+      @record="onRecord"
+    />
+  </div>
+</template>
+
+<style scoped>
+.floating-bar {
+  position: relative;
+  box-sizing: border-box;
+  block-size: var(--numen-float-size);
+  margin-inline: 1rem;
+  margin-block-end: var(--numen-float-bottom);
+  translate: 0 calc(-1 * var(--keyboard));
+  transition: translate var(--numen-motion) var(--numen-easing);
+}
+
+.floating-bar__part {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  transition:
+    transform var(--numen-motion-float) var(--numen-easing),
+    opacity var(--numen-motion-marker) ease;
+}
+
+.floating-bar__search,
+.floating-bar__message {
+  inset-inline-end: 0;
+}
+
+.floating-bar__page {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.floating-bar--aside,
+.floating-bar--sunk {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.floating-bar--sunk {
+  transform: translateY(5.625rem);
+}
+
+.floating-bar--aside {
+  transform: translateX(-7.5rem) scale(0.9);
+}
+
+.floating-bar__search.floating-bar--aside {
+  transform: scale(0.5);
+  transform-origin: calc(var(--rest) + var(--numen-float-size) / 2) 50%;
+}
+
+.floating-bar__message.floating-bar--aside {
+  transform: translateX(5.625rem);
+}
+
+@media (max-width: 23.75rem) {
+  .floating-bar {
+    margin-inline: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floating-bar__part,
+  .floating-bar {
+    transition: none;
+  }
+}
+</style>

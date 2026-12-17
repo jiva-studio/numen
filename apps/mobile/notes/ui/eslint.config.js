@@ -17,13 +17,35 @@ import {
 const layerOrder = ['shared', 'entities', 'features', 'pages', 'app']
 const sliceLayers = ['entities', 'features', 'pages']
 
-const layerElements = createLayerElements({ order: layerOrder, sliceLayers })
-const layerPolicies = createLayerPolicies({ order: layerOrder, sliceLayers, indexOnly: true })
+const layerElements = createLayerElements({
+  order: layerOrder,
+  sliceLayers,
+  extra: [{ type: 'testing', pattern: 'src/testing' }],
+})
+
+const layerPolicies = createLayerPolicies({
+  order: layerOrder,
+  sliceLayers,
+  indexOnly: true,
+  extra: [
+    { allow: { to: { element: { type: 'testing' } } } },
+    // Test support reaches a slice through its index, as the code it supports does.
+    ...layerOrder.map((type) => ({
+      from: { element: { type: 'testing' } },
+      allow: {
+        to: {
+          element: { type },
+          ...(sliceLayers.includes(type) ? { file: { categories: 'public' } } : {}),
+        },
+      },
+    })),
+  ],
+})
 
 export default tseslint.config(
   ...createBaseConfig(import.meta.dirname, {
-    // The `*.config.ts` files are in tsconfig.json; only this file is outside it.
-    defaultProject: ['eslint.config.js'],
+    // The `*.config.ts` files are in tsconfig.json; only this file and Storybook's are outside it.
+    defaultProject: ['eslint.config.js', '.storybook/main.ts', '.storybook/preview.ts'],
   }),
 
   // FSD layer hierarchy and boundaries enforcement

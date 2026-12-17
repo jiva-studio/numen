@@ -1,0 +1,14 @@
+/* Storybook's own frame, not the page's. Nothing here ships. */
+html,
+body,
+#storybook-root {
+  block-size: 100%;
+  margin: 0;
+}
+
+html {
+  background: var(--numen-surface);
+  color: var(--numen-ink);
+  font-family: var(--numen-font-sans);
+  font-size: var(--numen-phone-text);
+}
