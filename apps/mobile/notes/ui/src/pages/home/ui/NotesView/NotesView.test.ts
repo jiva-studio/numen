@@ -24,7 +24,7 @@ describe('the notes of a vault', () => {
     expect(view.get('h1').text()).toBe('Garden')
     expect(getTitles(view)).toEqual(['Peas', 'Beans', 'bed.jpg', 'catalog.pdf', 'Peas'])
     expect(view.text()).toContain('Plans · PDF · not downloaded')
-    expect(view.get('[data-path="catalog.pdf"] [aria-label="Not downloaded"]').exists()).toBe(true)
+    expect(view.find('[data-path="catalog.pdf"] [aria-label="Not downloaded"]').exists()).toBe(true)
   })
 
   it('says a file is downloading while it comes to the phone', () => {
