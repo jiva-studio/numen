@@ -88,6 +88,12 @@ function onOpenItem(path: string): void {
   items.open(path)
 }
 
+/** A search result chosen on the plex becomes its focus; the note does not open over it. */
+function onFindItem(path: string): void {
+  isSearching.value = false
+  items.focus(path)
+}
+
 function onOpenChat(id: string): void {
   talk.dismiss()
   talk.remember(id)
@@ -173,7 +179,7 @@ function onSend(text: string): void {
     :page="footPage"
     :timer="timer"
     :keyboard="keyboard"
-    @open-item="onOpenItem"
+    @open-item="onFindItem"
     @open-answer="onOpenAnswer"
     @undo-answer="onUndoAnswer"
     @dismiss-answer="talk.dismiss"

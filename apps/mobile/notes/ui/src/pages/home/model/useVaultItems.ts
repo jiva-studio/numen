@@ -61,6 +61,7 @@ export function useVaultItems(deps: VaultItemsDeps) {
     downloading: downloads.downloading,
     note,
     open: (path: string): void => runInBackground(openItem(path), reportFailure),
+    focus: (path: string): void => runInBackground(openItem(path, true), reportFailure),
     drop: (path: string): void => runInBackground(dropDownload(path), reportFailure),
   }
 }

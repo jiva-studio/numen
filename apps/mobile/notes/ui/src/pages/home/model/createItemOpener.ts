@@ -17,10 +17,10 @@ interface OpenItemDeps {
 /**
  * Opens the file at `path`: a file that is not on the phone is downloaded first, and nothing opens when the
  * download fails. The file becomes the focus of the plex; a note opens on the page over the views, and any other
- * file shows in the plex.
+ * file shows in the plex. With `isFocusOnly` (a choice made on the plex itself) the file only becomes the focus.
  */
 export function createItemOpener(deps: OpenItemDeps) {
-  return async (path: string): Promise<void> => {
+  return async (path: string, isFocusOnly = false): Promise<void> => {
     const file =
       deps.files.value.find((one) => one.path === path) ??
       createVaultFile(path, path.endsWith('.md'), false)
@@ -29,6 +29,7 @@ export function createItemOpener(deps: OpenItemDeps) {
       deps.markDownloaded(path)
     }
     deps.onFocus(path)
+    if (isFocusOnly) return
     if (!file.isNote) {
       deps.closePage()
       deps.view.value = 'plex'
