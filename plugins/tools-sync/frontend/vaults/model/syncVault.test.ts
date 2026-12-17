@@ -97,6 +97,15 @@ describe('syncVault', () => {
     expect(client.connectVault).not.toHaveBeenCalled()
   })
 
+  it('leaves a shared vault to the connection, which refuses it, without reading the plan', async () => {
+    const client = createClient([createVault({ id: 'v1', name: 'Food', state: 'received' })])
+    const canSend = vi.fn(() => Promise.resolve(false))
+
+    expect(await startSync(client, 'v1', canSend)).toStrictEqual({ kind: 'synced' })
+    expect(canSend).not.toHaveBeenCalled()
+    expect(client.connectVault).toHaveBeenCalledWith({ vaultId: 'v1', mode: 'new' })
+  })
+
   it('finishes sync as new when remoteId is empty and existing otherwise', async () => {
     const client = createClient([])
 

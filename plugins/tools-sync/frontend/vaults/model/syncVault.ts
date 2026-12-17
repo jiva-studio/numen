@@ -21,7 +21,8 @@ type SyncClient = Pick<VaultsClient, 'listVaults' | 'listRemoteVaults' | 'connec
  * Starts the sync of a vault. A vault that is synced already needs nothing. While the identity holds vaults that
  * no device syncs yet, the person picks one of them or sends the vault as a new one; a vault of the same name
  * comes first. Listing the vaults of the identity chooses Numen Sync on this device, so only then does canSend read the
- * plan of the account: outside it nothing is sent.
+ * plan of the account: outside it nothing is sent. A shared vault is never sent: the connection refuses it whatever the
+ * plan.
  */
 export async function startSync(
   client: SyncClient,
@@ -32,7 +33,7 @@ export async function startSync(
   if (vault?.state === 'connected') return { kind: 'already' }
   const name = vault?.name ?? ''
   const free = (await client.listRemoteVaults()).vaults.filter((one) => !one.isConnected)
-  if (!(await canSend())) return { kind: 'noPlan' }
+  if (vault?.state !== 'received' && !(await canSend())) return { kind: 'noPlan' }
   if (free.length > 0) {
     const cloud = [
       ...free.filter((one) => one.name === name),
