@@ -190,7 +190,7 @@ func main() { _ = notes.Tooled() }
 
 func spare() {}
 `,
-		"apps/mobile/notes/Makefile": "core:\n\t$(GOMOBILE) bind \\\n\t\t-o numen.aar ./core\n",
+		"apps/mobile/notes/Makefile": "core:\n\tcd build && $(GOMOBILE) bind \\\n\t\t-o numen.aar $(CURDIR)/core\n",
 		"apps/mobile/notes/core/core.go": `package core
 
 import "fixture/libs/notes"
