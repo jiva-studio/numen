@@ -10,7 +10,14 @@ import { createMobileClients, startCore } from '@/shared/api/clients'
 import App from './App.vue'
 
 vi.mock('@capacitor/core', () => ({
-  registerPlugin: () => ({ start: async () => ({ port: 45123, dir: '/data', token: 't0ken', syncService: 'test.sync.service' }) }),
+  registerPlugin: () => ({
+    start: async () => ({
+      port: 45123,
+      dir: '/data',
+      token: 't0ken',
+      syncService: 'test.sync.service',
+    }),
+  }),
 }))
 
 afterEach(() => {
