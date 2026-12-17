@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/apps/desktop/shell/filedialog"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -106,6 +107,38 @@ func TestTheWindowIsNamedAfterTheFileInFrontOfThePerson(t *testing.T) {
 			if got := GetTitle(c.vault, c.open); got != c.want {
 				t.Errorf("the window is called %q", got)
 			}
+		})
+	}
+}
+
+// Closing a window other than the one the frame titles keeps the frame on it.
+func TestFrame_ClosingAnotherWindowKeepsTheFrontWindow(t *testing.T) {
+	front, behind, last := &application.WebviewWindow{}, &application.WebviewWindow{}, &application.WebviewWindow{}
+	dialog := filedialog.New(front)
+	f := &Frame{windows: []*application.WebviewWindow{front, behind, last}, window: front, dialog: dialog}
+
+	f.removeWindow(behind)
+
+	if gotWindow, gotDialog := f.GetWindow(); gotWindow != front || gotDialog != dialog {
+		t.Errorf("GetWindow() = (%p, %p), want the front window and its dialog (%p, %p)", gotWindow, gotDialog, front, dialog)
+	}
+}
+
+// A frame that has lost its window, or has a window and no editor yet, titles nothing and asks the editor nothing.
+func TestFrame_ShowOpenTabsWithoutAWindowOrAnEditorTitlesNothing(t *testing.T) {
+	open := windowdomain.OpenTabs{ActiveID: "a", Tabs: []windowdomain.Tab{{ID: "a", Kind: "note", Path: "Alpha.md"}}}
+	for name, f := range map[string]*Frame{
+		"no window": {opened: &editor.Installation{}},
+		"no editor": {window: &application.WebviewWindow{}},
+		"neither":   {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			defer func() {
+				if fault := recover(); fault != nil {
+					t.Errorf("ShowOpenTabs reached for what the frame does not have: %v", fault)
+				}
+			}()
+			f.ShowOpenTabs(open)
 		})
 	}
 }
