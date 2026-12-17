@@ -39,6 +39,7 @@ import { useSettingsTabKind } from './useSettingsTabKind'
 import type { Installation, InstallationPlugin } from '../types'
 import type { MessageLog } from '@/shared/model/notices/messages'
 import type { WindowTabs } from '@/entities/tab'
+import type { VectorRecipesApi } from '@/features/vector-recipes'
 
 /** The health items of the plugins, and the commands of the window their fixes run. */
 interface HealthDeps {
@@ -62,6 +63,7 @@ interface SettingsPageApi {
   readonly readAudits: AuditReader
   readonly readReport: ReportReader
   readonly listRowOptions: ConnectionApi['listRowOptions']
+  readonly vectorRecipes: VectorRecipesApi
 }
 
 /** What the settings tab reads of the plugins: the views they draw in it, the slots, and their health. */
@@ -109,7 +111,7 @@ interface SettingsTabConfigDeps {
   licenses: LicenseStore
   identity: IdentityStore
   keyFile: KeyFileStore
-  api: Pick<SettingsPageApi, 'listFiles' | 'listRowOptions'>
+  api: Pick<SettingsPageApi, 'listFiles' | 'listRowOptions' | 'vectorRecipes'>
 }
 
 function createInstallationSettings(deps: InstallationSettingsDeps) {
@@ -283,6 +285,7 @@ function createSettingsTabConfig(deps: SettingsTabConfigDeps): Installation {
     },
     connections: createInstallationConnections(deps.connections, deps.api),
     licenses: createInstallationLicenses(deps.licenses),
+    vectorRecipes: deps.api.vectorRecipes,
     identity: {
       ...createInstallationIdentity(deps.identity),
       keyFile: deps.keyFile,

@@ -14,6 +14,7 @@ import (
 	windowsettings "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/settings"
 	windowtext "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/vaults"
+	windowvectorrecipe "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/vectorrecipe"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/workspace"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/searchwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
@@ -38,6 +39,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/picker"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vectorrecipe"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/windowsession"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
@@ -89,6 +91,13 @@ func MountSearch(w *Routes, session Search, searchDeps vaultwiring.TextSearch, l
 	access := searchwiring.BuildPluginSearch(searchDeps, session.Index, session.Source, status, stats).CreateAccess(runs)
 	lender.Update(func(l *hostendpoint.Lent) { l.Search = access })
 	w.Installation.Mount(editor.NewRoute(windowsearch.NewRoute(handler, w.Page.Gate.CountQuestions())))
+}
+
+// MountVectorRecipes serves the recipes the index keeps vectors of.
+func MountVectorRecipes(w *Routes, db *vaultwiring.Index) {
+	index := db.Chunks().VectorIndex()
+	handler := windowvectorrecipe.NewHandler(vectorrecipe.NewListVectorRecipes(index), vectorrecipe.NewDeleteVectorRecipe(index, index))
+	w.Installation.Mount(editor.NewRoute(windowvectorrecipe.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }
 
 // textWrites is what a whole text file written by the window updates: the index, and the vector pass.

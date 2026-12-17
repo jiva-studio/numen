@@ -504,7 +504,7 @@ func (s *scanFixture) deps(t *testing.T, target domain.Vault) stubSession {
 			})
 			embed := embedchunks.NewEmbed(readers, db.Chunks().Sources(), db.Chunks().Sources(), testsupport.FreeIndexClaim{}, nil, none.SearchSource{})
 			if s.embedder != nil {
-				if err := db.Chunks().VectorIndex().FitVectors(ctx, width, s.embedder.Describe().Recipe()); err != nil {
+				if err := db.Chunks().VectorIndex().FitVectors(ctx, width, s.embedder.Describe().Recipe(), "test model"); err != nil {
 					return cli.IndexRun{}, err
 				}
 				embed = embedchunks.NewEmbed(readers, db.Chunks().Sources(), db.Chunks().Sources(), testsupport.FreeIndexClaim{}, nil, sourcefake.Wrap(s.embedder))

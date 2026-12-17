@@ -36,6 +36,8 @@ import {
   createThemeRpc,
   createVaultRpc,
   createVaultsRpc,
+  createVectorRecipeClient,
+  createVectorRecipeRpc,
   createWindowRpc,
   createWorkspaceRpc,
   type Transport,
@@ -87,6 +89,7 @@ export const createSettingsClients = (transport: Transport) => {
     licenses: createLicenseClient(createLicenseRpc(settings)),
     identity: createIdentityClient(createIdentityRpc(settings)),
     keyFile: createKeyFileClient(createKeyFileRpc(settings)),
+    vectorRecipes: createVectorRecipeClient(createVectorRecipeRpc(settings)),
     pluginData: createPluginDataRpc(settings),
     themes: createThemeClient(createThemeRpc(transport)),
   }

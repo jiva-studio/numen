@@ -38,6 +38,7 @@ export type InstallationOverrides = Flat<
     Partial<Installation['connections']['edits']> & {
       readonly licenses?: Installation['licenses']
       readonly identity?: Installation['identity']
+      readonly vectorRecipes?: Installation['vectorRecipes']
     }
 >
 
@@ -164,6 +165,10 @@ export const createInstallation = (overrides: InstallationOverrides = {}): Insta
     watch: fn(() => Promise.resolve()),
     activate: fn(() => Promise.resolve(asFailure('Not activated.'))),
     deactivate: fn(() => Promise.resolve(asFailure('Not deactivated.'))),
+  },
+  vectorRecipes: overrides.vectorRecipes ?? {
+    list: fn(() => Promise.resolve([])),
+    delete: fn(() => Promise.resolve(asFailure('Not deleted.'))),
   },
 })
 

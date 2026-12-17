@@ -164,6 +164,8 @@ const (
 	ErrorCode_ERROR_CODE_INVALID_CHAIN ErrorCode = 63
 	// No revoke of this device is waiting for the server.
 	ErrorCode_ERROR_CODE_NO_PENDING_REVOKE ErrorCode = 64
+	// Search answers by the vectors of the recipe, so they cannot be deleted.
+	ErrorCode_ERROR_CODE_RECIPE_IN_USE ErrorCode = 65
 )
 
 // Enum value maps for ErrorCode.
@@ -234,6 +236,7 @@ var (
 		62: "ERROR_CODE_NO_PENDING_RESTORE",
 		63: "ERROR_CODE_INVALID_CHAIN",
 		64: "ERROR_CODE_NO_PENDING_REVOKE",
+		65: "ERROR_CODE_RECIPE_IN_USE",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":              0,
@@ -301,6 +304,7 @@ var (
 		"ERROR_CODE_NO_PENDING_RESTORE":       62,
 		"ERROR_CODE_INVALID_CHAIN":            63,
 		"ERROR_CODE_NO_PENDING_REVOKE":        64,
+		"ERROR_CODE_RECIPE_IN_USE":            65,
 	}
 )
 
@@ -632,7 +636,7 @@ const file_numen_v1_shared_proto_rawDesc = "" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
 	"\x05group\x18\x03 \x01(\tR\x05group\x12\x16\n" +
 	"\x06detail\x18\x04 \x01(\tR\x06detail\x12\x12\n" +
-	"\x04when\x18\x05 \x01(\tR\x04when*\xdf\x0e\n" +
+	"\x04when\x18\x05 \x01(\tR\x04when*\xfd\x0e\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14ERROR_CODE_NOT_FOUND\x10\x01\x12\x19\n" +
@@ -699,7 +703,8 @@ const file_numen_v1_shared_proto_rawDesc = "" +
 	"\x16ERROR_CODE_CANNOT_OPEN\x10=\x12!\n" +
 	"\x1dERROR_CODE_NO_PENDING_RESTORE\x10>\x12\x1c\n" +
 	"\x18ERROR_CODE_INVALID_CHAIN\x10?\x12 \n" +
-	"\x1cERROR_CODE_NO_PENDING_REVOKE\x10@BHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
+	"\x1cERROR_CODE_NO_PENDING_REVOKE\x10@\x12\x1c\n" +
+	"\x18ERROR_CODE_RECIPE_IN_USE\x10ABHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
 var (
 	file_numen_v1_shared_proto_rawDescOnce sync.Once

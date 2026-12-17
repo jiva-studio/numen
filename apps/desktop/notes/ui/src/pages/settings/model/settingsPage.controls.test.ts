@@ -214,6 +214,7 @@ const create = (timing: Timing, shown: 'system' | 'appearance') => {
           readAudits: api.plugins.readAudits,
           readReport: api.plugins.readReport,
           listRowOptions: configuration.connection.listRowOptions,
+          vectorRecipes: configuration.vectorRecipes,
         },
         rest,
         connections,

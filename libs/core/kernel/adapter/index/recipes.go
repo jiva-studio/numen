@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 )
 
 // DeleteVectorsOfOtherRecipes deletes every vector stored under a recipe other than the
@@ -73,4 +74,57 @@ func (d *VectorIndex) deleteShortVectors(ctx context.Context, length int, recipe
 		return err
 	})
 	return removed, err
+}
+
+// ListRecipes returns every recipe the index keeps vectors of or was fitted to, with the bytes its
+// vectors take, and marks the one that filled the coarse index. A recipe the index holds vectors of
+// and has no record for takes its width from the length of its vectors, one byte a dimension.
+func (d *VectorIndex) ListRecipes(ctx context.Context) (_ []searchsource.RecipeUsage, err error) {
+	rows, err := d.write.QueryContext(ctx, listRecipes)
+	if err != nil {
+		return nil, fmt.Errorf("list the recipes of the vectors: %w", err)
+	}
+	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
+	var recipes []searchsource.RecipeUsage
+	for rows.Next() {
+		var one searchsource.RecipeUsage
+		if err := rows.Scan(&one.Recipe, &one.Name, &one.Width, &one.Bytes, &one.IsCurrent); err != nil {
+			return nil, fmt.Errorf("list the recipes of the vectors: %w", err)
+		}
+		recipes = append(recipes, one)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list the recipes of the vectors: %w", err)
+	}
+	return recipes, nil
+}
+
+const listRecipes = `WITH kept AS (
+	SELECT recipe, sum(length(hash) + length(embedding)) AS bytes, max(length(embedding)) AS width
+	FROM vectors GROUP BY recipe
+), listed AS (
+	SELECT r.recipe, r.name, r.width, coalesce(k.bytes, 0) AS bytes
+	FROM vector_recipes r LEFT JOIN kept k ON k.recipe = r.recipe
+	UNION ALL
+	SELECT k.recipe, '', k.width, k.bytes
+	FROM kept k WHERE k.recipe NOT IN (SELECT recipe FROM vector_recipes)
+)
+SELECT l.recipe, l.name, l.width, l.bytes, EXISTS (SELECT 1 FROM coarse_recipe c WHERE c.recipe = l.recipe)
+FROM listed l ORDER BY l.name, l.recipe`
+
+// DeleteRecipe deletes the vectors and the similarity floors kept under the recipe, and its record.
+// The space the vectors took is reused by later rows; the file keeps its size until a full rebuild.
+func (d *VectorIndex) DeleteRecipe(ctx context.Context, recipe string) error {
+	return sqlwrite.RunInTransaction(ctx, d.write, func(tx *sqlwrite.Transaction) error {
+		for _, statement := range []string{
+			`DELETE FROM vectors WHERE recipe = ?`,
+			`DELETE FROM search_floors WHERE recipe = ?`,
+			`DELETE FROM vector_recipes WHERE recipe = ?`,
+		} {
+			if _, err := tx.ExecContext(ctx, statement, recipe); err != nil {
+				return fmt.Errorf("delete the vectors of recipe %q: %w", recipe, err)
+			}
+		}
+		return nil
+	})
 }

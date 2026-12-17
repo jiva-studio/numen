@@ -10,9 +10,11 @@ import { computed } from 'vue'
 import { SettingsPage } from '@numen/plugin-manager'
 import { PluginSettings, type InstallationSettings } from '@/features/plugin-settings'
 import PluginConnectionSections from './plugins/PluginConnectionSections.vue'
+import SearchVectorRecipes from './SearchVectorRecipes.vue'
 import { getAppSettingPage, type AppSettingPage } from '../lib/appSettingPage'
 import type { PluginInfo } from '@/entities/settings'
 import type { InstallationConnections } from '@/features/connection-settings'
+import type { VectorRecipesApi } from '@/features/vector-recipes'
 import type { InstallationPlugin } from '../types'
 import { WORDS as words } from '../words'
 
@@ -21,6 +23,7 @@ const props = defineProps<{
   settings: InstallationSettings
   manager: InstallationPlugin
   connections: InstallationConnections
+  vectorRecipes: VectorRecipesApi
   section: AppSettingPage
 }>()
 
@@ -79,6 +82,8 @@ function onBack(): void {
         :marked="[]"
         :focused="null"
       />
+
+      <SearchVectorRecipes v-if="props.section === 'search'" :api="props.vectorRecipes" />
 
       <PluginConnectionSections
         v-if="props.section === 'system'"
