@@ -1,7 +1,7 @@
 /** The search that grows out of its button: closed, open, typed into, and closed again. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { LONG } from '@/shared/fixtures/prose'
 import { DARK, expectDark } from '@/shared/fixtures/theme'
 import SearchField from './SearchField.vue'
@@ -9,6 +9,7 @@ import SearchField from './SearchField.vue'
 interface Knobs {
   isOpen: boolean
   query: string
+  onQuery?: (query: string) => void
 }
 
 const meta: Meta<Knobs> = {
@@ -17,11 +18,12 @@ const meta: Meta<Knobs> = {
   args: { isOpen: false, query: '' },
   render: (args) => ({
     components: { SearchField },
-    setup: () => ({ isOpen: ref(args.isOpen), query: ref(args.query) }),
+    setup: () => ({ args, isOpen: ref(args.isOpen), query: ref(args.query) }),
     template: `
       <div style="padding: 2rem 1rem; background: linear-gradient(var(--numen-surface), var(--numen-edge))">
         <SearchField v-model="query" v-model:open="isOpen" label="Search" close-label="Close search"
-          placeholder="Search the garden" rest-inset="calc(100% - var(--numen-float-size))" />
+          placeholder="Search the garden" rest-inset="calc(100% - var(--numen-float-size))"
+          @update:model-value="args.onQuery?.($event)" />
       </div>
     `,
   }),
@@ -45,19 +47,22 @@ export const Dark: Story = {
   args: { isOpen: true },
   play: async ({ canvasElement }) => {
     await expectDark(canvasElement)
-    await expect(within(canvasElement).getByRole('searchbox')).toBeVisible()
+    const field = within(canvasElement).getByRole('searchbox')
+    await waitFor(() => expect(field).toBeVisible())
   },
 }
 
 /** The button opens the field with focus in it; Escape closes it, empties it and gives focus back. */
 export const OpensTypesAndCloses: Story = {
-  play: async ({ canvasElement }) => {
+  args: { onQuery: fn() },
+  play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole('button', { name: 'Search' }))
     const field = canvas.getByRole('searchbox')
     await waitFor(() => expect(field).toHaveFocus())
     await userEvent.type(field, 'peas')
     await expect(field).toHaveValue('peas')
+    await expect(args.onQuery).toHaveBeenLastCalledWith('peas')
     await userEvent.keyboard('{Escape}')
     const button = canvas.getByRole('button', { name: 'Search' })
     await waitFor(() => expect(button).toHaveFocus())

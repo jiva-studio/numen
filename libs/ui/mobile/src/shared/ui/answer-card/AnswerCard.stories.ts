@@ -56,7 +56,6 @@ export const FarTooLong: Story = { args: { text: `${LONG} ${LONG}` } }
 /** Cyrillic. */
 export const OtherScripts: Story = { args: { text: RUSSIAN } }
 
-/** The card in the dark. */
 export const Dark: Story = {
   globals: DARK,
   play: async ({ canvasElement }) => {

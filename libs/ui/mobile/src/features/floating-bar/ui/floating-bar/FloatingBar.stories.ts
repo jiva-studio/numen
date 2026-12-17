@@ -93,7 +93,6 @@ export const UnderAChat: Story = {
   },
 }
 
-/** The bar in the dark. */
 export const Dark: Story = {
   globals: DARK,
   play: async ({ canvasElement }) => {

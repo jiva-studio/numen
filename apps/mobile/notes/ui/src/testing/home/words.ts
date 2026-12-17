@@ -32,7 +32,7 @@ export const WORDS = {
   switchVault: 'switch vault',
 } as const
 
-/** The words of the floating bar, for the vault named `vault`. */
+/** The search and its placeholder name the vault. */
 export function getBarWords(vault: string): FloatingBarWords {
   return {
     views: WORDS.views,

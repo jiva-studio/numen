@@ -17,8 +17,30 @@ import {
 const layerOrder = ['shared', 'entities', 'features', 'pages', 'app']
 const sliceLayers = ['entities', 'features', 'pages']
 
-const layerElements = createLayerElements({ order: layerOrder, sliceLayers })
-const layerPolicies = createLayerPolicies({ order: layerOrder, sliceLayers, indexOnly: true })
+const layerElements = createLayerElements({
+  order: layerOrder,
+  sliceLayers,
+  extra: [{ type: 'testing', pattern: 'src/testing' }],
+})
+
+const layerPolicies = createLayerPolicies({
+  order: layerOrder,
+  sliceLayers,
+  indexOnly: true,
+  extra: [
+    { allow: { to: { element: { type: 'testing' } } } },
+    // Test support reaches a slice through its index, as the code it supports does.
+    ...layerOrder.map((type) => ({
+      from: { element: { type: 'testing' } },
+      allow: {
+        to: {
+          element: { type },
+          ...(sliceLayers.includes(type) ? { file: { categories: 'public' } } : {}),
+        },
+      },
+    })),
+  ],
+})
 
 export default tseslint.config(
   ...createBaseConfig(import.meta.dirname, {
@@ -57,7 +79,10 @@ export default tseslint.config(
   },
 
   // Anything with a lifetime a test must hold still is a port.
-  ...createPortConfig({ files: ['src/**/*.ts'], ignores: ['src/**/*.test.ts'] }),
+  ...createPortConfig({
+    files: ['src/**/*.ts'],
+    ignores: ['src/**/*.test.ts', 'src/**/*.stories.ts', 'src/testing/**'],
+  }),
 
   // The device check drives the page from node; scripts/tsconfig.json type-checks it.
   {

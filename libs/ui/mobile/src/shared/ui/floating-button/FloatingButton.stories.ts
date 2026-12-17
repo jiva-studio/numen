@@ -61,7 +61,6 @@ export const Dark: Story = {
   },
 }
 
-/** A tap is passed on. */
 export const PassesATapOn: Story = {
   args: { onClick: fn() },
   play: async ({ canvasElement, args }) => {

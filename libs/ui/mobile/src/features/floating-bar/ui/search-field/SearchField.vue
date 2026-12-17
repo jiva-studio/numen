@@ -7,7 +7,7 @@
  * Escape closes it, empties it and gives focus to the button.
  */
 import { ChevronLeft, Search } from '@lucide/vue'
-import { nextTick, useTemplateRef } from 'vue'
+import { useTemplateRef, watch } from 'vue'
 
 withDefaults(
   defineProps<{
@@ -26,14 +26,17 @@ const isOpen = defineModel<boolean>('open', { default: false })
 const field = useTemplateRef<HTMLInputElement>('field')
 const button = useTemplateRef<HTMLButtonElement>('button')
 
-async function onToggle(): Promise<void> {
-  if (isOpen.value) {
-    close()
-    return
-  }
-  isOpen.value = true
-  await nextTick()
-  field.value?.focus()
+watch(
+  isOpen,
+  (open) => {
+    if (open) field.value?.focus()
+  },
+  { flush: 'post' },
+)
+
+function onToggle(): void {
+  if (isOpen.value) close()
+  else isOpen.value = true
 }
 
 function onKeyDown(event: KeyboardEvent): void {

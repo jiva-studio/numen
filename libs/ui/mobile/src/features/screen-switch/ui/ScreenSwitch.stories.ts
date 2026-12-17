@@ -56,7 +56,6 @@ export const AScreenSwitch: Story = {}
 /** The middle screen in force. */
 export const InTheMiddle: Story = { args: { current: 'list' } }
 
-/** The switch in the dark. */
 export const Dark: Story = {
   globals: DARK,
   play: async ({ canvasElement }) => {

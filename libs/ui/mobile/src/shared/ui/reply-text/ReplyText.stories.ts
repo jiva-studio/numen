@@ -62,7 +62,6 @@ export const Undone: Story = {
 /** An action and a text together. */
 export const ActionAndText: Story = { args: { action: 'Moved Compost to Beds' } }
 
-/** A text far too long. */
 export const FarTooLong: Story = { args: { text: `${LONG} ${LONG}` } }
 
 /** Cyrillic. */

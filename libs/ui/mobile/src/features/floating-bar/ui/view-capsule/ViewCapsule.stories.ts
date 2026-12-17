@@ -43,7 +43,6 @@ type Story = StoryObj<Knobs>
 /** Three views, the first in force. */
 export const AViewCapsule: Story = {}
 
-/** One view. */
 export const OneView: Story = { args: { views: VIEWS.slice(0, 1), current: 'map' } }
 
 /** A view in force that is none of these: no marker. */
@@ -55,7 +54,6 @@ export const AViewNotAmongThem: Story = {
   },
 }
 
-/** The capsule in the dark. */
 export const Dark: Story = {
   globals: DARK,
   play: async ({ canvasElement }) => {

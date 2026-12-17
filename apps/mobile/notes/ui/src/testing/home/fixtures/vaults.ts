@@ -3,7 +3,7 @@
  * child of, the children it has, and the notes it jumps to, which the plex draws.
  */
 import type { SheetSection } from '@numen/mobile-ui'
-import type { HomeItem, HomeVault } from '@/pages/home'
+import type { HomeItem, HomeVault } from '..'
 
 /** A file of a made-up vault and the notes it is joined to. */
 interface Entry extends HomeItem {

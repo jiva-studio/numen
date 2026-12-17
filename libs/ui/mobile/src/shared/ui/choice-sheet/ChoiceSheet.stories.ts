@@ -79,7 +79,6 @@ export const FarTooMany: Story = {
   },
 }
 
-/** The sheet in the dark. */
 export const Dark: Story = {
   globals: DARK,
   play: async ({ canvasElement }) => {
@@ -108,7 +107,6 @@ export const ChoosesAndCloses: Story = {
   },
 }
 
-/** Escape closes the sheet without a choice. */
 export const ClosesOnEscape: Story = {
   args: { onChoose: fn() },
   play: async ({ canvasElement, args }) => {

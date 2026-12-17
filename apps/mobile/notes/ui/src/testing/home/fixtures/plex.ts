@@ -9,17 +9,17 @@ import { createCoreTransport } from '@numen/core-client/testing'
 import { createRelations } from '@numen/plugin-host'
 import { createNoteApi, createPhoneVaultNotes } from '@/entities/note'
 import { createMobileClients } from '@/shared/api/clients'
-import { createPhonePluginHost } from '../../../plugins/createPhonePluginHost'
-import { createPhoneWorkspace } from '../../../plugins/createPhoneWorkspace'
-import { startPhonePlugins } from '../../../plugins/startPhonePlugins'
+import { createPhonePluginHost } from '@/app/plugins/createPhonePluginHost'
+import { createPhoneWorkspace } from '@/app/plugins/createPhoneWorkspace'
+import { startPhonePlugins } from '@/app/plugins/startPhonePlugins'
 import type { StoryVault } from './vaults'
 
 const MANIFESTS = import.meta.glob<{ readonly id: string }>(
-  '../../../../../../../../../plugins/views-plex-graph/manifest.json',
+  '../../../../../../../../plugins/views-plex-graph/manifest.json',
   { eager: true, import: 'default' },
 )
 const MODULES = import.meta.glob<object>(
-  '../../../../../../../../../plugins/views-plex-graph/frontend/index.ts',
+  '../../../../../../../../plugins/views-plex-graph/frontend/index.ts',
 )
 
 const [MANIFEST] = Object.values(MANIFESTS)
@@ -28,7 +28,6 @@ const [loadModule] = Object.values(MODULES)
 const getTitle = (vault: StoryVault, path: string): string =>
   vault.entries.find((entry) => entry.path === path)?.title ?? path
 
-/** The notes on each side of `focus`: the ones it names and the ones that name it. */
 function getSides(vault: StoryVault, focus: string) {
   const entry = vault.entries.find((one) => one.path === focus)
   const naming = (side: 'parents' | 'children' | 'jumps') =>
@@ -43,7 +42,6 @@ function getSides(vault: StoryVault, focus: string) {
   }
 }
 
-/** The graph the core answers for `focus`: its parents, children and jumps, and a line to each. */
 function getGraph(vault: StoryVault, focus: string) {
   const note = (path: string) => ({ path, title: getTitle(vault, path) })
   if (!vault.entries.some((entry) => entry.path === focus)) return {}

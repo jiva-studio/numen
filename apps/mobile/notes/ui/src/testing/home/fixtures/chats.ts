@@ -1,5 +1,5 @@
 /** Three chats with the agent about the garden, and an agent that answers from a few made-up rules. */
-import type { Ask, HomeChat, Reply, TurnGroup } from '@/pages/home'
+import type { Ask, HomeChat, Reply, TurnGroup } from '..'
 
 const TOPICS: readonly TurnGroup[] = [
   {

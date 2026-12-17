@@ -77,7 +77,6 @@ export const OtherScripts: Story = { args: { title: RUSSIAN } }
 /** Arabic, right to left. */
 export const RightToLeft: Story = { args: { title: ARABIC } }
 
-/** The row in the dark. */
 export const Dark: Story = {
   globals: DARK,
   play: async ({ canvasElement }) => {
@@ -86,7 +85,6 @@ export const Dark: Story = {
   },
 }
 
-/** A tap on the row opens it. */
 export const OpensOnATap: Story = {
   args: { onOpen: fn() },
   play: async ({ canvasElement, args }) => {

@@ -38,7 +38,6 @@ export const RightToLeft: Story = { args: { text: ARABIC } }
 /** A word with nowhere to break still stays inside the bubble. */
 export const Unbroken: Story = { args: { text: UNBREAKABLE } }
 
-/** The bubble in the dark. */
 export const Dark: Story = {
   globals: DARK,
   play: async ({ canvasElement }) => {

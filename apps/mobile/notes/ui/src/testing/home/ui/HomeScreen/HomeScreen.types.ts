@@ -7,7 +7,6 @@ export interface HomeScreenProps {
   readonly vaults: readonly SheetSection[]
   readonly chats: readonly HomeChat[]
   readonly ask: Ask
-  /** A note something else asked to open, such as a node of the plex. */
   readonly requested?: { readonly path: string } | null
   readonly timer?: Timer
   readonly keyboard?: Keyboard

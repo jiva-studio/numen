@@ -9,14 +9,13 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { computed, ref, shallowRef } from 'vue'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import type { VaultChangeEvent } from '@numen/plugin-host'
-import { HomeScreen } from '@/pages/home'
+import { HomeScreen } from '.'
 import { PlexTab } from '@/pages/plex'
 import { CHATS, ask } from './fixtures/chats'
 import { useListening } from './fixtures/listening'
 import { startPlex } from './fixtures/plex'
 import { GARDEN, VAULTS, getVaultSections } from './fixtures/vaults'
 
-/** A vault that never changes. */
 async function* watchNothing(signal: AbortSignal): AsyncIterable<VaultChangeEvent> {
   await new Promise((resolve) => signal.addEventListener('abort', resolve))
 }
@@ -174,7 +173,6 @@ export const TheVaults: Story = {
   },
 }
 
-/** The phone in the dark. */
 export const Dark: Story = {
   globals: { theme: 'dark' },
   play: async ({ canvasElement }) => {
