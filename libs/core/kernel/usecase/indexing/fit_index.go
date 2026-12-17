@@ -37,7 +37,7 @@ func (u FitIndex) Execute(ctx context.Context, source searchsourceport.Source) e
 	if err := u.index.FitVectors(ctx, described.Width, described.Recipe()); err != nil {
 		return err
 	}
-	if _, err := u.index.ApplyMinChunkLength(ctx, described.MinTextLength); err != nil {
+	if _, err := u.index.ApplyMinChunkLength(ctx, described.MinTextLength, described.Recipe()); err != nil {
 		return err
 	}
 	if !u.shouldRebuildIndex {
