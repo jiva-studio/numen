@@ -55,9 +55,6 @@ func (p *provider) GetProfile(_ context.Context, call connection.Call) (*llm.Pro
 	}, nil
 }
 
-// getFailure maps an error of the embedding to the failure the core reads. A reached limit sets the connection
-// aside until reset_at of the server; a refused session, a device without an identity and a server that does
-// not answer set it aside for a while; settings or a version of Numen the server cannot serve stop the call.
 func (p *provider) getFailure(ctx context.Context, err error) error {
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return ctxErr
