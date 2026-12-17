@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -62,7 +62,7 @@ func serveInVaultsFolder(w http.ResponseWriter, r *http.Request, vaultsDir strin
 	}
 	asked := filepath.Clean(request.GetPath())
 	name := filepath.Base(asked)
-	if !filepath.IsAbs(asked) || filepath.Dir(asked) != vaultsDir || strings.Contains(name, "..") {
+	if !filepath.IsAbs(asked) || filepath.Dir(asked) != vaultsDir || !pathscope.IsBaseName(name) {
 		http.Error(w, "a vault of the phone is a folder in "+vaultsDir, http.StatusForbidden)
 		return
 	}
