@@ -20,9 +20,6 @@ func getStartingFolder(startingAt string) string {
 }
 
 func isFolder(path string) bool {
-	if path == "" {
-		return false
-	}
 	info, err := os.Stat(path)
 	return err == nil && info.IsDir()
 }
