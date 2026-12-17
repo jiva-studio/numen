@@ -1,4 +1,4 @@
-import { STUDIO } from './site'
+import { STUDIO, STUDIO_PROFILES } from './site'
 
 /** A schema.org node, written into a page as JSON-LD. */
 export type StructuredData = Readonly<Record<string, unknown>>
@@ -14,6 +14,7 @@ export function buildOrganization(logoUrl: string): StructuredData {
     name: 'Jiva Studio',
     url: STUDIO,
     logo: logoUrl,
+    sameAs: STUDIO_PROFILES,
   }
 }
 
@@ -23,6 +24,7 @@ export function buildSoftwareApplication(app: {
   description: string
   url: string
   applicationCategory: string
+  sameAs?: readonly string[]
 }): StructuredData {
   return {
     '@context': 'https://schema.org',
@@ -34,6 +36,7 @@ export function buildSoftwareApplication(app: {
     operatingSystem: 'macOS, Windows, Linux',
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     publisher: { '@id': ORGANIZATION_ID },
+    ...(app.sameAs ? { sameAs: app.sameAs } : {}),
   }
 }
 
