@@ -5,7 +5,7 @@
  * the row makes the note a child of it and three buttons make it its parent, its child or a jump.
  */
 import { computed } from 'vue'
-import { ArrowDown, ArrowLeft, ArrowUp, FilePlus } from '@lucide/vue'
+import { ArrowDown, ArrowLeft, ArrowUp } from '@lucide/vue'
 import { ListRow } from '@numen/mobile-ui'
 import type { VaultFile } from '@/entities/file'
 import type { NoteRole } from '@/entities/note'
@@ -46,103 +46,83 @@ function onCreate(role: NoteRole = 'child'): void {
 </script>
 
 <template>
-  <section class="search-results card-numen" :aria-label="WORDS.results">
-    <ListRow
-      v-for="item in found"
-      :key="item.path"
-      :title="item.title"
-      :meta="getItemMeta(item, MARKS, item.path === downloading)"
-      :kind="item.kind"
-      :is-absent="item.isAbsent"
-      :absent-label="WORDS.absent"
-      @open="onOpen(item.path)"
-    />
-    <div v-if="newTitle && from" class="search-results__create" data-testid="create-note">
-      <span class="search-results__lead"><FilePlus :size="18" aria-hidden="true" /></span>
-      <span class="search-results__title">“{{ newTitle }}”</span>
+  <div class="search-results">
+    <section
+      v-if="found.length > 0 || !newTitle || !from"
+      class="search-results__card card-numen"
+      :aria-label="WORDS.results"
+    >
+      <ListRow
+        v-for="item in found"
+        :key="item.path"
+        :title="item.title"
+        :meta="getItemMeta(item, MARKS, item.path === downloading)"
+        :kind="item.kind"
+        :is-absent="item.isAbsent"
+        :absent-label="WORDS.absent"
+        @open="onOpen(item.path)"
+      />
+      <ListRow
+        v-if="newTitle && !from"
+        :title="`${WORDS.createNote} “${newTitle}”`"
+        kind="create"
+        :absent-label="WORDS.absent"
+        data-testid="create-note"
+        @open="onCreate()"
+      />
+      <p v-if="found.length === 0 && !newTitle" class="search-results__none">{{ WORDS.noMatch }}</p>
+    </section>
+    <section
+      v-if="newTitle && from"
+      class="search-results__card search-results__create card-numen"
+      :aria-label="WORDS.newNote"
+      data-testid="create-note"
+    >
+      <p class="search-results__caption">{{ WORDS.newNote }} “{{ newTitle }}”</p>
       <button
         v-for="one in ROLES"
         :key="one.role"
         type="button"
-        class="search-results__role"
-        :aria-label="`${WORDS.newNote} “${newTitle}”: ${one.label}`"
+        class="sheet-button-numen"
         :data-testid="`create-${one.role}`"
         @click="onCreate(one.role)"
       >
-        <component :is="one.icon" :size="14" aria-hidden="true" />
+        <component :is="one.icon" :size="18" aria-hidden="true" />
         {{ one.label }}
       </button>
-    </div>
-    <ListRow
-      v-else-if="newTitle"
-      :title="`${WORDS.createNote} “${newTitle}”`"
-      kind="create"
-      :absent-label="WORDS.absent"
-      data-testid="create-note"
-      @open="onCreate()"
-    />
-    <p v-if="found.length === 0 && !newTitle" class="search-results__none">{{ WORDS.noMatch }}</p>
-  </section>
+    </section>
+  </div>
 </template>
 
 <style scoped>
-.search-results__create {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  box-sizing: border-box;
-  min-block-size: var(--numen-sheet-row);
-  padding: 0.5rem 0.5rem 0.5rem 0.75rem;
-}
-
-.search-results__lead {
-  display: grid;
-  flex: none;
-  place-items: center;
-  inline-size: var(--numen-sheet-lead);
-  margin-inline-end: 0.25rem;
-  color: var(--numen-hushed);
-}
-
-.search-results__title {
-  flex: 1;
-  min-inline-size: 0;
-  overflow: hidden;
-  font-size: var(--numen-phone-text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.search-results__role {
-  display: flex;
-  flex: none;
-  gap: 0.25rem;
-  align-items: center;
-  block-size: 2rem;
-  padding-inline: 0.625rem;
-  border: 0;
-  border-radius: 999px;
-  background: var(--numen-bubble-bg);
-  color: var(--numen-ink);
-  font: inherit;
-  font-size: var(--numen-text-2);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.search-results__role:active {
-  background: var(--numen-selection-match);
-}
-
-.search-results__role:focus-visible {
-  outline: var(--numen-ring-width) solid var(--numen-ring);
-}
-
 .search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.search-results__card {
   box-sizing: border-box;
   max-block-size: 24rem;
   overflow-y: auto;
   padding: var(--numen-sheet-inset);
+}
+
+.search-results__caption {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  overflow: hidden;
+  color: var(--numen-hushed);
+  font-size: var(--numen-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-results__create {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numen-sheet-inset);
 }
 
 .search-results__none {
