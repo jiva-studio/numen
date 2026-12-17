@@ -17,8 +17,9 @@ interface KeptWords {
   readonly isSaved: boolean
 }
 
-const createNotRunningError = (cause?: unknown): Error =>
-  new Error('the dev core is not running: start the page with npm run dev', { cause })
+function createNotRunningError(cause?: unknown): Error {
+  return new Error('the dev core is not running: start the page with npm run dev', { cause })
+}
 
 const answer = <T>(read: () => T): Promise<T> => Promise.resolve().then(read)
 
