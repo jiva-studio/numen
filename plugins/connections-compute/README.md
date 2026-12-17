@@ -16,7 +16,7 @@ The plugin signs in to the sign-in server with the identity of this device, as N
 
 The plugin calls the OpenAI-compatible embeddings endpoint of the server, `/v1/embeddings`, with the session as the bearer; the server passes the request to the embedding provider as it is and counts its tokens. The profile of the connection is the model of the server, `intfloat/multilingual-e5-large` (1024 values, 512 tokens), with the prefixes `query: ` and `passage: ` the e5 models expect; Vector Embeddings adds them to the texts. Vectors of another model are refused: the plugin needs an update when the server changes its model.
 
-A call over a limit of the account is answered 429 with `reset_at` in the body; the plugin asks the core to set the connection aside as rate limited until then, and the core tries it again after at most ten minutes. A server that does not answer, or refuses the session after a new sign-in, sets the connection aside for a while.
+A call over a limit of the account is answered 429 with `reset_at` in the body; the connection fails as rate limited with the wait until then, and Vector Embeddings pauses the indexing until it ends. A server that does not answer, or refuses the session after a new sign-in, sets the connection aside for a while.
 
 ## Settings
 
