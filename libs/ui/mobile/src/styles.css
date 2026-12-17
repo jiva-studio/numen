@@ -1,9 +1,11 @@
 /*
- * The utilities the templates of the phone components use, built with the
- * theme of `@numen/ui`. An application loads the stylesheet of `@numen/ui`
- * before this one, which carries the tokens and the base styles.
+ * The tokens of the phone, and the utilities the templates of the phone
+ * components use, built with the theme of `@numen/ui`. An application loads
+ * the stylesheet of `@numen/ui` before this one, which carries the tokens of
+ * every window and the base styles.
  */
 @import 'tailwindcss/utilities.css' layer(utilities);
+@import './shared/tokens/tokens.css';
 @reference '@numen/ui/theme.css';
 
 /* What floats over a phone screen: a tinted, blurred surface lifted off it. */
