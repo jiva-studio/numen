@@ -23,7 +23,7 @@ const (
 	Dimensions = 8
 	// LimitEnd is when a reached limit allows calls again, in unix seconds: 2027-01-01 UTC.
 	LimitEnd int64 = 1_798_761_600
-	// EmbeddingsPath is the path of the embeddings endpoint.
+	// EmbeddingsPath is the OpenAI-compatible endpoint the fake answers, relative to URL.
 	EmbeddingsPath = "/v1/embeddings"
 )
 

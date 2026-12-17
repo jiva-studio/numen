@@ -16,7 +16,6 @@ import (
 
 const token = "session-1"
 
-// getNow returns the time of this machine in the tests, before the end of the limit of the fake.
 func getNow() time.Time { return time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC) }
 
 func newServer(t *testing.T) (*compute.Server, *fakecompute.Server) {
@@ -42,7 +41,7 @@ func TestEmbedTextsSendsTheModelAndTheTextsAndReturnsTheVectorsInOrder(t *testin
 	}
 }
 
-func TestTheRefusalsOfTheServerAreTheErrorsOfTheSession(t *testing.T) {
+func TestEmbedTextsReturnsSessionErrorsForRefusals(t *testing.T) {
 	server, fake := newServer(t)
 	fake.SetTokenLimit(0)
 	batch := embedding.Batch{Model: fakecompute.Model, Texts: []string{"passage: tide"}}
