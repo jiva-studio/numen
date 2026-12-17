@@ -77,7 +77,7 @@ describe('a bar under a page', () => {
     expect(isReachable(bar, '.message-field__agent')).toBe(true)
   })
 
-  it('shows a pinned message field beside the page buttons', () => {
+  it('shows a pinned message field next to the page buttons', () => {
     const bar = mountBar({ hasPage: true, isPinned: true })
     expect(bar.get('.message-field__box').attributes('inert')).toBeUndefined()
     expect(bar.find('.message-field__close').exists()).toBe(false)

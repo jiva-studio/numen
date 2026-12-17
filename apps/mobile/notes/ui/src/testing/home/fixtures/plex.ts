@@ -30,15 +30,15 @@ const getTitle = (vault: StoryVault, path: string): string =>
 
 function getSides(vault: StoryVault, focus: string) {
   const entry = vault.entries.find((one) => one.path === focus)
-  const findNaming = (side: 'parents' | 'children' | 'jumps') =>
+  const findReferrers = (side: 'parents' | 'children' | 'jumps') =>
     vault.entries.filter((one) => one[side]?.includes(focus)).map((one) => one.path)
   const join = (own: readonly string[] | undefined, other: readonly string[]) => [
     ...new Set([...(own ?? []), ...other]),
   ]
   return {
-    parents: join(entry?.parents, findNaming('children')),
-    children: join(entry?.children, findNaming('parents')),
-    jumps: join(entry?.jumps, findNaming('jumps')),
+    parents: join(entry?.parents, findReferrers('children')),
+    children: join(entry?.children, findReferrers('parents')),
+    jumps: join(entry?.jumps, findReferrers('jumps')),
   }
 }
 
