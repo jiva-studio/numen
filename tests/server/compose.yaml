@@ -1,5 +1,5 @@
-# The real sync server and what it needs, for the tests of Numen Sync. The two images are private packages, tagged main; NUMEN_SYNC_IMAGE and NUMEN_SYNC_DEVTOOLS_IMAGE name others,
-# such as a local build or the pair of digests `eval "$(tests/server/stack.sh resolve)"` pins for a whole run.
+# The real sync server and what it needs, for the tests of Numen Sync. The three images are private packages, tagged main; NUMEN_SYNC_IMAGE, NUMEN_SYNC_DEVTOOLS_IMAGE and
+# NUMEN_MIGRATE_IMAGE name others, such as a local build or the digests `eval "$(tests/server/stack.sh resolve)"` pins for a whole run.
 # Bring it up with `make sync_stack_up`; `make sync_stack_env` prints the settings the tests read.
 # The ports are on 127.0.0.1 only. A second stack beside this one takes other ports: stack.sh derives the five from NUMEN_SYNC_PORT_BASE (default 8787). Development keys and passwords: this stack holds no real data.
 # The real server cannot delete uploaded files: a full test run leaves about 1.8 GB in the bucket, and the Docker disk fills. After a full run recreate the stand
@@ -88,6 +88,16 @@ services:
       interval: 3s
       retries: 20
 
+  # Brings the database to the schema of the server and ends; the server refuses to start on a database that lacks a migration.
+  migrate:
+    image: ${NUMEN_MIGRATE_IMAGE:-ghcr.io/jiva-studio/numen-migrate:main}
+    environment:
+      NUMEN_MIGRATE_DB_URL: postgres://numen_sync_owner:numen_sync_owner@postgres:5432/numen_sync?sslmode=disable
+      NUMEN_MIGRATE_SYNC_ROLE: numen_sync
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: "no"
+
   sync:
     image: ${NUMEN_SYNC_IMAGE:-ghcr.io/jiva-studio/numen-sync:main}
     environment: &sync-environment
@@ -95,7 +105,6 @@ services:
       NUMEN_SYNC_LISTEN_ADDR: 0.0.0.0:8787
       NUMEN_SYNC_PUBLIC_URL: http://127.0.0.1:${NUMEN_SYNC_PORT_SERVER:-8787}
       NUMEN_SYNC_DB_URL: postgres://numen_sync:numen_sync@postgres:5432/numen_sync?sslmode=disable
-      NUMEN_SYNC_DB_MIGRATE_URL: postgres://numen_sync_owner:numen_sync_owner@postgres:5432/numen_sync?sslmode=disable
       NUMEN_SYNC_BUCKET_ENDPOINT: http://bucket:8790
       NUMEN_SYNC_BUCKET_PUBLIC_ENDPOINT: http://127.0.0.1:${NUMEN_SYNC_PORT_BUCKET:-8790}
       NUMEN_SYNC_BUCKET_REGION: us-east-1
@@ -124,6 +133,7 @@ services:
     restart: unless-stopped
     depends_on:
       postgres: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
       stand: {condition: service_started}
       bucket-init: {condition: service_completed_successfully}
       keys: {condition: service_completed_successfully}
@@ -143,6 +153,7 @@ services:
     network_mode: "service:payment"
     depends_on:
       postgres: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
       keys: {condition: service_completed_successfully}
       payment: {condition: service_healthy}
     healthcheck:

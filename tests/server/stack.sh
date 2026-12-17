@@ -4,9 +4,9 @@
 # The five published ports are NUMEN_SYNC_PORT_BASE (default 8787) and the next four: the server, the payment page, the payment control, the bucket, the stand control. A stack beside another takes a different project name and base.
 # fresh drops the containers and volumes of the named project, then brings it up again from COMPOSE_FILE (default: compose.yaml here) and prints its settings.
 # The real server cannot delete uploaded files, so a stack that ran a full test run holds gigabytes in its bucket; fresh empties it.
-# resolve prints export lines that pin both images to digests of one numen-cloud commit: numen-sync:main, and numen-sync-devtools tagged
+# resolve prints export lines that pin the three images to digests of one numen-cloud commit: numen-sync:main, and numen-sync-devtools and numen-migrate tagged
 # sha-<the commit in the label org.opencontainers.image.revision of that numen-sync>. After `eval "$(stack.sh resolve)"` every up and fresh uses
-# that pair; without it the images are the newest main. resolve waits for the devtools tag NUMEN_SYNC_RESOLVE_TRIES times (default 40),
+# those; without it the images are the newest main. resolve waits for each tag NUMEN_SYNC_RESOLVE_TRIES times (default 40),
 # NUMEN_SYNC_RESOLVE_INTERVAL seconds apart (default 30), then fails naming the commit. It needs docker buildx, jq and read access to ghcr.io.
 set -euo pipefail
 
@@ -14,15 +14,15 @@ here=$(cd "$(dirname "$0")" && pwd)
 project=${2:-numen-sync-test}
 file=$here/compose.yaml
 registry=ghcr.io/jiva-studio
-access_error="::error title=No access to the server images::The images cannot be read. Add the repository jiva-studio/numen with Read in the package settings of both numen-sync and numen-sync-devtools (Packages, package settings, Manage Actions access), or log in to ghcr.io with a token that can read them."
+access_error="::error title=No access to the server images::The images cannot be read. Add the repository jiva-studio/numen with Read in the package settings of numen-sync, numen-sync-devtools and numen-migrate (Packages, package settings, Manage Actions access), or log in to ghcr.io with a token that can read them."
 
 # Whether an image reference names a digest; any other image named in the environment is a local build.
 is_pinned() { [[ $1 == *@sha256:* ]]; }
 
-# Pulls the newest main of both private packages, or the digests the environment pins. An image named by a tag in the environment is not pulled.
+# Pulls the newest main of the private packages, or the digests the environment pins. An image named by a tag in the environment is not pulled.
 pull_images() {
   local services=()
-  if [ -z "${NUMEN_SYNC_IMAGE:-}" ] && [ -z "${NUMEN_SYNC_DEVTOOLS_IMAGE:-}" ]; then
+  if [ -z "${NUMEN_SYNC_IMAGE:-}" ] && [ -z "${NUMEN_SYNC_DEVTOOLS_IMAGE:-}" ] && [ -z "${NUMEN_MIGRATE_IMAGE:-}" ]; then
     compose pull --quiet || { echo "$access_error" >&2; exit 1; }
     return
   fi
@@ -31,6 +31,9 @@ pull_images() {
   fi
   if [ -z "${NUMEN_SYNC_DEVTOOLS_IMAGE:-}" ] || is_pinned "$NUMEN_SYNC_DEVTOOLS_IMAGE"; then
     services+=(keys payment stand)
+  fi
+  if [ -z "${NUMEN_MIGRATE_IMAGE:-}" ] || is_pinned "$NUMEN_MIGRATE_IMAGE"; then
+    services+=(migrate)
   fi
   if [ ${#services[@]} -eq 0 ]; then
     echo "using the images named in the environment; nothing is pulled" >&2
@@ -78,30 +81,38 @@ get_revision() {
   printf '%s\n' "$revision"
 }
 
-resolve_images() {
-  local server revision tag devtools
-  local tries=${NUMEN_SYNC_RESOLVE_TRIES:-40} interval=${NUMEN_SYNC_RESOLVE_INTERVAL:-30} try=1
-  server=$(get_digest "$registry/numen-sync:main") || { echo "$access_error" >&2; exit 1; }
-  revision=$(get_revision "$registry/numen-sync@$server")
-  tag=$registry/numen-sync-devtools:sha-$revision
-  errors=$(mktemp)
-  trap 'rm -f "$errors"' EXIT
-  until devtools=$(get_digest "$tag" 2> "$errors"); do
+# Prints the digest of the image tag of the server commit, waiting while the tag is missing.
+wait_for_digest() {
+  local tag=$1 revision=$2 digest try=1
+  local tries=${NUMEN_SYNC_RESOLVE_TRIES:-40} interval=${NUMEN_SYNC_RESOLVE_INTERVAL:-30}
+  until digest=$(get_digest "$tag" 2> "$errors"); do
     if ! grep -q 'not found' "$errors"; then
       cat "$errors" >&2
       echo "$access_error" >&2
       exit 1
     fi
     if [ "$try" -ge "$tries" ]; then
-      echo "::error title=No devtools image of the server commit::numen-sync:main is the numen-cloud commit $revision, and $tag is still missing after $tries tries." >&2
+      echo "::error title=No image of the server commit::numen-sync:main is the numen-cloud commit $revision, and $tag is still missing after $tries tries." >&2
       exit 1
     fi
     echo "waiting for $tag ($try of $tries)" >&2
     try=$((try + 1))
     sleep "$interval"
   done
+  printf '%s\n' "$digest"
+}
+
+resolve_images() {
+  local server revision devtools migrate
+  server=$(get_digest "$registry/numen-sync:main") || { echo "$access_error" >&2; exit 1; }
+  revision=$(get_revision "$registry/numen-sync@$server")
+  errors=$(mktemp)
+  trap 'rm -f "$errors"' EXIT
+  devtools=$(wait_for_digest "$registry/numen-sync-devtools:sha-$revision" "$revision")
+  migrate=$(wait_for_digest "$registry/numen-migrate:sha-$revision" "$revision")
   echo "export NUMEN_SYNC_IMAGE=$registry/numen-sync@$server"
   echo "export NUMEN_SYNC_DEVTOOLS_IMAGE=$registry/numen-sync-devtools@$devtools"
+  echo "export NUMEN_MIGRATE_IMAGE=$registry/numen-migrate@$migrate"
   echo "export NUMEN_SYNC_SOURCE_SHA=$revision"
 }
 
