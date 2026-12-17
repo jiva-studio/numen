@@ -32,7 +32,6 @@ const MANIFEST = {
   frontend: {},
 }
 
-/** The methods of the core the page called, in order. */
 function answerCore(): string[] {
   const called: string[] = []
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
