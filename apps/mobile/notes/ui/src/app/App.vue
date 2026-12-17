@@ -3,10 +3,11 @@
  * The application: starts the core once and hands its clients to the vault page and its Notes, Plex and Files tabs.
  * Numen Sync opens over the vault in a modal at the root, and its screen is dropped, with any recovery words on it,
  * when the modal closes. The vaults of the phone open in another modal; once the core opened another vault the
- * vault page is drawn again for it, so every tab asks for the new vault.
+ * vault page is drawn again for it, so every tab asks for the new vault. While a vault opens the modal stays open.
  */
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { IonApp, IonModal } from '@ionic/vue'
+import { reportFailure, runInBackground } from '@numen/ui'
 import type { Vault } from '@/entities/vault'
 import { useAppStart } from '@/features/app-start'
 import { FileTreePage } from '@/pages/file-tree'
@@ -27,13 +28,21 @@ const {
 } = useAppStart(startMobileApp)
 const isSyncOpen = ref(false)
 const isVaultsOpen = ref(false)
+const isVaultSwitching = ref(false)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onVaultOpened(vault: Vault): void {
   if (!services.value) return
   services.value.focus.clear()
   services.value.openVault.value = vault
-  isVaultsOpen.value = false
+  isVaultSwitching.value = false
+  // The modal takes the dismissal only once it may be dismissed again.
+  runInBackground(
+    nextTick(() => {
+      isVaultsOpen.value = false
+    }),
+    reportFailure,
+  )
 }
 </script>
 
@@ -93,12 +102,13 @@ function onVaultOpened(vault: Vault): void {
         @close="isSyncOpen = false"
       />
     </IonModal>
-    <IonModal :is-open="isVaultsOpen" @did-dismiss="isVaultsOpen = false">
+    <IonModal :is-open="isVaultsOpen" :can-dismiss="!isVaultSwitching" @did-dismiss="isVaultsOpen = false">
       <VaultsPage
         v-if="services && isVaultsOpen"
         :vaults="services.vaults"
         :open-id="services.openVault.value.id"
         @opened="onVaultOpened"
+        @busy="isVaultSwitching = $event"
         @close="isVaultsOpen = false"
       />
     </IonModal>

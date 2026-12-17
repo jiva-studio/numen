@@ -2,12 +2,14 @@ package core
 
 import (
 	"bytes"
+	"crypto/subtle"
 	"errors"
 	"io"
 	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/jiva-studio/numen/libs/shared/pathscope"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
@@ -23,8 +25,13 @@ const vaultsFolder = "vaults"
 // maxVaultRequestBytes is the largest request to add or open a vault that the phone reads: a path and a name.
 const maxVaultRequestBytes = 64 << 10
 
-func limitVaultCalls(vaultsDir string, next http.Handler) http.Handler {
+func limitVaultCalls(vaultsDir, token string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// A request without the token touches no folder; the handler behind refuses it.
+		if !hasBearerToken(r, token) {
+			next.ServeHTTP(w, r)
+			return
+		}
 		switch r.URL.Path {
 		case numenv1connect.VaultsServiceRenameVaultProcedure, numenv1connect.VaultsServiceRemoveVaultProcedure:
 			http.NotFound(w, r)
@@ -98,4 +105,9 @@ func makeVaultFolder(vaultsDir, name string) error {
 		err = nil
 	}
 	return errors.Join(err, root.Close())
+}
+
+func hasBearerToken(r *http.Request, token string) bool {
+	given, found := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	return found && token != "" && subtle.ConstantTimeCompare([]byte(given), []byte(token)) == 1
 }

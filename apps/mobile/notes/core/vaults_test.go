@@ -160,3 +160,34 @@ func TestTheVaultsOfThePhoneStayInItsFolder(t *testing.T) {
 		t.Fatalf("the first vault is gone: %v", err)
 	}
 }
+
+func TestAVaultCallWithoutTheTokenMakesNoFolder(t *testing.T) {
+	dir := t.TempDir()
+	running := startVaultsCore(t, dir)
+	t.Cleanup(func() { stopVaultsCore(t, running) })
+	folder := filepath.Join(dir, "vaults", "Garden")
+	text, err := json.Marshal(map[string]any{"path": folder, "name": "Garden"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	url := fmt.Sprintf("http://127.0.0.1:%d/numen.v1.VaultsService/AddVault", running.Port())
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, bytes.NewReader(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Connect-Protocol-Version", "1")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := res.Body.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Errorf("AddVault without the token answered %d", res.StatusCode)
+	}
+	if _, err := os.Stat(folder); !os.IsNotExist(err) {
+		t.Errorf("AddVault without the token made the folder: %v", err)
+	}
+}

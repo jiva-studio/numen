@@ -2,8 +2,10 @@
 /**
  * The vaults of the phone. Tapping one opens it, "New vault" makes an empty one and opens it, and a synced vault that
  * is not on the phone yet is made on the phone, connected and opened. The vault the core opened is emitted as
- * `opened`; "Back" emits `close`.
+ * `opened`; "Back" emits `close`. While a vault opens, "Back" is off and `busy` is emitted true, so the screen is not
+ * closed before the core answers.
  */
+import { watch } from 'vue'
 import { IonButton, IonContent, IonHeader, IonProgressBar, IonTitle, IonToolbar } from '@ionic/vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { Vault, VaultApi } from '@/entities/vault'
@@ -14,20 +16,21 @@ import { WORDS } from '../words'
 const props = defineProps<{ vaults: VaultApi; openId: string }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ close: []; opened: [vault: Vault] }>()
+const emit = defineEmits<{ close: []; opened: [vault: Vault]; busy: [isBusy: boolean] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const { vaults, synced, problem, isBusy, load, open, create, openSynced } = useVaultSwitch(props.vaults, (vault) =>
   emit('opened', vault),
 )
 runInBackground(load(), reportFailure)
+watch(isBusy, (busy) => emit('busy', busy))
 </script>
 
 <template>
   <div class="ion-page" data-testid="vaults-screen">
     <IonHeader>
       <IonToolbar>
-        <IonButton slot="start" fill="clear" data-testid="close-vaults" @click="emit('close')">
+        <IonButton slot="start" fill="clear" :disabled="isBusy" data-testid="close-vaults" @click="emit('close')">
           {{ WORDS.back }}
         </IonButton>
         <IonTitle>{{ WORDS.title }}</IonTitle>

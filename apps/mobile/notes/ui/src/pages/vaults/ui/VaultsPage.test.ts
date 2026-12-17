@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { IonButton } from '@ionic/vue'
 import { createBearerTransport } from '@numen/core-client'
 import { createVaultApi } from '@/entities/vault'
 import { VaultList } from '@/features/vault-switch'
@@ -23,6 +24,9 @@ async function openVaults(core: VaultsCore) {
   await flushPromises()
   return page
 }
+
+const isBackOff = (page: Awaited<ReturnType<typeof openVaults>>) =>
+  page.findAllComponents(IonButton).find((button) => button.attributes('data-testid') === 'close-vaults')?.props('disabled')
 
 const getNames = (page: Awaited<ReturnType<typeof openVaults>>, testId: string) =>
   page.findAll(`[data-testid="${testId}"]`).map((row) => row.attributes('data-vault-name'))
@@ -103,6 +107,20 @@ describe('VaultsPage', () => {
     expect(core.getOpenId()).toBe(FIRST.id)
     expect(page.get('[role="alert"]').text()).not.toBe('')
     expect(page.emitted('opened')).toBeUndefined()
+    page.unmount()
+  })
+
+  it('cannot be closed while a vault opens', async () => {
+    const page = await openVaults(createVaultsCore([FIRST, GARDEN]))
+
+    page.findComponent(VaultList).vm.$emit('open', 'vault-gone')
+    await page.vm.$nextTick()
+    expect(isBackOff(page)).toBe(true)
+    expect(page.emitted('busy')).toStrictEqual([[true]])
+
+    await flushPromises()
+    expect(isBackOff(page)).toBe(false)
+    expect(page.emitted('busy')).toStrictEqual([[true], [false]])
     page.unmount()
   })
 })
