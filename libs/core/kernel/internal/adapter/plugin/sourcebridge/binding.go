@@ -20,7 +20,8 @@ type PluginAccess struct {
 
 // Binding opens the source the setting search.source chooses and subscribes to description changes. ReadChoice
 // returns the id of the chosen plugin, and an empty id where the setting chooses none. Chunks holds the chunk size
-// of every source it opens.
+// of every source it opens. It opens no source, and asks no other plugin, where the setting chooses none or a plugin
+// that is not installed, is switched off or does not declare search.source: search is then full-text only.
 type Binding struct {
 	Activator    bridge.Activator
 	Plugins      PluginAccess
@@ -62,8 +63,6 @@ func (b Binding) OpenWatching(ctx context.Context) (*Source, func() error, error
 	return source, closeSource, nil
 }
 
-// open opens no source where the setting chooses none, or chooses a plugin that is not installed, is switched off
-// or does not declare search.source: search is then full-text only, and no other plugin is asked.
 func (b Binding) open(openSource func(string) (*Source, error)) (*Source, func() error, error) {
 	pluginID, err := b.ReadChoice()
 	if err != nil {

@@ -68,7 +68,7 @@ func startTwoSources(t *testing.T) twoSources {
 	return twoSources{roles: pluginhost.Join(host), servers: servers}
 }
 
-func (s twoSources) openChosen(t *testing.T, chosen string) *sourcebridge.Source {
+func (s twoSources) openSource(t *testing.T, chosen string) *sourcebridge.Source {
 	t.Helper()
 	binding := sourcebridge.Binding{
 		Activator:  s.roles,
@@ -91,7 +91,7 @@ func (s twoSources) openChosen(t *testing.T, chosen string) *sourcebridge.Source
 func TestOnlyTheSourceTheSettingChoosesIsAsked(t *testing.T) {
 	sources := startTwoSources(t)
 
-	source := sources.openChosen(t, onDeviceSourceID)
+	source := sources.openSource(t, onDeviceSourceID)
 
 	if source == nil {
 		t.Fatal("no source was opened for the chosen plugin")
@@ -110,7 +110,7 @@ func TestOnlyTheSourceTheSettingChoosesIsAsked(t *testing.T) {
 func TestTheChoiceOfNoSourceOpensNoneAndAsksNoPlugin(t *testing.T) {
 	sources := startTwoSources(t)
 
-	source := sources.openChosen(t, "")
+	source := sources.openSource(t, "")
 
 	if source != nil {
 		t.Fatal("a source was opened while the setting chooses none")
@@ -125,7 +125,7 @@ func TestTheChoiceOfNoSourceOpensNoneAndAsksNoPlugin(t *testing.T) {
 func TestAChosenPluginThatIsNotInstalledOpensNoSource(t *testing.T) {
 	sources := startTwoSources(t)
 
-	source := sources.openChosen(t, "md.numen.absent")
+	source := sources.openSource(t, "md.numen.absent")
 
 	if source != nil {
 		t.Fatal("a source was opened for a plugin that is not installed")

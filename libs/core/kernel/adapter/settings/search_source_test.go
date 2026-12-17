@@ -53,7 +53,7 @@ func TestTheChoiceOfNoSearchSourceNamesNoPlugin(t *testing.T) {
 	}
 }
 
-func TestASearchSourceThatIsNotInstalledLeavesTheDefault(t *testing.T) {
+func TestASearchSourceThatIsNotInstalledReadsAsTheDefault(t *testing.T) {
 	file := readSearchSource(t, `{"search": {"source": "md.numen.removed"}}`)
 
 	if got := file.Search.GetSourcePlugin(); got != onDeviceSource {
@@ -79,7 +79,7 @@ func TestTheSearchSourcesOfferNoneAndEveryInstalledSource(t *testing.T) {
 	}
 }
 
-func TestAChosenSearchSourceIsWrittenToTheFile(t *testing.T) {
+func TestTheChoiceOfNoSearchSourceIsReadBackFromTheFile(t *testing.T) {
 	path := write(t, `{}`)
 	store := settings.NewStore(settings.NewFiles(), func() (string, error) { return path, nil }, declaredSettings, installedSources.GetNames())
 

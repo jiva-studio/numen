@@ -383,6 +383,7 @@ const kindOfDeclared = (one) => {
 const meaningOfDeclared = (one) => {
   const parts = [(one.details ?? one.description ?? one.title).replace(/\.$/, '')]
   if (one.optionsFrom === 'themes') parts.push('The name of an installed theme')
+  else if (one.optionsFrom === 'searchSources') parts.push('`none` or the id of an installed plugin that declares `search.source`')
   else if (one.type === 'enum') {
     const values = one.options.map((option) => (typeof option === 'string' ? option : option.value))
     parts.push(`One of ${values.map((value) => `\`${value}\``).join(', ')}`)

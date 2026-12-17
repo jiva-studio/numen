@@ -61,6 +61,7 @@ Two things are not settings and are not in here: which files count as notes, and
 
 | | | |
 | --- | --- | --- |
+| `source` | text | the plugin that indexes the text of notes and answers search by meaning. Only this plugin receives the text. None means full-text search only. A change applies after a restart. `none` or the id of an installed plugin that declares `search.source`. |
 | `reranking` | text | services that order the results of a query with a rerank stage by relevance, tried in order until one answers. Until the list is changed, it holds the rerankers detected on this machine; an emptied list uses none. |
 | `rerankWindow` | a number | documents a rerank stage orders when the query names no window. From 1 to 500. |
 | `maxReranked` | a number | most passages one rerank stage sends to the reranking service. From 1 to 2000. |
