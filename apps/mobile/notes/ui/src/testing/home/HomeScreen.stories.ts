@@ -102,9 +102,8 @@ export const APhone: Story = {
 export const TheNotes: Story = {
   play: async ({ canvasElement }) => {
     await openView(canvasElement, 'Notes')
-    await expect(
-      within(canvasElement).getByRole('heading', { name: 'Garden', level: 1 }),
-    ).toBeVisible()
+    const list = await within(canvasElement).findByTestId('note-list')
+    await waitFor(() => expect(within(list).getByText('Tomatoes')).toBeVisible())
   },
 }
 

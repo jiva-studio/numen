@@ -1,7 +1,7 @@
 /** A card that rises above the floating bar and is swapped for another. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import RiseTransition from './RiseTransition.vue'
 
 const meta: Meta = {
@@ -29,6 +29,7 @@ export const ARiseTransition: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole('button', { name: 'Swap' }))
-    await expect(await canvas.findByText('Parent, Child or Jump')).toBeVisible()
+    const card = await canvas.findByText('Parent, Child or Jump')
+    await waitFor(() => expect(card).toBeVisible())
   },
 }
