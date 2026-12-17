@@ -23,7 +23,7 @@ interface VaultItemsDeps {
 
 /**
  * The files of the vault and the opening of one: the listing, the download of a file that is not on the phone, and
- * the note open on the page, and the removal of a download. The note the vault opens with becomes the focus once the
+ * the note open on the page, the removal of a download, and a new note, which opens in editing. The note the vault opens with becomes the focus once the
  * screen is drawn.
  */
 export function useVaultItems(deps: VaultItemsDeps) {
@@ -50,6 +50,17 @@ export function useVaultItems(deps: VaultItemsDeps) {
     }
   }
 
+  async function createNote(title: string): Promise<void> {
+    const made = await deps.notes.createNote(title)
+    if (!made.ok) {
+      deps.onError(made.error)
+      return
+    }
+    deps.onFocus(made.value)
+    note.open(made.value, true)
+    deps.pages.open({ kind: 'note', path: made.value })
+  }
+
   async function dropDownload(path: string): Promise<void> {
     if (await downloads.drop(path)) listing.setAbsent(path, true)
   }
@@ -63,5 +74,6 @@ export function useVaultItems(deps: VaultItemsDeps) {
     open: (path: string): void => runInBackground(openItem(path), reportFailure),
     focus: (path: string): void => runInBackground(openItem(path, true), reportFailure),
     drop: (path: string): void => runInBackground(dropDownload(path), reportFailure),
+    create: (title: string): void => runInBackground(createNote(title), reportFailure),
   }
 }

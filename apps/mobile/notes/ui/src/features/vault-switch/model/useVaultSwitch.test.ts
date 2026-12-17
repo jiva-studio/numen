@@ -25,7 +25,11 @@ async function loadVaults(core: VaultsCore) {
   vi.stubGlobal('fetch', stubVaultsFetch(core))
   const clients = createMobileClients(createBearerTransport('http://127.0.0.1:1', 't0ken'))
   const opened: Vault[] = []
-  const vaults = useVaultSwitch(createVaultApi(clients, '/data'), createIdentityApi(clients.identity), (vault) => opened.push(vault))
+  const vaults = useVaultSwitch(
+    createVaultApi(clients, '/data'),
+    createIdentityApi(clients.identity),
+    (vault) => opened.push(vault),
+  )
   await vaults.load()
   return { vaults, opened }
 }

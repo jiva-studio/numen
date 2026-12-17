@@ -26,4 +26,6 @@ export interface NoteApi {
   readNote(path: string): Promise<Result<NoteRead>>
   /** Writes against `baseline`; a null baseline writes over whatever the note now holds. */
   writeNote(path: string, prose: string, baseline: NoteBaseline | null): Promise<Result<null>>
+  /** Makes a note called `title` at the top of the vault and returns where it is filed. */
+  createNote(title: string): Promise<Result<string>>
 }

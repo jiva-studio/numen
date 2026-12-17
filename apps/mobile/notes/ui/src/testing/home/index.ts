@@ -21,7 +21,10 @@ async function* watchNothing(signal: AbortSignal): AsyncGenerator<VaultChangeEve
 
 /** The phone already has its identity, as the vault in Numen Sync implies; making or restoring one is refused. */
 const IDENTITY: IdentityApi = {
-  getIdentity: () => Promise.resolve(asValue({ accountFingerprint: 'story-account', deviceFingerprint: 'story-phone' })),
+  getIdentity: () =>
+    Promise.resolve(
+      asValue({ accountFingerprint: 'story-account', deviceFingerprint: 'story-phone' }),
+    ),
   generateWords: () => Promise.resolve(asFailure('not in the story')),
   createIdentity: () => Promise.resolve(asFailure('not in the story')),
   startRestore: () => Promise.resolve(asFailure('not in the story')),

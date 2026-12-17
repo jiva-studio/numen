@@ -8,11 +8,20 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createSyncApi, useSyncStatus } from '@/entities/synced-vault'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import { createPluginFetch, waitForStream } from '@/shared/testing/pluginFetch'
-import { PHONE_VAULT_ID, SYNC_SERVICE, createStatusChange, createWireVault } from '@/shared/testing/syncWire'
+import {
+  PHONE_VAULT_ID,
+  SYNC_SERVICE,
+  createStatusChange,
+  createWireVault,
+} from '@/shared/testing/syncWire'
 
 function mountFollower(isActive = ref(true)) {
   const plugin = createPluginFetch()
-  const api = createSyncApi(createPluginCaller('http://127.0.0.1:1', 't0ken', plugin.fetch), SYNC_SERVICE, () => PHONE_VAULT_ID)
+  const api = createSyncApi(
+    createPluginCaller('http://127.0.0.1:1', 't0ken', plugin.fetch),
+    SYNC_SERVICE,
+    () => PHONE_VAULT_ID,
+  )
   let follower!: ReturnType<typeof useSyncStatus>
   const wrapper = mount(
     defineComponent({

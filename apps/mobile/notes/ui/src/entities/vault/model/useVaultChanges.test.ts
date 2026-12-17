@@ -22,7 +22,7 @@ function follow(stream: ReturnType<typeof createVaultStream>) {
 }
 
 describe('useVaultChanges', () => {
-  it('passes each vault change to the handler',async () => {
+  it('passes each vault change to the handler', async () => {
     const stream = createVaultStream()
     const { wrapper, changes } = follow(stream)
     await flushPromises()
@@ -35,7 +35,7 @@ describe('useVaultChanges', () => {
     wrapper.unmount()
   })
 
-  it('stops following after the component is unmounted',async () => {
+  it('stops following after the component is unmounted', async () => {
     const stream = createVaultStream()
     const { wrapper } = follow(stream)
     await flushPromises()

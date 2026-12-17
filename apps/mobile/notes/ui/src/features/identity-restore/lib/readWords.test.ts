@@ -25,11 +25,15 @@ describe('readWords', () => {
   })
 
   it('reads words separated by commas and new lines, with spaces around them', () => {
-    expect(readWords(`${WORDS.slice(0, 6).join(', ')}\n ${WORDS.slice(6).join(',')}\n`)).toStrictEqual(WORDS)
+    expect(
+      readWords(`${WORDS.slice(0, 6).join(', ')}\n ${WORDS.slice(6).join(',')}\n`),
+    ).toStrictEqual(WORDS)
   })
 
   it('drops the numbers of a numbered list', () => {
-    const numbered = WORDS.map((word, index) => (index % 2 === 0 ? `${index + 1}. ${word}` : `${index + 1}) ${word}`))
+    const numbered = WORDS.map((word, index) =>
+      index % 2 === 0 ? `${index + 1}. ${word}` : `${index + 1}) ${word}`,
+    )
 
     expect(readWords(numbered.join('\n'))).toStrictEqual(WORDS)
   })

@@ -52,3 +52,10 @@ export function findPageFile(files: readonly VaultFile[], page: HomePage | null)
 export function getPageChatId(page: HomePage | null): string | null {
   return page?.kind === 'chat' ? page.id : null
 }
+
+/** The title a search offers to make a note with: the query, unless a file already has that title. */
+export function getNewTitle(items: readonly VaultFile[], query: string): string {
+  const title = query.trim()
+  const taken = items.some((item) => item.title.toLowerCase() === title.toLowerCase())
+  return taken ? '' : title
+}

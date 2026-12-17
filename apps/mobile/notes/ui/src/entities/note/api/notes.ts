@@ -27,11 +27,16 @@ export function createNoteApi(notes: MobileClients['notes']): NoteApi {
       if (answer.error) return { ok: false, error: formatErrorCode(answer.error) }
       return { ok: true, value: null }
     },
+    async createNote(title) {
+      const answer = await notes.createNote({ title, path: '' })
+      if (answer.error) return { ok: false, error: formatErrorCode(answer.error) }
+      return answer.path
+        ? { ok: true, value: answer.path }
+        : { ok: false, error: formatErrorCode(answer.error) }
+    },
   }
 }
 
 /** Reads the note the vault opens with; a vault with none answers the empty path. */
-export const createOpeningPathReader =
-  (notes: NoteApi) =>
-  async (): Promise<string> =>
-    (await notes.getOpeningPath()) ?? ''
+export const createOpeningPathReader = (notes: NoteApi) => async (): Promise<string> =>
+  (await notes.getOpeningPath()) ?? ''

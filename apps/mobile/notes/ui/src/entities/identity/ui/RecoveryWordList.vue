@@ -7,7 +7,12 @@ defineProps<{ words: readonly string[] }>()
 
 <template>
   <ol class="word-list">
-    <li v-for="(word, index) in words" :key="index" class="word-list__item" data-testid="recovery-word">
+    <li
+      v-for="(word, index) in words"
+      :key="index"
+      class="word-list__item"
+      data-testid="recovery-word"
+    >
       <span class="word-list__number">{{ index + 1 }}</span>
       <span class="word-list__word">{{ word }}</span>
     </li>

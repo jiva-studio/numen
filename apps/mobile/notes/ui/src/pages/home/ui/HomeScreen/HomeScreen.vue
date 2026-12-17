@@ -91,6 +91,11 @@ function onOpenItem(path: string): void {
   items.open(path)
 }
 
+function onCreateNote(title: string): void {
+  isSearching.value = false
+  items.create(title)
+}
+
 /** A search result chosen on the plex becomes its focus; the note does not open over it. */
 function onFindItem(path: string): void {
   isSearching.value = false
@@ -140,6 +145,7 @@ function onSend(text: string): void {
         :chats="talk.chats.value"
         @open-item="onOpenItem"
         @drop-item="items.drop"
+        @create-note="onCreateNote"
         @open-chat="onOpenChat"
       >
         <slot name="plex" />
@@ -182,6 +188,7 @@ function onSend(text: string): void {
     :timer="timer"
     :keyboard="keyboard"
     @open-item="onFindItem"
+    @create-note="onCreateNote"
     @open-answer="onOpenAnswer"
     @undo-answer="onUndoAnswer"
     @dismiss-answer="talk.dismiss"

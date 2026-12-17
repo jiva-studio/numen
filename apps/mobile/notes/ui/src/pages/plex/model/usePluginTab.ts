@@ -18,7 +18,6 @@ interface OpenTab {
   readonly scope: EffectScope
 }
 
-
 /**
  * One tab of `kind`, opened on `path` once there is one and moved to every next path. The tab is closed when the
  * kind changes and when the component is unmounted.

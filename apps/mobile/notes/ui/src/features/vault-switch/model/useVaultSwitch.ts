@@ -12,7 +12,11 @@ import { WORDS } from '../words'
  * each ends with the vault the core opened passed to `onOpen`. One runs at a time; a failure is `problem`, and the
  * vault the phone shows stays as it was.
  */
-export function useVaultSwitch(api: VaultApi, identity: IdentityApi, onOpen: (vault: Vault) => void) {
+export function useVaultSwitch(
+  api: VaultApi,
+  identity: IdentityApi,
+  onOpen: (vault: Vault) => void,
+) {
   const vaults = shallowRef<readonly Vault[]>([])
   const synced = shallowRef<readonly SyncedVault[]>([])
   const problem = ref('')
@@ -20,7 +24,11 @@ export function useVaultSwitch(api: VaultApi, identity: IdentityApi, onOpen: (va
   const isBusy = ref(false)
 
   async function load(): Promise<void> {
-    const [listed, offered, found] = await Promise.all([api.listVaults(), api.listSyncedVaults(), identity.getIdentity()])
+    const [listed, offered, found] = await Promise.all([
+      api.listVaults(),
+      api.listSyncedVaults(),
+      identity.getIdentity(),
+    ])
     vaults.value = listed.ok ? listed.value : []
     problem.value = listed.ok ? '' : listed.error
     // Without an identity Numen Sync does not run and refuses to list; the phone then has no synced vault to offer.

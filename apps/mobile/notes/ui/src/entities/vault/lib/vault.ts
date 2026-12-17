@@ -44,7 +44,10 @@ export function getVaultAvatar(
 ): { readonly initial: string; readonly hue: Hue } {
   const sum = [...id].reduce((total, char) => total + (char.codePointAt(0) ?? 0), 0)
   const { emoji, title } = splitName(name)
-  return { initial: emoji || ([...title][0]?.toUpperCase() ?? ''), hue: HUES[sum % HUES.length] ?? 1 }
+  return {
+    initial: emoji || ([...title][0]?.toUpperCase() ?? ''),
+    hue: HUES[sum % HUES.length] ?? 1,
+  }
 }
 
 /** The name of a vault as shown beside its avatar: without the emoji the avatar already shows. */

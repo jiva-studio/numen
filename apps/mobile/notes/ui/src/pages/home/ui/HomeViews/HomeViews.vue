@@ -24,6 +24,7 @@ const view = defineModel<string>({ default: 'plex' })
 const emit = defineEmits<{
   'open-item': [path: string]
   'drop-item': [path: string]
+  'create-note': [title: string]
   'open-chat': [id: string]
 }>()
 
@@ -52,6 +53,7 @@ function onOpenChat(id: string): void {
         :downloading="downloading"
         @open="onOpenItem"
         @drop="onDropItem"
+        @create="emit('create-note', $event)"
       />
     </template>
     <template #chats><ChatsView :chats="chats" @open="onOpenChat" /></template>

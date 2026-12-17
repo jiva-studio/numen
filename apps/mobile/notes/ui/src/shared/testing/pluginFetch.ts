@@ -47,7 +47,8 @@ const getMethod = (url: string): string => url.split('/').pop() ?? ''
 const createJsonResponse = (value: unknown, status = 200): Response =>
   new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } })
 
-const createAbortError = (): DOMException => new DOMException('The operation was aborted.', 'AbortError')
+const createAbortError = (): DOMException =>
+  new DOMException('The operation was aborted.', 'AbortError')
 
 function readRequest(input: RequestInfo | URL, init?: RequestInit): PluginRequest {
   const url = input instanceof Request ? input.url : String(input)
@@ -61,7 +62,10 @@ function readRequest(input: RequestInfo | URL, init?: RequestInit): PluginReques
   }
 }
 
-function openStream(request: PluginRequest, signal: AbortSignal | null): { stream: OpenStream; response: Response } {
+function openStream(
+  request: PluginRequest,
+  signal: AbortSignal | null,
+): { stream: OpenStream; response: Response } {
   let controller!: ReadableStreamDefaultController<Uint8Array>
   let isClosed = false
   let isCancelled = false
@@ -105,7 +109,10 @@ function openStream(request: PluginRequest, signal: AbortSignal | null): { strea
     close,
     isCancelled: () => isCancelled,
   }
-  return { stream, response: new Response(body, { headers: { 'content-type': 'text/event-stream' } }) }
+  return {
+    stream,
+    response: new Response(body, { headers: { 'content-type': 'text/event-stream' } }),
+  }
 }
 
 /**
@@ -118,7 +125,8 @@ export function createPluginFetch(answers: Readonly<Record<string, Answer>> = {}
 
   const getResponse = (request: PluginRequest, signal: AbortSignal | null): Response => {
     const answer = answers[request.method]
-    const value: unknown = typeof answer === 'function' ? (answer as (body: unknown) => unknown)(request.body) : answer
+    const value: unknown =
+      typeof answer === 'function' ? (answer as (body: unknown) => unknown)(request.body) : answer
     if (value instanceof PluginRefusal) {
       return createJsonResponse({ code: value.code, message: value.message }, value.status)
     }
@@ -160,6 +168,7 @@ export async function waitForStream(
     await new Promise((resolve) => setTimeout(resolve, 0))
   }
   const stream = plugin.streams.at(count - 1)
-  if (stream === undefined) throw new Error(`the page opened ${plugin.streams.length} streams, want ${count}`)
+  if (stream === undefined)
+    throw new Error(`the page opened ${plugin.streams.length} streams, want ${count}`)
   return stream
 }

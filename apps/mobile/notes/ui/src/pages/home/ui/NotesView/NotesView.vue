@@ -1,11 +1,13 @@
 <script setup lang="ts">
 /**
  * The files of a vault under its name: the ones opened lately, then all of them by title. A query keeps the files
- * whose title holds it and hides the recent ones.
+ * whose title holds it and hides the recent ones, and offers to make a note called after it, emitted as `create`, unless
+ * a file already has that title.
  */
 import { computed } from 'vue'
+import { ListRow } from '@numen/mobile-ui'
 import type { VaultFile } from '@/entities/file'
-import { findItems, findRecent, getItemMeta } from '../../lib/home'
+import { findItems, findRecent, getItemMeta, getNewTitle } from '../../lib/home'
 import { WORDS } from '../../words'
 import FileRow from '../FileRow/FileRow.vue'
 
@@ -18,7 +20,7 @@ const props = defineProps<{
 }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: [path: string]; drop: [path: string] }>()
+const emit = defineEmits<{ open: [path: string]; drop: [path: string]; create: [title: string] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const MARKS = { absent: WORDS.absentMeta, downloading: WORDS.downloading }
@@ -28,6 +30,7 @@ const found = computed(() => findItems(props.files, props.query))
 const recentFiles = computed(() =>
   props.query.trim() ? [] : findRecent(props.files, props.recent).slice(0, RECENT_COUNT),
 )
+const newTitle = computed(() => getNewTitle(props.files, props.query))
 const emptyText = computed(() => (props.query.trim() ? WORDS.noMatch : WORDS.noFiles))
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -47,7 +50,7 @@ function getMeta(file: VaultFile): string {
 
 <template>
   <div class="notes-view">
-    <p v-if="found.length === 0" class="notes-view__none" data-testid="notes-empty">
+    <p v-if="found.length === 0 && !newTitle" class="notes-view__none" data-testid="notes-empty">
       {{ emptyText }}
     </p>
     <section v-if="recentFiles.length > 0" class="notes-view__section" :aria-label="WORDS.recent">
@@ -62,7 +65,7 @@ function getMeta(file: VaultFile): string {
       />
     </section>
     <section
-      v-if="found.length > 0"
+      v-if="found.length > 0 || newTitle"
       class="notes-view__section"
       :aria-label="WORDS.notes"
       data-testid="note-list"
@@ -75,6 +78,14 @@ function getMeta(file: VaultFile): string {
         :meta="getMeta(file)"
         @open="onOpen"
         @drop="onDrop"
+      />
+      <ListRow
+        v-if="newTitle"
+        :title="`${WORDS.createNote} “${newTitle}”`"
+        kind="create"
+        :absent-label="WORDS.absent"
+        data-testid="create-note"
+        @open="emit('create', newTitle)"
       />
     </section>
   </div>
@@ -89,7 +100,8 @@ function getMeta(file: VaultFile): string {
 }
 
 .notes-view__none {
-  margin: 2.5rem 0.25rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.5rem calc(0.75rem + var(--numen-sheet-lead) + 0.75rem);
   color: var(--numen-hushed);
 }
 

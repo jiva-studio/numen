@@ -16,7 +16,11 @@ type SyncStage = 'loading' | 'noIdentity' | 'create' | 'restore' | 'identity'
  * the recovery words are kept behind the screen lock; with one, the vault of the phone is connected and its status
  * followed.
  */
-export function useSyncPage(apis: { identity: IdentityApi; sync: SyncApi; words: RecoveryWordsApi }) {
+export function useSyncPage(apis: {
+  identity: IdentityApi
+  sync: SyncApi
+  words: RecoveryWordsApi
+}) {
   const stage = ref<SyncStage>('loading')
   const phoneIdentity = shallowRef<PhoneIdentity | undefined>()
   const problem = ref('')

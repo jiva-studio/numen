@@ -1,9 +1,12 @@
 <script setup lang="ts">
-/** The files whose title holds the query, in a card above the bar, for a view that lists none itself. */
+/**
+ * The files whose title holds the query, in a card above the bar, for a view that lists none itself, and a row that
+ * makes a note called after the query, emitted as `create`, unless a file already has that title.
+ */
 import { computed } from 'vue'
 import { ListRow } from '@numen/mobile-ui'
 import type { VaultFile } from '@/entities/file'
-import { findItems, getItemMeta } from '../../lib/home'
+import { findItems, getItemMeta, getNewTitle } from '../../lib/home'
 import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -14,17 +17,22 @@ const props = defineProps<{
 }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: [path: string] }>()
+const emit = defineEmits<{ open: [path: string]; create: [title: string] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const MARKS = { absent: WORDS.absentMeta, downloading: WORDS.downloading }
 const RESULT_COUNT = 6
 
 const found = computed(() => findItems(props.files, props.query).slice(0, RESULT_COUNT))
+const newTitle = computed(() => getNewTitle(props.files, props.query))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onOpen(path: string): void {
   emit('open', path)
+}
+
+function onCreate(): void {
+  emit('create', newTitle.value)
 }
 </script>
 
@@ -40,7 +48,15 @@ function onOpen(path: string): void {
       :absent-label="WORDS.absent"
       @open="onOpen(item.path)"
     />
-    <p v-if="found.length === 0" class="search-results__none">{{ WORDS.noMatch }}</p>
+    <ListRow
+      v-if="newTitle"
+      :title="`${WORDS.createNote} “${newTitle}”`"
+      kind="create"
+      :absent-label="WORDS.absent"
+      data-testid="create-note"
+      @open="onCreate"
+    />
+    <p v-if="found.length === 0 && !newTitle" class="search-results__none">{{ WORDS.noMatch }}</p>
   </section>
 </template>
 
@@ -53,7 +69,12 @@ function onOpen(path: string): void {
 }
 
 .search-results__none {
-  margin: 0.75rem 0.875rem;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-block-size: var(--numen-sheet-row);
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.5rem calc(0.75rem + var(--numen-sheet-lead) + 0.75rem);
   color: var(--numen-hushed);
 }
 </style>

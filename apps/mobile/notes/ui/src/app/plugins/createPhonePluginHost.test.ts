@@ -78,7 +78,9 @@ async function startPlex(
       listRelatedNotes: (request) => ({
         graphs: request.paths.map((path) => ({
           focus: { path, title: path.replace(/\.md$/, '') },
-          relatedNotes: [{ note: { path: 'Bread.md', title: 'Bread' }, relation: NOTE_RELATION.CHILD }],
+          relatedNotes: [
+            { note: { path: 'Bread.md', title: 'Bread' }, relation: NOTE_RELATION.CHILD },
+          ],
         })),
       }),
     },

@@ -17,6 +17,7 @@ export const WORDS = {
   absentMeta: 'not downloaded',
   downloading: 'downloading',
   noMatch: 'No matches',
+  createNote: 'Create note',
   noFiles: 'No files yet',
   results: 'Results',
   dismiss: 'Dismiss',

@@ -25,6 +25,7 @@ const message = defineModel<string>('message', { default: '' })
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{
   'open-item': [path: string]
+  'create-note': [title: string]
   'open-answer': []
   'undo-answer': []
   'dismiss-answer': []
@@ -67,6 +68,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       :query="query"
       :downloading="downloading"
       @open="onOpenItem"
+      @create="emit('create-note', $event)"
     />
     <AnswerCard
       v-else-if="answer"
