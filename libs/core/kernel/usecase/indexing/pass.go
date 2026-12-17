@@ -21,7 +21,8 @@ type pass struct {
 	waits          wakeWaits
 	vectorSkips    SkippedVectors
 	textSkips      SkippedTexts
-	session        *Session
+	drainSources   func() map[string]domain.Vault
+	v              domain.Vault
 	isRebuild      bool
 	isIndexChanged bool
 	quietTimer     <-chan time.Time
@@ -32,7 +33,7 @@ type pass struct {
 type passEnv interface {
 	openReading(ctx context.Context, v domain.Vault, rebuild bool) (ReadWholeVault, error)
 	planVectors(ctx context.Context, v domain.Vault) vectorPlan
-	describeSource() searchsource.Description
+	waitUntil(at time.Time) <-chan time.Time
 	waitForQuiet() <-chan time.Time
 	notifyIndexChanged(ctx context.Context, v domain.Vault)
 }
@@ -76,7 +77,7 @@ func (p *pass) reportIndexChanged(ctx context.Context, isStoppedByWake bool) {
 		return
 	}
 	p.isIndexChanged = false
-	p.env.notifyIndexChanged(ctx, p.session.vault)
+	p.env.notifyIndexChanged(ctx, p.v)
 }
 
 func (p *pass) recordIndexChanged(isChanged bool) {
@@ -102,12 +103,12 @@ func (p *pass) readNotes(ctx context.Context, read ReadNotes) bool {
 		return false
 	}
 
-	events.ReportNotes(p.session.vault, res.Notes)
+	events.ReportNotes(p.v, res.Notes)
 	return true
 }
 
 func (p *pass) embedRecognized(ctx context.Context) (isStoppedByWake bool) {
-	target := p.session.drain()
+	target := p.drainSources()
 	if len(target) == 0 {
 		return false
 	}
@@ -121,7 +122,7 @@ func (p *pass) indexTexts(ctx context.Context) (isStoppedByWake bool) {
 	rebuild := p.isRebuild
 	p.isRebuild = false
 	events := p.events
-	making, err := p.env.openReading(ctx, p.session.vault, rebuild)
+	making, err := p.env.openReading(ctx, p.v, rebuild)
 	if err != nil {
 		events.ReportTask(work.Task{ID: work.IndexingTexts, Title: taskIndexingTexts, Error: err.Error()})
 		return false
@@ -144,12 +145,12 @@ func (p *pass) indexTexts(ctx context.Context) (isStoppedByWake bool) {
 	}}
 
 	events.ReportTask(work.Task{ID: work.IndexingTexts, Title: taskIndexingTexts, Cancel: cancel.request})
-	res, read := making.IndexTexts(texts, p.session.vault, reporting)
+	res, read := making.IndexTexts(texts, p.v, reporting)
 	p.recordIndexChanged(res.Extracted > 0 || res.Removed > 0)
 	switch {
 	case read == nil:
 		if res.Extracted > 0 {
-			events.ReportTexts(p.session.vault, res)
+			events.ReportTexts(p.v, res)
 		}
 		events.FinishTask(work.IndexingTexts)
 	case errors.Is(read, context.Canceled):
@@ -195,14 +196,13 @@ func (p *pass) cutSource(ctx context.Context, v domain.Vault, path string) {
 }
 
 func (p *pass) embed(ctx context.Context) (isStoppedByWake bool) {
-	source := p.env.describeSource()
-	if source != p.paused.source {
+	plan := p.env.planVectors(ctx, p.v)
+	if plan.source != p.paused.source {
 		p.paused.timer = nil
 	}
-	if !source.IsDescribed() || p.paused.timer != nil {
+	if !plan.source.IsDescribed() || p.paused.timer != nil {
 		return false
 	}
-	plan := p.env.planVectors(ctx, p.session.vault)
 	if !plan.hasPending {
 		p.events.FinishTask(work.MakingVectors)
 		return false
@@ -217,8 +217,10 @@ func (p *pass) embed(ctx context.Context) (isStoppedByWake bool) {
 }
 
 // vectorPlan is what a vector pass must create, computed once before the pass starts. Chunks are
-// discovered a few hundred at a time, so a total derived during the pass would keep growing.
+// discovered a few hundred at a time, so a total derived during the pass would keep growing. source is the
+// description of the search source the plan was made for, the zero description where there is none.
 type vectorPlan struct {
+	source     searchsource.Description
 	pending    int64
 	hasPending bool
 	skipped    int64
@@ -227,6 +229,12 @@ type vectorPlan struct {
 
 func (w *Worker) planVectors(ctx context.Context, v domain.Vault) vectorPlan {
 	plan := vectorPlan{}
+	if w.source != nil {
+		plan.source = w.source.Describe()
+	}
+	if !plan.source.IsDescribed() {
+		return plan
+	}
 	plan.skipped, plan.generation = w.vectorSkips.ReadChunks()
 	if w.vectorCounts == nil {
 		plan.hasPending = true
@@ -259,7 +267,7 @@ func (p *pass) makeVectors(
 		events.ReportTask(work.Task{ID: work.MakingVectors, Title: "Indexing", Error: err.Error()})
 	}
 
-	making, err := p.env.openReading(ctx, p.session.vault, false)
+	making, err := p.env.openReading(ctx, p.v, false)
 	if err != nil {
 		failed(err)
 		return vaultreading.EmbedResult{}, false
@@ -279,7 +287,7 @@ func (p *pass) makeVectors(
 		events.ReportTask(pos)
 	}}
 
-	res, err = making.MakeVectors(items, p.session.vault, reporting)
+	res, err = making.MakeVectors(items, p.v, reporting)
 	switch {
 	case err == nil:
 		p.vectorSkips.SetChunks(res.Skipped, plan.generation)
@@ -298,7 +306,7 @@ func (p *pass) makeVectors(
 		return res, !cancel.isRequested.Load() && limit.Err() != nil && ctx.Err() == nil
 	default:
 		if pause, isPause := errors.AsType[*searchsource.PauseError](err); isPause {
-			p.pause(pause.Until)
+			p.pause(pause.Until, plan.source)
 			return res, false
 		}
 		// A vault missing vectors is searched by its text alone.
@@ -307,21 +315,19 @@ func (p *pass) makeVectors(
 	return res, false
 }
 
-func (p *pass) pause(until time.Time) {
+func (p *pass) pause(until time.Time, source searchsource.Description) {
 	p.events.ReportTask(work.Task{
 		ID:    work.MakingVectors,
 		Title: "Search by meaning is paused",
 		About: "until " + until.UTC().Format("2 January 2006"),
 		Kind:  work.KindNotice,
 	})
-	p.paused.timer = p.paused.waitUntil(until)
-	p.paused.source = p.env.describeSource()
+	p.paused = sourcePause{timer: p.env.waitUntil(until), source: source}
 }
 
 // sourcePause is a refusal of the search source to index: timer runs until the time it indexes again from, and a
 // description other than source, the one that refused, ends it.
 type sourcePause struct {
-	timer     <-chan time.Time
-	source    searchsource.Description
-	waitUntil func(at time.Time) <-chan time.Time
+	timer  <-chan time.Time
+	source searchsource.Description
 }

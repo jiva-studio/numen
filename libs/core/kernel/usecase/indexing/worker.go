@@ -7,7 +7,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -135,11 +134,8 @@ func (w *Worker) openReading(
 	return making, nil
 }
 
-func (w *Worker) describeSource() searchsource.Description {
-	if w.source == nil {
-		return searchsource.Description{}
-	}
-	return w.source.Describe()
+func (w *Worker) waitUntil(at time.Time) <-chan time.Time {
+	return w.createTimer(max(at.Sub(w.now()), shortestPause))
 }
 
 func (w *Worker) waitForQuiet() <-chan time.Time { return w.createTimer(w.debounce) }
@@ -156,8 +152,7 @@ func (w *Worker) notifyIndexChanged(ctx context.Context, v domain.Vault) {
 func (w *Worker) newPass(s *Session, rebuild bool) *pass {
 	return &pass{
 		env: w, events: w.events, waits: s.signals, vectorSkips: w.vectorSkips, textSkips: w.textSkips,
-		session: s, isRebuild: rebuild,
-		paused: sourcePause{waitUntil: func(at time.Time) <-chan time.Time { return w.createTimer(max(at.Sub(w.now()), shortestPause)) }},
+		drainSources: s.drain, v: s.vault, isRebuild: rebuild,
 	}
 }
 

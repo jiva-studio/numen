@@ -123,7 +123,7 @@ func testAPassAfterACancelEmbedsAllButTheCanceledNote(t *testing.T, openReading 
 	if calls := model.getHeldCalls(); calls != 0 {
 		t.Errorf("the canceled note was sent to the model %d times", calls)
 	}
-	progress, err := p.worker.vectorCounts(t.Context(), p.session.vault)
+	progress, err := p.worker.vectorCounts(t.Context(), p.v)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func testAPassAfterACancelEmbedsAllButTheCanceledNote(t *testing.T, openReading 
 
 	p.worker.ClearSkips([]string{"Held.md"})
 	p.embed(t.Context())
-	if progress, err = p.worker.vectorCounts(t.Context(), p.session.vault); err != nil {
+	if progress, err = p.worker.vectorCounts(t.Context(), p.v); err != nil {
 		t.Fatal(err)
 	}
 	if progress.EmbeddedCount != progress.TotalCount {
