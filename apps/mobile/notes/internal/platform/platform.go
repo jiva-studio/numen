@@ -9,7 +9,8 @@ import (
 )
 
 // Inputs are what the platform gave the core. A nil Keys means no identity, and with it no sync. An empty
-// SettingsFile gives every plugin the defaults of its manifest, and an empty PageOrigin allows only the page of the app.
+// SettingsFile keeps the settings in numen.json of the folder of the core, and an empty PageOrigin allows only the page
+// of the app.
 type Inputs struct {
 	Keys         keyvault.Vault
 	DeviceName   DeviceName
