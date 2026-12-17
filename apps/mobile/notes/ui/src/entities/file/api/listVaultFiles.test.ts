@@ -74,7 +74,7 @@ describe('createFileApi.listVaultFiles', () => {
     })
 
     expect(
-      (await api.listVaultFiles()).map(({ path, kind, isAbsent }) => ({ path, kind, isAbsent })),
+      (await api.listVaultFiles()).map(({ path, kind, isNote, isAbsent }) => ({ path, kind, isNote, isAbsent })),
     ).toStrictEqual([
       { path: 'Guide.pdf', kind: 'document', isNote: false, isAbsent: true },
       { path: 'LICENSE', kind: 'other', isNote: false, isAbsent: false },
