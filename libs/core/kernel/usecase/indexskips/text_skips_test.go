@@ -1,13 +1,13 @@
-package skips_test
+package indexskips_test
 
 import (
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/skips"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexskips"
 )
 
 func TestCanceledTextIsSkippedUntilAReportedChange(t *testing.T) {
-	canceled := skips.NewTextSkips()
+	canceled := indexskips.NewTextSkips()
 	canceled.Add("Scan.pdf")
 	canceled.Add("")
 

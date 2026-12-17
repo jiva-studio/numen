@@ -11,7 +11,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/skips"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 )
 
@@ -62,6 +61,8 @@ type Config struct {
 	Quiet        time.Duration
 	CreateTimer  func(time.Duration) <-chan time.Time
 	Now          func() time.Time
+	VectorSkips  SkippedVectors
+	TextSkips    SkippedTexts
 }
 
 // Worker keeps the index of a vault in sync with its content, one pass at a
@@ -95,8 +96,8 @@ func NewWorker(cfg Config) *Worker {
 		debounce:     cfg.Quiet,
 		createTimer:  cfg.CreateTimer,
 		now:          cfg.Now,
-		vectorSkips:  skips.NewVectorSkips(),
-		textSkips:    skips.NewTextSkips(),
+		vectorSkips:  cfg.VectorSkips,
+		textSkips:    cfg.TextSkips,
 	}
 	worker.wakes.Store(newChannelWakes())
 	return worker

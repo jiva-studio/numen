@@ -1,6 +1,8 @@
 package indexing
 
 import (
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexskips"
+
 	"context"
 	"slices"
 	"sync"
@@ -108,6 +110,7 @@ func TestCancelMarksTheSourcesInFlight(t *testing.T) {
 				started:  make(chan struct{}, 1),
 			}
 			worker := NewWorker(Config{
+				VectorSkips: indexskips.NewVectorSkips(), TextSkips: indexskips.NewTextSkips(),
 				Reading: func(context.Context, searchsourceport.Source, domain.Vault, bool) (ReadWholeVault, error) {
 					return NewReadWholeVault(nil, nil, script.EmbedWithProgress), nil
 				},

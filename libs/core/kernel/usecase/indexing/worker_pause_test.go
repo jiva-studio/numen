@@ -1,6 +1,8 @@
 package indexing
 
 import (
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexskips"
+
 	"context"
 	"strings"
 	"sync"
@@ -134,6 +136,7 @@ func testAPauseOfTheSourceHoldsIndexingUntilItsTime(t *testing.T, openReading op
 	timers := &manualTimers{}
 	recipe := model.Describe().Recipe()
 	worker := NewWorker(Config{
+		VectorSkips: indexskips.NewVectorSkips(), TextSkips: indexskips.NewTextSkips(),
 		Reading: made.ReadWholeVault,
 		Source:  sourcefake.Wrap(model),
 		VectorCounts: func(ctx context.Context, v domain.Vault) (EmbeddingProgress, error) {

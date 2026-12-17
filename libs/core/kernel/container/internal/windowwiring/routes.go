@@ -1,6 +1,8 @@
 package windowwiring
 
 import (
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexskips"
+
 	"context"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
@@ -201,6 +203,7 @@ func (s Startup) newIndexWorker(
 	events indexing.Events, indexChanged indexing.IndexChangeHandler,
 ) *indexing.Worker {
 	return indexing.NewWorker(indexing.Config{
+		VectorSkips: indexskips.NewVectorSkips(), TextSkips: indexskips.NewTextSkips(),
 		Reading:      getReadVault(searchDeps, vaultDeps, s.DB),
 		Source:       source,
 		VectorCounts: counts,
