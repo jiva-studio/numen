@@ -69,7 +69,9 @@ func TestAServerOfAnotherVersionIsErrUpdateRequired(t *testing.T) {
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 
-	_, err := client.NewClient(server.URL, http.DefaultClient).EmbedTexts(t.Context(), token, &computev1.EmbedTextsRequest{Texts: []string{"query: tides"}, Purpose: computev1.EmbedPurpose_EMBED_PURPOSE_QUERY})
+	_, err := client.NewClient(server.URL, http.DefaultClient).EmbedTexts(t.Context(), token, &computev1.EmbedTextsRequest{
+		Texts: []string{"query: tides"}, Purpose: computev1.EmbedPurpose_EMBED_PURPOSE_QUERY,
+	})
 
 	if !errors.Is(err, client.ErrUpdateRequired) {
 		t.Errorf("err = %v, want ErrUpdateRequired", err)
@@ -81,7 +83,9 @@ func TestAClosedServerIsErrUnreachable(t *testing.T) {
 	address := server.URL
 	server.Close()
 
-	_, err := client.NewClient(address, http.DefaultClient).EmbedTexts(t.Context(), token, &computev1.EmbedTextsRequest{Texts: []string{"query: tides"}, Purpose: computev1.EmbedPurpose_EMBED_PURPOSE_QUERY})
+	_, err := client.NewClient(address, http.DefaultClient).EmbedTexts(t.Context(), token, &computev1.EmbedTextsRequest{
+		Texts: []string{"query: tides"}, Purpose: computev1.EmbedPurpose_EMBED_PURPOSE_QUERY,
+	})
 
 	if !errors.Is(err, client.ErrUnreachable) {
 		t.Errorf("err = %v, want ErrUnreachable", err)

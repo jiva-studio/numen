@@ -27,9 +27,7 @@
       "default": "https://sync.numen.md"
     }
   ],
-  "legal": [
-    { "id": "privacy", "title": "Privacy", "url": "https://numen.md/compute/privacy" }
-  ],
+  "legal": [{ "id": "privacy", "title": "Privacy", "url": "https://numen.md/compute/privacy" }],
   "backend": {
     "entrypoint": "bin/connections-compute",
     "requires": ["identity"]
