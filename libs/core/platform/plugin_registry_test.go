@@ -17,7 +17,7 @@ type movingClock struct{ now time.Time }
 func (c *movingClock) Now() time.Time { return c.now }
 
 func TestAFailedReadOfThePluginRegistryIsRepeatedAfterFiveMinutes(t *testing.T) {
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	isolateUserFolders(t)
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		requests.Add(1)
