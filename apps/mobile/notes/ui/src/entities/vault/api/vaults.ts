@@ -1,6 +1,6 @@
 /**
  * The vaults of the phone over the vault, vaults and remote vault services. Every vault the person makes is a
- * folder in `vaultsFolder`, the one folder of the phone the core takes new vaults in.
+ * folder in `vaults` under `dir`, the folder of the core: the one folder the core takes new vaults in.
  */
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
@@ -17,7 +17,8 @@ async function answer<T>(call: () => Promise<T>): Promise<Result<T, string>> {
   }
 }
 
-export function createVaultApi(clients: VaultClients, vaultsFolder: string): VaultApi {
+export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
+  const vaultsFolder = `${dir.replace(/\/+$/, '')}/vaults`
   async function suggestPath(name: string): Promise<Result<string, string>> {
     const suggested = await clients.remoteVaults.suggestVaultPath(name, vaultsFolder)
     return suggested.ok ? asValue(suggested.value.path) : asFailure(suggested.error.message)

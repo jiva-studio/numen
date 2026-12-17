@@ -14,6 +14,7 @@ import {
 import { createSyncApi, type SyncApi } from '@/entities/synced-vault'
 import {
   createVaultApi,
+  readOpenVault,
   watchVaultChanges,
   type Vault,
   type VaultApi,
@@ -38,7 +39,6 @@ interface MobileServices {
   readonly sync: SyncApi
   readonly words: RecoveryWordsApi
   readonly vaults: VaultApi
-  /** The vault the phone shows. */
   readonly openVault: ShallowRef<Vault>
 }
 
@@ -67,17 +67,12 @@ function createFocus() {
   }
 }
 
-/** The folder the core takes the vaults the person makes on the phone in. */
-const getVaultsFolder = (dir: string): string => `${dir.replace(/\/+$/, '')}/vaults`
-
 /** Starts the native core once, wires the domain APIs over its single transport and starts the shipped plugins. */
 export async function startMobileApp(): Promise<MobileServices> {
   const { transport, plugins, syncService, dir } = await startCore()
   const clients = createMobileClients(transport)
-  const vaults = createVaultApi(clients, getVaultsFolder(dir))
-  const shown = await vaults.getOpenVault()
-  if (!shown.ok) throw new Error(shown.error)
-  const openVault = shallowRef<Vault>(shown.value)
+  const vaults = createVaultApi(clients, dir)
+  const openVault = shallowRef<Vault>(await readOpenVault(vaults))
   const notes = createNoteApi(clients.notes)
   const focus = createFocus()
   const phone = createPhonePluginHost({

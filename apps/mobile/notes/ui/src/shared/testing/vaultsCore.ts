@@ -44,9 +44,9 @@ export function createVaultsCore(vaults: readonly CoreVault[], remote: readonly 
     },
     SuggestVaultPath: (body) => {
       const folder = String(body.folder)
-      const taken = (path: string) => list.some((one) => one.path === path)
+      const isTaken = (path: string) => list.some((one) => one.path === path)
       let path = `${folder}/${String(body.name)}`
-      for (let number = 2; taken(path); number++) path = `${folder}/${String(body.name)} ${number}`
+      for (let number = 2; isTaken(path); number++) path = `${folder}/${String(body.name)} ${number}`
       return { folder, path, isTaken: path !== `${folder}/${String(body.name)}` }
     },
     AddVault: (body) => ({ vault: addVault(String(body.path), String(body.name)) }),

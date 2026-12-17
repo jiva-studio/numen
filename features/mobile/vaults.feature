@@ -30,7 +30,7 @@ Feature: Vaults on the phone
 
   Rule: The phone opens a synced vault that is not on the phone
 
-    Background:
+    Scenario: A synced vault opens on the phone
       Given the empty vault "Test"
       And a sync server runs
       And the person creates an identity
@@ -38,8 +38,6 @@ Feature: Vaults on the phone
       And the person writes the note "Cooking" with the text "salt" in the vault "Test"
       And the person syncs the vault "Test"
       And the person restores the identity from its recovery words on the phone
-
-    Scenario: A synced vault opens on the phone
       When the person opens the synced vault "Test" on the phone
       Then the phone shows the vault "Test"
       And the phone has the note "Cooking" with the text "salt"

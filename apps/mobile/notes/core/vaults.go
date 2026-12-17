@@ -22,9 +22,6 @@ const vaultsFolder = "vaults"
 // maxVaultRequestBytes is the largest request to add or open a vault that the phone reads: a path and a name.
 const maxVaultRequestBytes = 64 << 10
 
-// limitVaultCalls keeps the vaults of the phone in vaultsDir. A vault is added or opened from a synced vault only
-// in a folder directly in vaultsDir, and the folder of a vault that is added is made first; the phone has no
-// folder picker. The phone renames and removes no vault, so those calls are refused.
 func limitVaultCalls(vaultsDir string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {

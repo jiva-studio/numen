@@ -95,13 +95,6 @@ func (c *Core) openAndServe(dir string) (int, error) {
 		return 0, err
 	}
 
-	root := filepath.Join(dir, "vault")
-	for _, folder := range []string{root, filepath.Join(dir, vaultsFolder)} {
-		if err := os.MkdirAll(folder, 0o755); err != nil {
-			return 0, err
-		}
-	}
-
 	cfg := makeConfig(dir)
 	res := makeResources(os.Stderr)
 	if keys := c.getKeyStore(); keys != nil {
@@ -112,8 +105,9 @@ func (c *Core) openAndServe(dir string) (int, error) {
 	if c.platform.DeviceName.GetInstanceName() != "" {
 		res.Stores.Names = c.platform.DeviceName
 	}
-	// The first vault of the phone is on the list from the first start. The phone opens the vault it showed last.
-	if _, err := registerVault(cfg, res, root); err != nil {
+	// The first vault of the phone, the folder "vault", is on the list from the first start and is then the vault
+	// shown last. The phone opens the vault it showed last.
+	if err := registerFirstVault(cfg, res, dir); err != nil {
 		return 0, err
 	}
 	toShow, err := cfg.OpenVaultToShow()
@@ -180,6 +174,8 @@ func (c *Core) startLocalServer(
 		editor.AllPluginServices,
 	)
 	streams := &streamCanceler{}
+	// A vault is added, or made from a synced vault, only as a folder directly in vaultsDir, and the folder of a vault
+	// that is added is made first: the phone has no folder picker. The phone renames and removes no vault.
 	// The preflight of the browser carries no credentials, so the origin policy stands outside the
 	// token check.
 	httpServer := &http.Server{
@@ -439,8 +435,17 @@ func makeResources(out io.Writer) *container.Resources {
 	return res
 }
 
-// registerVault has the folder at root on the list and returns the path the list holds it under. A folder added to
-// the list is recorded as the vault opened last, so the first start opens it.
+func registerFirstVault(cfg container.Config, res *container.Resources, dir string) error {
+	root := filepath.Join(dir, "vault")
+	for _, folder := range []string{root, filepath.Join(dir, vaultsFolder)} {
+		if err := os.MkdirAll(folder, 0o755); err != nil {
+			return err
+		}
+	}
+	_, err := registerVault(cfg, res, root)
+	return err
+}
+
 func registerVault(cfg container.Config, res *container.Resources, root string) (string, error) {
 	ensure, err := cfg.OpenEnsureRegistered(res)
 	if err != nil {

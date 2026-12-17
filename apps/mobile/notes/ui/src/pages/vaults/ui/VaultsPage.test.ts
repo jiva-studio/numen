@@ -18,7 +18,7 @@ async function openVaults(core: VaultsCore) {
   vi.stubGlobal('fetch', stubVaultsFetch(core))
   const clients = createMobileClients(createBearerTransport('http://127.0.0.1:1', 't0ken'))
   const page = mount(VaultsPage, {
-    props: { vaults: createVaultApi(clients, VAULTS_FOLDER), openId: core.getOpenId() },
+    props: { vaults: createVaultApi(clients, '/data'), openId: core.getOpenId() },
   })
   await flushPromises()
   return page

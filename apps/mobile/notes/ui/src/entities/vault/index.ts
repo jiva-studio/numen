@@ -1,4 +1,5 @@
 export { watchVaultChanges } from './api/changes'
 export { createVaultApi } from './api/vaults'
 export type { SyncedVault, Vault, VaultApi } from './lib/vault'
+export { readOpenVault } from './model/readOpenVault'
 export { useVaultChanges, type WatchVaultChanges } from './model/useVaultChanges'

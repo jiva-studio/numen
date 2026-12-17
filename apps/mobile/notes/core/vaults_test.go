@@ -13,7 +13,6 @@ import (
 	"github.com/jiva-studio/numen/apps/mobile/notes/core"
 )
 
-// phoneCall asks the core one unary call in JSON and returns the status and the answer.
 func phoneCall(t *testing.T, running *core.Core, service, method string, body any) (int, map[string]any) {
 	t.Helper()
 	text, err := json.Marshal(body)
