@@ -45,10 +45,13 @@ const emit = defineEmits<{
 const view = ref('plex')
 const query = ref('')
 const isSearching = ref(false)
+watch(isSearching, (open) => {
+  if (!open) query.value = ''
+})
 const isVaultsOpen = ref(false)
 const isSwitching = ref(false)
 const notice = useNotice(props.timer)
-const pages = usePage()
+const pages = usePage(props.vault.id)
 const items = useVaultItems({
   files: props.files,
   notes: props.notes,
@@ -130,7 +133,6 @@ function onSend(text: string): void {
     <template #views>
       <HomeViews
         v-model="view"
-        :vault-name="vault.name"
         :files="items.files.value"
         :recent="pages.recent.value"
         :query="query"

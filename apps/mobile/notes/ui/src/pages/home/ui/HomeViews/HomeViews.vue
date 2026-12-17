@@ -11,7 +11,6 @@ import NotesView from '../NotesView/NotesView.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{
-  vaultName: string
   files: readonly VaultFile[]
   recent: readonly string[]
   query: string
@@ -47,7 +46,6 @@ function onOpenChat(id: string): void {
     <template #plex><slot /></template>
     <template #notes>
       <NotesView
-        :vault-name="vaultName"
         :files="files"
         :recent="recent"
         :query="query"

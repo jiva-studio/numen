@@ -11,7 +11,6 @@ import FileRow from '../FileRow/FileRow.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
-  vaultName: string
   files: readonly VaultFile[]
   recent: readonly string[]
   query: string
@@ -48,9 +47,6 @@ function getMeta(file: VaultFile): string {
 
 <template>
   <div class="notes-view">
-    <header class="notes-view__top">
-      <h1 class="notes-view__title">{{ vaultName }}</h1>
-    </header>
     <p v-if="found.length === 0" class="notes-view__none" data-testid="notes-empty">
       {{ emptyText }}
     </p>
@@ -92,25 +88,6 @@ function getMeta(file: VaultFile): string {
   padding: 4rem 1.25rem calc(var(--numen-float-above) + 2rem);
 }
 
-.notes-view__top {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0 0.25rem 1.5rem;
-}
-
-.notes-view__title {
-  min-inline-size: 0;
-  overflow: hidden;
-  margin: 0;
-  font-size: var(--numen-phone-title);
-  font-weight: var(--numen-weight-bold);
-  letter-spacing: var(--numen-tracking-tighter);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .notes-view__none {
   margin: 2.5rem 0.25rem;
   color: var(--numen-hushed);
@@ -123,12 +100,11 @@ function getMeta(file: VaultFile): string {
 }
 
 .notes-view__heading {
-  margin: 0 0.25rem 0.25rem;
-  padding-block-end: 0.25rem;
-  border-block-end: 1px solid var(--numen-rule);
+  margin: 0;
+  padding: 0.625rem 0.75rem 0.375rem;
   color: var(--numen-hushed);
   font-size: var(--numen-text-2);
-  font-weight: var(--numen-weight-semibold);
+  font-weight: var(--numen-weight-regular);
   letter-spacing: var(--numen-caps-tracking);
   text-transform: uppercase;
 }
