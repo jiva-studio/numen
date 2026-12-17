@@ -18,7 +18,6 @@ interface Server {
   readonly state: 'notConnected' | 'connected'
   readonly differCount?: number
   readonly phase?: 'none' | 'active' | 'grace' | 'readOnly' | 'deleted'
-  /** False until a call that chooses Numen Sync on this device: before it the subscription is not read from the server. */
   readonly isSyncChosen?: boolean
 }
 
