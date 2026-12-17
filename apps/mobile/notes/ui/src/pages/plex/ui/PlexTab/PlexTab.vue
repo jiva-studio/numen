@@ -22,7 +22,8 @@ const emit = defineEmits<{ change: [event: VaultChangeEvent] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const kind = computed(
-  () => props.kinds.find((one) => one.display?.placement?.pane === 'main') ?? props.kinds.at(0) ?? null,
+  () =>
+    props.kinds.find((one) => one.display?.placement?.pane === 'main') ?? props.kinds.at(0) ?? null,
 )
 useVaultChanges(props.watch, (event) => emit('change', event))
 usePluginStyles(props.styles, () =>

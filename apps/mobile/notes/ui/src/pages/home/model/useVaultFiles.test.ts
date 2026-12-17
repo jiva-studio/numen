@@ -18,7 +18,9 @@ function createVault(names: string[]) {
     files: {
       listFiles: () => {
         if (failure) throw failure
-        return { entries: names.map((name) => ({ path: name, name, isNote: name.endsWith('.md') })) }
+        return {
+          entries: names.map((name) => ({ path: name, name, isNote: name.endsWith('.md') })),
+        }
       },
     },
   })
@@ -30,7 +32,10 @@ function createVault(names: string[]) {
   }
 }
 
-function showFiles(vault: ReturnType<typeof createVault>, stream: ReturnType<typeof createVaultStream>) {
+function showFiles(
+  vault: ReturnType<typeof createVault>,
+  stream: ReturnType<typeof createVaultStream>,
+) {
   let listing!: ReturnType<typeof useVaultFiles>
   const errors: string[] = []
   const wrapper = mount(
@@ -44,12 +49,16 @@ function showFiles(vault: ReturnType<typeof createVault>, stream: ReturnType<typ
   return { wrapper, listing, errors }
 }
 
-const getPaths = (listing: ReturnType<typeof useVaultFiles>) => listing.files.value.map((file) => file.path)
+const getPaths = (listing: ReturnType<typeof useVaultFiles>) =>
+  listing.files.value.map((file) => file.path)
 
 describe('useVaultFiles', () => {
   it('lists the files of the vault', async () => {
     const stream = createVaultStream()
-    const { wrapper, listing } = showFiles(createVault(['Cooking.md', 'Bread.md', 'Guide.pdf']), stream)
+    const { wrapper, listing } = showFiles(
+      createVault(['Cooking.md', 'Bread.md', 'Guide.pdf']),
+      stream,
+    )
     expect(listing.isLoading.value).toBe(true)
     await flushPromises()
 

@@ -3,7 +3,14 @@ import { mount } from '@vue/test-utils'
 import HomeViews from './HomeViews.vue'
 
 const CHATS = [{ id: 'march', title: 'March', when: 'Now', turns: [] }]
-const PROPS = { vaultName: 'Garden', files: [], recent: [], query: '', downloading: '', chats: CHATS }
+const PROPS = {
+  vaultName: 'Garden',
+  files: [],
+  recent: [],
+  query: '',
+  downloading: '',
+  chats: CHATS,
+}
 
 describe('the views of a vault', () => {
   it('draw the plex, the notes and the chats, one in force, and pass on a chat opened', async () => {

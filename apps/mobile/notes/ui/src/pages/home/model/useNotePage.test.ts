@@ -81,7 +81,9 @@ describe('useNotePage', () => {
   })
 
   it('stays in editing and says why when the note is not written', async () => {
-    const { page, errors, getClosed, wrapper } = openPage(createVault({ 'Cooking.md': 'salt' }, true))
+    const { page, errors, getClosed, wrapper } = openPage(
+      createVault({ 'Cooking.md': 'salt' }, true),
+    )
     page.open('Cooking.md')
     await flushPromises()
 

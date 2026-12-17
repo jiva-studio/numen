@@ -19,7 +19,9 @@ const emit = defineEmits<{ show: []; share: []; copy: []; finish: [isSaved: bool
 <template>
   <section v-if="state.isKept" class="recovery-words">
     <h2 class="recovery-words__title">{{ WORDS.title }}</h2>
-    <div v-if="!state.isSaved" class="recovery-words__warning" data-testid="words-not-saved">{{ WORDS.notSaved }}</div>
+    <div v-if="!state.isSaved" class="recovery-words__warning" data-testid="words-not-saved">
+      {{ WORDS.notSaved }}
+    </div>
     <p class="recovery-words__hint">{{ state.isSaved ? WORDS.keptHint : WORDS.notSavedHint }}</p>
     <RecoveryWordsSheet
       v-if="shown.length > 0"

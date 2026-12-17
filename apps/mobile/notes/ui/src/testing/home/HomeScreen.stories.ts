@@ -11,7 +11,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 import type { Vault } from '@/entities/vault'
 import { PlexTab } from '@/pages/plex'
 import { CHATS, ask, createStoryPhone, startPlex, useListeningStandIn } from '@/testing/home'
-import { HomeScreen } from '.'
+import { HomeScreen } from '@/pages/home'
 
 const loadPhone = async () => {
   const phone = createStoryPhone()
@@ -43,12 +43,19 @@ const meta: Meta = {
         phone.requested.value = null
         phone.vault.value = opened
       }
-      return { ...phone, message, chats: CHATS, ask, listen: useListeningStandIn(message), onVaultOpened }
+      return {
+        ...phone,
+        message,
+        chats: CHATS,
+        ask,
+        listen: useListeningStandIn(message),
+        onVaultOpened,
+      }
     },
     template: `
       <div style="position: relative; block-size: 100dvh; overflow: hidden">
         <HomeScreen :key="vault.id" v-model:message="message" :vault="vault" :notes="notes" :files="files"
-          :vaults="vaults" :watch="watch" :chats="chats" :ask="ask" :requested="requested"
+          :vaults="vaults" :watch-vault="watch" :chats="chats" :ask="ask" :requested="requested"
           @focus="lastPath = $event" @vault-opened="onVaultOpened" @record="listen">
           <template #plex>
             <PlexTab :key="vault.id" :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath"
@@ -69,7 +76,9 @@ const getButton = (canvas: HTMLElement, name: string | RegExp) =>
 const openView = async (canvas: HTMLElement, name: string) => {
   await userEvent.click(within(canvas).getByRole('button', { name }))
   await waitFor(() =>
-    expect(within(canvas).getAllByRole('region', { name, hidden: true })[0]).not.toHaveAttribute('inert'),
+    expect(within(canvas).getAllByRole('region', { name, hidden: true })[0]).not.toHaveAttribute(
+      'inert',
+    ),
   )
 }
 

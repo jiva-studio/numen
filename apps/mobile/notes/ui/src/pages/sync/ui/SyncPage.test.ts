@@ -10,11 +10,7 @@ import { createIdentityApi } from '@/entities/identity'
 import { createSyncApi } from '@/entities/synced-vault'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
-import {
-  COMPUTER_WORDS,
-  RECOVERY_WORDS,
-  createIdentityCore,
-} from '@/shared/testing/identityCore'
+import { COMPUTER_WORDS, RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
 import { createPluginFetch, PluginRefusal, waitForStream } from '@/shared/testing/pluginFetch'
 import {
   PHONE_VAULT_ID,
@@ -56,13 +52,19 @@ async function openSync(options: PhoneOptions = {}) {
     ConnectVault: {},
     ...(options.hasIdentity === true
       ? {}
-      : { WatchStatus: new PluginRefusal('requirement_unmet', 'Numen Sync needs an identity', 412) }),
+      : {
+          WatchStatus: new PluginRefusal('requirement_unmet', 'Numen Sync needs an identity', 412),
+        }),
     ...options.plugin,
   })
   const page = mount(SyncPage, {
     props: {
       identity: createIdentityApi(core.rpc),
-      sync: createSyncApi(createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch), SYNC_SERVICE, () => PHONE_VAULT_ID),
+      sync: createSyncApi(
+        createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch),
+        SYNC_SERVICE,
+        () => PHONE_VAULT_ID,
+      ),
       words: createRecoveryWordsApi(),
     },
     attachTo: document.body,
@@ -157,7 +159,9 @@ describe('SyncPage creating an identity', () => {
     await tap(page, 'copy-words')
 
     expect(numenCore.copySensitiveText).toHaveBeenCalledTimes(1)
-    expect(isInOrder(numenCore.copySensitiveText.mock.calls[0]?.[0].text ?? '', RECOVERY_WORDS)).toBe(true)
+    expect(
+      isInOrder(numenCore.copySensitiveText.mock.calls[0]?.[0].text ?? '', RECOVERY_WORDS),
+    ).toBe(true)
   })
 
   it('keeps the identity and the saved words behind the screen lock when the person continues', async () => {
@@ -170,7 +174,10 @@ describe('SyncPage creating an identity', () => {
 
     expect(core.sent.created).toStrictEqual([[...RECOVERY_WORDS]])
     expect(core.getIdentity()).toBeDefined()
-    expect(numenCore.saveRecoveryWords).toHaveBeenCalledWith({ words: [...RECOVERY_WORDS], isSaved: true })
+    expect(numenCore.saveRecoveryWords).toHaveBeenCalledWith({
+      words: [...RECOVERY_WORDS],
+      isSaved: true,
+    })
     expect(findAll(page, 'recovery-word')).toHaveLength(0)
     expect(find(page, 'words-not-saved').exists()).toBe(false)
   })
@@ -182,7 +189,10 @@ describe('SyncPage creating an identity', () => {
     await tap(page, 'continue')
 
     expect(core.getIdentity()).toBeDefined()
-    expect(numenCore.saveRecoveryWords).toHaveBeenCalledWith({ words: [...RECOVERY_WORDS], isSaved: false })
+    expect(numenCore.saveRecoveryWords).toHaveBeenCalledWith({
+      words: [...RECOVERY_WORDS],
+      isSaved: false,
+    })
     expect(find(page, 'words-not-saved').text()).toBe('Recovery words not saved')
   })
 
@@ -209,7 +219,9 @@ describe('SyncPage creating an identity', () => {
     await tap(page, 'copy-words')
 
     expect(isInOrder(numenCore.shareText.mock.calls[0]?.[0].text ?? '', RECOVERY_WORDS)).toBe(true)
-    expect(isInOrder(numenCore.copySensitiveText.mock.calls[0]?.[0].text ?? '', RECOVERY_WORDS)).toBe(true)
+    expect(
+      isInOrder(numenCore.copySensitiveText.mock.calls[0]?.[0].text ?? '', RECOVERY_WORDS),
+    ).toBe(true)
   })
 
   it('tries keeping the words again on "Continue" and shows the identity once they are kept', async () => {
@@ -285,7 +297,9 @@ describe('SyncPage restoring from words', () => {
     const { page, core } = await openSync()
     await tap(page, 'restore-from-words')
 
-    await page.get('[data-testid="recovery-words"]').setValue(Array.from({ length: 12 }, () => 'zoo').join(' '))
+    await page
+      .get('[data-testid="recovery-words"]')
+      .setValue(Array.from({ length: 12 }, () => 'zoo').join(' '))
     await flushPromises()
     await tap(page, 'restore')
 
@@ -317,13 +331,21 @@ describe('SyncPage restoring from words', () => {
     await flushPromises()
     await tap(page, 'restore')
     await vi.waitFor(() => expect(core.getIdentity()).toBeDefined(), { timeout: 5000 })
-    await vi.waitFor(async () => {
-      await flushPromises()
-      expect(findAll(page, 'remote-vault')).toHaveLength(1)
-    }, { timeout: 5000 })
+    await vi.waitFor(
+      async () => {
+        await flushPromises()
+        expect(findAll(page, 'remote-vault')).toHaveLength(1)
+      },
+      { timeout: 5000 },
+    )
 
-    expect(core.sent.restored).toStrictEqual([{ words: [...COMPUTER_WORDS], confirmUnmarked: true }])
-    expect(numenCore.saveRecoveryWords).toHaveBeenCalledWith({ words: [...COMPUTER_WORDS], isSaved: true })
+    expect(core.sent.restored).toStrictEqual([
+      { words: [...COMPUTER_WORDS], confirmUnmarked: true },
+    ])
+    expect(numenCore.saveRecoveryWords).toHaveBeenCalledWith({
+      words: [...COMPUTER_WORDS],
+      isSaved: true,
+    })
     expect(find(page, 'words-not-saved').exists()).toBe(false)
   })
 })
@@ -332,20 +354,24 @@ describe('SyncPage connecting the vault of the phone', () => {
   it('lists the synced vaults of the account by name', async () => {
     const { page, plugin } = await openSync({
       hasIdentity: true,
-      plugin: { ListRemoteVaults: { vaults: [createRemoteVault('Test'), createRemoteVault('Work')] } },
+      plugin: {
+        ListRemoteVaults: { vaults: [createRemoteVault('Test'), createRemoteVault('Work')] },
+      },
     })
     await sendStatus(plugin)
 
-    expect(findAll(page, 'remote-vault').map((row) => row.attributes('data-vault-name'))).toStrictEqual([
-      'Test',
-      'Work',
-    ])
+    expect(
+      findAll(page, 'remote-vault').map((row) => row.attributes('data-vault-name')),
+    ).toStrictEqual(['Test', 'Work'])
   })
 
   it('connects the vault of the phone to the synced vault when no note differs', async () => {
     const { page, plugin } = await openSync({
       hasIdentity: true,
-      plugin: { ListRemoteVaults: { vaults: [createRemoteVault('Test')] }, PreviewConnect: { differCount: 0 } },
+      plugin: {
+        ListRemoteVaults: { vaults: [createRemoteVault('Test')] },
+        PreviewConnect: { differCount: 0 },
+      },
     })
     await sendStatus(plugin)
 
@@ -362,14 +388,21 @@ describe('SyncPage connecting the vault of the phone', () => {
   it('asks before it connects a vault with a note of another text', async () => {
     const { page, plugin } = await openSync({
       hasIdentity: true,
-      plugin: { ListRemoteVaults: { vaults: [createRemoteVault('Test')] }, PreviewConnect: { differCount: 1 } },
+      plugin: {
+        ListRemoteVaults: { vaults: [createRemoteVault('Test')] },
+        PreviewConnect: { differCount: 1 },
+      },
     })
     await sendStatus(plugin)
 
-    await page.get('[data-testid="remote-vault"][data-vault-name="Test"] [data-testid="connect-vault"]').trigger('click')
+    await page
+      .get('[data-testid="remote-vault"][data-vault-name="Test"] [data-testid="connect-vault"]')
+      .trigger('click')
     await flushPromises()
 
-    expect(find(page, 'sync-screen').text()).toContain('1 note differs from the vault in the cloud. Get it anyway?')
+    expect(find(page, 'sync-screen').text()).toContain(
+      '1 note differs from the vault in the cloud. Get it anyway?',
+    )
     expect(plugin.getRequests('ConnectVault')).toHaveLength(0)
 
     await tap(page, 'confirm-connect')
@@ -397,7 +430,9 @@ describe('SyncPage connecting the vault of the phone', () => {
     })
     await sendStatus(plugin)
 
-    expect(find(page, 'sync-screen').text()).toContain('The cloud vaults could not be listed: the server is away')
+    expect(find(page, 'sync-screen').text()).toContain(
+      'The cloud vaults could not be listed: the server is away',
+    )
     const retry = page.findAll('button').find((button) => button.text() === 'Try again')
     expect(retry).toBeDefined()
     await retry?.trigger('click')

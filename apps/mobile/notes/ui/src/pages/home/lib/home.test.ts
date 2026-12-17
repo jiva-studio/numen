@@ -4,7 +4,13 @@ import { findItems, findRecent, getItemMeta } from './home'
 import { readProse } from './prose'
 
 const ITEMS: readonly VaultFile[] = [
-  { path: 'Plans/Seeds 2027.md', title: 'Seeds 2027', folder: 'Plans', kind: 'text', isAbsent: false },
+  {
+    path: 'Plans/Seeds 2027.md',
+    title: 'Seeds 2027',
+    folder: 'Plans',
+    kind: 'text',
+    isAbsent: false,
+  },
   { path: 'Beds/Compost.md', title: 'Compost', folder: 'Beds', kind: 'text', isAbsent: false },
   {
     path: 'Plans/seed-catalog.pdf',
@@ -40,10 +46,9 @@ describe('the files of a vault', () => {
   })
 
   it('are recent in the order opened, without those the vault no longer has', () => {
-    expect(findRecent(ITEMS, ['Beds/Compost.md', 'Gone.md', 'LICENSE']).map((item) => item.path)).toEqual([
-      'Beds/Compost.md',
-      'LICENSE',
-    ])
+    expect(
+      findRecent(ITEMS, ['Beds/Compost.md', 'Gone.md', 'LICENSE']).map((item) => item.path),
+    ).toEqual(['Beds/Compost.md', 'LICENSE'])
   })
 })
 

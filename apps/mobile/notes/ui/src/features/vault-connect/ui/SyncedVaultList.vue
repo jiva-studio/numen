@@ -18,7 +18,13 @@ defineProps<{
 }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ connect: [remoteId: string]; 'connect-new': []; confirm: []; cancel: []; retry: [] }>()
+const emit = defineEmits<{
+  connect: [remoteId: string]
+  'connect-new': []
+  confirm: []
+  cancel: []
+  retry: []
+}>()
 </script>
 
 <template>

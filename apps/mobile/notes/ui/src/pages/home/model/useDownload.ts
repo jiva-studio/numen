@@ -6,7 +6,10 @@ import { formatError } from '@/shared/api/errors'
  * Downloads a file that is not on the phone before it opens, and removes the download of one. One download runs at
  * a time; `downloading` is its path. A failure is reported to `onError`.
  */
-export function useDownload(api: Pick<FileApi, 'fetchFile' | 'dropDownload'>, onError: (text: string) => void) {
+export function useDownload(
+  api: Pick<FileApi, 'fetchFile' | 'dropDownload'>,
+  onError: (text: string) => void,
+) {
   const downloading = ref('')
 
   /** Downloads the file at `path` and tells whether it is on the phone now. */

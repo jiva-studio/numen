@@ -20,7 +20,7 @@ async function mountHome(props: Record<string, unknown> = {}) {
       notes: phone.notes,
       files: phone.files,
       vaults: phone.vaults,
-      watch: phone.watch,
+      watchVault: phone.watch,
       chats: CHATS,
       ask,
       timer: NO_TIMER,
@@ -63,15 +63,22 @@ describe('the home screen', () => {
     const home = await mountHome()
     await tap(home, 'button[aria-label="Notes"]')
 
-    await tap(home, '[data-testid="note-list"] [data-testid="file-row"][data-path="Beds/Tomatoes.md"]')
+    await tap(
+      home,
+      '[data-testid="note-list"] [data-testid="file-row"][data-path="Beds/Tomatoes.md"]',
+    )
     expect(isCurrent(home, 'Page')).toBe(true)
     expect(home.get('[data-testid="note-page"] h1').text()).toBe('Tomatoes')
     expect(home.emitted('focus')).toEqual([['Garden.md'], ['Beds/Tomatoes.md']])
 
-    const link = home.findAll('[data-testid="note-page"] button').find((one) => one.text() === 'Watering schedule')
+    const link = home
+      .findAll('[data-testid="note-page"] button')
+      .find((one) => one.text() === 'Watering schedule')
     await link?.trigger('click')
     await flushPromises()
-    expect(home.get('[data-testid="note-page"]').attributes('data-path')).toBe('Plans/Watering schedule.md')
+    expect(home.get('[data-testid="note-page"]').attributes('data-path')).toBe(
+      'Plans/Watering schedule.md',
+    )
 
     await tap(home, '[data-testid="back"]')
     expect(isCurrent(home, 'Views')).toBe(true)
@@ -80,13 +87,16 @@ describe('the home screen', () => {
   it('lists the note it opened under Recent', async () => {
     const home = await mountHome()
     await tap(home, 'button[aria-label="Notes"]')
-    await tap(home, '[data-testid="note-list"] [data-testid="file-row"][data-path="Beds/Compost.md"]')
+    await tap(
+      home,
+      '[data-testid="note-list"] [data-testid="file-row"][data-path="Beds/Compost.md"]',
+    )
     await tap(home, '[data-testid="back"]')
 
     const recent = home.get('section[aria-label="Recent"]')
-    expect(recent.findAll('[data-testid="file-row"]').map((row) => row.attributes('data-path'))).toStrictEqual([
-      'Beds/Compost.md',
-    ])
+    expect(
+      recent.findAll('[data-testid="file-row"]').map((row) => row.attributes('data-path')),
+    ).toStrictEqual(['Beds/Compost.md'])
   })
 
   it('opens a note another part of the app asks for', async () => {

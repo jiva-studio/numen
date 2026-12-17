@@ -29,7 +29,10 @@ export interface VaultApi {
 const HUES: readonly Hue[] = [1, 2, 3, 4, 5, 6, 7, 8]
 
 /** The avatar a vault is told apart by: the first letter of its name, on a hue that its id picks. */
-export function getVaultAvatar(id: string, name: string): { readonly initial: string; readonly hue: Hue } {
+export function getVaultAvatar(
+  id: string,
+  name: string,
+): { readonly initial: string; readonly hue: Hue } {
   const sum = [...id].reduce((total, char) => total + (char.codePointAt(0) ?? 0), 0)
   return { initial: [...name.trim()][0]?.toUpperCase() ?? '', hue: HUES[sum % HUES.length] ?? 1 }
 }

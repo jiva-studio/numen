@@ -29,10 +29,20 @@ function onSavedChange(event: Event): void {
     <p class="words-sheet__hint">{{ WORDS.wordsHint }}</p>
     <RecoveryWordList :words="words" />
     <div class="words-sheet__actions">
-      <Button class="words-sheet__action" variant="outline" data-testid="save-words" @click="emit('share')">
+      <Button
+        class="words-sheet__action"
+        variant="outline"
+        data-testid="save-words"
+        @click="emit('share')"
+      >
         {{ WORDS.share }}
       </Button>
-      <Button class="words-sheet__action" variant="outline" data-testid="copy-words" @click="emit('copy')">
+      <Button
+        class="words-sheet__action"
+        variant="outline"
+        data-testid="copy-words"
+        @click="emit('copy')"
+      >
         {{ WORDS.copy }}
       </Button>
     </div>
@@ -41,7 +51,12 @@ function onSavedChange(event: Event): void {
       <input type="checkbox" :checked="isSaved" data-testid="words-saved" @change="onSavedChange" />
       <span>{{ WORDS.wordsSaved }}</span>
     </label>
-    <Button class="words-sheet__action" :disabled="isBusy" data-testid="continue" @click="emit('finish', isSaved)">
+    <Button
+      class="words-sheet__action"
+      :disabled="isBusy"
+      data-testid="continue"
+      @click="emit('finish', isSaved)"
+    >
       {{ action }}
     </Button>
   </section>

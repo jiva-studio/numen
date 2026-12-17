@@ -33,6 +33,10 @@ function answerFileService(status: number, answer: object) {
   return { api: createFileApi(clients.files), calls }
 }
 
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
 describe('createFileApi.fetchFile and dropDownload', () => {
   it('calls FetchFile with bearer auth', async () => {
     const { api, calls } = answerFileService(200, {})

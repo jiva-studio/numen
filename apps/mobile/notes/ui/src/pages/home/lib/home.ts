@@ -40,7 +40,10 @@ export function getItemMeta(
 }
 
 /** The files at `paths` in that order, those the vault still has. */
-export function findRecent(items: readonly VaultFile[], paths: readonly string[]): readonly VaultFile[] {
+export function findRecent(
+  items: readonly VaultFile[],
+  paths: readonly string[],
+): readonly VaultFile[] {
   return paths.flatMap((path) => items.filter((item) => item.path === path))
 }
 

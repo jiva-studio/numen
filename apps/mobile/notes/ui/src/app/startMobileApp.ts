@@ -3,7 +3,12 @@ import { createRelations } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createFileApi, type FileApi } from '@/entities/file'
 import { createIdentityApi, type IdentityApi } from '@/entities/identity'
-import { createNoteApi, createOpeningPathReader, createPhoneVaultNotes, type NoteApi } from '@/entities/note'
+import {
+  createNoteApi,
+  createOpeningPathReader,
+  createPhoneVaultNotes,
+  type NoteApi,
+} from '@/entities/note'
 import { createSyncApi, type SyncApi } from '@/entities/synced-vault'
 import {
   createVaultApi,
@@ -78,7 +83,9 @@ export async function startMobileApp(): Promise<MobileServices> {
     relations: createRelations(clients.notes, () => Promise.resolve([])),
     onError: (_pluginId, error) => focus.showError(formatError(error)),
   })
-  const shipped = JSON.parse(String(import.meta.env.VITE_NUMEN_PLUGINS ?? '[]')) as readonly string[]
+  const shipped = JSON.parse(
+    String(import.meta.env.VITE_NUMEN_PLUGINS ?? '[]'),
+  ) as readonly string[]
   runInBackground(startPhonePlugins(phone, shipped), reportFailure)
   return {
     notes,

@@ -8,7 +8,11 @@ import { formatError } from '@/shared/api/errors'
  * The files of the vault, listed on mount and again on every change of the vault. A failure to list is reported
  * to `onError`, and the files listed before stay.
  */
-export function useVaultFiles(api: FileApi, watch: WatchVaultChanges, onError: (text: string) => void) {
+export function useVaultFiles(
+  api: FileApi,
+  watch: WatchVaultChanges,
+  onError: (text: string) => void,
+) {
   const files = shallowRef<readonly VaultFile[]>([])
   const isLoading = ref(true)
   let latestList = 0

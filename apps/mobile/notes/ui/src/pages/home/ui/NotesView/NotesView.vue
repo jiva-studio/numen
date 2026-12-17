@@ -65,7 +65,9 @@ function getMeta(file: VaultFile): string {
         <Cloud :size="22" aria-hidden="true" />
       </button>
     </header>
-    <p v-if="found.length === 0" class="notes-view__none" data-testid="notes-empty">{{ emptyText }}</p>
+    <p v-if="found.length === 0" class="notes-view__none" data-testid="notes-empty">
+      {{ emptyText }}
+    </p>
     <section v-if="recentFiles.length > 0" class="notes-view__section" :aria-label="WORDS.recent">
       <h2 class="notes-view__heading">{{ WORDS.recent }}</h2>
       <FileRow

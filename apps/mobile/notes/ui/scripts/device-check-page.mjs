@@ -27,8 +27,12 @@ class WaitError extends Error {}
 async function openPage() {
   try {
     const browser = await chromium.connectOverCDP(CDP_URL)
-    const page = browser.contexts().flatMap((context) => context.pages()).find((one) => one.url().startsWith(PAGE_ORIGIN))
-    if (page === undefined) throw new WaitError(`no page of ${PAGE_ORIGIN} in the WebView at ${CDP_URL}`)
+    const page = browser
+      .contexts()
+      .flatMap((context) => context.pages())
+      .find((one) => one.url().startsWith(PAGE_ORIGIN))
+    if (page === undefined)
+      throw new WaitError(`no page of ${PAGE_ORIGIN} in the WebView at ${CDP_URL}`)
     return { page }
   } catch (error) {
     if (error instanceof WaitError) throw error
@@ -65,7 +69,8 @@ const isShown = (locator) => locator.first().isVisible()
  * @param {Page} page
  * @param {string} name
  */
-const getScreen = (page, name) => page.locator(`section.screen-switch__screen[aria-label="${name}"]`)
+const getScreen = (page, name) =>
+  page.locator(`section.screen-switch__screen[aria-label="${name}"]`)
 
 /**
  * @param {Page} page
@@ -100,14 +105,18 @@ async function openSyncScreen(page) {
 /** @param {Page} page */
 async function closeSyncScreen(page) {
   await page.locator(byTestId('back')).click()
-  await waitFor('the Numen Sync screen to close', async () => !(await isShown(page.locator(byTestId('sync-screen')))))
+  await waitFor(
+    'the Numen Sync screen to close',
+    async () => !(await isShown(page.locator(byTestId('sync-screen')))),
+  )
 }
 
 /**
  * @param {Page} page
  * @param {string} path
  */
-const getRow = (page, path) => page.locator(`${byTestId('note-list')} ${byTestId('file-row')}[data-path="${path}"]`)
+const getRow = (page, path) =>
+  page.locator(`${byTestId('note-list')} ${byTestId('file-row')}[data-path="${path}"]`)
 
 // Starts the page again and waits for the Notes view to list the vault.
 /** @param {Page} page */
@@ -115,7 +124,11 @@ async function reloadToNotes(page) {
   await page.reload()
   await waitFor('the application to start', () => isShown(page.locator(AVATAR)))
   await openView(page, 'Notes')
-  await waitFor('the files of the vault', async () => (await page.locator(`${byTestId('note-list')}, ${byTestId('notes-empty')}`).count()) > 0)
+  await waitFor(
+    'the files of the vault',
+    async () =>
+      (await page.locator(`${byTestId('note-list')}, ${byTestId('notes-empty')}`).count()) > 0,
+  )
 }
 
 /**
@@ -133,7 +146,9 @@ async function waitForRow(page, path, isWanted, what) {
 
 /** @param {Locator} row */
 async function readMarker(row) {
-  return (await row.locator(`[aria-label="${NOT_DOWNLOADED}"]`).count()) === 0 ? 'none' : NOT_DOWNLOADED
+  return (await row.locator(`[aria-label="${NOT_DOWNLOADED}"]`).count()) === 0
+    ? 'none'
+    : NOT_DOWNLOADED
 }
 
 /**
@@ -156,7 +171,10 @@ async function waitForShown(page, path) {
   const name = path.split('/').at(-1) ?? path
   await waitFor(`${path} to be shown`, async () => {
     if (await isShown(page.locator(`${byTestId('note-page')}[data-path="${path}"]`))) return true
-    return (await isCurrent(page, 'Plex')) && (await getScreen(page, 'Plex').first().innerText()).includes(name)
+    return (
+      (await isCurrent(page, 'Plex')) &&
+      (await getScreen(page, 'Plex').first().innerText()).includes(name)
+    )
   })
 }
 
@@ -172,7 +190,8 @@ const actions = {
     await page.locator(byTestId('recovery-words')).fill(words)
     await page.locator(byTestId('restore')).click()
     await waitFor('the vaults of the restored identity', async () => {
-      if (await isShown(page.locator(byTestId('invalid-words')))) throw new WaitError('the recovery words were refused')
+      if (await isShown(page.locator(byTestId('invalid-words'))))
+        throw new WaitError('the recovery words were refused')
       return isShown(page.locator(byTestId('remote-vault')))
     })
     await closeSyncScreen(page)
@@ -186,16 +205,26 @@ const actions = {
     const confirm = page.locator(byTestId('confirm-connect'))
     if (await confirm.isVisible({ timeout: 2_000 }).catch(() => false)) await confirm.click()
     const status = page.locator(byTestId('vault-status'))
-    await waitFor(`the status Synced of ${vault}`, async () => (await isShown(status)) && (await status.first().innerText()).includes('Synced'))
+    await waitFor(
+      `the status Synced of ${vault}`,
+      async () => (await isShown(status)) && (await status.first().innerText()).includes('Synced'),
+    )
     await closeSyncScreen(page)
   },
 
-  'expect-listed': (page, path) => waitForRow(page, path, async (row) => (await row.count()) > 0, `${path} to be listed`),
+  'expect-listed': (page, path) =>
+    waitForRow(page, path, async (row) => (await row.count()) > 0, `${path} to be listed`),
 
-  'expect-not-listed': (page, path) => waitForRow(page, path, async (row) => (await row.count()) === 0, `${path} to leave the list`),
+  'expect-not-listed': (page, path) =>
+    waitForRow(page, path, async (row) => (await row.count()) === 0, `${path} to leave the list`),
 
   'expect-marker': (page, path, text) =>
-    waitForRow(page, path, async (row) => (await row.count()) > 0 && (await readMarker(row)) === text, `${path} marked ${text}`),
+    waitForRow(
+      page,
+      path,
+      async (row) => (await row.count()) > 0 && (await readMarker(row)) === text,
+      `${path} marked ${text}`,
+    ),
 
   async open(page, path) {
     await openFile(page, path)
@@ -207,19 +236,30 @@ const actions = {
   async 'remove-download'(page, path) {
     await reloadToNotes(page)
     await page.locator(`${byTestId('drop-download')}[data-path="${path}"]`).click()
-    await waitFor(`${path} marked ${NOT_DOWNLOADED}`, async () => (await readMarker(getRow(page, path))) === NOT_DOWNLOADED)
+    await waitFor(
+      `${path} marked ${NOT_DOWNLOADED}`,
+      async () => (await readMarker(getRow(page, path))) === NOT_DOWNLOADED,
+    )
   },
 
   async 'expect-error'(page, text) {
     const alert = page.locator(`${byTestId('error')}[role="alert"]`)
-    await waitFor(`the error "${text}"`, async () => (await isShown(alert)) && (await alert.first().innerText()).includes(text))
+    await waitFor(
+      `the error "${text}"`,
+      async () => (await isShown(alert)) && (await alert.first().innerText()).includes(text),
+    )
   },
 
   // Taps the file without waiting for it to be shown: a file that cannot be downloaded is not.
   tap: (page, path) => openFile(page, path),
 
   async 'edit-note'(page, path, text) {
-    await waitForRow(page, path, async (row) => (await row.count()) > 0, `${path} in the Notes view`)
+    await waitForRow(
+      page,
+      path,
+      async (row) => (await row.count()) > 0,
+      `${path} in the Notes view`,
+    )
     await getRow(page, path).click()
     await waitForShown(page, path)
     await page.locator(byTestId('edit')).click()
@@ -230,7 +270,8 @@ const actions = {
     // A save that succeeds leaves the editing; one that fails stays in it and shows the error.
     const alert = page.locator(`${byTestId('error')}[role="alert"]`)
     await waitFor(`${path} to be kept`, async () => {
-      if (await isShown(alert)) throw new WaitError(`${path} was not kept: ${(await alert.first().innerText()).trim()}`)
+      if (await isShown(alert))
+        throw new WaitError(`${path} was not kept: ${(await alert.first().innerText()).trim()}`)
       return !(await isShown(editor))
     })
     await page.locator(byTestId('back')).click()
@@ -241,7 +282,9 @@ const args = process.argv.slice(2)
 const name = args.shift()
 const action = name === undefined ? undefined : actions[name]
 if (action === undefined) {
-  process.stderr.write(`device-check-page: no action ${name ?? '(none)'}; actions: ${Object.keys(actions).join(', ')}\n`)
+  process.stderr.write(
+    `device-check-page: no action ${name ?? '(none)'}; actions: ${Object.keys(actions).join(', ')}\n`,
+  )
   process.exit(2)
 }
 /** @type {OpenedPage | undefined} */
@@ -250,7 +293,9 @@ try {
   opened = await openPage()
   await action(opened.page, ...args)
 } catch (error) {
-  process.stderr.write(`device-check-page ${name}: ${error instanceof Error ? error.message : String(error)}\n`)
+  process.stderr.write(
+    `device-check-page ${name}: ${error instanceof Error ? error.message : String(error)}\n`,
+  )
   process.exitCode = 1
 }
 // A page reached over CDP is left open: the WebView belongs to the application, and the open socket would keep this

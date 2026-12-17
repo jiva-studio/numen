@@ -7,7 +7,12 @@ import { flushPromises } from '@vue/test-utils'
 import { createBearerTransport } from '@numen/core-client'
 import { createVaultApi, type Vault } from '@/entities/vault'
 import { createMobileClients } from '@/shared/api/clients'
-import { VAULTS_FOLDER, createVaultsCore, stubVaultsFetch, type VaultsCore } from '@/shared/testing/vaultsCore'
+import {
+  VAULTS_FOLDER,
+  createVaultsCore,
+  stubVaultsFetch,
+  type VaultsCore,
+} from '@/shared/testing/vaultsCore'
 import { getVaultSections } from '../lib/sections'
 import { WORDS } from '../words'
 import { useVaultSwitch } from './useVaultSwitch'
@@ -42,7 +47,10 @@ describe('useVaultSwitch', () => {
 
     const sections = getVaultSections(vaults.vaults.value, vaults.synced.value, FIRST.id, WORDS)
 
-    expect(sections.map((section) => section.title)).toStrictEqual(['On this phone', 'In Numen Sync'])
+    expect(sections.map((section) => section.title)).toStrictEqual([
+      'On this phone',
+      'In Numen Sync',
+    ])
     expect(sections[0]?.choices.map(({ name, isCurrent }) => ({ name, isCurrent }))).toStrictEqual([
       { name: 'numen', isCurrent: true },
       { name: 'Garden', isCurrent: false },
@@ -55,7 +63,9 @@ describe('useVaultSwitch', () => {
   it('offers no Numen Sync section while no synced vault waits', async () => {
     const { vaults } = await loadVaults(createVaultsCore([FIRST]))
 
-    expect(getVaultSections(vaults.vaults.value, vaults.synced.value, FIRST.id, WORDS)).toHaveLength(1)
+    expect(
+      getVaultSections(vaults.vaults.value, vaults.synced.value, FIRST.id, WORDS),
+    ).toHaveLength(1)
   })
 
   it('opens the vault chosen', async () => {
@@ -69,7 +79,10 @@ describe('useVaultSwitch', () => {
   })
 
   it('makes an empty vault in a new folder of the phone and opens it', async () => {
-    const core = createVaultsCore([FIRST, { id: 'vault-2', name: 'Vault', path: `${VAULTS_FOLDER}/Vault` }])
+    const core = createVaultsCore([
+      FIRST,
+      { id: 'vault-2', name: 'Vault', path: `${VAULTS_FOLDER}/Vault` },
+    ])
     const { vaults, opened } = await loadVaults(core)
 
     await vaults.create()
@@ -83,7 +96,10 @@ describe('useVaultSwitch', () => {
   })
 
   it('makes a vault of a synced vault chosen in the sheet, connects it and opens it', async () => {
-    const core = createVaultsCore([FIRST], [{ remoteId: 'remote-Books', name: 'Books', vaultId: '' }])
+    const core = createVaultsCore(
+      [FIRST],
+      [{ remoteId: 'remote-Books', name: 'Books', vaultId: '' }],
+    )
     const { vaults, opened } = await loadVaults(core)
     const [, synced] = getVaultSections(vaults.vaults.value, vaults.synced.value, FIRST.id, WORDS)
 

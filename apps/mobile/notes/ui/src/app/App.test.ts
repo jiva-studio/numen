@@ -12,7 +12,12 @@ import { VAULTS_FOLDER, createVaultsCore, stubVaultsFetch } from '@/shared/testi
 import App from './App.vue'
 
 const plugin = vi.hoisted(() => ({
-  start: vi.fn(async () => ({ port: 45123, dir: '/data', token: 't0ken', syncService: 'test.sync.service' })),
+  start: vi.fn(async () => ({
+    port: 45123,
+    dir: '/data',
+    token: 't0ken',
+    syncService: 'test.sync.service',
+  })),
 }))
 
 vi.mock('@capacitor/core', async (importOriginal) => ({
@@ -47,7 +52,10 @@ function answerWith(answers: Record<string, Answer>) {
       headers: { 'content-type': 'application/json' },
     })
   })
-  return { getBodies: (method: string) => requests.filter((one) => one.method === method).map((one) => one.body) }
+  return {
+    getBodies: (method: string) =>
+      requests.filter((one) => one.method === method).map((one) => one.body),
+  }
 }
 
 const note = (path: string) => ({ path, name: path.split('/').pop(), isNote: true })
@@ -55,10 +63,15 @@ const note = (path: string) => ({ path, name: path.split('/').pop(), isNote: tru
 type Mounted = ReturnType<typeof mount>
 
 const getListedPaths = (app: Mounted) =>
-  app.get('[data-testid="note-list"]').findAll('[data-testid="file-row"]').map((row) => row.attributes('data-path'))
+  app
+    .get('[data-testid="note-list"]')
+    .findAll('[data-testid="file-row"]')
+    .map((row) => row.attributes('data-path'))
 
 const getButton = (app: Mounted, name: string) => {
-  const found = app.findAll('button').find((button) => button.attributes('aria-label') === name || button.text() === name)
+  const found = app
+    .findAll('button')
+    .find((button) => button.attributes('aria-label') === name || button.text() === name)
   if (!found) throw new Error(`no button ${name}`)
   return found
 }
@@ -70,7 +83,12 @@ async function tap(app: Mounted, selector: string): Promise<void> {
 
 beforeEach(() => {
   plugin.start.mockReset()
-  plugin.start.mockResolvedValue({ port: 45123, dir: '/data', token: 't0ken', syncService: 'test.sync.service' })
+  plugin.start.mockResolvedValue({
+    port: 45123,
+    dir: '/data',
+    token: 't0ken',
+    syncService: 'test.sync.service',
+  })
 })
 
 afterEach(() => {
@@ -101,7 +119,12 @@ describe('App startup and page wiring', () => {
     expect(plugin.start).toHaveBeenCalledTimes(1)
     expect(app.getComponent(PlexTab).props('path')).toBe('Cooking.md')
     expect(app.find('[data-testid="note-page"]').exists()).toBe(false)
-    expect(getListedPaths(app)).toStrictEqual(['Bread.md', 'Cooking.md', 'Guide.pdf', 'Recipes/Soup.md'])
+    expect(getListedPaths(app)).toStrictEqual([
+      'Bread.md',
+      'Cooking.md',
+      'Guide.pdf',
+      'Recipes/Soup.md',
+    ])
 
     app.unmount()
   })
@@ -141,7 +164,8 @@ describe('App startup and page wiring', () => {
     const app = mount(App, { attachTo: document.body })
     await flushPromises()
 
-    const getRow = (path: string) => app.get(`[data-testid="note-list"] [data-testid="file-row"][data-path="${path}"]`)
+    const getRow = (path: string) =>
+      app.get(`[data-testid="note-list"] [data-testid="file-row"][data-path="${path}"]`)
     expect(getRow('Books/Guide.pdf').find('[aria-label="Not downloaded"]').exists()).toBe(true)
     expect(getRow('Cooking.md').find('[aria-label="Not downloaded"]').exists()).toBe(false)
     app.unmount()
@@ -149,7 +173,9 @@ describe('App startup and page wiring', () => {
 
   it('downloads a file that is not on the phone before Plex centers it', async () => {
     const core = answerWith({
-      ListFiles: { entries: [note('Cooking.md'), { path: 'Guide.pdf', name: 'Guide.pdf', isAbsent: true }] },
+      ListFiles: {
+        entries: [note('Cooking.md'), { path: 'Guide.pdf', name: 'Guide.pdf', isAbsent: true }],
+      },
     })
     const app = mount(App, { attachTo: document.body })
     await flushPromises()
@@ -201,7 +227,9 @@ describe('App startup and page wiring', () => {
   })
 
   it('says the generic formatted message when NumenCore.start rejects with a native exception', async () => {
-    const caughtError = new CapacitorException('mkdir /data/user/0/md.numen.sample/files/vault: permission denied')
+    const caughtError = new CapacitorException(
+      'mkdir /data/user/0/md.numen.sample/files/vault: permission denied',
+    )
     plugin.start.mockRejectedValueOnce(caughtError)
     const app = mount(App, { attachTo: document.body })
     await flushPromises()
@@ -237,7 +265,10 @@ describe('App and the vaults of the phone', () => {
       { id: 'vault-1', name: 'numen', path: '/data/vault' },
       { id: 'vault-2', name: 'Garden', path: `${VAULTS_FOLDER}/Garden` },
     ])
-    const notesOf: Record<string, readonly string[]> = { 'vault-1': ['Cooking.md'], 'vault-2': ['Seeds.md'] }
+    const notesOf: Record<string, readonly string[]> = {
+      'vault-1': ['Cooking.md'],
+      'vault-2': ['Seeds.md'],
+    }
     vi.stubGlobal(
       'fetch',
       stubVaultsFetch(core, (method) =>
@@ -250,8 +281,8 @@ describe('App and the vaults of the phone', () => {
 
     await getButton(app, 'numen, switch vault').trigger('click')
     await flushPromises()
-    const garden = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((button) =>
-      button.textContent?.includes('Garden'),
+    const garden = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+      (button) => button.textContent?.includes('Garden'),
     )
     garden?.click()
     await flushPromises()

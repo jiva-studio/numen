@@ -50,7 +50,7 @@ const pages = usePage()
 const items = useVaultItems({
   files: props.files,
   notes: props.notes,
-  watch: props.watch,
+  watch: props.watchVault,
   view,
   pages,
   onFocus: (path) => emit('focus', path),
@@ -59,7 +59,9 @@ const items = useVaultItems({
 const talk = useChats(props.chats, props.ask, CHAT_WORDS.now)
 
 const noteFile = computed(() => findPageFile(items.files.value, pages.shown.value))
-const chat = computed(() => talk.chats.value.find((one) => one.id === getPageChatId(pages.shown.value)))
+const chat = computed(() =>
+  talk.chats.value.find((one) => one.id === getPageChatId(pages.shown.value)),
+)
 const chatId = computed(() => getPageChatId(pages.page.value))
 const answer = computed(() => {
   const turn = talk.answerTurn.value
@@ -105,7 +107,12 @@ function onSend(text: string): void {
 </script>
 
 <template>
-  <ScreenSwitch :model-value="pages.layer.value" class="home-screen" :screens="LAYERS" :is-swipeable="false">
+  <ScreenSwitch
+    :model-value="pages.layer.value"
+    class="home-screen"
+    :screens="LAYERS"
+    :is-swipeable="false"
+  >
     <template #views>
       <HomeViews
         v-model="view"
@@ -141,7 +148,9 @@ function onSend(text: string): void {
         @open="onOpenItem"
         @undo="talk.undo(chat.id, $event)"
       />
-      <div v-else-if="pages.page.value?.kind === 'sync'" class="home-screen__sync"><slot name="sync" /></div>
+      <div v-else-if="pages.page.value?.kind === 'sync'" class="home-screen__sync">
+        <slot name="sync" />
+      </div>
     </template>
   </ScreenSwitch>
   <HomeFoot

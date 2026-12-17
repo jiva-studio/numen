@@ -24,7 +24,9 @@ function createVault(answer: () => object | Promise<object>) {
     },
   })
   const errors: string[] = []
-  const downloads = useDownload(createFileApi(createMobileClients(transport).files), (text) => errors.push(text))
+  const downloads = useDownload(createFileApi(createMobileClients(transport).files), (text) =>
+    errors.push(text),
+  )
   return { downloads, fetched, dropped, errors }
 }
 
@@ -50,7 +52,9 @@ describe('useDownload', () => {
 
   it('names the file being downloaded and starts no second download meanwhile', async () => {
     let finish: (answer: object) => void = () => undefined
-    const { downloads, fetched } = createVault(() => new Promise<object>((resolve) => (finish = resolve)))
+    const { downloads, fetched } = createVault(
+      () => new Promise<object>((resolve) => (finish = resolve)),
+    )
 
     const first = downloads.download('Books/Guide.pdf')
     await Promise.resolve()

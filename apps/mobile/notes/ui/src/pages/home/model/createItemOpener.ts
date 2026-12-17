@@ -21,7 +21,9 @@ interface OpenItemDeps {
  */
 export function createItemOpener(deps: OpenItemDeps) {
   return async (path: string): Promise<void> => {
-    const file = deps.files.value.find((one) => one.path === path) ?? createVaultFile(path, path.endsWith('.md'), false)
+    const file =
+      deps.files.value.find((one) => one.path === path) ??
+      createVaultFile(path, path.endsWith('.md'), false)
     if (file.isAbsent) {
       if (!(await deps.download(path))) return
       deps.markDownloaded(path)

@@ -31,7 +31,7 @@ function onVaultOpened(vault: Vault): void {
       :notes="services.notes"
       :files="services.files"
       :vaults="services.vaults"
-      :watch="services.watchVault"
+      :watch-vault="services.watchVault"
       :requested="services.focus.requested.value"
       @focus="services.focus.setLastPath"
       @vault-opened="onVaultOpened"
@@ -50,7 +50,9 @@ function onVaultOpened(vault: Vault): void {
         <SyncPage :identity="services.identity" :sync="services.sync" :words="services.words" />
       </template>
     </HomeScreen>
-    <p v-else-if="startError" class="app__error" role="alert" data-testid="error">{{ startError }}</p>
+    <p v-else-if="startError" class="app__error" role="alert" data-testid="error">
+      {{ startError }}
+    </p>
   </main>
 </template>
 

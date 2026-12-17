@@ -11,6 +11,10 @@ describe('the notice of the screen', () => {
   })
 
   it('draws nothing without a text', () => {
-    expect(mount(HomeNotice, { props: { text: '' } }).find('[role="alert"]').exists()).toBe(false)
+    expect(
+      mount(HomeNotice, { props: { text: '' } })
+        .find('[role="alert"]')
+        .exists(),
+    ).toBe(false)
   })
 })

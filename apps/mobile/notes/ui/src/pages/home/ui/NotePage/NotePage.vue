@@ -33,7 +33,9 @@ function onOpen(path: string | undefined): void {
 
 /* -------------------------------- Helpers --------------------------------- */
 function findPath(title: string): string | undefined {
-  return props.files.find((one) => one.title === title || one.path === title || one.path === `${title}.md`)?.path
+  return props.files.find(
+    (one) => one.title === title || one.path === title || one.path === `${title}.md`,
+  )?.path
 }
 </script>
 

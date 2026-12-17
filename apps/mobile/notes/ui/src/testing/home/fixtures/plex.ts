@@ -24,7 +24,9 @@ const [loadModule] = Object.values(MODULES)
 
 const servePageFiles = ((input: RequestInfo | URL) => {
   const url = String(input instanceof Request ? input.url : input)
-  return Promise.resolve(new Response(url.endsWith('manifest.json') ? JSON.stringify(MANIFEST) : ''))
+  return Promise.resolve(
+    new Response(url.endsWith('manifest.json') ? JSON.stringify(MANIFEST) : ''),
+  )
 }) as typeof fetch
 
 /** What the phone screen hands the plex: the clients of the core, the note in focus, and where a note it opens goes. */

@@ -10,7 +10,7 @@ export interface HomeScreenProps {
   readonly notes: NoteApi
   readonly files: FileApi
   readonly vaults: VaultApi
-  readonly watch: WatchVaultChanges
+  readonly watchVault: WatchVaultChanges
   readonly ask?: Ask
   readonly chats?: readonly Chat[]
   readonly requested?: { readonly path: string } | null

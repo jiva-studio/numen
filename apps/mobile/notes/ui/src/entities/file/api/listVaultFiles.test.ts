@@ -7,7 +7,13 @@ import { createCoreTransport } from '@numen/core-client/testing'
 import { createMobileClients } from '@/shared/api/clients'
 import { createFileApi } from './files'
 
-type Entry = { path: string; name: string; isFolder?: boolean; isNote?: boolean; isAbsent?: boolean }
+type Entry = {
+  path: string
+  name: string
+  isFolder?: boolean
+  isNote?: boolean
+  isAbsent?: boolean
+}
 
 function createVault(folders: Readonly<Record<string, readonly Entry[]>>) {
   const asked: string[] = []
@@ -37,9 +43,21 @@ describe('createFileApi.listVaultFiles', () => {
     })
 
     expect(await api.listVaultFiles()).toStrictEqual([
-      { path: 'Recipes/Bread.md', title: 'Bread', folder: 'Recipes', kind: 'text', isAbsent: false },
+      {
+        path: 'Recipes/Bread.md',
+        title: 'Bread',
+        folder: 'Recipes',
+        kind: 'text',
+        isAbsent: false,
+      },
       { path: 'Cooking.md', title: 'Cooking', folder: '', kind: 'text', isAbsent: false },
-      { path: 'Recipes/Winter/soup.jpg', title: 'soup.jpg', folder: 'Recipes/Winter', kind: 'image', isAbsent: false },
+      {
+        path: 'Recipes/Winter/soup.jpg',
+        title: 'soup.jpg',
+        folder: 'Recipes/Winter',
+        kind: 'image',
+        isAbsent: false,
+      },
     ])
   })
 

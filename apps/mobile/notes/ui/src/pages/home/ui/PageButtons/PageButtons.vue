@@ -24,7 +24,12 @@ function onEdit(): void {
   <FloatingButton :label="WORDS.back" data-testid="back" @click="onBack">
     <ChevronLeft :size="22" aria-hidden="true" />
   </FloatingButton>
-  <FloatingButton v-if="isNote" :text="isEditing ? WORDS.done : WORDS.edit" data-testid="edit" @click="onEdit">
+  <FloatingButton
+    v-if="isNote"
+    :text="isEditing ? WORDS.done : WORDS.edit"
+    data-testid="edit"
+    @click="onEdit"
+  >
     <Check v-if="isEditing" :size="20" aria-hidden="true" />
     <Pencil v-else :size="20" aria-hidden="true" />
   </FloatingButton>

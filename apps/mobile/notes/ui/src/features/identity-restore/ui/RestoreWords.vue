@@ -17,7 +17,9 @@ const emit = defineEmits<{ 'update:text': [text: string]; restore: []; cancel: [
 
 /* --------------------------------- State ---------------------------------- */
 const countNote = computed(() => getWordCountNote(props.text))
-const problemId = computed(() => (props.problem === IDENTITY_WORDS.invalidWords ? 'invalid-words' : 'restore-problem'))
+const problemId = computed(() =>
+  props.problem === IDENTITY_WORDS.invalidWords ? 'invalid-words' : 'restore-problem',
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onInput(event: Event): void {
@@ -43,12 +45,19 @@ function onInput(event: Event): void {
       />
     </label>
     <p v-if="countNote" class="restore__note">{{ countNote }}</p>
-    <p v-if="problem" class="restore__problem" role="alert" :data-testid="problemId">{{ problem }}</p>
+    <p v-if="problem" class="restore__problem" role="alert" :data-testid="problemId">
+      {{ problem }}
+    </p>
     <div v-if="isBusy" class="restore__waiting">
       <Spinner />
       <span>{{ WORDS.restoring }}</span>
     </div>
-    <Button class="restore__action" :disabled="isBusy" data-testid="restore" @click="emit('restore')">
+    <Button
+      class="restore__action"
+      :disabled="isBusy"
+      data-testid="restore"
+      @click="emit('restore')"
+    >
       {{ WORDS.restore }}
     </Button>
     <Button

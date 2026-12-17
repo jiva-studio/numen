@@ -37,7 +37,9 @@ function getSides(entries: readonly Entry[], focus: string) {
   const entry = entries.find((one) => one.path === focus)
   const findReferrers = (side: 'parents' | 'children' | 'jumps') =>
     entries.filter((one) => one[side]?.includes(focus)).map((one) => one.path)
-  const join = (own: readonly string[] | undefined, other: readonly string[]) => [...new Set([...(own ?? []), ...other])]
+  const join = (own: readonly string[] | undefined, other: readonly string[]) => [
+    ...new Set([...(own ?? []), ...other]),
+  ]
   return {
     parents: join(entry?.parents, findReferrers('children')),
     children: join(entry?.children, findReferrers('parents')),
@@ -47,7 +49,10 @@ function getSides(entries: readonly Entry[], focus: string) {
 
 function getGraph(entries: readonly Entry[], focus: string) {
   if (!entries.some((entry) => entry.path === focus)) return {}
-  const toNote = (path: string) => ({ path, title: entries.find((entry) => entry.path === path)?.title ?? path })
+  const toNote = (path: string) => ({
+    path,
+    title: entries.find((entry) => entry.path === path)?.title ?? path,
+  })
   const { parents, children, jumps } = getSides(entries, focus)
   return {
     focus: toNote(focus),
@@ -66,29 +71,36 @@ function getGraph(entries: readonly Entry[], focus: string) {
 
 /** The core of the phone screen and the clients the page reaches it through. */
 export function createStoryCore() {
-  const vaults: { id: string; name: string; home: string; entries: readonly Entry[] }[] = VAULTS.map((vault) => ({
-    ...vault,
-  }))
+  const vaults: { id: string; name: string; home: string; entries: readonly Entry[] }[] =
+    VAULTS.map((vault) => ({
+      ...vault,
+    }))
   const addVault = (name: string): string => {
     const id = `vault-${vaults.length + 1}`
     vaults.push({ id, name, home: '', entries: [] })
     return id
   }
   let openId = vaults[0]?.id ?? ''
-  const getVault = () => vaults.find((vault) => vault.id === openId) ?? vaults[0]!
+  const getVault = () => vaults.find((vault) => vault.id === openId) ?? vaults[0]
   const setEntry = (path: string, change: Partial<Entry>): void => {
     const vault = getVault()
-    vault.entries = vault.entries.map((entry) => (entry.path === path ? { ...entry, ...change } : entry))
+    vault.entries = vault.entries.map((entry) =>
+      entry.path === path ? { ...entry, ...change } : entry,
+    )
   }
   const transport = createCoreTransport({
     notes: {
       getOpeningNote: () => ({ note: { path: getVault().home } }),
-      readNote: (request) => ({ body: getVault().entries.find((entry) => entry.path === request.path)?.body ?? '' }),
+      readNote: (request) => ({
+        body: getVault().entries.find((entry) => entry.path === request.path)?.body ?? '',
+      }),
       writeNote: (request) => {
         setEntry(request.path, { body: request.body })
         return {}
       },
-      listRelatedNotes: (request) => ({ graphs: request.paths.map((path) => getGraph(getVault().entries, path)) }),
+      listRelatedNotes: (request) => ({
+        graphs: request.paths.map((path) => getGraph(getVault().entries, path)),
+      }),
     },
     files: {
       listFiles: (request) => ({ entries: listFolder(getVault(), request.path) }),
@@ -101,17 +113,22 @@ export function createStoryCore() {
       getVaultState: () => ({ id: getVault().id, name: getVault().name }),
     },
     vaultsService: {
-      listVaults: () => ({ vaults: vaults.map(({ id, name }) => ({ id, name, path: `/phone/${name}` })) }),
+      listVaults: () => ({
+        vaults: vaults.map(({ id, name }) => ({ id, name, path: `/phone/${name}` })),
+      }),
       openVault: (request) => {
         openId = request.id
         return {}
       },
-      addVault: (request) => ({ vault: { id: addVault(request.name), name: request.name, path: request.path } }),
+      addVault: (request) => ({
+        vault: { id: addVault(request.name), name: request.name, path: request.path },
+      }),
     },
   })
   const remoteVaults: MobileClients['remoteVaults'] = {
     listRemoteVaults: () => Promise.resolve(asValue([{ ...READING, sizeBytes: 0, vaultId: '' }])),
-    suggestVaultPath: (name) => Promise.resolve(asValue({ folder: '/phone', path: `/phone/${name}`, isTaken: false })),
+    suggestVaultPath: (name) =>
+      Promise.resolve(asValue({ folder: '/phone', path: `/phone/${name}`, isTaken: false })),
     openRemoteVault: () => {
       openId = addVault(READING.name)
       return Promise.resolve(asValue(openId))
