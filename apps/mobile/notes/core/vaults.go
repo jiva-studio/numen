@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
@@ -59,13 +60,14 @@ func serveInVaultsFolder(w http.ResponseWriter, r *http.Request, vaultsDir strin
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	folder := filepath.Clean(request.GetPath())
-	if !filepath.IsAbs(folder) || filepath.Dir(folder) != vaultsDir {
+	asked := filepath.Clean(request.GetPath())
+	name := filepath.Base(asked)
+	if !filepath.IsAbs(asked) || filepath.Dir(asked) != vaultsDir || strings.Contains(name, "..") {
 		http.Error(w, "a vault of the phone is a folder in "+vaultsDir, http.StatusForbidden)
 		return
 	}
 	if isFolderMade {
-		if err := os.Mkdir(folder, 0o755); err != nil && !errors.Is(err, os.ErrExist) {
+		if err := os.Mkdir(filepath.Join(vaultsDir, name), 0o755); err != nil && !errors.Is(err, os.ErrExist) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
