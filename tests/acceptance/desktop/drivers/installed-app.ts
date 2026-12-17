@@ -1,64 +1,40 @@
-/** The application as a person gets it: the package of the latest nightly release, installed and started in the system. */
+/** The application as a person gets it: the installer built from this commit, installed and started in the system. */
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { Readable } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 
-const RELEASES = 'https://api.github.com/repos/jiva-studio/numen/releases?per_page=50'
-const PACKAGES: Readonly<Partial<Record<string, string>>> = {
-  darwin: 'numen-macos.dmg',
-  win32: 'numen-windows-setup.exe',
+const INSTALLERS: Readonly<Partial<Record<string, RegExp>>> = {
+  darwin: /^Numen-.+\.dmg$/u,
+  win32: /^Numen-.+\.exe$/u,
 }
 const WINDOWS_PROGRAM = 'C:\\Program Files\\Numen\\numen-notes.exe'
 const WINDOW_OWNER_SOURCE = fileURLToPath(new URL('../support/window-owner.swift', import.meta.url))
 const WINDOW_LIMIT_MS = 60_000
 const POLL_MS = 2_000
 
-export type Release = {
-  readonly tag_name: string
-  readonly prerelease: boolean
-  readonly assets: readonly { readonly name: string; readonly browser_download_url: string }[]
+/** The installer for the platform in the folder the run downloaded its release builds to. */
+export const findInstaller = (folder: string | undefined, platform: string): string | undefined => {
+  const pattern = INSTALLERS[platform]
+  if (!folder || pattern === undefined || !fs.existsSync(folder)) return undefined
+  const name = fs.readdirSync(folder).find((one) => pattern.test(one))
+  return name === undefined ? undefined : path.join(folder, name)
 }
 
-export const isInstallable = (): boolean => process.platform in PACKAGES
-
-/** The releases come newest first. */
-export const pickNightly = (releases: readonly Release[]): Release | undefined =>
-  releases.find((one) => one.prerelease && one.tag_name.includes('-nightly.'))
-
-const fetchOk = async (address: string): Promise<Response> => {
-  const token = process.env.GITHUB_TOKEN
-  const response = await fetch(address, {
-    headers: {
-      'User-Agent': 'numen-acceptance',
-      ...(token && { Authorization: `Bearer ${token}` }),
-    },
-  })
-  if (!response.ok) throw new Error(`${address} answered ${response.status}`)
-  return response
-}
+export const getInstaller = (): string | undefined =>
+  findInstaller(process.env.NUMEN_INSTALLERS, process.platform)
 
 export class InstalledApp {
   private folder: string | undefined
   private owner: string | undefined
   private isStarted = false
 
-  async install(): Promise<void> {
-    const name = PACKAGES[process.platform]
-    if (name === undefined) throw new Error(`no package is installed on ${process.platform}`)
-    const release = pickNightly((await (await fetchOk(RELEASES)).json()) as Release[])
-    const asset = release?.assets.find((one) => one.name === name)
-    if (asset === undefined) throw new Error(`the latest nightly release has no file ${name}`)
+  install(installer: string): void {
     this.folder = fs.mkdtempSync(path.join(os.tmpdir(), 'numen-installed-'))
-    const file = path.join(this.folder, name)
-    const response = await fetchOk(asset.browser_download_url)
-    await pipeline(Readable.fromWeb(response.body as never), fs.createWriteStream(file))
-    if (process.platform === 'darwin') this.installFromDiskImage(file)
-    else execFileSync(file, ['/S'])
+    if (process.platform === 'darwin') this.installFromDiskImage(installer)
+    else execFileSync(installer, ['/S'])
   }
 
   private installFromDiskImage(file: string): void {

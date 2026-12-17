@@ -3,6 +3,10 @@ name: Live Guests
 on:
   workflow_dispatch:
     inputs:
+      installers-run:
+        description: 'ID of a run of Release, or of Nightly, whose installers the guests install; empty installs none'
+        type: string
+        default: ''
       features:
         description: 'feature files under features/, separated by spaces; empty is all'
         type: string
@@ -12,11 +16,14 @@ on:
         type: string
         default: chromium webkit
       live-guests:
-        description: 'JSON list of the guests the live scenarios run in: the name of the system, the label of its runners, the artifact of its build, and optionally the engines to run and the way to record its screen'
+        description: 'JSON list of the guests the live scenarios run in: the name of the system, the label of its runners, the artifact of its build, the artifact of its release installer, and optionally the engines to run and the way to record its screen'
         type: string
-        default: '[{"os":"macOS","runner":"numen-macos-26","build":"e2e-build-darwin-arm64","capture":"screen"},{"os":"Windows","runner":"numen-windows-11","build":"e2e-build-windows-arm64","engines":"chromium","capture":"gdigrab"}]'
+        default: '[{"os":"macOS","runner":"numen-macos-26","build":"e2e-build-darwin-arm64","installer":"numen-macos-universal","capture":"screen"},{"os":"Windows","runner":"numen-windows-11","build":"e2e-build-windows-arm64","installer":"numen-windows-amd64","engines":"chromium","capture":"gdigrab"}]'
   workflow_call:
     inputs:
+      installers-run:
+        type: string
+        default: ''
       features:
         type: string
         default: ''
@@ -25,7 +32,7 @@ on:
         default: chromium webkit
       live-guests:
         type: string
-        default: '[{"os":"macOS","runner":"numen-macos-26","build":"e2e-build-darwin-arm64","capture":"screen"},{"os":"Windows","runner":"numen-windows-11","build":"e2e-build-windows-arm64","engines":"chromium","capture":"gdigrab"}]'
+        default: '[{"os":"macOS","runner":"numen-macos-26","build":"e2e-build-darwin-arm64","installer":"numen-macos-universal","capture":"screen"},{"os":"Windows","runner":"numen-windows-11","build":"e2e-build-windows-arm64","installer":"numen-windows-amd64","engines":"chromium","capture":"gdigrab"}]'
     secrets:
       NUMEN_ACCEPTANCE_TESTS_OPENROUTER_KEY:
         required: false
@@ -36,6 +43,7 @@ env:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build-macos:
@@ -188,7 +196,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.live-guests || '[{"os":"macOS","runner":"numen-macos-26","build":"e2e-build-darwin-arm64","capture":"screen"},{"os":"Windows","runner":"numen-windows-11","build":"e2e-build-windows-arm64","engines":"chromium","capture":"gdigrab"}]') }}
+        include: ${{ fromJSON(inputs.live-guests || '[{"os":"macOS","runner":"numen-macos-26","build":"e2e-build-darwin-arm64","installer":"numen-macos-universal","capture":"screen"},{"os":"Windows","runner":"numen-windows-11","build":"e2e-build-windows-arm64","installer":"numen-windows-amd64","engines":"chromium","capture":"gdigrab"}]') }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -211,6 +219,15 @@ jobs:
           archive="$RUNNER_TEMP/e2e-build.tar"
           if command -v cygpath > /dev/null; then archive=$(cygpath -u "$archive"); fi
           tar -xf "$archive"
+
+      - name: Download the installer
+        if: ${{ inputs.installers-run != '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.installer }}
+          path: ${{ runner.temp }}/installers
+          run-id: ${{ inputs.installers-run }}
+          github-token: ${{ github.token }}
 
       - name: Record the screen of the system
         if: ${{ matrix.capture == 'gdigrab' }}
@@ -235,6 +252,7 @@ jobs:
         env:
           GUEST_ENGINES: ${{ matrix.engines }}
           GUEST_CAPTURE: ${{ matrix.capture }}
+          NUMEN_INSTALLERS: ${{ inputs.installers-run != '' && format('{0}/installers', runner.temp) || '' }}
           PLAYWRIGHT_VIDEO: '1'
           PWTEST_BLOB_DO_NOT_REMOVE: '1'
           NUMEN_ACCEPTANCE_TESTS_OPENROUTER_KEY: ${{ secrets.NUMEN_ACCEPTANCE_TESTS_OPENROUTER_KEY }}
