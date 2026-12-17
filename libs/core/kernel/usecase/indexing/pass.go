@@ -21,8 +21,7 @@ type pass struct {
 	waits          wakeWaits
 	vectorSkips    SkippedVectors
 	textSkips      SkippedTexts
-	drainSources   func() map[string]domain.Vault
-	v              domain.Vault
+	session        *Session
 	isRebuild      bool
 	isIndexChanged bool
 	quietTimer     <-chan time.Time
@@ -77,7 +76,7 @@ func (p *pass) reportIndexChanged(ctx context.Context, isStoppedByWake bool) {
 		return
 	}
 	p.isIndexChanged = false
-	p.env.notifyIndexChanged(ctx, p.v)
+	p.env.notifyIndexChanged(ctx, p.session.vault)
 }
 
 func (p *pass) recordIndexChanged(isChanged bool) {
@@ -103,12 +102,12 @@ func (p *pass) readNotes(ctx context.Context, read ReadNotes) bool {
 		return false
 	}
 
-	events.ReportNotes(p.v, res.Notes)
+	events.ReportNotes(p.session.vault, res.Notes)
 	return true
 }
 
 func (p *pass) embedRecognized(ctx context.Context) (isStoppedByWake bool) {
-	target := p.drainSources()
+	target := p.session.drain()
 	if len(target) == 0 {
 		return false
 	}
@@ -122,7 +121,7 @@ func (p *pass) indexTexts(ctx context.Context) (isStoppedByWake bool) {
 	rebuild := p.isRebuild
 	p.isRebuild = false
 	events := p.events
-	making, err := p.env.openReading(ctx, p.v, rebuild)
+	making, err := p.env.openReading(ctx, p.session.vault, rebuild)
 	if err != nil {
 		events.ReportTask(work.Task{ID: work.IndexingTexts, Title: taskIndexingTexts, Error: err.Error()})
 		return false
@@ -145,12 +144,12 @@ func (p *pass) indexTexts(ctx context.Context) (isStoppedByWake bool) {
 	}}
 
 	events.ReportTask(work.Task{ID: work.IndexingTexts, Title: taskIndexingTexts, Cancel: cancel.request})
-	res, read := making.IndexTexts(texts, p.v, reporting)
+	res, read := making.IndexTexts(texts, p.session.vault, reporting)
 	p.recordIndexChanged(res.Extracted > 0 || res.Removed > 0)
 	switch {
 	case read == nil:
 		if res.Extracted > 0 {
-			events.ReportTexts(p.v, res)
+			events.ReportTexts(p.session.vault, res)
 		}
 		events.FinishTask(work.IndexingTexts)
 	case errors.Is(read, context.Canceled):
@@ -203,7 +202,7 @@ func (p *pass) embed(ctx context.Context) (isStoppedByWake bool) {
 	if !source.IsDescribed() || p.paused.timer != nil {
 		return false
 	}
-	plan := p.env.planVectors(ctx, p.v)
+	plan := p.env.planVectors(ctx, p.session.vault)
 	if !plan.hasPending {
 		p.events.FinishTask(work.MakingVectors)
 		return false
@@ -260,7 +259,7 @@ func (p *pass) makeVectors(
 		events.ReportTask(work.Task{ID: work.MakingVectors, Title: "Indexing", Error: err.Error()})
 	}
 
-	making, err := p.env.openReading(ctx, p.v, false)
+	making, err := p.env.openReading(ctx, p.session.vault, false)
 	if err != nil {
 		failed(err)
 		return vaultreading.EmbedResult{}, false
@@ -280,7 +279,7 @@ func (p *pass) makeVectors(
 		events.ReportTask(pos)
 	}}
 
-	res, err = making.MakeVectors(items, p.v, reporting)
+	res, err = making.MakeVectors(items, p.session.vault, reporting)
 	switch {
 	case err == nil:
 		p.vectorSkips.SetChunks(res.Skipped, plan.generation)

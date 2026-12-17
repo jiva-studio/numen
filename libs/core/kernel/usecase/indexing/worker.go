@@ -156,7 +156,7 @@ func (w *Worker) notifyIndexChanged(ctx context.Context, v domain.Vault) {
 func (w *Worker) newPass(s *Session, rebuild bool) *pass {
 	return &pass{
 		env: w, events: w.events, waits: s.signals, vectorSkips: w.vectorSkips, textSkips: w.textSkips,
-		drainSources: s.drain, v: s.vault, isRebuild: rebuild,
+		session: s, isRebuild: rebuild,
 		paused: sourcePause{waitUntil: func(at time.Time) <-chan time.Time { return w.createTimer(max(at.Sub(w.now()), shortestPause)) }},
 	}
 }
