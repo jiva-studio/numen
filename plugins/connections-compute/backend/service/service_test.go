@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"crypto/ed25519"
 	"encoding/binary"
 	"net/http"
 	"slices"
@@ -21,11 +22,13 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/computeprotocol"
 	"github.com/jiva-studio/numen/libs/shared/computeprotocol/computetest"
 	computev1 "github.com/jiva-studio/numen/libs/shared/computeprotocol/gen/numen/compute/v1"
+	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol/signintest"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/embedding"
 	accountadapter "github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/requestid"
-	"github.com/jiva-studio/numen/plugins/connections-compute/backend/testsupport/signintest"
 )
 
 // index is the index of the core for one vault: it keeps the query vector of each search and answers the chunks
@@ -58,6 +61,12 @@ type world struct {
 	index    *index
 }
 
+// isSignedForCompute reports whether the device signed the message under the plugin id of Compute, the one the
+// server opens a session of Compute for.
+func isSignedForCompute(deviceSignKey, message, signature []byte) bool {
+	return len(signature) == ed25519.SignatureSize && identity.VerifyForPlugin(deviceSignKey, computeprotocol.SignInPluginID, message, [ed25519.SignatureSize]byte(signature))
+}
+
 func newWorld(t *testing.T, tokens ...string) world {
 	t.Helper()
 	identityHost := accounttest.NewFake(t, computeprotocol.SignInPluginID)
@@ -65,9 +74,9 @@ func newWorld(t *testing.T, tokens ...string) world {
 	if err != nil {
 		t.Fatal(err)
 	}
-	signIn := signintest.NewServer(t, tokens...)
+	signIn := signintest.NewServer(t, isSignedForCompute, tokens...)
 	stand := computetest.NewServer(t, tokens[0])
-	stand.SetModel(embedding.Compute.Name, embedding.Compute.Dimensions)
+	stand.SetModel(embedding.GetComputeModel().Name, embedding.GetComputeModel().Dimensions)
 	settings := &addresses{}
 	settings.update(map[string]string{settingServer: stand.URL, settingSignInServer: signIn.URL})
 	places := &index{}
@@ -80,7 +89,7 @@ func newWorld(t *testing.T, tokens ...string) world {
 func TestTheSourceDescribesTheVectorsOfTheComputeModel(t *testing.T) {
 	described, err := newWorld(t, "session-1").source.Describe(t.Context())
 
-	if err != nil || described.Recipe != embedding.Compute.GetRecipe() || described.Width != 1024 || described.Concurrency != 1 || described.FloorHint <= 0 {
+	if err != nil || described.Recipe != embedding.GetComputeModel().GetRecipe() || described.Width != 1024 || described.Concurrency != 1 || described.FloorHint <= 0 {
 		t.Errorf("description = %+v, %v", described, err)
 	}
 }
@@ -92,9 +101,9 @@ func TestTheSourceIndexesThroughComputeAndOnlyTheTextOfTheChunksLeavesTheDevice(
 		{ChunkID: "7", Path: "Library/Moon.pdf", VersionID: "v3-moon", Text: "The moon pulls the sea"},
 	}
 
-	vectors, err := w.source.IndexTexts(t.Context(), searchsource.Place{VaultID: "vault-1", Recipe: embedding.Compute.GetRecipe()}, texts)
+	vectors, err := w.source.IndexTexts(t.Context(), searchsource.Place{VaultID: "vault-1", Recipe: embedding.GetComputeModel().GetRecipe()}, texts)
 
-	if err != nil || len(vectors) != 2 || len(vectors[0]) != embedding.Compute.Dimensions {
+	if err != nil || len(vectors) != 2 || len(vectors[0]) != embedding.GetComputeModel().Dimensions {
 		t.Fatalf("got %d vectors, %v", len(vectors), err)
 	}
 	sent := w.stand.ListEmbedRequests()
@@ -110,7 +119,7 @@ func TestTheSourceIndexesThroughComputeAndOnlyTheTextOfTheChunksLeavesTheDevice(
 
 func TestTheSourceSearchesTheIndexWithTheVectorOfTheQueryFromCompute(t *testing.T) {
 	w := newWorld(t, "session-1")
-	place := searchsource.Place{VaultID: "vault-1", Recipe: embedding.Compute.GetRecipe()}
+	place := searchsource.Place{VaultID: "vault-1", Recipe: embedding.GetComputeModel().GetRecipe()}
 
 	matches, err := w.source.SearchChunks(t.Context(), place, searchsource.Query{Text: "when is the tide high", Limit: 5, Floor: 0.8})
 	if err != nil {
@@ -171,7 +180,7 @@ func buildWAV(seconds int) []byte {
 	wav = binary.LittleEndian.AppendUint16(wav, 2)
 	wav = binary.LittleEndian.AppendUint16(wav, 16)
 	wav = append(wav, "data"...)
-	wav = binary.LittleEndian.AppendUint32(wav, uint32(seconds*byteRate))
+	wav = binary.LittleEndian.AppendUint32(wav, checkedint.ClampUint32(seconds*byteRate))
 	return append(wav, make([]byte, seconds*byteRate)...)
 }
 

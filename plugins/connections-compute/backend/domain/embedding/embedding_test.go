@@ -10,7 +10,7 @@ import (
 )
 
 func TestTheRecipeNamesEverythingThatDecidesAVector(t *testing.T) {
-	got := embedding.Compute.GetRecipe()
+	got := embedding.GetComputeModel().GetRecipe()
 
 	if got != "compute|intfloat/multilingual-e5-large|1024|512|mean|e5-prefixes" {
 		t.Errorf("recipe = %q", got)

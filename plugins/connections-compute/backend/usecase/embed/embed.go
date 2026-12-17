@@ -18,7 +18,7 @@ type Deps struct {
 	IDs      ports.RequestIDs
 }
 
-// Embed makes the vectors of the model embedding.Compute.
+// Embed makes the vectors of the model of the Compute server.
 type Embed struct {
 	deps  Deps
 	model embedding.Model
@@ -26,7 +26,7 @@ type Embed struct {
 
 // New returns the embedding over the dependencies.
 func New(deps Deps) *Embed {
-	return &Embed{deps: deps, model: embedding.Compute}
+	return &Embed{deps: deps, model: embedding.GetComputeModel()}
 }
 
 // IndexTexts returns one vector for each text of a chunk, in order.

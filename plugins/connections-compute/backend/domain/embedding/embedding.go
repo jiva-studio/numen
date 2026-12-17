@@ -34,11 +34,13 @@ type Model struct {
 	FloorHint float64
 }
 
-// Compute is the model of the Compute server. Its floor hint is the one measured for multilingual-e5-small,
-// whose similarities the larger model of the family shares.
-var Compute = Model{
-	From: "compute", Name: "intfloat/multilingual-e5-large", Dimensions: 1024, MaxTokens: 512, Pooling: "mean",
-	Handling: "e5-prefixes", FloorHint: 0.81,
+// GetComputeModel returns the model of the Compute server. Its floor hint is the one measured for
+// multilingual-e5-small, whose similarities the larger model of the family shares.
+func GetComputeModel() Model {
+	return Model{
+		From: "compute", Name: "intfloat/multilingual-e5-large", Dimensions: 1024, MaxTokens: 512, Pooling: "mean",
+		Handling: "e5-prefixes", FloorHint: 0.81,
+	}
 }
 
 // GetRecipe returns everything about the model that decides what a vector is, as one value.

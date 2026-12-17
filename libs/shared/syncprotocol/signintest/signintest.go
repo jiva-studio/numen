@@ -1,11 +1,10 @@
-// Package signintest is a sign-in server for the tests of the plugin: it gives challenges as the sync server
-// does, opens a session only for a signature the device made under the plugin id of Compute, and hands out the
+// Package signintest is the sign-in service of a sync server for the tests of a client that signs in: it gives
+// challenges as the server does, opens a session only for a signature its verifier accepts, and hands out the
 // tokens it is given.
 package signintest
 
 import (
 	"context"
-	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/binary"
 	"errors"
@@ -17,8 +16,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/jiva-studio/numen/libs/shared/computeprotocol"
-	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
@@ -30,9 +27,16 @@ const (
 	SessionLifetime = time.Hour
 )
 
-// Server is a running sign-in server. URL is its address.
+// Verify reports whether signature is a signature of the device key over the message a client signs to sign in.
+type Verify func(deviceSignKey, message, signature []byte) bool
+
+// Server is a running sign-in service. URL is its address.
 type Server struct {
+	syncv1connect.UnimplementedSignInServiceHandler
+
 	URL string
+
+	verify Verify
 
 	mu         sync.Mutex
 	tokens     []string
@@ -41,27 +45,30 @@ type Server struct {
 	issued     uint64
 }
 
-// NewServer starts a server that opens sessions with the tokens in order, the last one again once they run out,
-// and stops it when the test ends.
-func NewServer(t *testing.T, tokens ...string) *Server {
-	t.Helper()
-	s := &Server{tokens: tokens, challenges: map[string]*syncv1.GetChallengeResponse{}}
+// NewServer starts a service that opens sessions with the tokens in order, the last one again once they run out,
+// for the signatures verify accepts, and stops it when the test ends.
+func NewServer(tb testing.TB, verify Verify, tokens ...string) *Server {
+	tb.Helper()
+	if len(tokens) == 0 {
+		tb.Fatal("signintest: a server needs a token to hand out")
+	}
+	s := &Server{verify: verify, tokens: tokens, challenges: map[string]*syncv1.GetChallengeResponse{}}
 	mux := http.NewServeMux()
 	mux.Handle(syncv1connect.NewSignInServiceHandler(s))
 	web := httptest.NewServer(mux)
-	t.Cleanup(web.Close)
+	tb.Cleanup(web.Close)
 	s.URL = web.URL
 	return s
 }
 
-// CountSignIns returns how many sessions the server opened.
+// CountSignIns returns how many sessions the service opened.
 func (s *Server) CountSignIns() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.signIns
 }
 
-// GetChallenge gives a challenge for the key, valid for a minute.
+// GetChallenge gives a challenge for the key, valid for a minute, that names the address of the service.
 func (s *Server) GetChallenge(_ context.Context, req *connect.Request[syncv1.GetChallengeRequest]) (*connect.Response[syncv1.GetChallengeResponse], error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -74,16 +81,14 @@ func (s *Server) GetChallenge(_ context.Context, req *connect.Request[syncv1.Get
 	return connect.NewResponse(challenge), nil
 }
 
-// SignIn opens a session for a signature of the message of the challenge made under the plugin id of Compute.
+// SignIn opens a session for a challenge it gave, once, signed as verify accepts.
 func (s *Server) SignIn(_ context.Context, req *connect.Request[syncv1.SignInRequest]) (*connect.Response[syncv1.SignInResponse], error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	challenge, isIssued := s.challenges[string(req.Msg.GetChallengeId())]
 	delete(s.challenges, string(req.Msg.GetChallengeId()))
 	key := req.Msg.GetDeviceSignKey()
-	message := syncprotocol.GetSignInMessage(challenge, key, syncprotocol.Version)
-	if !isIssued || len(req.Msg.GetSignature()) != ed25519.SignatureSize ||
-		!identity.VerifyForPlugin(key, computeprotocol.SignInPluginID, message, [ed25519.SignatureSize]byte(req.Msg.GetSignature())) {
+	if !isIssued || !s.verify(key, syncprotocol.GetSignInMessage(challenge, key, syncprotocol.Version), req.Msg.GetSignature()) {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("the sign-in failed"))
 	}
 	token := s.tokens[min(s.signIns, len(s.tokens)-1)]

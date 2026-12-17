@@ -6,6 +6,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/rpcerror"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchsource"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/embedding"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/embed"
@@ -17,6 +18,9 @@ const (
 	sourceName = "Numen Compute"
 	// sourceConcurrency is how many calls of IndexTexts the source answers at once: each is a call of the server.
 	sourceConcurrency = 1
+	// sourceChunkTokens is the most tokens of a chunk the core cuts, well within the tokens the model reads with
+	// the prefix.
+	sourceChunkTokens = 256
 )
 
 // sourceHandler answers the calls of the search source service: the server makes the vectors of the texts of
@@ -29,9 +33,9 @@ type sourceHandler struct {
 
 // Describe describes the vectors of the model of the Compute server.
 func (h sourceHandler) Describe(context.Context) (searchsource.Description, error) {
-	model := embedding.Compute
+	model := embedding.GetComputeModel()
 	return searchsource.Description{
-		Name: sourceName, Recipe: model.GetRecipe(), Width: int32(model.Dimensions), ChunkTokens: int32(model.MaxTokens),
+		Name: sourceName, Recipe: model.GetRecipe(), Width: checkedint.ClampInt32(model.Dimensions), ChunkTokens: sourceChunkTokens,
 		Concurrency: sourceConcurrency, FloorHint: model.FloorHint,
 	}, nil
 }

@@ -81,14 +81,13 @@ func readError(err error) error {
 	if limit, isLimit := readLimitReached(err); isLimit {
 		return limit
 	}
-	switch connect.CodeOf(err) {
-	case connect.CodeUnauthenticated:
+	code := connect.CodeOf(err)
+	switch {
+	case code == connect.CodeUnauthenticated:
 		return fmt.Errorf("%w: %w", ErrUnauthenticated, err)
-	case connect.CodeFailedPrecondition:
-		if hasDetail[*computev1.UpdateRequired](err) {
-			return fmt.Errorf("%w: %w", ErrUpdateRequired, err)
-		}
-	case connect.CodeUnavailable, connect.CodeDeadlineExceeded:
+	case code == connect.CodeFailedPrecondition && hasDetail[*computev1.UpdateRequired](err):
+		return fmt.Errorf("%w: %w", ErrUpdateRequired, err)
+	case code == connect.CodeUnavailable, code == connect.CodeDeadlineExceeded:
 		return fmt.Errorf("%w: %w", ErrUnreachable, err)
 	}
 	return err

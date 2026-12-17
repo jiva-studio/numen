@@ -36,7 +36,7 @@ type SignIn struct {
 
 // New returns the sign-in over the dependencies.
 func New(deps Deps) *SignIn {
-	return &SignIn{deps: deps, turn: make(chan struct{}, 1), current: session.Session{}}
+	return &SignIn{deps: deps, turn: make(chan struct{}, 1), current: session.Session{Token: "", ExpiresAt: time.Time{}}}
 }
 
 // GetToken returns the token of the session, signing in first when there is none or it ends within a minute.
@@ -77,7 +77,7 @@ func (s *SignIn) lock(ctx context.Context) error {
 func (s *SignIn) unlock() { <-s.turn }
 
 func (s *SignIn) signIn(ctx context.Context) (string, error) {
-	s.current = session.Session{}
+	s.current = session.Session{Token: "", ExpiresAt: time.Time{}}
 	public, err := s.deps.Identity.GetPublicIdentity(ctx)
 	if err != nil {
 		return "", err

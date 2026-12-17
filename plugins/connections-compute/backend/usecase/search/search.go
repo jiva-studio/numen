@@ -13,8 +13,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/ports"
 )
 
-// ErrPlaceUnavailable means the index of the place could not be opened.
-var ErrPlaceUnavailable = errors.New("the index of the place is unavailable")
+// errPlaceUnavailable means the index of the place could not be opened.
+var errPlaceUnavailable = errors.New("the index of the place is unavailable")
 
 // Chunks finds the chunks of a place nearest a query.
 type Chunks struct {
@@ -35,7 +35,7 @@ func (u *Chunks) Execute(ctx context.Context, place searchsource.Place, q search
 	}
 	index, err := u.places(place.VaultID)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrPlaceUnavailable, err)
+		return nil, fmt.Errorf("%w: %w", errPlaceUnavailable, err)
 	}
 	kinds := make([]hostdomain.SourceKind, len(q.Kinds))
 	for i, kind := range q.Kinds {

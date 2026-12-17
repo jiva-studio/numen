@@ -44,7 +44,7 @@ func (s *server) EmbedTexts(_ context.Context, token string, batch embedding.Bat
 	}
 	vectors := make([][]float32, len(batch.Texts))
 	for i := range vectors {
-		vectors[i] = make([]float32, embedding.Compute.Dimensions)
+		vectors[i] = make([]float32, embedding.GetComputeModel().Dimensions)
 	}
 	return embedding.Vectors{Model: s.model, Vectors: vectors}, nil
 }
@@ -62,7 +62,7 @@ func newEmbed(tokens []string, remote *server) (*embed.Embed, *sessions) {
 }
 
 func TestIndexTextsSendsThePassagesInBatchesOfBoundedSize(t *testing.T) {
-	remote := &server{accepted: "session-1", model: embedding.Compute.Name}
+	remote := &server{accepted: "session-1", model: embedding.GetComputeModel().Name}
 	embeddings, _ := newEmbed([]string{"session-1"}, remote)
 	texts := make([]string, embedding.MaxBatch+3)
 	for i := range texts {
@@ -88,7 +88,7 @@ func TestIndexTextsSendsThePassagesInBatchesOfBoundedSize(t *testing.T) {
 }
 
 func TestEmbedQueriesSendsTheQueriesWithTheirPrefix(t *testing.T) {
-	remote := &server{accepted: "session-1", model: embedding.Compute.Name}
+	remote := &server{accepted: "session-1", model: embedding.GetComputeModel().Name}
 	embeddings, _ := newEmbed([]string{"session-1"}, remote)
 
 	if _, err := embeddings.EmbedQueries(t.Context(), []string{"spring tide"}); err != nil {
@@ -101,7 +101,7 @@ func TestEmbedQueriesSendsTheQueriesWithTheirPrefix(t *testing.T) {
 }
 
 func TestARefusedTokenIsRefreshedAndTheBatchSentAgainUnderTheSameRequestID(t *testing.T) {
-	remote := &server{accepted: "session-2", model: embedding.Compute.Name}
+	remote := &server{accepted: "session-2", model: embedding.GetComputeModel().Name}
 	embeddings, held := newEmbed([]string{"session-1", "session-2"}, remote)
 
 	vectors, err := embeddings.IndexTexts(t.Context(), []string{"Neap tide"})
@@ -118,7 +118,7 @@ func TestARefusedTokenIsRefreshedAndTheBatchSentAgainUnderTheSameRequestID(t *te
 }
 
 func TestATokenRefusedTwiceIsErrUnauthenticated(t *testing.T) {
-	remote := &server{accepted: "session-9", model: embedding.Compute.Name}
+	remote := &server{accepted: "session-9", model: embedding.GetComputeModel().Name}
 	embeddings, _ := newEmbed([]string{"session-1", "session-2"}, remote)
 
 	_, err := embeddings.IndexTexts(t.Context(), []string{"Neap tide"})

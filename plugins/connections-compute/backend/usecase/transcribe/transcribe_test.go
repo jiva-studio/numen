@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/recording"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/transcribe"
@@ -54,7 +55,7 @@ func buildWAV(seconds int) []byte {
 	wav = binary.LittleEndian.AppendUint16(wav, 2)
 	wav = binary.LittleEndian.AppendUint16(wav, 16)
 	wav = append(wav, "data"...)
-	wav = binary.LittleEndian.AppendUint32(wav, uint32(seconds*16000))
+	wav = binary.LittleEndian.AppendUint32(wav, checkedint.ClampUint32(seconds*16000))
 	return append(wav, make([]byte, seconds*16000)...)
 }
 

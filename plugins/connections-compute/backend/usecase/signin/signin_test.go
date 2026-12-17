@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -12,7 +13,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/signin"
 )
 
-var start = time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
+func getStart() time.Time { return time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC) }
 
 type clock struct {
 	mu  sync.Mutex
@@ -33,10 +34,10 @@ func (c *clock) advance(d time.Duration) {
 
 type identity struct{ err error }
 
-var deviceKey = bytes.Repeat([]byte{7}, 32)
+func getDeviceKey() []byte { return bytes.Repeat([]byte{7}, 32) }
 
 func (i identity) GetPublicIdentity(context.Context) (session.Identity, error) {
-	return session.Identity{DeviceSignKey: deviceKey, Chain: []byte("chain")}, i.err
+	return session.Identity{DeviceSignKey: getDeviceKey(), Chain: []byte("chain")}, i.err
 }
 
 func (identity) SignAsDevice(_ context.Context, message []byte) ([]byte, error) {
@@ -62,7 +63,7 @@ func (s *server) SignIn(_ context.Context, proof session.Proof) (session.Session
 	defer s.mu.Unlock()
 	s.signIns++
 	s.proofs = append(s.proofs, proof)
-	return session.Session{Token: "session-" + string(rune('0'+s.signIns)), ExpiresAt: s.clock.Now().Add(s.skew + time.Hour)}, nil
+	return session.Session{Token: fmt.Sprintf("session-%d", s.signIns), ExpiresAt: s.clock.Now().Add(s.skew + time.Hour)}, nil
 }
 
 func (s *server) countSignIns() int {
@@ -72,9 +73,18 @@ func (s *server) countSignIns() int {
 }
 
 func newSignIn(skew time.Duration) (*signin.SignIn, *clock, *server) {
-	machine := &clock{now: start}
+	machine := &clock{now: getStart()}
 	remote := &server{clock: machine, skew: skew}
 	return signin.New(signin.Deps{Identity: identity{}, Server: remote, Clock: machine}), machine, remote
+}
+
+func getToken(t *testing.T, sessions *signin.SignIn) string {
+	t.Helper()
+	token, err := sessions.GetToken(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token
 }
 
 func TestGetTokenSignsInOnceWithTheSignedChallengeAndKeepsTheSession(t *testing.T) {
@@ -90,7 +100,7 @@ func TestGetTokenSignsInOnceWithTheSignedChallengeAndKeepsTheSession(t *testing.
 		t.Errorf("tokens %q and %q, %v, after %d sign-ins, want session-1 twice after one", first, second, err, remote.countSignIns())
 	}
 	proof := remote.proofs[0]
-	if string(proof.Signature) != "signed:sign me" || !bytes.Equal(proof.DeviceSignKey, deviceKey) || string(proof.Chain) != "chain" {
+	if string(proof.Signature) != "signed:sign me" || !bytes.Equal(proof.DeviceSignKey, getDeviceKey()) || string(proof.Chain) != "chain" {
 		t.Errorf("proof = %+v, want the signed message, the key and the chain", proof)
 	}
 }
@@ -98,7 +108,7 @@ func TestGetTokenSignsInOnceWithTheSignedChallengeAndKeepsTheSession(t *testing.
 func TestGetTokenRenewsTheSessionAMinuteBeforeItEnds(t *testing.T) {
 	for name, skew := range map[string]time.Duration{"same clocks": 0, "server an hour ahead": time.Hour, "server ten minutes behind": -10 * time.Minute} {
 		t.Run(name, func(t *testing.T) {
-			sessions, machine, remote := newSignIn(skew)
+			sessions, machine, _ := newSignIn(skew)
 			if _, err := sessions.GetToken(t.Context()); err != nil {
 				t.Fatal(err)
 			}
@@ -106,7 +116,7 @@ func TestGetTokenRenewsTheSessionAMinuteBeforeItEnds(t *testing.T) {
 			// The session counts from the latest moment the server could have issued the challenge, a second after
 			// the device asked: it ends 59:59 after the sign-in on the clock of the device.
 			machine.advance(time.Hour - time.Minute - 2*time.Second)
-			kept, _ := sessions.GetToken(t.Context())
+			kept := getToken(t, sessions)
 			machine.advance(time.Second)
 			renewed, err := sessions.GetToken(t.Context())
 
@@ -119,7 +129,7 @@ func TestGetTokenRenewsTheSessionAMinuteBeforeItEnds(t *testing.T) {
 
 func TestRefreshSignsInAgainAfterTheFailedTokenOnly(t *testing.T) {
 	sessions, _, remote := newSignIn(0)
-	failed, _ := sessions.GetToken(t.Context())
+	failed := getToken(t, sessions)
 
 	if err := sessions.Refresh(t.Context(), failed); err != nil {
 		t.Fatal(err)
@@ -127,7 +137,7 @@ func TestRefreshSignsInAgainAfterTheFailedTokenOnly(t *testing.T) {
 	if err := sessions.Refresh(t.Context(), failed); err != nil {
 		t.Fatal(err)
 	}
-	token, _ := sessions.GetToken(t.Context())
+	token := getToken(t, sessions)
 
 	if token != "session-2" || remote.countSignIns() != 2 {
 		t.Errorf("token %q after %d sign-ins, want session-2 after two: a second refresh of the same token signs in no more", token, remote.countSignIns())
@@ -135,7 +145,7 @@ func TestRefreshSignsInAgainAfterTheFailedTokenOnly(t *testing.T) {
 }
 
 func TestASignInWithoutIdentityReturnsErrNoIdentityAndKeepsNoSession(t *testing.T) {
-	machine := &clock{now: start}
+	machine := &clock{now: getStart()}
 	remote := &server{clock: machine}
 	sessions := signin.New(signin.Deps{Identity: identity{err: session.ErrNoIdentity}, Server: remote, Clock: machine})
 
