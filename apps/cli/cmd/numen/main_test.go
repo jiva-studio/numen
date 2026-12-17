@@ -1,9 +1,12 @@
 package main
 
 import (
+	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"
@@ -54,6 +57,9 @@ func TestConfigureLocations(t *testing.T) {
 	}
 	if !got.SafeMode {
 		t.Error("SafeMode = false, want true")
+	}
+	if got.GetMachine() == (container.Machine{}) {
+		t.Error("the configuration has no machine resolved from the settings")
 	}
 }
 
@@ -171,19 +177,23 @@ func TestRunInvalidSettings(t *testing.T) {
 	}()
 
 	os.Stderr = errW
-	os.Args = []string{"numen", "--help"}
+	os.Args = []string{"numen", "help"}
 
 	code := run()
 
 	if err := errW.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := io.ReadAll(errR); err != nil {
+	stderr, err := io.ReadAll(errR)
+	if err != nil {
 		t.Fatal(err)
 	}
 
 	if code != 1 {
 		t.Errorf("run() with invalid settings = %d, want 1", code)
+	}
+	if !strings.Contains(string(stderr), "numen: "+settingsPath+": ") {
+		t.Errorf("stderr = %q, want the error of the settings file %s", stderr, settingsPath)
 	}
 }
 
@@ -200,6 +210,7 @@ func TestResolveIndexPath(t *testing.T) {
 		{name: "equals syntax", args: []string{"--index=/tmp/x/index.db", "help"}, want: "/tmp/x/index.db"},
 		{name: "after other flags", args: []string{"--registry", "/tmp/x/vaults.json", "--index", "/tmp/x/index.db", "help"}, want: "/tmp/x/index.db"},
 		{name: "invalid flag", args: []string{"--no-such-flag"}, want: fallback},
+		{name: "index before an invalid flag", args: []string{"--index", "/tmp/x/index.db", "--no-such-flag"}, want: fallback},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -297,5 +308,57 @@ func TestRunWritesPluginHostLogNextToIndexFlag(t *testing.T) {
 	}
 	if len(defaultLogs) != 0 {
 		t.Errorf("default log files = %v, want none", defaultLogs)
+	}
+}
+
+func TestSafeModeHidesThePluginsFromTheSession(t *testing.T) {
+	isolateConfigEnv(t)
+	t.Setenv("NUMEN_DEV", "")
+	pluginsDir := t.TempDir()
+	t.Setenv("NUMEN_PLUGINS_PATH", pluginsDir)
+	if err := os.MkdirAll(filepath.Join(pluginsDir, "atlas"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	manifest := `{"id":"org.example.atlas","name":"Atlas","version":"1.0.0"}`
+	if err := os.WriteFile(filepath.Join(pluginsDir, "atlas", "manifest.json"), []byte(manifest), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	services := platform.NewPluginServices(platform.TargetNotes, filepath.Join(dir, "index.db"))
+	base := container.Config{Paths: container.Paths{IndexPath: filepath.Join(dir, "index.db"), SettingsPath: filepath.Join(dir, "numen.json")}}
+
+	for _, safeMode := range []bool{false, true} {
+		configureLocations(t.Context(), base, services.Execution, services.Preferences, services.Resources, cli.Locations{SafeMode: safeMode})
+
+		listed := services.Execution.Runtime.Listing.ListPlugins()
+		if want := map[bool]int{false: 1, true: 0}[safeMode]; len(listed) != want {
+			t.Errorf("plugins listed with safe mode %v = %d, want %d", safeMode, len(listed), want)
+		}
+	}
+}
+
+func TestACommandAddsTheVaultToTheListItsCommandLineNames(t *testing.T) {
+	isolateConfigEnv(t)
+	dir := t.TempDir()
+	services := platform.NewPluginServices(platform.TargetNotes, filepath.Join(dir, "index.db"))
+	cfg := container.Config{
+		Paths: container.Paths{
+			IndexPath:    filepath.Join(dir, "index.db"),
+			RegistryPath: filepath.Join(dir, "vaults.json"),
+			SettingsPath: filepath.Join(dir, "numen.json"),
+		},
+	}
+	named := filepath.Join(dir, "named.json")
+
+	err := cli.Run(t.Context(), io.Discard, io.Discard, []string{"--registry", named, "vault", "add", t.TempDir()}, makeDeps(t.Context(), cfg, services))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := os.Stat(named); err != nil {
+		t.Errorf("the vault list the command line names: %v", err)
+	}
+	if _, err := os.Stat(cfg.RegistryPath); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the vault list of the configuration: %v", err)
 	}
 }
