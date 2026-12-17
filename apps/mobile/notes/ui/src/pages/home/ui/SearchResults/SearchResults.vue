@@ -57,58 +57,48 @@ function onCreate(role: NoteRole = 'child'): void {
       :absent-label="WORDS.absent"
       @open="onOpen(item.path)"
     />
-    <div v-if="newTitle" class="search-results__create">
-      <ListRow
-        :title="`${WORDS.createNote} “${newTitle}”`"
-        kind="create"
-        :absent-label="WORDS.absent"
-        data-testid="create-note"
-        @open="onCreate()"
-      />
+    <p v-if="newTitle && from" class="search-results__caption">
+      {{ WORDS.newNote }} “{{ newTitle }}”
+    </p>
+    <div v-if="newTitle && from" class="search-results__roles" data-testid="create-note">
       <button
-        v-for="one in from ? ROLES : []"
+        v-for="one in ROLES"
         :key="one.role"
         type="button"
-        class="search-results__role"
-        :aria-label="one.label"
+        class="sheet-button-numen"
         :data-testid="`create-${one.role}`"
         @click="onCreate(one.role)"
       >
-        <component :is="one.icon" :size="20" aria-hidden="true" />
+        <component :is="one.icon" :size="18" aria-hidden="true" />
+        {{ one.label }}
       </button>
     </div>
+    <ListRow
+      v-else-if="newTitle"
+      :title="`${WORDS.createNote} “${newTitle}”`"
+      kind="create"
+      :absent-label="WORDS.absent"
+      data-testid="create-note"
+      @open="onCreate()"
+    />
     <p v-if="found.length === 0 && !newTitle" class="search-results__none">{{ WORDS.noMatch }}</p>
   </section>
 </template>
 
 <style scoped>
-.search-results__create {
-  display: flex;
-  gap: 0.125rem;
-  align-items: center;
-  padding-inline-end: 0.375rem;
-}
-
-.search-results__role {
-  display: grid;
-  flex: none;
-  place-items: center;
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
-  border: 0;
-  border-radius: var(--numen-radius-sheet-row);
-  background: transparent;
+.search-results__caption {
+  margin: 0;
+  padding: 0.75rem 0.75rem 0.5rem;
+  overflow: hidden;
   color: var(--numen-hushed);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
+  font-size: var(--numen-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.search-results__role:active {
-  background: var(--numen-selection-match);
-}
-
-.search-results__role:focus-visible {
-  outline: var(--numen-ring-width) solid var(--numen-ring);
+.search-results__roles {
+  display: flex;
+  gap: var(--numen-sheet-inset);
 }
 
 .search-results {

@@ -23,7 +23,7 @@ interface VaultItemsDeps {
 
 /**
  * The files of the vault and the opening of one: the listing, the download of a file that is not on the phone, and
- * the note open on the page, the removal of a download, and a new note, which opens in editing. The note the vault opens with becomes the focus once the
+ * the note open on the page, the removal of a download, and a new note. The note the vault opens with becomes the focus once the
  * screen is drawn.
  */
 export function useVaultItems(deps: VaultItemsDeps) {
@@ -59,8 +59,6 @@ export function useVaultItems(deps: VaultItemsDeps) {
       return
     }
     if (!link) deps.onFocus(made.value)
-    note.open(made.value, true)
-    deps.pages.open({ kind: 'note', path: made.value })
   }
 
   async function dropDownload(path: string): Promise<void> {

@@ -1,4 +1,4 @@
-import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { onBeforeUnmount, ref, shallowRef } from 'vue'
 import type { NoteApi } from '@/entities/note'
 import { createNoteEditor, type NoteEditor } from '@/features/note-editor'
 
@@ -15,8 +15,7 @@ export function useNotePage(notes: NoteApi, onError: (text: string) => void, onC
   let active: NoteEditor | null = null
   const isCurrent = (one: NoteEditor): boolean => active === one
 
-  /** Opens the note at `path`; with `isNew` it goes into editing once it is read. */
-  function open(path: string, isNew = false): void {
+  function open(path: string): void {
     isEditing.value = false
     const next: NoteEditor = createNoteEditor({
       notes,
@@ -37,16 +36,6 @@ export function useNotePage(notes: NoteApi, onError: (text: string) => void, onC
     editor.value = next
     active = next
     next.open()
-    if (!isNew) return
-    const stopWaiting = watch(
-      next.isReading,
-      (isReading) => {
-        if (isReading) return
-        if (isCurrent(next)) isEditing.value = true
-        stopWaiting()
-      },
-      { flush: 'sync' },
-    )
   }
 
   /** Starts editing the note, or writes it when it is being edited. */
