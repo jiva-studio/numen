@@ -78,7 +78,7 @@ allprojects {
 
 // gradle-wrapper.jar stays out of git, so gradlew downloads it and checks its SHA-256. The wrapper
 // task, which Dependabot runs to bump Gradle, writes gradlew from Gradle's template; this writes the
-// download back in for the new version.
+// download back in for the new version and removes gradlew.bat, which cannot download the jar.
 tasks.named('wrapper').configure {
     doLast { wrapper ->
         def begin = '# BEGIN gradle-wrapper.jar download\n'
@@ -101,6 +101,7 @@ tasks.named('wrapper').configure {
             '    mv "$WRAPPER_JAR.tmp" "$WRAPPER_JAR"',
             'fi',
         ].join('\n') + '\n' + end + '\n'
+        wrapper.batchScript.delete()
         def script = wrapper.scriptFile
         def text = script.text
         def start = text.indexOf(begin)

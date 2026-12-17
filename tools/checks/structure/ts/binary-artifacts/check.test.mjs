@@ -14,25 +14,40 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0
 const PROPERTIES = "distributionBase=GRADLE_USER_HOME\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-8.14.8-all.zip\n";
 const SHA = "ad16bca46cb71bb5887c546860d93992aeee35c1fdaf4a242b0a612375d937e0";
 
-const writeGradlew = (version, sha = SHA) =>
-  [
-    "#!/bin/sh",
-    "# BEGIN gradle-wrapper.jar download",
-    'WRAPPER_JAR=$APP_HOME/gradle/wrapper/gradle-wrapper.jar',
-    'if [ ! -f "$WRAPPER_JAR" ] ; then',
-    `    WRAPPER_URL=https://raw.githubusercontent.com/gradle/gradle/v${version}/gradle/wrapper/gradle-wrapper.jar`,
-    `    WRAPPER_SHA256=${sha}`,
-    '    if [ "${WRAPPER_DIGEST%% *}" != "$WRAPPER_SHA256" ] ; then',
-    "        exit 1",
-    "    fi",
-    "fi",
-    "# END gradle-wrapper.jar download",
-    'CLASSPATH="\\\\\\"\\\\\\""',
-    "",
-  ].join("\n");
+const BLOCK = [
+  'WRAPPER_JAR=$APP_HOME/gradle/wrapper/gradle-wrapper.jar',
+  'if [ ! -f "$WRAPPER_JAR" ] ; then',
+  "    WRAPPER_URL=https://raw.githubusercontent.com/gradle/gradle/v8.14.8/gradle/wrapper/gradle-wrapper.jar",
+  `    WRAPPER_SHA256=${SHA}`,
+  '    curl -fsSL "$WRAPPER_URL" -o "$WRAPPER_JAR.tmp" || die "ERROR: failed to download $WRAPPER_URL"',
+  "    if command -v sha256sum >/dev/null 2>&1 ; then",
+  '        WRAPPER_DIGEST=$( sha256sum "$WRAPPER_JAR.tmp" )',
+  "    else",
+  '        WRAPPER_DIGEST=$( shasum -a 256 "$WRAPPER_JAR.tmp" )',
+  "    fi",
+  '    if [ "${WRAPPER_DIGEST%% *}" != "$WRAPPER_SHA256" ] ; then',
+  '        rm -f "$WRAPPER_JAR.tmp"',
+  '        die "ERROR: checksum mismatch for $WRAPPER_URL"',
+  "    fi",
+  '    mv "$WRAPPER_JAR.tmp" "$WRAPPER_JAR"',
+  "fi",
+].join("\n");
+const START = [
+  "set -- \\",
+  '        "-Dorg.gradle.appname=$APP_BASE_NAME" \\',
+  '        -jar "$APP_HOME/gradle/wrapper/gradle-wrapper.jar" \\',
+  '        "$@"',
+  'exec "$JAVACMD" "$@"',
+].join("\n");
+const HEAD = '#!/bin/sh\ndie () {\n    echo "$*"\n    exit 1\n} >&2\nAPP_HOME=$( cd -P "${APP_HOME:-./}" > /dev/null && printf \'%s\\n\' "$PWD" ) || exit\n';
 
-const createWrapper = (overrides) => ({ dir: "apps/mobile/notes/android", properties: PROPERTIES, gradlew: writeGradlew("8.14.8"), isJarIgnored: true, ...overrides });
+/** A gradlew as the wrapper task of build.gradle writes it, changed by edit. */
+const writeGradlew = (edit = (block) => block) => `${HEAD}${edit(BLOCK)}\nCLASSPATH="\\\\\\"\\\\\\""\n${START}\n`;
+
+const createWrapper = (overrides) => ({ dir: "apps/mobile/notes/android", properties: PROPERTIES, gradlew: writeGradlew(), hasBatch: false, isJarIgnored: true, ...overrides });
 const getSymbols = (wrappers) => findWrappersWithoutDownload(wrappers).map((one) => one.symbol);
+const getGaps = (edit) => getSymbols([createWrapper({ gradlew: writeGradlew(edit) })]);
+const dropLine = (pattern) => (block) => block.split("\n").filter((line) => !line.includes(pattern)).join("\n");
 
 describe("a committed binary", () => {
   it("fails a jar, an executable without an extension and an ELF named as text", () => {
@@ -72,25 +87,53 @@ describe("a gradlew that downloads its jar", () => {
     assert.deepEqual(getSymbols([createWrapper()]), []);
   });
 
+  it("passes the gradlew of the repository", () => {
+    const gradlew = fs.readFileSync(path.join(CHECKS_DIR, "../../apps/mobile/notes/android/gradlew"), "utf8");
+    const properties = fs.readFileSync(path.join(CHECKS_DIR, "../../apps/mobile/notes/android/gradle/wrapper/gradle-wrapper.properties"), "utf8");
+    assert.deepEqual(getSymbols([createWrapper({ gradlew, properties })]), []);
+  });
+
   it("fails a gradlew written again from Gradle's template", () => {
-    assert.match(getSymbols([createWrapper({ gradlew: '#!/bin/sh\nCLASSPATH="\\\\\\"\\\\\\""\n' })])[0], /does not download gradle-wrapper\.jar/);
+    assert.deepEqual(getGaps(() => ""), ["gradlew does not download gradle-wrapper.jar; run ./gradlew wrapper to write the download back"]);
   });
 
   it("fails a download of another version than the properties name", () => {
-    assert.deepEqual(getSymbols([createWrapper({ gradlew: writeGradlew("8.14.7") })]), ["gradlew downloads gradle-wrapper.jar of 8.14.7, the properties name 8.14.8"]);
+    assert.deepEqual(getGaps((block) => block.replace("v8.14.8", "v8.14.7")), ["gradlew downloads gradle-wrapper.jar of 8.14.7, the properties name 8.14.8"]);
   });
 
-  it("fails a download with no SHA-256", () => {
-    assert.deepEqual(getSymbols([createWrapper({ gradlew: writeGradlew("8.14.8", "") })]), ["gradlew pins no SHA-256 of gradle-wrapper.jar"]);
+  it("fails a download whose SHA-256 is not computed", () => {
+    assert.deepEqual(getGaps((block) => block.replace("sha256sum \"", "cat \"").replace("shasum -a 256", "cat")), ["gradlew does not compute the SHA-256 of the downloaded jar"]);
   });
 
-  it("fails a download that does not compare the SHA-256", () => {
-    const gradlew = writeGradlew("8.14.8").replace(/ {4}if \[ "\$\{WRAPPER_DIGEST.*\n/, "");
-    assert.deepEqual(getSymbols([createWrapper({ gradlew })]), ["gradlew does not compare the SHA-256 of the downloaded jar"]);
+  it("fails a digest of another file than the download", () => {
+    assert.deepEqual(getGaps((block) => block.replaceAll('sum "$WRAPPER_JAR.tmp"', 'sum "$WRAPPER_JAR"').replace('256 "$WRAPPER_JAR.tmp"', '256 "$WRAPPER_JAR"')), [
+      "gradlew does not compute the SHA-256 of the downloaded jar",
+    ]);
   });
 
-  it("fails a jar git does not ignore and a missing gradlew", () => {
-    assert.deepEqual(getSymbols([createWrapper({ isJarIgnored: false, gradlew: null })]), ["gradle/wrapper/gradle-wrapper.jar is not ignored", "no gradlew"]);
+  it("fails a digest compared with no pinned SHA-256", () => {
+    assert.deepEqual(getGaps((block) => block.replace(SHA, "unknown")), ["gradlew does not stop on a SHA-256 other than the pinned one"]);
+  });
+
+  it("fails a mismatch that does not stop", () => {
+    assert.deepEqual(getGaps(dropLine("checksum mismatch")), ["gradlew does not stop on a SHA-256 other than the pinned one"]);
+  });
+
+  it("fails a download that never becomes the jar Java runs", () => {
+    assert.deepEqual(getGaps(dropLine("mv ")), ["gradlew does not move the download to the jar it runs"]);
+  });
+
+  it("fails a download after Java starts", () => {
+    const gradlew = writeGradlew(() => "").replace(START, `${START}\n${BLOCK}`);
+    assert.deepEqual(getSymbols([createWrapper({ gradlew })]), ["gradlew downloads gradle-wrapper.jar after it starts Java"]);
+  });
+
+  it("fails a jar git does not ignore, a gradlew.bat and a missing gradlew", () => {
+    assert.deepEqual(getSymbols([createWrapper({ isJarIgnored: false, hasBatch: true, gradlew: null })]), [
+      "gradle/wrapper/gradle-wrapper.jar is not ignored",
+      "gradlew.bat runs a jar that is not in git; remove it",
+      "no gradlew",
+    ]);
   });
 });
 
@@ -107,7 +150,7 @@ describe("the check on a tree", () => {
   const android = {
     "apps/mobile/notes/android/.gitignore": "gradle/wrapper/gradle-wrapper.jar\n",
     "apps/mobile/notes/android/gradle/wrapper/gradle-wrapper.properties": PROPERTIES,
-    "apps/mobile/notes/android/gradlew": writeGradlew("8.14.8"),
+    "apps/mobile/notes/android/gradlew": writeGradlew(),
   };
 
   it("passes a wrapper that downloads its jar", () => {
