@@ -2,14 +2,11 @@
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
-import { create } from '@bufbuild/protobuf'
 import {
-  DeleteVectorRecipeResponseSchema,
-  ErrorCode,
-  ListVectorRecipesResponseSchema,
-  type VectorRecipe as WireRecipe,
-} from '@numen/protocol'
-import { createVectorRecipeClient, createVectorRecipeRpc } from '@numen/core-client'
+  WIRE_ERROR_CODE,
+  createVectorRecipeClient,
+  createVectorRecipeRpc,
+} from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { createVectorRecipesApi } from '../api/vectorRecipes'
 import { WORDS as words } from '../words'
@@ -18,21 +15,18 @@ import { useVectorRecipes } from './useVectorRecipes'
 const SMALL = { recipe: 'small|int8@0.4', name: 'Small model', width: 384, isCurrent: true }
 const WIDE = { recipe: 'wide|int8@0.4', name: 'Wide model', width: 1024, isCurrent: false }
 
-/** A core that keeps the recipes given and refuses to delete the current one. */
 const createCore = () => {
-  const kept: Omit<WireRecipe, '$typeName' | 'size'>[] = [SMALL, WIDE]
+  const kept = [SMALL, WIDE]
   const transport = createCoreTransport({
     vectorRecipes: {
-      listVectorRecipes: () =>
-        create(ListVectorRecipesResponseSchema, {
-          recipes: kept.map((one) => ({ ...one, size: BigInt(one.width * 1000) })),
-        }),
+      listVectorRecipes: () => ({
+        recipes: kept.map((one) => ({ ...one, size: BigInt(one.width * 1000) })),
+      }),
       deleteVectorRecipe: ({ recipe }) => {
         const at = kept.findIndex((one) => one.recipe === recipe)
-        if (kept[at]?.isCurrent)
-          return create(DeleteVectorRecipeResponseSchema, { error: ErrorCode.RECIPE_IN_USE })
+        if (kept[at]?.isCurrent) return { error: WIRE_ERROR_CODE.RECIPE_IN_USE }
         if (at >= 0) kept.splice(at, 1)
-        return create(DeleteVectorRecipeResponseSchema, {})
+        return {}
       },
     },
   })

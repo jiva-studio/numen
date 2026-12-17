@@ -9,7 +9,9 @@ const RECIPES: readonly VectorRecipe[] = [
   { recipe: 'small', name: 'Small model', width: 384, size: 157_286_400, isCurrent: true },
 ]
 
-const mountList = (props: Partial<{ recipes: readonly VectorRecipe[]; deleting: string; problem: string }> = {}) =>
+const mountList = (
+  props: Partial<{ recipes: readonly VectorRecipe[]; deleting: string; problem: string }> = {},
+) =>
   mount(VectorRecipeList, {
     props: { recipes: RECIPES, deleting: '', problem: '', ...props },
   })
@@ -40,10 +42,8 @@ describe('VectorRecipeList', () => {
   })
 
   it('shows a refusal', () => {
-    const wrapper = mountList({ problem: 'Search uses these vectors now, so they cannot be deleted.' })
+    const wrapper = mountList({ problem: 'Search uses these vectors now.' })
 
-    expect(wrapper.get('[role="alert"]').text()).toBe(
-      'Search uses these vectors now, so they cannot be deleted.',
-    )
+    expect(wrapper.get('[role="alert"]').text()).toBe('Search uses these vectors now.')
   })
 })

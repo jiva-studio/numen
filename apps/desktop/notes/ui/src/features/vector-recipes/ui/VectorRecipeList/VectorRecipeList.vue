@@ -2,7 +2,7 @@
 /**
  * The recipes the index keeps vectors of, one row each: the name of the search source, the width of its
  * vectors and the space they take. The recipe search uses now is first and says so; every other row
- * has a button that deletes its vectors. Nothing is drawn while the index keeps no vectors.
+ * has a button that deletes its vectors. Nothing is drawn while the index keeps no vectors. `deleting` is the recipe being deleted, empty while none is.
  */
 import { computed } from 'vue'
 import { Button, IslandCard } from '@numen/ui'
@@ -14,7 +14,6 @@ import { WORDS as words } from '../../words'
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
   recipes: readonly VectorRecipe[]
-  /** The recipe being deleted, and empty while none is. */
   deleting: string
   problem: string
 }>()

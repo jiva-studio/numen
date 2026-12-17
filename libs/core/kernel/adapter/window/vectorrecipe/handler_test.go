@@ -84,7 +84,7 @@ func TestTheRecipesAreListedWithTheirWidthSizeAndWhichIsCurrent(t *testing.T) {
 	}
 }
 
-func TestDeletingARecipeTakesItOffTheList(t *testing.T) {
+func TestDeleteVectorRecipeRemovesItFromTheList(t *testing.T) {
 	client := newClient(t, newIndex())
 
 	answer, err := client.DeleteVectorRecipe(t.Context(), connect.NewRequest(&v1.DeleteVectorRecipeRequest{Recipe: "wide|int8@0.4"}))

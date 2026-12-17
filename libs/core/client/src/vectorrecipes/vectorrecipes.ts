@@ -4,18 +4,20 @@
  */
 import type { Client } from '@connectrpc/connect'
 import { ErrorCode as ProtoErrorCode, type VectorRecipeService } from '@numen/protocol'
-import { asFailure, asValue, formatErrorCodeMessage, type Failure, type Result } from '@numen/result'
+import {
+  asFailure,
+  asValue,
+  formatErrorCodeMessage,
+  type Failure,
+  type Result,
+} from '@numen/result'
 
-/** One recipe the index keeps vectors of. */
+/** One recipe the index keeps vectors of. The recipe is opaque to the window; the name is empty for vectors kept before names were recorded; the size is in bytes. */
 export interface VectorRecipe {
-  /** The key the vectors are kept under, opaque to the window. */
   readonly recipe: string
-  /** The name of the search source that made the vectors; empty for vectors kept before names were recorded. */
   readonly name: string
   readonly width: number
-  /** The bytes the vectors take in the index. */
   readonly size: number
-  /** Whether search answers by these vectors now. */
   readonly isCurrent: boolean
 }
 

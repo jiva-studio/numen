@@ -7,5 +7,5 @@ export const WORDS = {
   delete: 'Delete',
   deleting: 'Deleting…',
   deleteLabel: (name: string) => `Delete the vectors of ${name}`,
-  inUse: 'Search uses these vectors now, so they cannot be deleted.',
+  inUse: 'Search uses these vectors now.',
 }

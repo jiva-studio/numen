@@ -20,7 +20,8 @@ const meta: Meta<typeof VectorRecipeList> = {
   render: (args) => ({
     components: { VectorRecipeList },
     setup: () => ({ args }),
-    template: '<div class="numen" style="inline-size:40rem"><VectorRecipeList v-bind="args" /></div>',
+    template:
+      '<div class="numen" style="inline-size:40rem"><VectorRecipeList v-bind="args" /></div>',
   }),
 }
 
@@ -44,17 +45,21 @@ export const Deleting: Story = {
   args: { deleting: 'wide' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(canvas.getByRole('button', { name: 'Delete the vectors of Wide model' })).toBeDisabled()
-    await expect(canvas.getByRole('button', { name: 'Delete the vectors of Unnamed source' })).toBeDisabled()
+    await expect(
+      canvas.getByRole('button', { name: 'Delete the vectors of Wide model' }),
+    ).toBeDisabled()
+    await expect(
+      canvas.getByRole('button', { name: 'Delete the vectors of Unnamed source' }),
+    ).toBeDisabled()
   },
 }
 
 /** A refusal is shown under the rows. */
 export const Refused: Story = {
-  args: { problem: 'Search uses these vectors now, so they cannot be deleted.' },
+  args: { problem: 'Search uses these vectors now.' },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('alert')).toHaveTextContent(
-      'Search uses these vectors now, so they cannot be deleted.',
+      'Search uses these vectors now.',
     )
   },
 }

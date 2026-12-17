@@ -5,6 +5,7 @@ package vectorrecipe
 import (
 	"context"
 	"errors"
+	"math"
 
 	"connectrpc.com/connect"
 
@@ -39,7 +40,7 @@ func (h *Handler) ListVectorRecipes(
 		listed = append(listed, &v1.VectorRecipe{
 			Recipe:    one.Recipe,
 			Name:      one.Name,
-			Width:     int32(one.Width),
+			Width:     clampToInt32(one.Width),
 			Size:      one.Bytes,
 			IsCurrent: one.IsCurrent,
 		})
@@ -61,4 +62,14 @@ func (h *Handler) DeleteVectorRecipe(
 		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.DeleteVectorRecipeResponse{}), nil
+}
+
+func clampToInt32(value int) int32 {
+	if value > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	if value < 0 {
+		return 0
+	}
+	return int32(value)
 }

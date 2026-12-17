@@ -20,7 +20,6 @@ func readRecipes(t *testing.T, db *DB) []searchsource.RecipeUsage {
 	return recipes
 }
 
-// embedTwoRecipes keeps vectors of a wide model and then of a small one, which the index is fitted to.
 func embedTwoRecipes(t *testing.T, db *DB) {
 	t.Helper()
 	for _, fitted := range []struct {
@@ -85,7 +84,7 @@ func TestFittingTheSameRecipeAgainRecordsItsName(t *testing.T) {
 
 // Deleting a recipe deletes its vectors, its similarity floors and its record; the other recipe keeps
 // all of its own.
-func TestDeletingARecipeLeavesTheOtherRecipesAsTheyWere(t *testing.T) {
+func TestDeleteRecipeKeepsTheVectorsOfOtherRecipes(t *testing.T) {
 	db := openDB(t)
 	ctx := t.Context()
 	floors := db.Vaults().SearchFloors()
