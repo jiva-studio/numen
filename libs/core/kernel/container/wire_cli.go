@@ -13,7 +13,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/operationresult"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/plugincommand"
@@ -55,17 +54,17 @@ func OpenCLI(c Config, exec *PluginExecution, prefs *PluginPreferences, endpoint
 			if err != nil {
 				return cli.IndexRun{}, err
 			}
-			index := newCLIIndex(r, db, options.ErrorHandler, newCLIPluginWork(install, exec, r), newSourceBinding(exec, config.SafeMode, install.Endpoints, res))
+			index := newCLIIndex(r, db, options.ErrorHandler, newCLIPluginWork(install, exec, settingsDeps, r), newSourceBinding(exec, config.SafeMode, install.Endpoints, res))
 			index.workers = config.machine.ResolvedCompute.Workers
 			prepare := newCLIPreparations(index, install, exec, settingsDeps, plan, vaultDeps)
-			return newCLIIndexed(ports, db, vaultDeps, prepare, run.NewConnectionNoticeTasks(r.tasks).Execute), nil
+			return newCLIIndexed(ports, db, vaultDeps, prepare), nil
 		},
 		func() cli.PluginCommands {
 			install := newPluginInstall(c, prefs, endpoints, res)
 			settingsDeps, plan, vaultDeps := buildVaultSearch(c, exec, prefs, res, nil)
 			commands := newPluginCommands(settingswiring.GetWhenConfig(settingsDeps, exec.Runtime.Listing), vaultDeps, exec, nil)
 			plugins := getRunningExecution(exec, c.SafeMode).Runtime.Listing
-			return getCLIPluginCommands(commands, newCLIPluginWork(install, exec, r), plugins, plan.ChunkPolicy, vaultDeps)
+			return getCLIPluginCommands(commands, newCLIPluginWork(install, exec, settingsDeps, r), plugins, plan.ChunkPolicy, vaultDeps)
 		},
 		r.tasks,
 		func() error { return closeCLI(r) },
@@ -86,16 +85,16 @@ func openCLIVaults(vaultDeps vaultwiring.Parts) (cli.Vaults, error) {
 
 type cliPluginWork func(vaultwiring.Parts, *vaultwiring.Index, domain.Vault) (*run.PluginWork, error)
 
-func newCLIPluginWork(install pluginInstall, exec *PluginExecution, r *cliRun) cliPluginWork {
+func newCLIPluginWork(install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, r *cliRun) cliPluginWork {
 	return func(vaultDeps vaultwiring.Parts, db *vaultwiring.Index, v domain.Vault) (*run.PluginWork, error) {
 		exec.Runtime.pluginBinding.SetVaultPath(v.Path)
 		if err := installCurrentVault(install, vaultDeps, db, v); err != nil {
 			return nil, err
 		}
 		work := openPluginWork(install, exec, r.tasks)
+		connectionwiring.SetModelCalls(getConnectionPlugins(install, exec), settingsDeps, vaultDeps, run.NewConnectionNoticeTasks(r.tasks).Execute)
 		vaultwiring.SetPluginTexts(install.Endpoints.lender, vaultDeps.TextVersions)
 		return work, nil
-
 	}
 }
 
@@ -119,7 +118,7 @@ func newCLIIndex(r *cliRun, db *vaultwiring.Index, report window.ErrorHandler, o
 type cliPreparations struct {
 	scan   func(context.Context, domain.Vault) (indexing.ReadWholeVault, error)
 	search func(context.Context, domain.Vault) (searchusecase.Search, error)
-	query  func(context.Context, domain.Vault, modelcalls.ReportSetAside) (*searchqueryusecase.FindSearchResults, error)
+	query  func(context.Context, domain.Vault) (*searchqueryusecase.FindSearchResults, error)
 }
 
 func newCLIPreparations(index cliIndex, install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, plan vaultwiring.IndexPlan, vaultDeps vaultwiring.Parts) cliPreparations {
@@ -133,20 +132,19 @@ func newCLIPreparations(index cliIndex, install pluginInstall, exec *PluginExecu
 		ranking, storage := openIndexedVault(plan, vaultDeps, db, plugins)
 		return prepareCLISearch(index, ctx, v, ranking, storage)
 	}
-	prepareQuery := func(ctx context.Context, v domain.Vault, notices modelcalls.ReportSetAside) (*searchqueryusecase.FindSearchResults, error) {
+	prepareQuery := func(ctx context.Context, v domain.Vault) (*searchqueryusecase.FindSearchResults, error) {
 		ranking, storage := openIndexedVault(plan, vaultDeps, db, plugins)
 		embedder, err := openCLISearchSource(index, ctx, v, storage)
 		if err != nil {
 			return nil, err
 		}
-		connectionwiring.SetModelCalls(getConnectionPlugins(install, exec), settingsDeps, storage, notices)
 		reports := queryReports{reportSettingsError: index.report, reportFloorError: index.report}
 		return newFindSearchResults(openQueryPorts(install, exec, settingsDeps, storage), settingsDeps, vaultwiring.NewTextSearch(ranking, index.workers), db, embedder, reports), nil
 	}
 	return cliPreparations{scan: prepareScan, search: prepareSearch, query: prepareQuery}
 }
 
-func newCLIIndexed(ports registry.Ports, db *vaultwiring.Index, vaultDeps vaultwiring.Parts, prepare cliPreparations, notices modelcalls.ReportSetAside) cli.IndexRun {
+func newCLIIndexed(ports registry.Ports, db *vaultwiring.Index, vaultDeps vaultwiring.Parts, prepare cliPreparations) cli.IndexRun {
 	find := ports.Lookup
 	change := vaultwiring.CreateVaultUseCases(vaultDeps, ports, db).Change
 	return cli.IndexRun{
@@ -159,12 +157,10 @@ func newCLIIndexed(ports registry.Ports, db *vaultwiring.Index, vaultDeps vaultw
 			Scan: indexing.NewScanVault(indexing.NewReadWholeVaultByName(find, prepare.scan), db.Notes().Queries()),
 			Now:  vaultDeps.Clock.Now,
 		},
-		Search:   cli.Search{Search: searchusecase.NewByName(find, prepare.search)},
-		Links:    query.NewShowLinksByName(find, vaultwiring.CreateQueryUseCases(db).Refer.Links),
-		Problems: vault.NewGetProblemsByName(find, vaultwiring.GetProblems(db.Notes().Problems())),
-		Query: searchqueryusecase.NewFindSearchResultsByName(find, func(ctx context.Context, v domain.Vault) (*searchqueryusecase.FindSearchResults, error) {
-			return prepare.query(ctx, v, notices)
-		}),
+		Search:           cli.Search{Search: searchusecase.NewByName(find, prepare.search)},
+		Links:            query.NewShowLinksByName(find, vaultwiring.CreateQueryUseCases(db).Refer.Links),
+		Problems:         vault.NewGetProblemsByName(find, vaultwiring.GetProblems(db.Notes().Problems())),
+		Query:            searchqueryusecase.NewFindSearchResultsByName(find, prepare.query),
 		OperationResults: operationresult.NewClearOperationResults(db.Vaults().GetOperationResults(operationResultRows)),
 	}
 }
