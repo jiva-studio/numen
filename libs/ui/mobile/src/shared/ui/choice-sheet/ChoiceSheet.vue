@@ -3,7 +3,7 @@
  * A sheet that rises above the floating bar of a phone and offers a choice:
  * sections of avatars with names (headed only when there is more than one), the current one marked, and an action at
  * the end of the list (make a new one). The `head` slot, given `close`, sits above the sections, split from them by
- * a rule; the `end` slot, given `close`, sits after them, before the action. It is a modal dialog: the screen under it is
+ * a rule; the `end` slot, given `close`, sits after them, in one row with the action, each a `sheet-button-numen`. It is a modal dialog: the screen under it is
  * dimmed and out of reach, focus moves into it, and Escape, a tap on the dim
  * or a choice closes it and gives focus back.
  */
@@ -72,11 +72,13 @@ function onAct(): void {
           @choose="onChoose"
         />
       </section>
-      <slot name="end" :close="onClose" />
-      <button v-if="actionLabel" type="button" class="choice-sheet__act" @click="onAct">
-        <span class="choice-sheet__lead"><Plus :size="20" aria-hidden="true" /></span>
-        {{ actionLabel }}
-      </button>
+      <div v-if="actionLabel || $slots.end" class="choice-sheet__foot">
+        <slot name="end" :close="onClose" />
+        <button v-if="actionLabel" type="button" class="sheet-button-numen" @click="onAct">
+          <Plus :size="18" aria-hidden="true" />
+          {{ actionLabel }}
+        </button>
+      </div>
     </DialogContent>
   </DialogRoot>
 </template>
@@ -135,33 +137,9 @@ function onAct(): void {
   border-block-start: 1px solid var(--numen-rule);
 }
 
-.choice-sheet__act {
+.choice-sheet__foot {
   display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  box-sizing: border-box;
-  inline-size: 100%;
-  min-block-size: var(--numen-sheet-row);
-  padding: 0.5rem 0.75rem;
-  border: 0;
-  border-radius: var(--numen-radius-sheet-row);
-  background: transparent;
-  color: var(--numen-ink);
-  font: inherit;
-  font-weight: var(--numen-weight-semibold);
-  text-align: start;
-  cursor: pointer;
-}
-
-.choice-sheet__act:focus-visible {
-  outline: var(--numen-ring-width) solid var(--numen-ring);
-  outline-offset: calc(-1 * var(--numen-ring-width));
-}
-
-.choice-sheet__lead {
-  display: grid;
-  flex: none;
-  place-items: center;
-  inline-size: var(--numen-sheet-lead);
+  gap: var(--numen-sheet-inset);
+  padding-block-start: var(--numen-sheet-inset);
 }
 </style>

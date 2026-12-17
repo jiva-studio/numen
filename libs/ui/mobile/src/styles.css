@@ -40,3 +40,29 @@
     animation: none;
   }
 }
+
+/* A seldom used action at the foot of a sheet: a soft rounded button, set side by side with the others. */
+@utility sheet-button-numen {
+  display: flex;
+  flex: 1;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  min-block-size: 3rem;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: var(--numen-radius-sheet-row);
+  background: var(--numen-bubble-bg);
+  color: var(--numen-ink);
+  font: inherit;
+  font-weight: var(--numen-weight-semibold);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &:focus-visible {
+    outline: var(--numen-ring-width) solid var(--numen-ring);
+    outline-offset: calc(-1 * var(--numen-ring-width));
+  }
+}

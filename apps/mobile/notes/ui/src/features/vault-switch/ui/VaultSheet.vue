@@ -84,11 +84,11 @@ function onOpenSettings(close: () => void): void {
     <template #end="{ close }">
       <button
         type="button"
-        class="vault-sheet__row"
+        class="sheet-button-numen"
         data-testid="open-settings"
         @click="onOpenSettings(close)"
       >
-        <span class="vault-sheet__lead"><Settings :size="20" aria-hidden="true" /></span>
+        <Settings :size="18" aria-hidden="true" />
         {{ WORDS.settings }}
       </button>
     </template>
