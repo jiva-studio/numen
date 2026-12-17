@@ -26,12 +26,12 @@ type span struct{ from, to int }
 type Recognizer struct {
 	caller connection.Caller
 	mu     sync.Mutex
-	words  map[span]string
+	words  map[span][]string
 }
 
 // New returns a Recognizer that calls speech.transcribe through caller.
 func New(caller connection.Caller) *Recognizer {
-	return &Recognizer{caller: caller, mu: sync.Mutex{}, words: map[span]string{}}
+	return &Recognizer{caller: caller, mu: sync.Mutex{}, words: map[span][]string{}}
 }
 
 // Open starts the call for raw and returns once its first frame names the length of the recording. A
@@ -53,17 +53,30 @@ func (r *Recognizer) Open(ctx context.Context, raw []byte) (ports.Recording, err
 	return opened, nil
 }
 
-// Transcribe returns the words of a segment of a recording this Recognizer opened, once.
+// Transcribe returns the words of a segment of a recording this Recognizer opened, once. Segments of one
+// span are answered in the order their frames carried them.
 func (r *Recognizer) Transcribe(_ context.Context, audio domainspeech.Audio) (string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	key := span{from: audio.From, to: audio.To}
-	words, isHeard := r.words[key]
+	words, isHeard := r.takeWords(key)
 	if !isHeard {
 		return "", fmt.Errorf("speechcall: no segment was heard from %d ms to %d ms", audio.From, audio.To)
 	}
-	delete(r.words, key)
 	return words, nil
+}
+
+func (r *Recognizer) takeWords(key span) (string, bool) {
+	queued := r.words[key]
+	if len(queued) == 0 {
+		return "", false
+	}
+	if len(queued) == 1 {
+		delete(r.words, key)
+	} else {
+		r.words[key] = queued[1:]
+	}
+	return queued[0], true
 }
 
 // recording is one call: the segments of its frames that were not handed out yet.
@@ -115,7 +128,8 @@ func (r *recording) keep(frame *speech.TranscribeFrame) {
 	defer r.recognizer.mu.Unlock()
 	for _, segment := range frame.GetSegments() {
 		audio := domainspeech.Audio{Samples: nil, From: int(segment.GetStartMs()), To: int(segment.GetEndMs())}
-		r.recognizer.words[span{from: audio.From, to: audio.To}] = segment.GetText()
+		key := span{from: audio.From, to: audio.To}
+		r.recognizer.words[key] = append(r.recognizer.words[key], segment.GetText())
 		r.pending = append(r.pending, audio)
 	}
 }
@@ -125,7 +139,7 @@ func (r *recording) dropBefore(from int) {
 	defer r.recognizer.mu.Unlock()
 	skipped := 0
 	for skipped < len(r.pending) && r.pending[skipped].From < from {
-		delete(r.recognizer.words, span{from: r.pending[skipped].From, to: r.pending[skipped].To})
+		r.recognizer.takeWords(span{from: r.pending[skipped].From, to: r.pending[skipped].To})
 		skipped++
 	}
 	r.pending = r.pending[skipped:]

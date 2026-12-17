@@ -230,7 +230,7 @@ func (x *TranscribeFrame) GetSegments() []*Segment {
 type TranscribeResult struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// used_ms is the milliseconds of the recording the provider transcribed.
-	UsedMs        int64 `protobuf:"varint,1,opt,name=used_ms,json=usedMs,proto3" json:"used_ms,omitempty"`
+	UsedMs        int64 `protobuf:"varint,2,opt,name=used_ms,json=usedMs,proto3" json:"used_ms,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -291,9 +291,9 @@ const file_speech_speech_proto_rawDesc = "" +
 	"\x0fTranscribeFrame\x12\x1f\n" +
 	"\vduration_ms\x18\x01 \x01(\x03R\n" +
 	"durationMs\x121\n" +
-	"\bsegments\x18\x02 \x03(\v2\x15.numen.speech.SegmentR\bsegments\"+\n" +
+	"\bsegments\x18\x02 \x03(\v2\x15.numen.speech.SegmentR\bsegments\";\n" +
 	"\x10TranscribeResult\x12\x17\n" +
-	"\aused_ms\x18\x01 \x01(\x03R\x06usedMsBIZGgithub.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/speech;speechb\x06proto3"
+	"\aused_ms\x18\x02 \x01(\x03R\x06usedMsJ\x04\b\x01\x10\x02R\bsegmentsBIZGgithub.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/speech;speechb\x06proto3"
 
 var (
 	file_speech_speech_proto_rawDescOnce sync.Once

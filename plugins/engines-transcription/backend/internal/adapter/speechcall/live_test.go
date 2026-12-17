@@ -18,8 +18,12 @@ func (c liveCall) Call(ctx context.Context, operation string, payload []byte, _ 
 	go func() {
 		defer close(frames.data)
 		_, frames.err = c.provider[operation](ctx, connection.Call{Type: "local-parakeet"}, payload, func(data []byte) error {
-			frames.data <- data
-			return nil
+			select {
+			case frames.data <- data:
+				return nil
+			case <-ctx.Done():
+				return ctx.Err()
+			}
 		})
 	}()
 	return frames, nil

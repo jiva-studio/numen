@@ -182,3 +182,26 @@ func TestGetSegmentsReturnsTheSegmentsBeforeAFailureFirst(t *testing.T) {
 		t.Error("GetSegments after the segments = nil, want the failure of the call")
 	}
 }
+
+// echo answers every recording with two segments of the same span.
+type echo struct{}
+
+func (echo) Transcribe(
+	_ context.Context, _ connection.Call, _ *speech.TranscribeRequest, send func(*speech.TranscribeFrame) error,
+) (*speech.TranscribeResult, error) {
+	err := send(&speech.TranscribeFrame{DurationMs: 2000, Segments: []*speech.Segment{
+		{StartMs: 0, EndMs: 1000, Text: "Hello."}, {StartMs: 0, EndMs: 1000, Text: "Hello again."},
+	}})
+	return &speech.TranscribeResult{UsedMs: 2000}, err
+}
+
+func TestSegmentsOfOneSpanAreTranscribedInTheOrderOfTheFrames(t *testing.T) {
+	r := speechcall.New(llmtest.NewCaller(speech.Provide(nil, echo{}), connection.Call{Type: "local-parakeet"}))
+
+	batches := readWords(t, r, open(t, r), 0, 0)
+
+	want := [][]string{{"Hello.", "Hello again."}}
+	if !slices.EqualFunc(batches, want, slices.Equal) {
+		t.Errorf("batches %q, want %q", batches, want)
+	}
+}

@@ -41,6 +41,8 @@ message TranscribeFrame {
 
 // TranscribeResult is the done frame of speech.transcribe, sent after the last segment.
 message TranscribeResult {
+  reserved 1;
+  reserved "segments";
   // used_ms is the milliseconds of the recording the provider transcribed.
-  int64 used_ms = 1;
+  int64 used_ms = 2;
 }
