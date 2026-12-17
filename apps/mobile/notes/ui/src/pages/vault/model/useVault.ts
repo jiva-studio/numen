@@ -20,14 +20,14 @@ export function useVault(getNotes: () => NoteApi | null) {
   /** The reading and the writing of the note being written. */
   const editor = shallowRef<NoteEditor | undefined>(undefined)
 
-  let latestLoad = 0
+  let latestLoad: object | undefined
 
   watch(
     getNotes,
     async (notes) => {
       if (notes === null) return
-      latestLoad += 1
-      const mine = latestLoad
+      const mine = {}
+      latestLoad = mine
       try {
         const path = await notes.getOpeningPath()
         if (mine !== latestLoad) return
@@ -64,7 +64,7 @@ export function useVault(getNotes: () => NoteApi | null) {
   })
 
   onBeforeUnmount(() => {
-    latestLoad += 1
+    latestLoad = undefined
   })
 
   return { errorMessage, editingPath, lastPath, editor }

@@ -103,3 +103,14 @@ describe('createDevNumenCore share and copy', () => {
     expect(clipboard.writeText).toHaveBeenCalledWith('anemone birch clover')
   })
 })
+
+describe('createDevNumenCore start of a line that is not JSON', () => {
+  it('keeps why the line could not be read', async () => {
+    const { core } = createCore('port 41234')
+
+    const failure: unknown = await core.start().catch((error: unknown) => error)
+
+    expect(failure).toBeInstanceOf(Error)
+    expect((failure as Error).cause).toBeInstanceOf(SyntaxError)
+  })
+})

@@ -8,7 +8,7 @@ export function createFileApi(files: MobileClients['files']): FileApi {
   const downloadClient = createDownloadClient(files)
   return {
     async listFiles(folder) {
-      const answer = await files.listFiles(folder === '' ? {} : { path: folder })
+      const answer = await files.listFiles({ path: folder })
       return answer.entries.map((entry) => ({
         path: entry.path,
         name: entry.name,

@@ -14,7 +14,7 @@ export function createNoteRow(path: string): NoteRow {
   return {
     path,
     title: name.endsWith(NOTE_EXTENSION) ? name.slice(0, -NOTE_EXTENSION.length) : name,
-    folder: slash < 0 ? '' : path.slice(0, slash),
+    folder: path.slice(0, Math.max(slash, 0)),
   }
 }
 

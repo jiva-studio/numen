@@ -37,7 +37,7 @@ const UNAVAILABLE = 'unavailable'
 const START_PLUGIN_HEADER = 'Numen-Start-Plugin'
 
 interface ServerEvent {
-  readonly name: string
+  readonly name: string | undefined
   readonly data: string
 }
 
@@ -70,7 +70,7 @@ function readFailureEvent(data: string): PluginFailure {
 }
 
 function readEvent(block: string): ServerEvent | undefined {
-  let name = ''
+  let name: string | undefined
   const data: string[] = []
   for (const line of block.split('\n')) {
     if (line.startsWith('event:')) name = line.slice('event:'.length).trim()
