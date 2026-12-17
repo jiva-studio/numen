@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	themedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
@@ -176,7 +177,7 @@ func BuildSearchSourceRegistry(capability string, list func() []plugindomain.Inf
 		if name != settingsdomain.RegistrySearchSources {
 			return nil, false
 		}
-		options := manifest.SettingOptions{{Value: sourceNone, Title: "None: full-text search only"}}
+		options := manifest.SettingOptions{{Value: searchsource.NoSource, Title: "None: full-text search only"}}
 		for _, info := range list() {
 			if slices.Contains(info.Capabilities, capability) {
 				options = append(options, manifest.SettingOption{Value: info.ID, Title: info.Name})

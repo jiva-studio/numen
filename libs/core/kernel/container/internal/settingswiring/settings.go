@@ -4,6 +4,7 @@ package settingswiring
 import (
 	"cmp"
 	"fmt"
+	"slices"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
@@ -82,8 +83,8 @@ func getRegistryOptions(c Parts) settingsadapter.RegistryOptions {
 	}))
 }
 
-// ReadSearchSource returns the id of the plugin the setting search.source chooses, and an empty id where it chooses
-// none. A choice that no installed plugin answers to is left out of force, and the default stands.
+// ReadSearchSource returns the value of the setting search.source: a plugin id, searchsource.NoSource, or empty where
+// it is unset. A plugin id that no installed plugin answers to is left out of force with a notice, and reads as unset.
 func ReadSearchSource(c Parts) func() (string, error) {
 	return func() (string, error) {
 		file, err := CreateSettingsStore(c).ReadCheckedFile()
@@ -91,6 +92,19 @@ func ReadSearchSource(c Parts) func() (string, error) {
 			return "", fmt.Errorf("read the search source setting: %w", err)
 		}
 		return settingsadapter.GetSearchSource(file), nil
+	}
+}
+
+// ListSearchSources returns the ids of the installed plugins that declare search.source.
+func ListSearchSources(c Parts) func() []string {
+	return func() []string {
+		var ids []string
+		for _, info := range c.Infos.GetPluginInfos() {
+			if slices.Contains(info.Capabilities, bridge.CapabilitySearchSource) {
+				ids = append(ids, info.ID)
+			}
+		}
+		return ids
 	}
 }
 

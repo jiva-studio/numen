@@ -8,8 +8,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
@@ -20,22 +22,23 @@ import (
 
 const (
 	// remoteSourceID sorts before onDeviceSourceID, as a second source installed later would.
-	remoteSourceID   = "md.numen.connections.compute"
-	onDeviceSourceID = "md.numen.engines.embeddings"
+	remoteSourceID   = "dev.example.atlas"
+	onDeviceSourceID = "dev.example.lantern"
 )
 
-// twoSources is a host with two installed search sources, each answered by its own server.
-type twoSources struct {
+// installedSources is a host with installed search sources, each answered by its own server.
+type installedSources struct {
 	roles   pluginhost.Roles
+	ids     []string
 	servers map[string]*mockSourceServer
 }
 
-func startTwoSources(t *testing.T) twoSources {
+func startSources(t *testing.T, ids ...string) installedSources {
 	t.Helper()
 	root := t.TempDir()
 	servers := map[string]*mockSourceServer{}
 	ports := map[string]int{}
-	for _, id := range []string{remoteSourceID, onDeviceSourceID} {
+	for _, id := range ids {
 		server := &mockSourceServer{}
 		mux := http.NewServeMux()
 		wiretest.HandlePluginLifecycle(mux)
@@ -65,18 +68,24 @@ func startTwoSources(t *testing.T) twoSources {
 	host.Supervision.Processes.SetLauncher(func(_ context.Context, p manifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
 		return (<-processes).Process, wiretest.GetReadyOutput(ports[p.Manifest.ID]), nil
 	})
-	return twoSources{roles: pluginhost.Join(host), servers: servers}
+	return installedSources{roles: pluginhost.Join(host), ids: ids, servers: servers}
 }
 
-func (s twoSources) openSource(t *testing.T, chosen string) *sourcebridge.Source {
+// openSource chooses the source by the value of the setting and opens it.
+func (s installedSources) openSource(t *testing.T, setting string) (*sourcebridge.Source, searchsource.Choice) {
 	t.Helper()
 	binding := sourcebridge.Binding{
-		Activator:  s.roles,
-		Plugins:    sourcebridge.PluginAccess{PluginLookup: s.roles, ConfigWatcher: s.roles},
-		ReadChoice: func() (string, error) { return chosen, nil },
-		Chunks:     &sourcebridge.ChunkTokens{},
+		Activator:     s.roles,
+		Plugins:       sourcebridge.PluginAccess{PluginLookup: s.roles, ConfigWatcher: s.roles},
+		ReadSetting:   func() (string, error) { return setting, nil },
+		ListInstalled: func() []string { return s.ids },
+		Chunks:        &sourcebridge.ChunkTokens{},
 	}
-	source, closeSource, err := binding.OpenSource(t.Context(), false)
+	choice, err := binding.ChooseSource()
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, closeSource, err := binding.OpenSource(t.Context(), false, choice.PluginID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,13 +94,22 @@ func (s twoSources) openSource(t *testing.T, chosen string) *sourcebridge.Source
 			t.Error(err)
 		}
 	})
-	return source
+	return source, choice
+}
+
+func (s installedSources) checkNoneAsked(t *testing.T) {
+	t.Helper()
+	for id, server := range s.servers {
+		if calls := server.describeCalls.Load(); calls != 0 {
+			t.Errorf("%s was asked %d times", id, calls)
+		}
+	}
 }
 
 func TestOnlyTheSourceTheSettingChoosesIsAsked(t *testing.T) {
-	sources := startTwoSources(t)
+	sources := startSources(t, remoteSourceID, onDeviceSourceID)
 
-	source := sources.openSource(t, onDeviceSourceID)
+	source, _ := sources.openSource(t, onDeviceSourceID)
 
 	if source == nil {
 		t.Fatal("no source was opened for the chosen plugin")
@@ -108,31 +126,66 @@ func TestOnlyTheSourceTheSettingChoosesIsAsked(t *testing.T) {
 }
 
 func TestTheChoiceOfNoSourceOpensNoneAndAsksNoPlugin(t *testing.T) {
-	sources := startTwoSources(t)
+	sources := startSources(t, remoteSourceID, onDeviceSourceID)
 
-	source := sources.openSource(t, "")
+	source, choice := sources.openSource(t, searchsource.NoSource)
 
 	if source != nil {
 		t.Fatal("a source was opened while the setting chooses none")
 	}
-	for id, server := range sources.servers {
-		if calls := server.describeCalls.Load(); calls != 0 {
-			t.Errorf("%s was asked %d times while the setting chooses none", id, calls)
-		}
+	if len(choice.Unchosen) != 0 {
+		t.Errorf("unchosen %v while the setting chooses none, want none", choice.Unchosen)
 	}
+	sources.checkNoneAsked(t)
 }
 
 func TestAChosenPluginThatIsNotInstalledOpensNoSource(t *testing.T) {
-	sources := startTwoSources(t)
+	sources := startSources(t, remoteSourceID, onDeviceSourceID)
 
-	source := sources.openSource(t, "md.numen.absent")
+	source, _ := sources.openSource(t, "dev.example.absent")
 
 	if source != nil {
 		t.Fatal("a source was opened for a plugin that is not installed")
 	}
-	for id, server := range sources.servers {
-		if calls := server.describeCalls.Load(); calls != 0 {
-			t.Errorf("%s was asked %d times in place of the chosen plugin", id, calls)
-		}
+	sources.checkNoneAsked(t)
+}
+
+func TestWithTheSettingUnsetTheOnlySourceIsOpened(t *testing.T) {
+	sources := startSources(t, onDeviceSourceID)
+
+	source, choice := sources.openSource(t, "")
+
+	if source == nil || source.PluginID() != onDeviceSourceID {
+		t.Fatalf("source %v, want the only installed source %s", source, onDeviceSourceID)
+	}
+	if len(choice.Unchosen) != 0 {
+		t.Errorf("unchosen %v with one source, want none", choice.Unchosen)
+	}
+}
+
+func TestWithTheSettingUnsetTwoSourcesOpenNoneAndAreLeftToChoose(t *testing.T) {
+	sources := startSources(t, remoteSourceID, onDeviceSourceID)
+
+	source, choice := sources.openSource(t, "")
+
+	if source != nil {
+		t.Fatal("a source was opened while two offer one and the setting chooses neither")
+	}
+	if want := []string{remoteSourceID, onDeviceSourceID}; !slices.Equal(choice.Unchosen, want) {
+		t.Errorf("unchosen %v, want %v", choice.Unchosen, want)
+	}
+	sources.checkNoneAsked(t)
+}
+
+func TestWithTheSettingUnsetAndNoSourceInstalledNoneIsOpened(t *testing.T) {
+	sources := startSources(t)
+
+	source, choice := sources.openSource(t, "")
+
+	if source != nil {
+		t.Fatal("a source was opened while no plugin offers one")
+	}
+	if len(choice.Unchosen) != 0 {
+		t.Errorf("unchosen %v with no source, want none", choice.Unchosen)
 	}
 }

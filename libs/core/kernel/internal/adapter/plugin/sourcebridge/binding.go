@@ -3,6 +3,7 @@ package sourcebridge
 import (
 	"context"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
@@ -18,70 +19,56 @@ type PluginAccess struct {
 	ConfigWatcher
 }
 
-// Binding opens the source the setting search.source chooses and subscribes to description changes. ReadChoice
-// returns the id of the chosen plugin, and an empty id where the setting chooses none. Chunks holds the chunk size
-// of every source it opens. It opens no source, and asks no other plugin, where the setting chooses none or a plugin
-// that is not installed, is switched off or does not declare search.source: search is then full-text only.
+// Binding chooses the source by the setting search.source, opens it and subscribes to description changes.
+// ReadSetting returns the value of the setting, empty where it is unset. ListInstalled returns the ids of the installed
+// plugins that declare search.source. Chunks holds the chunk size of every source it opens.
 type Binding struct {
-	Activator    bridge.Activator
-	Plugins      PluginAccess
-	ReadChoice   func() (string, error)
-	Descriptions *Descriptions
-	Chunks       *ChunkTokens
+	Activator     bridge.Activator
+	Plugins       PluginAccess
+	ReadSetting   func() (string, error)
+	ListInstalled func() []string
+	Descriptions  *Descriptions
+	Chunks        *ChunkTokens
 }
 
-// OpenSource opens the source as OpenWatching does when isWatching is set and as Open does otherwise, and
-// holds its chunk size in Chunks.
-func (b Binding) OpenSource(ctx context.Context, isWatching bool) (*Source, func() error, error) {
-	open := b.Open
+// ChooseSource returns the source the setting chooses among the enabled plugins that declare search.source.
+func (b Binding) ChooseSource() (searchsource.Choice, error) {
+	setting, err := b.ReadSetting()
+	if err != nil {
+		return searchsource.Choice{}, err
+	}
+	var offered []string
+	for _, pluginID := range b.ListInstalled() {
+		if b.isSource(pluginID) {
+			offered = append(offered, pluginID)
+		}
+	}
+	return searchsource.Choose(setting, offered), nil
+}
+
+// OpenSource opens the plugin pluginID as the source and holds its chunk size in Chunks. With isWatching it opens the
+// source also when the plugin cannot describe it yet, as OpenWatching does; otherwise the first failed read of the
+// description fails the opening, as with Open. An empty pluginID opens no source and asks no plugin: search is then
+// full-text only.
+func (b Binding) OpenSource(ctx context.Context, isWatching bool, pluginID string) (*Source, func() error, error) {
+	if pluginID == "" {
+		return nil, func() error { return nil }, nil
+	}
+	var source *Source
+	var err error
 	if isWatching {
-		open = b.OpenWatching
+		source, err = OpenWatching(ctx, b.Activator, b.Plugins, pluginID, b.Descriptions, nil)
+	} else {
+		source, err = Open(ctx, b.Activator, b.Plugins, pluginID, b.Descriptions)
 	}
-	source, closeSource, err := open(ctx)
-	if source != nil {
-		b.Chunks.follow(source)
-	}
-	return source, closeSource, err
-}
-
-// Open opens the chosen source and returns its initial description error to the caller.
-func (b Binding) Open(ctx context.Context) (*Source, func() error, error) {
-	return b.open(func(pluginID string) (*Source, error) {
-		return Open(ctx, b.Activator, b.Plugins, pluginID, b.Descriptions)
-	})
-}
-
-// OpenWatching opens the source as Open does, also when the plugin cannot describe it yet. The source passes
-// the outcome of each read of its description to WatchReadError.
-func (b Binding) OpenWatching(ctx context.Context) (*Source, func() error, error) {
-	source, closeSource, err := b.open(func(pluginID string) (*Source, error) {
-		return OpenWatching(ctx, b.Activator, b.Plugins, pluginID, b.Descriptions, nil)
-	})
 	if err != nil {
 		return nil, func() error { return nil }, err
 	}
-	return source, closeSource, nil
-}
-
-func (b Binding) open(openSource func(string) (*Source, error)) (*Source, func() error, error) {
-	pluginID, err := b.ReadChoice()
-	if err != nil {
-		return nil, nil, err
-	}
-	if !b.isSource(pluginID) {
-		return nil, func() error { return nil }, nil
-	}
-	source, err := openSource(pluginID)
-	if err != nil {
-		return nil, nil, err
-	}
+	b.Chunks.follow(source)
 	return source, source.Close, nil
 }
 
 func (b Binding) isSource(pluginID string) bool {
-	if pluginID == "" {
-		return false
-	}
 	found, isEnabled := b.Plugins.GetPlugin(pluginID)
 	return isEnabled && found.Manifest.Capabilities.Has(bridge.CapabilitySearchSource)
 }

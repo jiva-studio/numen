@@ -240,14 +240,16 @@ func openVaultTextVersions(v vaultwiring.Parts, db *vaultwiring.Index, plugins t
 func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEndpoints, res *Resources, settings settingswiring.Parts) vaultwiring.SourceOpener {
 	runtime := getRunningExecution(exec, safeMode).Runtime
 	binding := sourcebridge.Binding{
-		Activator:    runtime.Starter,
-		Plugins:      sourcebridge.PluginAccess{PluginLookup: runtime.Resolver, ConfigWatcher: runtime.ConfigWatcher},
-		ReadChoice:   settingswiring.ReadSearchSource(settings),
-		Descriptions: getPluginEndpoints(endpoints).sourceDescriptions,
-		Chunks:       res.chunks,
+		Activator:     runtime.Starter,
+		Plugins:       sourcebridge.PluginAccess{PluginLookup: runtime.Resolver, ConfigWatcher: runtime.ConfigWatcher},
+		ReadSetting:   settingswiring.ReadSearchSource(settings),
+		ListInstalled: settingswiring.ListSearchSources(settings),
+		Descriptions:  getPluginEndpoints(endpoints).sourceDescriptions,
+		Chunks:        res.chunks,
 	}
+	unchosen := pluginhealth.NewReportUnchosenSearchSources(exec.Health)
 	follow := pluginhealth.NewFollowSearchSource(pluginhealth.NewReportSearchSource(exec.Health))
-	return sourcehealth.NewOpener(binding.OpenSource, follow).OpenSource
+	return sourcehealth.NewOpener[*sourcebridge.Source](binding, unchosen, follow).OpenSource
 }
 
 func newPluginInstall(c Config, prefs *PluginPreferences, endpoints *PluginEndpoints, res *Resources) pluginInstall {

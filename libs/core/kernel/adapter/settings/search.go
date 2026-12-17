@@ -23,8 +23,6 @@ const (
 	keySource       = "search.source"
 	keyReranking    = "search.reranking"
 	searchKeyPrefix = "search."
-	// sourceNone is the value of search.source that chooses no source: search is full-text only.
-	sourceNone = "none"
 )
 
 func getSearchNumberNames() []string {
@@ -160,11 +158,8 @@ func dropInvalidAppRows(f *File, registries settingsdomain.Registries) {
 	f.Search.Reranking = remainder
 }
 
-// GetSearchSource returns the id of the plugin search.source chooses in the file, and an empty id where it
-// chooses none.
+// GetSearchSource returns the value of search.source in the file: a plugin id, searchsource.NoSource, or empty where
+// it is unset.
 func GetSearchSource(file File) string {
-	if source := file.Texts[keySource]; source != sourceNone {
-		return source
-	}
-	return ""
+	return file.Texts[keySource]
 }

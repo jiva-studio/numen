@@ -6,20 +6,21 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
 const (
-	onDeviceSource = "md.numen.engines.embeddings"
-	remoteSource   = "md.numen.connections.compute"
+	onDeviceSource = "dev.example.lantern"
+	remoteSource   = "dev.example.atlas"
 )
 
 func getInstalledSources() settings.RegistryOptions {
 	return settings.BuildSearchSourceRegistry("search.source", func() []plugin.Info {
 		return []plugin.Info{
-			{ID: remoteSource, Name: "Numen Compute", Capabilities: []string{"search.source"}},
-			{ID: "md.numen.readers.pdf", Name: "PDF"},
-			{ID: onDeviceSource, Name: "Vector Embeddings", Capabilities: []string{"search.source"}},
+			{ID: remoteSource, Name: "Atlas", Capabilities: []string{"search.source"}},
+			{ID: "dev.example.pages", Name: "Pages"},
+			{ID: onDeviceSource, Name: "Lantern", Capabilities: []string{"search.source"}},
 		}
 	})
 }
@@ -34,11 +35,11 @@ func readSearchSource(t *testing.T, app string) settings.File {
 	return file
 }
 
-func TestTheSearchSourceIsTheOnDeviceSourceUntilOneIsChosen(t *testing.T) {
+func TestTheSearchSourceIsUnsetUntilOneIsChosen(t *testing.T) {
 	file := readSearchSource(t, `{}`)
 
-	if got := settings.GetSearchSource(file); got != onDeviceSource {
-		t.Errorf("the source is %q, want %q", got, onDeviceSource)
+	if got := settings.GetSearchSource(file); got != "" {
+		t.Errorf("the source is %q, want it unset", got)
 	}
 }
 
@@ -50,19 +51,19 @@ func TestAChosenSearchSourceIsRead(t *testing.T) {
 	}
 }
 
-func TestTheChoiceOfNoSearchSourceNamesNoPlugin(t *testing.T) {
+func TestTheChoiceOfNoSearchSourceIsRead(t *testing.T) {
 	file := readSearchSource(t, `{"search": {"source": "none"}}`)
 
-	if got := settings.GetSearchSource(file); got != "" {
+	if got := settings.GetSearchSource(file); got != searchsource.NoSource {
 		t.Errorf("the source is %q, want none", got)
 	}
 }
 
-func TestASearchSourceThatIsNotInstalledReadsAsTheDefault(t *testing.T) {
-	file := readSearchSource(t, `{"search": {"source": "md.numen.removed"}}`)
+func TestASearchSourceThatIsNotInstalledReadsAsUnset(t *testing.T) {
+	file := readSearchSource(t, `{"search": {"source": "dev.example.removed"}}`)
 
-	if got := settings.GetSearchSource(file); got != onDeviceSource {
-		t.Errorf("the source is %q, want the default %q", got, onDeviceSource)
+	if got := settings.GetSearchSource(file); got != "" {
+		t.Errorf("the source is %q, want it unset", got)
 	}
 	if len(file.Header.Notices) != 1 {
 		t.Errorf("notices %q, want one about the source", file.Header.Notices)
@@ -95,7 +96,7 @@ func TestTheChoiceOfNoSearchSourceIsReadBackFromTheFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := settings.GetSearchSource(file); got != "" {
+	if got := settings.GetSearchSource(file); got != searchsource.NoSource {
 		t.Errorf("the source read back is %q, want none", got)
 	}
 }

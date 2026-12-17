@@ -37,9 +37,10 @@ const (
 
 const AppCommandOpenSettings = "app:settings.open"
 
-// The arguments of AppCommandOpenSettings.
+// The arguments of AppCommandOpenSettings. OpenSettingsPage names a page of the settings of the app.
 const (
 	OpenSettingsPlugin  = "plugin"
+	OpenSettingsPage    = "page"
 	OpenSettingsSetting = "setting"
 )
 

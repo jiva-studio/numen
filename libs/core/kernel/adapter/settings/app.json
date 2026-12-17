@@ -241,8 +241,7 @@
       "type": "enum",
       "title": "Search source",
       "description": "The plugin that indexes notes for search by meaning",
-      "details": "The plugin that indexes the text of notes and answers search by meaning. Only this plugin receives the text. None means full-text search only. A change applies after a restart.",
-      "default": "md.numen.engines.embeddings",
+      "details": "The plugin that indexes the text of notes and answers search by meaning. Only this plugin receives the text. Until one is chosen, the only enabled plugin that offers search by meaning is used, and none while several offer it. None means full-text search only. A change applies after a restart.",
       "optionsFrom": "searchSources"
     },
     {

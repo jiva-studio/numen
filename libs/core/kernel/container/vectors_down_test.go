@@ -16,8 +16,19 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/absent"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 )
+
+// downEmbeddingPluginID is the one installed search source, whose process is not listening.
+const downEmbeddingPluginID = "md.numen.embeddings"
+
+// downListing lists the embedding plugin as the one installed plugin.
+type downListing struct{ absent.PluginLister }
+
+func (downListing) GetPluginInfos() []plugindomain.Info {
+	return []plugindomain.Info{{ID: downEmbeddingPluginID, Capabilities: []string{"search.source"}}}
+}
 
 // downEmbeddingHost resolves an embedding plugin whose process is not listening.
 type downEmbeddingHost struct {
@@ -27,15 +38,15 @@ type downEmbeddingHost struct {
 }
 
 func (h *downEmbeddingHost) FindPluginByCapability(string) (manifest.DiscoveredPlugin, bool) {
-	return manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "md.numen.engines.embeddings"}}, true
+	return manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: downEmbeddingPluginID}}, true
 }
 
 func (h *downEmbeddingHost) ResolveCapability(string) (manifest.DiscoveredPlugin, error) {
-	return manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "md.numen.engines.embeddings"}}, nil
+	return manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: downEmbeddingPluginID}}, nil
 }
 
 func (h *downEmbeddingHost) GetPlugin(id string) (manifest.DiscoveredPlugin, bool) {
-	if id != "md.numen.engines.embeddings" {
+	if id != downEmbeddingPluginID {
 		return manifest.DiscoveredPlugin{}, false
 	}
 	return manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: id, Capabilities: []string{"search.source"}}}, true
@@ -82,6 +93,7 @@ func newDownEmbeddingHost(t *testing.T) *downEmbeddingHost {
 func (h *downEmbeddingHost) lend() *container.TestPlugins {
 	execution, _, _ := container.PreparePluginHost(nil, nil, nil, false)
 	execution.Runtime.Resolver = h
+	execution.Runtime.Listing = downListing{}
 	execution.Runtime.Starter = h
 	execution.Runtime.ConfigWatcher = h
 	return &container.TestPlugins{Execution: execution}

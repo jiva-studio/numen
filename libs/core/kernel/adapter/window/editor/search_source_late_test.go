@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	gardenSourceID = "md.numen.engines.embeddings"
+	gardenSourceID = "md.numen.embeddings"
 	chooseRow      = "choose a connection in the settings of Vector Embeddings"
 )
 
