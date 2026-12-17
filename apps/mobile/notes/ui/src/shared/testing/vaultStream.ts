@@ -8,6 +8,7 @@ interface OpenedStream {
   readonly signal: AbortSignal
   send(event: VaultChangeEvent): void
   end(): void
+  fail(error: Error): void
 }
 
 export function createVaultStream() {
@@ -15,12 +16,16 @@ export function createVaultStream() {
 
   async function* watch(signal: AbortSignal): AsyncGenerator<VaultChangeEvent> {
     const waiting: VaultChangeEvent[] = []
-    const state = { isEnded: false }
+    const state: { isEnded: boolean; failure?: Error } = { isEnded: false }
     let wake: () => void = () => undefined
     opened.push({
       signal,
       send: (event) => {
         waiting.push(event)
+        wake()
+      },
+      fail: (error) => {
+        state.failure = error
         wake()
       },
       end: () => {
@@ -36,6 +41,7 @@ export function createVaultStream() {
         continue
       }
       if (signal.aborted) throw new DOMException('The operation was aborted.', 'AbortError')
+      if (state.failure !== undefined) throw state.failure
       if (state.isEnded) return
       await new Promise<void>((resolve) => {
         wake = resolve
@@ -56,5 +62,7 @@ export function createVaultStream() {
     send: (event: VaultChangeEvent) => getLast().send(event),
     /** Ends the stream opened last, as the core does when it stops following the vault. */
     end: () => getLast().end(),
+    /** Fails the stream opened last, as a lost connection to the core does. */
+    fail: (error: Error) => getLast().fail(error),
   }
 }

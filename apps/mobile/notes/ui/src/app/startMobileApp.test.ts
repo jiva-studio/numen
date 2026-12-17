@@ -1,0 +1,146 @@
+/**
+ * What the phone wires once its core started: the note in focus, the errors it shows, the vault it follows, and the
+ * plugin host a plugin frontend runs in. The native half and the core's side of the wire are stood in for.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
+import { flushPromises } from '@vue/test-utils'
+import type * as Capacitor from '@capacitor/core'
+import type { HostServices, PluginContext } from '@numen/plugin-host'
+import { startMobileApp } from './startMobileApp'
+import { startPhonePlugins } from './plugins/startPhonePlugins'
+
+const native = vi.hoisted(() => ({
+  start: vi.fn(async () => ({ port: 45123, dir: '/data', token: 't0ken', syncService: 'test.sync.service' })),
+}))
+
+vi.mock('@capacitor/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof Capacitor>()),
+  registerPlugin: () => native,
+}))
+
+const PLEX_PLUGIN = 'org.example.plex'
+
+const MANIFEST = {
+  id: PLEX_PLUGIN,
+  name: 'Plex',
+  version: '1.0.0',
+  protocol: 1,
+  targets: ['mobile.notes'],
+  permissions: ['vault:read', 'vault:write'],
+  contributes: { tabKinds: [{ kind: 'plex', title: 'Plex' }] },
+  frontend: {},
+}
+
+/** The methods of the core the page called, in order. */
+function answerCore(): string[] {
+  const called: string[] = []
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input)
+    called.push(url.split('/').pop() ?? '')
+    if (url.endsWith('/WatchVaultChanges')) {
+      const signal = init?.signal
+      const body = new ReadableStream<Uint8Array>({
+        start: (controller) => {
+          signal?.addEventListener('abort', () =>
+            controller.error(new DOMException('The operation was aborted.', 'AbortError')),
+          )
+        },
+      })
+      return new Response(body, { headers: { 'content-type': 'application/connect+json' } })
+    }
+    return new Response('{}', { headers: { 'content-type': 'application/json' } })
+  })
+  return called
+}
+
+/** What a plugin found on the phone when it was activated. */
+interface Seen {
+  hasRelations?: boolean
+  links?: unknown
+}
+
+async function startPlex(services: Awaited<ReturnType<typeof startMobileApp>>, seen: Seen): Promise<void> {
+  await startPhonePlugins(services.phone, [PLEX_PLUGIN], {
+    fetch: (async () => new Response(JSON.stringify(MANIFEST))) as typeof fetch,
+    importModule: async () => ({
+      activate: async (plugin: PluginContext, host: HostServices) => {
+        seen.hasRelations = host.vault.relations !== undefined
+        seen.links = await host.vault.relations?.resolveLinks('[[Bread]]')
+        plugin.register.addTabKind({
+          kind: 'plex',
+          component: defineComponent({ setup: () => () => h('div') }),
+          placement: { pane: 'main', order: 0 },
+        })
+        host.ui.workspace?.files.open('Bread.md')
+        host.ui.workspace?.messages.showError('Soup could not be linked')
+      },
+    }),
+  })
+}
+
+beforeEach(() => {
+  native.start.mockClear()
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
+
+describe('startMobileApp', () => {
+  it('starts with no note in focus and no error, and keeps the note opened last', async () => {
+    answerCore()
+    const services = await startMobileApp()
+
+    expect(services.focus.lastPath.value).toBeNull()
+    expect(services.focus.errorMessage.value).toBe('')
+    services.focus.setLastPath('Bread.md')
+    expect(services.focus.lastPath.value).toBe('Bread.md')
+  })
+
+  it('lends a plugin the workspace and the relations of the phone, which resolve no link', async () => {
+    answerCore()
+    const services = await startMobileApp()
+    const seen: Seen = {}
+
+    await startPlex(services, seen)
+
+    expect(seen.hasRelations).toBe(true)
+    expect(seen.links).toStrictEqual([])
+    expect(services.focus.requested.value).toStrictEqual({ path: 'Bread.md' })
+    expect(services.focus.errorMessage.value).toBe('Soup could not be linked')
+  })
+
+  it('shows the error a plugin fails with', async () => {
+    answerCore()
+    const services = await startMobileApp()
+
+    services.phone.onError(PLEX_PLUGIN, new Error('the plex stopped'))
+
+    expect(services.focus.errorMessage.value).not.toBe('')
+  })
+
+  it('loads each plugin shipped with the app', async () => {
+    const called = answerCore()
+    vi.stubEnv('VITE_NUMEN_PLUGINS', JSON.stringify([PLEX_PLUGIN]))
+
+    await startMobileApp()
+
+    await vi.waitFor(() => expect(called).toContain('manifest.json'))
+  })
+
+  it('follows the changes of the vault through the core', async () => {
+    const called = answerCore()
+    const services = await startMobileApp()
+    const following = new AbortController()
+
+    const changes = services.watchVault(following.signal)[Symbol.asyncIterator]()
+    const next = changes.next()
+    await flushPromises()
+    following.abort()
+    await next.catch(() => undefined)
+
+    expect(called).toContain('WatchVaultChanges')
+  })
+})

@@ -38,6 +38,7 @@ const MANIFEST = {
 interface Seen {
   target?: string
   hasWorkspace?: boolean
+  hasRelations?: boolean
   graphs?: readonly NoteGraph[]
   changes: VaultChangeEvent[]
 }
@@ -47,6 +48,7 @@ function createPlexModule(seen: Seen) {
     activate: async (plugin: PluginContext, host: HostServices) => {
       seen.target = plugin.identity.target
       seen.hasWorkspace = host.ui.workspace !== undefined
+      seen.hasRelations = host.vault.relations !== undefined
       seen.graphs = await host.vault.notes?.listRelatedNotes(['Cooking.md'])
       host.events.onVaultChange((event) => {
         seen.changes.push(event)
@@ -100,12 +102,13 @@ async function startPlex() {
 }
 
 describe('a plugin frontend on the phone', () => {
-  it('runs in the window of the phone, with its workspace and the notes of the vault', async () => {
+  it('runs in the window of the phone, with its workspace, the notes of the vault and their relations', async () => {
     const { seen, errors } = await startPlex()
 
     expect(errors).toStrictEqual([])
     expect(seen.target).toBe('mobile.notes')
     expect(seen.hasWorkspace).toBe(true)
+    expect(seen.hasRelations).toBe(true)
     expect(seen.graphs?.[0]?.focus.title).toBe('Cooking')
     expect(seen.graphs?.[0]?.related).toMatchObject([{ title: 'Bread', relation: 'child' }])
   })
@@ -129,5 +132,13 @@ describe('a plugin frontend on the phone', () => {
     await flushPromises()
 
     expect(seen.changes).toStrictEqual([{ paths: ['Soup.md'] }])
+  })
+
+  it('drops the plex once the plugin is stopped', async () => {
+    const { phone } = await startPlex()
+
+    phone.host.disposePlugin(PLEX_PLUGIN)
+
+    expect(phone.kinds.value.map((kind) => kind.kind)).not.toContain('plex')
   })
 })

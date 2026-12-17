@@ -22,7 +22,7 @@ describe('watchVaultChanges', () => {
     const events = []
     for await (const event of watchVaultChanges(vault, new AbortController().signal)) events.push(event)
 
-    expect(events).toMatchObject([
+    expect(events).toStrictEqual([
       { paths: ['Soup.md'] },
       { paths: ['Bread.md'], renamed: [{ from: 'Loaf.md', to: 'Bread.md' }] },
     ])
