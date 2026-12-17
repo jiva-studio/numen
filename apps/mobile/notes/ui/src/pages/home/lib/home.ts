@@ -13,12 +13,25 @@ export interface MarkWords {
   readonly downloading: string
 }
 
-/** The files of a vault whose title holds the query, by title. */
-export function findItems(items: readonly VaultFile[], query: string): readonly VaultFile[] {
+/**
+ * The files of a vault a query finds: those whose title holds it, by title, then those at `textPaths`, the files whose
+ * text holds it, in that order. Nothing typed lists every file by title.
+ */
+export function findItems(
+  items: readonly VaultFile[],
+  query: string,
+  textPaths: readonly string[],
+): readonly VaultFile[] {
   const words = query.trim().toLowerCase()
-  return items
+  const byTitle = items
     .filter((item) => item.title.toLowerCase().includes(words))
     .sort((first, second) => first.title.localeCompare(second.title))
+  if (!words) return byTitle
+  const titled = new Set(byTitle.map((item) => item.path))
+  const byText = textPaths
+    .filter((path) => !titled.has(path))
+    .flatMap((path) => items.filter((item) => item.path === path))
+  return [...byTitle, ...byText]
 }
 
 /**

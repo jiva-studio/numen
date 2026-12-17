@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * The files of a vault: the ones opened lately, then all of them by title, with a note just made marked `fresh`. A
- * query keeps the files whose title holds it and hides the recent ones, and with a `newTitle` offers a row that makes
- * a note called so, emitted as `create`.
+ * query keeps the files whose title holds it, then those at `textPaths`, whose text holds it, and hides the recent
+ * ones, and with a `newTitle` offers a row that makes a note called so, emitted as `create`.
  */
 import { computed } from 'vue'
 import type { VaultFile } from '@/entities/file'
@@ -10,16 +10,10 @@ import { NewNoteRow } from '@/features/note-create'
 import { findItems, findRecent, getItemMeta } from '../../lib/home'
 import { WORDS } from '../../words'
 import FileRow from '../FileRow/FileRow.vue'
+import type { NotesViewProps } from './NotesView.types'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{
-  files: readonly VaultFile[]
-  recent: readonly string[]
-  fresh: string
-  query: string
-  downloading: string
-  newTitle: string
-}>()
+const props = defineProps<NotesViewProps>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ open: [path: string]; drop: [path: string]; create: [] }>()
@@ -28,7 +22,7 @@ const emit = defineEmits<{ open: [path: string]; drop: [path: string]; create: [
 const MARKS = { absent: WORDS.absentMeta, downloading: WORDS.downloading }
 const RECENT_COUNT = 4
 
-const found = computed(() => findItems(props.files, props.query))
+const found = computed(() => findItems(props.files, props.query, props.textPaths))
 const recentFiles = computed(() =>
   props.query.trim() ? [] : findRecent(props.files, props.recent).slice(0, RECENT_COUNT),
 )

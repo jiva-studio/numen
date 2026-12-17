@@ -47,6 +47,44 @@ func writeGraph(t *testing.T, root string) {
 	}
 }
 
+// askCore sends one call to the core started on port and returns its answer, failing the test on any status but OK.
+func askCore(t *testing.T, started *core.Core, port int, service, method string, body any) map[string]any {
+	t.Helper()
+	text, err := json.Marshal(body)
+	if err != nil {
+		t.Fatalf("asking %s: %v", method, err)
+	}
+	url := fmt.Sprintf("http://127.0.0.1:%d/numen.v1.%s/%s", port, service, method)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, bytes.NewReader(text))
+	if err != nil {
+		t.Fatalf("asking %s: %v", method, err)
+	}
+	req.Header.Set("Authorization", "Bearer "+started.Token())
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Connect-Protocol-Version", "1")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("asking %s: %v", method, err)
+	}
+	defer func() {
+		if err := res.Body.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	response, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("%s answered %s: %s", method, res.Status, response)
+	}
+	var target map[string]any
+	if err := json.Unmarshal(response, &target); err != nil {
+		t.Fatalf("%s answered %q: %v", method, response, err)
+	}
+	return target
+}
+
 // TestStartAnswers is the whole of what a phone does: the core comes up, the
 // listing arrives, a note is made, and the listing has it.
 func TestStartAnswers(t *testing.T) {
@@ -66,40 +104,7 @@ func TestStartAnswers(t *testing.T) {
 	})
 
 	ask := func(service, method string, body any) map[string]any {
-		t.Helper()
-		text, err := json.Marshal(body)
-		if err != nil {
-			t.Fatalf("asking %s: %v", method, err)
-		}
-		url := fmt.Sprintf("http://127.0.0.1:%d/numen.v1.%s/%s", port, service, method)
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, bytes.NewReader(text))
-		if err != nil {
-			t.Fatalf("asking %s: %v", method, err)
-		}
-		req.Header.Set("Authorization", "Bearer "+core.Token())
-		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Connect-Protocol-Version", "1")
-		res, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatalf("asking %s: %v", method, err)
-		}
-		defer func() {
-			if err := res.Body.Close(); err != nil {
-				t.Error(err)
-			}
-		}()
-		response, err := io.ReadAll(res.Body)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if res.StatusCode != http.StatusOK {
-			t.Fatalf("%s answered %s: %s", method, res.Status, response)
-		}
-		var target map[string]any
-		if err := json.Unmarshal(response, &target); err != nil {
-			t.Fatalf("%s answered %q: %v", method, response, err)
-		}
-		return target
+		return askCore(t, core, port, service, method, body)
 	}
 
 	names := func() []string {

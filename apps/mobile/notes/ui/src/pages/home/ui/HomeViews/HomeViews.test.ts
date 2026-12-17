@@ -8,6 +8,7 @@ const PROPS = {
   recent: [],
   fresh: '',
   query: '',
+  textPaths: [],
   downloading: '',
   newTitle: '',
   chats: CHATS,

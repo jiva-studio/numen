@@ -1,11 +1,18 @@
 import { ref, watch } from 'vue'
+import type { Timer } from '@numen/mobile-ui'
+import type { TextSearch } from '@/entities/file'
+import { useTextSearch } from './useTextSearch'
 
-/** The search over the bar: whether it is open, and its query, which is cleared when it closes. */
-export function useSearch() {
+/**
+ * The search over the bar: whether it is open, its query, which is cleared when it closes, and the paths of the files
+ * whose text holds the query.
+ */
+export function useSearch(texts: TextSearch, timer: Timer, onError: (text: string) => void) {
   const query = ref('')
   const isSearching = ref(false)
   watch(isSearching, (open) => {
     if (!open) query.value = ''
   })
-  return { query, isSearching }
+  const { paths } = useTextSearch({ search: texts, query, timer, onError })
+  return { query, isSearching, textPaths: paths }
 }

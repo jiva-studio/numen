@@ -60,7 +60,7 @@ const meta: Meta = {
     },
     template: `
       <div style="position: relative; block-size: 100dvh; overflow: hidden">
-        <HomeScreen :key="vault.id" v-model:message="message" :vault="vault" :notes="notes" :files="files"
+        <HomeScreen :key="vault.id" v-model:message="message" :vault="vault" :notes="notes" :files="files" :text-search="textSearch"
           :vaults="vaults" :identity="identity" :watch-vault="watch" :device="device" :chats="chats" :ask="ask" :requested="requested" :plex-path="plexPath"
           @focus="lastPath = $event" @vault-opened="onVaultOpened" @record="listen">
           <template #plex>
@@ -156,6 +156,24 @@ export const AnAnswer: Story = {
     await userEvent.click(within(answer).getByRole('button', { name: /^Open the chat/ }))
     const page = await canvas.findByRole('region', { name: 'Page' })
     await waitFor(() => expect(within(page).getAllByText('Add buy tomato seeds')).toHaveLength(2))
+  },
+}
+
+/** A search of the notes: Compost by its title, then Garden, whose text names the compost. */
+export const ASearch: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await openView(canvasElement, 'Notes')
+    await userEvent.click(getButton(canvasElement, 'Search Garden'))
+    await userEvent.type(canvas.getByRole('searchbox'), 'compost')
+    const list = await canvas.findByTestId('note-list')
+    await waitFor(() =>
+      expect(
+        within(list)
+          .getAllByTestId('file-row')
+          .map((row) => row.dataset['path']),
+      ).toStrictEqual(['Beds/Compost.md', 'Garden.md']),
+    )
   },
 }
 

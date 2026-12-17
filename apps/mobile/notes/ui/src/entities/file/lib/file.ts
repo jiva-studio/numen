@@ -69,3 +69,9 @@ export function createVaultFile(path: string, isNote: boolean, isAbsent: boolean
 /** Orders files by title, and files of one title by path. */
 export const compareVaultFiles = (first: VaultFile, second: VaultFile): number =>
   first.title.localeCompare(second.title) || first.path.localeCompare(second.path)
+
+/** The search of the text the files of the vault hold. */
+export interface TextSearch {
+  /** The paths of the files whose text holds the words of `query`, each once, best first. */
+  findText(query: string, signal: AbortSignal): Promise<Result<readonly string[]>>
+}

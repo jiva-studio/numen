@@ -35,15 +35,34 @@ const MARKS = { absent: 'not downloaded', downloading: 'downloading' }
 
 describe('the files of a vault', () => {
   it('are listed by title and found by any part of it', () => {
-    expect(findItems(ITEMS, '').map((item) => item.title)).toEqual([
+    expect(findItems(ITEMS, '', []).map((item) => item.title)).toEqual([
       'Compost',
       'LICENSE',
       'seed-catalog.pdf',
       'Seeds 2027',
     ])
-    expect(findItems(ITEMS, ' SEED ').map((item) => item.title)).toEqual([
+    expect(findItems(ITEMS, ' SEED ', []).map((item) => item.title)).toEqual([
       'seed-catalog.pdf',
       'Seeds 2027',
+    ])
+  })
+
+  it('found by their text follow those found by title, in the order the search gave them', () => {
+    const textPaths = ['LICENSE', 'Plans/Seeds 2027.md', 'Gone.md', 'Beds/Compost.md']
+    expect(findItems(ITEMS, 'seed', textPaths).map((item) => item.path)).toEqual([
+      'Plans/seed-catalog.pdf',
+      'Plans/Seeds 2027.md',
+      'LICENSE',
+      'Beds/Compost.md',
+    ])
+  })
+
+  it('found by their text are not listed when nothing was typed', () => {
+    expect(findItems(ITEMS, ' ', ['LICENSE']).map((item) => item.path)).toEqual([
+      'Beds/Compost.md',
+      'LICENSE',
+      'Plans/seed-catalog.pdf',
+      'Plans/Seeds 2027.md',
     ])
   })
 
