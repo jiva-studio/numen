@@ -28,8 +28,10 @@ describe('createPluginCaller.call', () => {
     expect(answer).toStrictEqual({ ok: true, value: { differCount: 0 } })
     const [request] = plugin.requests
     expect(request?.url).toBe(`${BASE}/${SERVICE}/PreviewConnect`)
+    expect(request?.verb).toBe('POST')
     expect(request?.headers.get('Authorization')).toBe('Bearer t0ken')
     expect(request?.headers.get('Content-Type')).toBe('application/json')
+    expect(request?.headers.get('Accept')).toBe('application/json')
     expect(request?.body).toStrictEqual({ vaultId: 'v1', remoteId: 'r1' })
   })
 
@@ -55,6 +57,20 @@ describe('createPluginCaller.call', () => {
     expect(await caller.call(SERVICE, 'ListRemoteVaults', {})).toStrictEqual({
       ok: false,
       error: { code: 'requirement_unmet', message: 'Numen Sync needs an identity' },
+    })
+  })
+
+  it.each([
+    ['a page of a proxy', new Response('<html>Bad Gateway</html>', { status: 502 })],
+    ['JSON with no code', new Response(JSON.stringify({ error: 'bad gateway' }), { status: 502 })],
+    ['a code that is not a text', new Response(JSON.stringify({ code: 502, message: 'bad gateway' }), { status: 502 })],
+    ['a message that is not a text', new Response(JSON.stringify({ code: 'bad_gateway', message: 502 }), { status: 502 })],
+  ])('returns unavailable with the HTTP status for a failure answered as %s', async (_, response) => {
+    const caller = createPluginCaller(BASE, 't0ken', (async () => response) as typeof fetch)
+
+    expect(await caller.call(SERVICE, 'ListRemoteVaults', {})).toStrictEqual({
+      ok: false,
+      error: { code: 'unavailable', message: 'HTTP 502' },
     })
   })
 
@@ -126,5 +142,99 @@ describe('createPluginCaller.stream', () => {
     abort.abort()
 
     expect(await reading).toStrictEqual({ items: [{ n: 1 }], result: null })
+  })
+})
+
+describe('createPluginCaller.stream as the core flushes it', () => {
+  const open = async () => {
+    const plugin = createPluginFetch()
+    const caller = createPluginCaller(BASE, 't0ken', plugin.fetch)
+    const reading = readAll(caller.stream(SERVICE, 'WatchStatus', {}, new AbortController().signal))
+    return { reading, stream: await waitForStream(plugin) }
+  }
+
+  it('reads an event that arrives in two pieces', async () => {
+    const { reading, stream } = await open()
+
+    stream.write('data: {"name":"Wo')
+    stream.write('rk"}\n\n')
+    stream.end()
+
+    expect(await reading).toStrictEqual({ items: [{ name: 'Work' }], result: null })
+  })
+
+  it('reads a letter whose bytes arrive in two pieces', async () => {
+    const { reading, stream } = await open()
+    const bytes = new TextEncoder().encode('data: {"name":"Café"}\n\n')
+    const inside = bytes.indexOf(0xc3) + 1
+
+    stream.writeBytes(bytes.slice(0, inside))
+    stream.writeBytes(bytes.slice(inside))
+    stream.end()
+
+    expect(await reading).toStrictEqual({ items: [{ name: 'Café' }], result: null })
+  })
+
+  it('skips the keep-alive comments between the events', async () => {
+    const { reading, stream } = await open()
+
+    stream.send({ n: 1 })
+    stream.write(': keep-alive\n\n')
+    stream.send({ n: 2 })
+    stream.end()
+
+    expect(await reading).toStrictEqual({ items: [{ n: 1 }, { n: 2 }], result: null })
+  })
+
+  it('reads the data lines of one event as one message on two lines', async () => {
+    const { reading, stream } = await open()
+
+    stream.write('data: {"name":\ndata: "Work"}\n\n')
+    stream.write('data: [1\ndata: 2]\n\n')
+    stream.end()
+
+    const { items, result } = await reading
+    expect(items).toStrictEqual([{ name: 'Work' }])
+    expect(result?.code).toBe('unavailable')
+  })
+
+  it('ends with no failure when the core closes the stream without an end event', async () => {
+    const { reading, stream } = await open()
+
+    stream.send({ n: 1 })
+    stream.close()
+
+    expect(await reading).toStrictEqual({ items: [{ n: 1 }], result: null })
+  })
+
+  it('lets go of the stream once the end event arrives', async () => {
+    const { reading, stream } = await open()
+
+    stream.write('event: end\ndata: {}\n\n')
+
+    expect(await reading).toStrictEqual({ items: [], result: null })
+    expect(stream.isReleased()).toBe(true)
+  })
+
+  it.each([
+    ['a number', '503', '503'],
+    ['nothing', 'null', 'null'],
+    ['a code that is not a text', '{"code":7,"message":"the server is away"}', '{"code":7,"message":"the server is away"}'],
+    ['a message that is not a text', '{"code":"away","message":7}', '{"code":"away","message":7}'],
+  ])('returns unavailable with the data of an error event that holds %s', async (_, data, message) => {
+    const { reading, stream } = await open()
+
+    stream.write(`event: error\ndata: ${data}\n\n`)
+
+    expect(await reading).toStrictEqual({ items: [], result: { code: 'unavailable', message } })
+  })
+
+  it('returns unavailable with the HTTP status for an answer with no stream', async () => {
+    const caller = createPluginCaller(BASE, 't0ken', (async () => new Response(null, { status: 204 })) as typeof fetch)
+
+    expect(await readAll(caller.stream(SERVICE, 'WatchStatus', {}, new AbortController().signal))).toStrictEqual({
+      items: [],
+      result: { code: 'unavailable', message: 'HTTP 204' },
+    })
   })
 })

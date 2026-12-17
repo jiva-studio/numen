@@ -17,6 +17,10 @@ function createQuestion() {
 }
 
 describe('useConnectQuestion', () => {
+  it('asks nothing before a vault is connected', () => {
+    expect(createQuestion().question.question.value).toBe('')
+  })
+
   it('asks whether to get the vault when one note differs', () => {
     const { question, connected } = createQuestion()
 

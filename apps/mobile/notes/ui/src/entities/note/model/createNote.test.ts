@@ -5,6 +5,12 @@ import { createNote } from './createNote'
 const STAMP = { path: 'Kept.md', size: 10n, mtime: 1n }
 
 describe('createNote', () => {
+  it('counts as being read before its first read starts', () => {
+    const notes: Pick<NoteApi, 'readNote' | 'writeNote'> = { readNote: vi.fn(), writeNote: vi.fn() }
+
+    expect(createNote(notes, 'Kept.md').isReading.value).toBe(true)
+  })
+
   it('refuses to write while the note is still being read', async () => {
     let finishRead: (answer: Awaited<ReturnType<NoteApi['readNote']>>) => void = () => undefined
     const writeNote = vi.fn().mockResolvedValue({ ok: true, value: null })

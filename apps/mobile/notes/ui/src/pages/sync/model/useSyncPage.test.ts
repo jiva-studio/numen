@@ -1,0 +1,149 @@
+/**
+ * Where the Numen Sync screen of the phone stands: reading the identity, offering to make one, making it, or the phone
+ * with it and the status of its vault. The core is the in-memory IdentityService, the Sync plugin answers through
+ * `fetch`, and the native half is the NumenCore plugin of Capacitor.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope } from 'vue'
+import { flushPromises } from '@vue/test-utils'
+import type * as Capacitor from '@capacitor/core'
+import { createIdentityApi } from '@/entities/identity'
+import { createSyncApi } from '@/entities/synced-vault'
+import { createPluginCaller } from '@/shared/api/pluginService'
+import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
+import { RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
+import { createPluginFetch, waitForStream } from '@/shared/testing/pluginFetch'
+import { SYNC_SERVICE, createStatusChange, createWireVault } from '@/shared/testing/syncWire'
+import { useSyncPage } from './useSyncPage'
+
+const numenCore = vi.hoisted(() => ({
+  saveRecoveryWords: vi.fn(async (_words: { words: string[]; isSaved: boolean }): Promise<void> => undefined),
+  getRecoveryWordsState: vi.fn(async () => ({ isKept: false, isSaved: false })),
+}))
+
+vi.mock('@capacitor/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof Capacitor>()),
+  registerPlugin: () => numenCore,
+}))
+
+const scopes: ReturnType<typeof effectScope>[] = []
+
+async function openSync(options: { hasIdentity?: boolean; core?: Parameters<typeof createIdentityCore>[0] } = {}) {
+  const core = createIdentityCore(options.core)
+  if (options.hasIdentity === true) await createIdentityApi(core.rpc).createIdentity(RECOVERY_WORDS)
+  const plugin = createPluginFetch({ ListRemoteVaults: { vaults: [] }, ConnectVault: {} })
+  const scope = effectScope()
+  scopes.push(scope)
+  const page = scope.run(() =>
+    useSyncPage({
+      identity: createIdentityApi(core.rpc),
+      sync: createSyncApi(createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch), SYNC_SERVICE),
+      words: createRecoveryWordsApi(),
+    }),
+  )
+  if (page === undefined) throw new Error('the scope ran nothing')
+  return { core, plugin, page }
+}
+
+beforeEach(() => {
+  numenCore.saveRecoveryWords.mockReset().mockResolvedValue(undefined)
+  numenCore.getRecoveryWordsState.mockReset().mockResolvedValue({ isKept: false, isSaved: false })
+})
+
+afterEach(() => {
+  for (const scope of scopes.splice(0)) scope.stop()
+})
+
+describe('useSyncPage opening', () => {
+  it('reads the identity first and says no problem meanwhile', async () => {
+    const { page } = await openSync()
+
+    expect(page.stage.value).toBe('loading')
+    expect(page.problem.value).toBe('')
+    await flushPromises()
+    expect(page.stage.value).toBe('noIdentity')
+    expect(page.problem.value).toBe('')
+  })
+
+  it('offers to make an identity and says why when the identity cannot be read', async () => {
+    const { page } = await openSync({ core: { failingCalls: { getIdentity: 1 } } })
+    await flushPromises()
+
+    expect(page.stage.value).toBe('noIdentity')
+    expect(page.problem.value).toBe('Numen is not responding; retrying')
+    expect(page.phoneIdentity.value).toBeUndefined()
+  })
+
+  it('follows no status of Numen Sync while the phone has no identity', async () => {
+    const { plugin } = await openSync()
+    await flushPromises()
+
+    expect(plugin.getRequests('WatchStatus')).toHaveLength(0)
+  })
+})
+
+describe('useSyncPage creating an identity', () => {
+  it('keeps no words and stays on the words when the identity is not created', async () => {
+    const { page } = await openSync({ core: { failingCalls: { createIdentity: 1 } } })
+    await flushPromises()
+    await page.steps.startCreate()
+
+    await page.steps.finishCreate(true)
+
+    expect(page.stage.value).toBe('create')
+    expect(numenCore.saveRecoveryWords).not.toHaveBeenCalled()
+  })
+
+  it('forgets the words once they are kept behind the screen lock', async () => {
+    const { page } = await openSync()
+    await flushPromises()
+    await page.steps.startCreate()
+
+    await page.steps.finishCreate(true)
+
+    expect(page.stage.value).toBe('identity')
+    expect(page.create.words.value).toStrictEqual([])
+  })
+})
+
+describe('useSyncPage with the vault of the phone', () => {
+  async function openWithStatus(vaults: readonly ReturnType<typeof createWireVault>[]) {
+    const opened = await openSync({ hasIdentity: true })
+    ;(await waitForStream(opened.plugin)).send(createStatusChange({ vaults }))
+    await flushPromises()
+    return opened
+  }
+
+  it('offers no connection, shows no status and connects nothing before the status arrives', async () => {
+    const { page, plugin } = await openSync({ hasIdentity: true })
+    await flushPromises()
+
+    expect(page.connection.isConnectable.value).toBe(false)
+    expect(page.connection.label.value).toBe('')
+    await page.connection.connect.connectNew()
+    expect(plugin.getRequests('ConnectVault')).toHaveLength(0)
+  })
+
+  it('offers to connect a vault that is not connected, with no status', async () => {
+    const { page } = await openWithStatus([createWireVault()])
+
+    expect(page.connection.isConnectable.value).toBe(true)
+    expect(page.connection.label.value).toBe('')
+  })
+
+  it('shows the status of a connected vault and offers no connection', async () => {
+    const { page } = await openWithStatus([createWireVault({ state: 'connected', remoteId: 'remote-Test' })])
+
+    expect(page.connection.isConnectable.value).toBe(false)
+    expect(page.connection.label.value).toBe('Synced')
+  })
+
+  it('offers nothing and connects nothing while Numen Sync lists no vault of the phone', async () => {
+    const { page, plugin } = await openWithStatus([])
+
+    expect(page.connection.isConnectable.value).toBe(false)
+    expect(page.connection.label.value).toBe('')
+    await page.connection.connect.connectNew()
+    expect(plugin.getRequests('ConnectVault')).toHaveLength(0)
+  })
+})

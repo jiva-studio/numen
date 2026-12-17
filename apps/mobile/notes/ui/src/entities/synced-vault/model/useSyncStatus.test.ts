@@ -86,4 +86,28 @@ describe('useSyncStatus', () => {
     expect(plugin.streams).toHaveLength(0)
     wrapper.unmount()
   })
+
+  it('opens no stream again once the screen is closed while it follows the status', async () => {
+    const { plugin, wrapper } = mountFollower()
+    await waitForStream(plugin)
+    vi.useFakeTimers()
+
+    wrapper.unmount()
+    await vi.advanceTimersByTimeAsync(2000)
+
+    expect(plugin.streams).toHaveLength(1)
+  })
+
+  it('opens no stream again once the screen is closed while it waits to follow again', async () => {
+    const { plugin, wrapper } = mountFollower()
+    const first = await waitForStream(plugin)
+    vi.useFakeTimers()
+
+    first.end()
+    await vi.advanceTimersByTimeAsync(500)
+    wrapper.unmount()
+    await vi.advanceTimersByTimeAsync(2000)
+
+    expect(plugin.streams).toHaveLength(1)
+  })
 })

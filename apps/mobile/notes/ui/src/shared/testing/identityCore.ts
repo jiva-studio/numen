@@ -3,7 +3,7 @@
  * keeps and a restore that completes once the sync server answered. It counts every call it gets.
  */
 import { WIRE_ERROR_CODE, createIdentityRpc } from '@numen/core-client'
-import { createCoreTransport } from '@numen/core-client/testing'
+import { createCoreTransport, createLostConnection } from '@numen/core-client/testing'
 
 /** The 12 recovery words the core makes. */
 export const RECOVERY_WORDS = [
@@ -51,6 +51,12 @@ export const COMPUTER_WORDS = [
 interface IdentityCoreOptions {
   readonly readsUntilRestored?: number
   readonly isChainOutdated?: boolean
+  /** How many of the first calls of each method fail: the core is away, or the identity could not be saved. */
+  readonly failingCalls?: {
+    readonly getIdentity?: number
+    readonly generateRecoveryWords?: number
+    readonly createIdentity?: number
+  }
 }
 
 export function createIdentityCore(options: IdentityCoreOptions = {}) {
@@ -58,6 +64,7 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
   const sent = { created: [] as string[][], restored: [] as { words: string[]; confirmUnmarked: boolean }[] }
   let identity: { accountFingerprint: string; deviceFingerprint: string } | undefined
   let pendingReads: number | undefined
+  const failing = { getIdentity: 0, generateRecoveryWords: 0, createIdentity: 0, ...options.failingCalls }
 
   const isValid = (words: readonly string[], valid: readonly string[]): boolean =>
     words.length === 12 && words.every((word, index) => word === valid[index])
@@ -66,6 +73,7 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
     identity: {
       getIdentity: () => {
         calls.getIdentity += 1
+        if (calls.getIdentity <= failing.getIdentity) throw createLostConnection('the core stopped')
         if (pendingReads !== undefined) {
           pendingReads -= 1
           if (options.isChainOutdated === true) {
@@ -82,11 +90,15 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
       },
       generateRecoveryWords: () => {
         calls.generateRecoveryWords += 1
+        if (calls.generateRecoveryWords <= failing.generateRecoveryWords) throw createLostConnection('the core stopped')
         return { words: [...RECOVERY_WORDS] }
       },
       createIdentity: (request) => {
         calls.createIdentity += 1
         sent.created.push([...request.words])
+        if (calls.createIdentity <= failing.createIdentity) {
+          return { error: WIRE_ERROR_CODE.KEY_STORE_FAILED, detail: 'the keystore is locked' }
+        }
         if (!isValid(request.words, RECOVERY_WORDS)) {
           return { error: WIRE_ERROR_CODE.INVALID_WORDS, detail: 'word 1 is not valid' }
         }

@@ -9,12 +9,48 @@ import { createPluginFetch, PluginRefusal } from '@/shared/testing/pluginFetch'
 import { PHONE_VAULT_ID, SYNC_SERVICE, createRemoteVault } from '@/shared/testing/syncWire'
 import { useVaultConnect } from './useVaultConnect'
 
+/** Holds the requests of one method of the plugin until it is opened, as a slow network does. */
+function createGate() {
+  let held: string | undefined
+  let release: () => void = () => undefined
+  let opened = Promise.resolve()
+  let heldCount = 0
+  return {
+    close(method: string): void {
+      held = method
+      opened = new Promise((resolve) => {
+        release = resolve
+      })
+    },
+    open(): void {
+      held = undefined
+      release()
+    },
+    async waitForHeld(): Promise<void> {
+      for (let attempt = 0; attempt < 50 && heldCount === 0; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      }
+    },
+    wrap(fetcher: typeof fetch): typeof fetch {
+      return async (input, init) => {
+        if (held !== undefined && String(input).endsWith(`/${held}`)) {
+          heldCount += 1
+          await opened
+        }
+        return fetcher(input, init)
+      }
+    },
+  }
+}
+
 function createConnect(
   answers: Parameters<typeof createPluginFetch>[0],
   getVaultId: () => string | undefined = () => PHONE_VAULT_ID,
+  gate?: ReturnType<typeof createGate>,
 ) {
   const plugin = createPluginFetch({ ConnectVault: {}, ...answers })
-  const api = createSyncApi(createPluginCaller('http://127.0.0.1:1', 't0ken', plugin.fetch), SYNC_SERVICE, () => PHONE_VAULT_ID)
+  const fetcher = gate === undefined ? plugin.fetch : gate.wrap(plugin.fetch)
+  const api = createSyncApi(createPluginCaller('http://127.0.0.1:1', 't0ken', fetcher), SYNC_SERVICE, () => PHONE_VAULT_ID)
   return { plugin, connect: useVaultConnect(api, getVaultId) }
 }
 
@@ -36,6 +72,7 @@ describe('useVaultConnect', () => {
     await connect.load()
 
     expect(connect.problem.value).toBe('The cloud vaults could not be listed: the server is away')
+    expect(connect.remote.value).toStrictEqual([])
   })
 
   it('connects at once when no note differs from the synced vault', async () => {
@@ -130,5 +167,109 @@ describe('useVaultConnect', () => {
 
     expect(connect.problem.value).toContain('the vault is synced already')
     expect(connect.isBusy.value).toBe(false)
+  })
+
+  it('lists no synced vault and says no problem before it lists them', () => {
+    const { connect } = createConnect({})
+
+    expect(connect.remote.value).toStrictEqual([])
+    expect(connect.problem.value).toBe('')
+    expect(connect.isBusy.value).toBe(false)
+  })
+
+  it('says why it could not tell which notes differ, and connects nothing', async () => {
+    const { connect, plugin } = createConnect({
+      PreviewConnect: new PluginRefusal('unavailable', 'the server is away', 503),
+    })
+
+    await connect.connectExisting('remote-Test')
+
+    expect(connect.problem.value).toBe('The vault could not be connected: the server is away')
+    expect(plugin.getRequests('ConnectVault')).toHaveLength(0)
+  })
+
+  it('forgets the problem of the last listing once a new synced vault is made', async () => {
+    const { connect } = createConnect({ ListRemoteVaults: new PluginRefusal('unavailable', 'the server is away', 503) })
+    await connect.load()
+
+    await connect.connectNew()
+
+    expect(connect.problem.value).toBe('')
+  })
+
+  it('forgets the problem of the last listing once the person gets the vault anyway', async () => {
+    const { connect, plugin } = createConnect({
+      PreviewConnect: { differCount: 1 },
+      ListRemoteVaults: new PluginRefusal('unavailable', 'the server is away', 503),
+    })
+    await connect.connectExisting('remote-Test')
+    await connect.load()
+
+    await connect.confirmation.confirm()
+
+    expect(plugin.getRequests('ConnectVault')).toHaveLength(1)
+    expect(connect.problem.value).toBe('')
+  })
+
+  it('drops the question when the person connects a vault whose notes do not differ', async () => {
+    const { connect, plugin } = createConnect({
+      PreviewConnect: (body: unknown) => ({ differCount: (body as { remoteId: string }).remoteId === 'remote-Test' ? 1 : 0 }),
+    })
+    await connect.connectExisting('remote-Test')
+
+    await connect.connectExisting('remote-Work')
+
+    expect(connect.confirmation.question.value).toBe('')
+    await connect.confirmation.confirm()
+    expect(plugin.getRequests('ConnectVault').map((request) => request.body)).toStrictEqual([
+      { vaultId: PHONE_VAULT_ID, mode: 'existing', remoteId: 'remote-Work' },
+    ])
+  })
+
+  it('drops the question when the person makes a new synced vault', async () => {
+    const { connect, plugin } = createConnect({ PreviewConnect: { differCount: 1 } })
+    await connect.connectExisting('remote-Test')
+
+    await connect.connectNew()
+
+    expect(connect.confirmation.question.value).toBe('')
+    await connect.confirmation.confirm()
+    expect(plugin.getRequests('ConnectVault').map((request) => request.body)).toStrictEqual([
+      { vaultId: PHONE_VAULT_ID, mode: 'new' },
+    ])
+  })
+
+  it('is busy while the vault the person got anyway connects, and connects nothing else meanwhile', async () => {
+    const gate = createGate()
+    const { connect, plugin } = createConnect({ PreviewConnect: { differCount: 1 } }, undefined, gate)
+    await connect.connectExisting('remote-Test')
+
+    gate.close('ConnectVault')
+    const confirming = connect.confirmation.confirm()
+    await gate.waitForHeld()
+    expect(connect.isBusy.value).toBe(true)
+    await connect.connectNew()
+    gate.open()
+    await confirming
+
+    expect(plugin.getRequests('ConnectVault').map((request) => request.body)).toStrictEqual([
+      { vaultId: PHONE_VAULT_ID, mode: 'existing', remoteId: 'remote-Test' },
+    ])
+    expect(connect.isBusy.value).toBe(false)
+  })
+
+  it('connects nothing when the person gets a vault anyway while another vault is being checked', async () => {
+    const gate = createGate()
+    const { connect, plugin } = createConnect({ PreviewConnect: { differCount: 1 } }, undefined, gate)
+    await connect.connectExisting('remote-Test')
+
+    gate.close('PreviewConnect')
+    const checking = connect.connectExisting('remote-Work')
+    await gate.waitForHeld()
+    await connect.confirmation.confirm()
+    gate.open()
+    await checking
+
+    expect(plugin.getRequests('ConnectVault')).toHaveLength(0)
   })
 })

@@ -165,3 +165,63 @@ describe('createSyncApi.watchStatus', () => {
     expect(answer.value).toBeTypeOf('string')
   })
 })
+
+describe('createSyncApi reading the answers of another version of the plugin', () => {
+  it('reads a synced vault with missing or mistyped fields as empty', async () => {
+    const { api } = createApi({
+      ListRemoteVaults: { vaults: [null, 'Work', { remoteId: 7, name: false, isConnected: 'yes' }] },
+    })
+
+    const empty = { remoteId: '', name: '', isConnected: false }
+    expect(await api.listRemoteVaults()).toStrictEqual({ ok: true, value: [empty, empty, empty] })
+  })
+
+  it('reads a list of synced vaults that is not a list as no synced vault', async () => {
+    const { api } = createApi({ ListRemoteVaults: { vaults: 'Work' } })
+
+    expect(await api.listRemoteVaults()).toStrictEqual({ ok: true, value: [] })
+  })
+
+  it('reads a state of the vault it does not know as not connected', async () => {
+    const { api, plugin } = createApi()
+    const watching = api.watchStatus(new AbortController().signal)
+
+    const first = watching.next()
+    ;(await waitForStream(plugin)).send({
+      ...createStatusChange(),
+      vaults: [{ ...createWireVault(), state: 'archived' }],
+    })
+
+    const answer = await first
+    expect(answer.done === true ? 'ended' : answer.value.vault?.state).toBe('notConnected')
+  })
+
+  it('reads a count of differing notes that is not a number as none', async () => {
+    const { api } = createApi({ PreviewConnect: { differCount: '2' } })
+
+    expect(await api.getConnectPreview(PHONE_VAULT_ID, 'remote-Test')).toStrictEqual({ ok: true, value: 0 })
+  })
+
+  it('reads a status with no identity, no sync chosen and the server away, and a vault with no paused deletions', async () => {
+    const { api, plugin } = createApi()
+    const watching = api.watchStatus(new AbortController().signal)
+
+    const first = watching.next()
+    const vault: Record<string, unknown> = { ...createWireVault({ state: 'connected' }) }
+    delete vault.pausedDeletions
+    ;(await waitForStream(plugin)).send({
+      ...createStatusChange({ hasIdentity: false, isSyncChosen: false, isReachable: false }),
+      vaults: [vault],
+    })
+
+    const answer = await first
+    const status = answer.done === true ? undefined : answer.value
+    expect(status).toStrictEqual({
+      hasIdentity: false,
+      isSyncChosen: false,
+      isReachable: false,
+      items: [],
+      vault: { id: PHONE_VAULT_ID, state: 'connected', syncing: false, conflictCount: 0, isPaused: false, problem: '' },
+    })
+  })
+})
