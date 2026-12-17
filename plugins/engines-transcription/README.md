@@ -17,6 +17,7 @@ Turns your WAV, MP3, FLAC and M4A recordings into interactive, time-stamped tran
 
 ## Settings
 
+- **Connections**: The services that transcribe recordings, tried in order. With none chosen, the plugin uses **Local Parakeet**, the model below on this computer.
 - **Model**:
   - **Parakeet TDT 0.6B v3** _(default)_: Supports 25 European languages and detects the spoken language automatically.
   - **Parakeet TDT 0.6B v2**: Optimized specifically for English recordings.

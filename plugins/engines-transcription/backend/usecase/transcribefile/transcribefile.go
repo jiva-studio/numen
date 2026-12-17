@@ -1,5 +1,5 @@
-// Package transcribefile transcribes a whole recording with the open model and returns its cues at once, for a
-// plugin that asks this one to transcribe a recording through a connection.
+// Package transcribefile transcribes a whole recording with the open model and hands over its cues as
+// they are heard, for a plugin that asks this one to transcribe a recording through a connection.
 package transcribefile
 
 import (
@@ -23,7 +23,8 @@ var (
 // OpenModel is the model of the settings, opened at its first use.
 type OpenModel func(ctx context.Context) (ports.Recognizer, error)
 
-// Heard is the cues of a recording, in its order, and how long the recording is in milliseconds.
+// Heard is how long a recording is in milliseconds and the cues heard since the Heard before, in the
+// order of the recording.
 type Heard struct {
 	Cues     []transcript.Cue
 	Duration int
@@ -39,33 +40,39 @@ func New(open OpenModel) *Transcriber {
 	return &Transcriber{open: open}
 }
 
-// TranscribeFile returns the cues of the recording raw. A recording longer than maxMs
-// milliseconds is ErrTooLong; a maxMs of zero is no limit.
-func (t *Transcriber) TranscribeFile(ctx context.Context, raw []byte, maxMs int64) (heard Heard, err error) {
+// TranscribeFile transcribes the recording raw and hands write what it hears: first the length of the
+// recording with no cue, once the recording is open, then each cue. It returns the length. A recording
+// longer than maxMs milliseconds is ErrTooLong; a maxMs of zero is no limit. An error of write ends the
+// transcription with that error.
+func (t *Transcriber) TranscribeFile(ctx context.Context, raw []byte, maxMs int64, write func(Heard) error) (duration int, err error) {
 	model, err := t.open(ctx)
 	if err != nil {
-		return Heard{}, fmt.Errorf("%w: %w", ErrNoModel, err)
+		return 0, fmt.Errorf("%w: %w", ErrNoModel, err)
 	}
 	recording, err := model.Open(ctx, raw)
 	if err != nil {
-		return Heard{}, fmt.Errorf("%w: %w", ErrUnreadable, err)
+		return 0, fmt.Errorf("%w: %w", ErrUnreadable, err)
 	}
 	defer func() { err = errors.Join(err, recording.Close()) }()
-	duration := recording.GetDuration()
+	duration = recording.GetDuration()
 	if maxMs > 0 && int64(duration) > maxMs {
-		return Heard{}, fmt.Errorf("%w: %d ms of %d ms", ErrTooLong, duration, maxMs)
+		return 0, fmt.Errorf("%w: %d ms of %d ms", ErrTooLong, duration, maxMs)
+	}
+	if err := write(Heard{Cues: nil, Duration: duration}); err != nil {
+		return 0, err
 	}
 	segments, err := recording.GetSegments(ctx, 0, 0)
 	if err != nil {
-		return Heard{}, err
+		return 0, err
 	}
-	cues := make([]transcript.Cue, 0, len(segments))
 	for _, audio := range segments {
 		words, err := model.Transcribe(ctx, audio)
 		if err != nil {
-			return Heard{}, fmt.Errorf("transcribe at %s: %w", transcript.FormatTimestamp(audio.From), err)
+			return 0, fmt.Errorf("transcribe at %s: %w", transcript.FormatTimestamp(audio.From), err)
 		}
-		cues = append(cues, transcript.Cue{Text: words, From: audio.From, To: audio.To})
+		if err := write(Heard{Cues: []transcript.Cue{{Text: words, From: audio.From, To: audio.To}}, Duration: duration}); err != nil {
+			return 0, err
+		}
 	}
-	return Heard{Cues: cues, Duration: duration}, nil
+	return duration, nil
 }

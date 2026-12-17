@@ -52,17 +52,23 @@ func (a *App) Mount(s *server.Server) error {
 		return err
 	}
 	env := process.Process{}
-	a.auto, err = mount(s, hostclient.Open(endpoint), env.GetConfig())
+	caller, err := connection.NewClientFromEnv()
+	if err != nil {
+		return err
+	}
+	a.auto, err = mount(s, hostclient.Open(endpoint), caller, env.GetConfig())
 	return err
 }
 
-func mount(s *server.Server, hosted hostclient.Host, cfg settings.Config) (*feed.Automatic, error) {
+// mount transcribes through the rows of speech.transcribe that caller asks; the provider of the plugin answers
+// for the local-parakeet rows with the model of the settings.
+func mount(s *server.Server, hosted hostclient.Host, caller connection.Caller, cfg settings.Config) (*feed.Automatic, error) {
 	env := process.Process{}
 	holder := model.NewHolder(cfg, chooseOpener(newOpener(engine.NewRuntime(), hosted.FetchDependency, modelprocess.NewModelSessions(s, env.ReportError))), env)
 	report := env.ReportError
 	transcriber := transcribe.NewTranscriber(transcribe.Host{
 		Files: hostclient.NewFiles(hosted.GetVault), GetFolder: hosted.Store, GetTexts: hosted.GetTexts, Queue: hosted.Queue, Format: transcriptjson.Codec{}, Runs: newRunSet(),
-	}, holder.GetRecognizer, report)
+	}, newSpeechCall(caller), report)
 	requests := transcribe.NewRequests(transcriber, func(id domain.VaultID) transcribe.Vault { return hosted.GetVault(id) }, hosted.GetTexts)
 	feeds := func(id domain.VaultID) feed.Vault {
 		return feed.Vault{Feed: hosted.GetVault(id), Store: hosted.Store(id), Pending: pendingjson.Codec{}}
