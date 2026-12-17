@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"math"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"testing"
 	"time"
@@ -29,29 +30,19 @@ func post(t *testing.T, server *fakecompute.Server, bearer string, request fakec
 	if err != nil {
 		t.Fatal(err)
 	}
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+fakecompute.EmbeddingsPath, bytes.NewReader(body))
-	if err != nil {
-		t.Fatal(err)
-	}
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, fakecompute.EmbeddingsPath, bytes.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+bearer)
-	response, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if closeErr := response.Body.Close(); closeErr != nil {
-			t.Error(closeErr)
-		}
-	}()
+	recorder := httptest.NewRecorder()
+	server.ServeHTTP(recorder, req)
 	var got answer
-	if err := json.NewDecoder(response.Body).Decode(&got); err != nil {
+	if err := json.NewDecoder(recorder.Body).Decode(&got); err != nil {
 		t.Fatal(err)
 	}
-	return response.StatusCode, got
+	return recorder.Code, got
 }
 
 func TestTheServerAnswersAUnitVectorForEachTextInOrder(t *testing.T) {
-	server := fakecompute.NewServer(t, token)
+	server := fakecompute.New(token)
 	server.SetModel("multilingual-reader", 70)
 
 	status, got := post(t, server, token, fakecompute.EmbedRequest{Model: "multilingual-reader", Input: []string{"passage: Garden", "passage: Lecture", "passage: Garden"}})
@@ -74,7 +65,7 @@ func TestTheServerAnswersAUnitVectorForEachTextInOrder(t *testing.T) {
 }
 
 func TestTheServerRefusesAnotherBearerAndKeepsNothing(t *testing.T) {
-	server := fakecompute.NewServer(t, token)
+	server := fakecompute.New(token)
 
 	status, _ := post(t, server, "ended-session", fakecompute.EmbedRequest{Model: fakecompute.Model, Input: []string{"query: tide"}})
 
@@ -84,7 +75,7 @@ func TestTheServerRefusesAnotherBearerAndKeepsNothing(t *testing.T) {
 }
 
 func TestACallOverTheLimitIsTooManyRequestsWithTheResetTime(t *testing.T) {
-	server := fakecompute.NewServer(t, token)
+	server := fakecompute.New(token)
 	server.SetTokenLimit(2)
 
 	status, got := post(t, server, token, fakecompute.EmbedRequest{Model: fakecompute.Model, Input: []string{"query: garden beds in spring"}})

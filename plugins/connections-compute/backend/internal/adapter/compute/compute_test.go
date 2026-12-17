@@ -18,8 +18,10 @@ const token = "session-1"
 
 func newServer(t *testing.T) (*compute.Server, *fakecompute.Server) {
 	t.Helper()
-	fake := fakecompute.NewServer(t, token)
-	return compute.New(func() string { return fake.URL }, http.DefaultClient), fake
+	fake := fakecompute.New(token)
+	listener := httptest.NewServer(fake)
+	t.Cleanup(listener.Close)
+	return compute.New(func() string { return listener.URL }, http.DefaultClient), fake
 }
 
 func TestEmbedTextsSendsTheModelAndTheTextsAndReturnsTheVectorsInOrder(t *testing.T) {

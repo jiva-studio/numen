@@ -50,6 +50,6 @@ func build(machine machine, settings *hostsettings.Store, httpClient *http.Clien
 		Server:   syncsignin.New(settings.GetSignInServer, httpClient, machine.clock.Now),
 		Clock:    machine.clock,
 	})
-	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: compute.New(settings.GetServer, httpClient)})
-	return &provider{embed: embeddings, clock: machine.clock, server: settings.GetServer}
+	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: compute.New(settings.GetServer, httpClient), Clock: machine.clock})
+	return &provider{embed: embeddings, server: settings.GetServer}
 }

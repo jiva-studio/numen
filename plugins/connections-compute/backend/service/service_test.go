@@ -37,6 +37,7 @@ type world struct {
 	provider *provider
 	caller   connection.Caller
 	stand    *fakecompute.Server
+	standURL string
 	signIn   *signintest.Server
 	settings *hostsettings.Store
 	now      time.Time
@@ -56,12 +57,14 @@ func newWorld(t *testing.T, tokens ...string) world {
 	now := time.Date(2026, time.December, 18, 9, 0, 0, 0, time.UTC)
 	clock := fixedClock{now: now}
 	signIn := signintest.NewServer(t, clock.Now, isSignedForCompute, tokens...)
-	stand := fakecompute.NewServer(t, tokens[0])
+	stand := fakecompute.New(tokens[0])
+	listener := httptest.NewServer(stand)
+	t.Cleanup(listener.Close)
 	stand.SetModel(embedding.GetComputeModel().Name, embedding.GetComputeModel().Dimensions)
 	settings := &hostsettings.Store{}
-	settings.Apply(map[string]string{hostsettings.SettingServer: stand.URL + "/", hostsettings.SettingSignInServer: signIn.URL})
+	settings.Apply(map[string]string{hostsettings.SettingServer: listener.URL + "/", hostsettings.SettingSignInServer: signIn.URL})
 	built := build(machine{identity: accountadapter.New(account.NewClient(endpoint)), clock: clock}, settings, http.DefaultClient)
-	return world{provider: built, caller: llmtest.NewCaller(built.roles(), newComputeCall()), stand: stand, signIn: signIn, settings: settings, now: now}
+	return world{provider: built, caller: llmtest.NewCaller(built.roles(), newComputeCall()), stand: stand, standURL: listener.URL, signIn: signIn, settings: settings, now: now}
 }
 
 func TestTheProfileIsTheComputeModelWithItsPrefixesAndTheServerAsTheSource(t *testing.T) {
@@ -78,7 +81,7 @@ func TestTheProfileIsTheComputeModelWithItsPrefixesAndTheServerAsTheSource(t *te
 	if profile.GetQueryPrefix() != "query: " || profile.GetDocumentPrefix() != "passage: " {
 		t.Errorf("prefixes = %q and %q, want those of the e5 models", profile.GetQueryPrefix(), profile.GetDocumentPrefix())
 	}
-	if want := "md.numen.connections.compute/numen-compute " + w.stand.URL; profile.GetSource() != want {
+	if want := "md.numen.connections.compute/numen-compute " + w.standURL; profile.GetSource() != want {
 		t.Errorf("source = %q, want %q", profile.GetSource(), want)
 	}
 	if sent := w.stand.ListEmbedRequests(); len(sent) != 0 {

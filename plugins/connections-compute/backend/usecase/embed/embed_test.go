@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/embedding"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/session"
@@ -47,9 +48,15 @@ func (s *server) EmbedTexts(_ context.Context, token string, batch embedding.Bat
 	return embedding.Vectors{Model: s.model, Vectors: vectors}, nil
 }
 
+func getNoon() time.Time { return time.Date(2026, time.December, 18, 12, 0, 0, 0, time.UTC) }
+
+type fixedClock struct{ now time.Time }
+
+func (c fixedClock) Now() time.Time { return c.now }
+
 func newEmbed(tokens []string, remote *server) (*embed.Embed, *sessions) {
 	held := &sessions{tokens: tokens}
-	return embed.New(embed.Deps{Sessions: held, Server: remote}), held
+	return embed.New(embed.Deps{Sessions: held, Server: remote, Clock: fixedClock{now: getNoon()}}), held
 }
 
 func TestEmbedTextsSendsTheTextsAsTheyAreWithTheModelOfTheServer(t *testing.T) {
@@ -109,5 +116,16 @@ func TestVectorsOfAnotherModelAreErrModelChanged(t *testing.T) {
 
 	if _, err := embeddings.EmbedTexts(t.Context(), []string{"Neap tide"}); !errors.Is(err, embedding.ErrModelChanged) {
 		t.Errorf("err = %v, want ErrModelChanged", err)
+	}
+}
+
+func TestGetWaitUntilCountsFromTheClockAndNeverBelowZero(t *testing.T) {
+	embeddings, _ := newEmbed([]string{"session-1"}, &server{})
+
+	if got := embeddings.GetWaitUntil(getNoon().Add(36 * time.Hour)); got != 36*time.Hour {
+		t.Errorf("wait = %v, want 36h", got)
+	}
+	if got := embeddings.GetWaitUntil(getNoon().Add(-time.Minute)); got != 0 {
+		t.Errorf("wait for a time passed = %v, want 0", got)
 	}
 }

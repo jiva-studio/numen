@@ -8,11 +8,9 @@ import (
 	"io"
 	"math"
 	"net/http"
-	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
-	"testing"
 	"time"
 )
 
@@ -52,10 +50,8 @@ type embedAnswer struct {
 	Usage  embedUsage   `json:"usage"`
 }
 
-// Server is a fake Compute server. URL is its address once NewServer started it.
+// Server is a fake Compute server.
 type Server struct {
-	URL string
-
 	mux        *http.ServeMux
 	mu         sync.Mutex
 	token      string
@@ -69,18 +65,8 @@ type Server struct {
 // New returns a fake that accepts the session token as a bearer and has no limit, to serve on a listener of the
 // caller.
 func New(token string) *Server {
-	s := &Server{URL: "", mux: http.NewServeMux(), mu: sync.Mutex{}, token: token, model: Model, dimensions: Dimensions, used: 0, limit: math.MaxInt, embedded: nil}
+	s := &Server{mux: http.NewServeMux(), mu: sync.Mutex{}, token: token, model: Model, dimensions: Dimensions, used: 0, limit: math.MaxInt, embedded: nil}
 	s.mux.HandleFunc("POST "+EmbeddingsPath, s.serveEmbeddings)
-	return s
-}
-
-// NewServer starts a fake of New on a local port, and stops it when the test ends.
-func NewServer(tb testing.TB, token string) *Server {
-	tb.Helper()
-	s := New(token)
-	httpServer := httptest.NewServer(s)
-	tb.Cleanup(httpServer.Close)
-	s.URL = httpServer.URL
 	return s
 }
 

@@ -10,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/embedding"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/session"
-	"github.com/jiva-studio/numen/plugins/connections-compute/backend/ports"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/embed"
 )
 
@@ -21,7 +20,6 @@ const pluginID = "md.numen.connections.compute"
 // this device.
 type provider struct {
 	embed  *embed.Embed
-	clock  ports.Clock
 	server func() string
 }
 
@@ -60,7 +58,7 @@ func (p *provider) getFailure(ctx context.Context, err error) error {
 		return ctxErr
 	}
 	if limit, isLimit := errors.AsType[session.LimitReachedError](err); isLimit {
-		return connection.NewTryNextError(connection.ReasonRateLimited, limit.Until.Sub(p.clock.Now()))
+		return connection.NewTryNextError(connection.ReasonRateLimited, p.embed.GetWaitUntil(limit.Until))
 	}
 	for _, stop := range []error{session.ErrUpdateRequired, session.ErrInsecureAddress, embedding.ErrModelChanged} {
 		if errors.Is(err, stop) {

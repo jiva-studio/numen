@@ -4,6 +4,7 @@ package embed
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/embedding"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/session"
@@ -14,6 +15,7 @@ import (
 type Deps struct {
 	Sessions ports.Sessions
 	Server   ports.Embedder
+	Clock    ports.Clock
 }
 
 // Embed makes the vectors of the model of the Compute server. A call the server refused the token of is sent once
@@ -31,6 +33,11 @@ func New(deps Deps) *Embed {
 // GetModel returns the model the answers of EmbedTexts are checked against.
 func (u *Embed) GetModel() embedding.Model {
 	return u.model
+}
+
+// GetWaitUntil returns how long from now the Compute server refuses calls when its limit holds until the time.
+func (u *Embed) GetWaitUntil(until time.Time) time.Duration {
+	return max(until.Sub(u.deps.Clock.Now()), 0)
 }
 
 // EmbedTexts returns one vector for each text, in order. The texts are sent as they are: what the model expects
