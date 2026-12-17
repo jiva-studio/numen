@@ -289,3 +289,34 @@ func TestQueue_DropFreesTheMemoryOfANoteOnItsWay(t *testing.T) {
 		}
 	})
 }
+
+func TestQueue_TakeReturnsTheBodiesThatHoldNoMemory(t *testing.T) {
+	tests := []struct {
+		name     string
+		blobSize uint64
+		size     int64
+	}{
+		{name: "a note over the big-file limit", blobSize: note.BigFileLimit + 1, size: note.BigFileLimit + 1},
+		{name: "a note over the small-file limit", blobSize: 5 * mebibyte, size: 5 * mebibyte},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				remote := &server{}
+				heads := addHeads(nil, 1, tt.blobSize, tt.size)
+				q := startQueue(t.Context(), heads, remote.fetch)
+				defer q.stop()
+				synctest.Wait()
+
+				body, err, isQueued := q.take(t.Context(), heads[0].Stored)
+
+				if body == nil || err != nil || !isQueued {
+					t.Fatalf("take = (body %v, %v, queued %v), want the body", body != nil, err, isQueued)
+				}
+				if got := len(q.memory); got != 0 {
+					t.Errorf("memory held = %d units, want 0", got)
+				}
+			})
+		})
+	}
+}
