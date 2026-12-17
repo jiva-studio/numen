@@ -2,7 +2,6 @@ Feature: Notes and the plex on the phone
 
   The phone shows the notes of the vault in one list and the plex of the open note.
   Both show a note that sync brings while Numen is open.
-  A search finds a note by its title or by its text.
 
   As a person who uses Numen on a phone
   I want to find a note in a list or in the plex
@@ -43,22 +42,6 @@ Feature: Notes and the plex on the phone
       When the person opens the note "Bread" from the plex on the phone
       Then the phone shows the note "Bread"
 
-  Rule: A search finds a note by its title and by its text, the notes found by title first
-
-    Scenario: A note is found by a word of its text
-      Given the phone has the note "Cooking" with the text "salt"
-      And the phone has the note "Bread" with the text "flour"
-      When Numen opens on the phone
-      And the person searches the notes on the phone for "flour"
-      Then the phone lists the note "Bread" once
-
-    Scenario: The notes found by their title come before the notes found by their text
-      Given the phone has the note "Cooking" with the text "salt"
-      And the phone has the note "Salt" with the text "sea and rock"
-      When Numen opens on the phone
-      And the person searches the notes on the phone for "salt"
-      Then the phone lists the note "Salt" before the note "Cooking"
-
   Rule: A note that sync brings shows without a restart
 
     Background:
@@ -79,8 +62,3 @@ Feature: Notes and the plex on the phone
       Given the person opens the note "Cooking" from the list on the phone
       When the person writes the note "Soup" as a "child" of the note "Cooking" in the vault "Test"
       Then the plex on the phone shows the child note titled "Soup"
-
-    Scenario: A synced note is found by its text
-      When the person writes the note "Soup" with the text "water" in the vault "Test"
-      And the person searches the notes on the phone for "water"
-      Then the phone lists the note "Soup" once

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -50,10 +51,8 @@ func TestTheNotesAreFoundByTheirText(t *testing.T) {
 		var found []string
 		for ctx.Err() == nil {
 			found = findPaths(query)
-			for _, path := range found {
-				if path == want {
-					return
-				}
+			if slices.Contains(found, want) {
+				return
 			}
 			select {
 			case <-ctx.Done():
