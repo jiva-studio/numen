@@ -67,7 +67,7 @@ func serveInVaultsFolder(w http.ResponseWriter, r *http.Request, vaultsDir strin
 		return
 	}
 	if isFolderMade {
-		if err := os.Mkdir(filepath.Join(vaultsDir, name), 0o755); err != nil && !errors.Is(err, os.ErrExist) {
+		if err := makeVaultFolder(vaultsDir, name); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
@@ -86,4 +86,16 @@ func readRequest(contentType string, body []byte, request proto.Message) error {
 		return proto.Unmarshal(body, request)
 	}
 	return protojson.UnmarshalOptions{DiscardUnknown: true}.Unmarshal(body, request)
+}
+
+func makeVaultFolder(vaultsDir, name string) error {
+	root, err := os.OpenRoot(vaultsDir)
+	if err != nil {
+		return err
+	}
+	err = root.Mkdir(name, 0o755)
+	if errors.Is(err, os.ErrExist) {
+		err = nil
+	}
+	return errors.Join(err, root.Close())
 }
