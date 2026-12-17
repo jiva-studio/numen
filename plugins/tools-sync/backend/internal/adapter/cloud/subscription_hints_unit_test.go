@@ -62,3 +62,44 @@ func TestSubscriptionHints_CountsTheFirstCatalogOfAStreamThatOpensAgain(t *testi
 		t.Errorf("catalog changes over a stream that opens again = %d, want 2", got)
 	}
 }
+
+func TestSubscriptionHints_CountsTheFirstCatalogBeforeAnyStreamOpens(t *testing.T) {
+	t.Parallel()
+	snapshot := NewSnapshot((&snapshotClock{now: time.Date(2026, time.December, 10, 12, 0, 0, 0, time.UTC)}).Now)
+	hints := NewSubscriptionHints(snapshot)
+	if got := hints.CountCatalogChanges(); got != 0 {
+		t.Fatalf("catalog changes before any hint = %d, want 0", got)
+	}
+
+	hints.ApplyAccount(ports.AccountHint{CatalogVersion: 1})
+
+	if got := hints.CountCatalogChanges(); got != 1 {
+		t.Errorf("catalog changes after a hint of version 1 = %d, want 1", got)
+	}
+}
+
+func TestSubscriptionHints_CountsVersionOneAgainInAStreamThatOpensAgain(t *testing.T) {
+	t.Parallel()
+	snapshot := NewSnapshot((&snapshotClock{now: time.Date(2026, time.December, 10, 12, 0, 0, 0, time.UTC)}).Now)
+	hints := NewSubscriptionHints(snapshot)
+	hints.ApplyAccount(ports.AccountHint{CatalogVersion: 1})
+
+	hints.OpenStream()
+	hints.ApplyAccount(ports.AccountHint{CatalogVersion: 1})
+
+	if got := hints.CountCatalogChanges(); got != 2 {
+		t.Errorf("catalog changes after version 1 in a new stream = %d, want 2", got)
+	}
+}
+
+func TestSubscriptionHints_OpensTheStreamOfTheSnapshot(t *testing.T) {
+	t.Parallel()
+	snapshot := NewSnapshot((&snapshotClock{now: time.Date(2026, time.December, 10, 12, 0, 0, 0, time.UTC)}).Now)
+	hints := NewSubscriptionHints(snapshot)
+
+	hints.OpenStream()
+
+	if !snapshot.IsStreamOpen() {
+		t.Error("the snapshot stream is closed after OpenStream, want it open")
+	}
+}
