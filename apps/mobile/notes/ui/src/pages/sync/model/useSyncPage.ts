@@ -1,11 +1,11 @@
 import { computed, ref, shallowRef } from 'vue'
-import { reportFailure, runInBackground } from '@numen/ui'
 import type { IdentityApi, PhoneIdentity } from '@/entities/identity'
 import { getSyncLabel, useSyncStatus, type SyncApi } from '@/entities/synced-vault'
 import { useIdentityCreate } from '@/features/identity-create'
 import { readWords, useIdentityRestore } from '@/features/identity-restore'
 import { useRecoveryWords } from '@/features/recovery-words'
 import { useVaultConnect } from '@/features/vault-connect'
+import { formatError } from '@/shared/api/errors'
 import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
 
 /** Where the screen stands: reading the identity, offering to make one, making or restoring it, or the phone with it. */
@@ -70,7 +70,9 @@ export function useSyncPage(apis: { identity: IdentityApi; sync: SyncApi; words:
     return current?.vault === undefined || current.vault.state === 'notConnected' ? '' : getSyncLabel(current)
   })
 
-  runInBackground(open(), reportFailure)
+  open().catch((error: unknown) => {
+    problem.value = formatError(error)
+  })
 
   return {
     stage,
