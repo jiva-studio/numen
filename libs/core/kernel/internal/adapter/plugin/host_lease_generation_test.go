@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
@@ -37,6 +38,10 @@ func TestAReleaseTakenOnAnEarlierProcessKeepsTheLeaseOfTheNewOne(t *testing.T) {
 
 func TestAStartWhoseConfigureCannotBeSentReturnsItsLease(t *testing.T) {
 	host := newAtlasHost(t, testsupport.NewClock(), 0)
+	// The configure the start left runs until the start limit; the handshake of the test launcher is read at once.
+	policy := lifecycle.DefaultActivationPolicy()
+	policy.Timeout = time.Second
+	host.Supervision.Processes.SetActivationPolicy(policy)
 	delivery := plugin.GetDelivery(host.Management.Config)
 	if err := delivery.Lock(t.Context()); err != nil {
 		t.Fatal(err)
