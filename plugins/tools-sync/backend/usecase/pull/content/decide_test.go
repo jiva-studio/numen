@@ -20,9 +20,14 @@ func listRemovals(w *pulltest.World) []string {
 	return paths
 }
 
-// sentPlan is a plan this device sent as plan v2 and edited again to plan v3, whose record still holds plan v1, and
-// the head of plan v2 the server sent back over the head the record names.
-func sentPlan(t *testing.T) (*pulltest.World, *note.StoredRevision, note.Meta, transfer.FileRecord) {
+type headFixture struct {
+	world  *pulltest.World
+	rev    *note.StoredRevision
+	meta   note.Meta
+	record transfer.FileRecord
+}
+
+func sentPlan(t *testing.T) headFixture {
 	t.Helper()
 	w := pulltest.NewWorld(t)
 	rev, meta := w.MakeRevision(t, 2, pulltest.MakeFileID(1), 2, "Plan.md", []byte("plan v2"))
@@ -33,7 +38,7 @@ func sentPlan(t *testing.T) (*pulltest.World, *note.StoredRevision, note.Meta, t
 	}
 	w.SetRecords(record)
 	w.Files.Stats["Plan.md"] = domain.FileStat{Path: "Plan.md", Size: 7, Hash: note.Hash([]byte("plan v3"))}
-	return w, rev, meta, record
+	return headFixture{world: w, rev: rev, meta: meta, record: record}
 }
 
 func TestIsBodyNeeded_UsesTheSentHashAsTheBaseOfTheHeadThisDeviceSent(t *testing.T) {
@@ -54,7 +59,8 @@ func TestIsBodyNeeded_UsesTheSentHashAsTheBaseOfTheHeadThisDeviceSent(t *testing
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			w, rev, meta, record := sentPlan(t)
+			f := sentPlan(t)
+			w, rev, meta, record := f.world, f.rev, f.meta, f.record
 			tt.change(rev, &record)
 
 			if isNeeded := w.NewContent().IsBodyNeeded(t.Context(), rev, meta, record, tt.isKnown); isNeeded != tt.isNeeded {
@@ -65,7 +71,8 @@ func TestIsBodyNeeded_UsesTheSentHashAsTheBaseOfTheHeadThisDeviceSent(t *testing
 }
 
 func TestApply_KeepsTheEditOfANoteThisDeviceSent(t *testing.T) {
-	w, rev, meta, record := sentPlan(t)
+	f := sentPlan(t)
+	w, rev, meta, record := f.world, f.rev, f.meta, f.record
 
 	if err := w.NewContent().Apply(t.Context(), rev, meta, record, true); err != nil {
 		t.Fatal(err)
@@ -268,9 +275,7 @@ func TestApply_RefusesAPathThatIsNotANote(t *testing.T) {
 	}
 }
 
-// listedSlides is a world that lists heavy files without their content, with the slides at their second head and the
-// record of their first.
-func listedSlides(t *testing.T, recordPath string) (*pulltest.World, *note.StoredRevision, note.Meta, transfer.FileRecord) {
+func listedSlides(t *testing.T, recordPath string) headFixture {
 	t.Helper()
 	w := pulltest.NewWorld(t)
 	w.LazyHeavy = true
@@ -280,11 +285,12 @@ func listedSlides(t *testing.T, recordPath string) (*pulltest.World, *note.Store
 	oldMeta.Kind, meta.Kind = note.KindBinary, note.KindBinary
 	record := pulltest.MakeRecord(old, oldMeta, recordPath, 1)
 	w.SetRecords(record)
-	return w, rev, meta, record
+	return headFixture{world: w, rev: rev, meta: meta, record: record}
 }
 
 func TestApply_EvictsTheContentOfAFileItLists(t *testing.T) {
-	w, rev, meta, record := listedSlides(t, "Slides.pdf")
+	f := listedSlides(t, "Slides.pdf")
+	w, rev, meta, record := f.world, f.rev, f.meta, f.record
 	w.Files.Stats["Slides.pdf"] = domain.FileStat{Path: "Slides.pdf", Size: 6, Hash: record.BaseHash}
 	full := errors.New("the disk is full")
 	w.Absent.EvictErr = full
@@ -304,7 +310,8 @@ func TestApply_ListsWithoutEvictingAFileNotHeld(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			w, rev, meta, record := listedSlides(t, "Slides.pdf")
+			f := listedSlides(t, "Slides.pdf")
+			w, rev, meta, record := f.world, f.rev, f.meta, f.record
 			if tt.isListed {
 				w.Files.StatErr["Slides.pdf"] = host.ErrFileAbsent
 				w.Absent.Listed = []host.AbsentFile{{Path: "Slides.pdf", Size: 6, Hash: record.BaseHash}}
@@ -325,7 +332,8 @@ func TestApply_ListsWithoutEvictingAFileNotHeld(t *testing.T) {
 }
 
 func TestApply_ReturnsTheErrorOfTheList(t *testing.T) {
-	w, rev, meta, record := listedSlides(t, "Slides.pdf")
+	f := listedSlides(t, "Slides.pdf")
+	w, rev, meta, record := f.world, f.rev, f.meta, f.record
 	full := errors.New("the disk is full")
 	w.Absent.PutErr = full
 
@@ -335,7 +343,8 @@ func TestApply_ReturnsTheErrorOfTheList(t *testing.T) {
 }
 
 func TestApply_DropsTheListingOfTheOldNameOfAMovedFile(t *testing.T) {
-	w, rev, meta, record := listedSlides(t, "Old slides.pdf")
+	f := listedSlides(t, "Old slides.pdf")
+	w, rev, meta, record := f.world, f.rev, f.meta, f.record
 	w.Absent.Listed = []host.AbsentFile{{Path: "Old slides.pdf", Size: 6, Hash: record.BaseHash}}
 
 	if err := w.NewContent().Apply(t.Context(), rev, meta, record, true); err != nil {
@@ -347,7 +356,8 @@ func TestApply_DropsTheListingOfTheOldNameOfAMovedFile(t *testing.T) {
 }
 
 func TestApply_KeepsTheListingOfAnotherFileForARecordNotKnown(t *testing.T) {
-	w, rev, meta, record := listedSlides(t, "Old slides.pdf")
+	f := listedSlides(t, "Old slides.pdf")
+	w, rev, meta, record := f.world, f.rev, f.meta, f.record
 	w.Absent.Listed = []host.AbsentFile{{Path: "Old slides.pdf", Size: 6, Hash: record.BaseHash}}
 
 	if err := w.NewContent().Apply(t.Context(), rev, meta, record, false); err != nil {
@@ -360,7 +370,8 @@ func TestApply_KeepsTheListingOfAnotherFileForARecordNotKnown(t *testing.T) {
 
 func TestApply_ReturnsTheErrorOfTheRecordOfAListedFile(t *testing.T) {
 	t.Run("the key cannot be sealed", func(t *testing.T) {
-		w, rev, meta, record := listedSlides(t, "Slides.pdf")
+		f := listedSlides(t, "Slides.pdf")
+		w, rev, meta, record := f.world, f.rev, f.meta, f.record
 		locked := errors.New("the keychain is locked")
 		w.Crypto.SealErr = locked
 
@@ -370,7 +381,8 @@ func TestApply_ReturnsTheErrorOfTheRecordOfAListedFile(t *testing.T) {
 	})
 
 	t.Run("the old name cannot be read", func(t *testing.T) {
-		w, rev, meta, record := listedSlides(t, "Old slides.pdf")
+		f := listedSlides(t, "Old slides.pdf")
+		w, rev, meta, record := f.world, f.rev, f.meta, f.record
 		denied := errors.New("permission denied")
 		w.Files.StatErr["Old slides.pdf"] = denied
 
