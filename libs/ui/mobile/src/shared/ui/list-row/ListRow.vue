@@ -66,6 +66,10 @@ function onClick(): void {
   -webkit-tap-highlight-color: transparent;
 }
 
+.list-row:last-of-type {
+  border-block-end: 0;
+}
+
 .list-row:active {
   background: var(--numen-selection-match);
 }

@@ -74,6 +74,10 @@ function onOpen(id: string): void {
   cursor: pointer;
 }
 
+.chats-view__row:last-child {
+  border-block-end: 0;
+}
+
 .chats-view__row:active {
   background: var(--numen-selection-match);
 }
