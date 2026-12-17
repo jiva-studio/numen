@@ -58,7 +58,6 @@ func NewPluginServices(target, indexPath string) Installation {
 	passphrase := &keychain.Passphrase{}
 	applyCredentialsFile(store, passphrase)
 	container.SetKeys(res, store)
-	// gomutants:disable-next-line STATEMENT_REMOVE reason="the resources are new and nothing follows their progress yet, so the change reaches no listener"
 	container.GetIdentityProgress(res).NotifyChange()
 	res.KeyFile = keychain.NewKeyFile(store, passphrase)
 	res.Stores.Chains = getChainStore()
@@ -70,9 +69,7 @@ func NewPluginServices(target, indexPath string) Installation {
 		Revocations: registry,
 	})
 	execution, preferences, endpoints := container.CreatePluginHost(management, supervision)
-	// gomutants:disable-next-line STATEMENT_REMOVE reason="the discovery of a new host that registers no built-in plugin does not fail, so discoverErr is nil and nothing is reported"
 	reportPluginFailure("discover plugins", discoverErr)
-	// gomutants:disable-next-line STATEMENT_REMOVE reason="the discovery of a new host that registers no built-in plugin does not fail, so discoverErr is nil and nothing is logged"
 	container.NewErrorLog(container.Config{Paths: container.Paths{IndexPath: indexPath}}, res, "Numen could not discover its plugins")(discoverErr)
 	cacheRoot, dataRoot := getStorageRoots(runtime.GOOS, os.Getenv, os.UserCacheDir, os.UserHomeDir)
 	preferences.SetStorage(cacheRoot, dataRoot)
@@ -100,7 +97,6 @@ func getChainStore() *identityfile.Chain {
 
 func applyCredentialsFile(store *keychain.Store, passphrase *keychain.Passphrase) {
 	path, err := settings.GetPath()
-	// gomutants:disable-next-line BRANCH_IF reason="without the return the empty path is read, which names no file, so the choice is unset and the switch applies none"
 	if err != nil {
 		return
 	}
