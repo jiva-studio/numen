@@ -35,11 +35,9 @@ The version's text is the cues' words, one to a line. A search hit in a recordin
 
 ## A run
 
-The plugin transcribes through the connections of its setting `connections`, which serve the operation `speech.transcribe`, in the order the person set. While the setting holds no row and discovery is on, it uses every connection that serves the operation, the connection "Local Parakeet" detected on this computer last: the type `local-parakeet` that the plugin provides itself, with the model of its setting `model`. A connection that cannot open the model lets the next one try; a recording it cannot read ends the run.
+Speech segments are detected first, and the model receives one segment at a time. Cues are appended to the partial file as they are produced, and after each batch `<hash>.state.json` records how many milliseconds have been reached and how many bytes the partial file held then. A batch that was not written completely extends the file beyond that size: the next run truncates the partial file to that size and repeats that batch.
 
-The connection detects the speech segments first and sends the length of the recording, then each segment with its words as it is heard. The run takes them in batches: the cues of a batch are appended to the partial file, and after each batch `<hash>.state.json` records how many milliseconds have been reached and how many bytes the partial file held then. A batch that was not written completely extends the file beyond that size: the next run truncates the partial file to that size and repeats that batch, and the segments before it that the connection sends again are skipped.
-
-The version is stored after every batch, so the core splits the transcript into chunks again and a search finds what has been transcribed while the rest of the recording is still being processed. Work waiting for the queue takes the turn between two batches; Local Parakeet takes no turn of its own and goes on hearing meanwhile.
+The version is stored after every batch, so the core splits the transcript into chunks again and a search finds what has been transcribed while the rest of the recording is still being processed. Work waiting for the queue runs between two batches.
 
 ## An edit
 
