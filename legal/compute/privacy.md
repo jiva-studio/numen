@@ -17,7 +17,7 @@ Numen Compute (the “Service”) transcribes recordings and turns texts into ve
 
 ## 2. Data we process
 
-**2.1** Content you send: a recording when you transcribe it, the text of each piece of a note or a document when you index it with the Service as the search source, and each search query you make while it is the search source. The paths, names and identifiers of your files stay on your device. Purpose: providing the result you asked for. Basis: performance of the contract. The Service passes the content to the provider of clause 4 and returns the result. It does not write the content into its database or its logs.
+**2.1** Content you send: a recording when you transcribe it, the text of each piece of a note or a document when you index it through a connection of the Service, and each search query you make through it. The paths, names and identifiers of your files stay on your device. Purpose: providing the result you asked for. Basis: performance of the contract. The Service passes the content to the provider of clause 4 and returns the result. It does not write the content into its database or its logs.
 
 **2.2** Identity data: the public key of the Identity, used to open a session. Purpose: providing the Service. Basis: performance of the contract.
 

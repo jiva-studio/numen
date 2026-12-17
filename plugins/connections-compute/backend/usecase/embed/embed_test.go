@@ -3,9 +3,7 @@ package embed_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/embedding"
@@ -54,47 +52,37 @@ func newEmbed(tokens []string, remote *server) (*embed.Embed, *sessions) {
 	return embed.New(embed.Deps{Sessions: held, Server: remote}), held
 }
 
-func TestIndexTextsSendsThePassagesInBatchesOfBoundedSize(t *testing.T) {
+func TestEmbedTextsSendsTheTextsAsTheyAreWithTheModelOfTheServer(t *testing.T) {
 	remote := &server{accepted: "session-1", model: embedding.GetComputeModel().Name}
 	embeddings, _ := newEmbed([]string{"session-1"}, remote)
-	texts := make([]string, embedding.MaxBatch+3)
-	for i := range texts {
-		texts[i] = fmt.Sprintf("Note %d on tides", i)
-	}
+	texts := []string{"passage: Spring tide", "passage: Neap tide"}
 
-	vectors, err := embeddings.IndexTexts(t.Context(), texts)
+	vectors, err := embeddings.EmbedTexts(t.Context(), texts)
 
-	if err != nil || len(vectors) != len(texts) {
-		t.Fatalf("got %d vectors, %v, want %d", len(vectors), err, len(texts))
+	if err != nil || len(vectors) != 2 {
+		t.Fatalf("got %d vectors, %v", len(vectors), err)
 	}
-	if len(remote.batches) != 2 || len(remote.batches[0].Texts) != embedding.MaxBatch || len(remote.batches[1].Texts) != 3 {
-		t.Fatalf("batches %d, want one of %d texts and one of 3", len(remote.batches), embedding.MaxBatch)
-	}
-	for _, batch := range remote.batches {
-		if batch.Model != embedding.GetComputeModel().Name || !strings.HasPrefix(batch.Texts[0], embedding.PassagePrefix) {
-			t.Errorf("batch %+v is not of passages", batch)
-		}
+	if len(remote.batches) != 1 || remote.batches[0].Model != embedding.GetComputeModel().Name || !slices.Equal(remote.batches[0].Texts, texts) {
+		t.Errorf("the server got %+v, want one call with the texts as they are", remote.batches)
 	}
 }
 
-func TestEmbedQueriesSendsTheQueriesWithTheirPrefix(t *testing.T) {
+func TestEmbedTextsOfNoTextCallsNoServer(t *testing.T) {
 	remote := &server{accepted: "session-1", model: embedding.GetComputeModel().Name}
 	embeddings, _ := newEmbed([]string{"session-1"}, remote)
 
-	if _, err := embeddings.EmbedQueries(t.Context(), []string{"spring tide"}); err != nil {
-		t.Fatal(err)
-	}
+	vectors, err := embeddings.EmbedTexts(t.Context(), nil)
 
-	if batch := remote.batches[0]; batch.Model != embedding.GetComputeModel().Name || !slices.Equal(batch.Texts, []string{"query: spring tide"}) {
-		t.Errorf("batch = %+v, want the query with its prefix", batch)
+	if err != nil || len(vectors) != 0 || len(remote.batches) != 0 {
+		t.Errorf("got %d vectors, %v after %d calls, want none", len(vectors), err, len(remote.batches))
 	}
 }
 
-func TestARefusedTokenIsRefreshedAndTheBatchSentAgain(t *testing.T) {
+func TestARefusedTokenIsRefreshedAndTheTextsSentAgain(t *testing.T) {
 	remote := &server{accepted: "session-2", model: embedding.GetComputeModel().Name}
 	embeddings, held := newEmbed([]string{"session-1", "session-2"}, remote)
 
-	vectors, err := embeddings.IndexTexts(t.Context(), []string{"Neap tide"})
+	vectors, err := embeddings.EmbedTexts(t.Context(), []string{"Neap tide"})
 
 	if err != nil || len(vectors) != 1 {
 		t.Fatalf("got %d vectors, %v", len(vectors), err)
@@ -108,7 +96,7 @@ func TestATokenRefusedTwiceIsErrUnauthenticated(t *testing.T) {
 	remote := &server{accepted: "session-9", model: embedding.GetComputeModel().Name}
 	embeddings, _ := newEmbed([]string{"session-1", "session-2"}, remote)
 
-	_, err := embeddings.IndexTexts(t.Context(), []string{"Neap tide"})
+	_, err := embeddings.EmbedTexts(t.Context(), []string{"Neap tide"})
 
 	if !errors.Is(err, session.ErrUnauthenticated) || len(remote.batches) != 2 {
 		t.Errorf("err = %v after %d calls, want ErrUnauthenticated after two", err, len(remote.batches))
@@ -119,7 +107,7 @@ func TestVectorsOfAnotherModelAreErrModelChanged(t *testing.T) {
 	remote := &server{accepted: "session-1", model: "another-model"}
 	embeddings, _ := newEmbed([]string{"session-1"}, remote)
 
-	if _, err := embeddings.IndexTexts(t.Context(), []string{"Neap tide"}); !errors.Is(err, embedding.ErrModelChanged) {
+	if _, err := embeddings.EmbedTexts(t.Context(), []string{"Neap tide"}); !errors.Is(err, embedding.ErrModelChanged) {
 		t.Errorf("err = %v, want ErrModelChanged", err)
 	}
 }

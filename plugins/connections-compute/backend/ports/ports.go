@@ -5,7 +5,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/embedding"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/session"
 )
@@ -45,11 +44,3 @@ type Sessions interface {
 type Embedder interface {
 	EmbedTexts(ctx context.Context, token string, batch embedding.Batch) (embedding.Vectors, error)
 }
-
-// QueryEmbedder turns search queries into vectors.
-type QueryEmbedder interface {
-	EmbedQueries(ctx context.Context, queries []string) ([][]float32, error)
-}
-
-// OpenPlace returns the search of the index of the core in the vault of the id.
-type OpenPlace func(vaultID string) (host.PlaceSearch, error)

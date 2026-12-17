@@ -1,5 +1,4 @@
-// Package embed turns the texts of chunks and search queries into vectors on the Compute server, in batches of
-// bounded size, with the session of this device.
+// Package embed turns texts into vectors on the Compute server with the session of this device.
 package embed
 
 import (
@@ -17,7 +16,7 @@ type Deps struct {
 	Server   ports.Embedder
 }
 
-// Embed makes the vectors of the model of the Compute server. A batch the server refused the token of is sent once
+// Embed makes the vectors of the model of the Compute server. A call the server refused the token of is sent once
 // more after a new sign-in.
 type Embed struct {
 	deps  Deps
@@ -29,31 +28,26 @@ func New(deps Deps) *Embed {
 	return &Embed{deps: deps, model: embedding.GetComputeModel()}
 }
 
-// IndexTexts returns one vector for each text of a chunk, in order.
-func (u *Embed) IndexTexts(ctx context.Context, texts []string) ([][]float32, error) {
-	return u.embed(ctx, embedding.PurposePassage, texts)
+// GetModel returns the model the server makes the vectors with.
+func (u *Embed) GetModel() embedding.Model {
+	return u.model
 }
 
-// EmbedQueries returns one vector for each search query, in order.
-func (u *Embed) EmbedQueries(ctx context.Context, queries []string) ([][]float32, error) {
-	return u.embed(ctx, embedding.PurposeQuery, queries)
-}
-
-func (u *Embed) embed(ctx context.Context, purpose embedding.Purpose, texts []string) ([][]float32, error) {
-	prepared := embedding.PrepareTexts(purpose, texts)
-	vectors := make([][]float32, 0, len(texts))
-	for start := 0; start < len(prepared); start += embedding.MaxBatch {
-		batch := embedding.Batch{Model: u.model.Name, Texts: prepared[start:min(start+embedding.MaxBatch, len(prepared))]}
-		answer, err := u.embedBatch(ctx, batch)
-		if err != nil {
-			return nil, err
-		}
-		if err := u.model.CheckVectors(answer.Model, answer.Vectors, len(batch.Texts)); err != nil {
-			return nil, err
-		}
-		vectors = append(vectors, answer.Vectors...)
+// EmbedTexts returns one vector for each text, in order. The texts are sent as they are: what the model expects
+// before a text is added by the caller.
+func (u *Embed) EmbedTexts(ctx context.Context, texts []string) ([][]float32, error) {
+	if len(texts) == 0 {
+		return nil, ctx.Err()
 	}
-	return vectors, nil
+	batch := embedding.Batch{Model: u.model.Name, Texts: texts}
+	answer, err := u.embedBatch(ctx, batch)
+	if err != nil {
+		return nil, err
+	}
+	if err := u.model.CheckVectors(answer.Model, answer.Vectors, len(texts)); err != nil {
+		return nil, err
+	}
+	return answer.Vectors, nil
 }
 
 func (u *Embed) embedBatch(ctx context.Context, batch embedding.Batch) (embedding.Vectors, error) {
