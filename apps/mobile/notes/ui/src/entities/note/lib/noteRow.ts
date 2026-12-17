@@ -23,7 +23,3 @@ export function getNoteRef(path: string | null): { readonly path: string; readon
   const row = createNoteRow(path ?? '')
   return { path: row.path, title: row.title }
 }
-
-/** Orders rows by title, and rows of one title by path. */
-export const compareNoteRows = (first: NoteRow, second: NoteRow): number =>
-  first.title.localeCompare(second.title) || first.path.localeCompare(second.path)

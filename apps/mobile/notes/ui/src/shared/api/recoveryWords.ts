@@ -28,7 +28,9 @@ async function runNative<T>(call: () => Promise<T>): Promise<Result<T, string>> 
   try {
     return asValue(await call())
   } catch (error) {
-    return asFailure(error instanceof Error && error.message.trim() ? error.message.trim() : formatError(error))
+    return asFailure(
+      error instanceof Error && error.message.trim() ? error.message.trim() : formatError(error),
+    )
   }
 }
 

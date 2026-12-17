@@ -59,10 +59,10 @@ function onClick(id: string): void {
   align-items: center;
   box-sizing: border-box;
   inline-size: 100%;
-  min-block-size: 3.25rem;
-  padding: 0.625rem 0.75rem;
+  min-block-size: var(--numen-sheet-row);
+  padding: 0.5rem 0.75rem;
   border: 0;
-  border-radius: var(--numen-radius-popup-item);
+  border-radius: var(--numen-radius-sheet-row);
   background: transparent;
   color: inherit;
   font: inherit;

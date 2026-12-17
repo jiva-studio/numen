@@ -14,7 +14,12 @@ const readText = (value: unknown): string => (typeof value === 'string' ? value 
 
 const readNumber = (value: unknown): number => (typeof value === 'number' ? value : 0)
 
-const VAULT_STATES: readonly PhoneVault['state'][] = ['notConnected', 'connected', 'copy', 'received']
+const VAULT_STATES: readonly PhoneVault['state'][] = [
+  'notConnected',
+  'connected',
+  'copy',
+  'received',
+]
 
 const readState = (value: unknown): PhoneVault['state'] =>
   VAULT_STATES.find((state) => state === value) ?? 'notConnected'
@@ -22,11 +27,16 @@ const readState = (value: unknown): PhoneVault['state'] =>
 export function readRemoteVaults(answer: unknown): readonly RemoteVault[] {
   return readList(readFields(answer).vaults).map((value) => {
     const vault = readFields(value)
-    return { remoteId: readText(vault.remoteId), name: readText(vault.name), isConnected: vault.isConnected === true }
+    return {
+      remoteId: readText(vault.remoteId),
+      name: readText(vault.name),
+      isConnected: vault.isConnected === true,
+    }
   })
 }
 
-export const readDifferCount = (answer: unknown): number => readNumber(readFields(answer).differCount)
+export const readDifferCount = (answer: unknown): number =>
+  readNumber(readFields(answer).differCount)
 
 function readPhoneVault(value: unknown): PhoneVault {
   const vault = readFields(value)

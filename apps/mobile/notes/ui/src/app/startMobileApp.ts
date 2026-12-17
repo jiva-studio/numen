@@ -1,4 +1,5 @@
 import { ref, shallowRef, type ShallowRef } from 'vue'
+import { browserKeyboard, browserTimer, type Keyboard, type Timer } from '@numen/mobile-ui'
 import { createRelations } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createFileApi, type FileApi } from '@/entities/file'
@@ -7,9 +8,8 @@ import {
   createNoteApi,
   createOpeningPathReader,
   createPhoneVaultNotes,
-  listNotes,
   type NoteApi,
-  type NoteRow,
+  type RecentStorage,
 } from '@/entities/note'
 import { createSyncApi, type SyncApi } from '@/entities/synced-vault'
 import {
@@ -31,7 +31,6 @@ import { startPhonePlugins } from './plugins/startPhonePlugins'
 interface MobileServices {
   readonly notes: NoteApi
   readonly files: FileApi
-  readonly listNotes: () => Promise<readonly NoteRow[]>
   readonly watchVault: WatchVaultChanges
   readonly phone: PhonePluginHost
   readonly focus: ReturnType<typeof createFocus>
@@ -40,14 +39,21 @@ interface MobileServices {
   readonly words: RecoveryWordsApi
   readonly vaults: VaultApi
   readonly openVault: ShallowRef<Vault>
+  readonly device: {
+    readonly timer: Timer
+    readonly keyboard: Keyboard
+    readonly storage: RecentStorage
+  }
 }
 
 function createFocus() {
   const lastPath = ref<string | null>(null)
+  const plexPath = ref<string | null>(null)
   const requested = shallowRef<{ readonly path: string } | null>(null)
   const errorMessage = ref('')
   return {
     lastPath,
+    plexPath,
     requested,
     errorMessage,
     setLastPath: (path: string): void => {
@@ -61,6 +67,7 @@ function createFocus() {
     },
     clear: (): void => {
       lastPath.value = null
+      plexPath.value = null
       requested.value = null
       errorMessage.value = ''
     },
@@ -80,18 +87,23 @@ export async function startMobileApp(): Promise<MobileServices> {
       lastPath: focus.lastPath,
       readOpeningPath: createOpeningPathReader(notes),
       open: focus.open,
+      select: (path) => {
+        focus.plexPath.value = path
+        focus.setLastPath(path)
+      },
       showError: focus.showError,
     }),
     notes: createPhoneVaultNotes(clients.notes, notes),
     relations: createRelations(clients.notes, () => Promise.resolve([])),
     onError: (_pluginId, error) => focus.showError(formatError(error)),
   })
-  const shipped = JSON.parse(String(import.meta.env.VITE_NUMEN_PLUGINS ?? '[]')) as readonly string[]
+  const shipped = JSON.parse(
+    String(import.meta.env.VITE_NUMEN_PLUGINS ?? '[]'),
+  ) as readonly string[]
   runInBackground(startPhonePlugins(phone, shipped), reportFailure)
   return {
     notes,
-    files: createFileApi(clients.files),
-    listNotes: () => listNotes(clients.files),
+    files: createFileApi(clients),
     watchVault: (signal) => watchVaultChanges(clients.vault, signal),
     phone,
     focus,
@@ -100,5 +112,6 @@ export async function startMobileApp(): Promise<MobileServices> {
     vaults,
     openVault,
     words: createRecoveryWordsApi(),
+    device: { timer: browserTimer, keyboard: browserKeyboard, storage: globalThis.localStorage },
   }
 }

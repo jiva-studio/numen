@@ -2,10 +2,12 @@ package cloud
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
@@ -62,7 +64,7 @@ func TestSnapshot_KeepsAnAnswerForTheRoundOnlyWhileTheStreamIsClosed(t *testing.
 	mustRead(t, snapshot, server.read)
 
 	if server.reads != 2 {
-		t.Errorf("reads = %d, want 2: one kept within %v and one after", server.reads, snapshotLife)
+		t.Errorf("reads = %d, want 2: one stored within %v and one after", server.reads, snapshotLife)
 	}
 }
 
@@ -179,14 +181,14 @@ func TestSnapshot_ReadsTheServerForAReadThePersonAskedForAndKeepsItsAnswer(t *te
 	mustRead(t, snapshot, server.read)
 
 	server.chain = []byte("chain-2")
-	asked, err := snapshot.readChain(ports.WithFreshReads(t.Context()), server.read)
+	requested, err := snapshot.readChain(ports.WithFreshReads(t.Context()), server.read)
 	if err != nil {
 		t.Fatal(err)
 	}
-	kept := mustRead(t, snapshot, server.read)
+	stored := mustRead(t, snapshot, server.read)
 
-	if server.reads != 2 || string(asked) != "chain-2" || string(kept) != "chain-2" {
-		t.Errorf("reads = %d, asked %q, kept %q; want 2 reads and the asked answer kept for the passes", server.reads, asked, kept)
+	if server.reads != 2 || string(requested) != "chain-2" || string(stored) != "chain-2" {
+		t.Errorf("reads = %d, requested %q, stored %q; want 2 reads and the requested answer stored for the passes", server.reads, requested, stored)
 	}
 }
 
@@ -226,14 +228,14 @@ func TestSnapshot_ReadsTheWholeCatalogForAReadThePersonAskedFor(t *testing.T) {
 
 	mustReadCatalog(t, snapshot, fetch)
 	server = nil
-	asked, err := snapshot.readCatalog(ports.WithFreshReads(t.Context()), fetch)
+	requested, err := snapshot.readCatalog(ports.WithFreshReads(t.Context()), fetch)
 	if err != nil {
 		t.Fatal(err)
 	}
-	kept := mustReadCatalog(t, snapshot, fetch)
+	stored := mustReadCatalog(t, snapshot, fetch)
 
-	if len(asked) != 0 || len(kept) != 0 || !slices.Equal(since, []uint64{0, 0}) {
-		t.Errorf("asked %v, kept %v after reads after %v; want the empty catalog of the server read whole and kept", versionsOf(asked), versionsOf(kept), since)
+	if len(requested) != 0 || len(stored) != 0 || !slices.Equal(since, []uint64{0, 0}) {
+		t.Errorf("requested %v, stored %v after reads after %v; want the empty catalog of the server read whole and stored", versionsOf(requested), versionsOf(stored), since)
 	}
 }
 
@@ -285,5 +287,241 @@ func TestSnapshot_DoesNotKeepAnAnswerReadWhileTheAccountWasDropped(t *testing.T)
 
 	if reads != 2 {
 		t.Errorf("reads = %d, want 2: the first answer may belong to the dropped account", reads)
+	}
+}
+
+// countedReads is the subscription and the shares of the server, counting the reads of each.
+type countedReads struct {
+	subscriptions int
+	shares        int
+}
+
+func (c *countedReads) readSubscription() (syncprotocol.Subscription, error) {
+	c.subscriptions++
+	return syncprotocol.Subscription{PlanID: "prod_basic"}, nil
+}
+
+func (c *countedReads) readShares() ([]*syncv1.ShareSummary, error) {
+	c.shares++
+	return []*syncv1.ShareSummary{{ShareRootId: []byte("share-1")}}, nil
+}
+
+func (c *countedReads) readBoth(t *testing.T, snapshot *Snapshot) {
+	t.Helper()
+	if _, err := snapshot.readSubscription(t.Context(), c.readSubscription); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := snapshot.readShares(t.Context(), c.readShares); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSnapshot_KeepsAnAnswerForTwentyNineSecondsAndReadsItAgainAtThirty(t *testing.T) {
+	t.Parallel()
+	clock := &snapshotClock{now: time.Date(2026, time.December, 9, 12, 0, 0, 0, time.UTC)}
+	snapshot, server := NewSnapshot(clock.Now), &countedChain{chain: []byte("chain-1")}
+	mustRead(t, snapshot, server.read)
+
+	clock.now = clock.now.Add(29 * time.Second)
+	mustRead(t, snapshot, server.read)
+	if server.reads != 1 {
+		t.Fatalf("reads after 29 seconds = %d, want the answer stored", server.reads)
+	}
+	clock.now = clock.now.Add(time.Second)
+	mustRead(t, snapshot, server.read)
+
+	if server.reads != 2 {
+		t.Errorf("reads after 30 seconds = %d, want the answer read again", server.reads)
+	}
+}
+
+func TestSnapshot_DropsEveryAnswerWhenTheStreamOpens(t *testing.T) {
+	t.Parallel()
+	clock := &snapshotClock{now: time.Date(2026, time.December, 9, 12, 0, 0, 0, time.UTC)}
+	snapshot, chains, server := NewSnapshot(clock.Now), &countedChain{chain: []byte("chain-1")}, &countedReads{}
+	mustRead(t, snapshot, chains.read)
+	server.readBoth(t, snapshot)
+
+	snapshot.OpenStream()
+	mustRead(t, snapshot, chains.read)
+	server.readBoth(t, snapshot)
+
+	if chains.reads != 2 || server.subscriptions != 2 || server.shares != 2 {
+		t.Errorf("reads of the chain, the subscription and the shares = %d, %d, %d, want each read again after the open",
+			chains.reads, server.subscriptions, server.shares)
+	}
+}
+
+func TestSnapshot_DropsEveryAnswerAndKeepsTheNextForThirtySecondsWhenTheStreamCloses(t *testing.T) {
+	t.Parallel()
+	clock := &snapshotClock{now: time.Date(2026, time.December, 9, 12, 0, 0, 0, time.UTC)}
+	snapshot, chains := NewSnapshot(clock.Now), &countedChain{chain: []byte("chain-1")}
+	snapshot.OpenStream()
+	mustRead(t, snapshot, chains.read)
+
+	snapshot.CloseStream()
+	mustRead(t, snapshot, chains.read)
+	if chains.reads != 2 {
+		t.Fatalf("reads after the stream closed = %d, want the chain read again", chains.reads)
+	}
+	if snapshot.IsStreamOpen() {
+		t.Error("the snapshot counts a closed stream as open")
+	}
+	clock.now = clock.now.Add(time.Hour)
+	mustRead(t, snapshot, chains.read)
+
+	if chains.reads != 3 {
+		t.Errorf("reads an hour after the stream closed = %d, want the chain read again", chains.reads)
+	}
+}
+
+func TestSnapshot_KeepsTheCatalogAfterAHintOfItsOwnVersion(t *testing.T) {
+	t.Parallel()
+	clock := &snapshotClock{now: time.Date(2026, time.December, 9, 12, 0, 0, 0, time.UTC)}
+	snapshot := NewSnapshot(clock.Now)
+	snapshot.OpenStream()
+	fetches := 0
+	fetch := func(context.Context, uint64) ([]*syncv1.CatalogEntry, error) {
+		fetches++
+		return catalogOf(1, 2), nil
+	}
+	mustReadCatalog(t, snapshot, fetch)
+
+	snapshot.ApplyAccount(ports.AccountHint{CatalogVersion: 2})
+	got := mustReadCatalog(t, snapshot, fetch)
+
+	if fetches != 1 || !slices.Equal(versionsOf(got), []uint64{1, 2}) {
+		t.Errorf("fetches = %d and catalog %v, want the stored versions 1 and 2 without a read", fetches, versionsOf(got))
+	}
+}
+
+func TestSnapshot_DropsTheChainAfterAHintOfAChainOfOneDevice(t *testing.T) {
+	t.Parallel()
+	clock := &snapshotClock{now: time.Date(2026, time.December, 9, 12, 0, 0, 0, time.UTC)}
+	snapshot, chains := NewSnapshot(clock.Now), &countedChain{chain: []byte("chain-1")}
+	snapshot.OpenStream()
+	mustRead(t, snapshot, chains.read)
+
+	snapshot.ApplyAccount(ports.AccountHint{ChainLength: 1})
+	mustRead(t, snapshot, chains.read)
+
+	if chains.reads != 2 {
+		t.Errorf("reads = %d, want the chain read again after the hint", chains.reads)
+	}
+}
+
+func TestSnapshot_DropsTheSubscriptionOnlyAfterAHintOfTheSubscriptionOrTheStoredBytes(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		hint  ports.AccountHint
+		reads int
+	}{
+		{name: "a hint of the subscription", hint: ports.AccountHint{IsEntitlementChanged: true}, reads: 2},
+		{name: "a hint of the stored bytes", hint: ports.AccountHint{IsUsageChanged: true}, reads: 2},
+		{name: "a hint of the chain", hint: ports.AccountHint{ChainLength: 2}, reads: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			clock := &snapshotClock{now: time.Date(2026, time.December, 9, 12, 0, 0, 0, time.UTC)}
+			snapshot, server := NewSnapshot(clock.Now), &countedReads{}
+			snapshot.OpenStream()
+			server.readBoth(t, snapshot)
+
+			snapshot.ApplyAccount(tc.hint)
+			server.readBoth(t, snapshot)
+
+			if server.subscriptions != tc.reads {
+				t.Errorf("reads of the subscription = %d, want %d", server.subscriptions, tc.reads)
+			}
+		})
+	}
+}
+
+func TestSnapshot_DoesNotKeepACatalogReadWhileAWriteDroppedIt(t *testing.T) {
+	t.Parallel()
+	clock := &snapshotClock{now: time.Date(2026, time.December, 9, 12, 0, 0, 0, time.UTC)}
+	snapshot := NewSnapshot(clock.Now)
+	snapshot.OpenStream()
+	fetches := 0
+	fetch := func(context.Context, uint64) ([]*syncv1.CatalogEntry, error) {
+		fetches++
+		if fetches == 1 {
+			snapshot.dropCatalog()
+		}
+		return nil, nil
+	}
+
+	mustReadCatalog(t, snapshot, fetch)
+	mustReadCatalog(t, snapshot, fetch)
+
+	if fetches != 2 {
+		t.Errorf("fetches = %d, want 2: the first answer may miss the write", fetches)
+	}
+}
+
+func TestSnapshot_ReturnsTheCachedCatalog(t *testing.T) {
+	t.Parallel()
+	clock := &snapshotClock{now: time.Date(2026, time.December, 9, 12, 0, 0, 0, time.UTC)}
+	snapshot := NewSnapshot(clock.Now)
+	snapshot.OpenStream()
+	fetch := func(context.Context, uint64) ([]*syncv1.CatalogEntry, error) { return catalogOf(1, 2), nil }
+	mustReadCatalog(t, snapshot, fetch)
+
+	got := mustReadCatalog(t, snapshot, func(context.Context, uint64) ([]*syncv1.CatalogEntry, error) {
+		t.Error("the stored catalog was read from the server again")
+		return nil, nil
+	})
+
+	if !slices.Equal(versionsOf(got), []uint64{1, 2}) {
+		t.Errorf("catalog = %v, want the stored versions 1 and 2", versionsOf(got))
+	}
+}
+
+func TestSnapshot_ReturnsTheFailureOfACatalogReadAndKeepsNothing(t *testing.T) {
+	t.Parallel()
+	clock := &snapshotClock{now: time.Date(2026, time.December, 9, 12, 0, 0, 0, time.UTC)}
+	snapshot := NewSnapshot(clock.Now)
+	snapshot.OpenStream()
+	rejected := errors.New("the sync server rejected the read")
+	answers := []error{rejected, nil}
+	fetch := func(context.Context, uint64) ([]*syncv1.CatalogEntry, error) {
+		err := answers[0]
+		answers = answers[1:]
+		if err != nil {
+			return nil, err
+		}
+		return catalogOf(1), nil
+	}
+
+	if _, err := snapshot.readCatalog(t.Context(), fetch); !errors.Is(err, rejected) {
+		t.Fatalf("readCatalog = %v, want the error of the server", err)
+	}
+	got := mustReadCatalog(t, snapshot, fetch)
+
+	if !slices.Equal(versionsOf(got), []uint64{1}) {
+		t.Errorf("catalog after a failed read = %v, want version 1 read again", versionsOf(got))
+	}
+}
+
+func TestSnapshot_ReturnsTheFailureOfTheReadOfTheWholeCatalog(t *testing.T) {
+	t.Parallel()
+	clock := &snapshotClock{now: time.Date(2026, time.December, 9, 12, 0, 0, 0, time.UTC)}
+	snapshot := NewSnapshot(clock.Now)
+	snapshot.OpenStream()
+	rejected := errors.New("the sync server rejected the read")
+	fetch := func(_ context.Context, after uint64) ([]*syncv1.CatalogEntry, error) {
+		if after == 0 {
+			return nil, rejected
+		}
+		return catalogOf(5), nil
+	}
+	mustReadCatalog(t, snapshot, func(context.Context, uint64) ([]*syncv1.CatalogEntry, error) { return catalogOf(1, 2), nil })
+	snapshot.dropCatalog()
+
+	got, err := snapshot.readCatalog(t.Context(), fetch)
+
+	if !errors.Is(err, rejected) || got != nil {
+		t.Errorf("readCatalog = %v, %v, want no catalog and the error of the whole read", versionsOf(got), err)
 	}
 }

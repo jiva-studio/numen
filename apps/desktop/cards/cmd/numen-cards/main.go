@@ -95,7 +95,7 @@ func run(cfg container.Config, services platform.Installation, debugOpts debugOp
 		return err
 	}
 	cfg = cfg.WithAppliedSettings(services.Execution, services.Preferences, services.Resources, applied)
-	desktophost.ApplyMemoryLimit(cfg.GetMachine().ResolvedCompute.MemoryLimitMB, debug.SetMemoryLimit, os.LookupEnv)
+	desktophost.ApplyMemoryLimit(cfg.GetMachine().ResolvedCompute.MemoryLimitMB, debug.SetMemoryLimit, os.Getenv)
 	if err := debugOpts.registerVault(cfg, services.Resources); err != nil {
 		return err
 	}

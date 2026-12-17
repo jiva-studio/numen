@@ -1,6 +1,7 @@
 {
   "go": {
     "libs/shared/atomicfile": [],
+    "libs/shared/computeprotocol": [],
     "libs/shared/note": ["libs/shared/pathscope"],
     "libs/shared/protocol": [],
     "libs/plugin/catalog": ["libs/shared/atomicfile", "libs/shared/note", "libs/shared/pathscope", "libs/shared/protocol"],

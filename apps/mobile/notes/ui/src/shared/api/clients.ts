@@ -8,6 +8,7 @@ import {
   createIdentityRpc,
   createNoteRpc,
   createRemoteVaultRpc,
+  createSearchRpc,
   createVaultRpc,
   createVaultsRpc,
   type Transport,
@@ -24,6 +25,7 @@ export function createMobileClients(transport: Transport) {
     vault: createVaultRpc(transport),
     vaults: createVaultsRpc(transport),
     remoteVaults: createRemoteVaultRpc(transport),
+    search: createSearchRpc(transport),
   }
 }
 

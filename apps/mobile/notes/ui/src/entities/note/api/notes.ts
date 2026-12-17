@@ -1,8 +1,28 @@
 import type { MobileClients } from '@/shared/api/clients'
 import { formatErrorCode } from '@/shared/api/errors'
-import type { NoteApi, NoteStamp } from '../lib/note'
+import { NOTE_ROLE, type NoteRoleCode } from '@numen/core-client'
+import { asFailure, asValue, type Result } from '@numen/result'
+import type { NoteApi, NoteRole, NoteStamp } from '../lib/note'
+
+const ROLES: Readonly<Record<NoteRole, NoteRoleCode>> = {
+  parent: NOTE_ROLE.PARENT,
+  child: NOTE_ROLE.CHILD,
+  jump: NOTE_ROLE.JUMP,
+}
 
 type Stat = { path: string; size: bigint; mtime: bigint }
+
+/** What the core answers to a note it was asked to make. */
+type MadeAnswer = { path: string; error: number; isNameExhausted: boolean }
+
+const NOTHING_MADE = 'no note was made'
+const NAME_EXHAUSTED = 'every untitled name is taken'
+
+const readMadePath = (answer: MadeAnswer): Result<string> => {
+  if (answer.error) return asFailure(formatErrorCode(answer.error))
+  if (answer.isNameExhausted) return asFailure(NAME_EXHAUSTED)
+  return answer.path ? asValue(answer.path) : asFailure(NOTHING_MADE)
+}
 
 const mapStamp = (stat: Stat | undefined): NoteStamp | null =>
   stat ? { path: stat.path, size: stat.size, mtime: stat.mtime } : null
@@ -27,11 +47,15 @@ export function createNoteApi(notes: MobileClients['notes']): NoteApi {
       if (answer.error) return { ok: false, error: formatErrorCode(answer.error) }
       return { ok: true, value: null }
     },
+    async createNote(title) {
+      return readMadePath(await notes.createNote({ title, path: '' }))
+    },
+    async createRelatedNote(from, role, title) {
+      return readMadePath(await notes.createRelatedNote({ from, role: ROLES[role], title }))
+    },
   }
 }
 
 /** Reads the note the vault opens with; a vault with none answers the empty path. */
-export const createOpeningPathReader =
-  (notes: NoteApi) =>
-  async (): Promise<string> =>
-    (await notes.getOpeningPath()) ?? ''
+export const createOpeningPathReader = (notes: NoteApi) => async (): Promise<string> =>
+  (await notes.getOpeningPath()) ?? ''

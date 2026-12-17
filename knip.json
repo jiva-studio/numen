@@ -99,8 +99,7 @@
         ".storybook/**/*.{ts,js}"
       ],
       "project": ["src/**/*.{ts,vue}!", ".storybook/**/*.{ts,js}"],
-      "ignoreBinaries": ["go"],
-      "ignoreDependencies": ["vue-router"]
+      "ignoreBinaries": ["go"]
     },
     "apps/docs": {
       "entry": ["tools/*.mjs!"],

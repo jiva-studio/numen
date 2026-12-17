@@ -8,7 +8,12 @@ import { createMobileClients, startCore } from './clients'
 const PORT = 41234
 
 const plugin = vi.hoisted(() => ({
-  start: vi.fn(async () => ({ port: 41234, dir: '/data/vault', token: 't0ken', syncService: 'test.sync.service' })),
+  start: vi.fn(async () => ({
+    port: 41234,
+    dir: '/data/vault',
+    token: 't0ken',
+    syncService: 'test.sync.service',
+  })),
 }))
 
 vi.mock('@capacitor/core', () => ({

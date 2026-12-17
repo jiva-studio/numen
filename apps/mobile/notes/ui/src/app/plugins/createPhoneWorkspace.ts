@@ -1,6 +1,7 @@
 /**
  * The window a plugin's tab is drawn in on the phone. A note the plugin opens goes to the note sheet, the note opened
- * last is the one in focus, and no tab is linked to another, since the phone draws one plugin tab.
+ * last or the one the tab moved to is the one in focus, and no tab is linked to another, since the phone draws one
+ * plugin tab.
  */
 import { computed, ref, type Ref } from 'vue'
 import type { WorkspaceHost } from '@numen/plugin-host'
@@ -12,6 +13,7 @@ interface PhoneWorkspaceDeps {
   readonly lastPath: Readonly<Ref<string | null>>
   readonly readOpeningPath: () => Promise<string>
   readonly open: (path: string) => void
+  readonly select: (path: string) => void
   readonly showError: (text: string) => void
 }
 
@@ -40,7 +42,10 @@ export function createPhoneWorkspace(deps: PhoneWorkspaceDeps): WorkspaceHost {
     files: {
       open: (path) => deps.open(path),
       openAt: (path) => deps.open(path),
-      syncPath: () => false,
+      syncPath: (_tabId, path) => {
+        deps.select(path)
+        return false
+      },
     },
     messages: {
       showError: (text) => deps.showError(text),

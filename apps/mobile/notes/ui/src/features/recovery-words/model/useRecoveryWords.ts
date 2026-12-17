@@ -71,7 +71,9 @@ export function useRecoveryWords(api: RecoveryWordsApi) {
 
   async function share(words: readonly string[]): Promise<void> {
     const shared = await api.share(formatRecoveryWords(words))
-    notice.value = shared.ok ? NO_NOTICE : { text: WORDS.notHandedOff(shared.error), isProblem: true }
+    notice.value = shared.ok
+      ? NO_NOTICE
+      : { text: WORDS.notHandedOff(shared.error), isProblem: true }
   }
 
   async function copy(words: readonly string[]): Promise<void> {

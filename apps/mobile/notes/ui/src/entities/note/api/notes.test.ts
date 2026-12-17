@@ -117,3 +117,64 @@ describe('createNoteApi.writeNote', () => {
     })
   })
 })
+
+describe('createNoteApi.createNote', () => {
+  it('makes the note at the top of the vault and returns where it is filed', async () => {
+    const { api, requests } = answerWith({ path: 'Tomatoes.md' })
+
+    expect(await api.createNote('Tomatoes')).toStrictEqual({ ok: true, value: 'Tomatoes.md' })
+    expect(requests).toStrictEqual([{ title: 'Tomatoes' }])
+  })
+
+  it('says why the core made no note', async () => {
+    const { api } = answerWith({ error: NOTE_ERROR_CODE.ALREADY_EXISTS })
+
+    expect(await api.createNote('Tomatoes')).toStrictEqual({
+      ok: false,
+      error: formatErrorCodeMessage(NOTE_ERROR_CODE.ALREADY_EXISTS),
+    })
+  })
+
+  it('fails when the core names no file', async () => {
+    const { api } = answerWith({})
+
+    const answer = await api.createNote('Tomatoes')
+
+    expect(answer.ok).toBe(false)
+    expect(answer.ok ? '' : answer.error).not.toBe('')
+  })
+})
+
+describe('createNoteApi.createRelatedNote', () => {
+  it.each([
+    ['parent', 'ROLE_PARENT'],
+    ['child', 'ROLE_CHILD'],
+    ['jump', 'ROLE_JUMP'],
+  ] as const)('makes the %s of the note it is made from', async (role, wire) => {
+    const { api, requests } = answerWith({ path: 'Seeds.md' })
+
+    expect(await api.createRelatedNote('Garden.md', role, 'Seeds')).toStrictEqual({
+      ok: true,
+      value: 'Seeds.md',
+    })
+    expect(requests).toStrictEqual([{ from: 'Garden.md', role: wire, title: 'Seeds' }])
+  })
+
+  it('says why the core made no note, ahead of any path it names', async () => {
+    const { api } = answerWith({ path: 'Seeds.md', error: NOTE_ERROR_CODE.INVALID_NAME })
+
+    expect(await api.createRelatedNote('Garden.md', 'child', 'Se/eds')).toStrictEqual({
+      ok: false,
+      error: formatErrorCodeMessage(NOTE_ERROR_CODE.INVALID_NAME),
+    })
+  })
+
+  it('fails when every untitled name is taken', async () => {
+    const { api } = answerWith({ isNameExhausted: true })
+
+    const answer = await api.createRelatedNote('Garden.md', 'jump', '')
+
+    expect(answer.ok).toBe(false)
+    expect(answer.ok ? '' : answer.error).not.toBe('')
+  })
+})

@@ -151,7 +151,7 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 	}
 	cfg = cfg.WithAppliedSettings(services.Execution, services.Preferences, services.Resources, applied)
 	cfg.RecordStart(services.Resources, version.GetBuild())
-	desktophost.ApplyMemoryLimit(cfg.GetMachine().ResolvedCompute.MemoryLimitMB, debug.SetMemoryLimit, os.LookupEnv)
+	desktophost.ApplyMemoryLimit(cfg.GetMachine().ResolvedCompute.MemoryLimitMB, debug.SetMemoryLimit, os.Getenv)
 
 	frame := &windowframe.Frame{}
 	cfg.Scales = container.Scales{InterfaceScale: scaleFlags.interfaceScale, TextScale: scaleFlags.textScale}

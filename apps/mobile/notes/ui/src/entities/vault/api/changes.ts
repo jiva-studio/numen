@@ -16,7 +16,8 @@ export async function* watchVaultChanges(
 ): AsyncGenerator<VaultChangeEvent> {
   let isFirst = true
   for await (const change of vault.watchVaultChanges({}, { signal })) {
-    const isEmpty = change.paths.length === 0 && change.moves.length === 0 && !change.isReloadRequired
+    const isEmpty =
+      change.paths.length === 0 && change.moves.length === 0 && !change.isReloadRequired
     if (isEmpty && !isFirst) continue
     isFirst = false
     yield {

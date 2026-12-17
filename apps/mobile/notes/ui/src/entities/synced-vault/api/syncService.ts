@@ -17,16 +17,27 @@ export interface SyncApi {
   watchStatus(signal: AbortSignal): AsyncGenerator<SyncStatus, string | null>
 }
 
-export function createSyncApi(plugins: PluginCaller, service: string, getVaultId: () => string): SyncApi {
+export function createSyncApi(
+  plugins: PluginCaller,
+  service: string,
+  getVaultId: () => string,
+): SyncApi {
   return {
     async listRemoteVaults() {
       const answer = await plugins.call<object, unknown>(service, 'ListRemoteVaults', {})
-      return answer.ok ? asValue(readRemoteVaults(answer.value)) : asFailure(WORDS.cloudNotListed(answer.error.message))
+      return answer.ok
+        ? asValue(readRemoteVaults(answer.value))
+        : asFailure(WORDS.cloudNotListed(answer.error.message))
     },
 
     async getConnectPreview(vaultId, remoteId) {
-      const answer = await plugins.call<object, unknown>(service, 'PreviewConnect', { vaultId, remoteId })
-      return answer.ok ? asValue(readDifferCount(answer.value)) : asFailure(WORDS.notConnected(answer.error.message))
+      const answer = await plugins.call<object, unknown>(service, 'PreviewConnect', {
+        vaultId,
+        remoteId,
+      })
+      return answer.ok
+        ? asValue(readDifferCount(answer.value))
+        : asFailure(WORDS.notConnected(answer.error.message))
     },
 
     async connectVault(request) {

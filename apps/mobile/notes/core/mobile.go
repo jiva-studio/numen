@@ -158,10 +158,10 @@ func (c *Core) startLocalServer(
 	res *container.Resources,
 	vaultsDir string,
 ) (int, error) {
-	// The phone shows the vault, its notes and the tree they are filed in, the list of its vaults and the synced
-	// vaults it can open, the health items of the plugins and the services of the plugins of the phone. The socket is
-	// reachable by every process on the phone, so only those are mounted. The settings and the files on disk next to
-	// the notes are not served.
+	// The phone shows the vault, its notes and the tree they are filed in, the search over their text, the list of its
+	// vaults and the synced vaults it can open, the health items of the plugins and the services of the plugins of the
+	// phone. The socket is reachable by every process on the phone, so only those are mounted. The settings and the
+	// files on disk next to the notes are not served.
 	handler, token := opened.NewLocalHandler(
 		http.NotFoundHandler(),
 		numenv1connect.VaultServiceName,
@@ -171,6 +171,7 @@ func (c *Core) startLocalServer(
 		numenv1connect.FileServiceName,
 		numenv1connect.PluginHealthServiceName,
 		numenv1connect.IdentityServiceName,
+		numenv1connect.SearchServiceName,
 		editor.AllPluginServices,
 	)
 	streams := &streamCanceler{}

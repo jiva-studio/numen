@@ -4,7 +4,11 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createIdentityApi } from '@/entities/identity'
-import { COMPUTER_IDENTITY, COMPUTER_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
+import {
+  COMPUTER_IDENTITY,
+  COMPUTER_WORDS,
+  createIdentityCore,
+} from '@/shared/testing/identityCore'
 import { useIdentityRestore } from './useIdentityRestore'
 
 const RESTORE_WAITING =
@@ -87,7 +91,10 @@ describe('useIdentityRestore', () => {
   it.each([11, 13])('asks nothing of the core for %i words', async (count) => {
     const core = createIdentityCore()
     const restore = useIdentityRestore(createIdentityApi(core.rpc), createWait().wait)
-    restore.text.value = Array.from({ length: count }, (_, index) => COMPUTER_WORDS[index % 12]).join(' ')
+    restore.text.value = Array.from(
+      { length: count },
+      (_, index) => COMPUTER_WORDS[index % 12],
+    ).join(' ')
 
     expect(await restore.restore()).toBeUndefined()
     expect(core.calls.startRestore).toBe(0)

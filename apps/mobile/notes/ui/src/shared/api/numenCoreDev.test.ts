@@ -5,8 +5,26 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createDevNumenCore } from './numenCoreDev'
 
-const DEV_CORE = { port: 41234, token: 't0ken', dir: '/home/dev/.cache/numen/mobile-dev', syncService: 'test.sync.service' }
-const WORDS = ['anemone', 'birch', 'clover', 'daisy', 'elm', 'fern', 'gorse', 'heather', 'iris', 'juniper', 'kale', 'lily']
+const DEV_CORE = {
+  port: 41234,
+  token: 't0ken',
+  dir: '/home/dev/.cache/numen/mobile-dev',
+  syncService: 'test.sync.service',
+}
+const WORDS = [
+  'anemone',
+  'birch',
+  'clover',
+  'daisy',
+  'elm',
+  'fern',
+  'gorse',
+  'heather',
+  'iris',
+  'juniper',
+  'kale',
+  'lily',
+]
 const DEV_CORE_LINE = JSON.stringify(DEV_CORE)
 const NOT_RUNNING = 'the dev core is not running: start the page with npm run dev'
 const NO_WORDS = 'the phone keeps no recovery words'

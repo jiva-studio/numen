@@ -92,6 +92,8 @@ test('guest live runs live in a dedicated workflow invoked by nightly and manual
 
   const nightly = readWorkflow('nightly')
   assert.equal(nightly.jobs['live-guests'].uses, './.github/workflows/live-guests.yml')
+  assert.deepEqual(nightly.jobs['live-guests'].needs, ['changes', 'release'])
+  assert.match(nightly.jobs['live-guests'].with['installers-run'], /needs.release.result == 'success' && github.run_id/u)
   assert.equal(nightly.jobs.report.uses, './.github/workflows/acceptance-report.yml')
   assert.ok(nightly.jobs.report.needs.includes('tests'))
   assert.ok(nightly.jobs.report.needs.includes('live-guests'))

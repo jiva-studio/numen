@@ -16,6 +16,7 @@ const PAGE_ORIGIN = 'http://localhost'
 const WAIT_MS = 60_000
 const POLL_MS = 1_000
 const NOT_DOWNLOADED = 'Not downloaded'
+const AVATAR = 'button[aria-label$=", switch vault"]'
 
 /** @param {string} id */
 const byTestId = (id) => `[data-testid="${id}"]`
@@ -26,8 +27,12 @@ class WaitError extends Error {}
 async function openPage() {
   try {
     const browser = await chromium.connectOverCDP(CDP_URL)
-    const page = browser.contexts().flatMap((context) => context.pages()).find((one) => one.url().startsWith(PAGE_ORIGIN))
-    if (page === undefined) throw new WaitError(`no page of ${PAGE_ORIGIN} in the WebView at ${CDP_URL}`)
+    const page = browser
+      .contexts()
+      .flatMap((context) => context.pages())
+      .find((one) => one.url().startsWith(PAGE_ORIGIN))
+    if (page === undefined)
+      throw new WaitError(`no page of ${PAGE_ORIGIN} in the WebView at ${CDP_URL}`)
     return { page }
   } catch (error) {
     if (error instanceof WaitError) throw error
@@ -60,71 +65,71 @@ async function waitFor(what, check) {
 /** @param {Locator} locator */
 const isShown = (locator) => locator.first().isVisible()
 
-// The page opens the opening note of the vault in a sheet over everything else once it has read it.
-/** @param {Page} page */
-async function closeOpeningNote(page) {
-  const editor = page.locator(byTestId('editor'))
-  const isOpened = await editor.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true, () => false)
-  if (isOpened) await page.locator(byTestId('leave')).click()
-}
-
-/** @param {Page} page */
-async function openSyncScreen(page) {
-  const screen = page.locator(byTestId('sync-screen'))
-  await closeOpeningNote(page)
-  if (!(await isShown(screen))) await page.locator(byTestId('open-sync')).click()
-  await waitFor('the Numen Sync screen', () => isShown(screen))
-}
-
-/** @param {Page} page */
-async function closeSyncScreen(page) {
-  await page.locator(byTestId('close-sync')).click()
-  await waitFor('the Numen Sync screen to close', async () => !(await isShown(page.locator(byTestId('sync-screen')))))
-}
-
-/** @param {string} text */
-const toExactPattern = (text) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
+/**
+ * @param {Page} page
+ * @param {string} name
+ */
+const getScreen = (page, name) =>
+  page.locator(`section.screen-switch__screen[aria-label="${name}"]`)
 
 /**
  * @param {Page} page
  * @param {string} name
  */
-function getRow(page, name) {
-  const label = page.locator(`${byTestId('row-tap')} > span:first-child`, { hasText: toExactPattern(name) })
-  return page.locator(byTestId('file-row')).filter({ has: label })
+async function isCurrent(page, name) {
+  const screen = getScreen(page, name)
+  return (await screen.count()) > 0 && (await screen.first().getAttribute('inert')) === null
 }
 
-// Starts the page again and waits for the Notes tab to list the vault.
+/**
+ * Leaves an open page and goes to the view named by the capsule.
+ * @param {Page} page
+ * @param {string} name
+ */
+async function openView(page, name) {
+  const back = page.locator(byTestId('back'))
+  if (await isShown(back)) await back.click()
+  await page.locator(`button[aria-label="${name}"]`).click()
+  await waitFor(`the ${name} view`, () => isCurrent(page, name))
+}
+
 /** @param {Page} page */
-async function reloadToNotes(page) {
-  await page.reload()
-  await waitFor('the notes of the vault', () => isShown(page.locator(`${byTestId('note-list')}, ${byTestId('notes-empty')}`)))
-  await closeOpeningNote(page)
+async function openSyncScreen(page) {
+  const screen = page.locator(byTestId('sync-screen'))
+  if (await isShown(screen)) return
+  await openView(page, 'Notes')
+  await page.locator(AVATAR).click()
+  await page.locator(`[role="dialog"] ${byTestId('open-settings')}`).click()
+  await waitFor('the Numen Sync screen', () => isShown(screen))
 }
 
 /** @param {Page} page */
-async function openFilesTab(page) {
-  await page.locator(byTestId('tab-files')).click()
-  await waitFor('the file tree', () => isShown(page.locator(byTestId('file-row'))))
+async function closeSyncScreen(page) {
+  await page.locator(byTestId('back')).click()
+  await waitFor(
+    'the Numen Sync screen to close',
+    async () => !(await isShown(page.locator(byTestId('sync-screen')))),
+  )
 }
 
-// Lists the root again in the Files tab and opens each folder of the path; returns the row of the last part, which
-// may be absent.
 /**
  * @param {Page} page
  * @param {string} path
  */
-async function walkTo(page, path) {
-  await reloadToNotes(page)
-  await openFilesTab(page)
-  const parts = path.split('/')
-  for (const folder of parts.slice(0, -1)) {
-    const row = getRow(page, folder)
-    if ((await row.count()) === 0) return row
-    await row.locator(byTestId('row-tap')).click()
-    await waitFor(`the rows of the folder ${folder}`, async () => (await getRow(page, folder).count()) === 0)
-  }
-  return getRow(page, parts.at(-1) ?? path)
+const getRow = (page, path) =>
+  page.locator(`${byTestId('note-list')} ${byTestId('file-row')}[data-path="${path}"]`)
+
+// Starts the page again and waits for the Notes view to list the vault.
+/** @param {Page} page */
+async function reloadToNotes(page) {
+  await page.reload()
+  await waitFor('the application to start', () => isShown(page.locator(AVATAR)))
+  await openView(page, 'Notes')
+  await waitFor(
+    'the files of the vault',
+    async () =>
+      (await page.locator(`${byTestId('note-list')}, ${byTestId('notes-empty')}`).count()) > 0,
+  )
 }
 
 /**
@@ -134,13 +139,17 @@ async function walkTo(page, path) {
  * @param {string} what
  */
 async function waitForRow(page, path, isWanted, what) {
-  await waitFor(what, async () => isWanted(await walkTo(page, path)))
+  await waitFor(what, async () => {
+    await reloadToNotes(page)
+    return isWanted(getRow(page, path))
+  })
 }
 
 /** @param {Locator} row */
 async function readMarker(row) {
-  const marker = row.locator(`${byTestId('row-tap')} > span:nth-child(2)`)
-  return (await marker.count()) === 0 ? 'none' : (await marker.innerText()).trim()
+  return (await row.locator(`[aria-label="${NOT_DOWNLOADED}"]`).count()) === 0
+    ? 'none'
+    : NOT_DOWNLOADED
 }
 
 /**
@@ -148,23 +157,32 @@ async function readMarker(row) {
  * @param {string} path
  */
 async function openFile(page, path) {
-  const row = await walkTo(page, path)
+  await reloadToNotes(page)
+  const row = getRow(page, path)
   if ((await row.count()) === 0) throw new WaitError(`${path} is not listed`)
-  await row.locator(byTestId('row-tap')).click()
+  await row.click()
 }
 
+// A note opens on its page; any other file is downloaded and becomes the focus of the plex.
 /**
  * @param {Page} page
  * @param {string} path
  */
-async function waitForSheet(page, path) {
-  await waitFor(`the note sheet of ${path}`, () => isShown(page.locator(byTestId('editor'))))
+async function waitForShown(page, path) {
+  const name = path.split('/').at(-1) ?? path
+  await waitFor(`${path} to be shown`, async () => {
+    if (await isShown(page.locator(`${byTestId('note-page')}[data-path="${path}"]`))) return true
+    return (
+      (await isCurrent(page, 'Plex')) &&
+      (await getScreen(page, 'Plex').first().innerText()).includes(name)
+    )
+  })
 }
 
 /** @type {Partial<Record<string, Action>>} */
 const actions = {
   async ready(page) {
-    await waitFor('the application to start', () => isShown(page.locator(byTestId('open-sync'))))
+    await waitFor('the application to start', () => isShown(page.locator(AVATAR)))
   },
 
   async restore(page, words) {
@@ -173,7 +191,8 @@ const actions = {
     await page.locator(byTestId('recovery-words')).fill(words)
     await page.locator(byTestId('restore')).click()
     await waitFor('the vaults of the restored identity', async () => {
-      if (await isShown(page.locator(byTestId('invalid-words')))) throw new WaitError('the recovery words were refused')
+      if (await isShown(page.locator(byTestId('invalid-words'))))
+        throw new WaitError('the recovery words were refused')
       return isShown(page.locator(byTestId('remote-vault')))
     })
     await closeSyncScreen(page)
@@ -187,59 +206,76 @@ const actions = {
     const confirm = page.locator(byTestId('confirm-connect'))
     if (await confirm.isVisible({ timeout: 2_000 }).catch(() => false)) await confirm.click()
     const status = page.locator(byTestId('vault-status'))
-    await waitFor(`the status Synced of ${vault}`, async () => (await isShown(status)) && (await status.first().innerText()).includes('Synced'))
+    await waitFor(
+      `the status Synced of ${vault}`,
+      async () => (await isShown(status)) && (await status.first().innerText()).includes('Synced'),
+    )
     await closeSyncScreen(page)
   },
 
-  'expect-listed': (page, path) => waitForRow(page, path, async (row) => (await row.count()) > 0, `${path} to be listed`),
+  'expect-listed': (page, path) =>
+    waitForRow(page, path, async (row) => (await row.count()) > 0, `${path} to be listed`),
 
-  'expect-not-listed': (page, path) => waitForRow(page, path, async (row) => (await row.count()) === 0, `${path} to leave the list`),
+  'expect-not-listed': (page, path) =>
+    waitForRow(page, path, async (row) => (await row.count()) === 0, `${path} to leave the list`),
 
   'expect-marker': (page, path, text) =>
-    waitForRow(page, path, async (row) => (await row.count()) > 0 && (await readMarker(row)) === text, `${path} marked ${text}`),
+    waitForRow(
+      page,
+      path,
+      async (row) => (await row.count()) > 0 && (await readMarker(row)) === text,
+      `${path} marked ${text}`,
+    ),
 
   async open(page, path) {
     await openFile(page, path)
-    await waitForSheet(page, path)
+    await waitForShown(page, path)
   },
 
-  'expect-sheet': (page, path) => waitForSheet(page, path),
-
-  async 'close-sheet'(page) {
-    await page.locator(byTestId('leave')).click()
-    await waitFor('the note sheet to close', async () => !(await isShown(page.locator(byTestId('editor')))))
-  },
+  'expect-shown': (page, path) => waitForShown(page, path),
 
   async 'remove-download'(page, path) {
-    const row = await walkTo(page, path)
-    await row.locator(byTestId('drop-download')).click()
-    await waitFor(`${path} marked ${NOT_DOWNLOADED}`, async () => (await readMarker(row)) === NOT_DOWNLOADED)
+    await reloadToNotes(page)
+    await page.locator(`${byTestId('drop-download')}[data-path="${path}"]`).click()
+    await waitFor(
+      `${path} marked ${NOT_DOWNLOADED}`,
+      async () => (await readMarker(getRow(page, path))) === NOT_DOWNLOADED,
+    )
   },
 
   async 'expect-error'(page, text) {
     const alert = page.locator(`${byTestId('error')}[role="alert"]`)
-    await waitFor(`the error "${text}"`, async () => (await isShown(alert)) && (await alert.first().innerText()).includes(text))
+    await waitFor(
+      `the error "${text}"`,
+      async () => (await isShown(alert)) && (await alert.first().innerText()).includes(text),
+    )
   },
 
-  // Taps the file without waiting for its sheet: a file that cannot be downloaded opens none.
+  // Taps the file without waiting for it to be shown: a file that cannot be downloaded is not.
   tap: (page, path) => openFile(page, path),
 
   async 'edit-note'(page, path, text) {
-    await reloadToNotes(page)
-    const row = page.locator(`${byTestId('note-row')}[data-path="${path}"]`)
-    await waitFor(`${path} in the Notes tab`, () => isShown(row))
-    await row.click()
-    await waitForSheet(page, path)
+    await waitForRow(
+      page,
+      path,
+      async (row) => (await row.count()) > 0,
+      `${path} in the Notes view`,
+    )
+    await getRow(page, path).click()
+    await waitForShown(page, path)
+    await page.locator(byTestId('edit')).click()
     const editor = page.locator(byTestId('editor'))
-    await waitFor(`${path} to be editable`, async () => (await editor.getAttribute('readonly')) === null)
+    await waitFor(`${path} to be editable`, () => isShown(editor))
     await editor.fill(text)
-    await page.locator(byTestId('keep')).click()
-    // A save that succeeds closes the sheet; one that fails leaves it open and shows the error.
+    await page.locator(byTestId('edit')).click()
+    // A save that succeeds leaves the editing; one that fails stays in it and shows the error.
     const alert = page.locator(`${byTestId('error')}[role="alert"]`)
     await waitFor(`${path} to be kept`, async () => {
-      if (await isShown(alert)) throw new WaitError(`${path} was not kept: ${(await alert.first().innerText()).trim()}`)
+      if (await isShown(alert))
+        throw new WaitError(`${path} was not kept: ${(await alert.first().innerText()).trim()}`)
       return !(await isShown(editor))
     })
+    await page.locator(byTestId('back')).click()
   },
 }
 
@@ -247,7 +283,9 @@ const args = process.argv.slice(2)
 const name = args.shift()
 const action = name === undefined ? undefined : actions[name]
 if (action === undefined) {
-  process.stderr.write(`device-check-page: no action ${name ?? '(none)'}; actions: ${Object.keys(actions).join(', ')}\n`)
+  process.stderr.write(
+    `device-check-page: no action ${name ?? '(none)'}; actions: ${Object.keys(actions).join(', ')}\n`,
+  )
   process.exit(2)
 }
 /** @type {OpenedPage | undefined} */
@@ -256,7 +294,9 @@ try {
   opened = await openPage()
   await action(opened.page, ...args)
 } catch (error) {
-  process.stderr.write(`device-check-page ${name}: ${error instanceof Error ? error.message : String(error)}\n`)
+  process.stderr.write(
+    `device-check-page ${name}: ${error instanceof Error ? error.message : String(error)}\n`,
+  )
   process.exitCode = 1
 }
 // A page reached over CDP is left open: the WebView belongs to the application, and the open socket would keep this

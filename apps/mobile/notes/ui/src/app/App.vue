@@ -1,116 +1,80 @@
 <script setup lang="ts">
 /**
- * The application: starts the core once and hands its clients to the vault page and its Notes, Plex and Files tabs.
- * Numen Sync opens over the vault in a modal at the root, and its screen is dropped, with any recovery words on it,
- * when the modal closes. The vaults of the phone open in another modal; once the core opened another vault the
- * vault page is drawn again for it, so every tab asks for the new vault. While a vault opens the modal stays open.
+ * The application: starts the core once and draws the home screen of the vault the core opened, with the plex of
+ * the plugins and the Numen Sync screen in it. Once the core opened another vault the home screen is drawn again
+ * for it, so every part asks for the new vault. A core that does not start is said in place of the screen.
  */
-import { nextTick, ref } from 'vue'
-import { IonApp, IonModal } from '@ionic/vue'
-import { reportFailure, runInBackground } from '@numen/ui'
 import type { Vault } from '@/entities/vault'
 import { useAppStart } from '@/features/app-start'
-import { FileTreePage } from '@/pages/file-tree'
-import { NoteSheet } from '@/pages/note-sheet'
-import { NotesTab } from '@/pages/notes'
+import { HomeScreen } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
 import { SyncPage } from '@/pages/sync'
-import { VaultPage } from '@/pages/vault'
-import { VaultsPage } from '@/pages/vaults'
 import { startMobileApp } from './startMobileApp'
 
 /* --------------------------------- State ---------------------------------- */
-const {
-  value: services,
-  errorMessage: startError,
-  isStarting,
-  clearError: clearStartError,
-} = useAppStart(startMobileApp)
-const isSyncOpen = ref(false)
-const isVaultsOpen = ref(false)
-const isVaultSwitching = ref(false)
+const { value: services, errorMessage: startError } = useAppStart(startMobileApp)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onVaultOpened(vault: Vault): void {
   if (!services.value) return
   services.value.focus.clear()
   services.value.openVault.value = vault
-  isVaultSwitching.value = false
-  // The modal takes the dismissal only once it may be dismissed again.
-  runInBackground(
-    nextTick(() => {
-      isVaultsOpen.value = false
-    }),
-    reportFailure,
-  )
 }
 </script>
 
 <template>
-  <IonApp>
-    <VaultPage
-      :key="services?.openVault.value.id ?? ''"
-      :notes="services?.notes ?? null"
-      :vault-name="services?.openVault.value.name ?? ''"
-      :is-starting="isStarting"
-      :start-error="startError"
-      :requested="services?.focus.requested.value ?? null"
-      @clear-start-error="clearStartError"
-      @open-sync="isSyncOpen = true"
-      @open-vaults="isVaultsOpen = true"
-      @focus="services?.focus.setLastPath($event)"
+  <main class="app">
+    <HomeScreen
+      v-if="services"
+      :key="services.openVault.value.id"
+      :vault="services.openVault.value"
+      :notes="services.notes"
+      :files="services.files"
+      :vaults="services.vaults"
+      :identity="services.identity"
+      :watch-vault="services.watchVault"
+      :device="services.device"
+      :requested="services.focus.requested.value"
+      :plex-path="services.focus.plexPath.value"
+      @focus="services.focus.setLastPath"
+      @vault-opened="onVaultOpened"
     >
-      <template #notes="{ open }">
-        <NotesTab
-          v-if="services"
-          :list-notes="services.listNotes"
-          :watch="services.watchVault"
-          @open="open"
-        />
-      </template>
-      <template #plex="{ lastPath }">
+      <template #plex>
         <PlexTab
-          v-if="services"
           :kinds="services.phone.kinds.value"
           :styles="services.phone.styles"
-          :path="lastPath"
+          :path="services.focus.lastPath.value"
+          :shown-path="services.focus.plexPath.value"
           :watch="services.watchVault"
           :error-message="services.focus.errorMessage.value"
           @change="services.phone.emitVaultChange"
         />
       </template>
-      <template #files="{ open }">
-        <FileTreePage v-if="services" :files="services.files" @open="open" />
+      <template #sync>
+        <SyncPage :identity="services.identity" :sync="services.sync" :words="services.words" />
       </template>
-      <template #note="{ path, editor, close }">
-        <NoteSheet
-          :path="path"
-          :prose="editor.prose.value"
-          :is-reading="editor.isReading.value"
-          @change="editor.setProse"
-          @keep="editor.save"
-          @close="close"
-        />
-      </template>
-    </VaultPage>
-    <IonModal :is-open="isSyncOpen" @did-dismiss="isSyncOpen = false">
-      <SyncPage
-        v-if="services && isSyncOpen"
-        :identity="services.identity"
-        :sync="services.sync"
-        :words="services.words"
-        @close="isSyncOpen = false"
-      />
-    </IonModal>
-    <IonModal :is-open="isVaultsOpen" :can-dismiss="!isVaultSwitching" @did-dismiss="isVaultsOpen = false">
-      <VaultsPage
-        v-if="services && isVaultsOpen"
-        :vaults="services.vaults"
-        :open-id="services.openVault.value.id"
-        @opened="onVaultOpened"
-        @busy="isVaultSwitching = $event"
-        @close="isVaultsOpen = false"
-      />
-    </IonModal>
-  </IonApp>
+    </HomeScreen>
+    <p v-else-if="startError" class="app__error" role="alert" data-testid="error">
+      {{ startError }}
+    </p>
+  </main>
 </template>
+
+<style scoped>
+.app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--numen-surface);
+  color: var(--numen-ink);
+  font-family: var(--numen-font-sans);
+  font-size: var(--numen-phone-text);
+}
+
+.app__error {
+  margin: 0;
+  padding: 4rem 1.5rem;
+  color: var(--numen-alarm);
+  line-height: var(--numen-line-height-relaxed);
+}
+</style>

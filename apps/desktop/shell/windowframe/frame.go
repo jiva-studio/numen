@@ -124,7 +124,7 @@ func (f *Frame) DetachTab(_ context.Context, tab windowdomain.DetachedTab) error
 
 // GetTitle is the title of a window: the file of the tab in front, else the vault.
 func GetTitle(v domain.Vault, open windowdomain.OpenTabs) string {
-	if front, target := open.GetActiveTab(); target && front.Path != "" {
+	if front, _ := open.GetActiveTab(); front.Path != "" {
 		return "numen — " + path.Base(front.Path)
 	}
 	if v.Name == "" {

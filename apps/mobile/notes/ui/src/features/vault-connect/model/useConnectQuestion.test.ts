@@ -6,7 +6,11 @@ import type { ConnectRequest } from '@/entities/synced-vault'
 import { PHONE_VAULT_ID } from '@/shared/testing/syncWire'
 import { useConnectQuestion } from './useConnectQuestion'
 
-const REQUEST: ConnectRequest = { vaultId: PHONE_VAULT_ID, mode: 'existing', remoteId: 'remote-Test' }
+const REQUEST: ConnectRequest = {
+  vaultId: PHONE_VAULT_ID,
+  mode: 'existing',
+  remoteId: 'remote-Test',
+}
 
 function createQuestion() {
   const connected: ConnectRequest[] = []
@@ -26,7 +30,9 @@ describe('useConnectQuestion', () => {
 
     question.ask(REQUEST, 1)
 
-    expect(question.question.value).toBe('1 note differs from the vault in the cloud. Get it anyway?')
+    expect(question.question.value).toBe(
+      '1 note differs from the vault in the cloud. Get it anyway?',
+    )
     expect(connected).toHaveLength(0)
   })
 
@@ -35,7 +41,9 @@ describe('useConnectQuestion', () => {
 
     question.ask(REQUEST, 3)
 
-    expect(question.question.value).toBe('3 notes differ from the vault in the cloud. Get it anyway?')
+    expect(question.question.value).toBe(
+      '3 notes differ from the vault in the cloud. Get it anyway?',
+    )
   })
 
   it('connects the requested vault on confirm and clears the question', async () => {

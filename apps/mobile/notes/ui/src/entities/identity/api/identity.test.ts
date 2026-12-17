@@ -14,7 +14,10 @@ describe('createIdentityApi', () => {
   it('reads no identity on a new phone', async () => {
     const core = createIdentityCore()
 
-    expect(await createIdentityApi(core.rpc).getIdentity()).toStrictEqual({ ok: true, value: undefined })
+    expect(await createIdentityApi(core.rpc).getIdentity()).toStrictEqual({
+      ok: true,
+      value: undefined,
+    })
   })
 
   it('makes 12 recovery words and keeps nothing', async () => {
@@ -33,7 +36,10 @@ describe('createIdentityApi', () => {
 
     expect(created.ok).toBe(true)
     const identity = created.ok ? created.value : undefined
-    expect(Object.keys(identity ?? {}).sort()).toStrictEqual(['accountFingerprint', 'deviceFingerprint'])
+    expect(Object.keys(identity ?? {}).sort()).toStrictEqual([
+      'accountFingerprint',
+      'deviceFingerprint',
+    ])
     expect(await api.getIdentity()).toStrictEqual({ ok: true, value: identity })
     expect(core.sent.created).toStrictEqual([[...RECOVERY_WORDS]])
   })
@@ -43,7 +49,9 @@ describe('createIdentityApi', () => {
     const api = createIdentityApi(core.rpc)
 
     expect(await api.startRestore(COMPUTER_WORDS)).toStrictEqual({ ok: true, value: undefined })
-    expect(core.sent.restored).toStrictEqual([{ words: [...COMPUTER_WORDS], confirmUnmarked: true }])
+    expect(core.sent.restored).toStrictEqual([
+      { words: [...COMPUTER_WORDS], confirmUnmarked: true },
+    ])
     expect(await api.getIdentity()).toStrictEqual({ ok: true, value: { ...COMPUTER_IDENTITY } })
   })
 

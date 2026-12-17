@@ -1,37 +1,36 @@
 /**
  * The whole phone as one screen: Plex, the notes and the chats of a made-up garden vault side by side, a note or a
- * chat opened over them, and the floating bar. Plex is the real Plex plugin, started on the phone's plugin host as
- * the app starts it, against a core held in memory. Everything can be used: the capsule and a swipe switch the
- * views, a row opens its note, the agent button opens the message field (hold it to talk), an answer opens its
- * chat, and the avatar opens the vaults.
+ * chat opened over them, and the floating bar. The notes, files and vaults come from a core held in memory through
+ * the real clients, and Plex is the real Plex plugin, started on the phone's plugin host as the app starts it.
+ * Everything can be used: the capsule and a swipe switch the views, a row opens its note, the agent button opens the
+ * message field (hold it to talk), an answer opens its chat, and the avatar opens the vaults.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { computed, ref, shallowRef } from 'vue'
+import { ref, shallowRef } from 'vue'
+import { browserKeyboard, browserTimer } from '@numen/mobile-ui'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import type { VaultChangeEvent } from '@numen/plugin-host'
-import { HomeScreen } from '.'
+import type { Vault } from '@/entities/vault'
 import { PlexTab } from '@/pages/plex'
-import { CHATS, ask } from './fixtures/chats'
-import { useListeningStandIn } from './fixtures/listening'
-import { startPlex } from './fixtures/plex'
-import { GARDEN, VAULTS, getVaultSections } from './fixtures/vaults'
-
-async function* watchNothing(signal: AbortSignal): AsyncIterable<VaultChangeEvent> {
-  await new Promise((resolve) => signal.addEventListener('abort', resolve))
-}
+import { CHATS, ask, createStoryPhone, startPlex, useListeningStandIn } from '@/testing/home'
+import { HomeScreen } from '@/pages/home'
+import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 
 const loadPhone = async () => {
-  const vaultId = ref('garden')
+  const phone = createStoryPhone()
+  const vault = shallowRef<Vault>(phone.getVault())
   const lastPath = ref<string | null>(null)
+  const plexPath = ref<string | null>(null)
   const requested = shallowRef<{ readonly path: string } | null>(null)
   const plex = await startPlex({
-    vault: () => VAULTS[vaultId.value] ?? GARDEN,
+    clients: phone.clients,
     lastPath,
+    plexPath,
     open: (path) => {
       requested.value = { path }
     },
   })
-  return { vaultId, lastPath, requested, ...plex }
+  const device = { timer: browserTimer, keyboard: browserKeyboard, storage: createMemoryStorage() }
+  return { ...phone, vault, lastPath, plexPath, requested, device, ...plex }
 }
 
 type Phone = Awaited<ReturnType<typeof loadPhone>>
@@ -44,32 +43,29 @@ const meta: Meta = {
     setup: () => {
       const phone = loaded['phone'] as Phone
       const message = ref('')
-      const vault = computed(() => VAULTS[phone.vaultId.value] ?? GARDEN)
-      const sections = computed(() => getVaultSections(phone.vaultId.value))
-      const onChooseVault = (id: string) => {
-        if (!VAULTS[id]) return
-        phone.vaultId.value = id
+      const onVaultOpened = (opened: Vault) => {
         phone.lastPath.value = null
+        phone.plexPath.value = null
+        phone.requested.value = null
+        phone.vault.value = opened
       }
       return {
         ...phone,
         message,
-        vault,
-        sections,
         chats: CHATS,
         ask,
-        watchNothing,
         listen: useListeningStandIn(message),
-        onChooseVault,
+        onVaultOpened,
       }
     },
     template: `
       <div style="position: relative; block-size: 100dvh; overflow: hidden">
-        <HomeScreen :key="vaultId" v-model:message="message" :vault="vault" :vaults="sections" :chats="chats" :ask="ask"
-          :requested="requested" @focus="lastPath = $event" @choose-vault="onChooseVault" @record="listen">
+        <HomeScreen :key="vault.id" v-model:message="message" :vault="vault" :notes="notes" :files="files"
+          :vaults="vaults" :identity="identity" :watch-vault="watch" :device="device" :chats="chats" :ask="ask" :requested="requested" :plex-path="plexPath"
+          @focus="lastPath = $event" @vault-opened="onVaultOpened" @record="listen">
           <template #plex>
-            <PlexTab :key="vaultId" :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath ?? vault.home"
-              :watch="watchNothing" :error-message="errors.join(' ')" @change="phone.emitVaultChange" />
+            <PlexTab :key="vault.id" :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath"
+              :shown-path="plexPath" :watch="watch" :error-message="errors.join(' ')" @change="phone.emitVaultChange" />
           </template>
         </HomeScreen>
       </div>
@@ -86,7 +82,9 @@ const getButton = (canvas: HTMLElement, name: string | RegExp) =>
 const openView = async (canvas: HTMLElement, name: string) => {
   await userEvent.click(within(canvas).getByRole('button', { name }))
   await waitFor(() =>
-    expect(within(canvas).getByRole('region', { name })).not.toHaveAttribute('inert'),
+    expect(within(canvas).getAllByRole('region', { name, hidden: true })[0]).not.toHaveAttribute(
+      'inert',
+    ),
   )
 }
 
@@ -104,9 +102,8 @@ export const APhone: Story = {
 export const TheNotes: Story = {
   play: async ({ canvasElement }) => {
     await openView(canvasElement, 'Notes')
-    await expect(
-      within(canvasElement).getByRole('heading', { name: 'Garden', level: 1 }),
-    ).toBeVisible()
+    const list = await within(canvasElement).findByTestId('note-list')
+    await waitFor(() => expect(within(list).getByText('Tomatoes')).toBeVisible())
   },
 }
 
@@ -159,6 +156,24 @@ export const AnAnswer: Story = {
     await userEvent.click(within(answer).getByRole('button', { name: /^Open the chat/ }))
     const page = await canvas.findByRole('region', { name: 'Page' })
     await waitFor(() => expect(within(page).getAllByText('Add buy tomato seeds')).toHaveLength(2))
+  },
+}
+
+/** A search of the notes: Compost by its title, then Garden, whose text names the compost. */
+export const ASearch: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await openView(canvasElement, 'Notes')
+    await userEvent.click(getButton(canvasElement, 'Search Garden'))
+    await userEvent.type(canvas.getByRole('searchbox'), 'compost')
+    const list = await canvas.findByTestId('note-list')
+    await waitFor(() =>
+      expect(
+        within(list)
+          .getAllByTestId('file-row')
+          .map((row) => row.dataset['path']),
+      ).toStrictEqual(['Beds/Compost.md', 'Garden.md']),
+    )
   },
 }
 

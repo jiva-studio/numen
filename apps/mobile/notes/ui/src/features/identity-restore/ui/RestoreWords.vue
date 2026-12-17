@@ -4,7 +4,7 @@
  * failed, and "Restore", which emits `restore`. While the phone waits for the restore, "Cancel" emits `cancel`.
  */
 import { computed } from 'vue'
-import { IonButton, IonSpinner, IonTextarea, type TextareaCustomEvent } from '@ionic/vue'
+import { Button, Spinner } from '@numen/ui'
 import { IDENTITY_WORDS } from '@/entities/identity'
 import { getWordCountNote } from '../lib/readWords'
 import { WORDS } from '../words'
@@ -17,44 +17,58 @@ const emit = defineEmits<{ 'update:text': [text: string]; restore: []; cancel: [
 
 /* --------------------------------- State ---------------------------------- */
 const countNote = computed(() => getWordCountNote(props.text))
-const problemId = computed(() => (props.problem === IDENTITY_WORDS.invalidWords ? 'invalid-words' : 'restore-problem'))
+const problemId = computed(() =>
+  props.problem === IDENTITY_WORDS.invalidWords ? 'invalid-words' : 'restore-problem',
+)
 
 /* -------------------------------- Handlers -------------------------------- */
-function onInput(event: TextareaCustomEvent): void {
-  emit('update:text', event.detail.value ?? '')
+function onInput(event: Event): void {
+  if (event.target instanceof HTMLTextAreaElement) emit('update:text', event.target.value)
 }
 </script>
 
 <template>
   <section class="restore">
     <p class="restore__hint">{{ WORDS.hint }}</p>
-    <IonTextarea
-      class="restore__field"
-      fill="outline"
-      label-placement="stacked"
-      :label="WORDS.field"
-      :value="text"
-      auto-grow
-      :rows="4"
-      autocapitalize="off"
-      autocorrect="off"
-      :spellcheck="false"
-      :disabled="isBusy"
-      data-testid="recovery-words"
-      @ion-input="onInput"
-    />
+    <label class="restore__label">
+      <span>{{ WORDS.field }}</span>
+      <textarea
+        class="restore__field"
+        :value="text"
+        rows="4"
+        autocapitalize="off"
+        autocorrect="off"
+        :spellcheck="false"
+        :disabled="isBusy"
+        data-testid="recovery-words"
+        @input="onInput"
+      />
+    </label>
     <p v-if="countNote" class="restore__note">{{ countNote }}</p>
-    <p v-if="problem" class="restore__problem" role="alert" :data-testid="problemId">{{ problem }}</p>
+    <p v-if="problem" class="restore__problem" role="alert" :data-testid="problemId">
+      {{ problem }}
+    </p>
     <div v-if="isBusy" class="restore__waiting">
-      <IonSpinner name="crescent" />
+      <Spinner />
       <span>{{ WORDS.restoring }}</span>
     </div>
-    <IonButton expand="block" :disabled="isBusy" data-testid="restore" @click="emit('restore')">
+    <Button
+      class="restore__action"
+      :disabled="isBusy"
+      data-testid="restore"
+      @click="emit('restore')"
+    >
       {{ WORDS.restore }}
-    </IonButton>
-    <IonButton v-if="isBusy" expand="block" fill="clear" data-testid="cancel-restore" @click="emit('cancel')">
+    </Button>
+    <Button
+      v-if="isBusy"
+      class="restore__action"
+      variant="ghost"
+      data-testid="cancel-restore"
+      @click="emit('cancel')"
+    >
       {{ WORDS.cancel }}
-    </IonButton>
+    </Button>
   </section>
 </template>
 
@@ -74,7 +88,7 @@ function onInput(event: TextareaCustomEvent): void {
 
 .restore__hint,
 .restore__note {
-  color: var(--numen-text-2);
+  color: var(--numen-hushed);
 }
 
 .restore__note {
@@ -85,14 +99,37 @@ function onInput(event: TextareaCustomEvent): void {
   color: var(--numen-alarm);
 }
 
+.restore__label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  color: var(--numen-hushed);
+  font-size: var(--numen-text-2);
+}
+
 .restore__field {
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--numen-field-border);
+  border-radius: var(--numen-radius);
+  background: var(--numen-field-bg);
+  color: var(--numen-ink);
   font-family: var(--numen-font-mono);
+  font-size: var(--numen-phone-text);
+  line-height: var(--numen-line-height-relaxed);
+  resize: vertical;
+}
+
+.restore__action {
+  inline-size: 100%;
+  min-block-size: 3rem;
 }
 
 .restore__waiting {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  color: var(--numen-text-2);
+  color: var(--numen-hushed);
 }
 </style>

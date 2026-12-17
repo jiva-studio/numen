@@ -9,51 +9,6 @@ import { formatErrorMessage } from '@numen/result'
 import { createMobileClients } from '@/shared/api/clients'
 import { createFileApi } from './files'
 
-function answerWith(answer: object) {
-  const requests: unknown[] = []
-  vi.stubGlobal('fetch', async (_input: unknown, init?: RequestInit) => {
-    requests.push(JSON.parse(new TextDecoder().decode(init?.body as Uint8Array)))
-    return new Response(JSON.stringify(answer), {
-      headers: { 'content-type': 'application/json' },
-    })
-  })
-  const clients = createMobileClients(createBearerTransport('http://127.0.0.1:1', 't0ken'))
-  return { api: createFileApi(clients.files), requests }
-}
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
-
-describe('createFileApi.listFiles', () => {
-  it('returns each entry with whether its bytes are on the phone', async () => {
-    const { api, requests } = answerWith({
-      entries: [
-        { path: 'Books', name: 'Books', isFolder: true },
-        { path: 'Shopping list.md', name: 'Shopping list.md', isNote: true },
-        { path: 'Guide.pdf', name: 'Guide.pdf', isAbsent: true, provider: 'tools-sync' },
-      ],
-    })
-
-    const rows = await api.listFiles('')
-
-    expect(requests).toStrictEqual([{}])
-    expect(rows).toStrictEqual([
-      { path: 'Books', name: 'Books', isFolder: true, isAbsent: false },
-      { path: 'Shopping list.md', name: 'Shopping list.md', isFolder: false, isAbsent: false },
-      { path: 'Guide.pdf', name: 'Guide.pdf', isFolder: false, isAbsent: true },
-    ])
-  })
-
-  it('sends the folder path when non-empty', async () => {
-    const { api, requests } = answerWith({ entries: [] })
-
-    await api.listFiles('Books')
-
-    expect(requests).toStrictEqual([{ path: 'Books' }])
-  })
-})
-
 interface FileCall {
   readonly url: string
   readonly authorization: string | null
@@ -75,8 +30,12 @@ function answerFileService(status: number, answer: object) {
     })
   })
   const clients = createMobileClients(createBearerTransport('http://127.0.0.1:1', 't0ken'))
-  return { api: createFileApi(clients.files), calls }
+  return { api: createFileApi(clients), calls }
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 describe('createFileApi.fetchFile and dropDownload', () => {
   it('calls FetchFile with bearer auth', async () => {

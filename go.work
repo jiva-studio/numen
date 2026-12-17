@@ -7,6 +7,7 @@ use (
 	./apps/desktop/build/tools
 	./apps/mobile/notes
 	./libs/shared/atomicfile
+	./libs/shared/computeprotocol
 	./libs/shared/licensing
 	./libs/shared/identity
 	./libs/shared/netaddr
@@ -61,6 +62,7 @@ use (
 
 replace (
 	github.com/jiva-studio/numen/libs/shared/atomicfile v0.0.0 => ./libs/shared/atomicfile
+	github.com/jiva-studio/numen/libs/shared/computeprotocol v0.0.0 => ./libs/shared/computeprotocol
 	github.com/jiva-studio/numen/libs/shared/licensing v0.0.0 => ./libs/shared/licensing
 	github.com/jiva-studio/numen/libs/shared/identity v0.0.0 => ./libs/shared/identity
 	github.com/jiva-studio/numen/libs/shared/netaddr v0.0.0 => ./libs/shared/netaddr

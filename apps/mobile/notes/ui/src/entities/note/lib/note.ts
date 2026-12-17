@@ -19,6 +19,15 @@ interface NoteRead {
   readonly stamp: NoteStamp | null
 }
 
+/** What a new note is to the note it is made from. */
+export type NoteRole = 'parent' | 'child' | 'jump'
+
+/** The note a new one is made from, and what the new one is to it. */
+export interface NoteLink {
+  readonly from: string
+  readonly role: NoteRole
+}
+
 /** The calls of the note service, in the window's own types. */
 export interface NoteApi {
   /** The note the vault opens on, and null while it has none. */
@@ -26,4 +35,8 @@ export interface NoteApi {
   readNote(path: string): Promise<Result<NoteRead>>
   /** Writes against `baseline`; a null baseline writes over whatever the note now holds. */
   writeNote(path: string, prose: string, baseline: NoteBaseline | null): Promise<Result<null>>
+  /** Makes a note called `title` at the top of the vault and returns where it is filed. */
+  createNote(title: string): Promise<Result<string>>
+  /** Makes a note called `title` that is the `role` of the note at `from`, and returns where it is filed. */
+  createRelatedNote(from: string, role: NoteRole, title: string): Promise<Result<string>>
 }

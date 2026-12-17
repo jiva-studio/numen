@@ -9,14 +9,16 @@ import { createPhoneWorkspace } from './createPhoneWorkspace'
 function createWorkspace(initialPath: string | null) {
   const lastPath = ref<string | null>(initialPath)
   const opened: string[] = []
+  const selected: string[] = []
   const errors: string[] = []
   const workspace = createPhoneWorkspace({
     lastPath,
     readOpeningPath: async () => 'Cooking.md',
     open: (path) => opened.push(path),
+    select: (path) => selected.push(path),
     showError: (text) => errors.push(text),
   })
-  return { workspace, lastPath, opened, errors }
+  return { workspace, lastPath, opened, selected, errors }
 }
 
 describe('createPhoneWorkspace', () => {
@@ -54,10 +56,11 @@ describe('createPhoneWorkspace', () => {
     expect(await workspace.window.readOpeningPath()).toBe('Cooking.md')
   })
 
-  it('links no tab, since the phone draws one plex', () => {
-    const { workspace } = createWorkspace('Cooking.md')
+  it('records the note the plex moved to as its focus, and links no tab, since the phone draws one plex', () => {
+    const { workspace, selected } = createWorkspace('Cooking.md')
 
     expect(workspace.files.syncPath('plex-1', 'Bread.md')).toBe(false)
+    expect(selected).toStrictEqual(['Bread.md'])
   })
 
   it('shows what a plugin reports as an error', () => {

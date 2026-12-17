@@ -18,14 +18,14 @@ interface OpenTab {
   readonly scope: EffectScope
 }
 
-
 /**
- * One tab of `kind`, opened on `path` once there is one and moved to every next path. The tab is closed when the
- * kind changes and when the component is unmounted.
+ * One tab of `kind`, opened on `path` once there is one and moved to every next path but the one it says it shows,
+ * `shownPath`. The tab is closed when the kind changes and when the component is unmounted.
  */
 export function usePluginTab(
   kind: MaybeRefOrGetter<AnyTabKind | null>,
   path: MaybeRefOrGetter<string | null>,
+  shownPath: MaybeRefOrGetter<string | null> = null,
 ) {
   const tab = shallowRef<OpenTab | null>(null)
   const state = shallowRef<object | null>(null)
@@ -67,7 +67,7 @@ export function usePluginTab(
       if (nextKind === null || !nextPath) return
       const open = tab.value
       if (open === null) openTab(nextKind, nextPath)
-      else moveTab(open, nextPath)
+      else if (nextPath !== toValue(shownPath)) moveTab(open, nextPath)
     },
     { immediate: true },
   )

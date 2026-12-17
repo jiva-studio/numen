@@ -1,14 +1,17 @@
 <script setup lang="ts">
 /**
  * A sheet that rises above the floating bar of a phone and offers a choice:
- * sections of avatars with names, the current one marked, and an action at
- * the foot (make a new one). It is a modal dialog: the screen under it is
+ * sections of avatars with names (headed only when there is more than one), the current one marked, and an action at
+ * the end of the list (make a new one). The `head` slot, given `close`, is drawn above the sections, split from them
+ * by a rule; the `end` slot, given `close`, is drawn after them, in one row with the action, each a `SheetButton`.
+ * It is a modal dialog: the screen under it is
  * dimmed and out of reach, focus moves into it, and Escape, a tap on the dim
  * or a choice closes it and gives focus back.
  */
 import { Plus } from '@lucide/vue'
 import { DialogContent, DialogOverlay, DialogRoot, DialogTitle } from 'reka-ui'
 import type { SheetSection } from './ChoiceSheet.types'
+import { SheetButton } from '../sheet-button'
 import SheetChoiceRow from './SheetChoiceRow.vue'
 
 withDefaults(
@@ -26,6 +29,15 @@ const isOpen = defineModel<boolean>('open', { default: false })
 
 const emit = defineEmits<{ choose: [id: string]; act: [] }>()
 
+defineSlots<{
+  head?: (props: { close: () => void }) => unknown
+  end?: (props: { close: () => void }) => unknown
+}>()
+
+function onClose(): void {
+  isOpen.value = false
+}
+
 function onChoose(id: string): void {
   emit('choose', id)
   isOpen.value = false
@@ -42,13 +54,17 @@ function onAct(): void {
     <DialogOverlay class="numen choice-sheet__dim" />
     <DialogContent class="numen choice-sheet card-numen rise-numen" :aria-describedby="undefined">
       <DialogTitle class="choice-sheet__title">{{ title }}</DialogTitle>
+      <template v-if="$slots.head">
+        <slot name="head" :close="onClose" />
+        <div class="choice-sheet__rule" />
+      </template>
       <section
         v-for="section in sections"
         :key="section.id"
         class="choice-sheet__section"
         :aria-label="section.title"
       >
-        <h2 class="choice-sheet__heading">{{ section.title }}</h2>
+        <h2 v-if="sections.length > 1" class="choice-sheet__heading">{{ section.title }}</h2>
         <SheetChoiceRow
           v-for="choice in section.choices"
           :key="choice.id"
@@ -58,11 +74,10 @@ function onAct(): void {
           @choose="onChoose"
         />
       </section>
-      <div v-if="actionLabel" class="choice-sheet__rule" />
-      <button v-if="actionLabel" type="button" class="choice-sheet__act" @click="onAct">
-        <Plus class="choice-sheet__plus" :size="20" aria-hidden="true" />
-        {{ actionLabel }}
-      </button>
+      <div v-if="actionLabel || $slots.end" class="choice-sheet__foot">
+        <slot name="end" :close="onClose" />
+        <SheetButton v-if="actionLabel" :label="actionLabel" :icon="Plus" @click="onAct" />
+      </div>
     </DialogContent>
   </DialogRoot>
 </template>
@@ -83,7 +98,7 @@ function onAct(): void {
   box-sizing: border-box;
   max-block-size: calc(100% - var(--numen-float-above) - 1rem);
   overflow-y: auto;
-  padding: 0.5rem;
+  padding: var(--numen-sheet-inset);
   color: var(--numen-ink);
   font-size: var(--numen-phone-text);
   transform-origin: 8% 100%;
@@ -121,30 +136,9 @@ function onAct(): void {
   border-block-start: 1px solid var(--numen-rule);
 }
 
-.choice-sheet__act {
+.choice-sheet__foot {
   display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  box-sizing: border-box;
-  inline-size: 100%;
-  min-block-size: 3.25rem;
-  padding: 0.625rem 0.75rem;
-  border: 0;
-  border-radius: var(--numen-radius-popup-item);
-  background: transparent;
-  color: var(--numen-accent);
-  font: inherit;
-  font-weight: var(--numen-weight-semibold);
-  text-align: start;
-  cursor: pointer;
-}
-
-.choice-sheet__act:focus-visible {
-  outline: var(--numen-ring-width) solid var(--numen-ring);
-  outline-offset: calc(-1 * var(--numen-ring-width));
-}
-
-.choice-sheet__plus {
-  margin-inline: 0.375rem;
+  gap: var(--numen-sheet-inset);
+  padding-block-start: var(--numen-sheet-inset);
 }
 </style>

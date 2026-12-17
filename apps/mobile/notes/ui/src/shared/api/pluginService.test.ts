@@ -42,10 +42,9 @@ describe('createPluginCaller.call', () => {
     await caller.call(SERVICE, 'ListRemoteVaults', {})
     await caller.call(SERVICE, 'ListRemoteVaults', {}, { startsPlugin: false })
 
-    expect(plugin.requests.map((request) => request.headers.get('Numen-Start-Plugin'))).toStrictEqual([
-      null,
-      'never',
-    ])
+    expect(
+      plugin.requests.map((request) => request.headers.get('Numen-Start-Plugin')),
+    ).toStrictEqual([null, 'never'])
   })
 
   it('returns the code and the message of a refusal', async () => {
@@ -124,7 +123,9 @@ describe('createPluginCaller.stream', () => {
     })
     const caller = createPluginCaller(BASE, 't0ken', plugin.fetch)
 
-    expect(await readAll(caller.stream(SERVICE, 'WatchStatus', {}, new AbortController().signal))).toStrictEqual({
+    expect(
+      await readAll(caller.stream(SERVICE, 'WatchStatus', {}, new AbortController().signal)),
+    ).toStrictEqual({
       items: [],
       result: { code: 'requirement_unmet', message: 'Numen Sync needs an identity' },
     })

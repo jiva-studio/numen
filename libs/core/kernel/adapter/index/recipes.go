@@ -36,25 +36,29 @@ func (d *VectorIndex) Shrink(ctx context.Context) error {
 }
 
 // ApplyMinChunkLength sets the shortest small chunk that gets a vector and returns how many coarse rows it removed.
-// Shorter chunks lose their coarse row and stored vector under every recipe and
-// stay searchable by their words. A large chunk is not touched.
-// Asked again with the length in force it removes nothing; a process that starts
+// Shorter chunks lose their coarse row and their vector under the recipe given and stay searchable by their words.
+// The vectors of other recipes stay, so a source switched back to finds them. A large chunk is not touched.
+// Asked again with the length and recipe in force it removes nothing; a process that starts
 // with a length above zero removes on its first call, as it cannot know what an earlier process left.
-func (d *VectorIndex) ApplyMinChunkLength(ctx context.Context, length int) (int64, error) {
+func (d *VectorIndex) ApplyMinChunkLength(ctx context.Context, length int, recipe string) (int64, error) {
 	length = max(length, 0)
+	d.applied.mu.Lock()
+	defer d.applied.mu.Unlock()
 	before := d.minimum.Swap(int64(length))
-	if before == int64(length) || length == 0 {
+	if length == 0 || (before == int64(length) && d.applied.recipe == recipe) {
+		d.applied.recipe = recipe
 		return 0, nil
 	}
-	removed, err := d.deleteShortVectors(ctx, length)
+	removed, err := d.deleteShortVectors(ctx, length, recipe)
 	if err != nil {
 		d.minimum.Swap(before)
 		return 0, err
 	}
+	d.applied.recipe = recipe
 	return removed, nil
 }
 
-func (d *VectorIndex) deleteShortVectors(ctx context.Context, length int) (removed int64, err error) {
+func (d *VectorIndex) deleteShortVectors(ctx context.Context, length int, recipe string) (removed int64, err error) {
 	err = sqlwrite.RunInTransaction(ctx, d.write, func(tx *sqlwrite.Transaction) error {
 		coarse, err := tx.ExecContext(ctx,
 			`DELETE FROM chunks_vec WHERE chunk_id IN (SELECT id FROM chunks WHERE parent_id IS NOT NULL AND length < ?)`, length)
@@ -62,7 +66,7 @@ func (d *VectorIndex) deleteShortVectors(ctx context.Context, length int) (remov
 			return fmt.Errorf("forget the coarse rows of the chunks shorter than %d: %w", length, err)
 		}
 		if _, err := tx.ExecContext(ctx,
-			`DELETE FROM vectors WHERE hash IN (SELECT unhex(hash) FROM chunks WHERE parent_id IS NOT NULL AND length < ?)`, length); err != nil {
+			`DELETE FROM vectors WHERE recipe = ? AND hash IN (SELECT unhex(hash) FROM chunks WHERE parent_id IS NOT NULL AND length < ?)`, recipe, length); err != nil {
 			return fmt.Errorf("forget the vectors of the chunks shorter than %d: %w", length, err)
 		}
 		removed, err = coarse.RowsAffected()
