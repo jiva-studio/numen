@@ -49,6 +49,13 @@ export const modules = [
     'The chrome of the desktop windows: reaches the components.',
   ),
   createModule(
+    '@numen/mobile-ui',
+    'libs/ui/mobile',
+    'src/index.ts',
+    'phone',
+    'The phone components: reach the components.',
+  ),
+  createModule(
     '@numen/plugin-sdk',
     'libs/plugin/sdk-ts',
     'src/index.ts',

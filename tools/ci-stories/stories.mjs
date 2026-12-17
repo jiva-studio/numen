@@ -8,12 +8,13 @@ import { modules, root } from '../shared/modules.mjs'
 
 /**
  * The Storybooks a story is drawn in, each by the folder it is started from:
- * the components' own, the shell's, the editor window's, and the plugins',
+ * the components' own, the shell's, the phone components', the editor window's, and the plugins',
  * which draws every plugin's frontend.
  */
 export const BOOKS = {
   ui: 'libs/ui/components',
   shell: 'libs/ui/workbench',
+  phone: 'libs/ui/mobile',
   editor: 'apps/desktop/notes/ui',
   plugins: 'libs/plugin/sdk-ts/stories',
 }
