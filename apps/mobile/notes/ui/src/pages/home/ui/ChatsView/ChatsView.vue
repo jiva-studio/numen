@@ -26,10 +26,8 @@ function onOpen(id: string): void {
         class="chats-view__row"
         @click="onOpen(chat.id)"
       >
-        <span class="chats-view__top">
-          <span class="chats-view__name">{{ chat.title }}</span>
-          <span class="chats-view__when">{{ chat.when }}</span>
-        </span>
+        <span class="chats-view__name">{{ chat.title }}</span>
+        <span class="chats-view__when">{{ chat.when }}</span>
         <span class="chats-view__preview">{{ getChatPreview(chat) }}</span>
       </button>
     </div>
@@ -58,7 +56,10 @@ function onOpen(id: string): void {
 }
 
 .chats-view__row {
-  display: block;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 0.5rem;
+  align-items: baseline;
   box-sizing: border-box;
   inline-size: 100%;
   min-block-size: 3.5rem;
@@ -82,14 +83,8 @@ function onOpen(id: string): void {
   outline-offset: calc(-1 * var(--numen-ring-width));
 }
 
-.chats-view__top {
-  display: flex;
-  gap: 0.5rem;
-  align-items: baseline;
-}
-
 .chats-view__name {
-  flex: 1;
+  min-inline-size: 0;
   overflow: hidden;
   font-weight: var(--numen-weight-semibold);
   text-overflow: ellipsis;
@@ -97,13 +92,13 @@ function onOpen(id: string): void {
 }
 
 .chats-view__when {
-  flex: none;
   color: var(--numen-hushed);
   font-size: var(--numen-text-2);
 }
 
 .chats-view__preview {
   display: block;
+  grid-column: 1 / -1;
   overflow: hidden;
   margin-block-start: 0.25rem;
   color: var(--numen-hushed);

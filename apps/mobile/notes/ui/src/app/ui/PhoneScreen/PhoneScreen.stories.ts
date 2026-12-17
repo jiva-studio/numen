@@ -121,9 +121,8 @@ export const OpensANote: Story = {
       expect(canvas.getByRole('heading', { name: 'Tomatoes', level: 1 })).toBeVisible(),
     )
     await userEvent.click(getButton(canvasElement, 'Edit'))
-    await expect(canvas.getByRole('textbox', { name: 'Markdown of the note' })).toHaveValue(
-      expect.stringContaining('San Marzano'),
-    )
+    const markdown = canvas.getByRole('textbox', { name: 'Markdown of the note' })
+    await expect((markdown as HTMLTextAreaElement).value).toContain('San Marzano')
     await userEvent.click(getButton(canvasElement, 'Done'))
     await userEvent.click(getButton(canvasElement, 'Back'))
     await waitFor(() =>

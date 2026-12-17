@@ -5,10 +5,10 @@
  */
 
 /** How far the finger slides before what it holds is let go. */
-export const CANCEL_DISTANCE = 120
+const CANCEL_DISTANCE = 120
 
 /** How far the finger slides before the way out is marked. */
-export const CANCEL_WARNING = 90
+const CANCEL_WARNING = 90
 
 /** The slide of a finger that went down at `from` and stands at `at`: zero or less. */
 export function getSlide(from: number, at: number): number {

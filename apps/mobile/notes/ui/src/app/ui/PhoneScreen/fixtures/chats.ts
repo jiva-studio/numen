@@ -1,5 +1,5 @@
 /** Three chats with the agent about the garden, and an agent that answers from a few made-up rules. */
-import type { Ask, HomeChat, TurnGroup } from '@/pages/home'
+import type { Ask, HomeChat, Reply, TurnGroup } from '@/pages/home'
 
 const TOPICS: readonly TurnGroup[] = [
   {
@@ -44,7 +44,9 @@ export const CHATS: readonly HomeChat[] = [
 ]
 
 /** Does what a request to add or change starts with, groups notes when asked to, and otherwise talks about planting. */
-export const ask: Ask = async (text) => {
+export const ask: Ask = (text) => Promise.resolve(answer(text))
+
+function answer(text: string): Reply {
   if (/^(add|create|link|move|rename|delete|put)\b/i.test(text)) {
     return /seed|tomato/i.test(text)
       ? { text: '', action: 'Added “Buy tomato seeds” to Seeds 2027', path: 'Plans/Seeds 2027.md' }

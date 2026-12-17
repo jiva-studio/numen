@@ -178,7 +178,7 @@ export const GARDEN: StoryVault = {
   items: GARDEN_ENTRIES,
   entries: GARDEN_ENTRIES,
 }
-export const WORK: StoryVault = {
+const WORK: StoryVault = {
   id: 'work',
   name: 'Work',
   initial: 'W',

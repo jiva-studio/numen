@@ -22,8 +22,8 @@ const MODULES = import.meta.glob<object>(
   '../../../../../../../../../plugins/views-plex-graph/frontend/index.ts',
 )
 
-const MANIFEST = Object.values(MANIFESTS)[0]
-const loadModule = Object.values(MODULES)[0]
+const [MANIFEST] = Object.values(MANIFESTS)
+const [loadModule] = Object.values(MODULES)
 
 const getTitle = (vault: StoryVault, path: string): string =>
   vault.entries.find((entry) => entry.path === path)?.title ?? path
@@ -63,9 +63,9 @@ function getGraph(vault: StoryVault, focus: string) {
   }
 }
 
-const servePageFiles = (async (input: RequestInfo | URL) => {
+const servePageFiles = ((input: RequestInfo | URL) => {
   const url = String(input instanceof Request ? input.url : input)
-  return new Response(url.endsWith('manifest.json') ? JSON.stringify(MANIFEST) : '')
+  return Promise.resolve(new Response(url.endsWith('manifest.json') ? JSON.stringify(MANIFEST) : ''))
 }) as typeof fetch
 
 /** What the phone screen hands the plex: the vault it serves, and where a note the plex opens goes. */
@@ -95,19 +95,14 @@ export async function startPlex(deps: PlexDeps) {
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({
       lastPath: deps.lastPath,
-      readOpeningPath: async () => deps.lastPath.value ?? deps.vault().home,
+      readOpeningPath: () => Promise.resolve(deps.lastPath.value ?? deps.vault().home),
       open: deps.open,
       showError,
     }),
     notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes)),
-    relations: createRelations(clients.notes, async () => []),
+    relations: createRelations(clients.notes, () => Promise.resolve([])),
     onError: (_pluginId, error) => showError(String(error)),
   })
-  if (MANIFEST && loadModule) {
-    await startPhonePlugins(phone, [MANIFEST.id], {
-      fetch: servePageFiles,
-      importModule: loadModule,
-    })
-  }
+  await startPhonePlugins(phone, [MANIFEST.id], { fetch: servePageFiles, importModule: loadModule })
   return { phone, errors }
 }

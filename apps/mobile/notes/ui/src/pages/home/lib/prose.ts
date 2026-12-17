@@ -1,5 +1,5 @@
 /** A piece of a line of prose: plain words, or a link to the note at `path`. */
-export interface ProseSegment {
+interface ProseSegment {
   readonly text: string
   readonly path?: string
 }

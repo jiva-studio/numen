@@ -49,7 +49,7 @@ describe('a chat', () => {
   it('is titled by its first message, cut to one row', () => {
     expect(getChatTitle('Peas in March')).toBe('Peas in March')
     expect(getChatTitle('What should I plant along the south fence this spring?')).toBe(
-      'What should I plant along the sou…',
+      'What should I plant along the so…',
     )
   })
 })

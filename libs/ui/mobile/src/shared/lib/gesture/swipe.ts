@@ -4,10 +4,10 @@
  */
 
 /** How far down a finger travels on a card to put the card away. */
-export const DISMISS_DISTANCE = 24
+const DISMISS_DISTANCE = 24
 
 /** How far sideways a finger travels on a screen to go to the next one. */
-export const SWIPE_DISTANCE = 70
+const SWIPE_DISTANCE = 70
 
 /** Whether a finger that moved `dy` down put a card away. */
 export function isDismissSwipe(dy: number): boolean {

@@ -3,7 +3,7 @@ import type { Timer } from '@/shared/api/timer'
 import { getSlide, isCancelReached } from '@/shared/lib/gesture'
 
 /** How long a finger stays down before a press is a hold, in milliseconds. */
-export const HOLD_DELAY = 260
+const HOLD_DELAY = 260
 
 /** What a press of a button turns into. */
 export interface HoldPressActions {

@@ -139,8 +139,8 @@ function findPath(title: string): string | undefined {
 .note-page__label {
   position: absolute;
   overflow: hidden;
-  inline-size: 1px;
-  block-size: 1px;
+  inline-size: 0.0625rem;
+  block-size: 0.0625rem;
   clip-path: inset(50%);
 }
 

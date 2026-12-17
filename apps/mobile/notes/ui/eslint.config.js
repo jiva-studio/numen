@@ -23,7 +23,7 @@ const layerPolicies = createLayerPolicies({ order: layerOrder, sliceLayers, inde
 export default tseslint.config(
   ...createBaseConfig(import.meta.dirname, {
     // The `*.config.ts` files are in tsconfig.json; only this file and Storybook's are outside it.
-    defaultProject: ['eslint.config.js', '.storybook/*.ts'],
+    defaultProject: ['eslint.config.js', '.storybook/main.ts', '.storybook/preview.ts'],
   }),
 
   // FSD layer hierarchy and boundaries enforcement

@@ -15,7 +15,7 @@ export function getMarkerOffset(index: number): string {
 }
 
 /** Where a part of the bar is: in place, moved aside for another part, or sunk below the edge. */
-export type BarPlace = 'shown' | 'aside' | 'sunk'
+type BarPlace = 'shown' | 'aside' | 'sunk'
 
 /** What the bar is doing: searching, writing a message, or showing a page over its views. */
 export interface BarMode {
