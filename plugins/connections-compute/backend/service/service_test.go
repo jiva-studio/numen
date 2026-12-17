@@ -29,8 +29,9 @@ type fixedClock struct{ now time.Time }
 
 func (c fixedClock) Now() time.Time { return c.now }
 
-// computeCall is a call of the row of a connection of Numen Compute, as the core sends it.
-var computeCall = connection.Call{ConnectionID: "compute-1", Type: "numen-compute"}
+func newComputeCall() connection.Call {
+	return connection.Call{ConnectionID: "compute-1", Type: "numen-compute"}
+}
 
 type world struct {
 	provider *provider
@@ -60,7 +61,7 @@ func newWorld(t *testing.T, tokens ...string) world {
 	settings := &hostsettings.Store{}
 	settings.Apply(map[string]string{hostsettings.SettingServer: stand.URL + "/", hostsettings.SettingSignInServer: signIn.URL})
 	built := build(machine{identity: accountadapter.New(account.NewClient(endpoint)), clock: clock}, settings, http.DefaultClient)
-	return world{provider: built, caller: llmtest.NewCaller(built.roles(), computeCall), stand: stand, signIn: signIn, settings: settings, now: now}
+	return world{provider: built, caller: llmtest.NewCaller(built.roles(), newComputeCall()), stand: stand, signIn: signIn, settings: settings, now: now}
 }
 
 func TestTheProfileIsTheComputeModelWithItsPrefixesAndTheServerAsTheSource(t *testing.T) {
@@ -125,7 +126,7 @@ func TestAReachedLimitSetsTheConnectionAsideUntilTheResetOfTheServer(t *testing.
 	w.stand.SetTokenLimit(0)
 	request := &llm.EmbedRequest{Texts: []string{"passage: Low tide at noon"}}
 
-	_, err := w.provider.Embed(t.Context(), computeCall, request)
+	_, err := w.provider.Embed(t.Context(), newComputeCall(), request)
 	_, callerErr := llm.Embed(t.Context(), w.caller, request, connection.PriorityBackground)
 
 	retryAfter, isTryNext := connection.IsTryNext(err)
