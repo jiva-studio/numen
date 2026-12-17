@@ -273,8 +273,9 @@ func isLeaveWaiting() bool {
 	stacks = stacks[:runtime.Stack(stacks, true)]
 	for one := range strings.SplitSeq(string(stacks), "\n\n") {
 		header, frames, _ := strings.Cut(one, "\n")
-		top, _, _ := strings.Cut(frames, "\n")
-		if strings.Contains(header, "[chan receive") && strings.Contains(top, ".watchDetected.func2(") {
+		// The reader that leaves is the only goroutine that runs the leave of the broker; the stop it calls
+		// may be inlined, so its own frame is not named.
+		if strings.Contains(header, "[chan receive") && strings.Contains(frames, "(*changeBroker).Join.func") {
 			return true
 		}
 	}
