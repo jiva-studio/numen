@@ -93,7 +93,7 @@ describe('useTextSearch', () => {
     expect(text.paths.value).toStrictEqual(['Beds/Tomatoes.md', 'Plans/Watering schedule.md'])
   })
 
-  it('shows no paths of an earlier query while the next one is asked, and none for an empty one', async () => {
+  it('shows no paths of an earlier query while the next one waits, and none for an empty one', async () => {
     const { query, held, text } = mountSearch()
     query.value = 'marzano'
     await nextTick()
