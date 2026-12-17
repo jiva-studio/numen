@@ -92,15 +92,17 @@ jobs:
 
   live-guests:
     name: Live Guests
-    needs: [changes]
-    if: ${{ needs.changes.outputs.changed == 'true' && contains(inputs.environments || (github.event_name == 'schedule' && 'linux live' || 'linux'), 'live') }}
+    needs: [changes, release]
+    if: ${{ !cancelled() && needs.changes.outputs.changed == 'true' && contains(inputs.environments || (github.event_name == 'schedule' && 'linux live' || 'linux'), 'live') }}
     uses: ./.github/workflows/live-guests.yml
     with:
+      installers-run: ${{ needs.release.result == 'success' && github.run_id || '' }}
       engines: ${{ inputs.engines || 'chromium webkit' }}
       features: ${{ inputs.features }}
     secrets: inherit
     permissions:
       contents: read
+      actions: read
 
   report:
     name: Report

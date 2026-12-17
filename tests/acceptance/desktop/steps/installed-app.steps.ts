@@ -1,10 +1,11 @@
 import { Given, Then, When } from '../support/bdd.js'
-import { isInstallable } from '../drivers/installed-app.js'
+import { findInstaller } from '../drivers/installed-app.js'
 import { test } from '../support/test.js'
 
-Given('the latest nightly release of Numen is installed', async ({ person }) => {
-  test.skip(!isInstallable(), 'this system has no installer package')
-  await person.installedApp.install()
+Given('Numen is installed from its installer', ({ person }) => {
+  const installer = findInstaller(process.env.NUMEN_INSTALLERS, process.platform)
+  test.skip(installer === undefined, 'this run downloaded no installer for this system')
+  person.installedApp.install(installer as string)
 })
 
 When('the person starts the installed application', ({ person }) => {
