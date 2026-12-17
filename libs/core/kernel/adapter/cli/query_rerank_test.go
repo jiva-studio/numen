@@ -75,7 +75,7 @@ func TestOperationResultsClearPrintsHowManyItRemoved(t *testing.T) {
 	if out != "removed 2 stored results\n" {
 		t.Errorf("printed %q", out)
 	}
-	if _, _, err := runWithStderr(t, session, "operation-results"); err == nil || !strings.Contains(err.Error(), "usage: numen-cli operation-results clear") {
+	if _, _, err := runWithStderr(t, session, "operation-results"); err == nil || !strings.Contains(err.Error(), "usage: numen operation-results clear") {
 		t.Errorf("operation-results alone returned %v, want the usage", err)
 	}
 }

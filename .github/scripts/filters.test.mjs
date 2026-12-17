@@ -211,6 +211,12 @@ describe('the filters of the changed areas', () => {
     assert.ok(getAreas('tests/e2e/cli/plugin-commands.sh').includes('desktop'))
   })
 
+  it('runs the Go part of the desktop area for a change to the command line', () => {
+    const areas = getAreas('apps/cli/cmd/numen/main.go')
+    for (const area of ['desktop', 'structure', 'go']) assert.ok(areas.includes(area), area)
+    for (const area of ['desktop_fe', 'mobile']) assert.ok(!areas.includes(area), area)
+  })
+
   it('splits the mobile module into its Go binding and its screens', () => {
     assert.deepEqual(getAreas('apps/mobile/notes/core/mobile.go'), ['structure', 'mobile', 'code', 'narrative', 'go'])
     assert.ok(getAreas('libs/core/kernel/adapter/keychain/keychain.go').includes('structure'))

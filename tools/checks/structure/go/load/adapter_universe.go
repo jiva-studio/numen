@@ -39,12 +39,12 @@ func ListAdapterRoles(adapters, core []*packages.Package, root string) []Adapter
 	return roles
 }
 
-// LoadAdapterUniverse loads the packages of the core and of apps/desktop with their syntax, without tests.
+// LoadAdapterUniverse loads the packages of the core, of apps/desktop and of apps/cli with their syntax, without tests.
 func LoadAdapterUniverse(t *testing.T) (adapters, core []*packages.Package) {
 	t.Helper()
 	config := NewTypedConfig(RepoRootDir, nil)
 	config.Tests = false
-	pkgs, err := packages.Load(config, CoreImportPath+"/...", NumenRoot+"apps/desktop/...")
+	pkgs, err := packages.Load(config, CoreImportPath+"/...", NumenRoot+"apps/desktop/...", NumenRoot+"apps/cli/...")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func LoadAdapterUniverse(t *testing.T) (adapters, core []*packages.Package) {
 			if IsInLayer(pkg.PkgPath, CoreImportPath, "adapter") || IsInLayer(pkg.PkgPath, CoreImportPath, "internal/adapter") {
 				adapters = append(adapters, pkg)
 			}
-		case IsWithin(pkg.PkgPath, NumenRoot+"apps/desktop"):
+		case IsWithin(pkg.PkgPath, NumenRoot+"apps/desktop"), IsWithin(pkg.PkgPath, NumenRoot+"apps/cli"):
 			adapters = append(adapters, pkg)
 		}
 	}

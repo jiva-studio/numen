@@ -7,7 +7,7 @@ require (
 	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/rjeczalik/notify v0.9.3 // indirect
 	github.com/sabhiram/go-gitignore v0.0.0-20210923224102-525f6e181f06 // indirect
-	github.com/wailsapp/wails/v3 v3.2.0-nightly.20261123
+	github.com/wailsapp/wails/v3 v3.2.0-nightly.20261205
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 	modernc.org/sqlite v1.63.0 // indirect
 )
@@ -36,7 +36,7 @@ require (
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	go.yaml.in/yaml/v3 v3.0.4 // indirect
 	golang.org/x/exp v0.0.0-20260410095643-746e56fc9e2f // indirect
-	golang.org/x/sys v0.50.0
+	golang.org/x/sys v0.51.0
 	golang.org/x/term v0.48.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20240826202546-f6391c0de4c7 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20240826202546-f6391c0de4c7 // indirect
@@ -52,7 +52,7 @@ replace github.com/jiva-studio/numen/libs/shared/rerank => ../../libs/shared/rer
 require (
 	github.com/jiva-studio/numen/libs/core/kernel v0.0.0
 	github.com/jiva-studio/numen/libs/core/platform v0.0.0
-	github.com/jiva-studio/numen/libs/plugin/catalog v0.0.0
+	github.com/jiva-studio/numen/libs/plugin/catalog v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/atomicfile v0.0.0
 	github.com/jiva-studio/numen/libs/shared/identity v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/netaddr v0.0.0 // indirect

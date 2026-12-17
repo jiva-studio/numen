@@ -15,12 +15,12 @@ type linksCommand struct {
 func (linksCommand) Name() string { return "links" }
 
 func (linksCommand) Synopsis() string {
-	return "  numen-cli links <vault> <note>               what a note points at, and what points at it"
+	return "  numen links <vault> <note>               what a note points at, and what points at it"
 }
 
 func (c linksCommand) Run(ctx context.Context, term terminal, args []string) error {
 	if len(args) != 2 {
-		return errors.New("usage: numen-cli links <vault> <note>")
+		return errors.New("usage: numen links <vault> <note>")
 	}
 	indexed, err := c.session.OpenIndexed(ctx, IndexOptions{})
 	if err != nil {

@@ -129,7 +129,7 @@ A line that two batches of a transcript both replied to is taken from the batch 
 
 ## From the command line
 
-`numen-cli proofreading.create <vault> <file>` is the plugin's command: it proofreads the file's live text, waits for the version, and prints how many lines it read and corrected.
+`numen proofreading.create <vault> <file>` is the plugin's command: it proofreads the file's live text, waits for the version, and prints how many lines it read and corrected.
 
 ## Without a model
 

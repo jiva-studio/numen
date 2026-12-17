@@ -18,12 +18,12 @@ type searchCommand struct {
 func (searchCommand) Name() string { return "search" }
 
 func (searchCommand) Synopsis() string {
-	return "  numen-cli search <vault> <query>             full-text search within one vault"
+	return "  numen search <vault> <query>             full-text search within one vault"
 }
 
 func (c searchCommand) Run(ctx context.Context, term terminal, args []string) error {
 	if len(args) < 2 {
-		return errors.New("usage: numen-cli search <vault> <query>")
+		return errors.New("usage: numen search <vault> <query>")
 	}
 
 	// The same search the window runs. An installation with no model searches by

@@ -1,6 +1,6 @@
 # Numen Plugins Developer Guide
 
-Numen features a modular plugin architecture that decouples specialized capabilities (compute engines, document readers, AI providers) into standalone modules. This guide details how to create, test, validate, and package plugins using the developer SDK and CLI scaffolding tooling.
+Numen features a modular plugin architecture that decouples specialized capabilities (compute engines, document readers, AI providers) into standalone modules. This guide details how to create, test, validate, and package plugins using the developer SDK and the `numen plugin` command line tooling.
 
 ---
 
@@ -213,7 +213,7 @@ The manifest declares identity, activation rules, required permissions, and serv
 - **`frontend`**: an empty object, `{}`, that states the plugin has a frontend. The bundle is `dist/index.js` and the stylesheet `dist/styles.css` of the plugin folder, which the plugin build writes. The window loads both from the plugin route `/plugin/<id>/`, which serves a file of the plugin folder where one exists and forwards every other path to the plugin backend, and compiles nothing of a plugin into itself. A frontend bundle leaves `vue`, `@numen/plugin-sdk` and `@numen/ui` out and imports them from the paths `HOST_MODULES` in `@numen/plugin-sdk/host-modules` names (`/sdk/vue.js`, `/sdk/plugin-sdk.js`, `/sdk/ui.js`), where the window serves its own instances. The same holds for CodeMirror and Lezer (`@codemirror/state`, `@codemirror/view`, `@codemirror/language`, the `@codemirror/lang-*` languages, `@lezer/common` and the rest of the list at `/sdk/codemirror/*.js` and `/sdk/lezer/*.js`): every plugin shares one copy, because a second copy of `@codemirror/state` fails its `instanceof` checks. The loader of plugin frontends and the build of those host modules are `@numen/plugin-host` (`libs/plugin/host`), which every application that loads plugins uses. A window loads only the plugins that declare a frontend.
 - **`settings`**: Declarative settings schema automatically rendered in host settings and stored by the core. The host passes the settings to the plugin in `Configure`, once it is running and again on every change; they are not in its environment. A setting has a `key`, a `type` (`boolean`, `string`, `number`, `enum`, `range`, `file`, `list`, `connections`, `slots` or `launchRules`), a `title`, a `description`, an optional `details` and a `default`. The `description` is the one line the settings row shows under the title, at most 64 characters, and the manifest check rejects a longer one; `details` is the full text, which the row opens from an info button beside the title. `enum` takes `options` (a `string` setting may take them too, as suggestions the person can also type past), `range` and `number` take `min`, `max` and `step`, each absent until the manifest sets it. An option is a value or an object `{ "value", "title", "detail", "dependencies", "when" }`: the title is what the person reads, the detail is shown under the setting while the option is in force, and `dependencies` names dependencies of the manifest the host provisions only while the option is in force (the plugin is stopped when the set changes, and launched with the new set on its next call). The `when` of an option is a condition over the variables below, such as `app.platform != 'darwin'`; the settings page draws an option whose condition does not hold disabled, and the manifest check rejects a condition it cannot read. An `enum` takes `optionsBy: { "setting": "<key>", "options": { "<value>": [options] } }` in place of `options` to offer, under each value of an earlier enum setting, its own list; the first option of a list is the default under that value, and a stored value that is not in the list is replaced by it. A setting of one option is shown fixed, with no choice. `when: { "setting": "<key>", "is": ["<value>"] }` shows a setting only while an earlier setting holds one of the values; a setting whose condition fails keeps its stored value and is not handed to the plugin. The `setting` of a condition may also name `app.platform` (see [Conditions](#conditions)), with `is` one or more of `darwin`, `linux` and `windows`: `"when": { "setting": "app.platform", "is": ["linux"] }` shows a setting on Linux only, and the manifest check rejects any other value; the host decides it for the system it runs on, so a window never draws a setting of another system and a plugin is not handed it. A `file` setting takes `accept` (extensions with their dot) and `multiple: true`, which makes it hold a list of paths, one per line, that the settings page draws as one row each with an action to add another; the window offers the machine's own picker, and the host refuses a path that does not exist, is a folder, or has another extension. A `string` setting without a `default` takes `generate: "token"`: when the host loads the settings of the enabled plugin and the setting holds no value or `""`, it stores 32 random bytes in hex in it through the same write as the person's, once; a value already held is kept. The settings page shows for an enum whether its value is the default, the default of the setting it follows, or the person's choice. A `slots` setting holds what a person chose of the entries of the slots the plugin draws (see [Slot points](#slot-points)); a plugin has one if and only if it declares slot points. A `connections` setting holds the connections a plugin tries for one operation (see [Rows of connections](connection-rows.md)); it takes `operations` and `max` and none of `default`, `options`, `optionsBy`, `optionsFrom`, `min`, `step`, `accept`, `multiple`, `preview` or `generate`. A `launchRules` setting is the type of the shell's `launch.rules` (see `docs/settings.md`); the settings page draws no row for it. A `list` setting holds a list of distinct, non-empty strings, stored as a JSON array; its `default` is such a list; it takes none of `options`, `optionsBy`, `optionsFrom`, `min`, `max`, `step`, `accept`, `multiple`, `preview` or `palette`, and no `when` names it. The settings page draws one row per item with a remove action and an input to add one. A plugin backend receives the list in `Configure` as the JSON text of the array, and a frontend reads the array with `settings.get`.
 - **`services`**: The service names the plugin serves to the windows, and the only place a manifest names a service: each a dotted name with no slash that is the plugin id or starts with it and a dot (`md.numen.views.flashcards.studio`), or is the protocol service that plugins implement (`numen.v1.ProviderService`); the manifest reader rejects any other name, a service the core serves (`numen.v1.NoteService`) included. A name is the first segment of the URL path, so a window that posts to `/md.numen.views.flashcards.studio/CreateDeck` has the host forward the call to the plugin with the token the plugin uses to identify the host, whole and unchanged, streams included; the host activates the plugin for the length of the call, and a service the host serves itself is never forwarded. A plugin mounts the methods of a service with `s.NewAPI("md.numen.views.flashcards.studio")` of `plugin/sdk-go`: `server.Handle` serves a method with JSON (the request and response types are structs in the plugin, with `json` tags in lowerCamelCase), `server.Stream` serves a method as Server-Sent Events, a method fails with `server.NewAPIError(code, message)`, and `server.GetHeader(ctx)` returns the request headers such as `Numen-Vault`. The frontend of the plugin calls them with `createApi("md.numen.views.flashcards.studio")` of `@numen/plugin-sdk`. The plugin has no schema file and no generated code; its request and response types are written in Go and in TypeScript, and a fixture under `testdata/api/` that both a Go test and a TypeScript test read keeps the two consistent.
-- **`contributes.commands`**: Every command the plugin declares, whichever part of the plugin runs it (see [Commands](#commands)). A command has an `id` as an object and an action, each in camelCase, with a dot between them (`cardModel.create`), a `title`, an `icon` (the name of an icon of the Lucide set; a name the set does not have is drawn as a placeholder), `when` (the condition under which it is available at all, see [Conditions](#conditions)) and, for a command a backend runs, `arguments`, each with a `name` of lowercase words joined by hyphens (`deck-title`), a `title`, a `type` (`string`, `number` or `boolean`) and `required`. A command may ask for a confirmation before it runs, declared as the host commands declare theirs (see [Confirmation](#confirmation)). The palette asks only the required arguments, so an optional one is for a caller that is not a person, such as `numen-cli`; an argument a person must be able to give is declared required. A command whose `when` names `version.*` has items: the text versions of a file over which its condition holds. A place draws it as a submenu of them and the palette as a pick list, and the host gives the command the id of the chosen version as its argument `version-id`. A plugin with no frontend and no backend may declare commands; they are never listed.
+- **`contributes.commands`**: Every command the plugin declares, whichever part of the plugin runs it (see [Commands](#commands)). A command has an `id` as an object and an action, each in camelCase, with a dot between them (`cardModel.create`), a `title`, an `icon` (the name of an icon of the Lucide set; a name the set does not have is drawn as a placeholder), `when` (the condition under which it is available at all, see [Conditions](#conditions)) and, for a command a backend runs, `arguments`, each with a `name` of lowercase words joined by hyphens (`deck-title`), a `title`, a `type` (`string`, `number` or `boolean`) and `required`. A command may ask for a confirmation before it runs, declared as the host commands declare theirs (see [Confirmation](#confirmation)). The palette asks only the required arguments, so an optional one is for a caller that is not a person, such as `numen`; an argument a person must be able to give is declared required. A command whose `when` names `version.*` has items: the text versions of a file over which its condition holds. A place draws it as a submenu of them and the palette as a pick list, and the host gives the command the id of the chosen version as its argument `version-id`. A plugin with no frontend and no backend may declare commands; they are never listed.
 - **`contributes.slotPoints`**: The slots the plugin draws, each `{ "slot", "title", "menu"? }` (see [Slot points](#slot-points)); the plugin declares a setting of the type `slots`.
 - **`contributes.slots`**: The entries the plugin places in the slots of a window and in submenus, each `{ "slot", "command" }`, `{ "slot", "view" }` or `{ "slot", "submenu", "title", "icon" }` with an optional `group` and `order` (see [Slots](#slots)). A plugin that places a view has a frontend. An entry may carry a `title`: the name the Slots tab of the plugin that draws the slot shows for the view, in place of its id.
 - **`contributes.handlers`** and **`contributes.triggers`**: the plugin's handlers of the shared commands of the application, and the events on which its own handlers run (see [Shared commands and handlers](#shared-commands-and-handlers) and [Triggers](#triggers)).
@@ -357,27 +357,9 @@ describe('sample plugin', () => {
 
 ## 5. Plugin Developer CLI Tooling
 
-Numen provides CLI commands available via `numen plugin`, `numen-cli plugin`, `numen-plugin`, and `make`:
+The command `numen` (`apps/cli`) checks and packages a plugin with `numen plugin validate` and `numen plugin package`. It does not generate a plugin: a new plugin is a folder under `plugins/` written by hand (see the workflow below).
 
-### 1. Scaffolding (`create`)
-
-Generate a new plugin boilerplate:
-
-```bash
-# Using Makefile:
-make create_plugin name=sample template=reader
-
-# Or using CLI:
-numen plugin create my-plugin --type=native --template=reader
-numen plugin create ui-plugin --type=frontend
-```
-
-Supported templates:
-
-- `reader`: Complete document viewer with Connect-RPC backend and Vue 3 frontend.
-- `compute`: Headless backend computation service (Go Connect-RPC).
-
-### 2. Validation (`validate`)
+### 1. Validation (`validate`)
 
 Verify `manifest.json` with the same validator the host runs at discovery (identity, protocol, permissions, settings), and ensure backend/frontend entrypoints resolve:
 
@@ -399,7 +381,7 @@ validation errors:
   - plugin version is not valid semver (e.g. 1.0.0): "1.0"
 ```
 
-### 3. Packaging (`package`)
+### 2. Packaging (`package`)
 
 Bundle the plugin into a distributable archive ready for installation:
 
@@ -418,9 +400,10 @@ packaged plugin: plugins/sample/dist/md.numen.sample-0.1.0.zip
 
 ## 6. Developing & Testing Workflow
 
-1. **Scaffold plugin**:
+1. **Create the plugin folder**: make `plugins/<name>/` with the layout of section 2 and the manifest of section 3, and copy into it the tooling files of `plugins/.example/` (`Makefile`, `.golangci.yml`, `.golangci-structure.yml`, `eslint.config.js`, `numen-rules/`, `tsconfig.json`). Where each piece of code goes is in `.agents/skills/nm-place-plugin/SKILL.md`.
    ```bash
-   make create_plugin name=epub-reader template=reader
+   mkdir plugins/epub-reader
+   cp -R plugins/.example/. plugins/epub-reader/
    ```
 2. **Build, lint, test**: every plugin's `Makefile` has the same four targets, `build`, `lint` (Go vet and golangci-lint, ESLint and the frontend's typecheck), `test` and `clean`, over the backend and the frontend it has. The root targets `plugins_build`, `plugins_lint`, `plugins_test` and `plugins_clean` run them in every directory under `plugins/` that holds a `manifest.json`.
    ```bash
@@ -480,18 +463,18 @@ In Go, a backend implements `command.Handler` of `plugin/sdk-go` and serves it w
 
 The window lists the commands through `numen.v1.CommandService.ListCommands` as it starts, each time the palette opens and each time a plugin starts or stops. A command is listed where its condition holds; the window derives the content type of a file from the table of extensions `numen.v1.ContributionService.ListContentTypes` sends, and reads the slot entries, slot points, handlers and keybindings of the plugins from `ListContributions`. The window prompts for the arguments one at a time, in the order declared, and an optional one is skipped by leaving it blank. A command with items is marked `has_items`; `ListCommandItems` lists the items of several commands over one file in one call, one list with its error for each (for a command whose `when` names `version.*`, the text versions over which it holds, titled by their kind), and `RunPluginCommand` takes the id of the item picked as `argument`, which the core checks against the items before the run. Both name the plugin that declares the command. Delete text, which the application serves with no plugin, is `numen.v1.TextVersionService`: `ListVersionItems` lists every text version of a file and `DeleteVersion` deletes the one picked. `RunPluginCommand` runs it; a message the plugin returned is shown in the corner of the window, and the file it names is opened in the editor of its kind. The flashcards plugin makes its decks, card models and presets this way (`deck.create`, `cardModel.create`, `preset.create`, shown as Create deck, Create card model and Create preset).
 
-`numen-cli` provides each command of a plugin that has a backend as a subcommand under its id, after its own commands, which a plugin cannot take. The vault comes first, then the file for a command whose condition reads its target, then one flag for each argument (`--title Verbs`; a `boolean` flag alone is true):
+`numen` provides each command of a plugin that has a backend as a subcommand under its id, after its own commands, which a plugin cannot take. The vault comes first, then the file for a command whose condition reads its target, then one flag for each argument (`--title Verbs`; a `boolean` flag alone is true):
 
 ```bash
-numen-cli deck.create notebook --title "Spanish verbs"
+numen deck.create notebook --title "Spanish verbs"
 ```
 
-It starts the plugin host without a window, lets the plugins use the vault through the host, prints what the plugin returned and the file it names, and `numen-cli help` lists the commands the enabled plugins declare. Of two plugins that declare one id, the command line runs that of the lower plugin id; the palette offers both.
+It starts the plugin host without a window, lets the plugins use the vault through the host, prints what the plugin returned and the file it names, and `numen help` lists the commands the enabled plugins declare. Of two plugins that declare one id, the command line runs that of the lower plugin id; the palette offers both.
 
 A shared command is a subcommand under its full id, run through `RunPluginCommand` with the id of the shared command, as the window runs it. The command line runs the one backend handler whose condition holds over the file; where several hold, `--plugin <id>` picks one, and without it nothing runs. A handler that offers items is not run from the command line:
 
 ```bash
-numen-cli app:file.createText notebook scans/mill.pdf --plugin md.numen.engines.ocr
+numen app:file.createText notebook scans/mill.pdf --plugin md.numen.engines.ocr
 ```
 
 ## Shared commands and handlers

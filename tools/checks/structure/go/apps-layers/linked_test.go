@@ -16,7 +16,7 @@ import (
 const plugins = "github.com/jiva-studio/numen/plugins"
 
 // terminal is the binary the command line is served through.
-const terminal = apps + "desktop/cmd/numen-cli"
+const terminal = apps + "cli/cmd/numen"
 
 func isLinked(deps []string, pkg string) bool {
 	for _, dep := range deps {
@@ -27,11 +27,10 @@ func isLinked(deps []string, pkg string) bool {
 	return false
 }
 
-// Plugins are independent extension units. Nothing of the plugin surface is linked
-// directly into the desktop binaries.
-func TestNothingOfThePluginsIsLinkedIntoDesktopBinaries(t *testing.T) {
-	listing := exec.CommandContext(t.Context(), "go", "list", "-json", "./cmd/...", "./notes/cmd/...", "./cards/cmd/...")
-	listing.Dir = filepath.Join(getAppsDir(), "desktop")
+func listBinaries(t *testing.T, app string, patterns ...string) []byte {
+	t.Helper()
+	listing := exec.CommandContext(t.Context(), "go", append([]string{"list", "-json"}, patterns...)...)
+	listing.Dir = filepath.Join(getAppsDir(), app)
 	items, err := listing.Output()
 	if err != nil {
 		if ran, ok := errors.AsType[*exec.ExitError](err); ok {
@@ -39,6 +38,13 @@ func TestNothingOfThePluginsIsLinkedIntoDesktopBinaries(t *testing.T) {
 		}
 		t.Fatalf("go list: %v", err)
 	}
+	return items
+}
+
+// Plugins are independent extension units. Nothing of the plugin surface is linked
+// directly into the desktop binaries or the command line.
+func TestNothingOfThePluginsIsLinkedIntoDesktopBinaries(t *testing.T) {
+	items := append(listBinaries(t, "desktop", "./notes/cmd/...", "./cards/cmd/..."), listBinaries(t, "cli", "./cmd/...")...)
 
 	var binaries []string
 	decoder := json.NewDecoder(bytes.NewReader(items))

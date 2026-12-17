@@ -17,12 +17,12 @@ import (
 )
 
 const vaultUsage = `usage:
-  numen-cli vault add <path> [--name <name>]
-  numen-cli vault list
-  numen-cli vault rename <vault> <new name>
-  numen-cli vault remove <vault>
-  numen-cli vault erase <vault> [--yes]
-  numen-cli vault open <vault>`
+  numen vault add <path> [--name <name>]
+  numen vault list
+  numen vault rename <vault> <new name>
+  numen vault remove <vault>
+  numen vault erase <vault> [--yes]
+  numen vault open <vault>`
 
 // vaultCommand dispatches `vault` to the subcommand named by its first argument.
 type vaultCommand struct {
@@ -69,7 +69,7 @@ type addVaultCommand struct {
 func (addVaultCommand) Name() string { return "add" }
 
 func (addVaultCommand) Synopsis() string {
-	return "  numen-cli vault add <path> [--name <name>]   add a folder to the vault list"
+	return "  numen vault add <path> [--name <name>]   add a folder to the vault list"
 }
 
 func (c addVaultCommand) Run(_ context.Context, term terminal, args []string) error {
@@ -81,7 +81,7 @@ func (c addVaultCommand) Run(_ context.Context, term terminal, args []string) er
 		return err
 	}
 	if len(rest) != 1 {
-		return errors.New("usage: numen-cli vault add <path> [--name <name>]")
+		return errors.New("usage: numen vault add <path> [--name <name>]")
 	}
 
 	vaults, err := c.session.OpenVaults()
@@ -109,7 +109,7 @@ type listVaultsCommand struct {
 func (listVaultsCommand) Name() string { return "list" }
 
 func (listVaultsCommand) Synopsis() string {
-	return "  numen-cli vault list                         show the vaults this installation knows"
+	return "  numen vault list                         show the vaults this installation knows"
 }
 
 func (c listVaultsCommand) Run(_ context.Context, term terminal, _ []string) error {
@@ -125,7 +125,7 @@ func (c listVaultsCommand) Run(_ context.Context, term terminal, _ []string) err
 	}
 	r := newReporter(term.out)
 	if len(recognized) == 0 {
-		r.WriteLine("no vaults yet — add one with: numen-cli vault add <path>")
+		r.WriteLine("no vaults yet — add one with: numen vault add <path>")
 		return r.Err()
 	}
 	for _, one := range recognized {
@@ -150,12 +150,12 @@ type renameVaultCommand struct {
 func (renameVaultCommand) Name() string { return "rename" }
 
 func (renameVaultCommand) Synopsis() string {
-	return "  numen-cli vault rename <vault> <new name>    change the name of a vault"
+	return "  numen vault rename <vault> <new name>    change the name of a vault"
 }
 
 func (c renameVaultCommand) Run(ctx context.Context, term terminal, args []string) error {
 	if len(args) != 2 {
-		return errors.New("usage: numen-cli vault rename <vault> <new name>")
+		return errors.New("usage: numen vault rename <vault> <new name>")
 	}
 	indexed, err := c.session.OpenIndexed(ctx, IndexOptions{})
 	if err != nil {
@@ -178,12 +178,12 @@ type removeVaultCommand struct {
 func (removeVaultCommand) Name() string { return "remove" }
 
 func (removeVaultCommand) Synopsis() string {
-	return "  numen-cli vault remove <vault>               take a vault off the list, leaving its folder"
+	return "  numen vault remove <vault>               take a vault off the list, leaving its folder"
 }
 
 func (c removeVaultCommand) Run(ctx context.Context, term terminal, args []string) error {
 	if len(args) != 1 {
-		return errors.New("usage: numen-cli vault remove <vault>")
+		return errors.New("usage: numen vault remove <vault>")
 	}
 	indexed, err := c.session.OpenIndexed(ctx, IndexOptions{})
 	if err != nil {
@@ -215,7 +215,7 @@ type eraseVaultCommand struct {
 func (eraseVaultCommand) Name() string { return "erase" }
 
 func (eraseVaultCommand) Synopsis() string {
-	return "  numen-cli vault erase <vault> [--yes]        remove it and move its folder to the trash"
+	return "  numen vault erase <vault> [--yes]        remove it and move its folder to the trash"
 }
 
 func (c eraseVaultCommand) Run(ctx context.Context, term terminal, args []string) error {
@@ -227,7 +227,7 @@ func (c eraseVaultCommand) Run(ctx context.Context, term terminal, args []string
 		return err
 	}
 	if len(rest) != 1 {
-		return errors.New("usage: numen-cli vault erase <vault> [--yes]")
+		return errors.New("usage: numen vault erase <vault> [--yes]")
 	}
 	indexed, err := c.session.OpenIndexed(ctx, IndexOptions{})
 	if err != nil {
@@ -240,7 +240,7 @@ func (c eraseVaultCommand) Run(ctx context.Context, term terminal, args []string
 	}
 	res, err := indexed.Changes.Erase.ExecuteByName(ctx, rest[0], confirm)
 	if errors.Is(err, machine.ErrNoTrash) {
-		return fmt.Errorf("%w — take it off the list with: numen-cli vault remove %s", err, res.Vault.Name)
+		return fmt.Errorf("%w — take it off the list with: numen vault remove %s", err, res.Vault.Name)
 	}
 	if err != nil {
 		return err
@@ -276,12 +276,12 @@ type openVaultCommand struct {
 func (openVaultCommand) Name() string { return "open" }
 
 func (openVaultCommand) Synopsis() string {
-	return "  numen-cli vault open <vault>                 set the vault the next window opens"
+	return "  numen vault open <vault>                 set the vault the next window opens"
 }
 
 func (c openVaultCommand) Run(_ context.Context, term terminal, args []string) error {
 	if len(args) != 1 {
-		return errors.New("usage: numen-cli vault open <vault>")
+		return errors.New("usage: numen vault open <vault>")
 	}
 	vaults, err := c.session.OpenVaults()
 	if err != nil {

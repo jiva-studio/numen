@@ -20,7 +20,7 @@ playwright-report/
 
 # what a build leaves at the root
 /numen-notes
-/numen-cli
+/numen
 /numen-cards
 /numen-desktop
 /numen-notes-debug
