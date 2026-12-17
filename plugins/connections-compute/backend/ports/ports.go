@@ -40,8 +40,8 @@ type Sessions interface {
 	Refresh(ctx context.Context, failed string) error
 }
 
-// Embedder is the embedding service of the Compute server. Its errors are those of SignInServer and
-// session.LimitReachedError.
+// Embedder is the embedding service of the Compute server. Its errors are session.ErrUnauthenticated,
+// session.ErrUnreachable, session.ErrInsecureAddress and session.LimitReachedError.
 type Embedder interface {
 	EmbedTexts(ctx context.Context, token string, batch embedding.Batch) (embedding.Vectors, error)
 }
