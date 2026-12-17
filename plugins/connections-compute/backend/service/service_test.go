@@ -3,11 +3,13 @@ package service
 import (
 	"context"
 	"crypto/ed25519"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account/accounttest"
@@ -149,13 +151,18 @@ func TestThePluginSignsInAgainWhenTheServerEndedTheSession(t *testing.T) {
 	}
 }
 
-func TestALimitOfTheServerMakesTheIndexUnavailable(t *testing.T) {
+func TestALimitOfTheServerPausesTheIndexUntilTheResetAndMakesSearchUnavailable(t *testing.T) {
 	w := newWorld(t, "session-1")
 	w.stand.SetTokenLimit(0)
 
-	_, err := w.source.IndexTexts(t.Context(), searchsource.Place{}, []searchsource.Text{{ChunkID: "1", Text: "Low tide at noon"}})
+	_, indexErr := w.source.IndexTexts(t.Context(), searchsource.Place{}, []searchsource.Text{{ChunkID: "1", Text: "Low tide at noon"}})
+	_, queryErr := w.source.EmbedQueries(t.Context(), []string{"tide"})
 
-	if err == nil || !strings.Contains(err.Error(), "unavailable") {
-		t.Errorf("err = %v, want unavailable", err)
+	pause, isPause := errors.AsType[*searchsource.PauseError](indexErr)
+	if !isPause || !pause.Until.Equal(time.Unix(fakecompute.LimitEnd, 0)) {
+		t.Errorf("indexing gave %v, want a pause until the reset of the limit", indexErr)
+	}
+	if queryErr == nil || !strings.Contains(queryErr.Error(), "unavailable") {
+		t.Errorf("a query gave %v, want unavailable", queryErr)
 	}
 }

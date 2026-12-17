@@ -40,13 +40,17 @@ func (h sourceHandler) Describe(context.Context) (searchsource.Description, erro
 	}, nil
 }
 
-// IndexTexts returns one vector for each text, made for the text as a passage that is searched.
+// IndexTexts returns one vector for each text, made for the text as a passage that is searched. A reached limit
+// of the account pauses the indexing until the limit resets.
 func (h sourceHandler) IndexTexts(ctx context.Context, _ searchsource.Place, texts []searchsource.Text) ([][]float32, error) {
 	plain := make([]string, len(texts))
 	for i, one := range texts {
 		plain[i] = one.Text
 	}
 	vectors, err := h.embed.IndexTexts(ctx, plain)
+	if limit, isLimit := errors.AsType[session.LimitReachedError](err); isLimit {
+		return nil, &searchsource.PauseError{Until: limit.Until}
+	}
 	if err != nil {
 		return nil, getSourceError(ctx, err)
 	}

@@ -11,7 +11,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -34,14 +33,12 @@ var errInvalidAnswer = errors.New("the Compute server answered no vector for eac
 type Server struct {
 	address func() string
 	http    *http.Client
-	now     func() time.Time
 }
 
-// New returns the server at the address address returns at each call, reached with httpClient; now reads a
-// Retry-After given as a date. An address must be https, or http on this computer: the session never goes to
-// another host in clear text.
-func New(address func() string, httpClient *http.Client, now func() time.Time) *Server {
-	return &Server{address: address, http: httpClient, now: now}
+// New returns the server at the address address returns at each call, reached with httpClient. An address must
+// be https, or http on this computer: the session never goes to another host in clear text.
+func New(address func() string, httpClient *http.Client) *Server {
+	return &Server{address: address, http: httpClient}
 }
 
 type embedBody struct {
@@ -85,7 +82,7 @@ func (s *Server) EmbedTexts(ctx context.Context, token string, batch embedding.B
 	}
 	defer closeBody(response.Body)
 	if response.StatusCode < 200 || response.StatusCode > 299 {
-		return embedding.Vectors{}, s.readStatus(response)
+		return embedding.Vectors{}, readStatus(response)
 	}
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil {
@@ -130,29 +127,29 @@ func (s *Server) getEndpoint() (string, error) {
 	return parsed.String(), nil
 }
 
-func (s *Server) readStatus(response *http.Response) error {
+// maxErrorBytes bounds the body of a refusal that is read for its reset_at.
+const maxErrorBytes = 64 << 10
+
+type limitAnswer struct {
+	ResetAt time.Time `json:"reset_at"`
+}
+
+func readStatus(response *http.Response) error {
 	status := fmt.Errorf("the Compute server answered %s", response.Status)
 	switch code := response.StatusCode; {
 	case code == http.StatusUnauthorized || code == http.StatusForbidden:
 		return errors.Join(session.ErrUnauthenticated, status)
 	case code == http.StatusTooManyRequests:
-		now := s.now()
-		return errors.Join(session.LimitReachedError{Until: now.Add(parseRetryAfter(response.Header.Get("Retry-After"), now))}, status)
+		var answer limitAnswer
+		data, err := io.ReadAll(io.LimitReader(response.Body, maxErrorBytes))
+		if err != nil || json.Unmarshal(data, &answer) != nil || answer.ResetAt.IsZero() {
+			return errors.Join(session.ErrUnreachable, status)
+		}
+		return errors.Join(session.LimitReachedError{Until: answer.ResetAt}, status)
 	case code >= http.StatusInternalServerError:
 		return errors.Join(session.ErrUnreachable, status)
 	}
 	return status
-}
-
-func parseRetryAfter(value string, now time.Time) time.Duration {
-	value = strings.TrimSpace(value)
-	if seconds, err := strconv.ParseInt(value, 10, 32); err == nil {
-		return time.Duration(max(seconds, 0)) * time.Second
-	}
-	if date, err := http.ParseTime(value); err == nil {
-		return max(date.Sub(now), 0)
-	}
-	return 0
 }
 
 func closeBody(body io.Closer) {

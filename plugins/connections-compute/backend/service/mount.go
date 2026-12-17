@@ -55,7 +55,7 @@ func build(machine machine, settings *hostsettings.Store, httpClient *http.Clien
 		Server:   syncsignin.New(settings.GetSignInServer, httpClient, machine.clock.Now),
 		Clock:    machine.clock,
 	})
-	server := compute.New(settings.GetServer, httpClient, machine.clock.Now)
+	server := compute.New(settings.GetServer, httpClient)
 	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: server})
 	return sourceHandler{embed: embeddings, search: search.New(embeddings, machine.places)}
 }

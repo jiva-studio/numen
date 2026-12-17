@@ -14,7 +14,7 @@ The plugin signs in to the sign-in server with the identity of this device, as N
 
 The plugin calls the OpenAI-compatible embeddings endpoint of the server, `/v1/embeddings`, with the session as the bearer; the server passes the request to the embedding provider as it is and counts its tokens. The texts of chunks go in batches of at most 32, each cut to 8 KiB at a whole character, and the source answers one call of the index at a time. A text gets the prefix `passage: ` and a query `query: `, as the e5 models expect; the prefixes are part of the recipe of the vectors, `compute|intfloat/multilingual-e5-large|1024|512|mean|e5-prefixes`. Vectors of another model are refused: the plugin needs an update when the server changes its model.
 
-A call over a limit of the account is answered 429 and fails until the time of its `Retry-After`. A search without the server leaves Numen with the search by words.
+A call over a limit of the account is answered 429 with `reset_at` in the body; the indexing pauses until then, and a search falls back to the search by words. A search without the server leaves Numen with the search by words too.
 
 ## Settings
 

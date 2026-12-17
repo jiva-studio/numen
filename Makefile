@@ -650,6 +650,11 @@ fakeopenai: ## build the fake OpenAI server the acceptance and end-to-end tests 
 	mkdir -p plugins/connections-llm/bin
 	cd plugins/connections-llm && go build -o bin/fakeopenai$(EXE) ./backend/cmd/fakeopenai
 
+.PHONY: fakecompute
+fakecompute: ## build the fake Compute server the end-to-end tests of Numen Compute talk to
+	mkdir -p plugins/connections-compute/bin
+	cd plugins/connections-compute && go build -o bin/fakecompute$(EXE) ./backend/cmd/fakecompute
+
 .PHONY: app_desktop_acceptance
 app_desktop_acceptance: lib_workbench_build app_desktop_notes_build app_desktop_cards_build plugins_build_debug ## run the acceptance scenarios
 	cd $(DESKTOP) && go build -tags numen_debug -ldflags "-X 'github.com/jiva-studio/numen/apps/desktop/shell/version.version=1.0.0 (build 1000, commit acceptance)'" -o numen-notes-debug ./notes/cmd/numen-notes

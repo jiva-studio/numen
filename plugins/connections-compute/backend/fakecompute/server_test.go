@@ -19,10 +19,11 @@ type answer struct {
 		Index     int       `json:"index"`
 		Embedding []float32 `json:"embedding"`
 	} `json:"data"`
-	Model string `json:"model"`
+	Model   string    `json:"model"`
+	ResetAt time.Time `json:"reset_at"`
 }
 
-func post(t *testing.T, server *fakecompute.Server, bearer string, request fakecompute.EmbedRequest) (int, http.Header, answer) {
+func post(t *testing.T, server *fakecompute.Server, bearer string, request fakecompute.EmbedRequest) (int, answer) {
 	t.Helper()
 	body, err := json.Marshal(request)
 	if err != nil {
@@ -43,19 +44,17 @@ func post(t *testing.T, server *fakecompute.Server, bearer string, request fakec
 		}
 	}()
 	var got answer
-	if response.StatusCode == http.StatusOK {
-		if err := json.NewDecoder(response.Body).Decode(&got); err != nil {
-			t.Fatal(err)
-		}
+	if err := json.NewDecoder(response.Body).Decode(&got); err != nil {
+		t.Fatal(err)
 	}
-	return response.StatusCode, response.Header, got
+	return response.StatusCode, got
 }
 
 func TestTheServerAnswersAUnitVectorForEachTextInOrder(t *testing.T) {
 	server := fakecompute.NewServer(t, token)
 	server.SetModel("multilingual-reader", 70)
 
-	status, _, got := post(t, server, token, fakecompute.EmbedRequest{Model: "multilingual-reader", Input: []string{"passage: Garden", "passage: Lecture", "passage: Garden"}})
+	status, got := post(t, server, token, fakecompute.EmbedRequest{Model: "multilingual-reader", Input: []string{"passage: Garden", "passage: Lecture", "passage: Garden"}})
 
 	if status != http.StatusOK || got.Model != "multilingual-reader" || len(got.Data) != 3 {
 		t.Fatalf("status %d, model %q, %d vectors", status, got.Model, len(got.Data))
@@ -77,21 +76,20 @@ func TestTheServerAnswersAUnitVectorForEachTextInOrder(t *testing.T) {
 func TestTheServerRefusesAnotherBearerAndKeepsNothing(t *testing.T) {
 	server := fakecompute.NewServer(t, token)
 
-	status, _, _ := post(t, server, "ended-session", fakecompute.EmbedRequest{Model: fakecompute.Model, Input: []string{"query: tide"}})
+	status, _ := post(t, server, "ended-session", fakecompute.EmbedRequest{Model: fakecompute.Model, Input: []string{"query: tide"}})
 
 	if status != http.StatusUnauthorized || len(server.ListEmbedRequests()) != 0 {
 		t.Errorf("status %d with %d kept requests, want 401 and none", status, len(server.ListEmbedRequests()))
 	}
 }
 
-func TestACallOverTheLimitIsTooManyRequestsUntilTheEndOfTheLimit(t *testing.T) {
+func TestACallOverTheLimitIsTooManyRequestsWithTheResetTime(t *testing.T) {
 	server := fakecompute.NewServer(t, token)
 	server.SetTokenLimit(2)
 
-	status, header, _ := post(t, server, token, fakecompute.EmbedRequest{Model: fakecompute.Model, Input: []string{"query: garden beds in spring"}})
+	status, got := post(t, server, token, fakecompute.EmbedRequest{Model: fakecompute.Model, Input: []string{"query: garden beds in spring"}})
 
-	until, err := http.ParseTime(header.Get("Retry-After"))
-	if status != http.StatusTooManyRequests || err != nil || !until.Equal(time.Unix(fakecompute.LimitEnd, 0)) {
-		t.Errorf("status %d, Retry-After %q, want 429 until the end of the limit", status, header.Get("Retry-After"))
+	if status != http.StatusTooManyRequests || !got.ResetAt.Equal(time.Unix(fakecompute.LimitEnd, 0)) {
+		t.Errorf("status %d, reset_at %v, want 429 until the end of the limit", status, got.ResetAt)
 	}
 }

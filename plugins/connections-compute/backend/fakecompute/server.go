@@ -21,7 +21,7 @@ const (
 	Model = "fakecompute"
 	// Dimensions is the width of a vector until SetModel changes it.
 	Dimensions = 8
-	// LimitEnd is when a reached limit allows calls again, in unix seconds: 2027-01-01 UTC.
+	// LimitEnd is the reset_at of a 429 of the fake, in unix seconds: 2027-01-01 UTC.
 	LimitEnd int64 = 1_798_761_600
 	// EmbeddingsPath is the OpenAI-compatible endpoint the fake answers, relative to URL.
 	EmbeddingsPath = "/v1/embeddings"
@@ -34,7 +34,7 @@ type EmbedRequest struct {
 	Body  []byte   `json:"-"`
 }
 
-type embedding struct {
+type vectorItem struct {
 	Object    string    `json:"object"`
 	Index     int       `json:"index"`
 	Embedding []float32 `json:"embedding"`
@@ -46,16 +46,17 @@ type embedUsage struct {
 }
 
 type embedAnswer struct {
-	Object string      `json:"object"`
-	Data   []embedding `json:"data"`
-	Model  string      `json:"model"`
-	Usage  embedUsage  `json:"usage"`
+	Object string       `json:"object"`
+	Data   []vectorItem `json:"data"`
+	Model  string       `json:"model"`
+	Usage  embedUsage   `json:"usage"`
 }
 
-// Server is a running fake. URL is its address.
+// Server is a fake Compute server. URL is its address once NewServer started it.
 type Server struct {
 	URL string
 
+	mux        *http.ServeMux
 	mu         sync.Mutex
 	token      string
 	model      string
@@ -65,17 +66,26 @@ type Server struct {
 	embedded   []EmbedRequest
 }
 
-// NewServer starts a fake that accepts the session token as a bearer and has no limit, and stops it when the
-// test ends.
+// New returns a fake that accepts the session token as a bearer and has no limit, to serve on a listener of the
+// caller.
+func New(token string) *Server {
+	s := &Server{URL: "", mux: http.NewServeMux(), mu: sync.Mutex{}, token: token, model: Model, dimensions: Dimensions, used: 0, limit: math.MaxInt, embedded: nil}
+	s.mux.HandleFunc("POST "+EmbeddingsPath, s.serveEmbeddings)
+	return s
+}
+
+// NewServer starts a fake of New on a local port, and stops it when the test ends.
 func NewServer(tb testing.TB, token string) *Server {
 	tb.Helper()
-	s := &Server{URL: "", mu: sync.Mutex{}, token: token, model: Model, dimensions: Dimensions, used: 0, limit: math.MaxInt, embedded: nil}
-	mux := http.NewServeMux()
-	mux.HandleFunc("POST "+EmbeddingsPath, s.serveEmbeddings)
-	httpServer := httptest.NewServer(mux)
+	s := New(token)
+	httpServer := httptest.NewServer(s)
 	tb.Cleanup(httpServer.Close)
 	s.URL = httpServer.URL
 	return s
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s.mux.ServeHTTP(w, r)
 }
 
 // SetTokenLimit sets how many tokens the server embeds before it answers 429 until LimitEnd.
@@ -127,14 +137,16 @@ func (s *Server) serveEmbeddings(w http.ResponseWriter, r *http.Request) {
 		tokens += len(strings.Fields(text))
 	}
 	if s.used+tokens > s.limit {
-		w.Header().Set("Retry-After", time.Unix(LimitEnd, 0).UTC().Format(http.TimeFormat))
-		writeError(w, http.StatusTooManyRequests, "the limit is reached")
+		writeJSON(w, http.StatusTooManyRequests, map[string]any{
+			"error":    map[string]any{"message": "the limit is reached", "code": http.StatusTooManyRequests},
+			"reset_at": time.Unix(LimitEnd, 0).UTC(),
+		})
 		return
 	}
 	s.used += tokens
-	answer := embedAnswer{Object: "list", Data: make([]embedding, len(request.Input)), Model: s.model, Usage: embedUsage{PromptTokens: tokens, TotalTokens: tokens}}
+	answer := embedAnswer{Object: "list", Data: make([]vectorItem, len(request.Input)), Model: s.model, Usage: embedUsage{PromptTokens: tokens, TotalTokens: tokens}}
 	for i, text := range request.Input {
-		answer.Data[i] = embedding{Object: "embedding", Index: i, Embedding: getVector(text, s.dimensions)}
+		answer.Data[i] = vectorItem{Object: "embedding", Index: i, Embedding: getVector(text, s.dimensions)}
 	}
 	writeJSON(w, http.StatusOK, answer)
 }
