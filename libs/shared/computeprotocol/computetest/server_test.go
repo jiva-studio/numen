@@ -187,3 +187,28 @@ func readDetail[T any](t *testing.T, err error) T {
 	t.Fatalf("err = %v has no %T detail", err, zero)
 	return zero
 }
+
+func TestARetryWithTheSameRequestIDIsCountedOnce(t *testing.T) {
+	server := computetest.NewServer(t, token)
+	server.SetTranscript(&computev1.Segment{EndMs: 2500, Text: "Water the garden"})
+	server.SetLimit(computev1.Metric_METRIC_SPEECH_SECONDS, 3)
+	server.SetLimit(computev1.Metric_METRIC_SEARCH_QUERIES, 1)
+	speech := computev1connect.NewSpeechServiceClient(http.DefaultClient, server.URL)
+	embedding := computev1connect.NewEmbeddingServiceClient(http.DefaultClient, server.URL)
+	query := &computev1.EmbedTextsRequest{RequestId: "search-1", Texts: []string{"query: garden"}, Purpose: computev1.EmbedPurpose_EMBED_PURPOSE_QUERY}
+
+	for range 2 {
+		response, err := speech.TranscribeFile(t.Context(), newRequest(&computev1.TranscribeFileRequest{RequestId: "memo-1", Audio: []byte("RIFF")}, token))
+		if err != nil || response.Msg.GetSegments()[0].GetText() != "Water the garden" {
+			t.Fatalf("TranscribeFile: %v, %v", response, err)
+		}
+		if _, err := embedding.EmbedTexts(t.Context(), newRequest(query, token)); err != nil {
+			t.Fatalf("EmbedTexts: %v", err)
+		}
+	}
+
+	usage := readUsage(t, server)
+	if usage[computev1.Metric_METRIC_SPEECH_SECONDS].GetUsed() != 3 || usage[computev1.Metric_METRIC_SEARCH_QUERIES].GetUsed() != 1 {
+		t.Errorf("usage = %v, want 3 speech seconds and 1 query", usage)
+	}
+}

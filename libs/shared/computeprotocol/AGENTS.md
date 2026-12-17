@@ -24,4 +24,4 @@ The bearer of every call is a session of Numen Sync that the Compute plugin sign
 
 ## The stand-in
 
-`computetest.NewServer` is a Compute server for tests without the network: it checks the version and the bearer, counts use against limits that `SetLimit` changes, answers `TranscribeFile` with the segments of `SetTranscript` and `EmbedTexts` with unit vectors made from the SHA-256 of each text. It grows with the wire.
+`computetest.NewServer` is a Compute server for tests without the network: it checks the version and the bearer, counts use against limits that `SetLimit` changes and a retried `request_id` once, answers `TranscribeFile` with the segments of `SetTranscript` and `EmbedTexts` with unit vectors made from the SHA-256 of each text. It grows with the wire.

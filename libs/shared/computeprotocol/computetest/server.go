@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/jiva-studio/numen/libs/shared/computeprotocol"
 	computev1 "github.com/jiva-studio/numen/libs/shared/computeprotocol/gen/numen/compute/v1"
@@ -42,15 +43,17 @@ type Server struct {
 	segments []*computev1.Segment
 	used     map[computev1.Metric]uint64
 	limits   map[computev1.Metric]uint64
+	answers  map[string]proto.Message
 }
 
 // NewServer starts a stand-in that accepts the session token as a bearer, and stops it when the test ends.
 func NewServer(tb testing.TB, token string) *Server {
 	tb.Helper()
 	s := &Server{
-		token:  token,
-		used:   map[computev1.Metric]uint64{},
-		limits: map[computev1.Metric]uint64{},
+		token:   token,
+		used:    map[computev1.Metric]uint64{},
+		limits:  map[computev1.Metric]uint64{},
+		answers: map[string]proto.Message{},
 	}
 	options := connect.WithInterceptors(computeprotocol.NewVersionHandlerInterceptor(computeprotocol.Version))
 	mux := http.NewServeMux()
@@ -119,6 +122,9 @@ func (h speechService) TranscribeFile(_ context.Context, req *connect.Request[co
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if answer, ok := s.answers[req.Msg.GetRequestId()].(*computev1.TranscribeFileResponse); ok {
+		return connect.NewResponse(answer), nil
+	}
 	var usedMS uint64
 	if len(s.segments) > 0 {
 		usedMS = uint64(s.segments[len(s.segments)-1].GetEndMs())
@@ -126,7 +132,9 @@ func (h speechService) TranscribeFile(_ context.Context, req *connect.Request[co
 	if err := s.addUsage(computev1.Metric_METRIC_SPEECH_SECONDS, (usedMS+999)/1000); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&computev1.TranscribeFileResponse{Segments: s.segments, UsedMs: usedMS}), nil
+	answer := &computev1.TranscribeFileResponse{Segments: s.segments, UsedMs: usedMS}
+	s.keepAnswer(req.Msg.GetRequestId(), answer)
+	return connect.NewResponse(answer), nil
 }
 
 type embeddingService struct {
@@ -147,6 +155,9 @@ func (h embeddingService) EmbedTexts(_ context.Context, req *connect.Request[com
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if answer, ok := s.answers[req.Msg.GetRequestId()].(*computev1.EmbedTextsResponse); ok {
+		return connect.NewResponse(answer), nil
+	}
 	var err error
 	switch req.Msg.GetPurpose() {
 	case computev1.EmbedPurpose_EMBED_PURPOSE_PASSAGE:
@@ -163,7 +174,15 @@ func (h embeddingService) EmbedTexts(_ context.Context, req *connect.Request[com
 	for i, text := range texts {
 		vectors[i] = &computev1.Vector{Values: getVector(text)}
 	}
-	return connect.NewResponse(&computev1.EmbedTextsResponse{Vectors: vectors, Model: Model, UsedTokens: tokens}), nil
+	answer := &computev1.EmbedTextsResponse{Vectors: vectors, Model: Model, UsedTokens: tokens}
+	s.keepAnswer(req.Msg.GetRequestId(), answer)
+	return connect.NewResponse(answer), nil
+}
+
+func (s *Server) keepAnswer(requestID string, answer proto.Message) {
+	if requestID != "" {
+		s.answers[requestID] = answer
+	}
 }
 
 func getVector(text string) []float32 {
