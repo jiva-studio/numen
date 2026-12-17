@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -48,7 +49,7 @@ func TestCoreAppliesTheSettingsFileToPlugins(t *testing.T) {
 	}
 }
 
-func TestCoreWithoutSettingsFileUsesPluginDefaults(t *testing.T) {
+func TestCoreWithoutANamedSettingsFileAppliesTheOneInItsFolder(t *testing.T) {
 	core, dir := createCoreWithIdentity(t)
 	writeSettingsFile(t, dir, plainServerSettings)
 	port := startCore(t, core, dir)
@@ -57,18 +58,44 @@ func TestCoreWithoutSettingsFileUsesPluginDefaults(t *testing.T) {
 	defer cancel()
 	items := watchHealth(ctx, t, core, port)
 	resumeCore(t, core)
-	settle := time.After(3 * time.Second)
 	for {
 		select {
 		case <-ctx.Done():
-			t.Fatal("the health items stopped arriving")
-		case <-settle:
-			return
+			t.Fatalf("Numen Sync never reported the server of %s as %q", filepath.Join(dir, "numen.json"), insecureServerKey)
 		case got := <-items:
 			if hasInsecureServerItem(got) {
-				t.Fatalf("a core without a settings file passed Numen Sync the server of %s", filepath.Join(dir, "numen.json"))
+				return
 			}
 		}
+	}
+}
+
+// A release build of the phone names no settings file. Numen Sync still records in the settings whether the host keeps
+// it running: without that record it never lists the vaults of the account.
+func TestNumenSyncRecordsWhetherItKeepsRunningOnAPhoneWithoutANamedSettingsFile(t *testing.T) {
+	p := startPhone(t, t.TempDir(), newMemoryKeyVault())
+	created := p.ask(t, numenv1connect.IdentityServiceCreateIdentityProcedure, map[string]any{"words": p.generateWords(t)})
+	if code, hasError := created["error"]; hasError {
+		t.Fatalf("CreateIdentity answered %v: %v", code, created["detail"])
+	}
+
+	// Reading the status reads whether the person chose Numen Sync, and that answer goes to the host before the status
+	// is answered.
+	p.ask(t, "/"+p.core.SyncService()+"/GetStatus", map[string]any{})
+
+	path := filepath.Join(p.dir, "numen.json")
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("Numen Sync recorded nothing in the settings of the phone: %v", err)
+	}
+	var settings struct {
+		Sync map[string]any `json:"md.numen.tools.sync"`
+	}
+	if err := json.Unmarshal(content, &settings); err != nil {
+		t.Fatalf("the settings of the phone are %q: %v", content, err)
+	}
+	if kept, isThere := settings.Sync["kept"]; !isThere || kept != false {
+		t.Errorf("%s holds %s, want Numen Sync recorded as not kept running", path, content)
 	}
 }
 

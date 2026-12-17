@@ -81,7 +81,7 @@ nix shell nixpkgs#nodejs_22 nixpkgs#go nixpkgs#jq --command caffeinate -i apps/m
 
 `SKIP_BUILD=1` reuses the debug application, `numen-notes-debug` and `syncaccount` of the previous run.
 
-The phone reaches the server through `adb reverse` of the server and bucket ports, so its server address is `http://127.0.0.1:18700`, the address the server names itself by. A debug build applies the settings in `files/numen.json` of the application, which the check writes with `adb shell run-as` before the first start; a release build reads no settings file and always uses the default server.
+The phone reaches the server through `adb reverse` of the server and bucket ports, so its server address is `http://127.0.0.1:18700`, the address the server names itself by. The core keeps its settings in `files/numen.json` of the application in every build, and Numen Sync records there whether it keeps running. The check writes the server address into that file with `adb shell run-as` before the first start, which only a debug build allows; in a release build only the application writes the file, so it uses the default server.
 
 Covered: a note written while Numen is closed arrives when it opens; a note arrives while Numen is open; a large file is listed and not downloaded; an opened file is downloaded; the phone still lists a file after its download is removed; a file downloads again; a file is not downloaded while the server is away; a moved file is listed in its new place; a deleted file leaves the list; Numen asks for nothing when it leaves the screen; Numen asks again when it comes back; a note is sent when Numen leaves the screen; a note written without the network is sent later.
 

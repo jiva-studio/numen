@@ -131,7 +131,7 @@ func (c *Core) openAndServe(dir string) (int, error) {
 	}
 
 	ctx, stop := context.WithCancel(context.Background())
-	cfg, notices, err := c.applySettingsFile(ctx, cfg, plugins, res)
+	cfg, notices, err := c.applySettingsFile(ctx, dir, cfg, plugins, res)
 	if err != nil {
 		stop()
 		return 0, errors.Join(err, plugins.stop(context.Background()))
