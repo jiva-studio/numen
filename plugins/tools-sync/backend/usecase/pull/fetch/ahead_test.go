@@ -14,21 +14,21 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/fetch"
 )
 
-// countedBlobs counts the reads of the blobs of the server; a read of a blob in held waits for the end of its fetch.
+// countedBlobs counts the reads of the blobs of the server; a read of a blob in gated waits for the end of its fetch.
 type countedBlobs struct {
 	*pulltest.Blobs
 	mu       sync.Mutex
 	reads    int
-	held     map[string]bool
+	gated    map[string]bool
 	canceled int
 }
 
 func (b *countedBlobs) GetBlob(ctx context.Context, vault, blobID []byte) ([]byte, error) {
 	b.mu.Lock()
 	b.reads++
-	isHeld := b.held[string(blobID)]
+	isGated := b.gated[string(blobID)]
 	b.mu.Unlock()
-	if isHeld {
+	if isGated {
 		<-ctx.Done()
 		b.mu.Lock()
 		b.canceled++
@@ -44,19 +44,19 @@ func (b *countedBlobs) count() (reads, canceled int) {
 	return b.reads, b.canceled
 }
 
-// refusedStage stages no plain body.
-type refusedStage struct {
+// failingStage stages no plain body.
+type failingStage struct {
 	*pulltest.Downloads
 	err error
 }
 
-func (d refusedStage) StagePlain(context.Context, domain.VaultID, []byte, []byte) (string, error) {
+func (d failingStage) StagePlain(context.Context, domain.VaultID, []byte, []byte) (string, error) {
 	return "", d.err
 }
 
 func newCountedFetcher(t *testing.T, w *pulltest.World) (*fetch.Fetcher, *countedBlobs) {
 	t.Helper()
-	blobs := &countedBlobs{Blobs: w.Blobs, held: map[string]bool{}}
+	blobs := &countedBlobs{Blobs: w.Blobs, gated: map[string]bool{}}
 	fetcher := fetch.New(fetch.Deps{Blobs: blobs, Opener: w.Opener, Downloads: w.Downloads, Files: w.Local, Addresses: w.Blobs}, pulltest.Vault, w.Remote)
 	t.Cleanup(fetcher.Stop)
 	return fetcher, blobs
@@ -163,7 +163,7 @@ func TestStart_EndsTheFetchesOfTheStartBefore(t *testing.T) {
 		first, firstMeta := w.MakeRevision(t, 1, pulltest.MakeFileID(1), 1, "Lecture.md", []byte("first lecture"))
 		second, secondMeta := w.MakeRevision(t, 2, pulltest.MakeFileID(2), 1, "Notes.md", []byte("notes"))
 		fetcher, blobs := newCountedFetcher(t, w)
-		blobs.held[string(first.Revision.BlobID)] = true
+		blobs.gated[string(first.Revision.BlobID)] = true
 		fetcher.Start(t.Context(), []note.Head{{Stored: first, Meta: firstMeta}})
 		synctest.Wait()
 
@@ -222,7 +222,7 @@ func TestPrepare_DoesNotPlaceAFileItCannotStage(t *testing.T) {
 	rev, meta := w.MakeRevision(t, 1, pulltest.MakeFileID(2), 1, "Photo.png", []byte("png"))
 	meta.Kind = note.KindBinary
 	full := errors.New("the disk is full")
-	fetcher := fetch.New(fetch.Deps{Blobs: w.Blobs, Opener: w.Opener, Downloads: refusedStage{Downloads: w.Downloads, err: full}, Files: w.Local, Addresses: nil}, pulltest.Vault, w.Remote)
+	fetcher := fetch.New(fetch.Deps{Blobs: w.Blobs, Opener: w.Opener, Downloads: failingStage{Downloads: w.Downloads, err: full}, Files: w.Local, Addresses: nil}, pulltest.Vault, w.Remote)
 
 	body, err := fetcher.Prepare(t.Context(), rev, meta)
 	if err != nil {

@@ -282,15 +282,15 @@ func TestQueue_DropFreesTheMemoryOfANoteOnItsWay(t *testing.T) {
 			t.Errorf("memory held once the dropped note came = %d units, want 0", got)
 		}
 		q.mu.Lock()
-		isKept := one.body != nil
+		hasBody := one.body != nil
 		q.mu.Unlock()
-		if isKept {
+		if hasBody {
 			t.Error("the queue keeps the body of the dropped note")
 		}
 	})
 }
 
-func TestQueue_TakeReturnsTheBodiesThatHoldNoMemory(t *testing.T) {
+func TestQueue_TakeReturnsTheBodiesWithNoMemoryReserved(t *testing.T) {
 	tests := []struct {
 		name     string
 		blobSize uint64
