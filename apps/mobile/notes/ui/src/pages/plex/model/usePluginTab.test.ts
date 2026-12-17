@@ -40,18 +40,19 @@ function createPlexKind() {
 
 function showTab(kind: AnyTabKind | Ref<AnyTabKind | null>, initialPath: string) {
   const path = ref(initialPath)
+  const shownPath = ref<string | null>(null)
   const errors: unknown[] = []
   let tab!: ReturnType<typeof usePluginTab>
   const wrapper = mount(
     defineComponent({
       setup() {
-        tab = usePluginTab(kind, path)
+        tab = usePluginTab(kind, path, shownPath)
         return () => h('div')
       },
     }),
     { global: { config: { errorHandler: (error) => errors.push(error) } } },
   )
-  return { wrapper, path, errors, getState: () => tab.state.value as PlexState }
+  return { wrapper, path, shownPath, errors, getState: () => tab.state.value as PlexState }
 }
 
 describe('usePluginTab', () => {
@@ -77,6 +78,22 @@ describe('usePluginTab', () => {
     expect(plex.opened).toStrictEqual(['Cooking.md'])
     expect(plex.moved).toStrictEqual(['Bread.md'])
     expect(getState()).toStrictEqual({ path: 'Bread.md' })
+    wrapper.unmount()
+  })
+
+  it('does not move the tab to the note it says it shows, and moves it back to the note it left', async () => {
+    const plex = createPlexKind()
+    const { wrapper, path, shownPath } = showTab(plex.kind, 'Cooking.md')
+    await flushPromises()
+
+    shownPath.value = 'Bread.md'
+    path.value = 'Bread.md'
+    await nextTick()
+    path.value = 'Cooking.md'
+    await nextTick()
+    await flushPromises()
+
+    expect(plex.moved).toStrictEqual(['Cooking.md'])
     wrapper.unmount()
   })
 

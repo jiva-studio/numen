@@ -14,6 +14,12 @@ export interface FootPage {
   readonly isEditing: boolean
 }
 
+/** The note a search on the plex offers to make: its title, empty when none, and whether its role is being chosen. */
+interface FootNewNote {
+  readonly title: string
+  readonly isChoosing: boolean
+}
+
 /** What the foot of the home screen is drawn from. */
 export interface HomeFootProps {
   readonly vault: Vault
@@ -23,6 +29,5 @@ export interface HomeFootProps {
   readonly page: FootPage
   readonly timer: Timer
   readonly keyboard: Keyboard
-  /** The focus of the plex, which a note made from search is linked to; empty while there is none. */
-  readonly from: string
+  readonly newNote: FootNewNote
 }

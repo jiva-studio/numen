@@ -1,6 +1,7 @@
 import type { MobileClients } from '@/shared/api/clients'
 import { formatErrorCode } from '@/shared/api/errors'
 import { NOTE_ROLE, type NoteRoleCode } from '@numen/core-client'
+import { asFailure, asValue, type Result } from '@numen/result'
 import type { NoteApi, NoteRole, NoteStamp } from '../lib/note'
 
 const ROLES: Readonly<Record<NoteRole, NoteRoleCode>> = {
@@ -10,6 +11,18 @@ const ROLES: Readonly<Record<NoteRole, NoteRoleCode>> = {
 }
 
 type Stat = { path: string; size: bigint; mtime: bigint }
+
+/** What the core answers to a note it was asked to make. */
+type MadeAnswer = { path: string; error: number; isNameExhausted: boolean }
+
+const NOTHING_MADE = 'no note was made'
+const NAME_EXHAUSTED = 'every untitled name is taken'
+
+const readMadePath = (answer: MadeAnswer): Result<string> => {
+  if (answer.error) return asFailure(formatErrorCode(answer.error))
+  if (answer.isNameExhausted) return asFailure(NAME_EXHAUSTED)
+  return answer.path ? asValue(answer.path) : asFailure(NOTHING_MADE)
+}
 
 const mapStamp = (stat: Stat | undefined): NoteStamp | null =>
   stat ? { path: stat.path, size: stat.size, mtime: stat.mtime } : null
@@ -35,17 +48,10 @@ export function createNoteApi(notes: MobileClients['notes']): NoteApi {
       return { ok: true, value: null }
     },
     async createNote(title) {
-      const answer = await notes.createNote({ title, path: '' })
-      if (answer.error) return { ok: false, error: formatErrorCode(answer.error) }
-      return answer.path
-        ? { ok: true, value: answer.path }
-        : { ok: false, error: formatErrorCode(answer.error) }
+      return readMadePath(await notes.createNote({ title, path: '' }))
     },
     async createRelatedNote(from, role, title) {
-      const answer = await notes.createRelatedNote({ from, role: ROLES[role], title })
-      return answer.path
-        ? { ok: true, value: answer.path }
-        : { ok: false, error: formatErrorCode(answer.error) }
+      return readMadePath(await notes.createRelatedNote({ from, role: ROLES[role], title }))
     },
   }
 }

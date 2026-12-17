@@ -3,20 +3,23 @@
  * The home screen of the vault the core opened: Plex, the notes and the chats side by side like desktops, a note,
  * a chat or Numen Sync opened over them, and the floating bar at the foot. The plex is the `plex` slot and Numen
  * Sync the `sync` slot, drawn only while its page is open. A file opened becomes the focus, emitted as `focus`; the
- * note the vault opens with is the first. A vault opened from the sheet of vaults is emitted as `vault-opened`. A
- * message is put to `ask`; without one no agent answers, and the message stays in its chat.
+ * note the vault opens with is the first. A note made from a search on the plex is linked to `plexPath`, the note
+ * the plex says it shows, or to the note the vault opens with until the plex says one. A vault opened from the sheet
+ * of vaults is emitted as `vault-opened`. A message is put to `ask`; without one no agent answers, and the message
+ * stays in its chat.
  */
 import { computed, ref, watch } from 'vue'
-import { ScreenSwitch, browserKeyboard, browserTimer } from '@numen/mobile-ui'
+import { ScreenSwitch } from '@numen/mobile-ui'
+import { useRecentNotes } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
 import { CHAT_WORDS, ChatPage, useChats } from '@/features/agent-chat'
 import { VaultSheet } from '@/features/vault-switch'
-import { findPageFile, getPageChatId, type NoteLink } from '../../lib/home'
+import { findPageChat, findPageFile, getPageChatId } from '../../lib/home'
 import { LAYERS } from '../../model/screens'
+import { useNewNote } from '../../model/useNewNote'
 import { useNotice } from '../../model/useNotice'
 import { usePage } from '../../model/usePage'
 import { useVaultItems } from '../../model/useVaultItems'
-import { usePlexFocus } from '../../model/usePlexFocus'
 import { useSearch } from '../../model/useSearch'
 import HomeFoot from '../HomeFoot/HomeFoot.vue'
 import HomeNotice from '../HomeNotice/HomeNotice.vue'
@@ -30,9 +33,7 @@ const props = withDefaults(defineProps<HomeScreenProps>(), {
   ask: () => () => Promise.resolve(null),
   chats: () => [],
   requested: null,
-  focusPath: null,
-  timer: () => browserTimer,
-  keyboard: () => browserKeyboard,
+  plexPath: null,
 })
 
 const message = defineModel<string>('message', { default: '' })
@@ -46,28 +47,35 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const view = ref('plex')
-const { query, isSearching } = useSearch()
+const search = useSearch()
 const isVaultsOpen = ref(false)
 const isSwitching = ref(false)
-const from = usePlexFocus(props.notes, () => props.focusPath)
-const notice = useNotice(props.timer)
-const pages = usePage(props.vault.id, props.timer)
+const notice = useNotice(props.device.timer)
+const pages = usePage()
+const recent = useRecentNotes(props.vault.id, props.device.storage, props.device.timer)
 const items = useVaultItems({
   files: props.files,
   notes: props.notes,
   watch: props.watchVault,
   view,
   pages,
+  onOpenNote: recent.remember,
+  onFocus: (path) => emit('focus', path),
+  onError: notice.show,
+})
+const newNote = useNewNote({
+  notes: props.notes,
+  files: () => items.files.value,
+  search,
+  focus: () => props.plexPath || items.openingPath.value,
+  onCreated: recent.add,
   onFocus: (path) => emit('focus', path),
   onError: notice.show,
 })
 const talk = useChats(props.chats, props.ask, CHAT_WORDS.now)
 
 const noteFile = computed(() => findPageFile(items.files.value, pages.shown.value))
-const chat = computed(() =>
-  talk.chats.value.find((one) => one.id === getPageChatId(pages.shown.value)),
-)
-const chatId = computed(() => getPageChatId(pages.page.value))
+const chat = computed(() => findPageChat(talk.chats.value, pages.shown.value))
 const footPage = computed<FootPage>(() => ({
   kind: pages.page.value?.kind ?? 'none',
   isEditing: items.note.isEditing.value,
@@ -87,18 +95,12 @@ watch(
 
 /* -------------------------------- Handlers -------------------------------- */
 function onOpenItem(path: string): void {
-  isSearching.value = false
+  search.isSearching.value = false
   items.open(path)
 }
 
-function onCreateNote(title: string, link: NoteLink | null = null): void {
-  isSearching.value = false
-  items.create(title, link)
-}
-
-/** A search result chosen on the plex becomes its focus; the note does not open over it. */
 function onFindItem(path: string): void {
-  isSearching.value = false
+  search.isSearching.value = false
   items.focus(path)
 }
 
@@ -122,7 +124,7 @@ function onBack(): void {
 }
 
 function onSend(text: string): void {
-  talk.send(text, chatId.value)
+  talk.send(text, getPageChatId(pages.page.value))
 }
 </script>
 
@@ -139,14 +141,15 @@ function onSend(text: string): void {
       <HomeViews
         v-model="view"
         :files="items.files.value"
-        :recent="pages.recent.value"
-        :fresh="pages.fresh.value"
-        :query="query"
+        :recent="recent.recent.value"
+        :fresh="recent.fresh.value"
+        :query="search.query.value"
         :downloading="items.downloading.value"
+        :new-title="newNote.title.value"
         :chats="talk.chats.value"
         @open-item="onOpenItem"
         @drop-item="items.drop"
-        @create-note="onCreateNote($event)"
+        @create-note="newNote.create"
         @open-chat="onOpenChat"
       >
         <slot name="plex" />
@@ -177,20 +180,21 @@ function onSend(text: string): void {
   </ScreenSwitch>
   <HomeFoot
     v-model:view="view"
-    :inert="isSwitching || undefined"
-    v-model:query="query"
-    v-model:searching="isSearching"
+    v-model:query="search.query.value"
+    v-model:searching="search.isSearching.value"
     v-model:message="message"
+    :inert="isSwitching || undefined"
     :vault="vault"
     :files="items.files.value"
     :downloading="items.downloading.value"
     :answer="answer"
     :page="footPage"
-    :timer="timer"
-    :keyboard="keyboard"
+    :timer="device.timer"
+    :keyboard="device.keyboard"
+    :new-note="newNote.shown.value"
     @open-item="onFindItem"
-    :from="from"
-    @create-note="onCreateNote"
+    @create-note="newNote.start"
+    @choose-role="newNote.choose"
     @open-answer="onOpenAnswer"
     @undo-answer="onUndoAnswer"
     @dismiss-answer="talk.dismiss"

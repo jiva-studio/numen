@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /**
- * The files of a vault under its name: the ones opened lately, then all of them by title. A query keeps the files
- * whose title holds it and hides the recent ones, and offers to make a note called after it, emitted as `create`, unless
- * a file already has that title.
+ * The files of a vault: the ones opened lately, then all of them by title, with a note just made marked `fresh`. A
+ * query keeps the files whose title holds it and hides the recent ones, and with a `newTitle` offers a row that makes
+ * a note called so, emitted as `create`.
  */
 import { computed } from 'vue'
-import { ListRow } from '@numen/mobile-ui'
 import type { VaultFile } from '@/entities/file'
-import { findItems, findRecent, getItemMeta, getNewTitle } from '../../lib/home'
+import { NewNoteRow } from '@/features/note-create'
+import { findItems, findRecent, getItemMeta } from '../../lib/home'
 import { WORDS } from '../../words'
 import FileRow from '../FileRow/FileRow.vue'
 
@@ -18,10 +18,11 @@ const props = defineProps<{
   fresh: string
   query: string
   downloading: string
+  newTitle: string
 }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: [path: string]; drop: [path: string]; create: [title: string] }>()
+const emit = defineEmits<{ open: [path: string]; drop: [path: string]; create: [] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const MARKS = { absent: WORDS.absentMeta, downloading: WORDS.downloading }
@@ -31,7 +32,6 @@ const found = computed(() => findItems(props.files, props.query))
 const recentFiles = computed(() =>
   props.query.trim() ? [] : findRecent(props.files, props.recent).slice(0, RECENT_COUNT),
 )
-const newTitle = computed(() => getNewTitle(props.files, props.query))
 const emptyText = computed(() => (props.query.trim() ? WORDS.noMatch : WORDS.noFiles))
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -41,6 +41,10 @@ function onOpen(path: string): void {
 
 function onDrop(path: string): void {
   emit('drop', path)
+}
+
+function onCreate(): void {
+  emit('create')
 }
 
 /* -------------------------------- Helpers --------------------------------- */
@@ -82,14 +86,7 @@ function getMeta(file: VaultFile): string {
         @open="onOpen"
         @drop="onDrop"
       />
-      <ListRow
-        v-if="newTitle"
-        :title="`${WORDS.createNote} “${newTitle}”`"
-        kind="create"
-        :absent-label="WORDS.absent"
-        data-testid="create-note"
-        @open="emit('create', newTitle)"
-      />
+      <NewNoteRow v-if="newTitle" :title="newTitle" @create="onCreate" />
     </section>
   </div>
 </template>
@@ -104,7 +101,7 @@ function getMeta(file: VaultFile): string {
 
 .notes-view__none {
   margin: 0;
-  padding: 0.5rem 0.75rem 0.5rem calc(0.75rem + var(--numen-sheet-lead) + 0.75rem);
+  padding: 0.5rem var(--numen-sheet-row-pad) 0.5rem var(--numen-sheet-text-start);
   color: var(--numen-hushed);
 }
 

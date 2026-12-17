@@ -4,20 +4,13 @@
  * A swipe sideways goes to the next view.
  */
 import { ScreenSwitch } from '@numen/mobile-ui'
-import type { VaultFile } from '@/entities/file'
-import { ChatsView, type Chat } from '@/features/agent-chat'
+import { ChatsView } from '@/features/agent-chat'
 import { VIEWS } from '../../model/screens'
 import NotesView from '../NotesView/NotesView.vue'
+import type { HomeViewsProps } from './HomeViews.types'
 
 /* --------------------------------- Props ---------------------------------- */
-defineProps<{
-  files: readonly VaultFile[]
-  recent: readonly string[]
-  fresh: string
-  query: string
-  downloading: string
-  chats: readonly Chat[]
-}>()
+defineProps<HomeViewsProps>()
 
 const view = defineModel<string>({ default: 'plex' })
 
@@ -25,7 +18,7 @@ const view = defineModel<string>({ default: 'plex' })
 const emit = defineEmits<{
   'open-item': [path: string]
   'drop-item': [path: string]
-  'create-note': [title: string]
+  'create-note': []
   'open-chat': [id: string]
 }>()
 
@@ -36,6 +29,10 @@ function onOpenItem(path: string): void {
 
 function onDropItem(path: string): void {
   emit('drop-item', path)
+}
+
+function onCreateNote(): void {
+  emit('create-note')
 }
 
 function onOpenChat(id: string): void {
@@ -53,9 +50,10 @@ function onOpenChat(id: string): void {
         :fresh="fresh"
         :query="query"
         :downloading="downloading"
+        :new-title="newTitle"
         @open="onOpenItem"
         @drop="onDropItem"
-        @create="emit('create-note', $event)"
+        @create="onCreateNote"
       />
     </template>
     <template #chats><ChatsView :chats="chats" @open="onOpenChat" /></template>

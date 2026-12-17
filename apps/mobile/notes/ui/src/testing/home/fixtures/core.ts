@@ -1,9 +1,10 @@
 /**
  * A core held in memory for the phone screen: the two made-up vaults of the phone with their files, notes and
- * relations, the vault it shows, and one vault in Numen Sync. The vaults of Numen Sync are the Sync plugin's, so
+ * relations, the vault it shows, and one vault in Numen Sync. It makes a note at the top of the vault, joined to the
+ * note it is made from, and refuses a name a file already has. The vaults of Numen Sync are the Sync plugin's, so
  * that one call is stood in for at the edge, in the window's own types.
  */
-import { NOTE_RELATION, NOTE_ROLE } from '@numen/core-client'
+import { NOTE_ERROR_CODE, NOTE_RELATION, NOTE_ROLE, type NoteRoleCode } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { asValue } from '@numen/result'
 import { createMobileClients, type MobileClients } from '@/shared/api/clients'
@@ -69,6 +70,13 @@ function getGraph(entries: readonly Entry[], focus: string) {
   }
 }
 
+/** The side of a new note that names the note it is made from, by the role it has to that note. */
+const SIDES: Partial<Record<NoteRoleCode, 'parents' | 'children' | 'jumps'>> = {
+  [NOTE_ROLE.PARENT]: 'children',
+  [NOTE_ROLE.CHILD]: 'parents',
+  [NOTE_ROLE.JUMP]: 'jumps',
+}
+
 /** The core of the phone screen and the clients the page reaches it through. */
 export function createStoryCore() {
   const vaults: { id: string; name: string; home: string; entries: readonly Entry[] }[] =
@@ -88,8 +96,21 @@ export function createStoryCore() {
       entry.path === path ? { ...entry, ...change } : entry,
     )
   }
+  const addNote = (title: string, link: Partial<Entry> = {}) => {
+    const path = `${title}.md`
+    const vault = getVault()
+    if (vault.entries.some((entry) => entry.path === path))
+      return { error: NOTE_ERROR_CODE.ALREADY_EXISTS }
+    vault.entries = [...vault.entries, { path, title, folder: '', kind: 'text', body: '', ...link }]
+    return { path }
+  }
   const transport = createCoreTransport({
     notes: {
+      createNote: (request) => addNote(request.title),
+      createRelatedNote: (request) => {
+        const side = SIDES[request.role]
+        return side ? addNote(request.title, { [side]: [request.from] }) : {}
+      },
       getOpeningNote: () => ({ note: { path: getVault().home } }),
       readNote: (request) => ({
         body: getVault().entries.find((entry) => entry.path === request.path)?.body ?? '',

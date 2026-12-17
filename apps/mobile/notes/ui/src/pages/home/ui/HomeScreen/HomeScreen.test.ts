@@ -5,14 +5,15 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { Timer } from '@numen/mobile-ui'
+import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { CHATS, ask, createStoryPhone } from '@/testing/home'
 import HomeScreen from './HomeScreen.vue'
 
 const NO_TIMER: Timer = { start: () => 0, stop: () => undefined }
 const NO_KEYBOARD = { getInset: () => 0, watch: () => () => undefined }
 
-async function mountHome(props: Record<string, unknown> = {}) {
-  const phone = createStoryPhone()
+async function mountHome(props: Record<string, unknown> = {}, phone = createStoryPhone()) {
+  const storage = createMemoryStorage()
   const home = mount(HomeScreen, {
     attachTo: document.body,
     props: {
@@ -24,23 +25,31 @@ async function mountHome(props: Record<string, unknown> = {}) {
       watchVault: phone.watch,
       chats: CHATS,
       ask,
-      timer: NO_TIMER,
-      keyboard: NO_KEYBOARD,
+      device: { timer: NO_TIMER, keyboard: NO_KEYBOARD, storage },
       ...props,
     },
     slots: { plex: '<p>the plex</p>', sync: '<p data-testid="sync-screen">Numen Sync</p>' },
   })
   await flushPromises()
-  return home
+  return Object.assign(home, { storage })
 }
 
 type Home = Awaited<ReturnType<typeof mountHome>>
+
+const readRecent = (home: Home): unknown =>
+  JSON.parse(home.storage.getItem('numen.recent.garden') ?? '[]')
 
 const isCurrent = (home: Home, name: string) =>
   home.get(`section[aria-label="${name}"]`).attributes('inert') === undefined
 
 async function tap(home: Home, selector: string): Promise<void> {
   await home.get(selector).trigger('click')
+  await flushPromises()
+}
+
+async function search(home: Home, query: string): Promise<void> {
+  await tap(home, 'button[aria-label="Search Garden"]')
+  await home.get('.search-field__input').setValue(query)
   await flushPromises()
 }
 
@@ -100,6 +109,74 @@ describe('the home screen', () => {
     ).toStrictEqual(['Beds/Compost.md'])
   })
 
+  it('makes a note from a search of the notes, closes the search and puts the note first in Recent, unopened', async () => {
+    const phone = createStoryPhone()
+    const home = await mountHome({}, phone)
+    await tap(home, 'button[aria-label="Notes"]')
+    await search(home, 'Seed trays')
+
+    await tap(home, '[data-testid="note-list"] [data-testid="create-note"]')
+
+    expect(phone.getEntries().find((entry) => entry.path === 'Seed trays.md')).toBeDefined()
+    expect(readRecent(home)).toStrictEqual(['Seed trays.md'])
+    expect(home.get<HTMLInputElement>('.search-field__input').element.value).toBe('')
+    expect(isCurrent(home, 'Views')).toBe(true)
+    expect(home.emitted('focus')).toEqual([['Garden.md']])
+  })
+
+  it('offers no note named after a note the vault has', async () => {
+    const home = await mountHome()
+    await tap(home, 'button[aria-label="Notes"]')
+    await search(home, 'tomatoes')
+
+    expect(home.find('[data-testid="create-note"]').exists()).toBe(false)
+  })
+
+  it('makes a note from a search on the plex as the child of the note the plex shows, in two steps', async () => {
+    const phone = createStoryPhone()
+    const home = await mountHome({ plexPath: 'Beds/Tomatoes.md' }, phone)
+    await search(home, 'Seed trays')
+
+    await tap(home, '.home-foot [data-testid="create-note"]')
+    expect(phone.getEntries().some((entry) => entry.path === 'Seed trays.md')).toBe(false)
+    expect(document.activeElement).toBe(home.get('[data-testid="create-parent"]').element)
+
+    await tap(home, '[data-testid="create-child"]')
+
+    expect(
+      phone.getEntries().find((entry) => entry.path === 'Seed trays.md')?.parents,
+    ).toStrictEqual(['Beds/Tomatoes.md'])
+    expect(readRecent(home)).toStrictEqual(['Seed trays.md'])
+    expect(home.find('[data-testid="create-child"]').exists()).toBe(false)
+    expect(home.emitted('focus')).toEqual([['Garden.md']])
+  })
+
+  it('links a note made on the plex to the note the vault opens with until the plex names one', async () => {
+    const phone = createStoryPhone()
+    const home = await mountHome({}, phone)
+    await search(home, 'Seed trays')
+
+    await tap(home, '.home-foot [data-testid="create-note"]')
+    await tap(home, '[data-testid="create-jump"]')
+
+    expect(phone.getEntries().find((entry) => entry.path === 'Seed trays.md')?.jumps).toStrictEqual(
+      ['Garden.md'],
+    )
+  })
+
+  it('drops the choice of a role when the query changes', async () => {
+    const phone = createStoryPhone()
+    const home = await mountHome({ plexPath: 'Beds/Tomatoes.md' }, phone)
+    await search(home, 'Seed trays')
+    await tap(home, '.home-foot [data-testid="create-note"]')
+
+    await home.get('.search-field__input').setValue('Seed tray')
+    await flushPromises()
+
+    expect(home.find('[data-testid="create-child"]').exists()).toBe(false)
+    expect(home.get('.home-foot [data-testid="create-note"]').text()).toContain('Seed tray')
+  })
+
   it('opens a note another part of the app asks for', async () => {
     const home = await mountHome()
     await home.setProps({ requested: { path: 'Beds/Compost.md' } })
@@ -107,10 +184,13 @@ describe('the home screen', () => {
     expect(home.get('[data-testid="note-page"] h1').text()).toBe('Compost')
   })
 
-  it('opens Numen Sync from the notes as a page with Back', async () => {
+  it('opens Numen Sync from the sheet of vaults as a page with Back', async () => {
     const home = await mountHome()
-    await tap(home, 'button[aria-label="Notes"]')
-    await tap(home, '[data-testid="open-sync"]')
+    await tap(home, 'button[aria-label="Garden, switch vault"]')
+    document
+      .querySelector<HTMLButtonElement>('[role="dialog"] [data-testid="open-settings"]')
+      ?.click()
+    await flushPromises()
 
     expect(isCurrent(home, 'Page')).toBe(true)
     expect(home.find('[data-testid="sync-screen"]').exists()).toBe(true)

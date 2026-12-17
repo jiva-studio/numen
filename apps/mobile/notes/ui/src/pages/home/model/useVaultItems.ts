@@ -1,10 +1,10 @@
-import { onMounted, type Ref } from 'vue'
+import { onMounted, ref, type Ref } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { FileApi } from '@/entities/file'
 import type { NoteApi } from '@/entities/note'
 import type { WatchVaultChanges } from '@/entities/vault'
 import { formatError } from '@/shared/api/errors'
-import type { HomePage, NoteLink } from '../lib/home'
+import type { HomePage } from '../lib/home'
 import { createItemOpener } from './createItemOpener'
 import { useDownload } from './useDownload'
 import { useNotePage } from './useNotePage'
@@ -19,26 +19,30 @@ interface VaultItemsDeps {
   readonly pages: {
     readonly open: (page: HomePage) => void
     readonly back: () => void
-    readonly add: (path: string) => void
   }
+  readonly onOpenNote: (path: string) => void
   readonly onFocus: (path: string) => void
   readonly onError: (text: string) => void
 }
 
 /**
- * The files of the vault and the opening of one: the listing, the download of a file that is not on the phone, and
- * the note open on the page, the removal of a download, and a new note. The note the vault opens with becomes the focus once the
- * screen is drawn.
+ * The files of the vault and the opening of one: the listing, the download of a file that is not on the phone, the
+ * note open on the page, and the removal of a download. Each note opened is passed to `onOpenNote`. The note the
+ * vault opens with, `openingPath`, becomes the focus once the screen is drawn.
  */
 export function useVaultItems(deps: VaultItemsDeps) {
   const listing = useVaultFiles(deps.files, deps.watch, deps.onError)
   const downloads = useDownload(deps.files, deps.onError)
   const note = useNotePage(deps.notes, deps.onError, deps.pages.back)
+  const openingPath = ref('')
   const openItem = createItemOpener({
     files: listing.files,
     download: downloads.download,
     markDownloaded: (path) => listing.setAbsent(path, false),
-    openNote: note.open,
+    openNote: (path) => {
+      note.open(path)
+      deps.onOpenNote(path)
+    },
     openPage: deps.pages.open,
     closePage: deps.pages.back,
     view: deps.view,
@@ -48,22 +52,12 @@ export function useVaultItems(deps: VaultItemsDeps) {
   async function focusOpeningNote(): Promise<void> {
     try {
       const path = await deps.notes.getOpeningPath()
-      if (path) deps.onFocus(path)
+      if (!path) return
+      openingPath.value = path
+      deps.onFocus(path)
     } catch (why) {
       deps.onError(formatError(why))
     }
-  }
-
-  async function createNote(title: string, link: NoteLink | null): Promise<void> {
-    const made = link
-      ? await deps.notes.createRelatedNote(link.from, link.role, title)
-      : await deps.notes.createNote(title)
-    if (!made.ok) {
-      deps.onError(made.error)
-      return
-    }
-    deps.pages.add(made.value)
-    if (!link) deps.onFocus(made.value)
   }
 
   async function dropDownload(path: string): Promise<void> {
@@ -74,12 +68,11 @@ export function useVaultItems(deps: VaultItemsDeps) {
 
   return {
     files: listing.files,
+    openingPath,
     downloading: downloads.downloading,
     note,
     open: (path: string): void => runInBackground(openItem(path), reportFailure),
     focus: (path: string): void => runInBackground(openItem(path, true), reportFailure),
     drop: (path: string): void => runInBackground(dropDownload(path), reportFailure),
-    create: (title: string, link: NoteLink | null = null): void =>
-      runInBackground(createNote(title, link), reportFailure),
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { VaultFile } from '@/entities/file'
-import { findItems, findRecent, getItemMeta } from './home'
+import { findItems, findPageChat, findRecent, getItemMeta } from './home'
 import { readProse } from './prose'
 
 const ITEMS: readonly VaultFile[] = [
@@ -75,5 +75,21 @@ describe('the prose of a note', () => {
       },
       { kind: 'text', segments: [{ text: 'See ' }, { text: 'Nowhere' }, { text: '.' }] },
     ])
+  })
+})
+
+describe('the page over the views', () => {
+  const CHATS = [
+    { id: 'march', title: 'March', when: 'Now', turns: [] },
+    { id: 'april', title: 'April', when: 'Now', turns: [] },
+  ]
+
+  it('shows the chat it names', () => {
+    expect(findPageChat(CHATS, { kind: 'chat', id: 'april' })?.title).toBe('April')
+  })
+
+  it('shows no chat when it is a note or nothing is open', () => {
+    expect(findPageChat(CHATS, { kind: 'note', path: 'march' })).toBeUndefined()
+    expect(findPageChat(CHATS, null)).toBeUndefined()
   })
 })

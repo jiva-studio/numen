@@ -24,10 +24,17 @@ const FILES: readonly VaultFile[] = [
   },
 ]
 
-const mountView = (props: Partial<{ recent: string[]; query: string; downloading: string }> = {}) =>
-  mount(NotesView, {
-    props: { vaultName: 'Garden', files: FILES, recent: [], query: '', downloading: '', ...props },
-  })
+const EMPTY = { recent: [], fresh: '', query: '', downloading: '', newTitle: '' }
+
+const mountView = (
+  props: Partial<{
+    recent: string[]
+    fresh: string
+    query: string
+    downloading: string
+    newTitle: string
+  }> = {},
+) => mount(NotesView, { props: { ...EMPTY, files: FILES, ...props } })
 
 const getTitles = (view: ReturnType<typeof mountView>) =>
   view.findAll('.list-row__title').map((row) => row.text())
@@ -35,7 +42,6 @@ const getTitles = (view: ReturnType<typeof mountView>) =>
 describe('the notes of a vault', () => {
   it('lists the recent files, then every file by title, each with its quiet line', () => {
     const view = mountView({ recent: ['Peas.md'] })
-    expect(view.get('h1').text()).toBe('Garden')
     expect(getTitles(view)).toEqual(['Peas', 'Beans', 'bed.jpg', 'catalog.pdf', 'Peas'])
     expect(view.text()).toContain('Plans · PDF · not downloaded')
     expect(view.find('[data-path="catalog.pdf"] [aria-label="Not downloaded"]').exists()).toBe(true)
@@ -51,23 +57,30 @@ describe('the notes of a vault', () => {
     expect(getTitles(view)).toEqual(['Beans'])
   })
 
-  it('says so when a query finds nothing', () => {
+  it('says so when a query finds nothing and no note is offered', () => {
     expect(mountView({ query: 'kale' }).text()).toContain('No matches')
+  })
+
+  it('offers to make a note named after the query, and passes it on', async () => {
+    const view = mountView({ query: 'kale', newTitle: 'kale' })
+    expect(view.text()).not.toContain('No matches')
+
+    await view.get('[data-testid="note-list"] [data-testid="create-note"]').trigger('click')
+
+    expect(view.emitted('create')).toHaveLength(1)
   })
 
   it('says so when the vault has no files', () => {
     const view = mount(NotesView, {
-      props: { vaultName: 'Garden', files: [], recent: [], query: '', downloading: '' },
+      props: { ...EMPTY, files: [] },
     })
     expect(view.text()).toContain('No files yet')
   })
 
-  it('passes the path of a row pressed on, and Numen Sync opened', async () => {
+  it('passes the path of a row pressed on', async () => {
     const view = mountView()
     await view.get('.list-row').trigger('click')
-    await view.get('button[aria-label="Numen Sync"]').trigger('click')
     expect(view.emitted('open')).toEqual([['Beans.md']])
-    expect(view.emitted('open-sync')).toHaveLength(1)
   })
 
   it('offers to remove the download of a file other than a note that is on the phone', async () => {
@@ -92,7 +105,7 @@ describe('the notes of a vault', () => {
       isAbsent: false,
     }
     const view = mount(NotesView, {
-      props: { vaultName: 'Garden', files: [list], recent: [], query: '', downloading: '' },
+      props: { ...EMPTY, files: [list] },
     })
     expect(view.find('[data-testid="drop-download"][data-path="list.txt"]').exists()).toBe(true)
   })

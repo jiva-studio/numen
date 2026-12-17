@@ -7,25 +7,30 @@
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref, shallowRef } from 'vue'
+import { browserKeyboard, browserTimer } from '@numen/mobile-ui'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import type { Vault } from '@/entities/vault'
 import { PlexTab } from '@/pages/plex'
 import { CHATS, ask, createStoryPhone, startPlex, useListeningStandIn } from '@/testing/home'
 import { HomeScreen } from '@/pages/home'
+import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 
 const loadPhone = async () => {
   const phone = createStoryPhone()
   const vault = shallowRef<Vault>(phone.getVault())
   const lastPath = ref<string | null>(null)
+  const plexPath = ref<string | null>(null)
   const requested = shallowRef<{ readonly path: string } | null>(null)
   const plex = await startPlex({
     clients: phone.clients,
     lastPath,
+    plexPath,
     open: (path) => {
       requested.value = { path }
     },
   })
-  return { ...phone, vault, lastPath, requested, ...plex }
+  const device = { timer: browserTimer, keyboard: browserKeyboard, storage: createMemoryStorage() }
+  return { ...phone, vault, lastPath, plexPath, requested, device, ...plex }
 }
 
 type Phone = Awaited<ReturnType<typeof loadPhone>>
@@ -40,6 +45,7 @@ const meta: Meta = {
       const message = ref('')
       const onVaultOpened = (opened: Vault) => {
         phone.lastPath.value = null
+        phone.plexPath.value = null
         phone.requested.value = null
         phone.vault.value = opened
       }
@@ -55,11 +61,11 @@ const meta: Meta = {
     template: `
       <div style="position: relative; block-size: 100dvh; overflow: hidden">
         <HomeScreen :key="vault.id" v-model:message="message" :vault="vault" :notes="notes" :files="files"
-          :vaults="vaults" :identity="identity" :watch-vault="watch" :chats="chats" :ask="ask" :requested="requested"
+          :vaults="vaults" :identity="identity" :watch-vault="watch" :device="device" :chats="chats" :ask="ask" :requested="requested" :plex-path="plexPath"
           @focus="lastPath = $event" @vault-opened="onVaultOpened" @record="listen">
           <template #plex>
             <PlexTab :key="vault.id" :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath"
-              :watch="watch" :error-message="errors.join(' ')" @change="phone.emitVaultChange" />
+              :shown-path="plexPath" :watch="watch" :error-message="errors.join(' ')" @change="phone.emitVaultChange" />
           </template>
         </HomeScreen>
       </div>

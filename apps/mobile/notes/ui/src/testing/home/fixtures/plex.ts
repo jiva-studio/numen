@@ -29,10 +29,14 @@ const servePageFiles = ((input: RequestInfo | URL) => {
   )
 }) as typeof fetch
 
-/** What the phone screen hands the plex: the clients of the core, the note in focus, and where a note it opens goes. */
+/**
+ * What the phone screen hands the plex: the clients of the core, the note it is asked to show, the note it says it
+ * shows, and where a note it opens goes.
+ */
 interface PlexDeps {
   readonly clients: MobileClients
   readonly lastPath: Ref<string | null>
+  readonly plexPath: Ref<string | null>
   readonly open: (path: string) => void
 }
 
@@ -49,6 +53,7 @@ export async function startPlex(deps: PlexDeps) {
       readOpeningPath: createOpeningPathReader(notes),
       open: deps.open,
       select: (path) => {
+        deps.plexPath.value = path
         deps.lastPath.value = path
       },
       showError,

@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { NoteApi } from '../lib/note'
-import { createNote } from './createNote'
+import { createOpenNote } from './createOpenNote'
 
 const STAMP = { path: 'Kept.md', size: 10n, mtime: 1n }
 
-describe('createNote', () => {
+describe('createOpenNote', () => {
   it('counts as being read before its first read starts', () => {
     const notes: Pick<NoteApi, 'readNote' | 'writeNote'> = { readNote: vi.fn(), writeNote: vi.fn() }
 
-    expect(createNote(notes, 'Kept.md').isReading.value).toBe(true)
+    expect(createOpenNote(notes, 'Kept.md').isReading.value).toBe(true)
   })
 
   it('refuses to write while the note is still being read', async () => {
@@ -24,7 +24,7 @@ describe('createNote', () => {
       writeNote,
     }
 
-    const note = createNote(notes, 'Kept.md')
+    const note = createOpenNote(notes, 'Kept.md')
     const readPromise = note.read()
 
     const keepAnswer = await note.keep()
@@ -46,7 +46,7 @@ describe('createNote', () => {
       writeNote,
     }
 
-    const note = createNote(notes, 'Gone.md')
+    const note = createOpenNote(notes, 'Gone.md')
     const readAnswer = await note.read()
 
     expect(readAnswer).toStrictEqual({ ok: false, error: 'not found' })
@@ -73,7 +73,7 @@ describe('createNote', () => {
       )
     const notes: Pick<NoteApi, 'readNote' | 'writeNote'> = { readNote, writeNote }
 
-    const note = createNote(notes, 'Kept.md')
+    const note = createOpenNote(notes, 'Kept.md')
     await note.read()
 
     const secondRead = note.read()
@@ -95,7 +95,7 @@ describe('createNote', () => {
       writeNote,
     }
 
-    const note = createNote(notes, 'Kept.md')
+    const note = createOpenNote(notes, 'Kept.md')
     await note.read()
 
     note.prose.value = 'Two lines.\n'

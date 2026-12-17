@@ -33,8 +33,9 @@ function onVaultOpened(vault: Vault): void {
       :vaults="services.vaults"
       :identity="services.identity"
       :watch-vault="services.watchVault"
+      :device="services.device"
       :requested="services.focus.requested.value"
-      :focus-path="services.focus.lastPath.value"
+      :plex-path="services.focus.plexPath.value"
       @focus="services.focus.setLastPath"
       @vault-opened="onVaultOpened"
     >
@@ -43,6 +44,7 @@ function onVaultOpened(vault: Vault): void {
           :kinds="services.phone.kinds.value"
           :styles="services.phone.styles"
           :path="services.focus.lastPath.value"
+          :shown-path="services.focus.plexPath.value"
           :watch="services.watchVault"
           :error-message="services.focus.errorMessage.value"
           @change="services.phone.emitVaultChange"

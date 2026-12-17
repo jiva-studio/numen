@@ -1,18 +1,20 @@
 <script setup lang="ts">
 /**
- * The foot of the home screen: the floating bar, and above it the files a search on the plex finds or the answer
+ * The foot of the home screen: the floating bar, and above it one card: the files a search on the plex finds with the
+ * row that makes `newNote`, the choice of what that note is to the focus while `newNote` waits for it, or the answer
  * the agent gave outside its chat. The avatar of the vault opens the vaults; on a page the bar offers Back, and Edit
  * or Done for a note.
  */
 import { computed } from 'vue'
-import { AnswerCard, FloatingBar } from '@numen/mobile-ui'
+import { AnswerCard, FloatingBar, RiseTransition } from '@numen/mobile-ui'
+import type { NoteRole } from '@/entities/note'
 import { getVaultAvatar } from '@/entities/vault'
 import { CHAT_WORDS } from '@/features/agent-chat'
+import { NoteRoleChoice } from '@/features/note-create'
 import { VIEWS } from '../../model/screens'
 import { getBarWords, WORDS } from '../../words'
 import PageButtons from '../PageButtons/PageButtons.vue'
 import SearchResults from '../SearchResults/SearchResults.vue'
-import type { NoteLink } from '../../lib/home'
 import type { HomeFootProps } from './HomeFoot.types'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -26,7 +28,8 @@ const message = defineModel<string>('message', { default: '' })
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{
   'open-item': [path: string]
-  'create-note': [title: string, link: NoteLink | null]
+  'create-note': []
+  'choose-role': [role: NoteRole]
   'open-answer': []
   'undo-answer': []
   'dismiss-answer': []
@@ -52,6 +55,14 @@ function onOpenItem(path: string): void {
   emit('open-item', path)
 }
 
+function onCreateNote(): void {
+  emit('create-note')
+}
+
+function onChooseRole(role: NoteRole): void {
+  emit('choose-role', role)
+}
+
 function onSend(text: string): void {
   emit('send', text)
 }
@@ -63,18 +74,26 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
 
 <template>
   <div class="home-foot">
-    <Transition name="home-foot-rise">
+    <RiseTransition mode="out-in">
+      <NoteRoleChoice
+        v-if="isPlexSearch && newNote.isChoosing"
+        key="roles"
+        :title="newNote.title"
+        @choose="onChooseRole"
+      />
       <SearchResults
-        v-if="isPlexSearch"
+        v-else-if="isPlexSearch"
+        key="found"
         :files="files"
         :query="query"
         :downloading="downloading"
+        :new-title="newNote.title"
         @open="onOpenItem"
-        :from="from"
-        @create="(title, link) => emit('create-note', title, link)"
+        @create="onCreateNote"
       />
       <AnswerCard
         v-else-if="answer"
+        key="answer"
         :text="answer.text"
         :action-label="answer.canUndo ? CHAT_WORDS.undo : ''"
         :open-label="CHAT_WORDS.openChat"
@@ -82,7 +101,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         @act="emit('undo-answer')"
         @dismiss="emit('dismiss-answer')"
       />
-    </Transition>
+    </RiseTransition>
     <FloatingBar
       v-model:view="view"
       v-model:query="query"
@@ -112,26 +131,6 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
 </template>
 
 <style scoped>
-.home-foot-rise-enter-active,
-.home-foot-rise-leave-active {
-  transition:
-    opacity var(--numen-motion) ease-out,
-    transform var(--numen-motion) ease-out;
-}
-
-.home-foot-rise-enter-from,
-.home-foot-rise-leave-to {
-  opacity: 0;
-  transform: translateY(0.5rem);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .home-foot-rise-enter-active,
-  .home-foot-rise-leave-active {
-    transition: none;
-  }
-}
-
 .home-foot {
   position: absolute;
   z-index: 6;

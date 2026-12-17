@@ -4,11 +4,12 @@ import HomeViews from './HomeViews.vue'
 
 const CHATS = [{ id: 'march', title: 'March', when: 'Now', turns: [] }]
 const PROPS = {
-  vaultName: 'Garden',
   files: [],
   recent: [],
+  fresh: '',
   query: '',
   downloading: '',
+  newTitle: '',
   chats: CHATS,
 }
 
@@ -24,9 +25,11 @@ describe('the views of a vault', () => {
     expect(views.emitted('open-chat')).toEqual([['march']])
   })
 
-  it('pass on Numen Sync opened from the notes', async () => {
-    const views = mount(HomeViews, { props: { ...PROPS, modelValue: 'notes' } })
-    await views.get('[data-testid="open-sync"]').trigger('click')
-    expect(views.emitted('open-sync')).toHaveLength(1)
+  it('pass on a note made from the notes', async () => {
+    const views = mount(HomeViews, {
+      props: { ...PROPS, modelValue: 'notes', query: 'Seeds', newTitle: 'Seeds' },
+    })
+    await views.get('[data-testid="create-note"]').trigger('click')
+    expect(views.emitted('create-note')).toHaveLength(1)
   })
 })

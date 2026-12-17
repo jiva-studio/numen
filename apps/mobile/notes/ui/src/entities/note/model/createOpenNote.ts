@@ -5,7 +5,7 @@ import type { NoteApi, NoteBaseline } from '../lib/note'
 const NOT_READ_ERROR = 'The note has not been read yet.'
 
 /** The note at `path`: the prose being edited, and the version of it the core last gave. */
-export function createNote(notes: Pick<NoteApi, 'readNote' | 'writeNote'>, path: string) {
+export function createOpenNote(notes: Pick<NoteApi, 'readNote' | 'writeNote'>, path: string) {
   const prose = ref('')
   const isReading = ref(true)
   let hasRead = false

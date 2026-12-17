@@ -19,10 +19,16 @@ interface NoteRead {
   readonly stamp: NoteStamp | null
 }
 
-/** The calls of the note service, in the window's own types. */
 /** What a new note is to the note it is made from. */
 export type NoteRole = 'parent' | 'child' | 'jump'
 
+/** The note a new one is made from, and what the new one is to it. */
+export interface NoteLink {
+  readonly from: string
+  readonly role: NoteRole
+}
+
+/** The calls of the note service, in the window's own types. */
 export interface NoteApi {
   /** The note the vault opens on, and null while it has none. */
   getOpeningPath(): Promise<string | null>

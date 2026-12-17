@@ -36,6 +36,7 @@ export function createStoryPhone() {
   return {
     clients: core.clients,
     getVault: () => ({ id: core.getVault().id, name: core.getVault().name }),
+    getEntries: () => core.getVault().entries,
     notes: createNoteApi(core.clients.notes),
     files: createFileApi(core.clients.files),
     vaults: createVaultApi(core.clients, '/phone'),
