@@ -6,8 +6,7 @@
  * note the vault opens with is the first. A vault opened from the sheet of vaults is emitted as `vault-opened`. A
  * message is put to `ask`; without one no agent answers, and the message stays in its chat.
  */
-import { computed, onMounted, ref, watch } from 'vue'
-import { reportFailure, runInBackground } from '@numen/ui'
+import { computed, ref, watch } from 'vue'
 import { ScreenSwitch, browserKeyboard, browserTimer } from '@numen/mobile-ui'
 import type { Vault } from '@/entities/vault'
 import { CHAT_WORDS, ChatPage, useChats } from '@/features/agent-chat'
@@ -17,6 +16,8 @@ import { LAYERS } from '../../model/screens'
 import { useNotice } from '../../model/useNotice'
 import { usePage } from '../../model/usePage'
 import { useVaultItems } from '../../model/useVaultItems'
+import { usePlexFocus } from '../../model/usePlexFocus'
+import { useSearch } from '../../model/useSearch'
 import HomeFoot from '../HomeFoot/HomeFoot.vue'
 import HomeNotice from '../HomeNotice/HomeNotice.vue'
 import HomeViews from '../HomeViews/HomeViews.vue'
@@ -45,12 +46,10 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const view = ref('plex')
-const query = ref('')
-const isSearching = ref(false)
+const { query, isSearching } = useSearch()
 const isVaultsOpen = ref(false)
 const isSwitching = ref(false)
-const openingPath = ref('')
-const from = computed(() => props.focusPath ?? openingPath.value)
+const from = usePlexFocus(props.notes, () => props.focusPath)
 const notice = useNotice(props.timer)
 const pages = usePage(props.vault.id)
 const items = useVaultItems({
@@ -79,17 +78,6 @@ const answer = computed(() => {
 })
 
 /* --------------------------------- Hooks ---------------------------------- */
-onMounted(() => {
-  runInBackground(
-    props.notes.getOpeningPath().then((path) => {
-      openingPath.value = path ?? ''
-    }),
-    reportFailure,
-  )
-})
-watch(isSearching, (open) => {
-  if (!open) query.value = ''
-})
 watch(
   () => props.requested,
   (asked) => {

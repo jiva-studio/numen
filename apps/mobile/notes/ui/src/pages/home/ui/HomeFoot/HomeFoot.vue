@@ -73,16 +73,16 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         :from="from"
         @create="(title, link) => emit('create-note', title, link)"
       />
+      <AnswerCard
+        v-else-if="answer"
+        :text="answer.text"
+        :action-label="answer.canUndo ? CHAT_WORDS.undo : ''"
+        :open-label="CHAT_WORDS.openChat"
+        @open="emit('open-answer')"
+        @act="emit('undo-answer')"
+        @dismiss="emit('dismiss-answer')"
+      />
     </Transition>
-    <AnswerCard
-      v-else-if="answer"
-      :text="answer.text"
-      :action-label="answer.canUndo ? CHAT_WORDS.undo : ''"
-      :open-label="CHAT_WORDS.openChat"
-      @open="emit('open-answer')"
-      @act="emit('undo-answer')"
-      @dismiss="emit('dismiss-answer')"
-    />
     <FloatingBar
       v-model:view="view"
       v-model:query="query"
