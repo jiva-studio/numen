@@ -39,6 +39,17 @@ describe('createDevNumenCore start', () => {
 
     await expect(core.start()).rejects.toThrow(NOT_RUNNING)
   })
+
+  it.each([
+    ['the port is a text', { ...DEV_CORE, port: '41234' }],
+    ['the folder is missing', { port: 41234, token: 't0ken', syncService: 'test.sync.service' }],
+    ['the token is not a text', { ...DEV_CORE, token: null }],
+    ['the sync service is missing', { port: 41234, token: 't0ken', dir: '/home/dev/.cache/numen/mobile-dev' }],
+  ])('rejects when %s', async (_, line) => {
+    const { core } = createCore(JSON.stringify(line))
+
+    await expect(core.start()).rejects.toThrow(NOT_RUNNING)
+  })
 })
 
 describe('createDevNumenCore recovery words', () => {
@@ -52,6 +63,14 @@ describe('createDevNumenCore recovery words', () => {
     await core.markRecoveryWordsSaved()
     expect(await core.getRecoveryWordsState()).toStrictEqual({ isKept: true, isSaved: true })
     expect(await core.readRecoveryWords()).toStrictEqual({ words: WORDS })
+  })
+
+  it('marks nothing saved while no words are kept', async () => {
+    const { core } = createCore(DEV_CORE_LINE)
+
+    await core.markRecoveryWordsSaved()
+
+    expect(await core.getRecoveryWordsState()).toStrictEqual({ isKept: false, isSaved: false })
   })
 
   it('rejects reading words that were never kept', async () => {

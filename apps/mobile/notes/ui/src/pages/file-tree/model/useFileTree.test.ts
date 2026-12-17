@@ -28,19 +28,28 @@ function createFilesStub(rows: FileRow[], overrides: Partial<FileApi> = {}) {
 }
 
 function mountTree(files: FileApi, open: (path: string) => void = vi.fn()) {
+  let firstError: string | undefined
   let tree!: ReturnType<typeof useFileTree>
   const wrapper = mount(
     defineComponent({
       setup() {
         tree = useFileTree(files, open)
+        firstError = tree.errorMessage.value
         return () => h('div')
       },
     }),
   )
-  return { tree, wrapper, open }
+  return { tree, wrapper, open, getFirstError: () => firstError }
 }
 
 describe('useFileTree', () => {
+  it('draws no error before the folder is first listed', () => {
+    const { getFirstError, wrapper } = mountTree(createFilesStub([]))
+
+    expect(getFirstError()).toBe('')
+    wrapper.unmount()
+  })
+
   it('starts with empty folder and error message before the initial listing resolves', async () => {
     const files = createFilesStub([], {
       listFiles: vi.fn(() => new Promise<FileRow[]>(() => undefined)),

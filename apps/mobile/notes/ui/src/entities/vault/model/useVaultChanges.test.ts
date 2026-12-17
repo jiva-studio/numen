@@ -1,7 +1,7 @@
 /**
  * Following the changes of the vault while a part of the page is shown.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { VaultChangeEvent } from '@numen/plugin-host'
@@ -60,4 +60,36 @@ describe('useVaultChanges', () => {
     expect(changes).toStrictEqual([{ paths: ['Soup.md'] }])
     wrapper.unmount()
   })
+
+  it('opens no stream again and waits for nothing once the component is unmounted', async () => {
+    const stream = createVaultStream()
+    const { wrapper } = follow(stream)
+    await flushPromises()
+    vi.useFakeTimers()
+
+    wrapper.unmount()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(5_000)
+
+    expect(stream.opened).toHaveLength(1)
+  })
+
+  it('follows again after the connection to the core failed', async () => {
+    const stream = createVaultStream()
+    const { wrapper, changes } = follow(stream)
+    await flushPromises()
+
+    stream.fail(new TypeError('Failed to fetch'))
+    await vi.waitFor(() => expect(stream.opened).toHaveLength(2), { timeout: 5_000 })
+    stream.send({ paths: ['Soup.md'] })
+    await flushPromises()
+
+    expect(changes).toStrictEqual([{ paths: ['Soup.md'] }])
+    wrapper.unmount()
+  })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })

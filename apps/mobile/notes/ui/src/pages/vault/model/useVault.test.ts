@@ -3,7 +3,7 @@
  * notes, exercised through the real NoteApi over a stubbed transport.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, shallowRef } from 'vue'
+import { defineComponent, h, shallowRef, type ShallowRef } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { NOTE_ERROR_CODE, createBearerTransport } from '@numen/core-client'
 import { formatErrorCodeMessage } from '@numen/result'
@@ -176,5 +176,86 @@ describe('useVault last note', () => {
 
     expect(getVault().lastPath.value).toBeNull()
     wrapper.unmount()
+  })
+})
+
+describe('useVault reading the opening note', () => {
+  /** Two clients of the core: the first answers its opening note when the test answers it, the second at once. */
+  function answerTwoCores() {
+    let answerFirst: (answer: Response) => void = () => undefined
+    let failFirst: (why: Error) => void = () => undefined
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+      const url = String(input instanceof Request ? input.url : input)
+      if (!url.endsWith('/GetOpeningNote')) return Promise.resolve(createResponse({}))
+      if (url.startsWith('http://127.0.0.1:2/')) return Promise.resolve(createResponse({ note: { path: 'New.md' } }))
+      return new Promise<Response>((resolve, reject) => {
+        answerFirst = resolve
+        failFirst = reject
+      })
+    })
+    const first = createNoteApi(createMobileClients(createBearerTransport('http://127.0.0.1:1', 't0ken')).notes)
+    const second = createNoteApi(createMobileClients(createBearerTransport('http://127.0.0.1:2', 't0ken')).notes)
+    return {
+      first,
+      second,
+      answerFirst: (path: string) => answerFirst(createResponse({ note: { path } })),
+      failFirst: () => failFirst(new TypeError('Failed to fetch')),
+    }
+  }
+
+  function mountOn(notes: ShallowRef<NoteApi | null>) {
+    let vault!: ReturnType<typeof useVault>
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          vault = useVault(() => notes.value)
+          return () => h('div')
+        },
+      }),
+    )
+    return { wrapper, getVault: () => vault }
+  }
+
+  it('opens the note of the newer core when the older one answers last', async () => {
+    const cores = answerTwoCores()
+    const notes = shallowRef<NoteApi | null>(cores.first)
+    const { wrapper, getVault } = mountOn(notes)
+    await flushPromises()
+
+    notes.value = cores.second
+    await flushPromises()
+    cores.answerFirst('Old.md')
+    await flushPromises()
+
+    expect(getVault().editingPath.value).toBe('New.md')
+    wrapper.unmount()
+  })
+
+  it('says nothing of the older core that failed after the newer one answered', async () => {
+    const cores = answerTwoCores()
+    const notes = shallowRef<NoteApi | null>(cores.first)
+    const { wrapper, getVault } = mountOn(notes)
+    await flushPromises()
+
+    notes.value = cores.second
+    await flushPromises()
+    cores.failFirst()
+    await flushPromises()
+
+    expect(getVault().errorMessage.value).toBe('')
+    wrapper.unmount()
+  })
+
+  it('opens nothing the core answers after the vault was closed', async () => {
+    const cores = answerTwoCores()
+    const notes = shallowRef<NoteApi | null>(cores.first)
+    const { wrapper, getVault } = mountOn(notes)
+    await flushPromises()
+
+    wrapper.unmount()
+    cores.answerFirst('Old.md')
+    await flushPromises()
+
+    expect(getVault().editingPath.value).toBeNull()
   })
 })

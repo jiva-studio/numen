@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NOTE_ERROR_CODE, createBearerTransport } from '@numen/core-client'
 import { formatErrorCodeMessage } from '@numen/result'
 import { createMobileClients } from '@/shared/api/clients'
-import { createNoteApi } from './notes'
+import { createNoteApi, createOpeningPathReader } from './notes'
 
 /** The file a note was read from, as the wire writes it. */
 const FILE = { path: 'Kept.md', size: '10', mtime: '7' }
@@ -40,6 +40,20 @@ describe('createNoteApi.getOpeningPath', () => {
     const { api } = answerWith({})
 
     expect(await api.getOpeningPath()).toBeNull()
+  })
+})
+
+describe('createOpeningPathReader', () => {
+  it('reads the path of the note the vault opens with', async () => {
+    const { api } = answerWith({ note: { path: 'Physics.md' } })
+
+    expect(await createOpeningPathReader(api)()).toBe('Physics.md')
+  })
+
+  it('reads the empty path for a vault with no opening note', async () => {
+    const { api } = answerWith({})
+
+    expect(await createOpeningPathReader(api)()).toBe('')
   })
 })
 
