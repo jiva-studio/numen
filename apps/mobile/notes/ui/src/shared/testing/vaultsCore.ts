@@ -31,7 +31,7 @@ export function createVaultsCore(vaults: readonly CoreVault[], remote: readonly 
     return made
   }
 
-  const answers: Record<string, (body: Record<string, unknown>) => object> = {
+  const answers: Partial<Record<string, (body: Record<string, unknown>) => object>> = {
     GetVaultState: () => {
       const open = list.find((one) => one.id === openId)
       return { id: open?.id ?? '', name: open?.name ?? '', path: open?.path ?? '' }
@@ -52,11 +52,10 @@ export function createVaultsCore(vaults: readonly CoreVault[], remote: readonly 
     AddVault: (body) => ({ vault: addVault(String(body.path), String(body.name)) }),
     ListRemoteVaults: () => ({ vaults: synced }),
     OpenRemoteVault: (body) => {
-      const index = synced.findIndex((one) => one.remoteId === body.remoteId)
-      const target = synced[index]
+      const target = synced.find((one) => one.remoteId === body.remoteId)
       if (target === undefined) return { error: 'ERROR_CODE_INVALID', detail: 'no such synced vault' }
       const made = addVault(String(body.path), target.name)
-      synced[index] = { ...target, vaultId: made.id }
+      synced.splice(synced.indexOf(target), 1, { ...target, vaultId: made.id })
       return { vaultId: made.id }
     },
   }
