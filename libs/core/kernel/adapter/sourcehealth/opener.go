@@ -21,33 +21,31 @@ type Binding[S Source] interface {
 	OpenSource(ctx context.Context, isWatching bool, pluginID string) (S, func() error, error)
 }
 
-// Opener opens the search source the binding chooses, lists the plugins a person has to choose among, and has the
-// health of the plugin it opens follow every read of its description.
+// Opener opens the search source the binding chooses and has the health of the plugins follow the choice and every
+// read of the description of the source.
 type Opener[S Source] struct {
-	binding  Binding[S]
-	unchosen *pluginhealth.ReportUnchosenSearchSources
-	follow   *pluginhealth.FollowSearchSource
+	binding Binding[S]
+	follow  *pluginhealth.FollowSearchSource
 }
 
-// NewOpener returns the opener over the binding, the report of the plugins left unchosen and the report of the reads.
-func NewOpener[S Source](
-	binding Binding[S], unchosen *pluginhealth.ReportUnchosenSearchSources, follow *pluginhealth.FollowSearchSource,
-) Opener[S] {
-	return Opener[S]{binding: binding, unchosen: unchosen, follow: follow}
+// NewOpener returns the opener over the binding and the use case that reports the health of the source.
+func NewOpener[S Source](binding Binding[S], follow *pluginhealth.FollowSearchSource) Opener[S] {
+	return Opener[S]{binding: binding, follow: follow}
 }
 
-// OpenSource chooses the source, reports the plugins left unchosen, opens the chosen one and reports every read of
-// its description from now on. A source that is not opened reports nothing.
+// OpenSource chooses the source, opens the chosen one and reports the plugins left unchosen and every read of the
+// description of the source from now on.
 func (o Opener[S]) OpenSource(ctx context.Context, isWatching bool) (S, func() error, error) {
 	var none S
 	choice, err := o.binding.ChooseSource()
 	if err != nil {
 		return none, func() error { return nil }, err
 	}
-	o.unchosen.Execute(choice.Unchosen)
 	source, closeSource, err := o.binding.OpenSource(ctx, isWatching, choice.PluginID)
+	var opened pluginhealth.ReadErrorSource
 	if source != none {
-		o.follow.Execute(source)
+		opened = source
 	}
+	o.follow.Execute(choice.Unchosen, opened)
 	return source, closeSource, err
 }

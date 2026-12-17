@@ -13,7 +13,6 @@ const (
 	searchSourceKey    = "search.source"
 )
 
-// unchosenSearchSourceText is the text of the search item of each plugin left unchosen.
 const unchosenSearchSourceText = "Several plugins offer search by meaning. Choose one in Settings › Search."
 
 // ReportUnchosenSearchSources lists, as the search item of each, the plugins that offer a search source while the

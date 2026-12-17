@@ -7,17 +7,24 @@ type ReadErrorSource interface {
 	WatchReadError(fn func(error))
 }
 
-// FollowSearchSource lists the failed reads of the description of a search source, and removes the item of a
-// read that succeeds.
-type FollowSearchSource struct{ report *ReportSearchSource }
-
-// NewFollowSearchSource returns the use case over the report.
-func NewFollowSearchSource(report *ReportSearchSource) *FollowSearchSource {
-	return &FollowSearchSource{report: report}
+// FollowSearchSource lists the plugins left unchosen as the search source and the failed reads of the description of
+// the opened source, and removes the item of a read that succeeds.
+type FollowSearchSource struct {
+	report   *ReportSearchSource
+	unchosen *ReportUnchosenSearchSources
 }
 
-// Execute reports every read of the source from now on.
-func (u *FollowSearchSource) Execute(source ReadErrorSource) {
+// NewFollowSearchSource returns the use case over the report of the reads and the report of the unchosen plugins.
+func NewFollowSearchSource(report *ReportSearchSource, unchosen *ReportUnchosenSearchSources) *FollowSearchSource {
+	return &FollowSearchSource{report: report, unchosen: unchosen}
+}
+
+// Execute reports the plugins of unchosen, and every read of source from now on. A nil source is none opened.
+func (u *FollowSearchSource) Execute(unchosen []string, source ReadErrorSource) {
+	u.unchosen.Execute(unchosen)
+	if source == nil {
+		return
+	}
 	pluginID := source.PluginID()
 	source.WatchReadError(func(err error) { u.report.Execute(pluginID, err) })
 }

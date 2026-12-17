@@ -71,7 +71,6 @@ func startSources(t *testing.T, ids ...string) installedSources {
 	return installedSources{roles: pluginhost.Join(host), ids: ids, servers: servers}
 }
 
-// openSource chooses the source by the value of the setting and opens it.
 func (s installedSources) openSource(t *testing.T, setting string) (*sourcebridge.Source, searchsource.Choice) {
 	t.Helper()
 	binding := sourcebridge.Binding{

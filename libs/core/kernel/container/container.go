@@ -247,9 +247,8 @@ func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEnd
 		Descriptions:  getPluginEndpoints(endpoints).sourceDescriptions,
 		Chunks:        res.chunks,
 	}
-	unchosen := pluginhealth.NewReportUnchosenSearchSources(exec.Health)
-	follow := pluginhealth.NewFollowSearchSource(pluginhealth.NewReportSearchSource(exec.Health))
-	return sourcehealth.NewOpener[*sourcebridge.Source](binding, unchosen, follow).OpenSource
+	follow := pluginhealth.NewFollowSearchSource(pluginhealth.NewReportSearchSource(exec.Health), pluginhealth.NewReportUnchosenSearchSources(exec.Health))
+	return sourcehealth.NewOpener[*sourcebridge.Source](binding, follow).OpenSource
 }
 
 func newPluginInstall(c Config, prefs *PluginPreferences, endpoints *PluginEndpoints, res *Resources) pluginInstall {
