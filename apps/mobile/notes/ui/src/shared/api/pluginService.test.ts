@@ -207,13 +207,13 @@ describe('createPluginCaller.stream as the core flushes it', () => {
     expect(await reading).toStrictEqual({ items: [{ n: 1 }], result: null })
   })
 
-  it('lets go of the stream once the end event arrives', async () => {
+  it('cancels the stream once the end event arrives', async () => {
     const { reading, stream } = await open()
 
     stream.write('event: end\ndata: {}\n\n')
 
     expect(await reading).toStrictEqual({ items: [], result: null })
-    expect(stream.isReleased()).toBe(true)
+    expect(stream.isCancelled()).toBe(true)
   })
 
   it.each([

@@ -7,7 +7,6 @@
 /** One request the page sent. */
 export interface PluginRequest {
   readonly url: string
-  /** The HTTP method the request was sent with. */
   readonly verb: string
   readonly method: string
   readonly headers: Headers
@@ -26,8 +25,8 @@ export interface OpenStream {
   writeBytes(bytes: Uint8Array): void
   /** Closes the stream without an end event, as a core that stopped does. */
   close(): void
-  /** Whether the page let go of the stream. */
-  isReleased(): boolean
+  /** Whether the page cancelled the stream. */
+  isCancelled(): boolean
 }
 
 type Answer = unknown | ((body: unknown) => unknown)
@@ -65,7 +64,7 @@ function readRequest(input: RequestInfo | URL, init?: RequestInit): PluginReques
 function openStream(request: PluginRequest, signal: AbortSignal | null): { stream: OpenStream; response: Response } {
   let controller!: ReadableStreamDefaultController<Uint8Array>
   let isClosed = false
-  let isReleased = false
+  let isCancelled = false
   const close = (): void => {
     if (isClosed) return
     isClosed = true
@@ -77,7 +76,7 @@ function openStream(request: PluginRequest, signal: AbortSignal | null): { strea
     },
     cancel: () => {
       isClosed = true
-      isReleased = true
+      isCancelled = true
     },
   })
   const writeBytes = (bytes: Uint8Array): void => {
@@ -104,7 +103,7 @@ function openStream(request: PluginRequest, signal: AbortSignal | null): { strea
     write,
     writeBytes,
     close,
-    isReleased: () => isReleased,
+    isCancelled: () => isCancelled,
   }
   return { stream, response: new Response(body, { headers: { 'content-type': 'text/event-stream' } }) }
 }

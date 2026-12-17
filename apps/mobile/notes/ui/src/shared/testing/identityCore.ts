@@ -51,7 +51,6 @@ export const COMPUTER_WORDS = [
 interface IdentityCoreOptions {
   readonly readsUntilRestored?: number
   readonly isChainOutdated?: boolean
-  /** How many of the first calls of each method fail: the core is away, or the identity could not be saved. */
   readonly failingCalls?: {
     readonly getIdentity?: number
     readonly generateRecoveryWords?: number

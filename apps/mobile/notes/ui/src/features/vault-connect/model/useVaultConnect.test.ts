@@ -9,7 +9,6 @@ import { createPluginFetch, PluginRefusal } from '@/shared/testing/pluginFetch'
 import { PHONE_VAULT_ID, SYNC_SERVICE, createRemoteVault } from '@/shared/testing/syncWire'
 import { useVaultConnect } from './useVaultConnect'
 
-/** Holds the requests of one method of the plugin until it is opened, as a slow network does. */
 function createGate() {
   let held: string | undefined
   let release: () => void = () => undefined
