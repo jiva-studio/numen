@@ -25,7 +25,8 @@ const FAILURE_TEXTS: Readonly<Partial<Record<IdentityFailure['error'], string>>>
   chainOutdated: WORDS.chainOutdated,
 }
 
-const describeFailure = (failure: IdentityFailure): string => FAILURE_TEXTS[failure.error] ?? failure.message
+const describeFailure = (failure: IdentityFailure): string =>
+  FAILURE_TEXTS[failure.error] ?? failure.message
 
 const readIdentity = (info: PhoneIdentity): PhoneIdentity => ({
   accountFingerprint: info.accountFingerprint,
@@ -53,7 +54,9 @@ export function createIdentityApi(rpc: MobileClients['identity']): IdentityApi {
     createIdentity: (words) =>
       runCall(async () => {
         const created = await account.create(words)
-        return created.ok ? asValue(readIdentity(created.value)) : asFailure(describeFailure(created.error))
+        return created.ok
+          ? asValue(readIdentity(created.value))
+          : asFailure(describeFailure(created.error))
       }),
     startRestore: (words) =>
       runCall(async () => {

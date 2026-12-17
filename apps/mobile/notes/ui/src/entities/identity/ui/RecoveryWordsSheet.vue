@@ -5,7 +5,7 @@
  * tick.
  */
 import { ref } from 'vue'
-import { IonButton, IonCheckbox, type CheckboxCustomEvent } from '@ionic/vue'
+import { Button } from '@numen/ui'
 import { WORDS } from '../words'
 import RecoveryWordList from './RecoveryWordList.vue'
 
@@ -19,8 +19,8 @@ const emit = defineEmits<{ share: []; copy: []; finish: [isSaved: boolean] }>()
 const isSaved = ref(false)
 
 /* -------------------------------- Handlers -------------------------------- */
-function onSavedChange(event: CheckboxCustomEvent): void {
-  isSaved.value = event.detail.checked
+function onSavedChange(event: Event): void {
+  if (event.target instanceof HTMLInputElement) isSaved.value = event.target.checked
 }
 </script>
 
@@ -29,26 +29,36 @@ function onSavedChange(event: CheckboxCustomEvent): void {
     <p class="words-sheet__hint">{{ WORDS.wordsHint }}</p>
     <RecoveryWordList :words="words" />
     <div class="words-sheet__actions">
-      <IonButton fill="outline" expand="block" data-testid="save-words" @click="emit('share')">
+      <Button
+        class="words-sheet__action"
+        variant="outline"
+        data-testid="save-words"
+        @click="emit('share')"
+      >
         {{ WORDS.share }}
-      </IonButton>
-      <IonButton fill="outline" expand="block" data-testid="copy-words" @click="emit('copy')">
+      </Button>
+      <Button
+        class="words-sheet__action"
+        variant="outline"
+        data-testid="copy-words"
+        @click="emit('copy')"
+      >
         {{ WORDS.copy }}
-      </IonButton>
+      </Button>
     </div>
     <p class="words-sheet__caution">{{ WORDS.nobodyRecovers }}</p>
-    <IonCheckbox
-      class="words-sheet__check"
-      label-placement="end"
-      justify="start"
-      :checked="isSaved"
-      data-testid="words-saved"
-      @ion-change="onSavedChange"
-      >{{ WORDS.wordsSaved }}</IonCheckbox
+    <label class="words-sheet__check">
+      <input type="checkbox" :checked="isSaved" data-testid="words-saved" @change="onSavedChange" />
+      <span>{{ WORDS.wordsSaved }}</span>
+    </label>
+    <Button
+      class="words-sheet__action"
+      :disabled="isBusy"
+      data-testid="continue"
+      @click="emit('finish', isSaved)"
     >
-    <IonButton expand="block" :disabled="isBusy" data-testid="continue" @click="emit('finish', isSaved)">
       {{ action }}
-    </IonButton>
+    </Button>
   </section>
 </template>
 
@@ -62,7 +72,7 @@ function onSavedChange(event: CheckboxCustomEvent): void {
 .words-sheet__hint,
 .words-sheet__caution {
   margin: 0;
-  color: var(--numen-text-2);
+  color: var(--numen-hushed);
   line-height: var(--numen-line-height-relaxed);
 }
 
@@ -76,12 +86,21 @@ function onSavedChange(event: CheckboxCustomEvent): void {
   gap: 0.75rem;
 }
 
-.words-sheet__actions ion-button {
-  margin: 0;
+.words-sheet__action {
+  inline-size: 100%;
   min-block-size: 3rem;
 }
 
 .words-sheet__check {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
   min-block-size: 3rem;
+}
+
+.words-sheet__check input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  accent-color: var(--numen-accent);
 }
 </style>

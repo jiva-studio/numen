@@ -1,0 +1,154 @@
+<script setup lang="ts">
+/**
+ * The foot of the home screen: the floating bar, and above it one card: the files a search on the plex finds with the
+ * row that makes `newNote`, the choice of what that note is to the focus while `newNote` waits for it, or the answer
+ * the agent gave outside its chat. The avatar of the vault opens the vaults; on a page the bar offers Back, and Edit
+ * or Done for a note.
+ */
+import { computed } from 'vue'
+import { AnswerCard, FloatingBar, RiseTransition } from '@numen/mobile-ui'
+import type { NoteRole } from '@/entities/note'
+import { getVaultAvatar } from '@/entities/vault'
+import { CHAT_WORDS } from '@/features/agent-chat'
+import { NoteRoleChoice } from '@/features/note-create'
+import { VIEWS } from '../../model/screens'
+import { getBarWords, WORDS } from '../../words'
+import PageButtons from '../PageButtons/PageButtons.vue'
+import SearchResults from '../SearchResults/SearchResults.vue'
+import type { HomeFootProps } from './HomeFoot.types'
+
+/* --------------------------------- Props ---------------------------------- */
+const props = defineProps<HomeFootProps>()
+
+const view = defineModel<string>('view', { default: 'plex' })
+const query = defineModel<string>('query', { default: '' })
+const isSearching = defineModel<boolean>('searching', { default: false })
+const message = defineModel<string>('message', { default: '' })
+
+/* --------------------------------- Events --------------------------------- */
+const emit = defineEmits<{
+  'open-item': [path: string]
+  'create-note': []
+  'choose-role': [role: NoteRole]
+  'open-answer': []
+  'undo-answer': []
+  'dismiss-answer': []
+  'open-vaults': []
+  send: [text: string]
+  record: [step: 'start' | 'stop' | 'cancel']
+  back: []
+  edit: []
+}>()
+
+/* --------------------------------- State ---------------------------------- */
+const words = computed(() => getBarWords(props.vault.name))
+const avatar = computed(() => ({
+  ...getVaultAvatar(props.vault.id, props.vault.name),
+  label: `${props.vault.name}, ${WORDS.switchVault}`,
+}))
+const isPlexSearch = computed(
+  () => view.value === 'plex' && isSearching.value && query.value.trim() !== '',
+)
+
+/* -------------------------------- Handlers -------------------------------- */
+function onOpenItem(path: string): void {
+  emit('open-item', path)
+}
+
+function onCreateNote(): void {
+  emit('create-note')
+}
+
+function onChooseRole(role: NoteRole): void {
+  emit('choose-role', role)
+}
+
+function onSend(text: string): void {
+  emit('send', text)
+}
+
+function onRecord(step: 'start' | 'stop' | 'cancel'): void {
+  emit('record', step)
+}
+</script>
+
+<template>
+  <div class="home-foot">
+    <RiseTransition mode="out-in">
+      <NoteRoleChoice
+        v-if="isPlexSearch && newNote.isChoosing"
+        key="roles"
+        :title="newNote.title"
+        @choose="onChooseRole"
+      />
+      <SearchResults
+        v-else-if="isPlexSearch"
+        key="found"
+        :files="files"
+        :query="query"
+        :downloading="downloading"
+        :new-title="newNote.title"
+        @open="onOpenItem"
+        @create="onCreateNote"
+      />
+      <AnswerCard
+        v-else-if="answer"
+        key="answer"
+        :text="answer.text"
+        :action-label="answer.canUndo ? CHAT_WORDS.undo : ''"
+        :open-label="CHAT_WORDS.openChat"
+        @open="emit('open-answer')"
+        @act="emit('undo-answer')"
+        @dismiss="emit('dismiss-answer')"
+      />
+    </RiseTransition>
+    <FloatingBar
+      v-model:view="view"
+      v-model:query="query"
+      v-model:searching="isSearching"
+      v-model:message="message"
+      :views="VIEWS"
+      :avatar="avatar"
+      :words="words"
+      :has-page="page.kind !== 'none'"
+      :is-pinned="page.kind === 'chat'"
+      :timer="timer"
+      :keyboard="keyboard"
+      @open-avatar="emit('open-vaults')"
+      @send="onSend"
+      @record="onRecord"
+    >
+      <template #page>
+        <PageButtons
+          :is-note="page.kind === 'note'"
+          :is-editing="page.isEditing"
+          @back="emit('back')"
+          @edit="emit('edit')"
+        />
+      </template>
+    </FloatingBar>
+  </div>
+</template>
+
+<style scoped>
+.home-foot {
+  position: absolute;
+  z-index: 6;
+  inset-inline: 0;
+  inset-block-end: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-block-start: 2.5rem;
+  background: linear-gradient(transparent, var(--numen-surface) 60%);
+  pointer-events: none;
+}
+
+.home-foot > * {
+  pointer-events: auto;
+}
+
+.home-foot > :not(:last-child) {
+  margin-inline: 0.75rem;
+}
+</style>

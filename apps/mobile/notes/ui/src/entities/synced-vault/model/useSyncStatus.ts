@@ -10,7 +10,10 @@ const RETRY_MS = 1000
  * `isActive` turns false and when the scope that called it ends. `status` is the last status, undefined before the
  * first.
  */
-export function useSyncStatus(api: SyncApi, isActive: () => boolean): { status: Readonly<Ref<SyncStatus | undefined>> } {
+export function useSyncStatus(
+  api: SyncApi,
+  isActive: () => boolean,
+): { status: Readonly<Ref<SyncStatus | undefined>> } {
   const status = shallowRef<SyncStatus | undefined>()
   let following: AbortController | undefined
   let retry: ReturnType<typeof setTimeout> | undefined

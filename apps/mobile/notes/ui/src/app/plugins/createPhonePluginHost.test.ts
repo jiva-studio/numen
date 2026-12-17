@@ -78,7 +78,9 @@ async function startPlex(
       listRelatedNotes: (request) => ({
         graphs: request.paths.map((path) => ({
           focus: { path, title: path.replace(/\.md$/, '') },
-          relatedNotes: [{ note: { path: 'Bread.md', title: 'Bread' }, relation: NOTE_RELATION.CHILD }],
+          relatedNotes: [
+            { note: { path: 'Bread.md', title: 'Bread' }, relation: NOTE_RELATION.CHILD },
+          ],
         })),
       }),
     },
@@ -92,6 +94,7 @@ async function startPlex(
       lastPath: ref('Cooking.md'),
       readOpeningPath: async () => 'Cooking.md',
       open: (path) => opened.push(path),
+      select: () => undefined,
       showError: (text) => errors.push(text),
     }),
     notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes)),

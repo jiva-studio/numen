@@ -30,7 +30,9 @@ function readDevCore(line: string | undefined): DevCore {
   } catch (error) {
     throw createNotRunningError(error)
   }
-  const { port, dir, token, syncService } = (parsed ?? {}) as Partial<Record<keyof DevCore, unknown>>
+  const { port, dir, token, syncService } = (parsed ?? {}) as Partial<
+    Record<keyof DevCore, unknown>
+  >
   if (
     typeof port !== 'number' ||
     typeof dir !== 'string' ||

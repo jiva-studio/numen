@@ -4,7 +4,7 @@
  * recovery words", which emits `show`. While the words are shown they come with the share sheet, the clipboard and
  * "Done", which emits `finish` with whether the person ticked that the words are saved.
  */
-import { IonButton } from '@ionic/vue'
+import { Button } from '@numen/ui'
 import { RecoveryWordsSheet } from '@/entities/identity'
 import type { RecoveryWordsState } from '@/shared/api/recoveryWords'
 import { WORDS } from '../words'
@@ -19,7 +19,9 @@ const emit = defineEmits<{ show: []; share: []; copy: []; finish: [isSaved: bool
 <template>
   <section v-if="state.isKept" class="recovery-words">
     <h2 class="recovery-words__title">{{ WORDS.title }}</h2>
-    <div v-if="!state.isSaved" class="recovery-words__warning" data-testid="words-not-saved">{{ WORDS.notSaved }}</div>
+    <div v-if="!state.isSaved" class="recovery-words__warning" data-testid="words-not-saved">
+      {{ WORDS.notSaved }}
+    </div>
     <p class="recovery-words__hint">{{ state.isSaved ? WORDS.keptHint : WORDS.notSavedHint }}</p>
     <RecoveryWordsSheet
       v-if="shown.length > 0"
@@ -30,9 +32,15 @@ const emit = defineEmits<{ show: []; share: []; copy: []; finish: [isSaved: bool
       @copy="emit('copy')"
       @finish="(isSaved: boolean) => emit('finish', isSaved)"
     />
-    <IonButton v-else expand="block" fill="outline" data-testid="show-words" @click="emit('show')">
+    <Button
+      v-else
+      class="recovery-words__show"
+      variant="outline"
+      data-testid="show-words"
+      @click="emit('show')"
+    >
       {{ WORDS.show }}
-    </IonButton>
+    </Button>
   </section>
 </template>
 
@@ -59,12 +67,12 @@ const emit = defineEmits<{ show: []; share: []; copy: []; finish: [isSaved: bool
 
 .recovery-words__hint {
   margin: 0;
-  color: var(--numen-text-2);
+  color: var(--numen-hushed);
   line-height: var(--numen-line-height-relaxed);
 }
 
-.recovery-words ion-button {
-  margin: 0;
+.recovery-words__show {
+  inline-size: 100%;
   min-block-size: 3rem;
 }
 </style>

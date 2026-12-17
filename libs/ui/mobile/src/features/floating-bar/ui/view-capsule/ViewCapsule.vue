@@ -42,7 +42,7 @@ function onChoose(id: string): void {
       aria-hidden="true"
     />
     <button type="button" class="view-capsule__button" :aria-label="avatar.label" @click="onOpen">
-      <InitialAvatar :initial="avatar.initial" :hue="avatar.hue" />
+      <InitialAvatar class="view-capsule__avatar" :initial="avatar.initial" :hue="avatar.hue" />
     </button>
     <button
       v-for="one in views"
@@ -72,9 +72,10 @@ function onChoose(id: string): void {
 
 .view-capsule__marker {
   position: absolute;
-  inset-block-start: 0.25rem;
-  inline-size: 3rem;
-  block-size: 3rem;
+  inset-block-start: 0.375rem;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  margin-inline-start: 0.125rem;
   border-radius: var(--numen-radius-pill);
   background: var(--numen-selection);
   transition: inset-inline-start var(--numen-motion-marker) var(--numen-easing);
@@ -92,6 +93,12 @@ function onChoose(id: string): void {
   background: transparent;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+
+.view-capsule__avatar {
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  font-size: 1.125rem;
 }
 
 .view-capsule__button:focus-visible {

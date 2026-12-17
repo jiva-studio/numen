@@ -60,7 +60,10 @@ interface IdentityCoreOptions {
 
 export function createIdentityCore(options: IdentityCoreOptions = {}) {
   const calls = { getIdentity: 0, generateRecoveryWords: 0, createIdentity: 0, startRestore: 0 }
-  const sent = { created: [] as string[][], restored: [] as { words: string[]; confirmUnmarked: boolean }[] }
+  const sent = {
+    created: [] as string[][],
+    restored: [] as { words: string[]; confirmUnmarked: boolean }[],
+  }
   let identity: { accountFingerprint: string; deviceFingerprint: string } | undefined
   let pendingReads: number | undefined
   const failing = { getIdentity: 0, generateRecoveryWords: 0, createIdentity: 0, ...options.failingCalls }
@@ -85,7 +88,13 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
         }
         return identity === undefined
           ? {}
-          : { identity: { ...identity, deviceName: 'localhost', deviceAddedAt: '2026-12-15T10:00:00Z' } }
+          : {
+              identity: {
+                ...identity,
+                deviceName: 'localhost',
+                deviceAddedAt: '2026-12-15T10:00:00Z',
+              },
+            }
       },
       generateRecoveryWords: () => {
         calls.generateRecoveryWords += 1
@@ -102,7 +111,9 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
           return { error: WIRE_ERROR_CODE.INVALID_WORDS, detail: 'word 1 is not valid' }
         }
         identity = { ...NEW_IDENTITY }
-        return { identity: { ...identity, deviceName: 'localhost', deviceAddedAt: '2026-12-15T10:00:00Z' } }
+        return {
+          identity: { ...identity, deviceName: 'localhost', deviceAddedAt: '2026-12-15T10:00:00Z' },
+        }
       },
       startRestore: (request) => {
         calls.startRestore += 1

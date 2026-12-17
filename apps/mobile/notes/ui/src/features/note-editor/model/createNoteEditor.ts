@@ -1,5 +1,5 @@
 import { reportFailure, runInBackground } from '@numen/ui'
-import { createNote, type NoteApi } from '@/entities/note'
+import { createOpenNote, type NoteApi } from '@/entities/note'
 
 export interface NoteEditorOptions {
   readonly notes: Pick<NoteApi, 'readNote' | 'writeNote'>
@@ -13,7 +13,7 @@ export interface NoteEditorOptions {
  * the core refuses it, and writing it, which closes the sheet or reports the error.
  */
 export function createNoteEditor(options: NoteEditorOptions) {
-  const { prose, isReading, read, keep } = createNote(options.notes, options.path)
+  const { prose, isReading, read, keep } = createOpenNote(options.notes, options.path)
 
   async function readNote(): Promise<void> {
     const answer = await read()

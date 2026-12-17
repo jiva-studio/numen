@@ -18,7 +18,14 @@ const SERVICE_URL = `${BASE}/${SYNC_SERVICE}`
 
 function createApi(answers: Parameters<typeof createPluginFetch>[0] = {}) {
   const plugin = createPluginFetch(answers)
-  return { plugin, api: createSyncApi(createPluginCaller(BASE, 't0ken', plugin.fetch), SYNC_SERVICE, () => PHONE_VAULT_ID) }
+  return {
+    plugin,
+    api: createSyncApi(
+      createPluginCaller(BASE, 't0ken', plugin.fetch),
+      SYNC_SERVICE,
+      () => PHONE_VAULT_ID,
+    ),
+  }
 }
 
 describe('createSyncApi.listRemoteVaults', () => {
@@ -53,15 +60,25 @@ describe('createSyncApi.getConnectPreview and connectVault', () => {
   it('returns how many notes differ from the synced vault', async () => {
     const { api, plugin } = createApi({ PreviewConnect: { differCount: 2 } })
 
-    expect(await api.getConnectPreview(PHONE_VAULT_ID, 'remote-Test')).toStrictEqual({ ok: true, value: 2 })
-    expect(plugin.requests[0]?.body).toStrictEqual({ vaultId: PHONE_VAULT_ID, remoteId: 'remote-Test' })
+    expect(await api.getConnectPreview(PHONE_VAULT_ID, 'remote-Test')).toStrictEqual({
+      ok: true,
+      value: 2,
+    })
+    expect(plugin.requests[0]?.body).toStrictEqual({
+      vaultId: PHONE_VAULT_ID,
+      remoteId: 'remote-Test',
+    })
   })
 
   it('connects the vault of the phone to a synced vault', async () => {
     const { api, plugin } = createApi({ ConnectVault: {} })
 
     expect(
-      await api.connectVault({ vaultId: PHONE_VAULT_ID, mode: 'existing', remoteId: 'remote-Test' }),
+      await api.connectVault({
+        vaultId: PHONE_VAULT_ID,
+        mode: 'existing',
+        remoteId: 'remote-Test',
+      }),
     ).toStrictEqual({ ok: true, value: undefined })
     expect(plugin.requests[0]?.url).toBe(`${SERVICE_URL}/ConnectVault`)
     expect(plugin.requests[0]?.headers.get('Authorization')).toBe('Bearer t0ken')

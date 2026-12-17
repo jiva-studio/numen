@@ -11,6 +11,17 @@
      indicator, and the offset of a card above the bar. */
   --numen-float-bottom: max(1.25rem, env(safe-area-inset-bottom));
   --numen-float-above: calc(var(--numen-float-bottom) + var(--numen-float-size) + 0.75rem);
+  /* A row of a sheet: its least height, and the column its avatar or icon
+     sits in, so the names of all rows start on one line. */
+  --numen-sheet-row: 3.5rem;
+  --numen-sheet-lead: 2.25rem;
+  /* A row keeps its lead column this far from its edge and from its name; a
+     line set under the rows starts at the name. */
+  --numen-sheet-row-pad: 0.75rem;
+  --numen-sheet-text-start: calc(2 * var(--numen-sheet-row-pad) + var(--numen-sheet-lead));
+  /* A sheet keeps its rows this far from its edge and rounds them to match its own corners. */
+  --numen-sheet-inset: 0.5rem;
+  --numen-radius-sheet-row: calc(var(--numen-radius-sheet) - var(--numen-sheet-inset));
   --numen-radius-sheet: 1.375rem;
   --numen-radius-screen: 2.25rem;
   /* The type of a phone: a line read or typed, its height, and the title of a

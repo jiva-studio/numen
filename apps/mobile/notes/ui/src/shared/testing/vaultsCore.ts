@@ -19,7 +19,10 @@ export interface CoreRemoteVault {
 export const VAULTS_FOLDER = '/data/vaults'
 
 /** The vaults core, its first vault shown. `answer` is the answer of a method, or undefined when it is no vault call. */
-export function createVaultsCore(vaults: readonly CoreVault[], remote: readonly CoreRemoteVault[] = []) {
+export function createVaultsCore(
+  vaults: readonly CoreVault[],
+  remote: readonly CoreRemoteVault[] = [],
+) {
   const list = [...vaults]
   const synced = [...remote]
   const calls: { method: string; body: Record<string, unknown> }[] = []
@@ -46,14 +49,16 @@ export function createVaultsCore(vaults: readonly CoreVault[], remote: readonly 
       const folder = String(body.folder)
       const isTaken = (path: string) => list.some((one) => one.path === path)
       let path = `${folder}/${String(body.name)}`
-      for (let number = 2; isTaken(path); number++) path = `${folder}/${String(body.name)} ${number}`
+      for (let number = 2; isTaken(path); number++)
+        path = `${folder}/${String(body.name)} ${number}`
       return { folder, path, isTaken: path !== `${folder}/${String(body.name)}` }
     },
     AddVault: (body) => ({ vault: addVault(String(body.path), String(body.name)) }),
     ListRemoteVaults: () => ({ vaults: synced }),
     OpenRemoteVault: (body) => {
       const target = synced.find((one) => one.remoteId === body.remoteId)
-      if (target === undefined) return { error: 'ERROR_CODE_INVALID', detail: 'no such synced vault' }
+      if (target === undefined)
+        return { error: 'ERROR_CODE_INVALID', detail: 'no such synced vault' }
       const made = addVault(String(body.path), target.name)
       synced.splice(synced.indexOf(target), 1, { ...target, vaultId: made.id })
       return { vaultId: made.id }
@@ -75,13 +80,18 @@ export function createVaultsCore(vaults: readonly CoreVault[], remote: readonly 
 export type VaultsCore = ReturnType<typeof createVaultsCore>
 
 /** Answers every call of the vaults core through `fetch`, and any other call with an empty message. */
-export function stubVaultsFetch(core: VaultsCore, other: (method: string, body: Record<string, unknown>) => object = () => ({})) {
+export function stubVaultsFetch(
+  core: VaultsCore,
+  other: (method: string, body: Record<string, unknown>) => object = () => ({}),
+) {
   return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = input instanceof Request ? input : new Request(String(input), init)
     const method = request.url.split('/').pop() ?? ''
     const text = await request.text()
     const body = (text === '' ? {} : JSON.parse(text)) as Record<string, unknown>
     const payload = core.answer(method, body) ?? other(method, body)
-    return new Response(JSON.stringify(payload), { headers: { 'content-type': 'application/json' } })
+    return new Response(JSON.stringify(payload), {
+      headers: { 'content-type': 'application/json' },
+    })
   }
 }

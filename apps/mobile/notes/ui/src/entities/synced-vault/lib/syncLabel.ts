@@ -10,6 +10,7 @@ export function getSyncLabel(status: SyncStatus): string {
   if (status.items.includes(NOT_SYNCING_KEY)) return WORDS.notSyncing
   if (!status.isReachable) return WORDS.connecting
   if (vault?.isPaused === true) return WORDS.paused
-  if (vault !== undefined && (vault.conflictCount > 0 || vault.problem !== '')) return WORDS.needsAttention
+  if (vault !== undefined && (vault.conflictCount > 0 || vault.problem !== ''))
+    return WORDS.needsAttention
   return vault?.syncing === true ? WORDS.syncing : WORDS.synced
 }

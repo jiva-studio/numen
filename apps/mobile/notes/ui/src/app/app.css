@@ -1,0 +1,16 @@
+/* The page of the phone: one screen that fills the WebView and does not scroll as a whole. */
+html,
+body,
+#app {
+  block-size: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  background: var(--numen-surface);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}

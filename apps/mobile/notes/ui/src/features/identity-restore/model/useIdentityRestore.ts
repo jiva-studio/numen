@@ -49,7 +49,10 @@ export function useIdentityRestore(
     return undefined
   }
 
-  async function startRestore(words: readonly string[], signal: AbortSignal): Promise<PhoneIdentity | undefined> {
+  async function startRestore(
+    words: readonly string[],
+    signal: AbortSignal,
+  ): Promise<PhoneIdentity | undefined> {
     const started = await api.startRestore(words)
     if (!started.ok) {
       problem.value = started.error

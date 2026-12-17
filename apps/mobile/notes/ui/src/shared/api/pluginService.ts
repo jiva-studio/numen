@@ -66,7 +66,9 @@ async function readFailure(response: Response): Promise<PluginFailure> {
 
 function readFailureEvent(data: string): PluginFailure {
   const body: unknown = JSON.parse(data)
-  return isPluginFailure(body) ? { code: body.code, message: body.message } : getUnavailableFailure(data)
+  return isPluginFailure(body)
+    ? { code: body.code, message: body.message }
+    : getUnavailableFailure(data)
 }
 
 function readEvent(block: string): ServerEvent | undefined {
@@ -104,7 +106,11 @@ async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<Ser
   }
 }
 
-export function createPluginCaller(baseUrl: string, token: string, fetcher?: typeof fetch): PluginCaller {
+export function createPluginCaller(
+  baseUrl: string,
+  token: string,
+  fetcher?: typeof fetch,
+): PluginCaller {
   const send = (
     target: { service: string; method: string; accept: string },
     request: unknown,
@@ -125,7 +131,11 @@ export function createPluginCaller(baseUrl: string, token: string, fetcher?: typ
   return {
     async call<Req, Res>(service: string, method: string, request: Req, options: CallOptions = {}) {
       try {
-        const response = await send({ service, method, accept: 'application/json' }, request, options)
+        const response = await send(
+          { service, method, accept: 'application/json' },
+          request,
+          options,
+        )
         if (!response.ok) return asFailure(await readFailure(response))
         return asValue((await response.json()) as Res)
       } catch (error) {
@@ -135,7 +145,9 @@ export function createPluginCaller(baseUrl: string, token: string, fetcher?: typ
 
     async *stream<Req, Res>(service: string, method: string, request: Req, signal: AbortSignal) {
       try {
-        const response = await send({ service, method, accept: 'text/event-stream' }, request, { signal })
+        const response = await send({ service, method, accept: 'text/event-stream' }, request, {
+          signal,
+        })
         if (!response.ok || response.body === null) return await readFailure(response)
         for await (const event of readEvents(response.body)) {
           if (event.name === 'end') return null

@@ -11,7 +11,12 @@ import { startMobileApp } from './startMobileApp'
 import { startPhonePlugins } from './plugins/startPhonePlugins'
 
 const native = vi.hoisted(() => ({
-  start: vi.fn(async () => ({ port: 45123, dir: '/data', token: 't0ken', syncService: 'test.sync.service' })),
+  start: vi.fn(async () => ({
+    port: 45123,
+    dir: '/data',
+    token: 't0ken',
+    syncService: 'test.sync.service',
+  })),
 }))
 
 vi.mock('@capacitor/core', async (importOriginal) => ({
@@ -59,7 +64,10 @@ interface Seen {
   links?: unknown
 }
 
-async function startPlex(services: Awaited<ReturnType<typeof startMobileApp>>, seen: Seen): Promise<void> {
+async function startPlex(
+  services: Awaited<ReturnType<typeof startMobileApp>>,
+  seen: Seen,
+): Promise<void> {
   await startPhonePlugins(services.phone, [PLEX_PLUGIN], {
     fetch: (async () => new Response(JSON.stringify(MANIFEST))) as typeof fetch,
     importModule: async () => ({
@@ -72,6 +80,7 @@ async function startPlex(services: Awaited<ReturnType<typeof startMobileApp>>, s
           placement: { pane: 'main', order: 0 },
         })
         host.ui.workspace?.files.open('Bread.md')
+        host.ui.workspace?.files.syncPath('plex#1', 'Soup.md')
         host.ui.workspace?.messages.showError('Soup could not be linked')
       },
     }),
@@ -98,7 +107,7 @@ describe('startMobileApp', () => {
     expect(services.focus.lastPath.value).toBe('Bread.md')
   })
 
-  it('lends a plugin the workspace and the relations of the phone, which resolve no link', async () => {
+  it('lends a plugin the workspace and the relations of the phone, which resolve no link, and follows its focus', async () => {
     answerCore()
     const services = await startMobileApp()
     const seen: Seen = {}
@@ -108,6 +117,8 @@ describe('startMobileApp', () => {
     expect(seen.hasRelations).toBe(true)
     expect(seen.links).toStrictEqual([])
     expect(services.focus.requested.value).toStrictEqual({ path: 'Bread.md' })
+    expect(services.focus.plexPath.value).toBe('Soup.md')
+    expect(services.focus.lastPath.value).toBe('Soup.md')
     expect(services.focus.errorMessage.value).toBe('Soup could not be linked')
   })
 
@@ -115,12 +126,14 @@ describe('startMobileApp', () => {
     answerCore()
     const services = await startMobileApp()
     services.focus.setLastPath('Bread.md')
+    services.focus.plexPath.value = 'Bread.md'
     services.focus.open('Soup.md')
     services.focus.showError('Soup could not be linked')
 
     services.focus.clear()
 
     expect(services.focus.lastPath.value).toBeNull()
+    expect(services.focus.plexPath.value).toBeNull()
     expect(services.focus.requested.value).toBeNull()
     expect(services.focus.errorMessage.value).toBe('')
   })

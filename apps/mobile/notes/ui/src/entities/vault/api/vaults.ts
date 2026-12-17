@@ -50,7 +50,9 @@ export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
     async openVault(id) {
       const opened = await answer(() => clients.vaults.openVault({ id }))
       if (!opened.ok) return opened
-      return opened.value.error ? asFailure(opened.value.detail || formatErrorCode(opened.value.error)) : asValue(undefined)
+      return opened.value.error
+        ? asFailure(opened.value.detail || formatErrorCode(opened.value.error))
+        : asValue(undefined)
     },
 
     async createVault(name) {

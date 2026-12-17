@@ -5,7 +5,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMobileClients, startCore } from './clients'
 
-const DEV_CORE = { port: 41234, token: 't0ken', dir: '/home/dev/.cache/numen/mobile-dev', syncService: 'test.sync.service' }
+const DEV_CORE = {
+  port: 41234,
+  token: 't0ken',
+  dir: '/home/dev/.cache/numen/mobile-dev',
+  syncService: 'test.sync.service',
+}
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -27,7 +32,11 @@ describe('startCore in a desktop browser', () => {
     await createMobileClients(transport).identity.getIdentity({})
     await plugins.call(syncService, 'ListRemoteVaults', {})
 
-    expect({ port, dir, syncService }).toStrictEqual({ port: DEV_CORE.port, dir: DEV_CORE.dir, syncService: DEV_CORE.syncService })
+    expect({ port, dir, syncService }).toStrictEqual({
+      port: DEV_CORE.port,
+      dir: DEV_CORE.dir,
+      syncService: DEV_CORE.syncService,
+    })
     expect(request).toEqual([
       `http://127.0.0.1:${DEV_CORE.port}/numen.v1.IdentityService/GetIdentity`,
       `http://127.0.0.1:${DEV_CORE.port}/${DEV_CORE.syncService}/ListRemoteVaults`,

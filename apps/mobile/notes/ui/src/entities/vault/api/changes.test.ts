@@ -20,7 +20,8 @@ describe('watchVaultChanges', () => {
     const { vault } = createMobileClients(transport)
 
     const events = []
-    for await (const event of watchVaultChanges(vault, new AbortController().signal)) events.push(event)
+    for await (const event of watchVaultChanges(vault, new AbortController().signal))
+      events.push(event)
 
     expect(events).toStrictEqual([
       { paths: ['Soup.md'] },
@@ -43,7 +44,8 @@ describe('watchVaultChanges', () => {
     const { vault } = createMobileClients(transport)
 
     const events = []
-    for await (const event of watchVaultChanges(vault, new AbortController().signal)) events.push(event)
+    for await (const event of watchVaultChanges(vault, new AbortController().signal))
+      events.push(event)
 
     expect(events).toStrictEqual([{ paths: [] }, { paths: ['Soup.md'] }, { paths: [] }])
   })

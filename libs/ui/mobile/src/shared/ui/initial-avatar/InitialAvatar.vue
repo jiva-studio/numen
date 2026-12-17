@@ -49,8 +49,8 @@ withDefaults(
 }
 
 .initial-avatar--row {
-  inline-size: 2rem;
-  block-size: 2rem;
+  inline-size: var(--numen-sheet-lead);
+  block-size: var(--numen-sheet-lead);
   font-size: var(--numen-phone-text);
 }
 
