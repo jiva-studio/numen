@@ -27,7 +27,7 @@ core: libc
 	mkdir -p android/app/libs
 	cd build/android && ANDROID_NDK_HOME=$(ANDROID_NDK_HOME) $(GOMOBILE) bind \
 		-target=$(TARGETS) -androidapi $(API) -ldflags="-s -w" \
-		-o $(CURDIR)/android/app/libs/numen.aar github.com/jiva-studio/numen/apps/mobile/notes/core
+		-o $(CURDIR)/android/app/libs/numen.aar $(CURDIR)/core
 
 ## libc copies the modernc.org/libc the module graph selects into build/android, applies its patches, and writes
 ## build/android/go.work: the workspace of the repository with libc replaced by that copy.
