@@ -17,12 +17,15 @@ interface Server {
   readonly cloud: { remoteId: string; name: string; isConnected: boolean; sizeBytes: number }[]
   readonly state: 'notConnected' | 'connected'
   readonly differCount?: number
-  readonly phase?: 'none' | 'active' | 'grace' | 'readOnly' | 'deleted' | ''
+  readonly phase?: 'none' | 'active' | 'grace' | 'readOnly' | 'deleted'
+  /** False until a call that chooses Numen Sync on this device: before it the subscription is not read from the server. */
+  readonly isSyncChosen?: boolean
 }
 
 const calls: string[] = []
 
 const stubServer = (server: Server) => {
+  let isSyncChosen = server.isSyncChosen ?? true
   vi.stubGlobal('fetch', (url: string | URL | Request, init?: RequestInit) => {
     const method = String(url).split('/').at(-1) ?? ''
     calls.push(method === 'ConnectVault' ? `${method} ${String(init?.body)}` : method)
@@ -43,6 +46,7 @@ const stubServer = (server: Server) => {
           }),
         )
       case 'ListRemoteVaults':
+        isSyncChosen = true
         return Promise.resolve(Response.json({ vaults: server.cloud }))
       case 'PreviewConnect':
         return Promise.resolve(Response.json({ differCount: server.differCount ?? 0 }))
@@ -50,8 +54,8 @@ const stubServer = (server: Server) => {
         return Promise.resolve(
           Response.json({
             hasIdentity: true,
-            isSyncChosen: server.phase !== '',
-            phase: server.phase ?? 'active',
+            isSyncChosen,
+            phase: isSyncChosen ? (server.phase ?? 'active') : '',
             periodEndAt: '',
             writesEndAt: '',
             deleteAt: '',
@@ -103,7 +107,7 @@ describe('the command "Sync this vault"', () => {
     context.dispose()
   })
 
-  it.each(['none', 'readOnly', 'deleted', ''] as const)(
+  it.each(['none', 'readOnly', 'deleted'] as const)(
     'opens Identity and licenses, sends nothing and shows no error while the phase is %j',
     async (phase) => {
       const { context, host, notices, running } = await run({
@@ -115,11 +119,39 @@ describe('the command "Sync this vault"', () => {
 
       expect(host.ui.commands.getRuns()).toStrictEqual([OPEN_PLANS])
       expect(calls.some((one) => one.startsWith('ConnectVault'))).toBe(false)
-      expect(calls).not.toContain('ListRemoteVaults')
       expect(notices.getShown()).toStrictEqual([])
       context.dispose()
     },
   )
+
+  it('opens Identity and licenses and sends nothing where the account has no plan and Numen Sync was not chosen on this device', async () => {
+    const { context, host, notices, running } = await run({
+      cloud: [],
+      state: 'notConnected',
+      phase: 'none',
+      isSyncChosen: false,
+    })
+    await running
+
+    expect(host.ui.commands.getRuns()).toStrictEqual([OPEN_PLANS])
+    expect(calls.some((one) => one.startsWith('ConnectVault'))).toBe(false)
+    expect(notices.getShown()).toStrictEqual([])
+    context.dispose()
+  })
+
+  it('sends the vault of an account with a plan where Numen Sync was not chosen on this device yet', async () => {
+    const { context, host, running } = await run({
+      cloud: [],
+      state: 'notConnected',
+      phase: 'active',
+      isSyncChosen: false,
+    })
+    await running
+
+    expect(calls).toContain('ConnectVault {"vaultId":"v1","mode":"new"}')
+    expect(host.ui.commands.getRuns()).toStrictEqual([])
+    context.dispose()
+  })
 
   it('sends the vault in the grace of an ended subscription', async () => {
     const { context, host, running } = await run({
