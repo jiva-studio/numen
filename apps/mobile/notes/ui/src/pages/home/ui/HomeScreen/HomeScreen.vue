@@ -6,7 +6,8 @@
  * note the vault opens with is the first. A vault opened from the sheet of vaults is emitted as `vault-opened`. A
  * message is put to `ask`; without one no agent answers, and the message stays in its chat.
  */
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { reportFailure, runInBackground } from '@numen/ui'
 import { ScreenSwitch, browserKeyboard, browserTimer } from '@numen/mobile-ui'
 import type { Vault } from '@/entities/vault'
 import { CHAT_WORDS, ChatPage, useChats } from '@/features/agent-chat'
@@ -48,6 +49,8 @@ const query = ref('')
 const isSearching = ref(false)
 const isVaultsOpen = ref(false)
 const isSwitching = ref(false)
+const openingPath = ref('')
+const from = computed(() => props.focusPath ?? openingPath.value)
 const notice = useNotice(props.timer)
 const pages = usePage(props.vault.id)
 const items = useVaultItems({
@@ -76,6 +79,14 @@ const answer = computed(() => {
 })
 
 /* --------------------------------- Hooks ---------------------------------- */
+onMounted(() => {
+  runInBackground(
+    props.notes.getOpeningPath().then((path) => {
+      openingPath.value = path ?? ''
+    }),
+    reportFailure,
+  )
+})
 watch(isSearching, (open) => {
   if (!open) query.value = ''
 })
@@ -189,7 +200,7 @@ function onSend(text: string): void {
     :timer="timer"
     :keyboard="keyboard"
     @open-item="onFindItem"
-    :from="focusPath ?? ''"
+    :from="from"
     @create-note="onCreateNote"
     @open-answer="onOpenAnswer"
     @undo-answer="onUndoAnswer"

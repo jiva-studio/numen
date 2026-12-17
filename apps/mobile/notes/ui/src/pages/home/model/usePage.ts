@@ -19,10 +19,7 @@ function readRecent(storage: Storage | null, key: string): readonly string[] {
  * The page open over the views, and the page shown there, which stays while the page slides away. Each note
  * opened goes to the front of the recent ones, which `storage` keeps per vault across restarts.
  */
-export function usePage(
-  vaultId: string,
-  storage: Storage | null = globalThis.localStorage,
-) {
+export function usePage(vaultId: string, storage: Storage | null = globalThis.localStorage) {
   const key = `numen.recent.${vaultId}`
   const page = shallowRef<HomePage | null>(null)
   const shown = shallowRef<HomePage | null>(null)

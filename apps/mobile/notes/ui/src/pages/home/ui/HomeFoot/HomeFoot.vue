@@ -63,15 +63,17 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
 
 <template>
   <div class="home-foot">
-    <SearchResults
-      v-if="isPlexSearch"
-      :files="files"
-      :query="query"
-      :downloading="downloading"
-      @open="onOpenItem"
-      :from="from"
-      @create="(title, link) => emit('create-note', title, link)"
-    />
+    <Transition name="home-foot-rise">
+      <SearchResults
+        v-if="isPlexSearch"
+        :files="files"
+        :query="query"
+        :downloading="downloading"
+        @open="onOpenItem"
+        :from="from"
+        @create="(title, link) => emit('create-note', title, link)"
+      />
+    </Transition>
     <AnswerCard
       v-else-if="answer"
       :text="answer.text"
@@ -110,6 +112,26 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
 </template>
 
 <style scoped>
+.home-foot-rise-enter-active,
+.home-foot-rise-leave-active {
+  transition:
+    opacity var(--numen-motion) ease-out,
+    transform var(--numen-motion) ease-out;
+}
+
+.home-foot-rise-enter-from,
+.home-foot-rise-leave-to {
+  opacity: 0;
+  transform: translateY(0.5rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-foot-rise-enter-active,
+  .home-foot-rise-leave-active {
+    transition: none;
+  }
+}
+
 .home-foot {
   position: absolute;
   z-index: 6;
