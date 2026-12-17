@@ -42,31 +42,35 @@ func (d *VectorIndex) FitVectors(ctx context.Context, dims int, recipe, name str
 	}
 
 	return sqlwrite.RunInTransaction(ctx, d.write, func(tx *sqlwrite.Transaction) error {
-		for _, statement := range []string{
-			`DROP TABLE IF EXISTS chunks_vec`,
-			fmt.Sprintf(`CREATE VIRTUAL TABLE chunks_vec USING vec0 (
+		return rebuildCoarse(ctx, tx, dims, recipe, name)
+	})
+}
+
+func rebuildCoarse(ctx context.Context, tx *sqlwrite.Transaction, dims int, recipe, name string) error {
+	for _, statement := range []string{
+		`DROP TABLE IF EXISTS chunks_vec`,
+		fmt.Sprintf(`CREATE VIRTUAL TABLE chunks_vec USING vec0 (
 			chunk_id integer primary key,
 			vault_id integer,
 			coarse   bit[%d]
 		)`, dims),
-		} {
-			if _, err := tx.ExecContext(ctx, statement); err != nil {
-				return fmt.Errorf("fit the vector index to %d dimensions: %w", dims, err)
-			}
+	} {
+		if _, err := tx.ExecContext(ctx, statement); err != nil {
+			return fmt.Errorf("fit the vector index to %d dimensions: %w", dims, err)
 		}
-		if err := fillCoarse(ctx, tx, dims, recipe); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO coarse_recipe (id, recipe) VALUES (1, ?)
+	}
+	if err := fillCoarse(ctx, tx, dims, recipe); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO coarse_recipe (id, recipe) VALUES (1, ?)
 		 ON CONFLICT (id) DO UPDATE SET recipe = excluded.recipe`, recipe); err != nil {
-			return fmt.Errorf("record the recipe that filled the vector index: %w", err)
-		}
-		if _, err := tx.ExecContext(ctx, recordRecipe, recipe, name, dims); err != nil {
-			return fmt.Errorf("record the name of the recipe: %w", err)
-		}
-		return nil
-	})
+		return fmt.Errorf("record the recipe that filled the vector index: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, recordRecipe, recipe, name, dims); err != nil {
+		return fmt.Errorf("record the name of the recipe: %w", err)
+	}
+	return nil
 }
 
 const recordRecipe = `INSERT INTO vector_recipes (recipe, name, width) VALUES (?, ?, ?)
