@@ -2,7 +2,7 @@
 /**
  * A sheet that rises above the floating bar of a phone and offers a choice:
  * sections of avatars with names, the current one marked, and an action at
- * the foot (make a new one). It is a modal dialog: the screen under it is
+ * the foot (make a new one), then whatever the `foot` slot holds, given `close`. It is a modal dialog: the screen under it is
  * dimmed and out of reach, focus moves into it, and Escape, a tap on the dim
  * or a choice closes it and gives focus back.
  */
@@ -25,6 +25,12 @@ withDefaults(
 const isOpen = defineModel<boolean>('open', { default: false })
 
 const emit = defineEmits<{ choose: [id: string]; act: [] }>()
+
+defineSlots<{ foot?: (props: { close: () => void }) => unknown }>()
+
+function onClose(): void {
+  isOpen.value = false
+}
 
 function onChoose(id: string): void {
   emit('choose', id)
@@ -63,6 +69,7 @@ function onAct(): void {
         <Plus class="choice-sheet__plus" :size="20" aria-hidden="true" />
         {{ actionLabel }}
       </button>
+      <slot name="foot" :close="onClose" />
     </DialogContent>
   </DialogRoot>
 </template>

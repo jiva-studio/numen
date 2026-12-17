@@ -133,7 +133,6 @@ function onSend(text: string): void {
         @open-item="onOpenItem"
         @drop-item="items.drop"
         @open-chat="onOpenChat"
-        @open-sync="pages.open({ kind: 'sync' })"
       >
         <slot name="plex" />
       </HomeViews>
@@ -191,6 +190,7 @@ function onSend(text: string): void {
     @opened="emit('vault-opened', $event)"
     @busy="isSwitching = $event"
     @error="notice.show"
+    @open-sync="pages.open({ kind: 'sync' })"
   />
   <HomeNotice :text="notice.text.value" @dismiss="notice.dismiss" />
 </template>

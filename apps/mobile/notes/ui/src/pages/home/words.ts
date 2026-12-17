@@ -19,7 +19,6 @@ export const WORDS = {
   noMatch: 'No matches',
   noFiles: 'No files yet',
   results: 'Results',
-  sync: 'Numen Sync',
   dismiss: 'Dismiss',
   switchVault: 'switch vault',
 } as const

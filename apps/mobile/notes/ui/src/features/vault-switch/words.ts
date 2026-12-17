@@ -7,4 +7,7 @@ export const WORDS = {
   inSync: 'In Numen Sync',
   openNow: 'Open now',
   notOnPhone: 'Not on this phone',
+  sync: 'Numen Sync',
+  syncOn: 'Connected',
+  syncOff: 'Not connected',
 } as const

@@ -1,10 +1,9 @@
 <script setup lang="ts">
 /**
  * The files of a vault under its name: the ones opened lately, then all of them by title. A query keeps the files
- * whose title holds it and hides the recent ones. The button beside the name opens Numen Sync.
+ * whose title holds it and hides the recent ones.
  */
 import { computed } from 'vue'
-import { Cloud } from '@lucide/vue'
 import type { VaultFile } from '@/entities/file'
 import { findItems, findRecent, getItemMeta } from '../../lib/home'
 import { WORDS } from '../../words'
@@ -20,7 +19,7 @@ const props = defineProps<{
 }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: [path: string]; drop: [path: string]; 'open-sync': [] }>()
+const emit = defineEmits<{ open: [path: string]; drop: [path: string] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const MARKS = { absent: WORDS.absentMeta, downloading: WORDS.downloading }
@@ -41,10 +40,6 @@ function onDrop(path: string): void {
   emit('drop', path)
 }
 
-function onOpenSync(): void {
-  emit('open-sync')
-}
-
 /* -------------------------------- Helpers --------------------------------- */
 function getMeta(file: VaultFile): string {
   return getItemMeta(file, props.vaultName, MARKS, file.path === props.downloading)
@@ -55,15 +50,6 @@ function getMeta(file: VaultFile): string {
   <div class="notes-view">
     <header class="notes-view__top">
       <h1 class="notes-view__title">{{ vaultName }}</h1>
-      <button
-        type="button"
-        class="notes-view__sync"
-        :aria-label="WORDS.sync"
-        data-testid="open-sync"
-        @click="onOpenSync"
-      >
-        <Cloud :size="22" aria-hidden="true" />
-      </button>
     </header>
     <p v-if="found.length === 0" class="notes-view__none" data-testid="notes-empty">
       {{ emptyText }}
@@ -123,24 +109,6 @@ function getMeta(file: VaultFile): string {
   letter-spacing: var(--numen-tracking-tighter);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.notes-view__sync {
-  display: grid;
-  flex: none;
-  place-items: center;
-  inline-size: 2.75rem;
-  block-size: 2.75rem;
-  padding: 0;
-  border: 0;
-  border-radius: var(--numen-radius-pill);
-  background: transparent;
-  color: var(--numen-hushed);
-  cursor: pointer;
-}
-
-.notes-view__sync:focus-visible {
-  outline: var(--numen-ring-width) solid var(--numen-ring);
 }
 
 .notes-view__none {

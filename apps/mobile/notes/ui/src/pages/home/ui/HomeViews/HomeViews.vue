@@ -26,7 +26,6 @@ const emit = defineEmits<{
   'open-item': [path: string]
   'drop-item': [path: string]
   'open-chat': [id: string]
-  'open-sync': []
 }>()
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -40,10 +39,6 @@ function onDropItem(path: string): void {
 
 function onOpenChat(id: string): void {
   emit('open-chat', id)
-}
-
-function onOpenSync(): void {
-  emit('open-sync')
 }
 </script>
 
@@ -59,7 +54,6 @@ function onOpenSync(): void {
         :downloading="downloading"
         @open="onOpenItem"
         @drop="onDropItem"
-        @open-sync="onOpenSync"
       />
     </template>
     <template #chats><ChatsView :chats="chats" @open="onOpenChat" /></template>

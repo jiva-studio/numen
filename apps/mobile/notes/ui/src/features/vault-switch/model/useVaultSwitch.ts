@@ -14,6 +14,7 @@ export function useVaultSwitch(api: VaultApi, onOpen: (vault: Vault) => void) {
   const vaults = shallowRef<readonly Vault[]>([])
   const synced = shallowRef<readonly SyncedVault[]>([])
   const problem = ref('')
+  const isLinked = ref(false)
   const isBusy = ref(false)
 
   async function load(): Promise<void> {
@@ -22,6 +23,7 @@ export function useVaultSwitch(api: VaultApi, onOpen: (vault: Vault) => void) {
     problem.value = listed.ok ? '' : listed.error
     // Without an identity Numen Sync does not run and refuses to list; the phone then has no synced vault to offer.
     synced.value = offered.ok ? offered.value : []
+    isLinked.value = offered.ok
   }
 
   async function openMade(make: () => Promise<Result<string, string>>): Promise<void> {
@@ -52,6 +54,7 @@ export function useVaultSwitch(api: VaultApi, onOpen: (vault: Vault) => void) {
   return {
     vaults,
     synced,
+    isLinked,
     problem,
     isBusy,
     load,
