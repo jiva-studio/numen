@@ -76,6 +76,46 @@ allprojects {
     }
 }
 
+// gradle-wrapper.jar stays out of git, so gradlew downloads it and checks its SHA-256. The wrapper
+// task, which Dependabot runs to bump Gradle, writes gradlew from Gradle's template; this writes the
+// download back in for the new version.
+tasks.named('wrapper').configure {
+    doLast { wrapper ->
+        def begin = '# BEGIN gradle-wrapper.jar download\n'
+        def end = '# END gradle-wrapper.jar download\n'
+        def download = begin + [
+            'WRAPPER_JAR=$APP_HOME/gradle/wrapper/gradle-wrapper.jar',
+            'if [ ! -f "$WRAPPER_JAR" ] ; then',
+            "    WRAPPER_URL=https://raw.githubusercontent.com/gradle/gradle/v${wrapper.gradleVersion}/gradle/wrapper/gradle-wrapper.jar",
+            "    WRAPPER_SHA256=${wrapper.jarFile.bytes.digest('SHA-256')}",
+            '    curl -fsSL "$WRAPPER_URL" -o "$WRAPPER_JAR.tmp" || die "ERROR: failed to download $WRAPPER_URL"',
+            '    if command -v sha256sum >/dev/null 2>&1 ; then',
+            '        WRAPPER_DIGEST=$( sha256sum "$WRAPPER_JAR.tmp" )',
+            '    else',
+            '        WRAPPER_DIGEST=$( shasum -a 256 "$WRAPPER_JAR.tmp" )',
+            '    fi',
+            '    if [ "${WRAPPER_DIGEST%% *}" != "$WRAPPER_SHA256" ] ; then',
+            '        rm -f "$WRAPPER_JAR.tmp"',
+            '        die "ERROR: checksum mismatch for $WRAPPER_URL"',
+            '    fi',
+            '    mv "$WRAPPER_JAR.tmp" "$WRAPPER_JAR"',
+            'fi',
+        ].join('\n') + '\n' + end + '\n'
+        def script = wrapper.scriptFile
+        def text = script.text
+        def start = text.indexOf(begin)
+        if (start >= 0) {
+            text = text.substring(0, start) + text.substring(text.indexOf(end) + end.length() + 1)
+        }
+        def at = text.indexOf('\nCLASSPATH=')
+        if (at < 0) {
+            wrapper.logger.warn('gradlew has no CLASSPATH line to put the gradle-wrapper.jar download before')
+            return
+        }
+        script.text = text.substring(0, at + 1) + download + text.substring(at + 1)
+    }
+}
+
 task clean(type: Delete) {
     delete rootProject.buildDir
 }

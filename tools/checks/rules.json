@@ -1371,6 +1371,23 @@
       "export": "APP_LOGIC_VERIFIERS"
     },
     {
+      "name": "ts/binary-artifacts",
+      "paths": [
+        "**"
+      ],
+      "tags": [
+        "structure",
+        "ts",
+        "gate",
+        "fast",
+        "security"
+      ],
+      "selftest": "structure/ts/binary-artifacts/check.test.mjs",
+      "runner": "verifiers",
+      "module": "structure/ts/binary-artifacts/check.mjs",
+      "export": "BINARY_ARTIFACTS_VERIFIERS"
+    },
+    {
       "name": "ts/contracts-imports",
       "paths": [
         "libs/**/*.go",
