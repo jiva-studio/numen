@@ -20,7 +20,8 @@ type Model struct {
 	DocumentPrefix string
 }
 
-// GetComputeModel returns the model of the Compute server.
+// GetComputeModel returns the e5 model the Compute server is set to use: a change on the server needs a new
+// version of Numen.
 func GetComputeModel() Model {
 	return Model{
 		Name: "intfloat/multilingual-e5-large", Dimensions: 1024, MaxTokens: 512, Pooling: "mean",

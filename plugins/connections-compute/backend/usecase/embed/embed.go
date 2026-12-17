@@ -28,7 +28,7 @@ func New(deps Deps) *Embed {
 	return &Embed{deps: deps, model: embedding.GetComputeModel()}
 }
 
-// GetModel returns the model the server makes the vectors with.
+// GetModel returns the model the answers of EmbedTexts are checked against.
 func (u *Embed) GetModel() embedding.Model {
 	return u.model
 }
