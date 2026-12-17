@@ -10,7 +10,7 @@ import (
 	computev1 "github.com/jiva-studio/numen/libs/shared/computeprotocol/gen/numen/compute/v1"
 )
 
-// errUpdateRequired is the message of the refusal of a request of another protocol version.
+// errUpdateRequired is the error for a request of another protocol version.
 var errUpdateRequired = errors.New("the Compute server needs another version of Numen")
 
 type versionHandlerInterceptor struct{ version uint32 }

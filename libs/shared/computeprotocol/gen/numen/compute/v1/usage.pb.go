@@ -226,7 +226,7 @@ func (x *Usage) GetLimit() uint64 {
 	return 0
 }
 
-// LimitReached is the detail of the RESOURCE_EXHAUSTED that refuses a call over a limit.
+// LimitReached is the detail of the RESOURCE_EXHAUSTED that rejects a call over a limit.
 type LimitReached struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Metric Metric                 `protobuf:"varint,1,opt,name=metric,proto3,enum=numen.compute.v1.Metric" json:"metric,omitempty"`

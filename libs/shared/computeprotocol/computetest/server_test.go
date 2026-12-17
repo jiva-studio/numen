@@ -118,7 +118,7 @@ func TestEmbedTextsCountsAQueryForEachText(t *testing.T) {
 	}
 }
 
-func TestACallOverTheLimitIsRefusedUntilTheEndOfThePeriodAndSpendsNothing(t *testing.T) {
+func TestACallOverTheLimitFailsUntilTheEndOfThePeriodAndSpendsNothing(t *testing.T) {
 	server := computetest.NewServer(t, token)
 	server.SetLimit(computev1.Metric_METRIC_SEARCH_QUERIES, 2)
 	client := computev1connect.NewEmbeddingServiceClient(http.DefaultClient, server.URL)
@@ -149,7 +149,7 @@ func TestACallWithAnotherBearerIsUnauthenticated(t *testing.T) {
 	}
 }
 
-func TestACallOfAnotherVersionIsRefusedBeforeItRuns(t *testing.T) {
+func TestACallOfAnotherVersionFailsBeforeItRuns(t *testing.T) {
 	server := computetest.NewServer(t, token)
 	server.SetTranscript(&computev1.Segment{EndMs: 4000, Text: "Remind me tomorrow"})
 	client := computev1connect.NewSpeechServiceClient(http.DefaultClient, server.URL)

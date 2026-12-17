@@ -36,7 +36,7 @@ message Usage {
   uint64 limit = 3;
 }
 
-// LimitReached is the detail of the RESOURCE_EXHAUSTED that refuses a call over a limit.
+// LimitReached is the detail of the RESOURCE_EXHAUSTED that rejects a call over a limit.
 message LimitReached {
   Metric metric = 1;
   // until is when the limit allows the call again, in unix seconds.
