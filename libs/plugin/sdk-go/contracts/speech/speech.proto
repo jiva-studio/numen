@@ -1,8 +1,7 @@
 syntax = "proto3";
 
 // The operation speech.transcribe: a provider transcribes a whole recording into timed segments of
-// text, sent as data frames while it is heard. A provider keeps no state between calls, so a stream of
-// sound does not go through this contract.
+// text. A provider keeps no state between calls, so a stream of sound does not go through this contract.
 package numen.speech;
 
 option go_package = "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/speech;speech";
@@ -30,19 +29,10 @@ message Segment {
   string text = 3;
 }
 
-// TranscribeFrame is a data frame of speech.transcribe. A provider sends the first frame once the recording
-// is open, before any segment, so the core tries no other connection for the call after it.
-message TranscribeFrame {
-  // duration_ms is how long the recording is, in milliseconds.
-  int64 duration_ms = 1;
-  // segments are the segments heard since the frame before, in the order of the recording.
-  repeated Segment segments = 2;
-}
-
-// TranscribeResult is the done frame of speech.transcribe, sent after the last segment.
+// TranscribeResult is the done frame of speech.transcribe. The call has no data frame.
 message TranscribeResult {
-  reserved 1;
-  reserved "segments";
+  // segments are in the order of the recording.
+  repeated Segment segments = 1;
   // used_ms is the milliseconds of the recording the provider transcribed.
   int64 used_ms = 2;
 }

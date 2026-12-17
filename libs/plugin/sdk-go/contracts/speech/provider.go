@@ -8,12 +8,10 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 )
 
-// Transcriber carries out speech.transcribe. It sends the frames of the call in order with send and
-// returns the result after the last one. It returns connection.NewTryNextError or connection.NewStopError
-// for a call that failed, ctx.Err() for a call that was canceled, and the error of the first send that
-// fails.
+// Transcriber carries out speech.transcribe. It returns connection.NewTryNextError or
+// connection.NewStopError for a call that failed, and ctx.Err() for a call that was canceled.
 type Transcriber interface {
-	Transcribe(ctx context.Context, call connection.Call, request *TranscribeRequest, send func(*TranscribeFrame) error) (*TranscribeResult, error)
+	Transcribe(ctx context.Context, call connection.Call, request *TranscribeRequest) (*TranscribeResult, error)
 }
 
 // Provide adds speech.transcribe, served by transcriber, to provider and returns it. A nil provider is a
@@ -22,18 +20,12 @@ func Provide(provider connection.Provider, transcriber Transcriber) connection.P
 	if provider == nil {
 		provider = connection.Provider{}
 	}
-	provider[OperationTranscribe] = func(ctx context.Context, call connection.Call, payload []byte, send func([]byte) error) ([]byte, error) {
+	provider[OperationTranscribe] = func(ctx context.Context, call connection.Call, payload []byte, _ func([]byte) error) ([]byte, error) {
 		request := &TranscribeRequest{}
 		if err := proto.Unmarshal(payload, request); err != nil {
 			return nil, connection.NewStopError(connection.ReasonInvalidRequest)
 		}
-		result, err := transcriber.Transcribe(ctx, call, request, func(frame *TranscribeFrame) error {
-			data, err := proto.Marshal(frame)
-			if err != nil {
-				return err
-			}
-			return send(data)
-		})
+		result, err := transcriber.Transcribe(ctx, call, request)
 		if err != nil {
 			return nil, err
 		}

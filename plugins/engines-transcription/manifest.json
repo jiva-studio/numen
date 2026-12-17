@@ -32,7 +32,7 @@
         "id": "local-parakeet",
         "title": "Local Parakeet",
         "description": "Transcribes recordings with the Parakeet model of this plugin on this machine.",
-        "operations": ["speech.transcribe", "connections.detected"]
+        "operations": ["speech.transcribe"]
       }
     ],
     "category": "engines",
@@ -244,15 +244,6 @@
   },
   "services": ["numen.v1.ProviderService"],
   "settings": [
-    {
-      "key": "connections",
-      "type": "connections",
-      "title": "Connections",
-      "description": "Services that transcribe recordings, tried in order",
-      "operations": ["speech.transcribe"],
-      "max": 5,
-      "discover": true
-    },
     {
       "key": "model",
       "type": "enum",

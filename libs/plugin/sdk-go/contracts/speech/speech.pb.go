@@ -5,8 +5,7 @@
 // source: speech/speech.proto
 
 // The operation speech.transcribe: a provider transcribes a whole recording into timed segments of
-// text, sent as data frames while it is heard. A provider keeps no state between calls, so a stream of
-// sound does not go through this contract.
+// text. A provider keeps no state between calls, so a stream of sound does not go through this contract.
 
 package speech
 
@@ -170,65 +169,11 @@ func (x *Segment) GetText() string {
 	return ""
 }
 
-// TranscribeFrame is a data frame of speech.transcribe. A provider sends the first frame once the recording
-// is open, before any segment, so the core tries no other connection for the call after it.
-type TranscribeFrame struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// duration_ms is how long the recording is, in milliseconds.
-	DurationMs int64 `protobuf:"varint,1,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
-	// segments are the segments heard since the frame before, in the order of the recording.
-	Segments      []*Segment `protobuf:"bytes,2,rep,name=segments,proto3" json:"segments,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *TranscribeFrame) Reset() {
-	*x = TranscribeFrame{}
-	mi := &file_speech_speech_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *TranscribeFrame) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*TranscribeFrame) ProtoMessage() {}
-
-func (x *TranscribeFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_speech_speech_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use TranscribeFrame.ProtoReflect.Descriptor instead.
-func (*TranscribeFrame) Descriptor() ([]byte, []int) {
-	return file_speech_speech_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *TranscribeFrame) GetDurationMs() int64 {
-	if x != nil {
-		return x.DurationMs
-	}
-	return 0
-}
-
-func (x *TranscribeFrame) GetSegments() []*Segment {
-	if x != nil {
-		return x.Segments
-	}
-	return nil
-}
-
-// TranscribeResult is the done frame of speech.transcribe, sent after the last segment.
+// TranscribeResult is the done frame of speech.transcribe. The call has no data frame.
 type TranscribeResult struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
+	// segments are in the order of the recording.
+	Segments []*Segment `protobuf:"bytes,1,rep,name=segments,proto3" json:"segments,omitempty"`
 	// used_ms is the milliseconds of the recording the provider transcribed.
 	UsedMs        int64 `protobuf:"varint,2,opt,name=used_ms,json=usedMs,proto3" json:"used_ms,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -237,7 +182,7 @@ type TranscribeResult struct {
 
 func (x *TranscribeResult) Reset() {
 	*x = TranscribeResult{}
-	mi := &file_speech_speech_proto_msgTypes[3]
+	mi := &file_speech_speech_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -249,7 +194,7 @@ func (x *TranscribeResult) String() string {
 func (*TranscribeResult) ProtoMessage() {}
 
 func (x *TranscribeResult) ProtoReflect() protoreflect.Message {
-	mi := &file_speech_speech_proto_msgTypes[3]
+	mi := &file_speech_speech_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -262,7 +207,14 @@ func (x *TranscribeResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TranscribeResult.ProtoReflect.Descriptor instead.
 func (*TranscribeResult) Descriptor() ([]byte, []int) {
-	return file_speech_speech_proto_rawDescGZIP(), []int{3}
+	return file_speech_speech_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *TranscribeResult) GetSegments() []*Segment {
+	if x != nil {
+		return x.Segments
+	}
+	return nil
 }
 
 func (x *TranscribeResult) GetUsedMs() int64 {
@@ -287,13 +239,10 @@ const file_speech_speech_proto_rawDesc = "" +
 	"\aSegment\x12\x19\n" +
 	"\bstart_ms\x18\x01 \x01(\x03R\astartMs\x12\x15\n" +
 	"\x06end_ms\x18\x02 \x01(\x03R\x05endMs\x12\x12\n" +
-	"\x04text\x18\x03 \x01(\tR\x04text\"e\n" +
-	"\x0fTranscribeFrame\x12\x1f\n" +
-	"\vduration_ms\x18\x01 \x01(\x03R\n" +
-	"durationMs\x121\n" +
-	"\bsegments\x18\x02 \x03(\v2\x15.numen.speech.SegmentR\bsegments\";\n" +
-	"\x10TranscribeResult\x12\x17\n" +
-	"\aused_ms\x18\x02 \x01(\x03R\x06usedMsJ\x04\b\x01\x10\x02R\bsegmentsBIZGgithub.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/speech;speechb\x06proto3"
+	"\x04text\x18\x03 \x01(\tR\x04text\"^\n" +
+	"\x10TranscribeResult\x121\n" +
+	"\bsegments\x18\x01 \x03(\v2\x15.numen.speech.SegmentR\bsegments\x12\x17\n" +
+	"\aused_ms\x18\x02 \x01(\x03R\x06usedMsBIZGgithub.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/speech;speechb\x06proto3"
 
 var (
 	file_speech_speech_proto_rawDescOnce sync.Once
@@ -307,15 +256,14 @@ func file_speech_speech_proto_rawDescGZIP() []byte {
 	return file_speech_speech_proto_rawDescData
 }
 
-var file_speech_speech_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_speech_speech_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_speech_speech_proto_goTypes = []any{
 	(*TranscribeRequest)(nil), // 0: numen.speech.TranscribeRequest
 	(*Segment)(nil),           // 1: numen.speech.Segment
-	(*TranscribeFrame)(nil),   // 2: numen.speech.TranscribeFrame
-	(*TranscribeResult)(nil),  // 3: numen.speech.TranscribeResult
+	(*TranscribeResult)(nil),  // 2: numen.speech.TranscribeResult
 }
 var file_speech_speech_proto_depIdxs = []int32{
-	1, // 0: numen.speech.TranscribeFrame.segments:type_name -> numen.speech.Segment
+	1, // 0: numen.speech.TranscribeResult.segments:type_name -> numen.speech.Segment
 	1, // [1:1] is the sub-list for method output_type
 	1, // [1:1] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
@@ -334,7 +282,7 @@ func file_speech_speech_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_speech_speech_proto_rawDesc), len(file_speech_speech_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
