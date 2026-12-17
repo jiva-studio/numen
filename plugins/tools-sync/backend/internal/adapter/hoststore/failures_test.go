@@ -117,7 +117,7 @@ func TestWriteOwnedShares_WritesTheCopyIntoEveryVault(t *testing.T) {
 	}
 }
 
-func TestWriteOwnedShares_TakesARowOfTheSameOrAHigherVersionOfAShareListedAfterTheFirst(t *testing.T) {
+func TestWriteOwnedShares_ReplacesTheRowOfAShareListedAfterTheFirstWithOneOfTheSameOrAHigherVersion(t *testing.T) {
 	keys, err := identity.NewAccountKeys(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -236,7 +236,7 @@ func TestForgetVault_ReturnsTheErrorOfTheAbsentFilesAndKeepsTheLink(t *testing.T
 	}
 }
 
-func TestForgetVault_PassesOverWhatIsAlreadyGone(t *testing.T) {
+func TestForgetVault_SucceedsWhenTheAbsentFileAndTheStoreFilesDoNotExist(t *testing.T) {
 	links, id := newForgetVault(t, forgetHost{removeErr: sdkhost.ErrNotExist, isGone: true})
 
 	if err := links.ForgetVault(t.Context(), id); err != nil {
