@@ -44,7 +44,7 @@ export function usePluginTab(
   const openTab = (next: AnyTabKind, at: string): void => {
     tabCount += 1
     const id = `${next.kind}#${tabCount}`
-    const scope = effectScope(true)
+    const scope = effectScope()
     try {
       const opened = scope.run(() => next.open(at, id)) as object
       tab.value = { kind: next, id, state: opened, scope }
@@ -57,7 +57,7 @@ export function usePluginTab(
 
   const moveTab = (open: OpenTab, to: string): void => {
     const moving = open.kind.address?.navigate?.(open.state, to, createNoteRow(to).title)
-    if (moving) runInBackground(moving, reportFailure)
+    runInBackground(Promise.resolve(moving), reportFailure)
   }
 
   watch(

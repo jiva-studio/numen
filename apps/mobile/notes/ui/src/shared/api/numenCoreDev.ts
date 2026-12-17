@@ -17,16 +17,18 @@ interface KeptWords {
   readonly isSaved: boolean
 }
 
-const NOT_RUNNING = 'the dev core is not running: start the page with npm run dev'
+function createNotRunningError(cause?: unknown): Error {
+  return new Error('the dev core is not running: start the page with npm run dev', { cause })
+}
 
 const answer = <T>(read: () => T): Promise<T> => Promise.resolve().then(read)
 
 function readDevCore(line: string | undefined): DevCore {
   let parsed: unknown
   try {
-    parsed = JSON.parse(line ?? '')
-  } catch {
-    throw new Error(NOT_RUNNING)
+    parsed = JSON.parse(String(line))
+  } catch (error) {
+    throw createNotRunningError(error)
   }
   const { port, dir, token, syncService } = (parsed ?? {}) as Partial<Record<keyof DevCore, unknown>>
   if (
@@ -35,7 +37,7 @@ function readDevCore(line: string | undefined): DevCore {
     typeof token !== 'string' ||
     typeof syncService !== 'string'
   ) {
-    throw new Error(NOT_RUNNING)
+    throw createNotRunningError()
   }
   return { port, dir, token, syncService }
 }

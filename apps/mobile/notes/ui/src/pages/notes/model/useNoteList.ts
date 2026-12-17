@@ -9,11 +9,11 @@ export function useNoteList(listNotes: () => Promise<readonly NoteRow[]>, watch:
   const rows = shallowRef<readonly NoteRow[]>([])
   const errorMessage = ref('')
   const isLoading = ref(true)
-  let latestList = 0
+  let latestList: object | undefined
 
   const list = async (): Promise<void> => {
-    latestList += 1
-    const mine = latestList
+    const mine = {}
+    latestList = mine
     try {
       const listed = await listNotes()
       if (mine !== latestList) return
@@ -30,7 +30,7 @@ export function useNoteList(listNotes: () => Promise<readonly NoteRow[]>, watch:
   listInBackground()
   useVaultChanges(watch, listInBackground)
   onBeforeUnmount(() => {
-    latestList += 1
+    latestList = undefined
   })
 
   return { rows, errorMessage, isLoading }
