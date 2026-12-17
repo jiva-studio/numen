@@ -49,7 +49,7 @@ func TestAFailedReadOfThePluginRegistryIsRepeatedAfterFiveMinutes(t *testing.T) 
 	}
 }
 
-func TestARequestOfThePluginRegistryGivesUpAfterTenSeconds(t *testing.T) {
+func TestARequestOfThePluginRegistryTimesOutAfterTenSeconds(t *testing.T) {
 	if registryTimeout != 10*time.Second {
 		t.Errorf("registry request timeout = %v, want 10s", registryTimeout)
 	}
@@ -77,8 +77,6 @@ func TestThePluginRegistryIsCachedInTheTemporaryFolderWithoutAUserCacheFolder(t 
 	}
 }
 
-// captureStderr sends the standard error of the process into a pipe until the test ends, and returns what reads
-// everything written to it so far, closing the pipe.
 func captureStderr(t *testing.T) func() string {
 	t.Helper()
 	r, w, err := os.Pipe()

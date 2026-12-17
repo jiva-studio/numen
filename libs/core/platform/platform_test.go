@@ -287,7 +287,6 @@ func TestNewPluginServicesWritesLogsNextToTheGivenIndexPath(t *testing.T) {
 	}
 }
 
-// isolateUserFolders points the configuration, cache and data folders of the user into new temporary folders.
 func isolateUserFolders(t *testing.T) {
 	t.Helper()
 	home := t.TempDir()
@@ -301,8 +300,6 @@ func isolateUserFolders(t *testing.T) {
 	t.Setenv("NUMEN_PLUGINS_PATH", t.TempDir())
 }
 
-// removeUserFolders leaves the user with no configuration folder, and the temporary folder and the working folder in
-// new temporary folders.
 func removeUserFolders(t *testing.T) (temp, work string) {
 	t.Helper()
 	temp, work = t.TempDir(), t.TempDir()
@@ -316,8 +313,6 @@ func removeUserFolders(t *testing.T) (temp, work string) {
 	return temp, work
 }
 
-// writePlugin writes the manifest of a plugin, and the file its backend names, into a plugin
-// folder that the plugin services discover.
 func writePlugin(t *testing.T, manifest string) {
 	t.Helper()
 	dir := filepath.Join(os.Getenv("NUMEN_PLUGINS_PATH"), "atlas")
@@ -375,7 +370,7 @@ func TestTheKeyFileOfThePluginServicesTurnsTheirKeyStoreToPlaintext(t *testing.T
 	}
 }
 
-func TestThePluginServicesKeepTheDeviceChainBesideTheSettings(t *testing.T) {
+func TestThePluginServicesStoreTheDeviceChainNextToTheSettings(t *testing.T) {
 	isolateUserFolders(t)
 	path, err := settings.GetPath()
 	if err != nil {
@@ -393,7 +388,7 @@ func TestThePluginServicesKeepTheDeviceChainBesideTheSettings(t *testing.T) {
 	}
 }
 
-func TestTheDeviceChainIsKeptInTheTemporaryFolderWithoutAConfigurationFolder(t *testing.T) {
+func TestTheDeviceChainIsStoredInTheTemporaryFolderWithoutAConfigurationFolder(t *testing.T) {
 	temp, work := removeUserFolders(t)
 
 	if err := getChainStore().Write(t.Context(), []byte("chain")); err != nil {
