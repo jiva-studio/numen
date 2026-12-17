@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"testing"
@@ -25,7 +26,7 @@ func TestError_MessageContainsFound(t *testing.T) {
 		Paths: container.Paths{IndexPath: pos},
 	}
 
-	page, err := fatalReport{}.buildPage(cfg, container.NewCheckTextScale().Execute("appearance.textScale", 4))
+	page, err := fatalReport{}.buildPage(cfg, container.NewCheckTextScale().Execute("appearance.textScale", 4), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +50,7 @@ func TestError_AdditionalDetails(t *testing.T) {
 	page, err := fatalReport{}.buildPage(container.Config{
 		Paths: container.Paths{IndexPath: filepath.Join(t.TempDir(), "i.db")},
 	},
-		errors.New("the settings could not be read"))
+		errors.New("the settings could not be read"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +64,7 @@ func TestError_StripsMarkup(t *testing.T) {
 	page, err := fatalReport{}.buildPage(container.Config{
 		Paths: container.Paths{IndexPath: filepath.Join(t.TempDir(), "i.db")},
 	},
-		errors.New(`<script>alert("x")</script>`))
+		errors.New(`<script>alert("x")</script>`), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +362,7 @@ func TestFatalReport_NewerIndex(t *testing.T) {
 }
 
 func TestFatalReportPage_DrawsTitleBar(t *testing.T) {
-	page, err := fatalReport{}.buildPage(container.Config{}, errors.New("sample"))
+	page, err := fatalReport{}.buildPage(container.Config{}, errors.New("sample"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -388,7 +389,7 @@ func TestFatalWindowOptions_DropsSystemFrame(t *testing.T) {
 }
 
 func TestFatalReportPage_DrawsNoPluginAction(t *testing.T) {
-	page, err := fatalReport{}.buildPage(container.Config{}, errors.New("sample"))
+	page, err := fatalReport{}.buildPage(container.Config{}, errors.New("sample"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -400,5 +401,33 @@ func TestFatalReportPage_DrawsNoPluginAction(t *testing.T) {
 	}
 	if !strings.Contains(string(page), "data-close") {
 		t.Error("the report page lacks the close button of the bar")
+	}
+}
+
+// A release names its version and revision on the page, so a report says which build stopped; a binary that
+// records neither names none.
+func TestFatalReportPage_NamesTheBuild(t *testing.T) {
+	release := &debug.BuildInfo{
+		Main:     debug.Module{Path: "github.com/jiva-studio/numen/apps/desktop", Version: "v0.42.0"},
+		Settings: []debug.BuildSetting{{Key: "-tags", Value: "production"}, {Key: "vcs.revision", Value: "3f2c1ab9d0e4"}},
+	}
+	page, err := fatalReport{}.buildPage(container.Config{}, errors.New("sample"), release)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"this build", "v0.42.0", "revision", "3f2c1ab9d0e4"} {
+		if !strings.Contains(string(page), want) {
+			t.Errorf("the page of a release does not say %q", want)
+		}
+	}
+
+	for name, info := range map[string]*debug.BuildInfo{
+		"no build information": nil,
+		"a development build":  {Main: debug.Module{Version: "(devel)"}},
+		"no version":           {},
+	} {
+		if facts := getBuildFacts(info); len(facts) != 0 {
+			t.Errorf("%s names %+v", name, facts)
+		}
 	}
 }

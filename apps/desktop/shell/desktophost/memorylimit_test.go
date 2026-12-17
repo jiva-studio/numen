@@ -19,7 +19,7 @@ func (f *fakeLimit) setLimit(n int64) int64 {
 	return previous
 }
 
-func noEnv(string) (string, bool) { return "", false }
+func noEnv(string) string { return "" }
 
 func TestApplyMemoryLimit_SetsTheLimitInBytes(t *testing.T) {
 	for _, mb := range []int64{1, 1024} {
@@ -33,7 +33,7 @@ func TestApplyMemoryLimit_SetsTheLimitInBytes(t *testing.T) {
 
 func TestApplyMemoryLimit_KeepsAnExplicitEnvironmentLimit(t *testing.T) {
 	f := &fakeLimit{current: math.MaxInt64}
-	ApplyMemoryLimit(1024, f.setLimit, func(string) (string, bool) { return "2GiB", true })
+	ApplyMemoryLimit(1024, f.setLimit, func(string) string { return "2GiB" })
 	if len(f.set) != 0 {
 		t.Fatalf("set = %v, want none", f.set)
 	}
@@ -41,7 +41,7 @@ func TestApplyMemoryLimit_KeepsAnExplicitEnvironmentLimit(t *testing.T) {
 
 func TestApplyMemoryLimit_AppliesWhenTheEnvironmentLimitIsEmpty(t *testing.T) {
 	f := &fakeLimit{current: math.MaxInt64}
-	ApplyMemoryLimit(1024, f.setLimit, func(string) (string, bool) { return "", true })
+	ApplyMemoryLimit(1024, f.setLimit, func(string) string { return "" })
 	if len(f.set) != 1 {
 		t.Fatalf("set = %v, want one call", f.set)
 	}

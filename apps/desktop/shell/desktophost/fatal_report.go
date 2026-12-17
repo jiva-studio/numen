@@ -22,7 +22,8 @@ import (
 // ShowStartFailure shows why a window could not start in a window of its own, and returns when the person
 // closes it.
 func ShowStartFailure(appName string, cfg container.Config, why error) error {
-	page, err := fatalReport{}.buildPage(cfg, why)
+	info, _ := debug.ReadBuildInfo()
+	page, err := fatalReport{}.buildPage(cfg, why, info)
 	if err != nil {
 		return err
 	}
@@ -91,22 +92,9 @@ const (
 	factSettings = "settings"
 )
 
-func (fatalReport) buildPage(cfg container.Config, why error) ([]byte, error) {
+func (fatalReport) buildPage(cfg container.Config, why error, info *debug.BuildInfo) ([]byte, error) {
 	response := getFatalReport(cfg, why)
-
-	if constructed, ok := debug.ReadBuildInfo(); ok {
-		// gomutants:disable-next-line reason="a test binary has no module version, so the branch that reports one is reached only in a built release"
-		if version := constructed.Main.Version; version != "" && version != "(devel)" {
-			response.Facts = append(response.Facts, detail{"this build", version})
-		}
-		// gomutants:disable-next-line reason="a test binary carries no version-control settings, so the loop over them is reached only in a built release"
-		for _, setting := range constructed.Settings {
-			// gomutants:disable-next-line reason="a test binary carries no version-control settings, so the match is reached only in a built release"
-			if setting.Key == "vcs.revision" {
-				response.Facts = append(response.Facts, detail{"revision", setting.Value})
-			}
-		}
-	}
+	response.Facts = append(response.Facts, getBuildFacts(info)...)
 
 	var out strings.Builder
 	// gomutants:disable-next-line BRANCH_IF reason="the template and the fields of fatalReport are fixed and a strings.Builder never fails a write, so Execute returns no error and the branch never runs"
@@ -114,6 +102,22 @@ func (fatalReport) buildPage(cfg container.Config, why error) ([]byte, error) {
 		return nil, err
 	}
 	return []byte(out.String()), nil
+}
+
+func getBuildFacts(info *debug.BuildInfo) []detail {
+	if info == nil {
+		return nil
+	}
+	var facts []detail
+	if version := info.Main.Version; version != "" && version != "(devel)" {
+		facts = append(facts, detail{"this build", version})
+	}
+	for _, setting := range info.Settings {
+		if setting.Key == "vcs.revision" {
+			facts = append(facts, detail{"revision", setting.Value})
+		}
+	}
+	return facts
 }
 
 func getFatalReport(cfg container.Config, why error) fatalReport {
