@@ -15,6 +15,7 @@ import FileRow from '../FileRow/FileRow.vue'
 const props = defineProps<{
   files: readonly VaultFile[]
   recent: readonly string[]
+  fresh: string
   query: string
   downloading: string
 }>()
@@ -60,6 +61,7 @@ function getMeta(file: VaultFile): string {
         :key="file.path"
         :file="file"
         :meta="getMeta(file)"
+        :is-fresh="file.path === fresh"
         @open="onOpen"
         @drop="onDrop"
       />
@@ -76,6 +78,7 @@ function getMeta(file: VaultFile): string {
         :key="file.path"
         :file="file"
         :meta="getMeta(file)"
+        :is-fresh="file.path === fresh"
         @open="onOpen"
         @drop="onDrop"
       />

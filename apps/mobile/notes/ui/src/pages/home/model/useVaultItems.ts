@@ -16,7 +16,11 @@ interface VaultItemsDeps {
   readonly notes: NoteApi
   readonly watch: WatchVaultChanges
   readonly view: Ref<string>
-  readonly pages: { readonly open: (page: HomePage) => void; readonly back: () => void }
+  readonly pages: {
+    readonly open: (page: HomePage) => void
+    readonly back: () => void
+    readonly add: (path: string) => void
+  }
   readonly onFocus: (path: string) => void
   readonly onError: (text: string) => void
 }
@@ -58,6 +62,7 @@ export function useVaultItems(deps: VaultItemsDeps) {
       deps.onError(made.error)
       return
     }
+    deps.pages.add(made.value)
     if (!link) deps.onFocus(made.value)
   }
 

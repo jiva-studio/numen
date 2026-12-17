@@ -26,7 +26,7 @@ function onEdit(): void {
   </FloatingButton>
   <FloatingButton
     v-if="isNote"
-    :text="isEditing ? WORDS.done : WORDS.edit"
+    :label="isEditing ? WORDS.done : WORDS.edit"
     data-testid="edit"
     @click="onEdit"
   >

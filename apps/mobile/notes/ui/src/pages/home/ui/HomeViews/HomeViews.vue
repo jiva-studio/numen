@@ -13,6 +13,7 @@ import NotesView from '../NotesView/NotesView.vue'
 defineProps<{
   files: readonly VaultFile[]
   recent: readonly string[]
+  fresh: string
   query: string
   downloading: string
   chats: readonly Chat[]
@@ -49,6 +50,7 @@ function onOpenChat(id: string): void {
       <NotesView
         :files="files"
         :recent="recent"
+        :fresh="fresh"
         :query="query"
         :downloading="downloading"
         @open="onOpenItem"

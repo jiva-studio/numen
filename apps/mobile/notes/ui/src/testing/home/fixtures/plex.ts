@@ -48,6 +48,9 @@ export async function startPlex(deps: PlexDeps) {
       lastPath: deps.lastPath,
       readOpeningPath: createOpeningPathReader(notes),
       open: deps.open,
+      select: (path) => {
+        deps.lastPath.value = path
+      },
       showError,
     }),
     notes: createPhoneVaultNotes(deps.clients.notes, notes),

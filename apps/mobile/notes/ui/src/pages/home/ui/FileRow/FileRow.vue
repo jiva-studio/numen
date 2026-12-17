@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * One file of the vault in a list: the row that opens it and, for a file other than a note that is on the phone,
- * the button that removes its download. The vault keeps the file.
+ * the button that removes its download. The vault keeps the file. A row `isFresh`, a note just made, is marked for a
+ * moment.
  */
 import { computed } from 'vue'
 import { CloudOff } from '@lucide/vue'
@@ -10,7 +11,9 @@ import type { VaultFile } from '@/entities/file'
 import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ file: VaultFile; meta: string }>()
+const props = withDefaults(defineProps<{ file: VaultFile; meta: string; isFresh?: boolean }>(), {
+  isFresh: false,
+})
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ open: [path: string]; drop: [path: string] }>()
@@ -29,7 +32,7 @@ function onDrop(): void {
 </script>
 
 <template>
-  <div class="file-row">
+  <div class="file-row" :class="{ 'file-row--fresh': isFresh }">
     <ListRow
       class="file-row__open"
       :title="file.title"
@@ -59,6 +62,13 @@ function onDrop(): void {
 .file-row {
   display: flex;
   align-items: stretch;
+  border-radius: var(--numen-radius-sheet-row);
+  transition: background-color 0.6s ease-out;
+}
+
+.file-row--fresh {
+  background: var(--numen-selection-match);
+  transition: none;
 }
 
 .file-row__open {

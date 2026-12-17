@@ -51,7 +51,7 @@ const isVaultsOpen = ref(false)
 const isSwitching = ref(false)
 const from = usePlexFocus(props.notes, () => props.focusPath)
 const notice = useNotice(props.timer)
-const pages = usePage(props.vault.id)
+const pages = usePage(props.vault.id, props.timer)
 const items = useVaultItems({
   files: props.files,
   notes: props.notes,
@@ -140,6 +140,7 @@ function onSend(text: string): void {
         v-model="view"
         :files="items.files.value"
         :recent="pages.recent.value"
+        :fresh="pages.fresh.value"
         :query="query"
         :downloading="items.downloading.value"
         :chats="talk.chats.value"

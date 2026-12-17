@@ -77,6 +77,7 @@ export async function startMobileApp(): Promise<MobileServices> {
       lastPath: focus.lastPath,
       readOpeningPath: createOpeningPathReader(notes),
       open: focus.open,
+      select: focus.setLastPath,
       showError: focus.showError,
     }),
     notes: createPhoneVaultNotes(clients.notes, notes),

@@ -14,6 +14,9 @@ function createWorkspace(initialPath: string | null) {
     lastPath,
     readOpeningPath: async () => 'Cooking.md',
     open: (path) => opened.push(path),
+    select: (path) => {
+      lastPath.value = path
+    },
     showError: (text) => errors.push(text),
   })
   return { workspace, lastPath, opened, errors }

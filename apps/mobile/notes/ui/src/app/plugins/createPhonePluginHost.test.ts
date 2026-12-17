@@ -94,6 +94,7 @@ async function startPlex(
       lastPath: ref('Cooking.md'),
       readOpeningPath: async () => 'Cooking.md',
       open: (path) => opened.push(path),
+      select: () => undefined,
       showError: (text) => errors.push(text),
     }),
     notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes)),
