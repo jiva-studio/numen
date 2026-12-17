@@ -58,7 +58,7 @@ type partHost struct {
 
 func (h *partHost) Store(domain.VaultID) ports.Store { return h.store }
 
-// brokenBlobs serves the blob from data; its first stream ends at breakAt with breakErr, or with the end of the stream
+// brokenBlobs serves the blob from data; its first stream ends at breakAt with breakErr and closes with closeErr, or with the end of the stream
 // when breakErr is nil and isCut is set for every stream.
 type brokenBlobs struct {
 	*fakeBlobs
@@ -67,6 +67,7 @@ type brokenBlobs struct {
 	breakAt  int
 	breakErr error
 	isCut    bool
+	closeErr error
 	opens    []int64
 }
 
@@ -79,7 +80,7 @@ func (b *brokenBlobs) OpenBlob(_ context.Context, _, _ []byte, from int64) (io.R
 		rest = b.data[from:b.breakAt]
 	}
 	if len(b.opens) == 1 && b.breakErr != nil {
-		return io.NopCloser(io.MultiReader(bytes.NewReader(rest), &failedReader{err: b.breakErr})), nil
+		return &brokenBody{Reader: io.MultiReader(bytes.NewReader(rest), &failedReader{err: b.breakErr}), err: b.closeErr}, nil
 	}
 	return io.NopCloser(bytes.NewReader(rest)), nil
 }
@@ -87,6 +88,13 @@ func (b *brokenBlobs) OpenBlob(_ context.Context, _, _ []byte, from int64) (io.R
 type failedReader struct{ err error }
 
 func (r *failedReader) Read([]byte) (int, error) { return 0, r.err }
+
+type brokenBody struct {
+	io.Reader
+	err error
+}
+
+func (b *brokenBody) Close() error { return b.err }
 
 func (h *fetchHarness) newFill() *fill.Fill {
 	d := h.deps
@@ -273,6 +281,9 @@ func TestFill_ReturnsTheErrorOfDroppingAPartLongerThanTheBlob(t *testing.T) {
 	if _, err := h.fill(t, "Slides.pdf"); !errors.Is(err, errFakeDelete) {
 		t.Errorf("fill err = %v, want %v", err, errFakeDelete)
 	}
+	if len(h.blobs.openFroms) != 0 {
+		t.Errorf("blob opened from %v, want no read after the failed drop", h.blobs.openFroms)
+	}
 }
 
 func TestFill_ReadsAFileOfTheBigLimitWithoutTheStager(t *testing.T) {
@@ -348,5 +359,27 @@ func TestFill_RefusesAFileNeitherListedNorRecorded(t *testing.T) {
 
 	if _, err := h.fill(t, "Slides.pdf"); !errors.Is(err, transfer.ErrNotAbsent) {
 		t.Errorf("fill err = %v, want %v", err, transfer.ErrNotAbsent)
+	}
+}
+
+func TestFill_ReturnsTheErrorOfFillingTheHeadOfTheRecord(t *testing.T) {
+	plain := []byte("lecture slides")
+	h := newFetchHarness(t, "Slides.pdf", plain)
+	h.state.records = []transfer.FileRecord{h.recordWithHead("Slides.pdf", plain)}
+	h.absent.fillErr = errFakeFill
+
+	if _, err := h.fill(t, "Slides.pdf"); !errors.Is(err, errFakeFill) || h.revisions.calls != 0 {
+		t.Errorf("fill err = %v, server asked %d times, want %v and no server read", err, h.revisions.calls, errFakeFill)
+	}
+}
+
+func TestFill_ReturnsTheErrorOfClosingABrokenStream(t *testing.T) {
+	h := newFetchHarness(t, "Slides.pdf", []byte("abc"))
+	reset := errors.New("the connection was reset")
+	closed := errors.New("the connection is already closed")
+	h.useBlobs(&brokenBlobs{data: []byte("abc"), breakAt: 0, breakErr: reset, closeErr: closed})
+
+	if _, err := h.fill(t, "Slides.pdf"); !errors.Is(err, reset) || !errors.Is(err, closed) {
+		t.Errorf("fill err = %v, want %v and %v", err, reset, closed)
 	}
 }
