@@ -36,7 +36,7 @@ type appObject struct {
 	Editor      Editor           `json:"editor"`
 	Performance Performance      `json:"performance"`
 	Compute     Compute          `json:"compute"`
-	Search      *Search          `json:"search"`
+	Search      json.RawMessage  `json:"search"`
 	Logging     *LoggingSettings `json:"logging"`
 	Keys        *Keys            `json:"keys"`
 	Vaults      *Vaults          `json:"vaults"`
@@ -83,6 +83,10 @@ func (f *File) WriteJSON() (string, error) {
 // MarshalJSON writes the version, the object of the owner app, the connections when there are any, and
 // the object of each plugin by id.
 func (f *File) MarshalJSON() ([]byte, error) {
+	search, err := f.Search.writeJSON(f.Texts[keySource])
+	if err != nil {
+		return nil, err
+	}
 	var out bytes.Buffer
 	out.WriteString(`{`)
 	members := []struct {
@@ -91,7 +95,7 @@ func (f *File) MarshalJSON() ([]byte, error) {
 	}{
 		{keyVersion, f.Header.Version},
 		{settings.AppOwner, appObject{
-			f.Appearance, f.Titles, f.Editor, f.Performance, f.Compute, &f.Search,
+			f.Appearance, f.Titles, f.Editor, f.Performance, f.Compute, search,
 			&LoggingSettings{f.Texts[keyLogLevel]}, &Keys{f.Texts[keyCredentialsFile]}, &Vaults{f.Texts[keyVaultsFolder]}, newLaunch(f.Texts),
 		}},
 	}
@@ -191,7 +195,11 @@ func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) 
 	launch := launchSection{Rules: json.RawMessage(f.Texts[keyLaunchRules])}
 	sections := appSections{&f.Appearance, &f.Titles, &f.Editor, &f.Performance, &f.Compute, &f.Search, &logging, &keys, &vaults, &launch}
 	err = json.Unmarshal(content, &sections)
-	f.Texts = Texts{keyLogLevel: logging.Level, keyCredentialsFile: keys.CredentialsFile, keyVaultsFolder: vaults.Folder}
+	source := f.Texts[keySource]
+	if chosen, isFound := lookupPath(valid, strings.Split(keySource, ".")); isFound {
+		source, _ = chosen.(string)
+	}
+	f.Texts = Texts{keyLogLevel: logging.Level, keyCredentialsFile: keys.CredentialsFile, keyVaultsFolder: vaults.Folder, keySource: source}
 	if len(launch.Rules) > 0 {
 		f.Texts[keyLaunchRules] = string(launch.Rules)
 	}

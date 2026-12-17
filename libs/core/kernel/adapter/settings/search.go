@@ -12,10 +12,9 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
-// Search is the settings section of search: the source of search by meaning and the queries of the search
-// language. A nil Reranking is not set, and an empty one is the choice of no reranker.
+// Search is the settings section of the queries of the search language. A nil Reranking is not set, and an
+// empty one is the choice of no reranker.
 type Search struct {
-	Source    string
 	Reranking []any
 	Numbers   map[string]float64
 }
@@ -45,23 +44,25 @@ func getSearchNumberNames() []string {
 
 // DefaultSearch returns the search settings the declaration of the shell gives.
 func DefaultSearch() Search {
-	s := Search{Source: getAppString(keySource), Numbers: map[string]float64{}}
+	s := Search{Numbers: map[string]float64{}}
 	for _, name := range getSearchNumberNames() {
 		s.Numbers[name] = getAppNumber(searchKeyPrefix + name)
 	}
 	return s
 }
 
-func (s *Search) MarshalJSON() ([]byte, error) {
+func (s *Search) writeJSON(source string) ([]byte, error) {
 	var out bytes.Buffer
 	out.WriteString(`{`)
-	source, err := json.Marshal(s.Source)
-	if err != nil {
-		return nil, err
+	if source != "" {
+		value, err := json.Marshal(source)
+		if err != nil {
+			return nil, err
+		}
+		out.WriteString(`"source":`)
+		out.Write(value)
+		out.WriteString(`,`)
 	}
-	out.WriteString(`"source":`)
-	out.Write(source)
-	out.WriteString(`,`)
 	if s.Reranking != nil {
 		rows, err := json.Marshal(s.Reranking)
 		if err != nil {
@@ -90,11 +91,6 @@ func (s *Search) UnmarshalJSON(raw []byte) error {
 	if err := json.Unmarshal(raw, &members); err != nil {
 		return err
 	}
-	if source, isFound := members["source"]; isFound {
-		if err := json.Unmarshal(source, &s.Source); err != nil {
-			return err
-		}
-	}
 	if rows, isFound := members["reranking"]; isFound {
 		if err := json.Unmarshal(rows, &s.Reranking); err != nil {
 			return err
@@ -121,19 +117,7 @@ func (s *Search) setNumber(name string, value float64) {
 	s.Numbers[name] = value
 }
 
-// GetSourcePlugin returns the id of the plugin search.source chooses, and an empty id where it chooses none.
-func (s *Search) GetSourcePlugin() string {
-	if s.Source == sourceNone {
-		return ""
-	}
-	return s.Source
-}
-
 func (s *Search) reset(key string) {
-	if key == keySource {
-		s.Source = getAppString(keySource)
-		return
-	}
 	if key == keyReranking {
 		s.Reranking = nil
 		return
@@ -174,4 +158,13 @@ func dropInvalidAppRows(f *File, registries settingsdomain.Registries) {
 		f.AddNotice(fmt.Sprintf("numen.json: %s.%s row %d: %s; the row is ignored", settingsdomain.AppOwner, keyReranking, issue.Index, issue.Reason))
 	}
 	f.Search.Reranking = remainder
+}
+
+// GetSearchSource returns the id of the plugin search.source chooses in the file, and an empty id where it
+// chooses none.
+func GetSearchSource(file File) string {
+	if source := file.Texts[keySource]; source != sourceNone {
+		return source
+	}
+	return ""
 }

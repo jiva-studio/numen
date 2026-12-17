@@ -4,13 +4,13 @@ package settingswiring
 import (
 	"cmp"
 	"fmt"
-	"slices"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/theme"
 	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/naming"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	themedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwatch"
@@ -77,22 +77,9 @@ func getRegistries(c Parts) settingsdomain.Registries {
 }
 
 func getRegistryOptions(c Parts) settingsadapter.RegistryOptions {
-	return settingsadapter.JoinRegistries(getThemeRegistry(c), settingsadapter.BuildSearchSourceRegistry(func() manifest.SettingOptions {
-		return listSearchSources(c.Infos)
+	return settingsadapter.JoinRegistries(getThemeRegistry(c), settingsadapter.BuildSearchSourceRegistry(bridge.CapabilitySearchSource, func() []plugin.Info {
+		return c.Infos.GetPluginInfos()
 	}))
-}
-
-func listSearchSources(plugins themefiles.PluginHost) manifest.SettingOptions {
-	if plugins == nil {
-		return nil
-	}
-	var options manifest.SettingOptions
-	for _, info := range plugins.GetPluginInfos() {
-		if slices.Contains(info.Capabilities, bridge.CapabilitySearchSource) {
-			options = append(options, manifest.SettingOption{Value: info.ID, Title: info.Name})
-		}
-	}
-	return options
 }
 
 // ReadSearchSource returns the id of the plugin the setting search.source chooses, and an empty id where it chooses
@@ -103,7 +90,7 @@ func ReadSearchSource(c Parts) func() (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("read the search source setting: %w", err)
 		}
-		return file.Search.GetSourcePlugin(), nil
+		return settingsadapter.GetSearchSource(file), nil
 	}
 }
 

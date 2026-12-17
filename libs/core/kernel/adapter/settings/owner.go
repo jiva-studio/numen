@@ -134,6 +134,8 @@ func (f *File) resetApp(declared manifest.Setting) {
 		f.Titles = DefaultTitles()
 	case keyProfile:
 		f.Performance.Profile = getAppString(keyProfile)
+	case keySource:
+		f.Texts[keySource] = getAppString(keySource)
 	case keyDevice:
 		f.Compute.Device = getAppString(keyDevice)
 	default:

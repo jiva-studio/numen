@@ -3,7 +3,9 @@ package settings
 import (
 	_ "embed"
 	"encoding/json"
+	"slices"
 
+	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	themedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
@@ -168,14 +170,19 @@ func BuildThemeRegistry(list func() []themedomain.Theme) RegistryOptions {
 }
 
 // BuildSearchSourceRegistry answers the registry of search sources with the choice of no source followed by the
-// sources list returns, and every other registry as unknown.
-func BuildSearchSourceRegistry(list func() manifest.SettingOptions) RegistryOptions {
+// plugins list returns that declare capability, and every other registry as unknown.
+func BuildSearchSourceRegistry(capability string, list func() []plugindomain.Info) RegistryOptions {
 	return func(name string) (manifest.SettingOptions, bool) {
 		if name != settingsdomain.RegistrySearchSources {
 			return nil, false
 		}
 		options := manifest.SettingOptions{{Value: sourceNone, Title: "None: full-text search only"}}
-		return append(options, list()...), true
+		for _, info := range list() {
+			if slices.Contains(info.Capabilities, capability) {
+				options = append(options, manifest.SettingOption{Value: info.ID, Title: info.Name})
+			}
+		}
+		return options, true
 	}
 }
 

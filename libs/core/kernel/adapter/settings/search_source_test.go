@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
 const (
@@ -14,9 +14,13 @@ const (
 	remoteSource   = "md.numen.connections.compute"
 )
 
-// installedSources is the registry of an installation with both sources installed.
-var installedSources = settings.BuildSearchSourceRegistry(func() manifest.SettingOptions {
-	return manifest.SettingOptions{{Value: remoteSource, Title: "Numen Compute"}, {Value: onDeviceSource, Title: "Vector Embeddings"}}
+// installedSources is the registry of an installation with both sources and a plugin that is no source.
+var installedSources = settings.BuildSearchSourceRegistry("search.source", func() []plugin.Info {
+	return []plugin.Info{
+		{ID: remoteSource, Name: "Numen Compute", Capabilities: []string{"search.source"}},
+		{ID: "md.numen.readers.pdf", Name: "PDF"},
+		{ID: onDeviceSource, Name: "Vector Embeddings", Capabilities: []string{"search.source"}},
+	}
 })
 
 func readSearchSource(t *testing.T, app string) settings.File {
@@ -32,7 +36,7 @@ func readSearchSource(t *testing.T, app string) settings.File {
 func TestTheSearchSourceIsTheOnDeviceSourceUntilOneIsChosen(t *testing.T) {
 	file := readSearchSource(t, `{}`)
 
-	if got := file.Search.GetSourcePlugin(); got != onDeviceSource {
+	if got := settings.GetSearchSource(file); got != onDeviceSource {
 		t.Errorf("the source is %q, want %q", got, onDeviceSource)
 	}
 }
@@ -40,7 +44,7 @@ func TestTheSearchSourceIsTheOnDeviceSourceUntilOneIsChosen(t *testing.T) {
 func TestAChosenSearchSourceIsRead(t *testing.T) {
 	file := readSearchSource(t, `{"search": {"source": "`+remoteSource+`"}}`)
 
-	if got := file.Search.GetSourcePlugin(); got != remoteSource {
+	if got := settings.GetSearchSource(file); got != remoteSource {
 		t.Errorf("the source is %q, want %q", got, remoteSource)
 	}
 }
@@ -48,7 +52,7 @@ func TestAChosenSearchSourceIsRead(t *testing.T) {
 func TestTheChoiceOfNoSearchSourceNamesNoPlugin(t *testing.T) {
 	file := readSearchSource(t, `{"search": {"source": "none"}}`)
 
-	if got := file.Search.GetSourcePlugin(); got != "" {
+	if got := settings.GetSearchSource(file); got != "" {
 		t.Errorf("the source is %q, want none", got)
 	}
 }
@@ -56,7 +60,7 @@ func TestTheChoiceOfNoSearchSourceNamesNoPlugin(t *testing.T) {
 func TestASearchSourceThatIsNotInstalledReadsAsTheDefault(t *testing.T) {
 	file := readSearchSource(t, `{"search": {"source": "md.numen.removed"}}`)
 
-	if got := file.Search.GetSourcePlugin(); got != onDeviceSource {
+	if got := settings.GetSearchSource(file); got != onDeviceSource {
 		t.Errorf("the source is %q, want the default %q", got, onDeviceSource)
 	}
 	if len(file.Header.Notices) != 1 {
@@ -90,7 +94,7 @@ func TestTheChoiceOfNoSearchSourceIsReadBackFromTheFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := file.Search.GetSourcePlugin(); got != "" {
+	if got := settings.GetSearchSource(file); got != "" {
 		t.Errorf("the source read back is %q, want none", got)
 	}
 }

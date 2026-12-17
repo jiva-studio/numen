@@ -12,8 +12,8 @@ type Vaults struct {
 	Folder string `json:"folder"`
 }
 
-// Texts holds the string settings of the shell that stand alone in their section of the file, by their
-// declared key: logging.level, keys.credentialsFile and vaults.folder, and the JSON of launch.rules
+// Texts holds the string settings of the shell that no struct of a section holds, by their
+// declared key: logging.level, keys.credentialsFile, vaults.folder and search.source, and the JSON of launch.rules
 // while the file has rules.
 type Texts map[string]string
 
@@ -23,6 +23,7 @@ func DefaultTexts() Texts {
 		keyLogLevel:        getAppString(keyLogLevel),
 		keyCredentialsFile: getAppString(keyCredentialsFile),
 		keyVaultsFolder:    getAppString(keyVaultsFolder),
+		keySource:          getAppString(keySource),
 	}
 }
 
