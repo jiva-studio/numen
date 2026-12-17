@@ -70,7 +70,7 @@ function onAct(): void {
         />
       </section>
       <button v-if="actionLabel" type="button" class="choice-sheet__act" @click="onAct">
-        <Plus class="choice-sheet__plus" :size="20" aria-hidden="true" />
+        <span class="choice-sheet__lead"><Plus :size="20" aria-hidden="true" /></span>
         {{ actionLabel }}
       </button>
     </DialogContent>
@@ -137,8 +137,8 @@ function onAct(): void {
   align-items: center;
   box-sizing: border-box;
   inline-size: 100%;
-  min-block-size: 3.25rem;
-  padding: 0.625rem 0.75rem;
+  min-block-size: var(--numen-sheet-row);
+  padding: 0.5rem 0.75rem;
   border: 0;
   border-radius: var(--numen-radius-popup-item);
   background: transparent;
@@ -154,7 +154,10 @@ function onAct(): void {
   outline-offset: calc(-1 * var(--numen-ring-width));
 }
 
-.choice-sheet__plus {
-  margin-inline: 0.375rem;
+.choice-sheet__lead {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--numen-sheet-lead);
 }
 </style>

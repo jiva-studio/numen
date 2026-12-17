@@ -77,8 +77,10 @@ function onOpenSync(close: () => void): void {
         data-testid="open-sync"
         @click="onOpenSync(close)"
       >
-        <CloudCheck v-if="switcher.isLinked.value" class="vault-sheet__icon" :size="22" aria-hidden="true" />
-        <Cloud v-else class="vault-sheet__icon" :size="22" aria-hidden="true" />
+        <span class="vault-sheet__lead">
+          <CloudCheck v-if="switcher.isLinked.value" :size="20" aria-hidden="true" />
+          <Cloud v-else :size="20" aria-hidden="true" />
+        </span>
         <span class="vault-sheet__text">
           <span class="vault-sheet__name">{{ switcher.isLinked.value ? WORDS.sync : WORDS.turnOnSync }}</span>
           <span class="vault-sheet__hint">{{ switcher.isLinked.value ? WORDS.syncOn : WORDS.turnOnSyncHint }}</span>
@@ -96,8 +98,8 @@ function onOpenSync(close: () => void): void {
   align-items: center;
   box-sizing: border-box;
   inline-size: 100%;
-  min-block-size: 3.75rem;
-  padding: 0.625rem 0.75rem;
+  min-block-size: var(--numen-sheet-row);
+  padding: 0.5rem 0.75rem;
   border: 0;
   border-radius: var(--numen-radius-popup-item);
   background: transparent;
@@ -112,9 +114,11 @@ function onOpenSync(close: () => void): void {
   outline-offset: calc(-1 * var(--numen-ring-width));
 }
 
-.vault-sheet__icon {
+.vault-sheet__lead {
+  display: grid;
   flex: none;
-  margin-inline: 0.375rem;
+  place-items: center;
+  inline-size: var(--numen-sheet-lead);
   color: var(--numen-accent);
 }
 
@@ -122,7 +126,6 @@ function onOpenSync(close: () => void): void {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 0.125rem;
   min-inline-size: 0;
 }
 
