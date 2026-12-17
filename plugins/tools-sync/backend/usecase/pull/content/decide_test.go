@@ -394,3 +394,45 @@ func TestApply_ReturnsTheErrorOfTheRecordOfAListedFile(t *testing.T) {
 		}
 	})
 }
+
+func TestApply_ResolvesAMoveOverAnotherFileOnce(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	rev, meta := w.MakeRevision(t, 2, pulltest.MakeFileID(1), 2, "New.md", []byte("plan"))
+	record := pulltest.MakeRecord(rev, meta, "Old.md", 1)
+	w.SetRecords(record)
+	w.Files.Stats["Old.md"] = domain.FileStat{Path: "Old.md", Size: meta.Size, Hash: meta.Hash}
+	w.Files.Stats["New.md"] = domain.FileStat{Path: "New.md", Size: 5, Hash: note.Hash([]byte("notes"))}
+
+	if err := w.NewContent().Apply(t.Context(), rev, meta, record, true); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.Conflicts.Inputs) != 1 || len(w.Transfers.Moves) != 0 {
+		t.Errorf("conflicts = %d, moves = %+v, want one conflict and no move", len(w.Conflicts.Inputs), w.Transfers.Moves)
+	}
+}
+
+func TestApply_ReturnsTheErrorOfDroppingTheOldListing(t *testing.T) {
+	f := listedSlides(t, "Old slides.pdf")
+	w, rev, meta, record := f.world, f.rev, f.meta, f.record
+	w.Absent.Listed = []host.AbsentFile{{Path: "Old slides.pdf", Size: 6, Hash: record.BaseHash}}
+	locked := errors.New("the file is locked")
+	w.Transfers.RemoveErr = locked
+
+	if err := w.NewContent().Apply(t.Context(), rev, meta, record, true); !errors.Is(err, locked) {
+		t.Errorf("Apply err = %v, want %v", err, locked)
+	}
+}
+
+func TestApply_ReportsAConflictWhenTheListedFileChanged(t *testing.T) {
+	f := listedSlides(t, "Slides.pdf")
+	w, rev, meta, record := f.world, f.rev, f.meta, f.record
+	w.Files.Stats["Slides.pdf"] = domain.FileStat{Path: "Slides.pdf", Size: 6, Hash: record.BaseHash}
+	w.Absent.EvictErr = host.ErrChanged
+
+	if err := w.NewContent().Apply(t.Context(), rev, meta, record, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.Progress.GetResult().Conflicts; !slices.Equal(got, []string{"Slides.pdf"}) {
+		t.Errorf("conflicts = %v, want [Slides.pdf]", got)
+	}
+}
