@@ -15,6 +15,9 @@
      sits in, so the names of all rows start on one line. */
   --numen-sheet-row: 3.5rem;
   --numen-sheet-lead: 2.25rem;
+  /* A sheet keeps its rows this far from its edge and rounds them to match its own corners. */
+  --numen-sheet-inset: 0.5rem;
+  --numen-radius-sheet-row: calc(var(--numen-radius-sheet) - var(--numen-sheet-inset));
   --numen-radius-sheet: 1.375rem;
   --numen-radius-screen: 2.25rem;
   /* The type of a phone: a line read or typed, its height, and the title of a

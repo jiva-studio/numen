@@ -73,7 +73,7 @@ function onOpenSettings(close: () => void): void {
     <template v-if="!switcher.isLinked.value" #head="{ close }">
       <button
         type="button"
-        class="vault-sheet__row vault-sheet__row--invite"
+        class="vault-sheet__row"
         data-testid="turn-on-sync"
         @click="onOpenSettings(close)"
       >
@@ -105,9 +105,9 @@ function onOpenSettings(close: () => void): void {
   min-block-size: var(--numen-sheet-row);
   padding: 0.5rem 0.75rem;
   border: 0;
-  border-radius: var(--numen-radius-popup-item);
+  border-radius: var(--numen-radius-sheet-row);
   background: transparent;
-  color: var(--numen-hushed);
+  color: var(--numen-ink);
   font: inherit;
   font-weight: var(--numen-weight-semibold);
   text-align: start;
@@ -117,10 +117,6 @@ function onOpenSettings(close: () => void): void {
 .vault-sheet__row:focus-visible {
   outline: var(--numen-ring-width) solid var(--numen-ring);
   outline-offset: calc(-1 * var(--numen-ring-width));
-}
-
-.vault-sheet__row--invite {
-  color: var(--numen-accent);
 }
 
 .vault-sheet__lead {

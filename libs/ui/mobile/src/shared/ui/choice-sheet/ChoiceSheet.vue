@@ -97,7 +97,7 @@ function onAct(): void {
   box-sizing: border-box;
   max-block-size: calc(100% - var(--numen-float-above) - 1rem);
   overflow-y: auto;
-  padding: 0.5rem;
+  padding: var(--numen-sheet-inset);
   color: var(--numen-ink);
   font-size: var(--numen-phone-text);
   transform-origin: 8% 100%;
@@ -144,9 +144,9 @@ function onAct(): void {
   min-block-size: var(--numen-sheet-row);
   padding: 0.5rem 0.75rem;
   border: 0;
-  border-radius: var(--numen-radius-popup-item);
+  border-radius: var(--numen-radius-sheet-row);
   background: transparent;
-  color: var(--numen-accent);
+  color: var(--numen-ink);
   font: inherit;
   font-weight: var(--numen-weight-semibold);
   text-align: start;
