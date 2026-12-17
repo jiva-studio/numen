@@ -140,15 +140,15 @@ func TestSend_ReturnsTheRecordsOfTheBatchesBeforeAFailure(t *testing.T) {
 	t.Run("the commit fails", func(t *testing.T) {
 		f := newFixture(t)
 		f.addSmallFile("Plan.md", []byte("plan"))
-		refused := errors.New("the server is unavailable")
+		unavailable := errors.New("the server is unavailable")
 		f.commit.Outcomes = []ports.CommitOutcome{{Path: "Plan.md", Status: transfer.Committed, Record: transfer.FileRecord{FileID: []byte("plan"), Path: "Plan.md"}}}
-		f.commit.Err = refused
+		f.commit.Err = unavailable
 		old := transfer.FileRecord{FileID: []byte("old"), Path: "Old.md"}
 
 		records, isRetry, err := f.use.files.send(t.Context(), f.p, transfer.Vault{}, []transfer.FileRecord{old}, []transfer.Change{{Path: "Plan.md", Size: 4}})
 
-		if !errors.Is(err, refused) || isRetry {
-			t.Fatalf("send = (retry %v, %v), want (false, %v)", isRetry, err, refused)
+		if !errors.Is(err, unavailable) || isRetry {
+			t.Fatalf("send = (retry %v, %v), want (false, %v)", isRetry, err, unavailable)
 		}
 		if len(records) != 2 || records[0].Path != "Old.md" || records[1].Path != "Plan.md" {
 			t.Errorf("records = %+v, want Old.md and the committed Plan.md", records)
@@ -292,7 +292,7 @@ func TestSendBatch_DoesNotCommitWhenTheSentHashFailsToSave(t *testing.T) {
 	}
 }
 
-func TestSendBatch_KeepsTheRecordWhenTheSecondCommitIsRefused(t *testing.T) {
+func TestSendBatch_KeepsTheRecordOnAMismatchOfTheSecondCommit(t *testing.T) {
 	f := newFixture(t)
 	f.addSmallFile("Pruned.md", []byte("p"))
 	other := transfer.FileRecord{FileID: []byte("other"), Path: "Other.md", Version: 2}

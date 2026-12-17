@@ -9,13 +9,13 @@ import (
 )
 
 func TestExecute_ReturnsTheErrorOfTheLink(t *testing.T) {
-	gone := errors.New("the link is gone")
-	state := &syncvaulttest.State{Link: vaultlink.Link{UploadFailures: []vaultlink.UploadFailure{{Path: "Video.mp4"}}}, ReadLinkErr: gone}
+	errLink := errors.New("the link is missing")
+	state := &syncvaulttest.State{Link: vaultlink.Link{UploadFailures: []vaultlink.UploadFailure{{Path: "Video.mp4"}}}, ReadLinkErr: errLink}
 	uc := NewReadChanges(Deps{State: state, Scan: &syncvaulttest.Scan{}, Detect: &syncvaulttest.Detect{}})
 
 	found, err := uc.Execute(t.Context(), "Journal", false)
 
-	if !errors.Is(err, gone) || len(found.Failures) != 0 {
-		t.Errorf("Execute = (%+v, %v), want no failures and %v", found, err, gone)
+	if !errors.Is(err, errLink) || len(found.Failures) != 0 {
+		t.Errorf("Execute = (%+v, %v), want no failures and %v", found, err, errLink)
 	}
 }

@@ -188,11 +188,11 @@ func TestExecute_GuardsEveryRemoval(t *testing.T) {
 
 func TestOpenVault_ReturnsTheErrorOfTheLink(t *testing.T) {
 	f := newFixture(t)
-	gone := errors.New("the link is gone")
-	f.state.ReadLinkErr = gone
+	errLink := errors.New("the link is missing")
+	f.state.ReadLinkErr = errLink
 
-	if _, err := f.openVault(t); !errors.Is(err, gone) {
-		t.Errorf("openVault err = %v, want %v", err, gone)
+	if _, err := f.openVault(t); !errors.Is(err, errLink) {
+		t.Errorf("openVault err = %v, want %v", err, errLink)
 	}
 }
 
