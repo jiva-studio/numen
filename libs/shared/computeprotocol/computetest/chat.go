@@ -58,12 +58,14 @@ func (s *Server) answerChat(req *computev1.ChatRequest) ([]*computev1.ChatRespon
 	for _, message := range req.GetMessages() {
 		finish.UsedTokens += uint64(len(strings.Fields(message.GetText())))
 	}
+	var answer strings.Builder
 	for _, response := range s.reply {
-		finish.UsedTokens += uint64(len(strings.Fields(response.GetTextDelta())))
+		answer.WriteString(response.GetTextDelta())
 		if response.GetToolCall() != nil {
 			finish.Reason = computev1.FinishReason_FINISH_REASON_TOOL_CALLS
 		}
 	}
+	finish.UsedTokens += uint64(len(strings.Fields(answer.String())))
 	if err := s.addUsage(computev1.Metric_METRIC_CHAT_TOKENS, finish.GetUsedTokens()); err != nil {
 		return nil, err
 	}

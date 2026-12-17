@@ -121,3 +121,21 @@ func TestListModelsOffersTheModelOfTheStandIn(t *testing.T) {
 		t.Errorf("models = %v, default = %q", models, response.Msg.GetDefaultModel())
 	}
 }
+
+func TestChatCountsTheWordsOfTheWholeReplyWhereverItIsSplit(t *testing.T) {
+	server := computetest.NewServer(t, token)
+	server.SetChatReply(
+		&computev1.ChatResponse{Event: &computev1.ChatResponse_TextDelta{TextDelta: "Fri"}},
+		&computev1.ChatResponse{Event: &computev1.ChatResponse_TextDelta{TextDelta: "day"}},
+	)
+	client := computev1connect.NewChatServiceClient(http.DefaultClient, server.URL)
+
+	responses, err := readChat(t, client, &computev1.ChatRequest{Messages: []*computev1.ChatMessage{{Role: "user", Text: "When?"}}})
+	if err != nil {
+		t.Fatalf("Chat: %v", err)
+	}
+
+	if used := responses[len(responses)-1].GetFinish().GetUsedTokens(); used != 2 {
+		t.Errorf("used tokens = %d, want 2", used)
+	}
+}
