@@ -10,17 +10,19 @@ import (
 // ChangeBroker keeps the readers of the setting changes and the values they were last told.
 type ChangeBroker interface {
 	// Join adds a reader. isFirst is true for the first reader, which starts the watch of the file and passes
-	// the values and the stop function of the watch to Start.
+	// the values and the stop function of the watch to Start. The leave function calls the stop of the watch
+	// after the last reader, with no lock of the broker held.
 	Join() (changes <-chan []settingsdomain.Setting, leave func(), isFirst bool)
-	Start(values settingsdomain.Values, stop func())
+	// Start keeps values and stop, and returns false, keeping neither, when every reader left before.
+	Start(values settingsdomain.Values, stop func()) bool
 	// IsActive reports whether a reader waits for changes.
 	IsActive() bool
 	// Publish delivers every setting of now that differs from the values the readers were last told.
 	Publish(now settingsdomain.Values)
 }
 
-// FileWatcher calls changed after the file at path was saved, and returns the function that ends the watch. A
-// failure to watch goes to report.
+// FileWatcher calls changed after the file at path was saved, and returns the function that ends the watch. The
+// stop returns after a call of changed under way has ended. A failure to watch goes to report.
 type FileWatcher interface {
 	WatchFile(path string, report func(error), changed func()) (stop func())
 }
@@ -59,7 +61,8 @@ func NewPublishSettingChanges(list *ListSettingValues, deps PublishDeps) *Publis
 
 // Subscribe starts delivering to a new reader. The first reader starts the watch of the file, and a refresh that
 // the watch triggers waits until the broker holds the values the first reader read. The returned
-// function stops the delivery and closes the channel.
+// function stops the delivery and closes the channel. The watches are stopped with no lock held, since their
+// stop waits for a refresh under way.
 func (u *PublishSettingChanges) Subscribe() (<-chan []settingsdomain.Setting, func()) {
 	if u.broker == nil {
 		return createClosedChanges()
@@ -69,11 +72,17 @@ func (u *PublishSettingChanges) Subscribe() (<-chan []settingsdomain.Setting, fu
 		u.report(err)
 		return createClosedChanges()
 	}
+	changes, leave, stop := u.join(path)
+	stop()
+	return changes, leave
+}
+
+func (u *PublishSettingChanges) join(path string) (<-chan []settingsdomain.Setting, func(), func()) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	changes, leave, isFirst := u.broker.Join()
 	if !isFirst {
-		return changes, leave
+		return changes, leave, func() {}
 	}
 	stopFile := u.watcher.WatchFile(path, u.report, u.Refresh)
 	stopDetected := u.watchDetected()
@@ -86,8 +95,10 @@ func (u *PublishSettingChanges) Subscribe() (<-chan []settingsdomain.Setting, fu
 		u.report(err)
 		values = u.getInitial()
 	}
-	u.broker.Start(values, stop)
-	return changes, leave
+	if u.broker.Start(values, stop) {
+		return changes, leave, func() {}
+	}
+	return changes, leave, stop
 }
 
 func (u *PublishSettingChanges) watchDetected() func() {
@@ -95,14 +106,20 @@ func (u *PublishSettingChanges) watchDetected() func() {
 		return func() {}
 	}
 	detectedChanges, stopWatch := u.detected.WatchChanges()
-	if detectedChanges != nil {
-		go func() {
-			for range detectedChanges {
-				u.Refresh()
-			}
-		}()
+	if detectedChanges == nil {
+		return stopWatch
 	}
-	return stopWatch
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		for range detectedChanges {
+			u.Refresh()
+		}
+	}()
+	return func() {
+		stopWatch()
+		<-ended
+	}
 }
 
 // Refresh delivers every setting that differs from what the readers were last told. Reading the settings and

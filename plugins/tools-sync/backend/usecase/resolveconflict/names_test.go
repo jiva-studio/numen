@@ -2,6 +2,7 @@ package resolveconflict_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -97,6 +98,9 @@ func TestResolve_KeepsTheConflictForAFolderNearThePathLimit(t *testing.T) {
 
 	if err == nil {
 		t.Fatal("err = nil, want the conflict kept")
+	}
+	if !errors.Is(err, resolveconflict.ErrNoRoom) {
+		t.Errorf("error = %v, want %v", err, resolveconflict.ErrNoRoom)
 	}
 	if got, _ := s.text(filePath); got != "eggs" || replaced != 0 {
 		t.Errorf("note = %q after %d replaces, want the local eggs untouched", got, replaced)

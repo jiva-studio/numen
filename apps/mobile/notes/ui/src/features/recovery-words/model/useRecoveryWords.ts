@@ -1,4 +1,5 @@
 import { shallowRef } from 'vue'
+import { reportFailure, runInBackground } from '@numen/ui'
 import { formatRecoveryWords } from '@/entities/identity'
 import type { RecoveryWordsApi, RecoveryWordsState } from '@/shared/api/recoveryWords'
 import { WORDS } from '../words'
@@ -26,11 +27,11 @@ export function useRecoveryWords(api: RecoveryWordsApi) {
     notice.value = { text, isProblem: true }
   }
 
-  api.getState().then(
-    (read) => {
+  runInBackground(
+    api.getState().then((read) => {
       if (read.ok && !isChanged) state.value = read.value
-    },
-    (error: unknown) => report(String(error)),
+    }),
+    reportFailure,
   )
 
   /**

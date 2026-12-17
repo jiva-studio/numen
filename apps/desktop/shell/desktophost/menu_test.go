@@ -192,3 +192,18 @@ func TestApplicationMenu_IsEmptyOffMacOS(t *testing.T) {
 		})
 	}
 }
+
+// Undo and Redo stand apart from the clipboard items, as in every Mac application's Edit menu.
+func TestApplicationMenu_OnMacOSSeparatesUndoAndRedoFromTheClipboardItems(t *testing.T) {
+	editMenu := getSubmenu(t, makeMacMenu(t), 1)
+
+	var separators []int
+	for i := 0; editMenu.ItemAt(i) != nil; i++ {
+		if editMenu.ItemAt(i).IsSeparator() {
+			separators = append(separators, i)
+		}
+	}
+	if want := []int{2}; !slices.Equal(separators, want) {
+		t.Errorf("the Edit menu has separators at %v, want %v", separators, want)
+	}
+}

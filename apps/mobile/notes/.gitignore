@@ -1,6 +1,9 @@
 ui/node_modules/
 ui/dist/
 
+# The patched libc and the workspace the core is bound against. `make libc` writes them.
+/build/
+
 # The core, bound. `make core` writes it.
 android/app/libs/numen.aar
 android/app/libs/numen-sources.jar

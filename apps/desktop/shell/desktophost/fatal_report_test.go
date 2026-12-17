@@ -431,3 +431,19 @@ func TestFatalReportPage_NamesTheBuild(t *testing.T) {
 		}
 	}
 }
+
+// A settings file whose version is not a number is reported as a file to fix, as one that is not JSON.
+func TestFatalReport_SettingsFieldOfTheWrongKind(t *testing.T) {
+	mistyped := filepath.Join(t.TempDir(), "numen.json")
+	if err := os.WriteFile(mistyped, []byte(`{"v":"one"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	response := getFatalReport(container.Config{Paths: container.Paths{SettingsPath: mistyped}}, read(t, mistyped))
+
+	if response.Heading != readingTheSettings || response.Sentence != "The settings file is not valid JSON." {
+		t.Errorf("a field of the wrong kind is reported as %q: %q", response.Heading, response.Sentence)
+	}
+	if want := []detail{{factSettings, mistyped}}; !slices.Equal(response.Facts, want) {
+		t.Errorf("facts = %+v, want %+v", response.Facts, want)
+	}
+}

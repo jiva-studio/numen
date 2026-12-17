@@ -10,6 +10,7 @@ NOTE    := libs/shared/note
 PLUGIN_CATALOG := libs/plugin/catalog
 UI       := libs/ui/components
 WORKBENCH := libs/ui/workbench
+PHONE_UI := libs/ui/mobile
 CORE_CLIENT := libs/core/client
 PLUGIN_HOST := libs/plugin/host
 PLUGIN_MANAGER := libs/plugin/manager
@@ -97,7 +98,7 @@ install: ## fetch all workspace dependencies
 	$(INSTALL)
 
 .PHONY: compile
-compile: lib_core_compile lib_platform_compile lib_atomicfile_compile lib_note_compile lib_plugin_catalog_compile lib_protocol_compile lib_result_compile lib_ui_components_compile lib_plugin_sdk_compile lib_core_client_compile lib_workbench_compile lib_plugin_host_compile lib_plugin_manager_compile lib_plugin_sdk_go_compile lib_shared_go_compile app_desktop_compile app_mobile_compile app_docs_compile app_landing_compile ## compile all modules and typecheck interfaces
+compile: lib_core_compile lib_platform_compile lib_atomicfile_compile lib_note_compile lib_plugin_catalog_compile lib_protocol_compile lib_result_compile lib_ui_components_compile lib_plugin_sdk_compile lib_core_client_compile lib_workbench_compile lib_mobile_ui_compile lib_plugin_host_compile lib_plugin_manager_compile lib_plugin_sdk_go_compile lib_shared_go_compile app_desktop_compile app_mobile_compile app_docs_compile app_landing_compile ## compile all modules and typecheck interfaces
 
 .PHONY: build
 build: interface lib_core_build app_desktop_build ## build all application artifacts
@@ -385,6 +386,34 @@ lib_workbench_lint: lib_ui_components_build ## lint the shell package
 .PHONY: lib_workbench_knip
 lib_workbench_knip: ## check dead code and unused dependencies of the shell with knip
 	npx knip --workspace $(WORKBENCH)
+
+# ------------------------------ Lib: Phone UI -------------------------------
+.PHONY: lib_mobile_ui_build
+lib_mobile_ui_build: lib_ui_components_build ## build @numen/mobile-ui package
+	cd $(PHONE_UI) && npm run build
+
+.PHONY: lib_mobile_ui_typecheck
+lib_mobile_ui_typecheck: lib_ui_components_build ## typecheck the phone components
+	cd $(PHONE_UI) && npm run typecheck
+
+.PHONY: lib_mobile_ui_compile
+lib_mobile_ui_compile: lib_mobile_ui_typecheck lib_mobile_ui_build
+
+.PHONY: lib_mobile_ui_test
+lib_mobile_ui_test: lib_ui_components_build ## run the unit tests of the phone components
+	cd $(PHONE_UI) && npm run test:unit
+
+.PHONY: lib_mobile_ui_stories
+lib_mobile_ui_stories: lib_ui_components_build ## draw the stories of the phone components, one engine at a time
+	cd $(PHONE_UI) && npm run test:stories
+
+.PHONY: lib_mobile_ui_lint
+lib_mobile_ui_lint: lib_ui_components_build ## lint the phone components
+	cd $(PHONE_UI) && npm run lint && npm run typecheck
+
+.PHONY: lib_mobile_ui_knip
+lib_mobile_ui_knip: ## check dead code and unused dependencies of the phone components with knip
+	npx knip --workspace $(PHONE_UI)
 
 # --------------------------------- Lib: Result --------------------------------
 .PHONY: lib_result_typecheck

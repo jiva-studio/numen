@@ -42,7 +42,7 @@ A fresh start is deleting the folder. `npx vite` in `ui/` serves the page alone,
 
 The whole of `libs/core/kernel` compiles for `android/arm64` with the NDK, OCR included. Nothing is cut for this build.
 
-`modernc.org/libc` on `android/amd64` — an emulator — calls `lstat`, `open`, `unlink` and similar system calls directly, and Android's seccomp filter kills a process that does. On `arm64` the same library goes through the `*at` forms and is fine, so a phone is not affected. `go.work` at the root of this tree points at a patched copy for the emulator; a build for a phone needs neither.
+`modernc.org/libc` on `android/amd64` — an emulator or a Chromebook — calls `lstat`, `unlink`, `rename` and similar system calls, and Android's seccomp filter kills a process that does. On `arm64` the same library uses the `*at` forms. `make core` therefore binds the core against a copy of libc with the patch of `patches/modernc.org/libc@<version>` applied (`make libc`, in `build/android`); `make check_libc` runs `cmd/seccompcheck` against that copy under a filter that kills those calls, and CI runs it. Every other build takes libc as published.
 
 ## What the page may load
 

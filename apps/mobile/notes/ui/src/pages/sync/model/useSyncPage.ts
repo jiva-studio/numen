@@ -67,8 +67,7 @@ export function useSyncPage(apis: { identity: IdentityApi; sync: SyncApi; words:
   /** The status of the vault of the phone once it is connected; empty while it is not. */
   const label = computed(() => {
     const current = status.value
-    const state = current?.vault?.state
-    return current === undefined || state === undefined || state === 'notConnected' ? '' : getSyncLabel(current)
+    return current?.vault === undefined || current.vault.state === 'notConnected' ? '' : getSyncLabel(current)
   })
 
   open().catch((error: unknown) => {

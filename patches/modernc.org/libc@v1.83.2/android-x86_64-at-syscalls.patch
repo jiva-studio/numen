@@ -1,0 +1,193 @@
+diff -ruN a/syscall_legacy_linux_amd64.go b/syscall_legacy_linux_amd64.go
+--- a/syscall_legacy_linux_amd64.go
++++ b/syscall_legacy_linux_amd64.go
+@@ -0,0 +1,97 @@
++// Copyright 2026 The Libc Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++package libc // import "modernc.org/libc"
++
++import (
++	"runtime"
++	"unsafe"
++
++	"golang.org/x/sys/unix"
++)
++
++// sysCall6 issues system call n, replacing the x86_64 system calls that have
++// no arm64 counterpart with their *at, *2 or p* forms, as musl does on arm64.
++// Android's seccomp filter kills an app that makes one of the replaced calls.
++func sysCall6(n, a1, a2, a3, a4, a5, a6 long) (uintptr, uintptr, unix.Errno) {
++	const sigsetSize = 8 // _NSIG/8
++	switch n {
++	case unix.SYS_OPEN:
++		n, a1, a2, a3, a4 = unix.SYS_OPENAT, unix.AT_FDCWD, a1, a2, a3
++	case unix.SYS_CREAT:
++		n, a1, a2, a3, a4 = unix.SYS_OPENAT, unix.AT_FDCWD, a1, unix.O_CREAT|unix.O_WRONLY|unix.O_TRUNC, a2
++	case unix.SYS_STAT:
++		n, a1, a2, a3, a4 = unix.SYS_NEWFSTATAT, unix.AT_FDCWD, a1, a2, 0
++	case unix.SYS_LSTAT:
++		n, a1, a2, a3, a4 = unix.SYS_NEWFSTATAT, unix.AT_FDCWD, a1, a2, unix.AT_SYMLINK_NOFOLLOW
++	case unix.SYS_ACCESS:
++		n, a1, a2, a3 = unix.SYS_FACCESSAT, unix.AT_FDCWD, a1, a2
++	case unix.SYS_RENAME:
++		n, a1, a2, a3, a4 = unix.SYS_RENAMEAT, unix.AT_FDCWD, a1, unix.AT_FDCWD, a2
++	case unix.SYS_MKDIR:
++		n, a1, a2, a3 = unix.SYS_MKDIRAT, unix.AT_FDCWD, a1, a2
++	case unix.SYS_RMDIR:
++		n, a1, a2, a3 = unix.SYS_UNLINKAT, unix.AT_FDCWD, a1, unix.AT_REMOVEDIR
++	case unix.SYS_LINK:
++		n, a1, a2, a3, a4, a5 = unix.SYS_LINKAT, unix.AT_FDCWD, a1, unix.AT_FDCWD, a2, 0
++	case unix.SYS_UNLINK:
++		n, a1, a2, a3 = unix.SYS_UNLINKAT, unix.AT_FDCWD, a1, 0
++	case unix.SYS_SYMLINK:
++		n, a2, a3 = unix.SYS_SYMLINKAT, unix.AT_FDCWD, a2
++	case unix.SYS_READLINK:
++		n, a1, a2, a3, a4 = unix.SYS_READLINKAT, unix.AT_FDCWD, a1, a2, a3
++	case unix.SYS_CHMOD:
++		n, a1, a2, a3 = unix.SYS_FCHMODAT, unix.AT_FDCWD, a1, a2
++	case unix.SYS_CHOWN:
++		n, a1, a2, a3, a4, a5 = unix.SYS_FCHOWNAT, unix.AT_FDCWD, a1, a2, a3, 0
++	case unix.SYS_LCHOWN:
++		n, a1, a2, a3, a4, a5 = unix.SYS_FCHOWNAT, unix.AT_FDCWD, a1, a2, a3, unix.AT_SYMLINK_NOFOLLOW
++	case unix.SYS_MKNOD:
++		n, a1, a2, a3, a4 = unix.SYS_MKNODAT, unix.AT_FDCWD, a1, a2, a3
++	case unix.SYS_PIPE:
++		n, a2 = unix.SYS_PIPE2, 0
++	case unix.SYS_EPOLL_CREATE:
++		// The size argument only has to be positive; musl checks it.
++		n, a1 = unix.SYS_EPOLL_CREATE1, 0
++	case unix.SYS_EPOLL_WAIT:
++		n, a5, a6 = unix.SYS_EPOLL_PWAIT, 0, sigsetSize
++	case unix.SYS_EVENTFD:
++		n, a2 = unix.SYS_EVENTFD2, 0
++	case unix.SYS_INOTIFY_INIT:
++		n, a1 = unix.SYS_INOTIFY_INIT1, 0
++	case unix.SYS_SIGNALFD:
++		n, a4 = unix.SYS_SIGNALFD4, 0
++	case unix.SYS_PAUSE:
++		n, a1, a2, a3, a4, a5 = unix.SYS_PPOLL, 0, 0, 0, 0, sigsetSize
++	case unix.SYS_FORK:
++		n, a1, a2 = unix.SYS_CLONE, long(unix.SIGCHLD), 0
++	case unix.SYS_DUP2:
++		if a1 == a2 {
++			// dup3 rejects equal descriptors; dup2 returns the descriptor if it is open.
++			if _, _, err := unix.Syscall(unix.SYS_FCNTL, uintptr(a1), unix.F_GETFD, 0); err != 0 {
++				return 0, 0, err
++			}
++			return uintptr(a2), 0, 0
++		}
++		n, a3 = unix.SYS_DUP3, 0
++	case unix.SYS_POLL:
++		var ts *unix.Timespec
++		if a3 >= 0 {
++			ts = &unix.Timespec{Sec: int64(a3) / 1000, Nsec: int64(a3) % 1000 * 1e6}
++		}
++		r1, r2, err := unix.Syscall6(unix.SYS_PPOLL, uintptr(a1), uintptr(a2), uintptr(unsafe.Pointer(ts)), 0, sigsetSize, 0)
++		runtime.KeepAlive(ts)
++		return r1, r2, err
++	case unix.SYS_SELECT:
++		var ts *unix.Timespec
++		if a5 != 0 {
++			tv := (*unix.Timeval)(unsafe.Pointer(uintptr(a5)))
++			ts = &unix.Timespec{Sec: tv.Sec, Nsec: tv.Usec * 1000}
++		}
++		r1, r2, err := unix.Syscall6(unix.SYS_PSELECT6, uintptr(a1), uintptr(a2), uintptr(a3), uintptr(a4), uintptr(unsafe.Pointer(ts)), 0)
++		runtime.KeepAlive(ts)
++		return r1, r2, err
++	}
++	return unix.Syscall6(uintptr(n), uintptr(a1), uintptr(a2), uintptr(a3), uintptr(a4), uintptr(a5), uintptr(a6))
++}
+diff -ruN a/syscall_legacy_other.go b/syscall_legacy_other.go
+--- a/syscall_legacy_other.go
++++ b/syscall_legacy_other.go
+@@ -0,0 +1,13 @@
++// Copyright 2026 The Libc Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++//go:build linux && (arm64 || loong64 || ppc64le || s390x || riscv64 || 386 || arm)
++
++package libc // import "modernc.org/libc"
++
++import "golang.org/x/sys/unix"
++
++func sysCall6(n, a1, a2, a3, a4, a5, a6 long) (uintptr, uintptr, unix.Errno) {
++	return unix.Syscall6(uintptr(n), uintptr(a1), uintptr(a2), uintptr(a3), uintptr(a4), uintptr(a5), uintptr(a6))
++}
+diff -ruN a/syscall_musl.go b/syscall_musl.go
+--- a/syscall_musl.go
++++ b/syscall_musl.go
+@@ -22,7 +22,7 @@
+ 		return sleepSyscall(tls, n, [6]long{a, b, c, d, e, f}, 2, 3, b)
+ 	}
+ 
+-	r1, _, err := (unix.Syscall6(uintptr(n), uintptr(a), uintptr(b), uintptr(c), uintptr(d), uintptr(e), uintptr(f)))
++	r1, _, err := sysCall6(n, a, b, c, d, e, f)
+ 	if err != 0 {
+ 		return long(-err)
+ 	}
+@@ -90,7 +90,7 @@
+ 		runtime.Gosched()
+ 		return 0
+ 	default:
+-		r1, _, err := unix.Syscall(uintptr(n), 0, 0, 0)
++		r1, _, err := sysCall6(n, 0, 0, 0, 0, 0, 0)
+ 		if err != 0 {
+ 			return long(-err)
+ 		}
+@@ -100,7 +100,7 @@
+ }
+ 
+ func X__syscall1(tls *TLS, n, a1 long) long {
+-	r1, _, err := unix.Syscall(uintptr(n), uintptr(a1), 0, 0)
++	r1, _, err := sysCall6(n, a1, 0, 0, 0, 0, 0)
+ 	if err != 0 {
+ 		return long(-err)
+ 	}
+@@ -121,7 +121,7 @@
+ 			return t.killSignal(int32(a2))
+ 		}
+ 	}
+-	r1, _, err := unix.Syscall(uintptr(n), uintptr(a1), uintptr(a2), 0)
++	r1, _, err := sysCall6(n, a1, a2, 0, 0, 0, 0)
+ 	if err != 0 {
+ 		return long(-err)
+ 	}
+@@ -140,7 +140,7 @@
+ 			return t.killSignal(int32(a3))
+ 		}
+ 	}
+-	r1, _, err := unix.Syscall(uintptr(n), uintptr(a1), uintptr(a2), uintptr(a3))
++	r1, _, err := sysCall6(n, a1, a2, a3, 0, 0, 0)
+ 	if err != 0 {
+ 		return long(-err)
+ 	}
+@@ -149,7 +149,7 @@
+ }
+ 
+ func X__syscall4(tls *TLS, n, a1, a2, a3, a4 long) long {
+-	r1, _, err := unix.Syscall6(uintptr(n), uintptr(a1), uintptr(a2), uintptr(a3), uintptr(a4), 0, 0)
++	r1, _, err := sysCall6(n, a1, a2, a3, a4, 0, 0)
+ 	if err != 0 {
+ 		return long(-err)
+ 	}
+@@ -158,7 +158,7 @@
+ }
+ 
+ func X__syscall5(tls *TLS, n, a1, a2, a3, a4, a5 long) long {
+-	r1, _, err := unix.Syscall6(uintptr(n), uintptr(a1), uintptr(a2), uintptr(a3), uintptr(a4), uintptr(a5), 0)
++	r1, _, err := sysCall6(n, a1, a2, a3, a4, a5, 0)
+ 	if err != 0 {
+ 		return long(-err)
+ 	}
+@@ -167,7 +167,7 @@
+ }
+ 
+ func X__syscall6(tls *TLS, n, a1, a2, a3, a4, a5, a6 long) long {
+-	r1, _, err := unix.Syscall6(uintptr(n), uintptr(a1), uintptr(a2), uintptr(a3), uintptr(a4), uintptr(a5), uintptr(a6))
++	r1, _, err := sysCall6(n, a1, a2, a3, a4, a5, a6)
+ 	if err != 0 {
+ 		return long(-err)
+ 	}

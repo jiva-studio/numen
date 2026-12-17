@@ -540,6 +540,16 @@ jobs:
           go build -tags numen_debug -o /dev/null ./cmd/dev
           go test -race -tags numen_debug ./cmd/dev ./core
 
+      # The Android build binds the core against modernc.org/libc with patches/ applied. The check fails when
+      # patches/ has no folder for the libc version the module graph selects, or when the patched libc still makes a
+      # system call Android refuses.
+      - name: Check the patched libc of the Android build
+        if: ${{ !cancelled() && inputs.mobile }}
+        working-directory: apps/mobile/notes
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/mobile
+        run: make check_libc
+
       - name: Test the plugin SDK
         if: ${{ !cancelled() && inputs.sdk_go }}
         env:

@@ -1,0 +1,42 @@
+/*
+ * The tokens of the phone, and the utilities the templates of the phone
+ * components use, built with the theme of `@numen/ui`. An application loads
+ * the stylesheet of `@numen/ui` before this one, which carries the tokens of
+ * every window and the base styles.
+ */
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import './shared/tokens/tokens.css';
+@reference '@numen/ui/theme.css';
+
+/* What floats over a phone screen: a tinted, blurred surface lifted off it. */
+@utility glass-numen {
+  border: 1px solid var(--numen-rule);
+  background: var(--numen-panel-bg);
+  box-shadow: var(--numen-panel-shadow);
+  -webkit-backdrop-filter: blur(var(--numen-panel-blur)) saturate(180%);
+  backdrop-filter: blur(var(--numen-panel-blur)) saturate(180%);
+}
+
+/* What rises above the floating bar: an opaque card lifted the same way. */
+@utility card-numen {
+  border: 1px solid var(--numen-rule);
+  border-radius: var(--numen-radius-sheet);
+  background: var(--numen-raised);
+  box-shadow: var(--numen-panel-shadow);
+}
+
+/* A card that has just risen comes up from below. */
+@keyframes numen-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@utility rise-numen {
+  animation: numen-rise var(--numen-motion) ease-out both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}

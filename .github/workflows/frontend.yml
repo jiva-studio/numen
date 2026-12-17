@@ -32,7 +32,7 @@ jobs:
       env:
         GIT_CONFIG_COUNT: 1
         GIT_CONFIG_KEY_0: safe.directory
-        GIT_CONFIG_VALUE_0: "*"
+        GIT_CONFIG_VALUE_0: '*'
         HUSKY: 0
         # The path of the runner's npm cache, so the cache a runner job saved restores here.
         npm_config_cache: /home/runner/.npm
@@ -57,7 +57,7 @@ jobs:
       # A window reaches the components and the shell through their build.
       - uses: ./.github/actions/build-ui
         with:
-          shell: "true"
+          shell: 'true'
 
       - name: Verify story references
         run: npm run check --prefix tools/ci-stories
@@ -125,12 +125,20 @@ jobs:
         if: inputs.ui
         run: npm run lint --prefix libs/ui/components
 
+      # The phone screens and the phone components reach the components through their build, and the
+      # phone screens reach the phone components the same way.
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/build-ui
+        with:
+          phone: 'true'
 
-      - name: Run component unit tests
+      - name: Test the components, and lint, typecheck and test the phone components
         if: ${{ !cancelled() && inputs.ui }}
-        run: npm run test:unit --prefix libs/ui/components -- --coverage
+        run: |
+          npm run test:unit --prefix libs/ui/components -- --coverage
+          npm run lint --prefix libs/ui/mobile
+          npm run typecheck --prefix libs/ui/mobile
+          npm run test:unit --prefix libs/ui/mobile -- --coverage
 
       - name: Typecheck, lint and test the mobile screens
         if: ${{ !cancelled() && inputs.mobile_fe }}
@@ -145,7 +153,7 @@ jobs:
   # on a mac and on Linux and Chromium on Windows, so both run.
   ui-stories:
     name: UI Stories
-    if: inputs.ui
+    if: inputs.ui || inputs.mobile_fe
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
@@ -154,7 +162,7 @@ jobs:
       env:
         GIT_CONFIG_COUNT: 1
         GIT_CONFIG_KEY_0: safe.directory
-        GIT_CONFIG_VALUE_0: "*"
+        GIT_CONFIG_VALUE_0: '*'
         HUSKY: 0
         # The path of the runner's npm cache, so the cache a runner job saved restores here.
         npm_config_cache: /home/runner/.npm
@@ -176,5 +184,17 @@ jobs:
 
       - uses: ./.github/actions/install-node-modules
 
+      # The phone components reach the components through their build, and the phone screens both.
+      - uses: ./.github/actions/build-ui
+        with:
+          phone: 'true'
+
       - name: Run story tests
-        run: npm run test:stories --prefix libs/ui/components
+        if: inputs.ui
+        run: |
+          npm run test:stories --prefix libs/ui/components
+          npm run test:stories --prefix libs/ui/mobile
+
+      - name: Run the stories of the phone screens
+        if: ${{ !cancelled() && inputs.mobile_fe }}
+        run: npm run test:stories --prefix apps/mobile/notes/ui

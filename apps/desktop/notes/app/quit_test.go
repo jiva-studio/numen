@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -588,5 +589,84 @@ func TestWindowCloseFlushesAfterTheApplicationContextIsCanceled(t *testing.T) {
 		return false
 	}, noRetry(t)) {
 		t.Fatal("the canceled application context stopped the flush of the closing window")
+	}
+}
+
+func beginCloseIn(tracker *windowTracker) <-chan bool {
+	isLast := make(chan bool, 1)
+	go func() { isLast <- tracker.beginClose() }()
+	return isLast
+}
+
+func isAnswered(isLast <-chan bool) (bool, bool) {
+	synctest.Wait()
+	select {
+	case answer := <-isLast:
+		return answer, true
+	default:
+		return false, false
+	}
+}
+
+// Two windows closing at once: the second waits for the first, so that one of them is known to be the last.
+func TestTheCloseOfTheOtherOfTwoWindowsWaitsForTheFirst(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		tracker := openWindows(2)
+		if tracker.beginClose() {
+			t.Fatal("the first of two windows was taken for the last")
+		}
+		second := beginCloseIn(tracker)
+		if _, answered := isAnswered(second); answered {
+			t.Fatal("the second close went on while the first was still running")
+		}
+
+		tracker.finishClose(true)
+		if isLast, answered := isAnswered(second); !answered || !isLast {
+			t.Fatalf("the second close, after the first closed its window, answered %v (%v), want the last window", isLast, answered)
+		}
+	})
+}
+
+// Of three windows two may close at once: the third keeps the vault open whichever finishes first.
+func TestTwoOfThreeWindowsCloseAtOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		tracker := openWindows(3)
+		if tracker.beginClose() {
+			t.Fatal("the first of three windows was taken for the last")
+		}
+		if isLast, answered := isAnswered(beginCloseIn(tracker)); !answered || isLast {
+			t.Fatalf("the second of three windows answered %v (%v), want at once and not the last", isLast, answered)
+		}
+	})
+}
+
+// A window opened while a close waits frees it: the closing window is no longer the last but one.
+func TestAWindowOpenedWhileACloseWaitsFreesIt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		tracker := openWindows(2)
+		tracker.beginClose()
+		second := beginCloseIn(tracker)
+		if _, answered := isAnswered(second); answered {
+			t.Fatal("the second close went on while the first was still running")
+		}
+
+		tracker.addWindow()
+		if isLast, answered := isAnswered(second); !answered || isLast {
+			t.Fatalf("the waiting close answered %v (%v) after a window opened, want at once and not the last", isLast, answered)
+		}
+	})
+}
+
+// A close that finds no window counted, as one of a window the tracker never saw, leaves the count at none.
+func TestTheCountOfOpenWindowsDoesNotFallBelowNone(t *testing.T) {
+	tracker := newWindowTracker()
+	tracker.beginClose()
+	tracker.finishClose(true)
+	if got := tracker.getCount(); got != 0 {
+		t.Errorf("%d windows are counted open, want 0", got)
+	}
+	tracker.addWindow()
+	if !tracker.beginClose() {
+		t.Error("the one window opened after was not taken for the last")
 	}
 }

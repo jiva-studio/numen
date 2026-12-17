@@ -17,12 +17,12 @@ export function useFileTree(files: FileApi, open: (path: string) => void) {
   const rows = ref<TreeRow[]>([])
   const errorMessage = ref('')
 
-  let latestShow = 0
+  let latestShow: object | undefined
   let isDisposed = false
 
   async function show(next: string): Promise<void> {
-    latestShow += 1
-    const mine = latestShow
+    const mine = {}
+    latestShow = mine
     errorMessage.value = ''
     try {
       const listed = await files.listFiles(next)

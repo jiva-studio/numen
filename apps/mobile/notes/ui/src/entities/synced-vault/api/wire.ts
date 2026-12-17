@@ -6,8 +6,7 @@ import type { PhoneVault, RemoteVault, SyncStatus } from '../lib/syncedVault'
 
 type Fields = Readonly<Record<string, unknown>>
 
-const readFields = (value: unknown): Fields =>
-  typeof value === 'object' && value !== null ? (value as Fields) : {}
+const readFields = (value: unknown): Fields => (value instanceof Object ? (value as Fields) : {})
 
 const readList = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : [])
 

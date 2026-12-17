@@ -10,7 +10,7 @@ const NUMBERING = /^\d+[.)]?$/
 export function readWords(text: string): string[] {
   return text
     .toLowerCase()
-    .split(/[\s,]+/)
+    .split(/[\s,]/)
     .filter((word) => word !== '' && !NUMBERING.test(word))
 }
 

@@ -1,14 +1,18 @@
 package app
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"testing"
 
+	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/jiva-studio/numen/apps/desktop/shell/desktophost"
@@ -16,6 +20,7 @@ import (
 	"github.com/jiva-studio/numen/apps/desktop/shell/windowframe"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/platform"
 )
@@ -125,6 +130,8 @@ func TestScaleSettingsValidate(t *testing.T) {
 		{name: "valid scales", scales: scaleSettings{interfaceScale: 1.0, textScale: 1.0}},
 		{name: "invalid interface scale", scales: scaleSettings{interfaceScale: 100.0}, wantErr: true},
 		{name: "invalid text scale", scales: scaleSettings{textScale: 100.0}, wantErr: true},
+		{name: "interface scale below the smallest", scales: scaleSettings{interfaceScale: 0.5}, wantErr: true},
+		{name: "text scale below the smallest", scales: scaleSettings{textScale: 0.5}, wantErr: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -147,8 +154,8 @@ func TestRun_ErrorPaths(t *testing.T) {
 			},
 		}
 		err := run(cfg, makeTestServices(), "", scaleSettings{interfaceScale: 100.0}, &DebugOptions{})
-		if err == nil {
-			t.Fatal("run() with invalid scale = nil, want error")
+		if outside, ok := errors.AsType[*settingsdomain.OutsideBoundsError](err); !ok || outside.At != "-interface-scale" {
+			t.Fatalf("run() with invalid scale = %v, want the scale refused", err)
 		}
 	})
 
@@ -166,8 +173,8 @@ func TestRun_ErrorPaths(t *testing.T) {
 			},
 		}
 		err := run(cfg, makeTestServices(), "", scaleSettings{}, &DebugOptions{})
-		if err == nil {
-			t.Fatal("run() with invalid settings = nil, want error")
+		if _, ok := errors.AsType[*json.SyntaxError](err); !ok {
+			t.Fatalf("run() with invalid settings = %v, want the settings file refused", err)
 		}
 	})
 
@@ -300,4 +307,151 @@ func TestTheWindowFrameMovesToAnOpenWindowWhenTheMainWindowCloses(t *testing.T) 
 	if dialog == mainDialog {
 		t.Error("the file dialogs still open over the main window after it closed")
 	}
+}
+
+// A version line that cannot be written is an error, so the command does not report success it did not have.
+func TestRun_ShowVersionFailsWhenTheOutputRefusesWrites(t *testing.T) {
+	origStdout := os.Stdout
+	t.Cleanup(func() {
+		os.Stdout = origStdout
+	})
+	readOnly, err := openReadOnly(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := readOnly.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+
+	os.Stdout = readOnly
+	opt := NewOptions()
+	opt.ShowVersion = true
+	if err := Run(opt); err == nil {
+		t.Fatal("Run(ShowVersion) with an output that takes no writes = nil, want the write error")
+	}
+}
+
+// A start that stops before its window opens, here for a vault the registry does not hold, has already recorded the
+// start beside the index and bounded its memory by the compute settings.
+func TestRun_AStartThatStopsBeforeTheWindowHasRecordedItself(t *testing.T) {
+	limit := debug.SetMemoryLimit(math.MaxInt64)
+	t.Cleanup(func() { debug.SetMemoryLimit(limit) })
+	t.Setenv("GOMEMLIMIT", "")
+	dir := t.TempDir()
+	cfg := container.Config{
+		Paths: container.Paths{
+			IndexPath:    filepath.Join(dir, "index.db"),
+			RegistryPath: filepath.Join(dir, "vaults.json"),
+			SettingsPath: filepath.Join(dir, "numen.json"),
+		},
+	}
+
+	err := run(cfg, makeTestServices(), "Garden", scaleSettings{}, &DebugOptions{})
+
+	if err == nil {
+		t.Fatal("run() for a vault the registry does not hold = nil, want error")
+	}
+	if got := debug.SetMemoryLimit(-1); got == math.MaxInt64 {
+		t.Error("the start set no memory limit")
+	}
+	if lines := readLogLines(t, filepath.Join(dir, "logs")); findLogLine(lines, `"Numen started"`) < 0 {
+		t.Errorf("the start is not in the log: %q", lines)
+	}
+}
+
+// A registry that cannot be read stops the start before any vault is chosen.
+func TestOpenEditor_ARegistryThatCannotBeReadStopsTheStart(t *testing.T) {
+	dir := t.TempDir()
+	registry := filepath.Join(dir, "vaults.json")
+	if err := os.WriteFile(registry, []byte("{ not a registry"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := container.Config{Paths: container.Paths{IndexPath: filepath.Join(dir, "index.db"), RegistryPath: registry}}
+
+	installation, err := openEditor(t.Context(), cfg, makeTestServices(), "", &windowframe.Frame{})
+	if err == nil {
+		if closeErr := installation.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+		t.Fatal("openEditor() with a registry that cannot be read = nil, want error")
+	}
+}
+
+// A crash report that cannot be read is logged, and the vault opens all the same.
+func TestOpenEditor_ACrashReportThatCannotBeReadIsLogged(t *testing.T) {
+	cfg := newWindowConfig(t)
+	services := makeTestServices()
+	ensure, err := cfg.OpenEnsureRegistered(services.Resources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ensure.Execute(t.TempDir(), "one", false); err != nil {
+		t.Fatal(err)
+	}
+	logs := filepath.Join(filepath.Dir(cfg.IndexPath), "logs")
+	if err := os.MkdirAll(filepath.Join(logs, "crash.txt"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	installation, err := openEditor(t.Context(), cfg, services, "one", &windowframe.Frame{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := installation.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if lines := readLogLines(t, logs); findLogLine(lines, "report crash") < 0 {
+		t.Errorf("the crash report that could not be read is not in the log: %q", lines)
+	}
+}
+
+// A torn-off window whose vault is written closes: the close is not canceled, so the hooks after the window's own
+// run.
+func TestATornOffWindowWithASavedVaultCloses(t *testing.T) {
+	opened, _ := windowOn(t)
+	shown := makeApplication(opened, http.NotFoundHandler(), shutdown.NewSequence(), visibility{})
+	window := makeWindow(shown, opened)
+	tracker := newWindowTracker()
+	tracker.addWindow()
+	frame := &windowframe.Frame{}
+	connectWindow(t.Context(), shown, window, opened, frame, windowHooks{tracker: tracker})
+	before := map[application.Window]bool{}
+	for _, w := range shown.Window.GetAll() {
+		before[w] = true
+	}
+	if err := frame.DetachTab(t.Context(), windowdomain.DetachedTab{ID: "a", Width: 800, Height: 600}); err != nil {
+		t.Fatalf("DetachTab() = %v, want nil", err)
+	}
+	var torn *application.WebviewWindow
+	for _, w := range shown.Window.GetAll() {
+		if one, ok := w.(*application.WebviewWindow); ok && !before[w] {
+			torn = one
+		}
+	}
+	if torn == nil {
+		t.Fatal("the torn-off tab opened no window")
+	}
+	isClosing := false
+	torn.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) { isClosing = true })
+
+	torn.HandleWindowEvent(uint(events.Common.WindowClosing))
+
+	if !isClosing {
+		t.Error("the close of a torn-off window whose vault is written was canceled")
+	}
+	if tracker.getCount() != 1 {
+		t.Errorf("got %d open windows after the torn-off window closed, want 1", tracker.getCount())
+	}
+}
+
+func openReadOnly(t *testing.T) (*os.File, error) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "out")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return os.Open(path)
 }
