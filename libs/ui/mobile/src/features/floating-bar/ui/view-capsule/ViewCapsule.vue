@@ -72,9 +72,10 @@ function onChoose(id: string): void {
 
 .view-capsule__marker {
   position: absolute;
-  inset-block-start: 0.25rem;
-  inline-size: 3rem;
-  block-size: 3rem;
+  inset-block-start: 0.375rem;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  margin-inline-start: 0.125rem;
   border-radius: var(--numen-radius-pill);
   background: var(--numen-selection);
   transition: inset-inline-start var(--numen-motion-marker) var(--numen-easing);
@@ -95,8 +96,8 @@ function onChoose(id: string): void {
 }
 
 .view-capsule__avatar {
-  inline-size: 100%;
-  block-size: 100%;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
   font-size: 1.125rem;
 }
 
