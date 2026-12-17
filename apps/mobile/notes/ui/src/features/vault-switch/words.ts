@@ -8,6 +8,7 @@ export const WORDS = {
   openNow: 'Open now',
   notOnPhone: 'Not on this phone',
   sync: 'Numen Sync',
-  syncOn: 'Connected',
-  syncOff: 'Not connected',
+  syncOn: 'On',
+  turnOnSync: 'Turn on sync',
+  turnOnSyncHint: 'Your vaults on all your devices',
 } as const

@@ -2,7 +2,8 @@
 /**
  * A sheet that rises above the floating bar of a phone and offers a choice:
  * sections of avatars with names, the current one marked, and an action at
- * the foot (make a new one), then whatever the `foot` slot holds, given `close`. It is a modal dialog: the screen under it is
+ * the end of the list (make a new one). The `head` slot, given `close`, sits above the sections, split from them by
+ * a rule. It is a modal dialog: the screen under it is
  * dimmed and out of reach, focus moves into it, and Escape, a tap on the dim
  * or a choice closes it and gives focus back.
  */
@@ -26,7 +27,7 @@ const isOpen = defineModel<boolean>('open', { default: false })
 
 const emit = defineEmits<{ choose: [id: string]; act: [] }>()
 
-defineSlots<{ foot?: (props: { close: () => void }) => unknown }>()
+defineSlots<{ head?: (props: { close: () => void }) => unknown }>()
 
 function onClose(): void {
   isOpen.value = false
@@ -48,6 +49,10 @@ function onAct(): void {
     <DialogOverlay class="numen choice-sheet__dim" />
     <DialogContent class="numen choice-sheet card-numen rise-numen" :aria-describedby="undefined">
       <DialogTitle class="choice-sheet__title">{{ title }}</DialogTitle>
+      <template v-if="$slots.head">
+        <slot name="head" :close="onClose" />
+        <div class="choice-sheet__rule" />
+      </template>
       <section
         v-for="section in sections"
         :key="section.id"
@@ -64,12 +69,10 @@ function onAct(): void {
           @choose="onChoose"
         />
       </section>
-      <div v-if="actionLabel" class="choice-sheet__rule" />
       <button v-if="actionLabel" type="button" class="choice-sheet__act" @click="onAct">
         <Plus class="choice-sheet__plus" :size="20" aria-hidden="true" />
         {{ actionLabel }}
       </button>
-      <slot name="foot" :close="onClose" />
     </DialogContent>
   </DialogRoot>
 </template>
