@@ -55,13 +55,23 @@ function onPointerUp(event: PointerEvent): void {
   if (screen && index !== position.value.current) current.value = screen.id
 }
 
+function onPointerCancel(): void {
+  start = null
+}
+
 function getIndex(id: string): number {
   return props.screens.findIndex((one) => one.id === id)
 }
 </script>
 
 <template>
-  <div class="numen screen-switch" @pointerdown="onPointerDown" @pointerup="onPointerUp">
+  <div
+    class="numen screen-switch"
+    :class="{ 'screen-switch--swipeable': isSwipeable }"
+    @pointerdown="onPointerDown"
+    @pointerup="onPointerUp"
+    @pointercancel="onPointerCancel"
+  >
     <section
       v-for="(screen, index) in screens"
       :key="screen.id"
@@ -83,6 +93,11 @@ function getIndex(id: string): number {
   inline-size: 100%;
   block-size: 100%;
   background: var(--numen-edge);
+}
+
+/* A sideways swipe is the switch's; the browser keeps only vertical panning. */
+.screen-switch--swipeable {
+  touch-action: pan-y;
 }
 
 .screen-switch__screen {

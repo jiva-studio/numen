@@ -49,6 +49,14 @@ describe('a row of screens', () => {
     expect(switcher.emitted('update:modelValue')).toEqual([['map']])
   })
 
+  it('goes nowhere when the browser takes the pointer away before it is lifted', async () => {
+    const switcher = mountSwitch('list')
+    await switcher.trigger('pointerdown', { clientX: 200, clientY: 300 })
+    await switcher.trigger('pointercancel')
+    await switcher.trigger('pointerup', { clientX: 100, clientY: 300 })
+    expect(switcher.emitted('update:modelValue')).toBeUndefined()
+  })
+
   it('goes nowhere past an end, on a short swipe, on a swipe down, or when swiping is off', async () => {
     const atEnd = mountSwitch('chats')
     await swipe(atEnd, -100)
