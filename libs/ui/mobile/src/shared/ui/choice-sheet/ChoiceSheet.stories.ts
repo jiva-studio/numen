@@ -84,9 +84,8 @@ export const Dark: Story = {
   globals: DARK,
   play: async ({ canvasElement }) => {
     await expectDark(canvasElement)
-    await expect(
-      within(canvasElement.ownerDocument.body).getByRole('dialog', { name: 'Vaults' }),
-    ).toBeVisible()
+    const dialog = within(canvasElement.ownerDocument.body).getByRole('dialog', { name: 'Vaults' })
+    await waitFor(() => expect(dialog).toBeVisible())
   },
 }
 

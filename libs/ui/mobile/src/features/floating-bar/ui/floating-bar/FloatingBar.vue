@@ -6,11 +6,14 @@
  * message moves the capsule and the search aside. When a page is open over
  * the views, the capsule and the search sink and the page's own buttons (the
  * `page` slot) rise in their place; a pinned message field stays open beside
- * them. The bar keeps clear of the home indicator.
+ * them. The bar keeps clear of the home indicator, and rises above the
+ * on-screen keyboard while one is up.
  */
 import { computed } from 'vue'
+import { browserKeyboard } from '@/shared/api/keyboard'
 import { browserTimer } from '@/shared/api/timer'
 import { getBarPlaces, getSearchRest } from '../../lib/layout'
+import { useKeyboardInset } from '../../model/useKeyboardInset'
 import { MessageField } from '../message-field'
 import { SearchField } from '../search-field'
 import { ViewCapsule } from '../view-capsule'
@@ -20,6 +23,7 @@ const props = withDefaults(defineProps<FloatingBarProps>(), {
   hasPage: false,
   isPinned: false,
   timer: () => browserTimer,
+  keyboard: () => browserKeyboard,
 })
 
 const view = defineModel<string>('view', { default: '' })
@@ -42,6 +46,8 @@ const places = computed(() =>
   }),
 )
 
+const keyboardInset = useKeyboardInset(props.keyboard)
+
 const searchRest = computed(() => getSearchRest(props.views.length))
 const messageStart = computed(() =>
   props.isPinned ? 'calc(var(--numen-float-size) + 0.5rem)' : '0rem',
@@ -61,7 +67,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
 </script>
 
 <template>
-  <div class="numen floating-bar">
+  <div class="numen floating-bar" :style="{ '--keyboard': `${keyboardInset}px` }">
     <div
       class="floating-bar__part floating-bar__page"
       :class="`floating-bar--${places.page}`"
@@ -117,6 +123,8 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
   block-size: var(--numen-float-size);
   margin-inline: 1rem;
   margin-block-end: var(--numen-float-bottom);
+  translate: 0 calc(-1 * var(--keyboard));
+  transition: translate var(--numen-motion) var(--numen-easing);
 }
 
 .floating-bar__part {
@@ -168,7 +176,8 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .floating-bar__part {
+  .floating-bar__part,
+  .floating-bar {
     transition: none;
   }
 }

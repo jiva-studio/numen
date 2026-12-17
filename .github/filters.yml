@@ -265,6 +265,9 @@ mobile_fe:
   - .github/actions/build-ui/**
   - .github/workflows/frontend.yml
   - apps/mobile/**
+  # The phone screen's story mounts the Plex plugin's frontend.
+  - plugins/views-plex-graph/frontend/**
+  - plugins/views-plex-graph/manifest.json
   - '!apps/mobile/notes/core/**'
   - '!apps/mobile/notes/*.go'
   - '!apps/mobile/notes/go.mod'

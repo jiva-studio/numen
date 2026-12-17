@@ -13,6 +13,7 @@ export { ReplyText } from './shared/ui/reply-text'
 export { AnswerCard } from './shared/ui/answer-card'
 export { ChoiceSheet, type SheetChoice, type SheetSection } from './shared/ui/choice-sheet'
 export { browserTimer, type Timer } from './shared/api/timer'
+export { browserKeyboard, type Keyboard } from './shared/api/keyboard'
 
 export {
   FloatingBar,
@@ -22,6 +23,7 @@ export {
   ViewCapsule,
   type BarAvatar,
   type BarView,
+  type FloatingBarWords,
   type MessageFieldWords,
 } from './features/floating-bar'
 export { ScreenSwitch, type SwitchScreen } from './features/screen-switch'

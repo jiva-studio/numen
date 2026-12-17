@@ -153,7 +153,7 @@ jobs:
   # on a mac and on Linux and Chromium on Windows, so both run.
   ui-stories:
     name: UI Stories
-    if: inputs.ui
+    if: inputs.ui || inputs.mobile_fe
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
@@ -184,10 +184,17 @@ jobs:
 
       - uses: ./.github/actions/install-node-modules
 
-      # The phone components reach the components through their build.
+      # The phone components reach the components through their build, and the phone screens both.
       - uses: ./.github/actions/build-ui
+        with:
+          phone: 'true'
 
       - name: Run story tests
+        if: inputs.ui
         run: |
           npm run test:stories --prefix libs/ui/components
           npm run test:stories --prefix libs/ui/mobile
+
+      - name: Run the stories of the phone screens
+        if: ${{ !cancelled() && inputs.mobile_fe }}
+        run: npm run test:stories --prefix apps/mobile/notes/ui

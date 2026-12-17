@@ -1,5 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
+import { createManualKeyboard } from '@/shared/fixtures/keyboard'
 import { createManualTimer } from '@/shared/fixtures/timer'
 import { AVATAR, VIEWS } from '../../fixtures/bar'
 import { BAR_WORDS } from '../../fixtures/words'
@@ -79,5 +81,18 @@ describe('a bar under a page', () => {
     const bar = mountBar({ hasPage: true, isPinned: true })
     expect(bar.get('.message-field__box').attributes('inert')).toBeUndefined()
     expect(bar.find('.message-field__close').exists()).toBe(false)
+  })
+})
+
+describe('a bar under the keyboard', () => {
+  it('rises by the height the keyboard covers and settles when it goes', async () => {
+    const keyboard = createManualKeyboard()
+    const bar = mountBar({ keyboard: keyboard.keyboard })
+    keyboard.raise(320)
+    await nextTick()
+    expect(bar.get('.floating-bar').attributes('style')).toContain('--keyboard: 320px')
+    keyboard.raise(0)
+    await nextTick()
+    expect(bar.get('.floating-bar').attributes('style')).toContain('--keyboard: 0px')
   })
 })

@@ -80,7 +80,7 @@ export const modules = [
     '@numen/mobile-notes',
     'apps/mobile/notes/ui',
     'src/App.vue',
-    'ui',
+    'phoneScreens',
     'The phone: one vault, the components and the schema.',
   ),
 ]

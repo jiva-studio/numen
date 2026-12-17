@@ -118,13 +118,14 @@ export const RecordsWhileHeld: Story = {
   args: { timer: manualHold.timer, onRecord: fn() },
   play: async ({ canvasElement, args }) => {
     const agent = getAgent(canvasElement, 'Ask; hold to talk')
-    await userEvent.pointer({ keys: '[MouseLeft>]', ...pressAt(agent, 300) })
+    const user = userEvent.setup()
+    await user.pointer({ keys: '[MouseLeft>]', ...pressAt(agent, 300) })
     manualHold.fire()
     await expect(args.onRecord).toHaveBeenCalledWith('start')
     const field = within(canvasElement).getByRole('textbox', { name: 'Message' })
     await waitFor(() => expect(field).toHaveAttribute('placeholder', 'Listening…'))
     await waitFor(() => expect(field).not.toHaveValue(''))
-    await userEvent.pointer({ keys: '[/MouseLeft]', ...pressAt(agent, 300) })
+    await user.pointer({ keys: '[/MouseLeft]', ...pressAt(agent, 300) })
     await expect(args.onRecord).toHaveBeenLastCalledWith('stop')
     await waitFor(() => expect(getAgent(canvasElement, 'Send; hold to talk')).toBeVisible())
   },
@@ -137,15 +138,15 @@ export const CancelsOnASlideLeft: Story = {
   args: { timer: manualSlide.timer, onRecord: fn() },
   play: async ({ canvasElement, args }) => {
     const agent = getAgent(canvasElement, 'Ask; hold to talk')
-    await userEvent.pointer({ keys: '[MouseLeft>]', ...pressAt(agent, 300) })
+    const user = userEvent.setup()
+    await user.pointer({ keys: '[MouseLeft>]', ...pressAt(agent, 300) })
     manualSlide.fire()
-    await userEvent.pointer(pressAt(agent, 200))
-    await expect(
-      within(canvasElement).getByRole('button', { name: 'Cancel recording' }),
-    ).toBeVisible()
-    await userEvent.pointer(pressAt(agent, 150))
+    await user.pointer(pressAt(agent, 200))
+    const cancel = within(canvasElement).getByRole('button', { name: 'Cancel recording' })
+    await waitFor(() => expect(cancel).toBeVisible())
+    await user.pointer(pressAt(agent, 150))
     await expect(args.onRecord).toHaveBeenLastCalledWith('cancel')
-    await userEvent.pointer({ keys: '[/MouseLeft]', ...pressAt(agent, 150) })
+    await user.pointer({ keys: '[/MouseLeft]', ...pressAt(agent, 150) })
     await waitFor(() => expect(getAgent(canvasElement, 'Ask; hold to talk')).toBeVisible())
   },
 }

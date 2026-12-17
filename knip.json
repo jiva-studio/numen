@@ -91,8 +91,14 @@
       "project": ["src/**/*.{ts,vue}!"]
     },
     "apps/mobile/notes/ui": {
-      "entry": ["src/main.ts!", "src/**/*.test.ts", "src/**/testing/**/*.ts"],
-      "project": ["src/**/*.{ts,vue}!"],
+      "entry": [
+        "src/main.ts!",
+        "src/**/*.test.ts",
+        "src/**/testing/**/*.ts",
+        "src/**/*.stories.ts",
+        ".storybook/**/*.{ts,js}"
+      ],
+      "project": ["src/**/*.{ts,vue}!", ".storybook/**/*.{ts,js}"],
       "ignoreBinaries": ["go"],
       "ignoreDependencies": ["vue-router"]
     },
