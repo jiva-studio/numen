@@ -20,6 +20,7 @@ import HomeFoot from '../HomeFoot/HomeFoot.vue'
 import HomeNotice from '../HomeNotice/HomeNotice.vue'
 import HomeViews from '../HomeViews/HomeViews.vue'
 import NotePage from '../NotePage/NotePage.vue'
+import type { FootPage } from '../HomeFoot/HomeFoot.types'
 import type { HomeScreenProps } from './HomeScreen.types'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -63,7 +64,7 @@ const chat = computed(() =>
   talk.chats.value.find((one) => one.id === getPageChatId(pages.shown.value)),
 )
 const chatId = computed(() => getPageChatId(pages.page.value))
-const footPage = computed(() => ({
+const footPage = computed<FootPage>(() => ({
   kind: pages.page.value?.kind ?? 'none',
   isEditing: items.note.isEditing.value,
 }))
