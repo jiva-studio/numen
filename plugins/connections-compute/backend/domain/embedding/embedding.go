@@ -22,7 +22,8 @@ const (
 // ErrModelChanged means the server made vectors with another model than the one the recipe names.
 var ErrModelChanged = errors.New("the Compute server embeds with another model than this version of Numen")
 
-// Model is what decides what a vector of the source is.
+// Model is what decides what a vector of the source is. FloorHint is the similarity a chunk starts out having to
+// reach.
 type Model struct {
 	From       string
 	Name       string
@@ -30,8 +31,7 @@ type Model struct {
 	MaxTokens  int
 	Pooling    string
 	Handling   string
-	// FloorHint is the similarity a chunk starts out having to reach.
-	FloorHint float64
+	FloorHint  float64
 }
 
 // GetComputeModel returns the model of the Compute server. Its floor hint is the one measured for

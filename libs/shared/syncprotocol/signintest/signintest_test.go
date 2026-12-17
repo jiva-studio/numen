@@ -14,15 +14,17 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/signintest"
 )
 
-func TestTheServerOpensASessionForAVerifiedSignatureAndHandsOutTheTokensInOrder(t *testing.T) {
+func getNoon() time.Time { return time.Date(2026, time.December, 17, 12, 0, 0, 0, time.UTC) }
+
+func TestTheServerOpensASessionForAVerifiedSignatureWithTheTokensInOrder(t *testing.T) {
 	public, private, err := ed25519.GenerateKey(bytes.NewReader(bytes.Repeat([]byte{3}, 64)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := signintest.NewServer(t, func(key, message, signature []byte) bool {
+	server := signintest.NewServer(t, getNoon, func(key, message, signature []byte) bool {
 		return ed25519.Verify(key, message, signature)
 	}, "session-1", "session-2")
-	signIn := client.NewSignInClient(server.URL, http.DefaultClient, time.Now)
+	signIn := client.NewSignInClient(server.URL, http.DefaultClient, getNoon)
 
 	var tokens []string
 	for range 3 {
@@ -45,8 +47,8 @@ func TestTheServerOpensASessionForAVerifiedSignatureAndHandsOutTheTokensInOrder(
 func TestTheServerRefusesASignatureItDoesNotVerifyAndAChallengeUsedTwice(t *testing.T) {
 	public := bytes.Repeat([]byte{5}, ed25519.PublicKeySize)
 	var isAccepted atomic.Bool
-	server := signintest.NewServer(t, func([]byte, []byte, []byte) bool { return isAccepted.Load() }, "session-1")
-	signIn := client.NewSignInClient(server.URL, http.DefaultClient, time.Now)
+	server := signintest.NewServer(t, getNoon, func([]byte, []byte, []byte) bool { return isAccepted.Load() }, "session-1")
+	signIn := client.NewSignInClient(server.URL, http.DefaultClient, getNoon)
 	challenge, err := signIn.GetChallenge(t.Context(), public)
 	if err != nil {
 		t.Fatal(err)

@@ -12,7 +12,7 @@ The module requires `connectrpc.com/connect` and `google.golang.org/protobuf` an
 
 ## The wire grows with its consumer
 
-The services are speech (`TranscribeFile`), embeddings (`EmbedTexts`) and usage (`ReadUsage`). A service, a field or a Go function comes with the first code that calls it: chat with the phone agent, the stream with streaming transcription, `ReadUsage` in the client with the usage in the settings of the plugin.
+The services are speech (`TranscribeFile`), embeddings (`EmbedTexts`) and usage (`ReadUsage`). A service, a field or a Go function comes with the first code that calls it: chat with the phone agent, the stream with streaming transcription, `TranscribeFile` in the client with the transcription of recordings, `ReadUsage` in the client with the usage in the settings of the plugin.
 
 ## One version, no compatibility layer
 

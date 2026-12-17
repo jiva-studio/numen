@@ -158,7 +158,7 @@ The settings of the plugin Numen Compute.
 
 | | | |
 | --- | --- | --- |
-| `server` | text | address of the server that transcribes and embeds. |
+| `server` | text | address of the Numen Compute server. |
 | `signInServer` | text | address of the server this device signs in to for Compute. |
 
 ### `md.numen.connections.llm`

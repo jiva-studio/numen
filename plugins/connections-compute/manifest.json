@@ -3,30 +3,20 @@
   "name": "Numen Compute",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Transcribes speech and finds notes by meaning on the Numen Compute server, signed in with the identity of this device",
+  "description": "Finds notes by meaning with the vectors of the Numen Compute server, signed in with the identity of this device",
   "targets": ["desktop.notes"],
   "contributes": {
     "category": "connections",
-    "icon": "cloud-cog",
-    "operations": [{ "name": "speech.transcribe", "title": "transcribe recordings" }],
-    "connectionTypes": [
-      {
-        "id": "numen-compute",
-        "title": "Numen Compute",
-        "description": "Transcribes recordings on the Numen Compute server. Signs in with the identity of this device; no key is needed.",
-        "operations": ["speech.transcribe", "connections.detected"]
-      }
-    ]
+    "icon": "cloud-cog"
   },
   "permissions": ["identity", "index:read"],
   "capabilities": ["search.source"],
-  "services": ["numen.v1.ProviderService", "numen.v1.SearchSourceService"],
   "settings": [
     {
       "key": "server",
       "type": "string",
       "title": "Compute server",
-      "description": "Address of the server that transcribes and embeds",
+      "description": "Address of the Numen Compute server",
       "default": "https://compute.numen.md"
     },
     {

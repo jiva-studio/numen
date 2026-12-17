@@ -1,4 +1,4 @@
-// Package client is the Go client of the Compute server: the speech and embedding services, with the protocol
+// Package client is the Go client of the Compute server: the embedding service, with the protocol
 // version and the session of the caller on every request. It reaches the network, so a use case does not import it.
 package client
 
@@ -25,11 +25,11 @@ var (
 	ErrUnreachable = errors.New("the Compute server could not be reached")
 )
 
-// LimitReachedError is the refusal of a call over a limit of the account. The call spent nothing.
+// LimitReachedError is the refusal of a call over a limit of the account until the limit allows the call again.
+// The call spent nothing.
 type LimitReachedError struct {
 	Metric computev1.Metric
-	// Until is when the limit allows the call again.
-	Until time.Time
+	Until  time.Time
 }
 
 func (e *LimitReachedError) Error() string {
@@ -38,31 +38,18 @@ func (e *LimitReachedError) Error() string {
 
 // Client calls the services of one Compute server.
 type Client struct {
-	speech    computev1connect.SpeechServiceClient
 	embedding computev1connect.EmbeddingServiceClient
 }
 
 // NewClient returns the client of the server at address, such as https://compute.numen.md.
 func NewClient(address string, httpClient connect.HTTPClient) *Client {
 	options := connect.WithInterceptors(versionInterceptor{})
-	return &Client{
-		speech:    computev1connect.NewSpeechServiceClient(httpClient, address, options),
-		embedding: computev1connect.NewEmbeddingServiceClient(httpClient, address, options),
-	}
+	return &Client{embedding: computev1connect.NewEmbeddingServiceClient(httpClient, address, options)}
 }
 
-// TranscribeFile transcribes one recording with the session of token. A refusal of the session is
+// EmbedTexts returns one vector for each text, made with the session of token. A refusal of the session is
 // ErrUnauthenticated, a call over a limit a *LimitReachedError, a server of another version ErrUpdateRequired and
 // one that does not answer ErrUnreachable.
-func (c *Client) TranscribeFile(ctx context.Context, token string, request *computev1.TranscribeFileRequest) (*computev1.TranscribeFileResponse, error) {
-	response, err := c.speech.TranscribeFile(ctx, newRequest(token, request))
-	if err != nil {
-		return nil, readError(err)
-	}
-	return response.Msg, nil
-}
-
-// EmbedTexts returns one vector for each text, with the errors of TranscribeFile.
 func (c *Client) EmbedTexts(ctx context.Context, token string, request *computev1.EmbedTextsRequest) (*computev1.EmbedTextsResponse, error) {
 	response, err := c.embedding.EmbedTexts(ctx, newRequest(token, request))
 	if err != nil {

@@ -12,9 +12,11 @@ import (
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/syncsignin"
 )
 
+func getNoon() time.Time { return time.Date(2026, time.December, 17, 12, 0, 0, 0, time.UTC) }
+
 func TestASignInTheServerRefusesIsErrUnauthenticated(t *testing.T) {
-	signIn := signintest.NewServer(t, func([]byte, []byte, []byte) bool { return false }, "session-1")
-	server := syncsignin.New(func() string { return signIn.URL }, http.DefaultClient, time.Now)
+	signIn := signintest.NewServer(t, getNoon, func([]byte, []byte, []byte) bool { return false }, "session-1")
+	server := syncsignin.New(func() string { return signIn.URL }, http.DefaultClient, getNoon)
 	key := bytes.Repeat([]byte{9}, 32)
 	challenge, err := server.GetChallenge(t.Context(), key)
 	if err != nil {
@@ -29,7 +31,7 @@ func TestASignInTheServerRefusesIsErrUnauthenticated(t *testing.T) {
 }
 
 func TestAnAddressInClearTextToAnotherHostIsNotAskedForAChallenge(t *testing.T) {
-	server := syncsignin.New(func() string { return "http://sync.example.org" }, http.DefaultClient, time.Now)
+	server := syncsignin.New(func() string { return "http://sync.example.org" }, http.DefaultClient, getNoon)
 
 	if _, err := server.GetChallenge(t.Context(), bytes.Repeat([]byte{9}, 32)); !errors.Is(err, session.ErrInsecureAddress) {
 		t.Errorf("err = %v, want ErrInsecureAddress", err)

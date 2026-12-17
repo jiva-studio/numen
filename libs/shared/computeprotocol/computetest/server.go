@@ -215,8 +215,6 @@ func (s *Server) keepAnswer(requestID string, answer proto.Message) {
 	}
 }
 
-// getVector makes the values from the SHA-256 of the text, and from the SHA-256 of the previous sum for each
-// further 32 values.
 func getVector(text string, dimensions int) []float32 {
 	sum := sha256.Sum256([]byte(text))
 	values := make([]float32, dimensions)

@@ -18,21 +18,7 @@ import (
 
 const token = "session-of-the-compute-plugin"
 
-func TestTheClientTranscribesWithTheVersionAndTheBearer(t *testing.T) {
-	server := computetest.NewServer(t, token)
-	server.SetTranscript(&computev1.Segment{StartMs: 0, EndMs: 1800, Text: "Water the ferns"})
-
-	response, err := client.NewClient(server.URL, http.DefaultClient).TranscribeFile(t.Context(), token, &computev1.TranscribeFileRequest{RequestId: "memo-7", Audio: []byte("RIFF")})
-
-	if err != nil {
-		t.Fatalf("TranscribeFile: %v", err)
-	}
-	if segments := response.GetSegments(); len(segments) != 1 || segments[0].GetText() != "Water the ferns" || response.GetUsedMs() != 1800 {
-		t.Errorf("response = %v, want the one segment of 1800 ms", response)
-	}
-}
-
-func TestTheClientEmbedsTheTextsInOrder(t *testing.T) {
+func TestTheClientEmbedsTheTextsWithTheVersionAndTheBearer(t *testing.T) {
 	server := computetest.NewServer(t, token)
 
 	response, err := client.NewClient(server.URL, http.DefaultClient).EmbedTexts(t.Context(), token, &computev1.EmbedTextsRequest{
@@ -78,24 +64,24 @@ func TestACallOverTheLimitIsALimitReachedErrorUntilTheEndOfThePeriod(t *testing.
 
 func TestAServerOfAnotherVersionIsErrUpdateRequired(t *testing.T) {
 	mux := http.NewServeMux()
-	mux.Handle(computev1connect.NewSpeechServiceHandler(computev1connect.UnimplementedSpeechServiceHandler{},
+	mux.Handle(computev1connect.NewEmbeddingServiceHandler(computev1connect.UnimplementedEmbeddingServiceHandler{},
 		connect.WithInterceptors(computeprotocol.NewVersionHandlerInterceptor(computeprotocol.Version+1))))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 
-	_, err := client.NewClient(server.URL, http.DefaultClient).TranscribeFile(t.Context(), token, &computev1.TranscribeFileRequest{Audio: []byte("RIFF")})
+	_, err := client.NewClient(server.URL, http.DefaultClient).EmbedTexts(t.Context(), token, &computev1.EmbedTextsRequest{Texts: []string{"query: tides"}, Purpose: computev1.EmbedPurpose_EMBED_PURPOSE_QUERY})
 
 	if !errors.Is(err, client.ErrUpdateRequired) {
 		t.Errorf("err = %v, want ErrUpdateRequired", err)
 	}
 }
 
-func TestAServerThatIsGoneIsErrUnreachable(t *testing.T) {
+func TestAClosedServerIsErrUnreachable(t *testing.T) {
 	server := httptest.NewServer(http.NotFoundHandler())
 	address := server.URL
 	server.Close()
 
-	_, err := client.NewClient(address, http.DefaultClient).TranscribeFile(t.Context(), token, &computev1.TranscribeFileRequest{Audio: []byte("RIFF")})
+	_, err := client.NewClient(address, http.DefaultClient).EmbedTexts(t.Context(), token, &computev1.EmbedTextsRequest{Texts: []string{"query: tides"}, Purpose: computev1.EmbedPurpose_EMBED_PURPOSE_QUERY})
 
 	if !errors.Is(err, client.ErrUnreachable) {
 		t.Errorf("err = %v, want ErrUnreachable", err)

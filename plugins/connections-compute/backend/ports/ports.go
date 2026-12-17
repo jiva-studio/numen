@@ -7,7 +7,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/embedding"
-	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/recording"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/session"
 )
 
@@ -50,11 +49,6 @@ type Sessions interface {
 // session.LimitReachedError.
 type Embedder interface {
 	EmbedTexts(ctx context.Context, token string, batch embedding.Batch) (embedding.Vectors, error)
-}
-
-// Transcriber is the speech service of the Compute server, with the errors of Embedder.
-type Transcriber interface {
-	TranscribeFile(ctx context.Context, token string, recording recording.Recording) (recording.Transcript, error)
 }
 
 // QueryEmbedder turns search queries into vectors.

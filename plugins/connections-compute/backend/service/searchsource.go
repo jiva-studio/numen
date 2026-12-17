@@ -71,8 +71,6 @@ func (h sourceHandler) SearchChunks(ctx context.Context, place searchsource.Plac
 	return matches, nil
 }
 
-// getSourceError returns the failure of a call of the source: a failed precondition with a message a person
-// reads where only the person or an update of Numen can help, unavailable where a later call may succeed.
 func getSourceError(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
 		return rpcerror.New(rpcerror.Canceled, ctx.Err())

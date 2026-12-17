@@ -6,13 +6,11 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/computeprotocol/client"
 	computev1 "github.com/jiva-studio/numen/libs/shared/computeprotocol/gen/numen/compute/v1"
 	"github.com/jiva-studio/numen/libs/shared/netaddr"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/embedding"
-	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/recording"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/session"
 )
 
@@ -22,7 +20,8 @@ type Server struct {
 	http    *http.Client
 }
 
-// New returns the server at the address address returns at each call, reached with httpClient.
+// New returns the server at the address address returns at each call, reached with httpClient. An address must be
+// https, or http on this computer: the session never goes to another host in clear text.
 func New(address func() string, httpClient *http.Client) *Server {
 	return &Server{address: address, http: httpClient}
 }
@@ -48,30 +47,6 @@ func (s *Server) EmbedTexts(ctx context.Context, token string, batch embedding.B
 	return embedding.Vectors{Model: answer.GetModel(), Vectors: vectors}, nil
 }
 
-// TranscribeFile returns the transcript of the recording, made with the session of token.
-func (s *Server) TranscribeFile(ctx context.Context, token string, one recording.Recording) (recording.Transcript, error) {
-	compute, err := s.getClient()
-	if err != nil {
-		return recording.Transcript{}, err
-	}
-	answer, err := compute.TranscribeFile(ctx, token, &computev1.TranscribeFileRequest{RequestId: one.RequestID, Audio: one.Audio, Language: one.Language})
-	if err != nil {
-		return recording.Transcript{}, readError(err)
-	}
-	segments := make([]recording.Segment, len(answer.GetSegments()))
-	for i, one := range answer.GetSegments() {
-		segments[i] = recording.Segment{
-			Start: time.Duration(one.GetStartMs()) * time.Millisecond, End: time.Duration(one.GetEndMs()) * time.Millisecond, Text: one.GetText(),
-		}
-	}
-	return recording.Transcript{Segments: segments, Used: time.Duration(min(answer.GetUsedMs(), maxMilliseconds)) * time.Millisecond}, nil
-}
-
-// maxMilliseconds is the longest duration in milliseconds a time.Duration holds.
-const maxMilliseconds = uint64(1<<63-1) / uint64(time.Millisecond)
-
-// getClient returns the client of the address, which is https or http on this computer: the session never goes
-// to another host in clear text.
 func (s *Server) getClient() (*client.Client, error) {
 	address := s.address()
 	parsed, err := url.Parse(address)

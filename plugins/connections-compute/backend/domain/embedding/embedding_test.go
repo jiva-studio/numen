@@ -17,7 +17,7 @@ func TestTheRecipeNamesEverythingThatDecidesAVector(t *testing.T) {
 	}
 }
 
-func TestPrepareTextsPutsThePrefixOfThePurpose(t *testing.T) {
+func TestPrepareTextsAddsThePrefixOfThePurpose(t *testing.T) {
 	passages := embedding.PrepareTexts(embedding.PurposePassage, []string{"Tides follow the moon"})
 	queries := embedding.PrepareTexts(embedding.PurposeQuery, []string{"why tides"})
 
@@ -26,7 +26,7 @@ func TestPrepareTextsPutsThePrefixOfThePurpose(t *testing.T) {
 	}
 }
 
-func TestPrepareTextsCutsALongTextAtACharacter(t *testing.T) {
+func TestPrepareTextsTrimsALongTextAtACharacter(t *testing.T) {
 	long := strings.Repeat("ж", embedding.MaxTextBytes)
 
 	got := embedding.PrepareTexts(embedding.PurposePassage, []string{long})[0]

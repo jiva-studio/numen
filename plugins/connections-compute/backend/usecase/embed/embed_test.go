@@ -100,7 +100,7 @@ func TestEmbedQueriesSendsTheQueriesWithTheirPrefix(t *testing.T) {
 	}
 }
 
-func TestARefusedTokenIsRefreshedAndTheBatchSentAgainUnderTheSameRequestID(t *testing.T) {
+func TestARefusedTokenIsRefreshedAndTheBatchSentAgainWithTheSameRequestID(t *testing.T) {
 	remote := &server{accepted: "session-2", model: embedding.GetComputeModel().Name}
 	embeddings, held := newEmbed([]string{"session-1", "session-2"}, remote)
 

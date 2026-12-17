@@ -9,7 +9,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/computeprotocol/computetest"
 	computev1 "github.com/jiva-studio/numen/libs/shared/computeprotocol/gen/numen/compute/v1"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/embedding"
-	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/recording"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/compute"
 )
@@ -35,21 +34,7 @@ func TestEmbedTextsSendsTheBatchAndReturnsTheVectorsOfTheModel(t *testing.T) {
 	}
 }
 
-func TestTranscribeFileReturnsTheSegmentsInDurations(t *testing.T) {
-	server, stand := newServer(t)
-	stand.SetTranscript(&computev1.Segment{StartMs: 200, EndMs: 1700, Text: "Call the plumber"})
-
-	transcript, err := server.TranscribeFile(t.Context(), token, recording.Recording{RequestID: "memo-1", Audio: []byte("RIFF")})
-
-	if err != nil || len(transcript.Segments) != 1 || transcript.Used != 1700*time.Millisecond {
-		t.Fatalf("transcript = %+v, %v", transcript, err)
-	}
-	if one := transcript.Segments[0]; one.Start != 200*time.Millisecond || one.End != 1700*time.Millisecond || one.Text != "Call the plumber" {
-		t.Errorf("segment = %+v", one)
-	}
-}
-
-func TestTheRefusalsOfTheServerAreTheErrorsOfTheSession(t *testing.T) {
+func TestTheServerErrorsAreTheErrorsOfTheSession(t *testing.T) {
 	server, stand := newServer(t)
 	stand.SetLimit(computev1.Metric_METRIC_EMBED_TOKENS, 0)
 	batch := embedding.Batch{Purpose: embedding.PurposePassage, Texts: []string{"passage: tide"}}

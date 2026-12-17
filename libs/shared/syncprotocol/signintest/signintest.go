@@ -37,6 +37,7 @@ type Server struct {
 	URL string
 
 	verify Verify
+	now    func() time.Time
 
 	mu         sync.Mutex
 	tokens     []string
@@ -46,13 +47,13 @@ type Server struct {
 }
 
 // NewServer starts a service that opens sessions with the tokens in order, the last one again once they run out,
-// for the signatures verify accepts, and stops it when the test ends.
-func NewServer(tb testing.TB, verify Verify, tokens ...string) *Server {
+// for the signatures verify accepts, and stops it when the test ends. Challenges and sessions count from now.
+func NewServer(tb testing.TB, now func() time.Time, verify Verify, tokens ...string) *Server {
 	tb.Helper()
 	if len(tokens) == 0 {
 		tb.Fatal("signintest: a server needs a token to hand out")
 	}
-	s := &Server{verify: verify, tokens: tokens, challenges: map[string]*syncv1.GetChallengeResponse{}}
+	s := &Server{verify: verify, now: now, tokens: tokens, challenges: map[string]*syncv1.GetChallengeResponse{}}
 	mux := http.NewServeMux()
 	mux.Handle(syncv1connect.NewSignInServiceHandler(s))
 	web := httptest.NewServer(mux)
@@ -75,7 +76,7 @@ func (s *Server) GetChallenge(_ context.Context, req *connect.Request[syncv1.Get
 	s.issued++
 	seed := sha256.Sum256(binary.BigEndian.AppendUint64(req.Msg.GetDeviceSignKey(), s.issued))
 	challenge := &syncv1.GetChallengeResponse{
-		ChallengeId: seed[:16], Nonce: seed[:], ExpiresAt: time.Now().Add(challengeLifetime).Unix(), Audience: s.URL,
+		ChallengeId: seed[:16], Nonce: seed[:], ExpiresAt: s.now().Add(challengeLifetime).Unix(), Audience: s.URL,
 	}
 	s.challenges[string(challenge.GetChallengeId())] = challenge
 	return connect.NewResponse(challenge), nil
@@ -93,5 +94,5 @@ func (s *Server) SignIn(_ context.Context, req *connect.Request[syncv1.SignInReq
 	}
 	token := s.tokens[min(s.signIns, len(s.tokens)-1)]
 	s.signIns++
-	return connect.NewResponse(&syncv1.SignInResponse{SessionToken: token, ExpiresAt: time.Now().Add(SessionLifetime).Unix()}), nil
+	return connect.NewResponse(&syncv1.SignInResponse{SessionToken: token, ExpiresAt: s.now().Add(SessionLifetime).Unix()}), nil
 }

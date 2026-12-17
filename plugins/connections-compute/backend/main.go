@@ -1,4 +1,4 @@
-// Command connections-compute serves speech.transcribe and the search source of Numen Compute as a process.
+// Command connections-compute serves the search source of Numen Compute as a process.
 package main
 
 import (
