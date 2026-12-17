@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexskips"
+
 	"context"
 	"io"
 	"testing"
@@ -62,6 +64,7 @@ func (w wiring) startSession(
 	t.Helper()
 	embedding := opts.embedding
 	worker := indexing.NewWorker(indexing.Config{
+		VectorSkips: indexskips.NewVectorSkips(), TextSkips: indexskips.NewTextSkips(),
 		Reading: w.readVault(db),
 		Source:  embedding.GetSource(),
 		VectorCounts: func(ctx context.Context, v domain.Vault) (indexing.EmbeddingProgress, error) {

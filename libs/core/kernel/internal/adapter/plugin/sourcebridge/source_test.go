@@ -15,6 +15,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -46,6 +47,7 @@ type mockSourceServer struct {
 	recipe           atomic.Value
 	failRead         atomic.Bool
 	failPrecondition atomic.Bool
+	pauseUntil       atomic.Int64
 
 	mu      sync.Mutex
 	asked   []string
@@ -100,6 +102,9 @@ func (s *mockSourceServer) IndexTexts(
 	s.asked = append(s.asked, "index")
 	s.places = append(s.places, req.Msg.GetPlace())
 	s.mu.Unlock()
+	if until := s.pauseUntil.Load(); until != 0 {
+		return connect.NewResponse(&v1.IndexTextsResponse{Pause: &v1.SearchSourcePause{UntilUnixMs: until}}), nil
+	}
 	vectors := make([]*v1.FloatVector, len(texts))
 	for i := range texts {
 		vectors[i] = &v1.FloatVector{Values: []float32{float32(i) * 0.1, 0.5}}
@@ -372,3 +377,26 @@ func TestTheDescriptionIsAQuestionAndASearchIsAUse(t *testing.T) {
 
 // TestHelperProcessIdles is the body of the child process a test starts in place of a plugin; it does nothing in a normal run.
 func TestHelperProcessIdles(t *testing.T) { wiretest.RunIdleChild(t) }
+
+func TestASourceThatPausesAnswersThePauseUntilItsTime(t *testing.T) {
+	until := time.Date(2027, time.January, 1, 0, 0, 0, 0, time.UTC)
+	mockServer := &mockSourceServer{}
+	mockServer.pauseUntil.Store(until.UnixMilli())
+	roles := pluginhost.Join(startSource(t, mockServer))
+	bridge, err := sourcebridge.Open(t.Context(), roles, roles, nil)
+	if err != nil {
+		t.Fatalf("Open failed: %v", err)
+	}
+	defer testsupport.Close(t, bridge)
+	place := searchsource.Place{VaultID: "01PHYSICS", Recipe: bridge.Describe().Recipe()}
+
+	vectors, err := bridge.IndexTexts(t.Context(), place, []searchsource.Text{{ChunkID: "1", Text: "Entropy of a closed system"}})
+
+	pause, isPause := errors.AsType[*searchsource.PauseError](err)
+	if !isPause {
+		t.Fatalf("IndexTexts = %v, %v; want a pause", vectors, err)
+	}
+	if !pause.Until.Equal(until) {
+		t.Errorf("the pause lasts until %v, want %v", pause.Until, until)
+	}
+}

@@ -20,6 +20,10 @@ const taskIndexingTexts = "Indexing file texts"
 // written into it are embedded.
 const QuietPeriod = 8 * time.Second
 
+// shortestPause is the least a refusal of the search source holds indexing for, so a source that names a time
+// already passed is not asked again at once.
+const shortestPause = time.Minute
+
 // Events receives the progress and results of indexing a vault.
 type Events interface {
 	// ReportTask puts one piece of work in the list of what is being done, and
@@ -60,6 +64,9 @@ type Config struct {
 	Events       Events
 	Quiet        time.Duration
 	CreateTimer  func(time.Duration) <-chan time.Time
+	Now          func() time.Time
+	VectorSkips  SkippedVectors
+	TextSkips    SkippedTexts
 }
 
 // Worker keeps the index of a vault in sync with its content, one pass at a
@@ -67,7 +74,8 @@ type Config struct {
 // After the first pass, work arrives as a file with text, found and cut before
 // anything is embedded; a note, which arrives already cut and needs only its
 // vectors; and a file a plugin extended with more text. A search source that has not described itself is
-// not indexed for yet: the change of its description starts the pass that indexes for it.
+// not indexed for yet: the change of its description starts the pass that indexes for it. A search source
+// that refuses to index until a time is not asked again before that time, and the pass then resumes by itself.
 type Worker struct {
 	reading      ReadWholeVaultOpener
 	source       searchsourceport.Source
@@ -76,6 +84,7 @@ type Worker struct {
 	events       Events
 	debounce     time.Duration
 	createTimer  func(time.Duration) <-chan time.Time
+	now          func() time.Time
 	wakes        atomic.Pointer[channelWakes]
 	vectorSkips  SkippedVectors
 	textSkips    SkippedTexts
@@ -90,8 +99,9 @@ func NewWorker(cfg Config) *Worker {
 		events:       cfg.Events,
 		debounce:     cfg.Quiet,
 		createTimer:  cfg.CreateTimer,
-		vectorSkips:  NewVectorSkips(),
-		textSkips:    NewTextSkips(),
+		now:          cfg.Now,
+		vectorSkips:  cfg.VectorSkips,
+		textSkips:    cfg.TextSkips,
 	}
 	worker.wakes.Store(newChannelWakes())
 	return worker
@@ -124,7 +134,9 @@ func (w *Worker) openReading(
 	return making, nil
 }
 
-func (w *Worker) hasSource() bool { return w.source != nil && w.source.Describe().IsDescribed() }
+func (w *Worker) waitUntil(at time.Time) <-chan time.Time {
+	return w.createTimer(max(at.Sub(w.now()), shortestPause))
+}
 
 func (w *Worker) waitForQuiet() <-chan time.Time { return w.createTimer(w.debounce) }
 

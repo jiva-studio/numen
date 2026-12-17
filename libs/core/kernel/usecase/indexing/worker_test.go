@@ -1,6 +1,8 @@
 package indexing
 
 import (
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexskips"
+
 	"context"
 	"errors"
 	"hash/fnv"
@@ -66,6 +68,7 @@ func newPass(
 		source = sourcefake.Wrap(embedder)
 	}
 	worker := NewWorker(Config{
+		VectorSkips: indexskips.NewVectorSkips(), TextSkips: indexskips.NewTextSkips(),
 		Reading: made.ReadWholeVault,
 		Source:  source,
 		VectorCounts: func(ctx context.Context, v domain.Vault) (EmbeddingProgress, error) {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -13,6 +14,7 @@ import (
 // pass is the indexing of one vault, on the one goroutine that runs it. isIndexChanged is set by a step whose
 // counts show a change of the index and cleared by the index-changed notification; it carries over to the
 // steps that follow at once. quietTimer runs from the last note write until the quiet period has passed.
+// paused holds the vector passes while the search source refuses to index.
 type pass struct {
 	env            passEnv
 	events         Events
@@ -24,13 +26,14 @@ type pass struct {
 	isRebuild      bool
 	isIndexChanged bool
 	quietTimer     <-chan time.Time
+	paused         sourcePause
 }
 
 // passEnv is what a pass takes from the worker it runs for.
 type passEnv interface {
 	openReading(ctx context.Context, v domain.Vault, rebuild bool) (ReadWholeVault, error)
 	planVectors(ctx context.Context, v domain.Vault) vectorPlan
-	hasSource() bool
+	waitUntil(at time.Time) <-chan time.Time
 	waitForQuiet() <-chan time.Time
 	notifyIndexChanged(ctx context.Context, v domain.Vault)
 }
@@ -61,6 +64,9 @@ func (p *pass) run(ctx context.Context, read ReadNotes) {
 			p.quietTimer = p.env.waitForQuiet()
 		case <-p.quietTimer:
 			p.quietTimer = nil
+			p.reportIndexChanged(ctx, p.embed(ctx))
+		case <-p.paused.timer:
+			p.paused.timer = nil
 			p.reportIndexChanged(ctx, p.embed(ctx))
 		}
 	}
@@ -190,10 +196,13 @@ func (p *pass) cutSource(ctx context.Context, v domain.Vault, path string) {
 }
 
 func (p *pass) embed(ctx context.Context) (isStoppedByWake bool) {
-	if !p.env.hasSource() {
+	plan := p.env.planVectors(ctx, p.v)
+	if plan.source != p.paused.source {
+		p.paused.timer = nil
+	}
+	if !plan.source.IsDescribed() || p.paused.timer != nil {
 		return false
 	}
-	plan := p.env.planVectors(ctx, p.v)
 	if !plan.hasPending {
 		p.events.FinishTask(work.MakingVectors)
 		return false
@@ -208,8 +217,10 @@ func (p *pass) embed(ctx context.Context) (isStoppedByWake bool) {
 }
 
 // vectorPlan is what a vector pass must create, computed once before the pass starts. Chunks are
-// discovered a few hundred at a time, so a total derived during the pass would keep growing.
+// discovered a few hundred at a time, so a total derived during the pass would keep growing. source is the
+// description of the search source the plan was made for, the zero description where there is none.
 type vectorPlan struct {
+	source     searchsource.Description
 	pending    int64
 	hasPending bool
 	skipped    int64
@@ -218,6 +229,12 @@ type vectorPlan struct {
 
 func (w *Worker) planVectors(ctx context.Context, v domain.Vault) vectorPlan {
 	plan := vectorPlan{}
+	if w.source != nil {
+		plan.source = w.source.Describe()
+	}
+	if !plan.source.IsDescribed() {
+		return plan
+	}
 	plan.skipped, plan.generation = w.vectorSkips.ReadChunks()
 	if w.vectorCounts == nil {
 		plan.hasPending = true
@@ -288,8 +305,29 @@ func (p *pass) makeVectors(
 		// The step limit ends on a wake or with the session; a person's cancel ends only the step.
 		return res, !cancel.isRequested.Load() && limit.Err() != nil && ctx.Err() == nil
 	default:
+		if pause, isPause := errors.AsType[*searchsource.PauseError](err); isPause {
+			p.pause(pause.Until, plan.source)
+			return res, false
+		}
 		// A vault missing vectors is searched by its text alone.
 		failed(err)
 	}
 	return res, false
+}
+
+func (p *pass) pause(until time.Time, source searchsource.Description) {
+	p.events.ReportTask(work.Task{
+		ID:    work.MakingVectors,
+		Title: "Search by meaning is paused",
+		About: "until " + until.UTC().Format("2 January 2006"),
+		Kind:  work.KindNotice,
+	})
+	p.paused = sourcePause{timer: p.env.waitUntil(until), source: source}
+}
+
+// sourcePause is a refusal of the search source to index: timer runs until the time it indexes again from, and a
+// description other than source, the one that refused, ends it.
+type sourcePause struct {
+	timer  <-chan time.Time
+	source searchsource.Description
 }

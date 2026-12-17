@@ -79,6 +79,16 @@ message IndexTextsRequest {
 
 message IndexTextsResponse {
   repeated FloatVector vectors = 1;
+
+  // Set when the source refuses to index until a time, as when a limit is used up. The response then
+  // holds no vectors, and the core calls IndexTexts again only after that time.
+  SearchSourcePause pause = 2;
+}
+
+// SearchSourcePause is a refusal of a source to index until a time.
+message SearchSourcePause {
+  // The Unix time in milliseconds the source indexes again from.
+  int64 until_unix_ms = 1;
 }
 
 message SearchSourceServiceSearchChunksRequest {

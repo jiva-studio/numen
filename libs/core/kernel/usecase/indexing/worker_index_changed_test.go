@@ -1,6 +1,8 @@
 package indexing
 
 import (
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexskips"
+
 	"context"
 	"errors"
 	"slices"
@@ -159,6 +161,7 @@ func newSession(withSource bool) *session {
 		source = sourcefake.Wrap(&fakeEmbedder{dims: 64})
 	}
 	s.worker = NewWorker(Config{
+		VectorSkips: indexskips.NewVectorSkips(), TextSkips: indexskips.NewTextSkips(),
 		Reading: func(context.Context, searchsourceport.Source, domain.Vault, bool) (ReadWholeVault, error) {
 			return NewReadWholeVault(s.steps, s.steps, s.steps.EmbedWithProgress), nil
 		},
