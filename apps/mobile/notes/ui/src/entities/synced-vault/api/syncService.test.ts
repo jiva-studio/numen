@@ -18,7 +18,7 @@ const SERVICE_URL = `${BASE}/${SYNC_SERVICE}`
 
 function createApi(answers: Parameters<typeof createPluginFetch>[0] = {}) {
   const plugin = createPluginFetch(answers)
-  return { plugin, api: createSyncApi(createPluginCaller(BASE, 't0ken', plugin.fetch), SYNC_SERVICE) }
+  return { plugin, api: createSyncApi(createPluginCaller(BASE, 't0ken', plugin.fetch), SYNC_SERVICE, () => PHONE_VAULT_ID) }
 }
 
 describe('createSyncApi.listRemoteVaults', () => {
@@ -121,6 +121,26 @@ describe('createSyncApi.watchStatus', () => {
     })
     abort.abort()
     expect((await watching.next()).done).toBe(true)
+  })
+
+  it('reads the status of the vault the phone shows among the vaults of the phone', async () => {
+    const { api, plugin } = createApi()
+    const watching = api.watchStatus(new AbortController().signal)
+
+    const first = watching.next()
+    ;(await waitForStream(plugin)).send(
+      createStatusChange({
+        vaults: [
+          createWireVault({ id: 'vault-garden', state: 'notConnected' }),
+          createWireVault({ state: 'connected' }),
+        ],
+      }),
+    )
+
+    const answer = await first
+    const vault = answer.done === true ? undefined : answer.value.vault
+    expect(vault?.id).toBe(PHONE_VAULT_ID)
+    expect(vault?.state).toBe('connected')
   })
 
   it('reads a status with no vault as no vault of the phone', async () => {

@@ -95,11 +95,6 @@ func (c *Core) openAndServe(dir string) (int, error) {
 		return 0, err
 	}
 
-	root := filepath.Join(dir, "vault")
-	if err := os.MkdirAll(root, 0o755); err != nil {
-		return 0, err
-	}
-
 	cfg := makeConfig(dir)
 	res := makeResources(os.Stderr)
 	if keys := c.getKeyStore(); keys != nil {
@@ -110,17 +105,16 @@ func (c *Core) openAndServe(dir string) (int, error) {
 	if c.platform.DeviceName.GetInstanceName() != "" {
 		res.Stores.Names = c.platform.DeviceName
 	}
-	// The list holds a folder under the name it resolves to, and that is the
-	// name the vault is opened by.
-	filed, err := registerVault(cfg, res, root)
-	if err != nil {
+	// The first vault of the phone, the folder "vault", is on the list from the first start and is then the vault
+	// shown last. The phone opens the vault it showed last.
+	if err := registerFirstVault(cfg, res, dir); err != nil {
 		return 0, err
 	}
 	toShow, err := cfg.OpenVaultToShow()
 	if err != nil {
 		return 0, err
 	}
-	first, err := toShow.Execute(filed)
+	first, err := toShow.Execute("")
 	if err != nil {
 		return 0, err
 	}
@@ -153,7 +147,7 @@ func (c *Core) openAndServe(dir string) (int, error) {
 		return 0, errors.Join(err, opened.Close(), plugins.stop(context.Background()))
 	}
 
-	return c.startLocalServer(listener, stop, opened, plugins, res)
+	return c.startLocalServer(listener, stop, opened, plugins, res, filepath.Join(dir, vaultsFolder))
 }
 
 func (c *Core) startLocalServer(
@@ -162,14 +156,17 @@ func (c *Core) startLocalServer(
 	opened *editor.Installation,
 	plugins mobilePlugins,
 	res *container.Resources,
+	vaultsDir string,
 ) (int, error) {
-	// The phone shows the vault, its notes and the tree they are filed in, the
-	// health items of the plugins and the services of the plugins of the phone. The socket is reachable by every process
-	// on the phone, so only those are mounted. The settings and
-	// the files on disk next to the notes are not served.
+	// The phone shows the vault, its notes and the tree they are filed in, the list of its vaults and the synced
+	// vaults it can open, the health items of the plugins and the services of the plugins of the phone. The socket is
+	// reachable by every process on the phone, so only those are mounted. The settings and the files on disk next to
+	// the notes are not served.
 	handler, token := opened.NewLocalHandler(
 		http.NotFoundHandler(),
 		numenv1connect.VaultServiceName,
+		numenv1connect.VaultsServiceName,
+		numenv1connect.RemoteVaultServiceName,
 		numenv1connect.NoteServiceName,
 		numenv1connect.FileServiceName,
 		numenv1connect.PluginHealthServiceName,
@@ -177,11 +174,13 @@ func (c *Core) startLocalServer(
 		editor.AllPluginServices,
 	)
 	streams := &streamCanceler{}
+	// A vault is added, or made from a synced vault, only as a folder directly in vaultsDir, and the folder of a vault
+	// that is added is made first: the phone has no folder picker. The phone renames and removes no vault.
 	// The preflight of the browser carries no credentials, so the origin policy stands outside the
 	// token check.
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,
-		Handler:           allowOrigin(c.getPageOrigin(), withStreamCancel(streams, refuseIdentityCalls(handler))),
+		Handler:           allowOrigin(c.getPageOrigin(), withStreamCancel(streams, refuseIdentityCalls(limitVaultCalls(vaultsDir, token, handler)))),
 	}
 	c.running = &runningCore{
 		lifecycles:  collectLifecycles(plugins.lifecycleServices, handler, token),
@@ -436,12 +435,23 @@ func makeResources(out io.Writer) *container.Resources {
 	return res
 }
 
+func registerFirstVault(cfg container.Config, res *container.Resources, dir string) error {
+	root := filepath.Join(dir, "vault")
+	for _, folder := range []string{root, filepath.Join(dir, vaultsFolder)} {
+		if err := os.MkdirAll(folder, 0o755); err != nil {
+			return err
+		}
+	}
+	_, err := registerVault(cfg, res, root)
+	return err
+}
+
 func registerVault(cfg container.Config, res *container.Resources, root string) (string, error) {
 	ensure, err := cfg.OpenEnsureRegistered(res)
 	if err != nil {
 		return "", err
 	}
-	registered, err := ensure.Execute(root, "numen", false)
+	registered, err := ensure.Execute(root, "numen", true)
 	if err != nil {
 		return "", err
 	}

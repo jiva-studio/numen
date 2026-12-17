@@ -4,8 +4,9 @@
  *
  * Opens the vault's opening note once the note client is ready. The `notes`, `plex` and `files` slots draw their tab
  * with `open`, which opens the note at a path, and `lastPath`, the note opened last. The `note` slot draws the note with
- * its path, editor and `close` handler. The action "Numen Sync" at the top of the Notes tab emits `open-sync`. A
- * note named in `requested` is opened, and each note opened is emitted as `focus`.
+ * its path, editor and `close` handler. The top of the Notes tab names the vault, which emits `open-vaults`, and has
+ * the action "Numen Sync", which emits `open-sync`. A note named in `requested` is opened, and each note
+ * opened is emitted as `focus`.
  */
 import { computed, watch } from 'vue'
 import {
@@ -20,7 +21,7 @@ import {
 } from '@ionic/vue'
 import type { NoteApi } from '@/entities/note'
 import { useVault } from '../model/useVault'
-import SyncHeader from './SyncHeader.vue'
+import VaultHeader from './VaultHeader.vue'
 import { WORDS } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -30,11 +31,13 @@ const props = withDefaults(
     isStarting?: boolean
     startError?: string
     requested?: { readonly path: string } | null
+    vaultName?: string
   }>(),
   {
     isStarting: false,
     startError: '',
     requested: null,
+    vaultName: '',
   },
 )
 
@@ -42,6 +45,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   'clear-start-error': []
   'open-sync': []
+  'open-vaults': []
   focus: [path: string]
 }>()
 
@@ -78,7 +82,7 @@ function onDismissError(): void {
 <template>
   <IonTabs>
     <IonTab tab="notes" class="ion-page">
-      <SyncHeader @open-sync="emit('open-sync')" />
+      <VaultHeader :vault-name="vaultName" @open-sync="emit('open-sync')" @open-vaults="emit('open-vaults')" />
       <IonContent>
         <IonProgressBar v-if="isStarting" type="indeterminate" />
         <slot v-if="notes" name="notes" :open="onOpenNote" :last-path="lastPath" />

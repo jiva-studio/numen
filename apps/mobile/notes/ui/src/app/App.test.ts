@@ -9,6 +9,8 @@ import { CapacitorException } from '@capacitor/core'
 import { IonModal, IonToast } from '@ionic/vue'
 import { formatErrorMessage } from '@numen/result'
 import { NoteSheet } from '@/pages/note-sheet'
+import { VaultsPage } from '@/pages/vaults'
+import { VAULTS_FOLDER, createVaultsCore, stubVaultsFetch } from '@/shared/testing/vaultsCore'
 import App from './App.vue'
 
 const plugin = vi.hoisted(() => ({
@@ -225,6 +227,37 @@ describe('App and Numen Sync', () => {
     await flushPromises()
     expect(isSyncOpen()).toBe(false)
 
+    app.unmount()
+  })
+})
+
+describe('App and the vaults of the phone', () => {
+  it('names the open vault at the top and shows the notes of the vault opened from the list', async () => {
+    const core = createVaultsCore([
+      { id: 'vault-1', name: 'numen', path: '/data/vault' },
+      { id: 'vault-2', name: 'Garden', path: `${VAULTS_FOLDER}/Garden` },
+    ])
+    const notesOf: Record<string, readonly string[]> = { 'vault-1': ['Cooking.md'], 'vault-2': ['Seeds.md'] }
+    vi.stubGlobal(
+      'fetch',
+      stubVaultsFetch(core, (method) =>
+        method === 'ListFiles' ? { entries: (notesOf[core.getOpenId()] ?? []).map(note) } : {},
+      ),
+    )
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+    expect(app.get('[data-testid="open-vaults"]').text()).toBe('numen')
+    expect(getListedPaths(app)).toStrictEqual(['Cooking.md'])
+
+    await app.get('[data-testid="open-vaults"]').trigger('click')
+    await flushPromises()
+    core.answer('OpenVault', { id: 'vault-2' })
+    app.getComponent(VaultsPage).vm.$emit('opened', { id: 'vault-2', name: 'Garden' })
+    await flushPromises()
+
+    expect(app.findComponent(VaultsPage).exists()).toBe(false)
+    expect(app.get('[data-testid="open-vaults"]').text()).toBe('Garden')
+    expect(getListedPaths(app)).toStrictEqual(['Seeds.md'])
     app.unmount()
   })
 })

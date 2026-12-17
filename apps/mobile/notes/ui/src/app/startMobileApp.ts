@@ -1,4 +1,4 @@
-import { ref, shallowRef } from 'vue'
+import { ref, shallowRef, type ShallowRef } from 'vue'
 import { createRelations } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createFileApi, type FileApi } from '@/entities/file'
@@ -12,7 +12,14 @@ import {
   type NoteRow,
 } from '@/entities/note'
 import { createSyncApi, type SyncApi } from '@/entities/synced-vault'
-import { watchVaultChanges, type WatchVaultChanges } from '@/entities/vault'
+import {
+  createVaultApi,
+  readOpenVault,
+  watchVaultChanges,
+  type Vault,
+  type VaultApi,
+  type WatchVaultChanges,
+} from '@/entities/vault'
 import { createMobileClients, startCore } from '@/shared/api/clients'
 import { formatError } from '@/shared/api/errors'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'
@@ -31,6 +38,8 @@ interface MobileServices {
   readonly identity: IdentityApi
   readonly sync: SyncApi
   readonly words: RecoveryWordsApi
+  readonly vaults: VaultApi
+  readonly openVault: ShallowRef<Vault>
 }
 
 function createFocus() {
@@ -50,13 +59,20 @@ function createFocus() {
     showError: (text: string): void => {
       errorMessage.value = text
     },
+    clear: (): void => {
+      lastPath.value = null
+      requested.value = null
+      errorMessage.value = ''
+    },
   }
 }
 
 /** Starts the native core once, wires the domain APIs over its single transport and starts the shipped plugins. */
 export async function startMobileApp(): Promise<MobileServices> {
-  const { transport, plugins, syncService } = await startCore()
+  const { transport, plugins, syncService, dir } = await startCore()
   const clients = createMobileClients(transport)
+  const vaults = createVaultApi(clients, dir)
+  const openVault = shallowRef<Vault>(await readOpenVault(vaults))
   const notes = createNoteApi(clients.notes)
   const focus = createFocus()
   const phone = createPhonePluginHost({
@@ -80,7 +96,9 @@ export async function startMobileApp(): Promise<MobileServices> {
     phone,
     focus,
     identity: createIdentityApi(clients.identity),
-    sync: createSyncApi(plugins, syncService),
+    sync: createSyncApi(plugins, syncService, () => openVault.value.id),
+    vaults,
+    openVault,
     words: createRecoveryWordsApi(),
   }
 }

@@ -80,6 +80,18 @@ describe('VaultPage header', () => {
     expect(page.emitted('open-sync')).toHaveLength(1)
     page.unmount()
   })
+
+  it('opens the vaults of the phone from the name of the vault at the top', async () => {
+    const page = mount(VaultPage, { props: { notes: createNotesStub(), vaultName: 'Garden' } })
+    await flushPromises()
+
+    const name = page.get('[data-testid="open-vaults"]')
+    expect(name.text()).toBe('Garden')
+    await name.trigger('click')
+
+    expect(page.emitted('open-vaults')).toHaveLength(1)
+    page.unmount()
+  })
 })
 
 describe('VaultPage tabs', () => {

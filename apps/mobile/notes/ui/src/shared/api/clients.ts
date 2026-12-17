@@ -7,7 +7,9 @@ import {
   createFileRpc,
   createIdentityRpc,
   createNoteRpc,
+  createRemoteVaultRpc,
   createVaultRpc,
+  createVaultsRpc,
   type Transport,
 } from '@numen/core-client'
 import { NumenCore } from './numenCore'
@@ -20,6 +22,8 @@ export function createMobileClients(transport: Transport) {
     files: createFileRpc(transport),
     identity: createIdentityRpc(transport),
     vault: createVaultRpc(transport),
+    vaults: createVaultsRpc(transport),
+    remoteVaults: createRemoteVaultRpc(transport),
   }
 }
 
