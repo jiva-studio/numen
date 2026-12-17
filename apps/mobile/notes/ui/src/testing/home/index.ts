@@ -2,7 +2,7 @@
  * The phone screen over a core held in memory: two made-up vaults with their notes, files and relations, one vault
  * in Numen Sync, the chats with an agent that answers from a few rules, and the real Plex plugin.
  */
-import { createFileApi, createTextSearch } from '@/entities/file'
+import { createFileApi } from '@/entities/file'
 import type { IdentityApi } from '@/entities/identity'
 import { createNoteApi } from '@/entities/note'
 import { createVaultApi } from '@/entities/vault'
@@ -38,8 +38,7 @@ export function createStoryPhone() {
     getVault: () => ({ id: core.getVault().id, name: core.getVault().name }),
     getEntries: () => core.getVault().entries,
     notes: createNoteApi(core.clients.notes),
-    files: createFileApi(core.clients.files),
-    textSearch: createTextSearch(core.clients.search),
+    files: createFileApi(core.clients),
     vaults: createVaultApi(core.clients, '/phone'),
     identity: IDENTITY,
     watch: watchNothing,

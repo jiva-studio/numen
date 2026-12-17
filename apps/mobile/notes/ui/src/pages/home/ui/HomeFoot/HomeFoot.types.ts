@@ -28,7 +28,6 @@ export interface HomeFootProps {
   readonly downloading: string
   readonly answer: FootAnswer | null
   readonly page: FootPage
-  readonly timer: Timer
-  readonly keyboard: Keyboard
+  readonly device: { readonly timer: Timer; readonly keyboard: Keyboard }
   readonly newNote: FootNewNote
 }

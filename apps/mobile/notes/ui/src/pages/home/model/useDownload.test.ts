@@ -24,7 +24,7 @@ function createVault(answer: () => object | Promise<object>) {
     },
   })
   const errors: string[] = []
-  const downloads = useDownload(createFileApi(createMobileClients(transport).files), (text) =>
+  const downloads = useDownload(createFileApi(createMobileClients(transport)), (text) =>
     errors.push(text),
   )
   return { downloads, fetched, dropped, errors }

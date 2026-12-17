@@ -28,7 +28,6 @@ async function mountHome(props: Record<string, unknown> = {}, phone = createStor
       vault: phone.getVault(),
       notes: phone.notes,
       files: phone.files,
-      textSearch: phone.textSearch,
       vaults: phone.vaults,
       identity: phone.identity,
       watchVault: phone.watch,

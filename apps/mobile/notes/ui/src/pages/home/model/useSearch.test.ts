@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
-import type { TextSearch } from '@/entities/file'
+import type { FileApi } from '@/entities/file'
 import { useSearch } from './useSearch'
 
 const NO_TIMER: Timer = { start: () => 0, stop: () => undefined }
-const NO_TEXTS: TextSearch = { findText: () => Promise.resolve({ ok: true, value: [] }) }
+const NO_TEXTS: Pick<FileApi, 'findText'> = {
+  findText: () => Promise.resolve({ ok: true, value: [] }),
+}
 
 describe('useSearch', () => {
   it('clears the query when the search closes', async () => {

@@ -7,9 +7,9 @@ import { SEARCH_MODE } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { formatErrorMessage } from '@numen/result'
 import { createMobileClients } from '@/shared/api/clients'
-import { createTextSearch } from './search'
+import { createFileApi } from './files'
 
-describe('createTextSearch.findText', () => {
+describe('createFileApi.findText', () => {
   it('asks for the words of the query and answers each file once, best first', async () => {
     const asked: { query: string; mode: number; searchId: string }[] = []
     const transport = createCoreTransport({
@@ -26,7 +26,7 @@ describe('createTextSearch.findText', () => {
         },
       },
     })
-    const search = createTextSearch(createMobileClients(transport).search)
+    const search = createFileApi(createMobileClients(transport))
 
     const answer = await search.findText('june', new AbortController().signal)
 
@@ -56,7 +56,7 @@ describe('createTextSearch.findText', () => {
         },
       },
     })
-    const search = createTextSearch(createMobileClients(transport).search)
+    const search = createFileApi(createMobileClients(transport))
 
     await search.findText('june', controller.signal)
 
@@ -71,7 +71,7 @@ describe('createTextSearch.findText', () => {
         },
       },
     })
-    const search = createTextSearch(createMobileClients(transport).search)
+    const search = createFileApi(createMobileClients(transport))
 
     const answer = await search.findText('june', new AbortController().signal)
 

@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { Timer } from '@numen/mobile-ui'
-import type { TextSearch } from '@/entities/file'
+import type { FileApi } from '@/entities/file'
 import { useTextSearch } from './useTextSearch'
 
-/** A timer that runs what waits on it only when the test says so. */
 function createHeldTimer() {
   const waiting = new Map<number, () => void>()
   let next = 0
@@ -27,7 +26,6 @@ function createHeldTimer() {
   return { timer, runAll, count: () => waiting.size }
 }
 
-/** A search over a few notes of a garden, which answers the paths whose text holds the query. */
 function createGardenSearch() {
   const texts: Readonly<Record<string, string>> = {
     'Beds/Tomatoes.md': 'San Marzano, staked in June',
@@ -35,7 +33,7 @@ function createGardenSearch() {
   }
   const asked: string[] = []
   const signals: AbortSignal[] = []
-  const search: TextSearch = {
+  const search: Pick<FileApi, 'findText'> = {
     findText: (query, signal): Promise<Result<readonly string[]>> => {
       asked.push(query)
       signals.push(signal)

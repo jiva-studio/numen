@@ -2,7 +2,7 @@ import { ref, shallowRef, type ShallowRef } from 'vue'
 import { browserKeyboard, browserTimer, type Keyboard, type Timer } from '@numen/mobile-ui'
 import { createRelations } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
-import { createFileApi, createTextSearch, type FileApi, type TextSearch } from '@/entities/file'
+import { createFileApi, type FileApi } from '@/entities/file'
 import { createIdentityApi, type IdentityApi } from '@/entities/identity'
 import {
   createNoteApi,
@@ -31,7 +31,6 @@ import { startPhonePlugins } from './plugins/startPhonePlugins'
 interface MobileServices {
   readonly notes: NoteApi
   readonly files: FileApi
-  readonly textSearch: TextSearch
   readonly watchVault: WatchVaultChanges
   readonly phone: PhonePluginHost
   readonly focus: ReturnType<typeof createFocus>
@@ -104,8 +103,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   runInBackground(startPhonePlugins(phone, shipped), reportFailure)
   return {
     notes,
-    files: createFileApi(clients.files),
-    textSearch: createTextSearch(clients.search),
+    files: createFileApi(clients),
     watchVault: (signal) => watchVaultChanges(clients.vault, signal),
     phone,
     focus,

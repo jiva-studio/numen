@@ -1,5 +1,5 @@
 import type { Keyboard, Timer } from '@numen/mobile-ui'
-import type { FileApi, TextSearch } from '@/entities/file'
+import type { FileApi } from '@/entities/file'
 import type { IdentityApi } from '@/entities/identity'
 import type { NoteApi, RecentStorage } from '@/entities/note'
 import type { Vault, VaultApi, WatchVaultChanges } from '@/entities/vault'
@@ -17,7 +17,6 @@ export interface HomeScreenProps {
   readonly vault: Vault
   readonly notes: NoteApi
   readonly files: FileApi
-  readonly textSearch: TextSearch
   readonly vaults: VaultApi
   readonly identity: IdentityApi
   readonly watchVault: WatchVaultChanges

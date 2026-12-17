@@ -11,7 +11,7 @@ export interface VaultFile {
   readonly isAbsent: boolean
 }
 
-/** The calls of the file service, in the window's own types. */
+/** The calls of the file service, and the search of the text of the files, in the window's own types. */
 export interface FileApi {
   /** Every file of the vault, found by listing each folder from the root, ordered by title and then by path. */
   listVaultFiles(): Promise<readonly VaultFile[]>
@@ -19,6 +19,8 @@ export interface FileApi {
   fetchFile(path: string): Promise<Result<null>>
   /** Removes the bytes of a file from the phone; the vault keeps the file. */
   dropDownload(path: string): Promise<Result<null>>
+  /** The paths of the files whose text holds the words of `query`, each once, best first. */
+  findText(query: string, signal: AbortSignal): Promise<Result<readonly string[]>>
 }
 
 const NOTE_EXTENSION = '.md'
@@ -69,9 +71,3 @@ export function createVaultFile(path: string, isNote: boolean, isAbsent: boolean
 /** Orders files by title, and files of one title by path. */
 export const compareVaultFiles = (first: VaultFile, second: VaultFile): number =>
   first.title.localeCompare(second.title) || first.path.localeCompare(second.path)
-
-/** The search of the text the files of the vault hold. */
-export interface TextSearch {
-  /** The paths of the files whose text holds the words of `query`, each once, best first. */
-  findText(query: string, signal: AbortSignal): Promise<Result<readonly string[]>>
-}

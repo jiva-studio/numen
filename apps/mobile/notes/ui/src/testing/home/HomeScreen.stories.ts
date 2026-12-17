@@ -60,7 +60,7 @@ const meta: Meta = {
     },
     template: `
       <div style="position: relative; block-size: 100dvh; overflow: hidden">
-        <HomeScreen :key="vault.id" v-model:message="message" :vault="vault" :notes="notes" :files="files" :text-search="textSearch"
+        <HomeScreen :key="vault.id" v-model:message="message" :vault="vault" :notes="notes" :files="files"
           :vaults="vaults" :identity="identity" :watch-vault="watch" :device="device" :chats="chats" :ask="ask" :requested="requested" :plex-path="plexPath"
           @focus="lastPath = $event" @vault-opened="onVaultOpened" @record="listen">
           <template #plex>

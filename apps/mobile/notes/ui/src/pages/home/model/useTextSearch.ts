@@ -1,13 +1,13 @@
 import { computed, onScopeDispose, shallowRef, watch, type Ref } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { Timer } from '@numen/mobile-ui'
-import type { TextSearch } from '@/entities/file'
+import type { FileApi } from '@/entities/file'
 
 /** How long the typing pauses before the text is searched, in milliseconds. */
 const PAUSE = 200
 
 interface TextSearchDeps {
-  readonly search: TextSearch
+  readonly search: Pick<FileApi, 'findText'>
   readonly query: Readonly<Ref<string>>
   readonly timer: Timer
   readonly onError: (text: string) => void

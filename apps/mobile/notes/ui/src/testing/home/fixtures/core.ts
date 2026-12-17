@@ -70,7 +70,6 @@ function getGraph(entries: readonly Entry[], focus: string) {
   }
 }
 
-/** The notes whose prose holds every word of `query`, as hits of a search by the words, in the order of the vault. */
 function findText(entries: readonly Entry[], query: string) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   return entries

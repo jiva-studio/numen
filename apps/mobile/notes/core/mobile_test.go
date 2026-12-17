@@ -47,7 +47,6 @@ func writeGraph(t *testing.T, root string) {
 	}
 }
 
-// askCore sends one call to the core started on port and returns its answer, failing the test on any status but OK.
 func askCore(t *testing.T, started *core.Core, port int, service, method string, body any) map[string]any {
 	t.Helper()
 	text, err := json.Marshal(body)

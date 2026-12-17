@@ -1,10 +1,11 @@
 import { createDownloadClient } from '@numen/core-client'
 import { asFailure } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
+import { createFindText } from './search'
 import { compareVaultFiles, createVaultFile, type FileApi, type VaultFile } from '../lib/file'
 
-/** The calls of the file service over `files`, in the window's own types. */
-export function createFileApi(files: MobileClients['files']): FileApi {
+/** The calls of the file service, and the search of the text of the files, over `clients`, in the window's own types. */
+export function createFileApi({ files, search }: Pick<MobileClients, 'files' | 'search'>): FileApi {
   const downloadClient = createDownloadClient(files)
   return {
     async listVaultFiles() {
@@ -27,5 +28,6 @@ export function createFileApi(files: MobileClients['files']): FileApi {
       const answer = await downloadClient.dropDownload(path)
       return answer.ok ? answer : asFailure(answer.error.message)
     },
+    findText: createFindText(search),
   }
 }
