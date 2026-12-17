@@ -13,7 +13,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 
@@ -27,6 +26,8 @@ const (
 	Model = "computetest"
 	// Dimensions is the width of a vector of the stand-in.
 	Dimensions = 8
+	// PeriodEnd is when the period of the counters of the stand-in ends, in unix seconds: 2027-01-01 UTC.
+	PeriodEnd int64 = 1_798_761_600
 	// DefaultLimit is the limit of each metric until SetLimit changes it.
 	DefaultLimit uint64 = 1_000_000
 )
@@ -35,8 +36,7 @@ const (
 type Server struct {
 	URL string
 
-	token     string
-	periodEnd time.Time
+	token string
 
 	mu       sync.Mutex
 	segments []*computev1.Segment
@@ -45,15 +45,12 @@ type Server struct {
 }
 
 // NewServer starts a stand-in that accepts the session token as a bearer, and stops it when the test ends.
-// The period of its counters ends at the start of the next calendar month in UTC.
 func NewServer(tb testing.TB, token string) *Server {
 	tb.Helper()
-	now := time.Now().UTC()
 	s := &Server{
-		token:     token,
-		periodEnd: time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, time.UTC),
-		used:      map[computev1.Metric]uint64{},
-		limits:    map[computev1.Metric]uint64{},
+		token:  token,
+		used:   map[computev1.Metric]uint64{},
+		limits: map[computev1.Metric]uint64{},
 	}
 	options := connect.WithInterceptors(computeprotocol.NewVersionHandlerInterceptor(computeprotocol.Version))
 	mux := http.NewServeMux()
@@ -97,7 +94,7 @@ func (s *Server) getLimit(metric computev1.Metric) uint64 {
 func (s *Server) addUsage(metric computev1.Metric, amount uint64) error {
 	if s.used[metric]+amount > s.getLimit(metric) {
 		failure := connect.NewError(connect.CodeResourceExhausted, errors.New("the limit of the period is reached"))
-		if detail, err := connect.NewErrorDetail(&computev1.LimitReached{Metric: metric, Until: s.periodEnd.Unix()}); err == nil {
+		if detail, err := connect.NewErrorDetail(&computev1.LimitReached{Metric: metric, Until: PeriodEnd}); err == nil {
 			failure.AddDetail(detail)
 		}
 		return failure
@@ -202,5 +199,5 @@ func (h usageService) ReadUsage(_ context.Context, req *connect.Request[computev
 	for i, metric := range metrics {
 		usage[i] = &computev1.Usage{Metric: metric, Used: s.used[metric], Limit: s.getLimit(metric)}
 	}
-	return connect.NewResponse(&computev1.ReadUsageResponse{Usage: usage, PeriodEnd: s.periodEnd.Unix()}), nil
+	return connect.NewResponse(&computev1.ReadUsageResponse{Usage: usage, PeriodEnd: PeriodEnd}), nil
 }

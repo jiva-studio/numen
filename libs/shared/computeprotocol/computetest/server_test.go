@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strconv"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 
@@ -107,7 +106,8 @@ func TestEmbedTextsCountsAQueryForEachText(t *testing.T) {
 	server := computetest.NewServer(t, token)
 	client := computev1connect.NewEmbeddingServiceClient(http.DefaultClient, server.URL)
 
-	_, err := client.EmbedTexts(t.Context(), newRequest(&computev1.EmbedTextsRequest{Texts: []string{"query: garden", "query: lecture notes"}, Purpose: computev1.EmbedPurpose_EMBED_PURPOSE_QUERY}, token))
+	queries := &computev1.EmbedTextsRequest{Texts: []string{"query: garden", "query: lecture notes"}, Purpose: computev1.EmbedPurpose_EMBED_PURPOSE_QUERY}
+	_, err := client.EmbedTexts(t.Context(), newRequest(queries, token))
 	if err != nil {
 		t.Fatalf("EmbedTexts: %v", err)
 	}
@@ -130,10 +130,8 @@ func TestACallOverTheLimitIsRefusedUntilTheEndOfThePeriodAndSpendsNothing(t *tes
 	}
 	reached := readDetail[*computev1.LimitReached](t, err)
 	usage := readUsage(t, server)[computev1.Metric_METRIC_SEARCH_QUERIES]
-	now := time.Now().UTC()
-	nextMonth := time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, time.UTC).Unix()
-	if reached.GetMetric() != computev1.Metric_METRIC_SEARCH_QUERIES || reached.GetUntil() != nextMonth {
-		t.Errorf("detail = %v, want search queries until %d", reached, nextMonth)
+	if reached.GetMetric() != computev1.Metric_METRIC_SEARCH_QUERIES || reached.GetUntil() != computetest.PeriodEnd {
+		t.Errorf("detail = %v, want search queries until %d", reached, computetest.PeriodEnd)
 	}
 	if usage.GetUsed() != 0 || usage.GetLimit() != 2 {
 		t.Errorf("usage = %v, want 0 used of 2", usage)
