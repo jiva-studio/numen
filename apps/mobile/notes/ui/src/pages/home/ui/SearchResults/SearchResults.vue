@@ -74,7 +74,7 @@ function onCreate(role: NoteRole = 'child'): void {
         :data-testid="`create-${one.role}`"
         @click="onCreate(one.role)"
       >
-        <component :is="one.icon" :size="18" aria-hidden="true" />
+        <component :is="one.icon" :size="20" aria-hidden="true" />
       </button>
     </div>
     <p v-if="found.length === 0 && !newTitle" class="search-results__none">{{ WORDS.noMatch }}</p>
@@ -84,20 +84,21 @@ function onCreate(role: NoteRole = 'child'): void {
 <style scoped>
 .search-results__create {
   display: flex;
-  gap: 0.25rem;
+  gap: 0.125rem;
   align-items: center;
+  padding-inline-end: 0.375rem;
 }
 
 .search-results__role {
   display: grid;
   flex: none;
   place-items: center;
-  inline-size: 2.75rem;
-  block-size: 2.75rem;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
   border: 0;
-  border-radius: 50%;
-  background: var(--numen-bubble-bg);
-  color: var(--numen-ink);
+  border-radius: var(--numen-radius-sheet-row);
+  background: transparent;
+  color: var(--numen-hushed);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
