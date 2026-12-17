@@ -41,11 +41,11 @@ function readPhoneVault(value: unknown): PhoneVault {
   }
 }
 
-/** A message of WatchStatus. The phone has one vault, the first the message lists. */
-export function readStatusChange(change: unknown): SyncStatus {
+/** A message of WatchStatus, with the vault of the phone whose id is `vaultId`: the vault the phone shows. */
+export function readStatusChange(change: unknown, vaultId: string): SyncStatus {
   const fields = readFields(change)
   const status = readFields(fields.status)
-  const [vault] = readList(fields.vaults)
+  const vault = readList(fields.vaults).find((value) => readFields(value).id === vaultId)
   return {
     hasIdentity: status.hasIdentity === true,
     isSyncChosen: status.isSyncChosen === true,

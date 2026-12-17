@@ -1,15 +1,15 @@
 # Numen Notes for the phone
 
-A phone showing one vault. The core is the one the window uses: `gomobile` binds it as an Android library, the application starts it on the loopback address, and the page calls it using the schema in `libs/shared/protocol`.
+A phone showing one of its vaults. The core is the one the window uses: `gomobile` binds it as an Android library, the application starts it on the loopback address, and the page calls it using the schema in `libs/shared/protocol`.
 
 ## What is here
 
-- `core/` — the Go side: `Start(dir)` opens the vault under `dir` and returns the port it serves on. `Stop()` closes it.
+- `core/` — the Go side: `Start(dir)` opens the vault the phone showed last and returns the port it serves on. `Stop()` closes it. The first vault is the folder `vault` under `dir`; every vault the person makes, empty or from a synced vault, is a folder in `vaults` under `dir`. The core opens another vault in place, through `VaultsService.OpenVault`, the way the computer does, and remembers it in `vaults.json`; the index `index.db` holds every vault apart.
 - `ui/` — the npm package `@numen/mobile-notes`: the page, its build and `capacitor.config.ts`, which points Capacitor at `../android`. `npm run build` and `npx cap sync android` run there.
 - `cmd/dev/` — the phone core on a computer for `npm run dev`, built only with the tag `numen_debug`: a key file, the host name and a settings file stand in for what Android gives the core.
 - `android/app/src/main/java/md/numen/notes/NumenCorePlugin.java` — the Capacitor plugin. It passes the core the folder the platform gave the application and passes the port to the page.
 - `ui/src/core.ts` — the page's side: it reads the port, then creates a generated client.
-- `ui/src/app/App.vue` — the vault the core opened, the note it shows first, and three tabs: Notes, every note of the vault, listed again when the vault changes; Plex, the plex of the note opened last; Files, every file of the vault, where a large file is downloaded when it is opened and its download can be removed.
+- `ui/src/app/App.vue` — the vault the core opened, named at the top of the Notes tab, where the list of the vaults of the phone opens; the note it shows first, and three tabs: Notes, every note of the vault, listed again when the vault changes; Plex, the plex of the note opened last; Files, every file of the vault, where a large file is downloaded when it is opened and its download can be removed.
 - `ui/scripts/shipPlugins.ts` — the plugin frontends the page package carries (`SHIPPED_PLUGINS` in `ui/vite.config.ts`). The build copies each built plugin to `plugin/<id>/` of the page, where `@numen/plugin-host` fetches it, and builds the host modules (`/sdk/*.js`) the plugin bundles import. A plugin is built before the page: `make interface` builds `libs/ui/components`, then `plugins/views-plex-graph`, then the page.
 
 ## Building

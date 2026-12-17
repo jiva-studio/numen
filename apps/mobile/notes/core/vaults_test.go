@@ -1,0 +1,163 @@
+package core_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/jiva-studio/numen/apps/mobile/notes/core"
+)
+
+// phoneCall asks the core one unary call in JSON and returns the status and the answer.
+func phoneCall(t *testing.T, running *core.Core, service, method string, body any) (int, map[string]any) {
+	t.Helper()
+	text, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	url := fmt.Sprintf("http://127.0.0.1:%d/numen.v1.%s/%s", running.Port(), service, method)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, bytes.NewReader(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+running.Token())
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Connect-Protocol-Version", "1")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("asking %s: %v", method, err)
+	}
+	defer func() {
+		if err := res.Body.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	answer, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]any
+	if res.StatusCode == http.StatusOK {
+		if err := json.Unmarshal(answer, &fields); err != nil {
+			t.Fatalf("%s answered %q: %v", method, answer, err)
+		}
+	}
+	return res.StatusCode, fields
+}
+
+func askPhone(t *testing.T, running *core.Core, service, method string, body any) map[string]any {
+	t.Helper()
+	status, fields := phoneCall(t, running, service, method, body)
+	if status != http.StatusOK {
+		t.Fatalf("%s answered %d", method, status)
+	}
+	return fields
+}
+
+func startPhone(t *testing.T, dir string) *core.Core {
+	t.Helper()
+	running := core.NewCore()
+	if _, err := running.Start(dir); err != nil {
+		t.Fatalf("starting: %v", err)
+	}
+	return running
+}
+
+func stopPhone(t *testing.T, running *core.Core) {
+	t.Helper()
+	// A connection the client dialed and never sent a request on holds Shutdown for five seconds.
+	http.DefaultClient.CloseIdleConnections()
+	if err := running.Stop(); err != nil {
+		t.Error(err)
+	}
+}
+
+func getOpenVaultName(t *testing.T, running *core.Core) string {
+	t.Helper()
+	return asString(t, askPhone(t, running, "VaultService", "GetVaultState", map[string]any{})["name"])
+}
+
+func createPhoneVault(t *testing.T, running *core.Core, dir, name string) string {
+	t.Helper()
+	suggested := askPhone(t, running, "RemoteVaultService", "SuggestVaultPath",
+		map[string]any{"name": name, "folder": filepath.Join(dir, "vaults")})
+	added := askPhone(t, running, "VaultsService", "AddVault",
+		map[string]any{"path": asString(t, suggested["path"]), "name": name})
+	return asString(t, asMap(t, added["vault"])["id"])
+}
+
+func TestTheNewVaultOpensAndStaysOpenAfterARestart(t *testing.T) {
+	dir := t.TempDir()
+	running := startPhone(t, dir)
+	first := getOpenVaultName(t, running)
+
+	id := createPhoneVault(t, running, dir, "Garden")
+	if answer := askPhone(t, running, "VaultsService", "OpenVault", map[string]any{"id": id}); answer["error"] != nil {
+		t.Fatalf("opening the vault answered %v", answer)
+	}
+	if got := getOpenVaultName(t, running); got != "Garden" {
+		t.Fatalf("the open vault is %q, want Garden", got)
+	}
+	made := asString(t, askPhone(t, running, "NoteService", "CreateNote", map[string]any{"title": "Shopping list", "folder": ""})["path"])
+	if _, err := os.Stat(filepath.Join(dir, "vaults", "Garden", made)); err != nil {
+		t.Fatalf("the note is not in the folder of the vault: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "vault", made)); err == nil {
+		t.Fatal("the note was written to the first vault")
+	}
+	listed := asList(t, askPhone(t, running, "VaultsService", "ListVaults", map[string]any{})["vaults"])
+	if len(listed) != 2 {
+		t.Fatalf("the phone lists %d vaults, want 2", len(listed))
+	}
+	stopPhone(t, running)
+
+	again := startPhone(t, dir)
+	t.Cleanup(func() { stopPhone(t, again) })
+	if got := getOpenVaultName(t, again); got != "Garden" {
+		t.Fatalf("after a restart the open vault is %q, want Garden", got)
+	}
+	var firstID string
+	for _, one := range asList(t, askPhone(t, again, "VaultsService", "ListVaults", map[string]any{})["vaults"]) {
+		if vault := asMap(t, one); vault["name"] == first {
+			firstID = asString(t, vault["id"])
+		}
+	}
+	askPhone(t, again, "VaultsService", "OpenVault", map[string]any{"id": firstID})
+	if got := getOpenVaultName(t, again); got != first {
+		t.Fatalf("the open vault is %q, want %q", got, first)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "vaults", "Garden", made)); err != nil {
+		t.Fatalf("switching took the note away: %v", err)
+	}
+}
+
+func TestTheVaultsOfThePhoneStayInItsFolder(t *testing.T) {
+	dir := t.TempDir()
+	running := startPhone(t, dir)
+	t.Cleanup(func() { stopPhone(t, running) })
+	outside := t.TempDir()
+
+	for _, call := range []struct{ service, method string }{
+		{"VaultsService", "AddVault"},
+		{"RemoteVaultService", "OpenRemoteVault"},
+	} {
+		status, _ := phoneCall(t, running, call.service, call.method, map[string]any{"path": outside, "remoteId": "r-1"})
+		if status != http.StatusForbidden {
+			t.Errorf("%s of a folder outside the phone answered %d", call.method, status)
+		}
+	}
+	for _, method := range []string{"RemoveVault", "RenameVault"} {
+		status, _ := phoneCall(t, running, "VaultsService", method, map[string]any{"id": "x"})
+		if status != http.StatusNotFound {
+			t.Errorf("%s answered %d", method, status)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "vault")); err != nil {
+		t.Fatalf("the first vault is gone: %v", err)
+	}
+}

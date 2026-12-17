@@ -14,7 +14,7 @@ function createConnect(
   getVaultId: () => string | undefined = () => PHONE_VAULT_ID,
 ) {
   const plugin = createPluginFetch({ ConnectVault: {}, ...answers })
-  const api = createSyncApi(createPluginCaller('http://127.0.0.1:1', 't0ken', plugin.fetch), SYNC_SERVICE)
+  const api = createSyncApi(createPluginCaller('http://127.0.0.1:1', 't0ken', plugin.fetch), SYNC_SERVICE, () => PHONE_VAULT_ID)
   return { plugin, connect: useVaultConnect(api, getVaultId) }
 }
 

@@ -63,7 +63,7 @@ async function openSync(options: PhoneOptions = {}) {
   const page = mount(SyncPage, {
     props: {
       identity: createIdentityApi(core.rpc),
-      sync: createSyncApi(createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch), SYNC_SERVICE),
+      sync: createSyncApi(createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch), SYNC_SERVICE, () => PHONE_VAULT_ID),
       words: createRecoveryWordsApi(),
     },
     attachTo: document.body,

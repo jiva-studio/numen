@@ -2,10 +2,12 @@
 /**
  * The application: starts the core once and hands its clients to the vault page and its Notes, Plex and Files tabs.
  * Numen Sync opens over the vault in a modal at the root, and its screen is dropped, with any recovery words on it,
- * when the modal closes.
+ * when the modal closes. The vaults of the phone open in another modal; once the core opened another vault the
+ * vault page is drawn again for it, so every tab asks for the new vault.
  */
 import { ref } from 'vue'
 import { IonApp, IonModal } from '@ionic/vue'
+import type { Vault } from '@/entities/vault'
 import { useAppStart } from '@/features/app-start'
 import { FileTreePage } from '@/pages/file-tree'
 import { NoteSheet } from '@/pages/note-sheet'
@@ -13,6 +15,7 @@ import { NotesTab } from '@/pages/notes'
 import { PlexTab } from '@/pages/plex'
 import { SyncPage } from '@/pages/sync'
 import { VaultPage } from '@/pages/vault'
+import { VaultsPage } from '@/pages/vaults'
 import { startMobileApp } from './startMobileApp'
 
 /* --------------------------------- State ---------------------------------- */
@@ -23,17 +26,29 @@ const {
   clearError: clearStartError,
 } = useAppStart(startMobileApp)
 const isSyncOpen = ref(false)
+const isVaultsOpen = ref(false)
+
+/* -------------------------------- Handlers -------------------------------- */
+function onVaultOpened(vault: Vault): void {
+  if (!services.value) return
+  services.value.focus.clear()
+  services.value.openVault.value = vault
+  isVaultsOpen.value = false
+}
 </script>
 
 <template>
   <IonApp>
     <VaultPage
+      :key="services?.openVault.value.id ?? ''"
       :notes="services?.notes ?? null"
+      :vault-name="services?.openVault.value.name ?? ''"
       :is-starting="isStarting"
       :start-error="startError"
       :requested="services?.focus.requested.value ?? null"
       @clear-start-error="clearStartError"
       @open-sync="isSyncOpen = true"
+      @open-vaults="isVaultsOpen = true"
       @focus="services?.focus.setLastPath($event)"
     >
       <template #notes="{ open }">
@@ -76,6 +91,15 @@ const isSyncOpen = ref(false)
         :sync="services.sync"
         :words="services.words"
         @close="isSyncOpen = false"
+      />
+    </IonModal>
+    <IonModal :is-open="isVaultsOpen" @did-dismiss="isVaultsOpen = false">
+      <VaultsPage
+        v-if="services && isVaultsOpen"
+        :vaults="services.vaults"
+        :open-id="services.openVault.value.id"
+        @opened="onVaultOpened"
+        @close="isVaultsOpen = false"
       />
     </IonModal>
   </IonApp>

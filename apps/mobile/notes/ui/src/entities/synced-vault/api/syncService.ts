@@ -17,7 +17,7 @@ export interface SyncApi {
   watchStatus(signal: AbortSignal): AsyncGenerator<SyncStatus, string | null>
 }
 
-export function createSyncApi(plugins: PluginCaller, service: string): SyncApi {
+export function createSyncApi(plugins: PluginCaller, service: string, getVaultId: () => string): SyncApi {
   return {
     async listRemoteVaults() {
       const answer = await plugins.call<object, unknown>(service, 'ListRemoteVaults', {})
@@ -39,7 +39,7 @@ export function createSyncApi(plugins: PluginCaller, service: string): SyncApi {
       for (;;) {
         const next = await stream.next()
         if (next.done === true) return next.value === null ? null : next.value.message
-        yield readStatusChange(next.value)
+        yield readStatusChange(next.value, getVaultId())
       }
     },
   }
