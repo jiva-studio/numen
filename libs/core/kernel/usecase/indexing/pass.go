@@ -14,8 +14,7 @@ import (
 // pass is the indexing of one vault, on the one goroutine that runs it. isIndexChanged is set by a step whose
 // counts show a change of the index and cleared by the index-changed notification; it carries over to the
 // steps that follow at once. quietTimer runs from the last note write until the quiet period has passed.
-// pauseTimer runs while the search source refuses to index, until the time it indexes again from. A
-// description of the source other than pausedBy, the one that refused, ends the pause.
+// paused holds the vector passes while the search source refuses to index.
 type pass struct {
 	env            passEnv
 	events         Events
@@ -27,9 +26,7 @@ type pass struct {
 	isRebuild      bool
 	isIndexChanged bool
 	quietTimer     <-chan time.Time
-	pauseTimer     <-chan time.Time
-	pausedBy       searchsource.Description
-	waitUntil      func(at time.Time) <-chan time.Time
+	paused         sourcePause
 }
 
 // passEnv is what a pass takes from the worker it runs for.
@@ -68,8 +65,8 @@ func (p *pass) run(ctx context.Context, read ReadNotes) {
 		case <-p.quietTimer:
 			p.quietTimer = nil
 			p.reportIndexChanged(ctx, p.embed(ctx))
-		case <-p.pauseTimer:
-			p.pauseTimer = nil
+		case <-p.paused.timer:
+			p.paused.timer = nil
 			p.reportIndexChanged(ctx, p.embed(ctx))
 		}
 	}
@@ -200,10 +197,10 @@ func (p *pass) cutSource(ctx context.Context, v domain.Vault, path string) {
 
 func (p *pass) embed(ctx context.Context) (isStoppedByWake bool) {
 	source := p.env.describeSource()
-	if source != p.pausedBy {
-		p.pauseTimer = nil
+	if source != p.paused.source {
+		p.paused.timer = nil
 	}
-	if !source.IsDescribed() || p.pauseTimer != nil {
+	if !source.IsDescribed() || p.paused.timer != nil {
 		return false
 	}
 	plan := p.env.planVectors(ctx, p.v)
@@ -318,6 +315,14 @@ func (p *pass) pause(until time.Time) {
 		About: "until " + until.UTC().Format("2 January 2006"),
 		Kind:  work.KindNotice,
 	})
-	p.pauseTimer = p.waitUntil(until)
-	p.pausedBy = p.env.describeSource()
+	p.paused.timer = p.paused.waitUntil(until)
+	p.paused.source = p.env.describeSource()
+}
+
+// sourcePause is a refusal of the search source to index: timer runs until the time it indexes again from, and a
+// description other than source, the one that refused, ends it.
+type sourcePause struct {
+	timer     <-chan time.Time
+	source    searchsource.Description
+	waitUntil func(at time.Time) <-chan time.Time
 }

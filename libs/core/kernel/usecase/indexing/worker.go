@@ -135,7 +135,6 @@ func (w *Worker) openReading(
 	return making, nil
 }
 
-// describeSource returns the description of the source, and the zero description without one.
 func (w *Worker) describeSource() searchsource.Description {
 	if w.source == nil {
 		return searchsource.Description{}
@@ -158,7 +157,7 @@ func (w *Worker) newPass(s *Session, rebuild bool) *pass {
 	return &pass{
 		env: w, events: w.events, waits: s.signals, vectorSkips: w.vectorSkips, textSkips: w.textSkips,
 		drainSources: s.drain, v: s.vault, isRebuild: rebuild,
-		waitUntil: func(at time.Time) <-chan time.Time { return w.createTimer(max(at.Sub(w.now()), shortestPause)) },
+		paused: sourcePause{waitUntil: func(at time.Time) <-chan time.Time { return w.createTimer(max(at.Sub(w.now()), shortestPause)) }},
 	}
 }
 

@@ -37,7 +37,6 @@ func (p *pausing) Describe() searchsource.Description {
 	return described
 }
 
-// rename gives the source another description, as a change of its settings does, and lets it index.
 func (p *pausing) rename(name string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -192,7 +191,7 @@ func startPausedSession(t *testing.T, openReading openFunc, now, until time.Time
 	return s
 }
 
-func (s *pausedSession) checkEmbedded(t *testing.T) {
+func (s *pausedSession) waitForEveryVector(t *testing.T) {
 	t.Helper()
 	waitForTask(t, s.events, "the vectors made", func(task *work.Task) bool { return task == nil })
 	total, embedded, err := s.db.Progress.GetProgress(t.Context(), s.v.ID, s.recipe)
@@ -229,7 +228,7 @@ func testAPauseOfTheSourceHoldsIndexingUntilItsTime(t *testing.T, openReading op
 
 	s.model.resume()
 	resumeTimer <- until
-	s.checkEmbedded(t)
+	s.waitForEveryVector(t)
 	if s.model.getCalls() == asked {
 		t.Error("the source was not asked again once its time came")
 	}
@@ -253,7 +252,7 @@ func testAChangedSourceEndsThePause(t *testing.T, openReading openFunc) {
 	s.model.rename("Vector Embeddings, another connection")
 	s.worker.WakeSources()
 
-	s.checkEmbedded(t)
+	s.waitForEveryVector(t)
 	if s.model.getCalls() == asked {
 		t.Error("the changed source was not asked before the time of the pause")
 	}
