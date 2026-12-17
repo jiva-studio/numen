@@ -172,7 +172,7 @@ func tryResolvedRow(ctx context.Context, c *Calls, row connection.Row, ask callR
 		}
 		c.cooldown.Start(resolved.ID, resolved.Revision, decision.reason, decision.retryAfter, c.clock.Now())
 		return rowOutcome{
-			failure:  &connection.Failure{ConnectionName: resolved.Name, Reason: decision.reason.String(), Code: decision.reason},
+			failure:  &connection.Failure{ConnectionName: resolved.Name, Reason: decision.reason.String(), Code: decision.reason, RetryAfter: decision.retryAfter},
 			setAside: &setAsideRow{id: resolved.ID, name: resolved.Name, revision: resolved.Revision, reason: decision.reason, isDiscovered: row.IsDiscovered},
 		}, false
 	}

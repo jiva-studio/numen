@@ -5,6 +5,7 @@ package ports
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 
@@ -82,6 +83,23 @@ func (e ConnectionError) Error() string {
 
 // Unwrap returns the cause of the failure.
 func (e ConnectionError) Unwrap() error {
+	return e.Err
+}
+
+// LimitReachedError is the failure of a call that every connection refused as rate limited, each with the wait
+// its service asked for: no connection answers before Until. Err names the connections and the reasons.
+type LimitReachedError struct {
+	Until time.Time
+	Err   error
+}
+
+// Error returns the text that names the connections and the reasons.
+func (e LimitReachedError) Error() string {
+	return e.Err.Error()
+}
+
+// Unwrap returns the cause of the failure.
+func (e LimitReachedError) Unwrap() error {
 	return e.Err
 }
 

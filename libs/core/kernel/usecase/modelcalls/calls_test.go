@@ -166,10 +166,10 @@ func TestEveryReasonOfAFailureIsNamedForThePerson(t *testing.T) {
 	}
 }
 
-func TestWhenEveryRowFailsTheErrorNamesEachConnectionAndReason(t *testing.T) {
+func TestWhenEveryRowFailsTheErrorNamesEachConnectionAndReasonAndTheWaitItsServiceAskedFor(t *testing.T) {
 	s := newSetup(t, modelcalltest.CompleteOperation)
 	s.world.Provider.FailAlways(addressOne, tryNext(connectiondomain.FailureReasonPaymentRequired, 0))
-	s.world.Provider.FailAlways(addressTwo, tryNext(connectiondomain.FailureReasonRateLimited, 0))
+	s.world.Provider.FailAlways(addressTwo, tryNext(connectiondomain.FailureReasonRateLimited, 36*time.Hour))
 
 	_, err := s.complete(t)
 
@@ -179,7 +179,7 @@ func TestWhenEveryRowFailsTheErrorNamesEachConnectionAndReason(t *testing.T) {
 	}
 	want := []connectiondomain.Failure{
 		{ConnectionName: "First", Reason: "payment required", Code: connectiondomain.FailureReasonPaymentRequired},
-		{ConnectionName: "Second", Reason: "rate limited", Code: connectiondomain.FailureReasonRateLimited},
+		{ConnectionName: "Second", Reason: "rate limited", Code: connectiondomain.FailureReasonRateLimited, RetryAfter: 36 * time.Hour},
 	}
 	if !slices.Equal(failed.Failures, want) {
 		t.Errorf("failures = %v, want %v", failed.Failures, want)

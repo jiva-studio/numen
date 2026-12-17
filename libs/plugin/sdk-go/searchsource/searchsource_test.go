@@ -3,10 +3,12 @@ package searchsource
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -183,4 +185,20 @@ func (c *testClient) EmbedQueries(ctx context.Context, queries []string) ([][]fl
 		return nil, err
 	}
 	return readVectors(res.Msg.GetVectors()), nil
+}
+
+func TestAPauseOfTheHandlerReachesTheCoreAsTheTimeItIndexesAgainFrom(t *testing.T) {
+	until := time.Date(2027, time.January, 1, 0, 0, 0, 0, time.UTC)
+	ad := &adapter{h: fakeHandler{err: fmt.Errorf("monthly limit: %w", &PauseError{Until: until})}}
+
+	res, err := ad.IndexTexts(t.Context(), connect.NewRequest(&v1.IndexTextsRequest{Texts: []*v1.IndexedText{{ChunkId: "7", Text: "Entropy of a closed system"}}}))
+	if err != nil {
+		t.Fatalf("IndexTexts failed with %v, want an answer that pauses", err)
+	}
+	if got := res.Msg.GetPause().GetUntilUnixMs(); got != until.UnixMilli() {
+		t.Errorf("the pause lasts until %d, want %d", got, until.UnixMilli())
+	}
+	if len(res.Msg.GetVectors()) != 0 {
+		t.Errorf("a paused answer holds %d vectors", len(res.Msg.GetVectors()))
+	}
 }

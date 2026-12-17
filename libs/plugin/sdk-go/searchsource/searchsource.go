@@ -6,7 +6,9 @@ package searchsource
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -75,12 +77,24 @@ type Match struct {
 	Score   float64
 }
 
+// PauseError is what IndexTexts returns to refuse to index until a time, as when a limit of the source is
+// used up. The core calls IndexTexts again only from Until on, and shows the search by meaning as paused
+// until then.
+type PauseError struct {
+	Until time.Time
+}
+
+func (e *PauseError) Error() string {
+	return "the search source indexes again from " + e.Until.Format(time.RFC3339)
+}
+
 // Handler is what a plugin implements to serve a search source.
 type Handler interface {
 	// Describe returns the description of the source. A failure the settings cause is a failed
 	// precondition whose message a person reads.
 	Describe(ctx context.Context) (Description, error)
-	// IndexTexts returns one vector per text, in order, of the width of the description.
+	// IndexTexts returns one vector per text, in order, of the width of the description. A source that
+	// refuses until a time returns a *PauseError.
 	IndexTexts(ctx context.Context, place Place, texts []Text) ([][]float32, error)
 	// SearchChunks returns the chunks of the place that answer the query, best first.
 	SearchChunks(ctx context.Context, place Place, q Query) ([]Match, error)
@@ -114,6 +128,9 @@ func (a *adapter) IndexTexts(
 	}
 	vectors, err := a.h.IndexTexts(ctx, readPlace(req.Msg.GetPlace()), texts)
 	if err != nil {
+		if pause, isPause := errors.AsType[*PauseError](err); isPause {
+			return connect.NewResponse(&v1.IndexTextsResponse{Pause: &v1.SearchSourcePause{UntilUnixMs: pause.Until.UnixMilli()}}), nil
+		}
 		return nil, err
 	}
 	return connect.NewResponse(&v1.IndexTextsResponse{Vectors: writeVectors(vectors)}), nil

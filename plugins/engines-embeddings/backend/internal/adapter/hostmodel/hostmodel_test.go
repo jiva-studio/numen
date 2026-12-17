@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
@@ -120,5 +121,44 @@ func TestACanceledCallKeepsItsContextError(t *testing.T) {
 	}
 	if failure, isConnection := errors.AsType[ports.ConnectionError](err); isConnection && failure.Err != nil {
 		t.Error("a cancellation was reported as a connection error")
+	}
+}
+
+func TestEveryRowRateLimitedWithAWaitIsALimitUntilTheShortestWait(t *testing.T) {
+	failure := &connection.AllFailedError{Failures: []connection.Failure{
+		{ConnectionName: "Compute", Reason: "rate limited", Code: connection.ReasonRateLimited, RetryAfter: 36 * time.Hour},
+		{ConnectionName: "OpenRouter", Reason: "rate limited", Code: connection.ReasonRateLimited, RetryAfter: time.Minute},
+	}}
+	models := New(&fakeCaller{err: failure})
+	models.now = func() time.Time { return time.Date(2026, time.December, 18, 12, 0, 0, 0, time.UTC) }
+
+	_, err := models.Embed(t.Context(), model.RoleDocument, []string{"a"})
+
+	limit, isLimit := errors.AsType[ports.LimitReachedError](err)
+	if !isLimit || !limit.Until.Equal(time.Date(2026, time.December, 18, 12, 1, 0, 0, time.UTC)) || !errors.Is(err, failure) {
+		t.Errorf("err = %v, want a limit until a minute from now that wraps the failure", err)
+	}
+}
+
+func TestARowFailedForAnotherReasonOrWithoutAWaitIsNoLimit(t *testing.T) {
+	cases := map[string]connection.Failure{
+		"another reason": {ConnectionName: "OpenRouter", Reason: "unavailable", Code: connection.ReasonUnavailable, RetryAfter: time.Minute},
+		"no wait":        {ConnectionName: "OpenRouter", Reason: "rate limited", Code: connection.ReasonRateLimited},
+	}
+	for name, other := range cases {
+		t.Run(name, func(t *testing.T) {
+			failure := &connection.AllFailedError{Failures: []connection.Failure{
+				{ConnectionName: "Compute", Reason: "rate limited", Code: connection.ReasonRateLimited, RetryAfter: time.Hour}, other,
+			}}
+
+			_, err := New(&fakeCaller{err: failure}).Embed(t.Context(), model.RoleDocument, []string{"a"})
+
+			if _, isLimit := errors.AsType[ports.LimitReachedError](err); isLimit {
+				t.Errorf("err = %v, want no limit", err)
+			}
+			if _, isConnection := errors.AsType[ports.ConnectionError](err); !isConnection {
+				t.Errorf("err = %v, want a connection error", err)
+			}
+		})
 	}
 }

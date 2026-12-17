@@ -49,13 +49,21 @@ func (h handler) Describe(ctx context.Context) (searchsource.Description, error)
 	}, nil
 }
 
-// IndexTexts returns one vector per text, made for the text as a passage that is searched.
+// IndexTexts returns one vector per text, made for the text as a passage that is searched. While every
+// connection is rate limited with a wait, it pauses the indexing until the first of them answers again.
 func (h handler) IndexTexts(ctx context.Context, _ searchsource.Place, texts []searchsource.Text) ([][]float32, error) {
 	plain := make([]string, len(texts))
 	for i, one := range texts {
 		plain[i] = one.Text
 	}
-	return h.embed(ctx, model.RoleDocument, plain)
+	vectors, err := h.embedModel(ctx, model.RoleDocument, plain)
+	if limit, isLimit := errors.AsType[ports.LimitReachedError](err); isLimit {
+		return nil, &searchsource.PauseError{Until: limit.Until}
+	}
+	if err != nil {
+		return nil, getRPCError(err)
+	}
+	return vectors, nil
 }
 
 // EmbedQueries returns one vector per query, made for the query as the question.
@@ -87,7 +95,7 @@ func (h handler) embedModel(ctx context.Context, role model.Role, texts []string
 }
 
 func getRPCError(err error) error {
-	if errors.Is(err, search.ErrPlaceUnavailable) {
+	if _, isLimit := errors.AsType[ports.LimitReachedError](err); isLimit || errors.Is(err, search.ErrPlaceUnavailable) {
 		return rpcerror.New(rpcerror.Unavailable, err)
 	}
 	if failure, isFailure := errors.AsType[serving.PreconditionError](err); isFailure && failure.Err != nil {
