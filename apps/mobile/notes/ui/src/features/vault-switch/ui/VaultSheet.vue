@@ -19,7 +19,11 @@ const props = defineProps<{ vaults: VaultApi; openId: string }>()
 const isOpen = defineModel<boolean>('open', { default: false })
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ opened: [vault: Vault]; error: [text: string]; busy: [isBusy: boolean] }>()
+const emit = defineEmits<{
+  opened: [vault: Vault]
+  error: [text: string]
+  busy: [isBusy: boolean]
+}>()
 
 /* --------------------------------- State ---------------------------------- */
 const switcher = useVaultSwitch(props.vaults, (vault) => emit('opened', vault))

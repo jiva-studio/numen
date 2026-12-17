@@ -159,8 +159,8 @@ describe('the home screen', () => {
     }
     const home = await mountHome({ vaults })
     await tap(home, 'button[aria-label="Garden, switch vault"]')
-    const work = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((button) =>
-      button.textContent?.includes('Work'),
+    const work = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+      (button) => button.textContent?.includes('Work'),
     )
     work?.click()
     await flushPromises()
