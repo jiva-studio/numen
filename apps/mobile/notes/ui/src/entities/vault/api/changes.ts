@@ -5,12 +5,20 @@ import type { MobileClients } from '@/shared/api/clients'
 /** How long the page waits before it follows the vault again after the stream ended or failed. */
 const RETRY_DELAY_MS = 1000
 
-/** The changes of the vault as the core reports them, until `signal` is aborted. */
+/**
+ * The changes of the vault as the core reports them, until `signal` is aborted. The first message of a stream is given
+ * even when it is empty, because the changes made while no stream was open are not sent again. A later message that
+ * names nothing is the keepalive the core sends every second and is skipped.
+ */
 export async function* watchVaultChanges(
   vault: MobileClients['vault'],
   signal: AbortSignal,
 ): AsyncGenerator<VaultChangeEvent> {
+  let isFirst = true
   for await (const change of vault.watchVaultChanges({}, { signal })) {
+    const isEmpty = change.paths.length === 0 && change.moves.length === 0 && !change.isReloadRequired
+    if (isEmpty && !isFirst) continue
+    isFirst = false
     yield {
       paths: change.paths,
       ...(change.moves.length > 0

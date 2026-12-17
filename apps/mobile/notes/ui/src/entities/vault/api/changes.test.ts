@@ -28,6 +28,26 @@ describe('watchVaultChanges', () => {
     ])
   })
 
+  it('gives the opening message of the stream and skips the keepalives after it', async () => {
+    const transport = createCoreTransport({
+      vault: {
+        async *watchVaultChanges() {
+          yield {}
+          yield {}
+          yield { paths: ['Soup.md'] }
+          yield {}
+          yield { isReloadRequired: true }
+        },
+      },
+    })
+    const { vault } = createMobileClients(transport)
+
+    const events = []
+    for await (const event of watchVaultChanges(vault, new AbortController().signal)) events.push(event)
+
+    expect(events).toStrictEqual([{ paths: [] }, { paths: ['Soup.md'] }, { paths: [] }])
+  })
+
   it('stops once the signal is aborted', async () => {
     const transport = createCoreTransport({
       vault: {
