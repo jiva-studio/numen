@@ -32,3 +32,11 @@ func TestGetBuildWithoutRecordedCommit(t *testing.T) {
 		t.Errorf("build without info = %+v", none)
 	}
 }
+
+// The build of the running binary names the version, the system it runs on and the toolchain that made it.
+func TestGetBuildDescribesTheRunningBinary(t *testing.T) {
+	got := GetBuild()
+	if got.Version != version || got.OS != runtime.GOOS || got.Arch != runtime.GOARCH || got.Go != runtime.Version() {
+		t.Errorf("build = %+v", got)
+	}
+}

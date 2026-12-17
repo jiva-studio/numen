@@ -129,3 +129,16 @@ func TestHasSchemas_UsesDefaultDataDirsWhenUnset(t *testing.T) {
 		t.Error("expected default data directories to be searched when XDG_DATA_DIRS is empty")
 	}
 }
+
+func TestAFolderNamedLikeTheCompiledSettingsIsNotTakenForThem(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "schemas")
+	if err := os.MkdirAll(filepath.Join(dir, "gschemas.compiled"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_DATA_DIRS", filepath.Join(t.TempDir(), "empty"))
+	t.Setenv("GSETTINGS_SCHEMA_DIR", dir)
+
+	if hasSchemas() {
+		t.Error("a folder named gschemas.compiled was taken for the compiled settings")
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -161,5 +162,20 @@ func TestTheStepsAfterAPanickingStepStillRun(t *testing.T) {
 
 	if want := []string{"page", "index"}; !slices.Equal(ran, want) {
 		t.Errorf("the steps that ran were %v, want %v", ran, want)
+	}
+}
+
+// A step that panics is reported with its fault, and a step that returns is not reported at all.
+func TestAPanickingStepIsReportedAndAReturningOneIsNot(t *testing.T) {
+	var out bytes.Buffer
+	runStep(func() {}, &out)
+	if out.Len() != 0 {
+		t.Errorf("a step that returned was reported: %q", out.String())
+	}
+
+	var stopPlugin func()
+	runStep(func() { stopPlugin() }, &out)
+	if got := out.String(); !strings.HasPrefix(got, "shutdown: a step panicked: runtime error: ") {
+		t.Errorf("a step that panicked was reported as %q", got)
 	}
 }

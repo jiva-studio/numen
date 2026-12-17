@@ -1,10 +1,13 @@
 package launchenv
 
 import (
+	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -204,6 +207,7 @@ func TestRulesThatCannotBeReadAreRefused(t *testing.T) {
 		{`[{"id":"a","when":[{"equals":"1"}]}]`, errEqualsNoFile},
 		{`[{"id":"a","when":[{"env":"A","equals":"1"}]}]`, errEqualsNoFile},
 		{`[{"id":"a","set":{"A=B":"1"}}]`, errInvalidName},
+		{`[{"id":"a","set":{"":"1"}}]`, errInvalidName},
 		{`[{"id":"a"},{"id":"a"}]`, errDuplicateRule},
 	} {
 		if _, err := ParseRules([]byte(c.rules)); !errors.Is(err, c.want) {
@@ -212,5 +216,95 @@ func TestRulesThatCannotBeReadAreRefused(t *testing.T) {
 	}
 	if _, err := ParseRules([]byte(`[{"id":"a","when":[{"kernel":"6"}]}]`)); err == nil {
 		t.Error("a condition of an unknown kind was read")
+	}
+	if _, err := ParseRules([]byte(`[{"id":"a","priority":"high","set":{"A":"1"}}]`)); err == nil {
+		t.Error("a rule with a field of no meaning was read")
+	}
+}
+
+func TestRulesThatAreNotAListFailWithTheDecoderError(t *testing.T) {
+	rules, err := ParseRules([]byte(`[{"id":"a",`))
+	if !errors.Is(err, io.ErrUnexpectedEOF) || rules != nil {
+		t.Errorf("cut-off JSON gave %v and %v, want the decoder's unexpected end", rules, err)
+	}
+	rules, err = ParseRules([]byte(`{"id":"a"}`))
+	var mistyped *json.UnmarshalTypeError
+	if !errors.As(err, &mistyped) || rules != nil {
+		t.Errorf("an object in place of the list gave %v and %v, want the decoder's type fault", rules, err)
+	}
+}
+
+// A rule turned on in so many words applies as one that says nothing does.
+func TestARuleTurnedOnApplies(t *testing.T) {
+	unsetEnv(t, "NUMEN_TEST_SET")
+	rules := parseOne(t, `{"id":"a","enabled":true,"set":{"NUMEN_TEST_SET":"x"}}`)
+	if applied := apply(t, rules, linuxMachine(false)); len(applied) != 1 || os.Getenv("NUMEN_TEST_SET") != "x" {
+		t.Fatalf("applied %v, the variable is %q", applied, os.Getenv("NUMEN_TEST_SET"))
+	}
+}
+
+// A rule turned off, or one whose conditions fail, leaves the rules after it to apply.
+func TestTheRulesAfterOneThatDoesNotApplyStillApply(t *testing.T) {
+	unsetEnv(t, "NUMEN_TEST_OFF")
+	unsetEnv(t, "NUMEN_TEST_OTHER_OS")
+	unsetEnv(t, "NUMEN_TEST_SET")
+	rules, err := ParseRules([]byte(`[
+		{"id":"off","enabled":false,"set":{"NUMEN_TEST_OFF":"x"}},
+		{"id":"windows","when":[{"os":"windows"}],"set":{"NUMEN_TEST_OTHER_OS":"x"}},
+		{"id":"last","set":{"NUMEN_TEST_SET":"x"}}
+	]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	applied := apply(t, rules, linuxMachine(false))
+	if len(applied) != 1 || applied[0].ID != "last" || os.Getenv("NUMEN_TEST_SET") != "x" {
+		t.Fatalf("applied %+v, the last rule's variable is %q", applied, os.Getenv("NUMEN_TEST_SET"))
+	}
+	for _, name := range []string{"NUMEN_TEST_OFF", "NUMEN_TEST_OTHER_OS"} {
+		if _, has := os.LookupEnv(name); has {
+			t.Errorf("%s was set by a rule that does not apply", name)
+		}
+	}
+}
+
+// The system cannot set a variable with no name: the rule that names one returns the system error, the rules
+// before it stay applied and the rules after it do not apply.
+func TestAVariableTheSystemCannotSetStopsTheRules(t *testing.T) {
+	unsetEnv(t, "NUMEN_TEST_BEFORE")
+	unsetEnv(t, "NUMEN_TEST_SET")
+	rules := []Rule{
+		{ID: "before", Set: map[string]string{"NUMEN_TEST_BEFORE": "x"}},
+		{ID: "nameless", Set: map[string]string{"": "x"}},
+		{ID: "after", Set: map[string]string{"NUMEN_TEST_SET": "x"}},
+	}
+	applied, err := ApplyRules(rules, linuxMachine(false))
+	var syscallError *os.SyscallError
+	if !errors.As(err, &syscallError) || !strings.Contains(err.Error(), "rule nameless") {
+		t.Fatalf("a variable with no name gave %v, want the system error", err)
+	}
+	if len(applied) != 1 || applied[0].ID != "before" {
+		t.Errorf("applied %+v before the fault, want the rule before it", applied)
+	}
+	if _, has := os.LookupEnv("NUMEN_TEST_SET"); has {
+		t.Error("a rule after the fault was applied")
+	}
+}
+
+// A file condition with no value to compare to is met by no file, and a file that cannot be read meets no value,
+// the empty one included.
+func TestAFileConditionIsMetOnlyByAReadableFileWithTheValue(t *testing.T) {
+	empty := ""
+	for name, condition := range map[string]Condition{
+		"no value":            {File: writeText(t, "1")},
+		"a missing file":      {File: filepath.Join(t.TempDir(), "missing"), Equals: &empty},
+		"a folder for a file": {File: t.TempDir(), Equals: &empty},
+	} {
+		t.Run(name, func(t *testing.T) {
+			unsetEnv(t, "NUMEN_TEST_SET")
+			rules := []Rule{{ID: "a", When: []Condition{condition}, Set: map[string]string{"NUMEN_TEST_SET": "x"}}}
+			if applied := apply(t, rules, linuxMachine(false)); len(applied) != 0 {
+				t.Fatalf("applied %v", applied)
+			}
+		})
 	}
 }
