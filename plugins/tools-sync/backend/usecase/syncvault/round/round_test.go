@@ -547,7 +547,7 @@ func TestPassVault_RaisesTheWarningOfAVaultStillFailingWhenAnotherRecovers(t *te
 	}
 }
 
-func TestFinishVault_CutsTheVaultNameAtSixtyRunesAndTheDetailAtFiveHundred(t *testing.T) {
+func TestFinishVault_TruncatesTheVaultNameToSixtyRunesAndTheDetailToFiveHundred(t *testing.T) {
 	for _, one := range []struct {
 		name, wantName     string
 		detail, wantDetail string
@@ -609,7 +609,7 @@ func TestListVaults_ReturnsTheCancelWithoutAFailureWhenTheListingFailsAfterIt(t 
 	}
 }
 
-func TestListVaults_LeavesTheWarningsAloneWhileNoFailedVaultIsRemoved(t *testing.T) {
+func TestListVaults_ChangesNoWarningWhileNoFailedVaultIsRemoved(t *testing.T) {
 	f := newRoundFixture()
 	f.host.Vaults = []domain.Vault{{ID: "v1", Name: "Journal"}}
 
@@ -727,8 +727,6 @@ func TestPassVault_NamesTheFailedVaultFromTheHostListing(t *testing.T) {
 	}
 }
 
-// newUnreachableRound returns a round with Journal failed as the server being away, Lectures failed on its own and
-// Recipes passing, and the switch that lets Lectures pass. The passes run on the goroutine of the test.
 func newUnreachableRound(t *testing.T) (*roundFixture, *bool) {
 	t.Helper()
 	f := newRoundFixture()
