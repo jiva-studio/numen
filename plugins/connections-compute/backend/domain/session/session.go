@@ -1,0 +1,69 @@
+// Package session is the sign-in of this device for Numen Compute: the identity it signs in with, the challenge
+// it signs, the session the sign-in server gives back, and the refusals of the servers.
+package session
+
+import (
+	"errors"
+	"fmt"
+	"time"
+)
+
+var (
+	// ErrNoIdentity means this device holds no identity yet.
+	ErrNoIdentity = errors.New("no identity on this device")
+	// ErrUnauthenticated means a server refused the sign-in or the session.
+	ErrUnauthenticated = errors.New("the server refused the session of this device")
+	// ErrUnreachable means a server did not answer.
+	ErrUnreachable = errors.New("the server could not be reached")
+	// ErrUpdateRequired means a server needs another protocol version.
+	ErrUpdateRequired = errors.New("the server needs another version of Numen")
+	// ErrInsecureAddress means a server address would send the session in clear text.
+	ErrInsecureAddress = errors.New("the server address must be https, or http on this computer")
+)
+
+// LimitReachedError means the Compute server refused a call over a limit of the account until a time.
+type LimitReachedError struct {
+	Until time.Time
+}
+
+func (e LimitReachedError) Error() string {
+	return fmt.Sprintf("the limit of Numen Compute is reached until %s", e.Until.UTC().Format(time.DateOnly))
+}
+
+// Identity is what the sign-in needs of the public identity of this device.
+type Identity struct {
+	DeviceSignKey []byte
+	Chain         []byte
+}
+
+// Challenge is what the sign-in server asks this device to sign: its id, the bytes to sign and its expiry on the
+// clock of the server.
+type Challenge struct {
+	ID        []byte
+	Message   []byte
+	ExpiresAt time.Time
+}
+
+// Proof is what the sign-in server checks to give a session.
+type Proof struct {
+	ChallengeID   []byte
+	DeviceSignKey []byte
+	Signature     []byte
+	Chain         []byte
+}
+
+// Session is a session of the sign-in server. It lives in memory only and prints as [session], so its token
+// reaches no log.
+type Session struct {
+	Token     string
+	ExpiresAt time.Time
+}
+
+func (Session) String() string { return "[session]" }
+
+func (s Session) GoString() string { return s.String() }
+
+// IsLive reports whether the session holds a token and lasts longer than margin after now.
+func (s Session) IsLive(now time.Time, margin time.Duration) bool {
+	return s.Token != "" && now.Add(margin).Before(s.ExpiresAt)
+}
