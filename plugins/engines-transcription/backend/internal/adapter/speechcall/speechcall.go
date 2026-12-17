@@ -79,8 +79,8 @@ type recording struct {
 func (r *recording) GetDuration() int { return r.duration }
 
 // GetSegments returns the next count segments that start at from or later, all of them for a count of
-// zero, and waits for the frames that carry them. It returns fewer at the end of the call, and the error
-// of a call that failed.
+// zero, and waits for the frames that carry them. It returns fewer at the end of the call. A call that
+// failed hands out the segments that arrived before, then its error.
 func (r *recording) GetSegments(ctx context.Context, from, count int) ([]domainspeech.Audio, error) {
 	for {
 		if err := ctx.Err(); err != nil {
@@ -96,7 +96,7 @@ func (r *recording) GetSegments(ctx context.Context, from, count int) ([]domains
 		}
 		r.keep(r.stream.Frame())
 	}
-	if r.err != nil {
+	if r.err != nil && len(r.pending) == 0 {
 		return nil, r.err
 	}
 	taken := len(r.pending)

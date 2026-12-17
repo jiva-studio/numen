@@ -169,3 +169,18 @@ func TestTranscribeOfASegmentNoFrameCarriedIsAnError(t *testing.T) {
 		t.Error("Transcribe of a segment the second time = nil, want an error")
 	}
 }
+
+func TestGetSegmentsHandsOutTheSegmentsBeforeAFailureFirst(t *testing.T) {
+	r := newRecognizer(&harbor{failAt: 2, failure: connection.NewStopError(connection.ReasonUnavailable)})
+	recording := open(t, r)
+
+	before, err := recording.GetSegments(t.Context(), 0, 16)
+	if err != nil || len(before) != 1 || before[0].To != 1800 {
+		t.Fatalf("GetSegments = %v, %v, want the one segment before the failure", before, err)
+	}
+	_, err = recording.GetSegments(t.Context(), 1800, 16)
+
+	if err == nil {
+		t.Error("GetSegments after the segments = nil, want the failure of the call")
+	}
+}
