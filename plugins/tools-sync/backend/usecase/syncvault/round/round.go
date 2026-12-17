@@ -191,9 +191,6 @@ func pruneRemovedFailures(ctx context.Context, r *Round, vaults []domain.Vault) 
 }
 
 func raiseRemainingFailures(ctx context.Context, r *Round) error {
-	if len(r.failed) == 0 {
-		return r.warnings.clear(ctx)
-	}
 	ids := slices.Sorted(maps.Keys(r.failed))
 	if !slices.ContainsFunc(ids, func(id domain.VaultID) bool { return isUnreachable(r.failed[id].err) }) {
 		if err := r.warnings.health.Clear(ctx, keyUnreachable); err != nil {
@@ -297,15 +294,6 @@ func (w warnings) raiseFailed(ctx context.Context, vault domain.Vault, err error
 		text = "Could not sync the vault «" + truncate(name, maxName) + "»"
 	}
 	return w.health.Report(ctx, health.Item{Key: keyFailed, Text: text, Detail: truncate(w.describe(err), maxDetail), Action: nil, Severity: health.Warning})
-}
-
-func (w warnings) clear(ctx context.Context) error {
-	for _, key := range []string{keyUnreachable, keyFailed} {
-		if err := w.health.Clear(ctx, key); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func truncate(text string, limit int) string {
