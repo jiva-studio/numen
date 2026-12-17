@@ -6,7 +6,8 @@
  * `vitest.config.ts` and source under `src/`, and every plugin with a
  * `vitest.config.ts` and source under `frontend/`, run with Stryker against its
  * projects that do not run in a browser. Each target is split into shards by
- * the size of its source.
+ * the size of its source, and its files are spread over the shards by weight:
+ * a Go file by what mutating it took, a TypeScript file by its lines.
  */
 import { readFileSync } from 'node:fs'
 import { dirname, join, normalize, relative } from 'node:path'
@@ -56,31 +57,52 @@ export const isMutatedGoFile = (repoPath) =>
   isMutatedGo(repoPath) && !isGeneratedGoSource(readFileSync(join(root, repoPath), 'utf8'))
 
 /**
- * Maps each weighted `{ item, lines }` entry to a 1-based shard of `count`,
- * placing the largest entries first into the lightest shard and breaking ties
+ * Maps each `{ item, weight }` entry to a 1-based shard of `count`,
+ * placing the heaviest entries first into the lightest shard and breaking ties
  * by item name.
  */
 export const assignShards = (entries, count) => {
   const sorted = [...entries].sort(
-    (a, b) => b.lines - a.lines || (a.item < b.item ? -1 : a.item > b.item ? 1 : 0),
+    (a, b) => b.weight - a.weight || (a.item < b.item ? -1 : a.item > b.item ? 1 : 0),
   )
   const loads = Array.from({ length: count }, () => 0)
   const owners = new Map()
-  for (const { item, lines } of sorted) {
+  for (const { item, weight } of sorted) {
     let lightest = 0
     for (let index = 1; index < count; index++) {
       if (loads[index] < loads[lightest]) lightest = index
     }
-    loads[lightest] += lines
+    loads[lightest] += weight
     owners.set(item, lightest + 1)
   }
   return owners
 }
 
-/** The items of shard `index` of `count`, balanced by line count. */
+/** The items of shard `index` of `count`, balanced by weight. */
 export const pickShard = (entries, index, count) => {
   const owners = assignShards(entries, count)
   return entries.filter((one) => owners.get(one.item) === index).map((one) => one.item)
+}
+
+/**
+ * The weights of a Go target's files from the milliseconds its cache records
+ * for each file's mutants, `costs`. A file with no recorded mutant weighs its
+ * lines at the milliseconds per line of the files that have them; with no
+ * cost recorded at all a file weighs its lines.
+ */
+export const weighByCost = (weights, costs) => {
+  let measured = 0
+  let lines = 0
+  for (const one of weights) {
+    if (!costs.has(one.item)) continue
+    measured += costs.get(one.item)
+    lines += one.weight
+  }
+  if (lines === 0) return weights
+  return weights.map((one) => ({
+    item: one.item,
+    weight: costs.get(one.item) ?? Math.round((one.weight * measured) / lines),
+  }))
 }
 
 export const getShardCount = (kind, lines) =>
@@ -133,17 +155,7 @@ const listTrackedFiles = () =>
 
 const countFileLines = (path) => readFileSync(join(root, path), 'utf8').split('\n').length
 
-const sumLines = (weights) => weights.reduce((sum, one) => sum + one.lines, 0)
-
-const groupGoPackages = (at, sources) => {
-  const byPackage = new Map()
-  for (const path of sources) {
-    const dir = dirname(relative(at, path))
-    const item = dir === '.' ? '.' : `./${dir}`
-    byPackage.set(item, (byPackage.get(item) ?? 0) + countFileLines(path))
-  }
-  return [...byPackage.entries()].map(([item, lines]) => ({ item, lines }))
-}
+const sumLines = (weights) => weights.reduce((sum, one) => sum + one.weight, 0)
 
 const isUnder = (path, at) => path.startsWith(`${at}/`)
 
@@ -155,7 +167,10 @@ const findGoTargets = (tracked) => {
     .map((at) => {
       const files = tracked.filter((path) => path.endsWith('.go') && getOwner(path) === at)
       const sources = files.filter(isMutatedGoFile)
-      const weights = groupGoPackages(at, sources)
+      const weights = sources.map((path) => ({
+        item: relative(at, path),
+        weight: countFileLines(path),
+      }))
       return {
         kind: 'go',
         at,
@@ -220,7 +235,7 @@ const findTsTargets = (tracked) => {
           source: readFileSync(join(root, 'libs/ui/workbench/src/vite.ts'), 'utf8'),
         })
       }
-      const weights = sources.map((item) => ({ item, lines: countFileLines(item) }))
+      const weights = sources.map((item) => ({ item, weight: countFileLines(item) }))
       return {
         kind: 'ts',
         at,
@@ -251,10 +266,15 @@ export const getTargets = () => {
   return found
 }
 
-/** Map from each mutated item (Go package or TS file) of `target` to its 1-based shard index. */
-export const getShardOwners = (target, count = target.shards) => {
+/**
+ * Map from each mutated file of `target` to its 1-based shard index: a Go
+ * file by its module-relative path, a TypeScript file by its repository path.
+ * `costs` weighs Go files (see weighByCost).
+ */
+export const getShardOwners = (target, count = target.shards, costs = new Map()) => {
   getTargets()
-  return assignShards(weightsByTarget.get(target.name) ?? [], count)
+  const weights = weightsByTarget.get(target.name) ?? []
+  return assignShards(target.kind === 'go' ? weighByCost(weights, costs) : weights, count)
 }
 
 /**

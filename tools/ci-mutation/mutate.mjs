@@ -8,7 +8,9 @@
  *
  * The target's cache in `.mutation/cache/`, which every shard of the
  * target reads and writes, supplies the results whose code and covering tests
- * are unchanged.
+ * are unchanged, and the time each Go file's mutants took, by which the files
+ * are spread over the shards. With `NUMEN_MUTATION_FRESH=true` the cache
+ * spreads the files and every mutant is measured again.
  *
  * `--packages` limits a Go target to the packages its patterns match.
  *
@@ -18,7 +20,14 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
-import { getCacheFile, getRunPathsFile, keepFiles, mapGoRunPaths, toGoRunCache } from './cache.mjs'
+import {
+  getCacheFile,
+  getRunPathsFile,
+  keepFiles,
+  mapGoRunPaths,
+  readGoCosts,
+  toGoRunCache,
+} from './cache.mjs'
 import { readMutants } from './report.mjs'
 import { execTool, runTool } from '../shared/tools.mjs'
 import {
@@ -112,32 +121,48 @@ export const collectGoPackages = (targetAt, listed, isMutated = isMutatedGoFile)
 
 /**
  * Selects the items belonging to shard `index` of `count`, placing tracked
- * items by `owners` and balancing any extra untracked items across shards.
+ * items by `owners` and balancing any extra untracked items across shards by
+ * their lines.
  */
 export const selectShardItems = (items, owners, index, count, getLines) => {
   const extra = items.filter((item) => !owners.has(item))
   const extraOwners =
     extra.length > 0
       ? assignShards(
-          extra.map((item) => ({ item, lines: getLines(item) })),
+          extra.map((item) => ({ item, weight: getLines(item) })),
           count,
         )
       : null
   return items.filter((item) => (owners.get(item) ?? extraOwners?.get(item)) === index)
 }
 
-const countGoPackageLines = (targetAt, pkg) => {
-  const dir = join(root, targetAt, pkg)
-  return readdirSync(dir)
-    .map((name) => (pkg === '.' ? name : join(pkg.slice(2), name)))
-    .filter((rel) => isMutatedGoFile(join(targetAt, rel)))
-    .reduce(
-      (sum, rel) => sum + readFileSync(join(root, targetAt, rel), 'utf8').split('\n').length,
-      0,
-    )
+const countLines = (path) => readFileSync(join(root, path), 'utf8').split('\n').length
+
+/**
+ * The part of the listed packages one shard mutates: the packages holding a
+ * file of `selected`, the patterns of their other files, which the run
+ * excludes, and the files the run keys, mapped to module paths. `entries`
+ * are `collectGoPackages` output; `module` is the module path.
+ */
+export const pickGoFiles = (entries, selected, module) => {
+  const kept = entries
+    .map((one) => ({ ...one, own: one.files.filter((file) => selected.has(file)) }))
+    .filter((one) => one.own.length > 0)
+  return {
+    packages: kept.map((one) => one.pkg),
+    others: kept
+      .flatMap((one) => one.files.filter((file) => !selected.has(file)))
+      .map(toExcludePattern),
+    runPaths: mapGoRunPaths(
+      kept.map((one) => ({
+        importPath: one.pkg === '.' ? module : `${module}/${one.pkg.slice(2)}`,
+        files: one.own,
+      })),
+    ),
+  }
 }
 
-const getGoShard = (target, [index, count], patterns) => {
+const getGoShard = (target, [index, count], patterns, costs) => {
   const at = join(root, target.at)
   const listed = execTool(
     'go',
@@ -148,27 +173,17 @@ const getGoShard = (target, [index, count], patterns) => {
   if (patterns.length > 0 && entries.length === 0) {
     throw new Error(`${patterns.join(' ')} matches no package of ${target.name} with mutated source`)
   }
-  const selected = new Set(
-    selectShardItems(
-      entries.map((one) => one.pkg),
-      getShardOwners(target, count),
-      index,
-      count,
-      (pkg) => countGoPackageLines(target.at, pkg),
-    ),
+  const mutated = entries.flatMap((one) =>
+    one.files.filter((file) => !one.excluded.includes(file)),
   )
-  const kept = entries.filter((one) => selected.has(one.pkg))
-  const module = readGoModule(target.at)
-  return {
-    packages: kept.map((one) => one.pkg),
-    others: kept.flatMap((one) => one.excluded).map(toExcludePattern),
-    runPaths: mapGoRunPaths(
-      kept.map((one) => ({
-        importPath: one.pkg === '.' ? module : `${module}/${one.pkg.slice(2)}`,
-        files: one.files,
-      })),
-    ),
-  }
+  const selected = selectShardItems(
+    mutated,
+    getShardOwners(target, count, costs),
+    index,
+    count,
+    (file) => countLines(join(target.at, file)),
+  )
+  return pickGoFiles(entries, new Set(selected), readGoModule(target.at))
 }
 
 const readGoModule = (targetAt) => {
@@ -226,10 +241,11 @@ const runGo = (
   { report, cache, result, runPaths: runPathsFile },
   file,
   patterns,
+  costs,
 ) => {
   const { packages, others, runPaths } = file
     ? getGoFile(target, file)
-    : getGoShard(target, shard, patterns)
+    : getGoShard(target, shard, patterns, costs)
   if (packages.length === 0) return null
   if (runPaths) keyCacheByRun(cache, runPaths, runPathsFile)
   // A mutant is cut off at twice its package's baseline test time.
@@ -295,7 +311,7 @@ const runTs = (target, [index, count], { report, cache }, file) => {
         getShardOwners(target, count),
         index,
         count,
-        (path) => readFileSync(join(root, path), 'utf8').split('\n').length,
+        countLines,
       )
   const mutate = sources
   if (mutate.length === 0) return null
@@ -351,9 +367,14 @@ const main = () => {
     runPaths: join(root, OUTPUT, 'cache', getRunPathsFile(name)),
   }
   rmSync(report, { force: true })
+  const costs =
+    target.kind === 'go' && existsSync(paths.cache)
+      ? readGoCosts(JSON.parse(readFileSync(paths.cache, 'utf8')))
+      : new Map()
+  if (process.env.NUMEN_MUTATION_FRESH === 'true') rmSync(paths.cache, { force: true })
   const status =
     target.kind === 'go'
-      ? runGo(target, shard, paths, file, packages)
+      ? runGo(target, shard, paths, file, packages, costs)
       : runTs(target, shard, paths, file)
   if (status === null) {
     console.log(`${name}: nothing to mutate`)
