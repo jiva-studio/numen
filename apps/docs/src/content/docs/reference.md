@@ -152,6 +152,15 @@ The settings of the plugin Numen Agent.
 | `maxTokens` | a number | most tokens one answer may have. From 256 to 128000. |
 | `maxSteps` | a number | most model requests one task may make. From 1 to 1000. |
 
+### `md.numen.connections.compute`
+
+The settings of the plugin Numen Compute.
+
+| | | |
+| --- | --- | --- |
+| `server` | text | address of the Numen Compute server. |
+| `signInServer` | text | address of the server this device signs in to for Compute. |
+
 ### `md.numen.connections.llm`
 
 The settings of the plugin Language model services.

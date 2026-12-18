@@ -17,7 +17,6 @@ PLUGIN_MANAGER := libs/plugin/manager
 PROTOCOL := libs/shared/protocol
 RERANK := libs/shared/rerank
 SYNC_PROTOCOL := libs/shared/syncprotocol
-COMPUTE_PROTOCOL := libs/shared/computeprotocol
 RESULT := libs/shared/result
 PLUGIN_SDK := libs/plugin/sdk-ts
 PLUGIN_SDK_GO := libs/plugin/sdk-go
@@ -300,7 +299,6 @@ lib_protocol_generate: ## generate protocol and rerank message code and the list
 	cd $(PROTOCOL) && buf generate
 	cd $(RERANK) && buf generate
 	cd $(SYNC_PROTOCOL) && buf generate
-	cd $(COMPUTE_PROTOCOL) && buf generate
 	node $(PROTOCOL)/tools/slots.mjs
 	node $(PROTOCOL)/tools/when.mjs
 	node $(PROTOCOL)/tools/commands.mjs
@@ -311,8 +309,8 @@ protocol_gen: lib_protocol_generate ## alias for lib_protocol_generate
 
 .PHONY: lib_protocol_generate_check
 lib_protocol_generate_check: lib_protocol_generate ## verify protocol schema is up to date
-	git add -AN -- $(PROTOCOL)/gen $(PROTOCOL)/src $(RERANK)/rerank.pb.go $(RERANK)/src $(SYNC_PROTOCOL)/gen $(COMPUTE_PROTOCOL)/gen libs/plugin/catalog/manifest/slots.go libs/plugin/sdk-ts/src/slots/slotNames.ts libs/plugin/catalog/when/variables.go libs/plugin/sdk-ts/src/slots/whenVariables.ts libs/plugin/catalog/manifest/shared_commands.go libs/plugin/sdk-go/command/shared_commands.go libs/plugin/sdk-ts/src/commands/sharedCommands.ts libs/plugin/catalog/manifest/events.go libs/plugin/sdk-go/host/events.go libs/plugin/catalog/manifest/vocabulary.go libs/core/client/src/vocabulary.ts libs/plugin/manager/src/vocabulary.ts
-	git diff --exit-code -- $(PROTOCOL)/gen $(PROTOCOL)/src $(RERANK)/rerank.pb.go $(RERANK)/src $(SYNC_PROTOCOL)/gen $(COMPUTE_PROTOCOL)/gen libs/plugin/catalog/manifest/slots.go libs/plugin/sdk-ts/src/slots/slotNames.ts libs/plugin/catalog/when/variables.go libs/plugin/sdk-ts/src/slots/whenVariables.ts libs/plugin/catalog/manifest/shared_commands.go libs/plugin/sdk-go/command/shared_commands.go libs/plugin/sdk-ts/src/commands/sharedCommands.ts libs/plugin/catalog/manifest/events.go libs/plugin/sdk-go/host/events.go libs/plugin/catalog/manifest/vocabulary.go libs/core/client/src/vocabulary.ts libs/plugin/manager/src/vocabulary.ts
+	git add -AN -- $(PROTOCOL)/gen $(PROTOCOL)/src $(RERANK)/rerank.pb.go $(RERANK)/src $(SYNC_PROTOCOL)/gen libs/plugin/catalog/manifest/slots.go libs/plugin/sdk-ts/src/slots/slotNames.ts libs/plugin/catalog/when/variables.go libs/plugin/sdk-ts/src/slots/whenVariables.ts libs/plugin/catalog/manifest/shared_commands.go libs/plugin/sdk-go/command/shared_commands.go libs/plugin/sdk-ts/src/commands/sharedCommands.ts libs/plugin/catalog/manifest/events.go libs/plugin/sdk-go/host/events.go libs/plugin/catalog/manifest/vocabulary.go libs/core/client/src/vocabulary.ts libs/plugin/manager/src/vocabulary.ts
+	git diff --exit-code -- $(PROTOCOL)/gen $(PROTOCOL)/src $(RERANK)/rerank.pb.go $(RERANK)/src $(SYNC_PROTOCOL)/gen libs/plugin/catalog/manifest/slots.go libs/plugin/sdk-ts/src/slots/slotNames.ts libs/plugin/catalog/when/variables.go libs/plugin/sdk-ts/src/slots/whenVariables.ts libs/plugin/catalog/manifest/shared_commands.go libs/plugin/sdk-go/command/shared_commands.go libs/plugin/sdk-ts/src/commands/sharedCommands.ts libs/plugin/catalog/manifest/events.go libs/plugin/sdk-go/host/events.go libs/plugin/catalog/manifest/vocabulary.go libs/core/client/src/vocabulary.ts libs/plugin/manager/src/vocabulary.ts
 
 .PHONY: lib_protocol_compile
 lib_protocol_compile: ## compile protocol Go packages
@@ -326,7 +324,6 @@ lib_protocol_lint: ## lint protocol definitions
 	cd $(PROTOCOL) && buf lint
 	cd $(RERANK) && buf lint
 	cd $(SYNC_PROTOCOL) && buf lint
-	cd $(COMPUTE_PROTOCOL) && buf lint
 	cd $(PROTOCOL) && golangci-lint run ./... && golangci-lint run -c $(CURDIR)/.golangci-structure.yml ./...
 
 .PHONY: lib_protocol_vulncheck
@@ -652,6 +649,11 @@ sync_stack_env: ## print the settings of the running stack: eval "$$(make -s syn
 fakeopenai: ## build the fake OpenAI server the acceptance and end-to-end tests talk to
 	mkdir -p plugins/connections-llm/bin
 	cd plugins/connections-llm && go build -o bin/fakeopenai$(EXE) ./backend/cmd/fakeopenai
+
+.PHONY: fakecompute
+fakecompute: ## build the fake Compute server the end-to-end tests of Numen Compute talk to
+	mkdir -p plugins/connections-compute/bin
+	cd plugins/connections-compute && go build -o bin/fakecompute$(EXE) ./backend/cmd/fakecompute
 
 .PHONY: app_desktop_acceptance
 app_desktop_acceptance: lib_workbench_build app_desktop_notes_build app_desktop_cards_build plugins_build_debug ## run the acceptance scenarios

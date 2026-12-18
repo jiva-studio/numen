@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -17,7 +18,7 @@ import (
 // connection.NewHandler and its failure frames. It runs an operation to its end before it returns the
 // frames. The frames end with the errors of connection.Frames.Err, which name the connection by
 // call.ConnectionID: a stop, or an error that is no failure kind, is a *StoppedError; a try-next, or a
-// failure after the first data frame, is an *AllFailedError with one failure; an operation the provider
+// failure after the first data frame, is an *AllFailedError with one failure that carries the wait the provider asked for; an operation the provider
 // does not serve is ErrNoConnection; a canceled call is the error of the context. Unlike the core, the
 // caller tries a row that is unavailable only once.
 func NewCaller(provider connection.Provider, call connection.Call) connection.Caller {
@@ -70,7 +71,10 @@ func (c *caller) Call(ctx context.Context, operation string, payload []byte, _ c
 func (c *caller) readFailure(failure *v1.ProviderFailure, hasData bool) error {
 	code := readReason(failure.GetReason())
 	if failure.GetKind() == v1.FailureKind_FAILURE_KIND_TRY_NEXT || hasData {
-		return &connection.AllFailedError{Failures: []connection.Failure{{ConnectionName: c.call.ConnectionID, Reason: code.String(), Code: code}}}
+		return &connection.AllFailedError{Failures: []connection.Failure{{
+			ConnectionName: c.call.ConnectionID, Reason: code.String(), Code: code,
+			RetryAfter: time.Duration(max(failure.GetRetryAfterMs(), 0)) * time.Millisecond,
+		}}}
 	}
 	return &connection.StoppedError{ConnectionName: c.call.ConnectionID, Reason: code.String(), Code: code}
 }

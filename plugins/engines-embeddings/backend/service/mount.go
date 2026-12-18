@@ -6,6 +6,7 @@ import (
 
 	modelprocess "github.com/jiva-studio/numen/libs/plugin/sdk-go/process"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	hostdomain "github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -61,7 +62,7 @@ func newServer(open ports.OpenModels, fetch engine.Fetch, queue host.InferenceQu
 // model closes with s. The model API, the index and the list of health items of the host are the ones
 // the environment names.
 func Mount(s *server.Server) error {
-	return mount(s, host.NewInferenceQueue(s.GetHostEndpoint), hostmodel.OpenFromEnvironment, getPlaces(host.NewSearchClientFromEnv), health.NewClientFromEnv)
+	return mount(s, host.NewInferenceQueue(s.GetHostEndpoint), hostmodel.OpenFromEnvironment(clock.System{}), getPlaces(host.NewSearchClientFromEnv), health.NewClientFromEnv)
 }
 
 func getPlaces(connect func() (*host.SearchClient, error)) ports.OpenPlace {

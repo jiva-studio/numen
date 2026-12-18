@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -24,11 +25,13 @@ var (
 
 // Failure is one row that did not answer: the name of its connection, the reason in the words the person
 // reads and the reason as a code. A row the core set aside for a reason outside the codes has the code
-// ReasonUnavailable.
+// ReasonUnavailable. RetryAfter is the wait the service of the row asked for when the call failed, and zero
+// when it gave none.
 type Failure struct {
 	ConnectionName string
 	Reason         string
 	Code           Reason
+	RetryAfter     time.Duration
 }
 
 // AllFailedError means every row of the plugin was set aside or failed.
@@ -193,7 +196,10 @@ func readFailure(failure *v1.CallFailure) error {
 	case v1.ErrorCode_ERROR_CODE_ALL_FAILED:
 		all := &AllFailedError{Failures: make([]Failure, len(failures))}
 		for i, one := range failures {
-			all.Failures[i] = Failure{ConnectionName: one.GetConnectionName(), Reason: one.GetReason(), Code: readReason(one.GetCode())}
+			all.Failures[i] = Failure{
+				ConnectionName: one.GetConnectionName(), Reason: one.GetReason(), Code: readReason(one.GetCode()),
+				RetryAfter: time.Duration(max(one.GetRetryAfterMs(), 0)) * time.Millisecond,
+			}
 		}
 		return all
 	case v1.ErrorCode_ERROR_CODE_STOPPED:

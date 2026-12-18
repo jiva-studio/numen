@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -107,12 +108,14 @@ func TestAFailureFrameIsReadAsTheErrorOfTheCall(t *testing.T) {
 			&v1.CallFailure{Error: v1.ErrorCode_ERROR_CODE_ALL_FAILED, Failures: []*v1.CallRowFailure{
 				{ConnectionName: "OpenRouter", Reason: "payment required", Code: v1.FailureReason_FAILURE_REASON_PAYMENT_REQUIRED},
 				{ConnectionName: "Ollama", Reason: "unavailable", Code: v1.FailureReason_FAILURE_REASON_UNAVAILABLE},
+				{ConnectionName: "Compute", Reason: "rate limited", Code: v1.FailureReason_FAILURE_REASON_RATE_LIMITED, RetryAfterMs: 90_000},
 			}},
 			func(err error) bool {
 				var failed *AllFailedError
 				return errors.As(err, &failed) && slices.Equal(failed.Failures, []Failure{
 					{ConnectionName: "OpenRouter", Reason: "payment required", Code: ReasonPaymentRequired},
 					{ConnectionName: "Ollama", Reason: "unavailable", Code: ReasonUnavailable},
+					{ConnectionName: "Compute", Reason: "rate limited", Code: ReasonRateLimited, RetryAfter: 90 * time.Second},
 				})
 			},
 		},

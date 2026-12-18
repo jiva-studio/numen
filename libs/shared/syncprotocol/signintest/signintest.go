@@ -1,0 +1,98 @@
+// Package signintest is the sign-in service of a sync server for the tests of a client that signs in: it gives
+// challenges as the server does, opens a session only for a signature its verifier accepts, and hands out the
+// tokens it is given.
+package signintest
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"sync"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
+)
+
+const (
+	challengeLifetime = 60 * time.Second
+	// SessionLifetime is how long a session the server opens lasts.
+	SessionLifetime = time.Hour
+)
+
+// Verify reports whether signature is a signature of the device key over the message a client signs to sign in.
+type Verify func(deviceSignKey, message, signature []byte) bool
+
+// Server is a running sign-in service. URL is its address.
+type Server struct {
+	syncv1connect.UnimplementedSignInServiceHandler
+
+	URL string
+
+	verify Verify
+	now    func() time.Time
+
+	mu         sync.Mutex
+	tokens     []string
+	challenges map[string]*syncv1.GetChallengeResponse
+	signIns    int
+	issued     uint64
+}
+
+// NewServer starts a service that opens sessions with the tokens in order, the last one again once they run out,
+// for the signatures verify accepts, and stops it when the test ends. Challenges and sessions count from now.
+func NewServer(tb testing.TB, now func() time.Time, verify Verify, tokens ...string) *Server {
+	tb.Helper()
+	if len(tokens) == 0 {
+		tb.Fatal("signintest: a server needs a token to hand out")
+	}
+	s := &Server{verify: verify, now: now, tokens: tokens, challenges: map[string]*syncv1.GetChallengeResponse{}}
+	mux := http.NewServeMux()
+	mux.Handle(syncv1connect.NewSignInServiceHandler(s))
+	web := httptest.NewServer(mux)
+	tb.Cleanup(web.Close)
+	s.URL = web.URL
+	return s
+}
+
+// CountSignIns returns how many sessions the service opened.
+func (s *Server) CountSignIns() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.signIns
+}
+
+// GetChallenge gives a challenge for the key, valid for a minute, that names the address of the service.
+func (s *Server) GetChallenge(_ context.Context, req *connect.Request[syncv1.GetChallengeRequest]) (*connect.Response[syncv1.GetChallengeResponse], error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.issued++
+	seed := sha256.Sum256(binary.BigEndian.AppendUint64(req.Msg.GetDeviceSignKey(), s.issued))
+	challenge := &syncv1.GetChallengeResponse{
+		ChallengeId: seed[:16], Nonce: seed[:], ExpiresAt: s.now().Add(challengeLifetime).Unix(), Audience: s.URL,
+	}
+	s.challenges[string(challenge.GetChallengeId())] = challenge
+	return connect.NewResponse(challenge), nil
+}
+
+// SignIn opens a session for a challenge it gave, once, before the challenge expires, signed as verify accepts.
+func (s *Server) SignIn(_ context.Context, req *connect.Request[syncv1.SignInRequest]) (*connect.Response[syncv1.SignInResponse], error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	challenge, isIssued := s.challenges[string(req.Msg.GetChallengeId())]
+	delete(s.challenges, string(req.Msg.GetChallengeId()))
+	key := req.Msg.GetDeviceSignKey()
+	if !isIssued || !s.now().Before(time.Unix(challenge.GetExpiresAt(), 0)) || !s.verify(key, syncprotocol.GetSignInMessage(challenge, key, syncprotocol.Version), req.Msg.GetSignature()) {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("the sign-in failed"))
+	}
+	token := s.tokens[min(s.signIns, len(s.tokens)-1)]
+	s.signIns++
+	return connect.NewResponse(&syncv1.SignInResponse{SessionToken: token, ExpiresAt: s.now().Add(SessionLifetime).Unix()}), nil
+}

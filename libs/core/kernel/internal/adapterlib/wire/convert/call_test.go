@@ -2,6 +2,7 @@ package convert
 
 import (
 	"testing"
+	"time"
 
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
@@ -52,5 +53,15 @@ func TestTheFailureOfAStoppedCallCarriesTheCodeOfTheReason(t *testing.T) {
 	})
 	if code := served.GetFailures()[0].GetCode(); code != v1.FailureReason_FAILURE_REASON_INVALID_REQUEST {
 		t.Errorf("code = %v, want FAILURE_REASON_INVALID_REQUEST", code)
+	}
+}
+
+func TestAFailedRowCarriesTheWaitItsServiceAskedFor(t *testing.T) {
+	served, _ := ConvertCallFailureToWire(t.Context(), &connection.AllFailedError{Failures: []connection.Failure{
+		{ConnectionName: "Harbor", Reason: "rate limited", Code: connection.FailureReasonRateLimited, RetryAfter: 36 * time.Hour},
+	}})
+
+	if got := served.GetFailures()[0].GetRetryAfterMs(); got != (36 * time.Hour).Milliseconds() {
+		t.Errorf("retry_after_ms = %d, want 36h", got)
 	}
 }

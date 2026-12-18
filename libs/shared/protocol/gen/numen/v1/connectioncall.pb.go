@@ -22,12 +22,14 @@ const (
 )
 
 // CallRowFailure is one row that did not answer. reason is the words the person reads and code the reason
-// a program reads; a row the core set aside for a reason outside the enum has the code UNAVAILABLE.
+// a program reads; a row the core set aside for a reason outside the enum has the code UNAVAILABLE. retry_after_ms
+// is the wait the service of the row asked for when the call failed, and zero when it gave none.
 type CallRowFailure struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	ConnectionName string                 `protobuf:"bytes,1,opt,name=connection_name,json=connectionName,proto3" json:"connection_name,omitempty"`
 	Reason         string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
 	Code           FailureReason          `protobuf:"varint,3,opt,name=code,proto3,enum=numen.v1.FailureReason" json:"code,omitempty"`
+	RetryAfterMs   int64                  `protobuf:"varint,4,opt,name=retry_after_ms,json=retryAfterMs,proto3" json:"retry_after_ms,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -81,6 +83,13 @@ func (x *CallRowFailure) GetCode() FailureReason {
 		return x.Code
 	}
 	return FailureReason_FAILURE_REASON_UNSPECIFIED
+}
+
+func (x *CallRowFailure) GetRetryAfterMs() int64 {
+	if x != nil {
+		return x.RetryAfterMs
+	}
+	return 0
 }
 
 // CallFailure ends a call that did not succeed.
@@ -866,11 +875,12 @@ var File_numen_v1_connectioncall_proto protoreflect.FileDescriptor
 
 const file_numen_v1_connectioncall_proto_rawDesc = "" +
 	"\n" +
-	"\x1dnumen/v1/connectioncall.proto\x12\bnumen.v1\x1a\x17numen/v1/provider.proto\x1a\x15numen/v1/shared.proto\"~\n" +
+	"\x1dnumen/v1/connectioncall.proto\x12\bnumen.v1\x1a\x17numen/v1/provider.proto\x1a\x15numen/v1/shared.proto\"\xa4\x01\n" +
 	"\x0eCallRowFailure\x12'\n" +
 	"\x0fconnection_name\x18\x01 \x01(\tR\x0econnectionName\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12+\n" +
-	"\x04code\x18\x03 \x01(\x0e2\x17.numen.v1.FailureReasonR\x04code\"\x86\x01\n" +
+	"\x04code\x18\x03 \x01(\x0e2\x17.numen.v1.FailureReasonR\x04code\x12$\n" +
+	"\x0eretry_after_ms\x18\x04 \x01(\x03R\fretryAfterMs\"\x86\x01\n" +
 	"\vCallFailure\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\x124\n" +
