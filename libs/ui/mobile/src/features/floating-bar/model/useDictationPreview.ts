@@ -1,18 +1,32 @@
 import { ref, shallowRef, watch, type Ref } from 'vue'
 
 interface DraftPreview {
+  readonly id: number
   readonly before: string
-  readonly appended: string
+  readonly parts: readonly string[]
 }
 
-/** Shows forward growth of the interim transcript for the duration of its fade. */
+interface Recognition {
+  readonly draft: string
+  readonly start: number
+}
+
+function getChangedWordStart(previous: string, draft: string, start: number): number {
+  let offset = start
+  while (offset < previous.length && previous[offset] === draft[offset]) offset++
+  while (offset > start && !/\s/u.test(draft.slice(offset - 1, offset + 1))) offset--
+  return offset
+}
+
+/** Shows new recognition words while their opacity rises. */
 export function useDictationPreview(
   text: Ref<string>,
-  getInterimLength: () => number,
+  getRecognition: () => Recognition | undefined,
   field: Readonly<Ref<HTMLTextAreaElement | null>>,
 ) {
   const preview = shallowRef<DraftPreview | null>(null)
   const scrollTop = ref(0)
+  let id = 0
 
   function clear(): void {
     preview.value = null
@@ -22,19 +36,19 @@ export function useDictationPreview(
     scrollTop.value = field.value?.scrollTop ?? 0
   }
 
-  watch([text, getInterimLength], ([draft, interimLength], [previous]) => {
-    if (interimLength === 0 || !draft.startsWith(previous)) {
-      clear()
-      return
-    }
+  watch([text, getRecognition], ([draft, recognition], [previous]) => {
     if (draft === previous) return
-    const start = Math.max(previous.length, draft.length - interimLength)
-    const appended = draft.slice(start)
-    if (!appended.trim() || (start > 0 && !/\s/u.test(draft.slice(start - 1, start + 1)))) {
+    if (!recognition || recognition.draft !== draft) {
       clear()
       return
     }
-    preview.value = { before: draft.slice(0, start), appended }
+    const start = getChangedWordStart(previous, draft, recognition.start)
+    const parts = draft.slice(start).match(/\s+|\S+/gu)
+    if (!parts?.some((part) => part.trim())) {
+      clear()
+      return
+    }
+    preview.value = { id: ++id, before: draft.slice(0, start), parts }
   })
   watch(preview, onScroll, { flush: 'post' })
 

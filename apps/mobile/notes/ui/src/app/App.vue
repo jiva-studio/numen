@@ -45,7 +45,7 @@ function onVaultOpened(vault: Vault): void {
         ...services.device,
         dictation: {
           error: dictation.error.value,
-          interimLength: dictation.interimLength.value,
+          recognition: dictation.recognition.value,
           isFinishing: dictation.isFinishing.value,
         },
       }"

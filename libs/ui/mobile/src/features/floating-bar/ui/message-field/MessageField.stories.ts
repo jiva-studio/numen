@@ -34,18 +34,18 @@ const meta: Meta<Knobs> = {
     setup: () => {
       const text = ref(args.text)
       const isOpen = ref(args.isOpen)
-      const interimLength = ref(0)
-      const listen = useListeningStandIn(text, interimLength)
+      const recognition = ref<{ draft: string; start: number }>()
+      const listen = useListeningStandIn(text, recognition)
       const onRecord = (step: 'start' | 'stop' | 'cancel') => {
         listen(step)
         args.onRecord?.(step)
       }
-      return { args, text, isOpen, interimLength, onRecord, words: BAR_WORDS.message }
+      return { args, text, isOpen, recognition, onRecord, words: BAR_WORDS.message }
     },
     template: `
       <div style="display: flex; flex-direction: column; justify-content: flex-end; block-size: 100vh; box-sizing: border-box; padding: 0 1rem var(--numen-float-bottom); background: linear-gradient(var(--numen-surface), var(--numen-edge))">
         <MessageField v-model="text" v-model:open="isOpen" :is-pinned="args.isPinned" :words="words" :timer="args.timer"
-          :dictation="{ error: null, interimLength, isFinishing: false }"
+          :dictation="{ error: null, recognition, isFinishing: false }"
           :start-inset="args.isPinned ? 'calc(var(--numen-float-size) + 0.5rem)' : '0rem'"
           @send="args.onSend?.($event)" @record="onRecord" />
       </div>

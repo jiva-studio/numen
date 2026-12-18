@@ -68,11 +68,7 @@ const agentLabel = computed(() => {
 })
 
 const isFinishing = computed(() => props.dictation?.isFinishing === true)
-const dictationPreview = useDictationPreview(
-  text,
-  () => (state.value.isRecording || isFinishing.value ? (props.dictation?.interimLength ?? 0) : 0),
-  field,
-)
+const dictationPreview = useDictationPreview(text, () => props.dictation?.recognition, field)
 const { preview, scrollTop } = dictationPreview
 
 const isCloseMarked = computed(() => isCancelNear(press.slide.value))
@@ -134,10 +130,10 @@ function onKeyDown(event: KeyboardEvent): void {
         />
         <DictationPreview
           v-if="preview"
-          :key="preview.before.length"
+          :key="preview.id"
           class="message-field__preview"
           :before="preview.before"
-          :appended="preview.appended"
+          :parts="preview.parts"
           :scroll-top="scrollTop"
           @settled="dictationPreview.clear"
         />

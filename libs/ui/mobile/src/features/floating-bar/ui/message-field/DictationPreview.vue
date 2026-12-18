@@ -1,13 +1,18 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 /* --------------------------------- Props ---------------------------------- */
-defineProps<{ before: string; appended: string; scrollTop: number }>()
+const props = defineProps<{ before: string; parts: readonly string[]; scrollTop: number }>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ settled: [] }>()
 
+/* --------------------------------- State ---------------------------------- */
+const lastWord = computed(() => props.parts.findLastIndex((part) => part.trim()))
+
 /* -------------------------------- Handlers -------------------------------- */
-function onAnimationEnd(): void {
-  emit('settled')
+function onAnimationEnd(index: number): void {
+  if (index === lastWord.value) emit('settled')
 }
 </script>
 
@@ -15,7 +20,14 @@ function onAnimationEnd(): void {
   <span class="dictation-preview" aria-hidden="true">
     <span class="dictation-preview__line" :style="{ transform: `translateY(${-scrollTop}px)` }">
       <span v-text="before" />
-      <span class="dictation-preview__appended" @animationend="onAnimationEnd">{{ appended }}</span>
+      <span
+        v-for="(part, index) in parts"
+        :key="index"
+        :class="{ 'dictation-preview__word': part.trim() }"
+        :style="{ animationDelay: `${Math.min(index * 22, 154)}ms` }"
+        @animationend="onAnimationEnd(index)"
+        v-text="part"
+      />
     </span>
   </span>
 </template>
@@ -33,13 +45,13 @@ function onAnimationEnd(): void {
   display: block;
 }
 
-.dictation-preview__appended {
-  animation: numen-dictation-reveal var(--numen-motion) var(--numen-easing) both;
+.dictation-preview__word {
+  animation: numen-dictation-reveal var(--numen-motion) ease-out both;
 }
 
 @keyframes numen-dictation-reveal {
   from {
-    opacity: 0.35;
+    opacity: 0;
   }
 }
 
@@ -48,7 +60,7 @@ function onAnimationEnd(): void {
     display: none;
   }
 
-  .dictation-preview__appended {
+  .dictation-preview__word {
     animation: none;
   }
 }
