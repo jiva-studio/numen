@@ -13,6 +13,7 @@ const createWith = (
 ) => {
   const deps = {
     getHandlers: () => [],
+    getPluginName: (pluginId: string) => (pluginId === 'md.ears' ? 'Ears' : pluginId),
     list: vi.fn(async () => [{ id: 'v1', title: 'Transcript' }]),
     run: vi.fn(async () => outcome),
     writeMessage: vi.fn(),
@@ -91,7 +92,7 @@ describe('createBackendHandlers', () => {
     expect(deps.openFile).not.toHaveBeenCalled()
   })
 
-  it('gives the handlers the core lists', () => {
+  it('gives the handlers the core lists with the name of each plugin', () => {
     const handler = {
       pluginId: 'md.ears',
       command: 'app:file.createText',
@@ -103,6 +104,6 @@ describe('createBackendHandlers', () => {
       getHandlers: () => [handler],
     })
 
-    expect(handlers.getHandlerDeclarations()).toStrictEqual([handler])
+    expect(handlers.getHandlerDeclarations()).toStrictEqual([{ ...handler, pluginName: 'Ears' }])
   })
 })

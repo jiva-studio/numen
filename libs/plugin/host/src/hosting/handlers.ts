@@ -107,7 +107,6 @@ async function listHandlerItems(
 ): Promise<readonly CommandItem[]> {
   const handlers = listMatchingHandlers(parts, command, note)
   const own = await Promise.all(handlers.map((one) => listOwnItems(parts, one, note)))
-  // Under a row that already names the command, each of several handlers is told apart by its plugin.
   const getTitle = (one: HandlerDeclaration): string =>
     handlers.length > 1 ? (one.pluginName ?? one.title) : one.title
   if (own.every((one) => one === undefined)) {

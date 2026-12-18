@@ -106,7 +106,10 @@ describe('a recording tab', () => {
     await tab.find('.transcript__ask').trigger('click')
     await flush()
     const rows = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-    expect(rows.map((row) => row.textContent?.trim())).toStrictEqual(['Numen Compute', 'Transcription'])
+    expect(rows.map((row) => row.textContent?.trim())).toStrictEqual([
+      'Numen Compute',
+      'Transcription',
+    ])
     expect(state.textRuns).toBe(0)
 
     rows[0]?.click()

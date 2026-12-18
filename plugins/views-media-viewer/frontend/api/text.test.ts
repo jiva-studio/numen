@@ -21,8 +21,12 @@ describe('createTextCommand', () => {
   it('lists no handler where no plugin handles the command', async () => {
     const commands = createMockCommandsHost()
 
-    expect(await createTextCommand(() => commands).listTextItems('talks/Ants.mp3')).toStrictEqual([])
-    expect(await createTextCommand(() => undefined).listTextItems('talks/Ants.mp3')).toStrictEqual([])
+    expect(await createTextCommand(() => commands).listTextItems('talks/Ants.mp3')).toStrictEqual(
+      [],
+    )
+    expect(await createTextCommand(() => undefined).listTextItems('talks/Ants.mp3')).toStrictEqual(
+      [],
+    )
   })
 
   it('runs the handler picked over the file', async () => {
