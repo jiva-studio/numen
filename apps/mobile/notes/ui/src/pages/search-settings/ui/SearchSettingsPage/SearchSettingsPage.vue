@@ -4,7 +4,7 @@
  * the deletion of the ones search does not use.
  */
 import { Switch } from '@numen/ui'
-import type { SearchSettingsApi } from '../../api/searchSettings'
+import type { SearchSettingsApi } from '@/entities/semantic-search'
 import { useSearchSettings } from '../../model/useSearchSettings'
 import { WORDS } from '../../words'
 import VectorRecipeList from '../VectorRecipeList/VectorRecipeList.vue'

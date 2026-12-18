@@ -1,7 +1,6 @@
 import { ref, shallowRef } from 'vue'
+import type { SearchSettingsApi, SemanticSearch, VectorRecipe } from '@/entities/semantic-search'
 import { formatError } from '@/shared/api/errors'
-import type { SearchSettingsApi } from '../api/searchSettings'
-import type { SemanticSearch, VectorRecipe } from '../lib/searchSettings'
 
 /**
  * The search settings screen: the plugin of semantic search and the recipes of the index are read when it opens;

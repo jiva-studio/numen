@@ -1,6 +1,7 @@
 import { formatBytes } from '@numen/ui'
 import { WORDS } from '../words'
-import type { VectorRecipe, VectorRecipeRow } from './searchSettings'
+import type { VectorRecipe } from '@/entities/semantic-search'
+import type { VectorRecipeRow } from './searchSettings'
 
 /** The rows of the recipes: the current one first, then in the order the core lists them. */
 export function getRecipeRows(

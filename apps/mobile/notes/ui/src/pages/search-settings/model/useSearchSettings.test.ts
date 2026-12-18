@@ -12,7 +12,7 @@ import {
   SEARCH_PLUGIN,
   createSearchCore,
 } from '@/shared/testing/searchCore'
-import { createSearchSettingsApi } from '../api/searchSettings'
+import { createSearchSettingsApi } from '@/entities/semantic-search'
 import { useSearchSettings } from './useSearchSettings'
 
 const scopes: ReturnType<typeof effectScope>[] = []

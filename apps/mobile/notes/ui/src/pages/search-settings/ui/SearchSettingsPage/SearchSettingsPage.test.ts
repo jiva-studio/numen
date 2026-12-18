@@ -4,8 +4,8 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createSearchSettingsApi } from '@/entities/semantic-search'
 import { COMPUTE_CONNECTION, createSearchCore } from '@/shared/testing/searchCore'
-import { createSearchSettingsApi } from '../../api/searchSettings'
 import SearchSettingsPage from './SearchSettingsPage.vue'
 
 const mounted: VueWrapper[] = []

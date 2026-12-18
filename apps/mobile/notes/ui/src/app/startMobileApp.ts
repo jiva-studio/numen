@@ -11,6 +11,7 @@ import {
   type NoteApi,
   type RecentStorage,
 } from '@/entities/note'
+import { createSearchSettingsApi, type SearchSettingsApi } from '@/entities/semantic-search'
 import { createSyncApi, type SyncApi } from '@/entities/synced-vault'
 import {
   createVaultApi,
@@ -22,7 +23,6 @@ import {
 } from '@/entities/vault'
 import { createAgentApi, type Agent } from '@/features/agent-chat'
 import { createPluginHealthApi, type PluginHealthApi } from '@/features/plugin-health'
-import { createSearchSettingsApi, type SearchSettingsApi } from '@/pages/search-settings'
 import { createMobileClients, createSettingsClients, startCore } from '@/shared/api/clients'
 import { formatError } from '@/shared/api/errors'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'

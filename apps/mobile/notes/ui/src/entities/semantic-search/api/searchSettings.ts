@@ -6,7 +6,7 @@ import { createConnectionCallClient, createVectorRecipeClient } from '@numen/cor
 import { llm } from '@numen/plugin-sdk/contracts'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients, SettingsClients } from '@/shared/api/clients'
-import type { SemanticSearch, VectorRecipe } from '../lib/searchSettings'
+import type { SemanticSearch, VectorRecipe } from '../lib/semanticSearch'
 import { WORDS } from '../words'
 
 /** The capability of the plugin of semantic search. */
@@ -21,7 +21,7 @@ type SettingsOwners = Readonly<Record<string, Readonly<Record<string, unknown>> 
 export function createSearchSettingsApi(
   clients: SettingsClients & Pick<MobileClients, 'connectionCalls'>,
 ) {
-  const calls = createConnectionCallClient(clients.connectionCalls)
+  const connectionCalls = createConnectionCallClient(clients.connectionCalls)
   const recipes = createVectorRecipeClient(clients.vectorRecipes)
   const write = async (pluginId: string, values: Readonly<Record<string, unknown>>) => {
     await clients.settings.writeSettings({
@@ -48,7 +48,7 @@ export function createSearchSettingsApi(
 
     /** Turns semantic search on through the connection to Numen Compute; the failure is the text the person reads. */
     turnOn: async (pluginId: string): Promise<Result<undefined, string>> => {
-      const row = (await calls.listRows(SHELL, llm.OPERATION_EMBED)).at(0)
+      const row = (await connectionCalls.listRows(SHELL, llm.OPERATION_EMBED)).at(0)
       if (row === undefined) return asFailure(WORDS.notSignedIn)
       await write(pluginId, {
         enabled: true,

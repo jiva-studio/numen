@@ -7,7 +7,7 @@
 import { computed } from 'vue'
 import { Button } from '@numen/ui'
 import { getRecipeRows } from '../../lib/getRecipeRows'
-import type { VectorRecipe } from '../../lib/searchSettings'
+import type { VectorRecipe } from '@/entities/semantic-search'
 import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
