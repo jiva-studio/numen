@@ -77,7 +77,7 @@ func (s *Server) getListenEndpoint(stream dictation.Stream) (string, error) {
 }
 
 func getStreamQuery(stream dictation.Stream) (url.Values, error) {
-	query := url.Values{"model": {listenModel}, "interim_results": {"true"}, "smart_format": {"true"}, "language": {anyLanguage}}
+	query := url.Values{"model": {listenModel}, "interim_results": {listenQueryTrue}, "smart_format": {listenQueryTrue}, "language": {anyLanguage}}
 	if stream.Language != "" {
 		query.Set("language", stream.Language)
 	}

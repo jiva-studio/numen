@@ -16,6 +16,7 @@ import (
 
 // listenPath is the pre-recorded transcription endpoint of Deepgram, which the server passes on as it is.
 const listenPath = "/v1/listen"
+const listenQueryTrue = "true"
 
 // errInvalidTranscript means the server answered something that is not a transcript of Deepgram.
 var errInvalidTranscript = errors.New("the Compute server answered no transcript")
@@ -26,8 +27,8 @@ func getListenQuery() url.Values {
 	return url.Values{
 		"model":        {"nova-3"},
 		"language":     {"multi"},
-		"smart_format": {"true"},
-		"utterances":   {"true"},
+		"smart_format": {listenQueryTrue},
+		"utterances":   {listenQueryTrue},
 	}
 }
 
