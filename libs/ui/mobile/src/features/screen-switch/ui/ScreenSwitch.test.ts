@@ -37,6 +37,22 @@ describe('a row of screens', () => {
     expect(getScreen(switcher, 'Chats').attributes('inert')).toBeUndefined()
   })
 
+  it('takes the new motion on the next switch and keeps the original panels', async () => {
+    const switcher = mountSwitch('map')
+    const map = getScreen(switcher, 'Map').element
+    map.scrollTop = 48
+    await switcher.setProps({ motion: 'standard', modelValue: 'list' })
+    expect(switcher.classes()).toContain('screen-switch--standard')
+
+    await switcher.setProps({ motion: 'simple' })
+    expect(switcher.classes()).toContain('screen-switch--standard')
+    await switcher.setProps({ modelValue: 'map' })
+
+    expect(switcher.classes()).toContain('screen-switch--simple')
+    expect(getScreen(switcher, 'Map').element).toBe(map)
+    expect(map.scrollTop).toBe(48)
+  })
+
   it('goes to the next screen on a swipe to the left', async () => {
     const switcher = mountSwitch('list')
     await swipe(switcher, -100)

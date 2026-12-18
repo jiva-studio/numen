@@ -326,6 +326,30 @@ describe('App and Numen Sync', () => {
     app.unmount()
   })
 
+  it('uses the tab transition chosen in Settings for the next tab switch', async () => {
+    answerWith({ GetVaultState: { id: 'vault-1', name: 'numen' } })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+    expect(app.find('.screen-switch--standard').exists()).toBe(true)
+
+    await getButton(app, 'numen, switch vault').trigger('click')
+    await flushPromises()
+    document
+      .querySelector<HTMLButtonElement>('[role="dialog"] [data-testid="open-settings"]')
+      ?.click()
+    await flushPromises()
+    const setting = app.get<HTMLSelectElement>('[data-testid="sync-screen"] select')
+    expect(setting.element.value).toBe('standard')
+    await setting.setValue('simple')
+    await flushPromises()
+    await tap(app, '[data-testid="back"]')
+    await tap(app, 'button[aria-label="Notes"]')
+
+    expect(app.find('.screen-switch--simple').exists()).toBe(true)
+    expect(app.find('.home-screen.screen-switch--staged').exists()).toBe(true)
+    app.unmount()
+  })
+
   it('opens dictation from Settings and returns through Settings to the views', async () => {
     answerWith({ GetVaultState: { id: 'vault-1', name: 'numen' } })
     const app = mount(App, { attachTo: document.body })

@@ -13,6 +13,7 @@ interface HomeDevice {
   readonly keyboard: Keyboard
   readonly storage: RecentStorage
   readonly dictation?: DictationStatus
+  readonly isSimpleTabTransition?: boolean
 }
 
 /** What the sheet of vaults reads: the vaults of the phone and the health items of the plugins. */
