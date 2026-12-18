@@ -13,7 +13,13 @@ const emit = defineEmits<{ retry: [] }>()
 </script>
 
 <template>
-  <div v-if="isLoading" class="vault-list-status" role="status" aria-busy="true" :aria-label="WORDS.loading">
+  <div
+    v-if="isLoading"
+    class="vault-list-status"
+    role="status"
+    aria-busy="true"
+    :aria-label="WORDS.loading"
+  >
     <div v-for="row in 2" :key="row" class="vault-list-status__row" aria-hidden="true">
       <span class="vault-list-status__avatar" />
       <span class="vault-list-status__name" />
@@ -21,7 +27,9 @@ const emit = defineEmits<{ retry: [] }>()
   </div>
   <div v-else-if="problem" class="vault-list-status">
     <p role="alert">{{ problem }}</p>
-    <button type="button" class="vault-list-status__retry" @click="emit('retry')">{{ WORDS.retry }}</button>
+    <button type="button" class="vault-list-status__retry" @click="emit('retry')">
+      {{ WORDS.retry }}
+    </button>
   </div>
   <p v-else-if="isEmpty" class="vault-list-status" role="status">{{ WORDS.empty }}</p>
 </template>
@@ -68,11 +76,17 @@ const emit = defineEmits<{ retry: [] }>()
 }
 
 @keyframes vault-list-pulse {
-  from { opacity: 0.55; }
-  to { opacity: 1; }
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vault-list-status__row { animation: none; }
+  .vault-list-status__row {
+    animation: none;
+  }
 }
 </style>

@@ -42,7 +42,9 @@ const sections = computed(() =>
   getVaultSections(listing.vaults.value, listing.synced.value, props.openId, WORDS.vaults),
 )
 
-const isEmpty = computed(() => listing.vaults.value.length === 0 && listing.synced.value.length === 0)
+const isEmpty = computed(
+  () => listing.vaults.value.length === 0 && listing.synced.value.length === 0,
+)
 const isLoading = computed(() => listing.isLoadingLocal.value || listing.isLoadingSync.value)
 const listingProblem = computed(() => listing.localProblem.value || listing.syncProblem.value)
 const hasStatus = computed(() => isEmpty.value || listingProblem.value !== '')
@@ -92,7 +94,10 @@ function onOpenSearch(close: () => void): void {
     @choose="onChoose"
     @act="onCreate"
   >
-    <template v-if="listing.isLinked.value === false || $slots.health || hasStatus" #head="{ close }">
+    <template
+      v-if="listing.isLinked.value === false || $slots.health || hasStatus"
+      #head="{ close }"
+    >
       <slot name="health" />
       <button
         v-if="listing.isLinked.value === false"

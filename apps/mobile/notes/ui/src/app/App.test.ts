@@ -278,17 +278,32 @@ describe('App and the vaults of the phone', () => {
       'vault-1': ['Cooking.md'],
       'vault-2': ['Seeds.md'],
     }
-    vi.stubGlobal(
-      'fetch',
-      stubVaultsFetch(core, (method) =>
-        method === 'ListFiles' ? { entries: (notesOf[core.getOpenId()] ?? []).map(note) } : {},
-      ),
+    const answerCore = stubVaultsFetch(core, (method) =>
+      method === 'ListFiles' ? { entries: (notesOf[core.getOpenId()] ?? []).map(note) } : {},
     )
+    let releaseList!: () => void
+    const waiting = new Promise<void>((resolve) => {
+      releaseList = resolve
+    })
+    let listRequests = 0
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init)
+      if (request.url.endsWith('/ListVaults')) {
+        listRequests += 1
+        await waiting
+      }
+      return answerCore(request)
+    })
     const app = mount(App, { attachTo: document.body })
     await flushPromises()
     expect(getListedPaths(app)).toStrictEqual(['Cooking.md'])
+    expect(listRequests).toBe(1)
 
     await getButton(app, 'numen, switch vault').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('[role="dialog"] [aria-label="Loading vaults"]')).not.toBeNull()
+    expect(listRequests).toBe(1)
+    releaseList()
     await flushPromises()
     const garden = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
       (button) => button.textContent?.includes('Garden'),

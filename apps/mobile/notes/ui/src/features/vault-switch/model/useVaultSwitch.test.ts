@@ -31,7 +31,11 @@ const IDENTITY = {
 
 function switchVaults(
   core: VaultsCore,
-  options: { failing?: readonly string[]; isLinked?: boolean; beforeList?: () => Promise<void> } = {},
+  options: {
+    failing?: readonly string[]
+    isLinked?: boolean
+    beforeList?: () => Promise<void>
+  } = {},
 ) {
   const answerCore = stubVaultsFetch(core, (method) =>
     method === 'GetIdentity' && options.isLinked === true ? { identity: IDENTITY } : {},
@@ -113,7 +117,9 @@ describe('useVaultSwitch', () => {
   it('shares the pending local request with a second load', async () => {
     const core = createVaultsCore([FIRST])
     let release!: () => void
-    const waiting = new Promise<void>((resolve) => { release = resolve })
+    const waiting = new Promise<void>((resolve) => {
+      release = resolve
+    })
     const { vaults } = switchVaults(core, { beforeList: () => waiting })
 
     const first = vaults.listing.load()
@@ -161,7 +167,9 @@ describe('useVaultSwitch', () => {
   })
 
   it('keeps both lists and shows why when a Sync refresh fails', async () => {
-    const { vaults, failingNow } = switchVaults(createVaultsCore([FIRST], [BOOKS]), { isLinked: true })
+    const { vaults, failingNow } = switchVaults(createVaultsCore([FIRST], [BOOKS]), {
+      isLinked: true,
+    })
     await vaults.listing.load()
 
     failingNow.add('ListRemoteVaults')

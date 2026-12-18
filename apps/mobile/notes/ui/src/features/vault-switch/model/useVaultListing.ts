@@ -56,5 +56,14 @@ export function useVaultListing(api: VaultApi, identity: IdentityApi) {
     await Promise.all([localRequest, syncRequest])
   }
 
-  return { vaults, synced, isLinked, localProblem, syncProblem, isLoadingLocal, isLoadingSync, load }
+  return {
+    vaults,
+    synced,
+    isLinked,
+    localProblem,
+    syncProblem,
+    isLoadingLocal,
+    isLoadingSync,
+    load,
+  }
 }
