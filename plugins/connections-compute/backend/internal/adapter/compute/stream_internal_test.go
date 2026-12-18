@@ -2,6 +2,7 @@ package compute
 
 import (
 	"bufio"
+	"encoding/json"
 	"errors"
 	"io"
 	"testing"
@@ -38,5 +39,24 @@ func TestABodyThatStallsIsReadUntilTheWaitAndNoLonger(t *testing.T) {
 
 	if !errors.Is(answer, errSilent) {
 		t.Errorf("answer = %v, want the silence of the server", answer)
+	}
+}
+
+func TestAStreamThatRepeatsWholeToolCallsPastTheLimitIsInvalid(t *testing.T) {
+	state := &chatReader{send: func(*llm.ChatFrame) error { return nil }, calls: nil, finish: "", reason: llm.FinishReason_FINISH_REASON_STOP, isDone: false}
+	var call streamedMessage
+	if err := json.Unmarshal([]byte(`{"tool_calls":[{"id":"call-1","function":{"name":"note_read"}}]}`), &call); err != nil {
+		t.Fatal(err)
+	}
+
+	var err error
+	for range maxStreamedCalls + 1 {
+		if err = state.readMessage(&call); err != nil {
+			break
+		}
+	}
+
+	if _, ok := errors.AsType[*streamError](err); !ok {
+		t.Errorf("err = %v, want an invalid stream", err)
 	}
 }

@@ -298,6 +298,9 @@ func (r *chatReader) readMessage(message *streamedMessage) error {
 		}
 	}
 	for _, call := range message.ToolCalls {
+		if len(r.calls) >= maxStreamedCalls || r.countArguments()+len(call.Function.Arguments) > maxResponseBytes {
+			return &streamError{err: errInvalidStream}
+		}
 		r.calls = append(r.calls, &llm.ToolCall{Id: call.ID, Name: call.Function.Name, ArgumentsJson: call.Function.Arguments})
 	}
 	return nil
