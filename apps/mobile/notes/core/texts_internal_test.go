@@ -24,7 +24,7 @@ func TestFileTextFilterReadsTheCommandWithOuterBearerWhitespace(t *testing.T) {
 	})
 	answer := httptest.NewRecorder()
 
-	limitFileTextCalls(token, next).ServeHTTP(answer, request)
+	limitFileTextCalls(token, "md.example.file-text", next).ServeHTTP(answer, request)
 
 	if got := answer.Code; got != http.StatusNoContent {
 		t.Errorf("response status = %d, want %d", got, http.StatusNoContent)

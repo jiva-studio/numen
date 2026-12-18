@@ -5,6 +5,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { Timer } from '@numen/mobile-ui'
+import { createCoreTransport } from '@numen/core-client/testing'
+import { createVaultFile } from '@/entities/file'
+import { createFileTextApi } from '@/features/file-text'
+import { createFileTextClients } from '@/shared/api/clients'
 import { asFailure, asValue } from '@numen/result'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import type { Agent } from '@/features/agent-chat'
@@ -112,6 +116,72 @@ describe('the home screen', () => {
 
     await tap(home, '[data-testid="back"]')
     expect(isCurrent(home, 'Views')).toBe(true)
+  })
+
+  it('transcribes a vault recording and shows the live text on its page', async () => {
+    const path = 'Talks/Spring tide.mp3'
+    const commands: Array<{ command: string; path: string; pluginId: string }> = []
+    let refresh: () => void = () => undefined
+    let isReady = false
+    const timer: Timer = {
+      start: (run) => {
+        refresh = run
+        return 1
+      },
+      stop: () => undefined,
+    }
+    const fileText = createFileTextApi(
+      createFileTextClients(
+        createCoreTransport({
+          pluginCommands: {
+            runPluginCommand: (request) => {
+              commands.push({
+                command: request.command,
+                path: request.path,
+                pluginId: request.pluginId,
+              })
+              return {}
+            },
+          },
+          texts: {
+            readLiveText: (request) =>
+              isReady && request.path === path
+                ? {
+                    version: { kind: 'transcript' },
+                    segments: [{ text: 'The moon pulls the sea.' }],
+                  }
+                : {},
+          },
+        }),
+      ),
+    )
+    const phone = createStoryPhone()
+    const home = await mountHome(
+      {
+        files: {
+          ...phone.files,
+          text: fileText,
+          listVaultFiles: () => Promise.resolve([createVaultFile(path, false, false)]),
+        },
+        device: { timer, keyboard: NO_KEYBOARD, storage: createMemoryStorage() },
+      },
+      phone,
+    )
+    await tap(home, 'button[aria-label="Notes"]')
+    await tap(home, '[data-testid="file-row"][data-path="Talks/Spring tide.mp3"]')
+    expect(home.get('[data-testid="file-text-page"] h1').text()).toBe('Spring tide.mp3')
+
+    await tap(home, '[data-testid="file-text-page"] button')
+    expect(commands).toStrictEqual([{ command: 'app:file.createText', path, pluginId: '' }])
+    expect(home.get('[data-testid="file-text-page"] [role="status"]').text()).toContain('requested')
+    isReady = true
+    refresh()
+    await flushPromises()
+
+    expect(home.get('[data-testid="file-text-page"]').text()).toContain('The moon pulls the sea.')
+    await tap(home, '[data-testid="back"]')
+    expect(isCurrent(home, 'Views')).toBe(true)
+    home.unmount()
   })
 
   it('lists the note it opened under Recent', async () => {
