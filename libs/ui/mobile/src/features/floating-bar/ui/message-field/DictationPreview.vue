@@ -8,7 +8,11 @@ const props = defineProps<{ before: string; parts: readonly string[]; scrollTop:
 const emit = defineEmits<{ settled: [] }>()
 
 /* --------------------------------- State ---------------------------------- */
-const lastWord = computed(() => props.parts.findLastIndex((part) => part.trim()))
+const lastWord = computed(() => {
+  let index = props.parts.length - 1
+  while (index >= 0 && !props.parts[index]?.trim()) index--
+  return index
+})
 
 /* -------------------------------- Handlers -------------------------------- */
 function onAnimationEnd(index: number): void {
