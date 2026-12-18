@@ -4,12 +4,14 @@
  */
 import {
   createBearerTransport,
+  createCommandRpc,
   createConnectionCallRpc,
   createFileRpc,
   createIdentityRpc,
   createNoteRpc,
   createRemoteVaultRpc,
   createSearchRpc,
+  createTextRpc,
   createVaultRpc,
   createVaultsRpc,
   type Transport,
@@ -32,6 +34,13 @@ export function createMobileClients(transport: Transport) {
 }
 
 export type MobileClients = ReturnType<typeof createMobileClients>
+
+/** The clients used to create and read the text of a file. */
+export function createFileTextClients(transport: Transport) {
+  return { commands: createCommandRpc(transport), texts: createTextRpc(transport) }
+}
+
+export type FileTextClients = ReturnType<typeof createFileTextClients>
 
 /**
  * Starts the core through the native plugin and returns the loopback transport for its port and the caller of the

@@ -44,7 +44,7 @@ export function createTranscriptContent(options: TranscriptContentOptions) {
   /** Whether the live text has no times, such as an article: it is shown as it is and not edited. */
   const isArticle = ref(false)
   const pageUrl = ref('')
-  /** The handlers that create the text of the recording, one per plugin. */
+  /** The choices offered by the handlers that create the text of the recording. */
   const textItems = shallowRef<readonly CommandItem[]>([])
   const canCreateText = computed(() => textItems.value.length > 0)
   const isWorking = ref(false)

@@ -38,6 +38,9 @@ const (
 	// PluginCommandServiceRunCommandProcedure is the fully-qualified name of the PluginCommandService's
 	// RunCommand RPC.
 	PluginCommandServiceRunCommandProcedure = "/numen.v1.PluginCommandService/RunCommand"
+	// PluginCommandServiceListCommandItemsProcedure is the fully-qualified name of the
+	// PluginCommandService's ListCommandItems RPC.
+	PluginCommandServiceListCommandItemsProcedure = "/numen.v1.PluginCommandService/ListCommandItems"
 	// CommandServiceListCommandsProcedure is the fully-qualified name of the CommandService's
 	// ListCommands RPC.
 	CommandServiceListCommandsProcedure = "/numen.v1.CommandService/ListCommands"
@@ -53,6 +56,8 @@ const (
 type PluginCommandServiceClient interface {
 	// RunCommand runs one command the manifest declares.
 	RunCommand(context.Context, *connect.Request[v1.RunCommandRequest]) (*connect.Response[v1.RunCommandResponse], error)
+	// ListCommandItems lists the items the backend offers for a command over a file.
+	ListCommandItems(context.Context, *connect.Request[v1.PluginCommandServiceListCommandItemsRequest]) (*connect.Response[v1.PluginCommandServiceListCommandItemsResponse], error)
 }
 
 // NewPluginCommandServiceClient constructs a client for the numen.v1.PluginCommandService service.
@@ -72,12 +77,19 @@ func NewPluginCommandServiceClient(httpClient connect.HTTPClient, baseURL string
 			connect.WithSchema(pluginCommandServiceMethods.ByName("RunCommand")),
 			connect.WithClientOptions(opts...),
 		),
+		listCommandItems: connect.NewClient[v1.PluginCommandServiceListCommandItemsRequest, v1.PluginCommandServiceListCommandItemsResponse](
+			httpClient,
+			baseURL+PluginCommandServiceListCommandItemsProcedure,
+			connect.WithSchema(pluginCommandServiceMethods.ByName("ListCommandItems")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // pluginCommandServiceClient implements PluginCommandServiceClient.
 type pluginCommandServiceClient struct {
-	runCommand *connect.Client[v1.RunCommandRequest, v1.RunCommandResponse]
+	runCommand       *connect.Client[v1.RunCommandRequest, v1.RunCommandResponse]
+	listCommandItems *connect.Client[v1.PluginCommandServiceListCommandItemsRequest, v1.PluginCommandServiceListCommandItemsResponse]
 }
 
 // RunCommand calls numen.v1.PluginCommandService.RunCommand.
@@ -85,10 +97,17 @@ func (c *pluginCommandServiceClient) RunCommand(ctx context.Context, req *connec
 	return c.runCommand.CallUnary(ctx, req)
 }
 
+// ListCommandItems calls numen.v1.PluginCommandService.ListCommandItems.
+func (c *pluginCommandServiceClient) ListCommandItems(ctx context.Context, req *connect.Request[v1.PluginCommandServiceListCommandItemsRequest]) (*connect.Response[v1.PluginCommandServiceListCommandItemsResponse], error) {
+	return c.listCommandItems.CallUnary(ctx, req)
+}
+
 // PluginCommandServiceHandler is an implementation of the numen.v1.PluginCommandService service.
 type PluginCommandServiceHandler interface {
 	// RunCommand runs one command the manifest declares.
 	RunCommand(context.Context, *connect.Request[v1.RunCommandRequest]) (*connect.Response[v1.RunCommandResponse], error)
+	// ListCommandItems lists the items the backend offers for a command over a file.
+	ListCommandItems(context.Context, *connect.Request[v1.PluginCommandServiceListCommandItemsRequest]) (*connect.Response[v1.PluginCommandServiceListCommandItemsResponse], error)
 }
 
 // NewPluginCommandServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -104,10 +123,18 @@ func NewPluginCommandServiceHandler(svc PluginCommandServiceHandler, opts ...con
 		connect.WithSchema(pluginCommandServiceMethods.ByName("RunCommand")),
 		connect.WithHandlerOptions(opts...),
 	)
+	pluginCommandServiceListCommandItemsHandler := connect.NewUnaryHandler(
+		PluginCommandServiceListCommandItemsProcedure,
+		svc.ListCommandItems,
+		connect.WithSchema(pluginCommandServiceMethods.ByName("ListCommandItems")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.v1.PluginCommandService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PluginCommandServiceRunCommandProcedure:
 			pluginCommandServiceRunCommandHandler.ServeHTTP(w, r)
+		case PluginCommandServiceListCommandItemsProcedure:
+			pluginCommandServiceListCommandItemsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -121,6 +148,10 @@ func (UnimplementedPluginCommandServiceHandler) RunCommand(context.Context, *con
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.PluginCommandService.RunCommand is not implemented"))
 }
 
+func (UnimplementedPluginCommandServiceHandler) ListCommandItems(context.Context, *connect.Request[v1.PluginCommandServiceListCommandItemsRequest]) (*connect.Response[v1.PluginCommandServiceListCommandItemsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.PluginCommandService.ListCommandItems is not implemented"))
+}
+
 // CommandServiceClient is a client for the numen.v1.CommandService service.
 type CommandServiceClient interface {
 	// ListCommands lists the commands of every enabled plugin, in the order of
@@ -131,7 +162,7 @@ type CommandServiceClient interface {
 	RunPluginCommand(context.Context, *connect.Request[v1.RunPluginCommandRequest]) (*connect.Response[v1.RunPluginCommandResponse], error)
 	// ListCommandItems lists the items each of the commands offers over a path:
 	// for a command whose when names version.*, the text versions of the file
-	// over which it holds. A command without items offers none.
+	// over which it holds. A file handler may also offer items from its backend.
 	ListCommandItems(context.Context, *connect.Request[v1.ListCommandItemsRequest]) (*connect.Response[v1.ListCommandItemsResponse], error)
 }
 
@@ -199,7 +230,7 @@ type CommandServiceHandler interface {
 	RunPluginCommand(context.Context, *connect.Request[v1.RunPluginCommandRequest]) (*connect.Response[v1.RunPluginCommandResponse], error)
 	// ListCommandItems lists the items each of the commands offers over a path:
 	// for a command whose when names version.*, the text versions of the file
-	// over which it holds. A command without items offers none.
+	// over which it holds. A file handler may also offer items from its backend.
 	ListCommandItems(context.Context, *connect.Request[v1.ListCommandItemsRequest]) (*connect.Response[v1.ListCommandItemsResponse], error)
 }
 

@@ -13,6 +13,7 @@ import { ScreenSwitch } from '@numen/mobile-ui'
 import { useRecentNotes } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
 import { ChatPage, ModelSheet } from '@/features/agent-chat'
+import { FileTextPage } from '@/features/file-text'
 import { PluginHealthLines, usePluginHealth } from '@/features/plugin-health'
 import { VaultSheet } from '@/features/vault-switch'
 import { findPageChat, findPageFile } from '../../lib/home'
@@ -21,6 +22,7 @@ import { useAgentTalk } from '../../model/useAgentTalk'
 import { useNewNote } from '../../model/useNewNote'
 import { useNotice } from '../../model/useNotice'
 import { usePage } from '../../model/usePage'
+import { useRecordingPage } from '../../model/useRecordingPage'
 import { useVaultItems } from '../../model/useVaultItems'
 import { useSearch } from '../../model/useSearch'
 import HomeFoot from '../HomeFoot/HomeFoot.vue'
@@ -54,6 +56,7 @@ const isSwitching = ref(false)
 const notice = useNotice(props.device.timer)
 const search = useSearch(props.files, props.device.timer, notice.show)
 const pages = usePage()
+const { recording, fileText } = useRecordingPage(props.files.text, props.device.timer, pages)
 const recent = useRecentNotes(props.vault.id, props.device.storage, props.device.timer)
 const items = useVaultItems({
   files: props.files,
@@ -159,6 +162,12 @@ function onBack(): void {
         :is-editing="items.note.isEditing.value"
         @update:prose="items.note.editor.value.setProse"
         @open="onOpenItem"
+      />
+      <FileTextPage
+        v-else-if="recording"
+        :title="recording.title"
+        :state="fileText.state.value"
+        @transcribe="fileText.transcribe"
       />
       <ChatPage
         v-else-if="chat"
