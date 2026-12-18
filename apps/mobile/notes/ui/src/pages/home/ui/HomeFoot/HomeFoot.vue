@@ -122,6 +122,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         <PageButtons
           :is-note="page.kind === 'note'"
           :is-editing="page.isEditing"
+          :is-embedded="page.kind === 'chat'"
           @back="emit('back')"
           @edit="emit('edit')"
         />

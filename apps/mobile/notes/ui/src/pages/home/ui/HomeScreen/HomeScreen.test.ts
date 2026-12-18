@@ -345,6 +345,94 @@ describe('the home screen', () => {
     expect(isCurrent(home, 'Plex')).toBe(true)
   })
 
+  it('uses the opening note until Plex reports its focused note', async () => {
+    const asked: Question[] = []
+    const home = await mountHome({
+      agent: createListeningAgent(asked),
+      message: 'Add a child note',
+    })
+
+    await tap(home, '.message-field__agent')
+    await tap(home, '.message-field__agent')
+
+    expect(asked[0]?.screen).toEqual({
+      kind: 'plex',
+      notePath: 'Garden.md',
+    })
+  })
+
+  it('captures the Plex note path when sending', async () => {
+    const phone = createStoryPhone()
+    const asked: Question[] = []
+    let readIdentity = phone.identity.getIdentity
+    const home = await mountHome(
+      {
+        agent: createListeningAgent(asked),
+        identity: { ...phone.identity, getIdentity: () => readIdentity() },
+        message: 'Add a child note',
+        plexPath: 'Beds/Compost.md',
+      },
+      phone,
+    )
+    await tap(home, '.message-field__agent')
+
+    const identity = await phone.identity.getIdentity()
+    let finishIdentity: () => void = () => undefined
+    readIdentity = () => new Promise((resolve) => (finishIdentity = () => resolve(identity)))
+    await tap(home, '.message-field__agent')
+    await home.setProps({ plexPath: 'Garden.md' })
+    finishIdentity()
+    await flushPromises()
+
+    expect(asked[0]?.screen).toEqual({
+      kind: 'plex',
+      notePath: 'Beds/Compost.md',
+    })
+  })
+
+  it.each(['Notes', 'Chats'])('omits the Plex context when sending from %s', async (view) => {
+    const asked: Question[] = []
+    const home = await mountHome({
+      agent: createListeningAgent(asked),
+      message: 'Add a child note',
+      plexPath: 'Beds/Compost.md',
+    })
+    await tap(home, `button[aria-label="${view}"]`)
+    await tap(home, '.message-field__agent')
+    await tap(home, '.message-field__agent')
+    expect(asked[0]).toBeDefined()
+    expect(asked[0]?.screen).toBeUndefined()
+  })
+
+  it('loads models before sending and shares that load with the first message', async () => {
+    const asked: Question[] = []
+    const listening = createListeningAgent(asked)
+    const models = await listening.listModels()
+    let resolveModels: (value: typeof models) => void = () => undefined
+    const loading = new Promise<typeof models>((resolve) => (resolveModels = resolve))
+    let loadCount = 0
+    const home = await mountHome({
+      message: 'Water the beans',
+      agent: {
+        ...listening,
+        listModels: () => {
+          loadCount++
+          return loading
+        },
+      },
+    })
+    expect(loadCount).toBe(1)
+    await home.get('.message-field__agent').trigger('click')
+    await home.get('.message-field__agent').trigger('click')
+    await flushPromises()
+    expect(loadCount).toBe(1)
+    expect(asked).toEqual([])
+
+    resolveModels(models)
+    await flushPromises()
+    expect(asked[0]?.model?.title).toBe('Heron')
+  })
+
   it('says in the card why the agent gave no reply, and keeps the message in its chat', async () => {
     const silent = {
       ...agent,
@@ -358,6 +446,17 @@ describe('the home screen', () => {
     expect(home.get('[role="status"]').text()).toContain('No connection answers the agent')
     await tap(home, 'button[aria-label="Chats"]')
     expect(home.get('section[aria-label="Chats"]').text()).toContain('Water the beans')
+  })
+
+  it('returns to the chat list from Back inside the message field', async () => {
+    const home = await mountHome()
+    await tap(home, 'button[aria-label="Chats"]')
+    await tap(home, '.chats-view__row')
+    expect(isCurrent(home, 'Page')).toBe(true)
+    expect(home.findAll('[data-testid="back"]')).toHaveLength(1)
+
+    await tap(home, '.message-field__box [data-testid="back"]')
+    expect(isCurrent(home, 'Chats')).toBe(true)
   })
 
   it('opens Numen Sync, where the identity is made, for a message sent on a phone with no identity', async () => {

@@ -43,7 +43,11 @@ function onVaultOpened(vault: Vault): void {
       :watch-vault="services.watchVault"
       :device="{
         ...services.device,
-        dictation: { error: dictation.error.value, isFinishing: dictation.isFinishing.value },
+        dictation: {
+          error: dictation.error.value,
+          recognition: dictation.recognition.value,
+          isFinishing: dictation.isFinishing.value,
+        },
       }"
       :requested="services.focus.requested.value"
       :plex-path="services.focus.plexPath.value"

@@ -1,8 +1,9 @@
 import { computed, ref, shallowRef } from 'vue'
-import { reportFailure, runInBackground } from '@numen/ui'
+import { reportFailure, runInBackground, type Clock } from '@numen/ui'
 import {
   getChatTitle,
   type AgentModel,
+  type AgentScreenContext,
   type Ask,
   type Chat,
   type ChatTurn,
@@ -23,6 +24,7 @@ interface ChatsOptions {
   readonly now: string
   readonly vaultId: string
   readonly getModel: () => Promise<AgentModel | null>
+  readonly clock: Pick<Clock, 'now'>
 }
 
 /** The reply the agent is giving now, the chat it goes to, and the run it is of. */
@@ -30,6 +32,11 @@ interface Live {
   readonly chatId: string
   readonly run: number
   readonly turn: LiveTurn
+}
+
+interface SendSnapshot {
+  readonly startedAt?: number
+  readonly screen?: AgentScreenContext | undefined
 }
 
 /**
@@ -40,7 +47,7 @@ interface Live {
  * chat has, so the agent never resumes another conversation under it.
  */
 export function useChats(options: ChatsOptions) {
-  const { ask, now, getModel } = options
+  const { ask, now, getModel, clock } = options
   const chats = ref<readonly Chat[]>(options.initial)
   const live = shallowRef<Live | null>(null)
   const shown = shallowRef<Card | null>(null)
@@ -75,7 +82,12 @@ export function useChats(options: ChatsOptions) {
       }
   }
 
-  const sendTo = async (text: string, inChat: string | null): Promise<void> => {
+  const sendTo = async (
+    text: string,
+    inChat: string | null,
+    snapshot: SendSnapshot,
+  ): Promise<void> => {
+    const { startedAt = clock.now(), screen } = snapshot
     const chatId = inChat ?? current ?? crypto.randomUUID()
     const run = (runs += 1)
     current = chatId
@@ -83,8 +95,19 @@ export function useChats(options: ChatsOptions) {
     const waiting: LiveTurn = { step: '', text: '', isRunning: true }
     live.value = { chatId, run, turn: waiting }
     shown.value = inChat === null ? { chatId, run, ...waiting } : null
-    const question = { text, chatId, vaultId: options.vaultId, model: await getModel() }
-    const answered = await ask(question, (turn) => showTurn(chatId, run, turn))
+    const modelStartedAt = clock.now()
+    const model = await getModel()
+    const readyAt = clock.now()
+    recordTiming('model-resolution', modelStartedAt, readyAt)
+    recordTiming('request-ready', startedAt, readyAt)
+
+    const measureFirstText = createFirstTextMeasurement(clock, startedAt, readyAt)
+    const question = addScreenContext({ text, chatId, vaultId: options.vaultId, model }, screen)
+    const answered = await ask(question, (turn) => {
+      measureFirstText(turn)
+      showTurn(chatId, run, turn)
+    })
+    recordTiming('total', startedAt, clock.now())
     const reply = answered.ok ? answered.value : { text: answered.error }
     addTurns(chatId, text, [{ ...reply, isMine: false }])
     settle(chatId, run, reply)
@@ -94,8 +117,8 @@ export function useChats(options: ChatsOptions) {
     chats,
     card: computed(() => shown.value),
     live: computed(() => live.value),
-    send: (text: string, inChat: string | null): void =>
-      runInBackground(sendTo(text, inChat), reportFailure),
+    send: (text: string, inChat: string | null, snapshot: SendSnapshot = {}): void =>
+      runInBackground(sendTo(text, inChat, snapshot), reportFailure),
     dismiss: (): void => {
       shown.value = null
     },
@@ -103,4 +126,28 @@ export function useChats(options: ChatsOptions) {
       current = chatId
     },
   }
+}
+
+function addScreenContext(
+  question: Parameters<Ask>[0],
+  screen?: AgentScreenContext,
+): Parameters<Ask>[0] {
+  return screen ? { ...question, screen } : question
+}
+
+function createFirstTextMeasurement(clock: Pick<Clock, 'now'>, startedAt: number, readyAt: number) {
+  let hasText = false
+  return (turn: LiveTurn): void => {
+    if (hasText || turn.text.trim() === '') return
+    hasText = true
+    const firstTextAt = clock.now()
+    recordTiming('first-text', startedAt, firstTextAt)
+    recordTiming('response-first-text', readyAt, firstTextAt)
+  }
+}
+
+function recordTiming(phase: string, start: number, end: number): void {
+  const name = `numen.agent.${phase}`
+  performance.clearMeasures(name)
+  performance.measure(name, { start, end })
 }

@@ -5,8 +5,8 @@
  * takes the bar: a search moves the capsule and the agent button aside, a
  * message moves the capsule and the search aside. When a page is open over
  * the views, the capsule and the search sink and the page's own buttons (the
- * `page` slot) rise in their place; a pinned message field stays open beside
- * them. The bar keeps clear of the home indicator, and rises above the
+ * `page` slot) rise in their place. A pinned message field holds the page's
+ * leading control. The bar keeps clear of the home indicator and rises above the
  * on-screen keyboard while one is up.
  */
 import { computed } from 'vue'
@@ -47,9 +47,6 @@ const places = computed(() =>
 const keyboardInset = useKeyboardInset(props.device?.keyboard ?? browserKeyboard)
 
 const searchRest = computed(() => getSearchRest(props.views.length))
-const messageStart = computed(() =>
-  props.isPinned ? 'calc(var(--numen-float-size) + 0.5rem)' : '0rem',
-)
 
 function onOpenAvatar(): void {
   emit('open-avatar')
@@ -67,6 +64,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
 <template>
   <div class="numen floating-bar" :style="{ '--keyboard': `${keyboardInset}px` }">
     <div
+      v-if="!isPinned"
       class="floating-bar__part floating-bar__page"
       :class="`floating-bar--${places.page}`"
       :inert="places.page !== 'shown' || undefined"
@@ -105,13 +103,16 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       :class="`floating-bar--${places.agent}`"
       :inert="places.agent !== 'shown' || undefined"
       :is-pinned="isPinned"
-      :start-inset="messageStart"
       :words="words.message"
       :timer="device?.timer ?? browserTimer"
       :dictation="device?.dictation"
       @send="onSend"
       @record="onRecord"
-    />
+    >
+      <template v-if="isPinned && $slots.page" #leading>
+        <slot name="page" />
+      </template>
+    </MessageField>
   </div>
 </template>
 
