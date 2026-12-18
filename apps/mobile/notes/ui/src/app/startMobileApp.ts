@@ -11,6 +11,7 @@ import {
   type NoteApi,
   type RecentStorage,
 } from '@/entities/note'
+import { createSearchSettingsApi, type SearchSettingsApi } from '@/entities/semantic-search'
 import { createSyncApi, type SyncApi } from '@/entities/synced-vault'
 import {
   createVaultApi,
@@ -24,7 +25,7 @@ import { createAgentApi, type Agent } from '@/features/agent-chat'
 import { createDictationApi, type DictationApi } from '@/features/dictation'
 import { createFileTextApi, type FileTextApi } from '@/features/file-text'
 import { createPluginHealthApi, type PluginHealthApi } from '@/features/plugin-health'
-import { createFileTextClients, createMobileClients, startCore } from '@/shared/api/clients'
+import { createFileTextClients, createMobileClients, createSettingsClients, startCore } from '@/shared/api/clients'
 import { createDevicePreferences } from '@/shared/api/devicePreferences'
 import { formatError } from '@/shared/api/errors'
 import { NumenCore } from '@/shared/api/numenCore'
@@ -46,6 +47,7 @@ interface MobileServices {
   readonly sync: SyncApi
   readonly words: RecoveryWordsApi
   readonly menu: { readonly vaults: VaultApi; readonly health: PluginHealthApi }
+  readonly searchSettings: SearchSettingsApi
   readonly openVault: ShallowRef<Vault>
   readonly device: {
     readonly timer: Timer
@@ -126,6 +128,10 @@ export async function startMobileApp(): Promise<MobileServices> {
     menu: { vaults, health: createPluginHealthApi(transport) },
     openVault,
     words: createRecoveryWordsApi(),
+    searchSettings: createSearchSettingsApi({
+      ...createSettingsClients(transport),
+      connectionCalls: clients.connectionCalls,
+    }),
     device: { timer: browserTimer, keyboard: browserKeyboard, storage: createDevicePreferences() },
   }
 }

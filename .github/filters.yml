@@ -229,6 +229,12 @@ mobile:
   - plugins/connections-compute/manifest.json
   - plugins/connections-compute/go.mod
   - plugins/connections-compute/backend/**
+  - plugins/engines-embeddings/*.go
+  - plugins/engines-embeddings/manifest.json
+  - plugins/engines-embeddings/go.mod
+  - plugins/engines-embeddings/backend/**
+  - libs/shared/onnx/**
+  - libs/shared/tokenizer/**
   - apps/mobile/notes/*.go
   - apps/mobile/notes/go.mod
   - apps/mobile/notes/go.sum

@@ -1,0 +1,14 @@
+/** The plugin of semantic search, found by its capability, and whether it is on. */
+export interface SemanticSearch {
+  readonly pluginId: string
+  readonly isOn: boolean
+}
+
+/** One recipe the index keeps vectors of. The name is empty for vectors kept before names were recorded; the size is in bytes. */
+export interface VectorRecipe {
+  readonly recipe: string
+  readonly name: string
+  readonly width: number
+  readonly size: number
+  readonly isCurrent: boolean
+}

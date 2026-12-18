@@ -1,14 +1,15 @@
 <script setup lang="ts">
 /**
  * The sheet of vaults that the avatar opens, listed each time it opens: the vaults of the phone with the open one
- * marked, the synced vaults that are not on the phone yet, "Settings" (emitted as `open-settings`) and "New vault";
- * once the phone is known to have no identity, "Turn on sync" (emitted as `open-settings` too) heads the list. The
- * vault the core opened from a choice is emitted as `opened`; a vault that does not open is emitted as `error` with
- * the reason. `busy` is true while a vault opens, when the vault on the screen is no longer the one the core serves.
- * The `health` slot is drawn at the head of the list, above "Turn on sync".
+ * marked, the synced vaults that are not on the phone yet, "Search" (emitted as `open-search`), "Settings" (emitted as
+ * `open-settings`) and "New vault"; once the phone is known to have no identity, "Turn on sync" (emitted as
+ * `open-settings` too) heads the list. The vault the core opened from a choice is emitted as `opened`; a vault that
+ * does not open is emitted as `error` with the reason. `busy` is true while a vault opens, when the vault on the
+ * screen is no longer the one the core serves. The `health` slot is drawn at the head of the list, above "Turn on
+ * sync".
  */
 import { computed, watch } from 'vue'
-import { Cloud, Settings } from '@lucide/vue'
+import { Cloud, Search, Settings } from '@lucide/vue'
 import { ChoiceSheet, SheetButton } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { IdentityApi } from '@/entities/identity'
@@ -28,6 +29,7 @@ const emit = defineEmits<{
   error: [text: string]
   busy: [isBusy: boolean]
   'open-settings': []
+  'open-search': []
 }>()
 
 defineSlots<{ health?: () => unknown }>()
@@ -60,6 +62,11 @@ function onOpenSettings(close: () => void): void {
   close()
   emit('open-settings')
 }
+
+function onOpenSearch(close: () => void): void {
+  close()
+  emit('open-search')
+}
 </script>
 
 <template>
@@ -87,6 +94,12 @@ function onOpenSettings(close: () => void): void {
       </button>
     </template>
     <template #end="{ close }">
+      <SheetButton
+        :label="WORDS.search"
+        :icon="Search"
+        data-testid="open-search"
+        @click="onOpenSearch(close)"
+      />
       <SheetButton
         :label="WORDS.settings"
         :icon="Settings"

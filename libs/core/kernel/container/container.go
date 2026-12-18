@@ -160,7 +160,7 @@ func getPluginEndpoints(endpoints *PluginEndpoints) *PluginEndpoints {
 
 func getRunningExecution(exec *PluginExecution, safeMode bool) *PluginExecution {
 	if safeMode {
-		return newAbsentExecution(plugindomain.Disabled, errSafeMode)
+		return newAbsentExecution(plugindomain.Disabled, plugindomain.ErrSafeMode)
 	}
 	return getPluginExecution(exec)
 }
@@ -241,9 +241,10 @@ func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEnd
 	runtime := getRunningExecution(exec, safeMode).Runtime
 	binding := sourcebridge.Binding{
 		Activator:    runtime.Starter,
-		Plugins:      sourcebridge.PluginAccess{CapabilityResolver: runtime.Resolver, ConfigWatcher: runtime.ConfigWatcher},
+		Plugins:      sourcebridge.PluginAccess{CapabilityResolver: runtime.Resolver, PluginLister: runtime.Listing, ConfigWatcher: runtime.ConfigWatcher},
 		Descriptions: getPluginEndpoints(endpoints).sourceDescriptions,
 		Chunks:       res.chunks,
+		Clock:        GetClock(res),
 	}
 	follow := pluginhealth.NewFollowSearchSource(pluginhealth.NewReportSearchSource(exec.Health))
 	return sourcehealth.NewOpener(binding.OpenSource, follow).OpenSource

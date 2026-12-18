@@ -5,7 +5,7 @@
   "protocol": 1,
   "description": "Meaning-based search across your notes, books, and recordings",
   "capabilities": ["search.source"],
-  "targets": ["desktop.notes"],
+  "targets": ["desktop.notes", "mobile.notes"],
   "contributes": { "category": "engines", "icon": "sparkles" },
   "permissions": ["vault:read", "index:read", "dependency:fetch"],
   "compute": { "accelerator": true, "threads": true },
@@ -185,6 +185,7 @@
       "options": [
         {
           "value": "local",
+          "dependencies": ["onnxruntime"],
           "title": "Local model",
           "detail": "Runs an embedding model on this machine"
         },

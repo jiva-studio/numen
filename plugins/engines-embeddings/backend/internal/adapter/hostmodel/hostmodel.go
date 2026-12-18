@@ -5,10 +5,12 @@ package hostmodel
 import (
 	"context"
 	"errors"
+	"net/http"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/ports"
 )
@@ -24,14 +26,14 @@ func New(caller connection.Caller, clock ports.Clock) Models {
 	return Models{caller: caller, clock: clock}
 }
 
-// OpenFromEnvironment returns the opening of the connections of the host the process environment names.
-func OpenFromEnvironment(clock ports.Clock) ports.OpenModels {
+// OpenFromHost returns the opening of the connections of the host that endpoint names when it is opened.
+func OpenFromHost(endpoint func() (hostcall.Endpoint, error), clock ports.Clock) ports.OpenModels {
 	return func() (ports.Models, error) {
-		client, err := connection.NewClientFromEnv()
+		host, err := endpoint()
 		if err != nil {
 			return nil, err
 		}
-		return New(client, clock), nil
+		return New(connection.NewClient(http.DefaultClient, host.BaseURL, host.Token), clock), nil
 	}
 }
 

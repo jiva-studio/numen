@@ -193,7 +193,7 @@ func (a *Activation) prepareSupervisor(pluginID string) (manifest.DiscoveredPlug
 		return manifest.DiscoveredPlugin{}, nil, errHostClosed
 	}
 	if a.mode.IsSafeMode() {
-		return manifest.DiscoveredPlugin{}, nil, &plugindomain.UnavailableError{PluginID: pluginID, Reason: plugindomain.Disabled, Err: ErrSafeModeActive}
+		return manifest.DiscoveredPlugin{}, nil, &plugindomain.UnavailableError{PluginID: pluginID, Reason: plugindomain.Disabled, Err: plugindomain.ErrSafeMode}
 	}
 
 	p, ok := a.set.getKnownPlugin(pluginID)
