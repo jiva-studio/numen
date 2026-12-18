@@ -121,9 +121,6 @@ function onKeyDown(event: KeyboardEvent): void {
       <p v-if="dictation?.error" class="message-field__feedback" role="alert">
         {{ dictation.error }}
       </p>
-      <p v-else-if="isFinishing" class="message-field__feedback" role="status">
-        {{ words.finishingDictation }}
-      </p>
       <button
         v-if="!isPinned"
         type="button"

@@ -119,7 +119,8 @@ describe('dictation feedback', () => {
       device: { dictation: { error: null, isFinishing: true } },
     })
 
-    expect(bar.get('[role="status"]').text()).toBe('Finishing dictation…')
+    expect(bar.find('[role="status"]').exists()).toBe(false)
+    expect(bar.get('textarea').attributes('aria-busy')).toBe('true')
     expect(bar.get('textarea').attributes('readonly')).toBeDefined()
     const agent = bar.get('.message-field__agent')
     expect(agent.attributes('disabled')).toBeDefined()
