@@ -24,6 +24,12 @@ import (
 // searchCapability is the capability the window finds the plugin of semantic search by.
 const searchCapability = "search.source"
 
+// searchPlugin is the plugin of semantic search built into the phone.
+const searchPlugin = "md.numen.engines.embeddings"
+
+// computeConnection is the connection to Numen Compute the phone detects.
+const computeConnection = "md.numen.connections.compute/numen-compute/Numen Compute"
+
 // heronNote is a note long enough to be embedded.
 const heronNote = "# Heron\n\nThe heron stands still in the shallow water by the reeds at dawn.\n"
 
@@ -106,9 +112,55 @@ func hasQueryEmbedded(requests []fakecompute.EmbedRequest) bool {
 	})
 }
 
+func findComputeRow(ctx context.Context, t *testing.T, clients phoneClients) *v1.CallRow {
+	t.Helper()
+	var rows []*v1.CallRow
+	waitFor(ctx, t, "the connection to Numen Compute", func() bool {
+		listed, err := clients.calls.ListRows(ctx, connect.NewRequest(&v1.ConnectionCallServiceListRowsRequest{PluginId: "app", Operation: llm.OperationEmbed}))
+		if err != nil {
+			t.Fatalf("ListRows: %v", err)
+		}
+		rows = listed.Msg.GetRows()
+		return len(rows) > 0
+	})
+	if len(rows) != 1 || rows[0].GetConnectionName() != "Numen Compute" {
+		t.Fatalf("the rows of %s are %v, want the one of Numen Compute", llm.OperationEmbed, rows)
+	}
+	return rows[0]
+}
+
+func turnSemanticSearchOn(ctx context.Context, t *testing.T, clients phoneClients, pluginID string, row *v1.CallRow) {
+	t.Helper()
+	writeSearchSettings(ctx, t, clients, pluginID, map[string]any{
+		"enabled":     true,
+		"source":      "connection",
+		"connections": []map[string]string{{"connection": row.GetConnectionId()}},
+	})
+}
+
+func hasCurrentVectors(ctx context.Context, t *testing.T, clients phoneClients, width int) bool {
+	t.Helper()
+	listed, err := clients.recipes.ListVectorRecipes(ctx, connect.NewRequest(&v1.ListVectorRecipesRequest{}))
+	if err != nil {
+		t.Fatalf("ListVectorRecipes: %v", err)
+	}
+	return slices.ContainsFunc(listed.Msg.GetRecipes(), func(recipe *v1.VectorRecipe) bool {
+		return recipe.GetIsCurrent() && int(recipe.GetWidth()) == width
+	})
+}
+
+func waitForQueryEmbedded(ctx context.Context, t *testing.T, clients phoneClients, stand computeStandIn) {
+	t.Helper()
+	waitFor(ctx, t, "the query embedded by Numen Compute", func() bool {
+		findPaths(ctx, t, clients, "a bird by the water", v1.SearchMode_SEARCH_MODE_HYBRID)
+		return hasQueryEmbedded(stand.compute.ListEmbedRequests())
+	})
+}
+
 // The person turns semantic search on from the window: the window finds the plugin of semantic search by its
 // capability, writes the connection to Numen Compute that the phone detects, and the phone embeds its notes and the
-// query through Compute without a new start. Before, it embeds nothing; turned off again, search finds by the words.
+// query through Compute without a new start. Before, it embeds nothing; turned off again, search finds by the words
+// and sends Compute nothing.
 func TestTheWindowTurnsSemanticSearchOnThroughNumenCompute(t *testing.T) {
 	stand := startComputeStandIn(t)
 	model := embedding.GetComputeModel()
@@ -132,42 +184,47 @@ func TestTheWindowTurnsSemanticSearchOnThroughNumenCompute(t *testing.T) {
 		t.Fatalf("Numen Compute got %d embed requests while semantic search is off", len(sent))
 	}
 
-	var rows []*v1.CallRow
-	waitFor(ctx, t, "the connection to Numen Compute", func() bool {
-		listed, err := clients.calls.ListRows(ctx, connect.NewRequest(&v1.ConnectionCallServiceListRowsRequest{PluginId: "app", Operation: llm.OperationEmbed}))
-		if err != nil {
-			t.Fatalf("ListRows: %v", err)
-		}
-		rows = listed.Msg.GetRows()
-		return len(rows) > 0
-	})
-	if len(rows) != 1 || rows[0].GetConnectionName() != "Numen Compute" {
-		t.Fatalf("the rows of %s are %v, want the one of Numen Compute", llm.OperationEmbed, rows)
-	}
-	writeSearchSettings(ctx, t, clients, plugin.GetId(), map[string]any{
-		"enabled":     true,
-		"source":      "connection",
-		"connections": []map[string]string{{"connection": rows[0].GetConnectionId()}},
-	})
-
-	waitFor(ctx, t, "the vectors of Numen Compute", func() bool {
-		listed, err := clients.recipes.ListVectorRecipes(ctx, connect.NewRequest(&v1.ListVectorRecipesRequest{}))
-		if err != nil {
-			t.Fatalf("ListVectorRecipes: %v", err)
-		}
-		return slices.ContainsFunc(listed.Msg.GetRecipes(), func(recipe *v1.VectorRecipe) bool {
-			return recipe.GetIsCurrent() && int(recipe.GetWidth()) == model.Dimensions
-		})
-	})
-	waitFor(ctx, t, "the query embedded by Numen Compute", func() bool {
-		findPaths(ctx, t, clients, "a bird by the water", v1.SearchMode_SEARCH_MODE_HYBRID)
-		return hasQueryEmbedded(stand.compute.ListEmbedRequests())
-	})
+	turnSemanticSearchOn(ctx, t, clients, plugin.GetId(), findComputeRow(ctx, t, clients))
+	waitFor(ctx, t, "the vectors of Numen Compute", func() bool { return hasCurrentVectors(ctx, t, clients, model.Dimensions) })
+	waitForQueryEmbedded(ctx, t, clients, stand)
 
 	writeSearchSettings(ctx, t, clients, plugin.GetId(), map[string]any{"enabled": false})
+	waitFor(ctx, t, "a search that does not reach Numen Compute", func() bool {
+		sent := len(stand.compute.ListEmbedRequests())
+		findPaths(ctx, t, clients, "a bird by the water", v1.SearchMode_SEARCH_MODE_HYBRID)
+		return len(stand.compute.ListEmbedRequests()) == sent
+	})
 	if found := findPaths(ctx, t, clients, "heron", v1.SearchMode_SEARCH_MODE_HYBRID); !slices.Contains(found, "Heron.md") {
 		t.Errorf("with semantic search off, searching heron found %v, want Heron.md", found)
 	}
+}
+
+// Semantic search turned on before the person has an identity, while Numen Compute cannot answer, starts once the
+// identity is made: a search after it embeds the query through Compute without a new start.
+func TestSemanticSearchTurnedOnBeforeTheIdentityStartsWhenTheIdentityIsMade(t *testing.T) {
+	stand := startComputeStandIn(t)
+	model := embedding.GetComputeModel()
+	stand.compute.SetModel(model.Name, model.Dimensions)
+	dir := t.TempDir()
+	writeSettingsFile(t, dir, fmt.Sprintf(
+		`{"v":1,%q:{"server":%q,"signInServer":%q},%q:{"enabled":true,"source":"connection","connections":[{"connection":%q}]}}`,
+		computePlugin, stand.url, stand.signIn.URL, searchPlugin, computeConnection,
+	))
+	p := startPhone(t, dir, newMemoryKeyVault())
+	clients := newPhoneClients(p)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	if err := os.WriteFile(filepath.Join(p.dir, "vault", "Heron.md"), []byte(heronNote), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(ctx, t, "the note found by its words", func() bool {
+		return slices.Contains(findPaths(ctx, t, clients, "heron", v1.SearchMode_SEARCH_MODE_HYBRID), "Heron.md")
+	})
+
+	createIdentity(t, p)
+
+	waitForQueryEmbedded(ctx, t, clients, stand)
+	waitFor(ctx, t, "the vectors of Numen Compute", func() bool { return hasCurrentVectors(ctx, t, clients, model.Dimensions) })
 }
 
 // The window of the phone reads the settings of the plugin of semantic search alone, and writes only whether
