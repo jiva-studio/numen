@@ -22,7 +22,8 @@ import {
 } from '@/entities/vault'
 import { createAgentApi, type Agent } from '@/features/agent-chat'
 import { createPluginHealthApi, type PluginHealthApi } from '@/features/plugin-health'
-import { createMobileClients, startCore } from '@/shared/api/clients'
+import { createSearchSettingsApi, type SearchSettingsApi } from '@/pages/search-settings'
+import { createMobileClients, createSettingsClients, startCore } from '@/shared/api/clients'
 import { formatError } from '@/shared/api/errors'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPhonePluginHost'
@@ -41,6 +42,7 @@ interface MobileServices {
   readonly sync: SyncApi
   readonly words: RecoveryWordsApi
   readonly menu: { readonly vaults: VaultApi; readonly health: PluginHealthApi }
+  readonly searchSettings: SearchSettingsApi
   readonly openVault: ShallowRef<Vault>
   readonly device: {
     readonly timer: Timer
@@ -116,6 +118,10 @@ export async function startMobileApp(): Promise<MobileServices> {
     menu: { vaults, health: createPluginHealthApi(transport) },
     openVault,
     words: createRecoveryWordsApi(),
+    searchSettings: createSearchSettingsApi({
+      ...createSettingsClients(transport),
+      connectionCalls: clients.connectionCalls,
+    }),
     device: { timer: browserTimer, keyboard: browserKeyboard, storage: globalThis.localStorage },
   }
 }

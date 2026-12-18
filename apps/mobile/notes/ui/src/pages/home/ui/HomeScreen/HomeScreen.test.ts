@@ -48,7 +48,11 @@ async function mountHome(props: Record<string, unknown> = {}, phone = createStor
       device: { timer: NO_TIMER, keyboard: NO_KEYBOARD, storage },
       ...props,
     },
-    slots: { plex: '<p>the plex</p>', sync: '<p data-testid="sync-screen">Numen Sync</p>' },
+    slots: {
+      plex: '<p>the plex</p>',
+      sync: '<p data-testid="sync-screen">Numen Sync</p>',
+      'search-settings': '<p data-testid="search-settings">Search</p>',
+    },
   })
   await flushPromises()
   return Object.assign(home, { storage })
@@ -246,6 +250,20 @@ describe('the home screen', () => {
 
     const lines = [...document.querySelectorAll('[role="dialog"] [data-testid="health-line"]')]
     expect(lines.map((line) => line.textContent?.trim())).toStrictEqual([COMPUTE_LIMIT.text])
+  })
+
+  it('opens the search settings from the sheet of vaults as a page with Back', async () => {
+    const home = await mountHome()
+    await tap(home, 'button[aria-label="Garden, switch vault"]')
+    document
+      .querySelector<HTMLButtonElement>('[role="dialog"] [data-testid="open-search"]')
+      ?.click()
+    await flushPromises()
+
+    expect(isCurrent(home, 'Page')).toBe(true)
+    expect(home.find('[data-testid="search-settings"]').exists()).toBe(true)
+    await tap(home, '[data-testid="back"]')
+    expect(home.find('[data-testid="search-settings"]').exists()).toBe(false)
   })
 
   it('answers a message sent from the views above the bar, and the answer opens its chat', async () => {

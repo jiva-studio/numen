@@ -1,13 +1,15 @@
 <script setup lang="ts">
 /**
  * The application: starts the core once and draws the home screen of the vault the core opened, with the plex of
- * the plugins and the Numen Sync screen in it. Once the core opened another vault the home screen is drawn again
- * for it, so every part asks for the new vault. A core that does not start is said in place of the screen.
+ * the plugins, the Numen Sync screen and the search settings in it. Once the core opened another vault the home
+ * screen is drawn again for it, so every part asks for the new vault. A core that does not start is said in place of
+ * the screen.
  */
 import type { Vault } from '@/entities/vault'
 import { useAppStart } from '@/features/app-start'
 import { HomeScreen } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
+import { SearchSettingsPage } from '@/pages/search-settings'
 import { SyncPage } from '@/pages/sync'
 import { startMobileApp } from './startMobileApp'
 
@@ -53,6 +55,9 @@ function onVaultOpened(vault: Vault): void {
       </template>
       <template #sync>
         <SyncPage :identity="services.identity" :sync="services.sync" :words="services.words" />
+      </template>
+      <template #search-settings>
+        <SearchSettingsPage :api="services.searchSettings" />
       </template>
     </HomeScreen>
     <p v-else-if="startError" class="app__error" role="alert" data-testid="error">

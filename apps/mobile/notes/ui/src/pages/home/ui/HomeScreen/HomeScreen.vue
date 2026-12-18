@@ -1,12 +1,14 @@
 <script setup lang="ts">
 /**
  * The home screen of the vault the core opened: Plex, the notes and the chats side by side like desktops, a note,
- * a chat or Numen Sync opened over them, and the floating bar at the foot. The plex is the `plex` slot and Numen
- * Sync the `sync` slot, drawn only while its page is open. A file opened becomes the focus, emitted as `focus`; the
- * note the vault opens with is the first. A note made from a search on the plex is linked to `plexPath`, the note
- * the plex says it shows, or to the note the vault opens with until the plex says one. A vault opened from the sheet
- * of vaults is emitted as `vault-opened`; the health items of the plugins head that sheet. A message is put to `agent`; on a phone with no identity it opens
- * Numen Sync instead, where the identity is made, and the message stays in the field. A search finds the files by their title, then by their text.
+ * a chat, Numen Sync or the search settings opened over them, and the floating bar at the foot. The plex is the `plex`
+ * slot, Numen Sync the `sync` slot and the search settings the `search-settings` slot, each drawn only while its page
+ * is open. A file opened becomes the focus, emitted as `focus`; the note the vault opens with is the first. A note
+ * made from a search on the plex is linked to `plexPath`, the note the plex says it shows, or to the note the vault
+ * opens with until the plex says one. A vault opened from the sheet of vaults is emitted as `vault-opened`; the health
+ * items of the plugins head that sheet. A message is put to `agent`; on a phone with no identity it opens Numen Sync
+ * instead, where the identity is made, and the message stays in the field. A search finds the files by their title,
+ * then by their text.
  */
 import { computed, ref, watch } from 'vue'
 import { ScreenSwitch } from '@numen/mobile-ui'
@@ -169,8 +171,11 @@ function onBack(): void {
         @open="onOpenItem"
         @choose-model="agentTalk.chooseModel"
       />
-      <div v-else-if="pages.page.value?.kind === 'sync'" class="home-screen__sync">
+      <div v-else-if="pages.page.value?.kind === 'sync'" class="home-screen__panel">
         <slot name="sync" />
+      </div>
+      <div v-else-if="pages.page.value?.kind === 'search-settings'" class="home-screen__panel">
+        <slot name="search-settings" />
       </div>
     </template>
   </ScreenSwitch>
@@ -208,6 +213,7 @@ function onBack(): void {
     @busy="isSwitching = $event"
     @error="notice.show"
     @open-settings="pages.open({ kind: 'sync' })"
+    @open-search="pages.open({ kind: 'search-settings' })"
   >
     <template v-if="health.lines.value.length > 0" #health>
       <PluginHealthLines :lines="health.lines.value" />
@@ -228,7 +234,7 @@ function onBack(): void {
   inset: 0;
 }
 
-.home-screen__sync {
+.home-screen__panel {
   box-sizing: border-box;
   block-size: 100%;
   overflow-y: auto;

@@ -6,5 +6,6 @@ export const WORDS = {
   openNow: 'Open now',
   notOnPhone: 'Not on this phone',
   turnOnSync: 'Turn on sync',
+  search: 'Search',
   settings: 'Settings',
 } as const

@@ -1,11 +1,12 @@
 import { createVaultFile, type VaultFile } from '@/entities/file'
 import type { Chat } from '@/features/agent-chat'
 
-/** What is open over the views: a note, a chat, or the settings of Numen Sync. */
+/** What is open over the views: a note, a chat, the settings of Numen Sync, or the search settings. */
 export type HomePage =
   | { readonly kind: 'note'; readonly path: string }
   | { readonly kind: 'chat'; readonly id: string }
   | { readonly kind: 'sync' }
+  | { readonly kind: 'search-settings' }
 
 /** The words of the quiet line under a file that is not on the phone, or is coming to it. */
 export interface MarkWords {

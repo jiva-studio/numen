@@ -1,0 +1,106 @@
+/**
+ * The search settings of the phone over its core held in memory: the plugin of semantic search found by its
+ * capability, turned on through the connection to Numen Compute and off again, and the recipes the index keeps.
+ */
+import { afterEach, describe, expect, it } from 'vitest'
+import { effectScope } from 'vue'
+import { flushPromises } from '@vue/test-utils'
+import {
+  COMPUTE_CONNECTION,
+  CURRENT_RECIPE,
+  OLD_RECIPE,
+  SEARCH_PLUGIN,
+  createSearchCore,
+} from '@/shared/testing/searchCore'
+import { createSearchSettingsApi } from '../api/searchSettings'
+import { useSearchSettings } from './useSearchSettings'
+
+const scopes: ReturnType<typeof effectScope>[] = []
+
+async function openSearchSettings(options: Parameters<typeof createSearchCore>[0] = {}) {
+  const core = createSearchCore(options)
+  const scope = effectScope()
+  scopes.push(scope)
+  const page = scope.run(() => useSearchSettings(createSearchSettingsApi(core.clients)))
+  if (page === undefined) throw new Error('the scope ran nothing')
+  await flushPromises()
+  return { core, page }
+}
+
+afterEach(() => {
+  for (const scope of scopes.splice(0)) scope.stop()
+})
+
+describe('useSearchSettings', () => {
+  it('finds semantic search off by default', async () => {
+    const { page } = await openSearchSettings()
+
+    expect(page.search.value).toStrictEqual({ pluginId: SEARCH_PLUGIN, isOn: false })
+  })
+
+  it('reads semantic search on where its plugin is enabled', async () => {
+    const { page } = await openSearchSettings({ settings: { enabled: true } })
+
+    expect(page.search.value?.isOn).toBe(true)
+  })
+
+  it('turns semantic search on through the connection to Numen Compute', async () => {
+    const { core, page } = await openSearchSettings()
+
+    await page.setOn(true)
+
+    expect(core.getSettings()).toStrictEqual({
+      enabled: true,
+      source: 'connection',
+      connections: [{ connection: COMPUTE_CONNECTION }],
+    })
+    expect(page.search.value?.isOn).toBe(true)
+    expect(page.problem.value).toBe('')
+  })
+
+  it('writes nothing and says why when Numen Compute is not signed in', async () => {
+    const { core, page } = await openSearchSettings({ hasIdentity: false })
+
+    await page.setOn(true)
+
+    expect(core.getSettings()).toStrictEqual({})
+    expect(page.search.value?.isOn).toBe(false)
+    expect(page.problem.value).toBe('Numen Compute is not signed in')
+  })
+
+  it('turns semantic search off by switching its plugin off', async () => {
+    const { core, page } = await openSearchSettings({
+      settings: { enabled: true, source: 'connection' },
+    })
+
+    await page.setOn(false)
+
+    expect(core.getSettings()).toStrictEqual({ enabled: false, source: 'connection' })
+    expect(page.search.value?.isOn).toBe(false)
+  })
+
+  it('lists the recipes of the index', async () => {
+    const { page } = await openSearchSettings()
+
+    expect(page.recipes.value.map((one) => one.recipe)).toStrictEqual([CURRENT_RECIPE, OLD_RECIPE])
+  })
+
+  it('deletes a recipe search does not use and lists the rest', async () => {
+    const { core, page } = await openSearchSettings()
+
+    await page.remove(OLD_RECIPE)
+
+    expect(core.listRecipes()).toStrictEqual([CURRENT_RECIPE])
+    expect(page.recipes.value.map((one) => one.recipe)).toStrictEqual([CURRENT_RECIPE])
+    expect(page.deleting.value).toBe('')
+  })
+
+  it('keeps the recipe search uses and says why', async () => {
+    const { core, page } = await openSearchSettings()
+
+    await page.remove(CURRENT_RECIPE)
+
+    expect(core.listRecipes()).toStrictEqual([CURRENT_RECIPE, OLD_RECIPE])
+    expect(page.problem.value).toBe('Search uses these vectors now.')
+  })
+})
