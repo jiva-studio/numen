@@ -83,33 +83,38 @@ type Run func(ctx context.Context, request Request) (Result, error)
 
 // Registry is a Handler of the commands added to it by id.
 type Registry struct {
-	mu   sync.RWMutex
-	runs map[string]Run
+	mu       sync.RWMutex
+	commands map[string]registeredCommand
 }
 
 func New() *Registry {
-	return &Registry{runs: map[string]Run{}}
+	return &Registry{commands: map[string]registeredCommand{}}
 }
 
 func (r *Registry) Add(id string, run Run) error {
+	return r.AddWithItems(id, run, nil)
+}
+
+// AddWithItems registers a command and its item list over a file.
+func (r *Registry) AddWithItems(id string, run Run, list ListItems) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, isAdded := r.runs[id]; isAdded {
+	if _, isAdded := r.commands[id]; isAdded {
 		return fmt.Errorf("%w: %s", ErrDuplicate, id)
 	}
-	r.runs[id] = run
+	r.commands[id] = registeredCommand{run: run, list: list}
 	return nil
 }
 
 // RunCommand runs the command added under the request's id.
 func (r *Registry) RunCommand(ctx context.Context, request Request) (Result, error) {
 	r.mu.RLock()
-	run, isAdded := r.runs[request.Command]
+	command, isAdded := r.commands[request.Command]
 	r.mu.RUnlock()
 	if !isAdded {
 		return Result{}, fmt.Errorf("%w: %s", ErrUnknownCommand, request.Command)
 	}
-	return run(ctx, request)
+	return command.run(ctx, request)
 }
 
 // Mount registers the handler as PluginCommandService on s.
@@ -154,12 +159,16 @@ func writeResult(result Result) *v1.RunCommandResponse {
 }
 
 func writeFailure(err error) *v1.RunCommandResponse {
-	code := v1.ErrorCode_ERROR_CODE_INTERNAL
+	return &v1.RunCommandResponse{Error: getErrorCode(err), Message: err.Error()}
+}
+
+func getErrorCode(err error) v1.ErrorCode {
 	switch {
 	case errors.Is(err, ErrUnknownCommand):
-		code = v1.ErrorCode_ERROR_CODE_NOT_FOUND
+		return v1.ErrorCode_ERROR_CODE_NOT_FOUND
 	case errors.Is(err, ErrBadArguments):
-		code = v1.ErrorCode_ERROR_CODE_INVALID
+		return v1.ErrorCode_ERROR_CODE_INVALID
+	default:
+		return v1.ErrorCode_ERROR_CODE_INTERNAL
 	}
-	return &v1.RunCommandResponse{Error: code, Message: err.Error()}
 }

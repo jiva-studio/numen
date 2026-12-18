@@ -19,3 +19,10 @@ func chooseOpener(normal model.Opener) model.Opener {
 		return engine.NewMockTranscriber(), nil
 	}
 }
+
+func getCommandModels() []settings.ParakeetModel {
+	if hostcall.IsMockRun() {
+		return []settings.ParakeetModel{settings.NewDefaultConfig().Model}
+	}
+	return settings.GetModels()
+}

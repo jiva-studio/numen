@@ -21,6 +21,12 @@ type CommandCall struct {
 	ItemID    string
 }
 
+// CommandItem is an item a plugin backend offers over a file.
+type CommandItem struct {
+	ID    string
+	Title string
+}
+
 type CommandResult struct {
 	Message    string
 	OpenedPath string
