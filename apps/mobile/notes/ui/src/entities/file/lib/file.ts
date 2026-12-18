@@ -19,8 +19,8 @@ export interface FileApi {
   fetchFile(path: string): Promise<Result<null>>
   /** Removes the bytes of a file from the phone; the vault keeps the file. */
   dropDownload(path: string): Promise<Result<null>>
-  /** The paths of the files whose text holds the words of `query`, each once, best first. */
-  findText(query: string, signal: AbortSignal): Promise<Result<readonly string[]>>
+  /** The matching file paths and their best excerpts, in search order. */
+  findText(query: string, signal: AbortSignal): Promise<Result<ReadonlyMap<string, string>>>
 }
 
 const NOTE_EXTENSION = '.md'

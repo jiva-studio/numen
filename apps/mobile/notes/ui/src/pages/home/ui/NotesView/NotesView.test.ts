@@ -24,14 +24,21 @@ const FILES: readonly VaultFile[] = [
   },
 ]
 
-const EMPTY = { recent: [], fresh: '', query: '', textPaths: [], downloading: '', newTitle: '' }
+const EMPTY = {
+  recent: [],
+  fresh: '',
+  query: '',
+  textHits: new Map(),
+  downloading: '',
+  newTitle: '',
+}
 
 const mountView = (
   props: Partial<{
     recent: string[]
     fresh: string
     query: string
-    textPaths: string[]
+    textHits: ReadonlyMap<string, string>
     downloading: string
     newTitle: string
   }> = {},
@@ -58,9 +65,17 @@ describe('the notes of a vault', () => {
     expect(getTitles(view)).toEqual(['Beans'])
   })
 
-  it('lists the files whose text holds the query after those whose title does', () => {
-    const view = mountView({ query: 'pea', textPaths: ['catalog.pdf', 'Peas.md'] })
-    expect(getTitles(view)).toEqual(['Peas', 'catalog.pdf'])
+  it('shows excerpts with the ranked files whose text matches the query', () => {
+    const view = mountView({
+      query: 'pea',
+      textHits: new Map([
+        ['catalog.pdf', 'Plant peas in early spring.'],
+        ['Peas.md', 'Soak the peas overnight.'],
+      ]),
+    })
+    expect(getTitles(view)).toEqual(['catalog.pdf', 'Peas'])
+    expect(view.get('[data-path="catalog.pdf"]').text()).toContain('Plant peas in early spring.')
+    expect(view.get('[data-path="Peas.md"]').text()).toContain('Soak the peas overnight.')
   })
 
   it('says so when a query finds nothing and no note is offered', () => {

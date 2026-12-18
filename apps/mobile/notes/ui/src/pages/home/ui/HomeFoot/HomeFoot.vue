@@ -85,7 +85,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         key="found"
         :files="files"
         :query="query"
-        :text-paths="textPaths"
+        :text-hits="textHits"
         :downloading="downloading"
         :new-title="newNote.title"
         @open="onOpenItem"

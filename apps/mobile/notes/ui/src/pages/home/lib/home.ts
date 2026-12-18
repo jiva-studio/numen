@@ -23,25 +23,27 @@ export interface MarkWords {
   readonly downloading: string
 }
 
-/**
- * The files of a vault a query finds: those whose title holds it, by title, then those at `textPaths`, the files whose
- * text holds it, in that order. Nothing typed lists every file by title.
- */
+/** Exact titles come first, then the core's ranked results, then the remaining title matches. */
 export function findItems(
   items: readonly VaultFile[],
   query: string,
-  textPaths: readonly string[],
+  textHits: ReadonlyMap<string, string>,
 ): readonly VaultFile[] {
   const words = query.trim().toLowerCase()
   const byTitle = items
     .filter((item) => item.title.toLowerCase().includes(words))
     .sort((first, second) => first.title.localeCompare(second.title))
   if (!words) return byTitle
-  const titled = new Set(byTitle.map((item) => item.path))
-  const byText = textPaths
-    .filter((path) => !titled.has(path))
-    .flatMap((path) => items.filter((item) => item.path === path))
-  return [...byTitle, ...byText]
+
+  const filesByPath = new Map(items.map((item) => [item.path, item]))
+  const exact = byTitle.filter((item) => item.title.toLowerCase() === words)
+  const ranked = new Map(exact.map((item) => [item.path, item]))
+  for (const path of textHits.keys()) {
+    const item = filesByPath.get(path)
+    if (item) ranked.set(path, item)
+  }
+  for (const item of byTitle) ranked.set(item.path, item)
+  return [...ranked.values()]
 }
 
 /**

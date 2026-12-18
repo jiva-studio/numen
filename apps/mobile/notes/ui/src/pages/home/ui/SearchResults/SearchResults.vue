@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The files whose title holds the query, then those at `textPaths`, whose text holds it, in a card above the bar, for a
+ * Ranked title and text results with excerpts in a card above the bar, for a
  * view that lists none itself, and with a `newTitle` a row that makes a note called so, emitted as `create`.
  */
 import { computed } from 'vue'
@@ -14,7 +14,7 @@ import { WORDS } from '../../words'
 const props = defineProps<{
   files: readonly VaultFile[]
   query: string
-  textPaths: readonly string[]
+  textHits: ReadonlyMap<string, string>
   downloading: string
   newTitle: string
 }>()
@@ -27,7 +27,7 @@ const MARKS = { absent: WORDS.absentMeta, downloading: WORDS.downloading }
 const RESULT_COUNT = 6
 
 const found = computed(() =>
-  findItems(props.files, props.query, props.textPaths).slice(0, RESULT_COUNT),
+  findItems(props.files, props.query, props.textHits).slice(0, RESULT_COUNT),
 )
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -46,7 +46,7 @@ function onCreate(): void {
       v-for="item in found"
       :key="item.path"
       :title="item.title"
-      :meta="getItemMeta(item, MARKS, item.path === downloading)"
+      :meta="textHits.get(item.path) || getItemMeta(item, MARKS, item.path === downloading)"
       :kind="item.kind"
       :is-absent="item.isAbsent"
       :absent-label="WORDS.absent"

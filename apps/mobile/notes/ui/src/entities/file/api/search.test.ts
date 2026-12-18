@@ -32,7 +32,10 @@ describe('createFileApi.findText', () => {
 
     expect(answer).toStrictEqual({
       ok: true,
-      value: ['Beds/Tomatoes.md', 'Plans/Watering schedule.md'],
+      value: new Map([
+        ['Beds/Tomatoes.md', 'Stake them in June'],
+        ['Plans/Watering schedule.md', 'Water the tomatoes in June'],
+      ]),
     })
     expect(asked).toHaveLength(1)
     expect(asked[0]).toMatchObject({ query: 'june', mode: SEARCH_MODE.HYBRID })

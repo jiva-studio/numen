@@ -13,11 +13,15 @@ interface TextSearchDeps {
   readonly onError: (text: string) => void
 }
 
-/** The paths of the files whose text holds the query, asked of the core once the typing pauses. */
+/** The matching file excerpts, asked of the core once the typing pauses. */
 export function useTextSearch({ search, query, timer, onError }: TextSearchDeps) {
-  const found = shallowRef<{ readonly query: string; readonly paths: readonly string[] }>({
+  const empty = new Map<string, string>()
+  const found = shallowRef<{
+    readonly query: string
+    readonly excerpts: ReadonlyMap<string, string>
+  }>({
     query: '',
-    paths: [],
+    excerpts: empty,
   })
   let waiting: number | null = null
   let asking: AbortController | null = null
@@ -35,7 +39,7 @@ export function useTextSearch({ search, query, timer, onError }: TextSearchDeps)
     const answer = await search.findText(words, controller.signal)
     if (controller.signal.aborted) return
     asking = null
-    if (answer.ok) found.value = { query: words, paths: answer.value }
+    if (answer.ok) found.value = { query: words, excerpts: answer.value }
     else onError(answer.error)
   }
 
@@ -50,6 +54,8 @@ export function useTextSearch({ search, query, timer, onError }: TextSearchDeps)
   })
   onScopeDispose(stop)
 
-  const paths = computed(() => (found.value.query === query.value.trim() ? found.value.paths : []))
-  return { paths }
+  const excerpts = computed(() =>
+    found.value.query === query.value.trim() ? found.value.excerpts : empty,
+  )
+  return { excerpts }
 }

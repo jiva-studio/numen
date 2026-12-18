@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The files of a vault: the ones opened lately, then all of them by title, with a note just made marked `fresh`. A
- * query keeps the files whose title holds it, then those at `textPaths`, whose text holds it, and hides the recent
+ * query ranks files by title and text, shows excerpts from the text matches, and hides the recent
  * ones, and with a `newTitle` offers a row that makes a note called so, emitted as `create`.
  */
 import { computed } from 'vue'
@@ -22,7 +22,7 @@ const emit = defineEmits<{ open: [path: string]; drop: [path: string]; create: [
 const MARKS = { absent: WORDS.absentMeta, downloading: WORDS.downloading }
 const RECENT_COUNT = 4
 
-const found = computed(() => findItems(props.files, props.query, props.textPaths))
+const found = computed(() => findItems(props.files, props.query, props.textHits))
 const recentFiles = computed(() =>
   props.query.trim() ? [] : findRecent(props.files, props.recent).slice(0, RECENT_COUNT),
 )
@@ -75,7 +75,7 @@ function getMeta(file: VaultFile): string {
         v-for="file in found"
         :key="file.path"
         :file="file"
-        :meta="getMeta(file)"
+        :meta="textHits.get(file.path) || getMeta(file)"
         :is-fresh="file.path === fresh"
         @open="onOpen"
         @drop="onDrop"

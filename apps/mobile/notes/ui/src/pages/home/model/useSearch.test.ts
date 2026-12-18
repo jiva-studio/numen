@@ -6,7 +6,7 @@ import { useSearch } from './useSearch'
 
 const NO_TIMER: Timer = { start: () => 0, stop: () => undefined }
 const NO_TEXTS: Pick<FileApi, 'findText'> = {
-  findText: () => Promise.resolve({ ok: true, value: [] }),
+  findText: () => Promise.resolve({ ok: true, value: new Map() }),
 }
 
 describe('useSearch', () => {

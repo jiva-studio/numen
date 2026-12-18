@@ -4,7 +4,7 @@ import type { FileApi } from '@/entities/file'
 import { useTextSearch } from './useTextSearch'
 
 /**
- * The search over the bar: whether it is open, its query, which is cleared when it closes, and the paths of the files
+ * The search over the bar: whether it is open, its query, which is cleared when it closes, and the excerpts from the files
  * whose text holds the query.
  */
 export function useSearch(
@@ -17,6 +17,6 @@ export function useSearch(
   watch(isSearching, (open) => {
     if (!open) query.value = ''
   })
-  const { paths } = useTextSearch({ search: api, query, timer, onError })
-  return { query, isSearching, textPaths: paths }
+  const { excerpts } = useTextSearch({ search: api, query, timer, onError })
+  return { query, isSearching, textHits: excerpts }
 }

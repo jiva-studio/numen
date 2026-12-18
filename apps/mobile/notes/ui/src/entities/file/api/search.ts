@@ -6,6 +6,7 @@ import type { FileApi } from '../lib/file'
 
 /** How many hits a search asks for; a file with several hits takes several of them. */
 const HIT_LIMIT = 50
+const EXCERPT_LIMIT = 150
 
 /** The search of the vault over `search`: by the words typed, and by their meaning too while semantic search is on. */
 export function createFindText(search: MobileClients['search']): FileApi['findText'] {
@@ -21,11 +22,21 @@ export function createFindText(search: MobileClients['search']): FileApi['findTe
         { query, limit: HIT_LIMIT, mode: SEARCH_MODE.HYBRID, searchId },
         { signal },
       )
-      return asValue([...new Set(answer.results.map((result) => result.path))])
+      const excerpts = new Map<string, string>()
+      for (const result of answer.results) {
+        if (!excerpts.has(result.path)) excerpts.set(result.path, formatExcerpt(result.text))
+      }
+      return asValue(excerpts)
     } catch (error) {
       return asFailure(formatError(error))
     } finally {
       signal.removeEventListener('abort', cancel)
     }
   }
+}
+
+function formatExcerpt(text: string): string {
+  const characters = Array.from(text.trim().replace(/\s+/gu, ' '))
+  if (characters.length <= EXCERPT_LIMIT) return characters.join('')
+  return characters.slice(0, EXCERPT_LIMIT).join('').trimEnd() + '…'
 }
