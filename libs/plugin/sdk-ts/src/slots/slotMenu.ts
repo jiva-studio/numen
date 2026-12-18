@@ -75,7 +75,7 @@ function createItemsRow(entry: SlotCommand, group: string, parts: MenuParts): Me
     }
     return { id: only.id, text: only.text, group }
   }
-  return { ...row, children }
+  return { ...row, text: (isShared ? list[0]?.commandTitle : undefined) ?? row.text, children }
 }
 
 function createRows(entries: readonly SlotItem[], parts: MenuParts): MenuItem[] {

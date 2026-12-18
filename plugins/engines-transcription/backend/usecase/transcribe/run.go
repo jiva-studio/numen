@@ -23,8 +23,8 @@ type transcription struct {
 	tasks     Tasks
 }
 
-func (t *transcription) transcribe(ctx context.Context, vault domain.VaultID, path string, read readRecording, release func()) error {
-	err := t.run(ctx, vault, path, read)
+func (t *transcription) transcribe(ctx context.Context, vault domain.VaultID, path string, selected modelSelection, read readRecording, release func()) error {
+	err := t.run(ctx, vault, path, selected, read)
 	release()
 	switch {
 	case err == nil, errors.Is(err, context.Canceled):
@@ -49,7 +49,7 @@ type job struct {
 	turn     host.Turn
 }
 
-func (t *transcription) run(ctx context.Context, vault domain.VaultID, path string, read readRecording) (err error) {
+func (t *transcription) run(ctx context.Context, vault domain.VaultID, path string, selected modelSelection, read readRecording) (err error) {
 	raw, err := read(ctx)
 	if err != nil {
 		return fmt.Errorf("read %s: %w", path, err)
@@ -57,7 +57,7 @@ func (t *transcription) run(ctx context.Context, vault domain.VaultID, path stri
 	fileHash := domain.HashContent(raw)
 	stores, texts := t.getFolder(vault), t.getTexts(vault)
 	j := &job{
-		vault: vault, path: path, key: getTranscriptionKey(fileHash), fileHash: fileHash,
+		vault: vault, path: path, key: selected.getKey(fileHash), fileHash: fileHash,
 		store: transcripts{store: stores, format: t.format}, texts: texts, turn: nil,
 	}
 	unlock, err := t.tasks.LockContent(ctx, vault, j.key, func() { t.reportWaiting(ctx, j) })
@@ -86,10 +86,11 @@ func (t *transcription) run(ctx context.Context, vault domain.VaultID, path stri
 		ID: getTaskID(vault, path), Title: taskLoading, Detail: path, IsUserStarted: true,
 		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "",
 	})
-	model, err := t.engines(ctx)
+	model, releaseModel, err := t.openRecognizer(ctx, selected)
 	if err != nil {
 		return fmt.Errorf("open the model: %w", err)
 	}
+	defer releaseModel()
 	if err := t.recognizeJob(ctx, j, model, raw); err != nil {
 		return rememberFailure(ctx, j, err)
 	}

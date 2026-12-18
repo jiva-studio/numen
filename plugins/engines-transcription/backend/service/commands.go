@@ -6,18 +6,22 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/feed"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/model"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/transcribe"
 )
 
-func newCommands(transcriber *transcribe.Transcriber) (*command.Registry, error) {
+type openModel func(context.Context, settings.ParakeetModel) (model.Model, error)
+
+func newCommands(transcriber *transcribe.Transcriber, open openModel) (*command.Registry, error) {
 	commands := command.New()
-	return commands, commands.Add(command.CreateText, newTranscribeCommand(transcriber))
+	return commands, commands.AddWithItems(command.CreateText, newTranscribeCommand(transcriber, open), listModels)
 }
 
-func newTranscribeCommand(transcriber *transcribe.Transcriber) command.Run {
+func newTranscribeCommand(transcriber *transcribe.Transcriber, open openModel) command.Run {
 	return func(ctx context.Context, req command.Request) (command.Result, error) {
-		isStarted, err := transcriber.Start(ctx, "", req.Path)
+		isStarted, err := startTranscription(ctx, transcriber, open, req)
 		if err != nil {
 			return command.Result{}, err
 		}
@@ -26,6 +30,28 @@ func newTranscribeCommand(transcriber *transcribe.Transcriber) command.Run {
 		}
 		return command.Result{Message: "transcribing " + req.Path, OpenedPath: ""}, nil
 	}
+}
+
+func listModels(context.Context, string) ([]command.Item, error) {
+	models := settings.GetModels()
+	items := make([]command.Item, 0, len(models))
+	for _, one := range models {
+		items = append(items, command.Item{ID: one.Name, Title: "On this device · " + one.Title})
+	}
+	return items, nil
+}
+
+func startTranscription(ctx context.Context, transcriber *transcribe.Transcriber, open openModel, req command.Request) (bool, error) {
+	if req.ItemID == "" {
+		return transcriber.Start(ctx, "", req.Path)
+	}
+	selected, ok := settings.FindModel(req.ItemID)
+	if !ok {
+		return false, fmt.Errorf("%w: unknown transcription model %q", command.ErrBadArguments, req.ItemID)
+	}
+	return transcriber.StartWithModel(ctx, "", req.Path, selected.Name, func(ctx context.Context) (transcribe.OpenedModel, error) {
+		return open(ctx, selected)
+	})
 }
 
 func newFollower(requests *transcribe.Requests, feeds func(domain.VaultID) feed.Vault, report func(string, error)) *feed.Follower {

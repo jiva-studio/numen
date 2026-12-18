@@ -164,12 +164,18 @@ const readSlotPoint = ({ pluginId, point }: PluginSlotPoint): DeclaredSlotPoint 
   menu: point?.isMenu ?? false,
 })
 
-const readHandler = ({ pluginId, handler, hasItems }: PluginHandler): HandlerDeclaration => ({
+const readHandler = ({
+  pluginId,
+  handler,
+  hasItems,
+  canListFileItems,
+}: PluginHandler): HandlerDeclaration => ({
   pluginId,
   command: handler?.command ?? '',
   title: handler?.title ?? '',
   ...(handler?.when ? { when: handler.when } : {}),
   hasItems,
+  ...(canListFileItems ? { canListFileItems: true } : {}),
 })
 
 const readKeybinding = ({ pluginId, keybinding }: PluginKeybinding): DeclaredKeybinding => ({
@@ -193,6 +199,7 @@ export interface ItemListRequest {
 
 /** The items the core listed for one command, or why it could not list them. */
 export interface ItemListAnswer extends ItemListRequest {
+  readonly usesDefaultItem?: true
   readonly result:
     | { readonly ok: true; readonly value: readonly CommandItem[] }
     | { readonly ok: false; readonly error: string }
@@ -215,6 +222,7 @@ const readItemList = (
   answer: {
     readonly error: CommandErrorValue
     readonly message: string
+    readonly usesDefaultItem?: boolean
     readonly items: readonly {
       readonly id: string
       readonly title: string
@@ -223,6 +231,7 @@ const readItemList = (
   },
 ): ItemListAnswer => ({
   ...request,
+  ...(answer.usesDefaultItem ? { usesDefaultItem: true as const } : {}),
   result:
     answer.error === WIRE_ERROR_CODE.UNSPECIFIED
       ? {

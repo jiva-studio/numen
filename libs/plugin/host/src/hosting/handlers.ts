@@ -53,10 +53,10 @@ async function listOwnItems(
   handler: HandlerDeclaration,
   note: CommandNote,
 ): Promise<HandlerItems> {
-  const entry = await findStartedEntry(parts, handler)
   try {
+    const entry = await findStartedEntry(parts, handler)
     if (entry?.reg.listItems) return await entry.reg.listItems(note)
-    if (!entry && handler.hasItems) {
+    if (!entry && (handler.hasItems || handler.canListFileItems)) {
       return await parts.deps.commands.listBackendHandlerItems(
         handler.pluginId,
         handler.command,
@@ -112,22 +112,47 @@ async function listHandlerItems(
   if (own.every((one) => one === undefined)) {
     return handlers.map((one) => ({ id: one.pluginId, title: getTitle(one) }))
   }
-  return handlers.flatMap((one, index) =>
-    (own[index] ?? [{ id: '', title: getTitle(one) }]).map((item) => ({
-      id: item.id === '' ? one.pluginId : one.pluginId + ITEM_SEPARATOR + item.id,
-      title: item.title,
-      group: item.group ?? one.pluginId,
+  const choices = handlers.flatMap((handler, index) =>
+    (own[index] ?? [{ id: '', title: getTitle(handler) }]).map((item) => ({
+      handler,
+      item: {
+        id: item.id === '' ? handler.pluginId : handler.pluginId + ITEM_SEPARATOR + item.id,
+        title: item.title,
+        ...(item.detail === undefined ? {} : { detail: item.detail }),
+        group: item.group ?? handler.pluginId,
+      },
     })),
   )
+  const [first] = choices
+  if (choices.length === 1 && first && canOfferFileItems(first.handler)) {
+    return [{ id: first.item.id, title: first.handler.title }]
+  }
+  const title = first?.handler.title
+  const hasSharedTitle =
+    choices.some(({ handler }) => canOfferFileItems(handler)) &&
+    choices.every(({ handler }) => handler.title === title)
+  return choices.map(({ item }) =>
+    hasSharedTitle && title ? { ...item, commandTitle: title } : item,
+  )
 }
+
+const canOfferFileItems = (handler: HandlerDeclaration): boolean =>
+  handler.canListFileItems === true && !handler.hasItems
 
 async function runSharedCommand(
   parts: HandlerParts,
   command: string,
   run: SharedRun,
 ): Promise<boolean> {
-  const { note, itemId, values } = run
+  const { note, values } = run
   const handlers = listMatchingHandlers(parts, command, note)
+  let itemId = run.itemId
+  if (itemId === undefined && handlers.some(canOfferFileItems)) {
+    const items = await listHandlerItems(parts, command, note)
+    const [only] = items
+    if (items.length !== 1 || !only) return false
+    itemId = only.id
+  }
   if (itemId === undefined) {
     const [only] = handlers
     if (handlers.length !== 1 || !only) return false

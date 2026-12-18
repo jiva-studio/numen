@@ -14,7 +14,69 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/plugincommand.proto.
  */
 export const file_numen_v1_plugincommand: GenFile = /*@__PURE__*/
-  fileDesc("ChxudW1lbi92MS9wbHVnaW5jb21tYW5kLnByb3RvEghudW1lbi52MSLDAQoRUnVuQ29tbWFuZFJlcXVlc3QSDwoHY29tbWFuZBgBIAEoCRIMCgRwYXRoGAIgASgJEj0KCWFyZ3VtZW50cxgDIAMoCzIqLm51bWVuLnYxLlJ1bkNvbW1hbmRSZXF1ZXN0LkFyZ3VtZW50c0VudHJ5Eg8KB2l0ZW1faWQYBCABKAkSDQoFcGF0aHMYBSADKAkaMAoOQXJndW1lbnRzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJeChJSdW5Db21tYW5kUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDwoHbWVzc2FnZRgCIAEoCRITCgtvcGVuZWRfcGF0aBgDIAEoCSIVChNMaXN0Q29tbWFuZHNSZXF1ZXN0IkEKFExpc3RDb21tYW5kc1Jlc3BvbnNlEikKCGNvbW1hbmRzGAEgAygLMhcubnVtZW4udjEuUGx1Z2luQ29tbWFuZCL8AQoNUGx1Z2luQ29tbWFuZBIRCglwbHVnaW5faWQYASABKAkSCgoCaWQYAiABKAkSDQoFdGl0bGUYAyABKAkSLAoJYXJndW1lbnRzGAUgAygLMhkubnVtZW4udjEuQ29tbWFuZEFyZ3VtZW50EgwKBGljb24YByABKAkSDAoEd2hlbhgKIAEoCRIRCgloYXNfaXRlbXMYCyABKAgSMQoHYW5zd2VycxgMIAEoCzIgLm51bWVuLnYxLk1hbmlmZXN0Q29tbWFuZEFuc3dlcnMSLQoFd2FybnMYDSABKAsyHi5udW1lbi52MS5NYW5pZmVzdENvbW1hbmRXYXJucyJDCg9Db21tYW5kQXJndW1lbnQSDAoEbmFtZRgBIAEoCRINCgV0aXRsZRgCIAEoCRITCgtpc19yZXF1aXJlZBgDIAEoCCLTAQoXUnVuUGx1Z2luQ29tbWFuZFJlcXVlc3QSEQoJcGx1Z2luX2lkGAEgASgJEg8KB2NvbW1hbmQYAiABKAkSDAoEcGF0aBgDIAEoCRJDCglhcmd1bWVudHMYBCADKAsyMC5udW1lbi52MS5SdW5QbHVnaW5Db21tYW5kUmVxdWVzdC5Bcmd1bWVudHNFbnRyeRIPCgdpdGVtX2lkGAUgASgJGjAKDkFyZ3VtZW50c0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiVAoXTGlzdENvbW1hbmRJdGVtc1JlcXVlc3QSDAoEcGF0aBgBIAEoCRIrCghjb21tYW5kcxgCIAMoCzIZLm51bWVuLnYxLlBsdWdpbkNvbW1hbmRJZCI1Cg9QbHVnaW5Db21tYW5kSWQSEQoJcGx1Z2luX2lkGAEgASgJEg8KB2NvbW1hbmQYAiABKAkiRAoYTGlzdENvbW1hbmRJdGVtc1Jlc3BvbnNlEigKBWxpc3RzGAEgAygLMhkubnVtZW4udjEuQ29tbWFuZEl0ZW1MaXN0IpABCg9Db21tYW5kSXRlbUxpc3QSEQoJcGx1Z2luX2lkGAEgASgJEg8KB2NvbW1hbmQYAiABKAkSJAoFaXRlbXMYAyADKAsyFS5udW1lbi52MS5Db21tYW5kSXRlbRIiCgVlcnJvchgEIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIPCgdtZXNzYWdlGAUgASgJIjgKC0NvbW1hbmRJdGVtEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEg4KBmRldGFpbBgDIAEoCSJkChhSdW5QbHVnaW5Db21tYW5kUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDwoHbWVzc2FnZRgCIAEoCRITCgtvcGVuZWRfcGF0aBgDIAEoCTJfChRQbHVnaW5Db21tYW5kU2VydmljZRJHCgpSdW5Db21tYW5kEhsubnVtZW4udjEuUnVuQ29tbWFuZFJlcXVlc3QaHC5udW1lbi52MS5SdW5Db21tYW5kUmVzcG9uc2UylQIKDkNvbW1hbmRTZXJ2aWNlEk0KDExpc3RDb21tYW5kcxIdLm51bWVuLnYxLkxpc3RDb21tYW5kc1JlcXVlc3QaHi5udW1lbi52MS5MaXN0Q29tbWFuZHNSZXNwb25zZRJZChBSdW5QbHVnaW5Db21tYW5kEiEubnVtZW4udjEuUnVuUGx1Z2luQ29tbWFuZFJlcXVlc3QaIi5udW1lbi52MS5SdW5QbHVnaW5Db21tYW5kUmVzcG9uc2USWQoQTGlzdENvbW1hbmRJdGVtcxIhLm51bWVuLnYxLkxpc3RDb21tYW5kSXRlbXNSZXF1ZXN0GiIubnVtZW4udjEuTGlzdENvbW1hbmRJdGVtc1Jlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw", [file_numen_v1_manifest, file_numen_v1_shared]);
+  fileDesc("ChxudW1lbi92MS9wbHVnaW5jb21tYW5kLnByb3RvEghudW1lbi52MSJMCitQbHVnaW5Db21tYW5kU2VydmljZUxpc3RDb21tYW5kSXRlbXNSZXF1ZXN0Eg8KB2NvbW1hbmQYASABKAkSDAoEcGF0aBgCIAEoCSKcAQosUGx1Z2luQ29tbWFuZFNlcnZpY2VMaXN0Q29tbWFuZEl0ZW1zUmVzcG9uc2USEQoJaGFzX2l0ZW1zGAEgASgIEiQKBWl0ZW1zGAIgAygLMhUubnVtZW4udjEuQ29tbWFuZEl0ZW0SIgoFZXJyb3IYAyABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDwoHbWVzc2FnZRgEIAEoCSLDAQoRUnVuQ29tbWFuZFJlcXVlc3QSDwoHY29tbWFuZBgBIAEoCRIMCgRwYXRoGAIgASgJEj0KCWFyZ3VtZW50cxgDIAMoCzIqLm51bWVuLnYxLlJ1bkNvbW1hbmRSZXF1ZXN0LkFyZ3VtZW50c0VudHJ5Eg8KB2l0ZW1faWQYBCABKAkSDQoFcGF0aHMYBSADKAkaMAoOQXJndW1lbnRzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJeChJSdW5Db21tYW5kUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDwoHbWVzc2FnZRgCIAEoCRITCgtvcGVuZWRfcGF0aBgDIAEoCSIVChNMaXN0Q29tbWFuZHNSZXF1ZXN0IkEKFExpc3RDb21tYW5kc1Jlc3BvbnNlEikKCGNvbW1hbmRzGAEgAygLMhcubnVtZW4udjEuUGx1Z2luQ29tbWFuZCL8AQoNUGx1Z2luQ29tbWFuZBIRCglwbHVnaW5faWQYASABKAkSCgoCaWQYAiABKAkSDQoFdGl0bGUYAyABKAkSLAoJYXJndW1lbnRzGAUgAygLMhkubnVtZW4udjEuQ29tbWFuZEFyZ3VtZW50EgwKBGljb24YByABKAkSDAoEd2hlbhgKIAEoCRIRCgloYXNfaXRlbXMYCyABKAgSMQoHYW5zd2VycxgMIAEoCzIgLm51bWVuLnYxLk1hbmlmZXN0Q29tbWFuZEFuc3dlcnMSLQoFd2FybnMYDSABKAsyHi5udW1lbi52MS5NYW5pZmVzdENvbW1hbmRXYXJucyJDCg9Db21tYW5kQXJndW1lbnQSDAoEbmFtZRgBIAEoCRINCgV0aXRsZRgCIAEoCRITCgtpc19yZXF1aXJlZBgDIAEoCCLTAQoXUnVuUGx1Z2luQ29tbWFuZFJlcXVlc3QSEQoJcGx1Z2luX2lkGAEgASgJEg8KB2NvbW1hbmQYAiABKAkSDAoEcGF0aBgDIAEoCRJDCglhcmd1bWVudHMYBCADKAsyMC5udW1lbi52MS5SdW5QbHVnaW5Db21tYW5kUmVxdWVzdC5Bcmd1bWVudHNFbnRyeRIPCgdpdGVtX2lkGAUgASgJGjAKDkFyZ3VtZW50c0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiVAoXTGlzdENvbW1hbmRJdGVtc1JlcXVlc3QSDAoEcGF0aBgBIAEoCRIrCghjb21tYW5kcxgCIAMoCzIZLm51bWVuLnYxLlBsdWdpbkNvbW1hbmRJZCI1Cg9QbHVnaW5Db21tYW5kSWQSEQoJcGx1Z2luX2lkGAEgASgJEg8KB2NvbW1hbmQYAiABKAkiRAoYTGlzdENvbW1hbmRJdGVtc1Jlc3BvbnNlEigKBWxpc3RzGAEgAygLMhkubnVtZW4udjEuQ29tbWFuZEl0ZW1MaXN0IqsBCg9Db21tYW5kSXRlbUxpc3QSEQoJcGx1Z2luX2lkGAEgASgJEg8KB2NvbW1hbmQYAiABKAkSJAoFaXRlbXMYAyADKAsyFS5udW1lbi52MS5Db21tYW5kSXRlbRIiCgVlcnJvchgEIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIPCgdtZXNzYWdlGAUgASgJEhkKEXVzZXNfZGVmYXVsdF9pdGVtGAYgASgIIjgKC0NvbW1hbmRJdGVtEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEg4KBmRldGFpbBgDIAEoCSJkChhSdW5QbHVnaW5Db21tYW5kUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDwoHbWVzc2FnZRgCIAEoCRITCgtvcGVuZWRfcGF0aBgDIAEoCTLjAQoUUGx1Z2luQ29tbWFuZFNlcnZpY2USRwoKUnVuQ29tbWFuZBIbLm51bWVuLnYxLlJ1bkNvbW1hbmRSZXF1ZXN0GhwubnVtZW4udjEuUnVuQ29tbWFuZFJlc3BvbnNlEoEBChBMaXN0Q29tbWFuZEl0ZW1zEjUubnVtZW4udjEuUGx1Z2luQ29tbWFuZFNlcnZpY2VMaXN0Q29tbWFuZEl0ZW1zUmVxdWVzdBo2Lm51bWVuLnYxLlBsdWdpbkNvbW1hbmRTZXJ2aWNlTGlzdENvbW1hbmRJdGVtc1Jlc3BvbnNlMpUCCg5Db21tYW5kU2VydmljZRJNCgxMaXN0Q29tbWFuZHMSHS5udW1lbi52MS5MaXN0Q29tbWFuZHNSZXF1ZXN0Gh4ubnVtZW4udjEuTGlzdENvbW1hbmRzUmVzcG9uc2USWQoQUnVuUGx1Z2luQ29tbWFuZBIhLm51bWVuLnYxLlJ1blBsdWdpbkNvbW1hbmRSZXF1ZXN0GiIubnVtZW4udjEuUnVuUGx1Z2luQ29tbWFuZFJlc3BvbnNlElkKEExpc3RDb21tYW5kSXRlbXMSIS5udW1lbi52MS5MaXN0Q29tbWFuZEl0ZW1zUmVxdWVzdBoiLm51bWVuLnYxLkxpc3RDb21tYW5kSXRlbXNSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_manifest, file_numen_v1_shared]);
+
+/**
+ * @generated from message numen.v1.PluginCommandServiceListCommandItemsRequest
+ */
+export type PluginCommandServiceListCommandItemsRequest = Message<"numen.v1.PluginCommandServiceListCommandItemsRequest"> & {
+  /**
+   * The command's declared id.
+   *
+   * @generated from field: string command = 1;
+   */
+  command: string;
+
+  /**
+   * The file, relative to the vault.
+   *
+   * @generated from field: string path = 2;
+   */
+  path: string;
+};
+
+/**
+ * Describes the message numen.v1.PluginCommandServiceListCommandItemsRequest.
+ * Use `create(PluginCommandServiceListCommandItemsRequestSchema)` to create a new message.
+ */
+export const PluginCommandServiceListCommandItemsRequestSchema: GenMessage<PluginCommandServiceListCommandItemsRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_plugincommand, 0);
+
+/**
+ * @generated from message numen.v1.PluginCommandServiceListCommandItemsResponse
+ */
+export type PluginCommandServiceListCommandItemsResponse = Message<"numen.v1.PluginCommandServiceListCommandItemsResponse"> & {
+  /**
+   * Whether the command provides an item list. An empty list is a valid answer.
+   *
+   * @generated from field: bool has_items = 1;
+   */
+  hasItems: boolean;
+
+  /**
+   * @generated from field: repeated numen.v1.CommandItem items = 2;
+   */
+  items: CommandItem[];
+
+  /**
+   * The error and its text when the list could not be read.
+   *
+   * @generated from field: numen.v1.ErrorCode error = 3;
+   */
+  error: ErrorCode;
+
+  /**
+   * @generated from field: string message = 4;
+   */
+  message: string;
+};
+
+/**
+ * Describes the message numen.v1.PluginCommandServiceListCommandItemsResponse.
+ * Use `create(PluginCommandServiceListCommandItemsResponseSchema)` to create a new message.
+ */
+export const PluginCommandServiceListCommandItemsResponseSchema: GenMessage<PluginCommandServiceListCommandItemsResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_plugincommand, 1);
 
 /**
  * @generated from message numen.v1.RunCommandRequest
@@ -67,7 +129,7 @@ export type RunCommandRequest = Message<"numen.v1.RunCommandRequest"> & {
  * Use `create(RunCommandRequestSchema)` to create a new message.
  */
 export const RunCommandRequestSchema: GenMessage<RunCommandRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugincommand, 0);
+  messageDesc(file_numen_v1_plugincommand, 2);
 
 /**
  * @generated from message numen.v1.RunCommandResponse
@@ -102,7 +164,7 @@ export type RunCommandResponse = Message<"numen.v1.RunCommandResponse"> & {
  * Use `create(RunCommandResponseSchema)` to create a new message.
  */
 export const RunCommandResponseSchema: GenMessage<RunCommandResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugincommand, 1);
+  messageDesc(file_numen_v1_plugincommand, 3);
 
 /**
  * @generated from message numen.v1.ListCommandsRequest
@@ -115,7 +177,7 @@ export type ListCommandsRequest = Message<"numen.v1.ListCommandsRequest"> & {
  * Use `create(ListCommandsRequestSchema)` to create a new message.
  */
 export const ListCommandsRequestSchema: GenMessage<ListCommandsRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugincommand, 2);
+  messageDesc(file_numen_v1_plugincommand, 4);
 
 /**
  * @generated from message numen.v1.ListCommandsResponse
@@ -132,7 +194,7 @@ export type ListCommandsResponse = Message<"numen.v1.ListCommandsResponse"> & {
  * Use `create(ListCommandsResponseSchema)` to create a new message.
  */
 export const ListCommandsResponseSchema: GenMessage<ListCommandsResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugincommand, 3);
+  messageDesc(file_numen_v1_plugincommand, 5);
 
 /**
  * PluginCommand is one command as a manifest declares it.
@@ -206,7 +268,7 @@ export type PluginCommand = Message<"numen.v1.PluginCommand"> & {
  * Use `create(PluginCommandSchema)` to create a new message.
  */
 export const PluginCommandSchema: GenMessage<PluginCommand> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugincommand, 4);
+  messageDesc(file_numen_v1_plugincommand, 6);
 
 /**
  * @generated from message numen.v1.CommandArgument
@@ -233,7 +295,7 @@ export type CommandArgument = Message<"numen.v1.CommandArgument"> & {
  * Use `create(CommandArgumentSchema)` to create a new message.
  */
 export const CommandArgumentSchema: GenMessage<CommandArgument> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugincommand, 5);
+  messageDesc(file_numen_v1_plugincommand, 7);
 
 /**
  * RunPluginCommandRequest runs a command of a plugin or a plugin's handler of a
@@ -278,7 +340,7 @@ export type RunPluginCommandRequest = Message<"numen.v1.RunPluginCommandRequest"
  * Use `create(RunPluginCommandRequestSchema)` to create a new message.
  */
 export const RunPluginCommandRequestSchema: GenMessage<RunPluginCommandRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugincommand, 6);
+  messageDesc(file_numen_v1_plugincommand, 8);
 
 /**
  * @generated from message numen.v1.ListCommandItemsRequest
@@ -303,7 +365,7 @@ export type ListCommandItemsRequest = Message<"numen.v1.ListCommandItemsRequest"
  * Use `create(ListCommandItemsRequestSchema)` to create a new message.
  */
 export const ListCommandItemsRequestSchema: GenMessage<ListCommandItemsRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugincommand, 7);
+  messageDesc(file_numen_v1_plugincommand, 9);
 
 /**
  * PluginCommandId is one command of a plugin: a command it declares, or its
@@ -328,7 +390,7 @@ export type PluginCommandId = Message<"numen.v1.PluginCommandId"> & {
  * Use `create(PluginCommandIdSchema)` to create a new message.
  */
 export const PluginCommandIdSchema: GenMessage<PluginCommandId> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugincommand, 8);
+  messageDesc(file_numen_v1_plugincommand, 10);
 
 /**
  * @generated from message numen.v1.ListCommandItemsResponse
@@ -347,7 +409,7 @@ export type ListCommandItemsResponse = Message<"numen.v1.ListCommandItemsRespons
  * Use `create(ListCommandItemsResponseSchema)` to create a new message.
  */
 export const ListCommandItemsResponseSchema: GenMessage<ListCommandItemsResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugincommand, 9);
+  messageDesc(file_numen_v1_plugincommand, 11);
 
 /**
  * @generated from message numen.v1.CommandItemList
@@ -379,6 +441,13 @@ export type CommandItemList = Message<"numen.v1.CommandItemList"> & {
    * @generated from field: string message = 5;
    */
   message: string;
+
+  /**
+   * The backend uses the handler itself as the item.
+   *
+   * @generated from field: bool uses_default_item = 6;
+   */
+  usesDefaultItem: boolean;
 };
 
 /**
@@ -386,7 +455,7 @@ export type CommandItemList = Message<"numen.v1.CommandItemList"> & {
  * Use `create(CommandItemListSchema)` to create a new message.
  */
 export const CommandItemListSchema: GenMessage<CommandItemList> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugincommand, 10);
+  messageDesc(file_numen_v1_plugincommand, 12);
 
 /**
  * CommandItem is one item a command offers: the id the run takes as its
@@ -418,7 +487,7 @@ export type CommandItem = Message<"numen.v1.CommandItem"> & {
  * Use `create(CommandItemSchema)` to create a new message.
  */
 export const CommandItemSchema: GenMessage<CommandItem> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugincommand, 11);
+  messageDesc(file_numen_v1_plugincommand, 13);
 
 /**
  * @generated from message numen.v1.RunPluginCommandResponse
@@ -449,7 +518,7 @@ export type RunPluginCommandResponse = Message<"numen.v1.RunPluginCommandRespons
  * Use `create(RunPluginCommandResponseSchema)` to create a new message.
  */
 export const RunPluginCommandResponseSchema: GenMessage<RunPluginCommandResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugincommand, 12);
+  messageDesc(file_numen_v1_plugincommand, 14);
 
 /**
  * PluginCommandService is what the backend of a plugin that declares commands
@@ -470,6 +539,16 @@ export const PluginCommandService: GenService<{
     methodKind: "unary";
     input: typeof RunCommandRequestSchema;
     output: typeof RunCommandResponseSchema;
+  },
+  /**
+   * ListCommandItems lists the items the backend offers for a command over a file.
+   *
+   * @generated from rpc numen.v1.PluginCommandService.ListCommandItems
+   */
+  listCommandItems: {
+    methodKind: "unary";
+    input: typeof PluginCommandServiceListCommandItemsRequestSchema;
+    output: typeof PluginCommandServiceListCommandItemsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_numen_v1_plugincommand, 0);
@@ -506,7 +585,7 @@ export const CommandService: GenService<{
   /**
    * ListCommandItems lists the items each of the commands offers over a path:
    * for a command whose when names version.*, the text versions of the file
-   * over which it holds. A command without items offers none.
+   * over which it holds. A file handler may also offer items from its backend.
    *
    * @generated from rpc numen.v1.CommandService.ListCommandItems
    */
