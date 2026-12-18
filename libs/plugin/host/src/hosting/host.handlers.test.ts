@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { createMockManifest } from '@numen/core-client/testing'
-import type { CommandTarget } from '@numen/plugin-sdk'
+import type { CommandItem, CommandTarget } from '@numen/plugin-sdk'
 import type { HandlerDeclaration } from './types'
 import { createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
 
@@ -63,8 +63,9 @@ const ITEM_HANDLERS: readonly HandlerDeclaration[] = [
 
 function createHost(handlers: readonly HandlerDeclaration[] = HANDLERS) {
   const runBackendHandler = vi.fn(async () => undefined)
-  const listBackendHandlerItems = vi.fn(async (pluginId: string) =>
-    pluginId === SCANS ? [{ id: 'org.example.scans/reading', title: 'reading' }] : [],
+  const listBackendHandlerItems = vi.fn(
+    async (pluginId: string): Promise<readonly CommandItem[]> =>
+      pluginId === SCANS ? [{ id: 'org.example.scans/reading', title: 'reading' }] : [],
   )
   const deps: TestHostDeps = {
     getContentTypes: () => ({ png: 'image/png', md: 'text/markdown' }),
@@ -107,6 +108,73 @@ describe('a shared command', () => {
     expect(await createHost(one).host.commands.listCommandItems(CREATE, SCAN)).toStrictEqual([
       { id: SCANS, title: 'Read the scan' },
     ])
+  })
+
+  it('lists backend file choices with the plugin names and runs the selected item', async () => {
+    const available = HANDLERS.map((handler) => ({
+      ...handler,
+      canListFileItems: true,
+      title: 'Transcribe',
+    }))
+    const { host, listBackendHandlerItems, runBackendHandler } = createHost(available)
+    listBackendHandlerItems.mockImplementation(async (pluginId) =>
+      pluginId === SCANS
+        ? [{ id: 'local:v3', title: 'On this device · Parakeet', detail: 'Scan Reader' }]
+        : [{ id: 'cloud', title: 'Numen Compute', detail: 'Compute Plugin' }],
+    )
+
+    expect(await host.commands.listCommandItems(CREATE, SCAN)).toStrictEqual([
+      {
+        id: SCANS + ':local:v3',
+        title: 'On this device · Parakeet',
+        detail: 'Scan Reader',
+        group: SCANS,
+        commandTitle: 'Transcribe',
+      },
+      {
+        id: TIDES + ':cloud',
+        title: 'Numen Compute',
+        detail: 'Compute Plugin',
+        group: TIDES,
+        commandTitle: 'Transcribe',
+      },
+    ])
+    expect(
+      await host.commands.executeCommand(
+        CREATE,
+        { ...SCAN, type: '' },
+        { itemId: SCANS + ':local:v3' },
+      ),
+    ).toBe(true)
+    expect(runBackendHandler).toHaveBeenCalledWith({
+      pluginId: SCANS,
+      command: CREATE,
+      target: { ...SCAN, type: '' },
+      itemId: 'local:v3',
+    })
+  })
+
+  it('runs the sole backend file choice directly even when two plugins match', async () => {
+    const available = HANDLERS.map((handler) => ({
+      ...handler,
+      canListFileItems: true,
+      title: 'Transcribe',
+    }))
+    const { host, listBackendHandlerItems, runBackendHandler } = createHost(available)
+    listBackendHandlerItems.mockImplementation(async (pluginId) =>
+      pluginId === TIDES ? [{ id: 'cloud', title: 'Numen Compute' }] : [],
+    )
+
+    expect(await host.commands.listCommandItems(CREATE, SCAN)).toStrictEqual([
+      { id: TIDES + ':cloud', title: 'Transcribe' },
+    ])
+    expect(await host.commands.executeCommand(CREATE, { ...SCAN, type: '' })).toBe(true)
+    expect(runBackendHandler).toHaveBeenCalledWith({
+      pluginId: TIDES,
+      command: CREATE,
+      target: { ...SCAN, type: '' },
+      itemId: 'cloud',
+    })
   })
 
   it('runs the handler of the plugin picked in its backend', async () => {

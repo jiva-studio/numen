@@ -174,6 +174,29 @@ describe('createSlotMenu', () => {
     ])
   })
 
+  it('draws a common handler title above the choices and plugin names', () => {
+    const choices = [
+      {
+        id: 'local:v3',
+        title: 'On this device · Parakeet',
+        detail: 'Local Transcription',
+        commandTitle: 'Transcribe',
+      },
+      {
+        id: 'cloud:compute',
+        title: 'Numen Compute',
+        detail: 'Compute Plugin',
+        commandTitle: 'Transcribe',
+      },
+    ]
+    const menu = createSlotMenu([CREATE_TEXT], lists([[CREATE_TEXT, choices]]), WORDS)
+    expect(menu.items[0]?.text).toBe('Transcribe')
+    expect(menu.items[0]?.children?.map(({ text, detail }) => [text, detail])).toStrictEqual([
+      ['On this device · Parakeet', 'Local Transcription'],
+      ['Numen Compute', 'Compute Plugin'],
+    ])
+  })
+
   it('draws the one item of a handler of a shared command in a submenu', () => {
     const items = [{ id: 'md.numen.ocr:v1', title: 'Recognition', group: 'md.numen.ocr' }]
     const menu = createSlotMenu([CREATE_TEXT], lists([[CREATE_TEXT, items]]), WORDS)

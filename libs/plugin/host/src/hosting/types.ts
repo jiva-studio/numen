@@ -58,6 +58,7 @@ export interface HandlerDeclaration {
   readonly title: string
   readonly when?: string
   readonly hasItems: boolean
+  readonly canListFileItems?: boolean
   readonly pluginName?: string
 }
 
@@ -166,7 +167,7 @@ export interface HostCommands {
     pluginId: string,
     command: string,
     target: CommandTarget,
-  ) => Promise<readonly CommandItem[]>
+  ) => Promise<readonly CommandItem[] | undefined>
   readonly runBackendHandler: (run: BackendHandlerRun) => Promise<void>
   readonly reportCommandIssue: (pluginId: string, message: string) => void
   readonly getContentTypes: () => Readonly<Record<string, string>>

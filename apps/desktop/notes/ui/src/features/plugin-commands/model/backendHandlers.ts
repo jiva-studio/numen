@@ -13,7 +13,7 @@ export interface BackendHandlersDeps {
   readonly list: (
     command: { readonly pluginId: string; readonly id: string },
     path: string,
-  ) => Promise<readonly CommandItem[]>
+  ) => Promise<readonly CommandItem[] | undefined>
   readonly run: DeclaredCommandsApi['runDeclaredHandler']
   readonly writeMessage: (text: string, severity: 'info') => void
   readonly openFile: (path: string) => Promise<void>

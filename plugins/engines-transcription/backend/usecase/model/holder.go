@@ -54,6 +54,15 @@ func (h *Holder) GetRecognizer(ctx context.Context) (ports.Recognizer, error) {
 	return h.current, nil
 }
 
+// OpenModel opens the requested model for one caller, which closes it after use.
+func (h *Holder) OpenModel(ctx context.Context, model settings.ParakeetModel) (Model, error) {
+	h.mu.Lock()
+	cfg := h.cfg
+	h.mu.Unlock()
+	cfg.Model = model
+	return h.open(ctx, cfg)
+}
+
 // UpdateSettings applies the plugin settings to the configuration the model opens with and closes
 // the open model when they name another one.
 func (h *Holder) UpdateSettings(values map[string]string) {

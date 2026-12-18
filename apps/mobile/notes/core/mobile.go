@@ -7,6 +7,7 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -26,6 +27,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/identityfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 	agentsnumen "github.com/jiva-studio/numen/plugins/agents-numen"
@@ -74,6 +76,7 @@ type mobilePlugins struct {
 	preferences       *container.PluginPreferences
 	endpoints         *container.PluginEndpoints
 	lifecycleServices []string
+	fileTextPluginID  string
 	followAccount     func(context.Context)
 }
 
@@ -168,9 +171,9 @@ func (c *Core) startLocalServer(
 ) (int, error) {
 	// The phone shows the vault, its notes and the tree they are filed in, the search over their text, the list of its
 	// vaults and the synced vaults it can open, the health items of the plugins, the calls of the operations of the
-	// connections, which run the agent, and the services of the plugins of the phone. The socket is reachable by every
-	// process on the phone, so only those are mounted. The settings and the files on disk next to the notes are not
-	// served.
+	// connections, which run the agent, the runs of the handlers that create the text of a file and the reading of that
+	// text, and the services of the plugins of the phone. The socket is reachable by every process on the phone, so only
+	// those are mounted. The settings and the files on disk next to the notes are not served.
 	handler, token := opened.NewLocalHandler(
 		http.NotFoundHandler(),
 		numenv1connect.VaultServiceName,
@@ -182,6 +185,8 @@ func (c *Core) startLocalServer(
 		numenv1connect.IdentityServiceName,
 		numenv1connect.SearchServiceName,
 		numenv1connect.ConnectionCallServiceName,
+		numenv1connect.CommandServiceName,
+		numenv1connect.TextServiceName,
 		editor.AllPluginServices,
 	)
 	streams := &streamCanceler{}
@@ -191,7 +196,7 @@ func (c *Core) startLocalServer(
 	// token check.
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,
-		Handler:           allowOrigin(c.getPageOrigin(), withStreamCancel(streams, refuseIdentityCalls(limitVaultCalls(vaultsDir, token, handler)))),
+		Handler:           allowOrigin(c.getPageOrigin(), withStreamCancel(streams, refuseIdentityCalls(limitFileTextCalls(token, plugins.fileTextPluginID, limitVaultCalls(vaultsDir, token, handler))))),
 	}
 	c.running = &runningCore{
 		lifecycles:  collectLifecycles(plugins.lifecycleServices, handler, token),
@@ -257,6 +262,10 @@ func (c *Core) Stop() error {
 }
 
 func openPluginHost(dir string, cfg container.Config, res *container.Resources) (mobilePlugins, error) {
+	fileText, err := manifestjson.Read(bytes.NewReader(connectionscompute.Manifest))
+	if err != nil {
+		return mobilePlugins{}, fmt.Errorf("read the built-in file text handler: %w", err)
+	}
 	var followAccount func(context.Context)
 	management, supervision, err := container.OpenPluginRoles(res, container.PluginHostRequest{
 		Target: mobileTarget, IndexPath: cfg.IndexPath, Report: res.ErrorHandler,
@@ -281,6 +290,7 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 		preferences:       preferences,
 		endpoints:         endpoints,
 		lifecycleServices: []string{syncapi.Service},
+		fileTextPluginID:  fileText.ID,
 		followAccount:     followAccount,
 	}, nil
 }
