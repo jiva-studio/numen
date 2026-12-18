@@ -126,7 +126,7 @@ func readFileRegistrations(path string, sharedConsts map[string]string) ([]regis
 				return true
 			}
 			sel, ok := call.Fun.(*ast.SelectorExpr)
-			if !ok || sel.Sel.Name != "Add" {
+			if !ok || (sel.Sel.Name != "Add" && sel.Sel.Name != "AddWithItems") {
 				return true
 			}
 			recv, ok := sel.X.(*ast.Ident)

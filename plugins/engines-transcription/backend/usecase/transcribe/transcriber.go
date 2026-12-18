@@ -82,16 +82,21 @@ type readRecording func(ctx context.Context) ([]byte, error)
 // task. Close cancels the transcription and waits for it. The recording stops counting as running
 // before its task is reported as ended.
 func (t *Transcriber) Start(ctx context.Context, vault domain.VaultID, path string) (bool, error) {
-	return t.start(ctx, vault, path, true)
+	return t.start(ctx, vault, path, true, modelSelection{id: "", open: nil})
+}
+
+// StartWithModel starts a transcription with the selected model for this run.
+func (t *Transcriber) StartWithModel(ctx context.Context, vault domain.VaultID, path, modelID string, open OpenModel) (bool, error) {
+	return t.start(ctx, vault, path, true, modelSelection{id: modelID, open: open})
 }
 
 // StartInBackground starts the transcription as Start does, as work the plugin started on its own,
 // which waits behind the work people asked for.
 func (t *Transcriber) StartInBackground(ctx context.Context, vault domain.VaultID, path string) (bool, error) {
-	return t.start(ctx, vault, path, false)
+	return t.start(ctx, vault, path, false, modelSelection{id: "", open: nil})
 }
 
-func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path string, isUserStarted bool) (bool, error) {
+func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path string, isUserStarted bool, selected modelSelection) (bool, error) {
 	claimed, err := t.getClaimVault(ctx, vault)
 	if err != nil {
 		return false, err
@@ -113,7 +118,7 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 	go func() {
 		defer clearMark()
 		// Run reports a failure as the task's error.
-		if err := t.runTranscription(context.WithoutCancel(ctx), key, claimed, path, func(ctx context.Context) ([]byte, error) {
+		if err := t.runTranscription(context.WithoutCancel(ctx), key, claimed, path, selected, func(ctx context.Context) ([]byte, error) {
 			return t.files.ReadFile(ctx, claimed, path)
 		}); err != nil && !errors.Is(err, context.Canceled) {
 			t.report("transcribe "+path, err)
@@ -122,7 +127,7 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 	return true, nil
 }
 
-func (t *Transcriber) runTranscription(ctx context.Context, key string, vault domain.VaultID, path string, read readRecording) error {
+func (t *Transcriber) runTranscription(ctx context.Context, key string, vault domain.VaultID, path string, selected modelSelection, read readRecording) error {
 	defer t.runs.EndRun()
 	release := sync.OnceFunc(func() { t.runs.Release(key) })
 	defer release()
@@ -132,7 +137,7 @@ func (t *Transcriber) runTranscription(ctx context.Context, key string, vault do
 	if err := t.transcription.reportStart(ctx, vault, path); err != nil {
 		return err
 	}
-	return t.transcription.transcribe(ctx, vault, path, read, release)
+	return t.transcription.transcribe(ctx, vault, path, selected, read, release)
 }
 
 func (t *transcription) reportStart(ctx context.Context, vault domain.VaultID, path string) error {

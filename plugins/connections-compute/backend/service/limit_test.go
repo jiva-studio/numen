@@ -77,3 +77,24 @@ func TestAReachedChatLimitStaysAfterAnAnsweredEmbedding(t *testing.T) {
 		t.Errorf("items after an answered chat = %q, want none", texts)
 	}
 }
+
+func TestAReachedTranscriptionLimitIsAHealthItemUntilTheNextAnsweredTranscription(t *testing.T) {
+	w := newTranscription(t, "session-1")
+	w.stand.SetTokenLimit(0)
+
+	w.transcribe(t, lecture)
+	w.waitUntilNoRun(t, lecture)
+
+	items := w.health.List()
+	if len(items) != 1 || items[0].Key != "transcription-limit" || items[0].Severity != health.Error || items[0].Text != "Numen Compute transcription limit reached until 1 January 2027" {
+		t.Fatalf("items = %+v, want the transcription limit until the reset of the server", items)
+	}
+
+	w.stand.SetTokenLimit(100)
+	w.transcribe(t, lecture)
+	w.waitUntilNoRun(t, lecture)
+
+	if texts := listHealthTexts(w.world); len(texts) != 0 {
+		t.Errorf("items after an answered transcription = %q, want none", texts)
+	}
+}

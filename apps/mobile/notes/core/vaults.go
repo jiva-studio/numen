@@ -22,8 +22,9 @@ import (
 // first vault of the phone stays in the folder "vault" beside it.
 const vaultsFolder = "vaults"
 
-// maxVaultRequestBytes is the largest request to add or open a vault that the phone reads: a path and a name.
-const maxVaultRequestBytes = 64 << 10
+// maxSmallRequestBytes is the largest request the phone reads before it passes it on: to add or open a vault, a path
+// and a name; to run a command, a plugin, a command and a path.
+const maxSmallRequestBytes = 64 << 10
 
 func limitVaultCalls(vaultsDir, token string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -54,17 +55,7 @@ type pathRequest interface {
 }
 
 func serveInVaultsFolder(w http.ResponseWriter, r *http.Request, vaultsDir string, isFolderMade bool, request pathRequest, next http.Handler) {
-	body, err := io.ReadAll(io.LimitReader(r.Body, maxVaultRequestBytes+1))
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	if len(body) > maxVaultRequestBytes {
-		http.Error(w, "the request is too large", http.StatusRequestEntityTooLarge)
-		return
-	}
-	if err := readRequest(r.Header.Get("Content-Type"), body, request); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if !readSmallRequest(w, r, request) {
 		return
 	}
 	asked := filepath.Clean(request.GetPath())
@@ -79,9 +70,26 @@ func serveInVaultsFolder(w http.ResponseWriter, r *http.Request, vaultsDir strin
 			return
 		}
 	}
+	next.ServeHTTP(w, r)
+}
+
+func readSmallRequest(w http.ResponseWriter, r *http.Request, message proto.Message) bool {
+	body, err := io.ReadAll(io.LimitReader(r.Body, maxSmallRequestBytes+1))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return false
+	}
+	if len(body) > maxSmallRequestBytes {
+		http.Error(w, "the request is too large", http.StatusRequestEntityTooLarge)
+		return false
+	}
+	if err := readRequest(r.Header.Get("Content-Type"), body, message); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return false
+	}
 	r.Body = io.NopCloser(bytes.NewReader(body))
 	r.ContentLength = int64(len(body))
-	next.ServeHTTP(w, r)
+	return true
 }
 
 func readRequest(contentType string, body []byte, request proto.Message) error {
@@ -108,6 +116,6 @@ func makeVaultFolder(vaultsDir, name string) error {
 }
 
 func hasBearerToken(r *http.Request, token string) bool {
-	given, found := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	given, found := strings.CutPrefix(strings.TrimSpace(r.Header.Get("Authorization")), "Bearer ")
 	return found && token != "" && subtle.ConstantTimeCompare([]byte(given), []byte(token)) == 1
 }

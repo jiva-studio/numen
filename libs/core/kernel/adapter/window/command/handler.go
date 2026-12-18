@@ -235,9 +235,10 @@ func (h *Handler) ListContributions(
 	handlers := make([]*v1.PluginHandler, 0, len(listing.Handlers))
 	for _, one := range listing.Handlers {
 		handlers = append(handlers, &v1.PluginHandler{
-			PluginId: one.PluginID,
-			Handler:  &v1.ManifestHandler{Command: one.Command.ID, Title: one.Command.Title, When: one.Command.When},
-			HasItems: one.HasItems,
+			PluginId:         one.PluginID,
+			Handler:          &v1.ManifestHandler{Command: one.Command.ID, Title: one.Command.Title, When: one.Command.When},
+			HasItems:         one.HasItems,
+			CanListFileItems: one.CanListFileItems,
 		})
 	}
 	return connect.NewResponse(&v1.ListContributionsResponse{

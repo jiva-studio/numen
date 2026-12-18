@@ -44,3 +44,12 @@ func TestAMockRunTranscribesWithTheMockEngine(t *testing.T) {
 		t.Errorf("Close() = %v with reported %v", err, reported.errs)
 	}
 }
+
+func TestListOneModelInMockRun(t *testing.T) {
+	t.Setenv(hostcall.RunModeEnv, hostcall.RunModeMock)
+
+	items, err := listModels(t.Context(), "lecture.wav")
+	if err != nil || len(items) != 1 || items[0].ID != settings.NewDefaultConfig().Model.Name {
+		t.Fatalf("listModels = %+v, %v, want one item for the mock recognizer", items, err)
+	}
+}
