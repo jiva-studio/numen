@@ -49,6 +49,23 @@ describe('a turn of a chat', () => {
     expect(turn.text()).toContain('<script>')
   })
 
+  it('opens known wiki links and blocks paths outside the current vault', async () => {
+    const turn = mount(ChatTurn, {
+      props: {
+        turn: {
+          isMine: false,
+          text: '[[Seeds|Seed list]] and [Outside](numen:%2E%2E%2FPrivate.md)',
+        },
+        files: FILES,
+      },
+    })
+    const [wiki, outside] = turn.findAll('a')
+    expect(wiki?.text()).toBe('Seed list')
+    await wiki?.trigger('click')
+    await outside?.trigger('click')
+    expect(turn.emitted('open')).toEqual([['Seeds.md']])
+  })
+
   it('offers to open the note the agent changed', async () => {
     const turn = mount(ChatTurn, {
       props: {

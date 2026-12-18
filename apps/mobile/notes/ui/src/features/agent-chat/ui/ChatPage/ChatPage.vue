@@ -59,7 +59,13 @@ function onChooseModel(): void {
         <Spinner />
         <span>{{ live.step }}</span>
       </p>
-      <ChatTurn v-if="live?.text" :turn="{ isMine: false, text: live.text }" :files="files" />
+      <ChatTurn
+        v-if="live?.text"
+        :turn="{ isMine: false, text: live.text }"
+        :files="files"
+        :is-arriving="live.isRunning"
+        @open="onOpen"
+      />
     </div>
   </div>
 </template>
