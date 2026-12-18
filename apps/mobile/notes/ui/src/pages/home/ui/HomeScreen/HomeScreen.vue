@@ -56,7 +56,7 @@ const isSwitching = ref(false)
 const notice = useNotice(props.device.timer)
 const search = useSearch(props.files, props.device.timer, notice.show)
 const pages = usePage()
-const { recording, fileText } = useRecordingPage(props.fileText, props.device.timer, pages)
+const { recording, fileText } = useRecordingPage(props.files.text, props.device.timer, pages)
 const recent = useRecentNotes(props.vault.id, props.device.storage, props.device.timer)
 const items = useVaultItems({
   files: props.files,

@@ -42,8 +42,10 @@ export function createStoryPhone() {
     getVault: () => ({ id: core.getVault().id, name: core.getVault().name }),
     getEntries: () => core.getVault().entries,
     notes: createNoteApi(core.clients.notes),
-    files: createFileApi(core.clients),
-    fileText: createFileTextApi(createFileTextClients(core.transport)),
+    files: {
+      ...createFileApi(core.clients),
+      text: createFileTextApi(createFileTextClients(core.transport)),
+    },
     vaults: createVaultApi(core.clients, '/phone'),
     identity: IDENTITY,
     health: createPluginHealthApi(core.transport),

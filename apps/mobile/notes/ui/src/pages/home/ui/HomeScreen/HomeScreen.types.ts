@@ -24,8 +24,7 @@ interface VaultMenu {
 export interface HomeScreenProps {
   readonly vault: Vault
   readonly notes: NoteApi
-  readonly files: FileApi
-  readonly fileText: FileTextApi
+  readonly files: FileApi & { readonly text: FileTextApi }
   readonly menu: VaultMenu
   readonly identity: IdentityApi
   readonly watchVault: WatchVaultChanges

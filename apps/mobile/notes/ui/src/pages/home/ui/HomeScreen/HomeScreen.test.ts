@@ -44,7 +44,6 @@ async function mountHome(props: Record<string, unknown> = {}, phone = createStor
       vault: phone.getVault(),
       notes: phone.notes,
       files: phone.files,
-      fileText: phone.fileText,
       menu: { vaults: phone.vaults, health: phone.health },
       identity: phone.identity,
       watchVault: phone.watch,
@@ -159,9 +158,9 @@ describe('the home screen', () => {
     const phone = createStoryPhone()
     const home = await mountHome(
       {
-        fileText,
         files: {
           ...phone.files,
+          text: fileText,
           listVaultFiles: () => Promise.resolve([createVaultFile(path, false, false)]),
         },
         device: { timer, keyboard: NO_KEYBOARD, storage: createMemoryStorage() },

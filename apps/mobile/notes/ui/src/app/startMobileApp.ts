@@ -33,8 +33,7 @@ import { startPhonePlugins } from './plugins/startPhonePlugins'
 /** The domain APIs wired over the single core transport started for the app. */
 interface MobileServices {
   readonly notes: NoteApi
-  readonly files: FileApi
-  readonly fileText: FileTextApi
+  readonly files: FileApi & { readonly text: FileTextApi }
   readonly watchVault: WatchVaultChanges
   readonly phone: PhonePluginHost
   readonly focus: ReturnType<typeof createFocus>
@@ -108,8 +107,10 @@ export async function startMobileApp(): Promise<MobileServices> {
   runInBackground(startPhonePlugins(phone, shipped), reportFailure)
   return {
     notes,
-    files: createFileApi(clients),
-    fileText: createFileTextApi(createFileTextClients(transport)),
+    files: {
+      ...createFileApi(clients),
+      text: createFileTextApi(createFileTextClients(transport)),
+    },
     watchVault: (signal) => watchVaultChanges(clients.vault, signal),
     phone,
     focus,
