@@ -27,12 +27,12 @@ func (s modelSelection) getKey(fileHash string) string {
 	return fileHash + "-" + s.id
 }
 
-func (selection modelSelection) openRecognizer(ctx context.Context, engines Engines, report func(string, error)) (ports.Recognizer, func(), error) {
-	if selection.open == nil {
+func (s modelSelection) openRecognizer(ctx context.Context, engines Engines, report func(string, error)) (ports.Recognizer, func(), error) {
+	if s.open == nil {
 		model, err := engines(ctx)
 		return model, func() {}, err
 	}
-	model, err := selection.open(ctx)
+	model, err := s.open(ctx)
 	if err != nil {
 		return nil, nil, err
 	}

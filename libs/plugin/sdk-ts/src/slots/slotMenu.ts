@@ -45,6 +45,14 @@ interface MenuParts {
 const getValues = (entry: SlotCommand): Pick<SlotMenuPick, 'values'> =>
   entry.values === undefined ? {} : { values: entry.values }
 
+function getItemsRowTitle(
+  isShared: boolean,
+  first: CommandItem | undefined,
+  title: string,
+): string {
+  return (isShared ? first?.commandTitle : undefined) ?? title
+}
+
 function createItemsRow(entry: SlotCommand, group: string, parts: MenuParts): MenuItem | null {
   const list = parts.lists.get(entry.key)
   const row = { id: entry.key, text: entry.title, group }
@@ -75,7 +83,7 @@ function createItemsRow(entry: SlotCommand, group: string, parts: MenuParts): Me
     }
     return { id: only.id, text: only.text, group }
   }
-  return { ...row, text: (isShared ? list[0]?.commandTitle : undefined) ?? row.text, children }
+  return { ...row, text: getItemsRowTitle(isShared, list[0], row.text), children }
 }
 
 function createRows(entries: readonly SlotItem[], parts: MenuParts): MenuItem[] {
