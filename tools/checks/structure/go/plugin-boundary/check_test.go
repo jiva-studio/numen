@@ -94,7 +94,7 @@ func TestNoModuleRequiresAPlugin(t *testing.T) {
 }
 
 // TestModuleWalk_FindsThePlantedRequirement verifies that the walk finds every requirement of a plugin the code of
-// its module does not register as linked in, skips node_modules and hidden folders, and fails on a tree without a go.mod.
+// its module does not register as linked in, also through a call that changes the manifest, skips node_modules and hidden folders, and fails on a tree without a go.mod.
 func TestModuleWalk_FindsThePlantedRequirement(t *testing.T) {
 	alpha := "require " + load.PluginsPrefix + "alpha v0.0.0\n"
 	beta := "require " + load.PluginsPrefix + "beta v0.0.0\n"
@@ -103,6 +103,8 @@ func TestModuleWalk_FindsThePlantedRequirement(t *testing.T) {
 		"func register(roles roles) error {\n\treturn roles.Discovery.RegisterBuiltIn(alpha.Manifest, serve(alphaservice.Mount))\n}\n"
 	uses := "package main\n\n" + imports +
 		"func register(roles roles) error {\n\treturn roles.Discovery.Register(alpha.Manifest, serve(alphaservice.Mount))\n}\n"
+	changed := "package main\n\n" + imports +
+		"func register(roles roles) error {\n\treturn roles.Discovery.RegisterBuiltIn(setOffByDefault(alpha.Manifest), serve(alphaservice.Mount))\n}\n"
 	mountOnly := "package main\n\n" + imports +
 		"func register(roles roles) error {\n\treturn roles.Discovery.RegisterBuiltIn(other.Manifest, serve(alphaservice.Mount, alpha.Name))\n}\n"
 	root := load.WriteTreeFixture(t, map[string]string{
@@ -112,6 +114,8 @@ func TestModuleWalk_FindsThePlantedRequirement(t *testing.T) {
 		"apps/desktop/notes/cmd/numen-notes/main_test.go": registers,
 		"apps/imported/go.mod":                            "module example.test/imported\n\ngo 1.26\n\n" + alpha,
 		"apps/imported/cmd/app/core.go":                   uses,
+		"apps/changed/go.mod":                             "module example.test/changed\n\ngo 1.26\n\n" + alpha,
+		"apps/changed/cmd/app/core.go":                    changed,
 		"apps/mounted/go.mod":                             "module example.test/mounted\n\ngo 1.26\n\n" + alpha,
 		"apps/mounted/cmd/app/core.go":                    mountOnly,
 		"apps/mobile/go.mod":                              "module example.test/mobile\n\ngo 1.26\n\n" + alpha + beta,
