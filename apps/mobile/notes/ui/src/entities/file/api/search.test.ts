@@ -10,7 +10,7 @@ import { createMobileClients } from '@/shared/api/clients'
 import { createFileApi } from './files'
 
 describe('createFileApi.findText', () => {
-  it('asks for the words of the query and answers each file once, best first', async () => {
+  it('asks for the query by its words and its meaning and answers each file once, best first', async () => {
     const asked: { query: string; mode: number; searchId: string }[] = []
     const transport = createCoreTransport({
       search: {
@@ -35,7 +35,7 @@ describe('createFileApi.findText', () => {
       value: ['Beds/Tomatoes.md', 'Plans/Watering schedule.md'],
     })
     expect(asked).toHaveLength(1)
-    expect(asked[0]).toMatchObject({ query: 'june', mode: SEARCH_MODE.WORDS })
+    expect(asked[0]).toMatchObject({ query: 'june', mode: SEARCH_MODE.HYBRID })
     expect(asked[0]?.searchId).not.toBe('')
   })
 

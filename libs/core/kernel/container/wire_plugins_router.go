@@ -2,7 +2,6 @@ package container
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
@@ -66,9 +65,6 @@ func getPluginCatalog(cfg catalog.Config, report func(error)) *catalog.Service {
 
 // pluginGracePeriod is how long a plugin has to exit after a stop request.
 const pluginGracePeriod = 2 * time.Second
-
-// errSafeMode is an installation started in safe mode, which starts no plugin.
-var errSafeMode = errors.New("numen is running in safe mode")
 
 func initializePluginRoles(indexPath string, res *Resources, management *PluginManagement, processes *PluginSupervision, report func(error)) error {
 	record := openOptionalRecordLog(indexPath, res)

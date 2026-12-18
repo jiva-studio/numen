@@ -53,10 +53,7 @@ func startPhoneOnCompute(t *testing.T, stand computeStandIn) (*phone, numenv1con
 	dir := t.TempDir()
 	writeSettingsFile(t, dir, fmt.Sprintf(`{"v":1,%q:{"server":%q,"signInServer":%q}}`, computePlugin, stand.url, stand.signIn.URL))
 	p := startPhone(t, dir, newMemoryKeyVault())
-	created := p.ask(t, numenv1connect.IdentityServiceCreateIdentityProcedure, map[string]any{"words": p.generateWords(t)})
-	if _, hasError := created["error"]; hasError {
-		t.Fatalf("CreateIdentity answered %v", created)
-	}
+	createIdentity(t, p)
 	client := numenv1connect.NewConnectionCallServiceClient(
 		&http.Client{Transport: bearerTransport{token: p.core.Token()}}, fmt.Sprintf("http://127.0.0.1:%d", p.port),
 	)
@@ -229,5 +226,13 @@ func TestThePhoneAgentCreatesANoteWithItsRelationshipInOneToolCall(t *testing.T)
 	text, err := os.ReadFile(filepath.Join(p.dir, "vault", "Birds.md"))
 	if err != nil || !strings.Contains(string(text), "to: Heron") || !strings.Contains(string(text), "role: child") {
 		t.Fatalf("Birds.md = %q, %v; want a child link to Heron", text, err)
+	}
+}
+
+func createIdentity(t *testing.T, p *phone) {
+	t.Helper()
+	created := p.ask(t, numenv1connect.IdentityServiceCreateIdentityProcedure, map[string]any{"words": p.generateWords(t)})
+	if _, hasError := created["error"]; hasError {
+		t.Fatalf("CreateIdentity answered %v", created)
 	}
 }

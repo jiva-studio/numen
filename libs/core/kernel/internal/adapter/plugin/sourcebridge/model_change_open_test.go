@@ -3,14 +3,18 @@ package sourcebridge
 import (
 	"context"
 	"errors"
-	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
+	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/readstate"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
@@ -37,12 +41,34 @@ func (failingActivator) ResolveCapability(string) (manifest.DiscoveredPlugin, er
 
 func (failingActivator) WatchPluginConfig(string, func()) func() { return func() {} }
 
+func (failingActivator) ListPlugins() []manifest.DiscoveredPlugin { return nil }
+
+func TestWatchingReportsSourceActivationFailure(t *testing.T) {
+	activator := failingActivator{}
+	binding := Binding{
+		Activator: activator,
+		Plugins:   PluginAccess{CapabilityResolver: activator, PluginLister: activator, ConfigWatcher: activator},
+		Clock:     testsupport.NewClock(),
+	}
+	source, closeSource, err := binding.OpenWatching(t.Context())
+	t.Cleanup(func() {
+		if closeErr := closeSource(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	var unavailable *plugindomain.UnavailableError
+	if source != nil || !errors.As(err, &unavailable) || unavailable.Reason != plugindomain.Failed {
+		t.Fatalf("opening a source that fails to start = %v, %v, want an activation failure", source, err)
+	}
+}
+
 // A plugin that cannot be opened after a setting is reported with its id, and no listener runs.
 func TestEmbedderReportsFailedOpenAfterSettingChange(t *testing.T) {
 	b := &Source{
 		service: bridge.Service[numenv1connect.SearchSourceServiceClient]{
 			Host: failingActivator{}, PluginID: embeddingPluginID, NewClient: numenv1connect.NewSearchSourceServiceClient,
 		},
+		reads: readstate.New(testsupport.NewClock(), time.Hour),
 	}
 	var reports []error
 	b.SetDescriptionReadErrorHandler(func(err error) { reports = append(reports, err) })
@@ -69,6 +95,7 @@ func TestASettingDropsTheErrorOfTheEarlierReadBeforeTheNextRead(t *testing.T) {
 		service: bridge.Service[numenv1connect.SearchSourceServiceClient]{
 			Host: failingActivator{}, PluginID: embeddingPluginID, NewClient: numenv1connect.NewSearchSourceServiceClient,
 		},
+		reads: readstate.New(testsupport.NewClock(), time.Hour),
 	}
 	b.reportReadError(errors.New("choose a connection"))
 	var reports []error
@@ -93,6 +120,7 @@ func TestASettingAfterAGoodReadReportsOnlyTheNextRead(t *testing.T) {
 		service: bridge.Service[numenv1connect.SearchSourceServiceClient]{
 			Host: failingActivator{}, PluginID: embeddingPluginID, NewClient: numenv1connect.NewSearchSourceServiceClient,
 		},
+		reads: readstate.New(testsupport.NewClock(), time.Hour),
 	}
 	b.reportReadError(nil)
 	var reports []error

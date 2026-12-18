@@ -36,6 +36,7 @@ import (
 	vaulttoolsservice "github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/service"
 	connectionscompute "github.com/jiva-studio/numen/plugins/connections-compute"
 	computeservice "github.com/jiva-studio/numen/plugins/connections-compute/backend/service"
+	embeddings "github.com/jiva-studio/numen/plugins/engines-embeddings"
 	toolssync "github.com/jiva-studio/numen/plugins/tools-sync"
 	syncapi "github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	syncservice "github.com/jiva-studio/numen/plugins/tools-sync/backend/service"
@@ -78,6 +79,7 @@ type mobilePlugins struct {
 	lifecycleServices []string
 	fileTextPluginID  string
 	followAccount     func(context.Context)
+	searchPluginID    string
 }
 
 func (p mobilePlugins) stop(ctx context.Context) error {
@@ -171,9 +173,8 @@ func (c *Core) startLocalServer(
 ) (int, error) {
 	// The phone shows the vault, its notes and the tree they are filed in, the search over their text, the list of its
 	// vaults and the synced vaults it can open, the health items of the plugins, the calls of the operations of the
-	// connections, which run the agent, the runs of the handlers that create the text of a file and the reading of that
-	// text, and the services of the plugins of the phone. The socket is reachable by every process on the phone, so only
-	// those are mounted. The settings and the files on disk next to the notes are not served.
+	// connections, which run the agent, the semantic search settings and vectors, file text commands and results,
+	// and the services of the plugins of the phone. The socket is reachable by every process on the phone.
 	handler, token := opened.NewLocalHandler(
 		http.NotFoundHandler(),
 		numenv1connect.VaultServiceName,
@@ -185,6 +186,8 @@ func (c *Core) startLocalServer(
 		numenv1connect.IdentityServiceName,
 		numenv1connect.SearchServiceName,
 		numenv1connect.ConnectionCallServiceName,
+		numenv1connect.SettingsServiceName,
+		numenv1connect.VectorRecipeServiceName,
 		numenv1connect.CommandServiceName,
 		numenv1connect.TextServiceName,
 		editor.AllPluginServices,
@@ -194,9 +197,11 @@ func (c *Core) startLocalServer(
 	// that is added is made first: the phone has no folder picker. The phone renames and removes no vault.
 	// The preflight of the browser carries no credentials, so the origin policy stands outside the
 	// token check.
+	limited := limitSettingsCalls(plugins.searchPluginID, token, limitVaultCalls(vaultsDir, token, handler))
+	limited = limitFileTextCalls(token, plugins.fileTextPluginID, limited)
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,
-		Handler:           allowOrigin(c.getPageOrigin(), withStreamCancel(streams, refuseIdentityCalls(limitFileTextCalls(token, plugins.fileTextPluginID, limitVaultCalls(vaultsDir, token, handler))))),
+		Handler:           allowOrigin(c.getPageOrigin(), withStreamCancel(streams, refuseIdentityCalls(limited))),
 	}
 	c.running = &runningCore{
 		lifecycles:  collectLifecycles(plugins.lifecycleServices, handler, token),
@@ -267,6 +272,10 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 		return mobilePlugins{}, fmt.Errorf("read the built-in file text handler: %w", err)
 	}
 	var followAccount func(context.Context)
+	searchPluginID, err := readPluginID(embeddings.Manifest)
+	if err != nil {
+		return mobilePlugins{}, err
+	}
 	management, supervision, err := container.OpenPluginRoles(res, container.PluginHostRequest{
 		Target: mobileTarget, IndexPath: cfg.IndexPath, Report: res.ErrorHandler,
 		OnAccount: func(follow func(context.Context)) { followAccount = follow },
@@ -276,6 +285,7 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 				registrar.RegisterBuiltIn(agentsnumen.Manifest, serveAgentPlugin),
 				registrar.RegisterBuiltIn(vaulttools.Manifest, newVaultToolsServer(res.ErrorHandler)),
 				registrar.RegisterBuiltIn(connectionscompute.Manifest, serveComputePlugin),
+				(defaultOffRegistrar{inner: registrar}).RegisterBuiltIn(embeddings.Manifest, serveSearchPlugin),
 			)
 		},
 	})
@@ -292,6 +302,7 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 		lifecycleServices: []string{syncapi.Service},
 		fileTextPluginID:  fileText.ID,
 		followAccount:     followAccount,
+		searchPluginID:    searchPluginID,
 	}, nil
 }
 

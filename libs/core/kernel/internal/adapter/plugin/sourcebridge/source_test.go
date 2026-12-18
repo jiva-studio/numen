@@ -145,7 +145,7 @@ func TestOpenSourceBridgeNoPlugin(t *testing.T) {
 	}
 
 	roles := pluginhost.Join(host)
-	bridge, err := sourcebridge.Open(t.Context(), roles, roles, nil)
+	bridge, err := sourcebridge.Open(t.Context(), roles, roles, nil, testsupport.GetMachine())
 	if err == nil {
 		t.Fatal("expected error when no search source plugin found, got nil")
 	}
@@ -208,7 +208,7 @@ func TestTheBridgeReadsTheDescriptionOfTheSource(t *testing.T) {
 	mockServer.recipe.Store("test-provider|test-model|384|1a2b3c4d")
 	ctx := t.Context()
 	roles := pluginhost.Join(startSource(t, mockServer))
-	bridge, err := sourcebridge.Open(ctx, roles, roles, nil)
+	bridge, err := sourcebridge.Open(ctx, roles, roles, nil, testsupport.GetMachine())
 	if err != nil {
 		t.Fatalf("Open failed: %v", err)
 	}
@@ -228,7 +228,7 @@ func TestADescriptionIsAnsweredWithoutAskingThePluginAgain(t *testing.T) {
 	mockServer := &mockSourceServer{}
 	mockServer.recipe.Store("test-provider|test-model|384|1a2b3c4d")
 	roles := pluginhost.Join(startSource(t, mockServer))
-	bridge, err := sourcebridge.Open(t.Context(), roles, roles, nil)
+	bridge, err := sourcebridge.Open(t.Context(), roles, roles, nil, testsupport.GetMachine())
 	if err != nil {
 		t.Fatalf("Open failed: %v", err)
 	}
@@ -250,7 +250,7 @@ func TestANegativeFloorHintIsReadAsNone(t *testing.T) {
 	mockServer := &mockSourceServer{}
 	mockServer.floorHint.Store(-1.0)
 	roles := pluginhost.Join(startSource(t, mockServer))
-	bridge, err := sourcebridge.Open(t.Context(), roles, roles, nil)
+	bridge, err := sourcebridge.Open(t.Context(), roles, roles, nil, testsupport.GetMachine())
 	if err != nil {
 		t.Fatalf("Open failed: %v", err)
 	}
@@ -265,7 +265,7 @@ func TestTheBridgeSendsTheTextsAndTheQueriesToTheSource(t *testing.T) {
 	mockServer := &mockSourceServer{}
 	ctx := t.Context()
 	roles := pluginhost.Join(startSource(t, mockServer))
-	bridge, err := sourcebridge.Open(ctx, roles, roles, nil)
+	bridge, err := sourcebridge.Open(ctx, roles, roles, nil, testsupport.GetMachine())
 	if err != nil {
 		t.Fatalf("Open failed: %v", err)
 	}
@@ -312,7 +312,7 @@ func TestTheBridgeRestartsTheSourceAfterTheOpeningQuestionEvictsIt(t *testing.T)
 	ctx := t.Context()
 	host := startSource(t, mockServer)
 	roles := pluginhost.Join(host)
-	bridge, err := sourcebridge.Open(ctx, roles, roles, nil)
+	bridge, err := sourcebridge.Open(ctx, roles, roles, nil, testsupport.GetMachine())
 	if err != nil {
 		t.Fatalf("Open failed: %v", err)
 	}
@@ -345,7 +345,7 @@ func TestASourceTheSettingsDoNotAllowFailsToOpenWithThePlainSentence(t *testing.
 	mockServer.failPrecondition.Store(true)
 
 	roles := pluginhost.Join(startSource(t, mockServer))
-	_, err := sourcebridge.Open(t.Context(), roles, roles, nil)
+	_, err := sourcebridge.Open(t.Context(), roles, roles, nil, testsupport.GetMachine())
 
 	if err == nil || err.Error() != noConnection {
 		t.Errorf("err = %v, want %q", err, noConnection)
@@ -359,7 +359,7 @@ func TestTheDescriptionIsAQuestionAndASearchIsAUse(t *testing.T) {
 	t.Cleanup(server.Close)
 	host := &plugintest.LeaseHost{Endpoint: transport.Endpoint{Host: "127.0.0.1", Port: wiretest.GetPort(t, server)}}
 
-	bridge, err := sourcebridge.Open(t.Context(), host, host, nil)
+	bridge, err := sourcebridge.Open(t.Context(), host, host, nil, testsupport.GetMachine())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,7 +383,7 @@ func TestASourceThatPausesAnswersThePauseUntilItsTime(t *testing.T) {
 	mockServer := &mockSourceServer{}
 	mockServer.pauseUntil.Store(until.UnixMilli())
 	roles := pluginhost.Join(startSource(t, mockServer))
-	bridge, err := sourcebridge.Open(t.Context(), roles, roles, nil)
+	bridge, err := sourcebridge.Open(t.Context(), roles, roles, nil, testsupport.GetMachine())
 	if err != nil {
 		t.Fatalf("Open failed: %v", err)
 	}

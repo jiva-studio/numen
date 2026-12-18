@@ -7,7 +7,7 @@ import type { FileApi } from '../lib/file'
 /** How many hits a search asks for; a file with several hits takes several of them. */
 const HIT_LIMIT = 50
 
-/** The search of the text of the vault over `search`, by the words typed. */
+/** The search of the vault over `search`: by the words typed, and by their meaning too while semantic search is on. */
 export function createFindText(search: MobileClients['search']): FileApi['findText'] {
   return async (query, signal) => {
     const searchId = crypto.randomUUID()
@@ -18,7 +18,7 @@ export function createFindText(search: MobileClients['search']): FileApi['findTe
     signal.addEventListener('abort', cancel, { once: true })
     try {
       const answer = await search.searchText(
-        { query, limit: HIT_LIMIT, mode: SEARCH_MODE.WORDS, searchId },
+        { query, limit: HIT_LIMIT, mode: SEARCH_MODE.HYBRID, searchId },
         { signal },
       )
       return asValue([...new Set(answer.results.map((result) => result.path))])

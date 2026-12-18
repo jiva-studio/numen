@@ -136,3 +136,19 @@ func TestTheConfigRevisionFollowsTheSettingsButNotTheEnabledFlag(t *testing.T) {
 		t.Errorf("a new performance profile left the revision as it was")
 	}
 }
+
+// Switching a plugin that does not run off, and on again, changes what runs, and its watchers run each time.
+func TestAWatcherRunsWhenAStoppedPluginIsSwitchedOffAndOn(t *testing.T) {
+	host := newStoppedHost(t)
+	var runs atomic.Int32
+	host.Management.Config.WatchPluginConfig(stoppedPluginID, func() { runs.Add(1) })
+
+	if err := updateSetting(t.Context(), host, stoppedPluginID, "enabled", false); err != nil {
+		t.Fatal(err)
+	}
+	waitForCount(t, &runs, 1)
+	if err := updateSetting(t.Context(), host, stoppedPluginID, "enabled", true); err != nil {
+		t.Fatal(err)
+	}
+	waitForCount(t, &runs, 2)
+}

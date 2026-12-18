@@ -103,6 +103,9 @@ func TestModuleWalk_FindsThePlantedRequirement(t *testing.T) {
 		"func register(roles roles) error {\n\treturn roles.Discovery.RegisterBuiltIn(alpha.Manifest, serve(alphaservice.Mount))\n}\n"
 	uses := "package main\n\n" + imports +
 		"func register(roles roles) error {\n\treturn roles.Discovery.Register(alpha.Manifest, serve(alphaservice.Mount))\n}\n"
+	changed := "package main\n\n" + imports +
+		"func pickOther(_ []byte) []byte { return other.Manifest }\n" +
+		"func register(roles roles) error {\n\treturn roles.Discovery.RegisterBuiltIn(pickOther(alpha.Manifest), serve(alphaservice.Mount))\n}\n"
 	mountOnly := "package main\n\n" + imports +
 		"func register(roles roles) error {\n\treturn roles.Discovery.RegisterBuiltIn(other.Manifest, serve(alphaservice.Mount, alpha.Name))\n}\n"
 	root := load.WriteTreeFixture(t, map[string]string{
@@ -112,6 +115,8 @@ func TestModuleWalk_FindsThePlantedRequirement(t *testing.T) {
 		"apps/desktop/notes/cmd/numen-notes/main_test.go": registers,
 		"apps/imported/go.mod":                            "module example.test/imported\n\ngo 1.26\n\n" + alpha,
 		"apps/imported/cmd/app/core.go":                   uses,
+		"apps/changed/go.mod":                             "module example.test/changed\n\ngo 1.26\n\n" + alpha,
+		"apps/changed/cmd/app/core.go":                    changed,
 		"apps/mounted/go.mod":                             "module example.test/mounted\n\ngo 1.26\n\n" + alpha,
 		"apps/mounted/cmd/app/core.go":                    mountOnly,
 		"apps/mobile/go.mod":                              "module example.test/mobile\n\ngo 1.26\n\n" + alpha + beta,
@@ -123,6 +128,7 @@ func TestModuleWalk_FindsThePlantedRequirement(t *testing.T) {
 	})
 	found := findPluginRequirementsInModules(t, root)
 	want := []string{
+		"apps/changed/go.mod requires a plugin: requires " + load.PluginsPrefix + "alpha",
 		"apps/desktop/go.mod requires a plugin: requires " + load.PluginsPrefix + "alpha",
 		"apps/imported/go.mod requires a plugin: requires " + load.PluginsPrefix + "alpha",
 		"apps/mobile/go.mod requires a plugin: requires " + load.PluginsPrefix + "beta",
