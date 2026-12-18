@@ -3,16 +3,44 @@
   "name": "Numen Compute",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Connects Numen to the Numen Compute server for embeddings and chat, signed in with the identity of this device",
+  "description": "Connects Numen to the Numen Compute server for embeddings, chat and transcription, signed in with the identity of this device",
   "targets": ["desktop.notes", "mobile.notes"],
+  "activationEvents": [
+    {
+      "event": "onFilesChanged:audio/*",
+      "when": "config.md.numen.connections.compute.transcribeAutomatically == true"
+    }
+  ],
   "contributes": {
+    "textKinds": [
+      {
+        "kind": "transcript",
+        "title": "Transcript"
+      }
+    ],
     "category": "connections",
     "icon": "cloud-cog",
+    "slots": [
+      {
+        "slot": "fileTree.context",
+        "command": "app:file.createText",
+        "group": "3-text",
+        "order": 10
+      }
+    ],
+    "handlers": [
+      {
+        "command": "app:file.createText",
+        "title": "Transcribe",
+        "when": "target.contentType.startsWith('audio/')"
+      }
+    ],
     "operations": [
       { "name": "llm.embed", "title": "embed text" },
       { "name": "llm.profile", "title": "describe a model" },
       { "name": "llm.chat", "title": "chat" },
-      { "name": "llm.models", "title": "list models" }
+      { "name": "llm.models", "title": "list models" },
+      { "name": "speech.dictate", "title": "dictate speech" }
     ],
     "connectionTypes": [
       {
@@ -24,6 +52,7 @@
           "llm.profile",
           "llm.chat",
           "llm.models",
+          "speech.dictate",
           "connections.detected"
         ],
         "rowFields": [
@@ -50,7 +79,7 @@
     ]
   },
   "services": ["numen.v1.ProviderService"],
-  "permissions": ["identity"],
+  "permissions": ["identity", "vault:read", "vault:write", "audio:read"],
   "settings": [
     {
       "key": "server",
@@ -65,9 +94,23 @@
       "title": "Sign-in server",
       "description": "Address of the server this device signs in to for Compute",
       "default": "https://sync.numen.md"
+    },
+    {
+      "key": "transcribeAutomatically",
+      "type": "boolean",
+      "title": "Transcribe automatically",
+      "description": "Transcribe every recording that has no transcript",
+      "details": "Transcribe every recording in the vault that has no transcript of Numen Compute. With Audio Transcription also set to transcribe automatically, each recording is transcribed twice.",
+      "default": false
     }
   ],
-  "legal": [{ "id": "privacy", "title": "Privacy", "url": "https://numen.md/compute/privacy" }],
+  "legal": [
+    {
+      "id": "privacy",
+      "title": "Privacy",
+      "url": "https://numen.md/compute/privacy"
+    }
+  ],
   "backend": {
     "entrypoint": "bin/connections-compute",
     "requires": ["identity"]

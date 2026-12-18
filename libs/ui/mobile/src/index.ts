@@ -27,5 +27,6 @@ export {
   type BarView,
   type FloatingBarWords,
   type MessageFieldWords,
+  type DictationStatus,
 } from './features/floating-bar'
 export { ScreenSwitch, type SwitchScreen } from './features/screen-switch'

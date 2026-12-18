@@ -14,12 +14,15 @@ type manifestHost struct {
 	plugins   []catalogmanifest.DiscoveredPlugin
 	disabled  map[string]bool
 	suspended map[string]bool
+	unmet     map[string]bool
 	infoReads int
 }
 
 func (h *manifestHost) IsPluginEnabled(id string) bool { return !h.disabled[id] }
 
 func (h *manifestHost) IsPluginSuspended(id string) bool { return h.suspended[id] }
+
+func (h *manifestHost) CanServe(id string) bool { return !h.unmet[id] }
 
 func (h *manifestHost) GetPluginInfos() []plugin.Info {
 	h.infoReads++

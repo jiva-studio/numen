@@ -1,0 +1,56 @@
+import type { DictationApi, DictationFrame } from '../api/dictation'
+
+/** One microphone capture and its recognized text. */
+export interface RecordingSession {
+  readonly before: string
+  readonly api: DictationApi
+  readonly controller: AbortController
+  readonly final: string[]
+  interim: string
+  sourceId?: string
+}
+
+/** A microphone capture beginning from the text the field holds. */
+export function createRecordingSession(api: DictationApi, before: string): RecordingSession {
+  return { api, before, controller: new AbortController(), final: [], interim: '' }
+}
+
+interface RecordingListener {
+  isListening(): boolean
+  onError(error: string): void
+  onFrame(this: void, frame: DictationFrame): void
+  onEnd(): void
+}
+
+/** Starts the microphone and forwards its recognition while the hold is active. */
+export async function followRecording(
+  session: RecordingSession,
+  listener: RecordingListener,
+): Promise<void> {
+  const opened = await session.api.open()
+  if (!opened.ok) {
+    listener.onError(opened.error)
+    return
+  }
+  session.sourceId = opened.value
+  if (listener.isListening()) {
+    const answer = await session.api.follow(
+      opened.value,
+      session.controller.signal,
+      listener.onFrame,
+    )
+    if (!answer.ok) {
+      listener.onError(answer.error)
+      return
+    }
+  }
+  listener.onEnd()
+}
+
+/** Joins the already typed message and the recognized speech. */
+export function getDictationText(session: RecordingSession): string {
+  const heard = [...session.final, session.interim].filter(Boolean).join(' ')
+  if (heard === '') return session.before
+  const separator = session.before === '' || /\s$/u.test(session.before) ? '' : ' '
+  return session.before + separator + heard
+}

@@ -48,6 +48,21 @@ func TestGetParts_ReportsASuspendedPlugin(t *testing.T) {
 	}
 }
 
+func TestGetParts_ReportsAPluginWhoseBackendRequiresAConditionThatDoesNotHold(t *testing.T) {
+	host := &manifestHost{
+		plugins: []manifest.DiscoveredPlugin{
+			{Manifest: manifest.Manifest{ID: "md.numen.connections.compute", Backend: manifest.Backend{Entrypoint: "bin/compute", Requires: []string{"identity"}}}},
+		},
+		unmet: map[string]bool{"md.numen.connections.compute": true},
+	}
+
+	parts := New(host).GetParts("md.numen.connections.compute")
+
+	if !parts.HasUnmetRequirement || !parts.HasBackend {
+		t.Fatalf("got %+v", parts)
+	}
+}
+
 func TestGetParts_ReadsNoListingOfThePlugins(t *testing.T) {
 	host := &manifestHost{plugins: []manifest.DiscoveredPlugin{
 		{Manifest: manifest.Manifest{ID: "md.numen.cards", Backend: manifest.Backend{Entrypoint: "bin/cards"}}},

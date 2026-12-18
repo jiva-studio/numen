@@ -29,8 +29,11 @@ var (
 // it got, or the reason it got nothing.
 const ReadTimeout = 2 * time.Second
 
+const modelOptionsOperation = "llm.models"
+const modelReadTimeout = 8 * time.Second
+
 // GrantedReadTimeout is how long a read of the options may take from a provider that holds a grant: it
-// reads the options of the connections the grant reaches, one after another.
+// can read options from the connections the grant reaches.
 const GrantedReadTimeout = 15 * time.Second
 
 // ConfigRevisions names the configuration a plugin has now; equal revisions are one configuration.
@@ -95,7 +98,7 @@ func (o *Options) ListOptions(
 	if err != nil {
 		return nil, err
 	}
-	asked, err := o.newRequest(resolved, field, options, operations)
+	asked, err := o.newRequest(resolved, declared, options, operations)
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +139,7 @@ func (o *Options) RefreshOptions(
 	if err != nil {
 		return none, err
 	}
-	asked, err := o.newRequest(resolved, field, options, operations)
+	asked, err := o.newRequest(resolved, declared, options, operations)
 	if err != nil {
 		return none, err
 	}
@@ -207,7 +210,7 @@ func (o *Options) refreshKept(
 		if !isDeclared || declared.OptionsFrom == "" {
 			continue
 		}
-		asked, err := o.newRequest(resolved, kept.Field, kept.RowOptions, kept.Operations)
+		asked, err := o.newRequest(resolved, declared, kept.RowOptions, kept.Operations)
 		if err != nil {
 			return
 		}
@@ -234,18 +237,20 @@ func (o *Options) resolveField(ctx context.Context, connectionID, field string) 
 }
 
 func (o *Options) newRequest(
-	resolved connection.Resolution, field string, options map[string]string, operations []string,
+	resolved connection.Resolution, field manifest.ConnectionField, options map[string]string, operations []string,
 ) (request, error) {
 	grantRevision, isGranted, err := o.deps.Grants(resolved.PluginID)
 	if err != nil {
 		return request{}, err
 	}
-	key := newOptionList(resolved, field, options, operations)
+	key := newOptionList(resolved, field.Key, options, operations)
 	key.ConfigRevision = o.deps.Lists.getConfigRevision(resolved.PluginID)
 	key.GrantRevision = grantRevision
 	timeout := ReadTimeout
 	if isGranted {
 		timeout = GrantedReadTimeout
+	} else if field.OptionsFrom == modelOptionsOperation {
+		timeout = modelReadTimeout
 	}
 	return request{key: key, timeout: timeout}, nil
 }

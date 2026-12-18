@@ -94,6 +94,32 @@ describe('a recording tab', () => {
     tab.unmount()
   })
 
+  it('asks which plugin transcribes a recording several plugins transcribe, and runs the one chosen', async () => {
+    const { recordings, state } = createRecordings([], true)
+    state.textItems = [
+      { id: 'md.numen.connections.compute', title: 'Numen Compute' },
+      { id: 'md.numen.engines.transcription', title: 'Transcription' },
+    ]
+    const { tab } = mountTab(recordings)
+    await flush()
+
+    await tab.find('.transcript__ask').trigger('click')
+    await flush()
+    const rows = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    expect(rows.map((row) => row.textContent?.trim())).toStrictEqual([
+      'Numen Compute',
+      'Transcription',
+    ])
+    expect(state.textRuns).toBe(0)
+
+    rows[0]?.click()
+    await flush()
+
+    expect(state.textItemIds).toStrictEqual(['md.numen.connections.compute'])
+    expect(document.body.querySelector('[role="menu"]')).toBeNull()
+    tab.unmount()
+  })
+
   it('offers no transcription where no plugin creates the text of the recording', async () => {
     const { recordings } = createRecordings([], false)
     const { tab } = mountTab(recordings)

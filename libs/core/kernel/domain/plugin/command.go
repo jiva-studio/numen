@@ -2,11 +2,12 @@ package plugin
 
 // Parts is what one plugin has and whether the host runs it.
 type Parts struct {
-	HasBackend  bool
-	HasFrontend bool
-	IsSuspended bool
-	Name        string
-	TextKinds   map[string]string
+	HasBackend          bool
+	HasFrontend         bool
+	IsSuspended         bool
+	HasUnmetRequirement bool
+	Name                string
+	TextKinds           map[string]string
 }
 
 // CommandCall is one run of a command, checked against its declaration. Paths, set by a trigger on
@@ -18,6 +19,12 @@ type CommandCall struct {
 	Paths     []string
 	Arguments map[string]string
 	ItemID    string
+}
+
+// CommandItem is an item a plugin backend offers over a file.
+type CommandItem struct {
+	ID    string
+	Title string
 }
 
 type CommandResult struct {

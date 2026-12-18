@@ -71,7 +71,8 @@ const createRecordings = (cues: readonly Cue[], canCreateText: boolean): Recordi
   readArticle: async () => '',
   writeTranscript: async () => undefined,
   findCueTime: async () => null,
-  canCreateText: async () => canCreateText,
+  listTextItems: async () =>
+    canCreateText ? [{ id: 'md.numen.engines.transcription', title: 'Transcribe' }] : [],
   createText: async () => undefined,
   watchChanges: () => () => undefined,
   watchWork: (_, onChange) => {

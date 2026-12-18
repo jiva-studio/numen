@@ -1,6 +1,6 @@
 /**
  * The handlers of shared commands that run in their plugins' backends: the declarations the core
- * lists, the items the core lists for one, and a run of one that writes its message and opens the
+ * lists with the name of each plugin, the items the core lists for one, and a run of one that writes its message and opens the
  * file it returns, or rejects with a ReportedError of the plugin's message, which the caller of the run reports.
  */
 import type { CommandItem, HandlerDeclaration, HostCommands } from '@numen/plugin-host'
@@ -9,10 +9,11 @@ import { ReportedError } from '@numen/result'
 
 export interface BackendHandlersDeps {
   readonly getHandlers: () => readonly HandlerDeclaration[] | undefined
+  readonly getPluginName: (pluginId: string) => string
   readonly list: (
     command: { readonly pluginId: string; readonly id: string },
     path: string,
-  ) => Promise<readonly CommandItem[]>
+  ) => Promise<readonly CommandItem[] | undefined>
   readonly run: DeclaredCommandsApi['runDeclaredHandler']
   readonly writeMessage: (text: string, severity: 'info') => void
   readonly openFile: (path: string) => Promise<void>
@@ -24,7 +25,8 @@ export function createBackendHandlers(
   Pick<HostCommands, 'getHandlerDeclarations' | 'listBackendHandlerItems' | 'runBackendHandler'>
 > {
   return {
-    getHandlerDeclarations: deps.getHandlers,
+    getHandlerDeclarations: () =>
+      deps.getHandlers()?.map((one) => ({ ...one, pluginName: deps.getPluginName(one.pluginId) })),
     listBackendHandlerItems: (pluginId, command, target) =>
       deps.list({ pluginId, id: command }, target.path),
     runBackendHandler: async ({ pluginId, command, target, itemId, values }) => {

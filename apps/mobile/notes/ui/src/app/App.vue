@@ -5,8 +5,10 @@
  * screen is drawn again for it, so every part asks for the new vault. A core that does not start is said in place of
  * the screen.
  */
+import { ref } from 'vue'
 import type { Vault } from '@/entities/vault'
 import { useAppStart } from '@/features/app-start'
+import { useDictation } from '@/features/dictation'
 import { HomeScreen } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
 import { SearchSettingsPage } from '@/pages/search-settings'
@@ -15,10 +17,14 @@ import { startMobileApp } from './startMobileApp'
 
 /* --------------------------------- State ---------------------------------- */
 const { value: services, errorMessage: startError } = useAppStart(startMobileApp)
+const message = ref('')
+const dictation = useDictation(message, () => services.value?.dictation)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onVaultOpened(vault: Vault): void {
   if (!services.value) return
+  dictation.record('cancel')
+  message.value = ''
   services.value.focus.clear()
   services.value.openVault.value = vault
 }
@@ -29,6 +35,7 @@ function onVaultOpened(vault: Vault): void {
     <HomeScreen
       v-if="services"
       :key="services.openVault.value.id"
+      v-model:message="message"
       :vault="services.openVault.value"
       :notes="services.notes"
       :files="services.files"
@@ -36,11 +43,15 @@ function onVaultOpened(vault: Vault): void {
       :identity="services.identity"
       :agent="services.agent"
       :watch-vault="services.watchVault"
-      :device="services.device"
+      :device="{
+        ...services.device,
+        dictation: { error: dictation.error.value, isFinishing: dictation.isFinishing.value },
+      }"
       :requested="services.focus.requested.value"
       :plex-path="services.focus.plexPath.value"
       @focus="services.focus.setLastPath"
       @vault-opened="onVaultOpened"
+      @record="dictation.record"
     >
       <template #plex>
         <PlexTab

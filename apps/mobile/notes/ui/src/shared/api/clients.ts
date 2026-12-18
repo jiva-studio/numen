@@ -4,6 +4,7 @@
  */
 import {
   createBearerTransport,
+  createCommandRpc,
   createConnectionCallRpc,
   createFileRpc,
   createIdentityRpc,
@@ -11,6 +12,7 @@ import {
   createRemoteVaultRpc,
   createSearchRpc,
   createSettingsRpc,
+  createTextRpc,
   createVaultRpc,
   createVaultsRpc,
   createVectorRecipeRpc,
@@ -34,6 +36,13 @@ export function createMobileClients(transport: Transport) {
 }
 
 export type MobileClients = ReturnType<typeof createMobileClients>
+
+/** The clients used to create and read the text of a file. */
+export function createFileTextClients(transport: Transport) {
+  return { commands: createCommandRpc(transport), texts: createTextRpc(transport) }
+}
+
+export type FileTextClients = ReturnType<typeof createFileTextClients>
 
 /** The generated RPC clients of the settings and of the vector recipes, bound to the core transport. */
 export function createSettingsClients(transport: Transport) {

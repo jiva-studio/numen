@@ -88,13 +88,14 @@ func newPluginCommands(config pluginport.WhenConfig, vaultDeps vaultwiring.Parts
 	// versions are the text versions that a command with items lists and runs over, nil where the window has none.
 	commands, conditions := host.Runtime.Manifests, when.NewConditions()
 	list := plugincommand.NewList(commands, commands, conditions)
-	run := plugincommand.NewRunner(commands, commandbridge.Open(host.Runtime.Starter), host.Watch.ContentTypeTable, vaultDeps.Readers, config, conditions)
+	backend := commandbridge.Open(host.Runtime.Starter)
+	run := plugincommand.NewRunner(commands, backend, host.Watch.ContentTypeTable, vaultDeps.Readers, config, conditions)
 	return pluginCommandUseCases{
 		List:       list,
 		Listing:    plugincommand.NewListCommands(list, host.Watch.ContentTypeTable),
 		Run:        run,
 		RunCommand: plugincommand.NewRunCommand(list, run, versions),
-		ListItems:  plugincommand.NewListItems(list, versions),
+		ListItems:  plugincommand.NewListItems(list, versions, run, backend),
 	}
 }
 

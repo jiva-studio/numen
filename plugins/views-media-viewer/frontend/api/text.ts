@@ -1,8 +1,13 @@
 /**
- * The text of a recording as the shared command `app:file.createText` creates it: whether some
- * plugin handles the command over the file, and the run of it.
+ * The text of a recording as the shared command `app:file.createText` creates it: the handlers of
+ * the command over the file, and the run of it.
  */
-import { getFileStem, type CommandsHost, type CommandTarget } from '@numen/plugin-sdk'
+import {
+  getFileStem,
+  type CommandItem,
+  type CommandsHost,
+  type CommandTarget,
+} from '@numen/plugin-sdk'
 import { CREATE_TEXT } from './createText'
 
 const getTarget = (path: string): CommandTarget => ({
@@ -15,12 +20,10 @@ const getTarget = (path: string): CommandTarget => ({
 
 export function createTextCommand(getCommands: () => CommandsHost | undefined) {
   return {
-    canCreateText: async (path: string): Promise<boolean> => {
-      const items = (await getCommands()?.listItems(CREATE_TEXT, getTarget(path))) ?? []
-      return items.length > 0
-    },
-    createText: async (path: string): Promise<void> => {
-      await getCommands()?.run(CREATE_TEXT, getTarget(path))
+    listTextItems: async (path: string): Promise<readonly CommandItem[]> =>
+      (await getCommands()?.listItems(CREATE_TEXT, getTarget(path))) ?? [],
+    createText: async (path: string, itemId?: string): Promise<void> => {
+      await getCommands()?.run(CREATE_TEXT, getTarget(path), itemId)
     },
   }
 }

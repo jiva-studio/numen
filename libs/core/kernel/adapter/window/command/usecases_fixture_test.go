@@ -34,13 +34,13 @@ func newUseCases(
 		Listing:    plugincommand.NewListCommands(list, types),
 		Run:        run,
 		RunCommand: plugincommand.NewRunCommand(list, run, nil),
-		ListItems:  plugincommand.NewListItems(list, nil),
+		ListItems:  plugincommand.NewListItems(list, nil, run, nil),
 	}
 }
 
 func (s useCases) withVersions(versions plugincommand.VersionItems) useCases {
 	s.RunCommand = plugincommand.NewRunCommand(s.List, s.Run, versions)
-	s.ListItems = plugincommand.NewListItems(s.List, versions)
+	s.ListItems = plugincommand.NewListItems(s.List, versions, s.Run, nil)
 	return s
 }
 

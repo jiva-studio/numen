@@ -5,3 +5,4 @@
 export * as acp from './acp'
 export * as llm from './llm'
 export * as readerplace from './readerplace'
+export * as speech from './speech'

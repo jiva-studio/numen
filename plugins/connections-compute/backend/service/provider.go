@@ -7,10 +7,12 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/speech"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/embedding"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/chat"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/dictate"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/embed"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/limitnotice"
 )
@@ -18,19 +20,20 @@ import (
 // pluginID is the id of this plugin, which the source of a profile starts with.
 const pluginID = "md.numen.connections.compute"
 
-// provider answers llm.embed, llm.profile, llm.chat, llm.models and connections.detected for a connection of Numen
-// Compute. Only the texts and the messages of a call leave this device.
+// provider answers llm.embed, llm.profile, llm.chat, llm.models, speech.dictate and connections.detected for a
+// connection of Numen Compute. Only the texts and the messages of a call and the sound of a dictation leave this device.
 type provider struct {
-	embed  *embed.Embed
-	chat   *chat.Chat
-	limits *limitnotice.Notice
-	server func() string
+	embed   *embed.Embed
+	chat    *chat.Chat
+	dictate *dictate.Dictate
+	limits  *limitnotice.Notice
+	server  func() string
 }
 
 func (p *provider) roles() connection.Provider {
-	provider := llm.Provide(nil, llm.Roles{
+	provider := speech.Provide(llm.Provide(nil, llm.Roles{
 		Completer: nil, Chatter: p, Embedder: p, Reranker: nil, Profiler: p, Models: p, Reasoning: nil,
-	})
+	}), p)
 	provider[connection.OperationDetected] = connection.ServeDetected(detectConnections)
 	return provider
 }

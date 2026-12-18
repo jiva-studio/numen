@@ -21,3 +21,11 @@ type OperationTitles interface {
 	// declaration of the name in the order of the plugin ids.
 	ListOperationTitles() []manifest.Operation
 }
+
+// AudioRoutes routes an audio session to the plugin of the row a call that names the session goes to.
+type AudioRoutes interface {
+	// Route routes the session to the plugin, in place of the one before, or fails with audio.ErrNoSession.
+	Route(id, pluginID string) error
+	// Drop forgets the session once the call that names it ends.
+	Drop(id string)
+}

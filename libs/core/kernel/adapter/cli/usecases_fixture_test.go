@@ -36,7 +36,7 @@ func newUseCases(
 		Listing:    plugincommand.NewListCommands(list, types),
 		Run:        run,
 		RunCommand: plugincommand.NewRunCommand(list, run, nil),
-		ListItems:  plugincommand.NewListItems(list, nil),
+		ListItems:  plugincommand.NewListItems(list, nil, run, nil),
 	}
 }
 

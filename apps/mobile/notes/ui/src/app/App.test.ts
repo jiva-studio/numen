@@ -17,6 +17,7 @@ import {
 import App from './App.vue'
 
 const plugin = vi.hoisted(() => ({
+  addListener: async () => ({ remove: async () => undefined }),
   start: vi.fn(async () => ({
     port: 45123,
     dir: '/data',

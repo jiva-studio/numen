@@ -62,7 +62,8 @@ export function createPluginDeclarations(deps: PluginDeclarationsDeps) {
   })
   const handlers = createBackendHandlers({
     getHandlers: () => declarationState.contributions.handlers.value,
-    list: itemLists.listItems,
+    getPluginName: catalog.getName,
+    list: itemLists.listHandlerItems,
     run: api.runDeclaredHandler,
     writeMessage: log.getWriter('command'),
     openFile: (path) => tabOpeners.openFile(path, '', 'current').then(() => undefined),

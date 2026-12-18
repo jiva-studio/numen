@@ -3,6 +3,7 @@ module github.com/jiva-studio/numen/plugins/connections-compute
 go 1.26.12
 
 require (
+	github.com/coder/websocket v1.8.14
 	github.com/jiva-studio/numen/libs/plugin/sdk-go v0.0.0
 	github.com/jiva-studio/numen/libs/plugin/sdk-go/host v0.0.0
 	github.com/jiva-studio/numen/libs/shared/identity v0.0.0

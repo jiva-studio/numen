@@ -14,7 +14,11 @@ import { browserTimer, type Timer } from '@/shared/api/timer'
 import { getSlideOpacity, getSlideShift, isCancelNear } from '@/shared/lib/gesture'
 import { FloatingButton } from '@/shared/ui/floating-button'
 import { useMessageField } from '../../model/useMessageField'
-import { MESSAGE_FIELD_WORDS, type MessageFieldWords } from './MessageField.types'
+import {
+  MESSAGE_FIELD_WORDS,
+  type DictationStatus,
+  type MessageFieldWords,
+} from './MessageField.types'
 
 const props = withDefaults(
   defineProps<{
@@ -22,6 +26,7 @@ const props = withDefaults(
     startInset?: string
     words?: MessageFieldWords
     timer?: Timer
+    dictation?: DictationStatus | undefined
   }>(),
   {
     isPinned: false,
@@ -44,6 +49,7 @@ const message = useMessageField({
   text,
   isOpen,
   isPinned: () => props.isPinned,
+  hasDictationStatus: () => props.dictation !== undefined,
   timer: props.timer,
   send: (words) => emit('send', words),
   record: (step) => emit('record', step),
@@ -55,6 +61,8 @@ const agentLabel = computed(() => {
   if (!state.value.isOpen) return props.words.openLabel
   return state.value.hasText ? props.words.sendLabel : props.words.talkLabel
 })
+
+const isFinishing = computed(() => props.dictation?.isFinishing === true)
 
 const isCloseMarked = computed(() => isCancelNear(press.slide.value))
 
@@ -76,7 +84,7 @@ function onClose(): void {
 }
 
 function onKeyDown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || props.isPinned) return
+  if (event.key !== 'Escape' || props.isPinned || isFinishing.value) return
   event.preventDefault()
   message.close()
   agent.value?.focus()
@@ -100,17 +108,25 @@ function onKeyDown(event: KeyboardEvent): void {
           v-model="text"
           class="message-field__input"
           rows="1"
-          :readonly="state.isRecording"
+          :readonly="state.isRecording || isFinishing"
+          :aria-busy="isFinishing || undefined"
           :placeholder="state.isRecording ? words.listening : words.placeholder"
           @keydown="onKeyDown"
         />
       </label>
+      <p v-if="dictation?.error" class="message-field__feedback" role="alert">
+        {{ dictation.error }}
+      </p>
+      <p v-else-if="isFinishing" class="message-field__feedback" role="status">
+        {{ words.finishingDictation }}
+      </p>
       <button
         v-if="!isPinned"
         type="button"
         class="message-field__close"
         :class="{ 'message-field__close--near': isCloseMarked }"
         :aria-label="state.isRecording ? words.cancelLabel : words.closeLabel"
+        :disabled="isFinishing"
         @click="onClose"
       >
         <X :size="20" aria-hidden="true" />
@@ -121,6 +137,7 @@ function onKeyDown(event: KeyboardEvent): void {
       class="message-field__agent"
       :tone="tone"
       :label="agentLabel"
+      :disabled="isFinishing"
       @pointerdown="press.onPointerDown"
       @pointermove="press.onPointerMove"
       @pointerup="press.onPointerUp"
@@ -147,8 +164,9 @@ function onKeyDown(event: KeyboardEvent): void {
   position: absolute;
   inset-inline-end: 0;
   inset-block-end: 0;
-  display: flex;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: end;
   box-sizing: border-box;
   min-block-size: var(--numen-float-size);
   padding: 0.9375rem 3.625rem;
@@ -174,9 +192,14 @@ function onKeyDown(event: KeyboardEvent): void {
   pointer-events: auto;
 }
 
+.message-field__feedback {
+  margin: 0.25rem 0 0;
+  color: var(--numen-hushed);
+  font-size: var(--numen-phone-text);
+}
+
 .message-field__grow {
   display: grid;
-  flex: 1;
   min-inline-size: 0;
 }
 

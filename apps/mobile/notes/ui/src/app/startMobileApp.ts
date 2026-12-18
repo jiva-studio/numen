@@ -22,9 +22,12 @@ import {
   type WatchVaultChanges,
 } from '@/entities/vault'
 import { createAgentApi, type Agent } from '@/features/agent-chat'
+import { createDictationApi, type DictationApi } from '@/features/dictation'
+import { createFileTextApi, type FileTextApi } from '@/features/file-text'
 import { createPluginHealthApi, type PluginHealthApi } from '@/features/plugin-health'
-import { createMobileClients, createSettingsClients, startCore } from '@/shared/api/clients'
+import { createFileTextClients, createMobileClients, createSettingsClients, startCore } from '@/shared/api/clients'
 import { formatError } from '@/shared/api/errors'
+import { NumenCore } from '@/shared/api/numenCore'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPhonePluginHost'
 import { createPhoneWorkspace } from './plugins/createPhoneWorkspace'
@@ -33,12 +36,13 @@ import { startPhonePlugins } from './plugins/startPhonePlugins'
 /** The domain APIs wired over the single core transport started for the app. */
 interface MobileServices {
   readonly notes: NoteApi
-  readonly files: FileApi
+  readonly files: FileApi & { readonly text: FileTextApi }
   readonly watchVault: WatchVaultChanges
   readonly phone: PhonePluginHost
   readonly focus: ReturnType<typeof createFocus>
   readonly identity: IdentityApi
   readonly agent: Agent
+  readonly dictation: DictationApi
   readonly sync: SyncApi
   readonly words: RecoveryWordsApi
   readonly menu: { readonly vaults: VaultApi; readonly health: PluginHealthApi }
@@ -86,6 +90,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   const vaults = createVaultApi(clients, dir)
   const openVault = shallowRef<Vault>(await readOpenVault(vaults))
   const notes = createNoteApi(clients.notes)
+  const identity = createIdentityApi(clients.identity)
   const focus = createFocus()
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({
@@ -108,12 +113,16 @@ export async function startMobileApp(): Promise<MobileServices> {
   runInBackground(startPhonePlugins(phone, shipped), reportFailure)
   return {
     notes,
-    files: createFileApi(clients),
+    files: {
+      ...createFileApi(clients),
+      text: createFileTextApi(createFileTextClients(transport)),
+    },
     watchVault: (signal) => watchVaultChanges(clients.vault, signal),
     phone,
     focus,
-    identity: createIdentityApi(clients.identity),
+    identity,
     agent: createAgentApi(clients.connectionCalls),
+    dictation: createDictationApi(clients.connectionCalls, NumenCore, identity),
     sync: createSyncApi(plugins, syncService, () => openVault.value.id),
     menu: { vaults, health: createPluginHealthApi(transport) },
     openVault,

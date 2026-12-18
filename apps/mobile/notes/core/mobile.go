@@ -7,6 +7,7 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -22,9 +23,11 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/apps/mobile/notes/internal/platform"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/audioinput"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/identityfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 	agentsnumen "github.com/jiva-studio/numen/plugins/agents-numen"
@@ -66,6 +69,7 @@ type runningCore struct {
 	opened      *editor.Installation
 	server      *http.Server
 	stopPlugins func(context.Context) error
+	audio       *audioinput.Input
 }
 
 type mobilePlugins struct {
@@ -73,6 +77,7 @@ type mobilePlugins struct {
 	preferences       *container.PluginPreferences
 	endpoints         *container.PluginEndpoints
 	lifecycleServices []string
+	fileTextPluginID  string
 	followAccount     func(context.Context)
 	searchPluginID    string
 }
@@ -168,9 +173,8 @@ func (c *Core) startLocalServer(
 ) (int, error) {
 	// The phone shows the vault, its notes and the tree they are filed in, the search over their text, the list of its
 	// vaults and the synced vaults it can open, the health items of the plugins, the calls of the operations of the
-	// connections, which run the agent, the settings, of which it writes only those of semantic search, the vectors the
-	// index keeps, and the services of the plugins of the phone. The socket is reachable by every process on the phone,
-	// so only those are mounted. The files on disk next to the notes are not served.
+	// connections, which run the agent, the semantic search settings and vectors, file text commands and results,
+	// and the services of the plugins of the phone. The socket is reachable by every process on the phone.
 	handler, token := opened.NewLocalHandler(
 		http.NotFoundHandler(),
 		numenv1connect.VaultServiceName,
@@ -184,6 +188,8 @@ func (c *Core) startLocalServer(
 		numenv1connect.ConnectionCallServiceName,
 		numenv1connect.SettingsServiceName,
 		numenv1connect.VectorRecipeServiceName,
+		numenv1connect.CommandServiceName,
+		numenv1connect.TextServiceName,
 		editor.AllPluginServices,
 	)
 	streams := &streamCanceler{}
@@ -192,6 +198,7 @@ func (c *Core) startLocalServer(
 	// The preflight of the browser carries no credentials, so the origin policy stands outside the
 	// token check.
 	limited := limitSettingsCalls(plugins.searchPluginID, token, limitVaultCalls(vaultsDir, token, handler))
+	limited = limitFileTextCalls(token, plugins.fileTextPluginID, limited)
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,
 		Handler:           allowOrigin(c.getPageOrigin(), withStreamCancel(streams, refuseIdentityCalls(limited))),
@@ -205,6 +212,7 @@ func (c *Core) startLocalServer(
 		opened:      opened,
 		server:      httpServer,
 		stopPlugins: plugins.stop,
+		audio:       container.OpenAudioInput(plugins.endpoints),
 	}
 	current := c.running
 	// Start has already returned the port, so a serve that ends on its own
@@ -259,6 +267,10 @@ func (c *Core) Stop() error {
 }
 
 func openPluginHost(dir string, cfg container.Config, res *container.Resources) (mobilePlugins, error) {
+	fileText, err := manifestjson.Read(bytes.NewReader(connectionscompute.Manifest))
+	if err != nil {
+		return mobilePlugins{}, fmt.Errorf("read the built-in file text handler: %w", err)
+	}
 	var followAccount func(context.Context)
 	searchPluginID, err := readPluginID(embeddings.Manifest)
 	if err != nil {
@@ -288,6 +300,7 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 		preferences:       preferences,
 		endpoints:         endpoints,
 		lifecycleServices: []string{syncapi.Service},
+		fileTextPluginID:  fileText.ID,
 		followAccount:     followAccount,
 		searchPluginID:    searchPluginID,
 	}, nil
@@ -309,7 +322,8 @@ func newVaultToolsServer(report func(error)) func(map[string]string) (http.Handl
 }
 
 func serveComputePlugin(vars map[string]string) (http.Handler, error) {
-	return server.NewLinkedHandler(vars, computeservice.Mount)
+	app := computeservice.NewApp()
+	return server.NewLinkedHandlerWithOptions(vars, app.Mount, server.WithEventHandler(app.HandleEvent))
 }
 
 func (c *Core) closeServer() error {

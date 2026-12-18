@@ -4,6 +4,7 @@ package connectionwiring
 import (
 	"cmp"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/audiosession"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
@@ -28,6 +29,7 @@ type Plugins struct {
 	RowOptions       *connection.Lists
 	RunningProviders *providerbridge.RunningSource
 	Lender           *hostendpoint.Lender
+	Audio            *audiosession.Sessions
 }
 
 func openConnectionRepository(c settingswiring.Parts) *settingsadapter.ConnectionRepository {
@@ -106,6 +108,7 @@ func SetModelCalls(plugins Plugins, settingsDeps settingswiring.Parts, vaultDeps
 		Rows:         GetRowLister(deps, OpenConnectionRows(plugins, settingsDeps, vaultDeps)),
 		Titles:       plugins.OperationTitles,
 		HandleAnswer: openRowOptions(plugins, deps).RefreshRunning,
+		Audio:        plugins.Audio,
 	}
 	calls := modelcalls.NewCalls(
 		connections, openCallSource(plugins), vaultDeps.Clock, modelcalls.NewWait(vaultDeps.Clock.StartTimer), notices,

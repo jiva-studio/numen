@@ -160,6 +160,7 @@ The settings of the plugin Numen Compute.
 | --- | --- | --- |
 | `server` | text | address of the Numen Compute server. |
 | `signInServer` | text | address of the server this device signs in to for Compute. |
+| `transcribeAutomatically` | yes or no | transcribe every recording in the vault that has no transcript of Numen Compute. With Audio Transcription also set to transcribe automatically, each recording is transcribed twice. |
 
 ### `md.numen.connections.llm`
 

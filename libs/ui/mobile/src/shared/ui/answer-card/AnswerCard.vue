@@ -12,6 +12,7 @@ import { Spinner } from '@numen/ui'
 import { ref } from 'vue'
 import { isDismissSwipe } from '@/shared/lib/gesture'
 
+/* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(
   defineProps<{
     text: string
@@ -23,11 +24,14 @@ const props = withDefaults(
   { step: '', isRunning: false },
 )
 
+/* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ open: []; dismiss: [] }>()
 
+/* --------------------------------- State ---------------------------------- */
 const startY = ref<number | null>(null)
 const isSwiped = ref(false)
 
+/* -------------------------------- Handlers -------------------------------- */
 function onPointerDown(event: PointerEvent): void {
   startY.value = event.clientY
   isSwiped.value = false
@@ -50,6 +54,7 @@ function onClose(): void {
   emit('dismiss')
 }
 
+/* -------------------------------- Helpers --------------------------------- */
 function getOpenLabel(): string {
   const shown = [props.isRunning ? props.step : '', props.text].filter(Boolean).join(' — ')
   return [props.openLabel, shown].filter(Boolean).join(': ')
@@ -83,7 +88,7 @@ function getOpenLabel(): string {
   display: flex;
   align-items: flex-start;
   box-sizing: border-box;
-  inline-size: 100%;
+  min-inline-size: 0;
   color: var(--numen-ink);
   font-size: var(--numen-phone-text);
   touch-action: none;
@@ -95,7 +100,9 @@ function getOpenLabel(): string {
   flex: 1;
   flex-direction: column;
   gap: 0.375rem;
+  justify-content: center;
   min-inline-size: 0;
+  min-block-size: 3rem;
   padding: 0.8125rem 0 0.8125rem 1.125rem;
   border: 0;
   background: transparent;
@@ -126,6 +133,7 @@ function getOpenLabel(): string {
   flex-direction: column-reverse;
   max-block-size: 7.5em;
   overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .answer-card__close {

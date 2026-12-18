@@ -1,5 +1,6 @@
 package md.numen.notes;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
@@ -16,20 +17,27 @@ import org.json.JSONException;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
 /**
  * NumenCorePlugin starts the Go core and says where the page may reach it. It keeps the recovery words of the identity
  * behind the screen lock and hands them to the share sheet and the clipboard.
  */
-@CapacitorPlugin(name = "NumenCore")
+@CapacitorPlugin(name = "NumenCore", permissions = {
+        @Permission(alias = "microphone", strings = {Manifest.permission.RECORD_AUDIO})
+})
 public class NumenCorePlugin extends Plugin {
 
     private static final String TAG = "NumenCore";
+    private static final String MICROPHONE = "microphone";
+    private static final String MICROPHONE_DENIED = "microphone-denied";
 
     private static final CoreHolder<core.Core_> CORE_HOLDER = new CoreHolder<>(core.Core::newCore);
 
@@ -42,10 +50,13 @@ public class NumenCorePlugin extends Plugin {
     private Runnable afterScreenLock;
 
     private RecoveryWordsVault wordsVault;
+    private final AndroidMicrophone microphone = new AndroidMicrophone();
+    private volatile boolean isOnScreen;
 
     @Override
     public void load() {
         getCore();
+        isOnScreen = true;
         Context appContext = getContext().getApplicationContext();
         wordsVault = new RecoveryWordsVault(appContext != null ? appContext : getContext());
     }
@@ -82,14 +93,90 @@ public class NumenCorePlugin extends Plugin {
     @PluginMethod
     public void stop(PluginCall call) {
         core.Core_ core = getCore();
-        new Thread(() -> {
+        LIFECYCLE_EXECUTOR.execute(() -> {
             try {
+                cancelMicrophone();
                 core.stop();
                 call.resolve();
             } catch (Exception why) {
                 call.reject(why.getMessage(), why);
             }
-        }).start();
+        });
+    }
+
+    /** Requests microphone access and starts its audio stream in the core. */
+    @PluginMethod
+    public void openAudio(PluginCall call) {
+        if (getPermissionState(MICROPHONE) == PermissionState.GRANTED) {
+            startMicrophone(call);
+        } else {
+            requestPermissionForAlias(MICROPHONE, call, "onMicrophonePermission");
+        }
+    }
+
+    @PermissionCallback
+    private void onMicrophonePermission(PluginCall call) {
+        if (getPermissionState(MICROPHONE) == PermissionState.GRANTED) {
+            startMicrophone(call);
+        } else {
+            call.reject("Microphone access was denied.", MICROPHONE_DENIED);
+        }
+    }
+
+    /** Stops this audio source, or discards it when its recognition was cancelled. */
+    @PluginMethod
+    public void closeAudio(PluginCall call) {
+        String sourceId = call.getString("sourceId");
+        if (sourceId == null || sourceId.isEmpty()) {
+            call.reject("The audio source is missing.");
+            return;
+        }
+        boolean shouldDiscard = Boolean.TRUE.equals(call.getBoolean("shouldDiscard", false));
+        LIFECYCLE_EXECUTOR.execute(() -> {
+            try {
+                microphone.stop(sourceId, shouldDiscard);
+                if (shouldDiscard) {
+                    getCore().getAudio().discard(sourceId);
+                }
+                call.resolve();
+            } catch (Exception why) {
+                call.reject("The microphone could not be stopped.", why);
+            }
+        });
+    }
+
+    private void startMicrophone(PluginCall call) {
+        LIFECYCLE_EXECUTOR.execute(() -> {
+            if (!isOnScreen) {
+                call.reject("The app is not on screen.");
+                return;
+            }
+            try {
+                String sourceId = microphone.open(getContext(), getCore().getAudio(), this::reportMicrophoneError);
+                JSObject answer = new JSObject();
+                answer.put("sourceId", sourceId);
+                call.resolve(answer);
+            } catch (SecurityException why) {
+                call.reject("Microphone access was denied.", MICROPHONE_DENIED, why);
+            } catch (Exception why) {
+                call.reject("The microphone could not be started.", why);
+            }
+        });
+    }
+
+    private void reportMicrophoneError(String sourceId, Exception why) {
+        Log.w(TAG, "The microphone stream failed.", why);
+        JSObject event = new JSObject();
+        event.put("sourceId", sourceId);
+        event.put("message", "The microphone stream ended unexpectedly.");
+        getActivity().runOnUiThread(() -> notifyListeners("microphoneError", event));
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        isOnScreen = false;
+        LIFECYCLE_EXECUTOR.execute(this::cancelMicrophone);
+        super.handleOnDestroy();
     }
 
     /** Tells the plugins of the core that the application left the screen. */
@@ -111,12 +198,14 @@ public class NumenCorePlugin extends Plugin {
 
     // Suspend waits for the last pass of the sync, so neither call runs on the thread that draws.
     private void follow(boolean isOnScreen, PluginCall call) {
+        this.isOnScreen = isOnScreen;
         core.Core_ core = getCore();
         LIFECYCLE_EXECUTOR.execute(() -> {
             try {
                 if (isOnScreen) {
                     core.resume();
                 } else {
+                    cancelMicrophone();
                     core.suspend();
                 }
                 if (call != null) {
@@ -129,6 +218,17 @@ public class NumenCorePlugin extends Plugin {
                 }
             }
         });
+    }
+
+    private void cancelMicrophone() {
+        try {
+            microphone.stop(null, true);
+        } catch (InterruptedException why) {
+            Thread.currentThread().interrupt();
+            Log.w(TAG, "The microphone did not finish stopping.", why);
+        } catch (RuntimeException why) {
+            Log.w(TAG, "The microphone did not stop.", why);
+        }
     }
 
     /**

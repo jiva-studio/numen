@@ -65,6 +65,32 @@ func TestTheHandlersKeybindingsAndSlotPointsAreListedForPluginsThatRun(t *testin
 	}
 }
 
+// signedOutPlugins declares a handler of a backend that requires an identity, on a device that has none, beside a
+// handler of a backend that requires nothing.
+type signedOutPlugins struct{ declaringPlugins }
+
+func (signedOutPlugins) ListHandlers() []plugin.CommandEntry {
+	return []plugin.CommandEntry{
+		{PluginID: "md.numen.connections.compute", Command: manifest.Command{ID: "app:file.createText", Title: "Transcribe"}},
+		{PluginID: "md.numen.engines.transcription", Command: manifest.Command{ID: "app:file.createText", Title: "Transcribe"}},
+	}
+}
+
+func (signedOutPlugins) GetParts(pluginID string) plugin.Parts {
+	return plugin.Parts{HasBackend: true, HasUnmetRequirement: pluginID == "md.numen.connections.compute"}
+}
+
+func TestTheHandlerOfAPluginThatCannotStartWithoutAnIdentityIsNotListed(t *testing.T) {
+	plugins := signedOutPlugins{}
+	list := plugincommand.NewList(plugins, plugins, when.NewConditions())
+
+	got := listPluginIDs(list.ExecuteHandlers(), func(e plugin.CommandEntry) string { return e.PluginID })
+
+	if want := []string{"md.numen.engines.transcription"}; !slices.Equal(got, want) {
+		t.Errorf("handlers of %v, want %v", got, want)
+	}
+}
+
 func TestFindReturnsTheCommandOfTheIDAndNothingForAnUnknownOne(t *testing.T) {
 	list := plugincommand.NewList(newDeclaredCommands(), nil, when.NewConditions())
 

@@ -26,6 +26,8 @@ export const PERMISSION = {
   identityLink: 'identity:link',
   // Allows asking the host to download a file from an https address the plugin names, with a checksum or without, into the folder of downloaded dependencies shared by all plugins. It does not restrict network requests of the plugin itself.
   dependencyFetch: 'dependency:fetch',
+  // Allows reading the sound of an audio session of the core that a call routed to the plugin names, while a window writes it. No other plugin reads that session.
+  audioRead: 'audio:read',
 } as const
 
 // CONNECTION_FIELD_TYPE names the types a field of a kind of connection may have.

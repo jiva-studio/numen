@@ -7,8 +7,8 @@ import (
 )
 
 // Lent is what the host lends to the plugins that call it: the calls on models, the rows, the vault, the
-// texts, the window, the list of vaults, the search, the queue of work and the log writer. What is not lent is nil, and a call
-// that needs it is refused.
+// texts, the window, the list of vaults, the search, the queue of work, the log writer and the reads of the audio
+// sessions. What is not lent is nil, and a call that needs it is refused.
 type Lent struct {
 	ModelCalls ModelCalls
 	RowLists   RowLists
@@ -19,6 +19,7 @@ type Lent struct {
 	Search     *SearchAccess
 	Work       WorkQueue
 	Logs       LogWriter
+	Audio      AudioReads
 }
 
 // Lender keeps the Lent the services read. It is replaced whole at each change, so a call reads one
@@ -85,3 +86,6 @@ func (s *Services) GetPluginWork() WorkQueue { return s.getLent().Work }
 
 // GetPluginLogs returns the log writer the plugins use, or nil.
 func (s *Services) GetPluginLogs() LogWriter { return s.getLent().Logs }
+
+// GetPluginAudio returns the reads of the audio sessions, or nil.
+func (s *Services) GetPluginAudio() AudioReads { return s.getLent().Audio }

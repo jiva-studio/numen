@@ -1,7 +1,7 @@
 import type { Keyboard } from '@/shared/api/keyboard'
 import type { Timer } from '@/shared/api/timer'
 import type { BarAvatar, BarView } from '../../types'
-import type { MessageFieldWords } from '../message-field'
+import type { DictationStatus, MessageFieldWords } from '../message-field'
 
 /** The words of a floating bar: the name of its capsule, its search and its message field. */
 export interface FloatingBarWords {
@@ -19,6 +19,9 @@ export interface FloatingBarProps {
   readonly words: FloatingBarWords
   readonly hasPage?: boolean
   readonly isPinned?: boolean
-  readonly timer?: Timer
-  readonly keyboard?: Keyboard
+  readonly device?: {
+    readonly timer?: Timer
+    readonly keyboard?: Keyboard
+    readonly dictation?: DictationStatus
+  }
 }

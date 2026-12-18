@@ -4,6 +4,7 @@ import type { Chat } from '@/features/agent-chat'
 /** What is open over the views: a note, a chat, the settings of Numen Sync, or the search settings. */
 export type HomePage =
   | { readonly kind: 'note'; readonly path: string }
+  | { readonly kind: 'recording'; readonly path: string; readonly title: string }
   | { readonly kind: 'chat'; readonly id: string }
   | { readonly kind: 'sync' }
   | { readonly kind: 'search-settings' }

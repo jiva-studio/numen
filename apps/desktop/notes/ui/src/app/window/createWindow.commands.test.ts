@@ -312,7 +312,13 @@ describe('the parts of the window wired together', () => {
     )
     await decl.declared.load()
     expect(decl.hostParts[2]?.commands?.getHandlerDeclarations?.()).toStrictEqual([
-      { pluginId: 'p1', command: 'cards:review', title: 'Review cards', hasItems: false },
+      {
+        pluginId: 'p1',
+        command: 'cards:review',
+        title: 'Review cards',
+        hasItems: false,
+        pluginName: 'Plugin One',
+      },
     ])
     expect(decl.hostParts[3]?.commands?.getCommandDeclarations?.()).toStrictEqual([
       { pluginId: 'p1', id: 'cmd1', title: 'Cmd 1' },
