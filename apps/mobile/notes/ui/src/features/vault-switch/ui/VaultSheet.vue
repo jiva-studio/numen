@@ -8,7 +8,7 @@
  * screen is no longer the one the core serves. The `health` slot is drawn at the head of the list, above "Turn on
  * sync".
  */
-import { computed, watch } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { Cloud, Search, Settings } from '@lucide/vue'
 import { ChoiceSheet, SheetButton } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
@@ -17,6 +17,7 @@ import type { Vault, VaultApi } from '@/entities/vault'
 import { getVaultSections } from '../lib/sections'
 import { useVaultSwitch } from '../model/useVaultSwitch'
 import { WORDS } from '../words'
+import VaultListStatus from './VaultListStatus.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ vaults: VaultApi; identity: IdentityApi; openId: string }>()
@@ -36,13 +37,20 @@ defineSlots<{ health?: () => unknown }>()
 
 /* --------------------------------- State ---------------------------------- */
 const switcher = useVaultSwitch(props.vaults, props.identity, (vault) => emit('opened', vault))
+const { listing } = switcher
 const sections = computed(() =>
-  getVaultSections(switcher.vaults.value, switcher.synced.value, props.openId, WORDS.vaults),
+  getVaultSections(listing.vaults.value, listing.synced.value, props.openId, WORDS.vaults),
 )
 
+const isEmpty = computed(() => listing.vaults.value.length === 0 && listing.synced.value.length === 0)
+const isLoading = computed(() => listing.isLoadingLocal.value || listing.isLoadingSync.value)
+const listingProblem = computed(() => listing.localProblem.value || listing.syncProblem.value)
+const hasStatus = computed(() => isEmpty.value || listingProblem.value !== '')
+
 /* --------------------------------- Hooks ---------------------------------- */
+onMounted(onLoad)
 watch(isOpen, (open) => {
-  if (open) runInBackground(switcher.load(), reportFailure)
+  if (open && !isLoading.value) onLoad()
 })
 watch(switcher.isBusy, (isBusy) => emit('busy', isBusy))
 watch(switcher.problem, (text) => {
@@ -50,6 +58,10 @@ watch(switcher.problem, (text) => {
 })
 
 /* -------------------------------- Handlers -------------------------------- */
+function onLoad(): void {
+  runInBackground(listing.load(), reportFailure)
+}
+
 function onChoose(id: string): void {
   runInBackground(switcher.choose(id), reportFailure)
 }
@@ -80,10 +92,10 @@ function onOpenSearch(close: () => void): void {
     @choose="onChoose"
     @act="onCreate"
   >
-    <template v-if="switcher.isLinked.value === false || $slots.health" #head="{ close }">
+    <template v-if="listing.isLinked.value === false || $slots.health || hasStatus" #head="{ close }">
       <slot name="health" />
       <button
-        v-if="switcher.isLinked.value === false"
+        v-if="listing.isLinked.value === false"
         type="button"
         class="vault-sheet__row"
         data-testid="turn-on-sync"
@@ -92,6 +104,13 @@ function onOpenSearch(close: () => void): void {
         <Cloud class="vault-sheet__lead" :size="20" aria-hidden="true" />
         {{ WORDS.turnOnSync }}
       </button>
+      <VaultListStatus
+        v-if="hasStatus"
+        :is-loading="isEmpty && isLoading && !listingProblem"
+        :problem="listingProblem"
+        :is-empty="isEmpty"
+        @retry="onLoad"
+      />
     </template>
     <template #end="{ close }">
       <SheetButton

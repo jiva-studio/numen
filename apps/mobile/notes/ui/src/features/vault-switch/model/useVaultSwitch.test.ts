@@ -31,7 +31,7 @@ const IDENTITY = {
 
 function switchVaults(
   core: VaultsCore,
-  options: { failing?: readonly string[]; isLinked?: boolean } = {},
+  options: { failing?: readonly string[]; isLinked?: boolean; beforeList?: () => Promise<void> } = {},
 ) {
   const answerCore = stubVaultsFetch(core, (method) =>
     method === 'GetIdentity' && options.isLinked === true ? { identity: IDENTITY } : {},
@@ -43,6 +43,7 @@ function switchVaults(
       const method = String(input instanceof Request ? input.url : input)
         .split('/')
         .pop()
+      if (method === 'ListVaults') await options.beforeList?.()
       if (method !== undefined && failingNow.has(method)) {
         return new Response(
           JSON.stringify({ code: 'failed_precondition', message: 'the vault index is closed' }),
@@ -64,7 +65,7 @@ function switchVaults(
 
 async function loadVaults(core: VaultsCore, options: { isLinked?: boolean } = {}) {
   const switching = switchVaults(core, options)
-  await switching.vaults.load()
+  await switching.vaults.listing.load()
   return switching
 }
 
@@ -76,10 +77,10 @@ describe('useVaultSwitch', () => {
   it('lists nothing, shows no problem and does not know of Numen Sync before it loads', () => {
     const { vaults } = switchVaults(createVaultsCore([FIRST]))
 
-    expect(vaults.vaults.value).toStrictEqual([])
-    expect(vaults.synced.value).toStrictEqual([])
+    expect(vaults.listing.vaults.value).toStrictEqual([])
+    expect(vaults.listing.synced.value).toStrictEqual([])
     expect(vaults.problem.value).toBe('')
-    expect(vaults.isLinked.value).toBeNull()
+    expect(vaults.listing.isLinked.value).toBeNull()
     expect(vaults.isBusy.value).toBe(false)
   })
 
@@ -89,11 +90,12 @@ describe('useVaultSwitch', () => {
         [FIRST, GARDEN],
         [BOOKS, { remoteId: 'remote-Garden', name: 'Garden', vaultId: GARDEN.id }],
       ),
+      { isLinked: true },
     )
 
     const sections = getVaultSections(
-      vaults.vaults.value,
-      vaults.synced.value,
+      vaults.listing.vaults.value,
+      vaults.listing.synced.value,
       FIRST.id,
       WORDS.vaults,
     )
@@ -108,47 +110,66 @@ describe('useVaultSwitch', () => {
     ])
   })
 
+  it('shares the pending local request with a second load', async () => {
+    const core = createVaultsCore([FIRST])
+    let release!: () => void
+    const waiting = new Promise<void>((resolve) => { release = resolve })
+    const { vaults } = switchVaults(core, { beforeList: () => waiting })
+
+    const first = vaults.listing.load()
+    const second = vaults.listing.load()
+    expect(vaults.listing.isLoadingLocal.value).toBe(true)
+
+    release()
+    await Promise.all([first, second])
+    expect(core.calls.filter((call) => call.method === 'ListVaults')).toHaveLength(1)
+    expect(vaults.listing.vaults.value).toHaveLength(1)
+    expect(vaults.listing.isLoadingLocal.value).toBe(false)
+    expect(core.calls.some((call) => call.method === 'ListRemoteVaults')).toBe(false)
+  })
+
   it('knows whether the phone has an identity once it loads', async () => {
     const without = await loadVaults(createVaultsCore([FIRST]))
     const linked = await loadVaults(createVaultsCore([FIRST]), { isLinked: true })
 
-    expect(without.vaults.isLinked.value).toBe(false)
-    expect(linked.vaults.isLinked.value).toBe(true)
+    expect(without.vaults.listing.isLinked.value).toBe(false)
+    expect(linked.vaults.listing.isLinked.value).toBe(true)
   })
 
   it('does not know of Numen Sync while the identity is not read', async () => {
     const { vaults } = switchVaults(createVaultsCore([FIRST]), { failing: ['GetIdentity'] })
 
-    await vaults.load()
+    await vaults.listing.load()
 
-    expect(vaults.isLinked.value).toBeNull()
+    expect(vaults.listing.isLinked.value).toBeNull()
   })
 
   it('lists no vault and shows why when the vaults are not listed, then forgets it on the next load', async () => {
     const { vaults, failingNow } = switchVaults(createVaultsCore([FIRST, GARDEN]), {
       failing: ['ListVaults'],
     })
-    await vaults.load()
+    await vaults.listing.load()
 
-    expect(vaults.vaults.value).toStrictEqual([])
-    expect(vaults.problem.value).toContain('the vault index is closed')
+    expect(vaults.listing.vaults.value).toStrictEqual([])
+    expect(vaults.listing.localProblem.value).toContain('the vault index is closed')
 
     failingNow.clear()
-    await vaults.load()
+    await vaults.listing.load()
 
-    expect(vaults.vaults.value).toHaveLength(2)
-    expect(vaults.problem.value).toBe('')
+    expect(vaults.listing.vaults.value).toHaveLength(2)
+    expect(vaults.listing.localProblem.value).toBe('')
   })
 
-  it('offers no synced vault when Numen Sync does not list them', async () => {
-    const { vaults, failingNow } = switchVaults(createVaultsCore([FIRST], [BOOKS]))
-    await vaults.load()
+  it('keeps both lists and shows why when a Sync refresh fails', async () => {
+    const { vaults, failingNow } = switchVaults(createVaultsCore([FIRST], [BOOKS]), { isLinked: true })
+    await vaults.listing.load()
 
     failingNow.add('ListRemoteVaults')
-    await vaults.load()
+    await vaults.listing.load()
 
-    expect(vaults.synced.value).toStrictEqual([])
-    expect(vaults.problem.value).toBe('')
+    expect(vaults.listing.synced.value).toHaveLength(1)
+    expect(vaults.listing.syncProblem.value).toContain('the vault index is closed')
+    expect(vaults.listing.vaults.value).toHaveLength(1)
   })
 
   it('opens the vault chosen', async () => {
@@ -181,10 +202,10 @@ describe('useVaultSwitch', () => {
 
   it('makes a vault of a synced vault chosen in the sheet, connects it and opens it', async () => {
     const core = createVaultsCore([FIRST], [BOOKS])
-    const { vaults, opened } = await loadVaults(core)
+    const { vaults, opened } = await loadVaults(core, { isLinked: true })
     const [list] = getVaultSections(
-      vaults.vaults.value,
-      vaults.synced.value,
+      vaults.listing.vaults.value,
+      vaults.listing.synced.value,
       FIRST.id,
       WORDS.vaults,
     )
