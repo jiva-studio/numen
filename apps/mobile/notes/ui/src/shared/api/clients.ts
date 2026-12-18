@@ -4,6 +4,7 @@
  */
 import {
   createBearerTransport,
+  createConnectionCallRpc,
   createFileRpc,
   createIdentityRpc,
   createNoteRpc,
@@ -20,6 +21,7 @@ import { createPluginCaller, type PluginCaller } from './pluginService'
 export function createMobileClients(transport: Transport) {
   return {
     notes: createNoteRpc(transport),
+    connectionCalls: createConnectionCallRpc(transport),
     files: createFileRpc(transport),
     identity: createIdentityRpc(transport),
     vault: createVaultRpc(transport),

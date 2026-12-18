@@ -1,23 +1,29 @@
 <script setup lang="ts">
 /**
- * An answer that arrived while its chat is not on screen: a card above the
- * floating bar with the first two lines of it. Tapping the text opens it, the
- * optional action beside it (Undo) acts on it, and a swipe down puts the card
- * away. The card is a status region, so a screen reader announces the text.
+ * The answer of the agent while its chat is not on screen: a card above the
+ * floating bar. While the agent works, a spinner and the step it runs now head
+ * the card, and the text grows under them as it arrives, up to six lines that
+ * keep its end in view. Tapping the card opens the answer, and Close or a swipe down
+ * puts the card away. The card is a status region, so a screen reader
+ * announces it.
  */
+import { X } from '@lucide/vue'
+import { Spinner } from '@numen/ui'
 import { ref } from 'vue'
 import { isDismissSwipe } from '@/shared/lib/gesture'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     text: string
-    actionLabel?: string
+    step?: string
+    isRunning?: boolean
     openLabel: string
+    closeLabel: string
   }>(),
-  { actionLabel: '' },
+  { step: '', isRunning: false },
 )
 
-const emit = defineEmits<{ open: []; act: []; dismiss: [] }>()
+const emit = defineEmits<{ open: []; dismiss: [] }>()
 
 const startY = ref<number | null>(null)
 const isSwiped = ref(false)
@@ -40,8 +46,13 @@ function onOpen(): void {
   emit('open')
 }
 
-function onAct(): void {
-  emit('act')
+function onClose(): void {
+  emit('dismiss')
+}
+
+function getOpenLabel(): string {
+  const shown = [props.isRunning ? props.step : '', props.text].filter(Boolean).join(' — ')
+  return [props.openLabel, shown].filter(Boolean).join(': ')
 }
 </script>
 
@@ -52,16 +63,17 @@ function onAct(): void {
     @pointerdown="onPointerDown"
     @pointerup="onPointerUp"
   >
-    <button
-      type="button"
-      class="answer-card__text"
-      :aria-label="`${openLabel}: ${text}`"
-      @click="onOpen"
-    >
-      {{ text }}
+    <button type="button" class="answer-card__open" :aria-label="getOpenLabel()" @click="onOpen">
+      <span v-if="isRunning" class="answer-card__step">
+        <Spinner />
+        <span class="answer-card__step-text">{{ step }}</span>
+      </span>
+      <span v-if="text" class="answer-card__reply">
+        <span>{{ text }}</span>
+      </span>
     </button>
-    <button v-if="actionLabel" type="button" class="answer-card__action" @click="onAct">
-      {{ actionLabel }}
+    <button type="button" class="answer-card__close" :aria-label="closeLabel" @click="onClose">
+      <X :size="20" aria-hidden="true" />
     </button>
   </div>
 </template>
@@ -69,7 +81,7 @@ function onAct(): void {
 <style scoped>
 .answer-card {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   box-sizing: border-box;
   inline-size: 100%;
   color: var(--numen-ink);
@@ -78,12 +90,13 @@ function onAct(): void {
   transform-origin: 85% 100%;
 }
 
-.answer-card__text {
-  display: -webkit-box;
+.answer-card__open {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 0.375rem;
   min-inline-size: 0;
-  overflow: hidden;
-  padding: 0.8125rem 1.125rem;
+  padding: 0.8125rem 0 0.8125rem 1.125rem;
   border: 0;
   background: transparent;
   color: inherit;
@@ -91,25 +104,46 @@ function onAct(): void {
   line-height: var(--numen-line-height-snug);
   text-align: start;
   cursor: pointer;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
 }
 
-.answer-card__action {
+.answer-card__step {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  color: var(--numen-hushed);
+}
+
+.answer-card__step-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Six lines of the snug line height, laid out from the end: the overflow is cut at the start, so the latest words stay in view. */
+.answer-card__reply {
+  display: flex;
+  flex-direction: column-reverse;
+  max-block-size: 7.5em;
+  overflow: hidden;
+}
+
+.answer-card__close {
+  display: grid;
   flex: none;
+  place-items: center;
+  inline-size: 2.75rem;
   block-size: 2.75rem;
-  padding: 0 1.125rem 0 0.5rem;
+  margin: 0.125rem 0.25rem 0 0;
+  padding: 0;
   border: 0;
   background: transparent;
-  color: var(--numen-accent);
-  font: inherit;
-  font-weight: var(--numen-weight-semibold);
+  color: var(--numen-hushed);
   cursor: pointer;
 }
 
-.answer-card__text:focus-visible,
-.answer-card__action:focus-visible {
+.answer-card__open:focus-visible,
+.answer-card__close:focus-visible {
   outline: var(--numen-ring-width) solid var(--numen-ring);
   outline-offset: calc(-1 * var(--numen-ring-width));
   border-radius: var(--numen-radius-sheet);

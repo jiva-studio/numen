@@ -1,7 +1,8 @@
-/** Three chats with the agent about the garden, and an agent that answers from a few made-up rules. */
-import type { Ask, Chat } from '@/features/agent-chat'
+/** Three chats with the agent about the garden, and an agent that answers from a few made-up rules with two models. */
+import { asValue } from '@numen/result'
+import type { Agent, Chat } from '@/features/agent-chat'
 
-type Reply = NonNullable<Awaited<ReturnType<Ask>>>
+type Reply = Extract<Awaited<ReturnType<Agent['ask']>>, { ok: true }>['value']
 
 const TOPICS: NonNullable<Reply['groups']> = [
   {
@@ -45,8 +46,22 @@ export const CHATS: readonly Chat[] = [
   },
 ]
 
-/** Does what a request to add or change starts with, groups notes when asked to, and otherwise talks about planting. */
-export const ask: Ask = (text) => Promise.resolve(answer(text))
+const MODELS = [
+  { connectionId: 'numen-agent', value: 'example/heron', title: 'Heron' },
+  { connectionId: 'numen-agent', value: 'example/wren', title: 'Wren' },
+]
+
+/**
+ * Does what a request to add or change starts with, groups notes when asked to, and otherwise talks about planting.
+ * Each answer first shows the search it runs.
+ */
+export const agent: Agent = {
+  ask: (question, show) => {
+    show({ step: 'search Garden', text: '', isRunning: true })
+    return Promise.resolve(asValue(answer(question.text)))
+  },
+  listModels: () => Promise.resolve(asValue(MODELS)),
+}
 
 function answer(text: string): Reply {
   if (/^(add|create|link|move|rename|delete|put)\b/i.test(text)) {

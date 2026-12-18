@@ -1,29 +1,51 @@
 import { computed, ref, shallowRef } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
-import { getChatTitle, type Ask, type Chat, type ChatTurn } from '../lib/chat'
+import {
+  getChatTitle,
+  type AgentModel,
+  type Ask,
+  type Chat,
+  type ChatTurn,
+  type LiveTurn,
+  type Reply,
+} from '../lib/chat'
 
-/** A reply the agent just gave outside its chat: the chat and the turn. */
-interface Answer {
+/** The card above the bar: the chat it belongs to, the step the agent runs, its text, and whether it still works. */
+interface Card extends LiveTurn {
   readonly chatId: string
-  readonly at: number
+  readonly run: number
+}
+
+/** What the chats are drawn from and talk to: the vault each message is put in, and the model it is put to. */
+interface ChatsOptions {
+  readonly initial: readonly Chat[]
+  readonly ask: Ask
+  readonly now: string
+  readonly vaultId: string
+  readonly getModel: () => Promise<AgentModel | null>
+}
+
+/** The reply the agent is giving now, the chat it goes to, and the run it is of. */
+interface Live {
+  readonly chatId: string
+  readonly run: number
+  readonly turn: LiveTurn
 }
 
 /**
  * The chats with the agent. A message sent in a chat adds to it; one sent elsewhere adds to the chat last spoken
- * in, or starts one, and its reply is offered as an answer above the bar until it is opened or dismissed. A thing
- * the agent did can be undone. A message that no agent answers stays in its chat alone.
+ * in, or starts one, and its reply is shown in a card above the bar as it grows, until the card is opened or
+ * dismissed. Dismissing the card does not stop the agent: its reply goes to the chat. A message the agent gives no
+ * reply to gets the line that says why. Only the latest run shows its progress; a started chat gets an id no other
+ * chat has, so the agent never resumes another conversation under it.
  */
-export function useChats(initial: readonly Chat[], ask: Ask, now: string) {
-  const chats = ref<readonly Chat[]>(initial)
-  const answer = shallowRef<Answer | null>(null)
+export function useChats(options: ChatsOptions) {
+  const { ask, now, getModel } = options
+  const chats = ref<readonly Chat[]>(options.initial)
+  const live = shallowRef<Live | null>(null)
+  const shown = shallowRef<Card | null>(null)
   let current: string | null = null
-  let started = 0
-
-  const answerTurn = computed(() => {
-    const shown = answer.value
-    if (shown === null) return null
-    return chats.value.find((chat) => chat.id === shown.chatId)?.turns[shown.at] ?? null
-  })
+  let runs = 0
 
   const addTurns = (chatId: string, text: string, turns: readonly ChatTurn[]): void => {
     const exists = chats.value.some((chat) => chat.id === chatId)
@@ -34,38 +56,48 @@ export function useChats(initial: readonly Chat[], ask: Ask, now: string) {
       : [{ id: chatId, title: getChatTitle(text), when: now, turns }, ...chats.value]
   }
 
+  const isShownOn = (run: number): boolean => shown.value !== null && shown.value.run === run
+
+  const showTurn = (chatId: string, run: number, turn: LiveTurn): void => {
+    if (live.value?.run === run) live.value = { chatId, run, turn }
+    if (isShownOn(run)) shown.value = { chatId, run, ...turn }
+  }
+
+  const settle = (chatId: string, run: number, reply: Reply): void => {
+    if (live.value?.run === run) live.value = null
+    if (isShownOn(run))
+      shown.value = {
+        chatId,
+        run,
+        step: '',
+        text: reply.text || (reply.action ?? ''),
+        isRunning: false,
+      }
+  }
+
   const sendTo = async (text: string, inChat: string | null): Promise<void> => {
-    const chatId = inChat ?? current ?? `started-${(started += 1)}`
+    const chatId = inChat ?? current ?? crypto.randomUUID()
+    const run = (runs += 1)
     current = chatId
     addTurns(chatId, text, [{ isMine: true, text }])
-    const reply = await ask(text)
-    if (reply === null) return
+    const waiting: LiveTurn = { step: '', text: '', isRunning: true }
+    live.value = { chatId, run, turn: waiting }
+    shown.value = inChat === null ? { chatId, run, ...waiting } : null
+    const question = { text, chatId, vaultId: options.vaultId, model: await getModel() }
+    const answered = await ask(question, (turn) => showTurn(chatId, run, turn))
+    const reply = answered.ok ? answered.value : { text: answered.error }
     addTurns(chatId, text, [{ ...reply, isMine: false }])
-    const turnCount = chats.value.find((chat) => chat.id === chatId)?.turns.length ?? 1
-    answer.value = inChat === null ? { chatId, at: turnCount - 1 } : null
+    settle(chatId, run, reply)
   }
 
   return {
     chats,
-    answer,
-    answerTurn,
+    card: computed(() => shown.value),
+    live: computed(() => live.value),
     send: (text: string, inChat: string | null): void =>
       runInBackground(sendTo(text, inChat), reportFailure),
-    undo: (chatId: string, at: number): void => {
-      chats.value = chats.value.map((chat) =>
-        chat.id === chatId
-          ? {
-              ...chat,
-              turns: chat.turns.map((turn, index) =>
-                index === at ? { ...turn, isUndone: true } : turn,
-              ),
-            }
-          : chat,
-      )
-      answer.value = null
-    },
     dismiss: (): void => {
-      answer.value = null
+      shown.value = null
     },
     remember: (chatId: string): void => {
       current = chatId

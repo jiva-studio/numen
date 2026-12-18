@@ -5,6 +5,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/chatmodel"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/embedding"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/session"
 )
@@ -48,4 +50,12 @@ type Sessions interface {
 // session.ErrUnreachable, session.ErrInsecureAddress and session.LimitReachedError.
 type Embedder interface {
 	EmbedTexts(ctx context.Context, token string, batch embedding.Batch) (embedding.Vectors, error)
+}
+
+// Chatter is the chat service of the Compute server. Its errors are those of Embedder.
+type Chatter interface {
+	// Chat sends the frames of the next turn of the model as they arrive and returns why the turn ended.
+	Chat(ctx context.Context, token, model string, request *llm.ChatRequest, send func(*llm.ChatFrame) error) (*llm.ChatFinish, error)
+	// ListModels returns the chat models the server offers, in its order.
+	ListModels(ctx context.Context, token string) ([]chatmodel.Model, error)
 }

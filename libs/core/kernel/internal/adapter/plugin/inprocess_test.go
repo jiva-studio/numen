@@ -671,3 +671,23 @@ func TestAHeaderSetAfterTheFirstWriteDoesNotChangeTheResponse(t *testing.T) {
 		t.Errorf("the response header holds Grpc-Status %q the handler set after its first write, want the header as it was sent", got)
 	}
 }
+
+// The catalog of tools reaches a built-in plugin in process: a plugin built into the core has no port.
+func TestTheToolHostReachesTheToolsOfABuiltInPlugin(t *testing.T) {
+	host := newBuiltInHost(t)
+	registerBuiltIn(t, host.Management, newBuiltInManifest(firstBuiltInID), newBuiltInBackend().serve("first tools"))
+	toolHost := plugin.NewToolHost(host.Management.Activation, host.Management.Registry)
+	holder := getTestHolder()
+	endpoint, err := toolHost.EnsureActiveForQuestion(t.Context(), firstBuiltInID, holder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { toolHost.ReleaseQuestion(firstBuiltInID, endpoint.Token, holder) })
+
+	client := numenv1connect.NewPluginToolServiceClient(transport.GetClient(toolHost, endpoint), transport.GetBaseURL(endpoint))
+	res, err := client.ListTools(t.Context(), connect.NewRequest(&v1.ListToolsRequest{}))
+
+	if err != nil || len(res.Msg.GetTools()) != 1 || res.Msg.GetTools()[0].GetTitle() != "first tools" {
+		t.Fatalf("ListTools = %v, %v, want the tool of the built-in plugin", res, err)
+	}
+}

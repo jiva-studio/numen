@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp/acptest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
@@ -20,20 +21,16 @@ import (
 
 const testToken = "plugin-token"
 
-func newEnvHandler(t *testing.T, vars map[string]string) (http.Handler, error) {
+func newLinkedHandler(t *testing.T, vars map[string]string) (http.Handler, error) {
 	t.Helper()
 	t.Setenv(hostcall.HostPortEnv, "")
-	for name, value := range vars {
-		t.Setenv(name, value)
-	}
 	return servertest.NewHandler(vars, Mount)
 }
 
 func startPlugin(t *testing.T) string {
 	t.Helper()
-	t.Setenv(hostcall.HostPortEnv, "4000")
-	t.Setenv(hostcall.PluginTokenEnv, testToken)
-	handler, err := server.NewLinkedHandler(map[string]string{hostcall.PluginTokenEnv: testToken}, Mount)
+	t.Setenv(hostcall.HostPortEnv, "")
+	handler, err := server.NewLinkedHandler(map[string]string{hostcall.PluginTokenEnv: testToken, hostcall.HostPortEnv: "4000"}, Mount)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +108,7 @@ func TestThePluginServesAgentTasksAsAProvider(t *testing.T) {
 }
 
 func TestTheLinkedHandlerServesAgentTasksAsAProvider(t *testing.T) {
-	handler, err := newEnvHandler(t, map[string]string{"NUMEN_PLUGIN_TOKEN": testToken, "NUMEN_HOST_PORT": "4000"})
+	handler, err := newLinkedHandler(t, map[string]string{"NUMEN_PLUGIN_TOKEN": testToken, "NUMEN_HOST_PORT": "4000"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,9 +123,9 @@ func TestTheLinkedHandlerServesAgentTasksAsAProvider(t *testing.T) {
 }
 
 func TestMountNeedsTheHostOfTheCore(t *testing.T) {
-	t.Setenv(hostcall.HostPortEnv, "")
+	t.Setenv(hostcall.HostPortEnv, "4000")
 	if _, err := server.NewLinkedHandler(map[string]string{hostcall.PluginTokenEnv: testToken}, Mount); err == nil {
-		t.Error("Mount accepted an environment with no host port")
+		t.Error("Mount took the host from the environment, not from what the core gave the plugin")
 	}
 }
 
@@ -137,5 +134,12 @@ func TestMountRejectsMissingHostParts(t *testing.T) {
 		return mount(s, host{})
 	}); err == nil {
 		t.Error("mount accepted an empty host")
+	}
+}
+
+func TestEveryDeviceDetectsTheOneConnectionOfTheAgent(t *testing.T) {
+	found, err := detectConnections(t.Context(), connection.Call{Type: "numen"})
+	if err != nil || len(found) != 1 || found[0].Name != "Numen agent" {
+		t.Errorf("detected %v, %v, want the one connection of the agent", found, err)
 	}
 }

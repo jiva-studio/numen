@@ -1,4 +1,4 @@
-/** An answer that arrived above the floating bar: a reply, an action with Undo, a long one, and a swipe down. */
+/** The answer of the agent above the floating bar: while it works, done, a long one, Close and a swipe down. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
@@ -8,16 +8,16 @@ import AnswerCard from './AnswerCard.vue'
 
 interface Knobs {
   text: string
-  actionLabel: string
+  step: string
+  isRunning: boolean
   onOpen?: () => void
-  onAct?: () => void
   onDismiss?: () => void
 }
 
 const meta: Meta<Knobs> = {
   title: 'Phone/Answer card',
   component: AnswerCard,
-  args: { text: 'Peas, kale and spinach can go out in March.', actionLabel: '' },
+  args: { text: 'Peas, kale and spinach can go out in March.', step: '', isRunning: false },
   render: (args) => ({
     components: { AnswerCard },
     setup: () => {
@@ -31,8 +31,8 @@ const meta: Meta<Knobs> = {
     template: `
       <div style="position: relative; block-size: 100vh; background: var(--numen-surface)">
         <div style="position: absolute; inset-inline: 0.75rem; inset-block-end: var(--numen-float-above)">
-          <AnswerCard v-if="isShown" :text="args.text" :action-label="args.actionLabel" open-label="Open the chat"
-            @open="args.onOpen?.()" @act="args.onAct?.()" @dismiss="onDismiss" />
+          <AnswerCard v-if="isShown" :text="args.text" :step="args.step" :is-running="args.isRunning"
+            open-label="Open the chat" close-label="Close" @open="args.onOpen?.()" @dismiss="onDismiss" />
         </div>
       </div>
     `,
@@ -45,19 +45,33 @@ type Story = StoryObj<Knobs>
 /** A reply. */
 export const AnAnswerCard: Story = {}
 
-/** An action, which can be undone from the card. */
-export const WithUndo: Story = {
-  args: { text: 'Added “Buy tomato seeds” to Seeds 2027', actionLabel: 'Undo' },
+/** The agent works: the step it runs now, and no text yet. */
+export const Working: Story = {
+  args: { text: '', step: 'note write Plans/Seeds 2027.md', isRunning: true },
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement).getByRole('status')
+    await expect(card).toHaveTextContent('note write Plans/Seeds 2027.md')
+  },
 }
 
-/** A reply far too long is cut to two lines. */
-export const FarTooLong: Story = { args: { text: `${LONG} ${LONG}` } }
+/** The reply streams in under the step. */
+export const Streaming: Story = {
+  args: {
+    text: 'Added “Buy tomato seeds” to',
+    step: 'note read Plans/Seeds 2027.md',
+    isRunning: true,
+  },
+}
+
+/** A reply far too long keeps its end in view. */
+export const FarTooLong: Story = { args: { text: `${LONG} ${LONG} ${LONG}` } }
 
 /** Cyrillic. */
 export const OtherScripts: Story = { args: { text: RUSSIAN } }
 
 export const Dark: Story = {
   globals: DARK,
+  args: { text: 'Peas go out', step: 'search Beds', isRunning: true },
   play: async ({ canvasElement }) => {
     await expectDark(canvasElement)
     const card = within(canvasElement).getByRole('status')
@@ -65,17 +79,25 @@ export const Dark: Story = {
   },
 }
 
-/** A tap on the text opens the chat; Undo acts. */
-export const OpensAndActs: Story = {
-  args: { text: 'Added a row to Seeds', actionLabel: 'Undo', onOpen: fn(), onAct: fn() },
+/** A tap on the card opens the chat. */
+export const Opens: Story = {
+  args: { text: 'Added a row to Seeds', onOpen: fn() },
   play: async ({ canvasElement, args }) => {
-    const canvas = within(canvasElement)
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Open the chat: Added a row to Seeds' }),
+      within(canvasElement).getByRole('button', { name: 'Open the chat: Added a row to Seeds' }),
     )
     await expect(args.onOpen).toHaveBeenCalledTimes(1)
-    await userEvent.click(canvas.getByRole('button', { name: 'Undo' }))
-    await expect(args.onAct).toHaveBeenCalledTimes(1)
+  },
+}
+
+/** Close puts the card away without opening it. */
+export const GoesAwayOnClose: Story = {
+  args: { isRunning: true, step: 'search Beds', onOpen: fn(), onDismiss: fn() },
+  play: async ({ canvasElement, args }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Close' }))
+    await expect(args.onDismiss).toHaveBeenCalledTimes(1)
+    await expect(args.onOpen).not.toHaveBeenCalled()
+    await waitFor(() => expect(within(canvasElement).queryByRole('status')).toBeNull())
   },
 }
 

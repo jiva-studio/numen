@@ -10,7 +10,7 @@ import { asFailure, asValue } from '@numen/result'
 import type { VaultChangeEvent } from '@numen/plugin-host'
 import { createStoryCore } from './fixtures/core'
 
-export { CHATS, ask } from './fixtures/chats'
+export { CHATS, agent } from './fixtures/chats'
 export { useListeningStandIn } from './fixtures/listening'
 export { startPlex } from './fixtures/plex'
 

@@ -217,6 +217,18 @@ mobile:
   - plugins/tools-updater/manifest.json
   - plugins/tools-updater/go.mod
   - plugins/tools-updater/backend/**
+  - plugins/agents-numen/*.go
+  - plugins/agents-numen/manifest.json
+  - plugins/agents-numen/go.mod
+  - plugins/agents-numen/backend/**
+  - plugins/agents-tools-vault/*.go
+  - plugins/agents-tools-vault/manifest.json
+  - plugins/agents-tools-vault/go.mod
+  - plugins/agents-tools-vault/backend/**
+  - plugins/connections-compute/*.go
+  - plugins/connections-compute/manifest.json
+  - plugins/connections-compute/go.mod
+  - plugins/connections-compute/backend/**
   - apps/mobile/notes/*.go
   - apps/mobile/notes/go.mod
   - apps/mobile/notes/go.sum

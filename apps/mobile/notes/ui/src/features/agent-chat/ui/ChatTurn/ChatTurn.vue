@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * One turn of a chat: the person's message in a bubble, or the agent's reply as plain text. A reply that did
- * something says what, with Open and Undo; a reply that groups notes lists each group under its name.
+ * something says what, with Open; a reply that groups notes lists each group under its name.
  */
 import { ListRow, MessageBubble, ReplyText } from '@numen/mobile-ui'
 import type { VaultFile } from '@/entities/file'
@@ -12,15 +12,11 @@ import { WORDS } from '../../words'
 const props = defineProps<{ turn: ChatTurn; files: readonly VaultFile[] }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: [path: string]; undo: [] }>()
+const emit = defineEmits<{ open: [path: string] }>()
 
 /* -------------------------------- Handlers -------------------------------- */
 function onOpen(path: string | undefined): void {
   if (path) emit('open', path)
-}
-
-function onUndo(): void {
-  emit('undo')
 }
 
 /* -------------------------------- Helpers --------------------------------- */
@@ -35,12 +31,8 @@ function getTitle(path: string): string {
     v-else
     :text="turn.text"
     :action="turn.action ?? ''"
-    :is-undone="turn.isUndone ?? false"
     :open-label="WORDS.openNote"
-    :undo-label="WORDS.undo"
-    :undone-label="WORDS.undone"
     @open="onOpen(turn.path)"
-    @undo="onUndo"
   >
     <section
       v-for="group in turn.groups ?? []"

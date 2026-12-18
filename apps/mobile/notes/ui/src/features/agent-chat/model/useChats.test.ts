@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import type { Ask, Chat } from '../lib/chat'
+import { asFailure, asValue } from '@numen/result'
+import type { AgentModel, Ask, Chat, LiveTurn } from '../lib/chat'
 import { useChats } from './useChats'
+
+type Question = Parameters<Ask>[0]
 
 const CHAT: Chat = {
   id: 'march',
@@ -10,19 +13,77 @@ const CHAT: Chat = {
   turns: [{ isMine: true, text: 'What to plant?' }],
 }
 
-const answerWith = (reply: Awaited<ReturnType<Ask>>) => async () => reply
+const HERON: AgentModel = { connectionId: 'numen-agent', value: 'example/heron', title: 'Heron' }
+
+const noModel = () => Promise.resolve(null)
+
+const startChats = (
+  initial: readonly Chat[],
+  ask: Ask,
+  getModel: () => Promise<AgentModel | null> = noModel,
+) => useChats({ initial, ask, now: 'Now', vaultId: 'garden', getModel })
+
+function createAgent(reply: Awaited<ReturnType<Ask>>, steps: readonly LiveTurn[] = []) {
+  const questions: Question[] = []
+  let finish: () => void = () => undefined
+  const isHeld = { value: false }
+  const ask: Ask = async (question, show) => {
+    questions.push(question)
+    for (const step of steps) show(step)
+    if (isHeld.value) await new Promise<void>((resolve) => (finish = resolve))
+    return reply
+  }
+  return { ask, questions, hold: () => (isHeld.value = true), finish: () => finish() }
+}
 
 describe('useChats', () => {
-  it('starts a chat for a message sent from the views and offers the reply as an answer', async () => {
-    const talk = useChats([CHAT], answerWith({ text: '', action: 'Added peas' }), 'Now')
+  it('starts a chat for a message sent from the views and shows the reply in the card', async () => {
+    const agent = createAgent(asValue({ text: '', action: 'note write Seeds', path: 'Seeds.md' }))
+    const talk = startChats([CHAT], agent.ask)
     talk.send('Add peas to the list', null)
     await flushPromises()
     expect(talk.chats.value[0]).toMatchObject({ title: 'Add peas to the list', when: 'Now' })
-    expect(talk.answerTurn.value).toMatchObject({ action: 'Added peas', isMine: false })
+    expect(talk.chats.value[0]?.turns.at(-1)).toMatchObject({
+      action: 'note write Seeds',
+      isMine: false,
+    })
+    expect(talk.card.value).toMatchObject({ text: 'note write Seeds', isRunning: false })
   })
 
-  it('adds a message sent in a chat to it, with no answer above the bar', async () => {
-    const talk = useChats([CHAT], answerWith({ text: 'Peas' }), 'Now')
+  it('shows the step and the text in the card while the agent works', async () => {
+    const agent = createAgent(asValue({ text: 'Peas go out in March' }), [
+      { step: 'search Beds', text: '', isRunning: true },
+      { step: '', text: 'Peas go', isRunning: true },
+    ])
+    agent.hold()
+    const talk = startChats([], agent.ask)
+    talk.send('When do peas go out?', null)
+    await flushPromises()
+    expect(talk.card.value).toMatchObject({ step: '', text: 'Peas go', isRunning: true })
+    agent.finish()
+    await flushPromises()
+    expect(talk.card.value).toMatchObject({ text: 'Peas go out in March', isRunning: false })
+  })
+
+  it('keeps the agent working after the card is put away, and its reply goes to the chat', async () => {
+    const agent = createAgent(asValue({ text: 'Peas go out in March' }), [
+      { step: 'search Beds', text: '', isRunning: true },
+    ])
+    agent.hold()
+    const talk = startChats([], agent.ask)
+    talk.send('When do peas go out?', null)
+    await flushPromises()
+    talk.dismiss()
+    expect(talk.live.value?.turn).toMatchObject({ step: 'search Beds', isRunning: true })
+    agent.finish()
+    await flushPromises()
+    expect(talk.card.value).toBeNull()
+    expect(talk.live.value).toBeNull()
+    expect(talk.chats.value[0]?.turns.at(-1)).toMatchObject({ text: 'Peas go out in March' })
+  })
+
+  it('adds a message sent in a chat to it, with no card above the bar', async () => {
+    const talk = startChats([CHAT], createAgent(asValue({ text: 'Peas' })).ask)
     talk.send('And in April?', 'march')
     await flushPromises()
     expect(talk.chats.value).toHaveLength(1)
@@ -31,32 +92,58 @@ describe('useChats', () => {
       'And in April?',
       'Peas',
     ])
-    expect(talk.answer.value).toBeNull()
+    expect(talk.card.value).toBeNull()
   })
 
-  it('adds the next message from the views to the chat last spoken in', async () => {
-    const talk = useChats([CHAT], answerWith({ text: 'Peas' }), 'Now')
+  it('puts the message to the agent in the chat last spoken in, with the model given', async () => {
+    const agent = createAgent(asValue({ text: 'Peas' }))
+    const talk = startChats([CHAT], agent.ask, () => Promise.resolve(HERON))
     talk.remember('march')
     talk.send('And beans?', null)
     await flushPromises()
     expect(talk.chats.value).toHaveLength(1)
+    expect(agent.questions).toStrictEqual([
+      { text: 'And beans?', chatId: 'march', vaultId: 'garden', model: HERON },
+    ])
   })
 
-  it('keeps a message no agent answers in its chat, with no answer above the bar', async () => {
-    const talk = useChats([], answerWith(null), 'Now')
-    talk.send('Add peas', null)
+  it('keeps the progress of the latest message when an earlier one ends after it started', async () => {
+    const ends: (() => void)[] = []
+    const ask: Ask = async (question, show) => {
+      await new Promise<void>((resolve) => ends.push(resolve))
+      show({ step: 'late', text: '', isRunning: true })
+      return asValue({ text: question.text })
+    }
+    const talk = startChats([CHAT], ask)
+    talk.send('First', 'march')
     await flushPromises()
-    expect(talk.chats.value[0]?.turns).toStrictEqual([{ isMine: true, text: 'Add peas' }])
-    expect(talk.answerTurn.value).toBeNull()
+    talk.send('Second', 'march')
+    await flushPromises()
+    ends[0]?.()
+    await flushPromises()
+    expect(talk.live.value?.turn).toStrictEqual({ step: '', text: '', isRunning: true })
   })
 
-  it('marks a thing the agent did as undone and drops the answer', async () => {
-    const talk = useChats([], answerWith({ text: '', action: 'Added peas' }), 'Now')
+  it('starts each new chat under an id no other chat has', async () => {
+    const agent = createAgent(asValue({ text: 'Peas' }))
+    startChats([], agent.ask).send('Add peas', null)
+    startChats([], agent.ask).send('Add beans', null)
+    await flushPromises()
+    const [first, second] = agent.questions
+    expect(first?.chatId).not.toBe(second?.chatId)
+  })
+
+  it('says in the card and in the chat why the agent gave no reply', async () => {
+    const talk = startChats([], createAgent(asFailure('No connection answers the agent')).ask)
     talk.send('Add peas', null)
     await flushPromises()
-    const { chatId, at } = talk.answer.value!
-    talk.undo(chatId, at)
-    expect(talk.chats.value[0]?.turns[at]?.isUndone).toBe(true)
-    expect(talk.answerTurn.value).toBeNull()
+    expect(talk.chats.value[0]?.turns).toStrictEqual([
+      { isMine: true, text: 'Add peas' },
+      { isMine: false, text: 'No connection answers the agent' },
+    ])
+    expect(talk.card.value).toMatchObject({
+      text: 'No connection answers the agent',
+      isRunning: false,
+    })
   })
 })

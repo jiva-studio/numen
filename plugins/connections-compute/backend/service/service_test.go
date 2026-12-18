@@ -63,7 +63,7 @@ func newWorld(t *testing.T, tokens ...string) world {
 	stand.SetModel(embedding.GetComputeModel().Name, embedding.GetComputeModel().Dimensions)
 	settings := &hostsettings.Store{}
 	settings.Apply(map[string]string{hostsettings.SettingServer: listener.URL + "/", hostsettings.SettingSignInServer: signIn.URL})
-	built := build(machine{identity: accountadapter.New(account.NewClient(endpoint)), clock: clock}, settings, newHTTPClient())
+	built := build(machine{identity: accountadapter.New(account.NewClient(endpoint)), clock: clock}, settings, newHTTPClient(), newStreamHTTPClient())
 	return world{provider: built, caller: llmtest.NewCaller(built.roles(), newComputeCall()), stand: stand, standURL: listener.URL, signIn: signIn, settings: settings, now: now}
 }
 

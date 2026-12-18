@@ -1,0 +1,33 @@
+// Package chatmodel is the chat models of Numen Compute: the one a row that names none is answered with, and the
+// order they are offered in.
+package chatmodel
+
+import "slices"
+
+// DefaultID is the model a row that names no model is answered with, and the first one offered.
+const DefaultID = "google/gemini-3.8-flash"
+
+// Model is a chat model the Compute server offers: its id and the name a person reads.
+type Model struct {
+	ID    string
+	Title string
+}
+
+// GetID returns the model the row names, or DefaultID where it names none.
+func GetID(chosen string) string {
+	if chosen == "" {
+		return DefaultID
+	}
+	return chosen
+}
+
+// PutDefaultFirst returns the models with DefaultID first and the others in their order.
+func PutDefaultFirst(models []Model) []Model {
+	ordered := slices.Clone(models)
+	index := slices.IndexFunc(ordered, func(one Model) bool { return one.ID == DefaultID })
+	if index <= 0 {
+		return ordered
+	}
+	first := ordered[index]
+	return append([]Model{first}, slices.Delete(ordered, index, index+1)...)
+}

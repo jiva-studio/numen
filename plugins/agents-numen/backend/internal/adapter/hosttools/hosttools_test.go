@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools/toolstest"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/hosttools"
 )
@@ -32,15 +35,33 @@ func (f *fakeToolsClient) InvokeTool(_ context.Context, call tools.Call) (*tools
 	return f.response, f.callErr
 }
 
-func TestNewFromEnvironment(t *testing.T) {
-	t.Setenv(hostcall.HostPortEnv, "")
-	if got, err := hosttools.NewFromEnvironment(); got != nil || !errors.Is(err, hostcall.ErrNoHost) {
-		t.Fatalf("missing env: got (%v, %v), want (nil, ErrNoHost)", got, err)
-	}
+// answeringHost lists one tool and keeps the bearer of the listing.
+type answeringHost struct{ bearer string }
 
-	t.Setenv(hostcall.HostPortEnv, "19090")
-	if got, err := hosttools.NewFromEnvironment(); got == nil || err != nil {
-		t.Fatalf("valid env: got (%v, %v), want non-nil, nil", got, err)
+func (h *answeringHost) ListTools(_ context.Context, header http.Header) (tools.ToolList, error) {
+	h.bearer = header.Get("Authorization")
+	return tools.ToolList{Tools: []*tools.ToolInfo{{Name: "note_read", Description: "Read a note"}}}, nil
+}
+
+func (h *answeringHost) InvokeTool(context.Context, http.Header, tools.Call) (*tools.CallResponse, error) {
+	return &tools.CallResponse{}, nil
+}
+
+func TestToolsFromAnEndpointAskTheHostThereWithTheTokenOfThePlugin(t *testing.T) {
+	host := &answeringHost{}
+	path, handler := toolstest.NewServiceHandler(host)
+	mux := http.NewServeMux()
+	mux.Handle(path, handler)
+	web := httptest.NewServer(mux)
+	t.Cleanup(web.Close)
+
+	listed, err := hosttools.NewFromEndpoint(hostcall.Endpoint{BaseURL: web.URL, Token: "plugin-token"}).ListTools(t.Context())
+
+	if err != nil || len(listed) != 1 || listed[0].Name != "note_read" {
+		t.Fatalf("tools = %v, %v, want the one tool of the host", listed, err)
+	}
+	if host.bearer != "Bearer plugin-token" {
+		t.Errorf("the host got the bearer %q, want the token of the plugin", host.bearer)
 	}
 }
 

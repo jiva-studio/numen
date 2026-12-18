@@ -2,10 +2,11 @@ import type { Keyboard, Timer } from '@numen/mobile-ui'
 import type { VaultFile } from '@/entities/file'
 import type { Vault } from '@/entities/vault'
 
-/** An answer of the agent shown above the bar: its text, and whether what it did can be undone. */
+/** The answer of the agent shown above the bar: the step it runs now, its text, and whether it still works. */
 interface FootAnswer {
+  readonly step: string
   readonly text: string
-  readonly canUndo: boolean
+  readonly isRunning: boolean
 }
 
 /** The page open over the views, if any, and whether its note is being edited. */

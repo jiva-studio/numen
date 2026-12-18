@@ -1,0 +1,150 @@
+package service
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm/llmtest"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/chatmodel"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/fakecompute"
+)
+
+func newChatRequest(text string) *llm.ChatRequest {
+	return &llm.ChatRequest{Messages: []*llm.ChatMessage{{Role: "user", Text: text}}}
+}
+
+type chatAnswer struct {
+	text   string
+	calls  []*llm.ToolCall
+	finish *llm.ChatFinish
+}
+
+func chatWith(t *testing.T, w world, options map[string]string, request *llm.ChatRequest) (chatAnswer, error) {
+	t.Helper()
+	call := newComputeCall()
+	call.Options = options
+	var text strings.Builder
+	var calls []*llm.ToolCall
+	finish, err := llmtest.Chat(t.Context(), w.provider.roles(), call, request, func(frame *llm.ChatFrame) error {
+		text.WriteString(frame.GetTextDelta())
+		if one := frame.GetToolCall(); one != nil {
+			calls = append(calls, one)
+		}
+		return nil
+	})
+	return chatAnswer{text: text.String(), calls: calls, finish: finish}, err
+}
+
+func TestChatStreamsTheReplyOfTheModelTheRowNames(t *testing.T) {
+	w := newWorld(t, "session-1")
+	w.stand.SetReplies(fakecompute.Reply{Text: "The heron nests by the reeds.", ToolCalls: nil})
+
+	answer, err := chatWith(t, w, map[string]string{llm.OptionModel: "example/heron-small"}, newChatRequest("Where does the heron nest?"))
+
+	if err != nil || answer.text != "The heron nests by the reeds." || len(answer.calls) != 0 || answer.finish.GetReason() != llm.FinishReason_FINISH_REASON_STOP {
+		t.Fatalf("answer %+v, err %v", answer, err)
+	}
+	sent := w.stand.ListChatRequests()
+	if len(sent) != 1 || sent[0].Model != "example/heron-small" || !sent[0].Stream || *sent[0].Messages[0].Content != "Where does the heron nest?" {
+		t.Fatalf("the server got %+v, want the message for the model of the row, streamed", sent)
+	}
+	for _, private := range []string{"compute-1", "numen-compute", "session-1"} {
+		if strings.Contains(string(sent[0].Body), private) {
+			t.Errorf("the request body carries %q", private)
+		}
+	}
+}
+
+func TestChatAsksTheDefaultModelForARowThatNamesNone(t *testing.T) {
+	w := newWorld(t, "session-1")
+
+	if _, err := chatWith(t, w, map[string]string{}, newChatRequest("Hello")); err != nil {
+		t.Fatal(err)
+	}
+
+	if sent := w.stand.ListChatRequests(); len(sent) != 1 || sent[0].Model != chatmodel.DefaultID {
+		t.Errorf("the server got %+v, want the default model", sent)
+	}
+}
+
+func TestChatStreamsTheToolCallsOfTheModel(t *testing.T) {
+	w := newWorld(t, "session-1")
+	w.stand.SetReplies(fakecompute.Reply{Text: "", ToolCalls: []fakecompute.ToolCall{{Name: "note_create", Arguments: `{"title":"Heron"}`}}})
+
+	answer, err := chatWith(t, w, map[string]string{}, newChatRequest("Make a note on the heron"))
+
+	calls := answer.calls
+	if err != nil || len(calls) != 1 || calls[0].GetName() != "note_create" || calls[0].GetArgumentsJson() != `{"title":"Heron"}` {
+		t.Fatalf("calls %v, err %v, want the one call of the model", calls, err)
+	}
+	if finish := answer.finish; finish.GetReason() != llm.FinishReason_FINISH_REASON_TOOL_CALLS {
+		t.Errorf("finish = %v, want tool calls", finish)
+	}
+}
+
+func TestAChatOverTheLimitSetsTheConnectionAsideUntilTheResetOfTheServer(t *testing.T) {
+	w := newWorld(t, "session-1")
+	w.stand.SetTokenLimit(0)
+
+	_, err := w.provider.Chat(t.Context(), newComputeCall(), newChatRequest("Hello"), func(*llm.ChatFrame) error { return nil })
+
+	retryAfter, isTryNext := connection.IsTryNext(err)
+	if want := time.Unix(fakecompute.LimitEnd, 0).Sub(w.now); !isTryNext || retryAfter != want {
+		t.Errorf("a chat over the limit gave %v asking to wait %v, want a try-next waiting %v", err, retryAfter, want)
+	}
+}
+
+func TestChatSignsInAgainWhenTheServerEndedTheSession(t *testing.T) {
+	w := newWorld(t, "session-1", "session-2")
+	if _, err := chatWith(t, w, map[string]string{}, newChatRequest("Hello")); err != nil {
+		t.Fatal(err)
+	}
+
+	w.stand.SetToken("session-2")
+	_, err := chatWith(t, w, map[string]string{}, newChatRequest("Hello again"))
+
+	if err != nil || w.signIn.CountSignIns() != 2 {
+		t.Errorf("err = %v after %d sign-ins, want an answer after a second sign-in", err, w.signIn.CountSignIns())
+	}
+}
+
+func TestTheModelsOfTheServerAreListedWithTheDefaultFirst(t *testing.T) {
+	w := newWorld(t, "session-1")
+	w.stand.SetChatModels(
+		fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"},
+		fakecompute.ChatModelInfo{ID: chatmodel.DefaultID, Name: "Gemini Flash"},
+		fakecompute.ChatModelInfo{ID: "example/wren", Name: ""},
+	)
+
+	listed, err := w.provider.ListModels(t.Context(), newComputeCall(), connection.OptionsQuery{Operations: []string{llm.OperationChat}})
+
+	want := []connection.Option{
+		{Value: chatmodel.DefaultID, Title: "Gemini Flash"},
+		{Value: "example/heron-small", Title: "Heron Small"},
+		{Value: "example/wren", Title: "example/wren"},
+	}
+	if err != nil || len(listed.Options) != len(want) {
+		t.Fatalf("models = %v, %v, want %v", listed, err, want)
+	}
+	for i, one := range want {
+		if listed.Options[i] != one {
+			t.Errorf("model %d = %v, want %v", i, listed.Options[i], one)
+		}
+	}
+}
+
+func TestEveryDeviceDetectsOneConnectionOfNumenCompute(t *testing.T) {
+	w := newWorld(t, "session-1")
+
+	found, err := detectConnections(t.Context(), connection.Call{Type: "numen-compute"})
+
+	if err != nil || len(found) != 1 || found[0].Name != "Numen Compute" {
+		t.Errorf("detected %v, %v, want the one connection of Numen Compute", found, err)
+	}
+	if _, isServed := w.provider.roles()[connection.OperationDetected]; !isServed {
+		t.Error("the provider does not answer connections.detected")
+	}
+}

@@ -12,22 +12,14 @@ import (
 
 const listFunctionsTime = 3 * time.Second
 
-// Mount registers the vault tools on s, working the vault through the host the environment names.
+// Mount registers the vault tools on s, working the vault through the host the core gave s.
 // warn receives the error of a query tool that starts without the functions of the search language.
 func Mount(s *server.Server, warn func(error)) error {
-	client, err := host.NewHostFromEnv()
+	endpoint, err := s.GetHostEndpoint()
 	if err != nil {
 		return err
 	}
-	texts, err := host.NewTextClientFromEnv()
-	if err != nil {
-		return err
-	}
-	search, err := host.NewSearchClientFromEnv()
-	if err != nil {
-		return err
-	}
-	return mount(s, client, texts, search, warn)
+	return mount(s, host.NewHost(endpoint), host.NewTextClient(endpoint), host.NewSearchClient(endpoint), warn)
 }
 
 func mount(s *server.Server, client *host.Host, texts *host.TextClient, search *host.SearchClient, warn func(error)) error {

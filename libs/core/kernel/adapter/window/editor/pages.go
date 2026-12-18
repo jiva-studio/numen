@@ -81,10 +81,15 @@ func (o *Installation) NewHandler(files http.Handler, named ...string) http.Hand
 
 // NewLocalHandler is NewHandler for a handler behind a socket that other processes on the machine can
 // reach. It answers only a request that carries the returned token as a bearer credential, and the
-// token is new on every call.
+// token is new on every call. The token is taken off an accepted request: behind it, the request is one of the
+// window, and a bearer there would name a plugin process.
 func (o *Installation) NewLocalHandler(files http.Handler, named ...string) (handler http.Handler, token string) {
 	token = localendpoint.NewToken()
-	return localendpoint.RequireBearerToken(token, o.pages.newHandler(files, named...)), token
+	pages := o.pages.newHandler(files, named...)
+	return localendpoint.RequireBearerToken(token, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Del("Authorization")
+		pages.ServeHTTP(w, r)
+	})), token
 }
 
 func (s pageSet) newHandler(files http.Handler, named ...string) http.Handler {

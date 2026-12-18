@@ -5,7 +5,7 @@ go 1.26.12
 require (
 	github.com/jiva-studio/numen/libs/core/kernel v0.0.0
 	github.com/jiva-studio/numen/libs/shared/atomicfile v0.0.0 // indirect
-	github.com/jiva-studio/numen/libs/shared/identity v0.0.0 // indirect
+	github.com/jiva-studio/numen/libs/shared/identity v0.0.0
 	github.com/jiva-studio/numen/libs/shared/netaddr v0.0.0
 	github.com/jiva-studio/numen/libs/shared/pathscope v0.0.0
 	github.com/jiva-studio/numen/libs/shared/protocol v0.0.0
@@ -20,12 +20,12 @@ require (
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/go-pdf/fpdf v0.9.0 // indirect
+	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/jiva-studio/numen/libs/plugin/catalog v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/plugin/sdk-go/host v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/licensing v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/note v0.0.0 // indirect
-	github.com/jiva-studio/numen/libs/shared/syncprotocol v0.0.0 // indirect
 	github.com/klauspost/compress v1.20.5 // indirect
 	github.com/kr/text v0.2.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
@@ -66,6 +66,10 @@ replace github.com/jiva-studio/numen/libs/shared/netaddr => ../../../libs/shared
 require (
 	connectrpc.com/connect v1.21.1
 	github.com/jiva-studio/numen/libs/plugin/sdk-go v0.0.0
+	github.com/jiva-studio/numen/libs/shared/syncprotocol v0.0.0
+	github.com/jiva-studio/numen/plugins/agents-numen v0.0.0
+	github.com/jiva-studio/numen/plugins/agents-tools-vault v0.0.0
+	github.com/jiva-studio/numen/plugins/connections-compute v0.0.0
 	github.com/jiva-studio/numen/plugins/tools-sync v0.0.0
 	golang.org/x/sys v0.50.0
 	google.golang.org/protobuf v1.36.12
@@ -76,6 +80,12 @@ require (
 replace github.com/jiva-studio/numen/libs/plugin/sdk-go => ../../../libs/plugin/sdk-go
 
 replace github.com/jiva-studio/numen/libs/plugin/sdk-go/host => ../../../libs/plugin/sdk-go/host
+
+replace github.com/jiva-studio/numen/plugins/agents-numen => ../../../plugins/agents-numen
+
+replace github.com/jiva-studio/numen/plugins/agents-tools-vault => ../../../plugins/agents-tools-vault
+
+replace github.com/jiva-studio/numen/plugins/connections-compute => ../../../plugins/connections-compute
 
 replace github.com/jiva-studio/numen/plugins/tools-sync => ../../../plugins/tools-sync
 

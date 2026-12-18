@@ -1,5 +1,6 @@
-// Package fakecompute is a local Compute server for tests without the network: the OpenAI-compatible embeddings
-// endpoint behind a bearer session, with vectors made from the texts and a limit of tokens.
+// Package fakecompute is a local Compute server for tests without the network: the OpenAI-compatible endpoints of
+// embeddings, chat completions and models behind a bearer session, with vectors made from the texts, replies set by
+// the test and a limit of tokens.
 package fakecompute
 
 import (
@@ -60,13 +61,20 @@ type Server struct {
 	used       int
 	limit      int
 	embedded   []EmbedRequest
+	chatModels []ChatModelInfo
+	replies    []Reply
+	chats      []ChatRequest
 }
 
 // New returns a fake that accepts the session token as a bearer and has no limit, to serve on a listener of the
 // caller.
 func New(token string) *Server {
-	s := &Server{mux: http.NewServeMux(), mu: sync.Mutex{}, token: token, model: Model, dimensions: Dimensions, used: 0, limit: math.MaxInt, embedded: nil}
+	s := &Server{mux: http.NewServeMux(), mu: sync.Mutex{}, token: token, model: Model, dimensions: Dimensions, used: 0, limit: math.MaxInt, embedded: nil,
+		chatModels: []ChatModelInfo{{ID: ChatModel, Name: "Fake chat"}}, replies: nil, chats: nil,
+	}
 	s.mux.HandleFunc("POST "+EmbeddingsPath, s.serveEmbeddings)
+	s.mux.HandleFunc("POST "+ChatPath, s.serveChat)
+	s.mux.HandleFunc("GET "+ModelsPath, s.serveModels)
 	return s
 }
 
@@ -74,7 +82,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mux.ServeHTTP(w, r)
 }
 
-// SetTokenLimit sets how many tokens the server embeds before it answers 429 until LimitEnd.
+// SetTokenLimit sets how many tokens the server embeds before it answers 429 until LimitEnd; a chat request counts
+// as one token.
 func (s *Server) SetTokenLimit(limit int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -123,10 +132,7 @@ func (s *Server) serveEmbeddings(w http.ResponseWriter, r *http.Request) {
 		tokens += len(strings.Fields(text))
 	}
 	if s.used+tokens > s.limit {
-		writeJSON(w, http.StatusTooManyRequests, map[string]any{
-			"error":    map[string]any{"message": "the limit is reached", "code": http.StatusTooManyRequests},
-			"reset_at": time.Unix(LimitEnd, 0).UTC(),
-		})
+		writeLimit(w)
 		return
 	}
 	s.used += tokens
@@ -139,6 +145,13 @@ func (s *Server) serveEmbeddings(w http.ResponseWriter, r *http.Request) {
 
 func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]any{"error": map[string]any{"message": message, "code": status}})
+}
+
+func writeLimit(w http.ResponseWriter) {
+	writeJSON(w, http.StatusTooManyRequests, map[string]any{
+		"error":    map[string]any{"message": "the limit is reached", "code": http.StatusTooManyRequests},
+		"reset_at": time.Unix(LimitEnd, 0).UTC(),
+	})
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

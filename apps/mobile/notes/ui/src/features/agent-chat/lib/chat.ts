@@ -1,11 +1,13 @@
+import type { Result } from '@numen/result'
+
 /** Notes an agent's answer groups under a name. */
 interface TurnGroup {
   readonly name: string
   readonly paths: readonly string[]
 }
 
-/** What the agent answers: plain text, a thing it did, or notes in groups. */
-interface Reply {
+/** What the agent answers: plain text, a thing it did and the note it did it in, or notes in groups. */
+export interface Reply {
   readonly text: string
   readonly action?: string
   readonly path?: string
@@ -15,7 +17,6 @@ interface Reply {
 /** One turn of a chat: the person's message, or the agent's reply. */
 export interface ChatTurn extends Reply {
   readonly isMine: boolean
-  readonly isUndone?: boolean
 }
 
 /** A conversation with the agent. */
@@ -26,8 +27,36 @@ export interface Chat {
   readonly turns: readonly ChatTurn[]
 }
 
-/** Asks the agent and resolves to its reply, or to nothing when no agent answers. */
-export type Ask = (text: string) => Promise<Reply | null>
+/** The reply the agent is giving now: the step it runs, the text so far, and whether it still works. */
+export interface LiveTurn {
+  readonly step: string
+  readonly text: string
+  readonly isRunning: boolean
+}
+
+/** A model the agent can answer with: the connection of the agent, the value of the model and its name. */
+export interface AgentModel {
+  readonly connectionId: string
+  readonly value: string
+  readonly title: string
+}
+
+/** A message put to the agent: its text, the chat and the vault it belongs to, and the model chosen, if any. */
+interface Question {
+  readonly text: string
+  readonly chatId: string
+  readonly vaultId: string
+  readonly model: AgentModel | null
+}
+
+/**
+ * Asks the agent and resolves to its reply, or to the line that says why it gave none. `show` receives the
+ * reply as it grows.
+ */
+export type Ask = (
+  question: Question,
+  show: (live: LiveTurn) => void,
+) => Promise<Result<Reply, string>>
 
 /** The text a chat is shown by: the last thing the agent did, or the last thing said. */
 export function getChatPreview(chat: Chat): string {
@@ -38,4 +67,13 @@ export function getChatPreview(chat: Chat): string {
 /** The title of a chat opened by a message: the message, cut to fit one row. */
 export function getChatTitle(text: string): string {
   return text.length > 34 ? `${text.slice(0, 32)}…` : text
+}
+
+/** Lists the models of the agent, the one it uses by default first, or says why it cannot. */
+export type ListModels = () => Promise<Result<readonly AgentModel[], string>>
+
+/** The agent a message is put to, and the models it answers with. */
+export interface Agent {
+  readonly ask: Ask
+  readonly listModels: ListModels
 }
