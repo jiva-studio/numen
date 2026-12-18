@@ -137,32 +137,35 @@ describe('dictating into the phone message', () => {
     expect(field.isFinishing.value).toBe(false)
   })
 
-  it.each(['cancel', 'dispose'] as const)('discards audio on %s before the saved language arrives', async (step) => {
-    const preference = createDeferred<DictationLanguage>()
-    const call = vi.fn(async function* () {
-      yield DONE
-    })
-    const field = createField(
-      { connectionCalls: { call } },
-      createCapture(),
-      true,
-      () => preference.promise,
-    )
+  it.each(['cancel', 'dispose'] as const)(
+    'discards audio on %s before the saved language arrives',
+    async (step) => {
+      const preference = createDeferred<DictationLanguage>()
+      const call = vi.fn(async function* () {
+        yield DONE
+      })
+      const field = createField(
+        { connectionCalls: { call } },
+        createCapture(),
+        true,
+        () => preference.promise,
+      )
 
-    field.record('start')
-    await flushPromises()
-    if (step === 'cancel') field.record('cancel')
-    else field.dispose()
+      field.record('start')
+      await flushPromises()
+      if (step === 'cancel') field.record('cancel')
+      else field.dispose()
 
-    preference.resolve('sr')
-    await flushPromises()
-    expect(field.capture.closeAudio).toHaveBeenCalledExactlyOnceWith({
-      sourceId: SOURCE,
-      shouldDiscard: true,
-    })
-    expect(call).not.toHaveBeenCalled()
-    expect(field.message.value).toBe('Buy ')
-  })
+      preference.resolve('sr')
+      await flushPromises()
+      expect(field.capture.closeAudio).toHaveBeenCalledExactlyOnceWith({
+        sourceId: SOURCE,
+        shouldDiscard: true,
+      })
+      expect(call).not.toHaveBeenCalled()
+      expect(field.message.value).toBe('Buy ')
+    },
+  )
 
   it('sends the language selected when the hold starts', async () => {
     const opening = createDeferred<{ sourceId: string }>()
