@@ -24,7 +24,7 @@ const PluginID = "md.numen.connections.compute"
 const textKind domain.TextKind = "transcript"
 
 const (
-	// taskReportTimeout bounds the report of the end of a task, so a host that stops answering does not hold Close.
+	// taskReportTimeout bounds each report of a task, so a host that stops answering does not hold Close.
 	taskReportTimeout = 10 * time.Second
 	taskTitle         = "Transcribing a recording with Numen Compute"
 	// unknownContentType is the type sent for an audio file of a type the plugin does not list; the server reads the
@@ -174,7 +174,9 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 		ID: taskID, Title: taskTitle, Detail: path, IsUserStarted: isUserStarted,
 		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "",
 	}
-	if err := t.deps.Host.Tasks.ReportTask(ctx, task); err != nil {
+	reportCtx, cancelReport := context.WithTimeout(ctx, taskReportTimeout)
+	defer cancelReport()
+	if err := t.deps.Host.Tasks.ReportTask(reportCtx, task); err != nil {
 		t.runs.release(taskID)
 		t.runs.wg.Done()
 		return false, err
