@@ -15,12 +15,10 @@ import (
 // rather than the person.
 type Calls struct {
 	resolve      connectionport.ResolveConnection
-	readSecrets  connectionport.ReadConnectionSecrets
 	rows         connectionport.ListConnectionRows
 	titles       OperationTitles
-	source       connectionport.ProviderSource
 	clock        machineport.Clock
-	queues       *queues
+	services     callServices
 	notices      ReportSetAside
 	cooldown     cooldownBook
 	handleAnswer func(connectionID string)
@@ -28,13 +26,15 @@ type Calls struct {
 
 // Connections is where the calls find a connection, its secrets and the rows of the plugins that name it.
 // Titles names the operations in the list of running plugins; a nil Titles names them by their ids.
-// HandleAnswer, where set, receives the id of a connection each time its provider answered a call.
+// HandleAnswer, where set, receives the id of a connection each time its provider answered a call. Audio routes
+// the audio session a call names to the plugin of the row it calls.
 type Connections struct {
 	Resolve      connectionport.ResolveConnection
 	ReadSecrets  connectionport.ReadConnectionSecrets
 	Rows         connectionport.ListConnectionRows
 	Titles       OperationTitles
 	HandleAnswer func(connectionID string)
+	Audio        AudioRoutes
 }
 
 // NewCalls returns the calls over the connections and the providers the source
@@ -43,9 +43,11 @@ func NewCalls(
 	connections Connections, source connectionport.ProviderSource, clock machineport.Clock, wait Wait, notices ReportSetAside,
 ) *Calls {
 	calls := &Calls{
-		resolve: connections.Resolve, readSecrets: connections.ReadSecrets, rows: connections.Rows, titles: connections.Titles,
-		handleAnswer: connections.HandleAnswer, source: source, clock: clock, queues: newQueues(wait), notices: notices,
-		cooldown: NewCooldowns(),
+		resolve: connections.Resolve, rows: connections.Rows, titles: connections.Titles, handleAnswer: connections.HandleAnswer,
+		services: &rowServices{
+			queues: newQueues(wait), source: source, readSecrets: connections.ReadSecrets, audio: connections.Audio,
+		},
+		clock: clock, notices: notices, cooldown: NewCooldowns(),
 	}
 	if calls.handleAnswer == nil {
 		calls.handleAnswer = func(string) {}

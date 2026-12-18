@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+// The operation speech.dictate: a provider recognizes the speech of an audio session of the core while it is
+// written, and sends the text as data frames. A provider keeps no state between calls, so the sound reaches it
+// through the session and not through the payload.
+package numen.speech;
+
+option go_package = "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/speech;speech";
+
+// DictateRequest is the payload of speech.dictate. The caller names the same session in the audio_source_id of
+// the call, which the core reads.
+message DictateRequest {
+  // source_id names the audio session the provider reads with HostAudioService.ReadAudio.
+  string source_id = 1;
+  // language is the language of the speech as a BCP-47 tag; empty leaves it to the provider.
+  string language = 2;
+}
+
+// DictateFrame is a data frame of speech.dictate: the text of a stretch of speech. A frame that is not final is
+// replaced by the next frame; a final frame stays, and the next frame follows it.
+message DictateFrame {
+  string text = 1;
+  bool is_final = 2;
+}

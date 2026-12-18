@@ -22,8 +22,9 @@ type lifecycleCall struct {
 	token   string
 }
 
-// Suspend tells the plugins that the application left the screen and waits until they have stopped their work, at
-// most lifecycleTimeout. A core that is not running does nothing.
+// Suspend closes the audio sessions, which ends the dictations that read them, then tells the plugins that the
+// application left the screen and waits until they have stopped their work, at most lifecycleTimeout. A core that
+// is not running does nothing.
 func (c *Core) Suspend() error { return c.notifyPlugins("Suspend") }
 
 // Resume tells the plugins that the application is on the screen again. A core that is not running does nothing.
@@ -40,6 +41,9 @@ func (c *Core) notifyPlugins(method string) error {
 		return nil
 	}
 	defer running.inFlight.Done()
+	if method == "Suspend" {
+		running.audio.CloseAllAudio()
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), lifecycleTimeout)
 	defer cancel()
 	var failures []error

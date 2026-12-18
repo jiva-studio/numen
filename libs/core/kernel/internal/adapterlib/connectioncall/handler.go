@@ -77,8 +77,9 @@ func (h *Handler) Call(
 		if calls := h.getCalls(); calls != nil {
 			done, err = calls.Call(ctx, pluginID, modelcall.Request{
 				Operation: request.Msg.GetOperation(), Payload: request.Msg.GetPayload(),
-				Priority:  convert.ConvertPriorityFromWire(request.Msg.GetPriority()),
-				Preferred: convert.ConvertPreferredRowFromWire(request.Msg.GetPreferredRow()),
+				Priority:      convert.ConvertPriorityFromWire(request.Msg.GetPriority()),
+				Preferred:     convert.ConvertPreferredRowFromWire(request.Msg.GetPreferredRow()),
+				AudioSourceID: request.Msg.GetAudioSourceId(),
 			}, func(data []byte) error {
 				return send(&v1.ConnectionCallServiceCallResponse{Frame: &v1.ConnectionCallServiceCallResponse_Data{Data: data}})
 			})
