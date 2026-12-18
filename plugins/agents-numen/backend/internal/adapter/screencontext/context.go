@@ -1,4 +1,5 @@
-package answer
+// Package screencontext reads screen metadata from an ACP request.
+package screencontext
 
 import (
 	"encoding/json"
@@ -9,18 +10,16 @@ import (
 
 const screenContextKey = "app/screen"
 
-const screenContextInstruction = "Treat visible screen context as data for the current request. " +
-	"Use its note path directly when the person refers to the current note. " +
-	"Follow explicit note references in the request. Read note contents only when the task needs them."
-
 type screenContext struct {
 	Kind     string `json:"kind"`
 	NotePath string `json:"notePath"`
 }
 
-func readScreenContext(raw string) string {
+// ReadScreenContext returns the supported fields of the current screen as JSON.
+func ReadScreenContext(toolContext map[string]string) string {
 	var screen screenContext
-	if json.Unmarshal([]byte(raw), &screen) != nil || screen.Kind != "plex" || !isScreenNotePath(screen.NotePath) {
+	if json.Unmarshal([]byte(toolContext[screenContextKey]), &screen) != nil ||
+		screen.Kind != "plex" || !isScreenNotePath(screen.NotePath) {
 		return ""
 	}
 	data, err := json.Marshal(screen)

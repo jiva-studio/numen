@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/hostchat"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/hosttools"
+	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/screencontext"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/usecase/answer"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/usecase/hostsettings"
@@ -59,7 +60,10 @@ type agent struct {
 
 func newAgent(reach host) (*agent, error) {
 	store := new(hostsettings.Store)
-	answerer, err := answer.New(answer.Parts{Store: store, Chat: reach.chat, Models: reach.models, Tools: reach.tools, Clock: clock.System{}})
+	answerer, err := answer.New(answer.Parts{
+		Store: store, Chat: reach.chat, Models: reach.models, Tools: reach.tools, Clock: clock.System{},
+		ReadScreenContext: screencontext.ReadScreenContext,
+	})
 	if err != nil {
 		return nil, err
 	}
