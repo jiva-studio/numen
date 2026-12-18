@@ -60,5 +60,5 @@ func newWireItemList(list plugincommand.ItemList) *v1.CommandItemList {
 	for _, one := range list.Items {
 		items = append(items, &v1.CommandItem{Id: one.ID, Title: one.Title, Detail: one.Detail})
 	}
-	return &v1.CommandItemList{Items: items, UsesDefaultItem: list.UsesDefaultItem}
+	return &v1.CommandItemList{Items: items, HasDefaultItem: list.HasDefaultItem}
 }

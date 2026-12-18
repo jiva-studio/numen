@@ -83,7 +83,7 @@ export function createCommandItemLists(deps: CommandItemListsDeps) {
     )
     if (!answer) throw new Error(`no list of the items of ${command.id}`)
     if (!answer.result.ok) throw new Error(answer.result.error)
-    return answer.usesDefaultItem ? undefined : answer.result.value
+    return answer.hasDefaultItem ? undefined : answer.result.value
   }
 
   return {

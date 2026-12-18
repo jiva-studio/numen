@@ -73,11 +73,11 @@ func TestFileCommandDistinguishesLegacyHandlerFromAnEmptyList(t *testing.T) {
 	list := plugincommand.NewListItems(use.List, nil, use.Run, backend)
 	command := plugincommand.CommandID{PluginID: earsID, Command: makeText}
 
-	if got := list.Execute(t.Context(), getVault(), audio, []plugincommand.CommandID{command})[0]; !got.UsesDefaultItem || len(got.Items) != 0 || got.Err != nil {
+	if got := list.Execute(t.Context(), getVault(), audio, []plugincommand.CommandID{command})[0]; !got.HasDefaultItem || len(got.Items) != 0 || got.Err != nil {
 		t.Errorf("legacy handler items = %+v, want default item", got)
 	}
 	backend.items = []plugin.CommandItem{}
-	if got := list.Execute(t.Context(), getVault(), audio, []plugincommand.CommandID{command})[0]; got.UsesDefaultItem || len(got.Items) != 0 || got.Err != nil {
+	if got := list.Execute(t.Context(), getVault(), audio, []plugincommand.CommandID{command})[0]; got.HasDefaultItem || len(got.Items) != 0 || got.Err != nil {
 		t.Errorf("item listing handler items = %+v, want empty list", got)
 	}
 }

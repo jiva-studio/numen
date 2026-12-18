@@ -187,7 +187,7 @@ message CommandItemList {
   string message = 5;
 
   // The backend uses the handler itself as the item.
-  bool uses_default_item = 6;
+  bool has_default_item = 6;
 }
 
 // CommandItem is one item a command offers: the id the run takes as its

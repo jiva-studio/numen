@@ -29,9 +29,9 @@ type Item struct {
 // ItemList is the items one command offers, or why they cannot be listed.
 type ItemList struct {
 	CommandID
-	Items           []Item
-	UsesDefaultItem bool
-	Err             error
+	Items          []Item
+	HasDefaultItem bool
+	Err            error
 }
 
 // FileItems lists a backend handler's items. Nil items mean it provides no list.
@@ -98,7 +98,7 @@ func (u ListItems) listFileItems(ctx context.Context, entry plugin.CommandEntry,
 		return ItemList{Err: err}
 	}
 	if listed == nil {
-		return ItemList{UsesDefaultItem: true}
+		return ItemList{HasDefaultItem: true}
 	}
 	items := make([]Item, 0, len(listed))
 	parts := u.list.commands.GetParts(entry.PluginID)

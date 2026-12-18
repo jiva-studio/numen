@@ -798,9 +798,9 @@ type CommandItemList struct {
 	Error   ErrorCode `protobuf:"varint,4,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	Message string    `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`
 	// The backend uses the handler itself as the item.
-	UsesDefaultItem bool `protobuf:"varint,6,opt,name=uses_default_item,json=usesDefaultItem,proto3" json:"uses_default_item,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	HasDefaultItem bool `protobuf:"varint,6,opt,name=has_default_item,json=hasDefaultItem,proto3" json:"has_default_item,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *CommandItemList) Reset() {
@@ -868,9 +868,9 @@ func (x *CommandItemList) GetMessage() string {
 	return ""
 }
 
-func (x *CommandItemList) GetUsesDefaultItem() bool {
+func (x *CommandItemList) GetHasDefaultItem() bool {
 	if x != nil {
-		return x.UsesDefaultItem
+		return x.HasDefaultItem
 	}
 	return false
 }
@@ -1062,14 +1062,14 @@ const file_numen_v1_plugincommand_proto_rawDesc = "" +
 	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\x12\x18\n" +
 	"\acommand\x18\x02 \x01(\tR\acommand\"K\n" +
 	"\x18ListCommandItemsResponse\x12/\n" +
-	"\x05lists\x18\x01 \x03(\v2\x19.numen.v1.CommandItemListR\x05lists\"\xe6\x01\n" +
+	"\x05lists\x18\x01 \x03(\v2\x19.numen.v1.CommandItemListR\x05lists\"\xe4\x01\n" +
 	"\x0fCommandItemList\x12\x1b\n" +
 	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\x12\x18\n" +
 	"\acommand\x18\x02 \x01(\tR\acommand\x12+\n" +
 	"\x05items\x18\x03 \x03(\v2\x15.numen.v1.CommandItemR\x05items\x12)\n" +
 	"\x05error\x18\x04 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x18\n" +
-	"\amessage\x18\x05 \x01(\tR\amessage\x12*\n" +
-	"\x11uses_default_item\x18\x06 \x01(\bR\x0fusesDefaultItem\"K\n" +
+	"\amessage\x18\x05 \x01(\tR\amessage\x12(\n" +
+	"\x10has_default_item\x18\x06 \x01(\bR\x0ehasDefaultItem\"K\n" +
 	"\vCommandItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x16\n" +
