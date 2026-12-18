@@ -13,6 +13,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	hostdomain "github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -33,7 +34,7 @@ func mountMockPlugin(t *testing.T, openHoldMilliseconds string) (http.Handler, *
 	var mounted *server.Server
 	handler, err := server.NewLinkedHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": linkedToken}, func(s *server.Server) error {
 		mounted = s
-		return mount(s, hosttest.NewQueue().EnqueueWork, hostmodel.OpenFromEnvironment, getPlaces(host.NewSearchClientFromEnv), health.NewClientFromEnv)
+		return mount(s, hosttest.NewQueue().EnqueueWork, hostmodel.OpenFromEnvironment(clock.System{}), getPlaces(host.NewSearchClientFromEnv), health.NewClientFromEnv)
 	})
 	if err != nil {
 		t.Fatalf("NewLinkedHandler: %v", err)

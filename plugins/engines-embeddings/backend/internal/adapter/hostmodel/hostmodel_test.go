@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm/llmtest"
@@ -32,6 +33,11 @@ func (m fixedModel) GetProfile(context.Context, connection.Call) (*llm.Profile, 
 	return m.profile, nil
 }
 
+// fixedClock is the clock of this machine at one moment.
+type fixedClock struct{ now time.Time }
+
+func (c fixedClock) Now() time.Time { return c.now }
+
 // fakeCaller asks the connection of model for each operation, or fails every call with err.
 type fakeCaller struct {
 	model fixedModel
@@ -54,7 +60,7 @@ func newCaller() *fakeCaller {
 
 func TestQueriesAreInteractiveAndDocumentsAreBackground(t *testing.T) {
 	caller := newCaller()
-	models := New(caller)
+	models := New(caller, clock.System{})
 
 	vectors, err := models.Embed(t.Context(), model.RoleDocument, []string{"a", "b"})
 	if err != nil || len(vectors) != 2 || vectors[0][0] != 1 || vectors[1][0] != 2 {
@@ -77,7 +83,7 @@ func TestTheProfileOfTheHostIsReadAsAConnectionProfile(t *testing.T) {
 		Model: "m", Source: "type https://example.org", Pooling: "cls", QueryPrefix: "q: ", DocumentPrefix: "d: ", Width: 8, MaxTokens: 512,
 	}}}
 
-	got, err := New(caller).GetEmbeddingProfile(t.Context())
+	got, err := New(caller, clock.System{}).GetEmbeddingProfile(t.Context())
 
 	want := model.ConnectionProfile{Model: "m", Source: "type https://example.org", Pooling: "cls", QueryPrefix: "q: ", DocumentPrefix: "d: ", Dimensions: 8, MaxTokens: 512}
 	if err != nil || got != want {
@@ -96,7 +102,7 @@ func TestFailuresOfTheConnectionsAreConnectionErrors(t *testing.T) {
 	}
 	for name, failure := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := New(&fakeCaller{err: failure}).Embed(t.Context(), model.RoleDocument, []string{"a"})
+			_, err := New(&fakeCaller{err: failure}, clock.System{}).Embed(t.Context(), model.RoleDocument, []string{"a"})
 
 			if failure, isConnection := errors.AsType[ports.ConnectionError](err); !isConnection || failure.Err == nil {
 				t.Errorf("err = %v, want a connection error", err)
@@ -106,7 +112,7 @@ func TestFailuresOfTheConnectionsAreConnectionErrors(t *testing.T) {
 }
 
 func TestNoRowAsksForAConnectionInPlainWords(t *testing.T) {
-	_, err := New(&fakeCaller{err: connection.ErrNoConnection}).GetEmbeddingProfile(t.Context())
+	_, err := New(&fakeCaller{err: connection.ErrNoConnection}, clock.System{}).GetEmbeddingProfile(t.Context())
 
 	if !errors.Is(err, ports.ErrNoConnection) || err.Error() != "choose a connection in the settings of Vector Embeddings" {
 		t.Errorf("err = %v, want the request to choose a connection", err)
@@ -114,7 +120,7 @@ func TestNoRowAsksForAConnectionInPlainWords(t *testing.T) {
 }
 
 func TestACanceledCallKeepsItsContextError(t *testing.T) {
-	_, err := New(&fakeCaller{err: context.Canceled}).Embed(t.Context(), model.RoleDocument, []string{"a"})
+	_, err := New(&fakeCaller{err: context.Canceled}, clock.System{}).Embed(t.Context(), model.RoleDocument, []string{"a"})
 
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("err = %v, want the cancellation", err)
@@ -129,8 +135,7 @@ func TestEveryRowRateLimitedWithAWaitIsALimitUntilTheShortestWait(t *testing.T) 
 		{ConnectionName: "Compute", Reason: "rate limited", Code: connection.ReasonRateLimited, RetryAfter: 36 * time.Hour},
 		{ConnectionName: "OpenRouter", Reason: "rate limited", Code: connection.ReasonRateLimited, RetryAfter: time.Minute},
 	}}
-	models := New(&fakeCaller{err: failure})
-	models.now = func() time.Time { return time.Date(2026, time.December, 18, 12, 0, 0, 0, time.UTC) }
+	models := New(&fakeCaller{err: failure}, fixedClock{now: time.Date(2026, time.December, 18, 12, 0, 0, 0, time.UTC)})
 
 	_, err := models.Embed(t.Context(), model.RoleDocument, []string{"a"})
 
@@ -151,7 +156,7 @@ func TestARowFailedForAnotherReasonOrWithoutAWaitIsNoLimit(t *testing.T) {
 				{ConnectionName: "Compute", Reason: "rate limited", Code: connection.ReasonRateLimited, RetryAfter: time.Hour}, other,
 			}}
 
-			_, err := New(&fakeCaller{err: failure}).Embed(t.Context(), model.RoleDocument, []string{"a"})
+			_, err := New(&fakeCaller{err: failure}, clock.System{}).Embed(t.Context(), model.RoleDocument, []string{"a"})
 
 			if _, isLimit := errors.AsType[ports.LimitReachedError](err); isLimit {
 				t.Errorf("err = %v, want no limit", err)

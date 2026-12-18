@@ -63,3 +63,28 @@ func TestTheServerRefusesASignatureItDoesNotVerifyAndAChallengeUsedTwice(t *test
 		t.Errorf("errors %v and %v after %d sign-ins, want both refused", refused, reused, server.CountSignIns())
 	}
 }
+
+func TestTheServerRefusesAChallengeThatExpired(t *testing.T) {
+	public := bytes.Repeat([]byte{5}, ed25519.PublicKeySize)
+	var minutes atomic.Int64
+	now := func() time.Time { return getNoon().Add(time.Duration(minutes.Load()) * time.Minute) }
+	server := signintest.NewServer(t, now, func([]byte, []byte, []byte) bool { return true }, "session-1")
+	signIn := client.NewSignInClient(server.URL, http.DefaultClient, getNoon)
+	expiring, err := signIn.GetChallenge(t.Context(), public)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fresh, err := signIn.GetChallenge(t.Context(), public)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	minutes.Store(2)
+	_, expired := signIn.SignIn(t.Context(), client.Proof{ChallengeID: expiring.ID, DeviceSignKey: public, Signature: make([]byte, ed25519.SignatureSize)})
+	minutes.Store(0)
+	_, err = signIn.SignIn(t.Context(), client.Proof{ChallengeID: fresh.ID, DeviceSignKey: public, Signature: make([]byte, ed25519.SignatureSize)})
+
+	if !errors.Is(expired, syncprotocol.ErrUnauthenticated) || err != nil || server.CountSignIns() != 1 {
+		t.Errorf("errors %v and %v after %d sign-ins, want the expired challenge refused and the fresh one accepted", expired, err, server.CountSignIns())
+	}
+}

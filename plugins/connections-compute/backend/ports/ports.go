@@ -31,6 +31,11 @@ type SignInServer interface {
 	SignIn(ctx context.Context, proof session.Proof) (session.Session, error)
 }
 
+// Servers gives the server addresses the settings hold now.
+type Servers interface {
+	GetAddresses() session.Addresses
+}
+
 // Sessions gives the token of a live session of this device.
 type Sessions interface {
 	// GetToken returns the token of a session that lasts at least a minute more, signing in for one if needed.

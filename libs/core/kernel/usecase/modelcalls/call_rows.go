@@ -191,8 +191,11 @@ func (c *Calls) checkRow(row connection.Row, operation string) (connection.Resol
 	if !resolved.Declaration.HasOperation(operation) {
 		return resolved, newSkip(resolved.Name, "the type does not serve "+operation), nil
 	}
-	if reason, isCooling := c.cooldown.Get(resolved.ID, resolved.Revision, c.clock.Now()); isCooling {
-		return resolved, &connection.Failure{ConnectionName: resolved.Name, Reason: reason.String(), Code: reason}, nil
+	now := c.clock.Now()
+	if reason, isCooling := c.cooldown.Get(resolved.ID, resolved.Revision, now); isCooling {
+		return resolved, &connection.Failure{
+			ConnectionName: resolved.Name, Reason: reason.String(), Code: reason, RetryAfter: c.cooldown.GetWait(resolved.ID, resolved.Revision, now),
+		}, nil
 	}
 	return resolved, nil, nil
 }

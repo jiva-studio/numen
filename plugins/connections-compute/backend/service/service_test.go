@@ -63,7 +63,7 @@ func newWorld(t *testing.T, tokens ...string) world {
 	stand.SetModel(embedding.GetComputeModel().Name, embedding.GetComputeModel().Dimensions)
 	settings := &hostsettings.Store{}
 	settings.Apply(map[string]string{hostsettings.SettingServer: listener.URL + "/", hostsettings.SettingSignInServer: signIn.URL})
-	built := build(machine{identity: accountadapter.New(account.NewClient(endpoint)), clock: clock}, settings, http.DefaultClient)
+	built := build(machine{identity: accountadapter.New(account.NewClient(endpoint)), clock: clock}, settings, newHTTPClient())
 	return world{provider: built, caller: llmtest.NewCaller(built.roles(), newComputeCall()), stand: stand, standURL: listener.URL, signIn: signIn, settings: settings, now: now}
 }
 
@@ -163,5 +163,18 @@ func TestAServerThatDoesNotAnswerSetsTheConnectionAside(t *testing.T) {
 
 	if failed, isAllFailed := errors.AsType[*connection.AllFailedError](err); !isAllFailed || failed.Failures[0].Code != connection.ReasonUnavailable {
 		t.Errorf("err = %v, want the connection unavailable", err)
+	}
+}
+
+func TestTheSessionDoesNotFollowARedirectOfTheServer(t *testing.T) {
+	w := newWorld(t, "session-1")
+	redirect := httptest.NewServer(http.RedirectHandler(w.standURL+fakecompute.EmbeddingsPath, http.StatusTemporaryRedirect))
+	t.Cleanup(redirect.Close)
+	w.settings.Apply(map[string]string{hostsettings.SettingServer: redirect.URL, hostsettings.SettingSignInServer: w.signIn.URL})
+
+	_, err := llm.Embed(t.Context(), w.caller, &llm.EmbedRequest{Texts: []string{"passage: Neap tide"}}, connection.PriorityBackground)
+
+	if err == nil || len(w.stand.ListEmbedRequests()) != 0 {
+		t.Errorf("err = %v with %d requests at the target of the redirect, want a failure and none", err, len(w.stand.ListEmbedRequests()))
 	}
 }

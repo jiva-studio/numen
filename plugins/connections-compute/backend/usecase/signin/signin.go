@@ -22,6 +22,7 @@ type Deps struct {
 	Identity ports.Identity
 	Server   ports.SignInServer
 	Clock    ports.Clock
+	Servers  ports.Servers
 }
 
 // SignIn keeps the session of this device. One sign-in runs at a time; a caller that waits for it uses the session
@@ -32,20 +33,26 @@ type SignIn struct {
 	turn chan struct{}
 
 	current session.Session
+	servers session.Addresses
 }
 
 // New returns the sign-in over the dependencies.
 func New(deps Deps) *SignIn {
-	return &SignIn{deps: deps, turn: make(chan struct{}, 1), current: session.Session{Token: "", ExpiresAt: time.Time{}}}
+	return &SignIn{
+		deps: deps, turn: make(chan struct{}, 1), current: session.Session{Token: "", ExpiresAt: time.Time{}},
+		servers: session.Addresses{Server: "", SignInServer: ""},
+	}
 }
 
-// GetToken returns the token of the session, signing in first when there is none or it ends within a minute.
+// GetToken returns the token of the session, signing in first when there is none, it ends within a minute or it was
+// opened for other server addresses than the settings hold now: a session never goes to a server it was not
+// opened for.
 func (s *SignIn) GetToken(ctx context.Context) (string, error) {
 	if err := s.lock(ctx); err != nil {
 		return "", err
 	}
 	defer s.unlock()
-	if s.current.IsLive(s.deps.Clock.Now(), renewBeforeExpiry) {
+	if s.isUsable() {
 		return s.current.Token, nil
 	}
 	return s.signIn(ctx)
@@ -58,11 +65,15 @@ func (s *SignIn) Refresh(ctx context.Context, failed string) error {
 		return err
 	}
 	defer s.unlock()
-	if s.current.Token != failed && s.current.IsLive(s.deps.Clock.Now(), renewBeforeExpiry) {
+	if s.current.Token != failed && s.isUsable() {
 		return nil
 	}
 	_, err := s.signIn(ctx)
 	return err
+}
+
+func (s *SignIn) isUsable() bool {
+	return s.current.IsLive(s.deps.Clock.Now(), renewBeforeExpiry) && s.servers == s.deps.Servers.GetAddresses()
 }
 
 func (s *SignIn) lock(ctx context.Context) error {
@@ -78,6 +89,7 @@ func (s *SignIn) unlock() { <-s.turn }
 
 func (s *SignIn) signIn(ctx context.Context) (string, error) {
 	s.current = session.Session{Token: "", ExpiresAt: time.Time{}}
+	addresses := s.deps.Servers.GetAddresses()
 	public, err := s.deps.Identity.GetPublicIdentity(ctx)
 	if err != nil {
 		return "", err
@@ -99,5 +111,6 @@ func (s *SignIn) signIn(ctx context.Context) (string, error) {
 	}
 	issuedBy := challenge.ExpiresAt.Add(time.Second - challengeLifetime)
 	s.current = session.Session{Token: opened.Token, ExpiresAt: started.Add(opened.ExpiresAt.Sub(issuedBy))}
+	s.servers = addresses
 	return s.current.Token, nil
 }

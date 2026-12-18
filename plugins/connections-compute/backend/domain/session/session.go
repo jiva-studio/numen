@@ -30,6 +30,12 @@ func (e LimitReachedError) Error() string {
 	return fmt.Sprintf("the limit of Numen Compute is reached until %s", e.Until.UTC().Format(time.DateOnly))
 }
 
+// Addresses are the Compute server and the sign-in server a session is opened for.
+type Addresses struct {
+	Server       string
+	SignInServer string
+}
+
 // Identity is what the sign-in needs of the public identity of this device.
 type Identity struct {
 	DeviceSignKey []byte

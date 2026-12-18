@@ -63,6 +63,11 @@ type Models interface {
 	GetEmbeddingProfile(ctx context.Context) (model.ConnectionProfile, error)
 }
 
+// Clock reads the time of this machine.
+type Clock interface {
+	Now() time.Time
+}
+
 // OpenModels connects to the model API of the host.
 type OpenModels func() (Models, error)
 

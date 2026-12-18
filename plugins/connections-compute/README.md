@@ -1,6 +1,6 @@
 # Numen Compute
 
-Connects Numen to the Numen Compute server for embeddings, so that a computer or a phone without a model of its own can search by meaning. The device holds no key of a provider: it signs in with its identity and calls only the Compute server.
+Connects Numen to the Numen Compute server for embeddings, so that a computer without a model of its own can search by meaning. The device holds no key of a provider: it signs in with its identity and calls only the Compute server.
 
 <!-- more -->
 
@@ -23,7 +23,7 @@ A call over a limit of the account is answered 429 with `reset_at` in the body; 
 - **Compute server**: The address of the Numen Compute server, `https://compute.numen.md` by default.
 - **Sign-in server**: The address of the server this device signs in to for Compute, `https://sync.numen.md` by default.
 
-Both addresses must be `https`, or `http` on this computer: the session never goes to another host in clear text.
+Both addresses must be `https`, or `http` on this computer, and the plugin follows no redirect: the session never goes to another host in clear text. A session is used only for the addresses it was opened for; after a change of either, the plugin signs in again.
 
 The connection has one field, **Parallel requests**, 1 by default.
 

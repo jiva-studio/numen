@@ -40,7 +40,7 @@ func newConnectionHandler(t *testing.T, service limitedService) handler {
 	}
 	provider := llm.Provide(nil, llm.Roles{Embedder: service, Profiler: service})
 	open := func() (ports.Models, error) {
-		return hostmodel.New(llmtest.NewCaller(provider, connection.Call{ConnectionID: "Compute"})), nil
+		return hostmodel.New(llmtest.NewCaller(provider, connection.Call{ConnectionID: "Compute"}), clock.System{}), nil
 	}
 	srv := newServer(open, engine.Fetch{}, hosttest.NewQueue().EnqueueWork, nil)
 	srv.Update(map[string]string{"source": "connection", "connections": `[{"connection":"Compute"}]`})

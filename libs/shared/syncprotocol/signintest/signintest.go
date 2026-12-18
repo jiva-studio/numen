@@ -82,14 +82,14 @@ func (s *Server) GetChallenge(_ context.Context, req *connect.Request[syncv1.Get
 	return connect.NewResponse(challenge), nil
 }
 
-// SignIn opens a session for a challenge it gave, once, signed as verify accepts.
+// SignIn opens a session for a challenge it gave, once, before the challenge expires, signed as verify accepts.
 func (s *Server) SignIn(_ context.Context, req *connect.Request[syncv1.SignInRequest]) (*connect.Response[syncv1.SignInResponse], error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	challenge, isIssued := s.challenges[string(req.Msg.GetChallengeId())]
 	delete(s.challenges, string(req.Msg.GetChallengeId()))
 	key := req.Msg.GetDeviceSignKey()
-	if !isIssued || !s.verify(key, syncprotocol.GetSignInMessage(challenge, key, syncprotocol.Version), req.Msg.GetSignature()) {
+	if !isIssued || !s.now().Before(time.Unix(challenge.GetExpiresAt(), 0)) || !s.verify(key, syncprotocol.GetSignInMessage(challenge, key, syncprotocol.Version), req.Msg.GetSignature()) {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("the sign-in failed"))
 	}
 	token := s.tokens[min(s.signIns, len(s.tokens)-1)]

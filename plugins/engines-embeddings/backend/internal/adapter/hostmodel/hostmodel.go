@@ -7,7 +7,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
@@ -17,21 +16,23 @@ import (
 // Models adapts the connections of the host to the port of the use case.
 type Models struct {
 	caller connection.Caller
-	now    func() time.Time
+	clock  ports.Clock
 }
 
-// New returns Models that call through caller.
-func New(caller connection.Caller) Models {
-	return Models{caller: caller, now: clock.System{}.Now}
+// New returns Models that call through caller and read the time of a limit from clock.
+func New(caller connection.Caller, clock ports.Clock) Models {
+	return Models{caller: caller, clock: clock}
 }
 
-// OpenFromEnvironment connects to the host the process environment names.
-func OpenFromEnvironment() (ports.Models, error) {
-	client, err := connection.NewClientFromEnv()
-	if err != nil {
-		return nil, err
+// OpenFromEnvironment returns the opening of the connections of the host the process environment names.
+func OpenFromEnvironment(clock ports.Clock) ports.OpenModels {
+	return func() (ports.Models, error) {
+		client, err := connection.NewClientFromEnv()
+		if err != nil {
+			return nil, err
+		}
+		return New(client, clock), nil
 	}
-	return New(client), nil
 }
 
 // Embed returns one vector per text. A query is embedded as a person's action and a document in the
@@ -71,7 +72,7 @@ func (m Models) readError(err error) error {
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return err
 	case errors.As(err, &failed) && isRateLimited(failed):
-		return ports.LimitReachedError{Until: m.now().Add(getShortestWait(failed)), Err: err}
+		return ports.LimitReachedError{Until: m.clock.Now().Add(getShortestWait(failed)), Err: err}
 	case errors.Is(err, connection.ErrNoConnection):
 		return ports.ConnectionError{Err: ports.ErrNoConnection}
 	case errors.As(err, &failed), errors.As(err, &stopped):

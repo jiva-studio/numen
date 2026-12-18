@@ -2,7 +2,11 @@
 // other goroutines.
 package hostsettings
 
-import "sync"
+import (
+	"sync"
+
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/session"
+)
 
 const (
 	// SettingServer is the setting of the address of the Compute server.
@@ -37,4 +41,11 @@ func (s *Store) GetSignInServer() string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.signInAt
+}
+
+// GetAddresses returns both addresses at once, as one session is opened for them.
+func (s *Store) GetAddresses() session.Addresses {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return session.Addresses{Server: s.server, SignInServer: s.signInAt}
 }

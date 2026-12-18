@@ -72,10 +72,25 @@ func (s *server) countSignIns() int {
 	return s.signIns
 }
 
+// settings hold the server addresses until a test changes them.
+type settings struct{ addresses session.Addresses }
+
+func (s *settings) GetAddresses() session.Addresses { return s.addresses }
+
+func newSettings() *settings {
+	return &settings{addresses: session.Addresses{Server: "https://compute.example.org", SignInServer: "https://sync.example.org"}}
+}
+
 func newSignIn(skew time.Duration) (*signin.SignIn, *clock, *server) {
+	sessions, machine, remote, _ := newSignInWithSettings(skew)
+	return sessions, machine, remote
+}
+
+func newSignInWithSettings(skew time.Duration) (*signin.SignIn, *clock, *server, *settings) {
 	machine := &clock{now: getStart()}
 	remote := &server{clock: machine, skew: skew}
-	return signin.New(signin.Deps{Identity: identity{}, Server: remote, Clock: machine}), machine, remote
+	servers := newSettings()
+	return signin.New(signin.Deps{Identity: identity{}, Server: remote, Clock: machine, Servers: servers}), machine, remote, servers
 }
 
 func getToken(t *testing.T, sessions *signin.SignIn) string {
@@ -147,7 +162,7 @@ func TestRefreshSignsInAgainAfterTheFailedTokenOnly(t *testing.T) {
 func TestASignInWithoutIdentityReturnsErrNoIdentityAndKeepsNoSession(t *testing.T) {
 	machine := &clock{now: getStart()}
 	remote := &server{clock: machine}
-	sessions := signin.New(signin.Deps{Identity: identity{err: session.ErrNoIdentity}, Server: remote, Clock: machine})
+	sessions := signin.New(signin.Deps{Identity: identity{err: session.ErrNoIdentity}, Server: remote, Clock: machine, Servers: newSettings()})
 
 	token, err := sessions.GetToken(t.Context())
 
@@ -170,5 +185,24 @@ func TestCallersOfTheSameMomentShareOneSignIn(t *testing.T) {
 
 	if remote.countSignIns() != 1 {
 		t.Errorf("%d sign-ins, want one", remote.countSignIns())
+	}
+}
+
+func TestASessionIsNotUsedForServerAddressesItWasNotOpenedFor(t *testing.T) {
+	for name, changed := range map[string]session.Addresses{
+		"another Compute server": {Server: "https://elsewhere.example.org", SignInServer: "https://sync.example.org"},
+		"another sign-in server": {Server: "https://compute.example.org", SignInServer: "https://elsewhere.example.org"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sessions, _, remote, servers := newSignInWithSettings(0)
+			first := getToken(t, sessions)
+
+			servers.addresses = changed
+			second := getToken(t, sessions)
+
+			if first != "session-1" || second != "session-2" || remote.countSignIns() != 2 {
+				t.Errorf("tokens %q then %q after %d sign-ins, want a new sign-in for the new addresses", first, second, remote.countSignIns())
+			}
+		})
 	}
 }

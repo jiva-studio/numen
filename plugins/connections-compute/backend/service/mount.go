@@ -33,9 +33,18 @@ func Mount(s *server.Server) error {
 	built := build(machine{
 		identity: accountadapter.New(account.NewClient(endpoint)),
 		clock:    clock.System{},
-	}, settings, &http.Client{Timeout: requestTimeout})
+	}, settings, newHTTPClient())
 	connection.Mount(s, built.roles())
 	return nil
+}
+
+// newHTTPClient returns the client of both servers. It follows no redirect, so a session sent to an https
+// address never goes on to another address in clear text.
+func newHTTPClient() *http.Client {
+	return &http.Client{
+		Timeout:       requestTimeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 }
 
 // machine is the adapters of the host and of this machine.
@@ -49,6 +58,7 @@ func build(machine machine, settings *hostsettings.Store, httpClient *http.Clien
 		Identity: machine.identity,
 		Server:   syncsignin.New(settings.GetSignInServer, httpClient, machine.clock.Now),
 		Clock:    machine.clock,
+		Servers:  settings,
 	})
 	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: compute.New(settings.GetServer, httpClient), Clock: machine.clock})
 	return &provider{embed: embeddings, server: settings.GetServer}
