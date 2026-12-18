@@ -18,14 +18,15 @@ export function getReplyLinkPieces(text: string, files: readonly VaultFile[]) {
   const byPath = new Set(files.map(({ path }) => path))
   const byTitle = new Map<string, string | undefined>()
   for (const file of files) {
-    if (file.isNote)
-      byTitle.set(file.title, byTitle.has(file.title) ? undefined : file.path)
+    if (file.isNote) byTitle.set(file.title, byTitle.has(file.title) ? undefined : file.path)
   }
   return Array.from(text.matchAll(/\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]/gu)).flatMap(
     ([raw, address = '', label]) => {
       const name = address.trim()
       const path = byPath.has(name) ? name : byTitle.get(name)
-      return path ? [{ raw, href: VAULT_SCHEME + encodeURIComponent(path), text: label ?? name }] : []
+      return path
+        ? [{ raw, href: VAULT_SCHEME + encodeURIComponent(path), text: label ?? name }]
+        : []
     },
   )
 }
