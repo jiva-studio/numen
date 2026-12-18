@@ -25,7 +25,7 @@ export function getReplyLinkPieces(text: string, files: readonly VaultFile[]) {
       const name = address.trim()
       const path = byPath.has(name) ? name : byTitle.get(name)
       return path
-        ? [{ raw, href: VAULT_SCHEME + encodeURIComponent(path), text: label ?? name }]
+        ? [{ raw, href: VAULT_SCHEME + encodeURIComponent(path), text: label || name }]
         : []
     },
   )
