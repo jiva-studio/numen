@@ -72,7 +72,8 @@ func newWorld(t *testing.T, tokens ...string) world {
 		t.Fatal(err)
 	}
 	reportFault := func(what string, err error) { t.Errorf("%s: %v", what, err) }
-	built := build(machine{identity: accountadapter.New(account.NewClient(endpoint)), clock: clock, health: health.NewClient(healthEndpoint), report: reportFault}, settings, newHTTPClient(), newStreamHTTPClient())
+	host := machine{identity: accountadapter.New(account.NewClient(endpoint)), clock: clock, health: health.NewClient(healthEndpoint), report: reportFault}
+	built := build(host, settings, newHTTPClient(), newStreamHTTPClient())
 	return world{provider: built, caller: llmtest.NewCaller(built.roles(), newComputeCall()), stand: stand, standURL: listener.URL, signIn: signIn, settings: settings, health: healthHost, now: now}
 }
 
