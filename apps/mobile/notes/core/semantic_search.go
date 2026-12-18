@@ -13,52 +13,39 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
-	embeddings "github.com/jiva-studio/numen/plugins/engines-embeddings"
 	embeddingsservice "github.com/jiva-studio/numen/plugins/engines-embeddings/backend/service"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
 
-// searchSettingKeys are the settings of the search plugin the window of the phone writes: whether semantic search is
-// on, and the connection it embeds through.
-var searchSettingKeys = []string{"enabled", "source", "connections"}
-
 // maxSettingsRequestBytes is the largest request to write settings that the phone reads: three settings of one
 // plugin.
 const maxSettingsRequestBytes = 64 << 10
 
-// searchPlugin is the plugin of semantic search built into the phone: the plugin of the computer, off until the
-// person turns semantic search on, since the phone has no local model to embed with.
-type searchPlugin struct {
-	id       string
-	manifest []byte
+func readPluginID(manifest []byte) (string, error) {
+	var fields struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(manifest, &fields); err != nil {
+		return "", err
+	}
+	return fields.ID, nil
 }
 
-func readSearchPlugin() (searchPlugin, error) {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(embeddings.Manifest, &fields); err != nil {
-		return searchPlugin{}, err
-	}
-	var id string
-	if err := json.Unmarshal(fields["id"], &id); err != nil {
-		return searchPlugin{}, err
-	}
-	fields["isOffByDefault"] = json.RawMessage("true")
-	manifest, err := json.Marshal(fields)
-	if err != nil {
-		return searchPlugin{}, err
-	}
-	return searchPlugin{id: id, manifest: manifest}, nil
+func setOffByDefault(manifest []byte) []byte {
+	// The phone has no local model to embed with, so semantic search stays off until the person turns it on. A
+	// manifest that is not an object stays one the registration refuses.
+	start := bytes.IndexByte(manifest, '{')
+	return slices.Concat(manifest[:start+1], []byte(`"isOffByDefault":true,`), manifest[start+1:])
 }
 
 func serveSearchPlugin(vars map[string]string) (http.Handler, error) {
 	return server.NewLinkedHandler(vars, embeddingsservice.Mount)
 }
 
-// limitSettingsCalls serves the window of the phone the settings of the search plugin pluginID alone, and lets it
-// write only those of semantic search. The settings file holds what other plugins keep, which no caller of the phone
-// reads out.
 func limitSettingsCalls(pluginID, token string, next http.Handler) http.Handler {
+	// The settings file holds what other plugins keep, which no caller of the phone reads out: the window gets the
+	// settings of the search plugin alone and writes only those of semantic search.
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.URL.Path, "/"+numenv1connect.SettingsServiceName+"/") {
 			next.ServeHTTP(w, r)
@@ -72,9 +59,9 @@ func limitSettingsCalls(pluginID, token string, next http.Handler) http.Handler 
 		switch r.URL.Path {
 		case numenv1connect.SettingsServiceGetSettingsProcedure:
 			serveNarrowed(w, r, next, &v1.GetSettingsResponse{}, func(answer *v1.GetSettingsResponse) error {
-				narrowed, err := narrowSettingsJSON(answer.GetSettingsJson(), pluginID)
+				narrowed, err := getOwnSettings(answer.GetSettingsJson(), pluginID)
 				answer.SettingsJson, answer.Path, answer.App, answer.AppGroups = narrowed, "", nil, nil
-				answer.Plugins = slices.DeleteFunc(answer.Plugins, func(one *v1.PluginInfo) bool { return one.GetId() != pluginID })
+				answer.Plugins = slices.DeleteFunc(answer.GetPlugins(), func(one *v1.PluginInfo) bool { return one.GetId() != pluginID })
 				return err
 			})
 		case numenv1connect.SettingsServiceWriteSettingsProcedure:
@@ -82,7 +69,7 @@ func limitSettingsCalls(pluginID, token string, next http.Handler) http.Handler 
 				return
 			}
 			serveNarrowed(w, r, next, &v1.WriteSettingsResponse{}, func(answer *v1.WriteSettingsResponse) error {
-				narrowed, err := narrowSettingsJSON(answer.GetSettingsJson(), pluginID)
+				narrowed, err := getOwnSettings(answer.GetSettingsJson(), pluginID)
 				answer.SettingsJson = narrowed
 				return err
 			})
@@ -92,8 +79,6 @@ func limitSettingsCalls(pluginID, token string, next http.Handler) http.Handler 
 	})
 }
 
-// isSearchSettingsWrite reads the request to write settings and leaves it to be read again. It answers the request
-// and returns false when it writes anything other than the settings of semantic search.
 func isSearchSettingsWrite(w http.ResponseWriter, r *http.Request, pluginID string) bool {
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxSettingsRequestBytes+1))
 	if err != nil {
@@ -115,7 +100,7 @@ func isSearchSettingsWrite(w http.ResponseWriter, r *http.Request, pluginID stri
 	}
 	for _, setting := range request.GetSettings() {
 		path := setting.GetKeyPath()
-		if len(path) != 2 || path[0] != pluginID || !slices.Contains(searchSettingKeys, path[1]) {
+		if len(path) != 2 || path[0] != pluginID || !isSearchSettingKey(path[1]) {
 			http.Error(w, "the phone writes only the settings of semantic search", http.StatusForbidden)
 			return false
 		}
@@ -125,10 +110,8 @@ func isSearchSettingsWrite(w http.ResponseWriter, r *http.Request, pluginID stri
 	return true
 }
 
-// serveNarrowed serves the request with next and writes its answer, once narrow has cut it down. A failure of next
-// is written as it is.
 func serveNarrowed[T proto.Message](w http.ResponseWriter, r *http.Request, next http.Handler, answer T, narrow func(T) error) {
-	// The answer is read here, so it comes back uncompressed.
+	// The answer is read here, so next must not compress it.
 	r.Header.Del("Accept-Encoding")
 	r.Header.Del("Connect-Accept-Encoding")
 	held := &heldResponse{header: http.Header{}, status: http.StatusOK}
@@ -136,7 +119,7 @@ func serveNarrowed[T proto.Message](w http.ResponseWriter, r *http.Request, next
 	contentType := held.header.Get("Content-Type")
 	body := held.body.Bytes()
 	if held.status == http.StatusOK {
-		narrowed, err := narrowAnswer(contentType, body, answer, narrow)
+		narrowed, err := rewriteAnswer(contentType, body, answer, narrow)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -144,6 +127,13 @@ func serveNarrowed[T proto.Message](w http.ResponseWriter, r *http.Request, next
 		body = narrowed
 	}
 	copyHeader(w.Header(), held.header)
+	// A Connect answer is one of two types, so no browser reads it as a page.
+	if isBinaryAnswer(contentType) {
+		w.Header().Set("Content-Type", "application/proto")
+	} else {
+		w.Header().Set("Content-Type", "application/json")
+	}
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(held.status)
 	if _, err := w.Write(body); err != nil {
@@ -151,12 +141,12 @@ func serveNarrowed[T proto.Message](w http.ResponseWriter, r *http.Request, next
 	}
 }
 
-func narrowAnswer[T proto.Message](contentType string, body []byte, answer T, narrow func(T) error) ([]byte, error) {
-	mediaType, _, err := mime.ParseMediaType(contentType)
-	if err != nil {
+func rewriteAnswer[T proto.Message](contentType string, body []byte, answer T, narrow func(T) error) ([]byte, error) {
+	if _, _, err := mime.ParseMediaType(contentType); err != nil {
 		return nil, err
 	}
-	isBinary := mediaType == "application/proto"
+	var err error
+	isBinary := isBinaryAnswer(contentType)
 	if isBinary {
 		err = proto.Unmarshal(body, answer)
 	} else {
@@ -174,8 +164,12 @@ func narrowAnswer[T proto.Message](contentType string, body []byte, answer T, na
 	return protojson.Marshal(answer)
 }
 
-// narrowSettingsJSON returns the settings of the plugin pluginID alone, under its id.
-func narrowSettingsJSON(settingsJSON, pluginID string) (string, error) {
+func isBinaryAnswer(contentType string) bool {
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	return err == nil && mediaType == "application/proto"
+}
+
+func getOwnSettings(settingsJSON, pluginID string) (string, error) {
 	var owners map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(settingsJSON), &owners); err != nil {
 		return "", err
@@ -206,3 +200,8 @@ func (h *heldResponse) Header() http.Header { return h.header }
 func (h *heldResponse) WriteHeader(status int) { h.status = status }
 
 func (h *heldResponse) Write(data []byte) (int, error) { return h.body.Write(data) }
+
+func isSearchSettingKey(key string) bool {
+	// The window writes whether semantic search is on and the connection it embeds through.
+	return key == "enabled" || key == "source" || key == "connections"
+}

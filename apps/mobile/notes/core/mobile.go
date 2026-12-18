@@ -33,6 +33,7 @@ import (
 	vaulttoolsservice "github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/service"
 	connectionscompute "github.com/jiva-studio/numen/plugins/connections-compute"
 	computeservice "github.com/jiva-studio/numen/plugins/connections-compute/backend/service"
+	embeddings "github.com/jiva-studio/numen/plugins/engines-embeddings"
 	toolssync "github.com/jiva-studio/numen/plugins/tools-sync"
 	syncapi "github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	syncservice "github.com/jiva-studio/numen/plugins/tools-sync/backend/service"
@@ -259,7 +260,7 @@ func (c *Core) Stop() error {
 
 func openPluginHost(dir string, cfg container.Config, res *container.Resources) (mobilePlugins, error) {
 	var followAccount func(context.Context)
-	search, err := readSearchPlugin()
+	searchPluginID, err := readPluginID(embeddings.Manifest)
 	if err != nil {
 		return mobilePlugins{}, err
 	}
@@ -272,7 +273,7 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 				registrar.RegisterBuiltIn(agentsnumen.Manifest, serveAgentPlugin),
 				registrar.RegisterBuiltIn(vaulttools.Manifest, newVaultToolsServer(res.ErrorHandler)),
 				registrar.RegisterBuiltIn(connectionscompute.Manifest, serveComputePlugin),
-				registrar.RegisterBuiltIn(search.manifest, serveSearchPlugin),
+				registrar.RegisterBuiltIn(setOffByDefault(embeddings.Manifest), serveSearchPlugin),
 			)
 		},
 	})
@@ -288,7 +289,7 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 		endpoints:         endpoints,
 		lifecycleServices: []string{syncapi.Service},
 		followAccount:     followAccount,
-		searchPluginID:    search.id,
+		searchPluginID:    searchPluginID,
 	}, nil
 }
 
