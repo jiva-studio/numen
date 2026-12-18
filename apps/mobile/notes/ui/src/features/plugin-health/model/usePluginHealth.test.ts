@@ -48,7 +48,7 @@ describe('the health items of the plugins', () => {
     scope.stop()
   })
 
-  it('stop being followed when the screen goes', async () => {
+  it('stop being followed when the scope is disposed', async () => {
     const core = createHealthCore()
     const scope = effectScope()
     scope.run(() => usePluginHealth(core.api, ref(true)))
