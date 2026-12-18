@@ -119,7 +119,7 @@ func getTriggerSource(
 }
 
 func mountConnectionCall(w *windowwiring.Routes, install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts) {
-	calls := connectionwiring.GetForwardedCalls(settingsDeps.ConnectionTypes, install.Endpoints.Endpoint)
+	calls := connectionwiring.GetForwardedCalls(settingsDeps.ConnectionTypes, GetPluginEndpoint(install.Endpoints))
 	handler := connectioncall.NewService(calls, connectionwiring.OpenRowLists(getConnectionPlugins(install, exec), settingsDeps, vaultDeps), searchcancel.NewSearches(vaultDeps.Clock))
 	w.Installation.Mount(editor.NewRoute(connectioncall.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }

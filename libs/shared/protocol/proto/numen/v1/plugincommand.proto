@@ -15,6 +15,28 @@ option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen
 service PluginCommandService {
   // RunCommand runs one command the manifest declares.
   rpc RunCommand(RunCommandRequest) returns (RunCommandResponse);
+
+  // ListCommandItems lists the items the backend offers for a command over a file.
+  rpc ListCommandItems(PluginCommandServiceListCommandItemsRequest) returns (PluginCommandServiceListCommandItemsResponse);
+}
+
+message PluginCommandServiceListCommandItemsRequest {
+  // The command's declared id.
+  string command = 1;
+
+  // The file, relative to the vault.
+  string path = 2;
+}
+
+message PluginCommandServiceListCommandItemsResponse {
+  // Whether the command provides an item list. An empty list is a valid answer.
+  bool has_items = 1;
+
+  repeated CommandItem items = 2;
+
+  // The error and its text when the list could not be read.
+  ErrorCode error = 3;
+  string message = 4;
 }
 
 message RunCommandRequest {
@@ -66,7 +88,7 @@ service CommandService {
 
   // ListCommandItems lists the items each of the commands offers over a path:
   // for a command whose when names version.*, the text versions of the file
-  // over which it holds. A command without items offers none.
+  // over which it holds. A file handler may also offer items from its backend.
   rpc ListCommandItems(ListCommandItemsRequest) returns (ListCommandItemsResponse);
 }
 
@@ -163,6 +185,9 @@ message CommandItemList {
   ErrorCode error = 4;
 
   string message = 5;
+
+  // The backend uses the handler itself as the item.
+  bool has_default_item = 6;
 }
 
 // CommandItem is one item a command offers: the id the run takes as its

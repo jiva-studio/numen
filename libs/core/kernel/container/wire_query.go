@@ -96,6 +96,6 @@ func openQueryPorts(install pluginInstall, exec *PluginExecution, settingsDeps s
 	}
 	ports.resolve = connectionwiring.GetResolve(connections)
 	ports.rows = modelcalls.NewRows(ports.resolve, connectionwiring.GetRowLister(connections, connectionwiring.OpenConnectionRows(getConnectionPlugins(install, exec), settingsDeps, vaultDeps)), nil)
-	ports.calls = connectionwiring.GetForwardedCalls(settingsDeps.ConnectionTypes, install.Endpoints.Endpoint)
+	ports.calls = connectionwiring.GetForwardedCalls(settingsDeps.ConnectionTypes, GetPluginEndpoint(install.Endpoints))
 	return ports
 }

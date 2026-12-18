@@ -249,6 +249,32 @@ describe('a shared command in the palette', () => {
     expect(listed?.input).toBe('items')
   })
 
+  it('uses the handlers’ command title and shows their choice descriptions', async () => {
+    const local = {
+      id: 'local:v3',
+      title: 'On this device · Parakeet',
+      detail: 'Local Transcription',
+      commandTitle: 'Transcribe',
+    }
+    const cloud = {
+      id: 'cloud:compute',
+      title: 'Numen Compute',
+      detail: 'Compute Plugin',
+      commandTitle: 'Transcribe',
+    }
+    const { lists, removeEmptyCommands } = setUp({ [CREATE_TEXT]: [local, cloud] })
+    removeEmptyCommands([createSharedCommand()])
+    await settle()
+
+    const [listed] = removeEmptyCommands([createSharedCommand()])
+    expect(listed?.text).toBe('Transcribe')
+    expect(listed?.input).toBe('items')
+    expect(lists.getStepGroups(CREATE_TEXT, '')[0]?.items).toStrictEqual([
+      { id: local.id, title: local.title, detail: local.detail },
+      { id: cloud.id, title: cloud.title, detail: cloud.detail },
+    ])
+  })
+
   it('keeps its own title where its one item is an item of a handler, in the group of its plugin', async () => {
     const { removeEmptyCommands } = setUp({
       [CREATE_TEXT]: [

@@ -63,6 +63,10 @@
     {
       "name": "dependency:fetch",
       "about": "asking the host to download a file from an https address the plugin names, with a checksum or without, into the folder of downloaded dependencies shared by all plugins. It does not restrict network requests of the plugin itself"
+    },
+    {
+      "name": "audio:read",
+      "about": "reading the sound of an audio session of the core that a call routed to the plugin names, while a window writes it. No other plugin reads that session"
     }
   ],
   "connectionFieldTypes": [

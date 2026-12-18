@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/apps/mobile/notes/internal/platform"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/audioinput"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/identityfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
@@ -67,6 +68,7 @@ type runningCore struct {
 	opened      *editor.Installation
 	server      *http.Server
 	stopPlugins func(context.Context) error
+	audio       *audioinput.Input
 }
 
 type mobilePlugins struct {
@@ -205,6 +207,7 @@ func (c *Core) startLocalServer(
 		opened:      opened,
 		server:      httpServer,
 		stopPlugins: plugins.stop,
+		audio:       container.OpenAudioInput(plugins.endpoints),
 	}
 	current := c.running
 	// Start has already returned the port, so a serve that ends on its own

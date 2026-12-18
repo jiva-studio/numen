@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package numen.v1;
+
+option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
+
+// HostAudioService is the sound of an audio session of the core, as a plugin reads it. A window opens the
+// session, writes the sound into it and closes it; a call of a connection names the session, and only the
+// plugin the core routed that call to may read it. The bytes are opaque to the core.
+service HostAudioService {
+  // ReadAudio streams the chunks written to the session, in order, from the first one not yet read. The
+  // stream ends when the session is closed and every chunk is read.
+  rpc ReadAudio(ReadAudioRequest) returns (stream ReadAudioResponse);
+}
+
+message ReadAudioRequest {
+  string source_id = 1;
+}
+
+message ReadAudioResponse {
+  bytes chunk = 1;
+  // format is the media type of the chunks, such as audio/x-raw;format=S16LE;rate=16000;channels=1.
+  string format = 2;
+}

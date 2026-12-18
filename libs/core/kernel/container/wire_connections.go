@@ -7,5 +7,6 @@ func getConnectionPlugins(install pluginInstall, exec *PluginExecution) connecti
 		Activator: exec.Runtime.Starter, Keys: install.Keys.Store, Configuration: install.Configuration, OperationTitles: install.OperationTitles,
 		Detection: install.Endpoints.detection, RowOptions: install.Endpoints.rowOptions, RunningProviders: install.Endpoints.runningProviders,
 		Lender: install.Endpoints.lender,
+		Audio:  install.Endpoints.audio,
 	}
 }

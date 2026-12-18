@@ -68,25 +68,29 @@ export function createCommandItemLists(deps: CommandItemListsDeps) {
     return session
   }
 
+  const readItems = async (
+    command: { readonly pluginId: string; readonly id: string },
+    path: string,
+  ): Promise<readonly CommandItem[] | undefined> => {
+    const key = getKey(command.pluginId, command.id)
+    const session = getSession(path)
+    if (!session.requests.has(key)) {
+      session.requests.set(key, { pluginId: command.pluginId, command: command.id })
+    }
+    const answers = await session.answers
+    const answer = answers.find(
+      (each) => each.pluginId === command.pluginId && each.command === command.id,
+    )
+    if (!answer) throw new Error(`no list of the items of ${command.id}`)
+    if (!answer.result.ok) throw new Error(answer.result.error)
+    return answer.hasDefaultItem ? undefined : answer.result.value
+  }
+
   return {
     /** The items the command offers over the file, read with the others requested now. */
-    listItems: async (
-      command: { readonly pluginId: string; readonly id: string },
-      path: string,
-    ): Promise<readonly CommandItem[]> => {
-      const key = getKey(command.pluginId, command.id)
-      const session = getSession(path)
-      if (!session.requests.has(key)) {
-        session.requests.set(key, { pluginId: command.pluginId, command: command.id })
-      }
-      const answers = await session.answers
-      const answer = answers.find(
-        (each) => each.pluginId === command.pluginId && each.command === command.id,
-      )
-      if (!answer) throw new Error(`no list of the items of ${command.id}`)
-      if (!answer.result.ok) throw new Error(answer.result.error)
-      return answer.result.value
-    },
+    listItems: async (command: { readonly pluginId: string; readonly id: string }, path: string) =>
+      (await readItems(command, path)) ?? [],
+    listHandlerItems: readItems,
     /** The kinds of the files; the kind of one file is read once for the lists read over it. */
     readFileKinds: (paths: readonly string[]): Promise<ReadonlyMap<string, FileKind>> => {
       const [only] = paths

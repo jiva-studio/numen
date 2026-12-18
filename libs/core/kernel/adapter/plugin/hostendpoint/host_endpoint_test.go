@@ -39,6 +39,7 @@ type callers struct {
 	tools      PluginTools
 	acquired   map[string]int
 	releases   chan string
+	audio      AudioReads
 }
 
 func (c *callers) GetPluginIDByToken(token string) (string, bool) {
@@ -68,7 +69,7 @@ func (c *callers) asCallers() Callers {
 	lent := NewServices(func() Lent {
 		return Lent{
 			ModelCalls: c.modelCalls, RowLists: c.rowLists, Vault: c.vault, Texts: c.texts, Search: c.search, Work: c.work,
-			Window: c.window, VaultList: c.list,
+			Window: c.window, VaultList: c.list, Audio: c.audio,
 		}
 	})
 	return Callers{

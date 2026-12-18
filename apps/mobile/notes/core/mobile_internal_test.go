@@ -1330,6 +1330,7 @@ func TestStopWaitsForASuspendInProgress(t *testing.T) {
 			server:     &http.Server{ReadHeaderTimeout: readHeaderTimeout},
 			stop:       func() { isStopped.Store(true) },
 			opened:     editor.NewInstallation(nil, editor.Lifecycle{Close: refusingCloser{}}, nil, nil),
+			audio:      newAudioInput(),
 		}}
 
 		suspended := make(chan error, 1)
