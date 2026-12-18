@@ -6,10 +6,11 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/contenttypeport"
 )
 
-// ListedCommand is a command of an enabled plugin and whether it offers one item per text version of a file.
+// ListedCommand is a command of an enabled plugin with its item sources.
 type ListedCommand struct {
 	plugin.CommandEntry
-	HasItems bool
+	HasItems         bool
+	CanListFileItems bool
 }
 
 // CommandList is everything a window shows of the commands the enabled plugins declare.
@@ -50,7 +51,10 @@ func (u ListCommands) Execute() CommandList {
 func (u ListCommands) mark(entries []plugin.CommandEntry) []ListedCommand {
 	out := make([]ListedCommand, 0, len(entries))
 	for _, one := range entries {
-		out = append(out, ListedCommand{CommandEntry: one, HasItems: commandrun.HasItems(u.list.conditions, one.Command)})
+		out = append(out, ListedCommand{
+			CommandEntry: one, HasItems: commandrun.HasItems(u.list.conditions, one.Command),
+			CanListFileItems: u.list.canListFileItems(one),
+		})
 	}
 	return out
 }
