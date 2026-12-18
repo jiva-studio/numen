@@ -9,7 +9,6 @@ export interface MessageFieldWords {
   readonly fieldLabel: string
   readonly placeholder: string
   readonly listening: string
-  readonly finishingDictation: string
   readonly openLabel: string
   readonly sendLabel: string
   readonly talkLabel: string
@@ -21,7 +20,6 @@ export const MESSAGE_FIELD_WORDS: MessageFieldWords = {
   fieldLabel: 'Message',
   placeholder: 'Message',
   listening: 'Listening…',
-  finishingDictation: 'Finishing dictation…',
   openLabel: 'Write a message; hold to talk',
   sendLabel: 'Send; hold to talk',
   talkLabel: 'Hold to talk',
