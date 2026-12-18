@@ -49,7 +49,7 @@ function onOpenChat(id: string): void {
         :recent="recent"
         :fresh="fresh"
         :query="query"
-        :text-paths="textPaths"
+        :text-hits="textHits"
         :downloading="downloading"
         :new-title="newTitle"
         @open="onOpenItem"

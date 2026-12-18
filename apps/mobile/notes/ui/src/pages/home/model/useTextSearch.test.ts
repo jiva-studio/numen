@@ -34,7 +34,7 @@ function createGardenSearch() {
   const asked: string[] = []
   const signals: AbortSignal[] = []
   const search: Pick<FileApi, 'findText'> = {
-    findText: (query, signal): Promise<Result<readonly string[]>> => {
+    findText: (query, signal): Promise<Result<ReadonlyMap<string, string>>> => {
       asked.push(query)
       signals.push(signal)
       if (query === 'fail') return Promise.resolve(asFailure('the index is closed'))
@@ -45,7 +45,9 @@ function createGardenSearch() {
         )
       const words = query.toLowerCase()
       return Promise.resolve(
-        asValue(Object.keys(texts).filter((path) => texts[path]?.toLowerCase().includes(words))),
+        asValue(
+          new Map(Object.entries(texts).filter(([, text]) => text.toLowerCase().includes(words))),
+        ),
       )
     },
   }
@@ -88,7 +90,10 @@ describe('useTextSearch', () => {
     await settle()
 
     expect(garden.asked).toStrictEqual(['june'])
-    expect(text.paths.value).toStrictEqual(['Beds/Tomatoes.md', 'Plans/Watering schedule.md'])
+    expect([...text.excerpts.value.keys()]).toStrictEqual([
+      'Beds/Tomatoes.md',
+      'Plans/Watering schedule.md',
+    ])
   })
 
   it('shows no paths of an earlier query while the next one waits, and none for an empty one', async () => {
@@ -97,16 +102,16 @@ describe('useTextSearch', () => {
     await nextTick()
     held.runAll()
     await settle()
-    expect(text.paths.value).toStrictEqual(['Beds/Tomatoes.md'])
+    expect([...text.excerpts.value.keys()]).toStrictEqual(['Beds/Tomatoes.md'])
 
     query.value = 'root'
     await nextTick()
-    expect(text.paths.value).toStrictEqual([])
+    expect([...text.excerpts.value.keys()]).toStrictEqual([])
 
     query.value = '  '
     await nextTick()
     expect(held.count()).toBe(0)
-    expect(text.paths.value).toStrictEqual([])
+    expect([...text.excerpts.value.keys()]).toStrictEqual([])
   })
 
   it('stops waiting for a search the next query replaces', async () => {
@@ -128,7 +133,7 @@ describe('useTextSearch', () => {
     await settle()
 
     expect(errors).toStrictEqual(['the index is closed'])
-    expect(text.paths.value).toStrictEqual([])
+    expect([...text.excerpts.value.keys()]).toStrictEqual([])
   })
 
   it('stops the search it waits for when its scope ends', async () => {

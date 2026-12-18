@@ -35,35 +35,38 @@ const MARKS = { absent: 'not downloaded', downloading: 'downloading' }
 
 describe('the files of a vault', () => {
   it('are listed by title and found by any part of it', () => {
-    expect(findItems(ITEMS, '', []).map((item) => item.title)).toEqual([
+    expect(findItems(ITEMS, '', new Map()).map((item) => item.title)).toEqual([
       'Compost',
       'LICENSE',
       'seed-catalog.pdf',
       'Seeds 2027',
     ])
-    expect(findItems(ITEMS, ' SEED ', []).map((item) => item.title)).toEqual([
+    expect(findItems(ITEMS, ' SEED ', new Map()).map((item) => item.title)).toEqual([
       'seed-catalog.pdf',
       'Seeds 2027',
     ])
   })
 
-  it('found by their text follow those found by title, in the order the search gave them', () => {
-    const textPaths = ['LICENSE', 'Plans/Seeds 2027.md', 'Gone.md', 'Beds/Compost.md']
-    expect(findItems(ITEMS, 'seed', textPaths).map((item) => item.path)).toEqual([
-      'Plans/seed-catalog.pdf',
-      'Plans/Seeds 2027.md',
-      'LICENSE',
-      'Beds/Compost.md',
+  it('boosts an exact title above ranked text hits and leaves other title matches available', () => {
+    const hits = new Map([
+      ['LICENSE', 'Seed catalog license'],
+      ['Plans/Seeds 2027.md', 'Planted in March'],
+      ['Gone.md', 'Deleted'],
+      ['Beds/Compost.md', 'Seed tray compost'],
     ])
+    expect(findItems(ITEMS, 'seed', hits).map((item) => item.path)).toEqual([
+      'LICENSE',
+      'Plans/Seeds 2027.md',
+      'Beds/Compost.md',
+      'Plans/seed-catalog.pdf',
+    ])
+    expect(findItems(ITEMS, 'compost', hits).at(0)?.path).toBe('Beds/Compost.md')
   })
 
   it('found by their text are not listed when nothing was typed', () => {
-    expect(findItems(ITEMS, ' ', ['LICENSE']).map((item) => item.path)).toEqual([
-      'Beds/Compost.md',
-      'LICENSE',
-      'Plans/seed-catalog.pdf',
-      'Plans/Seeds 2027.md',
-    ])
+    expect(
+      findItems(ITEMS, ' ', new Map([['LICENSE', 'License text']])).map((item) => item.path),
+    ).toEqual(['Beds/Compost.md', 'LICENSE', 'Plans/seed-catalog.pdf', 'Plans/Seeds 2027.md'])
   })
 
   it('carry their folder, their kind and whether they are on the phone', () => {

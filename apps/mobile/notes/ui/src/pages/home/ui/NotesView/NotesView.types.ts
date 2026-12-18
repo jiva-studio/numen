@@ -6,7 +6,7 @@ export interface NotesViewProps {
   readonly recent: readonly string[]
   readonly fresh: string
   readonly query: string
-  readonly textPaths: readonly string[]
+  readonly textHits: ReadonlyMap<string, string>
   readonly downloading: string
   readonly newTitle: string
 }

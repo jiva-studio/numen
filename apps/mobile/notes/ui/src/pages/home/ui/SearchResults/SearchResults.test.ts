@@ -7,7 +7,7 @@ const FILES: readonly VaultFile[] = [
   { path: 'Peas.md', title: 'Peas', folder: '', kind: 'text', isNote: true, isAbsent: false },
   { path: 'Beans.md', title: 'Beans', folder: '', kind: 'text', isNote: true, isAbsent: false },
 ]
-const PROPS = { files: FILES, textPaths: [], downloading: '', newTitle: '' }
+const PROPS = { files: FILES, textHits: new Map(), downloading: '', newTitle: '' }
 
 describe('the results of a search', () => {
   it('list the files the query finds and open one', async () => {

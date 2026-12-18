@@ -234,12 +234,17 @@ describe('the home screen', () => {
 
     await search(home, 'compost')
     expect(listPaths('.home-foot .list-row__title')).toStrictEqual(['Compost', 'Garden'])
+    expect(home.get('.home-foot .search-results').text()).toContain('turned every two weeks')
 
     await tap(home, 'button[aria-label="Notes"]')
     expect(listPaths('[data-testid="note-list"] [data-testid="file-row"]')).toStrictEqual([
       'Beds/Compost.md',
       'Garden.md',
     ])
+
+    expect(home.get('[data-testid="file-row"][data-path="Garden.md"]').text()).toContain(
+      'turned every two weeks',
+    )
 
     await home.get('.search-field__input').setValue('san marzano')
     await flushPromises()
