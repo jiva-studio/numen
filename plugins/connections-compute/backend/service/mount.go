@@ -38,11 +38,10 @@ func Mount(s *server.Server) error {
 	return nil
 }
 
-// newHTTPClient returns the client of both servers. It follows no redirect, so a session sent to an https
-// address never goes on to another address in clear text.
 func newHTTPClient() *http.Client {
 	return &http.Client{
-		Timeout:       requestTimeout,
+		Timeout: requestTimeout,
+		// A session sent to an https address never goes on to another address in clear text.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 }

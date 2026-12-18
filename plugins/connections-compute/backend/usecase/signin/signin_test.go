@@ -82,15 +82,13 @@ func newSettings() *settings {
 }
 
 func newSignIn(skew time.Duration) (*signin.SignIn, *clock, *server) {
-	sessions, machine, remote, _ := newSignInWithSettings(skew)
-	return sessions, machine, remote
+	return newSignInWithSettings(skew, newSettings())
 }
 
-func newSignInWithSettings(skew time.Duration) (*signin.SignIn, *clock, *server, *settings) {
+func newSignInWithSettings(skew time.Duration, servers *settings) (*signin.SignIn, *clock, *server) {
 	machine := &clock{now: getStart()}
 	remote := &server{clock: machine, skew: skew}
-	servers := newSettings()
-	return signin.New(signin.Deps{Identity: identity{}, Server: remote, Clock: machine, Servers: servers}), machine, remote, servers
+	return signin.New(signin.Deps{Identity: identity{}, Server: remote, Clock: machine, Servers: servers}), machine, remote
 }
 
 func getToken(t *testing.T, sessions *signin.SignIn) string {
@@ -194,7 +192,8 @@ func TestASessionIsNotUsedForServerAddressesItWasNotOpenedFor(t *testing.T) {
 		"another sign-in server": {Server: "https://compute.example.org", SignInServer: "https://elsewhere.example.org"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			sessions, _, remote, servers := newSignInWithSettings(0)
+			servers := newSettings()
+			sessions, _, remote := newSignInWithSettings(0, servers)
 			first := getToken(t, sessions)
 
 			servers.addresses = changed
