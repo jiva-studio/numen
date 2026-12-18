@@ -41,7 +41,11 @@ function onOpenChat(id: string): void {
 </script>
 
 <template>
-  <ScreenSwitch v-model="view" :screens="VIEWS">
+  <ScreenSwitch
+    v-model="view"
+    :screens="VIEWS"
+    :motion="isSimpleTransition ? 'simple' : 'standard'"
+  >
     <template #plex><slot /></template>
     <template #notes>
       <NotesView

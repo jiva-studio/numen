@@ -3,6 +3,7 @@ import { Button } from '@numen/ui'
 import type { IdentityApi } from '@/entities/identity'
 import type { SyncApi } from '@/entities/synced-vault'
 import { DictationLanguageSetting, type useDictationLanguage } from '@/features/dictation'
+import { TabTransitionSetting, type useTabTransition } from '@/features/tab-transition'
 import { SyncPage } from '@/pages/sync'
 import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { WORDS } from './words'
@@ -13,6 +14,7 @@ defineProps<{
   sync: SyncApi
   words: RecoveryWordsApi
   language: ReturnType<typeof useDictationLanguage>
+  tabTransition: ReturnType<typeof useTabTransition>
   isDictationOpen: boolean
 }>()
 
@@ -23,6 +25,12 @@ const emit = defineEmits<{ 'open-dictation': [] }>()
 <template>
   <SyncPage v-show="!isDictationOpen" :identity="identity" :sync="sync" :words="words">
     <template #preferences>
+      <TabTransitionSetting
+        :is-simple="tabTransition.isSimple.value"
+        :is-busy="tabTransition.isBusy.value"
+        :error="tabTransition.error.value"
+        @select="tabTransition.save"
+      />
       <Button
         class="app-settings__action"
         variant="outline"

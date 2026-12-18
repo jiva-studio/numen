@@ -9,6 +9,7 @@ import { ref } from 'vue'
 import type { Vault } from '@/entities/vault'
 import { useAppStart } from '@/features/app-start'
 import { useDictation, useDictationLanguage } from '@/features/dictation'
+import { useTabTransition } from '@/features/tab-transition'
 import { HomeScreen } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
 import { SearchSettingsPage } from '@/pages/search-settings'
@@ -19,6 +20,7 @@ import { startMobileApp } from './startMobileApp'
 const { value: services, errorMessage: startError } = useAppStart(startMobileApp)
 const message = ref('')
 const language = useDictationLanguage()
+const tabTransition = useTabTransition()
 const dictation = useDictation(message, () => services.value?.dictation, language.getLanguage)
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -46,6 +48,7 @@ function onVaultOpened(vault: Vault): void {
       :watch-vault="services.watchVault"
       :device="{
         ...services.device,
+        isSimpleTabTransition: tabTransition.isSimple.value,
         dictation: {
           error: dictation.error.value,
           recognition: dictation.recognition.value,
@@ -75,6 +78,7 @@ function onVaultOpened(vault: Vault): void {
           :sync="services.sync"
           :words="services.words"
           :language="language"
+          :tab-transition="tabTransition"
           :is-dictation-open="settings.isOpen.value"
           @open-dictation="settings.open"
         />
