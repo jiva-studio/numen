@@ -160,7 +160,7 @@ func getPluginEndpoints(endpoints *PluginEndpoints) *PluginEndpoints {
 
 func getRunningExecution(exec *PluginExecution, safeMode bool) *PluginExecution {
 	if safeMode {
-		return newAbsentExecution(plugindomain.Disabled, errSafeMode)
+		return newAbsentExecution(plugindomain.Disabled, plugindomain.ErrSafeMode)
 	}
 	return getPluginExecution(exec)
 }

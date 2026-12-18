@@ -7,9 +7,12 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-
-	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 )
+
+// Clock reads the time used to decide when a failed read can be retried.
+type Clock interface {
+	Now() time.Time
+}
 
 // Reads keeps the outcome of the last read and passes each outcome to its handler. After a read that failed, the
 // first use after the gap runs the read again in the background, since what failed may have passed; one read runs at
@@ -17,7 +20,7 @@ import (
 // to it and waits for the read it started.
 type Reads struct {
 	gap       time.Duration
-	clock     machineport.Clock
+	clock     Clock
 	retryAt   atomic.Pointer[time.Time]
 	isRunning atomic.Bool
 
@@ -33,7 +36,7 @@ type Reads struct {
 }
 
 // New returns reads that run again gap after each failure.
-func New(clock machineport.Clock, gap time.Duration) *Reads {
+func New(clock Clock, gap time.Duration) *Reads {
 	return &Reads{clock: clock, gap: gap, stopped: make(chan struct{})}
 }
 

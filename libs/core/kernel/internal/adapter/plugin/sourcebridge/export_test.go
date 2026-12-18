@@ -28,5 +28,5 @@ func (b *Source) IsListenerLockFree() bool {
 func OpenWatchingAfter(
 	ctx context.Context, activator bridge.Activator, plugins WatchedPlugins, kept *Descriptions, handleReadError func(error), clock machineport.Clock, gap time.Duration,
 ) (*Source, error) {
-	return openWithGap(ctx, activator, plugins, kept, handleReadError, clock, gap)
+	return openWithGap(ctx, activator, plugins, kept, handleReadError, retryPolicy{clock: clock, gap: gap})
 }

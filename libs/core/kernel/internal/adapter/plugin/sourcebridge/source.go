@@ -47,6 +47,11 @@ type description struct {
 // retryGap is how long a source whose description could not be read waits before a use of it reads it again.
 const retryGap = 10 * time.Second
 
+type retryPolicy struct {
+	clock machineport.Clock
+	gap   time.Duration
+}
+
 // Source is the search source plugin seen as a searchsourceport.Source. It holds the plugin only for the
 // length of each call, so the plugin stops once it has been idle for its limit.
 type Source struct {
@@ -67,7 +72,7 @@ type Source struct {
 // settings do not let it describe a source fails with the sentence the plugin gives. A nil kept reads the
 // plugin every time.
 func Open(ctx context.Context, activator bridge.Activator, plugins Plugins, kept *Descriptions, clock machineport.Clock) (*Source, error) {
-	b, readErr, err := open(ctx, activator, plugins, kept, clock, retryGap)
+	b, readErr, err := open(ctx, activator, plugins, kept, retryPolicy{clock: clock, gap: retryGap})
 	if err != nil {
 		return nil, err
 	}
@@ -89,15 +94,15 @@ func Open(ctx context.Context, activator bridge.Activator, plugins Plugins, kept
 func OpenWatching(
 	ctx context.Context, activator bridge.Activator, plugins WatchedPlugins, kept *Descriptions, handleReadError func(error), clock machineport.Clock,
 ) (*Source, error) {
-	return openWithGap(ctx, activator, plugins, kept, handleReadError, clock, retryGap)
+	return openWithGap(ctx, activator, plugins, kept, handleReadError, retryPolicy{clock: clock, gap: retryGap})
 }
 
 func openWithGap(
-	ctx context.Context, activator bridge.Activator, plugins WatchedPlugins, kept *Descriptions, handleReadError func(error), clock machineport.Clock, gap time.Duration,
+	ctx context.Context, activator bridge.Activator, plugins WatchedPlugins, kept *Descriptions, handleReadError func(error), retry retryPolicy,
 ) (*Source, error) {
-	b, readErr, err := open(ctx, activator, plugins, kept, clock, gap)
+	b, readErr, err := open(ctx, activator, plugins, kept, retry)
 	if off, isOff := findSwitchedOff(plugins, err); isOff {
-		b, readErr, err = newSource(activator, kept, off, clock, gap), nil, nil
+		b, readErr, err = newSource(activator, kept, off, retry), nil, nil
 	}
 	if err != nil {
 		return nil, err
@@ -110,23 +115,23 @@ func openWithGap(
 	return b, nil
 }
 
-func newSource(activator bridge.Activator, kept *Descriptions, pluginID string, clock machineport.Clock, gap time.Duration) *Source {
+func newSource(activator bridge.Activator, kept *Descriptions, pluginID string, retry retryPolicy) *Source {
 	return &Source{
 		service: bridge.Service[numenv1connect.SearchSourceServiceClient]{Host: activator, PluginID: pluginID, NewClient: numenv1connect.NewSearchSourceServiceClient},
 		kept:    kept,
-		reads:   readstate.New(clock, gap),
+		reads:   readstate.New(retry.clock, retry.gap),
 	}
 }
 
 func open(
-	ctx context.Context, activator bridge.Activator, plugins Plugins, kept *Descriptions, clock machineport.Clock, gap time.Duration,
+	ctx context.Context, activator bridge.Activator, plugins Plugins, kept *Descriptions, retry retryPolicy,
 ) (b *Source, readErr, err error) {
 	plugin, err := plugins.ResolveCapability(bridge.CapabilitySearchSource)
 	if err != nil {
 		return nil, nil, err
 	}
 	pluginID := plugin.Manifest.ID
-	b = newSource(activator, kept, pluginID, clock, gap)
+	b = newSource(activator, kept, pluginID, retry)
 	if read, isKept := kept.get(pluginID); isKept {
 		b.current.Store(&read)
 		b.announced = read.source

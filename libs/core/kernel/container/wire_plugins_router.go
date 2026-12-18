@@ -66,9 +66,6 @@ func getPluginCatalog(cfg catalog.Config, report func(error)) *catalog.Service {
 // pluginGracePeriod is how long a plugin has to exit after a stop request.
 const pluginGracePeriod = 2 * time.Second
 
-// errSafeMode is an installation started in safe mode, which starts no plugin.
-var errSafeMode = plugindomain.ErrSafeMode
-
 func initializePluginRoles(indexPath string, res *Resources, management *PluginManagement, processes *PluginSupervision, report func(error)) error {
 	record := openOptionalRecordLog(indexPath, res)
 	processes.Processes.Output.Set(record)

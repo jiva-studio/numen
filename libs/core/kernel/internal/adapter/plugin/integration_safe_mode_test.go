@@ -8,7 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 
 	"github.com/jiva-studio/numen/libs/shared/protocol"
@@ -60,8 +60,8 @@ func TestHostSafeMode(t *testing.T) {
 	}
 
 	ctx := t.Context()
-	if _, err := management.Activation.EnsureActive(ctx, "org.example.sample", getTestHolder()); !errors.Is(err, plugin.ErrSafeModeActive) {
-		t.Fatalf("expected errSafeModeActive, got %v", err)
+	if _, err := management.Activation.EnsureActive(ctx, "org.example.sample", getTestHolder()); !errors.Is(err, plugin.ErrSafeMode) {
+		t.Fatalf("expected ErrSafeMode, got %v", err)
 	}
 
 	activated, err := management.Events.TriggerEvent(ctx, protocol.GetIndexChangedEvent("v-1"))
