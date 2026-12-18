@@ -4,13 +4,14 @@
  * phone: what a WebView makes of the policy is answered by a device and by nothing else.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type * as Capacitor from '@capacitor/core'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createNoteApi } from '@/entities/note'
 import { createMobileClients, startCore } from '@/shared/api/clients'
 import App from './App.vue'
 
 vi.mock('@capacitor/core', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@capacitor/core')>()),
+  ...(await importOriginal<typeof Capacitor>()),
   registerPlugin: () => ({
     addListener: async () => ({ remove: async () => undefined }),
     start: async () => ({
