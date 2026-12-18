@@ -15,18 +15,15 @@ describe('a turn of a chat', () => {
     expect(turn.get('.message-bubble').text()).toBe('Add peas')
   })
 
-  it('offers to open the note the agent changed, and to undo it', async () => {
+  it('offers to open the note the agent changed', async () => {
     const turn = mount(ChatTurn, {
       props: {
         turn: { isMine: false, text: '', action: 'Added peas', path: 'Seeds.md' },
         files: FILES,
       },
     })
-    const [open, undo] = turn.findAll('.reply-text__button')
-    await open!.trigger('click')
-    await undo!.trigger('click')
+    await turn.get('.reply-text__button').trigger('click')
     expect(turn.emitted('open')).toEqual([['Seeds.md']])
-    expect(turn.emitted('undo')).toHaveLength(1)
   })
 
   it('lists the notes the agent grouped, each opening its note', async () => {

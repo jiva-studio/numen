@@ -51,6 +51,7 @@ const FILES = {
   "apps/window/src/typed.ts": "import type { Other } from './other'\nexport const typed: Other = 1\n",
   "apps/window/src/other.ts": "import { typed } from './typed'\nexport type Other = number\nexport const other = typed\n",
   "apps/window/src/plugin.ts": "import { sdk } from '@numen/plugin-sdk'\nexport const plugin = sdk\n",
+  "apps/window/src/task.ts": "import { acp } from '@numen/plugin-sdk/contracts'\nexport const task = acp\n",
   "apps/window/src/note/lib/count.ts": "import { view } from '../ui/view'\nexport const count = view\n",
   "apps/window/src/note/ui/view.ts": "export const view = 1\n",
   "apps/window/src/settings/index.ts": "import { createPage } from './model/createPage'\nimport { tab } from './ui/tab'\nexport const page = [createPage, tab]\n",
@@ -94,8 +95,9 @@ describe("the dependency graph over a repository with a violation of each rule",
     assert.deepEqual(rulesOf("plugins/beta/frontend/index.ts"), []);
   });
 
-  it("reports a window that imports the plugin SDK", () => {
+  it("reports a window that imports the plugin SDK, and not one that imports its contracts", () => {
     assert.deepEqual(rulesOf("apps/window/src/plugin.ts"), ["apps-window-reaches-only-its-packages"]);
+    assert.deepEqual(rulesOf("apps/window/src/task.ts"), []);
   });
 
   it("reports a runtime cycle closed through the alias, and not one only a type import closes", () => {

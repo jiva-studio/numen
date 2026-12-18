@@ -11,7 +11,7 @@ import { browserKeyboard, browserTimer } from '@numen/mobile-ui'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import type { Vault } from '@/entities/vault'
 import { PlexTab } from '@/pages/plex'
-import { CHATS, ask, createStoryPhone, startPlex, useListeningStandIn } from '@/testing/home'
+import { CHATS, agent, createStoryPhone, startPlex, useListeningStandIn } from '@/testing/home'
 import { HomeScreen } from '@/pages/home'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 
@@ -53,7 +53,7 @@ const meta: Meta = {
         ...phone,
         message,
         chats: CHATS,
-        ask,
+        agent,
         listen: useListeningStandIn(message),
         onVaultOpened,
       }
@@ -61,7 +61,7 @@ const meta: Meta = {
     template: `
       <div style="position: relative; block-size: 100dvh; overflow: hidden">
         <HomeScreen :key="vault.id" v-model:message="message" :vault="vault" :notes="notes" :files="files"
-          :vaults="vaults" :identity="identity" :watch-vault="watch" :device="device" :chats="chats" :ask="ask" :requested="requested" :plex-path="plexPath"
+          :vaults="vaults" :identity="identity" :watch-vault="watch" :device="device" :chats="chats" :agent="agent" :requested="requested" :plex-path="plexPath"
           @focus="lastPath = $event" @vault-opened="onVaultOpened" @record="listen">
           <template #plex>
             <PlexTab :key="vault.id" :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath"
@@ -138,6 +138,20 @@ export const AChat: Story = {
     await expect(
       canvas.getByRole('textbox', { name: 'Message to Numen' }).closest('[inert]'),
     ).toBeNull()
+  },
+}
+
+/** The model of a chat: Heron at first, Wren once chosen in the sheet. */
+export const AModel: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const body = within(canvasElement.ownerDocument.body)
+    await openView(canvasElement, 'Chats')
+    await userEvent.click(canvas.getByRole('button', { name: /What to plant in March/ }))
+    await userEvent.click(await canvas.findByRole('button', { name: 'Model: Heron' }))
+    const sheet = await body.findByRole('dialog', { name: 'Model' })
+    await userEvent.click(within(sheet).getByRole('button', { name: /^Wren/ }))
+    await expect(await canvas.findByRole('button', { name: 'Model: Wren' })).toBeVisible()
   },
 }
 

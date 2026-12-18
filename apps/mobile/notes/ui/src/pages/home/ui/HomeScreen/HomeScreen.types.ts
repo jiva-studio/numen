@@ -3,7 +3,7 @@ import type { FileApi } from '@/entities/file'
 import type { IdentityApi } from '@/entities/identity'
 import type { NoteApi, RecentStorage } from '@/entities/note'
 import type { Vault, VaultApi, WatchVaultChanges } from '@/entities/vault'
-import type { Ask, Chat } from '@/features/agent-chat'
+import type { Agent, Chat } from '@/features/agent-chat'
 
 /** What the home screen takes of the device: its timer, its keyboard, and where the recent notes are kept. */
 interface HomeDevice {
@@ -21,7 +21,7 @@ export interface HomeScreenProps {
   readonly identity: IdentityApi
   readonly watchVault: WatchVaultChanges
   readonly device: HomeDevice
-  readonly ask?: Ask
+  readonly agent: Agent
   readonly chats?: readonly Chat[]
   readonly requested?: { readonly path: string } | null
   readonly plexPath?: string | null

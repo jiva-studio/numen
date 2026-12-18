@@ -5,17 +5,18 @@
  * Sync the `sync` slot, drawn only while its page is open. A file opened becomes the focus, emitted as `focus`; the
  * note the vault opens with is the first. A note made from a search on the plex is linked to `plexPath`, the note
  * the plex says it shows, or to the note the vault opens with until the plex says one. A vault opened from the sheet
- * of vaults is emitted as `vault-opened`. A message is put to `ask`; without one no agent answers, and the message
- * stays in its chat. A search finds the files by their title, then by their text.
+ * of vaults is emitted as `vault-opened`. A message is put to `agent`; on a phone with no identity it opens
+ * Numen Sync instead, where the identity is made, and the message stays in the field. A search finds the files by their title, then by their text.
  */
 import { computed, ref, watch } from 'vue'
 import { ScreenSwitch } from '@numen/mobile-ui'
 import { useRecentNotes } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
-import { CHAT_WORDS, ChatPage, useChats } from '@/features/agent-chat'
+import { ChatPage, ModelSheet } from '@/features/agent-chat'
 import { VaultSheet } from '@/features/vault-switch'
-import { findPageChat, findPageFile, getPageChatId } from '../../lib/home'
+import { findPageChat, findPageFile } from '../../lib/home'
 import { LAYERS } from '../../model/screens'
+import { useAgentTalk } from '../../model/useAgentTalk'
 import { useNewNote } from '../../model/useNewNote'
 import { useNotice } from '../../model/useNotice'
 import { usePage } from '../../model/usePage'
@@ -30,7 +31,6 @@ import type { HomeScreenProps } from './HomeScreen.types'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<HomeScreenProps>(), {
-  ask: () => () => Promise.resolve(null),
   chats: () => [],
   requested: null,
   plexPath: null,
@@ -72,7 +72,15 @@ const newNote = useNewNote({
   onFocus: (path) => emit('focus', path),
   onError: notice.show,
 })
-const talk = useChats(props.chats, props.ask, CHAT_WORDS.now)
+const agentTalk = useAgentTalk({
+  agent: props.agent,
+  chats: props.chats,
+  identity: props.identity,
+  pages,
+  message,
+  onError: notice.show,
+})
+const { talk } = agentTalk
 
 const noteFile = computed(() => findPageFile(items.files.value, pages.shown.value))
 const chat = computed(() => findPageChat(talk.chats.value, pages.shown.value))
@@ -80,10 +88,6 @@ const footPage = computed<FootPage>(() => ({
   kind: pages.page.value?.kind ?? 'none',
   isEditing: items.note.isEditing.value,
 }))
-const answer = computed(() => {
-  const turn = talk.answerTurn.value
-  return turn ? { text: turn.action || turn.text, canUndo: Boolean(turn.action) } : null
-})
 
 /* --------------------------------- Hooks ---------------------------------- */
 watch(
@@ -104,27 +108,13 @@ function onFindItem(path: string): void {
   items.focus(path)
 }
 
-function onOpenChat(id: string): void {
-  talk.dismiss()
-  talk.remember(id)
-  pages.open({ kind: 'chat', id })
-}
-
 function onOpenAnswer(): void {
-  onOpenChat(talk.answer.value?.chatId ?? '')
-}
-
-function onUndoAnswer(): void {
-  talk.undo(talk.answer.value?.chatId ?? '', talk.answer.value?.at ?? 0)
+  agentTalk.openChat(talk.card.value?.chatId ?? '')
 }
 
 function onBack(): void {
   items.note.stop()
   pages.back()
-}
-
-function onSend(text: string): void {
-  talk.send(text, getPageChatId(pages.page.value))
 }
 </script>
 
@@ -151,7 +141,7 @@ function onSend(text: string): void {
         @open-item="onOpenItem"
         @drop-item="items.drop"
         @create-note="newNote.create"
-        @open-chat="onOpenChat"
+        @open-chat="agentTalk.openChat"
       >
         <slot name="plex" />
       </HomeViews>
@@ -171,8 +161,10 @@ function onSend(text: string): void {
         v-else-if="chat"
         :chat="chat"
         :files="items.files.value"
+        :live="agentTalk.getLive(chat.id)"
+        :model-title="agentTalk.inUse.value?.title ?? ''"
         @open="onOpenItem"
-        @undo="talk.undo(chat.id, $event)"
+        @choose-model="agentTalk.chooseModel"
       />
       <div v-else-if="pages.page.value?.kind === 'sync'" class="home-screen__sync">
         <slot name="sync" />
@@ -189,7 +181,7 @@ function onSend(text: string): void {
     :files="items.files.value"
     :text-paths="search.textPaths.value"
     :downloading="items.downloading.value"
-    :answer="answer"
+    :answer="talk.card.value"
     :page="footPage"
     :device="device"
     :new-note="newNote.shown.value"
@@ -197,10 +189,9 @@ function onSend(text: string): void {
     @create-note="newNote.start"
     @choose-role="newNote.choose"
     @open-answer="onOpenAnswer"
-    @undo-answer="onUndoAnswer"
     @dismiss-answer="talk.dismiss"
     @open-vaults="isVaultsOpen = true"
-    @send="onSend"
+    @send="agentTalk.send"
     @record="emit('record', $event)"
     @back="onBack"
     @edit="items.note.toggle"
@@ -214,6 +205,12 @@ function onSend(text: string): void {
     @busy="isSwitching = $event"
     @error="notice.show"
     @open-settings="pages.open({ kind: 'sync' })"
+  />
+  <ModelSheet
+    v-model:open="agentTalk.isChoosing.value"
+    :models="agentTalk.models.models.value"
+    :in-use="agentTalk.inUse.value"
+    @choose="agentTalk.models.choose"
   />
   <HomeNotice :text="notice.text.value" @dismiss="notice.dismiss" />
 </template>

@@ -10,7 +10,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/conversation"
 )
 
@@ -230,18 +229,6 @@ func TestTheSubjectOfACallIsItsQueryAboutOrTitleElseItsPath(t *testing.T) {
 				t.Errorf("about %q, path %q, want %q, %q", call.About, call.Path, c.about, c.path)
 			}
 		})
-	}
-}
-
-func TestNewFromEnvironment(t *testing.T) {
-	t.Setenv(hostcall.HostPortEnv, "")
-	if chat, conns, err := NewFromEnvironment(); chat != nil || conns != nil || err == nil {
-		t.Fatalf("missing env: got (%v, %v, %v), want nil, nil, error", chat, conns, err)
-	}
-
-	t.Setenv(hostcall.HostPortEnv, "19090")
-	if chat, conns, err := NewFromEnvironment(); chat == nil || conns == nil || err != nil {
-		t.Fatalf("valid env: got (%v, %v, %v), want non-nil, non-nil, nil", chat, conns, err)
 	}
 }
 

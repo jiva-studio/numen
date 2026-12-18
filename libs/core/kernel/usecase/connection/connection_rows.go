@@ -48,7 +48,8 @@ func NewConnectionRows(source ConnectionRowsSource) *ConnectionRows {
 // order the person set, and whether it discovers. A plugin with no such setting, and a setting that is not
 // shown, has no row and does not discover. A row that names a connection that does not exist is left out; a
 // row that names a connection detected for a type whose provider has not answered yet is kept. The setting of
-// the shell uses the detected connections while it is not set; set to an empty list, it uses none.
+// the shell uses the detected connections while it is not set; set to an empty list, it uses none. For an operation
+// the shell declares no setting for, it uses the detected connections.
 func (r *ConnectionRows) ReadRowSetting(pluginID, operation string) (connection.RowSetting, error) {
 	if settingsdomain.IsAppOwner(pluginID) {
 		return readAppRowSetting(r.source, operation)
@@ -116,7 +117,7 @@ func (r *ConnectionRows) RemoveRows(connectionID string) error {
 func readAppRowSetting(source ConnectionRowsSource, operation string) (connection.RowSetting, error) {
 	setting, isFound := findAppRowSetting(source.Declared, operation)
 	if !isFound {
-		return connection.RowSetting{}, nil
+		return connection.RowSetting{IsDetectedOnly: true}, nil
 	}
 	stored, err := readStoredRows(source)
 	if err != nil {

@@ -14,6 +14,9 @@ const PLUGIN_PACKAGES = ['@numen/plugin-sdk', '@numen/ui']
 /** The packages an application reaches the core without: it goes through `@numen/core-client`. */
 const APPLICATION_EXCLUDED = ['@numen/plugin-sdk', '@numen/protocol']
 
+/** The contracts of the SDK, which an application imports for the operations it calls through the core. */
+const APPLICATION_CONTRACTS = `^libs/plugin/sdk-ts/src/contracts/|(^|/)node_modules/@numen/plugin-sdk/contracts(/|$)|^@numen/plugin-sdk/contracts(/|$)`
+
 /** The third-party scope of the transport, which a plugin reaches only through the SDK. */
 const TRANSPORT_SCOPE = '@connectrpc'
 
@@ -105,7 +108,10 @@ function createPackageRules(one, packages, matrix) {
       comment: `${one.name} reaches only ${allowed.join(', ') || 'no first-party package'}`,
       severity: 'error',
       from: { path: `^${escapeRegExp(one.dir)}/` },
-      to: { path: forbidden.join('|') },
+      to: {
+        path: forbidden.join('|'),
+        ...(one.kind === 'application' ? { pathNot: APPLICATION_CONTRACTS } : {}),
+      },
     })
   }
   return rules

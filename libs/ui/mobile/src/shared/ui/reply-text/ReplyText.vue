@@ -2,49 +2,35 @@
 /**
  * What the agent answered in a chat: plain text, not in a bubble. When the
  * answer did something, a line above the text says what, after a done mark,
- * with the buttons Open and Undo under it; once undone the line is struck
- * through, says so, and the buttons are gone. Anything the answer lists goes
- * in the default slot, under the text.
+ * with the button Open under it. Anything the answer lists goes in the default
+ * slot, under the text.
  */
 import { Check } from '@lucide/vue'
-import { computed } from 'vue'
 
-const props = withDefaults(
+withDefaults(
   defineProps<{
     text?: string
     action?: string
-    isUndone?: boolean
     openLabel: string
-    undoLabel: string
-    undoneLabel: string
   }>(),
-  { text: '', action: '', isUndone: false },
+  { text: '', action: '' },
 )
 
-const emit = defineEmits<{ open: []; undo: [] }>()
-
-const actionText = computed(() =>
-  props.isUndone ? `${props.action} — ${props.undoneLabel}` : props.action,
-)
+const emit = defineEmits<{ open: [] }>()
 
 function onOpen(): void {
   emit('open')
-}
-
-function onUndo(): void {
-  emit('undo')
 }
 </script>
 
 <template>
   <div class="numen reply-text">
-    <p v-if="action" class="reply-text__done" :class="{ 'reply-text__done--undone': isUndone }">
+    <p v-if="action" class="reply-text__done">
       <Check class="reply-text__mark" :size="16" aria-hidden="true" />
-      <span>{{ actionText }}</span>
+      <span>{{ action }}</span>
     </p>
-    <div v-if="action && !isUndone" class="reply-text__buttons">
+    <div v-if="action" class="reply-text__buttons">
       <button type="button" class="reply-text__button" @click="onOpen">{{ openLabel }}</button>
-      <button type="button" class="reply-text__button" @click="onUndo">{{ undoLabel }}</button>
     </div>
     <p v-if="text" class="reply-text__text">{{ text }}</p>
     <slot />
@@ -73,10 +59,6 @@ function onUndo(): void {
 
 .reply-text__done + .reply-text__buttons {
   margin-block-start: -0.25rem;
-}
-
-.reply-text__done--undone {
-  text-decoration: line-through;
 }
 
 .reply-text__mark {

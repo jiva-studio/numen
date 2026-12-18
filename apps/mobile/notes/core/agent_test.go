@@ -1,0 +1,157 @@
+package core_test
+
+import (
+	"context"
+	"crypto/ed25519"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
+	"github.com/jiva-studio/numen/libs/shared/identity"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol/signintest"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/fakecompute"
+)
+
+const (
+	computePlugin = "md.numen.connections.compute"
+	computeToken  = "compute-session"
+)
+
+// computeStandIn is the Compute server and the sign-in server of a phone, on this machine.
+type computeStandIn struct {
+	compute *fakecompute.Server
+	url     string
+	signIn  *signintest.Server
+}
+
+func startComputeStandIn(t *testing.T) computeStandIn {
+	t.Helper()
+	compute := fakecompute.New(computeToken)
+	web := httptest.NewServer(compute)
+	t.Cleanup(web.Close)
+	signIn := signintest.NewServer(t, container.GetClock(container.NewResources()).Now, func(deviceSignKey, message, signature []byte) bool {
+		return len(signature) == ed25519.SignatureSize &&
+			identity.VerifyForPlugin(deviceSignKey, computePlugin, message, [ed25519.SignatureSize]byte(signature))
+	}, computeToken)
+	return computeStandIn{compute: compute, url: web.URL, signIn: signIn}
+}
+
+func startPhoneOnCompute(t *testing.T, stand computeStandIn) (*phone, numenv1connect.ConnectionCallServiceClient) {
+	t.Helper()
+	dir := t.TempDir()
+	writeSettingsFile(t, dir, fmt.Sprintf(`{"v":1,%q:{"server":%q,"signInServer":%q}}`, computePlugin, stand.url, stand.signIn.URL))
+	p := startPhone(t, dir, newMemoryKeyVault())
+	created := p.ask(t, numenv1connect.IdentityServiceCreateIdentityProcedure, map[string]any{"words": p.generateWords(t)})
+	if _, hasError := created["error"]; hasError {
+		t.Fatalf("CreateIdentity answered %v", created)
+	}
+	client := numenv1connect.NewConnectionCallServiceClient(
+		&http.Client{Transport: bearerTransport{token: p.core.Token()}}, fmt.Sprintf("http://127.0.0.1:%d", p.port),
+	)
+	return p, client
+}
+
+func getOpenVaultID(t *testing.T, p *phone) string {
+	t.Helper()
+	return asString(t, p.ask(t, numenv1connect.VaultServiceGetVaultStateProcedure, map[string]any{})["id"])
+}
+
+func listAgentModels(ctx context.Context, t *testing.T, client numenv1connect.ConnectionCallServiceClient, row *v1.CallRow) []*v1.Option {
+	t.Helper()
+	for {
+		listed, err := client.ListRowOptions(ctx, connect.NewRequest(&v1.ConnectionCallServiceListRowOptionsRequest{
+			PluginId: "app", Operation: acp.OperationTask, ConnectionId: row.GetConnectionId(), Field: "model", Options: map[string]string{},
+		}))
+		if err == nil && len(listed.Msg.GetOptions()) > 0 {
+			return listed.Msg.GetOptions()
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("the agent lists no model: %v, %v", listed, err)
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+}
+
+// The window of the phone runs the agent through the connection calls of the core: the agent built into the core is
+// the one row of acp.task, its models are those of Numen Compute, and a task reaches the model through Compute, calls
+// a tool of the vault and streams the reply.
+func TestTheWindowRunsTheAgentThroughNumenCompute(t *testing.T) {
+	stand := startComputeStandIn(t)
+	stand.compute.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"})
+	stand.compute.SetReplies(
+		fakecompute.Reply{Text: "", ToolCalls: []fakecompute.ToolCall{{Name: "note_write", Arguments: `{"path":"Heron.md","text":"# Heron\n\nThe heron nests by the reeds.\n"}`}}},
+		fakecompute.Reply{Text: "I wrote the note on the heron.", ToolCalls: nil},
+	)
+	p, client := startPhoneOnCompute(t, stand)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+
+	rows, err := client.ListRows(ctx, connect.NewRequest(&v1.ConnectionCallServiceListRowsRequest{PluginId: "app", Operation: acp.OperationTask}))
+	if err != nil || len(rows.Msg.GetRows()) != 1 || rows.Msg.GetRows()[0].GetConnectionName() != "Numen agent" {
+		t.Fatalf("the rows of acp.task are %v, %v, want the one of the agent", rows, err)
+	}
+	row := rows.Msg.GetRows()[0]
+	models := listAgentModels(ctx, t, client, row)
+	if !strings.HasSuffix(models[0].GetTitle(), "Heron Small") {
+		t.Fatalf("the agent offers %v, want the model of Numen Compute", models)
+	}
+
+	payload, err := proto.Marshal(&acp.TaskRequest{Prompt: "Write a note on the heron", Conversation: "started-1", VaultId: getOpenVaultID(t, p)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream, err := client.Call(ctx, connect.NewRequest(&v1.ConnectionCallServiceCallRequest{
+		PluginId: "app", Operation: acp.OperationTask, Payload: payload, Priority: v1.Priority_PRIORITY_INTERACTIVE,
+		PreferredRow: &v1.PreferredRow{ConnectionId: row.GetConnectionId(), Options: map[string]string{"model": models[0].GetValue()}},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reply strings.Builder
+	var steps []string
+	var done *v1.ConnectionCallServiceCallResponse
+	for stream.Receive() {
+		message := stream.Msg()
+		if data := message.GetData(); data != nil {
+			frame := &acp.TaskFrame{}
+			if err := proto.Unmarshal(data, frame); err != nil {
+				t.Fatal(err)
+			}
+			reply.WriteString(frame.GetAgentMessageChunk().GetText())
+			if call := frame.GetToolCall(); call != nil {
+				steps = append(steps, call.GetTitle())
+			}
+			continue
+		}
+		done = message
+	}
+	if err := stream.Err(); err != nil {
+		t.Fatal(err)
+	}
+
+	if done.GetFailure() != nil {
+		t.Fatalf("the task failed: %v", done.GetFailure())
+	}
+	if reply.String() != "I wrote the note on the heron." || len(steps) != 1 {
+		t.Errorf("the task streamed %q with the steps %v, want the reply after one step", reply.String(), steps)
+	}
+	if text, err := os.ReadFile(filepath.Join(p.dir, "vault", "Heron.md")); err != nil || !strings.Contains(string(text), "The heron nests by the reeds.") {
+		t.Errorf("the vault holds %q, %v, want the note the agent wrote", text, err)
+	}
+	if sent := stand.compute.ListChatRequests(); len(sent) != 2 || sent[0].Model != "example/heron-small" {
+		t.Errorf("Numen Compute got %d chat requests, want two for the model chosen", len(sent))
+	}
+}

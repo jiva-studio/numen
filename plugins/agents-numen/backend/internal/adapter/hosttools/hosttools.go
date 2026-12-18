@@ -29,13 +29,9 @@ func New(client tools.Client) *Tools {
 	return &Tools{client: client}
 }
 
-// NewFromEnvironment returns Tools of the host the process environment names.
-func NewFromEnvironment() (*Tools, error) {
-	endpoint, err := hostcall.ReadEnv()
-	if err != nil {
-		return nil, err
-	}
-	return New(tools.NewClient(endpoint)), nil
+// NewFromEndpoint calls the host with the token the core gave the plugin, wherever the plugin runs.
+func NewFromEndpoint(endpoint hostcall.Endpoint) *Tools {
+	return New(tools.NewClient(endpoint))
 }
 
 // ListTools returns the tools the permissions of the plugin allow, in the order of the listing; a tool that

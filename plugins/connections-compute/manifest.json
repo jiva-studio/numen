@@ -3,21 +3,38 @@
   "name": "Numen Compute",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Connects Numen to the Numen Compute server for embeddings, signed in with the identity of this device",
-  "targets": ["desktop.notes"],
+  "description": "Connects Numen to the Numen Compute server for embeddings and chat, signed in with the identity of this device",
+  "targets": ["desktop.notes", "mobile.notes"],
   "contributes": {
     "category": "connections",
     "icon": "cloud-cog",
     "operations": [
       { "name": "llm.embed", "title": "embed text" },
-      { "name": "llm.profile", "title": "describe a model" }
+      { "name": "llm.profile", "title": "describe a model" },
+      { "name": "llm.chat", "title": "chat" },
+      { "name": "llm.models", "title": "list models" }
     ],
     "connectionTypes": [
       {
         "id": "numen-compute",
         "title": "Numen Compute",
-        "description": "Embeddings from the Numen Compute server, signed in with the identity of this device.",
-        "operations": ["llm.embed", "llm.profile"],
+        "description": "Embeddings and chat models from the Numen Compute server, signed in with the identity of this device.",
+        "operations": [
+          "llm.embed",
+          "llm.profile",
+          "llm.chat",
+          "llm.models",
+          "connections.detected"
+        ],
+        "rowFields": [
+          {
+            "key": "model",
+            "type": "string",
+            "title": "Model",
+            "default": "google/gemini-3.8-flash",
+            "optionsFrom": "llm.models"
+          }
+        ],
         "fields": [
           {
             "key": "parallelRequests",

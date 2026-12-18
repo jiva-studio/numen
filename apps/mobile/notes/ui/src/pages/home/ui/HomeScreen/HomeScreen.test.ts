@@ -5,8 +5,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { Timer } from '@numen/mobile-ui'
+import { asFailure, asValue } from '@numen/result'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
-import { CHATS, ask, createStoryPhone } from '@/testing/home'
+import type { Agent } from '@/features/agent-chat'
+import { CHATS, agent, createStoryPhone } from '@/testing/home'
 import HomeScreen from './HomeScreen.vue'
 
 const NO_TIMER: Timer = { start: () => 0, stop: () => undefined }
@@ -20,6 +22,16 @@ const AT_ONCE: Timer = {
 }
 const NO_KEYBOARD = { getInset: () => 0, watch: () => () => undefined }
 
+type Question = Parameters<Agent['ask']>[0]
+
+const createListeningAgent = (asked: Question[]): Agent => ({
+  ...agent,
+  ask: (question, show) => {
+    asked.push(question)
+    return agent.ask(question, show)
+  },
+})
+
 async function mountHome(props: Record<string, unknown> = {}, phone = createStoryPhone()) {
   const storage = createMemoryStorage()
   const home = mount(HomeScreen, {
@@ -32,7 +44,7 @@ async function mountHome(props: Record<string, unknown> = {}, phone = createStor
       identity: phone.identity,
       watchVault: phone.watch,
       chats: CHATS,
-      ask,
+      agent,
       device: { timer: NO_TIMER, keyboard: NO_KEYBOARD, storage },
       ...props,
     },
@@ -235,20 +247,65 @@ describe('the home screen', () => {
     await flushPromises()
 
     expect(home.get('[role="status"]').text()).toContain('Buy tomato seeds')
+    expect(isCurrent(home, 'Page')).toBe(false)
     await tap(home, '[role="status"] button')
     expect(isCurrent(home, 'Page')).toBe(true)
     expect(home.get('section[aria-label="Page"]').text()).toContain('Add buy tomato seeds')
   })
 
-  it('keeps the message in its chat when no agent answers', async () => {
-    const home = await mountHome({ message: 'Water the beans', ask: () => Promise.resolve(null) })
+  it('says in the card why the agent gave no reply, and keeps the message in its chat', async () => {
+    const silent = {
+      ...agent,
+      ask: () => Promise.resolve(asFailure('No connection answers the agent')),
+    }
+    const home = await mountHome({ message: 'Water the beans', agent: silent })
     await home.get('.message-field__agent').trigger('click')
     await home.get('.message-field__agent').trigger('click')
     await flushPromises()
 
-    expect(home.find('[role="status"]').exists()).toBe(false)
+    expect(home.get('[role="status"]').text()).toContain('No connection answers the agent')
     await tap(home, 'button[aria-label="Chats"]')
     expect(home.get('section[aria-label="Chats"]').text()).toContain('Water the beans')
+  })
+
+  it('opens Numen Sync, where the identity is made, for a message sent on a phone with no identity', async () => {
+    const phone = createStoryPhone()
+    const asked: Question[] = []
+    const home = await mountHome(
+      {
+        message: 'Water the beans',
+        identity: { ...phone.identity, getIdentity: () => Promise.resolve(asValue(undefined)) },
+        agent: createListeningAgent(asked),
+      },
+      phone,
+    )
+    await home.get('.message-field__agent').trigger('click')
+    await home.get('.message-field__agent').trigger('click')
+    await flushPromises()
+
+    expect(home.find('[data-testid="sync-screen"]').exists()).toBe(true)
+    expect(asked).toStrictEqual([])
+  })
+
+  it('puts the next message to the model chosen on the chat page', async () => {
+    const asked: Question[] = []
+    const home = await mountHome({ agent: createListeningAgent(asked) })
+    await tap(home, 'button[aria-label="Chats"]')
+    await tap(home, '.chats-view__row')
+    await tap(home, 'button[aria-label="Model: Heron"]')
+    const wren = [...document.querySelectorAll('button')].find((one) =>
+      one.textContent?.includes('Wren'),
+    )
+    wren?.click()
+    await flushPromises()
+    expect(home.find('button[aria-label="Model: Wren"]').exists()).toBe(true)
+
+    await home.get('.message-field__input').setValue('And beans?')
+    await home.get('.message-field__agent').trigger('click')
+    await flushPromises()
+    expect(asked).toMatchObject([
+      { text: 'And beans?', chatId: 'march', model: { value: 'example/wren' } },
+    ])
   })
 
   it('keeps the message field open on a chat page', async () => {

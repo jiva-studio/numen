@@ -20,6 +20,7 @@ import {
   type VaultApi,
   type WatchVaultChanges,
 } from '@/entities/vault'
+import { createAgentApi, type Agent } from '@/features/agent-chat'
 import { createMobileClients, startCore } from '@/shared/api/clients'
 import { formatError } from '@/shared/api/errors'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'
@@ -35,6 +36,7 @@ interface MobileServices {
   readonly phone: PhonePluginHost
   readonly focus: ReturnType<typeof createFocus>
   readonly identity: IdentityApi
+  readonly agent: Agent
   readonly sync: SyncApi
   readonly words: RecoveryWordsApi
   readonly vaults: VaultApi
@@ -108,6 +110,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     phone,
     focus,
     identity: createIdentityApi(clients.identity),
+    agent: createAgentApi(clients.connectionCalls, () => openVault.value.id),
     sync: createSyncApi(plugins, syncService, () => openVault.value.id),
     vaults,
     openVault,

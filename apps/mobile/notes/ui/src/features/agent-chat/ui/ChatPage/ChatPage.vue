@@ -1,28 +1,52 @@
 <script setup lang="ts">
-/** A chat with the agent, opened over the views: its title at the top and its turns below, the latest last. */
+/**
+ * A chat with the agent, opened over the views: its title at the top with the model the agent answers with, and its
+ * turns below, the latest last. While the agent answers in this chat, its reply grows under the turns with the step
+ * it runs now. A tap on the model is emitted as `choose-model`.
+ */
+import { Spinner } from '@numen/ui'
 import type { VaultFile } from '@/entities/file'
-import type { Chat } from '../../lib/chat'
+import type { Chat, LiveTurn } from '../../lib/chat'
+import { WORDS } from '../../words'
 import ChatTurn from '../ChatTurn/ChatTurn.vue'
 
 /* --------------------------------- Props ---------------------------------- */
-defineProps<{ chat: Chat; files: readonly VaultFile[] }>()
+withDefaults(
+  defineProps<{
+    chat: Chat
+    files: readonly VaultFile[]
+    live?: LiveTurn | null
+    modelTitle?: string
+  }>(),
+  { live: null, modelTitle: '' },
+)
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: [path: string]; undo: [at: number] }>()
+const emit = defineEmits<{ open: [path: string]; 'choose-model': [] }>()
 
 /* -------------------------------- Handlers -------------------------------- */
 function onOpen(path: string): void {
   emit('open', path)
 }
 
-function onUndo(at: number): void {
-  emit('undo', at)
+function onChooseModel(): void {
+  emit('choose-model')
 }
 </script>
 
 <template>
   <div class="chat-page">
-    <p class="chat-page__title">{{ chat.title }}</p>
+    <div class="chat-page__head">
+      <p class="chat-page__title">{{ chat.title }}</p>
+      <button
+        type="button"
+        class="chat-page__model"
+        :aria-label="modelTitle ? `${WORDS.model}: ${modelTitle}` : WORDS.model"
+        @click="onChooseModel"
+      >
+        {{ modelTitle || WORDS.model }}
+      </button>
+    </div>
     <div class="chat-page__turns">
       <ChatTurn
         v-for="(turn, at) in chat.turns"
@@ -30,8 +54,12 @@ function onUndo(at: number): void {
         :turn="turn"
         :files="files"
         @open="onOpen"
-        @undo="onUndo(at)"
       />
+      <p v-if="live?.isRunning" class="chat-page__step" aria-busy="true">
+        <Spinner />
+        <span>{{ live.step }}</span>
+      </p>
+      <ChatTurn v-if="live?.text" :turn="{ isMine: false, text: live.text }" :files="files" />
     </div>
   </div>
 </template>
@@ -42,20 +70,50 @@ function onUndo(at: number): void {
   block-size: 100%;
 }
 
-.chat-page__title {
+.chat-page__head {
   position: absolute;
   z-index: 1;
   inset-block-start: 0;
   inset-inline: 0;
-  overflow: hidden;
-  margin: 0;
-  padding: 3.5rem 1.5rem 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 3.5rem 1rem 0.25rem 1.5rem;
   border-block-end: 1px solid var(--numen-rule);
   background: var(--numen-surface);
+}
+
+.chat-page__title {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  margin: 0;
   color: var(--numen-hushed);
   font-size: var(--numen-text-2);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.chat-page__model {
+  flex: none;
+  max-inline-size: 50%;
+  block-size: 2.75rem;
+  overflow: hidden;
+  padding: 0 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--numen-accent);
+  font: inherit;
+  font-size: var(--numen-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chat-page__model:focus-visible {
+  outline: var(--numen-ring-width) solid var(--numen-ring);
+  outline-offset: calc(-1 * var(--numen-ring-width));
+  border-radius: var(--numen-radius);
 }
 
 .chat-page__turns {
@@ -68,5 +126,14 @@ function onUndo(at: number): void {
   padding: 6.5rem 1.5rem calc(var(--numen-float-above) + 3rem);
   font-size: var(--numen-phone-text);
   line-height: var(--numen-line-height-loose);
+}
+
+.chat-page__step {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--numen-hushed);
+  font-size: 0.9375rem;
 }
 </style>

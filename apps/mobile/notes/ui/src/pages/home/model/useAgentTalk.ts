@@ -1,0 +1,67 @@
+import { computed, ref, watch, type Ref } from 'vue'
+import { reportFailure, runInBackground } from '@numen/ui'
+import type { IdentityApi } from '@/entities/identity'
+import { CHAT_WORDS, useAgentModels, useChats, type Agent, type Chat } from '@/features/agent-chat'
+import { getPageChatId } from '../lib/home'
+import type { usePage } from './usePage'
+
+/** What the talk with the agent on the home screen works with: `message` is the text of the floating bar. */
+interface AgentTalkOptions {
+  readonly agent: Agent
+  readonly chats: readonly Chat[]
+  readonly identity: IdentityApi
+  readonly pages: ReturnType<typeof usePage>
+  readonly message: Ref<string>
+  readonly onError: (text: string) => void
+}
+
+/**
+ * The chats with the agent on the home screen and the model it answers with. A message goes to the chat open on the
+ * page, if any, and only once the phone holds an identity, which Numen Compute needs; on a phone with none Numen
+ * Sync opens, where the identity is made, and the message goes back to the bar. `isChoosing` is the sheet of models,
+ * read again each time it opens.
+ */
+export function useAgentTalk(options: AgentTalkOptions) {
+  const { pages } = options
+  const models = useAgentModels(options.agent.listModels)
+  const talk = useChats(options.chats, options.agent.ask, CHAT_WORDS.now, models.getModel)
+  const isChoosing = ref(false)
+
+  watch(models.problem, (text) => {
+    if (text) options.onError(text)
+  })
+
+  async function sendTo(text: string): Promise<void> {
+    const identity = await options.identity.getIdentity()
+    if (identity.ok && identity.value === undefined) {
+      options.message.value = text
+      pages.open({ kind: 'sync' })
+      return
+    }
+    talk.send(text, getPageChatId(pages.page.value))
+  }
+
+  return {
+    talk,
+    models,
+    isChoosing,
+    inUse: computed(() => models.chosen.value ?? models.models.value.at(0) ?? null),
+    /** The reply the agent is giving now in the chat, if it is giving one there. */
+    getLive: (chatId: string) => {
+      const live = talk.live.value
+      return live?.chatId === chatId ? live.turn : null
+    },
+    send: (text: string): void => runInBackground(sendTo(text), reportFailure),
+    /** Opens the chat on the page in place of the card, and reads the models for the name of the one in use. */
+    openChat: (chatId: string): void => {
+      talk.dismiss()
+      talk.remember(chatId)
+      pages.open({ kind: 'chat', id: chatId })
+      if (models.models.value.length === 0) runInBackground(models.load(), reportFailure)
+    },
+    chooseModel: (): void => {
+      isChoosing.value = true
+      runInBackground(models.load(), reportFailure)
+    },
+  }
+}

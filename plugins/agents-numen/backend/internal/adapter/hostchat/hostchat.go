@@ -6,10 +6,12 @@ package hostchat
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/ports"
@@ -45,13 +47,11 @@ func New(open Open) *Chat {
 	return &Chat{open: open}
 }
 
-// NewFromEnvironment returns the Chat and the Connections of the host the process environment names.
-func NewFromEnvironment() (*Chat, *Connections, error) {
-	client, err := connection.NewClientFromEnv()
-	if err != nil {
-		return nil, nil, err
-	}
-	return NewFromHost(client), NewConnections(client), nil
+// NewFromEndpoint shares one client of the host between the chat and the connections, signed with the token the
+// core gave the plugin.
+func NewFromEndpoint(endpoint hostcall.Endpoint) (*Chat, *Connections) {
+	client := connection.NewClient(http.DefaultClient, endpoint.BaseURL, endpoint.Token)
+	return NewFromHost(client), NewConnections(client)
 }
 
 // NewFromHost returns a Chat that asks host for each turn.

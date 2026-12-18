@@ -1,5 +1,5 @@
-// Package compute is the Compute server, reached through its OpenAI-compatible embeddings endpoint with the
-// session of this device as the bearer.
+// Package compute is the Compute server, reached through its OpenAI-compatible endpoints of embeddings, chat
+// completions and models with the session of this device as the bearer.
 package compute
 
 import (
@@ -58,7 +58,7 @@ type embedAnswer struct {
 // session.ErrUnauthenticated, a reached limit a session.LimitReachedError and a server that does not answer
 // session.ErrUnreachable.
 func (s *Server) EmbedTexts(ctx context.Context, token string, batch embedding.Batch) (embedding.Vectors, error) {
-	destination, err := s.getEndpoint()
+	destination, err := s.getEndpoint(embeddingsPath)
 	if err != nil {
 		return embedding.Vectors{}, err
 	}
@@ -117,13 +117,13 @@ func readVectors(answer embedAnswer, count int) ([][]float32, error) {
 	return vectors, nil
 }
 
-func (s *Server) getEndpoint() (string, error) {
+func (s *Server) getEndpoint(path string) (string, error) {
 	parsed, err := url.Parse(s.address())
 	if err != nil || (parsed.Scheme != "https" && (parsed.Scheme != "http" || !netaddr.IsLoopbackHost(parsed.Hostname()))) {
 		return "", session.ErrInsecureAddress
 	}
 	parsed.RawQuery, parsed.Fragment, parsed.RawPath = "", "", ""
-	parsed.Path = strings.TrimSuffix(parsed.Path, "/") + embeddingsPath
+	parsed.Path = strings.TrimSuffix(parsed.Path, "/") + path
 	return parsed.String(), nil
 }
 

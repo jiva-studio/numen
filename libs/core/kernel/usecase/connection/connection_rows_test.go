@@ -366,6 +366,13 @@ func TestReadRowSettingDoesNotDiscoverForAPluginWithNoSettingForTheOperation(t *
 	}
 }
 
+func TestReadRowSettingOfTheShellUsesTheDetectedConnectionsForAnOperationWithNoSetting(t *testing.T) {
+	setting, err := newRowsWorld().rows().ReadRowSetting(settingsdomain.AppOwner, "acp.task")
+	if err != nil || len(setting.Rows) != 0 || setting.IsDiscovering || !setting.IsDetectedOnly {
+		t.Errorf("setting = %+v, %v, want no row and the detected connections", setting, err)
+	}
+}
+
 func TestAppRowsReadListUsesAndRemove(t *testing.T) {
 	world := newRowsWorld()
 	world.stored = map[string]map[string]any{

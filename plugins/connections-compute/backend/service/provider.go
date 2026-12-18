@@ -10,23 +10,56 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/embedding"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/chat"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/embed"
 )
 
 // pluginID is the id of this plugin, which the source of a profile starts with.
 const pluginID = "md.numen.connections.compute"
 
-// provider answers llm.embed and llm.profile for a connection of Numen Compute. Only the texts of a call leave
-// this device.
+// provider answers llm.embed, llm.profile, llm.chat, llm.models and connections.detected for a connection of Numen
+// Compute. Only the texts and the messages of a call leave this device.
 type provider struct {
 	embed  *embed.Embed
+	chat   *chat.Chat
 	server func() string
 }
 
 func (p *provider) roles() connection.Provider {
-	return llm.Provide(nil, llm.Roles{
-		Completer: nil, Chatter: nil, Embedder: p, Reranker: nil, Profiler: p, Models: nil, Reasoning: nil,
+	provider := llm.Provide(nil, llm.Roles{
+		Completer: nil, Chatter: p, Embedder: p, Reranker: nil, Profiler: p, Models: p, Reasoning: nil,
 	})
+	provider[connection.OperationDetected] = connection.ServeDetected(detectConnections)
+	return provider
+}
+
+// detectedName is the name of the one connection of Numen Compute every device has.
+const detectedName = "Numen Compute"
+
+func detectConnections(context.Context, connection.Call) ([]connection.DetectedConnection, error) {
+	return []connection.DetectedConnection{{Name: detectedName, Fields: map[string]string{}, Path: ""}}, nil
+}
+
+// Chat asks the model the row names, or the default model where it names none, for the next turn.
+func (p *provider) Chat(ctx context.Context, call connection.Call, request *llm.ChatRequest, send func(*llm.ChatFrame) error) (*llm.ChatFinish, error) {
+	finish, err := p.chat.Chat(ctx, call.Options[llm.OptionModel], request, send)
+	if err != nil {
+		return nil, p.getFailure(ctx, err)
+	}
+	return finish, nil
+}
+
+// ListModels lists the chat models of the Compute server, the default model first.
+func (p *provider) ListModels(ctx context.Context, _ connection.Call, _ connection.OptionsQuery) (connection.ListedOptions, error) {
+	models, err := p.chat.ListModels(ctx)
+	if err != nil {
+		return connection.ListedOptions{}, p.getFailure(ctx, err)
+	}
+	options := make([]connection.Option, len(models))
+	for i, one := range models {
+		options[i] = connection.Option{Value: one.ID, Title: one.Title, Group: ""}
+	}
+	return connection.ListedOptions{Options: options, IsPartial: false}, nil
 }
 
 // Embed asks the Compute server for one vector for each text.

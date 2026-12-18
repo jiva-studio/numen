@@ -27,6 +27,12 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
+	agentsnumen "github.com/jiva-studio/numen/plugins/agents-numen"
+	agentsservice "github.com/jiva-studio/numen/plugins/agents-numen/backend/service"
+	vaulttools "github.com/jiva-studio/numen/plugins/agents-tools-vault"
+	vaulttoolsservice "github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/service"
+	connectionscompute "github.com/jiva-studio/numen/plugins/connections-compute"
+	computeservice "github.com/jiva-studio/numen/plugins/connections-compute/backend/service"
 	toolssync "github.com/jiva-studio/numen/plugins/tools-sync"
 	syncapi "github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	syncservice "github.com/jiva-studio/numen/plugins/tools-sync/backend/service"
@@ -159,9 +165,10 @@ func (c *Core) startLocalServer(
 	vaultsDir string,
 ) (int, error) {
 	// The phone shows the vault, its notes and the tree they are filed in, the search over their text, the list of its
-	// vaults and the synced vaults it can open, the health items of the plugins and the services of the plugins of the
-	// phone. The socket is reachable by every process on the phone, so only those are mounted. The settings and the
-	// files on disk next to the notes are not served.
+	// vaults and the synced vaults it can open, the health items of the plugins, the calls of the operations of the
+	// connections, which run the agent, and the services of the plugins of the phone. The socket is reachable by every
+	// process on the phone, so only those are mounted. The settings and the files on disk next to the notes are not
+	// served.
 	handler, token := opened.NewLocalHandler(
 		http.NotFoundHandler(),
 		numenv1connect.VaultServiceName,
@@ -172,6 +179,7 @@ func (c *Core) startLocalServer(
 		numenv1connect.PluginHealthServiceName,
 		numenv1connect.IdentityServiceName,
 		numenv1connect.SearchServiceName,
+		numenv1connect.ConnectionCallServiceName,
 		editor.AllPluginServices,
 	)
 	streams := &streamCanceler{}
@@ -251,7 +259,12 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 		Target: mobileTarget, IndexPath: cfg.IndexPath, Report: res.ErrorHandler,
 		OnAccount: func(follow func(context.Context)) { followAccount = follow },
 		RegisterBuiltIn: func(registrar container.BuiltInRegistrar) error {
-			return registrar.RegisterBuiltIn(toolssync.Manifest, serveSyncPlugin)
+			return errors.Join(
+				registrar.RegisterBuiltIn(toolssync.Manifest, serveSyncPlugin),
+				registrar.RegisterBuiltIn(agentsnumen.Manifest, serveAgentPlugin),
+				registrar.RegisterBuiltIn(vaulttools.Manifest, newVaultToolsServer(res.ErrorHandler)),
+				registrar.RegisterBuiltIn(connectionscompute.Manifest, serveComputePlugin),
+			)
 		},
 	})
 	if err != nil {
@@ -272,6 +285,20 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 func serveSyncPlugin(vars map[string]string) (http.Handler, error) {
 	app := syncservice.NewApp()
 	return server.NewLinkedHandlerWithOptions(vars, app.Mount, server.WithEventHandler(app.HandleEvent))
+}
+
+func serveAgentPlugin(vars map[string]string) (http.Handler, error) {
+	return server.NewLinkedHandler(vars, agentsservice.Mount)
+}
+
+func newVaultToolsServer(report func(error)) func(map[string]string) (http.Handler, error) {
+	return func(vars map[string]string) (http.Handler, error) {
+		return server.NewLinkedHandler(vars, func(s *server.Server) error { return vaulttoolsservice.Mount(s, report) })
+	}
+}
+
+func serveComputePlugin(vars map[string]string) (http.Handler, error) {
+	return server.NewLinkedHandler(vars, computeservice.Mount)
 }
 
 func (c *Core) closeServer() error {

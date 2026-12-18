@@ -31,7 +31,6 @@ const emit = defineEmits<{
   'create-note': []
   'choose-role': [role: NoteRole]
   'open-answer': []
-  'undo-answer': []
   'dismiss-answer': []
   'open-vaults': []
   send: [text: string]
@@ -96,10 +95,11 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         v-else-if="answer"
         key="answer"
         :text="answer.text"
-        :action-label="answer.canUndo ? CHAT_WORDS.undo : ''"
+        :step="answer.step"
+        :is-running="answer.isRunning"
         :open-label="CHAT_WORDS.openChat"
+        :close-label="CHAT_WORDS.close"
         @open="emit('open-answer')"
-        @act="emit('undo-answer')"
         @dismiss="emit('dismiss-answer')"
       />
     </RiseTransition>

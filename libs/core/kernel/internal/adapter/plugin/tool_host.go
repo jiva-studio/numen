@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 
@@ -14,6 +15,7 @@ type toolActivator interface {
 	Release(pluginID, token string, holder plugindomain.Holder)
 	EnsureActiveForQuestion(ctx context.Context, pluginID string, holder plugindomain.Holder) (transport.Endpoint, error)
 	ReleaseQuestion(pluginID, token string, holder plugindomain.Holder)
+	GetClient(endpoint transport.Endpoint) *http.Client
 }
 
 // pluginInfoLister lists the plugins the host knows and tells the enabled ones.
@@ -53,6 +55,11 @@ func (h ToolHost) EnsureActiveForQuestion(
 // ReleaseQuestion gives up the hold EnsureActiveForQuestion took.
 func (h ToolHost) ReleaseQuestion(pluginID, token string, holder plugindomain.Holder) {
 	h.activation.ReleaseQuestion(pluginID, token, holder)
+}
+
+// GetClient returns the client that reaches the plugin at the endpoint, in process for a plugin built into the core.
+func (h ToolHost) GetClient(endpoint transport.Endpoint) *http.Client {
+	return h.activation.GetClient(endpoint)
 }
 
 // GetPluginInfos lists the plugins the host knows.

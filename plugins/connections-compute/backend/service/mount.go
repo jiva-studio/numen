@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/compute"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/syncsignin"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/ports"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/chat"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/embed"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/hostsettings"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/signin"
@@ -33,7 +34,7 @@ func Mount(s *server.Server) error {
 	built := build(machine{
 		identity: accountadapter.New(account.NewClient(endpoint)),
 		clock:    clock.System{},
-	}, settings, newHTTPClient())
+	}, settings, newHTTPClient(), newStreamHTTPClient())
 	connection.Mount(s, built.roles())
 	return nil
 }
@@ -46,13 +47,20 @@ func newHTTPClient() *http.Client {
 	}
 }
 
+func newStreamHTTPClient() *http.Client {
+	// No timeout: a chat streams for as long as the model writes, and the chat bounds how long the server stays silent.
+	return &http.Client{
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+}
+
 // machine is the adapters of the host and of this machine.
 type machine struct {
 	identity ports.Identity
 	clock    ports.Clock
 }
 
-func build(machine machine, settings *hostsettings.Store, httpClient *http.Client) *provider {
+func build(machine machine, settings *hostsettings.Store, httpClient, streamClient *http.Client) *provider {
 	sessions := signin.New(signin.Deps{
 		Identity: machine.identity,
 		Server:   syncsignin.New(settings.GetSignInServer, httpClient, machine.clock.Now),
@@ -60,5 +68,6 @@ func build(machine machine, settings *hostsettings.Store, httpClient *http.Clien
 		Servers:  settings,
 	})
 	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: compute.New(settings.GetServer, httpClient), Clock: machine.clock})
-	return &provider{embed: embeddings, server: settings.GetServer}
+	chats := chat.New(chat.Deps{Sessions: sessions, Server: compute.New(settings.GetServer, streamClient)})
+	return &provider{embed: embeddings, chat: chats, server: settings.GetServer}
 }
