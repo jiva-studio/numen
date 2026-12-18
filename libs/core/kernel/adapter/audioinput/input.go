@@ -29,5 +29,8 @@ func (i *Input) WriteAudio(id string, chunk []byte) error { return i.write.Execu
 // CloseAudio closes the session.
 func (i *Input) CloseAudio(id string) { i.close.Execute(id) }
 
+// DiscardAudio closes the session and releases its sound.
+func (i *Input) DiscardAudio(id string) { i.close.Discard(id) }
+
 // CloseAllAudio closes every session.
 func (i *Input) CloseAllAudio() { i.closeAll.Execute() }

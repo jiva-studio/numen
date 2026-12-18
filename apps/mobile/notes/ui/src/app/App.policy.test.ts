@@ -11,6 +11,7 @@ import App from './App.vue'
 
 vi.mock('@capacitor/core', () => ({
   registerPlugin: () => ({
+    addListener: async () => ({ remove: async () => undefined }),
     start: async () => ({
       port: 45123,
       dir: '/data',

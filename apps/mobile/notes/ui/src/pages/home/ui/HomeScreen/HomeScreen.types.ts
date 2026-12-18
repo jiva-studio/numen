@@ -1,4 +1,4 @@
-import type { Keyboard, Timer } from '@numen/mobile-ui'
+import type { DictationStatus, Keyboard, Timer } from '@numen/mobile-ui'
 import type { FileApi } from '@/entities/file'
 import type { IdentityApi } from '@/entities/identity'
 import type { NoteApi, RecentStorage } from '@/entities/note'
@@ -12,6 +12,7 @@ interface HomeDevice {
   readonly timer: Timer
   readonly keyboard: Keyboard
   readonly storage: RecentStorage
+  readonly dictation?: DictationStatus
 }
 
 /** What the sheet of vaults reads: the vaults of the phone and the health items of the plugins. */

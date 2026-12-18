@@ -35,7 +35,7 @@ export function useAgentTalk(options: AgentTalkOptions) {
   const isChoosing = ref(false)
 
   watch(models.problem, (text) => {
-    if (text) options.onError(text)
+    if (text && (!isChoosing.value || models.models.value.length > 0)) options.onError(text)
   })
 
   async function sendTo(text: string): Promise<void> {

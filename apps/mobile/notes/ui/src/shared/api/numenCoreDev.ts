@@ -3,6 +3,7 @@
  * `scripts/dev.mjs` passes as `VITE_NUMEN_DEV_CORE`, and recovery words kept in the storage of the browser, keyed by
  * the folder of the dev core and read without any lock.
  */
+import { WebPlugin } from '@capacitor/core'
 import type { NumenCorePlugin } from './numenCore'
 
 interface DevCore {
@@ -44,6 +45,16 @@ function readDevCore(line: string | undefined): DevCore {
   return { port, dir, token, syncService }
 }
 
+class DevMicrophone extends WebPlugin {
+  openAudio(): Promise<never> {
+    return Promise.reject(new Error('The development browser has no native microphone.'))
+  }
+
+  closeAudio(): Promise<void> {
+    return Promise.resolve()
+  }
+}
+
 /**
  * The NumenCore plugin over the dev core named by `coreLine`, the words in `storage` and the text in `clipboard`. Every
  * call answers with a promise, the way the native plugin does, and a failed read rejects it.
@@ -60,7 +71,7 @@ export function createDevNumenCore(
   }
   const writeWords = (words: KeptWords) => storage.setItem(getWordsKey(), JSON.stringify(words))
 
-  return {
+  return Object.assign(new DevMicrophone(), {
     start: () => answer(() => readDevCore(coreLine)),
     saveRecoveryWords: ({ words, isSaved }) => answer(() => writeWords({ words, isSaved })),
     markRecoveryWordsSaved: () =>
@@ -81,5 +92,5 @@ export function createDevNumenCore(
       }),
     shareText: ({ text }) => clipboard.writeText(text),
     copySensitiveText: ({ text }) => clipboard.writeText(text),
-  }
+  } satisfies Omit<NumenCorePlugin, 'openAudio' | 'closeAudio' | 'addListener'>)
 }

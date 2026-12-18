@@ -106,6 +106,17 @@ describe('the agent of the core', () => {
     })
   })
 
+  it('reports an empty model list without calling the agent', async () => {
+    const core = createAgentCore([DONE])
+    const reply = await core.agent.ask(
+      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: null },
+      () => undefined,
+    )
+
+    expect(reply).toStrictEqual({ ok: false, error: 'No models available' })
+    expect(core.calls).toStrictEqual([])
+  })
+
   it('shows each step and the text as they arrive, and answers with what the agent changed', async () => {
     const core = createAgentCore([
       toFrame({ case: 'toolCall', value: READ }),
@@ -121,7 +132,7 @@ describe('the agent of the core', () => {
     const shown: LiveTurn[] = []
 
     const reply = await core.agent.ask(
-      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: null },
+      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON },
       (live) => shown.push(live),
     )
 
@@ -150,7 +161,7 @@ describe('the agent of the core', () => {
       DONE,
     ])
     const reply = await core.agent.ask(
-      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: null },
+      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON },
       () => undefined,
     )
     expect(reply).toStrictEqual({ ok: true, value: { text: 'Could not write' } })
@@ -166,7 +177,7 @@ describe('the agent of the core', () => {
       },
     ])
     const reply = await core.agent.ask(
-      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: null },
+      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON },
       () => undefined,
     )
     expect(reply).toStrictEqual({ ok: false, error: 'No connection answers the agent' })
@@ -187,7 +198,7 @@ describe('the agent of the core', () => {
       },
     ])
     const reply = await core.agent.ask(
-      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: null },
+      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON },
       () => undefined,
     )
     expect(reply).toStrictEqual({ ok: false, error: 'The limit of Numen Compute is reached' })

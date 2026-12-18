@@ -91,6 +91,18 @@ func listAgentModels(ctx context.Context, t *testing.T, client numenv1connect.Co
 func TestTheWindowRunsTheAgentThroughNumenCompute(t *testing.T) {
 	stand := startComputeStandIn(t)
 	stand.compute.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"})
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == fakecompute.ModelsPath {
+			select {
+			case <-time.After(3200 * time.Millisecond):
+			case <-r.Context().Done():
+				return
+			}
+		}
+		stand.compute.ServeHTTP(w, r)
+	}))
+	t.Cleanup(web.Close)
+	stand.url = web.URL
 	stand.compute.SetReplies(
 		fakecompute.Reply{Text: "", ToolCalls: []fakecompute.ToolCall{{Name: "note_write", Arguments: `{"path":"Heron.md","text":"# Heron\n\nThe heron nests by the reeds.\n"}`}}},
 		fakecompute.Reply{Text: "I wrote the note on the heron.", ToolCalls: nil},

@@ -53,6 +53,7 @@ export interface ConnectionCallRequest {
   readonly pluginId: string
   readonly operation: string
   readonly payload: Uint8Array
+  readonly audioSourceId?: string
 }
 
 /**

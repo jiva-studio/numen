@@ -22,8 +22,6 @@ import type { FloatingBarProps } from './FloatingBar.types'
 const props = withDefaults(defineProps<FloatingBarProps>(), {
   hasPage: false,
   isPinned: false,
-  timer: () => browserTimer,
-  keyboard: () => browserKeyboard,
 })
 
 const view = defineModel<string>('view', { default: '' })
@@ -46,7 +44,7 @@ const places = computed(() =>
   }),
 )
 
-const keyboardInset = useKeyboardInset(props.keyboard)
+const keyboardInset = useKeyboardInset(props.device?.keyboard ?? browserKeyboard)
 
 const searchRest = computed(() => getSearchRest(props.views.length))
 const messageStart = computed(() =>
@@ -109,7 +107,8 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       :is-pinned="isPinned"
       :start-inset="messageStart"
       :words="words.message"
-      :timer="timer"
+      :timer="device?.timer ?? browserTimer"
+      :dictation="device?.dictation"
       @send="onSend"
       @record="onRecord"
     />

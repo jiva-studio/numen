@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/audioinput"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/audio"
 )
 
 // errNotRunning is a call that needs the core while it is not running.
@@ -29,13 +30,17 @@ func (a *Audio) Open(sampleRate int) (string, error) {
 	return input.OpenAudio(fmt.Sprintf("audio/x-raw;format=S16LE;rate=%d;channels=1", sampleRate)), nil
 }
 
-// Write adds a chunk of recorded sound to the session.
-func (a *Audio) Write(id string, chunk []byte) error {
+// Write adds a chunk of sound to an open session and returns false when the session has ended.
+func (a *Audio) Write(id string, chunk []byte) (bool, error) {
 	input := a.getInput()
 	if input == nil {
-		return errNotRunning
+		return false, errNotRunning
 	}
-	return input.WriteAudio(id, chunk)
+	err := input.WriteAudio(id, chunk)
+	if errors.Is(err, audio.ErrNoSession) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // Close ends the session: the dictation that reads it gets the sound still held, then the end. A core that is not
@@ -43,6 +48,13 @@ func (a *Audio) Write(id string, chunk []byte) error {
 func (a *Audio) Close(id string) {
 	if input := a.getInput(); input != nil {
 		input.CloseAudio(id)
+	}
+}
+
+// Discard closes the session and releases its sound.
+func (a *Audio) Discard(id string) {
+	if input := a.getInput(); input != nil {
+		input.DiscardAudio(id)
 	}
 }
 
