@@ -30,7 +30,11 @@ const noticeClass = computed(() =>
 
 <template>
   <div class="sync" data-testid="sync-screen">
-    <h1 class="sync__title">{{ WORDS.title }}</h1>
+    <h1 v-if="$slots.preferences" class="sync__title">{{ WORDS.settings }}</h1>
+    <slot name="preferences" />
+    <component :is="$slots.preferences ? 'h2' : 'h1'" class="sync__title">
+      {{ WORDS.title }}
+    </component>
     <Spinner v-if="stage === 'loading'" class="sync__block" />
     <section v-if="stage === 'noIdentity'" class="sync__block sync__choice">
       <p class="sync__lead">{{ WORDS.noIdentity }}</p>

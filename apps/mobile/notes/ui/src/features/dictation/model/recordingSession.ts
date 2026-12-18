@@ -1,8 +1,10 @@
 import type { DictationApi, DictationFrame } from '../api/dictation'
+import type { DictationLanguage } from '../lib/language'
 
 /** One microphone capture and its recognized text. */
 export interface RecordingSession {
   readonly before: string
+  readonly language: DictationLanguage
   readonly api: DictationApi
   readonly controller: AbortController
   readonly final: string[]
@@ -11,8 +13,12 @@ export interface RecordingSession {
 }
 
 /** A microphone capture beginning from the text the field holds. */
-export function createRecordingSession(api: DictationApi, before: string): RecordingSession {
-  return { api, before, controller: new AbortController(), final: [], interim: '' }
+export function createRecordingSession(
+  api: DictationApi,
+  before: string,
+  language: DictationLanguage,
+): RecordingSession {
+  return { api, before, language, controller: new AbortController(), final: [], interim: '' }
 }
 
 interface RecordingListener {
@@ -38,6 +44,7 @@ export async function followRecording(
       opened.value,
       session.controller.signal,
       listener.onFrame,
+      session.language,
     )
     if (!answer.ok) {
       listener.onError(answer.error)

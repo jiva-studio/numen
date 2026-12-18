@@ -6,6 +6,7 @@ import type { IdentityApi } from '@/entities/identity'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatError } from '@/shared/api/errors'
 import type { NumenCorePlugin } from '@/shared/api/numenCore'
+import type { DictationLanguage } from '../lib/language'
 import { WORDS } from '../words'
 
 const SHELL = 'app'
@@ -75,8 +76,16 @@ export function createDictationApi(
         return asFailure(formatError(error) || WORDS.microphoneFailed)
       }
     },
-    async follow(sourceId: string, signal: AbortSignal, onFrame: (frame: DictationFrame) => void) {
-      const request = create(speech.DictateRequestSchema, { sourceId })
+    async follow(
+      sourceId: string,
+      signal: AbortSignal,
+      onFrame: (frame: DictationFrame) => void,
+      language: DictationLanguage = 'auto',
+    ) {
+      const request = create(speech.DictateRequestSchema, {
+        sourceId,
+        language: language === 'auto' ? '' : language,
+      })
       try {
         const frames = client.call(
           {

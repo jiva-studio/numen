@@ -1,6 +1,7 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { DictationApi } from '../api/dictation'
+import type { DictationLanguage } from '../lib/language'
 import { WORDS } from '../words'
 import {
   createRecordingSession,
@@ -33,7 +34,11 @@ function watchMicrophone(
 }
 
 /** Fills the message with live speech and keeps the typed text when dictation is cancelled. */
-export function useDictation(message: Ref<string>, getApi: () => DictationApi | undefined) {
+export function useDictation(
+  message: Ref<string>,
+  getApi: () => DictationApi | undefined,
+  getLanguage: () => DictationLanguage = () => 'auto',
+) {
   const error = ref<string | null>(null)
   const isFinishing = ref(false)
   let active: RecordingSession | undefined
@@ -64,7 +69,7 @@ export function useDictation(message: Ref<string>, getApi: () => DictationApi | 
 
   function start(api: DictationApi): void {
     error.value = null
-    const session = createRecordingSession(api, message.value)
+    const session = createRecordingSession(api, message.value, getLanguage())
     active = session
     latest = session
     runInBackground(

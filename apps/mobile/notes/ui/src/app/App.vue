@@ -7,7 +7,8 @@
 import { ref } from 'vue'
 import type { Vault } from '@/entities/vault'
 import { useAppStart } from '@/features/app-start'
-import { useDictation } from '@/features/dictation'
+import { DictationLanguageSetting, useDictation, useDictationLanguage } from '@/features/dictation'
+import { createDevicePreferences } from '@/shared/api/devicePreferences'
 import { HomeScreen } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
 import { SyncPage } from '@/pages/sync'
@@ -16,7 +17,12 @@ import { startMobileApp } from './startMobileApp'
 /* --------------------------------- State ---------------------------------- */
 const { value: services, errorMessage: startError } = useAppStart(startMobileApp)
 const message = ref('')
-const dictation = useDictation(message, () => services.value?.dictation)
+const language = useDictationLanguage(createDevicePreferences())
+const dictation = useDictation(
+  message,
+  () => services.value?.dictation,
+  () => language.language.value,
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onVaultOpened(vault: Vault): void {
@@ -63,7 +69,16 @@ function onVaultOpened(vault: Vault): void {
         />
       </template>
       <template #sync>
-        <SyncPage :identity="services.identity" :sync="services.sync" :words="services.words" />
+        <SyncPage :identity="services.identity" :sync="services.sync" :words="services.words">
+          <template #preferences>
+            <DictationLanguageSetting
+              :language="language.language.value"
+              :is-busy="language.isBusy.value"
+              :error="language.error.value"
+              @select="language.save"
+            />
+          </template>
+        </SyncPage>
       </template>
     </HomeScreen>
     <p v-else-if="startError" class="app__error" role="alert" data-testid="error">

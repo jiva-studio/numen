@@ -1,6 +1,7 @@
 /** The notes a vault opened lately, kept per vault in a storage held in memory, with a timer the test fires. */
 import { describe, expect, it } from 'vitest'
 import { effectScope } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import type { Timer } from '@numen/mobile-ui'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { useRecentNotes, type RecentStorage } from './useRecentNotes'
@@ -49,17 +50,33 @@ describe('useRecentNotes', () => {
     expect(recent.recent.value).toStrictEqual(['Tomatoes.md', 'Beans.md'])
   })
 
-  it('keeps the recent notes of each vault apart across restarts', () => {
+  it('keeps the recent notes of each vault apart across restarts', async () => {
     const { storage } = createStorage()
     const { timer } = createManualTimer()
     useRecent('garden', storage, timer).recent.remember('Tomatoes.md')
     useRecent('kitchen', storage, timer).recent.remember('Bread.md')
 
-    expect(useRecent('garden', storage, timer).recent.recent.value).toStrictEqual(['Tomatoes.md'])
-    expect(useRecent('kitchen', storage, timer).recent.recent.value).toStrictEqual(['Bread.md'])
+    await flushPromises()
+    const garden = useRecent('garden', storage, timer)
+    const kitchen = useRecent('kitchen', storage, timer)
+    await flushPromises()
+
+    expect(garden.recent.recent.value).toStrictEqual(['Tomatoes.md'])
+    expect(kitchen.recent.recent.value).toStrictEqual(['Bread.md'])
   })
 
-  it('keeps the last twenty', () => {
+  it('keeps an opening made before preferences finish loading', async () => {
+    const storage = createMemoryStorage({ 'numen.recent.garden': '["Beans.md"]' })
+    const { recent } = useRecent('garden', storage, createManualTimer().timer)
+
+    recent.remember('Tomatoes.md')
+    await flushPromises()
+
+    expect(recent.recent.value).toStrictEqual(['Tomatoes.md', 'Beans.md'])
+    expect(storage.getItem('numen.recent.garden')).toBe('["Tomatoes.md","Beans.md"]')
+  })
+
+  it('keeps the last twenty', async () => {
     const { storage } = createStorage()
     const { timer } = createManualTimer()
     const { recent } = useRecent('garden', storage, timer)
@@ -68,9 +85,10 @@ describe('useRecentNotes', () => {
 
     expect(recent.recent.value).toHaveLength(20)
     expect(recent.recent.value[0]).toBe('Day 25.md')
-    expect(useRecent('garden', storage, timer).recent.recent.value).toStrictEqual(
-      recent.recent.value,
-    )
+    await flushPromises()
+    const restored = useRecent('garden', storage, timer)
+    await flushPromises()
+    expect(restored.recent.recent.value).toStrictEqual(recent.recent.value)
   })
 
   it('starts empty from a storage that holds no list', () => {

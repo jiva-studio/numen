@@ -90,7 +90,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  localStorage.clear()
   vi.unstubAllGlobals()
   document.body.innerHTML = ''
 })
@@ -260,6 +259,12 @@ describe('App and Numen Sync', () => {
       ?.click()
     await flushPromises()
     expect(app.find('[data-testid="sync-screen"]').exists()).toBe(true)
+    expect(app.get('h1').text()).toBe('Settings')
+    const language = app.get<HTMLSelectElement>('select')
+    expect(language.element.value).toBe('auto')
+    await language.setValue('ru')
+    await flushPromises()
+    expect(language.element.value).toBe('ru')
 
     await tap(app, '[data-testid="back"]')
     expect(app.find('[data-testid="sync-screen"]').exists()).toBe(false)

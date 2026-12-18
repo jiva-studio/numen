@@ -8,6 +8,7 @@ import { effectScope, ref } from 'vue'
 import { asValue } from '@numen/result'
 import { createMobileClients } from '@/shared/api/clients'
 import { createDictationApi } from '../api/dictation'
+import type { DictationLanguage } from '../lib/language'
 import { WORDS } from '../words'
 import { useDictation } from './useDictation'
 
@@ -46,7 +47,12 @@ function createCapture() {
   }
 }
 
-function createField(answers: CoreAnswers, capture = createCapture(), hasIdentity = true) {
+function createField(
+  answers: CoreAnswers,
+  capture = createCapture(),
+  hasIdentity = true,
+  getLanguage?: () => DictationLanguage,
+) {
   const client = createMobileClients(createCoreTransport(answers)).connectionCalls
   const api = createDictationApi(client, capture, {
     getIdentity: async () =>
@@ -57,11 +63,41 @@ function createField(answers: CoreAnswers, capture = createCapture(), hasIdentit
   const message = ref('Buy ')
   const scope = effectScope()
   scopes.push(scope)
-  const dictation = scope.run(() => useDictation(message, () => api))!
+  const dictation = scope.run(() => useDictation(message, () => api, getLanguage))!
   return { message, capture, ...dictation }
 }
 
 describe('dictating into the phone message', () => {
+  it('sends the language selected when the hold starts', async () => {
+    const opening = createDeferred<{ sourceId: string }>()
+    const capture = createCapture()
+    capture.openAudio.mockReturnValue(opening.promise)
+    const language = ref<DictationLanguage>('ru')
+    const sent: string[] = []
+    const field = createField(
+      {
+        connectionCalls: {
+          async *call(request) {
+            sent.push(fromBinary(speech.DictateRequestSchema, request.payload).language)
+            yield DONE
+          },
+        },
+      },
+      capture,
+      true,
+      () => language.value,
+    )
+
+    field.record('start')
+    language.value = 'auto'
+    opening.resolve({ sourceId: SOURCE })
+    await flushPromises()
+    field.record('start')
+    await flushPromises()
+
+    expect(sent).toEqual(['ru', ''])
+  })
+
   it('replaces interim text with final text and keeps the unsent message after release', async () => {
     const released = createDeferred<void>()
     const requests: Array<{ sourceId: string; payloadSource: string; operation: string }> = []

@@ -1,4 +1,4 @@
-/** A storage held in memory in place of the browser's `localStorage`, its items open to the test. */
+/** Preferences held in memory, with their items open to the test. */
 export function createMemoryStorage(kept: Readonly<Record<string, string>> = {}) {
   const items = new Map(Object.entries(kept))
   return {
