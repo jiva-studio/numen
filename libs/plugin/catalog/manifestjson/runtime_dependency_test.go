@@ -85,8 +85,8 @@ func TestAManifestRejectsAnInvalidPlatformSource(t *testing.T) {
 }
 
 // A runtime that one option provisions is fetched only under that option, and its variables reach the process
-// under every option, since the process takes a new value without a new start.
-func TestARuntimeOfOneOptionPassesItsVariablesUnderEveryOption(t *testing.T) {
+// for every option, since the process takes a new value without a new start.
+func TestARuntimeOfOneOptionSetsItsVariablesForEveryOption(t *testing.T) {
 	m, err := manifestjson.Read(strings.NewReader(`{"id":"a.b","name":"A","version":"1.0.0","backend":{"entrypoint":"bin/a"},
 		"dependencies":[{"id":"sample-runtime","kind":"runtime","environment":["LIB_PATH"]}],
 		"settings":[{"key":"source","type":"enum","title":"Source","default":"local","options":[
