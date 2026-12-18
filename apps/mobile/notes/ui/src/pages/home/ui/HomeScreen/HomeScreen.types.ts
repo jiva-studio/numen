@@ -13,14 +13,19 @@ interface HomeDevice {
   readonly storage: RecentStorage
 }
 
+/** What the sheet of vaults reads: the vaults of the phone and the health items of the plugins. */
+interface VaultMenu {
+  readonly vaults: VaultApi
+  readonly health: PluginHealthApi
+}
+
 /** What the home screen is drawn from: the vault the core opened and the calls that read and change it. */
 export interface HomeScreenProps {
   readonly vault: Vault
   readonly notes: NoteApi
   readonly files: FileApi
-  readonly vaults: VaultApi
+  readonly menu: VaultMenu
   readonly identity: IdentityApi
-  readonly health: PluginHealthApi
   readonly watchVault: WatchVaultChanges
   readonly device: HomeDevice
   readonly agent: Agent

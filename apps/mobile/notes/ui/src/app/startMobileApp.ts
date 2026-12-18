@@ -37,11 +37,10 @@ interface MobileServices {
   readonly phone: PhonePluginHost
   readonly focus: ReturnType<typeof createFocus>
   readonly identity: IdentityApi
-  readonly health: PluginHealthApi
   readonly agent: Agent
   readonly sync: SyncApi
   readonly words: RecoveryWordsApi
-  readonly vaults: VaultApi
+  readonly menu: { readonly vaults: VaultApi; readonly health: PluginHealthApi }
   readonly openVault: ShallowRef<Vault>
   readonly device: {
     readonly timer: Timer
@@ -112,10 +111,9 @@ export async function startMobileApp(): Promise<MobileServices> {
     phone,
     focus,
     identity: createIdentityApi(clients.identity),
-    health: createPluginHealthApi(transport),
     agent: createAgentApi(clients.connectionCalls),
     sync: createSyncApi(plugins, syncService, () => openVault.value.id),
-    vaults,
+    menu: { vaults, health: createPluginHealthApi(transport) },
     openVault,
     words: createRecoveryWordsApi(),
     device: { timer: browserTimer, keyboard: browserKeyboard, storage: globalThis.localStorage },

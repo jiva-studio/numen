@@ -40,9 +40,8 @@ async function mountHome(props: Record<string, unknown> = {}, phone = createStor
       vault: phone.getVault(),
       notes: phone.notes,
       files: phone.files,
-      vaults: phone.vaults,
+      menu: { vaults: phone.vaults, health: phone.health },
       identity: phone.identity,
-      health: phone.health,
       watchVault: phone.watch,
       chats: CHATS,
       agent,
@@ -334,7 +333,7 @@ describe('the home screen', () => {
         return phone.vaults.openVault(id)
       },
     }
-    const home = await mountHome({ vaults })
+    const home = await mountHome({ menu: { vaults, health: phone.health } })
     await tap(home, 'button[aria-label="Garden, switch vault"]')
     const work = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
       (button) => button.textContent?.includes('Work'),

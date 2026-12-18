@@ -45,7 +45,7 @@ func detectConnections(context.Context, connection.Call) ([]connection.DetectedC
 // Chat asks the model the row names, or the default model where it names none, for the next turn.
 func (p *provider) Chat(ctx context.Context, call connection.Call, request *llm.ChatRequest, send func(*llm.ChatFrame) error) (*llm.ChatFinish, error) {
 	finish, err := p.chat.Chat(ctx, call.Options[llm.OptionModel], request, send)
-	p.limits.Note(ctx, limitnotice.Chat, err)
+	p.limits.Update(ctx, limitnotice.Chat, err)
 	if err != nil {
 		return nil, p.getFailure(ctx, err)
 	}
@@ -68,7 +68,7 @@ func (p *provider) ListModels(ctx context.Context, _ connection.Call, _ connecti
 // Embed asks the Compute server for one vector for each text.
 func (p *provider) Embed(ctx context.Context, _ connection.Call, request *llm.EmbedRequest) (*llm.EmbedResult, error) {
 	vectors, err := p.embed.EmbedTexts(ctx, request.GetTexts())
-	p.limits.Note(ctx, limitnotice.Search, err)
+	p.limits.Update(ctx, limitnotice.Search, err)
 	if err != nil {
 		return nil, p.getFailure(ctx, err)
 	}

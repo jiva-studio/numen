@@ -24,13 +24,12 @@ const (
 	Search Service = "search"
 )
 
-// Notice keeps the health items of the limits.
+// Notice keeps the health items of the limits. The host keeps the items of a plugin stopped as idle, so the first
+// answered call of a service after a start clears its item even where this process reported none.
 type Notice struct {
 	health ports.Health
 
-	mu sync.Mutex
-	// isCleared holds the services whose item this process cleared. The host keeps the items of a plugin stopped
-	// as idle, so the first answered call after a start clears the item of its service.
+	mu        sync.Mutex
 	isCleared map[Service]bool
 }
 
@@ -39,9 +38,9 @@ func New(health ports.Health) *Notice {
 	return &Notice{health: health, mu: sync.Mutex{}, isCleared: map[Service]bool{}}
 }
 
-// Note reports the limit of the service where err is session.LimitReachedError, and clears its item where err is
-// nil. Any other error changes nothing. A report the host does not take is sent again at the next call.
-func (n *Notice) Note(ctx context.Context, service Service, err error) {
+// Update reports the limit of the service where err is session.LimitReachedError, and clears its item where err is
+// nil. Any other error changes nothing. A report the host refuses is sent again at the next call.
+func (n *Notice) Update(ctx context.Context, service Service, err error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if limit, isLimit := errors.AsType[session.LimitReachedError](err); isLimit {

@@ -49,7 +49,7 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const view = ref('plex')
 const isVaultsOpen = ref(false)
-const health = usePluginHealth(props.health, isVaultsOpen)
+const health = usePluginHealth(props.menu.health, isVaultsOpen)
 const isSwitching = ref(false)
 const notice = useNotice(props.device.timer)
 const search = useSearch(props.files, props.device.timer, notice.show)
@@ -201,7 +201,7 @@ function onBack(): void {
   />
   <VaultSheet
     v-model:open="isVaultsOpen"
-    :vaults="vaults"
+    :vaults="menu.vaults"
     :identity="identity"
     :open-id="vault.id"
     @opened="emit('vault-opened', $event)"
