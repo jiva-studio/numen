@@ -2,7 +2,7 @@
  * The stand-in for the native NumenCore plugin when the page runs in a desktop browser under `npm run dev`: the core
  * the dev command started, and recovery words held in memory.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDevNumenCore } from './numenCoreDev'
 
 const DEV_CORE = {
@@ -29,9 +29,13 @@ const DEV_CORE_LINE = JSON.stringify(DEV_CORE)
 const NOT_RUNNING = 'the dev core is not running: start the page with npm run dev'
 const NO_WORDS = 'the phone keeps no recovery words'
 
+const storage: NonNullable<Parameters<typeof createDevNumenCore>[1]> = new Map()
+
+beforeEach(() => storage.clear())
+
 function createCore(line: string | undefined) {
   const clipboard = { writeText: vi.fn<(text: string) => Promise<void>>(async () => undefined) }
-  const core = createDevNumenCore(line, undefined, clipboard)
+  const core = createDevNumenCore(line, storage, clipboard)
   return { core, clipboard }
 }
 

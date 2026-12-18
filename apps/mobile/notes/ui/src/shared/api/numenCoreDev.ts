@@ -18,6 +18,8 @@ interface KeptWords {
   readonly isSaved: boolean
 }
 
+const recoveryWords = new Map<string, KeptWords>()
+
 function createNotRunningError(cause?: unknown): Error {
   return new Error('the dev core is not running: start the page with npm run dev', { cause })
 }
@@ -61,7 +63,7 @@ class DevMicrophone extends WebPlugin {
  */
 export function createDevNumenCore(
   coreLine: string | undefined = import.meta.env.VITE_NUMEN_DEV_CORE,
-  storage = new Map<string, KeptWords>(),
+  storage = recoveryWords,
   clipboard: Pick<Clipboard, 'writeText'> = navigator.clipboard,
 ): NumenCorePlugin {
   const getWordsKey = () => `numen-dev:recovery-words:${readDevCore(coreLine).dir}`
