@@ -5,8 +5,6 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm/llmtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
@@ -63,7 +61,7 @@ func TestMountWithHostedVault(t *testing.T) {
 		FetchDependency: func(context.Context, string) (string, error) { return "", errors.New("offline") },
 	}
 	s := server.New()
-	auto, err := mount(s, hosted, llmtest.NewCaller(connection.Provider{}, connection.Call{}), settings.NewDefaultConfig())
+	auto, err := mount(s, hosted, settings.NewDefaultConfig())
 	if err != nil {
 		t.Fatalf("mount: %v", err)
 	}

@@ -36,11 +36,13 @@ service ConnectionCallService {
 }
 
 // CallRowFailure is one row that did not answer. reason is the words the person reads and code the reason
-// a program reads; a row the core set aside for a reason outside the enum has the code UNAVAILABLE.
+// a program reads; a row the core set aside for a reason outside the enum has the code UNAVAILABLE. retry_after_ms
+// is the wait the service of the row asked for when the call failed, and zero when it gave none.
 message CallRowFailure {
   string connection_name = 1;
   string reason = 2;
   FailureReason code = 3;
+  int64 retry_after_ms = 4;
 }
 
 // CallFailure ends a call that did not succeed.

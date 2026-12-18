@@ -1,0 +1,11 @@
+// Command connections-compute serves the Numen Compute connection type as a process.
+package main
+
+import (
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/service"
+)
+
+func main() {
+	server.Run(service.Mount)
+}

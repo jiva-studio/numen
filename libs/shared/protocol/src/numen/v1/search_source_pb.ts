@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/search_source.proto.
  */
 export const file_numen_v1_search_source: GenFile = /*@__PURE__*/
-  fileDesc("ChxudW1lbi92MS9zZWFyY2hfc291cmNlLnByb3RvEghudW1lbi52MSIvCgtTZWFyY2hQbGFjZRIQCgh2YXVsdF9pZBgBIAEoCRIOCgZyZWNpcGUYAiABKAkiHQobRGVzY3JpYmVTZWFyY2hTb3VyY2VSZXF1ZXN0IqMBChxEZXNjcmliZVNlYXJjaFNvdXJjZVJlc3BvbnNlEgwKBG5hbWUYASABKAkSDgoGcmVjaXBlGAIgASgJEg0KBXdpZHRoGAMgASgFEhQKDGNodW5rX3Rva2VucxgEIAEoBRIXCg9taW5fdGV4dF9sZW5ndGgYBSABKAUSEwoLY29uY3VycmVuY3kYBiABKAUSEgoKZmxvb3JfaGludBgHIAEoASJPCgtJbmRleGVkVGV4dBIQCghjaHVua19pZBgBIAEoCRIMCgRwYXRoGAIgASgJEhIKCnZlcnNpb25faWQYAyABKAkSDAoEdGV4dBgEIAEoCSJfChFJbmRleFRleHRzUmVxdWVzdBIkCgVwbGFjZRgBIAEoCzIVLm51bWVuLnYxLlNlYXJjaFBsYWNlEiQKBXRleHRzGAIgAygLMhUubnVtZW4udjEuSW5kZXhlZFRleHQiPAoSSW5kZXhUZXh0c1Jlc3BvbnNlEiYKB3ZlY3RvcnMYASADKAsyFS5udW1lbi52MS5GbG9hdFZlY3RvciKfAQomU2VhcmNoU291cmNlU2VydmljZVNlYXJjaENodW5rc1JlcXVlc3QSJAoFcGxhY2UYASABKAsyFS5udW1lbi52MS5TZWFyY2hQbGFjZRINCgVxdWVyeRgCIAEoCRINCgVsaW1pdBgDIAEoBRINCgVraW5kcxgEIAMoCRITCgtwYXRoX3ByZWZpeBgFIAEoCRINCgVmbG9vchgGIAEoASItCgpDaHVua01hdGNoEhAKCGNodW5rX2lkGAEgASgJEg0KBXNjb3JlGAIgASgBIlAKJ1NlYXJjaFNvdXJjZVNlcnZpY2VTZWFyY2hDaHVua3NSZXNwb25zZRIlCgdtYXRjaGVzGAEgAygLMhQubnVtZW4udjEuQ2h1bmtNYXRjaCImChNFbWJlZFF1ZXJpZXNSZXF1ZXN0Eg8KB3F1ZXJpZXMYASADKAkiPgoURW1iZWRRdWVyaWVzUmVzcG9uc2USJgoHdmVjdG9ycxgBIAMoCzIVLm51bWVuLnYxLkZsb2F0VmVjdG9yMokDChNTZWFyY2hTb3VyY2VTZXJ2aWNlEmUKFERlc2NyaWJlU2VhcmNoU291cmNlEiUubnVtZW4udjEuRGVzY3JpYmVTZWFyY2hTb3VyY2VSZXF1ZXN0GiYubnVtZW4udjEuRGVzY3JpYmVTZWFyY2hTb3VyY2VSZXNwb25zZRJHCgpJbmRleFRleHRzEhsubnVtZW4udjEuSW5kZXhUZXh0c1JlcXVlc3QaHC5udW1lbi52MS5JbmRleFRleHRzUmVzcG9uc2UScwoMU2VhcmNoQ2h1bmtzEjAubnVtZW4udjEuU2VhcmNoU291cmNlU2VydmljZVNlYXJjaENodW5rc1JlcXVlc3QaMS5udW1lbi52MS5TZWFyY2hTb3VyY2VTZXJ2aWNlU2VhcmNoQ2h1bmtzUmVzcG9uc2USTQoMRW1iZWRRdWVyaWVzEh0ubnVtZW4udjEuRW1iZWRRdWVyaWVzUmVxdWVzdBoeLm51bWVuLnYxLkVtYmVkUXVlcmllc1Jlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw", [file_numen_v1_embedding]);
+  fileDesc("ChxudW1lbi92MS9zZWFyY2hfc291cmNlLnByb3RvEghudW1lbi52MSIvCgtTZWFyY2hQbGFjZRIQCgh2YXVsdF9pZBgBIAEoCRIOCgZyZWNpcGUYAiABKAkiHQobRGVzY3JpYmVTZWFyY2hTb3VyY2VSZXF1ZXN0IqMBChxEZXNjcmliZVNlYXJjaFNvdXJjZVJlc3BvbnNlEgwKBG5hbWUYASABKAkSDgoGcmVjaXBlGAIgASgJEg0KBXdpZHRoGAMgASgFEhQKDGNodW5rX3Rva2VucxgEIAEoBRIXCg9taW5fdGV4dF9sZW5ndGgYBSABKAUSEwoLY29uY3VycmVuY3kYBiABKAUSEgoKZmxvb3JfaGludBgHIAEoASJPCgtJbmRleGVkVGV4dBIQCghjaHVua19pZBgBIAEoCRIMCgRwYXRoGAIgASgJEhIKCnZlcnNpb25faWQYAyABKAkSDAoEdGV4dBgEIAEoCSJfChFJbmRleFRleHRzUmVxdWVzdBIkCgVwbGFjZRgBIAEoCzIVLm51bWVuLnYxLlNlYXJjaFBsYWNlEiQKBXRleHRzGAIgAygLMhUubnVtZW4udjEuSW5kZXhlZFRleHQiaAoSSW5kZXhUZXh0c1Jlc3BvbnNlEiYKB3ZlY3RvcnMYASADKAsyFS5udW1lbi52MS5GbG9hdFZlY3RvchIqCgVwYXVzZRgCIAEoCzIbLm51bWVuLnYxLlNlYXJjaFNvdXJjZVBhdXNlIioKEVNlYXJjaFNvdXJjZVBhdXNlEhUKDXVudGlsX3VuaXhfbXMYASABKAMinwEKJlNlYXJjaFNvdXJjZVNlcnZpY2VTZWFyY2hDaHVua3NSZXF1ZXN0EiQKBXBsYWNlGAEgASgLMhUubnVtZW4udjEuU2VhcmNoUGxhY2USDQoFcXVlcnkYAiABKAkSDQoFbGltaXQYAyABKAUSDQoFa2luZHMYBCADKAkSEwoLcGF0aF9wcmVmaXgYBSABKAkSDQoFZmxvb3IYBiABKAEiLQoKQ2h1bmtNYXRjaBIQCghjaHVua19pZBgBIAEoCRINCgVzY29yZRgCIAEoASJQCidTZWFyY2hTb3VyY2VTZXJ2aWNlU2VhcmNoQ2h1bmtzUmVzcG9uc2USJQoHbWF0Y2hlcxgBIAMoCzIULm51bWVuLnYxLkNodW5rTWF0Y2giJgoTRW1iZWRRdWVyaWVzUmVxdWVzdBIPCgdxdWVyaWVzGAEgAygJIj4KFEVtYmVkUXVlcmllc1Jlc3BvbnNlEiYKB3ZlY3RvcnMYASADKAsyFS5udW1lbi52MS5GbG9hdFZlY3RvcjKJAwoTU2VhcmNoU291cmNlU2VydmljZRJlChREZXNjcmliZVNlYXJjaFNvdXJjZRIlLm51bWVuLnYxLkRlc2NyaWJlU2VhcmNoU291cmNlUmVxdWVzdBomLm51bWVuLnYxLkRlc2NyaWJlU2VhcmNoU291cmNlUmVzcG9uc2USRwoKSW5kZXhUZXh0cxIbLm51bWVuLnYxLkluZGV4VGV4dHNSZXF1ZXN0GhwubnVtZW4udjEuSW5kZXhUZXh0c1Jlc3BvbnNlEnMKDFNlYXJjaENodW5rcxIwLm51bWVuLnYxLlNlYXJjaFNvdXJjZVNlcnZpY2VTZWFyY2hDaHVua3NSZXF1ZXN0GjEubnVtZW4udjEuU2VhcmNoU291cmNlU2VydmljZVNlYXJjaENodW5rc1Jlc3BvbnNlEk0KDEVtYmVkUXVlcmllcxIdLm51bWVuLnYxLkVtYmVkUXVlcmllc1JlcXVlc3QaHi5udW1lbi52MS5FbWJlZFF1ZXJpZXNSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_embedding]);
 
 /**
  * SearchPlace is where the vectors of a source are kept: the vault and the recipe they were made
@@ -182,6 +182,14 @@ export type IndexTextsResponse = Message<"numen.v1.IndexTextsResponse"> & {
    * @generated from field: repeated numen.v1.FloatVector vectors = 1;
    */
   vectors: FloatVector[];
+
+  /**
+   * Set when the source refuses to index until a time, as when a limit is used up. The response then
+   * holds no vectors, and the core calls IndexTexts again only after that time.
+   *
+   * @generated from field: numen.v1.SearchSourcePause pause = 2;
+   */
+  pause?: SearchSourcePause | undefined;
 };
 
 /**
@@ -190,6 +198,27 @@ export type IndexTextsResponse = Message<"numen.v1.IndexTextsResponse"> & {
  */
 export const IndexTextsResponseSchema: GenMessage<IndexTextsResponse> = /*@__PURE__*/
   messageDesc(file_numen_v1_search_source, 5);
+
+/**
+ * SearchSourcePause is a refusal of a source to index until a time.
+ *
+ * @generated from message numen.v1.SearchSourcePause
+ */
+export type SearchSourcePause = Message<"numen.v1.SearchSourcePause"> & {
+  /**
+   * The Unix time in milliseconds the source indexes again from.
+   *
+   * @generated from field: int64 until_unix_ms = 1;
+   */
+  untilUnixMs: bigint;
+};
+
+/**
+ * Describes the message numen.v1.SearchSourcePause.
+ * Use `create(SearchSourcePauseSchema)` to create a new message.
+ */
+export const SearchSourcePauseSchema: GenMessage<SearchSourcePause> = /*@__PURE__*/
+  messageDesc(file_numen_v1_search_source, 6);
 
 /**
  * @generated from message numen.v1.SearchSourceServiceSearchChunksRequest
@@ -237,7 +266,7 @@ export type SearchSourceServiceSearchChunksRequest = Message<"numen.v1.SearchSou
  * Use `create(SearchSourceServiceSearchChunksRequestSchema)` to create a new message.
  */
 export const SearchSourceServiceSearchChunksRequestSchema: GenMessage<SearchSourceServiceSearchChunksRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_search_source, 6);
+  messageDesc(file_numen_v1_search_source, 7);
 
 /**
  * ChunkMatch is a chunk the core handed the source with its text, and how well it answers.
@@ -261,7 +290,7 @@ export type ChunkMatch = Message<"numen.v1.ChunkMatch"> & {
  * Use `create(ChunkMatchSchema)` to create a new message.
  */
 export const ChunkMatchSchema: GenMessage<ChunkMatch> = /*@__PURE__*/
-  messageDesc(file_numen_v1_search_source, 7);
+  messageDesc(file_numen_v1_search_source, 8);
 
 /**
  * @generated from message numen.v1.SearchSourceServiceSearchChunksResponse
@@ -280,7 +309,7 @@ export type SearchSourceServiceSearchChunksResponse = Message<"numen.v1.SearchSo
  * Use `create(SearchSourceServiceSearchChunksResponseSchema)` to create a new message.
  */
 export const SearchSourceServiceSearchChunksResponseSchema: GenMessage<SearchSourceServiceSearchChunksResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_search_source, 8);
+  messageDesc(file_numen_v1_search_source, 9);
 
 /**
  * @generated from message numen.v1.EmbedQueriesRequest
@@ -297,7 +326,7 @@ export type EmbedQueriesRequest = Message<"numen.v1.EmbedQueriesRequest"> & {
  * Use `create(EmbedQueriesRequestSchema)` to create a new message.
  */
 export const EmbedQueriesRequestSchema: GenMessage<EmbedQueriesRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_search_source, 9);
+  messageDesc(file_numen_v1_search_source, 10);
 
 /**
  * @generated from message numen.v1.EmbedQueriesResponse
@@ -314,7 +343,7 @@ export type EmbedQueriesResponse = Message<"numen.v1.EmbedQueriesResponse"> & {
  * Use `create(EmbedQueriesResponseSchema)` to create a new message.
  */
 export const EmbedQueriesResponseSchema: GenMessage<EmbedQueriesResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_search_source, 10);
+  messageDesc(file_numen_v1_search_source, 11);
 
 /**
  * SearchSourceService is a participant of the search of the core that a plugin with the capability

@@ -172,7 +172,7 @@ func tryResolvedRow(ctx context.Context, c *Calls, row connection.Row, ask callR
 		}
 		c.cooldown.Start(resolved.ID, resolved.Revision, decision.reason, decision.retryAfter, c.clock.Now())
 		return rowOutcome{
-			failure:  &connection.Failure{ConnectionName: resolved.Name, Reason: decision.reason.String(), Code: decision.reason},
+			failure:  &connection.Failure{ConnectionName: resolved.Name, Reason: decision.reason.String(), Code: decision.reason, RetryAfter: decision.retryAfter},
 			setAside: &setAsideRow{id: resolved.ID, name: resolved.Name, revision: resolved.Revision, reason: decision.reason, isDiscovered: row.IsDiscovered},
 		}, false
 	}
@@ -191,8 +191,11 @@ func (c *Calls) checkRow(row connection.Row, operation string) (connection.Resol
 	if !resolved.Declaration.HasOperation(operation) {
 		return resolved, newSkip(resolved.Name, "the type does not serve "+operation), nil
 	}
-	if reason, isCooling := c.cooldown.Get(resolved.ID, resolved.Revision, c.clock.Now()); isCooling {
-		return resolved, &connection.Failure{ConnectionName: resolved.Name, Reason: reason.String(), Code: reason}, nil
+	now := c.clock.Now()
+	if reason, isCooling := c.cooldown.Get(resolved.ID, resolved.Revision, now); isCooling {
+		return resolved, &connection.Failure{
+			ConnectionName: resolved.Name, Reason: reason.String(), Code: reason, RetryAfter: c.cooldown.GetWait(resolved.ID, resolved.Revision, now),
+		}, nil
 	}
 	return resolved, nil, nil
 }

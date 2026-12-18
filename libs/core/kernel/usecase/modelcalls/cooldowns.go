@@ -16,6 +16,7 @@ type cooldownEntry struct {
 	until     time.Time
 	isForever bool
 	reason    connection.FailureReason
+	waitUntil time.Time
 }
 
 type notice struct {
@@ -71,7 +72,23 @@ func (c *Cooldowns) Start(id string, revision int, reason connection.FailureReas
 			delete(c.claimed, given)
 		}
 	}
-	c.entries[key] = cooldownEntry{until: until, isForever: isForever, reason: reason}
+	var waitUntil time.Time
+	if retryAfter > 0 {
+		waitUntil = now.Add(retryAfter)
+	}
+	c.entries[key] = cooldownEntry{until: until, isForever: isForever, reason: reason, waitUntil: waitUntil}
+}
+
+// GetWait returns what is left at now of the wait the service asked for when the revision of the connection was
+// set aside, as the service asked for it and not cut to the cooldown, and zero where it asked for none.
+func (c *Cooldowns) GetWait(id string, revision int, now time.Time) time.Duration {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	entry, found := c.entries[version{id: id, revision: revision}]
+	if !found || entry.waitUntil.IsZero() {
+		return 0
+	}
+	return max(entry.waitUntil.Sub(now), 0)
 }
 
 // Claim reports whether the notice of the revision of the connection set aside for the reason is still to
@@ -90,6 +107,7 @@ func (c *Cooldowns) Claim(id string, revision int, reason connection.FailureReas
 // cooldownBook is what the calls ask of the connections set aside.
 type cooldownBook interface {
 	Get(id string, revision int, now time.Time) (connection.FailureReason, bool)
+	GetWait(id string, revision int, now time.Time) time.Duration
 	Start(id string, revision int, reason connection.FailureReason, retryAfter time.Duration, now time.Time)
 	Claim(id string, revision int, reason connection.FailureReason) bool
 }

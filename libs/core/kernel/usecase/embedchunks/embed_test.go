@@ -704,3 +704,42 @@ func TestReadTextReadsEachVersionOfAPath(t *testing.T) {
 		t.Fatalf("the text of version %s = %q, %v, %v, want the text of that version", second, got, isIndexed, err)
 	}
 }
+
+// pausingEmbedder refuses every text until a time, and counts the calls it refused.
+type pausingEmbedder struct {
+	*embedder
+	until time.Time
+	calls int
+}
+
+func (p *pausingEmbedder) Embed(context.Context, []string) ([][]float32, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.calls++
+	return nil, &searchsource.PauseError{Until: p.until}
+}
+
+func TestAPauseOfTheSourceEndsThePassWithoutAskingItAgain(t *testing.T) {
+	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
+	shelf.Put(bookPath, domain.KindFile, indexfake.CreateBook(t, "A Treatise on Heat", indexfake.GetWords(indexfake.GetLatin(), 1000), indexfake.GetWords(indexfake.GetSanskrit(), 1000)), 1)
+	cutBooks(t, index, shelf, indexfake.GetFirst())
+	until := time.Date(2027, time.January, 1, 0, 0, 0, 0, time.UTC)
+	model := &pausingEmbedder{embedder: &embedder{dims: dimensions}, until: until}
+	embed := newEmbed(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index, index)
+	embed.source = sourcefake.Wrap(model)
+	embed.BatchCharacters = 200
+	embed.Concurrency = 1
+
+	_, err := embed.EmbedWithProgress(t.Context(), indexfake.GetFirst(), nil, nil)
+
+	pause, isPause := errors.AsType[*searchsource.PauseError](err)
+	if !isPause || !pause.Until.Equal(until) {
+		t.Fatalf("the pass ended with %v, want the pause until %v", err, until)
+	}
+	if model.calls != 1 {
+		t.Errorf("the source was asked %d times, want once", model.calls)
+	}
+	if len(index.Vectors) != 0 {
+		t.Errorf("%d vectors were stored", len(index.Vectors))
+	}
+}

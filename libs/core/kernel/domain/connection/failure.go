@@ -10,11 +10,13 @@ import (
 var ErrNoConnection = errors.New("no connection serves the operation")
 
 // Failure is one row that did not answer: the name of its connection, the reason in words and the reason as
-// a code. A row set aside for a reason outside the enum has the code FailureReasonUnavailable.
+// a code. A row set aside for a reason outside the enum has the code FailureReasonUnavailable. RetryAfter
+// is the wait the service of the row asked for when the call failed, and zero when it gave none.
 type Failure struct {
 	ConnectionName string
 	Reason         string
 	Code           FailureReason
+	RetryAfter     time.Duration
 }
 
 // AllFailedError is every row of a plugin set aside or failed.

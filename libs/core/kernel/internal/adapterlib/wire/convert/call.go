@@ -28,7 +28,9 @@ func ConvertCallFailureToWire(ctx context.Context, err error) (*v1.CallFailure, 
 	case errors.As(err, &allFailed):
 		failures := make([]*v1.CallRowFailure, len(allFailed.Failures))
 		for i, one := range allFailed.Failures {
-			failures[i] = &v1.CallRowFailure{ConnectionName: one.ConnectionName, Reason: one.Reason, Code: convertFailureReasonToWire(one.Code)}
+			failures[i] = &v1.CallRowFailure{ConnectionName: one.ConnectionName, Reason: one.Reason, Code: convertFailureReasonToWire(one.Code),
+				RetryAfterMs: one.RetryAfter.Milliseconds(),
+			}
 		}
 		return &v1.CallFailure{Error: v1.ErrorCode_ERROR_CODE_ALL_FAILED, Detail: allFailed.Error(), Failures: failures}, true
 	case errors.As(err, &stopped):

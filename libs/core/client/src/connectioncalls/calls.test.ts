@@ -167,6 +167,7 @@ describe('createConnectionCallClient', () => {
                     connectionName: 'Ollama',
                     reason: 'unavailable',
                     code: FailureReason.UNAVAILABLE,
+                    retryAfterMs: 0n,
                   },
                 ],
               },

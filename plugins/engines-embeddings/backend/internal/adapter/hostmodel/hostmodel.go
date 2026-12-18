@@ -5,6 +5,7 @@ package hostmodel
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
@@ -15,20 +16,23 @@ import (
 // Models adapts the connections of the host to the port of the use case.
 type Models struct {
 	caller connection.Caller
+	clock  ports.Clock
 }
 
-// New returns Models that call through caller.
-func New(caller connection.Caller) Models {
-	return Models{caller: caller}
+// New returns Models that call through caller and read the time of a limit from clock.
+func New(caller connection.Caller, clock ports.Clock) Models {
+	return Models{caller: caller, clock: clock}
 }
 
-// OpenFromEnvironment connects to the host the process environment names.
-func OpenFromEnvironment() (ports.Models, error) {
-	client, err := connection.NewClientFromEnv()
-	if err != nil {
-		return nil, err
+// OpenFromEnvironment returns the opening of the connections of the host the process environment names.
+func OpenFromEnvironment(clock ports.Clock) ports.OpenModels {
+	return func() (ports.Models, error) {
+		client, err := connection.NewClientFromEnv()
+		if err != nil {
+			return nil, err
+		}
+		return New(client, clock), nil
 	}
-	return New(client), nil
 }
 
 // Embed returns one vector per text. A query is embedded as a person's action and a document in the
@@ -40,7 +44,7 @@ func (m Models) Embed(ctx context.Context, role model.Role, texts []string) ([][
 	}
 	result, err := llm.Embed(ctx, m.caller, &llm.EmbedRequest{Texts: texts}, priority)
 	if err != nil {
-		return nil, readError(err)
+		return nil, m.readError(err)
 	}
 	vectors := make([][]float32, len(result.GetVectors()))
 	for i, one := range result.GetVectors() {
@@ -52,7 +56,7 @@ func (m Models) Embed(ctx context.Context, role model.Role, texts []string) ([][
 func (m Models) GetEmbeddingProfile(ctx context.Context) (model.ConnectionProfile, error) {
 	profile, err := llm.GetProfile(ctx, m.caller)
 	if err != nil {
-		return model.ConnectionProfile{}, readError(err)
+		return model.ConnectionProfile{}, m.readError(err)
 	}
 	return model.ConnectionProfile{
 		Model: profile.GetModel(), Source: profile.GetSource(), Pooling: profile.GetPooling(),
@@ -61,16 +65,35 @@ func (m Models) GetEmbeddingProfile(ctx context.Context) (model.ConnectionProfil
 	}, nil
 }
 
-func readError(err error) error {
+func (m Models) readError(err error) error {
 	var failed *connection.AllFailedError
 	var stopped *connection.StoppedError
 	switch {
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return err
+	case errors.As(err, &failed) && isRateLimited(failed):
+		return ports.LimitReachedError{Until: m.clock.Now().Add(getShortestWait(failed)), Err: err}
 	case errors.Is(err, connection.ErrNoConnection):
 		return ports.ConnectionError{Err: ports.ErrNoConnection}
 	case errors.As(err, &failed), errors.As(err, &stopped):
 		return ports.ConnectionError{Err: err}
 	}
 	return err
+}
+
+func isRateLimited(failed *connection.AllFailedError) bool {
+	for _, one := range failed.Failures {
+		if one.Code != connection.ReasonRateLimited || one.RetryAfter <= 0 {
+			return false
+		}
+	}
+	return len(failed.Failures) > 0
+}
+
+func getShortestWait(failed *connection.AllFailedError) time.Duration {
+	shortest := failed.Failures[0].RetryAfter
+	for _, one := range failed.Failures[1:] {
+		shortest = min(shortest, one.RetryAfter)
+	}
+	return shortest
 }

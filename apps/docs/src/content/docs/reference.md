@@ -152,6 +152,15 @@ The settings of the plugin Numen Agent.
 | `maxTokens` | a number | most tokens one answer may have. From 256 to 128000. |
 | `maxSteps` | a number | most model requests one task may make. From 1 to 1000. |
 
+### `md.numen.connections.compute`
+
+The settings of the plugin Numen Compute.
+
+| | | |
+| --- | --- | --- |
+| `server` | text | address of the Numen Compute server. |
+| `signInServer` | text | address of the server this device signs in to for Compute. |
+
 ### `md.numen.connections.llm`
 
 The settings of the plugin Language model services.
@@ -190,7 +199,6 @@ The settings of the plugin Audio Transcription.
 
 | | | |
 | --- | --- | --- |
-| `connections` | text | services that transcribe recordings, tried in order. |
 | `model` | text | downloaded from Hugging Face. Parakeet v3 recognizes 25 European languages, Parakeet v2 English only. One of `parakeet-tdt-0.6b-v3-int8`, `parakeet-tdt-0.6b-v2-int8`. |
 | `transcribeAutomatically` | yes or no | transcribe every recording in the vault that has no transcript. |
 

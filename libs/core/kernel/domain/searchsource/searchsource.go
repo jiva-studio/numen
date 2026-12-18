@@ -5,6 +5,7 @@ package searchsource
 import (
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -69,4 +70,14 @@ type Query struct {
 type Match struct {
 	ChunkID domain.ChunkID
 	Score   float64
+}
+
+// PauseError is a refusal of a source to index until a time, as when a limit of the source is used up. The
+// source is not asked to index again before Until.
+type PauseError struct {
+	Until time.Time
+}
+
+func (e *PauseError) Error() string {
+	return "the search source indexes again from " + e.Until.Format(time.RFC3339)
 }

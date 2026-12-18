@@ -166,10 +166,10 @@ func TestEveryReasonOfAFailureIsNamedForThePerson(t *testing.T) {
 	}
 }
 
-func TestWhenEveryRowFailsTheErrorNamesEachConnectionAndReason(t *testing.T) {
+func TestWhenEveryRowFailsTheErrorNamesEachConnectionAndReasonAndTheWaitItsServiceAskedFor(t *testing.T) {
 	s := newSetup(t, modelcalltest.CompleteOperation)
 	s.world.Provider.FailAlways(addressOne, tryNext(connectiondomain.FailureReasonPaymentRequired, 0))
-	s.world.Provider.FailAlways(addressTwo, tryNext(connectiondomain.FailureReasonRateLimited, 0))
+	s.world.Provider.FailAlways(addressTwo, tryNext(connectiondomain.FailureReasonRateLimited, 36*time.Hour))
 
 	_, err := s.complete(t)
 
@@ -179,7 +179,7 @@ func TestWhenEveryRowFailsTheErrorNamesEachConnectionAndReason(t *testing.T) {
 	}
 	want := []connectiondomain.Failure{
 		{ConnectionName: "First", Reason: "payment required", Code: connectiondomain.FailureReasonPaymentRequired},
-		{ConnectionName: "Second", Reason: "rate limited", Code: connectiondomain.FailureReasonRateLimited},
+		{ConnectionName: "Second", Reason: "rate limited", Code: connectiondomain.FailureReasonRateLimited, RetryAfter: 36 * time.Hour},
 	}
 	if !slices.Equal(failed.Failures, want) {
 		t.Errorf("failures = %v, want %v", failed.Failures, want)
@@ -199,6 +199,30 @@ func TestARowSetAsideEarlierStillAppearsInTheErrorWithItsReason(t *testing.T) {
 
 	if err == nil || err.Error() != "First: payment required; Second: rate limited" {
 		t.Errorf("err = %v", err)
+	}
+	if got := len(s.world.Provider.ListCallsTo(addressOne)); got != 1 {
+		t.Errorf("a connection set aside was called %d times, want once", got)
+	}
+}
+
+func TestARowSetAsideForAWaitOfItsServiceCarriesWhatIsLeftOfTheWait(t *testing.T) {
+	s := newSetup(t, modelcalltest.CompleteOperation)
+	s.world.Provider.FailAlways(addressOne, tryNext(connectiondomain.FailureReasonRateLimited, 36*time.Hour))
+	s.world.Provider.FailAlways(addressTwo, tryNext(connectiondomain.FailureReasonRateLimited, 0))
+	s.attempt(t)
+	s.world.Clock.Advance(time.Minute)
+
+	_, err := s.complete(t)
+
+	var failed *connectiondomain.AllFailedError
+	if !errors.As(err, &failed) {
+		t.Fatalf("err = %v, want *AllFailedError", err)
+	}
+	if got := failed.Failures[0].RetryAfter; got != 36*time.Hour-time.Minute {
+		t.Errorf("the row set aside carries a wait of %v, want 36h less the minute that passed", got)
+	}
+	if got := failed.Failures[1].RetryAfter; got != 0 {
+		t.Errorf("the row whose service asked for no wait carries %v", got)
 	}
 	if got := len(s.world.Provider.ListCallsTo(addressOne)); got != 1 {
 		t.Errorf("a connection set aside was called %d times, want once", got)

@@ -337,8 +337,11 @@ func (x *IndexTextsRequest) GetTexts() []*IndexedText {
 }
 
 type IndexTextsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Vectors       []*FloatVector         `protobuf:"bytes,1,rep,name=vectors,proto3" json:"vectors,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Vectors []*FloatVector         `protobuf:"bytes,1,rep,name=vectors,proto3" json:"vectors,omitempty"`
+	// Set when the source refuses to index until a time, as when a limit is used up. The response then
+	// holds no vectors, and the core calls IndexTexts again only after that time.
+	Pause         *SearchSourcePause `protobuf:"bytes,2,opt,name=pause,proto3" json:"pause,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -380,6 +383,59 @@ func (x *IndexTextsResponse) GetVectors() []*FloatVector {
 	return nil
 }
 
+func (x *IndexTextsResponse) GetPause() *SearchSourcePause {
+	if x != nil {
+		return x.Pause
+	}
+	return nil
+}
+
+// SearchSourcePause is a refusal of a source to index until a time.
+type SearchSourcePause struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The Unix time in milliseconds the source indexes again from.
+	UntilUnixMs   int64 `protobuf:"varint,1,opt,name=until_unix_ms,json=untilUnixMs,proto3" json:"until_unix_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchSourcePause) Reset() {
+	*x = SearchSourcePause{}
+	mi := &file_numen_v1_search_source_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchSourcePause) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchSourcePause) ProtoMessage() {}
+
+func (x *SearchSourcePause) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_search_source_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchSourcePause.ProtoReflect.Descriptor instead.
+func (*SearchSourcePause) Descriptor() ([]byte, []int) {
+	return file_numen_v1_search_source_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *SearchSourcePause) GetUntilUnixMs() int64 {
+	if x != nil {
+		return x.UntilUnixMs
+	}
+	return 0
+}
+
 type SearchSourceServiceSearchChunksRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Place *SearchPlace           `protobuf:"bytes,1,opt,name=place,proto3" json:"place,omitempty"`
@@ -397,7 +453,7 @@ type SearchSourceServiceSearchChunksRequest struct {
 
 func (x *SearchSourceServiceSearchChunksRequest) Reset() {
 	*x = SearchSourceServiceSearchChunksRequest{}
-	mi := &file_numen_v1_search_source_proto_msgTypes[6]
+	mi := &file_numen_v1_search_source_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -409,7 +465,7 @@ func (x *SearchSourceServiceSearchChunksRequest) String() string {
 func (*SearchSourceServiceSearchChunksRequest) ProtoMessage() {}
 
 func (x *SearchSourceServiceSearchChunksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_search_source_proto_msgTypes[6]
+	mi := &file_numen_v1_search_source_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -422,7 +478,7 @@ func (x *SearchSourceServiceSearchChunksRequest) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use SearchSourceServiceSearchChunksRequest.ProtoReflect.Descriptor instead.
 func (*SearchSourceServiceSearchChunksRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_search_source_proto_rawDescGZIP(), []int{6}
+	return file_numen_v1_search_source_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SearchSourceServiceSearchChunksRequest) GetPlace() *SearchPlace {
@@ -478,7 +534,7 @@ type ChunkMatch struct {
 
 func (x *ChunkMatch) Reset() {
 	*x = ChunkMatch{}
-	mi := &file_numen_v1_search_source_proto_msgTypes[7]
+	mi := &file_numen_v1_search_source_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -490,7 +546,7 @@ func (x *ChunkMatch) String() string {
 func (*ChunkMatch) ProtoMessage() {}
 
 func (x *ChunkMatch) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_search_source_proto_msgTypes[7]
+	mi := &file_numen_v1_search_source_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -503,7 +559,7 @@ func (x *ChunkMatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChunkMatch.ProtoReflect.Descriptor instead.
 func (*ChunkMatch) Descriptor() ([]byte, []int) {
-	return file_numen_v1_search_source_proto_rawDescGZIP(), []int{7}
+	return file_numen_v1_search_source_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ChunkMatch) GetChunkId() string {
@@ -530,7 +586,7 @@ type SearchSourceServiceSearchChunksResponse struct {
 
 func (x *SearchSourceServiceSearchChunksResponse) Reset() {
 	*x = SearchSourceServiceSearchChunksResponse{}
-	mi := &file_numen_v1_search_source_proto_msgTypes[8]
+	mi := &file_numen_v1_search_source_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -542,7 +598,7 @@ func (x *SearchSourceServiceSearchChunksResponse) String() string {
 func (*SearchSourceServiceSearchChunksResponse) ProtoMessage() {}
 
 func (x *SearchSourceServiceSearchChunksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_search_source_proto_msgTypes[8]
+	mi := &file_numen_v1_search_source_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -555,7 +611,7 @@ func (x *SearchSourceServiceSearchChunksResponse) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use SearchSourceServiceSearchChunksResponse.ProtoReflect.Descriptor instead.
 func (*SearchSourceServiceSearchChunksResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_search_source_proto_rawDescGZIP(), []int{8}
+	return file_numen_v1_search_source_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SearchSourceServiceSearchChunksResponse) GetMatches() []*ChunkMatch {
@@ -574,7 +630,7 @@ type EmbedQueriesRequest struct {
 
 func (x *EmbedQueriesRequest) Reset() {
 	*x = EmbedQueriesRequest{}
-	mi := &file_numen_v1_search_source_proto_msgTypes[9]
+	mi := &file_numen_v1_search_source_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -586,7 +642,7 @@ func (x *EmbedQueriesRequest) String() string {
 func (*EmbedQueriesRequest) ProtoMessage() {}
 
 func (x *EmbedQueriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_search_source_proto_msgTypes[9]
+	mi := &file_numen_v1_search_source_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -599,7 +655,7 @@ func (x *EmbedQueriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmbedQueriesRequest.ProtoReflect.Descriptor instead.
 func (*EmbedQueriesRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_search_source_proto_rawDescGZIP(), []int{9}
+	return file_numen_v1_search_source_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *EmbedQueriesRequest) GetQueries() []string {
@@ -618,7 +674,7 @@ type EmbedQueriesResponse struct {
 
 func (x *EmbedQueriesResponse) Reset() {
 	*x = EmbedQueriesResponse{}
-	mi := &file_numen_v1_search_source_proto_msgTypes[10]
+	mi := &file_numen_v1_search_source_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -630,7 +686,7 @@ func (x *EmbedQueriesResponse) String() string {
 func (*EmbedQueriesResponse) ProtoMessage() {}
 
 func (x *EmbedQueriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_search_source_proto_msgTypes[10]
+	mi := &file_numen_v1_search_source_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -643,7 +699,7 @@ func (x *EmbedQueriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmbedQueriesResponse.ProtoReflect.Descriptor instead.
 func (*EmbedQueriesResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_search_source_proto_rawDescGZIP(), []int{10}
+	return file_numen_v1_search_source_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *EmbedQueriesResponse) GetVectors() []*FloatVector {
@@ -679,9 +735,12 @@ const file_numen_v1_search_source_proto_rawDesc = "" +
 	"\x04text\x18\x04 \x01(\tR\x04text\"m\n" +
 	"\x11IndexTextsRequest\x12+\n" +
 	"\x05place\x18\x01 \x01(\v2\x15.numen.v1.SearchPlaceR\x05place\x12+\n" +
-	"\x05texts\x18\x02 \x03(\v2\x15.numen.v1.IndexedTextR\x05texts\"E\n" +
+	"\x05texts\x18\x02 \x03(\v2\x15.numen.v1.IndexedTextR\x05texts\"x\n" +
 	"\x12IndexTextsResponse\x12/\n" +
-	"\avectors\x18\x01 \x03(\v2\x15.numen.v1.FloatVectorR\avectors\"\xce\x01\n" +
+	"\avectors\x18\x01 \x03(\v2\x15.numen.v1.FloatVectorR\avectors\x121\n" +
+	"\x05pause\x18\x02 \x01(\v2\x1b.numen.v1.SearchSourcePauseR\x05pause\"7\n" +
+	"\x11SearchSourcePause\x12\"\n" +
+	"\runtil_unix_ms\x18\x01 \x01(\x03R\vuntilUnixMs\"\xce\x01\n" +
 	"&SearchSourceServiceSearchChunksRequest\x12+\n" +
 	"\x05place\x18\x01 \x01(\v2\x15.numen.v1.SearchPlaceR\x05place\x12\x14\n" +
 	"\x05query\x18\x02 \x01(\tR\x05query\x12\x14\n" +
@@ -719,7 +778,7 @@ func file_numen_v1_search_source_proto_rawDescGZIP() []byte {
 	return file_numen_v1_search_source_proto_rawDescData
 }
 
-var file_numen_v1_search_source_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_numen_v1_search_source_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_numen_v1_search_source_proto_goTypes = []any{
 	(*SearchPlace)(nil),                             // 0: numen.v1.SearchPlace
 	(*DescribeSearchSourceRequest)(nil),             // 1: numen.v1.DescribeSearchSourceRequest
@@ -727,33 +786,35 @@ var file_numen_v1_search_source_proto_goTypes = []any{
 	(*IndexedText)(nil),                             // 3: numen.v1.IndexedText
 	(*IndexTextsRequest)(nil),                       // 4: numen.v1.IndexTextsRequest
 	(*IndexTextsResponse)(nil),                      // 5: numen.v1.IndexTextsResponse
-	(*SearchSourceServiceSearchChunksRequest)(nil),  // 6: numen.v1.SearchSourceServiceSearchChunksRequest
-	(*ChunkMatch)(nil),                              // 7: numen.v1.ChunkMatch
-	(*SearchSourceServiceSearchChunksResponse)(nil), // 8: numen.v1.SearchSourceServiceSearchChunksResponse
-	(*EmbedQueriesRequest)(nil),                     // 9: numen.v1.EmbedQueriesRequest
-	(*EmbedQueriesResponse)(nil),                    // 10: numen.v1.EmbedQueriesResponse
-	(*FloatVector)(nil),                             // 11: numen.v1.FloatVector
+	(*SearchSourcePause)(nil),                       // 6: numen.v1.SearchSourcePause
+	(*SearchSourceServiceSearchChunksRequest)(nil),  // 7: numen.v1.SearchSourceServiceSearchChunksRequest
+	(*ChunkMatch)(nil),                              // 8: numen.v1.ChunkMatch
+	(*SearchSourceServiceSearchChunksResponse)(nil), // 9: numen.v1.SearchSourceServiceSearchChunksResponse
+	(*EmbedQueriesRequest)(nil),                     // 10: numen.v1.EmbedQueriesRequest
+	(*EmbedQueriesResponse)(nil),                    // 11: numen.v1.EmbedQueriesResponse
+	(*FloatVector)(nil),                             // 12: numen.v1.FloatVector
 }
 var file_numen_v1_search_source_proto_depIdxs = []int32{
 	0,  // 0: numen.v1.IndexTextsRequest.place:type_name -> numen.v1.SearchPlace
 	3,  // 1: numen.v1.IndexTextsRequest.texts:type_name -> numen.v1.IndexedText
-	11, // 2: numen.v1.IndexTextsResponse.vectors:type_name -> numen.v1.FloatVector
-	0,  // 3: numen.v1.SearchSourceServiceSearchChunksRequest.place:type_name -> numen.v1.SearchPlace
-	7,  // 4: numen.v1.SearchSourceServiceSearchChunksResponse.matches:type_name -> numen.v1.ChunkMatch
-	11, // 5: numen.v1.EmbedQueriesResponse.vectors:type_name -> numen.v1.FloatVector
-	1,  // 6: numen.v1.SearchSourceService.DescribeSearchSource:input_type -> numen.v1.DescribeSearchSourceRequest
-	4,  // 7: numen.v1.SearchSourceService.IndexTexts:input_type -> numen.v1.IndexTextsRequest
-	6,  // 8: numen.v1.SearchSourceService.SearchChunks:input_type -> numen.v1.SearchSourceServiceSearchChunksRequest
-	9,  // 9: numen.v1.SearchSourceService.EmbedQueries:input_type -> numen.v1.EmbedQueriesRequest
-	2,  // 10: numen.v1.SearchSourceService.DescribeSearchSource:output_type -> numen.v1.DescribeSearchSourceResponse
-	5,  // 11: numen.v1.SearchSourceService.IndexTexts:output_type -> numen.v1.IndexTextsResponse
-	8,  // 12: numen.v1.SearchSourceService.SearchChunks:output_type -> numen.v1.SearchSourceServiceSearchChunksResponse
-	10, // 13: numen.v1.SearchSourceService.EmbedQueries:output_type -> numen.v1.EmbedQueriesResponse
-	10, // [10:14] is the sub-list for method output_type
-	6,  // [6:10] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	12, // 2: numen.v1.IndexTextsResponse.vectors:type_name -> numen.v1.FloatVector
+	6,  // 3: numen.v1.IndexTextsResponse.pause:type_name -> numen.v1.SearchSourcePause
+	0,  // 4: numen.v1.SearchSourceServiceSearchChunksRequest.place:type_name -> numen.v1.SearchPlace
+	8,  // 5: numen.v1.SearchSourceServiceSearchChunksResponse.matches:type_name -> numen.v1.ChunkMatch
+	12, // 6: numen.v1.EmbedQueriesResponse.vectors:type_name -> numen.v1.FloatVector
+	1,  // 7: numen.v1.SearchSourceService.DescribeSearchSource:input_type -> numen.v1.DescribeSearchSourceRequest
+	4,  // 8: numen.v1.SearchSourceService.IndexTexts:input_type -> numen.v1.IndexTextsRequest
+	7,  // 9: numen.v1.SearchSourceService.SearchChunks:input_type -> numen.v1.SearchSourceServiceSearchChunksRequest
+	10, // 10: numen.v1.SearchSourceService.EmbedQueries:input_type -> numen.v1.EmbedQueriesRequest
+	2,  // 11: numen.v1.SearchSourceService.DescribeSearchSource:output_type -> numen.v1.DescribeSearchSourceResponse
+	5,  // 12: numen.v1.SearchSourceService.IndexTexts:output_type -> numen.v1.IndexTextsResponse
+	9,  // 13: numen.v1.SearchSourceService.SearchChunks:output_type -> numen.v1.SearchSourceServiceSearchChunksResponse
+	11, // 14: numen.v1.SearchSourceService.EmbedQueries:output_type -> numen.v1.EmbedQueriesResponse
+	11, // [11:15] is the sub-list for method output_type
+	7,  // [7:11] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_search_source_proto_init() }
@@ -768,7 +829,7 @@ func file_numen_v1_search_source_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_search_source_proto_rawDesc), len(file_numen_v1_search_source_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
