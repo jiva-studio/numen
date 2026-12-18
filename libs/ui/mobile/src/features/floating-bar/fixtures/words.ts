@@ -10,6 +10,7 @@ export const BAR_WORDS: FloatingBarWords = {
     fieldLabel: 'Message',
     placeholder: 'Ask anything',
     listening: 'Listening…',
+    finishingDictation: 'Finishing dictation…',
     openLabel: 'Ask; hold to talk',
     sendLabel: 'Send; hold to talk',
     talkLabel: 'Hold to talk',

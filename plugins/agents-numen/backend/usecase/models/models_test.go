@@ -110,12 +110,12 @@ func TestAConnectionWithNoFieldOfModelsIsLeftOutOfAWholeListing(t *testing.T) {
 
 func TestASlowConnectionIsGivenUpAfterItsLimitAndTheOthersAreListed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		if models.ConnectionLimit != 3*time.Second {
-			t.Fatalf("limit = %v, want 3s", models.ConnectionLimit)
+		if models.ConnectionLimit != 10*time.Second {
+			t.Fatalf("limit = %v, want 10s", models.ConnectionLimit)
 		}
 		// In the bubble the fake clock moves only when every goroutine waits, so the two markers bracket
 		// the limit of the slow connection.
-		var isBeforeLimit, isAfterLimit atomic.Bool
+		var isBeforeLimit, isAfterLimit, isHarborReadEarly atomic.Bool
 		markers := make(chan struct{})
 		go func() {
 			defer close(markers)
@@ -131,12 +131,20 @@ func TestASlowConnectionIsGivenUpAfterItsLimitAndTheOthersAreListed(t *testing.T
 			},
 			models: map[string][]conversation.ModelOption{"c-harbor": {{ID: "gull-7b", Title: "Gull 7B"}}},
 			slow:   map[string]bool{"c-stall": true},
+			onList: func(chat conversation.ChatConnection) {
+				if chat.ID == "c-harbor" {
+					isHarborReadEarly.Store(!isBeforeLimit.Load())
+				}
+			},
 		})
 
 		if !isBeforeLimit.Load() || isAfterLimit.Load() {
 			t.Errorf("the listing ended with markers (limit-1ms %v, limit+1ms %v), want only the first", isBeforeLimit.Load(), isAfterLimit.Load())
 		}
 		<-markers
+		if !isHarborReadEarly.Load() {
+			t.Error("Harbor waited for the stalled connection")
+		}
 		if !reflect.DeepEqual(listing.Options, []models.Option{{Value: "c-harbor|gull-7b", Title: "Harbor · Gull 7B"}}) || !listing.IsPartial {
 			t.Errorf("listing = %+v, want Harbor alone, partial", listing)
 		}

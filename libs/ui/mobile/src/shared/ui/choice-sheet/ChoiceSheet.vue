@@ -14,6 +14,7 @@ import type { SheetSection } from './ChoiceSheet.types'
 import { SheetButton } from '../sheet-button'
 import SheetChoiceRow from './SheetChoiceRow.vue'
 
+/* --------------------------------- Props ---------------------------------- */
 withDefaults(
   defineProps<{
     title: string
@@ -27,13 +28,16 @@ withDefaults(
 
 const isOpen = defineModel<boolean>('open', { default: false })
 
+/* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ choose: [id: string]; act: [] }>()
 
 defineSlots<{
+  empty?: () => unknown
   head?: (props: { close: () => void }) => unknown
   end?: (props: { close: () => void }) => unknown
 }>()
 
+/* -------------------------------- Handlers -------------------------------- */
 function onClose(): void {
   isOpen.value = false
 }
@@ -58,6 +62,7 @@ function onAct(): void {
         <slot name="head" :close="onClose" />
         <div class="choice-sheet__rule" />
       </template>
+      <slot v-if="sections.length === 0" name="empty" />
       <section
         v-for="section in sections"
         :key="section.id"

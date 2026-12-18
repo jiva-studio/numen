@@ -98,6 +98,22 @@ describe('a hold of the agent button', () => {
     expect(field.emitted('record')).toEqual([['start'], ['stop']])
   })
 
+  it('keeps the field open for the final text after release', async () => {
+    const { field, manual, agent } = createMessageField({
+      dictation: { error: null, isFinishing: false },
+    })
+    await agent().trigger('pointerdown', down)
+    manual.fire()
+    await field.setProps({ open: true })
+    await agent().trigger('pointerup')
+    expect(field.emitted('record')).toEqual([['start'], ['stop']])
+    expect(field.emitted('update:open')).toEqual([[true]])
+
+    await field.setProps({ modelValue: 'Buy tomatoes' })
+    expect(field.get('textarea').element.value).toBe('Buy tomatoes')
+    expect(field.get('.message-field__box').attributes('inert')).toBeUndefined()
+  })
+
   it('marks the close button near the cancel distance and emits cancel past it', async () => {
     const { field, manual, agent } = createMessageField()
     await agent().trigger('pointerdown', down)

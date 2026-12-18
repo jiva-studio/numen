@@ -1,4 +1,4 @@
-import type { Keyboard, Timer } from '@numen/mobile-ui'
+import type { DictationStatus, Keyboard, Timer } from '@numen/mobile-ui'
 import type { VaultFile } from '@/entities/file'
 import type { Vault } from '@/entities/vault'
 
@@ -29,6 +29,10 @@ export interface HomeFootProps {
   readonly downloading: string
   readonly answer: FootAnswer | null
   readonly page: FootPage
-  readonly device: { readonly timer: Timer; readonly keyboard: Keyboard }
+  readonly device: {
+    readonly timer: Timer
+    readonly keyboard: Keyboard
+    readonly dictation?: DictationStatus
+  }
   readonly newNote: FootNewNote
 }

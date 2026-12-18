@@ -3,7 +3,7 @@
  * words of the identity behind the screen lock of the phone. In a desktop browser under `npm run dev` the dev core
  * replaces it; a release build has no such code.
  */
-import { registerPlugin } from '@capacitor/core'
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 
 export interface NumenCorePlugin {
   start(): Promise<{ port: number; dir: string; token: string; syncService: string }>
@@ -13,6 +13,12 @@ export interface NumenCorePlugin {
   readRecoveryWords(): Promise<{ words: string[] }>
   shareText(request: { text: string }): Promise<void>
   copySensitiveText(request: { text: string }): Promise<void>
+  openAudio(): Promise<{ sourceId: string }>
+  closeAudio(request: { sourceId: string; shouldDiscard: boolean }): Promise<void>
+  addListener(
+    event: 'microphoneError',
+    listener: (error: { sourceId: string; message: string }) => void,
+  ): Promise<PluginListenerHandle>
 }
 
 export const NumenCore = registerPlugin<NumenCorePlugin>('NumenCore', {

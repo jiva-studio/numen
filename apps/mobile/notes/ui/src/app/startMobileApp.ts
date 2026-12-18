@@ -21,9 +21,11 @@ import {
   type WatchVaultChanges,
 } from '@/entities/vault'
 import { createAgentApi, type Agent } from '@/features/agent-chat'
+import { createDictationApi, type DictationApi } from '@/features/dictation'
 import { createPluginHealthApi, type PluginHealthApi } from '@/features/plugin-health'
 import { createMobileClients, startCore } from '@/shared/api/clients'
 import { formatError } from '@/shared/api/errors'
+import { NumenCore } from '@/shared/api/numenCore'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPhonePluginHost'
 import { createPhoneWorkspace } from './plugins/createPhoneWorkspace'
@@ -38,6 +40,7 @@ interface MobileServices {
   readonly focus: ReturnType<typeof createFocus>
   readonly identity: IdentityApi
   readonly agent: Agent
+  readonly dictation: DictationApi
   readonly sync: SyncApi
   readonly words: RecoveryWordsApi
   readonly menu: { readonly vaults: VaultApi; readonly health: PluginHealthApi }
@@ -84,6 +87,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   const vaults = createVaultApi(clients, dir)
   const openVault = shallowRef<Vault>(await readOpenVault(vaults))
   const notes = createNoteApi(clients.notes)
+  const identity = createIdentityApi(clients.identity)
   const focus = createFocus()
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({
@@ -110,8 +114,9 @@ export async function startMobileApp(): Promise<MobileServices> {
     watchVault: (signal) => watchVaultChanges(clients.vault, signal),
     phone,
     focus,
-    identity: createIdentityApi(clients.identity),
+    identity,
     agent: createAgentApi(clients.connectionCalls),
+    dictation: createDictationApi(clients.connectionCalls, NumenCore, identity),
     sync: createSyncApi(plugins, syncService, () => openVault.value.id),
     menu: { vaults, health: createPluginHealthApi(transport) },
     openVault,

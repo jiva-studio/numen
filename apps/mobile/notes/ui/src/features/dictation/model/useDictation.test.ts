@@ -1,0 +1,196 @@
+import { create, fromBinary, toBinary } from '@bufbuild/protobuf'
+import { flushPromises } from '@vue/test-utils'
+import { WIRE_ERROR_CODE } from '@numen/core-client'
+import { createCoreTransport } from '@numen/core-client/testing'
+import { speech } from '@numen/plugin-sdk/contracts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, ref } from 'vue'
+import { asValue } from '@numen/result'
+import { createMobileClients } from '@/shared/api/clients'
+import { createDictationApi } from '../api/dictation'
+import { WORDS } from '../words'
+import { useDictation } from './useDictation'
+
+type CoreAnswers = Parameters<typeof createCoreTransport>[0]
+
+const SOURCE = 'audio-session'
+const frame = (text: string, isFinal = false) => ({
+  frame: {
+    case: 'data' as const,
+    value: toBinary(
+      speech.DictateFrameSchema,
+      create(speech.DictateFrameSchema, { text, isFinal }),
+    ),
+  },
+})
+const DONE = { frame: { case: 'done' as const, value: new Uint8Array() } }
+
+const scopes: ReturnType<typeof effectScope>[] = []
+afterEach(() => {
+  for (const scope of scopes.splice(0)) scope.stop()
+})
+
+function createDeferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
+function createCapture() {
+  return {
+    openAudio: vi.fn(async () => ({ sourceId: SOURCE })),
+    closeAudio: vi.fn(async (_request: { sourceId: string; shouldDiscard: boolean }) => undefined),
+    addListener: vi.fn(async () => ({ remove: async () => undefined })),
+  }
+}
+
+function createField(answers: CoreAnswers, capture = createCapture(), hasIdentity = true) {
+  const client = createMobileClients(createCoreTransport(answers)).connectionCalls
+  const api = createDictationApi(client, capture, {
+    getIdentity: async () =>
+      asValue(
+        hasIdentity ? { accountFingerprint: 'account', deviceFingerprint: 'phone' } : undefined,
+      ),
+  })
+  const message = ref('Buy ')
+  const scope = effectScope()
+  scopes.push(scope)
+  const dictation = scope.run(() => useDictation(message, () => api))!
+  return { message, capture, ...dictation }
+}
+
+describe('dictating into the phone message', () => {
+  it('replaces interim text with final text and keeps the unsent message after release', async () => {
+    const released = createDeferred<void>()
+    const requests: Array<{ sourceId: string; payloadSource: string; operation: string }> = []
+    const field = createField({
+      connectionCalls: {
+        async *call(request) {
+          requests.push({
+            sourceId: request.audioSourceId,
+            payloadSource: fromBinary(speech.DictateRequestSchema, request.payload).sourceId,
+            operation: request.operation,
+          })
+          yield frame('tomato')
+          await released.promise
+          yield frame('tomatoes', true)
+          yield frame('and')
+          yield frame('and seeds', true)
+          yield DONE
+        },
+      },
+    })
+
+    field.record('start')
+    await flushPromises()
+    expect(field.message.value).toBe('Buy tomato')
+    expect(requests).toStrictEqual([
+      { sourceId: SOURCE, payloadSource: SOURCE, operation: speech.OPERATION_DICTATE },
+    ])
+
+    field.record('stop')
+    await flushPromises()
+    expect(field.capture.closeAudio).toHaveBeenCalledWith({
+      sourceId: SOURCE,
+      shouldDiscard: false,
+    })
+    expect(field.isFinishing.value).toBe(true)
+
+    released.resolve()
+    await flushPromises()
+    expect(field.message.value).toBe('Buy tomatoes and seeds')
+    expect(field.isFinishing.value).toBe(false)
+    expect(field.error.value).toBeNull()
+  })
+
+  it('restores the typed text and cancels the stream when the hold is cancelled', async () => {
+    const released = createDeferred<void>()
+    const cancelCall = vi.fn(() => ({}))
+    const field = createField({
+      connectionCalls: {
+        async *call() {
+          yield frame('tomato')
+          await released.promise
+          yield frame('tomatoes', true)
+          yield DONE
+        },
+        cancelCall,
+      },
+    })
+
+    field.record('start')
+    await flushPromises()
+    expect(field.message.value).toBe('Buy tomato')
+
+    field.record('cancel')
+    released.resolve()
+    await flushPromises()
+    expect(field.message.value).toBe('Buy ')
+    expect(field.capture.closeAudio).toHaveBeenCalledWith({ sourceId: SOURCE, shouldDiscard: true })
+    expect(cancelCall).toHaveBeenCalledOnce()
+  })
+
+  it('discards the microphone session when permission arrives after the hold ends', async () => {
+    const opening = createDeferred<{ sourceId: string }>()
+    const capture = createCapture()
+    capture.openAudio.mockReturnValue(opening.promise)
+    const field = createField({}, capture)
+
+    field.record('start')
+    field.record('stop')
+    opening.resolve({ sourceId: SOURCE })
+    await flushPromises()
+
+    expect(field.capture.closeAudio).toHaveBeenCalledWith({ sourceId: SOURCE, shouldDiscard: true })
+    expect(field.message.value).toBe('Buy ')
+    expect(field.isFinishing.value).toBe(false)
+    expect(field.error.value).toBeNull()
+  })
+
+  it('shows a microphone denial without changing the message', async () => {
+    const capture = createCapture()
+    capture.openAudio.mockRejectedValue({ code: 'microphone-denied' })
+    const field = createField({}, capture)
+    field.record('start')
+    await flushPromises()
+
+    expect(field.error.value).toBe(WORDS.microphoneDenied)
+    expect(field.message.value).toBe('Buy ')
+  })
+
+  it('asks the person to sign in when no connection and no identity are available', async () => {
+    const field = createField(
+      {
+        connectionCalls: {
+          async *call() {
+            yield { frame: { case: 'failure', value: { error: WIRE_ERROR_CODE.NO_CONNECTION } } }
+          },
+        },
+      },
+      createCapture(),
+      false,
+    )
+    field.record('start')
+    await flushPromises()
+
+    expect(field.error.value).toBe(WORDS.notSignedIn)
+  })
+
+  it('stops the microphone and shows when no connection can dictate', async () => {
+    const field = createField({
+      connectionCalls: {
+        async *call() {
+          yield { frame: { case: 'failure', value: { error: WIRE_ERROR_CODE.NO_CONNECTION } } }
+        },
+      },
+    })
+    field.record('start')
+    await flushPromises()
+
+    expect(field.error.value).toBe(WORDS.noConnection)
+    expect(field.capture.closeAudio).toHaveBeenCalledWith({ sourceId: SOURCE, shouldDiscard: true })
+    expect(field.message.value).toBe('Buy ')
+  })
+})

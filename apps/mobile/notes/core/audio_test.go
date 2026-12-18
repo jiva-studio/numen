@@ -29,13 +29,13 @@ func TestTheMicrophoneWritesIntoAnOpenSessionUntilItIsClosed(t *testing.T) {
 	started := startCoreWithAGraph(t)
 	id := openAudio(t, started)
 
-	if err := started.GetAudio().Write(id, []byte{0x10, 0x00, 0x20, 0x00}); err != nil {
-		t.Fatalf("writing an open session: %v", err)
+	if isWritten, err := started.GetAudio().Write(id, []byte{0x10, 0x00, 0x20, 0x00}); !isWritten || err != nil {
+		t.Fatalf("writing an open session = %t, %v", isWritten, err)
 	}
 	started.GetAudio().Close(id)
 
-	if err := started.GetAudio().Write(id, []byte{0x30, 0x00}); err == nil {
-		t.Fatal("a closed session took sound")
+	if isWritten, err := started.GetAudio().Write(id, []byte{0x30, 0x00}); isWritten || err != nil {
+		t.Errorf("writing a closed session = %t, %v, want false without error", isWritten, err)
 	}
 }
 
@@ -48,8 +48,8 @@ func TestSuspendClosesEveryAudioSession(t *testing.T) {
 	}
 
 	for _, id := range []string{first, second} {
-		if err := started.GetAudio().Write(id, []byte{0x10, 0x00}); err == nil {
-			t.Errorf("session %s took sound after Suspend", id)
+		if isWritten, err := started.GetAudio().Write(id, []byte{0x10, 0x00}); isWritten || err != nil {
+			t.Errorf("writing session %s after Suspend = %t, %v, want false without error", id, isWritten, err)
 		}
 	}
 }

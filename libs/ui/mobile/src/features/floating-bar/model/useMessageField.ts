@@ -8,6 +8,7 @@ export interface MessageFieldPorts {
   readonly text: Ref<string>
   readonly isOpen: Ref<boolean>
   readonly isPinned: () => boolean
+  readonly hasDictationStatus?: () => boolean
   readonly timer: Timer
   readonly send: (text: string) => void
   readonly record: (step: 'start' | 'stop' | 'cancel') => void
@@ -26,8 +27,8 @@ export interface MessageField {
  * The meaning of each press of the agent button. A tap opens the field, or
  * sends its text. A hold records into the field while the finger is down:
  * the caller writes the recognized words into the text, and a cancelled hold puts the
- * text back as it was. A hold that opened the field and left it empty closes
- * it again. A pinned field is never closed.
+ * text back as it was. A kept hold with dictation feedback leaves the field
+ * open for the final text. A pinned field is never closed.
  */
 export function useMessageField(ports: MessageFieldPorts): MessageField {
   let textBefore = ''
@@ -61,6 +62,7 @@ export function useMessageField(ports: MessageFieldPorts): MessageField {
     onHoldEnd: (isKept) => {
       if (isKept) {
         ports.record('stop')
+        if (ports.hasDictationStatus?.()) return
       } else {
         ports.record('cancel')
         ports.text.value = textBefore

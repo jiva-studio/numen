@@ -217,6 +217,8 @@ function onBack(): void {
     v-model:open="agentTalk.isChoosing.value"
     :models="agentTalk.models.models.value"
     :in-use="agentTalk.inUse.value"
+    :is-loading="agentTalk.models.isLoading.value"
+    :problem="agentTalk.models.problem.value"
     @choose="agentTalk.models.choose"
   />
   <HomeNotice :text="notice.text.value" @dismiss="notice.dismiss" />
