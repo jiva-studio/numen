@@ -1,6 +1,7 @@
 package container
 
 import (
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/audiosession"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/searchwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
@@ -14,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/contenttypeport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
+	audiousecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/audio"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/license"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/plugindependency"
@@ -127,15 +129,17 @@ type pluginProviders struct {
 // PluginEndpoints connects the host RPC services and the providers served by plugins.
 type PluginEndpoints struct {
 	workLock run.Lock
-	Endpoint *hostendpoint.Services
 	lender   *hostendpoint.Lender
+	audio    *audiosession.Sessions
 	pluginProviders
 }
 
 // CreatePluginHost connects the process and management roles to their consumers.
 func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*PluginExecution, *PluginPreferences, *PluginEndpoints) {
 	lender := hostendpoint.NewLender()
-	lent := lendHostEndpoint(management, roles, lender)
+	audio := audiosession.New()
+	lender.Update(func(l *hostendpoint.Lent) { l.Audio = audiousecase.NewReadAudio(audio) })
+	lendHostEndpoint(management, roles, lender)
 	types := plugin.NewConnectionTypes(management.Registry)
 	detection := providerbridge.NewDetection(types, providerbridge.NewQuestionSource(management.Activation), roles.clock)
 	management.Activation.SetOnStart(detection.DetectInBackground)
@@ -192,8 +196,8 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 		detection: detection,
 	}
 	endpoints := &PluginEndpoints{
-		Endpoint: lent,
-		lender:   lender,
+		lender: lender,
+		audio:  audio,
 		pluginProviders: pluginProviders{
 			detection:          detection,
 			rowOptions:         connection.NewLists(roles.Storage, management.Config),
@@ -204,7 +208,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 	return exec, prefs, endpoints
 }
 
-func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision, lender *hostendpoint.Lender) *hostendpoint.Services {
+func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision, lender *hostendpoint.Lender) {
 	services := hostendpoint.NewServices(lender.Get)
 	toolHost := plugin.NewToolHost(management.Activation, management.Registry)
 	manifests := pluginmanifest.Open(management.Registry, plugin.NewServingLookups(management.Registry, management.Requirements), processes.Failures)
@@ -225,5 +229,4 @@ func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision
 		accounts = hostendpoint.AccountCalls{Account: processes.account, Restore: processes.account, Link: processes.accountLink, Chain: processes.accountLink}
 	}
 	processes.Endpoint.Replace(hostendpoint.NewServer(hostendpoint.Address, callers, accounts))
-	return services
 }

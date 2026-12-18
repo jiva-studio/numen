@@ -15,12 +15,14 @@ const (
 )
 
 // Request is one call a plugin asks for: the name of the operation, the payload of its contract and whose
-// action it serves. Preferred is the row the call asks first, nil for the rows in their order.
+// action it serves. Preferred is the row the call asks first, nil for the rows in their order. AudioSourceID
+// names the audio session the operation reads, empty for none; the core routes it to the plugin of the row it calls.
 type Request struct {
-	Operation string
-	Payload   []byte
-	Priority  Priority
-	Preferred *PreferredRow
+	Operation     string
+	Payload       []byte
+	Priority      Priority
+	Preferred     *PreferredRow
+	AudioSourceID string
 }
 
 // PreferredRow is a connection among the rows of the plugin for the operation, asked before the other

@@ -18,10 +18,13 @@ import (
 // done payload, connection.ErrNoConnection where the plugin has no row for the operation,
 // *connection.AllFailedError where every row failed, *connection.StoppedError where a connection found the
 // request wrong, the error of send where send fails, and the error of the context where the call was
-// canceled.
+// canceled. The audio session the request names is dropped once the call ends.
 func (c *Calls) Call(ctx context.Context, callerPluginID string, request modelcall.Request, send modelcall.Send) ([]byte, error) {
+	if request.AudioSourceID != "" {
+		defer c.services.dropAudio(request.AudioSourceID)
+	}
 	isStarted := false
-	return callRows(ctx, c, callRequest{callerPluginID, request.Operation, request.Priority, request.Preferred}, func(
+	return callRows(ctx, c, callRequest{callerPluginID, request.Operation, request.Priority, request.Preferred, request.AudioSourceID}, func(
 		ctx context.Context, provider connectionport.Provider, call modelcall.ProviderCall,
 	) ([]byte, error) {
 		call.Priority = request.Priority

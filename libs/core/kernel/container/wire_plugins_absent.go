@@ -5,6 +5,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginmanifest"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/audiosession"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/contenttype"
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -44,6 +45,5 @@ func newAbsentPreferences() *PluginPreferences {
 }
 
 func newAbsentEndpoints() *PluginEndpoints {
-	lender := hostendpoint.NewLender()
-	return &PluginEndpoints{Endpoint: hostendpoint.NewServices(lender.Get), lender: lender}
+	return &PluginEndpoints{lender: hostendpoint.NewLender(), audio: audiosession.New()}
 }

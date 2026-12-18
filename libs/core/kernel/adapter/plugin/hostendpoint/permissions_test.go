@@ -30,6 +30,7 @@ func getMountedServices() []string {
 		numenv1connect.HostVaultServiceName, numenv1connect.VaultsServiceName,
 		numenv1connect.HostFileServiceName, numenv1connect.HostNoteServiceName,
 		numenv1connect.HostLinkServiceName, numenv1connect.HostCacheServiceName,
+		numenv1connect.HostAudioServiceName,
 	}
 }
 

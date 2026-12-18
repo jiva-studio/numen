@@ -28,7 +28,7 @@ func TestPluginOpenVaultAfterSwitchPromptClosesShowsVault(t *testing.T) {
 		t.Fatal("closing the prompt never completed the flush request")
 	}
 
-	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
+	list := container.GetPluginEndpoint(f.cfg.Endpoints).GetPluginVaultList()
 	select {
 	case err := <-callOpenVault(t.Context(), list, f.second.ID):
 		if err != nil {
@@ -48,7 +48,7 @@ func TestPluginCanEditTheShownVaultWhileTheWindowDrainsWrites(t *testing.T) {
 	<-writes.Seal()
 	defer writes.Open()
 
-	access := f.cfg.Endpoints.Endpoint.GetPluginVault()
+	access := container.GetPluginEndpoint(f.cfg.Endpoints).GetPluginVault()
 	trashed, _, err := access.Arranger.RemoveNote(t.Context(), entropy)
 	if err != nil || trashed == "" {
 		t.Fatalf("plugin removal returned %q, %v", trashed, err)
