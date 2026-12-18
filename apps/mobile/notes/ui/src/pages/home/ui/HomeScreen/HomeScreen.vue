@@ -77,7 +77,7 @@ const newNote = useNewNote({
   onFocus: (path) => emit('focus', path),
   onError: notice.show,
 })
-const agentTalk = useAgentTalk({
+const { talk, ...agentTalk } = useAgentTalk({
   agent: props.agent,
   vaultId: props.vault.id,
   chats: props.chats,
@@ -88,7 +88,6 @@ const agentTalk = useAgentTalk({
     getAgentScreen(view.value, pages.page.value, props.plexPath || items.openingPath.value),
   onError: notice.show,
 })
-const { talk } = agentTalk
 
 const noteFile = computed(() => findPageFile(items.files.value, pages.shown.value))
 const chat = computed(() => findPageChat(talk.chats.value, pages.shown.value))
