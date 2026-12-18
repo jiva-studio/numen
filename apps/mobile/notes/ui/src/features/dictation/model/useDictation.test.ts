@@ -65,7 +65,7 @@ function createField(
   const scope = effectScope()
   scopes.push(scope)
   const dictation = scope.run(() => useDictation(message, () => api, getLanguage))!
-  return { message, capture, ...dictation }
+  return { message, capture, dispose: () => scope.stop(), ...dictation }
 }
 
 describe('dictating into the phone message', () => {
@@ -98,6 +98,70 @@ describe('dictating into the phone message', () => {
     preference.resolve('sr')
     await flushPromises()
     expect(sent).toEqual(['sr'])
+  })
+
+  it('submits the captured audio in the saved language after the hold is released', async () => {
+    const preference = createDeferred<DictationLanguage>()
+    const sent: Array<{ language: string; sourceId: string }> = []
+    const field = createField(
+      {
+        connectionCalls: {
+          async *call(request) {
+            const { language, sourceId } = fromBinary(speech.DictateRequestSchema, request.payload)
+            sent.push({ language, sourceId })
+            yield frame('tomatoes', true)
+            yield DONE
+          },
+        },
+      },
+      createCapture(),
+      true,
+      () => preference.promise,
+    )
+
+    field.record('start')
+    await flushPromises()
+    field.record('stop')
+    await flushPromises()
+    expect(field.capture.closeAudio).toHaveBeenCalledExactlyOnceWith({
+      sourceId: SOURCE,
+      shouldDiscard: false,
+    })
+    expect(sent).toEqual([])
+    expect(field.isFinishing.value).toBe(true)
+
+    preference.resolve('sr')
+    await flushPromises()
+    expect(sent).toEqual([{ language: 'sr', sourceId: SOURCE }])
+    expect(field.message.value).toBe('Buy tomatoes')
+    expect(field.isFinishing.value).toBe(false)
+  })
+
+  it.each(['cancel', 'dispose'] as const)('discards audio on %s before the saved language arrives', async (step) => {
+    const preference = createDeferred<DictationLanguage>()
+    const call = vi.fn(async function* () {
+      yield DONE
+    })
+    const field = createField(
+      { connectionCalls: { call } },
+      createCapture(),
+      true,
+      () => preference.promise,
+    )
+
+    field.record('start')
+    await flushPromises()
+    if (step === 'cancel') field.record('cancel')
+    else field.dispose()
+
+    preference.resolve('sr')
+    await flushPromises()
+    expect(field.capture.closeAudio).toHaveBeenCalledExactlyOnceWith({
+      sourceId: SOURCE,
+      shouldDiscard: true,
+    })
+    expect(call).not.toHaveBeenCalled()
+    expect(field.message.value).toBe('Buy ')
   })
 
   it('sends the language selected when the hold starts', async () => {
