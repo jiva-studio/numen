@@ -69,7 +69,7 @@ function onVaultOpened(vault: Vault): void {
           @change="services.phone.emitVaultChange"
         />
       </template>
-      <template #sync="{ dictation: settings }">
+      <template #sync="{ dictation: settings, openSearch }">
         <AppSettings
           :identity="services.identity"
           :sync="services.sync"
@@ -77,6 +77,7 @@ function onVaultOpened(vault: Vault): void {
           :language="language"
           :is-dictation-open="settings.isOpen.value"
           @open-dictation="settings.open"
+          @open-search="openSearch"
         />
       </template>
       <template #search-settings>

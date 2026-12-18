@@ -17,12 +17,20 @@ defineProps<{
 }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ 'open-dictation': [] }>()
+const emit = defineEmits<{ 'open-dictation': []; 'open-search': [] }>()
 </script>
 
 <template>
   <SyncPage v-show="!isDictationOpen" :identity="identity" :sync="sync" :words="words">
     <template #preferences>
+      <Button
+        class="app-settings__action"
+        variant="outline"
+        data-testid="open-search-settings"
+        @click="emit('open-search')"
+      >
+        {{ WORDS.search }}
+      </Button>
       <Button
         class="app-settings__action"
         variant="outline"

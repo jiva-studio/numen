@@ -20,12 +20,16 @@ export function usePage() {
     shown,
     layer: computed(() => (page.value === null ? 'views' : 'page')),
     open,
+    openSearchSettings: (): void => open({ kind: 'search-settings', fromSettings: true }),
     dictation: {
       isOpen: isDictationOpen,
       open: (): void => open({ kind: 'sync', section: 'dictation' }),
     },
     back: (): void => {
-      if (isDictationOpen.value) {
+      if (
+        isDictationOpen.value ||
+        (page.value?.kind === 'search-settings' && page.value.fromSettings)
+      ) {
         open({ kind: 'sync' })
         return
       }

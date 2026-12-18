@@ -176,7 +176,7 @@ function onBack(): void {
         @choose-model="agentTalk.chooseModel"
       />
       <div v-else-if="pages.page.value?.kind === 'sync'" class="home-screen__panel">
-        <slot name="sync" :dictation="pages.dictation" />
+        <slot name="sync" :dictation="pages.dictation" :open-search="pages.openSearchSettings" />
       </div>
       <div v-else-if="pages.page.value?.kind === 'search-settings'" class="home-screen__panel">
         <slot name="search-settings" />

@@ -145,7 +145,7 @@ func hasCurrentVectors(ctx context.Context, t *testing.T, clients phoneClients, 
 		t.Fatalf("ListVectorRecipes: %v", err)
 	}
 	return slices.ContainsFunc(listed.Msg.GetRecipes(), func(recipe *v1.VectorRecipe) bool {
-		return recipe.GetIsCurrent() && int(recipe.GetWidth()) == width
+		return recipe.GetIsCurrent() && int(recipe.GetWidth()) == width && recipe.GetSize() > 0
 	})
 }
 
@@ -162,9 +162,19 @@ func waitForQueryEmbedded(ctx context.Context, t *testing.T, clients phoneClient
 // query through Compute without a new start. Before, it embeds nothing; turned off again, search finds by the words
 // and sends Compute nothing.
 func TestTheWindowTurnsSemanticSearchOnThroughNumenCompute(t *testing.T) {
+	const paraphrase = "wetland wildlife"
 	stand := startComputeStandIn(t)
 	model := embedding.GetComputeModel()
 	stand.compute.SetModel(model.Name, model.Dimensions)
+	stand.compute.SetVectorizer(func(text string, width int) []float32 {
+		vector := make([]float32, width)
+		if strings.Contains(text, paraphrase) || strings.Contains(text, "heron stands still") {
+			vector[0] = 1
+		} else {
+			vector[1] = 1
+		}
+		return vector
+	})
 	p, _ := startPhoneOnCompute(t, stand)
 	clients := newPhoneClients(p)
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
@@ -186,7 +196,15 @@ func TestTheWindowTurnsSemanticSearchOnThroughNumenCompute(t *testing.T) {
 
 	turnSemanticSearchOn(ctx, t, clients, plugin.GetId(), findComputeRow(ctx, t, clients))
 	waitFor(ctx, t, "the vectors of Numen Compute", func() bool { return hasCurrentVectors(ctx, t, clients, model.Dimensions) })
-	waitForQueryEmbedded(ctx, t, clients, stand)
+	if found := findPaths(ctx, t, clients, paraphrase, v1.SearchMode_SEARCH_MODE_WORDS); len(found) != 0 {
+		t.Fatalf("searching by words found %v, want no matches for %q", found, paraphrase)
+	}
+	waitFor(ctx, t, "the note found by meaning", func() bool {
+		return slices.Contains(findPaths(ctx, t, clients, paraphrase, v1.SearchMode_SEARCH_MODE_MEANING), "Heron.md")
+	})
+	if !hasQueryEmbedded(stand.compute.ListEmbedRequests()) {
+		t.Fatal("Numen Compute did not embed the search query")
+	}
 
 	writeSearchSettings(ctx, t, clients, plugin.GetId(), map[string]any{"enabled": false})
 	waitFor(ctx, t, "a search that does not reach Numen Compute", func() bool {

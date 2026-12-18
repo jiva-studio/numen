@@ -34,7 +34,8 @@ function createGardenSearch() {
   const asked: string[] = []
   const signals: AbortSignal[] = []
   const search: Pick<FileApi, 'findText'> = {
-    findText: (query, signal): Promise<Result<ReadonlyMap<string, string>>> => {
+    findText: (query, signal, mode): Promise<Result<ReadonlyMap<string, string>>> => {
+      if (mode === 'meaning') return Promise.resolve(asValue(new Map()))
       asked.push(query)
       signals.push(signal)
       if (query === 'fail') return Promise.resolve(asFailure('the index is closed'))
@@ -78,6 +79,52 @@ const settle = async () => {
 }
 
 describe('useTextSearch', () => {
+  it('publishes word matches while semantic search is still waiting', async () => {
+    const query = ref('')
+    const held = createHeldTimer()
+    let resolveMeaning!: (value: Result<ReadonlyMap<string, string>>) => void
+    const meaning = new Promise<Result<ReadonlyMap<string, string>>>((resolve) => {
+      resolveMeaning = resolve
+    })
+    const scope = effectScope()
+    const { excerpts } = scope.run(() =>
+      useTextSearch({
+        query,
+        timer: held.timer,
+        onError: (error) => {
+          throw new Error(error)
+        },
+        search: {
+          findText: (_query, _signal, mode) =>
+            mode === 'words'
+              ? Promise.resolve(asValue(new Map([['Beds.md', 'Marigolds bloom here']])))
+              : meaning,
+        },
+      }),
+    )!
+
+    query.value = 'marigolds'
+    await nextTick()
+    held.runAll()
+    await settle()
+    expect([...excerpts.value]).toEqual([['Beds.md', 'Marigolds bloom here']])
+
+    resolveMeaning(
+      asValue(
+        new Map([
+          ['Beds.md', 'Flowers'],
+          ['Fence.md', 'A border of yellow flowers'],
+        ]),
+      ),
+    )
+    await settle()
+    expect([...excerpts.value]).toEqual([
+      ['Beds.md', 'Marigolds bloom here'],
+      ['Fence.md', 'A border of yellow flowers'],
+    ])
+    scope.stop()
+  })
+
   it('finds the notes whose text holds the query once the typing pauses', async () => {
     const { query, held, garden, text } = mountSearch()
 

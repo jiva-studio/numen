@@ -10,7 +10,7 @@ import { createMobileClients } from '@/shared/api/clients'
 import { createFileApi } from './files'
 
 describe('createFileApi.findText', () => {
-  it('asks for the query by its words and its meaning and answers each file once, best first', async () => {
+  it('asks for words or meaning and answers each file once, best first', async () => {
     const asked: { query: string; mode: number; searchId: string }[] = []
     const transport = createCoreTransport({
       search: {
@@ -28,7 +28,9 @@ describe('createFileApi.findText', () => {
     })
     const search = createFileApi(createMobileClients(transport))
 
-    const answer = await search.findText('june', new AbortController().signal)
+    const signal = new AbortController().signal
+    const answer = await search.findText('june', signal, 'words')
+    await search.findText('june', signal, 'meaning')
 
     expect(answer).toStrictEqual({
       ok: true,
@@ -37,9 +39,12 @@ describe('createFileApi.findText', () => {
         ['Plans/Watering schedule.md', 'Water the tomatoes in June'],
       ]),
     })
-    expect(asked).toHaveLength(1)
-    expect(asked[0]).toMatchObject({ query: 'june', mode: SEARCH_MODE.HYBRID })
+    expect(asked).toMatchObject([
+      { query: 'june', mode: SEARCH_MODE.WORDS },
+      { query: 'june', mode: SEARCH_MODE.MEANING },
+    ])
     expect(asked[0]?.searchId).not.toBe('')
+    expect(asked[0]?.searchId).not.toBe(asked[1]?.searchId)
   })
 
   it('cancels the search in the core by its id when the caller stops waiting', async () => {
@@ -61,7 +66,7 @@ describe('createFileApi.findText', () => {
     })
     const search = createFileApi(createMobileClients(transport))
 
-    await search.findText('june', controller.signal)
+    await search.findText('june', controller.signal, 'words')
 
     expect(cancelled).toStrictEqual([asked])
   })
@@ -76,7 +81,7 @@ describe('createFileApi.findText', () => {
     })
     const search = createFileApi(createMobileClients(transport))
 
-    const answer = await search.findText('june', new AbortController().signal)
+    const answer = await search.findText('june', new AbortController().signal, 'words')
 
     expect(answer).toStrictEqual({
       ok: false,

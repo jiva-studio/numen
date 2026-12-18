@@ -10,7 +10,7 @@ const EXCERPT_LIMIT = 150
 
 /** The search of the vault over `search`: by the words typed, and by their meaning too while semantic search is on. */
 export function createFindText(search: MobileClients['search']): FileApi['findText'] {
-  return async (query, signal) => {
+  return async (query, signal, mode) => {
     const searchId = crypto.randomUUID()
     // An aborted fetch does not end the call in the core, so the abort cancels it by its id.
     const cancel = () => {
@@ -19,7 +19,12 @@ export function createFindText(search: MobileClients['search']): FileApi['findTe
     signal.addEventListener('abort', cancel, { once: true })
     try {
       const answer = await search.searchText(
-        { query, limit: HIT_LIMIT, mode: SEARCH_MODE.HYBRID, searchId },
+        {
+          query,
+          limit: HIT_LIMIT,
+          mode: mode === 'words' ? SEARCH_MODE.WORDS : SEARCH_MODE.MEANING,
+          searchId,
+        },
         { signal },
       )
       const excerpts = new Map<string, string>()

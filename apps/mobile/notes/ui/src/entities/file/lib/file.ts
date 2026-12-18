@@ -11,6 +11,8 @@ export interface VaultFile {
   readonly isAbsent: boolean
 }
 
+export type TextSearchMode = 'words' | 'meaning'
+
 /** The calls of the file service, and the search of the text of the files, in the window's own types. */
 export interface FileApi {
   /** Every file of the vault, found by listing each folder from the root, ordered by title and then by path. */
@@ -20,7 +22,11 @@ export interface FileApi {
   /** Removes the bytes of a file from the phone; the vault keeps the file. */
   dropDownload(path: string): Promise<Result<null>>
   /** The matching file paths and their best excerpts, in search order. */
-  findText(query: string, signal: AbortSignal): Promise<Result<ReadonlyMap<string, string>>>
+  findText(
+    query: string,
+    signal: AbortSignal,
+    mode: TextSearchMode,
+  ): Promise<Result<ReadonlyMap<string, string>>>
 }
 
 const NOTE_EXTENSION = '.md'

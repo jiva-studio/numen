@@ -7,7 +7,7 @@ export type HomePage =
   | { readonly kind: 'recording'; readonly path: string; readonly title: string }
   | { readonly kind: 'chat'; readonly id: string }
   | { readonly kind: 'sync'; readonly section?: 'dictation' }
-  | { readonly kind: 'search-settings' }
+  | { readonly kind: 'search-settings'; readonly fromSettings?: boolean }
 
 export function getAgentScreen(
   view: string,
