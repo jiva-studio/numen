@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -57,12 +58,13 @@ func (b Binding) Open(ctx context.Context) (*Source, func() error, error) {
 }
 
 // OpenWatching opens the source as Open does, also when the plugin cannot describe it yet or is switched off.
-// The source passes the outcome of each read of its description to WatchReadError. Where no plugin declares
-// the source, there is none.
+// The source passes the outcome of each description read to WatchReadError. An absent source or safe mode
+// gives a nil source.
 func (b Binding) OpenWatching(ctx context.Context) (*Source, func() error, error) {
 	none := func() error { return nil }
 	source, err := OpenWatching(ctx, b.Activator, b.Plugins, b.Descriptions, nil, b.Clock)
-	if errors.Is(err, domain.ErrUnavailable) {
+	var unavailable *plugindomain.UnavailableError
+	if errors.Is(err, plugindomain.ErrSafeMode) || (errors.As(err, &unavailable) && unavailable.Reason == plugindomain.NotInstalled) {
 		return nil, none, nil
 	}
 	if err != nil {

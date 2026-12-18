@@ -41,6 +41,27 @@ func (failingActivator) ResolveCapability(string) (manifest.DiscoveredPlugin, er
 
 func (failingActivator) WatchPluginConfig(string, func()) func() { return func() {} }
 
+func (failingActivator) ListPlugins() []manifest.DiscoveredPlugin { return nil }
+
+func TestWatchingReportsSourceActivationFailure(t *testing.T) {
+	activator := failingActivator{}
+	binding := Binding{
+		Activator: activator,
+		Plugins:   PluginAccess{CapabilityResolver: activator, PluginLister: activator, ConfigWatcher: activator},
+		Clock:     testsupport.NewClock(),
+	}
+	source, closeSource, err := binding.OpenWatching(t.Context())
+	t.Cleanup(func() {
+		if closeErr := closeSource(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	var unavailable *plugindomain.UnavailableError
+	if source != nil || !errors.As(err, &unavailable) || unavailable.Reason != plugindomain.Failed {
+		t.Fatalf("opening a source that fails to start = %v, %v, want an activation failure", source, err)
+	}
+}
+
 // A plugin that cannot be opened after a setting is reported with its id, and no listener runs.
 func TestEmbedderReportsFailedOpenAfterSettingChange(t *testing.T) {
 	b := &Source{
