@@ -15,9 +15,9 @@ type PluginLister interface {
 	GetPluginInfos() []plugin.Info
 }
 
-// PluginServing reports whether a call to the plugin starts its process: it is enabled and the host holds every
+// PluginAvailability reports whether a call to the plugin starts its process: it is enabled and the host holds every
 // condition its backend requires.
-type PluginServing interface {
+type PluginAvailability interface {
 	CanServe(pluginID string) bool
 }
 

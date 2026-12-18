@@ -20,13 +20,13 @@ type Host interface {
 	GetPluginInfos() []plugindomain.Info
 	GetPlugin(id string) (manifest.DiscoveredPlugin, bool)
 	PluginSuspensions
-	PluginServing
+	PluginAvailability
 }
 
-// PluginResolver finds the installed plugin by ID and tells whether a call to it starts its process.
+// PluginResolver finds the installed plugin by ID and reports whether a call to it starts its process.
 type PluginResolver interface {
 	PluginLookup
-	PluginServing
+	PluginAvailability
 }
 
 // Manifests is the manifests of the plugins the host holds.

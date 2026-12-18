@@ -2,11 +2,9 @@ package plugin
 
 // Parts is what one plugin has and whether the host runs it.
 type Parts struct {
-	HasBackend  bool
-	HasFrontend bool
-	IsSuspended bool
-	// HasUnmetRequirement is whether the backend requires a condition of the host that does not hold, such as an
-	// identity, so a call to it starts nothing.
+	HasBackend          bool
+	HasFrontend         bool
+	IsSuspended         bool
 	HasUnmetRequirement bool
 	Name                string
 	TextKinds           map[string]string

@@ -31,7 +31,8 @@ func newRepositoryHandler(b *testing.B) *command.Handler {
 	if err := host.Management.Discovery.Discover(); err != nil {
 		b.Fatal(err)
 	}
-	commands := newUseCases(pluginmanifest.Open(host.Management.Registry, plugin.NewServingLookups(host.Management.Registry, host.Management.Requirements), host.Supervision.Failures), commandbridge.Open(pluginhost.Join(host)), host.Management.ContentTypes, nil)
+	manifests := pluginmanifest.Open(host.Management.Registry, plugin.NewServingLookups(host.Management.Registry, host.Management.Requirements), host.Supervision.Failures)
+	commands := newUseCases(manifests, commandbridge.Open(pluginhost.Join(host)), host.Management.ContentTypes, nil)
 	return newHandler(commands.withVersions(&versionItems{}))
 }
 
