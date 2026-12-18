@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef } from 'vue'
+import { ref, shallowRef } from 'vue'
 import type { AgentModel, ListModels } from '../lib/chat'
 
 /**
@@ -9,24 +9,32 @@ export function useAgentModels(list: ListModels) {
   const models = shallowRef<readonly AgentModel[]>([])
   const chosen = shallowRef<AgentModel | null>(null)
   const problem = ref('')
-  const pending = ref(0)
+  const isLoading = ref(false)
+  let pending: Promise<void> | undefined
 
-  async function load(): Promise<void> {
-    pending.value++
-    try {
-      const listed = await list()
-      problem.value = listed.ok ? '' : listed.error
-      if (listed.ok) models.value = listed.value
-    } finally {
-      pending.value--
-    }
+  async function readModels(): Promise<void> {
+    const listed = await list()
+    problem.value = listed.ok ? '' : listed.error
+    if (listed.ok) models.value = listed.value
+  }
+
+  function load(): Promise<void> {
+    if (pending) return pending
+    isLoading.value = true
+    pending = Promise.resolve()
+      .then(readModels)
+      .finally(() => {
+        pending = undefined
+        isLoading.value = false
+      })
+    return pending
   }
 
   return {
     models,
     chosen,
     problem,
-    isLoading: computed(() => pending.value > 0),
+    isLoading,
     load,
     choose: (model: AgentModel): void => {
       chosen.value = model
