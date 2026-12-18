@@ -1,4 +1,3 @@
-// https://developers.deepgram.com/docs/models-languages-overview#nova-3
 export const DICTATION_LANGUAGES = [
   ['ab', 'Abkhazian'],
   ['ady', 'Adyghe'],
