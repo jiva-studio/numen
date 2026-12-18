@@ -19,11 +19,7 @@ import { startMobileApp } from './startMobileApp'
 const { value: services, errorMessage: startError } = useAppStart(startMobileApp)
 const message = ref('')
 const language = useDictationLanguage()
-const dictation = useDictation(
-  message,
-  () => services.value?.dictation,
-  () => language.language.value,
-)
+const dictation = useDictation(message, () => services.value?.dictation, language.getLanguage)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onVaultOpened(vault: Vault): void {

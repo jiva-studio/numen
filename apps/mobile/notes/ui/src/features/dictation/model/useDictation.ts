@@ -38,7 +38,7 @@ function watchMicrophone(
 export function useDictation(
   message: Ref<string>,
   getApi: () => DictationApi | undefined,
-  getLanguage: () => DictationLanguage = () => 'auto',
+  getLanguage: () => DictationLanguage | Promise<DictationLanguage> = () => 'auto',
 ) {
   const error = ref<string | null>(null)
   const isFinishing = ref(false)

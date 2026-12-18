@@ -11,15 +11,18 @@ export function useDictationLanguage(preferences: DevicePreferences = createDevi
   const language = ref<DictationLanguage>('auto')
   const isBusy = ref(true)
   const error = ref('')
+  let hasLoaded = false
 
-  async function load(): Promise<void> {
+  async function load(): Promise<DictationLanguage> {
     try {
       language.value = readDictationLanguage(await preferences.getItem(KEY))
     } catch {
       error.value = WORDS.languageLoadError
     } finally {
+      hasLoaded = true
       isBusy.value = false
     }
+    return language.value
   }
 
   async function save(value: DictationLanguage): Promise<void> {
@@ -36,6 +39,12 @@ export function useDictationLanguage(preferences: DevicePreferences = createDevi
     }
   }
 
-  runInBackground(load(), reportFailure)
-  return { language, isBusy, error, save }
+  const initialLanguage = load()
+  runInBackground(initialLanguage, reportFailure)
+
+  function getLanguage(): DictationLanguage | Promise<DictationLanguage> {
+    return hasLoaded ? language.value : initialLanguage
+  }
+
+  return { language, isBusy, error, getLanguage, save }
 }

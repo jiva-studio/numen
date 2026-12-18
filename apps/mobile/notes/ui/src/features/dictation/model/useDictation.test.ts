@@ -11,6 +11,7 @@ import { createDictationApi } from '../api/dictation'
 import type { DictationLanguage } from '../lib/language'
 import { WORDS } from '../words'
 import { useDictation } from './useDictation'
+import { useDictationLanguage } from './useDictationLanguage'
 
 type CoreAnswers = Parameters<typeof createCoreTransport>[0]
 
@@ -51,7 +52,7 @@ function createField(
   answers: CoreAnswers,
   capture = createCapture(),
   hasIdentity = true,
-  getLanguage?: () => DictationLanguage,
+  getLanguage?: () => DictationLanguage | Promise<DictationLanguage>,
 ) {
   const client = createMobileClients(createCoreTransport(answers)).connectionCalls
   const api = createDictationApi(client, capture, {
@@ -68,6 +69,37 @@ function createField(
 }
 
 describe('dictating into the phone message', () => {
+  it('opens the microphone during startup and sends the saved language on the first hold', async () => {
+    const preference = createDeferred<string>()
+    const language = useDictationLanguage({
+      getItem: () => preference.promise,
+      setItem: vi.fn(),
+    })
+    const sent: string[] = []
+    const field = createField(
+      {
+        connectionCalls: {
+          async *call(request) {
+            sent.push(fromBinary(speech.DictateRequestSchema, request.payload).language)
+            yield DONE
+          },
+        },
+      },
+      createCapture(),
+      true,
+      language.getLanguage,
+    )
+
+    field.record('start')
+    await flushPromises()
+    expect(field.capture.openAudio).toHaveBeenCalledOnce()
+    expect(sent).toEqual([])
+
+    preference.resolve('sr')
+    await flushPromises()
+    expect(sent).toEqual(['sr'])
+  })
+
   it('sends the language selected when the hold starts', async () => {
     const opening = createDeferred<{ sourceId: string }>()
     const capture = createCapture()

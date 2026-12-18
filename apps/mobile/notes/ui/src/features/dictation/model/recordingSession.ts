@@ -4,7 +4,7 @@ import type { DictationLanguage } from '../lib/language'
 /** One microphone capture and its recognized text. */
 export interface RecordingSession {
   readonly before: string
-  readonly language: DictationLanguage
+  readonly language: DictationLanguage | Promise<DictationLanguage>
   readonly api: DictationApi
   readonly controller: AbortController
   readonly final: string[]
@@ -16,7 +16,7 @@ export interface RecordingSession {
 export function createRecordingSession(
   api: DictationApi,
   before: string,
-  language: DictationLanguage,
+  language: DictationLanguage | Promise<DictationLanguage>,
 ): RecordingSession {
   return { api, before, language, controller: new AbortController(), final: [], interim: '' }
 }
@@ -39,12 +39,13 @@ export async function followRecording(
     return
   }
   session.sourceId = opened.value
-  if (listener.isListening()) {
+  const language = listener.isListening() ? await session.language : undefined
+  if (language !== undefined && listener.isListening()) {
     const answer = await session.api.follow(
       opened.value,
       session.controller.signal,
       listener.onFrame,
-      session.language,
+      language,
     )
     if (!answer.ok) {
       listener.onError(answer.error)
