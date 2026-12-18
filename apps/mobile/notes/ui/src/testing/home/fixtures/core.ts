@@ -148,8 +148,9 @@ export function createStoryCore() {
       },
     },
     pluginHealth: {
-      watchHealth: async function* () {
+      watchHealth: async function* (_request, context) {
         yield { items: [COMPUTE_LIMIT] }
+        await new Promise((resolve) => context.signal.addEventListener('abort', resolve))
       },
     },
     search: {
@@ -180,5 +181,5 @@ export function createStoryCore() {
       return Promise.resolve(asValue(openId))
     },
   }
-  return { clients: { ...createMobileClients(transport), remoteVaults }, getVault }
+  return { clients: { ...createMobileClients(transport), remoteVaults }, transport, getVault }
 }

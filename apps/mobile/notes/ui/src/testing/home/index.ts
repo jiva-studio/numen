@@ -43,7 +43,7 @@ export function createStoryPhone() {
     files: createFileApi(core.clients),
     vaults: createVaultApi(core.clients, '/phone'),
     identity: IDENTITY,
-    health: createPluginHealthApi(core.clients.pluginHealth),
+    health: createPluginHealthApi(core.transport),
     watch: watchNothing,
   }
 }

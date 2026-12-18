@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest'
 import { effectScope, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { createCoreTransport } from '@numen/core-client/testing'
-import { createMobileClients } from '@/shared/api/clients'
 import { createPluginHealthApi } from '../api/health'
 import { usePluginHealth } from './usePluginHealth'
 
@@ -27,7 +26,7 @@ function createHealthCore() {
       },
     },
   })
-  return { api: createPluginHealthApi(createMobileClients(transport).pluginHealth), streams }
+  return { api: createPluginHealthApi(transport), streams }
 }
 
 describe('the health items of the plugins', () => {

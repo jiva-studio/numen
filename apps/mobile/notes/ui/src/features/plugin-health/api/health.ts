@@ -1,11 +1,10 @@
 /** The health items of the plugins, read through the plugin health service of the core. */
-import { createHealthClient } from '@numen/core-client'
-import type { MobileClients } from '@/shared/api/clients'
+import { createHealthClient, createPluginHealthRpc, type Transport } from '@numen/core-client'
 import type { HealthLine } from '../lib/line'
 
-/** The health items of every plugin over `pluginHealth`. */
-export const createPluginHealthApi = (pluginHealth: MobileClients['pluginHealth']) => {
-  const health = createHealthClient(pluginHealth)
+/** The health items of every plugin over the transport of the core. */
+export const createPluginHealthApi = (transport: Transport) => {
+  const health = createHealthClient(createPluginHealthRpc(transport))
   return {
     /** The items of every plugin as lines until the signal aborts: at once and again on every change. */
     watchHealthLines: async function* (signal: AbortSignal): AsyncGenerator<readonly HealthLine[]> {
