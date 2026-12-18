@@ -33,7 +33,7 @@ func newTranscribeCommand(transcriber *transcribe.Transcriber, open openModel) c
 }
 
 func listModels(context.Context, string) ([]command.Item, error) {
-	models := settings.GetModels()
+	models := getCommandModels()
 	items := make([]command.Item, 0, len(models))
 	for _, one := range models {
 		items = append(items, command.Item{ID: one.Name, Title: "On this device · " + one.Title})
