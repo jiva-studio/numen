@@ -98,9 +98,13 @@ function onKeyDown(event: KeyboardEvent): void {
   >
     <div
       class="message-field__box"
+      :class="{ 'message-field__box--has-leading': isPinned && $slots.leading }"
       :style="{ insetInlineStart: startInset }"
       :inert="!state.isOpen || undefined"
     >
+      <span v-if="isPinned && $slots.leading" class="message-field__leading">
+        <slot name="leading" />
+      </span>
       <label class="message-field__grow" :style="slideStyle" :data-text="`${text} `">
         <span class="message-field__label">{{ words.fieldLabel }}</span>
         <textarea
@@ -182,7 +186,7 @@ function onKeyDown(event: KeyboardEvent): void {
     inset-inline-start var(--numen-motion-float) var(--numen-easing);
 }
 
-.message-field--pinned .message-field__box {
+.message-field--pinned .message-field__box:not(.message-field__box--has-leading) {
   padding-inline-start: 1.25rem;
 }
 
@@ -240,10 +244,14 @@ function onKeyDown(event: KeyboardEvent): void {
   white-space: nowrap;
 }
 
+.message-field__leading,
 .message-field__close {
   position: absolute;
   inset-inline-start: 0.5rem;
   inset-block-end: 0.4375rem;
+}
+
+.message-field__close {
   display: grid;
   place-items: center;
   inline-size: 2.5rem;

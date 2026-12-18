@@ -290,6 +290,17 @@ describe('the home screen', () => {
     expect(home.get('section[aria-label="Chats"]').text()).toContain('Water the beans')
   })
 
+  it('returns to the chat list from Back inside the message field', async () => {
+    const home = await mountHome()
+    await tap(home, 'button[aria-label="Chats"]')
+    await tap(home, '.chats-view__row')
+    expect(isCurrent(home, 'Page')).toBe(true)
+    expect(home.findAll('[data-testid="back"]')).toHaveLength(1)
+
+    await tap(home, '.message-field__box [data-testid="back"]')
+    expect(isCurrent(home, 'Chats')).toBe(true)
+  })
+
   it('opens Numen Sync, where the identity is made, for a message sent on a phone with no identity', async () => {
     const phone = createStoryPhone()
     const asked: Question[] = []
