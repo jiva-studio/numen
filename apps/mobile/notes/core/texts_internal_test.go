@@ -12,7 +12,7 @@ import (
 func TestFileTextFilterReadsTheCommandWithOuterBearerWhitespace(t *testing.T) {
 	const token = "test-token"
 	body := strings.NewReader(`{"command":"app:file.createText"}`)
-	request := httptest.NewRequest(http.MethodPost, numenv1connect.CommandServiceRunPluginCommandProcedure, body)
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, numenv1connect.CommandServiceRunPluginCommandProcedure, body)
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Authorization", "\u00a0Bearer "+token+"\u00a0")
 	request.ContentLength = -1
