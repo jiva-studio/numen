@@ -61,7 +61,11 @@ export function createPluginDeclarations(deps: PluginDeclarationsDeps) {
     writeIssue: pluginReports.writeIssue,
   })
   const handlers = createBackendHandlers({
-    getHandlers: () => declarationState.contributions.handlers.value,
+    getHandlers: () =>
+      declarationState.contributions.handlers.value?.map((one) => ({
+        ...one,
+        pluginName: catalog.getName(one.pluginId),
+      })),
     list: itemLists.listItems,
     run: api.runDeclaredHandler,
     writeMessage: log.getWriter('command'),

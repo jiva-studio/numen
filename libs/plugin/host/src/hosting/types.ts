@@ -58,6 +58,8 @@ export interface HandlerDeclaration {
   readonly title: string
   readonly when?: string
   readonly hasItems: boolean
+  /** The name of the plugin from its manifest: the title of its row where several handlers match. */
+  readonly pluginName?: string
 }
 
 /**

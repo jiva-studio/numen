@@ -93,6 +93,22 @@ describe('a shared command', () => {
     expect(await host.commands.listCommandItems(CREATE, NOTE)).toStrictEqual([])
   })
 
+  it('titles each of several handlers with the name of its plugin, and one handler with its own title', async () => {
+    const named = HANDLERS.map((one) => ({
+      ...one,
+      pluginName: one.pluginId === SCANS ? 'Scan Reader' : 'Tide Tables',
+    }))
+
+    expect(await createHost(named).host.commands.listCommandItems(CREATE, SCAN)).toStrictEqual([
+      { id: SCANS, title: 'Scan Reader' },
+      { id: TIDES, title: 'Tide Tables' },
+    ])
+    const one = named.filter((handler) => handler.pluginId === SCANS)
+    expect(await createHost(one).host.commands.listCommandItems(CREATE, SCAN)).toStrictEqual([
+      { id: SCANS, title: 'Read the scan' },
+    ])
+  })
+
   it('runs the handler of the plugin picked in its backend', async () => {
     const { host, runBackendHandler } = createHost()
 

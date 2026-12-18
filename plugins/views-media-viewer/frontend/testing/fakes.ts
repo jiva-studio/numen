@@ -1,9 +1,13 @@
 /** A recording and its transcript, held in memory for the tests of a recording tab. */
 import { ref } from 'vue'
+import type { CommandItem } from '@numen/plugin-sdk'
 import type { Recordings, Cue } from '../types'
 import type { Player } from '../model/mediaPlayer'
 
 export const TALK_URL = 'http://127.0.0.1:1/token/v/talks/Ants.mp3'
+
+/** The plugin that transcribes the recording where one does. */
+export const TRANSCRIBER = 'md.numen.engines.transcription'
 
 export const CUES: readonly Cue[] = [
   { text: 'The first thing said.', from: 0, to: 2_000 },
@@ -23,6 +27,9 @@ export function createRecordings(cues: readonly Cue[] = CUES, canCreateText = fa
     reads: 0,
     writes: [] as (readonly Cue[])[],
     textRuns: 0,
+    /** The handlers of the text over the recording, where not the one transcriber. */
+    textItems: undefined as readonly CommandItem[] | undefined,
+    textItemIds: [] as (string | undefined)[],
     cueTimes: new Map<number, number>(),
     readError: null as Error | null,
     textError: null as Error | null,
@@ -42,9 +49,11 @@ export function createRecordings(cues: readonly Cue[] = CUES, canCreateText = fa
       state.writes.push(next)
     },
     findCueTime: async (_, span) => state.cueTimes.get(span.start) ?? null,
-    canCreateText: async () => state.canCreateText,
-    createText: async () => {
+    listTextItems: async () =>
+      state.canCreateText ? (state.textItems ?? [{ id: TRANSCRIBER, title: 'Transcribe' }]) : [],
+    createText: async (_, itemId) => {
       state.textRuns++
+      state.textItemIds.push(itemId)
       if (state.textError) throw state.textError
     },
     watchChanges: (_, onChange) => {
