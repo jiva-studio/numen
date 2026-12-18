@@ -1,14 +1,8 @@
 <script setup lang="ts">
 /**
- * The home screen of the vault the core opened: Plex, the notes and the chats side by side like desktops, a note,
- * a chat, Numen Sync or the search settings opened over them, and the floating bar at the foot. The plex is the `plex`
- * slot, Numen Sync the `sync` slot and the search settings the `search-settings` slot, each drawn only while its page
- * is open. A file opened becomes the focus, emitted as `focus`; the note the vault opens with is the first. A note
- * made from a search on the plex is linked to `plexPath`, the note the plex says it shows, or to the note the vault
- * opens with until the plex says one. A vault opened from the sheet of vaults is emitted as `vault-opened`; the health
- * items of the plugins head that sheet. A message is put to `agent`; on a phone with no identity it opens Numen Sync
- * instead, where the identity is made, and the message stays in the field. A search finds the files by their title,
- * then by their text.
+ * Shows Plex, notes and chats in the open vault. Note, recording, chat, Sync and search settings open over those views.
+ * The Plex focus supplies the parent for notes created from search. The opening note supplies the initial focus.
+ * When the phone has no identity, sending a message opens Sync and keeps the draft.
  */
 import { computed, ref, watch } from 'vue'
 import { ScreenSwitch } from '@numen/mobile-ui'
