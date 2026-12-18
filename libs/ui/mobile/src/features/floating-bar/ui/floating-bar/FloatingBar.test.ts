@@ -77,10 +77,12 @@ describe('a bar under a page', () => {
     expect(isReachable(bar, '.message-field__agent')).toBe(true)
   })
 
-  it('shows a pinned message field next to the page buttons', () => {
+  it('puts the Back button inside the pinned message field', () => {
     const bar = mountBar({ hasPage: true, isPinned: true })
     expect(bar.get('.message-field__box').attributes('inert')).toBeUndefined()
     expect(bar.find('.message-field__close').exists()).toBe(false)
+    expect(bar.get('.message-field__box button').text()).toBe('Back')
+    expect(bar.find('.floating-bar__page').exists()).toBe(false)
   })
 })
 
@@ -117,7 +119,8 @@ describe('dictation feedback', () => {
       device: { dictation: { error: null, isFinishing: true } },
     })
 
-    expect(bar.get('[role="status"]').text()).toBe('Finishing dictation…')
+    expect(bar.find('[role="status"]').exists()).toBe(false)
+    expect(bar.get('textarea').attributes('aria-busy')).toBe('true')
     expect(bar.get('textarea').attributes('readonly')).toBeDefined()
     const agent = bar.get('.message-field__agent')
     expect(agent.attributes('disabled')).toBeDefined()

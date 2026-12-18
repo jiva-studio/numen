@@ -58,16 +58,15 @@ function close(): void {
       ref="button"
       type="button"
       class="search-field__button glass-numen"
-      :style="{ insetInlineStart: isOpen ? '0rem' : restInset }"
+      :style="{ insetInlineStart: isOpen ? '0.25rem' : restInset }"
       :aria-label="isOpen ? closeLabel : label"
       :aria-expanded="isOpen"
       @click="onToggle"
     >
-      <Search class="search-field__icon search-field__magnifier" :size="22" aria-hidden="true" />
-      <ChevronLeft class="search-field__icon search-field__back" :size="22" aria-hidden="true" />
+      <ChevronLeft v-if="isOpen" class="search-field__icon" :size="22" aria-hidden="true" />
+      <Search v-else class="search-field__icon" :size="22" aria-hidden="true" />
     </button>
     <label class="search-field__field glass-numen" :inert="!isOpen || undefined">
-      <Search class="search-field__hint" :size="20" aria-hidden="true" />
       <span class="search-field__label">{{ label }}</span>
       <input
         ref="field"
@@ -91,6 +90,7 @@ function close(): void {
 
 .search-field__button {
   position: absolute;
+  z-index: 1;
   inset-block-start: 0;
   inline-size: var(--numen-float-size);
   block-size: var(--numen-float-size);
@@ -103,6 +103,18 @@ function close(): void {
   transition: inset-inline-start var(--numen-motion-float) var(--numen-easing);
 }
 
+.search-field--open .search-field__button {
+  inset-block: 0;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  margin-block: auto;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--numen-hushed);
+  backdrop-filter: none;
+}
+
 .search-field__button:focus-visible {
   outline: var(--numen-ring-width) solid var(--numen-ring);
   outline-offset: 0.125rem;
@@ -112,36 +124,17 @@ function close(): void {
   position: absolute;
   inset: 0;
   margin: auto;
-  transition:
-    opacity var(--numen-motion-marker) ease,
-    transform var(--numen-motion-marker) var(--numen-easing);
-}
-
-.search-field__back {
-  opacity: 0;
-  transform: rotate(90deg);
-}
-
-.search-field--open .search-field__magnifier {
-  opacity: 0;
-  transform: rotate(-90deg);
-}
-
-.search-field--open .search-field__back {
-  opacity: 1;
-  transform: none;
 }
 
 .search-field__field {
   position: absolute;
   inset-block-start: 0;
-  inset-inline: calc(var(--numen-float-size) + 0.5rem) 0;
+  inset-inline: 0;
   display: flex;
-  gap: 0.625rem;
   align-items: center;
   box-sizing: border-box;
   block-size: var(--numen-float-size);
-  padding: 0 1.125rem;
+  padding: 0 1.125rem 0 3rem;
   border-radius: var(--numen-radius-pill);
   opacity: 0;
   clip-path: inset(0 100% 0 0 round 1.75rem);
@@ -155,11 +148,6 @@ function close(): void {
   clip-path: inset(-3rem round 4.75rem);
   pointer-events: auto;
   transition-delay: 80ms;
-}
-
-.search-field__hint {
-  flex: none;
-  color: var(--numen-hushed);
 }
 
 .search-field__label {
@@ -188,7 +176,6 @@ function close(): void {
 
 @media (prefers-reduced-motion: reduce) {
   .search-field__button,
-  .search-field__icon,
   .search-field__field {
     transition: none;
   }

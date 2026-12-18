@@ -5,7 +5,7 @@ import { FloatingButton } from '@numen/mobile-ui'
 import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
-defineProps<{ isNote: boolean; isEditing: boolean }>()
+defineProps<{ isNote: boolean; isEditing: boolean; isEmbedded?: boolean }>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ back: []; edit: [] }>()
@@ -21,7 +21,12 @@ function onEdit(): void {
 </script>
 
 <template>
-  <FloatingButton :label="WORDS.back" data-testid="back" @click="onBack">
+  <FloatingButton
+    :class="{ 'page-buttons__back--embedded': isEmbedded }"
+    :label="WORDS.back"
+    data-testid="back"
+    @click="onBack"
+  >
     <ChevronLeft :size="22" aria-hidden="true" />
   </FloatingButton>
   <FloatingButton
@@ -34,3 +39,15 @@ function onEdit(): void {
     <Pencil v-else :size="20" aria-hidden="true" />
   </FloatingButton>
 </template>
+
+<style scoped>
+.page-buttons__back--embedded {
+  min-inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--numen-hushed);
+  backdrop-filter: none;
+}
+</style>
