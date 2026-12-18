@@ -13,7 +13,7 @@ export function useVaultListing(api: VaultApi, identity: IdentityApi) {
   let localRequest: Promise<void> | undefined
   let syncRequest: Promise<void> | undefined
 
-  async function listLocal(): Promise<void> {
+  async function listLocalVaults(): Promise<void> {
     isLoadingLocal.value = true
     try {
       const listed = await api.listVaults()
@@ -24,7 +24,7 @@ export function useVaultListing(api: VaultApi, identity: IdentityApi) {
     }
   }
 
-  async function listSynced(): Promise<void> {
+  async function listSyncedVaults(): Promise<void> {
     isLoadingSync.value = true
     try {
       const found = await identity.getIdentity()
@@ -47,10 +47,10 @@ export function useVaultListing(api: VaultApi, identity: IdentityApi) {
   }
 
   async function load(): Promise<void> {
-    localRequest ??= listLocal().finally(() => {
+    localRequest ??= listLocalVaults().finally(() => {
       localRequest = undefined
     })
-    syncRequest ??= listSynced().finally(() => {
+    syncRequest ??= listSyncedVaults().finally(() => {
       syncRequest = undefined
     })
     await Promise.all([localRequest, syncRequest])
