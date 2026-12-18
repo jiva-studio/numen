@@ -18,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/readstate"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -42,21 +43,21 @@ type description struct {
 	floorHint float64
 }
 
+// retryGap is how long a source whose description could not be read waits before a use of it reads it again.
+const retryGap = 10 * time.Second
+
 // Source is the search source plugin seen as a searchsourceport.Source. It holds the plugin only for the
 // length of each call, so the plugin stops once it has been idle for its limit.
 type Source struct {
 	service bridge.Service[numenv1connect.SearchSourceServiceClient]
-	plugins Plugins
 	kept    *Descriptions
 	current atomic.Pointer[description]
-	retry   *retry
+	reads   *readstate.Reads
 
 	announceMu sync.Mutex
 	changeMu   sync.Mutex
 	announced  searchsource.Description
 	listeners  []func()
-	readsMu    sync.Mutex
-	reads      readReports
 	stopWatch  func()
 }
 
@@ -65,7 +66,7 @@ type Source struct {
 // settings do not let it describe a source fails with the sentence the plugin gives. A nil kept reads the
 // plugin every time.
 func Open(ctx context.Context, activator bridge.Activator, plugins Plugins, kept *Descriptions) (*Source, error) {
-	b, readErr, err := open(ctx, activator, plugins, kept)
+	b, readErr, err := open(ctx, activator, plugins, kept, retryGap)
 	if err != nil {
 		return nil, err
 	}
@@ -87,9 +88,15 @@ func Open(ctx context.Context, activator bridge.Activator, plugins Plugins, kept
 func OpenWatching(
 	ctx context.Context, activator bridge.Activator, plugins WatchedPlugins, kept *Descriptions, handleReadError func(error),
 ) (*Source, error) {
-	b, readErr, err := open(ctx, activator, plugins, kept)
+	return openWithGap(ctx, activator, plugins, kept, handleReadError, retryGap)
+}
+
+func openWithGap(
+	ctx context.Context, activator bridge.Activator, plugins WatchedPlugins, kept *Descriptions, handleReadError func(error), gap time.Duration,
+) (*Source, error) {
+	b, readErr, err := open(ctx, activator, plugins, kept, gap)
 	if off, isOff := findSwitchedOff(plugins, err); isOff {
-		b, readErr, err = newSource(activator, plugins, kept, off), nil, nil
+		b, readErr, err = newSource(activator, kept, off, gap), nil, nil
 	}
 	if err != nil {
 		return nil, err
@@ -100,24 +107,23 @@ func OpenWatching(
 	return b, nil
 }
 
-func newSource(activator bridge.Activator, plugins Plugins, kept *Descriptions, pluginID string) *Source {
+func newSource(activator bridge.Activator, kept *Descriptions, pluginID string, gap time.Duration) *Source {
 	return &Source{
 		service: bridge.Service[numenv1connect.SearchSourceServiceClient]{Host: activator, PluginID: pluginID, NewClient: numenv1connect.NewSearchSourceServiceClient},
-		plugins: plugins,
 		kept:    kept,
-		retry:   newRetry(),
+		reads:   readstate.New(gap),
 	}
 }
 
 func open(
-	ctx context.Context, activator bridge.Activator, plugins Plugins, kept *Descriptions,
+	ctx context.Context, activator bridge.Activator, plugins Plugins, kept *Descriptions, gap time.Duration,
 ) (b *Source, readErr, err error) {
 	plugin, err := plugins.ResolveCapability(bridge.CapabilitySearchSource)
 	if err != nil {
 		return nil, nil, err
 	}
 	pluginID := plugin.Manifest.ID
-	b = newSource(activator, plugins, kept, pluginID)
+	b = newSource(activator, kept, pluginID, gap)
 	if read, isKept := kept.get(pluginID); isKept {
 		b.current.Store(&read)
 		b.announced = read.source
@@ -180,7 +186,7 @@ func readFailure(pluginID string, err error) error {
 // Describe returns the description of the search source as last read: on open, or kept from a read under the
 // same configuration, and after each change of the configuration of the plugin, which is when it changes.
 func (b *Source) Describe() searchsource.Description {
-	b.retry.runIfDue(b.readAndAnnounce)
+	b.reads.RunIfDue(b.readAndAnnounce)
 	return b.getCurrent().source
 }
 
@@ -281,7 +287,7 @@ func readVectors(protoVectors []*v1.FloatVector) [][]float32 {
 // and waits for a read again after a failed one to return.
 func (b *Source) Close() error {
 	b.stopWatch()
-	b.retry.stop()
+	b.reads.Stop()
 	return nil
 }
 
@@ -304,31 +310,15 @@ func (b *Source) SetDescriptionReadErrorHandler(fn func(error)) {
 }
 
 func (b *Source) setReadErrorHandler(fn func(error)) {
-	b.readsMu.Lock()
-	defer b.readsMu.Unlock()
-	b.reads.handle = fn
+	b.reads.SetHandler(fn)
 }
 
 func (b *Source) reportReadError(err error) {
-	b.retry.record(err)
-	b.readsMu.Lock()
-	defer b.readsMu.Unlock()
-	b.reads.last = readOutcome{err: err, isRead: true}
-	if b.reads.handle != nil {
-		b.reads.handle(err)
-	}
+	b.reads.Record(err)
 }
 
 func (b *Source) forgetReadError() {
-	b.readsMu.Lock()
-	defer b.readsMu.Unlock()
-	if b.reads.last.err == nil {
-		return
-	}
-	b.reads.last = readOutcome{}
-	if b.reads.handle != nil {
-		b.reads.handle(nil)
-	}
+	b.reads.Forget()
 }
 
 // PluginID is the plugin that provides the capability, as resolved when the source was opened.
@@ -337,23 +327,7 @@ func (b *Source) PluginID() string { return b.service.PluginID }
 // WatchReadError registers fn as SetDescriptionReadErrorHandler does, and passes it the outcome of the last read
 // at once, so that no outcome is lost between the open of the source and the registration.
 func (b *Source) WatchReadError(fn func(error)) {
-	b.readsMu.Lock()
-	defer b.readsMu.Unlock()
-	b.reads.handle = fn
-	if b.reads.last.isRead {
-		fn(b.reads.last.err)
-	}
-}
-
-// readReports is the handler of the outcomes of the reads of the description and the last outcome.
-type readReports struct {
-	handle func(error)
-	last   readOutcome
-}
-
-type readOutcome struct {
-	err    error
-	isRead bool
+	b.reads.Watch(fn)
 }
 
 func (b *Source) announceDescriptionChange() {
@@ -373,26 +347,20 @@ func (b *Source) readAndAnnounce() {
 	}
 }
 
-// isProviding reports whether the plugin is the one that provides the search source now: it is not where it is
-// switched off.
-func isProviding(plugins Plugins, pluginID string) bool {
-	found, err := plugins.ResolveCapability(bridge.CapabilitySearchSource)
-	return err == nil && found.Manifest.ID == pluginID
-}
-
 func (b *Source) readDescriptionChange() []func() {
 	b.changeMu.Lock()
 	defer b.changeMu.Unlock()
-	if !isProviding(b.plugins, b.service.PluginID) {
+	// This read runs in the background. A source served through a connection may need the plugin of that
+	// connection started first, so the read has the same limit as any other read of the description.
+	ctx, cancel := context.WithTimeout(context.Background(), transport.ModelInfoTimeout)
+	defer cancel()
+	b.reads.Bind(ctx, cancel)
+	client, call, err := b.service.OpenForQuestion(plugindomain.WithBackground(ctx, plugindomain.WhoSettings), "describe search source")
+	if isSwitchedOff(err) {
 		b.current.Store(&description{})
 		b.reportReadError(nil)
 		return b.takeChange(searchsource.Description{})
 	}
-	// This read runs in the background. A source served through a connection may need the plugin of that
-	// connection started first, so the read has the same limit as any other read of the description.
-	ctx, cancel := context.WithTimeout(b.retry.getLife(), transport.ModelInfoTimeout)
-	defer cancel()
-	client, call, err := b.service.OpenForQuestion(plugindomain.WithBackground(ctx, plugindomain.WhoSettings), "describe search source")
 	if err != nil {
 		b.reportReadError(fmt.Errorf("open search source %s: %w", b.service.PluginID, err))
 		return nil
@@ -412,8 +380,6 @@ func (b *Source) readDescriptionChange() []func() {
 	return b.takeChange(read.source)
 }
 
-// takeChange records described as announced and returns the listeners to run, and none where it is the
-// description last announced. The caller holds changeMu.
 func (b *Source) takeChange(described searchsource.Description) []func() {
 	if described == b.announced {
 		return nil
@@ -422,8 +388,6 @@ func (b *Source) takeChange(described searchsource.Description) []func() {
 	return slices.Clone(b.listeners)
 }
 
-// findSwitchedOff returns the plugin with the lowest id that declares the search source, where err is that every
-// plugin that declares it is switched off.
 func findSwitchedOff(plugins WatchedPlugins, err error) (pluginID string, isOff bool) {
 	var missing *plugindomain.UnavailableError
 	if !errors.As(err, &missing) || missing.Reason != plugindomain.Disabled {
@@ -435,4 +399,9 @@ func findSwitchedOff(plugins WatchedPlugins, err error) (pluginID string, isOff 
 		}
 	}
 	return "", false
+}
+
+func isSwitchedOff(err error) bool {
+	var missing *plugindomain.UnavailableError
+	return errors.As(err, &missing) && missing.Reason == plugindomain.Disabled
 }

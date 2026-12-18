@@ -6,11 +6,13 @@ import (
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/readstate"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
@@ -43,7 +45,7 @@ func TestEmbedderReportsFailedOpenAfterSettingChange(t *testing.T) {
 		service: bridge.Service[numenv1connect.SearchSourceServiceClient]{
 			Host: failingActivator{}, PluginID: embeddingPluginID, NewClient: numenv1connect.NewSearchSourceServiceClient,
 		},
-		plugins: failingActivator{},
+		reads: readstate.New(time.Hour),
 	}
 	var reports []error
 	b.SetDescriptionReadErrorHandler(func(err error) { reports = append(reports, err) })
@@ -70,7 +72,7 @@ func TestASettingDropsTheErrorOfTheEarlierReadBeforeTheNextRead(t *testing.T) {
 		service: bridge.Service[numenv1connect.SearchSourceServiceClient]{
 			Host: failingActivator{}, PluginID: embeddingPluginID, NewClient: numenv1connect.NewSearchSourceServiceClient,
 		},
-		plugins: failingActivator{},
+		reads: readstate.New(time.Hour),
 	}
 	b.reportReadError(errors.New("choose a connection"))
 	var reports []error
@@ -95,7 +97,7 @@ func TestASettingAfterAGoodReadReportsOnlyTheNextRead(t *testing.T) {
 		service: bridge.Service[numenv1connect.SearchSourceServiceClient]{
 			Host: failingActivator{}, PluginID: embeddingPluginID, NewClient: numenv1connect.NewSearchSourceServiceClient,
 		},
-		plugins: failingActivator{},
+		reads: readstate.New(time.Hour),
 	}
 	b.reportReadError(nil)
 	var reports []error

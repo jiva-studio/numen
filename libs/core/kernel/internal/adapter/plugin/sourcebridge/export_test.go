@@ -1,6 +1,11 @@
 package sourcebridge
 
-import "time"
+import (
+	"context"
+	"time"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
+)
 
 // WaitForAnnouncements returns once no announcement of a model change is running.
 func (b *Source) WaitForAnnouncements() {
@@ -17,10 +22,10 @@ func (b *Source) IsListenerLockFree() bool {
 	return true
 }
 
-// SetRetryGap sets how long a source waits after a failed read before a use of it reads it again, until the
-// test ends.
-func SetRetryGap(t interface{ Cleanup(func()) }, gap time.Duration) {
-	previous := retryGap
-	retryGap = gap
-	t.Cleanup(func() { retryGap = previous })
+// OpenWatchingAfter opens the source as OpenWatching does, with gap as the wait after a failed read before a use of
+// the source reads it again.
+func OpenWatchingAfter(
+	ctx context.Context, activator bridge.Activator, plugins WatchedPlugins, kept *Descriptions, handleReadError func(error), gap time.Duration,
+) (*Source, error) {
+	return openWithGap(ctx, activator, plugins, kept, handleReadError, gap)
 }

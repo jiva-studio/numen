@@ -70,12 +70,11 @@ func TestASourceOpenedSwitchedOffDescribesItselfWhenSwitchedOn(t *testing.T) {
 // A source whose description could not be read is read again on a use after the wait, so a failure that has passed,
 // such as the plugin of a connection that could not start yet, does not leave it undescribed.
 func TestAUseOfASourceThatFailedToDescribeItselfReadsItAgain(t *testing.T) {
-	sourcebridge.SetRetryGap(t, 50*time.Millisecond)
 	mock := &mockSourceServer{}
 	mock.failPrecondition.Store(true)
 	roles := pluginhost.Join(startConfigurableSource(t, mock))
 	reports := make(chan error, 64)
-	bridge, err := sourcebridge.OpenWatching(t.Context(), roles, roles, nil, func(err error) { reports <- err })
+	bridge, err := sourcebridge.OpenWatchingAfter(t.Context(), roles, roles, nil, func(err error) { reports <- err }, 50*time.Millisecond)
 	if err != nil {
 		t.Fatal(err)
 	}
