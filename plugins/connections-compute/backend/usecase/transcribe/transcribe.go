@@ -1,0 +1,283 @@
+// Package transcribe transcribes the recordings of a vault through the Compute server, writes each transcript into
+// the plugin's own folder of the vault's store in the common format of text versions, and records it with the host
+// as a version of kind "transcript".
+package transcribe
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/recording"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/transcript"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/ports"
+)
+
+// PluginID is the identity the manifest gives the plugin.
+const PluginID = "md.numen.connections.compute"
+
+// textKind labels the text versions the plugin creates.
+const textKind domain.TextKind = "transcript"
+
+const (
+	// taskReportTimeout bounds each report of a task, so a host that stops answering does not hold Close.
+	taskReportTimeout = 10 * time.Second
+	taskTitle         = "Transcribing a recording with Numen Compute"
+	// unknownContentType is the type sent for an audio file of a type the plugin does not list; the server reads the
+	// format from the bytes.
+	unknownContentType = "application/octet-stream"
+)
+
+var (
+	// ErrAlreadyTranscribing is returned for a recording another run is transcribing.
+	ErrAlreadyTranscribing = errors.New("the recording is already being transcribed")
+	// errClosed is returned for a transcription requested after Close.
+	errClosed = errors.New("the transcriptions are closed")
+)
+
+// State is what a start did for a recording.
+type State int
+
+const (
+	// StateStarted is a transcription the start began.
+	StateStarted State = iota + 1
+	// StateRunning is a transcription that was running already.
+	StateRunning
+	// StateDone is a recording whose transcript of this plugin is the live text version, or the source of it.
+	StateDone
+)
+
+// Files reads the files of the vaults known to the host.
+type Files interface {
+	ReadFile(ctx context.Context, vault domain.VaultID, path string) ([]byte, error)
+	// GetShownVaultID returns the vault the window of the host shows.
+	GetShownVaultID(ctx context.Context) (domain.VaultID, error)
+}
+
+// Folder is the plugin's folder in the store of a vault, as the transcripts use it.
+type Folder interface {
+	host.StoreWriter
+	Read(ctx context.Context, name string) ([]byte, error)
+}
+
+// Tasks is the list of tasks of the host.
+type Tasks interface {
+	ReportTask(ctx context.Context, task host.Task) error
+	FinishTask(ctx context.Context, id string) error
+}
+
+// TextFormat is the selector of a segment of a transcript.
+type TextFormat interface {
+	// EncodeSelector returns the selector of the span between two milliseconds of the recording.
+	EncodeSelector(from, to int) (domain.Selector, error)
+}
+
+// Host is what the transcriptions work through: the files of the vaults, the plugin's folder in the store of each
+// vault, the text versions of each vault, the list of tasks, and the format of the selectors of the transcripts.
+type Host struct {
+	Files     Files
+	GetFolder func(domain.VaultID) Folder
+	GetTexts  func(domain.VaultID) host.TextVersions
+	Tasks     Tasks
+	Format    TextFormat
+}
+
+// Deps are what the transcriptions need: the host, the sessions of this device, the Compute server, and where the
+// failures of the background work go.
+type Deps struct {
+	Host     Host
+	Sessions ports.Sessions
+	Server   ports.SpeechServer
+	Report   func(what string, err error)
+}
+
+// Transcriber transcribes recordings in the background, one run for a recording at a time, and reports each as a
+// task of the host.
+type Transcriber struct {
+	deps Deps
+	runs *runs
+}
+
+// New returns the transcriptions over the dependencies.
+func New(deps Deps) *Transcriber {
+	return &Transcriber{deps: deps, runs: newRuns()}
+}
+
+// Close cancels every transcription and waits for them. A transcription requested after Close is not started.
+func (t *Transcriber) Close() {
+	t.runs.close()
+}
+
+// GetShownVaultID returns the vault the window of the host shows.
+func (t *Transcriber) GetShownVaultID(ctx context.Context) (domain.VaultID, error) {
+	return t.deps.Host.Files.GetShownVaultID(ctx)
+}
+
+// Start transcribes the recording of the vault in the background, the shown vault for an empty id, as a person
+// asked for it, and returns ErrAlreadyTranscribing where a run has it. A recording whose bytes were transcribed
+// before is not sent again.
+func (t *Transcriber) Start(ctx context.Context, vault domain.VaultID, path string) error {
+	if vault == "" {
+		shown, err := t.GetShownVaultID(ctx)
+		if err != nil {
+			return fmt.Errorf("get the shown vault: %w", err)
+		}
+		vault = shown
+	}
+	isStarted, err := t.start(ctx, vault, path, true)
+	if err != nil {
+		return err
+	}
+	if !isStarted {
+		return fmt.Errorf("%s: %w", path, ErrAlreadyTranscribing)
+	}
+	return nil
+}
+
+// StartInBackground transcribes the recording as work the plugin started on its own, unless a run has it or its
+// transcript is done.
+func (t *Transcriber) StartInBackground(ctx context.Context, vault domain.VaultID, path string) (State, error) {
+	if t.IsRunning(vault, path) {
+		return StateRunning, nil
+	}
+	isDone, err := t.isDone(ctx, vault, path)
+	if err != nil || isDone {
+		return StateDone, err
+	}
+	isStarted, err := t.start(ctx, vault, path, false)
+	if err != nil || !isStarted {
+		return StateRunning, err
+	}
+	return StateStarted, nil
+}
+
+// IsRunning reports whether a run transcribes the recording of the vault.
+func (t *Transcriber) IsRunning(vault domain.VaultID, path string) bool {
+	return t.runs.isRunning(getTaskID(vault, path))
+}
+
+func getTaskID(vault domain.VaultID, path string) string {
+	return "compute-transcription:" + string(vault) + ":" + path
+}
+
+func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path string, isUserStarted bool) (bool, error) {
+	taskID := getTaskID(vault, path)
+	isClaimed, err := t.runs.claim(taskID)
+	if err != nil || !isClaimed {
+		return false, err
+	}
+	task := host.Task{
+		ID: taskID, Title: taskTitle, Detail: path, IsUserStarted: isUserStarted,
+		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "",
+	}
+	reportCtx, cancelReport := context.WithTimeout(ctx, taskReportTimeout)
+	defer cancelReport()
+	if err := t.deps.Host.Tasks.ReportTask(reportCtx, task); err != nil {
+		t.runs.release(taskID)
+		t.runs.wg.Done()
+		return false, err
+	}
+	go func() {
+		defer t.runs.wg.Done()
+		runCtx, cancel := t.runs.cancelOnClose(context.WithoutCancel(ctx))
+		defer cancel()
+		err := t.run(runCtx, vault, path)
+		t.endTask(runCtx, task, err)
+		t.runs.release(taskID)
+	}()
+	return true, nil
+}
+
+func (t *Transcriber) endTask(ctx context.Context, task host.Task, err error) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), taskReportTimeout)
+	defer cancel()
+	if err == nil || errors.Is(err, context.Canceled) {
+		if finishErr := t.deps.Host.Tasks.FinishTask(ctx, task.ID); finishErr != nil {
+			t.deps.Report("finish the task of "+task.Detail, finishErr)
+		}
+		return
+	}
+	task.FailureReason = err.Error()
+	if reportErr := t.deps.Host.Tasks.ReportTask(ctx, task); reportErr != nil {
+		t.deps.Report("show the failure of "+task.Detail, reportErr)
+	}
+	t.deps.Report("transcribe "+task.Detail, err)
+}
+
+func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string) error {
+	raw, err := t.deps.Host.Files.ReadFile(ctx, vault, path)
+	if err != nil {
+		return fmt.Errorf("read %s: %w", path, err)
+	}
+	j := job{
+		path: path, key: domain.HashContent(raw),
+		folder: t.deps.Host.GetFolder(vault), texts: t.deps.Host.GetTexts(vault),
+	}
+	isKept, err := j.hasTranscript(ctx)
+	if err != nil {
+		return err
+	}
+	if isKept {
+		return j.putVersionOnce(ctx)
+	}
+	contentType, isListed := recording.GetContentType(path)
+	if !isListed {
+		contentType = unknownContentType
+	}
+	cues, err := t.transcribeRecording(ctx, transcript.Recording{Content: raw, ContentType: contentType})
+	if err != nil {
+		return err
+	}
+	segments, err := getSegments(t.deps.Host.Format, cues)
+	if err != nil {
+		return err
+	}
+	if err := host.WriteText(ctx, j.folder, j.getFileName(), segments); err != nil {
+		return err
+	}
+	return j.putVersion(ctx)
+}
+
+func (t *Transcriber) transcribeRecording(ctx context.Context, rec transcript.Recording) ([]transcript.Cue, error) {
+	token, err := t.deps.Sessions.GetToken(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cues, err := t.deps.Server.TranscribeRecording(ctx, token, rec)
+	if !errors.Is(err, session.ErrUnauthenticated) {
+		return cues, err
+	}
+	if err := t.deps.Sessions.Refresh(ctx, token); err != nil {
+		return nil, err
+	}
+	if token, err = t.deps.Sessions.GetToken(ctx); err != nil {
+		return nil, err
+	}
+	return t.deps.Server.TranscribeRecording(ctx, token, rec)
+}
+
+func (t *Transcriber) isDone(ctx context.Context, vault domain.VaultID, path string) (bool, error) {
+	listing, err := t.deps.Host.GetTexts(vault).ListVersions(ctx, path)
+	if err != nil {
+		return false, err
+	}
+	byID := make(map[domain.TextVersionID]domain.TextVersion, len(listing.Versions))
+	for _, version := range listing.Versions {
+		byID[version.GetID()] = version
+	}
+	for id := listing.Live; ; {
+		version, isFound := byID[id]
+		if !isFound {
+			return false, nil
+		}
+		if version.PluginID == PluginID && version.File == version.Key+fileExtension {
+			return true, nil
+		}
+		delete(byID, id)
+		id = version.Source
+	}
+}

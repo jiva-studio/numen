@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef } from 'vue'
-import { formatErrorMessage } from '@numen/plugin-sdk'
+import { formatErrorMessage, type CommandItem } from '@numen/plugin-sdk'
 import { getText } from '../lib/cues'
 import type { Cue, Recordings } from '../types'
 
@@ -14,13 +14,13 @@ export interface TranscriptContentOptions {
 }
 
 async function fetchRecording(recordings: Recordings, path: string) {
-  const [source, cues, article, isCreatable] = await Promise.all([
+  const [source, cues, article, textItems] = await Promise.all([
     recordings.getSource(path),
     recordings.readTranscript(path),
     recordings.readArticle(path),
-    recordings.canCreateText(path),
+    recordings.listTextItems(path),
   ])
-  return { source, cues, article, isCreatable }
+  return { source, cues, article, textItems }
 }
 
 function createRequestGuard() {
@@ -44,7 +44,9 @@ export function createTranscriptContent(options: TranscriptContentOptions) {
   /** Whether the live text has no times, such as an article: it is shown as it is and not edited. */
   const isArticle = ref(false)
   const pageUrl = ref('')
-  const canCreateText = ref(false)
+  /** The handlers that create the text of the recording, one per plugin. */
+  const textItems = shallowRef<readonly CommandItem[]>([])
+  const canCreateText = computed(() => textItems.value.length > 0)
   const isWorking = ref(false)
   const isLoading = ref(true)
   const error = ref('')
@@ -59,7 +61,7 @@ export function createTranscriptContent(options: TranscriptContentOptions) {
       pageUrl.value = found.source.pageUrl
       cues.value = found.cues
       isArticle.value = found.cues.length === 0 && found.article !== ''
-      canCreateText.value = found.isCreatable
+      textItems.value = found.textItems
       onRead(found.source, isArticle.value ? found.article : getText(found.cues))
       error.value = ''
     } catch (err) {
@@ -100,10 +102,10 @@ export function createTranscriptContent(options: TranscriptContentOptions) {
     }
   }
 
-  async function createText(): Promise<void> {
+  async function createText(itemId?: string): Promise<void> {
     if (!isOpen()) return
     try {
-      await recordings.createText(path)
+      await recordings.createText(path, itemId)
       onReplace()
       await read()
     } catch (err) {
@@ -113,7 +115,7 @@ export function createTranscriptContent(options: TranscriptContentOptions) {
 
   return {
     canCreateText,
-    state: { cues, isArticle, pageUrl, isWorking, isLoading, error, isEditable },
+    state: { textItems, cues, isArticle, pageUrl, isWorking, isLoading, error, isEditable },
     reportFailure,
     setWorking,
     watch,

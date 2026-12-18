@@ -1,5 +1,6 @@
 // Package compute is the Compute server, reached through its OpenAI-compatible endpoints of embeddings, chat
-// completions and models with the session of this device as the bearer.
+// completions and models and the pre-recorded transcription endpoint of Deepgram with the session of this device as
+// the bearer.
 package compute
 
 import (

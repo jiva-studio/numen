@@ -63,12 +63,13 @@ func (u List) ExecuteAll() []plugin.CommandEntry {
 }
 
 // ExecuteHandlers lists the handlers of shared commands of the enabled plugins, each as a command under
-// the full id of its shared command, leaving out those of a plugin the host holds suspended and of a
-// plugin with neither a frontend nor a backend.
+// the full id of its shared command, leaving out those of a plugin the host holds suspended, of a plugin
+// whose backend requires a condition of the host that does not hold, and of a plugin with neither a
+// frontend nor a backend.
 func (u List) ExecuteHandlers() []plugin.CommandEntry {
 	return slices.DeleteFunc(u.commands.ListHandlers(), func(one plugin.CommandEntry) bool {
 		parts := u.commands.GetParts(one.PluginID)
-		return parts.IsSuspended || (!parts.HasBackend && !parts.HasFrontend)
+		return parts.IsSuspended || parts.HasUnmetRequirement || (!parts.HasBackend && !parts.HasFrontend)
 	})
 }
 

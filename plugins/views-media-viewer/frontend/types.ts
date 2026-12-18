@@ -1,4 +1,5 @@
 /** The requests a recording tab makes to the application, and their results. */
+import type { CommandItem } from '@numen/plugin-sdk'
 
 /** One cue: its text and the milliseconds it covers. */
 export interface Cue {
@@ -32,10 +33,10 @@ export interface Recordings {
   writeTranscript(path: string, cues: readonly Cue[]): Promise<void>
   /** The millisecond a span of the words is played from, and null where no cue holds it. */
   findCueTime(path: string, span: TextRange): Promise<number | null>
-  /** Whether a plugin creates the text of the file, through the shared command `app:file.createText`. */
-  canCreateText(path: string): Promise<boolean>
-  /** Runs the shared command that creates the text of the file. */
-  createText(path: string): Promise<void>
+  /** The handlers of the shared command `app:file.createText` over the file, none where no plugin creates its text. */
+  listTextItems(path: string): Promise<readonly CommandItem[]>
+  /** Runs the shared command that creates the text of the file; with `itemId`, the handler of that item. */
+  createText(path: string, itemId?: string): Promise<void>
   /**
    * Notifies the handler whether processing of the file is in progress, once
    * immediately and again on every change, until the returned function is called.

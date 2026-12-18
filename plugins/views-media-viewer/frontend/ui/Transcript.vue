@@ -3,7 +3,8 @@
  * The transcript under the player, with the time of each line, or an empty-state
  * message when there is none. Clicking a time in the gutter plays from there.
  */
-import { LoadingIndicator } from '@numen/ui'
+import { computed, ref, useTemplateRef } from 'vue'
+import { LoadingIndicator, Menu, measureRect, type MenuItem, type Position } from '@numen/ui'
 import { useTranscriptGutter } from '../model/useTranscriptGutter'
 import TranscriptText from './TranscriptText.vue'
 import { WORDS as words } from '../words'
@@ -20,15 +21,35 @@ const props = withDefaults(
 
 /* --------------------------------- State ---------------------------------- */
 const { failure } = props.state.playback.progress
-const { note, isLoading, error, isEditable } = props.state.content
+const { note, isLoading, error, isEditable, textItems: items } = props.state.content
 const { prose } = props.state.draft
 const { timed, hasText } = props.state.lines
 const { isStartable } = props.state.options
 const times = useTranscriptGutter(props.state, () => props.isPlaying)
+const ask = useTemplateRef<HTMLButtonElement>('ask')
+/** Where the menu of the handlers opens, under the button, while it is open. */
+const anchor = ref<{ at: Position; wide: number } | null>(null)
+const handlerItems = computed<readonly MenuItem[]>(() =>
+  items.value.map((one) => ({ id: one.id, text: one.title })),
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onTranscribe() {
-  props.state.options.start().catch(props.state.lifecycle.reportFailure)
+  if (items.value.length < 2) {
+    props.state.options.start().catch(props.state.lifecycle.reportFailure)
+    return
+  }
+  const box = measureRect(ask.value)
+  if (box !== undefined) anchor.value = { at: { x: box.left, y: box.bottom }, wide: box.width }
+}
+
+function onCloseHandlers() {
+  anchor.value = null
+}
+
+function onChooseHandler(id: string) {
+  onCloseHandlers()
+  props.state.options.start(id).catch(props.state.lifecycle.reportFailure)
 }
 
 function onUpdateModelValue(text: string) {
@@ -55,9 +76,29 @@ function onSave() {
       <p v-if="!isStartable" class="transcript__note">
         {{ note }}
       </p>
-      <button v-else type="button" class="transcript__ask" @click="onTranscribe">
+      <button
+        v-else
+        ref="ask"
+        type="button"
+        class="transcript__ask"
+        :aria-haspopup="items.length > 1 ? 'menu' : undefined"
+        :aria-expanded="items.length > 1 ? anchor !== null : undefined"
+        @click="onTranscribe"
+      >
         {{ words.transcribe }}
       </button>
+      <Menu
+        v-if="anchor"
+        :items="handlerItems"
+        :at="anchor.at"
+        :asking="anchor.wide"
+        :from="ask"
+        :name="words.transcribe"
+        is-open
+        trigger="keyboard"
+        @choose="onChooseHandler"
+        @dismiss="onCloseHandlers"
+      />
     </div>
 
     <TranscriptText

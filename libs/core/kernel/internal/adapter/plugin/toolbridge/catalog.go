@@ -29,7 +29,8 @@ func NewCatalog(activator bridge.Activator, host Host, files ListingFiles, listi
 
 // ListTools lists the tools the caller is allowed: those the other plugins offer, for which the
 // caller has the effect permission and all required permissions. The tools of one plugin are
-// listed together, in the order of plugin ids.
+// listed together, in the order of plugin ids. A name two plugins offer is listed once, from the plugin
+// of the first id, the one CallTool runs.
 func (c *Catalog) ListTools(ctx context.Context, callerID string) []*v1.PluginTool {
 	allowed := c.listAllowedTools(ctx, callerID)
 	specs := make([]*v1.PluginTool, 0, len(allowed))

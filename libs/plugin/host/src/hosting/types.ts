@@ -58,6 +58,7 @@ export interface HandlerDeclaration {
   readonly title: string
   readonly when?: string
   readonly hasItems: boolean
+  readonly pluginName?: string
 }
 
 /**

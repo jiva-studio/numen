@@ -1,46 +1,92 @@
-// Package service is the backend of Numen Compute: the composition root and the provider of its connection type.
+// Package service is the backend of Numen Compute: the composition root, the provider of its connection type, its
+// handler of the shared command app:file.createText, and the transcription of the recordings the file change feed
+// names on each onFilesChanged event.
 package service
 
 import (
+	"context"
 	"net/http"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	accountadapter "github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/compute"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/hostfiles"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/pendingjson"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/stderr"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/syncsignin"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/transcriptjson"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/ports"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/chat"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/embed"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/hostsettings"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/limitnotice"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/signin"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/transcribe"
 )
 
-// requestTimeout bounds one call of a server.
+// requestTimeout bounds one call of a server that sends and answers little.
 const requestTimeout = time.Minute
 
-// Mount serves the provider of the connection type on s. The plugin signs in with the identity the host keeps, at
-// the sign-in server of the settings, and calls the Compute server of the settings.
-func Mount(s *server.Server) error {
+// App is the backend of the plugin: Mount registers its services, and HandleEvent transcribes the recordings the
+// file change feed names on each onFilesChanged event while Transcribe automatically is on.
+type App struct {
+	auto *feed.Automatic
+}
+
+// NewApp returns the backend before Mount.
+func NewApp() *App { return &App{auto: nil} }
+
+// HandleEvent transcribes the recordings the feed of the vault an onFilesChanged event names.
+func (a *App) HandleEvent(ctx context.Context, event string) error {
+	if a.auto == nil {
+		return nil
+	}
+	return a.auto.HandleEvent(ctx, event)
+}
+
+// Mount serves the provider of the connection type and the handler of app:file.createText on s. The plugin signs in
+// with the identity the host keeps, at the sign-in server of the settings, and calls the Compute server of the
+// settings. The transcriptions end with s.
+func (a *App) Mount(s *server.Server) error {
 	endpoint, err := s.GetHostEndpoint()
 	if err != nil {
 		return err
 	}
 	settings := &hostsettings.Store{}
-	s.SetUpdateConfig(settings.Apply)
 	built := build(machine{
 		identity: accountadapter.New(account.NewClient(endpoint)),
 		clock:    clock.System{},
 		health:   health.NewClient(endpoint),
 		report:   stderr.ReportError,
-	}, settings, newHTTPClient(), newStreamHTTPClient())
-	connection.Mount(s, built.roles())
+	}, settings, newHTTPClient(), newStreamHTTPClient(), newFileHTTPClient())
+	transcriber, auto := buildTranscription(built.sessions, built.speech, openHost(endpoint))
+	a.auto = auto
+	lifetime := context.Background()
+	s.SetUpdateConfig(func(values map[string]string) {
+		settings.Apply(values)
+		auto.UpdateSettings(lifetime, values)
+	})
+	commands, err := newCommands(transcriber)
+	if err != nil {
+		return err
+	}
+	connection.Mount(s, built.provider.roles())
+	command.Mount(s, commands)
+	s.AddCloser(func() error {
+		auto.Close()
+		transcriber.Close()
+		return nil
+	})
 	return nil
 }
 
@@ -59,6 +105,13 @@ func newStreamHTTPClient() *http.Client {
 	}
 }
 
+func newFileHTTPClient() *http.Client {
+	// No timeout: a recording of hours is sent and heard for as long as that takes; Close of the plugin ends it.
+	return &http.Client{
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+}
+
 // machine is the adapters of the host and of this machine.
 type machine struct {
 	identity ports.Identity
@@ -67,7 +120,15 @@ type machine struct {
 	report   limitnotice.ReportFault
 }
 
-func build(machine machine, settings *hostsettings.Store, httpClient, streamClient *http.Client) *provider {
+// services is what build makes: the provider of the connection type, the sessions of this device and the
+// transcription service of the Compute server.
+type services struct {
+	provider *provider
+	sessions ports.Sessions
+	speech   ports.SpeechServer
+}
+
+func build(machine machine, settings *hostsettings.Store, httpClient, streamClient, fileClient *http.Client) services {
 	sessions := signin.New(signin.Deps{
 		Identity: machine.identity,
 		Server:   syncsignin.New(settings.GetSignInServer, httpClient, machine.clock.Now),
@@ -76,5 +137,53 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 	})
 	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: compute.New(settings.GetServer, httpClient), Clock: machine.clock})
 	chats := chat.New(chat.Deps{Sessions: sessions, Server: compute.New(settings.GetServer, streamClient)})
-	return &provider{embed: embeddings, chat: chats, limits: limitnotice.New(machine.health, machine.report), server: settings.GetServer}
+	return services{
+		provider: &provider{embed: embeddings, chat: chats, limits: limitnotice.New(machine.health, machine.report), server: settings.GetServer},
+		sessions: sessions,
+		speech:   compute.New(settings.GetServer, fileClient),
+	}
+}
+
+// hostClients are the clients of the host the transcriptions work through.
+type hostClients struct {
+	files    transcribe.Files
+	getFeed  func(domain.VaultID) host.FileChangeLister
+	getStore func(domain.VaultID) transcribe.Folder
+	getTexts func(domain.VaultID) host.TextVersions
+	tasks    transcribe.Tasks
+	report   func(what string, err error)
+}
+
+func openHost(endpoint hostcall.Endpoint) hostClients {
+	client := host.NewHost(endpoint)
+	store := host.NewStoreClient(endpoint)
+	texts := host.NewTextClient(endpoint)
+	return hostClients{
+		files:    hostfiles.NewFromHost(client),
+		getFeed:  func(id domain.VaultID) host.FileChangeLister { return client.Files.With(id) },
+		getStore: func(id domain.VaultID) transcribe.Folder { return store.With(id) },
+		getTexts: func(id domain.VaultID) host.TextVersions { return texts.With(id) },
+		tasks:    host.NewQueueClient(endpoint),
+		report:   stderr.ReportError,
+	}
+}
+
+func buildTranscription(sessions ports.Sessions, speech ports.SpeechServer, clients hostClients) (*transcribe.Transcriber, *feed.Automatic) {
+	transcriber := transcribe.New(transcribe.Deps{
+		Host: transcribe.Host{
+			Files:     clients.files,
+			GetFolder: clients.getStore,
+			GetTexts:  clients.getTexts,
+			Tasks:     clients.tasks,
+			Format:    transcriptjson.Codec{},
+		},
+		Sessions: sessions,
+		Server:   speech,
+		Report:   clients.report,
+	})
+	feeds := func(id domain.VaultID) feed.Vault {
+		return feed.Vault{Feed: clients.getFeed(id), Store: clients.getStore(id), Pending: pendingjson.Codec{}}
+	}
+	follower := feed.New(feeds, transcriptionRuns{transcriber: transcriber}, clients.report)
+	return transcriber, feed.NewAutomatic(follower, transcriber.GetShownVaultID, clients.report)
 }
