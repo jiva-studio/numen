@@ -54,6 +54,13 @@ export async function followRecording(
   listener.onEnd()
 }
 
+export function applyRecordingFrame(session: RecordingSession, frame: DictationFrame) {
+  const text = frame.text.trim()
+  if (frame.isFinal) session.final.push(text)
+  session.interim = frame.isFinal ? '' : text
+  return { draft: getDictationText(session), start: session.before.length }
+}
+
 /** Joins the already typed message and the recognized speech. */
 export function getDictationText(session: RecordingSession): string {
   const heard = [...session.final, session.interim].filter(Boolean).join(' ')

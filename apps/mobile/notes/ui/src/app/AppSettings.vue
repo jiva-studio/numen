@@ -17,7 +17,7 @@ defineProps<{
 }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ openDictation: [] }>()
+const emit = defineEmits<{ 'open-dictation': [] }>()
 </script>
 
 <template>
@@ -27,7 +27,7 @@ const emit = defineEmits<{ openDictation: [] }>()
         class="app-settings__action"
         variant="outline"
         data-testid="open-dictation-settings"
-        @click="emit('openDictation')"
+        @click="emit('open-dictation')"
       >
         {{ WORDS.dictation }}
       </Button>

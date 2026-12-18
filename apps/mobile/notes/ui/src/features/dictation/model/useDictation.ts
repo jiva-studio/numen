@@ -4,6 +4,7 @@ import type { DictationApi } from '../api/dictation'
 import type { DictationLanguage } from '../lib/language'
 import { WORDS } from '../words'
 import {
+  applyRecordingFrame,
   createRecordingSession,
   followRecording,
   getDictationText,
@@ -79,12 +80,8 @@ export function useDictation(
         isListening: () => active === session && !isFinishing.value,
         onFrame: (frame) => {
           if (active !== session) return
-          const text = frame.text.trim()
-          if (frame.isFinal) session.final.push(text)
-          session.interim = frame.isFinal ? '' : text
-          const draft = getDictationText(session)
-          recognition.value = { draft, start: session.before.length }
-          message.value = draft
+          recognition.value = applyRecordingFrame(session, frame)
+          message.value = recognition.value.draft
         },
         onError: (why) => fail(session, why),
         onEnd: () => discard(session),

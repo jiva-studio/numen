@@ -9,7 +9,8 @@ import { createNoteApi } from '@/entities/note'
 import { createMobileClients, startCore } from '@/shared/api/clients'
 import App from './App.vue'
 
-vi.mock('@capacitor/core', () => ({
+vi.mock('@capacitor/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@capacitor/core')>()),
   registerPlugin: () => ({
     addListener: async () => ({ remove: async () => undefined }),
     start: async () => ({
