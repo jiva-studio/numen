@@ -114,6 +114,54 @@ describe('a hold of the agent button', () => {
     expect(field.get('.message-field__box').attributes('inert')).toBeUndefined()
   })
 
+  it('keeps the draft available and fades only newly appended interim words', async () => {
+    const { field, manual, agent } = createMessageField({
+      open: true,
+      modelValue: 'Plan:',
+      dictation: { error: null, isFinishing: false },
+    })
+    const input = field.get('textarea')
+    const suffix = '.dictation-preview__appended'
+    await agent().trigger('pointerdown', down)
+    manual.fire()
+    await field.setProps({
+      modelValue: 'Plan: buy',
+      dictation: { error: null, isFinishing: false, interimLength: 3 },
+    })
+    expect(input.element.value).toBe('Plan: buy')
+    expect(field.get(suffix).text()).toBe('buy')
+    expect(field.get('.dictation-preview').element.textContent).toBe(input.element.value)
+
+    await field.setProps({
+      modelValue: 'Plan: buy peas',
+      dictation: { error: null, isFinishing: false, interimLength: 8 },
+    })
+    expect(input.element.value).toBe('Plan: buy peas')
+    expect(field.get(suffix).text()).toBe('peas')
+    expect(field.get('.dictation-preview').element.textContent).toBe(input.element.value)
+
+    await field.setProps({
+      modelValue: 'Plan: buy pears',
+      dictation: { error: null, isFinishing: false, interimLength: 9 },
+    })
+    expect(input.element.value).toBe('Plan: buy pears')
+    expect(field.find(suffix).exists()).toBe(false)
+  })
+
+  it('clears the preview when a final frame confirms the same draft', async () => {
+    const { field, manual, agent } = createMessageField({ open: true })
+    await agent().trigger('pointerdown', down)
+    manual.fire()
+    await field.setProps({
+      modelValue: 'Buy peas',
+      dictation: { error: null, isFinishing: false, interimLength: 8 },
+    })
+    expect(field.find('.dictation-preview').exists()).toBe(true)
+    await field.setProps({ dictation: { error: null, isFinishing: false, interimLength: 0 } })
+    expect(field.find('.dictation-preview').exists()).toBe(false)
+    expect(field.get('textarea').element.value).toBe('Buy peas')
+  })
+
   it('marks the close button near the cancel distance and emits cancel past it', async () => {
     const { field, manual, agent } = createMessageField()
     await agent().trigger('pointerdown', down)

@@ -1,6 +1,7 @@
 /** Dictation feedback shown beside the message draft. */
 export interface DictationStatus {
   readonly error: string | null
+  readonly interimLength?: number
   readonly isFinishing: boolean
 }
 

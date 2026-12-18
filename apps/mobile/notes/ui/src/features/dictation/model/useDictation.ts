@@ -36,6 +36,7 @@ function watchMicrophone(
 export function useDictation(message: Ref<string>, getApi: () => DictationApi | undefined) {
   const error = ref<string | null>(null)
   const isFinishing = ref(false)
+  const interimLength = ref(0)
   let active: RecordingSession | undefined
   let latest: RecordingSession | undefined
 
@@ -48,6 +49,7 @@ export function useDictation(message: Ref<string>, getApi: () => DictationApi | 
     if (active === session) {
       active = undefined
       isFinishing.value = false
+      interimLength.value = 0
     }
   }
 
@@ -75,6 +77,7 @@ export function useDictation(message: Ref<string>, getApi: () => DictationApi | 
           const text = frame.text.trim()
           if (frame.isFinal) session.final.push(text)
           session.interim = frame.isFinal ? '' : text
+          interimLength.value = session.interim.length
           message.value = getDictationText(session)
         },
         onError: (why) => fail(session, why),
@@ -114,5 +117,5 @@ export function useDictation(message: Ref<string>, getApi: () => DictationApi | 
     if (step === 'cancel') cancel()
   }
 
-  return { error, isFinishing, record }
+  return { error, interimLength, isFinishing, record }
 }

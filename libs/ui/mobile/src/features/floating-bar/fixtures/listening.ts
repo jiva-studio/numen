@@ -7,7 +7,7 @@ import { onBeforeUnmount, type Ref } from 'vue'
 
 const SAID = 'Add buy tomato seeds to my seeds list for next year'.split(' ')
 
-export function useListeningStandIn(text: Ref<string>) {
+export function useListeningStandIn(text: Ref<string>, interimLength?: Ref<number>) {
   let ticker: ReturnType<typeof setInterval> | undefined
   let before = ''
   let heard = 0
@@ -15,6 +15,7 @@ export function useListeningStandIn(text: Ref<string>) {
   const stop = () => {
     clearInterval(ticker)
     ticker = undefined
+    if (interimLength) interimLength.value = 0
   }
 
   onBeforeUnmount(stop)
@@ -26,7 +27,9 @@ export function useListeningStandIn(text: Ref<string>) {
     heard = 0
     ticker = setInterval(() => {
       heard = Math.min(heard + 1, SAID.length)
-      text.value = [before, ...SAID.slice(0, heard)].join(' ').trim()
+      const spoken = SAID.slice(0, heard).join(' ')
+      if (interimLength) interimLength.value = spoken.length
+      text.value = [before, spoken].join(' ').trim()
     }, 380)
   }
 }
