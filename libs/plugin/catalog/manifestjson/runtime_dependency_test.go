@@ -16,8 +16,8 @@ func TestManifestDeclaresARuntimeAsADependency(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if !slices.Equal(m.Dependencies.GetEnvironment(m.Settings), []string{"GPU_*", "LIB_PATH"}) {
-		t.Errorf("environment = %v, want [GPU_* LIB_PATH]", m.Dependencies.GetEnvironment(m.Settings))
+	if !slices.Equal(m.Dependencies.GetEnvironment(), []string{"GPU_*", "LIB_PATH"}) {
+		t.Errorf("environment = %v, want [GPU_* LIB_PATH]", m.Dependencies.GetEnvironment())
 	}
 	got := m.Dependencies.GetRequirements(m.Settings, "/p", nil)
 	if len(got) != 1 || got[0].Kind != manifest.DependencyKindRuntime || got[0].PluginDir != "/p" {
@@ -81,5 +81,26 @@ func TestAManifestRejectsAnInvalidPlatformSource(t *testing.T) {
 		if !errors.Is(err, manifest.ErrInvalidDependency) {
 			t.Errorf("%s: err = %v, want ErrInvalidDependency", name, err)
 		}
+	}
+}
+
+// A runtime that one option provisions is fetched only under that option, and its variables reach the process
+// under every option, since the process takes a new value without a new start.
+func TestARuntimeOfOneOptionPassesItsVariablesUnderEveryOption(t *testing.T) {
+	m, err := manifestjson.Read(strings.NewReader(`{"id":"a.b","name":"A","version":"1.0.0","backend":{"entrypoint":"bin/a"},
+		"dependencies":[{"id":"sample-runtime","kind":"runtime","environment":["LIB_PATH"]}],
+		"settings":[{"key":"source","type":"enum","title":"Source","default":"local","options":[
+			{"value":"local","title":"Local","dependencies":["sample-runtime"]},{"value":"remote","title":"Remote"}]}]}`))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := m.Dependencies.GetRequirements(m.Settings, "/p", map[string]any{"source": "remote"}); len(got) != 0 {
+		t.Errorf("requirements under remote = %+v, want none", got)
+	}
+	if got := m.Dependencies.GetRequirements(m.Settings, "/p", map[string]any{"source": "local"}); len(got) != 1 || got[0].ID != "sample-runtime" {
+		t.Errorf("requirements under local = %+v, want the runtime", got)
+	}
+	if !slices.Equal(m.Dependencies.GetEnvironment(), []string{"LIB_PATH"}) {
+		t.Errorf("environment = %v, want [LIB_PATH]", m.Dependencies.GetEnvironment())
 	}
 }

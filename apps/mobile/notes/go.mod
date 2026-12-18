@@ -70,6 +70,7 @@ require (
 	github.com/jiva-studio/numen/plugins/agents-numen v0.0.0
 	github.com/jiva-studio/numen/plugins/agents-tools-vault v0.0.0
 	github.com/jiva-studio/numen/plugins/connections-compute v0.0.0
+	github.com/jiva-studio/numen/plugins/engines-embeddings v0.0.0
 	github.com/jiva-studio/numen/plugins/tools-sync v0.0.0
 	golang.org/x/sys v0.50.0
 	google.golang.org/protobuf v1.36.12
@@ -86,6 +87,12 @@ replace github.com/jiva-studio/numen/plugins/agents-numen => ../../../plugins/ag
 replace github.com/jiva-studio/numen/plugins/agents-tools-vault => ../../../plugins/agents-tools-vault
 
 replace github.com/jiva-studio/numen/plugins/connections-compute => ../../../plugins/connections-compute
+
+replace github.com/jiva-studio/numen/plugins/engines-embeddings => ../../../plugins/engines-embeddings
+
+replace github.com/jiva-studio/numen/libs/shared/onnx => ../../../libs/shared/onnx
+
+replace github.com/jiva-studio/numen/libs/shared/tokenizer => ../../../libs/shared/tokenizer
 
 replace github.com/jiva-studio/numen/plugins/tools-sync => ../../../plugins/tools-sync
 

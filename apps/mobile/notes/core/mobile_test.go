@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/apps/mobile/notes/core"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 // graphCenter is the note of writeGraph with every relation: a parent, two
@@ -312,9 +313,8 @@ func TestThePlatformDoesNotCarryTheVaultOffThePhone(t *testing.T) {
 	}
 }
 
-// The installation's configuration file holds the model API keys.
-// This build mounts no service for it, so nothing here reads that file out to a
-// caller or overwrites it.
+// The settings file holds what every plugin keeps. The phone reads out only the settings of the search plugin and
+// writes nothing else, so nothing here reads that file out to a caller or overwrites it.
 func TestTheSettingsFileIsNotServedToThePhone(t *testing.T) {
 	core := core.NewCore()
 	dir := t.TempDir()
@@ -339,8 +339,8 @@ func TestTheSettingsFileIsNotServedToThePhone(t *testing.T) {
 	})
 
 	for _, item := range []string{
-		"/numen.v1.SettingsService/GetSettings",
-		"/numen.v1.SettingsService/WriteSettings",
+		numenv1connect.SettingsServiceGetSettingsProcedure,
+		numenv1connect.SettingsServiceWriteSettingsProcedure,
 	} {
 		url := fmt.Sprintf("http://127.0.0.1:%d%s", port, item)
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, bytes.NewReader([]byte(`{"written":"stolen: true\n"}`)))
@@ -361,7 +361,7 @@ func TestTheSettingsFileIsNotServedToThePhone(t *testing.T) {
 		if err := res.Body.Close(); err != nil {
 			t.Fatal(err)
 		}
-		if res.StatusCode == http.StatusOK {
+		if item == numenv1connect.SettingsServiceWriteSettingsProcedure && res.StatusCode == http.StatusOK {
 			t.Errorf("%s answered %s: %s", item, res.Status, response)
 		}
 		if bytes.Contains(response, []byte(secret)) {

@@ -34,7 +34,7 @@ func mountMockPlugin(t *testing.T, openHoldMilliseconds string) (http.Handler, *
 	var mounted *server.Server
 	handler, err := server.NewLinkedHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": linkedToken}, func(s *server.Server) error {
 		mounted = s
-		return mount(s, hosttest.NewQueue().EnqueueWork, hostmodel.OpenFromEnvironment(clock.System{}), getPlaces(host.NewSearchClientFromEnv), health.NewClientFromEnv)
+		return mount(s, hosttest.NewQueue().EnqueueWork, hostmodel.OpenFromHost(s.GetHostEndpoint, clock.System{}), getPlaces(s.GetHostEndpoint), getHealth(s.GetHostEndpoint))
 	})
 	if err != nil {
 		t.Fatalf("NewLinkedHandler: %v", err)

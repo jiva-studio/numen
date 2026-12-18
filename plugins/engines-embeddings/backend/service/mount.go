@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	hostdomain "github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchsource"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/shared/onnx"
@@ -59,19 +60,29 @@ func newServer(open ports.OpenModels, fetch engine.Fetch, queue host.InferenceQu
 }
 
 // Mount registers the search source service on s, with the model the environment configures. The
-// model closes with s. The model API, the index and the list of health items of the host are the ones
-// the environment names.
+// model closes with s. The model API, the index and the list of health items are those of the host the
+// core gave s.
 func Mount(s *server.Server) error {
-	return mount(s, host.NewInferenceQueue(s.GetHostEndpoint), hostmodel.OpenFromEnvironment(clock.System{}), getPlaces(host.NewSearchClientFromEnv), health.NewClientFromEnv)
+	return mount(s, host.NewInferenceQueue(s.GetHostEndpoint), hostmodel.OpenFromHost(s.GetHostEndpoint, clock.System{}), getPlaces(s.GetHostEndpoint), getHealth(s.GetHostEndpoint))
 }
 
-func getPlaces(connect func() (*host.SearchClient, error)) ports.OpenPlace {
+func getPlaces(endpoint func() (hostcall.Endpoint, error)) ports.OpenPlace {
 	return func(vaultID string) (host.PlaceSearch, error) {
-		client, err := connect()
+		found, err := endpoint()
 		if err != nil {
 			return nil, err
 		}
-		return client.With(hostdomain.VaultID(vaultID)), nil
+		return host.NewSearchClient(found).With(hostdomain.VaultID(vaultID)), nil
+	}
+}
+
+func getHealth(endpoint func() (hostcall.Endpoint, error)) sourcehealth.OpenHealth {
+	return func() (*health.Client, error) {
+		found, err := endpoint()
+		if err != nil {
+			return nil, err
+		}
+		return health.NewClient(found), nil
 	}
 }
 

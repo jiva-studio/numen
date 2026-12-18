@@ -158,3 +158,12 @@ func TestEachCuratedModelOptionNamesTheFilesOfItsModel(t *testing.T) {
 		"Xenova/bge-m3":                           {"bge-m3-graph", "bge-m3-tokenizer"},
 	})
 }
+
+// The runtime of ONNX is fetched only for the local model: a source that sends the texts through a connection runs
+// where ONNX does not, as on a phone.
+func TestOnlyTheLocalSourceNeedsTheOnnxRuntime(t *testing.T) {
+	checkOptionModels(t, "source", map[string][]string{
+		"local":      {"onnxruntime"},
+		"connection": nil,
+	})
+}

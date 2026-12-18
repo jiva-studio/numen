@@ -73,6 +73,7 @@ type mobilePlugins struct {
 	endpoints         *container.PluginEndpoints
 	lifecycleServices []string
 	followAccount     func(context.Context)
+	searchPluginID    string
 }
 
 func (p mobilePlugins) stop(ctx context.Context) error {
@@ -166,9 +167,9 @@ func (c *Core) startLocalServer(
 ) (int, error) {
 	// The phone shows the vault, its notes and the tree they are filed in, the search over their text, the list of its
 	// vaults and the synced vaults it can open, the health items of the plugins, the calls of the operations of the
-	// connections, which run the agent, and the services of the plugins of the phone. The socket is reachable by every
-	// process on the phone, so only those are mounted. The settings and the files on disk next to the notes are not
-	// served.
+	// connections, which run the agent, the settings, of which it writes only those of semantic search, the vectors the
+	// index keeps, and the services of the plugins of the phone. The socket is reachable by every process on the phone,
+	// so only those are mounted. The files on disk next to the notes are not served.
 	handler, token := opened.NewLocalHandler(
 		http.NotFoundHandler(),
 		numenv1connect.VaultServiceName,
@@ -180,6 +181,8 @@ func (c *Core) startLocalServer(
 		numenv1connect.IdentityServiceName,
 		numenv1connect.SearchServiceName,
 		numenv1connect.ConnectionCallServiceName,
+		numenv1connect.SettingsServiceName,
+		numenv1connect.VectorRecipeServiceName,
 		editor.AllPluginServices,
 	)
 	streams := &streamCanceler{}
@@ -187,9 +190,10 @@ func (c *Core) startLocalServer(
 	// that is added is made first: the phone has no folder picker. The phone renames and removes no vault.
 	// The preflight of the browser carries no credentials, so the origin policy stands outside the
 	// token check.
+	limited := limitSettingsCalls(plugins.searchPluginID, token, limitVaultCalls(vaultsDir, token, handler))
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,
-		Handler:           allowOrigin(c.getPageOrigin(), withStreamCancel(streams, refuseIdentityCalls(limitVaultCalls(vaultsDir, token, handler)))),
+		Handler:           allowOrigin(c.getPageOrigin(), withStreamCancel(streams, refuseIdentityCalls(limited))),
 	}
 	c.running = &runningCore{
 		lifecycles:  collectLifecycles(plugins.lifecycleServices, handler, token),
@@ -255,6 +259,10 @@ func (c *Core) Stop() error {
 
 func openPluginHost(dir string, cfg container.Config, res *container.Resources) (mobilePlugins, error) {
 	var followAccount func(context.Context)
+	search, err := readSearchPlugin()
+	if err != nil {
+		return mobilePlugins{}, err
+	}
 	management, supervision, err := container.OpenPluginRoles(res, container.PluginHostRequest{
 		Target: mobileTarget, IndexPath: cfg.IndexPath, Report: res.ErrorHandler,
 		OnAccount: func(follow func(context.Context)) { followAccount = follow },
@@ -264,6 +272,7 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 				registrar.RegisterBuiltIn(agentsnumen.Manifest, serveAgentPlugin),
 				registrar.RegisterBuiltIn(vaulttools.Manifest, newVaultToolsServer(res.ErrorHandler)),
 				registrar.RegisterBuiltIn(connectionscompute.Manifest, serveComputePlugin),
+				registrar.RegisterBuiltIn(search.manifest, serveSearchPlugin),
 			)
 		},
 	})
@@ -279,6 +288,7 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 		endpoints:         endpoints,
 		lifecycleServices: []string{syncapi.Service},
 		followAccount:     followAccount,
+		searchPluginID:    search.id,
 	}, nil
 }
 
