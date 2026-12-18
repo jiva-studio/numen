@@ -5,6 +5,7 @@
  * once the phone is known to have no identity, "Turn on sync" (emitted as `open-settings` too) heads the list. The
  * vault the core opened from a choice is emitted as `opened`; a vault that does not open is emitted as `error` with
  * the reason. `busy` is true while a vault opens, when the vault on the screen is no longer the one the core serves.
+ * The `health` slot is drawn at the head of the list, above "Turn on sync".
  */
 import { computed, watch } from 'vue'
 import { Cloud, Settings } from '@lucide/vue'
@@ -28,6 +29,8 @@ const emit = defineEmits<{
   busy: [isBusy: boolean]
   'open-settings': []
 }>()
+
+defineSlots<{ health?: () => unknown }>()
 
 /* --------------------------------- State ---------------------------------- */
 const switcher = useVaultSwitch(props.vaults, props.identity, (vault) => emit('opened', vault))
@@ -70,8 +73,10 @@ function onOpenSettings(close: () => void): void {
     @choose="onChoose"
     @act="onCreate"
   >
-    <template v-if="switcher.isLinked.value === false" #head="{ close }">
+    <template v-if="switcher.isLinked.value === false || $slots.health" #head="{ close }">
+      <slot name="health" />
       <button
+        v-if="switcher.isLinked.value === false"
         type="button"
         class="vault-sheet__row"
         data-testid="turn-on-sync"

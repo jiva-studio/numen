@@ -32,6 +32,7 @@ function onVaultOpened(vault: Vault): void {
       :files="services.files"
       :vaults="services.vaults"
       :identity="services.identity"
+      :health="services.health"
       :agent="services.agent"
       :watch-vault="services.watchVault"
       :device="services.device"

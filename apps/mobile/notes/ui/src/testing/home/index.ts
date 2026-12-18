@@ -6,11 +6,13 @@ import { createFileApi } from '@/entities/file'
 import type { IdentityApi } from '@/entities/identity'
 import { createNoteApi } from '@/entities/note'
 import { createVaultApi } from '@/entities/vault'
+import { createPluginHealthApi } from '@/features/plugin-health'
 import { asFailure, asValue } from '@numen/result'
 import type { VaultChangeEvent } from '@numen/plugin-host'
 import { createStoryCore } from './fixtures/core'
 
 export { CHATS, agent } from './fixtures/chats'
+export { COMPUTE_LIMIT } from './fixtures/core'
 export { useListeningStandIn } from './fixtures/listening'
 export { startPlex } from './fixtures/plex'
 
@@ -41,6 +43,7 @@ export function createStoryPhone() {
     files: createFileApi(core.clients),
     vaults: createVaultApi(core.clients, '/phone'),
     identity: IDENTITY,
+    health: createPluginHealthApi(core.clients.pluginHealth),
     watch: watchNothing,
   }
 }

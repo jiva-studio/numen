@@ -15,6 +15,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm/llmtest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health/healthtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/signintest"
@@ -40,6 +42,7 @@ type world struct {
 	standURL string
 	signIn   *signintest.Server
 	settings *hostsettings.Store
+	health   *healthtest.Host
 	now      time.Time
 }
 
@@ -63,8 +66,13 @@ func newWorld(t *testing.T, tokens ...string) world {
 	stand.SetModel(embedding.GetComputeModel().Name, embedding.GetComputeModel().Dimensions)
 	settings := &hostsettings.Store{}
 	settings.Apply(map[string]string{hostsettings.SettingServer: listener.URL + "/", hostsettings.SettingSignInServer: signIn.URL})
-	built := build(machine{identity: accountadapter.New(account.NewClient(endpoint)), clock: clock}, settings, newHTTPClient(), newStreamHTTPClient())
-	return world{provider: built, caller: llmtest.NewCaller(built.roles(), newComputeCall()), stand: stand, standURL: listener.URL, signIn: signIn, settings: settings, now: now}
+	healthHost := healthtest.NewHost(t)
+	healthEndpoint, err := hostcall.ReadVars(healthHost.BuildVars("plugin-token"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	built := build(machine{identity: accountadapter.New(account.NewClient(endpoint)), clock: clock, health: health.NewClient(healthEndpoint)}, settings, newHTTPClient(), newStreamHTTPClient())
+	return world{provider: built, caller: llmtest.NewCaller(built.roles(), newComputeCall()), stand: stand, standURL: listener.URL, signIn: signIn, settings: settings, health: healthHost, now: now}
 }
 
 func TestTheProfileIsTheComputeModelWithItsPrefixesAndTheServerAsTheSource(t *testing.T) {

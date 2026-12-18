@@ -21,6 +21,7 @@ import {
   type WatchVaultChanges,
 } from '@/entities/vault'
 import { createAgentApi, type Agent } from '@/features/agent-chat'
+import { createPluginHealthApi, type PluginHealthApi } from '@/features/plugin-health'
 import { createMobileClients, startCore } from '@/shared/api/clients'
 import { formatError } from '@/shared/api/errors'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'
@@ -36,6 +37,7 @@ interface MobileServices {
   readonly phone: PhonePluginHost
   readonly focus: ReturnType<typeof createFocus>
   readonly identity: IdentityApi
+  readonly health: PluginHealthApi
   readonly agent: Agent
   readonly sync: SyncApi
   readonly words: RecoveryWordsApi
@@ -110,6 +112,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     phone,
     focus,
     identity: createIdentityApi(clients.identity),
+    health: createPluginHealthApi(clients.pluginHealth),
     agent: createAgentApi(clients.connectionCalls),
     sync: createSyncApi(plugins, syncService, () => openVault.value.id),
     vaults,

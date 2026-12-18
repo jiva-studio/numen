@@ -8,7 +8,12 @@ import type * as Capacitor from '@capacitor/core'
 import { CapacitorException } from '@capacitor/core'
 import { formatErrorMessage } from '@numen/result'
 import { PlexTab } from '@/pages/plex'
-import { VAULTS_FOLDER, createVaultsCore, stubVaultsFetch } from '@/shared/testing/vaultsCore'
+import {
+  VAULTS_FOLDER,
+  answerOpenStream,
+  createVaultsCore,
+  stubVaultsFetch,
+} from '@/shared/testing/vaultsCore'
 import App from './App.vue'
 
 const plugin = vi.hoisted(() => ({
@@ -32,16 +37,8 @@ function answerWith(answers: Record<string, Answer>) {
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(String(input), init)
     const method = request.url.split('/').pop() ?? ''
-    if (method === 'WatchVaultChanges') {
-      const signal = init?.signal ?? request.signal
-      const body = new ReadableStream<Uint8Array>({
-        start: (controller) => {
-          signal.addEventListener('abort', () =>
-            controller.error(new DOMException('The operation was aborted.', 'AbortError')),
-          )
-        },
-      })
-      return new Response(body, { headers: { 'content-type': 'application/connect+json' } })
+    if (method === 'WatchVaultChanges' || method === 'WatchHealth') {
+      return answerOpenStream(init?.signal ?? request.signal)
     }
     const text = await request.text()
     const body = (text === '' ? {} : JSON.parse(text)) as Record<string, unknown>

@@ -11,7 +11,14 @@ import { browserKeyboard, browserTimer } from '@numen/mobile-ui'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import type { Vault } from '@/entities/vault'
 import { PlexTab } from '@/pages/plex'
-import { CHATS, agent, createStoryPhone, startPlex, useListeningStandIn } from '@/testing/home'
+import {
+  CHATS,
+  COMPUTE_LIMIT,
+  agent,
+  createStoryPhone,
+  startPlex,
+  useListeningStandIn,
+} from '@/testing/home'
 import { HomeScreen } from '@/pages/home'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 
@@ -61,7 +68,7 @@ const meta: Meta = {
     template: `
       <div style="position: relative; block-size: 100dvh; overflow: hidden">
         <HomeScreen :key="vault.id" v-model:message="message" :vault="vault" :notes="notes" :files="files"
-          :vaults="vaults" :identity="identity" :watch-vault="watch" :device="device" :chats="chats" :agent="agent" :requested="requested" :plex-path="plexPath"
+          :vaults="vaults" :identity="identity" :health="health" :watch-vault="watch" :device="device" :chats="chats" :agent="agent" :requested="requested" :plex-path="plexPath"
           @focus="lastPath = $event" @vault-opened="onVaultOpened" @record="listen">
           <template #plex>
             <PlexTab :key="vault.id" :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath"
@@ -191,12 +198,13 @@ export const ASearch: Story = {
   },
 }
 
-/** The avatar opens the vaults; choosing Work draws Work. */
+/** The avatar opens the vaults, headed by the reached chat limit of Numen Compute; choosing Work draws Work. */
 export const TheVaults: Story = {
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body)
     await userEvent.click(getButton(canvasElement, 'Garden, switch vault'))
     const sheet = await body.findByRole('dialog', { name: 'Vaults' })
+    await expect(await within(sheet).findByText(COMPUTE_LIMIT.text)).toBeVisible()
     await userEvent.click(within(sheet).getByRole('button', { name: /^Work/ }))
     await waitFor(() => expect(getButton(canvasElement, 'Work, switch vault')).toBeVisible())
   },
