@@ -2,7 +2,7 @@ import type { Ref } from 'vue'
 import { createVaultFile, type VaultFile } from '@/entities/file'
 import type { HomePage } from '../lib/home'
 
-/** What opening a file reaches: the files listed, the download, the note page, the pages and the views. */
+/** What opening a file reaches: the files listed, the download, the pages and the views. */
 interface OpenItemDeps {
   readonly files: Readonly<Ref<readonly VaultFile[]>>
   readonly download: (path: string) => Promise<boolean>
@@ -16,8 +16,7 @@ interface OpenItemDeps {
 
 /**
  * Opens the file at `path`: a file that is not on the phone is downloaded first, and nothing opens when the
- * download fails. The file becomes the focus of the plex; a note opens on the page over the views, and any other
- * file shows in the plex. With `isFocusOnly` (a choice made on the plex itself) the file only becomes the focus.
+ * download fails. The file becomes the focus of the plex. Notes and recordings open over the views. With `isFocusOnly` (a choice made on the plex itself) the file only becomes the focus.
  */
 export function createItemOpener(deps: OpenItemDeps) {
   return async (path: string, isFocusOnly = false): Promise<void> => {
@@ -30,6 +29,10 @@ export function createItemOpener(deps: OpenItemDeps) {
     }
     deps.onFocus(path)
     if (isFocusOnly) return
+    if (file.kind === 'audio') {
+      deps.openPage({ kind: 'recording', path, title: file.title })
+      return
+    }
     if (!file.isNote) {
       deps.closePage()
       deps.view.value = 'plex'

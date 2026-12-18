@@ -25,8 +25,9 @@ type Config struct {
 // pieces they write, and all four are one model: three graphs from two exports
 // answer with nothing anybody can read.
 type ParakeetModel struct {
-	Name string
-	Repo string
+	Name  string
+	Title string
+	Repo  string
 
 	Encoder string
 	Decoder string

@@ -110,7 +110,7 @@ func newWire(t *testing.T) *wire {
 	feeds := func(id domain.VaultID) feed.Vault {
 		return feed.Vault{Feed: vault.With(id), Store: store.With(id), Pending: pendingjson.Codec{}}
 	}
-	commands, err := newCommands(w.transcriber)
+	commands, err := newCommands(w.transcriber, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

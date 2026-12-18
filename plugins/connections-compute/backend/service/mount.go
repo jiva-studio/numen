@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/transcript"
 	accountadapter "github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/compute"
@@ -145,13 +146,25 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 	streams := compute.New(settings.GetServer, streamClient)
 	chats := chat.New(chat.Deps{Sessions: sessions, Server: streams})
 	dictation := dictate.New(dictate.Deps{Sessions: sessions, Audio: machine.audio, Listener: streams})
+	limits := limitnotice.New(machine.health, machine.report)
 	return services{
-		provider: &provider{
-			embed: embeddings, chat: chats, dictate: dictation, limits: limitnotice.New(machine.health, machine.report), server: settings.GetServer,
-		},
+		provider: &provider{embed: embeddings, chat: chats, dictate: dictation, limits: limits, server: settings.GetServer},
 		sessions: sessions,
-		speech:   compute.New(settings.GetServer, fileClient),
+		speech:   limitedSpeech{server: compute.New(settings.GetServer, fileClient), limits: limits},
 	}
+}
+
+// limitedSpeech is the transcription service of the Compute server that keeps the health item of its limit.
+type limitedSpeech struct {
+	server ports.SpeechServer
+	limits *limitnotice.Notice
+}
+
+// TranscribeRecording sends the recording and reports or clears the transcription limit by the answer.
+func (s limitedSpeech) TranscribeRecording(ctx context.Context, token string, recording transcript.Recording) ([]transcript.Cue, error) {
+	cues, err := s.server.TranscribeRecording(ctx, token, recording)
+	s.limits.Update(ctx, limitnotice.Transcription, err)
+	return cues, err
 }
 
 // hostClients are the clients of the host the transcriptions work through.

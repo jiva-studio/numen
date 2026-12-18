@@ -22,8 +22,9 @@ import {
 } from '@/entities/vault'
 import { createAgentApi, type Agent } from '@/features/agent-chat'
 import { createDictationApi, type DictationApi } from '@/features/dictation'
+import { createFileTextApi, type FileTextApi } from '@/features/file-text'
 import { createPluginHealthApi, type PluginHealthApi } from '@/features/plugin-health'
-import { createMobileClients, startCore } from '@/shared/api/clients'
+import { createFileTextClients, createMobileClients, startCore } from '@/shared/api/clients'
 import { formatError } from '@/shared/api/errors'
 import { NumenCore } from '@/shared/api/numenCore'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'
@@ -34,7 +35,7 @@ import { startPhonePlugins } from './plugins/startPhonePlugins'
 /** The domain APIs wired over the single core transport started for the app. */
 interface MobileServices {
   readonly notes: NoteApi
-  readonly files: FileApi
+  readonly files: FileApi & { readonly text: FileTextApi }
   readonly watchVault: WatchVaultChanges
   readonly phone: PhonePluginHost
   readonly focus: ReturnType<typeof createFocus>
@@ -110,7 +111,10 @@ export async function startMobileApp(): Promise<MobileServices> {
   runInBackground(startPhonePlugins(phone, shipped), reportFailure)
   return {
     notes,
-    files: createFileApi(clients),
+    files: {
+      ...createFileApi(clients),
+      text: createFileTextApi(createFileTextClients(transport)),
+    },
     watchVault: (signal) => watchVaultChanges(clients.vault, signal),
     phone,
     focus,

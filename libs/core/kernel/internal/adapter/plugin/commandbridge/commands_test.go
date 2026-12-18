@@ -98,7 +98,7 @@ func (h *commandHost) ReleaseQuestion(id, token string, holder plugindomain.Hold
 	h.Release(id, token, holder)
 }
 
-func serveCommandPlugin(t *testing.T, plugin *commandPlugin) transport.Endpoint {
+func serveCommandPlugin(t *testing.T, plugin numenv1connect.PluginCommandServiceHandler) transport.Endpoint {
 	t.Helper()
 	mux := http.NewServeMux()
 	mux.Handle(numenv1connect.NewPluginCommandServiceHandler(plugin))

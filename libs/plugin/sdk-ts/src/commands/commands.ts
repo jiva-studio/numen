@@ -33,6 +33,7 @@ export interface CommandItem {
   readonly title: string
   readonly detail?: string
   readonly group?: string
+  readonly commandTitle?: string
 }
 
 // CommandAnswers is the yes or no a command declares in its manifest entry (`answers`): the palette
