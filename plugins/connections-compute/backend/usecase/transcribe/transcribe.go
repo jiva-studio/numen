@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -23,7 +24,9 @@ const PluginID = "md.numen.connections.compute"
 const textKind domain.TextKind = "transcript"
 
 const (
-	taskTitle = "Transcribing a recording with Numen Compute"
+	// taskReportTimeout bounds the report of the end of a task, so a host that stops answering does not hold Close.
+	taskReportTimeout = 10 * time.Second
+	taskTitle         = "Transcribing a recording with Numen Compute"
 	// unknownContentType is the type sent for an audio file of a type the plugin does not list; the server reads the
 	// format from the bytes.
 	unknownContentType = "application/octet-stream"
@@ -181,14 +184,15 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 		runCtx, cancel := t.runs.cancelOnClose(context.WithoutCancel(ctx))
 		defer cancel()
 		err := t.run(runCtx, vault, path)
-		t.runs.release(taskID)
 		t.endTask(runCtx, task, err)
+		t.runs.release(taskID)
 	}()
 	return true, nil
 }
 
 func (t *Transcriber) endTask(ctx context.Context, task host.Task, err error) {
-	ctx = context.WithoutCancel(ctx)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), taskReportTimeout)
+	defer cancel()
 	if err == nil || errors.Is(err, context.Canceled) {
 		if finishErr := t.deps.Host.Tasks.FinishTask(ctx, task.ID); finishErr != nil {
 			t.deps.Report("finish the task of "+task.Detail, finishErr)

@@ -236,8 +236,13 @@ func (u update) startRecording(ctx context.Context, path string) (bool, error) {
 		u.report("transcribe "+path, err)
 		return false, nil
 	}
-	if state == StateDone {
+	switch state {
+	case StateDone:
 		return true, nil
+	case StateRunning:
+		// a run of bytes from before the change; the recording stays pending and is started again after it
+		return false, nil
+	case StateStarted:
 	}
 	u.recordings.started[path] = true
 	return false, nil

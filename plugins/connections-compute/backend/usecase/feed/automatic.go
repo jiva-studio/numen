@@ -46,6 +46,9 @@ func (a *Automatic) UpdateSettings(parent context.Context, values map[string]str
 		if err != nil {
 			return
 		}
+		if !a.isOn.Load() {
+			return
+		}
 		if err := a.follower.Execute(ctx, vault); err != nil && ctx.Err() == nil {
 			a.report("follow the file changes of "+string(vault), err)
 		}

@@ -162,6 +162,18 @@ func TestAChangedRecordingIsStartedAgain(t *testing.T) {
 	s.checkStartedPaths(t, "lectures/ohm.mp3", "lectures/ohm.mp3")
 }
 
+func TestARecordingChangedDuringItsRunIsStartedAgainAfterTheRun(t *testing.T) {
+	s := newScene(t, "lectures/ohm.mp3")
+	s.update(t)
+
+	s.vault.WriteFile("lectures/ohm.mp3", "the second edition")
+	s.update(t)
+	s.runs.finish("lectures/ohm.mp3", false)
+	s.update(t)
+
+	s.checkStartedPaths(t, "lectures/ohm.mp3", "lectures/ohm.mp3")
+}
+
 func TestAMovedRecordingIsNotTranscribedAgain(t *testing.T) {
 	s := newScene(t, "lectures/ohm.mp3")
 	s.update(t)
