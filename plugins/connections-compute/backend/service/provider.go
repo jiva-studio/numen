@@ -68,7 +68,9 @@ func (p *provider) ListModels(ctx context.Context, _ connection.Call, _ connecti
 // Embed asks the Compute server for one vector for each text.
 func (p *provider) Embed(ctx context.Context, _ connection.Call, request *llm.EmbedRequest) (*llm.EmbedResult, error) {
 	vectors, err := p.embed.EmbedTexts(ctx, request.GetTexts())
-	p.limits.Update(ctx, limitnotice.Search, err)
+	if len(request.GetTexts()) > 0 {
+		p.limits.Update(ctx, limitnotice.Search, err)
+	}
 	if err != nil {
 		return nil, p.getFailure(ctx, err)
 	}

@@ -37,6 +37,13 @@ func TestAReachedSearchLimitIsAHealthItemUntilTheNextAnsweredEmbedding(t *testin
 	}
 
 	w.stand.SetTokenLimit(100)
+	if _, err := w.provider.Embed(t.Context(), newComputeCall(), &llm.EmbedRequest{Texts: nil}); err != nil {
+		t.Fatal(err)
+	}
+	if texts := listHealthTexts(w); len(texts) != 1 {
+		t.Fatalf("items after an embedding with no texts = %q, want the search limit still", texts)
+	}
+
 	if err := embedTide(t, w); err != nil {
 		t.Fatal(err)
 	}

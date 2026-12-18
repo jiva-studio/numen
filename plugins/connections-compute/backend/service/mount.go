@@ -12,6 +12,7 @@ import (
 	accountadapter "github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/compute"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/stderr"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/syncsignin"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/ports"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/chat"
@@ -37,6 +38,7 @@ func Mount(s *server.Server) error {
 		identity: accountadapter.New(account.NewClient(endpoint)),
 		clock:    clock.System{},
 		health:   health.NewClient(endpoint),
+		report:   stderr.ReportError,
 	}, settings, newHTTPClient(), newStreamHTTPClient())
 	connection.Mount(s, built.roles())
 	return nil
@@ -62,6 +64,7 @@ type machine struct {
 	identity ports.Identity
 	clock    ports.Clock
 	health   ports.Health
+	report   limitnotice.ReportFault
 }
 
 func build(machine machine, settings *hostsettings.Store, httpClient, streamClient *http.Client) *provider {
@@ -73,5 +76,5 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 	})
 	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: compute.New(settings.GetServer, httpClient), Clock: machine.clock})
 	chats := chat.New(chat.Deps{Sessions: sessions, Server: compute.New(settings.GetServer, streamClient)})
-	return &provider{embed: embeddings, chat: chats, limits: limitnotice.New(machine.health), server: settings.GetServer}
+	return &provider{embed: embeddings, chat: chats, limits: limitnotice.New(machine.health, machine.report), server: settings.GetServer}
 }
