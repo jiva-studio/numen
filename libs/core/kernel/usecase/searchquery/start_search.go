@@ -88,6 +88,7 @@ func getAbout(query string) string {
 
 func (u *StartSearch) runSearch(ctx context.Context, end func(), r searchrun.Record) {
 	defer end()
+	defer u.kept.Parts().Tasks.Remove(getTaskID(r.ID))
 	if err := u.slots.Acquire(ctx, r.Start.Priority); err != nil {
 		u.finish(r.ID, searchquery.SearchResults{}, err)
 		return
@@ -108,8 +109,6 @@ func (u *StartSearch) keepPartial(id searchrun.ID, partial searchquery.SearchRes
 }
 
 func (u *StartSearch) finish(id searchrun.ID, results searchquery.SearchResults, err error) {
-	// The task goes first: a reader that sees the search ended sees no task of it.
-	u.kept.Parts().Tasks.Remove(getTaskID(id))
 	u.kept.Parts().Store.ChangeSearch(id, func(r *searchrun.Record) {
 		r.IsRunning, r.IsPartial, r.Step = false, false, searchrun.StepDone
 		switch {

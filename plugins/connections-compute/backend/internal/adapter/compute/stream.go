@@ -158,8 +158,6 @@ func awaitLine(ctx context.Context, lines <-chan streamLine, wait time.Duration)
 	}
 }
 
-// awaitWholeReply bounds the read of a reply sent whole by the silence a stream may keep: the body has no deadline of
-// its own once its header arrived.
 func awaitWholeReply(ctx context.Context, reader *bufio.Reader, state *chatReader, wait time.Duration) (*llm.ChatFinish, error) {
 	type whole struct {
 		finish *llm.ChatFinish
@@ -173,9 +171,9 @@ func awaitWholeReply(ctx context.Context, reader *bufio.Reader, state *chatReade
 	return one.finish, one.err
 }
 
-// awaitRead returns what read returns, or silent once wait passes first, or the end of ctx. The caller ends the
-// request when it returns, which ends a read still running.
 func awaitRead[T any](ctx context.Context, wait time.Duration, read func() T, silent T) T {
+	// The body has no deadline of its own once its header arrived. The caller ends the request on return, which ends a
+	// read still running.
 	done := make(chan T, 1)
 	go func() { done <- read() }()
 	waiting, stop := context.WithTimeout(ctx, wait)

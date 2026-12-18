@@ -30,7 +30,10 @@ interface Step {
   readonly path: string
 }
 
-/** The reply so far: its text, the step running now, and the changes the agent started and those it completed. */
+/**
+ * The reply so far: its text, the step running now, the changes the agent started, and the last one that completed;
+ * a call that failed changed nothing.
+ */
 interface TaskState {
   text: string
   step: string
@@ -43,7 +46,6 @@ const readStep = (call: acp.ToolCall): Step => ({
   path: call.locations[0]?.path ?? '',
 })
 
-// A change counts as done only once its call completed: a call that failed changed nothing.
 function readFrame(frame: acp.TaskFrame, state: TaskState): void {
   const { update } = frame
   if (update.case === 'agentMessageChunk') {
