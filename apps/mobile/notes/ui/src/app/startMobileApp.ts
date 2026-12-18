@@ -21,8 +21,9 @@ import {
   type WatchVaultChanges,
 } from '@/entities/vault'
 import { createAgentApi, type Agent } from '@/features/agent-chat'
+import { createFileTextApi, type FileTextApi } from '@/features/file-text'
 import { createPluginHealthApi, type PluginHealthApi } from '@/features/plugin-health'
-import { createMobileClients, startCore } from '@/shared/api/clients'
+import { createFileTextClients, createMobileClients, startCore } from '@/shared/api/clients'
 import { formatError } from '@/shared/api/errors'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPhonePluginHost'
@@ -33,6 +34,7 @@ import { startPhonePlugins } from './plugins/startPhonePlugins'
 interface MobileServices {
   readonly notes: NoteApi
   readonly files: FileApi
+  readonly fileText: FileTextApi
   readonly watchVault: WatchVaultChanges
   readonly phone: PhonePluginHost
   readonly focus: ReturnType<typeof createFocus>
@@ -107,6 +109,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   return {
     notes,
     files: createFileApi(clients),
+    fileText: createFileTextApi(createFileTextClients(transport)),
     watchVault: (signal) => watchVaultChanges(clients.vault, signal),
     phone,
     focus,

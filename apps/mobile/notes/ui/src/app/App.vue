@@ -30,6 +30,7 @@ function onVaultOpened(vault: Vault): void {
       :vault="services.openVault.value"
       :notes="services.notes"
       :files="services.files"
+      :file-text="services.fileText"
       :menu="services.menu"
       :identity="services.identity"
       :agent="services.agent"

@@ -6,6 +6,8 @@ import { createFileApi } from '@/entities/file'
 import type { IdentityApi } from '@/entities/identity'
 import { createNoteApi } from '@/entities/note'
 import { createVaultApi } from '@/entities/vault'
+import { createFileTextApi } from '@/features/file-text'
+import { createFileTextClients } from '@/shared/api/clients'
 import { createPluginHealthApi } from '@/features/plugin-health'
 import { asFailure, asValue } from '@numen/result'
 import type { VaultChangeEvent } from '@numen/plugin-host'
@@ -41,6 +43,7 @@ export function createStoryPhone() {
     getEntries: () => core.getVault().entries,
     notes: createNoteApi(core.clients.notes),
     files: createFileApi(core.clients),
+    fileText: createFileTextApi(createFileTextClients(core.transport)),
     vaults: createVaultApi(core.clients, '/phone'),
     identity: IDENTITY,
     health: createPluginHealthApi(core.transport),

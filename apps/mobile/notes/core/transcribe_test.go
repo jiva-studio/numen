@@ -62,13 +62,13 @@ func TestTheWindowTranscribesARecordingThroughNumenCompute(t *testing.T) {
 	p, _ := startPhoneOnCompute(t, stand)
 	writeRecording(t, p)
 	client, address := newPhoneClient(p)
-	commands := numenv1connect.NewCommandServiceClient(client, address)
+	commands := numenv1connect.NewCommandServiceClient(client, address, connect.WithProtoJSON())
 	texts := numenv1connect.NewTextServiceClient(client, address)
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 
 	run, err := commands.RunPluginCommand(ctx, connect.NewRequest(&v1.RunPluginCommandRequest{
-		PluginId: computePlugin, Command: createText, Path: recordingPath,
+		Command: createText, Path: recordingPath,
 	}))
 	if err != nil || run.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		t.Fatalf("Transcribe answered %v, %v", run, err)
