@@ -20,6 +20,13 @@ type Host interface {
 	GetPluginInfos() []plugindomain.Info
 	GetPlugin(id string) (manifest.DiscoveredPlugin, bool)
 	PluginSuspensions
+	PluginServing
+}
+
+// PluginResolver finds the installed plugin by ID and tells whether a call to it starts its process.
+type PluginResolver interface {
+	PluginLookup
+	PluginServing
 }
 
 // Manifests is the manifests of the plugins the host holds.
@@ -35,15 +42,15 @@ func New(host Host) Manifests {
 // Open creates manifest readers from the plugin host capabilities they need.
 func Open(
 	lister PluginLister,
-	resolver PluginLookup,
+	resolver PluginResolver,
 	failures PluginFailures,
 ) Manifests {
-	return New(host{PluginLister: lister, PluginLookup: resolver, PluginFailures: failures})
+	return New(host{PluginLister: lister, PluginResolver: resolver, PluginFailures: failures})
 }
 
 type host struct {
 	PluginLister
-	PluginLookup
+	PluginResolver
 	PluginFailures
 }
 
@@ -176,8 +183,8 @@ func (m Manifests) GetParts(pluginID string) plugindomain.Parts {
 	}
 	return plugindomain.Parts{
 		HasBackend: plugin.Manifest.Backend.HasEntrypoint(), HasFrontend: plugin.Manifest.Frontend.IsDeclared(),
-		IsSuspended: m.host.IsPluginSuspended(pluginID),
-		Name:        plugin.Manifest.Name, TextKinds: listTextKinds(plugin.Manifest),
+		IsSuspended: m.host.IsPluginSuspended(pluginID), HasUnmetRequirement: !m.host.CanServe(pluginID),
+		Name: plugin.Manifest.Name, TextKinds: listTextKinds(plugin.Manifest),
 	}
 }
 

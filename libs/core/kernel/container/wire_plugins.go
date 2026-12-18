@@ -149,7 +149,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 			pluginRetrier:      management.Retry,
 			Listing:            management.Registry,
 			Resolver:           plugin.NewServingLookups(management.Registry, management.Requirements),
-			Manifests:          pluginmanifest.Open(management.Registry, management.Registry, roles.Failures),
+			Manifests:          pluginmanifest.Open(management.Registry, plugin.NewServingLookups(management.Registry, management.Requirements), roles.Failures),
 			pluginEventEmitter: management.Events,
 			pluginBinding:      plugin.NewBinding(management.Teardown, management.Mode),
 			ClientLookup:       management.Activation.ClientLookup(),
@@ -207,7 +207,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision, lender *hostendpoint.Lender) *hostendpoint.Services {
 	services := hostendpoint.NewServices(lender.Get)
 	toolHost := plugin.NewToolHost(management.Activation, management.Registry)
-	manifests := pluginmanifest.Open(management.Registry, management.Registry, processes.Failures)
+	manifests := pluginmanifest.Open(management.Registry, plugin.NewServingLookups(management.Registry, management.Requirements), processes.Failures)
 	revision := func() string { return searchquerydomain.GetCatalogRevision(searchwiring.GetSearchCatalog(manifests)()) }
 	tools := toolbridge.NewCatalog(toolHost, toolHost, processes.Storage, revision, processes.clock, toolbridge.GetErrorOutput())
 	callers := hostendpoint.Callers{

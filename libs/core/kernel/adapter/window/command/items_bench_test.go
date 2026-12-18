@@ -13,6 +13,7 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/command"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/commandbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 )
@@ -30,7 +31,7 @@ func newRepositoryHandler(b *testing.B) *command.Handler {
 	if err := host.Management.Discovery.Discover(); err != nil {
 		b.Fatal(err)
 	}
-	commands := newUseCases(pluginmanifest.New(pluginhost.Join(host)), commandbridge.Open(pluginhost.Join(host)), host.Management.ContentTypes, nil)
+	commands := newUseCases(pluginmanifest.Open(host.Management.Registry, plugin.NewServingLookups(host.Management.Registry, host.Management.Requirements), host.Supervision.Failures), commandbridge.Open(pluginhost.Join(host)), host.Management.ContentTypes, nil)
 	return newHandler(commands.withVersions(&versionItems{}))
 }
 

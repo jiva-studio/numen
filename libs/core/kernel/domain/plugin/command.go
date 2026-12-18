@@ -5,8 +5,11 @@ type Parts struct {
 	HasBackend  bool
 	HasFrontend bool
 	IsSuspended bool
-	Name        string
-	TextKinds   map[string]string
+	// HasUnmetRequirement is whether the backend requires a condition of the host that does not hold, such as an
+	// identity, so a call to it starts nothing.
+	HasUnmetRequirement bool
+	Name                string
+	TextKinds           map[string]string
 }
 
 // CommandCall is one run of a command, checked against its declaration. Paths, set by a trigger on

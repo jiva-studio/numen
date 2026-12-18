@@ -15,6 +15,12 @@ type PluginLister interface {
 	GetPluginInfos() []plugin.Info
 }
 
+// PluginServing reports whether a call to the plugin starts its process: it is enabled and the host holds every
+// condition its backend requires.
+type PluginServing interface {
+	CanServe(pluginID string) bool
+}
+
 // PluginSuspensions reports whether the host holds a plugin suspended.
 type PluginSuspensions interface {
 	// IsPluginSuspended reports whether the last start of the plugin failed, which holds it suspended.
