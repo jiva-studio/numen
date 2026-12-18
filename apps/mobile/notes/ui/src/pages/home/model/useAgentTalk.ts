@@ -35,7 +35,7 @@ export function useAgentTalk(options: AgentTalkOptions) {
   })
   const isChoosing = ref(false)
 
-  async function prefetchModels(): Promise<void> {
+  async function loadModelsWhenSignedIn(): Promise<void> {
     if (models.models.value.length > 0) return
     const identity = await options.identity.getIdentity()
     if (identity.ok && identity.value !== undefined) await models.load()
@@ -47,12 +47,12 @@ export function useAgentTalk(options: AgentTalkOptions) {
     if (problem && (!isChoosing.value || models.models.value.length > 0)) options.onError(problem)
   }
 
-  onMounted(() => runInBackground(prefetchModels(), reportFailure))
+  onMounted(() => runInBackground(loadModelsWhenSignedIn(), reportFailure))
   watch(
     () => pages.page.value?.kind,
     (kind, previous) => {
       if (previous === 'sync' && kind !== 'sync')
-        runInBackground(prefetchModels(), reportFailure)
+        runInBackground(loadModelsWhenSignedIn(), reportFailure)
     },
   )
 
