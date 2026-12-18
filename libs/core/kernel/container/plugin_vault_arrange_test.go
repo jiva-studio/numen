@@ -238,7 +238,7 @@ func TestAPluginCreatesEitherDirectionOfANoteConnection(t *testing.T) {
 		{title: "Basin", role: domain.RoleParent, want: domain.RoleChild},
 		{title: "Delta", role: domain.RoleChild, want: domain.RoleParent},
 	} {
-		path, err := shared.RelatedNotes.CreateRelatedNote(t.Context(), domain.NewRelatedNote{
+		path, err := shared.Writer.CreateRelatedNote(t.Context(), domain.NewRelatedNote{
 			From: "Rivers/Danube.md", Role: relation.role, Title: relation.title,
 		})
 		if err != nil || path != "Rivers/"+relation.title+".md" {

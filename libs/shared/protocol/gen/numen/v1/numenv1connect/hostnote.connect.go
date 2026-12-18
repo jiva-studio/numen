@@ -92,7 +92,7 @@ type HostNoteServiceClient interface {
 	// NOT_A_NOTE. It needs vault:write.
 	RemoveNotes(context.Context, *connect.Request[v1.HostNoteServiceRemoveNotesRequest]) (*connect.Response[v1.HostNoteServiceRemoveNotesResponse], error)
 	// CreateRelatedNote creates a note with a connection to an existing note. It needs vault:write.
-	CreateRelatedNote(context.Context, *connect.Request[v1.CreateRelatedNoteRequest]) (*connect.Response[v1.CreateRelatedNoteResponse], error)
+	CreateRelatedNote(context.Context, *connect.Request[v1.HostNoteServiceCreateRelatedNoteRequest]) (*connect.Response[v1.HostNoteServiceCreateRelatedNoteResponse], error)
 }
 
 // NewHostNoteServiceClient constructs a client for the numen.v1.HostNoteService service. By
@@ -160,7 +160,7 @@ func NewHostNoteServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(hostNoteServiceMethods.ByName("RemoveNotes")),
 			connect.WithClientOptions(opts...),
 		),
-		createRelatedNote: connect.NewClient[v1.CreateRelatedNoteRequest, v1.CreateRelatedNoteResponse](
+		createRelatedNote: connect.NewClient[v1.HostNoteServiceCreateRelatedNoteRequest, v1.HostNoteServiceCreateRelatedNoteResponse](
 			httpClient,
 			baseURL+HostNoteServiceCreateRelatedNoteProcedure,
 			connect.WithSchema(hostNoteServiceMethods.ByName("CreateRelatedNote")),
@@ -180,7 +180,7 @@ type hostNoteServiceClient struct {
 	renameNote        *connect.Client[v1.HostNoteServiceRenameNoteRequest, v1.HostNoteServiceRenameNoteResponse]
 	moveNotes         *connect.Client[v1.HostNoteServiceMoveNotesRequest, v1.HostNoteServiceMoveNotesResponse]
 	removeNotes       *connect.Client[v1.HostNoteServiceRemoveNotesRequest, v1.HostNoteServiceRemoveNotesResponse]
-	createRelatedNote *connect.Client[v1.CreateRelatedNoteRequest, v1.CreateRelatedNoteResponse]
+	createRelatedNote *connect.Client[v1.HostNoteServiceCreateRelatedNoteRequest, v1.HostNoteServiceCreateRelatedNoteResponse]
 }
 
 // ListNoteRefs calls numen.v1.HostNoteService.ListNoteRefs.
@@ -229,7 +229,7 @@ func (c *hostNoteServiceClient) RemoveNotes(ctx context.Context, req *connect.Re
 }
 
 // CreateRelatedNote calls numen.v1.HostNoteService.CreateRelatedNote.
-func (c *hostNoteServiceClient) CreateRelatedNote(ctx context.Context, req *connect.Request[v1.CreateRelatedNoteRequest]) (*connect.Response[v1.CreateRelatedNoteResponse], error) {
+func (c *hostNoteServiceClient) CreateRelatedNote(ctx context.Context, req *connect.Request[v1.HostNoteServiceCreateRelatedNoteRequest]) (*connect.Response[v1.HostNoteServiceCreateRelatedNoteResponse], error) {
 	return c.createRelatedNote.CallUnary(ctx, req)
 }
 
@@ -260,7 +260,7 @@ type HostNoteServiceHandler interface {
 	// NOT_A_NOTE. It needs vault:write.
 	RemoveNotes(context.Context, *connect.Request[v1.HostNoteServiceRemoveNotesRequest]) (*connect.Response[v1.HostNoteServiceRemoveNotesResponse], error)
 	// CreateRelatedNote creates a note with a connection to an existing note. It needs vault:write.
-	CreateRelatedNote(context.Context, *connect.Request[v1.CreateRelatedNoteRequest]) (*connect.Response[v1.CreateRelatedNoteResponse], error)
+	CreateRelatedNote(context.Context, *connect.Request[v1.HostNoteServiceCreateRelatedNoteRequest]) (*connect.Response[v1.HostNoteServiceCreateRelatedNoteResponse], error)
 }
 
 // NewHostNoteServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -397,6 +397,6 @@ func (UnimplementedHostNoteServiceHandler) RemoveNotes(context.Context, *connect
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostNoteService.RemoveNotes is not implemented"))
 }
 
-func (UnimplementedHostNoteServiceHandler) CreateRelatedNote(context.Context, *connect.Request[v1.CreateRelatedNoteRequest]) (*connect.Response[v1.CreateRelatedNoteResponse], error) {
+func (UnimplementedHostNoteServiceHandler) CreateRelatedNote(context.Context, *connect.Request[v1.HostNoteServiceCreateRelatedNoteRequest]) (*connect.Response[v1.HostNoteServiceCreateRelatedNoteResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostNoteService.CreateRelatedNote is not implemented"))
 }

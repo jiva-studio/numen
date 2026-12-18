@@ -82,6 +82,7 @@ func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 		hostvault.Writer{
 			Write:        file.NewWriteFile(vaultDeps.Writers, index),
 			Create:       file.NewCreateFile(vaultDeps.Writers, index),
+			Related:      useCases.Connect.CreateInRelation,
 			Index:        scan,
 			Locks:        hold.NewLocks(vaultDeps.Writers, vaultDeps.Clock, vaultwiring.GetEntropy(), hold.LockHold),
 			Move:         note.NewMoveChecked(note.NewMoveFile(useCases.Place.Move, db.Chunks().Sources(), nil).WithAbsent(vaultDeps.AbsentFiles), vaultDeps.Readers),

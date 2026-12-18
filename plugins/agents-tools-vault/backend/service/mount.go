@@ -49,7 +49,10 @@ func listFunctions(search *host.SearchClient) (host.SearchFunctions, error) {
 func createVaultGetter(client *host.Host) func(domain.VaultID) Vault {
 	return func(id domain.VaultID) Vault {
 		on := client.With(id)
-		return Vault{Files: on.Files, Writer: on.Files, Index: on.Files, Notes: on.Notes, Links: on.Links, Arranger: on.Notes, RelatedNotes: on.Notes, Problems: on.Vaults, Editor: on.Links, Selector: on.Vaults}
+		return Vault{
+			Files: on.Files, Writer: on.Files, Index: on.Files, Notes: on.Notes, Links: on.Links,
+			Arranger: on.Notes, RelatedNotes: on.Notes, Problems: on.Vaults, Editor: on.Links, Selector: on.Vaults,
+		}
 	}
 }
 

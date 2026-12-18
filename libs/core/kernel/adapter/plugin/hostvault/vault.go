@@ -25,7 +25,7 @@ func NewAccess(
 		&session, &session, &session, &session, &session, &session, &session
 	return &vault.Access{
 		Notes: lookups.Notes, Frontmatter: lookups.Changes, FileChanges: lookups.Changes, Links: lookups.Links,
-		Files: files, Ranges: files, Ops: writer, Writer: writer, Arranger: arranger, RelatedNotes: arranger, LinkEditor: LinkEditor{arranger},
+		Files: files, Ranges: files, Ops: writer, Writer: writer, Arranger: arranger, LinkEditor: LinkEditor{arranger},
 		Watch: &session, Switch: &session, Storage: stores,
 		Locks: writer.Locks, Absent: writer.newAbsent(),
 	}

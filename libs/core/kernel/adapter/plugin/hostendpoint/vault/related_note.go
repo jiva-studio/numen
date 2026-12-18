@@ -14,30 +14,29 @@ import (
 )
 
 func (e *arrangeCalls) CreateRelatedNote(
-	ctx context.Context, req *connect.Request[v1.CreateRelatedNoteRequest],
-) (*connect.Response[v1.CreateRelatedNoteResponse], error) {
+	ctx context.Context, req *connect.Request[v1.HostNoteServiceCreateRelatedNoteRequest],
+) (*connect.Response[v1.HostNoteServiceCreateRelatedNoteResponse], error) {
 	input, err := readRelatedNote(req.Msg)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	return serve(ctx, e.calls, req, func(code v1.ErrorCode) *v1.CreateRelatedNoteResponse {
-		return &v1.CreateRelatedNoteResponse{Error: code}
-	}, func(access *Access) (*v1.CreateRelatedNoteResponse, error) {
+	return serve(ctx, e.calls, req, func(code v1.ErrorCode) *v1.HostNoteServiceCreateRelatedNoteResponse {
+		return &v1.HostNoteServiceCreateRelatedNoteResponse{Error: code}
+	}, func(access *Access) (*v1.HostNoteServiceCreateRelatedNoteResponse, error) {
 		return createRelatedNote(ctx, access, input)
 	})
 }
 
-func readRelatedNote(req *v1.CreateRelatedNoteRequest) (domain.NewRelatedNote, error) {
+func readRelatedNote(req *v1.HostNoteServiceCreateRelatedNoteRequest) (domain.NewRelatedNote, error) {
 	role, known := convert.ConvertRoleFromWire(req.GetRole())
-	marker, valid := convert.ConvertMarkerFromWire(req.GetMarker())
 	from := req.GetFrom()
-	if !known || !domain.IsConnectionRole(role) || !valid || !fs.ValidPath(from) || from == "." || strings.Contains(from, "\\") {
+	if !known || !domain.IsConnectionRole(role) || !fs.ValidPath(from) || from == "." || strings.Contains(from, "\\") {
 		return domain.NewRelatedNote{}, domain.ErrNotCreatable
 	}
-	return domain.NewRelatedNote{From: from, Role: role, Title: req.GetTitle(), Type: req.GetType(), Marker: marker}, nil
+	return domain.NewRelatedNote{From: from, Role: role, Title: req.GetTitle()}, nil
 }
 
-func createRelatedNote(ctx context.Context, access *Access, input domain.NewRelatedNote) (*v1.CreateRelatedNoteResponse, error) {
+func createRelatedNote(ctx context.Context, access *Access, input domain.NewRelatedNote) (*v1.HostNoteServiceCreateRelatedNoteResponse, error) {
 	notes, err := access.Notes.GetNotes(ctx, []string{input.From})
 	if err != nil {
 		return nil, err
@@ -45,9 +44,9 @@ func createRelatedNote(ctx context.Context, access *Access, input domain.NewRela
 	if _, found := notes[input.From]; !found {
 		return nil, fs.ErrNotExist
 	}
-	created, err := access.RelatedNotes.CreateRelatedNote(ctx, input)
+	created, err := access.Writer.CreateRelatedNote(ctx, input)
 	if errors.Is(err, domain.ErrNoFreeName) {
-		return &v1.CreateRelatedNoteResponse{IsNameExhausted: true}, nil
+		return &v1.HostNoteServiceCreateRelatedNoteResponse{IsNameExhausted: true}, nil
 	}
-	return &v1.CreateRelatedNoteResponse{Path: created}, err
+	return &v1.HostNoteServiceCreateRelatedNoteResponse{Path: created}, err
 }

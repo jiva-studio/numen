@@ -65,7 +65,7 @@ func readVault(v *v1.Vault) domain.Vault {
 
 // CreateRelatedNote creates a note whose role is relative to from and returns its path.
 func (c *NoteClient) CreateRelatedNote(ctx context.Context, from string, role domain.LinkRole, title string) (string, error) {
-	res, err := c.notes.CreateRelatedNote(ctx, request(c.vault, &v1.CreateRelatedNoteRequest{
+	res, err := c.notes.CreateRelatedNote(ctx, request(c.vault, &v1.HostNoteServiceCreateRelatedNoteRequest{
 		From: from, Role: writeRole(role), Title: title,
 	}))
 	if err != nil {

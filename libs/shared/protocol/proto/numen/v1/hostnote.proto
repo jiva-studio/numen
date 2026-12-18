@@ -54,7 +54,7 @@ service HostNoteService {
   rpc RemoveNotes(HostNoteServiceRemoveNotesRequest) returns (HostNoteServiceRemoveNotesResponse);
 
   // CreateRelatedNote creates a note with a connection to an existing note. It needs vault:write.
-  rpc CreateRelatedNote(CreateRelatedNoteRequest) returns (CreateRelatedNoteResponse);
+  rpc CreateRelatedNote(HostNoteServiceCreateRelatedNoteRequest) returns (HostNoteServiceCreateRelatedNoteResponse);
 }
 
 message ListNoteRefsRequest {
@@ -213,4 +213,16 @@ message HostNoteServiceRemoveNotesResponse {
   ErrorCode error = 1;
   // One per path, in the order of the request.
   repeated HostNoteRemoval removals = 2;
+}
+
+message HostNoteServiceCreateRelatedNoteRequest {
+  string from = 1;
+  Role role = 2;
+  string title = 3;
+}
+
+message HostNoteServiceCreateRelatedNoteResponse {
+  ErrorCode error = 1;
+  string path = 2;
+  bool is_name_exhausted = 3;
 }

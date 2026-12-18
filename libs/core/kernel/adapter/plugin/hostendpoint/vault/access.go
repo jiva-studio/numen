@@ -73,6 +73,7 @@ type FileWriter interface {
 	// WriteFile replaces the file if it still matches the baseline, and returns the new file stat.
 	WriteFile(ctx context.Context, path string, content []byte, baseline domain.FileStat) (domain.FileStat, error)
 	CreateFile(ctx context.Context, path string, content []byte) error
+	CreateRelatedNote(ctx context.Context, input domain.NewRelatedNote) (string, error)
 	// ScanFiles updates the index for the files named.
 	ScanFiles(ctx context.Context, paths []string) error
 }
@@ -89,11 +90,6 @@ type Arranger interface {
 	// returns the names of the checks the result covers and the problems they found.
 	GetProblems(ctx context.Context, checks []domain.Check) (checkNames []domain.Check, problems []domain.VaultProblem, err error)
 	ListParseProblems(ctx context.Context) ([]domain.VaultProblem, error)
-}
-
-// RelatedNoteCreator creates a note with a relationship to an existing note.
-type RelatedNoteCreator interface {
-	CreateRelatedNote(ctx context.Context, input domain.NewRelatedNote) (string, error)
 }
 
 // LinkEditor edits the frontmatter of the notes of the vault: its links, and its other keys.
@@ -165,22 +161,21 @@ type Storage interface {
 // notes and links, the plugin's folder in its store, and the cache the installation keeps for a plugin.
 // Each handler uses the capabilities it needs.
 type Access struct {
-	Notes        NoteLookup
-	Frontmatter  FrontmatterLookup
-	FileChanges  FileChangeLookup
-	Links        LinkLookup
-	Files        FileReader
-	Ranges       FileRanges
-	Ops          FileOperations
-	Writer       FileWriter
-	Arranger     Arranger
-	RelatedNotes RelatedNoteCreator
-	LinkEditor   LinkEditor
-	Watch        Watch
-	Switch       Switch
-	Storage      Storage
-	Locks        Locks
-	Absent       AbsentFiles
+	Notes       NoteLookup
+	Frontmatter FrontmatterLookup
+	FileChanges FileChangeLookup
+	Links       LinkLookup
+	Files       FileReader
+	Ranges      FileRanges
+	Ops         FileOperations
+	Writer      FileWriter
+	Arranger    Arranger
+	LinkEditor  LinkEditor
+	Watch       Watch
+	Switch      Switch
+	Storage     Storage
+	Locks       Locks
+	Absent      AbsentFiles
 }
 
 // Locks holds the writers of a vault for a plugin, until the plugin releases them or the hold ends.

@@ -1323,6 +1323,126 @@ func (x *HostNoteServiceRemoveNotesResponse) GetRemovals() []*HostNoteRemoval {
 	return nil
 }
 
+type HostNoteServiceCreateRelatedNoteRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	From          string                 `protobuf:"bytes,1,opt,name=from,proto3" json:"from,omitempty"`
+	Role          Role                   `protobuf:"varint,2,opt,name=role,proto3,enum=numen.v1.Role" json:"role,omitempty"`
+	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HostNoteServiceCreateRelatedNoteRequest) Reset() {
+	*x = HostNoteServiceCreateRelatedNoteRequest{}
+	mi := &file_numen_v1_hostnote_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HostNoteServiceCreateRelatedNoteRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HostNoteServiceCreateRelatedNoteRequest) ProtoMessage() {}
+
+func (x *HostNoteServiceCreateRelatedNoteRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_hostnote_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HostNoteServiceCreateRelatedNoteRequest.ProtoReflect.Descriptor instead.
+func (*HostNoteServiceCreateRelatedNoteRequest) Descriptor() ([]byte, []int) {
+	return file_numen_v1_hostnote_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *HostNoteServiceCreateRelatedNoteRequest) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+func (x *HostNoteServiceCreateRelatedNoteRequest) GetRole() Role {
+	if x != nil {
+		return x.Role
+	}
+	return Role_ROLE_UNSPECIFIED
+}
+
+func (x *HostNoteServiceCreateRelatedNoteRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+type HostNoteServiceCreateRelatedNoteResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Error           ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	Path            string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	IsNameExhausted bool                   `protobuf:"varint,3,opt,name=is_name_exhausted,json=isNameExhausted,proto3" json:"is_name_exhausted,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *HostNoteServiceCreateRelatedNoteResponse) Reset() {
+	*x = HostNoteServiceCreateRelatedNoteResponse{}
+	mi := &file_numen_v1_hostnote_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HostNoteServiceCreateRelatedNoteResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HostNoteServiceCreateRelatedNoteResponse) ProtoMessage() {}
+
+func (x *HostNoteServiceCreateRelatedNoteResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_hostnote_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HostNoteServiceCreateRelatedNoteResponse.ProtoReflect.Descriptor instead.
+func (*HostNoteServiceCreateRelatedNoteResponse) Descriptor() ([]byte, []int) {
+	return file_numen_v1_hostnote_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *HostNoteServiceCreateRelatedNoteResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
+	}
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
+func (x *HostNoteServiceCreateRelatedNoteResponse) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *HostNoteServiceCreateRelatedNoteResponse) GetIsNameExhausted() bool {
+	if x != nil {
+		return x.IsNameExhausted
+	}
+	return false
+}
+
 var File_numen_v1_hostnote_proto protoreflect.FileDescriptor
 
 const file_numen_v1_hostnote_proto_rawDesc = "" +
@@ -1414,7 +1534,15 @@ const file_numen_v1_hostnote_proto_rawDesc = "" +
 	"\x06detail\x18\x05 \x01(\tR\x06detail\"\x86\x01\n" +
 	"\"HostNoteServiceRemoveNotesResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x125\n" +
-	"\bremovals\x18\x02 \x03(\v2\x19.numen.v1.HostNoteRemovalR\bremovals2\xa5\a\n" +
+	"\bremovals\x18\x02 \x03(\v2\x19.numen.v1.HostNoteRemovalR\bremovals\"w\n" +
+	"'HostNoteServiceCreateRelatedNoteRequest\x12\x12\n" +
+	"\x04from\x18\x01 \x01(\tR\x04from\x12\"\n" +
+	"\x04role\x18\x02 \x01(\x0e2\x0e.numen.v1.RoleR\x04role\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\"\x95\x01\n" +
+	"(HostNoteServiceCreateRelatedNoteResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12*\n" +
+	"\x11is_name_exhausted\x18\x03 \x01(\bR\x0fisNameExhausted2\xc3\a\n" +
 	"\x0fHostNoteService\x12M\n" +
 	"\fListNoteRefs\x12\x1d.numen.v1.ListNoteRefsRequest\x1a\x1e.numen.v1.ListNoteRefsResponse\x12P\n" +
 	"\rListNoteTypes\x12\x1e.numen.v1.ListNoteTypesRequest\x1a\x1f.numen.v1.ListNoteTypesResponse\x12S\n" +
@@ -1425,8 +1553,8 @@ const file_numen_v1_hostnote_proto_rawDesc = "" +
 	"\n" +
 	"RenameNote\x12*.numen.v1.HostNoteServiceRenameNoteRequest\x1a+.numen.v1.HostNoteServiceRenameNoteResponse\x12b\n" +
 	"\tMoveNotes\x12).numen.v1.HostNoteServiceMoveNotesRequest\x1a*.numen.v1.HostNoteServiceMoveNotesResponse\x12h\n" +
-	"\vRemoveNotes\x12+.numen.v1.HostNoteServiceRemoveNotesRequest\x1a,.numen.v1.HostNoteServiceRemoveNotesResponse\x12\\\n" +
-	"\x11CreateRelatedNote\x12\".numen.v1.CreateRelatedNoteRequest\x1a#.numen.v1.CreateRelatedNoteResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
+	"\vRemoveNotes\x12+.numen.v1.HostNoteServiceRemoveNotesRequest\x1a,.numen.v1.HostNoteServiceRemoveNotesResponse\x12z\n" +
+	"\x11CreateRelatedNote\x121.numen.v1.HostNoteServiceCreateRelatedNoteRequest\x1a2.numen.v1.HostNoteServiceCreateRelatedNoteResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
 var (
 	file_numen_v1_hostnote_proto_rawDescOnce sync.Once
@@ -1440,92 +1568,95 @@ func file_numen_v1_hostnote_proto_rawDescGZIP() []byte {
 	return file_numen_v1_hostnote_proto_rawDescData
 }
 
-var file_numen_v1_hostnote_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_numen_v1_hostnote_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_numen_v1_hostnote_proto_goTypes = []any{
-	(*ListNoteRefsRequest)(nil),                // 0: numen.v1.ListNoteRefsRequest
-	(*ListNoteRefsResponse)(nil),               // 1: numen.v1.ListNoteRefsResponse
-	(*ListNoteTypesRequest)(nil),               // 2: numen.v1.ListNoteTypesRequest
-	(*ListNoteTypesResponse)(nil),              // 3: numen.v1.ListNoteTypesResponse
-	(*ListNamedPathsRequest)(nil),              // 4: numen.v1.ListNamedPathsRequest
-	(*ListNamedPathsResponse)(nil),             // 5: numen.v1.ListNamedPathsResponse
-	(*ListPathsOfTypeRequest)(nil),             // 6: numen.v1.ListPathsOfTypeRequest
-	(*ListPathsOfTypeResponse)(nil),            // 7: numen.v1.ListPathsOfTypeResponse
-	(*ReadFrontmatterRequest)(nil),             // 8: numen.v1.ReadFrontmatterRequest
-	(*ReadFrontmatterResponse)(nil),            // 9: numen.v1.ReadFrontmatterResponse
-	(*WriteFrontmatterRequest)(nil),            // 10: numen.v1.WriteFrontmatterRequest
-	(*NoteFrontmatterWrite)(nil),               // 11: numen.v1.NoteFrontmatterWrite
-	(*WriteFrontmatterResponse)(nil),           // 12: numen.v1.WriteFrontmatterResponse
-	(*NoteFrontmatterWritten)(nil),             // 13: numen.v1.NoteFrontmatterWritten
-	(*NoteFrontmatter)(nil),                    // 14: numen.v1.NoteFrontmatter
-	(*HostNoteServiceRenameNoteRequest)(nil),   // 15: numen.v1.HostNoteServiceRenameNoteRequest
-	(*HostNoteServiceRenameNoteResponse)(nil),  // 16: numen.v1.HostNoteServiceRenameNoteResponse
-	(*HostNoteServiceMoveNotesRequest)(nil),    // 17: numen.v1.HostNoteServiceMoveNotesRequest
-	(*HostNoteMove)(nil),                       // 18: numen.v1.HostNoteMove
-	(*HostNoteServiceMoveNotesResponse)(nil),   // 19: numen.v1.HostNoteServiceMoveNotesResponse
-	(*HostNoteServiceRemoveNotesRequest)(nil),  // 20: numen.v1.HostNoteServiceRemoveNotesRequest
-	(*HostNoteRemoval)(nil),                    // 21: numen.v1.HostNoteRemoval
-	(*HostNoteServiceRemoveNotesResponse)(nil), // 22: numen.v1.HostNoteServiceRemoveNotesResponse
-	nil,                               // 23: numen.v1.ListNoteTypesResponse.TypesEntry
-	(ErrorCode)(0),                    // 24: numen.v1.ErrorCode
-	(*Note)(nil),                      // 25: numen.v1.Note
-	(*FileChangeCursor)(nil),          // 26: numen.v1.FileChangeCursor
-	(*FileStat)(nil),                  // 27: numen.v1.FileStat
-	(NameSource)(0),                   // 28: numen.v1.NameSource
-	(*MoveResult)(nil),                // 29: numen.v1.MoveResult
-	(*CreateRelatedNoteRequest)(nil),  // 30: numen.v1.CreateRelatedNoteRequest
-	(*CreateRelatedNoteResponse)(nil), // 31: numen.v1.CreateRelatedNoteResponse
+	(*ListNoteRefsRequest)(nil),                      // 0: numen.v1.ListNoteRefsRequest
+	(*ListNoteRefsResponse)(nil),                     // 1: numen.v1.ListNoteRefsResponse
+	(*ListNoteTypesRequest)(nil),                     // 2: numen.v1.ListNoteTypesRequest
+	(*ListNoteTypesResponse)(nil),                    // 3: numen.v1.ListNoteTypesResponse
+	(*ListNamedPathsRequest)(nil),                    // 4: numen.v1.ListNamedPathsRequest
+	(*ListNamedPathsResponse)(nil),                   // 5: numen.v1.ListNamedPathsResponse
+	(*ListPathsOfTypeRequest)(nil),                   // 6: numen.v1.ListPathsOfTypeRequest
+	(*ListPathsOfTypeResponse)(nil),                  // 7: numen.v1.ListPathsOfTypeResponse
+	(*ReadFrontmatterRequest)(nil),                   // 8: numen.v1.ReadFrontmatterRequest
+	(*ReadFrontmatterResponse)(nil),                  // 9: numen.v1.ReadFrontmatterResponse
+	(*WriteFrontmatterRequest)(nil),                  // 10: numen.v1.WriteFrontmatterRequest
+	(*NoteFrontmatterWrite)(nil),                     // 11: numen.v1.NoteFrontmatterWrite
+	(*WriteFrontmatterResponse)(nil),                 // 12: numen.v1.WriteFrontmatterResponse
+	(*NoteFrontmatterWritten)(nil),                   // 13: numen.v1.NoteFrontmatterWritten
+	(*NoteFrontmatter)(nil),                          // 14: numen.v1.NoteFrontmatter
+	(*HostNoteServiceRenameNoteRequest)(nil),         // 15: numen.v1.HostNoteServiceRenameNoteRequest
+	(*HostNoteServiceRenameNoteResponse)(nil),        // 16: numen.v1.HostNoteServiceRenameNoteResponse
+	(*HostNoteServiceMoveNotesRequest)(nil),          // 17: numen.v1.HostNoteServiceMoveNotesRequest
+	(*HostNoteMove)(nil),                             // 18: numen.v1.HostNoteMove
+	(*HostNoteServiceMoveNotesResponse)(nil),         // 19: numen.v1.HostNoteServiceMoveNotesResponse
+	(*HostNoteServiceRemoveNotesRequest)(nil),        // 20: numen.v1.HostNoteServiceRemoveNotesRequest
+	(*HostNoteRemoval)(nil),                          // 21: numen.v1.HostNoteRemoval
+	(*HostNoteServiceRemoveNotesResponse)(nil),       // 22: numen.v1.HostNoteServiceRemoveNotesResponse
+	(*HostNoteServiceCreateRelatedNoteRequest)(nil),  // 23: numen.v1.HostNoteServiceCreateRelatedNoteRequest
+	(*HostNoteServiceCreateRelatedNoteResponse)(nil), // 24: numen.v1.HostNoteServiceCreateRelatedNoteResponse
+	nil,                      // 25: numen.v1.ListNoteTypesResponse.TypesEntry
+	(ErrorCode)(0),           // 26: numen.v1.ErrorCode
+	(*Note)(nil),             // 27: numen.v1.Note
+	(*FileChangeCursor)(nil), // 28: numen.v1.FileChangeCursor
+	(*FileStat)(nil),         // 29: numen.v1.FileStat
+	(NameSource)(0),          // 30: numen.v1.NameSource
+	(*MoveResult)(nil),       // 31: numen.v1.MoveResult
+	(Role)(0),                // 32: numen.v1.Role
 }
 var file_numen_v1_hostnote_proto_depIdxs = []int32{
-	24, // 0: numen.v1.ListNoteRefsResponse.error:type_name -> numen.v1.ErrorCode
-	25, // 1: numen.v1.ListNoteRefsResponse.notes:type_name -> numen.v1.Note
-	24, // 2: numen.v1.ListNoteTypesResponse.error:type_name -> numen.v1.ErrorCode
-	23, // 3: numen.v1.ListNoteTypesResponse.types:type_name -> numen.v1.ListNoteTypesResponse.TypesEntry
-	24, // 4: numen.v1.ListNamedPathsResponse.error:type_name -> numen.v1.ErrorCode
-	24, // 5: numen.v1.ListPathsOfTypeResponse.error:type_name -> numen.v1.ErrorCode
-	24, // 6: numen.v1.ReadFrontmatterResponse.error:type_name -> numen.v1.ErrorCode
+	26, // 0: numen.v1.ListNoteRefsResponse.error:type_name -> numen.v1.ErrorCode
+	27, // 1: numen.v1.ListNoteRefsResponse.notes:type_name -> numen.v1.Note
+	26, // 2: numen.v1.ListNoteTypesResponse.error:type_name -> numen.v1.ErrorCode
+	25, // 3: numen.v1.ListNoteTypesResponse.types:type_name -> numen.v1.ListNoteTypesResponse.TypesEntry
+	26, // 4: numen.v1.ListNamedPathsResponse.error:type_name -> numen.v1.ErrorCode
+	26, // 5: numen.v1.ListPathsOfTypeResponse.error:type_name -> numen.v1.ErrorCode
+	26, // 6: numen.v1.ReadFrontmatterResponse.error:type_name -> numen.v1.ErrorCode
 	14, // 7: numen.v1.ReadFrontmatterResponse.notes:type_name -> numen.v1.NoteFrontmatter
-	26, // 8: numen.v1.ReadFrontmatterResponse.cursor:type_name -> numen.v1.FileChangeCursor
+	28, // 8: numen.v1.ReadFrontmatterResponse.cursor:type_name -> numen.v1.FileChangeCursor
 	11, // 9: numen.v1.WriteFrontmatterRequest.notes:type_name -> numen.v1.NoteFrontmatterWrite
-	27, // 10: numen.v1.NoteFrontmatterWrite.baseline:type_name -> numen.v1.FileStat
-	24, // 11: numen.v1.WriteFrontmatterResponse.error:type_name -> numen.v1.ErrorCode
+	29, // 10: numen.v1.NoteFrontmatterWrite.baseline:type_name -> numen.v1.FileStat
+	26, // 11: numen.v1.WriteFrontmatterResponse.error:type_name -> numen.v1.ErrorCode
 	13, // 12: numen.v1.WriteFrontmatterResponse.results:type_name -> numen.v1.NoteFrontmatterWritten
-	27, // 13: numen.v1.NoteFrontmatterWritten.stat:type_name -> numen.v1.FileStat
-	24, // 14: numen.v1.NoteFrontmatterWritten.error:type_name -> numen.v1.ErrorCode
-	24, // 15: numen.v1.HostNoteServiceRenameNoteResponse.error:type_name -> numen.v1.ErrorCode
-	28, // 16: numen.v1.HostNoteServiceRenameNoteResponse.name_source:type_name -> numen.v1.NameSource
-	29, // 17: numen.v1.HostNoteServiceRenameNoteResponse.move_result:type_name -> numen.v1.MoveResult
-	29, // 18: numen.v1.HostNoteMove.move:type_name -> numen.v1.MoveResult
-	24, // 19: numen.v1.HostNoteMove.error:type_name -> numen.v1.ErrorCode
-	24, // 20: numen.v1.HostNoteServiceMoveNotesResponse.error:type_name -> numen.v1.ErrorCode
+	29, // 13: numen.v1.NoteFrontmatterWritten.stat:type_name -> numen.v1.FileStat
+	26, // 14: numen.v1.NoteFrontmatterWritten.error:type_name -> numen.v1.ErrorCode
+	26, // 15: numen.v1.HostNoteServiceRenameNoteResponse.error:type_name -> numen.v1.ErrorCode
+	30, // 16: numen.v1.HostNoteServiceRenameNoteResponse.name_source:type_name -> numen.v1.NameSource
+	31, // 17: numen.v1.HostNoteServiceRenameNoteResponse.move_result:type_name -> numen.v1.MoveResult
+	31, // 18: numen.v1.HostNoteMove.move:type_name -> numen.v1.MoveResult
+	26, // 19: numen.v1.HostNoteMove.error:type_name -> numen.v1.ErrorCode
+	26, // 20: numen.v1.HostNoteServiceMoveNotesResponse.error:type_name -> numen.v1.ErrorCode
 	18, // 21: numen.v1.HostNoteServiceMoveNotesResponse.moves:type_name -> numen.v1.HostNoteMove
-	24, // 22: numen.v1.HostNoteRemoval.error:type_name -> numen.v1.ErrorCode
-	24, // 23: numen.v1.HostNoteServiceRemoveNotesResponse.error:type_name -> numen.v1.ErrorCode
+	26, // 22: numen.v1.HostNoteRemoval.error:type_name -> numen.v1.ErrorCode
+	26, // 23: numen.v1.HostNoteServiceRemoveNotesResponse.error:type_name -> numen.v1.ErrorCode
 	21, // 24: numen.v1.HostNoteServiceRemoveNotesResponse.removals:type_name -> numen.v1.HostNoteRemoval
-	0,  // 25: numen.v1.HostNoteService.ListNoteRefs:input_type -> numen.v1.ListNoteRefsRequest
-	2,  // 26: numen.v1.HostNoteService.ListNoteTypes:input_type -> numen.v1.ListNoteTypesRequest
-	4,  // 27: numen.v1.HostNoteService.ListNamedPaths:input_type -> numen.v1.ListNamedPathsRequest
-	6,  // 28: numen.v1.HostNoteService.ListPathsOfType:input_type -> numen.v1.ListPathsOfTypeRequest
-	8,  // 29: numen.v1.HostNoteService.ReadFrontmatter:input_type -> numen.v1.ReadFrontmatterRequest
-	10, // 30: numen.v1.HostNoteService.WriteFrontmatter:input_type -> numen.v1.WriteFrontmatterRequest
-	15, // 31: numen.v1.HostNoteService.RenameNote:input_type -> numen.v1.HostNoteServiceRenameNoteRequest
-	17, // 32: numen.v1.HostNoteService.MoveNotes:input_type -> numen.v1.HostNoteServiceMoveNotesRequest
-	20, // 33: numen.v1.HostNoteService.RemoveNotes:input_type -> numen.v1.HostNoteServiceRemoveNotesRequest
-	30, // 34: numen.v1.HostNoteService.CreateRelatedNote:input_type -> numen.v1.CreateRelatedNoteRequest
-	1,  // 35: numen.v1.HostNoteService.ListNoteRefs:output_type -> numen.v1.ListNoteRefsResponse
-	3,  // 36: numen.v1.HostNoteService.ListNoteTypes:output_type -> numen.v1.ListNoteTypesResponse
-	5,  // 37: numen.v1.HostNoteService.ListNamedPaths:output_type -> numen.v1.ListNamedPathsResponse
-	7,  // 38: numen.v1.HostNoteService.ListPathsOfType:output_type -> numen.v1.ListPathsOfTypeResponse
-	9,  // 39: numen.v1.HostNoteService.ReadFrontmatter:output_type -> numen.v1.ReadFrontmatterResponse
-	12, // 40: numen.v1.HostNoteService.WriteFrontmatter:output_type -> numen.v1.WriteFrontmatterResponse
-	16, // 41: numen.v1.HostNoteService.RenameNote:output_type -> numen.v1.HostNoteServiceRenameNoteResponse
-	19, // 42: numen.v1.HostNoteService.MoveNotes:output_type -> numen.v1.HostNoteServiceMoveNotesResponse
-	22, // 43: numen.v1.HostNoteService.RemoveNotes:output_type -> numen.v1.HostNoteServiceRemoveNotesResponse
-	31, // 44: numen.v1.HostNoteService.CreateRelatedNote:output_type -> numen.v1.CreateRelatedNoteResponse
-	35, // [35:45] is the sub-list for method output_type
-	25, // [25:35] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	32, // 25: numen.v1.HostNoteServiceCreateRelatedNoteRequest.role:type_name -> numen.v1.Role
+	26, // 26: numen.v1.HostNoteServiceCreateRelatedNoteResponse.error:type_name -> numen.v1.ErrorCode
+	0,  // 27: numen.v1.HostNoteService.ListNoteRefs:input_type -> numen.v1.ListNoteRefsRequest
+	2,  // 28: numen.v1.HostNoteService.ListNoteTypes:input_type -> numen.v1.ListNoteTypesRequest
+	4,  // 29: numen.v1.HostNoteService.ListNamedPaths:input_type -> numen.v1.ListNamedPathsRequest
+	6,  // 30: numen.v1.HostNoteService.ListPathsOfType:input_type -> numen.v1.ListPathsOfTypeRequest
+	8,  // 31: numen.v1.HostNoteService.ReadFrontmatter:input_type -> numen.v1.ReadFrontmatterRequest
+	10, // 32: numen.v1.HostNoteService.WriteFrontmatter:input_type -> numen.v1.WriteFrontmatterRequest
+	15, // 33: numen.v1.HostNoteService.RenameNote:input_type -> numen.v1.HostNoteServiceRenameNoteRequest
+	17, // 34: numen.v1.HostNoteService.MoveNotes:input_type -> numen.v1.HostNoteServiceMoveNotesRequest
+	20, // 35: numen.v1.HostNoteService.RemoveNotes:input_type -> numen.v1.HostNoteServiceRemoveNotesRequest
+	23, // 36: numen.v1.HostNoteService.CreateRelatedNote:input_type -> numen.v1.HostNoteServiceCreateRelatedNoteRequest
+	1,  // 37: numen.v1.HostNoteService.ListNoteRefs:output_type -> numen.v1.ListNoteRefsResponse
+	3,  // 38: numen.v1.HostNoteService.ListNoteTypes:output_type -> numen.v1.ListNoteTypesResponse
+	5,  // 39: numen.v1.HostNoteService.ListNamedPaths:output_type -> numen.v1.ListNamedPathsResponse
+	7,  // 40: numen.v1.HostNoteService.ListPathsOfType:output_type -> numen.v1.ListPathsOfTypeResponse
+	9,  // 41: numen.v1.HostNoteService.ReadFrontmatter:output_type -> numen.v1.ReadFrontmatterResponse
+	12, // 42: numen.v1.HostNoteService.WriteFrontmatter:output_type -> numen.v1.WriteFrontmatterResponse
+	16, // 43: numen.v1.HostNoteService.RenameNote:output_type -> numen.v1.HostNoteServiceRenameNoteResponse
+	19, // 44: numen.v1.HostNoteService.MoveNotes:output_type -> numen.v1.HostNoteServiceMoveNotesResponse
+	22, // 45: numen.v1.HostNoteService.RemoveNotes:output_type -> numen.v1.HostNoteServiceRemoveNotesResponse
+	24, // 46: numen.v1.HostNoteService.CreateRelatedNote:output_type -> numen.v1.HostNoteServiceCreateRelatedNoteResponse
+	37, // [37:47] is the sub-list for method output_type
+	27, // [27:37] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_hostnote_proto_init() }
@@ -1544,7 +1675,7 @@ func file_numen_v1_hostnote_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_hostnote_proto_rawDesc), len(file_numen_v1_hostnote_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   24,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
