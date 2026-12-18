@@ -82,7 +82,7 @@ func TestAnInstallationWithoutAPluginHostHasNoPluginInstalled(t *testing.T) {
 	}
 	safe := NewTestInstallation(Config{SafeMode: true}, nil)
 	_, err = getRunningExecution(safe.Execution, safe.SafeMode).Runtime.Resolver.ResolveCapability(bridge.CapabilitySearchSource)
-	if !errors.Is(err, errSafeMode) || !errors.As(err, &missing) || missing.Reason != plugindomain.Disabled {
+	if !errors.Is(err, plugindomain.ErrSafeMode) || !errors.As(err, &missing) || missing.Reason != plugindomain.Disabled {
 		t.Fatalf("resolvePlugin in safe mode = %v, want the embedding plugin disabled by safe mode", err)
 	}
 }

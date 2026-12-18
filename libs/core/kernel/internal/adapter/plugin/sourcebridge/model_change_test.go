@@ -59,7 +59,7 @@ func openConfigurableEmbedder(t *testing.T) configurableEmbedder {
 	host := startConfigurableSource(t, mock)
 
 	roles := pluginhost.Join(host)
-	bridge, err := sourcebridge.Open(t.Context(), roles, roles, nil)
+	bridge, err := sourcebridge.Open(t.Context(), roles, roles, nil, testsupport.GetMachine())
 	if err != nil {
 		t.Fatal(err)
 	}

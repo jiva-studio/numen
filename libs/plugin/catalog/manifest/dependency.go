@@ -141,10 +141,11 @@ func (d Dependencies) GetRequirements(settings Settings, pluginDir string, value
 }
 
 // GetEnvironment is the host variables, names and prefixes ending in *, that the dependencies pass to
-// the process of the plugin, under the defaults of its settings.
-func (d Dependencies) GetEnvironment(settings Settings) []string {
+// the process of the plugin. A dependency an option of a setting provisions passes them whichever option
+// is chosen: the process takes a new value of the setting without a new start.
+func (d Dependencies) GetEnvironment() []string {
 	var entries []string
-	for _, req := range d.GetRequirements(settings, "", nil) {
+	for _, req := range d {
 		for _, entry := range req.Environment {
 			if !slices.Contains(entries, entry) {
 				entries = append(entries, entry)

@@ -10,23 +10,29 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health/healthtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchsource"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/console"
-	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/engine"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/sourcehealth"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/usecase/search"
 )
 
 func noPlaces(string) (host.PlaceSearch, error) { return nil, errors.New("no host") }
 
+func noHealth() (*health.Client, error) { return nil, hostcall.ErrNoHost }
+
 func TestAModelThatHasNoProfileIsAFailedPrecondition(t *testing.T) {
 	t.Setenv("NUMEN_EMBEDDING_MODEL", "owner/model")
 	hostHealth := healthtest.NewHost(t)
-	for name, value := range hostHealth.BuildVars(linkedToken) {
-		t.Setenv(name, value)
+	openHealth := func() (*health.Client, error) {
+		endpoint, err := hostcall.ReadVars(hostHealth.BuildVars(linkedToken))
+		if err != nil {
+			return nil, err
+		}
+		return health.NewClient(endpoint), nil
 	}
-	h := newHandler(newServer(nil, engine.Fetch{}, hosttest.NewQueue().EnqueueWork, nil), noPlaces, sourcehealth.New(health.NewClientFromEnv, console.Report))
+	h := newHandler(newServer(nil, nil, hosttest.NewQueue().EnqueueWork), noPlaces, sourcehealth.New(openHealth, console.Report))
 
 	_, describeErr := h.Describe(t.Context())
 	if !hasCode(describeErr, "failed_precondition") {

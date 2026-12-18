@@ -11,9 +11,11 @@ import {
   createNoteRpc,
   createRemoteVaultRpc,
   createSearchRpc,
+  createSettingsRpc,
   createTextRpc,
   createVaultRpc,
   createVaultsRpc,
+  createVectorRecipeRpc,
   type Transport,
 } from '@numen/core-client'
 import { NumenCore } from './numenCore'
@@ -41,6 +43,16 @@ export function createFileTextClients(transport: Transport) {
 }
 
 export type FileTextClients = ReturnType<typeof createFileTextClients>
+
+/** The generated RPC clients of the settings and of the vector recipes, bound to the core transport. */
+export function createSettingsClients(transport: Transport) {
+  return {
+    settings: createSettingsRpc(transport),
+    vectorRecipes: createVectorRecipeRpc(transport),
+  }
+}
+
+export type SettingsClients = ReturnType<typeof createSettingsClients>
 
 /**
  * Starts the core through the native plugin and returns the loopback transport for its port and the caller of the

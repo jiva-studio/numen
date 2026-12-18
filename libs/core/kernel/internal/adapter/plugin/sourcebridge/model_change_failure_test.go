@@ -195,7 +195,7 @@ func TestASourceTheSettingsDoNotAllowOpensWatchingWithNoDescription(t *testing.T
 	reports := make(chan error, 8)
 
 	roles := pluginhost.Join(startConfigurableSource(t, mock))
-	bridge, err := sourcebridge.OpenWatching(t.Context(), roles, roles, nil, func(err error) { reports <- err })
+	bridge, err := sourcebridge.OpenWatching(t.Context(), roles, roles, nil, func(err error) { reports <- err }, testsupport.GetMachine())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +217,7 @@ func TestASettingThatAllowsTheSourceAnnouncesItsDescription(t *testing.T) {
 	host := startConfigurableSource(t, mock)
 	reports := make(chan error, 8)
 	roles := pluginhost.Join(host)
-	bridge, err := sourcebridge.OpenWatching(t.Context(), roles, roles, nil, func(err error) { reports <- err })
+	bridge, err := sourcebridge.OpenWatching(t.Context(), roles, roles, nil, func(err error) { reports <- err }, testsupport.GetMachine())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +269,7 @@ func TestASettingChangedAtTheMomentOfTheFirstReportStillDescribesTheSource(t *te
 		bridge, err := sourcebridge.OpenWatching(t.Context(), roles, roles, nil, func(err error) {
 			reported <- err
 			first.Do(func() { <-proceed })
-		})
+		}, testsupport.GetMachine())
 		if err != nil {
 			startFailed <- err
 			return

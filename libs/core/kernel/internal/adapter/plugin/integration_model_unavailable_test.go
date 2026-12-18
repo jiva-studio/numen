@@ -3,7 +3,6 @@ package plugin_test
 import (
 	"context"
 	"errors"
-	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -13,9 +12,11 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
+	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 )
 
 // stubModelHost resolves every capability to one plugin listening at the endpoint given.
@@ -82,7 +83,7 @@ type modelOpener struct {
 func modelOpeners() []modelOpener {
 	return []modelOpener{
 		{"search source", func(ctx context.Context, h *stubModelHost) error {
-			b, err := sourcebridge.Open(ctx, h, h, nil)
+			b, err := sourcebridge.Open(ctx, h, h, nil, testsupport.GetMachine())
 			if b != nil {
 				return errors.New("a bridge was returned with the error")
 			}

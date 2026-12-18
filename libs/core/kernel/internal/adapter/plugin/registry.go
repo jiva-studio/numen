@@ -14,8 +14,6 @@ import (
 
 var (
 	errPluginNotFound = errors.New("plugin not found")
-	// ErrSafeModeActive is what a call fails with while the host runs in safe mode.
-	ErrSafeModeActive = errors.New("plugin host is running in safe mode")
 	errHostClosed     = errors.New("plugin host is shut down")
 )
 
@@ -110,7 +108,7 @@ func (r *Registry) ResolveCapability(capability string) (manifest.DiscoveredPlug
 	}
 	missing := &plugindomain.UnavailableError{Capability: capability, Reason: reason}
 	if isSafe {
-		missing.Err = ErrSafeModeActive
+		missing.Err = plugindomain.ErrSafeMode
 	}
 	return manifest.DiscoveredPlugin{}, missing
 }

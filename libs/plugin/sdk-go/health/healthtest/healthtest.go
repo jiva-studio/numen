@@ -57,6 +57,19 @@ func (h *Host) BuildVars(token string) map[string]string {
 	return map[string]string{hostcall.HostPortEnv: h.port, hostcall.PluginTokenEnv: token}
 }
 
+// NewEnvClient opens a client with the environment of a plugin process bound to this host.
+func (h *Host) NewEnvClient(t *testing.T, token string) *health.Client {
+	t.Helper()
+	for name, value := range h.BuildVars(token) {
+		t.Setenv(name, value)
+	}
+	client, err := health.NewClientFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return client
+}
+
 // List returns the items reported and not cleared, in the order their keys were first reported.
 func (h *Host) List() []health.Item {
 	return h.service.list()

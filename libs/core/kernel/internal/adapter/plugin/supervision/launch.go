@@ -110,7 +110,7 @@ func (p *Processes) startBuiltIn(ctx context.Context, launch Launch, sup *lifecy
 	if err != nil {
 		return CreateNoEndpoint(), err
 	}
-	for _, entry := range process.SanitizeEnvironment(os.Environ(), launchVars, plug.Manifest.Dependencies.GetEnvironment(plug.Manifest.Settings)) {
+	for _, entry := range process.SanitizeEnvironment(os.Environ(), launchVars, plug.Manifest.Dependencies.GetEnvironment()) {
 		name, value, _ := strings.Cut(entry, "=")
 		vars[name] = value
 	}
