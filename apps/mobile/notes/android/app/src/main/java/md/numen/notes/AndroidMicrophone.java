@@ -157,8 +157,8 @@ final class AndroidMicrophone {
                 if (count < 0) {
                     throw new IllegalStateException("The microphone could not read audio (" + count + ").");
                 }
-                if (count > 0 && !shouldDiscard) {
-                    audio.write(sourceId, encodeSamples(samples, count));
+                if (count > 0 && !shouldDiscard && !audio.write(sourceId, encodeSamples(samples, count))) {
+                    return;
                 }
             }
         }
