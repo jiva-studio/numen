@@ -1,0 +1,105 @@
+name: Probe Gemini Flash tool batches
+on:
+  push:
+    branches: [probe/4437-openrouter-tool-calls]
+    paths: [.github/workflows/probe-4437-openrouter.yml]
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Inspect the first streamed model response
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.NUMEN_ACCEPTANCE_TESTS_OPENROUTER_KEY }}
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          const key = process.env.OPENROUTER_API_KEY
+          if (!key) throw new Error('The OpenRouter acceptance-test key is unavailable')
+          const model = 'google/gemini-3.8-flash'
+          const tools = [{ type: 'function', function: {
+            name: 'note_search',
+            description: 'Search notes in the current vault for one phrase and return matching passages.',
+            parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'], additionalProperties: false },
+          }}]
+          const cases = [
+            ['explicit', 'Make three independent note_search calls in this response, with queries "orchid irrigation", "bicycle gears", and "bread fermentation". Each call must use exactly one of these queries. Wait for the results before reporting anything.'],
+            ['natural', 'Find notes about orchid irrigation, bicycle gears, and bread fermentation. I need separate search results for all three topics, then a brief overview.'],
+          ]
+
+          async function probe(label, prompt, parallel) {
+            const request = {
+              model, tools, stream: true, max_tokens: 1200, provider: { zdr: true },
+              messages: [{ role: 'user', content: prompt }],
+              ...(parallel === undefined ? {} : { parallel_tool_calls: parallel }),
+            }
+            const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+              method: 'POST',
+              headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+              body: JSON.stringify(request),
+              signal: AbortSignal.timeout(35000),
+            })
+            if (!response.ok) {
+              console.log(JSON.stringify({ label, parallel: parallel ?? 'omitted', http: response.status }))
+              return false
+            }
+            const calls = new Map()
+            let provider = null
+            let routedModel = null
+            let finishReason = null
+            let streamedError = false
+            const decoder = new TextDecoder()
+            let buffer = ''
+            function readLine(line) {
+              if (!line.startsWith('data:')) return
+              const value = line.slice(5).trim()
+              if (!value || value === '[DONE]') return
+              const event = JSON.parse(value)
+              if (event.error) streamedError = true
+              provider = event.provider ?? provider
+              routedModel = event.model ?? routedModel
+              for (const choice of event.choices ?? []) {
+                finishReason = choice.finish_reason ?? finishReason
+                for (const part of choice.delta?.tool_calls ?? []) {
+                  const current = calls.get(part.index) ?? { name: '', arguments: '' }
+                  current.name += part.function?.name ?? ''
+                  current.arguments += part.function?.arguments ?? ''
+                  calls.set(part.index, current)
+                }
+              }
+            }
+
+            for await (const chunk of response.body) {
+              buffer += decoder.decode(chunk, { stream: true })
+              const lines = buffer.split('\n')
+              buffer = lines.pop()
+              lines.forEach(readLine)
+            }
+            readLine(buffer + decoder.decode())
+            const requested = Array.from(calls.values(), ({name, arguments: args}) => {
+              let query = null
+              try { query = JSON.parse(args).query ?? null } catch {}
+              return { name, query }
+            })
+            console.log(JSON.stringify({
+              label, parallel: parallel ?? 'omitted', provider, routedModel, finishReason,
+              count: calls.size, requested, ...(streamedError ? {streamedError} : {}),
+            }))
+            return !streamedError
+          }
+
+          let completed = 0
+          for (const [label, prompt] of cases) {
+            for (const parallel of [undefined, true, false]) {
+              try {
+                if (await probe(label, prompt, parallel)) completed++
+              } catch (error) {
+                console.log(JSON.stringify({label, parallel: parallel ?? 'omitted', error: error.name}))
+              }
+            }
+          }
+          if (!completed) process.exitCode = 1
+          JS
