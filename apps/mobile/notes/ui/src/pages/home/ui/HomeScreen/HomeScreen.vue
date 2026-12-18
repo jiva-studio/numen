@@ -68,17 +68,15 @@ const items = useVaultItems({
   onFocus: (path) => emit('focus', path),
   onError: notice.show,
 })
-const plexFocus = computed(() => props.plexPath || items.openingPath.value)
 const newNote = useNewNote({
   notes: props.notes,
   files: () => items.files.value,
   search,
-  focus: () => plexFocus.value,
+  focus: () => props.plexPath || items.openingPath.value,
   onCreated: recent.add,
   onFocus: (path) => emit('focus', path),
   onError: notice.show,
 })
-const agentScreen = computed(() => getAgentScreen(view.value, pages.page.value, plexFocus.value))
 const agentTalk = useAgentTalk({
   agent: props.agent,
   vaultId: props.vault.id,
@@ -86,7 +84,8 @@ const agentTalk = useAgentTalk({
   identity: props.identity,
   pages,
   message,
-  getScreen: () => agentScreen.value,
+  getScreen: () =>
+    getAgentScreen(view.value, pages.page.value, props.plexPath || items.openingPath.value),
   onError: notice.show,
 })
 const { talk } = agentTalk
