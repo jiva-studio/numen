@@ -7,5 +7,8 @@ export const WORDS = {
   notOnPhone: 'Not on this phone',
   turnOnSync: 'Turn on sync',
   search: 'Search',
+  empty: 'No vaults yet',
+  loading: 'Loading vaults',
+  retry: 'Retry',
   settings: 'Settings',
 } as const
