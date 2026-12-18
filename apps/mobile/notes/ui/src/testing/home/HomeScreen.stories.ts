@@ -204,7 +204,7 @@ export const TheVaults: Story = {
     const body = within(canvasElement.ownerDocument.body)
     await userEvent.click(getButton(canvasElement, 'Garden, switch vault'))
     const sheet = await body.findByRole('dialog', { name: 'Vaults' })
-    await expect(await within(sheet).findByText(COMPUTE_LIMIT.text)).toBeVisible()
+    await waitFor(() => expect(within(sheet).getByText(COMPUTE_LIMIT.text)).toBeVisible())
     await userEvent.click(within(sheet).getByRole('button', { name: /^Work/ }))
     await waitFor(() => expect(getButton(canvasElement, 'Work, switch vault')).toBeVisible())
   },

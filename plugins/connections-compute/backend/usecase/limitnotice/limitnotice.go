@@ -14,19 +14,14 @@ import (
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/ports"
 )
 
-// Service is a service of the Compute server with a limit of its own.
-type Service struct {
-	// key is the key of its health item.
-	key string
-	// name is what a person calls it.
-	name string
-}
+// Service is a service of the Compute server with a limit of its own, named as a person calls it.
+type Service string
 
-var (
+const (
 	// Chat is the chat with the models.
-	Chat = Service{key: "chat-limit", name: "chat"}
+	Chat Service = "chat"
 	// Search is the embedding of texts for the search.
-	Search = Service{key: "search-limit", name: "search"}
+	Search Service = "search"
 )
 
 // Notice keeps the health items of the limits.
@@ -50,7 +45,7 @@ func (n *Notice) Note(ctx context.Context, service Service, err error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if limit, isLimit := errors.AsType[session.LimitReachedError](err); isLimit {
-		item := health.Item{Key: service.key, Severity: health.Error, Text: getText(service, limit.Until), Detail: "", Action: nil}
+		item := health.Item{Key: getKey(service), Severity: health.Error, Text: getText(service, limit.Until), Detail: "", Action: nil}
 		if n.health.Report(ctx, item) == nil {
 			n.isCleared[service] = false
 		}
@@ -59,11 +54,15 @@ func (n *Notice) Note(ctx context.Context, service Service, err error) {
 	if err != nil || n.isCleared[service] {
 		return
 	}
-	if n.health.Clear(ctx, service.key) == nil {
+	if n.health.Clear(ctx, getKey(service)) == nil {
 		n.isCleared[service] = true
 	}
 }
 
 func getText(service Service, until time.Time) string {
-	return "Numen Compute " + service.name + " limit reached until " + until.UTC().Format("2 January 2006")
+	return "Numen Compute " + string(service) + " limit reached until " + until.UTC().Format("2 January 2006")
+}
+
+func getKey(service Service) string {
+	return string(service) + "-limit"
 }
