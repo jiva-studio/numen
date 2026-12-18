@@ -471,7 +471,7 @@ numen deck.create notebook --title "Spanish verbs"
 
 It starts the plugin host without a window, lets the plugins use the vault through the host, prints what the plugin returned and the file it names, and `numen help` lists the commands the enabled plugins declare. Of two plugins that declare one id, the command line runs that of the lower plugin id; the palette offers both.
 
-A shared command is a subcommand under its full id, run through `RunPluginCommand` with the id of the shared command, as the window runs it. The command line runs the one backend handler whose condition holds over the file; where several hold, `--plugin <id>` picks one, and without it nothing runs. A handler that offers items is not run from the command line:
+A shared command is a subcommand under its full id, run through `RunPluginCommand` with the id of the shared command, as the window runs it. The command line runs the one backend handler whose condition holds over the file; where several hold, `--plugin <id>` picks one, and without it nothing runs. A handler whose condition names a text version is not run from the command line:
 
 ```bash
 numen app:file.createText notebook scans/mill.pdf --plugin md.numen.engines.ocr
@@ -496,7 +496,11 @@ A plugin handles one in `contributes.handlers` with `{ "command", "title", "when
 }
 ```
 
-Run over a target, a shared command offers the handlers whose condition holds there as its items (`host.ui.commands.listItems(command, target)`), each with the plugin id as its id and the handler's title; a place draws a single one as a row of that title and several as a submenu. Where those handlers offer items of their own, the command offers theirs instead, in one list, each with the plugin id as its `group`, and a place draws a separator between two groups. A handler offers items of its own with `listItems` of its registration; a backend handler whose `when` names `version.*` offers the text versions of the file over which it holds, listed by the core, as `has_items` of the handler in `ListContributions` tells the window. `host.ui.commands.run(command, target, itemId)` runs the handler of the plugin the item id names, or with `<plugin id>:<item id>` that handler with its item; without an item id it runs the one handler whose condition holds, and nothing where several or none do. `numen.v1.ContributionService.ListContributions` lists the handlers of the enabled plugins as `handlers`, and `RunPluginCommand` and `ListCommandItems` take a handler by its plugin id and the full id of its shared command.
+A shared command offers items from the handlers whose condition holds over the target. A handler with no list contributes one item identified by its plugin id. A handler with a list contributes its own items, identified by `<plugin id>:<item id>`. The picker can show the item title and the plugin name on separate lines, with a separator between plugin groups.
+
+A frontend registers its list with `listItems`. The core lists the matching text versions for a handler whose `when` names `version.*`. A backend handler with a condition over a file can register a list with `command.Registry.AddWithItems`. The core calls `PluginCommandService.ListCommandItems` over the matching path. Each listed item has a unique nonempty id and a title. `RunCommand` receives the chosen id as `item_id`. An empty list contributes no choice.
+
+`host.ui.commands.listItems(command, target)` lists the choices. `host.ui.commands.run(command, target, itemId)` runs the selected handler and item. A lone choice from a file handler runs directly. `ContributionService.ListContributions` lists the handler declarations, and `RunPluginCommand` and `ListCommandItems` identify a handler by plugin id and shared command id.
 
 The palette asks for the required `arguments` a shared command declares in `commands.json`, one step each, as for a command of a manifest, and passes the values to the handler's backend as the `arguments` of `RunPluginCommand`; the core checks them against `commands.json` for every handler.
 

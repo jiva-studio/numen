@@ -205,7 +205,7 @@ test('findPluginCommandMismatches reports a backend command registration missing
             'func newCommands() *command.Registry {',
             '\tcommands := command.New()',
             '\t_ = commands.Add("sample.run", nil)',
-            '\t_ = commands.Add("sample.extra", nil)',
+            '\t_ = commands.AddWithItems("sample.extra", nil, nil)',
             '\treturn commands',
             '}',
           ].join('\n'),

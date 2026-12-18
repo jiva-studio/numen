@@ -30,13 +30,18 @@ const ask = useTemplateRef<HTMLButtonElement>('ask')
 /** Where the menu of the handlers opens, under the button, while it is open. */
 const anchor = ref<{ at: Position; wide: number } | null>(null)
 const handlerItems = computed<readonly MenuItem[]>(() =>
-  items.value.map((one) => ({ id: one.id, text: one.title })),
+  items.value.map((one) => ({
+    id: one.id,
+    text: one.title,
+    ...(one.detail === undefined ? {} : { detail: one.detail }),
+    ...(one.group === undefined ? {} : { group: one.group }),
+  })),
 )
 
 /* -------------------------------- Handlers -------------------------------- */
 function onTranscribe() {
   if (items.value.length < 2) {
-    props.state.options.start().catch(props.state.lifecycle.reportFailure)
+    props.state.options.start(items.value[0]?.id).catch(props.state.lifecycle.reportFailure)
     return
   }
   const box = measureRect(ask.value)

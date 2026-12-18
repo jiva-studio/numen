@@ -1,22 +1,18 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ before: string; parts: readonly string[]; scrollTop: number }>()
+const props = defineProps<{
+  before: string
+  parts: readonly string[]
+  lastWord: number
+  scrollTop: number
+}>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ settled: [] }>()
 
-/* --------------------------------- State ---------------------------------- */
-const lastWord = computed(() => {
-  let index = props.parts.length - 1
-  while (index >= 0 && !props.parts[index]?.trim()) index--
-  return index
-})
-
 /* -------------------------------- Handlers -------------------------------- */
 function onAnimationEnd(index: number): void {
-  if (index === lastWord.value) emit('settled')
+  if (index === props.lastWord) emit('settled')
 }
 </script>
 

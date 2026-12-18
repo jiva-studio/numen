@@ -60,4 +60,7 @@ message PluginHandler {
   // has_items is set for a handler whose when names version.*: it offers the text versions of the
   // file over which it holds.
   bool has_items = 3;
+
+  // The handler can be asked for backend items when its condition holds over a file.
+  bool can_list_file_items = 4;
 }

@@ -4,6 +4,7 @@ interface DraftPreview {
   readonly id: number
   readonly before: string
   readonly parts: readonly string[]
+  readonly lastWord: number
 }
 
 interface Recognition {
@@ -44,11 +45,12 @@ export function useDictationPreview(
     }
     const start = getChangedWordStart(previous, draft, recognition.start)
     const parts = draft.slice(start).match(/\s+|\S+/gu)
-    if (!parts?.some((part) => part.trim())) {
+    const lastWord = parts?.findLastIndex((part) => part.trim()) ?? -1
+    if (!parts || lastWord < 0) {
       clear()
       return
     }
-    preview.value = { id: ++id, before: draft.slice(0, start), parts }
+    preview.value = { id: ++id, before: draft.slice(0, start), parts, lastWord }
   })
   watch(preview, onScroll, { flush: 'post' })
 

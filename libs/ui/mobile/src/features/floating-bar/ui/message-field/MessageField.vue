@@ -134,6 +134,7 @@ function onKeyDown(event: KeyboardEvent): void {
           class="message-field__preview"
           :before="preview.before"
           :parts="preview.parts"
+          :last-word="preview.lastWord"
           :scroll-top="scrollTop"
           @settled="dictationPreview.clear"
         />
