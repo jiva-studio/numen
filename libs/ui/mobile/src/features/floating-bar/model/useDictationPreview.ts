@@ -44,9 +44,10 @@ export function useDictationPreview(
       return
     }
     const start = getChangedWordStart(previous, draft, recognition.start)
-    const parts = draft.slice(start).match(/\s+|\S+/gu)
-    const lastWord = parts?.findLastIndex((part) => part.trim()) ?? -1
-    if (!parts || lastWord < 0) {
+    const parts = draft.slice(start).match(/\s+|\S+/gu) ?? []
+    let lastWord = parts.length - 1
+    while (lastWord >= 0 && !parts[lastWord]?.trim()) lastWord--
+    if (lastWord < 0) {
       clear()
       return
     }
